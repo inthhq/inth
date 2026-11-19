@@ -29,9 +29,24 @@ const isHttpsURL = (value: string): boolean => {
 };
 
 /**
+ * An entry's `refuseIfSet`: the paths, none when it is absent, or `null`
+ * when it is anything but a list of non-empty strings, which makes the
+ * entry one the loader cannot use.
+ */
+const parseRefuseIfSet = (value: unknown): string[] | null => {
+	if (value === undefined || value === null) {
+		return [];
+	}
+	return Array.isArray(value) &&
+		value.every((path) => typeof path === 'string' && path !== '')
+		? [...(value as string[])]
+		: null;
+};
+
+/**
  * One entry of the list, or `null` for one the loader cannot use: no
- * https `src`, no integrity hash, or attributes that are not strings or
- * `null`. Fields it does not know are ignored, so a later backend can add
+ * https `src`, no integrity hash, attributes that are not strings or
+ * `null`, or a `refuseIfSet` that is not a list of paths. Fields it does not know are ignored, so a later backend can add
  * them. A `null` signature is a missing one; a `signature` that is not
  * one reads as `null`, which no check passes.
  */
@@ -39,7 +54,7 @@ const parseEntry = (entry: unknown): RegistrySource | null => {
 	if (!isRecord(entry)) {
 		return null;
 	}
-	const { attributes, integrity, signature, src } = entry;
+	const { attributes, integrity, refuseIfSet, signature, src } = entry;
 	if (
 		!(typeof src === 'string' && isHttpsURL(src)) ||
 		!(typeof integrity === 'string' && hasSriHash(integrity))
@@ -50,8 +65,13 @@ const parseEntry = (entry: unknown): RegistrySource | null => {
 		signature === undefined || signature === null
 			? {}
 			: { signature: parseRegistrySignature(signature) };
+	const paths = parseRefuseIfSet(refuseIfSet);
+	if (paths === null) {
+		return null;
+	}
+	const refuse = paths.length > 0 ? { refuseIfSet: paths } : {};
 	if (attributes === undefined || attributes === null) {
-		return { integrity, src, ...signed };
+		return { integrity, src, ...signed, ...refuse };
 	}
 	if (
 		!(
@@ -71,6 +91,7 @@ const parseEntry = (entry: unknown): RegistrySource | null => {
 		integrity,
 		src,
 		...signed,
+		...refuse,
 	};
 };
 
