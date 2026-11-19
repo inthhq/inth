@@ -9,7 +9,7 @@ import type {
 	ScriptRegistryState,
 } from './script-sources.model';
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**

@@ -1,3 +1,4 @@
+import { rememberedRegistry } from '../modules/script-loader/remembered-registry.store';
 import type { ScriptLoaderOptions } from '../modules/script-loader/script-loader.model';
 import type { ConsentRuntimeOptions } from './consent-runtime.model';
 
@@ -34,17 +35,25 @@ export const scriptRegistrySignatures = function scriptRegistrySignatures(
  *
  * @param callsInit - Whether the runtime asks `/v1/consent/init`. One that never
  * does, such as with `enabled: false` or a `consentSource`, has only the
- * list its prefetch carries.
+ * list its prefetch carries. One that does remembers the last list its
+ * `projectUrl` answered with, for when init fails.
  * @internal
  */
 export const scriptRegistry = function scriptRegistry(
-	options: Pick<ConsentRuntimeOptions, 'experimentalScriptRegistry'>,
+	options: Pick<
+		ConsentRuntimeOptions,
+		'experimentalScriptRegistry' | 'projectUrl'
+	>,
 	callsInit: boolean
 ): ScriptLoaderOptions['registry'] {
 	const signatures = scriptRegistrySignatures(
 		options.experimentalScriptRegistry
 	);
-	return signatures && typeof document !== 'undefined'
-		? { waitForInit: callsInit, ...signatures }
-		: undefined;
+	if (!signatures || typeof document === 'undefined') {
+		return undefined;
+	}
+	const memory = callsInit ? rememberedRegistry(options.projectUrl) : undefined;
+	return memory
+		? { memory, waitForInit: callsInit, ...signatures }
+		: { waitForInit: callsInit, ...signatures };
 };
