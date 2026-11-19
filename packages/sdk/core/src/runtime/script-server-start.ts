@@ -421,18 +421,29 @@ const serverStartCandidates = function serverStartCandidates(
 				requireSignatures: signatures.requireSignatures ?? false,
 			})
 		: undefined;
+	const registry = signatures
+		? readScriptRegistry({
+				policyPending:
+					prefetch?.initialPolicyPending ?? !prefetch?.initialPolicyResolution,
+				resolution: prefetch?.initialPolicyResolution,
+				scriptRegistry: prefetch?.initialScriptRegistry ?? null,
+			})
+		: undefined;
+	// A script started from the HTML runs before the loader pins the files
+	// loaders download (`script-files.ts`), so its loader would fetch them from the
+	// vendor. While the list may name files, because init has not resolved
+	// or it names some, every script waits for the loader.
+	if (
+		registry &&
+		(registry.status === 'pending' ||
+			(registry.status === 'listed' &&
+				Object.keys(registry.files ?? {}).length > 0))
+	) {
+		return [];
+	}
 	const { scripts } = createScriptSourceResolver(
 		options.scriptLoader?.sources,
-		signatures
-			? () =>
-					readScriptRegistry({
-						policyPending:
-							prefetch?.initialPolicyPending ??
-							!prefetch?.initialPolicyResolution,
-						resolution: prefetch?.initialPolicyResolution,
-						scriptRegistry: prefetch?.initialScriptRegistry ?? null,
-					})
-			: undefined,
+		registry ? () => registry : undefined,
 		verifier && ((script, entry) => verifier(script.src ?? '', entry))
 	)(options.scripts ?? []);
 	if (
