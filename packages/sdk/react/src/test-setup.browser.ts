@@ -1,6 +1,6 @@
 import type * as Core from '@inth/sdk/engine';
 import type { RevocationReloadOptions } from '@inth/sdk/engine';
-import { vi } from 'vite-plus/test';
+import { vi } from 'vitest';
 
 import { mockGVL } from './components/iab/__tests__/fixtures/mock-consent-state';
 

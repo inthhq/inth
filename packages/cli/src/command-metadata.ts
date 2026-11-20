@@ -1111,7 +1111,7 @@ export const COMMAND_METADATA: CommandMetadata[] = [
     authentication: "none",
     command: "document",
     description:
-      "Print the hash that identifies a version of a legal document, such as a privacy policy or terms of service. Experimental: may change in any release until Inth Documents ships.",
+      "Print the hash that identifies a version of a legal document, such as a privacy policy or terms of service",
     effects: [
       "Hashes the exact bytes of the published file with SHA-256 and prints sha256: followed by lowercase hex. Line endings, whitespace and encoding are not normalized, so CRLF and LF copies of the same text hash differently.",
       "Reads the named regular file, or stdin when the path is -. Needs no sign-in, never prompts and sends nothing from the document.",

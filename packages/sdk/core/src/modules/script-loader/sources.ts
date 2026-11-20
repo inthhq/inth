@@ -61,6 +61,12 @@ export interface ResolvedScripts {
 	scripts: Script[];
 	/** Scripts held back, unchanged. */
 	held: HeldScript[];
+	/**
+	 * When the release signature of each script that loads from a signed
+	 * registry entry expires, as a time in milliseconds. A script must not
+	 * mount from it after that, though it resolved before.
+	 */
+	expiresAt: Map<Script, number>;
 }
 
 const SRI_STRENGTH: Readonly<Record<string, number>> = {
@@ -263,6 +269,7 @@ export const createScriptSourceResolver = function createScriptSourceResolver(
 	};
 	return (scripts) => {
 		const resolved: ResolvedScripts = {
+			expiresAt: new Map(),
 			held: [],
 			scripts: [],
 		};
@@ -301,7 +308,13 @@ export const createScriptSourceResolver = function createScriptSourceResolver(
 			if (reason) {
 				resolved.held.push({ reason, script });
 			} else if (entry) {
-				resolved.scripts.push(applyOnce(script, entry));
+				const copy = applyOnce(script, entry);
+				resolved.scripts.push(copy);
+				// A pin that does not allow the entry's hash keeps the script on
+				// its own URL, so the entry's expiry does not apply to it
+				if (entry.signature && copy !== script) {
+					resolved.expiresAt.set(copy, Date.parse(entry.signature.expiresAt));
+				}
 			} else {
 				resolved.scripts.push(script);
 			}

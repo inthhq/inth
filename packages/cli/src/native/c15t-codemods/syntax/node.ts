@@ -1191,7 +1191,7 @@ export class Node {
   getPreviousSibling(): Node | undefined {
     const siblings = this.siblings();
     const index = siblings.indexOf(this);
-    return siblings[index - 1];
+    return index > 0 ? siblings[index - 1] : undefined;
   }
 
   getNextSibling(): Node | undefined {

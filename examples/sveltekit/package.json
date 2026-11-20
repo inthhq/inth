@@ -3,10 +3,10 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"build": "vp build",
+		"build": "vite build",
 		"check-types": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-		"dev": "vp dev",
-		"start": "vp preview"
+		"dev": "vite dev",
+		"start": "vite preview"
 	},
 	"dependencies": {
 		"@inth/integrations": "workspace:*",
@@ -19,7 +19,6 @@
 		"svelte": "^5.57.1",
 		"svelte-check": "^4.7.6",
 		"typescript": "6.0.3",
-		"vite": "catalog:",
-		"vite-plus": "catalog:"
+		"vite": "^8.3.1"
 	}
 }

@@ -1,4 +1,4 @@
-import { defineProject, mergeConfig } from 'vite-plus';
+import { defineProject, mergeConfig } from 'vitest/config';
 
 import { baseConfig } from './base-config';
 

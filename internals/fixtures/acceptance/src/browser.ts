@@ -4,7 +4,7 @@ import type {
 	BrowserContextOptions,
 	Page,
 } from 'playwright';
-import { expect } from 'vite-plus/test';
+import { expect } from 'vitest';
 
 export interface Requests {
 	posthog: number;

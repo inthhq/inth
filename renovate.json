@@ -1,10 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended",
-    "helpers:pinGitHubActionDigests",
-    "group:vitePlus"
-  ],
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "baseBranches": ["main"],
   "packageRules": [
     {

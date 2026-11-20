@@ -27,15 +27,65 @@ export interface RegistrySignature {
 	sha256: string;
 	/** When the release was signed, as ISO 8601. */
 	signedAt: string;
-	/** Legacy `v2` field; omitted on non-expiring `v3` signatures. */
-	expiresAt?: string;
+	/** When the signature stops being valid, as ISO 8601. */
+	expiresAt: string;
 }
 
-/** Legacy format for `released` statements carrying `expiresAt`. */
-const SIGNING_FORMAT_V2 = 'inth-script-registry-v2';
+/** Changes when the signed fields or their order do. */
+const SIGNING_FORMAT = 'inth-script-registry-v2';
 
-/** Format for non-expiring `released` statements. */
-const SIGNING_FORMAT_V3 = 'inth-script-registry-v3';
+/**
+ * The longest a release signature may be valid. The registry signs each
+ * version it still serves again well before this runs out, and stops for
+ * one it withdraws, so a withdrawn release stops verifying within this time.
+ */
+const MAX_LIFETIME_MS = 14 * 24 * 60 * 60 * 1000;
+
+/**
+ * How far ahead of this device's clock a release may say it was signed. A
+ * clock can run slow, but a signature dated later than this would stay
+ * valid past the 14 days a withdrawal waits.
+ */
+const MAX_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether a signature's times let it be used at `now`: both parse, it has
+ * not expired, it was valid for no longer than {@link MAX_LIFETIME_MS}, and
+ * it was signed no more than {@link MAX_CLOCK_SKEW_MS} after `now`.
+ */
+const isCurrent = (
+	signature: Pick<RegistrySignature, 'signedAt' | 'expiresAt'>,
+	now: number
+): boolean => {
+	const signedAt = Date.parse(signature.signedAt);
+	const expiresAt = Date.parse(signature.expiresAt);
+	return (
+		!(Number.isNaN(signedAt) || Number.isNaN(expiresAt)) &&
+		expiresAt > now &&
+		signedAt <= now + MAX_CLOCK_SKEW_MS &&
+		expiresAt > signedAt &&
+		expiresAt - signedAt <= MAX_LIFETIME_MS
+	);
+};
+
+/**
+ * Whether `signature` has run out and is otherwise well formed: its times
+ * parse, its lifetime is within the limit and it was not dated ahead, but
+ * `expiresAt` has passed. Only such a signature counts as none where
+ * signatures are not required; any other bad time is refused.
+ *
+ * @internal
+ */
+export const isRegistrySignatureExpired = function isRegistrySignatureExpired(
+	signature: Pick<RegistrySignature, 'signedAt' | 'expiresAt'>
+): boolean {
+	const expiresAt = Date.parse(signature.expiresAt);
+	if (Number.isNaN(expiresAt) || expiresAt > Date.now()) {
+		return false;
+	}
+	// Judged as at a moment it was current: only the expiry has passed
+	return isCurrent(signature, expiresAt - 1);
+};
 
 /** P-256 signatures are `r` and `s`, 32 bytes each. */
 const SIGNATURE_LENGTH = 64;
@@ -53,8 +103,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /**
  * A signature as an entry carries it, or `null` when it is not an object
- * of four strings (`keyId`, `sha256`, `signedAt`, `value`) and an optional
- * `expiresAt` string. Fields Inth does not know are ignored.
+ * of five strings. Fields Inth does not know are ignored.
  *
  * @internal
  */
@@ -69,24 +118,18 @@ export const parseRegistrySignature = function parseRegistrySignature(
 		typeof keyId !== 'string' ||
 		typeof sha256 !== 'string' ||
 		typeof signedAt !== 'string' ||
+		typeof expiresAt !== 'string' ||
 		typeof signature !== 'string'
 	) {
-		return null;
-	}
-	if (expiresAt === undefined || expiresAt === null) {
-		return { keyId, sha256, signedAt, value: signature };
-	}
-	if (typeof expiresAt !== 'string') {
 		return null;
 	}
 	return { expiresAt, keyId, sha256, signedAt, value: signature };
 };
 
 /**
- * The bytes the registry signs when it releases a version or bundle, or `null`
- * when a field cannot be one: a time that does not parse, or a line break that
- * could shift one field into the next. Uses `inth-script-registry-v3` without
- * `expiresAt`, and `inth-script-registry-v2` when legacy `expiresAt` is set.
+ * The bytes the registry signs when it releases a version, or `null` when
+ * a field cannot be one: a time that does not parse, or a line break that
+ * could shift one field into the next.
  *
  * @internal
  */
@@ -95,28 +138,21 @@ export const releaseStatement = function releaseStatement(fields: {
 	integrity: string;
 	sha256: string;
 	signedAt: string;
-	expiresAt?: string;
+	expiresAt: string;
 }): Uint8Array<ArrayBuffer> | null {
 	const signedAt = Date.parse(fields.signedAt);
-	if (Number.isNaN(signedAt)) {
+	const expiresAt = Date.parse(fields.expiresAt);
+	if (Number.isNaN(signedAt) || Number.isNaN(expiresAt)) {
 		return null;
 	}
-	let expiresAtLine: string | undefined;
-	if (fields.expiresAt !== undefined) {
-		const expiresAt = Date.parse(fields.expiresAt);
-		if (Number.isNaN(expiresAt)) {
-			return null;
-		}
-		expiresAtLine = new Date(expiresAt).toISOString();
-	}
 	const lines = [
-		expiresAtLine === undefined ? SIGNING_FORMAT_V3 : SIGNING_FORMAT_V2,
+		SIGNING_FORMAT,
 		'released',
 		fields.url,
 		fields.integrity,
 		fields.sha256,
 		new Date(signedAt).toISOString(),
-		...(expiresAtLine === undefined ? [] : [expiresAtLine]),
+		new Date(expiresAt).toISOString(),
 	];
 	if (lines.some((line) => /[\r\n]/u.test(line))) {
 		return null;
@@ -173,9 +209,9 @@ const vendorHref = (src: string): string | null => {
 
 /**
  * Whether `signature` is a key's in `keys` over the `released` statement
- * for `url` and `integrity`. `url` is the URL the integration would load from
- * the vendor. Release signatures do not expire so build-time cached manifests
- * keep verifying. False for anything malformed, an unknown key, or a page with
+ * for `url` and `integrity`, and current: not expired, and valid for no
+ * longer than 14 days. `url` is the URL the integration would load from
+ * the vendor. False for anything malformed, an unknown key, or a page with
  * no WebCrypto, one that is not a secure context, such as plain http on a
  * host other than localhost; never throws.
  *
@@ -204,6 +240,7 @@ export const verifyReleaseSignature = async function verifyReleaseSignature(
 	});
 	if (
 		!(publicKey && statement) ||
+		!isCurrent(input.signature, Date.now()) ||
 		signature?.length !== SIGNATURE_LENGTH ||
 		typeof crypto === 'undefined' ||
 		!crypto.subtle
@@ -321,11 +358,15 @@ export const createRegistryVerifier = function createRegistryVerifier(options: {
 		if (href === null) {
 			return 'refuse';
 		}
-		if (
-			Number.isNaN(Date.parse(signature.signedAt)) ||
-			(signature.expiresAt !== undefined &&
-				Number.isNaN(Date.parse(signature.expiresAt)))
-		) {
+		// Read the clock on every call: a verdict kept from before the
+		// signature expired must not load it after. A signature that only
+		// ran out counts as none, so a build-time snapshot of the list keeps
+		// loading by default, and only a site that requires signatures
+		// refuses it. Any other bad time is refused, as a bad signature is
+		if (isRegistrySignatureExpired(signature)) {
+			return options.requireSignatures ? 'refuse' : 'load';
+		}
+		if (!isCurrent(signature, Date.now())) {
 			return 'refuse';
 		}
 		const key = checkKey(options.keys, href, entry.integrity, signature);

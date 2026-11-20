@@ -21,7 +21,7 @@ if (error) {
 ```
 
 Two things throw. `new Inth()` throws an `InthError` with the code
-`invalid_request` and `status` 0 for options it cannot use. `experimental_hashDocument`
+`invalid_request` and `status` 0 for options it cannot use. `hashDocument`
 throws a `TypeError` for anything but bytes. Limits a single call cannot use
 come back as an `invalid_request` result instead.
 
@@ -49,7 +49,7 @@ come back as an `invalid_request` result instead.
 | --- | --- | --- |
 | `code` | `InthErrorCode` | One of the codes above. |
 | `message` | `string` | What went wrong, in words. |
-| `retryable` | `boolean` | Whether the same call may succeed later. Always `false` for `experimental_documents.publish`. |
+| `retryable` | `boolean` | Whether the same call may succeed later. Always `false` for `documents.publish`. |
 | `retryAfter` | `number \| undefined` | The wait the API asked for, in milliseconds. |
 | `status` | `number` | The HTTP status, or `0` when no answer arrived. |
 | `apiCode` | `InthApiCode \| undefined` | The API's own code, such as `document_unknown` or `identity_tokens_disabled`. |
@@ -68,8 +68,8 @@ A call that could not be answered is tried again, up to twice by default:
   its error at once, with the wait in `error.retryAfter`.
 - A refused request, such as one with a wrong key, is not tried again.
 
-`experimental_documents.accept` sends one idempotency key on each try, so a retried
-acceptance is recorded once. `experimental_documents.publish` is never retried.
+`documents.accept` sends one idempotency key on each try, so a retried
+acceptance is recorded once. `documents.publish` is never retried.
 
 When the network in front of the API challenges a call, as it does an address
 that sends too many requests too fast, the call returns `rate_limited` with
@@ -87,7 +87,7 @@ the client or for one call, and cancel a call with a signal:
 ```ts
 const inth = new Inth({ maxRetries: 3, timeout: 5000 });
 
-await inth.experimental_documents.check(
+await inth.documents.check(
 	{ externalId: user.id, types: ['privacy_policy'] },
 	{ timeout: 1000, signal: AbortSignal.timeout(3000) }
 );

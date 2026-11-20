@@ -1,4 +1,4 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-import { defineConfig, lazyPlugins } from 'vite-plus';
+import { defineConfig } from 'vite';
 
-export default defineConfig({ plugins: lazyPlugins(() => [svelte()]) });
+export default defineConfig({ plugins: [svelte()] });

@@ -283,10 +283,9 @@ export interface InthProviderOptions
 	/**
 	 * Load `@inth/integrations` scripts from the Inth script registry: each
 	 * script the consent manifest lists loads from the registry's URL with an
-	 * integrity hash the browser checks. Listed entries require a valid
-	 * release signature by default; pass `{ requireSignatures: false }` to
-	 * allow unsigned entries (for example on a local stack), and `signingKeys`
-	 * to pick the keys. Initial-only: remount the provider to change
+	 * integrity hash the browser checks. An entry with a release signature
+	 * loads once it verifies; pass `{ requireSignatures: true }` to refuse
+	 * entries without one, and `signingKeys` to pick the keys. Initial-only: remount the provider to change
 	 * it. Experimental: its name
 	 * and behaviour can change in a minor release.
 	 * @default false

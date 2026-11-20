@@ -345,7 +345,7 @@ const serverStartCandidates = function serverStartCandidates(
 	const verifier = signatures
 		? createRegistryVerifier({
 				keys: signatures.signingKeys ?? 'production',
-				requireSignatures: signatures.requireSignatures ?? true,
+				requireSignatures: signatures.requireSignatures ?? false,
 			})
 		: undefined;
 	const { scripts } = createScriptSourceResolver(

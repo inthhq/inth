@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 
-import { defineConfig } from 'vite-plus';
+import { defineConfig } from 'vitest/config';
 
 /**
  * Vitest config shared by every compatibility fixture app.

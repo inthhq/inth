@@ -7,8 +7,8 @@ const inth = new Inth();
 
 export const showSignUp = async (request: Request): Promise<Response> => {
 	const [terms, privacy] = await Promise.all([
-		inth.experimental_documents.current({ type: 'terms_us' }),
-		inth.experimental_documents.current({ type: 'privacy_policy' }),
+		inth.documents.current({ type: 'terms_us' }),
+		inth.documents.current({ type: 'privacy_policy' }),
 	]);
 	if (terms.error || privacy.error) {
 		// Do not show the form without the documents

@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 
 import react from '@vitejs/plugin-react';
-import { defineConfig, lazyPlugins } from 'vite-plus';
+import { defineConfig } from 'vite';
 
 export default defineConfig({
 	build: {
@@ -13,5 +13,5 @@ export default defineConfig({
 			},
 		},
 	},
-	plugins: lazyPlugins(() => [react()]),
+	plugins: [react()],
 });

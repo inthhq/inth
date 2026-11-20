@@ -9,13 +9,6 @@ user accepted when they sign up, and ask again when a new version needs
 acceptance. This guide assumes you finished the
 [quickstart](/docs/node/quickstart).
 
-<Callout type="warn">
-  The documents API is experimental. `experimental_documents` and
-  `experimental_hashDocument` may change in any release until Inth Documents
-  ships, when the `experimental_` prefix goes. Pin the `@inth/node` version
-  you use.
-</Callout>
-
 ## Publish a version when you deploy
 
 Hash the exact file you serve, then publish it, from a deploy script or CI:
@@ -32,7 +25,7 @@ serve, not a copy of its text.
 
 A publish is sent once and never retried, because a late second try could
 make an old version current after a newer one. When it fails, call
-`experimental_documents.current` before you publish again.
+`documents.current` before you publish again.
 
 ## Show the version in force at sign-up
 
@@ -74,7 +67,7 @@ At sign-in, check whether the user accepted the latest version that requires
 acceptance:
 
 ```ts title="sign-in.ts"
-const { data, error } = await inth.experimental_documents.check({
+const { data, error } = await inth.documents.check({
 	externalId: user.id,
 	types: ['terms_us', 'privacy_policy'],
 });
@@ -94,6 +87,6 @@ about, so reading a type you did not ask for is a compile error.
 ## Check it works
 
 1. Publish `terms_us` and `privacy_policy`, and sign up a test user.
-2. `experimental_documents.check` for that user returns `acceptedLatest: true` for both.
+2. `documents.check` for that user returns `acceptedLatest: true` for both.
 3. Publish a new `terms_us` version with `requiresAcceptance: true`.
-   `experimental_documents.check` now returns `acceptedLatest: false` for `terms_us`.
+   `documents.check` now returns `acceptedLatest: false` for `terms_us`.

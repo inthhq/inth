@@ -3,7 +3,7 @@
 	"compilerOptions": {
 		"rootDir": "../../..",
 		"lib": ["ES2022", "DOM", "DOM.Iterable"],
-		"types": ["vite-plus/test/matchers"],
+		"types": ["@vitest/browser/matchers"],
 		"target": "ES2022"
 	},
 	"include": [

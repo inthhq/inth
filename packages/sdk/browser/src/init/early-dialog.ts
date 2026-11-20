@@ -139,15 +139,8 @@ export const openEarlyDialog = function openEarlyDialog(
 					}
 				}, 0);
 			};
-			void (async () => {
-				try {
-					await engine.ready();
-				} catch {
-					// Release even if engine initialization rejects.
-				} finally {
-					release();
-				}
-			})();
+			// oxlint-disable-next-line promise/prefer-await-to-then -- Not in an async function.
+			void engine.ready().then(release, release);
 			return {
 				destroy: () => surface.destroy(),
 				sync(next) {

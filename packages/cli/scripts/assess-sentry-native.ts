@@ -93,7 +93,7 @@ await writeFile(
   })
 );
 run(process.execPath, [
-  path.join(path.dirname(require.resolve("tsrs/package.json")), "bin/tsrs"),
+  require.resolve("typescript/bin/tsc"),
   "-p",
   path.join(experiment, "tsconfig.json"),
 ]);

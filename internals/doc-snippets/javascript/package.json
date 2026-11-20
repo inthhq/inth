@@ -3,13 +3,13 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"check-types": "tsrs --noEmit"
+		"check-types": "tsc --noEmit"
 	},
 	"dependencies": {
 		"@inth/integrations": "workspace:*",
 		"@inth/sdk": "workspace:*"
 	},
 	"devDependencies": {
-		"tsrs": "catalog:"
+		"typescript": "6.0.3"
 	}
 }

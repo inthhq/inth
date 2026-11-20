@@ -31,11 +31,9 @@ mkdirSync(dirname(target), { recursive: true });
 writeFileSync(target, `${JSON.stringify(renderBridgeSchema(), null, '\t')}\n`);
 
 const format = spawnSync(
-	'pnpm',
+	'bunx',
 	[
-		'exec',
-		'vp',
-		'fmt',
+		'oxfmt',
 		'-c',
 		resolve(repoRoot, 'oxfmt.sdk.config.ts'),
 		'--ignore-path',
