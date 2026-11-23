@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The options a Privacy Choices prompt shows in place: the cookie
+ * The options the consent prompt shows in place: the cookie
  * categories in the EU, the rights row and Preferences in the US. Loaded
  * on Customize, or at once by a side Drawer, with the stylesheets they
  * need.
@@ -12,9 +12,9 @@ import type { SaveUISource } from '@inth/sdk/engine';
 import { resolvePreferencesRowCopy } from '@inth/sdk/surface-state';
 import type { PrivacyChoicesPromptVariant } from '@inth/sdk/surface-state';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
-import styles from '@inth/sdk/ui/styles/components/privacy-choices';
+import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import * as expand from '@inth/sdk/ui/styles/sheets/expand';
-import * as privacyChoicesDialog from '@inth/sdk/ui/styles/sheets/privacy-choices-dialog';
+import * as dialog from '@inth/sdk/ui/styles/sheets/dialog';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 
@@ -22,28 +22,24 @@ import { useTranslations } from '~/component-hooks/use-translations';
 import {
 	AdvertisingRow,
 	CategoryGroup,
-} from '~/components/privacy-choices/category-group';
-import { SaleRightsRow } from '~/components/privacy-choices/rights-row';
+} from '~/components/parts/category-group';
+import { SaleRightsRow } from '~/components/parts/rights-row';
 import { useConsentDraftSlice, useConsentDraftStore } from '~/draft';
 import { useSnapshot } from '~/hooks';
 import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import { inertProps } from '~/utils/inert';
 
-import { SurfaceStyles } from '../../shared/surface-styles';
-import type { SurfaceStyleSheet } from '../../shared/surface-styles';
+import { SurfaceStyles } from '../shared/surface-styles';
+import type { SurfaceStyleSheet } from '../shared/surface-styles';
 
 /**
- * The options' rules: the in-place panel, then the v6 rows over it. The
- * v6 sheet carries its own switch and category rows, so the classic
- * dialog sheet stays off the page.
+ * The options' rules: the in-place panel, then the dialog's rows over it,
+ * which carry their own switch and category rows.
  */
-export const PANEL_SHEETS: readonly SurfaceStyleSheet[] = [
-	expand,
-	privacyChoicesDialog,
-];
+export const PANEL_SHEETS: readonly SurfaceStyleSheet[] = [expand, dialog];
 
-/** Props for {@link PrivacyChoicesPanel}. */
-export interface PrivacyChoicesPanelProps {
+/** Props for {@link PromptOptionsPanel}. */
+export interface PromptOptionsPanelProps {
 	variant: PrivacyChoicesPromptVariant;
 	/** Prefix for element ids inside the panel (SR-05). */
 	idPrefix: string;
@@ -163,13 +159,13 @@ const UsPreferences = ({
  *
  * @internal
  */
-export const PrivacyChoicesPanel = ({
+export const PromptOptionsPanel = ({
 	variant,
 	idPrefix,
 	uiSource,
 	noStyle,
 	onReady,
-}: PrivacyChoicesPanelProps) => {
+}: PromptOptionsPanelProps) => {
 	useBrowserLayoutEffect(() => {
 		onReady?.();
 	}, [onReady]);

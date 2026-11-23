@@ -8,7 +8,7 @@
 import { copySurfaceReference, resolveRightsReceipt } from '@inth/sdk/engine';
 import type { ConsentComponentSlotKey } from '@inth/sdk/schema/config';
 import { resolveRightsReceiptCopy } from '@inth/sdk/surface-state';
-import styles from '@inth/sdk/ui/styles/components/privacy-choices';
+import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import { useEffect, useRef } from 'react';
 
 import { useTranslations } from '~/component-hooks/use-translations';

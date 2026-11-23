@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The "Your Privacy Choices" dialog (v6): one column whose body is the
+ * The consent dialog ("Your Privacy Choices"): one column whose body is the
  * only scroller, the statutory rights on its first view, the receipt, and
  * Preferences; in the EU, the cookie categories and a staged Save. On
  * phone, Preferences and EU vendor lists open as nested sheets, at most
@@ -37,7 +37,7 @@ import {
 } from '@inth/sdk/ui/primitives/surface';
 import type { LiveRegion } from '@inth/sdk/ui/primitives/surface';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
-import styles from '@inth/sdk/ui/styles/components/privacy-choices';
+import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import { resolveLegalLinkEntries } from '@inth/sdk/ui/utils';
 import {
 	useCallback,
@@ -53,12 +53,12 @@ import { useTranslations } from '~/component-hooks/use-translations';
 import {
 	AdvertisingRow,
 	CategoryGroup,
-} from '~/components/privacy-choices/category-group';
-import { RightsReceipt } from '~/components/privacy-choices/receipt';
-import { takeReceiptFocus } from '~/components/privacy-choices/receipt-focus';
-import { SaleRightsRow } from '~/components/privacy-choices/rights-row';
-import { usePhoneLayout } from '~/components/privacy-choices/use-phone-layout';
-import { useSurfaceSession } from '~/components/privacy-choices/use-surface-session';
+} from '~/components/parts/category-group';
+import { RightsReceipt } from '~/components/parts/receipt';
+import { takeReceiptFocus } from '~/components/parts/receipt-focus';
+import { SaleRightsRow } from '~/components/parts/rights-row';
+import { usePhoneLayout } from '~/components/parts/use-phone-layout';
+import { useSurfaceSession } from '~/components/parts/use-surface-session';
 import { ConsentButton } from '~/components/shared/primitives/button';
 import {
 	useLegalLinksConfig,
@@ -104,8 +104,8 @@ const PREFERENCES_OPENER = 'preferences';
 const PREFERENCES_SHEET = 'preferences';
 const VENDOR_SHEET_PREFIX = 'vendors:';
 
-/** Props for the Privacy Choices dialog. */
-export interface PrivacyChoicesDialogProps {
+/** Props for the dialog body the lazy `ConsentDialog` renders. */
+export interface ConsentDialogBodyProps {
 	noStyle?: boolean;
 	disableAnimation?: boolean;
 	/**
@@ -387,7 +387,10 @@ const Layer = ({
 					</h2>
 					{intro ? (
 						<p
-							className={cx(noStyle, styles.intro)}
+							{...mergeSlotProps(getSlotProps(components, 'description.dialog'), {
+								baseClassName: styles.intro,
+								noStyle,
+							})}
 							data-testid={nested ? undefined : 'consent-dialog-intro'}
 						>
 							{intro}
@@ -476,7 +479,7 @@ const DialogContent = ({
 	models,
 	uiSource,
 	legalLinks: allowedLegalLinks,
-}: PrivacyChoicesDialogProps) => {
+}: ConsentDialogBodyProps) => {
 	const kernel = useKernel();
 	const snapshot = useSnapshot();
 	const hasConsentUI = useHasConsentUI();
@@ -1099,24 +1102,37 @@ const DialogContent = ({
 	const intro = !eu && gpcLocked ? null : copy.intro;
 
 	// The root is the backdrop and the dialog's surface. `dialog.root` and
-	// the `consentDialog` theme slot (`dialog.container`) both style it, as
-	// they style the classic dialog, and either one's `noStyle` drops the
-	// stock backdrop.
+	// the `consentDialog` theme slot (`dialog.container`) both style it, and
+	// either one's `noStyle` drops the stock backdrop.
+	// `dialog.overlay`, which styled the backdrop element of earlier
+	// releases, styles it too.
 	const rootSlot = getSlotProps(components, 'dialog.root') as SlotWithNoStyle;
 	const containerSlot = getSlotProps(
 		components,
 		'dialog.container'
 	) as SlotWithNoStyle;
+	const overlaySlot = getSlotProps(
+		components,
+		'dialog.overlay'
+	) as SlotWithNoStyle;
+	const { className: overlayClassName, ...overlayProps } = mergeSlotProps(
+		overlaySlot,
+		{}
+	);
 	const { className: containerClassName, ...containerProps } = mergeSlotProps(
 		containerSlot,
 		{}
 	);
 	const rootProps = mergeSlotProps(rootSlot, {
+		...overlayProps,
 		...containerProps,
 		baseClassName: styles.backdrop,
-		className: containerClassName,
+		className: [overlayClassName, containerClassName].filter(Boolean).join(' '),
 		noStyle:
-			noStyle || rootSlot?.noStyle === true || containerSlot?.noStyle === true,
+			noStyle ||
+			rootSlot?.noStyle === true ||
+			containerSlot?.noStyle === true ||
+			overlaySlot?.noStyle === true,
 	});
 
 	return (
@@ -1129,7 +1145,6 @@ const DialogContent = ({
 				ref={backdropRef}
 				{...rootProps}
 				data-edge-style={edgeStyle}
-				data-design="privacy-choices"
 				data-regime={eu ? 'eu' : 'us'}
 				data-layout={phone ? 'phone' : 'desktop'}
 				data-animation={disableAnimation ? 'off' : undefined}
@@ -1173,9 +1188,9 @@ const DialogContent = ({
  *
  * @internal
  */
-export const PrivacyChoicesDialog = (props: PrivacyChoicesDialogProps) => {
+export const ConsentDialogBody = (props: ConsentDialogBodyProps) => {
 	const { noStyle, disableAnimation } = props;
-	// The stock buttons read `noStyle` from here, as under the classic root.
+	// The stock buttons read `noStyle` from here.
 	const theme = useMemo(
 		() => ({ disableAnimation, noStyle }),
 		[disableAnimation, noStyle]

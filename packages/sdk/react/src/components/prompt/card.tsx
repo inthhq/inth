@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * The Privacy Choices prompt as a Card. Only this module imports the
- * `card` stylesheet, so a page that shows another presentation never
+ * The consent prompt as a Card. Only this module imports the
+ * `card` stylesheet, so a page that shows another container never
  * downloads or inlines it.
  */
 
@@ -12,9 +12,9 @@ import * as cardSheet from '@inth/sdk/ui/styles/sheets/card';
 import * as surface from '@inth/sdk/ui/styles/sheets/surface';
 import * as tokens from '@inth/sdk/ui/styles/sheets/tokens';
 
-import type { SurfaceStyleSheet } from '../../shared/surface-styles';
-import { PrivacyChoicesSurface } from './surface';
-import type { PrivacyChoicesBannerOptions } from './surface';
+import type { SurfaceStyleSheet } from '../shared/surface-styles';
+import { PromptSurface } from './surface';
+import type { PromptSurfaceOptions } from './surface';
 
 /** Tokens, buttons, the shell, then the Card rules, in cascade order. */
 export const CARD_SHEETS: readonly SurfaceStyleSheet[] = [
@@ -25,8 +25,8 @@ export const CARD_SHEETS: readonly SurfaceStyleSheet[] = [
 ];
 
 /** @internal */
-export const CardSurface = (props: PrivacyChoicesBannerOptions) => (
-	<PrivacyChoicesSurface
+export const CardSurface = (props: PromptSurfaceOptions) => (
+	<PromptSurface
 		{...props}
 		sheets={CARD_SHEETS}
 		presentation={presentation}

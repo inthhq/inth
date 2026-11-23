@@ -1,6 +1,6 @@
 'use client';
 
-import styles from '@inth/sdk/ui/styles/components/privacy-choices';
+import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import type { ButtonHTMLAttributes } from 'react';
 
 /** Props for {@link ChoiceSwitch}. */

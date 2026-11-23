@@ -1,11 +1,11 @@
 'use client';
 
 /**
- * The Privacy Choices consent prompt (v6): a Card, Banner or Drawer that
- * shows the same content, copy and decisions in every presentation. The
- * entry modules beside this file (`card.tsx`, `bar.tsx`, `drawer.tsx`)
- * pass the stylesheets of one presentation each, so a page downloads only
- * the presentation it renders.
+ * The consent prompt: a Card, Banner or Drawer that shows the same
+ * content, copy and decisions in every container. The entry modules beside
+ * this file (`card.tsx`, `banner.tsx`, `drawer.tsx`) pass the stylesheets
+ * of one container each, so a page downloads only the container it
+ * renders.
  */
 
 import { commitBannerChoice, resolveOptOutState } from '@inth/sdk/engine';
@@ -49,12 +49,12 @@ import type { ReactNode, RefObject } from 'react';
 
 import { registerDialogChunkWarmer, warmDialogChunk } from '~/chunk-warming';
 import { useTranslations } from '~/component-hooks/use-translations';
-import { usePhoneLayout } from '~/components/privacy-choices/use-phone-layout';
+import { usePhoneLayout } from '~/components/parts/use-phone-layout';
 import {
 	rightsBundleOf,
 	useOptOutReceiptData,
 	useSurfaceSession,
-} from '~/components/privacy-choices/use-surface-session';
+} from '~/components/parts/use-surface-session';
 import { ConsentButton } from '~/components/shared/primitives/button';
 import { InlineLegalLinks } from '~/components/shared/primitives/legal-links';
 import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links';
@@ -83,26 +83,26 @@ import { getSlotProps, mergeSlotProps } from '~/utils/merge-slot-props';
 import {
 	SurfaceStyles,
 	useSurfaceSheetsReady,
-} from '../../shared/surface-styles';
-import type { SurfaceStyleSheet } from '../../shared/surface-styles';
-import { EarlyTapScript } from '../atoms/early-tap-script';
-import { removeStaticBanner } from '../static-banner-shell';
+} from '../shared/surface-styles';
+import type { SurfaceStyleSheet } from '../shared/surface-styles';
+import { EarlyTapScript } from './early-tap-script';
+import { removeStaticBanner } from './static-banner-shell';
 
 /**
  * The options, loaded when Customize first opens them, or at once in a
  * side Drawer, which shows them from the start.
  */
 const panelModule = createDeferredModule(() => import('./panel'));
-const LazyPanel = panelModule.component((module) => module.PrivacyChoicesPanel);
+const LazyPanel = panelModule.component((module) => module.PromptOptionsPanel);
 
 /** Exits are 160ms; the controllers add their own slack. */
 const EXIT_MS = 160;
 
-/** Class names of one presentation's sheet (`consent-card`, `consent-bar` or `consent-drawer`). */
+/** Class names of one container's sheet (`consent-card`, `consent-banner` or `consent-drawer`). */
 export type PresentationStyles = Readonly<Record<string, string>>;
 
-/** What the stock `ConsentBanner` passes on to the Privacy Choices prompt. */
-export interface PrivacyChoicesBannerOptions {
+/** What the stock `ConsentBanner` passes on to the prompt. */
+export interface PromptSurfaceOptions {
 	container: NonNullable<ResolvedConsentPresentation['container']>;
 	noStyle?: boolean;
 	disableAnimation?: boolean;
@@ -123,7 +123,7 @@ export interface PrivacyChoicesBannerOptions {
 	actionGroups?: readonly (readonly PresentationAction[])[];
 }
 
-interface SurfaceProps extends PrivacyChoicesBannerOptions {
+interface SurfaceProps extends PromptSurfaceOptions {
 	/** Tokens, buttons, the shell, and this presentation's sheet, in cascade order. */
 	sheets: readonly SurfaceStyleSheet[];
 	presentation: PresentationStyles;
@@ -530,7 +530,7 @@ const SurfaceContent = ({
 	};
 	// A tap on the server-rendered prompt before it hydrated, which the
 	// inline script held. It replays through this prompt's own handlers,
-	// so a choice commits through this design's plan and Customize opens
+	// so a choice commits through this prompt's plan and Customize opens
 	// the options in place.
 	const replayTap = (tap: EarlyConsentTap) => {
 		if (tap.action === 'accept') {
@@ -594,7 +594,10 @@ const SurfaceContent = ({
 				key="customize"
 				ref={expandRef}
 				type="button"
-				className={cx(noStyle, surfaceStyles.rightLink)}
+				{...mergeSlotProps(getSlotProps(components, 'banner.rightLink'), {
+					baseClassName: surfaceStyles.rightLink,
+					noStyle,
+				})}
 				aria-expanded={expanded}
 				// The collapsed bar has no panel to point at (PERM-09).
 				aria-controls={inBar ? undefined : ids.panel}
@@ -619,8 +622,7 @@ const SurfaceContent = ({
 				aria-controls={inBar ? undefined : ids.panel}
 				data-testid="consent-banner-customize-button"
 				onClick={expand}
-				onFocus={warm}
-				onPointerEnter={warm}
+				onWarm={warm}
 			>
 				{label}
 			</ConsentButton>
@@ -921,7 +923,6 @@ const SurfaceContent = ({
 					data-expanded={expanded ? 'true' : undefined}
 					data-state={phase === 'leaving' ? 'closed' : 'open'}
 					data-variant={variant}
-					data-design="privacy-choices"
 					data-animation={disableAnimation ? 'off' : undefined}
 					data-testid="consent-banner-root"
 					{...{ [SURFACE_ROOT_ATTRIBUTE]: 'banner' }}
@@ -973,14 +974,14 @@ const SurfaceContent = ({
 };
 
 /**
- * The Privacy Choices prompt for one presentation. Its own draft backs the
+ * The consent prompt for one container. Its own draft backs the
  * category switches, so Save records exactly what the options show.
  *
  * @internal
  */
-export const PrivacyChoicesSurface = (props: SurfaceProps) => {
+export const PromptSurface = (props: SurfaceProps) => {
 	const { noStyle, disableAnimation } = props;
-	// The stock buttons read `noStyle` from here, as under the classic root.
+	// The stock buttons read `noStyle` from here.
 	const theme = useMemo(
 		() => ({ disableAnimation, noStyle }),
 		[disableAnimation, noStyle]
