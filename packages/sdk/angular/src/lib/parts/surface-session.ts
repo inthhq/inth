@@ -74,9 +74,8 @@ export const rightsBundleOf = function rightsBundleOf(
 	);
 };
 
-/** A Privacy Choices banner the server rendered and the browser hydrates. */
-const SERVER_RENDERED_PROMPT =
-	'[data-testid="consent-banner-root"][data-design="privacy-choices"]';
+/** A consent prompt the server rendered and the browser hydrates. */
+const SERVER_RENDERED_PROMPT = '[data-testid="consent-banner-root"]';
 
 /**
  * Whether the phone layout applies (`PHONE_LAYOUT_QUERY`). The server

@@ -12,18 +12,18 @@ import type { AllThemeKeys, ConsentActionKey } from '@inth/sdk/ui/theme';
 import { ConsentTheme } from '../core/consent-theme';
 import { resolveNoStyle } from '../core/no-style';
 import type { ConsentButtonMode, ConsentButtonVariant } from '../shared';
-import { slotPart } from './parts';
+import { slotPart } from './class-names';
 
 /**
- * Actions the server-rendered banner's early-tap script would replay as a
- * classic choice. A Privacy Choices button decides its own click, so it
- * opts out of the replay (`EARLY_TAP_OPT_OUT`, `data-early-tap`), as
+ * Actions the server-rendered banner's early-tap script would replay
+ * through the stock surface actions. A choice button decides its own
+ * click, so it opts out of that replay (`EARLY_TAP_OPT_OUT`, `data-early-tap`), as
  * React's `ConsentButton` with its own `onClick` does.
  */
 const EARLY_TAP_ACTIONS = new Set(['accept', 'customize', 'dismiss', 'reject']);
 
 /**
- * A Privacy Choices button: styled like the stock consent buttons, with
+ * A choice button: styled like the stock consent buttons, with
  * the theme's action appearance, but it records nothing itself. The
  * surface that renders it decides the click, as React's `ConsentButton`
  * with `performDefaultAction={false}` does.

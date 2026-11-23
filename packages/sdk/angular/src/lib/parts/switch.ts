@@ -10,7 +10,7 @@ import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import { resolveNoStyle } from '../core/no-style';
 
 /**
- * A Privacy Choices switch: a `role="switch"` button the row names with
+ * A choice switch: a `role="switch"` button the row names with
  * `aria-labelledby` and describes with `aria-describedby` (SR-06). Never
  * `disabled` for a vendor (CAT-03); a category that cannot change shows
  * "Always on" instead of a switch.

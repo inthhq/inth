@@ -16,8 +16,8 @@ import type {
 import { ConsentManager } from '../core/consent-manager';
 
 /**
- * A Privacy Choices surface's own preference draft, as React's
- * `ConsentDraftProvider` gives each v6 surface one. The banner's options
+ * A consent surface's own preference draft, as React's
+ * `ConsentDraftProvider` gives each surface one. The banner's options
  * stage on it until Save, Accept or Reject; the EU dialog stages on it
  * until Save (EU-02); the US dialog applies each switch from it at once.
  *

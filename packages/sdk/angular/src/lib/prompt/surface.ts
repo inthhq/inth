@@ -1,14 +1,13 @@
 /**
- * The Privacy Choices consent prompt (v6): a Card, Banner or Drawer that
- * shows the same content, copy and decisions in every presentation. The
- * modules beside this file (`card.ts`, `bar.ts`, `drawer.ts`) name the
- * stylesheets of one presentation each, so a page downloads only the
- * presentation it renders.
+ * The consent prompt: a Card, Banner or Drawer that shows the same
+ * content, copy and decisions in every container. The modules beside this
+ * file (`card.ts`, `banner.ts`, `drawer.ts`) name the stylesheets of one
+ * container each, so a page downloads only the container it renders.
  *
  * @packageDocumentation
  */
 
-import { NgTemplateOutlet } from '@angular/common';
+import { isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import type { ElementRef } from '@angular/core';
 import {
 	afterNextRender,
@@ -21,6 +20,7 @@ import {
 	inject,
 	input,
 	linkedSignal,
+	PLATFORM_ID,
 	signal,
 	untracked,
 	viewChild,
@@ -31,6 +31,8 @@ import type {
 	PresentationAction,
 	ResolvedConsentLayout,
 } from '@inth/sdk/engine';
+import type { EarlyConsentTap } from '@inth/sdk/runtime/page-globals';
+import { replayEarlyConsentTaps } from '@inth/sdk/surface-actions';
 import {
 	announcementText,
 	resolveBannerAllowedAnnouncement,
@@ -49,33 +51,34 @@ import type { LiveRegion } from '@inth/sdk/ui/primitives/surface';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import type { AllThemeKeys } from '@inth/sdk/ui/theme';
-import { resolveBrandingTag, tabbableElements } from '@inth/sdk/ui/utils';
+import {
+	resolveBrandingTag,
+	resolveLegalLinkEntries,
+	tabbableElements,
+} from '@inth/sdk/ui/utils';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 
-import { ConsentManager } from '../../core/consent-manager';
-import { ConsentStyles, SURFACE_SCOPES } from '../../core/consent-styles';
-import { ConsentTheme } from '../../core/consent-theme';
-import { registerDialogWarmer, warmDialog } from '../../core/dialog-warming';
-import { NoStyleScope, resolveNoStyle } from '../../core/no-style';
-import { uniqueId } from '../../core/unique-id';
-import { CategoryGroup } from '../../privacy-choices/category-group';
-import { ChoiceButton } from '../../privacy-choices/choice-button';
-import { bool, cx, slotPart } from '../../privacy-choices/parts';
-import { SaleRightsRow } from '../../privacy-choices/rights-row';
-import { SurfaceDraft } from '../../privacy-choices/surface-draft';
+import { ConsentManager } from '../core/consent-manager';
+import { ConsentStyles, SURFACE_SCOPES } from '../core/consent-styles';
+import { ConsentTheme } from '../core/consent-theme';
+import { registerDialogWarmer, warmDialog } from '../core/dialog-warming';
+import { NoStyleScope, resolveNoStyle } from '../core/no-style';
+import { uniqueId } from '../core/unique-id';
+import { CategoryGroup } from '../parts/category-group';
+import { ChoiceButton } from '../parts/choice-button';
+import { bool, cx, slotPart } from '../parts/class-names';
+import { SaleRightsRow } from '../parts/rights-row';
+import { SurfaceDraft } from '../parts/surface-draft';
 import {
 	injectPhoneLayout,
 	injectSurfaceSession,
 	rightsBundleOf,
-} from '../../privacy-choices/surface-session';
-import { BrandMarkIcon } from '../../shared/icons';
-import { InlineLegalLinks } from '../../shared/inline-legal-links';
-import type { LegalLinkSelection } from '../../shared/inline-legal-links';
-import { PrivacyChoicesPanel, PrivacyChoicesPreferences } from './panel';
-import type {
-	PresentationModule,
-	PrivacyChoicesBannerOptions,
-} from './presentation';
+} from '../parts/surface-session';
+import { BrandMarkIcon } from '../shared/icons';
+import { InlineLegalLinks } from '../shared/inline-legal-links';
+import type { LegalLinkSelection } from '../shared/inline-legal-links';
+import type { ContainerModule, PromptSurfaceOptions } from './containers';
+import { PromptOptionsPanel, PromptPreferences } from './panel';
 
 /** Exits are 160ms; the controllers add their own slack. */
 const EXIT_MS = 160;
@@ -119,10 +122,10 @@ const focusReturnTarget = function focusReturnTarget(): void {
 type Phase = 'hidden' | 'shown' | 'leaving';
 
 /**
- * The Privacy Choices prompt for one presentation. Its own draft backs the
- * category switches, so Save records exactly what the options show.
+ * The consent prompt for one container. Its own draft backs the category
+ * switches, so Save records exactly what the options show.
  *
- * Loaded by the stock `<inth-consent-banner>` when the design opts in; it
+ * Loaded by the stock `<inth-consent-banner>` once a choice is owed; it
  * stays mounted after its first show, so its exit, the page announcement
  * and the focus return outlive the prompt.
  *
@@ -137,12 +140,12 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 		InlineLegalLinks,
 		NgTemplateOutlet,
 		CategoryGroup,
-		PrivacyChoicesPanel,
-		PrivacyChoicesPreferences,
+		PromptOptionsPanel,
+		PromptPreferences,
 		SaleRightsRow,
 	],
 	providers: [NoStyleScope, SurfaceDraft],
-	selector: 'inth-pc-surface',
+	selector: 'inth-prompt-surface',
 	template: `<!-- The page's status region outlives the prompt, so the outcome
 		of a choice is read after the prompt leaves (BNR-06). It keeps its node. -->
 		<div
@@ -162,7 +165,6 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 				[attr.data-expanded]="expanded() ? 'true' : null"
 				[attr.data-state]="phase() === 'leaving' ? 'closed' : 'open'"
 				[attr.data-variant]="variant()"
-				data-design="privacy-choices"
 				[attr.data-animation]="options().disableAnimation ? 'off' : null"
 				data-testid="consent-banner-root"
 				data-inth-surface="banner"
@@ -181,7 +183,7 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 				}
 				<div
 					#shell
-					[attr.class]="cx(surfaceStyles.shell, presentationStyles().shell)"
+					[attr.class]="cx(surfaceStyles.shell, containerStyles().shell)"
 					[attr.role]="layout().blocking ? 'dialog' : null"
 					[attr.aria-modal]="layout().blocking ? 'true' : null"
 					[attr.aria-labelledby]="layout().blocking ? ids.title : null"
@@ -196,7 +198,7 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 							part(
 								'consentBannerCard',
 								surfaceStyles.card,
-								presentationStyles().card
+								containerStyles().card
 							).className
 						"
 						[attr.style]="part('consentBannerCard').style"
@@ -217,17 +219,17 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 							>
 								{{ options().heading ?? copy().title }}
 							</h2>
-							<div [attr.class]="cx(presentationStyles().row)">
+							<div [attr.class]="cx(containerStyles().row)">
 								<p
 									[attr.class]="
-										part('consentBannerDescription', presentationStyles().text)
+										part('consentBannerDescription', containerStyles().text)
 											.className
 									"
 									[attr.style]="part('consentBannerDescription').style"
 									data-testid="consent-banner-description"
 								>
 									{{ options().description ?? copy().barDescription }}
-									@if (barLinks().length > 0) {
+									@if (hasBarLinks()) {
 										<span
 											inth-inline-legal-links
 											[links]="barLinks()"
@@ -237,7 +239,7 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 								</p>
 								<div
 									[attr.class]="
-										part('consentBannerFooter', presentationStyles().actions)
+										part('consentBannerFooter', containerStyles().actions)
 											.className
 									"
 									[attr.style]="part('consentBannerFooter').style"
@@ -268,7 +270,7 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 									part(
 										'consentBannerHeader',
 										surfaceStyles.head,
-										presentationStyles().head
+										containerStyles().head
 									).className
 								"
 								[attr.style]="part('consentBannerHeader').style"
@@ -293,7 +295,7 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 									data-testid="consent-banner-description"
 								>
 									{{ options().description ?? copy().description }}
-									@if (links().length > 0) {
+									@if (hasLinks()) {
 										<span
 											inth-inline-legal-links
 											[links]="links()"
@@ -305,7 +307,7 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 							@if (allInOne()) {
 								<div
 									[attr.class]="
-										part('consentBannerExpand', presentationStyles().body)
+										part('consentBannerExpand', containerStyles().body)
 											.className
 									"
 									[attr.style]="part('consentBannerExpand').style"
@@ -313,7 +315,7 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 								>
 									<ng-container [ngTemplateOutlet]="scrollTemplate" />
 									@if (showTag()) {
-										<div [attr.class]="cx(presentationStyles().tagSlot)">
+										<div [attr.class]="cx(containerStyles().tagSlot)">
 											<ng-container [ngTemplateOutlet]="tagTemplate" />
 										</div>
 									}
@@ -340,7 +342,7 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 									part(
 										'consentBannerFooter',
 										surfaceStyles.footer,
-										presentationStyles().footer
+										containerStyles().footer
 									).className
 								"
 								[attr.style]="part('consentBannerFooter').style"
@@ -393,11 +395,8 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 			@if (tag(); as tag) {
 				<a
 					[attr.class]="
-						part(
-							'consentBannerTag',
-							surfaceStyles.tag,
-							presentationStyles().tag
-						).className
+						part('consentBannerTag', surfaceStyles.tag, containerStyles().tag)
+							.className
 					"
 					[attr.style]="part('consentBannerTag').style"
 					[attr.href]="tag.href"
@@ -425,20 +424,20 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 			>
 				@defer (when wantPanel(); prefetch when warmPanel()) {
 					<ng-container
-						inthPcPanel
-						#panel="inthPcPanel"
+						inthPromptOptions
+						#panel="inthPromptOptions"
 						(ready)="panelReady.set(true)"
 					>
 						@if (variant() === 'choice') {
 							<div
-								inth-pc-category-group
+								inth-category-group
 								[idPrefix]="idPrefix"
 								[testIdPrefix]="'consent-banner'"
 							></div>
 						} @else if (variant() === 'us-consent' || variant() === 'notice') {
 							@if (panel.saleAvailable()) {
 								<section
-									inth-pc-rights-row
+									inth-rights-row
 									[idPrefix]="idPrefix"
 									[testIdPrefix]="'consent-banner'"
 									[uiSource]="'banner'"
@@ -447,7 +446,7 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 							}
 							@if (variant() === 'us-consent') {
 								<div
-									inth-pc-preferences
+									inth-prompt-preferences
 									[idPrefix]="idPrefix"
 								></div>
 							}
@@ -475,7 +474,10 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 				text-on-surface blue in both palettes (VIS-02). -->
 				<button
 					type="button"
-					[attr.class]="cx(surfaceStyles.rightLink)"
+					[attr.class]="
+						part('consentBannerRightLink', surfaceStyles.rightLink).className
+					"
+					[attr.style]="part('consentBannerRightLink').style"
 					[attr.aria-expanded]="bool(expanded())"
 					[attr.aria-controls]="inBar ? null : ids.panel"
 					data-testid="consent-banner-right-link-opt-out"
@@ -579,7 +581,7 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 					part(
 						'consentBannerFooterSubGroup',
 						surfaceStyles.actionGroup,
-						presentationStyles().actionGroup
+						containerStyles().actionGroup
 					).className
 				"
 				[attr.style]="part('consentBannerFooterSubGroup').style"
@@ -596,7 +598,7 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 			</div>
 		</ng-template>
 		<!-- The policy's first-layer actions, in the host's order and groups.
-		     Every presentation, the collapsed Banner included, keeps the
+		     Every container, the collapsed Banner included, keeps the
 		     groups and their consentBannerFooterSubGroup part. -->
 		<ng-template
 			#summaryRowTemplate
@@ -609,7 +611,7 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 							part(
 								'consentBannerFooterSubGroup',
 								surfaceStyles.actionGroup,
-								presentationStyles().actionGroup
+								containerStyles().actionGroup
 							).className
 						"
 						[attr.style]="part('consentBannerFooterSubGroup').style"
@@ -637,16 +639,16 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 			}
 		</ng-template>`,
 })
-export class PrivacyChoicesSurface {
+export class PromptSurface {
 	readonly #consent = inject(ConsentManager);
 	readonly #theme = inject(ConsentTheme);
 	readonly #styles = inject(ConsentStyles);
 	readonly #draft = inject(SurfaceDraft);
 
 	/** What the stock banner passes on. */
-	readonly options = input.required<PrivacyChoicesBannerOptions>();
-	/** The presentation's stylesheets and class names. */
-	readonly presentation = input.required<PresentationModule>();
+	readonly options = input.required<PromptSurfaceOptions>();
+	/** The container's stylesheets and class names. */
+	readonly containerModule = input.required<ContainerModule>();
 
 	/** @internal */
 	protected readonly surfaceStyles = surfaceStyles;
@@ -678,8 +680,8 @@ export class PrivacyChoicesSurface {
 		viewChild.required<ElementRef<HTMLElement>>('pageRegion');
 
 	/** @internal */
-	protected readonly presentationStyles = computed(
-		() => this.presentation().styles
+	protected readonly containerStyles = computed(
+		() => this.containerModule().styles
 	);
 	/** @internal */
 	protected readonly layout = computed((): ResolvedConsentLayout =>
@@ -689,7 +691,12 @@ export class PrivacyChoicesSurface {
 	);
 	/** @internal */
 	protected readonly variant = computed((): PrivacyChoicesPromptVariant =>
-		resolvePrivacyChoicesVariant(this.#consent.snapshot().policyRule)
+		// The effective model: an `iab` rule whose vendor list is
+		// unavailable falls back to the standard opt-in prompt.
+		resolvePrivacyChoicesVariant({
+			...this.#consent.snapshot().policyRule,
+			model: this.#consent.model(),
+		})
 	);
 	readonly #activeUI = computed(() => this.#consent.activeUI() ?? 'none');
 	readonly #wantsShow = computed(
@@ -814,6 +821,23 @@ export class PrivacyChoicesSurface {
 	protected readonly barLinks = computed(() =>
 		this.links().filter((key) => key === 'privacyPolicy')
 	);
+	/**
+	 * Whether the provider has any of the links to show. Without one the
+	 * links' element stays out, as React's renders nothing.
+	 *
+	 * @internal
+	 */
+	protected readonly hasLinks = computed(
+		() =>
+			resolveLegalLinkEntries(this.#consent.legalLinks(), this.links()).length >
+			0
+	);
+	/** @internal */
+	protected readonly hasBarLinks = computed(
+		() =>
+			resolveLegalLinkEntries(this.#consent.legalLinks(), this.barLinks())
+				.length > 0
+	);
 
 	/** @internal */
 	protected readonly showTag = computed(() => !this.options().hideBranding);
@@ -838,7 +862,7 @@ export class PrivacyChoicesSurface {
 			this.#theme.theme(),
 			this.#noStyle(),
 			surfaceStyles.root,
-			this.presentationStyles().root
+			this.containerStyles().root
 		)
 	);
 
@@ -853,7 +877,7 @@ export class PrivacyChoicesSurface {
 		// Before the first paint, and again when `noStyle` turns off.
 		effect(() => {
 			this.#styles.ensure(
-				this.presentation().sheets,
+				this.containerModule().sheets,
 				this.#noStyle(),
 				SURFACE_SCOPES.banner
 			);
@@ -868,6 +892,9 @@ export class PrivacyChoicesSurface {
 			this.#pageRegionController?.();
 			this.#pageRegionController = null;
 		});
+		if (isPlatformBrowser(inject(PLATFORM_ID))) {
+			this.#replayEarlyTaps();
+		}
 		this.#followExit();
 		// Before the commit's focus return: render effects run in the order
 		// they are made, and a blocking prompt must release the page before
@@ -919,6 +946,37 @@ export class PrivacyChoicesSurface {
 	/** A part's class and style, with its theme slot. @internal */
 	protected part(key: AllThemeKeys, ...base: (string | undefined)[]) {
 		return slotPart(key, this.#theme.theme(), this.#noStyle(), ...base);
+	}
+
+	/**
+	 * A tap on the server-rendered prompt before the app hydrated, which the
+	 * script `provideInthServer()` adds held. From the first browser render
+	 * this prompt's own handlers work: stop the script and replay the tap
+	 * through them once the runtime has started, so a choice commits
+	 * through this prompt's plan and Customize opens the options in place.
+	 */
+	#replayEarlyTaps(): void {
+		let stop: (() => void) | undefined;
+		afterNextRender(() => {
+			stop = replayEarlyConsentTaps(this.#consent.kernel(), {
+				act: (tap) => this.#replayTap(tap),
+				categories: () => this.#consent.consentCategories(),
+				started: () => this.#consent.runtime.started,
+			});
+		});
+		inject(DestroyRef).onDestroy(() => stop?.());
+	}
+
+	#replayTap(tap: EarlyConsentTap): void {
+		if (tap.action === 'accept') {
+			this.commit('allow');
+		} else if (tap.action === 'reject') {
+			this.commit('refuse');
+		} else if (tap.action === 'dismiss') {
+			this.acknowledge();
+		} else if (tap.action === 'customize' && !untracked(this.allInOne)) {
+			this.expand();
+		}
 	}
 
 	/** The exit plays out, then the prompt unmounts. */

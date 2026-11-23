@@ -1,7 +1,7 @@
 /**
  * The statutory rights row: a segmented control for selling, sharing and
  * targeted ads, the confirmation that opting back in needs, and the GPC
- * note. Shared by the Privacy Choices banner panels and the dialog.
+ * note. Shared by the prompt's options and the dialog.
  *
  * @packageDocumentation
  */
@@ -46,8 +46,8 @@ import { ConsentManager } from '../core/consent-manager';
 import { ConsentTheme } from '../core/consent-theme';
 import { resolveNoStyle } from '../core/no-style';
 import { ChoiceButton } from './choice-button';
+import { bool, cx, slotPart } from './class-names';
 import { CheckIcon } from './icons';
-import { bool, cx, slotPart } from './parts';
 import { injectSurfaceSession, rightsBundleOf } from './surface-session';
 
 /** Surfaces that render the rights row, by their test-id prefix. */
@@ -112,7 +112,7 @@ export const hasSaleRight = function hasSaleRight(
 		'[attr.style]': 'rowPart().style',
 	},
 	imports: [CheckIcon, ChoiceButton],
-	selector: 'section[inth-pc-rights-row]',
+	selector: 'section[inth-rights-row]',
 	template: `<div>
 			<h3
 				[attr.class]="cx(styles.rightTitle)"
@@ -165,7 +165,7 @@ export const hasSaleRight = function hasSaleRight(
 						aria-hidden="true"
 					>
 						<svg
-							inth-pc-check
+							inth-check-glyph
 							[size]="13"
 						></svg>
 					</span>

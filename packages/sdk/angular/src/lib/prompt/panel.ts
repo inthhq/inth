@@ -1,5 +1,5 @@
 /**
- * The options a Privacy Choices prompt shows in place: the cookie
+ * The options the consent prompt shows in place: the cookie
  * categories in the EU, the rights row and Preferences in the US. Loaded
  * on Customize, or at once by a side Drawer, with the stylesheets they
  * need.
@@ -24,31 +24,24 @@ import type { AllConsentNames } from '@inth/sdk/engine';
 import { resolvePreferencesRowCopy } from '@inth/sdk/surface-state';
 import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
-import * as privacyChoicesDialog from '@inth/sdk/ui/styles/sheets/dialog-deferred';
+import * as dialog from '@inth/sdk/ui/styles/sheets/dialog-deferred';
 import * as expand from '@inth/sdk/ui/styles/sheets/expand-deferred';
 
-import { ConsentManager } from '../../core/consent-manager';
-import { ConsentStyles, SURFACE_SCOPES } from '../../core/consent-styles';
-import type { SurfaceStyleSheet } from '../../core/consent-styles';
-import { resolveNoStyle } from '../../core/no-style';
-import {
-	AdvertisingRow,
-	CategoryGroup,
-} from '../../privacy-choices/category-group';
-import { ChevronIcon } from '../../privacy-choices/icons';
-import { bool, cx } from '../../privacy-choices/parts';
-import { hasSaleRight } from '../../privacy-choices/rights-row';
-import { SurfaceDraft } from '../../privacy-choices/surface-draft';
+import { ConsentManager } from '../core/consent-manager';
+import { ConsentStyles, SURFACE_SCOPES } from '../core/consent-styles';
+import type { SurfaceStyleSheet } from '../core/consent-styles';
+import { resolveNoStyle } from '../core/no-style';
+import { AdvertisingRow, CategoryGroup } from '../parts/category-group';
+import { bool, cx } from '../parts/class-names';
+import { ChevronIcon } from '../parts/icons';
+import { hasSaleRight } from '../parts/rights-row';
+import { SurfaceDraft } from '../parts/surface-draft';
 
 /**
- * The options' rules: the in-place panel, then the v6 rows over it. The
- * v6 sheet carries its own switch and category rows, so the classic
- * dialog sheet stays off the page.
+ * The options' rules: the in-place panel, then the dialog's rows over it.
+ * The dialog sheet carries the switch and category rows.
  */
-export const PANEL_SHEETS: readonly SurfaceStyleSheet[] = [
-	expand,
-	privacyChoicesDialog,
-];
+export const PANEL_SHEETS: readonly SurfaceStyleSheet[] = [expand, dialog];
 
 const NO_CATEGORIES: readonly AllConsentNames[] = [];
 
@@ -74,10 +67,10 @@ const NO_CATEGORIES: readonly AllConsentNames[] = [];
  * @internal
  */
 @Directive({
-	exportAs: 'inthPcPanel',
-	selector: '[inthPcPanel]',
+	exportAs: 'inthPromptOptions',
+	selector: '[inthPromptOptions]',
 })
-export class PrivacyChoicesPanel {
+export class PromptOptionsPanel {
 	readonly #consent = inject(ConsentManager);
 	readonly #styles = inject(ConsentStyles);
 
@@ -111,7 +104,7 @@ export class PrivacyChoicesPanel {
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [AdvertisingRow, CategoryGroup, ChevronIcon],
-	selector: 'div[inth-pc-preferences]',
+	selector: 'div[inth-prompt-preferences]',
 	template: `<button
 			type="button"
 			[attr.class]="cx(styles.navRow)"
@@ -126,7 +119,9 @@ export class PrivacyChoicesPanel {
 					preferencesCopy().summary + ' · ' + preferencesCopy().onCount
 				}}</span></span
 			>
-			<span [attr.class]="cx(styles.chevron)"><svg inth-pc-chevron></svg></span>
+			<span [attr.class]="cx(styles.chevron)"
+				><svg inth-chevron-glyph></svg
+			></span>
 		</button>
 		<div
 			[attr.class]="cx(expandStyles.panel)"
@@ -137,14 +132,14 @@ export class PrivacyChoicesPanel {
 			<div [attr.class]="cx(expandStyles.inner)">
 				<div [attr.class]="cx(styles.preferencesBody)">
 					<div
-						inth-pc-category-group
+						inth-category-group
 						[idPrefix]="idPrefix()"
 						[testIdPrefix]="'consent-banner'"
 						[exclude]="saleExclude()"
 					>
 						@if (saleCategory()) {
 							<div
-								inth-pc-advertising-row
+								inth-advertising-row
 								[on]="saleOn()"
 								[idPrefix]="idPrefix()"
 							></div>
@@ -154,7 +149,7 @@ export class PrivacyChoicesPanel {
 			</div>
 		</div>`,
 })
-export class PrivacyChoicesPreferences {
+export class PromptPreferences {
 	readonly #consent = inject(ConsentManager);
 	readonly #draft = inject(SurfaceDraft);
 

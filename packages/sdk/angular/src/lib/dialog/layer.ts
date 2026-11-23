@@ -18,13 +18,13 @@ import type { LiveRegion } from '@inth/sdk/ui/primitives/surface';
 import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 
-import { ConsentTheme } from '../../core/consent-theme';
-import { resolveNoStyle } from '../../core/no-style';
-import { CloseIcon } from '../icons';
-import { cx, slotPart } from '../parts';
+import { ConsentTheme } from '../core/consent-theme';
+import { resolveNoStyle } from '../core/no-style';
+import { cx, slotPart } from '../parts/class-names';
+import { CloseIcon } from '../parts/icons';
 
 /**
- * One card of the Privacy Choices dialog: the main dialog or a phone
+ * One card of the consent dialog: the main dialog or a phone
  * sheet. Only the top layer is modal; a covered parent is inert, dims and
  * steps back (NEST-03). The host is the layer's `<section>`; the body is
  * the content between the tags, and `footer` renders in its footer.
@@ -52,7 +52,7 @@ import { cx, slotPart } from '../parts';
 		role: 'dialog',
 	},
 	imports: [CloseIcon, NgTemplateOutlet],
-	selector: 'section[inth-pc-layer]',
+	selector: 'section[inth-dialog-layer]',
 	template: `<header
 			[attr.class]="part('consentDialogHeader', styles.header).className"
 			[attr.style]="part('consentDialogHeader').style"
@@ -87,7 +87,7 @@ import { cx, slotPart } from '../parts';
 				"
 				(click)="closed.emit()"
 			>
-				<svg inth-pc-close></svg>
+				<svg inth-close-glyph></svg>
 			</button>
 		</header>
 		<div
@@ -115,7 +115,7 @@ import { cx, slotPart } from '../parts';
 			[attr.data-testid]="nested() ? null : 'consent-dialog-status'"
 		></div>`,
 })
-export class PrivacyChoicesLayer {
+export class DialogLayer {
 	readonly #theme = inject(ConsentTheme);
 	readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
 

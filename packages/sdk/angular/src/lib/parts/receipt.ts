@@ -25,8 +25,8 @@ import type { AllThemeKeys } from '@inth/sdk/ui/theme';
 import { ConsentManager } from '../core/consent-manager';
 import { ConsentTheme } from '../core/consent-theme';
 import { resolveNoStyle } from '../core/no-style';
+import { bool, cx, slotPart } from './class-names';
 import { CheckIcon, ChevronIcon, CopyIcon } from './icons';
-import { bool, cx, slotPart } from './parts';
 import { injectSurfaceSession, rightsBundleOf } from './surface-session';
 
 /** How long the copy button shows its check. */
@@ -59,12 +59,12 @@ const COPIED_MS = 1500;
 		tabindex: '-1',
 	},
 	imports: [CheckIcon, ChevronIcon, CopyIcon],
-	selector: 'div[inth-pc-receipt]',
+	selector: 'div[inth-rights-receipt]',
 	template: `<div [attr.class]="cx(styles.disclosureInner)">
 		<div [attr.class]="cx(styles.receipt)">
 			<div [attr.class]="cx(styles.receiptLine)">
 				<span [attr.class]="cx(styles.receiptLead)"
-					><svg inth-pc-check></svg><span>{{ copy().lead }}</span></span
+					><svg inth-check-glyph></svg><span>{{ copy().lead }}</span></span
 				>
 				<button
 					type="button"
@@ -77,7 +77,7 @@ const COPIED_MS = 1500;
 					{{ copy().details
 					}}<span [attr.class]="cx(styles.chevron)"
 						><svg
-							inth-pc-chevron
+							inth-chevron-glyph
 							[size]="12"
 						></svg
 					></span>
@@ -126,9 +126,9 @@ const COPIED_MS = 1500;
 										(click)="copyReference()"
 									>
 										@if (copyStatus() === 'copied') {
-											<svg inth-pc-check></svg>
+											<svg inth-check-glyph></svg>
 										} @else {
-											<svg inth-pc-copy></svg>
+											<svg inth-copy-glyph></svg>
 										}</button
 								></span>
 							}

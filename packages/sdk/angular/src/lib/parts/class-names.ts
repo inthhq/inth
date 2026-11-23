@@ -1,5 +1,5 @@
 /**
- * Small helpers the Privacy Choices (v6) parts share: class lists that a
+ * Small helpers the consent UI's parts share: class lists that a
  * surface's `noStyle` drops, and a theme slot's class and style.
  *
  * @packageDocumentation

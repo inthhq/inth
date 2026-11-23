@@ -1,7 +1,7 @@
 /**
  * The cookie categories as one bordered group with inline descriptions
  * (CAT-01, CAT-06), each with its vendors (CAT-09), on a preference draft.
- * Shared by the Privacy Choices banner panels and the dialog.
+ * Shared by the prompt's options and the dialog.
  *
  * @packageDocumentation
  */
@@ -51,11 +51,11 @@ import type { AllThemeKeys } from '@inth/sdk/ui/theme';
 import { ConsentManager } from '../core/consent-manager';
 import { ConsentTheme } from '../core/consent-theme';
 import { resolveNoStyle } from '../core/no-style';
-import { ChoiceSwitch } from './choice-switch';
+import { bool, cx, slotPart } from './class-names';
 import { ChevronIcon, ExternalIcon } from './icons';
-import { bool, cx, slotPart } from './parts';
 import { SurfaceDraft } from './surface-draft';
 import { injectSurfaceSession } from './surface-session';
+import { ChoiceSwitch } from './switch';
 
 /** Surfaces that render the category group, by their test-id prefix. */
 export type CategoryGroupSurface = 'consent-banner' | 'consent-dialog';
@@ -144,7 +144,7 @@ export const vendorOpenerKey = (category: AllConsentNames): string =>
 		role: 'table',
 	},
 	imports: [ChoiceSwitch, ExternalIcon],
-	selector: 'div[inth-pc-vendor-table]',
+	selector: 'div[inth-vendor-table]',
 	template: `<div
 			[attr.class]="cx(styles.vendorHead)"
 			role="row"
@@ -191,7 +191,7 @@ export const vendorOpenerKey = (category: AllConsentNames): string =>
 							rel="noopener noreferrer"
 							[attr.aria-label]="copy().policyLink(vendor.name ?? vendor.id)"
 						>
-							<svg inth-pc-external></svg>
+							<svg inth-external-glyph></svg>
 						</a>
 					}
 				</span>
@@ -291,7 +291,7 @@ export class VendorTable {
 		'[attr.data-testid]': 'testId() ?? null',
 		'data-category': 'advertising',
 	},
-	selector: 'div[inth-pc-advertising-row]',
+	selector: 'div[inth-advertising-row]',
 	template: `<div [attr.class]="cx(styles.categoryRow)">
 		<div [attr.class]="cx(styles.categoryText)">
 			<span
@@ -376,7 +376,7 @@ interface CategoryRow {
 		'[attr.style]': 'groupPart().style',
 	},
 	imports: [ChevronIcon, ChoiceSwitch, NgTemplateOutlet, VendorTable],
-	selector: 'div[inth-pc-category-group]',
+	selector: 'div[inth-category-group]',
 	template: `@for (row of rows(); track row.name) {
 			<div
 				[attr.class]="cx(styles.category)"
@@ -448,7 +448,7 @@ interface CategoryRow {
 									vendorMode() === 'sheet' ? 'end' : 'down'
 								"
 								><svg
-									inth-pc-chevron
+									inth-chevron-glyph
 									[direction]="vendorMode() === 'sheet' ? 'end' : 'down'"
 								></svg></span
 						></span>
@@ -483,7 +483,7 @@ interface CategoryRow {
 			let-row
 		>
 			<div
-				inth-pc-vendor-table
+				inth-vendor-table
 				[category]="row.name"
 				[categoryTitle]="row.title"
 				[idPrefix]="idPrefix()"

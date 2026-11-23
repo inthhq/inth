@@ -1,5 +1,5 @@
 /**
- * Page parts the Privacy Choices stories share: a plain page under the
+ * Page parts the banner and dialog stories share: a plain page under the
  * prompt with the persistent "Your Privacy Choices" link
  * (`<inth-privacy-choices-link>`), and the offline rules per region.
  */

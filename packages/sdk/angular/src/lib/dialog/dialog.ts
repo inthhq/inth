@@ -1,5 +1,5 @@
 /**
- * The "Your Privacy Choices" dialog (v6): one column whose body is the
+ * The consent dialog ("Your Privacy Choices"): one column whose body is the
  * only scroller, the statutory rights on its first view, the receipt, and
  * Preferences; in the EU, the cookie categories and a staged Save. On
  * phone, Preferences and EU vendor lists open as nested sheets, at most
@@ -38,7 +38,7 @@ import { showConsentSurface } from '@inth/sdk/surface-actions';
 import {
 	announcementText,
 	resolveCategoryTitle,
-	resolveLegacyConsentPresentation,
+	resolveConsentPresentation,
 	resolvePreferencesRowCopy,
 	resolvePrivacyChoicesDialogCopy,
 	resolvePrivacyChoicesRegime,
@@ -56,23 +56,26 @@ import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import { resolveLegalLinkEntries } from '@inth/sdk/ui/utils';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 
-import { ConsentManager } from '../../core/consent-manager';
-import { ConsentStyles, SURFACE_SCOPES } from '../../core/consent-styles';
-import { ConsentTheme } from '../../core/consent-theme';
-import { NoStyleScope, resolveNoStyle } from '../../core/no-style';
-import { uniqueId } from '../../core/unique-id';
-import { AdvertisingRow, CategoryGroup } from '../category-group';
-import type { OpenVendorsRequest } from '../category-group';
-import { ChoiceButton } from '../choice-button';
-import { CheckIcon, ChevronIcon } from '../icons';
-import { bool, cx, slotPart } from '../parts';
-import { RightsReceipt } from '../receipt';
-import { takeReceiptFocus } from '../receipt-focus';
-import { hasSaleRight, SaleRightsRow } from '../rights-row';
-import { SurfaceDraft } from '../surface-draft';
-import { injectPhoneLayout, injectSurfaceSession } from '../surface-session';
-import { PrivacyChoicesLayer } from './privacy-choices-layer';
-import { PRIVACY_CHOICES_DIALOG_SHEETS } from './privacy-choices-sheets';
+import { ConsentManager } from '../core/consent-manager';
+import { ConsentStyles, SURFACE_SCOPES } from '../core/consent-styles';
+import { ConsentTheme } from '../core/consent-theme';
+import { NoStyleScope, resolveNoStyle } from '../core/no-style';
+import { uniqueId } from '../core/unique-id';
+import { AdvertisingRow, CategoryGroup } from '../parts/category-group';
+import type { OpenVendorsRequest } from '../parts/category-group';
+import { ChoiceButton } from '../parts/choice-button';
+import { bool, cx, slotPart } from '../parts/class-names';
+import { CheckIcon, ChevronIcon } from '../parts/icons';
+import { RightsReceipt } from '../parts/receipt';
+import { takeReceiptFocus } from '../parts/receipt-focus';
+import { hasSaleRight, SaleRightsRow } from '../parts/rights-row';
+import { SurfaceDraft } from '../parts/surface-draft';
+import {
+	injectPhoneLayout,
+	injectSurfaceSession,
+} from '../parts/surface-session';
+import { DialogLayer } from './layer';
+import { DIALOG_SHEETS } from './sheets';
 
 /** Which of the provider's legal links the dialog shows (`ConsentDialogLegalLinks`). */
 type ConsentDialogLegalLinks = readonly (keyof LegalLinks)[] | null;
@@ -124,10 +127,9 @@ interface ShownSheet {
 }
 
 /**
- * The Privacy Choices dialog with its own preference draft, so the EU's
+ * The consent dialog's body with its own preference draft, so the EU's
  * switches stay staged until Save (EU-02) and the US's apply one by one.
- * Loaded by `<inth-consent-dialog>` when it opens under the Privacy
- * Choices design.
+ * Loaded by `<inth-consent-dialog>` when it opens.
  *
  * @internal
  */
@@ -141,12 +143,12 @@ interface ShownSheet {
 		ChevronIcon,
 		ChoiceButton,
 		NgTemplateOutlet,
-		PrivacyChoicesLayer,
+		DialogLayer,
 		RightsReceipt,
 		SaleRightsRow,
 	],
 	providers: [NoStyleScope, SurfaceDraft],
-	selector: 'inth-pc-dialog',
+	selector: 'inth-consent-dialog-body',
 	template: `@if (isOpen()) {
 			<div
 				#backdrop
@@ -154,7 +156,6 @@ interface ShownSheet {
 				[attr.style]="rootPart().style"
 				[attr.data-animation]="animationOff() ? 'off' : null"
 				[attr.data-edge-style]="edgeStyle()"
-				data-design="privacy-choices"
 				[attr.data-regime]="eu() ? 'eu' : 'us'"
 				[attr.data-layout]="phone() ? 'phone' : 'desktop'"
 				data-testid="consent-dialog-root"
@@ -162,7 +163,7 @@ interface ShownSheet {
 				[attr.dir]="textDirection()"
 			>
 				<section
-					inth-pc-layer
+					inth-dialog-layer
 					#main
 					[idPrefix]="prefix + '-main'"
 					[title]="copy().title"
@@ -178,7 +179,7 @@ interface ShownSheet {
 				>
 					@if (eu()) {
 						<div
-							inth-pc-category-group
+							inth-category-group
 							[idPrefix]="prefix + '-main'"
 							[testIdPrefix]="'consent-dialog'"
 							[vendors]="phone() ? 'sheet' : 'accordion'"
@@ -189,7 +190,7 @@ interface ShownSheet {
 					} @else {
 						@if (saleAvailable()) {
 							<section
-								inth-pc-rights-row
+								inth-rights-row
 								[idPrefix]="prefix + '-main'"
 								[testIdPrefix]="'consent-dialog'"
 								[uiSource]="'dialog'"
@@ -198,7 +199,7 @@ interface ShownSheet {
 							></section>
 						}
 						<div
-							inth-pc-receipt
+							inth-rights-receipt
 							[idPrefix]="prefix + '-main'"
 							[slot]="'consentDialogReceipt'"
 						></div>
@@ -225,7 +226,7 @@ interface ShownSheet {
 								[attr.class]="cx(styles.chevron)"
 								[attr.data-direction]="phone() ? 'end' : 'down'"
 								><svg
-									inth-pc-chevron
+									inth-chevron-glyph
 									[direction]="phone() ? 'end' : 'down'"
 								></svg
 							></span>
@@ -254,7 +255,7 @@ interface ShownSheet {
 				</section>
 				@if (shownSheet(); as sheet) {
 					<section
-						inth-pc-layer
+						inth-dialog-layer
 						#sheetLayer
 						[idPrefix]="prefix + '-sheet'"
 						[title]="sheetTitle()"
@@ -272,7 +273,7 @@ interface ShownSheet {
 					>
 						@if (vendorCategory(); as category) {
 							<div
-								inth-pc-category-group
+								inth-category-group
 								[idPrefix]="prefix + '-sheet'"
 								[testIdPrefix]="'consent-dialog'"
 								[only]="category"
@@ -295,7 +296,7 @@ interface ShownSheet {
 			let-idPrefix
 		>
 			<div
-				inth-pc-category-group
+				inth-category-group
 				[idPrefix]="idPrefix"
 				[testIdPrefix]="'consent-dialog'"
 				[exclude]="usExclude()"
@@ -308,7 +309,7 @@ interface ShownSheet {
 			>
 				@if (saleCategory()) {
 					<div
-						inth-pc-advertising-row
+						inth-advertising-row
 						[on]="saleOn()"
 						[idPrefix]="prefix"
 						[testId]="'consent-dialog-advertising-row'"
@@ -409,7 +410,7 @@ interface ShownSheet {
 					<span
 						[attr.class]="cx(styles.savedCue)"
 						data-testid="consent-dialog-saved-cue"
-						><svg inth-pc-check></svg>{{ copy().savedCue }}</span
+						><svg inth-check-glyph></svg>{{ copy().savedCue }}</span
 					>
 				}
 			</span>
@@ -425,12 +426,12 @@ interface ShownSheet {
 				<span
 					[attr.class]="cx(styles.doneCheck)"
 					aria-hidden="true"
-					><svg inth-pc-check></svg></span
+					><svg inth-check-glyph></svg></span
 				>{{ copy().done }}
 			</button>
 		</ng-template>`,
 })
-export class PrivacyChoicesDialog {
+export class ConsentDialogBody {
 	readonly #consent = inject(ConsentManager);
 	readonly #theme = inject(ConsentTheme);
 	readonly #styles = inject(ConsentStyles);
@@ -485,9 +486,9 @@ export class PrivacyChoicesDialog {
 	protected readonly animationOff = computed(() => this.#reducedMotion());
 
 	private readonly backdrop = viewChild<ElementRef<HTMLElement>>('backdrop');
-	private readonly mainLayer = viewChild('main', { read: PrivacyChoicesLayer });
+	private readonly mainLayer = viewChild('main', { read: DialogLayer });
 	private readonly sheetLayer = viewChild('sheetLayer', {
-		read: PrivacyChoicesLayer,
+		read: DialogLayer,
 	});
 
 	/**
@@ -524,7 +525,7 @@ export class PrivacyChoicesDialog {
 	 */
 	protected readonly edgeStyle = computed(
 		() =>
-			resolveLegacyConsentPresentation({
+			resolveConsentPresentation({
 				policy: this.#consent.snapshot().policyRule,
 				presentation: this.#consent.presentation(),
 				surface: 'prompt',
@@ -693,7 +694,7 @@ export class PrivacyChoicesDialog {
 	constructor() {
 		effect(() => {
 			this.#styles.ensure(
-				PRIVACY_CHOICES_DIALOG_SHEETS,
+				DIALOG_SHEETS,
 				this.#noStyle(),
 				SURFACE_SCOPES.dialog
 			);
