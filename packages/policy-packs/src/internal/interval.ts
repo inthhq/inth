@@ -17,11 +17,17 @@ export const activeAt = function activeAt(
 	);
 };
 
-/** Two half-open intervals share an instant. */
+const isEmpty = (i: Interval): boolean =>
+	i.until !== undefined && compareInstants(i.from, i.until) >= 0;
+
+/** Two half-open intervals share an instant; an empty one shares none. */
 export const intervalsOverlap = function intervalsOverlap(
 	a: Interval,
 	b: Interval
 ): boolean {
+	if (isEmpty(a) || isEmpty(b)) {
+		return false;
+	}
 	const aEndsAfterB =
 		b.until === undefined || compareInstants(a.from, b.until) < 0;
 	const bEndsAfterA =

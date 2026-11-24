@@ -69,10 +69,17 @@ export const PeriodSchema = v.pipe(
 	v.check(isPeriod, 'Invalid ISO 8601 period')
 );
 export const TerritorySchema = v.pipe(v.string(), v.minLength(1));
-export const IntervalSchema = v.strictObject({
-	from: InstantSchema,
-	until: v.optional(InstantSchema),
-});
+/** Half-open `[from, until)`; `until` after `from`, so it contains an instant. */
+export const IntervalSchema = v.pipe(
+	v.strictObject({
+		from: InstantSchema,
+		until: v.optional(InstantSchema),
+	}),
+	v.check(
+		(i) => i.until === undefined || compareInstants(i.from, i.until) < 0,
+		'An interval ends after it starts'
+	)
+);
 
 export const PurposeSchema = v.picklist(PURPOSES);
 export const ActivitySchema = v.picklist(ACTIVITIES);
