@@ -200,6 +200,11 @@
 			"import": "./dist/server.js",
 			"default": "./dist/server.js"
 		},
+		"./session": {
+			"types": "./dist-types/session/index.d.ts",
+			"import": "./dist/session.js",
+			"default": "./dist/session.js"
+		},
 		"./static": {
 			"types": "./dist-types/static.d.ts",
 			"import": "./dist/static.js",
@@ -308,6 +313,7 @@
 		"test:watch": "pnpm run prebuild && vp test"
 	},
 	"dependencies": {
+		"@inth/policy-packs": "workspace:*",
 		"@inth/sdk-schema": "workspace:*",
 		"@inth/sdk-translations": "workspace:*"
 	},
@@ -319,10 +325,12 @@
 		"@types/node": "25.5.0",
 		"@vitest/coverage-istanbul": "catalog:",
 		"esbuild": "^0.28.1",
+		"fake-indexeddb": "6.2.8",
 		"genversion": "3.2.0",
 		"jsdom": "25.0.1",
 		"tsrs": "catalog:",
 		"typescript": "7.0.2",
+		"valibot": "1.4.2",
 		"vite": "catalog:",
 		"vite-plus": "catalog:",
 		"vitest": "catalog:",

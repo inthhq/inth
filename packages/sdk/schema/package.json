@@ -61,6 +61,11 @@
 			"types": "./dist-types/api/v1/index.d.ts",
 			"import": "./dist/api/v1/index.js",
 			"default": "./dist/api/v1/index.js"
+		},
+		"./v2": {
+			"types": "./dist-types/api/v2/index.d.ts",
+			"import": "./dist/api/v2/index.js",
+			"default": "./dist/api/v2/index.js"
 		}
 	},
 	"scripts": {
@@ -73,6 +78,7 @@
 		"test:watch": "vp test"
 	},
 	"dependencies": {
+		"@inth/policy-packs": "workspace:*",
 		"@inth/sdk-translations": "workspace:*",
 		"base-x": "5.0.1",
 		"valibot": "1.4.2"

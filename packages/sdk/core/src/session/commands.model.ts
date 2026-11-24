@@ -1,0 +1,543 @@
+/**
+ * Envelope controls → acts (impl/sdk.md §3.4 "Mapping controls to acts",
+ * api.md §4.2). Pure: the session stamps ids, revisions and captures.
+ *
+ * One press can produce several acts when it mixes directions; restrictive
+ * acts come first. Each act carries every decision its control implies.
+ */
+
+import type { Control, Envelope } from '@inth/policy-packs/envelope';
+import { grantGranularity, migratedDenial } from '@inth/policy-packs/gate';
+import type { Action, SessionState } from '@inth/policy-packs/state';
+import type {
+	Activity,
+	OperationKey,
+	Purpose,
+	ResolvedPolicy,
+} from '@inth/policy-packs/types';
+import type { V2CommandTarget, V2Decision } from '@inth/sdk-schema/v2';
+
+import { decisionsTarget, operationTarget } from './wire-command.model';
+
+/** An act before the session gives it ids, revisions and captures. */
+export interface ActDraft {
+	action: Action;
+	target: V2CommandTarget;
+	control: string;
+	decisions?: V2Decision[];
+	right?: string;
+	step?: 1 | 2;
+	/** `signal.applied`: the right's activity/right pairs. */
+	bindings?: { activity: Activity; right: string }[];
+}
+
+const PURPOSE_PREFIX = 'purpose:';
+
+/** Sorted sources of the consent constraints a decision answers. */
+const sourcesOf = function sourcesOf(
+	policy: ResolvedPolicy,
+	operation: OperationKey,
+	purpose: Purpose,
+	activity?: Activity
+): string[] {
+	const sources = new Set<string>();
+	for (const c of policy.constraints) {
+		if (
+			c.operation === operation &&
+			c.purpose === purpose &&
+			c.requirement === 'consent' &&
+			(activity === undefined
+				? !c.separate
+				: c.separate && c.activity === activity)
+		) {
+			for (const s of c.sources) {
+				sources.add(s);
+			}
+		}
+	}
+	return [...sources].sort();
+};
+
+const decision = function decision(
+	policy: ResolvedPolicy,
+	operation: OperationKey,
+	purpose: Purpose,
+	value: boolean,
+	activity?: Activity
+): V2Decision {
+	const d: V2Decision = {
+		constraintSources: sourcesOf(policy, operation, purpose, activity),
+		operation,
+		purpose,
+		value,
+	};
+	if (activity !== undefined) {
+		d.activity = activity;
+	}
+	return d;
+};
+
+/** Consent purposes of an operation (those with a non-separate consent constraint). */
+const consentPurposes = function consentPurposes(
+	policy: ResolvedPolicy,
+	key: OperationKey
+): Purpose[] {
+	const purposes = new Set<Purpose>();
+	for (const c of policy.constraints) {
+		if (c.operation === key && c.requirement === 'consent' && !c.separate) {
+			purposes.add(c.purpose);
+		}
+	}
+	return [...purposes].sort();
+};
+
+const decisionKey = (d: V2Decision): string =>
+	`${d.operation}|${d.purpose}|${d.activity ?? ''}`;
+
+const unique = function unique(decisions: V2Decision[]): V2Decision[] {
+	const seen = new Map<string, V2Decision>();
+	for (const d of decisions) {
+		seen.set(decisionKey(d), d);
+	}
+	return [...seen.values()].sort((a, b) =>
+		decisionKey(a) < decisionKey(b) ? -1 : 1
+	);
+};
+
+type DecisionTarget = Pick<V2Decision, 'operation' | 'purpose' | 'activity'>;
+
+/** The envelope switch that shows this decision's current value. */
+const switchFor = function switchFor(
+	env: Envelope,
+	d: DecisionTarget
+): Control | undefined {
+	return env.controls.find((c) => {
+		if (d.activity !== undefined) {
+			return (
+				c.kind === 'separate-switch' &&
+				c.operation === d.operation &&
+				c.activity === d.activity &&
+				c.purposes?.[0] === d.purpose
+			);
+		}
+		if (d.operation.startsWith(PURPOSE_PREFIX)) {
+			return c.kind === 'purpose-switch' && c.id === d.operation;
+		}
+		return (
+			c.kind === 'operation-switch' &&
+			c.operation === d.operation &&
+			c.purposes?.includes(d.purpose) === true
+		);
+	});
+};
+
+/**
+ * A decision's current value. The envelope's switch value already folds
+ * expiry and invalidation (an expired grant reads `unanswered`); without a
+ * switch, the mirror's latest grant or refusal of that target in the
+ * envelope's scope.
+ */
+const currentValue = function currentValue(
+	state: SessionState,
+	env: Envelope,
+	d: DecisionTarget
+): boolean | 'unanswered' {
+	const shown = switchFor(env, d)?.value;
+	if (shown !== undefined) {
+		return shown;
+	}
+	const scope = env.controls[0]?.scope ?? 'device';
+	const same = (x: { target: string; activity?: string; purpose?: string }) =>
+		x.target === d.operation &&
+		x.activity === d.activity &&
+		(d.activity === undefined || x.purpose === d.purpose);
+	const latest = [
+		...state.grants.filter((g) => g.scope === scope && same(g)),
+		...state.refusals.filter((r) => r.scope === scope && same(r)),
+	].reduce<{ seq: number; granted: boolean } | null>(
+		(best, x) =>
+			best === null || x.seq > best.seq
+				? { granted: 'by' in x, seq: x.seq }
+				: best,
+		null
+	);
+	return latest === null ? 'unanswered' : latest.granted;
+};
+
+/** Restrictive acts for `decisions`: `withdraw` for granted ones, `refuse` for the rest. */
+const restrictiveActs = function restrictiveActs(
+	state: SessionState,
+	env: Envelope,
+	decisions: V2Decision[],
+	control: string
+): ActDraft[] {
+	const off = unique(decisions.map((d) => ({ ...d, value: false })));
+	const isGranted = (d: V2Decision) => currentValue(state, env, d) === true;
+	const granted = off.filter(isGranted);
+	const unanswered = off.filter((d) => !isGranted(d));
+	const acts: ActDraft[] = [];
+	if (unanswered.length > 0) {
+		acts.push({
+			action: 'refuse',
+			control,
+			decisions: unanswered,
+			target: decisionsTarget(unanswered),
+		});
+	}
+	if (granted.length > 0) {
+		acts.push({
+			action: 'withdraw',
+			control,
+			decisions: granted,
+			target: decisionsTarget(granted),
+		});
+	}
+	return acts;
+};
+
+const grantAct = function grantAct(
+	decisions: V2Decision[],
+	control: string
+): ActDraft[] {
+	if (decisions.length === 0) {
+		return [];
+	}
+	const on = unique(decisions.map((d) => ({ ...d, value: true })));
+	return [
+		{ action: 'grant', control, decisions: on, target: decisionsTarget(on) },
+	];
+};
+
+/** Separate switches nested under `parent` (D23). */
+const separateUnder = function separateUnder(
+	policy: ResolvedPolicy,
+	env: Envelope,
+	parent: string
+): V2Decision[] {
+	return env.controls
+		.filter(
+			(c) =>
+				c.kind === 'separate-switch' &&
+				c.parent === parent &&
+				c.operation !== undefined &&
+				c.activity !== undefined
+		)
+		.map((c) =>
+			decision(
+				policy,
+				c.operation as OperationKey,
+				(c.purposes?.[0] ?? 'functionality') as Purpose,
+				false,
+				c.activity
+			)
+		);
+};
+
+/** accept-all: grants what the control lists; never guardian-only or separate constraints. */
+export const acceptAllActs = function acceptAllActs(
+	policy: ResolvedPolicy,
+	control: Control
+): ActDraft[] {
+	const decisions: V2Decision[] = [];
+	for (const q of control.grants?.purposes ?? []) {
+		decisions.push(decision(policy, `${PURPOSE_PREFIX}${q}`, q, true));
+	}
+	for (const key of control.grants?.operations ?? []) {
+		for (const q of consentPurposes(policy, key)) {
+			decisions.push(decision(policy, key, q, true));
+		}
+	}
+	return grantAct(decisions, control.id);
+};
+
+/** reject-all: refuses what the control lists, separate constraints included. */
+export const rejectAllActs = function rejectAllActs(
+	policy: ResolvedPolicy,
+	state: SessionState,
+	env: Envelope,
+	control: Control
+): ActDraft[] {
+	const decisions: V2Decision[] = [];
+	for (const q of control.refuses?.purposes ?? []) {
+		decisions.push(decision(policy, `${PURPOSE_PREFIX}${q}`, q, false));
+		decisions.push(...separateUnder(policy, env, `purpose:${q}`));
+	}
+	for (const key of control.refuses?.operations ?? []) {
+		for (const q of consentPurposes(policy, key)) {
+			decisions.push(decision(policy, key, q, false));
+		}
+		decisions.push(...separateUnder(policy, env, `op:${key}`));
+	}
+	for (const c of env.controls) {
+		if (
+			c.kind === 'separate-switch' &&
+			c.operation !== undefined &&
+			c.activity !== undefined &&
+			(control.refuses?.operations.includes(c.operation) === true ||
+				(c.purposes ?? []).some((q) => control.refuses?.purposes.includes(q)))
+		) {
+			decisions.push(
+				decision(
+					policy,
+					c.operation,
+					(c.purposes?.[0] ?? 'functionality') as Purpose,
+					false,
+					c.activity
+				)
+			);
+		}
+	}
+	return restrictiveActs(state, env, decisions, control.id);
+};
+
+/**
+ * Whether turning a purpose switch on grants this nested operation switch:
+ * only when the purpose is granted per operation (§3.4), never a locked
+ * one, and never one shown only for its migrated vendor denial, which only
+ * a grant from its own switch clears (D11, final-shape §5).
+ */
+const purposeGrants = function purposeGrants(
+	policy: ResolvedPolicy,
+	state: SessionState,
+	q: Purpose,
+	op: Control
+): boolean {
+	const key = op.operation;
+	if (
+		key === undefined ||
+		op.disabled === true ||
+		grantGranularity(policy, q) !== 'operation'
+	) {
+		return false;
+	}
+	const resolved = policy.operations.find((o) => o.key === key);
+	return (
+		resolved === undefined ||
+		!migratedDenial(
+			state,
+			resolved,
+			policy.constraints.filter((c) => c.operation === key)
+		)
+	);
+};
+
+/** Decisions a switch control stands for when set to `value`. */
+const switchDecisions = function switchDecisions(
+	policy: ResolvedPolicy,
+	state: SessionState,
+	env: Envelope,
+	control: Control,
+	value: boolean
+): V2Decision[] {
+	switch (control.kind) {
+		case 'purpose-switch': {
+			const [q] = control.purposes ?? [];
+			if (q === undefined) {
+				return [];
+			}
+			const out = [decision(policy, `${PURPOSE_PREFIX}${q}`, q, value)];
+			const nested = env.controls.filter(
+				(c) => c.kind === 'operation-switch' && c.parent === control.id
+			);
+			for (const op of nested) {
+				if (
+					op.operation !== undefined &&
+					(!value || purposeGrants(policy, state, q, op))
+				) {
+					out.push(decision(policy, op.operation, q, value));
+				}
+			}
+			if (!value) {
+				out.push(...separateUnder(policy, env, control.id));
+				for (const op of nested) {
+					out.push(...separateUnder(policy, env, op.id));
+				}
+			}
+			return out;
+		}
+		case 'operation-switch': {
+			const key = control.operation;
+			if (key === undefined) {
+				return [];
+			}
+			const out = (control.purposes ?? consentPurposes(policy, key)).map((q) =>
+				decision(policy, key, q, value)
+			);
+			if (!value) {
+				out.push(...separateUnder(policy, env, control.id));
+			}
+			return out;
+		}
+		case 'separate-switch': {
+			const [q] = control.purposes ?? [];
+			if (
+				q === undefined ||
+				control.operation === undefined ||
+				control.activity === undefined
+			) {
+				return [];
+			}
+			return [decision(policy, control.operation, q, value, control.activity)];
+		}
+		default:
+			return [];
+	}
+};
+
+/** Saved value of a switch in the envelope; `unanswered` counts as off. */
+const savedValue = (control: Control): boolean => control.value === true;
+
+/**
+ * save: the draft's switches turned off become `refuse`/`withdraw`, those
+ * turned on become one `grant`; restrictive acts first.
+ */
+export const saveActs = function saveActs(
+	policy: ResolvedPolicy,
+	state: SessionState,
+	env: Envelope,
+	draft: ReadonlyMap<string, boolean>,
+	controlId = 'save'
+): ActDraft[] {
+	const off: V2Decision[] = [];
+	const on: V2Decision[] = [];
+	for (const [id, value] of draft) {
+		const control = env.controls.find((c) => c.id === id);
+		if (control === undefined || control.disabled === true) {
+			continue;
+		}
+		if (control.value !== 'unanswered' && value === savedValue(control)) {
+			continue;
+		}
+		(value ? on : off).push(
+			...switchDecisions(policy, state, env, control, value)
+		);
+	}
+	const offKeys = new Set(off.map(decisionKey));
+	return [
+		...restrictiveActs(state, env, off, controlId),
+		...grantAct(
+			on.filter((d) => !offKeys.has(decisionKey(d))),
+			controlId
+		),
+	];
+};
+
+/** An objection switch: off sends `object`, back on sends the matching `lift`. */
+export const objectionActs = function objectionActs(
+	control: Control,
+	value: boolean
+): ActDraft[] {
+	if (control.operation === undefined) {
+		return [];
+	}
+	return [
+		{
+			action: value ? 'lift' : 'object',
+			control: control.id,
+			target: operationTarget(control.operation),
+		},
+	];
+};
+
+/** A joint-consent step: a grant by the step's actor (the caller checks who acts). */
+export const consentStepActs = function consentStepActs(
+	policy: ResolvedPolicy,
+	control: Control,
+	value: boolean
+): ActDraft[] {
+	const [q] = control.purposes ?? [];
+	if (q === undefined || control.operation === undefined) {
+		return [];
+	}
+	const operation = control.parent?.startsWith('op:')
+		? control.operation
+		: `${PURPOSE_PREFIX}${q}`;
+	const d = decision(policy, operation, q, value);
+	return value
+		? grantAct([d], control.id)
+		: [
+				{
+					action: 'refuse',
+					control: control.id,
+					decisions: [d],
+					target: decisionsTarget([d]),
+				},
+			];
+};
+
+/** Whether a right is a limit right (every activity is `sensitive-use`). */
+export const isLimitRight = (
+	policy: ResolvedPolicy,
+	right: string
+): boolean => {
+	const activities = policy.rights.find((r) => r.id === right)?.activities;
+	return (
+		activities !== undefined &&
+		activities.length > 0 &&
+		activities.every((a) => a === 'sensitive-use')
+	);
+};
+
+/** A right link: `opt-out` / `limit` of the right. */
+export const exerciseRightActs = function exerciseRightActs(
+	policy: ResolvedPolicy,
+	control: Control,
+	right: string
+): ActDraft[] {
+	return [
+		{
+			action: isLimitRight(policy, right) ? 'limit' : 'opt-out',
+			control: control.id,
+			right,
+			target: `right:${right}`,
+		},
+	];
+};
+
+/** A right lift step (`step` only when the right lifts in two steps). */
+export const liftRightActs = function liftRightActs(
+	control: Control,
+	right: string,
+	step?: 1 | 2
+): ActDraft[] {
+	const act: ActDraft = {
+		action: 'lift',
+		control: control.id,
+		right,
+		target: `right:${right}`,
+	};
+	if (step !== undefined) {
+		act.step = step;
+	}
+	return [act];
+};
+
+/**
+ * close / continue: one `prompt.dismissed`. When the envelope's
+ * `onClose`/`onContinue` refuses, it carries the refusals of unanswered
+ * consent operations; saved decisions are untouched (D18).
+ */
+export const dismissActs = function dismissActs(
+	policy: ResolvedPolicy,
+	state: SessionState,
+	env: Envelope,
+	how: 'close' | 'continue'
+): ActDraft[] {
+	const refuses = (how === 'close' ? env.onClose : env.onContinue) === 'refuse';
+	if (!refuses) {
+		return [{ action: 'dismiss', control: how, target: 'prompt' }];
+	}
+	const reject = env.controls.find((c) => c.kind === 'reject-all');
+	// Only unanswered consent operations; a saved grant or refusal is untouched (D18).
+	const decisions = (
+		reject === undefined
+			? []
+			: rejectAllActs(policy, state, env, reject).flatMap(
+					(act) => act.decisions ?? []
+				)
+	).filter((d) => currentValue(state, env, d) === 'unanswered');
+	if (decisions.length === 0) {
+		return [{ action: 'dismiss', control: how, target: 'prompt' }];
+	}
+	return [{ action: 'refuse', control: how, decisions, target: 'prompt' }];
+};

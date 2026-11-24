@@ -1,0 +1,72 @@
+/**
+ * The contract-2 consent session (impl/sdk.md §3): opt in with
+ * `createConsentSession({ contract: 2, … })`. It reads the policy from
+ * `/v1/consent/init?sem=2.0`, mirrors subject state with the policy-packs
+ * engine, sends every act through the append-only outbox to
+ * `/v1/consent/commands`, stores record v4 and answers `has()` from its
+ * gates. Contract 1 (today's runtime) is untouched.
+ *
+ * @packageDocumentation
+ */
+
+// oxlint-disable-next-line oxc/no-barrel-file -- One module.
+export {
+	type ConsentSession,
+	type ConsentSessionOptions,
+	type CookieWriter,
+	type GuardianActor,
+	type PressFailure,
+	type PressOptions,
+	type PressResult,
+	type PressedAct,
+	type SessionGateReason,
+	type SessionGateResult,
+	type SessionStatus,
+	type SessionView,
+	createConsentSession,
+} from './session';
+export {
+	type ClientPolicy,
+	type PolicyView,
+	SUPPORTED_SEMANTICS,
+	toClientPolicy,
+	toPolicyView,
+} from './client-policy.model';
+export {
+	type GateSource,
+	type HasSource,
+	type HasTarget,
+	type LegacyCondition,
+	type PermissionSource,
+	hasIn,
+} from './has';
+export {
+	type DecisionKey,
+	type StoredDecision,
+	type StoredStateV4,
+	RECORD_V4_COOKIE_MAX_BYTES,
+	RECORD_V4_KEY,
+	TEST_RECORD_V4_KEY,
+	decisionKey,
+	decodeRecordV4,
+	decodeRecordV4Cookie,
+	encodeRecordV4Cookie,
+} from './record-v4.model';
+export {
+	type KeyValueStore,
+	type QueuedAct,
+	OUTBOX_V2_KEY,
+	TEST_OUTBOX_V2_KEY,
+} from './outbox';
+export { type SessionClock, createSessionClock } from './clock';
+export {
+	type FetchLike,
+	type V2Transport,
+	type V2TransportOptions,
+	ContractOneAnswer,
+	TEST_CONTEXT_HEADER,
+	V2RequestError,
+	V2_ROUTES,
+	createV2Transport,
+} from './transport';
+export { type V3Records, importV3 } from './legacy-import.model';

@@ -10,11 +10,17 @@
 /** Route paths below the project URL. */
 export const V1_ROUTES = {
 	acceptances: '/v1/documents/acceptances',
+	/** Contract 2: every act, batched. */
+	commands: '/v1/consent/commands',
+	/** Contract 2, manifest mode: a context token before the first write. */
+	context: '/v1/consent/context',
 	currentDocument: '/v1/documents/:type/current',
 	init: '/v1/consent/init',
 	manifest: '/v1/consent/manifest',
 	records: '/v1/consent/records',
 	sessions: '/v1/consent/sessions',
+	/** Contract 2: subject state for a known subject or `identify()`. */
+	state: '/v1/consent/state',
 	subjectLink: '/v1/subjects/:id/link',
 } as const;
 

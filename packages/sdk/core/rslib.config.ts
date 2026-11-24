@@ -97,6 +97,7 @@ export default defineConfig({
 					'runtime.js': './runtime/index.js',
 					'script-loader.js': './modules/script-loader/index.js',
 					'server.js': './server/index.js',
+					'session.js': './session/index.js',
 					'transport-manifest-cache.js': './transports/manifest-cache.js',
 					'transport-manifest.js': './transports/v1/manifest.js',
 					'transports.js': './transports/index.js',
