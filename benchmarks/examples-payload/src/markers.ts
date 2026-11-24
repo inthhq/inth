@@ -20,9 +20,18 @@ export const STATIC_MARKERS: Omit<MarkerTable, 'snapshotBytes'> = {
 	nonEnLocaleBytes: ['Wir respektieren deine', 'Nous respectons votre vie'],
 	// A rule id from `recommendedPolicyRules()` that the fixture doesn't use.
 	offlinePolicyBytes: ['quebec_opt_in'],
+	// A compile error code only `@inth/policy-packs/compile` declares.
+	policyCompileBytes: ['unknown-ignore-without-counsel'],
+	// The project tighten row prefix of `@inth/policy-packs/resolve`.
+	policyResolverBytes: ['project:tighten/'],
+	// The contract-1 rule evaluator's policy checks (`createEvaluationPolicy`,
+	// which `evaluateConsentRecord` reads).
+	policyV1Bytes: ['GPC mapping cannot deny', 'Unknown policy prompt'],
 	// Errors only `resolveInitFromManifest` throws: the code `manifest()`
 	// loads to resolve a policy in the browser.
 	resolverBytes: ['Unsupported pack field', 'Invalid matchers'],
+	// The message parser of `@inth/policy-packs/wording`.
+	wordingFormatterBytes: ['Expected a name'],
 };
 
 interface FixtureManifestFields {

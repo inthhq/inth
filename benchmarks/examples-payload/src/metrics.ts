@@ -90,6 +90,16 @@ export const isInitRequest = function isInitRequest(url: string): boolean {
 	return pathnameOf(url).replace(/\/+$/u, '').endsWith('/init');
 };
 
+/**
+ * A request for the visitor's policy or state: `/init`, and under contract
+ * 2 `/state` and `/commands`.
+ */
+export const isPolicyRequest = function isPolicyRequest(url: string): boolean {
+	return /\/(?:init|state|commands)$/u.test(
+		pathnameOf(url).replace(/\/+$/u, '')
+	);
+};
+
 /** A consent manifest request. A web app manifest is `manifest.json`. */
 export const isManifestRequest = function isManifestRequest(
 	url: string
@@ -148,6 +158,9 @@ export const summarize = function summarize(
 		manifestRequests: measurement.requests.filter((request) =>
 			isManifestRequest(request.url)
 		).length,
+		policyRequests: measurement.requests.filter((request) =>
+			isPolicyRequest(request.url)
+		).length,
 	};
 	for (const boundary of EXAMPLES_PAYLOAD_BOUNDARY_METRICS) {
 		metrics[boundary] = sum(
@@ -165,6 +178,7 @@ const UNITS: Record<string, MetricSampleSet['unit']> = {
 	initRequests: 'count',
 	initialJsRequests: 'count',
 	manifestRequests: 'count',
+	policyRequests: 'count',
 };
 
 const sampleSet = function sampleSet(

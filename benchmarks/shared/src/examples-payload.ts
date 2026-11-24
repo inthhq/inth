@@ -27,6 +27,11 @@ export interface ExamplesPayloadExample {
 	name: string;
 	kind: ExampleKind;
 	framework: BenchmarkFramework;
+	/**
+	 * `2` for a starter that opts into the policy-packs session. Its first
+	 * load must not carry the contract-1 rule evaluator (impl/sdk.md §2.5).
+	 */
+	contract?: 2;
 }
 
 export const examplesPayloadExamples: readonly ExamplesPayloadExample[] = [
@@ -58,6 +63,10 @@ export const EXAMPLES_PAYLOAD_BOUNDARY_METRICS = [
 	'nonEnLocaleBytes',
 	'iabBytes',
 	'devtoolsBytes',
+	'policyResolverBytes',
+	'policyCompileBytes',
+	'policyV1Bytes',
+	'wordingFormatterBytes',
 ] as const;
 
 export type ExamplesPayloadBoundaryMetric =
@@ -72,14 +81,18 @@ const absent = function absent(
 
 /**
  * Budgets for one example. First-load JS may not grow at all (0-byte
- * tolerance), a first visit may not add cross-origin requests, and the
- * boundaries for the example's kind must stay out of first-load JS.
+ * tolerance), a first visit may not add cross-origin requests and makes
+ * at most one policy request, the policy-packs resolver, compiler and
+ * wording formatter never load first, and the boundaries for the
+ * example's kind must stay out of first-load JS.
  *
  * @param kind - How the example resolves consent.
+ * @param contract - `2` when the example runs the policy-packs session.
  * @returns The budget definitions its result must carry.
  */
 export const examplesPayloadBudgetsFor = function examplesPayloadBudgetsFor(
-	kind: ExampleKind
+	kind: ExampleKind,
+	contract: 1 | 2 = 1
 ): MetricBudget[] {
 	const budgets: MetricBudget[] = [
 		{
@@ -109,7 +122,34 @@ export const examplesPayloadBudgetsFor = function examplesPayloadBudgetsFor(
 			'nonEnLocaleBytes',
 			'Languages other than English stay out of first-load JavaScript.'
 		),
+		{
+			comparator: 'absolute-lte',
+			description:
+				'A first visit makes at most one policy request (/init; /state and /commands only after an act).',
+			metric: 'policyRequests',
+			threshold: 1,
+		},
+		absent(
+			'policyResolverBytes',
+			'The policy-packs resolver stays out of first-load JavaScript.'
+		),
+		absent(
+			'policyCompileBytes',
+			'The policy-packs compiler stays out of first-load JavaScript.'
+		),
+		absent(
+			'wordingFormatterBytes',
+			'The wording formatter loads with the dialog, not first.'
+		),
 	];
+	if (contract === 2) {
+		budgets.push(
+			absent(
+				'policyV1Bytes',
+				'Under contract 2 the contract-1 rule evaluator loads only when /init answers contract 1.'
+			)
+		);
+	}
 	if (kind === 'server') {
 		budgets.push(
 			absent(

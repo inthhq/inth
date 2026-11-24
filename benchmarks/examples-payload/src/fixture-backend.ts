@@ -37,6 +37,29 @@ interface PolicyFixturesModule {
 	resolveBrowserBenchInit: (manifest: never) => unknown;
 }
 
+/** The contract-2 routes of a checkout that has them (`/init?sem=2.0`, `/state`, `/commands`). */
+interface V2Backend {
+	init: (query: Record<string, string>) => Promise<unknown>;
+	state: (body: never) => Promise<unknown>;
+	commands: (batch: never) => Promise<unknown>;
+}
+
+const V2_BACKEND = 'packages/sdk/core/src/session/__tests__/bench-backend.ts';
+
+/** The checkout's contract-2 backend, or `null` for a revision without one. */
+const loadV2Backend = async function loadV2Backend(
+	root: string
+): Promise<V2Backend | null> {
+	const path = join(root, V2_BACKEND);
+	if (!existsSync(path)) {
+		return null;
+	}
+	const module = (await import(pathToFileURL(path).href)) as {
+		createBenchBackend: () => V2Backend;
+	};
+	return module.createBenchBackend();
+};
+
 /**
  * Set by the runner when it routes a hard-coded host here, so `/inth.js`
  * is configured for the origin the page asked for.
@@ -89,6 +112,34 @@ const corsHeaders = function corsHeaders(
 };
 
 /**
+ * The answer to `/init` (contract 2 for `sem=2.0` when the checkout has
+ * it) and to the contract-2 `POST /state` and `POST /commands`, or
+ * `undefined` for any other request.
+ */
+const answerPolicy = async function answerPolicy(
+	request: IncomingMessage,
+	url: URL,
+	init: unknown,
+	v2: V2Backend | null
+): Promise<unknown> {
+	if (url.pathname === '/v1/consent/init') {
+		return v2 && url.searchParams.get('sem') === '2.0'
+			? v2.init(Object.fromEntries(url.searchParams))
+			: init;
+	}
+	if (v2 === null || request.method !== 'POST') {
+		return undefined;
+	}
+	if (url.pathname === '/v1/consent/state') {
+		return v2.state(JSON.parse(await readBody(request)) as never);
+	}
+	if (url.pathname === '/v1/consent/commands') {
+		return v2.commands(JSON.parse(await readBody(request)) as never);
+	}
+	return undefined;
+};
+
+/**
  * Start the fixture backend for one checkout.
  *
  * @param options - Checkout root, port and simulated latency.
@@ -106,6 +157,7 @@ export const startFixtureBackend = async function startFixtureBackend(
 	)) as PolicyFixturesModule;
 	const manifest = await fixtures.buildBrowserBenchManifest();
 	const init = await fixtures.resolveBrowserBenchInit(manifest as never);
+	const v2 = await loadV2Backend(options.root);
 	const browserDist = join(options.root, 'packages/sdk/browser/dist');
 	let counts: Record<string, number> = {};
 
@@ -157,7 +209,8 @@ export const startFixtureBackend = async function startFixtureBackend(
 		response: ServerResponse
 	) {
 		const method = request.method ?? 'GET';
-		const path = new URL(request.url ?? '/', 'http://fixture').pathname;
+		const url = new URL(request.url ?? '/', 'http://fixture');
+		const path = url.pathname;
 		if (method === 'OPTIONS') {
 			response.writeHead(204, corsHeaders(request));
 			response.end();
@@ -178,8 +231,9 @@ export const startFixtureBackend = async function startFixtureBackend(
 			json(request, response, 200, manifest, 'public, max-age=60');
 			return;
 		}
-		if (path === '/v1/consent/init') {
-			json(request, response, 200, init);
+		const policy = await answerPolicy(request, url, init, v2);
+		if (policy !== undefined) {
+			json(request, response, 200, policy);
 			return;
 		}
 		if (path === '/v1/consent/records' && method === 'POST') {

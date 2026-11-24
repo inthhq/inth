@@ -351,7 +351,7 @@ export const expectedBenchmarkResultsFor = function expectedBenchmarkResultsFor(
 				EXAMPLES_PAYLOAD_PACKAGE,
 				example.name,
 				'examples-payload',
-				examplesPayloadBudgetsFor(example.kind)
+				examplesPayloadBudgetsFor(example.kind, example.contract)
 			)
 		),
 	];
