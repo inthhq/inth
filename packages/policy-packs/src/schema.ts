@@ -703,7 +703,6 @@ export const CommandSchema = v.pipe(
 			'opt_out.recorded',
 			'opt_out.lifted',
 			'signal.applied',
-			'request.responded',
 		]),
 		notice: v.optional(NoticeVersionSchema),
 		occurredAt: InstantSchema,

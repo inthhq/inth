@@ -1137,13 +1137,17 @@ export const resolveDetailed = function resolveDetailed(
 	});
 	const signals = resolveSignals(merged.duties, rights);
 
+	const resultsByContext = new Map<OperationContext, typeof results>();
+	for (const entry of results) {
+		resultsByContext.set(entry.ctx, [
+			...(resultsByContext.get(entry.ctx) ?? []),
+			entry,
+		]);
+	}
 	const operations: ResolvedOperation[] = sortBy(
 		contexts.map((ctx) => {
 			const union = new Map<Id, Set<Activity>>();
-			for (const { ctx: c, result } of results) {
-				if (c !== ctx) {
-					continue;
-				}
+			for (const { result } of resultsByContext.get(ctx) ?? []) {
 				for (const [packId, acts] of result.actsByPack) {
 					const set = union.get(packId) ?? new Set<Activity>();
 					acts.forEach((a) => set.add(a));
