@@ -600,8 +600,9 @@ const grantor = function grantor(
 
 /**
  * The revision an act was built at (§10.6): its `expectedRevision`, with a
- * `pending:<requestId>` read as that act's resulting revision. Null when it
- * names no known revision.
+ * `pending:<requestId>` read as the revision that act produced, so a later
+ * rejected replay of the same request never moves it. Null when it names no
+ * known revision.
  */
 const builtAtSeq = function builtAtSeq(
 	state: SessionState,
@@ -611,7 +612,7 @@ const builtAtSeq = function builtAtSeq(
 		const requestId = act.expectedRevision.slice('pending:'.length);
 		for (let i = state.log.length - 1; i >= 0; i -= 1) {
 			const entry = state.log[i];
-			if (entry?.requestId === requestId) {
+			if (entry?.requestId === requestId && entry.effective) {
 				return revisionSeq(entry.resultingRevision);
 			}
 		}
