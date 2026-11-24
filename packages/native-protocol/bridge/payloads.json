@@ -297,6 +297,90 @@
 				}
 			}
 		},
+		"sessionGateState": {
+			"direction": "js-to-native",
+			"fields": {
+				"clockOffsetMs": {
+					"nullable": false,
+					"required": true,
+					"type": "number"
+				},
+				"contract": {
+					"nullable": false,
+					"required": true,
+					"type": "number"
+				},
+				"delivered": {
+					"nullable": false,
+					"required": true,
+					"fields": {
+						"notices": {
+							"nullable": false,
+							"required": true,
+							"type": "object"
+						},
+						"objectionRoutes": {
+							"nullable": false,
+							"required": true,
+							"type": "array"
+						}
+					},
+					"type": "object"
+				},
+				"gates": {
+					"nullable": false,
+					"required": true,
+					"type": "object"
+				},
+				"policy": {
+					"nullable": true,
+					"required": true,
+					"type": "object"
+				},
+				"record": {
+					"nullable": false,
+					"required": true,
+					"type": "object"
+				},
+				"scope": {
+					"nullable": false,
+					"required": true,
+					"type": "string",
+					"values": ["device", "known-person"]
+				},
+				"semantics": {
+					"nullable": false,
+					"required": true,
+					"type": "array"
+				},
+				"state": {
+					"nullable": false,
+					"required": true,
+					"type": "object"
+				},
+				"status": {
+					"nullable": false,
+					"required": true,
+					"type": "string",
+					"values": ["pending", "ready", "refreshing", "failed"]
+				},
+				"subjectId": {
+					"nullable": false,
+					"required": true,
+					"type": "string"
+				},
+				"v": {
+					"nullable": false,
+					"required": true,
+					"type": "number"
+				},
+				"writtenAt": {
+					"nullable": false,
+					"required": true,
+					"type": "string"
+				}
+			}
+		},
 		"snapshot": {
 			"direction": "native-to-js",
 			"fields": {

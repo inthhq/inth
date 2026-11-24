@@ -23,7 +23,7 @@
  */
 
 import { COMMIT_FAILURE_REASONS } from './commit';
-import { POLICY_RESOLUTION_FAILURES } from './snapshot';
+import { POLICY_RESOLUTION_FAILURES, SESSION_STATUSES } from './snapshot';
 import {
 	TRACKING_AUTHORIZATION_STATUSES,
 	TRACKING_PRESENTATIONS,
@@ -143,6 +143,23 @@ export const BRIDGE_PAYLOADS = {
 	presenterUnavailable: {
 		code: 'string',
 		message: 'string',
+	},
+	sessionGateState: {
+		clockOffsetMs: 'number',
+		contract: 'number',
+		delivered: {
+			fields: { notices: 'object', objectionRoutes: 'array' },
+		},
+		gates: 'object',
+		policy: 'object | null',
+		record: 'object',
+		scope: { enum: ['device', 'known-person'] },
+		semantics: 'array',
+		state: 'object',
+		status: { enum: SESSION_STATUSES },
+		subjectId: 'string',
+		v: 'number',
+		writtenAt: 'string',
 	},
 	snapshot: {
 		activeUI: { enum: ACTIVE_SURFACES, nullable: true },
@@ -285,6 +302,7 @@ export const JS_TO_NATIVE_PAYLOADS = [
 	'autoPresentSettings',
 	'commitIntent',
 	'overridesInput',
+	'sessionGateState',
 	'trackingRequestOptions',
 ] as const satisfies readonly BridgePayloadName[];
 

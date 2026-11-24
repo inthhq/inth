@@ -420,3 +420,355 @@ export interface ConsentSnapshot {
 	 */
 	readonly iabMarketingPurposes: boolean | null;
 }
+
+// ---------------------------------------------------------------------------
+// Contract 2 (policy packs v2)
+//
+// Under contract 2 the consent session runs in JavaScript (Hermes) and these
+// are the values it reads and hands the native core. They mirror the types of
+// `@inth/sdk/session` and `@inth/policy-packs` by structure, not by import, so
+// this protocol stays free of the web packages;
+// `__tests__/session-protocol.type-test.ts` fails when the two drift.
+
+/** One of the five purposes; contract 2 names them as the categories do. */
+export type SessionPurpose = AllConsentNames;
+
+/** What an operation does with data (the policy-packs vocabulary). */
+export type SessionActivity =
+	| 'device-access'
+	| 'processing'
+	| 'sale'
+	| 'share'
+	| 'targeted-ads'
+	| 'profiling'
+	| 'sensitive-use';
+
+/** What an operation needs before it may run. */
+export type SessionRequirement =
+	| 'exempt'
+	| 'notice'
+	| 'objectable'
+	| 'opt-out'
+	| 'consent'
+	| 'prohibited';
+
+/** Who may meet a consent constraint. */
+export type SessionActor = 'person' | 'guardian' | 'self';
+
+/** Which part of a subject's state a value belongs to. */
+export type SessionScope = 'device' | 'known-person';
+
+/** The site's age input: whole years, half-open, or `unknown`. */
+export type SessionAgeInput =
+	| 'unknown'
+	| { readonly atLeast?: number; readonly below?: number };
+
+/** One operation of the resolved policy; `purpose:<q>` keys are synthetic. */
+export interface ClientPolicyOperation {
+	readonly key: string;
+	readonly service: string | null;
+	readonly vendor: string | null;
+	readonly purposes: readonly SessionPurpose[];
+	readonly synthetic: boolean;
+	readonly activitiesByPack: Readonly<
+		Record<string, readonly SessionActivity[]>
+	>;
+	/** Semantics flags the operation needs; a client lacking one keeps it closed. */
+	readonly requires?: readonly string[];
+}
+
+/** One resolved constraint: what an activity of an operation requires. */
+export interface ClientPolicyConstraint {
+	readonly operation: string;
+	readonly purpose: SessionPurpose;
+	readonly activity: SessionActivity;
+	readonly requirement: SessionRequirement;
+	readonly grantBy: SessionActor;
+	readonly separate: boolean;
+	readonly pack: string;
+	readonly sources: readonly string[];
+}
+
+/** One resolved right (opt-out or limit) and the operations it blocks. */
+export interface ClientPolicyRight {
+	readonly id: string;
+	readonly pack: string;
+	readonly activities: readonly SessionActivity[];
+	readonly targets: readonly {
+		readonly operation: string;
+		readonly purpose: SessionPurpose;
+		readonly activity: SessionActivity;
+	}[];
+	readonly scope: 'device' | 'known-person' | 'both';
+	readonly placement: readonly (
+		| 'persistent-link'
+		| 'settings'
+		| 'first-layer'
+	)[];
+	readonly titles: Readonly<Record<string, string>>;
+	readonly icon?: 'ca-privacy-options';
+	readonly alternativeGroup?: string;
+	readonly twoStepLift?: boolean;
+	readonly agentPermissionMayBeRequired?: boolean;
+}
+
+/** One notice version, per notice and scope. */
+export interface ClientPolicyNotice {
+	readonly id: string;
+	readonly version: string;
+	readonly placement: 'first-layer' | 'persistent-link';
+	readonly scope: SessionScope;
+	readonly operations: readonly string[];
+}
+
+/** A GPC handling bound to an activity and the right that covers it. */
+export interface ClientPolicySignal {
+	readonly signal: 'gpc';
+	readonly activity: SessionActivity;
+	readonly handling: 'honored' | 'required';
+	readonly right: string;
+}
+
+/**
+ * The resolved policy `/init` sent, without `explain`, plus the grant
+ * granularity per purpose (impl/sdk.md §2.2). The native core stores the
+ * last one and gates from it before JavaScript starts.
+ */
+export interface ClientPolicy {
+	readonly engine: string;
+	readonly artifact: string;
+	readonly hash: string;
+	readonly coverage: {
+		readonly territory: string | null;
+		readonly status: 'active' | 'expired' | 'fallback' | 'unknown';
+		readonly entry?: object;
+	};
+	readonly age: {
+		readonly input: SessionAgeInput;
+		readonly normalised: SessionAgeInput;
+	};
+	readonly operations: readonly ClientPolicyOperation[];
+	readonly constraints: readonly ClientPolicyConstraint[];
+	readonly rights: readonly ClientPolicyRight[];
+	readonly signals: readonly ClientPolicySignal[];
+	/** `ResolvedDuties`; period duties are lists of ISO 8601 periods. */
+	readonly duties: object;
+	readonly notices: readonly ClientPolicyNotice[];
+	readonly templateSet: string | null;
+	readonly reaskAfter?: string;
+	readonly agentOptOutRequiresSignedPermission: boolean;
+	readonly container: 'bar' | 'card' | 'drawer' | 'sheet' | 'responsive';
+	readonly grantGranularity: Readonly<
+		Record<SessionPurpose, 'purpose' | 'operation'>
+	>;
+}
+
+/** Session lifecycle: `refreshing` while a new `/init` is in flight. */
+export const SESSION_STATUSES = [
+	'pending',
+	'ready',
+	'refreshing',
+	'failed',
+] as const;
+
+/** One of {@link SESSION_STATUSES}. */
+export type SessionStatus = (typeof SESSION_STATUSES)[number];
+
+/** What the first layer owes: nothing, a notice, or a choice. */
+export type FirstLayer = 'none' | 'notice' | 'choice';
+
+/** What every session subscriber receives. */
+export interface SessionView {
+	readonly status: SessionStatus;
+	readonly contract: 1 | 2;
+	/** The last server revision (`root` for a subject with no events). */
+	readonly revision: string;
+	/** Acts not yet acknowledged by the server. */
+	readonly pending: number;
+	readonly firstLayer: FirstLayer;
+	/** The policy hash, or `null` before the first `/init`. */
+	readonly policy: string | null;
+}
+
+/** The kinds of control an envelope lists (impl/sdk.md §4.1). */
+export type EnvelopeControlKind =
+	| 'accept-all'
+	| 'reject-all'
+	| 'settings-link'
+	| 'purpose-switch'
+	| 'operation-switch'
+	| 'separate-switch'
+	| 'consent-step'
+	| 'objection-switch'
+	| 'right-link'
+	| 'notice-at-collection-link'
+	| 'acknowledge'
+	| 'close'
+	| 'signal-status';
+
+/** Why a switch is locked. */
+export type EnvelopeLockReason =
+	| 'exempt'
+	| 'right-exercised'
+	| 'signal-active'
+	| 'prohibited'
+	| 'needs-guardian';
+
+/** One control any UI must offer (impl/sdk.md §4.1). */
+export interface EnvelopeControl {
+	readonly id: string;
+	readonly kind: EnvelopeControlKind;
+	readonly layer: 'first' | 'settings';
+	readonly group: string;
+	readonly weight?: 'equal';
+	readonly required: boolean;
+	/** The label comes from the pack; code labels are refused. */
+	readonly locked: boolean;
+	readonly scope: SessionScope;
+	readonly viewRevision: string;
+	/** Initial value; `unanswered` renders unchecked and leaves the gate closed. */
+	readonly value?: boolean | 'unanswered';
+	readonly disabled?: boolean;
+	readonly lockReason?: EnvelopeLockReason;
+	readonly parent?: string;
+	readonly purposes?: readonly SessionPurpose[];
+	readonly operation?: string;
+	readonly vendor?: string | null;
+	readonly requirement?: SessionRequirement;
+	readonly activity?: SessionActivity;
+	readonly actor?: SessionActor;
+	readonly grants?: {
+		readonly operations: readonly string[];
+		readonly purposes: readonly SessionPurpose[];
+	};
+	readonly refuses?: {
+		readonly operations: readonly string[];
+		readonly purposes: readonly SessionPurpose[];
+	};
+	readonly rights?: readonly string[];
+	readonly exercised?: readonly string[];
+	readonly titles?: Readonly<Record<string, string>>;
+	readonly icon?: 'ca-privacy-options';
+	readonly alternativeGroup?: string;
+	readonly notice?: { readonly id: string; readonly version: string };
+}
+
+/** What a UI must offer for the current view (impl/sdk.md §4.1). */
+export interface Envelope {
+	readonly engine: string;
+	readonly firstLayer: FirstLayer;
+	readonly container: 'bar' | 'card' | 'drawer' | 'sheet' | 'responsive';
+	readonly rejectOnFirstLayer: boolean;
+	readonly equalProminence: boolean;
+	readonly onClose: 'nothing' | 'refuse';
+	readonly onContinue: 'nothing' | 'refuse';
+	/** Semantic order inside each group is preserved. */
+	readonly controls: readonly EnvelopeControl[];
+	readonly languages: {
+		readonly default: string | null;
+		readonly offer: readonly string[];
+	};
+	readonly notices: readonly string[];
+	readonly hash: string;
+}
+
+/**
+ * The session's state mirror, in the engine's form: the server's state plus
+ * the acts not yet acknowledged. Instants are ISO 8601 strings.
+ */
+export interface SessionMirror {
+	readonly seq: number;
+	readonly revisions: Readonly<Record<SessionScope, string>>;
+	readonly grants: readonly object[];
+	readonly refusals: readonly object[];
+	readonly rights: readonly object[];
+	readonly objections: readonly object[];
+	readonly signals: readonly object[];
+	readonly pendingLifts: readonly object[];
+	readonly acknowledgements: readonly {
+		readonly notice: string;
+		readonly version: string;
+		readonly scope: SessionScope;
+		readonly at: string;
+	}[];
+}
+
+/** Record v4 (impl/sdk.md §3.8): the stored decisions, mirror and hashes. */
+export interface RecordV4 {
+	readonly v: 4;
+	readonly revision: string;
+	readonly context: {
+		readonly artifact: string;
+		readonly policy: string;
+		readonly release: string;
+		readonly config: string;
+		readonly issuedAt: string;
+		readonly ageBounds: readonly number[];
+	} | null;
+	/** Keyed `${target}|${purpose}|${activity or ''}|${actor}|${scope}`. */
+	readonly decisions: Readonly<
+		Record<
+			string,
+			{
+				readonly value: boolean;
+				readonly at: string;
+				readonly requestId: string;
+				readonly status: 'pending' | 'effective' | 'ineffective' | 'legacy';
+				readonly legacyUntil?: string;
+				readonly receipt?: string;
+			}
+		>
+	>;
+	/** The last server state (`/state` or a command response). */
+	readonly server: object | null;
+	readonly deliveries: Readonly<
+		Record<string, { readonly version: string; readonly at: string }>
+	>;
+	readonly signals: Readonly<Record<string, object>>;
+	readonly hashes: {
+		readonly envelope: string | null;
+		readonly templateSet: string | null;
+	};
+}
+
+/** One gate as the session last computed it. */
+export interface NativeSessionGate {
+	readonly open: boolean;
+	/** The earliest instant the answer can change without a new act. */
+	readonly nextChangeAt: string | null;
+	/** Gate reason kinds, for diagnostics. */
+	readonly reasons: readonly string[];
+}
+
+/**
+ * What JavaScript hands the native core after every session change, through
+ * `setSessionGateState(json)`, so the native pre-JS gate can answer before
+ * JavaScript starts on the next launch.
+ *
+ * `policy`, `state`, `delivered`, `scope` and `semantics` are exactly the
+ * engine's `GateInput` without `at`: a native port of `gate` evaluates them
+ * at its own clock plus `clockOffsetMs`. `gates` is what JavaScript computed
+ * at `writtenAt`; a reader without the port may trust `open` only while
+ * `nextChangeAt` has not passed. Before any policy (`policy: null`) and while
+ * `status` is not `ready`, every non-exempt gate reads closed.
+ */
+export interface NativeSessionGateState {
+	readonly v: 1;
+	readonly contract: 2;
+	readonly status: SessionStatus;
+	/** Server clock minus device clock, in milliseconds. */
+	readonly clockOffsetMs: number;
+	/** Server-clock instant the state was computed at. */
+	readonly writtenAt: string;
+	readonly subjectId: string;
+	readonly policy: ClientPolicy | null;
+	readonly record: RecordV4;
+	readonly state: SessionMirror;
+	readonly delivered: {
+		readonly notices: Readonly<Record<string, string>>;
+		readonly objectionRoutes: readonly string[];
+	};
+	readonly scope: SessionScope;
+	readonly semantics: readonly string[];
+	readonly gates: Readonly<Record<string, NativeSessionGate>>;
+}

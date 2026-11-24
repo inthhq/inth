@@ -4,6 +4,7 @@
  */
 
 import type {
+	AllConsentNames,
 	ConsentState,
 	ConsentSubject,
 	ExplicitChoice,
@@ -227,7 +228,10 @@ export interface SavePayload {
 	overrides: Readonly<KernelOverrides>;
 	user: Readonly<KernelUser> | null;
 	model: KernelModel;
-	/** The surface the action came from; `widget` for an inline preference widget. */
+	/**
+	 * The surface the action came from; `widget` for an inline preference widget.
+	 * Contract 1 only: a contract-2 command carries {@link WireCommand.source}.
+	 */
 	uiSource: KernelActiveUI | 'widget';
 	consentAction: 'all' | 'necessary' | 'custom';
 	policySnapshotToken: string | null;
@@ -288,3 +292,126 @@ export interface SavePayload {
 }
 
 export type NativeSavePayload = SavePayload;
+
+// ---------------------------------------------------------------------------
+// Contract 2 (policy packs v2)
+
+/**
+ * Where a contract-2 press came from. A stock surface names its own; every
+ * hook defaults to `custom-ui`, so an app's own settings screen is recorded
+ * as such rather than as the surface the policy resolved.
+ */
+export type SessionCommandSource = 'banner' | 'dialog' | 'widget' | 'custom-ui';
+
+/** What a contract-2 act does (api.md §4.1). */
+export type WireAction =
+	| 'grant'
+	| 'refuse'
+	| 'withdraw'
+	| 'object'
+	| 'opt-out'
+	| 'limit'
+	| 'lift'
+	| 'acknowledge'
+	| 'dismiss'
+	| 'signal'
+	| 'respond';
+
+/** One decision a command carries; a separate grant names its activity. */
+export interface WireDecision {
+	readonly operation: string;
+	readonly purpose: AllConsentNames;
+	readonly activity?: string;
+	readonly value: boolean;
+	readonly constraintSources: readonly string[];
+}
+
+/**
+ * One contract-2 act as the session sends it to `POST /v1/consent/commands`
+ * (impl/sdk.md §3.6). It is built once, with its digest, and never rebuilt:
+ * the outbox replays it unchanged.
+ */
+export interface WireCommand {
+	readonly kind:
+		| 'consent.saved'
+		| 'notice.acknowledged'
+		| 'prompt.dismissed'
+		| 'opt_out.recorded'
+		| 'opt_out.lifted'
+		| 'signal.applied';
+	readonly action: WireAction;
+	/** `purpose:<p>`, `operation:<key>`, `right:<id>`, `notice:<scope>`, `prompt` or `request:<id>`. */
+	readonly target: string;
+	readonly scope: 'device' | 'known-person';
+	readonly idempotencyKey: string;
+	readonly requestId: string;
+	readonly expectedRevision: string;
+	readonly occurredAt: string;
+	readonly actor: {
+		readonly type:
+			| 'subject'
+			| 'guardian'
+			| 'agent'
+			| 'business'
+			| 'operator'
+			| 'system';
+		readonly preparedBy?: 'agent';
+		readonly confirmedBy?: 'subject' | 'guardian';
+		readonly authorization?: {
+			readonly kind: 'signed-permission' | 'guardian' | 'account';
+			readonly ref: string;
+		};
+	};
+	readonly source?: SessionCommandSource | 'agent-tool' | 'signal';
+	/** The envelope control pressed. */
+	readonly control?: string;
+	/** The envelope hash the press was made on. */
+	readonly envelope?: string;
+	readonly viewRevision?: string;
+	readonly decisions?: readonly WireDecision[];
+	readonly wording?: {
+		readonly templateSet: string;
+		readonly language: string;
+		readonly variables: Readonly<Record<string, object>>;
+		readonly slots: readonly string[];
+		readonly codeLabels: readonly object[];
+	};
+	readonly notice?: string;
+	readonly right?: string;
+	readonly step?: 1 | 2;
+	readonly signal?: 'gpc';
+	readonly bindings?: readonly {
+		readonly activity: string;
+		readonly right: string;
+	}[];
+	readonly adapters?: readonly object[];
+}
+
+/** Why the session refused a press; nothing was recorded. */
+export type PressFailureReason =
+	| 'stale-view'
+	| 'not-in-envelope'
+	| 'locked'
+	| 'needs-person'
+	| 'needs-guardian'
+	| 'needs-self'
+	| 'policy-pending'
+	| 'context-expired'
+	| 'step-expired';
+
+/** The outcome of a contract-2 press, save, dismissal or acknowledgement. */
+export type PressResult =
+	| {
+			readonly ok: true;
+			readonly acts: readonly {
+				readonly requestId: string;
+				readonly action: WireAction;
+				readonly effective: boolean | 'pending';
+			}[];
+			/** A two-step lift waits for the confirming second press. */
+			readonly confirmationRequired?: {
+				readonly control: string;
+				readonly step: 2;
+			};
+	  }
+	| { readonly ok: false; readonly reason: PressFailureReason };
