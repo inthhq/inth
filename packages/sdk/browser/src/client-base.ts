@@ -1,17 +1,17 @@
 import {
 	applyExperimentAssignment,
 	applyExperimentTheme,
-	evaluateConsent,
 	declareOwnedVendors,
 	forgetOwnedVendors,
+	hasIn,
 	IABUnavailableError,
-	isVendorAllowed,
 } from '@inth/sdk-core';
 import type {
 	AllConsentNames,
 	ConsentPresentation,
 	ConsentSnapshot,
 	HasCondition,
+	HasTarget,
 	KernelActiveUI,
 	KernelOverrides,
 	KernelUser,
@@ -509,9 +509,8 @@ export const createConsentClientWith = function createConsentClientWith(
 		getVendorChoice() {
 			return kernel.getSnapshot().vendorChoice;
 		},
-		has(condition: HasCondition<AllConsentNames>) {
-			const snapshot = kernel.getSnapshot();
-			return evaluateConsent({ category: condition }, snapshot);
+		has(target: HasTarget | HasCondition<AllConsentNames>) {
+			return hasIn(kernel.getSnapshot(), target);
 		},
 		hasConsented() {
 			return hasDecided(kernel.getSnapshot());
@@ -520,7 +519,7 @@ export const createConsentClientWith = function createConsentClientWith(
 			await runtime.identify(user);
 		},
 		isVendorAllowed(vendorId: string) {
-			return isVendorAllowed(kernel.getSnapshot(), vendorId);
+			return hasIn(kernel.getSnapshot(), { service: vendorId });
 		},
 		kernel,
 		mode: mode.name,

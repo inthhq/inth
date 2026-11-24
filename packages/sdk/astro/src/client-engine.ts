@@ -19,7 +19,7 @@
  * @internal
  */
 
-import { isVendorAllowed, watchRevocationReload } from '@inth/sdk/engine';
+import { hasIn, watchRevocationReload } from '@inth/sdk/engine';
 import type {
 	ConsentKernel,
 	ConsentSnapshot,
@@ -720,11 +720,14 @@ const createClient = function createClient(
 		getVendorChoice() {
 			return runtime.kernel.getSnapshot().vendorChoice;
 		},
+		has(target) {
+			return hasIn(runtime.kernel.getSnapshot(), target);
+		},
 		async identify(user: KernelUser) {
 			await runtime.identify(user);
 		},
 		isVendorAllowed(vendorId: string) {
-			return isVendorAllowed(runtime.kernel.getSnapshot(), vendorId);
+			return hasIn(runtime.kernel.getSnapshot(), { service: vendorId });
 		},
 		async openDialog(
 			kind: ConsentDialogKind = 'preferences',

@@ -1037,10 +1037,15 @@ export const runInitScript = function runInitScript(
 		getSnapshot: () => (api ? api.getSnapshot() : readSnapshot()),
 		getVendorChoice: () =>
 			api ? api.getVendorChoice() : readSnapshot().vendorChoice,
-		has: (condition: Parameters<ConsentClient['has']>[0]) =>
-			api
-				? api.has(condition)
-				: isRunnableNow({ category: condition }, readSnapshot()),
+		has(condition: Parameters<ConsentClient['has']>[0]) {
+			if (api) {
+				return api.has(condition);
+			}
+			// A service gate needs the engine's policy.
+			return typeof condition === 'object' && 'service' in condition
+				? false
+				: isRunnableNow({ category: condition }, readSnapshot());
+		},
 		hasConsented: () => (api ? api.hasConsented() : hasDecided(readSnapshot())),
 		hosted: hostedMarker,
 		get hosting() {

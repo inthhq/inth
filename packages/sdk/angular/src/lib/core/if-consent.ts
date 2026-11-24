@@ -7,22 +7,27 @@ import {
 	TemplateRef,
 	ViewContainerRef,
 } from '@angular/core';
-import type { AllConsentNames, HasCondition } from '@inth/sdk/engine';
+import type {
+	AllConsentNames,
+	HasCondition,
+	HasTarget,
+} from '@inth/sdk/engine';
 
 import { ConsentManager } from './consent-manager';
 
 /** The template context of {@link IfConsent}. */
 export interface IfConsentContext {
 	/** The condition, as `let-condition`. */
-	$implicit: HasCondition<AllConsentNames>;
+	$implicit: HasTarget | HasCondition<AllConsentNames>;
 	/** The condition, as `*inthIfConsent="…; as condition"`. */
-	inthIfConsent: HasCondition<AllConsentNames>;
+	inthIfConsent: HasTarget | HasCondition<AllConsentNames>;
 }
 
 /**
  * Renders its template while a consent condition holds, else the `else`
  * template. The condition is the one `ConsentManager.has()` takes: a
- * category name or a boolean combination of them.
+ * purpose, `{ service }` or `{ service, operation }`, or a deprecated
+ * category condition.
  *
  * Content that must not load before consent, such as an embed, stays out
  * of the DOM until the condition holds, and leaves it when consent is
@@ -33,7 +38,7 @@ export interface IfConsentContext {
  * <iframe *inthIfConsent="'marketing'; else blocked" src="https://example.com/embed"></iframe>
  * <ng-template #blocked>Accept marketing cookies to see this video.</ng-template>
  *
- * <app-chat *inthIfConsent="{ and: ['functionality', 'experience'] }" />
+ * <app-chat *inthIfConsent="{ service: 'intercom' }" />
  * ```
  */
 @Directive({ selector: '[inthIfConsent]' })
@@ -43,7 +48,9 @@ export class IfConsent {
 	readonly #container = inject(ViewContainerRef);
 
 	/** The consent condition. */
-	readonly inthIfConsent = input.required<HasCondition<AllConsentNames>>();
+	readonly inthIfConsent = input.required<
+		HasTarget | HasCondition<AllConsentNames>
+	>();
 
 	/** Rendered while the condition does not hold. */
 	readonly inthIfConsentElse = input<TemplateRef<unknown> | null>(null);

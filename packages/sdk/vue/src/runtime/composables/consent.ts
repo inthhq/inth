@@ -1,5 +1,6 @@
 import type { CONSENT_CATEGORY } from '@inth/sdk/consent-record';
-import { isVendorAllowed } from '@inth/sdk/engine';
+import type { HasTarget, LegacyCondition } from '@inth/sdk/engine';
+import { hasIn } from '@inth/sdk/engine';
 import { computed } from 'vue';
 import type { ComputedRef } from 'vue';
 
@@ -34,8 +35,31 @@ const useHasConsent = function useHasConsent() {
 };
 
 /**
+ * Whether a purpose, a service or one of a service's operations may run:
+ * the one `has()` every framework shares, at the snapshot's own clock.
+ *
+ * @param target - A purpose (`'measurement'`), `{ service }` or
+ * `{ service, operation }`. A category condition still works and is
+ * deprecated.
+ * @returns A computed `true` while the target's gate is open.
+ * @example
+ * ```ts
+ * const analytics = useHas({ service: 'posthog' });
+ * ```
+ */
+const useHas = function useHas(
+	target: HasTarget | LegacyCondition
+): ComputedRef<boolean> {
+	const context = useConsentKernelContext();
+	return computed(() =>
+		hasIn(context.snapshot.value, target, context.snapshot.value.evaluatedAt)
+	);
+};
+
+/**
  * Whether one vendor may load: it is declared, its category condition
- * passes, and outside IAB the visitor has not turned it off.
+ * passes, and outside IAB the visitor has not turned it off. Under
+ * contract 2 the vendor id is a service id: `useHas({ service: vendorId })`.
  *
  * @param vendorId - Vendor id as declared in `vendors`, on a script or by
  * the backend.
@@ -49,14 +73,7 @@ const useHasConsent = function useHasConsent() {
 const useVendorAllowed = function useVendorAllowed(
 	vendorId: string
 ): ComputedRef<boolean> {
-	const context = useConsentKernelContext();
-	return computed(() =>
-		isVendorAllowed(
-			context.snapshot.value,
-			vendorId,
-			context.snapshot.value.evaluatedAt
-		)
-	);
+	return useHas({ service: vendorId });
 };
 
 export type ConsentSaveInput = CONSENT_CATEGORY[] | 'all' | 'none';
@@ -91,6 +108,7 @@ const useConsentSave = function useConsentSave() {
 export {
 	useConsent,
 	useConsentSave,
+	useHas,
 	useHasConsent,
 	useStoredConsent,
 	useVendorAllowed,

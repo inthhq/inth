@@ -623,6 +623,9 @@ export const startDeferredClient = function startDeferredClient(
 		getVendorChoice() {
 			return engine ? engine.getVendorChoice() : snapshot.vendorChoice;
 		},
+		has(target) {
+			return engine ? engine.has(target) : false;
+		},
 		async identify(user) {
 			await (engine ?? (await start())).identify(user);
 		},

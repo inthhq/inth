@@ -10,6 +10,7 @@
 export {
 	buildPrefetchScript,
 	defineExperiment,
+	hasIn,
 	isVendorAllowed,
 	vendorsListedUnder,
 	webViewConsentSource,
@@ -19,6 +20,8 @@ export type {
 	CategoryDecision,
 	ExperimentArmName,
 	ExperimentAssignment,
+	HasTarget,
+	LegacyCondition,
 	PrefetchOptions,
 	ResolvedVendor,
 	Script,
