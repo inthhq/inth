@@ -114,6 +114,7 @@
 		"fmt": "vp fmt -c ../../oxfmt.sdk.config.ts .",
 		"generate:bridge-schema": "vpx scripts/generate-bridge-schema.ts",
 		"generate:fixtures": "vpx scripts/generate-protocol-fixtures.ts",
+		"generate:policy-gate-fixtures": "vpx scripts/generate-policy-gate-fixtures.ts",
 		"lint": "vp lint -c ../../oxlint.sdk.config.ts ./src",
 		"prepack": "pnpm run build:docs && bun -e \"await Bun.write('LICENSE.md', Bun.file('../../LICENSE')); await Bun.write('NOTICE', Bun.file('../../NOTICE'));\" && bun ../../scripts/sync-vendored-core.ts && bun ../../scripts/sync-vendored-apple.ts && bun ../../scripts/verify-package-artifacts.ts",
 		"test": "vp test run --passWithNoTests",
