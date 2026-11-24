@@ -22,7 +22,7 @@
 			"input": {
 				"type": "value",
 				"value": {
-					"n": [1e21, 5e-324, 0, 0.1, 100]
+					"n": [1e21, 5e-324, -0, 0.1, 100]
 				}
 			},
 			"name": "numbers"
@@ -43,8 +43,8 @@
 		},
 		{
 			"expected": {
-				"canonical": "{\"\\r\":2,\"a\":4,\"ö\":3,\"€\":1}",
-				"hash": "value:f5f22ad6197f3ae29bb32d373a93dfb1d80146e7ebb0cda56de96c07ca966f1c"
+				"canonical": "{\"\\r\":2,\"a\":4,\"ö\":3,\"€\":1,\"😀\":6,\"Ａ\":5}",
+				"hash": "value:70abf1e63176742205fc30376d61b77de9a856f439f3dda56c6a62ebb6d484ce"
 			},
 			"input": {
 				"type": "value",
@@ -52,7 +52,9 @@
 					"€": 1,
 					"\r": 2,
 					"ö": 3,
-					"a": 4
+					"a": 4,
+					"Ａ": 5,
+					"😀": 6
 				}
 			},
 			"name": "utf16-key-order"

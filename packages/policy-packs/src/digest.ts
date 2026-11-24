@@ -61,13 +61,24 @@ export const nfc = function nfc(text: string): string {
 	return text.normalize('NFC');
 };
 
+// With the `u` flag a paired surrogate is one code point, so only a lone one matches.
+const LONE_SURROGATE = /[\ud800-\udfff]/u;
+
+/** NFC, after rejecting lone surrogates (RFC 8785 §3.2.2.2 requires I-JSON). */
+const canonicalString = function canonicalString(text: string): string {
+	if (LONE_SURROGATE.test(text)) {
+		throw new TypeError('Canonical JSON has no lone surrogates');
+	}
+	return nfc(text);
+};
+
 /** RFC 8785 canonical JSON, with every string NFC-normalised. */
 export const canonicalize = function canonicalize(value: unknown): string {
 	if (value === null) {
 		return 'null';
 	}
 	if (typeof value === 'string') {
-		return JSON.stringify(nfc(value));
+		return JSON.stringify(canonicalString(value));
 	}
 	if (typeof value === 'number') {
 		return serializeNumber(value);
@@ -86,8 +97,11 @@ export const canonicalize = function canonicalize(value: unknown): string {
 	if (typeof value === 'object') {
 		const entries = Object.entries(value as Record<string, unknown>)
 			.filter(([, entry]) => entry !== undefined)
-			.map(([key, entry]) => [nfc(key), entry] as const)
+			.map(([key, entry]) => [canonicalString(key), entry] as const)
 			.sort(([a], [b]) => compareCodeUnits(a, b));
+		if (entries.some(([key], i) => i > 0 && entries[i - 1]?.[0] === key)) {
+			throw new TypeError('Canonical JSON has no duplicate property names');
+		}
 		return `{${entries.map(([key, entry]) => `${JSON.stringify(key)}:${canonicalize(entry)}`).join(',')}}`;
 	}
 	throw new TypeError(`Canonical JSON has no ${typeof value}`);

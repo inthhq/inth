@@ -402,8 +402,12 @@ export const vectorInputs = function vectorInputs(): Record<
 			},
 			{ input: { type: 'value', value: { s: 'é', t: 'é' } }, name: 'nfc' },
 			{
-				// oxlint-disable-next-line sort-keys -- the case checks key ordering
-				input: { type: 'value', value: { '€': 1, '\r': 2, ö: 3, a: 4 } },
+				// U+1F600 sorts before U+FF21 by UTF-16 code units, after it by code point.
+				input: {
+					type: 'value',
+					// oxlint-disable-next-line sort-keys -- the case checks key ordering
+					value: { '€': 1, '\r': 2, ö: 3, a: 4, '\uff21': 5, '\u{1f600}': 6 },
+				},
 				name: 'utf16-key-order',
 			},
 			{
@@ -681,13 +685,30 @@ export const vectorInputs = function vectorInputs(): Record<
 	};
 };
 
+const NEGATIVE_ZERO = '\u0000inth-negative-zero\u0000';
+
+/**
+ * JSON text for a vector file. Unlike `JSON.stringify`, it writes `-0` as
+ * `-0`, which `JSON.parse` reads back as negative zero.
+ */
+export const vectorJson = function vectorJson(
+	value: unknown,
+	space?: string
+): string {
+	return JSON.stringify(
+		value,
+		(_, v: unknown) => (Object.is(v, -0) ? NEGATIVE_ZERO : v),
+		space
+	).replaceAll(JSON.stringify(NEGATIVE_ZERO), '-0');
+};
+
 /** Builds every vector file from the inputs and the current engine. */
 export const buildVectorFiles = function buildVectorFiles(): VectorFile[] {
 	const inputs = vectorInputs();
 	return (Object.keys(inputs) as VectorModule[]).sort().map((module) => ({
 		cases: inputs[module].map(({ name, input }) => {
 			// Round-trip through JSON so the expected output is what a reader gets.
-			const json = JSON.parse(JSON.stringify(input)) as never;
+			const json = JSON.parse(vectorJson(input)) as never;
 			return { expected: RUNNERS[module](json), input: json, name };
 		}),
 		engine: ENGINE_VERSION,
