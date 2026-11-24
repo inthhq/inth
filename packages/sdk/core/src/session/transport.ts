@@ -19,7 +19,7 @@ import {
 	parseV2StateResponse,
 } from '@inth/sdk-schema/v2';
 
-import { V1_ROUTES, trimTrailingSlash } from '../transports/v1/v1-routes';
+import { V1_ROUTES, trimTrailingSlash } from '../transports/v1/paths';
 import { ContractOneAnswer } from './contract-one-answer';
 import { V2RequestError } from './v2-request-error';
 

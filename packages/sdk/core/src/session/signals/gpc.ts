@@ -11,7 +11,7 @@ import { observeSignals } from '@inth/policy-packs/state';
 import type { SessionState } from '@inth/policy-packs/state';
 import type { Activity, ResolvedPolicy } from '@inth/policy-packs/types';
 
-import { readGlobalPrivacyControl } from '../../libs/read-global-privacy-control';
+import { readGlobalPrivacyControl } from '../../libs/global-privacy-control';
 import type { StoredSignal } from '../record-v4.model';
 import { signalKey } from '../session-state.model';
 

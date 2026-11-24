@@ -8,10 +8,10 @@
 import type { OperationKey, Purpose } from '@inth/policy-packs/types';
 import { isPurpose, syntheticKey } from '@inth/policy-packs/vocabulary';
 
-import type { ConsentState } from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
 import { has as hasLegacy } from '../libs/has';
 import type { HasCondition } from '../libs/has';
+import type { ConsentState } from '../types';
 
 /** `has(purpose)`, `has({ service })`, `has({ service, operation })`. */
 export type HasTarget =

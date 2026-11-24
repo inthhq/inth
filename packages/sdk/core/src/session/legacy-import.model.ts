@@ -13,18 +13,28 @@ import type {
 	ResolvedPolicy,
 } from '@inth/policy-packs/types';
 
+import type { ConsentSubject } from '../consent-record/types';
 import type {
 	StoredConsentEnvelope,
-	StoredOptOutRecord,
 	StoredVendorChoice,
-} from '../modules/persistence/record-codec.model';
+} from '../modules/persistence/record-codec';
 import type { StoredDecision } from './record-v4.model';
 import { decisionKey } from './record-v4.model';
+
+/** A v3 opt-out record: the refused rights and when they were recorded. */
+export interface V3OptOutRecord {
+	version: 1;
+	rights: ('sale' | 'share' | 'targeted_ads')[];
+	method: 'button' | 'gpc' | 'api' | 'propagated';
+	recordedAt: number;
+	heldBy: 'device' | 'person' | 'both';
+	subject?: ConsentSubject;
+}
 
 export interface V3Records {
 	envelope?: StoredConsentEnvelope | null;
 	vendors?: StoredVendorChoice | null;
-	optOut?: StoredOptOutRecord | null;
+	optOut?: V3OptOutRecord | null;
 }
 
 export interface V3Import {

@@ -60,11 +60,11 @@ import {
 } from '@inth/sdk-schema/v2';
 
 import { STORAGE_KEY_V2 } from '../libs/storage-keys';
-import type { StoredConsentEnvelope } from '../modules/persistence/record-codec.model';
+import type { StoredConsentEnvelope } from '../modules/persistence/record-codec';
 import {
 	encodeStoredConsentEnvelopeCompact,
 	encodeStoredConsentEnvelopeJson,
-} from '../modules/persistence/writer/record-encode.model';
+} from '../modules/persistence/writer/encode';
 import { version as sdkVersion } from '../version';
 import type { ClientPolicy, PolicyView } from './client-policy.model';
 import { SUPPORTED_SEMANTICS, toPolicyView } from './client-policy.model';
