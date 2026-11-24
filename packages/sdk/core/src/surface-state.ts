@@ -20,6 +20,8 @@ export { allConsentNames, consentTypes } from './consent/consent-types';
 export type { AllConsentNames, ConsentType } from './consent/consent-types';
 export { has } from './libs/has';
 export type { HasCondition } from './libs/has';
+export { hasIn } from './session/has';
+export type { HasTarget, LegacyCondition } from './session/has';
 export { deniedVendorIds } from './modules/vendor-denial';
 export { vendorsListedUnder } from './libs/vendor-listing';
 export { IABUnavailableError, policyNeedsIAB } from './libs/iab-unavailable';

@@ -6,10 +6,19 @@
  * `/v1/consent/commands`, stores record v4 and answers `has()` from its
  * gates. Contract 1 (today's runtime) is untouched.
  *
+ * `createSessionKernel` puts the session behind the `ConsentKernel` shape
+ * framework adapters read, and loads the contract-1 kernel only when
+ * `/init` answers contract 1.
+ *
  * @packageDocumentation
  */
 
 // oxlint-disable-next-line oxc/no-barrel-file -- One module.
+export {
+	type SessionKernelConfig,
+	createSessionKernel,
+} from '../kernel/session-kernel';
+export type { SessionSnapshot } from '../kernel/session-snapshot.model';
 export {
 	type ConsentSession,
 	type ConsentSessionOptions,

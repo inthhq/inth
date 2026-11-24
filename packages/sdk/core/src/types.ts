@@ -13,6 +13,18 @@ import type {
 	Vendor,
 } from '@inth/sdk-schema/types';
 import type { Translations } from '@inth/sdk-translations';
+
+import type {
+	ConsentSubject,
+	EvaluationPolicy,
+	ExplicitChoice,
+	NoticeDismissal,
+	OptionalConsentCategory,
+	PromptReason,
+	PromptRequirement,
+	RestrictionReason,
+} from './consent-record/types';
+import type { RecordIssue } from './consent-record/validation';
 /**
  * Kernel public types.
  *
@@ -26,23 +38,12 @@ import type { Translations } from '@inth/sdk-translations';
  * active policy, expiry, scope and privacy signals. Draft values never
  * establish processing permissions.
  */
-
-import type {
-	ConsentSubject,
-	EvaluationPolicy,
-	ExplicitChoice,
-	NoticeDismissal,
-	OptionalConsentCategory,
-	PromptReason,
-	PromptRequirement,
-	RestrictionReason,
-} from './consent-record/types';
-import type { RecordIssue } from './consent-record/validation';
 import type { AllConsentNames } from './consent/consent-types';
 import type { ExperimentAssignment, ExperimentGate } from './libs/experiment';
 import type { HasCondition } from './libs/has';
 import type { VendorDetails } from './libs/script-loader/types';
 import type { PublisherRestriction } from './options/iab-tcf';
+import type { SessionView } from './session/view';
 
 // Re-export schema types that consumers need so they don't have to
 // import from @inth/sdk/schema directly for routine work.
@@ -91,11 +92,46 @@ export type KernelHosting = 'inth' | 'self-hosted';
  * - `opt-in`  — optional categories are denied until a valid explicit grant
  * - `opt-out` — optional categories are allowed until denied
  * - `iab`     — an IAB rule with the IAB module enabled
+ * - `policy-packs` — contract 2: gates come from the resolved policy
  *
  * The kernel always resolves a model because every non-matched resolution uses the
  * safe opt-in fallback rule.
  */
-export type KernelModel = 'opt-in' | 'opt-out' | 'iab' | 'none';
+export type KernelModel =
+	| 'opt-in'
+	| 'opt-out'
+	| 'iab'
+	| 'none'
+	| 'policy-packs';
+
+/** Signals the visitor's browser sends (contract 2: GPC only). */
+export interface SignalObservations {
+	readonly gpc: boolean;
+}
+
+/** What the first layer owes; the values of `promptRequirement.kind`. */
+export type FirstLayer = 'none' | 'notice' | 'choice';
+
+/**
+ * One contract-2 gate as every snapshot types it. These snapshot fields
+ * are structural, so the `@inth/sdk` declarations name no engine package;
+ * `SessionSnapshot` from `@inth/sdk-core/session` types them in full.
+ */
+export interface SnapshotGate {
+	readonly open: boolean;
+	readonly reasons: readonly Readonly<{ kind: string }>[];
+	/** ISO instant the outcome can change without a new act. */
+	readonly nextChangeAt: string | null;
+}
+
+/** The contract-2 policy as every snapshot types it; see {@link SnapshotGate}. */
+export interface SnapshotPolicy {
+	/** The engine semantics the policy was resolved with (`e<n>`). */
+	readonly engine: string;
+	readonly operations: readonly { readonly key: string }[];
+}
+
+export type { SessionView };
 
 /**
  * Consent model alias used by UI adapters.
@@ -363,6 +399,26 @@ export type HydrationResult =
  * value did not change.
  */
 export interface ConsentSnapshot {
+	// -- Policy contract -------------------------------------------------------
+	/** `2` when the kernel runs the policy-packs session; `1` is today's rule evaluator. */
+	readonly contract: 1 | 2;
+	/** Contract 2: the policy `/init` resolved; `null` before init and under contract 1. */
+	readonly policy: Readonly<SnapshotPolicy> | null;
+	/** Contract 2: the session's state mirror; `null` under contract 1. */
+	readonly session: Readonly<SessionView> | null;
+	/** What the first layer owes. Replaces `promptRequirement`. */
+	readonly firstLayer: FirstLayer;
+	/** Contract 2: site and synthetic operation gates; empty under contract 1. */
+	readonly gates: ReadonlyMap<string, SnapshotGate>;
+	/** Replaces `privacySignals`. */
+	readonly signals: Readonly<SignalObservations>;
+	/** Contract 2: `/init`'s wording; `null` before init and under contract 1. */
+	readonly wording: Readonly<object> | null;
+	/** Contract 2: `/init`'s code registration; `null` before init and under contract 1. */
+	readonly registration: 'known' | 'unknown' | 'none' | null;
+	/** Contract 2: services declared in code, with their resolved purpose. */
+	readonly codeServices: Readonly<Record<string, AllConsentNames>> | null;
+
 	/** Volatile external CMP authority, when configured. Never persisted as a receipt. */
 	readonly externalPermissions?: Readonly<ConsentState>;
 	/** Configured and discovered categories. Null uses the full policy scope. */

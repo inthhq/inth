@@ -3,15 +3,33 @@
  * the session computed for the current snapshot and never re-evaluates;
  * under contract 1 it evaluates the legacy condition over category
  * permissions exactly as before.
+ *
+ * A contract-1 snapshot is answered by the rule the contract-1 kernel
+ * registers when it is created, so this module never imports the rule
+ * evaluator and a contract-2 page loads none of it.
  */
-
-import type { OperationKey, Purpose } from '@inth/policy-packs/types';
-import { isPurpose, syntheticKey } from '@inth/policy-packs/vocabulary';
 
 import type { AllConsentNames } from '../consent/consent-types';
 import { has as hasLegacy } from '../libs/has';
 import type { HasCondition } from '../libs/has';
-import type { ConsentState } from '../types';
+import { isProductionBuild } from '../libs/is-production';
+import type { ConsentSnapshot, ConsentState } from '../types';
+
+// The engine's `Purpose`, `isPurpose` and `syntheticKey`, written out:
+// `@inth/sdk` re-exports this module from its root entry, whose code and
+// declarations name no engine package.
+type Purpose = AllConsentNames;
+type OperationKey = string;
+
+const PURPOSES: ReadonlySet<string> = new Set<Purpose>([
+	'necessary',
+	'functionality',
+	'experience',
+	'measurement',
+	'marketing',
+]);
+const isPurpose = (value: string): value is Purpose => PURPOSES.has(value);
+const syntheticKey = (purpose: Purpose): OperationKey => `purpose:${purpose}`;
 
 /** `has(purpose)`, `has({ service })`, `has({ service, operation })`. */
 export type HasTarget =
@@ -40,6 +58,27 @@ export interface PermissionSource {
 }
 
 export type HasSource = GateSource | PermissionSource;
+
+/** How a contract-1 snapshot answers `has`, at a gate clock. */
+export type ContractOneHas = (
+	snapshot: ConsentSnapshot,
+	target: HasTarget | LegacyCondition,
+	now?: number
+) => boolean;
+
+let contractOneHas: ContractOneHas | null = null;
+
+/**
+ * Sets the contract-1 answer. The contract-1 kernel calls it on creation,
+ * so every contract-1 snapshot is read with the evaluator that made it.
+ *
+ * @internal
+ */
+export const registerContractOneHas = function registerContractOneHas(
+	answer: ContractOneHas
+): void {
+	contractOneHas = answer;
+};
 
 const warned = new Set<string>();
 const warnOnce = (source: GateSource, message: string): void => {
@@ -102,14 +141,50 @@ const isServiceTarget = (
 	target !== null &&
 	typeof (target as { service?: unknown }).service === 'string';
 
+const warnInDevelopment = (message: string): void => {
+	if (!isProductionBuild()) {
+		console.warn(message);
+	}
+};
+
+const isSnapshot = (
+	source: HasSource | ConsentSnapshot
+): source is ConsentSnapshot => 'effectivePermissions' in source;
+
+const snapshotSource = function snapshotSource(
+	snapshot: ConsentSnapshot
+): GateSource {
+	return {
+		codeServices: snapshot.codeServices ?? undefined,
+		contract: 2,
+		gates: snapshot.gates,
+		registration: snapshot.registration ?? undefined,
+		// Before `/init` every service is unknown; that is no mistake of the site's.
+		warn: snapshot.policy === null ? undefined : warnInDevelopment,
+	};
+};
+
 /**
  * `has(target)` against one snapshot. Every framework calls this, so they
  * all give one answer at one snapshot.
+ *
+ * @param now - Contract 1 only: the gate clock an expiry is checked at
+ * (default now). Contract-2 gates carry their own deadlines.
  */
 export const hasIn = function hasIn(
-	source: HasSource,
-	target: HasTarget | LegacyCondition
+	input: HasSource | ConsentSnapshot,
+	target: HasTarget | LegacyCondition,
+	now?: number
 ): boolean {
+	if (isSnapshot(input) && input.contract === 1) {
+		if (contractOneHas) {
+			return contractOneHas(input, target, now);
+		}
+		return isServiceTarget(target)
+			? false
+			: hasLegacy(target as LegacyCondition, input.effectivePermissions);
+	}
+	const source = isSnapshot(input) ? snapshotSource(input) : input;
 	if (source.contract === 1) {
 		return isServiceTarget(target)
 			? false

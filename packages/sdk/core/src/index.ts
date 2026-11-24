@@ -34,6 +34,8 @@ export {
 	OPTIONAL_CONSENT_CATEGORIES,
 } from './consent-record';
 export { createConsentKernel } from './kernel';
+export { hasIn } from './session/has';
+export type { HasTarget, LegacyCondition } from './session/has';
 
 export {
 	resolveIABBannerCopy,
@@ -117,6 +119,11 @@ export type {
 	ConsentKernel,
 	ConsentSnapshot,
 	ConsentState,
+	FirstLayer,
+	SessionView,
+	SignalObservations,
+	SnapshotGate,
+	SnapshotPolicy,
 	GlobalVendorList,
 	HydrationRecords,
 	HydrationResult,

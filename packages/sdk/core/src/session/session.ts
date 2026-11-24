@@ -162,7 +162,10 @@ import {
 	createV2Transport,
 	V2RequestError,
 } from './transport';
+import type { SessionStatus, SessionView } from './view';
 import { commandKind, localActs, targetKey } from './wire-command.model';
+
+export type { SessionStatus, SessionView } from './view';
 
 /** Gate reasons the session adds to the engine's. */
 export type SessionGateReason = GateReason | { kind: 'policy-pending' };
@@ -181,19 +184,6 @@ export interface SessionGateResult extends Omit<GateResult, 'reasons'> {
 export interface SessionGateInput {
 	readonly input: GateInput;
 	readonly hold: 'age' | 'failed' | null;
-}
-
-export type SessionStatus = 'pending' | 'ready' | 'refreshing' | 'failed';
-
-export interface SessionView {
-	readonly status: SessionStatus;
-	readonly contract: 1 | 2;
-	/** The last server revision (`root` for a subject with no events). */
-	readonly revision: string;
-	/** Acts not yet acknowledged. */
-	readonly pending: number;
-	readonly firstLayer: FirstLayer;
-	readonly policy: string | null;
 }
 
 export type PressFailure =

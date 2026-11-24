@@ -120,7 +120,9 @@ export const pendingBootSnapshot = function pendingBootSnapshot(
 	const snapshot: ConsentSnapshot = {
 		activeUI: 'none',
 		branding: DEFAULT_BRANDING,
+		codeServices: null,
 		consentCategories,
+		contract: 1,
 		// Not DENIED_CONSENTS: importing it would list one more chunk in
 		// every first-load preload map.
 		effectivePermissions: {
@@ -136,6 +138,8 @@ export const pendingBootSnapshot = function pendingBootSnapshot(
 		experimentPending: false,
 		explicitChoice: null,
 		externalPermissions: undefined,
+		firstLayer: 'choice',
+		gates: new Map(),
 		hosting: null,
 		iab: null,
 		location: null,
@@ -143,6 +147,7 @@ export const pendingBootSnapshot = function pendingBootSnapshot(
 		nextDeadline: null,
 		noticeDismissal: null,
 		overrides: { ...options.overrides },
+		policy: null,
 		policyPending: true,
 		policyRule: fallbackRule(),
 		policySnapshotToken: null,
@@ -150,16 +155,20 @@ export const pendingBootSnapshot = function pendingBootSnapshot(
 			gpc: { active: override ?? detected, detected, override },
 		},
 		promptRequirement: { kind: 'choice', reason: 'missing' },
+		registration: null,
 		resolution: UNCONFIGURED,
 		restrictions: {},
 		revision: 0,
 		scriptRegistry: null,
+		session: null,
+		signals: { gpc: override ?? detected },
 		subject: null,
 		surfaceShownAt: { banner: null, dialog: null },
 		translations: null,
 		user: null,
 		vendorChoice: null,
 		vendors: null,
+		wording: null,
 	} as ConsentSnapshot;
 	deepFreeze(snapshot);
 	return snapshot;
