@@ -139,9 +139,13 @@ const evaluate = function evaluate(
 		delivered: input.delivered,
 		policy: input.policy as ResolvedPolicy,
 		state: { ...initialState(), ...input.state },
-		...(input.scope === undefined ? {} : { scope: input.scope }),
-		...(input.semantics === undefined ? {} : { semantics: input.semantics }),
 	};
+	if (input.scope !== undefined) {
+		gateInput.scope = input.scope;
+	}
+	if (input.semantics !== undefined) {
+		gateInput.semantics = input.semantics;
+	}
 	return {
 		expected: {
 			allows: Object.fromEntries(
@@ -400,7 +404,7 @@ const supplementary = function supplementary(
 				input.state = {
 					...emptyState(),
 					rights: [1, 2, 3].map((seq) => ({
-						at: '2026-05-01T00:00:0' + seq + 'Z',
+						at: `2026-05-01T00:00:0${seq}Z`,
 						kind: seq === 3 ? 'limit' : 'opt-out',
 						requestId: `x-${seq}`,
 						right: 'us-ca:opt-out-sale',
