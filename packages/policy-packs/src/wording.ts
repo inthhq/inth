@@ -166,6 +166,15 @@ const readQuoted = (cursor: Cursor, inPlural: boolean): string | null => {
 	return null;
 };
 
+/** An exact plural case (`=1.0`) keyed by its numeric value, as render looks it up. */
+const exactKey = function exactKey(key: string, type: string): string {
+	if (type !== 'plural' || !key.startsWith('=')) {
+		return key;
+	}
+	const value = Number(key.slice(1));
+	return key.length > 1 && Number.isFinite(value) ? `=${value}` : key;
+};
+
 const parseNodes = function parseNodes(
 	cursor: Cursor,
 	inPlural: boolean,
@@ -191,13 +200,13 @@ const parseNodes = function parseNodes(
 			return fail(cursor, `Unsupported argument type '${type}'`);
 		}
 		consume(cursor, ',');
-		const options: Record<string, MessageNode[]> = {};
+		const options = Object.create(null) as Record<string, MessageNode[]>;
 		skipSpace(cursor);
 		while (cursor.text[cursor.at] !== '}') {
 			if (cursor.at >= cursor.text.length) {
 				fail(cursor, "Expected '}'");
 			}
-			const key = readWord(cursor);
+			const key = exactKey(readWord(cursor), type);
 			consume(cursor, '{');
 			options[key] = parseNodes(cursor, type === 'plural', true);
 			consume(cursor, '}');
@@ -279,6 +288,13 @@ const variable = (variables: WordingVariables, name: string) => {
 	return value;
 };
 
+/** A declared case; inherited `Object.prototype` names are never cases. */
+const option = (
+	options: Readonly<Record<string, readonly MessageNode[]>>,
+	key: string
+): readonly MessageNode[] | undefined =>
+	Object.hasOwn(options, key) ? options[key] : undefined;
+
 const render = function render(
 	nodes: readonly MessageNode[],
 	variables: WordingVariables,
@@ -307,9 +323,9 @@ const render = function render(
 					);
 				}
 				const branch =
-					node.options[`=${value.value}`] ??
-					node.options[value.plural] ??
-					node.options.other ??
+					option(node.options, `=${value.value}`) ??
+					option(node.options, value.plural) ??
+					option(node.options, 'other') ??
 					[];
 				out += render(branch, variables, value.value);
 				break;
@@ -319,7 +335,7 @@ const render = function render(
 				const key =
 					value.kind === 'date' ? value.formatted : String(value.value);
 				out += render(
-					node.options[key] ?? node.options.other ?? [],
+					option(node.options, key) ?? option(node.options, 'other') ?? [],
 					variables,
 					count
 				);
