@@ -53,6 +53,9 @@ export const DATA_CATEGORIES: readonly DataCategory[] = [
 
 export const SIGNAL_GPC = 'gpc';
 
+/** The settings-link notice's id, outside the qualified row id namespace (§10.4). */
+export const SETTINGS_LINK_NOTICE = '@settings-link';
+
 /**
  * Semantics flags (D11, §10.12; api.md §3.6). The resolved policy lists,
  * per operation, the flags it requires; a client lacking one keeps that

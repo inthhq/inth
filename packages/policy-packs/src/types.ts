@@ -394,6 +394,17 @@ export interface PresentationEntry {
 	container: Container;
 }
 
+/** §10.9: an approved fallback mode. */
+export type FallbackConfig =
+	| { mode: 'notice-only'; approvedBy: string; approvedAt: Instant }
+	| {
+			mode: 'none';
+			/** Absent = 'withhold' (D25). */
+			unknownLocation?: 'same' | 'withhold';
+			approvedBy: string;
+			approvedAt: Instant;
+	  };
+
 export interface ProjectConfig {
 	schema: 2;
 	release: { channel: 'stable' | 'preview' } | { pin: Hash };
@@ -407,7 +418,7 @@ export interface ProjectConfig {
 	/** Absent = never re-ask; `t + reaskAfter >= t + refusalMin` for every t. */
 	reaskAfter?: Period;
 	/** Absent = withhold (D6). */
-	fallback?: { mode: 'notice-only'; approvedBy: string; approvedAt: Instant };
+	fallback?: FallbackConfig;
 	wording?: Readonly<Record<Bcp47, Readonly<Record<string, string>>>>;
 	adapters?: readonly AdapterConfig[];
 	/** Only rights with `agentPermissionMayBeRequired`. */
@@ -474,7 +485,10 @@ export interface CoverageStatus {
  * every language plus the operations it discloses, per scope.
  */
 export interface NoticeVersion {
-	/** The qualified row id naming the notice (`${packId}:${rowId}`, §10.12). */
+	/**
+	 * The qualified row id naming the notice (`${packId}:${rowId}`, §10.12),
+	 * or the reserved `@settings-link` for the settings-link notice (§10.4).
+	 */
 	id: Id;
 	/** `notice:…` */
 	version: Hash;

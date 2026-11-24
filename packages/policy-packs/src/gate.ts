@@ -26,7 +26,7 @@ import type {
 	ResolvedOperation,
 	ResolvedPolicy,
 } from './types';
-import { declaredKey, syntheticKey } from './vocabulary';
+import { declaredKey, SETTINGS_LINK_NOTICE, syntheticKey } from './vocabulary';
 import type { NoticeKind } from './wording';
 
 export interface Deliveries {
@@ -176,9 +176,31 @@ export const actorMeets = function actorMeets(
 	}
 };
 
-/** Which notice a version is of, by its placement (§10.4). */
-export const noticeKind = (notice: NoticeVersion): NoticeKind =>
-	notice.placement === 'first-layer' ? 'first-layer' : 'notice-at-collection';
+/** Which notice a version is of, by its id and placement (§10.4). */
+export const noticeKind = function noticeKind(
+	notice: NoticeVersion
+): NoticeKind {
+	if (notice.id === SETTINGS_LINK_NOTICE) {
+		return 'settings-link';
+	}
+	return notice.placement === 'first-layer'
+		? 'first-layer'
+		: 'notice-at-collection';
+};
+
+/**
+ * The settings link is shown, and its notice can be delivered, only when
+ * that notice discloses a site operation (§5, §10.4).
+ */
+export const settingsLinkShown = function settingsLinkShown(
+	policy: ResolvedPolicy,
+	notice: NoticeVersion
+): boolean {
+	const { operations } = policyIndex(policy);
+	return notice.operations.some(
+		(key) => operations.get(key)?.synthetic === false
+	);
+};
 
 /** The current version of a notice for the operation in the input's scope. */
 export const currentNotice = function currentNotice(
@@ -193,16 +215,40 @@ export const currentNotice = function currentNotice(
 	);
 };
 
+/** The settings link carrying `key`'s notice was shown and seen (§10.4). */
+const settingsLinkDelivered = function settingsLinkDelivered(
+	input: GateInput,
+	key: OperationKey
+): boolean {
+	const link = currentNotice(input, 'settings-link', key);
+	return (
+		link !== undefined &&
+		settingsLinkShown(input.policy, link) &&
+		input.delivered.notices[link.version] !== undefined
+	);
+};
+
 /**
- * Whether the first-layer notice for `key` was delivered and is still
- * current under noticeRepeat, the instant it stops being current, and its
- * qualified id.
+ * Whether the notice for `key` was delivered and is still current, the
+ * instant it stops being current, and its id. A first-layer notice is
+ * current under noticeRepeat; a settings-link notice, a persistent link,
+ * while it is delivered (§10.4).
  */
 const noticeStatus = function noticeStatus(
 	input: GateInput,
 	key: OperationKey
 ): { current: boolean; until: ExactInstant | null; id: Id } {
 	const notice = currentNotice(input, 'first-layer', key);
+	if (notice === undefined) {
+		const link = currentNotice(input, 'settings-link', key);
+		if (link !== undefined) {
+			return {
+				current: settingsLinkDelivered(input, key),
+				id: link.id,
+				until: null,
+			};
+		}
+	}
 	const id = notice?.id ?? 'first-layer';
 	const deliveredAt =
 		notice === undefined ? undefined : input.delivered.notices[notice.version];
@@ -238,7 +284,9 @@ export const collectionNoticeDelivered = function collectionNoticeDelivered(
 
 /**
  * Server-side delivery from the artifact (§10.4): every notice the policy
- * lists as a persistent link counts as delivered for every subject.
+ * lists as a persistent link counts as delivered for every subject, except
+ * a settings-link notice that discloses no site operation, which is never
+ * shown.
  */
 export const artifactDeliveries = function artifactDeliveries(
 	policy: ResolvedPolicy,
@@ -246,28 +294,41 @@ export const artifactDeliveries = function artifactDeliveries(
 ): Record<Hash, Instant> {
 	return Object.fromEntries(
 		policy.notices
-			.filter((n) => n.placement === 'persistent-link')
+			.filter(
+				(n) =>
+					n.placement === 'persistent-link' &&
+					(noticeKind(n) !== 'settings-link' || settingsLinkShown(policy, n))
+			)
 			.map((n) => [n.version, at])
 	);
 };
+
+/** A site operation's route: delivered directly, or by the visible settings link (§10.4). */
+const siteRouteDelivered = (input: GateInput, key: OperationKey): boolean =>
+	input.delivered.objectionRoutes.includes(key) ||
+	settingsLinkDelivered(input, key);
 
 const routeDelivered = function routeDelivered(
 	input: GateInput,
 	op: ResolvedOperation
 ): boolean {
-	const routes = input.delivered.objectionRoutes;
-	if (routes.includes(op.key)) {
-		return true;
-	}
 	if (!op.synthetic) {
-		return false;
+		return siteRouteDelivered(input, op.key);
 	}
 	// A synthetic operation's route counts when every site operation of its purpose has one (§10.7).
 	const [purpose] = op.purposes;
 	const site = input.policy.operations.filter(
 		(o) => !o.synthetic && purpose !== undefined && o.purposes.includes(purpose)
 	);
-	return site.length > 0 && site.every((o) => routes.includes(o.key));
+	const every =
+		site.length > 0 && site.every((o) => siteRouteDelivered(input, o.key));
+	const link = currentNotice(input, 'settings-link', op.key);
+	if (link !== undefined) {
+		// It has no switch of its own: the link delivers its route only when
+		// the same notice discloses a site operation of its purpose (§10.4).
+		return every && site.some((o) => link.operations.includes(o.key));
+	}
+	return input.delivered.objectionRoutes.includes(op.key) || every;
 };
 
 const objected = function objected(

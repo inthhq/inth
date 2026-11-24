@@ -30,7 +30,14 @@ import type {
 import { ENGINE_VERSION } from '../vocabulary';
 import { buildTemplateSet } from '../wording';
 import type { NoticeKind, WordingTemplateSet } from '../wording';
-import { accessesDevice, pack, rule, scenarioInput, T0 } from './index';
+import {
+	accessesDevice,
+	fallbackNone,
+	pack,
+	rule,
+	scenarioInput,
+	T0,
+} from './index';
 import type { Scenario } from './index';
 
 export type VectorModule = 'digest' | 'period' | 'resolve' | 'gate';
@@ -489,11 +496,38 @@ export const vectorInputs = function vectorInputs(): Record<
 					age: 'unknown',
 					at: AT,
 					compile: scenarioInput(france),
-					delivered: { notices: ['first-layer'], objectionRoutes: ['stats'] },
+					delivered: { notices: ['settings-link'], objectionRoutes: [] },
 					operations: ['stats'],
 					place: 'FR',
 				},
 				name: 'objection-lifted',
+			},
+			{
+				input: {
+					acts: [],
+					age: 'unknown',
+					at: AT,
+					compile: scenarioInput(france),
+					delivered: { notices: [], objectionRoutes: ['stats'] },
+					operations: ['stats'],
+					place: 'FR',
+				},
+				name: 'settings-link-unseen',
+			},
+			{
+				input: {
+					acts: [],
+					age: 'unknown',
+					at: AT,
+					compile: scenarioInput({
+						...xt,
+						config: { fallback: fallbackNone() },
+					}),
+					delivered: { notices: [], objectionRoutes: [] },
+					operations: ['ads', 'purpose:marketing'],
+					place: 'GB',
+				},
+				name: 'fallback-none',
 			},
 		],
 		period: [
@@ -628,6 +662,21 @@ export const vectorInputs = function vectorInputs(): Record<
 				},
 				name: 'fr-template',
 			},
+			...(
+				[
+					['fallback-none', 'GB', fallbackNone()],
+					['unknown-place-none', null, fallbackNone()],
+					['unknown-place-none-same', null, fallbackNone('same')],
+				] as const
+			).map(([name, place, fallback]) => ({
+				input: {
+					age: 'unknown',
+					at: AT,
+					compile: scenarioInput({ ...xt, config: { fallback } }),
+					place,
+				},
+				name,
+			})),
 		],
 	};
 };

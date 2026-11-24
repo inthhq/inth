@@ -14,7 +14,9 @@ import {
 	grantGranularity,
 	migratedDenial,
 	NOTICE_AT_COLLECTION,
+	noticeKind,
 	policyIndex,
+	settingsLinkShown,
 } from './gate';
 import type { GateInput } from './gate';
 import { compareToExact, pickExact } from './internal/calendar';
@@ -35,7 +37,12 @@ import type {
 	Requirement,
 	ResolvedOperation,
 } from './types';
-import { ENGINE_VERSION, PURPOSES, syntheticKey } from './vocabulary';
+import {
+	ENGINE_VERSION,
+	PURPOSES,
+	SETTINGS_LINK_NOTICE,
+	syntheticKey,
+} from './vocabulary';
 
 export type FirstLayer = 'none' | 'notice' | 'choice';
 
@@ -98,7 +105,10 @@ export interface Control {
 	titles?: Readonly<Record<Bcp47, string>>;
 	icon?: 'ca-privacy-options';
 	alternativeGroup?: Id;
-	/** acknowledge: the notice its `notice.acknowledged` command names (§5, §10.4). */
+	/**
+	 * acknowledge: the notice its `notice.acknowledged` command names;
+	 * `links:settings`: the settings-link notice it delivers (§5, §10.4).
+	 */
 	notice?: { id: Id; version: Hash };
 }
 
@@ -114,8 +124,9 @@ export interface Envelope {
 	languages: { default: Bcp47 | null; offer: readonly Bcp47[] };
 	/**
 	 * Notice versions the envelope shows (§10.4): the first-layer notice when
-	 * there is a first layer, and every persistent-link notice. An event whose
-	 * envelope contains a version counts as its delivery.
+	 * there is a first layer, and every persistent-link notice that is shown
+	 * (a settings-link notice only when it discloses a site operation). An
+	 * event whose envelope contains a version counts as its delivery.
 	 */
 	notices: readonly Hash[];
 	hash: Hash;
@@ -202,6 +213,7 @@ export const grantable = function grantable(
 	);
 };
 
+/** A first-layer notice is undelivered; the settings link's never counts (§5). */
 const noticeOutstanding = function noticeOutstanding(
 	input: GateInput,
 	op: ResolvedOperation
@@ -210,7 +222,8 @@ const noticeOutstanding = function noticeOutstanding(
 		(c) =>
 			(c.requirement === 'notice' || c.requirement === 'objectable') &&
 			constraintReasons(input, op, c).reasons.some(
-				(r) => r.kind === 'notice-undelivered'
+				(r) =>
+					r.kind === 'notice-undelivered' && r.notice !== SETTINGS_LINK_NOTICE
 			)
 	);
 };
@@ -733,11 +746,31 @@ export const envelope = function envelope(
 			required: true,
 		});
 	}
+	// A settings-link notice that discloses no site operation is never shown (§10.4).
+	const shown = policy.notices.filter(
+		(n) =>
+			n.scope === view.scope &&
+			(noticeKind(n) !== 'settings-link' || settingsLinkShown(policy, n))
+	);
+	// The settings link carrying the objectable notice is a required
+	// persistent control, also with no first layer (§5, §10.4).
+	const link = shown.find((n) => noticeKind(n) === 'settings-link');
+	if (link !== undefined) {
+		push(b, {
+			group: 'links',
+			id: 'links:settings',
+			kind: 'settings-link',
+			layer: 'first',
+			locked: false,
+			notice: { id: link.id, version: link.version },
+			required: true,
+		});
+	}
 	// A notice first layer carries an acknowledge control naming the notice
 	// version shown: the first-layer notice, else the notice at collection (§5).
-	const shown = policy.notices.filter((n) => n.scope === view.scope);
 	const acknowledged =
-		shown.find((n) => n.placement === 'first-layer') ?? shown[0];
+		shown.find((n) => noticeKind(n) === 'first-layer') ??
+		shown.find((n) => noticeKind(n) === 'notice-at-collection');
 	if (layer === 'notice' && acknowledged !== undefined) {
 		push(b, {
 			group: 'primary',
@@ -783,12 +816,8 @@ export const envelope = function envelope(
 			offer: duties.languagesOffer ?? [],
 		},
 		notices: uniqueSorted(
-			policy.notices
-				.filter(
-					(n) =>
-						n.scope === view.scope &&
-						(n.placement === 'persistent-link' || layer !== 'none')
-				)
+			shown
+				.filter((n) => n.placement === 'persistent-link' || layer !== 'none')
 				.map((n) => n.version)
 		),
 		onClose: duties.onClose ?? 'nothing',

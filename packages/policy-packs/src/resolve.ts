@@ -59,7 +59,11 @@ import type {
 	Tighten,
 } from './types';
 import { ACTIVITIES, PURPOSES, syntheticKey } from './vocabulary';
-import { noticeVersion, templateSetHash } from './wording';
+import {
+	noticeVersion,
+	SETTINGS_LINK_NOTICE,
+	templateSetHash,
+} from './wording';
 import type { WordingTemplateSet } from './wording';
 
 export interface ResolveInput {
@@ -78,6 +82,8 @@ export interface CoverageLookup {
 	coverage: CoverageStatus;
 	/** Packs before not-covered attestations and the effective filter. */
 	packs: readonly Id[];
+	/** The active entry is partial, so the fallback pack joins it. */
+	partial?: true;
 }
 
 const packOfKind = function packOfKind(
@@ -129,10 +135,14 @@ export const lookupCoverage = function lookupCoverage(
 			continue;
 		}
 		if (activeAt(entry.effective, at)) {
-			return {
+			const active: CoverageLookup = {
 				coverage: { entry: entry.effective, status: 'active', territory },
 				packs: [...entry.packs, ...(entry.partial ? fallback : [])],
 			};
+			if (entry.partial) {
+				active.partial = true;
+			}
+			return active;
 		}
 		const ancestorPacks: Id[] = [];
 		for (const parent of ancestors(artifact.territories, territory).slice(1)) {
@@ -148,6 +158,34 @@ export const lookupCoverage = function lookupCoverage(
 		};
 	}
 	return { coverage: { status: 'fallback', territory: null }, packs: fallback };
+};
+
+/**
+ * The pack kinds `fallback.mode: 'none'` reaches at a place (§3, D25): the
+ * fallback pack where no coverage entry exists; with `unknownLocation:
+ * 'same'` also the unknown pack and the fallback pack joined to a partial
+ * entry; never the fallback pack joined to an expired entry.
+ */
+const fallbackNoneKinds = function fallbackNoneKinds(
+	artifact: Artifact,
+	lookup: CoverageLookup
+): ReadonlySet<CompiledPack['kind']> {
+	const { fallback } = artifact.config;
+	if (fallback?.mode !== 'none') {
+		return new Set();
+	}
+	const same = fallback.unknownLocation === 'same';
+	const { status } = lookup.coverage;
+	if (status === 'fallback') {
+		return new Set(['fallback']);
+	}
+	if (same && status === 'unknown') {
+		return new Set(['unknown']);
+	}
+	if (same && status === 'active' && lookup.partial === true) {
+		return new Set(['fallback']);
+	}
+	return new Set();
 };
 
 // ---------------------------------------------------------------------------
@@ -444,6 +482,8 @@ interface ResolveScope {
 	age: AgeInput;
 	at: Instant;
 	explain: boolean;
+	/** Pack kinds whose consent and notice rows `fallback.mode: 'none'` exempts. */
+	fallbackNone: ReadonlySet<CompiledPack['kind']>;
 }
 
 const raiseHolds = function raiseHolds(
@@ -519,10 +559,14 @@ const emitRule = function emitRule(
 	const noticeOnly =
 		scope.artifact.config.fallback?.mode === 'notice-only' &&
 		(pack.kind === 'fallback' || pack.kind === 'unknown');
+	const none = scope.fallbackNone.has(pack.kind);
 	return rows.map(({ row, kind }) => {
 		let requirement = 'default' in row ? row.default : row.requirement;
 		if (noticeOnly && requirement === 'consent') {
 			requirement = 'notice';
+		}
+		if (none && (requirement === 'consent' || requirement === 'notice')) {
+			requirement = 'exempt';
 		}
 		return {
 			constraint: {
@@ -839,12 +883,25 @@ const collectionNoticeRow = function collectionNoticeRow(
 };
 
 /**
+ * The settings link carries the objectable notice when the merged
+ * `firstLayerFloor` is below `notice` and `objectionPlacement` is
+ * `settings` or absent (§10.4). Merged duties only, never delivery state.
+ */
+const objectableOnSettingsLink = (duties: ResolvedDuties): boolean =>
+	(duties.firstLayerFloor ?? 'none') === 'none' &&
+	duties.objectionPlacement !== 'first-layer';
+
+/**
  * Notice versions (§10.4): the first-layer notice discloses every operation
- * with a notice or objectable constraint; the notice at collection, when
+ * with a notice or objectable constraint, except that when the settings
+ * link carries the objectable notice, an operation with an objectable
+ * constraint and no notice constraint is disclosed by the settings-link
+ * notice instead (synthetic ones included). The notice at collection, when
  * the duty applies, discloses every operation and is a persistent link.
  * Notice ids are qualified row ids (§10.12): the first-layer notice takes
  * the first row emitting a constraint it discloses, the notice at
- * collection the duty row that requires it.
+ * collection the duty row that requires it; the settings-link notice has
+ * the reserved id `@settings-link`.
  */
 const resolveNotices = function resolveNotices(
 	emitted: readonly { constraint: Constraint; row: Id }[],
@@ -858,8 +915,19 @@ const resolveNotices = function resolveNotices(
 		({ constraint: c }) =>
 			c.requirement === 'notice' || c.requirement === 'objectable'
 	);
-	const firstLayer = uniqueSorted(disclosed.map((e) => e.constraint.operation));
-	const [firstLayerId] = uniqueSorted(disclosed.map((e) => e.row));
+	const withNotice = new Set(
+		disclosed
+			.filter((e) => e.constraint.requirement === 'notice')
+			.map((e) => e.constraint.operation)
+	);
+	const onLink = (e: (typeof disclosed)[number]): boolean =>
+		objectableOnSettingsLink(duties) && !withNotice.has(e.constraint.operation);
+	const shown = disclosed.filter((e) => !onLink(e));
+	const firstLayer = uniqueSorted(shown.map((e) => e.constraint.operation));
+	const [firstLayerId] = uniqueSorted(shown.map((e) => e.row));
+	const settingsLink = uniqueSorted(
+		disclosed.filter(onLink).map((e) => e.constraint.operation)
+	);
 	const collectionId = collectionNoticeRow(contributions);
 	const all = uniqueSorted(operations.map((o) => o.key));
 	for (const scope of SCOPES) {
@@ -879,6 +947,15 @@ const resolveNotices = function resolveNotices(
 				placement: 'persistent-link',
 				scope,
 				version: noticeVersion(set, 'notice-at-collection', all, scope),
+			});
+		}
+		if (settingsLink.length > 0) {
+			out.push({
+				id: SETTINGS_LINK_NOTICE,
+				operations: settingsLink,
+				placement: 'persistent-link',
+				scope,
+				version: noticeVersion(set, 'settings-link', settingsLink, scope),
 			});
 		}
 	}
@@ -1031,6 +1108,7 @@ export const resolveDetailed = function resolveDetailed(
 		artifact,
 		at,
 		explain: input.explain === true,
+		fallbackNone: fallbackNoneKinds(artifact, lookup),
 		packs,
 		tightens,
 	};

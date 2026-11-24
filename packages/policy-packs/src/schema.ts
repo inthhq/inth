@@ -437,12 +437,21 @@ export const ProjectConfigSchema = v.strictObject({
 		v.strictObject({ approvedAt: InstantSchema, approvedBy: v.string() })
 	),
 	attestations: v.array(AttestationSchema),
+	// `unknownLocation` only with 'none' (§10.9).
 	fallback: v.optional(
-		v.strictObject({
-			approvedAt: InstantSchema,
-			approvedBy: v.string(),
-			mode: v.literal('notice-only'),
-		})
+		v.variant('mode', [
+			v.strictObject({
+				approvedAt: InstantSchema,
+				approvedBy: v.string(),
+				mode: v.literal('notice-only'),
+			}),
+			v.strictObject({
+				approvedAt: InstantSchema,
+				approvedBy: v.string(),
+				mode: v.literal('none'),
+				unknownLocation: v.optional(v.picklist(['same', 'withhold'])),
+			}),
+		])
 	),
 	holds: v.optional(
 		v.array(v.strictObject({ path: v.string(), release: HashSchema }))

@@ -23,7 +23,7 @@ import type {
 import { ageCells, artifactBoundaries, compileOperations } from './compile';
 import { canonicalize, digest } from './digest';
 import { DECLARED_LAYERS } from './facts';
-import { gate, policyIndex } from './gate';
+import { gate, noticeKind, policyIndex } from './gate';
 import type { Deliveries } from './gate';
 import { compareDeadlineLists } from './internal/calendar';
 import { compareStrings, uniqueSorted } from './internal/order';
@@ -43,6 +43,7 @@ import type {
 	Instant,
 	OperationKey,
 	Period,
+	ProjectConfig,
 	ResolvedDuties,
 	ResolvedPolicy,
 	Territory,
@@ -416,8 +417,8 @@ const compareReask = function compareReask(
 /**
  * A notice that appears tightens, one that goes loosens; a notice whose
  * version changes (wording or disclosures) has no order. Notices are keyed
- * by placement and scope (one of each per scope), so a change of the row
- * that names the notice, with the same version, is neither.
+ * by kind and scope (one of each per scope), so a change of the row that
+ * names the notice, with the same version, is neither.
  */
 const compareNotices = function compareNotices(
 	a: ResolvedPolicy,
@@ -425,7 +426,7 @@ const compareNotices = function compareNotices(
 	out: Strictness
 ): void {
 	const notices = (p: ResolvedPolicy) =>
-		new Map(p.notices.map((n) => [`${n.placement}|${n.scope}`, n.version]));
+		new Map(p.notices.map((n) => [`${noticeKind(n)}|${n.scope}`, n.version]));
 	const was = notices(a);
 	const now = notices(b);
 	for (const [key, version] of was) {
@@ -1419,4 +1420,65 @@ export const classifyRelease = function classifyRelease(
 		held: cases.some((c) => c.class === 'loosening' || c.class === 'unproven'),
 		to: next.digest,
 	};
+};
+
+// ---------------------------------------------------------------------------
+// Config approvals (§10.7, §10.9, §10.14; impl/api.md §2.4, §2.5)
+
+/** The approval request a loosening config field opens. */
+export type ConfigApprovalKind =
+	| 'fallback-notice-only'
+	| 'fallback-none'
+	| 'agent-signed-permission';
+
+/**
+ * The whole `fallback`, approval fields included; under `'none'` an absent
+ * `unknownLocation` is `'withhold'` (D25), the only difference that is no
+ * change (api.md §2.4 step 1).
+ */
+const fallbackChoice = (config: ProjectConfig | null): string | null => {
+	const fallback = config?.fallback;
+	if (fallback === undefined) {
+		return null;
+	}
+	return canonicalize(
+		fallback.mode === 'none'
+			? { ...fallback, unknownLocation: fallback.unknownLocation ?? 'withhold' }
+			: fallback
+	);
+};
+
+const agentChoice = (config: ProjectConfig | null): string | null => {
+	const approval = config?.agentOptOutRequiresSignedPermission;
+	return approval === undefined ? null : canonicalize(approval);
+};
+
+/**
+ * The approvals a config save needs over the current head (null when there
+ * is none): adding or changing `fallback` (its approval fields and a change
+ * of `unknownLocation` alone included) opens `fallback-notice-only` or
+ * `fallback-none` by the saved mode; turning on or changing
+ * `agentOptOutRequiresSignedPermission` opens `agent-signed-permission`.
+ * Removing either needs none.
+ */
+export const configApprovals = function configApprovals(
+	head: ProjectConfig | null,
+	body: ProjectConfig
+): ConfigApprovalKind[] {
+	const out: ConfigApprovalKind[] = [];
+	if (
+		body.fallback !== undefined &&
+		fallbackChoice(head) !== fallbackChoice(body)
+	) {
+		out.push(
+			body.fallback.mode === 'none' ? 'fallback-none' : 'fallback-notice-only'
+		);
+	}
+	if (
+		body.agentOptOutRequiresSignedPermission !== undefined &&
+		agentChoice(head) !== agentChoice(body)
+	) {
+		out.push('agent-signed-permission');
+	}
+	return out;
 };

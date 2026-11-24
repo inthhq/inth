@@ -23,6 +23,7 @@ import type {
 	AgeInput,
 	Attestation,
 	CoverageEntry,
+	FallbackConfig,
 	Pack,
 	ProjectConfig,
 	Release,
@@ -257,6 +258,21 @@ export const deliveredExcept = function deliveredExcept(
 			policy.notices.filter((n) => n.id !== id).map((n) => [n.version, AT])
 		),
 	};
+};
+
+/** An approved `fallback.mode: 'none'` (§10.9); absent `unknownLocation` is 'withhold'. */
+export const fallbackNone = function fallbackNone(
+	unknownLocation?: 'same' | 'withhold'
+): FallbackConfig {
+	const fallback: FallbackConfig = {
+		approvedAt: T0,
+		approvedBy: 'owner',
+		mode: 'none',
+	};
+	if (unknownLocation !== undefined) {
+		fallback.unknownLocation = unknownLocation;
+	}
+	return fallback;
 };
 
 export const nothingDelivered: Deliveries = {

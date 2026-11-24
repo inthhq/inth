@@ -512,13 +512,22 @@ export const wordingHash = function wordingHash(list: WordingList): Hash {
 // ---------------------------------------------------------------------------
 // Notice versions (§10.4)
 
-/** Which notice a version is of; its id is a qualified row id (§10.12). */
-export type NoticeKind = 'first-layer' | 'notice-at-collection';
+/**
+ * Which notice a version is of. Its id is a qualified row id (§10.12),
+ * except the settings-link notice's reserved id (§10.4).
+ */
+export type NoticeKind =
+	| 'first-layer'
+	| 'notice-at-collection'
+	| 'settings-link';
+
+export { SETTINGS_LINK_NOTICE } from './vocabulary';
 
 /** The template slots that make up each notice: its kind's slot prefix. */
 export const NOTICE_SLOT_PREFIX: Readonly<Record<NoticeKind, string>> = {
 	'first-layer': 'firstLayer.',
 	'notice-at-collection': 'noticeAtCollection.',
+	'settings-link': 'settingsLink.',
 };
 
 /**
