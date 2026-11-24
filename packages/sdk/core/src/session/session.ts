@@ -397,6 +397,12 @@ interface Core {
 	 */
 	aheadOf: string | null;
 	/**
+	 * An answer this tab holds alone acknowledged a known-person act: the
+	 * state it next stores for every tab moves the person generation, so
+	 * other tabs of the account read their known-person part again.
+	 */
+	personAhead: boolean;
+	/**
 	 * Acts storage holds, as this tab changed them when storage did not take
 	 * the change (a settlement or retry whose write failed, or an answer
 	 * whose state was this tab's alone). This tab applies and schedules them
@@ -699,6 +705,26 @@ const unstore = function unstore(
 	return true;
 };
 
+/**
+ * Whether a write that stores a state read after this tab's answers moves
+ * the person generation: an answer it holds alone acknowledged a
+ * known-person act (`personAhead`), or a known-person refusal only such
+ * answers superseded leaves storage in it. Other tabs of the account kept
+ * their known-person part closed only by that refusal or never saw the
+ * answer: they read it again (§3.4 rule 7, §3.6 rule 4).
+ */
+const movesPerson = (core: Core, tx: OutboxTx): boolean =>
+	core.personAhead ||
+	[...core.superseded].some(([key, kind]) => {
+		const act = tx.find(key);
+		return (
+			kind === 'alone' &&
+			act !== undefined &&
+			act.command.scope === 'known-person' &&
+			inStorage(tx, act)
+		);
+	});
+
 /** Inside a write that stores a state read after this tab's answers: refusals only those answered leave storage. */
 const unstoreAnswered = function unstoreAnswered(
 	core: Core,
@@ -868,6 +894,7 @@ export const createConsentSession = function createConsentSession(
 			store,
 			tab: lockOptions.owner,
 		}),
+		personAhead: false,
 		personGen: 0,
 		personState: null,
 		receiptKeys: new Set(),
@@ -1146,12 +1173,17 @@ const shareCommit = function shareCommit(
 		return;
 	}
 	core.localAhead = true;
+	if (movesPerson(core, tx)) {
+		const stream = ownStream(core);
+		tx.setPersonGen(stream, Math.max(tx.gen(stream), tx.personGen(stream)));
+	}
 	unstoreAnswered(core, tx);
 	const mine = core.localGen;
 	const { stateGen, personGen } = core;
 	tx.afterCommit(() => {
 		if (core.localGen === mine) {
 			core.localAhead = false;
+			core.personAhead = false;
 			core.aheadOf = null;
 		}
 	});
@@ -1334,6 +1366,7 @@ const resetSession = function resetSession(core: Core, clearGen: number): void {
 	core.stateSeq += 1;
 	core.localGen += 1;
 	core.localAhead = false;
+	core.personAhead = false;
 	core.aheadOf = null;
 	core.bodies.clear();
 	core.server = null;
@@ -2908,8 +2941,10 @@ const requestState = async function requestState(
 			return 'stale';
 		}
 		// The state storage already holds at its generation: reading it is no new commit, so the tab whose
-		// write asked for this read is not sent to read again by it (§3.7 rule 6).
+		// write asked for this read is not sent to read again by it (§3.7 rule 6). Unless the read must move
+		// the person generation: that takes a write.
 		const held =
+			!movesPerson(core, tx) &&
 			ownRecord(core, stored) &&
 			storedGen(core, stored) === current &&
 			stored.revision === state.revision &&
@@ -4138,7 +4173,7 @@ const settleBatch = function settleBatch(
 		}
 	}
 	if (alone) {
-		answeredAlone(core, fresh, sent.base);
+		answeredAlone(core, fresh, sent.base, settlesPerson(batch, response));
 	}
 	recompute(core, { persist: false });
 	prune(
@@ -4221,17 +4256,22 @@ const settleResults = function settleResults(
  * After an answer this tab holds alone: answers to requests sent before
  * it are older, and its acknowledgements and state stay its own until a
  * stored state holds them. A page without IndexedDB stores them in the
- * record.
+ * record. One that acknowledged a known-person act (`person`) moves the
+ * person generation once a stored state holds it.
  */
 const answeredAlone = function answeredAlone(
 	core: Core,
 	fresh: boolean,
-	base: string | null
+	base: string | null,
+	person: boolean
 ): void {
 	core.localGen += 1;
 	if (core.outbox.detached) {
 		core.localAhead = false;
-	} else if (fresh) {
+		return;
+	}
+	core.personAhead ||= person;
+	if (fresh) {
 		goAhead(core, base);
 	} else {
 		core.localAhead = true;
@@ -5391,6 +5431,7 @@ const withoutIndexedDB = function withoutIndexedDB(core: Core): void {
 	core.epochPending = false;
 	core.clearRetry = null;
 	core.localAhead = false;
+	core.personAhead = false;
 	core.aheadOf = null;
 	// Acts no other tab sees need no lease to send.
 	core.lock = createTabLock({
