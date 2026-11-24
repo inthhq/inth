@@ -12,6 +12,8 @@ import {
 } from '@inth/policy-packs/vocabulary';
 import * as v from 'valibot';
 
+import { isV2AgeRange } from './age.model';
+
 export const v2PurposeSchema = v.picklist(PURPOSES);
 export const v2ActivitySchema = v.picklist(ACTIVITIES);
 export const v2RequirementSchema = v.picklist(REQUIREMENTS);
@@ -24,10 +26,35 @@ export const v2HashSchema = v.pipe(
 	v.regex(/^[a-z][a-z-]*:[^\s:]+$/u)
 );
 
+const INSTANT =
+	/^(?<y>\d{4})-(?<mo>\d{2})-(?<d>\d{2})T(?<h>\d{2}):(?<mi>\d{2}):(?<s>\d{2})(?:\.\d{1,9})?Z$/u;
+
+/** A real calendar date and time of day: no 30 February, hour 25 or minute 60. */
+const isCalendarInstant = function isCalendarInstant(value: string): boolean {
+	const g = INSTANT.exec(value)?.groups;
+	if (g === undefined) {
+		return false;
+	}
+	const [y, mo, d, h, mi, s] = [g.y, g.mo, g.d, g.h, g.mi, g.s].map(
+		Number
+	) as [number, number, number, number, number, number];
+	const date = new Date(Date.UTC(y, mo - 1, d, h, mi, s));
+	// Date.UTC reads years 0–99 as 1900–1999.
+	date.setUTCFullYear(y);
+	return (
+		date.getUTCMonth() === mo - 1 &&
+		date.getUTCDate() === d &&
+		date.getUTCHours() === h &&
+		date.getUTCMinutes() === mi &&
+		date.getUTCSeconds() === s
+	);
+};
+
 /** UTC RFC 3339 instant. */
 export const v2InstantSchema = v.pipe(
 	v.string(),
-	v.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/u)
+	v.regex(INSTANT),
+	v.check(isCalendarInstant, 'Not a UTC calendar instant')
 );
 
 /** ISO 8601 calendar period. */
@@ -41,10 +68,13 @@ export const v2PeriodSchema = v.pipe(
 /** Opaque revision string; `root` for a subject with no events. */
 export const v2RevisionSchema = v.pipe(v.string(), v.minLength(1));
 
-export const v2AgeRangeSchema = v.object({
-	atLeast: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
-	below: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
-});
+export const v2AgeRangeSchema = v.pipe(
+	v.object({
+		atLeast: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
+		below: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+	}),
+	v.check(isV2AgeRange, 'Not a whole-year age range')
+);
 
 export const v2AgeInputSchema = v.union([
 	v.literal('unknown'),

@@ -219,7 +219,9 @@ export const decodeRecordV4 = function decodeRecordV4(
 			typeof value !== 'object' ||
 			value.v !== 4 ||
 			typeof value.revision !== 'string' ||
-			typeof value.decisions !== 'object'
+			typeof value.decisions !== 'object' ||
+			value.decisions === null ||
+			Array.isArray(value.decisions)
 		) {
 			return null;
 		}

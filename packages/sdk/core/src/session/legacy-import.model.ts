@@ -53,7 +53,16 @@ const RIGHT_ACTIVITIES: Readonly<Record<string, Activity>> = {
 	targeted_ads: 'targeted-ads',
 };
 
-const iso = (ms: number): string => new Date(ms).toISOString();
+/**
+ * A v3 instant; one a Date cannot hold reads as the epoch, so its
+ * restriction still applies and a grant at it has long expired.
+ */
+const iso = (ms: number): string => {
+	const date = new Date(ms);
+	return Number.isNaN(date.getTime())
+		? new Date(0).toISOString()
+		: date.toISOString();
+};
 
 const migrationAct = function migrationAct(
 	partial: Pick<Act, 'action' | 'target' | 'occurredAt' | 'requestId'>
