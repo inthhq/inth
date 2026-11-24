@@ -410,6 +410,8 @@ const consentReason = function consentReason(
 			!refusedAfter(state.refusals, g, op.key, c)
 	);
 	let failure: GateReason | null = null;
+	// The constraint holds until the last valid grant meeting it expires.
+	let latest: ExactInstant | null = null;
 	for (const grant of candidates) {
 		const deadline = pickExact(
 			grant.at,
@@ -430,7 +432,15 @@ const consentReason = function consentReason(
 			failure = { before, kind: 'grant-invalidated', purpose: c.purpose };
 			continue;
 		}
-		return { expiresAt: deadline, reason: null };
+		if (deadline === null) {
+			return { expiresAt: null, reason: null };
+		}
+		if (latest === null || compareExact(deadline, latest) > 0) {
+			latest = deadline;
+		}
+	}
+	if (latest !== null) {
+		return { expiresAt: latest, reason: null };
 	}
 	if (failure !== null) {
 		return { expiresAt: null, reason: failure };
