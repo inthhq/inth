@@ -4243,6 +4243,9 @@ importers:
       '@iabtechlabtcf/core':
         specifier: 1.5.22
         version: 1.5.22
+      '@inth/policy-packs':
+        specifier: workspace:*
+        version: link:../policy-packs
       '@inth/sdk':
         specifier: workspace:*
         version: link:../sdk/sdk

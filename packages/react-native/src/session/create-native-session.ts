@@ -1,0 +1,154 @@
+/**
+ * The contract-2 consent session on React Native.
+ *
+ * This is `@inth/sdk/session` itself, unforked, running in Hermes with the
+ * engine from `@inth/policy-packs`. What differs from a browser is only what
+ * the session is handed: in-process locks instead of `navigator.locks`, an
+ * app store instead of `localStorage`, no cookie, no IndexedDB, no storage
+ * events and no GPC. After every change the session's gate state goes to the
+ * native core for its pre-JS gate.
+ */
+
+import {
+	createConsentSession,
+	createSessionClock,
+	SUPPORTED_SEMANTICS,
+} from '@inth/sdk/session';
+import type {
+	ConsentSession as SdkConsentSession,
+	ConsentSessionOptions,
+} from '@inth/sdk/session';
+
+import { isProduction } from '../native/client';
+import { getNativeInth } from '../native/module';
+import type { NativeGateSink } from './native-gate-state';
+import { connectNativeGate } from './native-gate-state';
+import { createProcessLocks } from './process-locks';
+
+/** Options for {@link createNativeConsentSession}. */
+export interface NativeConsentSessionOptions extends Omit<
+	ConsentSessionOptions,
+	| 'contract'
+	| 'cookie'
+	| 'indexedDB'
+	| 'locks'
+	| 'pause'
+	| 'storageEvents'
+	| 'v3StorageKey'
+	| 'writeV3Projection'
+> {
+	/**
+	 * Where the gate state goes after every change. Default: the native
+	 * module's `setSessionGateState`, when the binary has it. `null` sends
+	 * nothing.
+	 */
+	readonly nativeGate?: NativeGateSink | null;
+	/** Start the session at once (default). With `false`, the provider starts it. */
+	readonly autoStart?: boolean;
+}
+
+/** The session, with the stop for its native gate updates. */
+export type NativeConsentSession = SdkConsentSession & {
+	/** Stop handing the native core gate state. */
+	readonly disconnectNativeGate: () => void;
+};
+
+const warned = new Set<string>();
+const warnOnce = function warnOnce(message: string): void {
+	if (isProduction() || warned.has(message)) {
+		return;
+	}
+	warned.add(message);
+	console.warn(message);
+};
+
+const nativeSink = function nativeSink(): NativeGateSink | null {
+	let nativeModule: { setSessionGateState?: unknown };
+	try {
+		nativeModule = getNativeInth() as { setSessionGateState?: unknown };
+	} catch {
+		return null;
+	}
+	const write = nativeModule.setSessionGateState;
+	if (typeof write !== 'function') {
+		warnOnce(
+			'Inth: this native build has no setSessionGateState, so SDKs that read consent before JavaScript starts see contract-1 state. Rebuild the app with a native core that supports contract 2.'
+		);
+		return null;
+	}
+	return (state) => write.call(nativeModule, state) as void | Promise<void>;
+};
+
+/**
+ * Create the contract-2 consent session for a React Native app.
+ *
+ * Pass it to `<InthProvider session={session}>`; the hooks and the stock
+ * components then read and record through it. Contract 1 stays the default:
+ * without a session nothing here runs.
+ *
+ * @example
+ * ```ts
+ * import AsyncStorage from '@react-native-async-storage/async-storage';
+ * import {
+ * 	createHydratedSessionStore,
+ * 	createNativeConsentSession,
+ * } from '@inth/react-native/session';
+ *
+ * const session = createNativeConsentSession({
+ * 	backendURL: 'https://example.inth.app',
+ * 	storage: await createHydratedSessionStore(AsyncStorage),
+ * });
+ * ```
+ *
+ * @param options - Backend, storage, subject and the session's other options.
+ * @returns The session, started unless `autoStart` is `false`.
+ */
+export const createNativeConsentSession = function createNativeConsentSession(
+	options: NativeConsentSessionOptions
+): NativeConsentSession {
+	const { autoStart = true, nativeGate, ...rest } = options;
+	if (rest.storage === undefined) {
+		warnOnce(
+			'Inth: the consent session has no storage, so its record and queued acts live in memory and are lost when the app closes. Pass `storage`, for example createHydratedSessionStore(AsyncStorage).'
+		);
+	}
+	const clock = rest.clock ?? createSessionClock();
+	const session = createConsentSession({
+		readGpc: () => false,
+		...rest,
+		clock,
+		contract: 2,
+		cookie: null,
+		indexedDB: null,
+		locks: createProcessLocks(),
+		storage: rest.storage ?? null,
+		storageEvents: null,
+		writeV3Projection: false,
+	});
+	const begin = session.start;
+	let started: Promise<void> | null = null;
+	session.start = () => {
+		started ??= begin();
+		return started;
+	};
+	const sink = nativeGate === undefined ? nativeSink() : nativeGate;
+	const disconnectNativeGate =
+		sink === null
+			? () => undefined
+			: connectNativeGate(
+					session,
+					sink,
+					() => ({
+						clockOffsetMs: clock.nowMs() - clock.wallMs(),
+						now: clock.now(),
+						semantics: SUPPORTED_SEMANTICS,
+					}),
+					(failure) => {
+						rest.onDiagnostic?.('native-gate-write-failed', failure);
+					}
+				);
+	if (autoStart) {
+		void session.start();
+	}
+	return Object.assign(session, { disconnectNativeGate });
+};
