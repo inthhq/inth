@@ -127,7 +127,26 @@ export {
 	useSaveConsents,
 	useSetOverrides,
 } from './hooks';
-export type { ConsentActions, SaveConsentsInput } from './hooks';
+export type {
+	ConsentActions,
+	SaveConsentsInput,
+	SaveConsentsOptions,
+} from './hooks';
+export {
+	useConsentSession,
+	useControl,
+	useEnvelope,
+	useHas,
+	useSessionText,
+} from './hooks';
+export type { ConsentControl } from './hooks';
+export type {
+	ConsentSession,
+	HasTarget,
+	PressOptions,
+	SessionGateResult,
+} from './session/types';
+export type { SessionSlotText, SessionText } from './session/session-text';
 export { ConsentDraftProvider, useConsentDraft } from './draft';
 export {
 	useAdTechProviderConsent,

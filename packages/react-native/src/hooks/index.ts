@@ -16,7 +16,19 @@ export {
 	useSetOverrides,
 } from './use-consent-actions';
 export { useConsentDecision } from './use-consent-decision';
-export type { ConsentActions, SaveConsentsInput } from './use-consent-actions';
+export type {
+	ConsentActions,
+	SaveConsentsInput,
+	SaveConsentsOptions,
+} from './use-consent-actions';
+export {
+	useConsentSession,
+	useControl,
+	useEnvelope,
+	useHas,
+	useSessionText,
+} from './use-consent-session';
+export type { ConsentControl } from './use-consent-session';
 export { useConsentSelector } from './use-consent-selector';
 export { useConsentStatus } from './use-consent-status';
 export { useIsTrackingAllowed } from './use-is-tracking-allowed';

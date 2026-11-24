@@ -9,10 +9,24 @@ import type {
 	CommitIntent,
 	CommitResult,
 	NativeOverridesInput,
+	SessionCommandSource,
 	TrackingAuthorization,
 } from '../protocol';
 import type { OptionalConsentCategory } from '../protocol/vocabulary';
 import { useConsentClient } from '../provider/consent-context';
+import {
+	optionalPurposes,
+	purposeOf,
+	purposeSwitches,
+	toCommitResult,
+	warnDeprecated,
+} from '../session/legacy';
+import type { SessionDraft } from '../session/session-draft';
+import type { ConsentSession } from '../session/types';
+import {
+	useActiveConsentSession,
+	useSessionDraft,
+} from './use-consent-session';
 
 /**
  * The commands a consent surface can take that `@inth/react` has no hook for.
@@ -125,12 +139,72 @@ const intentFor = function intentFor(input: SaveConsentsInput): CommitIntent {
 	return { action: 'explicit', consents: input };
 };
 
+/** Options a save takes beyond the choice. */
+export interface SaveConsentsOptions {
+	/**
+	 * Where the choice was made. Contract 2 records it on every act; it
+	 * defaults to `custom-ui`, so an app's own settings screen is recorded as
+	 * such. Contract 1 ignores it.
+	 */
+	readonly source?: SessionCommandSource;
+}
+
+/**
+ * Record a contract-1 shaped save through the session.
+ *
+ * @param session - The contract-2 session.
+ * @param draft - The draft a no-argument save commits.
+ * @param input - The choice, or `undefined` for the draft.
+ * @param source - Where it was made.
+ * @returns The session's answer, shaped as a commit result.
+ */
+const saveThroughSession = async function saveThroughSession(
+	session: ConsentSession,
+	draft: SessionDraft,
+	input: SaveConsentsInput | undefined,
+	source: SessionCommandSource
+): Promise<CommitResult> {
+	const switches = purposeSwitches(session);
+	if (input === 'all' || input === 'none') {
+		const control = input === 'all' ? 'accept-all' : 'reject-all';
+		return toCommitResult(
+			session,
+			await session.press(control, { source }),
+			optionalPurposes(switches)
+		);
+	}
+	if (input === undefined) {
+		return toCommitResult(
+			session,
+			await draft.save({ source }, switches),
+			optionalPurposes(switches)
+		);
+	}
+	const decided = switches.filter((control) => {
+		const purpose = purposeOf(control);
+		return purpose !== null && purpose !== 'necessary' && purpose in input;
+	});
+	for (const control of decided) {
+		const purpose = purposeOf(control) as OptionalConsentCategory;
+		session.set(control.id, input[purpose] === true);
+	}
+	return toCommitResult(
+		session,
+		await session.save({ source }),
+		optionalPurposes(decided)
+	);
+};
+
 /**
  * Save the subject's consent choice, as `@inth/react`'s `save` does.
  *
  * With no argument it saves the current draft: the nearest
  * `ConsentDraftProvider`'s, or the draft every `useConsentDraft()` outside one
  * shares. A stale draft is refused with `reason: 'concurrent-change'`.
+ *
+ * Under contract 2 it is a thin wrapper over the session: `'all'` presses
+ * `accept-all`, `'none'` presses `reject-all`, and an object saves those
+ * purpose switches. Prefer `useControl` and `useConsentSession` there.
  *
  * @example
  * ```tsx
@@ -144,13 +218,25 @@ const intentFor = function intentFor(input: SaveConsentsInput): CommitIntent {
  *   queued: true` is durable local success. Delivery is separate.
  */
 export const useSaveConsents = function useSaveConsents(): (
-	input?: SaveConsentsInput
+	input?: SaveConsentsInput,
+	options?: SaveConsentsOptions
 ) => Promise<CommitResult> {
 	const client = useConsentClient();
 	const draft = useConsentDraftStore();
+	const session = useActiveConsentSession();
+	const sessionDraft = useSessionDraft(session);
 
 	return useCallback(
-		async (input?: SaveConsentsInput) => {
+		async (input?: SaveConsentsInput, options?: SaveConsentsOptions) => {
+			if (session !== null && sessionDraft !== null) {
+				warnDeprecated('useSaveConsents', 'useControl or useConsentSession');
+				return saveThroughSession(
+					session,
+					sessionDraft,
+					input,
+					options?.source ?? 'custom-ui'
+				);
+			}
 			if (input === undefined) {
 				return draft.save();
 			}
@@ -165,7 +251,7 @@ export const useSaveConsents = function useSaveConsents(): (
 			}
 			return result;
 		},
-		[client, draft]
+		[client, draft, session, sessionDraft]
 	);
 };
 
@@ -220,14 +306,21 @@ export const useSetOverrides = function useSetOverrides(): (
  * Record that the current notice was dismissed.
  *
  * Local and synchronous: a notice is an acknowledgement, not a written consent
- * record, so nothing is sent to the backend.
+ * record, so nothing is sent to the backend. Under contract 2 it is
+ * `session.acknowledge()`, which is recorded and sent.
  *
  * @returns A stable function.
  */
 export const useDismissNotice = function useDismissNotice(): () => void {
 	const client = useConsentClient();
+	const session = useActiveConsentSession();
 
 	return useCallback(() => {
+		if (session !== null) {
+			warnDeprecated('useDismissNotice', "useControl('acknowledge')");
+			void session.acknowledge({ source: 'custom-ui' });
+			return;
+		}
 		client.dismissNotice();
-	}, [client]);
+	}, [client, session]);
 };

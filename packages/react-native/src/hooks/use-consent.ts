@@ -2,18 +2,15 @@
  * Gate one category.
  */
 
-import { useCallback } from 'react';
-
-import { isCategoryAllowed } from '../lib/selectors';
-import type { ConsentSnapshot } from '../protocol';
 import type { AllConsentNames } from '../protocol/vocabulary';
-import { useConsentSelector } from './use-consent-selector';
+import { useHas } from './use-consent-session';
 
 /**
  * Whether one category may run right now.
  *
  * The value is a boolean, so the subscriber rerenders on the flip and nothing
  * else: a policy re-resolution that leaves the permission alone costs nothing.
+ * Under contract 2 it is the session's purpose gate, `useHas(category)`.
  *
  * @example
  * ```tsx
@@ -31,12 +28,5 @@ import { useConsentSelector } from './use-consent-selector';
 export const useConsent = function useConsent(
 	category: AllConsentNames
 ): boolean {
-	// Memoized per category so the subscription survives an unrelated rerender.
-	const selectCategory = useCallback(
-		(snapshot: ConsentSnapshot): boolean =>
-			isCategoryAllowed(snapshot, category),
-		[category]
-	);
-
-	return useConsentSelector(selectCategory);
+	return useHas(category);
 };
