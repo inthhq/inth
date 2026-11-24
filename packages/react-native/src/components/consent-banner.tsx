@@ -10,24 +10,34 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 
 import {
 	useDismissNotice,
 	useSaveConsents,
 } from '../hooks/use-consent-actions';
 import { useConsentSelector } from '../hooks/use-consent-selector';
+import {
+	useActiveConsentSession,
+	useEnvelope,
+	useSessionText,
+} from '../hooks/use-consent-session';
 import { useConsentStatus } from '../hooks/use-consent-status';
 import { isStatusPromptOwed } from '../lib/selectors';
+import type { ConsentStatus } from '../lib/selectors';
 import { claimPrompt } from '../native/without-native-ui';
-import type { ConsentSnapshot } from '../protocol';
+import type { ConsentSnapshot, Envelope, EnvelopeControl } from '../protocol';
 import { useConsentClient } from '../provider/consent-context';
+import { controlLabel } from '../session/session-text';
+import type { SessionText } from '../session/session-text';
+import type { ConsentSession, PressOptions } from '../session/types';
 import { ConsentDialog } from './consent-dialog';
 import { ConsentBrandingTag } from './internal/branding-tag';
 import {
 	CONSENT_BUTTON_ROW_ITEM,
 	ConsentButton,
 } from './internal/consent-button';
+import { ConsentCategoryRow } from './internal/consent-category-row';
 import {
 	ConsentSurface,
 	ConsentSurfaceBody,
@@ -38,6 +48,7 @@ import {
 } from './internal/consent-surface';
 import { isConsentCopyEqual, selectConsentCopy } from './internal/copy';
 import type { ConsentCopy } from './internal/copy';
+import { markShown } from './internal/session-rows';
 import { useAnnounceOnOpen } from './internal/use-announce-on-open';
 import type { ConsentPartStyles } from './theme/consent-theme-parts';
 import type { ConsentTheme } from './theme/create-consent-theme';
@@ -191,6 +202,269 @@ const ConsentBannerActions = ({
 };
 
 /**
+ * Whether the banner shows, in which form, and its words: from the
+ * session's first layer and wording under contract 2 (`firstLayer` set),
+ * from the native requirement otherwise.
+ *
+ * @param firstLayer - The session's first layer, or `null` under contract 1.
+ * @param status - The native lifecycle.
+ * @param copy - The package's copy.
+ * @param text - The session's wording.
+ * @returns What the banner renders.
+ */
+const bannerState = function bannerState(
+	firstLayer: Envelope['firstLayer'] | null,
+	status: ConsentStatus,
+	copy: ConsentCopy,
+	text: SessionText | null
+) {
+	const notice =
+		firstLayer === null
+			? status.promptRequirement.kind === 'notice'
+			: firstLayer === 'notice';
+	return {
+		description:
+			text?.slot('firstLayer.body')?.text ??
+			(notice ? copy.noticeDescription : copy.bannerDescription),
+		notice,
+		owed:
+			firstLayer === null
+				? isStatusPromptOwed(status) &&
+					(status.activeUI === null || status.activeUI === 'banner')
+				: firstLayer !== 'none',
+		title:
+			text?.slot('firstLayer.title')?.text ??
+			(notice ? copy.noticeTitle : copy.bannerTitle),
+	};
+};
+
+interface ConsentBannerSessionActionsProps {
+	readonly copy: ConsentCopy;
+	readonly customize: () => void;
+	readonly envelope: Envelope;
+	readonly session: ConsentSession;
+	readonly text: SessionText | null;
+}
+
+/**
+ * The contract-2 first layer: the envelope's first-layer controls in the
+ * rows the banner already draws. A notice gets acknowledge and the settings
+ * link; a choice gets reject (when the first layer must offer it) beside
+ * accept, and the settings link below. First-layer objection switches, right
+ * links, the notice-at-collection link and the signal status follow.
+ *
+ * @param props - Action props.
+ * @returns The banner's actions.
+ */
+const ConsentBannerSessionActions = ({
+	copy,
+	customize,
+	envelope,
+	session,
+	text,
+}: ConsentBannerSessionActionsProps): ReactNode => {
+	const { parts, theme } = useConsentSurfaceFrame();
+	const [busy, setBusy] = useState(false);
+	const [saveFailed, setSaveFailed] = useState(false);
+	const pending = useRef(false);
+	useAnnounceOnOpen(saveFailed, copy.saveError);
+	const first = envelope.controls.filter(
+		(control) => control.layer === 'first'
+	);
+	const objections = first.filter(
+		(control) => control.kind === 'objection-switch'
+	);
+
+	useEffect(() => {
+		markShown(
+			session,
+			envelope,
+			envelope.controls.filter(
+				(control) =>
+					control.layer === 'first' && control.kind === 'objection-switch'
+			),
+			'persistent'
+		);
+	}, [envelope, session]);
+
+	const press = async (
+		control: EnvelopeControl,
+		value?: boolean
+	): Promise<void> => {
+		if (pending.current) {
+			return;
+		}
+		pending.current = true;
+		setBusy(true);
+		setSaveFailed(false);
+		const options: PressOptions = { source: 'banner' };
+		if (value !== undefined) {
+			options.value = value;
+		}
+		const [right] = control.rights ?? [];
+		if (right !== undefined) {
+			options.right = right;
+		}
+		try {
+			const result = await session.press(control.id, options);
+			setSaveFailed(!result.ok);
+		} catch {
+			setSaveFailed(true);
+		}
+		pending.current = false;
+		setBusy(false);
+	};
+
+	const button = (
+		control: EnvelopeControl | undefined,
+		fallback: string,
+		testID: string,
+		onPress?: () => void
+	): ReactNode =>
+		control === undefined ? null : (
+			<ConsentButton
+				disabled={busy}
+				kind="secondary"
+				label={controlLabel(text, control, fallback)}
+				onPress={
+					onPress ??
+					(() => {
+						void press(control);
+					})
+				}
+				parts={parts}
+				style={CONSENT_BUTTON_ROW_ITEM}
+				testID={testID}
+			/>
+		);
+	const ofKind = (kind: EnvelopeControl['kind']) =>
+		first.find(
+			(control) => control.kind === kind && control.group === 'primary'
+		);
+	const settings = ofKind('settings-link');
+
+	return (
+		<>
+			{saveFailed ? (
+				<Text
+					accessibilityRole="alert"
+					style={parts.description}
+				>
+					{copy.saveError}
+				</Text>
+			) : null}
+			{objections.map((control) => (
+				<ConsentCategoryRow
+					key={control.id}
+					onToggle={(value) => {
+						void press(control, value);
+					}}
+					parts={parts}
+					row={{
+						description: '',
+						disabled: control.disabled === true || busy,
+						key: control.id,
+						label: controlLabel(text, control, control.operation ?? control.id),
+						value: control.value === true,
+					}}
+					theme={theme}
+				/>
+			))}
+			{envelope.firstLayer === 'notice' ? (
+				<View style={parts.row}>
+					{button(
+						ofKind('acknowledge'),
+						copy.acknowledge,
+						'inth.first-layer.acknowledge'
+					)}
+					{button(
+						settings,
+						copy.customize,
+						'inth.first-layer.customize',
+						customize
+					)}
+				</View>
+			) : (
+				<>
+					<View style={parts.row}>
+						{button(
+							ofKind('reject-all'),
+							copy.rejectAll,
+							'inth.first-layer.reject-all'
+						)}
+						{button(
+							ofKind('accept-all'),
+							copy.acceptAll,
+							'inth.first-layer.accept-all'
+						)}
+					</View>
+					{settings === undefined ? null : (
+						<ConsentButton
+							disabled={busy}
+							label={controlLabel(text, settings, copy.customize)}
+							onPress={customize}
+							parts={parts}
+							testID="inth.first-layer.customize"
+						/>
+					)}
+				</>
+			)}
+			{first
+				.filter(
+					(control) =>
+						control.group === 'links' || control.kind === 'right-link'
+				)
+				.map((control) => {
+					if (control.kind === 'signal-status') {
+						return (
+							<Text
+								key={control.id}
+								style={parts.description}
+							>
+								{controlLabel(text, control, copy.signalStatus)}
+							</Text>
+						);
+					}
+					const exercised = (control.exercised?.length ?? 0) > 0;
+					const href = session.view?.legalLinks.privacyPolicy;
+					return (
+						<View key={control.id}>
+							<ConsentButton
+								disabled={busy || exercised}
+								kind="link"
+								label={controlLabel(
+									text,
+									control,
+									control.kind === 'notice-at-collection-link'
+										? copy.noticeAtCollection
+										: copy.customize
+								)}
+								onPress={() => {
+									if (control.kind === 'settings-link') {
+										customize();
+										return;
+									}
+									void press(control);
+									if (
+										control.kind === 'notice-at-collection-link' &&
+										href !== undefined
+									) {
+										void Linking.openURL(href);
+									}
+								}}
+								parts={parts}
+							/>
+							{exercised ? (
+								<Text style={parts.description}>{copy.rightExercised}</Text>
+							) : null}
+						</View>
+					);
+				})}
+		</>
+	);
+};
+
+/**
  * Render the consent banner.
  *
  * Mount it once, inside the view that holds your screen. It shows itself while
@@ -250,12 +524,15 @@ export const ConsentBanner = ({
 		return written;
 	};
 
-	const notice = status.promptRequirement.kind === 'notice';
-	const title = notice ? copy.noticeTitle : copy.bannerTitle;
-	const description = notice ? copy.noticeDescription : copy.bannerDescription;
-	const owed =
-		isStatusPromptOwed(status) &&
-		(status.activeUI === null || status.activeUI === 'banner');
+	const session = useActiveConsentSession();
+	const envelope = useEnvelope();
+	const text = useSessionText();
+	const { description, notice, owed, title } = bannerState(
+		session === null ? null : (envelope?.firstLayer ?? 'none'),
+		status,
+		copy,
+		text
+	);
 
 	const customize = (): void => {
 		if (onCustomize === undefined) {
@@ -294,14 +571,25 @@ export const ConsentBanner = ({
 					<Text style={parts.description}>{description}</Text>
 				</ConsentSurfaceBody>
 				<ConsentSurfaceFooter>
-					<ConsentBannerActions
-						busy={busy}
-						commit={commit}
-						copy={copy}
-						customize={customize}
-						key={promptKey}
-						notice={notice}
-					/>
+					{session === null || envelope === null ? (
+						<ConsentBannerActions
+							busy={busy}
+							commit={commit}
+							copy={copy}
+							customize={customize}
+							key={promptKey}
+							notice={notice}
+						/>
+					) : (
+						<ConsentBannerSessionActions
+							copy={copy}
+							customize={customize}
+							envelope={envelope}
+							key={envelope.controls[0]?.viewRevision}
+							session={session}
+							text={text}
+						/>
+					)}
 				</ConsentSurfaceFooter>
 			</ConsentSurface>
 			{onCustomize === undefined ? (

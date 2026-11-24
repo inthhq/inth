@@ -7,9 +7,14 @@ import type { ReactNode } from 'react';
 
 import type { ConsentActions } from '../hooks/use-consent-actions';
 import { useConsentActions } from '../hooks/use-consent-actions';
+import {
+	useActiveConsentSession,
+	useEnvelope,
+} from '../hooks/use-consent-session';
 import { useConsentStatus } from '../hooks/use-consent-status';
 import { isStatusPromptOwed } from '../lib/selectors';
 import { claimPrompt } from '../native/without-native-ui';
+import type { Envelope } from '../protocol';
 import type { KernelActiveUI, PromptRequirement } from '../protocol/vocabulary';
 import { useConsentClient } from '../provider/consent-context';
 
@@ -23,6 +28,11 @@ export interface ConsentPromptState {
 	readonly promptRequirement: PromptRequirement;
 	/** Actions wired to the native core. */
 	readonly actions: ConsentActions;
+	/**
+	 * Under contract 2, what the first layer must offer: render its
+	 * `layer: 'first'` controls with `useControl`. `null` under contract 1.
+	 */
+	readonly envelope: Envelope | null;
 }
 
 /**
@@ -48,7 +58,8 @@ export interface ConsentPromptProps {
  * slot for an app that designs its own banner and dialog. It reads the four
  * lifecycle fields, so a snapshot event that changes neither the surface nor
  * the requirement leaves it alone. Your banner and dialog record the answer
- * with `useSaveConsents()`.
+ * with `useSaveConsents()`, or under contract 2 with `useControl`. There the
+ * slot follows the session's first layer.
  *
  * @example
  * ```tsx
@@ -75,9 +86,24 @@ export const ConsentPrompt = ({
 	const status = useConsentStatus();
 	const actions = useConsentActions();
 	const client = useConsentClient();
+	const session = useActiveConsentSession();
+	const envelope = useEnvelope();
 	// The owed prompt has somewhere to go, so a build without the stock screens
 	// has no reason to warn.
 	useEffect(() => claimPrompt(client), [client]);
+
+	if (session !== null) {
+		const kind = envelope?.firstLayer ?? 'none';
+		if (envelope === null || kind === 'none') {
+			return fallback;
+		}
+		return children({
+			actions,
+			activeUI: 'banner',
+			envelope,
+			promptRequirement: { kind, reason: 'missing' },
+		});
+	}
 
 	if (!isStatusPromptOwed(status)) {
 		return fallback;
@@ -86,6 +112,7 @@ export const ConsentPrompt = ({
 	return children({
 		actions,
 		activeUI: status.activeUI,
+		envelope: null,
 		promptRequirement: status.promptRequirement,
 	});
 };
