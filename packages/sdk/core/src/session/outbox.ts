@@ -452,14 +452,19 @@ export interface OutboxHold {
 
 export type OutboxLayout = 'shared' | 'tab';
 
+const utf8 = new TextEncoder();
+
+/** UTF-8 bytes of a JSON value. */
+export const jsonBytes = (value: unknown): number =>
+	utf8.encode(JSON.stringify(value)).length;
+
 /** Bounds (rule 5): drop the oldest expanding act; never a restrictive one. */
 const enforceBounds = function enforceBounds(
 	doc: OutboxDoc,
 	drop: (act: QueuedAct) => void
 ): void {
 	const tooBig = (): boolean =>
-		doc.acts.length > OUTBOX_MAX_ACTS ||
-		jsonBytes(doc.acts) > OUTBOX_MAX_BYTES;
+		doc.acts.length > OUTBOX_MAX_ACTS || jsonBytes(doc.acts) > OUTBOX_MAX_BYTES;
 	while (tooBig()) {
 		const index = doc.acts.findIndex((a) => !isRestrictive(a));
 		if (index === -1) {
@@ -1123,6 +1128,16 @@ export const createOutbox = function createOutbox(
 		}
 	};
 
+	/** Runs every waiting change, unless a hold began while the lock was awaited: its acts wait for it. */
+	const runUnheld = (): void => {
+		while (pending.length > 0) {
+			if (held !== null) {
+				return;
+			}
+			runPending();
+		}
+	};
+
 	const drain = (): Promise<void> => {
 		if (draining !== null) {
 			return draining;
@@ -1142,12 +1157,7 @@ export const createOutbox = function createOutbox(
 						continue;
 					}
 					// oxlint-disable-next-line no-await-in-loop -- One holder at a time; each try waits for the last.
-					const ran = await lock.run(() => {
-						// A hold can begin while this waits for the lock; its acts wait for it.
-						while (pending.length > 0 && held === null) {
-							runPending();
-						}
-					});
+					const ran = await lock.run(runUnheld);
 					if (!ran) {
 						// oxlint-disable-next-line no-await-in-loop -- Waits for the other tab's change to finish.
 						await pause(RETRY_LOCK_MS);
@@ -1524,12 +1534,6 @@ const captureKey = (
 		act.property,
 		sendAs(act),
 	]);
-
-const utf8 = new TextEncoder();
-
-/** UTF-8 bytes of a JSON value. */
-export const jsonBytes = (value: unknown): number =>
-	utf8.encode(JSON.stringify(value)).length;
 
 /** Room the wrapper leaves when the caller can't size the real request. */
 const WRAPPER_ALLOWANCE = 2048;

@@ -35,9 +35,14 @@ const isCalendarInstant = function isCalendarInstant(value: string): boolean {
 	if (g === undefined) {
 		return false;
 	}
-	const [y, mo, d, h, mi, s] = [g.y, g.mo, g.d, g.h, g.mi, g.s].map(
-		Number
-	) as [number, number, number, number, number, number];
+	const [y, mo, d, h, mi, s] = [g.y, g.mo, g.d, g.h, g.mi, g.s].map(Number) as [
+		number,
+		number,
+		number,
+		number,
+		number,
+		number,
+	];
 	const date = new Date(Date.UTC(y, mo - 1, d, h, mi, s));
 	// Date.UTC reads years 0–99 as 1900–1999.
 	date.setUTCFullYear(y);

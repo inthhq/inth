@@ -2000,6 +2000,41 @@ const compareCases = function compareCases(
 };
 
 /**
+ * One issue per code and place, carrying the smallest case of each
+ * distinct failure there.
+ */
+const reportFailures = function reportFailures(
+	artifact: Artifact,
+	failures: readonly PreResolveFailure[],
+	issues: Issues
+): void {
+	const smallest = new Map<string, PreResolveFailure>();
+	for (const failure of failures) {
+		const best = smallest.get(failure.key);
+		if (best === undefined || compareCases(artifact, failure, best) < 0) {
+			smallest.set(failure.key, failure);
+		}
+	}
+	const grouped = new Map<string, PreResolveFailure[]>();
+	for (const failure of [...smallest.values()].sort((a, b) =>
+		compareCases(artifact, a, b)
+	)) {
+		const key = `${failure.code}\u0000${failure.place ?? 'null'}`;
+		grouped.set(key, [...(grouped.get(key) ?? []), failure]);
+	}
+	for (const group of grouped.values()) {
+		const [first] = group;
+		if (first) {
+			issues.error(
+				first.code,
+				`place.${first.place ?? 'null'}`,
+				group.map((f) => f.case)
+			);
+		}
+	}
+};
+
+/**
  * Pre-resolves every coverage territory × date boundary × age cell ×
  * deadline fixture and reports each distinct failure once, shrunk to its
  * smallest case (§3).
@@ -2066,32 +2101,7 @@ const preResolve = function preResolve(
 			}
 		}
 	}
-	const smallest = new Map<string, PreResolveFailure>();
-	for (const failure of failures) {
-		const best = smallest.get(failure.key);
-		if (best === undefined || compareCases(artifact, failure, best) < 0) {
-			smallest.set(failure.key, failure);
-		}
-	}
-	// One issue per code and place, carrying the smallest case of each
-	// distinct failure there.
-	const grouped = new Map<string, PreResolveFailure[]>();
-	for (const failure of [...smallest.values()].sort((a, b) =>
-		compareCases(artifact, a, b)
-	)) {
-		const key = `${failure.code}\u0000${failure.place ?? 'null'}`;
-		grouped.set(key, [...(grouped.get(key) ?? []), failure]);
-	}
-	for (const group of grouped.values()) {
-		const [first] = group;
-		if (first) {
-			issues.error(
-				first.code,
-				`place.${first.place ?? 'null'}`,
-				group.map((f) => f.case)
-			);
-		}
-	}
+	reportFailures(artifact, failures, issues);
 };
 
 // ---------------------------------------------------------------------------
