@@ -1,0 +1,136 @@
+{
+	"name": "@inth/policy-packs",
+	"version": "0.0.0-alpha.0",
+	"private": true,
+	"description": "The Inth policy pack engine: compile, resolve, state, gate and envelope for privacy rules by place.",
+	"keywords": [
+		"ccpa",
+		"consent",
+		"gdpr",
+		"policy",
+		"privacy"
+	],
+	"homepage": "https://inth.com",
+	"bugs": {
+		"url": "https://github.com/inthhq/inth/issues"
+	},
+	"license": "Apache-2.0",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/inthhq/inth.git",
+		"directory": "packages/policy-packs"
+	},
+	"files": [
+		"dist",
+		"dist-types",
+		"vectors"
+	],
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"types": "./dist-types/index.d.ts",
+			"import": "./dist/index.js",
+			"default": "./dist/index.js"
+		},
+		"./types": {
+			"types": "./dist-types/types.d.ts",
+			"import": "./dist/types.js",
+			"default": "./dist/types.js"
+		},
+		"./vocabulary": {
+			"types": "./dist-types/vocabulary.d.ts",
+			"import": "./dist/vocabulary.js",
+			"default": "./dist/vocabulary.js"
+		},
+		"./digest": {
+			"types": "./dist-types/digest.d.ts",
+			"import": "./dist/digest.js",
+			"default": "./dist/digest.js"
+		},
+		"./period": {
+			"types": "./dist-types/period.d.ts",
+			"import": "./dist/period.js",
+			"default": "./dist/period.js"
+		},
+		"./duties": {
+			"types": "./dist-types/duties.d.ts",
+			"import": "./dist/duties.js",
+			"default": "./dist/duties.js"
+		},
+		"./compile": {
+			"types": "./dist-types/compile.d.ts",
+			"import": "./dist/compile.js",
+			"default": "./dist/compile.js"
+		},
+		"./resolve": {
+			"types": "./dist-types/resolve.d.ts",
+			"import": "./dist/resolve.js",
+			"default": "./dist/resolve.js"
+		},
+		"./state": {
+			"types": "./dist-types/state.d.ts",
+			"import": "./dist/state.js",
+			"default": "./dist/state.js"
+		},
+		"./gate": {
+			"types": "./dist-types/gate.d.ts",
+			"import": "./dist/gate.js",
+			"default": "./dist/gate.js"
+		},
+		"./envelope": {
+			"types": "./dist-types/envelope.d.ts",
+			"import": "./dist/envelope.js",
+			"default": "./dist/envelope.js"
+		},
+		"./wording": {
+			"types": "./dist-types/wording.d.ts",
+			"import": "./dist/wording.js",
+			"default": "./dist/wording.js"
+		},
+		"./release": {
+			"types": "./dist-types/release.d.ts",
+			"import": "./dist/release.js",
+			"default": "./dist/release.js"
+		},
+		"./artifact": {
+			"types": "./dist-types/artifact.d.ts",
+			"import": "./dist/artifact.js",
+			"default": "./dist/artifact.js"
+		},
+		"./schema": {
+			"types": "./dist-types/schema.d.ts",
+			"import": "./dist/schema.js",
+			"default": "./dist/schema.js"
+		},
+		"./testing": {
+			"types": "./dist-types/testing/index.d.ts",
+			"import": "./dist/testing/index.js",
+			"default": "./dist/testing/index.js"
+		},
+		"./vectors/*.json": "./vectors/*.json"
+	},
+	"scripts": {
+		"build": "rslib build",
+		"check-types": "tsc --noEmit",
+		"fmt": "oxfmt -c ../../oxfmt.sdk.config.ts .",
+		"lint": "oxlint -c ../../oxlint.sdk.config.ts ./src",
+		"test": "vitest run --passWithNoTests",
+		"test:watch": "vitest",
+		"vectors:write": "VECTORS_WRITE=1 vitest run src/__tests__/vectors.test.ts"
+	},
+	"dependencies": {
+		"valibot": "1.4.2"
+	},
+	"devDependencies": {
+		"@inth/typescript-config": "workspace:*",
+		"@inth/vitest-config": "workspace:*",
+		"@rslib/core": "0.23.2",
+		"@types/node": "25.5.0",
+		"oxfmt": "0.65.0",
+		"oxlint": "1.80.0",
+		"typescript": "7.0.2",
+		"vite": "8.1.3",
+		"vitest": "4.1.10"
+	}
+}

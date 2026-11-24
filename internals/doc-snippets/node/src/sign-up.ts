@@ -28,12 +28,12 @@ export const signUp = async (request: Request, form: SignUpForm) => {
 		externalId: user.id,
 		idempotencyKey: crypto.randomUUID(),
 	};
-	const { error } = await inth.experimental_documents.accept(acceptance);
+	const { error } = await inth.documents.accept(acceptance);
 	if (error?.retryable) {
 		// It may or may not be recorded. Resend it, unchanged, from a job
 		await saveForRetry(acceptance);
 	} else if (error) {
-		// Refused. experimental_documents.check asks them again at their next sign-in
+		// Refused. documents.check asks them again at their next sign-in
 		console.error(error);
 	}
 	return user;

@@ -1,0 +1,175 @@
+/**
+ * Vocabulary constants and id helpers (spec §2, §10.1).
+ */
+
+import type {
+	Activity,
+	Actor,
+	DataCategory,
+	Id,
+	OperationKey,
+	Purpose,
+	Requirement,
+} from './types';
+
+export const ENGINE_VERSION = '0.0.0+e1';
+
+export const PURPOSES: readonly Purpose[] = [
+	'necessary',
+	'functionality',
+	'experience',
+	'measurement',
+	'marketing',
+];
+
+export const ACTIVITIES: readonly Activity[] = [
+	'device-access',
+	'processing',
+	'sale',
+	'share',
+	'targeted-ads',
+	'profiling',
+	'sensitive-use',
+];
+
+export const REQUIREMENTS: readonly Requirement[] = [
+	'exempt',
+	'notice',
+	'objectable',
+	'opt-out',
+	'consent',
+	'prohibited',
+];
+
+export const ACTORS: readonly Actor[] = ['person', 'guardian', 'self'];
+
+export const DATA_CATEGORIES: readonly DataCategory[] = [
+	'standard',
+	'sensitive',
+	'health',
+	'precise-location',
+	'biometric',
+];
+
+export const SIGNAL_GPC = 'gpc';
+
+/**
+ * Semantics flags (D11, §10.12; api.md §3.6). The resolved policy lists,
+ * per operation, the flags it requires; a client lacking one keeps that
+ * operation off and still shows the rights route.
+ */
+export const SEMANTICS = [
+	'age-range',
+	'joint-consent',
+	'notice-at-collection',
+	'objection-route',
+	'per-operation-switches',
+	'separate-grants',
+	'two-step-lift',
+] as const;
+export type SemanticsFlag = (typeof SEMANTICS)[number];
+
+/** The flags each `sem` version supports. */
+export const SEMANTICS_BY_VERSION: Readonly<
+	Record<string, readonly SemanticsFlag[]>
+> = { '2.0': SEMANTICS };
+
+/**
+ * D2: `exempt < notice < objectable, opt-out < consent < prohibited`, where
+ * `objectable` and `opt-out` are incomparable. True when `a <= b`.
+ */
+export const requirementAtMost = function requirementAtMost(
+	a: Requirement,
+	b: Requirement
+): boolean {
+	if (a === b) {
+		return true;
+	}
+	const rank: Record<Requirement, number> = {
+		consent: 3,
+		exempt: 0,
+		notice: 1,
+		objectable: 2,
+		'opt-out': 2,
+		prohibited: 4,
+	};
+	return rank[a] < rank[b];
+};
+
+/** §10.1: service, vendor and local operation ids. */
+export const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u;
+
+export const isLocalId = function isLocalId(value: string): boolean {
+	return ID_PATTERN.test(value);
+};
+
+export const isPurpose = function isPurpose(value: string): value is Purpose {
+	return (PURPOSES as readonly string[]).includes(value);
+};
+
+const SYNTHETIC_PREFIX = 'purpose:';
+
+export const baseKey = function baseKey(service: Id): OperationKey {
+	return service;
+};
+
+export const declaredKey = function declaredKey(
+	service: Id,
+	operation: Id
+): OperationKey {
+	return `${service}/${operation}`;
+};
+
+export const syntheticKey = function syntheticKey(
+	purpose: Purpose
+): OperationKey {
+	return `${SYNTHETIC_PREFIX}${purpose}`;
+};
+
+export type ParsedOperationKey =
+	| { kind: 'base'; service: Id }
+	| { kind: 'declared'; service: Id; operation: Id }
+	| { kind: 'synthetic'; purpose: Purpose };
+
+/** Parses an operation key; returns null for a malformed one. */
+export const parseOperationKey = function parseOperationKey(
+	key: string
+): ParsedOperationKey | null {
+	if (key.startsWith(SYNTHETIC_PREFIX)) {
+		const purpose = key.slice(SYNTHETIC_PREFIX.length);
+		return isPurpose(purpose) ? { kind: 'synthetic', purpose } : null;
+	}
+	const parts = key.split('/');
+	const [service, operation] = parts;
+	if (service === undefined || !isLocalId(service)) {
+		return null;
+	}
+	if (parts.length === 1) {
+		return { kind: 'base', service };
+	}
+	if (parts.length === 2 && operation !== undefined && isLocalId(operation)) {
+		return { kind: 'declared', operation, service };
+	}
+	return null;
+};
+
+export const isSyntheticKey = function isSyntheticKey(key: string): boolean {
+	return key.startsWith(SYNTHETIC_PREFIX);
+};
+
+/** `${pack}:${row}`; an id that is already qualified is returned as is. */
+export const qualify = function qualify(pack: Id, row: Id): Id {
+	return row.includes(':') ? row : `${pack}:${row}`;
+};
+
+/** Splits a qualified row id at its first ':'. */
+export const splitQualified = function splitQualified(id: Id): {
+	pack: Id;
+	row: Id;
+} {
+	const index = id.indexOf(':');
+	if (index <= 0) {
+		throw new RangeError(`Not a qualified row id: ${id}`);
+	}
+	return { pack: id.slice(0, index), row: id.slice(index + 1) };
+};

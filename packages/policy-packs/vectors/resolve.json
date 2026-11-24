@@ -1,0 +1,3223 @@
+{
+	"cases": [
+		{
+			"expected": {
+				"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+				"constraints": [
+					"ads marketing device-access consent person false xt",
+					"ads marketing sale opt-out person false xt",
+					"purpose:experience experience device-access consent person false xt",
+					"purpose:experience experience sale opt-out person false xt",
+					"purpose:functionality functionality device-access consent person false xt",
+					"purpose:functionality functionality sale opt-out person false xt",
+					"purpose:marketing marketing device-access consent person false xt",
+					"purpose:marketing marketing sale opt-out person false xt",
+					"purpose:measurement measurement device-access consent person false xt",
+					"purpose:measurement measurement sale opt-out person false xt",
+					"purpose:necessary necessary device-access consent person false xt",
+					"purpose:necessary necessary sale opt-out person false xt"
+				],
+				"coverage": {
+					"entry": {
+						"from": "2026-01-01T00:00:00Z"
+					},
+					"status": "active",
+					"territory": "XT"
+				},
+				"notices": [],
+				"policy": "policy:913dc193a5759af99d4fd7773a9fc8644471841798512776dbd8ce9413163de1",
+				"rights": [
+					{
+						"id": "xt:opt-out-sale",
+						"targets": [
+							"ads marketing sale",
+							"purpose:experience experience sale",
+							"purpose:functionality functionality sale",
+							"purpose:marketing marketing sale",
+							"purpose:measurement measurement sale",
+							"purpose:necessary necessary sale"
+						]
+					}
+				]
+			},
+			"input": {
+				"age": "unknown",
+				"at": "2026-06-01T00:00:00Z",
+				"compile": {
+					"catalogue": {
+						"entries": {}
+					},
+					"config": {
+						"attestations": [],
+						"release": {
+							"channel": "stable"
+						},
+						"schema": 2,
+						"services": [
+							{
+								"facts": {
+									"accessesDevice": true,
+									"valueExchange": "monetary"
+								},
+								"id": "ads",
+								"purpose": "marketing",
+								"vendor": "acme"
+							}
+						],
+						"tighten": []
+					},
+					"packs": [
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["law"],
+									"default": "consent"
+								},
+								"sale": {
+									"id": "sale",
+									"sources": ["law"],
+									"default": "opt-out"
+								}
+							},
+							"appliesTo": ["XT"],
+							"display": {
+								"en": {
+									"summary": "xt",
+									"title": "xt"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "device-access",
+									"id": "device",
+									"sources": ["law"],
+									"when": [
+										{
+											"fact": "accessesDevice",
+											"is": true
+										}
+									]
+								},
+								{
+									"activity": "sale",
+									"id": "sells",
+									"sources": ["law"],
+									"when": [
+										{
+											"fact": "valueExchange",
+											"in": ["monetary"]
+										}
+									]
+								}
+							],
+							"kind": "authority",
+							"rights": [
+								{
+									"activities": ["sale"],
+									"id": "opt-out-sale",
+									"key": "opt-out-sale",
+									"placement": ["persistent-link"],
+									"scope": "both",
+									"sources": ["law"],
+									"titles": {
+										"en": "Do not sell"
+									}
+								}
+							],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "xt"
+						},
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["product"],
+									"default": "consent"
+								},
+								"processing": {
+									"id": "processing",
+									"sources": ["product"],
+									"default": "consent"
+								}
+							},
+							"appliesTo": [],
+							"display": {
+								"en": {
+									"summary": "fallback",
+									"title": "fallback"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "device-access",
+									"id": "device",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "accessesDevice",
+											"is": true
+										}
+									]
+								},
+								{
+									"activity": "processing",
+									"id": "optional",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "purpose",
+											"in": [
+												"functionality",
+												"experience",
+												"measurement",
+												"marketing"
+											]
+										}
+									]
+								}
+							],
+							"kind": "fallback",
+							"rights": [],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "fallback"
+						},
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["product"],
+									"default": "consent"
+								},
+								"processing": {
+									"id": "processing",
+									"sources": ["product"],
+									"default": "consent"
+								}
+							},
+							"appliesTo": [],
+							"display": {
+								"en": {
+									"summary": "fallback",
+									"title": "fallback"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "device-access",
+									"id": "device",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "accessesDevice",
+											"is": true
+										}
+									]
+								},
+								{
+									"activity": "processing",
+									"id": "optional",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "purpose",
+											"in": [
+												"functionality",
+												"experience",
+												"measurement",
+												"marketing"
+											]
+										}
+									]
+								}
+							],
+							"kind": "unknown",
+							"rights": [],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "unknown"
+						}
+					],
+					"purposeDefaults": {
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
+						"measurement": {
+							"valueExchange": "none"
+						},
+						"necessary": {}
+					},
+					"release": {
+						"ageBounds": [],
+						"catalogue": "catalogue:test",
+						"coverage": {
+							"XT": [
+								{
+									"effective": {
+										"from": "2026-01-01T00:00:00Z"
+									},
+									"packs": ["xt"]
+								}
+							]
+						},
+						"engine": "test",
+						"hash": "release:test",
+						"id": "test",
+						"packs": [
+							{
+								"hash": "pack:xt",
+								"id": "xt"
+							},
+							{
+								"hash": "pack:fallback",
+								"id": "fallback"
+							},
+							{
+								"hash": "pack:unknown",
+								"id": "unknown"
+							}
+						],
+						"publishedAt": "2026-01-01T00:00:00Z",
+						"purposeDefaults": "purpose-defaults:test",
+						"signature": "",
+						"territories": "territories:test"
+					},
+					"territories": {
+						"parents": {
+							"DE": ["EU"],
+							"EU": [],
+							"FR": ["EU"],
+							"FR-IDF": ["FR"],
+							"GB": [],
+							"IT": ["EU"],
+							"US": [],
+							"US-CA": ["US"],
+							"US-CT": ["US"],
+							"US-OR": ["US"],
+							"US-TX": ["US"],
+							"XA": [],
+							"XT": []
+						}
+					}
+				},
+				"place": "XT"
+			},
+			"name": "xt"
+		},
+		{
+			"expected": {
+				"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+				"constraints": [
+					"ads marketing device-access consent person false unknown",
+					"ads marketing processing consent person false unknown",
+					"purpose:experience experience device-access consent person false unknown",
+					"purpose:experience experience processing consent person false unknown",
+					"purpose:functionality functionality device-access consent person false unknown",
+					"purpose:functionality functionality processing consent person false unknown",
+					"purpose:marketing marketing device-access consent person false unknown",
+					"purpose:marketing marketing processing consent person false unknown",
+					"purpose:measurement measurement device-access consent person false unknown",
+					"purpose:measurement measurement processing consent person false unknown",
+					"purpose:necessary necessary device-access consent person false unknown"
+				],
+				"coverage": {
+					"status": "unknown",
+					"territory": null
+				},
+				"notices": [],
+				"policy": "policy:c676adc7ab73104d7545696d1ccb3f8c87a3cb1a96fad0763da999d44b6648d9",
+				"rights": []
+			},
+			"input": {
+				"age": "unknown",
+				"at": "2026-06-01T00:00:00Z",
+				"compile": {
+					"catalogue": {
+						"entries": {}
+					},
+					"config": {
+						"attestations": [],
+						"release": {
+							"channel": "stable"
+						},
+						"schema": 2,
+						"services": [
+							{
+								"facts": {
+									"accessesDevice": true,
+									"valueExchange": "monetary"
+								},
+								"id": "ads",
+								"purpose": "marketing",
+								"vendor": "acme"
+							}
+						],
+						"tighten": []
+					},
+					"packs": [
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["law"],
+									"default": "consent"
+								},
+								"sale": {
+									"id": "sale",
+									"sources": ["law"],
+									"default": "opt-out"
+								}
+							},
+							"appliesTo": ["XT"],
+							"display": {
+								"en": {
+									"summary": "xt",
+									"title": "xt"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "device-access",
+									"id": "device",
+									"sources": ["law"],
+									"when": [
+										{
+											"fact": "accessesDevice",
+											"is": true
+										}
+									]
+								},
+								{
+									"activity": "sale",
+									"id": "sells",
+									"sources": ["law"],
+									"when": [
+										{
+											"fact": "valueExchange",
+											"in": ["monetary"]
+										}
+									]
+								}
+							],
+							"kind": "authority",
+							"rights": [
+								{
+									"activities": ["sale"],
+									"id": "opt-out-sale",
+									"key": "opt-out-sale",
+									"placement": ["persistent-link"],
+									"scope": "both",
+									"sources": ["law"],
+									"titles": {
+										"en": "Do not sell"
+									}
+								}
+							],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "xt"
+						},
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["product"],
+									"default": "consent"
+								},
+								"processing": {
+									"id": "processing",
+									"sources": ["product"],
+									"default": "consent"
+								}
+							},
+							"appliesTo": [],
+							"display": {
+								"en": {
+									"summary": "fallback",
+									"title": "fallback"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "device-access",
+									"id": "device",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "accessesDevice",
+											"is": true
+										}
+									]
+								},
+								{
+									"activity": "processing",
+									"id": "optional",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "purpose",
+											"in": [
+												"functionality",
+												"experience",
+												"measurement",
+												"marketing"
+											]
+										}
+									]
+								}
+							],
+							"kind": "fallback",
+							"rights": [],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "fallback"
+						},
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["product"],
+									"default": "consent"
+								},
+								"processing": {
+									"id": "processing",
+									"sources": ["product"],
+									"default": "consent"
+								}
+							},
+							"appliesTo": [],
+							"display": {
+								"en": {
+									"summary": "fallback",
+									"title": "fallback"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "device-access",
+									"id": "device",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "accessesDevice",
+											"is": true
+										}
+									]
+								},
+								{
+									"activity": "processing",
+									"id": "optional",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "purpose",
+											"in": [
+												"functionality",
+												"experience",
+												"measurement",
+												"marketing"
+											]
+										}
+									]
+								}
+							],
+							"kind": "unknown",
+							"rights": [],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "unknown"
+						}
+					],
+					"purposeDefaults": {
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
+						"measurement": {
+							"valueExchange": "none"
+						},
+						"necessary": {}
+					},
+					"release": {
+						"ageBounds": [],
+						"catalogue": "catalogue:test",
+						"coverage": {
+							"XT": [
+								{
+									"effective": {
+										"from": "2026-01-01T00:00:00Z"
+									},
+									"packs": ["xt"]
+								}
+							]
+						},
+						"engine": "test",
+						"hash": "release:test",
+						"id": "test",
+						"packs": [
+							{
+								"hash": "pack:xt",
+								"id": "xt"
+							},
+							{
+								"hash": "pack:fallback",
+								"id": "fallback"
+							},
+							{
+								"hash": "pack:unknown",
+								"id": "unknown"
+							}
+						],
+						"publishedAt": "2026-01-01T00:00:00Z",
+						"purposeDefaults": "purpose-defaults:test",
+						"signature": "",
+						"territories": "territories:test"
+					},
+					"territories": {
+						"parents": {
+							"DE": ["EU"],
+							"EU": [],
+							"FR": ["EU"],
+							"FR-IDF": ["FR"],
+							"GB": [],
+							"IT": ["EU"],
+							"US": [],
+							"US-CA": ["US"],
+							"US-CT": ["US"],
+							"US-OR": ["US"],
+							"US-TX": ["US"],
+							"XA": [],
+							"XT": []
+						}
+					}
+				},
+				"place": null
+			},
+			"name": "unknown-place"
+		},
+		{
+			"expected": {
+				"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+				"constraints": [
+					"ads marketing device-access consent person false fallback",
+					"ads marketing processing consent person false fallback",
+					"purpose:experience experience device-access consent person false fallback",
+					"purpose:experience experience processing consent person false fallback",
+					"purpose:functionality functionality device-access consent person false fallback",
+					"purpose:functionality functionality processing consent person false fallback",
+					"purpose:marketing marketing device-access consent person false fallback",
+					"purpose:marketing marketing processing consent person false fallback",
+					"purpose:measurement measurement device-access consent person false fallback",
+					"purpose:measurement measurement processing consent person false fallback",
+					"purpose:necessary necessary device-access consent person false fallback"
+				],
+				"coverage": {
+					"status": "fallback",
+					"territory": null
+				},
+				"notices": [],
+				"policy": "policy:5e29d7613a5c85c1e3bea46aa66ee98c0a15552b2eec5687bc67bdf33c820840",
+				"rights": []
+			},
+			"input": {
+				"age": "unknown",
+				"at": "2026-06-01T00:00:00Z",
+				"compile": {
+					"catalogue": {
+						"entries": {}
+					},
+					"config": {
+						"attestations": [],
+						"release": {
+							"channel": "stable"
+						},
+						"schema": 2,
+						"services": [
+							{
+								"facts": {
+									"accessesDevice": true,
+									"valueExchange": "monetary"
+								},
+								"id": "ads",
+								"purpose": "marketing",
+								"vendor": "acme"
+							}
+						],
+						"tighten": []
+					},
+					"packs": [
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["law"],
+									"default": "consent"
+								},
+								"sale": {
+									"id": "sale",
+									"sources": ["law"],
+									"default": "opt-out"
+								}
+							},
+							"appliesTo": ["XT"],
+							"display": {
+								"en": {
+									"summary": "xt",
+									"title": "xt"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "device-access",
+									"id": "device",
+									"sources": ["law"],
+									"when": [
+										{
+											"fact": "accessesDevice",
+											"is": true
+										}
+									]
+								},
+								{
+									"activity": "sale",
+									"id": "sells",
+									"sources": ["law"],
+									"when": [
+										{
+											"fact": "valueExchange",
+											"in": ["monetary"]
+										}
+									]
+								}
+							],
+							"kind": "authority",
+							"rights": [
+								{
+									"activities": ["sale"],
+									"id": "opt-out-sale",
+									"key": "opt-out-sale",
+									"placement": ["persistent-link"],
+									"scope": "both",
+									"sources": ["law"],
+									"titles": {
+										"en": "Do not sell"
+									}
+								}
+							],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "xt"
+						},
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["product"],
+									"default": "consent"
+								},
+								"processing": {
+									"id": "processing",
+									"sources": ["product"],
+									"default": "consent"
+								}
+							},
+							"appliesTo": [],
+							"display": {
+								"en": {
+									"summary": "fallback",
+									"title": "fallback"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "device-access",
+									"id": "device",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "accessesDevice",
+											"is": true
+										}
+									]
+								},
+								{
+									"activity": "processing",
+									"id": "optional",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "purpose",
+											"in": [
+												"functionality",
+												"experience",
+												"measurement",
+												"marketing"
+											]
+										}
+									]
+								}
+							],
+							"kind": "fallback",
+							"rights": [],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "fallback"
+						},
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["product"],
+									"default": "consent"
+								},
+								"processing": {
+									"id": "processing",
+									"sources": ["product"],
+									"default": "consent"
+								}
+							},
+							"appliesTo": [],
+							"display": {
+								"en": {
+									"summary": "fallback",
+									"title": "fallback"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "device-access",
+									"id": "device",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "accessesDevice",
+											"is": true
+										}
+									]
+								},
+								{
+									"activity": "processing",
+									"id": "optional",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "purpose",
+											"in": [
+												"functionality",
+												"experience",
+												"measurement",
+												"marketing"
+											]
+										}
+									]
+								}
+							],
+							"kind": "unknown",
+							"rights": [],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "unknown"
+						}
+					],
+					"purposeDefaults": {
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
+						"measurement": {
+							"valueExchange": "none"
+						},
+						"necessary": {}
+					},
+					"release": {
+						"ageBounds": [],
+						"catalogue": "catalogue:test",
+						"coverage": {
+							"XT": [
+								{
+									"effective": {
+										"from": "2026-01-01T00:00:00Z"
+									},
+									"packs": ["xt"]
+								}
+							]
+						},
+						"engine": "test",
+						"hash": "release:test",
+						"id": "test",
+						"packs": [
+							{
+								"hash": "pack:xt",
+								"id": "xt"
+							},
+							{
+								"hash": "pack:fallback",
+								"id": "fallback"
+							},
+							{
+								"hash": "pack:unknown",
+								"id": "unknown"
+							}
+						],
+						"publishedAt": "2026-01-01T00:00:00Z",
+						"purposeDefaults": "purpose-defaults:test",
+						"signature": "",
+						"territories": "territories:test"
+					},
+					"territories": {
+						"parents": {
+							"DE": ["EU"],
+							"EU": [],
+							"FR": ["EU"],
+							"FR-IDF": ["FR"],
+							"GB": [],
+							"IT": ["EU"],
+							"US": [],
+							"US-CA": ["US"],
+							"US-CT": ["US"],
+							"US-OR": ["US"],
+							"US-TX": ["US"],
+							"XA": [],
+							"XT": []
+						}
+					}
+				},
+				"place": "GB"
+			},
+			"name": "fallback"
+		},
+		{
+			"expected": {
+				"artifact": "artifact:b5839056384b41878c67dd0c2b0564806601a6f71132e156b0885b5d67e8257d",
+				"constraints": [
+					"purpose:experience experience sale opt-out person false us-ca",
+					"purpose:functionality functionality sale opt-out person false us-ca",
+					"purpose:marketing marketing sale opt-out person false us-ca",
+					"purpose:measurement measurement sale opt-out person false us-ca",
+					"purpose:necessary necessary sale opt-out person false us-ca",
+					"shop-ads marketing sale opt-out person false us-ca"
+				],
+				"coverage": {
+					"entry": {
+						"from": "2026-01-01T00:00:00Z"
+					},
+					"status": "active",
+					"territory": "US-CA"
+				},
+				"notices": [
+					"us-ca:gpc device notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155",
+					"us-ca:gpc known-person notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
+				],
+				"policy": "policy:aee647aba4945823794ae8d9e623ba2521e50fd39485a728364e2d0dfd17d2eb",
+				"rights": [
+					{
+						"id": "us-ca:opt-out-sale",
+						"targets": [
+							"purpose:experience experience sale",
+							"purpose:functionality functionality sale",
+							"purpose:marketing marketing sale",
+							"purpose:measurement measurement sale",
+							"purpose:necessary necessary sale",
+							"shop-ads marketing sale"
+						]
+					}
+				]
+			},
+			"input": {
+				"age": "unknown",
+				"at": "2026-06-01T00:00:00Z",
+				"compile": {
+					"catalogue": {
+						"entries": {}
+					},
+					"config": {
+						"attestations": [],
+						"release": {
+							"channel": "stable"
+						},
+						"schema": 2,
+						"services": [
+							{
+								"facts": {
+									"valueExchange": "monetary"
+								},
+								"id": "shop-ads",
+								"purpose": "marketing",
+								"vendor": "acme"
+							}
+						],
+						"tighten": []
+					},
+					"packs": [
+						{
+							"activities": {
+								"sale": {
+									"id": "sale",
+									"sources": ["law"],
+									"default": "opt-out",
+									"raises": [
+										{
+											"ages": {
+												"below": 16
+											},
+											"id": "minors",
+											"requirement": "consent",
+											"sources": ["law"]
+										},
+										{
+											"ages": {
+												"below": 13
+											},
+											"grantBy": "guardian",
+											"id": "children",
+											"requirement": "consent",
+											"sources": ["law"]
+										}
+									]
+								}
+							},
+							"appliesTo": ["US-CA"],
+							"display": {
+								"en": {
+									"summary": "us-ca",
+									"title": "us-ca"
+								}
+							},
+							"duties": [
+								{
+									"id": "gpc",
+									"sources": ["law"],
+									"value": {
+										"gpc": [
+											{
+												"activity": "sale",
+												"handling": "required"
+											}
+										],
+										"noticeAtCollection": true
+									}
+								}
+							],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "sale",
+									"id": "sells",
+									"sources": ["law"],
+									"when": [
+										{
+											"fact": "valueExchange",
+											"in": ["monetary"]
+										}
+									]
+								}
+							],
+							"kind": "authority",
+							"rights": [
+								{
+									"activities": ["sale"],
+									"id": "opt-out-sale",
+									"key": "opt-out-sale",
+									"placement": ["persistent-link"],
+									"scope": "both",
+									"sources": ["law"],
+									"titles": {
+										"en": "Do not sell"
+									}
+								}
+							],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "us-ca"
+						},
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["product"],
+									"default": "consent"
+								},
+								"processing": {
+									"id": "processing",
+									"sources": ["product"],
+									"default": "consent"
+								}
+							},
+							"appliesTo": [],
+							"display": {
+								"en": {
+									"summary": "fallback",
+									"title": "fallback"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "device-access",
+									"id": "device",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "accessesDevice",
+											"is": true
+										}
+									]
+								},
+								{
+									"activity": "processing",
+									"id": "optional",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "purpose",
+											"in": [
+												"functionality",
+												"experience",
+												"measurement",
+												"marketing"
+											]
+										}
+									]
+								}
+							],
+							"kind": "fallback",
+							"rights": [],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "fallback"
+						},
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["product"],
+									"default": "consent"
+								},
+								"processing": {
+									"id": "processing",
+									"sources": ["product"],
+									"default": "consent"
+								}
+							},
+							"appliesTo": [],
+							"display": {
+								"en": {
+									"summary": "fallback",
+									"title": "fallback"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "device-access",
+									"id": "device",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "accessesDevice",
+											"is": true
+										}
+									]
+								},
+								{
+									"activity": "processing",
+									"id": "optional",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "purpose",
+											"in": [
+												"functionality",
+												"experience",
+												"measurement",
+												"marketing"
+											]
+										}
+									]
+								}
+							],
+							"kind": "unknown",
+							"rights": [],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "unknown"
+						}
+					],
+					"purposeDefaults": {
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
+						"measurement": {
+							"valueExchange": "none"
+						},
+						"necessary": {}
+					},
+					"release": {
+						"ageBounds": [13, 16],
+						"catalogue": "catalogue:test",
+						"coverage": {
+							"US-CA": [
+								{
+									"effective": {
+										"from": "2026-01-01T00:00:00Z"
+									},
+									"packs": ["us-ca"]
+								}
+							]
+						},
+						"engine": "test",
+						"hash": "release:test",
+						"id": "test",
+						"packs": [
+							{
+								"hash": "pack:us-ca",
+								"id": "us-ca"
+							},
+							{
+								"hash": "pack:fallback",
+								"id": "fallback"
+							},
+							{
+								"hash": "pack:unknown",
+								"id": "unknown"
+							}
+						],
+						"publishedAt": "2026-01-01T00:00:00Z",
+						"purposeDefaults": "purpose-defaults:test",
+						"signature": "",
+						"territories": "territories:test"
+					},
+					"territories": {
+						"parents": {
+							"DE": ["EU"],
+							"EU": [],
+							"FR": ["EU"],
+							"FR-IDF": ["FR"],
+							"GB": [],
+							"IT": ["EU"],
+							"US": [],
+							"US-CA": ["US"],
+							"US-CT": ["US"],
+							"US-OR": ["US"],
+							"US-TX": ["US"],
+							"XA": [],
+							"XT": []
+						}
+					}
+				},
+				"place": "US-CA",
+				"templateSet": {
+					"languages": {
+						"en": [
+							[
+								"firstLayer.title",
+								"Your privacy choices",
+								false,
+								"en",
+								"template"
+							],
+							[
+								"firstLayer.body",
+								"We use cookies at {business}.",
+								false,
+								"en",
+								"template"
+							],
+							[
+								"noticeAtCollection.title",
+								"Notice at Collection",
+								false,
+								"en",
+								"template"
+							]
+						],
+						"es": [
+							[
+								"firstLayer.title",
+								"Sus opciones de privacidad",
+								false,
+								"es",
+								"template"
+							],
+							[
+								"firstLayer.body",
+								"We use cookies at {business}.",
+								false,
+								"en",
+								"template"
+							],
+							[
+								"noticeAtCollection.title",
+								"Notice at Collection",
+								false,
+								"en",
+								"template"
+							]
+						]
+					}
+				}
+			},
+			"name": "us-ca-unknown"
+		},
+		{
+			"expected": {
+				"artifact": "artifact:b5839056384b41878c67dd0c2b0564806601a6f71132e156b0885b5d67e8257d",
+				"constraints": [
+					"purpose:experience experience sale consent guardian false us-ca",
+					"purpose:experience experience sale consent person false us-ca",
+					"purpose:experience experience sale opt-out person false us-ca",
+					"purpose:functionality functionality sale consent guardian false us-ca",
+					"purpose:functionality functionality sale consent person false us-ca",
+					"purpose:functionality functionality sale opt-out person false us-ca",
+					"purpose:marketing marketing sale consent guardian false us-ca",
+					"purpose:marketing marketing sale consent person false us-ca",
+					"purpose:marketing marketing sale opt-out person false us-ca",
+					"purpose:measurement measurement sale consent guardian false us-ca",
+					"purpose:measurement measurement sale consent person false us-ca",
+					"purpose:measurement measurement sale opt-out person false us-ca",
+					"purpose:necessary necessary sale consent guardian false us-ca",
+					"purpose:necessary necessary sale consent person false us-ca",
+					"purpose:necessary necessary sale opt-out person false us-ca",
+					"shop-ads marketing sale consent guardian false us-ca",
+					"shop-ads marketing sale consent person false us-ca",
+					"shop-ads marketing sale opt-out person false us-ca"
+				],
+				"coverage": {
+					"entry": {
+						"from": "2026-01-01T00:00:00Z"
+					},
+					"status": "active",
+					"territory": "US-CA"
+				},
+				"notices": [
+					"us-ca:gpc device notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155",
+					"us-ca:gpc known-person notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
+				],
+				"policy": "policy:8d6fce891cb78dd2d1b6d5d028e32c40d04ca286fb4752f3367c61c28a9e6c56",
+				"rights": [
+					{
+						"id": "us-ca:opt-out-sale",
+						"targets": [
+							"purpose:experience experience sale",
+							"purpose:functionality functionality sale",
+							"purpose:marketing marketing sale",
+							"purpose:measurement measurement sale",
+							"purpose:necessary necessary sale",
+							"shop-ads marketing sale"
+						]
+					}
+				]
+			},
+			"input": {
+				"age": {
+					"below": 13
+				},
+				"at": "2026-06-01T00:00:00Z",
+				"compile": {
+					"catalogue": {
+						"entries": {}
+					},
+					"config": {
+						"attestations": [],
+						"release": {
+							"channel": "stable"
+						},
+						"schema": 2,
+						"services": [
+							{
+								"facts": {
+									"valueExchange": "monetary"
+								},
+								"id": "shop-ads",
+								"purpose": "marketing",
+								"vendor": "acme"
+							}
+						],
+						"tighten": []
+					},
+					"packs": [
+						{
+							"activities": {
+								"sale": {
+									"id": "sale",
+									"sources": ["law"],
+									"default": "opt-out",
+									"raises": [
+										{
+											"ages": {
+												"below": 16
+											},
+											"id": "minors",
+											"requirement": "consent",
+											"sources": ["law"]
+										},
+										{
+											"ages": {
+												"below": 13
+											},
+											"grantBy": "guardian",
+											"id": "children",
+											"requirement": "consent",
+											"sources": ["law"]
+										}
+									]
+								}
+							},
+							"appliesTo": ["US-CA"],
+							"display": {
+								"en": {
+									"summary": "us-ca",
+									"title": "us-ca"
+								}
+							},
+							"duties": [
+								{
+									"id": "gpc",
+									"sources": ["law"],
+									"value": {
+										"gpc": [
+											{
+												"activity": "sale",
+												"handling": "required"
+											}
+										],
+										"noticeAtCollection": true
+									}
+								}
+							],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "sale",
+									"id": "sells",
+									"sources": ["law"],
+									"when": [
+										{
+											"fact": "valueExchange",
+											"in": ["monetary"]
+										}
+									]
+								}
+							],
+							"kind": "authority",
+							"rights": [
+								{
+									"activities": ["sale"],
+									"id": "opt-out-sale",
+									"key": "opt-out-sale",
+									"placement": ["persistent-link"],
+									"scope": "both",
+									"sources": ["law"],
+									"titles": {
+										"en": "Do not sell"
+									}
+								}
+							],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "us-ca"
+						},
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["product"],
+									"default": "consent"
+								},
+								"processing": {
+									"id": "processing",
+									"sources": ["product"],
+									"default": "consent"
+								}
+							},
+							"appliesTo": [],
+							"display": {
+								"en": {
+									"summary": "fallback",
+									"title": "fallback"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "device-access",
+									"id": "device",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "accessesDevice",
+											"is": true
+										}
+									]
+								},
+								{
+									"activity": "processing",
+									"id": "optional",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "purpose",
+											"in": [
+												"functionality",
+												"experience",
+												"measurement",
+												"marketing"
+											]
+										}
+									]
+								}
+							],
+							"kind": "fallback",
+							"rights": [],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "fallback"
+						},
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["product"],
+									"default": "consent"
+								},
+								"processing": {
+									"id": "processing",
+									"sources": ["product"],
+									"default": "consent"
+								}
+							},
+							"appliesTo": [],
+							"display": {
+								"en": {
+									"summary": "fallback",
+									"title": "fallback"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "device-access",
+									"id": "device",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "accessesDevice",
+											"is": true
+										}
+									]
+								},
+								{
+									"activity": "processing",
+									"id": "optional",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "purpose",
+											"in": [
+												"functionality",
+												"experience",
+												"measurement",
+												"marketing"
+											]
+										}
+									]
+								}
+							],
+							"kind": "unknown",
+							"rights": [],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "unknown"
+						}
+					],
+					"purposeDefaults": {
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
+						"measurement": {
+							"valueExchange": "none"
+						},
+						"necessary": {}
+					},
+					"release": {
+						"ageBounds": [13, 16],
+						"catalogue": "catalogue:test",
+						"coverage": {
+							"US-CA": [
+								{
+									"effective": {
+										"from": "2026-01-01T00:00:00Z"
+									},
+									"packs": ["us-ca"]
+								}
+							]
+						},
+						"engine": "test",
+						"hash": "release:test",
+						"id": "test",
+						"packs": [
+							{
+								"hash": "pack:us-ca",
+								"id": "us-ca"
+							},
+							{
+								"hash": "pack:fallback",
+								"id": "fallback"
+							},
+							{
+								"hash": "pack:unknown",
+								"id": "unknown"
+							}
+						],
+						"publishedAt": "2026-01-01T00:00:00Z",
+						"purposeDefaults": "purpose-defaults:test",
+						"signature": "",
+						"territories": "territories:test"
+					},
+					"territories": {
+						"parents": {
+							"DE": ["EU"],
+							"EU": [],
+							"FR": ["EU"],
+							"FR-IDF": ["FR"],
+							"GB": [],
+							"IT": ["EU"],
+							"US": [],
+							"US-CA": ["US"],
+							"US-CT": ["US"],
+							"US-OR": ["US"],
+							"US-TX": ["US"],
+							"XA": [],
+							"XT": []
+						}
+					}
+				},
+				"place": "US-CA",
+				"templateSet": {
+					"languages": {
+						"en": [
+							[
+								"firstLayer.title",
+								"Your privacy choices",
+								false,
+								"en",
+								"template"
+							],
+							[
+								"firstLayer.body",
+								"We use cookies at {business}.",
+								false,
+								"en",
+								"template"
+							],
+							[
+								"noticeAtCollection.title",
+								"Notice at Collection",
+								false,
+								"en",
+								"template"
+							]
+						],
+						"es": [
+							[
+								"firstLayer.title",
+								"Sus opciones de privacidad",
+								false,
+								"es",
+								"template"
+							],
+							[
+								"firstLayer.body",
+								"We use cookies at {business}.",
+								false,
+								"en",
+								"template"
+							],
+							[
+								"noticeAtCollection.title",
+								"Notice at Collection",
+								false,
+								"en",
+								"template"
+							]
+						]
+					}
+				}
+			},
+			"name": "us-ca-0-13"
+		},
+		{
+			"expected": {
+				"artifact": "artifact:b5839056384b41878c67dd0c2b0564806601a6f71132e156b0885b5d67e8257d",
+				"constraints": [
+					"purpose:experience experience sale consent person false us-ca",
+					"purpose:experience experience sale opt-out person false us-ca",
+					"purpose:functionality functionality sale consent person false us-ca",
+					"purpose:functionality functionality sale opt-out person false us-ca",
+					"purpose:marketing marketing sale consent person false us-ca",
+					"purpose:marketing marketing sale opt-out person false us-ca",
+					"purpose:measurement measurement sale consent person false us-ca",
+					"purpose:measurement measurement sale opt-out person false us-ca",
+					"purpose:necessary necessary sale consent person false us-ca",
+					"purpose:necessary necessary sale opt-out person false us-ca",
+					"shop-ads marketing sale consent person false us-ca",
+					"shop-ads marketing sale opt-out person false us-ca"
+				],
+				"coverage": {
+					"entry": {
+						"from": "2026-01-01T00:00:00Z"
+					},
+					"status": "active",
+					"territory": "US-CA"
+				},
+				"notices": [
+					"us-ca:gpc device notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155",
+					"us-ca:gpc known-person notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
+				],
+				"policy": "policy:68ae0824617c65555035d3d63d0180fff70131b2ae2a203c2b1632820709d4b2",
+				"rights": [
+					{
+						"id": "us-ca:opt-out-sale",
+						"targets": [
+							"purpose:experience experience sale",
+							"purpose:functionality functionality sale",
+							"purpose:marketing marketing sale",
+							"purpose:measurement measurement sale",
+							"purpose:necessary necessary sale",
+							"shop-ads marketing sale"
+						]
+					}
+				]
+			},
+			"input": {
+				"age": {
+					"atLeast": 13,
+					"below": 16
+				},
+				"at": "2026-06-01T00:00:00Z",
+				"compile": {
+					"catalogue": {
+						"entries": {}
+					},
+					"config": {
+						"attestations": [],
+						"release": {
+							"channel": "stable"
+						},
+						"schema": 2,
+						"services": [
+							{
+								"facts": {
+									"valueExchange": "monetary"
+								},
+								"id": "shop-ads",
+								"purpose": "marketing",
+								"vendor": "acme"
+							}
+						],
+						"tighten": []
+					},
+					"packs": [
+						{
+							"activities": {
+								"sale": {
+									"id": "sale",
+									"sources": ["law"],
+									"default": "opt-out",
+									"raises": [
+										{
+											"ages": {
+												"below": 16
+											},
+											"id": "minors",
+											"requirement": "consent",
+											"sources": ["law"]
+										},
+										{
+											"ages": {
+												"below": 13
+											},
+											"grantBy": "guardian",
+											"id": "children",
+											"requirement": "consent",
+											"sources": ["law"]
+										}
+									]
+								}
+							},
+							"appliesTo": ["US-CA"],
+							"display": {
+								"en": {
+									"summary": "us-ca",
+									"title": "us-ca"
+								}
+							},
+							"duties": [
+								{
+									"id": "gpc",
+									"sources": ["law"],
+									"value": {
+										"gpc": [
+											{
+												"activity": "sale",
+												"handling": "required"
+											}
+										],
+										"noticeAtCollection": true
+									}
+								}
+							],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "sale",
+									"id": "sells",
+									"sources": ["law"],
+									"when": [
+										{
+											"fact": "valueExchange",
+											"in": ["monetary"]
+										}
+									]
+								}
+							],
+							"kind": "authority",
+							"rights": [
+								{
+									"activities": ["sale"],
+									"id": "opt-out-sale",
+									"key": "opt-out-sale",
+									"placement": ["persistent-link"],
+									"scope": "both",
+									"sources": ["law"],
+									"titles": {
+										"en": "Do not sell"
+									}
+								}
+							],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "us-ca"
+						},
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["product"],
+									"default": "consent"
+								},
+								"processing": {
+									"id": "processing",
+									"sources": ["product"],
+									"default": "consent"
+								}
+							},
+							"appliesTo": [],
+							"display": {
+								"en": {
+									"summary": "fallback",
+									"title": "fallback"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "device-access",
+									"id": "device",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "accessesDevice",
+											"is": true
+										}
+									]
+								},
+								{
+									"activity": "processing",
+									"id": "optional",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "purpose",
+											"in": [
+												"functionality",
+												"experience",
+												"measurement",
+												"marketing"
+											]
+										}
+									]
+								}
+							],
+							"kind": "fallback",
+							"rights": [],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "fallback"
+						},
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["product"],
+									"default": "consent"
+								},
+								"processing": {
+									"id": "processing",
+									"sources": ["product"],
+									"default": "consent"
+								}
+							},
+							"appliesTo": [],
+							"display": {
+								"en": {
+									"summary": "fallback",
+									"title": "fallback"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "device-access",
+									"id": "device",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "accessesDevice",
+											"is": true
+										}
+									]
+								},
+								{
+									"activity": "processing",
+									"id": "optional",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "purpose",
+											"in": [
+												"functionality",
+												"experience",
+												"measurement",
+												"marketing"
+											]
+										}
+									]
+								}
+							],
+							"kind": "unknown",
+							"rights": [],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "unknown"
+						}
+					],
+					"purposeDefaults": {
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
+						"measurement": {
+							"valueExchange": "none"
+						},
+						"necessary": {}
+					},
+					"release": {
+						"ageBounds": [13, 16],
+						"catalogue": "catalogue:test",
+						"coverage": {
+							"US-CA": [
+								{
+									"effective": {
+										"from": "2026-01-01T00:00:00Z"
+									},
+									"packs": ["us-ca"]
+								}
+							]
+						},
+						"engine": "test",
+						"hash": "release:test",
+						"id": "test",
+						"packs": [
+							{
+								"hash": "pack:us-ca",
+								"id": "us-ca"
+							},
+							{
+								"hash": "pack:fallback",
+								"id": "fallback"
+							},
+							{
+								"hash": "pack:unknown",
+								"id": "unknown"
+							}
+						],
+						"publishedAt": "2026-01-01T00:00:00Z",
+						"purposeDefaults": "purpose-defaults:test",
+						"signature": "",
+						"territories": "territories:test"
+					},
+					"territories": {
+						"parents": {
+							"DE": ["EU"],
+							"EU": [],
+							"FR": ["EU"],
+							"FR-IDF": ["FR"],
+							"GB": [],
+							"IT": ["EU"],
+							"US": [],
+							"US-CA": ["US"],
+							"US-CT": ["US"],
+							"US-OR": ["US"],
+							"US-TX": ["US"],
+							"XA": [],
+							"XT": []
+						}
+					}
+				},
+				"place": "US-CA",
+				"templateSet": {
+					"languages": {
+						"en": [
+							[
+								"firstLayer.title",
+								"Your privacy choices",
+								false,
+								"en",
+								"template"
+							],
+							[
+								"firstLayer.body",
+								"We use cookies at {business}.",
+								false,
+								"en",
+								"template"
+							],
+							[
+								"noticeAtCollection.title",
+								"Notice at Collection",
+								false,
+								"en",
+								"template"
+							]
+						],
+						"es": [
+							[
+								"firstLayer.title",
+								"Sus opciones de privacidad",
+								false,
+								"es",
+								"template"
+							],
+							[
+								"firstLayer.body",
+								"We use cookies at {business}.",
+								false,
+								"en",
+								"template"
+							],
+							[
+								"noticeAtCollection.title",
+								"Notice at Collection",
+								false,
+								"en",
+								"template"
+							]
+						]
+					}
+				}
+			},
+			"name": "us-ca-13-16"
+		},
+		{
+			"expected": {
+				"artifact": "artifact:b5839056384b41878c67dd0c2b0564806601a6f71132e156b0885b5d67e8257d",
+				"constraints": [
+					"purpose:experience experience sale opt-out person false us-ca",
+					"purpose:functionality functionality sale opt-out person false us-ca",
+					"purpose:marketing marketing sale opt-out person false us-ca",
+					"purpose:measurement measurement sale opt-out person false us-ca",
+					"purpose:necessary necessary sale opt-out person false us-ca",
+					"shop-ads marketing sale opt-out person false us-ca"
+				],
+				"coverage": {
+					"entry": {
+						"from": "2026-01-01T00:00:00Z"
+					},
+					"status": "active",
+					"territory": "US-CA"
+				},
+				"notices": [
+					"us-ca:gpc device notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155",
+					"us-ca:gpc known-person notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
+				],
+				"policy": "policy:e99f14e2beab86526c483e33935ee703225f3d902e5f1c2a59bf60a22ac0cc14",
+				"rights": [
+					{
+						"id": "us-ca:opt-out-sale",
+						"targets": [
+							"purpose:experience experience sale",
+							"purpose:functionality functionality sale",
+							"purpose:marketing marketing sale",
+							"purpose:measurement measurement sale",
+							"purpose:necessary necessary sale",
+							"shop-ads marketing sale"
+						]
+					}
+				]
+			},
+			"input": {
+				"age": {
+					"atLeast": 16
+				},
+				"at": "2026-06-01T00:00:00Z",
+				"compile": {
+					"catalogue": {
+						"entries": {}
+					},
+					"config": {
+						"attestations": [],
+						"release": {
+							"channel": "stable"
+						},
+						"schema": 2,
+						"services": [
+							{
+								"facts": {
+									"valueExchange": "monetary"
+								},
+								"id": "shop-ads",
+								"purpose": "marketing",
+								"vendor": "acme"
+							}
+						],
+						"tighten": []
+					},
+					"packs": [
+						{
+							"activities": {
+								"sale": {
+									"id": "sale",
+									"sources": ["law"],
+									"default": "opt-out",
+									"raises": [
+										{
+											"ages": {
+												"below": 16
+											},
+											"id": "minors",
+											"requirement": "consent",
+											"sources": ["law"]
+										},
+										{
+											"ages": {
+												"below": 13
+											},
+											"grantBy": "guardian",
+											"id": "children",
+											"requirement": "consent",
+											"sources": ["law"]
+										}
+									]
+								}
+							},
+							"appliesTo": ["US-CA"],
+							"display": {
+								"en": {
+									"summary": "us-ca",
+									"title": "us-ca"
+								}
+							},
+							"duties": [
+								{
+									"id": "gpc",
+									"sources": ["law"],
+									"value": {
+										"gpc": [
+											{
+												"activity": "sale",
+												"handling": "required"
+											}
+										],
+										"noticeAtCollection": true
+									}
+								}
+							],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "sale",
+									"id": "sells",
+									"sources": ["law"],
+									"when": [
+										{
+											"fact": "valueExchange",
+											"in": ["monetary"]
+										}
+									]
+								}
+							],
+							"kind": "authority",
+							"rights": [
+								{
+									"activities": ["sale"],
+									"id": "opt-out-sale",
+									"key": "opt-out-sale",
+									"placement": ["persistent-link"],
+									"scope": "both",
+									"sources": ["law"],
+									"titles": {
+										"en": "Do not sell"
+									}
+								}
+							],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "us-ca"
+						},
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["product"],
+									"default": "consent"
+								},
+								"processing": {
+									"id": "processing",
+									"sources": ["product"],
+									"default": "consent"
+								}
+							},
+							"appliesTo": [],
+							"display": {
+								"en": {
+									"summary": "fallback",
+									"title": "fallback"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "device-access",
+									"id": "device",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "accessesDevice",
+											"is": true
+										}
+									]
+								},
+								{
+									"activity": "processing",
+									"id": "optional",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "purpose",
+											"in": [
+												"functionality",
+												"experience",
+												"measurement",
+												"marketing"
+											]
+										}
+									]
+								}
+							],
+							"kind": "fallback",
+							"rights": [],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "fallback"
+						},
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["product"],
+									"default": "consent"
+								},
+								"processing": {
+									"id": "processing",
+									"sources": ["product"],
+									"default": "consent"
+								}
+							},
+							"appliesTo": [],
+							"display": {
+								"en": {
+									"summary": "fallback",
+									"title": "fallback"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "device-access",
+									"id": "device",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "accessesDevice",
+											"is": true
+										}
+									]
+								},
+								{
+									"activity": "processing",
+									"id": "optional",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "purpose",
+											"in": [
+												"functionality",
+												"experience",
+												"measurement",
+												"marketing"
+											]
+										}
+									]
+								}
+							],
+							"kind": "unknown",
+							"rights": [],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "unknown"
+						}
+					],
+					"purposeDefaults": {
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
+						"measurement": {
+							"valueExchange": "none"
+						},
+						"necessary": {}
+					},
+					"release": {
+						"ageBounds": [13, 16],
+						"catalogue": "catalogue:test",
+						"coverage": {
+							"US-CA": [
+								{
+									"effective": {
+										"from": "2026-01-01T00:00:00Z"
+									},
+									"packs": ["us-ca"]
+								}
+							]
+						},
+						"engine": "test",
+						"hash": "release:test",
+						"id": "test",
+						"packs": [
+							{
+								"hash": "pack:us-ca",
+								"id": "us-ca"
+							},
+							{
+								"hash": "pack:fallback",
+								"id": "fallback"
+							},
+							{
+								"hash": "pack:unknown",
+								"id": "unknown"
+							}
+						],
+						"publishedAt": "2026-01-01T00:00:00Z",
+						"purposeDefaults": "purpose-defaults:test",
+						"signature": "",
+						"territories": "territories:test"
+					},
+					"territories": {
+						"parents": {
+							"DE": ["EU"],
+							"EU": [],
+							"FR": ["EU"],
+							"FR-IDF": ["FR"],
+							"GB": [],
+							"IT": ["EU"],
+							"US": [],
+							"US-CA": ["US"],
+							"US-CT": ["US"],
+							"US-OR": ["US"],
+							"US-TX": ["US"],
+							"XA": [],
+							"XT": []
+						}
+					}
+				},
+				"place": "US-CA",
+				"templateSet": {
+					"languages": {
+						"en": [
+							[
+								"firstLayer.title",
+								"Your privacy choices",
+								false,
+								"en",
+								"template"
+							],
+							[
+								"firstLayer.body",
+								"We use cookies at {business}.",
+								false,
+								"en",
+								"template"
+							],
+							[
+								"noticeAtCollection.title",
+								"Notice at Collection",
+								false,
+								"en",
+								"template"
+							]
+						],
+						"es": [
+							[
+								"firstLayer.title",
+								"Sus opciones de privacidad",
+								false,
+								"es",
+								"template"
+							],
+							[
+								"firstLayer.body",
+								"We use cookies at {business}.",
+								false,
+								"en",
+								"template"
+							],
+							[
+								"noticeAtCollection.title",
+								"Notice at Collection",
+								false,
+								"en",
+								"template"
+							]
+						]
+					}
+				}
+			},
+			"name": "us-ca-16-up"
+		},
+		{
+			"expected": {
+				"artifact": "artifact:52ccdac1b5dbfe4295ae2ebf00804b85e72d327297cf844095b7a1e6d7ff1cc8",
+				"constraints": [
+					"purpose:experience experience device-access consent person false fr",
+					"purpose:functionality functionality device-access consent person false fr",
+					"purpose:marketing marketing device-access consent person false fr",
+					"purpose:measurement measurement device-access consent person false fr",
+					"purpose:necessary necessary device-access consent person false fr",
+					"stats measurement device-access objectable person false fr"
+				],
+				"coverage": {
+					"entry": {
+						"from": "2026-01-01T00:00:00Z"
+					},
+					"status": "active",
+					"territory": "FR"
+				},
+				"notices": [
+					"fr:audience device notice:89c649eaf4f0cf5c6583b06cf1adc1708504d9b082d16aa9d080668defad6a5d",
+					"fr:audience known-person notice:c055addb2f549e1189ccd56f5825ef1ee3a87bac7f645b6146f2f31cefb5e1e9"
+				],
+				"policy": "policy:b8379abee0dc3f4daadd5efc36b2e84a80e301a4271c8fad70b67e0e28724fe2",
+				"rights": []
+			},
+			"input": {
+				"age": "unknown",
+				"at": "2026-06-01T00:00:00Z",
+				"compile": {
+					"catalogue": {
+						"entries": {
+							"stats": {
+								"facts": {
+									"accessesDevice": true,
+									"aggregateOnly": true,
+									"trackerLifetime": "P13M"
+								},
+								"id": "stats",
+								"purpose": "measurement",
+								"vendor": "acme"
+							}
+						}
+					},
+					"config": {
+						"attestations": [],
+						"release": {
+							"channel": "stable"
+						},
+						"schema": 2,
+						"services": [
+							{
+								"catalogue": "stats",
+								"id": "stats",
+								"purpose": "measurement",
+								"vendor": "acme"
+							}
+						],
+						"tighten": []
+					},
+					"packs": [
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["law"],
+									"default": "consent",
+									"exceptions": [
+										{
+											"id": "audience",
+											"requirement": "consent",
+											"sources": ["law"],
+											"when": [
+												{
+													"fact": "aggregateOnly",
+													"is": true
+												}
+											]
+										}
+									]
+								}
+							},
+							"appliesTo": ["EU"],
+							"display": {
+								"en": {
+									"summary": "eu-ep",
+									"title": "eu-ep"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "device-access",
+									"id": "device",
+									"sources": ["law"],
+									"when": [
+										{
+											"fact": "accessesDevice",
+											"is": true
+										}
+									]
+								}
+							],
+							"kind": "template",
+							"rights": [],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"delegates": ["audience"],
+							"id": "eu-ep"
+						},
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["law"],
+									"default": "consent",
+									"exceptions": [
+										{
+											"id": "audience",
+											"requirement": "objectable",
+											"sources": ["law"],
+											"when": [
+												{
+													"fact": "aggregateOnly",
+													"is": true
+												},
+												{
+													"atMost": "P13M",
+													"fact": "trackerLifetime"
+												}
+											]
+										}
+									]
+								}
+							},
+							"appliesTo": ["FR"],
+							"display": {
+								"en": {
+									"summary": "fr",
+									"title": "fr"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [],
+							"kind": "authority",
+							"rights": [],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "fr",
+							"implements": {
+								"replaces": {
+									"eu-ep:audience": ["fr:audience"]
+								},
+								"template": "eu-ep"
+							}
+						},
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["product"],
+									"default": "consent"
+								},
+								"processing": {
+									"id": "processing",
+									"sources": ["product"],
+									"default": "consent"
+								}
+							},
+							"appliesTo": [],
+							"display": {
+								"en": {
+									"summary": "fallback",
+									"title": "fallback"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "device-access",
+									"id": "device",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "accessesDevice",
+											"is": true
+										}
+									]
+								},
+								{
+									"activity": "processing",
+									"id": "optional",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "purpose",
+											"in": [
+												"functionality",
+												"experience",
+												"measurement",
+												"marketing"
+											]
+										}
+									]
+								}
+							],
+							"kind": "fallback",
+							"rights": [],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "fallback"
+						},
+						{
+							"activities": {
+								"device-access": {
+									"id": "device-access",
+									"sources": ["product"],
+									"default": "consent"
+								},
+								"processing": {
+									"id": "processing",
+									"sources": ["product"],
+									"default": "consent"
+								}
+							},
+							"appliesTo": [],
+							"display": {
+								"en": {
+									"summary": "fallback",
+									"title": "fallback"
+								}
+							},
+							"duties": [],
+							"effective": {
+								"from": "2026-01-01T00:00:00Z"
+							},
+							"interpretations": [
+								{
+									"activity": "device-access",
+									"id": "device",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "accessesDevice",
+											"is": true
+										}
+									]
+								},
+								{
+									"activity": "processing",
+									"id": "optional",
+									"sources": ["product"],
+									"when": [
+										{
+											"fact": "purpose",
+											"in": [
+												"functionality",
+												"experience",
+												"measurement",
+												"marketing"
+											]
+										}
+									]
+								}
+							],
+							"kind": "unknown",
+							"rights": [],
+							"schema": 2,
+							"sources": {
+								"counsel": {
+									"force": "counsel",
+									"locator": "sign-off",
+									"uri": "https://example.test/counsel"
+								},
+								"law": {
+									"force": "law",
+									"locator": "s1",
+									"uri": "https://example.test/law"
+								},
+								"product": {
+									"force": "product",
+									"locator": "p1",
+									"uri": "https://example.test/product"
+								}
+							},
+							"id": "unknown"
+						}
+					],
+					"purposeDefaults": {
+						"experience": {},
+						"functionality": {},
+						"marketing": {},
+						"measurement": {
+							"valueExchange": "none"
+						},
+						"necessary": {}
+					},
+					"release": {
+						"ageBounds": [],
+						"catalogue": "catalogue:test",
+						"coverage": {
+							"FR": [
+								{
+									"effective": {
+										"from": "2026-01-01T00:00:00Z"
+									},
+									"packs": ["fr"]
+								}
+							]
+						},
+						"engine": "test",
+						"hash": "release:test",
+						"id": "test",
+						"packs": [
+							{
+								"hash": "pack:fr",
+								"id": "fr"
+							},
+							{
+								"hash": "pack:fallback",
+								"id": "fallback"
+							},
+							{
+								"hash": "pack:unknown",
+								"id": "unknown"
+							}
+						],
+						"publishedAt": "2026-01-01T00:00:00Z",
+						"purposeDefaults": "purpose-defaults:test",
+						"signature": "",
+						"territories": "territories:test"
+					},
+					"territories": {
+						"parents": {
+							"DE": ["EU"],
+							"EU": [],
+							"FR": ["EU"],
+							"FR-IDF": ["FR"],
+							"GB": [],
+							"IT": ["EU"],
+							"US": [],
+							"US-CA": ["US"],
+							"US-CT": ["US"],
+							"US-OR": ["US"],
+							"US-TX": ["US"],
+							"XA": [],
+							"XT": []
+						}
+					}
+				},
+				"place": "FR-IDF"
+			},
+			"name": "fr-template"
+		}
+	],
+	"engine": "0.0.0+e1",
+	"module": "resolve"
+}

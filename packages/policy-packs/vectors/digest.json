@@ -1,0 +1,87 @@
+{
+	"cases": [
+		{
+			"expected": {
+				"canonical": "{\"a\":[true,null,\"x\"],\"b\":1}",
+				"hash": "value:54a65415ad370228851a1da4b31b6fd42dc58b19a50d35cae759325f7388ce64"
+			},
+			"input": {
+				"type": "value",
+				"value": {
+					"b": 1,
+					"a": [true, null, "x"]
+				}
+			},
+			"name": "key-order"
+		},
+		{
+			"expected": {
+				"canonical": "{\"n\":[1e+21,5e-324,0,0.1,100]}",
+				"hash": "value:8a103303c7035680ca69a1adfcf67947c2fa5f4b3a5fea4cb0cdc72a8c8e8611"
+			},
+			"input": {
+				"type": "value",
+				"value": {
+					"n": [1e21, 5e-324, 0, 0.1, 100]
+				}
+			},
+			"name": "numbers"
+		},
+		{
+			"expected": {
+				"canonical": "{\"s\":\"é\",\"t\":\"é\"}",
+				"hash": "value:1b4ac256eced1a10919e8b5004d9ecd9f604d3464f47915d81c3631f254b9289"
+			},
+			"input": {
+				"type": "value",
+				"value": {
+					"s": "é",
+					"t": "é"
+				}
+			},
+			"name": "nfc"
+		},
+		{
+			"expected": {
+				"canonical": "{\"\\r\":2,\"a\":4,\"ö\":3,\"€\":1}",
+				"hash": "value:f5f22ad6197f3ae29bb32d373a93dfb1d80146e7ebb0cda56de96c07ca966f1c"
+			},
+			"input": {
+				"type": "value",
+				"value": {
+					"€": 1,
+					"\r": 2,
+					"ö": 3,
+					"a": 4
+				}
+			},
+			"name": "utf16-key-order"
+		},
+		{
+			"expected": {
+				"canonical": "{\"q\":\"\\\"\\\\\\n\\u0007\"}",
+				"hash": "value:a71122bf6137d0e382d2a490513f0fa39b6b51c27b846c3be527a867bf7872b2"
+			},
+			"input": {
+				"type": "value",
+				"value": {
+					"q": "\"\\\n\u0007"
+				}
+			},
+			"name": "escapes"
+		},
+		{
+			"expected": {
+				"canonical": "[]",
+				"hash": "policy:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+			},
+			"input": {
+				"type": "policy",
+				"value": []
+			},
+			"name": "typed-prefix"
+		}
+	],
+	"engine": "0.0.0+e1",
+	"module": "digest"
+}

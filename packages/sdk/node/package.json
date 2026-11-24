@@ -1,7 +1,7 @@
 {
 	"name": "@inth/node",
 	"version": "0.0.0-alpha.0",
-	"description": "Server client for the Inth API: check what a user consents to and identify users, with an experimental API to publish, check and record acceptance of legal documents. Runs on Node.js, Vercel Functions and Cloudflare Workers.",
+	"description": "Server client for the Inth API: check what a user consents to, identify users, and publish, check and record acceptance of legal documents. Runs on Node.js, Vercel Functions and Cloudflare Workers.",
 	"keywords": [
 		"ccpa",
 		"consent",

@@ -1,0 +1,799 @@
+/**
+ * envelope(resolved, state, delivered, at) (spec §5). The envelope lists
+ * what any UI must offer; free to vary are container, order inside an
+ * equal group and non-locked text. Scope is the site's base and declared
+ * operations, never synthetic purpose operations, except that a separate
+ * constraint on a synthetic operation gets its own switch.
+ */
+
+import { digest } from './digest';
+import {
+	blockedByRestrictions,
+	collectionNoticeDelivered,
+	constraintReasons,
+	grantGranularity,
+	migratedDenial,
+	NOTICE_AT_COLLECTION,
+	policyIndex,
+} from './gate';
+import type { GateInput } from './gate';
+import { compareToExact, pickExact } from './internal/calendar';
+import { compareStrings, uniqueSorted } from './internal/order';
+import { compareInstants } from './period';
+import { canResolicit } from './state';
+import type { Grant, Refusal, Scope } from './state';
+import type {
+	Activity,
+	Actor,
+	Bcp47,
+	Constraint,
+	Presentation,
+	Hash,
+	Id,
+	OperationKey,
+	Purpose,
+	Requirement,
+	ResolvedOperation,
+} from './types';
+import { ENGINE_VERSION, PURPOSES, syntheticKey } from './vocabulary';
+
+export type FirstLayer = 'none' | 'notice' | 'choice';
+
+export type ControlKind =
+	| 'accept-all'
+	| 'reject-all'
+	| 'settings-link'
+	| 'purpose-switch'
+	| 'operation-switch'
+	| 'separate-switch'
+	| 'consent-step'
+	| 'objection-switch'
+	| 'right-link'
+	| 'notice-at-collection-link'
+	| 'acknowledge'
+	| 'close'
+	| 'signal-status';
+
+export type LockReason =
+	| 'exempt'
+	| 'right-exercised'
+	| 'signal-active'
+	| 'prohibited'
+	| 'needs-guardian';
+
+export interface Control {
+	id: string;
+	kind: ControlKind;
+	layer: 'first' | 'settings';
+	group: string;
+	weight?: 'equal';
+	required: boolean;
+	/** Label from the pack; code labels refused. */
+	locked: boolean;
+	scope: Scope;
+	viewRevision: string;
+	/** Initial value; unanswered renders unchecked and leaves the gate closed. */
+	value?: boolean | 'unanswered';
+	disabled?: boolean;
+	lockReason?: LockReason;
+	parent?: string;
+	purposes?: readonly Purpose[];
+	operation?: OperationKey;
+	vendor?: Id | null;
+	requirement?: Requirement;
+	activity?: Activity;
+	actor?: Actor;
+	/** accept-all: what it grants (never guardian-only or separate constraints). */
+	grants?: {
+		operations: readonly OperationKey[];
+		purposes: readonly Purpose[];
+	};
+	/** reject-all: what it refuses, separate constraints included. */
+	refuses?: {
+		operations: readonly OperationKey[];
+		purposes: readonly Purpose[];
+	};
+	rights?: readonly Id[];
+	exercised?: readonly Id[];
+	titles?: Readonly<Record<Bcp47, string>>;
+	icon?: 'ca-privacy-options';
+	alternativeGroup?: Id;
+	/** acknowledge: the notice its `notice.acknowledged` command names (§5, §10.4). */
+	notice?: { id: Id; version: Hash };
+}
+
+export interface Envelope {
+	engine: string;
+	firstLayer: FirstLayer;
+	container: Presentation;
+	rejectOnFirstLayer: boolean;
+	equalProminence: boolean;
+	onClose: 'nothing' | 'refuse';
+	onContinue: 'nothing' | 'refuse';
+	controls: readonly Control[];
+	languages: { default: Bcp47 | null; offer: readonly Bcp47[] };
+	/**
+	 * Notice versions the envelope shows (§10.4): the first-layer notice when
+	 * there is a first layer, and every persistent-link notice. An event whose
+	 * envelope contains a version counts as its delivery.
+	 */
+	notices: readonly Hash[];
+	hash: Hash;
+}
+
+export interface ViewContext {
+	scope: Scope;
+	/** Defaults to the state's revision for the scope. */
+	viewRevision?: string;
+	/** Signals the page sees now (for the status line). */
+	signalsPresent?: boolean;
+}
+
+const siteOperations = (input: GateInput): ResolvedOperation[] =>
+	input.policy.operations.filter((o) => !o.synthetic);
+
+const constraintsOf = (input: GateInput, key: OperationKey): Constraint[] =>
+	policyIndex(input.policy).constraints.get(key) ?? [];
+
+const met = (input: GateInput, op: ResolvedOperation, c: Constraint): boolean =>
+	constraintReasons(input, op, c).reasons.length === 0;
+
+const unmetConsent = (input: GateInput, op: ResolvedOperation): Constraint[] =>
+	constraintsOf(input, op.key).filter(
+		(c) => c.requirement === 'consent' && !met(input, op, c)
+	);
+
+/**
+ * A refusal still remembered (refusalMin, reaskAfter) that answers a consent
+ * constraint on the operation: an ordinary refusal of the operation or one
+ * of its purposes, or a separate refusal naming the operation, the
+ * constraint's purpose and its activity (D23).
+ */
+export const rememberedRefusal = function rememberedRefusal(
+	input: GateInput,
+	op: ResolvedOperation
+): boolean {
+	const targets = new Set([op.key, ...op.purposes.map(syntheticKey)]);
+	const separate = constraintsOf(input, op.key).filter(
+		(c) => c.requirement === 'consent' && c.separate
+	);
+	const answers = (r: Refusal): boolean =>
+		r.activity === undefined
+			? targets.has(r.target)
+			: r.target === op.key &&
+				separate.some(
+					(c) => c.purpose === r.purpose && c.activity === r.activity
+				);
+	return input.state.refusals.some(
+		(r) => answers(r) && !canResolicit(r.at, input.policy, input.at)
+	);
+};
+
+/** Every non-consent constraint can still be met without a lift. */
+const othersSatisfiable = function othersSatisfiable(
+	input: GateInput,
+	op: ResolvedOperation
+): boolean {
+	if (blockedByRestrictions(input, op.key).length > 0) {
+		return false;
+	}
+	return constraintsOf(input, op.key).every((c) => {
+		if (c.requirement === 'prohibited') {
+			return false;
+		}
+		if (c.requirement === 'objectable') {
+			return !constraintReasons(input, op, c).reasons.some(
+				(r) => r.kind === 'objected'
+			);
+		}
+		return true;
+	});
+};
+
+/** §5 grantable(o). Each step is offered to the actor it needs. */
+export const grantable = function grantable(
+	input: GateInput,
+	op: ResolvedOperation
+): boolean {
+	return (
+		unmetConsent(input, op).length > 0 &&
+		othersSatisfiable(input, op) &&
+		!rememberedRefusal(input, op)
+	);
+};
+
+const noticeOutstanding = function noticeOutstanding(
+	input: GateInput,
+	op: ResolvedOperation
+): boolean {
+	return constraintsOf(input, op.key).some(
+		(c) =>
+			(c.requirement === 'notice' || c.requirement === 'objectable') &&
+			constraintReasons(input, op, c).reasons.some(
+				(r) => r.kind === 'notice-undelivered'
+			)
+	);
+};
+
+const LAYER_ORDER: readonly FirstLayer[] = ['none', 'notice', 'choice'];
+
+/** §5 firstLayer: choice, notice or none, raised to the floor only for outstanding obligations. */
+export const firstLayer = function firstLayer(input: GateInput): FirstLayer {
+	const site = siteOperations(input);
+	const needsChoice = site.some((op) => grantable(input, op));
+	const needsNotice =
+		site.some((op) => noticeOutstanding(input, op)) ||
+		input.policy.operations.some(
+			(op) => !collectionNoticeDelivered(input, op.key)
+		);
+	let layer: FirstLayer = 'none';
+	if (needsChoice) {
+		layer = 'choice';
+	} else if (needsNotice) {
+		layer = 'notice';
+	}
+	const floor = input.policy.duties.firstLayerFloor ?? 'none';
+	// An eligible outstanding obligation is one the first layer can still
+	// answer: a grantable consent, or a notice not yet delivered (§4, §5).
+	const outstanding = site.some(
+		(op) =>
+			!rememberedRefusal(input, op) &&
+			othersSatisfiable(input, op) &&
+			(grantable(input, op) ||
+				noticeOutstanding(input, op) ||
+				!collectionNoticeDelivered(input, op.key))
+	);
+	if (outstanding && LAYER_ORDER.indexOf(floor) > LAYER_ORDER.indexOf(layer)) {
+		layer = floor;
+	}
+	return layer;
+};
+
+// ---------------------------------------------------------------------------
+// Controls
+
+interface Builder {
+	input: GateInput;
+	view: ViewContext;
+	viewRevision: string;
+	controls: Control[];
+}
+
+const push = function push(
+	b: Builder,
+	control: Omit<Control, 'scope' | 'viewRevision'>
+): void {
+	b.controls.push({
+		...control,
+		scope: b.view.scope,
+		viewRevision: b.viewRevision,
+	});
+};
+
+const lockReason = function lockReason(
+	input: GateInput,
+	op: ResolvedOperation
+): LockReason | undefined {
+	const blocked = blockedByRestrictions(input, op.key);
+	if (blocked.some((r) => r.kind === 'right-exercised')) {
+		return 'right-exercised';
+	}
+	if (blocked.length > 0) {
+		return 'signal-active';
+	}
+	if (
+		constraintsOf(input, op.key).some((c) => c.requirement === 'prohibited')
+	) {
+		return 'prohibited';
+	}
+	return undefined;
+};
+
+/** The grant still counts: within consentMax, after invalidateGrantsBefore. */
+const grantCurrent = function grantCurrent(
+	input: GateInput,
+	grant: Grant,
+	purposes: readonly Purpose[]
+): boolean {
+	const { policy, at } = input;
+	const deadline = pickExact(
+		grant.at,
+		policy.duties.consentMax ?? [],
+		'earliest'
+	);
+	if (deadline !== null && compareToExact(at, deadline) >= 0) {
+		return false;
+	}
+	return purposes.every((q) => {
+		const before = policy.duties.invalidateGrantsBefore?.[q];
+		return before === undefined || compareInstants(grant.at, before) > 0;
+	});
+};
+
+/**
+ * Saved value of a switch from the view scope's latest decision on that
+ * target (§5): true for a grant that still counts, false for a refusal,
+ * else unanswered (an expired or invalidated grant asks again).
+ */
+const switchValue = function switchValue(
+	input: GateInput,
+	target: OperationKey,
+	match: { purpose?: Purpose; activity?: Activity; by?: Actor }
+): boolean | 'unanswered' {
+	const { state } = input;
+	const scope = input.scope ?? 'device';
+	const separate = match.activity !== undefined;
+	const sameTarget = (d: Grant | Refusal): boolean =>
+		d.scope === scope &&
+		d.target === target &&
+		d.activity === match.activity &&
+		(!separate || d.purpose === match.purpose);
+	const grants = state.grants.filter(
+		(g) =>
+			sameTarget(g) &&
+			(match.by === undefined ||
+				(match.by === 'guardian' ? g.by === 'guardian' : g.by === 'subject'))
+	);
+	// Turning a parent switch off (or reject-all) refuses a separate
+	// constraint too, so an ordinary refusal of the operation or its
+	// purpose answers a separate switch (D23).
+	const parentRefusal = (r: Refusal): boolean =>
+		separate &&
+		r.scope === scope &&
+		r.activity === undefined &&
+		(r.target === target ||
+			(match.purpose !== undefined &&
+				r.target === syntheticKey(match.purpose)));
+	const refusals = state.refusals.filter(
+		(r) => sameTarget(r) || parentRefusal(r)
+	);
+	const latest = [...grants, ...refusals].reduce<Grant | Refusal | null>(
+		(best, d) => (best === null || d.seq > best.seq ? d : best),
+		null
+	);
+	if (latest === null) {
+		return 'unanswered';
+	}
+	if (!('by' in latest)) {
+		return false;
+	}
+	let purposes: readonly Purpose[] = match.purpose ? [match.purpose] : [];
+	if (match.purpose === undefined) {
+		purposes = target.startsWith('purpose:')
+			? [target.slice('purpose:'.length) as Purpose]
+			: (policyIndex(input.policy).operations.get(target)?.purposes ?? []);
+	}
+	return grantCurrent(input, latest, purposes) ? true : 'unanswered';
+};
+
+const acceptAllMeets = (c: Constraint): boolean =>
+	!c.separate && c.grantBy !== 'guardian';
+
+const choiceControls = function choiceControls(
+	b: Builder,
+	layer: FirstLayer
+): void {
+	const { input } = b;
+	const { duties } = input.policy;
+	if (layer !== 'choice') {
+		return;
+	}
+	const accept = {
+		operations: new Set<OperationKey>(),
+		purposes: new Set<Purpose>(),
+	};
+	const refuse = {
+		operations: new Set<OperationKey>(),
+		purposes: new Set<Purpose>(),
+	};
+	// Scope is the site's base and declared operations, never synthetic
+	// purpose operations (§5).
+	for (const op of siteOperations(input)) {
+		const perPurpose = (c: Constraint): boolean =>
+			grantGranularity(input.policy, c.purpose) === 'purpose';
+		// Reject-all is a remembered refusal of every consent operation in
+		// scope, granted or separate ones included (§10.6, D23).
+		for (const c of constraintsOf(input, op.key)) {
+			if (c.requirement !== 'consent') {
+				continue;
+			}
+			if (perPurpose(c)) {
+				refuse.purposes.add(c.purpose);
+			} else {
+				refuse.operations.add(op.key);
+			}
+		}
+		const unmet = unmetConsent(input, op);
+		if (
+			unmet.length === 0 ||
+			!othersSatisfiable(input, op) ||
+			rememberedRefusal(input, op)
+		) {
+			continue;
+		}
+		const ordinary = unmet.filter((c) => !c.separate);
+		if (ordinary.length === 0 || ordinary.some((c) => !acceptAllMeets(c))) {
+			continue;
+		}
+		for (const c of ordinary) {
+			if (perPurpose(c)) {
+				accept.purposes.add(c.purpose);
+			} else {
+				accept.operations.add(op.key);
+			}
+		}
+	}
+	const weight =
+		duties.equalProminence === true ? { weight: 'equal' as const } : {};
+	push(b, {
+		grants: {
+			operations: uniqueSorted(accept.operations),
+			purposes: uniqueSorted(accept.purposes),
+		},
+		group: 'primary',
+		id: 'accept-all',
+		kind: 'accept-all',
+		layer: 'first',
+		locked: false,
+		required: true,
+		...weight,
+	});
+	push(b, {
+		group: 'primary',
+		id: 'reject-all',
+		kind: 'reject-all',
+		layer: duties.rejectOnFirstLayer === true ? 'first' : 'settings',
+		locked: false,
+		refuses: {
+			operations: uniqueSorted(refuse.operations),
+			purposes: uniqueSorted(refuse.purposes),
+		},
+		required: duties.rejectOnFirstLayer === true,
+		...weight,
+	});
+};
+
+/** Site operations a standing migrated vendor denial closes (D11). */
+const deniedOperations = function deniedOperations(
+	input: GateInput
+): Set<OperationKey> {
+	return new Set(
+		siteOperations(input)
+			.filter((op) =>
+				migratedDenial(input.state, op, constraintsOf(input, op.key))
+			)
+			.map((op) => op.key)
+	);
+};
+
+const switchControls = function switchControls(b: Builder): void {
+	const { input } = b;
+	const denied = deniedOperations(input);
+	const consentPurposes = (op: ResolvedOperation): Purpose[] =>
+		op.purposes.filter((p) =>
+			constraintsOf(input, op.key).some(
+				(c) => c.requirement === 'consent' && c.purpose === p
+			)
+		);
+	const later: (() => void)[] = [];
+	for (const q of PURPOSES) {
+		const ops = input.policy.operations.filter(
+			(op) =>
+				(!op.synthetic || op.key === syntheticKey(q)) &&
+				(constraintsOf(input, op.key).some(
+					(c) => c.requirement === 'consent' && c.purpose === q
+				) ||
+					(denied.has(op.key) && op.purposes.includes(q)))
+		);
+		if (ops.length === 0) {
+			continue;
+		}
+		const siteOps = ops.filter((op) => !op.synthetic);
+		const hasSeparateOnSynthetic = ops.some(
+			(op) =>
+				op.synthetic && constraintsOf(input, op.key).some((c) => c.separate)
+		);
+		if (siteOps.length === 0 && !hasSeparateOnSynthetic) {
+			continue;
+		}
+		push(b, {
+			group: `purpose:${q}`,
+			id: `purpose:${q}`,
+			kind: 'purpose-switch',
+			layer: 'settings',
+			locked: false,
+			purposes: [q],
+			required: true,
+			value: switchValue(input, syntheticKey(q), {}),
+		});
+		for (const op of ops) {
+			const consent = constraintsOf(input, op.key).filter(
+				(c) => c.requirement === 'consent' && c.purpose === q
+			);
+			const reason = lockReason(input, op);
+			// One entry per operation and purpose (D20); a migrated denial
+			// always gets the operation's own switch (§5).
+			const ownSwitch =
+				!op.synthetic &&
+				((grantGranularity(input.policy, q) === 'operation' &&
+					consent.length > 0) ||
+					denied.has(op.key));
+			const entry = `op:${op.key}@${q}`;
+			if (ownSwitch) {
+				const purposes = consentPurposes(op);
+				push(b, {
+					disabled: reason !== undefined,
+					group: `vendor:${op.vendor ?? ''}`,
+					id: entry,
+					kind: 'operation-switch',
+					layer: 'settings',
+					lockReason: reason,
+					locked: false,
+					operation: op.key,
+					parent: `purpose:${q}`,
+					purposes: purposes.length > 0 ? purposes : op.purposes,
+					required: true,
+					requirement: consent.length > 0 ? 'consent' : undefined,
+					value: switchValue(input, op.key, {}),
+					vendor: op.vendor,
+				});
+			}
+			later.push(() => {
+				const parent = ownSwitch ? entry : `purpose:${q}`;
+				// One switch per separate step: equivalent constraints share it,
+				// distinct required actors get their own (D16, D23).
+				const steps = new Map<string, Constraint>();
+				for (const c of consent.filter((x) => x.separate)) {
+					const base = `sep:${op.key}#${q}#${c.activity}`;
+					steps.set(c.grantBy === 'person' ? base : `${base}@${c.grantBy}`, c);
+				}
+				for (const [id, c] of steps) {
+					push(b, {
+						activity: c.activity,
+						actor: c.grantBy,
+						disabled: reason !== undefined,
+						group: parent,
+						id,
+						kind: 'separate-switch',
+						layer: 'settings',
+						lockReason: reason,
+						locked: false,
+						operation: op.key,
+						parent,
+						purposes: [q],
+						required: true,
+						requirement: 'consent',
+						value: switchValue(input, op.key, {
+							activity: c.activity,
+							by: c.grantBy === 'person' ? undefined : c.grantBy,
+							purpose: q,
+						}),
+					});
+				}
+				const actors = uniqueSorted(
+					consent
+						.filter((c) => !c.separate && c.grantBy !== 'person')
+						.map((c) => c.grantBy)
+				);
+				for (const actor of op.synthetic ? [] : actors) {
+					push(b, {
+						actor,
+						disabled: reason !== undefined,
+						group: parent,
+						id: `step:${actor}:${op.key}@${q}`,
+						kind: 'consent-step',
+						layer: 'settings',
+						lockReason: reason,
+						locked: false,
+						operation: op.key,
+						parent,
+						purposes: [q],
+						required: true,
+						requirement: 'consent',
+						value: switchValue(input, ownSwitch ? op.key : syntheticKey(q), {
+							by: actor,
+						}),
+					});
+				}
+			});
+		}
+	}
+	for (const run of later) {
+		run();
+	}
+};
+
+const objectionControls = function objectionControls(b: Builder): void {
+	const { input } = b;
+	const layer =
+		input.policy.duties.objectionPlacement === 'first-layer'
+			? 'first'
+			: 'settings';
+	for (const op of siteOperations(input)) {
+		if (
+			!constraintsOf(input, op.key).some((c) => c.requirement === 'objectable')
+		) {
+			continue;
+		}
+		const objected = input.state.objections.some(
+			(o) =>
+				o.operation === op.key ||
+				op.purposes.some((q) => o.operation === syntheticKey(q))
+		);
+		push(b, {
+			group: 'objections',
+			id: `object:${op.key}`,
+			kind: 'objection-switch',
+			layer,
+			locked: false,
+			operation: op.key,
+			required: true,
+			value: !objected,
+			vendor: op.vendor,
+		});
+	}
+};
+
+const rightControls = function rightControls(b: Builder): void {
+	const { input, view } = b;
+	const exercised = (right: Id): boolean =>
+		input.state.rights.some(
+			(r) => r.right === right && r.scope === view.scope
+		) ||
+		input.state.signals.some(
+			(s) =>
+				s.right === right &&
+				s.liftedAt === undefined &&
+				s.scope === view.scope &&
+				input.policy.signals.some(
+					(binding) =>
+						binding.activity === s.activity && binding.right === s.right
+				)
+		);
+	const groups = new Map<string, typeof input.policy.rights>();
+	for (const right of input.policy.rights) {
+		const key = right.alternativeGroup ?? right.id;
+		groups.set(key, [...(groups.get(key) ?? []), right]);
+	}
+	for (const [key, rights] of [...groups.entries()].sort(([a], [c]) =>
+		compareStrings(a, c)
+	)) {
+		const [first] = rights;
+		if (first === undefined) {
+			continue;
+		}
+		const placement = new Set(rights.flatMap((r) => r.placement));
+		push(b, {
+			alternativeGroup: first.alternativeGroup,
+			exercised: rights.filter((r) => exercised(r.id)).map((r) => r.id),
+			group: 'rights',
+			icon: first.icon,
+			id: first.alternativeGroup ? `right-group:${key}` : `right:${key}`,
+			kind: 'right-link',
+			layer: placement.has('first-layer') ? 'first' : 'settings',
+			locked: true,
+			required: true,
+			rights: rights.map((r) => r.id),
+			titles: first.titles,
+		});
+	}
+};
+
+/** Typed digest of the envelope, presentation included, under the §2 rules. */
+export const envelopeHash = function envelopeHash(
+	env: Omit<Envelope, 'hash'> | Envelope
+): Hash {
+	return digest('envelope', env, { exclude: ['hash'] });
+};
+
+/** §5 envelope. */
+export const envelope = function envelope(
+	viewInput: GateInput & { view: ViewContext }
+): Envelope {
+	const input = { ...viewInput, scope: viewInput.view.scope };
+	const { policy, state, view } = input;
+	const { duties } = policy;
+	const b: Builder = {
+		controls: [],
+		input,
+		view,
+		viewRevision: view.viewRevision ?? state.revisions[view.scope],
+	};
+	const layer = firstLayer(input);
+	choiceControls(b, layer);
+	switchControls(b);
+	objectionControls(b);
+	const rights: Builder = { ...b, controls: [] };
+	rightControls(rights);
+	// A settings link whenever anything can be turned off, a right in
+	// settings included (§5).
+	if (
+		b.controls.some(
+			(c) => c.kind !== 'accept-all' && c.kind !== 'reject-all'
+		) ||
+		rights.controls.some((c) => c.layer === 'settings')
+	) {
+		push(b, {
+			group: 'primary',
+			id: 'settings-link',
+			kind: 'settings-link',
+			layer: 'first',
+			locked: false,
+			required: true,
+		});
+	}
+	b.controls.push(...rights.controls);
+	if (duties.noticeAtCollection === true) {
+		push(b, {
+			group: 'links',
+			id: NOTICE_AT_COLLECTION,
+			kind: 'notice-at-collection-link',
+			layer: 'first',
+			locked: true,
+			required: true,
+		});
+	}
+	// A notice first layer carries an acknowledge control naming the notice
+	// version shown: the first-layer notice, else the notice at collection (§5).
+	const shown = policy.notices.filter((n) => n.scope === view.scope);
+	const acknowledged =
+		shown.find((n) => n.placement === 'first-layer') ?? shown[0];
+	if (layer === 'notice' && acknowledged !== undefined) {
+		push(b, {
+			group: 'primary',
+			id: 'acknowledge',
+			kind: 'acknowledge',
+			layer: 'first',
+			locked: false,
+			notice: { id: acknowledged.id, version: acknowledged.version },
+			required: true,
+		});
+	}
+	const signalPresent =
+		view.signalsPresent === true ||
+		state.signals.some((s) => s.liftedAt === undefined);
+	if (duties.signalStatus === true && signalPresent) {
+		push(b, {
+			group: 'links',
+			id: 'signal-status',
+			kind: 'signal-status',
+			layer: 'first',
+			locked: true,
+			required: true,
+		});
+	}
+	if (layer !== 'none') {
+		push(b, {
+			group: 'primary',
+			id: 'close',
+			kind: 'close',
+			layer: 'first',
+			locked: false,
+			required: false,
+		});
+	}
+	const body: Omit<Envelope, 'hash'> = {
+		container: policy.container,
+		controls: b.controls,
+		engine: ENGINE_VERSION,
+		equalProminence: duties.equalProminence === true,
+		firstLayer: layer,
+		languages: {
+			default: duties.languageDefault ?? null,
+			offer: duties.languagesOffer ?? [],
+		},
+		notices: uniqueSorted(
+			policy.notices
+				.filter(
+					(n) =>
+						n.scope === view.scope &&
+						(n.placement === 'persistent-link' || layer !== 'none')
+				)
+				.map((n) => n.version)
+		),
+		onClose: duties.onClose ?? 'nothing',
+		onContinue: duties.onContinue ?? 'nothing',
+		rejectOnFirstLayer: duties.rejectOnFirstLayer === true,
+	};
+	return { ...body, hash: envelopeHash(body) };
+};

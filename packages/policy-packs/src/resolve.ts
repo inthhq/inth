@@ -1,0 +1,1180 @@
+/**
+ * resolve(artifact, place, age, at) (spec §3). Pure: no clock, no locale.
+ * The output hash excludes `at` and `explain`.
+ */
+
+import { ancestors, containmentDistance, contains } from './artifact';
+import type {
+	Artifact,
+	CatalogueEntry,
+	CompiledOperation,
+	CompiledPack,
+	CompiledRule,
+} from './artifact';
+import { digest } from './digest';
+import { mergeDuties, mostSpecificCandidates } from './duties';
+import type { DutyContribution } from './duties';
+import {
+	cumulativeOverlays,
+	DECLARED_LAYERS,
+	evalException,
+	evalInterpretation,
+	layerFacts,
+	raiseSelects,
+} from './facts';
+import type { Truth } from './facts';
+import { purposeGranularity } from './gate';
+import { canonicalFacts } from './internal/canonical';
+import { activeAt } from './internal/interval';
+import { compareStrings, sortBy, uniqueSorted } from './internal/order';
+import { activePacks } from './internal/packs';
+import { compareInstants } from './period';
+import type {
+	Activity,
+	AgeInput,
+	AgeRange,
+	Constraint,
+	Container,
+	CoverageStatus,
+	Duties,
+	Presentation,
+	ExplainFact,
+	Explanation,
+	Facts,
+	FactsAttestation,
+	Hash,
+	Id,
+	Instant,
+	NoticeVersion,
+	OperationKey,
+	Purpose,
+	Raise,
+	ResolvedDuties,
+	ResolvedOperation,
+	ResolvedPolicy,
+	ResolvedRight,
+	RightTarget,
+	SignalBinding,
+	Territory,
+	Tighten,
+} from './types';
+import { ACTIVITIES, PURPOSES, syntheticKey } from './vocabulary';
+import { noticeVersion, templateSetHash } from './wording';
+import type { WordingTemplateSet } from './wording';
+
+export interface ResolveInput {
+	place: Territory | null;
+	age: AgeInput;
+	at: Instant;
+	explain?: boolean;
+	/**
+	 * The template set compiled for this artifact and place. Notice versions
+	 * hash its notice slots; without one they cover the operations only.
+	 */
+	templateSet?: WordingTemplateSet | null;
+}
+
+export interface CoverageLookup {
+	coverage: CoverageStatus;
+	/** Packs before not-covered attestations and the effective filter. */
+	packs: readonly Id[];
+}
+
+const packOfKind = function packOfKind(
+	artifact: Artifact,
+	kind: 'fallback' | 'unknown'
+): Id[] {
+	return Object.values(artifact.packs)
+		.filter((pack) => pack.kind === kind)
+		.map((pack) => pack.id);
+};
+
+/** The latest entry for a territory starting at or before `at`. */
+const latestEntry = function latestEntry(
+	artifact: Artifact,
+	territory: Territory,
+	at: Instant
+) {
+	const entries = (artifact.coverage[territory] ?? []).filter(
+		(entry) => compareInstants(entry.effective.from, at) <= 0
+	);
+	let [latest] = entries;
+	for (const entry of entries) {
+		if (
+			latest &&
+			compareInstants(entry.effective.from, latest.effective.from) > 0
+		) {
+			latest = entry;
+		}
+	}
+	return latest;
+};
+
+/** D6 coverage lookup. */
+export const lookupCoverage = function lookupCoverage(
+	artifact: Artifact,
+	place: Territory | null,
+	at: Instant
+): CoverageLookup {
+	const fallback = packOfKind(artifact, 'fallback');
+	if (place === null) {
+		return {
+			coverage: { status: 'unknown', territory: null },
+			packs: packOfKind(artifact, 'unknown'),
+		};
+	}
+	for (const { territory } of ancestors(artifact.territories, place)) {
+		const entry = latestEntry(artifact, territory, at);
+		if (entry === undefined) {
+			continue;
+		}
+		if (activeAt(entry.effective, at)) {
+			return {
+				coverage: { entry: entry.effective, status: 'active', territory },
+				packs: [...entry.packs, ...(entry.partial ? fallback : [])],
+			};
+		}
+		const ancestorPacks: Id[] = [];
+		for (const parent of ancestors(artifact.territories, territory).slice(1)) {
+			const parentEntry = latestEntry(artifact, parent.territory, at);
+			if (parentEntry && activeAt(parentEntry.effective, at)) {
+				ancestorPacks.push(...parentEntry.packs);
+				break;
+			}
+		}
+		return {
+			coverage: { entry: entry.effective, status: 'expired', territory },
+			packs: [...fallback, ...entry.packs, ...ancestorPacks],
+		};
+	}
+	return { coverage: { status: 'fallback', territory: null }, packs: fallback };
+};
+
+// ---------------------------------------------------------------------------
+// Age (D24)
+
+const lower = (range: AgeRange): number => range.atLeast ?? 0;
+const upper = (range: AgeRange): number =>
+	range.below ?? Number.POSITIVE_INFINITY;
+
+/** Half-open ranges share at least one whole year. */
+export const agesOverlap = function agesOverlap(
+	a: AgeRange,
+	b: AgeRange
+): boolean {
+	return lower(a) < upper(b) && lower(b) < upper(a);
+};
+
+const raiseAgeHolds = function raiseAgeHolds(
+	raise: Raise,
+	age: AgeInput
+): boolean {
+	if (raise.ages === undefined) {
+		return true;
+	}
+	if (age === 'unknown') {
+		return raise.onUnknownAge === 'match';
+	}
+	return agesOverlap(age, raise.ages);
+};
+
+// ---------------------------------------------------------------------------
+// Attestations and facts (D3)
+
+const FACT_KEYS = (facts: Facts | undefined): string[] =>
+	Object.keys(facts ?? {}).sort(compareStrings);
+
+/**
+ * The basis an attestation must carry on a catalogue-backed service (§2):
+ * the catalogue values at the attested fact paths across its target (the
+ * named operation, else every operation of the entry), plus, when the
+ * attestation sets `purpose`, the catalogue purpose of the operation it moves
+ * (the named operation, else the base operation). A path the catalogue does
+ * not set reads `null`; a named operation the catalogue lacks has purpose
+ * `null`.
+ */
+export const attestationBasis = function attestationBasis(
+	entry: CatalogueEntry,
+	attestation: Pick<FactsAttestation, 'facts' | 'operation' | 'purpose'>
+): Hash {
+	const named = attestation.operation;
+	const targets: (Id | null)[] =
+		named === undefined
+			? [null, ...Object.keys(entry.operations ?? {}).sort(compareStrings)]
+			: [named];
+	const operations = targets.map((operation) => {
+		const known =
+			operation === null ? undefined : entry.operations?.[operation];
+		let catalogued: Facts = {};
+		if (operation === null) {
+			catalogued = entry.facts ?? {};
+		} else if (known !== undefined) {
+			catalogued = layerFacts(entry.facts, known.facts);
+		}
+		// Set-valued facts hash in canonical order (§2 Hash).
+		catalogued = canonicalFacts(catalogued) ?? {};
+		const facts: Record<string, unknown> = {};
+		for (const key of FACT_KEYS(attestation.facts)) {
+			facts[key] = (catalogued as Record<string, unknown>)[key] ?? null;
+		}
+		return { facts, operation };
+	});
+	const known = named === undefined ? undefined : entry.operations?.[named];
+	let purpose: Purpose | null = null;
+	if (attestation.purpose === undefined) {
+		purpose = null;
+	} else if (named === undefined) {
+		({ purpose } = entry);
+	} else if (known !== undefined) {
+		purpose = known.purpose ?? entry.purpose;
+	}
+	return digest('attestation-basis', { operations, purpose });
+};
+
+const byAttestationOrder = (a: FactsAttestation, b: FactsAttestation): number =>
+	compareInstants(a.effective.from, b.effective.from) ||
+	compareInstants(a.approvedAt, b.approvedAt) ||
+	compareStrings(a.note, b.note);
+
+interface OperationAttestations {
+	site: FactsAttestation[];
+	service: FactsAttestation[];
+	operation: FactsAttestation[];
+}
+
+const attestationsFor = function attestationsFor(
+	artifact: Artifact,
+	op: CompiledOperation,
+	at: Instant
+): OperationAttestations {
+	const out: OperationAttestations = { operation: [], service: [], site: [] };
+	const entry =
+		artifact.catalogue.entries[
+			artifact.config.services.find((s) => s.id === op.service)?.catalogue ?? ''
+		];
+	for (const attestation of artifact.config.attestations) {
+		if (attestation.kind !== 'facts' || !activeAt(attestation.effective, at)) {
+			continue;
+		}
+		if (attestation.service === '*') {
+			out.site.push(attestation);
+			continue;
+		}
+		if (attestation.service !== op.service) {
+			continue;
+		}
+		if (
+			attestation.operation !== undefined &&
+			attestation.operation !== op.operation
+		) {
+			continue;
+		}
+		if (
+			entry !== undefined &&
+			attestation.basis !== attestationBasis(entry, attestation)
+		) {
+			// attestation-suspended: ignored until re-approved.
+			continue;
+		}
+		(attestation.operation === undefined ? out.service : out.operation).push(
+			attestation
+		);
+	}
+	out.site.sort(byAttestationOrder);
+	out.service.sort(byAttestationOrder);
+	out.operation.sort(byAttestationOrder);
+	return out;
+};
+
+interface OperationContext {
+	key: OperationKey;
+	compiled: CompiledOperation | null;
+	synthetic: boolean;
+	purposes: Purpose[];
+	trusted: Facts;
+	/** The cumulative untrusted overlays U_1..U_k for a purpose. */
+	untrusted: (purpose: Purpose) => Facts[];
+	explainFacts: (purpose: Purpose) => ExplainFact[];
+}
+
+const siteCategories = (atts: readonly FactsAttestation[]): Facts =>
+	layerFacts(
+		...atts.map((a) =>
+			a.facts?.dataCategories === undefined
+				? {}
+				: { dataCategories: a.facts.dataCategories }
+		)
+	);
+
+const factEntries = function factEntries(
+	layers: readonly { facts: Facts; layer: ExplainFact['layer'] }[],
+	trusted: boolean
+): ExplainFact[] {
+	const last = new Map<string, ExplainFact>();
+	for (const { facts, layer } of layers) {
+		for (const [fact, value] of Object.entries(facts)) {
+			last.set(fact, { fact, layer, trusted, value });
+		}
+	}
+	return sortBy([...last.values()], (entry) => entry.fact);
+};
+
+const operationContext = function operationContext(
+	artifact: Artifact,
+	op: CompiledOperation,
+	at: Instant
+): OperationContext {
+	const atts = attestationsFor(artifact, op, at);
+	const own = [...atts.service, ...atts.operation];
+	// purposeAtt(o): only an attestation whose target is exactly o moves its purpose.
+	const exact = op.operation === null ? atts.service : atts.operation;
+	const attested = [...exact]
+		.reverse()
+		.find((a) => a.purpose !== undefined)?.purpose;
+	const raw = [attested ?? op.purpose, ...op.alsoServes];
+	const purposes = uniqueSorted(
+		raw.map((q) =>
+			q === 'necessary' && op.custom && attested !== 'necessary'
+				? 'functionality'
+				: q
+		)
+	);
+	const trustedLayers = [
+		{ facts: siteCategories(atts.site), layer: 'attestation' as const },
+		{ facts: op.catalogue, layer: 'catalogue' as const },
+		{ facts: op.enforcedOptions, layer: 'option' as const },
+		...own.map((a) => ({
+			facts: a.facts ?? {},
+			layer: 'attestation' as const,
+		})),
+	];
+	const trusted = layerFacts(...trustedLayers.map((l) => l.facts));
+	const untrustedLayers = (q: Purpose) => [
+		{ facts: artifact.purposeDefaults[q] ?? {}, layer: 'default' as const },
+		...DECLARED_LAYERS.map((field) => ({
+			facts: op[field],
+			layer:
+				field === 'declaredOptions'
+					? ('option' as const)
+					: ('declared' as const),
+		})),
+	];
+	return {
+		compiled: op,
+		explainFacts: (q) => [
+			...factEntries(trustedLayers, true),
+			...factEntries(untrustedLayers(q), false),
+		],
+		key: op.key,
+		purposes,
+		synthetic: false,
+		trusted,
+		untrusted: (q) =>
+			cumulativeOverlays(...untrustedLayers(q).map((l) => l.facts)),
+	};
+};
+
+const syntheticContext = function syntheticContext(
+	artifact: Artifact,
+	purpose: Purpose
+): OperationContext {
+	const defaults = artifact.purposeDefaults[purpose] ?? {};
+	return {
+		compiled: null,
+		explainFacts: () =>
+			factEntries([{ facts: defaults, layer: 'default' }], false),
+		key: syntheticKey(purpose),
+		purposes: [purpose],
+		synthetic: true,
+		trusted: {},
+		untrusted: () => [defaults],
+	};
+};
+
+// ---------------------------------------------------------------------------
+// Tighten
+
+const tightenApplies = function tightenApplies(
+	artifact: Artifact,
+	tighten: Tighten,
+	place: Territory | null
+): boolean {
+	return tighten.where.some(
+		(where) => containmentDistance(artifact.territories, place, where) !== null
+	);
+};
+
+const tightenTargets = function tightenTargets(
+	tighten: Tighten,
+	key: OperationKey,
+	purpose: Purpose
+): boolean {
+	if (
+		tighten.operation !== undefined &&
+		key !== tighten.operation &&
+		!key.startsWith(`${tighten.operation}/`)
+	) {
+		return false;
+	}
+	return tighten.purpose === undefined || tighten.purpose === purpose;
+};
+
+// ---------------------------------------------------------------------------
+// Rules
+
+type ExplainOperation = Explanation['operations'][number];
+
+interface Emitted {
+	constraint: Constraint;
+	kind: 'default' | 'exception' | 'raise' | 'tighten';
+	row: Id;
+}
+
+interface PurposeResult {
+	actsByPack: Map<Id, Set<Activity>>;
+	acts: Set<Activity>;
+	emitted: Emitted[];
+	explain: ExplainOperation | null;
+}
+
+interface ResolveScope {
+	artifact: Artifact;
+	packs: readonly CompiledPack[];
+	tightens: readonly { tighten: Tighten; index: number }[];
+	age: AgeInput;
+	at: Instant;
+	explain: boolean;
+}
+
+const raiseHolds = function raiseHolds(
+	raise: Raise,
+	scope: ResolveScope,
+	trusted: Facts,
+	overlays: readonly Facts[]
+): boolean {
+	if (!raiseAgeHolds(raise, scope.age)) {
+		return false;
+	}
+	return (
+		raise.dataCategories === undefined ||
+		raiseSelects(raise.dataCategories, trusted, overlays)
+	);
+};
+
+const disabledExceptions = function disabledExceptions(
+	scope: ResolveScope,
+	key: OperationKey,
+	purpose: Purpose,
+	activity: Activity
+): Set<Id> {
+	const out = new Set<Id>();
+	for (const { tighten } of scope.tightens) {
+		if (
+			tighten.disableExceptions !== undefined &&
+			tightenTargets(tighten, key, purpose) &&
+			(tighten.activity === undefined || tighten.activity === activity)
+		) {
+			for (const id of tighten.disableExceptions) {
+				out.add(id);
+			}
+		}
+	}
+	return out;
+};
+
+const emitRule = function emitRule(
+	scope: ResolveScope,
+	pack: CompiledPack,
+	rule: CompiledRule,
+	ctx: OperationContext,
+	purpose: Purpose,
+	untrusted: readonly Facts[],
+	unmatched: { row: Id; failing: number[] }[]
+): Emitted[] {
+	const disabled = disabledExceptions(scope, ctx.key, purpose, rule.activity);
+	const exceptions = rule.exceptions.filter((e) => {
+		if (!activeAt(e.effective, scope.at) || disabled.has(e.id)) {
+			return false;
+		}
+		const result = evalException(e.when, ctx.trusted, purpose);
+		if (!result.matches) {
+			unmatched.push({ failing: result.failing, row: e.id });
+		}
+		return result.matches;
+	});
+	const raises = rule.raises.filter(
+		(r) =>
+			activeAt(r.effective, scope.at) &&
+			raiseHolds(r, scope, ctx.trusted, untrusted)
+	);
+	const rows: {
+		row: CompiledRule | (typeof exceptions)[number] | Raise;
+		kind: Emitted['kind'];
+	}[] = [
+		...(exceptions.length > 0
+			? exceptions.map((row) => ({ kind: 'exception' as const, row }))
+			: [{ kind: 'default' as const, row: rule }]),
+		...raises.map((row) => ({ kind: 'raise' as const, row })),
+	];
+	const noticeOnly =
+		scope.artifact.config.fallback?.mode === 'notice-only' &&
+		(pack.kind === 'fallback' || pack.kind === 'unknown');
+	return rows.map(({ row, kind }) => {
+		let requirement = 'default' in row ? row.default : row.requirement;
+		if (noticeOnly && requirement === 'consent') {
+			requirement = 'notice';
+		}
+		return {
+			constraint: {
+				activity: rule.activity,
+				grantBy: row.grantBy ?? rule.grantBy ?? 'person',
+				operation: ctx.key,
+				pack: pack.id,
+				purpose,
+				requirement,
+				separate: row.separate ?? rule.separate ?? false,
+				sources: [...row.sources],
+			},
+			kind,
+			row: row.id,
+		};
+	});
+};
+
+const resolvePurpose = function resolvePurpose(
+	scope: ResolveScope,
+	ctx: OperationContext,
+	purpose: Purpose
+): PurposeResult {
+	const untrusted = ctx.untrusted(purpose);
+	const actsByPack = new Map<Id, Set<Activity>>();
+	const acts = new Set<Activity>();
+	const interpretations: ExplainOperation['interpretations'][number][] = [];
+	for (const pack of scope.packs) {
+		const own = new Set<Activity>();
+		for (const interpretation of pack.interpretations) {
+			if (!activeAt(interpretation.effective, scope.at)) {
+				continue;
+			}
+			const result: Truth = evalInterpretation(
+				interpretation.when,
+				ctx.trusted,
+				untrusted,
+				purpose
+			);
+			const counted =
+				result === 'true' ||
+				(result === 'unknown' && interpretation.onUnknown !== 'ignore');
+			interpretations.push({ counted, result, row: interpretation.id });
+			if (counted) {
+				own.add(interpretation.activity);
+				acts.add(interpretation.activity);
+			}
+		}
+		actsByPack.set(pack.id, own);
+	}
+	const emitted: Emitted[] = [];
+	const unmatched: { row: Id; failing: number[] }[] = [];
+	for (const pack of scope.packs) {
+		for (const activity of ACTIVITIES) {
+			if (!acts.has(activity)) {
+				continue;
+			}
+			for (const rule of pack.rules) {
+				if (rule.activity === activity && activeAt(rule.effective, scope.at)) {
+					emitted.push(
+						...emitRule(scope, pack, rule, ctx, purpose, untrusted, unmatched)
+					);
+				}
+			}
+		}
+	}
+	for (const { tighten, index } of scope.tightens) {
+		if (
+			tighten.requirement === undefined ||
+			!tightenTargets(tighten, ctx.key, purpose)
+		) {
+			continue;
+		}
+		const activities: Activity[] = tighten.activity
+			? [tighten.activity]
+			: ACTIVITIES.filter((a) => acts.has(a));
+		const targets: Activity[] =
+			activities.length > 0 ? activities : ['processing'];
+		for (const activity of targets) {
+			const row = `project:tighten/${index}`;
+			emitted.push({
+				constraint: {
+					activity,
+					grantBy: 'person',
+					operation: ctx.key,
+					pack: 'project',
+					purpose,
+					requirement: tighten.requirement,
+					separate: false,
+					sources: [row],
+				},
+				kind: 'tighten',
+				row,
+			});
+		}
+	}
+	const explain: ExplainOperation | null = scope.explain
+		? {
+				constraints: emitted.map(({ constraint, kind, row }) => ({
+					activity: constraint.activity,
+					grantBy: constraint.grantBy,
+					kind,
+					requirement: constraint.requirement,
+					row,
+					separate: constraint.separate,
+					sources: constraint.sources,
+				})),
+				facts: ctx.explainFacts(purpose),
+				interpretations,
+				operation: ctx.key,
+				purpose,
+				unmatchedExceptions: unmatched,
+			}
+		: null;
+	return { acts, actsByPack, emitted, explain };
+};
+
+// ---------------------------------------------------------------------------
+// Output
+
+const constraintKey = (c: Constraint): string =>
+	[
+		c.operation,
+		c.purpose,
+		c.activity,
+		c.pack,
+		c.requirement,
+		c.grantBy,
+		String(c.separate),
+		c.sources.join(','),
+	].join('\u0000');
+
+const targetKey = (t: RightTarget): string =>
+	`${t.operation}\u0000${t.purpose}\u0000${t.activity}`;
+
+/** `world` lies outside every territory; it contains every place (§10.10). */
+const LEAST_SPECIFIC: readonly Territory[] = ['world'];
+
+/**
+ * The value of the most specific candidates by territory containment
+ * (D15, §10.10); equally specific or incomparable candidates with distinct
+ * values conflict.
+ */
+const mostSpecific = function mostSpecific<T>(
+	artifact: Artifact,
+	candidates: readonly {
+		territories: readonly Territory[];
+		value: T;
+		id: string;
+	}[]
+): { value: T | undefined; conflict: string[] | null } {
+	const best = mostSpecificCandidates(candidates, (inner, outer) =>
+		contains(artifact.territories, outer, inner)
+	);
+	const values = new Set(best.map((b) => digest('value', b.value)));
+	return {
+		conflict: values.size > 1 ? best.map((b) => b.id) : null,
+		value: best[0]?.value,
+	};
+};
+
+/** The most specific of `wheres` that contain the place (none: null). */
+const containingTerritories = function containingTerritories(
+	artifact: Artifact,
+	wheres: readonly Territory[],
+	place: Territory | null
+): Territory[] | null {
+	const hits = wheres.filter(
+		(t) => containmentDistance(artifact.territories, place, t) !== null
+	);
+	if (hits.length === 0) {
+		return null;
+	}
+	return hits.filter(
+		(t) => !hits.some((u) => u !== t && contains(artifact.territories, t, u))
+	);
+};
+
+/** A pack's territories for the place; fallback and unknown packs are least specific. */
+const packTerritories = function packTerritories(
+	artifact: Artifact,
+	pack: CompiledPack,
+	place: Territory | null
+): readonly Territory[] {
+	if (pack.kind !== 'authority') {
+		return LEAST_SPECIFIC;
+	}
+	return (
+		containingTerritories(artifact, pack.appliesTo, place) ?? LEAST_SPECIFIC
+	);
+};
+
+export interface ResolveDetail {
+	policy: ResolvedPolicy;
+	/** Equally specific conflicts (build errors at compile time). */
+	conflicts: readonly {
+		code: 'term-conflict' | 'presentation-conflict';
+		rows: readonly string[];
+	}[];
+}
+
+const normaliseAge = function normaliseAge(
+	age: AgeInput,
+	contributions: readonly DutyContribution[]
+): { age: AgeInput; from?: Id } {
+	if (age !== 'unknown') {
+		return { age };
+	}
+	let best: { n: number; row: Id } | null = null;
+	for (const c of sortBy(contributions, (x) => x.row)) {
+		const n = c.value.unknownAgeAs;
+		if (n !== undefined && (best === null || n < best.n)) {
+			best = { n, row: c.row };
+		}
+	}
+	return best === null
+		? { age }
+		: { age: { atLeast: best.n, below: best.n + 1 }, from: best.row };
+};
+
+const resolveRights = function resolveRights(
+	packs: readonly CompiledPack[],
+	results: readonly {
+		ctx: OperationContext;
+		purpose: Purpose;
+		result: PurposeResult;
+	}[],
+	at: Instant
+): ResolvedRight[] {
+	const rights: ResolvedRight[] = [];
+	for (const pack of packs) {
+		for (const right of pack.rights) {
+			if (!activeAt(right.effective, at)) {
+				continue;
+			}
+			const targets: RightTarget[] = [];
+			let siteHit = false;
+			let allExempt = true;
+			for (const { ctx, purpose, result } of results) {
+				const own = result.actsByPack.get(pack.id) ?? new Set<Activity>();
+				for (const activity of right.activities) {
+					if (!own.has(activity)) {
+						continue;
+					}
+					targets.push({ activity, operation: ctx.key, purpose });
+					if (ctx.synthetic) {
+						continue;
+					}
+					siteHit = true;
+					const own2 = result.emitted.filter(
+						(e) =>
+							e.constraint.pack === pack.id &&
+							e.constraint.activity === activity
+					);
+					if (
+						own2.length === 0 ||
+						own2.some((e) => e.constraint.requirement !== 'exempt')
+					) {
+						allExempt = false;
+					}
+				}
+			}
+			if (siteHit && !allExempt) {
+				rights.push({
+					...right,
+					pack: pack.id,
+					targets: sortBy(targets, targetKey),
+				});
+			}
+		}
+	}
+	return sortBy(rights, (r) => r.id);
+};
+
+/**
+ * Each honored or required GPC duty binds to every offered right that
+ * covers its activity (§3 state). A binding blocks only its right's
+ * targets with its own activity (D1).
+ */
+const resolveSignals = function resolveSignals(
+	duties: ResolvedDuties,
+	rights: readonly ResolvedRight[]
+): SignalBinding[] {
+	const out: SignalBinding[] = [];
+	for (const { activity, handling } of duties.gpc ?? []) {
+		if (handling === 'ignored') {
+			continue;
+		}
+		for (const right of rights) {
+			if (right.activities.includes(activity)) {
+				out.push({ activity, handling, right: right.id, signal: 'gpc' });
+			}
+		}
+	}
+	return sortBy(out, (b) => `${b.activity}\u0000${b.right}`);
+};
+
+const SCOPES = ['device', 'known-person'] as const;
+
+const TIGHTEN_ROW = 'project:tighten/';
+
+/**
+ * The qualified row id that names the notice at collection (§10.12): the
+ * first pack duty row setting it, else the first tighten entry.
+ */
+const collectionNoticeRow = function collectionNoticeRow(
+	contributions: readonly DutyContribution[]
+): Id | undefined {
+	const rows = contributions
+		.filter((c) => c.value.noticeAtCollection === true)
+		.map((c) => c.row);
+	const packRows = rows.filter((row) => !row.startsWith(TIGHTEN_ROW));
+	return uniqueSorted(packRows.length > 0 ? packRows : rows)[0];
+};
+
+/**
+ * Notice versions (§10.4): the first-layer notice discloses every operation
+ * with a notice or objectable constraint; the notice at collection, when
+ * the duty applies, discloses every operation and is a persistent link.
+ * Notice ids are qualified row ids (§10.12): the first-layer notice takes
+ * the first row emitting a constraint it discloses, the notice at
+ * collection the duty row that requires it.
+ */
+const resolveNotices = function resolveNotices(
+	emitted: readonly { constraint: Constraint; row: Id }[],
+	operations: readonly ResolvedOperation[],
+	duties: ResolvedDuties,
+	contributions: readonly DutyContribution[],
+	set: WordingTemplateSet | null
+): NoticeVersion[] {
+	const out: NoticeVersion[] = [];
+	const disclosed = emitted.filter(
+		({ constraint: c }) =>
+			c.requirement === 'notice' || c.requirement === 'objectable'
+	);
+	const firstLayer = uniqueSorted(disclosed.map((e) => e.constraint.operation));
+	const [firstLayerId] = uniqueSorted(disclosed.map((e) => e.row));
+	const collectionId = collectionNoticeRow(contributions);
+	const all = uniqueSorted(operations.map((o) => o.key));
+	for (const scope of SCOPES) {
+		if (firstLayer.length > 0 && firstLayerId !== undefined) {
+			out.push({
+				id: firstLayerId,
+				operations: firstLayer,
+				placement: 'first-layer',
+				scope,
+				version: noticeVersion(set, 'first-layer', firstLayer, scope),
+			});
+		}
+		if (duties.noticeAtCollection === true && collectionId !== undefined) {
+			out.push({
+				id: collectionId,
+				operations: all,
+				placement: 'persistent-link',
+				scope,
+				version: noticeVersion(set, 'notice-at-collection', all, scope),
+			});
+		}
+	}
+	return out;
+};
+
+const resolveContainer = function resolveContainer(
+	artifact: Artifact,
+	place: Territory | null
+): { container: Presentation; conflict: string[] | null } {
+	const candidates: {
+		territories: readonly Territory[];
+		value: Container;
+		id: string;
+	}[] = [];
+	(artifact.config.presentation ?? []).forEach((entry, index) => {
+		const territories = containingTerritories(
+			artifact,
+			entry.where ?? ['world'],
+			place
+		);
+		if (territories !== null) {
+			candidates.push({
+				id: `presentation/${index}`,
+				territories,
+				value: entry.container,
+			});
+		}
+	});
+	const picked = mostSpecific(artifact, candidates);
+	return {
+		conflict: picked.conflict,
+		container: picked.value ?? 'responsive',
+	};
+};
+
+/**
+ * The semantics flags each operation needs (D11, §10.12): separate grants,
+ * joint (guardian or self) consent, an objection route, the notice at
+ * collection, a two-step lift on a right targeting it, and per-operation
+ * switches when its consent purpose is granted per operation.
+ */
+const operationRequirements = function operationRequirements(
+	operations: readonly ResolvedOperation[],
+	constraints: readonly Constraint[],
+	rights: readonly ResolvedRight[],
+	duties: ResolvedDuties
+): ResolvedOperation[] {
+	const byOperation = new Map<OperationKey, Constraint[]>();
+	for (const c of constraints) {
+		byOperation.set(c.operation, [...(byOperation.get(c.operation) ?? []), c]);
+	}
+	const granularity = new Map<Purpose, 'purpose' | 'operation'>();
+	const perOperation = (purpose: Purpose) => {
+		const known = granularity.get(purpose);
+		if (known !== undefined) {
+			return known === 'operation';
+		}
+		const found = purposeGranularity(
+			duties.vendors,
+			operations,
+			byOperation,
+			purpose
+		);
+		granularity.set(purpose, found);
+		return found === 'operation';
+	};
+	return operations.map((op) => {
+		const own = byOperation.get(op.key) ?? [];
+		const flags = new Set<string>();
+		if (own.some((c) => c.separate)) {
+			flags.add('separate-grants');
+		}
+		if (
+			own.some((c) => c.requirement === 'consent' && c.grantBy !== 'person')
+		) {
+			flags.add('joint-consent');
+		}
+		if (own.some((c) => c.requirement === 'objectable')) {
+			flags.add('objection-route');
+		}
+		if (duties.noticeAtCollection === true) {
+			flags.add('notice-at-collection');
+		}
+		if (
+			rights.some(
+				(r) =>
+					r.twoStepLift === true &&
+					r.targets.some((t) => t.operation === op.key)
+			)
+		) {
+			flags.add('two-step-lift');
+		}
+		if (
+			!op.synthetic &&
+			own.some((c) => c.requirement === 'consent' && perOperation(c.purpose))
+		) {
+			flags.add('per-operation-switches');
+		}
+		return flags.size === 0 ? op : { ...op, requires: uniqueSorted(flags) };
+	});
+};
+
+/**
+ * A tighten may only set agentsGrant to needs-person (§4); every other
+ * duty merges monotonically, so a looser tighten value has no effect.
+ */
+const tightenDuties = function tightenDuties(duties: Duties): Duties {
+	if (
+		duties.agentsGrant === undefined ||
+		duties.agentsGrant === 'needs-person'
+	) {
+		return duties;
+	}
+	const { agentsGrant: _ignored, ...rest } = duties;
+	return rest;
+};
+
+/** resolve with the conflicts compile reports as build errors. */
+export const resolveDetailed = function resolveDetailed(
+	artifact: Artifact,
+	input: ResolveInput
+): ResolveDetail {
+	const { place, at } = input;
+	const lookup = lookupCoverage(artifact, place, at);
+	const packs = activePacks(artifact, lookup.packs, at);
+	const tightens = artifact.config.tighten
+		.map((tighten, index) => ({ index, tighten }))
+		.filter(({ tighten }) => tightenApplies(artifact, tighten, place));
+	const contributions: DutyContribution[] = [];
+	for (const pack of packs) {
+		const territories = packTerritories(artifact, pack, place);
+		for (const row of pack.duties) {
+			if (activeAt(row.effective, at)) {
+				contributions.push({ row: row.id, territories, value: row.value });
+			}
+		}
+	}
+	for (const { tighten, index } of tightens) {
+		if (tighten.duties !== undefined) {
+			contributions.push({
+				row: `project:tighten/${index}`,
+				value: tightenDuties(tighten.duties),
+			});
+		}
+	}
+	const normalised = normaliseAge(input.age, contributions);
+	const scope: ResolveScope = {
+		age: normalised.age,
+		artifact,
+		at,
+		explain: input.explain === true,
+		packs,
+		tightens,
+	};
+	const contexts = [
+		...artifact.operations.map((op) => operationContext(artifact, op, at)),
+		...PURPOSES.map((q) => syntheticContext(artifact, q)),
+	];
+	const results = contexts.flatMap((ctx) =>
+		ctx.purposes.map((purpose) => ({
+			ctx,
+			purpose,
+			result: resolvePurpose(scope, ctx, purpose),
+		}))
+	);
+
+	const constraintMap = new Map<string, Constraint>();
+	for (const { result } of results) {
+		for (const { constraint } of result.emitted) {
+			constraintMap.set(constraintKey(constraint), constraint);
+		}
+	}
+	const constraints = sortBy([...constraintMap.values()], constraintKey);
+	const rights = resolveRights(packs, results, at);
+	const merged = mergeDuties(contributions, {
+		contains: (inner, outer) => contains(artifact.territories, outer, inner),
+	});
+	const signals = resolveSignals(merged.duties, rights);
+
+	const operations: ResolvedOperation[] = sortBy(
+		contexts.map((ctx) => {
+			const union = new Map<Id, Set<Activity>>();
+			for (const { ctx: c, result } of results) {
+				if (c !== ctx) {
+					continue;
+				}
+				for (const [packId, acts] of result.actsByPack) {
+					const set = union.get(packId) ?? new Set<Activity>();
+					acts.forEach((a) => set.add(a));
+					union.set(packId, set);
+				}
+			}
+			const byPack: Record<Id, Activity[]> = {};
+			for (const [packId, set] of union) {
+				if (set.size > 0) {
+					byPack[packId] = ACTIVITIES.filter((a) => set.has(a));
+				}
+			}
+			return {
+				activitiesByPack: byPack,
+				key: ctx.key,
+				purposes: ctx.purposes,
+				service: ctx.compiled?.service ?? null,
+				synthetic: ctx.synthetic,
+				vendor: ctx.compiled?.vendor ?? null,
+			};
+		}),
+		(o) => o.key
+	);
+
+	const withRequires = operationRequirements(
+		operations,
+		constraints,
+		rights,
+		merged.duties
+	);
+
+	const conflicts: ResolveDetail['conflicts'][number][] = merged.conflicts.map(
+		(c) => ({
+			code: 'term-conflict' as const,
+			rows: c.rows,
+		})
+	);
+	const terms = mostSpecific(
+		artifact,
+		packs
+			.filter((p) => p.terms !== undefined)
+			.map((p) => ({
+				id: p.id,
+				territories: packTerritories(artifact, p, place),
+				value: p.terms,
+			}))
+	);
+	if (terms.conflict) {
+		conflicts.push({ code: 'term-conflict', rows: terms.conflict });
+	}
+	const container = resolveContainer(artifact, place);
+	if (container.conflict) {
+		conflicts.push({ code: 'presentation-conflict', rows: container.conflict });
+	}
+
+	const templateSet = input.templateSet ?? null;
+	const notices = resolveNotices(
+		results.flatMap(({ result }) => result.emitted),
+		withRequires,
+		merged.duties,
+		contributions,
+		templateSet
+	);
+	const body = {
+		age: { input: input.age, normalised: normalised.age },
+		agentOptOutRequiresSignedPermission:
+			artifact.config.agentOptOutRequiresSignedPermission !== undefined,
+		artifact: artifact.digest,
+		constraints,
+		container: container.container,
+		coverage: lookup.coverage,
+		duties: merged.duties,
+		engine: artifact.engine,
+		notices,
+		operations: withRequires,
+		reaskAfter: artifact.config.reaskAfter,
+		rights,
+		signals,
+		templateSet: templateSet === null ? null : templateSetHash(templateSet),
+		terms: terms.value,
+	};
+	const policy: ResolvedPolicy = { ...body, hash: digest('policy', body) };
+	if (input.explain === true) {
+		policy.explain = {
+			age: {
+				from: normalised.from,
+				input: input.age,
+				normalised: normalised.age,
+			},
+			coverage: lookup.coverage,
+			duties: merged.trace,
+			operations: results.flatMap(({ result }) =>
+				result.explain ? [result.explain] : []
+			),
+			rights: rights.map((r) => ({
+				because: r.targets
+					.filter((t) => !t.operation.startsWith('purpose:'))
+					.map((t) => ({ activity: t.activity, operation: t.operation })),
+				right: r.id,
+			})),
+			version: 1,
+		};
+	}
+	return { conflicts, policy };
+};
+
+export const resolve = function resolve(
+	artifact: Artifact,
+	input: ResolveInput
+): ResolvedPolicy {
+	return resolveDetailed(artifact, input).policy;
+};

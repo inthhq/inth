@@ -240,7 +240,7 @@ The official installer's telemetry attributes c15t installs to [c15t on skills.s
 
 ## Legal document hashes
 
-`inth document hash <path|->` prints the `sha256:` hash Inth uses to identify a published version of a privacy policy or terms of service. The command is experimental: its output and flags may change in any release until Inth Documents ships. See [Hash a legal document](https://github.com/inthhq/inth/blob/main/docs/cli/documents.mdx).
+`inth document hash <path|->` prints the `sha256:` hash Inth uses to identify a published version of a privacy policy or terms of service. See [Hash a legal document](https://github.com/inthhq/inth/blob/main/docs/cli/documents.mdx).
 
 ## Inth MCP
 

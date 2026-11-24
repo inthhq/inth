@@ -1,0 +1,141 @@
+{
+	"cases": [
+		{
+			"expected": "2026-02-28T00:00:00Z",
+			"input": {
+				"at": "2026-01-31T00:00:00Z",
+				"op": "add",
+				"period": "P1M"
+			},
+			"name": "month-end"
+		},
+		{
+			"expected": "2028-02-29T00:00:00Z",
+			"input": {
+				"at": "2028-01-31T00:00:00Z",
+				"op": "add",
+				"period": "P1M"
+			},
+			"name": "leap-month-end"
+		},
+		{
+			"expected": "2029-02-28T00:00:00Z",
+			"input": {
+				"at": "2028-02-29T00:00:00Z",
+				"op": "add",
+				"period": "P1Y"
+			},
+			"name": "leap-day-year"
+		},
+		{
+			"expected": "2026-03-02T12:30:00Z",
+			"input": {
+				"at": "2026-03-01T10:00:00Z",
+				"op": "add",
+				"period": "P1DT2H30M"
+			},
+			"name": "time-part"
+		},
+		{
+			"expected": false,
+			"input": {
+				"bound": "P1M",
+				"fact": "P30D",
+				"op": "at-most"
+			},
+			"name": "at-most-30d-1m"
+		},
+		{
+			"expected": true,
+			"input": {
+				"bound": "P1M",
+				"fact": "P28D",
+				"op": "at-most"
+			},
+			"name": "at-most-28d-1m"
+		},
+		{
+			"expected": true,
+			"input": {
+				"bound": "P31D",
+				"fact": "P1M",
+				"op": "at-most"
+			},
+			"name": "at-most-1m-31d"
+		},
+		{
+			"expected": false,
+			"input": {
+				"bound": "P1Y",
+				"fact": "P13M",
+				"op": "at-most"
+			},
+			"name": "at-most-13m-1y"
+		},
+		{
+			"expected": true,
+			"input": {
+				"bound": "P1Y",
+				"fact": "P12M",
+				"op": "at-most"
+			},
+			"name": "at-most-12m-1y"
+		},
+		{
+			"expected": "2026-02-28T00:00:00Z",
+			"input": {
+				"at": "2026-01-31T00:00:00Z",
+				"op": "earliest",
+				"periods": ["P1M", "P30D"]
+			},
+			"name": "earliest"
+		},
+		{
+			"expected": "2026-03-02T00:00:00Z",
+			"input": {
+				"at": "2026-01-31T00:00:00Z",
+				"op": "latest",
+				"periods": ["P1M", "P30D"]
+			},
+			"name": "latest"
+		},
+		{
+			"expected": null,
+			"input": {
+				"at": "2026-01-31T00:00:00Z",
+				"op": "earliest",
+				"periods": []
+			},
+			"name": "earliest-none"
+		},
+		{
+			"expected": null,
+			"input": {
+				"at": "2026-01-01T00:00:00Z",
+				"op": "add",
+				"period": "P10000Y"
+			},
+			"name": "add-past-9999"
+		},
+		{
+			"expected": "2026-01-02T00:00:00Z",
+			"input": {
+				"at": "2026-01-01T00:00:00Z",
+				"op": "earliest",
+				"periods": ["P1D", "P10000Y"]
+			},
+			"name": "earliest-past-9999-mixed"
+		},
+		{
+			"expected": null,
+			"input": {
+				"at": "2026-01-01T00:00:00Z",
+				"op": "latest",
+				"periods": ["P1D", "P10000Y"]
+			},
+			"name": "latest-past-9999-mixed"
+		}
+	],
+	"engine": "0.0.0+e1",
+	"module": "period"
+}

@@ -1,0 +1,644 @@
+/**
+ * gate(o, resolved, state, delivered, at) (spec §3 gate, §10.7). An
+ * operation runs only when every constraint on it holds (D1).
+ */
+
+import {
+	compareExact,
+	compareToExact,
+	pickExact,
+	toInstant,
+	wireInstant,
+} from './internal/calendar';
+import type { ExactInstant } from './internal/calendar';
+import { compareInstants } from './period';
+import type { Grant, Refusal, Scope, SessionState } from './state';
+import type {
+	Activity,
+	Actor,
+	Constraint,
+	Hash,
+	Id,
+	Instant,
+	NoticeVersion,
+	OperationKey,
+	Purpose,
+	ResolvedOperation,
+	ResolvedPolicy,
+} from './types';
+import { declaredKey, syntheticKey } from './vocabulary';
+import type { NoticeKind } from './wording';
+
+export interface Deliveries {
+	/**
+	 * Delivery instant per notice version (`notice:…`, §10.4). Delivery in
+	 * any language counts; a visible persistent link is delivery.
+	 */
+	notices: Readonly<Record<Hash, Instant>>;
+	/** Operations whose objection route was delivered. */
+	objectionRoutes: readonly OperationKey[];
+}
+
+export interface GateInput {
+	policy: ResolvedPolicy;
+	state: SessionState;
+	delivered: Deliveries;
+	at: Instant;
+	/** The scope whose notices count; defaults to `device`. */
+	scope?: Scope;
+	/**
+	 * Semantics flags the client supports (D11). An operation requiring a
+	 * flag outside it stays closed. Absent: every flag (the engine itself).
+	 */
+	semantics?: readonly string[];
+}
+
+export type GateReason =
+	| { kind: 'right-exercised'; right: Id; scope: Scope }
+	| {
+			kind: 'signal-active';
+			signal: 'gpc';
+			activity: Activity;
+			right: Id;
+	  }
+	| { kind: 'notice-undelivered'; notice: Id }
+	| { kind: 'objection-route-undelivered'; operation: OperationKey }
+	| { kind: 'objected'; operation: OperationKey }
+	| { kind: 'migrated-denial'; operation: OperationKey }
+	| { kind: 'no-grant'; purpose: Purpose; grantBy: Actor; activity?: Activity }
+	| { kind: 'grant-expired'; purpose: Purpose; deadline: Instant }
+	| { kind: 'grant-invalidated'; purpose: Purpose; before: Instant }
+	| { kind: 'prohibited'; constraint: Constraint }
+	| { kind: 'unknown-operation'; operation: OperationKey }
+	| { kind: 'unsupported-semantics'; semantics: string };
+
+export interface GateResult {
+	open: boolean;
+	reasons: readonly GateReason[];
+	/**
+	 * The earliest instant the outcome can change without a new act: a used
+	 * grant's consentMax deadline or a notice's noticeRepeat deadline.
+	 */
+	nextChangeAt: Instant | null;
+}
+
+export const NOTICE_AT_COLLECTION = 'notice-at-collection';
+
+interface PolicyIndex {
+	operations: Map<OperationKey, ResolvedOperation>;
+	constraints: Map<OperationKey, Constraint[]>;
+	granularity: Map<Purpose, 'purpose' | 'operation'>;
+}
+
+const indexes = new WeakMap<ResolvedPolicy, PolicyIndex>();
+
+/**
+ * Consent per operation when vendors = choice or the purpose mixes
+ * requirements across its site operations; else per purpose (spec §3).
+ */
+export const purposeGranularity = function purposeGranularity(
+	vendors: ResolvedPolicy['duties']['vendors'],
+	operations: readonly ResolvedOperation[],
+	constraints: ReadonlyMap<OperationKey, readonly Constraint[]>,
+	purpose: Purpose
+): 'purpose' | 'operation' {
+	if (vendors === 'choice') {
+		return 'operation';
+	}
+	const signatures = new Set<string>();
+	for (const op of operations) {
+		if (op.synthetic || !op.purposes.includes(purpose)) {
+			continue;
+		}
+		const requirements = (constraints.get(op.key) ?? [])
+			.filter((c) => c.purpose === purpose)
+			.map((c) => c.requirement);
+		signatures.add([...new Set(requirements)].sort().join(','));
+	}
+	return signatures.size > 1 ? 'operation' : 'purpose';
+};
+
+export const policyIndex = function policyIndex(
+	policy: ResolvedPolicy
+): PolicyIndex {
+	const cached = indexes.get(policy);
+	if (cached) {
+		return cached;
+	}
+	const constraints = new Map<OperationKey, Constraint[]>();
+	for (const c of policy.constraints) {
+		constraints.set(c.operation, [...(constraints.get(c.operation) ?? []), c]);
+	}
+	const granularity = new Map<Purpose, 'purpose' | 'operation'>();
+	for (const op of policy.operations) {
+		for (const q of op.purposes) {
+			if (!granularity.has(q)) {
+				granularity.set(
+					q,
+					purposeGranularity(
+						policy.duties.vendors,
+						policy.operations,
+						constraints,
+						q
+					)
+				);
+			}
+		}
+	}
+	const index: PolicyIndex = {
+		constraints,
+		granularity,
+		operations: new Map(policy.operations.map((o) => [o.key, o])),
+	};
+	indexes.set(policy, index);
+	return index;
+};
+
+export const grantGranularity = function grantGranularity(
+	policy: ResolvedPolicy,
+	purpose: Purpose
+): 'purpose' | 'operation' {
+	return policyIndex(policy).granularity.get(purpose) ?? 'purpose';
+};
+
+/** D16: who may meet a constraint naming `actor`. */
+export const actorMeets = function actorMeets(
+	by: Grant['by'],
+	actor: Actor
+): boolean {
+	switch (actor) {
+		case 'guardian':
+			return by === 'guardian';
+		case 'self':
+			return by === 'subject';
+		default:
+			return true;
+	}
+};
+
+/** Which notice a version is of, by its placement (§10.4). */
+export const noticeKind = (notice: NoticeVersion): NoticeKind =>
+	notice.placement === 'first-layer' ? 'first-layer' : 'notice-at-collection';
+
+/** The current version of a notice for the operation in the input's scope. */
+export const currentNotice = function currentNotice(
+	input: GateInput,
+	kind: NoticeKind,
+	key: OperationKey
+): NoticeVersion | undefined {
+	const scope = input.scope ?? 'device';
+	return input.policy.notices.find(
+		(n) =>
+			noticeKind(n) === kind && n.scope === scope && n.operations.includes(key)
+	);
+};
+
+/**
+ * Whether the first-layer notice for `key` was delivered and is still
+ * current under noticeRepeat, the instant it stops being current, and its
+ * qualified id.
+ */
+const noticeStatus = function noticeStatus(
+	input: GateInput,
+	key: OperationKey
+): { current: boolean; until: ExactInstant | null; id: Id } {
+	const notice = currentNotice(input, 'first-layer', key);
+	const id = notice?.id ?? 'first-layer';
+	const deliveredAt =
+		notice === undefined ? undefined : input.delivered.notices[notice.version];
+	if (deliveredAt === undefined) {
+		return { current: false, id, until: null };
+	}
+	const until = pickExact(
+		deliveredAt,
+		input.policy.duties.noticeRepeat ?? [],
+		'earliest'
+	);
+	return {
+		current: until === null || compareToExact(input.at, until) < 0,
+		id,
+		until,
+	};
+};
+
+/** The notice at collection for `key` was delivered (§3 gate, D16). */
+export const collectionNoticeDelivered = function collectionNoticeDelivered(
+	input: GateInput,
+	key: OperationKey
+): boolean {
+	if (input.policy.duties.noticeAtCollection !== true) {
+		return true;
+	}
+	const notice = currentNotice(input, 'notice-at-collection', key);
+	return (
+		notice !== undefined &&
+		input.delivered.notices[notice.version] !== undefined
+	);
+};
+
+/**
+ * Server-side delivery from the artifact (§10.4): every notice the policy
+ * lists as a persistent link counts as delivered for every subject.
+ */
+export const artifactDeliveries = function artifactDeliveries(
+	policy: ResolvedPolicy,
+	at: Instant
+): Record<Hash, Instant> {
+	return Object.fromEntries(
+		policy.notices
+			.filter((n) => n.placement === 'persistent-link')
+			.map((n) => [n.version, at])
+	);
+};
+
+const routeDelivered = function routeDelivered(
+	input: GateInput,
+	op: ResolvedOperation
+): boolean {
+	const routes = input.delivered.objectionRoutes;
+	if (routes.includes(op.key)) {
+		return true;
+	}
+	if (!op.synthetic) {
+		return false;
+	}
+	// A synthetic operation's route counts when every site operation of its purpose has one (§10.7).
+	const [purpose] = op.purposes;
+	const site = input.policy.operations.filter(
+		(o) => !o.synthetic && purpose !== undefined && o.purposes.includes(purpose)
+	);
+	return site.length > 0 && site.every((o) => routes.includes(o.key));
+};
+
+const objected = function objected(
+	state: SessionState,
+	op: ResolvedOperation
+): boolean {
+	return state.objections.some(
+		(o) =>
+			o.operation === op.key ||
+			op.purposes.some((q) => o.operation === syntheticKey(q))
+	);
+};
+
+/**
+ * A later refusal answers a constraint: an ordinary refusal of the operation
+ * or of the constraint's purpose answers every constraint on it; a separate
+ * refusal answers only the separate constraint naming the same operation,
+ * purpose and activity (D23).
+ */
+const refusedAfter = function refusedAfter(
+	refusals: readonly Refusal[],
+	grant: Grant,
+	key: OperationKey,
+	c: Constraint
+): boolean {
+	return refusals.some((r) => {
+		if (r.seq <= grant.seq) {
+			return false;
+		}
+		if (r.activity !== undefined) {
+			return (
+				c.separate &&
+				r.target === key &&
+				r.purpose === c.purpose &&
+				r.activity === c.activity
+			);
+		}
+		return r.target === key || r.target === syntheticKey(c.purpose);
+	});
+};
+
+const grantCovers = function grantCovers(
+	input: GateInput,
+	grant: Grant,
+	op: ResolvedOperation,
+	c: Constraint
+): boolean {
+	if (!actorMeets(grant.by, c.grantBy)) {
+		return false;
+	}
+	if (c.separate) {
+		return (
+			grant.target === op.key &&
+			grant.purpose === c.purpose &&
+			grant.activity === c.activity
+		);
+	}
+	if (grant.activity !== undefined) {
+		return false;
+	}
+	if (
+		op.synthetic ||
+		grantGranularity(input.policy, c.purpose) === 'operation'
+	) {
+		return grant.target === op.key;
+	}
+	return grant.target === op.key || grant.target === syntheticKey(c.purpose);
+};
+
+const consentReason = function consentReason(
+	input: GateInput,
+	op: ResolvedOperation,
+	c: Constraint
+): { reason: GateReason | null; expiresAt: ExactInstant | null } {
+	const { state, policy, at } = input;
+	const candidates = state.grants.filter(
+		(g) =>
+			grantCovers(input, g, op, c) &&
+			!refusedAfter(state.refusals, g, op.key, c)
+	);
+	let failure: GateReason | null = null;
+	for (const grant of candidates) {
+		const deadline = pickExact(
+			grant.at,
+			policy.duties.consentMax ?? [],
+			'earliest'
+		);
+		if (deadline !== null && compareToExact(at, deadline) >= 0) {
+			// At or before `at`, so within year 9999.
+			failure = {
+				deadline: wireInstant(deadline),
+				kind: 'grant-expired',
+				purpose: c.purpose,
+			};
+			continue;
+		}
+		const before = policy.duties.invalidateGrantsBefore?.[c.purpose];
+		if (before !== undefined && compareInstants(grant.at, before) <= 0) {
+			failure = { before, kind: 'grant-invalidated', purpose: c.purpose };
+			continue;
+		}
+		return { expiresAt: deadline, reason: null };
+	}
+	if (failure !== null) {
+		return { expiresAt: null, reason: failure };
+	}
+	const noGrant: GateReason & { kind: 'no-grant' } = {
+		grantBy: c.grantBy,
+		kind: 'no-grant',
+		purpose: c.purpose,
+	};
+	if (c.separate) {
+		noGrant.activity = c.activity;
+	}
+	return { expiresAt: null, reason: noGrant };
+};
+
+/**
+ * A migrated vendor denial (D11) closes the operation under any non-exempt
+ * requirement until a later effective grant naming that operation; a
+ * purpose grant never clears it.
+ */
+export const migratedDenial = function migratedDenial(
+	state: SessionState,
+	op: ResolvedOperation,
+	constraints: readonly Constraint[]
+): boolean {
+	if (constraints.every((c) => c.requirement === 'exempt')) {
+		return false;
+	}
+	return state.refusals.some(
+		(r) =>
+			r.migrated === true &&
+			r.target === op.key &&
+			!state.grants.some(
+				(g) => g.seq > r.seq && g.activity === undefined && g.target === op.key
+			)
+	);
+};
+
+/**
+ * Exercised rights and active signal bindings that target the operation
+ * (D1). A right blocks its targets; a signal binding blocks only its
+ * right's targets with the binding's activity.
+ */
+export const blockedByRestrictions = function blockedByRestrictions(
+	input: GateInput,
+	key: OperationKey
+): GateReason[] {
+	const { policy, state } = input;
+	const reasons: GateReason[] = [];
+	for (const right of policy.rights) {
+		if (!right.targets.some((t) => t.operation === key)) {
+			continue;
+		}
+		for (const exercised of state.rights) {
+			if (exercised.right === right.id) {
+				reasons.push({
+					kind: 'right-exercised',
+					right: right.id,
+					scope: exercised.scope,
+				});
+			}
+		}
+	}
+	for (const signal of state.signals) {
+		if (signal.liftedAt !== undefined) {
+			continue;
+		}
+		const bound = policy.signals.some(
+			(b) => b.activity === signal.activity && b.right === signal.right
+		);
+		const right = policy.rights.find((r) => r.id === signal.right);
+		if (
+			bound &&
+			right?.targets.some(
+				(t) => t.operation === key && t.activity === signal.activity
+			)
+		) {
+			reasons.push({
+				activity: signal.activity,
+				kind: 'signal-active',
+				right: signal.right,
+				signal: 'gpc',
+			});
+		}
+	}
+	return reasons;
+};
+
+const exactConstraintReasons = function exactConstraintReasons(
+	input: GateInput,
+	op: ResolvedOperation,
+	c: Constraint
+): { reasons: GateReason[]; expiresAt: ExactInstant | null } {
+	switch (c.requirement) {
+		case 'exempt':
+		case 'opt-out':
+			// Opt-out is enforced through rights and signal targets above (D1).
+			return { expiresAt: null, reasons: [] };
+		case 'notice': {
+			const notice = noticeStatus(input, op.key);
+			return {
+				expiresAt: notice.current ? notice.until : null,
+				reasons: notice.current
+					? []
+					: [{ kind: 'notice-undelivered', notice: notice.id }],
+			};
+		}
+		case 'objectable': {
+			const reasons: GateReason[] = [];
+			const notice = noticeStatus(input, op.key);
+			if (!notice.current) {
+				reasons.push({ kind: 'notice-undelivered', notice: notice.id });
+			}
+			if (!routeDelivered(input, op)) {
+				reasons.push({
+					kind: 'objection-route-undelivered',
+					operation: op.key,
+				});
+			}
+			if (objected(input.state, op)) {
+				reasons.push({ kind: 'objected', operation: op.key });
+			}
+			return { expiresAt: notice.current ? notice.until : null, reasons };
+		}
+		case 'consent': {
+			const result = consentReason(input, op, c);
+			return {
+				expiresAt: result.expiresAt,
+				reasons: result.reason ? [result.reason] : [],
+			};
+		}
+		default:
+			return {
+				expiresAt: null,
+				reasons: [{ constraint: c, kind: 'prohibited' }],
+			};
+	}
+};
+
+/**
+ * Why one constraint on `op` doesn't hold (empty when it does), and when it
+ * next stops holding (null when never, or past year 9999).
+ */
+export const constraintReasons = function constraintReasons(
+	input: GateInput,
+	op: ResolvedOperation,
+	c: Constraint
+): { reasons: GateReason[]; expiresAt: Instant | null } {
+	const { reasons, expiresAt } = exactConstraintReasons(input, op, c);
+	return {
+		expiresAt: expiresAt === null ? null : toInstant(expiresAt),
+		reasons,
+	};
+};
+
+const dedupe = function dedupe(reasons: readonly GateReason[]): GateReason[] {
+	const seen = new Set<string>();
+	return reasons.filter((r) => {
+		const key = JSON.stringify(r);
+		if (seen.has(key)) {
+			return false;
+		}
+		seen.add(key);
+		return true;
+	});
+};
+
+export const gate = function gate(
+	key: OperationKey,
+	input: GateInput
+): GateResult {
+	const index = policyIndex(input.policy);
+	const op = index.operations.get(key);
+	if (op === undefined) {
+		return {
+			nextChangeAt: null,
+			open: false,
+			reasons: [{ kind: 'unknown-operation', operation: key }],
+		};
+	}
+	const constraints = index.constraints.get(key) ?? [];
+	const reasons: GateReason[] = blockedByRestrictions(input, key);
+	if (input.semantics !== undefined) {
+		const supported = new Set(input.semantics);
+		for (const flag of op.requires ?? []) {
+			if (!supported.has(flag)) {
+				reasons.push({ kind: 'unsupported-semantics', semantics: flag });
+			}
+		}
+	}
+	if (!collectionNoticeDelivered(input, key)) {
+		reasons.push({
+			kind: 'notice-undelivered',
+			notice:
+				currentNotice(input, 'notice-at-collection', key)?.id ??
+				NOTICE_AT_COLLECTION,
+		});
+	}
+	if (migratedDenial(input.state, op, constraints)) {
+		reasons.push({ kind: 'migrated-denial', operation: key });
+	}
+	let next: ExactInstant | null = null;
+	for (const c of constraints) {
+		const result = exactConstraintReasons(input, op, c);
+		reasons.push(...result.reasons);
+		if (
+			result.expiresAt !== null &&
+			(next === null || compareExact(result.expiresAt, next) < 0)
+		) {
+			next = result.expiresAt;
+		}
+	}
+	const unique = dedupe(reasons);
+	// A deadline past year 9999 is later than every instant the gate can be
+	// asked about, so no scheduled change (§2: instants have four-digit years).
+	return {
+		nextChangeAt: next === null ? null : toInstant(next),
+		open: unique.length === 0,
+		reasons: unique,
+	};
+};
+
+export type HasTarget =
+	| Purpose
+	| { service: Id }
+	| { service: Id; operation: Id };
+
+/** D12: `has(purpose)` gates the synthetic operation; services gate their base operation. */
+export const has = function has(target: HasTarget, input: GateInput): boolean {
+	if (typeof target === 'string') {
+		return gate(syntheticKey(target), input).open;
+	}
+	if ('operation' in target) {
+		return gate(declaredKey(target.service, target.operation), input).open;
+	}
+	return gate(target.service, input).open;
+};
+
+/**
+ * Advisory (§10.7): no exercised right and no active signal binding blocks
+ * the activity. Gates stay the authority.
+ */
+export const allows = function allows(
+	activity: Activity,
+	input: GateInput
+): boolean {
+	const { policy, state } = input;
+	const exercised = policy.rights.some(
+		(right) =>
+			right.activities.includes(activity) &&
+			state.rights.some((r) => r.right === right.id)
+	);
+	// A saved signal blocks only while the current policy binds it (§3).
+	const signalled = state.signals.some(
+		(s) =>
+			s.liftedAt === undefined &&
+			s.activity === activity &&
+			policy.signals.some(
+				(b) => b.activity === s.activity && b.right === s.right
+			)
+	);
+	return !exercised && !signalled;
+};
+
+/** Every operation key the gate opens. */
+export const allowedOperations = function allowedOperations(
+	input: GateInput
+): OperationKey[] {
+	return input.policy.operations
+		.filter((o) => gate(o.key, input).open)
+		.map((o) => o.key);
+};
