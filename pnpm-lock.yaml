@@ -2596,6 +2596,9 @@ importers:
 
   internals/conformance:
     dependencies:
+      '@inth/policy-packs':
+        specifier: workspace:*
+        version: link:../../packages/policy-packs
       '@inth/sdk-core':
         specifier: workspace:*
         version: link:../../packages/sdk/core

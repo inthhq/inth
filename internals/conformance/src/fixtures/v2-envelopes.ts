@@ -1,0 +1,442 @@
+/**
+ * Mocked contract-2 responses for stock UI tests and stories: `/init`
+ * bodies for a few places, built from the v2 schema, and a transport that
+ * answers `/init`, `/state` and `/commands` by applying each command with
+ * the engine's `applyCommand`, as the backend will.
+ */
+
+import { applyCommand, initialState } from '@inth/policy-packs/state';
+import type { Act, CommandTarget, SessionState } from '@inth/policy-packs/state';
+import type { Activity, Purpose } from '@inth/policy-packs/types';
+import { toClientPolicy } from '@inth/sdk-core/session';
+import type { V2Transport } from '@inth/sdk-core/session';
+import type {
+	V2CommandResult,
+	V2Constraint,
+	V2InitOutput,
+	V2State,
+	V2WireCommand,
+} from '@inth/sdk-schema/v2';
+
+export type V2Place = 'DE' | 'US-CA' | 'GB' | 'joint';
+
+const T0 = '2026-06-01T00:00:00Z';
+
+const consent = (
+	operation: string,
+	purpose: Purpose,
+	extra: Partial<V2Constraint> = {}
+): V2Constraint => ({
+	activity: 'device-access',
+	grantBy: 'person',
+	operation,
+	pack: 'eu-eprivacy',
+	purpose,
+	requirement: 'consent',
+	separate: false,
+	sources: ['ePD 5(3)'],
+	...extra,
+});
+
+const services: V2InitOutput['envelopeInputs']['services'] = [
+	{
+		id: 'posthog',
+		operations: ['posthog'],
+		purpose: 'measurement',
+		vendor: { id: 'posthog', name: 'PostHog' },
+	},
+	{
+		id: 'google-ads',
+		operations: ['google-ads'],
+		purpose: 'marketing',
+		vendor: { id: 'google', name: 'Google Ads' },
+	},
+	{
+		id: 'crm',
+		operations: ['crm'],
+		purpose: 'marketing',
+		vendor: { id: 'acme', name: 'Acme CRM' },
+	},
+];
+
+const operations: V2InitOutput['policy']['operations'] = [
+	{ id: 'posthog', purpose: 'measurement', service: 'posthog', synthetic: false, vendor: 'posthog' },
+	{ id: 'google-ads', purpose: 'marketing', service: 'google-ads', synthetic: false, vendor: 'google' },
+	{ id: 'crm', purpose: 'marketing', service: 'crm', synthetic: false, vendor: 'acme' },
+];
+
+const EN_SLOTS: [string, string][] = [
+	['firstLayer.title', 'We value your privacy'],
+	[
+		'firstLayer.description',
+		'We and our partners use cookies for measurement and advertising. Choose what you allow.',
+	],
+	['control.accept-all', 'Accept all'],
+	['control.reject-all', 'Reject all'],
+	['control.settings-link', 'Customize'],
+	['control.acknowledge', 'Got it'],
+	['control.save', 'Save choices'],
+	['control.close', 'Close'],
+	['control.links:settings', 'Privacy settings'],
+	['control.purpose:measurement', 'Measurement'],
+	['control.purpose:marketing', 'Marketing'],
+	['control.object:posthog', 'PostHog statistics'],
+];
+
+const LOCKED_SLOTS: [string, string][] = [
+	['control.right:us-ca:sale-share', 'Your Privacy Choices'],
+	['control.notice-at-collection', 'Notice at Collection'],
+	['control.signal-status', 'Opt-Out Request Honored'],
+];
+
+const wording = (extra: [string, string][] = []): V2InitOutput['wording'] => ({
+	default: 'en',
+	language: 'en',
+	offer: ['en'],
+	placeholders: {},
+	slots: [
+		...[...EN_SLOTS, ...extra].map(
+			([slot, text]) => [slot, text, false, 'en'] as [string, string, boolean, string]
+		),
+		...LOCKED_SLOTS.map(
+			([slot, text]) => [slot, text, true, 'en'] as [string, string, boolean, string]
+		),
+	],
+	templateSet: 'template-set:fixture',
+});
+
+const policies: Record<V2Place, Omit<V2InitOutput['policy'], 'hash' | 'coverage'> & { territory: string }> = {
+	DE: {
+		constraints: [
+			consent('posthog', 'measurement'),
+			consent('google-ads', 'marketing'),
+			consent('crm', 'marketing'),
+		],
+		duties: {
+			equalProminence: true,
+			onClose: 'nothing',
+			rejectOnFirstLayer: true,
+			vendors: 'choice',
+		},
+		notices: [],
+		operations,
+		rights: [],
+		signals: [],
+		territory: 'DE',
+	},
+	GB: {
+		constraints: [
+			consent('posthog', 'measurement', {
+				pack: 'gb-duaa',
+				requirement: 'objectable',
+				sources: ['DUAA s.112'],
+			}),
+			consent('google-ads', 'marketing', { pack: 'gb-pecr', sources: ['PECR 6'] }),
+		],
+		duties: { equalProminence: true, rejectOnFirstLayer: true },
+		notices: [
+			{
+				id: '@settings-link',
+				operations: ['posthog'],
+				placement: 'persistent-link',
+				scope: 'device',
+				version: 'notice:gb-settings',
+			},
+		],
+		operations: operations.filter((o) => o.id !== 'crm'),
+		rights: [],
+		signals: [],
+		territory: 'GB',
+	},
+	joint: {
+		constraints: [
+			consent('posthog', 'measurement'),
+			consent('google-ads', 'marketing', { grantBy: 'self' }),
+			consent('google-ads', 'marketing', { grantBy: 'guardian' }),
+			consent('crm', 'marketing', { activity: 'sale', separate: true }),
+		],
+		duties: { equalProminence: true, rejectOnFirstLayer: true },
+		notices: [],
+		operations,
+		rights: [],
+		signals: [],
+		territory: 'FR',
+	},
+	'US-CA': {
+		constraints: [
+			consent('posthog', 'measurement', {
+				activity: 'processing',
+				pack: 'us-ca',
+				requirement: 'notice',
+				sources: ['CCPA 1798.100'],
+			}),
+			consent('google-ads', 'marketing', {
+				activity: 'share',
+				pack: 'us-ca',
+				requirement: 'opt-out',
+				sources: ['CCPA 1798.120'],
+			}),
+		],
+		duties: { noticeAtCollection: true, signalStatus: true },
+		notices: [
+			{
+				id: 'us-ca:notice-at-collection',
+				operations: ['posthog', 'google-ads'],
+				placement: 'persistent-link',
+				scope: 'device',
+				version: 'notice:us-ca-nac',
+			},
+		],
+		operations: operations.filter((o) => o.id !== 'crm'),
+		rights: [
+			{
+				activities: ['sale', 'share'],
+				icon: 'ca-privacy-options',
+				id: 'us-ca:sale-share',
+				pack: 'us-ca',
+				placement: ['persistent-link', 'first-layer'],
+				scope: 'device',
+				targets: [{ activity: 'share', operation: 'google-ads', purpose: 'marketing' }],
+				titles: { en: 'Your Privacy Choices' },
+				twoStepLift: true,
+			},
+		],
+		signals: [{ activity: 'share', handling: 'honored', right: 'us-ca:sale-share', signal: 'gpc' }],
+		territory: 'US-CA',
+	},
+};
+
+const context = (at: string): V2InitOutput['context'] => ({
+	expiresAt: new Date(Date.parse(at) + 30 * 60 * 1000).toISOString(),
+	issuedAt: at,
+	token: `ctx-${at}`,
+});
+
+/** A `/init` v2 body for one place (`joint`: a 13–15 year old in FR). */
+export const v2InitFor = function v2InitFor(
+	place: V2Place,
+	serverTime = T0
+): V2InitOutput {
+	const { territory, ...policy } = policies[place];
+	const age = place === 'joint' ? { atLeast: 13, below: 16 } : 'unknown';
+	return {
+		ageBounds: place === 'joint' ? [13, 16] : [],
+		artifact: {
+			config: 'config:fixture',
+			digest: `artifact:${place.toLowerCase()}`,
+			engine: 'e1',
+			registration: null,
+			release: 'release:fixture',
+		},
+		context: context(serverTime),
+		envelopeInputs: {
+			adapters: [],
+			agentOptOutRequiresSignedPermission: false,
+			legalLinks: {},
+			presentation: { container: 'responsive' },
+			services: services.filter((s) => policy.operations.some((o) => o.id === s.id)),
+		},
+		policy: {
+			...policy,
+			coverage: { status: 'active', territory },
+			hash: `policy:${place.toLowerCase()}`,
+		},
+		resolution: {
+			age: { input: age, source: age === 'unknown' ? 'none' : 'site' },
+			at: serverTime,
+			packs: [],
+			place: { source: 'cdn', territory },
+			registration: 'none',
+		},
+		schema: 2,
+		serverTime,
+		wording: wording(
+			place === 'joint'
+				? [
+						['control.step:guardian:google-ads@marketing', 'Parent or guardian agrees'],
+						['control.step:self:google-ads@marketing', 'I agree'],
+						['control.sep:crm#marketing#sale', 'Acme CRM: sale of data'],
+					]
+				: []
+		),
+	};
+};
+
+const purposeOf = (policy: V2InitOutput['policy'], key: string): Purpose =>
+	key.startsWith('purpose:')
+		? (key.slice('purpose:'.length) as Purpose)
+		: (policy.operations.find((o) => o.id === key)?.purpose ?? 'functionality');
+
+/** Engine state → wire `State` (api.md §4.11). */
+const toWireState = (state: SessionState, policy: V2InitOutput['policy']): V2State => ({
+	grants: state.grants.map((g) => ({
+		activity: g.activity,
+		actor: g.by,
+		at: g.at,
+		eventId: g.requestId,
+		legacy: g.legacy === true,
+		operation: g.target,
+		purpose: g.purpose ?? purposeOf(policy, g.target),
+		scope: g.scope,
+	})),
+	notices: state.acknowledgements.map((a) => ({
+		deliveredAt: a.at,
+		scope: a.scope,
+		version: a.version,
+		via: 'acknowledged' as const,
+	})),
+	objections: state.objections.map((o) => ({
+		at: o.at,
+		eventId: o.requestId,
+		scope: o.scope,
+		target: o.operation.startsWith('purpose:') ? o.operation : `operation:${o.operation}`,
+	})),
+	pendingLifts: state.pendingLifts.map((p) => ({
+		expiresAt: new Date(Date.parse(p.at) + 15 * 60 * 1000).toISOString(),
+		requestId: p.requestId,
+		right: p.right,
+		scope: p.scope,
+	})),
+	refusals: state.refusals.map((r) => ({
+		activity: r.activity,
+		at: r.at,
+		eventId: r.requestId,
+		migratedVendorDenial: r.migrated === true,
+		operation: r.target,
+		purpose: r.purpose ?? purposeOf(policy, r.target),
+		scope: r.scope,
+	})),
+	revision: state.seq === 0 ? 'root' : `r${state.seq}`,
+	rights: state.rights.map((r) => ({
+		eventId: r.requestId,
+		exercisedAt: r.at,
+		right: r.right,
+		scope: r.scope,
+	})),
+	signals: state.signals.map((s) => ({
+		activity: s.activity,
+		firstSeenAt: s.firstSeenAt,
+		liftedAt: s.liftedAt ?? null,
+		liftedRevision: s.liftedRevision ?? null,
+		right: s.right,
+		scope: s.scope,
+		signal: 'gpc' as const,
+		status: s.liftedAt === undefined ? ('active' as const) : ('lifted' as const),
+	})),
+});
+
+/** The engine targets a wire command names (api.md §4.2). */
+const targetsOf = (command: V2WireCommand, noticeId: string | null): CommandTarget[] => {
+	const decisions = command.decisions ?? [];
+	if (decisions.length > 0) {
+		const plain = decisions.filter((d) => d.activity === undefined);
+		const purposes = plain
+			.filter((d) => d.operation.startsWith('purpose:'))
+			.map((d) => d.operation.slice('purpose:'.length) as Purpose);
+		const ops = plain.filter((d) => !d.operation.startsWith('purpose:')).map((d) => d.operation);
+		return [
+			...(purposes.length > 0 ? [{ kind: 'purposes' as const, purposes }] : []),
+			...(ops.length > 0 ? [{ kind: 'operations' as const, operations: ops }] : []),
+			...decisions
+				.filter((d) => d.activity !== undefined)
+				.map((d) => ({
+					activity: d.activity as Activity,
+					kind: 'separate' as const,
+					operation: d.operation,
+					purpose: d.purpose,
+				})),
+		];
+	}
+	const [prefix, ...rest] = command.target.split(':');
+	const id = rest.join(':');
+	if (command.action === 'signal') {
+		return [{ bindings: command.bindings ?? [], kind: 'signal', signal: 'gpc' }];
+	}
+	switch (prefix) {
+		case 'right':
+			return [{ kind: 'right', right: id }];
+		case 'notice':
+			return command.notice === undefined
+				? [{ kind: 'prompt' }]
+				: [{ kind: 'notice', notice: noticeId ?? command.notice, version: command.notice }];
+		case 'purpose':
+			return [{ kind: 'purposes', purposes: [id as Purpose] }];
+		case 'operation':
+			return [{ kind: 'operations', operations: [id] }];
+		default:
+			return [{ kind: 'prompt' }];
+	}
+};
+
+export interface MockV2Transport extends V2Transport {
+	calls: { route: 'init' | 'state' | 'commands'; body?: unknown }[];
+}
+
+/**
+ * A transport answering the three v2 routes for one place. Commands apply
+ * in order with `applyCommand`; context tokens are always valid.
+ */
+export const createMockV2Transport = function createMockV2Transport(
+	place: V2Place,
+	now: () => number = Date.now
+): MockV2Transport {
+	let init = v2InitFor(place, new Date(now()).toISOString());
+	const policy = toClientPolicy(init);
+	let state = initialState();
+	const transport: MockV2Transport = {
+		calls: [],
+		async commands(batch) {
+			transport.calls.push({ body: batch, route: 'commands' });
+			const results: V2CommandResult[] = [];
+			for (const command of batch.commands) {
+				const noticeId =
+					init.policy.notices.find((n) => n.version === command.notice)?.id ?? null;
+				let effective = false;
+				for (const [index, target] of targetsOf(command, noticeId).entries()) {
+					const act: Act = {
+						action: command.action,
+						actor: command.actor,
+						contextIssuedAt: init.context.issuedAt,
+						expectedRevision: index === 0 ? command.expectedRevision : `pending:${command.requestId}`,
+						idempotencyKey: `${command.idempotencyKey}#${index}`,
+						observedSignals: batch.observedSignals,
+						occurredAt: command.occurredAt,
+						requestId: command.requestId,
+						scope: command.scope,
+						source: command.source,
+						target,
+						verification: 'verified',
+						...(command.step === undefined ? {} : { step: command.step }),
+					};
+					const result = applyCommand(state, act, { policy });
+					({ state } = result);
+					effective ||= result.effective;
+				}
+				results.push({
+					effective,
+					eventId: `evt-${command.idempotencyKey}`,
+					idempotencyKey: command.idempotencyKey,
+					receipt: `receipt.${command.idempotencyKey}`,
+					resultingRevision: state.seq === 0 ? 'root' : `r${state.seq}`,
+					status: 'recorded',
+					verification: 'verified',
+					verificationReason: null,
+				});
+			}
+			await Promise.resolve();
+			return { context: init.context, results, state: toWireState(state, init.policy) };
+		},
+		async init(query) {
+			transport.calls.push({ body: query, route: 'init' });
+			init = v2InitFor(place, new Date(now()).toISOString());
+			await Promise.resolve();
+			return structuredClone(init);
+		},
+		async state(body) {
+			transport.calls.push({ body, route: 'state' });
+			await Promise.resolve();
+			return toWireState(state, init.policy);
+		},
+	};
+	return transport;
+};

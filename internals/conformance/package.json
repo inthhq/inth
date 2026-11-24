@@ -23,6 +23,7 @@
 		"test": "bun test --tsconfig-override \"$PWD/tsconfig.json\" --preload ./test-setup.ts"
 	},
 	"dependencies": {
+		"@inth/policy-packs": "workspace:*",
 		"@inth/sdk-core": "workspace:*",
 		"@inth/sdk-schema": "workspace:*",
 		"axe-core": "4.11.0",
