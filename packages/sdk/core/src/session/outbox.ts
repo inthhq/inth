@@ -459,7 +459,7 @@ const enforceBounds = function enforceBounds(
 ): void {
 	const tooBig = (): boolean =>
 		doc.acts.length > OUTBOX_MAX_ACTS ||
-		JSON.stringify(doc.acts).length > OUTBOX_MAX_BYTES;
+		jsonBytes(doc.acts) > OUTBOX_MAX_BYTES;
 	while (tooBig()) {
 		const index = doc.acts.findIndex((a) => !isRestrictive(a));
 		if (index === -1) {
@@ -1143,7 +1143,8 @@ export const createOutbox = function createOutbox(
 					}
 					// oxlint-disable-next-line no-await-in-loop -- One holder at a time; each try waits for the last.
 					const ran = await lock.run(() => {
-						while (pending.length > 0) {
+						// A hold can begin while this waits for the lock; its acts wait for it.
+						while (pending.length > 0 && held === null) {
 							runPending();
 						}
 					});
@@ -1154,7 +1155,12 @@ export const createOutbox = function createOutbox(
 				}
 			} catch (error) {
 				// The lock itself failed: every change still waiting fails with it.
+				// An act it would have stored stays unsaved, so the next transaction
+				// stores it like an act whose write failed.
 				for (const p of pending.splice(0)) {
+					if (p.append !== undefined) {
+						appending.delete(p.append);
+					}
 					p.reject(error);
 				}
 			} finally {
@@ -1418,8 +1424,11 @@ export const createOutbox = function createOutbox(
 			const needed = new Set(
 				w.others.flatMap((o) => o.doc.acts.map((a) => a.origin ?? ''))
 			);
+			// Only a document of this clear or a later one survives a join.
 			const carried = (pick: (d: OutboxDoc) => number) =>
-				w.others.some((o) => pick(o.doc) >= pick(own));
+				w.others.some(
+					(o) => o.doc.clearGen >= own.clearGen && pick(o.doc) >= pick(own)
+				);
 			if (
 				own.acts.length > 0 ||
 				w.others.length === 0 ||
