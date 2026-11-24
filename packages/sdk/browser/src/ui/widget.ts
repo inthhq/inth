@@ -17,7 +17,11 @@ import { renderActionFooter, resolveActions } from './actions';
 import { renderBranding } from './branding';
 import { resolveCopy } from './copy';
 import { cx, h, svg } from './dom';
-import type { SurfaceContext } from './surface';
+import type {
+	SessionPreferences,
+	SessionRow,
+	SurfaceContext,
+} from './surface';
 import { createVendorList } from './vendor-list';
 import type { VendorList } from './vendor-list';
 
@@ -42,8 +46,8 @@ const MINUS = 'M5 12h14';
 
 const { accordion, switch: switchStyles } = classes;
 
-interface Row {
-	name: AllConsentNames;
+interface Row<Name extends string = AllConsentNames> {
+	name: Name;
 	item: HTMLElement;
 	trigger: HTMLElement;
 	arrow: SVGSVGElement;
@@ -52,8 +56,8 @@ interface Row {
 	vendorList: VendorList | null;
 }
 
-interface RowCopy {
-	name: AllConsentNames;
+interface RowCopy<Name extends string = AllConsentNames> {
+	name: Name;
 	title: string;
 	description: string;
 	disabled: boolean;
@@ -87,7 +91,7 @@ const buildArrow = function buildArrow(): SVGSVGElement {
 };
 
 const buildSwitch = function buildSwitch(
-	copy: RowCopy,
+	copy: RowCopy<string>,
 	ctx: Pick<SurfaceContext, 'noStyle' | 'slot'>,
 	onToggle: () => void
 ): HTMLButtonElement {
@@ -121,10 +125,10 @@ const buildSwitch = function buildSwitch(
 };
 
 const buildContent = function buildContent(
-	copy: RowCopy,
+	copy: RowCopy<string>,
 	ids: { trigger: string; content: string },
 	noStyle: boolean,
-	vendorList: VendorList | null
+	extra: (Node | null | undefined)[]
 ): HTMLElement {
 	return h(
 		'div',
@@ -148,13 +152,16 @@ const buildContent = function buildContent(
 					'data-slot': 'preference-item-content-inner',
 				},
 				copy.description,
-				vendorList?.element
+				...extra
 			)
 		)
 	);
 };
 
-const patchSwitch = function patchSwitch(row: Row, checked: boolean): void {
+const patchSwitch = function patchSwitch(
+	row: Row<string>,
+	checked: boolean
+): void {
 	row.switchButton.setAttribute('aria-checked', String(checked));
 	row.switchButton.setAttribute(
 		'data-state',
@@ -162,7 +169,7 @@ const patchSwitch = function patchSwitch(row: Row, checked: boolean): void {
 	);
 };
 
-const patchOpen = function patchOpen(row: Row, open: boolean): void {
+const patchOpen = function patchOpen(row: Row<string>, open: boolean): void {
 	const state = open ? 'open' : 'closed';
 	row.item.setAttribute('data-state', state);
 	row.trigger.setAttribute('data-state', state);
@@ -200,8 +207,9 @@ export const createWidget = function createWidget(
 		defaults: ctx.client.presentation?.preferences?.defaults,
 	});
 	const openVendorCards = new Set<string>();
-	let openItem: AllConsentNames | null = null;
+	let openItem: string | null = null;
 	let rows: Row[] = [];
+	let sessionRows: Row<string>[] = [];
 	let review: HTMLElement | null = null;
 	let renderedFrom: {
 		categories: string;
@@ -210,7 +218,9 @@ export const createWidget = function createWidget(
 		experiment: ConsentSnapshot['experiment'];
 		vendorChoice: ConsentSnapshot['vendorChoice'];
 		vendors: ConsentSnapshot['vendors'];
+		session: string | undefined;
 	} | null = null;
+	let detach: (() => void) | undefined;
 
 	const element = slot(
 		h('div', {
@@ -242,9 +252,9 @@ export const createWidget = function createWidget(
 		review?.toggleAttribute('hidden', !draft.getState().isStale);
 	};
 
-	const setOpen = function setOpen(name: AllConsentNames): void {
+	const setOpen = function setOpen(name: string): void {
 		openItem = openItem === name ? null : name;
-		for (const row of rows) {
+		for (const row of [...rows, ...sessionRows]) {
 			patchOpen(row, openItem === row.name);
 		}
 	};
@@ -263,11 +273,12 @@ export const createWidget = function createWidget(
 		patchAll();
 	};
 
-	const buildRow = function buildRow(
-		snapshot: ConsentSnapshot,
-		copy: RowCopy,
-		t: CompleteTranslations
-	): Row {
+	/** One accordion row with its switch; `extra` goes in the content under the description. */
+	const buildItem = function buildItem<Name extends string>(
+		copy: RowCopy<Name>,
+		extra: (Node | null | undefined)[],
+		onToggle: () => void
+	): Row<Name> {
 		const { name } = copy;
 		const ids = {
 			content: `inth-pref-${name}-content`,
@@ -311,19 +322,10 @@ export const createWidget = function createWidget(
 		);
 		const switchButton = buildSwitch(copy, ctx, () => {
 			if (!copy.disabled) {
-				toggle(name);
+				onToggle();
 			}
 		});
-		const vendorList = createVendorList({
-			category: name,
-			copy: resolveVendorListCopy(t),
-			noStyle,
-			onToggle: toggleVendor,
-			openCards: openVendorCards,
-			slot,
-			vendors: vendorsListedUnder(snapshot, name),
-		});
-		const content = buildContent(copy, ids, noStyle, vendorList);
+		const content = buildContent(copy, ids, noStyle, extra);
 		const item = h(
 			'div',
 			{
@@ -347,24 +349,91 @@ export const createWidget = function createWidget(
 			),
 			content
 		);
-		const row: Row = {
+		const row: Row<Name> = {
 			arrow,
 			content,
 			item,
 			name,
 			switchButton,
 			trigger,
-			vendorList,
+			vendorList: null,
 		};
 		patchOpen(row, openItem === name);
+		return row;
+	};
+
+	const buildRow = function buildRow(
+		snapshot: ConsentSnapshot,
+		copy: RowCopy,
+		t: CompleteTranslations
+	): Row {
+		const { name } = copy;
+		const vendorList = createVendorList({
+			category: name,
+			copy: resolveVendorListCopy(t),
+			noStyle,
+			onToggle: toggleVendor,
+			openCards: openVendorCards,
+			slot,
+			vendors: vendorsListedUnder(snapshot, name),
+		});
+		const row = buildItem(copy, [vendorList?.element], () => toggle(name));
+		row.vendorList = vendorList;
 		patchSwitch(row, isChecked(name));
+		return row;
+	};
+
+	/**
+	 * An envelope row. Its note and nested operation, separate and step rows
+	 * sit under the switch row, outside the collapsed content, so every
+	 * control stays visible.
+	 */
+	const buildSessionRow = function buildSessionRow(
+		session: SessionPreferences,
+		entry: SessionRow
+	): Row<string> {
+		const row = buildItem(
+			{
+				description: '',
+				disabled: entry.disabled,
+				name: entry.id,
+				title: entry.title,
+			},
+			[],
+			() => session.toggle(entry.id, !entry.checked)
+		);
+		patchSwitch(row, entry.checked);
+		row.switchButton.setAttribute('data-inth-control', entry.id);
+		sessionRows.push(row);
+		if (entry.note || entry.children.length > 0) {
+			row.item.insertBefore(
+				h(
+					'div',
+					{
+						class: noStyle ? '' : accordion.list,
+						'data-testid': `consent-widget-nested-${entry.id}`,
+					},
+					entry.note ? h('p', {}, entry.note) : null,
+					...entry.children.map((child) => buildSessionRow(session, child).item)
+				),
+				row.content
+			);
+		}
 		return row;
 	};
 
 	const buildFooter = function buildFooter(
 		snapshot: ConsentSnapshot,
-		labels: Record<PresentationAction, string>
+		labels: Record<PresentationAction, string>,
+		env: SessionPreferences | null
 	): HTMLElement {
+		const resolved = resolveActions(
+			snapshot,
+			'preferences',
+			ctx.client.presentation,
+			undefined,
+			ctx.client.theme
+		);
 		const testIds: Record<PresentationAction, string> = {
 			accept: 'consent-widget-footer-accept-all-button',
 			customize: 'consent-widget-footer-customize-button',
@@ -373,20 +442,18 @@ export const createWidget = function createWidget(
 			save: 'consent-widget-footer-save-button',
 		};
 		return renderActionFooter({
-			actions: resolveActions(
-				snapshot,
-				'preferences',
-				ctx.client.presentation,
-				undefined,
-				ctx.client.theme
-			),
+			actions: env ? { ...resolved, ...env } : resolved,
 			buttonTestId: (action) => testIds[action],
 			footerClassName: classes.manager.footer,
 			footerSlot: 'consentWidgetFooter',
 			groupSlot: 'consentWidgetFooterSubGroup',
-			label: (action) => labels[action],
+			label: (action) => env?.label(action) ?? labels[action],
 			noStyle,
 			onAction: (action) => {
+				if (env) {
+					env.onAction(action, ctx);
+					return;
+				}
 				// Accept all and Reject all supersede every staged switch.
 				if (action === 'accept' || action === 'reject') {
 					draft.reset();
@@ -414,11 +481,14 @@ export const createWidget = function createWidget(
 	const rebuild = function rebuild(snapshot: ConsentSnapshot): void {
 		const { t, dir, actions } = resolveCopy(snapshot);
 		const categories = draft.getState().displayedCategories;
+		const env = ctx.session?.preferences() ?? null;
+		detach?.();
 		element.replaceChildren();
 		element.setAttribute('dir', dir);
-		rows = categories.map((name) =>
-			buildRow(snapshot, resolveRowCopy(t, name), t)
-		);
+		sessionRows = [];
+		rows = env
+			? []
+			: categories.map((name) => buildRow(snapshot, resolveRowCopy(t, name), t));
 		review = h(
 			'div',
 			{ 'data-testid': 'consent-widget-review', role: 'alert' },
@@ -446,8 +516,20 @@ export const createWidget = function createWidget(
 		for (const row of rows) {
 			list.append(row.item);
 		}
-		element.append(review, list, buildFooter(snapshot, actions));
+		for (const entry of env?.rows ?? []) {
+			list.append(buildSessionRow(env as SessionPreferences, entry).item);
+		}
+		if (env) {
+			review = null;
+		}
+		element.append(
+			review ?? '',
+			list,
+			buildFooter(snapshot, actions, env),
+			...(env?.extras(ctx) ?? [])
+		);
 		patchAll();
+		detach = env?.attach(element);
 		const branding = slot(
 			renderBranding({
 				branding: snapshot.branding,
@@ -465,6 +547,7 @@ export const createWidget = function createWidget(
 			categories: categories.join(','),
 			experiment: snapshot.experiment,
 			policyRule: snapshot.policyRule,
+			session: ctx.session?.key(),
 			translations: snapshot.translations,
 			vendorChoice: snapshot.vendorChoice,
 			vendors: snapshot.vendors,
@@ -486,7 +569,8 @@ export const createWidget = function createWidget(
 				renderedFrom.policyRule !== snapshot.policyRule ||
 				renderedFrom.experiment !== snapshot.experiment ||
 				renderedFrom.vendors !== snapshot.vendors ||
-				renderedFrom.vendorChoice !== snapshot.vendorChoice
+				renderedFrom.vendorChoice !== snapshot.vendorChoice ||
+				renderedFrom.session !== ctx.session?.key()
 			) {
 				rebuild(snapshot);
 				return;

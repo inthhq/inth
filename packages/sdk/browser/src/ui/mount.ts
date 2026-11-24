@@ -8,6 +8,7 @@ import { takeInitUI } from '../init/adopt';
 import type { AdoptedBanner, AdoptedDialog, InitUI } from '../init/boot';
 import type {
 	ConsentClient,
+	ConsentTriggerOptions,
 	ConsentUIHandle,
 	ConsentUIOptions,
 } from '../types';
@@ -74,6 +75,19 @@ const appendStylesheetLinks = function appendStylesheetLinks(
 		}
 		root.append(link);
 	}
+};
+
+/**
+ * The trigger's options. A session's persistent settings link shows the
+ * trigger even when the page asked for none; only the link shows it then.
+ */
+const triggerOptions = function triggerOptions(
+	options: ConsentUIOptions
+): ConsentTriggerOptions | null {
+	if (options.trigger) {
+		return options.trigger === true ? {} : options.trigger;
+	}
+	return options.session ? { showWhen: 'never' } : null;
 };
 
 /** The dialog the init script opened, unless this mount has none. */
@@ -226,6 +240,7 @@ export const mountConsentUI = function mountConsentUI(
 		root: themeRoot,
 		// Surfaces keep this function; it reads the current arm's slots, which
 		// `update()` swaps before the surfaces rebuild for the new arm.
+		session: options.session,
 		slot: (element, key) => slotApplier(element, key),
 	};
 
@@ -255,10 +270,9 @@ export const mountConsentUI = function mountConsentUI(
 			)
 		);
 	}
-	if (options.trigger) {
-		surfaces.push(
-			createTrigger(ctx, options.trigger === true ? {} : options.trigger)
-		);
+	const trigger = triggerOptions(options);
+	if (trigger) {
+		surfaces.push(createTrigger(ctx, trigger));
 	}
 
 	const update = function update(): void {
@@ -280,11 +294,13 @@ export const mountConsentUI = function mountConsentUI(
 		}
 	};
 	const unsubscribe = client.subscribe(update);
+	const unsubscribeSession = options.session?.subscribe(update);
 	update();
 
 	return {
 		destroy() {
 			unsubscribe();
+			unsubscribeSession?.();
 			releaseScheme();
 			for (const surface of surfaces) {
 				surface.destroy();

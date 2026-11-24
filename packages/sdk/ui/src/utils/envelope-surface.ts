@@ -41,6 +41,7 @@ export interface SurfaceEnvelope {
 	readonly equalProminence: boolean;
 	readonly controls: readonly SurfaceControl[];
 	readonly notices: readonly string[];
+	readonly hash: string;
 }
 
 /** `/init` wording: `[slot, text, locked, lang]` rows for one language. */

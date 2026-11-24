@@ -54,35 +54,46 @@ export const createBanner = function createBanner(
 	// hiding it while the policy is pending would flash it out and in.
 	let holdingAdopted = adopted !== undefined;
 	let hideTimer: ReturnType<typeof setTimeout> | undefined;
+	let attach: ((root: HTMLElement) => () => void) | undefined;
 	let renderedFrom: {
 		translations: ConsentSnapshot['translations'];
 		policyRule: ConsentSnapshot['policyRule'];
 		branding: ConsentSnapshot['branding'];
 		experiment: ConsentSnapshot['experiment'];
+		session: string | undefined;
 	} | null = null;
 
 	// oxlint-disable-next-line complexity -- Notice copy, action labels and presentation are resolved together.
 	const build = function build(snapshot: ConsentSnapshot): HTMLElement {
 		const copy = resolveCopy(snapshot);
 		const { t } = copy;
+		const env = ctx.session?.banner() ?? null;
+		const text = (action: PresentationAction): string =>
+			env?.label(action) ?? copy.actions[action];
 		const labels: Record<PresentationAction, string> = {
-			...copy.actions,
-			accept: options.acceptButtonText ?? copy.actions.accept,
-			customize: options.customizeButtonText ?? copy.actions.customize,
-			reject: options.rejectButtonText ?? copy.actions.reject,
+			accept: options.acceptButtonText ?? text('accept'),
+			customize: options.customizeButtonText ?? text('customize'),
+			dismiss: text('dismiss'),
+			reject: options.rejectButtonText ?? text('reject'),
+			save: text('save'),
 		};
-		const title = options.title ?? copy.prompt.title;
-		const description = options.description ?? copy.prompt.description;
-		const actions = resolveActions(
+		const title = options.title ?? env?.title ?? copy.prompt.title;
+		const description =
+			options.description ?? env?.description ?? copy.prompt.description;
+		const resolved = resolveActions(
 			snapshot,
 			'prompt',
 			ctx.client.presentation,
 			{
+				position: env?.position,
 				scrollLock: options.scrollLock,
 				trapFocus: options.trapFocus,
+				variant: env?.variant,
 			},
 			ctx.client.theme
 		);
+		const actions = env ? { ...resolved, ...env } : resolved;
+		attach = env?.attach;
 		({ trapFocus, scrollLock } = actions);
 		const { position } = actions;
 
@@ -146,7 +157,9 @@ export const createBanner = function createBanner(
 					label: (action) => labels[action],
 					noStyle,
 					onAction: (action) => {
-						if (action === 'accept') {
+						if (env) {
+							env.onAction(action, ctx);
+						} else if (action === 'accept') {
 							dropRejection(ctx.client.acceptAll());
 						} else if (action === 'reject') {
 							dropRejection(ctx.client.rejectAll());
@@ -165,7 +178,8 @@ export const createBanner = function createBanner(
 			'consentBannerCard'
 		);
 
-		for (const control of actions.preferenceControls) {
+		card.append(...(env?.extras(ctx) ?? []));
+		for (const control of env ? [] : actions.preferenceControls) {
 			card.append(
 				slot(
 					h(
@@ -248,6 +262,7 @@ export const createBanner = function createBanner(
 			branding: snapshot.branding,
 			experiment: snapshot.experiment,
 			policyRule: snapshot.policyRule,
+			session: ctx.session?.key(),
 			translations: snapshot.translations,
 		};
 		if (scrollLock) {
@@ -288,6 +303,9 @@ export const createBanner = function createBanner(
 			ctx.root.append(overlay);
 		}
 		ctx.root.append(element);
+		if (attach) {
+			cleanups.push(attach(element));
+		}
 		const card = element.querySelector<HTMLElement>('[role="dialog"]');
 		if (trapFocus && card) {
 			cleanups.push(setupFocusTrap(card));
@@ -357,10 +375,11 @@ export const createBanner = function createBanner(
 				return;
 			}
 			holdingAdopted = false;
-			const shouldShow =
-				snapshot.activeUI === 'banner' &&
-				snapshot.policyRule.model !== 'iab' &&
-				snapshot.policyRule.prompt !== 'none';
+			const shouldShow = ctx.session
+				? ctx.session.banner() !== null && snapshot.activeUI !== 'dialog'
+				: snapshot.activeUI === 'banner' &&
+					snapshot.policyRule.model !== 'iab' &&
+					snapshot.policyRule.prompt !== 'none';
 			if (!shouldShow) {
 				hide();
 				return;
@@ -372,7 +391,8 @@ export const createBanner = function createBanner(
 				renderedFrom.translations === snapshot.translations &&
 				renderedFrom.policyRule === snapshot.policyRule &&
 				renderedFrom.branding === snapshot.branding &&
-				renderedFrom.experiment === snapshot.experiment
+				renderedFrom.experiment === snapshot.experiment &&
+				renderedFrom.session === ctx.session?.key()
 			) {
 				return;
 			}

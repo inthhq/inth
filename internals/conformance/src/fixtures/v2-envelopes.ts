@@ -383,6 +383,13 @@ export const createMockV2Transport = function createMockV2Transport(
 	let init = v2InitFor(place, new Date(now()).toISOString());
 	const policy = toClientPolicy(init);
 	let state = initialState();
+	const issued = new Map<string, string>();
+	const mint = (): V2InitOutput['context'] => {
+		const fresh = context(new Date(now()).toISOString());
+		fresh.token = `${fresh.token}-${issued.size}`;
+		issued.set(fresh.token, fresh.issuedAt);
+		return fresh;
+	};
 	const transport: MockV2Transport = {
 		calls: [],
 		async commands(batch) {
@@ -396,7 +403,8 @@ export const createMockV2Transport = function createMockV2Transport(
 					const act: Act = {
 						action: command.action,
 						actor: command.actor,
-						contextIssuedAt: init.context.issuedAt,
+						contextIssuedAt:
+							(batch.contextToken && issued.get(batch.contextToken)) ?? null,
 						expectedRevision: index === 0 ? command.expectedRevision : `pending:${command.requestId}`,
 						idempotencyKey: `${command.idempotencyKey}#${index}`,
 						observedSignals: batch.observedSignals,
@@ -424,11 +432,11 @@ export const createMockV2Transport = function createMockV2Transport(
 				});
 			}
 			await Promise.resolve();
-			return { context: init.context, results, state: toWireState(state, init.policy) };
+			return { context: mint(), results, state: toWireState(state, init.policy) };
 		},
 		async init(query) {
 			transport.calls.push({ body: query, route: 'init' });
-			init = v2InitFor(place, new Date(now()).toISOString());
+			init = { ...v2InitFor(place, new Date(now()).toISOString()), context: mint() };
 			await Promise.resolve();
 			return structuredClone(init);
 		},
