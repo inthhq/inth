@@ -497,6 +497,8 @@ interface Core {
 	/** Hash of the identity token: the account acts are built and sent for. */
 	account: string | null;
 	listeners: Set<(view: SessionView) => void>;
+	/** The one live deadline timer: the instant it serves, and its token. */
+	deadline: { at: string; token: object } | null;
 	flushing: Promise<void> | null;
 	/** A record write is asked for and not yet run. */
 	recordDirty: boolean;
@@ -815,6 +817,7 @@ export const createConsentSession = function createConsentSession(
 		context: null,
 		contract: 2,
 		cookie: options.cookie === undefined ? defaultCookie() : options.cookie,
+		deadline: null,
 		deliveredNotices: {},
 		deviceState: null,
 		draft: new Map(),
@@ -1284,11 +1287,15 @@ const removeKey = function removeKey(
 ): void {
 	try {
 		core.store?.removeItem(key);
-		if (cookie) {
-			core.cookie?.remove?.(key);
-		}
 	} catch {
 		// Blocked storage has nothing to remove.
+	}
+	if (cookie) {
+		try {
+			core.cookie?.remove?.(key);
+		} catch {
+			// Blocked cookies likewise.
+		}
 	}
 };
 
@@ -2586,11 +2593,26 @@ const scheduleDeadline = function scheduleDeadline(core: Core): void {
 		}
 	}
 	if (next === null) {
+		core.deadline = null;
 		return;
 	}
+	if (core.deadline?.at === next) {
+		return;
+	}
+	const token = {};
+	core.deadline = { at: next, token };
 	const ms = Math.max(0, Date.parse(next) - core.clock.nowMs());
-	// One timer, as `nextDeadline` today; long deadlines re-check daily.
-	setTimer(() => recompute(core), Math.min(ms + 1, 24 * 60 * 60 * 1000));
+	// One timer, as `nextDeadline` today; long deadlines re-check daily. A
+	// timer for a deadline since replaced does nothing.
+	setTimer(
+		() => {
+			if (core.deadline?.token === token) {
+				core.deadline = null;
+				recompute(core);
+			}
+		},
+		Math.min(ms + 1, 24 * 60 * 60 * 1000)
+	);
 };
 
 const notify = function notify(core: Core): void {
@@ -2690,9 +2712,18 @@ const initQuery = function initQuery(core: Core) {
 	return query;
 };
 
-const applyInit = function applyInit(core: Core, init: V2InitOutput): void {
-	core.clock.anchor(init.serverTime);
+const applyInit = function applyInit(
+	core: Core,
+	init: V2InitOutput,
+	anchor = true
+): void {
+	if (anchor) {
+		core.clock.anchor(init.serverTime);
+		// The live timer was measured on the old anchor.
+		core.deadline = null;
+	}
 	core.view = toPolicyView(init);
+	core.contract = 2;
 	core.context = init.context;
 	core.resolutionTokens = new Set([init.context.token]);
 	const { coverage } = core.view.policy;
@@ -2717,7 +2748,8 @@ const runInit = async function runInit(core: Core): Promise<boolean> {
 			throw new TypeError('An offline session needs `policy`');
 		}
 		// The bundled policy is current only for the age cell it was resolved for (§3.3).
-		applyInit(core, core.options.policy);
+		// Its serverTime is fixed, so only the first apply anchors the clock.
+		applyInit(core, core.options.policy, core.view === null);
 		return true;
 	}
 	let init: V2InitOutput;
@@ -3415,6 +3447,10 @@ const submit = async function submit(
 	if (!sameView()) {
 		// A refresh, another language or another account while this press waited.
 		return { ok: false, reason: 'stale-view' };
+	}
+	if (contextExpired(core)) {
+		// The token ran out while the flush ran, and the flush brought no new one.
+		return { ok: false, reason: 'context-expired' };
 	}
 	return {
 		acts: [...early, ...(await enqueue(core, remaining, ctx))],
@@ -5178,7 +5214,8 @@ const clearedStorage = function clearedStorage(core: Core) {
 		const stored = readRecord(core);
 		// Without Web Locks another tab may have stored a record after this clear before this tab got here.
 		const later = stored !== null && (stored.clearGen ?? 0) >= gen;
-		if (stored !== null && !later) {
+		// A missing record still leaves its cookie to remove.
+		if (!later) {
 			removeKey(core, core.recordKey, true);
 		}
 		// What a later record lists, and the receipts of acts built since, are not this clear's to remove.
@@ -5425,6 +5462,12 @@ const facade = function facade(
 			if (env === null) {
 				return Promise.resolve({ ok: false, reason: 'policy-pending' });
 			}
+			if (
+				options.viewRevision !== undefined &&
+				options.viewRevision !== (core.server?.revision ?? 'root')
+			) {
+				return Promise.resolve({ ok: false, reason: 'stale-view' });
+			}
 			// A notice.acknowledged comes only from the envelope's acknowledge control (api.md §4.3 step 5).
 			const control = env.controls.find((c) => c.kind === 'acknowledge');
 			const notice = noticeFor(core, env, scope, options.notice);
@@ -5561,7 +5604,8 @@ const facade = function facade(
 					return { ok: false, reason: wrong };
 				}
 			}
-			const drafts = saveActs(policy, core.mirror, env, core.draft);
+			const submitted = new Map(core.draft);
+			const drafts = saveActs(policy, core.mirror, env, submitted);
 			const result = await submit(core, drafts, {
 				actionAt: options.actionAt,
 				actor,
@@ -5569,9 +5613,14 @@ const facade = function facade(
 				scope,
 				source: options.source ?? 'custom-ui',
 			});
-			// The draft survives a save that did not go through, so the person can retry.
+			// The draft survives a save that did not go through, so the person can
+			// retry; an edit made while this save waited stays for the next one.
 			if (result.ok) {
-				core.draft.clear();
+				for (const [id, value] of submitted) {
+					if (core.draft.get(id) === value) {
+						core.draft.delete(id);
+					}
+				}
 			}
 			return result;
 		},
