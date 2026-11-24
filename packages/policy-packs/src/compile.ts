@@ -889,6 +889,16 @@ const planReplacements = function planReplacements(
 			}
 		}
 	}
+	// A template rule the pack also replaces is not copied, so its nested
+	// replacements stay on the national rule that replaces it.
+	for (const [ruleId, slot] of plan.inserted) {
+		if (plan.removed.has(ruleId)) {
+			for (const row of [...slot.exceptions, ...slot.raises]) {
+				plan.detached.delete(row.id);
+			}
+			plan.inserted.delete(ruleId);
+		}
+	}
 	return plan;
 };
 
@@ -1284,7 +1294,11 @@ const checkCoverage = function checkCoverage(
 			}
 			for (const id of entry.packs) {
 				const pack = compiled.get(id);
-				if (pack === undefined || pack.kind !== 'authority') {
+				if (
+					pack === undefined ||
+					pack.kind !== 'authority' ||
+					!releasePacks.has(id)
+				) {
 					issues.error('coverage-pack-kind', `${path}.${i}`, [id]);
 					continue;
 				}
@@ -1418,13 +1432,18 @@ const checkIds = function checkIds(
 		if (!isLocalId(service.id)) {
 			issues.error('invalid-id', `services.${service.id}`);
 		}
+		const declared = new Map<Id, string>();
 		for (const op of service.operations ?? []) {
+			const path = `services.${service.id}.operations.${op.id}`;
 			if (!isLocalId(op.id)) {
-				issues.error(
-					'invalid-id',
-					`services.${service.id}.operations.${op.id}`
-				);
+				issues.error('invalid-id', path);
 			}
+			// Same id with different content (§10.5), as for services.
+			const seen = declared.get(op.id);
+			if (seen !== undefined && seen !== canonicalize(op)) {
+				issues.error('service-conflict', path);
+			}
+			declared.set(op.id, canonicalize(op));
 		}
 	}
 };
@@ -1747,6 +1766,23 @@ const looseningFacts = function looseningFacts(
 	return out;
 };
 
+/** A facts attestation whose basis differs from the current catalogue values. */
+const isSuspended = function isSuspended(
+	attestation: FactsAttestation,
+	services: ReadonlyMap<Id, Service>,
+	catalogue: Catalogue
+): boolean {
+	if (attestation.basis === undefined || attestation.service === '*') {
+		return false;
+	}
+	const entry =
+		catalogue.entries[services.get(attestation.service)?.catalogue ?? ''];
+	return (
+		entry !== undefined &&
+		attestation.basis !== attestationBasis(entry, attestation)
+	);
+};
+
 /**
  * D3: a declared value that would loosen if it were trusted is ignored;
  * report it. A declared value counts when it differs from the trusted one
@@ -1757,15 +1793,18 @@ const warnUntrusted = function warnUntrusted(
 	compiled: Map<Id, CompiledPack>,
 	config: ProjectConfig,
 	purposeDefaults: PurposeDefaults,
+	catalogue: Catalogue,
 	issues: Issues
 ): void {
 	const packs = [...compiled.values()];
+	const services = new Map(config.services.map((s) => [s.id, s]));
 	for (const op of operations) {
 		const attested = config.attestations.filter(
 			(a): a is FactsAttestation =>
 				a.kind === 'facts' &&
 				a.service === op.service &&
-				(a.operation === undefined || a.operation === op.operation)
+				(a.operation === undefined || a.operation === op.operation) &&
+				!isSuspended(a, services, catalogue)
 		);
 		const trusted = layerFacts(
 			op.catalogue,
@@ -1810,17 +1849,8 @@ const warnSuspended = function warnSuspended(
 	const services = new Map(config.services.map((s) => [s.id, s]));
 	config.attestations.forEach((attestation, i) => {
 		if (
-			attestation.kind !== 'facts' ||
-			attestation.basis === undefined ||
-			attestation.service === '*'
-		) {
-			return;
-		}
-		const entry =
-			catalogue.entries[services.get(attestation.service)?.catalogue ?? ''];
-		if (
-			entry !== undefined &&
-			attestation.basis !== attestationBasis(entry, attestation)
+			attestation.kind === 'facts' &&
+			isSuspended(attestation, services, catalogue)
 		) {
 			issues.warn('attestation-suspended', `attestations.${i}`);
 		}
@@ -2043,12 +2073,24 @@ const preResolve = function preResolve(
 			smallest.set(failure.key, failure);
 		}
 	}
+	// One issue per code and place, carrying the smallest case of each
+	// distinct failure there.
+	const grouped = new Map<string, PreResolveFailure[]>();
 	for (const failure of [...smallest.values()].sort((a, b) =>
 		compareCases(artifact, a, b)
 	)) {
-		issues.error(failure.code, `place.${failure.place ?? 'null'}`, [
-			failure.case,
-		]);
+		const key = `${failure.code}\u0000${failure.place ?? 'null'}`;
+		grouped.set(key, [...(grouped.get(key) ?? []), failure]);
+	}
+	for (const group of grouped.values()) {
+		const [first] = group;
+		if (first) {
+			issues.error(
+				first.code,
+				`place.${first.place ?? 'null'}`,
+				group.map((f) => f.case)
+			);
+		}
 	}
 };
 
@@ -2159,6 +2201,7 @@ export const compile = function compile(input: CompileInput): CompileResult {
 		expansion.compiled,
 		config,
 		inputs.purposeDefaults,
+		inputs.catalogue,
 		issues
 	);
 	warnSuspended(config, inputs.catalogue, issues);
