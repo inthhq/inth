@@ -356,36 +356,116 @@ export interface DecodedRecordV4Cookie {
 	lastActAt: number | null;
 }
 
-/** Reads the compact cookie (SSR first paint). */
+const COOKIE_FIELDS: readonly string[] = ['v', 'r', 'p', 'g', 'o', 'x', 't'];
+const POLICY_FIELD = /^[0-9a-f]{0,16}$/u;
+const MASK_FIELD = /^(?:0|[1-9a-f][0-9a-f]*)$/u;
+const DELTAS_FIELD = /^[0-9a-f]{8}[01](?:\.[0-9a-f]{8}[01])*$/u;
+const CODES_FIELD = /^[0-9a-f]{8}(?:\.[0-9a-f]{8})*$/u;
+const TIME_FIELD = /^[0-9a-z]{1,11}$/u;
+const MAX_INSTANT_MS = 8.64e15;
+
+/** The cookie's fields, each exactly once, or `null`. */
+const cookieFields = function cookieFields(
+	value: string
+): Map<string, string> | null {
+	const fields = new Map<string, string>();
+	for (const part of value.split('&')) {
+		const index = part.indexOf('=');
+		const name = part.slice(0, index);
+		if (index < 1 || fields.has(name) || !COOKIE_FIELDS.includes(name)) {
+			return null;
+		}
+		fields.set(name, part.slice(index + 1));
+	}
+	return fields.size === COOKIE_FIELDS.length ? fields : null;
+};
+
+/** The `o` field: `null` for `o=*`, `undefined` when malformed or a delta repeats. */
+const cookieDeltas = function cookieDeltas(
+	o: string
+): Record<string, boolean> | null | undefined {
+	if (o === '*') {
+		return null;
+	}
+	if (o !== '' && !DELTAS_FIELD.test(o)) {
+		return undefined;
+	}
+	const deltas: Record<string, boolean> = {};
+	for (const entry of o.split('.').filter(Boolean)) {
+		const short = entry.slice(0, 8);
+		if (short in deltas) {
+			return undefined;
+		}
+		deltas[short] = entry.slice(8) === '1';
+	}
+	return deltas;
+};
+
+/** The `t` field: `null` when empty, `undefined` when not an instant. */
+const cookieTime = function cookieTime(t: string): number | null | undefined {
+	if (t === '') {
+		return null;
+	}
+	const ms = Number.parseInt(t, 36);
+	return TIME_FIELD.test(t) && ms <= MAX_INSTANT_MS ? ms : undefined;
+};
+
+const decodedRevision = function decodedRevision(raw: string): string | null {
+	try {
+		return decodeURIComponent(raw) || null;
+	} catch {
+		return null;
+	}
+};
+
+/**
+ * Reads the compact cookie (SSR first paint). Anything the writer could not
+ * have written is `null`: over the byte budget, a missing, unknown or
+ * repeated field, a partial number, a delta named twice, or a time outside
+ * the instant range. Never throws.
+ */
 export const decodeRecordV4Cookie = function decodeRecordV4Cookie(
 	value: string
 ): DecodedRecordV4Cookie | null {
-	const params = new URLSearchParams(value);
-	if (params.get('v') !== '4') {
+	if (new TextEncoder().encode(value).length > RECORD_V4_COOKIE_MAX_BYTES) {
 		return null;
 	}
-	const mask = Number.parseInt(params.get('g') ?? '0', 16);
-	const o = params.get('o') ?? '';
-	const deltas: Record<string, boolean> | null = o === '*' ? null : {};
-	if (deltas !== null) {
-		for (const entry of o.split('.').filter(Boolean)) {
-			deltas[entry.slice(0, 8)] = entry.slice(8) === '1';
-		}
+	const fields = cookieFields(value);
+	const field = (name: string): string => fields?.get(name) ?? '';
+	if (
+		fields === null ||
+		field('v') !== '4' ||
+		!POLICY_FIELD.test(field('p')) ||
+		!MASK_FIELD.test(field('g'))
+	) {
+		return null;
 	}
-	const t = params.get('t');
+	const mask = Number.parseInt(field('g'), 16);
+	const revision = decodedRevision(field('r'));
+	// oxlint-disable-next-line no-bitwise
+	if (revision === null || mask >= 1 << PURPOSES.length) {
+		return null;
+	}
+	const deltas = cookieDeltas(field('o'));
+	const x = field('x');
+	const lastActAt = cookieTime(field('t'));
+	if (
+		deltas === undefined ||
+		lastActAt === undefined ||
+		(x !== '*' && x !== '' && !CODES_FIELD.test(x))
+	) {
+		return null;
+	}
 	return {
 		deltas,
 		grantedPurposes: PURPOSES.filter(
 			// oxlint-disable-next-line no-bitwise
 			(_, index) => (mask & (1 << index)) !== 0
 		),
-		lastActAt: t ? Number.parseInt(t, 36) : null,
-		policy: params.get('p') ?? '',
-		restrictions:
-			params.get('x') === '*'
-				? null
-				: (params.get('x') ?? '').split('.').filter(Boolean),
-		revision: params.get('r') ?? 'root',
+		lastActAt,
+		policy: field('p'),
+		restrictions: x === '*' ? null : x.split('.').filter(Boolean),
+		revision,
 	};
 };
 
