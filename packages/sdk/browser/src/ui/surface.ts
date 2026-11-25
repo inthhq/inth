@@ -9,6 +9,8 @@ import type { LegalLinksTranslations } from '@inth/sdk-translations';
 import { resolveLegalLinkEntries } from '@inth/sdk-ui/utils/legal-links';
 
 import { classes } from '../generated/styles';
+import type { SurfaceRowView } from '@inth/sdk-ui/utils/envelope-controller';
+
 import type { ConsentClient } from '../types';
 import { h } from './dom';
 import type { SlotApplier } from './slots';
@@ -53,18 +55,10 @@ export interface SessionBanner extends SessionFooter {
 }
 
 /** A preference row: a switch, with nested rows under it. */
-export interface SessionRow {
-	id: string;
-	title: string;
-	checked: boolean;
-	disabled: boolean;
-	/** Shown under the title, such as "Needs a parent or guardian". */
-	note: string | undefined;
-	children: SessionRow[];
-}
+export type SessionRow = SurfaceRowView;
 
 export interface SessionPreferences extends SessionFooter {
-	rows: SessionRow[];
+	rows: readonly SessionRow[];
 	toggle: (id: string, value: boolean) => void;
 }
 
