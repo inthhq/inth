@@ -55,21 +55,19 @@ export const runBounded = async function runBounded(
 		const running = startProcess(command, options);
 		running.child.stdout?.pipe(process.stdout, { end: false });
 		running.child.stderr?.pipe(process.stderr, { end: false });
-		let timer: ReturnType<typeof setTimeout> | undefined;
+		const timer = new AbortController();
 		// oxlint-disable-next-line no-await-in-loop -- Attempts are sequential.
 		const outcome = await Promise.race([
-			once(running.child, 'close').then(
-				([code, signal]) => (code === 0 ? 'ok' : `exited ${code ?? signal}`),
-				(error: Error) => `failed to start: ${error.message}`
-			),
-			new Promise<string>((resolve) => {
-				timer = setTimeout(
-					() => resolve(`timed out after ${timeout / 1000}s`),
-					timeout
-				);
-			}),
+			once(running.child, 'close')
+				.then(([code, signal]) =>
+					code === 0 ? 'ok' : `exited ${code ?? signal}`
+				)
+				.catch((error: Error) => `failed to start: ${error.message}`),
+			delay(timeout, `timed out after ${timeout / 1000}s`, {
+				signal: timer.signal,
+			}).catch(() => 'cancelled'),
 		]);
-		clearTimeout(timer);
+		timer.abort();
 		if (outcome === 'ok') {
 			return;
 		}
