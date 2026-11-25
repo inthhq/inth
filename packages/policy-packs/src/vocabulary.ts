@@ -1,10 +1,11 @@
 /**
- * Vocabulary constants and id helpers (spec §2, §10.1).
+ * Vocabulary constants, id helpers and age cells (spec §2, §10.1, §10.2).
  */
 
 import type {
 	Activity,
 	Actor,
+	AgeInput,
 	DataCategory,
 	Id,
 	OperationKey,
@@ -175,4 +176,53 @@ export const splitQualified = function splitQualified(id: Id): {
 		throw new RangeError(`Not a qualified row id: ${id}`);
 	}
 	return { pack: id.slice(0, index), row: id.slice(index + 1) };
+};
+
+/**
+ * Widens a known age outward to the release's bounds (§10.2, D24): the
+ * smallest aligned range of adjacent cells that contains it. `unknown`
+ * stays `unknown`; an open end stays open.
+ */
+export const ageCell = function ageCell(
+	input: AgeInput,
+	ageBounds: readonly number[]
+): AgeInput {
+	if (input === 'unknown') {
+		return input;
+	}
+	const { atLeast, below } = input;
+	if (
+		(atLeast !== undefined && (!Number.isInteger(atLeast) || atLeast < 0)) ||
+		(below !== undefined && (!Number.isInteger(below) || below < 1)) ||
+		(atLeast !== undefined && below !== undefined && below <= atLeast)
+	) {
+		throw new RangeError(`Not an age range: ${JSON.stringify(input)}`);
+	}
+	const bounds = ageBounds.filter((b) => Number.isInteger(b));
+	const lower =
+		atLeast === undefined
+			? undefined
+			: bounds
+					.filter((b) => b <= atLeast)
+					.reduce<number | undefined>(
+						(best, b) => (best === undefined || b > best ? b : best),
+						undefined
+					);
+	const upper =
+		below === undefined
+			? undefined
+			: bounds
+					.filter((b) => b >= below)
+					.reduce<number | undefined>(
+						(best, b) => (best === undefined || b < best ? b : best),
+						undefined
+					);
+	const cell: { atLeast?: number; below?: number } = {};
+	if (lower !== undefined) {
+		cell.atLeast = lower;
+	}
+	if (upper !== undefined) {
+		cell.below = upper;
+	}
+	return cell;
 };

@@ -8,7 +8,6 @@
 
 /* oxlint-disable no-use-before-define -- The session's steps call one another (send, recompute, retry); none runs before this module has loaded. */
 
-import { ageCell } from '@inth/policy-packs/compile';
 import { digest } from '@inth/policy-packs/digest';
 import {
 	envelope as buildEnvelope,
@@ -41,7 +40,11 @@ import type {
 	OperationKey,
 	Purpose,
 } from '@inth/policy-packs/types';
-import { ENGINE_VERSION, syntheticKey } from '@inth/policy-packs/vocabulary';
+import {
+	ageCell,
+	ENGINE_VERSION,
+	syntheticKey,
+} from '@inth/policy-packs/vocabulary';
 import type {
 	V2CommandBatch,
 	V2CommandsResponse,
@@ -732,7 +735,11 @@ const movesPerson = (core: Core, tx: OutboxTx): boolean =>
 		);
 	});
 
-/** Inside a write that stores a state read after this tab's answers: refusals only those answered leave storage. */
+/**
+ * Inside a write that stores a state read after this tab's answers:
+ * refusals only those answered leave storage, and those they answered in
+ * part store what they answered (`storeAnswered`).
+ */
 const unstoreAnswered = function unstoreAnswered(
 	core: Core,
 	tx: OutboxTx
@@ -743,7 +750,72 @@ const unstoreAnswered = function unstoreAnswered(
 			unstore(core, tx, key, true);
 		}
 	}
+	storeAnswered(core, tx);
 };
+
+/**
+ * The answers a refusal storage holds would store: those stored with it
+ * and those this tab learnt of (`core.answered`). Undefined when storage
+ * holds them all, or the act is a superseded refusal or none.
+ */
+const answersToStore = (
+	core: Core,
+	act: QueuedAct | undefined
+): string[] | undefined => {
+	if (
+		act === undefined ||
+		act.status !== 'rejected' ||
+		!isRestrictive(act) ||
+		core.superseded.has(act.command.idempotencyKey)
+	) {
+		return undefined;
+	}
+	const remembered = core.answered.get(act.command.idempotencyKey) ?? [];
+	const stored = storedAnswers(act);
+	const keys = ofAccount(act, restrictionKeys(act.command));
+	const merged = keys.filter(
+		(k) => stored.includes(k) || remembered.includes(k)
+	);
+	return merged.some((k) => !stored.includes(k)) ? merged : undefined;
+};
+
+/**
+ * Only in a write after which storage reflects this tab's answers: each
+ * refusal they answered stores those answers, so a reload or another tab
+ * counts them (§3.6 rule 4); one they and its stored answers answer in
+ * full leaves storage.
+ */
+const storeAnswered = function storeAnswered(core: Core, tx: OutboxTx): void {
+	for (const key of core.answered.keys()) {
+		const act = tx.find(key);
+		const merged = answersToStore(core, act);
+		if (act === undefined || merged === undefined) {
+			continue;
+		}
+		if (merged.length === ofAccount(act, restrictionKeys(act.command)).length) {
+			unstore(core, tx, key, true);
+			continue;
+		}
+		const copy = core.unrecorded.get(key);
+		if (copy !== undefined) {
+			core.unrecorded.set(key, { ...copy, answered: merged });
+		}
+		tx.update(key, { answered: merged });
+	}
+};
+
+/** Storage reflects this tab's answers, but a refusal they answered does not store them yet (an earlier such write failed). */
+const answersBehind = (core: Core): boolean =>
+	!core.localAhead &&
+	core.store !== null &&
+	!core.outbox.detached &&
+	[...core.answered.keys()].some(
+		(key) =>
+			answersToStore(
+				core,
+				core.outbox.all().find((a) => a.command.idempotencyKey === key)
+			) !== undefined
+	);
 
 /** Runs `change` on the latest outbox under the store lock, with its acts current. */
 const transact = function transact<T>(
@@ -3683,6 +3755,7 @@ const hasWork = function hasWork(core: Core): boolean {
 	return (
 		core.unrecorded.size > 0 ||
 		core.superseded.size > 0 ||
+		answersBehind(core) ||
 		actsOf(core).some((a) => isOpen(a) && sendable(core, a))
 	);
 };
@@ -3730,6 +3803,7 @@ const flushLater = function flushLater(core: Core, ms: number): void {
 const watched = (core: Core): boolean =>
 	core.unrecorded.size > 0 ||
 	core.superseded.size > 0 ||
+	answersBehind(core) ||
 	viewActs(core).some(
 		(a) =>
 			isOpen(a) &&
@@ -4028,13 +4102,6 @@ const supersededRejections = function supersededRejections(
 		if (heard.length > remembered.length) {
 			core.answered.set(key, heard);
 		}
-		if (keys.length > 0 && heard.length === keys.length) {
-			superseded.push(key);
-			if (!keys.every((k) => stored.includes(k) || answers.has(k))) {
-				apart.add(key);
-			}
-			continue;
-		}
 		const durable = new Set(
 			later
 				.filter(
@@ -4043,6 +4110,13 @@ const supersededRejections = function supersededRejections(
 				)
 				.flatMap((a) => ofAccount(a, answeredKeys(a.command)))
 		);
+		if (keys.length > 0 && heard.length === keys.length) {
+			superseded.push(key);
+			if (!keys.every((k) => stored.includes(k) || durable.has(k))) {
+				apart.add(key);
+			}
+			continue;
+		}
 		const store = keys.filter((k) => stored.includes(k) || durable.has(k));
 		if (store.length > stored.length) {
 			answered.set(key, store);
@@ -4813,11 +4887,16 @@ const takeNext = async function takeNext(
  * instead, to be sent again and settled with a state that holds it. This
  * tab keeps applying and scheduling its own copies until storage records
  * them (`recorded`), and keeps them if this write fails. Acts that left
- * storage need nothing more. Returns whether it queued an act again.
+ * storage need nothing more. Once storage reflects this tab's answers,
+ * refusals they answered store them (`storeAnswered`). Returns whether it
+ * queued an act again.
  */
 const recordAgain = function recordAgain(core: Core, tx: OutboxTx): boolean {
 	const gone: string[] = [];
 	let queued = false;
+	if (!core.localAhead && core.store !== null && !core.outbox.detached) {
+		storeAnswered(core, tx);
+	}
 	for (const key of core.superseded.keys()) {
 		const act = tx.find(key);
 		if (act === undefined || tx.unsaved(key)) {
