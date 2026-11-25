@@ -452,6 +452,8 @@ const footerGroups = function footerGroups(
 	}
 	const noStyle = props.noStyle === true;
 	const [lead] = footer.equal;
+	const envelope =
+		layer === 'first' ? state.banner?.view.envelope : state.envelope;
 	const skip: SurfaceAction = layer === 'first' ? 'save' : 'customize';
 	return footer.actionGroups
 		.map((group) => {
@@ -471,7 +473,12 @@ const footerGroups = function footerGroups(
 							footer.primaryActions.includes(look),
 							action === 'save' ? 'consentBannerSaveButton' : undefined
 						),
-						control: footer.controls[action],
+						// Save commits the draft; it is no envelope control of its own.
+						control: envelope?.controls.some(
+							(c) => c.id === footer.controls[action]
+						)
+							? footer.controls[action]
+							: undefined,
 						label: label?.text ?? '',
 						lang: langOf(label, state.text.language),
 					};
@@ -512,7 +519,15 @@ const legalLinksOf = function legalLinksOf(
 			configured[key] = { ...link, href, label: labels[key] };
 		}
 	}
-	return resolveLegalLinkEntries(configured, shown, labels);
+	return {
+		// The collapsed Banner's sentence ends with the privacy policy alone.
+		bar: resolveLegalLinkEntries(
+			configured,
+			shown.filter((key) => key === 'privacyPolicy'),
+			labels
+		),
+		card: resolveLegalLinkEntries(configured, shown, labels),
+	};
 };
 
 /**
@@ -574,12 +589,12 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 	const description = shown?.body ?? null;
 	const links = shown
 		? legalLinksOf(state, props, options, input.sessionLegalLinks ?? {})
-		: [];
+		: { bar: [], card: [] };
 	const notice = panelNoticeAction(state);
 	const close = panelClose(state);
 
 	return {
-		barLinks: links.filter((link) => link.key === 'privacyPolicy'),
+		barLinks: links.bar,
 		bundle: 'all',
 		buttons,
 		classNames,
@@ -600,7 +615,7 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 			save: text.ui('control.save'),
 			title: title?.text ?? '',
 		},
-		links,
+		links: links.card,
 		noStyle,
 		parts,
 		presentation,

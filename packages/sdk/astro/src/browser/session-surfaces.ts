@@ -1182,6 +1182,49 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		}
 	};
 
+	/** Whether the options' rules are in the page. */
+	const panelSheetsPresent = (): boolean =>
+		document.querySelector('style[data-inth-styles="inth-dialog"]') !== null &&
+		document.querySelector('style[data-inth-styles="inth-expand"]') !== null;
+
+	/**
+	 * The options' rules load ahead of Customize, at idle while the prompt
+	 * shows and on intent (React warms its options chunk the same way), so
+	 * the options open from their folded state at once and a collapsed
+	 * Banner opens with its rows.
+	 */
+	let warmed = false;
+	let cancelIdle: (() => void) | null = null;
+	const intentRoots = new WeakSet<HTMLElement>();
+	const warmPanel = function warmPanel(): void {
+		if (warmed || disposed) {
+			return;
+		}
+		warmed = true;
+		ensureSheets('panel', panelSheetsPresent, loadPanelSheets);
+	};
+	const warmAtIdle = function warmAtIdle(): void {
+		if (cancelIdle || warmed) {
+			return;
+		}
+		if (typeof window.requestIdleCallback === 'function') {
+			const handle = window.requestIdleCallback(warmPanel, { timeout: 4000 });
+			cancelIdle = () => window.cancelIdleCallback(handle);
+		} else {
+			const handle = window.setTimeout(warmPanel, 2000);
+			cancelIdle = () => window.clearTimeout(handle);
+		}
+	};
+	const onIntent = (event: Event): void => {
+		if (
+			(event.target as Element | null)?.closest?.(
+				'[data-testid="consent-banner-customize-button"], [data-testid="consent-banner-right-link-opt-out"]'
+			)
+		) {
+			warmPanel();
+		}
+	};
+
 	/** The prompt on the layout in force, patched in place or inserted after the spot. */
 	const showPrompt = function showPrompt(
 		model: SessionPromptModel,
@@ -1204,15 +1247,10 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		const panelStyled =
 			!injectStyles ||
 			(panelWanted &&
-				ensureSheets(
-					'panel',
-					() =>
-						document.querySelector('style[data-inth-styles="inth-dialog"]') !==
-							null &&
-						document.querySelector('style[data-inth-styles="inth-expand"]') !==
-							null,
-					loadPanelSheets
-				));
+				ensureSheets('panel', panelSheetsPresent, loadPanelSheets));
+		if (injectStyles && !leaving) {
+			warmAtIdle();
+		}
 		const withPanel = panelWanted && panelStyled;
 		const tree = renderPrompt(model, {
 			expanded: expandedNow(model),
@@ -1234,6 +1272,11 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			root = build(tree);
 			root.addEventListener('click', onBannerClick);
 			ensurePageStatus(model, spot).after(root);
+		}
+		if (!intentRoots.has(root)) {
+			intentRoots.add(root);
+			root.addEventListener('pointerover', onIntent);
+			root.addEventListener('focusin', onIntent);
 		}
 		root.hidden = false;
 		root.setAttribute('data-inth-visible', 'true');
@@ -1644,9 +1687,12 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			cancelReveal?.();
 			cancelPendingOpen();
 			cancelAnimationFrame(focusFrame);
+			cancelIdle?.();
 			if (hold) {
 				clearTimeout(hold.timer);
 			}
+			root?.removeEventListener('pointerover', onIntent);
+			root?.removeEventListener('focusin', onIntent);
 			root = drop(root, onBannerClick);
 			required = drop(required, onLinksClick);
 			pageRegion?.();
