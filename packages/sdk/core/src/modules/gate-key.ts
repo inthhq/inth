@@ -128,23 +128,24 @@ export const operationKeyOf = function operationKeyOf(
 	if (service !== undefined) {
 		return serviceKey(service, declaration.operation, snapshot);
 	}
+	const { category } = declaration;
 	const purpose =
 		declaration.purpose ??
-		(typeof declaration.category === 'string'
-			? declaration.category
-			: undefined) ??
-		(declaration.alwaysLoad ? 'necessary' : undefined);
+		(typeof category === 'string' ? category : undefined) ??
+		(declaration.alwaysLoad && category === undefined
+			? 'necessary'
+			: undefined);
 	return purpose === undefined ? null : purposeKey(purpose, snapshot);
 };
 
-const isOpen = (snapshot: KeySource, key: string): boolean =>
-	snapshot.gates?.get(key)?.open === true;
+const isOpen = (snapshot: KeySource, key: string | null): boolean =>
+	key !== null && snapshot.gates?.get(key)?.open === true;
 
 /**
  * Whether a declaration may run in a contract-2 snapshot, with the gate it
  * read. A category tree reads `treeHas`, which callers pass so this module
  * stays free of `has()`'s contract-1 path, with the key each purpose leaf
- * reads.
+ * reads. With `alwaysLoad`, the tree also needs the `necessary` gate.
  */
 export const declarationGate = function declarationGate(
 	declaration: GateDeclaration,
@@ -183,6 +184,7 @@ export const declarationGate = function declarationGate(
 		declaration.vendor === undefined &&
 		declaration.purpose === undefined &&
 		typeof tree === 'object' &&
-		treeHas(tree, leafKey);
+		treeHas(tree, leafKey) &&
+		(!declaration.alwaysLoad || isOpen(snapshot, necessary));
 	return { gate: null, open, operation: null };
 };

@@ -14,9 +14,12 @@ const alwaysLoadGate = function alwaysLoadGate(script: Script): string {
 	if (script.purpose) {
 		return `purpose '${script.purpose}'`;
 	}
+	if (script.category === undefined) {
+		return "purpose 'necessary'";
+	}
 	return typeof script.category === 'string'
 		? `category '${script.category}'`
-		: "purpose 'necessary'";
+		: "its category condition and purpose 'necessary'";
 };
 
 /**
