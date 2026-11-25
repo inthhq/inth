@@ -45,6 +45,20 @@ const pickTap = (
 	taps.findLast((tap) => tap.action !== 'customize') ?? taps.at(-1);
 
 /**
+ * Contract 2: the policy is set, its view is for the site's current age,
+ * and the envelope still has the tapped control. Accept-all and reject-all
+ * exist only on a choice first layer, acknowledge only on a notice one.
+ */
+const contractTwoTapApplies = (
+	tap: EarlyConsentTap,
+	snapshot: ConsentSnapshot
+): boolean =>
+	snapshot.policy !== null &&
+	snapshot.session?.held !== true &&
+	(tap.action === 'customize' ||
+		snapshot.firstLayer === (tap.action === 'dismiss' ? 'notice' : 'choice'));
+
+/**
  * Whether the resolved policy is still the kind the visitor saw. The
  * banner's markup names its model and prompt; a tap on an opt-in choice
  * banner says nothing about an opt-out notice that replaced it. Adapters
@@ -54,13 +68,15 @@ const stillApplies = (
 	tap: EarlyConsentTap,
 	snapshot: ConsentSnapshot
 ): boolean =>
-	snapshot.resolution.status === 'matched' &&
-	!snapshot.externalPermissions &&
-	snapshot.model !== 'iab' &&
-	(tap.model === null ||
-		tap.model === snapshot.policyRule.model ||
-		tap.model === snapshot.model) &&
-	(tap.prompt === null || tap.prompt === snapshot.policyRule.prompt);
+	snapshot.contract === 2
+		? contractTwoTapApplies(tap, snapshot)
+		: snapshot.resolution.status === 'matched' &&
+			!snapshot.externalPermissions &&
+			snapshot.model !== 'iab' &&
+			(tap.model === null ||
+				tap.model === snapshot.policyRule.model ||
+				tap.model === snapshot.model) &&
+			(tap.prompt === null || tap.prompt === snapshot.policyRule.prompt);
 
 /** Show the banner again: drop the style the tap added. */
 const unhide = (view: Window): void => {
