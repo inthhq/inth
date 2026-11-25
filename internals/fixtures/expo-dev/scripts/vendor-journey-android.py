@@ -213,6 +213,23 @@ def assert_vendors_capture(step: str, since: int, probe: dict) -> None:
         check(sent(rows, vendor), f"{step}: {vendor} sent no {'replay' if vendor == 'sentry' else name} after granting measurement: {rows}")
 
 
+def await_firebase_event(name: str, timeout: float = 90) -> None:
+    """Give Firebase time to log a granted probe before the journey withdraws.
+
+    The app hands events to Google Play services' measurement service, which logs
+    them once it has bound; on a cold emulator that bind can take tens of seconds.
+    A withdrawal before then would leave the event queued under a refusal. This only
+    waits: verify-vendor-firebase.py still fails the run if the event never shows."""
+    log = out / 'firebase.log'
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        text = log.read_text(errors='replace') if log.exists() else ''
+        if any(name in line and re.search(r'Logging event|Event logged', line) for line in text.splitlines()):
+            return
+        time.sleep(1)
+    print(f'Firebase logged no {name} within {timeout:.0f} s; verify-vendor-firebase.py will report it')
+
+
 def vendor_traffic_settles(after: int) -> tuple[int, list[dict]]:
     """Withdrawal may finish uploads already in flight; Sentry documents a final replay
     segment after stop and uploads replay every 5 seconds. Wait until vendor traffic
@@ -257,7 +274,9 @@ def journey() -> None:
     capture('04-measurement-granted')
     # Vendor step 3: measurement is the category every helper defaults to.
     grant_seq = governed_capture(0)[0]
-    assert_vendors_capture('vendor-3-grant-measurement', grant_seq, send_vendor_probe(True))
+    grant_probe = send_vendor_probe(True)
+    assert_vendors_capture('vendor-3-grant-measurement', grant_seq, grant_probe)
+    await_firebase_event(grant_probe['name'])
 
     tap('fixture.open-preferences')
     await_node('inth.prefs.reject-all')
