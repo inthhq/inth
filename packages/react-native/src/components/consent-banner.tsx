@@ -622,6 +622,13 @@ const ConsentBannerSessionActions = ({
 		}
 	};
 
+	/** Acknowledge the notice this layer showed, from the view that showed it. */
+	const acknowledge = async (): Promise<void> => {
+		if (await record(() => session.acknowledge({ source: 'banner', view }))) {
+			closed();
+		}
+	};
+
 	const button = (
 		control: EnvelopeControl | undefined,
 		fallback: string,
@@ -636,7 +643,9 @@ const ConsentBannerSessionActions = ({
 				onPress={
 					onPress ??
 					(() => {
-						void decide(control);
+						void (control.kind === 'acknowledge'
+							? acknowledge()
+							: decide(control));
 					})
 				}
 				parts={parts}
