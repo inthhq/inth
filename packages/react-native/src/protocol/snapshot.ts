@@ -588,6 +588,8 @@ export interface SessionView {
 	readonly firstLayer: FirstLayer;
 	/** The policy hash, or `null` before the first `/init`. */
 	readonly policy: string | null;
+	/** The view is for another age than the current input: every gate reads closed. */
+	readonly held: boolean;
 }
 
 /** The kinds of control an envelope lists (impl/sdk.md §4.1). */

@@ -307,13 +307,5 @@ export const useText = (
 	return computed(() => surface.value?.text.slot(toValue(slot)) ?? null);
 };
 
-/**
- * The session's one `has()` (impl/sdk.md §3.5): a purpose, `{ service }` or
- * `{ service, operation }`. `false` without a session.
- */
-export const useHas = (
-	target: MaybeRefOrGetter<unknown>
-): ComputedRef<boolean> => {
-	const surface = useSessionSurface();
-	return computed(() => surface.value?.session.has(toValue(target)) ?? false);
-};
+// `useHas` lives in `./consent`: one composable reads the session when one is
+// provided and the kernel otherwise.

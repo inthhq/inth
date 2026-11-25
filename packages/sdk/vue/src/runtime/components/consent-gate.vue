@@ -25,17 +25,19 @@ const translations = useSurfaceTranslations();
 const config = useConsentConfig();
 // Contract 2: the session's gate, so the gate and the banner agree (§3.5).
 const session = useSessionSurface();
-const allowed = computed(() =>
-	session.value
-		? session.value.session.has(props.category)
-		: snapshot.value.contract === 2
-			? contractTwoHas(snapshot.value, props.category)
-		: evaluateConsent(
-				{ category: props.category },
-				snapshot.value,
-				snapshot.value.evaluatedAt
-			)
-);
+const allowed = computed(() => {
+	if (session.value) {
+		return session.value.session.has(props.category);
+	}
+	if (snapshot.value.contract === 2) {
+		return contractTwoHas(snapshot.value, props.category);
+	}
+	return evaluateConsent(
+		{ category: props.category },
+		snapshot.value,
+		snapshot.value.evaluatedAt
+	);
+});
 
 // The preferences the button opens list this category, as React's gate
 // registers it.

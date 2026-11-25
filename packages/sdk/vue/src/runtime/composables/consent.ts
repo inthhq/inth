@@ -1,11 +1,12 @@
 import type { CONSENT_CATEGORY } from '@inth/sdk/consent-record';
 import type { HasTarget, LegacyCondition } from '@inth/sdk/engine';
 import { contractTwoHas, hasIn, isVendorAllowed } from '@inth/sdk/engine';
-import { computed } from 'vue';
-import type { ComputedRef } from 'vue';
+import { computed, inject, toValue } from 'vue';
+import type { ComputedRef, MaybeRefOrGetter } from 'vue';
 
 import { useSessionSurface } from '../session-surface';
 import type { SessionSurface } from '../session-surface';
+import { symbolKernelContext } from '../utils/symbols';
 import { useConsentKernel, useConsentKernelContext } from './kernel';
 
 const useStoredConsent = function useStoredConsent() {
@@ -38,11 +39,15 @@ const useHasConsent = function useHasConsent() {
 
 /**
  * Whether a purpose, a service or one of a service's operations may run:
- * the one `has()` every framework shares, at the snapshot's own clock.
+ * the one `has()` every framework shares. Inside a contract 2 consent
+ * session (`provideConsentSession`) it is the session's `has()`
+ * (impl/sdk.md §3.5), so it agrees with the banner. Otherwise it reads the
+ * kernel snapshot at the snapshot's own clock, and is `false` with no
+ * kernel either.
  *
  * @param target - A purpose (`'measurement'`), `{ service }` or
- * `{ service, operation }`. A category condition still works and is
- * deprecated.
+ * `{ service, operation }`, or a ref or getter of one. A category
+ * condition still works and is deprecated.
  * @returns A computed `true` while the target's gate is open.
  * @example
  * ```ts
@@ -50,12 +55,21 @@ const useHasConsent = function useHasConsent() {
  * ```
  */
 const useHas = function useHas(
-	target: HasTarget | LegacyCondition
+	target: MaybeRefOrGetter<HasTarget | LegacyCondition>
 ): ComputedRef<boolean> {
-	const context = useConsentKernelContext();
-	return computed(() =>
-		hasIn(context.snapshot.value, target, context.snapshot.value.evaluatedAt)
-	);
+	const surface = useSessionSurface();
+	const context = inject(symbolKernelContext, null);
+	return computed(() => {
+		const value = toValue(target);
+		if (surface.value) {
+			return surface.value.session.has(value);
+		}
+		if (!context) {
+			return false;
+		}
+		const snapshot = context.snapshot.value;
+		return hasIn(snapshot, value, snapshot.evaluatedAt);
+	});
 };
 
 /**
