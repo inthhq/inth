@@ -2,8 +2,8 @@
  * `@inth/react-native/session`: opt in to contract 2 (policy packs v2).
  *
  * This entry runs `@inth/sdk/session` in Hermes, so an app that imports it
- * installs `@inth/sdk`. The main entry never imports it: a contract-1 app
- * ships none of it.
+ * installs `@inth/sdk`. The main entry never imports it, so the core
+ * session engine stays out of the default entry.
  *
  * @packageDocumentation
  */

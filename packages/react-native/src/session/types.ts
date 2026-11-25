@@ -151,9 +151,7 @@ export interface ConsentSession {
 	 * A wording slot formatted with the variables acts record; `null` when
 	 * the wording has no such slot or it does not format.
 	 */
-	slotText: (
-		slot: string
-	) => {
+	slotText: (slot: string) => {
 		readonly text: string;
 		readonly locked: boolean;
 		readonly lang: string;
