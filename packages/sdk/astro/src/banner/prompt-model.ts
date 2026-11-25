@@ -29,7 +29,7 @@ import { getTextDirection, resolveLegalLinkEntries } from '@inth/sdk/ui/utils';
 import type { LegalLinkEntry } from '@inth/sdk/ui/utils';
 import type { SurfaceState } from '@inth/sdk/ui/utils/envelope-controller';
 import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
-import { NOTICE_SLOTS } from '@inth/sdk/ui/utils/envelope-surface';
+import { isLocked, NOTICE_SLOTS } from '@inth/sdk/ui/utils/envelope-surface';
 import type {
 	CarrierId,
 	SurfaceControl,
@@ -171,6 +171,9 @@ export interface PromptSessionLink {
 	carrier?: CarrierId;
 }
 
+/** Where an envelope link sits, which picks its test id prefix. */
+export type PromptSessionPlace = 'banner' | 'required';
+
 /** A first-layer objection switch. */
 export interface PromptSessionSwitch {
 	control: string;
@@ -184,11 +187,18 @@ export interface PromptSessionSwitch {
 export interface PromptSession {
 	/** The first layer is open; without it only the required links render. */
 	banner: boolean;
-	/** The banner's own links and switches, in its rights box. */
+	/** The banner envelope's hash, which an early tap must match (§2.5 rule 2). */
+	prompt: string | undefined;
+	/** `data-container`: the envelope's, or `responsive` for CSS to pick. */
+	container: string | undefined;
+	/** The banner's own right links and switches, then Close, in its links box. */
 	links: PromptSessionLink[];
 	switches: PromptSessionSwitch[];
+	close: PromptSessionLink | undefined;
 	/** The links the envelope requires on every page, whatever chrome shows. */
 	required: PromptSessionLink[];
+	/** The required links' accessible name, distinct from the settings link's. */
+	requiredLabel: string;
 	/** The required links' container: the rights box, fixed to the page. */
 	requiredClass: string;
 	titleLang?: string;
@@ -525,13 +535,13 @@ const footerLabel = function footerLabel(
 	props: PromptProps,
 	english: Record<string, string>
 ): { label: SurfaceLabel | null; text: string } {
-	const id = state.first?.controls[action];
+	const id = state.banner?.footer.controls[action];
 	const control = state.banner?.view.envelope.controls.find((c) => c.id === id);
 	const name = PROP_LABELS[action as keyof typeof PROP_LABELS];
 	const fallback = english[action] ?? action;
 	return overridable(
 		control ? state.text.labelOf(control, fallback) : null,
-		control?.locked === true,
+		control !== undefined && isLocked(control, state.text),
 		{ name, value: name ? props[name] : undefined, what: id ?? action },
 		fallback
 	);
@@ -561,25 +571,21 @@ const rightLink = (state: SurfaceState, right: SurfaceControl) =>
 			(right.exercised?.length ?? 0) > 0 ? state.exercisedText : undefined,
 	});
 
-/** The open banner's first-layer right links, Close and objection switches (§4.2). */
+/** The open banner's first-layer right links, objection switches and Close (§4.2). */
 const bannerParts = function bannerParts(
 	state: SurfaceState
-): Pick<PromptSession, 'links' | 'switches'> {
+): Pick<PromptSession, 'close' | 'links' | 'switches'> {
 	const shown = state.banner;
 	if (!shown) {
-		return { links: [], switches: [] };
-	}
-	const links = shown.rights.map((right) => rightLink(state, right));
-	if (shown.close) {
-		links.push(linkOf(state, shown.close, 'close', {}, state.closeText));
+		return { close: undefined, links: [], switches: [] };
 	}
 	return {
-		links,
-		switches: shown.objections.map((shownControl) => {
-			// The banner keeps the controls it opened with; their values are now's.
-			const c =
-				state.envelope?.controls.find((now) => now.id === shownControl.id) ??
-				shownControl;
+		close: shown.close
+			? linkOf(state, shown.close, 'close', {}, state.closeText)
+			: undefined,
+		links: shown.rights.map((right) => rightLink(state, right)),
+		// The objections' values are the current envelope's.
+		switches: shown.objections.map((c) => {
 			const label = state.text.labelOf(c);
 			return {
 				carrier: `objection:${c.id}`,
@@ -620,6 +626,13 @@ const requiredLinks = function requiredLinks(
 	];
 };
 
+/** A description prop in place of unlocked notice text is code text: it carries nothing. */
+const descriptionCarrier = (
+	shown: SurfaceState['banner'],
+	label: SurfaceLabel | null
+): CarrierId | undefined =>
+	shown?.body && label !== null ? 'firstLayer' : undefined;
+
 /** The session parts that follow from the state and props alone. */
 const sessionChrome = (
 	state: SurfaceState,
@@ -628,20 +641,24 @@ const sessionChrome = (
 ): Pick<
 	PromptSession,
 	| 'banner'
-	| 'descriptionCarrier'
+	| 'container'
 	| 'dir'
 	| 'equalClass'
 	| 'optOutIconClass'
+	| 'prompt'
 	| 'requiredClass'
+	| 'requiredLabel'
 > => ({
 	banner: state.banner !== null,
-	descriptionCarrier: state.banner?.body ? 'firstLayer' : undefined,
+	container: state.container ?? undefined,
 	dir: state.text.dir,
 	equalClass: props.noStyle ? '' : SESSION_CLASSES.equalWeight,
 	optOutIconClass: props.noStyle ? '' : SESSION_CLASSES.optOutIcon,
+	prompt: state.banner?.view.envelope.hash,
 	requiredClass: props.noStyle
 		? ''
 		: joinClasses(SESSION_CLASSES.persistentLinks, rightsClass),
+	requiredLabel: state.persistent.label,
 });
 
 /**
@@ -655,7 +672,7 @@ const sessionActionGroups = function sessionActionGroups(
 	buttonClass: string,
 	english: Record<string, string>
 ): { actionGroups: PromptAction[][]; equalGroup: number | undefined } {
-	const first = state.banner?.actions;
+	const first = state.banner?.footer;
 	if (!first) {
 		return { actionGroups: [], equalGroup: undefined };
 	}
@@ -778,6 +795,7 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 		rights: [],
 		session: {
 			...sessionChrome(state, props, classesAndStyles.classes.rights),
+			descriptionCarrier: descriptionCarrier(shown, description.label),
 			descriptionLang: langOf(description.label, text.language),
 			equalGroup,
 			required,

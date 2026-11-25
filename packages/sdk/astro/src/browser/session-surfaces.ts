@@ -4,21 +4,21 @@
  * DOM, the required links, and the `<ConsentDialogLink>` triggers bound to
  * `links:settings`. Every decision is the controller's; this file is its
  * DOM host. It renders the controller's state, binds controls, hands each
- * notice carrier to `observe`, and routes clicks with the view they were
- * rendered in.
+ * notice carrier to `observe`, and routes clicks through the bound action
+ * sets of the state they were rendered from.
  *
  * @internal
  */
 
-import { createDomAdapter } from '@inth/sdk/ui/utils/envelope-binding';
 import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
 import type {
 	ControllerSession,
+	SurfaceBoundActions,
 	SurfaceController,
 	SurfaceHost,
 	SurfaceState,
-	SurfaceView,
 } from '@inth/sdk/ui/utils/envelope-controller';
+import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
 import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
 import type {
 	CarrierId,
@@ -71,92 +71,69 @@ const NO_SLOT: PromptSlotData = {
 /** Which part a click landed in: the banner or the required links. */
 type Origin = 'banner' | 'links';
 
-/** An action on the page's surfaces, with the view it was rendered from. */
-type SurfaceIntent =
-	| { kind: 'click'; origin: Origin; target: Element; view: SurfaceView | null }
-	| { kind: 'press'; control: string; view: SurfaceView | null }
-	| {
-			kind: 'save';
-			draft: readonly (readonly [string, boolean])[];
-			view: SurfaceView | null;
-	  };
-
-/** A right link's title: exercises the right; an alternative group opens settings, which list each right. */
-const pressRightLink = function pressRightLink(
-	controller: SurfaceController,
+/** A link or switch, by its control's kind in the view it was rendered from. */
+const pressControl = function pressControl(
+	actions: SurfaceBoundActions,
 	host: SurfaceHost,
-	control: SurfaceControl,
-	source: 'banner' | 'widget',
-	view: SurfaceView | null
+	state: SurfaceState,
+	target: Element,
+	id: string
 ): void {
-	if (source === 'banner') {
-		controller.pressRight(control.id, 'first', host, undefined, view);
-	} else if ((control.rights?.length ?? 0) > 1) {
-		host.openSettings();
-	} else {
-		void controller.press(control.id, { source }, view);
+	const shown = state.banner?.view.envelope ?? state.envelope;
+	const kind = shown?.controls.find((c) => c.id === id)?.kind;
+	if (kind === 'right-link') {
+		actions.pressRight(id, host);
+	} else if (kind === 'close') {
+		actions.close();
+	} else if (kind === 'objection-switch') {
+		void actions.press(id, {
+			value: target.getAttribute('aria-checked') !== 'true',
+		});
+	} else if (kind === 'notice-at-collection-link') {
+		void actions.press(id);
 	}
 };
 
-/** A click, by the clicked control's kind in the view it was rendered from. */
+/**
+ * A click by the clicked control's kind, through the action set of the
+ * state it was rendered from: the banner's (`banner`) or the required
+ * links' (`widget`).
+ */
 const dispatchClick = function dispatchClick(
-	controller: SurfaceController,
 	host: SurfaceHost,
-	{ origin, target: clicked, view }: Extract<SurfaceIntent, { kind: 'click' }>
+	state: SurfaceState,
+	origin: Origin,
+	clicked: Element
 ): void {
 	const target = clicked.closest(`[${CONTROL}]`);
 	const id = target?.getAttribute(CONTROL);
 	if (!(target && id)) {
 		return;
 	}
-	const source = origin === 'links' ? 'widget' : 'banner';
+	const actions: SurfaceBoundActions =
+		origin === 'banner'
+			? (state.banner?.actions ?? state.actions)
+			: state.persistent.actions;
 	const action = target.getAttribute('data-action');
-	if (action) {
-		controller.act(action as SurfaceAction, 'first', host, view);
-		return;
-	}
-	const control = view?.envelope.controls.find((c) => c.id === id);
-	if (id === 'links:settings') {
+	if (action && origin === 'banner') {
+		actions.act(action as SurfaceAction, host);
+	} else if (id === 'links:settings') {
 		host.openSettings();
-	} else if (control?.kind === 'right-link') {
-		pressRightLink(controller, host, control, source, view);
-	} else if (control?.kind === 'close') {
-		controller.close(view);
-	} else if (control?.kind === 'objection-switch') {
-		void controller.press(
-			id,
-			{ source, value: target.getAttribute('aria-checked') !== 'true' },
-			view
-		);
-	} else if (control?.kind === 'notice-at-collection-link') {
-		void controller.press(id, { source }, view);
+	} else {
+		pressControl(actions, host, state, target, id);
 	}
 };
 
-/**
- * Every action on the page's surfaces goes through here: a click by the
- * clicked control's kind in the view it was rendered from, and the legacy
- * wrappers' presses and saves. Sources: the banner `banner`, the required
- * links `widget`, the wrappers `custom-ui`.
- */
-const dispatch = function dispatch(
-	controller: SurfaceController,
-	host: SurfaceHost,
-	intent: SurfaceIntent
-): Promise<unknown> | undefined {
-	const { view } = intent;
-	if (intent.kind === 'press') {
-		return controller.press(intent.control, { source: 'custom-ui' }, view);
-	}
-	if (intent.kind === 'save') {
-		for (const [control, value] of intent.draft) {
-			controller.toggle(control, value, view);
-		}
-		controller.act('save', 'settings', host, view);
-		return undefined;
-	}
-	dispatchClick(controller, host, intent);
-	return undefined;
+/** The set a legacy wrapper presses through: the banner's while it offers the control, else settings', as `custom-ui`. */
+const legacyActions = function legacyActions(
+	state: SurfaceState,
+	control?: SurfaceControl
+): SurfaceBoundActions {
+	return (
+		control?.layer === 'first' && state.banner
+			? state.banner.actions
+			: state.actions
+	).as('custom-ui');
 };
 
 /** Adds the contract-2 stylesheet once, unless the server rendered it. */
@@ -184,9 +161,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	session: ControllerSession,
 	options: SessionSurfacesOptions
 ): SessionSurfaces {
-	const controller = createSurfaceController(session, {
-		adapter: createDomAdapter(),
-	});
+	const controller = createSurfaceController(session);
 	const { host } = options;
 	const cleanups: (() => void)[] = [];
 	let rendered: {
@@ -234,12 +209,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			banner.hidden = false;
 			banner.setAttribute('data-inth-visible', 'true');
 			banner.addEventListener('click', (event) =>
-				dispatch(controller, host, {
-					kind: 'click',
-					origin: 'banner',
-					target: event.target as Element,
-					view: state.banner?.view ?? state.view,
-				})
+				dispatchClick(host, state, 'banner', event.target as Element)
 			);
 			slot.after(banner);
 			cleanups.push(controller.bind('surface', banner));
@@ -248,12 +218,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		}
 		if (required) {
 			required.addEventListener('click', (event) =>
-				dispatch(controller, host, {
-					kind: 'click',
-					origin: 'links',
-					target: event.target as Element,
-					view: state.view,
-				})
+				dispatchClick(host, state, 'links', event.target as Element)
 			);
 			if (slot) {
 				(rendered.roots[0] ?? slot).after(required);
@@ -309,22 +274,20 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	ensureStyles(options.nonce);
 	const unsubscribe = controller.subscribe(sync);
 	sync();
+	// A tap on the server-rendered banner before this ran replays on the envelope it was made on.
+	const stopTaps = replayEarlyTaps(controller, host);
 
 	const legacy: SessionSurfaces['legacy'] = {
 		async press(kind) {
-			const { envelope, view } = controller.getState();
-			const control = envelope?.controls.find((c) => c.kind === kind);
+			const state = controller.getState();
+			const control = state.envelope?.controls.find((c) => c.kind === kind);
 			if (control) {
-				await dispatch(controller, host, {
-					control: control.id,
-					kind: 'press',
-					view,
-				});
+				await legacyActions(state, control).press(control.id);
 			}
 		},
 		save(consents) {
-			const { envelope, view } = controller.getState();
-			const controls = envelope?.controls ?? [];
+			const state = controller.getState();
+			const controls = state.envelope?.controls ?? [];
 			const { vendors, ...purposes } = consents;
 			const draft: [string, boolean][] = [];
 			for (const [purpose, value] of Object.entries(purposes)) {
@@ -343,13 +306,18 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 					}
 				}
 			}
-			dispatch(controller, host, { draft, kind: 'save', view });
+			const actions = legacyActions(state);
+			for (const [control, value] of draft) {
+				actions.toggle(control, value);
+			}
+			actions.act('save', host);
 		},
 	};
 
 	return {
 		controller,
 		dispose() {
+			stopTaps();
 			unsubscribe();
 			release();
 			for (const root of rendered.roots) {

@@ -22,6 +22,7 @@ import type {
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
 import type { Theme } from '@inth/sdk/ui/theme';
 import type { SurfaceState } from '@inth/sdk/ui/utils/envelope-controller';
+import { BANNER_OPEN_ATTRIBUTE } from '@inth/sdk/ui/utils/envelope-styles';
 import { OPT_OUT_ICON } from '@inth/sdk/ui/utils/opt-out-icon';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 
@@ -36,6 +37,7 @@ import type {
 	PromptProps,
 	PromptSession,
 	PromptSessionLink,
+	PromptSessionPlace,
 } from '../banner/prompt-model';
 import {
 	PROMPT_SLOT_ATTRIBUTE,
@@ -106,18 +108,26 @@ const optOutIcon = function optOutIcon(className: string): SVGSVGElement {
 	return icon;
 };
 
-/** One envelope link, by kind: a link, a status line, or a button with its status. */
+/**
+ * One envelope link, by kind and place, in React's markup: the notice at
+ * collection a link, the signal a status line, the settings link and Close
+ * a bare button, a right a button with its status.
+ */
 const renderSessionLink = function renderSessionLink(
 	model: PromptModel,
 	session: PromptSession,
-	link: PromptSessionLink
+	link: PromptSessionLink,
+	place: PromptSessionPlace
 ): HTMLElement {
 	const label = element('span', langAttributes(link.lang), [link.label]);
 	const attributes = {
 		class: model.classes.rightLink,
 		'data-inth-carrier': link.carrier,
 		'data-inth-control': link.control,
-		'data-testid': `consent-banner-right-link-${link.control}`,
+		'data-testid':
+			place === 'required'
+				? `consent-control-${link.control}`
+				: `consent-banner-right-link-${link.control}`,
 		style: model.styles.rightLink,
 	};
 	const content = link.optOutIcon
@@ -136,8 +146,12 @@ const renderSessionLink = function renderSessionLink(
 			[label]
 		);
 	}
+	const button = element('button', { ...attributes, type: 'button' }, content);
+	if (link.kind !== 'right') {
+		return button;
+	}
 	return element('span', {}, [
-		element('button', { ...attributes, type: 'button' }, content),
+		button,
 		...(link.status
 			? [
 					element(
@@ -150,14 +164,14 @@ const renderSessionLink = function renderSessionLink(
 	]);
 };
 
-/** The banner's first-layer links and objection switches, in the rights box. */
+/** The banner's first-layer right links, objection switches and Close, in its links box. */
 const renderSessionRights = function renderSessionRights(
 	model: PromptModel,
 	session: PromptSession,
 	props: PromptProps
 ): HTMLElement {
 	const links = session.links.map((link) =>
-		renderSessionLink(model, session, link)
+		renderSessionLink(model, session, link, 'banner')
 	);
 	const switches = session.switches.map((control) =>
 		element(
@@ -170,6 +184,7 @@ const renderSessionRights = function renderSessionRights(
 				'data-inth-control': control.control,
 				'data-size': props.noStyle ? undefined : 'small',
 				'data-state': control.checked ? 'checked' : 'unchecked',
+				'data-testid': `consent-banner-objection-${control.control}`,
 				disabled: control.disabled ? '' : undefined,
 				role: 'switch',
 				type: 'button',
@@ -182,14 +197,17 @@ const renderSessionRights = function renderSessionRights(
 			]
 		)
 	);
+	const close = session.close
+		? [renderSessionLink(model, session, session.close, 'banner')]
+		: [];
 	return element(
 		'div',
 		{
 			class: model.classes.rights,
-			'data-testid': 'consent-banner-rights',
+			'data-testid': 'consent-banner-links',
 			style: model.styles.rights,
 		},
-		[...links, ...switches]
+		[...links, ...switches, ...close]
 	);
 };
 
@@ -204,13 +222,17 @@ const renderRequiredLinks = function renderRequiredLinks(
 	return element(
 		'nav',
 		{
+			[BANNER_OPEN_ATTRIBUTE]: session.banner ? '' : undefined,
 			[SESSION_BANNER_ATTRIBUTE]: 'true',
+			'aria-label': session.requiredLabel,
 			class: session.requiredClass || undefined,
 			'data-testid': 'consent-persistent-links',
 			dir: session.dir,
 			lang: model.language,
 		},
-		session.required.map((link) => renderSessionLink(model, session, link))
+		session.required.map((link) =>
+			renderSessionLink(model, session, link, 'required')
+		)
 	);
 };
 
@@ -220,7 +242,10 @@ const renderFooter = function renderFooter(
 ): HTMLElement {
 	const children: HTMLElement[] = [];
 	const { session } = model;
-	if (session && session.links.length + session.switches.length > 0) {
+	if (
+		session &&
+		(session.links.length + session.switches.length > 0 || session.close)
+	) {
 		children.push(renderSessionRights(model, session, props));
 	}
 	if (model.rights.length > 0) {
@@ -404,9 +429,10 @@ const buildBanner = function buildBanner(
 			[SURFACE_ROOT_ATTRIBUTE]: 'banner',
 			class: model.classes.root,
 			'data-blocking': model.blocking ? 'true' : undefined,
+			'data-container': model.session?.container,
 			'data-model': model.model,
 			'data-position': model.position,
-			'data-prompt': model.prompt,
+			'data-prompt': model.session?.prompt ?? model.prompt,
 			'data-testid': 'consent-banner-root',
 			'data-variant': model.variant,
 			dir: model.textDirection,

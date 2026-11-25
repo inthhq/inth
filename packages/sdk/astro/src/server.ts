@@ -517,7 +517,6 @@ export {
 	promptClassNames,
 	sessionPromptClassNames,
 } from './banner/class-names';
-export { resolveFirstPaintSurface } from './banner/first-paint-surface';
 export type { AstroFirstPaint } from './banner/first-paint-surface';
 export type {
 	ClassNameMap,
