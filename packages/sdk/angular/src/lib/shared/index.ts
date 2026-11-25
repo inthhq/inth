@@ -18,3 +18,15 @@ export { InlineLegalLinks } from './inline-legal-links';
 export type { LegalLinkSelection } from './inline-legal-links';
 export { PolicyActions } from './policy-actions';
 export type { PolicyActionContext } from './policy-actions';
+export {
+	CONSENT_SESSION,
+	ConsentSession,
+	provideConsentSession,
+	SESSION_LAYER,
+} from './consent-session';
+export type {
+	AngularConsentSession,
+	SessionLinks,
+	SessionRightEntry,
+} from './consent-session';
+export { SessionBinding } from './session-binding';

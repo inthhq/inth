@@ -9,6 +9,8 @@ import {
 	inject,
 	Injectable,
 	InjectionToken,
+	Injector,
+	isDevMode,
 	PendingTasks,
 	PLATFORM_ID,
 	signal,
@@ -74,6 +76,23 @@ import { isIABConfigured } from './iab-loader';
 import { INTH_OPTIONS, runtimeOptionsFor } from './options';
 import type { InthResolvedOptions, InthSharedOptions } from './options';
 import { SERVER_STATE_KEY, SERVER_STATE_GATE } from './server-state';
+
+/** The contract-2 session's legacy save. */
+interface LegacySessionSave {
+	saveLegacy: (type: SaveType) => Promise<void>;
+}
+
+/**
+ * `ConsentSession`, under `provideConsentSession()`. A token, read at call
+ * time, because the session injects this manager.
+ *
+ * @internal
+ */
+export const LEGACY_SESSION_SAVE = new InjectionToken<LegacySessionSave>(
+	'INTH_LEGACY_SESSION_SAVE'
+);
+
+let warnedSaveConsents = false;
 
 /**
  * Loads the consent engine's chunk. Provide another to test a failed load.
@@ -248,6 +267,7 @@ export class ConsentManager {
 	#unsubscribeKernel: () => void = noop;
 	readonly #consentListeners = new Set<(state: ConsentState) => void>();
 	#noBootPrefetch = false;
+	readonly #injector = inject(Injector);
 
 	/** The runtime this manager renders, owned or handed in. */
 	readonly runtime: ConsentRuntime;
@@ -635,6 +655,17 @@ export class ConsentManager {
 	 * stale.
 	 */
 	async saveConsents(type: SaveType): Promise<void> {
+		const session = this.#injector.get(LEGACY_SESSION_SAVE, null);
+		if (session) {
+			if (isDevMode() && !warnedSaveConsents) {
+				warnedSaveConsents = true;
+				console.warn(
+					'@inth/angular: ConsentManager.saveConsents is deprecated under a contract-2 session; use ConsentSession.press() or the inthControl directive.'
+				);
+			}
+			await session.saveLegacy(type);
+			return;
+		}
 		// The kernel this action started on, even if `enabled` swaps it.
 		const kernel = untracked(this.#kernel);
 		const { draft } = this;
