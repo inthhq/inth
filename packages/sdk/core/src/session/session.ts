@@ -58,6 +58,7 @@ import type {
 	V2CommandTarget,
 	V2Context,
 	V2InitOutput,
+	V2InitQuery,
 	V2State,
 	V2WireCommand,
 } from '@inth/sdk-schema/v2';
@@ -157,7 +158,7 @@ import {
 	signalApplications,
 	signalMemory,
 } from './signals/gpc';
-import type { V2Transport, FetchLike } from './transport';
+import type { V2Transport, V2View, FetchLike } from './transport';
 import {
 	ContractOneAnswer,
 	createV2Transport,
@@ -423,8 +424,13 @@ export interface ConsentSessionOptions {
 	formatWording?: WordingFormatter;
 	transport?: V2Transport;
 	fetch?: FetchLike;
-	/** Offline and testing modes: the policy to use (no backend, nothing sent). */
-	policy?: V2InitOutput;
+	/**
+	 * Offline and testing modes: the policy to use (no backend, nothing
+	 * sent). A function is asked again for each `/init` query, after
+	 * `setAge()` and `setLanguage()` too, and its view stops counting once its
+	 * context expires.
+	 */
+	policy?: V2InitOutput | ((query: V2InitQuery) => V2InitOutput);
 	property?: string | null;
 	subjectId?: string;
 	/** Hex part of the build's `code-registration:` digest. */
@@ -3002,9 +3008,19 @@ const exemptOnly = (policy: ClientPolicy, key: OperationKey): boolean =>
 		.filter((c) => c.operation === key)
 		.every((c) => c.requirement === 'exempt');
 
-/** The view is for another age cell than the site's current input: every gate is closed (§3.3). */
+/** An offline table's view past its validity (§3.10). */
+const tableExpired = (core: Core): boolean =>
+	core.transport === null &&
+	typeof core.options.policy === 'function' &&
+	core.context !== null &&
+	core.clock.nowMs() > Date.parse(core.context.expiresAt);
+
+/**
+ * The view is for another age cell than the site's current input, or is an
+ * offline table's past its validity: every gate is closed (§3.3, §3.10).
+ */
 const ageHeld = (core: Core): boolean =>
-	core.view !== null && !viewForCurrentAge(core);
+	core.view !== null && (!viewForCurrentAge(core) || tableExpired(core));
 
 const computeGates = function computeGates(
 	core: Core,
@@ -3053,6 +3069,13 @@ const scheduleDeadline = function scheduleDeadline(core: Core): void {
 				new Date(Date.parse(pending.at) + TWO_STEP_WINDOW_MS).toISOString()
 			);
 		}
+	}
+	if (
+		typeof core.options.policy === 'function' &&
+		core.context !== null &&
+		!tableExpired(core)
+	) {
+		candidates.push(core.context.expiresAt);
 	}
 	// A pending expansion stops counting when its captured token expires.
 	for (const act of openActs(core)) {
@@ -3196,7 +3219,7 @@ const initQuery = function initQuery(core: Core) {
 
 const applyInit = function applyInit(
 	core: Core,
-	init: V2InitOutput,
+	init: V2View,
 	anchor = true
 ): void {
 	if (anchor) {
@@ -3206,8 +3229,9 @@ const applyInit = function applyInit(
 	}
 	core.view = toPolicyView(init);
 	core.contract = 2;
+	// A view without a token sends its acts with `contextToken: null` and refreshes before an expansion.
 	core.context = init.context;
-	core.resolutionTokens = new Set([init.context.token]);
+	core.resolutionTokens = new Set(init.context ? [init.context.token] : []);
 	const { coverage } = core.view.policy;
 	if (coverage.status === 'fallback' || coverage.status === 'unknown') {
 		diagnostic(core, 'coverage-gap', coverage);
@@ -3226,15 +3250,20 @@ const runInit = async function runInit(core: Core): Promise<boolean> {
 	const age = JSON.stringify(core.age);
 	const { language } = core;
 	if (core.transport === null) {
-		if (core.options.policy === undefined) {
+		const { policy } = core.options;
+		if (policy === undefined) {
 			throw new TypeError('An offline session needs `policy`');
 		}
 		// The bundled policy is current only for the age cell it was resolved for (§3.3).
 		// Its serverTime is fixed, so only the first apply anchors the clock.
-		applyInit(core, core.options.policy, core.view === null);
+		applyInit(
+			core,
+			typeof policy === 'function' ? policy(query) : policy,
+			core.view === null
+		);
 		return true;
 	}
-	let init: V2InitOutput;
+	let init: V2View;
 	try {
 		init = await core.transport.init(query);
 	} catch (error) {

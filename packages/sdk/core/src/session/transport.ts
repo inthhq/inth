@@ -28,8 +28,16 @@ export { V2RequestError } from './v2-request-error';
 
 export const TEST_CONTEXT_HEADER = 'x-inth-test-context';
 
+/**
+ * An `/init` body, or a view a transport built locally before it holds a
+ * context token (manifest mode before its first write, §3.10).
+ */
+export type V2View = Omit<V2InitOutput, 'context'> & {
+	context: V2InitOutput['context'] | null;
+};
+
 export interface V2Transport {
-	init: (query: V2InitQuery) => Promise<V2InitOutput>;
+	init: (query: V2InitQuery) => Promise<V2View>;
 	state: (body: V2StateRequest) => Promise<V2State>;
 	commands: (batch: V2CommandBatch) => Promise<V2CommandsResponse>;
 }

@@ -66,7 +66,7 @@ const toAgeInput = function toAgeInput(
 };
 
 const vendorOf = function vendorOf(
-	init: V2InitOutput,
+	init: Omit<V2InitOutput, 'context'>,
 	key: OperationKey,
 	service: string | null
 ): string | null {
@@ -78,7 +78,7 @@ const vendorOf = function vendorOf(
 
 /** Decodes the `/init` v2 policy into the engine's resolved policy. */
 export const toClientPolicy = function toClientPolicy(
-	init: V2InitOutput
+	init: Omit<V2InitOutput, 'context'>
 ): ClientPolicy {
 	const wire = init.policy;
 	const activitiesByOperation = new Map<
@@ -149,7 +149,7 @@ export const toClientPolicy = function toClientPolicy(
 
 /** The whole `/init` v2 response as the session reads it. */
 export const toPolicyView = function toPolicyView(
-	init: V2InitOutput
+	init: Omit<V2InitOutput, 'context'>
 ): PolicyView {
 	return {
 		adapters: init.envelopeInputs.adapters,
