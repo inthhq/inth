@@ -60,6 +60,9 @@ importers:
 
   .:
     devDependencies:
+      '@rsdoctor/agent-cli':
+        specifier: 0.1.2
+        version: 0.1.2
       leadtype:
         specifier: 0.4.3
         version: 0.4.3(@modelcontextprotocol/sdk@1.29.0(supports-color@10.2.2)(zod@4.6.6))(ai@6.0.25(zod@4.6.6))(jiti@2.7.0)(react@19.3.0)(svelte@5.57.1)(typescript@7.0.2)(vue@3.5.43(typescript@7.0.2))
@@ -4467,6 +4470,9 @@ importers:
       jsdom:
         specifier: ^25.0.0
         version: 25.0.1(supports-color@10.2.2)
+      playwright:
+        specifier: 'catalog:'
+        version: 1.63.0
       react:
         specifier: ^19.0.0
         version: 19.2.7
@@ -5399,6 +5405,9 @@ importers:
       '@types/node':
         specifier: 25.5.0
         version: 25.5.0
+      '@vitest/browser-playwright':
+        specifier: 'catalog:'
+        version: 5.1.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@25.5.0)(@volar/typescript@2.4.28(typescript@7.0.2))(@vue/language-core@3.3.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@10.2.2))(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.0)(typescript@7.0.2)(vue-tsc@3.3.6(typescript@7.0.2))(yaml@2.9.0))(msw@2.15.0(@types/node@25.5.0)(typescript@7.0.2))(playwright@1.63.0)(vitest@5.1.1)
       '@vitest/coverage-istanbul':
         specifier: 'catalog:'
         version: 5.1.1(vitest@5.1.1)
@@ -14049,6 +14058,11 @@ packages:
     peerDependenciesMeta:
       '@rsbuild/core':
         optional: true
+
+  '@rsdoctor/agent-cli@0.1.2':
+    resolution: {integrity: sha512-xjFWWtQodShNTdLCo13LoeYtnJ5nhTQ9mb7fkggrNGuY7HkAy4xFsHKqq3lHydTMvpX9+nR6g2uer+S105K0fw==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    hasBin: true
 
   '@rsdoctor/client@1.5.17':
     resolution: {integrity: sha512-3EqJtkfBfKd4hcr2+KxvwqpTyTxm11Ti//c/0BGvcr+RnH+U7XVkrpxVZNvTPDA9RTSIqMNJCUh4/89KRSZPQQ==}
@@ -39238,6 +39252,8 @@ snapshots:
       '@rsbuild/core': 1.7.5
     transitivePeerDependencies:
       - webpack-hot-middleware
+
+  '@rsdoctor/agent-cli@0.1.2': {}
 
   '@rsdoctor/client@1.5.17': {}
 

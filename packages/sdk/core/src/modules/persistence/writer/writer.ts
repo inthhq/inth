@@ -1,3 +1,7 @@
+import type {
+	ConsentSnapshot,
+	HydrationRecords,
+} from '../../../consent-kernel.model';
 /**
  * Persistence's write half: storing records after kernel events and
  * reconciling with other runtimes. Loaded on demand by `../index.ts`, which
@@ -10,7 +14,7 @@
  * chunks of their own.
  *
  * The ordering rules (per-category merge, ties, subjects, the clear epoch)
- * are in `reconcile.ts`; the write-before-send timing in `schedule.ts`.
+ * are in `writer-reconcile.model.ts`; the write-before-send timing in `create-write-scheduler.ts`.
  *
  * @internal
  */
@@ -19,33 +23,37 @@ import type {
 	ConsentSubject,
 	ExplicitChoice,
 } from '../../../consent-record/types';
-import type { ConsentSnapshot, HydrationRecords } from '../../../types';
-import type { StoredRecords } from '../hydrate';
-import type { StoredIabMetadata } from '../record-codec';
+import type { StoredRecords } from '../persistence-hydrate.store';
+import type { StoredIabMetadata } from '../record-codec.model';
+import { createWriteScheduler } from './create-write-scheduler';
 import {
-	choiceToWrite,
-	fingerprintStoredRecords,
-	mayWriteNotice,
-	mayWriteVendorChoice,
-	sameRecord,
-	selectReconciledRecords,
-	subjectAfterClear,
-	subjectToWrite,
-} from './reconcile';
-import type { StorageFingerprints, StoredRecordKind } from './reconcile';
-import { createWriteScheduler } from './schedule';
-import { createRecordStore } from './store';
+	writeChoiceToStorage,
+	writeNoticeToStorage,
+	writeOptOutToStorage,
+	writeVendorChoiceToStorage,
+} from './persistence-write.store';
 import type {
 	PersistenceContext,
 	PersistenceTools,
 	PersistenceWriter,
 	WriteKind,
-} from './types';
+} from './persistence-writer.model';
+import { createRecordStore } from './persistence-writer.store';
 import {
-	writeChoiceToStorage,
-	writeNoticeToStorage,
-	writeVendorChoiceToStorage,
-} from './write';
+	choiceToWrite,
+	fingerprintStoredRecords,
+	mayWriteNotice,
+	mayWriteOptOut,
+	mayWriteVendorChoice,
+	sameRecord,
+	selectReconciledRecords,
+	subjectAfterClear,
+	subjectToWrite,
+} from './writer-reconcile.model';
+import type {
+	StorageFingerprints,
+	StoredRecordKind,
+} from './writer-reconcile.model';
 
 /**
  * Create the write half of one persistence handle. It writes nothing until
@@ -355,15 +363,61 @@ export const createPersistenceWriter = function createPersistenceWriter(
 		);
 		markWritten('vendors', sameRecord(subject, snapshot.subject));
 	});
+	const optOutWrites = createWriteScheduler(() => {
+		const subjectOnly = !state.optOutRecorded;
+		const synced = state.optOutSynced === true;
+		state.optOutRecorded = false;
+		state.optOutSynced = false;
+		const snapshot = kernel.getSnapshot();
+		const at = now();
+		const read = tools.read(storageConfig, at);
+		const clearMissed = read.epoch > memoryEpoch;
+		const ours = tools.optOutSince(snapshot.optOut, read.epoch);
+		if (
+			(snapshot.optOut && !ours) ||
+			(subjectOnly && clearMissed) ||
+			!mayWriteOptOut(
+				ours,
+				read.records.optOut ?? null,
+				subjectOnly,
+				changedSinceSeen('optOut', read),
+				synced
+			)
+		) {
+			return;
+		}
+		const subject = writtenSubject(
+			snapshot,
+			read.optOutSubject,
+			subjectOnly,
+			read
+		);
+		const wrote = writeOptOutToStorage(
+			store,
+			{ ...snapshot, subject },
+			storageConfig,
+			at,
+			kernel.isOptOutGpcReported(),
+			kernel.getOptOutReceiptData()
+		);
+		if (!wrote) {
+			state.optOutRecorded ||= !subjectOnly;
+			state.optOutSynced ||= synced;
+			return 'retry';
+		}
+		markWritten('optOut', sameRecord(subject, snapshot.subject));
+	});
 	const writes = {
 		choice: choiceWrites,
 		notice: noticeWrites,
+		optOut: optOutWrites,
 		vendors: vendorWrites,
 	} satisfies Record<WriteKind, unknown>;
 
 	const flush = function flush(): void {
 		choiceWrites.flush();
 		noticeWrites.flush();
+		optOutWrites.flush();
 		vendorWrites.flush();
 	};
 
@@ -462,7 +516,9 @@ export const createPersistenceWriter = function createPersistenceWriter(
 
 	// Coalesces bursts of triggers (one save writes several keys) into one
 	// read in a later macrotask.
-	const scheduledReconcile = createWriteScheduler(reconcile);
+	const scheduledReconcile = createWriteScheduler(() => {
+		reconcile();
+	});
 
 	return {
 		adopt(read, iab) {
@@ -481,6 +537,7 @@ export const createPersistenceWriter = function createPersistenceWriter(
 			// anything recorded since is after the clear.
 			choiceWrites.cancel();
 			noticeWrites.cancel();
+			optOutWrites.cancel();
 			vendorWrites.cancel();
 			unadopted.clear();
 			ownDecisions.clear();

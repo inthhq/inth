@@ -16,22 +16,25 @@ export {
 	V1_REQUEST_ID_HEADER,
 	V1_UUID_PATTERN,
 	V1_UUID_V7_PATTERN,
-} from './constants';
+} from './v1-constants.model';
 
 export {
+	type V1EffectiveOptOut,
 	type V1ErrorBody,
 	type V1ValidationDetails,
 	v1CanonicalSubjectIdSchema,
+	v1EffectiveOptOutSchema,
 	v1EpochMillisecondsSchema,
 	v1ErrorBodySchema,
 	v1ExternalIdSchema,
 	v1IdempotencyKeySchema,
 	v1IdentityProviderSchema,
 	v1IdentityTokenSchema,
+	v1OptOutRightsSchema,
 	v1PropertySchema,
 	v1SubjectIdSchema,
 	v1ValidationDetailsSchema,
-} from './common';
+} from './v1-common.model';
 
 export {
 	type V1AnswerCategory,
@@ -40,6 +43,10 @@ export {
 	type V1ConsentInitQuery,
 	type V1ConsentManifest,
 	type V1ConsentManifestQuery,
+	type V1ConsentOptOutInput,
+	type V1ConsentOptOutLiftInput,
+	type V1ConsentOptOutLiftOutput,
+	type V1ConsentOptOutOutput,
 	type V1ConsentRecordInput,
 	type V1ConsentRecordLink,
 	type V1ConsentRecordOutput,
@@ -51,13 +58,17 @@ export {
 	v1ConsentInitOutputSchema,
 	v1ConsentInitQuerySchema,
 	v1ConsentManifestQuerySchema,
+	v1ConsentOptOutInputSchema,
+	v1ConsentOptOutLiftInputSchema,
+	v1ConsentOptOutLiftOutputSchema,
+	v1ConsentOptOutOutputSchema,
 	v1ConsentRecordInputSchema,
 	v1ConsentRecordLinkSchema,
 	v1ConsentRecordOutputSchema,
 	v1ConsentRecordQuerySchema,
 	v1ConsentSessionJourneySchema,
 	v1ConsentSessionReportSchema,
-} from './consent';
+} from './v1-consent.model';
 
 export {
 	type V1Document,
@@ -87,7 +98,7 @@ export {
 	v1DocumentSchema,
 	v1DocumentTypeSchema,
 	v1RecordedAcceptanceSchema,
-} from './documents';
+} from './v1-documents.model';
 
 export {
 	type V1SubjectIdentityTokenInput,
@@ -100,4 +111,4 @@ export {
 	v1SubjectLinkInputSchema,
 	v1SubjectLinkOutputSchema,
 	v1SubjectLinkParamsSchema,
-} from './subjects';
+} from './v1-subjects.model';

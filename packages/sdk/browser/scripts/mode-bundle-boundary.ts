@@ -14,32 +14,90 @@ const COMMON_EXCLUSIONS = [
 const TESTING_ONLY = [
 	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/(?:transports\/(?:offline|testing)|testing)\.[jt]s(?:$|[?|])/u,
 	/\/(?:packages\/(?:sdk\/)?browser|@inth\/sdk-browser)\/(?:src|dist)\/(?:policy-rules|testing-global)\.[jt]s(?:$|[?|])/u,
-	/\/(?:packages\/(?:sdk\/)?schema|@inth\/sdk-schema)\/(?:src|dist)\/shared\/policy-rule-presets\.[jt]s(?:$|[?|])/u,
+	/\/(?:packages\/(?:sdk\/)?schema|@inth\/sdk-schema)\/(?:src|dist)\/shared\/policy\/policy-rule-presets\.[jt]s(?:$|[?|])/u,
 ];
 const HOSTED_EXCLUSIONS = [
 	...COMMON_EXCLUSIONS,
 	...TESTING_ONLY,
 	/\/(?:packages\/(?:sdk\/)?browser|@inth\/sdk-browser)\/(?:src|dist)\/policy-rules\.[jt]s(?:$|[?|])/u,
-	/\/(?:packages\/(?:sdk\/)?schema|@inth\/sdk-schema)\/(?:src|dist)\/shared\/(?:policy-rule-presets|policy-resolution|policy-rule|policy-rule-fingerprint)\.[jt]s(?:$|[?|])/u,
+	/\/(?:packages\/(?:sdk\/)?schema|@inth\/sdk-schema)\/(?:src|dist)\/shared\/policy\/(?:policy-rule-presets|policy-resolution\.model|policy-rule\.model|policy-rule-fingerprint\.model)\.[jt]s(?:$|[?|])/u,
 ];
 const TESTING_EXCLUSIONS = [
 	...COMMON_EXCLUSIONS,
 	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/transports\/(?:hosted[^/]*|mode)\.[jt]s(?:$|[?|])/u,
 ];
+const BROWSER = '(?:packages/(?:sdk/)?browser|@inth/sdk-browser)/(?:src|dist)';
+
+/** `@inth/sdk-ui`'s sheets for the prompt's containers, its options and the dialog. */
+const SURFACE_SHEETS =
+	/\/(?:packages\/(?:sdk\/)?ui|@inth\/sdk-ui)\/(?:src|dist)\/styles\/sheets\/(?:surface|card|banner|drawer|expand|dialog)\.js(?:$|[?|])/u;
+
 /**
- * The files the init script runs before the engine: hosted, and without
- * the experiment controller. `libs/experiment.ts` holds its `import()`,
- * which a one-file script build keeps even when nothing calls it.
+ * The consent UI the engine loads from `inth.choices.js`: the prompt in
+ * each container, its options, the dialog, the opt-in confirmation, their
+ * class names and stylesheets. The engine keeps the banner and dialog
+ * hosts, the loader and the functions it shares with the file
+ * (`ui/prompt/prompt.ts`, `ui/dialog/index.ts`, `ui/parts/load-script.ts`,
+ * `ui/parts/engine.ts`, `ui/parts/receipt-focus.ts`).
+ */
+const UI_PARTS = [
+	new RegExp(
+		`/${BROWSER}/ui/(?:prompt/(?!prompt\\.)|dialog/(?!index\\.)|parts/(?!(?:load-script|engine|receipt-focus)\\.[jt]s(?:$|[?|]))|opt-in-confirmation\\.)`,
+		'u'
+	),
+	new RegExp(`/${BROWSER}/generated/ui/`, 'u'),
+	SURFACE_SHEETS,
+];
+/**
+ * What `inth.choices.js` must take from the engine rather than carry: every
+ * module that keeps per-kernel or per-page state the engine's surfaces
+ * also read (the surface session, the confirmations and their reload
+ * hooks, the action rules, the receipt focus, the vendor registry, the
+ * kernel and its modules). A second copy would keep its own state.
+ */
+const CHOICES_EXCLUSIONS = [
+	...HOSTED_EXCLUSIONS,
+	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/(?:surface-session\/session|surface-actions\/(?:rules|opt-in|opt-out|opt-out-reload(?:\.store)?|plain-scripts)|events|libs\/vendors)\.[jt]s(?:$|[?|])/u,
+	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/(?:modules\/(?:iab-controls|revocation-reload|vendor-allowed|persistence\/mount|script-loader\/(?:mount|diagnostics)|network-blocker\/hold)|libs\/(?:manifest-cache-runtime(?:\.api)?|script-loader\/debug))\.[jt]s(?:$|[?|])/u,
+	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/(?:kernel|transports|runtime)\//u,
+	new RegExp(
+		`/${BROWSER}/ui/(?:parts/(?:receipt-focus|engine)|opt-out-confirmation-state)\\.[jt]s(?:$|[?|])`,
+		'u'
+	),
+];
+/**
+ * The files the init script runs before the engine: hosted, without the
+ * experiment controller, and without any UI, which only the engine
+ * renders. `libs/experiment.ts` holds its `import()`, which a one-file
+ * script build keeps even when nothing calls it.
  */
 const INIT_EXCLUSIONS = [
 	...HOSTED_EXCLUSIONS,
 	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/libs\/experiment(?:-assignment|-engine)?\.[jt]s(?:$|[?|])/u,
+	new RegExp(`/${BROWSER}/(?:ui|generated|iab)/`, 'u'),
+	/\/(?:packages\/(?:sdk\/)?ui|@inth\/sdk-ui)\/(?:src|dist)\/styles\//u,
 ];
 
-type BoundaryMode = 'hosted' | 'init' | 'production' | 'testing';
+/**
+ * What `inth.choices.js` itself must not carry: the dialog and the opt-in
+ * confirmation, which are its chunk `inth.choices-dialog.js`, so a visitor
+ * who only answers the banner never downloads them.
+ */
+const DIALOG_PARTS = [
+	new RegExp(
+		`/${BROWSER}/(?:ui/(?:dialog/dialog|opt-in-confirmation|parts/create-rights-receipt)|entries/cdn-choices-dialog)\\.[jt]s(?:$|[?|])`,
+		'u'
+	),
+];
+
+/** The one chunk `inth.choices.js` may load on demand. */
+export const CHOICES_DIALOG_CHUNK = 'inth.choices-dialog';
+
+type BoundaryMode = 'choices' | 'hosted' | 'init' | 'production' | 'testing';
 
 const EXCLUSIONS: Record<BoundaryMode, RegExp[]> = {
-	hosted: HOSTED_EXCLUSIONS,
+	choices: CHOICES_EXCLUSIONS,
+	hosted: [...HOSTED_EXCLUSIONS, ...UI_PARTS],
 	init: INIT_EXCLUSIONS,
 	production: TESTING_ONLY,
 	testing: TESTING_EXCLUSIONS,
@@ -47,9 +105,9 @@ const EXCLUSIONS: Record<BoundaryMode, RegExp[]> = {
 
 const assertModules = function assertModules(
 	mode: BoundaryMode,
-	modules: readonly BundledModule[]
+	modules: readonly BundledModule[],
+	exclusions: readonly RegExp[] = EXCLUSIONS[mode]
 ): void {
-	const exclusions = EXCLUSIONS[mode];
 	for (const module of modules) {
 		const id = (module.nameForCondition ?? module.identifier ?? '').replaceAll(
 			'\\',
@@ -61,7 +119,7 @@ const assertModules = function assertModules(
 			);
 		}
 		if (module.modules) {
-			assertModules(mode, module.modules);
+			assertModules(mode, module.modules, exclusions);
 		}
 	}
 };
@@ -96,7 +154,23 @@ export const modeBundleBoundary = (
 				orphanModules: true,
 			});
 			for (const chunk of output.chunks ?? []) {
-				assertModules(mode, chunk.modules ?? []);
+				const initial = chunk.initial !== false;
+				if (mode === 'choices' && !initial) {
+					// The chunk's URL is set at run time for the one chunk
+					// (`src/entries/cdn-choices.ts`): a second would load from it.
+					if (!chunk.names?.includes(CHOICES_DIALOG_CHUNK)) {
+						throw new Error(
+							`Unexpected chunk in choices browser bundle: ${chunk.names?.join(', ') || String(chunk.id)}. inth.choices.js loads only ${CHOICES_DIALOG_CHUNK}.js on demand.`
+						);
+					}
+				}
+				assertModules(
+					mode,
+					chunk.modules ?? [],
+					mode === 'choices' && initial
+						? [...EXCLUSIONS.choices, ...DIALOG_PARTS]
+						: EXCLUSIONS[mode]
+				);
 			}
 		});
 	},

@@ -138,10 +138,12 @@ export const STORY_LOAD_TIMEOUT_MS = 30_000;
 
 /**
  * Time budget per story a test opens: navigation to network idle, fonts,
- * the settle wait and the capture. One visit takes about 1 s on a
- * developer machine; the budget leaves room for slower CI runners.
+ * the settle wait and the capture. A DOM capture takes about 1 s on a
+ * developer machine and a full-page screenshot about 3.5 s, since
+ * Playwright waits for two matching frames; the budget leaves room for
+ * slower CI runners.
  */
-export const STORY_VISIT_BUDGET_MS = 3000;
+export const STORY_VISIT_BUDGET_MS = 5000;
 
 /**
  * The timeout for a test that opens every story of `pairs` once per
@@ -160,4 +162,32 @@ export const storyVisitTimeout = function storyVisitTimeout(
 		0
 	);
 	return Math.max(floorMs, visits * STORY_VISIT_BUDGET_MS);
+};
+
+/**
+ * The required stories each adapter in `adapters` does not ship.
+ *
+ * Read from every story an index lists, not from the compared pairs: a pair
+ * needs two frameworks, so a run of React against an adapter that never
+ * ships a story (Astro has no Consent Widget or Consent Gate component)
+ * would drop the pair and report React as the one missing it.
+ *
+ * @param entriesByFramework - Each enabled framework's index.
+ * @param required - Story keys every listed adapter must ship.
+ * @param adapters - The enabled frameworks held to `required`.
+ * @returns `key: framework, …` for each required story an adapter lacks.
+ */
+export const missingRequiredStories = function missingRequiredStories(
+	entriesByFramework: Readonly<Record<string, readonly StoryEntry[]>>,
+	required: readonly string[],
+	adapters: readonly string[]
+): string[] {
+	const shipped = new Map(
+		pairStories(entriesByFramework).map((pair) => [pair.key, pair.entries])
+	);
+	return required.flatMap((key) => {
+		const entries = shipped.get(key) ?? {};
+		const missing = adapters.filter((framework) => !entries[framework]);
+		return missing.length > 0 ? [`${key}: ${missing.join(', ')}`] : [];
+	});
 };

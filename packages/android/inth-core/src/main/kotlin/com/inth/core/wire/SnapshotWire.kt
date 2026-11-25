@@ -4,9 +4,12 @@ import com.inth.core.model.ConsentLocation
 import com.inth.core.model.ConsentSnapshot
 import com.inth.core.model.ConsentSubject
 import com.inth.core.model.ExplicitChoice
+import com.inth.core.model.OptOutRecord
+import com.inth.core.model.OptOutRight
 import com.inth.core.model.PromptPurpose
 import com.inth.core.model.PromptRequirement
 import com.inth.core.store.InthJson
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -47,6 +50,7 @@ object SnapshotWire {
 	private const val LOCATION = "location"
 	private const val PROMPT_REQUIREMENT = "promptRequirement"
 	private const val EXPLICIT_CHOICE = "explicitChoice"
+	private const val OPT_OUT = "optOut"
 	private const val RESOLUTION = "resolution"
 
 	// subject
@@ -76,8 +80,14 @@ object SnapshotWire {
 	private const val BASIS_CHOICE_V1 = "choice-v1"
 	private const val BASIS_LEGACY_V2 = "legacy-v2"
 
+	// optOut
+	private const val RIGHTS = "rights"
+	private const val METHOD = "method"
+	private const val RECORDED_AT = "recordedAt"
+	private const val HELD_BY = "heldBy"
+
 	/**
-	 * The key names the kernel uses inside each of the four objects.
+	 * The key names the kernel uses inside each kernel-owned object.
 	 *
 	 * The writer spells these with the private constants above; they are public so a
 	 * reader on either side of the bridge can assert against one list rather than carry
@@ -88,6 +98,7 @@ object SnapshotWire {
 		LOCATION to setOf(COUNTRY_CODE, REGION_CODE),
 		PROMPT_REQUIREMENT to setOf(KIND, REASON),
 		EXPLICIT_CHOICE to setOf(VERSION, CATEGORIES),
+		OPT_OUT to setOf(RIGHTS, METHOD, RECORDED_AT, HELD_BY),
 	)
 
 	/**
@@ -125,21 +136,35 @@ object SnapshotWire {
 		wire[LOCATION] = locationOf(snapshot.location)
 		wire[PROMPT_REQUIREMENT] = promptOf(snapshot.promptRequirement)
 		wire[EXPLICIT_CHOICE] = choiceOf(snapshot.explicitChoice)
+		wire[OPT_OUT] = optOutOf(snapshot.optOut)
 		encoded[RESOLUTION]?.let { wire[RESOLUTION] = resolutionOf(it) }
 		return JsonObject(wire)
 	}
 
 	/**
-	 * The resolution with `reason` only where the kernel writes one.
+	 * The resolution with `reason`, `surface` and `layout` only where they have a value, and a
+	 * surface with only the fields its policy set.
 	 *
 	 * `@inth/sdk-core` puts `reason` on a failed resolution and on no other, and Swift encodes an
-	 * absent reason as no key. The model serialises it as an explicit `null`, which the
-	 * bridge schema in `packages/native-protocol/bridge/payloads.json` does not allow.
+	 * absent reason, surface, layout or surface field as no key, as the policy wire does. The
+	 * model serialises each as an explicit `null`, which the bridge schema in
+	 * `packages/native-protocol/bridge/payloads.json` does not allow.
 	 */
 	private fun resolutionOf(encoded: JsonElement): JsonElement {
 		val resolution = encoded as? JsonObject ?: return encoded
-		return if (resolution[REASON] is JsonNull) JsonObject(resolution - REASON) else resolution
+		return JsonObject(
+			resolution
+				.filterNot { (key, value) -> key in OPTIONAL_RESOLUTION_KEYS && value is JsonNull }
+				.mapValues { (key, value) ->
+					if (key == SURFACE && value is JsonObject) JsonObject(value.filterValues { it !is JsonNull }) else value
+				}
+		)
 	}
+
+	private const val SURFACE = "surface"
+
+	/** Resolution keys the bridge carries only when they have a value. */
+	private val OPTIONAL_RESOLUTION_KEYS = setOf(REASON, SURFACE, "layout")
 
 	/**
 	 * [toJsonElement] as the string a synchronous module method returns.
@@ -251,6 +276,22 @@ object SnapshotWire {
 		} else {
 			put(KIND, JsonPrimitive(BASIS_CHOICE_V1))
 			put(FINGERPRINT, JsonPrimitive(fingerprint))
+		}
+	}
+
+	/**
+	 * Durable opt-out record in the kernel's key names and canonical right order.
+	 */
+	private fun optOutOf(optOut: OptOutRecord?): JsonElement {
+		if (optOut == null) {
+			return JsonNull
+		}
+		val canonicalRights = OptOutRight.entries.filter { it in optOut.rights }
+		return buildJsonObject {
+			put(RIGHTS, JsonArray(canonicalRights.map { JsonPrimitive(it.wireName) }))
+			put(METHOD, JsonPrimitive(optOut.method.wireName))
+			put(RECORDED_AT, JsonPrimitive(optOut.recordedAt))
+			put(HELD_BY, JsonPrimitive(optOut.heldBy.wireName))
 		}
 	}
 

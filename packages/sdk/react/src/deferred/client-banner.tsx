@@ -14,13 +14,11 @@
  * render. While hydrating a banner the server rendered, it waits for its
  * code, so React keeps the server's markup.
  *
- * Compound parts (`ConsentBanner.Root`, ...) load the same code at first
- * render.
- *
  * @packageDocumentation
  * @internal
  */
 
+import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import type { ComponentType, ReactNode } from 'react';
 import {
 	createElement,
@@ -31,12 +29,14 @@ import {
 } from 'react';
 
 import type * as BannerModuleNamespace from '../components/prompt/index';
-import type { ConsentBannerCompoundComponent } from '../components/prompt/index';
+import type { ConsentBannerProps } from '../components/prompt/index';
 import { KernelContext } from '../context';
 import { useIsHydrated } from '../hooks/use-is-hydrated';
-import { useServerSnapshot } from '../kernel-selector';
-import { DeferredSessionContext, read, recordOnce } from './session';
-import { addSurfaceWarmer } from './surface-warmers';
+import { useServerSnapshot } from '../use-server-snapshot';
+import { DeferredSessionContext } from './deferred-session-context';
+import { read } from './read';
+import { recordOnce } from './recorded-promise.model';
+import { addSurfaceWarmer } from './surface-warmers.model';
 
 type BannerModule = typeof BannerModuleNamespace;
 
@@ -58,13 +58,22 @@ const listeners = new Set<() => void>();
 
 /**
  * Starts loading the banner's code once per page, retrying a failed import
- * as `recordOnce` does.
+ * as `recordOnce` does. Each try calls `bannerChunk.load` again
+ * (`importChunk`).
  *
  * @returns The module, recorded for `read`.
  * @internal
  */
 export const loadClientBanner = recordOnce(async (): Promise<BannerModule> => {
-	const module = await bannerChunk.load();
+	const module = await importChunk(bannerChunk.load, (chunk) =>
+		typeof chunk.ConsentBanner === 'function' &&
+		typeof chunk.preloadServerContainer === 'function'
+			? chunk
+			: undefined
+	);
+	// The container the server rendered loads with it, so hydration keeps
+	// the server's markup without waiting on a second chunk.
+	await module.preloadServerContainer();
 	loaded = module;
 	for (const listener of listeners) {
 		listener();
@@ -145,46 +154,16 @@ const Gate = ({ eager, pick, props }: GateProps): ReactNode => {
 	return null;
 };
 
-const PARTS = [
-	'Root',
-	'Card',
-	'Header',
-	'Title',
-	'Description',
-	'PolicyActions',
-	'Footer',
-	'FooterSubGroup',
-	'RejectButton',
-	'CustomizeButton',
-	'AcceptButton',
-	'DismissButton',
-	'Rights',
-	'RightLink',
-	'Overlay',
-] as const;
-
 const pickBanner = (module: BannerModule): AnyComponent => module.ConsentBanner;
 
 const ClientConsentBanner = (props: Record<string, unknown>): ReactNode =>
 	createElement(Gate, { eager: false, pick: pickBanner, props });
 
-for (const name of PARTS) {
-	const pickPart = (module: BannerModule): AnyComponent =>
-		module.ConsentBanner[name] as AnyComponent;
-	const Part = (props: Record<string, unknown>): ReactNode =>
-		createElement(Gate, { eager: true, pick: pickPart, props });
-	Object.defineProperty(ClientConsentBanner, name, {
-		configurable: true,
-		enumerable: true,
-		value: Part,
-	});
-}
-
 /**
  * The stock consent banner. See `ConsentBanner` in
- * `components/prompt/index.ts` for its props and parts.
+ * `components/prompt/prompt.tsx` for its props.
  *
  * @internal
  */
 export const ConsentBanner =
-	ClientConsentBanner as unknown as ConsentBannerCompoundComponent;
+	ClientConsentBanner as unknown as ComponentType<ConsentBannerProps>;

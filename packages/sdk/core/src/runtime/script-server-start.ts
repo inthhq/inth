@@ -15,6 +15,7 @@
  */
 import { writePolicyResolutionWire } from '@inth/sdk-schema/types';
 
+import type { ConsentSnapshot } from '../consent-kernel.model';
 import {
 	ENDED_RENDERS_KEY,
 	LOADER_RAN_KEY,
@@ -24,9 +25,10 @@ import {
 	SERVER_START_FAILED_EVENT,
 	STARTED_KEY,
 } from '../libs/page-globals';
-import type { Script } from '../libs/script-loader/types';
+import type { Script } from '../libs/script-loader/script.model';
 import { storageFor } from '../libs/storage-for';
 import {
+	OPT_OUT_CONFIRMATION_STORAGE_KEY,
 	resolveStorageKeys,
 	STORED_NAMES_CHECK,
 	storageKeyFamilies,
@@ -40,20 +42,22 @@ import {
 import {
 	CATEGORY_CODES,
 	SUBJECT_CODES,
-} from '../modules/persistence/writer/encode';
-import { isCallbackOnly } from '../modules/script-loader/callback-only';
-import { readScriptRegistry } from '../modules/script-loader/registry';
-import { createRegistryVerifier } from '../modules/script-loader/signature';
-import { createScriptSourceResolver } from '../modules/script-loader/sources';
+} from '../modules/persistence/writer/record-encode.model';
+import { isCallbackOnly } from '../modules/script-loader/is-callback-only';
+import { readScriptRegistry } from '../modules/script-loader/script-registry.model';
+import { createRegistryVerifier } from '../modules/script-loader/script-signature.model';
+import { createScriptSourceResolver } from '../modules/script-loader/script-sources.model';
 import {
 	portableDeclaration,
 	rootNeedsEngine,
 	scriptsNeedEngine,
 } from '../surface-actions/plain-scripts';
-import type { ConsentSnapshot } from '../types';
-import { createRuntimeKernel } from './runtime-kernel';
+import type {
+	ConsentRuntimeOptions,
+	RuntimePrefetch,
+} from './consent-runtime.model';
+import { createRuntimeKernel } from './create-runtime-kernel';
 import { scriptRegistrySignatures } from './script-registry';
-import type { ConsentRuntimeOptions, RuntimePrefetch } from './types';
 
 type ServerScriptOptions = ConsentRuntimeOptions & {
 	prefetch?: RuntimePrefetch;
@@ -193,6 +197,7 @@ const AFTER_FIRST_PAINT =
 const seedOf = function seedOf(snapshot: ConsentSnapshot): {
 	categories: Record<string, [boolean, number]>;
 	earliest: number | null;
+	optOutAt: number;
 	vendorsAt: number;
 	vendorsDenied: readonly string[];
 } {
@@ -206,6 +211,10 @@ const seedOf = function seedOf(snapshot: ConsentSnapshot): {
 			times.push(decision.confirmedAt);
 		}
 	}
+	const optOutAt = snapshot.optOut?.recordedAt ?? -1;
+	if (snapshot.optOut) {
+		times.push(optOutAt);
+	}
 	const vendorsAt = snapshot.vendorChoice?.confirmedAt ?? -1;
 	if (snapshot.vendorChoice) {
 		times.push(vendorsAt);
@@ -213,6 +222,7 @@ const seedOf = function seedOf(snapshot: ConsentSnapshot): {
 	return {
 		categories,
 		earliest: times.length > 0 ? Math.min(...times) : null,
+		optOutAt,
 		vendorsAt,
 		vendorsDenied: snapshot.vendorChoice?.denied ?? [],
 	};
@@ -294,7 +304,7 @@ const newerStoredDecision = function newerStoredDecision(
 	// it when it denies a vendor the server's list (`Y`) allows: the client
 	// adds those denials to the cookie's (`readStoredVendorChoice`). `D` is
 	// the time the server's decisions can next change.
-	return `var D=${inlineJSON(snapshot.nextDeadline)},S=${inlineJSON(seed.categories)},V=${seed.vendorsAt},Y=${inlineJSON(seed.vendorsDenied)},M=${inlineJSON(seed.earliest)},N=${inlineJSON(names)},F=${inlineJSON(fields)},K=${inlineJSON({ consent: keys.consent, epochs: storageKeyFamilies(keys).map((family) => family.epoch), legacy: keys.legacy.map((family) => family.consent), legacyVendors: keys.legacy.map((family) => family.vendors), vendors: keys.vendors })},H=${STORED_NAMES_CHECK},z=function(){${gpcCheck}if(D!==null&&!(Date.now()<D))return true;var c=function(n){try{for(var a=document.cookie.split(/;\\s*/),j=0;j<a.length;j++){var m=a[j].indexOf('=');if(a[j].slice(0,m)===n){var v=a[j].slice(m+1);if(v.indexOf('v=')&&v.indexOf('%')>=0)try{v=decodeURIComponent(v)}catch(x){}return v}}}catch(x){}return null},l=function(n){try{return localStorage.getItem(n)}catch(x){return null}},d=function(n,v,t){var s=S[n],o=!s||!(t<=s[1]);return v!==true?o||t===s[1]&&s[0]:${anyNewer}&&o},e=function(t){return M!==null&&!(+t<M)},o=function(v,f){try{v=JSON.parse(v)}catch(x){return true}return!v||typeof v!=='object'||f(v)},p=function(v,h,f){if(v===null||v==='')return false;v=v.split('&');if(v[0]!==h)return true;for(var u=[],j=1;j<v.length;j++){var m=v[j].indexOf('='),k=v[j].slice(0,m);if(m<1||u.indexOf(k)>=0||f(k,v[j].slice(m+1)))return true;u.push(k)}return false},r=function(v,f){return v!==null&&v!==''&&o(v,f)},x=function(v){try{return!decodeURIComponent(v)}catch(y){return true}},A=c(K.consent)===null&&l(K.consent)===null&&K.legacy.length?K.legacy[0]:K.consent,L=A!==K.consent,a=c(A),b=l(A),B=0,I=-1,T,g;if(p(a,'v=3',function(k,v){if(k==='e')return e(v);if(k==='b'){B=v.split('|').length;return!/^(c[^|]+|l[^|]*)(\\|(c[^|]+|l[^|]*))*$/.test(v)||x(v)}if(N.hasOwnProperty(k)){if(!/^[01]\\.\\d+\\.\\d+$/.test(v))return true;v=v.split('.');if(+v[2]>I)I=+v[2];return!(+v[1]<=Date.now())||d(N[k],v[0]==='1',+v[1])}return F.c.indexOf(k)<0||x(v)})||I>=B||r(b,function(v){if(v.version!==3||v.epoch&&e(v.epoch))return true;for(g in v.categories||{})if(v.categories[g]&&d(g,v.categories[g].value,+v.categories[g].confirmedAt))return true})||!(a&&M!==null)&&H(K.legacy))return true;if((A=c(K.vendors)===null&&l(K.vendors)===null&&K.legacyVendors.length?K.legacyVendors[0]:K.vendors,a=c(A),L=L||A!==K.vendors&&(a!==null||l(A)!==null),T=0,p(a,'v=1',function(k,v){if(k==='t'){T=1;return!/^\\d+$/.test(v)||!(+v<=V)||!(+v<=Date.now())}if(k==='d'){if(v==='')return false;for(var u=v.split('|'),j=0,h=[],y;j<u.length;j++){try{y=decodeURIComponent(u[j])}catch(e){return true}if(!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(y)||h.indexOf(y)>=0)return true;h.push(y)}return false}return F.v.indexOf(k)<0||x(v)})||a!==null&&a!==''&&!T)||r(l(A),function(v){if(v.version!==1||!(+v.confirmedAt<=V))return true;if(+v.confirmedAt===V){if(!Array.isArray(v.denied))return true;for(g=0;g<v.denied.length;g++)if(Y.indexOf(v.denied[g])<0)return true}})||!a&&H(K.legacyVendors))return true;for(g=0;g<(L?K.epochs.length:1);g++)if((a=c(K.epochs[g]))&&e(a)||(a=l(K.epochs[g]))&&e(a))return true;return false};if(z())return;`;
+	return `var D=${inlineJSON(snapshot.nextDeadline)},S=${inlineJSON(seed.categories)},O=${seed.optOutAt},V=${seed.vendorsAt},Y=${inlineJSON(seed.vendorsDenied)},M=${inlineJSON(seed.earliest)},N=${inlineJSON(names)},F=${inlineJSON(fields)},K=${inlineJSON({ consent: keys.consent, epochs: storageKeyFamilies(keys).map((family) => family.epoch), legacy: keys.legacy.map((family) => family.consent), legacyOptOut: keys.legacy.map((family) => family.optOut), legacyVendors: keys.legacy.map((family) => family.vendors), optOut: keys.optOut, vendors: keys.vendors })},H=${STORED_NAMES_CHECK},z=function(){${gpcCheck}if(D!==null&&!(Date.now()<D))return true;var c=function(n){try{for(var a=document.cookie.split(/;\\s*/),j=0;j<a.length;j++){var m=a[j].indexOf('=');if(a[j].slice(0,m)===n){var v=a[j].slice(m+1);if(v.indexOf('v=')&&v.indexOf('%')>=0)try{v=decodeURIComponent(v)}catch(x){}return v}}}catch(x){}return null},l=function(n){try{return localStorage.getItem(n)}catch(x){return null}},d=function(n,v,t){var s=S[n],o=!s||!(t<=s[1]);return v!==true?o||t===s[1]&&s[0]:${anyNewer}&&o},e=function(t){return M!==null&&!(+t<M)},o=function(v,f){try{v=JSON.parse(v)}catch(x){return true}return!v||typeof v!=='object'||f(v)},p=function(v,h,f){if(v===null||v==='')return false;v=v.split('&');if(v[0]!==h)return true;for(var u=[],j=1;j<v.length;j++){var m=v[j].indexOf('='),k=v[j].slice(0,m);if(m<1||u.indexOf(k)>=0||f(k,v[j].slice(m+1)))return true;u.push(k)}return false},r=function(v,f){return v!==null&&v!==''&&o(v,f)},x=function(v){try{return!decodeURIComponent(v)}catch(y){return true}},A=c(K.consent)===null&&l(K.consent)===null&&K.legacy.length?K.legacy[0]:K.consent,L=A!==K.consent,a=c(A),b=l(A),B=0,I=-1,T,g;if(p(a,'v=3',function(k,v){if(k==='e')return e(v);if(k==='b'){B=v.split('|').length;return!/^(c[^|]+|l[^|]*)(\\|(c[^|]+|l[^|]*))*$/.test(v)||x(v)}if(N.hasOwnProperty(k)){if(!/^[01]\\.\\d+\\.\\d+$/.test(v))return true;v=v.split('.');if(+v[2]>I)I=+v[2];return!(+v[1]<=Date.now())||d(N[k],v[0]==='1',+v[1])}return F.c.indexOf(k)<0||x(v)})||I>=B||r(b,function(v){if(v.version!==3||v.epoch&&e(v.epoch))return true;for(g in v.categories||{})if(v.categories[g]&&d(g,v.categories[g].value,+v.categories[g].confirmedAt))return true})||!(a&&M!==null)&&H(K.legacy))return true;if((A=c(K.vendors)===null&&l(K.vendors)===null&&K.legacyVendors.length?K.legacyVendors[0]:K.vendors,a=c(A),L=L||A!==K.vendors&&(a!==null||l(A)!==null),T=0,p(a,'v=1',function(k,v){if(k==='t'){T=1;return!/^\\d+$/.test(v)||!(+v<=V)||!(+v<=Date.now())}if(k==='d'){if(v==='')return false;for(var u=v.split('|'),j=0,h=[],y;j<u.length;j++){try{y=decodeURIComponent(u[j])}catch(e){return true}if(!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(y)||h.indexOf(y)>=0)return true;h.push(y)}return false}return F.v.indexOf(k)<0||x(v)})||a!==null&&a!==''&&!T)||r(l(A),function(v){if(v.version!==1||!(+v.confirmedAt<=V))return true;if(+v.confirmedAt===V){if(!Array.isArray(v.denied))return true;for(g=0;g<v.denied.length;g++)if(Y.indexOf(v.denied[g])<0)return true}})||!a&&H(K.legacyVendors))return true;var oa=c(K.optOut),ob=l(K.optOut);if(O<0?(oa!==null&&oa!==''||ob!==null&&ob!==''||H(K.legacyOptOut)):(oa===null&&ob===null?${anyNewer}:(oa!==null&&oa!==''&&p(oa,'v=1',function(k,v){if(k==='t')return!/^\\d+$/.test(v)||!(+v<=O);return k!=='r'&&k!=='m'&&k!=='h'&&F.c.indexOf(k)<0||x(v)})||r(ob,function(v){return v.version!==1||!(+v.recordedAt<=O)}))))return true;for(g=0;g<(L?K.epochs.length:1);g++)if((a=c(K.epochs[g]))&&e(a)||(a=l(K.epochs[g]))&&e(a))return true;return false};if(z())return;`;
 };
 
 /** The loader's element identity for `script`. */
@@ -719,6 +729,7 @@ export const storedChoiceCheckScript = function storedChoiceCheckScript(
 	}
 	// Clears an earlier render's verifier first, such as after a remount: it
 	// checks another snapshot, and the test below may return before setting
-	// this one's.
-	return `(function(){${pageRenderFor(renderId)}${newerStoredDecision(snapshot, resolveStorageKeys(storageFor(options)), true)}g.current=function(){try{return!z()}catch(x){return false}}})()`;
+	// this one's. A pending post-reload opt-out confirmation also wakes the
+	// engine at once so the confirmation view opens without waiting.
+	return `(function(){${pageRenderFor(renderId)}${newerStoredDecision(snapshot, resolveStorageKeys(storageFor(options)), true)}var o=function(){try{return sessionStorage.getItem(${inlineJSON(OPT_OUT_CONFIRMATION_STORAGE_KEY)})!==null}catch(e){return false}};g.current=function(){try{return!z()&&!o()}catch(x){return false}}})()`;
 };

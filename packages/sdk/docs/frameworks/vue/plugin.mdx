@@ -72,7 +72,7 @@ factory rather than the plugin:
 | `networkBlocker` | Off | Rules holding matching `fetch` and XHR requests until allowed. See [network blocker](/docs/frameworks/vue/network-blocker). |
 | `iframeBlocker` | On | Gates iframes carrying `data-src` and `data-category`. Set `false` to disable. See [embeds](/docs/frameworks/vue/embeds). |
 | `nonce` | Unset | CSP nonce added to every loaded script and to `<style id="inth-css-vars">`. See [Content Security Policy](/docs/frameworks/vue/content-security-policy). |
-| `reloadOnConsentRevoked` | `true` | Reloads the page when a save withdraws a granted category or vendor. |
+| `reloadOnConsentRevoked` | `true` | Reloads the page when a save or one-click opt-out withdraws a granted category or vendor. Privacy signals and backend-synced opt-outs do not reload. With `persistence: false`, nothing reloads because a reload would discard the choice it was for. |
 | `clearOnRevocation` | Unset | Deletes first-party cookies and storage keys for withdrawn categories. See [clear on revocation](/docs/frameworks/vue/clear-on-revocation). |
 | `iab` | Off | Enables IAB TCF (`{}` is enough) and accepts publisher settings such as `publisherRestrictions`. Unset, `false`, or `{ enabled: false }` leaves IAB off, causing an `IABUnavailableError` on IAB policies with a vendor list. See [IAB TCF](/docs/frameworks/vue/iab). |
 
@@ -87,12 +87,14 @@ factory rather than the plugin:
 | Option | Default | What it does |
 | --- | --- | --- |
 | `tokens` | Default theme | CSS variables written to `<style id="inth-css-vars">` in `document.head`. See [customize](/docs/frameworks/vue/customize#set-theme-tokens). |
-| `presentation` | Policy defaults | Banner and dialog variant, position, action layout, and blocking. |
+| `presentation` | Policy defaults | The banner's `container`, `edgeStyle`, `blockUntilChoice` and action layout, under `presentation.prompt`. |
 | `components` | Unset | Vue attributes such as `class` and `style` for named component parts. |
-| `legalLinks`, `bannerLegalLinks`, `dialogLegalLinks` | None shown | Links to your privacy policy and which surfaces display them. |
-| `hideBranding`, `bannerHideBranding`, `dialogHideBranding`, `iabBannerHideBranding`, `iabDialogHideBranding` | `false` | Hides the "Secured by" tag. |
+| `legalLinks` | None shown | Links to your privacy and cookie policies. |
+| `bannerLegalLinks`, `dialogLegalLinks` | Each surface's stock links | Which `legalLinks` the banner and the dialog show. A list shows only the links it names, so `[]` shows none. |
+| `hideBranding`, `bannerHideBranding`, `dialogHideBranding`, `iabBannerHideBranding`, `iabDialogHideBranding` | `false` | Hides the "Consent by" tag. |
 | `showTrigger` and `trigger*` | `false` | Configures the floating trigger. See [ConsentDialogTrigger](/docs/frameworks/vue/components/consent-dialog-trigger). |
 | `disableAnimation` | `false` | Turns off banner and dialog transitions. |
+| `scrollLock`, `trapFocus` | From `presentation` | Block the page (backdrop, scroll lock and focus trap) while the IAB banner or dialog is open. `false` in either turns blocking off. A component's own props win, and `presentation.prompt.blockUntilChoice` or `presentation.preferences.blocking` wins over both. |
 | `models`, `bannerModels`, `iabBannerModels`, `iabDialogModels` | Every model | Limits which policy models render each surface. |
 
 ### Advanced

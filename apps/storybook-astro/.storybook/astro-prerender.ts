@@ -84,6 +84,7 @@ const COMPONENT_FILES: Record<string, string> = {
 	'consent-dialog-trigger': 'components/panel-link.astro',
 	'iab-consent-banner': 'components/iab-prompt.astro',
 	'iab-consent-dialog': 'components/iab-panel.astro',
+	'opt-out-confirmation': 'components/opt-out-confirmation.astro',
 };
 
 /**
@@ -108,6 +109,170 @@ const storyFetch = ((input: RequestInfo | URL) =>
 			? Response.json(mockGVL)
 			: new Response(null, { status: 204 })
 	)) as typeof fetch;
+
+/**
+ * The options of a regime story, as React's stories configure their
+ * provider: the prompt's container, the page's legal
+ * links and, for the dialog, the stories' vendors.
+ */
+const promptStoryOptions = function promptStoryOptions(
+	variant: AstroStoryVariant,
+	story: NonNullable<AstroStoryVariant['prompt']>,
+	context: {
+		mode: { manifest: (options: { snapshot: unknown }) => unknown };
+		snapshot: unknown;
+		vendors: unknown;
+	}
+): Record<string, unknown> {
+	return {
+		colorScheme: 'light',
+		consentCategories: variant.options?.consentCategories,
+		legalLinks: {
+			cookiePolicy: { href: '#cookies' },
+			privacyPolicy: { href: '#privacy' },
+		},
+		mode: context.mode.manifest({ snapshot: context.snapshot }),
+		presentation: {
+			prompt: {
+				blockUntilChoice: story.blockUntilChoice,
+				container: story.container,
+				edgeStyle: story.edgeStyle,
+			},
+		},
+		projectUrl: 'https://consent.example',
+		routePrefix: false,
+		ui: variant.ui ?? 'react',
+		vendors: story.dialog ? context.vendors : undefined,
+	};
+};
+
+const buildVariantOptions = function buildVariantOptions(
+	variant: AstroStoryVariant,
+	context: {
+		mode: { manifest: (options: { snapshot: unknown }) => unknown };
+		promptSnapshot?: unknown;
+		storyIABSnapshot: unknown;
+		storyOptOutSnapshot: unknown;
+		storySnapshot: unknown;
+		storybook: {
+			storybookIABPresentation: unknown;
+			storybookPresentation: {
+				prompt: Record<string, unknown>;
+			};
+			storybookVendors: unknown;
+		};
+	}
+): Record<string, unknown> {
+	const {
+		mode,
+		storyIABSnapshot,
+		storyOptOutSnapshot,
+		storySnapshot,
+		storybook,
+	} = context;
+	if (variant.prompt) {
+		return promptStoryOptions(variant, variant.prompt, {
+			mode,
+			snapshot: context.promptSnapshot,
+			vendors: storybook.storybookVendors,
+		});
+	}
+	const presentation =
+		variant.options?.policy === 'opt-out'
+			? variant.options?.presentation
+			: {
+					...storybook.storybookPresentation,
+					...variant.options?.presentation,
+					prompt: {
+						...storybook.storybookPresentation.prompt,
+						...variant.options?.presentation?.prompt,
+					},
+				};
+	const astroOptions: Record<string, unknown> = {
+		colorScheme: variant.options?.colorScheme ?? 'light',
+		consentCategories: variant.options?.consentCategories,
+		mode: mode.manifest({
+			snapshot:
+				variant.options?.policy === 'opt-out'
+					? storyOptOutSnapshot
+					: storySnapshot,
+		}),
+		presentation,
+		projectUrl: 'https://consent.example',
+		reloadOnConsentRevoked: variant.options?.reloadOnConsentRevoked,
+		routePrefix: false,
+		ui: variant.ui ?? 'react',
+	};
+	if (variant.options?.iab) {
+		astroOptions.presentation = storybook.storybookIABPresentation;
+		// The server needs the list to render the banner at all, and
+		// the policy pack is what makes the runtime's model `iab`.
+		astroOptions.iab = { cmpId: 160, gvl: mockGVL };
+		astroOptions.consentCategories = ['necessary', 'marketing'];
+		astroOptions.mode = mode.manifest({ snapshot: storyIABSnapshot });
+	}
+	return astroOptions;
+};
+
+const variantHeaders = function variantHeaders(
+	variant: AstroStoryVariant
+): Headers {
+	const gpc =
+		variant.prompt?.gpc === true ||
+		variant.openOptOutConfirmation === 'signal' ||
+		variant.optOutState === 'gpc' ||
+		variant.optOutState === 'signal';
+	return new Headers(gpc ? { 'sec-gpc': '1' } : {});
+};
+
+/** Where `<PrivacyChoicesLink />` lives, for the regime pages. */
+const PRIVACY_CHOICES_LINK_FILE = 'components/privacy-choices-link.astro';
+
+/**
+ * The page under a regime story, as React's stories render it: a
+ * heading, the page text and the persistent `<PrivacyChoicesLink />`, then
+ * the prompt and, for the dialog stories, `<ConsentDialog />`. The dialog
+ * stories' EU and US opt-in pages link the dialog themselves, with a plain
+ * button the story wires up the way React's `SettingsLink` calls
+ * `setActiveUI`.
+ */
+const promptPage = async function promptPage(
+	story: NonNullable<AstroStoryVariant['prompt']>,
+	prompt: string,
+	renderPart: (
+		file: string,
+		props: Record<string, unknown>,
+		slots?: Record<string, string>
+	) => Promise<string>,
+	clean: (html: string) => string
+): Promise<string> {
+	const settings: Partial<Record<string, string>> = story.dialog
+		? { eu: 'Privacy settings', 'us-opt-in': 'Your Privacy Choices' }
+		: {};
+	const label = settings[story.region];
+	const links = [
+		label
+			? `<button type="button" data-testid="consent-dialog-trigger" style="background:none;border:0;color:inherit;cursor:pointer;font:inherit;padding:0;text-decoration:underline">${label}</button>`
+			: '',
+		label ? '' : clean(await renderPart(PRIVACY_CHOICES_LINK_FILE, {})),
+	].join('');
+	const dialog = story.dialog
+		? clean(await renderPart(COMPONENT_FILES['consent-dialog'] as string, {}))
+		: '';
+	// React's banner page lists the site's own links and leaves the footer
+	// in flow; its dialog page drops them and lays the footer out in a row.
+	return [
+		'<main style="font-family:system-ui,sans-serif;line-height:1.6;margin:0 auto;max-width:720px;min-height:160vh;padding:48px 24px">',
+		'<h1>Acme Outdoor</h1>',
+		'<p>Tents, packs and stoves for every season. Browse the catalogue, read the field guides, or find a store near you.</p>',
+		story.dialog
+			? `<footer style="display:flex;gap:24px;margin-top:48px">${links}</footer>`
+			: `<p><a href="#catalogue">Catalogue</a> · <a href="#guides">Field guides</a></p><footer style="margin-top:48px">${links}</footer>`,
+		'</main>',
+		prompt,
+		dialog,
+	].join('');
+};
 
 const renderVariants = async function renderVariants(
 	variants: readonly AstroStoryVariant[]
@@ -144,7 +309,7 @@ const renderVariants = async function renderVariants(
 			server: { hmr: false, middlewareMode: true },
 		});
 
-		const [serverModule, integration, mode, storybook, schema] =
+		const [serverModule, integration, mode, storybook, schema, policies] =
 			await Promise.all([
 				server.ssrLoadModule(path.join(astroSrc, 'server.ts')),
 				server.ssrLoadModule(path.join(astroSrc, 'integration.ts')),
@@ -154,6 +319,9 @@ const renderVariants = async function renderVariants(
 				),
 				server.ssrLoadModule(
 					path.resolve(astroSrc, '../../schema/src/types.ts')
+				),
+				server.ssrLoadModule(
+					path.resolve(storybookDir, '../src/region-policies.ts')
 				),
 			]);
 		// The stories' policy as a manifest the server resolves: a static
@@ -166,14 +334,16 @@ const renderVariants = async function renderVariants(
 				iab,
 				policyRules,
 			});
-		const [storySnapshot, storyIABSnapshot] = await Promise.all([
-			snapshotOf([storybook.storybookPolicy]),
-			snapshotOf([storybook.storybookIABPolicy], {
-				cmpId: 160,
-				enabled: true,
-				endpoint: STORY_GVL_URL,
-			}),
-		]);
+		const [storySnapshot, storyIABSnapshot, storyOptOutSnapshot] =
+			await Promise.all([
+				snapshotOf([storybook.storybookPolicy]),
+				snapshotOf([storybook.storybookIABPolicy], {
+					cmpId: 160,
+					enabled: true,
+					endpoint: STORY_GVL_URL,
+				}),
+				snapshotOf([storybook.storybookOptOutPolicy]),
+			]);
 		const container = await experimental_AstroContainer.create();
 
 		const out: Record<string, PrerenderedVariant> = {};
@@ -184,34 +354,30 @@ const renderVariants = async function renderVariants(
 			}
 			// oxlint-disable-next-line no-await-in-loop -- One shared container.
 			const component = await server.ssrLoadModule(path.join(astroSrc, file));
-			const astroOptions: Record<string, unknown> = {
-				colorScheme: variant.options?.colorScheme ?? 'light',
-				consentCategories: variant.options?.consentCategories,
-				mode: mode.manifest({ snapshot: storySnapshot }),
-				presentation: {
-					...storybook.storybookPresentation,
-					prompt: {
-						...storybook.storybookPresentation.prompt,
-						...variant.options?.presentation?.prompt,
-					},
-				},
-				projectUrl: 'https://consent.example',
-				routePrefix: false,
-				ui: variant.ui ?? 'svelte',
-			};
-			if (variant.options?.iab) {
-				astroOptions.presentation = storybook.storybookIABPresentation;
-				// The server needs the list to render the banner at all, and
-				// the policy pack is what makes the runtime's model `iab`.
-				astroOptions.iab = { cmpId: 160, gvl: mockGVL };
-				astroOptions.consentCategories = ['necessary', 'marketing'];
-				astroOptions.mode = mode.manifest({ snapshot: storyIABSnapshot });
-			}
+			const story = variant.prompt;
+			const promptSnapshot = story
+				? // oxlint-disable-next-line no-await-in-loop -- One rule per story.
+					await snapshotOf([
+						policies.regionPolicy(
+							storybook.storybookPolicy,
+							story.region,
+							story.dialog === true
+						),
+					])
+				: undefined;
+			const astroOptions = buildVariantOptions(variant, {
+				mode,
+				promptSnapshot,
+				storyIABSnapshot,
+				storyOptOutSnapshot,
+				storySnapshot,
+				storybook,
+			});
 			const resolved = integration.resolveOptions(astroOptions);
 			// oxlint-disable-next-line no-await-in-loop -- See above.
 			const locals = await serverModule.resolveConsentContext({
 				fetch: storyFetch,
-				headers: new Headers(),
+				headers: variantHeaders(variant),
 				options: resolved,
 			});
 			const renderPart = async (
@@ -235,6 +401,30 @@ const renderVariants = async function renderVariants(
 			const clean = (html: string) =>
 				stripDevAttributes(html.replace(SCRIPT_TAG, '')).trim();
 			let html = clean(raw);
+			if (
+				variant.withOptOutLink ||
+				variant.openOptOutConfirmation === 'signal'
+			) {
+				// oxlint-disable-next-line no-await-in-loop -- One shared container.
+				const link = await renderPart(
+					COMPONENT_FILES['consent-dialog-trigger'] as string,
+					{ right: 'opt-out' }
+				);
+				html = `${clean(link)}${html}`;
+			}
+			if (variant.withPrivacyChoicesLink) {
+				// oxlint-disable-next-line no-await-in-loop -- One shared container.
+				const link = await renderPart(PRIVACY_CHOICES_LINK_FILE, {});
+				html = `${clean(link)}${html}`;
+			}
+			if (variant.withDialog) {
+				// oxlint-disable-next-line no-await-in-loop -- One shared container.
+				const dialog = await renderPart(
+					COMPONENT_FILES['consent-dialog'] as string,
+					{}
+				);
+				html = `${html}${clean(dialog)}`;
+			}
 			if (variant.recipePage) {
 				// oxlint-disable-next-line no-await-in-loop -- See above.
 				const [trigger, dialog] = await Promise.all([
@@ -249,6 +439,10 @@ const renderVariants = async function renderVariants(
 					preferencesControl: clean(trigger),
 					recipe: `${html}${clean(dialog)}`,
 				});
+			}
+			if (story) {
+				// oxlint-disable-next-line no-await-in-loop -- See above.
+				html = await promptPage(story, html, renderPart, clean);
 			}
 			out[variant.id] = {
 				config: extractConfig(raw),

@@ -31,7 +31,11 @@ import {
 	ɵresolveNoStyle as resolveNoStyle,
 } from '@inth/angular';
 import type { ConsentDialogTriggerVisibility } from '@inth/sdk/schema/config';
-import { resolveTriggerLabels } from '@inth/sdk/surface-state';
+import { activateOptOutLink, isOptOutTrigger } from '@inth/sdk/surface-actions';
+import {
+	resolveOptOutLink,
+	resolveTriggerLabels,
+} from '@inth/sdk/surface-state';
 import styles from '@inth/sdk/ui/styles/components/consent-dialog-trigger';
 import type { ClassNameStyle } from '@inth/sdk/ui/theme';
 import {
@@ -63,7 +67,7 @@ import type {
 	DevToolsLauncherTarget,
 } from '@inth/sdk/ui/utils/devtools-launcher';
 
-import { DevToolsIcon } from './trigger-icons';
+import { DevToolsIcon } from './dev-tools-icon';
 
 /** The corner the trigger sits in. */
 export type ConsentDialogTriggerPosition = CornerPosition;
@@ -291,15 +295,26 @@ export class ConsentDialogTrigger {
 	protected readonly labels = computed(() =>
 		resolveTriggerLabels(this.#translations())
 	);
+	readonly #isOptOut = computed(() => isOptOutTrigger(this.consent.snapshot()));
+	readonly #optOutLink = computed(() =>
+		resolveOptOutLink(
+			this.#translations(),
+			this.consent.presentation()?.optOutLink
+		)
+	);
 	/** @internal */
 	protected readonly resolvedLabel = computed(
-		() => this.label() ?? this.labels().label
+		() =>
+			this.label() ??
+			(this.#isOptOut() ? this.#optOutLink().label : this.labels().label)
 	);
 
 	/** @internal */
 	protected readonly visible = computed(() =>
 		isTriggerVisible({
-			dialogOpen: this.consent.snapshot().activeUI === 'dialog',
+			dialogOpen:
+				this.consent.snapshot().activeUI === 'dialog' ||
+				this.consent.optOutConfirmationOpen(),
 			hasConsentPreferences: this.consent.hasConsentPreferences(),
 			promptOwed: this.consent.promptRequirement().kind !== 'none',
 			showWhen: this.showWhen(),
@@ -585,7 +600,14 @@ export class ConsentDialogTrigger {
 		}
 		this.triggerClick.emit(event);
 		if (!event.defaultPrevented) {
-			this.consent.setActiveUI('dialog');
+			if (this.#isOptOut()) {
+				void activateOptOutLink(
+					this.consent.kernel(),
+					this.#optOutLink().variant
+				);
+			} else {
+				this.consent.setActiveUI('dialog');
+			}
 		}
 	}
 

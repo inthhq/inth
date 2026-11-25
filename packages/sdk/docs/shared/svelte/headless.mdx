@@ -40,10 +40,11 @@ renders the provider.
 | `banner.isVisible`, `dialog.isVisible` | Whether that surface is due now. |
 | `banner.actionGroups`, `banner.orderedActions` | The allowed actions, grouped or flat, in the order the policy asks for. |
 | `banner.requiredActions`, `banner.primaryActions` | Actions you must show, and those to emphasize. |
-| `banner.variant`, `banner.position`, `banner.blocking` | The resolved shape, position and blocking behavior, if you want to follow them. |
+| `banner.container`, `banner.blocking` | The resolved container (`desktop` and `phone`, each with its type, placement, flow and edge style) and blocking behavior, if you want to follow them. |
 | `activeUI` | `'banner'`, `'dialog'` or `'none'`. |
 | `performAction(action)` | `accept`, `reject`, `dismiss`, `save` or `customize`. Customize opens the dialog. |
 | `openBanner()`, `openDialog()`, `closeUI()` | Show or hide a surface. |
+| `optOut()` | Record an opt-out in one click and open `OptOutConfirmation` under an opt-out policy, or open the preference dialog under other models. |
 | `saveCustomPreferences()` | Record the dialog's draft. |
 
 Render from `actionGroups` or `orderedActions` rather than a fixed list. A
@@ -56,7 +57,10 @@ which `@inth/svelte` exports. Pass them
 title, description and button labels in the active language, with English for
 any missing key. Under a notice, `resolvePromptCopy` reads the
 notice copy and `banner.primaryActions` contains `dismiss`.
-`resolvePreferenceControlLabels` labels an opt-out or preferences button.
+`resolvePreferenceControlLabels` labels a preferences button,
+`resolveOptOutLink` resolves the statutory opt-out link title and icon marker
+for `presentation.optOutLink`, and `resolveOptOutReceiptSentence` formats the
+receipt sentence from `getConsentManager().optOutState`.
 
 ## Build your own preferences
 

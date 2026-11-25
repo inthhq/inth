@@ -17,6 +17,7 @@ import {
 	SURFACE_SCOPES,
 	ɵbannerVisibility as bannerVisibility,
 	ɵBranding as Branding,
+	ɵfocusBlocking as focusBlocking,
 	ɵNoStyleScope as NoStyleScope,
 	ɵOverlay as Overlay,
 	ɵresolveNoStyle as resolveNoStyle,
@@ -236,7 +237,7 @@ export class IABConsentBanner {
 	readonly scrollLock = input<boolean | undefined>(undefined);
 	/** Trap focus in the banner. Overrides the provider's option. */
 	readonly trapFocus = input<boolean | undefined>(undefined);
-	/** Hide the "Secured by" attribution. */
+	/** Hide the "Consent by" attribution. */
 	readonly hideBranding = input(false);
 	/** The button drawn as the primary action. */
 	readonly primaryButton = input<IABBannerButton>('customize');
@@ -261,15 +262,19 @@ export class IABConsentBanner {
 	/** @internal */
 	protected readonly presentation = computed(() =>
 		resolveConsentPresentation({
-			override: { scrollLock: this.scrollLock(), trapFocus: this.trapFocus() },
-			policy: this.#consent.snapshot().policyRule,
-			presentation: {
-				prompt: {
-					scrollLock: this.#theme.scrollLock(),
-					trapFocus: this.#theme.trapFocus(),
-					...this.#consent.presentation()?.prompt,
-				},
+			override: {
+				blockUntilChoice: focusBlocking(
+					'prompt',
+					this.#consent.presentation(),
+					{ scrollLock: this.scrollLock(), trapFocus: this.trapFocus() },
+					{
+						scrollLock: this.#theme.scrollLock(),
+						trapFocus: this.#theme.trapFocus(),
+					}
+				),
 			},
+			policy: this.#consent.snapshot().policyRule,
+			presentation: this.#consent.presentation(),
 			surface: 'prompt',
 		})
 	);

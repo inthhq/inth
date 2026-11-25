@@ -64,6 +64,22 @@ export interface ColorTokens {
 	primary?: string;
 	/** Hover/active state for primary elements. */
 	primaryHover?: string;
+	/**
+	 * Primary-coloured text and links on a surface. Follows `primary` when
+	 * omitted. Set it separately when `primary` is too dark or too light to
+	 * read as text on `surface`, as a dark theme's button colour often is.
+	 */
+	primaryText?: string;
+	/**
+	 * Opaque primary tint for hover backgrounds, such as the attribution tag.
+	 * When omitted, `primary` is mixed into `surface`: 10% in light mode and
+	 * 18% in dark mode. It stays opaque so it never shows through over the
+	 * blocking overlay: a translucent `primary` counts for less in the mix,
+	 * and the mix itself drops the alpha.
+	 */
+	primaryTint?: string;
+	/** Error and warning colour, such as the ring on a nudged confirmation. */
+	danger?: string;
 	/** Main background color for panels and containers. */
 	surface?: string;
 	/** Hover state for surface elements. */
@@ -72,6 +88,8 @@ export interface ColorTokens {
 	border?: string;
 	/** Hover state for bordered elements. */
 	borderHover?: string;
+	/** Stronger border for groups of rows, such as the category box. */
+	borderStrong?: string;
 	/** Primary text color for headings and body. */
 	text?: string;
 	/** Muted text color for secondary content. */
@@ -80,8 +98,21 @@ export interface ColorTokens {
 	textOnPrimary?: string;
 	/** Overlay color for modal backdrops. */
 	overlay?: string;
+	/** Overlay behind a consent prompt that blocks the page until a choice. */
+	overlayBlock?: string;
+	/**
+	 * Opaque version of `overlayBlock`, for visitors who ask for reduced
+	 * transparency.
+	 */
+	overlayBlockSolid?: string;
 	/** Toggle track color (off state). */
 	switchTrack?: string;
+	/**
+	 * Off-state toggle track with at least 3:1 contrast against `surface`
+	 * (WCAG 1.4.11). It never follows `switchTrack`, which is too faint for
+	 * that: a theme that sets only `switchTrack` gets the default here.
+	 */
+	switchTrackOff?: string;
 	/** Toggle track color (on state). Follows `primary` when omitted. */
 	switchTrackActive?: string;
 	/** Toggle thumb color. */
@@ -151,12 +182,25 @@ export interface SpacingTokens {
 export interface RadiusTokens {
 	/** @default '0.25rem' (4px) */
 	sm?: string;
-	/** @default '0.5rem' (8px) */
+	/** @default '0.625rem' (10px) */
 	md?: string;
-	/** @default '0.75rem' (12px) */
+	/** @default '1rem' (16px) */
 	lg?: string;
 	/** @default '9999px' */
 	full?: string;
+	/**
+	 * Large containers inside a surface, such as the category box. When
+	 * omitted it follows `lg`, capped at 12px, so a container never matches
+	 * the surface around it and a square theme stays square.
+	 * @default '0.75rem' (12px)
+	 */
+	container?: string;
+	/**
+	 * Containers inside containers, such as the vendor box, and the
+	 * attribution tag. When omitted it follows `md`, capped at 8px.
+	 * @default '0.5rem' (8px)
+	 */
+	nested?: string;
 }
 
 /**
@@ -200,6 +244,13 @@ export interface MotionTokens {
 	 */
 	easingOut?: string;
 	/**
+	 * Stronger ease-out curve: a fast start that settles gently. The
+	 * consent surfaces use it for entrances, disclosures and the segmented
+	 * control's thumb.
+	 * @default 'cubic-bezier(0.23, 1, 0.32, 1)'
+	 */
+	easingOutStrong?: string;
+	/**
 	 * CSS easing function for exits.
 	 * Use for elements leaving the screen, so they speed up as they go.
 	 * @default 'cubic-bezier(0.55, 0.055, 0.675, 0.19)'
@@ -233,10 +284,16 @@ export interface ConsentActionStyle {
  * @public
  */
 export interface ThemeCSSVariables {
-	/** `colors.primary` (default: `hsl(228, 100%, 60%)`) */
+	/** `colors.primary` (default: `#2563eb`) */
 	'--inth-primary'?: string;
-	/** `colors.primaryHover` (default: `hsl(228, 100%, 55%)`) */
+	/** `colors.primaryHover` (default: `#1d4ed8`) */
 	'--inth-primary-hover'?: string;
+	/** `colors.primaryText` (default: `colors.primary`; `#8ab4ff` in dark mode) */
+	'--inth-primary-text'?: string;
+	/** `colors.primaryTint` (default: `colors.primary` mixed into `colors.surface`, 10% light and 18% dark, always opaque) */
+	'--inth-primary-tint'?: string;
+	/** `colors.danger` (default: `#dc2626`) */
+	'--inth-danger'?: string;
 	/** `colors.surface` (default: `hsl(0, 0%, 100%)`) */
 	'--inth-surface'?: string;
 	/** `colors.surfaceHover` (default: `hsl(0, 0%, 98%)`) */
@@ -245,6 +302,8 @@ export interface ThemeCSSVariables {
 	'--inth-border'?: string;
 	/** `colors.borderHover` (default: `hsl(0, 0%, 85%)`) */
 	'--inth-border-hover'?: string;
+	/** `colors.borderStrong` (default: `rgba(15, 23, 42, 0.16)`) */
+	'--inth-border-strong'?: string;
 	/** `colors.text` (default: `hsl(0, 0%, 10%)`) */
 	'--inth-text'?: string;
 	/** `colors.textMuted` (default: `hsl(0, 0%, 40%)`) */
@@ -253,8 +312,14 @@ export interface ThemeCSSVariables {
 	'--inth-text-on-primary'?: string;
 	/** `colors.overlay` (default: `hsla(0, 0%, 0%, 0.5)`) */
 	'--inth-overlay'?: string;
+	/** `colors.overlayBlock` (default: `rgba(15, 23, 42, 0.62)`) */
+	'--inth-overlay-block'?: string;
+	/** `colors.overlayBlockSolid` (default: `rgba(15, 23, 42, 0.78)`) */
+	'--inth-overlay-block-solid'?: string;
 	/** `colors.switchTrack` (default: `hsl(0, 0%, 85%)`) */
 	'--inth-switch-track'?: string;
+	/** `colors.switchTrackOff` (default: `#8492a6`, also when a theme sets only `colors.switchTrack`) */
+	'--inth-switch-track-off'?: string;
 	/** `colors.switchTrackActive` (default: `colors.primary`) */
 	'--inth-switch-track-active'?: string;
 	/** `colors.switchThumb` (default: `hsl(0, 0%, 100%)`) */
@@ -294,12 +359,16 @@ export interface ThemeCSSVariables {
 
 	/** `radius.sm` (default: `0.25rem`) */
 	'--inth-radius-sm'?: string;
-	/** `radius.md` (default: `0.5rem`) */
+	/** `radius.md` (default: `0.625rem`) */
 	'--inth-radius-md'?: string;
-	/** `radius.lg` (default: `0.75rem`) */
+	/** `radius.lg` (default: `1rem`) */
 	'--inth-radius-lg'?: string;
 	/** `radius.full` (default: `9999px`) */
 	'--inth-radius-full'?: string;
+	/** `radius.container` (default: `radius.lg`, capped at `0.75rem`) */
+	'--inth-radius-container'?: string;
+	/** `radius.nested` (default: `radius.md`, capped at `0.5rem`) */
+	'--inth-radius-nested'?: string;
 
 	/** `shadows.sm` (default: `0 1px 2px hsla(0, 0%, 0%, 0.05)`) */
 	'--inth-shadow-sm'?: string;
@@ -318,6 +387,8 @@ export interface ThemeCSSVariables {
 	'--inth-easing'?: string;
 	/** `motion.easingOut` (default: `cubic-bezier(0.215, 0.61, 0.355, 1)`) */
 	'--inth-easing-out'?: string;
+	/** `motion.easingOutStrong` (default: `cubic-bezier(0.23, 1, 0.32, 1)`) */
+	'--inth-easing-out-strong'?: string;
 	/** `motion.easingIn` (default: `cubic-bezier(0.55, 0.055, 0.675, 0.19)`) */
 	'--inth-easing-in'?: string;
 	/** `motion.easingInOut` (default: `cubic-bezier(0.645, 0.045, 0.355, 1)`) */
@@ -337,10 +408,8 @@ export type SlotStyle = string | ClassNameStyle;
  *
  * Every adapter reads these: the script tag, Svelte and Astro directly, and
  * React and Vue through the same parts of their `components` option. The
- * dialog footer has no slot: the stock dialog's footer is the widget's
- * (`consentWidgetFooter`). The `consentGate` slots style the stock
- * `ConsentGate` placeholder in React, Vue and Svelte, the adapters that
- * render one.
+ * `consentGate` slots style the stock `ConsentGate` placeholder in React,
+ * Vue and Svelte, the adapters that render one.
  * @public
  */
 export interface ComponentSlots {
@@ -358,14 +427,18 @@ export interface ComponentSlots {
 	consentBannerFooter?: SlotStyle;
 	/** Nested button group inside the banner footer. */
 	consentBannerFooterSubGroup?: SlotStyle;
-	/** Group of persistent-right links (opt-out, preferences) in the banner footer. */
-	consentBannerRights?: SlotStyle;
-	/** One persistent-right link inside the banner rights group. */
+	/** The notice's opt-out link, which opens the rights row in the banner. */
 	consentBannerRightLink?: SlotStyle;
 	/** Branding tag rendered above the consent banner card. */
 	consentBannerTag?: SlotStyle;
 	/** Backdrop overlay rendered behind the banner when enabled. */
 	consentBannerOverlay?: SlotStyle;
+	/** The options Customize opens in place, and a side Drawer's scroll area. */
+	consentBannerExpand?: SlotStyle;
+	/** One statutory rights row and its segmented control. */
+	consentBannerRightsRow?: SlotStyle;
+	/** "Save choices" in an expanded panel or a side Drawer. */
+	consentBannerSaveButton?: SlotStyle;
 
 	/** Root wrapper for the consent dialog modal. */
 	consentDialog?: SlotStyle;
@@ -377,12 +450,51 @@ export interface ComponentSlots {
 	consentDialogTitle?: SlotStyle;
 	/** Dialog description text element. */
 	consentDialogDescription?: SlotStyle;
-	/** Dialog content region (typically holds ConsentWidget). */
+	/** The dialog's scrolling body: the rights rows, receipt and Preferences. */
 	consentDialogContent?: SlotStyle;
-	/** Branding tag rendered below the stock consent dialog card. */
+	/** Styles nothing: the consent dialog has no branding tag. */
 	consentDialogTag?: SlotStyle;
 	/** Backdrop overlay rendered behind the dialog. */
 	consentDialogOverlay?: SlotStyle;
+	/** The dialog's footer: Done, or Reject all, Accept all and Save choices. */
+	consentDialogFooter?: SlotStyle;
+	/** One statutory rights row in the dialog. */
+	consentDialogRightsRow?: SlotStyle;
+	/** The receipt line under the rights rows. */
+	consentDialogReceipt?: SlotStyle;
+	/** The Preferences row, an accordion on desktop and a sheet on phone. */
+	consentDialogPreferencesRow?: SlotStyle;
+	/** The bordered group of cookie categories. */
+	consentDialogCategoryGroup?: SlotStyle;
+	/** A category's vendor table. */
+	consentDialogVendorTable?: SlotStyle;
+	/** A nested phone sheet over the dialog. */
+	consentDialogSheet?: SlotStyle;
+	/** Done, in the dialog and its sheets. */
+	consentDialogDoneButton?: SlotStyle;
+	/** Save choices in the EU dialog. */
+	consentDialogSaveButton?: SlotStyle;
+
+	/** Root wrapper for the opt-out confirmation view. */
+	optOutConfirmation?: SlotStyle;
+	/** Card container for the opt-out confirmation view. */
+	optOutConfirmationCard?: SlotStyle;
+	/** Header region of the opt-out confirmation view. */
+	optOutConfirmationHeader?: SlotStyle;
+	/** Heading text element of the opt-out confirmation view. */
+	optOutConfirmationTitle?: SlotStyle;
+	/** Status element announcing the honored opt-out. */
+	optOutConfirmationStatus?: SlotStyle;
+	/** Confirmation body text element. */
+	optOutConfirmationDescription?: SlotStyle;
+	/** Footer region holding the Done action and preferences link. */
+	optOutConfirmationFooter?: SlotStyle;
+	/** Done button that closes the opt-out confirmation view. */
+	optOutConfirmationDoneButton?: SlotStyle;
+	/** Text link that opens the full preference center. */
+	optOutConfirmationPreferencesLink?: SlotStyle;
+	/** Backdrop overlay rendered behind the opt-out confirmation view. */
+	optOutConfirmationOverlay?: SlotStyle;
 
 	/**
 	 * Floating button that reopens the preference center. The same part
@@ -404,6 +516,10 @@ export interface ComponentSlots {
 
 	/** Root wrapper for the consent widget/preferences panel. */
 	consentWidget?: SlotStyle;
+	/** Sale-and-sharing opt-out block at the top of the preference panel. */
+	consentWidgetOptOut?: SlotStyle;
+	/** Status banner announcing an honored opt-out in the preference panel. */
+	consentWidgetOptOutStatus?: SlotStyle;
 	/** Accordion region listing consent categories. */
 	consentWidgetAccordion?: SlotStyle;
 	/** Footer area for widget actions and links. */
@@ -483,13 +599,21 @@ export interface UIOptions {
 	disableAnimation?: boolean;
 
 	/**
-	 * Whether to lock scroll when dialogs are open.
+	 * Locks page scroll while a modal surface other than the stock banner
+	 * and dialog is open: the IAB banner and dialog, and the opt-out and
+	 * opt-in confirmations (standalone, or hosted by the dialog). The stock
+	 * banner blocks only with `presentation.prompt.blockUntilChoice` (or a
+	 * policy that requires it); the stock dialog always blocks.
 	 * @default false
 	 */
 	scrollLock?: boolean;
 
 	/**
-	 * Whether to trap focus within dialogs.
+	 * Traps focus in a modal surface other than the stock banner and
+	 * dialog: the IAB banner and dialog, and the opt-out and opt-in
+	 * confirmations (standalone, or hosted by the dialog). The stock banner
+	 * traps focus only when it blocks (`blockUntilChoice`); the stock dialog
+	 * always does.
 	 * @default true
 	 */
 	trapFocus?: boolean;

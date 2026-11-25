@@ -1,15 +1,16 @@
 'use client';
 
+import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import styles from '@inth/sdk/ui/styles/components/consent-manager';
 import { useMemo } from 'react';
 import type { FC, ReactNode } from 'react';
 
-import { DIALOG_SHEETS } from '~/components/shared/dialog-sheets';
 import { Box } from '~/components/shared/primitives/box';
 import {
 	SurfaceStyles,
 	useSurfaceSheetsReady,
 } from '~/components/shared/surface-styles';
+import { WIDGET_SHEETS } from '~/components/shared/widget-sheets';
 import {
 	ConsentTrackingContext,
 	useConsentTracking,
@@ -18,8 +19,18 @@ import { LocalThemeContext } from '~/context/theme-context';
 import type { ThemeContextValue } from '~/context/theme-context';
 import { ConsentDraftProvider } from '~/draft';
 import { useHasConsentUI } from '~/hooks';
+import { useOptInConfirmationHost } from '~/hooks/use-opt-out';
 import { useTextDirection } from '~/hooks/use-text-direction';
 import { useTranslationLanguage } from '~/hooks/use-translation-language';
+import { createDeferredModule } from '~/utils/create-deferred-module';
+
+const LazyOptInConfirmation = createDeferredModule(() =>
+	importChunk(
+		() => import('~/components/opt-in-confirmation'),
+		(module) =>
+			typeof module.OptInConfirmation === 'function' ? module : undefined
+	)
+).component((module) => module.OptInConfirmation);
 
 /**
  * Props for the ConsentWidgetRoot component.
@@ -95,7 +106,8 @@ const ConsentWidgetRoot: FC<ConsentWidgetRootProps> = ({
 		[resolvedUiSource]
 	);
 	const hasConsentUI = useHasConsentUI();
-	const sheetsReady = useSurfaceSheetsReady(DIALOG_SHEETS, noStyle);
+	const sheetsReady = useSurfaceSheetsReady(WIDGET_SHEETS, noStyle);
+	const optInConfirmationActive = useOptInConfirmationHost();
 	if (!(hasConsentUI && sheetsReady)) {
 		// No resolved policy, or a `none` rule with no right to exercise: there
 		// is nothing to manage, so render nothing.
@@ -105,9 +117,15 @@ const ConsentWidgetRoot: FC<ConsentWidgetRootProps> = ({
 	const content = (
 		<>
 			<SurfaceStyles
-				sheets={DIALOG_SHEETS}
+				sheets={WIDGET_SHEETS}
 				noStyle={noStyle}
 			/>
+			{optInConfirmationActive && (
+				<LazyOptInConfirmation
+					disableAnimation={disableAnimation}
+					noStyle={noStyle}
+				/>
+			)}
 			<Box
 				baseClassName={styles.manager}
 				data-testid="consent-widget-root"

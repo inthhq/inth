@@ -50,22 +50,32 @@ const IAB_VENDOR_LIST_REASON =
 
 export const PARITY_ALLOWLIST: readonly ParityAllowEntry[] = [
 	// ---------------------------------------------------------------------
-	// Astro. Its banner is server-rendered and progressively enhanced, so the
-	// markup carries the hooks the client boot looks for.
+	// Astro. Its prompt is server-rendered and progressively enhanced. The
+	// hooks its client boot reads (`data-inth-action`, `data-inth-visible`
+	// and the like) are normalised in `diff-dom.ts`; what is left below is
+	// the server render's own output.
 	// ---------------------------------------------------------------------
 	{
 		check: 'dom',
 		framework: 'astro',
 		reason:
-			"Astro's server-rendered banner carries the attributes its client boot reads — `data-inth-visible` on the root, `data-inth-action` on each button — and the `lang` the server resolved. Nothing else renders them because nothing else needs them.",
+			'Astro\'s server-rendered opt-out link marks itself `data-inth-surface="trigger"`, which React\'s `ConsentDialogLink` does not. The confirmation view matches React on DOM, accessibility, styles and geometry.',
 		slot: '*',
-		story: 'Core/Consent Banner/Default',
+		story: 'Core/Opt Out Confirmation/Account Adopted',
 	},
 	{
 		check: 'dom',
 		framework: 'astro',
 		reason:
-			"Astro's server-rendered IAB banner carries the attributes its client boot reads — `data-inth-visible` on the root — and the `lang` the server resolved, the same way the core banner does. Nothing else renders them because nothing else needs them.",
+			'Astro\'s server-rendered opt-out link marks itself `data-inth-surface="trigger"`, which React\'s `ConsentDialogLink` does not. The confirmation view matches React on DOM, accessibility, styles and geometry.',
+		slot: '*',
+		story: 'Core/Opt Out Confirmation/Signal Honored',
+	},
+	{
+		check: 'dom',
+		framework: 'astro',
+		reason:
+			'Astro\'s server-rendered IAB banner carries the `lang` the server resolved. It also still differs from React\'s on markup the eye and the accessibility tree do not reach: its root carries `data-blocking="true"`, and its partners link the `data-inth-tab` hook its client boot reads.',
 		slot: '*',
 		story: 'IAB/IAB Consent Banner/Default',
 	},
@@ -97,6 +107,8 @@ export const PARITY_ALLOWLIST: readonly ParityAllowEntry[] = [
 		slot: '*',
 		story: 'IAB/IAB Consent Dialog/Overview',
 	},
+	// No React pair, so this compares Svelte against Vue: the Customize
+	// step opens the preference centre, whose vendor list is the same gap.
 	{
 		check: 'dom',
 		framework: 'vue',

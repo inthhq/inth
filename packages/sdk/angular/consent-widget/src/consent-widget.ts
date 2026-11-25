@@ -6,6 +6,7 @@ import {
 	inject,
 	input,
 	signal,
+	untracked,
 } from '@angular/core';
 import {
 	ConsentButton,
@@ -15,6 +16,7 @@ import {
 	SURFACE_SCOPES,
 	ɵBranding as Branding,
 	ɵNoStyleScope as NoStyleScope,
+	ɵOptInConfirmation as OptInConfirmation,
 	ɵPolicyActions as PolicyActions,
 	ɵresolveNoStyle as resolveNoStyle,
 	ɵshouldShowBranding as shouldShowBranding,
@@ -32,15 +34,26 @@ import {
 	SwitchThumb,
 	uniqueId,
 } from '@inth/angular/primitives';
-import type { AllConsentNames, ConsentType } from '@inth/sdk/engine';
+import type {
+	AllConsentNames,
+	ConsentType,
+	SaveUISource,
+} from '@inth/sdk/engine';
 import { actionAppearanceFromTheme } from '@inth/sdk/engine';
 import { createPreferenceDraft } from '@inth/sdk/preference-draft';
+import { optInConsentSurface } from '@inth/sdk/surface-actions';
 import {
+	resolveCategoryOptOutLock,
 	resolveCategoryTitle,
 	resolveConsentPresentation,
+	resolveOptOutBlockHeading,
+	resolveOptOutCopy,
+	resolveOptOutReceiptSentence,
 } from '@inth/sdk/surface-state';
 import accordionStyles from '@inth/sdk/ui/styles/components/accordion';
+import buttonStyles from '@inth/sdk/ui/styles/components/button';
 import managerStyles from '@inth/sdk/ui/styles/components/consent-manager';
+import optOutConfirmationStyles from '@inth/sdk/ui/styles/components/opt-out-confirmation';
 import switchStyles from '@inth/sdk/ui/styles/components/switch';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import type { ConsentActionKey } from '@inth/sdk/ui/theme';
@@ -51,9 +64,26 @@ import {
 } from '@inth/sdk/ui/utils';
 
 import { ConsentVendorList } from './consent-vendor-list';
-import { DIALOG_SHEETS } from './dialog-sheets';
+import { WIDGET_SHEETS } from './widget-sheets';
 
 type ChoiceCategory = Exclude<AllConsentNames, 'necessary'>;
+
+const formatRecordedAt = function formatRecordedAt(
+	at: number,
+	language: string
+): string {
+	try {
+		return new Intl.DateTimeFormat(language, {
+			dateStyle: 'medium',
+			timeStyle: 'short',
+		}).format(at);
+	} catch {
+		return new Intl.DateTimeFormat(undefined, {
+			dateStyle: 'medium',
+			timeStyle: 'short',
+		}).format(at);
+	}
+};
 
 /**
  * The widget's root element and everything in it. The host is the root
@@ -103,6 +133,155 @@ type ChoiceCategory = Exclude<AllConsentNames, 'necessary'>;
 				</button>
 			</div>
 		}
+		@if (optOutState().available) {
+			<section
+				[attr.aria-labelledby]="optOutHeadingId"
+				[class]="optOutBlockStyle().className || ''"
+				[attr.style]="styleOf(optOutBlockStyle())"
+				data-testid="consent-widget-opt-out"
+			>
+				<h3
+					[id]="optOutHeadingId"
+					[class]="resolvedNoStyle() ? '' : manager.optOutHeading || ''"
+					data-testid="consent-widget-opt-out-heading"
+				>
+					{{ optOutBlockHeading() }}
+				</h3>
+				@if (optOutState().honored) {
+					<p
+						[class]="optOutStatusStyle().className || ''"
+						[attr.style]="styleOf(optOutStatusStyle())"
+						role="status"
+						data-testid="consent-widget-opt-out-status"
+					>
+						{{ optOutStatusText() }}
+					</p>
+					<p
+						[class]="
+							resolvedNoStyle() ? '' : optOutConfirmation.description || ''
+						"
+						data-testid="consent-widget-opt-out-description"
+					>
+						{{ receiptSentence() }}
+					</p>
+					@if (hasReceiptDetails()) {
+						<dl
+							[class]="
+								resolvedNoStyle() ? '' : optOutConfirmation.receipt || ''
+							"
+							data-testid="consent-widget-opt-out-receipt"
+						>
+							@if (recordedAt(); as recorded) {
+								<div
+									[class]="
+										resolvedNoStyle() ? '' : optOutConfirmation.receiptRow || ''
+									"
+								>
+									<dt
+										[class]="
+											resolvedNoStyle()
+												? ''
+												: optOutConfirmation.receiptLabel || ''
+										"
+									>
+										{{ optOutCopy().recordedLabel }}
+									</dt>
+									<dd
+										[class]="
+											resolvedNoStyle()
+												? ''
+												: optOutConfirmation.receiptValue || ''
+										"
+									>
+										<time
+											[attr.datetime]="recorded.iso"
+											data-testid="consent-widget-opt-out-recorded-at"
+										>
+											{{ recorded.formatted }}
+										</time>
+									</dd>
+								</div>
+							}
+							@if (optOutState().reference; as reference) {
+								<div
+									[class]="
+										resolvedNoStyle() ? '' : optOutConfirmation.receiptRow || ''
+									"
+								>
+									<dt
+										[class]="
+											resolvedNoStyle()
+												? ''
+												: optOutConfirmation.receiptLabel || ''
+										"
+									>
+										{{ optOutCopy().referenceLabel }}
+									</dt>
+									<dd
+										[class]="
+											resolvedNoStyle()
+												? ''
+												: optOutConfirmation.receiptValue || ''
+										"
+									>
+										<code
+											[class]="
+												resolvedNoStyle()
+													? ''
+													: optOutConfirmation.reference || ''
+											"
+											data-testid="consent-widget-opt-out-reference"
+										>
+											{{ reference }}
+										</code>
+									</dd>
+								</div>
+							}
+						</dl>
+					}
+					@if (optOutState().lock !== 'gpc-active') {
+						<button
+							type="button"
+							[class]="resolvedNoStyle() ? '' : manager.optInLink || ''"
+							data-testid="consent-widget-opt-in-link"
+							(click)="requestOptIn()"
+						>
+							{{ optOutCopy().optInLink }}
+						</button>
+					}
+				} @else {
+					<p
+						[class]="resolvedNoStyle() ? '' : manager.optOutDescription || ''"
+						data-testid="consent-widget-opt-out-description"
+					>
+						{{ optOutCopy().notOptedOut }}
+					</p>
+					<div [class]="resolvedNoStyle() ? '' : manager.optOutActions || ''">
+						<button
+							type="button"
+							[attr.data-mode]="resolvedNoStyle() ? null : 'filled'"
+							[attr.data-size]="resolvedNoStyle() ? null : 'small'"
+							[attr.data-variant]="resolvedNoStyle() ? null : 'primary'"
+							[class]="optOutButtonStyle().className || ''"
+							[attr.style]="styleOf(optOutButtonStyle())"
+							data-testid="consent-widget-opt-out-button"
+							(click)="requestOptOut()"
+						>
+							{{ optOutCopy().action }}
+						</button>
+					</div>
+				}
+			</section>
+		} @else if (optOutState().honored) {
+			<p
+				[class]="optOutStatusStyle().className || ''"
+				[attr.style]="styleOf(optOutStatusStyle())"
+				role="status"
+				data-testid="consent-widget-opt-out-status"
+			>
+				{{ optOutStatusText() }}
+			</p>
+		}
 		<div
 			[class]="accordionStyle().className || ''"
 			[attr.style]="styleOf(accordionStyle())"
@@ -112,7 +291,8 @@ type ChoiceCategory = Exclude<AllConsentNames, 'necessary'>;
 				@let name = consentType.name;
 				@let isOpen = openItems()[name] ?? false;
 				@let checked = isChecked(name);
-				@let restricted = isRestricted(name);
+				@let gpcLocked = isGpcLocked(name);
+				@let reason = restrictionReason(name);
 				@let title = titleOf(consentType);
 				<div
 					inthPreferenceItem
@@ -171,9 +351,7 @@ type ChoiceCategory = Exclude<AllConsentNames, 'necessary'>;
 								[attr.aria-label]="title"
 								[checked]="checked"
 								(checkedChange)="toggleConsent(name, $event)"
-								[attr.aria-describedby]="
-									restricted ? restrictionId(name) : null
-								"
+								[attr.aria-describedby]="reason ? restrictionId(name) : null"
 								[disabled]="isDisabled(consentType)"
 								[class]="toggleStyle().className || ''"
 								[attr.style]="styleOf(toggleStyle())"
@@ -193,14 +371,14 @@ type ChoiceCategory = Exclude<AllConsentNames, 'necessary'>;
 						</div>
 					</div>
 
-					@if (restricted) {
-						<p
+					@if (reason) {
+						<output
 							[id]="restrictionId(name)"
 							[class]="resolvedNoStyle() ? '' : accordion.restriction || ''"
 							[attr.data-testid]="'consent-widget-restriction-' + name"
 						>
-							Your saved choice is restricted by the current privacy settings.
-						</p>
+							{{ reason }}
+						</output>
 					}
 					<div
 						inth-preference-item-content
@@ -218,6 +396,7 @@ type ChoiceCategory = Exclude<AllConsentNames, 'necessary'>;
 							<section
 								inth-consent-vendor-list
 								[category]="name"
+								[hideHint]="gpcLocked"
 								[noStyle]="resolvedNoStyle()"
 							></section>
 						}
@@ -302,22 +481,74 @@ export class ConsentWidgetRoot {
 	readonly #styles = inject(ConsentStyles);
 	readonly #id = uniqueId('inth-consent-widget');
 
-	/** Hide the "Secured by" attribution. */
+	/** Hide the "Consent by" attribution. */
 	readonly hideBranding = input(true);
 	/** Drop the stock classes. Defaults to the provider's `noStyle`. */
 	readonly noStyle = input<boolean | undefined>(undefined);
 	/** Extra class for the widget's root element. */
 	readonly rootClass = input<string | undefined>(undefined);
+	/** Source identifier recorded with opt-out and opt-in actions. */
+	readonly uiSource = input<SaveUISource>('widget');
 
 	/** @internal */
 	protected readonly accordion = accordionStyles;
 	/** @internal */
+	protected readonly manager = managerStyles;
+	/** @internal */
+	protected readonly optOutConfirmation = optOutConfirmationStyles;
+	/** @internal */
 	protected readonly switches = switchStyles;
+	/** @internal */
+	protected readonly optOutHeadingId = `${this.#id}-opt-out-heading`;
 
 	/** @internal */
 	protected readonly resolvedNoStyle = resolveNoStyle(this.noStyle);
 	/** @internal */
 	protected readonly translations = this.consent.copy;
+	/** @internal */
+	protected readonly optOutState = this.consent.optOutState;
+	/** @internal */
+	protected readonly language = computed(
+		() => this.consent.translations()?.language ?? 'en'
+	);
+	/** @internal */
+	protected readonly optOutCopy = computed(() =>
+		resolveOptOutCopy(this.translations())
+	);
+	/** @internal */
+	protected readonly optOutStatusText = computed(() =>
+		this.optOutState().via === 'signal'
+			? this.optOutCopy().statusSignal
+			: this.optOutCopy().statusRequest
+	);
+	/** @internal */
+	protected readonly optOutBlockHeading = computed(() =>
+		resolveOptOutBlockHeading(
+			this.translations(),
+			this.optOutState(),
+			this.consent.presentation()?.optOutLink
+		)
+	);
+	/** @internal */
+	protected readonly receiptSentence = computed(() =>
+		resolveOptOutReceiptSentence(this.translations(), this.optOutState())
+	);
+	/** @internal */
+	protected readonly hasReceiptDetails = computed(() => {
+		const receipt = this.optOutState();
+		return receipt.at !== null || receipt.reference !== null;
+	});
+	/** @internal */
+	protected readonly recordedAt = computed(() => {
+		const { at } = this.optOutState();
+		if (at === null) {
+			return null;
+		}
+		return {
+			formatted: formatRecordedAt(at, this.language()),
+			iso: new Date(at).toISOString(),
+		};
+	});
 	/** @internal */
 	protected readonly textDirection = computed(() =>
 		getTextDirection(this.consent.translations()?.language)
@@ -345,6 +576,18 @@ export class ConsentWidgetRoot {
 			},
 			this.resolvedNoStyle()
 		)
+	);
+	/** @internal */
+	protected readonly optOutBlockStyle = computed(() =>
+		this.#slot('consentWidgetOptOut', managerStyles.optOut)
+	);
+	/** @internal */
+	protected readonly optOutButtonStyle = computed(() =>
+		this.#slot('buttonPrimary', buttonStyles.button)
+	);
+	/** @internal */
+	protected readonly optOutStatusStyle = computed(() =>
+		this.#slot('consentWidgetOptOutStatus', managerStyles.optOutStatus)
 	);
 	/** @internal */
 	protected readonly footerStyle = computed(() =>
@@ -388,7 +631,7 @@ export class ConsentWidgetRoot {
 		// Again when `noStyle` turns off.
 		effect(() => {
 			this.#styles.ensure(
-				DIALOG_SHEETS,
+				WIDGET_SHEETS,
 				this.resolvedNoStyle(),
 				SURFACE_SCOPES.dialog
 			);
@@ -429,20 +672,42 @@ export class ConsentWidgetRoot {
 	}
 
 	/** @internal */
-	protected isDisabled(type: ConsentType): boolean {
-		return type.name === 'necessary' || (type.disabled ?? false);
+	protected isGpcLocked(name: AllConsentNames): boolean {
+		return (
+			resolveCategoryOptOutLock(this.consent.snapshot(), name) === 'gpc-active'
+		);
 	}
 
 	/** @internal */
-	protected isRestricted(name: AllConsentNames): boolean {
+	protected isDisabled(type: ConsentType): boolean {
+		return (
+			type.name === 'necessary' ||
+			(type.disabled ?? false) ||
+			this.isGpcLocked(type.name)
+		);
+	}
+
+	/** @internal */
+	protected restrictionReason(name: AllConsentNames): string | null {
 		if (name === 'necessary') {
-			return false;
+			return null;
+		}
+		const lock = resolveCategoryOptOutLock(this.consent.snapshot(), name);
+		if (lock === 'gpc-active') {
+			return this.optOutCopy().lockedByGpc;
+		}
+		if (lock === 'held-by-account') {
+			return this.optOutCopy().lockedByAccount;
 		}
 		const category = name as ChoiceCategory;
-		return (
+		const reasons = this.consent.restrictions()[category];
+		if (
 			this.consent.explicitChoice()?.categories[category]?.value === true &&
-			(this.consent.restrictions()[category]?.length ?? 0) > 0
-		);
+			reasons?.some((reason) => reason !== 'opt-out')
+		) {
+			return 'Your saved choice is restricted by the current privacy settings.';
+		}
+		return null;
 	}
 
 	/** @internal */
@@ -453,6 +718,18 @@ export class ConsentWidgetRoot {
 	/** @internal */
 	protected hasVendors(name: AllConsentNames): boolean {
 		return this.consent.getDisplayedVendors(name).length > 0;
+	}
+
+	/** @internal */
+	protected requestOptOut(): void {
+		void this.consent.requestOptOut({ uiSource: this.uiSource() });
+	}
+
+	/** @internal */
+	protected requestOptIn(): void {
+		optInConsentSurface(untracked(this.consent.kernel), {
+			uiSource: this.uiSource(),
+		});
 	}
 
 	/** @internal */
@@ -508,9 +785,10 @@ export class ConsentWidgetRoot {
 	// The host adds no box: the root inside lays out as if it were the
 	// host's place in the page.
 	host: { style: 'display: contents' },
-	imports: [ConsentWidgetRoot],
+	imports: [ConsentWidgetRoot, OptInConfirmation],
 	selector: 'inth-consent-widget',
 	template: `@if (consent.hasConsentUi()) {
+		<inth-opt-in-confirmation [noStyle]="noStyle()" />
 		<div
 			data-testid="consent-widget-root"
 			[hideBranding]="hideBranding()"
@@ -523,7 +801,7 @@ export class ConsentWidget {
 	/** @internal */
 	protected readonly consent = inject(ConsentManager);
 
-	/** Hide the "Secured by" attribution. */
+	/** Hide the "Consent by" attribution. */
 	readonly hideBranding = input(true);
 	/** Drop the stock classes. Defaults to the provider's `noStyle`. */
 	readonly noStyle = input<boolean | undefined>(undefined);

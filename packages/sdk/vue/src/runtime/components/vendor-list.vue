@@ -15,7 +15,7 @@ import { computed, ref, useId } from 'vue';
 
 import { useConsentConfig } from '../composables';
 import { useSurfaceTranslations } from '../composables/use-surface-translations';
-import { preferenceItemVariants } from '../primitives/preference-item/variants';
+import { preferenceItemVariants } from '../primitives/preference-item/preference-item-variants';
 import { switchVariants } from '../primitives/switch-variants';
 import { slotAttrs } from '../utils/slot-attrs';
 
@@ -27,6 +27,8 @@ const props = defineProps<{
 	vendors: readonly ResolvedVendor[];
 	/** Granted flag per vendor from the draft. */
 	granted: Readonly<Record<string, boolean>>;
+	/** Hide the disabled-category hint when the parent switch is locked off. */
+	hideHint?: boolean;
 	noStyle: boolean;
 }>();
 
@@ -95,7 +97,7 @@ const contentId = (index: number) =>
 		:data-testid="`consent-widget-vendor-list-${category}`"
 	>
 		<p
-			v-if="!categoryOn"
+			v-if="!categoryOn && !hideHint"
 			:class="styles?.hint"
 			:data-testid="`consent-widget-vendor-hint-${category}`"
 		>

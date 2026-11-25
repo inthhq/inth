@@ -1,6 +1,8 @@
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { defineConfig, rspack } from '@rslib/core';
+import type { Rspack } from '@rslib/core';
 
 import {
 	getRsdoctorPlugins,
@@ -17,24 +19,24 @@ import { modeBundleBoundary } from './scripts/mode-bundle-boundary';
  * - `dist/postcss-tailwind3.js` — a re-export of `@inth/sdk-ui/postcss-tailwind3`
  *   for Tailwind 3 PostCSS configs.
  * - `dist/inth.js` — the hosted script tag's init script: it starts
- *   `/v1/consent/init`, shows the banner with only the banner's styles, records an
- *   early accept or reject, and loads `dist/inth.hosted.js` after the
- *   page's priority images.
- * - `dist/inth.commit.js` — what the init script fetches when the visitor
- *   taps Accept or Reject on its banner: the record write and the queued
- *   save for that choice. Served next to `dist/inth.hosted.js`.
+ *   `/v1/consent/init`, starts the scripts a stored choice allows, and
+ *   loads `dist/inth.hosted.js` (with `dist/inth.choices.js` beside it when
+ *   a banner is owed). It renders no UI.
  * - `dist/inth.records.js` — what the init script fetches at once for a
  *   returning visitor: the stored-record reader. Served next to
  *   `dist/inth.hosted.js`.
- * - `dist/inth.dialog.js` — the stock preference centre and the full
- *   stylesheet. The init script fetches it when the visitor taps Customize
- *   before the engine and opens the dialog without the engine; the engine
- *   fetches it the first time it needs the dialog. Served next to
- *   `dist/inth.hosted.js`.
- * - `dist/inth.hosted.js` — the hosted engine: runtime, the vanilla banner
- *   and trigger, the stylesheet, and auto-init from the `<script>` tag's
- *   `data-*` attributes. It also works as a tag of its own, with
- *   `dist/inth.dialog.js` next to it.
+ * - `dist/inth.choices.js` — the consent UI a banner needs: the prompt in
+ *   each container and the in-place options. The engine fetches it the
+ *   first time the page needs one of them, and shares its per-kernel state
+ *   with it. Served next to `dist/inth.hosted.js`.
+ * - `dist/inth.choices-dialog.js` — the dialog and the opt-in
+ *   confirmation: a chunk of `dist/inth.choices.js`, which loads it the
+ *   first time the engine needs one of them and shares its runtime with it.
+ *   Served next to `dist/inth.choices.js`.
+ * - `dist/inth.hosted.js` — the hosted engine: runtime, the banner and
+ *   dialog hosts, the trigger, the stock stylesheet, and auto-init from the
+ *   `<script>` tag's `data-*` attributes. It also works as a tag of its
+ *   own, with `dist/inth.choices.js` next to it.
  * - `dist/inth.testing.js` — the stock UI with `testing()`, for test
  *   pages: it resolves a policy in the browser with no backend. Built
  *   without `NODE_ENV=production`, so `testing()` runs; no other file
@@ -54,42 +56,96 @@ const INIT_SNAPSHOT_TRANSLATIONS = fileURLToPath(
 const IAB_BUNDLES = new Set(['inth.iab', 'inth.gpp']);
 
 /** Script builds that run hosted mode only. */
-const HOSTED_BUNDLES = new Set([
-	'inth',
-	'inth.commit',
-	'inth.dialog',
-	'inth.hosted',
-	'inth.records',
-]);
+const HOSTED_BUNDLES = new Set(['inth', 'inth.hosted', 'inth.records']);
 
 /** Hosted script builds the init script runs before the engine. */
-const INIT_BUNDLES = new Set([
-	'inth',
-	'inth.commit',
-	'inth.dialog',
-	'inth.records',
-]);
+const INIT_BUNDLES = new Set(['inth', 'inth.records']);
+
+/** The UI parts' loader, from the ESM build's chunks (`ui/parts/load.ts`). */
+const PARTS_LOADER = /(?:^|\/)(?:\.\.\/parts\/)?load$/u;
+
+/**
+ * Where each script build gets the UI parts. `inth.hosted.js` loads
+ * `inth.choices.js` (`ui/parts/load-script.ts`), so a returning visitor
+ * who never sees the UI never downloads it; that file, and the other
+ * script builds, which stay one file, carry them (`load-static.ts`).
+ */
+const partsModule = (name: string) =>
+	new rspack.NormalModuleReplacementPlugin(PARTS_LOADER, (resource) => {
+		if (
+			/[\\/]src[\\/]ui[\\/](?:parts|prompt|dialog)$/u.test(resource.context)
+		) {
+			resource.request = fileURLToPath(
+				new URL(
+					name === 'inth.hosted'
+						? './src/ui/parts/load-script.ts'
+						: './src/ui/parts/load-static.ts',
+					import.meta.url
+				)
+			);
+		}
+	});
+
+/**
+ * In `inth.choices.js`, the functions that keep per-kernel state are the
+ * engine's, which it publishes on `__inthChoicesEngine` before loading
+ * the file (`ui/load-choices-file.ts`).
+ */
+const CHOICES_ENGINE_MODULES = [
+	fileURLToPath(new URL('./src/ui/parts/engine', import.meta.url)),
+	fileURLToPath(
+		new URL('./src/ui/opt-out-confirmation-state', import.meta.url)
+	),
+];
+
+/**
+ * `inth.choices.js` loads the dialog as a chunk of its own,
+ * `inth.choices-dialog.js`, on the file's runtime, so the chunk carries
+ * only what the banner does not use. rslib builds `iife` files without
+ * chunks; this turns chunk loading back on for that file, with classic
+ * `<script>` elements: a module script's failed fetch could stay in the
+ * document's module map, and a retry would fail without a request. The
+ * URL is set at run time (`src/entries/cdn-choices.ts`), so the default
+ * public path's lookup is left out.
+ */
+const choicesDialogChunk = function choicesDialogChunk(
+	config: Rspack.Configuration
+): Rspack.Configuration {
+	config.output = {
+		...config.output,
+		asyncChunks: true,
+		chunkFilename: '[name].js',
+		chunkFormat: 'array-push',
+		chunkLoading: 'jsonp',
+		chunkLoadingGlobal: '__inthChoicesChunks',
+		publicPath: '',
+		scriptType: false,
+	};
+	return config;
+};
 
 /** Script builds that run hosted or manifest mode: no testing transport. */
 const PRODUCTION_BUNDLES = new Set(['inth.headless', 'inth.iab', 'inth.gpp']);
 
 /**
- * The ESM build loads the preference centre on demand
- * (`ui/dialog-surface.ts`). A script tag has nowhere to load a chunk from:
- * `inth.hosted.js` loads `inth.dialog.js` instead
- * (`ui/dialog-import-script.ts`), and the other script-tag builds use the
- * dialog module directly.
+ * `inth.choices.js` takes the engine modules from the `inth.hosted.js`
+ * that loaded it (`window.__inthChoicesEngine`), so it carries no second
+ * copy.
  */
-const dialogModule = (name: string) =>
-	name === 'inth.hosted'
-		? new rspack.NormalModuleReplacementPlugin(
-				/^\.\/dialog-import$/u,
-				'./dialog-import-script'
-			)
-		: new rspack.NormalModuleReplacementPlugin(
-				/^\.\/dialog-surface$/u,
-				'./dialog'
-			);
+const choicesEngineExternal = function choicesEngineExternal({
+	context,
+	request,
+}: {
+	context?: string;
+	request?: string;
+}): Promise<string | undefined> {
+	const shared =
+		Boolean(context && request?.startsWith('.')) &&
+		CHOICES_ENGINE_MODULES.includes(
+			resolve(context ?? '', request ?? '').replace(/\.[jt]s$/u, '')
+		);
+	return Promise.resolve(shared ? 'window __inthChoicesEngine' : undefined);
+};
 
 const scriptTagLib = function scriptTagLib(name: string, entry: string) {
 	const source: {
@@ -106,6 +162,7 @@ const scriptTagLib = function scriptTagLib(name: string, entry: string) {
 		format: 'iife' as const,
 		output: {
 			distPath: { root: './dist' },
+			externals: name === 'inth.choices' ? [choicesEngineExternal] : [],
 			filename: { js: '[name].js' },
 			// rslib minifies `iife` output as a module, which may unwrap the
 			// function: a classic `<script>` then declares its names globally,
@@ -120,80 +177,56 @@ const scriptTagLib = function scriptTagLib(name: string, entry: string) {
 		// browserslist.
 		syntax: 'es2020' as const,
 		tools: {
-			rspack: {
-				plugins: [
-					// One file has no chunk to load on demand, and an inlined
-					// `import()` only adds bytes: mount every module statically.
-					new rspack.NormalModuleReplacementPlugin(
-						/^\.\/create-runtime$/u,
-						'./create-runtime-static'
-					),
-					dialogModule(name),
-					// `inth.dialog.js` locks scrolling and traps focus with the
-					// functions of the bundle that loaded it (`ui/locks-shared.ts`).
-					...(name === 'inth.dialog'
-						? [
-								new rspack.NormalModuleReplacementPlugin(
-									/^\.\/locks$/u,
-									'./locks-shared'
-								),
-							]
-						: []),
-					// The write code is in the file already: no loader, no preload.
-					new rspack.NormalModuleReplacementPlugin(
-						/^\.\/writer-loader(?:\.js)?$/u,
-						(resource) => {
-							resource.request = resource.request.replace(
-								'writer-loader',
-								'writer-loader-static'
-							);
-						}
-					),
-					...(IAB_BUNDLES.has(name) ? [] : [iabBundleBoundary()]),
-					...(HOSTED_BUNDLES.has(name)
-						? [modeBundleBoundary(INIT_BUNDLES.has(name) ? 'init' : 'hosted')]
-						: []),
-					// The init script renders only the banner: it carries the
-					// banner's share of the stylesheet and class names, and no
-					// copy of its own (`src/init/copy.ts`,
-					// `src/init/snapshot-translations.ts`).
-					...(name === 'inth'
-						? [
-								new rspack.NormalModuleReplacementPlugin(
-									/generated[\\/]styles(?:\.ts)?$/u,
-									(resource) => {
-										resource.request = resource.request.replace(
-											/styles(?:\.ts)?$/u,
-											'banner-styles'
-										);
-									}
-								),
-								new rspack.NormalModuleReplacementPlugin(
-									/^\.\/copy$/u,
-									(resource) => {
-										if (/[\\/]src[\\/]ui$/u.test(resource.context)) {
-											resource.request = '../init/copy';
+			rspack: [
+				{
+					plugins: [
+						// One file has no chunk to load on demand, and an inlined
+						// `import()` only adds bytes: mount every module statically.
+						new rspack.NormalModuleReplacementPlugin(
+							/^\.\/create-runtime$/u,
+							'./create-runtime-static'
+						),
+						partsModule(name),
+						// The write code is in the file already: no loader, no preload.
+						new rspack.NormalModuleReplacementPlugin(
+							/^\.\/writer-loader(?:\.js)?$/u,
+							(resource) => {
+								resource.request = resource.request.replace(
+									'writer-loader',
+									'writer-loader-static'
+								);
+							}
+						),
+						...(IAB_BUNDLES.has(name) ? [] : [iabBundleBoundary()]),
+						...(HOSTED_BUNDLES.has(name)
+							? [modeBundleBoundary(INIT_BUNDLES.has(name) ? 'init' : 'hosted')]
+							: []),
+						...(name === 'inth.choices' ? [modeBundleBoundary('choices')] : []),
+						// The init script reads copy only through core's snapshot
+						// code, and carries no translations of its own
+						// (`src/init/snapshot-translations.ts`).
+						...(name === 'inth'
+							? [
+									new rspack.NormalModuleReplacementPlugin(
+										/^\.\.\/translations\/index\.js$/u,
+										(resource) => {
+											if (
+												/[\\/]core[\\/]dist[\\/]kernel$/u.test(resource.context)
+											) {
+												resource.request = INIT_SNAPSHOT_TRANSLATIONS;
+											}
 										}
-									}
-								),
-								new rspack.NormalModuleReplacementPlugin(
-									/^\.\.\/translations\/index\.js$/u,
-									(resource) => {
-										if (
-											/[\\/]core[\\/]dist[\\/]kernel$/u.test(resource.context)
-										) {
-											resource.request = INIT_SNAPSHOT_TRANSLATIONS;
-										}
-									}
-								),
-							]
-						: []),
-					...(PRODUCTION_BUNDLES.has(name)
-						? [modeBundleBoundary('production')]
-						: []),
-					...(name === 'inth.testing' ? [modeBundleBoundary('testing')] : []),
-				],
-			},
+									),
+								]
+							: []),
+						...(PRODUCTION_BUNDLES.has(name)
+							? [modeBundleBoundary('production')]
+							: []),
+						...(name === 'inth.testing' ? [modeBundleBoundary('testing')] : []),
+					],
+				},
+				...(name === 'inth.choices' ? [choicesDialogChunk] : []),
+			],
 		},
 	};
 };
@@ -222,9 +255,8 @@ export default defineConfig({
 		},
 		scriptTagLib('inth', './src/entries/cdn-init.ts'),
 		scriptTagLib('inth.hosted', './src/entries/cdn.ts'),
-		scriptTagLib('inth.commit', './src/entries/cdn-commit.ts'),
 		scriptTagLib('inth.records', './src/entries/cdn-records.ts'),
-		scriptTagLib('inth.dialog', './src/entries/cdn-dialog.ts'),
+		scriptTagLib('inth.choices', './src/entries/cdn-choices.ts'),
 		scriptTagLib('inth.testing', './src/entries/cdn-testing.ts'),
 		scriptTagLib('inth.headless', './src/entries/cdn-headless.ts'),
 		scriptTagLib('inth.iab', './src/entries/cdn-iab.ts'),
