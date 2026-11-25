@@ -8,9 +8,11 @@
  * what can show it: the window, cut down to the scroll container it sits
  * in. It is measured again whenever that may have changed: its own layout,
  * the surface finishing its presentation, a scroll, a new window size
- * (rotation, split screen) or a new `key`. A measurement that comes back
- * after a newer one started, after the key changed or after unmount counts
- * for nothing.
+ * (rotation, split screen), the app coming back to the foreground or a new
+ * `key`. Nothing is measured while the app is not active, since nothing is
+ * on screen then. A measurement that comes back after a newer one started,
+ * after the key changed, after the app left the foreground or after unmount
+ * counts for nothing.
  */
 
 import {
@@ -21,7 +23,7 @@ import {
 	useRef,
 } from 'react';
 import type { ComponentRef, RefObject } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { AppState, useWindowDimensions } from 'react-native';
 import type { View } from 'react-native';
 
 type Measured = ComponentRef<typeof View>;
@@ -172,7 +174,8 @@ export const useVisibleOnce = function useVisibleOnce(
 			latest.current === null ||
 			done.current === key ||
 			!laidOut.current ||
-			!shownBy.ready()
+			!shownBy.ready() ||
+			AppState.currentState !== 'active'
 		) {
 			return;
 		}
@@ -181,7 +184,8 @@ export const useVisibleOnce = function useVisibleOnce(
 		const stale = (): boolean =>
 			mine !== generation.current ||
 			done.current === key ||
-			latest.current === null;
+			latest.current === null ||
+			AppState.currentState !== 'active';
 		const settle = (view: WindowRect, bounds: WindowRect): void => {
 			const run = latest.current;
 			if (!stale() && run !== null && halfInside(view, bounds)) {
@@ -225,6 +229,16 @@ export const useVisibleOnce = function useVisibleOnce(
 		}
 	}, [height, measure, waiting, width]);
 	useEffect(() => shownBy.subscribe(measure), [measure, shownBy]);
+	useEffect(() => {
+		const subscription = AppState.addEventListener('change', (state) => {
+			if (state === 'active') {
+				measure();
+			}
+		});
+		return () => {
+			subscription.remove();
+		};
+	}, [measure]);
 	useEffect(
 		() => () => {
 			// A measurement still in flight after unmount counts for nothing.
