@@ -3667,17 +3667,42 @@ const contextExpired = (core: Core): boolean =>
  */
 const wordingVariables = (): WordingVariables => ({});
 
-const wordingFor = function wordingFor(core: Core, control: string) {
+/**
+ * The slot a control's label is in, as the pack's template set names it
+ * (`controlLabelSlot` in `@inth/policy-packs/templates`): the notice slots
+ * for the notice at collection and the persistent settings link, else
+ * `control.<id>`.
+ */
+const labelSlot = function labelSlot(control: {
+	readonly id: string;
+	readonly kind: string;
+}): string {
+	if (control.kind === 'notice-at-collection-link') {
+		return 'noticeAtCollection.title';
+	}
+	return control.id === 'links:settings'
+		? 'settingsLink.label'
+		: `control.${control.id}`;
+};
+
+const wordingFor = function wordingFor(
+	core: Core,
+	control: string,
+	env: Envelope
+) {
 	const wording = core.view?.wording;
 	if (wording === undefined) {
 		return undefined;
 	}
 	const names = wording.slots.map(([slot]) => slot);
+	const own = labelSlot(
+		findControl(env, control) ?? { id: control, kind: control }
+	);
 	return {
 		codeLabels: [],
 		language: wording.language,
 		slots: names.filter(
-			(slot) => slot.startsWith('firstLayer.') || slot === `control.${control}`
+			(slot) => slot.startsWith('firstLayer.') || slot === own
 		),
 		templateSet: wording.templateSet,
 		variables: wordingVariables(),
@@ -3811,7 +3836,7 @@ const addInteractive = function addInteractive(
 		(findControl(ctx.env, control) ?? ctx.env.controls[0])?.viewRevision ??
 		core.server?.revision ??
 		'root';
-	const wording = wordingFor(core, control);
+	const wording = wordingFor(core, control, ctx.env);
 	if (wording) {
 		command.wording = wording;
 	}
@@ -3969,7 +3994,7 @@ const lockedTextMissing = function lockedTextMissing(
 	return (
 		control.titles?.[wording.language] === undefined &&
 		control.titles?.[wording.default] === undefined &&
-		slotText(core, `control.${control.id}`) === null
+		slotText(core, labelSlot(control)) === null
 	);
 };
 

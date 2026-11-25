@@ -156,7 +156,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -165,8 +168,9 @@
 						"territory": "XT"
 					},
 					"duties": {},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:7e12cef2d8515c0dbbc14e39d263c0cc8315a97e7e87de8c762b1766ae2333a1",
+					"hash": "policy:e0f2f730f5dce498ac2f983ca0932fb05d7abe97be904a21eb55a95864927511",
 					"notices": [],
 					"operations": [
 						{
@@ -270,7 +274,7 @@
 					],
 					"rights": [],
 					"signals": [],
-					"templateSet": "template-set:00",
+					"templateSet": "template-set:12620534c7292e69b959156aa2ac883ce7c9f84e1ade264993d4854c11feea29",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -286,7 +290,7 @@
 						"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:7e12cef2d8515c0dbbc14e39d263c0cc8315a97e7e87de8c762b1766ae2333a1",
+						"policy": "policy:e0f2f730f5dce498ac2f983ca0932fb05d7abe97be904a21eb55a95864927511",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -294,7 +298,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:00"
+						"templateSet": "template-set:12620534c7292e69b959156aa2ac883ce7c9f84e1ade264993d4854c11feea29"
 					},
 					"imported": [],
 					"lifts": {},
@@ -498,7 +502,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -507,8 +514,9 @@
 						"territory": "XT"
 					},
 					"duties": {},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:7e12cef2d8515c0dbbc14e39d263c0cc8315a97e7e87de8c762b1766ae2333a1",
+					"hash": "policy:e0f2f730f5dce498ac2f983ca0932fb05d7abe97be904a21eb55a95864927511",
 					"notices": [],
 					"operations": [
 						{
@@ -612,7 +620,7 @@
 					],
 					"rights": [],
 					"signals": [],
-					"templateSet": "template-set:00",
+					"templateSet": "template-set:12620534c7292e69b959156aa2ac883ce7c9f84e1ade264993d4854c11feea29",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -628,7 +636,7 @@
 						"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:01.000Z",
-						"policy": "policy:7e12cef2d8515c0dbbc14e39d263c0cc8315a97e7e87de8c762b1766ae2333a1",
+						"policy": "policy:e0f2f730f5dce498ac2f983ca0932fb05d7abe97be904a21eb55a95864927511",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -651,7 +659,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:00"
+						"templateSet": "template-set:12620534c7292e69b959156aa2ac883ce7c9f84e1ade264993d4854c11feea29"
 					},
 					"imported": [],
 					"lifts": {},
@@ -912,7 +920,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -921,8 +932,9 @@
 						"territory": "XT"
 					},
 					"duties": {},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:7e12cef2d8515c0dbbc14e39d263c0cc8315a97e7e87de8c762b1766ae2333a1",
+					"hash": "policy:e0f2f730f5dce498ac2f983ca0932fb05d7abe97be904a21eb55a95864927511",
 					"notices": [],
 					"operations": [
 						{
@@ -1026,7 +1038,7 @@
 					],
 					"rights": [],
 					"signals": [],
-					"templateSet": "template-set:00",
+					"templateSet": "template-set:12620534c7292e69b959156aa2ac883ce7c9f84e1ade264993d4854c11feea29",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -1042,7 +1054,7 @@
 						"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:01.000Z",
-						"policy": "policy:7e12cef2d8515c0dbbc14e39d263c0cc8315a97e7e87de8c762b1766ae2333a1",
+						"policy": "policy:e0f2f730f5dce498ac2f983ca0932fb05d7abe97be904a21eb55a95864927511",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -1065,7 +1077,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:00"
+						"templateSet": "template-set:12620534c7292e69b959156aa2ac883ce7c9f84e1ade264993d4854c11feea29"
 					},
 					"imported": [],
 					"lifts": {},
@@ -1175,8 +1187,8 @@
 				"contract": 2,
 				"delivered": {
 					"notices": {
-						"notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64": "2026-06-01T00:00:00.000Z",
-						"notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0": "2026-06-01T00:00:00.000Z"
+						"notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e": "2026-06-01T00:00:00.000Z",
+						"notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25": "2026-06-01T00:00:00.000Z"
 					},
 					"objectionRoutes": [
 						"chat"
@@ -1376,7 +1388,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -1395,8 +1410,9 @@
 						"noticeAtCollection": true,
 						"signalStatus": true
 					},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:c2d40b544411e2e480648e56f1aa391ff65842b5ec0a0c9ef8399dc1afdee6c9",
+					"hash": "policy:a4ff0f15e50b2460eeacd9f5a555c4a0ee653ac224fa407664cd023bba3099d9",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -1410,7 +1426,7 @@
 							],
 							"placement": "first-layer",
 							"scope": "device",
-							"version": "notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64"
+							"version": "notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
 						},
 						{
 							"id": "xt:duties",
@@ -1424,7 +1440,7 @@
 							],
 							"placement": "persistent-link",
 							"scope": "device",
-							"version": "notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
+							"version": "notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e"
 						},
 						{
 							"id": "xt:device-access",
@@ -1438,7 +1454,7 @@
 							],
 							"placement": "first-layer",
 							"scope": "known-person",
-							"version": "notice:117a8618b84403a0c51416ecbfcb703f2394c9616f66a4f6320533096747de62"
+							"version": "notice:b2cb87aa991c31cde5be32b2cca2ccb2968cc9710301c68e196985328064e934"
 						},
 						{
 							"id": "xt:duties",
@@ -1452,7 +1468,7 @@
 							],
 							"placement": "persistent-link",
 							"scope": "known-person",
-							"version": "notice:313abad85d976f72374235fb3fc03b12b9a11160f67bb6188bdd379b17fa9495"
+							"version": "notice:562ca7c57bedf26666755dc81786be87814ef3a8dace4d8470ffcae91575b4c8"
 						}
 					],
 					"operations": [
@@ -1629,7 +1645,7 @@
 							"signal": "gpc"
 						}
 					],
-					"templateSet": "template-set:00",
+					"templateSet": "template-set:f94059f370a55b3033cbfb16ad7c644638fdcad6f538f999a6308d2c90c8c8f8",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -1645,24 +1661,24 @@
 						"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:c2d40b544411e2e480648e56f1aa391ff65842b5ec0a0c9ef8399dc1afdee6c9",
+						"policy": "policy:a4ff0f15e50b2460eeacd9f5a555c4a0ee653ac224fa407664cd023bba3099d9",
 						"release": "release:e0"
 					},
 					"decisions": {},
 					"deliveries": {
-						"notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64": {
+						"notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e": {
 							"at": "2026-06-01T00:00:00.000Z",
-							"version": "notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64"
+							"version": "notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e"
 						},
-						"notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0": {
+						"notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25": {
 							"at": "2026-06-01T00:00:00.000Z",
-							"version": "notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
+							"version": "notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
 						}
 					},
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:00"
+						"templateSet": "template-set:f94059f370a55b3033cbfb16ad7c644638fdcad6f538f999a6308d2c90c8c8f8"
 					},
 					"imported": [],
 					"lifts": {},
@@ -1727,8 +1743,8 @@
 				"contract": 2,
 				"delivered": {
 					"notices": {
-						"notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64": "2026-06-01T00:00:00.000Z",
-						"notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0": "2026-06-01T00:00:00.000Z"
+						"notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e": "2026-06-01T00:00:00.000Z",
+						"notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25": "2026-06-01T00:00:00.000Z"
 					},
 					"objectionRoutes": [
 						"chat"
@@ -1930,7 +1946,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -1949,8 +1968,9 @@
 						"noticeAtCollection": true,
 						"signalStatus": true
 					},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:c2d40b544411e2e480648e56f1aa391ff65842b5ec0a0c9ef8399dc1afdee6c9",
+					"hash": "policy:a4ff0f15e50b2460eeacd9f5a555c4a0ee653ac224fa407664cd023bba3099d9",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -1964,7 +1984,7 @@
 							],
 							"placement": "first-layer",
 							"scope": "device",
-							"version": "notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64"
+							"version": "notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
 						},
 						{
 							"id": "xt:duties",
@@ -1978,7 +1998,7 @@
 							],
 							"placement": "persistent-link",
 							"scope": "device",
-							"version": "notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
+							"version": "notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e"
 						},
 						{
 							"id": "xt:device-access",
@@ -1992,7 +2012,7 @@
 							],
 							"placement": "first-layer",
 							"scope": "known-person",
-							"version": "notice:117a8618b84403a0c51416ecbfcb703f2394c9616f66a4f6320533096747de62"
+							"version": "notice:b2cb87aa991c31cde5be32b2cca2ccb2968cc9710301c68e196985328064e934"
 						},
 						{
 							"id": "xt:duties",
@@ -2006,7 +2026,7 @@
 							],
 							"placement": "persistent-link",
 							"scope": "known-person",
-							"version": "notice:313abad85d976f72374235fb3fc03b12b9a11160f67bb6188bdd379b17fa9495"
+							"version": "notice:562ca7c57bedf26666755dc81786be87814ef3a8dace4d8470ffcae91575b4c8"
 						}
 					],
 					"operations": [
@@ -2183,7 +2203,7 @@
 							"signal": "gpc"
 						}
 					],
-					"templateSet": "template-set:00",
+					"templateSet": "template-set:f94059f370a55b3033cbfb16ad7c644638fdcad6f538f999a6308d2c90c8c8f8",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -2199,24 +2219,24 @@
 						"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:01.000Z",
-						"policy": "policy:c2d40b544411e2e480648e56f1aa391ff65842b5ec0a0c9ef8399dc1afdee6c9",
+						"policy": "policy:a4ff0f15e50b2460eeacd9f5a555c4a0ee653ac224fa407664cd023bba3099d9",
 						"release": "release:e0"
 					},
 					"decisions": {},
 					"deliveries": {
-						"notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64": {
+						"notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e": {
 							"at": "2026-06-01T00:00:00.000Z",
-							"version": "notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64"
+							"version": "notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e"
 						},
-						"notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0": {
+						"notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25": {
 							"at": "2026-06-01T00:00:00.000Z",
-							"version": "notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
+							"version": "notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
 						}
 					},
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:00"
+						"templateSet": "template-set:f94059f370a55b3033cbfb16ad7c644638fdcad6f538f999a6308d2c90c8c8f8"
 					},
 					"imported": [],
 					"lifts": {},
@@ -2456,7 +2476,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -2465,8 +2488,9 @@
 						"territory": "XT"
 					},
 					"duties": {},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:7e12cef2d8515c0dbbc14e39d263c0cc8315a97e7e87de8c762b1766ae2333a1",
+					"hash": "policy:e0f2f730f5dce498ac2f983ca0932fb05d7abe97be904a21eb55a95864927511",
 					"notices": [],
 					"operations": [
 						{
@@ -2570,7 +2594,7 @@
 					],
 					"rights": [],
 					"signals": [],
-					"templateSet": "template-set:00",
+					"templateSet": "template-set:12620534c7292e69b959156aa2ac883ce7c9f84e1ade264993d4854c11feea29",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -2586,7 +2610,7 @@
 						"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:7e12cef2d8515c0dbbc14e39d263c0cc8315a97e7e87de8c762b1766ae2333a1",
+						"policy": "policy:e0f2f730f5dce498ac2f983ca0932fb05d7abe97be904a21eb55a95864927511",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -2601,7 +2625,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:00"
+						"templateSet": "template-set:12620534c7292e69b959156aa2ac883ce7c9f84e1ade264993d4854c11feea29"
 					},
 					"imported": [],
 					"lifts": {},
@@ -2811,7 +2835,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -2820,8 +2847,9 @@
 						"territory": "FR"
 					},
 					"duties": {},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:e1eae2e61e27f2d0573dce85f8f6ef039871fc5d1509379f94de9f0d18b8ee5a",
+					"hash": "policy:afd9d3ff6892037ee3e7aa874cc39ab04061845fc486f9394a45fd8fab669e2e",
 					"notices": [],
 					"operations": [
 						{
@@ -2911,7 +2939,7 @@
 					],
 					"rights": [],
 					"signals": [],
-					"templateSet": "template-set:00",
+					"templateSet": "template-set:45c979c6d97b6a5f6a4bbb2cd959d4dbe757acac625734ebd6186ef36a1a5cbc",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -2930,7 +2958,7 @@
 						"artifact": "artifact:0fa02abab1d65e69b562240fba94c1f51fd8fc903f8380aceedea689f29ee26a",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:01.000Z",
-						"policy": "policy:e1eae2e61e27f2d0573dce85f8f6ef039871fc5d1509379f94de9f0d18b8ee5a",
+						"policy": "policy:afd9d3ff6892037ee3e7aa874cc39ab04061845fc486f9394a45fd8fab669e2e",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -2946,7 +2974,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:00"
+						"templateSet": "template-set:45c979c6d97b6a5f6a4bbb2cd959d4dbe757acac625734ebd6186ef36a1a5cbc"
 					},
 					"imported": [],
 					"lifts": {},
@@ -3182,7 +3210,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -3191,8 +3222,9 @@
 						"territory": "XT"
 					},
 					"duties": {},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:7e12cef2d8515c0dbbc14e39d263c0cc8315a97e7e87de8c762b1766ae2333a1",
+					"hash": "policy:e0f2f730f5dce498ac2f983ca0932fb05d7abe97be904a21eb55a95864927511",
 					"notices": [],
 					"operations": [
 						{
@@ -3296,7 +3328,7 @@
 					],
 					"rights": [],
 					"signals": [],
-					"templateSet": "template-set:00",
+					"templateSet": "template-set:12620534c7292e69b959156aa2ac883ce7c9f84e1ade264993d4854c11feea29",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -3312,7 +3344,7 @@
 						"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:01.000Z",
-						"policy": "policy:7e12cef2d8515c0dbbc14e39d263c0cc8315a97e7e87de8c762b1766ae2333a1",
+						"policy": "policy:e0f2f730f5dce498ac2f983ca0932fb05d7abe97be904a21eb55a95864927511",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -3335,7 +3367,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:00"
+						"templateSet": "template-set:12620534c7292e69b959156aa2ac883ce7c9f84e1ade264993d4854c11feea29"
 					},
 					"imported": [],
 					"lifts": {},
@@ -3517,8 +3549,8 @@
 				"contract": 2,
 				"delivered": {
 					"notices": {
-						"notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64": "2026-06-01T00:00:00.000Z",
-						"notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0": "2026-06-01T00:00:00.000Z"
+						"notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e": "2026-06-01T00:00:00.000Z",
+						"notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25": "2026-06-01T00:00:00.000Z"
 					},
 					"objectionRoutes": [
 						"chat"
@@ -3726,7 +3758,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -3745,8 +3780,9 @@
 						"noticeAtCollection": true,
 						"signalStatus": true
 					},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:c2d40b544411e2e480648e56f1aa391ff65842b5ec0a0c9ef8399dc1afdee6c9",
+					"hash": "policy:a4ff0f15e50b2460eeacd9f5a555c4a0ee653ac224fa407664cd023bba3099d9",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -3760,7 +3796,7 @@
 							],
 							"placement": "first-layer",
 							"scope": "device",
-							"version": "notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64"
+							"version": "notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
 						},
 						{
 							"id": "xt:duties",
@@ -3774,7 +3810,7 @@
 							],
 							"placement": "persistent-link",
 							"scope": "device",
-							"version": "notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
+							"version": "notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e"
 						},
 						{
 							"id": "xt:device-access",
@@ -3788,7 +3824,7 @@
 							],
 							"placement": "first-layer",
 							"scope": "known-person",
-							"version": "notice:117a8618b84403a0c51416ecbfcb703f2394c9616f66a4f6320533096747de62"
+							"version": "notice:b2cb87aa991c31cde5be32b2cca2ccb2968cc9710301c68e196985328064e934"
 						},
 						{
 							"id": "xt:duties",
@@ -3802,7 +3838,7 @@
 							],
 							"placement": "persistent-link",
 							"scope": "known-person",
-							"version": "notice:313abad85d976f72374235fb3fc03b12b9a11160f67bb6188bdd379b17fa9495"
+							"version": "notice:562ca7c57bedf26666755dc81786be87814ef3a8dace4d8470ffcae91575b4c8"
 						}
 					],
 					"operations": [
@@ -3979,7 +4015,7 @@
 							"signal": "gpc"
 						}
 					],
-					"templateSet": "template-set:00",
+					"templateSet": "template-set:f94059f370a55b3033cbfb16ad7c644638fdcad6f538f999a6308d2c90c8c8f8",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -3995,7 +4031,7 @@
 						"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:c2d40b544411e2e480648e56f1aa391ff65842b5ec0a0c9ef8399dc1afdee6c9",
+						"policy": "policy:a4ff0f15e50b2460eeacd9f5a555c4a0ee653ac224fa407664cd023bba3099d9",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -4003,7 +4039,7 @@
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:00"
+						"templateSet": "template-set:f94059f370a55b3033cbfb16ad7c644638fdcad6f538f999a6308d2c90c8c8f8"
 					},
 					"imported": [],
 					"lifts": {},
@@ -4093,8 +4129,8 @@
 				"contract": 2,
 				"delivered": {
 					"notices": {
-						"notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64": "2026-06-01T00:00:02.000Z",
-						"notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0": "2026-06-01T00:00:02.000Z"
+						"notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e": "2026-06-01T00:00:02.000Z",
+						"notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25": "2026-06-01T00:00:02.000Z"
 					},
 					"objectionRoutes": [
 						"chat"
@@ -4302,7 +4338,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -4321,8 +4360,9 @@
 						"noticeAtCollection": true,
 						"signalStatus": true
 					},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:c2d40b544411e2e480648e56f1aa391ff65842b5ec0a0c9ef8399dc1afdee6c9",
+					"hash": "policy:a4ff0f15e50b2460eeacd9f5a555c4a0ee653ac224fa407664cd023bba3099d9",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -4336,7 +4376,7 @@
 							],
 							"placement": "first-layer",
 							"scope": "device",
-							"version": "notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64"
+							"version": "notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
 						},
 						{
 							"id": "xt:duties",
@@ -4350,7 +4390,7 @@
 							],
 							"placement": "persistent-link",
 							"scope": "device",
-							"version": "notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
+							"version": "notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e"
 						},
 						{
 							"id": "xt:device-access",
@@ -4364,7 +4404,7 @@
 							],
 							"placement": "first-layer",
 							"scope": "known-person",
-							"version": "notice:117a8618b84403a0c51416ecbfcb703f2394c9616f66a4f6320533096747de62"
+							"version": "notice:b2cb87aa991c31cde5be32b2cca2ccb2968cc9710301c68e196985328064e934"
 						},
 						{
 							"id": "xt:duties",
@@ -4378,7 +4418,7 @@
 							],
 							"placement": "persistent-link",
 							"scope": "known-person",
-							"version": "notice:313abad85d976f72374235fb3fc03b12b9a11160f67bb6188bdd379b17fa9495"
+							"version": "notice:562ca7c57bedf26666755dc81786be87814ef3a8dace4d8470ffcae91575b4c8"
 						}
 					],
 					"operations": [
@@ -4555,7 +4595,7 @@
 							"signal": "gpc"
 						}
 					],
-					"templateSet": "template-set:00",
+					"templateSet": "template-set:f94059f370a55b3033cbfb16ad7c644638fdcad6f538f999a6308d2c90c8c8f8",
 					"grantGranularity": {
 						"necessary": "purpose",
 						"functionality": "purpose",
@@ -4571,24 +4611,24 @@
 						"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:01.000Z",
-						"policy": "policy:c2d40b544411e2e480648e56f1aa391ff65842b5ec0a0c9ef8399dc1afdee6c9",
+						"policy": "policy:a4ff0f15e50b2460eeacd9f5a555c4a0ee653ac224fa407664cd023bba3099d9",
 						"release": "release:e0"
 					},
 					"decisions": {},
 					"deliveries": {
-						"notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64": {
+						"notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e": {
 							"at": "2026-06-01T00:00:02.000Z",
-							"version": "notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64"
+							"version": "notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e"
 						},
-						"notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0": {
+						"notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25": {
 							"at": "2026-06-01T00:00:02.000Z",
-							"version": "notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
+							"version": "notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
 						}
 					},
 					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:00"
+						"templateSet": "template-set:f94059f370a55b3033cbfb16ad7c644638fdcad6f538f999a6308d2c90c8c8f8"
 					},
 					"imported": [],
 					"lifts": {},

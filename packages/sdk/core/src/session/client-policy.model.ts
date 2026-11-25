@@ -127,6 +127,7 @@ export const toClientPolicy = function toClientPolicy(
 		container: init.envelopeInputs.presentation.container,
 		coverage: { ...wire.coverage },
 		duties: wire.duties,
+		edgeStyle: init.envelopeInputs.presentation.edgeStyle,
 		engine: init.artifact.engine,
 		hash: wire.hash,
 		// Notice ids are qualified row ids (`${packId}:${rowId}`, §10.12).

@@ -14,8 +14,6 @@ import type { BindingSession, SurfaceAdapter } from './envelope-binding';
 import {
 	carrierTargets,
 	createSurfaceText,
-	ENGLISH_SURFACE_TEXT,
-	fallbackTitle,
 	isPhoneWidth,
 	NOTICE_SLOTS,
 	renderedContainerOf,
@@ -41,12 +39,11 @@ import type {
 	SurfaceText,
 	SurfaceWording,
 } from './envelope-surface';
+import { SURFACE_SLOTS } from './surface-slots';
+import type { SurfaceSlot } from './surface-slots';
 import { getTextDirection } from './text-direction';
 
 export type SurfaceSource = 'banner' | 'dialog' | 'widget' | 'custom-ui';
-
-/** A container as a view renders it: `responsive` lets CSS pick, and the act records what was on screen. */
-export type SurfaceRendered = SurfaceContainer | 'responsive';
 
 /**
  * What the person saw when they acted (§3.4 rule 3). Every state carries
@@ -70,8 +67,8 @@ export interface SurfaceView {
 	readonly wording: string | undefined;
 	/** Whose choices the view showed (the session's subject). */
 	readonly authority: string | null;
-	/** The container this view renders (§4.3); an act records the one on screen. */
-	readonly container: SurfaceRendered;
+	/** The site's container this view renders (§4.3); an act records the one on screen. */
+	readonly container: SurfaceContainer;
 }
 
 /** What core's `session.capture()` returns; the controller only passes it back. */
@@ -87,7 +84,11 @@ export interface SurfacePressOptions {
 	right?: string;
 	/** What the person saw when they chose (§3.4 rule 3). */
 	view?: SurfaceCapture;
-	/** The container on screen when they chose (§4.3, §10.10). */
+	/**
+	 * The container on screen when they chose (§4.3, §10.10): the site's
+	 * container after the phone and blocking fallbacks, e.g. a bottom
+	 * Drawer for an `end` Drawer on a phone.
+	 */
 	container?: SurfaceContainer;
 	/** Epoch ms of a tap made before hydration (§2.5 rule 2). */
 	actionAt?: number;
@@ -201,11 +202,17 @@ export interface SurfaceHost {
 export interface SurfaceRowView {
 	readonly id: string;
 	readonly kind: string;
+	/** The control's label (`controlLabelSlot`), empty when the pack sent none. */
 	readonly title: string;
 	readonly lang: string;
+	/** A purpose's description (`control.purpose:<q>.description`). */
+	readonly description: string | undefined;
+	readonly descriptionLang: string | undefined;
 	readonly checked: boolean;
 	readonly disabled: boolean;
+	/** Why the row cannot be pressed (`controlNoteSlot`): guardian step or lock reason. */
 	readonly note: string | undefined;
+	readonly noteLang: string | undefined;
 	readonly children: readonly SurfaceRowView[];
 }
 
@@ -287,7 +294,15 @@ export interface SurfaceState {
 	readonly view: SurfaceView | null;
 	/** Settings actions: bound to `view`, source `dialog`. */
 	readonly actions: SurfaceBoundActions;
+	/**
+	 * Every word the stock UI shows, from the pack only: `text.ui(slot)`
+	 * for a named slot, `text.label(control)` for a control,
+	 * `text.descriptionOf` and `text.noteOf` for rows. A missing slot is
+	 * listed in `errors` and renders as empty text.
+	 */
 	readonly text: SurfaceText;
+	/** Each named slot's text (`text.ui`), for templates that read a record. */
+	readonly slots: Readonly<Record<SurfaceSlot, string>>;
 	/** The banner while it is open: from the first time a first layer is due until answered. */
 	readonly banner: SurfaceBanner | null;
 	/** The banner's footer, `banner?.footer`. */
@@ -297,15 +312,16 @@ export interface SurfaceState {
 	readonly description: string | undefined;
 	readonly settings: SurfaceActions | null;
 	/**
-	 * The envelope's container (`responsive` included), for `data-container`.
+	 * The envelope's container: the site's choice from its project config.
 	 * While the banner is open, `container`, `layout` and `blocking` come
-	 * from the view it opened with.
+	 * from the view it opened with. For a `data-*` attribute use
+	 * `layout.desktop.placement`.
 	 */
-	readonly container: SurfaceRendered | null;
+	readonly container: SurfaceContainer | null;
 	/**
 	 * The banner's Card, Banner or Drawer on each viewport, as the stock
-	 * `ConsentBanner` takes it (`container`): the host's presentation, else
-	 * the envelope's container, through `resolveLayout`. Pick `phone` where
+	 * `ConsentBanner` takes it (`container`): the envelope's container and
+	 * edge style through `resolveLayout`. Pick `phone` where
 	 * `PHONE_LAYOUT_QUERY` matches, as under contract 1.
 	 */
 	readonly layout: SurfaceLayout | null;
@@ -326,26 +342,36 @@ export interface SurfaceState {
 		readonly signalStatus: SurfaceControl | undefined;
 		readonly settings: SurfaceControl | undefined;
 		readonly actions: SurfaceBoundActions;
-		/** The region's accessible name, distinct from the settings link's. */
+		/** The region's accessible name (`links.label`), distinct from the settings link's. */
 		readonly label: string;
 	};
 	/** Each right of an alternative group separately, as settings list them. */
 	readonly rightEntries: readonly SurfaceRightEntry[];
-	/** Action labels from the wording, when the server sent them. */
+	/** Footer action labels (`control.<control id>`, Save `control.save`); empty when missing. */
 	readonly labels: Partial<Record<SurfaceAction, string>>;
 	readonly confirm: SurfaceConfirm | null;
-	/** Shown after core refused a choice made in a view that has since changed. */
+	/** `note.stale-view`, shown after core refused a choice made in a view that has since changed. */
 	readonly staleNote: string | undefined;
 	/** Persistent carriers; the banner's are on `banner.carriers`. */
 	readonly carriers: Partial<Record<CarrierId, SurfaceCarrier>>;
-	/** Missing required copy, one line per carrier or locked control. */
+	/**
+	 * Missing required copy, one line per carrier, locked control or slot
+	 * the pack did not send: a development error and a render-check
+	 * failure. Each line is logged once with `console.error`.
+	 */
 	readonly errors: readonly string[];
 	readonly noticeHref: string;
+	/** `status.exercised`. */
 	readonly exercisedText: string;
+	/** `control.lift`. */
 	readonly liftText: string;
+	/** `control.close`. */
 	readonly closeText: string;
+	/** `confirm.lift`. */
 	readonly confirmText: string;
+	/** `confirm.lift.yes`. */
 	readonly confirmYesText: string;
+	/** `control.cancel`. */
 	readonly cancelText: string;
 }
 
@@ -421,8 +447,10 @@ export interface SurfaceController {
 	/** The viewport width, for hosts without `matchMedia`; it only decides the container an act records. */
 	setViewportWidth: (width: number) => void;
 	/**
-	 * The host's prompt presentation (`container`, `edgeStyle`,
-	 * `blockUntilChoice`), the same props contract 1 takes.
+	 * The host's prompt presentation. Under contract 2 only
+	 * `blockUntilChoice` is read: the envelope's container and edge style
+	 * decide the layout, and a host `container` or `edgeStyle` logs a
+	 * one-time development warning.
 	 */
 	setPresentation: (presentation: SurfaceLayoutInput['presentation']) => void;
 	/** Stops every observer, timer and subscription. */
@@ -451,8 +479,39 @@ const changedSince = function changedSince(
 	);
 };
 
-const STALE_NOTE =
-	'A choice changed since you opened this. Review and save again.';
+// Typed here so the UI needs no Node types; bundlers replace the expression.
+declare const process: { env: { NODE_ENV?: string } };
+
+const isProduction = (): boolean => {
+	try {
+		return process.env.NODE_ENV === 'production';
+	} catch {
+		return false;
+	}
+};
+
+let warnedPresentation = false;
+
+/**
+ * The host's `blockUntilChoice`. Contract 2 takes the container and edge
+ * style from the envelope, so a host that passes either hears it once.
+ */
+const hostBlocking = function hostBlocking(
+	presentation: SurfaceLayoutInput['presentation']
+): boolean | undefined {
+	if (
+		!warnedPresentation &&
+		(presentation?.container !== undefined ||
+			presentation?.edgeStyle !== undefined) &&
+		!isProduction()
+	) {
+		warnedPresentation = true;
+		console.warn(
+			'[inth] A contract-2 session takes its container and edge style from the project config (the envelope); the `container` and `edgeStyle` you passed are ignored.'
+		);
+	}
+	return presentation?.blockUntilChoice;
+};
 
 const loadFormatter = async (): Promise<SurfaceWordingFormatter> => {
 	const { formatMessage } = await import('@inth/policy-packs/message');
@@ -468,7 +527,7 @@ export const createSurfaceController = function createSurfaceController(
 		viewportWidth?: number;
 		/** Loads the formatter `settingsOpened` hands the session; the ICU one by default. */
 		loadFormatter?: () => Promise<SurfaceWordingFormatter>;
-		/** The host's prompt presentation; see {@link SurfaceController.setPresentation}. */
+		/** The host's prompt presentation; only `blockUntilChoice` is read (see {@link SurfaceController.setPresentation}). */
 		presentation?: SurfaceLayoutInput['presentation'];
 	} = {}
 ): SurfaceController {
@@ -480,7 +539,7 @@ export const createSurfaceController = function createSurfaceController(
 	const draft = new Map<string, boolean>();
 	let draftView: SurfaceView | null = null;
 	let width = options.viewportWidth ?? FIRST_PAINT_WIDTH;
-	let { presentation } = options;
+	let blockUntilChoice = hostBlocking(options.presentation);
 	let confirm: SurfaceConfirm | null = null;
 	let staleNote = false;
 	let formatterAsked = false;
@@ -521,13 +580,25 @@ export const createSurfaceController = function createSurfaceController(
 		return stop;
 	};
 
-	const textNow = (): SurfaceText =>
+	/** Reports a slot the pack did not send, once per page. */
+	const reportMissing = function reportMissing(slot: string): void {
+		const error = `${slot}: no pack wording for this slot`;
+		if (!reported.has(error)) {
+			reported.add(error);
+			console.error(`@inth/sdk: ${error}; it renders empty.`);
+		}
+	};
+
+	const textNow = (
+		onMissing: (slot: string) => void = reportMissing
+	): SurfaceText =>
 		createSurfaceText(
 			{
 				language: session.view?.wording?.language ?? 'en',
 				slotText: (slot) => session.slotText(slot),
 			},
-			getTextDirection
+			getTextDirection,
+			onMissing
 		);
 
 	const viewOf = (env: SurfaceEnvelope, text: SurfaceText): SurfaceView => ({
@@ -541,11 +612,11 @@ export const createSurfaceController = function createSurfaceController(
 		wording: session.view?.wording?.templateSet,
 	});
 
-	/** The layout `env` renders with: the host's presentation, else its own container. */
+	/** The layout `env` renders with: its own container, blocking as the host asks and the pack allows. */
 	const layoutOf = (env: SurfaceEnvelope): SurfaceLayout =>
 		resolveSurfaceLayout(env, {
+			blockUntilChoice,
 			pageBlocking: session.view?.policy.duties?.pageBlocking,
-			presentation,
 		});
 
 	/** The container on screen now, by the media query the stock banner picks its layout with. */
@@ -644,24 +715,36 @@ export const createSurfaceController = function createSurfaceController(
 		banner = { phase: 'open', policy, shown: snapshotBanner(env) };
 	};
 
+	/** A row's label, description and note, each with its language. */
+	const labelled = function labelled(
+		text: SurfaceText,
+		control: SurfaceControl
+	): Omit<SurfaceRowView, 'checked' | 'children' | 'disabled'> {
+		const label = text.labelOf(control);
+		const description = text.descriptionOf(control);
+		const note = text.noteOf(control);
+		return {
+			description: description?.text,
+			descriptionLang: description?.lang,
+			id: control.id,
+			kind: control.kind,
+			lang: label?.lang ?? text.language,
+			note: note?.text,
+			noteLang: note?.lang,
+			title: label?.text ?? '',
+		};
+	};
+
 	const rowView = function rowView(
 		text: SurfaceText,
 		row: SurfaceRow
 	): SurfaceRowView {
 		const { control } = row;
-		const label = text.labelOf(control, fallbackTitle(control));
 		return {
+			...labelled(text, control),
 			checked: row.checked,
 			children: row.children.map((child) => rowView(text, child)),
 			disabled: row.disabled,
-			id: control.id,
-			kind: control.kind,
-			lang: label?.lang ?? text.language,
-			note: row.needsGuardian
-				? (text.slot('note.needs-guardian')?.text ??
-					ENGLISH_SURFACE_TEXT.needsGuardian)
-				: undefined,
-			title: label?.text ?? '',
 		};
 	};
 
@@ -689,7 +772,20 @@ export const createSurfaceController = function createSurfaceController(
 	// oxlint-disable-next-line complexity -- One projection of the envelope.
 	const compute = function compute(): SurfaceState {
 		const env = session.envelope;
-		const text = textNow();
+		const missing = new Set<string>();
+		const text = textNow((slot) => {
+			missing.add(slot);
+			reportMissing(slot);
+		});
+		const slots = Object.fromEntries(
+			SURFACE_SLOTS.map((id) => [id, env ? text.ui(id) : ''])
+		) as Record<SurfaceSlot, string>;
+		// Every control's label, description and note must come from the pack.
+		for (const c of env?.controls ?? []) {
+			text.labelOf(c);
+			text.descriptionOf(c);
+			text.noteOf(c);
+		}
 		const view = env ? viewOf(env, text) : null;
 		const shown = banner.phase === 'open' ? banner.shown : null;
 		// The banner's own view: delivery that ends the first layer does not move it.
@@ -699,13 +795,10 @@ export const createSurfaceController = function createSurfaceController(
 		const labels: Partial<Record<SurfaceAction, string>> = {};
 		for (const actions of [settings, shown?.footer]) {
 			for (const [action, id] of Object.entries(actions?.controls ?? {})) {
-				const label =
+				labels[action as SurfaceAction] =
 					id === SAVE_CONTROL
-						? (text.slot('control.save')?.text ?? ENGLISH_SURFACE_TEXT.save)
-						: text.slot(`control.${id}`)?.text;
-				if (label !== undefined) {
-					labels[action as SurfaceAction] = label;
-				}
+						? text.ui('control.save')
+						: (text.slot(`control.${id}`)?.text ?? '');
 			}
 		}
 		const links = env ? surfaceLinks(env) : null;
@@ -728,6 +821,7 @@ export const createSurfaceController = function createSurfaceController(
 			...(env?.controls ?? [])
 				.filter((c) => c.locked && !text.labelOf(c))
 				.map((c) => `${c.id}: no pack wording for this locked control`),
+			...[...missing].map((slot) => `${slot}: no pack wording for this slot`),
 		];
 		const shownBanner: SurfaceBanner | null = shown
 			? {
@@ -752,24 +846,21 @@ export const createSurfaceController = function createSurfaceController(
 			actions: makeActions('settings', () => view, 'dialog'),
 			banner: shownBanner,
 			blocking: layout?.desktop.blocking ?? false,
-			cancelText: text.slot('control.cancel')?.text ?? 'Cancel',
+			cancelText: slots['control.cancel'],
 			carriers,
-			closeText: text.slot('control.close')?.text ?? 'Close',
+			closeText: slots['control.close'],
 			confirm: confirmNow(),
-			confirmText:
-				text.slot('confirm.lift')?.text ??
-				'Confirm that you want to allow this again.',
-			confirmYesText: text.slot('confirm.lift.yes')?.text ?? 'Confirm',
+			confirmText: slots['confirm.lift'],
+			confirmYesText: slots['confirm.lift.yes'],
 			container: layoutEnv?.container ?? null,
 			description: shown?.body?.text,
 			envelope: env,
 			errors,
-			exercisedText:
-				text.slot('status.exercised')?.text ?? ENGLISH_SURFACE_TEXT.exercised,
+			exercisedText: slots['status.exercised'],
 			first: shown?.footer ?? null,
 			labels,
 			layout,
-			liftText: text.slot('control.lift')?.text ?? 'Allow again',
+			liftText: slots['control.lift'],
 			links,
 			noticeHref:
 				(links?.noticeAtCollection && legal[links.noticeAtCollection.id]) ??
@@ -778,8 +869,7 @@ export const createSurfaceController = function createSurfaceController(
 			persistent: {
 				// oxlint-disable-next-line no-use-before-define -- As above.
 				actions: makeActions('first', () => view, 'widget'),
-				label:
-					text.slot('links.label')?.text ?? ENGLISH_SURFACE_TEXT.privacyLinks,
+				label: slots['links.label'],
 				noticeAtCollection: links?.noticeAtCollection,
 				rights: (links?.rights ?? []).filter(placedPersistent),
 				settings: links?.settings,
@@ -788,25 +878,17 @@ export const createSurfaceController = function createSurfaceController(
 			rightEntries: rightEntriesOf(text, links),
 			rowViews: [
 				...rows.map((row) => rowView(text, row)),
-				...(links?.objections ?? []).map((c) => {
-					const label = text.labelOf(c, fallbackTitle(c));
-					return {
-						checked: c.value === true,
-						children: [],
-						disabled: c.disabled === true,
-						id: c.id,
-						kind: c.kind,
-						lang: label?.lang ?? text.language,
-						note: undefined,
-						title: label?.text ?? '',
-					};
-				}),
+				...(links?.objections ?? []).map((c) => ({
+					...labelled(text, c),
+					checked: c.value === true,
+					children: [],
+					disabled: c.disabled === true,
+				})),
 			],
 			rows,
 			settings,
-			staleNote: staleNote
-				? (text.slot('note.stale-view')?.text ?? STALE_NOTE)
-				: undefined,
+			slots,
+			staleNote: staleNote ? slots['note.stale-view'] : undefined,
 			text,
 			title: shown?.title?.text,
 			view,
@@ -1202,8 +1284,11 @@ export const createSurfaceController = function createSurfaceController(
 	const setPresentation = function setPresentation(
 		next: SurfaceLayoutInput['presentation']
 	): void {
-		presentation = next;
-		notify();
+		const blocking = hostBlocking(next);
+		if (blocking !== blockUntilChoice) {
+			blockUntilChoice = blocking;
+			notify();
+		}
 	};
 
 	return {
@@ -1366,7 +1451,7 @@ export interface FirstPaintInput {
 	readonly subjectId?: string;
 	/** Formatted slot text; defaults to the `/init` wording with no substitution. */
 	readonly slotText?: (slot: string) => SurfaceLabel | null;
-	/** The host's prompt presentation, as the browser's controller gets it. */
+	/** The host's prompt presentation, as the browser's controller gets it: only `blockUntilChoice` is read. */
 	readonly presentation?: SurfaceLayoutInput['presentation'];
 }
 

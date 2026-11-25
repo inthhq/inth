@@ -12,7 +12,10 @@
 			],
 			"screen": {
 				"envelope": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"grants": {
@@ -97,6 +100,7 @@
 							"viewRevision": "root"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "choice",
@@ -108,10 +112,13 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:fd75b9e4d5a32dc345d7ddf6c10e28291f41f75a42a35001154c654f80b939b1"
+					"hash": "envelope:98c4ca7da381a960901a50d19423e968d24a7d06c17902823812c4c39d90b76c"
 				},
 				"layer": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"grants": {
@@ -196,6 +203,7 @@
 							"viewRevision": "root"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "choice",
@@ -207,7 +215,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:fd75b9e4d5a32dc345d7ddf6c10e28291f41f75a42a35001154c654f80b939b1"
+					"hash": "envelope:98c4ca7da381a960901a50d19423e968d24a7d06c17902823812c4c39d90b76c"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -227,18 +235,18 @@
 						},
 						"reject-all": {
 							"description": "",
-							"label": "Reject All",
+							"label": "Reject all",
 							"lines": [],
 							"missing": false
 						},
 						"purpose:measurement": {
-							"description": "Measures how the app is used and how it performs.",
+							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"label": "Analytics",
 							"lines": [],
 							"missing": false
 						},
 						"purpose:marketing": {
-							"description": "Shows you advertising that is relevant to you.",
+							"description": "These cookies are used to deliver relevant advertisements and track their effectiveness.",
 							"label": "Marketing",
 							"lines": [],
 							"missing": false
@@ -251,7 +259,7 @@
 						},
 						"close": {
 							"description": "",
-							"label": "Dismiss",
+							"label": "Close",
 							"lines": [],
 							"missing": false
 						}
@@ -260,7 +268,7 @@
 					"strings": {
 						"acceptAll": "Accept All",
 						"acknowledge": "Acknowledge",
-						"body": "Choose how your data may be used. You can change this at any time.",
+						"body": "This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
 						"confirmRightLift": "Confirm",
 						"confirmRightLiftDescription": "Confirm that you want to withdraw this request. This expires in 15 minutes.",
 						"customize": "Customize",
@@ -301,7 +309,7 @@
 						{
 							"children": [],
 							"control": "purpose:measurement",
-							"description": "Measures how the app is used and how it performs.",
+							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"disabled": false,
 							"kind": "purpose-switch",
 							"label": "Analytics",
@@ -310,7 +318,7 @@
 						{
 							"children": [],
 							"control": "purpose:marketing",
-							"description": "Shows you advertising that is relevant to you.",
+							"description": "These cookies are used to deliver relevant advertisements and track their effectiveness.",
 							"disabled": false,
 							"kind": "purpose-switch",
 							"label": "Marketing",
@@ -328,7 +336,10 @@
 			],
 			"screen": {
 				"envelope": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"grants": {
@@ -413,6 +424,7 @@
 							"viewRevision": "root"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "choice",
@@ -424,10 +436,13 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:fd75b9e4d5a32dc345d7ddf6c10e28291f41f75a42a35001154c654f80b939b1"
+					"hash": "envelope:98c4ca7da381a960901a50d19423e968d24a7d06c17902823812c4c39d90b76c"
 				},
 				"layer": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"grants": {
@@ -512,6 +527,7 @@
 							"viewRevision": "root"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "choice",
@@ -523,7 +539,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:fd75b9e4d5a32dc345d7ddf6c10e28291f41f75a42a35001154c654f80b939b1"
+					"hash": "envelope:98c4ca7da381a960901a50d19423e968d24a7d06c17902823812c4c39d90b76c"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -545,18 +561,18 @@
 						},
 						"reject-all": {
 							"description": "",
-							"label": "Reject All",
+							"label": "Reject all",
 							"lines": [],
 							"missing": false
 						},
 						"purpose:measurement": {
-							"description": "Measures how the app is used and how it performs.",
+							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"label": "Analytics",
 							"lines": [],
 							"missing": false
 						},
 						"purpose:marketing": {
-							"description": "Shows you advertising that is relevant to you.",
+							"description": "These cookies are used to deliver relevant advertisements and track their effectiveness.",
 							"label": "Marketing",
 							"lines": [],
 							"missing": false
@@ -569,7 +585,7 @@
 						},
 						"close": {
 							"description": "",
-							"label": "Dismiss",
+							"label": "Close",
 							"lines": [],
 							"missing": false
 						}
@@ -578,7 +594,7 @@
 					"strings": {
 						"acceptAll": "Accept All",
 						"acknowledge": "Acknowledge",
-						"body": "Choose how your data may be used. You can change this at any time.",
+						"body": "This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
 						"confirmRightLift": "Confirm",
 						"confirmRightLiftDescription": "Confirm that you want to withdraw this request. This expires in 15 minutes.",
 						"customize": "Customize",
@@ -619,7 +635,7 @@
 						{
 							"children": [],
 							"control": "purpose:measurement",
-							"description": "Measures how the app is used and how it performs.",
+							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"disabled": false,
 							"kind": "purpose-switch",
 							"label": "Analytics",
@@ -628,7 +644,7 @@
 						{
 							"children": [],
 							"control": "purpose:marketing",
-							"description": "Shows you advertising that is relevant to you.",
+							"description": "These cookies are used to deliver relevant advertisements and track their effectiveness.",
 							"disabled": false,
 							"kind": "purpose-switch",
 							"label": "Marketing",
@@ -646,7 +662,10 @@
 			],
 			"screen": {
 				"envelope": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"grants": {
@@ -769,6 +788,7 @@
 							"viewRevision": "root"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "choice",
@@ -780,10 +800,13 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:de6b55ecce59b727936b296467d4c764111b876214c7803ac305b19afe06b333"
+					"hash": "envelope:8883094b9e0a07a74abe9ed84195a357dbf5cdf45ad3f0062ed59f45f467fab9"
 				},
 				"layer": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"grants": {
@@ -906,6 +929,7 @@
 							"viewRevision": "root"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "choice",
@@ -917,7 +941,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:de6b55ecce59b727936b296467d4c764111b876214c7803ac305b19afe06b333"
+					"hash": "envelope:8883094b9e0a07a74abe9ed84195a357dbf5cdf45ad3f0062ed59f45f467fab9"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -937,31 +961,31 @@
 						},
 						"reject-all": {
 							"description": "",
-							"label": "Reject All",
+							"label": "Reject all",
 							"lines": [],
 							"missing": false
 						},
 						"purpose:measurement": {
-							"description": "Measures how the app is used and how it performs.",
+							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"label": "Analytics",
 							"lines": [],
 							"missing": false
 						},
 						"op:stats@measurement": {
 							"description": "",
-							"label": "acme",
+							"label": "stats",
 							"lines": [],
 							"missing": false
 						},
 						"purpose:marketing": {
-							"description": "Shows you advertising that is relevant to you.",
+							"description": "These cookies are used to deliver relevant advertisements and track their effectiveness.",
 							"label": "Marketing",
 							"lines": [],
 							"missing": false
 						},
 						"op:ads@marketing": {
 							"description": "",
-							"label": "acme",
+							"label": "ads",
 							"lines": [],
 							"missing": false
 						},
@@ -973,7 +997,7 @@
 						},
 						"close": {
 							"description": "",
-							"label": "Dismiss",
+							"label": "Close",
 							"lines": [],
 							"missing": false
 						}
@@ -982,7 +1006,7 @@
 					"strings": {
 						"acceptAll": "Accept All",
 						"acknowledge": "Acknowledge",
-						"body": "Choose how your data may be used. You can change this at any time.",
+						"body": "This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
 						"confirmRightLift": "Confirm",
 						"confirmRightLiftDescription": "Confirm that you want to withdraw this request. This expires in 15 minutes.",
 						"customize": "Customize",
@@ -1028,12 +1052,12 @@
 									"description": "",
 									"disabled": false,
 									"kind": "operation-switch",
-									"label": "acme",
+									"label": "stats",
 									"value": false
 								}
 							],
 							"control": "purpose:measurement",
-							"description": "Measures how the app is used and how it performs.",
+							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"disabled": false,
 							"kind": "purpose-switch",
 							"label": "Analytics",
@@ -1047,12 +1071,12 @@
 									"description": "",
 									"disabled": false,
 									"kind": "operation-switch",
-									"label": "acme",
+									"label": "ads",
 									"value": false
 								}
 							],
 							"control": "purpose:marketing",
-							"description": "Shows you advertising that is relevant to you.",
+							"description": "These cookies are used to deliver relevant advertisements and track their effectiveness.",
 							"disabled": false,
 							"kind": "purpose-switch",
 							"label": "Marketing",
@@ -1070,7 +1094,10 @@
 			],
 			"screen": {
 				"envelope": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"grants": {
@@ -1155,6 +1182,7 @@
 							"viewRevision": "root"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "choice",
@@ -1166,10 +1194,13 @@
 					"onClose": "refuse",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:9ea0eb777958b5503e6d7fa52c167e57475a37f69e3180b6db3187b0aa336f45"
+					"hash": "envelope:18c557dee1b2bc8911c450c676b09dcab923c0a25199cb9fe905ed05a3415324"
 				},
 				"layer": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"grants": {
@@ -1254,6 +1285,7 @@
 							"viewRevision": "root"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "choice",
@@ -1265,7 +1297,7 @@
 					"onClose": "refuse",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:9ea0eb777958b5503e6d7fa52c167e57475a37f69e3180b6db3187b0aa336f45"
+					"hash": "envelope:18c557dee1b2bc8911c450c676b09dcab923c0a25199cb9fe905ed05a3415324"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -1285,18 +1317,18 @@
 						},
 						"reject-all": {
 							"description": "",
-							"label": "Reject All",
+							"label": "Reject all",
 							"lines": [],
 							"missing": false
 						},
 						"purpose:measurement": {
-							"description": "Measures how the app is used and how it performs.",
+							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"label": "Analytics",
 							"lines": [],
 							"missing": false
 						},
 						"purpose:marketing": {
-							"description": "Shows you advertising that is relevant to you.",
+							"description": "These cookies are used to deliver relevant advertisements and track their effectiveness.",
 							"label": "Marketing",
 							"lines": [],
 							"missing": false
@@ -1309,7 +1341,7 @@
 						},
 						"close": {
 							"description": "",
-							"label": "Dismiss",
+							"label": "Close",
 							"lines": [],
 							"missing": false
 						}
@@ -1318,7 +1350,7 @@
 					"strings": {
 						"acceptAll": "Accept All",
 						"acknowledge": "Acknowledge",
-						"body": "Choose how your data may be used. You can change this at any time.",
+						"body": "This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
 						"confirmRightLift": "Confirm",
 						"confirmRightLiftDescription": "Confirm that you want to withdraw this request. This expires in 15 minutes.",
 						"customize": "Customize",
@@ -1359,7 +1391,7 @@
 						{
 							"children": [],
 							"control": "purpose:measurement",
-							"description": "Measures how the app is used and how it performs.",
+							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"disabled": false,
 							"kind": "purpose-switch",
 							"label": "Analytics",
@@ -1368,7 +1400,7 @@
 						{
 							"children": [],
 							"control": "purpose:marketing",
-							"description": "Shows you advertising that is relevant to you.",
+							"description": "These cookies are used to deliver relevant advertisements and track their effectiveness.",
 							"disabled": false,
 							"kind": "purpose-switch",
 							"label": "Marketing",
@@ -1390,7 +1422,10 @@
 			],
 			"screen": {
 				"envelope": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"group": "objections",
@@ -1452,7 +1487,7 @@
 							"locked": false,
 							"notice": {
 								"id": "xt:device-access",
-								"version": "notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64"
+								"version": "notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
 							},
 							"required": true,
 							"scope": "device",
@@ -1479,6 +1514,7 @@
 							"viewRevision": "r1"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "notice",
@@ -1487,16 +1523,19 @@
 						"offer": []
 					},
 					"notices": [
-						"notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64",
-						"notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
+						"notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e",
+						"notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
 					],
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:5e6ec2542d8330722e5e130ebccfcd8b74296ee6dc561dd4ffc28c660acc81b1"
+					"hash": "envelope:cbb4fa31d757a1160ffcaad42817d4e7c7d3b34836cc9eaaae69ab7ab4e0a877"
 				},
 				"layer": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"group": "objections",
@@ -1558,7 +1597,7 @@
 							"locked": false,
 							"notice": {
 								"id": "xt:device-access",
-								"version": "notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64"
+								"version": "notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
 							},
 							"required": true,
 							"scope": "device",
@@ -1585,6 +1624,7 @@
 							"viewRevision": "r1"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "notice",
@@ -1593,13 +1633,13 @@
 						"offer": []
 					},
 					"notices": [
-						"notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64",
-						"notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
+						"notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e",
+						"notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
 					],
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:5e6ec2542d8330722e5e130ebccfcd8b74296ee6dc561dd4ffc28c660acc81b1"
+					"hash": "envelope:cbb4fa31d757a1160ffcaad42817d4e7c7d3b34836cc9eaaae69ab7ab4e0a877"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -1620,7 +1660,7 @@
 					"controls": {
 						"object:chat": {
 							"description": "",
-							"label": "acme",
+							"label": "chat",
 							"lines": [],
 							"missing": false
 						},
@@ -1644,7 +1684,7 @@
 						},
 						"acknowledge": {
 							"description": "",
-							"label": "Acknowledge",
+							"label": "OK",
 							"lines": [],
 							"missing": false
 						},
@@ -1656,7 +1696,7 @@
 						},
 						"close": {
 							"description": "",
-							"label": "Dismiss",
+							"label": "Close",
 							"lines": [],
 							"missing": false
 						}
@@ -1665,7 +1705,7 @@
 					"strings": {
 						"acceptAll": "Accept All",
 						"acknowledge": "Acknowledge",
-						"body": "We process your data to deliver this app. Learn more in the settings.",
+						"body": "This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
 						"confirmRightLift": "Confirm",
 						"confirmRightLiftDescription": "Confirm that you want to withdraw this request. This expires in 15 minutes.",
 						"customize": "Customize",
@@ -1716,7 +1756,7 @@
 							"description": "",
 							"disabled": false,
 							"kind": "objection-switch",
-							"label": "acme",
+							"label": "chat",
 							"value": true
 						}
 					]
@@ -1731,7 +1771,10 @@
 			],
 			"screen": {
 				"envelope": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"grants": {
@@ -1974,6 +2017,7 @@
 							"viewRevision": "root"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "choice",
@@ -1985,10 +2029,13 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:1802c5ad20d7d37b6cfc8e404e06de8d2a9f556570188e02383ccd9187b6559d"
+					"hash": "envelope:8a560e06cd2ee4feacf8c25cbe5acddfd439fac9136bd03197ad93fb082ee5f5"
 				},
 				"layer": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"grants": {
@@ -2231,6 +2278,7 @@
 							"viewRevision": "root"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "choice",
@@ -2242,7 +2290,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:1802c5ad20d7d37b6cfc8e404e06de8d2a9f556570188e02383ccd9187b6559d"
+					"hash": "envelope:8a560e06cd2ee4feacf8c25cbe5acddfd439fac9136bd03197ad93fb082ee5f5"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -2262,73 +2310,73 @@
 						},
 						"reject-all": {
 							"description": "",
-							"label": "Reject All",
+							"label": "Reject all",
 							"lines": [],
 							"missing": false
 						},
 						"purpose:necessary": {
-							"description": "Required for the app to work. It cannot be turned off.",
+							"description": "These cookies are essential for the website to function properly and cannot be disabled.",
 							"label": "Strictly Necessary",
 							"lines": [],
 							"missing": false
 						},
 						"purpose:functionality": {
-							"description": "Enables features you ask for, such as saved settings.",
+							"description": "These cookies enable enhanced functionality and personalization of the website.",
 							"label": "Functionality",
 							"lines": [],
 							"missing": false
 						},
 						"purpose:experience": {
-							"description": "Improves how the app responds to you.",
+							"description": "These cookies help us provide a better user experience and test new features.",
 							"label": "Experience",
 							"lines": [],
 							"missing": false
 						},
 						"purpose:measurement": {
-							"description": "Measures how the app is used and how it performs.",
+							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"label": "Analytics",
 							"lines": [],
 							"missing": false
 						},
 						"purpose:marketing": {
-							"description": "Shows you advertising that is relevant to you.",
+							"description": "These cookies are used to deliver relevant advertisements and track their effectiveness.",
 							"label": "Marketing",
 							"lines": [],
 							"missing": false
 						},
 						"sep:purpose:necessary#necessary#sale": {
 							"description": "",
-							"label": "purpose:necessary (sale)",
+							"label": "Strictly Necessary: Selling your personal information",
 							"lines": [],
 							"missing": false
 						},
 						"sep:purpose:functionality#functionality#sale": {
 							"description": "",
-							"label": "purpose:functionality (sale)",
+							"label": "Functionality: Selling your personal information",
 							"lines": [],
 							"missing": false
 						},
 						"sep:purpose:experience#experience#sale": {
 							"description": "",
-							"label": "purpose:experience (sale)",
+							"label": "Experience: Selling your personal information",
 							"lines": [],
 							"missing": false
 						},
 						"sep:purpose:measurement#measurement#sale": {
 							"description": "",
-							"label": "purpose:measurement (sale)",
+							"label": "Analytics: Selling your personal information",
 							"lines": [],
 							"missing": false
 						},
 						"sep:crm#marketing#sale": {
 							"description": "",
-							"label": "acme (sale)",
+							"label": "crm: Selling your personal information",
 							"lines": [],
 							"missing": false
 						},
 						"sep:purpose:marketing#marketing#sale": {
 							"description": "",
-							"label": "purpose:marketing (sale)",
+							"label": "Marketing: Selling your personal information",
 							"lines": [],
 							"missing": false
 						},
@@ -2340,7 +2388,7 @@
 						},
 						"close": {
 							"description": "",
-							"label": "Dismiss",
+							"label": "Close",
 							"lines": [],
 							"missing": false
 						}
@@ -2349,7 +2397,7 @@
 					"strings": {
 						"acceptAll": "Accept All",
 						"acknowledge": "Acknowledge",
-						"body": "Choose how your data may be used. You can change this at any time.",
+						"body": "This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
 						"confirmRightLift": "Confirm",
 						"confirmRightLiftDescription": "Confirm that you want to withdraw this request. This expires in 15 minutes.",
 						"customize": "Customize",
@@ -2395,12 +2443,12 @@
 									"description": "",
 									"disabled": false,
 									"kind": "separate-switch",
-									"label": "purpose:necessary (sale)",
+									"label": "Strictly Necessary: Selling your personal information",
 									"value": false
 								}
 							],
 							"control": "purpose:necessary",
-							"description": "Required for the app to work. It cannot be turned off.",
+							"description": "These cookies are essential for the website to function properly and cannot be disabled.",
 							"disabled": false,
 							"kind": "purpose-switch",
 							"label": "Strictly Necessary",
@@ -2414,12 +2462,12 @@
 									"description": "",
 									"disabled": false,
 									"kind": "separate-switch",
-									"label": "purpose:functionality (sale)",
+									"label": "Functionality: Selling your personal information",
 									"value": false
 								}
 							],
 							"control": "purpose:functionality",
-							"description": "Enables features you ask for, such as saved settings.",
+							"description": "These cookies enable enhanced functionality and personalization of the website.",
 							"disabled": false,
 							"kind": "purpose-switch",
 							"label": "Functionality",
@@ -2433,12 +2481,12 @@
 									"description": "",
 									"disabled": false,
 									"kind": "separate-switch",
-									"label": "purpose:experience (sale)",
+									"label": "Experience: Selling your personal information",
 									"value": false
 								}
 							],
 							"control": "purpose:experience",
-							"description": "Improves how the app responds to you.",
+							"description": "These cookies help us provide a better user experience and test new features.",
 							"disabled": false,
 							"kind": "purpose-switch",
 							"label": "Experience",
@@ -2452,12 +2500,12 @@
 									"description": "",
 									"disabled": false,
 									"kind": "separate-switch",
-									"label": "purpose:measurement (sale)",
+									"label": "Analytics: Selling your personal information",
 									"value": false
 								}
 							],
 							"control": "purpose:measurement",
-							"description": "Measures how the app is used and how it performs.",
+							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"disabled": false,
 							"kind": "purpose-switch",
 							"label": "Analytics",
@@ -2471,7 +2519,7 @@
 									"description": "",
 									"disabled": false,
 									"kind": "separate-switch",
-									"label": "acme (sale)",
+									"label": "crm: Selling your personal information",
 									"value": false
 								},
 								{
@@ -2480,12 +2528,12 @@
 									"description": "",
 									"disabled": false,
 									"kind": "separate-switch",
-									"label": "purpose:marketing (sale)",
+									"label": "Marketing: Selling your personal information",
 									"value": false
 								}
 							],
 							"control": "purpose:marketing",
-							"description": "Shows you advertising that is relevant to you.",
+							"description": "These cookies are used to deliver relevant advertisements and track their effectiveness.",
 							"disabled": false,
 							"kind": "purpose-switch",
 							"label": "Marketing",
@@ -2503,7 +2551,10 @@
 			],
 			"screen": {
 				"envelope": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"grants": {
@@ -2608,6 +2659,7 @@
 							"viewRevision": "root"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "choice",
@@ -2619,10 +2671,13 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:b6b3e3b462c0ebdbf8c88303937b9b7a8054b173538870ceb028fbc1541c250a"
+					"hash": "envelope:86989a678df56eb62727a9f54e421da86ceb9dab2f2df2c688e4267aac97247e"
 				},
 				"layer": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"grants": {
@@ -2727,6 +2782,7 @@
 							"viewRevision": "root"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "choice",
@@ -2738,7 +2794,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:b6b3e3b462c0ebdbf8c88303937b9b7a8054b173538870ceb028fbc1541c250a"
+					"hash": "envelope:86989a678df56eb62727a9f54e421da86ceb9dab2f2df2c688e4267aac97247e"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -2758,25 +2814,25 @@
 						},
 						"reject-all": {
 							"description": "",
-							"label": "Reject All",
+							"label": "Reject all",
 							"lines": [],
 							"missing": false
 						},
 						"purpose:measurement": {
-							"description": "Measures how the app is used and how it performs.",
+							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"label": "Analytics",
 							"lines": [],
 							"missing": false
 						},
 						"step:guardian:analytics@measurement": {
 							"description": "Needs a parent or guardian",
-							"label": "Consent from a parent or guardian",
+							"label": "Parent or guardian agrees: analytics",
 							"lines": [],
 							"missing": false
 						},
 						"step:self:analytics@measurement": {
 							"description": "",
-							"label": "Your consent",
+							"label": "I agree: analytics",
 							"lines": [],
 							"missing": false
 						},
@@ -2788,7 +2844,7 @@
 						},
 						"close": {
 							"description": "",
-							"label": "Dismiss",
+							"label": "Close",
 							"lines": [],
 							"missing": false
 						}
@@ -2797,7 +2853,7 @@
 					"strings": {
 						"acceptAll": "Accept All",
 						"acknowledge": "Acknowledge",
-						"body": "Choose how your data may be used. You can change this at any time.",
+						"body": "This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
 						"confirmRightLift": "Confirm",
 						"confirmRightLiftDescription": "Confirm that you want to withdraw this request. This expires in 15 minutes.",
 						"customize": "Customize",
@@ -2843,7 +2899,7 @@
 									"description": "Needs a parent or guardian",
 									"disabled": true,
 									"kind": "consent-step",
-									"label": "Consent from a parent or guardian",
+									"label": "Parent or guardian agrees: analytics",
 									"value": false
 								},
 								{
@@ -2852,12 +2908,12 @@
 									"description": "",
 									"disabled": false,
 									"kind": "consent-step",
-									"label": "Your consent",
+									"label": "I agree: analytics",
 									"value": false
 								}
 							],
 							"control": "purpose:measurement",
-							"description": "Measures how the app is used and how it performs.",
+							"description": "These cookies help us understand how visitors interact with the website and improve its performance.",
 							"disabled": false,
 							"kind": "purpose-switch",
 							"label": "Analytics",
@@ -2875,7 +2931,10 @@
 			],
 			"screen": {
 				"envelope": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"group": "primary",
@@ -2907,6 +2966,7 @@
 							"viewRevision": "r1"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "none",
@@ -2918,7 +2978,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:69a41cd45ee0a24f65e884f1a6b65eb45ddad648fd644664813db02fae20ee90"
+					"hash": "envelope:42239158729d08608a7af8d8cfd6c04846ed7b9acaaebe829769394d68d64f2b"
 				},
 				"layer": null,
 				"lifts": [],
@@ -2955,7 +3015,7 @@
 					"strings": {
 						"acceptAll": "Accept All",
 						"acknowledge": "Acknowledge",
-						"body": "Choose how your data may be used. You can change this at any time.",
+						"body": "This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
 						"confirmRightLift": "Confirm",
 						"confirmRightLiftDescription": "Confirm that you want to withdraw this request. This expires in 15 minutes.",
 						"customize": "Customize",
@@ -2997,7 +3057,10 @@
 			],
 			"screen": {
 				"envelope": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"group": "primary",
@@ -3029,6 +3092,7 @@
 							"viewRevision": "r2"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "none",
@@ -3040,7 +3104,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:57352eb9bb64613bfacc88c8230326143af72a678f33501d9d3256f669f8abf5"
+					"hash": "envelope:3569ebbfa8f1aa77d916d231dcd7fc5e1d975022a50562cb5e0820c2bdc83715"
 				},
 				"layer": null,
 				"lifts": [
@@ -3084,7 +3148,7 @@
 					"strings": {
 						"acceptAll": "Accept All",
 						"acknowledge": "Acknowledge",
-						"body": "Choose how your data may be used. You can change this at any time.",
+						"body": "This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
 						"confirmRightLift": "Confirm",
 						"confirmRightLiftDescription": "Confirm that you want to withdraw this request. This expires in 15 minutes.",
 						"customize": "Customize",
@@ -3128,7 +3192,10 @@
 			],
 			"screen": {
 				"envelope": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"group": "objections",
@@ -3161,13 +3228,14 @@
 							"locked": false,
 							"notice": {
 								"id": "@settings-link",
-								"version": "notice:70ef4719b25d87ecc8bcbf7d804869f68ce3c2aa759e423120351b1860be6c66"
+								"version": "notice:8c16effd2cb6a597f7cc0efc10b5bff991989576b1eff1e4601da8c0cef8fd1e"
 							},
 							"required": true,
 							"scope": "device",
 							"viewRevision": "root"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "none",
@@ -3176,12 +3244,12 @@
 						"offer": []
 					},
 					"notices": [
-						"notice:70ef4719b25d87ecc8bcbf7d804869f68ce3c2aa759e423120351b1860be6c66"
+						"notice:8c16effd2cb6a597f7cc0efc10b5bff991989576b1eff1e4601da8c0cef8fd1e"
 					],
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:9974217850ac4ddb875cd3fc6351c9353c6c1c0829081bcfe64fa6626fd6b0ef"
+					"hash": "envelope:a1547c3551e920ac60e95993fe5d43b2fa34d76cd29d360e58e195e90afac52f"
 				},
 				"layer": null,
 				"lifts": [],
@@ -3196,7 +3264,7 @@
 					"controls": {
 						"object:chat": {
 							"description": "",
-							"label": "acme",
+							"label": "chat",
 							"lines": [],
 							"missing": false
 						},
@@ -3219,7 +3287,7 @@
 					"strings": {
 						"acceptAll": "Accept All",
 						"acknowledge": "Acknowledge",
-						"body": "Choose how your data may be used. You can change this at any time.",
+						"body": "This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
 						"confirmRightLift": "Confirm",
 						"confirmRightLiftDescription": "Confirm that you want to withdraw this request. This expires in 15 minutes.",
 						"customize": "Customize",
@@ -3254,7 +3322,7 @@
 							"description": "",
 							"disabled": false,
 							"kind": "objection-switch",
-							"label": "acme",
+							"label": "chat",
 							"value": true
 						}
 					]
@@ -3269,7 +3337,10 @@
 			],
 			"screen": {
 				"envelope": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"group": "objections",
@@ -3322,6 +3393,7 @@
 							"viewRevision": "root"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "none",
@@ -3330,15 +3402,18 @@
 						"offer": []
 					},
 					"notices": [
-						"notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
+						"notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e"
 					],
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:c75645383bd7f8e099af83d2438ca8a29bef110e7efa747f89c0485297919213"
+					"hash": "envelope:555030449a92a5547206e92e7b01ea19838a9d94f312f20b829f03e25daf0245"
 				},
 				"layer": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"group": "objections",
@@ -3398,7 +3473,7 @@
 							"locked": false,
 							"notice": {
 								"id": "xt:device-access",
-								"version": "notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64"
+								"version": "notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
 							},
 							"required": true,
 							"scope": "device",
@@ -3415,6 +3490,7 @@
 							"viewRevision": "root"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "notice",
@@ -3423,13 +3499,13 @@
 						"offer": []
 					},
 					"notices": [
-						"notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64",
-						"notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
+						"notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e",
+						"notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
 					],
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:2bba417450c36189301e7e5c59cf215b892e9e41f80c05030a4dd0a07c11dd5f"
+					"hash": "envelope:1e88360cec1b1b54c3a2ff87dd9139c83ec1bcbefcbf37213d8ad68d83f68700"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -3450,7 +3526,7 @@
 					"controls": {
 						"object:chat": {
 							"description": "",
-							"label": "acme",
+							"label": "chat",
 							"lines": [],
 							"missing": false
 						},
@@ -3474,13 +3550,13 @@
 						},
 						"acknowledge": {
 							"description": "",
-							"label": "Acknowledge",
+							"label": "OK",
 							"lines": [],
 							"missing": false
 						},
 						"close": {
 							"description": "",
-							"label": "Dismiss",
+							"label": "Close",
 							"lines": [],
 							"missing": false
 						}
@@ -3489,7 +3565,7 @@
 					"strings": {
 						"acceptAll": "Accept All",
 						"acknowledge": "Acknowledge",
-						"body": "We process your data to deliver this app. Learn more in the settings.",
+						"body": "This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
 						"confirmRightLift": "Confirm",
 						"confirmRightLiftDescription": "Confirm that you want to withdraw this request. This expires in 15 minutes.",
 						"customize": "Customize",
@@ -3538,7 +3614,7 @@
 							"description": "",
 							"disabled": false,
 							"kind": "objection-switch",
-							"label": "acme",
+							"label": "chat",
 							"value": true
 						}
 					]
@@ -3553,7 +3629,10 @@
 			],
 			"screen": {
 				"envelope": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"group": "primary",
@@ -3585,6 +3664,7 @@
 							"viewRevision": "root"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "none",
@@ -3596,7 +3676,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:1b5fe65381f3968c3f82ab1d99233d707b882ef88076993527f68f1cce6549d1"
+					"hash": "envelope:61f5445305796531499e1ced4bd3dfe0b258c2a84afccad55332d8d93004fb23"
 				},
 				"layer": null,
 				"lifts": [],
@@ -3639,7 +3719,7 @@
 					"strings": {
 						"acceptAll": "Accept All",
 						"acknowledge": "Acknowledge",
-						"body": "Choose how your data may be used. You can change this at any time.",
+						"body": "This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
 						"confirmRightLift": "Confirm",
 						"confirmRightLiftDescription": "Confirm that you want to withdraw this request. This expires in 15 minutes.",
 						"customize": "Customize",
@@ -3681,7 +3761,10 @@
 			],
 			"screen": {
 				"envelope": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"group": "primary",
@@ -3712,6 +3795,7 @@
 							"viewRevision": "root"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "none",
@@ -3723,7 +3807,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:a0ba9528d9a97bec4d92ae43e4a2c1ff01f3bba54e29fc3d0b990ed2880f68a1"
+					"hash": "envelope:284297de1959cc002e577390e81d3dd1f07a978196757fdb37f46430df2c0ed2"
 				},
 				"layer": null,
 				"lifts": [],
@@ -3760,7 +3844,7 @@
 					"strings": {
 						"acceptAll": "Accept All",
 						"acknowledge": "Acknowledge",
-						"body": "Choose how your data may be used. You can change this at any time.",
+						"body": "This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
 						"confirmRightLift": "Confirm",
 						"confirmRightLiftDescription": "Confirm that you want to withdraw this request. This expires in 15 minutes.",
 						"customize": "Customize",
@@ -3802,7 +3886,10 @@
 			],
 			"screen": {
 				"envelope": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"group": "objections",
@@ -3862,7 +3949,7 @@
 							"locked": false,
 							"notice": {
 								"id": "xt:device-access",
-								"version": "notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64"
+								"version": "notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
 							},
 							"required": true,
 							"scope": "device",
@@ -3879,6 +3966,7 @@
 							"viewRevision": "root"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "notice",
@@ -3887,16 +3975,19 @@
 						"offer": []
 					},
 					"notices": [
-						"notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64",
-						"notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
+						"notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e",
+						"notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
 					],
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:2bba417450c36189301e7e5c59cf215b892e9e41f80c05030a4dd0a07c11dd5f"
+					"hash": "envelope:1e88360cec1b1b54c3a2ff87dd9139c83ec1bcbefcbf37213d8ad68d83f68700"
 				},
 				"layer": {
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"controls": [
 						{
 							"group": "objections",
@@ -3956,7 +4047,7 @@
 							"locked": false,
 							"notice": {
 								"id": "xt:device-access",
-								"version": "notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64"
+								"version": "notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
 							},
 							"required": true,
 							"scope": "device",
@@ -3973,6 +4064,7 @@
 							"viewRevision": "root"
 						}
 					],
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"equalProminence": false,
 					"firstLayer": "notice",
@@ -3981,13 +4073,13 @@
 						"offer": []
 					},
 					"notices": [
-						"notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64",
-						"notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
+						"notice:4da275cb41e7daa5adbc19dd87b1a7baadf81de460d9bd8e66996c18d4981f7e",
+						"notice:f37cb16239d117d880eebeeab6294ee0196a1609e32c47ee03bf9b9faa19fb25"
 					],
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:2bba417450c36189301e7e5c59cf215b892e9e41f80c05030a4dd0a07c11dd5f"
+					"hash": "envelope:1e88360cec1b1b54c3a2ff87dd9139c83ec1bcbefcbf37213d8ad68d83f68700"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -4008,7 +4100,7 @@
 					"controls": {
 						"object:chat": {
 							"description": "",
-							"label": "acme",
+							"label": "chat",
 							"lines": [],
 							"missing": false
 						},
@@ -4032,13 +4124,13 @@
 						},
 						"acknowledge": {
 							"description": "",
-							"label": "Acknowledge",
+							"label": "OK",
 							"lines": [],
 							"missing": false
 						},
 						"close": {
 							"description": "",
-							"label": "Dismiss",
+							"label": "Close",
 							"lines": [],
 							"missing": false
 						}
@@ -4047,7 +4139,7 @@
 					"strings": {
 						"acceptAll": "Accept All",
 						"acknowledge": "Acknowledge",
-						"body": "We process your data to deliver this app. Learn more in the settings.",
+						"body": "This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
 						"confirmRightLift": "Confirm",
 						"confirmRightLiftDescription": "Confirm that you want to withdraw this request. This expires in 15 minutes.",
 						"customize": "Customize",
@@ -4092,7 +4184,7 @@
 							"description": "",
 							"disabled": false,
 							"kind": "objection-switch",
-							"label": "acme",
+							"label": "chat",
 							"value": true
 						}
 					]

@@ -11,17 +11,15 @@ import type {
 	CommandTarget,
 	SessionState,
 } from '@inth/policy-packs/state';
-import type { Activity, Purpose } from '@inth/policy-packs/types';
-import {
-	buildTemplateSet,
-	noticeVersion,
-	templateSetHash,
-} from '@inth/policy-packs/wording';
+import { stockTemplateSet } from '@inth/policy-packs/templates';
+import type { Activity, Purpose, Vendor } from '@inth/policy-packs/types';
+import { noticeVersion, templateSetHash } from '@inth/policy-packs/wording';
 import { toClientPolicy } from '@inth/sdk-core/session';
 import type { V2Transport } from '@inth/sdk-core/session';
 import type {
 	V2CommandResult,
 	V2Constraint,
+	V2Container,
 	V2InitOutput,
 	V2State,
 	V2WireCommand,
@@ -111,29 +109,75 @@ const purposeOperations: V2InitOutput['policy']['operations'] = (
 
 export type V2Language = 'en' | 'es';
 
+/** The site's layout as `/init` carries it (project `presentation`). */
+export type V2Presentation = V2InitOutput['envelopeInputs']['presentation'];
+
+/** The rights and constraints every place below can show, for the template set. */
+const ccpaRight: V2InitOutput['policy']['rights'][number] = {
+	activities: ['sale', 'share'],
+	icon: 'ca-privacy-options',
+	id: 'us-ca:sale-share',
+	pack: 'us-ca',
+	placement: ['persistent-link', 'first-layer'],
+	scope: 'device',
+	targets: [
+		{ activity: 'share', operation: 'google-ads', purpose: 'marketing' },
+	],
+	titles: {
+		en: 'Your Privacy Choices',
+		es: 'Sus opciones de privacidad',
+	},
+	twoStepLift: true,
+};
+
+const everyConstraint: V2Constraint[] = [
+	...[...operations, ...purposeOperations]
+		.filter((o) => o.id !== 'purpose:necessary')
+		.map((o) => consent(o.id, o.purpose)),
+	consent('posthog', 'measurement', { requirement: 'objectable' }),
+	consent('google-ads', 'marketing', { grantBy: 'self' }),
+	consent('google-ads', 'marketing', { grantBy: 'guardian' }),
+	consent('crm', 'marketing', { activity: 'sale', separate: true }),
+];
+
 /**
- * The template set the backend would compile (§5.1): Inth base templates,
- * locked pack text and the notice slots under the pack's prefixes, so
- * notice versions are real `noticeVersion` hashes over them.
+ * The template set the backend compiles (§5.1): the stock UI's wording for
+ * every control these places can show, in English and Spanish, with this
+ * project's own wording over it (source `project`) and the locked Spanish
+ * notice-at-collection title as a pack term. Notice versions are real
+ * `noticeVersion` hashes over it.
  */
-const templates = buildTemplateSet({
-	base: {
+const templates = stockTemplateSet({
+	languageDefault: 'en',
+	languages: ['en', 'es'],
+	policy: {
+		constraints: everyConstraint,
+		duties: {},
+		operations: [...operations, ...purposeOperations].map((o) => ({
+			key: o.id,
+			purposes: [o.purpose, ...(o.alsoServes ?? [])],
+			service: o.service ?? null,
+			synthetic: o.synthetic,
+			vendor: o.vendor ?? null,
+		})),
+		rights: [ccpaRight],
+		terms: {
+			es: {
+				'noticeAtCollection.title': 'Aviso en el momento de la recopilación',
+			},
+		},
+	} as never,
+	project: {
 		en: {
-			'control.accept-all': 'Accept all',
 			'control.acknowledge': 'Got it',
-			'control.close': 'Close',
 			'control.object:posthog': 'PostHog statistics',
-			'control.purpose:marketing': 'Marketing',
 			'control.purpose:measurement': 'Measurement',
-			'control.reject-all': 'Reject all',
 			'control.sep:crm#marketing#sale': 'Acme CRM: sale of data',
-			'control.settings-link': 'Customize',
 			'control.step:guardian:google-ads@marketing': 'Parent or guardian agrees',
 			'control.step:self:google-ads@marketing': 'I agree',
 			'firstLayer.body':
 				'We and our partners use cookies for measurement and advertising. Choose what you allow.',
 			'firstLayer.title': 'We value your privacy',
-			'settingsLink.label': 'Privacy settings',
 		},
 		es: {
 			'control.accept-all': 'Aceptar todo',
@@ -145,35 +189,12 @@ const templates = buildTemplateSet({
 			'settingsLink.label': 'Configuración de privacidad',
 		},
 	},
-	languageDefault: 'en',
-	languages: ['en', 'es'],
-	locked: {
-		en: {
-			'control.signal-status': 'Opt-Out Request Honored',
-			'noticeAtCollection.title': 'Notice at Collection',
-		},
-		es: {
-			'noticeAtCollection.title': 'Aviso en el momento de la recopilación',
-		},
-	},
-	slots: [
-		'firstLayer.title',
-		'firstLayer.body',
-		'control.accept-all',
-		'control.reject-all',
-		'control.settings-link',
-		'control.acknowledge',
-		'control.close',
-		'settingsLink.label',
-		'noticeAtCollection.title',
-		'control.signal-status',
-		'control.purpose:measurement',
-		'control.purpose:marketing',
-		'control.object:posthog',
-		'control.step:guardian:google-ads@marketing',
-		'control.step:self:google-ads@marketing',
-		'control.sep:crm#marketing#sale',
-	],
+	vendors: services.map((s): Vendor => ({
+		id: s.vendor.id,
+		legalName: s.vendor.name,
+		name: s.vendor.name,
+		privacyPolicyUrl: '',
+	})),
 });
 
 /** The fixture's template set, for tests that format or version its wording. */
@@ -331,24 +352,7 @@ const policies: Record<
 			},
 		],
 		operations: operations.filter((o) => o.id !== 'crm'),
-		rights: [
-			{
-				activities: ['sale', 'share'],
-				icon: 'ca-privacy-options',
-				id: 'us-ca:sale-share',
-				pack: 'us-ca',
-				placement: ['persistent-link', 'first-layer'],
-				scope: 'device',
-				targets: [
-					{ activity: 'share', operation: 'google-ads', purpose: 'marketing' },
-				],
-				titles: {
-					en: 'Your Privacy Choices',
-					es: 'Sus opciones de privacidad',
-				},
-				twoStepLift: true,
-			},
-		],
+		rights: [ccpaRight],
 		signals: [
 			{
 				activity: 'share',
@@ -381,11 +385,39 @@ const context = (at: string): V2InitOutput['context'] => ({
 	token: `ctx-${at}`,
 });
 
-/** A `/init` v2 body for one place (`joint`: a 13–15 year old in FR). */
+const card = (position: 'start' | 'end' | 'center'): V2Container => ({
+	position,
+	type: 'card',
+});
+
+/**
+ * Each place's layout, so stories and tests see every container: a Card
+ * (the default), a Banner and a Drawer, inset and flush.
+ */
+export const PLACE_PRESENTATION: Readonly<Record<V2Place, V2Presentation>> = {
+	DE: { container: card('start'), edgeStyle: 'inset' },
+	GB: { container: { side: 'end', type: 'drawer' }, edgeStyle: 'inset' },
+	'GB-first-layer': {
+		container: { edge: 'top', type: 'banner' },
+		edgeStyle: 'inset',
+	},
+	'GB-objection': { container: card('end'), edgeStyle: 'inset' },
+	'US-CA': {
+		container: { edge: 'bottom', type: 'banner' },
+		edgeStyle: 'flush',
+	},
+	joint: { container: { side: 'bottom', type: 'drawer' }, edgeStyle: 'flush' },
+};
+
+/**
+ * A `/init` v2 body for one place (`joint`: a 13–15 year old in FR).
+ * `presentation` replaces the place's layout (`PLACE_PRESENTATION`).
+ */
 export const v2InitFor = function v2InitFor(
 	place: V2Place,
 	serverTime = T0,
-	language: V2Language = 'en'
+	language: V2Language = 'en',
+	presentation?: V2Presentation
 ): V2InitOutput {
 	const { territory, ...policy } = policies[place];
 	const age = place === 'joint' ? { atLeast: 13, below: 16 } : 'unknown';
@@ -403,7 +435,7 @@ export const v2InitFor = function v2InitFor(
 			adapters: [],
 			agentOptOutRequiresSignedPermission: false,
 			legalLinks: {},
-			presentation: { container: 'responsive' },
+			presentation: presentation ?? PLACE_PRESENTATION[place],
 			services: services.filter((s) =>
 				policy.operations.some((o) => o.id === s.id)
 			),
@@ -557,15 +589,27 @@ export interface MockV2Transport extends V2Transport {
 	calls: { route: 'init' | 'state' | 'commands'; body?: unknown }[];
 }
 
+export interface MockV2Options {
+	/** The site's layout; default the place's (`PLACE_PRESENTATION`). */
+	presentation?: V2Presentation;
+}
+
 /**
  * A transport answering the three v2 routes for one place. Commands apply
  * in order with `applyCommand`; context tokens are always valid.
  */
 export const createMockV2Transport = function createMockV2Transport(
 	place: V2Place,
-	now: () => number = Date.now
+	now: () => number = Date.now,
+	options: MockV2Options = {}
 ): MockV2Transport {
-	let init = v2InitFor(place, new Date(now()).toISOString());
+	const { presentation } = options;
+	let init = v2InitFor(
+		place,
+		new Date(now()).toISOString(),
+		'en',
+		presentation
+	);
 	const policy = toClientPolicy(init);
 	let state = initialState();
 	const issued = new Map<string, string>();
@@ -635,7 +679,8 @@ export const createMockV2Transport = function createMockV2Transport(
 				...v2InitFor(
 					place,
 					new Date(now()).toISOString(),
-					query.lang === 'es' ? 'es' : 'en'
+					query.lang === 'es' ? 'es' : 'en',
+					presentation
 				),
 				context: mint(),
 			};

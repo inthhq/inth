@@ -8,14 +8,24 @@
  */
 
 import type {
-	ConsentContainer,
+	BannerEdge,
+	CardPosition,
+	ConsentEdgeStyle,
 	ConsentLayoutOptions,
+	DrawerSide,
 	ResolvedConsentLayout,
 } from '@inth/sdk-core';
 import {
 	PHONE_LAYOUT_MAX_WIDTH,
 	resolveLayout,
 } from '@inth/sdk-core/surface-state';
+
+import {
+	controlDescriptionSlot,
+	controlLabelSlot,
+	controlNoteSlot,
+} from './surface-slots';
+import type { SurfaceSlot } from './surface-slots';
 
 /** The envelope control fields the stock surfaces read. */
 export interface SurfaceControl {
@@ -45,11 +55,28 @@ export interface SurfaceControl {
 	readonly notice?: { readonly id: string; readonly version: string };
 }
 
-export type SurfaceContainer = 'bar' | 'card' | 'drawer' | 'sheet';
+/**
+ * The site's container (project `presentation`, §4.3), every field set: the
+ * `container` `resolveLayout` takes. It is also what an act records as on
+ * screen, after the phone and blocking fallbacks.
+ */
+export type SurfaceContainer =
+	| { readonly type: 'card'; readonly position: CardPosition }
+	| { readonly type: 'banner'; readonly edge: BannerEdge }
+	| { readonly type: 'drawer'; readonly side: DrawerSide };
+
+/** The layout when an envelope names none: a Card in the start corner. */
+export const DEFAULT_SURFACE_CONTAINER: SurfaceContainer = Object.freeze({
+	position: 'start',
+	type: 'card',
+});
 
 export interface SurfaceEnvelope {
 	readonly firstLayer: 'none' | 'notice' | 'choice';
-	readonly container: SurfaceContainer | 'responsive';
+	/** The site's container; the host's `container` prop does not replace it. */
+	readonly container: SurfaceContainer;
+	/** The site's edge style; absent means `inset`. */
+	readonly edgeStyle?: ConsentEdgeStyle;
 	/** `pageBlocking` allowed and chosen by presentation. */
 	readonly blocking?: boolean;
 	readonly rejectOnFirstLayer: boolean;
@@ -99,34 +126,6 @@ export type SurfaceAction =
 /** The control a synthesized Save button stands for; `session.save()` commits it. */
 export const SAVE_CONTROL = 'save';
 
-/** English fallbacks for text the stock UI adds; a slot in the wording wins. */
-export const ENGLISH_SURFACE_TEXT = {
-	exercised: 'Request honored',
-	needsGuardian: 'Needs a parent or guardian',
-	privacyLinks: 'Privacy links',
-	save: 'Save',
-} as const;
-
-/**
- * A readable title for an unlocked control the pack sent no slot for:
- * its purpose, operation or activity in words, never its id.
- */
-export const fallbackTitle = function fallbackTitle(
-	control: SurfaceControl
-): string {
-	let name = control.operation ?? control.id.slice(control.id.indexOf(':') + 1);
-	if (control.kind === 'purpose-switch') {
-		name = control.purposes?.[0] ?? name;
-	} else if (control.kind === 'separate-switch' && control.activity) {
-		name = control.activity;
-	}
-	const words = name
-		.split(/[/:#@_-]+/u)
-		.filter(Boolean)
-		.join(' ');
-	return words.charAt(0).toUpperCase() + words.slice(1);
-};
-
 const ACTION_KINDS: Readonly<Record<string, SurfaceAction>> = {
 	'accept-all': 'accept',
 	acknowledge: 'dismiss',
@@ -146,28 +145,35 @@ export interface SurfaceLabel {
 export interface SurfaceText {
 	readonly language: string;
 	readonly dir: 'ltr' | 'rtl';
-	/** A wording slot, formatted, when the server sent it. */
+	/** A wording slot, formatted, when the server sent it; `null` otherwise. */
 	slot: (id: string) => SurfaceLabel | null;
 	/**
-	 * A control's text with its language: its pack slot (the notice slots
-	 * for the notice at collection and the settings link, else
-	 * `control.<id>`), then a right's locked title. A locked control never
-	 * takes `fallback`, so `null` marks its copy missing.
+	 * A named stock-UI slot (`SURFACE_SLOTS`) with its language. The pack is
+	 * the only source: a slot it did not send is reported as a development
+	 * error and renders as empty text, never as SDK copy.
 	 */
-	labelOf: (control: SurfaceControl, fallback?: string) => SurfaceLabel | null;
+	uiOf: (id: SurfaceSlot) => SurfaceLabel;
+	/** {@link SurfaceText.uiOf}'s text. */
+	ui: (id: SurfaceSlot) => string;
+	/**
+	 * A control's label with its language: its pack slot
+	 * (`controlLabelSlot`), then a right's locked title. `null` when the
+	 * pack sent neither, which is reported as a development error.
+	 *
+	 * @param _fallback - Ignored: contract 2 shows no SDK copy. Kept so
+	 *   older callers still compile.
+	 */
+	labelOf: (control: SurfaceControl, _fallback?: string) => SurfaceLabel | null;
 	/** {@link SurfaceText.labelOf}'s text, empty when it is missing. */
-	label: (control: SurfaceControl, fallback?: string) => string;
+	label: (control: SurfaceControl, _fallback?: string) => string;
+	/** A purpose switch's description (`controlDescriptionSlot`); `null` for other controls. */
+	descriptionOf: (control: SurfaceControl) => SurfaceLabel | null;
+	/** The note under a row (`controlNoteSlot`): guardian step or why it is locked. */
+	noteOf: (control: SurfaceControl) => SurfaceLabel | null;
 }
 
-/** The pack slot a control's label comes from. */
-export const slotOf = function slotOf(control: SurfaceControl): string {
-	if (control.kind === 'notice-at-collection-link') {
-		return NOTICE_SLOTS.noticeAtCollection;
-	}
-	return control.id === 'links:settings'
-		? NOTICE_SLOTS.settingsLink
-		: `control.${control.id}`;
-};
+/** The pack slot a control's label comes from (`controlLabelSlot`). */
+export const slotOf = controlLabelSlot;
 
 /**
  * Whether code may not replace `control`'s text: the envelope locks the
@@ -191,9 +197,15 @@ export const wordingSource = function wordingSource(
 	};
 };
 
+/**
+ * Surface text over `source`. `onMissing` hears every slot the surface
+ * asked for that the pack did not send (a named slot, a control's label,
+ * a description or a note), so the caller can report it once.
+ */
 export const createSurfaceText = function createSurfaceText(
 	source: SurfaceTextSource | null,
-	dirOf: (language: string) => 'ltr' | 'rtl' = () => 'ltr'
+	dirOf: (language: string) => 'ltr' | 'rtl' = () => 'ltr',
+	onMissing: (slot: string) => void = () => undefined
 ): SurfaceText {
 	const language = source?.language ?? 'en';
 	const cache = new Map<string, SurfaceLabel | null>();
@@ -203,11 +215,18 @@ export const createSurfaceText = function createSurfaceText(
 		}
 		return cache.get(id) ?? null;
 	};
-	const labelOf = (
-		control: SurfaceControl,
-		fallback?: string
-	): SurfaceLabel | null => {
-		const own = slot(slotOf(control));
+	const required = (id: string): SurfaceLabel | null => {
+		const own = slot(id);
+		if (own === null) {
+			onMissing(id);
+		}
+		return own;
+	};
+	const uiOf = (id: SurfaceSlot): SurfaceLabel =>
+		required(id) ?? { lang: language, locked: false, text: '' };
+	const labelOf = (control: SurfaceControl): SurfaceLabel | null => {
+		const id = slotOf(control);
+		const own = slot(id);
 		if (own !== null) {
 			return own;
 		}
@@ -217,16 +236,21 @@ export const createSurfaceText = function createSurfaceText(
 		if (lang !== undefined && titles[lang] !== undefined) {
 			return { lang, locked: true, text: titles[lang] };
 		}
-		return control.locked
-			? null
-			: { lang: language, locked: false, text: fallback ?? control.id };
+		onMissing(id);
+		return null;
 	};
+	const optional = (id: string | null): SurfaceLabel | null =>
+		id === null ? null : required(id);
 	return {
+		descriptionOf: (control) => optional(controlDescriptionSlot(control)),
 		dir: dirOf(language),
-		label: (control, fallback) => labelOf(control, fallback)?.text ?? '',
+		label: (control) => labelOf(control)?.text ?? '',
 		labelOf,
 		language,
+		noteOf: (control) => optional(controlNoteSlot(control)),
 		slot,
+		ui: (id) => uiOf(id).text,
+		uiOf,
 	};
 };
 
@@ -401,9 +425,14 @@ export interface SurfaceLayout {
 /** What a host and the pack add to the envelope's container. */
 export interface SurfaceLayoutInput {
 	/**
-	 * The host's prompt presentation (`container`, `edgeStyle`,
-	 * `blockUntilChoice`), as under contract 1. A host container replaces
-	 * the envelope's, which is the default for installs without one.
+	 * The host asks the banner to block the page until a choice. The pack's
+	 * limits still apply: a centred Card always blocks, and a notice, an
+	 * opt-out or `pageBlocking: 'forbidden'` never blocks.
+	 */
+	readonly blockUntilChoice?: boolean;
+	/**
+	 * @deprecated Under contract 2 the envelope's container decides the
+	 * layout: only `blockUntilChoice` is read from here.
 	 */
 	readonly presentation?: ConsentLayoutOptions;
 	/** The pack's `pageBlocking` duty: `forbidden` wins over any request. */
@@ -411,63 +440,28 @@ export interface SurfaceLayoutInput {
 }
 
 /**
- * The Card, Banner or Drawer a contract-2 container renders as (§4.3): a
- * bar is a bottom Banner, a card a Card in the `start` corner, a drawer an
- * `end` Drawer and a sheet a bottom Drawer.
- */
-export const layoutContainerOf = function layoutContainerOf(
-	container: SurfaceContainer
-): ConsentContainer {
-	switch (container) {
-		case 'bar':
-			return { edge: 'bottom', type: 'banner' };
-		case 'drawer':
-			return { side: 'end', type: 'drawer' };
-		case 'sheet':
-			return { side: 'bottom', type: 'drawer' };
-		default:
-			return { position: 'start', type: 'card' };
-	}
-};
-
-/**
- * The envelope's container for one viewport: its own, or for `responsive`
- * a bar for a notice and a card for a choice, and a sheet on a phone
- * (§4.3).
- */
-const envelopeContainerAt = function envelopeContainerAt(
-	env: Pick<SurfaceEnvelope, 'container' | 'firstLayer'>,
-	viewport: 'desktop' | 'phone'
-): SurfaceContainer {
-	if (env.container !== 'responsive') {
-		return env.container;
-	}
-	if (viewport === 'phone') {
-		return 'sheet';
-	}
-	return env.firstLayer === 'notice' ? 'bar' : 'card';
-};
-
-/**
  * The banner's layout on both viewports, through the same `resolveLayout`
- * contract 1 uses: the host's presentation, else the envelope's container;
- * blocking when the host or the presentation asks and the pack does not
- * forbid it, and only for a choice.
+ * contract 1 uses, from the envelope's container and edge style (the
+ * site's project config, §4.3). `resolveLayout` places it for a phone.
+ * It blocks when the host or the presentation asks and the pack allows it.
  */
 export const resolveSurfaceLayout = function resolveSurfaceLayout(
-	env: Pick<SurfaceEnvelope, 'container' | 'firstLayer' | 'blocking'>,
+	env: Pick<
+		SurfaceEnvelope,
+		'container' | 'edgeStyle' | 'firstLayer' | 'blocking'
+	>,
 	input: SurfaceLayoutInput = {}
 ): SurfaceLayout {
-	const { presentation } = input;
 	const at = (viewport: 'desktop' | 'phone') =>
 		resolveLayout({
-			blockUntilChoice: presentation?.blockUntilChoice ?? env.blocking,
+			blockUntilChoice:
+				input.blockUntilChoice ??
+				input.presentation?.blockUntilChoice ??
+				env.blocking,
 			blockingConstraint:
 				input.pageBlocking === 'forbidden' ? 'forbidden' : 'allowed',
-			container:
-				presentation?.container ??
-				layoutContainerOf(envelopeContainerAt(env, viewport)),
-			edgeStyle: presentation?.edgeStyle,
+			container: env.container ?? DEFAULT_SURFACE_CONTAINER,
+			edgeStyle: env.edgeStyle,
 			// Contract 2 has no permission model; the pack's duties decide blocking.
 			model: 'opt-in',
 			prompt: env.firstLayer === 'notice' ? 'notice' : 'choice',
@@ -476,20 +470,22 @@ export const resolveSurfaceLayout = function resolveSurfaceLayout(
 	return { desktop: at('desktop'), phone: at('phone') };
 };
 
-/** The contract-2 container a resolved layout is on screen as, for the act (§4.3, §10.10). */
+/**
+ * The container a resolved layout is on screen as, for the act (§4.3,
+ * §10.10): the site's container after `resolveLayout`'s phone and
+ * blocking fallbacks, in the envelope's own shape.
+ */
 export const renderedContainerOf = function renderedContainerOf(
-	layout: Pick<ResolvedConsentLayout, 'type' | 'placement'>
+	layout: Pick<ResolvedConsentLayout, 'placement'>
 ): SurfaceContainer {
-	switch (layout.type) {
+	const [type, where] = layout.placement.split('-') as [string, string];
+	switch (type) {
 		case 'banner':
-			return 'bar';
-		case 'card':
-			return 'card';
+			return { edge: where as BannerEdge, type: 'banner' };
+		case 'drawer':
+			return { side: where as DrawerSide, type: 'drawer' };
 		default:
-			return layout.placement === 'drawer-start' ||
-				layout.placement === 'drawer-end'
-				? 'drawer'
-				: 'sheet';
+			return { position: where as CardPosition, type: 'card' };
 	}
 };
 
