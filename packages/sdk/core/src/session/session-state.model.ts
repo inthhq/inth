@@ -61,42 +61,56 @@ const commitOf = (item: StateItem): number | undefined => {
 	return typeof seq === 'number' && Number.isFinite(seq) ? seq : undefined;
 };
 
+const purposeTarget = (t: string) => t.startsWith('purpose:');
+
+/**
+ * Whether a refusal and a grant may decide one constraint. Two purpose
+ * targets meet only when they name one purpose; a purpose and an operation
+ * may (the seed has no policy to tell which operations a purpose covers).
+ */
+const overlaps = (
+	refusal: Omit<Refusal, 'seq'>,
+	grant: Omit<Grant, 'seq'>
+): boolean =>
+	refusal.target === grant.target ||
+	(purposeTarget(refusal.target) !== purposeTarget(grant.target) &&
+		(purposeTarget(refusal.target) || purposeTarget(grant.target)));
+
+/**
+ * Within one scope a refusal removes the grants it covers and a grant the
+ * refusal it answers, so a purpose refusal, or an operation refusal beside
+ * a separate grant of that operation, is older than the grant: those keep
+ * act order, which a person switching one service back on under a refused
+ * purpose relies on.
+ */
+const actOrdered = (
+	refusal: Omit<Refusal, 'seq'>,
+	grant: Omit<Grant, 'seq'>
+): boolean =>
+	overlaps(refusal, grant) &&
+	refusal.scope === grant.scope &&
+	(purposeTarget(refusal.target) ||
+		(refusal.activity === undefined && refusal.target === grant.target));
+
 /**
  * Whether a refusal and a grant both in `State` may decide one constraint
- * in an order `at` does not show. Within one scope a refusal removes the
- * grants it covers and a grant the refusal it answers, so a purpose refusal,
- * or an operation refusal beside a separate grant of that operation, is
- * older than the grant: those keep act order, which a person switching one
- * service back on under a refused purpose relies on. Any other overlap (an
+ * in an order `at` does not show: any overlap act order does not settle (an
  * operation refusal under a purpose grant, or the two in different scopes)
  * committed in either order.
  */
-const unordered = function unordered(
+const unordered = (
 	refusal: Omit<Refusal, 'seq'>,
 	grant: Omit<Grant, 'seq'>
-): boolean {
-	const purposeTarget = (t: string) => t.startsWith('purpose:');
-	const overlaps =
-		refusal.target === grant.target ||
-		purposeTarget(refusal.target) ||
-		purposeTarget(grant.target);
-	if (!overlaps) {
-		return false;
-	}
-	if (refusal.scope !== grant.scope) {
-		return true;
-	}
-	return !(
-		purposeTarget(refusal.target) ||
-		(refusal.activity === undefined && refusal.target === grant.target)
-	);
-};
+): boolean => overlaps(refusal, grant) && !actOrdered(refusal, grant);
 
 /**
  * Items by commit order when every one carries it. Otherwise by act
  * instant, a restriction after a grant at one instant, and a refusal after
  * every grant it is `unordered` with: the server may have committed it
- * last, and the mirror never opens what the server may have closed.
+ * last, and the mirror never opens what the server may have closed. A grant
+ * act order puts after a refusal waits for it, at an equal or earlier
+ * instant too, so neither moving the refusal nor the instants reverse an
+ * order the two acts settle.
  */
 const order = function order(items: Seeded[]): Seeded[] {
 	const commits = items.map((i) => i.commit);
@@ -123,30 +137,44 @@ const order = function order(items: Seeded[]): Seeded[] {
 	const out: Seeded[] = [];
 	const placed = new Set<Seeded>();
 	let deferred: { item: Seeded; after: Seeded[] }[] = [];
+	const place = (item: Seeded) => {
+		out.push(item);
+		placed.add(item);
+	};
 	const release = () => {
-		const ready = deferred.filter((d) => d.after.every((g) => placed.has(g)));
-		deferred = deferred.filter((d) => !ready.includes(d));
-		for (const { item } of ready) {
-			out.push(item);
-			placed.add(item);
+		let ready = deferred.find((d) => d.after.every((g) => placed.has(g)));
+		while (ready !== undefined) {
+			const next = ready;
+			deferred = deferred.filter((d) => d !== next);
+			place(next.item);
+			ready = deferred.find((d) => d.after.every((g) => placed.has(g)));
 		}
 	};
 	for (const item of byAt) {
+		let after: Seeded[] = [];
 		if (item.kind === 'refusal') {
 			const { value } = item;
-			const after = grants.filter(
+			after = grants.filter(
 				(g) => g.kind === 'grant' && !placed.has(g) && unordered(value, g.value)
 			);
-			if (after.length > 0) {
-				deferred.push({ after, item });
-				continue;
-			}
+		} else if (item.kind === 'grant') {
+			// Both in `State`, so the grant committed after the refusal, whatever their instants say.
+			const { value } = item;
+			after = byAt.filter(
+				(r) =>
+					r.kind === 'refusal' && !placed.has(r) && actOrdered(r.value, value)
+			);
 		}
-		out.push(item);
-		placed.add(item);
-		if (item.kind === 'grant') {
-			release();
+		if (after.length > 0) {
+			deferred.push({ after, item });
+			continue;
 		}
+		place(item);
+		release();
+	}
+	// Whatever still waits goes last, in instant order: later never opens more.
+	for (const { item } of deferred) {
+		place(item);
 	}
 	return out;
 };

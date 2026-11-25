@@ -652,6 +652,8 @@ interface Core {
 	/** The subject id was minted by this tab (no site, v3 or stored id). */
 	minted: boolean;
 	importRestrictions: Act[];
+	/** This load found a clear whose cleanup never finished: what the site read before it predates that clear. */
+	clearUnfinished: boolean;
 	legacyDecisions: StoredStateV4['decisions'];
 	stateConfirmed: boolean;
 	awaiting: Set<Scope>;
@@ -1086,6 +1088,7 @@ export const createConsentSession = function createConsentSession(
 		clearHold: null,
 		clearRetry: null,
 		clearSeq: 0,
+		clearUnfinished: false,
 		clock,
 		context: null,
 		contract: 2,
@@ -1189,6 +1192,7 @@ export const createConsentSession = function createConsentSession(
 		diagnostic(core, 'act-not-durable', act.command.idempotencyKey);
 	core.clearGen = core.outbox.clearGen();
 	if (restoreRecord(core)) {
+		core.clearUnfinished = true;
 		finishClear(core);
 	}
 	listenForOtherTabs(core, outboxKey);
@@ -1271,7 +1275,7 @@ const restoreRecord = function restoreRecord(core: Core): boolean {
 	const storedSubject = stored?.subject?.subjectId;
 	core.minted = subjectId === undefined && storedSubject === undefined;
 	core.subjectId = subjectId ?? storedSubject ?? core.uuid();
-	adoptRecord(core, stored ?? emptyRecordV4());
+	adoptRecord(core, stored ?? emptyRecordV4(), { fenced: stale });
 	return stale;
 };
 
@@ -1290,14 +1294,21 @@ const keysWith = (core: Core, prefix: string): string[] =>
 		? []
 		: storeKeys(core.store).filter((k) => k.startsWith(prefix));
 
+/** Whether an act the outbox holds now, so one built since the last clear, has this idempotency key. */
+const liveAct = (core: Core, key: string): boolean =>
+	actsOf(core).some((a) => a.command.idempotencyKey === key);
+
 /**
  * Reads the receipts this session lacks: those a stored record lists, and
  * every one stored under this subject's prefix (without Web Locks a tab
  * whose view lagged may have rewritten the record without one, §3.7 rule 8).
+ * `fenced`: a clear's cleanup never finished, so a prefix receipt counts
+ * only for an act built since that clear.
  */
 const loadReceipts = function loadReceipts(
 	core: Core,
-	stored: StoredStateV4
+	stored: StoredStateV4,
+	fenced = false
 ): void {
 	for (const [key, receipt] of Object.entries(stored.receipts ?? {})) {
 		core.actReceipts.set(key, receipt);
@@ -1305,7 +1316,9 @@ const loadReceipts = function loadReceipts(
 	const prefix = subjectReceipts(core, core.subjectId);
 	const keys = new Set([
 		...(stored.receiptKeys ?? []),
-		...keysWith(core, prefix).map((k) => k.slice(prefix.length)),
+		...keysWith(core, prefix)
+			.map((k) => k.slice(prefix.length))
+			.filter((key) => !fenced || liveAct(core, key)),
 	]);
 	for (const key of keys) {
 		if (core.receiptKeys.has(key)) {
@@ -1332,9 +1345,10 @@ const withReceipts = (core: Core, record: StoredStateV4): StoredStateV4 => ({
 /** Takes a stored record of this subject as the session's own. */
 const adoptRecord = function adoptRecord(
 	core: Core,
-	stored: StoredStateV4
+	stored: StoredStateV4,
+	{ fenced = false }: { fenced?: boolean } = {}
 ): void {
-	loadReceipts(core, stored);
+	loadReceipts(core, stored, fenced);
 	adoptEvents(core, stored);
 	core.record = withReceipts(core, stored);
 	core.deviceState =
@@ -1644,8 +1658,13 @@ const removeStale = function removeStale(
 ): void {
 	const subject = stale.subject?.subjectId;
 	if (subject !== undefined) {
-		for (const key of stale.receiptKeys ?? []) {
-			removeKey(core, `${subjectReceipts(core, subject)}${key}`, false);
+		const prefix = subjectReceipts(core, subject);
+		// A receipt whose own write landed before its record write failed is listed nowhere.
+		const unlisted = keysWith(core, prefix)
+			.map((k) => k.slice(prefix.length))
+			.filter((key) => !liveAct(core, key));
+		for (const key of new Set([...(stale.receiptKeys ?? []), ...unlisted])) {
+			removeKey(core, `${prefix}${key}`, false);
 		}
 	}
 	removeKey(core, core.recordKey, true);
@@ -1834,15 +1853,15 @@ const persistBodies = function persistBodies(
 	}
 };
 
-/** Drops the bodies of these hashes once no open act references them. */
+/** Drops the bodies of these hashes once no open act, nor one whose append is still ahead, references them. */
 const releaseBodies = function releaseBodies(
 	core: Core,
 	hashes: Iterable<string | null>
 ): void {
 	const referenced = new Set(
-		actsOf(core)
-			.filter(isOpen)
-			.map((a) => a.envelopeHash)
+		[...actsOf(core).filter(isOpen), ...(core.tx?.appending() ?? [])].map(
+			(a) => a.envelopeHash
+		)
 	);
 	for (const hash of new Set(hashes)) {
 		if (hash === null || referenced.has(hash)) {
@@ -2975,9 +2994,15 @@ const scheduleDeadline = function scheduleDeadline(core: Core): void {
 			candidates.push(act.contextExpiresAt ?? null);
 		}
 	}
+	// A deadline already passed was recomputed when its timer fired; scheduling it again would spin.
+	const now = core.clock.nowMs();
 	let next: string | null = null;
 	for (const at of candidates) {
-		if (at !== null && (next === null || compareInstants(at, next) < 0)) {
+		if (
+			at !== null &&
+			Date.parse(at) > now &&
+			(next === null || compareInstants(at, next) < 0)
+		) {
 			next = at;
 		}
 	}
@@ -3381,7 +3406,7 @@ const start = async function start(core: Core): Promise<void> {
 		return;
 	}
 	// The import runs once per subject: its restrictions persist with the record until the server answers them.
-	if (core.options.v3 && core.view && withoutMirror) {
+	if (core.options.v3 && core.view && withoutMirror && !core.clearUnfinished) {
 		const imported = importV3(core.options.v3, core.view.policy);
 		const known = new Set(core.importRestrictions.map((a) => a.requestId));
 		if (Object.keys(core.record.decisions).length === 0) {
@@ -3458,6 +3483,7 @@ const observeEpoch = async function observeEpoch(core: Core): Promise<void> {
 	try {
 		const gen = await core.epoch.read();
 		if (gen > core.outbox.clearGen()) {
+			core.clearUnfinished = true;
 			core.outbox.observeClear(gen);
 			// Stores the generation in this tab's document and finishes that clear's cleanup.
 			await finishClear(core);
@@ -3586,6 +3612,8 @@ interface BuildContext {
 	views?: readonly ViewCheck[];
 	/** When the expansion stops being accepted, on the session clock: a step 2's window (§10.7). */
 	expiresAt?: number;
+	/** Whether a step 2's step 1 is still the pending one, or was cancelled, replaced or completed. */
+	stepOnePending?: () => boolean;
 	gpc: boolean;
 }
 
@@ -4088,7 +4116,8 @@ const submit = async function submit(
 		(contextExpired(core) ||
 			(core.transport !== null && openActs(core).length > 0));
 	const expired = () =>
-		ctx.expiresAt !== undefined && core.clock.nowMs() > ctx.expiresAt;
+		(ctx.expiresAt !== undefined && core.clock.nowMs() > ctx.expiresAt) ||
+		ctx.stepOnePending?.() === false;
 	const refused = (): PressFailure | null => {
 		if (stale()) {
 			return 'stale-view';
@@ -6019,6 +6048,8 @@ const confirmLift = async function confirmLift(
 		requestId,
 		scope,
 		source: options.source ?? 'custom-ui',
+		stepOnePending: () =>
+			stepOneOf(core, pending.right, scope)?.requestId === requestId,
 	});
 	if (result.ok) {
 		core.lifts.delete(liftKey(pending.right, scope));
