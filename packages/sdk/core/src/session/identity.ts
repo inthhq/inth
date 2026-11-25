@@ -6,9 +6,7 @@
  * server verifies) and never stores the token.
  */
 
-import { sha256Hex } from '@inth/policy-packs/digest';
-
-const utf8 = new TextDecoder();
+import { sha256Hex, utf8Decode } from '@inth/policy-packs/digest';
 
 const claimsOf = function claimsOf(
 	token: string
@@ -22,7 +20,7 @@ const claimsOf = function claimsOf(
 		const base64 = payload.replace(/-/gu, '+').replace(/_/gu, '/');
 		const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
 		const bytes = Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
-		const value = JSON.parse(utf8.decode(bytes)) as unknown;
+		const value = JSON.parse(utf8Decode(bytes)) as unknown;
 		return typeof value === 'object' && value !== null
 			? (value as Record<string, unknown>)
 			: null;

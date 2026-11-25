@@ -31,6 +31,7 @@
  * was built under and is dropped once a newer one is seen (rule 7).
  */
 
+import { utf8Encode } from '@inth/policy-packs/digest';
 import { classifyAction } from '@inth/policy-packs/state';
 import type { V2WireCommand } from '@inth/sdk-schema/v2';
 import { V2_BATCH_MAX_BYTES, V2_BATCH_MAX_COMMANDS } from '@inth/sdk-schema/v2';
@@ -458,11 +459,9 @@ export interface OutboxHold {
 
 export type OutboxLayout = 'shared' | 'tab';
 
-const utf8 = new TextEncoder();
-
 /** UTF-8 bytes of a JSON value. */
 export const jsonBytes = (value: unknown): number =>
-	utf8.encode(JSON.stringify(value)).length;
+	utf8Encode(JSON.stringify(value)).length;
 
 /** Bounds (rule 5): drop the oldest expanding act; never a restrictive one. */
 const enforceBounds = function enforceBounds(

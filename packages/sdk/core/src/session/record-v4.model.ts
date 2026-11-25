@@ -5,7 +5,7 @@
  * reads, never over 1,024 bytes.
  */
 
-import { sha256Hex } from '@inth/policy-packs/digest';
+import { sha256Hex, utf8Encode } from '@inth/policy-packs/digest';
 import type { Act, ActorInfo, SessionState } from '@inth/policy-packs/state';
 import type {
 	Activity,
@@ -320,7 +320,7 @@ export const encodeRecordV4Cookie = function encodeRecordV4Cookie(
 		['v=4', revision, policy, g, 'o=*', 'x=*', time],
 	].map((fields) => fields.join('&'));
 	const fits = (c: string) =>
-		new TextEncoder().encode(c).length <= RECORD_V4_COOKIE_MAX_BYTES;
+		utf8Encode(c).length <= RECORD_V4_COOKIE_MAX_BYTES;
 	return (
 		candidates.find(fits) ??
 		['v=4', 'r=root', policy, 'g=0', 'o=*', 'x=*', 't='].join('&')

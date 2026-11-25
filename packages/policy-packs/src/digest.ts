@@ -121,12 +121,125 @@ const K = new Uint32Array([
 	0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ]);
 
-/* oxlint-disable no-bitwise -- SHA-256 is defined on unsigned 32-bit words. */
+/* oxlint-disable no-bitwise -- SHA-256 and UTF-8 are defined on bits. */
 const rotr = (x: number, n: number): number => (x >>> n) | (x << (32 - n));
+
+/**
+ * UTF-8 bytes of `text`. Legacy Hermes (React Native 0.83 and earlier) may
+ * have no `TextEncoder`, so it is looked up per call, never at load.
+ * A lone surrogate encodes as U+FFFD, as `TextEncoder` does.
+ */
+export const utf8Encode = function utf8Encode(text: string): Uint8Array {
+	if (typeof TextEncoder === 'function') {
+		return new TextEncoder().encode(text);
+	}
+	const bytes: number[] = [];
+	for (let i = 0; i < text.length; i += 1) {
+		let code = text.charCodeAt(i);
+		if (code >= 0xd800 && code <= 0xdbff) {
+			const next = text.charCodeAt(i + 1);
+			if (next >= 0xdc00 && next <= 0xdfff) {
+				code = 0x10000 + ((code - 0xd800) << 10) + (next - 0xdc00);
+				i += 1;
+			} else {
+				code = 0xfffd;
+			}
+		} else if (code >= 0xdc00 && code <= 0xdfff) {
+			code = 0xfffd;
+		}
+		if (code < 0x80) {
+			bytes.push(code);
+		} else if (code < 0x800) {
+			bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+		} else if (code < 0x10000) {
+			bytes.push(
+				0xe0 | (code >> 12),
+				0x80 | ((code >> 6) & 0x3f),
+				0x80 | (code & 0x3f)
+			);
+		} else {
+			bytes.push(
+				0xf0 | (code >> 18),
+				0x80 | ((code >> 12) & 0x3f),
+				0x80 | ((code >> 6) & 0x3f),
+				0x80 | (code & 0x3f)
+			);
+		}
+	}
+	return Uint8Array.from(bytes);
+};
+
+/**
+ * Text of UTF-8 `bytes`, for runtimes without `TextDecoder` (Hermes on
+ * React Native 0.83 and earlier). Follows the WHATWG decoder, so each
+ * maximal invalid subpart decodes as one U+FFFD, as `TextDecoder` does.
+ */
+export const utf8Decode = function utf8Decode(bytes: Uint8Array): string {
+	if (typeof TextDecoder === 'function') {
+		return new TextDecoder().decode(bytes);
+	}
+	const codes: number[] = [];
+	let needed = 0;
+	let seen = 0;
+	let code = 0;
+	let lower = 0x80;
+	let upper = 0xbf;
+	for (let i = 0; i < bytes.length; i += 1) {
+		const byte = bytes[i] as number;
+		if (needed === 0) {
+			if (byte <= 0x7f) {
+				codes.push(byte);
+			} else if (byte >= 0xc2 && byte <= 0xdf) {
+				needed = 1;
+				code = byte & 0x1f;
+			} else if (byte >= 0xe0 && byte <= 0xef) {
+				lower = byte === 0xe0 ? 0xa0 : 0x80;
+				upper = byte === 0xed ? 0x9f : 0xbf;
+				needed = 2;
+				code = byte & 0x0f;
+			} else if (byte >= 0xf0 && byte <= 0xf4) {
+				lower = byte === 0xf0 ? 0x90 : 0x80;
+				upper = byte === 0xf4 ? 0x8f : 0xbf;
+				needed = 3;
+				code = byte & 0x07;
+			} else {
+				codes.push(0xfffd);
+			}
+			continue;
+		}
+		if (byte < lower || byte > upper) {
+			codes.push(0xfffd);
+			needed = 0;
+			seen = 0;
+			lower = 0x80;
+			upper = 0xbf;
+			// The byte that broke the sequence starts the next one.
+			i -= 1;
+			continue;
+		}
+		lower = 0x80;
+		upper = 0xbf;
+		code = (code << 6) | (byte & 0x3f);
+		seen += 1;
+		if (seen === needed) {
+			codes.push(code);
+			needed = 0;
+			seen = 0;
+		}
+	}
+	if (needed > 0) {
+		codes.push(0xfffd);
+	}
+	let out = '';
+	for (let i = 0; i < codes.length; i += 4096) {
+		out += String.fromCodePoint(...codes.slice(i, i + 4096));
+	}
+	return out;
+};
 
 /** Pure SHA-256 (hex) so digests are synchronous in every runtime. */
 export const sha256Hex = function sha256Hex(input: string): string {
-	const data = new TextEncoder().encode(input);
+	const data = utf8Encode(input);
 	const padLen = Math.ceil((data.length + 9) / 64) * 64;
 	const padded = new Uint8Array(padLen);
 	padded.set(data);
