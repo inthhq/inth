@@ -44,6 +44,8 @@
 	import { runtimeOptionsFor } from '../provider-options';
 	import type { ProviderOptionsInput } from '../provider-options';
 	import { startOnServer } from '../server-script-start';
+	import { getSessionStore, setSessionHostRegistry } from '../session-binding';
+	import type { SessionStore } from '../session-binding';
 
 	interface ProviderViewProps {
 		children?: Snippet;
@@ -290,6 +292,19 @@
 		setLanguage: (code) => runtime.setLanguage(code),
 	});
 
+	// Contract 2: a session set around this provider, or inside it.
+	let sessionStore = $state.raw<SessionStore | null>(getSessionStore());
+	setSessionHostRegistry({
+		attach(store) {
+			sessionStore = store;
+			return () => {
+				if (sessionStore === store) {
+					sessionStore = null;
+				}
+			};
+		},
+	});
+
 	let unsubscribe = initialKernel.subscribe((next) => {
 		snapshot = next;
 	});
@@ -445,5 +460,8 @@
 	{throwIABUnavailable()}
 {:else if children}
 	{@render children()}
+{/if}
+{#if sessionStore}
+	<sessionStore.parts.RequiredLinks store={sessionStore} />
 {/if}
 {@html boot}

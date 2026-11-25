@@ -13,6 +13,7 @@
 	import { getConsentContext, getThemeContext } from '../context.svelte';
 	import { DIALOG_SHEETS } from '../dialog-sheets';
 	import { Dialog, Portal } from '../primitives';
+	import { getSessionSurface } from '../session-binding';
 	import Branding from './branding.svelte';
 	import InlineLegalLinks from './inline-legal-links.svelte';
 	import type { ConsentDialogProps } from './panel-props';
@@ -34,6 +35,7 @@
 
 	const consent = getConsentContext();
 	const theme = getThemeContext();
+	const surface = getSessionSurface();
 	const preferences = $derived(
 		resolveConsentPresentation({
 			policy: consent.snapshot.policyRule,
@@ -64,8 +66,10 @@
 	// `'none'`), but the dialog stays until `open` turns false.
 	const controlled = $derived(openProp !== undefined);
 	const isOpen = $derived(
-		consent.state.hasConsentUi &&
-			models.includes(consent.state.model) &&
+		// Contract 2: settings open whenever the envelope offers them (§4.2).
+		(surface
+			? surface.state.settings !== null
+			: consent.state.hasConsentUi && models.includes(consent.state.model)) &&
 			(openProp ?? consent.state.activeUI === 'dialog')
 	);
 	let dialogOpen = $state(false);

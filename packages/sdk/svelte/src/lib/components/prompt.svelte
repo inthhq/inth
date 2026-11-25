@@ -22,6 +22,8 @@
 	import styles from '@inth/sdk/ui/styles/components/consent-banner';
 	import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 	import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';
+	import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
+	import { isLocked } from '@inth/sdk/ui/utils/envelope-surface';
 	import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 	import { onMount } from 'svelte';
 
@@ -35,6 +37,12 @@
 	// before the dialog mounts its own, so the two never compete.
 	import { portal } from '../actions/portal';
 	import { getConsentContext, getThemeContext } from '../context.svelte';
+	import {
+		getSessionSurface,
+		refuseOverride,
+		sessionControl,
+		setSessionSource,
+	} from '../session-binding';
 	import { BANNER_SHEETS } from '../surface-styles';
 	import { useBannerVisibility } from '../use-banner-visibility.svelte';
 	import ConsentButton from './action-button.svelte';
@@ -104,6 +112,9 @@
 
 	const consent = getConsentContext();
 	const theme = getThemeContext();
+	setSessionSource('banner');
+	const surface = getSessionSurface();
+	const session = $derived(surface?.state ?? null);
 
 	// The script that holds a tap on the server-rendered banner made before
 	// hydration. The browser renders the same markup, so hydration adopts
@@ -117,6 +128,10 @@
 	// its tap once the runtime has started, which the provider does after
 	// its children mounted.
 	onMount(() => {
+		// Under a session a tap replays only on the banner of the envelope it was made on (§2.5 rule 2).
+		if (surface) {
+			return replayEarlyTaps(surface.store.controller, surface.host);
+		}
 		let stop: (() => void) | undefined;
 		let active = true;
 		queueMicrotask(() => {
@@ -143,11 +158,14 @@
 		getTextDirection(consent.state.translations?.language)
 	);
 
+	// Contract 2: from the first time a first layer is due until the person answers it.
 	const shouldShowBanner = $derived(
-		consent.state.hasConsentUi &&
-			consent.state.activeUI === 'banner' &&
-			consent.snapshot.promptRequirement.kind !== 'none' &&
-			models.includes(consent.state.model)
+		session
+			? session.banner !== null && consent.state.activeUI !== 'dialog'
+			: consent.state.hasConsentUi &&
+					consent.state.activeUI === 'banner' &&
+					consent.snapshot.promptRequirement.kind !== 'none' &&
+					models.includes(consent.state.model)
 	);
 
 	const visibility = useBannerVisibility(
@@ -260,14 +278,15 @@
 	const presentation = $derived(
 		resolveConsentPresentation({
 			actionAppearance: actionAppearanceFromTheme(theme.theme),
+			// Contract 2: the envelope's container, unless the props set one.
 			override: {
-				blocking,
+				blocking: blocking ?? session?.blocking,
 				layout,
-				position,
+				position: position ?? session?.layout?.position,
 				primaryActions: localPrimaryActions,
 				scrollLock: localScrollLock,
 				trapFocus: localTrapFocus,
-				variant,
+				variant: variant ?? session?.layout?.variant,
 			},
 			policy: consent.snapshot.policyRule,
 			presentation: {
@@ -281,8 +300,19 @@
 			surface: 'prompt',
 		})
 	);
-	const actionGroups = $derived(presentation.actionGroups);
-	const primaryActions = $derived(presentation.primaryActions);
+	// Contract 2: the banner's footer as it opened (§4.2, §4.3).
+	const footer = $derived(session?.banner?.footer);
+	const actionGroups = $derived(
+		session ? (footer?.actionGroups ?? []) : presentation.actionGroups
+	);
+	const primaryActions = $derived(
+		session ? (footer?.primaryActions ?? []) : presentation.primaryActions
+	);
+	const equalWeight = $derived(
+		surface && footer
+			? surface.parts.equalWeight(footer, theme.theme)
+			: undefined
+	);
 	// Additional buttons that open preferences, styled as underlined text.
 	const preferenceControls = $derived(presentation.preferenceControls);
 	const promptKind = $derived(consent.snapshot.policyRule.prompt);
@@ -307,19 +337,68 @@
 
 	// A notice has its own copy: it informs and points at the opt-out
 	// instead of asking for permission.
-	const promptCopy = $derived(resolvePromptCopy(translations, promptKind));
-	const resolvedTitle = $derived(title ?? promptCopy.title);
-	const resolvedDescription = $derived(description ?? promptCopy.description);
-	const actionLabels = $derived(resolveActionLabels(translations));
+	// The banner's own view: delivery that ends the first layer does not change it.
+	const promptCopy = $derived(
+		resolvePromptCopy(
+			translations,
+			(session?.banner?.view.envelope ?? session?.envelope)?.firstLayer ??
+				promptKind
+		)
+	);
+	// Contract 2: a prop replaces first-layer text unless the pack locked
+	// the slot (§5.3); text kept in another language gets `lang` and `dir` (§5.4).
+	const bannerText = (which: 'title' | 'body', own: string | undefined) => {
+		const shown = session?.banner?.[which];
+		if (shown?.locked && own !== undefined) {
+			refuseOverride(`firstLayer.${which}`);
+			return shown.text;
+		}
+		return own ?? shown?.text;
+	};
+	const bannerLang = (which: 'title' | 'body') => {
+		const shown = session?.banner?.[which];
+		return shown && shown.lang !== session?.text.language
+			? shown.lang
+			: undefined;
+	};
+	const titleLang = $derived(bannerLang('title'));
+	const descriptionLang = $derived(bannerLang('body'));
+	const resolvedTitle = $derived(
+		bannerText('title', title) ?? promptCopy.title
+	);
+	const resolvedDescription = $derived(
+		bannerText('body', description) ?? promptCopy.description
+	);
+	// A description in place of unlocked notice text is code text: it delivers nothing.
+	const codeBody = $derived(
+		description !== undefined && session?.banner?.body?.locked !== true
+	);
+	const actionLabels = $derived({
+		...resolveActionLabels(translations),
+		...session?.labels,
+	});
+	const lockedAction = (action: keyof typeof actionLabels) => {
+		const id = footer?.controls[action];
+		const entry = session?.banner?.view.envelope.controls.find(
+			(c) => c.id === id
+		);
+		return entry && session && isLocked(entry, session.text)
+			? session.text.labelOf(entry)?.text
+			: undefined;
+	};
 	const rightLabels = $derived(resolvePreferenceControlLabels(translations));
 	// Acknowledgement records no category choice.
 	const resolvedDismissText = $derived(
-		dismissButtonText ?? actionLabels.dismiss
+		lockedAction('dismiss') ?? dismissButtonText ?? actionLabels.dismiss
 	);
-	const resolvedRejectText = $derived(rejectButtonText ?? actionLabels.reject);
-	const resolvedAcceptText = $derived(acceptButtonText ?? actionLabels.accept);
+	const resolvedRejectText = $derived(
+		lockedAction('reject') ?? rejectButtonText ?? actionLabels.reject
+	);
+	const resolvedAcceptText = $derived(
+		lockedAction('accept') ?? acceptButtonText ?? actionLabels.accept
+	);
 	const resolvedCustomizeText = $derived(
-		customizeButtonText ?? actionLabels.customize
+		lockedAction('customize') ?? customizeButtonText ?? actionLabels.customize
 	);
 </script>
 
@@ -345,7 +424,8 @@
 			data-variant={resolvedVariant}
 			data-position={resolvedPosition}
 			data-blocking={isBlocking ? 'true' : undefined}
-			data-prompt={promptKind}
+			data-container={session?.container ?? undefined}
+			data-prompt={session?.banner?.view.envelope.hash ?? promptKind}
 			data-model={consent.state.model}
 			data-entry={visibility.lateEntry && !disableAnimation
 				? 'late'
@@ -353,6 +433,7 @@
 			data-testid="consent-banner-root"
 			{...{ [SURFACE_ROOT_ATTRIBUTE]: 'banner' }}
 			use:scrollLock={shouldScrollLock}
+			use:sessionControl={{ control: 'surface', surface }}
 		>
 			<div class={noStyle ? '' : styles.cardShell || ''}>
 				<Branding
@@ -380,14 +461,32 @@
 							class={titleStyle.className || ''}
 							style={toStyleAttributeValue(titleStyle.style)}
 							data-testid="consent-banner-title"
+							{...titleLang
+								? { dir: getTextDirection(titleLang), lang: titleLang }
+								: undefined}
 						>
 							{resolvedTitle}
 						</h2>
+						<!-- Contract 2: the first layer's notice text delivers its notice (§4.6). -->
 						<div
 							class={descriptionStyle.className || ''}
 							style={toStyleAttributeValue(descriptionStyle.style)}
 							data-context="banner"
+							data-inth-carrier={session?.banner?.body
+								? 'firstLayer'
+								: undefined}
 							data-testid="consent-banner-description"
+							{...descriptionLang
+								? {
+										dir: getTextDirection(descriptionLang),
+										lang: descriptionLang,
+									}
+								: undefined}
+							use:sessionControl={{
+								carrier: session?.banner?.body ? 'firstLayer' : undefined,
+								code: codeBody,
+								surface,
+							}}
 						>
 							{resolvedDescription}
 							<InlineLegalLinks
@@ -410,9 +509,15 @@
 						)}
 						footerTestId="consent-banner-footer"
 						footerSubGroupTestId="consent-banner-footer-sub-group"
+						groupClassName={equalWeight?.groupClass}
 					>
 						{#snippet leading()}
-							{#if preferenceControls.length > 0}
+							{#if surface}
+								<surface.parts.Links
+									{surface}
+									layer="first"
+								/>
+							{:else if preferenceControls.length > 0}
 								<div
 									class={rightsStyle.className || ''}
 									style={toStyleAttributeValue(rightsStyle.style)}
@@ -442,6 +547,7 @@
 								<ConsentButton
 									action="reject-consent"
 									{...resolveActionAppearance(theme.theme, 'reject', isPrimary)}
+									{...equalWeight?.shared('reject')}
 									closeConsentBanner
 									data-action="reject"
 									data-testid="consent-banner-reject-button"
@@ -452,6 +558,7 @@
 								<ConsentButton
 									action="accept-consent"
 									{...resolveActionAppearance(theme.theme, 'accept', isPrimary)}
+									{...equalWeight?.shared('accept')}
 									closeConsentBanner
 									data-action="accept"
 									data-testid="consent-banner-accept-button"

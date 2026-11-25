@@ -24,6 +24,7 @@ import type {
 	KernelActiveUI,
 	KernelIABState,
 	Model,
+	PresentationAction,
 	ResolvedVendor,
 } from '@inth/sdk/engine';
 import type { createPreferenceDraft } from '@inth/sdk/preference-draft';
@@ -41,6 +42,8 @@ import type { Theme, UIOptions } from '@inth/sdk/ui/theme';
 import { getContext, setContext } from 'svelte';
 
 import type { DialogPreload } from './dialog-warming';
+import { getSessionSurface, warnSessionDeprecation } from './session-binding';
+import type { SessionSurface } from './session-binding';
 import type { ConsentManagerOptions } from './types';
 
 const CONSENT_CONTEXT_KEY = Symbol('inth-v3-consent');
@@ -544,6 +547,28 @@ export const getSnapshot = function getSnapshot(): ConsentSnapshot {
 	return getConsentContext().snapshot;
 };
 
+const SAVE_ACTIONS = {
+	all: 'accept',
+	custom: 'save',
+	necessary: 'reject',
+} as const satisfies Record<SaveType, PresentationAction>;
+
+/** A legacy action on the banner while it offers it, else in settings; recorded as `custom-ui`. */
+const sessionAct = function sessionAct(
+	surface: SessionSurface,
+	action: PresentationAction
+): void {
+	const onBanner = surface.state.banner?.footer.controls[action] !== undefined;
+	surface
+		.actions(
+			onBanner || action === 'dismiss' || action === 'customize'
+				? 'banner'
+				: 'dialog'
+		)
+		.as('custom-ui')
+		.act(action, surface.host);
+};
+
 /**
  * Returns the reactive consent manager controller for the current component.
  *
@@ -557,38 +582,92 @@ export const getSnapshot = function getSnapshot(): ConsentSnapshot {
  */
 export const getConsentManager =
 	function getConsentManager(): ConsentManagerState {
-		return getConsentContext().state;
+		const { state } = getConsentContext();
+		const surface = getSessionSurface();
+		if (!surface) {
+			return state;
+		}
+		// Contract 2: a bulk or custom save presses the envelope's controls (§4.5).
+		return Object.create(state, {
+			saveConsents: {
+				value(type: SaveType) {
+					warnSessionDeprecation(
+						'getConsentManager().saveConsents',
+						'getConsentSession().control(id).press'
+					);
+					sessionAct(surface, SAVE_ACTIONS[type]);
+					return Promise.resolve();
+				},
+			},
+		}) as ConsentManagerState;
 	};
 
 export interface HeadlessConsentSurfaceState extends ResolvedConsentPresentation {
 	isVisible: boolean;
 }
+
+/** No footer: the banner is not open. */
+const NO_ACTIONS = {
+	actionGroups: [] as PresentationAction[][],
+	orderedActions: [] as PresentationAction[],
+	primaryActions: [] as PresentationAction[],
+};
+
 const resolveHeadlessSurface = (
 	consent: ConsentManagerState,
-	surface: 'banner' | 'dialog'
-): HeadlessConsentSurfaceState => ({
-	...resolveConsentPresentation({
+	surface: 'banner' | 'dialog',
+	session: SessionSurface | null
+): HeadlessConsentSurfaceState => {
+	const resolved = resolveConsentPresentation({
+		override:
+			surface === 'banner' && session
+				? { ...session.state.layout, blocking: session.state.blocking }
+				: undefined,
 		policy: consent.policyRule,
 		presentation: consent.presentation,
 		surface: surface === 'banner' ? 'prompt' : 'preferences',
-	}),
-	isVisible: consent.activeUI === surface,
-});
+	});
+	if (!session) {
+		return { ...resolved, isVisible: consent.activeUI === surface };
+	}
+	// Contract 2: the envelope decides the actions and container (§4.2).
+	const { state } = session;
+	if (surface === 'banner') {
+		return {
+			...resolved,
+			...(state.banner?.footer ?? NO_ACTIONS),
+			isVisible: state.banner !== null && consent.activeUI !== 'dialog',
+		};
+	}
+	return {
+		...resolved,
+		...state.settings,
+		isVisible: consent.activeUI === 'dialog',
+	};
+};
 
 export const getHeadlessConsent = function getHeadlessConsent() {
-	const consent = getConsentManager();
+	const consent = getConsentContext().state;
+	const session = getSessionSurface();
+	const performSession = (action: PresentationAction) => {
+		warnSessionDeprecation(
+			'getHeadlessConsent().performAction',
+			'getConsentSession().control(id).press'
+		);
+		sessionAct(session as SessionSurface, action);
+	};
 	return {
 		get activeUI() {
 			return consent.activeUI;
 		},
 		get banner() {
-			return resolveHeadlessSurface(consent, 'banner');
+			return resolveHeadlessSurface(consent, 'banner', session);
 		},
 		closeUI() {
 			consent.setActiveUI('none');
 		},
 		get dialog() {
-			return resolveHeadlessSurface(consent, 'dialog');
+			return resolveHeadlessSurface(consent, 'dialog', session);
 		},
 		openBanner() {
 			consent.setActiveUI('banner');
@@ -599,6 +678,10 @@ export const getHeadlessConsent = function getHeadlessConsent() {
 		async performAction(
 			action: 'accept' | 'reject' | 'customize' | 'dismiss' | 'save'
 		) {
+			if (session) {
+				performSession(action);
+				return;
+			}
 			if (action === 'dismiss') {
 				await consent.dismissNotice();
 				return;
@@ -618,6 +701,10 @@ export const getHeadlessConsent = function getHeadlessConsent() {
 			consent.setActiveUI('dialog');
 		},
 		async saveCustomPreferences() {
+			if (session) {
+				performSession('save');
+				return;
+			}
 			await consent.saveConsents('custom');
 		},
 	};

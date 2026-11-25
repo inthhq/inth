@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { AllConsentNames } from '@inth/sdk/engine';
+	import type { AllConsentNames, PresentationAction } from '@inth/sdk/engine';
 	import buttonStyles from '@inth/sdk/ui/styles/components/button';
 	import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';
 	import type { Snippet } from 'svelte';
@@ -8,6 +8,20 @@
 
 	import { getConsentContext, getThemeContext } from '../context.svelte';
 	import { holdIdleDialogWarming, warmDialog } from '../dialog-warming';
+	import {
+		getSessionSource,
+		getSessionSurface,
+		sessionControl,
+	} from '../session-binding';
+
+	/** The envelope action each button action presses under a contract-2 session. */
+	const SESSION_ACTIONS: Partial<Record<string, PresentationAction>> = {
+		'accept-consent': 'accept',
+		'custom-consent': 'save',
+		'dismiss-notice': 'dismiss',
+		'open-consent-dialog': 'customize',
+		'reject-consent': 'reject',
+	};
 
 	let {
 		action,
@@ -45,6 +59,22 @@
 
 	const consent = getConsentContext();
 	const theme = getThemeContext();
+	// Contract 2: the button presses its envelope control and is bound for
+	// the render check. Outside the banner it acts on settings.
+	const surface = getSessionSurface();
+	const source = getSessionSource() ?? 'dialog';
+	const sessionAction = $derived(surface ? SESSION_ACTIONS[action] : undefined);
+	const control = $derived.by(() => {
+		if (!(surface && sessionAction)) {
+			return undefined;
+		}
+		const { state } = surface;
+		const pressed = (
+			source === 'banner' ? state.banner?.footer : state.settings
+		)?.controls[sessionAction];
+		// Save commits the draft; it is no envelope control of its own.
+		return pressed === 'save' ? undefined : pressed;
+	});
 
 	const noStyle = $derived(localNoStyle ?? theme.noStyle ?? false);
 
@@ -91,6 +121,10 @@
 	) {
 		onclick?.(e);
 		if (e.defaultPrevented) {
+			return;
+		}
+		if (surface && sessionAction) {
+			surface.actions(source).act(sessionAction, surface.host);
 			return;
 		}
 		const { state } = consent;
@@ -142,7 +176,9 @@
 	data-mode={noStyle ? undefined : mode}
 	data-size={noStyle ? undefined : size}
 	style={toStyleAttributeValue(buttonStyle.style)}
+	data-inth-control={control}
 	{...restProps}
+	use:sessionControl={{ control, surface }}
 	onclick={handleClick}
 	onfocus={handleFocus}
 	onpointerenter={handlePointerEnter}

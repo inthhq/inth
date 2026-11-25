@@ -1,0 +1,35 @@
+<script lang="ts">
+	import type { V2Place } from '@inth/conformance/fixtures/v2-envelopes';
+	import { createMockV2Transport } from '@inth/conformance/fixtures/v2-envelopes';
+	import { createConsentSession } from '@inth/sdk-core/session';
+	import type { ConsentSession } from '@inth/sdk-core/session';
+
+	import ConsentSessionScope from './ConsentSessionScope.svelte';
+
+	let { place, gpc = false }: { place: V2Place; gpc?: boolean } = $props();
+
+	let session = $state.raw<ConsentSession | null>(null);
+
+	$effect(() => {
+		const created = createConsentSession({
+			age: place === 'joint' ? { atLeast: 13, below: 16 } : undefined,
+			contract: 2,
+			cookie: null,
+			indexedDB: null,
+			locks: null,
+			readGpc: () => gpc,
+			setTimer: null,
+			storage: null,
+			transport: createMockV2Transport(place),
+		});
+		const begin = async () => {
+			await created.start();
+			session = created;
+		};
+		void begin();
+	});
+</script>
+
+{#if session}
+	<ConsentSessionScope {session} />
+{/if}

@@ -1,0 +1,26 @@
+import type { Meta, StoryObj } from '@storybook/svelte-vite';
+
+import ConsentSessionStory from './ConsentSessionStory.svelte';
+
+/** The stock components from a contract-2 envelope, on mocked v2 routes. */
+const meta = {
+	component: ConsentSessionStory,
+	parameters: { layout: 'fullscreen' },
+	title: 'COMPONENTS - SVELTE/Core/Consent Session (contract 2)',
+} satisfies Meta<ConsentSessionStory>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/** DE: a choice with reject on the first layer and per-vendor rows in settings. */
+export const GermanyChoice: Story = { args: { place: 'DE' } };
+
+/** US-CA: a notice with the right link, its status and the GPC status line. */
+export const CaliforniaNotice: Story = { args: { gpc: true, place: 'US-CA' } };
+
+/** GB: a choice for marketing; measurement objectable from the persistent settings link. */
+export const UnitedKingdom: Story = { args: { place: 'GB' } };
+
+/** A 13–15 year old: the guardian step needs a parent or guardian. */
+export const JointConsent: Story = { args: { place: 'joint' } };
