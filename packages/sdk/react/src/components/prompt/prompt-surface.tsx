@@ -65,6 +65,7 @@ import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal
 import { BrandMarkIcon } from '~/components/shared/ui/brand-mark-icon';
 import { toSaveUISource } from '~/context/consent-tracking-context';
 import { useSessionSurface } from '~/context/session-surface-context';
+import { ignoreHostText } from '~/context/session-text';
 import { LocalThemeContext } from '~/context/theme-context';
 import { ConsentDraftProvider, useConsentDraftStore } from '~/draft';
 import {
@@ -324,16 +325,23 @@ const SurfaceContent = ({
 	const surfaceRef = useMemo(() => bindRef?.('surface'), [bindRef]);
 	const composedRootRef = useComposedRefs(rootRef, surfaceRef);
 	// Contract 2: the first layer's notice text is what delivers its notice
-	// (§4.6); description text in place of unlocked pack text is code text,
-	// which delivers nothing (§10.10).
+	// (§4.6). It is always the pack's: host text props never replace it.
 	const carrierRef = envelope?.carrierRef;
 	const carries = Boolean(shownBanner?.body);
-	const codeText =
-		description !== undefined && shownBanner?.body?.locked !== true;
 	const firstLayerRef = useMemo(
-		() => (carries ? carrierRef?.('firstLayer', codeText) : undefined),
-		[carrierRef, carries, codeText]
+		() => (carries ? carrierRef?.('firstLayer') : undefined),
+		[carrierRef, carries]
 	);
+	if (envelope) {
+		ignoreHostText('ConsentBanner', {
+			acceptButtonText,
+			customizeButtonText,
+			description,
+			dismissButtonText,
+			rejectButtonText,
+			title,
+		});
+	}
 	const shellRef = useRef<HTMLDivElement>(null);
 	const cardRef = useRef<HTMLElement>(null);
 	const scrollRef = useRef<HTMLDivElement>(null);
@@ -594,7 +602,9 @@ const SurfaceContent = ({
 		setPanelWanted(true);
 		pendingPanelFocus.current = true;
 		session.expand();
-		session.announce(copy.expanded);
+		session.announce(
+			envelope ? envelope.slots['announce.expanded'] : copy.expanded
+		);
 	};
 	const warm = () => {
 		void panelModule.preload();
@@ -629,11 +639,11 @@ const SurfaceContent = ({
 			return;
 		}
 		if (action === 'reject') {
-			committed.current = copy.rejected;
+			committed.current = envelope.slots['announce.rejected'];
 		} else if (action === 'dismiss') {
 			committed.current = '';
 		} else if (action !== 'customize') {
-			committed.current = copy.saved;
+			committed.current = envelope.slots['announce.saved'];
 		}
 		const actions =
 			layer === 'first'
@@ -833,28 +843,6 @@ const SurfaceContent = ({
 			return null;
 		}
 		const weight = envelope.parts.equalWeight(footer, theme);
-		const hostText: Partial<Record<SurfaceAction, ReactNode>> = {
-			accept: acceptButtonText,
-			customize: customizeButtonText,
-			dismiss: dismissButtonText,
-			reject: rejectButtonText,
-		};
-		const stockText: Record<SurfaceAction, ReactNode> =
-			layer === 'first'
-				? {
-						accept: copy.accept,
-						customize: inBar ? copy.expandBar : copy.expand,
-						dismiss: copy.ok,
-						reject: copy.reject,
-						save: copy.save,
-					}
-				: {
-						accept: copy.acceptExpanded,
-						customize: copy.expand,
-						dismiss: copy.ok,
-						reject: copy.rejectExpanded,
-						save: copy.save,
-					};
 		const button = (action: SurfaceAction) => {
 			if (action === 'customize') {
 				// Customize opens the choices in place; all-in-one shows them already.
@@ -867,7 +855,6 @@ const SurfaceContent = ({
 						ref={expandRef}
 						action={action}
 						layer={layer}
-						fallback={stockText[action]}
 						isPrimary={footer.primaryActions.includes(action)}
 						look={weight.shared(action)}
 						aria-expanded={expanded}
@@ -875,9 +862,7 @@ const SurfaceContent = ({
 						aria-controls={inBar ? undefined : ids.panel}
 						data-testid={ACTION_TEST_IDS[action]}
 						onClick={() => sessionAct(action, layer)}
-					>
-						{hostText[action]}
-					</SessionButton>
+					/>
 				);
 			}
 			if (layer === 'first' && action === 'save') {
@@ -888,15 +873,12 @@ const SurfaceContent = ({
 					key={action}
 					action={action}
 					layer={layer}
-					fallback={stockText[action]}
 					isPrimary={footer.primaryActions.includes(action)}
 					look={weight.shared(action)}
 					slotKey={action === 'save' ? 'banner.saveButton' : undefined}
 					data-testid={ACTION_TEST_IDS[action]}
 					onClick={() => sessionAct(action, layer)}
-				>
-					{hostText[action]}
-				</SessionButton>
+				/>
 			);
 		};
 		return footer.actionGroups.map((group) => {
@@ -926,19 +908,16 @@ const SurfaceContent = ({
 	};
 	// Contract 2: the first layer's rights, objection switches and close.
 	const sessionLinks = envelope ? <envelope.parts.Links layer="first" /> : null;
+	// Contract 2: the pack's first-layer title and body, nothing else (§5).
 	const titleText = envelope
-		? envelope.parts.bannerText(envelope, 'title', title)
+		? envelope.parts.bannerText(envelope, 'title')
 		: null;
 	const descriptionText = envelope
-		? envelope.parts.bannerText(envelope, 'body', description)
+		? envelope.parts.bannerText(envelope, 'body')
 		: null;
-	const shownTitle = titleText
-		? (titleText.content ?? shownBanner?.title?.text ?? copy.title)
-		: (title ?? copy.title);
-	const shownDescription = (fallback: string) =>
-		descriptionText
-			? (descriptionText.content ?? shownBanner?.body?.text ?? fallback)
-			: (description ?? fallback);
+	const shownTitle = titleText ? titleText.content : (title ?? copy.title);
+	const shownDescription = (stock: string) =>
+		descriptionText ? descriptionText.content : (description ?? stock);
 	const descriptionProps = envelope
 		? {
 				'data-inth-carrier': carries ? 'firstLayer' : undefined,
@@ -1186,7 +1165,8 @@ const SurfaceContent = ({
 							? shownBanner?.view.envelope.hash
 							: snapshot.policyRule.prompt
 					}
-					data-container={envelope?.container ?? undefined}
+					// Contract 2: the container the project config chose, as placed on a desktop.
+					data-container={envelope?.layout?.desktop.placement}
 					data-placement={layout.placement}
 					data-flow={layout.flow}
 					data-edge-style={layout.edgeStyle}
@@ -1197,7 +1177,9 @@ const SurfaceContent = ({
 					data-animation={disableAnimation ? 'off' : undefined}
 					data-testid="consent-banner-root"
 					{...{ [SURFACE_ROOT_ATTRIBUTE]: 'banner' }}
-					dir={textDirection}
+					// Contract 2: the surface is in the session's language (§5.4).
+					dir={envelope ? envelope.text.dir : textDirection}
+					lang={envelope?.text.language}
 					// A prompt on its way out takes no input (PERM-05).
 					{...inertProps(phase === 'leaving')}
 				>

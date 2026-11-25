@@ -7,6 +7,8 @@ import type { FocusEvent, MouseEvent, PointerEvent, ReactNode } from 'react';
 
 import { useTranslations } from '~/component-hooks/use-translations';
 import { useTriggerLabels } from '~/component-hooks/use-trigger-labels';
+import { useSessionSurface } from '~/context/session-surface-context';
+import { ignoreHostText } from '~/context/session-text';
 import { usePolicyRule, useResolvedPresentation } from '~/hooks';
 import { useTheme } from '~/hooks/use-theme';
 import { useIdleDialogWarming } from '~/use-idle-dialog-warming';
@@ -98,9 +100,15 @@ export const TriggerButton = createForwardRef<
 			dragStyle,
 			openDialog,
 		} = useTriggerContext();
-		const defaultLabel = isOptOut
-			? resolveOptOutLink(translations, presentation?.optOutLink).label
-			: triggerLabels.label;
+		// Contract 2: the pack's `trigger.label`, whatever the host passes.
+		const contract2 = useSessionSurface() !== null;
+		if (contract2) {
+			ignoreHostText('ConsentDialogTrigger.Button', { ariaLabel });
+		}
+		const defaultLabel =
+			isOptOut && !contract2
+				? resolveOptOutLink(translations, presentation?.optOutLink).label
+				: triggerLabels.label;
 
 		// The trigger only opens the dialog, so it preloads it like every other
 		// dialog opener: in idle time while mounted, and on hover or focus.
@@ -149,7 +157,7 @@ export const TriggerButton = createForwardRef<
 				data-inth-rights={policy.rights.join(' ')}
 				// Stops the hover and snap transitions, as on the other surfaces.
 				data-disable-animation={disableAnimation ? '' : undefined}
-				aria-label={ariaLabel ?? defaultLabel}
+				aria-label={contract2 ? defaultLabel : (ariaLabel ?? defaultLabel)}
 				onClick={handleClick}
 				onFocus={handleFocus}
 				onPointerEnter={handlePointerEnter}

@@ -90,10 +90,6 @@ export interface SessionActionButtonProps {
 	action: SurfaceAction;
 	/** The footer the action comes from: the banner's first layer or settings. */
 	layer: 'first' | 'settings';
-	/** Stock text, used unless the envelope's wording or a locked label decides. */
-	fallback: ReactNode;
-	/** Host text; a locked control keeps the pack's. */
-	children?: ReactNode;
 	isPrimary: boolean;
 	look?: Pick<ConsentButtonProps, 'mode' | 'variant'>;
 	onClick: () => void;
@@ -126,11 +122,11 @@ export interface SessionParts {
 		state: { equal?: readonly string[]; primaryActions: readonly string[] },
 		theme: Theme | undefined
 	) => EqualWeight;
+	/** The first layer's pack text, with `lang` and `dir` when it is in another language (§5.4). */
 	bannerText: (
 		session: SessionSurface,
-		which: 'title' | 'body',
-		children: ReactNode
-	) => { content: ReactNode; lang?: string; dir?: 'ltr' | 'rtl' };
+		which: 'title' | 'body'
+	) => { content: string; lang?: string; dir?: 'ltr' | 'rtl' };
 }
 
 /** A ref callback that binds or observes one element; make one per element instance. */

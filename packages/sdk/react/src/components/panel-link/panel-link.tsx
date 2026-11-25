@@ -19,6 +19,7 @@ import type { ConsentButtonProps } from '~/components/shared/primitives/consent-
 import { OptOutIcon } from '~/components/shared/ui/opt-out-icon';
 import { useSessionSurface } from '~/context/session-surface-context';
 import type { SessionSurface } from '~/context/session-surface-context';
+import { packChildren } from '~/context/session-text';
 import {
 	useHasConsentPreferences,
 	usePolicyRule,
@@ -105,30 +106,41 @@ const SessionOptOutLink = createForwardRef<
 		control: SurfaceControl;
 		iconStyled: boolean;
 	}
->(({ session, control, iconStyled, children, onClick, ...props }, ref) => (
-	<ConsentButton
-		ref={ref as Ref<HTMLButtonElement>}
-		action="custom-consent"
-		performDefaultAction={false}
-		data-testid="consent-dialog-link"
-		data-right="opt-out"
-		onClick={(event: MouseEvent<HTMLButtonElement>) => {
-			onClick?.(event);
-			if (!event.defaultPrevented) {
-				session.persistent.actions.pressRight(control.id, session.host);
-			}
-		}}
-		{...props}
-	>
-		{control.icon === OPT_OUT_ICON_KIND ? (
-			<OptOutIcon
-				className={iconStyled ? legalLinkStyles.optOutIcon : undefined}
-				sized={iconStyled}
-			/>
-		) : null}
-		{children ?? session.text.label(control)}
-	</ConsentButton>
-));
+>(
+	(
+		{ session, control, iconStyled, children, onClick, asChild, ...props },
+		ref
+	) => (
+		<ConsentButton
+			ref={ref as Ref<HTMLButtonElement>}
+			action="custom-consent"
+			performDefaultAction={false}
+			data-testid="consent-dialog-link"
+			data-right="opt-out"
+			onClick={(event: MouseEvent<HTMLButtonElement>) => {
+				onClick?.(event);
+				if (!event.defaultPrevented) {
+					session.persistent.actions.pressRight(control.id, session.host);
+				}
+			}}
+			asChild={asChild}
+			{...props}
+		>
+			{packChildren(
+				'ConsentDialogLink',
+				children,
+				asChild,
+				session.text.label(control),
+				control.icon === OPT_OUT_ICON_KIND ? (
+					<OptOutIcon
+						className={iconStyled ? legalLinkStyles.optOutIcon : undefined}
+						sized={iconStyled}
+					/>
+				) : null
+			)}
+		</ConsentButton>
+	)
+);
 
 SessionOptOutLink.displayName = 'SessionOptOutLink';
 
@@ -168,6 +180,31 @@ export const ConsentDialogLink = createForwardRef<
 			>
 				{children}
 			</SessionOptOutLink>
+		);
+	}
+	// Contract 2: no session right to press here, so it opens settings
+	// under the pack's `settingsLink.label`.
+	if (session) {
+		return (
+			<ConsentButton
+				ref={ref as Ref<HTMLButtonElement>}
+				action="open-consent-dialog"
+				asChild={asChild}
+				noStyle={noStyle}
+				performDefaultAction
+				data-testid="consent-dialog-link"
+				data-inth-rights={policy.rights.join(' ')}
+				data-right={right}
+				onClick={onClick}
+				{...props}
+			>
+				{packChildren(
+					'ConsentDialogLink',
+					children,
+					asChild,
+					session.text.ui('settingsLink.label')
+				)}
+			</ConsentButton>
 		);
 	}
 	const isOptOut = target.optOut;

@@ -62,13 +62,11 @@ export const withoutName = function withoutName<T extends object>(
 export const ControlLabel = ({
 	surface,
 	control,
-	fallback,
 }: {
 	surface: SessionSurface;
 	control: SurfaceControl;
-	fallback?: string;
 }) => {
-	const label = surface.text.labelOf(control, fallback);
+	const label = surface.text.labelOf(control);
 	if (!label) {
 		return null;
 	}

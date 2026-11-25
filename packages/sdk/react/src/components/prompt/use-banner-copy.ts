@@ -13,7 +13,8 @@ import { usePolicyRule } from '~/hooks';
  * @remarks
  * A notice prompt reads the `noticeTitle` and `noticeDescription` copy so
  * it informs rather than asks. Languages that have not translated the notice
- * copy fall back to their own choice copy, then to English.
+ * copy fall back to their own choice copy, then to English. Under a
+ * contract-2 session both are the policy pack's first layer.
  *
  * @returns The copy the banner should render when no props override it.
  *
@@ -34,14 +35,15 @@ export const useBannerCopy = function useBannerCopy(): {
 	const prompt =
 		(session?.banner?.view.envelope ?? session?.envelope)?.firstLayer ??
 		policyPrompt;
-	const title = session?.banner?.title?.text;
-	const description = session?.banner?.body?.text;
+	// Contract 2: the pack's first layer, never the SDK's copy (§5).
+	const contract2 = session !== null;
+	const title = session?.banner?.title?.text ?? session?.title ?? '';
+	const description = session?.banner?.body?.text ?? session?.description ?? '';
 	return useMemo(() => {
+		if (contract2) {
+			return { description, prompt, title };
+		}
 		const copy = resolvePromptCopy(translations, prompt);
-		return {
-			description: description ?? copy.description,
-			prompt,
-			title: title ?? copy.title,
-		};
-	}, [translations, prompt, title, description]);
+		return { description: copy.description, prompt, title: copy.title };
+	}, [contract2, translations, prompt, title, description]);
 };

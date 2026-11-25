@@ -61,17 +61,15 @@ const useController = function useController(
 	session: ReactConsentSession,
 	shared: SurfaceController | undefined
 ): SurfaceController {
-	// The provider's `presentation.prompt` lays the banner out from the first
-	// render, server included; `ConsentBanner` sets its own on top (§4.3).
+	// The envelope lays the banner out from the project config; the
+	// provider's `presentation.prompt` only asks to block, from the first
+	// render, server included. `ConsentBanner` sets its own on top (§4.3).
 	const prompt = useResolvedPresentation()?.prompt;
 	// oxlint-disable-next-line react/hook-use-state -- Read once, at mount.
-	const [presentation] = useState(
-		() =>
-			prompt && {
-				blockUntilChoice: prompt.blockUntilChoice,
-				container: prompt.container,
-				edgeStyle: prompt.edgeStyle,
-			}
+	const [presentation] = useState(() =>
+		prompt?.blockUntilChoice === undefined
+			? undefined
+			: { blockUntilChoice: prompt.blockUntilChoice }
 	);
 	const controller = useMemo(
 		() => shared ?? createSurfaceController(session, { presentation }),

@@ -24,7 +24,7 @@ import type {
 } from '~/context/session-surface-context';
 import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 
-import { boundContent, ControlLabel, withoutName } from './parts';
+import { ControlLabel, withoutName } from './parts';
 
 const cx = (noStyle: boolean | undefined, ...names: (string | undefined)[]) =>
 	noStyle ? undefined : names.filter(Boolean).join(' ') || undefined;
@@ -32,8 +32,8 @@ const cx = (noStyle: boolean | undefined, ...names: (string | undefined)[]) =>
 /**
  * A footer button of the Privacy Choices prompt or dialog under a
  * contract-2 session. It carries the envelope control its action presses
- * (`data-inth-control`) and joins the render check; a locked control keeps
- * the pack's text whatever the host passes (§4.2 locked controls).
+ * (`data-inth-control`) and joins the render check. Its text is the
+ * pack's, always (§5).
  */
 const SessionActionButton = createForwardRef<
 	HTMLButtonElement,
@@ -43,8 +43,6 @@ const SessionActionButton = createForwardRef<
 		{
 			action,
 			layer,
-			fallback,
-			children,
 			isPrimary,
 			look,
 			onClick,
@@ -71,21 +69,17 @@ const SessionActionButton = createForwardRef<
 			ref as Ref<HTMLButtonElement>,
 			controlRef
 		);
-		const label = surface?.labels[action] ?? fallback;
+		// Every word is the pack's: the control's label, or Save's
+		// (`control.save`), which is no envelope control of its own.
 		const content =
-			surface && control
-				? boundContent(
-						surface,
-						control,
-						children,
-						false,
-						<ControlLabel
-							surface={surface}
-							control={control}
-							fallback={typeof label === 'string' ? label : undefined}
-						/>
-					)
-				: (children ?? label);
+			surface && control ? (
+				<ControlLabel
+					surface={surface}
+					control={control}
+				/>
+			) : (
+				(surface?.labels[action] ?? '')
+			);
 		return (
 			<ConsentButton
 				ref={composedRef}
@@ -126,7 +120,14 @@ const SessionCategoryRow = ({
 	const { bindRef } = surface;
 	const ref = useMemo(() => bindRef(row.id), [bindRef, row.id]);
 	const nameId = `${idPrefix}-row-${row.id.replace(/[^\w-]/gu, '-')}`;
+	const descriptionId = `${nameId}-description`;
 	const noteId = `${nameId}-note`;
+	const describedBy =
+		[row.description ? descriptionId : '', row.note ? noteId : '']
+			.filter(Boolean)
+			.join(' ') || undefined;
+	const langOf = (lang: string | undefined) =>
+		lang === undefined || lang === surface.text.language ? undefined : lang;
 	const actions = source ? surface.actions.as(source) : surface.actions;
 	return (
 		<div
@@ -143,10 +144,22 @@ const SessionCategoryRow = ({
 					>
 						{row.title}
 					</span>
+					{row.description ? (
+						<span
+							className={cx(noStyle, styles.categoryDescription)}
+							id={descriptionId}
+							lang={langOf(row.descriptionLang)}
+							data-testid={`consent-widget-description-${row.id}`}
+						>
+							{row.description}
+						</span>
+					) : null}
 					{row.note ? (
 						<span
 							className={cx(noStyle, styles.categoryDescription)}
 							id={noteId}
+							lang={langOf(row.noteLang)}
+							data-testid={`consent-widget-note-${row.id}`}
 						>
 							{row.note}
 						</span>
@@ -158,7 +171,7 @@ const SessionCategoryRow = ({
 					disabled={row.disabled}
 					noStyle={noStyle}
 					aria-label={row.title}
-					aria-describedby={row.note ? noteId : undefined}
+					aria-describedby={describedBy}
 					data-inth-control={row.id}
 					data-testid={`consent-widget-switch-${row.id}`}
 					onCheckedChange={(value) => actions.toggle(row.id, value)}

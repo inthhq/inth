@@ -17,6 +17,7 @@ import type { ConsentButtonProps } from '~/components/shared/primitives/consent-
 import { OptOutIcon } from '~/components/shared/ui/opt-out-icon';
 import { useSessionSurface } from '~/context/session-surface-context';
 import type { SessionSurface } from '~/context/session-surface-context';
+import { ignoreHostText, packChildren } from '~/context/session-text';
 import { useResolvedPresentation, useSnapshot } from '~/hooks';
 import { useTheme } from '~/hooks/use-theme';
 
@@ -55,12 +56,11 @@ export interface PrivacyChoicesLinkProps extends Omit<
 /**
  * Contract 2: the link from the session's rights, not `snapshot.optOut`.
  * A right the pack marks with the CPPA icon names it, with the icon; else
- * it reads "Your Privacy Choices". It opens the dialog, which lists each
- * right first.
+ * it reads the pack's `link.privacy-choices`. It opens the dialog, which
+ * lists each right first.
  */
 const sessionPrivacyChoicesLink = function sessionPrivacyChoicesLink(
-	session: SessionSurface,
-	fallback: string
+	session: SessionSurface
 ): { icon: boolean; label: string } | null {
 	if (!session.settings) {
 		return null;
@@ -72,7 +72,7 @@ const sessionPrivacyChoicesLink = function sessionPrivacyChoicesLink(
 	const marked = rights.find((control) => control.icon === OPT_OUT_ICON_KIND);
 	return marked
 		? { icon: true, label: session.text.label(marked) }
-		: { icon: false, label: fallback };
+		: { icon: false, label: session.text.ui('link.privacy-choices') };
 };
 
 export const PrivacyChoicesLink = createForwardRef<
@@ -85,12 +85,10 @@ export const PrivacyChoicesLink = createForwardRef<
 	const { noStyle: themeNoStyle } = useTheme();
 
 	const session = useSessionSurface();
-	const sessionLink = session
-		? sessionPrivacyChoicesLink(
-				session,
-				translations.rights?.privacyChoices ?? 'Your Privacy Choices'
-			)
-		: null;
+	const sessionLink = session ? sessionPrivacyChoicesLink(session) : null;
+	if (session) {
+		ignoreHostText('PrivacyChoicesLink', { variant });
+	}
 	const optOutLink = session
 		? sessionLink && {
 				icon: sessionLink.icon,
@@ -113,7 +111,20 @@ export const PrivacyChoicesLink = createForwardRef<
 	) : null;
 
 	let buttonContent: ReactNode = children ?? optOutLink.label;
-	if (asChild && icon && isValidElement<{ children?: ReactNode }>(children)) {
+	if (session) {
+		// Contract 2: the pack's words, whatever the host passes (§5).
+		buttonContent = packChildren(
+			'PrivacyChoicesLink',
+			children,
+			asChild,
+			optOutLink.label,
+			icon
+		);
+	} else if (
+		asChild &&
+		icon &&
+		isValidElement<{ children?: ReactNode }>(children)
+	) {
 		const child = children as ReactElement<{ children?: ReactNode }>;
 		buttonContent = createElement(
 			child.type,

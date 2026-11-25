@@ -13,7 +13,7 @@ import type {
 } from '@inth/sdk/ui/utils/envelope-surface';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 import { forwardRef as createForwardRef, useMemo } from 'react';
-import type { MouseEvent, ReactNode, Ref } from 'react';
+import type { MouseEvent, Ref } from 'react';
 
 import {
 	composeRefs,
@@ -44,9 +44,6 @@ import {
 	SessionActionButton,
 	SessionCategoryRows,
 } from './privacy-choices-parts';
-
-/** Replaced by the app's bundler. */
-declare const process: { env: { NODE_ENV?: string } };
 
 /**
  * A right link, the notice-at-collection link or close, bound to its
@@ -103,7 +100,6 @@ const SessionRightLink = createForwardRef<
 				<ControlLabel
 					surface={session}
 					control={entry}
-					fallback={entry.kind === 'close' ? session.closeText : undefined}
 				/>
 				<OptOutIcon control={entry} />
 			</>
@@ -337,6 +333,10 @@ const SessionLinks = createForwardRef<
 
 SessionLinks.displayName = 'SessionLinks';
 
+/** `lang` for text in another language than the surface (§5.4), else nothing. */
+const langOf = (surface: SessionSurface, lang: string | undefined) =>
+	lang === undefined || lang === surface.text.language ? undefined : lang;
+
 /**
  * An envelope row (impl/sdk.md §4.2) in the category row's markup. Its note
  * and nested operation, separate and step rows sit under the switch row,
@@ -390,12 +390,27 @@ const SessionRow = ({ row, noStyle, Trigger, Switch }: SessionRowProps) => {
 					/>
 				</PreferenceItem.Control>
 			</Trigger>
-			{row.note || row.children.length > 0 ? (
+			{row.description || row.note || row.children.length > 0 ? (
 				<div
 					className={noStyle ? undefined : accordionStyles.list}
 					data-testid={`consent-widget-nested-${row.id}`}
 				>
-					{row.note ? <p>{row.note}</p> : null}
+					{row.description ? (
+						<p
+							lang={langOf(session, row.descriptionLang)}
+							data-testid={`consent-widget-description-${row.id}`}
+						>
+							{row.description}
+						</p>
+					) : null}
+					{row.note ? (
+						<p
+							lang={langOf(session, row.noteLang)}
+							data-testid={`consent-widget-note-${row.id}`}
+						>
+							{row.note}
+						</p>
+					) : null}
 					{row.children.map((child: SurfaceRowView) => (
 						<SessionRow
 							key={child.id}
@@ -440,28 +455,24 @@ const equalWeight = function equalWeight(
 };
 
 /**
- * First-layer text: `children` unless the pack locked the slot, which
- * `children` cannot replace (§5.3), with `lang` and `dir` for text kept in
- * another language (§5.4).
+ * First-layer text: the pack's `firstLayer.title` or `firstLayer.body`,
+ * with `lang` and `dir` for text kept in another language (§5.4). Host
+ * props never replace it under contract 2.
  */
 const bannerText = function bannerText(
 	session: SessionSurface,
-	which: 'title' | 'body',
-	children: ReactNode
-): { content: ReactNode; lang?: string; dir?: 'ltr' | 'rtl' } {
+	which: 'title' | 'body'
+): { content: string; lang?: string; dir?: 'ltr' | 'rtl' } {
 	const shown: SurfaceLabel | null | undefined = session.banner?.[which];
-	let content = children;
-	if (shown?.locked && children !== undefined) {
-		if (process.env.NODE_ENV !== 'production') {
-			console.error(
-				`@inth/react: firstLayer.${which} is locked; the pack's text stays and the override is ignored.`
-			);
-		}
-		content = undefined;
-	}
+	const content =
+		shown?.text ?? (which === 'title' ? session.title : session.description);
 	return shown && shown.lang !== session.text.language
-		? { content, dir: getTextDirection(shown.lang), lang: shown.lang }
-		: { content };
+		? {
+				content: content ?? '',
+				dir: getTextDirection(shown.lang),
+				lang: shown.lang,
+			}
+		: { content: content ?? '' };
 };
 
 /** The contract-2 renderers the stock components hand over to under `ConsentSessionProvider`. */

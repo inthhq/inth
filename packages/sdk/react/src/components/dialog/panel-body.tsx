@@ -72,6 +72,7 @@ import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal
 import { toSaveUISource } from '~/context/consent-tracking-context';
 import { useSessionSurface } from '~/context/session-surface-context';
 import type { SessionSurface } from '~/context/session-surface-context';
+import { sessionLegalLinkEntries } from '~/context/session-text';
 import { LocalThemeContext } from '~/context/theme-context';
 import {
 	ConsentDraftProvider,
@@ -461,11 +462,9 @@ const SESSION_ACTION_TEST_IDS: Partial<Record<SurfaceAction, string>> = {
  */
 const SessionDialogActions = ({
 	surface,
-	copy,
 	noStyle,
 }: {
 	surface: SessionSurface;
-	copy: { acceptAll: string; rejectAll: string; save: string };
 	noStyle?: boolean;
 }) => {
 	const { theme } = useTheme();
@@ -475,22 +474,16 @@ const SessionDialogActions = ({
 	}
 	const { ActionButton } = surface.parts;
 	const weight = surface.parts.equalWeight(footer, theme);
-	const stock: Partial<Record<SurfaceAction, string>> = {
-		accept: copy.acceptAll,
-		reject: copy.rejectAll,
-		save: copy.save,
-	};
 	return (
 		<div className={cx(noStyle, styles.footerActions)}>
 			{footer.actionGroups.map((group) => {
 				const buttons = group
-					.filter((action) => stock[action] !== undefined)
+					.filter((action) => SESSION_ACTION_TEST_IDS[action] !== undefined)
 					.map((action) => (
 						<ActionButton
 							key={action}
 							action={action}
 							layer="settings"
-							fallback={stock[action]}
 							isPrimary={action === 'save'}
 							look={
 								weight.shared(action) ??
@@ -706,7 +699,11 @@ const DialogContent = ({
 			}).container,
 		[policy, presentation]
 	);
-	const edgeStyle = container?.phone.edgeStyle ?? 'inset';
+	// Contract 2: the envelope's layout, from the project config.
+	const edgeStyle =
+		(envelope
+			? envelope.layout?.phone.edgeStyle
+			: container?.phone.edgeStyle) ?? 'inset';
 	const saveSource = toSaveUISource(uiSource ?? 'dialog');
 	const copy = resolvePrivacyChoicesDialogCopy(translations, { eu });
 	const sale = resolveSaleRight(snapshot);
@@ -930,16 +927,31 @@ const DialogContent = ({
 		allowedLegalLinks === undefined
 			? [legalKey]
 			: (allowedLegalLinks?.filter((key) => key === legalKey) ?? []);
-	const [legal] = resolveLegalLinkEntries(
-		legalLinks,
-		legalKeys,
-		legalTranslations
-	);
+	// Contract 2: the link's label is the pack's (`link.*`).
+	const [legal] = envelope
+		? sessionLegalLinkEntries(envelope, legalLinks, legalKeys)
+		: resolveLegalLinkEntries(legalLinks, legalKeys, legalTranslations);
 	// Contract 2: rights first, each with its status, Allow again and the
-	// two-step confirmation, then the envelope's settings rows (§4.2).
+	// two-step confirmation, then the envelope's settings rows (§4.2). With
+	// both, each section takes the pack's heading.
+	const sections =
+		envelope !== null &&
+		envelope.rightEntries.length > 0 &&
+		envelope.rowViews.length > 0;
+	const sectionHeading = (slot: 'rights' | 'choices') =>
+		sections ? (
+			<h3
+				className={cx(noStyle, styles.rightTitle)}
+				data-testid={`consent-dialog-heading-${slot}`}
+			>
+				{envelope.slots[`dialog.heading.${slot}`]}
+			</h3>
+		) : null;
 	const sessionBody = envelope ? (
 		<>
+			{sectionHeading('rights')}
 			<envelope.parts.Links layer="settings" />
+			{sectionHeading('choices')}
 			<envelope.parts.CategoryRows
 				surface="consent-dialog"
 				idPrefix={`${prefix}-main`}
@@ -1128,8 +1140,8 @@ const DialogContent = ({
 		<div className={cx(noStyle, styles.footerActions)}>
 			<DoneButton
 				cue={shownSheet ? 0 : cue}
-				label={copy.done}
-				cueLabel={copy.savedCue}
+				label={envelope ? envelope.slots['dialog.done'] : copy.done}
+				cueLabel={envelope ? envelope.slots['dialog.saved-cue'] : copy.savedCue}
 				noStyle={noStyle}
 				testId="consent-dialog-done"
 				onClick={close}
@@ -1237,7 +1249,6 @@ const DialogContent = ({
 		footerActions = (
 			<SessionDialogActions
 				surface={envelope}
-				copy={copy}
 				noStyle={noStyle}
 			/>
 		);
@@ -1246,8 +1257,19 @@ const DialogContent = ({
 		state.announcement?.layer === MAIN_LAYER && state.sheets.length === 0
 			? announcementText(state.announcement)
 			: '';
-	// The GPC note replaces the intro, never both (LAY-04).
-	const intro = !eu && gpcLocked ? null : copy.intro;
+	// The GPC note replaces the intro, never both (LAY-04). Contract 2: the
+	// dialog's title, intro and close are the pack's (`dialog.*`).
+	const { closeLabel, intro, title } = envelope
+		? {
+				closeLabel: envelope.slots['dialog.close'],
+				intro: envelope.slots['dialog.intro'],
+				title: envelope.slots['dialog.title'],
+			}
+		: {
+				closeLabel: copy.close,
+				intro: !eu && gpcLocked ? null : copy.intro,
+				title: copy.title,
+			};
 
 	// The root is the backdrop and the dialog's surface. `dialog.root` and
 	// the `consentDialog` theme slot (`dialog.container`) both style it, and
@@ -1298,7 +1320,7 @@ const DialogContent = ({
 				data-animation={disableAnimation ? 'off' : undefined}
 				data-testid="consent-dialog-root"
 				{...{ [SURFACE_ROOT_ATTRIBUTE]: 'dialog' }}
-				dir={textDirection}
+				dir={envelope ? envelope.text.dir : textDirection}
 				// Contract 2: the surface is in the session's language (§5.4).
 				lang={envelope?.text.language}
 			>
@@ -1307,9 +1329,9 @@ const DialogContent = ({
 					titleRef={mainTitleRef}
 					bodyRef={bodyRef}
 					idPrefix={`${prefix}-main`}
-					title={copy.title}
+					title={title}
 					intro={intro}
-					closeLabel={copy.close}
+					closeLabel={closeLabel}
 					onClose={close}
 					footer={
 						<>

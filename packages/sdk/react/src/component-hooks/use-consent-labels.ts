@@ -24,7 +24,9 @@ export interface ConsentLabels {
  * @remarks
  * Pairs with the `banner` and `dialog` state from `useHeadlessConsentUI`, so
  * a custom UI can label any resolved action without its own map. Keys the
- * active language leaves out use English.
+ * active language leaves out use English. Under a contract-2 session every
+ * label is the policy pack's, and an action the envelope does not offer
+ * reads `''`.
  *
  * @example
  * ```tsx
@@ -41,12 +43,30 @@ export interface ConsentLabels {
  */
 export const useConsentLabels = function useConsentLabels(): ConsentLabels {
 	const translations = useTranslations();
-	const sessionLabels = useSessionSurface()?.labels;
-	return useMemo(
-		() => ({
-			actions: { ...resolveActionLabels(translations), ...sessionLabels },
-			preferenceControls: resolvePreferenceControlLabels(translations),
-		}),
-		[translations, sessionLabels]
-	);
+	const session = useSessionSurface();
+	const sessionLabels = session?.labels;
+	const slots = session?.slots;
+	return useMemo(() => {
+		if (!(sessionLabels && slots)) {
+			return {
+				actions: resolveActionLabels(translations),
+				preferenceControls: resolvePreferenceControlLabels(translations),
+			};
+		}
+		// Contract 2: the pack's words only; an action the envelope does not
+		// offer has none.
+		return {
+			actions: {
+				accept: sessionLabels.accept ?? '',
+				customize: sessionLabels.customize ?? '',
+				dismiss: sessionLabels.dismiss ?? '',
+				reject: sessionLabels.reject ?? '',
+				save: sessionLabels.save ?? '',
+			},
+			preferenceControls: {
+				'opt-out': slots['link.privacy-choices'],
+				preferences: slots['settingsLink.label'],
+			},
+		};
+	}, [translations, sessionLabels, slots]);
 };
