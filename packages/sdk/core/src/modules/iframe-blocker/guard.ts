@@ -136,6 +136,14 @@ const holdInserted = (node: unknown): void => {
 	}
 };
 
+/** A node type whose prototype carries DOM insertion methods. */
+type InsertionOwner =
+	| CharacterData
+	| Document
+	| DocumentFragment
+	| DocumentType
+	| Element;
+
 const install = (): (() => void) => {
 	const undo: (() => void)[] = [];
 	const wrap = <T extends object, K extends keyof T>(
@@ -209,8 +217,7 @@ const install = (): (() => void) => {
 				name: string,
 				value: string
 			) {
-				const held =
-					isIframe(this) && !namespace ? sourceName(name) : null;
+				const held = isIframe(this) && !namespace ? sourceName(name) : null;
 				if (held && isHeld(this as HTMLIFrameElement)) {
 					pause(this as HTMLIFrameElement, held, String(value), true);
 					return;
@@ -234,10 +241,10 @@ const install = (): (() => void) => {
 				} as never
 		);
 	}
-	const wrapEach = (target: object, keys: readonly string[]): void => {
+	const wrapEach = (target: InsertionOwner, keys: readonly string[]): void => {
 		for (const key of keys) {
 			wrap(
-				target as Record<string, unknown>,
+				target as unknown as Record<string, unknown>,
 				key,
 				(original) =>
 					function insert(this: unknown, ...nodes: (Node | string)[]) {

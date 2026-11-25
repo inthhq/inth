@@ -81,7 +81,10 @@ export interface NetworkBlockerTools {
 	declareOwners: typeof declareOwnedVendors;
 	evaluate: typeof evaluateConsent;
 	/** Contract 2: the gate a rule waits for (`../gate-key`). */
-	gate: (rule: NetworkBlockerRule, snapshot: ConsentSnapshot) => DeclarationGate;
+	gate: (
+		rule: NetworkBlockerRule,
+		snapshot: ConsentSnapshot
+	) => DeclarationGate;
 	failBlockedXhr: typeof failBlockedXhr;
 	forgetOwners: typeof forgetOwnedVendors;
 	releaseHolds: typeof releaseNetworkRequests;

@@ -49,7 +49,12 @@ export type RunnableSnapshot = Pick<ConsentSnapshot, 'effectivePermissions'> &
 	Partial<
 		Pick<
 			ConsentSnapshot,
-			'codeServices' | 'contract' | 'gates' | 'policy' | 'registration' | 'session'
+			| 'codeServices'
+			| 'contract'
+			| 'gates'
+			| 'policy'
+			| 'registration'
+			| 'session'
 		>
 	>;
 
@@ -85,8 +90,7 @@ const gateOpen = function gateOpen(
 		(condition) =>
 			gateHas(
 				{
-					available:
-						source.policy !== null && snapshot.session?.held !== true,
+					available: source.policy !== null && snapshot.session?.held !== true,
 					codeServices: source.codeServices ?? undefined,
 					contract: 2,
 					gates: source.gates,
