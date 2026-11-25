@@ -21,6 +21,7 @@ import type { AllConsentNames } from '../consent/consent-types';
 import { pendingBootSnapshot } from '../runtime/pending-snapshot';
 import { registerContractTwoHas } from '../session/contract-two-has';
 import { gateHas } from '../session/gate-has';
+import type { V3OptOutRecord, V3Records } from '../session/legacy-import.model';
 import type {
 	ConsentSession,
 	ConsentSessionOptions,
@@ -33,6 +34,7 @@ import { readGpc } from '../session/signals/gpc';
 import type {
 	ConsentSnapshot,
 	ConsentState,
+	HydrationRecords,
 	InitResponse,
 	InitResult,
 	KernelActiveUI,
@@ -93,6 +95,11 @@ const sortedCategories = (
 
 type CarriedCall = (kernel: InternalKernel) => void;
 
+/** The records a contract-2 kernel hydrates may also hold a v3 opt-out record (§3.8). */
+type SessionHydrationRecords = HydrationRecords & {
+	optOut?: V3OptOutRecord | null;
+};
+
 interface ForwardedListener {
 	readonly type: KernelEvent['type'];
 	readonly listener: Listener<KernelEvent>;
@@ -134,6 +141,10 @@ export const createSessionKernel = function createSessionKernel(
 	let provisionalSubject: string | null = null;
 	/** An age set before `init()` created the session. */
 	let pendingAge: SiteAge | undefined;
+	/** v3 records hydrated before `init()` created the session, which imports them (§3.8). */
+	const pendingV3: V3Records = {};
+	/** A recorded subject id hydrated or set before `init()` created the session. */
+	let pendingSubjectId: string | undefined;
 	let disposed = false;
 	let now = config.now ?? Date.now();
 
@@ -280,6 +291,8 @@ export const createSessionKernel = function createSessionKernel(
 			contract: 2,
 			language: config.session.language ?? config.initialOverrides?.language,
 			readGpc: config.session.readGpc ?? (() => privacySignals.gpc.active),
+			subjectId: pendingSubjectId ?? config.session.subjectId,
+			v3: { ...config.session.v3, ...pendingV3 },
 		});
 		session = created;
 		unsubscribeSession = created.subscribe((next) => {
@@ -448,12 +461,29 @@ export const createSessionKernel = function createSessionKernel(
 			}
 			carry((kernel) => kernel.holdSaves(until));
 		},
-		hydrate(records) {
+		hydrate(records: SessionHydrationRecords) {
 			if (delegate) {
 				return delegate.hydrate(records);
 			}
-			// The session keeps its own record (v4); v3 records matter only to a contract-1 kernel.
 			carry((kernel) => kernel.hydrate(records));
+			// The session imports v3 records once, when it is created; later reads also see the v3 projection it writes.
+			if (session) {
+				return { changed: false, ok: true };
+			}
+			if (records.choice !== undefined) {
+				pendingV3.envelope = records.choice;
+			}
+			if (records.vendorChoice !== undefined) {
+				pendingV3.vendors = records.vendorChoice;
+			}
+			if (records.optOut !== undefined) {
+				pendingV3.optOut = records.optOut;
+			}
+			const id = records.subject?.subjectId;
+			// A provisional id is not recorded: a new device asks no `/state` (§2.3 case 1).
+			if (records.subject !== undefined && id !== provisionalSubject) {
+				pendingSubjectId = id;
+			}
 			return { changed: false, ok: true };
 		},
 		markLive(at) {
@@ -604,8 +634,11 @@ export const createSessionKernel = function createSessionKernel(
 				if (delegate) {
 					return delegate.set.subjectId(id);
 				}
-				// The session owns the subject id under contract 2.
 				carry((kernel) => kernel.set.subjectId(id));
+				// The session owns the subject id once it is created.
+				if (!session) {
+					pendingSubjectId = id ?? undefined;
+				}
 			},
 			vendors(patch, options) {
 				if (delegate) {
