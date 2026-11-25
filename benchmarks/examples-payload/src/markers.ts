@@ -22,6 +22,9 @@ export const STATIC_MARKERS: Omit<MarkerTable, 'snapshotBytes'> = {
 	offlinePolicyBytes: ['quebec_opt_in'],
 	// A compile error code only `@inth/policy-packs/compile` declares.
 	policyCompileBytes: ['unknown-ignore-without-counsel'],
+	// A gate reason of `@inth/policy-packs/gate`, the engine a contract-2
+	// first load carries.
+	policyPacksBytes: ['unsupported-semantics'],
 	// The project tighten row prefix of `@inth/policy-packs/resolve`.
 	policyResolverBytes: ['project:tighten/'],
 	// The contract-1 rule evaluator's policy checks (`createEvaluationPolicy`,

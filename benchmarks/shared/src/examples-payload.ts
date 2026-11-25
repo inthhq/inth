@@ -66,6 +66,7 @@ export const EXAMPLES_PAYLOAD_BOUNDARY_METRICS = [
 	'policyResolverBytes',
 	'policyCompileBytes',
 	'policyV1Bytes',
+	'policyPacksBytes',
 	'wordingFormatterBytes',
 ] as const;
 
@@ -142,14 +143,17 @@ export const examplesPayloadBudgetsFor = function examplesPayloadBudgetsFor(
 			'The wording formatter loads with the dialog, not first.'
 		),
 	];
-	if (contract === 2) {
-		budgets.push(
-			absent(
-				'policyV1Bytes',
-				'Under contract 2 the contract-1 rule evaluator loads only when /init answers contract 1.'
-			)
-		);
-	}
+	budgets.push(
+		contract === 2
+			? absent(
+					'policyV1Bytes',
+					'Under contract 2 the contract-1 rule evaluator loads only when /init answers contract 1.'
+				)
+			: absent(
+					'policyPacksBytes',
+					'A contract-1 first load carries none of the policy-packs engine.'
+				)
+	);
 	if (kind === 'server') {
 		budgets.push(
 			absent(
