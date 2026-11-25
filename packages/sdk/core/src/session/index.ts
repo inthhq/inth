@@ -77,6 +77,7 @@ export {
 	type FetchLike,
 	type V2Transport,
 	type V2TransportOptions,
+	type V2View,
 	ContractOneAnswer,
 	TEST_CONTEXT_HEADER,
 	V2RequestError,
@@ -89,8 +90,10 @@ export {
 	type FirstPaintOptions,
 	type FirstPaintResult,
 	type InstantOutcomes,
+	type ServerState,
+	readCookie,
 	resolveFirstPaint,
-	stateFromCookie,
+	serverState,
 } from './server';
 export {
 	type ManifestTransportOptions,

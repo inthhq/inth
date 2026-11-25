@@ -1,49 +1,71 @@
 /**
  * Server first paint for contract 2 (impl/sdk.md §2.1, §2.2, §3.2): relay
  * the subject-free `/init` for the page request, read the visitor's state
- * from the record v4 cookie, and compute gates, the first layer and the
- * envelope the page renders before the browser session starts.
+ * and compute gates, the first layer and the envelope the page renders
+ * before the browser session starts.
  *
- * The cookie is a compact mirror (§3.8). Grants count only when its policy
- * hash matches the relayed policy; restrictions always apply, and a cookie
- * that gave up on its restriction list (`x=*`) closes every gate that
- * needs a choice. `Sec-GPC` on the page request applies the policy's
- * signal bindings for first paint only. Nothing here writes.
+ * The record v4 cookie is unsigned, so it only ever restricts: its
+ * restriction codes and refused decisions apply with their scope, and
+ * anything it leaves unknown (`x=*`, `o=*`, a code or delta this policy
+ * can't name, a malformed record) applies every restriction or refusal it
+ * could stand for. No gate opens on a grant unless the caller hands in an
+ * authenticated `State` (api.md §4.11), whose grants keep their own act
+ * instants. `Sec-GPC` on the page request applies the policy's signal
+ * bindings for first paint only. Nothing here writes.
  *
  * `instantOutcomes` lists the gates accept-all and reject-all leave open,
- * for a tap made before the engine loads (§2.5 rule 2).
+ * for a tap made before the engine loads (§2.5 rule 2), from the acts the
+ * session builds for those controls and the same reducer.
  */
 
 import {
 	envelope as buildEnvelope,
 	firstLayer,
 } from '@inth/policy-packs/envelope';
-import type { Envelope, FirstLayer } from '@inth/policy-packs/envelope';
+import type { Control, Envelope, FirstLayer } from '@inth/policy-packs/envelope';
 import { gate } from '@inth/policy-packs/gate';
 import type { GateInput, GateResult } from '@inth/policy-packs/gate';
-import { initialState, observeSignals } from '@inth/policy-packs/state';
-import type { Grant, SessionState } from '@inth/policy-packs/state';
-import type { AgeInput, OperationKey, Purpose } from '@inth/policy-packs/types';
+import {
+	applyCommand,
+	initialState,
+	observeSignals,
+} from '@inth/policy-packs/state';
+import type { Grant, Refusal, SessionState } from '@inth/policy-packs/state';
+import type {
+	Activity,
+	AgeInput,
+	OperationKey,
+	Purpose,
+} from '@inth/policy-packs/types';
 import { COUNTRY_HEADERS, REGION_HEADERS } from '@inth/sdk-schema/types';
 import { encodeAgeParam, V2_SEMANTICS } from '@inth/sdk-schema/v2';
-import type { V2InitOutput, V2InitQuery } from '@inth/sdk-schema/v2';
+import type {
+	V2InitQuery,
+	V2State,
+	V2WireCommand,
+} from '@inth/sdk-schema/v2';
 
 import type { ClientPolicy } from './client-policy.model';
-import { toClientPolicy } from './client-policy.model';
+import { SUPPORTED_SEMANTICS, toClientPolicy } from './client-policy.model';
+import { acceptAllActs, rejectAllActs } from './commands.model';
+import type { ActDraft } from './commands.model';
 import {
 	decisionDeltaKey,
 	decisionKey,
 	decodeRecordV4Cookie,
+	RECORD_V4_COOKIE_MAX_BYTES,
 	RECORD_V4_KEY,
 	TEST_RECORD_V4_KEY,
 } from './record-v4.model';
 import type { DecodedRecordV4Cookie } from './record-v4.model';
+import { seedFromServer } from './session-state.model';
 import {
 	ContractOneAnswer,
 	createV2Transport,
 	TEST_CONTEXT_HEADER,
 } from './transport';
-import type { FetchLike, V2Transport } from './transport';
+import type { FetchLike, V2Transport, V2View } from './transport';
+import { commandKind, localActs } from './wire-command.model';
 
 type HeaderSource =
 	| { get: (name: string) => string | null }
@@ -62,6 +84,12 @@ export interface FirstPaintOptions {
 	language?: string;
 	/** Request instant (default now). */
 	now?: number;
+	/**
+	 * The visitor's `State` read with authority the caller holds (an
+	 * identified `/state`). The only source of grants: without it no gate
+	 * opens on a grant, and the browser decides after hydration.
+	 */
+	state?: V2State;
 }
 
 export interface InstantOutcomes {
@@ -72,7 +100,7 @@ export interface InstantOutcomes {
 export interface FirstPaint {
 	contract: 2;
 	/** The relayed `/init`, for the browser session and the page payload. */
-	init: V2InitOutput;
+	init: V2View;
 	policy: ClientPolicy;
 	gates: ReadonlyMap<OperationKey, GateResult>;
 	firstLayer: FirstLayer;
@@ -140,64 +168,92 @@ const relayHeaders = function relayHeaders(
 
 const iso = (ms: number): string => new Date(ms).toISOString();
 
-/** The policy's decision keys a cookie delta can name, by short hash. */
-const deltaKeys = function deltaKeys(
-	policy: ClientPolicy
-): Map<string, { target: OperationKey; purpose: Purpose }> {
-	const keys = new Map<string, { target: OperationKey; purpose: Purpose }>();
-	for (const op of policy.operations) {
-		for (const purpose of op.purposes) {
-			const key = decisionKey(op.key, purpose, undefined, 'subject', 'device');
-			keys.set(decisionDeltaKey(key), { purpose, target: op.key });
+/** What the page request's cookie says, before this policy reads it. */
+type CookieRead =
+	| { kind: 'absent' }
+	| { kind: 'malformed' }
+	| { kind: 'read'; cookie: DecodedRecordV4Cookie };
+
+/**
+ * Reads the record v4 cookie, unwrapping one URI-encoding layer as the
+ * browser's cookie reader does. Never throws.
+ */
+export const readCookie = function readCookie(raw: string | null): CookieRead {
+	if (raw === null) {
+		return { kind: 'absent' };
+	}
+	// Each byte of the budget takes at most three once URI-encoded.
+	if (raw.length > RECORD_V4_COOKIE_MAX_BYTES * 3) {
+		return { kind: 'malformed' };
+	}
+	let value = raw;
+	if (!raw.startsWith('v=') && raw.includes('%')) {
+		try {
+			value = decodeURIComponent(raw);
+		} catch {
+			return { kind: 'malformed' };
 		}
 	}
-	return keys;
+	const cookie = decodeRecordV4Cookie(value);
+	return cookie === null ? { kind: 'malformed' } : { cookie, kind: 'read' };
 };
 
-/** The restriction codes a policy's rights, objections and signals can write. */
+type Restrict = (state: SessionState, at: string) => SessionState;
+
+const nextSeq = (state: SessionState): number => state.seq + 1;
+
+/**
+ * Every restriction code a policy's rights, objections and signal bindings
+ * can write, by short hash. Codes sharing a hash all apply.
+ */
 const restrictionCodes = function restrictionCodes(
 	policy: ClientPolicy
-): Map<string, (state: SessionState, at: string) => SessionState> {
-	const codes = new Map<
-		string,
-		(state: SessionState, at: string) => SessionState
-	>();
+): Map<string, Restrict[]> {
+	const codes = new Map<string, Restrict[]>();
+	const add = (code: string, restrict: Restrict) => {
+		const short = decisionDeltaKey(code);
+		codes.set(short, [...(codes.get(short) ?? []), restrict]);
+	};
 	for (const scope of ['device', 'known-person'] as const) {
 		for (const right of policy.rights) {
-			codes.set(
-				decisionDeltaKey(`right:${right.id}|${scope}`),
-				(state, at) => ({
-					...state,
-					rights: [
-						...state.rights,
-						{
-							at,
-							kind: 'opt-out',
-							requestId: 'cookie',
-							right: right.id,
-							scope,
-							seq: 0,
-						},
-					],
-				})
-			);
+			add(`right:${right.id}|${scope}`, (state, at) => ({
+				...state,
+				rights: [
+					...state.rights,
+					{
+						at,
+						kind: 'opt-out',
+						requestId: 'cookie',
+						right: right.id,
+						scope,
+						seq: nextSeq(state),
+					},
+				],
+				seq: nextSeq(state),
+			}));
 		}
 		for (const op of policy.operations) {
-			codes.set(decisionDeltaKey(`object:${op.key}|${scope}`), (state, at) => ({
+			add(`object:${op.key}|${scope}`, (state, at) => ({
 				...state,
 				objections: [
 					...state.objections,
-					{ at, operation: op.key, requestId: 'cookie', scope, seq: 0 },
+					{
+						at,
+						operation: op.key,
+						requestId: 'cookie',
+						scope,
+						seq: nextSeq(state),
+					},
 				],
+				seq: nextSeq(state),
 			}));
 		}
 		for (const binding of policy.signals) {
-			codes.set(
-				decisionDeltaKey(
-					`signal:${binding.activity}|${binding.right}|${scope}`
-				),
+			add(
+				`signal:${binding.activity}|${binding.right}|${scope}`,
 				(state, at) => ({
 					...state,
+					seq: nextSeq(state),
 					signals: [
 						...state.signals,
 						{
@@ -205,7 +261,7 @@ const restrictionCodes = function restrictionCodes(
 							firstSeenAt: at,
 							right: binding.right,
 							scope,
-							seq: 0,
+							seq: nextSeq(state),
 							signal: 'gpc',
 						},
 					],
@@ -216,65 +272,212 @@ const restrictionCodes = function restrictionCodes(
 	return codes;
 };
 
+type RefusalTarget = Pick<Refusal, 'target' | 'purpose' | 'activity' | 'scope'>;
+
+/** Activities of the separate consent constraints on an operation and purpose. */
+const separateActivities = function separateActivities(
+	policy: ClientPolicy,
+	key: OperationKey,
+	purpose: Purpose
+): Activity[] {
+	return policy.constraints
+		.filter(
+			(c) =>
+				c.operation === key &&
+				c.purpose === purpose &&
+				c.requirement === 'consent' &&
+				c.separate
+		)
+		.map((c) => c.activity);
+};
+
+/**
+ * Every decision this policy can hold, by the short hash a cookie delta
+ * names it with; `null` for a hash two decisions share.
+ */
+const decisionTargets = function decisionTargets(
+	policy: ClientPolicy
+): Map<string, { refusal: RefusalTarget; grant: Omit<Grant, 'at' | 'seq' | 'requestId'> } | null> {
+	const targets = new Map<
+		string,
+		{
+			refusal: RefusalTarget;
+			grant: Omit<Grant, 'at' | 'seq' | 'requestId'>;
+		} | null
+	>();
+	for (const op of policy.operations) {
+		for (const purpose of op.purposes) {
+			for (const activity of [
+				undefined,
+				...separateActivities(policy, op.key, purpose),
+			]) {
+				for (const by of ['subject', 'guardian', 'agent'] as const) {
+					for (const scope of ['device', 'known-person'] as const) {
+						const short = decisionDeltaKey(
+							decisionKey(op.key, purpose, activity, by, scope)
+						);
+						const refusal: RefusalTarget = { scope, target: op.key };
+						const grant: Omit<Grant, 'at' | 'seq' | 'requestId'> = {
+							by,
+							scope,
+							target: op.key,
+						};
+						if (activity !== undefined) {
+							refusal.activity = activity;
+							refusal.purpose = purpose;
+							grant.activity = activity;
+							grant.purpose = purpose;
+						}
+						targets.set(short, targets.has(short) ? null : { grant, refusal });
+					}
+				}
+			}
+		}
+	}
+	return targets;
+};
+
+/** Refusals of every decision the policy holds: what an unknown delta list could say. */
+const everyRefusal = function everyRefusal(
+	policy: ClientPolicy
+): RefusalTarget[] {
+	const refusals: RefusalTarget[] = [];
+	for (const op of policy.operations) {
+		for (const scope of ['device', 'known-person'] as const) {
+			refusals.push({ scope, target: op.key });
+			for (const purpose of op.purposes) {
+				for (const activity of separateActivities(policy, op.key, purpose)) {
+					refusals.push({ activity, purpose, scope, target: op.key });
+				}
+			}
+		}
+	}
+	return refusals;
+};
+
+const refuse = (
+	state: SessionState,
+	refusal: RefusalTarget,
+	at: string
+): SessionState => ({
+	...state,
+	refusals: [
+		...state.refusals,
+		{ ...refusal, at, requestId: 'cookie', seq: nextSeq(state) },
+	],
+	seq: nextSeq(state),
+});
+
 /** The policy hash's 16 hex the cookie writes as `p`. */
 const shortPolicy = (hash: string): string =>
 	(hash.split(':')[1] ?? '').slice(0, 16);
 
+export interface ServerState {
+	/** The state gates, the envelope and taps are computed from. */
+	state: SessionState;
+	/**
+	 * The first layer the cookie's own answers imply: a returning visitor
+	 * is not shown a choice they made. Display only; it opens nothing.
+	 */
+	answered: SessionState;
+}
+
 /**
- * The state mirror the cookie gives for this policy: restrictions always,
- * grants only when the cookie was written under this policy.
+ * The state a server render may act on: the authenticated `State` when the
+ * caller has one, then every restriction and refusal the cookie names or
+ * could name, each after everything already there.
  */
-export const stateFromCookie = function stateFromCookie(
-	cookie: DecodedRecordV4Cookie | null,
+export const serverState = function serverState(
+	read: CookieRead,
 	policy: ClientPolicy,
 	policyHash: string,
-	at: string
-): SessionState {
-	let state = initialState();
-	if (cookie === null) {
-		return state;
+	at: string,
+	verified?: V2State
+): ServerState {
+	let state = verified ? seedFromServer(verified) : initialState();
+	if (read.kind === 'absent') {
+		return { answered: state, state };
 	}
-	const when = cookie.lastActAt === null ? at : iso(cookie.lastActAt);
+	const cookie = read.kind === 'read' ? read.cookie : null;
 	const codes = restrictionCodes(policy);
-	for (const code of cookie.restrictions ?? []) {
-		state = codes.get(code)?.(state, when) ?? state;
+	const named = cookie?.restrictions?.map((code) => codes.get(code)) ?? null;
+	const restrictions =
+		named === null || named.some((r) => r === undefined)
+			? [...codes.values()]
+			: (named as Restrict[][]);
+	for (const restrict of restrictions.flat()) {
+		state = restrict(state, at);
 	}
-	if (cookie.policy !== shortPolicy(policyHash)) {
-		return state;
+	const targets = decisionTargets(policy);
+	const deltas = Object.entries(cookie?.deltas ?? {}).map(
+		([short, value]) => ({ target: targets.get(short), value })
+	);
+	const refusals =
+		cookie?.deltas === null ||
+		cookie === null ||
+		deltas.some((d) => !d.value && !d.target)
+			? everyRefusal(policy)
+			: deltas.flatMap((d) => (!d.value && d.target ? [d.target.refusal] : []));
+	for (const refusal of refusals) {
+		state = refuse(state, refusal, at);
 	}
-	const grant = (target: OperationKey): Grant => ({
-		at: when,
-		by: 'subject',
-		requestId: 'cookie',
-		scope: 'device',
-		seq: 0,
-		target,
-	});
-	const grants = cookie.grantedPurposes.map((q) => grant(`purpose:${q}`));
-	const deltas = deltaKeys(policy);
-	for (const [short, value] of Object.entries(cookie.deltas ?? {})) {
-		const decision = deltas.get(short);
-		if (value && decision) {
-			grants.push(grant(decision.target));
-		}
+	if (
+		cookie === null ||
+		cookie.policy !== shortPolicy(policyHash) ||
+		cookie.deltas === null
+	) {
+		return { answered: state, state };
 	}
-	return { ...state, grants };
+	const claimed = [
+		...cookie.grantedPurposes.map(
+			(q): Omit<Grant, 'at' | 'seq' | 'requestId'> => ({
+				by: 'subject',
+				scope: 'device',
+				target: `purpose:${q}`,
+			})
+		),
+		...deltas.flatMap((d) => (d.value && d.target ? [d.target.grant] : [])),
+	];
+	let answered = state;
+	for (const grant of claimed) {
+		answered = {
+			...answered,
+			grants: [
+				...answered.grants,
+				{ ...grant, at, requestId: 'cookie', seq: nextSeq(answered) },
+			],
+			seq: nextSeq(answered),
+		};
+	}
+	return { answered, state };
 };
 
+const NO_DELIVERIES: GateInput['delivered'] = {
+	notices: {},
+	objectionRoutes: [],
+};
+
+/** The one gate input a server render computes everything from. */
+const serverGateInput = (
+	policy: ClientPolicy,
+	state: SessionState,
+	at: string
+): GateInput => ({
+	at,
+	delivered: NO_DELIVERIES,
+	policy,
+	scope: 'device',
+	// Operations requiring a flag this SDK lacks stay closed (D11, §10.12).
+	semantics: SUPPORTED_SEMANTICS,
+	state,
+});
+
 const gatesFor = function gatesFor(
-	input: GateInput,
-	closeChoices: boolean,
-	exempt: ReadonlyMap<OperationKey, GateResult>
+	input: GateInput
 ): Map<OperationKey, GateResult> {
 	const gates = new Map<OperationKey, GateResult>();
 	for (const op of input.policy.operations) {
-		const result = gate(op.key, input);
-		gates.set(
-			op.key,
-			closeChoices && result.open && exempt.get(op.key)?.open !== true
-				? { ...result, open: false }
-				: result
-		);
+		gates.set(op.key, gate(op.key, input));
 	}
 	return gates;
 };
@@ -288,54 +491,65 @@ const openKeys = (
 		.sort();
 
 /**
- * What accept-all and reject-all on the first layer would leave open, from
- * the envelope's own control scopes. `null` controls leave the gates as
- * they are.
+ * The state after a tap: the control's acts as the session builds them,
+ * applied by the session's reducer.
  */
+const afterTap = function afterTap(
+	input: GateInput,
+	drafts: readonly ActDraft[],
+	capture: { contextIssuedAt: string | null; observedSignals: 'gpc'[] }
+): SessionState {
+	let { state } = input;
+	drafts.forEach((draft, index) => {
+		const command: V2WireCommand = {
+			action: draft.action,
+			actor: { type: 'subject' },
+			control: draft.control,
+			expectedRevision: state.revisions.device,
+			idempotencyKey: `tap-${index}`,
+			kind: commandKind(draft.action, draft.target, draft.control),
+			occurredAt: input.at,
+			requestId: `tap-${index}`,
+			scope: 'device',
+			source: 'banner',
+			target: draft.target,
+		};
+		if (draft.decisions) {
+			command.decisions = draft.decisions;
+		}
+		for (const act of localActs(command, capture, command.expectedRevision)) {
+			({ state } = applyCommand(state, act, { policy: input.policy }));
+		}
+	});
+	return state;
+};
+
+/** What accept-all and reject-all on the first layer would leave open. */
 const instantOutcomesOf = function instantOutcomesOf(
 	input: GateInput,
 	env: Envelope,
-	current: ReadonlyMap<OperationKey, GateResult>
+	capture: { contextIssuedAt: string | null; observedSignals: 'gpc'[] }
 ): InstantOutcomes {
-	const accept = env.controls.find((c) => c.kind === 'accept-all');
-	const reject = env.controls.find((c) => c.kind === 'reject-all');
-	const grants: Grant[] = accept?.grants
-		? [
-				...accept.grants.operations,
-				...accept.grants.purposes.map((q) => `purpose:${q}`),
-			].map((target) => ({
-				at: input.at,
-				by: 'subject',
-				requestId: 'instant',
-				scope: 'device',
-				seq: 0,
-				target,
-			}))
-		: [];
-	const accepted = gatesFor(
-		{
-			...input,
-			state: { ...input.state, grants: [...input.state.grants, ...grants] },
-		},
-		false,
-		current
-	);
-	const refused = new Set([
-		...(reject?.refuses?.operations ?? []),
-		...(reject?.refuses?.purposes ?? []).map((q) => `purpose:${q}`),
-	]);
-	const rejected = gatesFor(
-		{
-			...input,
-			state: {
-				...input.state,
-				grants: input.state.grants.filter((g) => !refused.has(g.target)),
-			},
-		},
-		false,
-		current
-	);
-	return { 'accept-all': openKeys(accepted), 'reject-all': openKeys(rejected) };
+	const outcome = (
+		control: Control | undefined,
+		drafts: (control: Control) => ActDraft[]
+	): OperationKey[] =>
+		openKeys(
+			gatesFor({
+				...input,
+				state: control ? afterTap(input, drafts(control), capture) : input.state,
+			})
+		);
+	return {
+		'accept-all': outcome(
+			env.controls.find((c) => c.kind === 'accept-all'),
+			(control) => acceptAllActs(input.policy, control)
+		),
+		'reject-all': outcome(
+			env.controls.find((c) => c.kind === 'reject-all'),
+			(control) => rejectAllActs(input.policy, input.state, env, control)
+		),
+	};
 };
 
 const initQuery = function initQuery(options: FirstPaintOptions): V2InitQuery {
@@ -354,7 +568,8 @@ const initQuery = function initQuery(options: FirstPaintOptions): V2InitQuery {
 
 /**
  * Relays `/init` for a page request and computes its first paint. Never
- * sends the subject, the cookie or `Sec-GPC` upstream.
+ * sends the subject, the cookie or `Sec-GPC` upstream, and never throws on
+ * what the cookie holds.
  */
 export const resolveFirstPaint = async function resolveFirstPaint(
 	options: FirstPaintOptions
@@ -371,7 +586,7 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 			headers: relayHeaders(options.headers),
 			testContext,
 		});
-	let init: V2InitOutput;
+	let init: V2View;
 	try {
 		init = await transport.init(initQuery(options));
 	} catch (error) {
@@ -383,33 +598,38 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 	const policy = toClientPolicy(init);
 	const at = iso(options.now ?? Date.now());
 	const cookieName = testContext ? TEST_RECORD_V4_KEY : RECORD_V4_KEY;
-	const raw = cookieValue(headerOf(options.headers, 'cookie'), cookieName);
-	const cookie =
-		raw === null ? null : decodeRecordV4Cookie(decodeURIComponent(raw));
-	let state = stateFromCookie(cookie, policy, init.policy.hash, at);
-	if (headerOf(options.headers, 'sec-gpc') === '1') {
-		({ state } = observeSignals(state, { gpc: true }, policy));
-	}
-	const input: GateInput = {
-		at,
-		delivered: { notices: {}, objectionRoutes: [] },
-		policy,
-		state,
-	};
-	const exempt = gatesFor(
-		{ ...input, state: initialState() },
-		false,
-		new Map()
+	const read = readCookie(
+		cookieValue(headerOf(options.headers, 'cookie'), cookieName)
 	);
-	const gates = gatesFor(input, cookie?.restrictions === null, exempt);
-	const env = buildEnvelope({ ...input, view: { scope: 'device' } });
+	let { answered, state } = serverState(
+		read,
+		policy,
+		init.policy.hash,
+		at,
+		options.state
+	);
+	const gpc = headerOf(options.headers, 'sec-gpc') === '1';
+	if (gpc) {
+		({ state } = observeSignals(state, { gpc: true }, policy));
+		({ state: answered } = observeSignals(answered, { gpc: true }, policy));
+	}
+	const input = serverGateInput(policy, state, at);
+	const gates = gatesFor(input);
+	const env = buildEnvelope({
+		...input,
+		view: { scope: 'device', signalsPresent: gpc },
+	});
 	return {
 		contract: 2,
 		envelope: env,
-		firstLayer: firstLayer(input),
+		firstLayer: firstLayer(serverGateInput(policy, answered, at)),
 		gates,
 		init,
-		instantOutcomes: instantOutcomesOf(input, env, gates),
+		instantOutcomes: instantOutcomesOf(input, env, {
+			// A tap is built under this render's token, before any restriction the cookie names.
+			contextIssuedAt: init.context?.issuedAt ?? null,
+			observedSignals: gpc ? ['gpc'] : [],
+		}),
 		isOpen: (key) => gates.get(key)?.open === true,
 		policy,
 	};
