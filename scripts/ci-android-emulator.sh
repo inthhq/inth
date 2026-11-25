@@ -20,8 +20,11 @@ start)
 	mkdir -p "${LOG_DIR}"
 	echo no | "${ANDROID_HOME}/cmdline-tools/latest/bin/avdmanager" create avd \
 		--force --name "${AVD_NAME}" --package "${IMAGE}" --device pixel_6 > "${LOG_DIR}/avd.log" 2>&1
+	# The pixel_6 defaults (2 cores, 2.5 GB) starve the software-rendered API 36
+	# image until system_server's watchdog kills it mid-suite.
 	nohup "${ANDROID_HOME}/emulator/emulator" -avd "${AVD_NAME}" -port "${PORT}" \
 		-no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on \
+		-cores 4 -memory 4096 \
 		> "${LOG_DIR}/emulator.log" 2>&1 &
 	pid=$!
 	echo "${pid}" > "${LOG_DIR}/emulator.pid"

@@ -228,7 +228,10 @@ for p in list(range(5554, 5580, 2)) + [5582, 5584]:
   DEVICE="emulator-${PORT}"
   export ANDROID_SERIAL="${DEVICE}"
   printf '%s\n' "${DEVICE}" > "${OUT}/device-id.txt"
-  "${ANDROID_HOME}/emulator/emulator" -avd "${AVD_NAME}" -port "${PORT}" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "${OUT}/emulator.log" 2>&1 &
+  # The pixel_6 defaults (2 cores, 2.5 GB) starve the software-rendered image until
+  # system_server's watchdog kills it mid-journey.
+  "${ANDROID_HOME}/emulator/emulator" -avd "${AVD_NAME}" -port "${PORT}" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
+    -cores 4 -memory 4096 > "${OUT}/emulator.log" 2>&1 &
   EMULATOR_PID=$!
   # Poll rather than `adb wait-for-device`, which never returns if the emulator exits.
   for _ in {1..300}; do
@@ -245,6 +248,9 @@ for p in list(range(5554, 5580, 2)) + [5582, 5584]:
   "${ADB}" -s "${DEVICE}" shell svc power stayon true
   "${ADB}" -s "${DEVICE}" shell input keyevent 224
   "${ADB}" -s "${DEVICE}" shell input keyevent 82
+  for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
+    "${ADB}" -s "${DEVICE}" shell settings put global "${setting}" 0
+  done
   # JS/instrumentation keep a stable device endpoint; only this owned emulator is reversed.
   "${ADB}" -s "${DEVICE}" reverse tcp:3000 "tcp:${BACKEND_PORT}"
   "${ADB}" -s "${DEVICE}" shell input keyevent 224
