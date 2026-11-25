@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import {
 	ConsentManager,
+	ConsentSession,
 	ConsentStyles,
 	ConsentTheme,
 	Portal,
@@ -210,6 +211,8 @@ import type {
 export class ConsentDialogPanel {
 	readonly #consent = inject(ConsentManager);
 	readonly #theme = inject(ConsentTheme);
+	// Contract 2: the dialog opens whenever the envelope has settings (§4.2).
+	readonly #session = inject(ConsentSession, { optional: true });
 
 	/**
 	 * Open or close the dialog from the parent. Unset, it follows
@@ -245,7 +248,9 @@ export class ConsentDialogPanel {
 	protected readonly translations = this.#consent.copy;
 	/** @internal */
 	protected readonly hasConsentUi = computed(() =>
-		this.#consent.hasConsentUi()
+		this.#session
+			? this.#session.state().settings !== null
+			: this.#consent.hasConsentUi()
 	);
 	/** @internal */
 	protected readonly textDirection = computed(() =>
@@ -293,8 +298,9 @@ export class ConsentDialogPanel {
 	/** @internal */
 	protected readonly isOpen = computed(
 		() =>
-			this.#consent.hasConsentUi() &&
-			this.models().includes(this.#consent.model()) &&
+			this.hasConsentUi() &&
+			(this.#session !== null ||
+				this.models().includes(this.#consent.model())) &&
 			(this.open() ?? this.#consent.activeUI() === 'dialog')
 	);
 

@@ -36,6 +36,12 @@ export type {
 	SaveType,
 } from './lib/core/consent-manager';
 export { HeadlessConsent } from './lib/core/headless-consent';
+export {
+	CONSENT_SESSION,
+	ConsentSession,
+	provideConsentSession,
+} from './lib/shared';
+export type { AngularConsentSession, SessionControl } from './lib/shared';
 export type {
 	HeadlessConsentAction,
 	HeadlessConsentSurfaceState,
@@ -188,10 +194,13 @@ export {
 	resolveNoStyle as ɵresolveNoStyle,
 } from './lib/core/no-style';
 export {
+	appendControlLabel as ɵappendControlLabel,
 	BrandMarkIcon as ɵBrandMarkIcon,
 	Branding as ɵBranding,
 	InlineLegalLinks as ɵInlineLegalLinks,
 	PolicyActions as ɵPolicyActions,
+	SESSION_LAYER as ɵSESSION_LAYER,
+	SessionBinding as ɵSessionBinding,
 	shouldShowBranding as ɵshouldShowBranding,
 } from './lib/shared';
 export type { LegalLinkSelection as ɵLegalLinkSelection } from './lib/shared';

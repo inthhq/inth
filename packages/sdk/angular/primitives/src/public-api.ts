@@ -15,6 +15,7 @@ export {
 	AccordionItem,
 	AccordionTrigger,
 } from './accordion';
+export { Control } from './control';
 export {
 	Collapsible,
 	CollapsibleContent,
