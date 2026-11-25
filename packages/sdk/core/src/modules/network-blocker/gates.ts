@@ -1,3 +1,5 @@
+import type { ConsentSnapshot } from '../../consent-kernel.model';
+import type { DeclarationGate } from '../gate-key';
 /**
  * Where the contract-2 kernel and session register how a network rule
  * reads its gate (`../../session/contract-two-has`), so a contract-1 page
@@ -5,9 +7,7 @@
  * (`../../libs/page-globals`): the blocker's tools import nothing that a
  * script-tag build places anywhere else.
  */
-import type { NetworkBlockerRule } from '../../libs/network-blocker/types';
-import type { ConsentSnapshot } from '../../types';
-import type { DeclarationGate } from '../gate-key';
+import type { NetworkBlockerRule } from './network-blocker-config.model';
 
 /** The gate a network rule waits for. */
 export type RuleGate = (

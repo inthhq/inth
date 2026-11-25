@@ -9,9 +9,9 @@
 import { POLICY_CONTRACT_VERSION } from '@inth/sdk-schema/types';
 import type { InitOutput } from '@inth/sdk-schema/types';
 
+import type { InitResponse, KernelTransport } from '../consent-kernel.model';
 import { mapInitOutputToInitResponse } from '../transports/init-output';
 import { createV1HostedTransport } from '../transports/v1/hosted';
-import type { InitResponse, KernelTransport } from '../types';
 
 export { createKernel } from './index';
 

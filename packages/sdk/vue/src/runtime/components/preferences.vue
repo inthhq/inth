@@ -13,9 +13,14 @@ import type { CONSENT_CATEGORY } from '@inth/sdk/consent-record';
  */
 import type { PresentationAction } from '@inth/sdk/engine';
 import { vendorsListedUnder } from '@inth/sdk/engine';
+import { optInConsentSurface } from '@inth/sdk/surface-actions';
 import {
 	resolveActionLabels,
+	resolveCategoryOptOutLock,
 	resolveCategoryTitle,
+	resolveOptOutBlockHeading,
+	resolveOptOutCopy,
+	resolveOptOutReceiptSentence,
 } from '@inth/sdk/surface-state';
 import accordionStyles from '@inth/sdk/ui/styles/components/accordion';
 
@@ -26,10 +31,12 @@ import '@inth/sdk/ui/styles/components/button.css';
 import actionStyles from '@inth/sdk/ui/styles/components/consent-actions';
 
 import '@inth/sdk/ui/styles/components/consent-actions.css';
-import '@inth/sdk/ui/styles/components/consent-banner.css';
 import managerStyles from '@inth/sdk/ui/styles/components/consent-manager';
 
 import '@inth/sdk/ui/styles/components/consent-manager.css';
+import optOutConfirmationStyles from '@inth/sdk/ui/styles/components/opt-out-confirmation';
+
+import '@inth/sdk/ui/styles/components/opt-out-confirmation.css';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import { getTextDirection } from '@inth/sdk/ui/utils/dom';
 import type { SurfaceRowView } from '@inth/sdk/ui/utils/envelope-controller';
@@ -40,24 +47,32 @@ import type { VNode } from 'vue';
 import {
 	useConsentConfig,
 	useConsentInit,
-	useConsentSave,
 	useHasConsentUi,
 } from '../composables';
-import { useConsentDraft } from '../composables/draft';
-import { useConsentSnapshot } from '../composables/kernel';
+import { useConsentDraft } from '../composables/use-consent-draft';
+import {
+	useConsentKernel,
+	useConsentSnapshot,
+	useOptInConfirmationHost,
+	useOptOut,
+	useOptOutState,
+} from '../composables/use-consent-kernel';
 import { useConsentPolicyActions } from '../composables/use-consent-policy-actions';
+import { useSurfaceTranslations } from '../composables/use-surface-translations';
 import { switchVariants } from '../primitives/switch-variants';
 import { useSessionRefs } from '../session-adapter';
 import { useSessionSurface } from '../session-surface';
 import type { SessionSurface } from '../session-surface';
 import { slotAttrs } from '../utils/slot-attrs';
+import { LazyOptInConfirmation } from './lazy-opt-in-confirmation';
+import OptOutReceiptDetails from './opt-out-receipt-details.vue';
 import { consentWidgetManagerKey } from './preferences-manager-context';
 import ConsentTag from './tag.vue';
 import ConsentWidgetVendorList from './vendor-list.vue';
 
 const props = withDefaults(
 	defineProps<{
-		/** Hide the "Secured by" branding tag. Defaults to true. */
+		/** Hide the "Consent by" branding tag. Defaults to true. */
 		hideBranding?: boolean;
 		/** Drop the built-in widget styling. */
 		noStyle?: boolean;
@@ -83,7 +98,6 @@ const hasConsentUi = computed(() =>
 );
 
 const manager = inject(consentWidgetManagerKey, null);
-const save = useConsentSave();
 
 const sw = switchVariants();
 
@@ -148,9 +162,76 @@ const {
 const categories = draftCategories;
 
 /** Vendors to list under each category; none under an `iab` policy. */
+const kernel = useConsentKernel();
 const snapshot = useConsentSnapshot();
+const translations = useSurfaceTranslations();
+const optOutState = useOptOutState();
+const optOut = useOptOut();
+const optInConfirmationActive = useOptInConfirmationHost();
+const optOutCopy = computed(() => resolveOptOutCopy(translations.value));
+const optOutHeadingId = `inth-opt-out-heading-${uid}`;
+const optOutBlockHeading = computed(() =>
+	resolveOptOutBlockHeading(
+		translations.value,
+		optOutState.value,
+		surface.value.optOutLink
+	)
+);
+const optOutReceiptSentence = computed(() =>
+	resolveOptOutReceiptSentence(translations.value, optOutState.value)
+);
+const optOutStatusText = computed(() =>
+	optOutState.value.via === 'signal'
+		? optOutCopy.value.statusSignal
+		: optOutCopy.value.statusRequest
+);
+const uiSource = manager ? 'dialog' : 'widget';
+const onOptOutClick = function onOptOutClick() {
+	void optOut({ uiSource });
+};
+const onOptInClick = function onOptInClick() {
+	optInConsentSurface(kernel, { uiSource });
+};
 const displayedVendors = function displayedVendors(category: CONSENT_CATEGORY) {
 	return vendorsListedUnder(snapshot.value, category);
+};
+
+const isGpcLocked = function isGpcLocked(category: CONSENT_CATEGORY): boolean {
+	return resolveCategoryOptOutLock(snapshot.value, category) === 'gpc-active';
+};
+
+const isDisabled = function isDisabled(category: CONSENT_CATEGORY): boolean {
+	return category === 'necessary' || isGpcLocked(category);
+};
+
+const restrictionReason = function restrictionReason(
+	category: CONSENT_CATEGORY
+): string | null {
+	if (category === 'necessary') {
+		return null;
+	}
+	const lock = resolveCategoryOptOutLock(snapshot.value, category);
+	if (lock === 'gpc-active') {
+		return optOutCopy.value.lockedByGpc;
+	}
+	if (lock === 'held-by-account') {
+		return optOutCopy.value.lockedByAccount;
+	}
+	const decision = snapshot.value.explicitChoice?.categories[category];
+	const reasons = snapshot.value.restrictions[category];
+	if (
+		decision?.value === true &&
+		reasons?.some((reason) => reason !== 'opt-out')
+	) {
+		return 'Your saved choice is restricted by the current privacy settings.';
+	}
+	return null;
+};
+
+const restrictionId = function restrictionId(
+	category: CONSENT_CATEGORY
+): string {
+	return `inth-restriction-${uid}-${category}`;
 };
 
 /** Single-open accordion state (opening one category closes the rest). */
@@ -185,7 +266,7 @@ const toggleOpenItem = function toggleOpenItem(category: CONSENT_CATEGORY) {
 };
 
 const toggleConsent = function toggleConsent(category: CONSENT_CATEGORY) {
-	if (category === 'necessary') {
+	if (isDisabled(category)) {
 		return;
 	}
 	draft.value = {
@@ -415,10 +496,7 @@ const onAction = async function onAction(action: PresentationAction) {
 		return;
 	}
 	if (action === 'accept' || action === 'reject') {
-		save(action === 'accept' ? 'all' : 'none');
-		// A bulk choice supersedes every staged edit, even one that records
-		// nothing new.
-		resetDraft();
+		await saveDraft({ input: action === 'accept' ? 'all' : 'none' });
 	} else if (action === 'save') {
 		await saveDraft();
 	}
@@ -426,6 +504,10 @@ const onAction = async function onAction(action: PresentationAction) {
 </script>
 
 <template>
+	<LazyOptInConfirmation
+		v-if="hasConsentUi && optInConfirmationActive"
+		:no-style="noStyle"
+	/>
 	<div
 		v-if="hasConsentUi && isStale && !manager && !session"
 		role="status"
@@ -452,6 +534,99 @@ const onAction = async function onAction(action: PresentationAction) {
 		data-testid="consent-widget-root"
 		:data-disable-animation="config.disableAnimation ? true : undefined"
 	>
+		<section
+			v-if="optOutState.available"
+			v-bind="
+				slotAttrs(
+					config.components?.manager?.optOut,
+					noStyle ? undefined : managerStyles.optOut
+				)
+			"
+			:aria-labelledby="optOutHeadingId"
+			data-testid="consent-widget-opt-out"
+		>
+			<h3
+				:id="optOutHeadingId"
+				:class="noStyle ? undefined : managerStyles.optOutHeading"
+				data-testid="consent-widget-opt-out-heading"
+			>
+				{{ optOutBlockHeading }}
+			</h3>
+			<template v-if="optOutState.honored">
+				<p
+					v-bind="
+						slotAttrs(
+							config.components?.manager?.optOutStatus,
+							noStyle ? undefined : managerStyles.optOutStatus
+						)
+					"
+					data-testid="consent-widget-opt-out-status"
+					role="status"
+				>
+					{{ optOutStatusText }}
+				</p>
+				<p
+					:class="noStyle ? undefined : optOutConfirmationStyles.description"
+					data-testid="consent-widget-opt-out-description"
+				>
+					{{ optOutReceiptSentence }}
+				</p>
+				<OptOutReceiptDetails
+					:no-style="noStyle"
+					recorded-at-test-id="consent-widget-opt-out-recorded-at"
+					reference-test-id="consent-widget-opt-out-reference"
+					test-id="consent-widget-opt-out-receipt"
+				/>
+				<button
+					v-if="optOutState.lock !== 'gpc-active'"
+					type="button"
+					:class="noStyle ? undefined : managerStyles.optInLink"
+					data-testid="consent-widget-opt-in-link"
+					@click="onOptInClick"
+				>
+					{{ optOutCopy.optInLink }}
+				</button>
+			</template>
+			<template v-else>
+				<p
+					:class="noStyle ? undefined : managerStyles.optOutDescription"
+					data-testid="consent-widget-opt-out-description"
+				>
+					{{ optOutCopy.notOptedOut }}
+				</p>
+				<div :class="noStyle ? undefined : managerStyles.optOutActions">
+					<button
+						type="button"
+						:data-mode="noStyle ? undefined : 'filled'"
+						:data-size="noStyle ? undefined : 'small'"
+						:data-variant="noStyle ? undefined : 'primary'"
+						v-bind="
+							slotAttrs(
+								config.components?.button?.primary,
+								noStyle ? undefined : buttonStyles.button
+							)
+						"
+						data-testid="consent-widget-opt-out-button"
+						@click="onOptOutClick"
+					>
+						{{ optOutCopy.action }}
+					</button>
+				</div>
+			</template>
+		</section>
+		<p
+			v-else-if="optOutState.honored"
+			v-bind="
+				slotAttrs(
+					config.components?.manager?.optOutStatus,
+					noStyle ? undefined : managerStyles.optOutStatus
+				)
+			"
+			data-testid="consent-widget-opt-out-status"
+			role="status"
+		>
+			{{ optOutStatusText }}
+		</p>
 		<div
 			v-bind="
 				slotAttrs(
@@ -529,6 +704,11 @@ const onAction = async function onAction(action: PresentationAction) {
 							type="button"
 							role="switch"
 							:aria-checked="draft[category] ? 'true' : 'false'"
+							:aria-describedby="
+								restrictionReason(category)
+									? restrictionId(category)
+									: undefined
+							"
 							:aria-label="consentTitle(category)"
 							v-bind="
 								slotAttrs(
@@ -536,12 +716,12 @@ const onAction = async function onAction(action: PresentationAction) {
 									noStyle ? undefined : sw.root()
 								)
 							"
-							:data-disabled="category === 'necessary' ? '' : undefined"
+							:data-disabled="isDisabled(category) ? '' : undefined"
 							:data-size="noStyle ? undefined : 'small'"
 							data-slot="switch"
 							:data-state="draft[category] ? 'checked' : 'unchecked'"
 							:data-testid="`consent-widget-switch-${category}`"
-							:disabled="category === 'necessary'"
+							:disabled="isDisabled(category)"
 							@click="toggleConsent(category)"
 						>
 							<span
@@ -558,6 +738,14 @@ const onAction = async function onAction(action: PresentationAction) {
 						</button>
 					</div>
 				</div>
+				<output
+					v-if="restrictionReason(category)"
+					:id="restrictionId(category)"
+					:class="noStyle ? undefined : accordionStyles.restriction"
+					:data-testid="`consent-widget-restriction-${category}`"
+				>
+					{{ restrictionReason(category) }}
+				</output>
 				<div
 					v-bind="config.components?.['accordion-item']?.content"
 					:id="contentId(index)"
@@ -586,6 +774,7 @@ const onAction = async function onAction(action: PresentationAction) {
 									:category="category"
 									:category-on="draft[category] === true"
 									:granted="draftVendors"
+									:hide-hint="isGpcLocked(category)"
 									:no-style="noStyle"
 									:vendors="displayedVendors(category)"
 									@toggle="setVendor"

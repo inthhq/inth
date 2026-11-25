@@ -4,11 +4,16 @@
  * control labels, the CPPA icon, the envelope's links on the banner and in
  * settings, the two-step lift's confirmation and the links required on
  * every page. The markup is React's `session/links.tsx` and
- * `session/required-links.tsx`, element for element.
+ * `session/required-links.tsx`, element for element, in the Privacy
+ * Choices classes: right links in the prompt's text-link look, the
+ * dialog's rights section and its confirmation for the two-step lift.
+ *
+ * Only `provideConsentSession` imports this module, and it imports no
+ * stylesheet: the class map's sheet comes from `./session-sheet`, which
+ * `provideConsentSession` loads on demand. A contract-1 page loads
+ * neither.
  */
-import bannerStyles from '@inth/sdk/ui/styles/components/consent-banner';
-
-import '@inth/sdk/ui/styles/components/consent-banner.css';
+import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import type { ConsentActionKey, Theme } from '@inth/sdk/ui/theme';
 import {
@@ -156,8 +161,26 @@ interface PartsRefs {
 	carrier: (carrier: CarrierId, control?: string) => SessionRef | undefined;
 }
 
+/**
+ * Stock classes for the settings layer's links, from the surface that
+ * renders them and loads their stylesheet: the dialog passes its rights
+ * row, text button, note and confirmation classes.
+ */
+export interface SessionLinkClasses {
+	/** Each right in settings. */
+	readonly right?: string;
+	/** Allow again and the confirmation's buttons. */
+	readonly textButton?: string;
+	/** The stale-view note. */
+	readonly note?: string;
+	/** The two-step lift's confirmation. */
+	readonly confirm?: string;
+}
+
 interface PartsContext {
 	surface: SessionSurface;
+	/** Stock classes for the settings layer; none on the banner. */
+	classes?: SessionLinkClasses;
 	refs: PartsRefs;
 	components: ConsentConfig['components'];
 	/** The policy's rights, stamped as `data-inth-rights` on right links. */
@@ -189,7 +212,7 @@ const rightLink = function rightLink(
 	return h(
 		'button',
 		mergeProps(
-			slotAttrs(components?.banner?.rightLink, bannerStyles.rightLink),
+			slotAttrs(components?.banner?.rightLink, surfaceStyles.rightLink),
 			{
 				'data-action': 'right',
 				'data-inth-control': entry.id,
@@ -228,7 +251,8 @@ const rightLink = function rightLink(
 
 /** The two-step lift's confirmation, open until the deadline (§10.7). */
 const liftConfirmation = function liftConfirmation(
-	surface: SessionSurface
+	surface: SessionSurface,
+	classes: SessionLinkClasses | undefined
 ): VNode | null {
 	const { confirm } = surface;
 	if (!confirm) {
@@ -238,6 +262,7 @@ const liftConfirmation = function liftConfirmation(
 	return h(
 		'output',
 		{
+			class: classes?.confirm,
 			'data-deadline': deadline,
 			'data-testid': 'consent-widget-confirm-lift',
 			role: 'alert',
@@ -255,6 +280,7 @@ const liftConfirmation = function liftConfirmation(
 			h(
 				'button',
 				{
+					class: classes?.textButton,
 					'data-testid': 'consent-widget-confirm-lift-yes',
 					onClick: () => {
 						void surface.controller.confirmLift();
@@ -266,6 +292,7 @@ const liftConfirmation = function liftConfirmation(
 			h(
 				'button',
 				{
+					class: classes?.textButton,
 					'data-testid': 'consent-widget-confirm-lift-cancel',
 					onClick: () => surface.controller.cancelLift(),
 					type: 'button',
@@ -298,72 +325,109 @@ const objectionSwitch = (
 				testId: `consent-banner-objection-${control.id}`,
 			});
 
+interface LinkEntry {
+	readonly control: SurfaceControl;
+	readonly exercised: boolean;
+	readonly right: string | undefined;
+}
+
+/** The rights a layer lists: the banner's first-layer links, or every right in settings. */
+const rightsOf = (
+	surface: SessionSurface,
+	layer: 'first' | 'settings'
+): readonly LinkEntry[] =>
+	layer === 'first'
+		? (surface.banner?.rights ?? []).map((control) => ({
+				control,
+				exercised: (control.exercised?.length ?? 0) > 0,
+				right: undefined,
+			}))
+		: surface.rightEntries;
+
+/** One right: its link, its status once exercised and, in settings, Allow again. */
+const rightEntry = function rightEntry(
+	context: PartsContext,
+	{ control: c, right, exercised }: LinkEntry,
+	layer: 'first' | 'settings'
+): VNode {
+	const { surface, classes } = context;
+	const settings = layer === 'settings';
+	return h(
+		'span',
+		{
+			class: settings ? classes?.right : undefined,
+			key: `${c.id}:${right ?? ''}`,
+		},
+		[
+			rightLink(context, c.id, layer, right),
+			exercised
+				? h(
+						'output',
+						{ 'data-testid': `consent-control-status-${c.id}` },
+						` ${surface.exercisedText}`
+					)
+				: null,
+			exercised && settings
+				? h(
+						'button',
+						{
+							class: classes?.textButton,
+							'data-testid': `consent-control-lift-${right ?? c.id}`,
+							onClick: () => surface.actions.lift(c.id, right),
+							type: 'button',
+						},
+						surface.liftText
+					)
+				: null,
+		]
+	);
+};
+
+/** The note settings show after core refused a stale view. */
+const staleNote = (
+	surface: SessionSurface,
+	classes: SessionLinkClasses | undefined
+): VNode | null =>
+	surface.staleNote
+		? h(
+				'output',
+				{ class: classes?.note, 'data-testid': 'consent-dialog-stale' },
+				surface.staleNote
+			)
+		: null;
+
 /**
  * The envelope's links on a surface (impl/sdk.md §4.2), in the right-link
  * markup. The banner shows its first-layer rights, objection switches and
- * close; settings list each right with its status, a separate "allow
- * again" and the two-step confirmation. The links required on every page
- * are the provider's own region.
+ * close in its footer; settings list each right with its status, a
+ * separate "allow again" and the two-step confirmation as the dialog's
+ * rights section, first. The links required on every page are the
+ * provider's own region.
  */
 export const sessionLinks = function sessionLinks(
 	context: PartsContext,
 	layer: 'first' | 'settings'
 ): VNode | null {
 	const { surface, components } = context;
-	const shown = layer === 'first' ? surface.banner : null;
-	const rights =
-		layer === 'first'
-			? (shown?.rights ?? []).map((control) => ({
-					control,
-					exercised: (control.exercised?.length ?? 0) > 0,
-					right: undefined as string | undefined,
-				}))
-			: surface.rightEntries;
+	const first = layer === 'first';
+	const rights = rightsOf(surface, layer);
+	const shown = first ? surface.banner : null;
 	const objections = shown?.objections ?? [];
 	const close = shown?.close;
-	const stale =
-		layer === 'settings' && surface.staleNote
-			? h(
-					'output',
-					{ 'data-testid': 'consent-dialog-stale' },
-					surface.staleNote
-				)
-			: null;
+	const stale = first ? null : staleNote(surface, context.classes);
 	if (rights.length + objections.length === 0 && !(close || surface.confirm)) {
 		return stale;
 	}
 	const box = h(
 		'div',
-		mergeProps(slotAttrs(components?.banner?.rights, bannerStyles.rights), {
-			'data-testid': `consent-${layer === 'first' ? 'banner' : 'dialog'}-links`,
+		mergeProps(slotAttrs(components?.banner?.rights), {
+			'data-testid': first ? 'consent-banner-links' : 'consent-dialog-links',
 		}),
 		[
-			...rights.map(({ control: c, right, exercised }) =>
-				h('span', { key: `${c.id}:${right ?? ''}` }, [
-					rightLink(context, c.id, layer, right),
-					exercised
-						? h(
-								'output',
-								{ 'data-testid': `consent-control-status-${c.id}` },
-								` ${surface.exercisedText}`
-							)
-						: null,
-					exercised && layer === 'settings'
-						? h(
-								'button',
-								{
-									'data-testid': `consent-control-lift-${right ?? c.id}`,
-									onClick: () => surface.actions.lift(c.id, right),
-									type: 'button',
-								},
-								surface.liftText
-							)
-						: null,
-				])
-			),
+			...rights.map((entry) => rightEntry(context, entry, layer)),
 			...objections.map((c) => objectionSwitch(context, c)),
 			close ? rightLink(context, close.id, layer) : null,
-			layer === 'settings' ? liftConfirmation(surface) : null,
+			first ? null : liftConfirmation(surface, context.classes),
 		]
 	);
 	return stale ? h(Fragment, [stale, box]) : box;
@@ -381,7 +445,7 @@ const requiredLink = function requiredLink(
 	return h(
 		href === undefined ? 'button' : 'a',
 		{
-			class: bannerStyles.rightLink,
+			class: surfaceStyles.rightLink,
 			'data-inth-carrier': carrier,
 			'data-inth-control': control.id,
 			'data-testid': `consent-control-${control.id}`,
@@ -438,7 +502,7 @@ export const SessionRequiredLinks = defineComponent({
 				'nav',
 				{
 					'aria-label': persistent.label,
-					class: `${SESSION_CLASSES.persistentLinks} ${bannerStyles.rights}`,
+					class: SESSION_CLASSES.persistentLinks,
 					'data-testid': 'consent-persistent-links',
 					dir: text.dir,
 					lang: text.language,

@@ -17,7 +17,7 @@
  * @internal
  */
 
-import type { Script } from '../libs/script-loader/types';
+import type { Script } from '../libs/script-loader/script.model';
 import type { LoaderRule } from './gate-key';
 
 /** The adapters that can carry an operation's gate into vendor code (D22). */

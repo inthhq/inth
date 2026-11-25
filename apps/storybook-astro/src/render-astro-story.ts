@@ -20,19 +20,48 @@ import {
 } from '@inth/astro/client';
 import { createLazyIABFactory } from '@inth/sdk/runtime';
 import { mountRuntimeIAB } from '@inth/sdk/runtime/on-demand';
+import { waitFor } from 'storybook/test';
 import prerendered from 'virtual:inth-astro-prerendered';
 
 import {
+	STORYBOOK_OPT_OUT_REFERENCE,
 	storybookIABPolicy,
 	storybookMode,
+	storybookOptOutConfirmationRecords,
+	storybookOptOutPolicy,
+	storybookOptOutPolicyResolution,
+	storybookOptOutRecords,
 	storybookPolicy,
 } from '../../storybook-consent-policy';
+import { regionPolicy } from './region-policies';
 import { requireStoryVariant } from './story-variants';
-import type { AstroUIAdapter } from './story-variants';
+import type {
+	AstroStoryVariant,
+	AstroUIAdapter,
+	PromptStory,
+} from './story-variants';
 
 const DIALOG_HOST_ID = 'inth-dialog-host';
 
 const registered = new Set<string>();
+let activeStoryPolicy: 'default' | 'opt-out' = 'default';
+/** The regime story showing, whose rule the transport resolves. */
+let activePrompt: PromptStory | null = null;
+const promptModes = new Map<string, ReturnType<typeof storybookMode>>();
+
+const promptMode = function promptMode(
+	story: PromptStory
+): ReturnType<typeof storybookMode> {
+	const key = `${story.region}:${story.dialog === true}`;
+	let mode = promptModes.get(key);
+	if (!mode) {
+		mode = storybookMode([
+			regionPolicy(storybookPolicy, story.region, story.dialog === true),
+		]);
+		promptModes.set(key, mode);
+	}
+	return mode;
+};
 
 // Every story resolves its policy in the browser when it inits again, such as
 // when its dialog opens: the IAB rule when the story turns IAB on, else the
@@ -41,11 +70,22 @@ const registered = new Set<string>();
 const storyModes = {
 	default: storybookMode([storybookPolicy]),
 	iab: storybookMode([storybookIABPolicy]),
+	optOut: storybookMode([storybookOptOutPolicy]),
 };
 registerTransport(() =>
 	Object.assign(
-		(context: Parameters<typeof storyModes.default>[0]) =>
-			(context.iabEnabled ? storyModes.iab : storyModes.default)(context),
+		(context: Parameters<typeof storyModes.default>[0]) => {
+			if (context.iabEnabled) {
+				return storyModes.iab(context);
+			}
+			if (activePrompt) {
+				return promptMode(activePrompt)(context);
+			}
+			if (activeStoryPolicy === 'opt-out') {
+				return storyModes.optOut(context);
+			}
+			return storyModes.default(context);
+		},
 		{ kind: 'offline' as const }
 	)
 );
@@ -125,6 +165,63 @@ const resetPage = function resetPage(): void {
 	clearCookies();
 };
 
+const applyOptOutStoryConfig = function applyOptOutStoryConfig(
+	config: Record<string, unknown>,
+	variant: AstroStoryVariant
+): void {
+	if (variant.prompt?.gpc) {
+		config.initialGpc = true;
+		config.initialPrivacySignals = { gpc: true };
+		return;
+	}
+	if (variant.options?.policy === 'opt-out' || variant.openOptOutConfirmation) {
+		config.initialPolicyResolution ??= storybookOptOutPolicyResolution;
+	}
+	const state =
+		variant.optOutState ??
+		(variant.openOptOutConfirmation === 'signal' ? 'signal' : undefined);
+	if (state === 'signal') {
+		config.initialGpc = true;
+		config.initialPrivacySignals = { gpc: true };
+		config.initialRecords = storybookOptOutConfirmationRecords('signal');
+		return;
+	}
+	if (state === 'gpc') {
+		config.initialGpc = true;
+		config.initialPrivacySignals = { gpc: true };
+		config.initialRecords = storybookOptOutRecords('gpc');
+		return;
+	}
+	if (state === 'request') {
+		config.initialRecords = variant.openOptOutConfirmation
+			? storybookOptOutConfirmationRecords('request')
+			: {
+					...storybookOptOutRecords('request'),
+					optOutReference: STORYBOOK_OPT_OUT_REFERENCE,
+				};
+		return;
+	}
+	if (state === 'request-confirmed') {
+		config.initialRecords = variant.openOptOutConfirmation
+			? storybookOptOutConfirmationRecords('confirmed')
+			: {
+					...storybookOptOutRecords('request'),
+					optOutReference: STORYBOOK_OPT_OUT_REFERENCE,
+					optOutRightsConfirmed: true,
+				};
+		return;
+	}
+	if (state === 'account-covered') {
+		config.initialRecords =
+			storybookOptOutConfirmationRecords('account-covered');
+		return;
+	}
+	if (state === 'account-adopted') {
+		config.initialRecords =
+			storybookOptOutConfirmationRecords('account-adopted');
+	}
+};
+
 /**
  * Render one catalogued Astro variant into the Storybook canvas.
  *
@@ -144,7 +241,9 @@ export const renderAstroStory = function renderAstroStory(
 	}
 
 	resetPage();
-	registerAdapters(variant.ui ?? 'svelte');
+	activeStoryPolicy = variant.options?.policy ?? 'default';
+	activePrompt = variant.prompt ?? null;
+	registerAdapters(variant.ui ?? 'react');
 	if (variant.options?.iab) {
 		registerIAB({
 			...createLazyIABFactory(
@@ -160,8 +259,13 @@ export const renderAstroStory = function renderAstroStory(
 
 	// The banner reads its kernel config off `window` exactly as it does on
 	// a server-rendered page, so it must be there before `boot()` runs.
-	(window as unknown as Record<string, unknown>).__inthAstroConfig =
-		entry.config;
+	const baseConfig =
+		entry.config && typeof entry.config === 'object'
+			? (entry.config as Record<string, unknown>)
+			: {};
+	const config: Record<string, unknown> = { ...baseConfig };
+	applyOptOutStoryConfig(config, variant);
+	(window as unknown as Record<string, unknown>).__inthAstroConfig = config;
 
 	if (variant.dark) {
 		document.documentElement.classList.add('inth-dark');
@@ -170,12 +274,52 @@ export const renderAstroStory = function renderAstroStory(
 	// Storybook mounts the returned element after the story function
 	// returns, but `boot()` has to see the markup to wire the banner. Queue
 	// the boot for the next task instead of guessing.
+	// The story opts out on mount to show the confirmation. A revocation
+	// reload would navigate away mid-story and replay the opt-out, so the
+	// story confirms in place.
+	const options = variant.openOptOutConfirmation
+		? { ...(entry.options as object), reloadOnConsentRevoked: false }
+		: entry.options;
 	queueMicrotask(() => {
-		const client = boot(entry.options as Parameters<typeof boot>[0], extension);
+		const client = boot(options as Parameters<typeof boot>[0], extension);
 		if (variant.openDialog) {
 			void client.openDialog(variant.openDialog);
+		}
+		// The regime dialog pages' own "Privacy settings" link is the
+		// site's code, as React's story `SettingsLink` is: it opens the dialog
+		// through the client, not through a stock component's hooks.
+		if (variant.prompt) {
+			host
+				.querySelector('[data-testid="consent-dialog-trigger"]')
+				?.addEventListener('click', () => {
+					void client.openDialog('preferences');
+				});
+		}
+		if (variant.openOptOutConfirmation) {
+			void client.optOut();
 		}
 	});
 
 	return host;
+};
+
+/**
+ * Wait until the browser prompt has taken over the server-rendered one,
+ * which marks the page's status region as a live region. The server's
+ * markup carries no handlers, so a play that taps the prompt waits for
+ * this first, as a visitor's tap lands once the prompt's chunk is in.
+ */
+export const whenPromptReady = async function whenPromptReady(): Promise<void> {
+	await waitFor(
+		() => {
+			if (
+				!document.querySelector(
+					'[data-testid="consent-banner-announcement"][role="status"]'
+				)
+			) {
+				throw new Error('The consent prompt has not mounted yet.');
+			}
+		},
+		{ timeout: 5000 }
+	);
 };

@@ -2,7 +2,7 @@
  * Gate one category.
  */
 
-import type { AllConsentNames } from '../protocol/vocabulary';
+import type { AllConsentNames } from '../protocol/consent-vocabulary.model';
 import { useHas } from './use-consent-session';
 
 /**

@@ -9,10 +9,9 @@ import type {
 	PresentationAction,
 	ResolvedConsentPresentation,
 } from '@inth/sdk/engine';
-import { useCallback, useContext, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 
 import { useSessionSurface } from '../context/session-surface-context';
-import { GlobalThemeContext } from '../context/theme-context';
 import { useConsentSaveAction } from '../draft-context';
 import {
 	useActiveUI,
@@ -60,23 +59,7 @@ export const useHeadlessConsentUI = function useHeadlessConsentUI(
 ) {
 	const activeUI = useActiveUI();
 	const policy = usePolicyRule();
-	const configuredPresentation = useResolvedPresentation();
-	const globalTheme = useContext(GlobalThemeContext);
-	const presentation = useMemo(
-		() => ({
-			preferences: {
-				scrollLock: globalTheme.scrollLock,
-				trapFocus: globalTheme.trapFocus,
-				...configuredPresentation?.preferences,
-			},
-			prompt: {
-				scrollLock: globalTheme.scrollLock,
-				trapFocus: globalTheme.trapFocus,
-				...configuredPresentation?.prompt,
-			},
-		}),
-		[configuredPresentation, globalTheme.scrollLock, globalTheme.trapFocus]
-	);
+	const presentation = useResolvedPresentation();
 	const { theme } = useTheme();
 	const appearance = useMemo(() => actionAppearanceFromTheme(theme), [theme]);
 	const saveConsents = useConsentSaveAction();
@@ -88,20 +71,20 @@ export const useHeadlessConsentUI = function useHeadlessConsentUI(
 		() => ({
 			...resolveConsentPresentation({
 				actionAppearance: appearance,
-				override: {
-					...session?.layout,
-					...(session ? { blocking: session.blocking } : undefined),
-					...Object.fromEntries(
-						Object.entries(overrides?.prompt ?? {}).filter(
-							([, value]) => value !== undefined
-						)
-					),
-				},
+				override: overrides?.prompt,
 				policy,
 				presentation,
 				surface: 'prompt',
 			}),
-			...(session ? (session.first ?? NO_ACTIONS) : undefined),
+			// The controller resolves the layout from the host's presentation
+			// and the envelope's container, the same way (§4.3).
+			...(session
+				? {
+						...(session.first ?? NO_ACTIONS),
+						blocking: session.blocking,
+						container: session.layout,
+					}
+				: undefined),
 			isVisible: session
 				? session.banner !== null && activeUI !== 'dialog'
 				: activeUI === 'banner',
@@ -141,7 +124,12 @@ export const useHeadlessConsentUI = function useHeadlessConsentUI(
 				diagnostic.actions
 			);
 		}
-	}, [banner.diagnostics, dialog.diagnostics]);
+		// The container's findings are the same on both viewports but a
+		// side Drawer's phone fallback, which is not a misconfiguration.
+		for (const diagnostic of banner.container?.desktop.diagnostics ?? []) {
+			console.warn(`inth presentation: ${diagnostic.message}`);
+		}
+	}, [banner.diagnostics, banner.container, dialog.diagnostics]);
 	const openBanner = useCallback(() => setActiveUI('banner'), [setActiveUI]);
 	const openDialog = useCallback(() => setActiveUI('dialog'), [setActiveUI]);
 	const closeUI = useCallback(() => setActiveUI('none'), [setActiveUI]);

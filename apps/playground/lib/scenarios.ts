@@ -681,7 +681,7 @@ const authoredScenarios: Omit<
 	{
 		country: 'US',
 		description:
-			'Opt-out notice prompt. The banner renders an OK dismissal plus a "Do not sell or share my data" button styled as underlined text that opens the preference center, because a notice offers no choice actions and the opt-out right stays reachable.',
+			'Opt-out notice prompt. The banner renders an OK dismissal plus a "Do Not Sell or Share My Personal Information" button styled as underlined text that opens the preference center, because a notice offers no choice actions and the opt-out right stays reachable.',
 		group: 'custom',
 		id: 'custom-us-notice',
 		label: 'US notice',
@@ -706,7 +706,7 @@ const authoredScenarios: Omit<
 	{
 		country: 'FR',
 		description:
-			'Opt-in choice prompt rendered as a centered wall: a backdrop, scroll lock, and focus trap until the visitor answers. `wall` is always blocking.',
+			'Opt-in choice prompt rendered as a centred Card: a backdrop, scroll lock, and focus trap until the visitor answers. A centred Card always blocks.',
 		group: 'custom',
 		id: 'custom-eu-wall',
 		label: 'EU wall',
@@ -726,7 +726,7 @@ const authoredScenarios: Omit<
 			validity: { choiceDays: 365 },
 		},
 		presentation: {
-			prompt: { variant: 'wall' },
+			prompt: { container: { position: 'center', type: 'card' } },
 		},
 	},
 	{

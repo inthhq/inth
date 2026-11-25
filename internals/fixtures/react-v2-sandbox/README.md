@@ -1,8 +1,8 @@
 # React sandbox for contract 2
 
 A React page that runs the contract-2 consent session end to end against a
-mocked v2 backend. It shows the stock React banner, preference centre and
-trigger rendered from the session's envelope through
+mocked v2 backend. It shows the stock React Privacy Choices banner, dialog,
+link and trigger rendered from the session's envelope through
 `ConsentSessionProvider`, a gated script, iframe and network call, and a
 plain debug panel with the envelope, `has()`, the outbox, the v4 record,
 GPC and the mock backend's own state.
@@ -33,9 +33,12 @@ changing them.
   and network blocker reading the kernel's gates.
 - `src/app.tsx`: `InthProvider` over that runtime, and
   `ConsentSessionProvider` over its session with the stock
-  `ConsentBanner`, `ConsentDialog` and `ConsentDialogTrigger`. The
-  "Open preference centre" button calls the session surface's
-  `openSettings`.
+  `ConsentBanner` (a Card, Banner or Drawer from the envelope's
+  container; Customize opens the choices in place), the Privacy Choices
+  `ConsentDialog` (the rights first, then the envelope's rows),
+  `ConsentDialogTrigger` and a footer `PrivacyChoicesLink` named from the
+  session's rights. The "Open preference centre" button calls the session
+  surface's `openSettings`.
 - `mock/backend.ts`: `/init`, `/state`, `/commands`, `/manifest` and
   `/context` for each scenario. It answers with `createMockV2Transport` from
   `@inth/conformance/fixtures/v2-envelopes`, which applies each command with

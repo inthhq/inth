@@ -4,7 +4,7 @@
 	handed. `InthProvider` from `@inth/svelte` hands it the engine it creates
 	(or the one it was given); the one from `@inth/svelte/kit` hands it the
 	server's engine, and in the browser the deferred runtime that stands in
-	for the engine until it loads (`../deferred/runtime.ts`). Both render through this component, so
+	for the engine until it loads (`../deferred/create-deferred-runtime.ts`). Both render through this component, so
 	the browser hydrates the server's markup whichever one it got.
 
 	@internal
@@ -27,7 +27,15 @@
 		ConsentProviderRuntime,
 		ConsentRuntime,
 	} from '@inth/sdk/runtime/provider';
+	import {
+		getOptOutReceiptData,
+		getServerOptOutReceiptData,
+		saveConsentSurface,
+		saveConsentSurfaceWithOptInCheck,
+		subscribeOptOutReceiptData,
+	} from '@inth/sdk/surface-actions';
 	import { iabSurfaceActions } from '@inth/sdk/surface-state';
+	import type { OptOutReceiptData } from '@inth/sdk/surface-state';
 	import { warnOnUnappliedThemeTokens } from '@inth/sdk/ui/theme';
 	import {
 		prefersReducedMotion,
@@ -38,12 +46,16 @@
 	import type { Snippet } from 'svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
 
-	import { setConsentContext, setThemeContext } from '../context.svelte';
-	import type { ConsentDraftState, SvelteIABState } from '../context.svelte';
-	import { isIABConfigured } from '../iab-loader';
-	import { runtimeOptionsFor } from '../provider-options';
-	import type { ProviderOptionsInput } from '../provider-options';
-	import { startOnServer } from '../server-script-start';
+	import type {
+		ConsentDraftState,
+		SvelteIABState,
+	} from '../consent-context.model';
+	import { setConsentContext } from '../get-consent-context.svelte';
+	import { setThemeContext } from '../get-theme-context';
+	import { isIABConfigured } from '../lazy-create-iab';
+	import { startOnServer } from '../register-server-script-start';
+	import { runtimeOptionsFor } from '../resolve-provider-options';
+	import type { ProviderOptionsInput } from '../resolve-provider-options';
 	import { getSessionStore, setSessionHostRegistry } from '../session-binding';
 	import type { SessionStore } from '../session-binding';
 
@@ -102,6 +114,11 @@
 	const initialKernel = runtime.kernel;
 	let kernel = $state.raw<ConsentKernel>(initialKernel);
 	let snapshot = $state<ConsentSnapshot>(initialKernel.getSnapshot());
+	let optOutReceiptData = $state.raw<Readonly<OptOutReceiptData>>(
+		BROWSER
+			? getOptOutReceiptData(initialKernel)
+			: getServerOptOutReceiptData(initialKernel)
+	);
 
 	/** Presentation defaults of the arm this visitor runs. */
 	const draftDefaults = () =>
@@ -230,6 +247,26 @@
 				throw new Error('Unable to save preferences.');
 			}
 		},
+		saveBulk(input) {
+			if (preferenceDraft) {
+				return saveConsentSurface(kernel, () =>
+					(preferenceDraft as PreferenceDraft).save({ input })
+				);
+			}
+			const categories =
+				runtime.consentCategories.length > 0
+					? runtime.consentCategories
+					: undefined;
+			return saveConsentSurfaceWithOptInCheck(
+				kernel,
+				input,
+				() => {
+					waiting = [];
+					return kernel.commands.save(input);
+				},
+				{ categories }
+			);
+		},
 		set(name, value) {
 			withDraft((current) => current.set(name, value));
 		},
@@ -284,6 +321,7 @@
 		getExperiment: () => experiment,
 		getIAB: getIABState,
 		getLegalLinks: () => options.legalLinks,
+		getOptOutReceiptData: () => optOutReceiptData,
 		getPresentation: () => options.presentation,
 		getSnapshot: () => snapshot,
 		getTheme: () => options.theme,
@@ -308,6 +346,12 @@
 	let unsubscribe = initialKernel.subscribe((next) => {
 		snapshot = next;
 	});
+	let unsubscribeOptOutReceipt = subscribeOptOutReceiptData(
+		initialKernel,
+		() => {
+			optOutReceiptData = getOptOutReceiptData(kernel);
+		}
+	);
 
 	// IAB is opt-in. Without `iab` no CMP answers for an `iab` policy, and
 	// the standard banner does not handle it, so the visitor would get no
@@ -334,11 +378,16 @@
 			return;
 		}
 		unsubscribe();
+		unsubscribeOptOutReceipt();
 		({ kernel } = ownedRuntime);
 		snapshot = kernel.getSnapshot();
+		optOutReceiptData = getOptOutReceiptData(kernel);
 		followDraft(kernel);
 		unsubscribe = kernel.subscribe((next) => {
 			snapshot = next;
+		});
+		unsubscribeOptOutReceipt = subscribeOptOutReceiptData(kernel, () => {
+			optOutReceiptData = getOptOutReceiptData(kernel);
 		});
 	});
 
@@ -348,6 +397,7 @@
 		}
 		runtime.start();
 		snapshot = kernel.getSnapshot();
+		optOutReceiptData = getOptOutReceiptData(kernel);
 		return () => {
 			// Drop the IAB listener first: disposing the runtime emits a
 			// final `null` and this component is already tearing down.
@@ -441,6 +491,7 @@
 
 	onDestroy(() => {
 		unsubscribe();
+		unsubscribeOptOutReceipt();
 		unsubscribeIAB();
 		unsubscribeRuntime?.();
 		stopDraft();

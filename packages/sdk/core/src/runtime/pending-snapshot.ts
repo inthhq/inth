@@ -9,10 +9,14 @@
  * @internal
  */
 
+import type {
+	ConsentSnapshot,
+	KernelConfig,
+	KernelOverrides,
+} from '../consent-kernel.model';
+import { DEFAULT_BRANDING } from '../consent-kernel.model';
 import type { EvaluationPolicy } from '../consent-record/types';
-import { deepFreeze } from '../libs/freeze-data';
-import type { ConsentSnapshot, KernelConfig, KernelOverrides } from '../types';
-import { DEFAULT_BRANDING } from '../types';
+import { deepFreeze } from '../libs/freeze-data.model';
 
 /** The provider options a pending snapshot depends on. @internal */
 export interface PendingSnapshotOptions {
@@ -142,6 +146,7 @@ export const pendingBootSnapshot = function pendingBootSnapshot(
 		model: 'opt-in',
 		nextDeadline: null,
 		noticeDismissal: null,
+		optOut: null,
 		overrides: { ...options.overrides },
 		policyPending: true,
 		policyRule: fallbackRule(),

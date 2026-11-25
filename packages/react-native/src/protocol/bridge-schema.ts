@@ -22,18 +22,32 @@
  * @packageDocumentation
  */
 
-import { COMMIT_FAILURE_REASONS } from './commit';
+import { COMMIT_FAILURE_REASONS } from './commit-payload.model';
 import {
 	NATIVE_SESSION_SURFACES,
+	POLICY_BANNER_EDGES,
+	POLICY_BLOCKING_CONSTRAINTS,
+	POLICY_CARD_POSITIONS,
+	POLICY_CONTAINER_TYPES,
+	POLICY_DRAWER_SIDES,
+	POLICY_EDGE_STYLES,
+	POLICY_FLOWS,
+	POLICY_PLACEMENTS,
 	POLICY_RESOLUTION_FAILURES,
 	SESSION_STATUSES,
-} from './snapshot';
+} from './consent-snapshot.model';
+import {
+	ACTIVE_SURFACES,
+	NATIVE_MODELS,
+	OPT_OUT_HOLDERS,
+	OPT_OUT_METHODS,
+	PROMPT_REASONS,
+} from './consent-vocabulary.model';
 import {
 	TRACKING_AUTHORIZATION_STATUSES,
 	TRACKING_PRESENTATIONS,
 	TRACKING_REQUEST_STAGES,
-} from './tracking';
-import { ACTIVE_SURFACES, NATIVE_MODELS, PROMPT_REASONS } from './vocabulary';
+} from './tracking-protocol.model';
 
 /** JSON value kinds a field can hold. */
 export type BridgeValueKind =
@@ -242,7 +256,7 @@ export const BRIDGE_PAYLOADS = {
 					nullable: true,
 				},
 				// Older binaries leave out `customVendors` and `disclosure`;
-				// `ADDITIVE_IAB_DEFAULTS` in `wire-shape.ts` fills them before a snapshot
+				// `ADDITIVE_IAB_DEFAULTS` in `snapshot-wire-shape.model.ts` fills them before a snapshot
 				// is read or graded.
 				customVendors: 'array',
 				disclosure: {
@@ -278,6 +292,15 @@ export const BRIDGE_PAYLOADS = {
 		},
 		model: { enum: NATIVE_MODELS },
 		nextDeadline: 'number | null',
+		optOut: {
+			fields: {
+				heldBy: { enum: OPT_OUT_HOLDERS },
+				method: { enum: OPT_OUT_METHODS },
+				recordedAt: 'number',
+				rights: 'array',
+			},
+			nullable: true,
+		},
 		overrides: {
 			fields: {
 				country: 'string | null',
@@ -310,9 +333,37 @@ export const BRIDGE_PAYLOADS = {
 		resolution: {
 			fields: {
 				fingerprint: 'string | null',
+				layout: {
+					fields: {
+						blocking: 'boolean',
+						edgeStyle: { enum: POLICY_EDGE_STYLES },
+						flow: { enum: POLICY_FLOWS },
+						placement: { enum: POLICY_PLACEMENTS },
+						type: { enum: POLICY_CONTAINER_TYPES },
+					},
+					optional: true,
+				},
 				policyId: 'string | null',
 				reason: { enum: POLICY_RESOLUTION_FAILURES, optional: true },
 				status: { enum: ['unconfigured', 'matched', 'no-match', 'failed'] },
+				surface: {
+					fields: {
+						blocking: { enum: POLICY_BLOCKING_CONSTRAINTS, optional: true },
+						// One of `position`, `edge` and `side`, by `type`. The schema
+						// checks each on its own.
+						container: {
+							fields: {
+								edge: { enum: POLICY_BANNER_EDGES, optional: true },
+								position: { enum: POLICY_CARD_POSITIONS, optional: true },
+								side: { enum: POLICY_DRAWER_SIDES, optional: true },
+								type: { enum: POLICY_CONTAINER_TYPES },
+							},
+							optional: true,
+						},
+						edgeStyle: { enum: POLICY_EDGE_STYLES, optional: true },
+					},
+					optional: true,
+				},
 			},
 		},
 		restrictions: 'object',

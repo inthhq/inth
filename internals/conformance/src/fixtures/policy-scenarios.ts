@@ -133,6 +133,9 @@ const noneRegime: readonly PolicyScenario[] = [
 				},
 				operation: { kind: 'open-preferences', via: 'trigger' },
 			},
+			// With no prompt owed, Save stays disabled until a switch changes
+			// and the dialog has no Done: the header Close is the visitor's
+			// control, and it answers nothing.
 			{
 				expect: {
 					...quiet,
@@ -141,7 +144,7 @@ const noneRegime: readonly PolicyScenario[] = [
 					preferencesOpen: false,
 					prompt: { kind: 'none' },
 				},
-				operation: { kind: 'save-current' },
+				operation: { close: 'close', kind: 'save-current' },
 			},
 		],
 	},
@@ -150,13 +153,22 @@ const noneRegime: readonly PolicyScenario[] = [
 		gpc: true,
 		id: 'none-gpc-restricts-mapped-categories',
 		now: POLICY_NOW,
-		policy: { ...POLICY_NONE, gpcDenyCategories: ['marketing'] },
+		policy: {
+			...POLICY_NONE,
+			gpcDenyCategories: POLICY_SCOPE,
+			scope: ['functionality', ...POLICY_SCOPE],
+		},
 		steps: [
 			{
 				expect: {
 					choice: null,
 					firstLayer: 'hidden',
-					permissions: { marketing: false, measurement: true, necessary: true },
+					permissions: {
+						functionality: true,
+						marketing: false,
+						measurement: false,
+						necessary: true,
+					},
 					prompt: { kind: 'none' },
 				},
 				operation: { kind: 'hydrate' },
@@ -270,12 +282,12 @@ const gpc = (
 			operation: { kind: 'hydrate' },
 		},
 		{
-			// The restriction ends with the signal; the stored grant applies again.
+			// The durable opt-out recorded from GPC stays in effect after the signal ends.
 			expect: {
 				...quiet,
 				choice: POLICY_RECORDS[record].expected.choice,
-				gates: openGates,
-				permissions: granted,
+				gates: blockedGates,
+				permissions: denied,
 				prompt: { kind: 'notice', reason: 'missing' },
 			},
 			operation: { active: false, kind: 'set-gpc' },
@@ -291,34 +303,59 @@ const gpc = (
 			operation: { active: true, kind: 'set-gpc' },
 		},
 		{
+			// Accept all in preferences skips GPC-locked categories; with every
+			// category in scope locked, nothing is granted or recorded.
 			expect: {
-				choice: policyChoice(
-					{ marketing: true, measurement: true },
-					POLICY_NOW
-				),
-				consentCallbacks: 1,
-				// The choice acknowledges the notice; no separate dismissal event.
-				events: { 'choice-recorded': 1, 'notice-dismissed': 0 },
+				choice: POLICY_RECORDS[record].expected.choice,
+				consentCallbacks: 0,
+				events: { 'choice-recorded': 0, 'notice-dismissed': 0 },
+				gates: blockedGates,
+				noticeDismissal: 'absent',
+				permissions: denied,
+				prompt: { kind: 'notice', reason: 'missing' },
+			},
+			operation: { kind: 'accept' },
+		},
+		{
+			// A notice has no Save (LAW-04), and the signal locks every switch,
+			// so Done is the visitor's control. It closes without recording
+			// anything: the old grant is not re-confirmed, and the banner comes
+			// back because the notice is still owed.
+			expect: {
+				...quiet,
+				choice: POLICY_RECORDS[record].expected.choice,
+				events: {
+					'choice-recorded': 0,
+					'notice-dismissed': 0,
+					'permissions-changed': 0,
+				},
+				firstLayer: 'notice',
+				noticeDismissal: 'absent',
+				permissions: denied,
+				preferencesOpen: false,
+				prompt: { kind: 'notice', reason: 'missing' },
+			},
+			operation: { close: 'done', kind: 'save-current' },
+		},
+		{
+			// The visitor acknowledges the notice from that banner. That records
+			// no choice, so the old grant stays and the signal still denies it.
+			expect: {
+				choice: POLICY_RECORDS[record].expected.choice,
+				consentCallbacks: 0,
+				consentRequests: 0,
+				events: {
+					'choice-recorded': 0,
+					'notice-dismissed': 1,
+					'permissions-changed': 0,
+				},
+				firstLayer: 'hidden',
 				gates: blockedGates,
 				noticeDismissal: 'current',
 				permissions: denied,
 				prompt: { kind: 'none' },
 			},
-			operation: { kind: 'accept' },
-		},
-		{
-			expect: {
-				choice: policyChoice(
-					{ marketing: true, measurement: true },
-					POLICY_NOW
-				),
-				consentCallbacks: 1,
-				events: { 'choice-recorded': 1, 'permissions-changed': 0 },
-				noticeDismissal: 'current',
-				permissions: denied,
-				prompt: { kind: 'none' },
-			},
-			operation: { kind: 'save-current' },
+			operation: { kind: 'dismiss-notice' },
 		},
 		{
 			expect: {
@@ -606,7 +643,7 @@ export const POLICY_SCENARIOS: readonly PolicyScenario[] = [
 				expect: {
 					...quiet,
 					choice: POLICY_RECORDS['legacy-broad-grant'].expected.choice,
-					permissions: { experience: true, functionality: true, ...granted },
+					permissions: { experience: true, functionality: true, ...denied },
 				},
 				operation: { active: false, kind: 'set-gpc' },
 			},
@@ -644,7 +681,7 @@ export const POLICY_SCENARIOS: readonly PolicyScenario[] = [
 					},
 					firstLayer: 'hidden',
 					noticeDismissal: 'current',
-					permissions: { marketing: false, measurement: true },
+					permissions: { marketing: false, measurement: false },
 					prompt: { kind: 'none' },
 					storage: 'choice-and-notice',
 				},
@@ -658,7 +695,7 @@ export const POLICY_SCENARIOS: readonly PolicyScenario[] = [
 					choice: policyChoice({ marketing: false }, POLICY_NOW),
 					firstLayer: 'hidden',
 					noticeDismissal: 'current',
-					permissions: { marketing: false, measurement: true },
+					permissions: { marketing: false, measurement: false },
 					prompt: { kind: 'none' },
 				},
 				operation: { kind: 'reload' },
@@ -666,7 +703,7 @@ export const POLICY_SCENARIOS: readonly PolicyScenario[] = [
 			{
 				expect: {
 					...quiet,
-					permissions: { marketing: false, measurement: true },
+					permissions: { marketing: false, measurement: false },
 					prompt: { kind: 'notice', reason: 'expired' },
 				},
 				operation: { kind: 'advance-time', now: POLICY_NOW + POLICY_MAX_AGE },

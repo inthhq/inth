@@ -8,7 +8,13 @@ import type {
 import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
 import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
 import type { CarrierId } from '@inth/sdk/ui/utils/envelope-surface';
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import {
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from 'react';
 import type { ReactNode } from 'react';
 
 import { SessionSurfaceContext } from '~/context/session-surface-context';
@@ -17,8 +23,8 @@ import type {
 	ReactConsentSession,
 	SessionSurface,
 } from '~/context/session-surface-context';
-import { useActiveUI, useSetActiveUI } from '~/hooks';
-import { useUIConfig } from '~/ui-config-context';
+import { useActiveUI, useResolvedPresentation, useSetActiveUI } from '~/hooks';
+import { useUIConfig } from '~/use-ui-config';
 
 import { sessionParts } from './links';
 import { ConsentRequiredLinks } from './required-links';
@@ -55,9 +61,21 @@ const useController = function useController(
 	session: ReactConsentSession,
 	shared: SurfaceController | undefined
 ): SurfaceController {
+	// The provider's `presentation.prompt` lays the banner out from the first
+	// render, server included; `ConsentBanner` sets its own on top (§4.3).
+	const prompt = useResolvedPresentation()?.prompt;
+	// oxlint-disable-next-line react/hook-use-state -- Read once, at mount.
+	const [presentation] = useState(
+		() =>
+			prompt && {
+				blockUntilChoice: prompt.blockUntilChoice,
+				container: prompt.container,
+				edgeStyle: prompt.edgeStyle,
+			}
+	);
 	const controller = useMemo(
-		() => shared ?? createSurfaceController(session),
-		[session, shared]
+		() => shared ?? createSurfaceController(session, { presentation }),
+		[session, shared, presentation]
 	);
 	const held = useRef<SurfaceController | null>(null);
 	useEffect(() => {
@@ -140,8 +158,8 @@ export const ConsentSessionProvider = ({
 			host,
 			openSettings: host.openSettings,
 			parts: sessionParts,
-			replayTaps: (view: Window | null) =>
-				replayEarlyTaps(controller, host, view ?? undefined),
+			replayTaps: (view: Window | null, own?: SurfaceHost) =>
+				replayEarlyTaps(controller, own ?? host, view ?? undefined),
 			session,
 		};
 	}, [controller, session, setActiveUI]);

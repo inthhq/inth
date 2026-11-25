@@ -7,7 +7,7 @@ import { useSessionSurface } from '../context/session-surface-context';
 import { useRegisterConsentCategories, useSetActiveUI } from '../hooks';
 import { useCategoryAllowed } from '../hooks/use-category-allowed';
 import { useIsHydrated } from '../hooks/use-is-hydrated';
-import { useKernelSelector } from '../kernel-selector';
+import { useKernelSelector } from '../use-kernel-selector';
 import { useTranslations } from './use-translations';
 
 /**

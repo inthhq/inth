@@ -8,7 +8,7 @@
 	import type { Action, ActionReturn } from 'svelte/action';
 	import type { HTMLAttributes } from 'svelte/elements';
 
-	import { setSwitchRootContext } from './context';
+	import { setSwitchRootContext } from './get-switch-root-context';
 
 	type ButtonAction = readonly [Action<HTMLButtonElement, never>, unknown];
 

@@ -7,8 +7,8 @@
  * @internal
  */
 
+import type { ConsentSnapshot } from '../consent-kernel.model';
 import type { HasTarget, LegacyCondition } from '../session/has';
-import type { ConsentSnapshot } from '../types';
 import { evaluateConsent, isVendorAllowed } from './has';
 
 export const contractOneHas = function contractOneHas(

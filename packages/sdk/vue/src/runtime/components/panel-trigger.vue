@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import type { ConsentDialogTriggerSize } from '@inth/sdk/schema/config';
-import { resolveTriggerLabels } from '@inth/sdk/surface-state';
+import { activateOptOutLink, isOptOutTrigger } from '@inth/sdk/surface-actions';
+import {
+	resolveOptOutLink,
+	resolveTriggerLabels,
+} from '@inth/sdk/surface-state';
 import triggerStyles from '@inth/sdk/ui/styles/components/consent-dialog-trigger';
 import { followDevToolsDock } from '@inth/sdk/ui/utils/devtools-launcher';
 import {
@@ -19,7 +23,7 @@ import type {
 } from '@inth/sdk/ui/utils/trigger-utils';
 
 import '@inth/sdk/ui/styles/components/consent-dialog-trigger.css';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, inject, onMounted, ref, watch } from 'vue';
 
 import {
 	useConsentActiveUI,
@@ -29,28 +33,45 @@ import {
 
 import {
 	useConsentKernel,
+	useConsentSnapshot,
 	useHasConsentPreferences,
+	useOptOutConfirmationOpen,
 	usePolicyRule,
 	usePromptRequirement,
-} from '../composables/kernel';
+} from '../composables/use-consent-kernel';
 import { useDevToolsLauncher } from '../composables/use-devtools-launcher';
+import { useResolvedPresentation } from '../composables/use-experiment';
 import { useMounted } from '../composables/use-mounted';
 import { useSurfaceTranslations } from '../composables/use-surface-translations';
+import { symbolSessionPromptPending } from '../utils/consent-symbols.model';
 import { slotAttrs } from '../utils/slot-attrs';
 import TriggerIcon from './trigger-icon.vue';
 
+const kernel = useConsentKernel();
 const activeUI = useConsentActiveUI();
 const config = useConsentConfig();
 const policy = usePolicyRule();
+const snapshot = useConsentSnapshot();
+const presentation = useResolvedPresentation();
 const init = useConsentInit();
 const translations = useSurfaceTranslations();
+const confirmationOpen = useOptOutConfirmationOpen();
 
 const mounted = useMounted();
+// Contract 2: after the prompt the banner owes, as React's page reads.
+const promptPending = inject(symbolSessionPromptPending, null);
+const afterPrompt = computed(() => promptPending?.value !== true);
 const triggerRef = ref<HTMLElement | null>(null);
 
+const isOptOut = computed(() => isOptOutTrigger(snapshot.value));
 const labels = computed(() => resolveTriggerLabels(translations.value));
+const optOutLink = computed(() =>
+	resolveOptOutLink(translations.value, presentation.value?.optOutLink)
+);
 const triggerLabel = computed(
-	() => config.value.triggerAriaLabel ?? labels.value.label
+	() =>
+		config.value.triggerAriaLabel ??
+		(isOptOut.value ? optOutLink.value.label : labels.value.label)
 );
 
 const hasConsentPreferences = useHasConsentPreferences();
@@ -59,7 +80,7 @@ const isVisible = computed(
 	() =>
 		mounted.value &&
 		isTriggerVisible({
-			dialogOpen: activeUI.value === 'manager',
+			dialogOpen: activeUI.value === 'dialog' || confirmationOpen.value,
 			hasConsentPreferences: hasConsentPreferences.value,
 			promptOwed: promptRequirement.value.kind !== 'none',
 			showWhen: config.value.triggerShowWhen ?? 'after-consent',
@@ -68,7 +89,7 @@ const isVisible = computed(
 
 // With <ConsentDevTools> mounted, the trigger becomes a two-item toolbar
 // that carries the DevTools launcher, so one control occupies the corner.
-const devTools = useDevToolsLauncher(useConsentKernel(), isVisible);
+const devTools = useDevToolsLauncher(kernel, isVisible);
 const showToolbar = devTools.available;
 const devToolsOpen = devTools.isOpen;
 
@@ -147,7 +168,11 @@ const motionClasses = computed(() => [
 
 const openDialog = function openDialog(event: MouseEvent) {
 	if (!drag.endsDrag(event)) {
-		activeUI.value = 'manager';
+		if (isOptOut.value) {
+			void activateOptOutLink(kernel, optOutLink.value.variant);
+		} else {
+			activeUI.value = 'dialog';
+		}
 	}
 };
 
@@ -235,7 +260,7 @@ const selectItem = function selectItem(
 
 <template>
 	<Teleport
-		v-if="mounted"
+		v-if="mounted && afterPrompt"
 		to="body"
 	>
 		<div

@@ -4,9 +4,9 @@
  * and session, so only a page that runs contract 2 carries it.
  */
 
+import type { ConsentSnapshot } from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
 import { isProductionBuild } from '../libs/is-production';
-import type { ConsentSnapshot } from '../types';
 import type {
 	ContractTwoHas,
 	GateSource,

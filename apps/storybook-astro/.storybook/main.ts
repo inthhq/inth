@@ -107,6 +107,18 @@ const config: StorybookConfig = {
 							'packages/sdk/react/src/components/prompt/index.ts'
 						),
 					},
+					// The React island loads the stock dialog from this subpath; it
+					// must share the sources above.
+					{
+						find: /^@inth\/react\/consent-dialog$/u,
+						replacement: workspace('packages/sdk/react/src/panel.ts'),
+					},
+					{
+						find: /^@inth\/react\/components\/consent-dialog$/u,
+						replacement: workspace(
+							'packages/sdk/react/src/components/dialog/index.ts'
+						),
+					},
 					{
 						find: /^@inth\/react\/iab$/u,
 						replacement: workspace('packages/sdk/react/src/iab.ts'),

@@ -9,8 +9,8 @@
  * recorded.
  */
 
-import { isProduction } from '../native/client';
-import type { EnvelopeControl } from '../protocol/snapshot';
+import { isProduction } from '../native/create-consent-client';
+import type { EnvelopeControl } from '../protocol/consent-snapshot.model';
 import { reportDiagnostic } from './diagnostics';
 import type { ConsentSession, SessionWording } from './types';
 

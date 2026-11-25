@@ -40,7 +40,7 @@ Omitting `projectUrl` outside `testing()` throws:
 
 ## Hosted
 
-With `projectUrl` and no `mode`, or with `mode: hosted()`, the runtime resolves policies from `${projectUrl}/v1/consent/init` and posts choices to `${projectUrl}/v1/consent/records`:
+With `projectUrl` and no `mode`, or with `mode: hosted()`, the runtime resolves policies from `${projectUrl}/v1/consent/init`, posts choices to `${projectUrl}/v1/consent/records`, and syncs durable opt-outs through `${projectUrl}/v1/consent/opt-outs` and `${projectUrl}/v1/consent/opt-outs/lift` (the backend derives which rights apply from the visitor's location; if a backend answers `404` on those opt-out routes, Inth keeps opt-outs local with all three rights without errors):
 
 <include src="../../shared/examples/javascript/runtime.mdx" />
 
@@ -56,6 +56,14 @@ With `projectUrl` and no `mode`, or with `mode: hosted()`, the runtime resolves 
 | `assertDecisionInputs` | Sends resolved policy inputs with each save so Inth rejects saves against a stale policy. Defaults to `false`; `hosted()` enables it when `initUrl` is set. |
 
 Add your app's origin to your Inth project's trusted origins, or browsers block consent saves with a CORS error. Cross-origin `/v1/consent/init` requests pass overrides and experiment arms in the query string without cookies, avoiding an `OPTIONS` preflight; saves include cookies and require the trusted origin.
+
+Requests to `/v1/consent/records`, `/v1/consent/opt-outs` and
+`/v1/consent/opt-outs/lift` pass `keepalive: true` to `fetch` when their UTF-8
+body is at most 32 KiB, so a revocation reload or tab close does not cancel
+them. Larger bodies go out without `keepalive`, and any request the browser
+rejects or drops stays in the localStorage queue for replay on the next page.
+To the backend, a keepalive request is an ordinary `POST` request and needs no
+server-side changes.
 
 ## Manifest
 

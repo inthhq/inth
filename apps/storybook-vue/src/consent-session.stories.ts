@@ -1,26 +1,30 @@
 import { createMockV2Transport } from '@inth/conformance/fixtures/v2-envelopes';
 import type { V2Place } from '@inth/conformance/fixtures/v2-envelopes';
+import {
+	sessionCustomizeOpen,
+	sessionDialogOpen,
+} from '@inth/conformance/play/consent-session';
 import { createConsentSession } from '@inth/sdk-core/session';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { defineComponent, onMounted, shallowRef } from 'vue';
 
-import ConsentManager from '../../../packages/sdk/vue/src/runtime/components/manager.vue';
+import ConsentDialog from '../../../packages/sdk/vue/src/runtime/components/dialog/manager.vue';
 import ConsentDialogTrigger from '../../../packages/sdk/vue/src/runtime/components/panel-trigger.vue';
-import ConsentBanner from '../../../packages/sdk/vue/src/runtime/components/prompt.vue';
-import { provideConsentSession } from '../../../packages/sdk/vue/src/runtime/composables/session';
+import ConsentBanner from '../../../packages/sdk/vue/src/runtime/components/prompt/prompt.vue';
+import { provideConsentSession } from '../../../packages/sdk/vue/src/runtime/composables/provide-consent-session';
 import type { VueConsentSession } from '../../../packages/sdk/vue/src/runtime/session-surface';
 import { useStorybookConsent as setupStorybookConsent } from './storybook-consent-fixtures';
 
 /** Provides the session to the stock components below it. */
 const SessionScope = defineComponent({
-	components: { ConsentBanner, ConsentDialogTrigger, ConsentManager },
+	components: { ConsentBanner, ConsentDialog, ConsentDialogTrigger },
 	props: {
 		session: { required: true, type: Object as () => VueConsentSession },
 	},
 	setup(props) {
 		provideConsentSession(() => props.session);
 	},
-	template: '<ConsentBanner /><ConsentManager /><ConsentDialogTrigger />',
+	template: '<ConsentBanner /><ConsentDialog /><ConsentDialogTrigger />',
 });
 
 /** The stock components from a contract-2 envelope, on mocked v2 routes. */
@@ -32,7 +36,9 @@ const SessionStory = defineComponent({
 	},
 	setup(props) {
 		// React's trigger defaults; Vue's are set, as the trigger stories do.
-		setupStorybookConsent(null, {
+		// The kernel shows the banner, as React's derives it with no choice
+		// stored, so Customize can expand it in place.
+		setupStorybookConsent('banner', {
 			triggerIcon: 'branding',
 			triggerShowWhen: 'always',
 		});
@@ -78,3 +84,15 @@ export const UnitedKingdom: Story = { args: { place: 'GB' } };
 
 /** A 13–15 year old: the guardian step needs a parent or guardian. */
 export const JointConsent: Story = { args: { place: 'joint' } };
+
+/** DE with Customize pressed: the settings rows and footer open in place. */
+export const CustomizeOpen: Story = {
+	args: { place: 'DE' },
+	play: sessionCustomizeOpen,
+};
+
+/** DE after the first layer's choice: the Privacy Choices dialog from the trigger. */
+export const PrivacyChoicesDialogOpen: Story = {
+	args: { place: 'DE' },
+	play: sessionDialogOpen,
+};

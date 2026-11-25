@@ -7,19 +7,31 @@
  * read a subject, so there is no `loadSubjectRecord`.
  */
 import { appendJourneyParams, V1_UUID_PATTERN } from '@inth/sdk-schema/types';
-import type { V1ConsentRecordLink } from '@inth/sdk-schema/types';
+import type { OptOutRecord, V1ConsentRecordLink } from '@inth/sdk-schema/types';
 
 import type {
 	KernelTransport,
 	KernelUser,
+	LiftOptOutPayload,
+	LiftOptOutTransportResult,
+	OptOutPayload,
+	OptOutTransportResult,
 	SavePayload,
 	SaveResult,
-} from '../../types';
-import { buildDecisionAssertion } from '../decision-inputs';
-import type { RememberedDecisionInputs } from '../decision-inputs';
-import { readApiError } from './error';
-import { trimTrailingSlash, V1_ROUTES } from './paths';
-import { buildV1ConsentRecordBody } from './records-body';
+} from '../../consent-kernel.model';
+import { validateOptOutRecord } from '../../consent-record/consent-record-validation.model';
+import { buildDecisionAssertion } from '../decision-inputs.model';
+import type { RememberedDecisionInputs } from '../decision-inputs.model';
+import { readApiError } from './inth-api-error';
+import {
+	readOptOutFailure,
+	readSaveFailure,
+} from './inth-api-save-rejected-error';
+import {
+	buildV1ConsentOptOutBody,
+	buildV1ConsentOptOutLiftBody,
+} from './v1-opt-outs-body.model';
+import { buildV1ConsentRecordBody } from './v1-records-body.model';
 import {
 	isUuidV7,
 	readJson,
@@ -27,8 +39,8 @@ import {
 	resolveV1Fetch,
 	subjectLinkPath,
 	V1_JSON_HEADERS,
-} from './routes';
-import { readSaveFailure } from './save-rejected';
+} from './v1-request.api';
+import { trimTrailingSlash, V1_ROUTES } from './v1-routes';
 
 /** Options for {@link createV1RecordTransport}. */
 export interface V1RecordTransportOptions {
@@ -59,6 +71,20 @@ export interface V1SaveResult extends SaveResult {
 	link?: V1ConsentRecordLink;
 }
 
+/** Result of `POST /v1/consent/opt-outs`. */
+export interface V1OptOutResult extends OptOutTransportResult {
+	/** ID of the event that recorded the opt-out, absent on `404`. */
+	recordId?: string;
+	/** Present when the request sent an `externalId`. */
+	link?: V1ConsentRecordLink;
+}
+
+/** Result of `POST /v1/consent/opt-outs/lift`. */
+export interface V1LiftOptOutResult extends LiftOptOutTransportResult {
+	/** ID of the event that recorded the lift, absent on `404`. */
+	recordId?: string;
+}
+
 /** Where saves find the policy decision they assert. */
 export interface V1DecisionSource {
 	/** Refuse a save until an init resolved a decision. */
@@ -72,11 +98,47 @@ export interface V1DecisionSource {
 /** The record methods of a `/v1` transport. */
 export interface V1RecordTransport extends KernelTransport {
 	save: (payload: SavePayload) => Promise<V1SaveResult>;
+	optOut: (payload: OptOutPayload) => Promise<V1OptOutResult>;
+	liftOptOut: (payload: LiftOptOutPayload) => Promise<V1LiftOptOutResult>;
 	identify: (
 		user: KernelUser,
 		subjectId: string | null
-	) => Promise<{ subjectId: string } | undefined>;
+	) => Promise<{ subjectId: string; optOut?: OptOutRecord } | undefined>;
 }
+
+/**
+ * Per-request UTF-8 byte ceiling for `fetch`'s `keepalive` flag.
+ *
+ * Browsers cap all in-flight keepalive requests for a page at 64 KiB total
+ * and reject requests that exceed the cap with a `TypeError`. Using 32 KiB
+ * per request (half the browser limit) leaves headroom for a save and an
+ * opt-out or lift request to leave together. Bodies above this ceiling send
+ * without `keepalive`, and any aggregate rejection stays queued for replay.
+ */
+const MAX_KEEPALIVE_BODY_BYTES = 32 * 1024;
+
+let textEncoder: TextEncoder | undefined;
+
+const utf8ByteLength = function utf8ByteLength(value: string): number {
+	if (typeof TextEncoder === 'function') {
+		textEncoder ??= new TextEncoder();
+		return textEncoder.encode(value).byteLength;
+	}
+	return value.length * 3;
+};
+
+const readOptOut = function readOptOut(
+	value: unknown
+): OptOutRecord | undefined {
+	if (value === undefined || value === null) {
+		return undefined;
+	}
+	const validated = validateOptOutRecord(value);
+	// A backend answer names the applicable rights, never an empty list.
+	return validated.ok && validated.record.rights.length > 0
+		? validated.record
+		: undefined;
+};
 
 const readLink = function readLink(
 	value: unknown
@@ -109,7 +171,12 @@ const toSaveResult = function toSaveResult(
 ): (V1SaveResult & { subjectId: string }) | undefined {
 	const body =
 		typeof data === 'object' && data !== null
-			? (data as { link?: unknown; recordId?: unknown; subjectId?: unknown })
+			? (data as {
+					link?: unknown;
+					optOut?: unknown;
+					recordId?: unknown;
+					subjectId?: unknown;
+				})
 			: {};
 	if (
 		typeof body.subjectId !== 'string' ||
@@ -128,6 +195,83 @@ const toSaveResult = function toSaveResult(
 	const link = readLink(body.link);
 	if (link) {
 		result.link = link;
+	}
+	const optOut = readOptOut(body.optOut);
+	if (optOut) {
+		result.optOut = optOut;
+	}
+	return result;
+};
+
+const toOptOutResult = function toOptOutResult(
+	data: unknown
+): (V1OptOutResult & { recordId: string; subjectId: string }) | undefined {
+	const body =
+		typeof data === 'object' && data !== null
+			? (data as {
+					link?: unknown;
+					optOut?: unknown;
+					recordId?: unknown;
+					subjectId?: unknown;
+				})
+			: {};
+	if (
+		typeof body.subjectId !== 'string' ||
+		!isUuidV7(body.subjectId) ||
+		typeof body.recordId !== 'string' ||
+		!V1_UUID_PATTERN.test(body.recordId.toLowerCase())
+	) {
+		return undefined;
+	}
+	const result: V1OptOutResult & { recordId: string; subjectId: string } = {
+		ok: true,
+		recordId: body.recordId,
+		subjectId: body.subjectId,
+	};
+	const link = readLink(body.link);
+	if (link) {
+		result.link = link;
+	}
+	const optOut = readOptOut(body.optOut);
+	if (optOut) {
+		result.optOut = optOut;
+	}
+	return result;
+};
+
+const toLiftOptOutResult = function toLiftOptOutResult(
+	data: unknown
+): (V1LiftOptOutResult & { recordId: string; subjectId: string }) | undefined {
+	const body =
+		typeof data === 'object' && data !== null
+			? (data as {
+					optOut?: unknown;
+					recordId?: unknown;
+					subjectId?: unknown;
+				})
+			: {};
+	// A lift is recorded even when it lifts nothing, so an answer without a
+	// record ID is not the backend's.
+	if (
+		typeof body.subjectId !== 'string' ||
+		!isUuidV7(body.subjectId) ||
+		typeof body.recordId !== 'string' ||
+		!V1_UUID_PATTERN.test(body.recordId.toLowerCase())
+	) {
+		return undefined;
+	}
+	const result: V1LiftOptOutResult & { recordId: string; subjectId: string } = {
+		ok: true,
+		recordId: body.recordId,
+		subjectId: body.subjectId,
+	};
+	if (body.optOut === null) {
+		result.optOut = null;
+	} else {
+		const optOut = readOptOut(body.optOut);
+		if (optOut) {
+			result.optOut = optOut;
+		}
 	}
 	return result;
 };
@@ -155,13 +299,19 @@ export const createV1RecordTransport = function createV1RecordTransport(
 	const fetchImpl = resolveV1Fetch(options.fetch, 'createV1RecordTransport');
 	const property = resolveProperty(base, options.property);
 
-	const post = (url: string, body: unknown) =>
-		fetchImpl(url, {
-			body: JSON.stringify(body),
+	const post = (url: string, body: unknown, keepalive = false) => {
+		const serialized = JSON.stringify(body);
+		const init: RequestInit = {
+			body: serialized,
 			credentials: options.credentials,
 			headers: { ...V1_JSON_HEADERS },
 			method: 'POST',
-		});
+		};
+		if (keepalive && utf8ByteLength(serialized) <= MAX_KEEPALIVE_BODY_BYTES) {
+			init.keepalive = true;
+		}
+		return fetchImpl(url, init);
+	};
 
 	return {
 		async identify(user, subjectId) {
@@ -182,7 +332,7 @@ export const createV1RecordTransport = function createV1RecordTransport(
 				);
 			}
 			const answer = (await readJson(response)) as
-				| { subjectId?: unknown }
+				| { optOut?: unknown; subjectId?: unknown }
 				| undefined;
 			const canonical = answer?.subjectId;
 			if (typeof canonical !== 'string' || !isUuidV7(canonical)) {
@@ -190,7 +340,60 @@ export const createV1RecordTransport = function createV1RecordTransport(
 					`Inth transport: ${V1_ROUTES.subjectLink} answered ${response.status} without a canonical subject ID`
 				);
 			}
-			return { subjectId: canonical };
+			const optOut = readOptOut(answer?.optOut);
+			return optOut
+				? { optOut, subjectId: canonical }
+				: { subjectId: canonical };
+		},
+
+		async liftOptOut(payload): Promise<V1LiftOptOutResult> {
+			const response = await post(
+				`${base}${V1_ROUTES.optOutLift}`,
+				buildV1ConsentOptOutLiftBody(payload, property),
+				true
+			);
+			if (!response.ok) {
+				const failure = await readOptOutFailure(
+					`Inth transport: ${V1_ROUTES.optOutLift}`,
+					response
+				);
+				if (failure === null) {
+					return { ok: false, unsupported: true };
+				}
+				throw failure;
+			}
+			const result = toLiftOptOutResult(await readJson(response));
+			if (!result) {
+				throw new Error(
+					`Inth transport: ${V1_ROUTES.optOutLift} answered ${response.status} without a subject ID and record ID`
+				);
+			}
+			return result;
+		},
+
+		async optOut(payload): Promise<V1OptOutResult> {
+			const response = await post(
+				`${base}${V1_ROUTES.optOuts}`,
+				buildV1ConsentOptOutBody(payload, property),
+				true
+			);
+			if (!response.ok) {
+				const failure = await readOptOutFailure(
+					`Inth transport: ${V1_ROUTES.optOuts}`,
+					response
+				);
+				if (failure === null) {
+					return { ok: false, unsupported: true };
+				}
+				throw failure;
+			}
+			const result = toOptOutResult(await readJson(response));
+			if (!result) {
+				throw new Error(
+					`Inth transport: ${V1_ROUTES.optOuts} answered ${response.status} without a subject ID and record ID`
+				);
+			}
+			return result;
 		},
 
 		async save(payload): Promise<V1SaveResult> {
@@ -222,7 +425,8 @@ export const createV1RecordTransport = function createV1RecordTransport(
 				{
 					...buildV1ConsentRecordBody(payload, property),
 					...buildDecisionAssertion(payload, decision?.inputs()),
-				}
+				},
+				true
 			);
 			if (!response.ok) {
 				throw await readSaveFailure(

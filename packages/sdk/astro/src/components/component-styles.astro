@@ -5,8 +5,13 @@ import {
 	INLINE_IAB_STYLES_ID,
 	INLINE_STYLES_CSS,
 	INLINE_STYLES_ID,
+	INLINE_PARTS_STYLES_CSS,
+	INLINE_PARTS_STYLES_ID,
 	markStylesEmitted,
+	promptContainerType,
+	promptFirstPaintSheets,
 } from '@inth/astro/server';
+import type { PromptContainerType } from '@inth/astro/server';
 
 interface Props {
 	/** The outer document's nonce when rendered through a server island. */
@@ -16,6 +21,11 @@ interface Props {
 	 * rendered with `force` or a cached page that renders it later.
 	 */
 	force?: boolean;
+	/**
+	 * The prompt's container, when the prompt resolved it: a contract-2
+	 * prompt lays out from its envelope, not the snapshot's policy.
+	 */
+	container?: PromptContainerType;
 }
 
 const { inth } = Astro.locals;
@@ -35,10 +45,22 @@ const emit =
 	needed &&
 	markStylesEmitted(Astro.locals);
 const nonce = Astro.props.nonce ?? inth?.nonce;
+// A page that knows its policy carries the prompt's shell and the one
+// container it shows (Card, Banner or Drawer), as React's banner does. One
+// that does not yet, which the browser renders the prompt into later,
+// carries `first-paint`, which holds every container.
+const container = emit
+	? (Astro.props.container ??
+		(inth?.hasPolicy ? promptContainerType(inth.snapshot, inth.options) : null))
+	: null;
+const containerSheets = container ? promptFirstPaintSheets(container) : [];
+// The IAB banner renders the shared parts (branding, actions, legal links)
+// beside its own rules, which `first-paint` already carries.
+const iab = emit && isIABConfigured(inth?.options.iab);
 ---
 
 {
-	emit && (
+	emit && !container && (
 		<style
 			is:inline
 			data-inth-styles={INLINE_STYLES_ID}
@@ -49,7 +71,29 @@ const nonce = Astro.props.nonce ?? inth?.nonce;
 }
 
 {
-	emit && isIABConfigured(inth?.options.iab) && (
+	containerSheets.map((sheet) => (
+		<style
+			is:inline
+			data-inth-styles={sheet.id}
+			nonce={nonce}
+			set:html={sheet.css}
+		/>
+	))
+}
+
+{
+	iab && container && (
+		<style
+			is:inline
+			data-inth-styles={INLINE_PARTS_STYLES_ID}
+			nonce={nonce}
+			set:html={INLINE_PARTS_STYLES_CSS}
+		/>
+	)
+}
+
+{
+	iab && (
 		<style
 			is:inline
 			data-inth-styles={INLINE_IAB_STYLES_ID}

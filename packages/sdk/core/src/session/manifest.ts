@@ -34,7 +34,7 @@ import type {
 	V2Resolution,
 } from '@inth/sdk-schema/v2';
 
-import { trimTrailingSlash, V1_ROUTES } from '../transports/v1/paths';
+import { trimTrailingSlash, V1_ROUTES } from '../transports/v1/v1-routes';
 import type { FetchLike, V2Transport, V2View } from './transport';
 import { createV2Transport, TEST_CONTEXT_HEADER } from './transport';
 import { V2RequestError } from './v2-request-error';

@@ -73,11 +73,11 @@ import {
 
 import { warnInDevelopment } from '../libs/is-production';
 import { STORAGE_KEY_V2 } from '../libs/storage-keys';
-import type { StoredConsentEnvelope } from '../modules/persistence/record-codec';
+import type { StoredConsentEnvelope } from '../modules/persistence/record-codec.model';
 import {
 	encodeStoredConsentEnvelopeCompact,
 	encodeStoredConsentEnvelopeJson,
-} from '../modules/persistence/writer/encode';
+} from '../modules/persistence/writer/record-encode.model';
 import { version as sdkVersion } from '../version';
 import type { ClientPolicy, PolicyView } from './client-policy.model';
 import { SUPPORTED_SEMANTICS, toPolicyView } from './client-policy.model';

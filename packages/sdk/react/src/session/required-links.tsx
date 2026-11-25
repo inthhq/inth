@@ -1,6 +1,6 @@
 'use client';
 
-import styles from '@inth/sdk/ui/styles/components/consent-banner';
+import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import {
 	BANNER_OPEN_ATTRIBUTE,
 	SESSION_CLASSES,
@@ -42,7 +42,7 @@ const SessionLink = ({
 		[bindRef, carrierRef, control.id, carrier]
 	);
 	const shared = {
-		className: noStyle ? undefined : styles.rightLink,
+		className: noStyle ? undefined : surfaceStyles.rightLink,
 		'data-inth-carrier': carrier,
 		'data-inth-control': control.id,
 		'data-testid': `consent-control-${control.id}`,
@@ -128,11 +128,7 @@ export const ConsentRequiredLinks = ({
 			{...{
 				[BANNER_OPEN_ATTRIBUTE]: surface.banner === null ? undefined : '',
 			}}
-			className={
-				noStyle
-					? undefined
-					: `${SESSION_CLASSES.persistentLinks} ${styles.rights}`
-			}
+			className={noStyle ? undefined : SESSION_CLASSES.persistentLinks}
 			data-testid="consent-persistent-links"
 			dir={text.dir}
 			lang={text.language}

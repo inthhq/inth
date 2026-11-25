@@ -9,11 +9,11 @@
  * reader.
  */
 
+import type { ConsentSnapshot } from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
 import { CONTRACT_TWO_BUILD } from '../libs/contract-two-build';
 import type { HasCondition } from '../libs/has';
 import { contractOneHas } from '../modules/contract-one-has';
-import type { ConsentSnapshot } from '../types';
 import { contractTwoHas } from './contract-two-gates';
 
 export type { ContractTwoHas } from './contract-two-gates';

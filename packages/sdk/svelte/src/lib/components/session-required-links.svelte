@@ -10,7 +10,7 @@
 	@internal
 -->
 <script lang="ts">
-	import styles from '@inth/sdk/ui/styles/components/consent-banner';
+	import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 	import {
 		BANNER_OPEN_ATTRIBUTE,
 		SESSION_CLASSES,
@@ -23,7 +23,8 @@
 	import { untrack } from 'svelte';
 
 	import { portal } from '../actions/portal';
-	import { getConsentContext, getThemeContext } from '../context.svelte';
+	import { getConsentContext } from '../get-consent-context.svelte';
+	import { getThemeContext } from '../get-theme-context';
 	import { sessionControl, sessionSurface } from '../session-binding';
 	import type { SessionStore } from '../session-binding';
 	import { controlLabel, optOutIcon } from './session-links.svelte';
@@ -59,6 +60,7 @@
 	});
 
 	const noStyle = $derived(theme.noStyle ?? false);
+	const linkClass = $derived(noStyle ? undefined : surfaceStyles.rightLink);
 	const state = $derived(surface.state);
 	const persistent = $derived(state.persistent);
 	const styleMarkup = $derived(
@@ -78,7 +80,7 @@
 	{#if href === undefined}
 		<button
 			type="button"
-			class={noStyle ? undefined : styles.rightLink}
+			class={linkClass}
 			data-inth-carrier={carrier}
 			data-inth-control={control.id}
 			data-testid={`consent-control-${control.id}`}
@@ -90,7 +92,7 @@
 	{:else}
 		<a
 			{href}
-			class={noStyle ? undefined : styles.rightLink}
+			class={linkClass}
 			data-inth-carrier={carrier}
 			data-inth-control={control.id}
 			data-testid={`consent-control-${control.id}`}
@@ -107,9 +109,7 @@
 	<nav
 		use:portal
 		aria-label={persistent.label}
-		class={noStyle
-			? undefined
-			: `${SESSION_CLASSES.persistentLinks} ${styles.rights}`}
+		class={noStyle ? undefined : SESSION_CLASSES.persistentLinks}
 		data-testid="consent-persistent-links"
 		dir={state.text.dir}
 		lang={state.text.language}
@@ -123,7 +123,7 @@
 		{#each persistent.rights as right (right.id)}
 			<span>
 				{@render sessionLink(right, undefined, undefined, () =>
-					surface.actions('widget').pressRight(right.id, surface.host)
+					surface.actions('persistent').pressRight(right.id, surface.host)
 				)}{#if (right.exercised?.length ?? 0) > 0}<output
 						data-testid={`consent-control-status-${right.id}`}
 						>{' '}{state.exercisedText}</output
@@ -136,7 +136,7 @@
 				nac,
 				'noticeAtCollection',
 				state.noticeHref,
-				() => void surface.actions('widget').press(nac.id)
+				() => void surface.actions('persistent').press(nac.id)
 			)}
 		{/if}
 		{#if persistent.signalStatus}

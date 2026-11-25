@@ -8,8 +8,11 @@
  * reset leaves nothing behind there. Nothing is recorded before Save.
  */
 
-import type { PressResult } from '../protocol/commit';
-import type { Envelope, EnvelopeControl } from '../protocol/snapshot';
+import type { PressResult } from '../protocol/commit-payload.model';
+import type {
+	Envelope,
+	EnvelopeControl,
+} from '../protocol/consent-snapshot.model';
 import type {
 	ConsentSession,
 	PressOptions,

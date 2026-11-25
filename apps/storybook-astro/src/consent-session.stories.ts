@@ -1,5 +1,6 @@
 import { createMockV2Transport } from '@inth/conformance/fixtures/v2-envelopes';
 import type { V2Place } from '@inth/conformance/fixtures/v2-envelopes';
+import { sessionCustomizeOpen } from '@inth/conformance/play/consent-session';
 import { createConsentSession } from '@inth/sdk-core/session';
 import type { Meta, StoryObj } from '@storybook/html-vite';
 
@@ -59,4 +60,11 @@ export const JointConsent: Story = {
 		renderAstroStory('consent-banner--session', {
 			session: sessionFor('joint'),
 		}),
+};
+
+/** DE with Customize pressed: the settings rows and footer open in place. */
+export const CustomizeOpen: Story = {
+	play: sessionCustomizeOpen,
+	render: () =>
+		renderAstroStory('consent-banner--session', { session: sessionFor('DE') }),
 };

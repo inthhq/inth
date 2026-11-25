@@ -1,6 +1,6 @@
 import type { AllConsentNames } from '../../consent/consent-types';
 import type { HasCondition } from '../../libs/has';
-import type { ScriptDeclaration } from '../../libs/script-loader/types';
+import type { ScriptDeclaration } from '../../libs/script-loader/script.model';
 
 /**
  * What a script gates on under contract 1 on a page that can run contract

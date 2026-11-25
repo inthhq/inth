@@ -4,7 +4,7 @@
  * (`../../libs/page-globals`), so a contract-1 page carries none of it.
  */
 import { warnInDevelopment } from '../../libs/is-production';
-import type { Script } from '../../libs/script-loader/types';
+import type { Script } from '../../libs/script-loader/script.model';
 import { loaderRuleOf } from '../catalogue-rule';
 import type { GateDeclaration } from '../gate-key';
 

@@ -14,7 +14,7 @@
  * surface has the pack's wording.
  */
 
-import type { ConsentCopy } from '../components/internal/copy';
+import type { ConsentCopy } from '../components/internal/consent-copy.model';
 import { signalHolds } from '../components/internal/session-rights';
 import {
 	buildSessionRows,
@@ -29,7 +29,7 @@ import type {
 	NativeSessionIntent,
 	NativeSessionIntentResult,
 	PressResult,
-} from '../protocol/commit';
+} from '../protocol/commit-payload.model';
 import type {
 	Envelope,
 	EnvelopeControl,
@@ -37,7 +37,7 @@ import type {
 	NativeSessionRight,
 	NativeSessionScreen,
 	NativeSessionSurface,
-} from '../protocol/snapshot';
+} from '../protocol/consent-snapshot.model';
 import { createSessionDraft } from './session-draft';
 import type { SessionDraft } from './session-draft';
 import {

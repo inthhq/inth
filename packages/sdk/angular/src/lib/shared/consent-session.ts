@@ -7,13 +7,17 @@ import {
 	inject,
 	Injectable,
 	InjectionToken,
+	PendingTasks,
 	provideEnvironmentInitializer,
 	RendererFactory2,
 	signal,
 	untracked,
 } from '@angular/core';
 import type { EnvironmentProviders, Provider, Signal } from '@angular/core';
-import type { PresentationAction } from '@inth/sdk/engine';
+import type {
+	ConsentLayoutOptions,
+	PresentationAction,
+} from '@inth/sdk/engine';
 import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
 import type {
 	ControllerSession,
@@ -37,11 +41,12 @@ import type {
 
 import { ConsentManager, LEGACY_SESSION_SAVE } from '../core/consent-manager';
 import {
-	BANNER_SHEETS,
 	ConsentStyles,
+	PARTS_SHEETS,
 	STYLE_ATTRIBUTE,
 	SURFACE_SCOPES,
 } from '../core/consent-styles';
+import type { SurfaceStyleSheet } from '../core/consent-styles';
 import { ConsentTheme } from '../core/consent-theme';
 import { createRequiredLinks } from './required-links';
 import { angularSurfaceAdapter, SESSION_BINDER } from './session-binding';
@@ -117,6 +122,25 @@ const NO_HOST: SurfaceHost = {
 	openSettings: () => undefined,
 };
 
+/** The layout options a host presentation sets, without the unset ones. */
+const layoutOptionsOf = function layoutOptionsOf(
+	options: ConsentLayoutOptions | undefined
+): ConsentLayoutOptions {
+	const picked: {
+		-readonly [K in keyof ConsentLayoutOptions]: ConsentLayoutOptions[K];
+	} = {};
+	if (options?.container !== undefined) {
+		picked.container = options.container;
+	}
+	if (options?.edgeStyle !== undefined) {
+		picked.edgeStyle = options.edgeStyle;
+	}
+	if (options?.blockUntilChoice !== undefined) {
+		picked.blockUntilChoice = options.blockUntilChoice;
+	}
+	return picked;
+};
+
 /**
  * Level 0 and 1 (impl/sdk.md §4.4): the live contract-2 session as
  * signals. The stock components render from it when
@@ -150,6 +174,10 @@ export class ConsentSession {
 		openSettings: () => this.#consent.setActiveUI('dialog'),
 	};
 	readonly #controls = new Map<string, Signal<SessionControl | undefined>>();
+	/** The stock banner's own `container`, `edgeStyle` and `blockUntilChoice`. */
+	readonly #bannerPresentation = signal<ConsentLayoutOptions | undefined>(
+		undefined
+	);
 	/** The state the page last rendered: what the person saw when they act. */
 	#shown: SurfaceState;
 
@@ -163,8 +191,16 @@ export class ConsentSession {
 	readonly surfaceText: Signal<SurfaceText>;
 
 	constructor() {
+		const hostPresentation = computed(
+			(): ConsentLayoutOptions => ({
+				...layoutOptionsOf(this.#consent.presentation()?.prompt),
+				...layoutOptionsOf(this.#bannerPresentation()),
+			}),
+			{ equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
+		);
 		const controller = createSurfaceController(this.session, {
 			adapter: angularSurfaceAdapter(),
+			presentation: untracked(hostPresentation),
 		});
 		this.#controller = controller;
 		const state = signal(controller.getState());
@@ -191,6 +227,12 @@ export class ConsentSession {
 				controller.closeSettings(NO_HOST);
 			}
 			settingsOpen = open;
+		});
+
+		// The host's Card, Banner or Drawer, as under contract 1 (§4.3): the
+		// provider's `presentation.prompt`, then the stock banner's inputs.
+		effect(() => {
+			controller.setPresentation(hostPresentation());
 		});
 
 		const links = this.#drawRequiredLinks();
@@ -257,13 +299,66 @@ export class ConsentSession {
 	act(
 		action: PresentationAction,
 		layer: 'first' | 'settings',
-		source?: SurfaceSource
+		source?: SurfaceSource,
+		host: SurfaceHost = this.#host
 	): void {
 		this.#actions(layer === 'first' ? 'banner' : 'dialog', source).act(
 			action,
-			this.#host
+			host
 		);
 	}
+
+	/**
+	 * The stock banner's own presentation inputs, over the provider's
+	 * `presentation.prompt`; `undefined` when the banner leaves.
+	 *
+	 * @internal
+	 */
+	setBannerPresentation(presentation: ConsentLayoutOptions | undefined): void {
+		this.#bannerPresentation.set(presentation);
+	}
+
+	/**
+	 * Choices opened in place on the banner: loads the wording formatter,
+	 * as settings opening does (§2.5).
+	 *
+	 * @internal
+	 */
+	settingsOpened(): void {
+		this.#controller.settingsOpened();
+	}
+
+	/**
+	 * Choices folded on the banner without Save: drops the draft, nothing
+	 * is recorded (§3.4).
+	 *
+	 * @internal
+	 */
+	dropDraft(): void {
+		this.#controller.closeSettings(NO_HOST);
+	}
+
+	/**
+	 * Under an opt-out right placed as a persistent link: the controls
+	 * "Your Privacy Choices" stands for, from the envelope.
+	 *
+	 * @internal
+	 */
+	readonly rightControls = computed(() => {
+		const state = this.state();
+		const seen = new Set<string>();
+		const controls: SurfaceControl[] = [];
+		for (const control of [
+			...state.persistent.rights,
+			...state.rightEntries.map((entry) => entry.control),
+		]) {
+			if (!seen.has(control.id)) {
+				seen.add(control.id);
+				controls.push(control);
+			}
+		}
+		return controls;
+	});
 
 	/**
 	 * Presses a control through the rendered state's set for `source`: the
@@ -287,13 +382,35 @@ export class ConsentSession {
 	pressRight(
 		control: string,
 		layer: 'first' | 'settings',
-		right?: string
+		right?: string,
+		host: SurfaceHost = this.#host
 	): void {
 		this.#actions(layer === 'first' ? 'banner' : 'dialog').pressRight(
 			control,
-			this.#host,
+			host,
 			right
 		);
+	}
+
+	/**
+	 * A one-click opt-out link under contract 2: presses each right link the
+	 * envelope places on every page that is not exercised yet, as the
+	 * required links do (source `widget`). The session's restrictions are
+	 * the record; nothing reads `snapshot.optOut`.
+	 *
+	 * @internal
+	 */
+	optOut(): void {
+		const { persistent } = this.#shown;
+		const rights =
+			persistent.rights.length > 0
+				? persistent.rights
+				: untracked(this.rightControls);
+		for (const control of rights) {
+			if ((control.exercised?.length ?? 0) === 0) {
+				persistent.actions.pressRight(control.id, this.#host);
+			}
+		}
 	}
 
 	/** "Allow again": a two-step right asks for confirmation first. @internal */
@@ -321,9 +438,17 @@ export class ConsentSession {
 		this.#actions('banner').continue();
 	}
 
-	/** A switch row: objection and step switches press at once, others stage. @internal */
-	toggle(control: string, value: boolean): void {
-		this.#shown.actions.toggle(control, value);
+	/**
+	 * A switch row: objection and step switches press at once, others stage
+	 * in settings' draft, recorded under `source` when given (the banner's
+	 * choices in place record as `banner`). @internal
+	 */
+	toggle(control: string, value: boolean, source?: SurfaceSource): void {
+		const { actions } = this.#shown;
+		(source === undefined || source === actions.source
+			? actions
+			: actions.as(source)
+		).toggle(control, value);
 	}
 
 	/** Escape or Cancel on settings: closes them and drops the draft. @internal */
@@ -360,8 +485,8 @@ export class ConsentSession {
 	 *
 	 * @internal
 	 */
-	replayEarlyTaps(): () => void {
-		return replayEarlyTaps(this.#controller, this.#host);
+	replayEarlyTaps(host: SurfaceHost = this.#host): () => void {
+		return replayEarlyTaps(this.#controller, host);
 	}
 
 	/**
@@ -466,11 +591,38 @@ export class ConsentSession {
 			pressRight: (control) =>
 				this.#shown.persistent.actions.pressRight(control, this.#host),
 		});
+		// The links take the surface's right-link look, as React's do. Its
+		// class and rules load on demand, so a contract-1 page never reaches
+		// them; the server render waits for them, so its HTML carries both.
+		const look = signal<{
+			linkClass: string | undefined;
+			sheet: SurfaceStyleSheet;
+		} | null>(null);
+		void inject(PendingTasks).run(async () => {
+			try {
+				const [classes, sheet] = await Promise.all([
+					import('@inth/sdk/ui/styles/components/consent-surface'),
+					import('@inth/sdk/ui/styles/sheets/surface-deferred'),
+				]);
+				look.set({ linkClass: classes.default.rightLink, sheet });
+			} catch {
+				// Unstyled links beat none; the next page load fetches it again.
+			}
+		});
 		const order = afterEveryRender(() => links.keepInOrder());
 		const draw = effect(() => {
 			const noStyle = theme.noStyle();
-			styles.ensure(BANNER_SHEETS, noStyle, SURFACE_SCOPES.banner);
-			links.update(this.state(), noStyle);
+			const loaded = look();
+			styles.ensure(
+				loaded ? [...PARTS_SHEETS, loaded.sheet] : PARTS_SHEETS,
+				noStyle,
+				SURFACE_SCOPES.banner
+			);
+			links.update(
+				this.state(),
+				noStyle,
+				noStyle ? undefined : loaded?.linkClass
+			);
 		});
 		return () => {
 			order.destroy();

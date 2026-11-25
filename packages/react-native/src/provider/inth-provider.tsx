@@ -19,11 +19,11 @@ import type { ReactNode } from 'react';
 import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
-import { selectConsentCopy } from '../components/internal/copy';
-import { isSnapshotReady } from '../lib/selectors';
-import { getConsentClient } from '../native/client';
-import type { ConsentClient } from '../native/client';
-import { getNativeInth, getNativeInthEvents } from '../native/module';
+import { selectConsentCopy } from '../components/internal/consent-copy.model';
+import { isSnapshotReady } from '../lib/consent-selectors.model';
+import { getConsentClient } from '../native/create-consent-client';
+import type { ConsentClient } from '../native/create-consent-client';
+import { getNativeInth, getNativeInthEvents } from '../native/get-native-inth';
 import {
 	onConsentPresenterOutcome,
 	presentPreferences,
@@ -34,19 +34,6 @@ import { connectNativeScreens } from '../session/native-screens';
 import type { NativeScreensModule } from '../session/native-screens';
 import { sessionStore } from '../session/session-store';
 import type { ConsentSession } from '../session/types';
-import {
-	assertPrivacyPolicyUrl,
-	configureAutoPresent,
-	linksNativeUI,
-	recordConsentPresenter,
-} from './auto-present';
-import { ConsentClientContext } from './consent-context';
-import { ConsentSessionContext, startSession } from './consent-session-context';
-import {
-	ConsentSafeAreaContext,
-	useConsentSafeAreaInsets,
-} from './safe-area-context';
-import type { ConsentSafeAreaInsets } from './safe-area-context';
 import {
 	cancelSequence,
 	checkTrackingAtLaunch,
@@ -59,11 +46,24 @@ import {
 	setTrackingInformationHandled,
 	setTrackingReprompt,
 	syncBeforeConsentPrompt,
-} from './tracking-sequence';
+} from '../tracking/request-sequenced-tracking';
 import type {
 	ConsentTrackingReprompt,
 	ConsentTrackingRequest,
-} from './tracking-sequence';
+} from '../tracking/tracking-sequence.model';
+import {
+	assertPrivacyPolicyUrl,
+	configureAutoPresent,
+	linksNativeUI,
+	recordConsentPresenter,
+} from './configure-auto-present';
+import { ConsentClientContext } from './consent-client-context';
+import {
+	ConsentSafeAreaContext,
+	useConsentSafeAreaInsets,
+} from './consent-safe-area-context';
+import type { ConsentSafeAreaInsets } from './consent-safe-area-context';
+import { ConsentSessionContext, startSession } from './consent-session-context';
 
 /**
  * Whether the provider presents the native consent prompt by itself.

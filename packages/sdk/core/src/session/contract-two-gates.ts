@@ -5,7 +5,7 @@
  * readers are registered in `../libs/page-globals`.
  */
 
-import type { ConsentSnapshot } from '../types';
+import type { ConsentSnapshot } from '../consent-kernel.model';
 import type { GateSource, HasTarget, LegacyCondition } from './has';
 
 /** How contract-2 gates answer `has`. */

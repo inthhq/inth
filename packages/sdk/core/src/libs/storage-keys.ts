@@ -18,6 +18,9 @@ export const C15T_STORAGE_KEY = 'c15t';
 /** Failed v3 consent saves waiting for a backend replay. */
 export const PENDING_SAVES_STORAGE_KEY = 'inth-pending-consent-saves:v1';
 
+/** Queued durable opt-out acts (record and lift) waiting for a backend replay. */
+export const PENDING_OPT_OUTS_STORAGE_KEY = 'inth-pending-opt-outs:v1';
+
 /**
  * c15t's {@link PENDING_SAVES_STORAGE_KEY}. The browser outbox store moves
  * what it holds into that key and replays it against this page's backend,
@@ -66,6 +69,12 @@ export const JOURNEY_STORAGE_KEY = 'inth-journey-v1';
 export const C15T_JOURNEY_STORAGE_KEY = 'c15t-journey-v1';
 
 /**
+ * One-shot `sessionStorage` marker set before a revocation reload caused by
+ * an opt-out so the next document opens the opt-out confirmation view once.
+ */
+export const OPT_OUT_CONFIRMATION_STORAGE_KEY = 'inth-opt-out-confirmation-v1';
+
+/**
  * The keys one consent storage key derives. Notice dismissals, vendor
  * denials and the clear epoch get their own keys derived from the consent
  * key so a custom `storageKey` moves them all together.
@@ -77,6 +86,14 @@ export interface StorageKeyFamily {
 	noticeSubject: string;
 	/** localStorage marker for dropped notice cookie writes. */
 	noticeCookieMiss: string;
+	/** Durable opt-out record (separate from the v3 consent envelope). */
+	optOut: string;
+	/**
+	 * The categories an opt-out withholds, bound to its time and method.
+	 * Kept out of the opt-out record because SDKs before it reject any
+	 * field they do not know and would drop the whole opt-out.
+	 */
+	optOutCategories: string;
 	vendors: string;
 	/** Time of the last clear. Survives the clear it records. */
 	epoch: string;
@@ -115,6 +132,8 @@ const familyOf = function familyOf(consent: string): StorageKeyFamily {
 		notice: `${consent}-notice`,
 		noticeCookieMiss: `${consent}-notice-cookie-miss`,
 		noticeSubject: `${consent}-notice-subject`,
+		optOut: `${consent}-opt-out`,
+		optOutCategories: `${consent}-opt-out-categories`,
 		privacy: `${consent}-privacy`,
 		vendors: `${consent}-vendors`,
 	};

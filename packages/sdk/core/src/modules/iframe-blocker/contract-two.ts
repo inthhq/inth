@@ -1,10 +1,10 @@
+import type { ConsentKernel } from '../../consent-kernel.model';
 /**
  * Contract 2: an iframe's tag gate decides (impl/sdk.md §3.9). Reached
  * through `session/has`, so a contract-1 page carries none
  * of it.
  */
 import type { TagSnapshot } from '../../libs/page-globals';
-import type { ConsentKernel } from '../../types';
 import { IFRAME_ALIASES } from '../tag-attributes';
 import {
 	readTagAttributes,
@@ -19,7 +19,7 @@ import {
 	PAUSED_ATTRIBUTE,
 	reconcileIframeSafely,
 	restoreSource,
-} from './reconcile';
+} from './reconcile-iframe';
 
 /** Whether an iframe carries no gate attribute or its gate is open. */
 export const frameOpen = function frameOpen(

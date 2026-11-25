@@ -9,7 +9,7 @@ import { inject, shallowRef } from 'vue';
 import type { Ref } from 'vue';
 
 import type { SessionParts } from './session-parts';
-import { symbolSessionSurface } from './utils/symbols';
+import { symbolSessionSurface } from './utils/consent-symbols.model';
 
 /** The contract-2 session members the stock components use. */
 export interface VueConsentSession extends ControllerSession {
@@ -35,7 +35,7 @@ export interface SessionSurface extends SurfaceState {
 	readonly session: VueConsentSession;
 	readonly controller: SurfaceController;
 	readonly parts: SessionParts;
-	/** Opens and closes the stock settings (`activeUI: 'manager'`). */
+	/** Opens and closes the stock settings (`activeUI: 'dialog'`). */
 	readonly host: SurfaceHost;
 	openSettings: () => void;
 }

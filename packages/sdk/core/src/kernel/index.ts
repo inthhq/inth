@@ -5,20 +5,21 @@
  * a frozen snapshot, a snapshot-listener set, and a typed event bus.
  * It is organised by concept:
  *
- * - `init-lifecycle.ts` — start, `init()` attempts, retry and fencing, the
+ * - `create-init-lifecycle.ts` — start, `init()` attempts, retry and fencing, the
  *                         `/v1/consent/init` fold, the deadline timer, and the one
  *                         visibility and one online listener.
- * - `choice.ts`         — `save()`, `dismissNotice()` and drafts; hands each
- *                         recorded action to the save outbox.
- * - `records.ts`        — the records boundary: validation, `hydrate()`,
+ * - `create-choice-recorder.ts`         — `save()`, `optOut()`, `optIn()`, `dismissNotice()`
+ *                         and drafts; hands each recorded action and opt-out
+ *                         act to the save outbox.
+ * - `kernel-records.model.ts`        — the records boundary: validation, `hydrate()`,
  *                         server-record merge, `identify()`, subject id.
- * - `save-outbox/`      — sending recorded choices, the replay queue and
- *                         its storage seam.
- * - `setters.ts`        — the remaining `kernel.set.*` inputs.
+ * - `save-outbox/`      — sending recorded choices and opt-out acts, the
+ *                         replay queues and their storage seam.
+ * - `build-setters.ts`        — the remaining `kernel.set.*` inputs.
  *
- * They all write through `runtime.ts`, the snapshot cell, which derives
- * through `patch.ts` and `snapshot.ts` and delivers through `dispatch.ts`
- * and `events.ts`.
+ * They all write through `create-runtime.ts`, the snapshot cell, which derives
+ * through `kernel-patch.model.ts` and `kernel-snapshot.model.ts` and delivers through `create-dispatcher.ts`
+ * and `create-event-bus.ts`.
  *
  * Invariants:
  * - `createConsentKernel()` has zero side effects. No window writes, no
@@ -29,7 +30,13 @@
  *   fields keep their reference when their value did not change.
  * - Only `commands.save()` records an explicit choice. Hydration,
  *   initialization, setters, elapsed time and privacy signals change
- *   permissions at most, never the choice.
+ *   permissions at most, never the choice. A durable opt-out record is
+ *   created by `commands.optOut()`, by a refusing `commands.save()` under
+ *   an opt-out rule, or automatically when a live kernel observes an active
+ *   GPC signal under a matched policy with a deny list, and is lifted by
+ *   `commands.optIn()` or a save that grants a denied category. Each local
+ *   opt-out act goes through the save outbox, and authoritative backend
+ *   opt-out answers replace the local record via `opt-out:synced`.
  * - Timers and browser listeners are installed by lifecycle commands
  *   (`init`, `hydrate`) and removed by `dispose()`.
  * - Subscribers and event listeners are notified synchronously, in commit
@@ -37,19 +44,30 @@
  *   hides the change from other listeners. A commit's follow-up event is
  *   delivered before any transition a listener starts in response.
  */
-import type { ConsentKernel, ConsentSnapshot, KernelConfig } from '../types';
-import { createChoiceRecorder } from './choice';
-import { createDispatcher } from './dispatch';
-import { createEventBus } from './events';
-import { createInitLifecycle } from './init-lifecycle';
-import type { InternalKernel } from './internals';
-import { createRecordsBoundary } from './records';
-import { createRuntime } from './runtime';
+import { OPT_OUT_RIGHTS } from '@inth/sdk-schema/types';
+import type { OptOutRight } from '@inth/sdk-schema/types';
+
+import type {
+	ConsentKernel,
+	ConsentSnapshot,
+	KernelConfig,
+	SaveUISource,
+} from '../consent-kernel.model';
+import { EMPTY_OPT_OUT_RECEIPT_DATA } from '../libs/opt-out-state.model';
+import type { OptOutReceiptData } from '../libs/opt-out-state.model';
+import { buildSetters } from './build-setters';
+import { createChoiceRecorder } from './create-choice-recorder';
+import { createDispatcher } from './create-dispatcher';
+import { createEventBus } from './create-event-bus';
+import { createInitLifecycle } from './create-init-lifecycle';
+import { createRuntime } from './create-runtime';
+import type { InternalKernel } from './kernel-internals.model';
+import { buildOptOutPayload } from './kernel-opt-out.model';
+import { createRecordsBoundary } from './kernel-records.model';
+import { buildDraft, buildInitialSnapshot } from './kernel-snapshot.model';
 import { createBrowserOutboxStore, createSaveOutbox } from './save-outbox';
 import type { SaveOutboxOptions } from './save-outbox';
-import type { SaveOutboxStore } from './save-outbox/store';
-import { buildSetters } from './setters';
-import { buildDraft, buildInitialSnapshot } from './snapshot';
+import type { SaveOutboxStore } from './save-outbox/save-outbox.store';
 
 /**
  * Seams a kernel is assembled with.
@@ -90,12 +108,90 @@ export const createKernel = function createKernel(
 	// rendered even when client boot mutations land before hydration completes.
 	const serverSnapshot = initialSnapshot;
 
+	const defaultOptOutRights = (): OptOutRight[] =>
+		// oxlint-disable-next-line no-use-before-define -- Checked only after assembly.
+		!transport?.optOut || outbox.areOptOutsUnsupported()
+			? [...OPT_OUT_RIGHTS]
+			: [];
+
+	const initialOptOutGpcReported =
+		initialSnapshot.optOut !== null &&
+		config.initialRecords?.optOutGpcReported === true;
+
+	const initialOptOutReceiptData: Readonly<OptOutReceiptData> =
+		initialSnapshot.optOut === null
+			? EMPTY_OPT_OUT_RECEIPT_DATA
+			: Object.freeze({
+					localAct: config.initialRecords?.optOutLocalAct ?? null,
+					reference: config.initialRecords?.optOutReference ?? null,
+					rightsConfirmed:
+						config.initialRecords?.optOutRightsConfirmed === true,
+				});
+	const serverOptOutReceiptData = initialOptOutReceiptData;
+
+	const sendGpcOptOut = function sendGpcOptOut(
+		snapshot: ConsentSnapshot,
+		actionAt: number,
+		uiSource?: SaveUISource,
+		idempotencyKey?: string
+	): void {
+		// oxlint-disable-next-line no-use-before-define -- Checked only after assembly.
+		if (!transport?.optOut || outbox.areOptOutsUnsupported()) {
+			return;
+		}
+		// oxlint-disable-next-line no-use-before-define -- Called only after assembly.
+		records.noteRecordedSubject(snapshot.subject?.subjectId);
+		// oxlint-disable-next-line no-use-before-define -- Called only after assembly.
+		const actVersion = runtime.getOptOutActVersion();
+		// oxlint-disable-next-line no-use-before-define -- Called only after assembly.
+		const generation = runtime.getGeneration();
+		// oxlint-disable-next-line no-use-before-define -- Called only after assembly.
+		const gpcReportEpoch = runtime.getOptOutGpcReportEpoch();
+		// oxlint-disable-next-line no-use-before-define -- Called only after assembly.
+		void outbox.sendOptOut(
+			buildOptOutPayload(
+				snapshot,
+				{ method: 'gpc' },
+				actionAt,
+				uiSource,
+				idempotencyKey
+			),
+			{
+				actVersion,
+				generation,
+				onGpcReported: () => {
+					// oxlint-disable-next-line no-use-before-define -- Called only after assembly.
+					const current = runtime.getSnapshot();
+					if (
+						// oxlint-disable-next-line no-use-before-define -- Called only after assembly.
+						runtime.getOptOutActVersion() === actVersion &&
+						// oxlint-disable-next-line no-use-before-define -- Called only after assembly.
+						runtime.getGeneration() === generation &&
+						// oxlint-disable-next-line no-use-before-define -- Called only after assembly.
+						runtime.getOptOutGpcReportEpoch() === gpcReportEpoch &&
+						current.optOut !== null &&
+						current.privacySignals.gpc.active
+					) {
+						// oxlint-disable-next-line no-use-before-define -- Called only after assembly.
+						runtime.setOptOutGpcReported(true);
+					}
+				},
+			}
+		);
+	};
+
 	const runtime = createRuntime({
+		defaultOptOutRights,
 		dispatcher,
 		emit: eventBus.emit,
+		initialOptOutGpcReported,
+		initialOptOutReceiptData,
 		initialSnapshot,
 		// oxlint-disable-next-line no-use-before-define -- Commits run only after assembly.
 		onDeadlineChange: () => lifecycle.armDeadline(),
+		onGpcSignalReportDue: (snapshot, actionAt) => {
+			sendGpcOptOut(snapshot, actionAt);
+		},
 	});
 	const outbox = createSaveOutbox({
 		// Tests pass `() => import('./save-outbox/queue')` or a fake of it.
@@ -141,12 +237,26 @@ export const createKernel = function createKernel(
 	};
 	eventBus.on('choice:recorded', noteRecorded);
 	eventBus.on('vendors:recorded', noteRecorded);
+	eventBus.on('opt-out:recorded', (event) => {
+		if (transport?.optOut) {
+			noteRecorded(event);
+		}
+		if (event.optOut.method === 'gpc') {
+			sendGpcOptOut(
+				event.snapshot,
+				event.actionAt,
+				event.uiSource,
+				runtime.getOptOutReceiptData().reference ?? undefined
+			);
+		}
+	});
 	eventBus.on('notice:dismissed', (event) => {
 		if (saving) {
 			noteRecorded(event);
 		}
 	});
 	const choice = createChoiceRecorder({
+		defaultOptOutRights,
 		initialDraft: buildDraft(config.initialDraft),
 		outbox,
 		runtime,
@@ -154,10 +264,13 @@ export const createKernel = function createKernel(
 
 	return {
 		adoptInit: lifecycle.adopt,
+		clearIdentity: records.clearIdentity,
 		commands: {
 			dismissNotice: choice.dismissNotice,
 			identify: records.identify,
 			init: lifecycle.init,
+			optIn: choice.optIn,
+			optOut: choice.optOut,
 			save: choice.save,
 		},
 		dispose: lifecycle.dispose,
@@ -165,14 +278,22 @@ export const createKernel = function createKernel(
 			emit: eventBus.emit,
 			on: eventBus.on,
 		},
+		getOptOutReceiptData: runtime.getOptOutReceiptData,
+		getOptOutRequestsInFlight: outbox.getOptOutRequestsInFlight,
 		getProvisionalSubject: records.getProvisionalSubject,
 		getRecordsGeneration: runtime.getGeneration,
+		getSavesHold: outbox.getHold,
+		getServerOptOutReceiptData: () => serverOptOutReceiptData,
 		getServerSnapshot: () => serverSnapshot,
 		getSnapshot: runtime.getSnapshot,
 		holdSaves: outbox.hold,
 		hydrate: records.hydrate,
+		isOptOutGpcReported: runtime.isOptOutGpcReported,
 		markLive: runtime.markLive,
 		markProvisionalSubject: records.markProvisionalSubject,
+		onOptOutGpcReportedChange: runtime.onOptOutGpcReportedChange,
+		onOptOutReceiptDataChange: runtime.onOptOutReceiptDataChange,
+		onOptOutRequestsChange: outbox.onOptOutRequestsChange,
 		refresh: lifecycle.refresh,
 		replaySaves: lifecycle.replaySaves,
 		set: {

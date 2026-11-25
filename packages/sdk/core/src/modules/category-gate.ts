@@ -9,13 +9,13 @@
  * @packageDocumentation
  */
 
+import type { ConsentSnapshot } from '../consent-kernel.model';
 import { evaluateConsentRecord } from '../consent-record/evaluate';
 import type { AllConsentNames } from '../consent/consent-types';
 import { CONTRACT_TWO_BUILD } from '../libs/contract-two-build';
 import { has } from '../libs/has';
 import type { HasCondition } from '../libs/has';
 import { vendorAxisActive } from '../libs/vendors';
-import type { ConsentSnapshot } from '../types';
 import { isVendorDenied } from './vendor-denial';
 
 export { deniedVendorIds, isVendorDenied } from './vendor-denial';
@@ -43,6 +43,7 @@ export const getEffectiveGateState = function getEffectiveGateState(
 		gpc: snapshot.privacySignals.gpc.active,
 		noticeDismissal: snapshot.noticeDismissal,
 		now,
+		optOut: snapshot.optOut,
 		policy: snapshot.evaluationPolicy,
 	});
 	return {

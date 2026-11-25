@@ -11,13 +11,32 @@ export {
 	mergeTranslationConfigs,
 	prepareTranslationConfig,
 	resolveActionLabels,
+	resolveOptOut,
+	resolveOptOutCopy,
+	resolveOptOutLink,
+	resolveOptOutReceipt,
+	resolveOptOutReceiptSentence,
+	resolveOptOutState,
 	resolvePreferenceControlLabels,
 	resolvePromptCopy,
 } from '@inth/sdk/engine';
 export type {
+	OptOutLinkIcon,
+	OptOutLinkVariant,
+	OptOutLocalAct,
+	OptOutLock,
+	OptOutReceipt,
+	OptOutReceiptData,
+	OptOutReceiptScope,
+	OptOutReceiptSource,
+	OptOutResult,
+	OptOutState,
+	OptOutVia,
 	PreferenceControl,
 	PresentationAction,
 	PromptCopy,
+	ResolvedOptOutLink,
+	ResolvedOptOutState,
 	ResolvedVendor,
 } from '@inth/sdk/engine';
 export {
@@ -53,10 +72,12 @@ export { useBannerCopy } from './components/prompt/use-banner-copy';
 export {
 	StreamedConsentSurface,
 	type StreamedConsentSurfaceProps,
-} from './components/shared/streamed-surface';
+} from './components/shared/streamed-consent-surface';
 export { useColorScheme } from './hooks/use-color-scheme';
 export { useFocusTrap } from './hooks/use-focus-trap';
 export { useIABPolicyGuard } from './hooks/use-iab-policy-guard';
+export { useOptOut } from './hooks/use-opt-out';
+export { useOptOutState } from './hooks/use-opt-out-state';
 export { useScrollLock } from './hooks/use-scroll-lock';
 export {
 	type ReactConsentSession,
@@ -76,4 +97,4 @@ export {
 	useText,
 } from './session/hooks';
 // IAB headless hook lives on the `@inth/react/iab` subpath.
-export type { ReactUIOptions } from './types/manager';
+export type { ReactUIOptions } from './types/react-ui-options.model';

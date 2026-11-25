@@ -1,7 +1,7 @@
 # Policy conformance driver
 
-`runConformanceSuite(driver, api)` registers the same 125 checks for React,
-Next.js, Vue and Svelte. These include 42 runtime policy scenarios and 58 public
+`runConformanceSuite(driver, api)` registers the same 150 checks for React,
+Next.js, Vue and Svelte. These include 48 runtime policy scenarios and 61 public
 producer/codec vectors. Solid registers one explicitly named primitives-only
 exclusion. Missing capabilities on a supported adapter fail the test.
 
@@ -43,7 +43,12 @@ suite checks the restored choice and subject against the preceding observation.
 
 Accept, reject, notice dismissal, preferences entry and save-current use rendered
 public controls. Open the preferences UI when accept/reject is unavailable on a
-notice or absent first layer. The explicit partial `save` operation uses the
+notice or absent first layer. Save-current presses the dialog's Save when it is
+enabled, and otherwise the control the step names: the footer's Done or the
+header's Close, which record nothing (LAW-04). The step fails when that control
+is missing or disabled, so the header Close never stands in for a missing Done.
+When no prompt is owed, the dialog has only Close, and the driver presses it; it
+never saves through the kernel in place of a visible control. The explicit partial `save` operation uses the
 public save command with exactly its own category keys, including the empty-patch
 case. Policy changes and failure cases use real transport fakes and public init;
 clear uses public persistence clear. No snapshot setters are allowed.

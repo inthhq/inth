@@ -119,7 +119,7 @@ See [rendering and deployment](/docs/frameworks/nuxt/rendering).
 | `consentCategories` | Policy categories | Limits categories shown in the dialog and widget within the policy's scope. |
 | `vendors` | Unset | Lists declared vendors under their category with per-vendor switches. See [vendor consent](/docs/frameworks/nuxt/vendor-consent). |
 | `storageConfig` | `{ storageKey: 'inth' }` | Cookie and localStorage key name, `crossSubdomain`, `defaultDomain`, and `defaultExpiryDays`. Keep identical across `nuxt.config.ts` and `app.config.ts`. |
-| `reloadOnConsentRevoked` | `true` | Reloads the page when a save withdraws a granted category or vendor. |
+| `reloadOnConsentRevoked` | `true` | Reloads the page when a save or one-click opt-out withdraws a granted category or vendor. Privacy signals and backend-synced opt-outs do not reload. With `persistence: false`, nothing reloads because a reload would discard the choice it was for. |
 | `clearOnRevocation` | Unset | Deletes first-party cookies and storage keys for withdrawn categories. See [clear on revocation](/docs/frameworks/nuxt/clear-on-revocation). |
 | `iab` | Off | Enables IAB TCF (`{}` is enough) and accepts publisher settings such as `publisherRestrictions`. Set it in `nuxt.config.ts` so pages prefetch the IAB banner. Unset, `false`, or `{ enabled: false }` causes `IABUnavailableError` under IAB policies with a vendor list. See [IAB TCF](/docs/frameworks/nuxt/iab). |
 
@@ -138,12 +138,14 @@ See [rendering and deployment](/docs/frameworks/nuxt/rendering).
 | Option | Default | What it does |
 | --- | --- | --- |
 | `tokens` | Default theme | CSS variables written to `<style id="inth-css-vars">` in `<head>`. See [customize](/docs/frameworks/nuxt/customize#set-theme-tokens). |
-| `presentation` | Policy defaults | Banner and dialog variant, position, action layout, and blocking. |
+| `presentation` | Policy defaults | The banner's `container`, `edgeStyle`, `blockUntilChoice` and action layout, under `presentation.prompt`. |
 | `components` | Unset | Vue attributes such as `class` and `style` for named component parts. |
-| `legalLinks`, `bannerLegalLinks`, `dialogLegalLinks` | None shown | Privacy policy links and which surfaces display them. |
-| `hideBranding` and per-surface forms | `false` | Hides the "Secured by" tag. |
+| `legalLinks` | None shown | Links to your privacy and cookie policies. |
+| `bannerLegalLinks`, `dialogLegalLinks` | Each surface's stock links | Which `legalLinks` the banner and the dialog show. A list shows only the links it names, so `[]` shows none. |
+| `hideBranding` and per-surface forms | `false` | Hides the "Consent by" tag. |
 | `showTrigger` and `trigger*` | `false` | Configures the floating trigger. See [ConsentDialogTrigger](/docs/frameworks/nuxt/components/consent-dialog-trigger). |
 | `disableAnimation` | `false` | Disables banner and dialog transitions. |
+| `scrollLock`, `trapFocus` | From `presentation` | Block the page (backdrop, scroll lock and focus trap) while the IAB banner or dialog is open. `false` in either turns blocking off. A component's own props win, and `presentation.prompt.blockUntilChoice` or `presentation.preferences.blocking` wins over both. |
 | `models`, `bannerModels`, `iabBannerModels`, `iabDialogModels` | Every model | Limits which policy models render each surface. |
 
 ## Verify

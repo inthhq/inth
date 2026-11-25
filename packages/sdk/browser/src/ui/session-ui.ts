@@ -1,16 +1,36 @@
-import type {
-	PresentationAction,
-	ResolvedConsentPresentation,
-} from '@inth/sdk-core';
+// Promise chains, not async functions, as in `./prompt/prompt.ts`.
+/* oxlint-disable promise/prefer-await-to-then, promise/prefer-await-to-callbacks, promise/prefer-catch */
+/**
+ * The contract-2 stock UI (impl/sdk.md §4.2) on the Privacy Choices
+ * surfaces: the banner in the container the session's layout resolves
+ * (Card, Banner or Drawer) with its choices in place on Customize, the
+ * "Your Privacy Choices" dialog, and the links required on every page.
+ *
+ * The container's class names and stylesheets load with its prompt module
+ * (`./parts/load.ts`), and the dialog's with the dialog: on a script tag,
+ * from `inth.choices.js` and its chunk `inth.choices-dialog.js`, which
+ * `inth.session.js` loads as `inth.hosted.js` does, so neither carries
+ * any contract-2 code.
+ *
+ * @packageDocumentation
+ */
+
+import type { ConsentContainer, ResolvedConsentLayout } from '@inth/sdk-core';
+import {
+	attachPageBlock,
+	attachScrollFades,
+	attachTopLayerTrap,
+} from '@inth/sdk-ui/primitives/surface';
+import type { ScrollFades } from '@inth/sdk-ui/primitives/surface';
 import { generateThemeCSS } from '@inth/sdk-ui/theme';
 import type { Theme } from '@inth/sdk-ui/theme';
+import { tabbableElements } from '@inth/sdk-ui/utils';
 import { CONTROL_ATTRIBUTE } from '@inth/sdk-ui/utils/envelope-binding';
 import { createSurfaceController } from '@inth/sdk-ui/utils/envelope-controller';
 import type {
 	ControllerSession,
 	SurfaceController,
 	SurfaceHost,
-	SurfaceRowView,
 	SurfaceState,
 } from '@inth/sdk-ui/utils/envelope-controller';
 import {
@@ -19,25 +39,40 @@ import {
 	SESSION_CSS,
 } from '@inth/sdk-ui/utils/envelope-styles';
 import { slotOf } from '@inth/sdk-ui/utils/envelope-surface';
-import type {
-	CarrierId,
-	SurfaceControl,
-	SurfaceLabel,
-} from '@inth/sdk-ui/utils/envelope-surface';
-import {
-	OPT_OUT_ICON,
-	OPT_OUT_ICON_KIND,
-} from '@inth/sdk-ui/utils/opt-out-icon';
-import { getTextDirection } from '@inth/sdk-ui/utils/text-direction';
+import type { CarrierId } from '@inth/sdk-ui/utils/envelope-surface';
 
+import type { ConsentBannerOptions } from '../consent-client.model';
 import { dropRejection } from '../drop-rejection';
-import { classes, stylesheet } from '../generated/styles';
-import { renderActionFooter } from './actions';
-import { cx, h } from './dom';
-import { createUIRoot } from './root';
+import { stylesheet } from '../generated/styles';
+import { classes as surfaceStyles } from '../generated/ui/surface';
+import { createStyle, createUIRoot } from './create-ui-root';
+import type { PartSheet } from './dialog/options-sheets';
+import { cx, el } from './parts/el';
+import type { PartRef } from './parts/el';
+import { activeElementOf, focusFirstIn } from './parts/focus-first-in';
+import { importDialog, importPanel, importPresentation } from './parts/load';
+import { patch } from './parts/morph';
+import { watchPhoneLayout } from './parts/watch-phone-layout';
+import { buildSessionDialog } from './session/session-dialog';
+import {
+	CARRIER_ATTRIBUTE,
+	carrying,
+	langOf,
+	linkButton,
+	rightEntry,
+	SURFACE_ATTRIBUTE,
+} from './session/session-parts';
+import type { ClassMap, SessionEnv } from './session/session-parts';
+import { buildSessionBanner } from './session/session-prompt';
 
 /** The session members the stock surfaces use. */
 export type SurfaceSession = ControllerSession;
+
+/** The banner's container, as `ConsentBanner`'s contract-1 options shape it. */
+export type SessionBannerOptions = Pick<
+	ConsentBannerOptions,
+	'blockUntilChoice' | 'container' | 'edgeStyle'
+>;
 
 interface SessionUIBaseOptions {
 	/** Where the UI host goes. Defaults to `document.body`. */
@@ -53,10 +88,11 @@ interface SessionUIBaseOptions {
 	noStyle?: boolean;
 	nonce?: string;
 	/**
-	 * The banner. `false` leaves it to the page; the required links
-	 * (§4.2) still render.
+	 * The banner, or its container (`container`, `edgeStyle`,
+	 * `blockUntilChoice`, as contract 1 takes them). `false` leaves it to
+	 * the page; the required links (§4.2) still render.
 	 */
-	banner?: boolean;
+	banner?: boolean | SessionBannerOptions;
 	/**
 	 * Replacement text for unlocked wording slots, by slot id. A locked
 	 * slot keeps the pack's text (§5.3). Replaced notice text delivers
@@ -68,7 +104,7 @@ interface SessionUIBaseOptions {
 export type SessionUIOptions = SessionUIBaseOptions &
 	(
 		| {
-				/** The settings surface. Defaults to `true`. */
+				/** The Privacy Choices dialog. Defaults to `true`. */
 				dialog?: true;
 				onOpenSettings?: never;
 		  }
@@ -88,8 +124,14 @@ export type SessionUIOptions = SessionUIBaseOptions &
 export interface SessionUIHandle {
 	host: HTMLElement;
 	controller: SurfaceController;
+	/** Opens the "Your Privacy Choices" dialog. */
 	openSettings: () => void;
 	destroy: () => void;
+}
+
+/** What a loaded part brings: its class names and stylesheets. */
+interface LoadedPart {
+	presentation: { classes: ClassMap; sheets: readonly PartSheet[] };
 }
 
 const resolveContainer = (container: SessionUIOptions['container']) => {
@@ -105,110 +147,44 @@ const resolveContainer = (container: SessionUIOptions['container']) => {
 	return container ?? document.body;
 };
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-const SURFACE_ATTRIBUTE = 'data-inth-surface';
-const CARRIER_ATTRIBUTE = 'data-inth-carrier';
+/** Where focus goes when the dialog's opener is gone (FOC-03). */
+const RETURN_TARGETS = [
+	'[data-testid="privacy-choices-link"]:not([hidden])',
+	'[data-testid="consent-dialog-trigger"]',
+	`[${CONTROL_ATTRIBUTE}="links:settings"]`,
+];
 
-/** The CPPA icon in its official colours (§4.6 icon). */
-const optOutIcon = (noStyle: boolean): SVGSVGElement => {
-	const icon = document.createElementNS(SVG_NS, 'svg');
-	icon.setAttribute('viewBox', OPT_OUT_ICON.viewBox);
-	icon.setAttribute('width', String(OPT_OUT_ICON.width));
-	icon.setAttribute('height', String(OPT_OUT_ICON.height));
-	icon.setAttribute('aria-hidden', 'true');
-	icon.setAttribute('focusable', 'false');
-	icon.setAttribute('data-testid', 'consent-opt-out-icon');
-	if (!noStyle) {
-		icon.setAttribute('class', SESSION_CLASSES.optOutIcon);
+/** The focused element, inside any shadow root on the way. */
+const deepActiveElement = function deepActiveElement(): Element | null {
+	let active = document.activeElement;
+	while (active?.shadowRoot?.activeElement) {
+		active = active.shadowRoot.activeElement;
 	}
-	for (const { d, fill } of OPT_OUT_ICON.paths) {
-		const path = document.createElementNS(SVG_NS, 'path');
-		path.setAttribute('d', d);
-		path.setAttribute('fill', fill);
-		icon.append(path);
-	}
-	return icon;
+	return active;
 };
 
-/** `lang` and `dir` for text in a language other than the surface's (§5.4). */
-const langOf = (label: SurfaceLabel | null, surface: string) =>
-	label && label.lang !== surface
-		? { dir: getTextDirection(label.lang), lang: label.lang }
-		: {};
+/** A selector for `element` by its test id or control, or `null`. */
+const keyOf = function keyOf(element: Element | null): string | null {
+	const quoted = (value: string) => value.replaceAll(/["\\]/gu, '\\$&');
+	const testId = element?.getAttribute('data-testid');
+	if (testId) {
+		return `[data-testid="${quoted(testId)}"]`;
+	}
+	const control = element?.getAttribute(CONTROL_ATTRIBUTE);
+	return control ? `[${CONTROL_ATTRIBUTE}="${quoted(control)}"]` : null;
+};
 
-const keyOf = (node: Node): string =>
-	node instanceof Element
-		? `${node.tagName}#${node.getAttribute('data-testid') ?? node.getAttribute(CONTROL_ATTRIBUTE) ?? ''}`
-		: `#${node.nodeType}`;
+const reportLoadError = (what: string) => (error: unknown) => {
+	// oxlint-disable-next-line no-console -- A part failed to load.
+	console.error(`@inth/sdk: the ${what} failed to load.`, error);
+};
 
 /**
- * Updates `parent`'s children in place to match `next`: an element with
- * the same tag and test id (or control) is kept and patched, so focus and
- * a press in progress survive a state change. Listeners stay those of the
- * kept element; every handler here reads the state when it runs.
- */
-const morphChildren = function morphChildren(
-	parent: Element,
-	next: readonly Node[]
-): void {
-	const pool = new Map<string, Node[]>();
-	for (const child of parent.childNodes) {
-		const key = keyOf(child);
-		pool.set(key, [...(pool.get(key) ?? []), child]);
-	}
-	const kept = next.map((node) => {
-		const match = pool.get(keyOf(node))?.shift();
-		if (match === undefined) {
-			return node;
-		}
-		// oxlint-disable-next-line typescript/no-use-before-define -- Mutual recursion.
-		morph(match, node);
-		return match;
-	});
-	for (const rest of pool.values()) {
-		for (const node of rest) {
-			node.parentNode?.removeChild(node);
-		}
-	}
-	for (const [index, node] of kept.entries()) {
-		if (parent.childNodes[index] !== node) {
-			parent.insertBefore(node, parent.childNodes[index] ?? null);
-		}
-	}
-};
-
-const morph = function morph(from: Node, to: Node): void {
-	if (!(from instanceof Element && to instanceof Element)) {
-		if (from.nodeValue !== to.nodeValue) {
-			from.nodeValue = to.nodeValue;
-		}
-		return;
-	}
-	for (const { name } of [...from.attributes]) {
-		if (!to.hasAttribute(name)) {
-			from.removeAttribute(name);
-		}
-	}
-	for (const { name, value } of to.attributes) {
-		if (from.getAttribute(name) !== value) {
-			from.setAttribute(name, value);
-		}
-	}
-	if (from instanceof HTMLButtonElement && to instanceof HTMLButtonElement) {
-		from.disabled = to.disabled;
-	}
-	morphChildren(from, [...to.childNodes]);
-};
-
-const FOCUSABLE =
-	'a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])';
-
-/**
- * Renders the stock banner, settings and required links from a contract-2
- * session (impl/sdk.md §4.2). The required links (rights, the notice at
- * collection, the signal line and the settings link carrying an objectable
- * notice) mount whatever `banner` and `dialog` say. Contract 1 keeps
- * `mountConsentUI`.
+ * Renders the stock banner, the Privacy Choices dialog and the required
+ * links from a contract-2 session (impl/sdk.md §4.2). The required links
+ * (rights, the notice at collection, the signal line and the settings
+ * link carrying an objectable notice) mount whatever `banner` and
+ * `dialog` say. Contract 1 keeps `mountConsentUI`.
  *
  * @example
  * ```ts
@@ -222,9 +198,10 @@ export const mountSessionUI = function mountSessionUI(
 	session: SurfaceSession,
 	options: SessionUIOptions = {}
 ): SessionUIHandle {
-	const { banner: bannerStyles, dialog: dialogStyles } = classes;
 	const noStyle = options.noStyle ?? false;
+	const stylesOn = !noStyle && options.styles !== false;
 	const ownSettings = options.dialog !== false;
+	const showBanner = options.banner !== false;
 	const reported = new Set<string>();
 	const overrides = options.text ?? {};
 	const textSession: SurfaceSession = Object.assign(
@@ -254,7 +231,14 @@ export const mountSessionUI = function mountSessionUI(
 			},
 		}
 	);
+	const bannerOptions =
+		typeof options.banner === 'object' ? options.banner : {};
 	const controller = createSurfaceController(textSession, {
+		presentation: {
+			blockUntilChoice: bannerOptions.blockUntilChoice,
+			container: bannerOptions.container,
+			edgeStyle: bannerOptions.edgeStyle,
+		},
 		viewportWidth: window.innerWidth,
 	});
 	const openOwn = ownSettings ? undefined : options.onOpenSettings;
@@ -264,7 +248,7 @@ export const mountSessionUI = function mountSessionUI(
 		);
 	}
 	const styleText = [
-		noStyle || options.styles === false ? '' : `${stylesheet}\n${SESSION_CSS}`,
+		stylesOn ? `${stylesheet}\n${SESSION_CSS}` : '',
 		options.theme ? generateThemeCSS(options.theme) : '',
 		options.css ?? '',
 	]
@@ -276,180 +260,220 @@ export const mountSessionUI = function mountSessionUI(
 		styleText,
 		options.nonce
 	);
-	const bannerRegion = h('div');
-	const linksRegion = h('div');
-	const dialogRegion = h('div');
-	// The links before the dialog: at equal z-index the dialog's overlay covers them.
-	ui.themeRoot.append(bannerRegion, linksRegion, dialogRegion);
-	let settingsOpen = false;
-	// What had focus when settings opened, by test id or control: the banner holding it unmounts meanwhile.
-	let opener: string | null = null;
+	const addedSheets = new Set<string>();
+	/** A part's own rules, once each, before the stock sheet's host rules. */
+	const addSheets = function addSheets(sheets: readonly PartSheet[]): void {
+		if (!stylesOn) {
+			return;
+		}
+		for (const sheet of sheets) {
+			if (addedSheets.has(sheet.id)) {
+				continue;
+			}
+			addedSheets.add(sheet.id);
+			const style = createStyle(sheet.css, options.nonce);
+			style.setAttribute('data-inth-styles', sheet.id);
+			ui.root.insertBefore(
+				style,
+				ui.style?.parentNode === ui.root ? ui.style : ui.wrapper
+			);
+		}
+	};
+
+	// The banner and the required links share one scope: a blocking banner
+	// leaves the links operable (§4.2), and the links, after the banner at
+	// its z-index, stay above its scrim. The dialog, after both, covers them.
+	const bannerScope = el('div');
+	const linksRegion = el('div');
+	bannerScope.append(linksRegion);
+	ui.themeRoot.append(bannerScope);
+	let linksEl: HTMLElement | null = null;
+	let bannerEl: HTMLElement | null = null;
+	let dialogEl: HTMLElement | null = null;
 	const bindings = new Map<Element, { key: string; stop: () => void }>();
 
-	// Settings open and close outside the controller's state; `paint` redraws for them.
-	const repaint = { paint: (): void => undefined };
-	const activeElement = () =>
-		ui.root instanceof ShadowRoot
-			? (ui.root.activeElement as HTMLElement | null)
-			: (document.activeElement as HTMLElement | null);
-	const host: SurfaceHost = {
+	// What the banner and the dialog load: the container's, the choices'
+	// and the dialog's class names and stylesheets.
+	const containers = new Map<ConsentContainer['type'], ClassMap>();
+	const loading = new Set<string>();
+	let choicesClasses: ClassMap | null = null;
+	let dialogClasses: ClassMap | null = null;
+	let destroyed = false;
+	const repaint = { render: (): void => undefined };
+	const load = function load(
+		key: string,
+		start: () => Promise<LoadedPart>,
+		keep: (classes: ClassMap) => void,
+		what: string
+	): void {
+		if (loading.has(key)) {
+			return;
+		}
+		loading.add(key);
+		start().then(
+			(part) => {
+				loading.delete(key);
+				if (destroyed) {
+					return;
+				}
+				addSheets(part.presentation.sheets);
+				keep(part.presentation.classes);
+				repaint.render();
+			},
+			(error: unknown) => {
+				// The next render tries again.
+				loading.delete(key);
+				reportLoadError(what)(error);
+			}
+		);
+	};
+	const loadContainer = (type: ConsentContainer['type']) => {
+		if (containers.has(type)) {
+			return;
+		}
+		load(
+			`container:${type}`,
+			() => importPresentation(type),
+			(classes) => containers.set(type, classes),
+			'consent banner'
+		);
+	};
+	const loadChoices = () => {
+		if (choicesClasses) {
+			return;
+		}
+		load(
+			'choices',
+			importPanel,
+			(classes) => {
+				choicesClasses = classes;
+			},
+			'consent options'
+		);
+	};
+	const loadDialog = () => {
+		if (dialogClasses) {
+			return;
+		}
+		load(
+			'dialog',
+			importDialog,
+			(classes) => {
+				dialogClasses = classes;
+			},
+			'preference centre'
+		);
+	};
+
+	let expanded = false;
+	let dialogOpen = false;
+	let opener: Element | null = null;
+	/** The opener by test id or control: a banner that held it re-renders meanwhile. */
+	let openerKey: string | null = null;
+	let pendingChoicesFocus = false;
+	let pendingCustomizeFocus = false;
+	const phoneLayout = watchPhoneLayout(() => repaint.render());
+
+	const bannerShown = (state: SurfaceState) =>
+		showBanner && state.banner !== null && state.layout !== null && !dialogOpen;
+
+	/** The dialog's host: the settings link, the rights and `openSettings`. */
+	const dialogHost: SurfaceHost = {
 		closeSettings() {
-			if (!settingsOpen) {
+			if (!dialogOpen) {
 				return;
 			}
-			settingsOpen = false;
-			repaint.paint();
-			if (opener) {
-				ui.themeRoot.querySelector<HTMLElement>(opener)?.focus();
-			}
-			opener = null;
+			dialogOpen = false;
+			repaint.render();
 		},
 		openSettings() {
 			if (!ownSettings) {
 				openOwn?.();
 				return;
 			}
-			if (settingsOpen) {
+			if (dialogOpen) {
 				return;
 			}
-			const active = activeElement();
-			const testId = active?.getAttribute('data-testid');
-			const control = active?.getAttribute(CONTROL_ATTRIBUTE);
-			const quoted = (value: string) => value.replaceAll(/["\\]/gu, '\\$&');
-			opener = null;
-			if (testId) {
-				opener = `[data-testid="${quoted(testId)}"]`;
-			} else if (control) {
-				opener = `[${CONTROL_ATTRIBUTE}="${quoted(control)}"]`;
-			}
-			settingsOpen = true;
+			opener = deepActiveElement();
+			openerKey = keyOf(opener);
+			// Opening the dialog sends the banner away (PERM-05).
+			expanded = false;
+			dialogOpen = true;
 			controller.settingsOpened();
-			repaint.paint();
-			dialogRegion
-				.querySelector<HTMLElement>(
-					`[data-testid="consent-dialog-content"] ${FOCUSABLE}`
-				)
-				?.focus();
+			loadDialog();
+			repaint.render();
+		},
+	};
+	/** The banner's host: Customize opens its choices in place (BNR-14). */
+	const bannerHost: SurfaceHost = {
+		closeSettings() {
+			if (dialogOpen) {
+				dialogHost.closeSettings();
+				return;
+			}
+			if (!expanded) {
+				return;
+			}
+			expanded = false;
+			pendingCustomizeFocus = true;
+			repaint.render();
+		},
+		openSettings() {
+			if (!ownSettings) {
+				openOwn?.();
+				return;
+			}
+			if (!bannerShown(controller.getState())) {
+				dialogHost.openSettings();
+				return;
+			}
+			if (expanded) {
+				return;
+			}
+			expanded = true;
+			pendingChoicesFocus = true;
+			controller.settingsOpened();
+			loadChoices();
+			repaint.render();
 		},
 	};
 	const now = () => controller.getState();
-
-	const bound = <T extends Element>(control: string, element: T): T => {
-		element.setAttribute(
-			control === 'surface' ? SURFACE_ATTRIBUTE : CONTROL_ATTRIBUTE,
-			control === 'surface' ? '' : control
-		);
-		return element;
-	};
-
-	const carrying = <T extends Element>(carrier: CarrierId, element: T): T => {
-		element.setAttribute(CARRIER_ATTRIBUTE, carrier);
-		return element;
-	};
-
-	const label = (state: SurfaceState, control: SurfaceControl, text: string) =>
-		h('span', langOf(state.text.labelOf(control), state.text.language), text);
-
-	const linkButton = function linkButton(
-		state: SurfaceState,
-		control: SurfaceControl,
-		text: string,
-		testId: string,
-		onclick: () => void,
-		href?: string
-	): HTMLElement {
-		const attrs = {
-			class: noStyle ? '' : bannerStyles.rightLink,
-			'data-testid': testId,
-			onclick,
-		};
-		const children = [
-			label(state, control, text),
-			control.icon === OPT_OUT_ICON_KIND ? optOutIcon(noStyle) : null,
-		];
-		return bound(
-			control.id,
-			href === undefined
-				? h('button', { ...attrs, type: 'button' }, ...children)
-				: h('a', { ...attrs, href }, ...children)
-		);
-	};
-
-	const status = (state: SurfaceState, id: string) =>
-		h(
-			'output',
-			{ 'data-testid': `consent-control-status-${id}` },
-			' ',
-			state.exercisedText
-		);
-
-	const switchButton = function switchButton(
-		row: Pick<SurfaceRowView, 'id' | 'checked' | 'disabled' | 'title'>,
-		testId: string,
-		onToggle: () => void
-	): HTMLElement {
-		return bound(
-			row.id,
-			h(
-				'button',
-				{
-					'aria-checked': String(row.checked),
-					'aria-label': row.title,
-					class: noStyle ? '' : classes.switch.root,
-					'data-size': noStyle ? undefined : 'small',
-					'data-slot': 'switch',
-					'data-state': row.checked ? 'checked' : 'unchecked',
-					'data-testid': testId,
-					disabled: row.disabled,
-					onclick: onToggle,
-					role: 'switch',
-					type: 'button',
-				},
-				h(
-					'span',
-					{
-						class: noStyle ? '' : classes.switch.track,
-						'data-slot': 'switch-track',
-					},
-					h('span', {
-						class: noStyle ? '' : classes.switch.thumb,
-						'data-slot': 'switch-thumb',
-					})
-				)
-			)
-		);
-	};
+	const envOf = (state: SurfaceState): SessionEnv => ({
+		controller,
+		noStyle,
+		now,
+		state,
+		theme: options.theme,
+	});
 
 	/** The required links, on every page (§4.2). */
-	const renderLinks = function renderLinks(state: SurfaceState): HTMLElement[] {
+	const renderLinks = function renderLinks(state: SurfaceState): HTMLElement {
+		const env = envOf(state);
 		const { persistent, text } = state;
 		const out: HTMLElement[] = [];
 		const { settings } = persistent;
 		if (settings) {
-			const link = linkButton(
-				state,
-				settings,
-				text.label(settings),
-				`consent-control-${settings.id}`,
-				() => host.openSettings()
-			);
+			const link = linkButton(env, {
+				className: surfaceStyles.rightLink,
+				control: settings,
+				onClick: () => dialogHost.openSettings(),
+				testId: `consent-control-${settings.id}`,
+				text: text.label(settings),
+			});
 			// The link delivers its notice only when it reaches the objection switches (§4.6).
 			out.push(ownSettings || openOwn ? carrying('settingsLink', link) : link);
 		}
 		for (const right of persistent.rights) {
 			out.push(
-				h(
-					'span',
-					{},
-					linkButton(
-						state,
-						right,
-						text.label(right),
-						`consent-control-${right.id}`,
-						() => now().persistent.actions.pressRight(right.id, host)
-					),
-					(right.exercised?.length ?? 0) > 0 ? status(state, right.id) : null
-				)
+				rightEntry(env, {
+					className: surfaceStyles.rightLink,
+					control: right,
+					exercised: (right.exercised?.length ?? 0) > 0,
+					onClick: () =>
+						now().persistent.actions.pressRight(right.id, dialogHost),
+					testId: `consent-control-${right.id}`,
+					text: text.label(right),
+				})
 			);
 		}
 		const nac = persistent.noticeAtCollection;
@@ -457,483 +481,129 @@ export const mountSessionUI = function mountSessionUI(
 			out.push(
 				carrying(
 					'noticeAtCollection',
-					linkButton(
-						state,
-						nac,
-						text.label(nac),
-						`consent-control-${nac.id}`,
-						() => dropRejection(now().persistent.actions.press(nac.id)),
-						state.noticeHref
-					)
+					linkButton(env, {
+						className: surfaceStyles.rightLink,
+						control: nac,
+						href: state.noticeHref,
+						onClick: () =>
+							dropRejection(now().persistent.actions.press(nac.id)),
+						testId: `consent-control-${nac.id}`,
+						text: text.label(nac),
+					})
 				)
 			);
 		}
 		const signal = persistent.signalStatus;
 		if (signal) {
 			out.push(
-				bound(
-					signal.id,
-					h(
-						'output',
-						{ 'data-testid': 'consent-control-signal-status' },
-						label(state, signal, text.label(signal))
+				el(
+					'output',
+					{
+						[CONTROL_ATTRIBUTE]: signal.id,
+						'data-testid': 'consent-control-signal-status',
+					},
+					el(
+						'span',
+						langOf(text.labelOf(signal), text.language),
+						text.label(signal)
 					)
 				)
 			);
 		}
 		if (out.length === 0) {
-			return [];
+			return el('div');
 		}
-		const nav = h(
+		return el(
 			'nav',
 			{
+				[BANNER_OPEN_ATTRIBUTE]: bannerShown(state) ? true : undefined,
 				'aria-label': persistent.label,
-				class: noStyle
-					? ''
-					: cx(SESSION_CLASSES.persistentLinks, bannerStyles.rights),
+				class: cx(noStyle, SESSION_CLASSES.persistentLinks),
 				'data-testid': 'consent-persistent-links',
 				dir: text.dir,
 				lang: text.language,
 			},
 			...out
 		);
-		if (state.banner !== null && options.banner !== false) {
-			nav.setAttribute(BANNER_OPEN_ATTRIBUTE, '');
-		}
-		return [nav];
 	};
 
-	const footer = function footer(
-		state: SurfaceState,
-		layer: 'first' | 'settings',
-		testIdPrefix: string
-	): HTMLElement | null {
-		const actions = layer === 'first' ? state.first : state.settings;
-		if (!actions) {
+	const layoutOf = (state: SurfaceState): ResolvedConsentLayout | null => {
+		if (!state.layout) {
 			return null;
 		}
-		const element = renderActionFooter({
-			actions: {
-				...actions,
-				direction: 'row',
-				shouldFillActions: false,
-			} as unknown as ResolvedConsentPresentation,
-			buttonTestId: (action) => `${testIdPrefix}-${action}-button`,
-			footerClassName:
-				layer === 'first' ? bannerStyles.footer : classes.manager.footer,
-			footerSlot:
-				layer === 'first' ? 'consentBannerFooter' : 'consentWidgetFooter',
-			label: (action: PresentationAction) => state.labels[action] ?? action,
-			noStyle,
-			onAction: (action) => {
-				const current = now();
-				(layer === 'first' ? current.banner?.actions : current.actions)?.act(
-					action,
-					host
-				);
-			},
-			slot: (el) => el,
-			subGroupTestId: `${testIdPrefix}-sub-group`,
-			testId: `${testIdPrefix}-root`,
-			theme: options.theme,
-		});
-		for (const button of element.querySelectorAll<HTMLElement>(
-			'[data-action]'
-		)) {
-			const id = actions.controls[button.dataset.action as PresentationAction];
-			if (id !== undefined && id !== 'save') {
-				bound(id, button);
-			}
-		}
-		// One style and one size rule for an equal-weight group (§4.6).
-		const equal = [
-			...element.querySelectorAll<HTMLElement>('[data-action]'),
-		].filter((b) =>
-			actions.equal.includes(b.dataset.action as PresentationAction)
-		);
-		const [lead] = equal;
-		if (lead) {
-			for (const button of equal) {
-				button.dataset.variant = lead.dataset.variant;
-				button.dataset.mode = lead.dataset.mode;
-			}
-			if (!noStyle) {
-				lead.parentElement?.classList.add(SESSION_CLASSES.equalWeight);
-			}
-		}
-		return element;
+		return phoneLayout.matches() ? state.layout.phone : state.layout.desktop;
 	};
 
-	/** A surface's links group (§4.2): rights, objection switches, close, then the lift confirmation. */
-	const linksBox = (testId: string, children: (Node | null)[]) =>
-		children.some(Boolean)
-			? h(
-					'div',
-					{ class: noStyle ? '' : bannerStyles.rights, 'data-testid': testId },
-					...children
-				)
-			: null;
-
-	/** The banner's first-layer rights, objection switches and close. */
-	const bannerLinks = function bannerLinks(
-		state: SurfaceState,
-		shown: NonNullable<SurfaceState['banner']>
-	): HTMLElement | null {
-		const { text } = state;
-		return linksBox('consent-banner-links', [
-			...shown.rights.map((right) =>
-				h(
-					'span',
-					{},
-					linkButton(
-						state,
-						right,
-						text.label(right),
-						`consent-banner-right-link-${right.id}`,
-						() => now().banner?.actions.pressRight(right.id, host)
-					),
-					(right.exercised?.length ?? 0) > 0 ? status(state, right.id) : null
-				)
-			),
-			...shown.objections.map((objection) =>
-				carrying(
-					`objection:${objection.id}`,
-					switchButton(
-						{
-							checked: objection.value === true,
-							disabled: objection.disabled === true,
-							id: objection.id,
-							title: text.label(objection),
-						},
-						`consent-banner-objection-${objection.id}`,
-						() => {
-							const live = now().banner;
-							const current = live?.objections.find(
-								(c) => c.id === objection.id
-							);
-							dropRejection(
-								live?.actions.press(objection.id, {
-									value: current?.value !== true,
-								}) ?? Promise.resolve()
-							);
-						}
-					)
-				)
-			),
-			shown.close
-				? linkButton(
-						state,
-						shown.close,
-						text.label(shown.close, state.closeText),
-						'consent-banner-right-link-close',
-						() => now().banner?.actions.close()
-					)
-				: null,
-		]);
+	const bannerRefs = {
+		card: { current: null } as PartRef,
+		scroll: { current: null } as PartRef,
+		shell: { current: null } as PartRef,
 	};
-
-	const bannerHeader = function bannerHeader(
-		state: SurfaceState,
-		shown: NonNullable<SurfaceState['banner']>
-	): HTMLElement {
-		const { text } = state;
-		return h(
-			'div',
-			{ class: noStyle ? '' : bannerStyles.header },
-			shown.title
-				? h(
-						'h2',
-						{
-							class: noStyle ? '' : bannerStyles.title,
-							'data-testid': 'consent-banner-title',
-							...langOf(shown.title, text.language),
-						},
-						shown.title.text
-					)
-				: null,
-			shown.body
-				? carrying(
-						'firstLayer',
-						h(
-							'div',
-							{
-								class: noStyle ? '' : bannerStyles.description,
-								'data-context': 'banner',
-								'data-testid': 'consent-banner-description',
-								...langOf(shown.body, text.language),
-							},
-							shown.body.text
-						)
-					)
-				: null
-		);
+	const dialogRefs = {
+		body: { current: null } as PartRef,
+		card: { current: null } as PartRef,
+		title: { current: null } as PartRef,
 	};
+	const ids = { panel: 'inth-sess-b-panel', title: 'inth-sess-b-title' };
 
-	const renderBanner = function renderBanner(
-		state: SurfaceState
-	): HTMLElement[] {
+	const renderBanner = function renderBanner(state: SurfaceState): boolean {
+		const layout = layoutOf(state);
 		const shown = state.banner;
-		if (options.banner === false || !shown || settingsOpen || !state.layout) {
-			return [];
+		if (!(bannerShown(state) && layout && shown)) {
+			return false;
 		}
-		const { text } = state;
-		const card = h(
-			'div',
-			{
-				'aria-label': shown.title?.text,
-				'aria-modal': state.blocking ? 'true' : undefined,
-				class: noStyle ? '' : bannerStyles.card,
-				'data-testid': 'consent-banner-card',
-				role: state.blocking ? 'dialog' : 'region',
-			},
-			bannerHeader(state, shown),
-			footer(state, 'first', 'consent-banner-footer'),
-			bannerLinks(state, shown)
-		);
-		const root = bound(
-			'surface',
-			h(
-				'div',
-				{
-					class: noStyle
-						? ''
-						: cx(bannerStyles.root, bannerStyles.bannerVisible),
-					'data-blocking': String(state.blocking),
-					'data-container': state.container ?? undefined,
-					'data-position': state.layout.position,
-					'data-testid': 'consent-banner-root',
-					'data-variant': state.layout.variant,
-					dir: text.dir,
-					lang: text.language,
-				},
-				h('div', { class: noStyle ? '' : bannerStyles.cardShell }, card)
-			)
-		);
-		return state.blocking
-			? [
-					h('div', {
-						'aria-hidden': 'true',
-						class: noStyle
-							? ''
-							: cx(bannerStyles.overlay, bannerStyles.overlayVisible),
-						'data-testid': 'consent-banner-overlay',
-					}),
-					root,
-				]
-			: [root];
-	};
-
-	const renderRow = function renderRow(
-		state: SurfaceState,
-		row: SurfaceRowView
-	): HTMLElement {
-		return h(
-			'div',
-			{
-				class: noStyle ? '' : classes.accordion.item,
-				'data-testid': `consent-widget-accordion-item-${row.id}`,
-			},
-			h(
-				'div',
-				{ class: noStyle ? '' : classes.accordion.triggerRow },
-				h(
-					'span',
-					{
-						class: noStyle ? '' : classes.accordion.title,
-						...langOf(
-							{ lang: row.lang, locked: false, text: row.title },
-							state.text.language
-						),
-					},
-					row.title
-				),
-				switchButton(row, `consent-widget-switch-${row.id}`, () => {
-					const current = now();
-					const find = (
-						rows: readonly SurfaceRowView[]
-					): SurfaceRowView | undefined =>
-						rows.find((r) => r.id === row.id) ??
-						rows.map((r) => find(r.children)).find(Boolean);
-					current.actions.toggle(
-						row.id,
-						!(find(current.rowViews)?.checked ?? row.checked)
-					);
-				})
-			),
-			row.note || row.children.length > 0
-				? h(
-						'div',
-						{
-							class: noStyle ? '' : classes.accordion.list,
-							'data-testid': `consent-widget-nested-${row.id}`,
-						},
-						row.note ? h('p', {}, row.note) : null,
-						...row.children.map((child) => renderRow(state, child))
-					)
-				: null
-		);
-	};
-
-	const confirmPanel = function confirmPanel(
-		state: SurfaceState
-	): HTMLElement | null {
-		const { confirm, text } = state;
-		if (!confirm) {
-			return null;
+		const styles = containers.get(layout.type);
+		if (!styles) {
+			loadContainer(layout.type);
+			return false;
 		}
-		const deadline = new Date(confirm.deadline).toISOString();
-		return h(
-			'output',
-			{
-				'data-deadline': deadline,
-				'data-testid': 'consent-widget-confirm-lift',
-				role: 'alert',
-			},
-			state.confirmText,
-			' ',
-			h(
-				'time',
-				{ dateTime: deadline },
-				new Date(confirm.deadline).toLocaleTimeString(text.language, {
-					hour: '2-digit',
-					minute: '2-digit',
-				})
-			),
-			h(
-				'button',
-				{
-					'data-testid': 'consent-widget-confirm-lift-yes',
-					onclick: () => dropRejection(controller.confirmLift()),
-					type: 'button',
-				},
-				state.confirmYesText
-			),
-			h(
-				'button',
-				{
-					'data-testid': 'consent-widget-confirm-lift-cancel',
-					onclick: () => controller.cancelLift(),
-					type: 'button',
-				},
-				state.cancelText
-			)
-		);
-	};
-
-	const renderSettings = function renderSettings(
-		state: SurfaceState
-	): HTMLElement[] {
-		if (!ownSettings || !settingsOpen || !state.envelope) {
-			return [];
+		const open = expanded || layout.flow === 'all-in-one';
+		if (open) {
+			loadChoices();
 		}
-		const { text } = state;
-		const rights = state.rightEntries.map((entry) => {
-			const { control, right } = entry;
-			return h(
-				'span',
-				{},
-				linkButton(
-					state,
-					control,
-					entry.label,
-					`consent-banner-right-link-${control.id}`,
-					() => now().actions.pressRight(control.id, host, right)
-				),
-				entry.exercised ? status(state, control.id) : null,
-				entry.exercised
-					? h(
-							'button',
-							{
-								'data-testid': `consent-control-lift-${right}`,
-								onclick: () => now().actions.lift(control.id, right),
-								type: 'button',
-							},
-							state.liftText
-						)
-					: null
-			);
-		});
-		const content = bound(
-			'surface',
-			h(
-				'div',
-				{
-					'aria-label':
-						text.slot('settingsLink.label')?.text ?? state.labels.customize,
-					'aria-modal': 'true',
-					class: noStyle
-						? ''
-						: cx(dialogStyles.container, dialogStyles.contentVisible),
-					'data-container': state.container ?? undefined,
-					'data-state': 'open',
-					'data-testid': 'consent-dialog-root',
-					dir: text.dir,
-					lang: text.language,
-					role: 'dialog',
-				},
-				h(
-					'div',
-					{
-						class: noStyle ? '' : dialogStyles.card,
-						'data-testid': 'consent-dialog-card',
-					},
-					h(
-						'div',
-						{ class: noStyle ? '' : dialogStyles.headerWrapper },
-						h(
-							'button',
-							{
-								'aria-label': state.cancelText,
-								class: noStyle ? '' : dialogStyles.closeButton,
-								'data-testid': 'consent-dialog-cancel',
-								onclick: () => controller.closeSettings(host),
-								type: 'button',
-							},
-							'×'
-						)
-					),
-					h(
-						'div',
-						{
-							class: noStyle ? '' : dialogStyles.content,
-							'data-testid': 'consent-dialog-content',
-						},
-						state.staleNote
-							? h(
-									'p',
-									{ 'data-testid': 'consent-dialog-stale', role: 'status' },
-									state.staleNote
-								)
-							: null,
-						h(
-							'div',
-							{ class: noStyle ? '' : classes.accordion.list },
-							...state.rowViews.map((row) => renderRow(state, row))
-						),
-						footer(state, 'settings', 'consent-widget-footer'),
-						linksBox('consent-dialog-links', [...rights, confirmPanel(state)])
-					)
-				)
-			)
-		);
-		return [
-			h('div', {
-				'aria-hidden': 'true',
-				class: noStyle
-					? ''
-					: cx(dialogStyles.overlay, dialogStyles.overlayVisible),
-				'data-testid': 'consent-dialog-overlay',
+		const mounted = bannerEl?.isConnected === true;
+		bannerEl = patch(
+			bannerEl,
+			buildSessionBanner({
+				env: envOf(state),
+				expanded: expanded && layout.flow !== 'all-in-one',
+				host: bannerHost,
+				ids,
+				layout,
+				options: choicesClasses,
+				refs: bannerRefs,
+				shown,
+				styles,
 			}),
-			h(
-				'div',
-				{
-					class: noStyle
-						? ''
-						: cx(dialogStyles.root, dialogStyles.dialogVisible),
-				},
-				content
-			),
-		];
+			bannerScope
+		);
+		if (!mounted) {
+			bannerScope.insertBefore(bannerEl, linksRegion);
+		}
+		return true;
+	};
+
+	const renderDialog = function renderDialog(state: SurfaceState): boolean {
+		if (!(ownSettings && dialogOpen && state.envelope)) {
+			return false;
+		}
+		if (!dialogClasses) {
+			loadDialog();
+			return false;
+		}
+		dialogEl = patch(
+			dialogEl,
+			buildSessionDialog({
+				env: envOf(state),
+				host: dialogHost,
+				idPrefix: 'inth-sess-d',
+				phone: phoneLayout.matches(),
+				refs: dialogRefs,
+				styles: dialogClasses,
+			}),
+			ui.themeRoot
+		);
+		return true;
 	};
 
 	/** Binds and observes what the live tree renders, once per element. */
@@ -976,57 +646,187 @@ export const mountSessionUI = function mountSessionUI(
 		}
 	};
 
-	const render = function render(): void {
-		const state = controller.getState();
-		morphChildren(bannerRegion, renderBanner(state));
-		morphChildren(linksRegion, renderLinks(state));
-		morphChildren(dialogRegion, renderSettings(state));
-		sync();
+	let releaseBannerBlock: (() => void) | undefined;
+	let releaseDialog: (() => void) | undefined;
+	let bannerFades: ScrollFades | undefined;
+	let fadedBanner: HTMLElement | null = null;
+	let dialogFades: ScrollFades | undefined;
+	let fadedDialog: HTMLElement | null = null;
+
+	const releaseDialogTrap = () => {
+		const release = releaseDialog;
+		releaseDialog = undefined;
+		release?.();
 	};
 
+	const fades = function fades(
+		area: HTMLElement | null,
+		current: { area: HTMLElement | null; stop: ScrollFades | undefined }
+	): { area: HTMLElement | null; stop: ScrollFades | undefined } {
+		if (area === current.area) {
+			current.stop?.update();
+			return current;
+		}
+		current.stop?.();
+		return { area, stop: area ? attachScrollFades(area) : undefined };
+	};
+
+	// oxlint-disable-next-line complexity -- The banner's and the dialog's effects, in their order.
+	const effects = function effects(
+		state: SurfaceState,
+		banner: boolean,
+		dialog: boolean
+	): void {
+		// Blocking (BNR-13): the page is inert and focus stays in the banner
+		// and the required links.
+		const blocking = banner && state.blocking && layoutOf(state)?.blocking;
+		if (blocking && !releaseBannerBlock && bannerEl) {
+			const release = attachPageBlock(bannerScope);
+			const untrap = attachTopLayerTrap(bannerScope, {
+				initialFocus: bannerRefs.card.current ?? 'first-tabbable',
+			});
+			releaseBannerBlock = () => {
+				untrap();
+				release();
+			};
+		} else if (!blocking && releaseBannerBlock) {
+			releaseBannerBlock();
+			releaseBannerBlock = undefined;
+		}
+		// Open, the dialog blocks the page, takes focus on its title and holds
+		// it, and gives it back to its opener on close (FOC-01..03).
+		if (dialog && !releaseDialog && dialogEl && dialogRefs.card.current) {
+			const release = attachPageBlock(dialogEl);
+			const untrap = attachTopLayerTrap(dialogRefs.card.current, {
+				initialFocus: dialogRefs.title.current,
+				returnFocus: () => {
+					const target = opener?.isConnected
+						? opener
+						: openerKey && ui.themeRoot.querySelector(openerKey);
+					opener = null;
+					openerKey = null;
+					if (target instanceof HTMLElement && target.isConnected) {
+						target.focus({ preventScroll: true });
+						if (activeElementOf(target) === target) {
+							return target;
+						}
+					}
+					for (const selector of RETURN_TARGETS) {
+						const fallback = focusFirstIn(selector, ui.themeRoot);
+						if (fallback) {
+							return fallback;
+						}
+					}
+					return null;
+				},
+			});
+			releaseDialog = () => {
+				// Release the page first: focus can't return to an inert opener.
+				release();
+				untrap();
+			};
+		}
+		if (banner && pendingChoicesFocus && bannerRefs.scroll.current) {
+			const [first] = tabbableElements(bannerRefs.scroll.current);
+			if (first) {
+				pendingChoicesFocus = false;
+				first.focus({ preventScroll: true });
+			}
+		}
+		if (banner && pendingCustomizeFocus) {
+			pendingCustomizeFocus = false;
+			bannerEl
+				?.querySelector<HTMLElement>('[data-action="customize"]')
+				?.focus({ preventScroll: true });
+		}
+		// Scroll-edge fades (LAY-08) on the choices and the dialog body.
+		const bannerArea =
+			banner && bannerRefs.scroll.current?.childElementCount
+				? bannerRefs.scroll.current
+				: null;
+		({ area: fadedBanner, stop: bannerFades } = fades(bannerArea, {
+			area: fadedBanner,
+			stop: bannerFades,
+		}));
+		({ area: fadedDialog, stop: dialogFades } = fades(
+			dialog ? dialogRefs.body.current : null,
+			{ area: fadedDialog, stop: dialogFades }
+		));
+	};
+
+	let rendering = false;
+	let renderAgain = false;
+	const render = function render(): void {
+		if (destroyed) {
+			return;
+		}
+		if (rendering) {
+			renderAgain = true;
+			return;
+		}
+		rendering = true;
+		try {
+			const state = controller.getState();
+			linksEl = patch(linksEl, renderLinks(state), linksRegion);
+			const banner = renderBanner(state);
+			if (!banner && bannerEl) {
+				releaseBannerBlock?.();
+				releaseBannerBlock = undefined;
+				bannerEl.remove();
+				bannerEl = null;
+			}
+			if (!(banner || state.banner)) {
+				// The banner closed: nothing is left to expand.
+				expanded = false;
+			}
+			const dialog = renderDialog(state);
+			if (!dialog && dialogEl) {
+				dialogEl.remove();
+				dialogEl = null;
+				releaseDialogTrap();
+			}
+			sync();
+			effects(state, banner, dialog);
+		} finally {
+			rendering = false;
+		}
+		if (renderAgain) {
+			renderAgain = false;
+			render();
+		}
+	};
+
+	// Escape folds the choices or closes the dialog and records nothing; it
+	// never dismisses a banner (PERM-03).
 	const onKeyDown = (event: KeyboardEvent) => {
-		if (!settingsOpen) {
+		if (event.key !== 'Escape' || event.defaultPrevented) {
 			return;
 		}
-		// Escape closes settings and records nothing; it never dismisses a banner.
-		if (event.key === 'Escape') {
-			controller.closeSettings(host);
-			return;
-		}
-		if (event.key !== 'Tab') {
-			return;
-		}
-		const dialog = dialogRegion.querySelector('[role="dialog"]');
-		const focusable = [
-			...(dialog?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []),
-		];
-		const [first] = focusable;
-		const last = focusable.at(-1);
-		const active = activeElement();
-		if (!(first && last)) {
-			return;
-		}
-		if (!dialog?.contains(active)) {
+		if (dialogOpen) {
 			event.preventDefault();
-			first.focus();
-		} else if (event.shiftKey && active === first) {
+			controller.closeSettings(dialogHost);
+		} else if (expanded) {
 			event.preventDefault();
-			last.focus();
-		} else if (!event.shiftKey && active === last) {
-			event.preventDefault();
-			first.focus();
+			controller.closeSettings(bannerHost);
 		}
 	};
 	document.addEventListener('keydown', onKeyDown);
-	repaint.paint = render;
+	repaint.render = render;
 	const unsubscribe = controller.subscribe(render);
 	render();
 
 	return {
 		controller,
 		destroy() {
+			destroyed = true;
 			document.removeEventListener('keydown', onKeyDown);
 			unsubscribe();
+			phoneLayout.stop();
+			releaseBannerBlock?.();
+			releaseBannerBlock = undefined;
+			releaseDialogTrap();
+			bannerFades?.();
+			dialogFades?.();
 			for (const entry of bindings.values()) {
 				entry.stop();
 			}
@@ -1036,6 +836,6 @@ export const mountSessionUI = function mountSessionUI(
 			ui.host.remove();
 		},
 		host: ui.host,
-		openSettings: () => host.openSettings(),
+		openSettings: () => dialogHost.openSettings(),
 	};
 };

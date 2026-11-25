@@ -5,7 +5,10 @@
  * (`../../libs/page-globals`): the blocker imports nothing that a
  * script-tag build places anywhere else.
  */
-import type { ConsentKernel, ConsentSnapshot } from '../../types';
+import type {
+	ConsentKernel,
+	ConsentSnapshot,
+} from '../../consent-kernel.model';
 
 /** One iframe blocker's contract-2 guard. */
 export interface FrameWatch {

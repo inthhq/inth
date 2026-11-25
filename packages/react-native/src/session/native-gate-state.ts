@@ -12,7 +12,7 @@
 import type {
 	NativeSessionGate,
 	NativeSessionGateState,
-} from '../protocol/snapshot';
+} from '../protocol/consent-snapshot.model';
 import type { ConsentSession } from './types';
 
 /**

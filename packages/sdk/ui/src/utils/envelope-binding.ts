@@ -5,7 +5,7 @@
  * a pure projection of the session and a framework can bring its own.
  */
 
-import { SHEET_BELOW_PX } from './envelope-surface';
+import { PHONE_LAYOUT_QUERY } from '@inth/sdk-core/surface-state';
 
 export const CONTROL_ATTRIBUTE = 'data-inth-control';
 
@@ -34,8 +34,9 @@ export interface SurfaceAdapter {
 	/** The viewport width now, read only after first paint. */
 	viewportWidth: () => number | undefined;
 	/**
-	 * Whether the viewport is under the sheet breakpoint now, by the same
-	 * media query the stylesheet uses; `undefined` without `matchMedia`.
+	 * Whether the viewport renders the phone layout now, by
+	 * `PHONE_LAYOUT_QUERY` as the stock banner does; `undefined` without
+	 * `matchMedia`.
 	 */
 	narrow?: () => boolean | undefined;
 }
@@ -118,7 +119,7 @@ export const createDomAdapter = function createDomAdapter(): SurfaceAdapter {
 	return {
 		narrow: () =>
 			typeof matchMedia === 'function'
-				? matchMedia(`(max-width: ${SHEET_BELOW_PX - 1}px)`).matches
+				? matchMedia(PHONE_LAYOUT_QUERY).matches
 				: undefined,
 		observeVisible(element, visible) {
 			if (typeof IntersectionObserver === 'undefined') {

@@ -2,7 +2,7 @@
  * `policyPacks()`: the runtime option that runs the contract-2 kernel.
  */
 import { createSessionKernel } from '../kernel/session-kernel';
-import type { RuntimeContract } from '../runtime/types';
+import type { RuntimeContract } from '../runtime/consent-runtime.model';
 import type { ConsentSessionOptions } from './session';
 
 /** Session options a runtime passes through; `backendURL` defaults to its `projectUrl`. */

@@ -1,181 +1,23 @@
-import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
-import type {
-	SurfaceController,
-	SurfaceHost,
-	SurfaceState,
-} from '@inth/sdk/ui/utils/envelope-controller';
+import type { SurfaceState } from '@inth/sdk/ui/utils/envelope-controller';
 import type {
 	SurfaceControl,
 	SurfaceEnvelope,
 	SurfaceLabel,
 } from '@inth/sdk/ui/utils/envelope-surface';
-import {
-	computed,
-	getCurrentInstance,
-	h,
-	onBeforeUnmount,
-	onMounted,
-	provide,
-	render,
-	shallowRef,
-	toRef,
-	toValue,
-	watch,
-} from 'vue';
+import { computed, toRef, toValue } from 'vue';
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue';
 
-import type { RuntimeConsentConfig } from '../kernel';
-import { createVueSurfaceAdapter, useSessionRefs } from '../session-adapter';
-import { SessionRequiredLinks, sessionParts } from '../session-parts';
+import { useSessionRefs } from '../session-adapter';
 import { useSessionSurface } from '../session-surface';
 import type {
 	SessionRef,
 	SessionSource,
-	SessionSurface,
 	VueConsentSession,
 } from '../session-surface';
-import { symbolSessionSurface } from '../utils/symbols';
-import { useConsentActiveUI } from './activeUI';
-import { useConsentConfig } from './config';
 
-const NO_HOST: SurfaceHost = {
-	closeSettings: () => undefined,
-	openSettings: () => undefined,
-};
-
-/**
- * Renders the stock components below it from a contract-2 session's
- * envelope (impl/sdk.md §4.2), and mounts the links the envelope requires
- * on every page whatever else the page renders. The behaviour is the
- * shared `createSurfaceController`; this exposes its state to Vue with
- * actions bound to the view each state rendered. The first paint uses the
- * controller's fixed width on server and client; the viewport applies once
- * mounted. Call it in a component inside the app that installed the
- * `inth` plugin.
- *
- * @param source - A started session from `createConsentSession({ contract: 2, … })`,
- * or a ref to one that may still be `null`.
- * @example
- * ```ts
- * const session = shallowRef(null);
- * provideConsentSession(session);
- * onMounted(async () => {
- *   const created = createConsentSession({ contract: 2, backendURL });
- *   await created.start();
- *   session.value = created;
- * });
- * ```
- */
-export const provideConsentSession = function provideConsentSession(
-	source: MaybeRefOrGetter<VueConsentSession | null | undefined>
-): Readonly<Ref<SessionSurface | null>> {
-	const activeUI = useConsentActiveUI();
-	const config = useConsentConfig();
-	const instance = getCurrentInstance();
-	const host: SurfaceHost = {
-		closeSettings: () => {
-			activeUI.value = null;
-		},
-		openSettings: () => {
-			activeUI.value = 'manager';
-		},
-	};
-	const current = shallowRef<{
-		controller: SurfaceController;
-		session: VueConsentSession;
-	} | null>(null);
-	const state = shallowRef<SurfaceState | null>(null);
-	let isMounted = false;
-	let unsubscribe: (() => void) | undefined;
-
-	// Subscribing reads the viewport, so it waits for the first paint.
-	const subscribe = function subscribe(): void {
-		const active = current.value;
-		if (!(isMounted && active) || unsubscribe) {
-			return;
-		}
-		const { controller } = active;
-		unsubscribe = controller.subscribe(() => {
-			state.value = controller.getState();
-		});
-		state.value = controller.getState();
-	};
-
-	watch(
-		() => toValue(source),
-		(session, _previous, onCleanup) => {
-			if (!session) {
-				current.value = null;
-				state.value = null;
-				return;
-			}
-			const controller = createSurfaceController(session, {
-				adapter: createVueSurfaceAdapter(),
-			});
-			current.value = { controller, session };
-			state.value = controller.getState();
-			subscribe();
-			onCleanup(() => {
-				unsubscribe?.();
-				unsubscribe = undefined;
-				controller.dispose();
-			});
-		},
-		{ immediate: true }
-	);
-
-	// Opening settings loads the wording formatter (§2.5); leaving them by
-	// any way but Save drops the draft (§3.4: nothing is recorded).
-	watch(
-		[activeUI, () => current.value?.controller],
-		([next, controller], [previous]) => {
-			if (next === 'manager') {
-				controller?.settingsOpened();
-			} else if (previous === 'manager') {
-				controller?.closeSettings(NO_HOST);
-			}
-		}
-	);
-
-	const surface = computed<SessionSurface | null>(() => {
-		const active = current.value;
-		const snapshot = state.value;
-		if (!(active && snapshot)) {
-			return null;
-		}
-		return {
-			...snapshot,
-			controller: active.controller,
-			host,
-			openSettings: host.openSettings,
-			parts: sessionParts,
-			session: active.session,
-		};
-	});
-
-	provide(symbolSessionSurface, surface);
-
-	let region: HTMLElement | undefined;
-	onMounted(() => {
-		isMounted = true;
-		subscribe();
-		region = document.createElement('div');
-		document.body.append(region);
-		const links = h(SessionRequiredLinks, {
-			nonce: (config.value as RuntimeConsentConfig).nonce,
-			surface,
-		});
-		links.appContext = instance?.appContext ?? null;
-		render(links, region);
-	});
-	onBeforeUnmount(() => {
-		if (region) {
-			render(null, region);
-			region.remove();
-		}
-	});
-	return surface;
-};
+// `provideConsentSession` lives in `./provide-consent-session`: it alone
+// reaches the session parts, so the components that read these composables
+// (and a contract-1 page) never load them.
 
 /**
  * Level 0 (impl/sdk.md §4.4): the live contract-2 session, or `null`

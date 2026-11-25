@@ -21,7 +21,7 @@ import {
 } from '@inth/sdk/surface-actions/plain-scripts';
 import { useEffect, useRef, useState } from 'react';
 
-import { useRequiredKernel } from './shared';
+import { useRequiredKernel } from './use-required-kernel';
 
 const loadIframeBlockerModule = () =>
 	import('@inth/sdk/modules/iframe-blocker');

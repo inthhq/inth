@@ -17,7 +17,25 @@
 import { isPurpose } from '@inth/policy-packs/vocabulary';
 import { isV2AgeRange } from '@inth/sdk-schema/v2';
 
+import type {
+	ConsentSnapshot,
+	ConsentState,
+	HydrationRecords,
+	InitResponse,
+	InitResult,
+	KernelActiveUI,
+	KernelConfig,
+	KernelEvent,
+	KernelPrivacySignals,
+	Listener,
+	OptInResult,
+	OptOutRecord,
+	OptOutResult,
+	SaveUISource,
+	SiteAge,
+} from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
+import { EMPTY_OPT_OUT_RECEIPT_DATA } from '../libs/opt-out-state.model';
 import { pendingBootSnapshot } from '../runtime/pending-snapshot';
 import { registerContractTwoHas } from '../session/contract-two-has';
 import { gateHas } from '../session/gate-has';
@@ -33,24 +51,10 @@ import { createConsentSession } from '../session/session';
 import { readGpc } from '../session/signals/gpc';
 import { registerContractTwoTap } from '../surface-actions/contract-two-tap';
 import { contractTwoTapApplies } from '../surface-actions/contract-two-tap-applies';
-import type {
-	ConsentSnapshot,
-	ConsentState,
-	HydrationRecords,
-	InitResponse,
-	InitResult,
-	KernelActiveUI,
-	KernelConfig,
-	KernelEvent,
-	KernelPrivacySignals,
-	Listener,
-	SaveUISource,
-	SiteAge,
-} from '../types';
 import type * as ContractOne from './contract-one';
-import { createDispatcher, createListenerSet } from './dispatch';
-import { createEventBus } from './events';
-import type { InternalKernel } from './internals';
+import { createDispatcher, createListenerSet } from './create-dispatcher';
+import { createEventBus } from './create-event-bus';
+import type { InternalKernel } from './kernel-internals.model';
 import {
 	nextSessionSnapshot,
 	sessionSnapshotChanged,
@@ -199,6 +203,43 @@ export const createSessionKernel = function createSessionKernel(
 	};
 
 	/** Gates read the signal again before the flag is published, so both change in one snapshot. */
+	/**
+	 * Listeners for contract-1 state the session has no equivalent of (the
+	 * opt-out receipt, GPC report and opt-out requests): held until a
+	 * contract-1 kernel takes over, then attached to it.
+	 */
+	const relays: ((kernel: InternalKernel) => void)[] = [];
+	const createRelay = function createRelay<L>(
+		attach: (kernel: InternalKernel, listener: L) => () => void
+	): (listener: L) => () => void {
+		const entries = new Set<{ listener: L; off: (() => void) | null }>();
+		relays.push((kernel) => {
+			for (const entry of entries) {
+				entry.off = attach(kernel, entry.listener);
+			}
+		});
+		return (listener) => {
+			const entry = {
+				listener,
+				off: delegate ? attach(delegate, listener) : null,
+			};
+			entries.add(entry);
+			return () => {
+				entries.delete(entry);
+				entry.off?.();
+			};
+		};
+	};
+	const onOptOutGpcReportedChange = createRelay<(reported: boolean) => void>(
+		(kernel, listener) => kernel.onOptOutGpcReportedChange(listener)
+	);
+	const onOptOutReceiptDataChange = createRelay<
+		Parameters<InternalKernel['onOptOutReceiptDataChange']>[0]
+	>((kernel, listener) => kernel.onOptOutReceiptDataChange(listener));
+	const onOptOutRequestsChange = createRelay<(inFlight: number) => void>(
+		(kernel, listener) => kernel.onOptOutRequestsChange(listener)
+	);
+
 	const observeSignals = function observeSignals(): void {
 		if (session) {
 			session.observeSignals();
@@ -274,6 +315,9 @@ export const createSessionKernel = function createSessionKernel(
 		session?.dispose();
 		for (const entry of forwarded) {
 			entry.off = kernel.events.on(entry.type, entry.listener);
+		}
+		for (const attach of relays) {
+			attach(kernel);
 		}
 		kernel.subscribe((next) => {
 			dispatcher.deliver(listeners, next);
@@ -353,6 +397,89 @@ export const createSessionKernel = function createSessionKernel(
 		}
 	};
 
+	/** The envelope's right links, with the rights each still offers or holds. */
+	const rightLinks = () =>
+		session?.envelope?.controls.filter((c) => c.kind === 'right-link') ?? [];
+
+	/**
+	 * `optOut()` under contract 2: exercise every right a right link offers
+	 * and the person has not exercised yet. The session's restrictions are
+	 * the record; the returned one names no rights, as a local record does
+	 * before the backend answers.
+	 */
+	const optOutAll = async function optOutAll(context: {
+		uiSource?: SaveUISource;
+		actionAt?: number;
+	}): Promise<OptOutResult> {
+		const links = rightLinks();
+		if (!session || links.length === 0) {
+			return { ok: false, reason: 'not-available' };
+		}
+		const options: PressOptions = {
+			actionAt: context.actionAt,
+			source: sourceOf(context.uiSource ?? snapshot.activeUI),
+		};
+		let changed = false;
+		for (const link of links) {
+			for (const right of link.rights ?? []) {
+				if (link.exercised?.includes(right) || link.disabled === true) {
+					continue;
+				}
+				// oxlint-disable-next-line no-await-in-loop -- Acts are ordered.
+				const result = await session.press(link.id, { ...options, right });
+				changed ||= result.ok && result.acts.length > 0;
+			}
+		}
+		commit();
+		const optOut: OptOutRecord = {
+			heldBy: 'device',
+			method: 'button',
+			recordedAt: context.actionAt ?? Date.now(),
+			rights: [],
+		};
+		return { changed, ok: true, optOut };
+	};
+
+	/**
+	 * `optIn()` under contract 2: lift every exercised right. The caller has
+	 * shown the opt-in confirmation (the two-step lift's second step), so a
+	 * lift that asks for confirmation is confirmed here.
+	 */
+	const optInAll = async function optInAll(context: {
+		uiSource?: SaveUISource;
+		actionAt?: number;
+	}): Promise<OptInResult> {
+		const held = rightLinks().filter((c) => (c.exercised?.length ?? 0) > 0);
+		if (!session || held.length === 0) {
+			return { ok: false, reason: 'not-opted-out' };
+		}
+		if (held.some((c) => c.lockReason === 'signal-active')) {
+			return { ok: false, reason: 'gpc-active' };
+		}
+		const options: PressOptions = {
+			actionAt: context.actionAt,
+			source: sourceOf(context.uiSource ?? snapshot.activeUI),
+		};
+		for (const link of held) {
+			for (const right of link.exercised ?? []) {
+				// oxlint-disable-next-line no-await-in-loop -- Acts are ordered.
+				const result = await session.press(link.id, {
+					...options,
+					lift: true,
+					right,
+				});
+				if (result.ok && result.confirmationRequired) {
+					// oxlint-disable-next-line no-await-in-loop -- Step 2 follows step 1.
+					await session.confirm(result.confirmationRequired.requestId, options);
+				}
+			}
+		}
+		commit();
+		return rightLinks().some((c) => (c.exercised?.length ?? 0) > 0)
+			? { ok: false, reason: 'held-by-account' }
+			: { ok: true, optOut: null };
+	};
+
 	const pressResult = function pressResult(result: PressResult) {
 		commit();
 		return result.ok
@@ -369,6 +496,16 @@ export const createSessionKernel = function createSessionKernel(
 			// Only the answer to `sem=2.0` decides the contract; a plain v1 prefetch does not.
 			if (response.contract === 1 && !contractTwo()) {
 				handingOver ??= handOver({ response });
+			}
+		},
+		clearIdentity() {
+			if (delegate) {
+				delegate.clearIdentity();
+				return;
+			}
+			carry((kernel) => kernel.clearIdentity());
+			if (snapshot.user) {
+				commit({ user: null });
 			}
 		},
 		commands: {
@@ -409,6 +546,14 @@ export const createSessionKernel = function createSessionKernel(
 				}
 			},
 			init,
+			optIn(context = {}) {
+				return delegate ? delegate.commands.optIn(context) : optInAll(context);
+			},
+			optOut(context = {}) {
+				return delegate
+					? delegate.commands.optOut(context)
+					: optOutAll(context);
+			},
 			async save(saveInput, context = {}) {
 				if (delegate) {
 					return delegate.commands.save(saveInput, context);
@@ -457,9 +602,15 @@ export const createSessionKernel = function createSessionKernel(
 				};
 			},
 		},
+		getOptOutReceiptData: () =>
+			delegate?.getOptOutReceiptData() ?? EMPTY_OPT_OUT_RECEIPT_DATA,
+		getOptOutRequestsInFlight: () => delegate?.getOptOutRequestsInFlight() ?? 0,
 		getProvisionalSubject: () =>
 			delegate ? delegate.getProvisionalSubject() : provisionalSubject,
 		getRecordsGeneration: () => delegate?.getRecordsGeneration() ?? 0,
+		getSavesHold: () => delegate?.getSavesHold(),
+		getServerOptOutReceiptData: () =>
+			delegate?.getServerOptOutReceiptData() ?? EMPTY_OPT_OUT_RECEIPT_DATA,
 		getServerSnapshot: () => delegate?.getServerSnapshot() ?? serverSnapshot,
 		getSnapshot: () => (delegate ? delegate.getSnapshot() : snapshot),
 		holdSaves(until) {
@@ -494,6 +645,7 @@ export const createSessionKernel = function createSessionKernel(
 			}
 			return { changed: false, ok: true };
 		},
+		isOptOutGpcReported: () => delegate?.isOptOutGpcReported() ?? false,
 		markLive(at) {
 			if (delegate) {
 				delegate.markLive(at);
@@ -513,6 +665,9 @@ export const createSessionKernel = function createSessionKernel(
 			provisionalSubject = id;
 			carry((kernel) => kernel.markProvisionalSubject(id));
 		},
+		onOptOutGpcReportedChange,
+		onOptOutReceiptDataChange,
+		onOptOutRequestsChange,
 		refresh(at = Date.now()) {
 			if (delegate) {
 				return delegate.refresh(at);

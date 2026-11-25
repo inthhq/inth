@@ -23,16 +23,16 @@ import {
 	useSessionText,
 } from '../hooks/use-consent-session';
 import { useConsentStatus } from '../hooks/use-consent-status';
-import { isStatusPromptOwed } from '../lib/selectors';
-import type { ConsentStatus } from '../lib/selectors';
-import { claimPrompt } from '../native/without-native-ui';
+import { isStatusPromptOwed } from '../lib/consent-selectors.model';
+import type { ConsentStatus } from '../lib/consent-selectors.model';
+import { claimPrompt } from '../native/watch-without-native-ui';
 import type {
 	ConsentSnapshot,
 	Envelope,
 	EnvelopeControl,
 	PressResult,
 } from '../protocol';
-import { useConsentClient } from '../provider/consent-context';
+import { useConsentClient } from '../provider/consent-client-context';
 import {
 	controlLabel,
 	lockedTextMissing,
@@ -46,12 +46,17 @@ import type {
 	SessionCapture,
 } from '../session/types';
 import { ConsentDialog } from './consent-dialog';
-import { ConsentBrandingTag } from './internal/branding-tag';
+import { ConsentBrandingTag } from './internal/consent-branding-tag';
 import {
 	CONSENT_BUTTON_ROW_ITEM,
 	ConsentButton,
 } from './internal/consent-button';
 import { ConsentCategoryRow } from './internal/consent-category-row';
+import {
+	isConsentCopyEqual,
+	selectConsentCopy,
+} from './internal/consent-copy.model';
+import type { ConsentCopy } from './internal/consent-copy.model';
 import {
 	ConsentSurface,
 	ConsentSurfaceBody,
@@ -60,8 +65,6 @@ import {
 	ConsentSurfaceTitle,
 	useConsentSurfaceFrame,
 } from './internal/consent-surface';
-import { isConsentCopyEqual, selectConsentCopy } from './internal/copy';
-import type { ConsentCopy } from './internal/copy';
 import {
 	carriesNotice,
 	deliverLinks,
@@ -78,7 +81,7 @@ import type { ConsentStyles } from './theme/use-consent-styles';
 /** Props for {@link ConsentBanner}. */
 export interface ConsentBannerProps {
 	/**
-	 * Hide the "Secured by c15t" tab.
+	 * Hide the "Consent by c15t" tab.
 	 *
 	 * Off by default, which is what the web surfaces do: the tab is what tells a
 	 * subject who is holding their consent, and a plan that has already paid for

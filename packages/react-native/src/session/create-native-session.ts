@@ -19,8 +19,8 @@ import type {
 	ConsentSessionOptions,
 } from '@inth/sdk/session';
 
-import { isProduction } from '../native/client';
-import { getNativeInth } from '../native/module';
+import { isProduction } from '../native/create-consent-client';
+import { getNativeInth } from '../native/get-native-inth';
 import { registerDiagnostics } from './diagnostics';
 import type { NativeGateContext, NativeGateSink } from './native-gate-state';
 import {

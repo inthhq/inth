@@ -13,7 +13,7 @@ import { DRAFT_KINDS, shownValue } from '../../session/session-draft';
 import { controlLabel } from '../../session/session-text';
 import type { SessionText } from '../../session/session-text';
 import type { ConsentSession, SessionPolicyView } from '../../session/types';
-import type { ConsentCopy } from './copy';
+import type { ConsentCopy } from './consent-copy.model';
 
 /** One switch row, with the rows nested under it. */
 export interface ConsentSessionRow {

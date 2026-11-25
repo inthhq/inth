@@ -23,7 +23,7 @@ import {
 	stashXhr,
 	XHR_REQUEST,
 } from './hold';
-import type { NetworkBlockerTools } from './types';
+import type { NetworkBlockerTools } from './network-blocker.model';
 
 const contractTwoTools: Pick<NetworkBlockerTools, 'gate'> = {
 	gate: ruleGate,

@@ -26,7 +26,7 @@ import {
 	getEffectiveGateState,
 	has,
 } from '../has';
-import type { ScriptLoaderTools } from './types';
+import type { ScriptLoaderTools } from './script-loader.model';
 
 const contractTwoTools: Pick<ScriptLoaderTools, 'contractTwo'> = {
 	contractTwo: contractTwoGates,

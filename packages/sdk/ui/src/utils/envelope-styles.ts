@@ -28,5 +28,4 @@ export const SESSION_CSS = `@layer components{
 .${SESSION_CLASSES.persistentLinks}[${BANNER_OPEN_ATTRIBUTE}]{inset-block-end:auto;inset-block-start:1rem}
 .${SESSION_CLASSES.persistentLinks}>a,.${SESSION_CLASSES.persistentLinks}>button,.${SESSION_CLASSES.persistentLinks}>span>a,.${SESSION_CLASSES.persistentLinks}>span>button{display:inline-flex;align-items:center;min-width:24px;min-height:24px}
 .${SESSION_CLASSES.optOutIcon}{display:inline-block;flex:none;width:30px;height:14px;margin-inline-start:0.25rem;vertical-align:middle}
-@media (max-width:639px){[data-testid="consent-banner-root"][data-container="responsive"]{padding:0}[data-testid="consent-banner-root"][data-container="responsive"] [data-testid="consent-banner-card"]{width:100%;max-width:none;border-end-start-radius:0;border-end-end-radius:0}}
 }`;

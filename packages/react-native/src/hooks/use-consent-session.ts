@@ -15,11 +15,14 @@ import {
 	useSyncExternalStore,
 } from 'react';
 
-import { isCategoryAllowed } from '../lib/selectors';
+import { isCategoryAllowed } from '../lib/consent-selectors.model';
 import type { ConsentSnapshot, Envelope, EnvelopeControl } from '../protocol';
-import type { PressResult, SessionCommandSource } from '../protocol/commit';
-import { CONSENT_CATEGORIES } from '../protocol/vocabulary';
-import type { AllConsentNames } from '../protocol/vocabulary';
+import type {
+	PressResult,
+	SessionCommandSource,
+} from '../protocol/commit-payload.model';
+import { CONSENT_CATEGORIES } from '../protocol/consent-vocabulary.model';
+import type { AllConsentNames } from '../protocol/consent-vocabulary.model';
 import { ConsentSessionContext } from '../provider/consent-session-context';
 import {
 	DRAFT_KINDS,

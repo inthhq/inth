@@ -1,5 +1,10 @@
-import { consentTypes, resolveCategoryTitle } from '@inth/sdk/engine';
 import type { AllConsentNames, ConsentType } from '@inth/sdk/engine';
+import {
+	consentTypes,
+	resolveCategoryOptOutLock,
+	resolveCategoryTitle,
+	resolveOptOutCopy,
+} from '@inth/sdk/surface-state';
 import accordionStyles from '@inth/sdk/ui/styles/components/accordion';
 import {
 	createContext,
@@ -13,15 +18,15 @@ import type { ComponentPropsWithoutRef, ReactNode, Ref } from 'react';
 import { useTranslations } from '~/component-hooks/use-translations';
 import { Box } from '~/components/shared/primitives/box';
 import type { BoxProps } from '~/components/shared/primitives/box';
-import { LucideIcon } from '~/components/shared/ui/icon';
+import { LucideIcon } from '~/components/shared/ui/lucide-icon';
 import * as PreferenceItem from '~/components/shared/ui/preference-item';
 import * as RadixSwitch from '~/components/shared/ui/switch';
 import { useSessionSurface } from '~/context/session-surface-context';
 import { useConsentDraftSlice, useConsentDraftStore } from '~/draft';
-import { useExplicitChoice, useRestrictions } from '~/hooks';
+import { useSnapshot } from '~/hooks';
 import { useTheme } from '~/hooks/use-theme';
 
-import { ConsentWidgetVendorList } from './vendor-list';
+import { ConsentWidgetVendorList } from './preferences-vendor-list';
 
 interface ConsentWidgetAccordionContextValue {
 	noStyle?: boolean;
@@ -145,7 +150,8 @@ interface ConsentWidgetAccordionRowProps {
 	consent: ConsentType;
 	title: string;
 	description: string;
-	restricted: boolean;
+	gpcLocked: boolean;
+	restrictionReason: string | null;
 	open: boolean;
 	noStyle?: boolean;
 	onToggleItem: (value: string, open: boolean) => void;
@@ -159,7 +165,8 @@ const ConsentWidgetAccordionRow = ({
 	consent,
 	title,
 	description,
-	restricted,
+	gpcLocked,
+	restrictionReason,
 	open,
 	noStyle,
 	onToggleItem,
@@ -169,6 +176,7 @@ const ConsentWidgetAccordionRow = ({
 		draft,
 		(snapshot) => snapshot.values[consent.name]
 	);
+	const disabled = Boolean(consent.disabled) || gpcLocked;
 
 	return (
 		<PreferenceItem.Root
@@ -226,22 +234,22 @@ const ConsentWidgetAccordionRow = ({
 						aria-label={title}
 						checked={checked}
 						aria-describedby={
-							restricted ? `inth-restriction-${consent.name}` : undefined
+							restrictionReason ? `inth-restriction-${consent.name}` : undefined
 						}
 						onCheckedChange={(value) => draft.set(consent.name, value)}
-						disabled={consent.disabled}
+						disabled={disabled}
 						size="small"
 						data-testid={`consent-widget-switch-${consent.name}`}
 					/>
 				</PreferenceItem.Control>
 			</ConsentWidgetAccordionTrigger>
-			{restricted ? (
+			{restrictionReason ? (
 				<output
 					className={noStyle ? undefined : accordionStyles.restriction}
 					data-testid={`consent-widget-restriction-${consent.name}`}
 					id={`inth-restriction-${consent.name}`}
 				>
-					Your saved choice is restricted by the current privacy settings.
+					{restrictionReason}
 				</output>
 			) : null}
 			<ConsentWidgetAccordionContent
@@ -258,6 +266,7 @@ const ConsentWidgetAccordionRow = ({
 				{description}
 				<ConsentWidgetVendorList
 					category={consent.name}
+					hideHint={gpcLocked}
 					noStyle={noStyle}
 				/>
 			</ConsentWidgetAccordionContent>
@@ -273,20 +282,36 @@ const ConsentWidgetAccordionItems = () => {
 		useConsentDraftStore(),
 		(state) => state.displayedCategories
 	);
-	const explicitChoice = useExplicitChoice();
-	const restrictions = useRestrictions();
-	// Only a saved grant that the current policy or a privacy signal
-	// overrides is "restricted". An unsaved draft toggle is not.
-	const isRestricted = function isRestricted(name: AllConsentNames): boolean {
-		if (name === 'necessary') {
-			return false;
-		}
-		const decision = explicitChoice?.categories[name];
-		return decision?.value === true && (restrictions[name]?.length ?? 0) > 0;
-	};
+	const snapshot = useSnapshot();
 	const { noStyle, onToggleItem, openValues } =
 		useConsentWidgetAccordionContext();
 	const translations = useTranslations();
+	const optOutCopy = resolveOptOutCopy(translations);
+
+	const restrictionReasonFor = function restrictionReasonFor(
+		name: AllConsentNames,
+		optOutLock: ReturnType<typeof resolveCategoryOptOutLock>
+	): string | null {
+		if (name === 'necessary') {
+			return null;
+		}
+		if (optOutLock === 'gpc-active') {
+			return optOutCopy.lockedByGpc;
+		}
+		if (optOutLock === 'held-by-account') {
+			return optOutCopy.lockedByAccount;
+		}
+		const decision = snapshot.explicitChoice?.categories[name];
+		const reasons = snapshot.restrictions[name];
+		if (
+			decision?.value === true &&
+			reasons?.some((reason) => reason !== 'opt-out')
+		) {
+			return 'Your saved choice is restricted by the current privacy settings.';
+		}
+		return null;
+	};
+
 	const consents = useMemo(
 		() =>
 			displayedCategories.flatMap((name) =>
@@ -308,21 +333,25 @@ const ConsentWidgetAccordionItems = () => {
 		));
 	}
 
-	return consents.map((consent) => (
-		<ConsentWidgetAccordionRow
-			key={consent.name}
-			consent={consent}
-			description={
-				translations.consentTypes[consent.name]?.description ??
-				consent.description
-			}
-			noStyle={noStyle}
-			onToggleItem={onToggleItem}
-			open={openValues.includes(consent.name)}
-			restricted={isRestricted(consent.name)}
-			title={resolveCategoryTitle(translations, consent.name)}
-		/>
-	));
+	return consents.map((consent) => {
+		const optOutLock = resolveCategoryOptOutLock(snapshot, consent.name);
+		return (
+			<ConsentWidgetAccordionRow
+				key={consent.name}
+				consent={consent}
+				description={
+					translations.consentTypes[consent.name]?.description ??
+					consent.description
+				}
+				gpcLocked={optOutLock === 'gpc-active'}
+				noStyle={noStyle}
+				onToggleItem={onToggleItem}
+				open={openValues.includes(consent.name)}
+				restrictionReason={restrictionReasonFor(consent.name, optOutLock)}
+				title={resolveCategoryTitle(translations, consent.name)}
+			/>
+		);
+	});
 };
 
 const ConsentWidgetAccordionItem = createForwardRef<

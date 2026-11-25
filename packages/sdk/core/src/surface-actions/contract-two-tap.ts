@@ -3,8 +3,8 @@
  * applies, so a contract-1 page carries none of it.
  */
 
+import type { ConsentSnapshot } from '../consent-kernel.model';
 import type { EarlyConsentTap } from '../libs/page-globals';
-import type { ConsentSnapshot } from '../types';
 
 /** Whether an early tap applies to a contract-2 snapshot. */
 export type ContractTwoTap = (

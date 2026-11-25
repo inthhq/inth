@@ -1,10 +1,21 @@
 /**
  * Maps a contract-2 envelope (impl/sdk.md §4.1) onto the props the stock
  * surfaces already take: footer action groups in the `PresentationAction`
- * vocabulary, preference rows, persistent links and the container. Every
- * framework renders from this, so none of them decides policy. Types are
- * structural, so this module needs no engine or session dependency.
+ * vocabulary, preference rows, persistent links and the Card, Banner or
+ * Drawer layout `resolveLayout` decides. Every framework renders from this,
+ * so none of them decides policy. Envelope types are structural, so this
+ * module needs no engine or session dependency.
  */
+
+import type {
+	ConsentContainer,
+	ConsentLayoutOptions,
+	ResolvedConsentLayout,
+} from '@inth/sdk-core';
+import {
+	PHONE_LAYOUT_MAX_WIDTH,
+	resolveLayout,
+} from '@inth/sdk-core/surface-state';
 
 /** The envelope control fields the stock surfaces read. */
 export interface SurfaceControl {
@@ -87,9 +98,6 @@ export type SurfaceAction =
 
 /** The control a synthesized Save button stands for; `session.save()` commits it. */
 export const SAVE_CONTROL = 'save';
-
-/** Below this viewport width a responsive envelope renders as a sheet. */
-export const SHEET_BELOW_PX = 640;
 
 /** English fallbacks for text the stock UI adds; a slot in the wording wins. */
 export const ENGLISH_SURFACE_TEXT = {
@@ -384,43 +392,110 @@ export const surfaceLinks = function surfaceLinks(
 export const rightExercised = (control: SurfaceControl): boolean =>
 	(control.exercised?.length ?? 0) > 0;
 
+/** The layout for each viewport, as the new `ConsentBanner` takes it (`container`). */
+export interface SurfaceLayout {
+	readonly desktop: ResolvedConsentLayout;
+	readonly phone: ResolvedConsentLayout;
+}
+
+/** What a host and the pack add to the envelope's container. */
+export interface SurfaceLayoutInput {
+	/**
+	 * The host's prompt presentation (`container`, `edgeStyle`,
+	 * `blockUntilChoice`), as under contract 1. A host container replaces
+	 * the envelope's, which is the default for installs without one.
+	 */
+	readonly presentation?: ConsentLayoutOptions;
+	/** The pack's `pageBlocking` duty: `forbidden` wins over any request. */
+	readonly pageBlocking?: 'forbidden' | 'allowed';
+}
+
 /**
- * The container to render: the envelope's, or for `responsive` a bar for a
- * notice, a card for a choice and a sheet under 640 px (§4.3).
+ * The Card, Banner or Drawer a contract-2 container renders as (§4.3): a
+ * bar is a bottom Banner, a card a Card in the `start` corner, a drawer an
+ * `end` Drawer and a sheet a bottom Drawer.
  */
-export const resolveSurfaceContainer = function resolveSurfaceContainer(
+export const layoutContainerOf = function layoutContainerOf(
+	container: SurfaceContainer
+): ConsentContainer {
+	switch (container) {
+		case 'bar':
+			return { edge: 'bottom', type: 'banner' };
+		case 'drawer':
+			return { side: 'end', type: 'drawer' };
+		case 'sheet':
+			return { side: 'bottom', type: 'drawer' };
+		default:
+			return { position: 'start', type: 'card' };
+	}
+};
+
+/**
+ * The envelope's container for one viewport: its own, or for `responsive`
+ * a bar for a notice and a card for a choice, and a sheet on a phone
+ * (§4.3).
+ */
+const envelopeContainerAt = function envelopeContainerAt(
 	env: Pick<SurfaceEnvelope, 'container' | 'firstLayer'>,
-	viewportWidth: number
+	viewport: 'desktop' | 'phone'
 ): SurfaceContainer {
 	if (env.container !== 'responsive') {
 		return env.container;
 	}
-	if (viewportWidth < SHEET_BELOW_PX) {
+	if (viewport === 'phone') {
 		return 'sheet';
 	}
 	return env.firstLayer === 'notice' ? 'bar' : 'card';
 };
 
 /**
- * The existing prompt layout a container renders with: a sheet is a
- * full-width bottom bar, a card the floating card and a drawer the docked
- * corner widget.
+ * The banner's layout on both viewports, through the same `resolveLayout`
+ * contract 1 uses: the host's presentation, else the envelope's container;
+ * blocking when the host or the presentation asks and the pack does not
+ * forbid it, and only for a choice.
  */
-export const containerLayout = function containerLayout(
-	container: SurfaceContainer
-): {
-	variant: 'bar' | 'floating' | 'widget';
-	position: 'bottom' | 'bottom-left' | 'bottom-right';
-} {
-	switch (container) {
+export const resolveSurfaceLayout = function resolveSurfaceLayout(
+	env: Pick<SurfaceEnvelope, 'container' | 'firstLayer' | 'blocking'>,
+	input: SurfaceLayoutInput = {}
+): SurfaceLayout {
+	const { presentation } = input;
+	const at = (viewport: 'desktop' | 'phone') =>
+		resolveLayout({
+			blockUntilChoice: presentation?.blockUntilChoice ?? env.blocking,
+			blockingConstraint:
+				input.pageBlocking === 'forbidden' ? 'forbidden' : 'allowed',
+			container:
+				presentation?.container ??
+				layoutContainerOf(envelopeContainerAt(env, viewport)),
+			edgeStyle: presentation?.edgeStyle,
+			// Contract 2 has no permission model; the pack's duties decide blocking.
+			model: 'opt-in',
+			prompt: env.firstLayer === 'notice' ? 'notice' : 'choice',
+			viewport,
+		});
+	return { desktop: at('desktop'), phone: at('phone') };
+};
+
+/** The contract-2 container a resolved layout is on screen as, for the act (§4.3, §10.10). */
+export const renderedContainerOf = function renderedContainerOf(
+	layout: Pick<ResolvedConsentLayout, 'type' | 'placement'>
+): SurfaceContainer {
+	switch (layout.type) {
+		case 'banner':
+			return 'bar';
 		case 'card':
-			return { position: 'bottom-left', variant: 'floating' };
-		case 'drawer':
-			return { position: 'bottom-right', variant: 'widget' };
+			return 'card';
 		default:
-			return { position: 'bottom', variant: 'bar' };
+			return layout.placement === 'drawer-start' ||
+				layout.placement === 'drawer-end'
+				? 'drawer'
+				: 'sheet';
 	}
 };
+
+/** Whether `width` renders the phone layout, as `PHONE_LAYOUT_QUERY` does. */
+export const isPhoneWidth = (width: number): boolean =>
+	width <= PHONE_LAYOUT_MAX_WIDTH;
 
 /**
  * The element that carries notices or objection routes: the first layer's

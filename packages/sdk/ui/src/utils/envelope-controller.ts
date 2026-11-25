@@ -13,12 +13,13 @@ import { bindControl, createDomAdapter } from './envelope-binding';
 import type { BindingSession, SurfaceAdapter } from './envelope-binding';
 import {
 	carrierTargets,
-	containerLayout,
 	createSurfaceText,
 	ENGLISH_SURFACE_TEXT,
 	fallbackTitle,
+	isPhoneWidth,
 	NOTICE_SLOTS,
-	resolveSurfaceContainer,
+	renderedContainerOf,
+	resolveSurfaceLayout,
 	SAVE_CONTROL,
 	surfaceActions,
 	surfaceLinks,
@@ -26,6 +27,8 @@ import {
 } from './envelope-surface';
 import type {
 	CarrierId,
+	SurfaceLayout,
+	SurfaceLayoutInput,
 	SurfaceAction,
 	SurfaceActions,
 	SurfaceContainer,
@@ -124,6 +127,8 @@ export interface ControllerSession extends BindingSession {
 		readonly policy: {
 			readonly hash?: string;
 			readonly notices: readonly SurfaceNotice[];
+			/** The pack's `pageBlocking` duty decides whether the banner may block. */
+			readonly duties?: { readonly pageBlocking?: 'forbidden' | 'allowed' };
 			readonly rights?: readonly {
 				readonly id: string;
 				readonly placement: readonly string[];
@@ -292,13 +297,19 @@ export interface SurfaceState {
 	readonly description: string | undefined;
 	readonly settings: SurfaceActions | null;
 	/**
-	 * `data-container`: the envelope's, or `responsive` for CSS to pick by
-	 * viewport. While the banner is open, `container`, `layout` and
-	 * `blocking` come from the view it opened with.
+	 * The envelope's container (`responsive` included), for `data-container`.
+	 * While the banner is open, `container`, `layout` and `blocking` come
+	 * from the view it opened with.
 	 */
 	readonly container: SurfaceRendered | null;
-	readonly layout: ReturnType<typeof containerLayout> | null;
-	/** `pageBlocking` chosen by presentation. */
+	/**
+	 * The banner's Card, Banner or Drawer on each viewport, as the stock
+	 * `ConsentBanner` takes it (`container`): the host's presentation, else
+	 * the envelope's container, through `resolveLayout`. Pick `phone` where
+	 * `PHONE_LAYOUT_QUERY` matches, as under contract 1.
+	 */
+	readonly layout: SurfaceLayout | null;
+	/** Whether the banner blocks the page on desktop (`layout.desktop.blocking`). */
 	readonly blocking: boolean;
 	readonly rows: readonly SurfaceRow[];
 	readonly rowViews: readonly SurfaceRowView[];
@@ -407,8 +418,13 @@ export interface SurfaceController {
 		element: Element,
 		options?: { code?: boolean }
 	) => () => void;
-	/** The viewport width, for hosts without `matchMedia`; responsive containers no longer change the state. */
+	/** The viewport width, for hosts without `matchMedia`; it only decides the container an act records. */
 	setViewportWidth: (width: number) => void;
+	/**
+	 * The host's prompt presentation (`container`, `edgeStyle`,
+	 * `blockUntilChoice`), the same props contract 1 takes.
+	 */
+	setPresentation: (presentation: SurfaceLayoutInput['presentation']) => void;
 	/** Stops every observer, timer and subscription. */
 	dispose: () => void;
 }
@@ -452,6 +468,8 @@ export const createSurfaceController = function createSurfaceController(
 		viewportWidth?: number;
 		/** Loads the formatter `settingsOpened` hands the session; the ICU one by default. */
 		loadFormatter?: () => Promise<SurfaceWordingFormatter>;
+		/** The host's prompt presentation; see {@link SurfaceController.setPresentation}. */
+		presentation?: SurfaceLayoutInput['presentation'];
 	} = {}
 ): SurfaceController {
 	const adapter = options.adapter ?? createDomAdapter();
@@ -462,6 +480,7 @@ export const createSurfaceController = function createSurfaceController(
 	const draft = new Map<string, boolean>();
 	let draftView: SurfaceView | null = null;
 	let width = options.viewportWidth ?? FIRST_PAINT_WIDTH;
+	let { presentation } = options;
 	let confirm: SurfaceConfirm | null = null;
 	let staleNote = false;
 	let formatterAsked = false;
@@ -522,14 +541,18 @@ export const createSurfaceController = function createSurfaceController(
 		wording: session.view?.wording?.templateSet,
 	});
 
-	/** The container on screen now: CSS picks a responsive one by the same media query. */
+	/** The layout `env` renders with: the host's presentation, else its own container. */
+	const layoutOf = (env: SurfaceEnvelope): SurfaceLayout =>
+		resolveSurfaceLayout(env, {
+			pageBlocking: session.view?.policy.duties?.pageBlocking,
+			presentation,
+		});
+
+	/** The container on screen now, by the media query the stock banner picks its layout with. */
 	const onScreen = function onScreen(view: SurfaceView): SurfaceContainer {
-		const narrow = adapter.narrow?.();
-		let at = width;
-		if (narrow !== undefined) {
-			at = narrow ? 0 : FIRST_PAINT_WIDTH;
-		}
-		return resolveSurfaceContainer(view.envelope, at);
+		const layout = layoutOf(view.envelope);
+		const phone = adapter.narrow?.() ?? isPhoneWidth(width);
+		return renderedContainerOf(phone ? layout.phone : layout.desktop);
 	};
 
 	const carriersOf = function carriersOf(
@@ -663,17 +686,15 @@ export const createSurfaceController = function createSurfaceController(
 			: null;
 	};
 
-	const shownLayout = (env: SurfaceEnvelope | null) =>
-		env
-			? containerLayout(resolveSurfaceContainer(env, FIRST_PAINT_WIDTH))
-			: null;
-
 	// oxlint-disable-next-line complexity -- One projection of the envelope.
 	const compute = function compute(): SurfaceState {
 		const env = session.envelope;
 		const text = textNow();
 		const view = env ? viewOf(env, text) : null;
 		const shown = banner.phase === 'open' ? banner.shown : null;
+		// The banner's own view: delivery that ends the first layer does not move it.
+		const layoutEnv = shown?.view.envelope ?? env;
+		const layout = layoutEnv ? layoutOf(layoutEnv) : null;
 		const settings = env ? surfaceActions(env, 'settings') : null;
 		const labels: Partial<Record<SurfaceAction, string>> = {};
 		for (const actions of [settings, shown?.footer]) {
@@ -730,7 +751,7 @@ export const createSurfaceController = function createSurfaceController(
 			// oxlint-disable-next-line no-use-before-define -- As above.
 			actions: makeActions('settings', () => view, 'dialog'),
 			banner: shownBanner,
-			blocking: (shown?.view.envelope ?? env)?.blocking === true,
+			blocking: layout?.desktop.blocking ?? false,
 			cancelText: text.slot('control.cancel')?.text ?? 'Cancel',
 			carriers,
 			closeText: text.slot('control.close')?.text ?? 'Close',
@@ -739,7 +760,7 @@ export const createSurfaceController = function createSurfaceController(
 				text.slot('confirm.lift')?.text ??
 				'Confirm that you want to allow this again.',
 			confirmYesText: text.slot('confirm.lift.yes')?.text ?? 'Confirm',
-			container: (shown?.view.envelope ?? env)?.container ?? null,
+			container: layoutEnv?.container ?? null,
 			description: shown?.body?.text,
 			envelope: env,
 			errors,
@@ -747,8 +768,7 @@ export const createSurfaceController = function createSurfaceController(
 				text.slot('status.exercised')?.text ?? ENGLISH_SURFACE_TEXT.exercised,
 			first: shown?.footer ?? null,
 			labels,
-			// The banner's own view: delivery that ends the first layer does not move it.
-			layout: shownLayout(shown?.view.envelope ?? env),
+			layout,
 			liftText: text.slot('control.lift')?.text ?? 'Allow again',
 			links,
 			noticeHref:
@@ -1179,6 +1199,13 @@ export const createSurfaceController = function createSurfaceController(
 		width = next;
 	};
 
+	const setPresentation = function setPresentation(
+		next: SurfaceLayoutInput['presentation']
+	): void {
+		presentation = next;
+		notify();
+	};
+
 	return {
 		act: live((action, layer, host, view, source) =>
 			act(action, layer, host, view, source ?? sourceOf(layer))
@@ -1277,6 +1304,7 @@ export const createSurfaceController = function createSurfaceController(
 			act(action, 'first', host, shown.view, 'banner', tap.at);
 			return true;
 		},
+		setPresentation: live(setPresentation),
 		setViewportWidth: live(setViewportWidth),
 		settingsOpened: live(() => {
 			if (formatterAsked || !session.setWordingFormatter) {
@@ -1338,6 +1366,8 @@ export interface FirstPaintInput {
 	readonly subjectId?: string;
 	/** Formatted slot text; defaults to the `/init` wording with no substitution. */
 	readonly slotText?: (slot: string) => SurfaceLabel | null;
+	/** The host's prompt presentation, as the browser's controller gets it. */
+	readonly presentation?: SurfaceLayoutInput['presentation'];
 }
 
 const refused = (): Promise<SurfacePressResult> =>
@@ -1380,6 +1410,7 @@ export const projectFirstPaint = function projectFirstPaint(
 			viewportWidth: () => undefined,
 			watchViewport: () => () => undefined,
 		},
+		presentation: input.presentation,
 	});
 	const state = controller.getState();
 	controller.dispose();

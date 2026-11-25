@@ -15,8 +15,8 @@
  * @packageDocumentation
  */
 
+import type { ConsentSnapshot } from '../consent-kernel.model';
 import { warnInDevelopment } from '../libs/is-production';
-import type { ConsentSnapshot } from '../types';
 import { purposeKey } from './gate-key';
 import {
 	ACTIVATED_ATTRIBUTE,

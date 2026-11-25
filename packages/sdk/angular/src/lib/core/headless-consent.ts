@@ -1,6 +1,11 @@
 import { computed, inject, Injectable, isDevMode } from '@angular/core';
 import type { Signal } from '@angular/core';
-import type { ActiveUI, ResolvedConsentPresentation } from '@inth/sdk/engine';
+import type {
+	ActiveUI,
+	OptOutResult,
+	ResolvedConsentPresentation,
+	SaveUISource,
+} from '@inth/sdk/engine';
 import { resolveConsentPresentation } from '@inth/sdk/surface-state';
 
 import { ConsentSession } from '../shared/consent-session';
@@ -79,6 +84,14 @@ export class HeadlessConsent {
 	}
 
 	/**
+	 * Record an opt-out in one click and open the confirmation view under an
+	 * opt-out policy. Under other policy models, open the preference dialog.
+	 */
+	optOut(context?: { uiSource?: SaveUISource }): Promise<OptOutResult> {
+		return this.#consent.requestOptOut(context);
+	}
+
+	/**
 	 * Perform one consent action: `accept` and `reject` record a bulk choice,
 	 * `save` records the draft, `dismiss` dismisses a notice, and `customize`
 	 * opens the dialog.
@@ -132,11 +145,6 @@ export class HeadlessConsent {
 		const state = session?.state();
 		const banner = surface === 'banner';
 		const resolved = resolveConsentPresentation({
-			// Contract 2: the envelope's container and blocking (§4.3).
-			override:
-				state && banner
-					? { ...state.layout, blocking: state.blocking }
-					: undefined,
 			policy: this.#consent.policyRule(),
 			presentation: this.#consent.presentation(),
 			surface: banner ? 'prompt' : 'preferences',
@@ -145,10 +153,15 @@ export class HeadlessConsent {
 		if (!state) {
 			return { ...resolved, isVisible: activeUI === surface };
 		}
-		// Contract 2: the envelope decides the actions and when they show (§4.2).
+		// Contract 2: the envelope decides the actions and when they show
+		// (§4.2), and the controller resolves the prompt's Card, Banner or
+		// Drawer and its blocking from the envelope and the host (§4.3).
 		const actions = banner ? state.banner?.footer : state.settings;
 		return {
 			...resolved,
+			...(banner
+				? { blocking: state.blocking, container: state.layout }
+				: undefined),
 			actionGroups:
 				actions?.actionGroups ?? (banner ? [] : resolved.actionGroups),
 			isVisible: banner

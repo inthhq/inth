@@ -1,15 +1,30 @@
 /**
  * The page's contract-2 surfaces: the shared surface controller
- * (`@inth/sdk/ui/utils/envelope-controller`) turned into the Astro banner's
- * DOM, the required links, and the `<ConsentDialogLink>` triggers bound to
- * `links:settings`. Every decision is the controller's; this file is its
- * DOM host. It renders the controller's state, binds controls, hands each
+ * (`@inth/sdk/ui/utils/envelope-controller`) turned into the consent
+ * prompt's Card, Banner or Drawer (the same markup `prompt.astro` renders,
+ * from `../prompt/render-prompt`), the required links, the
+ * `<ConsentDialogLink>` triggers bound to `links:settings`, and the
+ * `<PrivacyChoicesLink>`s. Every decision is the controller's; this file
+ * is its DOM host, as React's prompt surface is under
+ * `ConsentSessionProvider`. It renders the controller's state, opens the
+ * session's settings in place on Customize, binds controls, hands each
  * notice carrier to `observe`, and routes clicks through the bound action
  * sets of the state they were rendered from.
  *
  * @internal
  */
 
+import { getSurfaceSession, PHONE_LAYOUT_QUERY } from '@inth/sdk/engine';
+import type { ConsentKernel, ConsentSnapshot } from '@inth/sdk/engine';
+import { announcementText } from '@inth/sdk/surface-state';
+import {
+	afterMotion,
+	attachLiveRegion,
+	attachPageBlock,
+	attachTopLayerTrap,
+	restoreFocus,
+} from '@inth/sdk/ui/primitives/surface';
+import type { LiveRegion } from '@inth/sdk/ui/primitives/surface';
 import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
 import type {
 	ControllerSession,
@@ -25,19 +40,62 @@ import type {
 	SurfaceAction,
 	SurfaceControl,
 } from '@inth/sdk/ui/utils/envelope-surface';
+import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 
+import type { AstroConsentSaveInput } from '../astro-consent-client.model';
 import {
 	SESSION_BANNER_ATTRIBUTE,
 	SESSION_CSS_ATTRIBUTE,
 	SESSION_PROMPT_SLOT_ATTRIBUTE,
-} from '../banner/slot';
-import type { AstroConsentSaveInput } from '../client-types';
-import type { PromptSlotData, RenderPromptOptions } from './render-prompt';
-import { buildSessionPrompt, readSlot } from './render-prompt';
+} from '../banner/prompt-slot.model';
+import { containerSheetsPresent, insertSheets } from '../parts/insert-sheets';
+import type { StyleSheet } from '../parts/insert-sheets';
+import { patchElement } from '../parts/patch-element';
+import { privacyChoicesLinkIconSvg } from '../parts/privacy-choices-link-icon.model';
+import type { VElement } from '../parts/vnode.model';
+import type { PromptClassNames } from '../prompt/prompt-class-names';
+import type {
+	PromptContainerType,
+	PromptOptions,
+	PromptProps,
+} from '../prompt/prompt.model';
+import {
+	PROMPT_ID_PREFIX,
+	promptIds,
+	renderPageStatus,
+	renderPrompt,
+	renderRequiredLinks,
+	renderSessionRows,
+} from '../prompt/render-prompt';
+import {
+	resolveSessionPromptModel,
+	sessionPresentation,
+} from '../prompt/session-prompt.model';
+import type { SessionPromptModel } from '../prompt/session-prompt.model';
+import {
+	ICON_CLASS_ATTRIBUTE,
+	PRIVACY_CHOICES_LINK_ATTRIBUTE,
+} from './sync-privacy-choices-links';
 
 const CONTROL = 'data-inth-control';
 const CARRIER = 'data-inth-carrier';
 const TRIGGER_SELECTOR = '[data-inth-surface="trigger"]';
+const ROOT_SELECTOR = `[data-testid="consent-banner-root"][${SESSION_BANNER_ATTRIBUTE}]`;
+const PAGE_STATUS_SELECTOR = '[data-testid="consent-banner-announcement"]';
+const REQUIRED_SELECTOR = `[data-testid="consent-persistent-links"][${SESSION_BANNER_ATTRIBUTE}]`;
+/** Where focus goes after a choice (BNR-06), as the contract-1 prompt. */
+const RETURN_TARGETS = [
+	'[data-testid="privacy-choices-link"]',
+	'[data-testid="consent-dialog-trigger"]',
+];
+/** Exits are 160ms; the controllers add their own slack. */
+const EXIT_MS = 160;
+
+/** Folding the choices without Save drops the draft; nothing else to close. */
+const NO_HOST: SurfaceHost = {
+	closeSettings: () => undefined,
+	openSettings: () => undefined,
+};
 
 export interface SessionSurfaces {
 	readonly controller: SurfaceController;
@@ -54,19 +112,91 @@ export interface SessionSurfaces {
 	dispose: () => void;
 }
 
-export interface SessionSurfacesOptions extends RenderPromptOptions {
+export interface SessionSurfacesOptions {
+	/** The integration's options the prompt reads, `presentation` included. */
+	options: PromptOptions & { inlineStyles?: boolean };
+	/** The page's kernel: the prompt's expansion and announcements live on its surface session. */
+	kernel: ConsentKernel;
+	/** Opens and closes the Privacy Choices dialog. */
 	host: SurfaceHost;
 	/** Whether the preference dialog is open; the banner steps aside. */
 	dialogOpen: () => boolean;
-	branding: () => Parameters<typeof buildSessionPrompt>[2]['branding'];
+	branding: () => ConsentSnapshot['branding'];
 	nonce?: string;
 }
 
-/** Without a `<ConsentBanner envelope>` spot, the required links still render. */
-const NO_SLOT: PromptSlotData = {
-	classNames: { actions: {}, banner: {}, branding: {}, button: {} },
+interface SpotData {
+	props: PromptProps;
+	classNames: PromptClassNames;
+}
+
+/**
+ * Without a `<ConsentBanner envelope>` spot the required links still
+ * render, unstyled by class: the class maps are server-only.
+ */
+const NO_SPOT: SpotData = {
+	classNames: {
+		banner: {},
+		button: {},
+		card: {},
+		dialog: {},
+		drawer: {},
+		expand: {},
+		legalLinks: {},
+		surface: {},
+	},
 	props: {},
 };
+
+const readSpot = function readSpot(spot: Element | null): SpotData {
+	if (!spot) {
+		return NO_SPOT;
+	}
+	try {
+		const parsed = JSON.parse(
+			spot.getAttribute(SESSION_PROMPT_SLOT_ATTRIBUTE) ?? ''
+		) as Partial<SpotData> | null;
+		return {
+			classNames: { ...NO_SPOT.classNames, ...parsed?.classNames },
+			props: parsed?.props ?? {},
+		};
+	} catch {
+		return NO_SPOT;
+	}
+};
+
+/**
+ * The sheets of one container, each a chunk of its own, in cascade
+ * order: the tokens, the buttons, the shell, then that container's.
+ */
+const CONTAINER_SHEETS: Record<PromptContainerType, () => Promise<StyleSheet>> =
+	{
+		banner: () => import('./strip-sheet'),
+		card: () => import('@inth/sdk/ui/styles/sheets/card'),
+		drawer: () => import('@inth/sdk/ui/styles/sheets/drawer'),
+	};
+
+const loadContainerSheets = (
+	container: PromptContainerType
+): Promise<StyleSheet[]> =>
+	Promise.all([
+		import('@inth/sdk/ui/styles/sheets/tokens'),
+		import('@inth/sdk/ui/styles/sheets/button'),
+		import('@inth/sdk/ui/styles/sheets/surface'),
+		CONTAINER_SHEETS[container](),
+	]);
+
+/** The rows' rules: the in-place panel, then the dialog's rows over it. */
+const loadPanelSheets = (): Promise<StyleSheet[]> =>
+	Promise.all([
+		import('@inth/sdk/ui/styles/sheets/expand'),
+		import('@inth/sdk/ui/styles/sheets/dialog'),
+	]);
+
+/** The objection switches' rules, which the widget's sheets carry. */
+const loadSwitchSheets = async (): Promise<StyleSheet[]> => [
+	...(await import('../parts/widget-sheets')).WIDGET_SHEETS,
+];
 
 /** Which part a click landed in: the banner or the required links. */
 type Origin = 'banner' | 'links';
@@ -91,36 +221,6 @@ const pressControl = function pressControl(
 		});
 	} else if (kind === 'notice-at-collection-link') {
 		void actions.press(id);
-	}
-};
-
-/**
- * A click by the clicked control's kind, through the action set of the
- * state it was rendered from: the banner's (`banner`) or the required
- * links' (`widget`).
- */
-const dispatchClick = function dispatchClick(
-	host: SurfaceHost,
-	state: SurfaceState,
-	origin: Origin,
-	clicked: Element
-): void {
-	const target = clicked.closest(`[${CONTROL}]`);
-	const id = target?.getAttribute(CONTROL);
-	if (!(target && id)) {
-		return;
-	}
-	const actions: SurfaceBoundActions =
-		origin === 'banner'
-			? (state.banner?.actions ?? state.actions)
-			: state.persistent.actions;
-	const action = target.getAttribute('data-action');
-	if (action && origin === 'banner') {
-		actions.act(action as SurfaceAction, host);
-	} else if (id === 'links:settings') {
-		host.openSettings();
-	} else {
-		pressControl(actions, host, state, target, id);
 	}
 };
 
@@ -150,25 +250,106 @@ const ensureStyles = function ensureStyles(nonce: string | undefined): void {
 	document.head.append(style);
 };
 
+/** Build a detached element from a tree node, by patching an empty one. */
+const build = function build(node: VElement): HTMLElement {
+	const element = document.createElement(node.tag);
+	patchElement(element, node);
+	return element;
+};
+
+const matches = (query: string): boolean =>
+	typeof window.matchMedia === 'function' && window.matchMedia(query).matches;
+
+/**
+ * Keeps every `<PrivacyChoicesLink />` in step with the session: shown
+ * while the envelope requires a link or a right, with the CPPA opt-out
+ * icon when a right asks for it. A click opens the Privacy Choices
+ * dialog, whose rights section acts through the envelope's right links.
+ */
+const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
+	state: SurfaceState
+): void {
+	const { persistent } = state;
+	const rights = [...persistent.rights, ...(state.banner?.rights ?? [])];
+	const iconRight = rights.find((right) => right.icon === OPT_OUT_ICON_KIND);
+	const shows =
+		state.envelope !== null &&
+		(persistent.settings !== undefined ||
+			rights.length > 0 ||
+			state.rightEntries.length > 0);
+	for (const link of document.querySelectorAll<HTMLElement>(
+		`[${PRIVACY_CHOICES_LINK_ATTRIBUTE}]`
+	)) {
+		link.hidden = !shows;
+		if (!shows) {
+			link.removeAttribute('data-testid');
+			continue;
+		}
+		link.setAttribute('data-testid', 'privacy-choices-link');
+		// Contract 2 records rights through the envelope, never a
+		// contract-1 opt-out variant.
+		link.removeAttribute('data-opt-out-variant');
+		link.removeAttribute('data-inth-rights');
+		const icon = link.querySelector(':scope > svg[focusable="false"]');
+		if (!iconRight) {
+			icon?.remove();
+			continue;
+		}
+		if (!icon) {
+			const iconClass = link.getAttribute(ICON_CLASS_ATTRIBUTE) ?? undefined;
+			link.insertAdjacentHTML(
+				'afterbegin',
+				privacyChoicesLinkIconSvg(iconClass, iconClass !== undefined)
+			);
+		}
+	}
+};
+
+type Phase = 'hidden' | 'shown' | 'leaving';
+
 /**
  * Renders the banner and the required links and binds the triggers from
  * `session`, and keeps them in step with the controller.
  *
  * @param session - The page's contract-2 session.
  */
-// oxlint-disable-next-line max-lines-per-function -- One closure over the controller and what it rendered.
+// oxlint-disable-next-line max-lines-per-function, max-statements -- One closure over the controller and what it rendered, as React's prompt surface.
 export const attachSessionSurfaces = function attachSessionSurfaces(
 	session: ControllerSession,
-	options: SessionSurfacesOptions
+	surfaceOptions: SessionSurfacesOptions
 ): SessionSurfaces {
-	const controller = createSurfaceController(session);
-	const { host } = options;
+	const { host, options } = surfaceOptions;
+	const controller = createSurfaceController(session, {
+		presentation: sessionPresentation(options.presentation),
+	});
+	// The prompt's expansion and its status line, as React's prompt reads
+	// them from the kernel's surface session.
+	const surfaceSession = getSurfaceSession(surfaceOptions.kernel);
+	const ids = promptIds(PROMPT_ID_PREFIX);
 	const cleanups: (() => void)[] = [];
-	let rendered: {
-		state: unknown;
-		dialog: boolean;
-		roots: Element[];
-	} = { dialog: false, roots: [], state: null };
+	const sheetsReady = new Set<string>();
+	const sheetsLoading = new Set<string>();
+	let phone = matches(PHONE_LAYOUT_QUERY);
+	let root: HTMLElement | null = null;
+	let required: HTMLElement | null = null;
+	let releaseBlocking: (() => void) | null = null;
+	let cancelExit: (() => void) | null = null;
+	let pageRegion: LiveRegion | null = null;
+	let disposed = false;
+	let phase: Phase = 'hidden';
+	/** Rows render once wanted: all-in-one, or once Customize opened them. */
+	let panelWanted = false;
+	let choicesWereShown = false;
+	/** A choice was made here: announce it and return focus as the banner leaves. */
+	let committed: string | null = null;
+	let lastModel: SessionPromptModel | null = null;
+	/** The model the banner last showed, which its exit keeps. */
+	let shownModel: SessionPromptModel | null = null;
+	/** The state the DOM was last rendered from; clicks act through it. */
+	let rendered: { key: unknown[]; state: SurfaceState | null } = {
+		key: [],
+		state: null,
+	};
 
 	const release = (): void => {
 		for (const cleanup of cleanups.splice(0)) {
@@ -176,57 +357,426 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		}
 	};
 
-	const bindAll = function bindAll(root: Element): void {
-		for (const element of root.querySelectorAll(`[${CONTROL}]`)) {
-			const id = element.getAttribute(CONTROL);
+	const unblock = (): void => {
+		releaseBlocking?.();
+		releaseBlocking = null;
+	};
+
+	const layoutOf = (model: SessionPromptModel) =>
+		phone ? model.container.phone : model.container.desktop;
+
+	const optionsOpen = (model: SessionPromptModel): boolean =>
+		layoutOf(model).flow === 'all-in-one' || surfaceSession.getState().expanded;
+
+	/** Customize opens the session's settings in place (React's `inPlaceHost`). */
+	const inPlaceHost: SurfaceHost = {
+		closeSettings: () => surfaceSession.collapse(),
+		openSettings: () => {
+			const model = lastModel;
+			if (!model || layoutOf(model).flow === 'all-in-one') {
+				return;
+			}
+			panelWanted = true;
+			surfaceSession.expand();
+			surfaceSession.announce(model.copy.expanded);
+		},
+	};
+
+	/** A footer button: the first layer's set while folded, settings' (as `banner`) once open. */
+	const act = function act(state: SurfaceState, action: SurfaceAction): void {
+		const model = lastModel;
+		if (!model) {
+			return;
+		}
+		if (action === 'reject') {
+			committed = model.copy.rejected;
+		} else if (action === 'dismiss') {
+			committed = '';
+		} else if (action !== 'customize') {
+			committed = model.copy.saved;
+		}
+		const actions = optionsOpen(model)
+			? state.actions.as('banner')
+			: (state.banner?.actions ?? state.actions);
+		actions.act(action, inPlaceHost);
+	};
+
+	/**
+	 * A click by what was clicked, through the action set of the state it
+	 * was rendered from: a footer button, a settings row, then a control by
+	 * its kind on the banner (`banner`) or the required links (`widget`).
+	 */
+	const dispatchClick = function dispatchClick(
+		origin: Origin,
+		clicked: Element
+	): void {
+		const { state } = rendered;
+		if (!state) {
+			return;
+		}
+		const button = clicked.closest('[data-action]');
+		const action = button?.getAttribute('data-action');
+		if (origin === 'banner' && action && action !== 'right') {
+			act(state, action as SurfaceAction);
+			return;
+		}
+		const target = clicked.closest(`[${CONTROL}]`);
+		const id = target?.getAttribute(CONTROL);
+		if (!(target && id)) {
+			return;
+		}
+		if (
+			target.getAttribute('data-testid')?.startsWith('consent-widget-switch-')
+		) {
+			state.actions
+				.as('banner')
+				.toggle(id, target.getAttribute('aria-checked') !== 'true');
+			return;
+		}
+		if (id === 'links:settings') {
+			host.openSettings();
+			return;
+		}
+		const actions =
+			origin === 'banner'
+				? (state.banner?.actions ?? state.actions)
+				: state.persistent.actions;
+		pressControl(actions, host, state, target, id);
+	};
+
+	const onBannerClick = (event: Event): void =>
+		dispatchClick('banner', event.target as Element);
+	const onLinksClick = (event: Event): void =>
+		dispatchClick('links', event.target as Element);
+
+	const adopt = function adopt(
+		current: HTMLElement | null,
+		selector: string,
+		onClick: (event: Event) => void
+	): HTMLElement | null {
+		if (current?.isConnected) {
+			return current;
+		}
+		const found = document.querySelector<HTMLElement>(selector);
+		found?.addEventListener('click', onClick);
+		return found;
+	};
+
+	const drop = function drop(
+		element: HTMLElement | null,
+		onClick: (event: Event) => void
+	): null {
+		element?.removeEventListener('click', onClick);
+		element?.remove();
+		return null;
+	};
+
+	const bindAll = function bindAll(element: Element): void {
+		for (const bound of element.querySelectorAll(`[${CONTROL}]`)) {
+			const id = bound.getAttribute(CONTROL);
 			if (id) {
-				cleanups.push(controller.bind(id, element));
+				cleanups.push(controller.bind(id, bound));
 			}
 		}
-		for (const element of root.querySelectorAll(`[${CARRIER}]`)) {
+		for (const carrier of element.querySelectorAll(`[${CARRIER}]`)) {
 			cleanups.push(
-				controller.observe(element.getAttribute(CARRIER) as CarrierId, element)
+				controller.observe(carrier.getAttribute(CARRIER) as CarrierId, carrier)
 			);
 		}
 	};
 
-	const renderSurfaces = function renderSurfaces(state: SurfaceState): void {
-		const slot = document.querySelector<HTMLElement>(
-			`[${SESSION_PROMPT_SLOT_ATTRIBUTE}]`
-		);
-		for (const stale of document.querySelectorAll(
-			`[${SESSION_BANNER_ATTRIBUTE}]`
-		)) {
-			stale.remove();
+	/** Whether a set of sheets is in; starts loading it if not. */
+	const ensureSheets = function ensureSheets(
+		key: string,
+		present: () => boolean,
+		load: () => Promise<StyleSheet[]>
+	): boolean {
+		if (sheetsReady.has(key)) {
+			return true;
 		}
-		const { banner, required } = buildSessionPrompt(
-			state,
-			slot ? readSlot(slot, SESSION_PROMPT_SLOT_ATTRIBUTE) : NO_SLOT,
-			{ ...options, branding: options.branding() }
+		if (present()) {
+			sheetsReady.add(key);
+			return true;
+		}
+		if (!sheetsLoading.has(key)) {
+			sheetsLoading.add(key);
+			void (async () => {
+				try {
+					insertSheets(await load(), surfaceOptions.nonce);
+				} catch {
+					// An unstyled consent prompt beats a hidden one.
+				}
+				sheetsLoading.delete(key);
+				sheetsReady.add(key);
+				if (!disposed) {
+					// oxlint-disable-next-line no-use-before-define -- Defined below; runs once the sheets land.
+					refresh();
+				}
+			})();
+		}
+		return false;
+	};
+
+	/** Blocking (BNR-13): the shell is the modal boundary while the layout blocks. */
+	const syncBlocking = function syncBlocking(
+		element: HTMLElement,
+		blocking: boolean
+	): void {
+		if (!blocking) {
+			unblock();
+			return;
+		}
+		if (releaseBlocking) {
+			return;
+		}
+		const shell = element.querySelector<HTMLElement>(
+			'[data-testid="consent-banner-shell"]'
 		);
-		rendered.roots = [];
-		if (banner && slot && !options.dialogOpen()) {
-			banner.hidden = false;
-			banner.setAttribute('data-inth-visible', 'true');
-			banner.addEventListener('click', (event) =>
-				dispatchClick(host, state, 'banner', event.target as Element)
+		const card = element.querySelector<HTMLElement>(
+			'[data-testid="consent-banner-card"]'
+		);
+		if (!shell) {
+			return;
+		}
+		const unblockPage = attachPageBlock(element);
+		const untrap = attachTopLayerTrap(shell, {
+			initialFocus: card ?? 'first-tabbable',
+		});
+		releaseBlocking = () => {
+			untrap();
+			unblockPage();
+		};
+	};
+
+	/** The page's status region, which outlives the banner (BNR-06). */
+	const ensurePageStatus = function ensurePageStatus(
+		model: SessionPromptModel,
+		spot: Element
+	): Element {
+		let status = document.querySelector(PAGE_STATUS_SELECTOR);
+		if (!status) {
+			status = build(renderPageStatus(model));
+			spot.after(status);
+		}
+		if (!pageRegion) {
+			pageRegion = attachLiveRegion(status as HTMLElement);
+		}
+		return status;
+	};
+
+	/** After a choice: announce it on the page and move focus (BNR-06). */
+	const settleCommit = function settleCommit(focusWasInside: boolean): void {
+		const message = committed;
+		committed = null;
+		if (message === null || surfaceOptions.dialogOpen()) {
+			return;
+		}
+		if (message) {
+			pageRegion?.announce(message);
+		}
+		const active = document.activeElement;
+		if (!active || active === document.body || focusWasInside) {
+			restoreFocus({ fallbacks: RETURN_TARGETS });
+		}
+	};
+
+	const removeRoot = function removeRoot(): void {
+		unblock();
+		cancelExit?.();
+		cancelExit = null;
+		const focusWasInside = Boolean(root?.contains(document.activeElement));
+		root = drop(root, onBannerClick);
+		phase = 'hidden';
+		shownModel = null;
+		if (surfaceSession.getState().expanded) {
+			surfaceSession.collapse();
+		}
+		settleCommit(focusWasInside);
+	};
+
+	/** The prompt on the layout in force, patched in place or inserted after the spot. */
+	const showPrompt = function showPrompt(
+		model: SessionPromptModel,
+		spot: Element,
+		leaving: boolean
+	): void {
+		const layout = layoutOf(model);
+		const open = optionsOpen(model);
+		const injectStyles =
+			options.inlineStyles !== false &&
+			model.noStyle !== true &&
+			Object.keys(model.classNames.surface).length > 0;
+		if (open) {
+			panelWanted = true;
+		}
+		const panelStyled =
+			!injectStyles ||
+			ensureSheets(
+				'panel',
+				() =>
+					document.querySelector('style[data-inth-styles="inth-dialog"]') !==
+					null,
+				loadPanelSheets
 			);
-			slot.after(banner);
-			cleanups.push(controller.bind('surface', banner));
-			bindAll(banner);
-			rendered.roots.push(banner);
+		if (injectStyles && model.session.switches.length > 0) {
+			ensureSheets(
+				'switch',
+				() =>
+					document.querySelector('style[data-inth-styles="inth-widget"]') !==
+					null,
+				loadSwitchSheets
+			);
 		}
+		const tree = renderPrompt(model, {
+			expanded: surfaceSession.getState().expanded,
+			ids,
+			layout,
+			panel:
+				panelWanted && panelStyled
+					? renderSessionRows(model, ids.prefix)
+					: null,
+			phase: leaving ? 'leaving' : 'shown',
+			status: announcementText(surfaceSession.getState().announcement),
+		});
+		if (root) {
+			patchElement(root, tree);
+		} else {
+			root = build(tree);
+			root.addEventListener('click', onBannerClick);
+			ensurePageStatus(model, spot).after(root);
+		}
+		root.hidden = false;
+		root.setAttribute('data-inth-visible', 'true');
+		if (leaving) {
+			unblock();
+			return;
+		}
+		shownModel = model;
+		cleanups.push(controller.bind('surface', root));
+		bindAll(root);
+		syncBlocking(root, layout.blocking);
+	};
+
+	/** The required links, patched in place or inserted after the prompt. */
+	const showRequired = function showRequired(
+		links: VElement,
+		spot: Element | null
+	): void {
 		if (required) {
-			required.addEventListener('click', (event) =>
-				dispatchClick(host, state, 'links', event.target as Element)
-			);
-			if (slot) {
-				(rendered.roots[0] ?? slot).after(required);
+			patchElement(required, links);
+		} else {
+			required = build(links);
+			required.addEventListener('click', onLinksClick);
+			const before = root ?? spot;
+			if (before) {
+				before.after(required);
 			} else {
 				document.body.append(required);
 			}
-			bindAll(required);
-			rendered.roots.push(required);
+		}
+		bindAll(required);
+	};
+
+	/**
+	 * Showing the choices in place loads the wording formatter; folding
+	 * them without Save drops the draft (§3.4: nothing is recorded).
+	 */
+	const syncChoices = function syncChoices(
+		model: SessionPromptModel | null,
+		shows: boolean
+	): void {
+		const choicesShown = shows && model !== null && optionsOpen(model);
+		if (choicesShown && !choicesWereShown) {
+			controller.settingsOpened();
+		} else if (!choicesShown && choicesWereShown && shows) {
+			controller.closeSettings(NO_HOST);
+		}
+		choicesWereShown = choicesShown;
+	};
+
+	// oxlint-disable-next-line complexity -- The phase follows React's prompt surface step for step.
+	const renderSurfaces = function renderSurfaces(state: SurfaceState): void {
+		const spot = document.querySelector(`[${SESSION_PROMPT_SLOT_ATTRIBUTE}]`);
+		const { props, classNames } = readSpot(spot);
+		const model = resolveSessionPromptModel({
+			branding: surfaceOptions.branding(),
+			classNames,
+			hostname: window.location.hostname,
+			options,
+			props,
+			rights: surfaceOptions.kernel.getSnapshot().policyRule?.rights,
+			state,
+		});
+		lastModel = model;
+		root = adopt(root, ROOT_SELECTOR, onBannerClick);
+		required = adopt(required, REQUIRED_SELECTOR, onLinksClick);
+		if (root && phase === 'hidden') {
+			phase = 'shown';
+		}
+		const injectStyles =
+			options.inlineStyles !== false &&
+			props.noStyle !== true &&
+			Object.keys(classNames.surface).length > 0;
+		const dialog = surfaceOptions.dialogOpen();
+		// Under a session the banner shows from the first time a first layer
+		// is due until it is answered, and gives way to the dialog (§4.3).
+		// It waits for its container's sheets, unless it is already on
+		// screen (the server rendered it with them).
+		const wantsShow =
+			model?.session.banner === true &&
+			spot !== null &&
+			!dialog &&
+			(!injectStyles ||
+				root !== null ||
+				ensureSheets(
+					model.presentation,
+					() => containerSheetsPresent(model.presentation),
+					() => loadContainerSheets(model.presentation)
+				));
+		if (model && layoutOf(model).flow === 'all-in-one') {
+			panelWanted = true;
+			if (surfaceSession.getState().expanded) {
+				surfaceSession.collapse();
+			}
+		}
+		syncChoices(model, wantsShow);
+		const reducedMotion = matches('(prefers-reduced-motion: reduce)');
+		if (wantsShow && model && spot) {
+			cancelExit?.();
+			cancelExit = null;
+			phase = 'shown';
+			showPrompt(model, spot, false);
+		} else if (
+			phase === 'shown' &&
+			root &&
+			shownModel &&
+			spot &&
+			!dialog &&
+			!shownModel.disableAnimation &&
+			!reducedMotion
+		) {
+			// Any end but the dialog plays the exit (PERM-05).
+			phase = 'leaving';
+			showPrompt(shownModel, spot, true);
+			const leaving = root;
+			cancelExit = afterMotion(
+				leaving.querySelector('*') ?? leaving,
+				() => {
+					cancelExit = null;
+					if (root === leaving) {
+						removeRoot();
+					}
+				},
+				{ duration: EXIT_MS, reducedMotion }
+			);
+		} else if (phase !== 'leaving' || dialog) {
+			removeRoot();
+		}
+		const links = model ? renderRequiredLinks(model) : null;
+		if (links) {
+			showRequired(links, spot);
+		} else {
+			required = drop(required, onLinksClick);
 		}
 	};
 
@@ -255,27 +805,77 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	};
 
 	const sync = function sync(): void {
+		if (disposed) {
+			return;
+		}
 		const state = controller.getState();
-		const dialog = options.dialogOpen();
+		const key = [
+			state,
+			surfaceOptions.dialogOpen(),
+			phone,
+			sheetsReady.size,
+			surfaceSession.getState(),
+		];
 		if (
-			rendered.state === state &&
-			rendered.dialog === dialog &&
-			rendered.roots.every((root) => root.isConnected)
+			key.every((value, index) => value === rendered.key[index]) &&
+			(root === null || root.isConnected) &&
+			(required === null || required.isConnected)
 		) {
 			return;
 		}
 		release();
-		rendered = { dialog, roots: [], state };
+		rendered = { key, state };
 		// Binding can make the session publish, which syncs again.
 		renderSurfaces(state);
 		syncTriggers(state);
+		syncPrivacyChoicesLinks(state);
 	};
 
-	ensureStyles(options.nonce);
+	const refresh = function refresh(): void {
+		rendered.key = [];
+		sync();
+	};
+
+	// Escape folds the choices, never the banner (PERM-03, PERM-15).
+	const onKeyDown = (event: KeyboardEvent): void => {
+		const model = lastModel;
+		if (
+			phase !== 'shown' ||
+			!model ||
+			event.key !== 'Escape' ||
+			event.defaultPrevented
+		) {
+			return;
+		}
+		const shell = root?.querySelector('[data-testid="consent-banner-shell"]');
+		const outcome = surfaceSession.escape({
+			blocking: layoutOf(model).blocking,
+			focusInside: Boolean(shell?.contains(document.activeElement)),
+		});
+		if (outcome !== 'ignore') {
+			event.preventDefault();
+		}
+	};
+	document.addEventListener('keydown', onKeyDown);
+
+	const media =
+		typeof window.matchMedia === 'function'
+			? window.matchMedia(PHONE_LAYOUT_QUERY)
+			: null;
+	// The server renders desktop; the browser switches, keeping every node.
+	const onMedia = (): void => {
+		phone = matches(PHONE_LAYOUT_QUERY);
+		sync();
+	};
+	media?.addEventListener('change', onMedia);
+
+	ensureStyles(surfaceOptions.nonce);
 	const unsubscribe = controller.subscribe(sync);
+	const unsubscribeSurface = surfaceSession.subscribe(sync);
 	sync();
-	// A tap on the server-rendered banner before this ran replays on the envelope it was made on.
-	const stopTaps = replayEarlyTaps(controller, host);
+	// A tap on the server-rendered banner before this ran replays on the
+	// envelope it was made on; Customize opens the choices in place.
+	const stopTaps = replayEarlyTaps(controller, inPlaceHost);
 
 	const legacy: SessionSurfaces['legacy'] = {
 		async press(kind) {
@@ -317,20 +917,23 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	return {
 		controller,
 		dispose() {
+			disposed = true;
 			stopTaps();
 			unsubscribe();
+			unsubscribeSurface();
+			document.removeEventListener('keydown', onKeyDown);
+			media?.removeEventListener('change', onMedia);
 			release();
-			for (const root of rendered.roots) {
-				root.remove();
-			}
+			unblock();
+			cancelExit?.();
+			root = drop(root, onBannerClick);
+			required = drop(required, onLinksClick);
+			pageRegion?.();
 			controller.dispose();
 		},
 		host,
 		legacy,
-		refresh() {
-			rendered.state = null;
-			sync();
-		},
+		refresh,
 		sync,
 	};
 };

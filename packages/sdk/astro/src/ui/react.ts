@@ -15,14 +15,39 @@
  * and only that build knows whether `@astrojs/react` is present.
  */
 
+import { buildProviderProps } from './build-provider-props';
+import { closeDialogSurface } from './close-dialog-surface';
 import type {
 	ConsentDialogAdapter,
 	ConsentDialogContext,
 	ConsentDialogHandle,
-} from './adapter';
-import { requireDialogSurface } from './adapter';
-import { closeDialogSurface } from './close-dialog';
-import { buildProviderProps } from './provider-props';
+	ConsentDialogPreloadContext,
+} from './register-dialog-adapter';
+import { requireDialogSurface } from './register-dialog-adapter';
+
+/** What the React island exports beside its component. */
+interface ReactDialogSurface {
+	default: unknown;
+	preloadDialog?: () => Promise<unknown>;
+}
+
+/**
+ * Import the island and the dialog it will render, which is a chunk of its
+ * own, so an IAB page never downloads it.
+ */
+const loadSurface = async function loadSurface(
+	context: ConsentDialogPreloadContext
+): Promise<ReactDialogSurface> {
+	const surface = (await requireDialogSurface('react')()) as ReactDialogSurface;
+	if (context.kind !== 'iab') {
+		try {
+			await surface.preloadDialog?.();
+		} catch {
+			// The island loads it again and reports the failure.
+		}
+	}
+	return surface;
+};
 
 /** The React 18/19 dialog surface implementation. */
 export const reactDialogAdapter: ConsentDialogAdapter = {
@@ -30,7 +55,7 @@ export const reactDialogAdapter: ConsentDialogAdapter = {
 		const [{ createElement }, { createRoot }, surface] = await Promise.all([
 			import('react'),
 			import('react-dom/client'),
-			requireDialogSurface('react')(),
+			loadSurface(context),
 		]);
 
 		const root = createRoot(context.target);
@@ -56,11 +81,11 @@ export const reactDialogAdapter: ConsentDialogAdapter = {
 
 	name: 'react',
 
-	async preload() {
+	async preload(context = {}) {
 		await Promise.all([
 			import('react'),
 			import('react-dom/client'),
-			requireDialogSurface('react')(),
+			loadSurface(context),
 		]);
 	},
 };

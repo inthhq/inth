@@ -15,6 +15,7 @@ import type {
 import { onDestroy } from 'svelte';
 import { createSubscriber } from 'svelte/reactivity';
 
+import SessionRows from './components/parts/session-rows.svelte';
 import SessionLinks from './components/session-links.svelte';
 import SessionRequiredLinks from './components/session-required-links.svelte';
 import {
@@ -117,6 +118,7 @@ const equalWeight: SessionParts['equalWeight'] = (actions, theme) => {
 const PARTS: SessionParts = {
 	Links: SessionLinks,
 	RequiredLinks: SessionRequiredLinks,
+	Rows: SessionRows,
 	equalWeight,
 };
 

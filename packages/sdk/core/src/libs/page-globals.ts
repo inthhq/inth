@@ -10,9 +10,9 @@
  * @internal
  */
 
+import type { ConsentSnapshot } from '../consent-kernel.model';
 import type { DeclarationGate, GateDeclaration } from '../modules/gate-key';
-import type { ConsentSnapshot } from '../types';
-import type { Script } from './script-loader/types';
+import type { Script } from './script-loader/script.model';
 
 /**
  * The one page global the inline scripts a server render leaves for a
@@ -130,7 +130,7 @@ export const startedElements = (): Record<string, StartedElement> | undefined =>
 
 /** One tap the early-tap script recorded. @internal */
 export interface EarlyConsentTap {
-	action: 'accept' | 'reject' | 'dismiss' | 'customize';
+	action: 'accept' | 'reject' | 'dismiss' | 'customize' | 'opt-out';
 	/** Epoch milliseconds of the click. */
 	at: number;
 	/** The banner root's `data-model` when it was tapped. */

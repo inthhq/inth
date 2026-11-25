@@ -1,3 +1,4 @@
+import type { ConsentSnapshot } from '../../consent-kernel.model';
 /**
  * `@inth/sdk/modules/iframe-blocker`
  *
@@ -23,20 +24,25 @@ import type { AllConsentNames } from '../../consent/consent-types';
 import { CONTRACT_TWO_BUILD } from '../../libs/contract-two-build';
 import { declareOwnedVendors, forgetOwnedVendors } from '../../libs/vendors';
 import type { VendorOwner } from '../../libs/vendors';
-import type { ConsentSnapshot } from '../../types';
 import { IFRAME_GATE_ATTRIBUTES } from '../tag-attributes';
 import { frameGates } from './gates';
 import type { FrameWatch } from './gates';
+import type {
+	IframeBlockerHandle,
+	IframeBlockerOptions,
+} from './iframe-blocker.model';
 import {
 	buildReconcilePass,
 	determineCategory,
 	determineVendor,
 	reconcileAllIframes,
 	reconcileIframeSafely,
-} from './reconcile';
-import type { IframeBlockerHandle, IframeBlockerOptions } from './types';
+} from './reconcile-iframe';
 
-export type { IframeBlockerHandle, IframeBlockerOptions } from './types';
+export type {
+	IframeBlockerHandle,
+	IframeBlockerOptions,
+} from './iframe-blocker.model';
 
 /** The attributes that give a frame its document, watched under contract 2. */
 const SOURCE_ATTRIBUTES: readonly string[] = ['src', 'srcdoc'];

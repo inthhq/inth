@@ -19,7 +19,11 @@
  * @internal
  */
 
-import { OPTIONAL_CONSENT_CATEGORIES } from '../consent-record/types';
+import type { ConsentSnapshot } from '../consent-kernel.model';
+import {
+	OPTIONAL_CONSENT_CATEGORIES,
+	optOutDecidingCategory,
+} from '../consent-record/types';
 import type {
 	CategoryDecision,
 	ConsentSubject,
@@ -28,16 +32,35 @@ import type {
 	OptionalConsentCategory,
 	RestrictionReason,
 } from '../consent-record/types';
-import { readCookieValueFromHeader } from '../libs/cookie/read-header';
+import { readCookieValueFromHeader } from '../libs/cookie/read-cookie-value-from-header';
 import { resolveStorageKeys } from '../libs/storage-keys';
-import { generateUuidV7 } from '../libs/subject-uuid';
-import type { StorageConfig } from '../modules/persistence/types';
-import type { ConsentSnapshot } from '../types';
+import { generateUuidV7 } from '../libs/subject-uuid.model';
+import type { StorageConfig } from '../modules/persistence/persistence.model';
 
-export { generateUuidV7 } from '../libs/subject-uuid';
+export { generateUuidV7 } from '../libs/subject-uuid.model';
 
 /** Latest valid epoch milliseconds, as the record validator reads them. */
 const MAX_DATE_MS = 8_640_000_000_000_000;
+
+/**
+ * Whether a save that confirms categories with `confirmed` under `policy`
+ * records a new durable opt-out (given no record is already held).
+ *
+ * @internal
+ */
+export const saveRecordsOptOut = function saveRecordsOptOut(
+	policy: Pick<EvaluationPolicy, 'gpcDenyCategories' | 'model' | 'scope'>,
+	confirmed: (category: OptionalConsentCategory) => boolean | undefined,
+	hasOptOut = false
+): boolean {
+	const deciding = optOutDecidingCategory(policy);
+	return (
+		!hasOptOut &&
+		policy.model === 'opt-out' &&
+		deciding !== null &&
+		confirmed(deciding) === false
+	);
+};
 
 /**
  * Whether only the kernel can record a save from `snapshot`: no matched
@@ -59,6 +82,7 @@ export const kernelOnly = function kernelOnly(
 		snapshot.evaluationPolicy.model === 'none' ||
 		Boolean(snapshot.experiment) ||
 		snapshot.experimentPending ||
+		snapshot.optOut !== null ||
 		// A bulk action also decides vendors; the kernel records that.
 		(snapshot.vendors?.declared.length ?? 0) > 0 ||
 		(snapshot.vendorChoice?.denied.length ?? 0) > 0
@@ -333,6 +357,10 @@ export const planInstantCommit = function planInstantCommit(
 	const values = selectionValues(before, input.choice);
 	// A decision that expires at once is the kernel's to judge.
 	if (!values || (expiresAt !== null && now >= expiresAt)) {
+		return null;
+	}
+	if (saveRecordsOptOut(policy, (c) => values.get(c))) {
+		// Refusing the deciding category records a durable opt-out in the kernel.
 		return null;
 	}
 

@@ -11,6 +11,7 @@ import type {
 	SurfaceBoundActions,
 	SurfaceController,
 	SurfaceHost,
+	SurfaceRowView,
 	SurfaceSource,
 	SurfaceState,
 } from '@inth/sdk/ui/utils/envelope-controller';
@@ -30,8 +31,11 @@ export interface SvelteConsentSession extends ControllerSession {
 	has(target: unknown): boolean;
 }
 
-/** The surface a stock part sits on: the banner or settings. */
-export type SessionLayerSource = Extract<SurfaceSource, 'banner' | 'dialog'>;
+/** The surface a stock part sits on: the banner, the settings dialog or the widget. */
+export type SessionLayerSource = Extract<
+	SurfaceSource,
+	'banner' | 'dialog' | 'widget'
+>;
 
 /** One look for a `weight: 'equal'` group (§4.6). */
 export interface EqualWeight {
@@ -46,9 +50,24 @@ export interface EqualWeight {
 /** The contract-2 renderers `setConsentSession` hands the stock components. */
 export interface SessionParts {
 	/** The envelope's links on the banner (`first`) or in settings. */
-	Links: Component<{ surface: SessionSurface; layer: 'first' | 'settings' }>;
+	Links: Component<{
+		surface: SessionSurface;
+		layer: 'first' | 'settings';
+		/** Settings' acts are recorded as `dialog` unless the widget shows them. */
+		source?: 'dialog' | 'widget';
+	}>;
 	/** The links required on every page, with the session's stylesheet. */
 	RequiredLinks: Component<{ store: SessionStore }>;
+	/** The envelope's switch rows, for in-place choices and the dialog. */
+	Rows: Component<{
+		surface: SessionSurface;
+		rows: readonly SurfaceRowView[];
+		/** The settings actions, recorded under the surface's source. */
+		actions: () => SurfaceBoundActions;
+		idPrefix: string;
+		testIdPrefix: 'consent-banner' | 'consent-dialog';
+		noStyle?: boolean;
+	}>;
 	equalWeight: (
 		actions: { equal?: readonly string[]; primaryActions: readonly string[] },
 		theme: Theme | undefined
@@ -83,12 +102,12 @@ export interface SessionSurface {
 	/** The session's one `has()` (§3.5), re-run on every session change. */
 	has: (target: unknown) => boolean;
 	/**
-	 * The rendered state's bound actions recorded under `source`: the
-	 * banner's (settings' once it closed), settings', or the required
-	 * links'. A headless part takes the set of the layer it acts on and
-	 * calls `.as('custom-ui')`.
+	 * The rendered state's bound actions: the banner's (settings' once it
+	 * closed), settings' recorded as `dialog` or as `widget`, or the
+	 * required links' (`persistent`, recorded as `widget`). A headless
+	 * part takes the set of the layer it acts on and calls `.as('custom-ui')`.
 	 */
-	actions: (source: SessionLayerSource | 'widget') => SurfaceBoundActions;
+	actions: (source: SessionLayerSource | 'persistent') => SurfaceBoundActions;
 	confirmLift: () => void;
 	cancelLift: () => void;
 	openSettings: () => void;
@@ -148,12 +167,16 @@ export const sessionSurface = function sessionSurface(
 	const surface: SessionSurface = {
 		actions(source) {
 			const { rendered } = store;
-			if (source === 'widget') {
-				return rendered.persistent.actions;
+			switch (source) {
+				case 'persistent':
+					return rendered.persistent.actions;
+				case 'banner':
+					return rendered.banner?.actions ?? rendered.actions;
+				case 'widget':
+					return rendered.actions.as('widget');
+				default:
+					return rendered.actions;
 			}
-			return source === 'banner'
-				? (rendered.banner?.actions ?? rendered.actions)
-				: rendered.actions;
 		},
 		bind: (control, element) => controller.bind(control, element),
 		cancelLift: () => controller.cancelLift(),

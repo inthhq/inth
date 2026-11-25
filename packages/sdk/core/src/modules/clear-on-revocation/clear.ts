@@ -4,13 +4,13 @@
  * chunk. `index.ts` is the public entry.
  */
 import type { OptionalConsentCategory } from '../../consent-record/types';
-import { CONTRACT_TWO_BUILD } from './contract-two-build';
-import { clearTargets } from './targets';
 import type {
 	ClearOnRevocationHandle,
 	ClearOnRevocationOptions,
 	ClearOnRevocationTools,
-} from './types';
+} from './clear-on-revocation.model';
+import { clearTargets } from './clear-targets';
+import { CONTRACT_TWO_BUILD } from './contract-two-build';
 
 /**
  * Remove configured browser data for denied optional consent categories.

@@ -1,10 +1,11 @@
 <!--
 	@component
-	The envelope's links on a surface (impl/sdk.md §4.2), composed from the
-	banner's right-link button. The banner shows its first-layer rights,
-	objection switches and close; settings list each right with its status,
-	a separate "allow again" and the two-step confirmation. The links
-	required on every page are the provider's own region.
+	The envelope's links on a surface (impl/sdk.md §4.2), in the Privacy
+	Choices surfaces' right-link look. The banner shows its first-layer
+	rights, objection switches and close; settings list each right with its
+	status and a separate "allow again", whose two-step confirmation the
+	required-links region shows. The links required on every page are the
+	provider's own region.
 
 	@internal
 -->
@@ -28,28 +29,36 @@
 </script>
 
 <script lang="ts">
-	import styles from '@inth/sdk/ui/styles/components/consent-banner';
-	import switchStyles from '@inth/sdk/ui/styles/components/switch';
-	import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';
+	import buttonStyles from '@inth/sdk/ui/styles/components/button';
+	import dialogStyles from '@inth/sdk/ui/styles/components/consent-dialog';
+	import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
+	import confirmStyles from '@inth/sdk/ui/styles/components/opt-out-confirmation';
+	import * as dialogSheet from '@inth/sdk/ui/styles/sheets/dialog';
 
-	import { getConsentContext, getThemeContext } from '../context.svelte';
-	import { Switch } from '../primitives/switch';
+	import { getConsentContext } from '../get-consent-context.svelte';
+	import { getThemeContext } from '../get-theme-context';
 	import { sessionControl } from '../session-binding';
 	import type { SessionSurface } from '../session-binding';
+	import { WIDGET_SHEETS } from '../widget-sheets';
+	import { cx, part } from './parts/surface-parts.model';
+	import SurfaceStyles from './surface-styles.svelte';
 
 	let {
 		surface,
 		layer,
+		source = 'dialog',
 	}: {
 		surface: SessionSurface;
 		layer: 'first' | 'settings';
+		/** Settings' acts are recorded as `dialog` unless the widget shows them. */
+		source?: 'dialog' | 'widget';
 	} = $props();
 
 	const consent = getConsentContext();
 	const theme = getThemeContext();
 	const noStyle = $derived(theme.noStyle ?? false);
 	const state = $derived(surface.state);
-	const source = $derived(layer === 'first' ? 'banner' : 'dialog');
+	const actions = () => surface.actions(layer === 'first' ? 'banner' : source);
 	const stale = $derived(layer === 'settings' ? state.staleNote : undefined);
 	const shown = $derived(layer === 'first' ? state.banner : null);
 	const rights = $derived(
@@ -63,38 +72,28 @@
 	);
 	const objections = $derived(shown?.objections ?? []);
 	const close = $derived(shown?.close);
-	const rightsStyle = $derived(
-		resolveStyles(
-			'consentBannerRights',
-			theme.theme,
-			{ baseClassName: styles.rights, noStyle },
-			noStyle
-		)
-	);
-	const rightLinkStyle = $derived(
-		resolveStyles(
+	const rightLinkPart = $derived(
+		part(
 			'consentBannerRightLink',
 			theme.theme,
-			{ baseClassName: styles.rightLink, noStyle },
+			surfaceStyles.rightLink,
 			noStyle
 		)
 	);
-	const toggleStyle = $derived(
-		resolveStyles(
-			'toggle',
-			theme.theme,
-			{ baseClassName: switchStyles.root, noStyle },
-			noStyle
-		)
+	const switchPart = $derived(
+		part('toggle', theme.theme, dialogStyles.switch, noStyle)
+	);
+	const buttonPart = $derived(
+		part('buttonSecondary', theme.theme, buttonStyles.button, noStyle)
+	);
+	const confirmDeadline = $derived(
+		state.confirm ? new Date(state.confirm.deadline) : null
 	);
 	const rightsOfPolicy = $derived(consent.snapshot.policyRule.rights.join(' '));
 	// The banner keeps showing what it opened with after delivery ends the first layer.
 	const current = (id: string) =>
 		state.envelope?.controls.find((c) => c.id === id) ??
 		state.banner?.view.envelope.controls.find((c) => c.id === id);
-	const confirmDeadline = $derived(
-		state.confirm ? new Date(state.confirm.deadline) : null
-	);
 </script>
 
 <!-- A control's label, with `lang` and `dir` when it is in another language than the surface (§5.4). -->
@@ -114,7 +113,7 @@
 	{/if}
 {/snippet}
 
-<!-- The CPPA opt-out icon in its official colours, for right links that ask for it (§4.6 icon). -->
+<!-- The CPPA opt-out icon, as `PrivacyChoicesLink` shows it, for right links that ask for it (§4.6 icon). -->
 {#snippet optOutIcon(control: SurfaceControl)}
 	{#if control.icon === OPT_OUT_ICON_KIND}
 		<svg
@@ -126,10 +125,10 @@
 			width={OPT_OUT_ICON.width}
 			height={OPT_OUT_ICON.height}
 		>
-			{#each OPT_OUT_ICON.paths as { d, fill } (d)}
+			{#each OPT_OUT_ICON.paths as path (path.d)}
 				<path
-					{d}
-					{fill}
+					d={path.d}
+					fill={path.fill}
 				/>
 			{/each}
 		</svg>
@@ -146,21 +145,21 @@
 		)?.label}
 		<button
 			type="button"
-			class={rightLinkStyle.className || ''}
-			style={toStyleAttributeValue(rightLinkStyle.style)}
+			class={rightLinkPart.class}
+			style={rightLinkPart.style}
 			data-action="right"
 			data-inth-control={entry.id}
 			data-inth-rights={rightsOfPolicy}
 			data-testid={`consent-banner-right-link-${entry.id}`}
 			use:sessionControl={{ control: entry.id, surface }}
 			onclick={() => {
-				const actions = surface.actions(source);
+				const bound = actions();
 				if (entry.kind === 'right-link') {
-					actions.pressRight(entry.id, surface.host, controlRight);
+					bound.pressRight(entry.id, surface.host, controlRight);
 				} else if (entry.kind === 'close') {
-					actions.close();
+					bound.close();
 				} else {
-					void actions.press(entry.id);
+					void bound.press(entry.id);
 				}
 			}}
 		>
@@ -178,81 +177,116 @@
 {/snippet}
 
 {#if stale}
-	<output data-testid="consent-dialog-stale">{stale}</output>
-{/if}
-{#if rights.length + objections.length > 0 || close || state.confirm}
-	<div
-		class={rightsStyle.className || ''}
-		style={toStyleAttributeValue(rightsStyle.style)}
-		data-testid={`consent-${layer === 'first' ? 'banner' : 'dialog'}-links`}
+	<output
+		class={noStyle ? undefined : dialogStyles.note}
+		data-testid="consent-dialog-stale">{stale}</output
 	>
+{/if}
+{#if objections.length > 0}
+	<!-- The switch's rules ship with the dialog sheet. -->
+	<SurfaceStyles
+		sheets={[dialogSheet]}
+		{noStyle}
+	/>
+{/if}
+{#if layer === 'settings' && state.confirm}
+	<!-- The confirmation's and switch's rules ship with these sheets. -->
+	<SurfaceStyles
+		sheets={WIDGET_SHEETS}
+		{noStyle}
+	/>
+{/if}
+{#if rights.length + objections.length > 0 || close || (layer === 'settings' && state.confirm)}
+	<div data-testid={`consent-${layer === 'first' ? 'banner' : 'dialog'}-links`}>
 		{#each rights as { control: c, right, exercised } (`${c.id}:${right ?? ''}`)}
-			<span>
+			<span
+				class={layer === 'settings' && !noStyle
+					? dialogStyles.right
+					: undefined}
+			>
 				{@render rightLink(c.id, right)}{#if exercised}<output
 						data-testid={`consent-control-status-${c.id}`}
 						>{' '}{state.exercisedText}</output
 					>{/if}{#if exercised && layer === 'settings'}<button
 						type="button"
+						class={rightLinkPart.class}
+						style={rightLinkPart.style}
 						data-testid={`consent-control-lift-${right ?? c.id}`}
-						onclick={() => surface.actions('dialog').lift(c.id, right)}
+						onclick={() => actions().lift(c.id, right)}
 					>
 						{state.liftText}
 					</button>{/if}
 			</span>
 		{/each}
 		{#each objections as c (c.id)}
-			<Switch.Root
+			<button
+				type="button"
+				role="switch"
+				aria-checked={c.value === true}
 				aria-label={state.text.label(c)}
-				checked={c.value === true}
-				class={toggleStyle.className || ''}
-				style={toStyleAttributeValue(toggleStyle.style)}
-				data-size={noStyle ? undefined : 'small'}
+				class={switchPart.class}
+				style={switchPart.style}
+				data-state={c.value === true ? 'checked' : 'unchecked'}
 				data-inth-carrier={`objection:${c.id}`}
 				data-inth-control={c.id}
 				data-testid={`consent-banner-objection-${c.id}`}
 				disabled={c.disabled === true}
+				use:sessionControl={{
+					carrier: `objection:${c.id}` as const,
+					control: c.id,
+					surface,
+				}}
 				onclick={() =>
 					surface.actions('banner').press(c.id, { value: c.value !== true })}
-				action={[
-					sessionControl,
-					{ carrier: `objection:${c.id}` as const, control: c.id, surface },
-				]}
-			>
-				<Switch.Control class={noStyle ? '' : switchStyles.track}>
-					<Switch.Thumb class={noStyle ? '' : switchStyles.thumb} />
-				</Switch.Control>
-			</Switch.Root>
+			></button>
 		{/each}
 		{#if close}
 			{@render rightLink(close.id, undefined)}
 		{/if}
+		<!-- The two-step lift's confirmation, in the opt-in confirmation's look:
+		     Confirm sends step 2 under step 1's request before core's deadline. -->
 		{#if layer === 'settings' && state.confirm && confirmDeadline}
 			<output
 				role="alert"
+				class={cx(noStyle, confirmStyles.card)}
 				data-deadline={confirmDeadline.toISOString()}
 				data-testid="consent-widget-confirm-lift"
 			>
-				{state.confirmText}{' '}
-				<time datetime={confirmDeadline.toISOString()}>
-					{confirmDeadline.toLocaleTimeString(state.text.language, {
-						hour: '2-digit',
-						minute: '2-digit',
-					})}
-				</time>
-				<button
-					type="button"
-					data-testid="consent-widget-confirm-lift-yes"
-					onclick={() => surface.confirmLift()}
-				>
-					{state.confirmYesText}
-				</button>
-				<button
-					type="button"
-					data-testid="consent-widget-confirm-lift-cancel"
-					onclick={() => surface.cancelLift()}
-				>
-					{state.cancelText}
-				</button>
+				<span class={cx(noStyle, confirmStyles.description)}>
+					{state.confirmText}{' '}
+					<time datetime={confirmDeadline.toISOString()}>
+						{confirmDeadline.toLocaleTimeString(state.text.language, {
+							hour: '2-digit',
+							minute: '2-digit',
+						})}
+					</time>
+				</span>
+				<span class={cx(noStyle, confirmStyles.footer)}>
+					<button
+						type="button"
+						data-mode={noStyle ? undefined : 'stroke'}
+						data-size={noStyle ? undefined : 'small'}
+						data-variant={noStyle ? undefined : 'neutral'}
+						class={buttonPart.class}
+						style={buttonPart.style}
+						data-testid="consent-widget-confirm-lift-cancel"
+						onclick={() => surface.cancelLift()}
+					>
+						{state.cancelText}
+					</button>
+					<button
+						type="button"
+						data-mode={noStyle ? undefined : 'stroke'}
+						data-size={noStyle ? undefined : 'small'}
+						data-variant={noStyle ? undefined : 'neutral'}
+						class={buttonPart.class}
+						style={buttonPart.style}
+						data-testid="consent-widget-confirm-lift-yes"
+						onclick={() => surface.confirmLift()}
+					>
+						{state.confirmYesText}
+					</button>
+				</span>
 			</output>
 		{/if}
 	</div>

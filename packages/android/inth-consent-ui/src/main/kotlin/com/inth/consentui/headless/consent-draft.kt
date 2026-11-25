@@ -15,12 +15,18 @@ import com.inth.core.iab.IabPresentation
 import com.inth.core.model.ConsentCategory
 import com.inth.core.model.ConsentModel
 import com.inth.core.model.ConsentSnapshot
+import com.inth.core.policy.OptOutLock
+import com.inth.core.policy.OptOutVia
+import com.inth.core.policy.PolicyEvaluator
+import com.inth.core.policy.ResolvedOptOutState
+import com.inth.core.policy.resolveCategoryOptOutLock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** What a consent control asks the core to record. */
@@ -41,9 +47,11 @@ enum class ConsentWriteAction {
  * @property locked The person cannot change it: `necessary`, or a category a restriction such
  *   as Global Privacy Control holds off.
  * @property lockedLabel The state to show in place of a switch when [locked].
- * @property note Why a locked optional category is off.
+ * @property note Why a locked optional category is off, or why the deciding category is held by
+ *   the visitor's account.
  * @property enabled Whether the switch takes input now. `false` while a save runs, while the
  *   draft is stale, and while an IAB vendor list cannot be edited.
+ * @property optOutLock Opt-out or privacy signal lock reason for this row, if any.
  */
 @Stable
 class ConsentCategoryRow internal constructor(
@@ -56,6 +64,7 @@ class ConsentCategoryRow internal constructor(
     val checked: Boolean,
     val enabled: Boolean,
     val onCheckedChange: (Boolean) -> Unit,
+    val optOutLock: OptOutLock? = null,
 )
 
 /**
@@ -88,6 +97,8 @@ class ConsentDraft internal constructor(
 
     /** The snapshot the draft last read. */
     var snapshot by mutableStateOf(core.snapshot()); internal set
+    /** Opt-out display state derived from [snapshot] and the active policy. */
+    var optOutState by mutableStateOf(core.optOutState()); private set
     /** A save is running. Disable your controls and do not close the screen. */
     var isSaving by mutableStateOf(false); private set
     /** The action being saved while [isSaving], so only its control shows progress. */
@@ -109,6 +120,8 @@ class ConsentDraft internal constructor(
     /** The last message a screen reader should hear. [announcementSequence] moves with each one. */
     var announcement by mutableStateOf(""); private set
     var announcementSequence by mutableIntStateOf(0); private set
+    /** An opt-out or an opt-back-in from [optOut] or [optIn] is running. Disable the controls that start one. */
+    var isChangingOptOut by mutableStateOf(false); private set
 
     private var baseRevision = 0L
     private var seedCategories: Map<ConsentCategory, Boolean> = emptyMap()
@@ -173,6 +186,28 @@ class ConsentDraft internal constructor(
     /** One row per displayed category, with its copy, lock and switch binding. */
     val categories: List<ConsentCategoryRow> get() = displayedCategories.map(::category)
 
+    /** Honored opt-out status line for preferences, or `null` when no opt-out is held. */
+    val optOutStatus: String? get() {
+        if (!optOutState.honored) return null
+        val text = resolveOptOutCopy(snapshot)
+        return if (optOutState.via == OptOutVia.SIGNAL) text.statusSignal else text.statusRequest
+    }
+
+    /** Opt-out and Privacy Choices copy in the served language, for an app-owned opt-out screen. */
+    val optOutCopy: OptOutCopy get() = resolveOptOutCopy(snapshot)
+
+    /** The held opt-out as a receipt, or `null` when none is held. [variant] names the title a heading falls back to. */
+    fun optOutReceipt(variant: OptOutLinkVariant = OptOutLinkVariant.DO_NOT_SELL): OptOutReceipt? =
+        resolveOptOutReceipt(snapshot, optOutState, variant)
+
+    /** The Privacy Choices link for the current snapshot with the [variant] title, or `null` when it shows nothing. */
+    fun privacyChoicesLink(variant: OptOutLinkVariant = OptOutLinkVariant.DO_NOT_SELL): PrivacyChoicesLinkState? =
+        resolvePrivacyChoicesLink(snapshot, optOutState, variant)
+
+    /** Why [category] is locked or annotated for an opt-out or privacy signal, or `null`. */
+    fun categoryOptOutLock(category: ConsentCategory): OptOutLock? =
+        resolveCategoryOptOutLock(snapshot, optOutState, category)
+
     /** The row for one category. */
     fun category(category: ConsentCategory): ConsentCategoryRow {
         val text = copy
@@ -183,21 +218,33 @@ class ConsentDraft internal constructor(
             ConsentCategory.MEASUREMENT -> text.measurementTitle to text.measurementDescription
             ConsentCategory.MARKETING -> text.marketingTitle to text.marketingDescription
         }
-        val locked = !category.optional || isRestricted(category)
-        val gpc = "gpc" in snapshot.restrictions[category.wireName].orEmpty()
+        val optOutLock = categoryOptOutLock(category)
+        val gpcLocked = optOutLock == OptOutLock.GPC_ACTIVE
+        val strictScope = PolicyEvaluator.RESTRICTION_STRICT_SCOPE in snapshot.restrictions[category.wireName].orEmpty()
+        val locked = !category.optional || gpcLocked || strictScope
+        val optOutText = resolveOptOutCopy(snapshot)
+        val note = when {
+            !category.optional -> null
+            gpcLocked -> optOutText.lockedByGpc
+            strictScope -> text.notOffered
+            optOutLock == OptOutLock.HELD_BY_ACCOUNT -> optOutText.lockedByAccount
+            else -> null
+        }
         return ConsentCategoryRow(
             category, title, description, locked,
             lockedLabel = if (!locked) null else if (category.optional) iabCopy.appOff else iabCopy.appAlwaysOn,
-            note = if (locked && category.optional) (if (gpc) text.restrictedByGpc else text.notOffered) else null,
+            note = note,
             checked = if (category.optional) categoryChoices[category] == true else true,
             enabled = !locked && isEditable,
             onCheckedChange = { setCategory(category, it) },
+            optOutLock = optOutLock,
         )
     }
 
     /** A restriction such as Global Privacy Control or a strict scope holds this category off. */
     fun isRestricted(category: ConsentCategory): Boolean =
-        snapshot.restrictions[category.wireName].orEmpty().any { it == "gpc" || it == "strict-scope" }
+        categoryOptOutLock(category) == OptOutLock.GPC_ACTIVE ||
+            PolicyEvaluator.RESTRICTION_STRICT_SCOPE in snapshot.restrictions[category.wireName].orEmpty()
 
     /** Stage one optional category. Ignored for `necessary`, while saving, while stale, and for a restricted category. */
     fun setCategory(category: ConsentCategory, enabled: Boolean) {
@@ -235,13 +282,23 @@ class ConsentDraft internal constructor(
     /** Drop staged edits and read the saved record again. Clears [isStale] and the error. */
     fun reset() {
         if (isSaving) return
-        snapshot = core.snapshot(); disclosure = core.iabPresentation()
+        snapshot = core.snapshot(); optOutState = core.optOutState(); disclosure = core.iabPresentation()
         baseRevision = snapshot.revision
         // No IAB decision yet: no choice at all, or a usable list with no saved IAB decision. A
         // list that can't be edited hides the saved decision, so it never counts as first time.
         choices = disclosure?.let { initialIabChoices(it, firstTime = snapshot.explicitChoice == null || (it.canEdit && core.iabConsent == null)) } ?: IabChoices()
-        categoryChoices = displayedCategories.filter { it.optional }.associateWith { snapshot.explicitChoice?.valueOf(it) ?: false }
+        // Seed each optional switch from what the visitor effectively has, keeping categories
+        // restricted by an opt-out or GPC off even if an older explicit choice granted them.
+        categoryChoices = displayedCategories.filter { it.optional }.associateWith(::seededCategoryValue)
         seedCategories = categoryChoices; seedChoices = choices; errorCode = null; failedAction = null; isStale = false
+    }
+
+    private fun seededCategoryValue(category: ConsentCategory): Boolean {
+        val reasons = snapshot.restrictions[category.wireName].orEmpty()
+        if (PolicyEvaluator.RESTRICTION_OPT_OUT in reasons || PolicyEvaluator.RESTRICTION_GPC in reasons) {
+            return false
+        }
+        return snapshot.effectivePermissions[category]
     }
 
     /**
@@ -260,6 +317,85 @@ class ConsentDraft internal constructor(
 
     /** Send the last action again after a refused save. */
     fun retry(onResult: (Boolean) -> Unit = {}) { lastAction?.let { save(it, onResult) } }
+
+    /**
+     * Record a durable opt-out of sale and sharing in one step, as the "Do Not Sell or Share" link
+     * does. Available while the policy offers the opt-out ([ResolvedOptOutState.available]).
+     *
+     * The opt-out is stored on this device before anything is sent, and queued for the backend.
+     * Show the receipt ([optOutReceipt]) once it settles.
+     *
+     * @param onResult Called on the main thread with whether an opt-out is held afterwards.
+     */
+    fun optOut(onResult: (Boolean) -> Unit = {}) {
+        if (isSaving || isChangingOptOut) return
+        isChangingOptOut = true
+        scope.launch {
+            val result = withContext(io) { core.optOut() }
+            isChangingOptOut = false
+            settleOptOutChange(result.ok, if (result.ok) resolveOptOutCopy(core.snapshot()).statusRequest else copy.saveFailed, onResult)
+        }
+    }
+
+    /**
+     * Opt back in to sale and sharing: the second step, after the person confirmed
+     * ("Opt back in?"). California requires the two steps (11 CCR §7028(a)); show the question
+     * first and call this only on its confirm button. Port of the web `confirmSaleRight`.
+     *
+     * A device-held opt-out is lifted. When the person's stored choice still refuses the
+     * category that decides the opt-out, the grant is saved instead, which lifts it as it records.
+     * An opt-out the person's account holds is the backend's to lift: the lift goes first and
+     * waits for its answer, and the grant follows only while the same account is signed in. A lift
+     * the backend did not answer stays queued and the opt-out stays until it does. Does nothing
+     * while Global Privacy Control holds the opt-out.
+     *
+     * @param onResult Called on the main thread with whether the opt-out is gone afterwards.
+     */
+    fun optIn(onResult: (Boolean) -> Unit = {}) {
+        if (isSaving || isChangingOptOut) return
+        val state = optOutState
+        if (state.lock == OptOutLock.GPC_ACTIVE) return
+        val before = snapshot
+        val deciding = state.decidingCategory
+        isChangingOptOut = true
+        scope.launch {
+            withContext(io) {
+                val refused = deciding != null && before.explicitChoice?.consents?.get(deciding.wireName) == false
+                val liftIsEnough = state.available && !refused
+                val grant = { if (deciding != null) core.save(CommitIntent.Custom(mapOf(deciding to true))) }
+                when {
+                    core.snapshot().optOut == null -> grant()
+                    state.lock != OptOutLock.HELD_BY_ACCOUNT -> if (liftIsEnough || deciding == null) core.optIn() else grant()
+                    else -> {
+                        // The grant belongs to the account that asked. If the app identified
+                        // someone else while the lift was out, it is not theirs.
+                        val asked = before.subject?.externalId
+                        val lifted = core.optIn()
+                        if (lifted.ok && !liftIsEnough && core.snapshot().subject?.externalId == asked) grant()
+                    }
+                }
+            }
+            isChangingOptOut = false
+            val after = core.snapshot()
+            val ok = after.optOut == null
+            val message = when {
+                ok -> copy.choicesSaved
+                state.lock == OptOutLock.HELD_BY_ACCOUNT -> resolveOptOutCopy(after).lockedByAccount
+                else -> copy.saveFailed
+            }
+            settleOptOutChange(ok, message, onResult)
+        }
+    }
+
+    private fun settleOptOutChange(ok: Boolean, message: String, onResult: (Boolean) -> Unit) {
+        sync()
+        // A clean draft reseeds, so the switches show what the opt-out now allows.
+        if (!isDirty && !isSaving) reset()
+        announcement = message
+        announcers.lastOrNull()?.invoke(announcement)
+        onResult(ok)
+        announcementSequence += 1
+    }
 
     /** Ask the backend for the current policy and vendor list. The draft reloads when it lands, or turns stale if it has edits. */
     fun refresh() { if (!isSaving) { reloadAfterRefresh = true; io.asExecutor().execute { core.refresh() } } }
@@ -286,6 +422,7 @@ class ConsentDraft internal constructor(
     internal fun commit(action: ConsentWriteAction, settled: (Boolean) -> Unit) {
         val revision = baseRevision
         val categoryDraft = categoryChoices.toMap()
+        val gpcLocked = displayedCategories.filter { it.optional && categoryOptOutLock(it) == OptOutLock.GPC_ACTIVE }.toSet()
         val choiceDraft = choices
         val iab = isIab
         isSaving = true; savingAction = action; showProgress = false; lastAction = action
@@ -294,7 +431,16 @@ class ConsentDraft internal constructor(
                 if (action == ConsentWriteAction.ACKNOWLEDGE) core.dismissNotice() to "queue-write-failed"
                 else {
                     val intent = when (action) {
-                        ConsentWriteAction.ACCEPT_ALL -> CommitIntent.All
+                        ConsentWriteAction.ACCEPT_ALL ->
+                            if (!iab && gpcLocked.isNotEmpty()) {
+                                CommitIntent.Custom(
+                                    displayedCategories
+                                        .filter { it.optional && it !in gpcLocked }
+                                        .associateWith { true },
+                                )
+                            } else {
+                                CommitIntent.All
+                            }
                         ConsentWriteAction.REJECT_ALL -> CommitIntent.Necessary
                         else -> if (iab) CommitIntent.Iab(choiceDraft, categoryDraft) else CommitIntent.Custom(categoryDraft)
                     }
@@ -305,7 +451,7 @@ class ConsentDraft internal constructor(
                 withTimeoutOrNull(400) { write.await() } ?: run { showProgress = true; write.await() }
             }
             isSaving = false; savingAction = null; showProgress = false
-            snapshot = core.snapshot()
+            snapshot = core.snapshot(); optOutState = core.optOutState()
             if (result.first) {
                 errorCode = null; failedAction = null
                 announcement = if (action == ConsentWriteAction.ACKNOWLEDGE) copy.noticeAcknowledged else copy.choicesSaved
@@ -324,7 +470,14 @@ class ConsentDraft internal constructor(
         if (next.revision < snapshot.revision) return
         val wasPending = snapshot.policyPending
         snapshot = next
+        optOutState = core.optOutState()
         if (!isSaving && !isDirty && follows(wasPending, next)) reset()
+        else if (isDirty) {
+            val locked = categoryChoices.keys.filter { categoryOptOutLock(it) == OptOutLock.GPC_ACTIVE }
+            if (locked.isNotEmpty()) {
+                categoryChoices = categoryChoices + locked.associateWith { false }
+            }
+        }
         if (reloadAfterRefresh && !next.policyPending) {
             if (isDirty) {
                 disclosure = core.iabPresentation()
@@ -336,7 +489,7 @@ class ConsentDraft internal constructor(
     }
 
     /** Read the core's snapshot now, outside a change notification. */
-    internal fun sync() { snapshot = core.snapshot() }
+    internal fun sync() { snapshot = core.snapshot(); optOutState = core.optOutState() }
 
     /** "Last changed" with the date in the copy's language, not the device's. */
     fun lastChanged(epochMs: Long): String {

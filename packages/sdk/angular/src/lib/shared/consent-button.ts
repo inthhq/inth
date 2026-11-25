@@ -17,9 +17,9 @@ import { SAVE_CONTROL } from '@inth/sdk/ui/utils/envelope-surface';
 
 import { ConsentManager } from '../core/consent-manager';
 import { ConsentTheme } from '../core/consent-theme';
-import { holdIdleDialogWarming, warmDialog } from '../core/dialog-warming';
-import { resolveNoStyle } from '../core/no-style';
-import { SURFACE_CLOSED } from '../core/surface-close';
+import { resolveNoStyle } from '../core/no-style-scope';
+import { SURFACE_CLOSED } from '../core/surface-closed';
+import { holdIdleDialogWarming, warmDialog } from '../core/warm-dialog';
 import { ConsentSession, SESSION_LAYER } from './consent-session';
 
 /**

@@ -20,10 +20,10 @@
  * @packageDocumentation
  */
 
+import type { ConsentSnapshot, SnapshotGate } from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
 import type { HasCondition } from '../libs/has';
 import { ID_PATTERN, unregisteredServiceKey } from '../session/gate-has';
-import type { ConsentSnapshot, SnapshotGate } from '../types';
 
 /** A catalogue loader rule: which operations a loaded resource needs. */
 export type LoaderRule =

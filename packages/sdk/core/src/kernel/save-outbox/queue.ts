@@ -20,32 +20,47 @@
  * development: the save already reported its first failure.
  */
 
-import type { CONSENT_MODELS } from '@inth/sdk-schema/types';
+import type { CONSENT_MODELS, OptOutRecord } from '@inth/sdk-schema/types';
 
-import type { OPTIONAL_CONSENT_CATEGORIES } from '../../consent-record/types';
+import type {
+	ConsentSubject,
+	KernelTransport,
+	KernelUser,
+	LiftOptOutPayload,
+	OptOutPayload,
+	SavePayload,
+} from '../../consent-kernel.model';
 import type {
 	isPlainRecord,
 	validateExplicitChoice,
-} from '../../consent-record/validation';
+} from '../../consent-record/consent-record-validation.model';
+import type { OPTIONAL_CONSENT_CATEGORIES } from '../../consent-record/types';
 import { isExperimentAssignment } from '../../libs/experiment-record';
 import type { warnInDevelopment } from '../../libs/is-production';
-import type { generateUuidV7 } from '../../libs/subject-uuid';
+import type { generateUuidV7 } from '../../libs/subject-uuid.model';
 import type {
 	isConsentSaveRejection,
 	isSubjectConflict,
-} from '../../transports/save-rejection';
-import type { ConsentSubject, KernelTransport, SavePayload } from '../../types';
-import type { KernelRuntime } from '../runtime';
-import type { appendSave, OutboxTransaction, SaveOutboxStore } from './store';
+} from '../../transports/consent-save-rejected-error';
+import type { KernelRuntime } from '../create-runtime';
+import type { answerOwnedBy, applySyncedOptOut } from '../kernel-opt-out.model';
+import type {
+	appendOptOut,
+	appendSave,
+	OptOutAct,
+	OutboxTransaction,
+	PendingOptOutEntry,
+	SaveOutboxStore,
+} from './save-outbox.store';
 import { withStoredIdempotencyKey } from './stored-key';
 import type { StoredSavePayload } from './stored-key';
-import type { toStoredPayload } from './stored-payload';
+import type { toStoredPayload } from './stored-payload.model';
 import type {
 	PendingSaveEntry,
 	Supersession,
 	withoutSuperseded,
 	withSubjectId,
-} from './supersession';
+} from './supersession.model';
 
 /**
  * The first-load functions the queue calls. The outbox passes them in
@@ -57,7 +72,10 @@ import type {
  * @internal
  */
 export interface QueueTools {
+	answerOwnedBy: typeof answerOwnedBy;
+	appendOptOut: typeof appendOptOut;
 	appendSave: typeof appendSave;
+	applySyncedOptOut: typeof applySyncedOptOut;
 	generateUuidV7: typeof generateUuidV7;
 	isConsentSaveRejection: typeof isConsentSaveRejection;
 	isPlainRecord: typeof isPlainRecord;
@@ -309,6 +327,94 @@ const createStoredLists = function createStoredLists(
 		);
 	};
 
+	const isOptionalUiSource = function isOptionalUiSource(
+		value: unknown
+	): boolean {
+		return (
+			value === undefined ||
+			value === null ||
+			value === 'none' ||
+			value === 'banner' ||
+			value === 'dialog' ||
+			value === 'widget'
+		);
+	};
+
+	const isOptionalNullableString = function isOptionalNullableString(
+		value: unknown
+	): boolean {
+		return value === undefined || value === null || typeof value === 'string';
+	};
+
+	const isOptOutPayload = function isOptOutPayload(
+		value: unknown
+	): value is OptOutPayload {
+		return (
+			isPlainRecord(value) &&
+			typeof value.subjectId === 'string' &&
+			typeof value.idempotencyKey === 'string' &&
+			value.idempotencyKey.length > 0 &&
+			(value.method === 'button' || value.method === 'gpc') &&
+			typeof value.givenAt === 'number' &&
+			Number.isSafeInteger(value.givenAt) &&
+			value.givenAt >= 0 &&
+			isSaveUser(value.user) &&
+			isOptionalUiSource(value.uiSource) &&
+			(value.metadata === undefined || isPlainRecord(value.metadata)) &&
+			isOptionalNullableString(value.policyId) &&
+			isOptionalNullableString(value.country) &&
+			isOptionalNullableString(value.region) &&
+			isOptionalString(value.language) &&
+			isOptionalNullableString(value.policySnapshotToken)
+		);
+	};
+
+	const isLiftOptOutPayload = function isLiftOptOutPayload(
+		value: unknown
+	): value is LiftOptOutPayload {
+		return (
+			isPlainRecord(value) &&
+			typeof value.subjectId === 'string' &&
+			typeof value.idempotencyKey === 'string' &&
+			value.idempotencyKey.length > 0 &&
+			typeof value.givenAt === 'number' &&
+			Number.isSafeInteger(value.givenAt) &&
+			value.givenAt >= 0 &&
+			isSaveUser(value.user) &&
+			isOptionalUiSource(value.uiSource) &&
+			isOptionalNullableString(value.policySnapshotToken)
+		);
+	};
+
+	const isPendingOptOutEntry = function isPendingOptOutEntry(
+		value: unknown
+	): value is PendingOptOutEntry {
+		if (!isPlainRecord(value)) {
+			return false;
+		}
+		const validPayload =
+			(value.kind === 'record' && isOptOutPayload(value.payload)) ||
+			(value.kind === 'lift' && isLiftOptOutPayload(value.payload));
+		if (!validPayload) {
+			return false;
+		}
+		const payload = value.payload as { idempotencyKey: string };
+		return (
+			typeof value.idempotencyKey === 'string' &&
+			value.idempotencyKey === payload.idempotencyKey &&
+			typeof value.queuedAt === 'number' &&
+			Number.isFinite(value.queuedAt) &&
+			value.queuedAt >= 0 &&
+			typeof value.attempts === 'number' &&
+			Number.isInteger(value.attempts) &&
+			value.attempts >= 0 &&
+			(value.seq === undefined ||
+				(typeof value.seq === 'number' &&
+					Number.isSafeInteger(value.seq) &&
+					value.seq > 0))
+		);
+	};
+
 	// ---------------------------------------------------------------------------
 	// Stored lists
 	// ---------------------------------------------------------------------------
@@ -425,6 +531,65 @@ const createStoredLists = function createStoredLists(
 	};
 
 	/**
+	 * Valid, live opt-out entries in the exact order they were queued (`seq`).
+	 * Opt-out entries are never narrowed or superseded by later entries or by
+	 * policy changes.
+	 */
+	const normalizePendingOptOuts = function normalizePendingOptOuts(
+		value: unknown,
+		now: number
+	): PendingOptOutEntry[] {
+		if (!Array.isArray(value)) {
+			return [];
+		}
+		const cutoff = now - MAX_PENDING_SAVE_AGE_MS;
+		const entries: PendingOptOutEntry[] = [];
+		for (const entry of value) {
+			if (
+				!isPendingOptOutEntry(entry) ||
+				entry.attempts >= MAX_REPLAY_ATTEMPTS
+			) {
+				continue;
+			}
+			const queuedAt = Math.min(entry.queuedAt, now);
+			if (queuedAt < cutoff) {
+				continue;
+			}
+			entries.push(
+				entry.kind === 'record'
+					? {
+							...entry,
+							payload: toStoredPayload(entry.payload),
+							queuedAt,
+						}
+					: {
+							...entry,
+							payload: toStoredPayload(entry.payload),
+							queuedAt,
+						}
+			);
+		}
+		entries.sort((left, right) => (left.seq ?? 0) - (right.seq ?? 0));
+		return entries;
+	};
+
+	/** The queued opt-out acts, rewriting the stored list when normalizing changed it. */
+	const readPendingOptOuts = function readPendingOptOuts(
+		tx: OutboxTransaction,
+		now = Date.now()
+	): PendingOptOutEntry[] {
+		const stored = tx.read('optOuts');
+		if (stored === undefined) {
+			return [];
+		}
+		const normalized = normalizePendingOptOuts(stored, now);
+		if (JSON.stringify(normalized) !== JSON.stringify(stored)) {
+			tx.write('optOuts', normalized);
+		}
+		return normalized;
+	};
+
+	/**
 	 * Stored reassignments, dropping malformed ones and those no queued save can
 	 * still need: older than a queued save may live, and with no save left
 	 * queued under the old id. A tab still on the old id can queue a save days
@@ -440,9 +605,10 @@ const createStoredLists = function createStoredLists(
 			return [];
 		}
 		const cutoff = now - MAX_PENDING_SAVE_AGE_MS;
-		const queued = new Set(
-			readPendingSaves(tx, now).map((entry) => entry.payload.subjectId)
-		);
+		const queued = new Set([
+			...readPendingSaves(tx, now).map((entry) => entry.payload.subjectId),
+			...readPendingOptOuts(tx, now).map((entry) => entry.payload.subjectId),
+		]);
 		const kept = stored
 			.filter(isSubjectReassignment)
 			// A time ahead of the clock counts as now, as for a queued save.
@@ -454,7 +620,14 @@ const createStoredLists = function createStoredLists(
 		return kept;
 	};
 
-	return { normalizePendingSaves, readPendingSaves, readReassignments };
+	return {
+		normalizePendingOptOuts,
+		normalizePendingSaves,
+		readPendingOptOuts,
+		readPendingSaves,
+		readReassignments,
+		subjectOf,
+	};
 };
 
 /**
@@ -463,6 +636,19 @@ const createStoredLists = function createStoredLists(
  * `unstored` when storage refused the write.
  */
 export type EnqueueResult = 'queued' | 'superseded' | 'unstored';
+
+/**
+ * Outcome of queueing an opt-out act. `queued` means stored durably, `memory`
+ * means kept in the process-only fallback store, and `unstored` means the write
+ * was refused.
+ */
+export type OptOutEnqueueResult = 'queued' | 'memory' | 'unstored';
+
+/** Result of queueing an opt-out act, including whether an older act sits ahead of it. */
+export interface OptOutEnqueueOutcome {
+	hasEarlier: boolean;
+	status: OptOutEnqueueResult;
+}
 
 /** `retry` keeps the entry for another attempt; the others remove it. */
 type ReplayOutcome = 'saved' | 'retry' | 'rejected';
@@ -477,28 +663,150 @@ interface ReplayResult {
 	error: unknown;
 }
 
+/** Transports the opt-out replay path calls. */
+export interface OptOutReplayTransports {
+	optOut?: KernelTransport['optOut'];
+	liftOptOut?: KernelTransport['liftOptOut'];
+}
+
 export interface QueueWorkerOptions {
 	runtime: KernelRuntime;
 	store: SaveOutboxStore;
 	tools: QueueTools;
+	/** Opt-out act version when a save queued on this kernel was recorded. */
+	getSaveActVersion?: (
+		idempotencyKey: string | undefined
+	) => number | undefined;
+	/** Whether this instance has a direct opt-out or lift request in flight. */
+	hasOptOutInFlight?: () => boolean;
 	/** Whether this instance already owns a direct send for the action. */
 	isSending?: (payload: SavePayload) => boolean;
+	/** Whether this instance already owns a direct send for an opt-out act. */
+	isSendingOptOut?: (idempotencyKey: string) => boolean;
 }
 
 /** The queue operations of one outbox. */
 export interface QueueWorker {
 	/** Queue what `current()` still holds, read inside the transaction. */
 	enqueue: (current: () => SavePayload | null) => Promise<EnqueueResult>;
+	/** Queue one opt-out act (record or lift), without its identity token. */
+	enqueueOptOut: (act: OptOutAct) => Promise<OptOutEnqueueOutcome>;
 	/** Drop `payload` and the queued saves it superseded. */
 	discard: (payload: SavePayload) => Promise<void>;
+	/** Drop one opt-out act by its idempotency key. */
+	discardOptOut: (idempotencyKey: string) => Promise<void>;
+	/**
+	 * Drop the lifts `user`'s account queued for `subjectId` (through any
+	 * stored reassignment): a newer local refusal kept the opt-out they
+	 * would undo.
+	 */
+	discardOptOutLifts: (
+		subjectId: string,
+		user: Readonly<KernelUser> | null
+	) => Promise<void>;
+	/** Whether another live opt-out act for this subject is queued ahead of `idempotencyKey`. */
+	hasEarlierOptOut: (
+		idempotencyKey: string,
+		subjectId: string
+	) => Promise<boolean>;
+	/** Strip an expired policy snapshot token from a queued opt-out act. */
+	clearOptOutSnapshotToken: (
+		idempotencyKey: string
+	) => Promise<PendingOptOutEntry | null>;
+	/** Remove every queued opt-out act (used when the backend answers 404). */
+	clearOptOuts: () => Promise<void>;
 	/**
 	 * Move the visitor off a subject id: to a new one when the backend
 	 * refused it, or to the canonical one it answered for a `sub_` id.
+	 * `owned`, when given, must still hold inside the storage transaction
+	 * that moves the stored entries and commits the subject in one step: an
+	 * answer for one account never moves the subject, the stored
+	 * reassignment or the queued entries of the account identified since.
 	 */
-	reassignSubject: (from: string, to?: string) => Promise<string | null>;
-	/** Replay every queued entry; resolves to whether any is left. */
+	reassignSubject: (
+		from: string,
+		to?: string,
+		owned?: () => boolean
+	) => Promise<string | null>;
+	/** Replay every queued save entry; resolves to whether any is left. */
 	replay: (save: NonNullable<KernelTransport['save']>) => Promise<boolean>;
+	/** Replay every queued opt-out entry in order; resolves to whether any is left. */
+	replayOptOuts: (
+		transports: OptOutReplayTransports,
+		onUnsupported: () => void
+	) => Promise<boolean>;
 }
+
+const isUnsupportedStatus = function isUnsupportedStatus(
+	error: unknown
+): boolean {
+	return (
+		typeof error === 'object' &&
+		error !== null &&
+		(error as { status?: unknown }).status === 404
+	);
+};
+
+const isPolicySnapshotConflict = function isPolicySnapshotConflict(
+	error: unknown
+): boolean {
+	return (
+		typeof error === 'object' &&
+		error !== null &&
+		(error as { status?: unknown }).status === 409 &&
+		typeof (error as { code?: unknown }).code === 'string' &&
+		(error as { code: string }).code.startsWith('policy_snapshot_')
+	);
+};
+
+const withoutOptOutSnapshotToken = function withoutOptOutSnapshotToken(
+	entry: PendingOptOutEntry
+): PendingOptOutEntry {
+	return entry.kind === 'record'
+		? { ...entry, payload: { ...entry.payload, policySnapshotToken: null } }
+		: { ...entry, payload: { ...entry.payload, policySnapshotToken: null } };
+};
+
+const withCurrentIdentityToken = function withCurrentIdentityToken<
+	Payload extends { user: Readonly<KernelUser> | null },
+>(payload: Payload, currentUser: Readonly<KernelUser> | null): Payload {
+	if (
+		!currentUser?.identityToken ||
+		!payload.user ||
+		payload.user.externalId !== currentUser.externalId ||
+		(payload.user.identityProvider ?? undefined) !==
+			(currentUser.identityProvider ?? undefined)
+	) {
+		return payload;
+	}
+	return {
+		...payload,
+		user: { ...payload.user, identityToken: currentUser.identityToken },
+	};
+};
+
+/** Whether two acts were made by the same account, or both anonymously. */
+const sameAccount = function sameAccount(
+	a: Readonly<KernelUser> | null,
+	b: Readonly<KernelUser> | null
+): boolean {
+	if (a === null || b === null) {
+		return a === b;
+	}
+	return (
+		a.externalId === b.externalId &&
+		(a.identityProvider ?? undefined) === (b.identityProvider ?? undefined)
+	);
+};
+
+const withOptOutSubjectId = function withOptOutSubjectId(
+	entry: PendingOptOutEntry,
+	subjectId: string
+): PendingOptOutEntry {
+	return entry.kind === 'record'
+		? { ...entry, payload: { ...entry.payload, subjectId } }
+		: { ...entry, payload: { ...entry.payload, subjectId } };
+};
 
 /**
  * Create the queue operations of one outbox.
@@ -508,11 +816,17 @@ export const createQueueWorker = function createQueueWorker({
 	runtime,
 	store,
 	tools,
+	getSaveActVersion = () => undefined,
+	hasOptOutInFlight = () => false,
 	isSending = () => false,
+	isSendingOptOut = () => false,
 }: QueueWorkerOptions): QueueWorker {
 	const { batch, commit, emit, getSnapshot } = runtime;
 	const {
+		answerOwnedBy,
+		appendOptOut,
 		appendSave,
+		applySyncedOptOut,
 		generateUuidV7,
 		isConsentSaveRejection,
 		isSubjectConflict,
@@ -528,6 +842,21 @@ export const createQueueWorker = function createQueueWorker({
 		emit({ command: 'save', error, type: 'command:error' });
 		warnInDevelopment(
 			'[inth] A queued consent save was dropped and will not be resent. The choice is kept in this browser only.',
+			error
+		);
+	};
+
+	const reportOptOutDropped = function reportOptOutDropped(
+		kind: PendingOptOutEntry['kind'],
+		error: unknown
+	): void {
+		emit({
+			command: kind === 'lift' ? 'optIn' : 'optOut',
+			error,
+			type: 'command:error',
+		});
+		warnInDevelopment(
+			'[inth] A queued opt-out request was dropped and will not be resent. The opt-out stays recorded in this browser only.',
 			error
 		);
 	};
@@ -548,8 +877,14 @@ export const createQueueWorker = function createQueueWorker({
 		});
 	};
 
-	const { normalizePendingSaves, readPendingSaves, readReassignments } =
-		createStoredLists(tools, reportExpired);
+	const {
+		normalizePendingOptOuts,
+		normalizePendingSaves,
+		readPendingOptOuts,
+		readPendingSaves,
+		readReassignments,
+		subjectOf,
+	} = createStoredLists(tools, reportExpired);
 	// Subject ids this kernel replaced after the backend refused them as
 	// another tenant's, old to the claim for the new one. A live save and a
 	// replay can both hit the same refusal; this sends both to one new id
@@ -561,6 +896,7 @@ export const createQueueWorker = function createQueueWorker({
 		{ claim: Promise<string | null>; generation: number }
 	>();
 	let activeReplay: Promise<boolean> | null = null;
+	let activeOptOutReplay: Promise<boolean> | null = null;
 
 	const currentSubjectId = () => getSnapshot().subject?.subjectId;
 
@@ -578,6 +914,28 @@ export const createQueueWorker = function createQueueWorker({
 			return tx.write('saves', normalizePendingSaves(tx, pending, now))
 				? 'queued'
 				: 'unstored';
+		});
+	};
+
+	const enqueueOptOut = function enqueueOptOut(
+		act: OptOutAct
+	): Promise<OptOutEnqueueOutcome> {
+		return store.transact((tx) => {
+			const now = Date.now();
+			const existing = readPendingOptOuts(tx, now);
+			const subject = subjectOf(tx);
+			const own = subject(act.payload.subjectId);
+			const hasEarlier = existing.some(
+				(entry) => subject(entry.payload.subjectId) === own
+			);
+			const pending = appendOptOut(existing, act, now);
+			if (!tx.write('optOuts', normalizePendingOptOuts(pending, now))) {
+				return { hasEarlier, status: 'unstored' };
+			}
+			return {
+				hasEarlier,
+				status: tx.durable === false ? 'memory' : 'queued',
+			};
 		});
 	};
 
@@ -602,7 +960,128 @@ export const createQueueWorker = function createQueueWorker({
 		});
 	};
 
+	const discardOptOut = function discardOptOut(
+		idempotencyKey: string
+	): Promise<void> {
+		return store.transact((tx) => {
+			const pending = readPendingOptOuts(tx);
+			const remaining = pending.filter(
+				(candidate) => candidate.idempotencyKey !== idempotencyKey
+			);
+			if (remaining.length !== pending.length) {
+				tx.write('optOuts', remaining);
+			}
+		});
+	};
+
+	/**
+	 * A lift still waiting in the queue would undo a refusal the visitor
+	 * made after it: the backend still holds the opt-out the lift was for,
+	 * and the refusal kept it locally without queueing an act of its own.
+	 * A lift already sent is past this, but its entry stays gone: a send
+	 * that fails does not queue it again.
+	 */
+	const discardOptOutLifts = function discardOptOutLifts(
+		subjectId: string,
+		user: Readonly<KernelUser> | null
+	): Promise<void> {
+		return store.transact((tx) => {
+			const pending = readPendingOptOuts(tx);
+			const subject = subjectOf(tx);
+			const own = subject(subjectId);
+			const remaining = pending.filter(
+				(candidate) =>
+					candidate.kind !== 'lift' ||
+					subject(candidate.payload.subjectId) !== own ||
+					!sameAccount(candidate.payload.user, user)
+			);
+			if (remaining.length !== pending.length) {
+				tx.write('optOuts', remaining);
+			}
+		});
+	};
+
+	const hasEarlierOptOut = function hasEarlierOptOut(
+		idempotencyKey: string,
+		subjectId: string
+	): Promise<boolean> {
+		return store.transact((tx) => {
+			const pending = readPendingOptOuts(tx);
+			const subject = subjectOf(tx);
+			const own = subject(subjectId);
+			for (const candidate of pending) {
+				if (candidate.idempotencyKey === idempotencyKey) {
+					return false;
+				}
+				if (subject(candidate.payload.subjectId) === own) {
+					return true;
+				}
+			}
+			return pending.some(
+				(candidate) => subject(candidate.payload.subjectId) === own
+			);
+		});
+	};
+
+	const clearOptOutSnapshotToken = function clearOptOutSnapshotToken(
+		idempotencyKey: string
+	): Promise<PendingOptOutEntry | null> {
+		return store.transact((tx) => {
+			const pending = readPendingOptOuts(tx);
+			let updated: PendingOptOutEntry | null = null;
+			const next = pending.map((candidate) => {
+				if (
+					candidate.idempotencyKey !== idempotencyKey ||
+					!candidate.payload.policySnapshotToken
+				) {
+					return candidate;
+				}
+				updated = withoutOptOutSnapshotToken(candidate);
+				return updated;
+			});
+			if (updated !== null) {
+				tx.write('optOuts', next);
+			}
+			return updated;
+		});
+	};
+
+	const clearOptOuts = function clearOptOuts(): Promise<void> {
+		return store.transact((tx) => {
+			if (tx.read('optOuts') !== undefined) {
+				tx.write('optOuts', []);
+			}
+		});
+	};
+
 	// -- Subject reassignment --------------------------------------------------
+
+	/**
+	 * Commit `to` as the visitor's subject when it is still `from`, like a
+	 * subject the server resolved, so persistence writes it over the stored
+	 * one. Called from inside the transaction that moved the stored entries:
+	 * committing after the transaction resolved would leave a gap in which
+	 * another account is identified, and the stored move would then belong
+	 * to a subject the visitor never took. Listeners run inside the
+	 * transaction; the store's lists are already written, and a transaction
+	 * a listener starts runs after this one (or, without a lock, sees every
+	 * write this one made).
+	 */
+	const moveVisitor = function moveVisitor(from: string, to: string): void {
+		const current = getSnapshot().subject;
+		if (current?.subjectId !== from || from === to) {
+			return;
+		}
+		const subject: ConsentSubject = { ...current, subjectId: to };
+		batch(() => {
+			commit({ subject });
+			emit({
+				previousSubjectId: from,
+				snapshot: getSnapshot(),
+				type: 'subject:resolved',
+			});
+		});
+	};
 
 	/**
 	 * The subject id that replaces `from` in this browser, shared by every
@@ -620,6 +1099,13 @@ export const createQueueWorker = function createQueueWorker({
 	 * be cleared or switched; then nothing is recorded or moved and this
 	 * resolves to `null`, so saves that no longer belong to the visitor stay
 	 * where they were.
+	 *
+	 * A visitor still on `from` moves to the returned id in the same
+	 * transaction, after the writes ({@link moveVisitor}). The check, the
+	 * stored move and the subject commit are one synchronous step, so no
+	 * `identify()`, sign-out or clear can land between them: the stored
+	 * reassignment, the queued entries and the visitor's subject move
+	 * together for the identity that was checked, or none of them moves.
 	 */
 	const claimReassignment = function claimReassignment(
 		from: string,
@@ -647,6 +1133,16 @@ export const createQueueWorker = function createQueueWorker({
 				);
 				tx.write('saves', normalizePendingSaves(tx, moved, now));
 			}
+			const pendingOptOuts = readPendingOptOuts(tx, now);
+			if (pendingOptOuts.some((entry) => entry.payload.subjectId === from)) {
+				const movedOptOuts = pendingOptOuts.map((entry) =>
+					entry.payload.subjectId === from
+						? withOptOutSubjectId(entry, to)
+						: entry
+				);
+				tx.write('optOuts', normalizePendingOptOuts(movedOptOuts, now));
+			}
+			moveVisitor(from, to);
 			return to;
 		});
 	};
@@ -662,19 +1158,20 @@ export const createQueueWorker = function createQueueWorker({
 	 * cannot start a new reassignment.
 	 */
 	const followRecordedReassignment = async function followRecordedReassignment(
-		from: string
+		from: string,
+		owned: () => boolean
 	): Promise<string | null> {
 		const to = await store.transact(
 			(tx) => readReassignments(tx).find((item) => item.from === from)?.to
 		);
-		if (to === undefined || currentSubjectId() !== to) {
+		if (to === undefined || currentSubjectId() !== to || !owned()) {
 			return null;
 		}
 		// Moves the queued saves; the record already names `to`.
 		const moved = await claimReassignment(
 			from,
 			to,
-			() => currentSubjectId() === to
+			() => currentSubjectId() === to && owned()
 		);
 		return moved === null ? null : to;
 	};
@@ -696,26 +1193,35 @@ export const createQueueWorker = function createQueueWorker({
 	 * no reassignment of it leads to the current one: a save for a subject
 	 * since replaced or cleared is not moved onto whoever holds the snapshot
 	 * now.
+	 *
+	 * `owned` binds the move to the account whose answer asked for it. The
+	 * same browser subject outlives an `identify()` or a sign-out, so the
+	 * subject alone cannot tell a late answer for the previous account from
+	 * one for the current. It is asked inside the storage transaction, with
+	 * the subject check, in the same synchronous step that moves the stored
+	 * entries and commits the subject; when it fails, nothing moves and this
+	 * resolves to `null`.
 	 */
 	const reassignSubject = async function reassignSubject(
 		from: string,
-		proposed?: string
+		proposed?: string,
+		owned: () => boolean = () => true
 	): Promise<string | null> {
 		const generation = runtime.getGeneration();
 		const cached = reassignedSubjects.get(from);
 		const earlier =
 			cached?.generation === generation ? cached.claim : undefined;
 		if (earlier === undefined && currentSubjectId() !== from) {
-			return followRecordedReassignment(from);
+			return followRecordedReassignment(from, owned);
 		}
 		// Still the visitor this reassignment started for: on `from`, or
-		// already moved to its replacement. The subject alone decides. The
-		// records generation also advances when the same visitor's choice
+		// already moved to its replacement, and still the account that asked.
+		// The records generation also advances when the same visitor's choice
 		// changes (a server merge, another tab's save), and a clear or a
-		// switch always moves the subject.
+		// subject switch always moves the subject.
 		const unchanged = (to?: string) => () => {
 			const id = currentSubjectId();
-			return id === from || (to !== undefined && id === to);
+			return (id === from || (to !== undefined && id === to)) && owned();
 		};
 		let claim = earlier;
 		if (claim === undefined) {
@@ -728,32 +1234,27 @@ export const createQueueWorker = function createQueueWorker({
 		}
 		const to = await claim;
 		if (to === null) {
-			return null;
+			// A claim refused for its own caller records nothing. Forget it, so
+			// it does not refuse the next caller, which may own the subject.
+			if (reassignedSubjects.get(from)?.claim === claim) {
+				reassignedSubjects.delete(from);
+			}
+			return earlier === undefined
+				? null
+				: reassignSubject(from, proposed, owned);
 		}
-		// Moves saves queued under `from` since the first claim.
+		// Moves saves queued under `from` since the first claim, and the
+		// visitor when it is on `from` again.
 		if (
 			earlier !== undefined &&
 			(await claimReassignment(from, to, unchanged(to))) === null
 		) {
 			return null;
 		}
-
-		const current = getSnapshot().subject;
-		if (current?.subjectId === to) {
-			return to;
-		}
-		if (current?.subjectId !== from) {
-			return null;
-		}
-		const subject: ConsentSubject = { ...current, subjectId: to };
-		batch(() => {
-			commit({ subject });
-			emit({
-				previousSubjectId: from,
-				snapshot: getSnapshot(),
-				type: 'subject:resolved',
-			});
-		});
+		// The claim moved the visitor inside its transaction, for the account
+		// `owned` checked there. An account identified since inherits the
+		// moved subject with its stored entries, as when the answer had
+		// arrived before the switch.
 		return to;
 	};
 
@@ -768,20 +1269,23 @@ export const createQueueWorker = function createQueueWorker({
 	const followCanonicalSubject = async function followCanonicalSubject(
 		from: string,
 		canonical: string | undefined,
-		moved: Map<string, string> | null
-	): Promise<void> {
+		moved: Map<string, string> | null,
+		owned?: () => boolean
+	): Promise<string | undefined> {
 		if (
 			!moved ||
 			canonical === undefined ||
 			canonical === from ||
 			!from.startsWith(LEGACY_SUBJECT_PREFIX)
 		) {
-			return;
+			return undefined;
 		}
-		const to = await reassignSubject(from, canonical);
+		const to = await reassignSubject(from, canonical, owned);
 		if (to !== null) {
 			moved.set(from, to);
+			return to;
 		}
+		return undefined;
 	};
 
 	/**
@@ -805,6 +1309,67 @@ export const createQueueWorker = function createQueueWorker({
 	 * the same time finds it gone, or its attempt already counted, and
 	 * reports nothing.
 	 */
+	const recordSaveAttempt = function recordSaveAttempt(
+		key: string | undefined,
+		outcome: ReplayOutcome,
+		isEntry: (candidate: PendingSaveEntry) => boolean
+	): Promise<{
+		attempts: number | null;
+		hasPendingOptOuts: boolean;
+		written: boolean;
+	}> {
+		return store.transact((tx) => {
+			let counted: number | null = null;
+			const next: PendingSaveEntry[] = [];
+			for (const candidate of readPendingSaves(tx)) {
+				// Sent and answered: the entry goes whatever another tab did to
+				// it since. A retry counts only once per attempt.
+				if (
+					candidate.payload.idempotencyKey !== key ||
+					(outcome === 'retry' && !isEntry(candidate))
+				) {
+					next.push(candidate);
+					continue;
+				}
+				counted = candidate.attempts + 1;
+				if (outcome === 'retry' && counted < MAX_REPLAY_ATTEMPTS) {
+					next.push({ ...candidate, attempts: counted });
+				}
+			}
+			return {
+				attempts: counted,
+				hasPendingOptOuts: readPendingOptOuts(tx).length > 0,
+				written: tx.write('saves', next),
+			};
+		});
+	};
+
+	const settleSaveRemoval = function settleSaveRemoval(
+		outcome: ReplayOutcome,
+		attempts: number | null,
+		written: boolean,
+		failure: unknown
+	): boolean {
+		// A refused write leaves the entry stored as it was: it stays queued,
+		// and a drop is reported only by the write that removes it.
+		const removed =
+			attempts !== null &&
+			written &&
+			(outcome === 'rejected' ||
+				(outcome === 'retry' && attempts >= MAX_REPLAY_ATTEMPTS));
+		if (removed) {
+			reportDropped(
+				outcome === 'rejected'
+					? failure
+					: new Error(
+							`inth save outbox: dropped a queued consent save after ${MAX_REPLAY_ATTEMPTS} failed attempts`,
+							{ cause: failure }
+						)
+			);
+		}
+		return attempts !== null && outcome !== 'saved' && !removed;
+	};
+
 	const replayEntry = async function replayEntry(
 		save: NonNullable<KernelTransport['save']>,
 		queued: PendingSaveEntry,
@@ -825,10 +1390,15 @@ export const createQueueWorker = function createQueueWorker({
 		let rejected: string | undefined;
 		let failure: unknown;
 		let canonical: string | undefined;
+		let answeredOptOut: OptOutRecord | undefined;
+		const actVersion = getSaveActVersion(key) ?? runtime.getOptOutActVersion();
+		const generation = runtime.getGeneration();
+		const identity = runtime.getIdentityVersion();
 		try {
 			const result = await save(entry.payload);
 			outcome = result.ok ? 'saved' : 'retry';
 			canonical = result.subjectId;
+			answeredOptOut = result.optOut;
 		} catch (error) {
 			failure = error;
 			if (moved && isSubjectConflict(error)) {
@@ -852,14 +1422,61 @@ export const createQueueWorker = function createQueueWorker({
 		// The entry's attempts after this one, or `null` when another kernel
 		// removed it, or counted this attempt, while the request was out; and
 		// whether storage took the updated list.
-		const { attempts, written } = await store.transact((tx) => {
+		const { attempts, hasPendingOptOuts, written } = await recordSaveAttempt(
+			key,
+			outcome,
+			isEntry
+		);
+		const kept = settleSaveRemoval(outcome, attempts, written, failure);
+		const { subjectId } = entry.payload;
+		const adopted = await followCanonicalSubject(
+			subjectId,
+			outcome === 'saved' ? canonical : undefined,
+			moved
+		);
+		// The opt-out a save answers with is the saving account's: it applies
+		// only while that account is still the identified one.
+		if (
+			outcome === 'saved' &&
+			answeredOptOut !== undefined &&
+			!hasPendingOptOuts &&
+			!hasOptOutInFlight() &&
+			answerOwnedBy(runtime, entry.payload.user, identity)
+		) {
+			applySyncedOptOut(runtime, answeredOptOut, {
+				account: entry.payload.user,
+				actVersion,
+				allowClear: false,
+				generation,
+				identity,
+				subjectId: adopted ?? subjectId,
+			});
+		}
+		return {
+			error: failure,
+			event:
+				rejected === undefined
+					? { ok: outcome === 'saved', subjectId }
+					: { ok: false, rejected, subjectId },
+			kept,
+		};
+	};
+
+	const recordOptOutAttempt = function recordOptOutAttempt(
+		key: string,
+		outcome: ReplayOutcome,
+		isEntry: (candidate: PendingOptOutEntry) => boolean
+	): Promise<{
+		attempts: number | null;
+		remainingCount: number;
+		written: boolean;
+	}> {
+		return store.transact((tx) => {
 			let counted: number | null = null;
-			const next: PendingSaveEntry[] = [];
-			for (const candidate of readPendingSaves(tx)) {
-				// Sent and answered: the entry goes whatever another tab did to
-				// it since. A retry counts only once per attempt.
+			const next: PendingOptOutEntry[] = [];
+			for (const candidate of readPendingOptOuts(tx)) {
 				if (
-					candidate.payload.idempotencyKey !== key ||
+					candidate.idempotencyKey !== key ||
 					(outcome === 'retry' && !isEntry(candidate))
 				) {
 					next.push(candidate);
@@ -870,40 +1487,279 @@ export const createQueueWorker = function createQueueWorker({
 					next.push({ ...candidate, attempts: counted });
 				}
 			}
-			return { attempts: counted, written: tx.write('saves', next) };
+			return {
+				attempts: counted,
+				remainingCount: next.length,
+				written: tx.write('optOuts', next),
+			};
 		});
-		// A refused write leaves the entry stored as it was: it stays queued,
-		// and a drop is reported only by the write that removes it.
+	};
+
+	const dispatchOptOutReplay = (
+		transports: OptOutReplayTransports,
+		entry: PendingOptOutEntry,
+		currentUser: Readonly<KernelUser> | null
+	) =>
+		entry.kind === 'record'
+			? transports.optOut?.(
+					withCurrentIdentityToken(entry.payload, currentUser),
+					{ replay: true }
+				)
+			: transports.liftOptOut?.(
+					withCurrentIdentityToken(entry.payload, currentUser),
+					{ replay: true }
+				);
+
+	const settleOptOutRemoval = function settleOptOutRemoval(
+		kind: PendingOptOutEntry['kind'],
+		outcome: ReplayOutcome,
+		attempts: number | null,
+		written: boolean,
+		failure: unknown
+	): boolean {
 		const removed =
 			attempts !== null &&
 			written &&
 			(outcome === 'rejected' ||
 				(outcome === 'retry' && attempts >= MAX_REPLAY_ATTEMPTS));
-		const kept = attempts !== null && outcome !== 'saved' && !removed;
-		if (removed && outcome === 'rejected') {
-			reportDropped(failure);
-		} else if (removed) {
-			reportDropped(
-				new Error(
-					`inth save outbox: dropped a queued consent save after ${MAX_REPLAY_ATTEMPTS} failed attempts`,
-					{ cause: failure }
-				)
+		if (removed) {
+			reportOptOutDropped(
+				kind,
+				outcome === 'rejected'
+					? failure
+					: new Error(
+							`inth save outbox: dropped a queued opt-out request after ${MAX_REPLAY_ATTEMPTS} failed attempts`,
+							{ cause: failure }
+						)
 			);
 		}
-		const { subjectId } = entry.payload;
-		await followCanonicalSubject(
-			subjectId,
-			outcome === 'saved' ? canonical : undefined,
-			moved
+		return attempts !== null && outcome !== 'saved' && !removed;
+	};
+
+	const recoverOptOutConflict = async function recoverOptOutConflict(
+		entry: PendingOptOutEntry,
+		error: unknown,
+		moved: Map<string, string> | null,
+		retryWithoutToken: boolean,
+		owned: () => boolean
+	): Promise<{
+		next: PendingOptOutEntry;
+		moved: Map<string, string> | null;
+		retryWithoutToken: boolean;
+	} | null> {
+		// The refusal is the act's account's: under another account, or
+		// after a sign-out, it gives the current visitor no new subject.
+		if (moved && isSubjectConflict(error)) {
+			const subjectId = await reassignSubject(
+				entry.payload.subjectId,
+				undefined,
+				owned
+			);
+			if (subjectId !== null) {
+				moved.set(entry.payload.subjectId, subjectId);
+				return {
+					moved: null,
+					next: withOptOutSubjectId(entry, subjectId),
+					retryWithoutToken,
+				};
+			}
+		}
+		if (
+			retryWithoutToken &&
+			entry.payload.policySnapshotToken &&
+			isPolicySnapshotConflict(error)
+		) {
+			const updated = await clearOptOutSnapshotToken(entry.idempotencyKey);
+			return {
+				moved,
+				next: updated ?? withoutOptOutSnapshotToken(entry),
+				retryWithoutToken: false,
+			};
+		}
+		return null;
+	};
+
+	const replayOptOutEntry = async function replayOptOutEntry(
+		transports: OptOutReplayTransports,
+		queued: PendingOptOutEntry,
+		moved: Map<string, string> | null,
+		isLast: boolean,
+		onUnsupported: () => void,
+		retryWithoutToken = true
+	): Promise<{
+		blocked?: boolean;
+		kept: boolean;
+		error: unknown;
+		unsupported?: boolean;
+	} | null> {
+		const key = queued.idempotencyKey;
+		const isEntry = (candidate: PendingOptOutEntry) =>
+			candidate.idempotencyKey === key &&
+			candidate.attempts === queued.attempts;
+		const entry = await store.transact((tx) =>
+			readPendingOptOuts(tx).find(isEntry)
 		);
-		return {
-			error: failure,
-			event:
-				rejected === undefined
-					? { ok: outcome === 'saved', subjectId }
-					: { ok: false, rejected, subjectId },
-			kept,
-		};
+		if (!entry) {
+			return null;
+		}
+		if (isSendingOptOut(entry.idempotencyKey)) {
+			return { blocked: true, error: undefined, kept: false };
+		}
+		let outcome: ReplayOutcome = 'retry';
+		let failure: unknown;
+		let canonical: string | undefined;
+		let answeredOptOut: OptOutRecord | null | undefined;
+		const actVersion = runtime.getOptOutActVersion();
+		const generation = runtime.getGeneration();
+		// A queued act is the account's that made it, possibly on an earlier
+		// page. Its answer applies only while that account is identified and
+		// no one was identified or signed out while it was out.
+		const identity = runtime.getIdentityVersion();
+		const owned = () => answerOwnedBy(runtime, entry.payload.user, identity);
+		try {
+			const result = await dispatchOptOutReplay(
+				transports,
+				entry,
+				getSnapshot().user
+			);
+			if (!result) {
+				return { blocked: true, error: undefined, kept: false };
+			}
+			if (result.unsupported) {
+				onUnsupported();
+				await clearOptOuts();
+				return { error: undefined, kept: false, unsupported: true };
+			}
+			outcome = result.ok ? 'saved' : 'retry';
+			canonical = result.subjectId;
+			answeredOptOut = result.optOut;
+		} catch (error) {
+			if (isUnsupportedStatus(error)) {
+				onUnsupported();
+				await clearOptOuts();
+				return { error: undefined, kept: false, unsupported: true };
+			}
+			failure = error;
+			const recovery = await recoverOptOutConflict(
+				entry,
+				error,
+				moved,
+				retryWithoutToken,
+				owned
+			);
+			if (recovery) {
+				return replayOptOutEntry(
+					transports,
+					recovery.next,
+					recovery.moved,
+					isLast,
+					onUnsupported,
+					recovery.retryWithoutToken
+				);
+			}
+			if (isConsentSaveRejection(error)) {
+				outcome = 'rejected';
+			}
+		}
+
+		const { attempts, remainingCount, written } = await recordOptOutAttempt(
+			key,
+			outcome,
+			isEntry
+		);
+		const kept = settleOptOutRemoval(
+			entry.kind,
+			outcome,
+			attempts,
+			written,
+			failure
+		);
+		if (outcome === 'saved' && owned()) {
+			const { subjectId } = entry.payload;
+			const adopted = await followCanonicalSubject(
+				subjectId,
+				canonical,
+				moved,
+				owned
+			);
+			if (isLast && remainingCount === 0 && answeredOptOut !== undefined) {
+				applySyncedOptOut(runtime, answeredOptOut, {
+					account: entry.payload.user,
+					actVersion,
+					allowClear: entry.kind === 'lift',
+					generation,
+					identity,
+					ownAct: entry.kind === 'record',
+					subjectId: adopted ?? subjectId,
+				});
+			}
+		}
+		return { error: failure, kept };
+	};
+
+	const runOptOutReplay = async function runOptOutReplay(
+		transports: OptOutReplayTransports,
+		onUnsupported: () => void
+	): Promise<boolean> {
+		const { pending, resolveSubject } = await store.transact((tx) => ({
+			pending: readPendingOptOuts(tx),
+			resolveSubject: subjectOf(tx),
+		}));
+		let kept = 0;
+		let lastError: unknown;
+		const moved = new Map<string, string>();
+		const blockedSubjects = new Set<string>();
+		for (const [index, queued] of pending.entries()) {
+			const to = moved.get(queued.payload.subjectId);
+			const entry = to === undefined ? queued : withOptOutSubjectId(queued, to);
+			const subjectKey = resolveSubject(entry.payload.subjectId);
+			if (blockedSubjects.has(subjectKey)) {
+				continue;
+			}
+			// Replay queued opt-out acts one at a time in the exact order queued.
+			// oxlint-disable-next-line no-await-in-loop
+			const result = await replayOptOutEntry(
+				transports,
+				entry,
+				moved,
+				index === pending.length - 1,
+				onUnsupported
+			);
+			if (result?.unsupported) {
+				return false;
+			}
+			if (result?.kept) {
+				kept += 1;
+				lastError = result.error ?? lastError;
+				blockedSubjects.add(
+					resolveSubject(
+						moved.get(queued.payload.subjectId) ?? entry.payload.subjectId
+					)
+				);
+			} else if (result?.blocked) {
+				blockedSubjects.add(subjectKey);
+			}
+		}
+		if (kept > 0) {
+			warnInDevelopment(
+				kept === 1
+					? '[inth] Resending a queued opt-out request failed. It stays queued and is resent on the next init or when the browser comes back online.'
+					: `[inth] Resending ${kept} queued opt-out requests failed. They stay queued and are resent on the next init or when the browser comes back online.`,
+				lastError
+			);
+		}
+		return store.transact((tx) => readPendingOptOuts(tx).length > 0);
+	};
+
+	const runSharedOptOutReplay = async function runSharedOptOutReplay(
+		transports: OptOutReplayTransports,
+		onUnsupported: () => void
+	): Promise<boolean> {
+		try {
+			return await runOptOutReplay(transports, onUnsupported);
+		} finally {
+			activeOptOutReplay = null;
+		}
 	};
 
 	/** Replay every queued entry; resolves to whether any is left. */
@@ -961,12 +1817,22 @@ export const createQueueWorker = function createQueueWorker({
 	};
 
 	return {
+		clearOptOutSnapshotToken,
+		clearOptOuts,
 		discard,
+		discardOptOut,
+		discardOptOutLifts,
 		enqueue,
+		enqueueOptOut,
+		hasEarlierOptOut,
 		reassignSubject,
 		replay(save) {
 			activeReplay ??= runSharedReplay(save);
 			return activeReplay;
+		},
+		replayOptOuts(transports, onUnsupported) {
+			activeOptOutReplay ??= runSharedOptOutReplay(transports, onUnsupported);
+			return activeOptOutReplay;
 		},
 	};
 };

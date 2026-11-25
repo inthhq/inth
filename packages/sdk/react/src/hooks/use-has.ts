@@ -1,7 +1,7 @@
 import type { HasTarget, LegacyCondition } from '@inth/sdk/engine';
 import { hasIn } from '@inth/sdk/engine';
 
-import { useGateSelector } from '../kernel-selector';
+import { useGateSelector } from '../use-gate-selector';
 
 /**
  * Whether a purpose, a service or one of a service's operations may run:

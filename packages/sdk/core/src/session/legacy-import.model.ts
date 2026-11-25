@@ -17,24 +17,25 @@ import type {
 	Purpose,
 	ResolvedPolicy,
 } from '@inth/policy-packs/types';
+import type { OptOutRecord } from '@inth/sdk-schema/types';
 
 import type { ConsentSubject } from '../consent-record/types';
 import type {
 	StoredConsentEnvelope,
 	StoredVendorChoice,
-} from '../modules/persistence/record-codec';
+} from '../modules/persistence/record-codec.model';
 import type { StoredDecision } from './record-v4.model';
 import { decisionKey } from './record-v4.model';
 
-/** A v3 opt-out record: the refused rights and when they were recorded. */
-export interface V3OptOutRecord {
-	version: 1;
-	rights: ('sale' | 'share' | 'targeted_ads')[];
-	method: 'button' | 'gpc' | 'api' | 'propagated';
-	recordedAt: number;
-	heldBy: 'device' | 'person' | 'both';
+/**
+ * A v3 opt-out record: the refused rights and when they were recorded. The
+ * stored record carries `version: 1`; a hydrated one (`HydrationRecords`)
+ * does not.
+ */
+export type V3OptOutRecord = OptOutRecord & {
+	version?: 1;
 	subject?: ConsentSubject;
-}
+};
 
 export interface V3Records {
 	envelope?: StoredConsentEnvelope | null;

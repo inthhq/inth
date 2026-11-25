@@ -50,6 +50,107 @@
 		margin-bottom: calc(1.5rem * var(--space-y-reverse));
 	}
 
+	.optOut:not(:global(.headless)) {
+		display: flex;
+		flex-direction: column;
+		gap: var(--inth-space-sm);
+		padding: var(--inth-space-md);
+		border-radius: var(--inth-radius-md);
+		border: 1px solid var(--consent-manager-border-color);
+		background-color: var(--consent-manager-background-color);
+		color: var(--consent-manager-text-color);
+	}
+
+	:global(.inth-dark) .optOut:not(:global(.headless)) {
+		border-color: var(--consent-manager-border-color-dark);
+		background-color: var(--consent-manager-background-color-dark);
+		color: var(--consent-manager-text-color-dark);
+	}
+
+	.optOutHeading:not(:global(.headless)) {
+		margin: 0;
+		font-size: var(--consent-manager-title-size);
+		font-weight: var(--consent-manager-title-weight);
+		line-height: var(--consent-manager-title-line-height);
+		letter-spacing: var(--consent-manager-title-tracking);
+		color: var(--consent-manager-text-color);
+	}
+
+	:global(.inth-dark) .optOutHeading:not(:global(.headless)) {
+		color: var(--consent-manager-text-color-dark);
+	}
+
+	.optOutDescription:not(:global(.headless)) {
+		margin: 0;
+		color: var(--consent-manager-text-muted-color);
+		font-size: var(--inth-font-size-sm);
+		line-height: var(--inth-line-height-normal);
+	}
+
+	:global(.inth-dark) .optOutDescription:not(:global(.headless)) {
+		color: var(--consent-manager-text-muted-color-dark);
+	}
+
+	.optOutActions:not(:global(.headless)) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--inth-space-sm);
+	}
+
+	.optInLink:not(:global(.headless)) {
+		align-self: flex-start;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(--consent-manager-text-muted-color);
+		font-family: inherit;
+		font-size: var(--inth-font-size-sm);
+		line-height: var(--inth-line-height-normal);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+		border-radius: var(--inth-radius-sm);
+		cursor: pointer;
+	}
+
+	.optInLink:not(:global(.headless)):hover {
+		color: var(--consent-manager-text-color);
+	}
+
+	.optInLink:not(:global(.headless)):focus-visible {
+		outline: 2px solid var(--inth-primary);
+		outline-offset: 2px;
+	}
+
+	:global(.inth-dark) .optInLink:not(:global(.headless)) {
+		color: var(--consent-manager-text-muted-color-dark);
+	}
+
+	:global(.inth-dark) .optInLink:not(:global(.headless)):hover {
+		color: var(--consent-manager-text-color-dark);
+	}
+
+	.optOutStatus:not(:global(.headless)) {
+		margin: 0;
+		padding: var(--inth-space-xs) var(--inth-space-sm);
+		border-radius: var(--inth-radius-md);
+		border: 1px solid
+			color-mix(in srgb, var(--inth-primary) 28%, var(--inth-border));
+		background-color: color-mix(
+			in srgb,
+			var(--inth-primary) 10%,
+			var(--inth-surface)
+		);
+		color: var(--consent-manager-text-color);
+		font-size: var(--inth-font-size-sm);
+		font-weight: var(--inth-font-weight-medium);
+		line-height: var(--inth-line-height-normal);
+	}
+
+	:global(.inth-dark) .optOutStatus:not(:global(.headless)) {
+		color: var(--consent-manager-text-color-dark);
+	}
+
 	.footer:not(:global(.headless)) {
 		display: flex;
 		justify-content: space-between;

@@ -9,7 +9,10 @@ import type {
 	SurfaceSource,
 	SurfaceState,
 } from '@inth/sdk/ui/utils/envelope-controller';
-import type { CarrierId } from '@inth/sdk/ui/utils/envelope-surface';
+import type {
+	CarrierId,
+	SurfaceAction,
+} from '@inth/sdk/ui/utils/envelope-surface';
 import { createContext, useContext } from 'react';
 import type {
 	ButtonHTMLAttributes,
@@ -21,7 +24,7 @@ import type {
 } from 'react';
 
 import type { BoxProps } from '~/components/shared/primitives/box';
-import type { ConsentButtonProps } from '~/components/shared/primitives/button.types';
+import type { ConsentButtonProps } from '~/components/shared/primitives/consent-button.model';
 
 /** The contract-2 session members the stock components use. */
 export interface ReactConsentSession extends ControllerSession {
@@ -49,6 +52,8 @@ export interface SessionRightLinkProps extends Omit<
 	control: string;
 	controlRight?: string;
 	right?: string;
+	/** The surface's links group it sits in; else the nearest `uiSource` decides. */
+	layer?: 'first' | 'settings';
 	children?: ReactNode;
 	asChild?: boolean;
 	noStyle?: boolean;
@@ -62,11 +67,52 @@ export interface SessionRowProps {
 	Switch: ElementType;
 }
 
+/** The Privacy Choices category rows, drawn from the envelope's rows. */
+export interface SessionCategoryRowsProps {
+	/** The surface whose test ids and look the group takes. */
+	surface: 'consent-banner' | 'consent-dialog';
+	/** Prefix for element ids inside the group. */
+	idPrefix: string;
+	/** Records under this source; settings record `dialog`. */
+	source?: SurfaceSource;
+	noStyle?: boolean;
+	/**
+	 * Show the note core's refusal of a stale view leaves (`staleNote`);
+	 * the dialog shows it with its rights instead.
+	 */
+	stale?: boolean;
+	/** Called once the rows render. */
+	onReady?: () => void;
+}
+
+/** A Privacy Choices footer button bound to the envelope control its action presses. */
+export interface SessionActionButtonProps {
+	action: SurfaceAction;
+	/** The footer the action comes from: the banner's first layer or settings. */
+	layer: 'first' | 'settings';
+	/** Stock text, used unless the envelope's wording or a locked label decides. */
+	fallback: ReactNode;
+	/** Host text; a locked control keeps the pack's. */
+	children?: ReactNode;
+	isPrimary: boolean;
+	look?: Pick<ConsentButtonProps, 'mode' | 'variant'>;
+	onClick: () => void;
+	slotKey?: ConsentButtonProps['slotKey'];
+	baseClassName?: string;
+	'data-testid'?: string;
+	'aria-expanded'?: boolean;
+	'aria-controls'?: string;
+}
+
 /**
  * The contract-2 renderers `ConsentSessionProvider` hands the stock
  * components, so a contract-1 page loads none of them.
  */
 export interface SessionParts {
+	ActionButton: ForwardRefExoticComponent<
+		SessionActionButtonProps & RefAttributes<HTMLButtonElement>
+	>;
+	CategoryRows: ComponentType<SessionCategoryRowsProps>;
 	Links: ForwardRefExoticComponent<
 		Omit<BoxProps, 'slotKey'> & {
 			layer: 'first' | 'settings';
@@ -105,8 +151,12 @@ export interface SessionSurface extends SurfaceState {
 	/** Opens and closes the stock settings (`activeUI: 'dialog'`). */
 	readonly host: SurfaceHost;
 	openSettings: () => void;
-	/** Records a tap the early-tap script kept from before hydration (§2.5 rule 2). */
-	replayTaps: (view: Window | null) => () => void;
+	/**
+	 * Records a tap the early-tap script kept from before hydration (§2.5
+	 * rule 2); a Customize tap opens `host`'s settings, the in-place choices
+	 * of the Privacy Choices prompt.
+	 */
+	replayTaps: (view: Window | null, host?: SurfaceHost) => () => void;
 	/** A new ref callback binding an element to `control` for the render check. */
 	bindRef: (control: string) => ElementRef;
 	/**

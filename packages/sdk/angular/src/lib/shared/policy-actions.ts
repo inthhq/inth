@@ -10,7 +10,7 @@ import type { SurfacePresentation } from '@inth/sdk/engine';
 import actionStyles from '@inth/sdk/ui/styles/components/consent-actions';
 import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
 
-import { resolveNoStyle } from '../core/no-style';
+import { resolveNoStyle } from '../core/no-style-scope';
 
 /** The context each action template renders with. */
 export interface PolicyActionContext {

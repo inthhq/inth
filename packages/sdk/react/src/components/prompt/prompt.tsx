@@ -1,41 +1,222 @@
 'use client';
 
-import type * as CoreTypes from '@inth/sdk/engine';
 import type {
-	PromptPosition,
-	PromptVariant,
-	SurfacePresentation,
+	ConsentContainer,
+	ConsentEdgeStyle,
+	PresentationAction,
 } from '@inth/sdk/engine';
-import actionStyles from '@inth/sdk/ui/styles/components/consent-actions';
-import styles from '@inth/sdk/ui/styles/components/consent-banner';
-import { Fragment } from 'react';
-import type { FC, ReactNode } from 'react';
+import type * as CoreTypes from '@inth/sdk/engine';
+import { importChunk } from '@inth/sdk/runtime/import-chunk';
+import { EARLY_TAP_STYLE_ID } from '@inth/sdk/runtime/page-globals';
+import { Suspense, createContext, useContext, useRef, useState } from 'react';
+import type { ComponentType, FC, ReactNode } from 'react';
 
 import { useHeadlessConsentUI } from '~/component-hooks/use-headless-consent-ui';
-import { Box } from '~/components/shared/primitives/box';
-import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links';
-import { BrandingTag } from '~/components/shared/ui/branding';
+import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links/inline-legal-links';
+import { useSessionSurface } from '~/context/session-surface-context';
+import { useActiveUI, useResolvedPresentation } from '~/hooks';
+import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import { useComponentConfig } from '~/hooks/use-component-config';
 import { useIABPolicyGuard } from '~/hooks/use-iab-policy-guard';
-import { cnExt as cn } from '~/utils/cn';
+import { useOptInConfirmationHost } from '~/hooks/use-opt-out';
+import { createDeferredModule } from '~/utils/create-deferred-module';
 
-import { useEqualWeight } from '../shared/policy-actions';
-import { StreamedConsentSurface } from '../shared/streamed-surface';
-import { ConsentBannerRoot } from './atoms/root';
-import {
-	ConsentBannerAcceptButton,
-	ConsentBannerCard,
-	ConsentBannerCustomizeButton,
-	ConsentBannerDescription,
-	ConsentBannerDismissButton,
-	ConsentBannerFooter,
-	ConsentBannerFooterSubGroup,
-	ConsentBannerHeader,
-	ConsentBannerRejectButton,
-	ConsentBannerRights,
-	ConsentBannerTitle,
-} from './components';
+import { StreamedConsentSurface } from '../shared/streamed-consent-surface';
 import { ErrorBoundary } from './error-boundary';
+import type { PromptSurfaceOptions } from './prompt-surface';
+
+const LazyOptInConfirmation = createDeferredModule(() =>
+	importChunk(
+		() => import('~/components/opt-in-confirmation'),
+		(module) =>
+			typeof module.OptInConfirmation === 'function' ? module : undefined
+	)
+).component((module) => module.OptInConfirmation);
+
+/** Loads of a container's chunk in the browser before its failure stays. */
+const CONTAINER_LOADS = 3;
+
+/**
+ * Imports a container's chunk. In the browser a failed import shows a
+ * banner the early-tap script hid again, and loads again a second later,
+ * up to `CONTAINER_LOADS` loads: until then the banner waits on the chunk,
+ * so a hydrating banner keeps the server's markup and the taps the script
+ * holds, which it replays once the chunk is in. Each load calls
+ * `importModule` again.
+ */
+const importContainer = async function importContainer<Module>(
+	importModule: () => Promise<Module>,
+	retryMs: number
+): Promise<Module> {
+	for (let load = 1; ; load += 1) {
+		try {
+			// oxlint-disable-next-line no-await-in-loop -- One load at a time.
+			return await importModule();
+		} catch (error) {
+			if (typeof document === 'undefined' || load >= CONTAINER_LOADS) {
+				throw error;
+			}
+			// Otherwise the banner stays hidden for a tap nothing replays yet.
+			document.getElementById(EARLY_TAP_STYLE_ID)?.remove();
+			// oxlint-disable-next-line no-await-in-loop -- Waits before the next load.
+			await new Promise((resolve) => {
+				setTimeout(resolve, retryMs);
+			});
+		}
+	}
+};
+
+/**
+ * One chunk per container, each with its own stylesheet, so a page
+ * downloads only the container it shows. A page that never owes a choice
+ * downloads none of them.
+ *
+ * Exported for tests.
+ *
+ * @internal
+ */
+export const deferredContainer = function deferredContainer<Module>(
+	importModule: () => Promise<Module>,
+	pick: (module: Module) => ComponentType<PromptSurfaceOptions>,
+	retryMs = 1000
+) {
+	let loaded: ComponentType<PromptSurfaceOptions> | undefined;
+	// A browser that keeps a failed import loads the chunk again from its
+	// URL (`importChunk`), as long as that URL exports the container.
+	const importAgain = () =>
+		importChunk(importModule, (module) =>
+			typeof pick(module) === 'function' ? module : undefined
+		);
+	const deferred = createDeferredModule(async () => {
+		const module = await importContainer(importAgain, retryMs);
+		loaded = pick(module);
+		return module;
+	});
+	const Lazy = deferred.component(pick);
+	/**
+	 * Renders the container at once when its chunk is already in, such as
+	 * a server-rendered banner whose chunk was preloaded before hydration,
+	 * so hydration never suspends on it. The choice is made once per mount:
+	 * switching later would remount the prompt.
+	 */
+	const Container = (props: PromptSurfaceOptions) => {
+		// oxlint-disable-next-line react/hook-use-state -- Read once at mount; never set.
+		const [Loaded] = useState(() => loaded);
+		if (Loaded) {
+			return (
+				<Suspense fallback={null}>
+					<Loaded {...props} />
+				</Suspense>
+			);
+		}
+		return <Lazy {...props} />;
+	};
+	return { Container, preload: deferred.preload };
+};
+
+// Keep lazy module filenames neutral: bundlers name chunks after them, and
+// content blockers drop files named like a consent banner.
+const cardContainer = deferredContainer(
+	() => import('./card-surface'),
+	(module) => module.CardSurface
+);
+const bannerContainer = deferredContainer(
+	() => import('./strip'),
+	(module) => module.BannerSurface
+);
+const drawerContainer = deferredContainer(
+	() => import('./drawer-surface'),
+	(module) => module.DrawerSurface
+);
+/**
+ * Loads the code of every container (Card, Banner and Drawer).
+ *
+ * On the server this module starts it as it loads, but does not wait: a
+ * render on a cold first request can still find a container loading. A
+ * streaming render (`renderToPipeableStream`, `renderToReadableStream`, as
+ * the Next.js and TanStack Start adapters use) then sends the prompt in a
+ * later chunk of the same response. A synchronous one (`renderToString`)
+ * cannot wait and renders no banner, so await this first.
+ *
+ * @example
+ * ```tsx
+ * import { preloadContainers } from '@inth/react/components/consent-banner';
+ *
+ * await preloadContainers();
+ * const html = renderToString(<App />);
+ * ```
+ *
+ * @returns Settles once every container's code is in. A failed load
+ * settles too; the render then tries again.
+ * @public
+ */
+export const preloadContainers =
+	async function preloadContainers(): Promise<void> {
+		await Promise.all([
+			cardContainer.preload(),
+			bannerContainer.preload(),
+			drawerContainer.preload(),
+		]);
+	};
+
+if (typeof window === 'undefined') {
+	void preloadContainers();
+}
+const LazyCard = cardContainer.Container;
+const LazyBanner = bannerContainer.Container;
+const LazyDrawer = drawerContainer.Container;
+
+/**
+ * Loads the container a server-rendered banner in this document shows,
+ * read from its `data-placement`. Await it before hydrating a page you
+ * rendered on the server yourself: the banner then hydrates over the
+ * server's markup instead of waiting for its chunk inside a hydrating
+ * boundary, where an update makes React render it again on the client.
+ * The deferred roots of the framework adapters do this for you.
+ *
+ * @returns Settles once that container's code is in, at once without a
+ * server-rendered banner or on the server.
+ * @public
+ */
+export const preloadServerContainer =
+	function preloadServerContainer(): Promise<void> {
+		if (typeof document === 'undefined') {
+			return Promise.resolve();
+		}
+		const placement = document
+			.querySelector<HTMLElement>('[data-testid="consent-banner-root"]')
+			?.getAttribute('data-placement');
+		if (!placement) {
+			return Promise.resolve();
+		}
+		const [type] = placement.split('-');
+		if (type === 'banner') {
+			return bannerContainer.preload();
+		}
+		return type === 'drawer'
+			? drawerContainer.preload()
+			: cardContainer.preload();
+	};
+
+/** The component that renders each container type. @internal */
+export interface PromptContainers {
+	card: ComponentType<PromptSurfaceOptions>;
+	banner: ComponentType<PromptSurfaceOptions>;
+	drawer: ComponentType<PromptSurfaceOptions>;
+}
+
+/**
+ * The containers the banner renders. Lazy by default; a render that cannot
+ * wait for a chunk, such as the static banner rendered at build time,
+ * provides them already loaded.
+ *
+ * @internal
+ */
+export const PromptContainersContext = createContext<PromptContainers>({
+	banner: LazyBanner,
+	card: LazyCard,
+	drawer: LazyDrawer,
+});
 
 /**
  * Identifiers for the available buttons in the consent banner.
@@ -91,7 +272,7 @@ export interface ConsentBannerProps {
 
 	/**
 	 * Content to display on the customize button
-	 * @remarks Opens detailed consent preferences
+	 * @remarks Opens the options in place
 	 * @default undefined
 	 */
 	customizeButtonText?: ReactNode;
@@ -110,18 +291,6 @@ export interface ConsentBannerProps {
 	dismissButtonText?: ReactNode;
 
 	/**
-	 * Legacy setting for a blocking banner.
-	 * @deprecated Use `blocking` to control focus, scroll and backdrop together.
-	 */
-	scrollLock?: boolean;
-
-	/**
-	 * When true, the consent banner will trap focus
-	 * @deprecated Use `blocking` to control focus, scroll and backdrop together.
-	 */
-	trapFocus?: boolean;
-
-	/**
 	 * When true, disables the entrance/exit animations
 	 * @default false
 	 */
@@ -136,54 +305,28 @@ export interface ConsentBannerProps {
 	 *
 	 * @defaultValue undefined
 	 *
-	 * @example
-	 * ```tsx
-	 * // Show all links
-	 * <ConsentBanner legalLinks={undefined} />
-	 *
-	 * // Show no links
-	 * <ConsentBanner legalLinks={null} />
-	 *
-	 * // Show only privacy policy
-	 * <ConsentBanner legalLinks={['privacyPolicy']} />
-	 * ```
-	 *
 	 * @remarks
 	 * You must set the legal links in the InthProvider options.
 	 */
 	legalLinks?: InlineLegalLinksProps['links'];
 
 	/**
-	 * When true, hides the branding tag on the banner.
+	 * When true, hides the attribution tag on the banner.
 	 * @default false
 	 */
 	hideBranding?: boolean;
 
 	/**
-	 * Defines the layout of buttons in the footer.
-	 * Allows reordering and grouping of buttons.
+	 * Defines the order and grouping of the buttons. Actions the policy
+	 * does not allow are dropped, and required ones restored.
 	 *
 	 * @defaultValue [['reject', 'accept'], 'customize']
 	 */
 	layout?: ConsentBannerLayout;
 
 	/**
-	 * Defines how footer button groups flow.
-	 *
-	 * @defaultValue 'row'
-	 */
-	direction?: SurfacePresentation['direction'];
-
-	/**
-	 * Specifies which button(s) should be highlighted as the primary action.
-	 *
-	 * @defaultValue 'customize'
-	 */
-	primaryButton?: ConsentBannerButton | ConsentBannerButton[];
-
-	/**
 	 * Which consent models this banner responds to.
-	 * @default ['opt-in']
+	 * @default ['opt-in', 'opt-out']
 	 */
 	models?: CoreTypes.Model[];
 
@@ -194,33 +337,97 @@ export interface ConsentBannerProps {
 	uiSource?: string;
 
 	/**
-	 * Shape of the prompt: `floating` card, full-width `bar`, compact
-	 * `widget`, or centered `wall`. Overrides `presentation.prompt.variant`.
-	 * @remarks Every prompt defaults to `floating`. Notices cannot use `wall`.
+	 * A Card, Banner or Drawer, and where it sits. Overrides
+	 * `presentation.prompt.container` and the policy's `surface.container`.
+	 * Positions are logical: `start` and `end` follow the writing direction.
+	 * @default { type: 'card', position: 'start' }
 	 */
-	variant?: PromptVariant;
+	container?: ConsentContainer;
 
 	/**
-	 * Placement of the prompt. Overrides `presentation.prompt.position`.
-	 * @remarks Must be valid for the resolved variant; otherwise the variant
-	 * default is used and a development diagnostic is logged. Right-to-left
-	 * text does not move the prompt.
+	 * `inset` floats a Banner or Drawer off the viewport edges; `flush`
+	 * pins it to them. A Card is always inset. Overrides
+	 * `presentation.prompt.edgeStyle`.
+	 * @default 'inset'
 	 */
-	position?: PromptPosition;
+	edgeStyle?: ConsentEdgeStyle;
 
 	/**
-	 * Backdrop, scroll lock, focus trap and no outside dismissal, as one
-	 * value. Overrides `presentation.prompt.blocking`.
-	 * @remarks `wall` is always blocking; a notice never is.
+	 * Block the page until the visitor makes a choice: backdrop, scroll lock,
+	 * focus trap and no outside dismissal. Overrides
+	 * `presentation.prompt.blockUntilChoice`.
+	 * @remarks A centred Card always blocks. A notice never does, nor a
+	 * prompt under an opt-out model or a policy that forbids blocking.
 	 */
-	blocking?: boolean;
+	blockUntilChoice?: boolean;
 }
+
+/**
+ * Contract 2: the banner's own `container`, `edgeStyle` and
+ * `blockUntilChoice` go to the session's controller over the provider's
+ * `presentation.prompt`, as under contract 1, so the layout it resolves
+ * and the container an act records follow them (§4.3).
+ */
+const useSessionPresentation = function useSessionPresentation(
+	own: Pick<ConsentBannerProps, 'blockUntilChoice' | 'container' | 'edgeStyle'>
+): void {
+	const controller = useSessionSurface()?.controller;
+	const prompt = useResolvedPresentation()?.prompt;
+	const container = own.container ?? prompt?.container;
+	const edgeStyle = own.edgeStyle ?? prompt?.edgeStyle;
+	const blockUntilChoice = own.blockUntilChoice ?? prompt?.blockUntilChoice;
+	const key = JSON.stringify([container, edgeStyle, blockUntilChoice]);
+	// Set only when a value changes: a host's inline `container` object is
+	// new on every render, and setting notifies every session surface.
+	const applied = useRef<{ controller: unknown; key: string } | null>(null);
+	useBrowserLayoutEffect(() => {
+		if (
+			!controller ||
+			(applied.current?.controller === controller &&
+				applied.current.key === key)
+		) {
+			return;
+		}
+		applied.current = { controller, key };
+		controller.setPresentation(
+			Object.fromEntries(
+				Object.entries({ blockUntilChoice, container, edgeStyle }).filter(
+					([, value]) => value !== undefined
+				)
+			)
+		);
+	});
+};
+
+type ContainerOptions = PromptSurfaceOptions & {
+	actionGroups: readonly (readonly PresentationAction[])[];
+};
+
+/**
+ * Loads the prompt for the resolved container once a choice is owed, and
+ * keeps it mounted after, so its exit, the page announcement and the focus
+ * return outlive the prompt.
+ */
+const PromptContainer = (props: ContainerOptions) => {
+	const containers = useContext(PromptContainersContext);
+	const activeUI = useActiveUI();
+	// Contract 2: the session's banner lifecycle decides (§4.3).
+	const session = useSessionSurface();
+	const due = session ? session.banner !== null : activeUI === 'banner';
+	const [owed, setOwed] = useState(due);
+	if (due && !owed) {
+		setOwed(true);
+	}
+	if (!owed) {
+		return null;
+	}
+	const Container = containers[props.container.desktop.type];
+	return <Container {...props} />;
+};
 
 const ConsentBannerContent: FC<ConsentBannerProps> = ({
 	noStyle: localNoStyle,
 	disableAnimation: localDisableAnimation,
-	scrollLock: localScrollLock,
-	trapFocus: localTrapFocus,
 	title,
 	description,
 	rejectButtonText,
@@ -230,197 +437,66 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 	legalLinks,
 	hideBranding = false,
 	layout,
-	direction,
-	primaryButton,
 	models,
 	uiSource,
-	variant,
-	position,
-	blocking,
+	container,
+	edgeStyle,
+	blockUntilChoice,
 }) => {
 	// Outside the banner's own error boundary, which would swallow it.
 	useIABPolicyGuard();
-	const primaryActions =
-		typeof primaryButton === 'string' ? [primaryButton] : primaryButton;
+	const optInConfirmationActive = useOptInConfirmationHost();
 	const { banner } = useHeadlessConsentUI({
-		prompt: {
-			blocking,
-			direction,
-			layout,
-			position,
-			primaryActions,
-			scrollLock: localScrollLock,
-			trapFocus: localTrapFocus,
-			variant,
-		},
+		prompt: { blockUntilChoice, container, edgeStyle, layout },
 	});
-
-	const resolvedScrollLock = banner.scrollLock;
-
+	useSessionPresentation({ blockUntilChoice, container, edgeStyle });
 	const config = useComponentConfig({
 		disableAnimation: localDisableAnimation,
 		noStyle: localNoStyle,
-		scrollLock: resolvedScrollLock,
-		trapFocus: banner.trapFocus,
 	});
-
-	const { orderedActions } = banner;
-	const allowedActions = new Set(orderedActions);
-	const resolvedLayout = banner.actionGroups;
-	const resolvedDirection = banner.direction;
-	const { shouldFillActions } = banner;
-	const equalWeight = useEqualWeight(banner);
-
-	const renderButton = (type: ConsentBannerButton, className?: string) => {
-		if (!allowedActions.has(type)) {
-			return null;
-		}
-
-		const isPrimary = banner.primaryActions.includes(type);
-		const equal = equalWeight?.shared(type);
-
-		switch (type) {
-			case 'reject':
-				return (
-					<ConsentBannerRejectButton
-						consentAction="reject"
-						isPrimary={isPrimary}
-						{...equal}
-						className={className}
-						data-action="reject"
-						data-testid="consent-banner-reject-button"
-					>
-						{rejectButtonText}
-					</ConsentBannerRejectButton>
-				);
-			case 'accept':
-				return (
-					<ConsentBannerAcceptButton
-						consentAction="accept"
-						isPrimary={isPrimary}
-						{...equal}
-						className={className}
-						data-action="accept"
-						data-testid="consent-banner-accept-button"
-					>
-						{acceptButtonText}
-					</ConsentBannerAcceptButton>
-				);
-			case 'customize':
-				return (
-					<ConsentBannerCustomizeButton
-						consentAction="customize"
-						isPrimary={isPrimary}
-						className={className}
-						data-action="customize"
-						data-testid="consent-banner-customize-button"
-					>
-						{customizeButtonText}
-					</ConsentBannerCustomizeButton>
-				);
-			case 'dismiss':
-				return (
-					<ConsentBannerDismissButton
-						consentAction="dismiss"
-						isPrimary={isPrimary}
-						className={className}
-						data-action="dismiss"
-						data-testid="consent-banner-dismiss-button"
-					>
-						{dismissButtonText}
-					</ConsentBannerDismissButton>
-				);
-			case 'save':
-				return null;
-			default: {
-				const _exhaustive: never = type;
-				throw new Error(`Unhandled consent banner button type: ${_exhaustive}`);
-			}
-		}
-	};
-
+	// The banner hosts the opt-in confirmation: it claimed the host above, so
+	// no other surface renders it.
+	const optInConfirmation = optInConfirmationActive ? (
+		<LazyOptInConfirmation
+			disableAnimation={config.disableAnimation}
+			noStyle={config.noStyle}
+		/>
+	) : null;
 	return (
-		<ErrorBoundary
-			fallback={<div>Something went wrong with the Consent Banner.</div>}
-		>
-			<ConsentBannerRoot
-				{...config}
-				models={models}
-				uiSource={uiSource}
-				variant={variant}
-				position={position}
-				blocking={blocking}
-			>
-				<Box
-					baseClassName={styles.cardShell}
-					slotKey="banner.cardShell"
+		<>
+			{optInConfirmation}
+			{banner.container ? (
+				<ErrorBoundary
+					fallback={<div>Something went wrong with the Consent Banner.</div>}
 				>
-					<BrandingTag
-						surface="banner"
+					<PromptContainer
+						container={banner.container}
+						actionGroups={banner.actionGroups}
+						noStyle={config.noStyle}
+						disableAnimation={config.disableAnimation}
+						legalLinks={legalLinks}
 						hideBranding={hideBranding}
+						models={models}
+						uiSource={uiSource}
+						title={title}
+						description={description}
+						rejectButtonText={rejectButtonText}
+						acceptButtonText={acceptButtonText}
+						customizeButtonText={customizeButtonText}
+						dismissButtonText={dismissButtonText}
 					/>
-					<ConsentBannerCard>
-						<ConsentBannerHeader>
-							<ConsentBannerTitle>{title}</ConsentBannerTitle>
-							<ConsentBannerDescription legalLinks={legalLinks}>
-								{description}
-							</ConsentBannerDescription>
-						</ConsentBannerHeader>
-						<ConsentBannerFooter
-							className={actionStyles.actionRoot}
-							data-direction={resolvedDirection}
-							data-fill={shouldFillActions ? true : undefined}
-							data-split={
-								resolvedLayout.length > 1 && !shouldFillActions
-									? true
-									: undefined
-							}
-						>
-							<ConsentBannerRights rights={banner.preferenceControls} />
-							{resolvedLayout.map((item, index) => {
-								if (Array.isArray(item)) {
-									const filteredItems = item.filter((subItem) =>
-										allowedActions.has(subItem)
-									);
-									if (filteredItems.length === 0) {
-										return null;
-									}
-									const groupKey = item.join('-');
-									return (
-										<ConsentBannerFooterSubGroup
-											key={groupKey ? `group-${groupKey}` : `group-${index}`}
-											className={cn(
-												actionStyles.actionGroup,
-												equalWeight?.groupClass(filteredItems)
-											)}
-											data-direction={resolvedDirection}
-											data-fill={shouldFillActions ? true : undefined}
-										>
-											{filteredItems.map((subItem) => (
-												<Fragment key={subItem}>
-													{renderButton(subItem)}
-												</Fragment>
-											))}
-										</ConsentBannerFooterSubGroup>
-									);
-								}
-								if (!allowedActions.has(item)) {
-									return null;
-								}
-								return <Fragment key={item}>{renderButton(item)}</Fragment>;
-							})}
-						</ConsentBannerFooter>
-					</ConsentBannerCard>
-				</Box>
-			</ConsentBannerRoot>
-		</ErrorBoundary>
+				</ErrorBoundary>
+			) : null}
+		</>
 	);
 };
 
 /**
- * The stock banner. It reads the policy to choose its buttons, so all of
- * it renders where the server can stream it: see
- * `StreamedConsentSurface`.
+ * The stock consent banner: a Card, Banner or Drawer. It reads the policy
+ * to choose its buttons, so all of it renders where the server can stream
+ * it: see `StreamedConsentSurface`.
+ *
+ * @public
  */
 export const ConsentBanner: FC<ConsentBannerProps> = (props) => (
 	<StreamedConsentSurface>

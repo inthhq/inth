@@ -12,8 +12,8 @@ import type {
 	SessionCommandSource,
 	TrackingAuthorization,
 } from '../protocol';
-import type { OptionalConsentCategory } from '../protocol/vocabulary';
-import { useConsentClient } from '../provider/consent-context';
+import type { OptionalConsentCategory } from '../protocol/consent-vocabulary.model';
+import { useConsentClient } from '../provider/consent-client-context';
 import {
 	optionalPurposes,
 	purposeOf,

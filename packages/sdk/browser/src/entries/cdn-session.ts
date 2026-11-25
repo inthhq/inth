@@ -1,9 +1,12 @@
 /**
  * `dist/inth.session.js`: the contract-2 stock UI (`../ui/session-ui.ts`)
- * as a file of its own, so `inth.js` and `inth.hosted.js` carry none of it.
- * The hosted engine loads it only after `/init` answers contract 2 and
- * calls `mountSessionUI` with the negotiated session; until then a page
- * can load it and call it itself.
+ * as a file of its own, so no contract-1 file carries any of it. It draws
+ * the Privacy Choices banner and dialog with the class names and
+ * stylesheets of `inth.choices.js` (each container) and its chunk
+ * `inth.choices-dialog.js` (the dialog), which it loads beside itself the
+ * way `inth.hosted.js` does (`../ui/parts/load-script.ts`), retries
+ * included. A page that starts a contract-2 session calls
+ * `mountSessionUI` with it.
  */
 
 import { mountSessionUI } from '../ui/session-ui';

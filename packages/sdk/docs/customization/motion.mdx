@@ -8,7 +8,7 @@ Adjust Inth's transition timing with motion tokens, turn animations off globally
 
 ## Customize duration and easing tokens
 
-Inth uses three durations and five easing curves. Override them in your theme's `motion` object or as `--inth-*` CSS variables:
+Inth uses three durations and six easing curves. Override them in your theme's `motion` object or as `--inth-*` CSS variables:
 
 | CSS variable | Theme key | Default | Used by |
 | --- | --- | --- | --- |
@@ -17,6 +17,7 @@ Inth uses three durations and five easing curves. Override them in your theme's 
 | `--inth-duration-slow` | `motion.duration.slow` | `200ms` | Legal links, floating trigger |
 | `--inth-easing` | `motion.easing` | `cubic-bezier(0.4, 0, 0.2, 1)` | Switches, accordions |
 | `--inth-easing-out` | `motion.easingOut` | `cubic-bezier(0.215, 0.61, 0.355, 1)` | Dialog, late banner fade in, trigger hover |
+| `--inth-easing-out-strong` | `motion.easingOutStrong` | `cubic-bezier(0.23, 1, 0.32, 1)` | Banner entrance, Privacy Choices dialog, its cards, switches and disclosures |
 | `--inth-easing-in` | `motion.easingIn` | `cubic-bezier(0.55, 0.055, 0.675, 0.19)` | Banner fade out |
 | `--inth-easing-in-out` | `motion.easingInOut` | `cubic-bezier(0.645, 0.045, 0.355, 1)` | Trigger corner snap |
 | `--inth-easing-spring` | `motion.easingSpring` | `cubic-bezier(0.34, 1.56, 0.64, 1)` | Dialog scale in |
@@ -60,17 +61,17 @@ Inth stops animations on banners, dialogs, triggers, switches, tabs, and accordi
 
 ## Animate your own rules on dialog state
 
-The preference dialog sets `data-state="open"` or `data-state="closed"` for custom transitions:
+The consent dialog's card, and each sheet it opens on phones, sets `data-state="open"` and switches to `data-state="closed"` while it leaves. Every framework renders the same attribute on `[data-testid="consent-dialog-card"]` and `[data-testid="consent-dialog-sheet"]`:
 
-| Framework | Elements with `data-state` |
-| --- | --- |
-| HTML, JavaScript | Dialog overlay, positioner, and content |
-| Svelte, SvelteKit | Dialog backdrop, positioner, and content |
-| Vue, Nuxt | Dialog content and overlay. Unmounts on close, so only `open` appears |
-| Angular | Dialog primitives: overlay, content, trigger, and close |
-| React, Next.js, TanStack Start | `Dialog` primitive trigger, overlay, content, and close parts, not `ConsentDialog` |
+{/* example: fragment */}
 
-Banners do not set `data-state`. Use `data-prompt`, `data-variant`, and other attributes from [component parts](/docs/customization/slots).
+```css
+[data-testid='consent-dialog-card'][data-state='closed'] {
+  opacity: 0;
+}
+```
+
+The banner root sets `data-state` the same way while it leaves. Combine it with `data-placement`, `data-variant`, and the other attributes from [component parts](/docs/customization/slots).
 
 ## Pause transitions during theme switches
 

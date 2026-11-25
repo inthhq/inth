@@ -6,10 +6,10 @@ import {
 import { ConsentBanner } from '@inth/svelte';
 import type { Meta, StoryObj } from '@storybook/svelte-vite';
 
+import DocsRecipeStory from './docs-recipe-story.svelte';
 import BottomBar from './docs-recipes/bottom-bar.svelte';
 import HeadlessBar from './docs-recipes/cookie-bar.svelte';
 import { slimBar } from './docs-recipes/slim-bar';
-import DocsRecipeStory from './DocsRecipeStory.svelte';
 
 /**
  * The designs on the docs' "Banner designs" page. Each story renders one
@@ -29,7 +29,7 @@ const bottomBar = { recipe: BottomBar };
 const slim = { options: slimBar, recipe: ConsentBanner };
 const headlessBar = { recipe: HeadlessBar };
 
-/** Stock banner, `variant="bar"`. */
+/** Stock banner, `container={{ type: 'banner', edge: 'bottom' }}`. */
 export const BottomBarDesign: Story = { args: bottomBar, play: recipeRenders };
 export const BottomBarAccept: Story = { args: bottomBar, play: recipeAccepts };
 export const BottomBarReject: Story = { args: bottomBar, play: recipeRejects };

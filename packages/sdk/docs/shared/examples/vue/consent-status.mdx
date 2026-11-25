@@ -1,4 +1,4 @@
-{/* Generated from internals/doc-snippets/vue/src/ConsentStatus.vue (docs:consent-status) by scripts/sync-example-docs.ts. Edit the source file. */}
+{/* Generated from internals/doc-snippets/vue/src/consent-status.vue (docs:consent-status) by scripts/sync-example-docs.ts. Edit the source file. */}
 
 ```vue title="src/ConsentStatus.vue"
 <script setup lang="ts">
@@ -23,7 +23,7 @@ const activeUI = useConsentActiveUI();
 			Measurement is
 			{{ permissions.measurement ? 'allowed' : 'not allowed' }} right now.
 		</p>
-		<button type="button" @click="activeUI = 'manager'">
+		<button type="button" @click="activeUI = 'dialog'">
 			Change your choices
 		</button>
 	</section>

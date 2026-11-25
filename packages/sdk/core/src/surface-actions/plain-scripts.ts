@@ -15,6 +15,7 @@
  * @internal
  */
 
+import type { ConsentSnapshot } from '../consent-kernel.model';
 import { CONTRACT_TWO_BUILD } from '../libs/contract-two-build';
 import type { HasCondition } from '../libs/has';
 import {
@@ -23,8 +24,7 @@ import {
 	startedElements,
 } from '../libs/page-globals';
 import type { StartedElement } from '../libs/page-globals';
-import type { Script } from '../libs/script-loader/types';
-import type { ConsentSnapshot } from '../types';
+import type { Script } from '../libs/script-loader/script.model';
 
 export { evaluateCategoryGate } from '../modules/category-gate';
 export {

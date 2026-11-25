@@ -3,6 +3,7 @@ import {
 	ConsentDialog,
 	ConsentDialogTrigger,
 	InthProvider,
+	PrivacyChoicesLink,
 } from '@inth/react';
 import {
 	ConsentSessionProvider,
@@ -151,6 +152,9 @@ export const App = ({ sandbox }: { sandbox: Sandbox }) => {
 					<Controls sandbox={sandbox} />
 					<Demos sandbox={sandbox} />
 					<DebugPanel sandbox={sandbox} />
+					<footer>
+						<PrivacyChoicesLink />
+					</footer>
 				</main>
 				<ConsentBanner />
 				<ConsentDialog />

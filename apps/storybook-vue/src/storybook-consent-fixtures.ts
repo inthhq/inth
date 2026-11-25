@@ -1,3 +1,7 @@
+import type {
+	HydrationRecords,
+	ProviderTransportFactory,
+} from '@inth/sdk/engine';
 import type { InitOutput, PolicyRule } from '@inth/sdk/schema/types';
 import type { App } from 'vue';
 import { onUnmounted, provide } from 'vue';
@@ -12,8 +16,7 @@ import {
 import { enTranslations } from '../../../packages/sdk/translations/src';
 import { consentConfigKey } from '../../../packages/sdk/vue/src/runtime/composables/config';
 import type { ConsentConfig } from '../../../packages/sdk/vue/src/runtime/config';
-import { createVueConsentKernelContext } from '../../../packages/sdk/vue/src/runtime/kernel';
-import type { VueConsentKernelContext } from '../../../packages/sdk/vue/src/runtime/kernel';
+import { createVueConsentKernelContext } from '../../../packages/sdk/vue/src/runtime/create-vue-consent-kernel-context';
 import {
 	symbolActiveUI,
 	symbolConsent,
@@ -21,16 +24,19 @@ import {
 	symbolKernel,
 	symbolKernelContext,
 	symbolSnapshot,
-} from '../../../packages/sdk/vue/src/runtime/utils/symbols';
+} from '../../../packages/sdk/vue/src/runtime/utils/consent-symbols.model';
+import type { VueConsentKernelContext } from '../../../packages/sdk/vue/src/runtime/vue-consent-kernel-context.model';
 import {
 	storybookChoiceRecord,
 	storybookIABPolicy,
 	storybookIABPresentation,
+	storybookOptOutPolicyResolution,
+	storybookOptOutRecords,
 	storybookPolicy,
 	storybookPresentation,
 } from '../../storybook-consent-policy';
 
-type StoryActiveUI = 'banner' | 'manager' | null;
+type StoryActiveUI = 'banner' | 'dialog' | null;
 
 export const storybookInit: InitOutput = {
 	branding: 'inth',
@@ -198,11 +204,65 @@ export const storybookNoticeInit: InitOutput = {
 	),
 };
 
+export const storybookOptOutInit: InitOutput = {
+	...storybookInit,
+	location: { countryCode: 'US', regionCode: 'CA' },
+	policyResolution: writePolicyResolutionWire(storybookOptOutPolicyResolution),
+};
+
+export const useStorybookOptOutConsent = function useStorybookOptOutConsent(
+	kind: 'none' | 'request' | 'gpc' | 'account',
+	options: {
+		activeUI?: StoryActiveUI;
+		configOverrides?: Partial<ConsentConfig>;
+		initialRecords?: HydrationRecords;
+		mode?: ProviderTransportFactory;
+	} = {}
+) {
+	const config: ConsentConfig & { overrides?: { gpc: boolean } } = {
+		...storybookConsentConfig,
+		...options.configOverrides,
+	};
+	if (kind === 'gpc') {
+		config.overrides = { gpc: true };
+	}
+	const baseRecords =
+		kind === 'none' ? undefined : storybookOptOutRecords(kind);
+	// Read the clock after the records are built. The seeded choice is dated
+	// when it is built, and a seed dated after the kernel's clock is rejected
+	// whole, which left the story without its opt-out on some loads.
+	const now = Date.now();
+	const initialRecords =
+		baseRecords || options.initialRecords
+			? {
+					...baseRecords,
+					...options.initialRecords,
+					now,
+				}
+			: undefined;
+	const context = createVueConsentKernelContext({
+		config,
+		initialRecords,
+		mode: options.mode ?? storybookMode(),
+		now,
+		prefetch: storybookOptOutInit,
+		producerContract: 1,
+	});
+	if (kind === 'gpc') {
+		context.kernel.set.privacySignals({ gpc: true });
+	}
+	context.activeUI.value = options.activeUI ?? null;
+	provideStorybookConsentContext(null, context, config);
+	onUnmounted(() => context.dispose());
+	return context;
+};
+
 export const useStorybookConsent = function useStorybookConsent(
 	activeUI: StoryActiveUI,
 	configOverrides?: Partial<ConsentConfig>,
 	prefetch: InitOutput = storybookInit,
-	storedConsent?: Record<string, boolean>
+	storedConsent?: Record<string, boolean>,
+	mode?: ProviderTransportFactory
 ) {
 	const config = configOverrides
 		? ({ ...storybookConsentConfig, ...configOverrides } as ConsentConfig)
@@ -212,7 +272,7 @@ export const useStorybookConsent = function useStorybookConsent(
 	// prefetch would carry it.
 	const context = createVueConsentKernelContext({
 		config,
-		mode: storybookMode(),
+		mode: mode ?? storybookMode(),
 		prefetch,
 		producerContract: 1,
 		...(storedConsent && {
@@ -231,7 +291,7 @@ export const useStorybookConsent = function useStorybookConsent(
 /**
  * Provide an IAB kernel context to a story.
  *
- * @param activeUI - Which surface to open: `'banner'` or `'manager'`.
+ * @param activeUI - Which surface to open: `'banner'` or `'dialog'`.
  * @param configOverrides - Config fields to override for this story.
  * @returns The kernel context, disposed when the story unmounts.
  */

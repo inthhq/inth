@@ -15,6 +15,13 @@ import { PURPOSES, syntheticKey } from '@inth/policy-packs/vocabulary';
 import type { V2InitOutput } from '@inth/sdk-schema/v2';
 
 import type {
+	ConsentSnapshot,
+	ConsentState,
+	KernelActiveUI,
+	KernelPrivacySignals,
+	SignalObservations,
+} from '../consent-kernel.model';
+import type {
 	OptionalConsentCategory,
 	PromptRequirement,
 	RestrictionReason,
@@ -22,13 +29,6 @@ import type {
 import type { ClientPolicy } from '../session/client-policy.model';
 import type { ConsentSession, SessionGateResult } from '../session/session';
 import type { SessionView } from '../session/view';
-import type {
-	ConsentSnapshot,
-	ConsentState,
-	KernelActiveUI,
-	KernelPrivacySignals,
-	SignalObservations,
-} from '../types';
 
 /** A contract-2 kernel's snapshot, with the session's types in full. */
 export interface SessionSnapshot extends Omit<

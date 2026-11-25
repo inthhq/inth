@@ -32,14 +32,14 @@ export {
 export type { ConsentControl, ContinueOptions } from './use-consent-session';
 export { useConsentSelector } from './use-consent-selector';
 export { useConsentStatus } from './use-consent-status';
-export { useIsTrackingAllowed } from './use-is-tracking-allowed';
-export { useTrackingAuthorization } from './use-tracking-authorization';
-export { useTrackingRequest } from './use-tracking-request';
+export { useIsTrackingAllowed } from '../tracking/use-is-tracking-allowed';
+export { useTrackingAuthorization } from '../tracking/use-tracking-authorization';
+export { useTrackingRequest } from '../tracking/use-tracking-request';
 export type {
 	TrackingRequest,
 	TrackingRequestPreferences,
 	UseTrackingRequestOptions,
-} from './use-tracking-request';
+} from '../tracking/use-tracking-request';
 export { useConsentSafeArea } from './use-consent-safe-area';
 export type { ConsentSafeArea } from './use-consent-safe-area';
 export { useConsent } from './use-consent';

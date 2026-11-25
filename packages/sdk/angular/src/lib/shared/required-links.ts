@@ -5,7 +5,6 @@
  * them. The markup is React's `ConsentRequiredLinks`.
  */
 import type { Renderer2 } from '@angular/core';
-import styles from '@inth/sdk/ui/styles/components/consent-banner';
 import type { SurfaceState } from '@inth/sdk/ui/utils/envelope-controller';
 import {
 	BANNER_OPEN_ATTRIBUTE,
@@ -82,11 +81,16 @@ export const appendControlLabel = function appendControlLabel(
 };
 
 /** Everything the region shows; equal keys render the same markup. */
-const keyOf = (state: SurfaceState, noStyle: boolean): string => {
+const keyOf = (
+	state: SurfaceState,
+	noStyle: boolean,
+	linkClass: string | undefined
+): string => {
 	const { persistent, text } = state;
 	const label = (c: SurfaceControl | undefined) => c && text.labelOf(c);
 	return JSON.stringify([
 		noStyle,
+		linkClass,
 		text.dir,
 		text.language,
 		persistent.label,
@@ -114,7 +118,11 @@ export const createRequiredLinks = function createRequiredLinks(
 	renderer: Renderer2,
 	host: RequiredLinksHost
 ): {
-	update: (state: SurfaceState, noStyle: boolean) => void;
+	update: (
+		state: SurfaceState,
+		noStyle: boolean,
+		linkClass: string | undefined
+	) => void;
 	keepInOrder: () => void;
 	destroy: () => void;
 } {
@@ -143,7 +151,7 @@ export const createRequiredLinks = function createRequiredLinks(
 		state: SurfaceState,
 		parent: Element,
 		control: SurfaceControl,
-		noStyle: boolean,
+		linkClass: string | undefined,
 		options: { carrier?: CarrierId; href?: string; onClick: () => void }
 	): void {
 		const element = renderer.createElement(
@@ -154,8 +162,8 @@ export const createRequiredLinks = function createRequiredLinks(
 		} else {
 			renderer.setAttribute(element, 'href', options.href);
 		}
-		if (!noStyle) {
-			renderer.setAttribute(element, 'class', styles.rightLink ?? '');
+		if (linkClass) {
+			renderer.setAttribute(element, 'class', linkClass);
 		}
 		if (options.carrier) {
 			renderer.setAttribute(element, 'data-inth-carrier', options.carrier);
@@ -175,7 +183,11 @@ export const createRequiredLinks = function createRequiredLinks(
 		}
 	};
 
-	const draw = function draw(state: SurfaceState, noStyle: boolean): void {
+	const draw = function draw(
+		state: SurfaceState,
+		noStyle: boolean,
+		linkClass: string | undefined
+	): void {
 		const { persistent, text } = state;
 		const {
 			settings,
@@ -191,11 +203,7 @@ export const createRequiredLinks = function createRequiredLinks(
 			renderer.setAttribute(region, BANNER_OPEN_ATTRIBUTE, '');
 		}
 		if (!noStyle) {
-			renderer.setAttribute(
-				region,
-				'class',
-				`${SESSION_CLASSES.persistentLinks} ${styles.rights ?? ''}`
-			);
+			renderer.setAttribute(region, 'class', SESSION_CLASSES.persistentLinks);
 		}
 		renderer.setAttribute(region, 'data-testid', REQUIRED_LINKS_TEST_ID);
 		renderer.setAttribute(region, 'dir', text.dir);
@@ -204,7 +212,7 @@ export const createRequiredLinks = function createRequiredLinks(
 		renderer.appendChild(document.body, region);
 		nav = region;
 		if (settings) {
-			link(state, region, settings, noStyle, {
+			link(state, region, settings, linkClass, {
 				carrier: 'settingsLink',
 				onClick: host.openSettings,
 			});
@@ -212,7 +220,7 @@ export const createRequiredLinks = function createRequiredLinks(
 		for (const right of persistent.rights) {
 			const span = renderer.createElement('span');
 			renderer.appendChild(region, span);
-			link(state, span, right, noStyle, {
+			link(state, span, right, linkClass, {
 				onClick: () => host.pressRight(right.id),
 			});
 			if ((right.exercised?.length ?? 0) > 0) {
@@ -230,7 +238,7 @@ export const createRequiredLinks = function createRequiredLinks(
 			}
 		}
 		if (nac) {
-			link(state, region, nac, noStyle, {
+			link(state, region, nac, linkClass, {
 				carrier: 'noticeAtCollection',
 				href: state.noticeHref,
 				onClick: () => host.pressNotice(nac.id),
@@ -280,14 +288,14 @@ export const createRequiredLinks = function createRequiredLinks(
 			}
 		},
 
-		update(state, noStyle) {
-			const key = keyOf(state, noStyle);
+		update(state, noStyle, linkClass) {
+			const key = keyOf(state, noStyle, linkClass);
 			if (key === shown) {
 				return;
 			}
 			shown = key;
 			clear();
-			draw(state, noStyle);
+			draw(state, noStyle, linkClass);
 		},
 	};
 };

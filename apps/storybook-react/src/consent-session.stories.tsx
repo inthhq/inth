@@ -1,5 +1,9 @@
 import { createMockV2Transport } from '@inth/conformance/fixtures/v2-envelopes';
 import type { V2Place } from '@inth/conformance/fixtures/v2-envelopes';
+import {
+	sessionCustomizeOpen,
+	sessionDialogOpen,
+} from '@inth/conformance/play/consent-session';
 import { createConsentSession } from '@inth/sdk-core/session';
 import type { ConsentSession } from '@inth/sdk-core/session';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -78,3 +82,15 @@ export const UnitedKingdom: Story = { args: { place: 'GB' } };
 
 /** A 13–15 year old: the guardian step needs a parent or guardian. */
 export const JointConsent: Story = { args: { place: 'joint' } };
+
+/** DE with Customize pressed: the settings rows and footer open in place. */
+export const CustomizeOpen: Story = {
+	args: { place: 'DE' },
+	play: sessionCustomizeOpen,
+};
+
+/** DE after the first layer's choice: the Privacy Choices dialog from the trigger. */
+export const PrivacyChoicesDialogOpen: Story = {
+	args: { place: 'DE' },
+	play: sessionDialogOpen,
+};

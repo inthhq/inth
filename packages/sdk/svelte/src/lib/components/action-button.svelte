@@ -1,18 +1,20 @@
 <script lang="ts">
 	import type { AllConsentNames, PresentationAction } from '@inth/sdk/engine';
 	import buttonStyles from '@inth/sdk/ui/styles/components/button';
+	import type { AllThemeKeys } from '@inth/sdk/ui/theme';
 	import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';
 	import type { Snippet } from 'svelte';
 	import { onMount } from 'svelte';
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 
-	import { getConsentContext, getThemeContext } from '../context.svelte';
-	import { holdIdleDialogWarming, warmDialog } from '../dialog-warming';
+	import { getConsentContext } from '../get-consent-context.svelte';
+	import { getThemeContext } from '../get-theme-context';
 	import {
 		getSessionSource,
 		getSessionSurface,
 		sessionControl,
 	} from '../session-binding';
+	import { holdIdleDialogWarming, warmDialog } from '../warm-dialog';
 
 	/** The envelope action each button action presses under a contract-2 session. */
 	const SESSION_ACTIONS: Partial<Record<string, PresentationAction>> = {
@@ -37,6 +39,12 @@
 		category,
 		noStyle: localNoStyle,
 		class: className,
+		themeKey,
+		baseClassName,
+		performDefaultAction = true,
+		ref = $bindable(null),
+		onref,
+		envelopeControl,
 		...restProps
 	}: Omit<HTMLButtonAttributes, 'class'> & {
 		action:
@@ -55,7 +63,44 @@
 		category?: AllConsentNames;
 		noStyle?: boolean;
 		class?: string;
+		/**
+		 * The `theme.slots` key that styles this button in place of
+		 * `buttonPrimary` or `buttonSecondary`, such as a Privacy Choices
+		 * Save button's own slot.
+		 */
+		themeKey?: AllThemeKeys;
+		/** Stock classes after the button's own, dropped under `noStyle`. */
+		baseClassName?: string;
+		/**
+		 * `false` leaves the click to `onclick`: the button records nothing
+		 * and changes no surface itself.
+		 */
+		performDefaultAction?: boolean;
+		/** The rendered button. */
+		ref?: HTMLButtonElement | null;
+		/**
+		 * Called with the rendered button, and with `null` when it goes.
+		 * The stock surfaces use it in place of `bind:ref`: a component
+		 * binding makes Svelte 5.20's server output call a function it never
+		 * declares (`$$render_inner is not defined`).
+		 */
+		onref?: (element: HTMLButtonElement | null) => void;
+		/**
+		 * Contract 2: the envelope control this button stands for, when a
+		 * surface handles the click itself. The button is bound to it for
+		 * the render check.
+		 */
+		envelopeControl?: string;
 	} = $props();
+
+	$effect(() => {
+		if (!onref) {
+			return;
+		}
+		const element = ref;
+		onref(element);
+		return () => onref(null);
+	});
 
 	const consent = getConsentContext();
 	const theme = getThemeContext();
@@ -65,7 +110,10 @@
 	const source = getSessionSource() ?? 'dialog';
 	const sessionAction = $derived(surface ? SESSION_ACTIONS[action] : undefined);
 	const control = $derived.by(() => {
-		if (!(surface && sessionAction)) {
+		if (surface && envelopeControl !== undefined) {
+			return envelopeControl;
+		}
+		if (!(surface && sessionAction) || !performDefaultAction) {
 			return undefined;
 		}
 		const { state } = surface;
@@ -110,17 +158,26 @@
 			: ('buttonSecondary' as const)
 	);
 
-	const variantClasses = $derived(noStyle ? '' : buttonStyles.button);
+	const variantClasses = $derived(
+		noStyle
+			? ''
+			: [buttonStyles.button, baseClassName].filter(Boolean).join(' ')
+	);
 
 	const buttonStyle = $derived(
-		resolveStyles(defaultThemeKey, theme.theme, { className, noStyle }, noStyle)
+		resolveStyles(
+			themeKey ?? defaultThemeKey,
+			theme.theme,
+			{ className, noStyle },
+			noStyle
+		)
 	);
 
 	const handleClick = async function handleClick(
 		e: MouseEvent & { currentTarget: EventTarget & HTMLButtonElement }
 	) {
 		onclick?.(e);
-		if (e.defaultPrevented) {
+		if (e.defaultPrevented || !performDefaultAction) {
 			return;
 		}
 		if (surface && sessionAction) {
@@ -170,6 +227,7 @@
 </script>
 
 <button
+	bind:this={ref}
 	type="button"
 	class={[variantClasses, buttonStyle.className].filter(Boolean).join(' ')}
 	data-variant={noStyle ? undefined : variant}

@@ -29,17 +29,21 @@ import {
 	lockedWording,
 } from '../session/session-text';
 import type { ConsentSession } from '../session/types';
-import { ConsentBrandingTag } from './internal/branding-tag';
-import {
-	isConsentCategoryRowsEqual,
-	selectConsentCategoryRows,
-	useCategorySelection,
-} from './internal/categories';
+import { ConsentBrandingTag } from './internal/consent-branding-tag';
 import {
 	CONSENT_BUTTON_ROW_ITEM,
 	ConsentButton,
 } from './internal/consent-button';
 import { ConsentCategoryRow } from './internal/consent-category-row';
+import {
+	isConsentCategoryRowsEqual,
+	selectConsentCategoryRows,
+} from './internal/consent-category-rows.model';
+import {
+	isConsentCopyEqual,
+	selectConsentCopy,
+} from './internal/consent-copy.model';
+import type { ConsentCopy } from './internal/consent-copy.model';
 import {
 	ConsentSurface,
 	ConsentSurfaceBody,
@@ -48,8 +52,6 @@ import {
 	ConsentSurfaceTitle,
 	useConsentSurfaceFrame,
 } from './internal/consent-surface';
-import { isConsentCopyEqual, selectConsentCopy } from './internal/copy';
-import type { ConsentCopy } from './internal/copy';
 import {
 	pendingLiftOf,
 	signalHolds,
@@ -63,6 +65,7 @@ import {
 } from './internal/session-rows';
 import type { ConsentSessionRow } from './internal/session-rows';
 import { useAnnounceOnOpen } from './internal/use-announce-on-open';
+import { useCategorySelection } from './internal/use-category-selection';
 import { VisibleView } from './internal/visible-view';
 import type { ConsentPartStyles } from './theme/consent-theme-parts';
 import type { ConsentTheme } from './theme/create-consent-theme';
@@ -71,7 +74,7 @@ import { useConsentStyles } from './theme/use-consent-styles';
 /** Props for {@link ConsentDialog}. */
 export interface ConsentDialogProps {
 	/**
-	 * Hide the "Secured by c15t" tab.
+	 * Hide the "Consent by c15t" tab.
 	 *
 	 * Off by default, which is what the web surfaces do: the tab is what tells a
 	 * subject who is holding their consent, and a plan that has already paid for

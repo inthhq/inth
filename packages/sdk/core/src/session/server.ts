@@ -51,13 +51,13 @@ import type {
 	V2WireCommand,
 } from '@inth/sdk-schema/v2';
 
-import { v3RecordNames } from '../libs/storage-keys';
 import type {
 	FirstPaintPayload,
 	FirstPaintRequest,
 	FirstPaintResolver,
 	VerifiedState as VerifiedStateBrand,
-} from '../types';
+} from '../consent-kernel.model';
+import { v3RecordNames } from '../libs/storage-keys';
 import type { ClientPolicy } from './client-policy.model';
 import { SUPPORTED_SEMANTICS, toClientPolicy } from './client-policy.model';
 import { acceptAllActs, rejectAllActs } from './commands.model';

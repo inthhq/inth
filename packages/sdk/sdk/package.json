@@ -36,9 +36,9 @@
 	"type": "module",
 	"sideEffects": [
 		"**/*.css",
-		"./lib/browser/dist/inth.commit.js",
+		"./lib/browser/dist/inth.choices-dialog.js",
+		"./lib/browser/dist/inth.choices.js",
 		"./lib/browser/dist/inth.devtools.js",
-		"./lib/browser/dist/inth.dialog.js",
 		"./lib/browser/dist/inth.gpp.js",
 		"./lib/browser/dist/inth.headless.js",
 		"./lib/browser/dist/inth.hosted.js",
@@ -81,9 +81,9 @@
 		"./styles.css": "./lib/browser/dist/inth.css",
 		"./inth.js": "./lib/browser/dist/inth.js",
 		"./inth.hosted.js": "./lib/browser/dist/inth.hosted.js",
-		"./inth.commit.js": "./lib/browser/dist/inth.commit.js",
 		"./inth.records.js": "./lib/browser/dist/inth.records.js",
-		"./inth.dialog.js": "./lib/browser/dist/inth.dialog.js",
+		"./inth.choices.js": "./lib/browser/dist/inth.choices.js",
+		"./inth.choices-dialog.js": "./lib/browser/dist/inth.choices-dialog.js",
 		"./inth.testing.js": "./lib/browser/dist/inth.testing.js",
 		"./inth.headless.js": "./lib/browser/dist/inth.headless.js",
 		"./inth.devtools.js": "./lib/browser/dist/inth.devtools.js",
@@ -290,6 +290,11 @@
 			"types": "./lib/core/dist-types/runtime/deferred-snapshot.d.ts",
 			"import": "./lib/core/dist/runtime/deferred-snapshot.js",
 			"default": "./lib/core/dist/runtime/deferred-snapshot.js"
+		},
+		"./runtime/import-chunk": {
+			"types": "./lib/core/dist-types/runtime/import-chunk.d.ts",
+			"import": "./lib/core/dist/runtime/import-chunk.js",
+			"default": "./lib/core/dist/runtime/import-chunk.js"
 		},
 		"./runtime/page-globals": {
 			"types": "./lib/core/dist-types/libs/page-globals.d.ts",
@@ -780,21 +785,6 @@
 			"import": "./lib/ui/dist/styles/components/*.js",
 			"default": "./lib/ui/dist/styles/components/*.js"
 		},
-		"./ui/styles/components/consent-banner": {
-			"types": "./lib/ui/dist/styles/components/prompt.d.ts",
-			"style": "./lib/ui/dist/styles/components/prompt.css",
-			"node": "./lib/ui/dist/styles/components/prompt.node.js",
-			"import": "./lib/ui/dist/styles/components/prompt.js",
-			"default": "./lib/ui/dist/styles/components/prompt.js"
-		},
-		"./ui/styles/components/consent-banner.module.css": {
-			"types": "./lib/ui/dist/styles/components/prompt.d.ts",
-			"style": "./lib/ui/dist/styles/components/prompt.css",
-			"node": "./lib/ui/dist/styles/components/prompt.node.js",
-			"import": "./lib/ui/dist/styles/components/prompt.js",
-			"default": "./lib/ui/dist/styles/components/prompt.js"
-		},
-		"./ui/styles/components/consent-banner.css": "./lib/ui/dist/styles/components/prompt.css",
 		"./ui/styles/components/consent-dialog-trigger": {
 			"types": "./lib/ui/dist/styles/components/panel-trigger.d.ts",
 			"style": "./lib/ui/dist/styles/components/panel-trigger.css",
@@ -810,21 +800,6 @@
 			"default": "./lib/ui/dist/styles/components/panel-trigger.js"
 		},
 		"./ui/styles/components/consent-dialog-trigger.css": "./lib/ui/dist/styles/components/panel-trigger.css",
-		"./ui/styles/components/consent-dialog": {
-			"types": "./lib/ui/dist/styles/components/panel.d.ts",
-			"style": "./lib/ui/dist/styles/components/panel.css",
-			"node": "./lib/ui/dist/styles/components/panel.node.js",
-			"import": "./lib/ui/dist/styles/components/panel.js",
-			"default": "./lib/ui/dist/styles/components/panel.js"
-		},
-		"./ui/styles/components/consent-dialog.module.css": {
-			"types": "./lib/ui/dist/styles/components/panel.d.ts",
-			"style": "./lib/ui/dist/styles/components/panel.css",
-			"node": "./lib/ui/dist/styles/components/panel.node.js",
-			"import": "./lib/ui/dist/styles/components/panel.js",
-			"default": "./lib/ui/dist/styles/components/panel.js"
-		},
-		"./ui/styles/components/consent-dialog.css": "./lib/ui/dist/styles/components/panel.css",
 		"./ui/styles/components/consent-manager": {
 			"types": "./lib/ui/dist/styles/components/manager.d.ts",
 			"style": "./lib/ui/dist/styles/components/manager.css",
@@ -870,12 +845,6 @@
 			"default": "./lib/ui/dist/styles/components/iab-panel.js"
 		},
 		"./ui/styles/components/iab-consent-dialog.css": "./lib/ui/dist/styles/components/iab-panel.css",
-		"./ui/styles/components/consent-banner.js": "./lib/ui/dist/styles/components/prompt.js",
-		"./ui/styles/components/consent-banner.node.js": "./lib/ui/dist/styles/components/prompt.node.js",
-		"./ui/styles/components/consent-banner.d.ts": "./lib/ui/dist/styles/components/prompt.d.ts",
-		"./ui/styles/components/consent-dialog.js": "./lib/ui/dist/styles/components/panel.js",
-		"./ui/styles/components/consent-dialog.node.js": "./lib/ui/dist/styles/components/panel.node.js",
-		"./ui/styles/components/consent-dialog.d.ts": "./lib/ui/dist/styles/components/panel.d.ts",
 		"./ui/styles/components/consent-dialog-trigger.js": "./lib/ui/dist/styles/components/panel-trigger.js",
 		"./ui/styles/components/consent-dialog-trigger.node.js": "./lib/ui/dist/styles/components/panel-trigger.node.js",
 		"./ui/styles/components/consent-dialog-trigger.d.ts": "./lib/ui/dist/styles/components/panel-trigger.d.ts",

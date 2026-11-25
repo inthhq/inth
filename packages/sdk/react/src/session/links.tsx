@@ -1,7 +1,8 @@
 'use client';
 
 import accordionStyles from '@inth/sdk/ui/styles/components/accordion';
-import styles from '@inth/sdk/ui/styles/components/consent-banner';
+import dialogStyles from '@inth/sdk/ui/styles/components/consent-dialog';
+import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import type { ConsentActionKey, Theme } from '@inth/sdk/ui/theme';
 import type { SurfaceRowView } from '@inth/sdk/ui/utils/envelope-controller';
@@ -21,7 +22,7 @@ import {
 import { Slot } from '~/components/shared/libs/slot';
 import { Box } from '~/components/shared/primitives/box';
 import type { BoxProps } from '~/components/shared/primitives/box';
-import type { ConsentButtonProps } from '~/components/shared/primitives/button.types';
+import type { ConsentButtonProps } from '~/components/shared/primitives/consent-button.model';
 import * as PreferenceItem from '~/components/shared/ui/preference-item';
 import * as RadixSwitch from '~/components/shared/ui/switch';
 import { useConsentTracking } from '~/context/consent-tracking-context';
@@ -35,10 +36,14 @@ import type {
 } from '~/context/session-surface-context';
 import { usePolicyRule } from '~/hooks';
 import { useTheme } from '~/hooks/use-theme';
-import { useUIConfig } from '~/ui-config-context';
+import { useUIConfig } from '~/use-ui-config';
 import { getSlotProps, mergeSlotProps } from '~/utils/merge-slot-props';
 
 import { boundContent, ControlLabel, OptOutIcon, withoutName } from './parts';
+import {
+	SessionActionButton,
+	SessionCategoryRows,
+} from './privacy-choices-parts';
 
 /** Replaced by the app's bundler. */
 declare const process: { env: { NODE_ENV?: string } };
@@ -63,6 +68,7 @@ const SessionRightLink = createForwardRef<
 			noStyle,
 			onClick,
 			right,
+			layer,
 			...props
 		},
 		ref
@@ -108,10 +114,11 @@ const SessionRightLink = createForwardRef<
 			if (event.defaultPrevented) {
 				return;
 			}
-			const actions =
-				uiSource === 'banner'
-					? (session.banner?.actions ?? session.actions)
-					: session.actions;
+			const onBanner =
+				layer === undefined ? uiSource === 'banner' : layer === 'first';
+			const actions = onBanner
+				? (session.banner?.actions ?? session.actions)
+				: session.actions;
 			if (entry.kind === 'right-link') {
 				actions.pressRight(entry.id, session.host, controlRight);
 			} else if (entry.kind === 'close') {
@@ -126,7 +133,7 @@ const SessionRightLink = createForwardRef<
 				ref={composedRef}
 				type={asChild ? undefined : 'button'}
 				{...mergeSlotProps(getSlotProps(components, 'banner.rightLink'), {
-					baseClassName: styles.rightLink,
+					baseClassName: surfaceStyles.rightLink,
 					className,
 					noStyle: noStyle ?? contextNoStyle,
 					style,
@@ -179,7 +186,13 @@ const SessionObjection = ({
 };
 
 /** The two-step lift's confirmation, open until the deadline (§10.7). */
-const LiftConfirmation = ({ session }: { session: SessionSurface }) => {
+const LiftConfirmation = ({
+	session,
+	noStyle,
+}: {
+	session: SessionSurface;
+	noStyle: boolean;
+}) => {
 	const { confirm } = session;
 	if (!confirm) {
 		return null;
@@ -188,6 +201,7 @@ const LiftConfirmation = ({ session }: { session: SessionSurface }) => {
 	return (
 		<output
 			role="alert"
+			className={noStyle ? undefined : dialogStyles.confirm}
 			data-deadline={deadline.toISOString()}
 			data-testid="consent-widget-confirm-lift"
 		>
@@ -200,6 +214,7 @@ const LiftConfirmation = ({ session }: { session: SessionSurface }) => {
 			</time>
 			<button
 				type="button"
+				className={noStyle ? undefined : dialogStyles.textButton}
 				data-testid="consent-widget-confirm-lift-yes"
 				onClick={() => {
 					void session.controller.confirmLift();
@@ -209,6 +224,7 @@ const LiftConfirmation = ({ session }: { session: SessionSurface }) => {
 			</button>
 			<button
 				type="button"
+				className={noStyle ? undefined : dialogStyles.textButton}
 				data-testid="consent-widget-confirm-lift-cancel"
 				onClick={() => session.controller.cancelLift()}
 			>
@@ -230,6 +246,7 @@ const SessionLinks = createForwardRef<
 	Omit<BoxProps, 'slotKey'> & { layer: 'first' | 'settings' }
 >(({ layer, ...props }, ref) => {
 	const session = useSessionSurface();
+	const noStyle = useTheme().noStyle === true;
 	if (!session) {
 		return null;
 	}
@@ -244,9 +261,15 @@ const SessionLinks = createForwardRef<
 			: session.rightEntries;
 	const objections = shown?.objections ?? [];
 	const close = shown?.close;
+	const settings = layer === 'settings';
 	const stale =
-		layer === 'settings' && session.staleNote ? (
-			<output data-testid="consent-dialog-stale">{session.staleNote}</output>
+		settings && session.staleNote ? (
+			<output
+				className={noStyle ? undefined : dialogStyles.note}
+				data-testid="consent-dialog-stale"
+			>
+				{session.staleNote}
+			</output>
 		) : null;
 	if (rights.length + objections.length === 0 && !(close || session.confirm)) {
 		return stale;
@@ -256,16 +279,19 @@ const SessionLinks = createForwardRef<
 			{stale}
 			<Box
 				ref={ref}
-				baseClassName={styles.rights}
 				data-testid={`consent-${layer === 'first' ? 'banner' : 'dialog'}-links`}
 				slotKey="banner.rights"
 				{...props}
 			>
 				{rights.map(({ control: c, right, exercised }) => (
-					<span key={`${c.id}:${right ?? ''}`}>
+					<span
+						key={`${c.id}:${right ?? ''}`}
+						className={settings && !noStyle ? dialogStyles.right : undefined}
+					>
 						<SessionRightLink
 							control={c.id}
 							controlRight={right}
+							layer={layer}
 						/>
 						{exercised ? (
 							<output data-testid={`consent-control-status-${c.id}`}>
@@ -276,6 +302,7 @@ const SessionLinks = createForwardRef<
 						{exercised && layer === 'settings' ? (
 							<button
 								type="button"
+								className={noStyle ? undefined : dialogStyles.textButton}
 								data-testid={`consent-control-lift-${right ?? c.id}`}
 								onClick={() => session.actions.lift(c.id, right)}
 							>
@@ -291,8 +318,18 @@ const SessionLinks = createForwardRef<
 						control={c}
 					/>
 				))}
-				{close ? <SessionRightLink control={close.id} /> : null}
-				{layer === 'settings' ? <LiftConfirmation session={session} /> : null}
+				{close ? (
+					<SessionRightLink
+						control={close.id}
+						layer={layer}
+					/>
+				) : null}
+				{settings ? (
+					<LiftConfirmation
+						session={session}
+						noStyle={noStyle}
+					/>
+				) : null}
 			</Box>
 		</>
 	);
@@ -429,6 +466,8 @@ const bannerText = function bannerText(
 
 /** The contract-2 renderers the stock components hand over to under `ConsentSessionProvider`. */
 export const sessionParts: SessionParts = {
+	ActionButton: SessionActionButton,
+	CategoryRows: SessionCategoryRows,
 	Links: SessionLinks,
 	RightLink: SessionRightLink,
 	Row: SessionRow,

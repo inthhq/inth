@@ -203,6 +203,24 @@ export const openPreferences = async function openPreferences(
 	await expect.poll(() => saveButton(page).isVisible()).toBe(true);
 };
 
+/**
+ * Leaves the preference dialog without changing anything. The stock dialog
+ * keeps Save disabled until a switch moves (EU-01), so Escape closes it
+ * there. A custom dialog on the headless runtime may keep Save enabled;
+ * saving it unchanged records the same choice.
+ */
+export const closePreferences = async function closePreferences(
+	page: Page
+): Promise<void> {
+	const save = saveButton(page);
+	if (await save.isEnabled()) {
+		await save.click();
+	} else {
+		await page.keyboard.press('Escape');
+	}
+	await expect.poll(() => save.isVisible()).toBe(false);
+};
+
 export const categoryControl = (page: Page, category: string) => {
 	const name = new RegExp(category, 'iu');
 	return page
@@ -226,26 +244,24 @@ export const setCategory = async function setCategory(
 
 /** One vendor's switch under a category in the preference dialog. */
 export const vendorSwitch = (page: Page, category: string, vendor: string) =>
-	page.getByTestId(`consent-widget-vendor-switch-${category}-${vendor}`);
+	page.getByTestId(`consent-dialog-vendor-switch-${category}-${vendor}`);
 
 /**
- * Open one category's row in the preference dialog, where its vendor
- * switches sit.
+ * Open one category's vendor table in the preference dialog, where its
+ * vendor switches sit.
  */
 export const expandCategory = async function expandCategory(
 	page: Page,
 	category: string
 ): Promise<void> {
-	const trigger = page.getByTestId(
-		`consent-widget-accordion-trigger-${category}`
-	);
+	const trigger = page.getByTestId(`consent-dialog-vendor-trigger-${category}`);
 	await expect.poll(() => trigger.isVisible()).toBe(true);
 	if ((await trigger.getAttribute('aria-expanded')) !== 'true') {
 		await trigger.click();
 	}
 	await expect
 		.poll(() =>
-			page.getByTestId(`consent-widget-vendor-list-${category}`).isVisible()
+			page.getByTestId(`consent-dialog-vendor-table-${category}`).isVisible()
 		)
 		.toBe(true);
 };

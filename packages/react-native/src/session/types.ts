@@ -9,7 +9,10 @@
  * the real session satisfies it.
  */
 
-import type { PressResult, SessionCommandSource } from '../protocol/commit';
+import type {
+	PressResult,
+	SessionCommandSource,
+} from '../protocol/commit-payload.model';
 import type {
 	ClientPolicy,
 	Envelope,
@@ -20,8 +23,8 @@ import type {
 	SessionScope,
 	SessionStatus,
 	SessionView,
-} from '../protocol/snapshot';
-import type { AllConsentNames } from '../protocol/vocabulary';
+} from '../protocol/consent-snapshot.model';
+import type { AllConsentNames } from '../protocol/consent-vocabulary.model';
 
 /** `has(purpose)`, `has({ service })` or `has({ service, operation })`. */
 export type HasTarget =

@@ -20,9 +20,12 @@ import {
 	useSessionDraftValues,
 } from '../hooks/use-consent-session';
 import type { CommitResult } from '../protocol';
-import { CONSENT_CATEGORIES } from '../protocol/vocabulary';
-import type { AllConsentNames, ConsentState } from '../protocol/vocabulary';
-import { useConsentClient } from '../provider/consent-context';
+import { CONSENT_CATEGORIES } from '../protocol/consent-vocabulary.model';
+import type {
+	AllConsentNames,
+	ConsentState,
+} from '../protocol/consent-vocabulary.model';
+import { useConsentClient } from '../provider/consent-client-context';
 import {
 	optionalPurposes,
 	purposeOf,
@@ -33,8 +36,8 @@ import {
 import { createSessionDraft, shownValue } from '../session/session-draft';
 import type { SessionDraft } from '../session/session-draft';
 import type { ConsentSession } from '../session/types';
-import { createConsentDraft, rootConsentDraft } from './consent-draft';
-import type { ConsentDraft, ConsentDraftState } from './consent-draft';
+import { createConsentDraft, rootConsentDraft } from './create-consent-draft';
+import type { ConsentDraft, ConsentDraftState } from './create-consent-draft';
 
 const DraftContext = createContext<ConsentDraft | null>(null);
 

@@ -7,18 +7,17 @@ and which rules the integration must keep.
 
 ## Where the docs are
 
-The Android SDK is a private prerelease, and its guides are not published on
-c15t.com yet. Read them from either place:
+The Android SDK is a private prerelease. Read its guides from either place:
 
-- The Inth source your maintainer supplied: `docs/frameworks/android/`
+- The Inth source your maintainer supplied: `packages/sdk/docs/frameworks/android/`
   (`quickstart.mdx`, `configuration.mdx`, `headless.mdx`, `customize.mdx`,
   and the IAB, offline startup, identity and verification pages), built from
-  `docs/shared/mobile/`.
+  `packages/sdk/docs/shared/mobile/`.
 - The `@inth/react-native` package, which bundles the same pages as Markdown
   under `docs/frameworks/android/`.
 
-Once the mobile SDKs are public, the pages move to
-`https://c15t.com/docs/frameworks/android`.
+Once the mobile SDKs are public, the pages are at
+`https://inth.com/docs/frameworks/android`.
 
 ## Rules the integration keeps
 
@@ -36,6 +35,9 @@ Once the mobile SDKs are public, the pages move to
   `gateDecision` subscription so a withdrawal stops it. `PENDING` is not a
   refusal: keep listening. Disable the vendor's own auto-initialization first.
 - Keep a Privacy settings action reachable after the first prompt closes.
+- Under a US state opt-out policy, also show `PrivacyChoicesLink` from
+  `inth-consent-ui`, with `InthConsent` on screen to draw its confirmation. Opting
+  back in takes two steps; call `ConsentDraft.optIn()` only after the person confirms.
 - `CommitResult.ok` means the choice is stored on the device and queued for
   delivery. It does not mean the backend has it. Under `dryRun` the choice is
   stored and nothing is queued, so `queued` is false.

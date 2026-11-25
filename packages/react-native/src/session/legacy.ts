@@ -4,18 +4,18 @@
  * commands, and the session's answer mapped back onto `CommitResult`.
  */
 
-import { isProduction } from '../native/client';
+import { isProduction } from '../native/create-consent-client';
 import type {
 	CommitFailureReason,
 	CommitResult,
 	PressFailureReason,
 	PressResult,
-} from '../protocol/commit';
-import type { EnvelopeControl } from '../protocol/snapshot';
+} from '../protocol/commit-payload.model';
+import type { EnvelopeControl } from '../protocol/consent-snapshot.model';
 import type {
 	AllConsentNames,
 	OptionalConsentCategory,
-} from '../protocol/vocabulary';
+} from '../protocol/consent-vocabulary.model';
 import type { ConsentSession } from './types';
 
 const FAILURES: Readonly<Record<PressFailureReason, CommitFailureReason>> = {
