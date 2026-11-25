@@ -222,7 +222,6 @@ public extension ConsentEnvelopeScreen {
         public let objections: [Row]
         /// In row order: acknowledge, or reject beside accept; then the settings link.
         public let actions: [Control]
-        public let close: Control?
         /// First-layer links: the links group and right links, with the signal status line.
         public let links: [Control]
     }
@@ -247,7 +246,6 @@ public extension ConsentEnvelopeScreen {
         return FirstLayer(
             objections: first.filter { $0.kind == "objection-switch" }.map { row($0, in: layer) },
             actions: order.compactMap(primary),
-            close: primary("close"),
             links: first.filter { $0.group == "links" || $0.kind == "right-link" })
     }
 
@@ -415,7 +413,8 @@ public final class ConsentEnvelopeSession: ObservableObject {
         intent(.save) { [weak self] ok in if ok { self?.settings = false } }
     }
 
-    /// Close the first layer, recorded by the session.
+    /// A Close the host app wires: the session records the first layer closed, refusing only what
+    /// is unanswered where the pack says Close refuses. The stock screens show none.
     public func dismiss() { intent(.dismiss(.close)) }
 
     /// A Continue the host app wires: the session records it as a dismissal, refusing only what

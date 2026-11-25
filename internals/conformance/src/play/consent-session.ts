@@ -23,12 +23,18 @@ const expectChoicesOpen = async function expectChoicesOpen(): Promise<void> {
 /**
  * Customize opens the session's settings inside the banner (§4.2): the
  * envelope's rows as the Privacy Choices category group, the settings
- * footer with Save, and no dialog.
+ * footer with Save, and no dialog. The first layer it opens from draws no
+ * Close: the envelope offers one, but the stock banner ends with a choice.
  */
 export const sessionCustomizeOpen: PlayFunction = async () => {
 	const body = within(document.body);
 	const customize = await body.findByTestId('consent-banner-customize-button');
 	await waitFor(() => expect(customize).toBeVisible());
+	expect(
+		document.querySelector(
+			'[data-testid="consent-banner-root"] [data-inth-control="close"]'
+		)
+	).toBeNull();
 	await userEvent.click(customize);
 	// The settings footer replaces the first layer's, Customize with it.
 	await expectChoicesOpen();

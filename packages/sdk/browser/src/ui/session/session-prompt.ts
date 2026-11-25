@@ -31,7 +31,6 @@ import {
 	carrying,
 	categoryRows,
 	langOf,
-	linkButton,
 	linksBox,
 	rightEntry,
 	switchButton,
@@ -67,7 +66,10 @@ const BANNER_BUTTON: Record<SurfaceAction, string> = {
 	save: 'consent-banner-save-button',
 };
 
-/** The first-layer rights, objection switches and Close (§4.2). */
+/**
+ * The first-layer rights and objection switches (§4.2). The stock first
+ * layer never shows Close: it ends with its decision or acknowledgement.
+ */
 const bannerLinks = function bannerLinks(
 	params: SessionBannerParams
 ): HTMLElement | null {
@@ -118,15 +120,6 @@ const bannerLinks = function bannerLinks(
 				})
 			)
 		),
-		shown.close
-			? linkButton(env, {
-					className: surfaceStyles.rightLink,
-					control: shown.close,
-					onClick: () => env.now().banner?.actions.close(),
-					testId: 'consent-banner-right-link-close',
-					text: text.label(shown.close),
-				})
-			: null,
 	]);
 };
 

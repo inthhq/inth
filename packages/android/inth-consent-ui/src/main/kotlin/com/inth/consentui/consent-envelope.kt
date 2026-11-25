@@ -110,7 +110,6 @@ class ConsentEnvelopeScreen private constructor(
         val objections: List<Row>,
         /** In row order: acknowledge, or reject beside accept; then the settings link. */
         val actions: List<Control>,
-        val close: Control?,
         /** First-layer links: the links group and right links, with the signal status line. */
         val links: List<Control>,
     )
@@ -136,7 +135,6 @@ class ConsentEnvelopeScreen private constructor(
         return FirstLayer(
             objections = first.filter { it.kind == "objection-switch" }.map { row(it, layer) },
             actions = order.mapNotNull(::primary),
-            close = primary("close"),
             links = first.filter { it.group == "links" || it.kind == "right-link" },
         )
     }
@@ -443,7 +441,10 @@ class ConsentEnvelopeSession(
     /** Save the staged switches. Settings close once the session recorded them. */
     fun save() = intent(ConsentEnvelopeIntent.Save) { ok -> if (ok) closeLocally() }
 
-    /** Close the first layer, recorded by the session. */
+    /**
+     * A Close the host app wires: the session records the first layer closed, refusing only what
+     * is unanswered where the pack says Close refuses. The stock screens show none.
+     */
     fun dismiss() = intent(ConsentEnvelopeIntent.Dismiss(ConsentEnvelopeDismissal.CLOSE))
 
     /**

@@ -538,8 +538,10 @@ const SessionLink = ({
  * The contract-2 first layer: the envelope's first-layer controls in the
  * rows the banner already draws. A notice gets acknowledge and the settings
  * link; a choice gets reject (when the first layer must offer it) beside
- * accept, and the settings link below. Close, when the envelope offers it,
- * records the dismissal. First-layer objection switches, right links, the
+ * accept, and the settings link below. The envelope's Close control never
+ * shows here: the layer ends with its decision or acknowledgement, and a
+ * host that wants Close calls `session.dismiss('close')`. First-layer
+ * objection switches, right links, the
  * notice-at-collection link and the signal status follow; each objection
  * switch and notice-bearing link counts as delivered once it is half on
  * screen itself. A locked control the wording has no text for renders
@@ -652,18 +654,11 @@ const ConsentBannerSessionActions = ({
 				testID={testID}
 			/>
 		);
-	const dismiss = async (): Promise<void> => {
-		if (await record(() => session.dismiss('close', { source: 'banner' }))) {
-			closed();
-		}
-	};
-
 	const ofKind = (kind: EnvelopeControl['kind']) =>
 		first.find(
 			(control) => control.kind === kind && control.group === 'primary'
 		);
 	const settings = ofKind('settings-link');
-	const close = ofKind('close');
 
 	return (
 		<>
@@ -727,18 +722,6 @@ const ConsentBannerSessionActions = ({
 						/>
 					)}
 				</>
-			)}
-			{close === undefined ? null : (
-				<ConsentButton
-					disabled={busy}
-					kind="link"
-					label={controlLabel(text, close)}
-					onPress={() => {
-						void dismiss();
-					}}
-					parts={parts}
-					testID="inth.first-layer.close"
-				/>
 			)}
 			<View testID="inth.first-layer.links">
 				{links.map((control) => (

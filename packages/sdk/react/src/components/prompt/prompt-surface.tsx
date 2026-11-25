@@ -108,6 +108,20 @@ const panelModule = createDeferredModule(() =>
 	)
 );
 const LazyPanel = panelModule.component((module) => module.PromptOptionsPanel);
+/**
+ * A contract-2 session's options: the envelope's rows with the same
+ * stylesheets, loaded the same way.
+ */
+const sessionPanelModule = createDeferredModule(() =>
+	importChunk(
+		() => import('./prompt-session-panel'),
+		(module) =>
+			typeof module.PromptSessionPanel === 'function' ? module : undefined
+	)
+);
+const LazySessionPanel = sessionPanelModule.component(
+	(module) => module.PromptSessionPanel
+);
 
 /** Exits are 160ms; the controllers add their own slack. */
 const EXIT_MS = 160;
@@ -285,6 +299,8 @@ const SurfaceContent = ({
 	// Contract 2: the envelope controller decides what shows (impl/sdk.md §4.2).
 	const envelope = useSessionSurface();
 	const shownBanner = envelope?.banner ?? null;
+	// The options chunk this prompt shows: the envelope's rows under contract 2.
+	const optionsModule = envelope ? sessionPanelModule : panelModule;
 	const receiptData = useOptOutReceiptData();
 	const dismissNotice = useDismissNotice();
 	const draft = useConsentDraftStore();
@@ -517,9 +533,9 @@ const SurfaceContent = ({
 			return;
 		}
 		return registerDialogChunkWarmer(() => {
-			void panelModule.preload();
+			void optionsModule.preload();
 		});
-	}, [phase, allInOne]);
+	}, [phase, allInOne, optionsModule]);
 
 	// The first control of the options takes focus once they render.
 	useEffect(() => {
@@ -598,7 +614,7 @@ const SurfaceContent = ({
 		void dismissNotice(actionAt === undefined ? undefined : { actionAt });
 	};
 	const expand = () => {
-		void panelModule.preload();
+		void optionsModule.preload();
 		setPanelWanted(true);
 		pendingPanelFocus.current = true;
 		session.expand();
@@ -607,7 +623,7 @@ const SurfaceContent = ({
 		);
 	};
 	const warm = () => {
-		void panelModule.preload();
+		void optionsModule.preload();
 		warmDialogChunk();
 	};
 	// A tap on the server-rendered prompt before it hydrated, which the
@@ -967,14 +983,16 @@ const SurfaceContent = ({
 	let panel: ReactNode = null;
 	if (envelope && wantPanel) {
 		panel = (
-			<envelope.parts.CategoryRows
-				surface="consent-banner"
-				idPrefix={`inth-pc-${id}`}
-				source="banner"
-				noStyle={noStyle}
-				stale
-				onReady={onPanelReady}
-			/>
+			<LazySessionPanel noStyle={noStyle}>
+				<envelope.parts.CategoryRows
+					surface="consent-banner"
+					idPrefix={`inth-pc-${id}`}
+					source="banner"
+					noStyle={noStyle}
+					stale
+					onReady={onPanelReady}
+				/>
+			</LazySessionPanel>
 		);
 	} else if (wantPanel) {
 		panel = (

@@ -1072,7 +1072,7 @@
 	{/each}
 {/snippet}
 
-<!-- Contract 2: the banner's first-layer rights, objections and close. -->
+<!-- Contract 2: the banner's first-layer rights and objections. -->
 {#snippet sessionLinks()}
 	{#if envelopeSurface}
 		<envelopeSurface.parts.Links

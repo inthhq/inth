@@ -2,7 +2,8 @@
 	@component
 	The envelope's links on a surface (impl/sdk.md §4.2), in the Privacy
 	Choices surfaces' right-link look. The banner shows its first-layer
-	rights, objection switches and close; settings list each right with its
+	rights and objection switches (never Close: the stock first layer ends
+	with its decision or acknowledgement); settings list each right with its
 	status and a separate "allow again", whose two-step confirmation the
 	required-links region shows. The links required on every page are the
 	provider's own region.
@@ -71,7 +72,6 @@
 			: state.rightEntries
 	);
 	const objections = $derived(shown?.objections ?? []);
-	const close = $derived(shown?.close);
 	const rightLinkPart = $derived(
 		part(
 			'consentBannerRightLink',
@@ -188,7 +188,7 @@
 		{noStyle}
 	/>
 {/if}
-{#if rights.length + objections.length > 0 || close || (layer === 'settings' && state.confirm)}
+{#if rights.length + objections.length > 0 || (layer === 'settings' && state.confirm)}
 	<div data-testid={`consent-${layer === 'first' ? 'banner' : 'dialog'}-links`}>
 		{#each rights as { control: c, right, exercised } (`${c.id}:${right ?? ''}`)}
 			<span
@@ -232,9 +232,6 @@
 					surface.actions('banner').press(c.id, { value: c.value !== true })}
 			></button>
 		{/each}
-		{#if close}
-			{@render rightLink(close.id, undefined)}
-		{/if}
 		<!-- The two-step lift's confirmation, in the opt-in confirmation's look:
 		     Confirm sends step 2 under step 1's request before core's deadline. -->
 		{#if layer === 'settings' && state.confirm && confirmDeadline}

@@ -671,15 +671,18 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		if (open) {
 			panelWanted = true;
 		}
+		// The rows' sheets load once the rows are wanted (Customize, or a side
+		// Drawer from the start), as contract 1's options panel loads them.
 		const panelStyled =
 			!injectStyles ||
-			ensureSheets(
-				'panel',
-				() =>
-					document.querySelector('style[data-inth-styles="inth-dialog"]') !==
-					null,
-				loadPanelSheets
-			);
+			(panelWanted &&
+				ensureSheets(
+					'panel',
+					() =>
+						document.querySelector('style[data-inth-styles="inth-dialog"]') !==
+						null,
+					loadPanelSheets
+				));
 		if (injectStyles && model.session.switches.length > 0) {
 			ensureSheets(
 				'switch',

@@ -1792,7 +1792,6 @@ private fun openPolicy(context: android.content.Context, url: String?) {
                     else ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy, settings = true) { session.press(action, ConsentEnvelopeSource.BANNER) }
                 }
             }
-            layer.close?.let { close -> EnvelopeLinkButton(screen.label(close), "inth.first-layer.close", null, !session.busy) { session.dismiss() } }
             Column(Modifier.testTag("inth.first-layer.links")) {
                 layer.links.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.BANNER, ConsentEnvelopeSurface.FIRST_LAYER, showsStatus = true) }
             }
@@ -1858,7 +1857,6 @@ private fun openPolicy(context: android.content.Context, url: String?) {
     actions.filter { it.kind == "settings-link" }.forEach { action ->
         ConsentButton(screen.label(action), "inth.first-layer.customize", !session.busy, ButtonVariant.ACCENT) { session.openSettings() }
     }
-    screen.firstLayer?.close?.let { close -> EnvelopeLinkButton(screen.label(close), "inth.first-layer.close", null, !session.busy) { session.dismiss() } }
     if (theme.showsBranding) Branding(p.copy.securedBy)
 }
 

@@ -271,11 +271,13 @@ export interface SurfaceBanner {
 	readonly body: SurfaceLabel | null;
 	/**
 	 * First-layer objection switches and right links, from the current
-	 * envelope: an objection or an exercised right shows at once.
+	 * envelope: an objection or an exercised right shows at once. The
+	 * envelope's `close` control is not part of the stock first layer: a
+	 * notice ends with its acknowledgement and a choice with its decision
+	 * buttons. A host that draws Close itself calls `actions.close()`.
 	 */
 	readonly objections: readonly SurfaceControl[];
 	readonly rights: readonly SurfaceControl[];
-	readonly close: SurfaceControl | undefined;
 	readonly carriers: Partial<Record<CarrierId, SurfaceCarrier>>;
 }
 
@@ -687,7 +689,6 @@ export const createSurfaceController = function createSurfaceController(
 				text,
 				(id) => id === 'firstLayer' || id.startsWith('objection:')
 			),
-			close: links.close,
 			footer: surfaceActions(env, 'first'),
 			objections: links.objections.filter((c) => c.layer === 'first'),
 			rights: links.rights.filter(

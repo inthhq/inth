@@ -13,8 +13,6 @@ import { resolvePreferencesRowCopy } from '@inth/sdk/surface-state';
 import type { PrivacyChoicesPromptVariant } from '@inth/sdk/surface-state';
 import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
-import * as dialog from '@inth/sdk/ui/styles/sheets/dialog';
-import * as expand from '@inth/sdk/ui/styles/sheets/expand';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 
@@ -30,13 +28,7 @@ import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import { inertProps } from '~/utils/inert-props';
 
 import { SurfaceStyles } from '../shared/surface-styles';
-import type { SurfaceStyleSheet } from '../shared/surface-styles';
-
-/**
- * The options' rules: the in-place panel, then the dialog's rows over it,
- * which carry their own switch and category rows.
- */
-export const PANEL_SHEETS: readonly SurfaceStyleSheet[] = [expand, dialog];
+import { PANEL_SHEETS } from './panel-sheets';
 
 /** Props for {@link PromptOptionsPanel}. */
 export interface PromptOptionsPanelProps {

@@ -394,8 +394,9 @@ const staleNote = (
 
 /**
  * The envelope's links on a surface (impl/sdk.md §4.2), in the right-link
- * markup. The banner shows its first-layer rights, objection switches and
- * close in its footer; settings list each right with its status, a
+ * markup. The banner shows its first-layer rights and objection switches
+ * in its footer (never Close: the stock first layer ends with its decision
+ * or acknowledgement); settings list each right with its status, a
  * separate "allow again" and the two-step confirmation as the dialog's
  * rights section, first. The links required on every page are the
  * provider's own region.
@@ -409,9 +410,8 @@ export const sessionLinks = function sessionLinks(
 	const rights = rightsOf(surface, layer);
 	const shown = first ? surface.banner : null;
 	const objections = shown?.objections ?? [];
-	const close = shown?.close;
 	const stale = first ? null : staleNote(surface, context.classes);
-	if (rights.length + objections.length === 0 && !(close || surface.confirm)) {
+	if (rights.length + objections.length === 0 && !surface.confirm) {
 		return stale;
 	}
 	const box = h(
@@ -422,7 +422,6 @@ export const sessionLinks = function sessionLinks(
 		[
 			...rights.map((entry) => rightEntry(context, entry, layer)),
 			...objections.map((c) => objectionSwitch(context, c)),
-			close ? rightLink(context, close.id, layer) : null,
 			first ? null : liftConfirmation(surface, context.classes),
 		]
 	);

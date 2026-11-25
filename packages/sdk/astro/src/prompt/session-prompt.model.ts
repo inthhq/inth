@@ -57,13 +57,13 @@ import { PART_SLOTS } from './prompt.model';
 
 /**
  * An envelope link: in the banner's links box a first-layer right link
- * (with its status once exercised) or Close; in the required links the
+ * (with its status once exercised); in the required links the
  * settings link, persistent right links, the notice at collection and the
  * signal status line (impl/sdk.md §4.2).
  */
 export interface PromptSessionLink {
 	control: string;
-	kind: 'right' | 'notice' | 'status' | 'close' | 'settings';
+	kind: 'right' | 'notice' | 'status' | 'settings';
 	label: string;
 	/** The label's language, when it is not the banner's (§5.4). */
 	lang?: string;
@@ -131,10 +131,13 @@ export interface PromptSession {
 	staleNote: string | undefined;
 	/** The policy's rights, on each right link as `data-inth-rights`. */
 	rights: string;
-	/** The banner's own right links and switches, then Close, in its links box. */
+	/**
+	 * The banner's own right links and switches, in its links box. The stock
+	 * first layer never shows Close: it ends with its decision or
+	 * acknowledgement.
+	 */
 	links: PromptSessionLink[];
 	switches: PromptSessionSwitch[];
-	close: PromptSessionLink | undefined;
 	/** The links the envelope requires on every page, whatever chrome shows. */
 	required: PromptSessionLink[];
 	/** The required links' accessible name, distinct from the settings link's. */
@@ -262,16 +265,15 @@ const rightLink = (state: SurfaceState, right: SurfaceControl) =>
 			(right.exercised?.length ?? 0) > 0 ? state.exercisedText : undefined,
 	});
 
-/** The open banner's first-layer right links, objection switches and Close (§4.2). */
+/** The open banner's first-layer right links and objection switches (§4.2). */
 const bannerParts = function bannerParts(
 	state: SurfaceState
-): Pick<PromptSession, 'close' | 'links' | 'switches'> {
+): Pick<PromptSession, 'links' | 'switches'> {
 	const shown = state.banner;
 	if (!shown) {
-		return { close: undefined, links: [], switches: [] };
+		return { links: [], switches: [] };
 	}
 	return {
-		close: shown.close ? linkOf(state, shown.close, 'close') : undefined,
 		links: shown.rights.map((right) => rightLink(state, right)),
 		// The objections' values are the current envelope's.
 		switches: shown.objections.map((c) => {

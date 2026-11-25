@@ -303,14 +303,14 @@ const bannerLink = function bannerLink(
 
 /**
  * The open banner's first-layer right links (with their status once
- * exercised), objection switches and Close, in its links box
+ * exercised) and objection switches, in its links box
  * (`consent-banner-links`), or nothing.
  */
 const sessionLinksBox = function sessionLinksBox(
 	model: PromptView,
 	session: PromptSession
 ): VElement | null {
-	if (session.links.length + session.switches.length === 0 && !session.close) {
+	if (session.links.length + session.switches.length === 0) {
 		return null;
 	}
 	const { objection } = session.classes;
@@ -359,8 +359,7 @@ const sessionLinksBox = function sessionLinksBox(
 					})
 				)
 			)
-		),
-		session.close ? bannerLink(model, session, session.close) : null
+		)
 	);
 };
 

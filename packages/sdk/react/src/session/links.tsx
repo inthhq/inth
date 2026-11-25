@@ -232,8 +232,9 @@ const LiftConfirmation = ({
 
 /**
  * The envelope's links on a surface (impl/sdk.md §4.2), composed from the
- * right-link part. The banner shows its first-layer rights, objection
- * switches and close; settings list each right with its status, a separate
+ * right-link part. The banner shows its first-layer rights and objection
+ * switches (never Close: the stock first layer ends with its decision or
+ * acknowledgement); settings list each right with its status, a separate
  * "allow again" and the two-step confirmation. The links required on every
  * page are `ConsentSessionProvider`'s own region.
  */
@@ -256,7 +257,6 @@ const SessionLinks = createForwardRef<
 				}))
 			: session.rightEntries;
 	const objections = shown?.objections ?? [];
-	const close = shown?.close;
 	const settings = layer === 'settings';
 	const stale =
 		settings && session.staleNote ? (
@@ -267,7 +267,7 @@ const SessionLinks = createForwardRef<
 				{session.staleNote}
 			</output>
 		) : null;
-	if (rights.length + objections.length === 0 && !(close || session.confirm)) {
+	if (rights.length + objections.length === 0 && !session.confirm) {
 		return stale;
 	}
 	return (
@@ -314,12 +314,6 @@ const SessionLinks = createForwardRef<
 						control={c}
 					/>
 				))}
-				{close ? (
-					<SessionRightLink
-						control={close.id}
-						layer={layer}
-					/>
-				) : null}
 				{settings ? (
 					<LiftConfirmation
 						session={session}

@@ -14,19 +14,22 @@
  * | `signal-status` | required links | `output` | `consent-control-signal-status` | `data-inth-control` |
  * | `right-link` | banner or settings links | `span` > `button` [+ `output`] [+ lift `button`] | `consent-banner-right-link-<id>`, `consent-control-status-<id>`, `consent-control-lift-<right>` | `data-inth-control` |
  * | `objection-switch` (first layer) | banner links | `button[role=switch]` | `consent-banner-objection-<id>` | `aria-checked`, `aria-label`, `data-inth-carrier="objection:<id>"` |
- * | `close` | banner links, last | `button` with its text | `consent-banner-right-link-close` | `data-inth-control` |
  * | switch rows | settings | `div` > … `button[role=switch]` [+ `div` nested] | `consent-widget-accordion-item-<id>`, `consent-widget-switch-<id>`, `consent-widget-nested-<id>` | `aria-checked`, `aria-label`, `data-inth-control` |
  * | two-step lift | settings links, last | `output[role=alert]` > `time`, `button`×2 | `consent-widget-confirm-lift`, `-yes`, `-cancel` | `data-deadline` |
+ *
+ * The envelope's `close` control has no stock rendering: a notice ends
+ * with its acknowledgement and a choice with its decision buttons, so no
+ * stock surface carries `data-inth-control="close"`. A host that wants
+ * Close draws it with the headless parts, outside the stock surfaces.
  *
  * Order: the required links region lists the settings link, the rights, the
  * notice at collection, then the signal line. A surface's links group
  * (`consent-banner-links`, `consent-dialog-links`) lists rights, objection
- * switches, close, then the lift confirmation.
+ * switches, then the lift confirmation.
  */
 
 export const SESSION_DOM = {
 	bannerLinks: 'consent-banner-links',
-	close: 'consent-banner-right-link-close',
 	confirmLift: 'consent-widget-confirm-lift',
 	confirmLiftCancel: 'consent-widget-confirm-lift-cancel',
 	confirmLiftYes: 'consent-widget-confirm-lift-yes',
@@ -100,10 +103,12 @@ export const sessionDomViolations = function sessionDomViolations(
 			out.push(`${SESSION_DOM.confirmLift}: not in ${SESSION_DOM.dialogLinks}`);
 		}
 	}
-	for (const el of all(`[data-testid="${SESSION_DOM.close}"]`)) {
-		if (el.tagName !== 'BUTTON' || (el.textContent ?? '').trim() === '') {
-			out.push(`${SESSION_DOM.close}: not a button with its text`);
-		}
+	for (const el of all(
+		'[data-testid="consent-banner-root"] [data-inth-control="close"],[data-testid="consent-banner-right-link-close"]'
+	)) {
+		out.push(
+			`${testIdOf(el) || 'close'}: the stock first layer draws no Close`
+		);
 	}
 	for (const nav of all(`[data-testid="${SESSION_DOM.persistentLinks}"]`)) {
 		if (nav.tagName !== 'NAV' || !nav.getAttribute('aria-label')) {
@@ -159,10 +164,7 @@ export const sessionDomViolations = function sessionDomViolations(
 			if (startsWith(child, 'consent-banner-objection-')) {
 				return 1;
 			}
-			if (testIdOf(child) === SESSION_DOM.close) {
-				return 2;
-			}
-			return testIdOf(child) === SESSION_DOM.confirmLift ? 3 : -1;
+			return testIdOf(child) === SESSION_DOM.confirmLift ? 2 : -1;
 		};
 		const ranks = [...box.children].map(rank);
 		if (

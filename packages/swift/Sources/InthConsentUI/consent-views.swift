@@ -316,10 +316,6 @@ private struct NoticeCard: View {
                     .modifier(EnvelopeVisibility(session: session, surface: .firstLayer))
                 ForEach(layer.objections) { parts.row($0, surface: .firstLayer) }
                 EqualDecisionLayout { ForEach(layer.actions) { parts.action($0, settings: true) } }
-                if let close = layer.close {
-                    Button(screen.label(close)) { session.dismiss() }.buttonStyle(TextLinkStyle(style: .footnote))
-                        .accessibilityIdentifier("inth.first-layer.close")
-                }
                 VStack(alignment: .leading, spacing: 0) { ForEach(layer.links) { parts.link($0, source: .banner, surface: .firstLayer, showsStatus: true) } }
                     .accessibilityIdentifier("inth.first-layer.links")
                 let stacked = typeSize.isAccessibilitySize
@@ -1119,10 +1115,6 @@ private struct FirstLayer: View {
             parts.failure
             EqualDecisionLayout { ForEach(actions.filter { $0.kind != "settings-link" }) { parts.action($0, settings: false) } }
             ForEach(actions.filter { $0.kind == "settings-link" }) { parts.action($0, settings: false, link: .accent) }
-            if let close = layer?.close {
-                Button(session.screen.label(close)) { session.dismiss() }.buttonStyle(TextLinkStyle())
-                    .accessibilityIdentifier("inth.first-layer.close")
-            }
             if theme.showsBranding { Branding() }
         }
         .padding(.horizontal, chrome.card ? theme.spacing.md : theme.spacing.lg)

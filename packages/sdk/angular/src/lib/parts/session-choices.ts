@@ -2,7 +2,7 @@
  * The contract-2 parts the stock Privacy Choices surfaces render from a
  * session's envelope (impl/sdk.md §4.2), as React's `sessionParts` does:
  * the links on a surface (right links, first-layer objection switches,
- * Close, each right's status and "Allow again", the two-step lift's
+ * each right's status and "Allow again", the two-step lift's
  * confirmation) and the envelope's switch rows in the category markup.
  *
  * @packageDocumentation
@@ -48,7 +48,6 @@ interface RightEntry {
 /** What {@link SessionLinks} renders for one layer. @internal */
 export interface SessionLinksView {
 	readonly cancelText: string;
-	readonly close: SurfaceControl | undefined;
 	readonly confirm: { readonly at: string; readonly time: string } | null;
 	readonly confirmText: string;
 	readonly confirmYesText: string;
@@ -81,18 +80,13 @@ export const sessionLinksView = function sessionLinksView(
 			}))
 		: state.rightEntries;
 	const objections = shown?.objections ?? [];
-	const close = shown?.close;
 	const { confirm } = state;
-	if (
-		rights.length + objections.length === 0 &&
-		!(close || (!first && confirm))
-	) {
+	if (rights.length + objections.length === 0 && (first || !confirm)) {
 		return null;
 	}
 	const deadline = confirm ? new Date(confirm.deadline) : null;
 	return {
 		cancelText: state.cancelText,
-		close,
 		confirm: deadline && {
 			at: deadline.toISOString(),
 			time: deadline.toLocaleTimeString(state.text.language, {
@@ -111,7 +105,8 @@ export const sessionLinksView = function sessionLinksView(
 
 /**
  * The envelope's links on a surface: the banner (`first`) shows its
- * first-layer rights, objection switches and Close; settings list each
+ * first-layer rights and objection switches (never Close: the stock first
+ * layer ends with its decision or acknowledgement); settings list each
  * right with its status, a separate "Allow again" and the two-step
  * confirmation. The surface renders it only for a layer
  * {@link sessionLinksView} returns a view for.
@@ -178,20 +173,6 @@ export const sessionLinksView = function sessionLinksView(
 				[inthSessionBind]="objection.id"
 				[inthSessionCarrier]="objectionCarrier(objection.id)"
 				(checkedChange)="pressObjection(objection.id, $event)"
-			></button>
-		}
-		@if (links.close; as close) {
-			<button
-				type="button"
-				[attr.class]="rightLink().className"
-				[attr.style]="rightLink().style"
-				data-action="right"
-				[attr.data-inth-control]="close.id"
-				[attr.data-inth-rights]="rights()"
-				data-testid="consent-banner-right-link-close"
-				[inthSessionBind]="close.id"
-				[inthSessionLabel]="close"
-				(click)="session?.close()"
 			></button>
 		}
 		@if (layer() === 'settings') {

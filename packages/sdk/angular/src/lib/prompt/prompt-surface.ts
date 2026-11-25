@@ -496,26 +496,32 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 			>
 				@if (session) {
 					<!-- Contract 2: the envelope's rows, in place (§4.2), once the
-					     choices are wanted, as under contract 1. -->
-					@if (wantPanel()) {
-						@if (sessionRowsShown()) {
-							<div
-								inth-session-rows
-								[surface]="'consent-banner'"
-								[idPrefix]="idPrefix"
-								[source]="'banner'"
-								[stale]="true"
-							></div>
-						} @else {
-							<!-- Angular 20 has no alias on @else if, so nest the @if. -->
-							@if (sessionStale(); as stale) {
-								<output
-									[attr.class]="cx(dialogStyles.note)"
-									data-testid="consent-banner-stale"
-									>{{ stale }}</output
-								>
+					     choices are wanted, with the options' stylesheets, loaded
+					     the same way as under contract 1. -->
+					@defer (when wantPanel(); prefetch when warmPanel()) {
+						<ng-container
+							inthPromptOptions
+							(ready)="panelReady.set(true)"
+						>
+							@if (sessionRowsShown()) {
+								<div
+									inth-session-rows
+									[surface]="'consent-banner'"
+									[idPrefix]="idPrefix"
+									[source]="'banner'"
+									[stale]="true"
+								></div>
+							} @else {
+								<!-- Angular 20 has no alias on @else if, so nest the @if. -->
+								@if (sessionStale(); as stale) {
+									<output
+										[attr.class]="cx(dialogStyles.note)"
+										data-testid="consent-banner-stale"
+										>{{ stale }}</output
+									>
+								}
 							}
-						}
+						</ng-container>
 					}
 				} @else {
 					@defer (when wantPanel(); prefetch when warmPanel()) {
@@ -1637,9 +1643,6 @@ export class PromptSurface {
 
 	/** @internal */
 	protected expand(): void {
-		if (this.session) {
-			this.panelReady.set(true);
-		}
 		this.warmPanel.set(true);
 		this.#panelWanted.set(true);
 		this.#pendingPanelFocus = true;
