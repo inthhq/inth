@@ -70,6 +70,7 @@ import {
 	V2_SEMANTICS,
 } from '@inth/sdk-schema/v2';
 
+import { warnInDevelopment } from '../libs/is-production';
 import { STORAGE_KEY_V2 } from '../libs/storage-keys';
 import type { StoredConsentEnvelope } from '../modules/persistence/record-codec';
 import {
@@ -1228,6 +1229,25 @@ const recordFits = function recordFits(
 };
 
 /**
+ * One origin holds one property (§3.8): the record and the receipts stored
+ * beside it are keyed by origin and subject only, so a second property on
+ * the origin replaces the first one's record and lists its receipts.
+ */
+const warnOtherProperty = function warnOtherProperty(
+	core: Core,
+	found: StoredStateV4
+): void {
+	const property = core.options.property ?? null;
+	if (found.property === undefined || found.property === property) {
+		return;
+	}
+	diagnostic(core, 'property-mismatch', { property, stored: found.property });
+	warnInDevelopment(
+		`[inth] This origin's consent record belongs to property ${JSON.stringify(found.property)}, not ${JSON.stringify(property)}. Use one property per origin: this session replaces that record, and receipts stored for the same subject are shared.`
+	);
+};
+
+/**
  * Loads record v4; a record of another subject or property never seeds
  * this mirror, nor one from before the last clear (§3.7 rule 7). Returns
  * true when storage holds such a stale record.
@@ -1235,6 +1255,9 @@ const recordFits = function recordFits(
 const restoreRecord = function restoreRecord(core: Core): boolean {
 	const subjectId = knownSubjectId(core.options);
 	const found = readRecord(core);
+	if (found !== null) {
+		warnOtherProperty(core, found);
+	}
 	const stale = found !== null && (found.clearGen ?? 0) < core.clearGen;
 	const stored =
 		found !== null &&
