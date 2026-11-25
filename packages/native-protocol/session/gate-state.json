@@ -4093,8 +4093,8 @@
 				"contract": 2,
 				"delivered": {
 					"notices": {
-						"notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64": "2026-06-01T00:00:00.000Z",
-						"notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0": "2026-06-01T00:00:00.000Z"
+						"notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64": "2026-06-01T00:00:02.000Z",
+						"notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0": "2026-06-01T00:00:02.000Z"
 					},
 					"objectionRoutes": [
 						"chat"
@@ -4577,11 +4577,11 @@
 					"decisions": {},
 					"deliveries": {
 						"notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64": {
-							"at": "2026-06-01T00:00:00.000Z",
+							"at": "2026-06-01T00:00:02.000Z",
 							"version": "notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64"
 						},
 						"notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0": {
-							"at": "2026-06-01T00:00:00.000Z",
+							"at": "2026-06-01T00:00:02.000Z",
 							"version": "notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
 						}
 					},
