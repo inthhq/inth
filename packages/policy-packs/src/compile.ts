@@ -1685,7 +1685,16 @@ export const compileOperations = function compileOperations(
 			code?.helpers?.[service.id]?.version
 		)
 	);
-	return sortBy(out, (o) => o.key);
+	// Identical declarations are one operation (different ones are a `service-conflict`).
+	const seen = new Set<string>();
+	const unique = out.filter((o) => {
+		if (seen.has(o.key)) {
+			return false;
+		}
+		seen.add(o.key);
+		return true;
+	});
+	return sortBy(unique, (o) => o.key);
 };
 
 const declaredSource = function declaredSource(
