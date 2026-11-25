@@ -42,6 +42,8 @@ import {
 	isRunnableNow,
 	startPlainScripts,
 } from '@inth/sdk-core/surface-actions/plain-scripts';
+import { hasIn, registerContractOneHas } from '@inth/sdk-core/surface-state';
+import type { LegacyCondition } from '@inth/sdk-core/surface-state';
 import { prefersReducedMotion } from '@inth/sdk-ui/utils/reduced-motion';
 
 import { mergeClientOptions, readPageOptions } from '../auto-init';
@@ -977,6 +979,14 @@ export const runInitScript = function runInitScript(
 		return snapshot;
 	};
 
+	// Until the engine registers its evaluator, `has()` reads the init
+	// script's snapshot with the one it starts plain scripts by.
+	registerContractOneHas(
+		(current, wanted) =>
+			(wanted as { service?: string }).service === undefined &&
+			isRunnableNow({ category: wanted as LegacyCondition }, current)
+	);
+
 	const standIn = {
 		[BOOT_KEY]: boot,
 		acceptAll: () => tap('all'),
@@ -1041,10 +1051,7 @@ export const runInitScript = function runInitScript(
 			if (api) {
 				return api.has(condition);
 			}
-			// A service gate needs the engine's policy.
-			return typeof condition === 'object' && 'service' in condition
-				? false
-				: isRunnableNow({ category: condition }, readSnapshot());
+			return hasIn(readSnapshot(), condition);
 		},
 		hasConsented: () => (api ? api.hasConsented() : hasDecided(readSnapshot())),
 		hosted: hostedMarker,

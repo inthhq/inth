@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { evaluateConsent } from '@inth/sdk/engine';
+import { hasIn } from '@inth/sdk/engine';
 import type { AllConsentNames } from '@inth/sdk/engine';
 import gateStyles from '@inth/sdk/ui/styles/components/consent-gate';
 
@@ -23,11 +23,7 @@ const activeUI = useConsentActiveUI();
 const translations = useSurfaceTranslations();
 const config = useConsentConfig();
 const allowed = computed(() =>
-	evaluateConsent(
-		{ category: props.category },
-		snapshot.value,
-		snapshot.value.evaluatedAt
-	)
+	hasIn(snapshot.value, props.category, snapshot.value.evaluatedAt)
 );
 
 // The preferences the button opens list this category, as React's gate

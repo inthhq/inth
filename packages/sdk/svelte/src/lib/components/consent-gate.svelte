@@ -28,9 +28,7 @@
 	const theme = getThemeContext();
 
 	const noStyle = $derived(localNoStyle ?? theme.noStyle ?? false);
-	const hasConsent = $derived(
-		consent.state.effectivePermissions[category] ?? false
-	);
+	const hasConsent = $derived(consent.state.has(category));
 	// Under a strict policy that leaves the category out, no choice can
 	// allow the content, so the placeholder says so and offers no button.
 	const policyBlocked = $derived.by(() => {

@@ -17,15 +17,13 @@ const useConsent = function useConsent() {
 
 const useHasConsent = function useHasConsent() {
 	const context = useConsentKernelContext();
-	const permissions = computed(
-		() => context.snapshot.value.effectivePermissions
-	);
 	// Same list, same array: subscribers re-render only when a category
 	// actually changes, not on every kernel update.
 	return computed<CONSENT_CATEGORY[]>((previous) => {
-		const next = Object.entries(permissions.value)
-			.filter(([, enabled]) => enabled)
-			.map(([category]) => category as CONSENT_CATEGORY);
+		const snapshot = context.snapshot.value;
+		const next = (
+			Object.keys(snapshot.effectivePermissions) as CONSENT_CATEGORY[]
+		).filter((category) => hasIn(snapshot, category, snapshot.evaluatedAt));
 		return previous &&
 			previous.length === next.length &&
 			previous.every((category, index) => category === next[index])
