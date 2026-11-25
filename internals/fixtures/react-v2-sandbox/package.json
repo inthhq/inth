@@ -1,0 +1,28 @@
+{
+	"name": "@inth/fixture-react-v2-sandbox",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "vp build",
+		"check-types": "tsrs --noEmit",
+		"dev": "vp dev --host 127.0.0.1",
+		"start": "vp preview --host 127.0.0.1"
+	},
+	"dependencies": {
+		"@inth/conformance": "workspace:*",
+		"@inth/sdk-browser": "workspace:*",
+		"@inth/sdk-core": "workspace:*",
+		"@inth/sdk-schema": "workspace:*",
+		"react": "19.2.7",
+		"react-dom": "19.2.7"
+	},
+	"devDependencies": {
+		"@types/node": "25.5.0",
+		"@types/react": "19.2.17",
+		"@types/react-dom": "19.2.3",
+		"@vitejs/plugin-react": "6.0.3",
+		"tsrs": "catalog:",
+		"vite": "catalog:",
+		"vite-plus": "catalog:"
+	}
+}
