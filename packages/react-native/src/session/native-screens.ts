@@ -150,6 +150,7 @@ const screenStrings = function screenStrings(
 		save: copy.save,
 		saveError: copy.saveError,
 		signalStatus: copy.signalStatus,
+		staleChoice: copy.staleChoice,
 		title:
 			text?.slot('firstLayer.title')?.text ??
 			(notice ? copy.noticeTitle : copy.bannerTitle),
@@ -721,6 +722,9 @@ export const connectNativeScreens = function connectNativeScreens(
 				session.cancel(intent.requestId);
 				break;
 			case 'delivered':
+				if (intent.surface === 'settings') {
+					void session.loadWordingFormatter?.();
+				}
 				if (shown !== undefined) {
 					deliverNativeElement(session, shown, intent.surface, intent.control);
 				}
@@ -751,6 +755,7 @@ export const connectNativeScreens = function connectNativeScreens(
 	return {
 		showSettings() {
 			show = 'settings';
+			void session.loadWordingFormatter?.();
 			push();
 		},
 		stop() {

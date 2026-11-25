@@ -274,6 +274,7 @@
 						"save": "Save Settings",
 						"saveError": "Your choices could not be saved. Try again.",
 						"signalStatus": "Opt-Out Request Honored",
+						"staleChoice": "A choice changed since you opened this. Review and save again.",
 						"title": "Your privacy choices"
 					}
 				}
@@ -591,6 +592,7 @@
 						"save": "Save Settings",
 						"saveError": "Your choices could not be saved. Try again.",
 						"signalStatus": "Opt-Out Request Honored",
+						"staleChoice": "A choice changed since you opened this. Review and save again.",
 						"title": "Your privacy choices"
 					}
 				}
@@ -994,6 +996,7 @@
 						"save": "Save Settings",
 						"saveError": "Your choices could not be saved. Try again.",
 						"signalStatus": "Opt-Out Request Honored",
+						"staleChoice": "A choice changed since you opened this. Review and save again.",
 						"title": "Your privacy choices"
 					}
 				}
@@ -1329,6 +1332,7 @@
 						"save": "Save Settings",
 						"saveError": "Your choices could not be saved. Try again.",
 						"signalStatus": "Opt-Out Request Honored",
+						"staleChoice": "A choice changed since you opened this. Review and save again.",
 						"title": "Your privacy choices"
 					}
 				}
@@ -1675,6 +1679,7 @@
 						"save": "Save Settings",
 						"saveError": "Your choices could not be saved. Try again.",
 						"signalStatus": "Opt-Out Request Honored",
+						"staleChoice": "A choice changed since you opened this. Review and save again.",
 						"title": "Your privacy choices"
 					}
 				}
@@ -2358,6 +2363,7 @@
 						"save": "Save Settings",
 						"saveError": "Your choices could not be saved. Try again.",
 						"signalStatus": "Opt-Out Request Honored",
+						"staleChoice": "A choice changed since you opened this. Review and save again.",
 						"title": "Your privacy choices"
 					}
 				}
@@ -2805,6 +2811,7 @@
 						"save": "Save Settings",
 						"saveError": "Your choices could not be saved. Try again.",
 						"signalStatus": "Opt-Out Request Honored",
+						"staleChoice": "A choice changed since you opened this. Review and save again.",
 						"title": "Your privacy choices"
 					}
 				}
@@ -2962,6 +2969,7 @@
 						"save": "Save Settings",
 						"saveError": "Your choices could not be saved. Try again.",
 						"signalStatus": "Opt-Out Request Honored",
+						"staleChoice": "A choice changed since you opened this. Review and save again.",
 						"title": "Your privacy choices"
 					}
 				}
@@ -3090,6 +3098,7 @@
 						"save": "Save Settings",
 						"saveError": "Your choices could not be saved. Try again.",
 						"signalStatus": "Opt-Out Request Honored",
+						"staleChoice": "A choice changed since you opened this. Review and save again.",
 						"title": "Your privacy choices"
 					}
 				}
@@ -3224,6 +3233,7 @@
 						"save": "Save Settings",
 						"saveError": "Your choices could not be saved. Try again.",
 						"signalStatus": "Opt-Out Request Honored",
+						"staleChoice": "A choice changed since you opened this. Review and save again.",
 						"title": "Your privacy choices"
 					}
 				}
@@ -3493,6 +3503,7 @@
 						"save": "Save Settings",
 						"saveError": "Your choices could not be saved. Try again.",
 						"signalStatus": "Opt-Out Request Honored",
+						"staleChoice": "A choice changed since you opened this. Review and save again.",
 						"title": "Your privacy choices"
 					}
 				}
@@ -3642,6 +3653,7 @@
 						"save": "Save Settings",
 						"saveError": "Your choices could not be saved. Try again.",
 						"signalStatus": "Opt-Out Request Honored",
+						"staleChoice": "A choice changed since you opened this. Review and save again.",
 						"title": "Your privacy choices"
 					}
 				}
@@ -3762,6 +3774,7 @@
 						"save": "Save Settings",
 						"saveError": "Your choices could not be saved. Try again.",
 						"signalStatus": "Opt-Out Request Honored",
+						"staleChoice": "A choice changed since you opened this. Review and save again.",
 						"title": "Your privacy choices"
 					}
 				}
@@ -4048,6 +4061,7 @@
 						"save": "Save Settings",
 						"saveError": "Your choices could not be saved. Try again.",
 						"signalStatus": "Opt-Out Request Honored",
+						"staleChoice": "A choice changed since you opened this. Review and save again.",
 						"title": "Your privacy choices"
 					}
 				}

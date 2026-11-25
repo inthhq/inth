@@ -2818,7 +2818,8 @@ The screen is `sessionScreen` in `bridge/payloads.json`, declared as
                       delivered until the person acts on it or anything is
                       recorded, or null (none owed, or Close put it away)
     wording           { language, controls: { id: { label, description, missing,
-                      lines } }, strings: { title, body, acceptAll, ..., saveError } }
+                      lines } }, strings: { title, body, acceptAll, ..., saveError,
+                      staleChoice } }
                       every word as the JavaScript stock components show it: the
                       session's wording, else the same package copy; `missing`
                       marks a locked control without the pack's wording; the
@@ -2868,7 +2869,9 @@ its switches are not staged.
 `answerSessionIntent(id, json)`, a `sessionIntentResult`:
 `{ ok, reason?, confirmationRequired? }`. Native takes one answered intent at a
 time and disables the screen's controls until it is answered; a refusal shows
-the package's save error. A decision or a save that succeeds in settings
+the package's save error, or `staleChoice` for `reason: stale-view` (a choice
+changed since the screen was drawn), the line the JavaScript components show
+then; a screen without `staleChoice` shows the save error. A decision or a save that succeeds in settings
 closes them. A decision on the first layer puts it away; acknowledging a kept
 notice layer the envelope no longer offers answers `ok` and puts it away too.
 
