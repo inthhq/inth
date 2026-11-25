@@ -27,8 +27,22 @@ const isPurpose = (value: string): value is AllConsentNames =>
 	PURPOSES.has(value);
 const syntheticKey = (purpose: AllConsentNames): string => `purpose:${purpose}`;
 /** §10.1 service and local operation ids: no `:` or `/`, so never a synthetic or sub-operation key. */
-const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u;
+export const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 const NO_GATES: GateSource['gates'] = new Map();
+
+/**
+ * §10.5: the synthetic gate a code-held service reads while `/init` reports
+ * its registration unknown, or `null` when it has none.
+ */
+export const unregisteredServiceKey = function unregisteredServiceKey(
+	source: Pick<GateSource, 'codeServices' | 'registration'>,
+	service: string
+): string | null {
+	const purpose = source.codeServices?.[service];
+	return source.registration === 'unknown' && purpose !== undefined
+		? syntheticKey(purpose === 'necessary' ? 'functionality' : purpose)
+		: null;
+};
 
 /** Messages each sink was given: once per session, and once per page for snapshots. */
 const warned = new WeakMap<(message: string) => void, Set<string>>();
@@ -59,16 +73,13 @@ const serviceGate = function serviceGate(
 	if (source.gates.has(service)) {
 		return open(source, service);
 	}
-	const purpose = source.codeServices?.[service];
-	if (source.registration === 'unknown' && purpose !== undefined) {
+	const fallback = unregisteredServiceKey(source, service);
+	if (fallback !== null) {
 		warnOnce(
 			source,
 			`Inth: service "${service}" is not registered; run \`inth policy register\`.`
 		);
-		return open(
-			source,
-			syntheticKey(purpose === 'necessary' ? 'functionality' : purpose)
-		);
+		return open(source, fallback);
 	}
 	warnOnce(
 		source,

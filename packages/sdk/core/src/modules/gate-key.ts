@@ -3,7 +3,9 @@
  * 2 (impl/sdk.md §3.9). Every declaration resolves to one operation key:
  *
  * - `service` (or a legacy `vendor` slug) + `operation` → `service/operation`;
- * - `service` alone → the service's base operation;
+ * - `service` alone → the service's base operation, or for a code-held
+ *   service `/init` has not registered, its synthetic purpose gate (§10.5);
+ * - a `service` or `operation` outside the §10.1 id pattern → never open;
  * - `purpose` (or a legacy single-category string) → `site-${purpose}` once
  *   the policy declares it, else the synthetic `purpose:${purpose}`;
  * - a legacy category tree → `has()` over the purpose gates.
@@ -19,6 +21,7 @@
 
 import type { AllConsentNames } from '../consent/consent-types';
 import type { HasCondition } from '../libs/has';
+import { ID_PATTERN, unregisteredServiceKey } from '../session/gate-has';
 import type { ConsentSnapshot, SnapshotGate } from '../types';
 
 /** A catalogue loader rule: which operations a loaded resource needs. */
@@ -75,19 +78,53 @@ export const purposeKey = function purposeKey(
 	return `purpose:${purpose === 'necessary' ? 'functionality' : purpose}`;
 };
 
+type KeySource = Pick<
+	ConsentSnapshot,
+	'codeServices' | 'gates' | 'policy' | 'registration'
+>;
+
+/**
+ * The key a service (and sub-operation) gates on, as `has({ service,
+ * operation })` reads it: `null` for an id outside §10.1, which never
+ * opens, and the synthetic purpose gate for a code-held service `/init`
+ * has not registered (§10.5).
+ */
+const serviceKey = function serviceKey(
+	service: string,
+	operation: string | undefined,
+	snapshot: KeySource
+): string | null {
+	if (!ID_PATTERN.test(service)) {
+		return null;
+	}
+	if (operation !== undefined) {
+		return ID_PATTERN.test(operation) ? `${service}/${operation}` : null;
+	}
+	if (snapshot.gates.has(service)) {
+		return service;
+	}
+	return (
+		unregisteredServiceKey(
+			{
+				codeServices: snapshot.codeServices ?? undefined,
+				registration: snapshot.registration ?? undefined,
+			},
+			service
+		) ?? service
+	);
+};
+
 /**
  * The operation key a declaration gates on, or `null` for a category tree
- * (read with `has()`) or an unknown purpose (never open).
+ * (read with `has()`), an unknown purpose or an invalid id (never open).
  */
 export const operationKeyOf = function operationKeyOf(
 	declaration: GateDeclaration,
-	snapshot: Pick<ConsentSnapshot, 'policy'>
+	snapshot: KeySource
 ): string | null {
 	const service = declaration.service ?? declaration.vendor;
 	if (service !== undefined) {
-		return declaration.operation === undefined
-			? service
-			: `${service}/${declaration.operation}`;
+		return serviceKey(service, declaration.operation, snapshot);
 	}
 	const purpose =
 		declaration.purpose ??
@@ -129,6 +166,8 @@ export const declarationGate = function declarationGate(
 	const tree = declaration.category;
 	const open =
 		tree !== undefined &&
+		declaration.service === undefined &&
+		declaration.vendor === undefined &&
 		declaration.purpose === undefined &&
 		typeof tree === 'object' &&
 		treeHas(tree);
