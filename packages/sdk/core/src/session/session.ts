@@ -507,6 +507,8 @@ const MAX_BODY_RETRIES = 1;
 const LEASE_POLL_MS = 1000;
 /** Sends of an act whose body this tab lacks before it is rejected. */
 const BODY_WAIT_ATTEMPTS = 3;
+/** How long `start()` waits for the answer to its start-up acts before it resolves with them pending. */
+const START_SETTLE_MS = 3000;
 
 interface LiftMemory {
 	requestId: string;
@@ -3395,11 +3397,47 @@ const start = async function start(core: Core): Promise<void> {
 		recompute(core);
 	}
 	// Writer rule (§3.9): decide on `signal.applied` only once the mirror holds the server's bindings.
-	queueSignals(core);
+	const signals = queueSignals(core);
 	core.status = 'ready';
 	recompute(core);
 	await core.outbox.idle();
-	autoFlush(core);
+	const settling = settleStartUp(core, signals);
+	if (settling !== null) {
+		await settling;
+	}
+};
+
+/**
+ * Sends what start-up left open; the wait `start()` makes for the answer to
+ * the acts it built itself (`signals`, its signal observations), so the
+ * first view after it is the revision those acts made, not one a task later
+ * that a press from it would find stale. Other open acts go as before,
+ * without the wait. With timers the wait is bounded; then the view shows
+ * them pending, as without a backend. Null when there is nothing to wait for.
+ */
+const settleStartUp = function settleStartUp(
+	core: Core,
+	signals: ReadonlySet<string>
+): Promise<void> | null {
+	if (
+		core.transport === null ||
+		core.options.autoFlush === false ||
+		!openActs(core).some((a) => signals.has(a.command.idempotencyKey))
+	) {
+		autoFlush(core);
+		return null;
+	}
+	const flushing = flushQuietly(core);
+	const setTimer = timerOf(core);
+	if (setTimer === null) {
+		return flushing;
+	}
+	return Promise.race([
+		flushing,
+		new Promise<void>((resolve) => {
+			setTimer(resolve, START_SETTLE_MS);
+		}),
+	]);
 };
 
 /** Takes the clear generation IndexedDB holds; acts built under an older one are dropped (§3.7 rules 6–7). */
@@ -3710,41 +3748,40 @@ const joinSeenClears = function joinSeenClears(core: Core): void {
 /**
  * Writer rule (§3.9): `signal.applied` goes before any other act built while
  * GPC is present. Runs before any act is built, so it first takes the clears
- * the outbox has seen.
+ * the outbox has seen. Returns the idempotency keys of the acts it queued.
  */
-const queueSignals = function queueSignals(core: Core): void {
+const queueSignals = function queueSignals(core: Core): Set<string> {
+	const queued = new Set<string>();
 	joinSeenClears(core);
 	const policy = core.view?.policy;
 	if (policy === undefined) {
-		return;
+		return queued;
 	}
 	const gpc = (core.options.readGpc ?? readGpc)();
 	const applications = signalApplications(core.mirror, gpc, policy);
-	if (applications.length === 0) {
-		return;
-	}
 	for (const app of applications) {
-		// Stored in the next transaction; flush() waits for it.
-		core.outbox.append(
-			buildAct(
-				core,
-				{
-					action: 'signal',
-					bindings: app.bindings,
-					control: 'signal',
-					target: `right:${app.right}`,
-				},
-				{
-					actor: { type: 'subject' },
-					env: null,
-					gpc,
-					scope: 'device',
-					source: 'signal',
-				}
-			)
+		const act = buildAct(
+			core,
+			{
+				action: 'signal',
+				bindings: app.bindings,
+				control: 'signal',
+				target: `right:${app.right}`,
+			},
+			{
+				actor: { type: 'subject' },
+				env: null,
+				gpc,
+				scope: 'device',
+				source: 'signal',
+			}
 		);
+		// Stored in the next transaction; flush() waits for it.
+		core.outbox.append(act);
+		queued.add(act.command.idempotencyKey);
 		recompute(core);
 	}
+	return queued;
 };
 
 /** A locked control whose label the wording lacks, so no surface may show it as the pack's (§4.2). */
