@@ -333,6 +333,19 @@ const alwaysOnRow = (text: SurfaceText): PanelCategory => ({
 	vendors: [],
 });
 
+/**
+ * The purpose rows, with the always-on row first. A pack that offers a
+ * switch for strictly necessary uses (US-CT does) already has that row,
+ * so the always-on one would repeat its key.
+ */
+const withAlwaysOn = (
+	purposes: PanelCategory[],
+	text: SurfaceText
+): PanelCategory[] =>
+	purposes.length === 0 || purposes.some((p) => p.key === 'necessary')
+		? purposes
+		: [alwaysOnRow(text), ...purposes];
+
 const objectionRow = function objectionRow(
 	state: SurfaceState,
 	control: SurfaceControl
@@ -495,7 +508,7 @@ export const envelopePanel = function envelopePanel(
 			? (state.banner?.objections ?? []).map((c) => objectionRow(state, c))
 			: [];
 	const categories = [
-		...(purposes.length > 0 ? [alwaysOnRow(text), ...purposes] : []),
+		...withAlwaysOn(purposes, text),
 		...objections,
 		...firstLayerObjections,
 	];
