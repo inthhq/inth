@@ -12,6 +12,11 @@ import type {
 	SessionState,
 } from '@inth/policy-packs/state';
 import type { Activity, Purpose } from '@inth/policy-packs/types';
+import {
+	buildTemplateSet,
+	noticeVersion,
+	templateSetHash,
+} from '@inth/policy-packs/wording';
 import { toClientPolicy } from '@inth/sdk-core/session';
 import type { V2Transport } from '@inth/sdk-core/session';
 import type {
@@ -22,7 +27,7 @@ import type {
 	V2WireCommand,
 } from '@inth/sdk-schema/v2';
 
-export type V2Place = 'DE' | 'US-CA' | 'GB' | 'joint';
+export type V2Place = 'DE' | 'US-CA' | 'GB' | 'GB-objection' | 'joint';
 
 const T0 = '2026-06-01T00:00:00Z';
 
@@ -87,47 +92,92 @@ const operations: V2InitOutput['policy']['operations'] = [
 	},
 ];
 
-const EN_SLOTS: [string, string][] = [
-	['firstLayer.title', 'We value your privacy'],
-	[
-		'firstLayer.description',
-		'We and our partners use cookies for measurement and advertising. Choose what you allow.',
-	],
-	['control.accept-all', 'Accept all'],
-	['control.reject-all', 'Reject all'],
-	['control.settings-link', 'Customize'],
-	['control.acknowledge', 'Got it'],
-	['control.save', 'Save choices'],
-	['control.close', 'Close'],
-	['control.links:settings', 'Privacy settings'],
-	['control.purpose:measurement', 'Measurement'],
-	['control.purpose:marketing', 'Marketing'],
-	['control.object:posthog', 'PostHog statistics'],
-];
+export type V2Language = 'en' | 'es';
 
-const LOCKED_SLOTS: [string, string][] = [
-	['control.right:us-ca:sale-share', 'Your Privacy Choices'],
-	['control.notice-at-collection', 'Notice at Collection'],
-	['control.signal-status', 'Opt-Out Request Honored'],
-];
-
-const wording = (extra: [string, string][] = []): V2InitOutput['wording'] => ({
-	default: 'en',
-	language: 'en',
-	offer: ['en'],
-	placeholders: {},
+/**
+ * The template set the backend would compile (§5.1): Inth base templates,
+ * locked pack text and the notice slots under the pack's prefixes, so
+ * notice versions are real `noticeVersion` hashes over them.
+ */
+const templates = buildTemplateSet({
+	base: {
+		en: {
+			'control.accept-all': 'Accept all',
+			'control.acknowledge': 'Got it',
+			'control.close': 'Close',
+			'control.object:posthog': 'PostHog statistics',
+			'control.purpose:marketing': 'Marketing',
+			'control.purpose:measurement': 'Measurement',
+			'control.reject-all': 'Reject all',
+			'control.sep:crm#marketing#sale': 'Acme CRM: sale of data',
+			'control.settings-link': 'Customize',
+			'control.step:guardian:google-ads@marketing': 'Parent or guardian agrees',
+			'control.step:self:google-ads@marketing': 'I agree',
+			'firstLayer.body':
+				'We and our partners use cookies for measurement and advertising. Choose what you allow.',
+			'firstLayer.title': 'We value your privacy',
+			'settingsLink.label': 'Privacy settings',
+		},
+		es: {
+			'control.accept-all': 'Aceptar todo',
+			'control.reject-all': 'Rechazar todo',
+			'control.settings-link': 'Personalizar',
+			'firstLayer.body':
+				'Nosotros y nuestros socios usamos cookies para medición y publicidad.',
+			'firstLayer.title': 'Valoramos su privacidad',
+			'settingsLink.label': 'Configuración de privacidad',
+		},
+	},
+	languageDefault: 'en',
+	languages: ['en', 'es'],
+	locked: {
+		en: {
+			'control.signal-status': 'Opt-Out Request Honored',
+			'noticeAtCollection.title': 'Notice at Collection',
+		},
+		es: {
+			'noticeAtCollection.title': 'Aviso en el momento de la recopilación',
+		},
+	},
 	slots: [
-		...[...EN_SLOTS, ...extra].map(
-			([slot, text]) =>
-				[slot, text, false, 'en'] as [string, string, boolean, string]
-		),
-		...LOCKED_SLOTS.map(
-			([slot, text]) =>
-				[slot, text, true, 'en'] as [string, string, boolean, string]
-		),
+		'firstLayer.title',
+		'firstLayer.body',
+		'control.accept-all',
+		'control.reject-all',
+		'control.settings-link',
+		'control.acknowledge',
+		'control.close',
+		'settingsLink.label',
+		'noticeAtCollection.title',
+		'control.signal-status',
+		'control.purpose:measurement',
+		'control.purpose:marketing',
+		'control.object:posthog',
+		'control.step:guardian:google-ads@marketing',
+		'control.step:self:google-ads@marketing',
+		'control.sep:crm#marketing#sale',
 	],
-	templateSet: 'template-set:fixture',
 });
+
+/** The fixture's template set, for tests that format or version its wording. */
+export const v2Templates = templates;
+
+const wording = (language: V2Language): V2InitOutput['wording'] => ({
+	default: 'en',
+	language,
+	offer: ['en', 'es'],
+	placeholders: {},
+	slots: (templates.languages[language] ?? []).map(
+		([slot, text, locked, lang]) =>
+			[slot, text, locked, lang] as [string, string, boolean, string]
+	),
+	templateSet: templateSetHash(templates),
+});
+
+const version = (
+	kind: 'first-layer' | 'notice-at-collection' | 'settings-link',
+	disclosed: readonly string[]
+) => noticeVersion(templates, kind, disclosed, 'device');
 
 const policies: Record<
 	V2Place,
@@ -170,10 +220,34 @@ const policies: Record<
 				operations: ['posthog'],
 				placement: 'persistent-link',
 				scope: 'device',
-				version: 'notice:gb-settings',
+				version: version('settings-link', ['posthog']),
 			},
 		],
 		operations: operations.filter((o) => o.id !== 'crm'),
+		rights: [],
+		signals: [],
+		territory: 'GB',
+	},
+	// Only an objectable operation: no first layer, just the settings link.
+	'GB-objection': {
+		constraints: [
+			consent('posthog', 'measurement', {
+				pack: 'gb-duaa',
+				requirement: 'objectable',
+				sources: ['DUAA s.112'],
+			}),
+		],
+		duties: {},
+		notices: [
+			{
+				id: '@settings-link',
+				operations: ['posthog'],
+				placement: 'persistent-link',
+				scope: 'device',
+				version: version('settings-link', ['posthog']),
+			},
+		],
+		operations: operations.filter((o) => o.id === 'posthog'),
 		rights: [],
 		signals: [],
 		territory: 'GB',
@@ -200,14 +274,14 @@ const policies: Record<
 				operations: ['posthog', 'google-ads'],
 				placement: 'first-layer',
 				scope: 'device',
-				version: 'notice:us-ca-first',
+				version: version('first-layer', ['posthog', 'google-ads']),
 			},
 			{
 				id: 'us-ca:notice-at-collection',
 				operations: ['posthog', 'google-ads'],
 				placement: 'persistent-link',
 				scope: 'device',
-				version: 'notice:us-ca-nac',
+				version: version('notice-at-collection', ['posthog', 'google-ads']),
 			},
 		],
 		operations: operations.filter((o) => o.id !== 'crm'),
@@ -222,7 +296,10 @@ const policies: Record<
 				targets: [
 					{ activity: 'share', operation: 'google-ads', purpose: 'marketing' },
 				],
-				titles: { en: 'Your Privacy Choices' },
+				titles: {
+					en: 'Your Privacy Choices',
+					es: 'Sus opciones de privacidad',
+				},
 				twoStepLift: true,
 			},
 		],
@@ -261,7 +338,8 @@ const context = (at: string): V2InitOutput['context'] => ({
 /** A `/init` v2 body for one place (`joint`: a 13–15 year old in FR). */
 export const v2InitFor = function v2InitFor(
 	place: V2Place,
-	serverTime = T0
+	serverTime = T0,
+	language: V2Language = 'en'
 ): V2InitOutput {
 	const { territory, ...policy } = policies[place];
 	const age = place === 'joint' ? { atLeast: 13, below: 16 } : 'unknown';
@@ -298,18 +376,7 @@ export const v2InitFor = function v2InitFor(
 		},
 		schema: 2,
 		serverTime,
-		wording: wording(
-			place === 'joint'
-				? [
-						[
-							'control.step:guardian:google-ads@marketing',
-							'Parent or guardian agrees',
-						],
-						['control.step:self:google-ads@marketing', 'I agree'],
-						['control.sep:crm#marketing#sale', 'Acme CRM: sale of data'],
-					]
-				: []
-		),
+		wording: wording(language),
 	};
 };
 
@@ -519,7 +586,11 @@ export const createMockV2Transport = function createMockV2Transport(
 		async init(query) {
 			transport.calls.push({ body: query, route: 'init' });
 			init = {
-				...v2InitFor(place, new Date(now()).toISOString()),
+				...v2InitFor(
+					place,
+					new Date(now()).toISOString(),
+					query.lang === 'es' ? 'es' : 'en'
+				),
 				context: mint(),
 			};
 			await Promise.resolve();
