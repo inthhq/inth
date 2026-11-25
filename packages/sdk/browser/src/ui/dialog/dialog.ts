@@ -71,6 +71,7 @@ import { patch } from '../parts/morph';
 import { surfaceBasics } from '../parts/part-env.model';
 import type { PartEnv } from '../parts/part-env.model';
 import { prefersReducedMotionNow } from '../parts/prefers-reduced-motion-now';
+import type { ViewEnv } from '../parts/view-env.model';
 import { watchPhoneLayout } from '../parts/watch-phone-layout';
 import type { PresentationEntry } from '../prompt/create-prompt-surface';
 import type { Surface, SurfaceContext } from '../surface.model';
@@ -84,6 +85,14 @@ export const presentation: PresentationEntry = {
 	classes: styles,
 	sheets: OPTIONS_SHEETS,
 };
+
+// The presentational parts the contract-2 session UI draws its dialog
+// with, from this module, so a contract-2 dialog has contract 1's DOM.
+export { createCategoryGroupView } from '../parts/create-category-group';
+export {
+	createRightsRowView,
+	rightsRowTestIds,
+} from '../parts/create-sale-rights-row';
 
 /** The "Saved" cue stays this long, on a timer, not an animation (MOT-03). */
 const CUE_MS = 1700;
@@ -112,8 +121,8 @@ const deepActiveElement = function deepActiveElement(): Element | null {
 	return active;
 };
 
-interface LayerParams {
-	env: PartEnv;
+export interface LayerParams {
+	env: ViewEnv;
 	layerRef: PartRef;
 	titleRef: PartRef;
 	bodyRef: PartRef;
@@ -137,7 +146,7 @@ interface LayerParams {
  * One card: the main dialog or a phone sheet. Only the top layer is modal;
  * a covered parent is inert, dims and steps back (NEST-03).
  */
-const layer = function layer(params: LayerParams): HTMLElement {
+export const layer = function layer(params: LayerParams): HTMLElement {
 	const { env, nested } = params;
 	const { noStyle } = env;
 	const { slot } = env.ctx;
@@ -257,8 +266,8 @@ const layer = function layer(params: LayerParams): HTMLElement {
  * (MOT-04). The cue's slot is always there, so Done keeps its node and
  * focus (FOC-06).
  */
-const doneButton = function doneButton(
-	env: PartEnv,
+export const doneButton = function doneButton(
+	env: ViewEnv,
 	params: {
 		cue: number;
 		label: string;

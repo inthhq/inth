@@ -29,6 +29,14 @@ import type { PresentationEntry } from './create-prompt-surface';
  * The options' class names and stylesheets, which the contract-2 session
  * UI (`../session-ui.ts`) draws its own choices with.
  */
+// The presentational parts the contract-2 session UI draws its choices
+// with, from this module, so a contract-2 banner has contract 1's DOM.
+export { createCategoryGroupView } from '../parts/create-category-group';
+export {
+	createRightsRowView,
+	rightsRowTestIds,
+} from '../parts/create-sale-rights-row';
+
 export const presentation: PresentationEntry = {
 	classes: styles,
 	sheets: OPTIONS_SHEETS,

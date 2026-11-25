@@ -6,11 +6,11 @@ import { classes } from '../../generated/styles';
 import type { BrowserSlotKey } from '../create-slot-applier';
 import { el } from './el';
 import type { PartChild, PartProps } from './el';
-import type { PartEnv } from './part-env.model';
+import type { ViewEnv } from './view-env.model';
 
 /** What {@link consentButton} renders. */
 export interface ConsentButtonParams {
-	env: Pick<PartEnv, 'ctx' | 'noStyle'>;
+	env: ViewEnv;
 	/** The consent action, for `data-action` and the theme's appearance. */
 	consentAction?: ConsentActionKey;
 	isPrimary?: boolean;

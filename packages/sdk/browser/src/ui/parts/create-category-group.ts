@@ -24,6 +24,7 @@ import type {
 	CategorySwitchPlan,
 	ResolvedVendor,
 	SaveUISource,
+	VendorTableCopy,
 } from '@inth/sdk-core';
 import {
 	revealDisclosure,
@@ -36,9 +37,11 @@ import type { BrowserSlotKey } from '../create-slot-applier';
 import { chevron } from './chevron';
 import { choiceSwitch } from './choice-switch';
 import { cx, el, icon } from './el';
+import type { PartProps } from './el';
 import { applyDialogCategories } from './engine';
 import { isToggleClick } from './is-toggle-click';
 import type { PartEnv } from './part-env.model';
+import type { ViewEnv } from './view-env.model';
 
 /** Surfaces that render the category group, by their test-id prefix. */
 export type CategoryGroupSurface = 'consent-banner' | 'consent-dialog';
@@ -80,22 +83,114 @@ export interface CategoryGroup {
 }
 
 /** The opener key for a category's vendor trigger, where focus returns (NEST-04). */
-export const vendorOpenerKey = (category: AllConsentNames): string =>
+export const vendorOpenerKey = (category: string): string =>
 	`vendors:${category}`;
+
+/** Text a row shows, with `lang` and `dir` when it is in another language than the surface (§5.4). */
+export interface RowText {
+	text: string;
+	lang?: string;
+	dir?: string;
+}
+
+/** One vendor line of the category group's table. */
+export interface VendorRowModel {
+	/** Its key in element and test ids. */
+	id: string;
+	name: RowText;
+	/** The purpose column, cut off with its full text on hover. */
+	description?: string;
+	descriptionLang?: string;
+	privacyPolicyUrl?: string;
+	checked: boolean;
+	/** A line with no switch at all. */
+	toggleable: boolean;
+	/** A switch that shows but cannot change (contract 2: a guardian step). */
+	disabled?: boolean;
+	/** Extra attributes for the switch (contract 2 binds it to its control). */
+	switchAttrs?: PartProps;
+	onToggle: (on: boolean) => void;
+}
+
+/** One category row of the category group. */
+export interface CategoryRowModel {
+	/** Its key in element ids, test ids and `data-category`. */
+	key: string;
+	title: RowText;
+	/** The title as plain text, for the vendor table's words. */
+	titleText: string;
+	description?: RowText | null;
+	/** A note under the description (contract 2: why a row is locked). */
+	note?: RowText | null;
+	/** Shows "Always on" instead of a switch. */
+	alwaysOn: boolean;
+	checked: boolean;
+	disabled?: boolean;
+	switchAttrs?: PartProps;
+	vendors: readonly VendorRowModel[];
+	onToggle: (on: boolean) => void;
+}
+
+/** The words the group shows besides its rows'. */
+export interface CategoryGroupCopy {
+	alwaysOn: string;
+	vendors: (input: {
+		category: string;
+		count: number;
+		onCount: number;
+		open: boolean;
+	}) => Omit<VendorTableCopy, 'close'>;
+}
+
+/** What {@link createCategoryGroupView} renders each time. */
+export interface CategoryGroupViewProps {
+	rows: readonly CategoryRowModel[];
+	idPrefix: string;
+	testIdPrefix: CategoryGroupSurface;
+	copy: CategoryGroupCopy;
+	/** A row after the categories, such as the read-only advertising row. */
+	footer?: HTMLElement | null;
+	vendors?: VendorMode;
+	/** Opens a category's vendor sheet, for `vendors: 'sheet'`. */
+	onOpenVendors?: (category: string, opener: string) => void;
+	/** Render again, after an accordion opened or closed. */
+	rerender: () => void;
+	slotKey?: BrowserSlotKey;
+	vendorTableSlotKey?: BrowserSlotKey;
+}
+
+/** One mounted category group view: render, then run its effects. */
+export interface CategoryGroupView {
+	render: (env: ViewEnv, props: CategoryGroupViewProps) => HTMLElement;
+	/**
+	 * Reveal a vendor table that just opened, in `root`, unless the surface
+	 * moved on by then (`isCurrent`).
+	 */
+	after: (params: {
+		root: Document | ShadowRoot;
+		isCurrent: () => boolean;
+	}) => void;
+	dispose: () => void;
+}
 
 const externalIcon = () =>
 	icon(13, [
 		'M15 3h6v6M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5',
 	]);
 
+/** `lang` and `dir` of a row's text, when it has them. */
+const langAttrs = (text: RowText | null | undefined) => ({
+	dir: text?.dir,
+	lang: text?.lang,
+});
+
 interface VendorTableParams {
-	env: PartEnv;
-	category: AllConsentNames;
+	env: ViewEnv;
+	category: string;
 	categoryTitle: string;
 	idPrefix: string;
-	vendors: readonly ResolvedVendor[];
-	shown: (vendor: ResolvedVendor) => boolean;
-	onToggle: (vendor: ResolvedVendor, granted: boolean) => void;
+	vendors: readonly VendorRowModel[];
+	copy: CategoryGroupCopy;
 	testIdPrefix: CategoryGroupSurface;
 	slotKey?: BrowserSlotKey;
 }
@@ -110,8 +205,8 @@ const vendorTable = function vendorTable(
 	params: VendorTableParams
 ): HTMLElement {
 	const { env, category, idPrefix, vendors, testIdPrefix } = params;
-	const { noStyle, t } = env;
-	const copy = resolveVendorTableCopy(t, {
+	const { noStyle } = env;
+	const copy = params.copy.vendors({
 		category: params.categoryTitle,
 		count: vendors.length,
 		onCount: 0,
@@ -150,21 +245,26 @@ const vendorTable = function vendorTable(
 			)
 		),
 		...vendors.map((vendor) => {
-			const name = vendor.name ?? vendor.id;
+			const name = vendor.name.text;
 			const nameId = `${idPrefix}-vendor-${category}-${vendor.id}`;
 			const purposeId = `${nameId}-purpose`;
-			const toggleable = vendor.disabled !== true;
-			const checked = params.shown(vendor);
+			const { toggleable, checked } = vendor;
+			const pressable = toggleable && vendor.disabled !== true;
 			const row = el(
 				'div',
 				{
 					class: cx(noStyle, styles.vendorRow),
-					'data-row-toggle': toggleable ? '' : undefined,
+					'data-row-toggle': pressable ? '' : undefined,
 					role: 'row',
 				},
 				el(
 					'span',
-					{ class: cx(noStyle, styles.vendorName), id: nameId, role: 'cell' },
+					{
+						class: cx(noStyle, styles.vendorName),
+						id: nameId,
+						role: 'cell',
+						...langAttrs(vendor.name),
+					},
 					name
 				),
 				el(
@@ -172,6 +272,7 @@ const vendorTable = function vendorTable(
 					{
 						class: cx(noStyle, styles.vendorPurpose),
 						id: purposeId,
+						lang: vendor.descriptionLang,
 						role: 'cell',
 						title: vendor.description,
 					},
@@ -205,10 +306,12 @@ const vendorTable = function vendorTable(
 										: undefined,
 									'aria-labelledby': nameId,
 									'data-testid': `${testIdPrefix}-vendor-switch-${category}-${vendor.id}`,
+									...vendor.switchAttrs,
+									disabled: vendor.disabled === true,
 								},
 								checked,
 								noStyle,
-								onChange: (next) => params.onToggle(vendor, next),
+								onChange: (next) => vendor.onToggle(next),
 								size: 'small',
 								slot: env.ctx.slot,
 							})
@@ -220,10 +323,10 @@ const vendorTable = function vendorTable(
 				// from the event, since `row` may be a detached copy outside
 				// the shadow root (CAT-10).
 				if (
-					toggleable &&
+					pressable &&
 					isToggleClick(event, (event.currentTarget as Element | null) ?? row)
 				) {
-					params.onToggle(vendor, !checked);
+					vendor.onToggle(!checked);
 				}
 			};
 			return row;
@@ -234,8 +337,8 @@ const vendorTable = function vendorTable(
 
 /** A category's "View N vendors" row: an accordion trigger, or a sheet's opener. */
 const vendorTrigger = function vendorTrigger(params: {
-	category: AllConsentNames;
-	copy: ReturnType<typeof resolveVendorTableCopy>;
+	category: string;
+	copy: Omit<VendorTableCopy, 'close'>;
 	mode: VendorMode;
 	noStyle: boolean;
 	onClick: () => void;
@@ -284,6 +387,236 @@ const vendorTrigger = function vendorTrigger(params: {
 		)
 	);
 };
+
+/**
+ * The category group's markup (CAT-01..10): one row per category, its name
+ * and description inline and a switch named by both (SR-06), or "Always
+ * on"; under it the vendor trigger and table. Contract 1 feeds it from the
+ * kernel ({@link createCategoryGroup}); contract 2 from the envelope
+ * (`envelopePanel`), so both draw the same DOM.
+ */
+// oxlint-disable-next-line max-lines-per-function -- The group and its vendor disclosures stay together.
+export const createCategoryGroupView =
+	function createCategoryGroupView(): CategoryGroupView {
+		const openVendors = new Set<string>();
+		let revealing: string | null = null;
+		let cancelReveal: (() => void) | undefined;
+		let lastIdPrefix = '';
+
+		const render = function render(
+			env: ViewEnv,
+			props: CategoryGroupViewProps
+		): HTMLElement {
+			const { noStyle } = env;
+			const {
+				copy,
+				idPrefix,
+				testIdPrefix,
+				vendors: vendorMode = 'accordion',
+			} = props;
+			lastIdPrefix = idPrefix;
+			const group = el(
+				'div',
+				{
+					class: cx(noStyle, expandStyles.group),
+					'data-testid': `${testIdPrefix}-category-group`,
+				},
+				...props.rows.map((model) => {
+					const name = model.key;
+					const nameId = `${idPrefix}-category-${name}`;
+					const descriptionId = `${nameId}-description`;
+					const noteId = `${nameId}-note`;
+					const required = model.alwaysOn;
+					const { checked, description, note } = model;
+					const pressable = !required && model.disabled !== true;
+					const listed = vendorMode === 'none' ? [] : model.vendors;
+					const vendorsOn = listed.filter((vendor) => vendor.checked).length;
+					const open = openVendors.has(name);
+					const tablePanelId = `${idPrefix}-vendors-${name}`;
+					const triggerCopy = copy.vendors({
+						category: model.titleText,
+						count: listed.length,
+						onCount: vendorsOn,
+						open,
+					});
+					const describedBy =
+						[description ? descriptionId : '', note ? noteId : '']
+							.filter(Boolean)
+							.join(' ') || undefined;
+					const table =
+						listed.length > 0
+							? vendorTable({
+									category: name,
+									categoryTitle: model.titleText,
+									copy,
+									env,
+									idPrefix,
+									slotKey: props.vendorTableSlotKey,
+									testIdPrefix,
+									vendors: listed,
+								})
+							: null;
+					const showTrigger =
+						listed.length > 0 &&
+						(vendorMode === 'accordion' || vendorMode === 'sheet');
+					const row = el(
+						'div',
+						{
+							class: cx(noStyle, styles.categoryRow),
+							'data-row-toggle': pressable ? '' : undefined,
+						},
+						el(
+							'div',
+							{ class: cx(noStyle, styles.categoryText) },
+							el(
+								'span',
+								{
+									class: cx(noStyle, styles.categoryName),
+									id: nameId,
+									...langAttrs(model.title),
+								},
+								model.title.text
+							),
+							description
+								? el(
+										'span',
+										{
+											class: cx(noStyle, styles.categoryDescription),
+											id: descriptionId,
+											...langAttrs(description),
+										},
+										description.text
+									)
+								: null,
+							note
+								? el(
+										'span',
+										{
+											class: cx(noStyle, styles.categoryDescription),
+											id: noteId,
+											...langAttrs(note),
+										},
+										note.text
+									)
+								: null
+						),
+						required
+							? el(
+									'span',
+									{ class: cx(noStyle, styles.categoryState) },
+									copy.alwaysOn
+								)
+							: choiceSwitch({
+									attrs: {
+										'aria-describedby': describedBy,
+										'aria-labelledby': nameId,
+										'data-testid': `${testIdPrefix}-category-switch-${name}`,
+										...model.switchAttrs,
+										disabled: model.disabled === true,
+									},
+									checked,
+									noStyle,
+									onChange: (next) => model.onToggle(next),
+									slot: env.ctx.slot,
+								})
+					);
+					row.onclick = (event) => {
+						if (
+							pressable &&
+							isToggleClick(
+								event,
+								(event.currentTarget as Element | null) ?? row
+							)
+						) {
+							model.onToggle(!checked);
+						}
+					};
+					const trigger = showTrigger
+						? vendorTrigger({
+								category: name,
+								copy: triggerCopy,
+								mode: vendorMode,
+								noStyle,
+								onClick: () => {
+									if (vendorMode === 'sheet') {
+										props.onOpenVendors?.(name, vendorOpenerKey(name));
+										return;
+									}
+									if (open) {
+										openVendors.delete(name);
+									} else {
+										revealing = name;
+										openVendors.add(name);
+									}
+									props.rerender();
+								},
+								open,
+								panelId: tablePanelId,
+								testIdPrefix,
+							})
+						: null;
+					return el(
+						'div',
+						{ class: cx(noStyle, styles.category), 'data-category': name },
+						row,
+						trigger,
+						vendorMode === 'accordion' && table
+							? el(
+									'div',
+									{
+										class: cx(noStyle, styles.disclosure),
+										'data-open': open ? 'true' : 'false',
+										id: tablePanelId,
+										inert: !open,
+									},
+									el(
+										'div',
+										{ class: cx(noStyle, styles.disclosureInner) },
+										table
+									)
+								)
+							: null,
+						vendorMode === 'inline' ? table : null
+					);
+				}),
+				props.footer ?? null
+			);
+			return props.slotKey ? env.ctx.slot(group, props.slotKey) : group;
+		};
+
+		const after: CategoryGroupView['after'] = ({ root, isCurrent }) => {
+			// Bring an opened vendor table into view without scrolling its trigger
+			// out (LAY-05), unless the surface moved on (PERM-16).
+			const category = revealing;
+			if (!category || !openVendors.has(category)) {
+				return;
+			}
+			revealing = null;
+			cancelReveal?.();
+			cancelReveal = scheduleReveal(
+				() => {
+					const trigger = root.querySelector(
+						`[data-opener="${vendorOpenerKey(category)}"][aria-controls="${lastIdPrefix}-vendors-${category}"]`
+					);
+					const panel = root.querySelector(
+						`[id="${lastIdPrefix}-vendors-${category}"]`
+					);
+					if (trigger && panel) {
+						revealDisclosure(trigger, panel);
+					}
+				},
+				{ isCurrent }
+			);
+		};
+
+		return {
+			after,
+			dispose() {
+				cancelReveal?.();
+			},
+			render,
+		};
+	};
 
 /** The read-only US advertising row: it follows the sale choice (LAW-05, CAT-08). */
 export const advertisingRow = function advertisingRow(
@@ -348,28 +681,22 @@ export const advertisingRow = function advertisingRow(
  * disabled (CAT-03), and changes the visitor did not press are announced
  * (CAT-04).
  */
-// oxlint-disable-next-line max-lines-per-function -- The group, its vendors and their shared toggle rules stay together.
+// oxlint-disable-next-line max-lines-per-function -- The rows and their shared toggle rules stay together.
 export const createCategoryGroup =
 	function createCategoryGroup(): CategoryGroup {
-		const openVendors = new Set<AllConsentNames>();
-		let revealing: AllConsentNames | null = null;
-		let cancelReveal: (() => void) | undefined;
-		let lastIdPrefix = '';
+		const view = createCategoryGroupView();
 
 		const render = function render(
 			env: PartEnv,
 			props: CategoryGroupProps
 		): HTMLElement {
-			const { kernel, t, session, draft, snapshot, noStyle } = env;
+			const { kernel, t, session, draft, snapshot } = env;
 			const {
-				idPrefix,
-				testIdPrefix,
 				exclude = [],
 				only,
 				apply = 'draft',
 				vendors: vendorMode = 'accordion',
 			} = props;
-			lastIdPrefix = idPrefix;
 			const draftState = draft.getState();
 			const displayed = draftState.displayedCategories;
 			const { values } = draftState;
@@ -448,190 +775,60 @@ export const createCategoryGroup =
 				commit(category, plan, changes);
 			};
 
-			const group = el(
-				'div',
-				{
-					class: cx(noStyle, expandStyles.group),
-					'data-testid': `${testIdPrefix}-category-group`,
+			return view.render(env, {
+				copy: {
+					alwaysOn,
+					vendors: (input) => resolveVendorTableCopy(t, input),
 				},
-				...rows.map((name) => {
-					const nameId = `${idPrefix}-category-${name}`;
-					const descriptionId = `${nameId}-description`;
+				footer: props.footer,
+				idPrefix: props.idPrefix,
+				onOpenVendors: props.onOpenVendors as
+					| ((category: string, opener: string) => void)
+					| undefined,
+				rerender: env.rerender,
+				rows: rows.map((name): CategoryRowModel => {
 					const required = name === 'necessary';
 					const checked = required || values[name] === true;
 					const description =
 						t.consentTypes?.[name]?.description ??
 						consentTypes.find((type) => type.name === name)?.description;
 					const listed = vendorsOf(name);
-					const vendorsOn = listed.filter(
-						(vendor) => checked && granted(vendor)
-					).length;
-					const open = openVendors.has(name);
-					const tablePanelId = `${idPrefix}-vendors-${name}`;
-					const triggerCopy = resolveVendorTableCopy(t, {
-						category: titleOf(name),
-						count: listed.length,
-						onCount: vendorsOn,
-						open,
-					});
-					const table =
-						listed.length > 0
-							? vendorTable({
-									category: name,
-									categoryTitle: titleOf(name),
-									env,
-									idPrefix,
-									onToggle: (vendor, on) =>
-										toggleVendor(name, listed, vendor, on),
-									shown: (vendor) => checked && granted(vendor),
-									slotKey: props.vendorTableSlotKey,
-									testIdPrefix,
-									vendors: listed,
-								})
-							: null;
-					const showTrigger =
-						listed.length > 0 &&
-						(vendorMode === 'accordion' || vendorMode === 'sheet');
-					const row = el(
-						'div',
-						{
-							class: cx(noStyle, styles.categoryRow),
-							'data-row-toggle': required ? undefined : '',
-						},
-						el(
-							'div',
-							{ class: cx(noStyle, styles.categoryText) },
-							el(
-								'span',
-								{ class: cx(noStyle, styles.categoryName), id: nameId },
-								titleOf(name)
-							),
-							description
-								? el(
-										'span',
-										{
-											class: cx(noStyle, styles.categoryDescription),
-											id: descriptionId,
-										},
-										description
-									)
-								: null
-						),
-						required
-							? el(
-									'span',
-									{ class: cx(noStyle, styles.categoryState) },
-									alwaysOn
-								)
-							: choiceSwitch({
-									attrs: {
-										'aria-describedby': description ? descriptionId : undefined,
-										'aria-labelledby': nameId,
-										'data-testid': `${testIdPrefix}-category-switch-${name}`,
-									},
-									checked,
-									noStyle,
-									onChange: (next) => toggleCategory(name, listed, next),
-									slot: env.ctx.slot,
-								})
-					);
-					row.onclick = (event) => {
-						if (
-							!required &&
-							isToggleClick(
-								event,
-								(event.currentTarget as Element | null) ?? row
-							)
-						) {
-							toggleCategory(name, listed, !checked);
-						}
+					return {
+						alwaysOn: required,
+						checked,
+						description: description ? { text: description } : null,
+						key: name,
+						onToggle: (next) => toggleCategory(name, listed, next),
+						title: { text: titleOf(name) },
+						titleText: titleOf(name),
+						vendors: listed.map((vendor) => ({
+							checked: checked && granted(vendor),
+							description: vendor.description,
+							id: vendor.id,
+							name: { text: vendor.name ?? vendor.id },
+							onToggle: (on: boolean) => toggleVendor(name, listed, vendor, on),
+							privacyPolicyUrl: vendor.privacyPolicyUrl,
+							toggleable: vendor.disabled !== true,
+						})),
 					};
-					const trigger = showTrigger
-						? vendorTrigger({
-								category: name,
-								copy: triggerCopy,
-								mode: vendorMode,
-								noStyle,
-								onClick: () => {
-									if (vendorMode === 'sheet') {
-										props.onOpenVendors?.(name, vendorOpenerKey(name));
-										return;
-									}
-									if (open) {
-										openVendors.delete(name);
-									} else {
-										revealing = name;
-										openVendors.add(name);
-									}
-									env.rerender();
-								},
-								open,
-								panelId: tablePanelId,
-								testIdPrefix,
-							})
-						: null;
-					return el(
-						'div',
-						{ class: cx(noStyle, styles.category), 'data-category': name },
-						row,
-						trigger,
-						vendorMode === 'accordion' && table
-							? el(
-									'div',
-									{
-										class: cx(noStyle, styles.disclosure),
-										'data-open': open ? 'true' : 'false',
-										id: tablePanelId,
-										inert: !open,
-									},
-									el(
-										'div',
-										{ class: cx(noStyle, styles.disclosureInner) },
-										table
-									)
-								)
-							: null,
-						vendorMode === 'inline' ? table : null
-					);
 				}),
-				props.footer ?? null
-			);
-			return props.slotKey ? env.ctx.slot(group, props.slotKey) : group;
-		};
-
-		const after = function after(env: PartEnv): void {
-			// Bring an opened vendor table into view without scrolling its trigger
-			// out (LAY-05), unless the surface moved on (PERM-16).
-			const category = revealing;
-			if (!category || !openVendors.has(category)) {
-				return;
-			}
-			revealing = null;
-			const { session } = env;
-			const { token } = session.getState();
-			const root = env.ctx.root.getRootNode() as Document | ShadowRoot;
-			cancelReveal?.();
-			cancelReveal = scheduleReveal(
-				() => {
-					const trigger = root.querySelector(
-						`[data-opener="${vendorOpenerKey(category)}"][aria-controls="${lastIdPrefix}-vendors-${category}"]`
-					);
-					const panel = root.querySelector(
-						`[id="${lastIdPrefix}-vendors-${category}"]`
-					);
-					if (trigger && panel) {
-						revealDisclosure(trigger, panel);
-					}
-				},
-				{ isCurrent: () => session.isCurrent(token) }
-			);
+				slotKey: props.slotKey,
+				testIdPrefix: props.testIdPrefix,
+				vendorTableSlotKey: props.vendorTableSlotKey,
+				vendors: vendorMode,
+			});
 		};
 
 		return {
-			after,
-			dispose() {
-				cancelReveal?.();
+			after(env) {
+				const { session } = env;
+				const { token } = session.getState();
+				view.after({
+					isCurrent: () => session.isCurrent(token),
+					root: env.ctx.root.getRootNode() as Document | ShadowRoot,
+				});
 			},
+			dispose: view.dispose,
 			render,
 		};
 	};
