@@ -523,8 +523,12 @@ export const panelVendorSheet = function panelVendorSheet(
 	};
 };
 
-/** What pressing a rights row option did, for the announcement and the "Saved" cue. */
-export type PanelRightOutcome = 'protect' | 'confirm' | 'none';
+/**
+ * What pressing a rights row option did, for the announcement and the
+ * "Saved" cue. `cancel`: the selected option was pressed with the lift's
+ * confirmation open, which the caller closes (`controller.cancelLift()`).
+ */
+export type PanelRightOutcome = 'protect' | 'confirm' | 'cancel' | 'none';
 
 /** A rights row press and, for an opt-out, whether core recorded it. */
 export interface PanelRightPress {
@@ -540,15 +544,20 @@ export interface PanelRightPress {
 /**
  * A rights row option pressed: Opt out exercises the right at once; Allow
  * on an exercised right starts the two-step lift, whose confirmation the
- * row then shows (§10.7). The selected option does nothing.
+ * row then shows (§10.7). The selected option does nothing, except with
+ * the confirmation open, which it closes as contract 1's row does. A right
+ * that was never exercised has no act to record its default Allow.
  */
 export const pressPanelRight = function pressPanelRight(
 	actions: SurfaceBoundActions,
 	right: PanelRight,
 	option: 'protect' | 'allow'
 ): PanelRightPress {
-	if (option === right.selected || right.locked) {
+	if (right.locked) {
 		return { outcome: 'none' };
+	}
+	if (option === right.selected) {
+		return { outcome: right.confirming ? 'cancel' : 'none' };
 	}
 	if (option === 'protect') {
 		const recorded = async () => {

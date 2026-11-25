@@ -439,6 +439,12 @@ const SurfaceContent = ({
 	const pageRegion = useLiveRegion(pageRegionRef);
 	/** A choice was made here: release, announce and return focus as the prompt leaves. */
 	const committed = useRef<string | null>(null);
+	/**
+	 * The hold of the contract-2 press `committed` speaks for. A press core
+	 * refuses takes back only its own announcement, never a later press's
+	 * with the same words.
+	 */
+	const committedBy = useRef<object | null>(null);
 	const pendingPanelFocus = useRef(false);
 	/** Folding the options returns focus to Customize once it renders again. */
 	const pendingExpandFocus = useRef(false);
@@ -460,16 +466,33 @@ const SurfaceContent = ({
 		setHeldExpanded(liveExpanded);
 	}
 	// A hold belongs to the banner its choice was made on. One that shows
-	// again before the exit ends (a new policy asks again), or a session
-	// that was replaced, starts clean and takes input.
+	// again before the exit ends (a new policy asks again), a banner that
+	// replaced it without leaving first (its view is another one), or a
+	// session that was replaced, starts clean and takes input.
 	if (
 		choice !== null &&
 		((wantsShow && phase === 'leaving') ||
 			(choice.envelope !== null &&
-				choice.envelope.controller !== liveEnvelope?.controller))
+				(choice.envelope.controller !== liveEnvelope?.controller ||
+					(liveBanner !== null &&
+						choice.envelope.banner?.view !== liveBanner.view))))
 	) {
 		setChoice(null);
 	}
+	// A session that was replaced says nothing for a press the old one
+	// never answered.
+	const liveController = liveEnvelope?.controller;
+	const answeredBy = useRef(liveController);
+	useEffect(() => {
+		if (answeredBy.current === liveController) {
+			return;
+		}
+		answeredBy.current = liveController;
+		if (committedBy.current !== null) {
+			committedBy.current = null;
+			committed.current = null;
+		}
+	}, [liveController]);
 	// Held from the press until the exit ends. A contract-2 choice core
 	// refuses lets go at once (`sessionAct`). Otherwise a hold has a limit,
 	// so a banner never stays out of reach: contract 1 records its choice
@@ -494,13 +517,24 @@ const SurfaceContent = ({
 			return;
 		}
 		pressedWith.current = null;
-		if (
-			wantsShow &&
-			pressed.isConnected &&
-			(document.activeElement === null ||
-				document.activeElement === document.body)
-		) {
-			pressed.focus({ preventScroll: true });
+		if (!wantsShow) {
+			return;
+		}
+		// Focus went nowhere while the prompt was out of reach: the page's
+		// body, or the host of the shadow root the prompt is in.
+		const scope = rootRef.current?.getRootNode();
+		const active = deepActiveElement(document);
+		const nowhere =
+			active === null ||
+			active === document.body ||
+			(typeof ShadowRoot !== 'undefined' &&
+				scope instanceof ShadowRoot &&
+				active === scope.host);
+		if (nowhere) {
+			// The button, or the card when the refusal redrew it away.
+			(pressed.isConnected ? pressed : cardRef.current)?.focus({
+				preventScroll: true,
+			});
 		}
 	}, [frozen, wantsShow]);
 	const expanded =
@@ -607,6 +641,7 @@ const SurfaceContent = ({
 		}
 		const message = committed.current;
 		committed.current = null;
+		committedBy.current = null;
 		if (activeUI === 'dialog') {
 			return;
 		}
@@ -644,8 +679,9 @@ const SurfaceContent = ({
 	// Escape folds the options or closes a confirmation, never the prompt
 	// (PERM-03, PERM-15). A prompt whose choice is in flight takes no input,
 	// this key included: the listener is the document's, which `inert` on
-	// the prompt does not reach.
-	useEffect(() => {
+	// the prompt does not reach. It goes in the commit that holds the
+	// prompt, so no key lands between the two.
+	useBrowserLayoutEffect(() => {
 		if (phase !== 'shown' || frozen) {
 			return;
 		}
@@ -905,10 +941,14 @@ const SurfaceContent = ({
 			return;
 		}
 		const made = hold();
-		const said = committed.current;
-		// The button itself, inside a shadow root too.
+		committedBy.current = made;
+		// The button itself, inside a shadow root too. A click that did not
+		// focus its button (a pointer in Safari) has none to return to.
 		const pressed = deepActiveElement(document);
-		pressedWith.current = pressed instanceof HTMLElement ? pressed : null;
+		pressedWith.current =
+			pressed instanceof HTMLElement && rootRef.current?.contains(pressed)
+				? pressed
+				: null;
 		const settle = async () => {
 			// Recorded, it ends the banner, which leaves as it is held. Refused
 			// (the view changed under it) or failed, the banner stays, shows
@@ -923,7 +963,8 @@ const SurfaceContent = ({
 				return;
 			}
 			setChoice((current) => (current === made ? null : current));
-			if (committed.current === said) {
+			if (committedBy.current === made) {
+				committedBy.current = null;
 				committed.current = null;
 			}
 		};

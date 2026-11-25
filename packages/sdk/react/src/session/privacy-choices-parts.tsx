@@ -360,6 +360,11 @@ const SessionRightsRows = ({
 					onPress={async (option) => {
 						const asked = right.confirming;
 						const press = pressPanelRight(actions, right, option);
+						if (press.outcome === 'cancel') {
+							// Opt out with the question open: it stays opted out.
+							surface.controller.cancelLift();
+							return;
+						}
 						if (press.outcome === 'confirm' && asked) {
 							// Asked again with the question open: say it again.
 							layer.announce(copy.confirmTitle);

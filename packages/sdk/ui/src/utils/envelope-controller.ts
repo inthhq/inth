@@ -1135,13 +1135,14 @@ export const createSurfaceController = function createSurfaceController(
 		host: SurfaceHost
 	): Promise<boolean> {
 		const { ok } = await result;
-		const recorded = ok && !disposed;
-		if (recorded) {
-			discardDraft();
-			host.closeSettings();
-			answered();
+		if (!ok || disposed) {
+			return false;
 		}
-		return recorded;
+		discardDraft();
+		host.closeSettings();
+		answered();
+		// The host may end the session as it closes its settings.
+		return !disposed;
 	};
 
 	const save = function save(
@@ -1198,7 +1199,8 @@ export const createSurfaceController = function createSurfaceController(
 		if (action === 'customize') {
 			host.openSettings();
 			if (id === undefined) {
-				return true;
+				// The host may end the session as it opens its settings.
+				return !disposed;
 			}
 			const opened = await press(id, { source, ...at }, view);
 			return opened.ok && !disposed;
