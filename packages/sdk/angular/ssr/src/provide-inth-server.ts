@@ -23,7 +23,11 @@ import type { InthProviderOptions } from '@inth/angular';
 import { isIABConfigured } from '@inth/sdk/runtime';
 import type { RuntimePrefetch } from '@inth/sdk/runtime';
 import { resolveRequestConsent, resolveServerMode } from '@inth/sdk/server';
-import type { ManifestFetch, ServerModeInput } from '@inth/sdk/server';
+import type {
+	FirstPaintResolver,
+	ManifestFetch,
+	ServerModeInput,
+} from '@inth/sdk/server';
 
 import type { ConsentRoute } from './consent-route';
 import { addEarlyTapScript } from './early-tap-script';
@@ -33,6 +37,13 @@ const ADAPTER = '@inth/angular';
 
 /** Options for {@link provideInthServer}. */
 export interface InthServerOptions {
+	/**
+	 * Contract 2: `firstPaintForRequest` from `@inth/sdk-core/session`. The
+	 * page then resolves with the backend's contract-2 `/v1/consent/init`
+	 * and the state's `initialFirstPaint`, which the server start gates on.
+	 * A project that answers contract 1 resolves as without it.
+	 */
+	firstPaint?: FirstPaintResolver;
 	/**
 	 * The app's consent route from `createConsentRoute()`. A relative
 	 * backend below its prefix, such as `hosted({ projectUrl: '/api/inth' })`,
@@ -109,6 +120,7 @@ const resolveServerState = function resolveServerState(
 			routePrefix: options.route?.routePrefix,
 		}).consent,
 		fetch: options.fetch,
+		firstPaint: options.firstPaint,
 		forwardHeaders: options.forwardHeaders,
 		journey: provider.journey,
 		localFetch,

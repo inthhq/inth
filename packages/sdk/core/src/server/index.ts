@@ -47,6 +47,11 @@ export {
 	resolveRenderBudgetMs,
 	resolveRequestConsent,
 } from './request-consent';
+export type {
+	FirstPaintPayload,
+	FirstPaintRequest,
+	FirstPaintResolver,
+} from '../types';
 export type { FetchCachedGvlOptions } from './gvl-cache';
 export { fetchServerGvl } from './gvl-cache';
 export { clearGvlCache } from '../transports/gvl-cache';

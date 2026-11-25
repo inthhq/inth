@@ -15,6 +15,7 @@
  */
 import { writePolicyResolutionWire } from '@inth/sdk-schema/types';
 
+import { allConsentNames } from '../consent/consent-types';
 import {
 	ENDED_RENDERS_KEY,
 	LOADER_RAN_KEY,
@@ -32,6 +33,8 @@ import {
 	storageKeyFamilies,
 } from '../libs/storage-keys';
 import { vendorAxisActive } from '../libs/vendors';
+import { loaderRuleOf } from '../modules/catalogue-rule';
+import { declarationGate } from '../modules/gate-key';
 import {
 	deniedVendorIds,
 	evaluateConsent,
@@ -42,6 +45,7 @@ import {
 	SUBJECT_CODES,
 } from '../modules/persistence/writer/encode';
 import { isCallbackOnly } from '../modules/script-loader/callback-only';
+import { scriptDeclaration } from '../modules/script-loader/eligibility';
 import { readScriptRegistry } from '../modules/script-loader/registry';
 import { createRegistryVerifier } from '../modules/script-loader/signature';
 import { createScriptSourceResolver } from '../modules/script-loader/sources';
@@ -50,7 +54,7 @@ import {
 	rootNeedsEngine,
 	scriptsNeedEngine,
 } from '../surface-actions/plain-scripts';
-import type { ConsentSnapshot } from '../types';
+import type { ConsentSnapshot, FirstPaintPayload } from '../types';
 import { createRuntimeKernel } from './runtime-kernel';
 import { scriptRegistrySignatures } from './script-registry';
 import type { ConsentRuntimeOptions, RuntimePrefetch } from './types';
@@ -507,37 +511,17 @@ const startCode = function startCode({
 	return `${marks}(function(){var n=document.currentScript&&document.currentScript.nonce,R=${id},${fail},q=function(){var g=window.${PAGE_RENDER_KEY};return!g||g.id!==${id}},r=function(){if(window.${LOADER_RAN_KEY}||q())return;${check}var s=window.${STARTED_KEY}=window.${STARTED_KEY}||{},w=${AFTER_PRIORITY_IMAGES},a=${ARM_INSERT},i=${INSERT_SCRIPT};${prelude}${starts.join('')}};${AFTER_FIRST_PAINT}})()`;
 };
 
+type StartInfo = Parameters<NonNullable<Script['serverStart']>>[0];
+
 /**
- * {@link serverScriptStart} with the scripts it starts: the same marks the
- * page reads, for a server render that decides something from them, such
- * as whether the engine's preload can be left out.
- *
- * @param options - The runtime's options, with a resolved `prefetch`.
- * @returns The code and the keys it starts.
- * @internal
+ * The inline starts for `scripts`: each resource once, skipping those two
+ * scripts share and those whose `serverStart` returned nothing or threw.
  */
-export const serverScriptStartPlan = function serverScriptStartPlan(
-	options: ServerScriptOptions,
-	renderId: string = newRenderId()
-): ServerScriptStartPlan {
-	const failedPredicates = new Set<Script>();
-	const { scripts, snapshot } = serverRunnableScripts(
-		options,
-		serverStartCandidates(options, failedPredicates)
-	);
-	// A visitor the policy asks to choose sees the banner as the page
-	// hydrates, and a script's first run would hold the main thread while
-	// they tap it. The loader starts those scripts once it mounts instead.
-	if (
-		!snapshot ||
-		scripts.length === 0 ||
-		snapshot.promptRequirement.kind !== 'none'
-	) {
-		return nothingStarted(renderId);
-	}
-	const consents = getEffectiveGateState(snapshot).effectivePermissions;
-	const vendorsDecide = vendorAxisActive(snapshot);
-	const denied = vendorsDecide ? deniedVendorIds(snapshot) : null;
+const startsFor = function startsFor(
+	scripts: ServerRunnable['scripts'],
+	failedPredicates: ReadonlySet<Script>,
+	infoFor: (script: Script, hasConsent: boolean) => StartInfo
+): { preludes: string[]; starts: string[]; startedKeys: string[] } {
 	const preludes = new Set<string>();
 	const starts: string[] = [];
 	/** The resources the code below starts, which the page marks. */
@@ -555,18 +539,7 @@ export const serverScriptStartPlan = function serverScriptStartPlan(
 		}
 		let start: ReturnType<NonNullable<Script['serverStart']>>;
 		try {
-			start = script.serverStart?.(
-				{
-					consents,
-					hasConsent,
-					id: script.id,
-					vendor:
-						script.vendor && vendorsDecide
-							? { granted: !denied?.has(script.vendor), id: script.vendor }
-							: undefined,
-				},
-				script
-			);
+			start = script.serverStart?.(infoFor(script, hasConsent), script);
 		} catch {
 			continue;
 		}
@@ -593,6 +566,138 @@ export const serverScriptStartPlan = function serverScriptStartPlan(
 			`try{${replaceStale(`s[${inlineJSON(key)}]`, inlineJSON(declaration))}if(!s[${inlineJSON(key)}]){${start.code};i(${inlineJSON(key)},${inlineJSON(script.src)},${inlineJSON(insertOptions)})}else if(${earlyStarted(`s[${inlineJSON(key)}]`)})E(${inlineJSON(key)});else{s[${inlineJSON(key)}].__inthStartRender=R;${rearmTakenOver(`s[${inlineJSON(key)}]`, inlineJSON(insertOptions))}}}catch(x){E(${inlineJSON(key)})}`
 		);
 	}
+	return { preludes: [...preludes], startedKeys, starts };
+};
+
+const OPEN_GATE = { nextChangeAt: null, open: true, reasons: [] } as const;
+
+/**
+ * Inline code setting `z()` true when the browser holds something the
+ * contract-2 render did not read: another record v4 cookie value, a GPC
+ * signal the request lacked, or an open gate past its change instant.
+ * `K`, `P`, `G`, `D` are taken.
+ */
+const contractTwoCheck = function contractTwoCheck(
+	paint: FirstPaintPayload
+): string {
+	const deadline =
+		paint.nextChangeAt === null ? null : Date.parse(paint.nextChangeAt);
+	const gpc = paint.gpc
+		? ''
+		: 'try{if(navigator.globalPrivacyControl===true)return true}catch(x){}';
+	return `var K=${inlineJSON(paint.cookie.name)},P=${inlineJSON(paint.cookie.value)},D=${inlineJSON(deadline)},z=function(){${gpc}if(D!==null&&!(Date.now()<D))return true;try{for(var a=document.cookie.split(/;\\s*/),j=0,v=null;j<a.length;j++){var m=a[j].indexOf('=');if(a[j].slice(0,m)===K)v=a[j].slice(m+1)}return v!==P}catch(x){return true}};if(z())return;`;
+};
+
+/**
+ * Contract 2: a script starts only when its declaration's gate is open at
+ * first paint, which no grant opens without verified state; `alwaysLoad`
+ * and categories decide nothing (impl/sdk.md §3.9). Nothing starts while
+ * the first layer asks for anything.
+ */
+const contractTwoStartPlan = function contractTwoStartPlan(
+	options: ServerScriptOptions,
+	paint: FirstPaintPayload,
+	renderId: string
+): ServerScriptStartPlan {
+	if (
+		paint.firstLayer !== 'none' ||
+		options.consentSource ||
+		options.prefetch?.now === undefined
+	) {
+		return nothingStarted(renderId);
+	}
+	const failedPredicates = new Set<Script>();
+	const view = {
+		gates: new Map(paint.open.map((key) => [key, OPEN_GATE])),
+		policy: {
+			engine: '',
+			operations: paint.operations.map((key) => ({
+				key,
+				purposes: [],
+				service: null,
+			})),
+		},
+	};
+	// No native signal adapter runs on the server, so a catalogue `anyOf` reads as `allOf`.
+	const quiet = { deprecated: () => undefined, loaderRule: loaderRuleOf };
+	const scripts = serverStartCandidates(options, failedPredicates).flatMap(
+		(script) =>
+			declarationGate(scriptDeclaration(script, quiet), view, () => false).open
+				? [{ hasConsent: true, script }]
+				: []
+	);
+	const consents = Object.fromEntries(
+		allConsentNames.map((name) => [
+			name,
+			paint.open.includes(`purpose:${name}`),
+		])
+	) as StartInfo['consents'];
+	const { preludes, startedKeys, starts } = startsFor(
+		scripts,
+		failedPredicates,
+		(script, hasConsent) => ({ consents, hasConsent, id: script.id })
+	);
+	if (starts.length === 0) {
+		return nothingStarted(renderId);
+	}
+	const code = startCode({
+		check: contractTwoCheck(paint),
+		preludes,
+		renderId,
+		startedKeys,
+		starts,
+	});
+	return { code, renderId, started: new Set(startedKeys) };
+};
+
+/**
+ * {@link serverScriptStart} with the scripts it starts: the same marks the
+ * page reads, for a server render that decides something from them, such
+ * as whether the engine's preload can be left out.
+ *
+ * @param options - The runtime's options, with a resolved `prefetch`.
+ * @returns The code and the keys it starts.
+ * @internal
+ */
+export const serverScriptStartPlan = function serverScriptStartPlan(
+	options: ServerScriptOptions,
+	renderId: string = newRenderId()
+): ServerScriptStartPlan {
+	const firstPaint = options.prefetch?.initialFirstPaint;
+	if (firstPaint) {
+		return contractTwoStartPlan(options, firstPaint, renderId);
+	}
+	const failedPredicates = new Set<Script>();
+	const { scripts, snapshot } = serverRunnableScripts(
+		options,
+		serverStartCandidates(options, failedPredicates)
+	);
+	// A visitor the policy asks to choose sees the banner as the page
+	// hydrates, and a script's first run would hold the main thread while
+	// they tap it. The loader starts those scripts once it mounts instead.
+	if (
+		!snapshot ||
+		scripts.length === 0 ||
+		snapshot.promptRequirement.kind !== 'none'
+	) {
+		return nothingStarted(renderId);
+	}
+	const consents = getEffectiveGateState(snapshot).effectivePermissions;
+	const vendorsDecide = vendorAxisActive(snapshot);
+	const denied = vendorsDecide ? deniedVendorIds(snapshot) : null;
+	const { preludes, startedKeys, starts } = startsFor(
+		scripts,
+		failedPredicates,
+		(script, hasConsent) => ({
+			consents,
+			hasConsent,
+			id: script.id,
+			vendor:
+				script.vendor && vendorsDecide
+					? { granted: !denied?.has(script.vendor), id: script.vendor }
+					: undefined,
+		})
+	);
 	if (starts.length === 0) {
 		return nothingStarted(renderId);
 	}
@@ -601,7 +706,7 @@ export const serverScriptStartPlan = function serverScriptStartPlan(
 			snapshot,
 			resolveStorageKeys(storageFor(options))
 		),
-		preludes: [...preludes],
+		preludes,
 		renderId,
 		startedKeys,
 		starts,

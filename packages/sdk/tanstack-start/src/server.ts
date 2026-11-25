@@ -76,7 +76,7 @@ import {
 	resolveRequestConsent,
 	resolveServerMode,
 } from '@inth/sdk/server';
-import type { ManifestCache } from '@inth/sdk/server';
+import type { FirstPaintResolver, ManifestCache } from '@inth/sdk/server';
 
 import { handledRequestFor } from './libs/handled-request';
 import { isPrerendering } from './libs/prerendering';
@@ -191,6 +191,13 @@ export type ConsentState = Omit<KernelConfig, 'transport'> &
 
 /** Options for {@link resolveConsent}. */
 export interface ResolveConsentOptions extends ConsentRequestOptions {
+	/**
+	 * Contract 2: `firstPaintForRequest` from `@inth/sdk-core/session`. The
+	 * page then resolves with the backend's contract-2 `/v1/consent/init`
+	 * and the state's `initialFirstPaint`, which the server start gates on.
+	 * A project that answers contract 1 resolves as without it.
+	 */
+	firstPaint?: FirstPaintResolver;
 	/**
 	 * How the visitor's policy is resolved. The state carries it to
 	 * `InthProvider`.
@@ -399,6 +406,7 @@ const resolveConsentState = async function resolveConsentState(
 		cookieNames: options.cookieNames,
 		experiment: options.experiment,
 		fetch: options.fetch,
+		firstPaint: options.firstPaint,
 		forwardHeaders: options.forwardHeaders,
 		journey: options.journey,
 		now: options.now,

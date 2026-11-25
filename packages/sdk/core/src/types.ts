@@ -129,6 +129,60 @@ export interface SnapshotGate {
 	readonly nextChangeAt: string | null;
 }
 
+/**
+ * A server render's contract-2 first paint as the page payload carries it
+ * (impl/sdk.md §2.2, §2.5 rule 2); structural, like {@link SnapshotGate}.
+ */
+export interface FirstPaintPayload {
+	readonly contract: 2;
+	readonly firstLayer: FirstLayer;
+	/** Operation keys whose server gate is open. */
+	readonly open: readonly string[];
+	/** The earliest instant an open gate can close without an act. */
+	readonly nextChangeAt: string | null;
+	/** Operation keys accept-all and reject-all leave open, for a tap before the engine loads. */
+	readonly instantOutcomes: Readonly<
+		Record<'accept-all' | 'reject-all', readonly string[]>
+	>;
+	/** Every operation the policy declares, so a declaration finds its gate key. */
+	readonly operations: readonly string[];
+	/** The record v4 cookie the render read; a later value means the browser holds newer acts. */
+	readonly cookie: { readonly name: string; readonly value: string | null };
+	/** Whether the page request carried `Sec-GPC`. */
+	readonly gpc: boolean;
+}
+
+/** What a server render hands a contract-2 first-paint resolver. */
+export interface FirstPaintRequest {
+	/** The backend's base URL; empty for a route the render answers in-process. */
+	readonly backendURL: string;
+	readonly fetch: (
+		url: string,
+		init?: {
+			method?: string;
+			headers?: Record<string, string>;
+			body?: string;
+			keepalive?: boolean;
+			credentials?: 'omit' | 'include' | 'same-origin';
+		}
+	) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
+	/** Headers for `/init`: language, place and forwarding; never the cookie or a signal. */
+	readonly headers: Readonly<Record<string, string>>;
+	/** Reads the page request's headers, the cookie included. */
+	readonly request: { get: (name: string) => string | null };
+	readonly language?: string;
+	readonly now?: number;
+}
+
+/**
+ * Relays a contract-2 `/init` and computes the first paint, or answers
+ * `null` when the project answers contract 1. `firstPaintForRequest` from
+ * `@inth/sdk-core/session` is one.
+ */
+export type FirstPaintResolver = (
+	request: FirstPaintRequest
+) => Promise<FirstPaintPayload | null>;
+
 /** The contract-2 policy as every snapshot types it; see {@link SnapshotGate}. */
 export interface SnapshotPolicy {
 	/** The engine semantics the policy was resolved with (`e<n>`). */
@@ -556,6 +610,8 @@ export interface KernelConfig {
 	initialRecords?: HydrationRecords;
 	/** Policy resolution already computed by a producer or a server prefetch. */
 	initialPolicyResolution?: PolicyResolution;
+	/** A server render's contract-2 first paint; the server start gates on it alone. */
+	initialFirstPaint?: FirstPaintPayload;
 	/** Detected privacy signals (for example `Sec-GPC: 1` on the request). */
 	initialPrivacySignals?: { gpc?: boolean };
 	/**

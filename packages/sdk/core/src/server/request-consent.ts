@@ -86,7 +86,7 @@ import { createOfflineTransport } from '../transports/offline';
 import type { OfflineTransportOptions } from '../transports/offline';
 import { readApiError } from '../transports/v1/error';
 import { V1_ROUTES } from '../transports/v1/paths';
-import type { KernelConfig } from '../types';
+import type { FirstPaintResolver, KernelConfig } from '../types';
 import {
 	CONSENT_PROXY_FORWARDING_HEADERS,
 	filterCookieHeader,
@@ -198,6 +198,14 @@ export interface ResolveRequestConsentOptions {
 	 * {@link projectUrl}, and the request-only state otherwise.
 	 */
 	mode?: RequestConsentMode;
+	/**
+	 * Contract 2: `firstPaintForRequest` from `@inth/sdk-core/session`. With
+	 * it, hosted and manifest modes with a backend relay the contract-2
+	 * `/v1/consent/init` and put the first paint on `initialFirstPaint`:
+	 * gates from the visitor's restrictions alone, the first layer and the
+	 * tap outcomes. A project that answers contract 1 resolves as without it.
+	 */
+	firstPaint?: FirstPaintResolver;
 	/**
 	 * Project URL, absolute or `/`-relative. Manifest mode reads
 	 * `${projectUrl}/v1/consent/manifest` without a {@link manifestUrl};
@@ -1015,6 +1023,73 @@ const resolveRequest = async function resolveRequest(
 			);
 		};
 
+	/**
+	 * Contract 2: the render relays `/v1/consent/init?sem=2.0` under the
+	 * same target, forwarding and budget rules, with no cookie and no
+	 * signal upstream, and reads the visitor's restrictions itself.
+	 */
+	const resolveFirstPaintFromHosted =
+		async function resolveFirstPaintFromHosted(
+			resolver: FirstPaintResolver
+		): Promise<RequestConsentState> {
+			const initUrl =
+				options.initUrl ??
+				(options.projectUrl
+					? `${trimSlash(options.projectUrl)}${V1_ROUTES.init}`
+					: '');
+			const target = resolveTarget(initUrl);
+			const route = target.url.lastIndexOf(V1_ROUTES.init);
+			if (route < 0) {
+				throw new RequestConsentError(
+					`${options.adapter}: contract 2 needs the backend's ${V1_ROUTES.init} route, not ${target.url}.`,
+					target.url
+				);
+			}
+			const headers: Record<string, string> = { accept: 'application/json' };
+			const userAgent = readHeader(options.request.headers, 'user-agent');
+			if (userAgent) {
+				headers['user-agent'] = userAgent;
+			}
+			Object.assign(headers, identityHeaders(target));
+			writeConsentInputHeaders(headers, { ...inputs, gpc: undefined });
+			const acceptLanguage = options.overrides?.language
+				? undefined
+				: readHeader(options.request.headers, 'accept-language');
+			if (acceptLanguage) {
+				headers['accept-language'] = acceptLanguage;
+			}
+			if (target.sameOrigin) {
+				headers[RENDER_REQUEST_HEADER] = '1';
+			}
+			const left = remaining();
+			if (target.inProcess && left !== undefined) {
+				headers[CONSENT_ROUTE_TIMEOUT_HEADER] = String(Math.floor(left));
+			}
+			const cookie =
+				options.request.cookie ?? readHeader(options.request.headers, 'cookie');
+			const firstPaint = await resolver({
+				backendURL: target.url.slice(0, route),
+				fetch: (url, init) =>
+					target.fetch(url, {
+						...init,
+						cache: 'no-store',
+						signal: left === undefined ? undefined : AbortSignal.timeout(left),
+					}),
+				headers,
+				language: options.overrides?.language,
+				now: base.now,
+				request: {
+					get: (name) =>
+						(name === 'cookie'
+							? cookie
+							: readHeader(options.request.headers, name)) ?? null,
+				},
+			});
+			return firstPaint === null
+				? resolveFromHosted()
+				: { ...base, initialFirstPaint: firstPaint };
+		};
+
 	const resolveOffline =
 		async function resolveOffline(): Promise<RequestConsentState> {
 			const transport = createOfflineTransport(options.offline ?? {});
@@ -1051,6 +1126,13 @@ const resolveRequest = async function resolveRequest(
 		};
 
 	const run = (): Promise<RequestConsentState> => {
+		if (
+			options.firstPaint &&
+			mode !== 'offline' &&
+			(options.initUrl || options.projectUrl)
+		) {
+			return resolveFirstPaintFromHosted(options.firstPaint);
+		}
 		switch (mode) {
 			case 'manifest':
 				return resolveFromManifestOrInit();

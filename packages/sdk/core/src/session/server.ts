@@ -22,7 +22,11 @@ import {
 	envelope as buildEnvelope,
 	firstLayer,
 } from '@inth/policy-packs/envelope';
-import type { Control, Envelope, FirstLayer } from '@inth/policy-packs/envelope';
+import type {
+	Control,
+	Envelope,
+	FirstLayer,
+} from '@inth/policy-packs/envelope';
 import { gate } from '@inth/policy-packs/gate';
 import type { GateInput, GateResult } from '@inth/policy-packs/gate';
 import {
@@ -39,12 +43,13 @@ import type {
 } from '@inth/policy-packs/types';
 import { COUNTRY_HEADERS, REGION_HEADERS } from '@inth/sdk-schema/types';
 import { encodeAgeParam, V2_SEMANTICS } from '@inth/sdk-schema/v2';
-import type {
-	V2InitQuery,
-	V2State,
-	V2WireCommand,
-} from '@inth/sdk-schema/v2';
+import type { V2InitQuery, V2State, V2WireCommand } from '@inth/sdk-schema/v2';
 
+import type {
+	FirstPaintPayload,
+	FirstPaintRequest,
+	FirstPaintResolver,
+} from '../types';
 import type { ClientPolicy } from './client-policy.model';
 import { SUPPORTED_SEMANTICS, toClientPolicy } from './client-policy.model';
 import { acceptAllActs, rejectAllActs } from './commands.model';
@@ -108,6 +113,10 @@ export interface FirstPaint {
 	instantOutcomes: InstantOutcomes;
 	/** The server gate for `serverStart`: an operation key's gate is open. */
 	isOpen: (key: OperationKey) => boolean;
+	/** The record v4 cookie the render read. */
+	cookie: { name: string; value: string | null };
+	/** Whether the page request carried `Sec-GPC`. */
+	gpc: boolean;
 }
 
 export type FirstPaintResult =
@@ -295,9 +304,13 @@ const separateActivities = function separateActivities(
  * Every decision this policy can hold, by the short hash a cookie delta
  * names it with; `null` for a hash two decisions share.
  */
-const decisionTargets = function decisionTargets(
-	policy: ClientPolicy
-): Map<string, { refusal: RefusalTarget; grant: Omit<Grant, 'at' | 'seq' | 'requestId'> } | null> {
+const decisionTargets = function decisionTargets(policy: ClientPolicy): Map<
+	string,
+	{
+		refusal: RefusalTarget;
+		grant: Omit<Grant, 'at' | 'seq' | 'requestId'>;
+	} | null
+> {
 	const targets = new Map<
 		string,
 		{
@@ -382,6 +395,41 @@ export interface ServerState {
 	answered: SessionState;
 }
 
+/** The restrictions a cookie names, or every one it could stand for. */
+const cookieRestrictions = function cookieRestrictions(
+	cookie: DecodedRecordV4Cookie | null,
+	policy: ClientPolicy
+): Restrict[] {
+	const codes = restrictionCodes(policy);
+	const named = cookie?.restrictions?.map((code) => codes.get(code)) ?? null;
+	return named === null || named.some((r) => r === undefined)
+		? [...codes.values()].flat()
+		: (named as Restrict[][]).flat();
+};
+
+interface DeltaRead {
+	target: ReturnType<ReturnType<typeof decisionTargets>['get']>;
+	value: boolean;
+}
+
+/** The refusals a cookie's deltas name, or every one an unknown list could. */
+const cookieRefusals = function cookieRefusals(
+	cookie: DecodedRecordV4Cookie | null,
+	deltas: readonly DeltaRead[],
+	policy: ClientPolicy
+): RefusalTarget[] {
+	if (
+		cookie?.deltas === null ||
+		cookie === null ||
+		deltas.some((d) => !d.value && !d.target)
+	) {
+		return everyRefusal(policy);
+	}
+	return deltas.flatMap((d) =>
+		!d.value && d.target ? [d.target.refusal] : []
+	);
+};
+
 /**
  * The state a server render may act on: the authenticated `State` when the
  * caller has one, then every restriction and refusal the cookie names or
@@ -399,26 +447,14 @@ export const serverState = function serverState(
 		return { answered: state, state };
 	}
 	const cookie = read.kind === 'read' ? read.cookie : null;
-	const codes = restrictionCodes(policy);
-	const named = cookie?.restrictions?.map((code) => codes.get(code)) ?? null;
-	const restrictions =
-		named === null || named.some((r) => r === undefined)
-			? [...codes.values()]
-			: (named as Restrict[][]);
-	for (const restrict of restrictions.flat()) {
+	for (const restrict of cookieRestrictions(cookie, policy)) {
 		state = restrict(state, at);
 	}
 	const targets = decisionTargets(policy);
 	const deltas = Object.entries(cookie?.deltas ?? {}).map(
-		([short, value]) => ({ target: targets.get(short), value })
+		([short, value]): DeltaRead => ({ target: targets.get(short), value })
 	);
-	const refusals =
-		cookie?.deltas === null ||
-		cookie === null ||
-		deltas.some((d) => !d.value && !d.target)
-			? everyRefusal(policy)
-			: deltas.flatMap((d) => (!d.value && d.target ? [d.target.refusal] : []));
-	for (const refusal of refusals) {
+	for (const refusal of cookieRefusals(cookie, deltas, policy)) {
 		state = refuse(state, refusal, at);
 	}
 	if (
@@ -438,17 +474,19 @@ export const serverState = function serverState(
 		),
 		...deltas.flatMap((d) => (d.value && d.target ? [d.target.grant] : [])),
 	];
-	let answered = state;
-	for (const grant of claimed) {
-		answered = {
-			...answered,
-			grants: [
-				...answered.grants,
-				{ ...grant, at, requestId: 'cookie', seq: nextSeq(answered) },
-			],
-			seq: nextSeq(answered),
-		};
-	}
+	const answered: SessionState = {
+		...state,
+		grants: [
+			...state.grants,
+			...claimed.map((grant, index) => ({
+				...grant,
+				at,
+				requestId: 'cookie',
+				seq: state.seq + index + 1,
+			})),
+		],
+		seq: state.seq + claimed.length,
+	};
 	return { answered, state };
 };
 
@@ -537,7 +575,9 @@ const instantOutcomesOf = function instantOutcomesOf(
 		openKeys(
 			gatesFor({
 				...input,
-				state: control ? afterTap(input, drafts(control), capture) : input.state,
+				state: control
+					? afterTap(input, drafts(control), capture)
+					: input.state,
 			})
 		);
 	return {
@@ -598,9 +638,8 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 	const policy = toClientPolicy(init);
 	const at = iso(options.now ?? Date.now());
 	const cookieName = testContext ? TEST_RECORD_V4_KEY : RECORD_V4_KEY;
-	const read = readCookie(
-		cookieValue(headerOf(options.headers, 'cookie'), cookieName)
-	);
+	const raw = cookieValue(headerOf(options.headers, 'cookie'), cookieName);
+	const read = readCookie(raw);
 	let { answered, state } = serverState(
 		read,
 		policy,
@@ -621,9 +660,11 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 	});
 	return {
 		contract: 2,
+		cookie: { name: cookieName, value: raw },
 		envelope: env,
 		firstLayer: firstLayer(serverGateInput(policy, answered, at)),
 		gates,
+		gpc,
 		init,
 		instantOutcomes: instantOutcomesOf(input, env, {
 			// A tap is built under this render's token, before any restriction the cookie names.
@@ -634,3 +675,53 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 		policy,
 	};
 };
+
+/** The first paint as the page payload carries it (`KernelConfig.initialFirstPaint`). */
+export const firstPaintPayload = function firstPaintPayload(
+	paint: FirstPaint
+): FirstPaintPayload {
+	const open = openKeys(paint.gates);
+	let nextChangeAt: string | null = null;
+	for (const key of open) {
+		const at = paint.gates.get(key)?.nextChangeAt ?? null;
+		if (
+			at !== null &&
+			(nextChangeAt === null || Date.parse(at) < Date.parse(nextChangeAt))
+		) {
+			nextChangeAt = at;
+		}
+	}
+	return {
+		contract: 2,
+		cookie: paint.cookie,
+		firstLayer: paint.firstLayer,
+		gpc: paint.gpc,
+		instantOutcomes: paint.instantOutcomes,
+		nextChangeAt,
+		open,
+		operations: paint.policy.operations.map((op) => op.key),
+	};
+};
+
+/**
+ * {@link resolveFirstPaint} for a server render's adapter: relays `/init`
+ * through the render's own fetch and headers and answers the page payload,
+ * or `null` when the project answers contract 1.
+ */
+export const firstPaintForRequest: FirstPaintResolver =
+	async function firstPaintForRequest(
+		request: FirstPaintRequest
+	): Promise<FirstPaintPayload | null> {
+		const paint = await resolveFirstPaint({
+			headers: request.request,
+			language: request.language,
+			now: request.now,
+			transport: createV2Transport({
+				backendURL: request.backendURL,
+				fetch: request.fetch,
+				headers: { ...request.headers },
+				testContext: request.request.get(TEST_CONTEXT_HEADER),
+			}),
+		});
+		return paint.contract === 2 ? firstPaintPayload(paint) : null;
+	};

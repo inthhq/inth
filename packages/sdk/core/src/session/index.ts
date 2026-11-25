@@ -91,6 +91,8 @@ export {
 	type FirstPaintResult,
 	type InstantOutcomes,
 	type ServerState,
+	firstPaintForRequest,
+	firstPaintPayload,
 	readCookie,
 	resolveFirstPaint,
 	serverState,

@@ -10,12 +10,18 @@ import type { APIContext, MiddlewareHandler } from 'astro';
 
 import { waitUntilFromLocals } from './api/handlers';
 import { resolveConsentContext } from './server';
+import type { ResolveConsentContextOptions } from './server';
 import type { InthResolvedOptions } from './types';
 
 /** Options for {@link createConsentMiddleware}. */
 export interface ConsentMiddlewareOptions {
 	/** Override fetch, mainly for tests. */
 	fetch?: typeof globalThis.fetch;
+	/**
+	 * Contract 2: `firstPaintForRequest` from `@inth/sdk-core/session`; see
+	 * `resolveConsentContext`.
+	 */
+	firstPaint?: ResolveConsentContextOptions['firstPaint'];
 	/**
 	 * Resolve this request's banner-experiment arm, for example from a
 	 * feature flag or a cookie. Overrides a static `experiment.arm`.
@@ -105,6 +111,7 @@ export const createConsentMiddleware = function createConsentMiddleware(
 		context.locals.inth = await resolveConsentContext({
 			experimentArm,
 			fetch: middlewareOptions.fetch,
+			firstPaint: middlewareOptions.firstPaint,
 			headers,
 			onBackgroundRevalidate: (revalidation) =>
 				waitUntilFromLocals(revalidation, context.locals),

@@ -20,7 +20,7 @@ import {
 	resolveRequestConsent,
 	resolveServerMode,
 } from '@inth/sdk/server';
-import type { ServerMode } from '@inth/sdk/server';
+import type { FirstPaintResolver, ServerMode } from '@inth/sdk/server';
 import type { RequestEvent } from '@sveltejs/kit';
 
 import type { InthProviderState } from '../types';
@@ -28,6 +28,13 @@ import type { InthLocals, ConsentRequestOptions } from './types';
 
 /** Options for {@link loadConsent}, when you call it from your own `load`. */
 export interface LoadConsentOptions extends ConsentRequestOptions {
+	/**
+	 * Contract 2: `firstPaintForRequest` from `@inth/sdk-core/session`. The
+	 * page then resolves with the backend's contract-2 `/v1/consent/init`
+	 * and the state's `initialFirstPaint`, which the server start gates on.
+	 * A project that answers contract 1 resolves as without it.
+	 */
+	firstPaint?: FirstPaintResolver;
 	/**
 	 * Keeps session reports and unfinished init requests alive after the response.
 	 * Used when `event.platform.context.waitUntil` is unavailable. Pass the
@@ -190,6 +197,7 @@ export const loadConsent = async function loadConsent(
 		adapter: '@inth/svelte',
 		experiment: options.experiment,
 		fetch: options.fetch,
+		firstPaint: options.firstPaint,
 		forwardHeaders: options.forwardHeaders,
 		// SvelteKit answers this app's own routes in-process, so the consent
 		// route never leaves the server and the request's host never picks
