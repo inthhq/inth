@@ -245,8 +245,17 @@ def await_vendor_probe(after: int, reason: str, measurement: bool) -> dict:
 
 
 def send_vendor_probe(measurement: bool) -> dict:
+    """Tap the probe button, and once more if the app reported no probe for 10 seconds:
+    a touch the emulator drops while SystemUI restarts never reaches the app."""
     count = len(vendor_probes())
     tap('fixture.vendor-probe')
+    deadline = time.monotonic() + 10
+    while not any(row.get('reason') == 'button' for row in vendor_probes()[count:]):
+        if time.monotonic() > deadline:
+            note('fixture.vendor-probe: no probe came of the tap; tapped again')
+            tap('fixture.vendor-probe')
+            break
+        time.sleep(0.25)
     return await_vendor_probe(count, 'button', measurement)
 
 
@@ -303,6 +312,30 @@ def await_firebase_event(name: str, timeout: float = 90) -> None:
     print(f'Firebase logged no {name} within {timeout:.0f} s; verify-vendor-firebase.py will report it')
 
 
+def firebase_mark() -> int:
+    log = out / 'firebase.log'
+    return log.stat().st_size if log.exists() else 0
+
+
+def firebase_connects(mark: int, timeout: float) -> bool:
+    """Whether the app's Firebase reached Google Play services' measurement service after mark.
+
+    Firebase queues events in the app until it has bound to that service. While Play
+    services is ANR-ing after a first boot, the bind can hang for the life of the process
+    ('Connection attempt already in progress' on every call, then 'Tasks have been queued
+    for a long time'), and a granted probe is never logged; a new process binds at once."""
+    log = out / 'firebase.log'
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if log.exists():
+            with log.open('rb') as file:
+                file.seek(mark)
+                if b'Connected to remote service' in file.read():
+                    return True
+        time.sleep(1)
+    return False
+
+
 def vendor_traffic_settles(after: int) -> tuple[int, list[dict]]:
     """Withdrawal may finish uploads already in flight; Sentry documents a final replay
     segment after stop and uploads replay every 5 seconds. Wait until vendor traffic
@@ -345,8 +378,17 @@ def journey() -> None:
 
     switch_measurement_on()
     capture('03-measurement-switched-on')
+    granting = firebase_mark()
     commit_preferences('inth.prefs.save', 'fixture.measurement', 'measurement:granted', switch_measurement_on)
     capture('04-measurement-granted')
+    # The grant queues Firebase work, so a healthy process binds within seconds. The probe
+    # goes out only once it has; the step still needs Firebase to log that very probe.
+    if not firebase_connects(granting, 60):
+        note('Firebase did not reach Google Play services within 60 s of the grant; relaunched the app')
+        relaunching = firebase_mark()
+        launch()
+        await_label('fixture.measurement', 'measurement:granted')
+        check(firebase_connects(relaunching, 90), 'Firebase did not reach Google Play services after a relaunch either')
     # Vendor step 3: measurement is the category every helper defaults to.
     grant_seq = governed_capture(0)[0]
     grant_probe = send_vendor_probe(True)
