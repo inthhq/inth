@@ -11,26 +11,28 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 /**
  * What a host running a policy-packs v2 session in another runtime (React Native) hands the stock
- * screens: the envelope, its words and the view revision, as `NativeSessionScreen` in
+ * screens: the envelope, its words and the view, as `NativeSessionScreen` in
  * `packages/react-native/src/protocol/snapshot.ts`. The session in that runtime records every act;
  * the screens only render the envelope's controls by kind and send back what the person did as a
  * [ConsentEnvelopeIntent]. The twin of `ConsentEnvelopeScreen` in Swift.
  */
 class ConsentEnvelopeScreen private constructor(
     val show: Show,
+    /** Names what this screen shows; every intent carries it back. */
+    val view: String,
     val viewRevision: String,
     val envelope: Envelope,
+    /** The first layer on screen: the envelope's, or a notice kept until the person acts on it. Null when none shows. */
+    val layer: Envelope?,
     val wording: Wording,
     val rights: Map<String, Right>,
     val staged: Map<String, Boolean>,
     val lifts: List<Lift>,
-    val firstLayerClosed: Boolean,
     val privacyPolicyUrl: String?,
     private val source: JsonObject,
 ) {
@@ -63,15 +65,19 @@ class ConsentEnvelopeScreen private constructor(
 
     data class Envelope(val firstLayer: String, val controls: List<Control>, val notices: List<String>, val hash: String)
 
-    data class Text(val label: String, val description: String, val missing: Boolean)
+    /**
+     * [missing]: a locked control without the pack's wording, for which nothing pressable renders.
+     * [lines]: the settings link carrying a notice shows that notice's other `settingsLink.*` words.
+     */
+    data class Text(val label: String, val description: String, val missing: Boolean, val lines: List<String>)
 
     data class Wording(val language: String, val controls: Map<String, Text>, val strings: Map<String, String>)
 
     /** A right's locked title and placement. [held]: a signal exercises it, so no stock screen lifts it. */
     data class Right(val title: String, val icon: String?, val persistent: Boolean, val held: Boolean)
 
-    /** A two-step lift waiting for its confirmation until [until], epoch milliseconds. */
-    data class Lift(val control: String, val right: String, val until: Double)
+    /** A two-step lift the session holds for `confirm(requestId)`, listed while its window, ending at [expiresAt] on the session clock, is open. */
+    data class Lift(val requestId: String, val control: String, val right: String, val expiresAt: String)
 
     /** One switch row, with the rows nested under it. */
     data class Row(
@@ -97,19 +103,22 @@ class ConsentEnvelopeScreen private constructor(
     enum class Surface { NOTICE, CHOICE, PERSISTENT_LINKS, NOTHING }
 
     val surface: Surface get() = when {
-        firstLayer != null -> if (envelope.firstLayer == "notice") Surface.NOTICE else Surface.CHOICE
+        layer != null -> if (layer.firstLayer == "notice") Surface.NOTICE else Surface.CHOICE
         persistentLinks.isEmpty() -> Surface.NOTHING
         else -> Surface.PERSISTENT_LINKS
     }
 
-    /** The first layer, or null when the envelope owes none or Close put it away. */
+    /** Whether a control renders: a locked one without the pack's wording does not. */
+    fun shows(control: Control): Boolean = wording.controls[control.id]?.missing != true
+
+    /** The first layer, or null when none shows. A locked control without its words is left out. */
     val firstLayer: FirstLayer? get() {
-        if (envelope.firstLayer == "none" || firstLayerClosed) return null
-        val first = envelope.controls.filter { it.layer == "first" }
+        val layer = layer ?: return null
+        val first = layer.controls.filter { it.layer == "first" && shows(it) }
         fun primary(kind: String) = first.firstOrNull { it.kind == kind && it.group == "primary" }
-        val order = if (envelope.firstLayer == "notice") listOf("acknowledge", "settings-link") else listOf("reject-all", "accept-all", "settings-link")
+        val order = if (layer.firstLayer == "notice") listOf("acknowledge", "settings-link") else listOf("reject-all", "accept-all", "settings-link")
         return FirstLayer(
-            objections = first.filter { it.kind == "objection-switch" }.map(::row),
+            objections = first.filter { it.kind == "objection-switch" }.map { row(it, layer) },
             actions = order.mapNotNull(::primary),
             close = primary("close"),
             links = first.filter { it.group == "links" || it.kind == "right-link" },
@@ -118,23 +127,27 @@ class ConsentEnvelopeScreen private constructor(
 
     /** Purpose switches with their nested rows, then objection switches. */
     val settingsRows: List<Row> get() =
-        envelope.controls.filter { it.kind == "purpose-switch" }.map(::row) + envelope.controls.filter { it.kind == "objection-switch" }.map(::row)
+        envelope.controls.filter { it.kind == "purpose-switch" && shows(it) }.map { row(it, envelope) } +
+            envelope.controls.filter { it.kind == "objection-switch" && shows(it) }.map { row(it, envelope) }
 
     /** Right links, the notice-at-collection link and the signal status line, under the rows. */
     val settingsLinks: List<Control> get() =
-        envelope.controls.filter { it.kind == "right-link" || it.kind == "notice-at-collection-link" || it.kind == "signal-status" }
+        envelope.controls.filter { (it.kind == "right-link" || it.kind == "notice-at-collection-link" || it.kind == "signal-status") && shows(it) }
 
     /** Reject all, then accept all, in the settings footer. */
     val decisions: List<Control> get() = listOf("reject-all", "accept-all").flatMap { kind -> envelope.controls.filter { it.kind == kind } }
 
     /** The links that stay once the first layer is gone: the settings link carrying a notice, the notice at collection and the rights placed as persistent links. */
     val persistentLinks: List<Control> get() = envelope.controls.filter { control ->
-        (control.kind == "settings-link" && control.id == "links:settings") || control.kind == "notice-at-collection-link" ||
-            (control.kind == "right-link" && control.rights.any { rights[it]?.persistent == true })
+        shows(control) && ((control.kind == "settings-link" && control.id == "links:settings") || control.kind == "notice-at-collection-link" ||
+            (control.kind == "right-link" && control.rights.any { rights[it]?.persistent == true }))
     }
 
     /** A control's label as the session words it. */
     fun label(control: Control): String = wording.controls[control.id]?.label ?: control.id
+
+    /** The words shown under a control's label: the settings link's `settingsLink.*` lines. */
+    fun lines(control: Control): List<String> = wording.controls[control.id]?.lines.orEmpty()
 
     /** A package string, such as `saveError`. */
     fun string(key: String): String = wording.strings[key] ?: key
@@ -142,20 +155,24 @@ class ConsentEnvelopeScreen private constructor(
     /** Whether a switch shows on: the staged edit, else its envelope value. */
     fun shownValue(control: Control): Boolean = staged[control.id] ?: (control.value == Value.ON)
 
-    /** Whether the lift of [right] on [control] waits for its confirmation at [now], epoch milliseconds. */
-    fun confirming(control: Control, right: String, now: Double): Boolean =
-        lifts.any { it.control == control.id && it.right == right && now < it.until }
+    /** The lift of [right] on [control] the session holds for its confirmation, if any. */
+    fun confirming(control: Control, right: String): Lift? = lifts.firstOrNull { it.control == control.id && it.right == right }
+
+    /** The rights showing their lift confirmation in settings, as `control|right`. */
+    val confirmations: List<String> get() = lifts.filter { lift ->
+        envelope.controls.any { it.id == lift.control && lift.right in it.exercised && !it.disabled && rights[lift.right]?.held != true }
+    }.map { "${it.control}|${it.right}" }
 
     /** Whether a right link is one entry for an alternative group of several rights. */
     fun groups(control: Control): Boolean = control.alternativeGroup != null && control.rights.size > 1
 
-    private fun row(control: Control): Row {
+    private fun row(control: Control, envelope: Envelope): Row {
         val actionable = !control.disabled && !(control.kind == "consent-step" && control.actor == "guardian")
         return Row(
             control = control, label = label(control), description = wording.controls[control.id]?.description.orEmpty(),
             value = if (stages(control)) shownValue(control) else control.value == Value.ON,
             disabled = !actionable,
-            children = envelope.controls.filter { it.parent == control.id }.map(::row),
+            children = envelope.controls.filter { it.parent == control.id && shows(it) }.map { row(it, envelope) },
         )
     }
 
@@ -179,22 +196,25 @@ class ConsentEnvelopeScreen private constructor(
 
         private fun screen(o: JsonObject): ConsentEnvelopeScreen? {
             if (o["v"].integer() != 1) return null
-            val envelope = o["envelope"] as? JsonObject ?: return null
             val wording = o["wording"] as? JsonObject ?: return null
+            if ("layer" !in o) return null
             return ConsentEnvelopeScreen(
                 show = when (o["show"].text()) { "first-layer" -> Show.FIRST_LAYER; "settings" -> Show.SETTINGS; else -> return null },
+                view = o["view"].text() ?: return null,
                 viewRevision = o["viewRevision"].text() ?: return null,
-                envelope = Envelope(
-                    firstLayer = envelope["firstLayer"].text() ?: return null,
-                    controls = (envelope["controls"] as? JsonArray)?.map { control(it as? JsonObject ?: return null) ?: return null } ?: return null,
-                    notices = (envelope["notices"] as? JsonArray)?.map { it.text() ?: return null } ?: return null,
-                    hash = envelope["hash"].text() ?: return null,
-                ),
+                envelope = envelope(o["envelope"] as? JsonObject ?: return null) ?: return null,
+                layer = when (val layer = o["layer"]) {
+                    JsonNull -> null
+                    else -> envelope(layer as? JsonObject ?: return null) ?: return null
+                },
                 wording = Wording(
                     language = wording["language"].text() ?: return null,
                     controls = (wording["controls"] as? JsonObject)?.mapValues { (_, value) ->
                         val text = value as? JsonObject ?: return null
-                        Text(text["label"].text() ?: return null, text["description"].text() ?: return null, text["missing"].flag() ?: return null)
+                        Text(
+                            text["label"].text() ?: return null, text["description"].text() ?: return null, text["missing"].flag() ?: return null,
+                            (text["lines"] as? JsonArray)?.map { it.text() ?: return null } ?: return null,
+                        )
                     } ?: return null,
                     strings = (wording["strings"] as? JsonObject)?.mapValues { it.value.text() ?: return null } ?: return null,
                 ),
@@ -205,12 +225,20 @@ class ConsentEnvelopeScreen private constructor(
                 staged = (o["staged"] as? JsonObject)?.mapValues { it.value.flag() ?: return null } ?: return null,
                 lifts = (o["lifts"] as? JsonArray)?.map {
                     val lift = it as? JsonObject ?: return null
-                    Lift(lift["control"].text() ?: return null, lift["right"].text() ?: return null,
-                        (lift["until"] as? JsonPrimitive)?.doubleOrNull ?: return null)
+                    Lift(lift["requestId"].text() ?: return null, lift["control"].text() ?: return null, lift["right"].text() ?: return null,
+                        lift["expiresAt"].text() ?: return null)
                 } ?: return null,
-                firstLayerClosed = o["firstLayerClosed"].flag() ?: return null,
                 privacyPolicyUrl = o["privacyPolicyUrl"].text(),
                 source = o,
+            )
+        }
+
+        private fun envelope(o: JsonObject): Envelope? {
+            return Envelope(
+                firstLayer = o["firstLayer"].text() ?: return null,
+                controls = (o["controls"] as? JsonArray)?.map { control(it as? JsonObject ?: return null) ?: return null } ?: return null,
+                notices = (o["notices"] as? JsonArray)?.map { it.text() ?: return null } ?: return null,
+                hash = o["hash"].text() ?: return null,
             )
         }
 
@@ -248,8 +276,11 @@ class ConsentEnvelopeScreen private constructor(
     }
 }
 
-/** The surfaces a screen counts as delivered. */
+/** The surfaces whose body, links and objection rows count as delivered. */
 enum class ConsentEnvelopeSurface(val wire: String) { FIRST_LAYER("first-layer"), SETTINGS("settings"), PERSISTENT_LINKS("persistent-links") }
+
+/** How the first layer is dismissed: Close, or a Continue the host app wires. */
+enum class ConsentEnvelopeDismissal(val wire: String) { CLOSE("close"), CONTINUE("continue") }
 
 /** Where a press came from, as the session records it. */
 enum class ConsentEnvelopeSource(val wire: String) { BANNER("banner"), DIALOG("dialog"), WIDGET("widget") }
@@ -259,19 +290,21 @@ sealed interface ConsentEnvelopeIntent {
     data class Press(val control: String, val source: ConsentEnvelopeSource, val value: Boolean? = null, val right: String? = null, val lift: Boolean? = null) : ConsentEnvelopeIntent
     data class Set(val control: String, val value: Boolean) : ConsentEnvelopeIntent
     data object Save : ConsentEnvelopeIntent
-    data object Dismiss : ConsentEnvelopeIntent
-    data class CancelLift(val control: String, val right: String) : ConsentEnvelopeIntent
-    data class Delivered(val surface: ConsentEnvelopeSurface) : ConsentEnvelopeIntent
+    data class Dismiss(val how: ConsentEnvelopeDismissal) : ConsentEnvelopeIntent
+    data class ConfirmLift(val requestId: String) : ConsentEnvelopeIntent
+    data class CancelLift(val requestId: String) : ConsentEnvelopeIntent
+    /** A surface's body, or one of its links or objection rows ([control]), was half on screen. */
+    data class Delivered(val surface: ConsentEnvelopeSurface, val control: String? = null) : ConsentEnvelopeIntent
     data object Closed : ConsentEnvelopeIntent
 
     /** Whether the session answers it. */
-    val answered: Boolean get() = this is Press || this == Save || this == Dismiss
+    val answered: Boolean get() = this is Press || this == Save || this is Dismiss || this is ConfirmLift
 
     /** The `NativeSessionIntent` JSON for this intent on [screen]. */
     fun json(id: String, screen: ConsentEnvelopeScreen): String = buildJsonObject {
         put("id", id)
         put("viewRevision", screen.viewRevision)
-        put("view", screen.envelope.hash)
+        put("view", screen.view)
         when (val intent = this@ConsentEnvelopeIntent) {
             is Press -> {
                 put("type", "press")
@@ -287,15 +320,22 @@ sealed interface ConsentEnvelopeIntent {
                 put("value", intent.value)
             }
             Save -> put("type", "save")
-            Dismiss -> put("type", "dismiss")
+            is Dismiss -> {
+                put("type", "dismiss")
+                put("how", intent.how.wire)
+            }
+            is ConfirmLift -> {
+                put("type", "confirm-lift")
+                put("requestId", intent.requestId)
+            }
             is CancelLift -> {
                 put("type", "cancel-lift")
-                put("control", intent.control)
-                put("right", intent.right)
+                put("requestId", intent.requestId)
             }
             is Delivered -> {
                 put("type", "delivered")
                 put("surface", intent.surface.wire)
+                intent.control?.let { put("control", it) }
             }
             Closed -> put("type", "closed")
         }
@@ -307,12 +347,10 @@ sealed interface ConsentEnvelopeIntent {
  * shows of it, and the intents it sent and is waiting on. The stock screens read it. Use it from
  * the main thread. The twin of `ConsentEnvelopeSession` in Swift.
  *
- * @param clock Epoch milliseconds, for the lift confirmation's window.
  * @param send Hands the host one `NativeSessionIntent` JSON.
  */
 class ConsentEnvelopeSession(
     screen: ConsentEnvelopeScreen,
-    private val clock: () -> Double = { System.currentTimeMillis().toDouble() },
     private val send: (String) -> Unit,
 ) {
     var screen by mutableStateOf(screen); private set
@@ -379,7 +417,13 @@ class ConsentEnvelopeSession(
     fun save() = intent(ConsentEnvelopeIntent.Save) { ok -> if (ok) closeLocally() }
 
     /** Close the first layer, recorded by the session. */
-    fun dismiss() = intent(ConsentEnvelopeIntent.Dismiss)
+    fun dismiss() = intent(ConsentEnvelopeIntent.Dismiss(ConsentEnvelopeDismissal.CLOSE))
+
+    /**
+     * A Continue the host app wires: the session records it as a dismissal, refusing only what is
+     * unanswered where the pack says Continue refuses. The stock screens show none.
+     */
+    fun continueFirstLayer() = intent(ConsentEnvelopeIntent.Dismiss(ConsentEnvelopeDismissal.CONTINUE))
 
     /** Exercise a right from its title. Inert once exercised. */
     fun exercise(control: ConsentEnvelopeScreen.Control, right: String, source: ConsentEnvelopeSource) {
@@ -387,14 +431,17 @@ class ConsentEnvelopeSession(
         press(control, source, right = right)
     }
 
-    /** Lift an exercised right: its first step, or the confirming second. */
+    /** Lift an exercised right. A two-step right then waits for [confirmLift]; pressing it again while it waits asks for the same request. */
     fun lift(control: ConsentEnvelopeScreen.Control, right: String) = press(control, ConsentEnvelopeSource.DIALOG, right = right, lift = true)
 
-    /** Put a lift's confirmation away without lifting. */
-    fun cancelLift(control: ConsentEnvelopeScreen.Control, right: String) = intent(ConsentEnvelopeIntent.CancelLift(control.id, right))
+    /** The second step of the lift the confirmation shows: that request and no other. */
+    fun confirmLift(lift: ConsentEnvelopeScreen.Lift) = intent(ConsentEnvelopeIntent.ConfirmLift(lift.requestId))
 
-    /** Whether the lift of [right] on [control] waits for its confirmation now. */
-    fun confirming(control: ConsentEnvelopeScreen.Control, right: String): Boolean = screen.confirming(control, right, clock())
+    /** Put a lift's confirmation away without lifting; the session drops that request. */
+    fun cancelLift(lift: ConsentEnvelopeScreen.Lift) = intent(ConsentEnvelopeIntent.CancelLift(lift.requestId))
+
+    /** The lift of [right] on [control] waiting for its confirmation, if any. */
+    fun confirming(control: ConsentEnvelopeScreen.Control, right: String): ConsentEnvelopeScreen.Lift? = screen.confirming(control, right)
 
     fun openSettings() {
         settings = true
@@ -413,9 +460,9 @@ class ConsentEnvelopeSession(
         onChange?.invoke()
     }
 
-    /** A surface was at least half on screen for a frame. Sent once per surface and envelope. */
-    fun visible(surface: ConsentEnvelopeSurface) {
-        if (delivered.add("${surface.wire}|${screen.envelope.hash}")) intent(ConsentEnvelopeIntent.Delivered(surface))
+    /** A surface's body, or the link or objection row [control], was at least half inside its window and scroll container. Sent once per element and view. */
+    fun visible(surface: ConsentEnvelopeSurface, control: String? = null) {
+        if (delivered.add("${surface.wire}|${control.orEmpty()}|${screen.view}")) intent(ConsentEnvelopeIntent.Delivered(surface, control))
     }
 
     enum class Shows { NOTICE, CHOICE, SETTINGS, PERSISTENT_LINKS, NOTHING }

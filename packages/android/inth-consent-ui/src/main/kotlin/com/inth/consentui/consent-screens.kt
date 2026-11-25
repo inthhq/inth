@@ -1524,16 +1524,19 @@ private const val OPT_OUT_ICON_PNG = "iVBORw0KGgoAAAANSUhEUgAAAFoAAAAqCAYAAAAzik
 }
 
 /**
- * Reports a contract-2 surface once at least half of it is inside the window, clipped by its
- * parents, for a frame, which is when it counts as delivered (impl/sdk.md §4.6). The session
- * sends it once per surface and envelope.
+ * Reports a contract-2 surface body, link or objection row ([control]) once at least half of it is
+ * inside the window clipped by its parents, its scroll container included, for a frame, which is
+ * when it counts as delivered (impl/sdk.md §4.6). Measured again on every layout, scroll and window
+ * size change; a measurement a newer one or another view overtook within that frame counts for
+ * nothing. The session sends each once per element and view.
  */
-@Composable private fun deliveredWhenVisible(session: ConsentEnvelopeSession, surface: ConsentEnvelopeSurface): Modifier {
+@Composable private fun deliveredWhenVisible(session: ConsentEnvelopeSession, surface: ConsentEnvelopeSurface, control: String? = null): Modifier {
     var share by remember { mutableStateOf(0f) }
-    LaunchedEffect(share >= 0.5f, session.screen.envelope.hash) {
+    val view = session.screen.view
+    LaunchedEffect(share >= 0.5f, view) {
         if (share < 0.5f) return@LaunchedEffect
         withFrameNanos {}
-        if (share >= 0.5f) session.visible(surface)
+        if (share >= 0.5f && session.screen.view == view) session.visible(surface, control)
     }
     return Modifier.onGloballyPositioned { coordinates ->
         val area = coordinates.size.width.toFloat() * coordinates.size.height
@@ -1557,40 +1560,48 @@ private fun openPolicy(context: android.content.Context, url: String?) {
     }
 }
 
-/** A switch row with its nested rows. A guardian's step shows locked with its note. */
-@Composable private fun EnvelopeRow(session: ConsentEnvelopeSession, row: ConsentEnvelopeScreen.Row, depth: Int = 0) {
-    ChoiceRow(row.label, row.description, row.value, "inth.prefs.control.${row.control.id}.switch", enabled = !row.disabled && !session.busy,
-        inset = 16.dp + 16.dp * depth) { session.toggle(row, it) }
-    row.children.forEach { EnvelopeRow(session, it, depth + 1) }
+/** A switch row with its nested rows. A guardian's step shows locked with its note. An objection row counts as delivered by its own visibility. */
+@Composable private fun EnvelopeRow(session: ConsentEnvelopeSession, row: ConsentEnvelopeScreen.Row, surface: ConsentEnvelopeSurface, depth: Int = 0) {
+    val measured = if (row.control.kind == "objection-switch") deliveredWhenVisible(session, surface, row.control.id) else Modifier
+    Column(measured) {
+        ChoiceRow(row.label, row.description, row.value, "inth.prefs.control.${row.control.id}.switch", enabled = !row.disabled && !session.busy,
+            inset = 16.dp + 16.dp * depth) { session.toggle(row, it) }
+    }
+    row.children.forEach { EnvelopeRow(session, it, surface, depth + 1) }
 }
 
 /**
  * A first-layer or persistent link: the settings link opens settings, the notice at collection
  * records its press and opens the privacy policy, a single right not yet exercised is exercised,
- * and any other right opens settings, where its status and lift are.
+ * and any other right opens settings, where its status and lift are. The settings link carrying a
+ * notice shows that notice's words under it. Each link counts as delivered by its own visibility.
  */
-@Composable private fun EnvelopeLink(session: ConsentEnvelopeSession, control: ConsentEnvelopeScreen.Control, source: ConsentEnvelopeSource, showsStatus: Boolean) {
+@Composable private fun EnvelopeLink(session: ConsentEnvelopeSession, control: ConsentEnvelopeScreen.Control, source: ConsentEnvelopeSource,
+    surface: ConsentEnvelopeSurface, showsStatus: Boolean) {
     val screen = session.screen
     val context = LocalContext.current
     if (control.kind == "signal-status") { Body(screen.label(control), style = footnoteStyle()); return }
     val icon = control.rights.firstOrNull()?.let { screen.rights[it]?.icon } ?: control.icon
-    EnvelopeLinkButton(screen.label(control), "inth.link.${control.id}", icon, !session.busy) {
-        when (control.kind) {
-            "settings-link" -> session.openSettings()
-            "notice-at-collection-link" -> { session.press(control, source); openPolicy(context, screen.privacyPolicyUrl) }
-            else -> {
-                val right = control.rights.singleOrNull()
-                if (right != null && right !in control.exercised) session.exercise(control, right, source) else session.openSettings()
+    Column(deliveredWhenVisible(session, surface, control.id)) {
+        EnvelopeLinkButton(screen.label(control), "inth.link.${control.id}", icon, !session.busy) {
+            when (control.kind) {
+                "settings-link" -> session.openSettings()
+                "notice-at-collection-link" -> { session.press(control, source); openPolicy(context, screen.privacyPolicyUrl) }
+                else -> {
+                    val right = control.rights.singleOrNull()
+                    if (right != null && right !in control.exercised) session.exercise(control, right, source) else session.openSettings()
+                }
             }
         }
+        screen.lines(control).forEach { Body(it, style = footnoteStyle()) }
+        if (showsStatus && control.exercised.isNotEmpty()) Body(screen.string("rightExercised"), style = footnoteStyle())
     }
-    if (showsStatus && control.exercised.isNotEmpty()) Body(screen.string("rightExercised"), style = footnoteStyle())
 }
 
 /**
  * One right: its locked title exercises it; once exercised the title shows the status, and a
- * separate action lifts it unless a signal holds it. A two-step lift shows its confirmation, the
- * description over Dismiss and Confirm, under the right.
+ * separate action lifts it unless a signal holds it. A two-step lift the session holds shows its
+ * confirmation, the description over Dismiss and Confirm for that request, under the right.
  */
 @Composable private fun EnvelopeRight(session: ConsentEnvelopeSession, control: ConsentEnvelopeScreen.Control, right: String) {
     val screen = session.screen
@@ -1601,14 +1612,14 @@ private fun openPolicy(context: android.content.Context, url: String?) {
         EnvelopeLinkButton(screen.rights[right]?.title ?: right, "inth.prefs.right.$right", screen.rights[right]?.icon ?: control.icon,
             !session.busy && !exercised && !control.disabled) { session.exercise(control, right, ConsentEnvelopeSource.DIALOG) }
         if (exercised) Body(screen.string("rightExercised"), style = footnoteStyle())
-        if (exercised && !held && !confirming) {
+        if (exercised && !held && confirming == null) {
             EnvelopeLinkButton(screen.string("liftRight"), "inth.prefs.right.$right.lift", null, !session.busy) { session.lift(control, right) }
         }
-        if (exercised && !held && confirming) {
+        if (exercised && !held && confirming != null) {
             Body(screen.string("confirmRightLiftDescription"), style = footnoteStyle())
             EqualDecisions {
-                ConsentButton(screen.string("dismiss"), "inth.prefs.right.$right.lift.dismiss", !session.busy, ButtonVariant.QUIET, settings = true) { session.cancelLift(control, right) }
-                ConsentButton(screen.string("confirmRightLift"), "inth.prefs.right.$right.lift.confirm", !session.busy, ButtonVariant.ACCENT, settings = true) { session.lift(control, right) }
+                ConsentButton(screen.string("dismiss"), "inth.prefs.right.$right.lift.dismiss", !session.busy, ButtonVariant.QUIET, settings = true) { session.cancelLift(confirming) }
+                ConsentButton(screen.string("confirmRightLift"), "inth.prefs.right.$right.lift.confirm", !session.busy, ButtonVariant.ACCENT, settings = true) { session.confirmLift(confirming) }
             }
         }
     }
@@ -1620,8 +1631,10 @@ private fun openPolicy(context: android.content.Context, url: String?) {
     val context = LocalContext.current
     when {
         control.kind == "signal-status" -> Body(screen.label(control), style = footnoteStyle())
-        control.kind == "notice-at-collection-link" -> EnvelopeLinkButton(screen.label(control), "inth.prefs.link.${control.id}", null, !session.busy) {
-            session.press(control, ConsentEnvelopeSource.DIALOG); openPolicy(context, screen.privacyPolicyUrl)
+        control.kind == "notice-at-collection-link" -> Column(deliveredWhenVisible(session, ConsentEnvelopeSurface.SETTINGS, control.id)) {
+            EnvelopeLinkButton(screen.label(control), "inth.prefs.link.${control.id}", null, !session.busy) {
+                session.press(control, ConsentEnvelopeSource.DIALOG); openPolicy(context, screen.privacyPolicyUrl)
+            }
         }
         screen.groups(control) -> {
             val expanded = session.openGroup == control.id
@@ -1649,8 +1662,8 @@ private fun openPolicy(context: android.content.Context, url: String?) {
     Column(Modifier.padding(theme.spacing.md + theme.spacing.xs), verticalArrangement = Arrangement.spacedBy(theme.spacing.sm + theme.spacing.xs)) {
         if (layer != null) {
             Heading(screen.string("title"), "inth.notice.title", MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
-            Body(screen.string("body"))
-            layer.objections.forEach { EnvelopeRow(session, it) }
+            Body(screen.string("body"), deliveredWhenVisible(session, ConsentEnvelopeSurface.FIRST_LAYER))
+            layer.objections.forEach { EnvelopeRow(session, it, ConsentEnvelopeSurface.FIRST_LAYER) }
             EqualDecisions {
                 layer.actions.forEach { action ->
                     if (action.kind == "settings-link") ConsentButton(screen.label(action), "inth.first-layer.customize", !session.busy, ButtonVariant.QUIET, settings = true) { session.openSettings() }
@@ -1658,8 +1671,8 @@ private fun openPolicy(context: android.content.Context, url: String?) {
                 }
             }
             layer.close?.let { close -> EnvelopeLinkButton(screen.label(close), "inth.first-layer.close", null, !session.busy) { session.dismiss() } }
-            Column(deliveredWhenVisible(session, ConsentEnvelopeSurface.FIRST_LAYER).testTag("inth.first-layer.links")) {
-                layer.links.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.BANNER, showsStatus = true) }
+            Column(Modifier.testTag("inth.first-layer.links")) {
+                layer.links.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.BANNER, ConsentEnvelopeSurface.FIRST_LAYER, showsStatus = true) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PolicyLink(screen.privacyPolicyUrl ?: privacyPolicyUrl, p.iabCopy, footnoteStyle())
@@ -1667,8 +1680,8 @@ private fun openPolicy(context: android.content.Context, url: String?) {
                 if (theme.showsBranding) ProviderBranding(p.copy.securedBy, "inth.notice.branding", Modifier)
             }
         } else {
-            Column(deliveredWhenVisible(session, ConsentEnvelopeSurface.PERSISTENT_LINKS).testTag("inth.persistent-links")) {
-                screen.persistentLinks.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.WIDGET, showsStatus = false) }
+            Column(Modifier.testTag("inth.persistent-links")) {
+                screen.persistentLinks.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.WIDGET, ConsentEnvelopeSurface.PERSISTENT_LINKS, showsStatus = false) }
             }
         }
         EnvelopeFailure(session)
@@ -1697,11 +1710,12 @@ private fun openPolicy(context: android.content.Context, url: String?) {
         }, color = theme.slot(ConsentTheme.Slot.ConsentBannerTitle).color ?: theme.colors.text, textAlign = if (centered) TextAlign.Center else null)
         Text(screen.string("body"), style = if (card) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
             color = (theme.slot(ConsentTheme.Slot.ConsentBannerDescription).color ?: if (centered) theme.colors.textMuted else theme.colors.text).color(),
-            textAlign = if (centered) TextAlign.Center else null, modifier = Modifier.testTag("inth.first-layer.body"))
+            textAlign = if (centered) TextAlign.Center else null,
+            modifier = deliveredWhenVisible(session, ConsentEnvelopeSurface.FIRST_LAYER).testTag("inth.first-layer.body"))
         screen.firstLayer?.let { layer ->
-            layer.objections.forEach { EnvelopeRow(session, it) }
-            Column(deliveredWhenVisible(session, ConsentEnvelopeSurface.FIRST_LAYER).testTag("inth.first-layer.links")) {
-                layer.links.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.BANNER, showsStatus = true) }
+            layer.objections.forEach { EnvelopeRow(session, it, ConsentEnvelopeSurface.FIRST_LAYER) }
+            Column(Modifier.testTag("inth.first-layer.links")) {
+                layer.links.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.BANNER, ConsentEnvelopeSurface.FIRST_LAYER, showsStatus = true) }
             }
         }
         PolicyLink(screen.privacyPolicyUrl ?: policyUrl, p.iabCopy, if (chrome == FirstLayerChrome.Standard) MaterialTheme.typography.bodyMedium else footnoteStyle())
@@ -1752,7 +1766,7 @@ private fun openPolicy(context: android.content.Context, url: String?) {
     LazyColumn(Modifier.fillMaxSize().then(deliveredWhenVisible(session, ConsentEnvelopeSurface.SETTINGS)).testTag("inth.prefs"),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
         item { Body(screen.string("dialogDescription"), Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
-        group(rows.size, key = { rows[it].control.id }) { index -> EnvelopeRow(session, rows[index]) }
+        group(rows.size, key = { rows[it].control.id }) { index -> EnvelopeRow(session, rows[index], ConsentEnvelopeSurface.SETTINGS) }
         if (links.isNotEmpty()) item { Spacer(Modifier.height(16.dp)) }
         group(links.size, key = { "link:" + links[it].id }) { index ->
             Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { EnvelopeSettingsLink(session, links[index]) }
