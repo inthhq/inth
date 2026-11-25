@@ -31,6 +31,8 @@ import {
 	resolveStorageKeys,
 	STORED_NAMES_CHECK,
 	storageKeyFamilies,
+	TEST_RECORD_V4_KEY,
+	v3RecordNames,
 } from '../libs/storage-keys';
 import { vendorAxisActive } from '../libs/vendors';
 import { loaderRuleOf } from '../modules/catalogue-rule';
@@ -576,17 +578,23 @@ const OPEN_GATE = { nextChangeAt: null, open: true, reasons: [] } as const;
  * Inline code setting `z()` true when the browser holds something the
  * contract-2 render did not read: another record v4 cookie value, a GPC
  * signal the request lacked, or an open gate past its change instant.
- * `K`, `P`, `G`, `D` are taken.
+ * When the render read no record v4 cookie, a localStorage record v4 or
+ * any v3 record (`Q`, none for a test session) sets it too: the session
+ * reads its restrictions after hydration. `K`, `P`, `G`, `D`, `Q`, `H`
+ * are taken.
  */
 const contractTwoCheck = function contractTwoCheck(
-	paint: FirstPaintPayload
+	paint: FirstPaintPayload,
+	storage: ReturnType<typeof storageFor>
 ): string {
 	const deadline =
 		paint.nextChangeAt === null ? null : Date.parse(paint.nextChangeAt);
 	const gpc = paint.gpc
 		? ''
 		: 'try{if(navigator.globalPrivacyControl===true)return true}catch(x){}';
-	return `var K=${inlineJSON(paint.cookie.name)},P=${inlineJSON(paint.cookie.value)},D=${inlineJSON(deadline)},z=function(){${gpc}if(D!==null&&!(Date.now()<D))return true;try{for(var a=document.cookie.split(/;\\s*/),j=0,v=null;j<a.length;j++){var m=a[j].indexOf('=');if(a[j].slice(0,m)===K)v=a[j].slice(m+1)}return v!==P}catch(x){return true}};if(z())return;`;
+	const v3 =
+		paint.cookie.name === TEST_RECORD_V4_KEY ? [] : v3RecordNames(storage);
+	return `var K=${inlineJSON(paint.cookie.name)},P=${inlineJSON(paint.cookie.value)},D=${inlineJSON(deadline)},Q=${inlineJSON(v3)},H=${STORED_NAMES_CHECK},z=function(){${gpc}if(D!==null&&!(Date.now()<D))return true;try{for(var a=document.cookie.split(/;\\s*/),j=0,v=null;j<a.length;j++){var m=a[j].indexOf('=');if(a[j].slice(0,m)===K)v=a[j].slice(m+1)}if(v!==P)return true}catch(x){return true}if(P!==null)return false;try{if(localStorage.getItem(K)!==null)return true}catch(x){}return H(Q)};if(z())return;`;
 };
 
 /**
@@ -646,7 +654,7 @@ const contractTwoStartPlan = function contractTwoStartPlan(
 		return nothingStarted(renderId);
 	}
 	const code = startCode({
-		check: contractTwoCheck(paint),
+		check: contractTwoCheck(paint, storageFor(options)),
 		preludes,
 		renderId,
 		startedKeys,
