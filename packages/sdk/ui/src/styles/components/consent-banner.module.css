@@ -251,7 +251,9 @@
 		}
 
 		.root[data-close] .text {
-			padding-inline-end: calc(var(--inth-space-lg) + var(--inth-space-xs));
+			align-self: flex-start;
+			inline-size: calc(100% - var(--inth-space-lg) - var(--inth-space-xs));
+			overflow-wrap: anywhere;
 		}
 
 		/* Every button takes an equal track, grouped or not. A group keeps

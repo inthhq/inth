@@ -395,9 +395,13 @@
 	}
 
 	/* The title leaves the × its corner, and breaks a word too long for
-	   what is left rather than widen the card past the ×. */
+	   what is left rather than widen the card past the ×. Its box is cut
+	   short from the head's start, not padded at its own end: a title in
+	   another direction than the prompt (a fallback language) still
+	   clears the ×. */
 	.root[data-close] .title {
-		padding-inline-end: calc(var(--inth-space-lg) + var(--inth-space-xs));
+		align-self: flex-start;
+		inline-size: calc(100% - var(--inth-space-lg) - var(--inth-space-xs));
 		overflow-wrap: anywhere;
 	}
 

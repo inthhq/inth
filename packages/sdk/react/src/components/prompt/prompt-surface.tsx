@@ -441,11 +441,14 @@ const SurfaceContent = ({
 	/** A choice was made here: release, announce and return focus as the prompt leaves. */
 	const committed = useRef<string | null>(null);
 	/**
-	 * The hold of the contract-2 press `committed` speaks for. A press core
-	 * refuses takes back only its own announcement, never a later press's
-	 * with the same words.
+	 * The hold of the contract-2 press `committed` speaks for, until core
+	 * has answered it. A press core refuses takes back only its own
+	 * announcement, never a later press's with the same words; one still
+	 * unanswered announces nothing, however the prompt came to leave.
 	 */
 	const committedBy = useRef<object | null>(null);
+	/** The hold of the last press core recorded: its announcement may run. */
+	const [recordedBy, setRecordedBy] = useState<object | null>(null);
 	const pendingPanelFocus = useRef(false);
 	/** Folding the options returns focus to Customize once it renders again. */
 	const pendingExpandFocus = useRef(false);
@@ -645,7 +648,13 @@ const SurfaceContent = ({
 	// page's status region, and focus moves to "Your Privacy Choices"
 	// (BNR-06). Not when the dialog took over.
 	useEffect(() => {
-		if (phase === 'shown' || committed.current === null) {
+		if (
+			phase === 'shown' ||
+			committed.current === null ||
+			// Core has not answered the press yet (the prompt left for
+			// another reason): it speaks once it is recorded.
+			(committedBy.current !== null && committedBy.current !== recordedBy)
+		) {
 			return;
 		}
 		const message = committed.current;
@@ -665,7 +674,7 @@ const SurfaceContent = ({
 		) {
 			focusReturnTarget();
 		}
-	}, [phase, activeUI, pageRegion]);
+	}, [phase, activeUI, pageRegion, recordedBy]);
 
 	// Blocking (BNR-13): the shell, card and tag together, is the modal
 	// boundary (PERM-08). Focus moves to the card and stays in the shell.
@@ -932,10 +941,12 @@ const SurfaceContent = ({
 	};
 	/**
 	 * Holds the prompt as it stands from a contract-2 press until core has
-	 * answered it (`answer` resolves whether it was recorded).
+	 * answered it (`answer` resolves whether it was recorded). `said` is
+	 * what the press announces once recorded (`''`: nothing).
 	 */
-	const heldUntil = (answer: () => Promise<boolean>) => {
+	const heldUntil = (said: string, answer: () => Promise<boolean>) => {
 		const made = hold();
+		committed.current = said;
 		committedBy.current = made;
 		// The button itself, inside a shadow root too. A click that did not
 		// focus its button (a pointer in Safari) has none to return to.
@@ -955,6 +966,11 @@ const SurfaceContent = ({
 				recorded = false;
 			}
 			if (recorded) {
+				// Answered: the prompt leaves on this press, so it says this
+				// press's words, even if a later press is still in flight.
+				committed.current = said;
+				committedBy.current = made;
+				setRecordedBy(made);
 				return;
 			}
 			setChoice((current) => (current === made ? null : current));
@@ -969,13 +985,6 @@ const SurfaceContent = ({
 		if (!envelope) {
 			return;
 		}
-		if (action === 'reject') {
-			committed.current = envelope.slots['announce.rejected'];
-		} else if (action === 'dismiss') {
-			committed.current = '';
-		} else if (action !== 'customize') {
-			committed.current = envelope.slots['announce.saved'];
-		}
 		const actions =
 			layer === 'first'
 				? (shownBanner?.actions ?? envelope.actions)
@@ -984,7 +993,13 @@ const SurfaceContent = ({
 			actions.act(action, inPlaceHost);
 			return;
 		}
-		heldUntil(() => actions.acted(action, inPlaceHost));
+		let said = envelope.slots['announce.saved'];
+		if (action === 'reject') {
+			said = envelope.slots['announce.rejected'];
+		} else if (action === 'dismiss') {
+			said = '';
+		}
+		heldUntil(said, () => actions.acted(action, inPlaceHost));
 	};
 	// Contract 2: Close, only when the site's presentation asks for it. It
 	// ends the prompt as the pack says closing does, with nothing to
@@ -995,8 +1010,7 @@ const SurfaceContent = ({
 		if (!actions) {
 			return;
 		}
-		committed.current = '';
-		heldUntil(() => actions.closed());
+		heldUntil('', () => actions.closed());
 	};
 
 	// The page's status region outlives the prompt, so the outcome of a

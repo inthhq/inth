@@ -121,20 +121,27 @@ export const sessionDomViolations = function sessionDomViolations(
 		if (
 			el.tagName !== 'BUTTON' ||
 			el.getAttribute('data-inth-control') !== 'close' ||
-			!el.getAttribute('aria-label') ||
+			(el.getAttribute('aria-label') ?? '').trim() === '' ||
 			(el.textContent ?? '').trim() !== '' ||
-			el.querySelector('svg[aria-hidden="true"]') === null
+			el.childElementCount !== 1 ||
+			!el.firstElementChild?.matches('svg[aria-hidden="true"]')
 		) {
 			out.push(
-				`${SESSION_DOM.close}: not the close control as an icon-only button with an aria-label`
+				`${SESSION_DOM.close}: not the close control as a button with an aria-label holding only svg[aria-hidden="true"]`
 			);
 		}
-		if (
-			el.closest(
-				`[data-testid="${SESSION_DOM.bannerLinks}"],[data-testid="consent-banner-footer"]`
-			)
-		) {
-			out.push(`${SESSION_DOM.close}: among the banner's links or actions`);
+		// The button itself, unwrapped: the header's last child, or the
+		// element right after a collapsed Banner's actions.
+		const endsHeader =
+			el.parentElement?.getAttribute('data-testid') ===
+				'consent-banner-header' && el.nextElementSibling === null;
+		const endsRow =
+			el.previousElementSibling?.getAttribute('data-testid') ===
+			'consent-banner-footer';
+		if (!(endsHeader || endsRow)) {
+			out.push(
+				`${SESSION_DOM.close}: not the header's last child, nor right after the Banner's actions`
+			);
 		}
 	}
 	for (const nav of all(`[data-testid="${SESSION_DOM.persistentLinks}"]`)) {

@@ -585,6 +585,9 @@ export const createSurfaceController = function createSurfaceController(
 	let width = options.viewportWidth ?? FIRST_PAINT_WIDTH;
 	let blockUntilChoice = hostBlocking(options.presentation);
 	let confirm: SurfaceConfirm | null = null;
+	/** Edits staged so far, and prompts ended: what a slow answer compares with. */
+	let edits = 0;
+	let prompts = 0;
 	let staleNote = false;
 	let formatterAsked = false;
 	// The banner: unseen, open until answered, then done for this page load
@@ -1042,6 +1045,7 @@ export const createSurfaceController = function createSurfaceController(
 
 	const answered = function answered(): void {
 		if (banner.phase !== 'done') {
+			prompts += 1;
 			banner = {
 				phase: 'done',
 				policy: session.view?.policy.hash,
@@ -1128,6 +1132,7 @@ export const createSurfaceController = function createSurfaceController(
 	): Promise<SurfacePressResult> {
 		const shownIn = (view ?? getState().view)?.envelope;
 		const entry = shownIn?.controls.find((c) => c.id === control);
+		const asked = prompts;
 		const result = await settled(
 			session.press(control, { ...stamp(view), ...pressOptions })
 		);
@@ -1135,7 +1140,13 @@ export const createSurfaceController = function createSurfaceController(
 			return result;
 		}
 		if (result.ok && result.confirmationRequired) {
-			openConfirm(control, pressOptions.right, result.confirmationRequired);
+			if (pressOptions.source === 'banner' && prompts !== asked) {
+				// The prompt that asked ended before core answered: its
+				// question is not put to anyone, and the lift stays unconfirmed.
+				session.cancel(result.confirmationRequired.requestId);
+			} else {
+				openConfirm(control, pressOptions.right, result.confirmationRequired);
+			}
 		}
 		if (result.ok && entry && ANSWERS_FIRST_LAYER.has(entry.kind)) {
 			answered();
@@ -1197,6 +1208,8 @@ export const createSurfaceController = function createSurfaceController(
 	const after = async function after(
 		result: Promise<SurfacePressResult>
 	): Promise<boolean> {
+		const staged = edits;
+		const question = confirm?.requestId;
 		const out = await settled(result);
 		const ended =
 			!disposed && (out.ok || session.envelope?.firstLayer === 'none');
@@ -1204,9 +1217,16 @@ export const createSurfaceController = function createSurfaceController(
 			return false;
 		}
 		// Ending the prompt saves nothing: switches staged in it are dropped,
-		// and a lift it was asking about stays unconfirmed (§3.4, §10.7).
-		const asked = dropConfirm();
-		discardDraft();
+		// and a lift it was asking about stays unconfirmed (§3.4, §10.7). An
+		// edit or a question since the press was made elsewhere (the dialog,
+		// opened while core answered) and stays.
+		const asked =
+			question !== undefined &&
+			confirm?.requestId === question &&
+			dropConfirm();
+		if (edits === staged) {
+			discardDraft();
+		}
 		answered();
 		if (asked) {
 			notify();
@@ -1341,6 +1361,7 @@ export const createSurfaceController = function createSurfaceController(
 		}
 		draftView ??= shownIn;
 		draft.set(control, value);
+		edits += 1;
 		notify();
 	};
 
