@@ -413,7 +413,8 @@ export interface Outbox {
 	/**
 	 * Shows the act at once, writes it to this tab's pending key, and stores
 	 * it in the next transaction; resolves once tried. `prepare` runs first
-	 * (the act's envelope body, so no other tab sees the act without it).
+	 * (the act's envelope body, so no other tab sees the act without it), and
+	 * again in the transaction that stores the act.
 	 */
 	append: (act: QueuedAct, prepare?: () => void) => Promise<void>;
 	/** Runs `change` synchronously on the latest documents under the store lock, then stores this tab's. */
@@ -1554,7 +1555,15 @@ export const createOutbox = function createOutbox(
 			unsaved = [...unsaved, without(act)];
 			appending.add(k);
 			writePending();
-			return enqueue(() => undefined, k);
+			// Again in the transaction that stores the act, under the store lock: another tab's
+			// settlement may have released what it prepared while the append waited.
+			return enqueue(() => {
+				try {
+					prepare?.();
+				} catch {
+					// Its act is stored all the same.
+				}
+			}, k);
 		},
 		awaitsClear: barred,
 		claimable: (act) => claimableIn(view, act),

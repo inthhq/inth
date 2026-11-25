@@ -1660,6 +1660,11 @@ const removeStale = function removeStale(
 	core: Core,
 	stale: StoredStateV4
 ): void {
+	const v3Key = v3KeyOf(core);
+	if (v3Key !== null) {
+		removeKey(core, v3Key, true);
+	}
+	let receiptsGone = true;
 	const subject = stale.subject?.subjectId;
 	if (subject !== undefined) {
 		const prefix = subjectReceipts(core, subject);
@@ -1667,19 +1672,19 @@ const removeStale = function removeStale(
 		const unlisted = keysWith(core, prefix)
 			.map((k) => k.slice(prefix.length))
 			.filter((key) => !liveAct(core, key));
-		let removed = true;
 		for (const key of new Set([...(stale.receiptKeys ?? []), ...unlisted])) {
-			removed = removeKey(core, `${prefix}${key}`, false) && removed;
-		}
-		if (!removed) {
-			// The stale record fences what is left until a later load removes it.
-			return;
+			receiptsGone = removeKey(core, `${prefix}${key}`, false) && receiptsGone;
 		}
 	}
-	removeKey(core, core.recordKey, true);
-	const v3Key = v3KeyOf(core);
-	if (v3Key !== null) {
-		removeKey(core, v3Key, true);
+	if (receiptsGone) {
+		removeKey(core, core.recordKey, true);
+		return;
+	}
+	// The stored record fences what is left until a later load removes it; its cookie goes now.
+	try {
+		core.cookie?.remove?.(core.recordKey);
+	} catch (error) {
+		diagnostic(core, 'cookie-remove-failed', { error, key: core.recordKey });
 	}
 };
 
@@ -1856,7 +1861,10 @@ const persistBodies = function persistBodies(
 			continue;
 		}
 		try {
-			core.store?.setItem(bodyKey(core, hash), JSON.stringify(body));
+			// A hash names its body: one already stored is not written again.
+			if (core.store?.getItem(bodyKey(core, hash)) === null) {
+				core.store?.setItem(bodyKey(core, hash), JSON.stringify(body));
+			}
 		} catch {
 			// Blocked storage: the body stays in memory for this page.
 		}
@@ -3014,6 +3022,14 @@ const scheduleDeadline = function scheduleDeadline(core: Core): void {
 	// A step 1 stops waiting for its step 2 when its window closes.
 	for (const memory of core.lifts.values()) {
 		candidates.push(liftExpiry(memory));
+	}
+	// A step 1 known only from /state is listed from the mirror, so its window is timed from there too.
+	for (const pending of core.mirror.pendingLifts) {
+		if (!core.cancelledLifts.has(pending.requestId)) {
+			candidates.push(
+				new Date(Date.parse(pending.at) + TWO_STEP_WINDOW_MS).toISOString()
+			);
+		}
 	}
 	// A pending expansion stops counting when its captured token expires.
 	for (const act of openActs(core)) {
