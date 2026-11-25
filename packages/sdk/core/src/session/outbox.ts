@@ -1172,9 +1172,15 @@ export const createOutbox = function createOutbox(
 			} catch (error) {
 				// The lock itself failed: every change still waiting fails with it.
 				// An act it would have stored stays unsaved, so the next transaction
-				// stores it like an act whose write failed.
+				// stores it like an act whose write failed; what it needs stored with
+				// it is stored now.
 				for (const p of pending.splice(0)) {
 					if (p.append !== undefined) {
+						try {
+							p.prepare?.();
+						} catch {
+							// Its act is unsaved either way.
+						}
 						appending.delete(p.append);
 					}
 					p.reject(error);

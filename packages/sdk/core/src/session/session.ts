@@ -1319,14 +1319,14 @@ const removeKey = function removeKey(
 ): void {
 	try {
 		core.store?.removeItem(key);
-	} catch {
-		// Blocked storage has nothing to remove.
+	} catch (error) {
+		diagnostic(core, 'storage-remove-failed', { error, key });
 	}
 	if (cookie) {
 		try {
 			core.cookie?.remove?.(key);
-		} catch {
-			// Blocked cookies likewise.
+		} catch (error) {
+			diagnostic(core, 'cookie-remove-failed', { error, key });
 		}
 	}
 };
@@ -4185,6 +4185,12 @@ const settleBatch = function settleBatch(
 	const before = { personGen: core.personGen, stateGen: core.stateGen };
 	if (shared) {
 		storeGen(core, tx, batch, response, gen);
+		if (settlesPerson(batch, response)) {
+			// Not stored after all: the answer is this tab's alone, and the next stored state moves the person generation.
+			tx.afterAbort(() => {
+				core.personAhead = true;
+			});
+		}
 	}
 	settleResults(core, tx, batch, response, retryHashes, { alone, fresh, gen });
 	adoptContext(core, sent.request.contextToken, response.context);
