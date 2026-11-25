@@ -73,12 +73,19 @@ export const v2PeriodSchema = v.pipe(
 /** Opaque revision string; `root` for a subject with no events. */
 export const v2RevisionSchema = v.pipe(v.string(), v.minLength(1));
 
+/**
+ * A widened range in a response; `{}` is every age (api.md §3.2), which only
+ * the query parameter cannot carry.
+ */
 export const v2AgeRangeSchema = v.pipe(
 	v.object({
 		atLeast: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
 		below: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
 	}),
-	v.check(isV2AgeRange, 'Not a whole-year age range')
+	v.check(
+		(r) => (r.atLeast === undefined && r.below === undefined) || isV2AgeRange(r),
+		'Not a whole-year age range'
+	)
 );
 
 export const v2AgeInputSchema = v.union([
