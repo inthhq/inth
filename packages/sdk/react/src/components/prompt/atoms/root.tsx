@@ -14,7 +14,9 @@ import {
 import type { CSSProperties, FC, HTMLAttributes, ReactNode } from 'react';
 
 import { useHeadlessConsentUI } from '~/component-hooks/use-headless-consent-ui';
+import { composeRefs } from '~/components/shared/libs/compose-refs';
 import { ConsentTrackingContext } from '~/context/consent-tracking-context';
+import { useSessionSurface } from '~/context/session-surface-context';
 import { LocalThemeContext } from '~/context/theme-context';
 import {
 	useActiveUI,
@@ -133,6 +135,28 @@ interface ConsentBannerRootProps extends HTMLAttributes<HTMLDivElement> {
 	blocking?: boolean;
 }
 
+/**
+ * Whether the banner is due, and under a contract-2 session the ref that
+ * binds it as the surface and delivers its notices once visible (§4.6).
+ */
+const useSessionBanner = function useSessionBanner(kernelDue: boolean) {
+	const session = useSessionSurface();
+	const activeUI = useActiveUI();
+	return useMemo(
+		() =>
+			session
+				? {
+						due: session.first !== null && activeUI !== 'dialog',
+						ref: composeRefs(
+							session.bind('surface'),
+							session.deliver('banner', session.deliveries.firstLayer)
+						),
+					}
+				: { due: kernelDue, ref: undefined },
+		[session, activeUI, kernelDue]
+	);
+};
+
 const ConsentBannerRootChildren = createForwardRef<
 	HTMLDivElement,
 	ConsentBannerRootChildrenProps
@@ -168,11 +192,10 @@ const ConsentBannerRootChildren = createForwardRef<
 		// Runs on every page, banner or not, so a banner the browser shows
 		// later finds its sheet loaded.
 		const sheetsReady = useSurfaceSheetsReady(BANNER_SHEETS, noStyle);
-		const shouldShowBanner =
-			sheetsReady &&
-			hasConsentUI &&
-			activeUI === 'banner' &&
-			models.includes(model);
+		const session = useSessionBanner(
+			hasConsentUI && activeUI === 'banner' && models.includes(model)
+		);
+		const shouldShowBanner = sheetsReady && session.due;
 		// A banner that arrives after the page painted fades in, unless it
 		// replaces the static banner from `index.html`.
 		const lateEntry = useLateEntry(shouldShowBanner) && !disableAnimation;
@@ -204,7 +227,7 @@ const ConsentBannerRootChildren = createForwardRef<
 				/>
 				<Overlay />
 				<div
-					ref={ref}
+					ref={session.ref ? composeRefs(ref, session.ref) : ref}
 					{...contentStyle}
 					className={finalClassName}
 					data-variant={surface.variant}

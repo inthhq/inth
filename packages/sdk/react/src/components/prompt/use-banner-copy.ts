@@ -4,6 +4,7 @@ import { resolvePromptCopy } from '@inth/sdk/engine';
 import { useMemo } from 'react';
 
 import { useTranslations } from '~/component-hooks/use-translations';
+import { useSessionSurface } from '~/context/session-surface-context';
 import { usePolicyRule } from '~/hooks';
 
 /**
@@ -28,9 +29,17 @@ export const useBannerCopy = function useBannerCopy(): {
 	prompt: 'choice' | 'notice' | 'none';
 } {
 	const translations = useTranslations();
-	const { prompt } = usePolicyRule();
-	return useMemo(
-		() => ({ ...resolvePromptCopy(translations, prompt), prompt }),
-		[translations, prompt]
-	);
+	const { prompt: policyPrompt } = usePolicyRule();
+	const session = useSessionSurface();
+	const prompt = session?.envelope?.firstLayer ?? policyPrompt;
+	const title = session?.text.slot('firstLayer.title')?.text;
+	const description = session?.text.slot('firstLayer.description')?.text;
+	return useMemo(() => {
+		const copy = resolvePromptCopy(translations, prompt);
+		return {
+			description: description ?? copy.description,
+			prompt,
+			title: title ?? copy.title,
+		};
+	}, [translations, prompt, title, description]);
 };

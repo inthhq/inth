@@ -1,11 +1,16 @@
 'use client';
 
 import styles from '@inth/sdk/ui/styles/components/consent-dialog-trigger';
-import { forwardRef as createForwardRef } from 'react';
+import { forwardRef as createForwardRef, useMemo } from 'react';
 import type { FocusEvent, MouseEvent, PointerEvent, ReactNode } from 'react';
 
 import { useIdleDialogWarming, warmDialogChunk } from '~/chunk-warming';
 import { useTriggerLabels } from '~/component-hooks/use-trigger-labels';
+import {
+	composeRefs,
+	useComposedRefs,
+} from '~/components/shared/libs/compose-refs';
+import { useSessionSurface } from '~/context/session-surface-context';
 import { usePolicyRule } from '~/hooks';
 import { useTheme } from '~/hooks/use-theme';
 import { useUIConfig } from '~/ui-config-context';
@@ -81,6 +86,20 @@ export const TriggerButton = createForwardRef<
 	) => {
 		const policy = usePolicyRule();
 		const triggerLabels = useTriggerLabels();
+		// Contract 2: the trigger is the envelope's persistent settings link.
+		const session = useSessionSurface();
+		const settings = session?.links?.settings;
+		const linkRef = useMemo(
+			() =>
+				session && settings
+					? composeRefs(
+							session.bind(settings.id),
+							session.deliver('settings-link', session.deliveries.settingsLink)
+						)
+					: undefined,
+			[session, settings]
+		);
+		const composedRef = useComposedRefs(ref, linkRef);
 		const { components } = useUIConfig();
 		const { disableAnimation, noStyle: contextNoStyle } = useTheme();
 		const {
@@ -134,13 +153,18 @@ export const TriggerButton = createForwardRef<
 		return (
 			<button
 				{...buttonStyle}
-				ref={ref}
+				ref={composedRef}
 				type="button"
+				data-inth-control={settings?.id}
 				data-inth-trigger="true"
 				data-inth-rights={policy.rights.join(' ')}
 				// Stops the hover and snap transitions, as on the other surfaces.
 				data-disable-animation={disableAnimation ? '' : undefined}
-				aria-label={ariaLabel ?? triggerLabels.label}
+				aria-label={
+					settings
+						? session?.text.label(settings)
+						: (ariaLabel ?? triggerLabels.label)
+				}
 				onClick={handleClick}
 				onFocus={handleFocus}
 				onPointerEnter={handlePointerEnter}

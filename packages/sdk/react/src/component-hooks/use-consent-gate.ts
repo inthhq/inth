@@ -4,6 +4,7 @@ import type { AllConsentNames, Translations } from '@inth/sdk/engine';
 import { useCallback, useEffect, useMemo } from 'react';
 
 import { useRegisterConsentCategories, useSetActiveUI } from '../hooks';
+import { useSessionSurface } from '../context/session-surface-context';
 import { useCategoryAllowed } from '../hooks/use-category-allowed';
 import { useIsHydrated } from '../hooks/use-is-hydrated';
 import { useKernelSelector } from '../kernel-selector';
@@ -137,7 +138,10 @@ export const resolveConsentGateCopy = function resolveConsentGateCopy(
 export const useConsentGate = function useConsentGate(
 	category: AllConsentNames
 ): UseConsentGateResult {
-	const isAllowed = useCategoryAllowed(category);
+	const kernelAllowed = useCategoryAllowed(category);
+	// Contract 2: the session's gate, so the gate and the banner agree (§3.5).
+	const session = useSessionSurface()?.session;
+	const isAllowed = session ? session.has(category) : kernelAllowed;
 	const isHydrated = useIsHydrated();
 	const isPolicyBlocked = useKernelSelector(
 		(snap) =>

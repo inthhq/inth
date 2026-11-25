@@ -11,6 +11,9 @@ import {
 import type { ComponentPropsWithoutRef, ReactNode, Ref } from 'react';
 
 import { useTranslations } from '~/component-hooks/use-translations';
+import { useSessionSurface } from '~/context/session-surface-context';
+import type { SessionSurface } from '~/context/session-surface-context';
+import type { SurfaceRowView } from '@inth/sdk/ui/utils/envelope-controller';
 import { Box } from '~/components/shared/primitives/box';
 import type { BoxProps } from '~/components/shared/primitives/box';
 import { LucideIcon } from '~/components/shared/ui/icon';
@@ -264,7 +267,70 @@ const ConsentWidgetAccordionRow = ({
 	);
 };
 
+/**
+ * An envelope row (impl/sdk.md §4.2) in the category row's markup. Its note
+ * and nested operation, separate and step rows sit under the switch row,
+ * always visible, so the render check finds every control.
+ */
+const renderSessionRow = function renderSessionRow(
+	session: SessionSurface,
+	row: SurfaceRowView,
+	noStyle: boolean | undefined
+): ReactNode {
+	return (
+		<PreferenceItem.Root
+			key={row.id}
+			className={noStyle ? undefined : accordionStyles.item}
+			data-testid={`consent-widget-accordion-item-${row.id}`}
+			disabled={row.disabled}
+			noStyle
+			slotKey="accordion-item.root"
+		>
+			<ConsentWidgetAccordionTrigger slotKey="accordion.triggerRow">
+				<PreferenceItem.Header
+					noStyle
+					slotKey="accordion.header"
+				>
+					<PreferenceItem.Title
+						className={noStyle ? undefined : accordionStyles.title}
+						noStyle
+						slotKey="accordion.title"
+					>
+						{row.title}
+					</PreferenceItem.Title>
+				</PreferenceItem.Header>
+				<PreferenceItem.Control
+					className={noStyle ? undefined : accordionStyles.control}
+					noStyle
+					slotKey="accordion.control"
+				>
+					<ConsentWidgetSwitch
+						ref={session.bind(row.id)}
+						aria-label={row.title}
+						checked={row.checked}
+						data-inth-control={row.id}
+						data-testid={`consent-widget-switch-${row.id}`}
+						disabled={row.disabled}
+						onCheckedChange={(value: boolean) => session.toggle(row.id, value)}
+						size="small"
+					/>
+				</PreferenceItem.Control>
+			</ConsentWidgetAccordionTrigger>
+			{row.note || row.children.length > 0 ? (
+				<div
+					className={noStyle ? undefined : accordionStyles.list}
+					data-testid={`consent-widget-nested-${row.id}`}
+				>
+					{row.note ? <p>{row.note}</p> : null}
+					{row.children.map((child) => renderSessionRow(session, child, noStyle))}
+				</div>
+			) : null}
+		</PreferenceItem.Root>
+	);
+};
+
 const ConsentWidgetAccordionItems = () => {
+	const session = useSessionSurface();
 	// The draft's list, in its order, so every framework lists the same rows
 	// in the same order.
 	const displayedCategories = useConsentDraftSlice(
@@ -292,6 +358,10 @@ const ConsentWidgetAccordionItems = () => {
 			),
 		[displayedCategories]
 	);
+
+	if (session) {
+		return session.rowViews.map((row) => renderSessionRow(session, row, noStyle));
+	}
 
 	return consents.map((consent) => (
 		<ConsentWidgetAccordionRow

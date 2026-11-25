@@ -11,6 +11,7 @@ import type {
 } from '@inth/sdk/engine';
 import { useCallback, useContext, useEffect, useMemo } from 'react';
 
+import { useSessionSurface } from '../context/session-surface-context';
 import { GlobalThemeContext } from '../context/theme-context';
 import { useConsentSaveAction } from '../draft-context';
 import {
@@ -74,18 +75,30 @@ export const useHeadlessConsentUI = function useHeadlessConsentUI(
 	const saveConsents = useConsentSaveAction();
 	const dismissNotice = useDismissNotice();
 	const setActiveUI = useSetActiveUI();
+	// Contract 2: the envelope decides the actions and container (§4.2).
+	const session = useSessionSurface();
 	const banner = useMemo(
 		() => ({
 			...resolveConsentPresentation({
 				actionAppearance: appearance,
-				override: overrides?.prompt,
+				override: {
+					...session?.layout,
+					...Object.fromEntries(
+						Object.entries(overrides?.prompt ?? {}).filter(
+							([, value]) => value !== undefined
+						)
+					),
+				},
 				policy,
 				presentation,
 				surface: 'prompt',
 			}),
-			isVisible: activeUI === 'banner',
+			...session?.first,
+			isVisible: session
+				? session.first !== null && activeUI !== 'dialog'
+				: activeUI === 'banner',
 		}),
-		[policy, presentation, overrides?.prompt, activeUI, appearance]
+		[policy, presentation, overrides?.prompt, activeUI, appearance, session]
 	);
 	const dialog = useMemo(
 		() => ({
@@ -96,9 +109,10 @@ export const useHeadlessConsentUI = function useHeadlessConsentUI(
 				presentation,
 				surface: 'preferences',
 			}),
+			...session?.settings,
 			isVisible: activeUI === 'dialog',
 		}),
-		[policy, presentation, overrides?.preferences, activeUI, appearance]
+		[policy, presentation, overrides?.preferences, activeUI, appearance, session]
 	);
 	useEffect(() => {
 		// `globalThis.process` would hide this from the bundler's replacement
@@ -118,6 +132,9 @@ export const useHeadlessConsentUI = function useHeadlessConsentUI(
 	const closeUI = useCallback(() => setActiveUI('none'), [setActiveUI]);
 	const performAction = useCallback(
 		(action: PresentationAction) => {
+			if (session) {
+				return session.act(action, activeUI === 'dialog' ? 'dialog' : 'banner');
+			}
 			switch (action) {
 				case 'accept':
 					return saveConsents('all');
@@ -133,7 +150,7 @@ export const useHeadlessConsentUI = function useHeadlessConsentUI(
 					return undefined;
 			}
 		},
-		[saveConsents, dismissNotice, setActiveUI]
+		[saveConsents, dismissNotice, setActiveUI, session, activeUI]
 	);
 	return {
 		activeUI,
