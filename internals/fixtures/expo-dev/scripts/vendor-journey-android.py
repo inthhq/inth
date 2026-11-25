@@ -127,6 +127,46 @@ def await_label(resource_id: str, value: str) -> None:
     await_node(resource_id, matches=lambda node: node.get('text') == value)
 
 
+def note(text: str) -> None:
+    """A journey event worth reading in the summary that did not fail the run."""
+    print(text)
+    with (out / 'journey-notes.txt').open('a') as notes:
+        notes.write(text + '\n')
+
+
+def commit_preferences(button: str, label: str, value: str, redo=lambda: None) -> None:
+    """Tap a preferences action and wait for the fixture label it sets.
+
+    The sheet saves against the revision it opened on. A background change to the
+    record while it is open (a queued delivery retrying against the offline backend
+    does it) makes the save return concurrent-change, and the sheet shows its stale
+    callout instead of closing. Reload and redo the edit once, as a user would, and
+    note it; a second refusal fails the journey."""
+    for attempt in (1, 2):
+        tap(button)
+        deadline = time.monotonic() + 60
+        while True:
+            root = hierarchy()
+            node = find(root, label)
+            if node is not None and node.get('text') == value:
+                return
+            if find(root, 'inth.prefs.stale') is not None:
+                break
+            if time.monotonic() > deadline:
+                (out / 'failure-hierarchy.xml').write_text(ET.tostring(root, encoding='unicode'))
+                raise JourneyFailure(f'Timed out waiting for {label}; last {None if node is None else node.attrib}')
+            time.sleep(0.3)
+        check(attempt == 1, f'The preferences sheet refused {button} as stale twice')
+        capture(f'stale-{button.rsplit(".", 1)[-1]}')
+        note(f'{button}: the sheet reported its settings changed while open; reloaded and saved again')
+        tap('inth.prefs.stale.reload')
+        deadline = time.monotonic() + 30
+        while find(hierarchy(), 'inth.prefs.stale') is not None:
+            check(time.monotonic() < deadline, 'The stale callout stayed after Load current settings')
+            time.sleep(0.3)
+        redo()
+
+
 def capture(name: str) -> None:
     time.sleep(0.5)
     (screens / f'{name}.xml').write_text(ET.tostring(hierarchy(), encoding='unicode'))
@@ -264,13 +304,16 @@ def journey() -> None:
     assert_vendors_silent('vendor-2-reject-all', reject_seq, send_vendor_probe(False))
 
     tap('fixture.open-preferences')
-    switch = reveal('inth.prefs.category.measurement.switch')
-    check(switch.get('checked') == 'false', f'Measurement started on: {switch.attrib}')
-    tap('inth.prefs.category.measurement.switch')
-    await_node('inth.prefs.category.measurement.switch', matches=lambda node: node.get('checked') == 'true')
+
+    def switch_measurement_on() -> None:
+        switch = reveal('inth.prefs.category.measurement.switch')
+        check(switch.get('checked') == 'false', f'Measurement started on: {switch.attrib}')
+        tap('inth.prefs.category.measurement.switch')
+        await_node('inth.prefs.category.measurement.switch', matches=lambda node: node.get('checked') == 'true')
+
+    switch_measurement_on()
     capture('03-measurement-switched-on')
-    tap('inth.prefs.save')
-    await_label('fixture.measurement', 'measurement:granted')
+    commit_preferences('inth.prefs.save', 'fixture.measurement', 'measurement:granted', switch_measurement_on)
     capture('04-measurement-granted')
     # Vendor step 3: measurement is the category every helper defaults to.
     grant_seq = governed_capture(0)[0]
@@ -281,8 +324,7 @@ def journey() -> None:
     tap('fixture.open-preferences')
     await_node('inth.prefs.reject-all')
     capture('05-preferences-before-withdrawal')
-    tap('inth.prefs.reject-all')
-    await_label('fixture.measurement', 'measurement:denied')
+    commit_preferences('inth.prefs.reject-all', 'fixture.measurement', 'measurement:denied')
     capture('06-withdrawn')
     # Vendor step 4: after in-flight uploads settle, a withdrawal stops every vendor.
     withdraw_seq, in_flight = vendor_traffic_settles(governed_capture(0)[0])
