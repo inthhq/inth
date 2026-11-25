@@ -98,6 +98,17 @@ const operations: V2InitOutput['policy']['operations'] = [
 	},
 ];
 
+/** The engine resolves one synthetic operation per purpose (§10.1). */
+const purposeOperations: V2InitOutput['policy']['operations'] = (
+	[
+		'necessary',
+		'functionality',
+		'experience',
+		'measurement',
+		'marketing',
+	] as const
+).map((purpose) => ({ id: `purpose:${purpose}`, purpose, synthetic: true }));
+
 export type V2Language = 'en' | 'es';
 
 /**
@@ -189,11 +200,16 @@ const policies: Record<
 	V2Place,
 	Omit<V2InitOutput['policy'], 'hash' | 'coverage'> & { territory: string }
 > = {
+	// As the engine compiles it: every purpose gate but the exempt necessary one needs consent.
 	DE: {
 		constraints: [
 			consent('posthog', 'measurement'),
 			consent('google-ads', 'marketing'),
 			consent('crm', 'marketing'),
+			consent('purpose:functionality', 'functionality'),
+			consent('purpose:experience', 'experience'),
+			consent('purpose:measurement', 'measurement'),
+			consent('purpose:marketing', 'marketing'),
 		],
 		duties: {
 			equalProminence: true,
@@ -202,7 +218,7 @@ const policies: Record<
 			vendors: 'choice',
 		},
 		notices: [],
-		operations,
+		operations: [...operations, ...purposeOperations],
 		rights: [],
 		signals: [],
 		territory: 'DE',

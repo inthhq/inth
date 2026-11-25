@@ -53,7 +53,7 @@ const MEASUREMENT_ONLY = new Set(['posthog']);
 
 /**
  * The policy before the update: the DE fixture with only its measurement
- * service. Publishing the update serves the full fixture, whose marketing
+ * service and the purpose gates the engine always compiles. Publishing the update serves the full fixture, whose marketing
  * services the visitor has not decided.
  */
 const beforeUpdate = function beforeUpdate(init: V2View): V2View {
@@ -68,11 +68,15 @@ const beforeUpdate = function beforeUpdate(init: V2View): V2View {
 		},
 		policy: {
 			...policy,
-			constraints: policy.constraints.filter((c) =>
-				MEASUREMENT_ONLY.has(c.operation)
+			constraints: policy.constraints.filter(
+				(c) =>
+					MEASUREMENT_ONLY.has(c.operation) ||
+					c.operation.startsWith('purpose:')
 			),
 			hash: `${policy.hash}-v1`,
-			operations: policy.operations.filter((o) => MEASUREMENT_ONLY.has(o.id)),
+			operations: policy.operations.filter(
+				(o) => o.synthetic || MEASUREMENT_ONLY.has(o.id)
+			),
 		},
 	};
 };
