@@ -55,12 +55,14 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -225,6 +227,7 @@ private fun SettingsScaffold(p: ConsentPresenter, policyUrl: String, page: Strin
     openCustomVendors: (Int?) -> Unit, openCustomVendor: (String) -> Unit) {
     val theme = LocalConsentTheme.current
     val title = when {
+        p.envelope != null -> p.envelope?.screen?.string("dialogTitle").orEmpty()
         page == "vendors" -> p.iabCopy.appIabPartners
         page == "providers" -> p.iabCopy.preferenceCenterVendorListAdTechProvidersHeading
         page == "custom-vendors" -> p.iabCopy.preferenceCenterVendorListCustomVendorsHeading
@@ -562,7 +565,7 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
  * Whether Save Settings is the top app bar's action: the theme asks for it, text is below the
  * accessibility threshold, and there is a draft to save.
  */
-@Composable private fun saveInBar(p: ConsentPresenter): Boolean =
+@Composable private fun saveInBar(p: ConsentPresenter): Boolean = p.envelope == null &&
     LocalConsentTheme.current.savePlacement == ConsentTheme.SavePlacement.Top && !actionsInPage() && p.preferences
         && !p.stale && !p.snapshot.policyPending && !p.listUnavailable
 
@@ -597,6 +600,21 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
     val chrome = LocalFirstLayerChrome.current
     val card = chrome.card
     val page = actionsInPage()
+    p.envelope?.let { session ->
+        Surface(color = when (chrome) { FirstLayerChrome.Prompt -> Color.Transparent; FirstLayerChrome.Sheet -> theme.colors.surface.color(); else -> theme.colors.canvas.color() }) {
+            Column(Modifier.fillMaxWidth()) {
+                if (chrome == FirstLayerChrome.Standard) Hairline()
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().navigationBarsPadding().testTag("inth.footer")
+                        .padding(horizontal = if (first && !card) theme.spacing.lg else theme.spacing.md, vertical = theme.spacing.sm + theme.spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(theme.spacing.sm)) {
+                        if (first) EnvelopeFirstLayerActions(p, session) else EnvelopeSettingsActions(p, session)
+                    }
+                }
+            }
+        }
+        return
+    }
     if (page && (first || !showsPinned(p))) return
     // The prompt's card is translucent all the way down; the sheet's footer is its surface.
     Surface(color = when (chrome) { FirstLayerChrome.Prompt -> Color.Transparent; FirstLayerChrome.Sheet -> theme.colors.surface.color(); else -> theme.colors.canvas.color() }) {
@@ -682,6 +700,7 @@ private fun decisionTag(first: Boolean, iab: Boolean, action: ConsentPresenter.A
  * row; the prompt, like a system dialog, has no identity.
  */
 @Composable private fun FirstLayerContent(p: ConsentPresenter, policyUrl: String, partners: () -> Unit) {
+    p.envelope?.let { EnvelopeFirstLayer(p, it, policyUrl); return }
     val theme = LocalConsentTheme.current
     val chrome = LocalFirstLayerChrome.current
     val card = chrome.card
@@ -855,6 +874,13 @@ private class SummaryLine(val tag: String, val text: String, val more: Boolean)
 @Composable private fun NoticeCard(presenter: ConsentPresenter, privacyPolicyUrl: String) {
     val theme = LocalConsentTheme.current
     val shape = RoundedCornerShape(theme.radius.resolvedLg)
+    presenter.envelope?.let { session ->
+        Surface(Modifier.padding(theme.spacing.sm + theme.spacing.xs).widthIn(max = ContentWidth).semantics { testTagsAsResourceId = true }.testTag("inth.notice"),
+            shape = shape, color = theme.colors.surface.color(), shadowElevation = 6.dp, border = BorderStroke(1.dp, theme.colors.text.color().copy(alpha = 0.1f))) {
+            EnvelopeNotice(presenter, session, privacyPolicyUrl)
+        }
+        return
+    }
     Surface(Modifier.padding(theme.spacing.sm + theme.spacing.xs).widthIn(max = ContentWidth).semantics { testTagsAsResourceId = true }.testTag("inth.notice"),
         shape = shape, color = theme.colors.surface.color(), shadowElevation = 6.dp, border = BorderStroke(1.dp, theme.colors.text.color().copy(alpha = 0.1f))) {
         Column(Modifier.padding(theme.spacing.md + theme.spacing.xs), verticalArrangement = Arrangement.spacedBy(theme.spacing.sm + theme.spacing.xs)) {
@@ -968,6 +994,7 @@ private fun LazyListScope.group(count: Int, key: (Int) -> Any, content: @Composa
 
 /** Standing settings in the platform's own voice: grouped cards on the canvas. */
 @Composable private fun Preferences(p: ConsentPresenter, policyUrl: String, partners: (Int?) -> Unit, providers: () -> Unit, customVendors: () -> Unit) {
+    p.envelope?.let { EnvelopePreferences(p, it, policyUrl); return }
     val theme = LocalConsentTheme.current
     val page = actionsInPage()
     val list = rememberLazyListState()
@@ -1482,3 +1509,254 @@ private class SearchFieldLayout {
 /** The web's notice, plus why the providers stay off while their purposes are. */
 private fun providerIntro(p: ConsentPresenter): String =
     p.iabRows?.adTechProvidersNotice ?: p.iabCopy.preferenceCenterVendorListAdTechProvidersNotice
+
+// MARK: Contract 2
+
+/** The official California opt-out icon (privacyoptions.svg) at 3x, the raster the React Native components draw. */
+private const val OPT_OUT_ICON_PNG = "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"
+
+@Composable private fun OptOutIcon() {
+    val image = remember {
+        val bytes = android.util.Base64.decode(OPT_OUT_ICON_PNG, android.util.Base64.DEFAULT)
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+    } ?: return
+    Image(image, contentDescription = null, modifier = Modifier.size(width = 30.dp, height = 14.dp).testTag("inth.cppa-icon"))
+}
+
+/**
+ * Reports a contract-2 surface once at least half of it is inside the window, clipped by its
+ * parents, for a frame, which is when it counts as delivered (impl/sdk.md §4.6). The session
+ * sends it once per surface and envelope.
+ */
+@Composable private fun deliveredWhenVisible(session: ConsentEnvelopeSession, surface: ConsentEnvelopeSurface): Modifier {
+    var share by remember { mutableStateOf(0f) }
+    LaunchedEffect(share >= 0.5f, session.screen.envelope.hash) {
+        if (share < 0.5f) return@LaunchedEffect
+        withFrameNanos {}
+        if (share >= 0.5f) session.visible(surface)
+    }
+    return Modifier.onGloballyPositioned { coordinates ->
+        val area = coordinates.size.width.toFloat() * coordinates.size.height
+        val visible = coordinates.boundsInWindow()
+        share = if (area <= 0f) 0f else visible.width * visible.height / area
+    }
+}
+
+private fun openPolicy(context: android.content.Context, url: String?) {
+    val uri = url?.let(Uri::parse) ?: return
+    if (uri.scheme in listOf("https", "http")) context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+/** A text action in the accent, with the CPPA icon after it when the right asks for it. */
+@Composable private fun EnvelopeLinkButton(text: String, id: String, icon: String?, enabled: Boolean, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag(id).semantics { contentDescription = text },
+        contentPadding = PaddingValues(horizontal = 4.dp)) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+            color = LocalConsentTheme.current.colors.primary.color().copy(alpha = if (enabled) 1f else 0.5f))
+        if (icon == "ca-privacy-options") { Spacer(Modifier.width(6.dp)); OptOutIcon() }
+    }
+}
+
+/** A switch row with its nested rows. A guardian's step shows locked with its note. */
+@Composable private fun EnvelopeRow(session: ConsentEnvelopeSession, row: ConsentEnvelopeScreen.Row, depth: Int = 0) {
+    ChoiceRow(row.label, row.description, row.value, "inth.prefs.control.${row.control.id}.switch", enabled = !row.disabled && !session.busy,
+        inset = 16.dp + 16.dp * depth) { session.toggle(row, it) }
+    row.children.forEach { EnvelopeRow(session, it, depth + 1) }
+}
+
+/**
+ * A first-layer or persistent link: the settings link opens settings, the notice at collection
+ * records its press and opens the privacy policy, a single right not yet exercised is exercised,
+ * and any other right opens settings, where its status and lift are.
+ */
+@Composable private fun EnvelopeLink(session: ConsentEnvelopeSession, control: ConsentEnvelopeScreen.Control, source: ConsentEnvelopeSource, showsStatus: Boolean) {
+    val screen = session.screen
+    val context = LocalContext.current
+    if (control.kind == "signal-status") { Body(screen.label(control), style = footnoteStyle()); return }
+    val icon = control.rights.firstOrNull()?.let { screen.rights[it]?.icon } ?: control.icon
+    EnvelopeLinkButton(screen.label(control), "inth.link.${control.id}", icon, !session.busy) {
+        when (control.kind) {
+            "settings-link" -> session.openSettings()
+            "notice-at-collection-link" -> { session.press(control, source); openPolicy(context, screen.privacyPolicyUrl) }
+            else -> {
+                val right = control.rights.singleOrNull()
+                if (right != null && right !in control.exercised) session.exercise(control, right, source) else session.openSettings()
+            }
+        }
+    }
+    if (showsStatus && control.exercised.isNotEmpty()) Body(screen.string("rightExercised"), style = footnoteStyle())
+}
+
+/**
+ * One right: its locked title exercises it; once exercised the title shows the status, and a
+ * separate action lifts it unless a signal holds it. A two-step lift shows its confirmation, the
+ * description over Dismiss and Confirm, under the right.
+ */
+@Composable private fun EnvelopeRight(session: ConsentEnvelopeSession, control: ConsentEnvelopeScreen.Control, right: String) {
+    val screen = session.screen
+    val exercised = right in control.exercised
+    val held = control.disabled || screen.rights[right]?.held == true
+    val confirming = session.confirming(control, right)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        EnvelopeLinkButton(screen.rights[right]?.title ?: right, "inth.prefs.right.$right", screen.rights[right]?.icon ?: control.icon,
+            !session.busy && !exercised && !control.disabled) { session.exercise(control, right, ConsentEnvelopeSource.DIALOG) }
+        if (exercised) Body(screen.string("rightExercised"), style = footnoteStyle())
+        if (exercised && !held && !confirming) {
+            EnvelopeLinkButton(screen.string("liftRight"), "inth.prefs.right.$right.lift", null, !session.busy) { session.lift(control, right) }
+        }
+        if (exercised && !held && confirming) {
+            Body(screen.string("confirmRightLiftDescription"), style = footnoteStyle())
+            EqualDecisions {
+                ConsentButton(screen.string("dismiss"), "inth.prefs.right.$right.lift.dismiss", !session.busy, ButtonVariant.QUIET, settings = true) { session.cancelLift(control, right) }
+                ConsentButton(screen.string("confirmRightLift"), "inth.prefs.right.$right.lift.confirm", !session.busy, ButtonVariant.ACCENT, settings = true) { session.lift(control, right) }
+            }
+        }
+    }
+}
+
+/** A settings link: the signal status line, the notice at collection, or a right link. An alternative group is one entry opening the choice of its rights. */
+@Composable private fun EnvelopeSettingsLink(session: ConsentEnvelopeSession, control: ConsentEnvelopeScreen.Control) {
+    val screen = session.screen
+    val context = LocalContext.current
+    when {
+        control.kind == "signal-status" -> Body(screen.label(control), style = footnoteStyle())
+        control.kind == "notice-at-collection-link" -> EnvelopeLinkButton(screen.label(control), "inth.prefs.link.${control.id}", null, !session.busy) {
+            session.press(control, ConsentEnvelopeSource.DIALOG); openPolicy(context, screen.privacyPolicyUrl)
+        }
+        screen.groups(control) -> {
+            val expanded = session.openGroup == control.id
+            EnvelopeLinkButton(screen.label(control), "inth.prefs.group.${control.id}", control.icon, true) { session.openGroup = if (expanded) null else control.id }
+            if (expanded) control.rights.forEach { EnvelopeRight(session, control, it) }
+        }
+        else -> control.rights.forEach { EnvelopeRight(session, control, it) }
+    }
+}
+
+@Composable private fun EnvelopeFailure(session: ConsentEnvelopeSession) {
+    if (session.failed) Text(session.screen.string("saveError"), style = MaterialTheme.typography.bodyMedium, color = ConsentThemeColor(0xB42318, 0xFF9C8F).color(),
+        modifier = Modifier.testTag("inth.envelope.error").semantics { liveRegion = LiveRegionMode.Polite })
+}
+
+/**
+ * A contract-2 notice, or the persistent links once the first layer is gone: the same card, title
+ * and text over acknowledge and the settings link, then the first layer's switches and links.
+ * Without a first layer the card holds only the links.
+ */
+@Composable private fun EnvelopeNotice(p: ConsentPresenter, session: ConsentEnvelopeSession, privacyPolicyUrl: String) {
+    val theme = LocalConsentTheme.current
+    val screen = session.screen
+    val layer = screen.firstLayer
+    Column(Modifier.padding(theme.spacing.md + theme.spacing.xs), verticalArrangement = Arrangement.spacedBy(theme.spacing.sm + theme.spacing.xs)) {
+        if (layer != null) {
+            Heading(screen.string("title"), "inth.notice.title", MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+            Body(screen.string("body"))
+            layer.objections.forEach { EnvelopeRow(session, it) }
+            EqualDecisions {
+                layer.actions.forEach { action ->
+                    if (action.kind == "settings-link") ConsentButton(screen.label(action), "inth.first-layer.customize", !session.busy, ButtonVariant.QUIET, settings = true) { session.openSettings() }
+                    else ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy, settings = true) { session.press(action, ConsentEnvelopeSource.BANNER) }
+                }
+            }
+            layer.close?.let { close -> EnvelopeLinkButton(screen.label(close), "inth.first-layer.close", null, !session.busy) { session.dismiss() } }
+            Column(deliveredWhenVisible(session, ConsentEnvelopeSurface.FIRST_LAYER).testTag("inth.first-layer.links")) {
+                layer.links.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.BANNER, showsStatus = true) }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PolicyLink(screen.privacyPolicyUrl ?: privacyPolicyUrl, p.iabCopy, footnoteStyle())
+                Spacer(Modifier.weight(1f))
+                if (theme.showsBranding) ProviderBranding(p.copy.securedBy, "inth.notice.branding", Modifier)
+            }
+        } else {
+            Column(deliveredWhenVisible(session, ConsentEnvelopeSurface.PERSISTENT_LINKS).testTag("inth.persistent-links")) {
+                screen.persistentLinks.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.WIDGET, showsStatus = false) }
+            }
+        }
+        EnvelopeFailure(session)
+    }
+}
+
+/** A contract-2 choice: its title and text from the session's wording, the first layer's switches and links under them. */
+@Composable private fun EnvelopeFirstLayer(p: ConsentPresenter, session: ConsentEnvelopeSession, policyUrl: String) {
+    val theme = LocalConsentTheme.current
+    val chrome = LocalFirstLayerChrome.current
+    val card = chrome.card
+    val centered = chrome == FirstLayerChrome.System
+    val screen = session.screen
+    val gutter = if (card) theme.spacing.lg - 2.dp else theme.spacing.lg
+    val top = if (card) theme.spacing.lg - 2.dp else if (!centered) theme.spacing.xl else theme.spacing.xl * 3 + theme.spacing.lg
+    Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().padding(start = gutter, end = gutter, top = top, bottom = if (card) theme.spacing.xs else theme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(if (card) theme.spacing.md - 2.dp else theme.spacing.md + theme.spacing.xs),
+        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
+        if (!theme.brand.hidden && chrome != FirstLayerChrome.Prompt) IdentityHeader(p.copy.brandPlaceholder, chrome)
+        val title = MaterialTheme.typography.titleLarge
+        Heading(screen.string("title"), "inth.first-layer.title", when (chrome) {
+            FirstLayerChrome.Sheet -> title.copy(fontWeight = FontWeight.Bold)
+            FirstLayerChrome.Prompt -> title.copy(fontSize = title.fontSize * (20f / 22f), lineHeight = title.lineHeight * (20f / 22f), fontWeight = FontWeight.SemiBold)
+            FirstLayerChrome.System -> headlineStyle(theme).copy(fontWeight = FontWeight.Bold)
+            FirstLayerChrome.Standard -> headlineStyle(theme)
+        }, color = theme.slot(ConsentTheme.Slot.ConsentBannerTitle).color ?: theme.colors.text, textAlign = if (centered) TextAlign.Center else null)
+        Text(screen.string("body"), style = if (card) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+            color = (theme.slot(ConsentTheme.Slot.ConsentBannerDescription).color ?: if (centered) theme.colors.textMuted else theme.colors.text).color(),
+            textAlign = if (centered) TextAlign.Center else null, modifier = Modifier.testTag("inth.first-layer.body"))
+        screen.firstLayer?.let { layer ->
+            layer.objections.forEach { EnvelopeRow(session, it) }
+            Column(deliveredWhenVisible(session, ConsentEnvelopeSurface.FIRST_LAYER).testTag("inth.first-layer.links")) {
+                layer.links.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.BANNER, showsStatus = true) }
+            }
+        }
+        PolicyLink(screen.privacyPolicyUrl ?: policyUrl, p.iabCopy, if (chrome == FirstLayerChrome.Standard) MaterialTheme.typography.bodyMedium else footnoteStyle())
+    }
+}
+
+/** Reject beside accept, the settings link under them, and Close when the envelope offers it. */
+@Composable private fun EnvelopeFirstLayerActions(p: ConsentPresenter, session: ConsentEnvelopeSession) {
+    val theme = LocalConsentTheme.current
+    val screen = session.screen
+    val actions = screen.firstLayer?.actions.orEmpty()
+    EnvelopeFailure(session)
+    EqualDecisions {
+        actions.filter { it.kind != "settings-link" }.forEach { action ->
+            ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy) { session.press(action, ConsentEnvelopeSource.BANNER) }
+        }
+    }
+    actions.filter { it.kind == "settings-link" }.forEach { action ->
+        ConsentButton(screen.label(action), "inth.first-layer.customize", !session.busy, ButtonVariant.ACCENT) { session.openSettings() }
+    }
+    screen.firstLayer?.close?.let { close -> EnvelopeLinkButton(screen.label(close), "inth.first-layer.close", null, !session.busy) { session.dismiss() } }
+    if (theme.showsBranding) Branding(p.copy.securedBy)
+}
+
+/** Reject and accept in the settings footer row, over Save. */
+@Composable private fun EnvelopeSettingsActions(p: ConsentPresenter, session: ConsentEnvelopeSession) {
+    val theme = LocalConsentTheme.current
+    val screen = session.screen
+    EnvelopeFailure(session)
+    EqualDecisions {
+        screen.decisions.forEach { control ->
+            ConsentButton(screen.label(control), "inth.prefs.${control.kind}", !session.busy, ButtonVariant.QUIET, settings = true) { session.press(control, ConsentEnvelopeSource.DIALOG) }
+        }
+    }
+    ConsentButton(screen.string("save"), "inth.prefs.save", !session.busy, ButtonVariant.ACCENT, settings = true) { session.save() }
+    if (theme.showsBranding) ProviderBranding(p.copy.securedBy, "inth.prefs.branding")
+}
+
+/**
+ * Contract-2 settings in the same grouped cards: the introduction, the purpose switches with their
+ * nested operation, separate and joint-consent rows, the objection switches, then the right links,
+ * the notice at collection and the signal status, and the policy link.
+ */
+@Composable private fun EnvelopePreferences(p: ConsentPresenter, session: ConsentEnvelopeSession, policyUrl: String) {
+    val screen = session.screen
+    val rows = screen.settingsRows
+    val links = screen.settingsLinks
+    LazyColumn(Modifier.fillMaxSize().then(deliveredWhenVisible(session, ConsentEnvelopeSurface.SETTINGS)).testTag("inth.prefs"),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
+        item { Body(screen.string("dialogDescription"), Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+        group(rows.size, key = { rows[it].control.id }) { index -> EnvelopeRow(session, rows[index]) }
+        if (links.isNotEmpty()) item { Spacer(Modifier.height(16.dp)) }
+        group(links.size, key = { "link:" + links[it].id }) { index ->
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { EnvelopeSettingsLink(session, links[index]) }
+        }
+        item { PolicyLink(screen.privacyPolicyUrl ?: policyUrl, p.iabCopy) }
+    }
+}

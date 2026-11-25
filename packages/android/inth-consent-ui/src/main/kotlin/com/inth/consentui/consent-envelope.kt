@@ -1,0 +1,430 @@
+package com.inth.consentui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.put
+
+/**
+ * What a host running a policy-packs v2 session in another runtime (React Native) hands the stock
+ * screens: the envelope, its words and the view revision, as `NativeSessionScreen` in
+ * `packages/react-native/src/protocol/snapshot.ts`. The session in that runtime records every act;
+ * the screens only render the envelope's controls by kind and send back what the person did as a
+ * [ConsentEnvelopeIntent]. The twin of `ConsentEnvelopeScreen` in Swift.
+ */
+class ConsentEnvelopeScreen private constructor(
+    val show: Show,
+    val viewRevision: String,
+    val envelope: Envelope,
+    val wording: Wording,
+    val rights: Map<String, Right>,
+    val staged: Map<String, Boolean>,
+    val lifts: List<Lift>,
+    val firstLayerClosed: Boolean,
+    val privacyPolicyUrl: String?,
+    private val source: JsonObject,
+) {
+    enum class Show { FIRST_LAYER, SETTINGS }
+
+    /** An envelope switch's initial value: `unanswered` renders unchecked. */
+    enum class Value { ON, OFF, UNANSWERED }
+
+    data class Notice(val id: String, val version: String)
+
+    /** One envelope control. Kinds are the envelope's strings, such as `purpose-switch`. */
+    data class Control(
+        val id: String,
+        val kind: String,
+        val layer: String,
+        val group: String,
+        val locked: Boolean,
+        val viewRevision: String,
+        val value: Value?,
+        val disabled: Boolean,
+        val parent: String?,
+        val operation: String?,
+        val actor: String?,
+        val rights: List<String>,
+        val exercised: List<String>,
+        val icon: String?,
+        val alternativeGroup: String?,
+        val notice: Notice?,
+    )
+
+    data class Envelope(val firstLayer: String, val controls: List<Control>, val notices: List<String>, val hash: String)
+
+    data class Text(val label: String, val description: String, val missing: Boolean)
+
+    data class Wording(val language: String, val controls: Map<String, Text>, val strings: Map<String, String>)
+
+    /** A right's locked title and placement. [held]: a signal exercises it, so no stock screen lifts it. */
+    data class Right(val title: String, val icon: String?, val persistent: Boolean, val held: Boolean)
+
+    /** A two-step lift waiting for its confirmation until [until], epoch milliseconds. */
+    data class Lift(val control: String, val right: String, val until: Double)
+
+    /** One switch row, with the rows nested under it. */
+    data class Row(
+        val control: Control,
+        val label: String,
+        val description: String,
+        val value: Boolean,
+        /** The stock screens cannot act on it: disabled, or a guardian's step. */
+        val disabled: Boolean,
+        val children: List<Row>,
+    )
+
+    data class FirstLayer(
+        val objections: List<Row>,
+        /** In row order: acknowledge, or reject beside accept; then the settings link. */
+        val actions: List<Control>,
+        val close: Control?,
+        /** First-layer links: the links group and right links, with the signal status line. */
+        val links: List<Control>,
+    )
+
+    /** What is on screen when settings are closed. */
+    enum class Surface { NOTICE, CHOICE, PERSISTENT_LINKS, NOTHING }
+
+    val surface: Surface get() = when {
+        firstLayer != null -> if (envelope.firstLayer == "notice") Surface.NOTICE else Surface.CHOICE
+        persistentLinks.isEmpty() -> Surface.NOTHING
+        else -> Surface.PERSISTENT_LINKS
+    }
+
+    /** The first layer, or null when the envelope owes none or Close put it away. */
+    val firstLayer: FirstLayer? get() {
+        if (envelope.firstLayer == "none" || firstLayerClosed) return null
+        val first = envelope.controls.filter { it.layer == "first" }
+        fun primary(kind: String) = first.firstOrNull { it.kind == kind && it.group == "primary" }
+        val order = if (envelope.firstLayer == "notice") listOf("acknowledge", "settings-link") else listOf("reject-all", "accept-all", "settings-link")
+        return FirstLayer(
+            objections = first.filter { it.kind == "objection-switch" }.map(::row),
+            actions = order.mapNotNull(::primary),
+            close = primary("close"),
+            links = first.filter { it.group == "links" || it.kind == "right-link" },
+        )
+    }
+
+    /** Purpose switches with their nested rows, then objection switches. */
+    val settingsRows: List<Row> get() =
+        envelope.controls.filter { it.kind == "purpose-switch" }.map(::row) + envelope.controls.filter { it.kind == "objection-switch" }.map(::row)
+
+    /** Right links, the notice-at-collection link and the signal status line, under the rows. */
+    val settingsLinks: List<Control> get() =
+        envelope.controls.filter { it.kind == "right-link" || it.kind == "notice-at-collection-link" || it.kind == "signal-status" }
+
+    /** Reject all, then accept all, in the settings footer. */
+    val decisions: List<Control> get() = listOf("reject-all", "accept-all").flatMap { kind -> envelope.controls.filter { it.kind == kind } }
+
+    /** The links that stay once the first layer is gone: the settings link carrying a notice, the notice at collection and the rights placed as persistent links. */
+    val persistentLinks: List<Control> get() = envelope.controls.filter { control ->
+        (control.kind == "settings-link" && control.id == "links:settings") || control.kind == "notice-at-collection-link" ||
+            (control.kind == "right-link" && control.rights.any { rights[it]?.persistent == true })
+    }
+
+    /** A control's label as the session words it. */
+    fun label(control: Control): String = wording.controls[control.id]?.label ?: control.id
+
+    /** A package string, such as `saveError`. */
+    fun string(key: String): String = wording.strings[key] ?: key
+
+    /** Whether a switch shows on: the staged edit, else its envelope value. */
+    fun shownValue(control: Control): Boolean = staged[control.id] ?: (control.value == Value.ON)
+
+    /** Whether the lift of [right] on [control] waits for its confirmation at [now], epoch milliseconds. */
+    fun confirming(control: Control, right: String, now: Double): Boolean =
+        lifts.any { it.control == control.id && it.right == right && now < it.until }
+
+    /** Whether a right link is one entry for an alternative group of several rights. */
+    fun groups(control: Control): Boolean = control.alternativeGroup != null && control.rights.size > 1
+
+    private fun row(control: Control): Row {
+        val actionable = !control.disabled && !(control.kind == "consent-step" && control.actor == "guardian")
+        return Row(
+            control = control, label = label(control), description = wording.controls[control.id]?.description.orEmpty(),
+            value = if (stages(control)) shownValue(control) else control.value == Value.ON,
+            disabled = !actionable,
+            children = envelope.controls.filter { it.parent == control.id }.map(::row),
+        )
+    }
+
+    override fun equals(other: Any?): Boolean = other is ConsentEnvelopeScreen && other.source == source
+
+    override fun hashCode(): Int = source.hashCode()
+
+    companion object {
+        private val draftKinds = setOf("purpose-switch", "operation-switch", "separate-switch")
+
+        /** Whether a switch stages until Save, rather than recording when pressed. */
+        fun stages(control: Control): Boolean = control.kind in draftKinds
+
+        /** The screen [json] encodes, or null when it is not one this build reads. */
+        fun parse(json: String): ConsentEnvelopeScreen? =
+            try {
+                (Json.parseToJsonElement(json) as? JsonObject)?.let(::screen)
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+
+        private fun screen(o: JsonObject): ConsentEnvelopeScreen? {
+            if (o["v"].integer() != 1) return null
+            val envelope = o["envelope"] as? JsonObject ?: return null
+            val wording = o["wording"] as? JsonObject ?: return null
+            return ConsentEnvelopeScreen(
+                show = when (o["show"].text()) { "first-layer" -> Show.FIRST_LAYER; "settings" -> Show.SETTINGS; else -> return null },
+                viewRevision = o["viewRevision"].text() ?: return null,
+                envelope = Envelope(
+                    firstLayer = envelope["firstLayer"].text() ?: return null,
+                    controls = (envelope["controls"] as? JsonArray)?.map { control(it as? JsonObject ?: return null) ?: return null } ?: return null,
+                    notices = (envelope["notices"] as? JsonArray)?.map { it.text() ?: return null } ?: return null,
+                    hash = envelope["hash"].text() ?: return null,
+                ),
+                wording = Wording(
+                    language = wording["language"].text() ?: return null,
+                    controls = (wording["controls"] as? JsonObject)?.mapValues { (_, value) ->
+                        val text = value as? JsonObject ?: return null
+                        Text(text["label"].text() ?: return null, text["description"].text() ?: return null, text["missing"].flag() ?: return null)
+                    } ?: return null,
+                    strings = (wording["strings"] as? JsonObject)?.mapValues { it.value.text() ?: return null } ?: return null,
+                ),
+                rights = (o["rights"] as? JsonObject)?.mapValues { (_, value) ->
+                    val right = value as? JsonObject ?: return null
+                    Right(right["title"].text() ?: return null, right["icon"].text(), right["persistent"].flag() ?: return null, right["held"].flag() ?: return null)
+                } ?: return null,
+                staged = (o["staged"] as? JsonObject)?.mapValues { it.value.flag() ?: return null } ?: return null,
+                lifts = (o["lifts"] as? JsonArray)?.map {
+                    val lift = it as? JsonObject ?: return null
+                    Lift(lift["control"].text() ?: return null, lift["right"].text() ?: return null,
+                        (lift["until"] as? JsonPrimitive)?.doubleOrNull ?: return null)
+                } ?: return null,
+                firstLayerClosed = o["firstLayerClosed"].flag() ?: return null,
+                privacyPolicyUrl = o["privacyPolicyUrl"].text(),
+                source = o,
+            )
+        }
+
+        private fun control(o: JsonObject): Control? {
+            val value = o["value"] as? JsonPrimitive
+            return Control(
+                id = o["id"].text() ?: return null,
+                kind = o["kind"].text() ?: return null,
+                layer = o["layer"].text() ?: return null,
+                group = o["group"].text() ?: return null,
+                locked = o["locked"].flag() ?: return null,
+                viewRevision = o["viewRevision"].text() ?: return null,
+                value = when {
+                    value == null || value is JsonNull -> null
+                    value.isString -> if (value.content == "unanswered") Value.UNANSWERED else return null
+                    else -> when (value.booleanOrNull) { true -> Value.ON; false -> Value.OFF; null -> return null }
+                },
+                disabled = o["disabled"].flag() == true,
+                parent = o["parent"].text(),
+                operation = o["operation"].text(),
+                actor = o["actor"].text(),
+                rights = (o["rights"] as? JsonArray)?.mapNotNull { it.text() }.orEmpty(),
+                exercised = (o["exercised"] as? JsonArray)?.mapNotNull { it.text() }.orEmpty(),
+                icon = o["icon"].text(),
+                alternativeGroup = o["alternativeGroup"].text(),
+                notice = (o["notice"] as? JsonObject)?.let { Notice(it["id"].text() ?: return null, it["version"].text() ?: return null) },
+            )
+        }
+
+        private fun JsonElement?.text(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+        private fun JsonElement?.flag(): Boolean? = (this as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
+
+        private fun JsonElement?.integer(): Int? = (this as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
+    }
+}
+
+/** The surfaces a screen counts as delivered. */
+enum class ConsentEnvelopeSurface(val wire: String) { FIRST_LAYER("first-layer"), SETTINGS("settings"), PERSISTENT_LINKS("persistent-links") }
+
+/** Where a press came from, as the session records it. */
+enum class ConsentEnvelopeSource(val wire: String) { BANNER("banner"), DIALOG("dialog"), WIDGET("widget") }
+
+/** What the person did on a contract-2 screen, for the session to record. */
+sealed interface ConsentEnvelopeIntent {
+    data class Press(val control: String, val source: ConsentEnvelopeSource, val value: Boolean? = null, val right: String? = null, val lift: Boolean? = null) : ConsentEnvelopeIntent
+    data class Set(val control: String, val value: Boolean) : ConsentEnvelopeIntent
+    data object Save : ConsentEnvelopeIntent
+    data object Dismiss : ConsentEnvelopeIntent
+    data class CancelLift(val control: String, val right: String) : ConsentEnvelopeIntent
+    data class Delivered(val surface: ConsentEnvelopeSurface) : ConsentEnvelopeIntent
+    data object Closed : ConsentEnvelopeIntent
+
+    /** Whether the session answers it. */
+    val answered: Boolean get() = this is Press || this == Save || this == Dismiss
+
+    /** The `NativeSessionIntent` JSON for this intent on [screen]. */
+    fun json(id: String, screen: ConsentEnvelopeScreen): String = buildJsonObject {
+        put("id", id)
+        put("viewRevision", screen.viewRevision)
+        put("view", screen.envelope.hash)
+        when (val intent = this@ConsentEnvelopeIntent) {
+            is Press -> {
+                put("type", "press")
+                put("control", intent.control)
+                put("source", intent.source.wire)
+                intent.value?.let { put("value", it) }
+                intent.right?.let { put("right", it) }
+                intent.lift?.let { put("lift", it) }
+            }
+            is Set -> {
+                put("type", "set")
+                put("control", intent.control)
+                put("value", intent.value)
+            }
+            Save -> put("type", "save")
+            Dismiss -> put("type", "dismiss")
+            is CancelLift -> {
+                put("type", "cancel-lift")
+                put("control", intent.control)
+                put("right", intent.right)
+            }
+            is Delivered -> {
+                put("type", "delivered")
+                put("surface", intent.surface.wire)
+            }
+            Closed -> put("type", "closed")
+        }
+    }.toString()
+}
+
+/**
+ * One contract-2 presentation: the screen the host's session last handed over, what this side
+ * shows of it, and the intents it sent and is waiting on. The stock screens read it. Use it from
+ * the main thread. The twin of `ConsentEnvelopeSession` in Swift.
+ *
+ * @param clock Epoch milliseconds, for the lift confirmation's window.
+ * @param send Hands the host one `NativeSessionIntent` JSON.
+ */
+class ConsentEnvelopeSession(
+    screen: ConsentEnvelopeScreen,
+    private val clock: () -> Double = { System.currentTimeMillis().toDouble() },
+    private val send: (String) -> Unit,
+) {
+    var screen by mutableStateOf(screen); private set
+    /** Settings are open, because the host asked or the person opened them. */
+    var settings by mutableStateOf(screen.show == ConsentEnvelopeScreen.Show.SETTINGS); private set
+    /** An answered intent is in flight; every control waits for it. */
+    var busy by mutableStateOf(false); private set
+    /** The last answered intent was refused or failed. */
+    var failed by mutableStateOf(false); private set
+    /** The alternative group whose rights are shown. */
+    var openGroup by mutableStateOf<String?>(null)
+    /** Called after [screen] or [settings] changed, so a presenter can follow [shows]. */
+    internal var onChange: (() -> Unit)? = null
+    private var count = 0
+    private val waiting = mutableMapOf<String, (Boolean) -> Unit>()
+    private val delivered = mutableSetOf<String>()
+
+    /** Take the host's next screen. */
+    fun update(next: ConsentEnvelopeScreen) {
+        if (next.show == ConsentEnvelopeScreen.Show.SETTINGS && screen.show != ConsentEnvelopeScreen.Show.SETTINGS) settings = true
+        if (next != screen) screen = next
+        onChange?.invoke()
+    }
+
+    /** The host's answer to an intent, a `NativeSessionIntentResult` JSON. */
+    fun answer(id: String, result: String) {
+        val done = waiting.remove(id) ?: return
+        val ok = try {
+            ((Json.parseToJsonElement(result) as? JsonObject)?.get("ok") as? JsonPrimitive)?.booleanOrNull == true
+        } catch (_: IllegalArgumentException) {
+            false
+        }
+        busy = waiting.isNotEmpty()
+        failed = !ok
+        done(ok)
+    }
+
+    private fun intent(intent: ConsentEnvelopeIntent, then: (Boolean) -> Unit = {}) {
+        count += 1
+        val id = "native-$count"
+        if (intent.answered) {
+            if (busy) return
+            busy = true
+            failed = false
+            waiting[id] = then
+        }
+        send(intent.json(id, screen))
+    }
+
+    /** Press a control that records at once. A decision taken in settings closes them. */
+    fun press(control: ConsentEnvelopeScreen.Control, source: ConsentEnvelopeSource, value: Boolean? = null, right: String? = null, lift: Boolean? = null) {
+        val closes = source == ConsentEnvelopeSource.DIALOG && (control.kind == "accept-all" || control.kind == "reject-all")
+        intent(ConsentEnvelopeIntent.Press(control.id, source, value, right, lift)) { ok -> if (ok && closes) closeLocally() }
+    }
+
+    /** Turn a switch: staged until Save for purpose, operation and separate switches, recorded at once for the others. */
+    fun toggle(row: ConsentEnvelopeScreen.Row, value: Boolean) {
+        if (row.disabled) return
+        if (ConsentEnvelopeScreen.stages(row.control)) intent(ConsentEnvelopeIntent.Set(row.control.id, value))
+        else press(row.control, if (settings) ConsentEnvelopeSource.DIALOG else ConsentEnvelopeSource.BANNER, value = value)
+    }
+
+    /** Save the staged switches. Settings close once the session recorded them. */
+    fun save() = intent(ConsentEnvelopeIntent.Save) { ok -> if (ok) closeLocally() }
+
+    /** Close the first layer, recorded by the session. */
+    fun dismiss() = intent(ConsentEnvelopeIntent.Dismiss)
+
+    /** Exercise a right from its title. Inert once exercised. */
+    fun exercise(control: ConsentEnvelopeScreen.Control, right: String, source: ConsentEnvelopeSource) {
+        if (right in control.exercised || control.disabled) return
+        press(control, source, right = right)
+    }
+
+    /** Lift an exercised right: its first step, or the confirming second. */
+    fun lift(control: ConsentEnvelopeScreen.Control, right: String) = press(control, ConsentEnvelopeSource.DIALOG, right = right, lift = true)
+
+    /** Put a lift's confirmation away without lifting. */
+    fun cancelLift(control: ConsentEnvelopeScreen.Control, right: String) = intent(ConsentEnvelopeIntent.CancelLift(control.id, right))
+
+    /** Whether the lift of [right] on [control] waits for its confirmation now. */
+    fun confirming(control: ConsentEnvelopeScreen.Control, right: String): Boolean = screen.confirming(control, right, clock())
+
+    fun openSettings() {
+        settings = true
+        onChange?.invoke()
+    }
+
+    /** Close settings without saving. Records nothing; the staged switches are dropped. */
+    fun closeSettings() {
+        if (!settings || busy) return
+        closeLocally()
+        intent(ConsentEnvelopeIntent.Closed)
+    }
+
+    private fun closeLocally() {
+        settings = false
+        onChange?.invoke()
+    }
+
+    /** A surface was at least half on screen for a frame. Sent once per surface and envelope. */
+    fun visible(surface: ConsentEnvelopeSurface) {
+        if (delivered.add("${surface.wire}|${screen.envelope.hash}")) intent(ConsentEnvelopeIntent.Delivered(surface))
+    }
+
+    enum class Shows { NOTICE, CHOICE, SETTINGS, PERSISTENT_LINKS, NOTHING }
+
+    /** What is on screen now. */
+    val shows: Shows get() = if (settings) Shows.SETTINGS else when (screen.surface) {
+        ConsentEnvelopeScreen.Surface.NOTICE -> Shows.NOTICE
+        ConsentEnvelopeScreen.Surface.CHOICE -> Shows.CHOICE
+        ConsentEnvelopeScreen.Surface.PERSISTENT_LINKS -> Shows.PERSISTENT_LINKS
+        ConsentEnvelopeScreen.Surface.NOTHING -> Shows.NOTHING
+    }
+}
