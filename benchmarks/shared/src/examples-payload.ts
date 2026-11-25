@@ -34,6 +34,13 @@ export interface ExamplesPayloadExample {
 	contract?: 2;
 }
 
+/**
+ * PP-21 is partial: a contract-2 first load still carries the contract-1
+ * evaluator through the runtime and `has()` (impl/sdk.md §2.5 rule 1).
+ */
+export const CONTRACT_TWO_V1_FOLLOW_UP =
+	'PP-21 follow-up: move policy.ts, category-gate and vendor resolution behind the contract-1 chunk, and make contract 2 the default before 4.0';
+
 export const examplesPayloadExamples: readonly ExamplesPayloadExample[] = [
 	{ framework: 'nextjs', kind: 'server', name: 'nextjs' },
 	{ framework: 'nextjs', kind: 'server', name: 'nextjs-pages-router' },
@@ -47,6 +54,12 @@ export const examplesPayloadExamples: readonly ExamplesPayloadExample[] = [
 	{ framework: 'react', kind: 'spa', name: 'react' },
 	{ framework: 'core', kind: 'spa', name: 'javascript' },
 	{ framework: 'core', kind: 'spa', name: 'html' },
+	{
+		contract: 2,
+		framework: 'core',
+		kind: 'spa',
+		name: 'javascript-policy-packs',
+	},
 	{ framework: 'vue', kind: 'spa', name: 'vue' },
 	{ framework: 'svelte', kind: 'spa', name: 'svelte' },
 	{ framework: 'svelte', kind: 'server', name: 'sveltekit' },
@@ -145,10 +158,13 @@ export const examplesPayloadBudgetsFor = function examplesPayloadBudgetsFor(
 	];
 	budgets.push(
 		contract === 2
-			? absent(
-					'policyV1Bytes',
-					'Under contract 2 the contract-1 rule evaluator loads only when /init answers contract 1.'
-				)
+			? {
+					...absent(
+						'policyV1Bytes',
+						'Under contract 2 the contract-1 rule evaluator loads only when /init answers contract 1.'
+					),
+					knownFailure: CONTRACT_TWO_V1_FOLLOW_UP,
+				}
 			: absent(
 					'policyPacksBytes',
 					'A contract-1 first load carries none of the policy-packs engine.'

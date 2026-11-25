@@ -33,8 +33,8 @@ export const STATIC_MARKERS: Omit<MarkerTable, 'snapshotBytes'> = {
 	// Errors only `resolveInitFromManifest` throws: the code `manifest()`
 	// loads to resolve a policy in the browser.
 	resolverBytes: ['Unsupported pack field', 'Invalid matchers'],
-	// The message parser of `@inth/policy-packs/wording`.
-	wordingFormatterBytes: ['Expected a name'],
+	// An error code only the formatter of `@inth/policy-packs/wording` declares.
+	wordingFormatterBytes: ['locked-slot'],
 };
 
 interface FixtureManifestFields {

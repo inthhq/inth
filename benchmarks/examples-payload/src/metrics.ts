@@ -91,12 +91,16 @@ export const isInitRequest = function isInitRequest(url: string): boolean {
 };
 
 /**
- * A request for the visitor's policy or state: `/init`, and under contract
- * 2 `/state` and `/commands`.
+ * A request for the visitor's policy or state: `/init` (also through a
+ * site's proxy), and under contract 2 `/v1/consent/state` and
+ * `/v1/consent/commands`.
  */
 export const isPolicyRequest = function isPolicyRequest(url: string): boolean {
-	return /\/(?:init|state|commands)$/u.test(
-		pathnameOf(url).replace(/\/+$/u, '')
+	return (
+		isInitRequest(url) ||
+		/\/v1\/consent\/(?:state|commands)$/u.test(
+			pathnameOf(url).replace(/\/+$/u, '')
+		)
 	);
 };
 

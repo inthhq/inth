@@ -81,6 +81,7 @@ export const describeBudgetDifference = function describeBudgetDifference(
 		'secondaryThreshold',
 		'baseArm',
 		'baseArmMetric',
+		'knownFailure',
 	];
 	const differences = fields
 		.filter((field) => expected[field] !== actual[field])
