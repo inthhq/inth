@@ -3548,16 +3548,10 @@ const settleStartUp = function settleStartUp(
 		return null;
 	}
 	const flushing = flushQuietly(core);
-	const setTimer = timerOf(core);
-	if (setTimer === null) {
+	if (setTimerOf(core) === null) {
 		return flushing;
 	}
-	return Promise.race([
-		flushing,
-		new Promise<void>((resolve) => {
-			setTimer(resolve, START_SETTLE_MS);
-		}),
-	]);
+	return Promise.race([flushing, wait(core, START_SETTLE_MS)]);
 };
 
 /** Takes the clear generation IndexedDB holds; acts built under an older one are dropped (§3.7 rules 6–7). */
