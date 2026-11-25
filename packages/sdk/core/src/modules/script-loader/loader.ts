@@ -415,7 +415,9 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	// that opened or closed is a consent change for `onConsentChange`.
 	const gatesUnchanged = (gates: ConsentSnapshot['gates']): boolean =>
 		gates === lastGates ||
-		(lastGates !== null &&
+		(gates !== undefined &&
+			lastGates !== null &&
+			lastGates !== undefined &&
 			gates.size === lastGates.size &&
 			[...gates].every(
 				([key, gate]) => lastGates?.get(key)?.open === gate.open

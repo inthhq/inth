@@ -69,7 +69,7 @@ type GatedScript = Pick<Script, 'alwaysLoad' | 'category'> &
 const gateOpen = function gateOpen(
 	script: GatedScript,
 	snapshot: RunnableSnapshot,
-	gates: ConsentSnapshot['gates']
+	gates: NonNullable<ConsentSnapshot['gates']>
 ): boolean {
 	const source = {
 		codeServices: snapshot.codeServices ?? null,

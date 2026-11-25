@@ -53,7 +53,7 @@ export const createClearOnRevocationWith = (
 			return;
 		}
 		for (const [key, targets] of Object.entries(config.operations ?? {})) {
-			const open = snapshot.gates.get(key)?.open === true;
+			const open = snapshot.gates?.get(key)?.open === true;
 			const wasOpen = previousOperations.get(key) === true;
 			previousOperations.set(key, open);
 			if (wasOpen && !open) {

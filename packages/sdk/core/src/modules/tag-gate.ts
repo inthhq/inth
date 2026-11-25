@@ -81,7 +81,7 @@ export const tagVerdict = function tagVerdict(
 	snapshot: Pick<ConsentSnapshot, 'gates' | 'policy'>
 ): TagVerdict {
 	const { policy } = snapshot;
-	if (policy === null) {
+	if (!policy) {
 		return 'closed';
 	}
 	const { operation, purpose, service } = attributes;
@@ -101,7 +101,7 @@ export const tagVerdict = function tagVerdict(
 			return 'invalid';
 		}
 	}
-	return snapshot.gates.get(key)?.open === true ? 'open' : 'closed';
+	return snapshot.gates?.get(key)?.open === true ? 'open' : 'closed';
 };
 
 const warnedOperations = new Set<string>();
@@ -118,11 +118,7 @@ export const warnUnknownOperation = function warnUnknownOperation(
 	source: string
 ): void {
 	const { operation, service } = attributes;
-	if (
-		service === undefined ||
-		operation === undefined ||
-		snapshot.policy === null
-	) {
+	if (service === undefined || operation === undefined || !snapshot.policy) {
 		return;
 	}
 	const key = `${service}/${operation}`;

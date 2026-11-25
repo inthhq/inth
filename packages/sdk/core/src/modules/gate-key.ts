@@ -101,7 +101,7 @@ const serviceKey = function serviceKey(
 	if (operation !== undefined) {
 		return ID_PATTERN.test(operation) ? `${service}/${operation}` : null;
 	}
-	if (snapshot.gates.has(service)) {
+	if (snapshot.gates?.has(service)) {
 		return service;
 	}
 	return (
@@ -137,7 +137,7 @@ export const operationKeyOf = function operationKeyOf(
 };
 
 const isOpen = (snapshot: KeySource, key: string): boolean =>
-	snapshot.gates.get(key)?.open === true;
+	snapshot.gates?.get(key)?.open === true;
 
 /**
  * Whether a declaration may run in a contract-2 snapshot, with the gate it
@@ -161,7 +161,7 @@ export const declarationGate = function declarationGate(
 	}
 	const key = operationKeyOf(declaration, snapshot);
 	if (key !== null) {
-		const gate = snapshot.gates.get(key) ?? null;
+		const gate = snapshot.gates?.get(key) ?? null;
 		return { gate, open: gate?.open === true, operation: key };
 	}
 	const tree = declaration.category;
