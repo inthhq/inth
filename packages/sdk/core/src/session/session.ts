@@ -3310,14 +3310,16 @@ const fetchState = async function fetchState(
 	await requestState(core, scope, body, 1);
 };
 
+const setTimerOf = (core: Core) =>
+	core.options.setTimer === undefined
+		? globalThis.setTimeout
+		: core.options.setTimer;
+
 /** The timer the session uses; `null` when timers are off. */
 const timerOf = function timerOf(
 	core: Core
 ): ((run: () => void, ms: number) => unknown) | null {
-	const setTimer =
-		core.options.setTimer === undefined
-			? globalThis.setTimeout
-			: core.options.setTimer;
+	const setTimer = setTimerOf(core);
 	if (setTimer === null) {
 		return null;
 	}
@@ -3329,9 +3331,10 @@ const timerOf = function timerOf(
 		}, ms);
 };
 
+/** Resolves after `dispose()` too, so no caller waits forever. */
 const wait = (core: Core, ms: number): Promise<void> =>
 	new Promise((resolve) => {
-		const setTimer = timerOf(core);
+		const setTimer = setTimerOf(core);
 		if (setTimer === null) {
 			resolve();
 		} else {
@@ -3378,7 +3381,7 @@ const requestState = async function requestState(
 		diagnostic(core, 'state-failed', error);
 		if (attempt < 3 && seq === core.stateSeq) {
 			await wait(core, backoffMs(attempt));
-			if (seq === core.stateSeq) {
+			if (seq === core.stateSeq && !core.disposed) {
 				await requestState(core, scope, body, attempt + 1, seq, stale);
 			}
 		}
