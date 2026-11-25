@@ -1,3 +1,8 @@
+/**
+ * The script loader, written against {@link ScriptLoaderTools}: it imports
+ * nothing the first-load graph has, so it can load on demand as one chunk.
+ * `index.ts` is the public entry and passes the shared implementations.
+ */
 import type { ConsentSnapshot } from '../../types';
 import { isCallbackOnly } from './callback-only';
 import { buildCallbackInfo, invokeCallback } from './callbacks';
@@ -9,11 +14,6 @@ import {
 	hasScriptConsent,
 	isEligible,
 } from './eligibility';
-/**
- * The script loader, written against {@link ScriptLoaderTools}: it imports
- * nothing the first-load graph has, so it can load on demand as one chunk.
- * `index.ts` is the public entry and passes the shared implementations.
- */
 import { legacyCategoryOf } from './legacy-category';
 import {
 	flushPendingMounts,
@@ -409,8 +409,17 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	let lastVendorChoice: unknown = null;
 	let lastVendors: unknown = null;
 	let lastContract: unknown = null;
-	let lastGates: unknown = null;
+	let lastGates: ConsentSnapshot['gates'] | null = null;
 	let lastPolicy: unknown = null;
+	// The kernel may build a new gate map with every snapshot; only a gate
+	// that opened or closed is a consent change for `onConsentChange`.
+	const gatesUnchanged = (gates: ConsentSnapshot['gates']): boolean =>
+		gates === lastGates ||
+		(lastGates !== null &&
+			gates.size === lastGates.size &&
+			[...gates].every(
+				([key, gate]) => lastGates?.get(key)?.open === gate.open
+			));
 
 	// Under contract 2 an operation's gate can close while every purpose
 	// permission stays the same, so the gates and the policy that keys them
@@ -419,7 +428,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		const effective = gateState(snapshot);
 		return (
 			snapshot.contract === lastContract &&
-			snapshot.gates === lastGates &&
+			gatesUnchanged(snapshot.gates) &&
 			snapshot.policy === lastPolicy &&
 			effective.effectivePermissions === lastConsents &&
 			snapshot.policyRule.scope === lastPolicyCategories &&
@@ -480,7 +489,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		const effective = gateState(snapshot);
 		const permissionsChanged =
 			effective.effectivePermissions !== lastConsents ||
-			snapshot.gates !== lastGates;
+			!gatesUnchanged(snapshot.gates);
 
 		if (!force && isConsentStateUnchanged(snapshot)) {
 			return;

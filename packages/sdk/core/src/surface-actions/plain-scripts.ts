@@ -26,6 +26,8 @@ import type { ConsentSnapshot } from '../types';
 
 export { evaluateCategoryGate } from '../modules/category-gate';
 export {
+	IFRAME_ALIASES,
+	IFRAME_GATE_ATTRIBUTES,
 	isTagAllowedUnderPolicy,
 	OPERATION_ATTRIBUTE,
 	PURPOSE_ATTRIBUTE,

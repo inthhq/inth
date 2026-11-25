@@ -19,7 +19,12 @@ import { allConsentNames } from '../../consent/consent-types';
 import { vendorAxisActive } from '../../libs/vendors';
 import type { ConsentSnapshot, ConsentState } from '../../types';
 import { getEffectiveGateState, has } from '../has';
-import { readTagAttributes, tagVerdict } from '../tag-gate';
+import {
+	IFRAME_ALIASES,
+	readTagAttributes,
+	tagVerdict,
+	warnUnknownOperation,
+} from '../tag-gate';
 import type { TagVerdict } from '../tag-gate';
 import { deniedVendorIds } from '../vendor-denial';
 import {
@@ -56,20 +61,7 @@ export interface ReconcilePass {
 	contractTwo: ConsentSnapshot | null;
 }
 
-/** The v2 attributes' older names on an iframe, read after them. */
-export const IFRAME_ALIASES = {
-	purpose: ['data-category'],
-	service: ['data-vendor'],
-} as const;
-
-/** Attributes the blocker reacts to, v2 names and aliases. */
-export const IFRAME_GATE_ATTRIBUTES = [
-	'data-category',
-	'data-inth-operation',
-	'data-inth-purpose',
-	'data-inth-service',
-	'data-vendor',
-] as const;
+export { IFRAME_ALIASES, IFRAME_GATE_ATTRIBUTES } from '../tag-gate';
 
 /**
  * Build a `ReconcilePass` from the current snapshot. Pure.
@@ -253,6 +245,7 @@ const reconcileContractTwo = function reconcileContractTwo(
 		return;
 	}
 	const verdict = tagVerdict(attributes, snapshot);
+	warnUnknownOperation(attributes, snapshot, '[inth] iframe-blocker');
 	reportVerdict(iframe, verdict);
 	applyDocumentGate(iframe, verdict === 'open');
 	applyGate(iframe, verdict === 'open', true);

@@ -50,6 +50,19 @@ const vendorAllowed = function vendorAllowed(
 	);
 };
 
+/** What decides the gate of a script that sets `alwaysLoad`, as `operationKeyOf` reads it. */
+const alwaysLoadGate = function alwaysLoadGate(script: Script): string {
+	if (script.service || script.vendor) {
+		return 'its service';
+	}
+	if (script.purpose) {
+		return `purpose '${script.purpose}'`;
+	}
+	return typeof script.category === 'string'
+		? `category '${script.category}'`
+		: "purpose 'necessary'";
+};
+
 /**
  * What a script gates on under contract 2. Its loader rule comes from the
  * catalogue only; see `../catalogue-rule`.
@@ -61,7 +74,7 @@ export const scriptDeclaration = function scriptDeclaration(
 	const load = tools.loaderRule(script);
 	if (script.alwaysLoad) {
 		tools.deprecated(
-			`[inth] Script "${script.id}" sets alwaysLoad, which contract 2 ignores: it gates on ${script.service || script.purpose ? 'its service or purpose' : "purpose 'necessary'"}. Name the operation that may run before a choice instead.`
+			`[inth] Script "${script.id}" sets alwaysLoad, which contract 2 ignores: it gates on ${alwaysLoadGate(script)}. Name the operation that may run before a choice instead.`
 		);
 	}
 	return {

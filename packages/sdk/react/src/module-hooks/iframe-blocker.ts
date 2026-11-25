@@ -16,6 +16,8 @@ import type {
 	IframeBlockerOptions,
 } from '@inth/sdk/modules/iframe-blocker';
 import {
+	IFRAME_ALIASES,
+	IFRAME_GATE_ATTRIBUTES,
 	readTagAttributes,
 	tagVerdict,
 } from '@inth/sdk/surface-actions/plain-scripts';
@@ -71,24 +73,9 @@ export const useIframeBlocker = function useIframeBlocker(
 	return handle;
 };
 
-/** The attributes the blocker gates a frame on, v2 names and aliases. */
-const GATE_ATTRIBUTES = [
-	'data-category',
-	'data-inth-operation',
-	'data-inth-purpose',
-	'data-inth-service',
-	'data-vendor',
-];
-
-const GATED_IFRAME = GATE_ATTRIBUTES.map((name) => `iframe[${name}]`).join(
-	', '
-);
-
-/** The v2 attributes' older names on an iframe, as the blocker reads them. */
-const IFRAME_ALIASES = {
-	purpose: ['data-category'],
-	service: ['data-vendor'],
-};
+const GATED_IFRAME = IFRAME_GATE_ATTRIBUTES.map(
+	(name) => `iframe[${name}]`
+).join(', ');
 
 /** Same marker the blocker sets, so it restores what this pauses. */
 const PAUSED_ATTRIBUTE = 'data-inth-paused';
@@ -269,7 +256,7 @@ export const watchGatedIframes = function watchGatedIframes(
 		onFound();
 	});
 	observer.observe(document.body, {
-		attributeFilter: [...GATE_ATTRIBUTES, 'src'],
+		attributeFilter: [...IFRAME_GATE_ATTRIBUTES, 'src'],
 		attributes: true,
 		childList: true,
 		subtree: true,

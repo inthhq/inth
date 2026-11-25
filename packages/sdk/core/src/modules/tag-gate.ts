@@ -15,6 +15,7 @@
  * @packageDocumentation
  */
 
+import { warnInDevelopment } from '../libs/is-production';
 import type { ConsentSnapshot } from '../types';
 import { purposeKey } from './gate-key';
 
@@ -103,6 +104,41 @@ export const tagVerdict = function tagVerdict(
 	return snapshot.gates.get(key)?.open === true ? 'open' : 'closed';
 };
 
+const warnedOperations = new Set<string>();
+
+/**
+ * In development, warn once about a `data-inth-operation` its service
+ * declares no such operation for: the tag waits on a gate that never opens.
+ *
+ * @param source - The package that reports the warning.
+ */
+export const warnUnknownOperation = function warnUnknownOperation(
+	attributes: TagAttributes,
+	snapshot: Pick<ConsentSnapshot, 'policy'>,
+	source: string
+): void {
+	const { operation, service } = attributes;
+	if (
+		service === undefined ||
+		operation === undefined ||
+		snapshot.policy === null
+	) {
+		return;
+	}
+	const key = `${service}/${operation}`;
+	if (
+		warnedOperations.has(key) ||
+		!snapshot.policy.operations.some((op) => op.service === service) ||
+		snapshot.policy.operations.some((op) => op.key === key)
+	) {
+		return;
+	}
+	warnedOperations.add(key);
+	warnInDevelopment(
+		`${source}: ${OPERATION_ATTRIBUTE} "${operation}" is not an operation of service "${service}" in the policy. The tag will not run.`
+	);
+};
+
 /** Set once a gated tag has run or been refused; see the browser activator. */
 export const ACTIVATED_ATTRIBUTE = 'data-inth-activated';
 
@@ -111,6 +147,21 @@ export const SCRIPT_TAG_ALIASES: TagAliases = {
 	purpose: ['data-inth-category'],
 	service: ['data-inth-vendor'],
 };
+
+/** The v2 names' older spellings on an `<iframe>`. */
+export const IFRAME_ALIASES: TagAliases = {
+	purpose: ['data-category'],
+	service: ['data-vendor'],
+};
+
+/** Every attribute that makes an iframe gated, v2 names and aliases. */
+export const IFRAME_GATE_ATTRIBUTES: readonly string[] = [
+	...IFRAME_ALIASES.purpose,
+	OPERATION_ATTRIBUTE,
+	PURPOSE_ATTRIBUTE,
+	SERVICE_ATTRIBUTE,
+	...IFRAME_ALIASES.service,
+];
 
 /** Every attribute that makes an inert `<script>` tag gated. */
 export const SCRIPT_TAG_GATE_ATTRIBUTES: readonly string[] = [
@@ -138,6 +189,7 @@ export const isTagAllowedUnderPolicy = function isTagAllowedUnderPolicy(
 		return false;
 	}
 	const verdict = tagVerdict(attributes, snapshot);
+	warnUnknownOperation(attributes, snapshot, source);
 	if (verdict === 'invalid' || verdict === 'unknown-service') {
 		// oxlint-disable-next-line no-console -- Authoring-time diagnostic.
 		console.warn(
