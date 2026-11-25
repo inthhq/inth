@@ -93,6 +93,7 @@ import {
 	rejectAllActs,
 	saveActs,
 } from './commands.model';
+import { registerContractTwoHas } from './contract-two-has';
 import type { EpochStore } from './epoch';
 import {
 	createEpochStore,
@@ -102,7 +103,6 @@ import {
 } from './epoch';
 import { gateHas } from './gate-has';
 import type { HasTarget, LegacyCondition } from './has';
-import { registerContractTwoHas } from './has';
 import { accountOf } from './identity';
 import type { V3Records } from './legacy-import.model';
 import { importV3 } from './legacy-import.model';

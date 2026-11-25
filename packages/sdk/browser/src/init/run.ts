@@ -20,7 +20,13 @@
  * @internal
  */
 
-import type { ConsentSnapshot, KernelEvent, SaveResult } from '@inth/sdk-core';
+import type {
+	AllConsentNames,
+	ConsentSnapshot,
+	HasCondition,
+	KernelEvent,
+	SaveResult,
+} from '@inth/sdk-core';
 import {
 	configFromPrefetchedInit,
 	hasStoredConsent,
@@ -42,8 +48,6 @@ import {
 	isRunnableNow,
 	startPlainScripts,
 } from '@inth/sdk-core/surface-actions/plain-scripts';
-import { hasIn, registerContractOneHas } from '@inth/sdk-core/surface-state';
-import type { LegacyCondition } from '@inth/sdk-core/surface-state';
 import { prefersReducedMotion } from '@inth/sdk-ui/utils/reduced-motion';
 
 import { mergeClientOptions, readPageOptions } from '../auto-init';
@@ -979,14 +983,6 @@ export const runInitScript = function runInitScript(
 		return snapshot;
 	};
 
-	// Until the engine registers its evaluator, `has()` reads the init
-	// script's snapshot with the one it starts plain scripts by.
-	registerContractOneHas(
-		(current, wanted) =>
-			(wanted as { service?: string }).service === undefined &&
-			isRunnableNow({ category: wanted as LegacyCondition }, current)
-	);
-
 	const standIn = {
 		[BOOT_KEY]: boot,
 		acceptAll: () => tap('all'),
@@ -1047,12 +1043,13 @@ export const runInitScript = function runInitScript(
 		getSnapshot: () => (api ? api.getSnapshot() : readSnapshot()),
 		getVendorChoice: () =>
 			api ? api.getVendorChoice() : readSnapshot().vendorChoice,
-		has(condition: Parameters<ConsentClient['has']>[0]) {
-			if (api) {
-				return api.has(condition);
-			}
-			return hasIn(readSnapshot(), condition);
-		},
+		has: (condition: Parameters<ConsentClient['has']>[0]) =>
+			api
+				? api.has(condition)
+				: isRunnableNow(
+						{ category: condition as HasCondition<AllConsentNames> },
+						readSnapshot()
+					),
 		hasConsented: () => (api ? api.hasConsented() : hasDecided(readSnapshot())),
 		hosted: hostedMarker,
 		get hosting() {

@@ -12,6 +12,7 @@ import type { I18nConfig } from '@inth/sdk-translations';
 import type { AllConsentNames } from '../consent/consent-types';
 import { createKernel } from '../kernel';
 import type { InternalKernel } from '../kernel/internals';
+import { CONTRACT_TWO_BUILD } from '../libs/contract-two-build';
 import { hostExperiment, seedExperiment } from '../libs/experiment';
 import { extractConsentNamesFromCondition } from '../libs/has';
 import { warnInDevelopment } from '../libs/is-production';
@@ -327,7 +328,14 @@ export const createRuntimeKernel = function createRuntimeKernel(
 			)
 		: {};
 
-	const config: KernelConfig = {
+	const create =
+		CONTRACT_TWO_BUILD && options.contract
+			? (config: KernelConfig) =>
+					options.contract?.createKernel(config, {
+						projectUrl: options.projectUrl,
+					}) as InternalKernel
+			: createKernel;
+	return create({
 		...prefetch,
 		consentCategories: options.consentCategories,
 		// Every declared vendor, from code or a resolved prefetch, makes its
@@ -382,10 +390,5 @@ export const createRuntimeKernel = function createRuntimeKernel(
 		// own messages for the active language win key by key.
 		translationOverrides: options.i18n?.messages,
 		transport,
-	};
-	return options.contract
-		? (options.contract.createKernel(config, {
-				projectUrl: options.projectUrl,
-			}) as InternalKernel)
-		: createKernel(config);
+	});
 };

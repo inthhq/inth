@@ -50,6 +50,11 @@ const INIT_SNAPSHOT_TRANSLATIONS = fileURLToPath(
 	new URL('./src/init/snapshot-translations.ts', import.meta.url)
 );
 
+/** What core's `libs/contract-two-build` is in a script build. */
+const CONTRACT_TWO_BUILD_SCRIPT = fileURLToPath(
+	new URL('./src/contract-two-build-script.ts', import.meta.url)
+);
+
 /** Script builds allowed to contain `@inth/sdk-iab` code. */
 const IAB_BUNDLES = new Set(['inth.iab', 'inth.gpp']);
 
@@ -127,6 +132,12 @@ const scriptTagLib = function scriptTagLib(name: string, entry: string) {
 					new rspack.NormalModuleReplacementPlugin(
 						/^\.\/create-runtime$/u,
 						'./create-runtime-static'
+					),
+					// A script tag cannot opt into contract 2 (`contract:
+					// policyPacks()`): its plumbing is dead code here.
+					new rspack.NormalModuleReplacementPlugin(
+						/[\\/]libs[\\/]contract-two-build(?:\.js)?$/u,
+						CONTRACT_TWO_BUILD_SCRIPT
 					),
 					dialogModule(name),
 					// `inth.dialog.js` locks scrolling and traps focus with the

@@ -3,7 +3,8 @@ import {
 	applyExperimentAssignment,
 	applyExperimentTheme,
 	consentTypes as defaultConsentTypes,
-	hasIn,
+	contractTwoHas,
+	has as evaluateHas,
 	resolveConsentPresentation,
 	vendorsListedUnder,
 } from '@inth/sdk/engine';
@@ -30,6 +31,7 @@ import type { ConsentRuntime } from '@inth/sdk/runtime';
 import {
 	hasConsentPreferences,
 	hasConsentUI,
+	isSnapshotVendorAllowed,
 	saveConsentSurface,
 	showConsentSurface,
 } from '@inth/sdk/surface-actions';
@@ -323,11 +325,22 @@ const createConsentState = function createConsentState(
 		},
 		has(target: HasTarget | HasCondition<AllConsentNames>) {
 			const snapshot = getSnapshotLocal();
-			return hasIn(snapshot, target, snapshot.evaluatedAt);
+			if (snapshot.contract === 2) {
+				return contractTwoHas(snapshot, target);
+			}
+			if (typeof target === 'object' && 'service' in target) {
+				return (
+					!('operation' in target) &&
+					isSnapshotVendorAllowed(snapshot, target.service)
+				);
+			}
+			return evaluateHas(target, snapshot.effectivePermissions as ConsentState);
 		},
 		isVendorAllowed(vendorId: string) {
 			const snapshot = getSnapshotLocal();
-			return hasIn(snapshot, { service: vendorId }, snapshot.evaluatedAt);
+			return snapshot.contract === 2
+				? contractTwoHas(snapshot, { service: vendorId })
+				: isSnapshotVendorAllowed(snapshot, vendorId);
 		},
 		dismissNotice() {
 			return getKernel().commands.dismissNotice();

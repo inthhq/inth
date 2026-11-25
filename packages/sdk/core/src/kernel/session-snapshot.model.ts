@@ -27,16 +27,31 @@ import type {
 	ConsentState,
 	KernelActiveUI,
 	KernelPrivacySignals,
+	SignalObservations,
 } from '../types';
 
 /** A contract-2 kernel's snapshot, with the session's types in full. */
 export interface SessionSnapshot extends Omit<
 	ConsentSnapshot,
-	'gates' | 'policy' | 'wording'
+	| 'codeServices'
+	| 'contract'
+	| 'firstLayer'
+	| 'gates'
+	| 'policy'
+	| 'registration'
+	| 'session'
+	| 'signals'
+	| 'wording'
 > {
+	readonly contract: 2;
 	readonly policy: Readonly<ClientPolicy> | null;
+	readonly session: Readonly<SessionView> | null;
+	readonly firstLayer: FirstLayer;
 	readonly gates: ReadonlyMap<OperationKey, SessionGateResult>;
+	readonly signals: Readonly<SignalObservations>;
 	readonly wording: Readonly<V2InitOutput['wording']> | null;
+	readonly registration: 'known' | 'unknown' | 'none' | null;
+	readonly codeServices: Readonly<Record<string, Purpose>> | null;
 }
 
 /** What the kernel holds next to the session. */
@@ -162,10 +177,11 @@ const sameRecord = function sameRecord(
 
 /** `fresh` when it differs from `previous`, else `previous`, so `===` holds. */
 const stable = function stable<Value extends object>(
-	previous: Value | null,
+	previous: Value | null | undefined,
 	fresh: Value
 ): Value {
 	return previous !== null &&
+		previous !== undefined &&
 		sameRecord(
 			previous as Readonly<Record<string, unknown>>,
 			fresh as Readonly<Record<string, unknown>>

@@ -34,7 +34,6 @@ import type {
 	ResolvedVendor,
 	VendorChoice,
 } from '@inth/sdk/engine';
-import { hasIn } from '@inth/sdk/engine';
 import {
 	hasConsentPreferences,
 	hasConsentUI,
@@ -70,7 +69,7 @@ export const useSnapshot = function useSnapshot(): ConsentSnapshot {
 export const useConsent = function useConsent(
 	category: AllConsentNames
 ): boolean {
-	return useKernelSelector((snap) => hasIn(snap, category, snap.evaluatedAt));
+	return useKernelSelector((snap) => snap.effectivePermissions[category]);
 };
 
 /**

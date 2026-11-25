@@ -32,6 +32,7 @@ import type {
 	Model,
 	ResolvedVendor,
 } from '@inth/sdk/engine';
+import { hasIn } from '@inth/sdk/engine';
 import type { IABHandle } from '@inth/sdk/iab';
 import type {
 	createPreferenceDraft,
@@ -51,7 +52,6 @@ import {
 	applyExperimentTheme,
 	consentTypes as defaultConsentTypes,
 	hasGlobalPrivacyControlSignal,
-	hasIn,
 	IABUnavailableError,
 	iabSurfaceActions,
 	pendingBootSnapshot,

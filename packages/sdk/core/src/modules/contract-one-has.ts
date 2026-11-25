@@ -7,14 +7,15 @@
  * @internal
  */
 
-import type { ContractOneHas } from '../session/has';
+import type { HasTarget, LegacyCondition } from '../session/has';
+import type { ConsentSnapshot } from '../types';
 import { evaluateConsent, isVendorAllowed } from './has';
 
-export const contractOneHas: ContractOneHas = function contractOneHas(
-	snapshot,
-	target,
+export const contractOneHas = function contractOneHas(
+	snapshot: ConsentSnapshot,
+	target: HasTarget | LegacyCondition,
 	now = Date.now()
-) {
+): boolean {
 	if (typeof target === 'object' && 'service' in target) {
 		return (
 			!('operation' in target) && isVendorAllowed(snapshot, target.service, now)

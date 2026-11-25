@@ -489,7 +489,9 @@ export interface ConsentClient {
 	 *
 	 * @param target - A purpose (`'measurement'`), `{ service }` or
 	 * `{ service, operation }`. A category name or `has()` condition still
-	 * works and is deprecated.
+	 * works and is deprecated. The script-tag files (`inth.js` and the
+	 * rest) take a category or condition only; read a vendor there with
+	 * `isVendorAllowed`.
 	 */
 	has: (target: HasTarget | HasCondition<AllConsentNames>) => boolean;
 	/**

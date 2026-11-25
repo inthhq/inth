@@ -44,7 +44,6 @@ import type {
 	KernelVendorsState,
 	VendorChoice,
 } from '../types';
-import { contractOneFields } from './contract-one-fields';
 import { evaluateExternalPermissions } from './external-permissions';
 
 /**
@@ -415,7 +414,6 @@ export const buildNextSnapshot = function buildNextSnapshot(
 	const subject = pick(patch.subject, current.subject);
 
 	return {
-		...contractOneFields(promptRequirement, privacySignals.gpc.active),
 		activeUI,
 		branding: pick(patch.branding, current.branding),
 		consentCategories,

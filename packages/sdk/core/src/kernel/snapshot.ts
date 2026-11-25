@@ -34,7 +34,6 @@ import type {
 	PromptSurface,
 } from '../types';
 import { DEFAULT_BRANDING } from '../types';
-import { contractOneFields } from './contract-one-fields';
 import {
 	evaluateExternalPermissions,
 	normalizeExternalPermissions,
@@ -262,8 +261,6 @@ export const freezeSnapshot = function freezeSnapshot(
 	if (snapshot.evaluationPolicy !== DEFAULT_EVALUATION_POLICY) {
 		deepFreeze(snapshot.evaluationPolicy);
 	}
-	Object.freeze(snapshot.gates);
-	Object.freeze(snapshot.signals);
 	freezeChoice(snapshot.explicitChoice as ExplicitChoice | null);
 	freezeVendorChoice(snapshot.vendorChoice as VendorChoice | null);
 	deepFreeze(snapshot.vendors);
@@ -363,10 +360,6 @@ export const buildInitialSnapshot = function buildInitialSnapshot(
 		? evaluateExternalPermissions(externalPermissions)
 		: recordEvaluation;
 	return freezeSnapshot({
-		...contractOneFields(
-			evaluation.promptRequirement,
-			privacySignals.gpc.active
-		),
 		activeUI: externalPermissions
 			? 'none'
 			: deriveActiveUI({

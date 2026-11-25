@@ -400,24 +400,25 @@ export type HydrationResult =
  */
 export interface ConsentSnapshot {
 	// -- Policy contract -------------------------------------------------------
-	/** `2` when the kernel runs the policy-packs session; `1` is today's rule evaluator. */
-	readonly contract: 1 | 2;
-	/** Contract 2: the policy `/init` resolved; `null` before init and under contract 1. */
-	readonly policy: Readonly<SnapshotPolicy> | null;
-	/** Contract 2: the session's state mirror; `null` under contract 1. */
-	readonly session: Readonly<SessionView> | null;
-	/** What the first layer owes. Replaces `promptRequirement`. */
-	readonly firstLayer: FirstLayer;
-	/** Contract 2: site and synthetic operation gates; empty under contract 1. */
-	readonly gates: ReadonlyMap<string, SnapshotGate>;
-	/** Replaces `privacySignals`. */
-	readonly signals: Readonly<SignalObservations>;
-	/** Contract 2: `/init`'s wording; `null` before init and under contract 1. */
-	readonly wording: Readonly<object> | null;
-	/** Contract 2: `/init`'s code registration; `null` before init and under contract 1. */
-	readonly registration: 'known' | 'unknown' | 'none' | null;
+	// A contract-1 snapshot carries none of these: `contract` absent is 1.
+	/** `2` when the kernel runs the policy-packs session. */
+	readonly contract?: 2;
+	/** Contract 2: the policy `/init` resolved; `null` before init. */
+	readonly policy?: Readonly<SnapshotPolicy> | null;
+	/** Contract 2: the session's state mirror; `null` before init. */
+	readonly session?: Readonly<SessionView> | null;
+	/** Contract 2: what the first layer owes. Replaces `promptRequirement`. */
+	readonly firstLayer?: FirstLayer;
+	/** Contract 2: site and synthetic operation gates. */
+	readonly gates?: ReadonlyMap<string, SnapshotGate>;
+	/** Contract 2: replaces `privacySignals`. */
+	readonly signals?: Readonly<SignalObservations>;
+	/** Contract 2: `/init`'s wording; `null` before init. */
+	readonly wording?: Readonly<object> | null;
+	/** Contract 2: `/init`'s code registration; `null` before init. */
+	readonly registration?: 'known' | 'unknown' | 'none' | null;
 	/** Contract 2: services declared in code, with their resolved purpose. */
-	readonly codeServices: Readonly<Record<string, AllConsentNames>> | null;
+	readonly codeServices?: Readonly<Record<string, AllConsentNames>> | null;
 
 	/** Volatile external CMP authority, when configured. Never persisted as a receipt. */
 	readonly externalPermissions?: Readonly<ConsentState>;

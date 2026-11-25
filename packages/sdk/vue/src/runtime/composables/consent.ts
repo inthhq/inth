@@ -1,6 +1,6 @@
 import type { CONSENT_CATEGORY } from '@inth/sdk/consent-record';
 import type { HasTarget, LegacyCondition } from '@inth/sdk/engine';
-import { hasIn } from '@inth/sdk/engine';
+import { contractTwoHas, hasIn, isVendorAllowed } from '@inth/sdk/engine';
 import { computed } from 'vue';
 import type { ComputedRef } from 'vue';
 
@@ -17,13 +17,15 @@ const useConsent = function useConsent() {
 
 const useHasConsent = function useHasConsent() {
 	const context = useConsentKernelContext();
+	const permissions = computed(
+		() => context.snapshot.value.effectivePermissions
+	);
 	// Same list, same array: subscribers re-render only when a category
 	// actually changes, not on every kernel update.
 	return computed<CONSENT_CATEGORY[]>((previous) => {
-		const snapshot = context.snapshot.value;
-		const next = (
-			Object.keys(snapshot.effectivePermissions) as CONSENT_CATEGORY[]
-		).filter((category) => hasIn(snapshot, category, snapshot.evaluatedAt));
+		const next = Object.entries(permissions.value)
+			.filter(([, enabled]) => enabled)
+			.map(([category]) => category as CONSENT_CATEGORY);
 		return previous &&
 			previous.length === next.length &&
 			previous.every((category, index) => category === next[index])
@@ -71,7 +73,13 @@ const useHas = function useHas(
 const useVendorAllowed = function useVendorAllowed(
 	vendorId: string
 ): ComputedRef<boolean> {
-	return useHas({ service: vendorId });
+	const context = useConsentKernelContext();
+	return computed(() => {
+		const snapshot = context.snapshot.value;
+		return snapshot.contract === 2
+			? contractTwoHas(snapshot, { service: vendorId })
+			: isVendorAllowed(snapshot, vendorId, snapshot.evaluatedAt);
+	});
 };
 
 export type ConsentSaveInput = CONSENT_CATEGORY[] | 'all' | 'none';

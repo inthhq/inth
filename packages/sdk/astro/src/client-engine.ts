@@ -19,7 +19,12 @@
  * @internal
  */
 
-import { hasIn, watchRevocationReload } from '@inth/sdk/engine';
+import {
+	contractTwoHas,
+	evaluateConsent,
+	isVendorAllowed,
+	watchRevocationReload,
+} from '@inth/sdk/engine';
 import type {
 	ConsentKernel,
 	ConsentSnapshot,
@@ -722,13 +727,22 @@ const createClient = function createClient(
 			return runtime.kernel.getSnapshot().vendorChoice;
 		},
 		has(target) {
-			return hasIn(runtime.kernel.getSnapshot(), target);
+			const snapshot = runtime.kernel.getSnapshot();
+			if (snapshot.contract === 2) {
+				return contractTwoHas(snapshot, target);
+			}
+			return typeof target === 'object' && 'service' in target
+				? !('operation' in target) && isVendorAllowed(snapshot, target.service)
+				: evaluateConsent({ category: target }, snapshot);
 		},
 		async identify(user: KernelUser) {
 			await runtime.identify(user);
 		},
 		isVendorAllowed(vendorId: string) {
-			return hasIn(runtime.kernel.getSnapshot(), { service: vendorId });
+			const snapshot = runtime.kernel.getSnapshot();
+			return snapshot.contract === 2
+				? contractTwoHas(snapshot, { service: vendorId })
+				: isVendorAllowed(snapshot, vendorId);
 		},
 		async openDialog(
 			kind: ConsentDialogKind = 'preferences',

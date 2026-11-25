@@ -34,7 +34,9 @@ export {
 	OPTIONAL_CONSENT_CATEGORIES,
 } from './consent-record';
 export { createConsentKernel } from './kernel';
+export { CONTRACT_TWO_BUILD } from './libs/contract-two-build';
 export { hasIn } from './session/has';
+export { contractTwoHas } from './session/contract-two-has';
 export type { HasTarget, LegacyCondition } from './session/has';
 
 export {

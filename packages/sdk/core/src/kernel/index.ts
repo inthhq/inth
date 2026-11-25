@@ -37,8 +37,6 @@
  *   hides the change from other listeners. A commit's follow-up event is
  *   delivered before any transition a listener starts in response.
  */
-import { contractOneHas } from '../modules/contract-one-has';
-import { registerContractOneHas } from '../session/has';
 import type { ConsentKernel, ConsentSnapshot, KernelConfig } from '../types';
 import { createChoiceRecorder } from './choice';
 import { createDispatcher } from './dispatch';
@@ -84,7 +82,6 @@ export const createKernel = function createKernel(
 	seams: KernelSeams = {}
 ): InternalKernel {
 	const { transport } = config;
-	registerContractOneHas(contractOneHas);
 	const dispatcher = createDispatcher();
 	const eventBus = createEventBus(dispatcher);
 	const initialSnapshot = buildInitialSnapshot(config);

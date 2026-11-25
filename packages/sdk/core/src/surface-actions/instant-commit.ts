@@ -363,7 +363,6 @@ export const planInstantCommit = function planInstantCommit(
 				: (evaluation.permissions as ConsentSnapshot['effectivePermissions']),
 			evaluatedAt: now,
 			explicitChoice: { categories, version: 3 },
-			firstLayer: promptChanged ? 'none' : before.firstLayer,
 			nextDeadline: evaluation.nextDeadline,
 			promptRequirement: promptChanged
 				? { kind: 'none' }

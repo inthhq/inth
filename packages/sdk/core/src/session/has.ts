@@ -4,14 +4,20 @@
  * under contract 1 it evaluates the legacy condition over category
  * permissions exactly as before.
  *
- * Each contract's answer is registered by the kernel that makes its
- * snapshots, so this module imports neither the rule evaluator nor the
- * gate reader, and a page carries only the one its kernel needs.
+ * The contract-2 answer is registered by the kernel that makes its
+ * snapshots (`./contract-two-has`), so a contract-1 page carries no gate
+ * reader.
  */
 
 import type { AllConsentNames } from '../consent/consent-types';
+import { CONTRACT_TWO_BUILD } from '../libs/contract-two-build';
 import type { HasCondition } from '../libs/has';
+import { contractOneHas } from '../modules/contract-one-has';
 import type { ConsentSnapshot } from '../types';
+import { contractTwoHas } from './contract-two-has';
+
+export { registerContractTwoHas } from './contract-two-has';
+export type { ContractTwoHas } from './contract-two-has';
 
 /** `has(purpose)`, `has({ service })`, `has({ service, operation })`. */
 export type HasTarget =
@@ -39,46 +45,6 @@ export interface GateSource {
 	readonly warn?: (message: string) => void;
 }
 
-/** How a contract-1 snapshot answers `has`, at a gate clock. */
-export type ContractOneHas = (
-	snapshot: ConsentSnapshot,
-	target: HasTarget | LegacyCondition,
-	now?: number
-) => boolean;
-
-/** How contract-2 gates answer `has`. */
-export type ContractTwoHas = (
-	source: GateSource | ConsentSnapshot,
-	target: HasTarget | LegacyCondition
-) => boolean;
-
-let contractOneHas: ContractOneHas | null = null;
-let contractTwoHas: ContractTwoHas | null = null;
-
-/**
- * Sets the contract-1 answer. The contract-1 kernel calls it on creation,
- * so every contract-1 snapshot is read with the evaluator that made it.
- *
- * @internal
- */
-export const registerContractOneHas = function registerContractOneHas(
-	answer: ContractOneHas
-): void {
-	contractOneHas = answer;
-};
-
-/**
- * Sets the contract-2 answer. The contract-2 kernel and session call it on
- * creation.
- *
- * @internal
- */
-export const registerContractTwoHas = function registerContractTwoHas(
-	answer: ContractTwoHas
-): void {
-	contractTwoHas = answer;
-};
-
 /**
  * `has(target)` against one snapshot. Every framework calls this, so they
  * all give one answer at one snapshot.
@@ -91,10 +57,7 @@ export const hasIn = function hasIn(
 	target: HasTarget | LegacyCondition,
 	now?: number
 ): boolean {
-	// Only the kernel that made a snapshot registers its answer; without one, nothing is open.
-	return (
-		(input.contract === 2
-			? contractTwoHas?.(input, target)
-			: contractOneHas?.(input, target, now)) ?? false
-	);
+	return CONTRACT_TWO_BUILD && input.contract === 2
+		? contractTwoHas(input, target)
+		: contractOneHas(input as ConsentSnapshot, target, now);
 };
