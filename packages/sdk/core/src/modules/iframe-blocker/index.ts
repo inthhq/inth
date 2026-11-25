@@ -22,6 +22,7 @@
 import type { AllConsentNames } from '../../consent/consent-types';
 import { declareOwnedVendors, forgetOwnedVendors } from '../../libs/vendors';
 import type { VendorOwner } from '../../libs/vendors';
+import type { ConsentSnapshot } from '../../types';
 import { readTagAttributes, tagVerdict } from '../tag-gate';
 import { guardFrames } from './guard';
 import {
@@ -36,6 +37,9 @@ import {
 import type { IframeBlockerHandle, IframeBlockerOptions } from './types';
 
 export type { IframeBlockerHandle, IframeBlockerOptions } from './types';
+
+/** The attributes that give a frame its document, watched under contract 2. */
+const SOURCE_ATTRIBUTES: readonly string[] = ['src', 'srcdoc'];
 
 /**
  * Whether a node is an iframe. False for a node page script can't read:
@@ -201,7 +205,8 @@ export const createIframeBlocker = function createIframeBlocker(
 			if (
 				mutation.type === 'attributes' &&
 				isIframe(mutation.target) &&
-				(mutation.attributeName !== 'src' || watchesSource)
+				(!SOURCE_ATTRIBUTES.includes(mutation.attributeName ?? '') ||
+					watchesSource)
 			) {
 				iframes.add(mutation.target);
 			}
@@ -227,30 +232,64 @@ export const createIframeBlocker = function createIframeBlocker(
 		}
 	});
 
+	const observed: MutationObserverInit = {
+		attributeFilter: [...IFRAME_GATE_ATTRIBUTES, ...SOURCE_ATTRIBUTES],
+		attributes: true,
+		childList: true,
+		subtree: true,
+	};
+	// Shadow roots attached since the guard went in: the document's
+	// observer and queries don't reach inside them.
+	const shadowRoots = new Set<ShadowRoot>();
+	const liveRoots = (): ParentNode[] => {
+		for (const root of shadowRoots) {
+			if (!root.host.isConnected) {
+				shadowRoots.delete(root);
+			}
+		}
+		return [document, ...shadowRoots];
+	};
+
 	const processAll = function processAll(): void {
+		const selector = IFRAME_GATE_ATTRIBUTES.map(
+			(name) => `iframe[${name}]`
+		).join(', ');
+		const roots = liveRoots();
 		registerIframes(
-			document.querySelectorAll<HTMLIFrameElement>(
-				IFRAME_GATE_ATTRIBUTES.map((name) => `iframe[${name}]`).join(', ')
+			roots.flatMap((root) =>
+				Array.from(root.querySelectorAll<HTMLIFrameElement>(selector))
 			)
 		);
-		reconcileAllIframes(kernel.getSnapshot());
+		reconcileAllIframes(kernel.getSnapshot(), roots);
 	};
 
 	// Contract 2: a gated frame's source is held before it can load, not
-	// paused after the request has started.
-	const stopGuard = disableAuto
-		? () => undefined
-		: guardFrames((iframe) => {
-				const snapshot = kernel.getSnapshot();
-				if (snapshot.contract !== 2) {
+	// paused after the request has started. Installed with the first
+	// contract-2 snapshot, so a contract-1 page keeps its DOM unpatched.
+	let stopGuard: (() => void) | null = null;
+	const guardOnContractTwo = (snapshot: ConsentSnapshot): void => {
+		if (disableAuto || stopGuard !== null || snapshot.contract !== 2) {
+			return;
+		}
+		stopGuard = guardFrames(
+			(iframe) => {
+				const current = kernel.getSnapshot();
+				if (current.contract !== 2) {
 					return false;
 				}
 				const attributes = readTagAttributes(iframe, IFRAME_ALIASES);
 				return (
-					attributes !== null && tagVerdict(attributes, snapshot) !== 'open'
+					attributes !== null && tagVerdict(attributes, current) !== 'open'
 				);
-			});
+			},
+			(root) => {
+				shadowRoots.add(root);
+				observer.observe(root, observed);
+			}
+		);
+	};
 
+	guardOnContractTwo(kernel.getSnapshot());
 	if (!disableAuto) {
 		processAll();
 		// The root element rather than `<body>`: client routers such as
@@ -260,12 +299,7 @@ export const createIframeBlocker = function createIframeBlocker(
 		// a script in `<head>`.
 		const root = document.documentElement ?? document.body;
 		if (root) {
-			observer.observe(root, {
-				attributeFilter: [...IFRAME_GATE_ATTRIBUTES, 'src'],
-				attributes: true,
-				childList: true,
-				subtree: true,
-			});
+			observer.observe(root, observed);
 		}
 	}
 
@@ -281,6 +315,7 @@ export const createIframeBlocker = function createIframeBlocker(
 		if (disableAuto) {
 			return;
 		}
+		guardOnContractTwo(snapshot);
 		if (
 			snapshot.effectivePermissions === lastConsents &&
 			snapshot.policyRule.scope === lastPolicyCategories &&
@@ -305,7 +340,8 @@ export const createIframeBlocker = function createIframeBlocker(
 	return {
 		dispose() {
 			observer.disconnect();
-			stopGuard();
+			stopGuard?.();
+			shadowRoots.clear();
 			unsubscribe();
 			forgetOwnedVendors(kernel, ownerSource);
 		},

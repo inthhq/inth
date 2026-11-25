@@ -22,7 +22,11 @@ import { getEffectiveGateState, has } from '../has';
 import { readTagAttributes, tagVerdict } from '../tag-gate';
 import type { TagVerdict } from '../tag-gate';
 import { deniedVendorIds } from '../vendor-denial';
-import { PAUSED_ATTRIBUTE, passThrough } from './guard';
+import {
+	PAUSED_ATTRIBUTE,
+	PAUSED_SRCDOC_ATTRIBUTE,
+	passThrough,
+} from './guard';
 
 export { PAUSED_ATTRIBUTE } from './guard';
 
@@ -177,6 +181,38 @@ const applyGate = function applyGate(
 	}
 };
 
+/**
+ * Contract 2: hold a frame's `srcdoc` in `data-srcdoc` while its gate is
+ * closed, and give it back once open. The document it writes runs the
+ * same third-party code a source would load.
+ */
+const applyDocumentGate = function applyDocumentGate(
+	iframe: HTMLIFrameElement,
+	allowed: boolean
+): void {
+	const held = iframe.getAttribute(PAUSED_SRCDOC_ATTRIBUTE);
+	if (allowed) {
+		if (held === null || iframe.getAttribute(PAUSED_ATTRIBUTE) === null) {
+			return;
+		}
+		iframe.removeAttribute(PAUSED_SRCDOC_ATTRIBUTE);
+		iframe.setAttribute('srcdoc', held);
+		if (iframe.getAttribute('data-src') === null) {
+			iframe.removeAttribute(PAUSED_ATTRIBUTE);
+		}
+		return;
+	}
+	const live = iframe.getAttribute('srcdoc');
+	if (live === null) {
+		return;
+	}
+	passThrough(() => {
+		iframe.setAttribute(PAUSED_SRCDOC_ATTRIBUTE, live);
+		iframe.setAttribute(PAUSED_ATTRIBUTE, '');
+		iframe.removeAttribute('srcdoc');
+	});
+};
+
 const warnedTags = new Set<string>();
 
 const reportVerdict = function reportVerdict(
@@ -211,12 +247,14 @@ const reconcileContractTwo = function reconcileContractTwo(
 	const attributes = readTagAttributes(iframe, IFRAME_ALIASES);
 	if (attributes === null) {
 		if (iframe.getAttribute(PAUSED_ATTRIBUTE) !== null) {
+			applyDocumentGate(iframe, true);
 			restoreSource(iframe);
 		}
 		return;
 	}
 	const verdict = tagVerdict(attributes, snapshot);
 	reportVerdict(iframe, verdict);
+	applyDocumentGate(iframe, verdict === 'open');
 	applyGate(iframe, verdict === 'open', true);
 };
 
@@ -296,15 +334,18 @@ export const reconcileIframeSafely = function reconcileIframeSafely(
 };
 
 /**
- * Walk every iframe in the document and apply the consent gate. Builds
- * the `ReconcilePass` once and reuses it across iframes — O(n) work.
+ * Walk every iframe in the document, and in the shadow roots `roots` adds,
+ * and apply the consent gate. Builds the `ReconcilePass` once and reuses
+ * it across iframes — O(n) work.
  */
 export const reconcileAllIframes = function reconcileAllIframes(
-	snapshot: ConsentSnapshot
+	snapshot: ConsentSnapshot,
+	roots: Iterable<ParentNode> = [document]
 ): void {
-	const iframes = document.querySelectorAll('iframe');
 	const pass = buildReconcilePass(snapshot);
-	for (const iframe of Array.from(iframes) as HTMLIFrameElement[]) {
-		reconcileIframeSafely(iframe, pass);
+	for (const root of roots) {
+		for (const iframe of Array.from(root.querySelectorAll('iframe'))) {
+			reconcileIframeSafely(iframe, pass);
+		}
 	}
 };

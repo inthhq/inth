@@ -4,14 +4,19 @@
  * when the browser has already started the request, so the blocker also
  * wraps the DOM calls that give a frame a source or connect it:
  *
- * - the `src` property and `setAttribute('src', …)` on an iframe;
- * - `appendChild`, `insertBefore` and `replaceChild`, and `append`,
- *   `prepend`, `before`, `after`, `replaceWith` and
- *   `insertAdjacentElement`, for every iframe in the inserted nodes.
+ * - the `src` and `srcdoc` properties, and `setAttribute` and
+ *   `setAttributeNS` with either name, on an iframe;
+ * - `appendChild`, `insertBefore` and `replaceChild`, `append`, `prepend`
+ *   and `replaceChildren` on elements, documents and fragments (a shadow
+ *   root too), `before`, `after` and `replaceWith`, and
+ *   `insertAdjacentElement`, for every iframe in the inserted nodes;
+ * - `attachShadow`, so a blocker can observe the new root: an observer on
+ *   the document sees nothing inside one.
  *
- * A held source goes to `data-src`, as the blocker pauses it. Markup the
- * parser inserts (the page's HTML, `innerHTML`) can't be wrapped; there the
- * observer is the fallback, so such markup should carry `data-src`.
+ * A held source goes to `data-src` and a held `srcdoc` to `data-srcdoc`,
+ * as the blocker pauses them. Markup the parser inserts (the page's HTML,
+ * `innerHTML`) can't be wrapped; there the observer is the fallback, so
+ * such markup should carry `data-src`.
  *
  * Shared by every blocker on the page: the wrappers are installed with the
  * first and removed with the last.
@@ -24,10 +29,17 @@
  */
 export const PAUSED_ATTRIBUTE = 'data-inth-paused';
 
+/** Where a paused `srcdoc` waits, as a paused source waits in `data-src`. */
+export const PAUSED_SRCDOC_ATTRIBUTE = 'data-srcdoc';
+
 /** Whether a blocker holds this frame's source now. */
 export type FrameHold = (iframe: HTMLIFrameElement) => boolean;
 
+/** Told of each shadow root the page attaches while a blocker runs. */
+export type ShadowRootListener = (root: ShadowRoot) => void;
+
 const holds = new Set<FrameHold>();
+const shadowListeners = new Set<ShadowRootListener>();
 let restore: (() => void) | null = null;
 let passing = 0;
 
@@ -60,15 +72,31 @@ export const passThrough = function passThrough(write: () => void): void {
 	}
 };
 
-/** Keep `source` in `data-src`; `replace` when it is the newest source. */
+type SourceName = 'src' | 'srcdoc';
+
+const HELD_IN: Record<SourceName, string> = {
+	src: 'data-src',
+	srcdoc: PAUSED_SRCDOC_ATTRIBUTE,
+};
+
+const sourceName = (name: string): SourceName | null => {
+	const lower = name.toLowerCase();
+	return lower === 'src' || lower === 'srcdoc' ? lower : null;
+};
+
+/**
+ * Keep a `src` or `srcdoc` value where the blocker holds it; `replace`
+ * when it is the newest one.
+ */
 const pause = (
 	iframe: HTMLIFrameElement,
-	source: string,
+	name: SourceName,
+	value: string,
 	replace: boolean
 ): void => {
 	passThrough(() => {
-		if (replace || !iframe.getAttribute('data-src')) {
-			iframe.setAttribute('data-src', source);
+		if (replace || iframe.getAttribute(HELD_IN[name]) === null) {
+			iframe.setAttribute(HELD_IN[name], value);
 		}
 		iframe.setAttribute(PAUSED_ATTRIBUTE, '');
 	});
@@ -98,10 +126,12 @@ const holdInserted = (node: unknown): void => {
 		return;
 	}
 	for (const iframe of frames) {
-		const source = iframe.getAttribute('src');
-		if (source && isHeld(iframe)) {
-			pause(iframe, source, false);
-			passThrough(() => iframe.removeAttribute('src'));
+		for (const name of ['src', 'srcdoc'] as const) {
+			const value = iframe.getAttribute(name);
+			if (value !== null && (name === 'srcdoc' || value) && isHeld(iframe)) {
+				pause(iframe, name, value, false);
+				passThrough(() => iframe.removeAttribute(name));
+			}
 		}
 	}
 };
@@ -126,29 +156,32 @@ const install = (): (() => void) => {
 		});
 	};
 
-	const srcProperty = Object.getOwnPropertyDescriptor(
-		HTMLIFrameElement.prototype,
-		'src'
-	);
-	if (srcProperty?.set && srcProperty.configurable) {
-		const setSource = srcProperty.set;
+	for (const name of ['src', 'srcdoc'] as const) {
+		const property = Object.getOwnPropertyDescriptor(
+			HTMLIFrameElement.prototype,
+			name
+		);
+		if (!(property?.set && property.configurable)) {
+			continue;
+		}
+		const setValue = property.set;
 		const guarded: PropertyDescriptor = {
-			...srcProperty,
+			...property,
 			set(this: HTMLIFrameElement, value: string) {
 				if (isHeld(this)) {
-					pause(this, String(value), true);
+					pause(this, name, String(value), true);
 					return;
 				}
-				setSource.call(this, value);
+				setValue.call(this, value);
 			},
 		};
-		Object.defineProperty(HTMLIFrameElement.prototype, 'src', guarded);
+		Object.defineProperty(HTMLIFrameElement.prototype, name, guarded);
 		undo.push(() => {
 			if (
-				Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'src')
+				Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, name)
 					?.set === guarded.set
 			) {
-				Object.defineProperty(HTMLIFrameElement.prototype, 'src', srcProperty);
+				Object.defineProperty(HTMLIFrameElement.prototype, name, property);
 			}
 		});
 	}
@@ -158,11 +191,31 @@ const install = (): (() => void) => {
 		'setAttribute',
 		(original) =>
 			function setAttribute(this: Element, name: string, value: string) {
-				if (isIframe(this) && name.toLowerCase() === 'src' && isHeld(this)) {
-					pause(this, String(value), true);
+				const held = isIframe(this) ? sourceName(name) : null;
+				if (held && isHeld(this as HTMLIFrameElement)) {
+					pause(this as HTMLIFrameElement, held, String(value), true);
 					return;
 				}
 				original.call(this, name, value);
+			}
+	);
+	wrap(
+		Element.prototype,
+		'setAttributeNS',
+		(original) =>
+			function setAttributeNS(
+				this: Element,
+				namespace: string | null,
+				name: string,
+				value: string
+			) {
+				const held =
+					isIframe(this) && !namespace ? sourceName(name) : null;
+				if (held && isHeld(this as HTMLIFrameElement)) {
+					pause(this as HTMLIFrameElement, held, String(value), true);
+					return;
+				}
+				original.call(this, namespace, name, value);
 			}
 	);
 
@@ -181,24 +234,32 @@ const install = (): (() => void) => {
 				} as never
 		);
 	}
-	for (const key of [
-		'append',
-		'prepend',
-		'before',
-		'after',
-		'replaceWith',
-	] as const) {
-		wrap(
-			Element.prototype,
-			key,
-			(original) =>
-				function insert(this: Element, ...nodes: (Node | string)[]) {
-					for (const node of nodes) {
-						holdInserted(node);
+	const wrapEach = (target: object, keys: readonly string[]): void => {
+		for (const key of keys) {
+			wrap(
+				target as Record<string, unknown>,
+				key,
+				(original) =>
+					function insert(this: unknown, ...nodes: (Node | string)[]) {
+						for (const node of nodes) {
+							holdInserted(node);
+						}
+						(original as (...args: unknown[]) => void).apply(this, nodes);
 					}
-					(original as (...args: unknown[]) => void).apply(this, nodes);
-				} as never
-		);
+			);
+		}
+	};
+	const parents = [Element, Document, DocumentFragment];
+	for (const parent of parents) {
+		if (typeof parent !== 'undefined') {
+			wrapEach(parent.prototype, ['append', 'prepend', 'replaceChildren']);
+		}
+	}
+	const children = [Element, CharacterData, DocumentType];
+	for (const child of children) {
+		if (typeof child !== 'undefined') {
+			wrapEach(child.prototype, ['before', 'after', 'replaceWith']);
+		}
 	}
 	wrap(
 		Element.prototype,
@@ -213,6 +274,18 @@ const install = (): (() => void) => {
 				return original.call(this, where, element);
 			}
 	);
+	wrap(
+		Element.prototype,
+		'attachShadow',
+		(original) =>
+			function attachShadow(this: Element, init: ShadowRootInit) {
+				const root = original.call(this, init);
+				for (const listener of shadowListeners) {
+					listener(root);
+				}
+				return root;
+			}
+	);
 
 	return () => {
 		for (const step of undo.reverse()) {
@@ -222,10 +295,14 @@ const install = (): (() => void) => {
 };
 
 /**
- * Hold gated frames' sources until `hold` lets them through. Returns the
+ * Hold gated frames' sources until `hold` lets them through, and tell
+ * `onShadowRoot` of each shadow root attached meanwhile. Returns the
  * function that stops.
  */
-export const guardFrames = function guardFrames(hold: FrameHold): () => void {
+export const guardFrames = function guardFrames(
+	hold: FrameHold,
+	onShadowRoot?: ShadowRootListener
+): () => void {
 	if (
 		typeof HTMLIFrameElement === 'undefined' ||
 		typeof Element === 'undefined' ||
@@ -234,9 +311,15 @@ export const guardFrames = function guardFrames(hold: FrameHold): () => void {
 		return () => undefined;
 	}
 	holds.add(hold);
+	if (onShadowRoot) {
+		shadowListeners.add(onShadowRoot);
+	}
 	restore ??= install();
 	return () => {
 		holds.delete(hold);
+		if (onShadowRoot) {
+			shadowListeners.delete(onShadowRoot);
+		}
 		if (holds.size === 0) {
 			restore?.();
 			restore = null;
