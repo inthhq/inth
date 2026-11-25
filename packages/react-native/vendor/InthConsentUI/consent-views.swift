@@ -619,7 +619,7 @@ private struct EnvelopeParts {
     /// The session refused or failed the last press.
     @ViewBuilder var failure: some View {
         if session.failed {
-            Text(screen.string("saveError")).font(theme.font(.subheadline)).foregroundStyle(StatusColors.error)
+            Text(session.failureMessage).font(theme.font(.subheadline)).foregroundStyle(StatusColors.error)
                 .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("inth.envelope.error")
         }
     }

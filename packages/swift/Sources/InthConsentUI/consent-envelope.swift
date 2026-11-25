@@ -313,6 +313,8 @@ public final class ConsentEnvelopeSession: ObservableObject {
     @Published public private(set) var busy = false
     /// The last answered intent was refused or failed.
     @Published public private(set) var failed = false
+    /// Why the session refused the last answered intent, such as `stale-view`; nil once one is answered ok.
+    @Published public private(set) var failureReason: String?
     /// The alternative group whose rights are shown.
     @Published public var openGroup: String?
     private let send: (String) -> Void
@@ -338,10 +340,19 @@ public final class ConsentEnvelopeSession: ObservableObject {
     /// The host's answer to an intent, a `NativeSessionIntentResult` JSON.
     public func answer(id: String, result: Data) {
         guard let done = waiting.removeValue(forKey: id) else { return }
-        let ok = ((try? JSONSerialization.jsonObject(with: result)) as? [String: Any])?["ok"] as? Bool ?? false
+        let answer = (try? JSONSerialization.jsonObject(with: result)) as? [String: Any]
+        let ok = answer?["ok"] as? Bool ?? false
         busy = !waiting.isEmpty
         failed = !ok
+        failureReason = ok ? nil : answer?["reason"] as? String
         done(ok)
+    }
+
+    /// The line under a refused or failed intent: `staleChoice` when the session refused it as
+    /// `stale-view` and the screen carries that line, else `saveError`.
+    public var failureMessage: String {
+        if failureReason == "stale-view", let stale = screen.wording.strings["staleChoice"] { return stale }
+        return screen.string("saveError")
     }
 
     private func intent(_ intent: ConsentEnvelopeIntent, then: ((Bool) -> Void)? = nil) {
@@ -351,6 +362,7 @@ public final class ConsentEnvelopeSession: ObservableObject {
             guard !busy else { return }
             busy = true
             failed = false
+            failureReason = nil
             waiting[id] = then ?? { _ in }
         }
         send(intent.json(id: id, screen: screen))

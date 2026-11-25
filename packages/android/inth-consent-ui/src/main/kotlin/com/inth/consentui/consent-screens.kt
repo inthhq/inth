@@ -1646,7 +1646,7 @@ private fun openPolicy(context: android.content.Context, url: String?) {
 }
 
 @Composable private fun EnvelopeFailure(session: ConsentEnvelopeSession) {
-    if (session.failed) Text(session.screen.string("saveError"), style = MaterialTheme.typography.bodyMedium, color = ConsentThemeColor(0xB42318, 0xFF9C8F).color(),
+    if (session.failed) Text(session.failureMessage, style = MaterialTheme.typography.bodyMedium, color = ConsentThemeColor(0xB42318, 0xFF9C8F).color(),
         modifier = Modifier.testTag("inth.envelope.error").semantics { liveRegion = LiveRegionMode.Polite })
 }
 

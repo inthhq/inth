@@ -360,6 +360,12 @@ class ConsentEnvelopeSession(
     var busy by mutableStateOf(false); private set
     /** The last answered intent was refused or failed. */
     var failed by mutableStateOf(false); private set
+    /** Why the session refused the last answered intent, such as `stale-view`; null once one is answered ok. */
+    var failureReason by mutableStateOf<String?>(null); private set
+
+    /** The line under a refused or failed intent: `staleChoice` when the session refused it as `stale-view` and the screen carries that line, else `saveError`. */
+    val failureMessage: String get() =
+        screen.wording.strings["staleChoice"]?.takeIf { failureReason == "stale-view" } ?: screen.string("saveError")
     /** The alternative group whose rights are shown. */
     var openGroup by mutableStateOf<String?>(null)
     /** Called after [screen] or [settings] changed, so a presenter can follow [shows]. */
@@ -378,13 +384,15 @@ class ConsentEnvelopeSession(
     /** The host's answer to an intent, a `NativeSessionIntentResult` JSON. */
     fun answer(id: String, result: String) {
         val done = waiting.remove(id) ?: return
-        val ok = try {
-            ((Json.parseToJsonElement(result) as? JsonObject)?.get("ok") as? JsonPrimitive)?.booleanOrNull == true
+        val answer = try {
+            Json.parseToJsonElement(result) as? JsonObject
         } catch (_: IllegalArgumentException) {
-            false
+            null
         }
+        val ok = (answer?.get("ok") as? JsonPrimitive)?.booleanOrNull == true
         busy = waiting.isNotEmpty()
         failed = !ok
+        failureReason = if (ok) null else (answer?.get("reason") as? JsonPrimitive)?.takeIf { it.isString }?.content
         done(ok)
     }
 
@@ -395,6 +403,7 @@ class ConsentEnvelopeSession(
             if (busy) return
             busy = true
             failed = false
+            failureReason = null
             waiting[id] = then
         }
         send(intent.json(id, screen))
