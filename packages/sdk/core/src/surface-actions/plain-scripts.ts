@@ -23,9 +23,11 @@ import type { ConsentSnapshot } from '../types';
 
 export { evaluateCategoryGate } from '../modules/category-gate';
 export {
+	isTagAllowedUnderPolicy,
 	OPERATION_ATTRIBUTE,
 	PURPOSE_ATTRIBUTE,
 	readTagAttributes,
+	SCRIPT_TAG_GATE_ATTRIBUTES,
 	SERVICE_ATTRIBUTE,
 	tagVerdict,
 } from '../modules/tag-gate';

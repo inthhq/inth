@@ -6,10 +6,8 @@ import type {
 } from '@inth/sdk-core';
 import {
 	evaluateCategoryGate,
-	PURPOSE_ATTRIBUTE,
-	readTagAttributes,
-	SERVICE_ATTRIBUTE,
-	tagVerdict,
+	isTagAllowedUnderPolicy,
+	SCRIPT_TAG_GATE_ATTRIBUTES,
 } from '@inth/sdk-core/surface-actions/plain-scripts';
 
 /** Attribute that names the category an inert `<script>` waits on. */
@@ -30,50 +28,10 @@ export const VENDOR_ATTRIBUTE = 'data-inth-vendor';
  */
 export const ACTIVATED_ATTRIBUTE = 'data-inth-activated';
 
-/** The v2 attributes' older names on a tag (impl/sdk.md §3.9). */
-const TAG_ALIASES = {
-	purpose: [CATEGORY_ATTRIBUTE],
-	service: [VENDOR_ATTRIBUTE],
-} as const;
-
 /** Inert tags with a gate attribute, v2 names or aliases, not yet handled. */
-const INERT_SELECTOR = [
-	CATEGORY_ATTRIBUTE,
-	PURPOSE_ATTRIBUTE,
-	SERVICE_ATTRIBUTE,
-	VENDOR_ATTRIBUTE,
-]
-	.map(
-		(name) => `script[type="text/plain"][${name}]:not([${ACTIVATED_ATTRIBUTE}])`
-	)
-	.join(', ');
-
-/**
- * Contract 2: the tag's gate decides. A tag whose purpose its service does
- * not serve, or whose service the policy does not name, never runs and is
- * marked once.
- */
-const isAllowedUnderPolicy = function isAllowedUnderPolicy(
-	element: HTMLScriptElement,
-	snapshot: ConsentSnapshot
-): boolean {
-	const attributes = readTagAttributes(element, TAG_ALIASES);
-	if (attributes === null) {
-		return false;
-	}
-	const verdict = tagVerdict(attributes, snapshot);
-	if (verdict === 'invalid' || verdict === 'unknown-service') {
-		// oxlint-disable-next-line no-console -- Authoring-time diagnostic.
-		console.warn(
-			verdict === 'invalid'
-				? `@inth/sdk: a gated tag's ${PURPOSE_ATTRIBUTE} "${attributes.purpose}" is not a purpose its service serves. It will not run.`
-				: `@inth/sdk: ${SERVICE_ATTRIBUTE} "${attributes.service}" is not in the policy. Declare the service to run this tag.`,
-			element
-		);
-		element.setAttribute(ACTIVATED_ATTRIBUTE, verdict);
-	}
-	return verdict === 'open';
-};
+const INERT_SELECTOR = SCRIPT_TAG_GATE_ATTRIBUTES.map(
+	(name) => `script[type="text/plain"][${name}]:not([${ACTIVATED_ATTRIBUTE}])`
+).join(', ');
 
 /**
  * Whether an inert tag may be activated under the configured nonce.
@@ -146,7 +104,7 @@ const isAllowed = function isAllowed(
 	snapshot: ConsentSnapshot
 ): boolean {
 	if (snapshot.contract === 2) {
-		return isAllowedUnderPolicy(element, snapshot);
+		return isTagAllowedUnderPolicy(element, snapshot, '@inth/sdk');
 	}
 	const category = element.getAttribute(CATEGORY_ATTRIBUTE);
 	if (!category) {

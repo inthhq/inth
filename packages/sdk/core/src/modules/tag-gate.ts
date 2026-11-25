@@ -102,3 +102,51 @@ export const tagVerdict = function tagVerdict(
 	}
 	return snapshot.gates.get(key)?.open === true ? 'open' : 'closed';
 };
+
+/** Set once a gated tag has run or been refused; see the browser activator. */
+export const ACTIVATED_ATTRIBUTE = 'data-inth-activated';
+
+/** The v2 names' older spellings on an inert `<script>` tag. */
+export const SCRIPT_TAG_ALIASES: TagAliases = {
+	purpose: ['data-inth-category'],
+	service: ['data-inth-vendor'],
+};
+
+/** Every attribute that makes an inert `<script>` tag gated. */
+export const SCRIPT_TAG_GATE_ATTRIBUTES: readonly string[] = [
+	SERVICE_ATTRIBUTE,
+	PURPOSE_ATTRIBUTE,
+	...SCRIPT_TAG_ALIASES.service,
+	...SCRIPT_TAG_ALIASES.purpose,
+];
+
+/**
+ * Contract 2: whether an inert `<script>` tag may run now. A tag whose
+ * purpose its service does not serve, or whose service the policy does not
+ * name, never runs: it is marked `invalid` or `unknown-service` and a
+ * console warning names it once.
+ *
+ * @param source - The package that reports the warning.
+ */
+export const isTagAllowedUnderPolicy = function isTagAllowedUnderPolicy(
+	element: Element,
+	snapshot: Pick<ConsentSnapshot, 'gates' | 'policy'>,
+	source: string
+): boolean {
+	const attributes = readTagAttributes(element, SCRIPT_TAG_ALIASES);
+	if (attributes === null) {
+		return false;
+	}
+	const verdict = tagVerdict(attributes, snapshot);
+	if (verdict === 'invalid' || verdict === 'unknown-service') {
+		// oxlint-disable-next-line no-console -- Authoring-time diagnostic.
+		console.warn(
+			verdict === 'invalid'
+				? `${source}: a gated tag's ${PURPOSE_ATTRIBUTE} "${attributes.purpose}" is not a purpose its service serves. It will not run.`
+				: `${source}: ${SERVICE_ATTRIBUTE} "${attributes.service}" is not in the policy. Declare the service to run this tag.`,
+			element
+		);
+		element.setAttribute(ACTIVATED_ATTRIBUTE, verdict);
+	}
+	return verdict === 'open';
+};
