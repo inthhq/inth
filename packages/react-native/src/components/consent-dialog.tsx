@@ -9,7 +9,7 @@
  * what lets `<ConsentBanner />` ship its own manager for free.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Linking, Text, View } from 'react-native';
 
@@ -23,7 +23,7 @@ import {
 } from '../hooks/use-consent-session';
 import type { EnvelopeControl, PressResult } from '../protocol';
 import { createSessionDraft, DRAFT_KINDS } from '../session/session-draft';
-import { controlLabel } from '../session/session-text';
+import { controlLabel, lockedWording } from '../session/session-text';
 import type { ConsentSession } from '../session/types';
 import { ConsentBrandingTag } from './internal/branding-tag';
 import {
@@ -46,9 +46,21 @@ import {
 } from './internal/consent-surface';
 import { isConsentCopyEqual, selectConsentCopy } from './internal/copy';
 import type { ConsentCopy } from './internal/copy';
-import { buildSessionRows, markShown } from './internal/session-rows';
+import {
+	liftKey,
+	liftStartedAt,
+	setLiftStarted,
+	signalHolds,
+	usePendingLifts,
+} from './internal/session-rights';
+import {
+	buildSessionRows,
+	deliverLinks,
+	deliverSurface,
+} from './internal/session-rows';
 import type { ConsentSessionRow } from './internal/session-rows';
 import { useAnnounceOnOpen } from './internal/use-announce-on-open';
+import { useVisibleOnce } from './internal/use-visible-once';
 import type { ConsentPartStyles } from './theme/consent-theme-parts';
 import type { ConsentTheme } from './theme/create-consent-theme';
 import { useConsentStyles } from './theme/use-consent-styles';
@@ -288,12 +300,6 @@ interface ConsentSessionContentProps extends ConsentDialogContentProps {
 	readonly title: string;
 }
 
-/** A right link's press, waiting for its confirming second step. */
-interface PendingLift {
-	readonly control: string;
-	readonly right: string;
-}
-
 /**
  * The contract-2 list: the envelope's purpose switches with their nested
  * operation, separate and joint-consent rows, its objection switches, its
@@ -302,7 +308,9 @@ interface PendingLift {
  *
  * Purpose, operation and separate switches stage until Save; objection
  * switches, a person's own consent step and right links record when
- * pressed, as the envelope says they apply.
+ * pressed, as the envelope says they apply. The sheet counts as delivered
+ * once it is half on screen, and not while a locked control lacks the
+ * pack's wording.
  *
  * @param props - Content props.
  * @returns The contents of the sheet.
@@ -322,9 +330,10 @@ export const ConsentSessionContent = ({
 	const { isCurrentPresentation, parts, theme } = useConsentSurfaceFrame();
 	const [busy, setBusy] = useState(false);
 	const [saveFailed, setSaveFailed] = useState(false);
-	const [lift, setLift] = useState<PendingLift | null>(null);
+	const [openGroup, setOpenGroup] = useState<string | null>(null);
 	const pending = useRef(false);
 	useAnnounceOnOpen(saveFailed, copy.saveError);
+	usePendingLifts(session);
 	const rows =
 		envelope === null
 			? null
@@ -334,18 +343,30 @@ export const ConsentSessionContent = ({
 					text,
 					view: session.view,
 				});
-
-	useEffect(() => {
-		if (envelope !== null) {
-			markShown(
-				session,
-				envelope,
-				envelope.controls.filter(
-					(control) => control.kind === 'objection-switch'
-				)
-			);
-		}
-	}, [envelope, session]);
+	const shown =
+		envelope === null
+			? []
+			: envelope.controls.filter(
+					(control) =>
+						control.layer === 'settings' ||
+						rows?.links.includes(control) === true
+				);
+	const worded = lockedWording(session, text, shown);
+	const [bodyRef, handleBodyLayout] = useVisibleOnce(
+		envelope === null || !worded
+			? null
+			: () => {
+					deliverSurface(
+						session,
+						envelope.notices,
+						envelope.controls.filter(
+							(control) => control.kind === 'objection-switch'
+						)
+					);
+					deliverLinks(session, envelope, rows?.links ?? []);
+				},
+		envelope?.notices.join(' ') ?? ''
+	);
 
 	/**
 	 * Record one act. With `close`, a recorded act closes the sheet, as a
@@ -377,9 +398,11 @@ export const ConsentSessionContent = ({
 		return result;
 	};
 
+	const view = envelope ?? undefined;
+
 	const toggle = (row: ConsentSessionRow, value: boolean): void => {
 		if (DRAFT_KINDS.has(row.control.kind)) {
-			draft.set(row.control.id, value, envelope ?? undefined);
+			draft.set(row.control.id, value, view);
 			return;
 		}
 		void run(
@@ -387,31 +410,50 @@ export const ConsentSessionContent = ({
 				session.press(row.control.id, {
 					source: 'dialog',
 					value,
-					view: envelope ?? undefined,
+					view,
 				}),
 			false
 		);
 	};
 
-	const pressRight = async (
+	/** Exercise a right: the right's own locked link. */
+	const exercise = async (
 		control: EnvelopeControl,
 		right: string
 	): Promise<void> => {
-		const confirming =
-			lift !== null && lift.control === control.id && lift.right === right;
+		const result = await run(
+			() => session.press(control.id, { right, source: 'dialog', view }),
+			false
+		);
+		if (result?.ok === true) {
+			// A restrictive act on the right cancels a lift waiting for its second step.
+			setLiftStarted(session, liftKey(control.id, right), null);
+		}
+	};
+
+	/** Lift an exercised right: step 1, or the confirming step 2. */
+	const lift = async (
+		control: EnvelopeControl,
+		right: string
+	): Promise<void> => {
+		const key = liftKey(control.id, right);
 		const result = await run(
 			() =>
 				session.press(control.id, {
-					lift: confirming || (control.exercised?.includes(right) ?? false),
+					lift: true,
 					right,
 					source: 'dialog',
+					view,
 				}),
 			false
 		);
-		setLift(
-			result?.ok === true && result.confirmationRequired !== undefined
-				? { control: control.id, right }
-				: null
+		if (result === null) {
+			return;
+		}
+		setLiftStarted(
+			session,
+			key,
+			result.ok && result.confirmationRequired !== undefined ? Date.now() : null
 		);
 	};
 
@@ -428,6 +470,85 @@ export const ConsentSessionContent = ({
 			{row.children.length === 0 ? null : row.children.map(renderRow)}
 		</ConsentCategoryRow>
 	);
+
+	const titleOf = (control: EnvelopeControl, right: string): string => {
+		const titles = session.policy?.rights.find(
+			(each) => each.id === right
+		)?.titles;
+		return (
+			titles?.[text?.language ?? ''] ??
+			(control.rights?.length === 1
+				? controlLabel(text, control, right)
+				: right)
+		);
+	};
+
+	/**
+	 * One right: its locked title exercises it; once exercised the title
+	 * shows the status, and a separate action lifts it unless a signal
+	 * holds it. A two-step lift shows its confirmation under the right.
+	 */
+	const renderRight = (control: EnvelopeControl, right: string): ReactNode => {
+		const exercised = control.exercised?.includes(right) ?? false;
+		const held = control.disabled === true || signalHolds(session, right);
+		const confirming =
+			liftStartedAt(session, liftKey(control.id, right)) !== null;
+		return (
+			<View key={`${control.id}|${right}`}>
+				<ConsentButton
+					disabled={busy || exercised || control.disabled === true}
+					kind="link"
+					label={titleOf(control, right)}
+					onPress={() => {
+						void exercise(control, right);
+					}}
+					parts={parts}
+				/>
+				{exercised ? (
+					<Text style={parts.description}>{copy.rightExercised}</Text>
+				) : null}
+				{exercised && !held && !confirming ? (
+					<ConsentButton
+						disabled={busy}
+						kind="link"
+						label={copy.liftRight}
+						onPress={() => {
+							void lift(control, right);
+						}}
+						parts={parts}
+					/>
+				) : null}
+				{exercised && !held && confirming ? (
+					<View>
+						<Text style={parts.description}>
+							{copy.confirmRightLiftDescription}
+						</Text>
+						<View style={parts.row}>
+							<ConsentButton
+								disabled={busy}
+								kind="secondary"
+								label={copy.dismiss}
+								onPress={() => {
+									setLiftStarted(session, liftKey(control.id, right), null);
+								}}
+								parts={parts}
+								style={CONSENT_BUTTON_ROW_ITEM}
+							/>
+							<ConsentButton
+								disabled={busy}
+								label={copy.confirmRightLift}
+								onPress={() => {
+									void lift(control, right);
+								}}
+								parts={parts}
+								style={CONSENT_BUTTON_ROW_ITEM}
+							/>
+						</View>
+					</View>
+				) : null}
+			</View>
+		);
+	};
 
 	const renderLink = (control: EnvelopeControl): ReactNode => {
 		if (control.kind === 'signal-status') {
@@ -457,31 +578,25 @@ export const ConsentSessionContent = ({
 				/>
 			);
 		}
-		return (control.rights ?? []).map((right) => {
-			const confirming =
-				lift !== null && lift.control === control.id && lift.right === right;
-			const exercised = control.exercised?.includes(right) ?? false;
-			const rightTitle =
-				session.policy?.rights.find((each) => each.id === right)?.titles[
-					text?.language ?? ''
-				] ?? controlLabel(text, control, right);
-			return (
-				<View key={`${control.id}|${right}`}>
-					<ConsentButton
-						disabled={busy}
-						kind="link"
-						label={confirming ? copy.confirmRightLift : rightTitle}
-						onPress={() => {
-							void pressRight(control, right);
-						}}
-						parts={parts}
-					/>
-					{exercised ? (
-						<Text style={parts.description}>{copy.rightExercised}</Text>
-					) : null}
-				</View>
-			);
-		});
+		const rights = control.rights ?? [];
+		if (control.alternativeGroup === undefined || rights.length < 2) {
+			return rights.map((right) => renderRight(control, right));
+		}
+		// One entry for the group, opening the choice of its rights (§4.2).
+		const expanded = openGroup === control.id;
+		return (
+			<View key={control.id}>
+				<ConsentButton
+					kind="link"
+					label={controlLabel(text, control, titleOf(control, rights[0] ?? ''))}
+					onPress={() => {
+						setOpenGroup(expanded ? null : control.id);
+					}}
+					parts={parts}
+				/>
+				{expanded ? rights.map((right) => renderRight(control, right)) : null}
+			</View>
+		);
 	};
 
 	if (rows === null) {
@@ -495,9 +610,15 @@ export const ConsentSessionContent = ({
 				<Text style={parts.description}>{copy.dialogDescription}</Text>
 			</ConsentSurfaceHeader>
 			<ConsentSurfaceBody>
-				{rows.purposes.map(renderRow)}
-				{rows.objections.map(renderRow)}
-				{rows.links.map(renderLink)}
+				<View
+					onLayout={handleBodyLayout}
+					ref={bodyRef}
+					testID="inth.prefs.body"
+				>
+					{rows.purposes.map(renderRow)}
+					{rows.objections.map(renderRow)}
+					{rows.links.map(renderLink)}
+				</View>
 			</ConsentSurfaceBody>
 			<ConsentSurfaceFooter>
 				{saveFailed ? (
@@ -529,7 +650,7 @@ export const ConsentSessionContent = ({
 									() =>
 										session.press(control.id, {
 											source: 'dialog',
-											view: envelope ?? undefined,
+											view,
 										}),
 									true
 								);

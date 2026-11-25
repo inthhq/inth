@@ -70,6 +70,10 @@ export interface ConsentCopy {
 	readonly signalStatus: string;
 	readonly noticeAtCollection: string;
 	readonly rightExercised: string;
+	/** Label of the action that withdraws an exercised right. */
+	readonly liftRight: string;
+	/** What the confirmation of that withdrawal says above its button. */
+	readonly confirmRightLiftDescription: string;
 	readonly confirmRightLift: string;
 }
 
@@ -89,10 +93,13 @@ const ENGLISH: Omit<ConsentCopy, 'categories'> = {
 		'Choose how your data may be used. You can change this at any time.',
 	bannerTitle: 'We value your privacy',
 	confirmRightLift: 'Confirm',
+	confirmRightLiftDescription:
+		'Confirm that you want to withdraw this request. This expires in 15 minutes.',
 	customize: 'Customize',
 	dialogDescription: 'Pick the categories you allow below.',
 	dialogTitle: 'Privacy Settings',
 	dismiss: 'Dismiss',
+	liftRight: 'Withdraw this request',
 	noticeAtCollection: 'Notice at Collection',
 	noticeDescription:
 		'We process your data to deliver this app. Learn more in the settings.',
@@ -374,6 +381,8 @@ export const resolveConsentCopy = function resolveConsentCopy(
 		securedBy: text(common.securedBy, ENGLISH.securedBy),
 		...bannerCopy(banner),
 		confirmRightLift: ENGLISH.confirmRightLift,
+		confirmRightLiftDescription: ENGLISH.confirmRightLiftDescription,
+		liftRight: ENGLISH.liftRight,
 		noticeAtCollection: ENGLISH.noticeAtCollection,
 		rightExercised: ENGLISH.rightExercised,
 		signalStatus: ENGLISH.signalStatus,

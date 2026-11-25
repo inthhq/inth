@@ -21,6 +21,7 @@ import type {
 
 import { isProduction } from '../native/client';
 import { getNativeInth } from '../native/module';
+import { registerDiagnostics } from './diagnostics';
 import type { NativeGateSink } from './native-gate-state';
 import { connectNativeGate } from './native-gate-state';
 import { createProcessLocks } from './process-locks';
@@ -137,6 +138,9 @@ export const createNativeConsentSession = function createNativeConsentSession(
 		storageEvents: null,
 		writeV3Projection: false,
 	});
+	if (rest.onDiagnostic !== undefined) {
+		registerDiagnostics(session, rest.onDiagnostic);
+	}
 	const begin = session.start;
 	let started: Promise<void> | null = null;
 	session.start = () => {

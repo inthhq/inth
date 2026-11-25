@@ -171,25 +171,9 @@ export const buildSessionRows = function buildSessionRows(
 
 const delivered = new WeakMap<ConsentSession, Set<string>>();
 
-/**
- * Mark what a shown surface delivers (impl/sdk.md §4.6 "Delivery"): the
- * notice versions the envelope shows and the objection route of each
- * objection switch on screen.
- *
- * A delivered first-layer notice ends the first layer, so the banner passes
- * `persistent` and marks only persistent-link notices: its own notice is
- * delivered by the acknowledge act, or when the person opens settings.
- *
- * @param session - The session.
- * @param envelope - The envelope the surface rendered.
- * @param objections - The objection switches on screen.
- * @param notices - Which shown notices to mark.
- */
-export const markShown = function markShown(
+const mark = function mark(
 	session: ConsentSession,
-	envelope: Envelope,
-	objections: readonly EnvelopeControl[] = [],
-	notices: 'all' | 'persistent' = 'all'
+	targets: readonly string[]
 ): void {
 	// Each mark recomputes the session and so builds a new envelope; marking
 	// only what is new keeps a shown surface from marking forever.
@@ -198,23 +182,92 @@ export const markShown = function markShown(
 		marked = new Set();
 		delivered.set(session, marked);
 	}
-	const persistent = new Set(
-		session.policy?.notices
-			.filter((notice) => notice.placement === 'persistent-link')
-			.map((notice) => notice.version)
-	);
-	const targets = [
-		...envelope.notices.filter(
-			(version) => notices === 'all' || persistent.has(version)
-		),
-		...objections.flatMap((control) =>
-			control.operation === undefined ? [] : [`operation:${control.operation}`]
-		),
-	];
 	for (const target of targets) {
 		if (!marked.has(target)) {
 			marked.add(target);
 			session.markDelivered(target);
 		}
 	}
+};
+
+/** Whether a notice is placed as a persistent link, so a link carries it. */
+const linked = (session: ConsentSession, version: string): boolean =>
+	session.policy?.notices.some(
+		(notice) =>
+			notice.version === version && notice.placement === 'persistent-link'
+	) === true;
+
+/**
+ * Mark what a surface delivers once it is visible (impl/sdk.md §4.6
+ * "Delivery"): the notices it shows that are not placed as a persistent
+ * link, and the objection route of each objection switch on it. A notice
+ * placed as a persistent link is delivered by its link. The first layer
+ * passes no notices: its notice is delivered by its acknowledgement, and
+ * marking it would end the first layer under the person.
+ *
+ * @param session - The session.
+ * @param notices - The notice versions the surface shows.
+ * @param objections - The objection switches on screen.
+ */
+export const deliverSurface = function deliverSurface(
+	session: ConsentSession,
+	notices: readonly string[],
+	objections: readonly EnvelopeControl[]
+): void {
+	mark(session, [
+		...notices.filter((version) => !linked(session, version)),
+		...objections.flatMap((control) =>
+			control.operation === undefined ? [] : [`operation:${control.operation}`]
+		),
+	]);
+};
+
+/** Whether a link carries a notice the session must be told was shown. */
+export const carriesNotice = (control: EnvelopeControl): boolean =>
+	(control.kind === 'settings-link' && control.notice !== undefined) ||
+	control.kind === 'notice-at-collection-link';
+
+/**
+ * Mark what persistent links deliver once they are visible (spec §10.4):
+ * the settings link its notice and the objection route of each site
+ * operation that notice discloses; the notice-at-collection link the
+ * notices placed as persistent links. A right's link carries none.
+ *
+ * @param session - The session.
+ * @param envelope - The envelope the links came from.
+ * @param links - The links on screen.
+ */
+export const deliverLinks = function deliverLinks(
+	session: ConsentSession,
+	envelope: Envelope,
+	links: readonly EnvelopeControl[]
+): void {
+	const notices = session.policy?.notices ?? [];
+	const targets: string[] = [];
+	for (const control of links) {
+		if (control.kind === 'settings-link' && control.notice !== undefined) {
+			const { id, version } = control.notice;
+			targets.push(version);
+			const notice = notices.find(
+				(each) => each.id === id && each.version === version
+			);
+			for (const operation of notice?.operations ?? []) {
+				if (!operation.startsWith('purpose:')) {
+					targets.push(`operation:${operation}`);
+				}
+			}
+		} else if (control.kind === 'notice-at-collection-link') {
+			targets.push(
+				...envelope.notices.filter((version) =>
+					notices.some(
+						(notice) =>
+							notice.version === version &&
+							notice.placement === 'persistent-link' &&
+							notice.id !== '@settings-link'
+					)
+				)
+			);
+		}
+	}
+	mark(session, targets);
 };

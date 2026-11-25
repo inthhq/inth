@@ -147,6 +147,17 @@ export interface ConsentSession {
 		options?: PressOptions & { notice?: string }
 	) => Promise<PressResult>;
 	markDelivered: (target: string) => void;
+	/**
+	 * A wording slot formatted with the variables acts record; `null` when
+	 * the wording has no such slot or it does not format.
+	 */
+	slotText: (
+		slot: string
+	) => {
+		readonly text: string;
+		readonly locked: boolean;
+		readonly lang: string;
+	} | null;
 	setLanguage: (tag: string) => Promise<void>;
 	identify: (identityToken: string) => Promise<void>;
 	flush: () => Promise<void>;
