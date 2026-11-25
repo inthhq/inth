@@ -13,10 +13,13 @@
 		place,
 		gpc = false,
 		presentation,
+		page = false,
 	}: {
 		place: V2Place;
 		gpc?: boolean;
 		presentation?: V2Presentation;
+		/** The page under the prompt, as the contract-1 container stories have it. */
+		page?: boolean;
 	} = $props();
 
 	let session = $state.raw<ConsentSession | null>(null);
@@ -42,5 +45,8 @@
 </script>
 
 {#if session}
-	<ConsentSessionScope {session} />
+	<ConsentSessionScope
+		{session}
+		{page}
+	/>
 {/if}
