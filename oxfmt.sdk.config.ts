@@ -17,6 +17,8 @@ export const fmtConfig: FormatConfig = {
 		'packages/sdk/ui/types/**',
 		// A copy of the backend's document, replaced whole when it changes.
 		'packages/sdk/schema/vendor/backend-openapi/openapi.json',
+		// Generated; a test compares it byte for byte with the generator's output.
+		'packages/native-protocol/session/gate-state.json',
 	],
 	jsxSingleQuote: false,
 	printWidth: 80,
