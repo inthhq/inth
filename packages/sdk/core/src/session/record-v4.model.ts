@@ -89,6 +89,13 @@ export interface StoredStateV4 {
 	 * requestId: no page or tab resumes that one.
 	 */
 	lifts?: Record<string, StoredLift | CancelledLift>;
+	/**
+	 * The requestId each restriction the mirror holds was sent as, by the
+	 * eventId the server recorded it under: a tab that learns a restriction
+	 * from state still knows it as the pending one its view showed (§3.4
+	 * rule 3). Pruned with the restrictions; never in the cookie.
+	 */
+	events?: Record<string, string>;
 }
 
 export interface StoredLift {

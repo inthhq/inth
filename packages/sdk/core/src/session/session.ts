@@ -1287,6 +1287,7 @@ const adoptRecord = function adoptRecord(
 	stored: StoredStateV4
 ): void {
 	loadReceipts(core, stored);
+	adoptEvents(core, stored);
 	core.record = withReceipts(core, stored);
 	core.deviceState =
 		stored.server === null ? null : ofScope(stored.server, 'device');
@@ -1340,6 +1341,7 @@ const adoptShared = function adoptShared(
 	stored: StoredStateV4
 ): void {
 	loadReceipts(core, stored);
+	adoptEvents(core, stored);
 	for (const [notice, entry] of Object.entries(stored.deliveries ?? {})) {
 		core.deliveredNotices[notice] ??= entry.at;
 	}
@@ -2159,6 +2161,7 @@ const buildRecord = function buildRecord(
 				{ at, version: notice },
 			])
 		),
+		events: restrictionEvents(core),
 		hashes: {
 			envelope:
 				core.envelopes.get('device')?.hash ?? core.record.hashes.envelope,
@@ -2206,6 +2209,30 @@ const cookieView = function cookieView(
 			Object.entries(record.decisions).filter(([key, d]) => counts(key, d))
 		),
 	};
+};
+
+/** `core.events` for the restrictions the mirror holds; the rest are pruned. */
+const restrictionEvents = function restrictionEvents(
+	core: Core
+): Record<string, string> {
+	const out: Record<string, string> = {};
+	for (const { id } of restrictionsOf(core.mirror)) {
+		const request = core.events.get(id);
+		if (request !== undefined) {
+			out[id] = request;
+		}
+	}
+	return out;
+};
+
+/** Takes the eventId of each stored restriction's request as this tab's own. */
+const adoptEvents = function adoptEvents(
+	core: Core,
+	stored: StoredStateV4
+): void {
+	for (const [eventId, requestId] of Object.entries(stored.events ?? {})) {
+		core.events.set(eventId, requestId);
+	}
 };
 
 /** Step-1 lifts still inside their window, for a step 2 after a reload (§10.12). */
