@@ -29,6 +29,7 @@ import {
 import type { RuntimeConsentConfig } from '../vue-consent-kernel-context.model';
 import { useConsentConfig } from './config';
 import { useConsentActiveUI } from './use-consent-active-ui';
+import { useConsentKernel } from './use-consent-kernel';
 import { useResolvedPresentation } from './use-experiment';
 
 const NO_HOST: SurfaceHost = {
@@ -158,6 +159,41 @@ export const provideConsentSession = function provideConsentSession(
 		}
 	);
 
+	// The kernel's surface follows the envelope's banner: open while a first
+	// layer waits for an answer, none once it is answered. The prompt's
+	// in-place options and Escape run on the kernel's surface session, which
+	// only expands a banner the kernel shows; a contract-1 rule (an opt-out
+	// region's, say) must not decide that. It follows from mount, so a press
+	// as soon as the banner shows already expands, and again whenever the
+	// kernel settles its own surface (its rule resolving after mount).
+	const kernel = useConsentKernel();
+	let stopFollowing: (() => void) | undefined;
+	const followBanner = function followBanner(): void {
+		stopFollowing?.();
+		stopFollowing = watch(
+			[
+				() => current.value !== null,
+				() => (state.value?.banner ?? null) !== null,
+			],
+			([active, bannerOpen], _previous, onCleanup) => {
+				if (!active) {
+					return;
+				}
+				const follow = () => {
+					const shown = kernel.getSnapshot().activeUI ?? 'none';
+					if (bannerOpen && shown === 'none') {
+						activeUI.value = 'banner';
+					} else if (!bannerOpen && shown === 'banner') {
+						activeUI.value = null;
+					}
+				};
+				follow();
+				onCleanup(kernel.subscribe(follow));
+			},
+			{ flush: 'sync', immediate: true }
+		);
+	};
+
 	const surface = computed<SessionSurface | null>(() => {
 		const active = current.value;
 		const snapshot = state.value;
@@ -183,6 +219,7 @@ export const provideConsentSession = function provideConsentSession(
 	onMounted(() => {
 		isMounted = true;
 		subscribe();
+		followBanner();
 		const element = document.createElement('div');
 		region = element;
 		const links = h(SessionRequiredLinks, {
@@ -208,6 +245,7 @@ export const provideConsentSession = function provideConsentSession(
 		}
 	});
 	onBeforeUnmount(() => {
+		stopFollowing?.();
 		stopPlacing?.();
 		if (region) {
 			render(null, region);

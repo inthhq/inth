@@ -50,6 +50,11 @@ const SessionStory = defineComponent({
 		// The kernel shows the banner, as React's derives it with no choice
 		// stored, so Customize can expand it in place.
 		setupStorybookConsent('banner', {
+			// The host's URLs; the pack labels them (`link.*`).
+			legalLinks: {
+				cookiePolicy: { href: '#cookies' },
+				privacyPolicy: { href: '#privacy' },
+			},
 			triggerIcon: 'branding',
 			triggerShowWhen: 'always',
 		});

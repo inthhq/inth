@@ -4,6 +4,7 @@ import legalStyles from '@inth/sdk/ui/styles/components/legal-links';
 
 import '@inth/sdk/ui/styles/components/legal-links.css';
 import { resolveLegalLinkEntries } from '@inth/sdk/ui/utils';
+import type { LegalLinkEntry } from '@inth/sdk/ui/utils';
 import { computed } from 'vue';
 
 import { useConsentConfig } from '../../composables/config';
@@ -19,35 +20,24 @@ import { slotAttrs } from '../../utils/slot-attrs';
 const props = defineProps<{
 	links: readonly ConsentLegalLinkKey[];
 	/**
-	 * Contract 2: the pack's label of each link it names. Only those links
-	 * show, and a host `label` never replaces the pack's.
+	 * Contract 2: the links as the session shows them, labelled from the
+	 * pack (`link.*`) at the URLs `/init` or the host gives. A host `label`
+	 * never replaces the pack's.
 	 */
-	labels?: Partial<Record<ConsentLegalLinkKey, string>>;
+	entries?: readonly LegalLinkEntry[];
 }>();
 
 const config = useConsentConfig();
 const translations = useSurfaceTranslations();
-const entries = computed(() => {
-	const { labels } = props;
-	if (!labels) {
-		return resolveLegalLinkEntries(
+const entries = computed(
+	() =>
+		props.entries ??
+		resolveLegalLinkEntries(
 			config.value.legalLinks,
 			[...props.links],
 			translations.value.legalLinks
-		);
-	}
-	const links = config.value.legalLinks;
-	const shown = props.links.filter((key) => labels[key] !== undefined);
-	const unlabelled = links
-		? Object.fromEntries(
-				shown.map((key) => [
-					key,
-					links[key] && { ...links[key], label: undefined },
-				])
-			)
-		: undefined;
-	return resolveLegalLinkEntries(unlabelled, shown, labels);
-});
+		)
+);
 </script>
 
 <!-- The tags sit tight against the text on purpose: a line break beside an interpolation would render as an extra space. -->

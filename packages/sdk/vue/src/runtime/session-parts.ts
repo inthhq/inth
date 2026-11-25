@@ -13,9 +13,19 @@
  * `provideConsentSession` loads on demand. A contract-1 page loads
  * neither.
  */
+import type { LegalLinks } from '@inth/sdk/engine';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import type { ConsentActionKey, Theme } from '@inth/sdk/ui/theme';
+import { resolveLegalLinkEntries } from '@inth/sdk/ui/utils';
+import type { LegalLinkEntry } from '@inth/sdk/ui/utils';
+import {
+	envelopePanel,
+	panelClose,
+	panelNoticeAction,
+	panelVendorSheet,
+	pressPanelRight,
+} from '@inth/sdk/ui/utils/envelope-primitives';
 import {
 	BANNER_OPEN_ATTRIBUTE,
 	SESSION_CLASSES,
@@ -30,6 +40,7 @@ import {
 	OPT_OUT_ICON,
 	OPT_OUT_ICON_KIND,
 } from '@inth/sdk/ui/utils/opt-out-icon';
+import type { SurfaceSlot } from '@inth/sdk/ui/utils/surface-slots';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 import {
 	defineComponent,
@@ -568,13 +579,89 @@ export const SessionRequiredLinks = defineComponent({
 	},
 });
 
-/** The contract-2 renderers the provider hands the stock components, so a contract-1 page loads none of them. */
+/** The pack slot each legal link the stock UI shows reads its label from. */
+const LEGAL_LINK_SLOTS: Partial<Record<keyof LegalLinks, SurfaceSlot>> = {
+	cookiePolicy: 'link.cookie-policy',
+	privacyPolicy: 'link.privacy-policy',
+};
+
+/**
+ * The legal links `keys` names, labelled from the pack (`link.*`). Each
+ * opens the URL the session's `/init` gives (`legalLinks`), else the
+ * host's. A link the pack has no slot for, or with no URL, does not show,
+ * and a host `label` is ignored.
+ */
+export const sessionLegalLinks = function sessionLegalLinks(
+	surface: SessionSurface,
+	links: LegalLinks | undefined,
+	keys: readonly (keyof LegalLinks)[] | null | undefined
+): LegalLinkEntry[] {
+	if (!keys) {
+		return [];
+	}
+	const urls: Readonly<Record<string, string>> =
+		surface.session.view?.legalLinks ?? {};
+	const shown = keys.filter((key) => LEGAL_LINK_SLOTS[key] !== undefined);
+	const unlabelled = Object.fromEntries(
+		shown.map((key) => [
+			key,
+			{
+				...links?.[key],
+				href: urls[key] ?? links?.[key]?.href,
+				label: undefined,
+			},
+		])
+	) as LegalLinks;
+	const labels = Object.fromEntries(
+		shown.map((key) => [
+			key,
+			surface.text.ui(LEGAL_LINK_SLOTS[key] as SurfaceSlot),
+		])
+	);
+	return resolveLegalLinkEntries(unlabelled, shown, labels);
+};
+
+/**
+ * The first layer's pack title or body, with `lang` and `dir` when it is
+ * in another language than the surface (§5.4). The banner keeps the text
+ * it opened with after delivery ends the first layer.
+ */
+export const bannerText = function bannerText(
+	surface: SessionSurface,
+	which: 'title' | 'body'
+): { content: string; lang?: string; dir?: 'ltr' | 'rtl' } {
+	const shown = surface.banner?.[which];
+	const fallback = which === 'title' ? surface.title : surface.description;
+	if (!shown) {
+		return { content: fallback ?? '' };
+	}
+	return shown.lang === surface.text.language
+		? { content: shown.text }
+		: {
+				content: shown.text,
+				dir: getTextDirection(shown.lang),
+				lang: shown.lang,
+			};
+};
+
+/**
+ * The contract-2 renderers and adapters the provider hands the stock
+ * components, so a contract-1 page loads none of them: the envelope as
+ * the Privacy Choices primitives' inputs (`envelopePanel` and the rest).
+ */
 export const sessionParts = {
+	bannerText,
+	close: panelClose,
 	controlLabel,
 	equalWeight,
+	legalLinks: sessionLegalLinks,
 	links: sessionLinks,
 	lockedContent,
+	noticeAction: panelNoticeAction,
+	panel: envelopePanel,
+	pressRight: pressPanelRight,
 	refuseOverride,
+	vendorSheet: panelVendorSheet,
 };
 
 export type SessionParts = typeof sessionParts;

@@ -78,7 +78,8 @@ import ChoiceButton from '../parts/choice-button.vue';
 import { takeReceiptFocus } from '../parts/receipt-focus.model';
 import RightsReceipt from '../parts/receipt.vue';
 import SaleRightsRow from '../parts/rights-row.vue';
-import SessionRows from '../parts/session-rows.vue';
+import SessionCategoryGroup from '../parts/session-category-group.vue';
+import SessionRightsRows from '../parts/session-rights-rows.vue';
 import { provideChoiceDraft } from '../parts/use-choice-draft';
 import { usePhoneLayout } from '../parts/use-phone-layout';
 import { useSurfaceSession } from '../parts/use-surface-session';
@@ -466,6 +467,15 @@ const onKeyDown = (event: KeyboardEvent) => {
 	if (event.key !== 'Escape' || event.defaultPrevented) {
 		return;
 	}
+	// Contract 2: with no sheet on top, the rights row's open confirmation
+	// closes first, as contract 1's does (FOC-04). The lift stays
+	// unconfirmed.
+	const current = sessionSurface.value;
+	if (current?.confirm && session.getState().sheets.length === 0) {
+		current.controller.cancelLift();
+		event.preventDefault();
+		return;
+	}
 	const outcome = session.escape({ blocking: true, focusInside: true });
 	if (outcome !== 'ignore') {
 		event.preventDefault();
@@ -660,10 +670,26 @@ const vendorCategory = computed(() =>
 );
 const sheetTitles = computed(() => {
 	const category = vendorCategory.value;
+	const current = sessionSurface.value;
+	if (category && current) {
+		// Contract 2: the same sheet, worded from the pack.
+		const sheetCopy = current.parts.vendorSheet(current, category);
+		return {
+			close: sheetCopy.close,
+			done: current.slots['dialog.done'],
+			intro: sheetCopy.intro,
+			note: sheetCopy.note,
+			savedCue: current.slots['dialog.saved-cue'],
+			title: sheetCopy.title,
+		};
+	}
 	if (!category) {
 		return {
 			close: copy.value.preferencesClose,
+			done: copy.value.done,
 			intro: copy.value.preferencesIntro,
+			note: copy.value.sheetNote,
+			savedCue: copy.value.savedCue,
 			title: copy.value.preferencesTitle,
 		};
 	}
@@ -675,7 +701,10 @@ const sheetTitles = computed(() => {
 	});
 	return {
 		close: vendorCopy.close,
+		done: copy.value.done,
 		intro: copy.value.vendorSheetIntro,
+		note: copy.value.sheetNote,
+		savedCue: copy.value.savedCue,
 		title: vendorCopy.table,
 	};
 });
@@ -694,8 +723,14 @@ const mainStatus = computed(() =>
 // The GPC note replaces the intro, never both (LAY-04). Under a session,
 // the pack's intro.
 const intro = computed(() => {
-	if (sessionSurface.value) {
-		return sessionSurface.value.slots['dialog.intro'];
+	const current = sessionSurface.value;
+	if (current) {
+		// A locked right's note replaces the intro, as the GPC note does.
+		const rightLocked = current.rightEntries.some(
+			({ control }) =>
+				control.disabled === true && current.text.noteOf(control) !== null
+		);
+		return !eu.value && rightLocked ? null : current.slots['dialog.intro'];
 	}
 	return !eu.value && gpcLocked.value ? null : copy.value.intro;
 });
@@ -709,8 +744,10 @@ watch(
 	{ flush: 'post', immediate: true }
 );
 /**
- * With both rights and choices, each section takes the pack's heading
- * (`dialog.heading.*`).
+ * Contract 2: contract 1's rights rows first (Opt out / Allow, the two-step
+ * lift as their confirmation), then its category group with the vendor
+ * tables, from the envelope (§4.2). With both rights and choices, each
+ * section takes the pack's heading (`dialog.heading.*`).
  */
 const SessionHeading = (headingProps: { section: 'rights' | 'choices' }) => {
 	const current = sessionSurface.value;
@@ -731,27 +768,6 @@ const SessionHeading = (headingProps: { section: 'rights' | 'choices' }) => {
 	);
 };
 SessionHeading.props = ['section'];
-/** The envelope's rights first (§4.2): each right with its status, Allow again and the two-step confirmation. */
-const SessionRights = () => {
-	const current = sessionSurface.value;
-	return current
-		? current.parts.links(
-				{
-					classes: {
-						confirm: styles.confirm,
-						note: styles.note,
-						right: styles.right,
-						textButton: styles.textButton,
-					},
-					components: config.value.components,
-					refs,
-					rights: snapshot.value.policyRule.rights,
-					surface: current,
-				},
-				'settings'
-			)
-		: null;
-};
 /** The settings footer's actions: Save commits the draft, Accept and Reject press theirs. */
 const SESSION_FOOTER_ACTIONS = new Set<string>(['accept', 'reject', 'save']);
 const SESSION_TEST_IDS: Partial<Record<string, string>> = {
@@ -786,6 +802,8 @@ const SessionFooter = () => {
 				consentAction: action,
 				'data-inth-control': bound,
 				'data-testid': SESSION_TEST_IDS[action],
+				// Enabled only once the draft changes a choice (EU-03).
+				disabled: action === 'save' ? !current.dirty : undefined,
 				isPrimary: action === 'save',
 				key: action,
 				mode: look?.mode,
@@ -862,14 +880,24 @@ const SessionFooter = () => {
 			>
 				<template v-if="sessionSurface">
 					<SessionHeading section="rights" />
-					<SessionRights />
-					<SessionHeading section="choices" />
-					<SessionRows
-						:rows="sessionSurface.rowViews"
-						:actions="sessionSurface.actions"
+					<SessionRightsRows
+						surface="consent-dialog"
 						:id-prefix="`${prefix}-main`"
-						test-id-prefix="consent-dialog"
+						:part="config.components?.dialog?.rightsRow"
+						@recorded="showCue"
+					/>
+					<SessionHeading section="choices" />
+					<SessionCategoryGroup
+						surface="consent-dialog"
+						:id-prefix="`${prefix}-main`"
+						stale
+						:vendors="phone ? 'sheet' : 'accordion'"
 						:part="config.components?.dialog?.categoryGroup"
+						:vendor-table-part="config.components?.dialog?.vendorTable"
+						@open-vendors="
+							(category, openerKey) =>
+								pushSheet(`${VENDOR_SHEET_PREFIX}${category}`, openerKey)
+						"
 					/>
 				</template>
 				<CategoryGroup
@@ -1059,8 +1087,17 @@ const SessionFooter = () => {
 				:part="config.components?.dialog?.sheet"
 				@close="popSheet"
 			>
+				<SessionCategoryGroup
+					v-if="vendorCategory && sessionSurface"
+					surface="consent-dialog"
+					:id-prefix="sheetPrefix"
+					:only="vendorCategory"
+					vendors="inline"
+					:part="config.components?.dialog?.categoryGroup"
+					:vendor-table-part="config.components?.dialog?.vendorTable"
+				/>
 				<CategoryGroup
-					v-if="vendorCategory"
+					v-else-if="vendorCategory"
 					:id-prefix="sheetPrefix"
 					test-id-prefix="consent-dialog"
 					:only="vendorCategory"
@@ -1090,12 +1127,12 @@ const SessionFooter = () => {
 					</template>
 				</CategoryGroup>
 				<template #footer>
-					<span :class="styles.footerNote">{{ copy.sheetNote }}</span>
+					<span :class="styles.footerNote">{{ sheetTitles.note }}</span>
 					<div :class="styles.footerActions">
 						<DoneButton
 							:cue="eu ? 0 : cue"
-							:label="copy.done"
-							:cue-label="copy.savedCue"
+							:label="sheetTitles.done"
+							:cue-label="sheetTitles.savedCue"
 							test-id="consent-dialog-sheet-done"
 							@click="popSheet"
 						/>
