@@ -30,6 +30,7 @@ import {
 } from './native-gate-state';
 import { createProcessLocks } from './process-locks';
 import { rootSessionDraft } from './session-draft';
+import { wordingFormatterChanged } from './session-text';
 
 /** Options for {@link createNativeConsentSession}. */
 export interface NativeConsentSessionOptions extends Omit<
@@ -63,6 +64,14 @@ export interface NativeConsentSessionOptions extends Omit<
 export type NativeConsentSession = SdkConsentSession & {
 	/** Stop handing the native core gate state. */
 	readonly disconnectNativeGate: () => void;
+	/**
+	 * Load `formatMessage` from `@inth/sdk/message` and format wording slots
+	 * with it from then on. The stock settings surfaces call it when they
+	 * first open; until it loads, slots use plain `{name}` substitution. A
+	 * failed load reports `wording-formatter-unavailable` and is tried again
+	 * on the next call.
+	 */
+	readonly loadWordingFormatter: () => Promise<void>;
 };
 
 const warned = new Set<string>();
@@ -138,6 +147,30 @@ const writeClosed = function writeClosed(
 	});
 };
 
+/**
+ * Load the ICU formatter once, through an `import()` so it stays out of the
+ * bundle's first load.
+ */
+const wordingLoader = function wordingLoader(
+	session: SdkConsentSession,
+	onDiagnostic: ConsentSessionOptions['onDiagnostic']
+): () => Promise<void> {
+	let loading: Promise<void> | null = null;
+	const load = async function load(): Promise<void> {
+		try {
+			const { formatMessage } = await import('@inth/sdk/message');
+			session.setWordingFormatter(formatMessage);
+		} catch (error) {
+			loading = null;
+			onDiagnostic?.('wording-formatter-unavailable', error);
+		}
+	};
+	return function loadWordingFormatter() {
+		loading ??= load();
+		return loading;
+	};
+};
+
 /** Keep `session` on contract 1: it never starts, so nothing reads it. */
 const holdOnContractOne = function holdOnContractOne(
 	session: SdkConsentSession
@@ -211,6 +244,11 @@ export const createNativeConsentSession = function createNativeConsentSession(
 		saveOptions.draft === undefined
 			? rootSessionDraft(session).save(saveOptions)
 			: saveExplicit(saveOptions);
+	const setFormatter = session.setWordingFormatter;
+	session.setWordingFormatter = (format) => {
+		wordingFormatterChanged(session);
+		setFormatter(format);
+	};
 	const test =
 		typeof rest.testContext === 'string' && rest.testContext.length > 0;
 	let sink: NativeGateSink | null = nativeGate ?? null;
@@ -251,5 +289,8 @@ export const createNativeConsentSession = function createNativeConsentSession(
 	if (autoStart) {
 		void session.start();
 	}
-	return Object.assign(session, { disconnectNativeGate });
+	return Object.assign(session, {
+		disconnectNativeGate,
+		loadWordingFormatter: wordingLoader(session, rest.onDiagnostic),
+	});
 };

@@ -199,6 +199,12 @@ export interface ConsentSession {
 		readonly locked: boolean;
 		readonly lang: string;
 	} | null;
+	/**
+	 * Loads the ICU formatter and formats wording slots with it from then
+	 * on; the stock settings surfaces call it when they first open. Only a
+	 * session from `createNativeConsentSession` has it.
+	 */
+	loadWordingFormatter?: () => Promise<void>;
 	setLanguage: (tag: string) => Promise<void>;
 	identify: (identityToken: string) => Promise<void>;
 	flush: () => Promise<void>;

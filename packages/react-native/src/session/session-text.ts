@@ -32,7 +32,25 @@ export interface SessionText {
 	readonly control: (control: EnvelopeControl) => SessionSlotText | undefined;
 }
 
-const texts = new WeakMap<SessionWording, SessionText>();
+const texts = new WeakMap<
+	SessionWording,
+	{ readonly formatter: number; readonly text: SessionText }
+>();
+
+/** How many times each session's wording formatter was replaced. */
+const formatters = new WeakMap<ConsentSession, number>();
+
+/**
+ * Drop the text formatted before a session's wording formatter changed, so
+ * the next read formats every slot again.
+ *
+ * @param session - The session whose formatter changed.
+ */
+export const wordingFormatterChanged = function wordingFormatterChanged(
+	session: ConsentSession
+): void {
+	formatters.set(session, (formatters.get(session) ?? 0) + 1);
+};
 
 const createText = function createText(
 	session: ConsentSession,
@@ -63,7 +81,8 @@ const createText = function createText(
  * The text view of a session's wording, `null` before the first `/init`.
  *
  * @param session - The session.
- * @returns The text view; the same object while the wording is unchanged.
+ * @returns The text view; the same object while the wording and its
+ * formatter are unchanged.
  */
 export const sessionText = function sessionText(
 	session: ConsentSession
@@ -72,11 +91,13 @@ export const sessionText = function sessionText(
 	if (wording === undefined) {
 		return null;
 	}
-	let text = texts.get(wording);
-	if (text === undefined) {
-		text = createText(session, wording);
-		texts.set(wording, text);
+	const formatter = formatters.get(session) ?? 0;
+	const cached = texts.get(wording);
+	if (cached?.formatter === formatter) {
+		return cached.text;
 	}
+	const text = createText(session, wording);
+	texts.set(wording, { formatter, text });
 	return text;
 };
 

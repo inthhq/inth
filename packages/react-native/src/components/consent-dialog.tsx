@@ -9,7 +9,7 @@
  * what lets `<ConsentBanner />` ship its own manager for free.
  */
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Linking, Text, View } from 'react-native';
 
@@ -334,6 +334,9 @@ export const ConsentSessionContent = ({
 	const [failure, setFailure] = useState<string | null>(null);
 	const [openGroup, setOpenGroup] = useState<string | null>(null);
 	const pending = useRef(false);
+	useEffect(() => {
+		void session.loadWordingFormatter?.();
+	}, [session]);
 	useAnnounceOnOpen(failure !== null, failure ?? copy.saveError);
 	const pendingLifts = usePendingLifts(session);
 	const rows =
