@@ -78,7 +78,8 @@ export const purposeKey = function purposeKey(
 	return `purpose:${purpose === 'necessary' ? 'functionality' : purpose}`;
 };
 
-type KeySource = Pick<
+/** The snapshot fields a declaration's gate is read from. */
+export type KeySource = Pick<
 	ConsentSnapshot,
 	'codeServices' | 'gates' | 'policy' | 'registration'
 >;
@@ -135,7 +136,7 @@ export const operationKeyOf = function operationKeyOf(
 	return purpose === undefined ? null : purposeKey(purpose, snapshot);
 };
 
-const isOpen = (snapshot: ConsentSnapshot, key: string): boolean =>
+const isOpen = (snapshot: KeySource, key: string): boolean =>
 	snapshot.gates.get(key)?.open === true;
 
 /**
@@ -145,7 +146,7 @@ const isOpen = (snapshot: ConsentSnapshot, key: string): boolean =>
  */
 export const declarationGate = function declarationGate(
 	declaration: GateDeclaration,
-	snapshot: ConsentSnapshot,
+	snapshot: KeySource,
 	treeHas: (condition: HasCondition<AllConsentNames>) => boolean
 ): DeclarationGate {
 	const { load } = declaration;

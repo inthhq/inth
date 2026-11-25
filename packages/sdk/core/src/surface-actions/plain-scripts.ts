@@ -19,6 +19,9 @@ import type { HasCondition } from '../libs/has';
 import { STARTED_KEY, startedElements } from '../libs/page-globals';
 import type { StartedElement } from '../libs/page-globals';
 import type { Script } from '../libs/script-loader/types';
+import { declarationGate } from '../modules/gate-key';
+import { gateHas } from '../session/gate-has';
+import type { LegacyCondition } from '../session/has';
 import type { ConsentSnapshot } from '../types';
 
 export { evaluateCategoryGate } from '../modules/category-gate';
@@ -33,6 +36,64 @@ export {
 } from '../modules/tag-gate';
 
 type Condition = HasCondition<string>;
+
+/**
+ * The snapshot fields a plain script's gate reads: the effective
+ * permissions under contract 1, the gates and policy under contract 2.
+ *
+ * @internal
+ */
+export type RunnableSnapshot = Pick<ConsentSnapshot, 'effectivePermissions'> &
+	Partial<
+		Pick<
+			ConsentSnapshot,
+			'codeServices' | 'contract' | 'gates' | 'policy' | 'registration' | 'session'
+		>
+	>;
+
+/** The fields of a script that name its gate. */
+type GatedScript = Pick<Script, 'alwaysLoad' | 'category'> &
+	Partial<Pick<Script, 'operation' | 'purpose' | 'service' | 'vendor'>>;
+
+/**
+ * Contract 2: whether the script's gate is open, read the way the loader
+ * reads it (`declarationGate`): `site-${purpose}` once declared.
+ */
+const gateOpen = function gateOpen(
+	script: GatedScript,
+	snapshot: RunnableSnapshot,
+	gates: ConsentSnapshot['gates']
+): boolean {
+	const source = {
+		codeServices: snapshot.codeServices ?? null,
+		gates,
+		policy: snapshot.policy ?? null,
+		registration: snapshot.registration ?? null,
+	};
+	return declarationGate(
+		{
+			alwaysLoad: script.alwaysLoad,
+			category: script.category,
+			operation: script.operation,
+			purpose: script.purpose,
+			service: script.service,
+			vendor: script.vendor,
+		},
+		source,
+		(condition) =>
+			gateHas(
+				{
+					available:
+						source.policy !== null && snapshot.session?.held !== true,
+					codeServices: source.codeServices ?? undefined,
+					contract: 2,
+					gates: source.gates,
+					registration: source.registration ?? undefined,
+				},
+				condition as LegacyCondition
+			)
+	).open;
+};
 
 /**
  * `has()`'s evaluator, small enough for a first-load chunk. It decides as
@@ -70,17 +131,21 @@ const allows = function allows(
 /**
  * Whether the script loader would run `script` with `snapshot`:
  * `alwaysLoad`, or its category condition holds for the snapshot's
- * effective permissions. Vendor and IAB checks are left to the loader;
- * a deferred page never stands in for an IAB visitor.
+ * effective permissions. Under contract 2 its gate decides alone, as in
+ * the loader. Vendor and IAB checks are left to the loader; a deferred
+ * page never stands in for an IAB visitor.
  *
  * @param snapshot - The snapshot the page reads.
  * @returns `true` when waiting for the engine would hold the script back.
  * @internal
  */
 export const isRunnableNow = function isRunnableNow(
-	script: Pick<Script, 'alwaysLoad' | 'category'>,
-	snapshot: Pick<ConsentSnapshot, 'effectivePermissions'>
+	script: GatedScript,
+	snapshot: RunnableSnapshot
 ): boolean {
+	if (snapshot.contract === 2 && snapshot.gates !== undefined) {
+		return gateOpen(script, snapshot, snapshot.gates);
+	}
 	if (script.alwaysLoad === true) {
 		return true;
 	}
@@ -220,7 +285,7 @@ export const SERVER_STARTED_ENGINE_FIELDS = [
  */
 export const scriptsNeedEngine = function scriptsNeedEngine(
 	scripts: readonly Script[] | undefined,
-	snapshot: Pick<ConsentSnapshot, 'effectivePermissions'>,
+	snapshot: RunnableSnapshot,
 	serverStart: boolean,
 	plainStart: boolean,
 	started: (script: Script) => boolean
@@ -372,7 +437,7 @@ const elementDeclarationOf = (script: Script): string =>
  */
 export const startPlainScripts = function startPlainScripts(
 	scripts: readonly Script[],
-	snapshot: Pick<ConsentSnapshot, 'effectivePermissions'>,
+	snapshot: RunnableSnapshot,
 	nonce: string | undefined,
 	reserved: Readonly<Record<string, unknown>> = {}
 ): string[] {
