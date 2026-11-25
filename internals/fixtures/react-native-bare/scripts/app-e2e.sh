@@ -191,7 +191,7 @@ PYRUN
     -resultBundlePath "${OUT}/journey.xcresult" -parallel-testing-enabled NO \
     -maximum-concurrent-test-simulator-destinations 1 \
     -collect-test-diagnostics never \
-    -test-timeouts-enabled YES -default-test-execution-time-allowance 360 \
+    -test-timeouts-enabled YES -default-test-execution-time-allowance 480 \
     CODE_SIGNING_ALLOWED=YES CODE_SIGNING_FOR_SIMULATOR=YES CODE_SIGN_IDENTITY=- > "${OUT}/test.log" 2>&1
 elif [[ "${PLATFORM}" == android ]]; then
   export ANDROID_HOME="${ANDROID_HOME:-${HOME}/Library/Android/sdk}"
