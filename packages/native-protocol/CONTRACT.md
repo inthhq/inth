@@ -2690,18 +2690,22 @@ state, and native stores it durably for the next launch:
     setSessionGateState(state: string): Promise<void>     JavaScript to native
     clearSessionGateState(): Promise<void>                JavaScript to native
 
-Contract 2 needs `setSessionGateState`: on a binary whose module lacks it, the
-session stays on contract 1 (JavaScript reports a development error), so the
-pre-JS gate never reads contract-1 state while JavaScript decides under
-contract 2. JavaScript writes one state at a time per native module, in the
-order it built them, sending only the latest one waiting, so an older state
-never lands after a newer one. That holds across sessions: a session that
-replaces another on the same module starts its first write only once the
-older session's write in flight settled, and the older session starts no
-write after that. A write counts once its promise resolves; a rejected write
-is retried with backoff, and a state is skipped only when native already
-acknowledged that same state. A state that closes a gate native may hold open
-(the last acknowledged state's, or a rejected write's since) never waits for
+Contract 2 needs both: on a binary whose module lacks either, the session
+stays on contract 1 (JavaScript reports `native-gate-unsupported` and a
+development error), so the pre-JS gate never reads contract-1 state while
+JavaScript decides under contract 2, and never keeps a contract-2 state it
+cannot clear. A module with `setSessionGateState` alone is written one state
+before any policy (`policy: null`, every gate closed) once, so a contract-2
+state an earlier build stored holds no gate open. JavaScript writes one state
+at a time per native module, in the order it built them, sending only the
+latest one waiting, so an older state never lands after a newer one. That
+holds across sessions: a session that replaces another on the same module
+starts its first write only once the older session's write in flight
+settled, and the older session starts no write after that. A write counts
+once its promise resolves; a rejected write is retried with backoff, and a
+state is skipped only when native already acknowledged that same state. A
+state that closes a gate native may hold open (the last acknowledged state's,
+or a rejected write's since, whichever session wrote them) never waits for
 that backoff: it is written as soon as the write in flight settles. A session
 started with a signed test context never writes it.
 
@@ -2710,9 +2714,10 @@ gate reads contract-1 state again. JavaScript calls it when the session falls
 back to contract 1 after it wrote a contract-2 state (`/init` answered
 contract 1), under the same ordering as a write and ahead of any backoff; a
 contract-2 state is never written after it while the session stays on
-contract 1. A binary without it keeps the last contract-2 state; JavaScript
-then reports `native-gate-clear-unsupported` (and a development error) and
-writes nothing more. Native clears durably before the promise resolves; a
+contract 1. A sink the app passes itself (`nativeGate`) without a clear keeps
+the last contract-2 state; JavaScript then reports
+`native-gate-clear-unsupported` (and a development error) and writes nothing
+more. Native clears durably before the promise resolves; a
 clear with nothing stored resolves. The payload is
 `sessionGateState` in `bridge/payloads.json`, declared as
 `NativeSessionGateState` in `packages/react-native/src/protocol/snapshot.ts`:
