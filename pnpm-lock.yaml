@@ -5451,6 +5451,9 @@ importers:
         specifier: ^1.6.1
         version: 1.6.4
     devDependencies:
+      '@inth/integrations':
+        specifier: workspace:*
+        version: link:../integrations
       '@inth/typescript-config':
         specifier: workspace:*
         version: link:../../../internals/typescript-config
