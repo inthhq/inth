@@ -72,8 +72,30 @@ const canonicalString = function canonicalString(text: string): string {
 	return nfc(text);
 };
 
+/** Only plain objects are JSON; a `Date` or `Map` would hash as `{}`. */
+const isPlainObject = function isPlainObject(
+	value: unknown
+): value is Record<string, unknown> {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+		return false;
+	}
+	const proto: unknown = Object.getPrototypeOf(value);
+	return proto === Object.prototype || proto === null;
+};
+
 /** RFC 8785 canonical JSON, with every string NFC-normalised. */
 export const canonicalize = function canonicalize(value: unknown): string {
+	/** Canonical items of `values`; a hole would hash like a shorter array. */
+	const denseItems = (values: readonly unknown[]): string[] => {
+		const items: string[] = [];
+		for (let i = 0; i < values.length; i += 1) {
+			if (!(i in values)) {
+				throw new TypeError('Canonical JSON has no sparse arrays');
+			}
+			items.push(canonicalize(values[i]));
+		}
+		return items;
+	};
 	if (value === null) {
 		return 'null';
 	}
@@ -87,14 +109,14 @@ export const canonicalize = function canonicalize(value: unknown): string {
 		return value ? 'true' : 'false';
 	}
 	if (isCanonicalSet(value)) {
-		const items = value.values.map((item) => canonicalize(item));
+		const items = denseItems(value.values);
 		items.sort(compareCodeUnits);
 		return `[${items.join(',')}]`;
 	}
 	if (Array.isArray(value)) {
-		return `[${value.map((item) => canonicalize(item)).join(',')}]`;
+		return `[${denseItems(value).join(',')}]`;
 	}
-	if (typeof value === 'object') {
+	if (isPlainObject(value)) {
 		const entries = Object.entries(value as Record<string, unknown>)
 			.filter(([, entry]) => entry !== undefined)
 			.map(([key, entry]) => [canonicalString(key), entry] as const)
@@ -104,7 +126,9 @@ export const canonicalize = function canonicalize(value: unknown): string {
 		}
 		return `{${entries.map(([key, entry]) => `${JSON.stringify(key)}:${canonicalize(entry)}`).join(',')}}`;
 	}
-	throw new TypeError(`Canonical JSON has no ${typeof value}`);
+	throw new TypeError(
+		`Canonical JSON has no ${typeof value === 'object' ? 'non-plain object' : typeof value}`
+	);
 };
 
 const K = new Uint32Array([
@@ -169,6 +193,16 @@ export const utf8Encode = function utf8Encode(text: string): Uint8Array {
 	return Uint8Array.from(bytes);
 };
 
+/** `TextDecoder` drops one leading BOM; a later U+FEFF is text. */
+const fromCodePoints = function fromCodePoints(codes: number[]): string {
+	const from = codes[0] === 0xfeff ? 1 : 0;
+	let out = '';
+	for (let i = from; i < codes.length; i += 4096) {
+		out += String.fromCodePoint(...codes.slice(i, i + 4096));
+	}
+	return out;
+};
+
 /**
  * Text of UTF-8 `bytes`, for runtimes without `TextDecoder` (Hermes on
  * React Native 0.83 and earlier). Follows the WHATWG decoder, so each
@@ -230,11 +264,7 @@ export const utf8Decode = function utf8Decode(bytes: Uint8Array): string {
 	if (needed > 0) {
 		codes.push(0xfffd);
 	}
-	let out = '';
-	for (let i = 0; i < codes.length; i += 4096) {
-		out += String.fromCodePoint(...codes.slice(i, i + 4096));
-	}
-	return out;
+	return fromCodePoints(codes);
 };
 
 /** Pure SHA-256 (hex) so digests are synchronous in every runtime. */
@@ -315,15 +345,12 @@ export const digest = function digest(
 	let preimage = value;
 	if (
 		options.exclude?.length &&
-		typeof value === 'object' &&
-		value !== null &&
-		!Array.isArray(value)
+		isPlainObject(value) &&
+		!isCanonicalSet(value)
 	) {
 		const excluded = new Set(options.exclude);
 		preimage = Object.fromEntries(
-			Object.entries(value as Record<string, unknown>).filter(
-				([key]) => !excluded.has(key)
-			)
+			Object.entries(value).filter(([key]) => !excluded.has(key))
 		);
 	}
 	return `${type}:${sha256Hex(canonicalize(preimage))}`;

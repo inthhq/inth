@@ -112,6 +112,19 @@ export interface TemplateSetInput {
 	project?: Readonly<Record<Bcp47, Readonly<Record<SlotId, string>>>>;
 }
 
+/** A declared template; inherited `Object.prototype` names are never slots. */
+const declared = function declared(
+	texts: Readonly<Record<Bcp47, Readonly<Record<SlotId, string>>>> | undefined,
+	lang: Bcp47,
+	slot: SlotId
+): string | undefined {
+	const slots =
+		texts !== undefined && Object.hasOwn(texts, lang) ? texts[lang] : undefined;
+	return slots !== undefined && Object.hasOwn(slots, slot)
+		? slots[slot]
+		: undefined;
+};
+
 /**
  * Builds a template set (api.md §3.5): per language, base templates, then
  * locked pack text, then project overrides of unlocked slots. A slot a
@@ -133,7 +146,7 @@ export const buildTemplateSet = function buildTemplateSet(
 			'en',
 			...lockedLanguages,
 		]) {
-			const text = input.locked?.[from]?.[slot];
+			const text = declared(input.locked, from, slot);
 			if (text !== undefined) {
 				return [slot, nfc(text), true, from, 'pack'];
 			}
@@ -141,11 +154,11 @@ export const buildTemplateSet = function buildTemplateSet(
 		return null;
 	};
 	const own = (lang: Bcp47, slot: SlotId): TemplateRow | null => {
-		const project = input.project?.[lang]?.[slot];
+		const project = declared(input.project, lang, slot);
 		if (project !== undefined) {
 			return [slot, nfc(project), false, lang, 'project'];
 		}
-		const base = input.base[lang]?.[slot];
+		const base = declared(input.base, lang, slot);
 		return base === undefined
 			? null
 			: [slot, nfc(base), false, lang, 'template'];
@@ -226,7 +239,8 @@ export const formatWording = function formatWording(
 		out.push([slot, lang, formatMessage(text, input.variables), source]);
 	}
 	for (const label of input.codeLabels) {
-		if (!labels.has(label.slot)) {
+		// The last label for a control wins, as it does for a slot.
+		if (labels.get(label.slot) !== label) {
 			continue;
 		}
 		if (bySlot.get(label.slot)?.[2] === true) {

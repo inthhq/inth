@@ -117,13 +117,24 @@ const readQuoted = (cursor: Cursor, inPlural: boolean): string | null => {
 	return null;
 };
 
+/** ICU's explicit-value syntax; `Number()` would also take `0x1` or `1_0`. */
+const EXACT = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/u;
+
 /** An exact plural case (`=1.0`) keyed by its numeric value, as render looks it up. */
-const exactKey = function exactKey(key: string, type: string): string {
+const exactKey = function exactKey(
+	cursor: Cursor,
+	key: string,
+	type: string
+): string {
 	if (type !== 'plural' || !key.startsWith('=')) {
 		return key;
 	}
-	const value = Number(key.slice(1));
-	return key.length > 1 && Number.isFinite(value) ? `=${value}` : key;
+	const literal = key.slice(1);
+	const value = Number(literal);
+	if (!EXACT.test(literal) || !Number.isFinite(value)) {
+		return fail(cursor, `Malformed plural selector '${key}'`);
+	}
+	return `=${value}`;
 };
 
 const parseNodes = function parseNodes(
@@ -157,7 +168,7 @@ const parseNodes = function parseNodes(
 			if (cursor.at >= cursor.text.length) {
 				fail(cursor, "Expected '}'");
 			}
-			const key = exactKey(readWord(cursor), type);
+			const key = exactKey(cursor, readWord(cursor), type);
 			consume(cursor, '{');
 			options[key] = parseNodes(cursor, type === 'plural', true);
 			consume(cursor, '}');
@@ -214,8 +225,9 @@ export const parseMessage = function parseMessage(text: string): MessageNode[] {
 // ---------------------------------------------------------------------------
 // Formatter
 
+/** A supplied variable; inherited `Object.prototype` names are never supplied. */
 const variable = (variables: WordingVariables, name: string) => {
-	const value = variables[name];
+	const value = Object.hasOwn(variables, name) ? variables[name] : undefined;
 	if (value === undefined) {
 		throw new WordingError('missing-variable', `No variable '${name}'`);
 	}
