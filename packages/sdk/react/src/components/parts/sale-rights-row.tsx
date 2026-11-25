@@ -170,7 +170,7 @@ export interface RightsRowViewProps {
 		onCancel: () => void;
 		onAllow: () => void | Promise<void>;
 	};
-	onPress: (option: RightOption) => void;
+	onPress: (option: RightOption) => void | Promise<void>;
 	/** Contract 2: binds the row to the right's control for the render check. */
 	rowRef?: Ref<HTMLElement>;
 	rowProps?: Readonly<Record<string, string | undefined>>;
@@ -339,7 +339,9 @@ export const RightsRowView = ({
 							aria-disabled={locked && !pressed ? true : undefined}
 							data-right-option={option}
 							data-testid={testIds[option]}
-							onClick={() => onPress(option)}
+							onClick={() => {
+								void onPress(option);
+							}}
 						>
 							<span
 								className={cls(noStyle, styles.segmentedCheck)}

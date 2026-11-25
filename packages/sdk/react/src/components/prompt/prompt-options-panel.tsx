@@ -204,7 +204,9 @@ export const PromptOptionsPanel = ({
 				sheets={PANEL_SHEETS}
 				noStyle={noStyle}
 			/>
-			{content}
+			{/* With their rules, never before: a sheet still loading would
+			    show the options unfolded. */}
+			{sheetsReady ? content : null}
 		</>
 	);
 };

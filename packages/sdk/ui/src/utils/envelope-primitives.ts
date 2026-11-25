@@ -26,7 +26,6 @@
 
 import type {
 	SurfaceBoundActions,
-	SurfaceHost,
 	SurfaceRowView,
 	SurfaceState,
 } from './envelope-controller';
@@ -442,8 +441,9 @@ export const envelopePanel = function envelopePanel(
 	for (const row of state.rowViews) {
 		if (row.kind === 'objection-switch') {
 			const control = controlOf(state, row.id);
-			// First-layer objections show on the banner itself.
-			if (control && control.layer === 'settings') {
+			// The banner adds the first-layer objections it opened with
+			// below; the dialog lists every objection.
+			if (control && (where === 'dialog' || control.layer === 'settings')) {
 				objections.push(objectionRow(state, control));
 			}
 			continue;
@@ -520,6 +520,17 @@ export const panelVendorSheet = function panelVendorSheet(
 /** What pressing a rights row option did, for the announcement and the "Saved" cue. */
 export type PanelRightOutcome = 'protect' | 'confirm' | 'none';
 
+/** A rights row press and, for an opt-out, whether core recorded it. */
+export interface PanelRightPress {
+	readonly outcome: PanelRightOutcome;
+	/**
+	 * For `protect`: settles once core has answered, `true` when the
+	 * opt-out was recorded. Announce and show "Saved" only then; a press
+	 * core refuses (a stale view) recorded nothing.
+	 */
+	readonly recorded?: Promise<boolean>;
+}
+
 /**
  * A rights row option pressed: Opt out exercises the right at once; Allow
  * on an exercised right starts the two-step lift, whose confirmation the
@@ -527,17 +538,22 @@ export type PanelRightOutcome = 'protect' | 'confirm' | 'none';
  */
 export const pressPanelRight = function pressPanelRight(
 	actions: SurfaceBoundActions,
-	host: SurfaceHost,
 	right: PanelRight,
 	option: 'protect' | 'allow'
-): PanelRightOutcome {
+): PanelRightPress {
 	if (option === right.selected || right.locked) {
-		return 'none';
+		return { outcome: 'none' };
 	}
 	if (option === 'protect') {
-		actions.pressRight(right.control.id, host, right.right);
-		return 'protect';
+		const recorded = async () => {
+			const result = await actions.press(
+				right.control.id,
+				right.right === undefined ? {} : { right: right.right }
+			);
+			return result.ok;
+		};
+		return { outcome: 'protect', recorded: recorded() };
 	}
 	actions.lift(right.control.id, right.right);
-	return 'confirm';
+	return { outcome: 'confirm' };
 };

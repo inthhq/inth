@@ -246,7 +246,7 @@ export interface SurfaceBoundActions {
 	act: (action: SurfaceAction, host: SurfaceHost) => void;
 	press: (
 		control: string,
-		options?: { value?: boolean }
+		options?: { value?: boolean; right?: string }
 	) => Promise<SurfacePressResult>;
 	/** A right link's title; an alternative group opens settings, which list each right. */
 	pressRight: (control: string, host: SurfaceHost, right?: string) => void;
@@ -1407,7 +1407,21 @@ export const createSurfaceController = function createSurfaceController(
 			) {
 				return false;
 			}
-			act(action, 'first', host, shown.view, 'banner', tap.at);
+			// A side Drawer shows the settings footer from first paint: a tap
+			// on a choice only that footer has replays there.
+			const state = getState();
+			const onSettings =
+				(action === 'accept' || action === 'reject') &&
+				state.first?.controls[action] === undefined &&
+				state.settings?.controls[action] !== undefined;
+			act(
+				action,
+				onSettings ? 'settings' : 'first',
+				host,
+				shown.view,
+				'banner',
+				tap.at
+			);
 			return true;
 		},
 		setPresentation: live(setPresentation),

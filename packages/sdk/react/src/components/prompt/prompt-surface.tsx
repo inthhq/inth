@@ -129,6 +129,19 @@ const LazySessionPanel = sessionPanelModule.component(
 /** Exits are 160ms; the controllers add their own slack. */
 const EXIT_MS = 160;
 
+/**
+ * How long Customize waits for its options to render folded before it
+ * opens without them. Longer than a warm or local load takes, short enough
+ * that a slow one still answers the press.
+ */
+const OPEN_WAIT_MS = 200;
+
+/**
+ * How long a choice made on the prompt keeps it as it stood when it was
+ * pressed. A recorded choice ends the banner well inside this.
+ */
+const CHOICE_HOLD_MS = 1000;
+
 /** Class names of one container's sheet (`consent-card`, `consent-banner` or `consent-drawer`). */
 export type PresentationStyles = Readonly<Record<string, string>>;
 
@@ -309,10 +322,24 @@ const SurfaceContent = ({
 	if (liveBanner && heldEnvelope !== liveEnvelope) {
 		setHeldEnvelope(liveEnvelope);
 	}
-	const envelope =
-		liveEnvelope && !liveBanner && heldEnvelope?.banner
+	// A choice made here freezes the prompt as it stood when it was pressed:
+	// recording it changes the envelope (its Reject and Accept go) and folds
+	// the options a moment before the banner is answered, and the prompt
+	// must not redraw itself on its way out.
+	const [choice, setChoice] = useState<{
+		envelope: typeof liveEnvelope;
+		expanded: boolean;
+	} | null>(null);
+	const held =
+		!liveBanner &&
+		heldEnvelope?.banner &&
+		heldEnvelope.controller === liveEnvelope?.controller
 			? heldEnvelope
 			: liveEnvelope;
+	const envelope =
+		liveEnvelope && choice?.envelope?.controller === liveEnvelope.controller
+			? choice.envelope
+			: held;
 	const shownBanner = envelope?.banner ?? null;
 	// The options chunk this prompt shows: the envelope's rows under contract 2.
 	const optionsModule = envelope ? sessionPanelModule : panelModule;
@@ -384,6 +411,10 @@ const SurfaceContent = ({
 	const expandRef = useRef<HTMLButtonElement>(null);
 	/** Customize was pressed before its options rendered: they open once they have. */
 	const pendingOpen = useRef(false);
+	/** Opens them anyway once the wait is over, so a slow load still answers the press. */
+	const openDeadline = useRef<ReturnType<typeof setTimeout> | undefined>(
+		undefined
+	);
 	// Contract 2: a notice's own action, contract 1's "Do not sell or share"
 	// link: its first-layer right link, else its settings link. It opens the
 	// rights in place and is bound to its control for the render check.
@@ -410,7 +441,33 @@ const SurfaceContent = ({
 
 	const allInOne = layout.flow === 'all-in-one';
 	const bar = layout.type === 'banner';
-	const expanded = !allInOne && state.expanded;
+	// The exit keeps the options as they were shown, open or folded
+	// (BNR-06). Recording a choice folds them in the surface session, and
+	// under contract 2 it does so a moment before the banner is answered,
+	// so a choice made here keeps how they stood when it was pressed.
+	const liveExpanded = !allInOne && state.expanded;
+	const [heldExpanded, setHeldExpanded] = useState(liveExpanded);
+	if (wantsShow && heldExpanded !== liveExpanded) {
+		setHeldExpanded(liveExpanded);
+	}
+	// Core refused the choice (the view changed under it): the banner
+	// stays, and shows what it has now.
+	if (choice !== null && wantsShow && liveEnvelope?.staleNote) {
+		setChoice(null);
+	}
+	// So does one that failed without a word: a choice that has not ended
+	// the banner after a moment gives it back to the live state.
+	const frozen = choice !== null && wantsShow;
+	useEffect(() => {
+		if (!frozen) {
+			return;
+		}
+		const timer = setTimeout(() => setChoice(null), CHOICE_HOLD_MS);
+		return () => clearTimeout(timer);
+	}, [frozen]);
+	const expanded =
+		!allInOne &&
+		(choice?.expanded ?? (wantsShow ? liveExpanded : heldExpanded));
 	const barCollapsed = bar && !expanded;
 	const showing = phase !== 'hidden';
 	const blocking = layout.blocking && phase === 'shown';
@@ -434,6 +491,19 @@ const SurfaceContent = ({
 	}
 	if (nextPhase !== phase) {
 		setPhase(nextPhase);
+	}
+	// The exit is over: the next banner starts from the surface session.
+	if (nextPhase === 'hidden' && choice !== null) {
+		setChoice(null);
+	}
+	// And nothing renders the held state any more.
+	if (
+		nextPhase === 'hidden' &&
+		!liveBanner &&
+		heldEnvelope !== liveEnvelope &&
+		heldEnvelope?.banner
+	) {
+		setHeldEnvelope(liveEnvelope);
 	}
 
 	// Before the browser paints this prompt, so it and the static banner
@@ -545,6 +615,13 @@ const SurfaceContent = ({
 			}
 			const shell = shellRef.current;
 			const focusInside = Boolean(shell?.contains(document.activeElement));
+			// Customize is still waiting for its options: Escape takes it back.
+			if (pendingOpen.current && (layout.blocking || focusInside)) {
+				pendingOpen.current = false;
+				clearTimeout(openDeadline.current);
+				event.preventDefault();
+				return;
+			}
 			// Contract 2: the rights row's open confirmation closes first, as
 			// contract 1's does (PERM-15). The lift stays unconfirmed.
 			if (confirmOpen && controller && (layout.blocking || focusInside)) {
@@ -552,6 +629,9 @@ const SurfaceContent = ({
 				event.preventDefault();
 				return;
 			}
+			// A choice that did not end the banner no longer holds it as it
+			// stood: Escape folds the options as usual.
+			setChoice(null);
 			const outcome = session.escape({
 				blocking: layout.blocking,
 				focusInside,
@@ -634,6 +714,7 @@ const SurfaceContent = ({
 	const saveSource = toSaveUISource(uiSource ?? 'banner');
 
 	const commit = (action: BannerCommitAction, actionAt?: number) => {
+		setChoice({ envelope, expanded });
 		const { plan } = commitBannerChoice(kernel, action, {
 			actionAt,
 			draft: action === 'save' ? draft : undefined,
@@ -652,12 +733,19 @@ const SurfaceContent = ({
 	};
 	const acknowledge = (actionAt?: number) => {
 		committed.current = '';
+		setChoice({ envelope, expanded });
 		session.commit();
 		void dismissNotice(actionAt === undefined ? undefined : { actionAt });
 	};
 	const expandedText = envelope
 		? envelope.slots['announce.expanded']
 		: copy.expanded;
+	/** Opens the options and says so. */
+	const open = () => {
+		setChoice(null);
+		session.expand();
+		session.announce(expandedText);
+	};
 	const expand = () => {
 		void optionsModule.preload();
 		setPanelWanted(true);
@@ -665,21 +753,42 @@ const SurfaceContent = ({
 		// A collapsed Banner has no folded panel: opening it swaps its row
 		// for the header and the options, as before.
 		if (panelReady || barCollapsed) {
-			session.expand();
-			session.announce(expandedText);
-		} else {
-			// The options and the rules that fold them arrive with their
-			// chunk. They open once they have rendered folded, so the height
-			// animates from the folded panel to the rows; opened at once, the
-			// panel would jump to its full height when the rules arrive.
-			pendingOpen.current = true;
+			open();
+			return;
 		}
+		// The options and the rules that fold them arrive with their chunk.
+		// They open once they have rendered folded, so the height animates
+		// from the folded panel to the rows; opened at once, the panel would
+		// jump to its full height when the rules arrive. A load that takes
+		// longer than the wait opens as it used to, so the press is answered.
+		pendingOpen.current = true;
+		clearTimeout(openDeadline.current);
+		openDeadline.current = setTimeout(() => {
+			if (pendingOpen.current) {
+				pendingOpen.current = false;
+				open();
+			}
+		}, OPEN_WAIT_MS);
 	};
+	// A pending open ends with the prompt: one that left, gave way to the
+	// dialog or now shows its options from the start opens nothing later.
+	const mayOpen = wantsShow && !allInOne;
+	useEffect(() => {
+		if (!mayOpen) {
+			pendingOpen.current = false;
+			clearTimeout(openDeadline.current);
+		}
+		return () => clearTimeout(openDeadline.current);
+	}, [mayOpen]);
 	useBrowserLayoutEffect(() => {
 		if (!(panelReady && pendingOpen.current)) {
 			return;
 		}
 		pendingOpen.current = false;
+		clearTimeout(openDeadline.current);
+		if (!mayOpen) {
+			return;
+		}
 		const folded = panelRef.current;
 		// The folded panel needs a computed style before it opens, or the
 		// browser has nothing to animate from.
@@ -687,14 +796,21 @@ const SurfaceContent = ({
 		folded?.offsetHeight;
 		// Its rules arrived with its rows, so the browser has just started
 		// to animate from the unstyled panel to the folded one (the rows
-		// fading out). End that at once: the panel opens from folded, its
-		// rows fading in as the height grows.
+		// fading out). End those transitions at once: the panel opens from
+		// folded, its rows fading in as the height grows. Only transitions:
+		// an animation a site runs inside the options is its own, and one
+		// that never ends cannot be finished.
 		for (const arriving of folded?.getAnimations?.({ subtree: true }) ?? []) {
-			arriving.finish();
+			if (
+				typeof CSSTransition !== 'undefined' &&
+				arriving instanceof CSSTransition
+			) {
+				arriving.finish();
+			}
 		}
 		session.expand();
 		session.announce(expandedText);
-	}, [panelReady, session, expandedText]);
+	}, [panelReady, mayOpen, session, expandedText]);
 	const warm = () => {
 		void optionsModule.preload();
 		warmDialogChunk();
@@ -716,7 +832,9 @@ const SurfaceContent = ({
 	};
 	// Contract 2: Customize opens the session's settings in place.
 	const inPlaceHost: SurfaceHost = {
-		closeSettings: () => session.collapse(),
+		// The choice that closes the settings answers the banner, which
+		// leaves as it is shown: nothing folds first.
+		closeSettings: () => undefined,
 		openSettings: () => {
 			if (!allInOne) {
 				expand();
@@ -733,6 +851,9 @@ const SurfaceContent = ({
 			committed.current = '';
 		} else if (action !== 'customize') {
 			committed.current = envelope.slots['announce.saved'];
+		}
+		if (action !== 'customize') {
+			setChoice({ envelope, expanded });
 		}
 		const actions =
 			layer === 'first'

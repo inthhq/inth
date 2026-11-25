@@ -44,7 +44,9 @@ export const PromptSessionPanel = ({
 				sheets={PANEL_SHEETS}
 				noStyle={noStyle}
 			/>
-			{children}
+			{/* With their rules, never before: a sheet still loading would
+			    show the rows unfolded. */}
+			{sheetsReady ? children : null}
 		</>
 	);
 };

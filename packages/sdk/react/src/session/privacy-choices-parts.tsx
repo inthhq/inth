@@ -356,18 +356,17 @@ const SessionRightsRows = ({
 						open: right.confirming,
 						title: copy.confirmTitle,
 					}}
-					onPress={(option) => {
-						const outcome = pressPanelRight(
-							actions,
-							surface.host,
-							right,
-							option
-						);
-						if (outcome === 'protect') {
-							recorded();
-						} else if (outcome === 'confirm' && right.confirming) {
+					onPress={async (option) => {
+						const asked = right.confirming;
+						const press = pressPanelRight(actions, right, option);
+						if (press.outcome === 'confirm' && asked) {
 							// Asked again with the question open: say it again.
 							layer.announce(copy.confirmTitle);
+						}
+						// Say "saved" once core has recorded the opt-out, never
+						// for a press it refused.
+						if (press.recorded && (await press.recorded)) {
+							recorded();
 						}
 					}}
 					// One ref per row: the rows of a multi-right control bind the
