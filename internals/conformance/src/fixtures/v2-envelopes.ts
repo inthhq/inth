@@ -234,30 +234,6 @@ const policies: Record<
 		signals: [],
 		territory: 'GB',
 	},
-	// Only an objectable operation: no first layer, just the settings link.
-	'GB-objection': {
-		constraints: [
-			consent('posthog', 'measurement', {
-				pack: 'gb-duaa',
-				requirement: 'objectable',
-				sources: ['DUAA s.112'],
-			}),
-		],
-		duties: {},
-		notices: [
-			{
-				id: '@settings-link',
-				operations: ['posthog'],
-				placement: 'persistent-link',
-				scope: 'device',
-				version: version('settings-link', ['posthog']),
-			},
-		],
-		operations: operations.filter((o) => o.id === 'posthog'),
-		rights: [],
-		signals: [],
-		territory: 'GB',
-	},
 	// An objectable operation whose objection switch is on the first layer.
 	'GB-first-layer': {
 		constraints: [
@@ -275,6 +251,30 @@ const policies: Record<
 				placement: 'first-layer',
 				scope: 'device',
 				version: version('first-layer', ['posthog']),
+			},
+		],
+		operations: operations.filter((o) => o.id === 'posthog'),
+		rights: [],
+		signals: [],
+		territory: 'GB',
+	},
+	// Only an objectable operation: no first layer, just the settings link.
+	'GB-objection': {
+		constraints: [
+			consent('posthog', 'measurement', {
+				pack: 'gb-duaa',
+				requirement: 'objectable',
+				sources: ['DUAA s.112'],
+			}),
+		],
+		duties: {},
+		notices: [
+			{
+				id: '@settings-link',
+				operations: ['posthog'],
+				placement: 'persistent-link',
+				scope: 'device',
+				version: version('settings-link', ['posthog']),
 			},
 		],
 		operations: operations.filter((o) => o.id === 'posthog'),

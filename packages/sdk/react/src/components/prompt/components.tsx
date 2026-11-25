@@ -130,7 +130,8 @@ const ConsentBannerDescription = createForwardRef<
 		const carrierRef = session?.carrierRef;
 		const carries = Boolean(session?.banner?.body);
 		// Children in place of unlocked pack text are code text: they deliver nothing (§10.10).
-		const code = children !== undefined && session?.banner?.body?.locked !== true;
+		const code =
+			children !== undefined && session?.banner?.body?.locked !== true;
 		const firstLayerRef = useMemo(
 			() => (carries ? carrierRef?.('firstLayer', code) : undefined),
 			[carrierRef, carries, code]

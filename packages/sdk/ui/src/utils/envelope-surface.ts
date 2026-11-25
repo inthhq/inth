@@ -106,13 +106,16 @@ export const ENGLISH_SURFACE_TEXT = {
 export const fallbackTitle = function fallbackTitle(
 	control: SurfaceControl
 ): string {
-	const name =
-		control.kind === 'purpose-switch'
-			? control.purposes?.[0] ?? control.id.slice(control.id.indexOf(':') + 1)
-			: control.kind === 'separate-switch' && control.activity
-				? control.activity
-				: (control.operation ?? control.id.slice(control.id.indexOf(':') + 1));
-	const words = name.split(/[/:#@_-]+/u).filter(Boolean).join(' ');
+	let name = control.operation ?? control.id.slice(control.id.indexOf(':') + 1);
+	if (control.kind === 'purpose-switch') {
+		name = control.purposes?.[0] ?? name;
+	} else if (control.kind === 'separate-switch' && control.activity) {
+		name = control.activity;
+	}
+	const words = name
+		.split(/[/:#@_-]+/u)
+		.filter(Boolean)
+		.join(' ');
 	return words.charAt(0).toUpperCase() + words.slice(1);
 };
 

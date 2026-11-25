@@ -126,13 +126,14 @@ export const createDomAdapter = function createDomAdapter(): SurfaceAdapter {
 			}
 			let ratio = 0;
 			let cancelFrame: (() => void) | undefined;
+			let disconnect = (): void => undefined;
 			const check = () => {
 				cancelFrame = undefined;
 				if (ratio < HALF || !element.isConnected) {
 					return;
 				}
 				if (rendered(element) && uncovered(element)) {
-					observer.disconnect();
+					disconnect();
 					visible();
 					return;
 				}
@@ -150,6 +151,7 @@ export const createDomAdapter = function createDomAdapter(): SurfaceAdapter {
 				},
 				{ threshold: HALF }
 			);
+			disconnect = () => observer.disconnect();
 			observer.observe(element);
 			return () => {
 				cancelFrame?.();

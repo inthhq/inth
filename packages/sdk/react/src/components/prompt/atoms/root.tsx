@@ -153,7 +153,12 @@ const useSessionBanner = function useSessionBanner(kernelDue: boolean) {
 				prompt: session.banner?.view.envelope.hash,
 				ref,
 			}
-		: { container: undefined, due: kernelDue, prompt: undefined, ref: undefined };
+		: {
+				container: undefined,
+				due: kernelDue,
+				prompt: undefined,
+				ref: undefined,
+			};
 };
 
 const ConsentBannerRootChildren = createForwardRef<

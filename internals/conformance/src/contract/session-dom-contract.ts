@@ -43,7 +43,8 @@ export const SESSION_DOM = {
 	switch: (id: string) => `consent-widget-switch-${id}`,
 } as const;
 
-const testIdOf = (element: Element) => element.getAttribute('data-testid') ?? '';
+const testIdOf = (element: Element) =>
+	element.getAttribute('data-testid') ?? '';
 
 const startsWith = (element: Element, prefix: string) =>
 	testIdOf(element).startsWith(prefix);
@@ -89,9 +90,13 @@ export const sessionDomViolations = function sessionDomViolations(
 			el.getAttribute('role') !== 'alert' ||
 			!el.hasAttribute('data-deadline')
 		) {
-			out.push(`${SESSION_DOM.confirmLift}: not an output[role=alert] with data-deadline`);
+			out.push(
+				`${SESSION_DOM.confirmLift}: not an output[role=alert] with data-deadline`
+			);
 		}
-		if (el.parentElement?.getAttribute('data-testid') !== SESSION_DOM.dialogLinks) {
+		if (
+			el.parentElement?.getAttribute('data-testid') !== SESSION_DOM.dialogLinks
+		) {
 			out.push(`${SESSION_DOM.confirmLift}: not in ${SESSION_DOM.dialogLinks}`);
 		}
 	}
@@ -124,13 +129,18 @@ export const sessionDomViolations = function sessionDomViolations(
 				: -1;
 		};
 		const ranks = [...nav.children].map(rank);
-		if (ranks.includes(-1) || ranks.some((r, i) => i > 0 && r < (ranks[i - 1] ?? 0))) {
+		if (
+			ranks.includes(-1) ||
+			ranks.some((r, i) => i > 0 && r < (ranks[i - 1] ?? 0))
+		) {
 			out.push(`${SESSION_DOM.persistentLinks}: children ${ranks.join(',')}`);
 		}
 		for (const span of nav.querySelectorAll(':scope > span')) {
 			const link = span.firstElementChild;
 			if (link?.tagName !== 'BUTTON' || !startsWith(link, 'consent-control-')) {
-				out.push(`${SESSION_DOM.persistentLinks}: a right without its button first`);
+				out.push(
+					`${SESSION_DOM.persistentLinks}: a right without its button first`
+				);
 			}
 		}
 	}
@@ -139,7 +149,10 @@ export const sessionDomViolations = function sessionDomViolations(
 	)) {
 		const rank = (child: Element) => {
 			if (child.tagName === 'SPAN') {
-				return startsWith(child.firstElementChild ?? child, 'consent-banner-right-link-')
+				return startsWith(
+					child.firstElementChild ?? child,
+					'consent-banner-right-link-'
+				)
 					? 0
 					: -1;
 			}
@@ -152,7 +165,10 @@ export const sessionDomViolations = function sessionDomViolations(
 			return testIdOf(child) === SESSION_DOM.confirmLift ? 3 : -1;
 		};
 		const ranks = [...box.children].map(rank);
-		if (ranks.includes(-1) || ranks.some((r, i) => i > 0 && r < (ranks[i - 1] ?? 0))) {
+		if (
+			ranks.includes(-1) ||
+			ranks.some((r, i) => i > 0 && r < (ranks[i - 1] ?? 0))
+		) {
 			out.push(`${testIdOf(box)}: children ${ranks.join(',')}`);
 		}
 	}

@@ -38,7 +38,8 @@ export const replayEarlyTaps = function replayEarlyTaps(
 	const taps = queue?.taps ?? [];
 	const tap =
 		[...taps].reverse().find((t) => t.action !== 'customize') ?? taps.at(-1);
-	const unhide = () => view.document.getElementById(EARLY_TAP_STYLE_ID)?.remove();
+	const unhide = () =>
+		view.document.getElementById(EARLY_TAP_STYLE_ID)?.remove();
 	if (!(tap && controller.replayTap(tap, host)) || tap.action === 'customize') {
 		unhide();
 		return () => undefined;

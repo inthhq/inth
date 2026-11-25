@@ -431,16 +431,12 @@ const changedSince = function changedSince(
 	);
 };
 
-const STALE_NOTE = 'A choice changed since you opened this. Review and save again.';
+const STALE_NOTE =
+	'A choice changed since you opened this. Review and save again.';
 
-let loadingFormatter: Promise<SurfaceWordingFormatter> | null = null;
-const loadFormatter = (): Promise<SurfaceWordingFormatter> => {
-	loadingFormatter ??= import('@inth/policy-packs/wording').then(
-		({ formatMessage }) =>
-			(template: string, variables: Readonly<Record<string, unknown>>) =>
-				formatMessage(template, variables as never)
-	);
-	return loadingFormatter;
+const loadFormatter = async (): Promise<SurfaceWordingFormatter> => {
+	const { formatMessage } = await import('@inth/policy-packs/wording');
+	return (template, variables) => formatMessage(template, variables as never);
 };
 
 // oxlint-disable-next-line max-lines-per-function, max-statements -- One closure over the session, its draft and listeners.
@@ -527,10 +523,11 @@ export const createSurfaceController = function createSurfaceController(
 	/** The container on screen now: CSS picks a responsive one by the same media query. */
 	const onScreen = function onScreen(view: SurfaceView): SurfaceContainer {
 		const narrow = adapter.narrow?.();
-		return resolveSurfaceContainer(
-			view.envelope,
-			narrow === undefined ? width : narrow ? 0 : FIRST_PAINT_WIDTH
-		);
+		let at = width;
+		if (narrow !== undefined) {
+			at = narrow ? 0 : FIRST_PAINT_WIDTH;
+		}
+		return resolveSurfaceContainer(view.envelope, at);
 	};
 
 	const carriersOf = function carriersOf(
@@ -540,13 +537,15 @@ export const createSurfaceController = function createSurfaceController(
 	): Partial<Record<CarrierId, SurfaceCarrier>> {
 		const targets = carrierTargets(env, session.view?.policy.notices ?? []);
 		const links = surfaceLinks(env);
-		const unsent = (label: SurfaceLabel | null) => !label || label.code === true;
+		const unsent = (label: SurfaceLabel | null) =>
+			!label || label.code === true;
 		const copy: Partial<Record<CarrierId, string | undefined>> = {
 			firstLayer: unsent(text.slot(NOTICE_SLOTS.firstLayerBody))
 				? NOTICE_SLOTS.firstLayerBody
 				: undefined,
 			noticeAtCollection:
-				links.noticeAtCollection && unsent(text.labelOf(links.noticeAtCollection))
+				links.noticeAtCollection &&
+				unsent(text.labelOf(links.noticeAtCollection))
 					? NOTICE_SLOTS.noticeAtCollection
 					: undefined,
 			settingsLink:
@@ -567,7 +566,9 @@ export const createSurfaceController = function createSurfaceController(
 				: undefined;
 			const missing =
 				copy[id] ??
-				(objection && unsent(text.labelOf(objection)) ? objection.id : undefined);
+				(objection && unsent(text.labelOf(objection))
+					? objection.id
+					: undefined);
 			out[id] = { missing: missing ? [missing] : [], targets: list };
 		}
 		return out;
@@ -703,6 +704,7 @@ export const createSurfaceController = function createSurfaceController(
 		const shownBanner: SurfaceBanner | null = shown
 			? {
 					...shown,
+					// oxlint-disable-next-line no-use-before-define -- `compute` runs only once a state is read, after every action exists.
 					actions: makeActions('first', () => shown.view, 'banner'),
 					objections: shown.objections.map(
 						(c) =>
@@ -714,6 +716,7 @@ export const createSurfaceController = function createSurfaceController(
 				}
 			: null;
 		return {
+			// oxlint-disable-next-line no-use-before-define -- As above.
 			actions: makeActions('settings', () => view, 'dialog'),
 			banner: shownBanner,
 			blocking: env?.blocking === true,
@@ -743,6 +746,7 @@ export const createSurfaceController = function createSurfaceController(
 				legal.privacyPolicy ??
 				'#',
 			persistent: {
+				// oxlint-disable-next-line no-use-before-define -- As above.
 				actions: makeActions('first', () => view, 'widget'),
 				label:
 					text.slot('links.label')?.text ?? ENGLISH_SURFACE_TEXT.privacyLinks,
@@ -779,8 +783,7 @@ export const createSurfaceController = function createSurfaceController(
 		};
 	};
 
-	const liftsKey = () =>
-		session.pendingLifts.map((p) => p.requestId).join(' ');
+	const liftsKey = () => session.pendingLifts.map((p) => p.requestId).join(' ');
 
 	// The same envelope, view and local state give the same state object,
 	// subscribed or not, so a framework can compare snapshots by identity.
@@ -903,10 +906,11 @@ export const createSurfaceController = function createSurfaceController(
 		if (!shownIn) {
 			return {};
 		}
-		return {
-			container: onScreen(shownIn),
-			...(shownIn.capture ? { view: shownIn.capture } : {}),
-		};
+		const out: SurfacePressOptions = { container: onScreen(shownIn) };
+		if (shownIn.capture) {
+			out.view = shownIn.capture;
+		}
+		return out;
 	};
 
 	const settled = async function settled<T extends SurfacePressResult>(
@@ -1034,14 +1038,15 @@ export const createSurfaceController = function createSurfaceController(
 			const shown = shownIn?.envelope.controls.find(
 				(c) => c.kind === 'acknowledge'
 			);
-			void after(
-				session.acknowledge({
-					source,
-					...stamp(shownIn),
-					...at,
-					...(shown?.notice ? { notice: shown.notice.id } : {}),
-				})
-			);
+			const acknowledged: Parameters<ControllerSession['acknowledge']>[0] = {
+				source,
+				...stamp(shownIn),
+				...at,
+			};
+			if (shown?.notice) {
+				acknowledged.notice = shown.notice.id;
+			}
+			void after(session.acknowledge(acknowledged));
 		} else if (id !== undefined && layer === 'settings') {
 			void settle(press(id, { source, ...at }, view), host);
 		} else if (id !== undefined) {
@@ -1074,8 +1079,7 @@ export const createSurfaceController = function createSurfaceController(
 		source: SurfaceSource
 	): void {
 		const step = session.pendingLifts.find(
-			(p) =>
-				p.control === control && (right === undefined || p.right === right)
+			(p) => p.control === control && (right === undefined || p.right === right)
 		);
 		if (step) {
 			// Step 1 is still open in core: only its confirmation completes the lift.
@@ -1145,9 +1149,7 @@ export const createSurfaceController = function createSurfaceController(
 			as: (next) => makeActions(layer, shownView, next),
 			close: live(() => end('close', shownView(), source)),
 			continue: live(() => end('continue', shownView(), source)),
-			lift: live((control, right) =>
-				lift(control, right, shownView(), source)
-			),
+			lift: live((control, right) => lift(control, right, shownView(), source)),
 			press: (control, pressOptions = {}) =>
 				disposed
 					? Promise.resolve({ ok: false, reason: 'disposed' })
@@ -1271,20 +1273,21 @@ export const createSurfaceController = function createSurfaceController(
 				return;
 			}
 			formatterAsked = true;
-			void (options.loadFormatter ?? loadFormatter)().then(
-				(format) => {
+			const load = async () => {
+				try {
+					const format = await (options.loadFormatter ?? loadFormatter)();
 					if (!disposed) {
 						session.setWordingFormatter?.(format);
 					}
-				},
-				(failure: unknown) => {
+				} catch (failure) {
 					formatterAsked = false;
 					console.error(
 						'@inth/sdk: the wording formatter failed to load; wording keeps plain substitution.',
 						failure
 					);
 				}
-			);
+			};
+			void load();
 		}),
 		subscribe(listener) {
 			if (disposed) {

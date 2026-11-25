@@ -13,11 +13,11 @@ import {
 } from 'react';
 
 import { ProviderServicesContext } from '~/context';
-import { useSessionSurface } from '~/context/session-surface-context';
 import {
 	toSaveUISource,
 	useConsentTracking,
 } from '~/context/consent-tracking-context';
+import { useSessionSurface } from '~/context/session-surface-context';
 import { useCommittedRef } from '~/hooks/use-committed-ref';
 import { useIsHydrated } from '~/hooks/use-is-hydrated';
 import { useKernel } from '~/kernel-selector';

@@ -310,11 +310,12 @@ export const mountSessionUI = function mountSessionUI(
 			const testId = active?.getAttribute('data-testid');
 			const control = active?.getAttribute(CONTROL_ATTRIBUTE);
 			const quoted = (value: string) => value.replaceAll(/["\\]/gu, '\\$&');
-			opener = testId
-				? `[data-testid="${quoted(testId)}"]`
-				: control
-					? `[${CONTROL_ATTRIBUTE}="${quoted(control)}"]`
-					: null;
+			opener = null;
+			if (testId) {
+				opener = `[data-testid="${quoted(testId)}"]`;
+			} else if (control) {
+				opener = `[${CONTROL_ATTRIBUTE}="${quoted(control)}"]`;
+			}
 			settingsOpen = true;
 			controller.settingsOpened();
 			repaint.paint();
@@ -474,25 +475,26 @@ export const mountSessionUI = function mountSessionUI(
 				)
 			);
 		}
-		return out.length === 0
-			? []
-			: [
-					h(
-						'nav',
-						{
-							'aria-label': persistent.label,
-							class: noStyle
-								? ''
-								: cx(SESSION_CLASSES.persistentLinks, bannerStyles.rights),
-							[BANNER_OPEN_ATTRIBUTE]:
-								state.banner !== null && options.banner !== false,
-							'data-testid': 'consent-persistent-links',
-							dir: text.dir,
-							lang: text.language,
-						},
-						...out
-					),
-				];
+		if (out.length === 0) {
+			return [];
+		}
+		const nav = h(
+			'nav',
+			{
+				'aria-label': persistent.label,
+				class: noStyle
+					? ''
+					: cx(SESSION_CLASSES.persistentLinks, bannerStyles.rights),
+				'data-testid': 'consent-persistent-links',
+				dir: text.dir,
+				lang: text.language,
+			},
+			...out
+		);
+		if (state.banner !== null && options.banner !== false) {
+			nav.setAttribute(BANNER_OPEN_ATTRIBUTE, '');
+		}
+		return [nav];
 	};
 
 	const footer = function footer(
@@ -903,10 +905,7 @@ export const mountSessionUI = function mountSessionUI(
 							...state.rowViews.map((row) => renderRow(state, row))
 						),
 						footer(state, 'settings', 'consent-widget-footer'),
-						linksBox('consent-dialog-links', [
-							...rights,
-							confirmPanel(state),
-						])
+						linksBox('consent-dialog-links', [...rights, confirmPanel(state)])
 					)
 				)
 			)
@@ -958,9 +957,7 @@ export const mountSessionUI = function mountSessionUI(
 			const [control, carrier] = key.split('|');
 			const stops = [
 				control ? controller.bind(control, element) : undefined,
-				carrier
-					? controller.observe(carrier as CarrierId, element)
-					: undefined,
+				carrier ? controller.observe(carrier as CarrierId, element) : undefined,
 			];
 			bindings.set(element, {
 				key,
@@ -997,7 +994,7 @@ export const mountSessionUI = function mountSessionUI(
 		const focusable = [
 			...(dialog?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []),
 		];
-		const first = focusable[0];
+		const [first] = focusable;
 		const last = focusable.at(-1);
 		const active = activeElement();
 		if (!(first && last)) {

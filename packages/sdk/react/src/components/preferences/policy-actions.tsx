@@ -7,7 +7,6 @@ import type { HeadlessConsentDialogAction } from '~/component-hooks/use-headless
 import { useSessionSurface } from '~/context/session-surface-context';
 import { useConsentDraft } from '~/draft';
 
-import { ConsentBannerRights } from '../prompt/components';
 import { PolicyActionsRenderer } from '../shared/policy-actions';
 import type { PolicyActionRenderProps } from '../shared/policy-actions';
 import {
@@ -100,7 +99,7 @@ export const ConsentWidgetPolicyActions = ({
 				Footer={ConsentWidgetFooter}
 				FooterSubGroup={ConsentWidgetFooterSubGroup}
 				classNames={{}}
-				leading={session ? <ConsentBannerRights /> : undefined}
+				leading={session ? <session.parts.Links layer="settings" /> : undefined}
 				renderAction={renderAction}
 				renderDefaultAction={renderDefaultAction}
 			/>

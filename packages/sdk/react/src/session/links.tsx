@@ -243,12 +243,7 @@ const SessionLinks = createForwardRef<
 	const close = shown?.close;
 	const stale =
 		layer === 'settings' && session.staleNote ? (
-			<p
-				data-testid="consent-dialog-stale"
-				role="status"
-			>
-				{session.staleNote}
-			</p>
+			<output data-testid="consent-dialog-stale">{session.staleNote}</output>
 		) : null;
 	if (rights.length + objections.length === 0 && !(close || session.confirm)) {
 		return stale;
@@ -257,44 +252,44 @@ const SessionLinks = createForwardRef<
 		<>
 			{stale}
 			<Box
-			ref={ref}
-			baseClassName={styles.rights}
-			data-testid={`consent-${layer === 'first' ? 'banner' : 'dialog'}-links`}
-			slotKey="banner.rights"
-			{...props}
-		>
-			{rights.map(({ control: c, right, exercised }) => (
-				<span key={`${c.id}:${right ?? ''}`}>
-					<SessionRightLink
-						control={c.id}
-						controlRight={right}
+				ref={ref}
+				baseClassName={styles.rights}
+				data-testid={`consent-${layer === 'first' ? 'banner' : 'dialog'}-links`}
+				slotKey="banner.rights"
+				{...props}
+			>
+				{rights.map(({ control: c, right, exercised }) => (
+					<span key={`${c.id}:${right ?? ''}`}>
+						<SessionRightLink
+							control={c.id}
+							controlRight={right}
+						/>
+						{exercised ? (
+							<output data-testid={`consent-control-status-${c.id}`}>
+								{' '}
+								{session.exercisedText}
+							</output>
+						) : null}
+						{exercised && layer === 'settings' ? (
+							<button
+								type="button"
+								data-testid={`consent-control-lift-${right ?? c.id}`}
+								onClick={() => session.actions.lift(c.id, right)}
+							>
+								{session.liftText}
+							</button>
+						) : null}
+					</span>
+				))}
+				{objections.map((c) => (
+					<SessionObjection
+						key={c.id}
+						session={session}
+						control={c}
 					/>
-					{exercised ? (
-						<output data-testid={`consent-control-status-${c.id}`}>
-							{' '}
-							{session.exercisedText}
-						</output>
-					) : null}
-					{exercised && layer === 'settings' ? (
-						<button
-							type="button"
-							data-testid={`consent-control-lift-${right ?? c.id}`}
-							onClick={() => session.actions.lift(c.id, right)}
-						>
-							{session.liftText}
-						</button>
-					) : null}
-				</span>
-			))}
-			{objections.map((c) => (
-				<SessionObjection
-					key={c.id}
-					session={session}
-					control={c}
-				/>
-			))}
-			{close ? <SessionRightLink control={close.id} /> : null}
-			{layer === 'settings' ? <LiftConfirmation session={session} /> : null}
+				))}
+				{close ? <SessionRightLink control={close.id} /> : null}
+				{layer === 'settings' ? <LiftConfirmation session={session} /> : null}
 			</Box>
 		</>
 	);
