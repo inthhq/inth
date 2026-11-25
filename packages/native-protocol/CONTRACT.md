@@ -2723,7 +2723,8 @@ clear with nothing stored resolves.
 Native rejects a payload it cannot read with `INTH_SESSION_GATE_STATE_REJECTED`,
 and a write that did not reach storage with `INTH_SESSION_GATE_STATE_NOT_STORED`;
 either way it drops the stored state, so its gates read closed rather than
-answer from an older state. Swift keeps the state in the store the `Info.plist`
+answer from an older state. A clear that could not remove the stored state
+rejects with `INTH_SESSION_GATE_STATE_NOT_CLEARED`. Swift keeps the state in the store the `Info.plist`
 configuration names, under `com.inth.v2.session-gate-state`
 (`InthPolicyGateStore.shared`); Android in an encrypted file in no-backup
 storage (`InthPolicyGateStore.create(context)`). The payload is

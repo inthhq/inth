@@ -102,6 +102,13 @@ public struct InthBridgeError: Error, Equatable, Sendable {
         code: "INTH_SESSION_GATE_STATE_NOT_STORED",
         message: "The session gate state could not be stored, so the pre-JS gate reads closed until the next write."
     )
+
+    /// The stored session gate state could not be removed, so the pre-JS gate may still
+    /// read it.
+    public static let sessionGateStateNotCleared = InthBridgeError(
+        code: "INTH_SESSION_GATE_STATE_NOT_CLEARED",
+        message: "The stored session gate state could not be removed, so the pre-JS gate may still read contract 2."
+    )
 }
 
 /// Everything the TurboModule does, with no React Native in it.
@@ -369,6 +376,14 @@ public struct InthModuleHandler {
             return .failure(.sessionGateStateNotStored)
         }
         return .success(())
+    }
+
+    /// Remove the contract-2 session's gate state, so the pre-JS gate reads contract 1.
+    ///
+    /// Succeeds when nothing is stored, including when there is no store to hold one.
+    public func clearSessionGateState() -> Result<Void, InthBridgeError> {
+        guard let store = gateStore() else { return .success(()) }
+        return store.clear() ? .success(()) : .failure(.sessionGateStateNotCleared)
     }
 
     /// Start the core if it is not running.

@@ -95,6 +95,8 @@ public abstract class NativeInthSpec extends ReactContextBaseJavaModule implemen
 	public abstract void configureAutoPresent(String settings, Promise promise);
 	@ReactMethod
 	public abstract void setSessionGateState(String state, Promise promise);
+	@ReactMethod
+	public abstract void clearSessionGateState(Promise promise);
 
 
 	@ReactMethod

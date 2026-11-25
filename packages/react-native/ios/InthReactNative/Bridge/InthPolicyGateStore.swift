@@ -20,10 +20,10 @@ public struct InthPolicyGateSnapshot: Sendable {
     public let delivered: InthGateDeliveries
     public let scope: String
     public let semantics: [String]
+    /// What closes gates the input would open: `gateInput.hold` in core.
+    public let hold: InthGateHold?
     /// The operation keys the payload lists in `gates`. Any other key reads closed.
     public let operations: Set<String>
-    /// The keys the session held closed with `policy-pending`.
-    public let held: Set<String>
 
     /// The gate at `at`, or `nil` before any policy.
     public func gate(at: String) -> InthPolicyGate? {
@@ -32,31 +32,60 @@ public struct InthPolicyGateSnapshot: Sendable {
         }
     }
 
+    /// Whether `hold` closes `key`: every gate for `age`; for `failed`, the gate of an
+    /// operation with any constraint whose requirement is not `exempt`.
+    public func holds(_ key: String) -> Bool {
+        switch hold {
+        case .age: return true
+        case .failed: return policy?.constraintsByOperation[key]?.contains { $0.requirement != "exempt" } ?? false
+        case nil: return false
+        }
+    }
+
     /// The session's result for `key` at `at`: the gate's, closed with `policy-pending`
-    /// added when the session held it. `nil` before any policy or for an unlisted key.
+    /// added when `hold` closes it. `nil` before any policy or for an unlisted key.
     public func result(_ key: String, at: String) throws -> InthGateResult? {
         guard operations.contains(key), let gate = gate(at: at) else { return nil }
         let result = try gate.gate(key)
-        guard held.contains(key) else { return result }
+        guard holds(key) else { return result }
         return InthGateResult(open: false, reasons: result.reasons + [.policyPending], nextChangeAt: result.nextChangeAt)
+    }
+
+    /// The session's result for every operation of the policy at `at`, as JavaScript
+    /// computes `gates`. Empty before any policy.
+    public func results(at: String) throws -> [String: InthGateResult] {
+        guard let policy, let gate = gate(at: at) else { return [:] }
+        var results: [String: InthGateResult] = [:]
+        for operation in policy.operations {
+            let result = try gate.gate(operation.key)
+            results[operation.key] = holds(operation.key)
+                ? InthGateResult(open: false, reasons: result.reasons + [.policyPending], nextChangeAt: result.nextChangeAt)
+                : result
+        }
+        return results
     }
 
     /// Whether `key` is open at the server-clock instant `at`.
     ///
     /// Closed before any policy, for a key the payload does not list, when the inputs
-    /// cannot be evaluated, while the session holds it, and, unless every constraint on
-    /// the operation is exempt, while `status` is not `ready`.
+    /// cannot be evaluated, and while `hold` closes it. `status` alone closes nothing.
     public func isOpen(_ key: String, at: String) -> Bool {
-        guard let policy, (try? result(key, at: at))??.open == true else { return false }
-        if status == "ready" { return true }
-        let constraints = policy.constraintsByOperation[key] ?? []
-        return !constraints.isEmpty && constraints.allSatisfy { $0.requirement == "exempt" }
+        (try? result(key, at: at))??.open == true
     }
 
     /// Whether `key` is open now, on the device clock moved by `clockOffsetMs`.
     public func isOpen(_ key: String, now: Date = Date()) -> Bool {
         isOpen(key, at: InthGateCalendar.instant(now.addingTimeInterval(clockOffsetMs / 1000)))
     }
+}
+
+/// `NativeSessionGateState.hold`.
+public enum InthGateHold: String, Sendable, Decodable {
+    /// An age change is being read: every gate is closed.
+    case age
+    /// `/init` failed: every gate of an operation with a constraint that is not `exempt`
+    /// is closed.
+    case failed
 }
 
 /// Keeps the contract-2 session's last gate state in the kernel's protected store, so a
@@ -88,7 +117,6 @@ public struct InthPolicyGateStore: Sendable {
 
         struct Gate: Decodable {
             let open: Bool
-            let reasons: [String]
         }
 
         let v: Int
@@ -103,10 +131,23 @@ public struct InthPolicyGateStore: Sendable {
         let delivered: InthGateDeliveries
         let scope: String
         let semantics: [String]
+        let hold: Hold
         let gates: [String: Gate]
     }
 
+    /// `hold` is required and may be null; the synthesized decoder would read a missing
+    /// key as null.
+    private struct Hold: Decodable {
+        let value: InthGateHold?
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            value = container.decodeNil() ? nil : try container.decode(InthGateHold.self)
+        }
+    }
+
     private let store: any ConsentStore
+    private let lock = NSLock()
 
     public init(store: any ConsentStore) {
         self.store = store
@@ -125,26 +166,33 @@ public struct InthPolicyGateStore: Sendable {
             status: payload.status, clockOffsetMs: payload.clockOffsetMs, writtenAt: payload.writtenAt,
             subjectId: payload.subjectId, policy: payload.policy, state: payload.state,
             delivered: payload.delivered, scope: payload.scope, semantics: payload.semantics,
-            operations: Set(payload.gates.keys),
-            held: Set(payload.gates.filter { $0.value.reasons.contains("policy-pending") }.keys))
+            hold: payload.hold.value, operations: Set(payload.gates.keys))
     }
 
     /// Replaces the stored state with `data`, the JSON `setSessionGateState` received.
+    /// Writes and clears apply one at a time, in the order they are called.
     ///
     /// - Returns: `false` when `data` does not parse, after removing the stored state so
     ///   every gate reads closed, or when the write did not reach storage.
     @discardableResult
     public func save(_ data: Data) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
         guard Self.parse(data) != nil else {
-            clear()
+            store.set(nil, for: Key.sessionGateState)
             return false
         }
         return store.set(data, for: Key.sessionGateState)
     }
 
+    /// Removes the stored state, so the pre-JS gate reads contract-1 state again.
+    ///
+    /// - Returns: `true` once nothing is stored, including when nothing was.
     @discardableResult
     public func clear() -> Bool {
-        store.set(nil, for: Key.sessionGateState)
+        lock.lock()
+        defer { lock.unlock() }
+        return store.set(nil, for: Key.sessionGateState)
     }
 
     /// The stored snapshot, or `nil` when nothing readable is stored.

@@ -348,6 +348,8 @@ export interface FakeNativeInth {
 	readonly autoPresentSettings: NativeAutoPresentSettings[];
 	/** The JSON `setSessionGateState()` was handed, in order. */
 	readonly sessionGateStates: string[];
+	/** How many times `clearSessionGateState()` was called. */
+	readonly sessionGateClears: () => number;
 	/** The session on screen, or `null`. */
 	readonly session: () => FakePresenterSession | null;
 	/**
@@ -394,6 +396,7 @@ export const createFakeNativeInth = function createFakeNativeInth(
 	const commits: CommitIntent[] = [];
 	const autoPresentSettings: NativeAutoPresentSettings[] = [];
 	const sessionGateStates: string[] = [];
+	let sessionGateClears = 0;
 	const tracking: FakeNativeInth['tracking'] = {
 		fallback: { status: trackingStatus },
 		payloads: [],
@@ -754,6 +757,10 @@ export const createFakeNativeInth = function createFakeNativeInth(
 
 	const nativeModule: NativeInthTurboModule = {
 		addListener: () => undefined,
+		clearSessionGateState: () => {
+			sessionGateClears += 1;
+			return Promise.resolve();
+		},
 		closeConsentPresenter: (sessionId: string) => {
 			if (session?.sessionId === sessionId) {
 				closeSession('dismissed');
@@ -956,6 +963,7 @@ export const createFakeNativeInth = function createFakeNativeInth(
 			autoPresentIfOwed();
 		},
 		session: () => session,
+		sessionGateClears: () => sessionGateClears,
 		sessionGateStates,
 		setBootstrap: (payload: unknown) => {
 			bootstrap = payload;

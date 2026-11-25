@@ -310,6 +310,18 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		promise.resolve(null)
 	}
 
+	/**
+	 * Remove the contract-2 session's gate state, so the pre-JS gate reads contract 1.
+	 * Resolves once nothing is stored, including when nothing was.
+	 */
+	override fun clearSessionGateState(promise: Promise) {
+		if (!gateStore.clear()) {
+			promise.reject(REJECT_SESSION_GATE_STATE_NOT_CLEARED, "The stored session gate state could not be removed, so the pre-JS gate may still read contract 2.")
+			return
+		}
+		promise.resolve(null)
+	}
+
 	private val gateStore by lazy { InthPolicyGateStore.create(context) }
 
 	override fun addListener(eventName: String) {
@@ -409,5 +421,6 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		const val REJECT_SETTINGS = "INTH_INVALID_SETTINGS"
 		const val REJECT_SESSION_GATE_STATE = "INTH_SESSION_GATE_STATE_REJECTED"
 		const val REJECT_SESSION_GATE_STATE_NOT_STORED = "INTH_SESSION_GATE_STATE_NOT_STORED"
+		const val REJECT_SESSION_GATE_STATE_NOT_CLEARED = "INTH_SESSION_GATE_STATE_NOT_CLEARED"
 	}
 }

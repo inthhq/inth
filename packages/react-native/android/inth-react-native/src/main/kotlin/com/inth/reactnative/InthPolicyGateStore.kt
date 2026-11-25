@@ -36,57 +36,85 @@ class InthPolicyGateSnapshot(
 	val delivered: InthGateDeliveries,
 	val scope: String,
 	val semantics: List<String>,
+	/** What closes gates the input would open: `gateInput.hold` in core. */
+	val hold: InthGateHold?,
 	/** The operation keys the payload lists in `gates`. Any other key reads closed. */
 	val operations: Set<String>,
-	/** The keys the session held closed with `policy-pending`. */
-	val held: Set<String>,
 ) {
 	/** The gate at [at], or null before any policy. */
 	fun gate(at: String): InthPolicyGate? = policy?.let { InthPolicyGate(it, state, delivered, at, scope, semantics) }
 
 	/**
+	 * Whether [hold] closes [key]: every gate for `age`; for `failed`, the gate of an
+	 * operation with any constraint whose requirement is not `exempt`.
+	 */
+	fun holds(key: String): Boolean =
+		when (hold) {
+			InthGateHold.Age -> true
+			InthGateHold.Failed -> policy?.constraintsByOperation?.get(key).orEmpty().any { it.requirement != "exempt" }
+			null -> false
+		}
+
+	/**
 	 * The session's result for [key] at [at]: the gate's, closed with `policy-pending` added
-	 * when the session held it. Null before any policy or for an unlisted key.
+	 * when [hold] closes it. Null before any policy or for an unlisted key.
 	 */
 	fun result(
 		key: String,
 		at: String,
 	): InthGateResult? {
 		if (key !in operations) return null
-		val result = gate(at)?.gate(key) ?: return null
-		if (key !in held) return result
-		return result.copy(open = false, reasons = result.reasons + InthGateReason.PolicyPending)
+		return gate(at)?.let { held(key, it.gate(key)) }
 	}
+
+	/**
+	 * The session's result for every operation of the policy at [at], as JavaScript
+	 * computes `gates`. Empty before any policy.
+	 */
+	fun results(at: String): Map<String, InthGateResult> {
+		val policy = policy ?: return emptyMap()
+		val gate = gate(at) ?: return emptyMap()
+		return policy.operations.associate { it.key to held(it.key, gate.gate(it.key)) }
+	}
+
+	private fun held(
+		key: String,
+		result: InthGateResult,
+	): InthGateResult =
+		if (holds(key)) result.copy(open = false, reasons = result.reasons + InthGateReason.PolicyPending) else result
 
 	/**
 	 * Whether [key] is open at the server-clock instant [at].
 	 *
 	 * Closed before any policy, for a key the payload does not list, when the inputs
-	 * cannot be evaluated, while the session holds it, and, unless every constraint on
-	 * the operation is exempt, while [status] is not `ready`.
+	 * cannot be evaluated, and while [hold] closes it. [status] alone closes nothing.
 	 */
 	fun isOpen(
 		key: String,
 		at: String,
-	): Boolean {
-		val policy = policy ?: return false
-		val open =
-			try {
-				result(key, at)?.open == true
-			} catch (_: IllegalArgumentException) {
-				false
-			}
-		if (!open) return false
-		if (status == "ready") return true
-		val constraints = policy.constraintsByOperation[key].orEmpty()
-		return constraints.isNotEmpty() && constraints.all { it.requirement == "exempt" }
-	}
+	): Boolean =
+		try {
+			result(key, at)?.open == true
+		} catch (_: IllegalArgumentException) {
+			false
+		}
 
 	/** Whether [key] is open now, on the device clock moved by [clockOffsetMs]. */
 	fun isOpen(
 		key: String,
 		nowMillis: Long = System.currentTimeMillis(),
 	): Boolean = isOpen(key, InthGateCalendar.instant(nowMillis + clockOffsetMs.roundToLong()))
+}
+
+/** `NativeSessionGateState.hold`. */
+enum class InthGateHold(
+	val wire: String,
+) {
+	/** An age change is being read: every gate is closed. */
+	Age("age"),
+
+	/** `/init` failed: every gate of an operation with a constraint that is not `exempt` is closed. */
+	Failed("failed"),
 }
 
 /**
@@ -105,18 +133,26 @@ class InthPolicyGateStore(
 ) {
 	/**
 	 * Replaces the stored state with [state], the JSON `setSessionGateState` received.
+	 * Writes and clears apply one at a time, in the order they are called.
 	 *
 	 * @return false when [state] does not parse, after removing the stored state so every
 	 *   gate reads closed, or when the write did not reach storage.
 	 */
+	@Synchronized
 	fun save(state: String): Boolean {
 		if (parse(state) == null) {
-			clear()
+			store.writeDurably(KEY_SESSION_GATE_STATE, null)
 			return false
 		}
 		return store.writeDurably(KEY_SESSION_GATE_STATE, state)
 	}
 
+	/**
+	 * Removes the stored state, so the pre-JS gate reads contract-1 state again.
+	 *
+	 * @return true once nothing is stored, including when nothing was.
+	 */
+	@Synchronized
 	fun clear(): Boolean = store.writeDurably(KEY_SESSION_GATE_STATE, null)
 
 	/** The stored snapshot, or null when nothing readable is stored. */
@@ -158,6 +194,12 @@ class InthPolicyGateStore(
 			val written = (record["context"] as? JsonObject)?.get("policy").text()
 			if (policy != null && written != null && written != policy.hash) return null
 			val gates = payload["gates"] as? JsonObject ?: return null
+			if ("hold" !in payload) return null
+			val hold =
+				when (val raw = payload["hold"]) {
+					JsonNull -> null
+					else -> InthGateHold.entries.firstOrNull { it.wire == raw.text() } ?: return null
+				}
 			return InthPolicyGateSnapshot(
 				status = payload["status"].text() ?: return null,
 				clockOffsetMs = (payload["clockOffsetMs"] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull ?: return null,
@@ -168,12 +210,8 @@ class InthPolicyGateStore(
 				delivered = InthGateDeliveries.fromJson(payload["delivered"] as? JsonObject ?: return null),
 				scope = payload["scope"].text() ?: return null,
 				semantics = (payload["semantics"] as? JsonArray)?.map { it.text() ?: return null } ?: return null,
+				hold = hold,
 				operations = gates.keys,
-				held =
-					gates
-						.filterValues { gate ->
-							((gate as? JsonObject)?.get("reasons") as? JsonArray).orEmpty().any { it.text() == "policy-pending" }
-						}.keys,
 			)
 		}
 

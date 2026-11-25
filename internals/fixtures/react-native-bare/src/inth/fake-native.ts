@@ -402,6 +402,9 @@ class FakeCore {
 				// The emitter is in JavaScript here, so there is nothing to enable
 				// natively. The real module uses this to start and stop emitting.
 			},
+			clearSessionGateState: async () => {
+				await settle();
+			},
 			closeConsentPresenter: () => Promise.resolve(),
 			commit: (intent) => this.commit(intent),
 			// The fixtures draw their own JavaScript banner with autoPresent={false};

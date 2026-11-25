@@ -147,6 +147,14 @@ export interface Spec extends TurboModule {
 	 * predates it has no such method.
 	 */
 	setSessionGateState: (state: string) => Promise<void>;
+	/**
+	 * Remove the stored contract-2 gate state, so the pre-JS gate reads
+	 * contract-1 state again. Resolves once the removal is durable, and when
+	 * nothing is stored. Rejects with `INTH_SESSION_GATE_STATE_NOT_CLEARED`
+	 * when it could not remove it. A binary that predates it has no such
+	 * method.
+	 */
+	clearSessionGateState: () => Promise<void>;
 	/** Register interest in an event; required by the event-emitter spec. */
 	addListener: (eventName: string) => void;
 	/** Report the number of live listeners; required by the emitter spec. */

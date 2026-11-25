@@ -318,6 +318,19 @@ public final class InthReactNativeModule: RCTEventEmitter {
         }
     }
 
+    @objc(clearSessionGateState:reject:)
+    public func clearSessionGateState(
+        resolve: @escaping RCTPromiseResolveBlock,
+        reject: @escaping RCTPromiseRejectBlock
+    ) {
+        switch handler.clearSessionGateState() {
+        case .success:
+            resolve(nil)
+        case let .failure(error):
+            reject(error.code, error.message, nil)
+        }
+    }
+
     @objc(closeConsentPresenter:resolve:reject:)
     public func closeConsentPresenter(_ sessionId: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         DispatchQueue.main.async { [weak self] in
