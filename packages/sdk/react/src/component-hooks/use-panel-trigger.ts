@@ -4,6 +4,8 @@ import type { ConsentDialogTriggerVisibility } from '@inth/sdk/schema/config';
 import { isTriggerVisible } from '@inth/sdk/ui/utils/trigger-utils';
 import { useCallback } from 'react';
 
+import { useSessionSurface } from '~/context/session-surface-context';
+
 import {
 	useActiveUI,
 	useHasConsentPreferences,
@@ -39,6 +41,8 @@ export const useConsentDialogTrigger = function useConsentDialogTrigger(
 	const activeUI = useActiveUI();
 	const promptRequirement = usePromptRequirement();
 	const hasConsentUI = useHasConsentPreferences();
+	// A contract-2 kernel resolves no contract-1 rule: its session decides.
+	const session = useSessionSurface();
 	const openDialog = useCallback(() => {
 		onClick?.();
 		setActiveUI('dialog');
@@ -46,8 +50,10 @@ export const useConsentDialogTrigger = function useConsentDialogTrigger(
 	return {
 		isVisible: isTriggerVisible({
 			dialogOpen: activeUI === 'dialog',
-			hasConsentPreferences: hasConsentUI,
-			promptOwed: promptRequirement.kind !== 'none',
+			hasConsentPreferences: session ? session.settings !== null : hasConsentUI,
+			promptOwed: session
+				? session.banner !== null
+				: promptRequirement.kind !== 'none',
 			showWhen,
 		}),
 		openDialog,
