@@ -8,9 +8,17 @@
  * made elsewhere in the app does not rerender it.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from 'react';
 import type { ReactNode } from 'react';
 import { Linking, Text, View } from 'react-native';
+import type { ViewStyle } from 'react-native';
 
 import {
 	useDismissNotice,
@@ -35,6 +43,10 @@ import type {
 } from '../protocol';
 import { useConsentClient } from '../provider/consent-client-context';
 import {
+	dismissedLayer,
+	subscribeDismissedLayer,
+} from '../session/dismissed-layer';
+import {
 	controlLabel,
 	lockedTextMissing,
 	lockedWording,
@@ -53,7 +65,7 @@ import {
 	CONSENT_BUTTON_ROW_ITEM,
 	ConsentButton,
 } from './internal/consent-button';
-import { ConsentCategoryRow } from './internal/consent-category-row';
+import { ConsentCloseButton } from './internal/consent-close-button';
 import {
 	isConsentCopyEqual,
 	selectConsentCopy,
@@ -67,6 +79,7 @@ import {
 	ConsentSurfaceTitle,
 	useConsentSurfaceFrame,
 } from './internal/consent-surface';
+import { panelClose, panelNoticeAction } from './internal/session-panel';
 import {
 	carriesNotice,
 	deliverLinks,
@@ -79,6 +92,16 @@ import type { ConsentPartStyles } from './theme/consent-theme-parts';
 import type { ConsentTheme } from './theme/create-consent-theme';
 import { useConsentStyles } from './theme/use-consent-styles';
 import type { ConsentStyles } from './theme/use-consent-styles';
+
+/** The title and the Close × beside it, the × in the top trailing corner. */
+const HEADER_ROW: ViewStyle = {
+	alignItems: 'flex-start',
+	flexDirection: 'row',
+	gap: 12,
+};
+
+/** The title takes the width the × leaves. */
+const HEADER_TITLE: ViewStyle = { flex: 1, minWidth: 0 };
 
 /** Props for {@link ConsentBanner}. */
 export interface ConsentBannerProps {
@@ -349,8 +372,9 @@ const pressLink = function pressLink(
 
 /**
  * Whether the person closed the first layer the envelope owes now. A
- * recorded Close puts it away until the policy or the layer changes; the
- * session still owes it on the next launch.
+ * recorded Close or Continue puts it away until the policy or the layer
+ * changes, whoever pressed it: the banner's own ×, or a host's own Close
+ * through `session.dismiss`. The session still owes it on the next launch.
  *
  * @param session - The active session, if any.
  * @param envelope - Its envelope, if any.
@@ -361,12 +385,24 @@ const useClosedLayer = function useClosedLayer(
 	envelope: Envelope | null
 ): readonly [boolean, () => void] {
 	const [closedFor, setClosedFor] = useState<string | null>(null);
+	const subscribe = useCallback(
+		(listener: () => void) =>
+			session === null
+				? () => undefined
+				: subscribeDismissedLayer(session, listener),
+		[session]
+	);
+	const read = useCallback(
+		() => (session === null ? undefined : dismissedLayer(session)),
+		[session]
+	);
+	const dismissed = useSyncExternalStore(subscribe, read, read);
 	const key =
 		session === null || envelope === null
 			? null
 			: `${session.policy?.hash ?? ''}|${envelope.firstLayer}`;
 	return [
-		key !== null && closedFor === key,
+		key !== null && (closedFor === key || dismissed === key),
 		() => {
 			setClosedFor(key);
 		},
@@ -535,17 +571,17 @@ const SessionLink = ({
 };
 
 /**
- * The contract-2 first layer: the envelope's first-layer controls in the
- * rows the banner already draws. A notice gets acknowledge and the settings
- * link; a choice gets reject (when the first layer must offer it) beside
- * accept, and the settings link below. The envelope's Close control never
- * shows here: the layer ends with its decision or acknowledgement, and a
- * host that wants Close calls `session.dismiss('close')`. First-layer
- * objection switches, right links, the
- * notice-at-collection link and the signal status follow; each objection
- * switch and notice-bearing link counts as delivered once it is half on
- * screen itself. A locked control the wording has no text for renders
- * nothing to press.
+ * The contract-2 first layer, on the parts the contract-1 banner draws. A
+ * choice gets reject (when the first layer must offer it) beside accept,
+ * and Customize below; a notice gets its own action (link style: its right
+ * link, else its settings link; it opens the options) beside OK. The
+ * envelope's Close is the × in the header, and only when the site's
+ * presentation offers it. First-layer objection switches and rights show
+ * with the options Customize opens, never on the first layer itself; the
+ * notice-at-collection link and the signal status follow the actions, each
+ * notice-bearing link counting as delivered once it is half on screen
+ * itself. A locked control the wording has no text for renders nothing to
+ * press.
  *
  * @param props - Action props.
  * @returns The banner's actions.
@@ -557,7 +593,7 @@ const ConsentBannerSessionActions = ({
 	session,
 	text,
 }: ConsentBannerSessionActionsProps): ReactNode => {
-	const { parts, theme } = useConsentSurfaceFrame();
+	const { parts } = useConsentSurfaceFrame();
 	const [busy, setBusy] = useState(false);
 	const [failure, setFailure] = useState<string | null>(null);
 	const pending = useRef(false);
@@ -571,13 +607,12 @@ const ConsentBannerSessionActions = ({
 	const first = envelope.controls.filter(
 		(control) => control.layer === 'first'
 	);
-	const objections = first.filter(
-		(control) => control.kind === 'objection-switch'
-	);
+	// Rights are the options' rights rows; the notice reaches them through its action.
 	const links = first.filter(
-		(control) => control.group === 'links' || control.kind === 'right-link'
+		(control) => control.group === 'links' && control.kind !== 'right-link'
 	);
 	const worded = lockedWording(session, text, first);
+	const action = panelNoticeAction(envelope, text);
 
 	const record = async (act: () => Promise<PressResult>): Promise<boolean> => {
 		if (pending.current) {
@@ -670,41 +705,21 @@ const ConsentBannerSessionActions = ({
 					{failure}
 				</Text>
 			)}
-			{objections.map((control) =>
-				lockedTextMissing(text, control) ? null : (
-					<VisibleView
-						key={control.id}
-						onVisible={
-							worded
-								? () => {
-										deliverSurface(session, [], [control]);
-									}
-								: null
-						}
-						testID={`inth.objection.${control.id}`}
-						visibleKey={envelope.notices.join(' ')}
-					>
-						<ConsentCategoryRow
-							onToggle={(value) => {
-								press(control, { value });
-							}}
-							parts={parts}
-							row={{
-								description: text?.note(control) ?? '',
-								disabled: control.disabled === true || busy,
-								key: control.id,
-								label: controlLabel(text, control),
-								value: control.value === true,
-							}}
-							theme={theme}
-						/>
-					</VisibleView>
-				)
-			)}
 			{envelope.firstLayer === 'notice' ? (
 				<View style={parts.row}>
+					{action === null || lockedTextMissing(text, action.control) ? null : (
+						<ConsentButton
+							disabled={busy}
+							icon={action.control.icon}
+							kind="link"
+							label={action.label}
+							onPress={customize}
+							parts={parts}
+							style={CONSENT_BUTTON_ROW_ITEM}
+							testID="inth.first-layer.notice-action"
+						/>
+					)}
 					{button(ofKind('acknowledge'), 'inth.first-layer.acknowledge')}
-					{button(settings, 'inth.first-layer.customize', customize)}
 				</View>
 			) : (
 				<>
@@ -741,6 +756,86 @@ const ConsentBannerSessionActions = ({
 				))}
 			</View>
 		</>
+	);
+};
+
+interface ConsentBannerHeaderProps {
+	/** Told once Close was recorded, so the banner steps aside. */
+	readonly closed: () => void;
+	/** The first layer on screen, or `null` (contract 1, or none owed). */
+	readonly envelope: Envelope | null;
+	readonly session: ConsentSession | null;
+	readonly text: SessionText | null;
+	readonly title: string;
+}
+
+/**
+ * The banner's title, with the site's Close beside it when the envelope
+ * offers it: an icon-only × in the top trailing corner (trailing mirrors in
+ * a right-to-left layout), named by the pack's `control.close`. Pressing it
+ * dismisses the prompt with `how: close`; what that records is the pack's
+ * `onClose`. It is never a link or an action.
+ *
+ * @param props - Header props.
+ * @returns The header.
+ */
+const ConsentBannerHeader = ({
+	closed,
+	envelope,
+	session,
+	text,
+	title,
+}: ConsentBannerHeaderProps): ReactNode => {
+	const { parts } = useConsentSurfaceFrame();
+	const closing = useRef(false);
+	const close =
+		session === null || envelope === null ? undefined : panelClose(envelope);
+	if (
+		session === null ||
+		close === undefined ||
+		lockedTextMissing(text, close)
+	) {
+		return (
+			<ConsentSurfaceHeader>
+				<ConsentSurfaceTitle>{title}</ConsentSurfaceTitle>
+			</ConsentSurfaceHeader>
+		);
+	}
+	const dismiss = async (): Promise<void> => {
+		if (closing.current) {
+			return;
+		}
+		closing.current = true;
+		try {
+			const result = await session.dismiss('close', { source: 'banner' });
+			// A layer the session already ended (a notice delivered meanwhile) closes too.
+			if (
+				result.ok ||
+				(result.reason === 'not-in-envelope' && session.firstLayer === 'none')
+			) {
+				closed();
+			}
+		} catch {
+			// Nothing was recorded; the person can press again.
+		}
+		closing.current = false;
+	};
+	return (
+		<ConsentSurfaceHeader>
+			<View style={HEADER_ROW}>
+				<View style={HEADER_TITLE}>
+					<ConsentSurfaceTitle>{title}</ConsentSurfaceTitle>
+				</View>
+				<ConsentCloseButton
+					label={controlLabel(text, close)}
+					onPress={() => {
+						void dismiss();
+					}}
+					parts={parts}
+					testID="inth.first-layer.close"
+				/>
+			</View>
+		</ConsentSurfaceHeader>
 	);
 };
 
@@ -922,9 +1017,16 @@ export const ConsentBanner = ({
 				presentation={presentation}
 				styles={surface}
 			>
-				<ConsentSurfaceHeader>
-					<ConsentSurfaceTitle>{title}</ConsentSurfaceTitle>
-				</ConsentSurfaceHeader>
+				<ConsentBannerHeader
+					closed={() => {
+						closeLayer();
+						release();
+					}}
+					envelope={owed ? envelope : null}
+					session={session}
+					text={text}
+					title={title}
+				/>
 				<ConsentSurfaceBody
 					onVisible={deliverFirstLayer}
 					testID="inth.first-layer.body"

@@ -51,6 +51,40 @@ export const SURFACE_SLOTS = [
 /** A named slot the stock surfaces render. */
 export type SurfaceSlot = (typeof SURFACE_SLOTS)[number];
 
+/**
+ * The Privacy Choices panel's slots (the same as `STOCK_PANEL_SLOTS`): the
+ * always-on row, the rights row's options and its confirmation, and the
+ * vendor table. Some take variables the panel fills (`{count}`,
+ * `{category}`, `{vendor}`), so they are read with `SessionText.panel`,
+ * never `ui`. The native screens receive none of them.
+ */
+export const SURFACE_PANEL_SLOTS = [
+	'necessary.title',
+	'necessary.description',
+	'status.always-on',
+	'right.option.protect',
+	'right.option.allow',
+	'confirm.lift.description',
+	'vendors.view',
+	'vendors.view-one',
+	'vendors.hide',
+	'vendors.hide-one',
+	'vendors.for',
+	'vendors.on-count',
+	'vendors.table',
+	'vendors.column.vendor',
+	'vendors.column.purpose',
+	'vendors.column.policy',
+	'vendors.column.switch',
+	'vendors.policy',
+	'vendors.close',
+	'vendors.sheet-intro',
+	'dialog.sheet-note',
+] as const;
+
+/** A slot only the Privacy Choices panel renders. */
+export type SurfacePanelSlot = (typeof SURFACE_PANEL_SLOTS)[number];
+
 /** The control fields the slot lookups read. */
 export interface SlotControl {
 	readonly id: string;

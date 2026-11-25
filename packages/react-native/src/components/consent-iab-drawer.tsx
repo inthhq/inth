@@ -42,6 +42,7 @@ import {
 	CONSENT_BUTTON_ROW_ITEM,
 	ConsentButton,
 } from './internal/consent-button';
+import { ConsentCloseButton } from './internal/consent-close-button';
 import { ConsentIabFeatureSection } from './internal/consent-iab-feature-section';
 import { ConsentIabLockedSection } from './internal/consent-iab-locked-section';
 import { ConsentIabPurposeRow } from './internal/consent-iab-purpose-row';
@@ -76,9 +77,6 @@ const HEADER_ROW: ViewStyle = {
 
 /** The two whole-surface decisions, one row, as wide as each other. */
 const DECISION_ROW: ViewStyle = { flexDirection: 'row', gap: 16 };
-
-/** One bar of the close control's cross, rotated about the middle. */
-const GLYPH_BAR: ViewStyle = { position: 'absolute' };
 
 /** What the slots read from the drawer they were rendered inside. */
 interface ConsentIabDrawerState {
@@ -493,35 +491,12 @@ const ConsentIabDrawerHeader = (): ReactNode => {
 					<ConsentSurfaceTitle>{copy.title}</ConsentSurfaceTitle>
 					<Text style={parts.description}>{copy.description}</Text>
 				</View>
-				{/*
-				 * Two bars of the part's own colour, crossed through their middle,
-				 * which is what the web's 16pt lucide `x` at stroke-width 2 draws.
-				 * The box is 28 and the 44 a fingertip needs comes from the hit
-				 * area, so the header keeps the height the web header measures.
-				 */}
-				<Pressable
-					accessibilityLabel={copy.close}
-					accessibilityRole="button"
-					hitSlop={{ bottom: 8, left: 8, right: 8, top: 8 }}
+				<ConsentCloseButton
+					label={copy.close}
 					onPress={onClose}
-					style={parts.closeButton}
+					parts={parts}
 					testID="consent-iab-drawer-close"
-				>
-					<View
-						style={[
-							parts.closeGlyph,
-							GLYPH_BAR,
-							{ transform: [{ rotate: '45deg' }] },
-						]}
-					/>
-					<View
-						style={[
-							parts.closeGlyph,
-							GLYPH_BAR,
-							{ transform: [{ rotate: '-45deg' }] },
-						]}
-					/>
-				</Pressable>
+				/>
 			</View>
 		</ConsentSurfaceHeader>
 	);

@@ -22,6 +22,7 @@ import type {
 import { isProduction } from '../native/create-consent-client';
 import { getNativeInth } from '../native/get-native-inth';
 import { registerDiagnostics } from './diagnostics';
+import { layerKey, markLayerDismissed } from './dismissed-layer';
 import type { NativeGateContext, NativeGateSink } from './native-gate-state';
 import {
 	buildNativeGateState,
@@ -244,6 +245,17 @@ export const createNativeConsentSession = function createNativeConsentSession(
 		saveOptions.draft === undefined
 			? rootSessionDraft(session).save(saveOptions)
 			: saveExplicit(saveOptions);
+	// A recorded Close or Continue puts the prompt on screen away, whoever
+	// pressed it: the stock banner reads the layer it ended.
+	const dismissExplicit = session.dismiss;
+	session.dismiss = async (how, dismissOptions) => {
+		const key = layerKey(session);
+		const result = await dismissExplicit(how, dismissOptions);
+		if (result.ok && key !== null) {
+			markLayerDismissed(session, key);
+		}
+		return result;
+	};
 	const setFormatter = session.setWordingFormatter;
 	session.setWordingFormatter = (format) => {
 		wordingFormatterChanged(session);

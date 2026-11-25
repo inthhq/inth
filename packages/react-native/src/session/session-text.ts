@@ -20,7 +20,7 @@ import {
 	controlLabelSlot,
 	controlNoteSlot,
 } from './surface-slots';
-import type { SurfaceSlot } from './surface-slots';
+import type { SurfacePanelSlot, SurfaceSlot } from './surface-slots';
 import type { ConsentSession, SessionWording } from './types';
 
 /** One slot's text and whether the pack locked it. */
@@ -50,7 +50,45 @@ export interface SessionText {
 	readonly description: (control: EnvelopeControl) => string;
 	/** The note under a row: a guardian's step or why the switch is locked. */
 	readonly note: (control: EnvelopeControl) => string;
+	/**
+	 * A Privacy Choices panel slot with its `{name}` variables filled in
+	 * ({@link fillTemplate}); empty, and reported, when the wording lacks it.
+	 */
+	readonly panel: (
+		slot: SurfacePanelSlot,
+		variables?: Readonly<Record<string, string | number>>
+	) => string;
 }
+
+/**
+ * Fill a panel template's `{name}` variables, reading ICU's `''` (a quote)
+ * and `'{'` / `'}'` (a literal brace) escapes, as the web panel does. A
+ * variable the caller does not pass stays as written.
+ *
+ * @param template - The slot's raw template.
+ * @param variables - The values to put in.
+ * @returns The text.
+ */
+export const fillTemplate = function fillTemplate(
+	template: string,
+	variables: Readonly<Record<string, string | number>> = {}
+): string {
+	return template.replaceAll(
+		/'(?<quoted>[{}])'|''|\{\s*(?<name>\w+)\s*\}/gu,
+		(match, ...rest: unknown[]) => {
+			const groups = rest.at(-1) as { quoted?: string; name?: string };
+			if (groups.quoted !== undefined) {
+				return groups.quoted;
+			}
+			if (groups.name === undefined) {
+				return "'";
+			}
+			return Object.hasOwn(variables, groups.name)
+				? String(variables[groups.name])
+				: match;
+		}
+	);
+};
 
 const missingReported = new WeakMap<ConsentSession, Set<string>>();
 
@@ -152,6 +190,14 @@ const createText = function createText(
 		note(each) {
 			const id = controlNoteSlot(each);
 			return id === null ? '' : required(id);
+		},
+		panel(id, variables) {
+			const row = wording.slots.find(([each]) => each === id);
+			if (row === undefined) {
+				reportMissingSlot(session, id);
+				return '';
+			}
+			return fillTemplate(row[1], variables);
 		},
 		slot,
 		ui: required,
