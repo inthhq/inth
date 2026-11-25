@@ -2,7 +2,7 @@ name: Set up the SDK workspace
 description: Install Node, pnpm, the bun runtime the SDK scripts use, the workspace and optionally Chromium.
 inputs:
   browsers:
-    description: Install Chromium and its system libraries for each resolved Playwright version.
+    description: Install headless Chromium and its system libraries for each resolved Playwright version.
     default: "false"
 runs:
   using: composite
@@ -42,10 +42,11 @@ runs:
         restore-keys: |
           playwright-${{ runner.os }}-
     # Install system libraries even when the browser archive came from cache.
-    # Each download attempt is bounded and retried by the script.
+    # The script retries an attempt that goes quiet. Every CI launch is
+    # headless, so the headless shell is the only browser needed.
     - shell: bash
       if: inputs.browsers == 'true'
-      run: bun scripts/install-browsers.ts --with-deps
+      run: bun scripts/install-browsers.ts --with-deps --only-shell
     # Save now rather than at job end, so a run whose tests fail still keeps
     # the browsers it downloaded.
     - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
