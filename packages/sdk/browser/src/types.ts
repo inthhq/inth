@@ -224,7 +224,7 @@ export type ConsentSaveInput = Partial<ConsentState> & {
  */
 export interface ConsentClientBaseOptions extends Pick<
 	ConsentRuntimeOptions,
-	'consentSource' | 'persistence' | 'scriptLoader' | 'vendors'
+	'consentSource' | 'contract' | 'persistence' | 'scriptLoader' | 'vendors'
 > {
 	/**
 	 * Content Security Policy nonce for the elements Inth adds to the page:

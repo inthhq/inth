@@ -442,6 +442,19 @@ export interface ExperimentalScriptRegistryOptions {
  * Framework-independent lifecycle options. Adapters add presentation options.
  * External sources are initial-only; recreate the runtime to change authority.
  */
+/**
+ * The kernel a runtime runs instead of the contract-1 one: `policyPacks()`
+ * from `@inth/sdk-core/session`. It asks `/init` for contract 2 and loads
+ * the contract-1 kernel only when the backend answers contract 1.
+ */
+export interface RuntimeContract {
+	readonly contract: 2;
+	readonly createKernel: (
+		config: KernelConfig,
+		context: { readonly projectUrl?: string }
+	) => ConsentKernel;
+}
+
 export interface ConsentRuntimeOptions {
 	/** External authority. Disables Inth persistence, initialization, IAB and choice UI. */
 	consentSource?: ExternalConsentSource;
@@ -474,6 +487,12 @@ export interface ConsentRuntimeOptions {
 	 * `enabled: false`.
 	 */
 	mode?: ProviderTransportFactory | HostedMode | ConsentTesting;
+	/**
+	 * `policyPacks()` from `@inth/sdk-core/session`: negotiate the policy
+	 * contract with `/init` (impl/sdk.md §3.2). Omitted, the runtime runs
+	 * contract 1. Initial-only.
+	 */
+	contract?: RuntimeContract;
 	/** Cookie/localStorage naming and lifetime for stored consent. */
 	storageConfig?: StorageConfig;
 	/**

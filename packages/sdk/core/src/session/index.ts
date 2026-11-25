@@ -19,6 +19,7 @@ export {
 	createSessionKernel,
 } from '../kernel/session-kernel';
 export type { SessionSnapshot } from '../kernel/session-snapshot.model';
+export { type PolicyPacksOptions, policyPacks } from './policy-packs';
 export {
 	type ConsentSession,
 	type ConsentSessionOptions,

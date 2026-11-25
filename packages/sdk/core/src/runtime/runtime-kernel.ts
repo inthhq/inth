@@ -327,7 +327,7 @@ export const createRuntimeKernel = function createRuntimeKernel(
 			)
 		: {};
 
-	return createKernel({
+	const config: KernelConfig = {
 		...prefetch,
 		consentCategories: options.consentCategories,
 		// Every declared vendor, from code or a resolved prefetch, makes its
@@ -382,5 +382,10 @@ export const createRuntimeKernel = function createRuntimeKernel(
 		// own messages for the active language win key by key.
 		translationOverrides: options.i18n?.messages,
 		transport,
-	});
+	};
+	return options.contract
+		? (options.contract.createKernel(config, {
+				projectUrl: options.projectUrl,
+			}) as InternalKernel)
+		: createKernel(config);
 };

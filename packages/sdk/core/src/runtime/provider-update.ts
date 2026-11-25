@@ -127,6 +127,7 @@ const vendorsKey = function vendorsKey(options: ConsentRuntimeUpdate): string {
 const READ_ONCE_OPTIONS = [
 	'clearOnRevocation',
 	'consentSource',
+	'contract',
 	'createIAB',
 	'experiment',
 	'experimentalScriptRegistry',

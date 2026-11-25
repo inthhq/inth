@@ -466,6 +466,8 @@ export interface InthClientOptionsExtension {
 	callbacks?: ConsentRuntimeOptions['callbacks'];
 	/** External CMP owns consent decisions and preferences. */
 	consentSource?: ConsentRuntimeOptions['consentSource'];
+	/** `policyPacks()`: negotiate the policy contract with `/init`. */
+	contract?: ConsentRuntimeOptions['contract'];
 	/**
 	 * Merged over the serialized theme for slot styles and consent-action
 	 * variants. Design tokens here are not applied: the browser no longer

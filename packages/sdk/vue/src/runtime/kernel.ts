@@ -243,6 +243,8 @@ export type RuntimeConsentConfig = ConsentConfig & {
 	 * ```
 	 */
 	gpp?: RuntimeGPPOptions | boolean;
+	/** `policyPacks()`: negotiate the policy contract with `/init`. */
+	contract?: ConsentRuntimeUpdate['contract'];
 };
 
 /**
@@ -360,6 +362,7 @@ const toRuntimeOptions = function toRuntimeOptions(
 		clearOnRevocation: config.clearOnRevocation,
 		consentCategories: config.consentCategories,
 		consentSource: config.consentSource,
+		contract: config.contract,
 		experiment: config.experiment,
 		experimentalScriptRegistry: config.experimentalScriptRegistry,
 		gpp: config.gpp,

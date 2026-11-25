@@ -618,6 +618,7 @@ const createClient = function createClient(
 				extension.clearOnRevocation ?? options.clearOnRevocation,
 			consentCategories: options.consentCategories,
 			consentSource: extension.consentSource,
+			contract: extension.contract,
 			createIAB: iab?.create,
 			// The server resolved this request's arm into the prefetch. Without
 			// one, no experiment runs: browser assignment would hold a banner
