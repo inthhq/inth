@@ -15,10 +15,11 @@ import { useHeadlessConsentUI } from '~/component-hooks/use-headless-consent-ui'
 import { Box } from '~/components/shared/primitives/box';
 import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links';
 import { BrandingTag } from '~/components/shared/ui/branding';
-import { useSessionSurface } from '~/context/session-surface-context';
 import { useComponentConfig } from '~/hooks/use-component-config';
 import { useIABPolicyGuard } from '~/hooks/use-iab-policy-guard';
+import { cnExt as cn } from '~/utils/cn';
 
+import { useEqualWeight } from '../shared/policy-actions';
 import { StreamedConsentSurface } from '../shared/streamed-surface';
 import { ConsentBannerRoot } from './atoms/root';
 import {
@@ -239,7 +240,6 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 }) => {
 	// Outside the banner's own error boundary, which would swallow it.
 	useIABPolicyGuard();
-	const session = useSessionSurface();
 	const primaryActions =
 		typeof primaryButton === 'string' ? [primaryButton] : primaryButton;
 	const { banner } = useHeadlessConsentUI({
@@ -265,12 +265,11 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 	});
 
 	const { orderedActions } = banner;
-	// Contract 2: once the first layer is answered only the persistent links stay.
-	const linksOnly = session !== null && session.first === null;
 	const allowedActions = new Set(orderedActions);
 	const resolvedLayout = banner.actionGroups;
 	const resolvedDirection = banner.direction;
 	const { shouldFillActions } = banner;
+	const equalWeight = useEqualWeight(banner);
 
 	const renderButton = (type: ConsentBannerButton, className?: string) => {
 		if (!allowedActions.has(type)) {
@@ -278,6 +277,9 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 		}
 
 		const isPrimary = banner.primaryActions.includes(type);
+		const equal = equalWeight.equal.includes(type)
+			? equalWeight.shared
+			: undefined;
 
 		switch (type) {
 			case 'reject':
@@ -285,6 +287,7 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 					<ConsentBannerRejectButton
 						consentAction="reject"
 						isPrimary={isPrimary}
+						{...equal}
 						className={className}
 						data-action="reject"
 						data-testid="consent-banner-reject-button"
@@ -297,6 +300,7 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 					<ConsentBannerAcceptButton
 						consentAction="accept"
 						isPrimary={isPrimary}
+						{...equal}
 						className={className}
 						data-action="accept"
 						data-testid="consent-banner-accept-button"
@@ -358,14 +362,12 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 						hideBranding={hideBranding}
 					/>
 					<ConsentBannerCard>
-						{linksOnly ? null : (
-							<ConsentBannerHeader>
-								<ConsentBannerTitle>{title}</ConsentBannerTitle>
-								<ConsentBannerDescription legalLinks={legalLinks}>
-									{description}
-								</ConsentBannerDescription>
-							</ConsentBannerHeader>
-						)}
+						<ConsentBannerHeader>
+							<ConsentBannerTitle>{title}</ConsentBannerTitle>
+							<ConsentBannerDescription legalLinks={legalLinks}>
+								{description}
+							</ConsentBannerDescription>
+						</ConsentBannerHeader>
 						<ConsentBannerFooter
 							className={actionStyles.actionRoot}
 							data-direction={resolvedDirection}
@@ -389,7 +391,10 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 									return (
 										<ConsentBannerFooterSubGroup
 											key={groupKey ? `group-${groupKey}` : `group-${index}`}
-											className={actionStyles.actionGroup}
+											className={cn(
+												actionStyles.actionGroup,
+												equalWeight.groupClass(filteredItems)
+											)}
 											data-direction={resolvedDirection}
 											data-fill={shouldFillActions ? true : undefined}
 										>

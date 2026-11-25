@@ -32,8 +32,8 @@ export const useBannerCopy = function useBannerCopy(): {
 	const { prompt: policyPrompt } = usePolicyRule();
 	const session = useSessionSurface();
 	const prompt = session?.envelope?.firstLayer ?? policyPrompt;
-	const title = session?.text.slot('firstLayer.title')?.text;
-	const description = session?.text.slot('firstLayer.description')?.text;
+	const title = session?.banner?.title?.text;
+	const description = session?.banner?.body?.text;
 	return useMemo(() => {
 		const copy = resolvePromptCopy(translations, prompt);
 		return {

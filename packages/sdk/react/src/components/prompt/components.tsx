@@ -1,7 +1,17 @@
 import type { PolicyRight } from '@inth/sdk/schema/types';
 import actionStyles from '@inth/sdk/ui/styles/components/consent-actions';
 import styles from '@inth/sdk/ui/styles/components/consent-banner';
-import { forwardRef as createForwardRef, isValidElement, useRef } from 'react';
+import type {
+	SurfaceControl,
+	SurfaceLabel,
+} from '@inth/sdk/ui/utils/envelope-surface';
+import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
+import {
+	forwardRef as createForwardRef,
+	isValidElement,
+	useMemo,
+	useRef,
+} from 'react';
 import type { ButtonHTMLAttributes, MouseEvent, ReactNode, Ref } from 'react';
 
 import { useConsentLabels } from '~/component-hooks/use-consent-labels';
@@ -14,9 +24,16 @@ import { Slot } from '~/components/shared/libs/slot';
 import * as RadixSwitch from '~/components/shared/ui/switch';
 import { useConsentTracking } from '~/context/consent-tracking-context';
 import { useSessionSurface } from '~/context/session-surface-context';
+import type { SessionSurface } from '~/context/session-surface-context';
 import { usePolicyRule, useSetActiveUI } from '~/hooks';
 import { useFocusTrap } from '~/hooks/use-focus-trap';
 import { useTheme } from '~/hooks/use-theme';
+import {
+	boundContent,
+	ControlLabel,
+	OptOutIcon,
+	refuseOverride,
+} from '~/session/parts';
 import { useUIConfig } from '~/ui-config-context';
 import { getSlotProps, mergeSlotProps } from '~/utils/merge-slot-props';
 
@@ -29,6 +46,8 @@ import { InlineLegalLinks } from '../shared/primitives/legal-links';
 import { useConsentBannerSurface } from './surface-context';
 import { useBannerCopy } from './use-banner-copy';
 
+/** Replaced by the app's bundler. */
+declare const process: { env: { NODE_ENV?: string } };
 const CONSENT_BANNER_TITLE_NAME = 'ConsentBannerTitle';
 const CONSENT_BANNER_DESCRIPTION_NAME = 'ConsentBannerDescription';
 const CONSENT_BANNER_FOOTER_NAME = 'ConsentBannerFooter';
@@ -41,6 +60,32 @@ const CONSENT_BANNER_ACCEPT_BUTTON_NAME = 'ConsentBannerAcceptButton';
 const CONSENT_BANNER_DISMISS_BUTTON_NAME = 'ConsentBannerDismissButton';
 const CONSENT_BANNER_RIGHTS_NAME = 'ConsentBannerRights';
 const CONSENT_BANNER_RIGHT_LINK_NAME = 'ConsentBannerRightLink';
+
+/** `lang` and `dir` for first-layer text kept in another language (§5.4). */
+const langOf = (
+	label: SurfaceLabel | null | undefined,
+	language: string | undefined
+) =>
+	label && language && label.lang !== language
+		? { dir: getTextDirection(label.lang), lang: label.lang }
+		: {};
+
+/** `children` unless the pack locked the slot, which `children` cannot replace (§5.3). */
+const lockedSlot = function lockedSlot(
+	shown: SurfaceLabel | null | undefined,
+	slot: string,
+	children: ReactNode
+): ReactNode {
+	if (shown?.locked && children !== undefined) {
+		if (process.env.NODE_ENV !== 'production') {
+			console.error(
+				`@inth/react: ${slot} is locked; the pack's text stays and the override is ignored.`
+			);
+		}
+		return undefined;
+	}
+	return children;
+};
 
 /** Rights the banner can expose as links. `disclosure` is carried by legal links. */
 export type ConsentBannerRight = Exclude<PolicyRight, 'disclosure'>;
@@ -68,6 +113,9 @@ const ConsentBannerTitle = createForwardRef<
 	Omit<BoxProps, 'slotKey'>
 >(({ children, asChild, ...props }, ref) => {
 	const { title } = useBannerCopy();
+	const session = useSessionSurface();
+	const shown = session?.banner?.title;
+	const own = lockedSlot(shown, 'firstLayer.title', children);
 	return (
 		<Box
 			ref={ref as Ref<HTMLDivElement>}
@@ -77,10 +125,10 @@ const ConsentBannerTitle = createForwardRef<
 			{...props}
 			asChild
 		>
-			{asChild && isValidElement(children) ? (
-				children
+			{asChild && isValidElement(own) ? (
+				own
 			) : (
-				<h2>{children ?? title}</h2>
+				<h2 {...langOf(shown, session?.text.language)}>{own ?? title}</h2>
 			)}
 		</Box>
 	);
@@ -114,6 +162,19 @@ const ConsentBannerDescription = createForwardRef<
 		const { description } = useBannerCopy();
 		const { components } = useUIConfig();
 		const { noStyle: contextNoStyle } = useTheme();
+		const session = useSessionSurface();
+		const shown = session?.banner?.body;
+		const own = lockedSlot(shown, 'firstLayer.body', children);
+		// The first layer's notice text is what delivers its notice (§4.6).
+		const carrierRef = session?.carrierRef;
+		const firstLayerRef = useMemo(
+			() => (shown ? carrierRef?.('firstLayer') : undefined),
+			[carrierRef, shown]
+		);
+		const composedRef = useComposedRefs(
+			ref as Ref<HTMLDivElement>,
+			firstLayerRef
+		);
 		const context = 'banner';
 		const descriptionProps = mergeSlotProps(
 			components?.description?.[context],
@@ -121,30 +182,32 @@ const ConsentBannerDescription = createForwardRef<
 				baseClassName: styles.description,
 				className,
 				'data-context': context,
+				'data-inth-carrier': shown ? 'firstLayer' : undefined,
 				'data-testid': 'consent-banner-description',
 				noStyle: noStyle ?? contextNoStyle,
 				style,
+				...langOf(shown, session?.text.language),
 				...props,
 			}
 		);
 
-		if (asChild && isValidElement(children)) {
+		if (asChild && isValidElement(own)) {
 			return (
 				<Slot
-					ref={ref as Ref<HTMLDivElement>}
+					ref={composedRef}
 					{...descriptionProps}
 				>
-					{children}
+					{own}
 				</Slot>
 			);
 		}
 
 		return (
 			<div
-				ref={ref as Ref<HTMLDivElement>}
+				ref={composedRef}
 				{...descriptionProps}
 			>
-				{children ?? description}
+				{own ?? description}
 				<InlineLegalLinks
 					links={legalLinks}
 					context="banner"
@@ -446,6 +509,70 @@ export interface ConsentBannerRightLinkProps extends Omit<
 }
 
 /**
+ * A right link under a contract-2 session: its envelope control, the ref
+ * that binds it, and its content, which for a locked control is the pack's
+ * text whatever `children` or `aria-label` say (§4.2 locked controls).
+ */
+const useSessionRightLink = function useSessionRightLink(params: {
+	control: string | undefined;
+	controlRight: string | undefined;
+	children: ReactNode;
+	asChild: boolean | undefined;
+	fallback: ReactNode;
+	props: Record<string, unknown>;
+	ref: Ref<HTMLButtonElement>;
+}) {
+	const session = useSessionSurface();
+	const entry = session?.envelope?.controls.find(
+		(c) => c.id === params.control
+	);
+	const bindRef = session?.bindRef;
+	const entryId = entry?.id;
+	const entryRef = useMemo(
+		() => (entryId ? bindRef?.(entryId) : undefined),
+		[bindRef, entryId]
+	);
+	const ref = useComposedRefs(params.ref, entryRef);
+	const groupLabel = session?.rightEntries.find(
+		(e) => e.control.id === params.control && e.right === params.controlRight
+	)?.label;
+	const label: ReactNode =
+		groupLabel ??
+		(entry && session ? (
+			<>
+				<ControlLabel
+					surface={session}
+					control={entry}
+					fallback={entry.kind === 'close' ? session.closeText : undefined}
+				/>
+				<OptOutIcon control={entry} />
+			</>
+		) : (
+			params.fallback
+		));
+	const named = entry?.locked === true && 'aria-label' in params.props;
+	if (named && entry) {
+		refuseOverride(entry, 'accessible name');
+	}
+	return {
+		content: boundContent(
+			session,
+			entry,
+			params.children,
+			params.asChild,
+			label
+		),
+		entry,
+		props: named
+			? Object.fromEntries(
+					Object.entries(params.props).filter(([key]) => key !== 'aria-label')
+				)
+			: params.props,
+		ref,
+	};
+};
+
+/**
  * Underlined text control that keeps a persistent right reachable from the
  * banner.
  *
@@ -490,20 +617,16 @@ const ConsentBannerRightLink = createForwardRef<
 		const setActiveUI = useSetActiveUI();
 		const session = useSessionSurface();
 		const { uiSource } = useConsentTracking();
-		const entry = session?.envelope?.controls.find((c) => c.id === control);
-		const composedRef = useComposedRefs(
-			ref as Ref<HTMLButtonElement>,
-			entry ? session?.bind(entry.id) : undefined
-		);
-		const groupEntry = session?.rightEntries.find(
-			(e) => e.control.id === control && e.right === controlRight
-		);
-		let label = entry
-			? session?.text.label(entry)
-			: labels.preferenceControls[right];
-		if (groupEntry) {
-			({ label } = groupEntry);
-		}
+		const bound = useSessionRightLink({
+			asChild,
+			children,
+			control,
+			controlRight,
+			fallback: labels.preferenceControls[right],
+			props,
+			ref: ref as Ref<HTMLButtonElement>,
+		});
+		const { entry } = bound;
 		const mergedProps = mergeSlotProps(
 			getSlotProps(components, 'banner.rightLink'),
 			{
@@ -536,7 +659,7 @@ const ConsentBannerRightLink = createForwardRef<
 		const Comp = asChild ? Slot : 'button';
 		return (
 			<Comp
-				ref={composedRef}
+				ref={bound.ref}
 				type={asChild ? undefined : 'button'}
 				{...mergedProps}
 				data-action="right"
@@ -545,9 +668,9 @@ const ConsentBannerRightLink = createForwardRef<
 				data-inth-rights={policy.rights.join(' ')}
 				data-testid={`consent-banner-right-link-${entry?.id ?? right}`}
 				onClick={handleClick}
-				{...props}
+				{...bound.props}
 			>
-				{entry?.locked && !asChild ? label : (children ?? label)}
+				{bound.content}
 			</Comp>
 		);
 	}
@@ -555,164 +678,152 @@ const ConsentBannerRightLink = createForwardRef<
 
 ConsentBannerRightLink.displayName = CONSENT_BANNER_RIGHT_LINK_NAME;
 
+/** A first-layer objection switch; visible, it delivers its objection route (§4.6). */
+const SessionObjection = ({
+	session,
+	control,
+}: {
+	session: SessionSurface;
+	control: SurfaceControl;
+}) => {
+	const { bindRef, carrierRef } = session;
+	const ref = useMemo(
+		() =>
+			composeRefs(bindRef(control.id), carrierRef(`objection:${control.id}`)),
+		[bindRef, carrierRef, control.id]
+	);
+	const view = session.banner?.view ?? null;
+	return (
+		<RadixSwitch.Root
+			ref={ref}
+			aria-label={session.text.label(control)}
+			checked={control.value === true}
+			data-inth-carrier={`objection:${control.id}`}
+			data-inth-control={control.id}
+			onCheckedChange={(value: boolean) => {
+				void session.controller.press(
+					control.id,
+					{ source: 'banner', value },
+					view
+				);
+			}}
+			size="small"
+		/>
+	);
+};
+
+/** The two-step lift's confirmation, open until the deadline (§10.7). */
+const LiftConfirmation = ({ session }: { session: SessionSurface }) => {
+	const { confirm } = session;
+	if (!confirm) {
+		return null;
+	}
+	const deadline = new Date(confirm.deadline);
+	return (
+		<output
+			role="alert"
+			data-deadline={deadline.toISOString()}
+			data-testid="consent-widget-confirm-lift"
+		>
+			{session.confirmText}{' '}
+			<time dateTime={deadline.toISOString()}>
+				{deadline.toLocaleTimeString(session.text.language, {
+					hour: '2-digit',
+					minute: '2-digit',
+				})}
+			</time>
+			<button
+				type="button"
+				data-testid="consent-widget-confirm-lift-yes"
+				onClick={() => session.confirmLift()}
+			>
+				{session.confirmYesText}
+			</button>
+			<button
+				type="button"
+				data-testid="consent-widget-confirm-lift-cancel"
+				onClick={() => session.cancelLift()}
+			>
+				{session.cancelText}
+			</button>
+		</output>
+	);
+};
+
 /**
  * The envelope's links on a surface (impl/sdk.md §4.2), composed from the
- * right-link part: right links with their status, the notice at collection,
- * the signal status line, first-layer objection switches and the close
- * control on the banner, and the two-step lift confirmation in settings.
+ * right-link part. The banner shows its first-layer rights, objection
+ * switches and close; settings list each right with its status, a separate
+ * "allow again" and the two-step confirmation. The links required on every
+ * page are `ConsentSessionProvider`'s own region.
  */
 const ConsentSessionLinks = createForwardRef<
 	HTMLDivElement,
-	Omit<BoxProps, 'slotKey'> & { layer: 'first' | 'persistent' | 'settings' }
-	// oxlint-disable-next-line max-lines-per-function, complexity -- One list of the envelope's link kinds.
+	Omit<BoxProps, 'slotKey'> & { layer: 'first' | 'settings' }
 >(({ layer, ...props }, ref) => {
 	const session = useSessionSurface();
-	const links = session?.links;
-	if (!(session && links)) {
+	if (!session) {
 		return null;
 	}
-	const { text } = session;
-	const source = layer === 'settings' ? 'dialog' : 'banner';
-	let rights: readonly {
-		control: (typeof links.rights)[number];
-		right?: string;
-	}[] = session.rightEntries.map((e) => ({
-		control: e.control,
-		right: e.right,
-	}));
-	if (layer === 'first') {
-		rights = links.rights
-			.filter(
-				(c) => c.layer === 'first' || session.persistent.rights.includes(c)
-			)
-			.map((control) => ({ control }));
-	} else if (layer === 'persistent') {
-		rights = session.persistent.rights.map((control) => ({ control }));
-	}
-	const nac = links.noticeAtCollection;
-	const objections =
+	const shown = layer === 'first' ? session.banner : null;
+	const rights =
 		layer === 'first'
-			? links.objections.filter((c) => c.layer === 'first')
-			: [];
-	const close = layer === 'first' ? links.close : undefined;
-	const delivers =
-		layer === 'first'
-			? session.deliveries.firstLayer
-			: session.deliveries.persistent;
-	const status = links.signalStatus;
-	const confirm = layer === 'settings' ? session.confirm : null;
-	if (
-		rights.length + objections.length === 0 &&
-		!(nac || close || status || confirm)
-	) {
+			? (shown?.rights ?? []).map((control) => ({
+					control,
+					exercised: (control.exercised?.length ?? 0) > 0,
+					right: undefined,
+				}))
+			: session.rightEntries;
+	const objections = shown?.objections ?? [];
+	const close = shown?.close;
+	if (rights.length + objections.length === 0 && !(close || session.confirm)) {
 		return null;
 	}
 	return (
 		<Box
-			ref={composeRefs(ref, session.deliver(layer, delivers))}
+			ref={ref}
 			baseClassName={styles.rights}
-			data-testid={`consent-${source}-links`}
+			data-testid={`consent-${layer === 'first' ? 'banner' : 'dialog'}-links`}
 			slotKey="banner.rights"
 			{...props}
 		>
-			{rights.map(({ control: c, right }) => {
-				const exercised = right
-					? (c.exercised?.includes(right) ?? false)
-					: (c.exercised?.length ?? 0) > 0;
-				return (
-					<span key={`${c.id}:${right ?? ''}`}>
-						<ConsentBannerRightLink
-							control={c.id}
-							controlRight={right}
-						/>
-						{exercised ? (
-							<output data-testid={`consent-control-status-${c.id}`}>
-								{' '}
-								{session.exercisedText}
-							</output>
-						) : null}
-						{exercised && layer === 'settings' ? (
-							<button
-								type="button"
-								data-testid={`consent-control-lift-${right ?? c.id}`}
-								onClick={() => session.lift(c.id, right)}
-							>
-								{session.liftText}
-							</button>
-						) : null}
-					</span>
-				);
-			})}
-			{nac ? (
-				<ConsentBannerRightLink
-					control={nac.id}
-					asChild
-				>
-					<a href={session.noticeHref}>{text.label(nac)}</a>
-				</ConsentBannerRightLink>
-			) : null}
-			{status ? (
-				<output
-					ref={session.bind(status.id)}
-					data-inth-control={status.id}
-					data-testid="consent-control-signal-status"
-				>
-					{text.label(status)}
-				</output>
-			) : null}
+			{rights.map(({ control: c, right, exercised }) => (
+				<span key={`${c.id}:${right ?? ''}`}>
+					<ConsentBannerRightLink
+						control={c.id}
+						controlRight={right}
+					/>
+					{exercised ? (
+						<output data-testid={`consent-control-status-${c.id}`}>
+							{' '}
+							{session.exercisedText}
+						</output>
+					) : null}
+					{exercised && layer === 'settings' ? (
+						<button
+							type="button"
+							data-testid={`consent-control-lift-${right ?? c.id}`}
+							onClick={() => session.lift(c.id, right)}
+						>
+							{session.liftText}
+						</button>
+					) : null}
+				</span>
+			))}
 			{objections.map((c) => (
-				<RadixSwitch.Root
+				<SessionObjection
 					key={c.id}
-					ref={session.bind(c.id)}
-					aria-label={text.label(c)}
-					checked={c.value === true}
-					data-inth-control={c.id}
-					onCheckedChange={(value: boolean) =>
-						session.press(c.id, { source, value })
-					}
-					size="small"
+					session={session}
+					control={c}
 				/>
 			))}
 			{close ? <ConsentBannerRightLink control={close.id} /> : null}
-			{confirm ? (
-				<output
-					role="alert"
-					data-testid="consent-widget-confirm-lift"
-				>
-					{text.slot('confirm.lift')?.text ??
-						'Confirm that you want to allow this again. '}
-					<button
-						type="button"
-						onClick={() =>
-							session.press(confirm, { lift: true, source: 'dialog' })
-						}
-					>
-						{text.slot('confirm.lift.yes')?.text ?? 'Confirm'}
-					</button>
-					<button
-						type="button"
-						onClick={() => session.cancelConfirm()}
-					>
-						{text.slot('close')?.text ?? 'Cancel'}
-					</button>
-				</output>
-			) : null}
+			{layer === 'settings' ? <LiftConfirmation session={session} /> : null}
 		</Box>
 	);
 });
 
 ConsentSessionLinks.displayName = 'ConsentSessionLinks';
-
-/** After the first layer is answered the banner keeps only the persistent links (§4.2). */
-const sessionLayer = (
-	uiSource: string | undefined,
-	firstShown: boolean
-): 'first' | 'persistent' | 'settings' => {
-	if (uiSource !== 'banner') {
-		return 'settings';
-	}
-	return firstShown ? 'first' : 'persistent';
-};
 
 /**
  * Props for {@link ConsentBannerRights}.
@@ -754,7 +865,7 @@ const ConsentBannerRights = createForwardRef<
 		return (
 			<ConsentSessionLinks
 				ref={ref}
-				layer={sessionLayer(uiSource, session.first !== null)}
+				layer={uiSource === 'banner' ? 'first' : 'settings'}
 				{...props}
 			/>
 		);

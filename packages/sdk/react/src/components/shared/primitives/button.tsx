@@ -70,10 +70,12 @@ const useSessionButton = function useSessionButton(
 		(onBanner ? surface?.first : surface?.settings)?.controls[sessionAction];
 	// Save commits the draft; it is no envelope control of its own.
 	const control = pressed === 'save' ? undefined : pressed;
-	const composedRef = useComposedRefs(
-		ref,
-		control ? surface?.bind(control) : undefined
+	const bindRef = surface?.bindRef;
+	const controlRef = useMemo(
+		() => (control ? bindRef?.(control) : undefined),
+		[bindRef, control]
 	);
+	const composedRef = useComposedRefs(ref, controlRef);
 	return useMemo(
 		() => ({
 			act:

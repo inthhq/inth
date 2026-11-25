@@ -4,7 +4,6 @@ import type { ConsentDialogTriggerVisibility } from '@inth/sdk/schema/config';
 import { isTriggerVisible } from '@inth/sdk/ui/utils/trigger-utils';
 import { useCallback } from 'react';
 
-import { useSessionSurface } from '../context/session-surface-context';
 import {
 	useActiveUI,
 	useHasConsentPreferences,
@@ -40,21 +39,17 @@ export const useConsentDialogTrigger = function useConsentDialogTrigger(
 	const activeUI = useActiveUI();
 	const promptRequirement = usePromptRequirement();
 	const hasConsentUI = useHasConsentPreferences();
-	// The envelope's persistent settings link shows whatever the prompt state is (§4.2).
-	const settingsLink = useSessionSurface()?.links?.settings !== undefined;
 	const openDialog = useCallback(() => {
 		onClick?.();
 		setActiveUI('dialog');
 	}, [onClick, setActiveUI]);
 	return {
-		isVisible:
-			(settingsLink && activeUI !== 'dialog') ||
-			isTriggerVisible({
-				dialogOpen: activeUI === 'dialog',
-				hasConsentPreferences: hasConsentUI,
-				promptOwed: promptRequirement.kind !== 'none',
-				showWhen,
-			}),
+		isVisible: isTriggerVisible({
+			dialogOpen: activeUI === 'dialog',
+			hasConsentPreferences: hasConsentUI,
+			promptOwed: promptRequirement.kind !== 'none',
+			showWhen,
+		}),
 		openDialog,
 	};
 };

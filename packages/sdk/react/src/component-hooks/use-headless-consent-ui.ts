@@ -11,10 +11,7 @@ import type {
 } from '@inth/sdk/engine';
 import { useCallback, useContext, useEffect, useMemo } from 'react';
 
-import {
-	hasBanner,
-	useSessionSurface,
-} from '../context/session-surface-context';
+import { useSessionSurface } from '../context/session-surface-context';
 import { GlobalThemeContext } from '../context/theme-context';
 import { useConsentSaveAction } from '../draft-context';
 import {
@@ -50,8 +47,8 @@ export interface HeadlessConsentSurfaceState<
 export type HeadlessConsentBannerState = HeadlessConsentSurfaceState;
 export type HeadlessConsentDialogState = HeadlessConsentSurfaceState;
 
-/** The banner's footer once its first layer is answered: links only. */
-const LINKS_ONLY: {
+/** No footer: the banner is not open. */
+const NO_ACTIONS: {
 	actionGroups: PresentationAction[][];
 	orderedActions: PresentationAction[];
 	primaryActions: PresentationAction[];
@@ -93,6 +90,7 @@ export const useHeadlessConsentUI = function useHeadlessConsentUI(
 				actionAppearance: appearance,
 				override: {
 					...session?.layout,
+					...(session ? { blocking: session.blocking } : undefined),
 					...Object.fromEntries(
 						Object.entries(overrides?.prompt ?? {}).filter(
 							([, value]) => value !== undefined
@@ -103,9 +101,9 @@ export const useHeadlessConsentUI = function useHeadlessConsentUI(
 				presentation,
 				surface: 'prompt',
 			}),
-			...(session ? (session.first ?? LINKS_ONLY) : undefined),
+			...(session ? (session.first ?? NO_ACTIONS) : undefined),
 			isVisible: session
-				? hasBanner(session) && activeUI !== 'dialog'
+				? session.banner !== null && activeUI !== 'dialog'
 				: activeUI === 'banner',
 		}),
 		[policy, presentation, overrides?.prompt, activeUI, appearance, session]

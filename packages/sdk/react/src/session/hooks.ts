@@ -5,9 +5,14 @@ import type {
 	SurfaceEnvelope,
 	SurfaceLabel,
 } from '@inth/sdk/ui/utils/envelope-surface';
+import { useMemo } from 'react';
 
 import { useSessionSurface } from '~/context/session-surface-context';
-import type { ReactConsentSession } from '~/context/session-surface-context';
+import type {
+	ElementRef,
+	ReactConsentSession,
+	SessionSource,
+} from '~/context/session-surface-context';
 
 /**
  * Level 0 (impl/sdk.md §4.4): the live contract-2 session from
@@ -25,11 +30,99 @@ export const useEnvelope = (): SurfaceEnvelope | null =>
 export const useFirstLayer = (): SurfaceEnvelope['firstLayer'] =>
 	useSessionSurface()?.envelope?.firstLayer ?? 'none';
 
-/** One envelope control by id, or `undefined` when the envelope does not offer it. */
-export const useControl = (id: string): SurfaceControl | undefined =>
-	useSessionSurface()?.envelope?.controls.find((c) => c.id === id);
+/** One envelope control with its text and the actions a custom part needs. */
+export interface SessionControl {
+	readonly control: SurfaceControl;
+	/** The pack's text; `null` for a locked control the pack sent none for. */
+	readonly label: SurfaceLabel | null;
+	/** For a switch: on, counting an edit staged in settings. */
+	readonly checked: boolean | undefined;
+	/**
+	 * Presses the control with the view this render showed. A settings
+	 * switch stages in the stock draft that Save commits; objection and
+	 * step switches, links and buttons act at once.
+	 */
+	readonly press: (options?: {
+		value?: boolean;
+		source?: SessionSource;
+	}) => void;
+	/** A ref callback that binds the element for the render check. */
+	readonly ref: ElementRef;
+}
 
-/** A wording slot (`control.<id>` for a control's label), or `null`. */
+const DRAFT_KINDS = new Set([
+	'purpose-switch',
+	'operation-switch',
+	'separate-switch',
+]);
+
+const findRow = function findRow(
+	rows: readonly {
+		id: string;
+		checked: boolean;
+		children: readonly unknown[];
+	}[],
+	id: string
+): boolean | undefined {
+	for (const row of rows) {
+		if (row.id === id) {
+			return row.checked;
+		}
+		const nested = findRow(row.children as typeof rows, id);
+		if (nested !== undefined) {
+			return nested;
+		}
+	}
+	return undefined;
+};
+
+/**
+ * Level 1: one envelope control by id with view-bound actions on the same
+ * draft the stock settings use, or `undefined` when the envelope does not
+ * offer it.
+ */
+export const useControl = (id: string): SessionControl | undefined => {
+	const surface = useSessionSurface();
+	const bindRef = surface?.bindRef;
+	const ref = useMemo(() => bindRef?.(id) ?? (() => undefined), [bindRef, id]);
+	const control = surface?.envelope?.controls.find((c) => c.id === id);
+	if (!(surface && control)) {
+		return undefined;
+	}
+	const checked =
+		control.value === undefined
+			? undefined
+			: (findRow(surface.rowViews, id) ?? control.value === true);
+	return {
+		checked,
+		control,
+		label: surface.text.labelOf(control),
+		press(options = {}) {
+			const source = options.source ?? 'custom-ui';
+			if (control.value !== undefined) {
+				const value = options.value ?? !checked;
+				if (DRAFT_KINDS.has(control.kind)) {
+					surface.toggle(id, value);
+				} else {
+					surface.press(id, { source, value });
+				}
+			} else if (control.kind === 'right-link') {
+				surface.pressRight(id, source);
+			} else if (control.kind === 'close') {
+				surface.close();
+			} else if (control.kind === 'acknowledge') {
+				surface.act('dismiss', source);
+			} else if (control.kind === 'settings-link') {
+				surface.openSettings();
+			} else {
+				surface.press(id, { source });
+			}
+		},
+		ref,
+	};
+};
+
+/** A wording slot, formatted, or `null`. */
 export const useText = (slot: string): SurfaceLabel | null =>
 	useSessionSurface()?.text.slot(slot) ?? null;
 
