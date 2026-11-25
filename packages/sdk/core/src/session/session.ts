@@ -158,6 +158,18 @@ export interface SessionGateResult extends Omit<GateResult, 'reasons'> {
 	reasons: readonly SessionGateReason[];
 }
 
+/**
+ * What every device-scope gate was evaluated from: `gate(key, input)` gives
+ * each gate, with grants of a scope still being read left out and observed
+ * signals applied. `hold` closes gates the input would open: every gate
+ * while the view is for another age (§3.3), every gate that is not exempt
+ * only after `/init` failed.
+ */
+export interface SessionGateInput {
+	readonly input: GateInput;
+	readonly hold: 'age' | 'failed' | null;
+}
+
 export type SessionStatus = 'pending' | 'ready' | 'refreshing' | 'failed';
 
 export interface SessionView {
@@ -247,6 +259,8 @@ export interface ConsentSession {
 	readonly envelope: Envelope | null;
 	readonly firstLayer: FirstLayer;
 	readonly gates: ReadonlyMap<OperationKey, SessionGateResult>;
+	/** The input `gates` were evaluated from, `null` before a policy. */
+	readonly gateInput: SessionGateInput | null;
 	/** The mirror (server state plus unacknowledged acts). */
 	readonly state: SessionState;
 	readonly subjectId: string;
@@ -257,7 +271,10 @@ export interface ConsentSession {
 	press: (control: string, options?: PressOptions) => Promise<PressResult>;
 	set: (control: string, value: boolean) => void;
 	save: (options?: SaveOptions) => Promise<PressResult>;
-	dismiss: (how: 'close' | 'continue') => Promise<PressResult>;
+	dismiss: (
+		how: 'close' | 'continue',
+		options?: Pick<PressOptions, 'source' | 'actionAt'>
+	) => Promise<PressResult>;
 	acknowledge: (options?: AcknowledgeOptions) => Promise<PressResult>;
 	markDelivered: (target: string) => void;
 	setAge: (age: AgeInput) => Promise<void>;
@@ -512,6 +529,7 @@ interface Core {
 	mirror: SessionState;
 	localEffective: Map<string, boolean>;
 	gates: Map<OperationKey, SessionGateResult>;
+	gateInput: SessionGateInput | null;
 	envelopes: Map<string, Envelope>;
 	deliveredNotices: Record<string, string>;
 	routes: Set<OperationKey>;
@@ -948,6 +966,7 @@ export const createConsentSession = function createConsentSession(
 		epochFailures: 0,
 		epochPending: false,
 		flushing: null,
+		gateInput: null,
 		gates: new Map(),
 		identityToken: null,
 		importRestrictions: [],
@@ -2548,6 +2567,7 @@ const recompute = function recompute(
 	const policy = core.view?.policy;
 	if (policy === undefined) {
 		core.gates = new Map();
+		core.gateInput = null;
 		core.envelopes.clear();
 		notify(core);
 		return;
@@ -2694,6 +2714,13 @@ const computeGates = function computeGates(
 	const gates = new Map<OperationKey, SessionGateResult>();
 	const failed = core.status === 'failed';
 	const ageHold = ageHeld(core);
+	let hold: SessionGateInput['hold'] = null;
+	if (ageHold) {
+		hold = 'age';
+	} else if (failed) {
+		hold = 'failed';
+	}
+	core.gateInput = { hold, input };
 	for (const op of policy.operations) {
 		const result: SessionGateResult = gate(op.key, input);
 		if (ageHold || (failed && !exemptOnly(policy, op.key))) {
@@ -5833,7 +5860,7 @@ const facade = function facade(
 		get contract() {
 			return core.contract;
 		},
-		dismiss: (how) => {
+		dismiss: (how, options = {}) => {
 			const policy = policyOf();
 			const env = envelopeFor(core, scope);
 			if (policy === null || env === null) {
@@ -5843,10 +5870,11 @@ const facade = function facade(
 				} as const);
 			}
 			return submit(core, dismissActs(policy, core.mirror, env, how), {
+				actionAt: options.actionAt,
 				actor,
 				env,
 				scope,
-				source: 'custom-ui',
+				source: options.source ?? 'custom-ui',
 			});
 		},
 		get envelope() {
@@ -5858,6 +5886,9 @@ const facade = function facade(
 		},
 		flush: () => flush(core),
 		gate: gateOf,
+		get gateInput() {
+			return core.gateInput;
+		},
 		get gates() {
 			return core.gates;
 		},
