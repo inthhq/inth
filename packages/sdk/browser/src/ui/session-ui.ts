@@ -727,8 +727,7 @@ export const mountSessionUI = function mountSessionUI(
 										'button',
 										{
 											'data-testid': 'consent-widget-confirm-lift-yes',
-											onclick: () =>
-												dropRejection(controller.confirmLift(view)),
+											onclick: () => dropRejection(controller.confirmLift()),
 											type: 'button',
 										},
 										state.confirmYesText

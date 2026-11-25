@@ -136,7 +136,7 @@ export const ConsentSessionProvider = ({
 			cancelLift: controller.cancelLift,
 			close: () => controller.close(state.banner?.view ?? view),
 			confirmLift: () => {
-				void controller.confirmLift(view);
+				void controller.confirmLift();
 			},
 			controller,
 			lift: (control, right) => controller.lift(control, right, view),

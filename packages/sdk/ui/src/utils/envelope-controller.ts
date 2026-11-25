@@ -49,6 +49,12 @@ export type SurfaceSource = 'banner' | 'dialog' | 'widget' | 'custom-ui';
  */
 export interface SurfaceView {
 	readonly envelope: SurfaceEnvelope;
+	/**
+	 * `session.capture()` when this view was rendered: what core checks an
+	 * expansion against (restrictions since, policy, wording, language and
+	 * authority).
+	 */
+	readonly capture: SurfaceCapture | null;
 	/** The revision the envelope was built for. */
 	readonly revision: string | undefined;
 	readonly policy: string | undefined;
@@ -61,18 +67,19 @@ export interface SurfaceView {
 	readonly container: SurfaceContainer;
 }
 
+/** What core's `session.capture()` returns; the controller only passes it back. */
+export interface SurfaceCapture {
+	readonly envelope: SurfaceEnvelope;
+}
+
 /** What the controller sends with each press. */
 export interface SurfacePressOptions {
 	source?: SurfaceSource;
 	value?: boolean;
 	lift?: boolean;
 	right?: string;
-	/** The envelope the person pressed in (§3.4 rule 3). */
-	view?: SurfaceEnvelope;
-	/** The view's language, authority and rendered container, for core to check and record. */
-	language?: string;
-	authority?: string | null;
-	container?: SurfaceContainer;
+	/** What the person saw when they chose (§3.4 rule 3). */
+	view?: SurfaceCapture;
 }
 
 export interface SurfaceSaveOptions extends SurfacePressOptions {
@@ -86,12 +93,9 @@ export interface SurfacePressResult {
 	acts?: readonly { readonly requestId: string }[];
 	confirmationRequired?: {
 		control: string;
-		/** Core-issued, when core owns the lift's second step. */
-		requestId?: string;
-		right?: string;
-		scope?: string;
-		/** Epoch ms after which step 2 is refused. */
-		deadline?: number;
+		requestId: string;
+		/** When step 2 is no longer accepted, on the session clock. */
+		expiresAt: string;
 	};
 }
 
@@ -113,13 +117,15 @@ export interface ControllerSession extends BindingSession {
 		readonly legalLinks: Readonly<Record<string, string>>;
 	} | null;
 	readonly subjectId?: string;
-	/** Pending two-step lifts the mirror holds (§10.7). */
-	readonly state?: {
-		readonly pendingLifts?: readonly {
-			readonly requestId: string;
-			readonly at: string;
-		}[];
-	};
+	/** What the person sees now, to pass with the choice they make in it. */
+	capture: () => SurfaceCapture | null;
+	/** Two-step lifts waiting for `confirm`, inside their window (§10.7). */
+	readonly pendingLifts: readonly {
+		readonly requestId: string;
+		readonly control: string | null;
+		readonly right: string;
+		readonly expiresAt: string;
+	}[];
 	/** A wording slot formatted with the variables acts record (§5.1). */
 	slotText: (slot: string) => SurfaceLabel | null;
 	// Methods, so core's session fits: the `view` sent is always an envelope it published.
@@ -134,8 +140,8 @@ export interface ControllerSession extends BindingSession {
 	acknowledge(options?: {
 		source?: SurfaceSource;
 		notice?: string;
-		/** The envelope the banner showed, whose notice version is acknowledged. */
-		view?: SurfaceEnvelope;
+		/** The view the banner showed, whose notice version is acknowledged. */
+		view?: SurfaceCapture;
 	}): Promise<{ ok: boolean }>;
 	dismiss: (
 		how: 'close' | 'continue',
@@ -143,14 +149,13 @@ export interface ControllerSession extends BindingSession {
 	) => Promise<{ ok: boolean }>;
 	markDelivered: (target: string) => void;
 	subscribe: (listener: () => void) => () => void;
-	/** Core-owned step 2 of a two-step lift (§10.7), when the session has it. */
-	// oxlint-disable-next-line typescript/method-signature-style
-	confirm?(
+	/** Step 2 of the two-step lift `requestId` names (§10.7). */
+	confirm: (
 		requestId: string,
-		options?: SurfacePressOptions
-	): Promise<SurfacePressResult>;
-	/** Core-owned cancel of a lift's step 1. */
-	cancel?: (requestId: string) => void;
+		options?: { source?: SurfaceSource }
+	) => Promise<SurfacePressResult>;
+	/** Drops that lift: a later confirm is refused and the next lift starts at step 1. */
+	cancel: (requestId: string) => void;
 }
 
 /** What opens and closes the framework's settings surface. */
@@ -204,8 +209,8 @@ export interface SurfaceBanner {
 export interface SurfaceConfirm {
 	readonly control: string;
 	readonly right: string | undefined;
-	readonly requestId: string | undefined;
-	/** Epoch ms; the panel closes then. */
+	readonly requestId: string;
+	/** Epoch ms of core's deadline; the panel closes then. */
 	readonly deadline: number;
 }
 
@@ -287,7 +292,7 @@ export interface SurfaceController {
 	/** "Allow again": a two-step right asks for confirmation first. */
 	lift: (control: string, right?: string, view?: SurfaceView | null) => void;
 	/** Confirms the open lift: step 2 under step 1's request. */
-	confirmLift: (view?: SurfaceView | null) => Promise<SurfacePressResult>;
+	confirmLift: () => Promise<SurfacePressResult>;
 	cancelLift: () => void;
 	/** Close: `dismiss('close')`. */
 	close: (view?: SurfaceView | null) => void;
@@ -308,35 +313,7 @@ export interface SurfaceController {
 /** First paint renders at this width on every runtime, server included. */
 export const FIRST_PAINT_WIDTH = 1024;
 
-const LIFT_WINDOW_MS = 15 * 60 * 1000;
 const ANSWERS_FIRST_LAYER = new Set(['accept-all', 'reject-all']);
-const SWITCH_KINDS = new Set([
-	'purpose-switch',
-	'operation-switch',
-	'separate-switch',
-	'consent-step',
-	'objection-switch',
-]);
-
-const liftKey = (control: string, right: string | undefined) =>
-	`${control}|${right ?? ''}`;
-
-/** Whether pressing `control` this way can open something (§3.4 rule 3). */
-const expands = function expands(
-	control: SurfaceControl | undefined,
-	options: { value?: boolean; lift?: boolean }
-): boolean {
-	if (!control) {
-		return false;
-	}
-	if (control.kind === 'accept-all') {
-		return true;
-	}
-	if (control.kind === 'right-link') {
-		return options.lift === true;
-	}
-	return SWITCH_KINDS.has(control.kind) && options.value !== false;
-};
 
 // oxlint-disable-next-line max-lines-per-function -- One closure over the session, its draft and listeners.
 export const createSurfaceController = function createSurfaceController(
@@ -358,9 +335,6 @@ export const createSurfaceController = function createSurfaceController(
 	let draftView: SurfaceView | null = null;
 	let width = options.viewportWidth ?? FIRST_PAINT_WIDTH;
 	let confirm: SurfaceConfirm | null = null;
-	// Step 1 of each lift this page made, until step 2, its deadline or a new
-	// exercise of the right.
-	const lifts = new Map<string, { requestId?: string; deadline: number }>();
 	// The banner: unseen, open until answered, then done for this page load
 	// and this policy (§4.3).
 	let banner: {
@@ -402,6 +376,7 @@ export const createSurfaceController = function createSurfaceController(
 
 	const viewOf = (env: SurfaceEnvelope, text: SurfaceText): SurfaceView => ({
 		authority: session.subjectId ?? null,
+		capture: session.capture(),
 		container: resolveSurfaceContainer(env, width),
 		envelope: env,
 		language: text.language,
@@ -662,46 +637,25 @@ export const createSurfaceController = function createSurfaceController(
 	};
 
 	/**
-	 * What every act carries: the view it was made in. An expansion from a
-	 * view in another language or for another person is refused here; core
-	 * judges restrictions since the view (§3.4 rule 3). Restrictive acts
-	 * always go through (rule 2).
+	 * What every act carries: the view it was made in (§3.4 rule 3). Core
+	 * refuses an expansion a later restriction, policy, wording, language or
+	 * authority overtook, and always records a restrictive act (rule 2).
 	 */
 	const stamp = function stamp(
-		view: SurfaceView | null | undefined,
-		expanding: boolean
-	): SurfacePressOptions | null {
-		const seen = view ?? getState().view;
-		if (!seen) {
-			return {};
-		}
-		const current = getState().view;
-		if (
-			expanding &&
-			current &&
-			(seen.language !== current.language ||
-				seen.authority !== current.authority)
-		) {
-			return null;
-		}
-		return {
-			authority: seen.authority,
-			container: seen.container,
-			language: seen.language,
-			view: seen.envelope,
-		};
+		view: SurfaceView | null | undefined
+	): SurfacePressOptions {
+		const capture = (view ?? getState().view)?.capture;
+		return capture ? { view: capture } : {};
 	};
-
-	const refused: SurfacePressResult = { ok: false, reason: 'stale-view' };
 
 	const openConfirm = function openConfirm(
 		control: string,
 		right: string | undefined,
-		step: { requestId?: string; deadline: number }
+		step: { requestId: string; expiresAt: string }
 	): void {
 		const opened: SurfaceConfirm = {
 			control,
-			deadline: step.deadline,
+			deadline: Date.parse(step.expiresAt),
 			requestId: step.requestId,
 			right,
 		};
@@ -711,29 +665,13 @@ export const createSurfaceController = function createSurfaceController(
 				() => {
 					if (confirm === opened) {
 						confirm = null;
-						lifts.delete(liftKey(control, right));
 						notify();
 					}
 				},
-				Math.max(0, step.deadline - now())
+				Math.max(0, opened.deadline - now())
 			)
 		);
 		notify();
-	};
-
-	const deadlineOf = function deadlineOf(
-		result: SurfacePressResult,
-		requestId: string | undefined
-	): number {
-		if (result.confirmationRequired?.deadline !== undefined) {
-			return result.confirmationRequired.deadline;
-		}
-		const at = session.state?.pendingLifts?.find(
-			(p) => p.requestId === requestId
-		)?.at;
-		return at === undefined
-			? now() + LIFT_WINDOW_MS
-			: Date.parse(at) + LIFT_WINDOW_MS;
 	};
 
 	const press = async function press(
@@ -743,17 +681,12 @@ export const createSurfaceController = function createSurfaceController(
 	): Promise<SurfacePressResult> {
 		const shownIn = (view ?? getState().view)?.envelope;
 		const entry = shownIn?.controls.find((c) => c.id === control);
-		const seen = stamp(view, expands(entry, pressOptions));
-		if (seen === null) {
-			return refused;
-		}
-		const result = await session.press(control, { ...seen, ...pressOptions });
+		const result = await session.press(control, {
+			...stamp(view),
+			...pressOptions,
+		});
 		if (result.ok && result.confirmationRequired) {
-			const requestId =
-				result.confirmationRequired.requestId ?? result.acts?.[0]?.requestId;
-			const step = { deadline: deadlineOf(result, requestId), requestId };
-			lifts.set(liftKey(control, pressOptions.right), step);
-			openConfirm(control, pressOptions.right, step);
+			openConfirm(control, pressOptions.right, result.confirmationRequired);
 		}
 		if (result.ok && entry && ANSWERS_FIRST_LAYER.has(entry.kind)) {
 			answered();
@@ -785,15 +718,11 @@ export const createSurfaceController = function createSurfaceController(
 		view: SurfaceView | null | undefined
 	): Promise<SurfacePressResult> {
 		// The draft keeps the view of its first edit; a retry sends the same.
-		const submitted = new Map(draft);
-		const seen = stamp(
-			draftView ?? view,
-			[...submitted.values()].includes(true)
-		);
-		if (seen === null) {
-			return Promise.resolve(refused);
-		}
-		return session.save({ ...seen, draft: submitted, source });
+		return session.save({
+			...stamp(draftView ?? view),
+			draft: new Map(draft),
+			source,
+		});
 	};
 
 	// Acknowledge and close only end the prompt (§4.6): once delivery has
@@ -844,12 +773,14 @@ export const createSurfaceController = function createSurfaceController(
 			} else if (action === 'save') {
 				void settle(save(source, view), host);
 			} else if (action === 'dismiss') {
-				const shownIn = (view ?? state.banner?.view)?.envelope;
-				const shown = shownIn?.controls.find((c) => c.kind === 'acknowledge');
+				const shownIn = view ?? state.banner?.view;
+				const shown = shownIn?.envelope.controls.find(
+					(c) => c.kind === 'acknowledge'
+				);
 				void after(
 					session.acknowledge(
 						shown?.notice
-							? { notice: shown.notice.id, source, view: shownIn }
+							? { notice: shown.notice.id, source, ...stamp(shownIn) }
 							: { source }
 					)
 				);
@@ -861,9 +792,8 @@ export const createSurfaceController = function createSurfaceController(
 		}),
 		bind: (control, element) => bindControl(session, control, element),
 		cancelLift: live(() => {
-			if (confirm?.requestId !== undefined && session.cancel) {
+			if (confirm) {
 				session.cancel(confirm.requestId);
-				lifts.delete(liftKey(confirm.control, confirm.right));
 			}
 			confirm = null;
 			notify();
@@ -875,35 +805,17 @@ export const createSurfaceController = function createSurfaceController(
 			discardDraft();
 			host.closeSettings();
 		}),
-		async confirmLift(view) {
+		async confirmLift() {
 			const open = confirm;
 			if (disposed || !open) {
 				return { ok: false, reason: 'not-in-envelope' };
 			}
-			if (now() > open.deadline) {
+			const result = await session.confirm(open.requestId, {
+				source: 'dialog',
+			});
+			if (confirm === open && (result.ok || result.reason === 'step-expired')) {
 				confirm = null;
-				lifts.delete(liftKey(open.control, open.right));
 				notify();
-				return { ok: false, reason: 'step-expired' };
-			}
-			const seen = stamp(view, true);
-			if (seen === null) {
-				return refused;
-			}
-			const pressing = { ...seen, lift: true, source: 'dialog' as const };
-			if (open.right !== undefined) {
-				Object.assign(pressing, { right: open.right });
-			}
-			const result =
-				session.confirm && open.requestId !== undefined
-					? await session.confirm(open.requestId, pressing)
-					: await session.press(open.control, pressing);
-			if (result.ok && !result.confirmationRequired) {
-				lifts.delete(liftKey(open.control, open.right));
-				if (confirm === open) {
-					confirm = null;
-					notify();
-				}
 			}
 			return result;
 		},
@@ -921,8 +833,11 @@ export const createSurfaceController = function createSurfaceController(
 		},
 		getState,
 		lift: live((control, right, view) => {
-			const step = lifts.get(liftKey(control, right));
-			if (step && now() <= step.deadline) {
+			const step = session.pendingLifts.find(
+				(p) =>
+					p.control === control && (right === undefined || p.right === right)
+			);
+			if (step && now() <= Date.parse(step.expiresAt)) {
 				// Step 1 is still open: only its confirmation completes the lift.
 				openConfirm(control, right, step);
 				return;
@@ -975,8 +890,6 @@ export const createSurfaceController = function createSurfaceController(
 				host.openSettings();
 				return;
 			}
-			// A new exercise cancels step 1 of a lift of this right (§3.4 rule 4).
-			lifts.delete(liftKey(control, right));
 			const source = sourceOf(layer);
 			void press(control, right ? { right, source } : { source }, view);
 		}),
