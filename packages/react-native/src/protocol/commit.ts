@@ -426,67 +426,48 @@ export type NativeSessionSource = 'banner' | 'dialog' | 'widget';
 
 /**
  * What the native screens send JavaScript, as the `onSessionScreenIntent`
- * event. Each carries the screen it was pressed on: its `viewRevision`, and
- * `view`, the hash of the envelope it showed, which names that view even
- * while the revision has not moved.
- * `press`, `save` and `dismiss` are answered with `answerSessionIntent(id,
- * json)`; the others are not answered.
+ * event. Each carries the screen it was made on: its `viewRevision`, and
+ * `view`, the screen's view name, which JavaScript maps back to the
+ * session's `capture()` it showed.
+ * `press`, `save`, `dismiss` and `confirm-lift` are answered with
+ * `answerSessionIntent(id, json)`; the others are not answered.
  */
-export type NativeSessionIntent =
+export type NativeSessionIntent = {
+	readonly id: string;
+	readonly viewRevision: string;
+	readonly view: string;
+} & (
 	| {
-			readonly id: string;
 			readonly type: 'press';
 			readonly control: string;
-			readonly viewRevision: string;
-			readonly view: string;
 			readonly source: NativeSessionSource;
 			readonly value?: boolean;
 			readonly right?: string;
 			readonly lift?: boolean;
 	  }
 	| {
-			readonly id: string;
 			readonly type: 'set';
 			readonly control: string;
-			readonly viewRevision: string;
-			readonly view: string;
 			readonly value: boolean;
 	  }
+	| { readonly type: 'save' }
 	| {
-			readonly id: string;
-			readonly type: 'save';
-			readonly viewRevision: string;
-			readonly view: string;
-	  }
-	| {
-			readonly id: string;
 			readonly type: 'dismiss';
-			readonly viewRevision: string;
-			readonly view: string;
+			/** `continue` only from a Continue the host app wires. */
+			readonly how: 'close' | 'continue';
 	  }
+	| { readonly type: 'confirm-lift'; readonly requestId: string }
+	| { readonly type: 'cancel-lift'; readonly requestId: string }
 	| {
-			readonly id: string;
-			readonly type: 'cancel-lift';
-			readonly viewRevision: string;
-			readonly view: string;
-			readonly control: string;
-			readonly right: string;
-	  }
-	| {
-			readonly id: string;
 			readonly type: 'delivered';
-			readonly viewRevision: string;
-			readonly view: string;
 			readonly surface: 'first-layer' | 'settings' | 'persistent-links';
+			/** The link or objection row; absent for the surface's body. */
+			readonly control?: string;
 	  }
-	| {
-			readonly id: string;
-			readonly type: 'closed';
-			readonly viewRevision: string;
-			readonly view: string;
-	  };
+	| { readonly type: 'closed' }
+);
 
-/** JavaScript's answer to a native `press`, `save` or `dismiss`. */
+/** JavaScript's answer to a native `press`, `save`, `dismiss` or `confirm-lift`. */
 export interface NativeSessionIntentResult {
 	readonly ok: boolean;
 	/** Why the session refused it, or `bridge` when it threw. */

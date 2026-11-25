@@ -796,8 +796,17 @@ export interface NativeSessionControlText {
 	readonly label: string;
 	/** A switch row's description; empty for every other kind. */
 	readonly description: string;
-	/** A locked control without the pack's wording. Its surface takes no delivery credit. */
+	/**
+	 * A locked control without the pack's wording. The stock screens render
+	 * nothing pressable for it, and its surface takes no delivery credit.
+	 */
 	readonly missing: boolean;
+	/**
+	 * The settings link carrying a notice: the notice's other
+	 * `settingsLink.*` words, shown under its label, in slot order. Empty for
+	 * every other control.
+	 */
+	readonly lines: readonly string[];
 }
 
 /** One right of a right link, as the stock screens show it. */
@@ -826,9 +835,22 @@ export interface NativeSessionScreen {
 	 * first layer the envelope owes, or the persistent links once it is gone.
 	 */
 	readonly show: 'first-layer' | 'settings';
+	/**
+	 * Names what this screen shows (the session's `capture()` with the first
+	 * layer drawn); native sends it back with each intent, so a press, a
+	 * staged switch and the save carry the view they were made in.
+	 */
+	readonly view: string;
 	/** The revision of `envelope`; native sends it back with each intent. */
 	readonly viewRevision: string;
 	readonly envelope: Envelope;
+	/**
+	 * The first layer on screen: the envelope's while the session owes one,
+	 * and a notice layer whose notice was delivered until the person acts on
+	 * it. `null` when none shows, or Close put it away; the persistent links
+	 * show instead.
+	 */
+	readonly layer: Envelope | null;
 	readonly wording: {
 		readonly language: string;
 		/** By control id. */
@@ -840,13 +862,16 @@ export interface NativeSessionScreen {
 	readonly rights: Readonly<Record<string, NativeSessionRight>>;
 	/** The draft's edits, by control id; a switch not listed shows its envelope value. */
 	readonly staged: Readonly<Record<string, boolean>>;
-	/** Two-step lifts waiting for their confirmation, until epoch milliseconds. */
+	/**
+	 * The session's two-step lifts waiting for `confirm(requestId)`. One
+	 * leaves the list when the session's window closes (`expiresAt`, on the
+	 * session clock), and native shows its confirmation while it is listed.
+	 */
 	readonly lifts: readonly {
+		readonly requestId: string;
 		readonly control: string;
 		readonly right: string;
-		readonly until: number;
+		readonly expiresAt: string;
 	}[];
-	/** Close was recorded for this first layer, so only the persistent links show. */
-	readonly firstLayerClosed: boolean;
 	readonly privacyPolicyUrl: string | null;
 }

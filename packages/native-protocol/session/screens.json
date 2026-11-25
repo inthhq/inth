@@ -110,44 +110,149 @@
 					"rejectOnFirstLayer": false,
 					"hash": "envelope:fd75b9e4d5a32dc345d7ddf6c10e28291f41f75a42a35001154c654f80b939b1"
 				},
-				"firstLayerClosed": false,
+				"layer": {
+					"container": "responsive",
+					"controls": [
+						{
+							"grants": {
+								"operations": [],
+								"purposes": [
+									"marketing",
+									"measurement"
+								]
+							},
+							"group": "primary",
+							"id": "accept-all",
+							"kind": "accept-all",
+							"layer": "first",
+							"locked": false,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "reject-all",
+							"kind": "reject-all",
+							"layer": "settings",
+							"locked": false,
+							"refuses": {
+								"operations": [],
+								"purposes": [
+									"marketing",
+									"measurement"
+								]
+							},
+							"required": false,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "purpose:measurement",
+							"id": "purpose:measurement",
+							"kind": "purpose-switch",
+							"layer": "settings",
+							"locked": false,
+							"purposes": [
+								"measurement"
+							],
+							"required": true,
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "purpose:marketing",
+							"id": "purpose:marketing",
+							"kind": "purpose-switch",
+							"layer": "settings",
+							"locked": false,
+							"purposes": [
+								"marketing"
+							],
+							"required": true,
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "settings-link",
+							"kind": "settings-link",
+							"layer": "first",
+							"locked": false,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "close",
+							"kind": "close",
+							"layer": "first",
+							"locked": false,
+							"required": false,
+							"scope": "device",
+							"viewRevision": "root"
+						}
+					],
+					"engine": "0.0.0+e1",
+					"equalProminence": false,
+					"firstLayer": "choice",
+					"languages": {
+						"default": null,
+						"offer": []
+					},
+					"notices": [],
+					"onClose": "nothing",
+					"onContinue": "nothing",
+					"rejectOnFirstLayer": false,
+					"hash": "envelope:fd75b9e4d5a32dc345d7ddf6c10e28291f41f75a42a35001154c654f80b939b1"
+				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
 				"rights": {},
 				"show": "first-layer",
 				"staged": {},
 				"v": 1,
+				"view": "view-1",
 				"viewRevision": "root",
 				"wording": {
 					"controls": {
 						"accept-all": {
 							"description": "",
 							"label": "Accept all",
+							"lines": [],
 							"missing": false
 						},
 						"reject-all": {
 							"description": "",
 							"label": "Reject All",
+							"lines": [],
 							"missing": false
 						},
 						"purpose:measurement": {
 							"description": "Measures how the app is used and how it performs.",
 							"label": "Analytics",
+							"lines": [],
 							"missing": false
 						},
 						"purpose:marketing": {
 							"description": "Shows you advertising that is relevant to you.",
 							"label": "Marketing",
+							"lines": [],
 							"missing": false
 						},
 						"settings-link": {
 							"description": "",
 							"label": "Customize",
+							"lines": [],
 							"missing": false
 						},
 						"close": {
 							"description": "",
 							"label": "Dismiss",
+							"lines": [],
 							"missing": false
 						}
 					},
@@ -185,6 +290,7 @@
 				},
 				"persistentLinks": [],
 				"settings": {
+					"confirming": [],
 					"decisions": [
 						"reject-all",
 						"accept-all"
@@ -319,7 +425,105 @@
 					"rejectOnFirstLayer": false,
 					"hash": "envelope:fd75b9e4d5a32dc345d7ddf6c10e28291f41f75a42a35001154c654f80b939b1"
 				},
-				"firstLayerClosed": false,
+				"layer": {
+					"container": "responsive",
+					"controls": [
+						{
+							"grants": {
+								"operations": [],
+								"purposes": [
+									"marketing",
+									"measurement"
+								]
+							},
+							"group": "primary",
+							"id": "accept-all",
+							"kind": "accept-all",
+							"layer": "first",
+							"locked": false,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "reject-all",
+							"kind": "reject-all",
+							"layer": "settings",
+							"locked": false,
+							"refuses": {
+								"operations": [],
+								"purposes": [
+									"marketing",
+									"measurement"
+								]
+							},
+							"required": false,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "purpose:measurement",
+							"id": "purpose:measurement",
+							"kind": "purpose-switch",
+							"layer": "settings",
+							"locked": false,
+							"purposes": [
+								"measurement"
+							],
+							"required": true,
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "purpose:marketing",
+							"id": "purpose:marketing",
+							"kind": "purpose-switch",
+							"layer": "settings",
+							"locked": false,
+							"purposes": [
+								"marketing"
+							],
+							"required": true,
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "settings-link",
+							"kind": "settings-link",
+							"layer": "first",
+							"locked": false,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "close",
+							"kind": "close",
+							"layer": "first",
+							"locked": false,
+							"required": false,
+							"scope": "device",
+							"viewRevision": "root"
+						}
+					],
+					"engine": "0.0.0+e1",
+					"equalProminence": false,
+					"firstLayer": "choice",
+					"languages": {
+						"default": null,
+						"offer": []
+					},
+					"notices": [],
+					"onClose": "nothing",
+					"onContinue": "nothing",
+					"rejectOnFirstLayer": false,
+					"hash": "envelope:fd75b9e4d5a32dc345d7ddf6c10e28291f41f75a42a35001154c654f80b939b1"
+				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
 				"rights": {},
@@ -328,37 +532,44 @@
 					"purpose:measurement": true
 				},
 				"v": 1,
+				"view": "view-1",
 				"viewRevision": "root",
 				"wording": {
 					"controls": {
 						"accept-all": {
 							"description": "",
 							"label": "Accept all",
+							"lines": [],
 							"missing": false
 						},
 						"reject-all": {
 							"description": "",
 							"label": "Reject All",
+							"lines": [],
 							"missing": false
 						},
 						"purpose:measurement": {
 							"description": "Measures how the app is used and how it performs.",
 							"label": "Analytics",
+							"lines": [],
 							"missing": false
 						},
 						"purpose:marketing": {
 							"description": "Shows you advertising that is relevant to you.",
 							"label": "Marketing",
+							"lines": [],
 							"missing": false
 						},
 						"settings-link": {
 							"description": "",
 							"label": "Customize",
+							"lines": [],
 							"missing": false
 						},
 						"close": {
 							"description": "",
 							"label": "Dismiss",
+							"lines": [],
 							"missing": false
 						}
 					},
@@ -396,6 +607,7 @@
 				},
 				"persistentLinks": [],
 				"settings": {
+					"confirming": [],
 					"decisions": [
 						"reject-all",
 						"accept-all"
@@ -568,54 +780,199 @@
 					"rejectOnFirstLayer": false,
 					"hash": "envelope:de6b55ecce59b727936b296467d4c764111b876214c7803ac305b19afe06b333"
 				},
-				"firstLayerClosed": false,
+				"layer": {
+					"container": "responsive",
+					"controls": [
+						{
+							"grants": {
+								"operations": [
+									"ads",
+									"stats"
+								],
+								"purposes": []
+							},
+							"group": "primary",
+							"id": "accept-all",
+							"kind": "accept-all",
+							"layer": "first",
+							"locked": false,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "reject-all",
+							"kind": "reject-all",
+							"layer": "settings",
+							"locked": false,
+							"refuses": {
+								"operations": [
+									"ads",
+									"stats"
+								],
+								"purposes": []
+							},
+							"required": false,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "purpose:measurement",
+							"id": "purpose:measurement",
+							"kind": "purpose-switch",
+							"layer": "settings",
+							"locked": false,
+							"purposes": [
+								"measurement"
+							],
+							"required": true,
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"disabled": false,
+							"group": "vendor:acme",
+							"id": "op:stats@measurement",
+							"kind": "operation-switch",
+							"layer": "settings",
+							"locked": false,
+							"operation": "stats",
+							"parent": "purpose:measurement",
+							"purposes": [
+								"measurement"
+							],
+							"required": true,
+							"requirement": "consent",
+							"value": "unanswered",
+							"vendor": "acme",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "purpose:marketing",
+							"id": "purpose:marketing",
+							"kind": "purpose-switch",
+							"layer": "settings",
+							"locked": false,
+							"purposes": [
+								"marketing"
+							],
+							"required": true,
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"disabled": false,
+							"group": "vendor:acme",
+							"id": "op:ads@marketing",
+							"kind": "operation-switch",
+							"layer": "settings",
+							"locked": false,
+							"operation": "ads",
+							"parent": "purpose:marketing",
+							"purposes": [
+								"marketing"
+							],
+							"required": true,
+							"requirement": "consent",
+							"value": "unanswered",
+							"vendor": "acme",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "settings-link",
+							"kind": "settings-link",
+							"layer": "first",
+							"locked": false,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "close",
+							"kind": "close",
+							"layer": "first",
+							"locked": false,
+							"required": false,
+							"scope": "device",
+							"viewRevision": "root"
+						}
+					],
+					"engine": "0.0.0+e1",
+					"equalProminence": false,
+					"firstLayer": "choice",
+					"languages": {
+						"default": null,
+						"offer": []
+					},
+					"notices": [],
+					"onClose": "nothing",
+					"onContinue": "nothing",
+					"rejectOnFirstLayer": false,
+					"hash": "envelope:de6b55ecce59b727936b296467d4c764111b876214c7803ac305b19afe06b333"
+				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
 				"rights": {},
 				"show": "settings",
 				"staged": {},
 				"v": 1,
+				"view": "view-1",
 				"viewRevision": "root",
 				"wording": {
 					"controls": {
 						"accept-all": {
 							"description": "",
 							"label": "Accept all",
+							"lines": [],
 							"missing": false
 						},
 						"reject-all": {
 							"description": "",
 							"label": "Reject All",
+							"lines": [],
 							"missing": false
 						},
 						"purpose:measurement": {
 							"description": "Measures how the app is used and how it performs.",
 							"label": "Analytics",
+							"lines": [],
 							"missing": false
 						},
 						"op:stats@measurement": {
 							"description": "",
 							"label": "acme",
+							"lines": [],
 							"missing": false
 						},
 						"purpose:marketing": {
 							"description": "Shows you advertising that is relevant to you.",
 							"label": "Marketing",
+							"lines": [],
 							"missing": false
 						},
 						"op:ads@marketing": {
 							"description": "",
 							"label": "acme",
+							"lines": [],
 							"missing": false
 						},
 						"settings-link": {
 							"description": "",
 							"label": "Customize",
+							"lines": [],
 							"missing": false
 						},
 						"close": {
 							"description": "",
 							"label": "Dismiss",
+							"lines": [],
 							"missing": false
 						}
 					},
@@ -653,6 +1010,7 @@
 				},
 				"persistentLinks": [],
 				"settings": {
+					"confirming": [],
 					"decisions": [
 						"reject-all",
 						"accept-all"
@@ -807,44 +1165,149 @@
 					"rejectOnFirstLayer": false,
 					"hash": "envelope:9ea0eb777958b5503e6d7fa52c167e57475a37f69e3180b6db3187b0aa336f45"
 				},
-				"firstLayerClosed": false,
+				"layer": {
+					"container": "responsive",
+					"controls": [
+						{
+							"grants": {
+								"operations": [],
+								"purposes": [
+									"marketing",
+									"measurement"
+								]
+							},
+							"group": "primary",
+							"id": "accept-all",
+							"kind": "accept-all",
+							"layer": "first",
+							"locked": false,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "reject-all",
+							"kind": "reject-all",
+							"layer": "settings",
+							"locked": false,
+							"refuses": {
+								"operations": [],
+								"purposes": [
+									"marketing",
+									"measurement"
+								]
+							},
+							"required": false,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "purpose:measurement",
+							"id": "purpose:measurement",
+							"kind": "purpose-switch",
+							"layer": "settings",
+							"locked": false,
+							"purposes": [
+								"measurement"
+							],
+							"required": true,
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "purpose:marketing",
+							"id": "purpose:marketing",
+							"kind": "purpose-switch",
+							"layer": "settings",
+							"locked": false,
+							"purposes": [
+								"marketing"
+							],
+							"required": true,
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "settings-link",
+							"kind": "settings-link",
+							"layer": "first",
+							"locked": false,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "close",
+							"kind": "close",
+							"layer": "first",
+							"locked": false,
+							"required": false,
+							"scope": "device",
+							"viewRevision": "root"
+						}
+					],
+					"engine": "0.0.0+e1",
+					"equalProminence": false,
+					"firstLayer": "choice",
+					"languages": {
+						"default": null,
+						"offer": []
+					},
+					"notices": [],
+					"onClose": "refuse",
+					"onContinue": "nothing",
+					"rejectOnFirstLayer": false,
+					"hash": "envelope:9ea0eb777958b5503e6d7fa52c167e57475a37f69e3180b6db3187b0aa336f45"
+				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
 				"rights": {},
 				"show": "first-layer",
 				"staged": {},
 				"v": 1,
+				"view": "view-1",
 				"viewRevision": "root",
 				"wording": {
 					"controls": {
 						"accept-all": {
 							"description": "",
 							"label": "Accept all",
+							"lines": [],
 							"missing": false
 						},
 						"reject-all": {
 							"description": "",
 							"label": "Reject All",
+							"lines": [],
 							"missing": false
 						},
 						"purpose:measurement": {
 							"description": "Measures how the app is used and how it performs.",
 							"label": "Analytics",
+							"lines": [],
 							"missing": false
 						},
 						"purpose:marketing": {
 							"description": "Shows you advertising that is relevant to you.",
 							"label": "Marketing",
+							"lines": [],
 							"missing": false
 						},
 						"settings-link": {
 							"description": "",
 							"label": "Customize",
+							"lines": [],
 							"missing": false
 						},
 						"close": {
 							"description": "",
 							"label": "Dismiss",
+							"lines": [],
 							"missing": false
 						}
 					},
@@ -882,6 +1345,7 @@
 				},
 				"persistentLinks": [],
 				"settings": {
+					"confirming": [],
 					"decisions": [
 						"reject-all",
 						"accept-all"
@@ -1027,7 +1491,112 @@
 					"rejectOnFirstLayer": false,
 					"hash": "envelope:5e6ec2542d8330722e5e130ebccfcd8b74296ee6dc561dd4ffc28c660acc81b1"
 				},
-				"firstLayerClosed": false,
+				"layer": {
+					"container": "responsive",
+					"controls": [
+						{
+							"group": "objections",
+							"id": "object:chat",
+							"kind": "objection-switch",
+							"layer": "settings",
+							"locked": false,
+							"operation": "chat",
+							"required": true,
+							"value": true,
+							"vendor": "acme",
+							"scope": "device",
+							"viewRevision": "r1"
+						},
+						{
+							"group": "primary",
+							"id": "settings-link",
+							"kind": "settings-link",
+							"layer": "first",
+							"locked": false,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "r1"
+						},
+						{
+							"exercised": [
+								"xt:opt-out-share"
+							],
+							"group": "rights",
+							"id": "right:xt:opt-out-share",
+							"kind": "right-link",
+							"layer": "settings",
+							"locked": true,
+							"required": true,
+							"rights": [
+								"xt:opt-out-share"
+							],
+							"titles": {
+								"en": "Do not share"
+							},
+							"scope": "device",
+							"viewRevision": "r1"
+						},
+						{
+							"group": "links",
+							"id": "notice-at-collection",
+							"kind": "notice-at-collection-link",
+							"layer": "first",
+							"locked": true,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "r1"
+						},
+						{
+							"group": "primary",
+							"id": "acknowledge",
+							"kind": "acknowledge",
+							"layer": "first",
+							"locked": false,
+							"notice": {
+								"id": "xt:device-access",
+								"version": "notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64"
+							},
+							"required": true,
+							"scope": "device",
+							"viewRevision": "r1"
+						},
+						{
+							"group": "links",
+							"id": "signal-status",
+							"kind": "signal-status",
+							"layer": "first",
+							"locked": true,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "r1"
+						},
+						{
+							"group": "primary",
+							"id": "close",
+							"kind": "close",
+							"layer": "first",
+							"locked": false,
+							"required": false,
+							"scope": "device",
+							"viewRevision": "r1"
+						}
+					],
+					"engine": "0.0.0+e1",
+					"equalProminence": false,
+					"firstLayer": "notice",
+					"languages": {
+						"default": null,
+						"offer": []
+					},
+					"notices": [
+						"notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64",
+						"notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
+					],
+					"onClose": "nothing",
+					"onContinue": "nothing",
+					"rejectOnFirstLayer": false,
+					"hash": "envelope:5e6ec2542d8330722e5e130ebccfcd8b74296ee6dc561dd4ffc28c660acc81b1"
+				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
 				"rights": {
@@ -1041,42 +1610,50 @@
 				"show": "first-layer",
 				"staged": {},
 				"v": 1,
+				"view": "view-1",
 				"viewRevision": "r1",
 				"wording": {
 					"controls": {
 						"object:chat": {
 							"description": "",
 							"label": "acme",
+							"lines": [],
 							"missing": false
 						},
 						"settings-link": {
 							"description": "",
 							"label": "Customize",
+							"lines": [],
 							"missing": false
 						},
 						"right:xt:opt-out-share": {
 							"description": "",
 							"label": "Do not share",
+							"lines": [],
 							"missing": false
 						},
 						"notice-at-collection": {
 							"description": "",
 							"label": "Notice at Collection",
+							"lines": [],
 							"missing": false
 						},
 						"acknowledge": {
 							"description": "",
 							"label": "Acknowledge",
+							"lines": [],
 							"missing": false
 						},
 						"signal-status": {
 							"description": "",
 							"label": "Opt-Out Request Honored",
+							"lines": [],
 							"missing": false
 						},
 						"close": {
 							"description": "",
 							"label": "Dismiss",
+							"lines": [],
 							"missing": false
 						}
 					},
@@ -1120,6 +1697,7 @@
 					"notice-at-collection"
 				],
 				"settings": {
+					"confirming": [],
 					"decisions": [],
 					"links": [
 						"right:xt:opt-out-share",
@@ -1404,89 +1982,361 @@
 					"rejectOnFirstLayer": false,
 					"hash": "envelope:1802c5ad20d7d37b6cfc8e404e06de8d2a9f556570188e02383ccd9187b6559d"
 				},
-				"firstLayerClosed": false,
+				"layer": {
+					"container": "responsive",
+					"controls": [
+						{
+							"grants": {
+								"operations": [],
+								"purposes": []
+							},
+							"group": "primary",
+							"id": "accept-all",
+							"kind": "accept-all",
+							"layer": "first",
+							"locked": false,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "reject-all",
+							"kind": "reject-all",
+							"layer": "settings",
+							"locked": false,
+							"refuses": {
+								"operations": [],
+								"purposes": [
+									"marketing"
+								]
+							},
+							"required": false,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "purpose:necessary",
+							"id": "purpose:necessary",
+							"kind": "purpose-switch",
+							"layer": "settings",
+							"locked": false,
+							"purposes": [
+								"necessary"
+							],
+							"required": true,
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "purpose:functionality",
+							"id": "purpose:functionality",
+							"kind": "purpose-switch",
+							"layer": "settings",
+							"locked": false,
+							"purposes": [
+								"functionality"
+							],
+							"required": true,
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "purpose:experience",
+							"id": "purpose:experience",
+							"kind": "purpose-switch",
+							"layer": "settings",
+							"locked": false,
+							"purposes": [
+								"experience"
+							],
+							"required": true,
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "purpose:measurement",
+							"id": "purpose:measurement",
+							"kind": "purpose-switch",
+							"layer": "settings",
+							"locked": false,
+							"purposes": [
+								"measurement"
+							],
+							"required": true,
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "purpose:marketing",
+							"id": "purpose:marketing",
+							"kind": "purpose-switch",
+							"layer": "settings",
+							"locked": false,
+							"purposes": [
+								"marketing"
+							],
+							"required": true,
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"activity": "sale",
+							"actor": "person",
+							"disabled": false,
+							"group": "purpose:necessary",
+							"id": "sep:purpose:necessary#necessary#sale",
+							"kind": "separate-switch",
+							"layer": "settings",
+							"locked": false,
+							"operation": "purpose:necessary",
+							"parent": "purpose:necessary",
+							"purposes": [
+								"necessary"
+							],
+							"required": true,
+							"requirement": "consent",
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"activity": "sale",
+							"actor": "person",
+							"disabled": false,
+							"group": "purpose:functionality",
+							"id": "sep:purpose:functionality#functionality#sale",
+							"kind": "separate-switch",
+							"layer": "settings",
+							"locked": false,
+							"operation": "purpose:functionality",
+							"parent": "purpose:functionality",
+							"purposes": [
+								"functionality"
+							],
+							"required": true,
+							"requirement": "consent",
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"activity": "sale",
+							"actor": "person",
+							"disabled": false,
+							"group": "purpose:experience",
+							"id": "sep:purpose:experience#experience#sale",
+							"kind": "separate-switch",
+							"layer": "settings",
+							"locked": false,
+							"operation": "purpose:experience",
+							"parent": "purpose:experience",
+							"purposes": [
+								"experience"
+							],
+							"required": true,
+							"requirement": "consent",
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"activity": "sale",
+							"actor": "person",
+							"disabled": false,
+							"group": "purpose:measurement",
+							"id": "sep:purpose:measurement#measurement#sale",
+							"kind": "separate-switch",
+							"layer": "settings",
+							"locked": false,
+							"operation": "purpose:measurement",
+							"parent": "purpose:measurement",
+							"purposes": [
+								"measurement"
+							],
+							"required": true,
+							"requirement": "consent",
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"activity": "sale",
+							"actor": "person",
+							"disabled": false,
+							"group": "purpose:marketing",
+							"id": "sep:crm#marketing#sale",
+							"kind": "separate-switch",
+							"layer": "settings",
+							"locked": false,
+							"operation": "crm",
+							"parent": "purpose:marketing",
+							"purposes": [
+								"marketing"
+							],
+							"required": true,
+							"requirement": "consent",
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"activity": "sale",
+							"actor": "person",
+							"disabled": false,
+							"group": "purpose:marketing",
+							"id": "sep:purpose:marketing#marketing#sale",
+							"kind": "separate-switch",
+							"layer": "settings",
+							"locked": false,
+							"operation": "purpose:marketing",
+							"parent": "purpose:marketing",
+							"purposes": [
+								"marketing"
+							],
+							"required": true,
+							"requirement": "consent",
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "settings-link",
+							"kind": "settings-link",
+							"layer": "first",
+							"locked": false,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "close",
+							"kind": "close",
+							"layer": "first",
+							"locked": false,
+							"required": false,
+							"scope": "device",
+							"viewRevision": "root"
+						}
+					],
+					"engine": "0.0.0+e1",
+					"equalProminence": false,
+					"firstLayer": "choice",
+					"languages": {
+						"default": null,
+						"offer": []
+					},
+					"notices": [],
+					"onClose": "nothing",
+					"onContinue": "nothing",
+					"rejectOnFirstLayer": false,
+					"hash": "envelope:1802c5ad20d7d37b6cfc8e404e06de8d2a9f556570188e02383ccd9187b6559d"
+				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
 				"rights": {},
 				"show": "settings",
 				"staged": {},
 				"v": 1,
+				"view": "view-1",
 				"viewRevision": "root",
 				"wording": {
 					"controls": {
 						"accept-all": {
 							"description": "",
 							"label": "Accept all",
+							"lines": [],
 							"missing": false
 						},
 						"reject-all": {
 							"description": "",
 							"label": "Reject All",
+							"lines": [],
 							"missing": false
 						},
 						"purpose:necessary": {
 							"description": "Required for the app to work. It cannot be turned off.",
 							"label": "Strictly Necessary",
+							"lines": [],
 							"missing": false
 						},
 						"purpose:functionality": {
 							"description": "Enables features you ask for, such as saved settings.",
 							"label": "Functionality",
+							"lines": [],
 							"missing": false
 						},
 						"purpose:experience": {
 							"description": "Improves how the app responds to you.",
 							"label": "Experience",
+							"lines": [],
 							"missing": false
 						},
 						"purpose:measurement": {
 							"description": "Measures how the app is used and how it performs.",
 							"label": "Analytics",
+							"lines": [],
 							"missing": false
 						},
 						"purpose:marketing": {
 							"description": "Shows you advertising that is relevant to you.",
 							"label": "Marketing",
+							"lines": [],
 							"missing": false
 						},
 						"sep:purpose:necessary#necessary#sale": {
 							"description": "",
 							"label": "purpose:necessary (sale)",
+							"lines": [],
 							"missing": false
 						},
 						"sep:purpose:functionality#functionality#sale": {
 							"description": "",
 							"label": "purpose:functionality (sale)",
+							"lines": [],
 							"missing": false
 						},
 						"sep:purpose:experience#experience#sale": {
 							"description": "",
 							"label": "purpose:experience (sale)",
+							"lines": [],
 							"missing": false
 						},
 						"sep:purpose:measurement#measurement#sale": {
 							"description": "",
 							"label": "purpose:measurement (sale)",
+							"lines": [],
 							"missing": false
 						},
 						"sep:crm#marketing#sale": {
 							"description": "",
 							"label": "acme (sale)",
+							"lines": [],
 							"missing": false
 						},
 						"sep:purpose:marketing#marketing#sale": {
 							"description": "",
 							"label": "purpose:marketing (sale)",
+							"lines": [],
 							"missing": false
 						},
 						"settings-link": {
 							"description": "",
 							"label": "Customize",
+							"lines": [],
 							"missing": false
 						},
 						"close": {
 							"description": "",
 							"label": "Dismiss",
+							"lines": [],
 							"missing": false
 						}
 					},
@@ -1524,6 +2374,7 @@
 				},
 				"persistentLinks": [],
 				"settings": {
+					"confirming": [],
 					"decisions": [
 						"reject-all",
 						"accept-all"
@@ -1764,49 +2615,175 @@
 					"rejectOnFirstLayer": false,
 					"hash": "envelope:b6b3e3b462c0ebdbf8c88303937b9b7a8054b173538870ceb028fbc1541c250a"
 				},
-				"firstLayerClosed": false,
+				"layer": {
+					"container": "responsive",
+					"controls": [
+						{
+							"grants": {
+								"operations": [],
+								"purposes": []
+							},
+							"group": "primary",
+							"id": "accept-all",
+							"kind": "accept-all",
+							"layer": "first",
+							"locked": false,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "reject-all",
+							"kind": "reject-all",
+							"layer": "settings",
+							"locked": false,
+							"refuses": {
+								"operations": [],
+								"purposes": [
+									"measurement"
+								]
+							},
+							"required": false,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "purpose:measurement",
+							"id": "purpose:measurement",
+							"kind": "purpose-switch",
+							"layer": "settings",
+							"locked": false,
+							"purposes": [
+								"measurement"
+							],
+							"required": true,
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"actor": "guardian",
+							"disabled": false,
+							"group": "purpose:measurement",
+							"id": "step:guardian:analytics@measurement",
+							"kind": "consent-step",
+							"layer": "settings",
+							"locked": false,
+							"operation": "analytics",
+							"parent": "purpose:measurement",
+							"purposes": [
+								"measurement"
+							],
+							"required": true,
+							"requirement": "consent",
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"actor": "self",
+							"disabled": false,
+							"group": "purpose:measurement",
+							"id": "step:self:analytics@measurement",
+							"kind": "consent-step",
+							"layer": "settings",
+							"locked": false,
+							"operation": "analytics",
+							"parent": "purpose:measurement",
+							"purposes": [
+								"measurement"
+							],
+							"required": true,
+							"requirement": "consent",
+							"value": "unanswered",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "settings-link",
+							"kind": "settings-link",
+							"layer": "first",
+							"locked": false,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "close",
+							"kind": "close",
+							"layer": "first",
+							"locked": false,
+							"required": false,
+							"scope": "device",
+							"viewRevision": "root"
+						}
+					],
+					"engine": "0.0.0+e1",
+					"equalProminence": false,
+					"firstLayer": "choice",
+					"languages": {
+						"default": null,
+						"offer": []
+					},
+					"notices": [],
+					"onClose": "nothing",
+					"onContinue": "nothing",
+					"rejectOnFirstLayer": false,
+					"hash": "envelope:b6b3e3b462c0ebdbf8c88303937b9b7a8054b173538870ceb028fbc1541c250a"
+				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
 				"rights": {},
 				"show": "settings",
 				"staged": {},
 				"v": 1,
+				"view": "view-1",
 				"viewRevision": "root",
 				"wording": {
 					"controls": {
 						"accept-all": {
 							"description": "",
 							"label": "Accept all",
+							"lines": [],
 							"missing": false
 						},
 						"reject-all": {
 							"description": "",
 							"label": "Reject All",
+							"lines": [],
 							"missing": false
 						},
 						"purpose:measurement": {
 							"description": "Measures how the app is used and how it performs.",
 							"label": "Analytics",
+							"lines": [],
 							"missing": false
 						},
 						"step:guardian:analytics@measurement": {
 							"description": "Needs a parent or guardian",
 							"label": "Consent from a parent or guardian",
+							"lines": [],
 							"missing": false
 						},
 						"step:self:analytics@measurement": {
 							"description": "",
 							"label": "Your consent",
+							"lines": [],
 							"missing": false
 						},
 						"settings-link": {
 							"description": "",
 							"label": "Customize",
+							"lines": [],
 							"missing": false
 						},
 						"close": {
 							"description": "",
 							"label": "Dismiss",
+							"lines": [],
 							"missing": false
 						}
 					},
@@ -1844,6 +2821,7 @@
 				},
 				"persistentLinks": [],
 				"settings": {
+					"confirming": [],
 					"decisions": [
 						"reject-all",
 						"accept-all"
@@ -1935,7 +2913,7 @@
 					"rejectOnFirstLayer": false,
 					"hash": "envelope:69a41cd45ee0a24f65e884f1a6b65eb45ddad648fd644664813db02fae20ee90"
 				},
-				"firstLayerClosed": false,
+				"layer": null,
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
 				"rights": {
@@ -1949,17 +2927,20 @@
 				"show": "settings",
 				"staged": {},
 				"v": 1,
+				"view": "view-1",
 				"viewRevision": "r1",
 				"wording": {
 					"controls": {
 						"settings-link": {
 							"description": "",
 							"label": "Customize",
+							"lines": [],
 							"missing": false
 						},
 						"right:xt:opt-out-share": {
 							"description": "",
 							"label": "Do not share",
+							"lines": [],
 							"missing": false
 						}
 					},
@@ -1991,11 +2972,565 @@
 					"right:xt:opt-out-share"
 				],
 				"settings": {
+					"confirming": [],
 					"decisions": [],
 					"links": [
 						"right:xt:opt-out-share"
 					],
 					"rows": []
+				}
+			}
+		},
+		{
+			"description": "A two-step lift waiting for its confirmation: the panel shows under the right, for the request the session holds, until the session’s window closes.",
+			"id": "lift-confirming",
+			"kinds": [
+				"right-link"
+			],
+			"screen": {
+				"envelope": {
+					"container": "responsive",
+					"controls": [
+						{
+							"group": "primary",
+							"id": "settings-link",
+							"kind": "settings-link",
+							"layer": "first",
+							"locked": false,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "r2"
+						},
+						{
+							"exercised": [
+								"xt:opt-out-share"
+							],
+							"group": "rights",
+							"id": "right:xt:opt-out-share",
+							"kind": "right-link",
+							"layer": "settings",
+							"locked": true,
+							"required": true,
+							"rights": [
+								"xt:opt-out-share"
+							],
+							"titles": {
+								"en": "Do not share"
+							},
+							"scope": "device",
+							"viewRevision": "r2"
+						}
+					],
+					"engine": "0.0.0+e1",
+					"equalProminence": false,
+					"firstLayer": "none",
+					"languages": {
+						"default": null,
+						"offer": []
+					},
+					"notices": [],
+					"onClose": "nothing",
+					"onContinue": "nothing",
+					"rejectOnFirstLayer": false,
+					"hash": "envelope:57352eb9bb64613bfacc88c8230326143af72a678f33501d9d3256f669f8abf5"
+				},
+				"layer": null,
+				"lifts": [
+					{
+						"control": "right:xt:opt-out-share",
+						"expiresAt": "2026-06-01T00:15:02.000Z",
+						"requestId": "id-0005",
+						"right": "xt:opt-out-share"
+					}
+				],
+				"privacyPolicyUrl": "https://example.com/privacy",
+				"rights": {
+					"xt:opt-out-share": {
+						"held": false,
+						"icon": null,
+						"persistent": true,
+						"title": "Do not share"
+					}
+				},
+				"show": "settings",
+				"staged": {},
+				"v": 1,
+				"view": "view-1",
+				"viewRevision": "r2",
+				"wording": {
+					"controls": {
+						"settings-link": {
+							"description": "",
+							"label": "Customize",
+							"lines": [],
+							"missing": false
+						},
+						"right:xt:opt-out-share": {
+							"description": "",
+							"label": "Do not share",
+							"lines": [],
+							"missing": false
+						}
+					},
+					"language": "en",
+					"strings": {
+						"acceptAll": "Accept All",
+						"acknowledge": "Acknowledge",
+						"body": "Choose how your data may be used. You can change this at any time.",
+						"confirmRightLift": "Confirm",
+						"confirmRightLiftDescription": "Confirm that you want to withdraw this request. This expires in 15 minutes.",
+						"customize": "Customize",
+						"dialogDescription": "Pick the categories you allow below.",
+						"dialogTitle": "Privacy Settings",
+						"dismiss": "Dismiss",
+						"liftRight": "Withdraw this request",
+						"noticeAtCollection": "Notice at Collection",
+						"rejectAll": "Reject All",
+						"rightExercised": "Your request was recorded.",
+						"save": "Save Settings",
+						"saveError": "Your choices could not be saved. Try again.",
+						"signalStatus": "Opt-Out Request Honored",
+						"title": "Your privacy choices"
+					}
+				}
+			},
+			"layout": {
+				"firstLayer": null,
+				"persistentLinks": [
+					"right:xt:opt-out-share"
+				],
+				"settings": {
+					"confirming": [
+						"right:xt:opt-out-share|xt:opt-out-share"
+					],
+					"decisions": [],
+					"links": [
+						"right:xt:opt-out-share"
+					],
+					"rows": []
+				}
+			}
+		},
+		{
+			"description": "The settings link carrying the objectable notice, labelled and followed by its settingsLink words.",
+			"id": "settings-link-words",
+			"kinds": [
+				"settings-link"
+			],
+			"screen": {
+				"envelope": {
+					"container": "responsive",
+					"controls": [
+						{
+							"group": "objections",
+							"id": "object:chat",
+							"kind": "objection-switch",
+							"layer": "settings",
+							"locked": false,
+							"operation": "chat",
+							"required": true,
+							"value": true,
+							"vendor": "acme",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "settings-link",
+							"kind": "settings-link",
+							"layer": "first",
+							"locked": false,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "links",
+							"id": "links:settings",
+							"kind": "settings-link",
+							"layer": "first",
+							"locked": false,
+							"notice": {
+								"id": "@settings-link",
+								"version": "notice:70ef4719b25d87ecc8bcbf7d804869f68ce3c2aa759e423120351b1860be6c66"
+							},
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						}
+					],
+					"engine": "0.0.0+e1",
+					"equalProminence": false,
+					"firstLayer": "none",
+					"languages": {
+						"default": null,
+						"offer": []
+					},
+					"notices": [
+						"notice:70ef4719b25d87ecc8bcbf7d804869f68ce3c2aa759e423120351b1860be6c66"
+					],
+					"onClose": "nothing",
+					"onContinue": "nothing",
+					"rejectOnFirstLayer": false,
+					"hash": "envelope:9974217850ac4ddb875cd3fc6351c9353c6c1c0829081bcfe64fa6626fd6b0ef"
+				},
+				"layer": null,
+				"lifts": [],
+				"privacyPolicyUrl": "https://example.com/privacy",
+				"rights": {},
+				"show": "first-layer",
+				"staged": {},
+				"v": 1,
+				"view": "view-1",
+				"viewRevision": "root",
+				"wording": {
+					"controls": {
+						"object:chat": {
+							"description": "",
+							"label": "acme",
+							"lines": [],
+							"missing": false
+						},
+						"settings-link": {
+							"description": "",
+							"label": "Customize",
+							"lines": [],
+							"missing": false
+						},
+						"links:settings": {
+							"description": "",
+							"label": "Privacy settings",
+							"lines": [
+								"You can object to chat."
+							],
+							"missing": false
+						}
+					},
+					"language": "en",
+					"strings": {
+						"acceptAll": "Accept All",
+						"acknowledge": "Acknowledge",
+						"body": "Choose how your data may be used. You can change this at any time.",
+						"confirmRightLift": "Confirm",
+						"confirmRightLiftDescription": "Confirm that you want to withdraw this request. This expires in 15 minutes.",
+						"customize": "Customize",
+						"dialogDescription": "Pick the categories you allow below.",
+						"dialogTitle": "Privacy Settings",
+						"dismiss": "Dismiss",
+						"liftRight": "Withdraw this request",
+						"noticeAtCollection": "Notice at Collection",
+						"rejectAll": "Reject All",
+						"rightExercised": "Your request was recorded.",
+						"save": "Save Settings",
+						"saveError": "Your choices could not be saved. Try again.",
+						"signalStatus": "Opt-Out Request Honored",
+						"title": "Your privacy choices"
+					}
+				}
+			},
+			"layout": {
+				"firstLayer": null,
+				"persistentLinks": [
+					"links:settings"
+				],
+				"settings": {
+					"confirming": [],
+					"decisions": [],
+					"links": [],
+					"rows": [
+						{
+							"children": [],
+							"control": "object:chat",
+							"description": "",
+							"disabled": false,
+							"kind": "objection-switch",
+							"label": "acme",
+							"value": true
+						}
+					]
+				}
+			}
+		},
+		{
+			"description": "A notice whose first-layer body and notice-at-collection link were seen: the session owes no first layer, and the notice stays on screen until the person acts on it.",
+			"id": "notice-delivered",
+			"kinds": [
+				"acknowledge"
+			],
+			"screen": {
+				"envelope": {
+					"container": "responsive",
+					"controls": [
+						{
+							"group": "objections",
+							"id": "object:chat",
+							"kind": "objection-switch",
+							"layer": "settings",
+							"locked": false,
+							"operation": "chat",
+							"required": true,
+							"value": true,
+							"vendor": "acme",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "settings-link",
+							"kind": "settings-link",
+							"layer": "first",
+							"locked": false,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"exercised": [],
+							"group": "rights",
+							"id": "right:xt:opt-out-share",
+							"kind": "right-link",
+							"layer": "settings",
+							"locked": true,
+							"required": true,
+							"rights": [
+								"xt:opt-out-share"
+							],
+							"titles": {
+								"en": "Do not share"
+							},
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "links",
+							"id": "notice-at-collection",
+							"kind": "notice-at-collection-link",
+							"layer": "first",
+							"locked": true,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						}
+					],
+					"engine": "0.0.0+e1",
+					"equalProminence": false,
+					"firstLayer": "none",
+					"languages": {
+						"default": null,
+						"offer": []
+					},
+					"notices": [
+						"notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
+					],
+					"onClose": "nothing",
+					"onContinue": "nothing",
+					"rejectOnFirstLayer": false,
+					"hash": "envelope:c75645383bd7f8e099af83d2438ca8a29bef110e7efa747f89c0485297919213"
+				},
+				"layer": {
+					"container": "responsive",
+					"controls": [
+						{
+							"group": "objections",
+							"id": "object:chat",
+							"kind": "objection-switch",
+							"layer": "settings",
+							"locked": false,
+							"operation": "chat",
+							"required": true,
+							"value": true,
+							"vendor": "acme",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "settings-link",
+							"kind": "settings-link",
+							"layer": "first",
+							"locked": false,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"exercised": [],
+							"group": "rights",
+							"id": "right:xt:opt-out-share",
+							"kind": "right-link",
+							"layer": "settings",
+							"locked": true,
+							"required": true,
+							"rights": [
+								"xt:opt-out-share"
+							],
+							"titles": {
+								"en": "Do not share"
+							},
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "links",
+							"id": "notice-at-collection",
+							"kind": "notice-at-collection-link",
+							"layer": "first",
+							"locked": true,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "acknowledge",
+							"kind": "acknowledge",
+							"layer": "first",
+							"locked": false,
+							"notice": {
+								"id": "xt:device-access",
+								"version": "notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64"
+							},
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "close",
+							"kind": "close",
+							"layer": "first",
+							"locked": false,
+							"required": false,
+							"scope": "device",
+							"viewRevision": "root"
+						}
+					],
+					"engine": "0.0.0+e1",
+					"equalProminence": false,
+					"firstLayer": "notice",
+					"languages": {
+						"default": null,
+						"offer": []
+					},
+					"notices": [
+						"notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64",
+						"notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
+					],
+					"onClose": "nothing",
+					"onContinue": "nothing",
+					"rejectOnFirstLayer": false,
+					"hash": "envelope:2bba417450c36189301e7e5c59cf215b892e9e41f80c05030a4dd0a07c11dd5f"
+				},
+				"lifts": [],
+				"privacyPolicyUrl": "https://example.com/privacy",
+				"rights": {
+					"xt:opt-out-share": {
+						"held": false,
+						"icon": null,
+						"persistent": true,
+						"title": "Do not share"
+					}
+				},
+				"show": "first-layer",
+				"staged": {},
+				"v": 1,
+				"view": "view-1",
+				"viewRevision": "root",
+				"wording": {
+					"controls": {
+						"object:chat": {
+							"description": "",
+							"label": "acme",
+							"lines": [],
+							"missing": false
+						},
+						"settings-link": {
+							"description": "",
+							"label": "Customize",
+							"lines": [],
+							"missing": false
+						},
+						"right:xt:opt-out-share": {
+							"description": "",
+							"label": "Do not share",
+							"lines": [],
+							"missing": false
+						},
+						"notice-at-collection": {
+							"description": "",
+							"label": "Notice at Collection",
+							"lines": [],
+							"missing": false
+						},
+						"acknowledge": {
+							"description": "",
+							"label": "Acknowledge",
+							"lines": [],
+							"missing": false
+						},
+						"close": {
+							"description": "",
+							"label": "Dismiss",
+							"lines": [],
+							"missing": false
+						}
+					},
+					"language": "en",
+					"strings": {
+						"acceptAll": "Accept All",
+						"acknowledge": "Acknowledge",
+						"body": "We process your data to deliver this app. Learn more in the settings.",
+						"confirmRightLift": "Confirm",
+						"confirmRightLiftDescription": "Confirm that you want to withdraw this request. This expires in 15 minutes.",
+						"customize": "Customize",
+						"dialogDescription": "Pick the categories you allow below.",
+						"dialogTitle": "Privacy Settings",
+						"dismiss": "Dismiss",
+						"liftRight": "Withdraw this request",
+						"noticeAtCollection": "Notice at Collection",
+						"rejectAll": "Reject All",
+						"rightExercised": "Your request was recorded.",
+						"save": "Save Settings",
+						"saveError": "Your choices could not be saved. Try again.",
+						"signalStatus": "Opt-Out Request Honored",
+						"title": "Your privacy choices"
+					}
+				}
+			},
+			"layout": {
+				"firstLayer": {
+					"actions": [
+						"acknowledge",
+						"settings-link"
+					],
+					"close": "close",
+					"links": [
+						"notice-at-collection"
+					],
+					"objections": []
+				},
+				"persistentLinks": [
+					"right:xt:opt-out-share",
+					"notice-at-collection"
+				],
+				"settings": {
+					"confirming": [],
+					"decisions": [],
+					"links": [
+						"right:xt:opt-out-share",
+						"notice-at-collection"
+					],
+					"rows": [
+						{
+							"children": [],
+							"control": "object:chat",
+							"description": "",
+							"disabled": false,
+							"kind": "objection-switch",
+							"label": "acme",
+							"value": true
+						}
+					]
 				}
 			}
 		},
@@ -2052,7 +3587,7 @@
 					"rejectOnFirstLayer": false,
 					"hash": "envelope:1b5fe65381f3968c3f82ab1d99233d707b882ef88076993527f68f1cce6549d1"
 				},
-				"firstLayerClosed": false,
+				"layer": null,
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
 				"rights": {
@@ -2072,17 +3607,20 @@
 				"show": "settings",
 				"staged": {},
 				"v": 1,
+				"view": "view-1",
 				"viewRevision": "root",
 				"wording": {
 					"controls": {
 						"settings-link": {
 							"description": "",
 							"label": "Customize",
+							"lines": [],
 							"missing": false
 						},
 						"right-group:choices": {
 							"description": "",
 							"label": "Do not sell",
+							"lines": [],
 							"missing": false
 						}
 					},
@@ -2114,6 +3652,7 @@
 					"right-group:choices"
 				],
 				"settings": {
+					"confirming": [],
 					"decisions": [],
 					"links": [
 						"right-group:choices"
@@ -2174,7 +3713,7 @@
 					"rejectOnFirstLayer": false,
 					"hash": "envelope:a0ba9528d9a97bec4d92ae43e4a2c1ff01f3bba54e29fc3d0b990ed2880f68a1"
 				},
-				"firstLayerClosed": false,
+				"layer": null,
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
 				"rights": {
@@ -2188,17 +3727,20 @@
 				"show": "first-layer",
 				"staged": {},
 				"v": 1,
+				"view": "view-1",
 				"viewRevision": "root",
 				"wording": {
 					"controls": {
 						"settings-link": {
 							"description": "",
 							"label": "Customize",
+							"lines": [],
 							"missing": false
 						},
 						"right:xt:opt-out-share": {
 							"description": "",
 							"label": "Do not share",
+							"lines": [],
 							"missing": false
 						}
 					},
@@ -2230,6 +3772,7 @@
 					"right:xt:opt-out-share"
 				],
 				"settings": {
+					"confirming": [],
 					"decisions": [],
 					"links": [
 						"right:xt:opt-out-share"
@@ -2339,7 +3882,100 @@
 					"rejectOnFirstLayer": false,
 					"hash": "envelope:2bba417450c36189301e7e5c59cf215b892e9e41f80c05030a4dd0a07c11dd5f"
 				},
-				"firstLayerClosed": false,
+				"layer": {
+					"container": "responsive",
+					"controls": [
+						{
+							"group": "objections",
+							"id": "object:chat",
+							"kind": "objection-switch",
+							"layer": "settings",
+							"locked": false,
+							"operation": "chat",
+							"required": true,
+							"value": true,
+							"vendor": "acme",
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "settings-link",
+							"kind": "settings-link",
+							"layer": "first",
+							"locked": false,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"exercised": [],
+							"group": "rights",
+							"id": "right:xt:opt-out-share",
+							"kind": "right-link",
+							"layer": "settings",
+							"locked": true,
+							"required": true,
+							"rights": [
+								"xt:opt-out-share"
+							],
+							"titles": {
+								"en": "Do not share"
+							},
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "links",
+							"id": "notice-at-collection",
+							"kind": "notice-at-collection-link",
+							"layer": "first",
+							"locked": true,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "acknowledge",
+							"kind": "acknowledge",
+							"layer": "first",
+							"locked": false,
+							"notice": {
+								"id": "xt:device-access",
+								"version": "notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64"
+							},
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"group": "primary",
+							"id": "close",
+							"kind": "close",
+							"layer": "first",
+							"locked": false,
+							"required": false,
+							"scope": "device",
+							"viewRevision": "root"
+						}
+					],
+					"engine": "0.0.0+e1",
+					"equalProminence": false,
+					"firstLayer": "notice",
+					"languages": {
+						"default": null,
+						"offer": []
+					},
+					"notices": [
+						"notice:08ba4c7c3f97a67b917c0bdc0a0e434d6f1efadc49d8c35a683bf0090507ad64",
+						"notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
+					],
+					"onClose": "nothing",
+					"onContinue": "nothing",
+					"rejectOnFirstLayer": false,
+					"hash": "envelope:2bba417450c36189301e7e5c59cf215b892e9e41f80c05030a4dd0a07c11dd5f"
+				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
 				"rights": {
@@ -2353,37 +3989,44 @@
 				"show": "settings",
 				"staged": {},
 				"v": 1,
+				"view": "view-1",
 				"viewRevision": "root",
 				"wording": {
 					"controls": {
 						"object:chat": {
 							"description": "",
 							"label": "acme",
+							"lines": [],
 							"missing": false
 						},
 						"settings-link": {
 							"description": "",
 							"label": "Customize",
+							"lines": [],
 							"missing": false
 						},
 						"right:xt:opt-out-share": {
 							"description": "",
 							"label": "Do not share",
+							"lines": [],
 							"missing": false
 						},
 						"notice-at-collection": {
 							"description": "",
 							"label": "Notice at Collection",
+							"lines": [],
 							"missing": true
 						},
 						"acknowledge": {
 							"description": "",
 							"label": "Acknowledge",
+							"lines": [],
 							"missing": false
 						},
 						"close": {
 							"description": "",
 							"label": "Dismiss",
+							"lines": [],
 							"missing": false
 						}
 					},
@@ -2416,20 +4059,17 @@
 						"settings-link"
 					],
 					"close": "close",
-					"links": [
-						"notice-at-collection"
-					],
+					"links": [],
 					"objections": []
 				},
 				"persistentLinks": [
-					"right:xt:opt-out-share",
-					"notice-at-collection"
+					"right:xt:opt-out-share"
 				],
 				"settings": {
+					"confirming": [],
 					"decisions": [],
 					"links": [
-						"right:xt:opt-out-share",
-						"notice-at-collection"
+						"right:xt:opt-out-share"
 					],
 					"rows": [
 						{

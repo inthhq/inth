@@ -395,6 +395,12 @@
 					"required": false,
 					"type": "string"
 				},
+				"how": {
+					"nullable": false,
+					"required": false,
+					"type": "string",
+					"values": ["close", "continue"]
+				},
 				"id": {
 					"nullable": false,
 					"required": true,
@@ -404,6 +410,11 @@
 					"nullable": false,
 					"required": false,
 					"type": "boolean"
+				},
+				"requestId": {
+					"nullable": false,
+					"required": false,
+					"type": "string"
 				},
 				"right": {
 					"nullable": false,
@@ -431,6 +442,7 @@
 						"set",
 						"save",
 						"dismiss",
+						"confirm-lift",
 						"cancel-lift",
 						"delivered",
 						"closed"
@@ -481,10 +493,10 @@
 					"required": true,
 					"type": "object"
 				},
-				"firstLayerClosed": {
-					"nullable": false,
+				"layer": {
+					"nullable": true,
 					"required": true,
-					"type": "boolean"
+					"type": "object"
 				},
 				"lifts": {
 					"nullable": false,
@@ -516,6 +528,11 @@
 					"nullable": false,
 					"required": true,
 					"type": "number"
+				},
+				"view": {
+					"nullable": false,
+					"required": true,
+					"type": "string"
 				},
 				"viewRevision": {
 					"nullable": false,

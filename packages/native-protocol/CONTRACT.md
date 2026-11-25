@@ -2786,7 +2786,10 @@ in `inth-consent-ui`) render the session's envelope, and the session in
 JavaScript stays the only place that records acts. The provider connects them
 when it presents (`autoPresent`, a binary with the stock screens) and the
 module has the three methods below; a binary without them shows no native
-screen under contract 2.
+screen under contract 2. While they are connected, `presentPreferences()`
+opens the session's settings on them and answers
+`{ status: presented, sessionId: session-screen, presentation: preferences }`
+without calling native's contract-1 preferences.
 
     showSessionScreen(screen: string): Promise<void>            JavaScript to native
     closeSessionScreen(): Promise<void>                         JavaScript to native
@@ -2806,69 +2809,98 @@ The screen is `sessionScreen` in `bridge/payloads.json`, declared as
 
     v                 1
     show              first-layer | settings
+    view              names what this screen shows: the session's capture()
+                      with the first layer drawn; a new name when either moves
     viewRevision      the envelope's view revision
     envelope          the session's Envelope, unchanged
-    wording           { language, controls: { id: { label, description, missing } },
-                        strings: { title, body, acceptAll, ..., saveError } }
+    layer             the Envelope the first layer is drawn from: the session's
+                      while it owes one, a notice layer whose notice was
+                      delivered until the person acts on it or anything is
+                      recorded, or null (none owed, or Close put it away)
+    wording           { language, controls: { id: { label, description, missing,
+                      lines } }, strings: { title, body, acceptAll, ..., saveError } }
                       every word as the JavaScript stock components show it: the
                       session's wording, else the same package copy; `missing`
-                      marks a locked control without the pack's wording
+                      marks a locked control without the pack's wording; the
+                      settings link carrying a notice takes `settingsLink.label`
+                      as its label and the notice's other `settingsLink.*` words
+                      as `lines`
     rights            { rightId: { title, icon, persistent, held } }
     staged            { controlId: boolean }, the draft's edits
-    lifts             [{ control, right, until }], two-step lifts waiting for
-                      their confirmation until `until` (epoch milliseconds)
-    firstLayerClosed  Close was recorded for this first layer
+    lifts             [{ requestId, control, right, expiresAt }], the session's
+                      two-step lifts waiting for confirm(requestId); a lift
+                      leaves the list when the session's window closes
+                      (`expiresAt`, session clock)
     privacyPolicyUrl  `/init`'s privacy policy, else the provider's
 
-Native renders `envelope.controls` by kind, laid out as the JavaScript
-components lay them out. With `show: first-layer` it shows the first layer the
-envelope owes (`notice` as the notice card, `choice` as the first layer), or,
-once none is owed or Close was recorded, the persistent links: `links:settings`,
+Native renders the controls by kind, laid out as the JavaScript components lay
+them out. A locked control with `missing` renders nothing pressable. With
+`show: first-layer` it shows `layer` (`notice` as the notice card, `choice`
+as the first layer), or, with none, the persistent links: `links:settings`,
 the notice-at-collection link and rights placed as persistent links. Settings
 open from the settings link, from a right link that has more than one right or
 is exercised, or from `show: settings`.
 
 Each intent is `sessionIntent`, declared as `NativeSessionIntent` in
 `packages/react-native/src/protocol/commit.ts`, and carries `viewRevision` and
-`view` (the envelope's `hash`) of the screen it was made on. JavaScript keeps
-the last envelopes it sent by hash and passes the one named as the press's
-`view`, so an expanding press a later restriction overtook is refused as
-`stale-view`; a view it no longer holds is named by its revision alone.
+`view` of the screen it was made on. JavaScript keeps the last views it sent
+and maps `view` back to the capture it showed: a press carries it as its
+`view`, a staged switch keeps it and the save carries each switch's as
+`views`, so an expansion a later restriction overtook is refused as
+`stale-view`. A view it no longer holds is named by its revision alone, and
+its switches are not staged.
 
-    press        control, source (banner | dialog | widget), value?, right?, lift?
-                 session.press(control, { source, view, value, right, lift })
-    set          control, value      stages into the draft; nothing is recorded
-    save         session.save({ draft, view }) through the draft, source dialog
-    dismiss      session.dismiss('close', { source: 'banner' })
-    cancel-lift  control, right      puts a lift's confirmation away
-    delivered    surface (first-layer | settings | persistent-links)
-    closed       settings closed without saving; the draft is dropped
+    press         control, source (banner | dialog | widget), value?, right?, lift?
+                  session.press(control, { source, view, value, right, lift });
+                  a lift pressed again while its confirmation waits asks for
+                  the same request
+    set           control, value      stages into the draft; nothing is recorded
+    save          session.save({ draft, views }) through the draft, source dialog
+    dismiss       how (close | continue)
+                  session.dismiss(how, { source: 'banner' }); `continue` only
+                  from a Continue the host app wires, the stock screens have none
+    confirm-lift  requestId           session.confirm(requestId, { source: 'dialog' })
+    cancel-lift   requestId           session.cancel(requestId)
+    delivered     surface (first-layer | settings | persistent-links), control?
+    closed        settings closed without saving; the draft is dropped
 
-`press`, `save` and `dismiss` are answered with `answerSessionIntent(id,
-json)`, a `sessionIntentResult`: `{ ok, reason?, confirmationRequired? }`.
-Native takes one answered intent at a time and disables the screen's controls
-until it is answered; a refusal shows the package's save error. A decision or
-a save that succeeds in settings closes them.
+`press`, `save`, `dismiss` and `confirm-lift` are answered with
+`answerSessionIntent(id, json)`, a `sessionIntentResult`:
+`{ ok, reason?, confirmationRequired? }`. Native takes one answered intent at a
+time and disables the screen's controls until it is answered; a refusal shows
+the package's save error. A decision or a save that succeeds in settings
+closes them. A decision on the first layer puts it away; acknowledging a kept
+notice layer the envelope no longer offers answers `ok` and puts it away too.
 
 A right link's title only exercises the right. Once exercised it shows the
-status line and a separate lift; a lift whose answer has
-`confirmationRequired` is listed in `lifts`, and native shows its confirmation
-under the right until `until`: Dismiss sends `cancel-lift`, Confirm sends the
-same lift again. A right a signal holds (`rights[id].held`) has no lift. An
+status line and a separate lift; while the right's lift is in `lifts`, native
+shows its confirmation under the right instead: Confirm sends `confirm-lift`
+and Dismiss `cancel-lift`, both naming that `requestId`. The device clock
+plays no part. A right a signal holds (`rights[id].held`) has no lift. An
 `alternativeGroup` with more than one right is one entry that opens the
 choice of its rights. A control or right with `icon: ca-privacy-options` shows
 the CPPA icon after its label.
 
-A surface counts as delivered once at least half of it is inside the window,
-clipped by its parents, for a frame: the first layer's links row, the
-persistent links row, or the settings list. Native sends `delivered` once per
-surface and envelope; JavaScript then marks what the JavaScript surface marks
-for the same envelope, and nothing while a locked control on that surface
+Delivery is per element. Native sends `delivered` for a surface's body (no
+`control`): the first layer's text and the settings list; and for each link
+and objection row (`control`) on the first layer, the persistent links and
+settings. Each is measured on its own: it counts once at least half of it is
+inside the window cut down to its nearest scroll container (Android: its
+bounds clipped by its parents), measured when the screen is presented and
+again after layout, scrolling and window size or rotation changes, a frame
+later; a measurement a newer one or another view overtook counts for nothing.
+Native sends each once per element and view. JavaScript then marks what the
+JavaScript surface marks for the same element of that view: the first layer's
+body its notices, so a fully visible first layer is delivered without a
+press; the settings body the notices it shows; an objection row its route; a
+link carrying a notice its notice, the settings link only with its
+`settingsLink.*` words. Nothing counts while a locked control on that surface
 lacks the pack's wording. Acknowledge is a press and delivers nothing by
 itself.
 
-`session/screens.json` holds a screen per control kind from real sessions
-against the mocked v2 backend, with the layout the JavaScript components draw
-for it, generated by
+`session/screens.json` holds screens from real sessions against the mocked v2
+backend, every control kind included, with the layout the JavaScript
+components draw for each (controls with `missing` left out, and each right
+showing its lift confirmation), generated by
 `packages/react-native/src/session/__tests__/native-screens.test.ts`. The Swift
 and Kotlin screen tests decode every case and must lay it out the same way.

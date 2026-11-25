@@ -28,6 +28,7 @@ import {
 	onConsentPresenterOutcome,
 	presentPreferences,
 	sessionPrivacyPolicyUrl,
+	setSessionScreens,
 } from '../native/presenter';
 import { connectNativeScreens } from '../session/native-screens';
 import type { NativeScreensModule } from '../session/native-screens';
@@ -362,7 +363,11 @@ export const InthProvider = ({
 				privacyPolicyUrl: privacyPolicyUrl ?? null,
 			}
 		);
-		return screens.stop;
+		const unroute = setSessionScreens(screens);
+		return () => {
+			unroute();
+			screens.stop();
+		};
 	}, [client, presentsSession, privacyPolicyUrl, session]);
 
 	// An inner provider that was given nothing keeps the ancestor's measurement

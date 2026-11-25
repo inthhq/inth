@@ -3,26 +3,22 @@
  *
  * The session stays in JavaScript and stays the only place that records
  * acts. This hands the native screens the envelope, its words and the view
- * revision through `showSessionScreen`, and turns what native sends back
+ * through `showSessionScreen`, and turns what native sends back
  * (`onSessionScreenIntent`) into the same session calls the JavaScript
- * stock components make: presses carry the envelope they were pressed on,
- * switches stage into one draft saved with `save({ draft, view })`, Close
- * goes to `dismiss` with its source, and a surface counts as delivered only
- * when native saw it half on screen and every locked control on it has the
- * pack's wording.
+ * stock components make: presses carry the `session.capture()` they were
+ * pressed in, switches stage into one draft with the view each was set in
+ * and save with `views`, a two-step lift's second step is `confirm` of the
+ * request it shows, Close and Continue go to `dismiss` with their source,
+ * and each surface body, link and objection row counts as delivered only
+ * when native saw it half on screen and every locked control on its
+ * surface has the pack's wording.
  */
 
 import type { ConsentCopy } from '../components/internal/copy';
-import {
-	liftKey,
-	LIFT_WINDOW_MS,
-	pendingLifts,
-	setLiftStarted,
-	signalHolds,
-	subscribePendingLifts,
-} from '../components/internal/session-rights';
+import { signalHolds } from '../components/internal/session-rights';
 import {
 	buildSessionRows,
+	carriesNotice,
 	deliverLinks,
 	deliverSurface,
 	persistentLinks,
@@ -40,12 +36,19 @@ import type {
 	NativeSessionControlText,
 	NativeSessionRight,
 	NativeSessionScreen,
+	NativeSessionSurface,
 } from '../protocol/snapshot';
 import { createSessionDraft } from './session-draft';
 import type { SessionDraft } from './session-draft';
-import { controlLabel, lockedWording, sessionText } from './session-text';
+import {
+	controlLabel,
+	lockedTextMissing,
+	lockedWording,
+	sessionText,
+	slotsUnder,
+} from './session-text';
 import type { SessionText } from './session-text';
-import type { ConsentSession, PressOptions } from './types';
+import type { ConsentSession, PressOptions, SessionCapture } from './types';
 
 /** The native module's contract-2 screen methods. */
 export interface NativeScreensModule {
@@ -84,7 +87,7 @@ export interface NativeScreens {
 export const viewRevisionOf = (envelope: Envelope): string =>
 	envelope.controls[0]?.viewRevision ?? envelope.hash;
 
-/** How many sent envelopes an intent may still name. */
+/** How many sent views an intent may still name. */
 const KEPT_VIEWS = 8;
 
 const flatten = (rows: readonly ConsentSessionRow[]): ConsentSessionRow[] =>
@@ -123,11 +126,11 @@ const fallbackLabel = function fallbackLabel(
 
 /** The package strings the native screens show beside the controls. */
 const screenStrings = function screenStrings(
-	envelope: Envelope,
+	firstLayer: Envelope['firstLayer'],
 	text: SessionText | null,
 	copy: ConsentCopy
 ): Record<string, string> {
-	const notice = envelope.firstLayer === 'notice';
+	const notice = firstLayer === 'notice';
 	return {
 		acceptAll: copy.acceptAll,
 		acknowledge: copy.acknowledge,
@@ -157,10 +160,10 @@ const screenStrings = function screenStrings(
 const rightsOf = function rightsOf(
 	session: ConsentSession,
 	text: SessionText | null,
-	envelope: Envelope
+	envelopes: readonly Envelope[]
 ): Record<string, NativeSessionRight> {
 	const rights: Record<string, NativeSessionRight> = {};
-	for (const control of envelope.controls) {
+	for (const control of envelopes.flatMap((envelope) => envelope.controls)) {
 		for (const right of control.rights ?? []) {
 			const policy = session.policy?.rights.find((each) => each.id === right);
 			rights[right] ??= {
@@ -174,15 +177,22 @@ const rightsOf = function rightsOf(
 	return rights;
 };
 
+/** Whether the stock components draw `control` as a link with its `settingsLink.*` words. */
+const showsNoticeWords = (control: EnvelopeControl): boolean =>
+	control.kind === 'settings-link' &&
+	control.notice !== undefined &&
+	control.group !== 'primary';
+
 /** What {@link buildNativeSessionScreen} needs besides the session. */
 export interface NativeScreenState {
 	readonly copy: ConsentCopy;
 	readonly draft: SessionDraft;
-	readonly firstLayerClosed: boolean;
+	/** The first layer on screen, or `null`. */
+	readonly layer: Envelope | null;
 	readonly privacyPolicyUrl: string | null;
 	readonly show: NativeSessionScreen['show'];
-	/** The current time, epoch milliseconds. */
-	readonly now?: number;
+	/** The name of the view this screen shows. */
+	readonly view: string;
 }
 
 /**
@@ -204,7 +214,7 @@ export const buildNativeSessionScreen = function buildNativeSessionScreen(
 		return null;
 	}
 	const text = sessionText(session);
-	const { copy, draft } = state;
+	const { copy, draft, layer } = state;
 	const staged = draft.getValues();
 	const rows = buildSessionRows(envelope, {
 		copy,
@@ -218,106 +228,147 @@ export const buildNativeSessionScreen = function buildNativeSessionScreen(
 			row,
 		])
 	);
+	const disclosure = slotsUnder(session, text, 'settingsLink.');
 	const controls: Record<string, NativeSessionControlText> = {};
-	for (const control of envelope.controls) {
+	for (const control of [...envelope.controls, ...(layer?.controls ?? [])]) {
 		const row = rowText.get(control.id);
-		controls[control.id] = {
+		const words = showsNoticeWords(control) ? disclosure : [];
+		controls[control.id] ??= {
 			description: row?.description ?? '',
 			label:
+				words.find(([id]) => id === 'settingsLink.label')?.[1].text ??
 				row?.label ??
 				controlLabel(
 					text,
 					control,
 					fallbackLabel(session, text, control, copy)
 				),
-			missing: control.locked && text?.control(control) === undefined,
+			lines: words
+				.filter(([id]) => id !== 'settingsLink.label')
+				.map(([, slot]) => slot.text),
+			missing: lockedTextMissing(text, control),
 		};
 	}
 	return {
 		envelope,
-		firstLayerClosed: state.firstLayerClosed,
-		lifts: pendingLifts(session, state.now).map(([key, at]) => {
-			const split = key.lastIndexOf('|');
-			return {
-				control: key.slice(0, split),
-				right: key.slice(split + 1),
-				until: at + LIFT_WINDOW_MS,
-			};
-		}),
+		layer,
+		lifts: session.pendingLifts.flatMap((lift) =>
+			lift.control === null
+				? []
+				: [
+						{
+							control: lift.control,
+							expiresAt: lift.expiresAt,
+							requestId: lift.requestId,
+							right: lift.right,
+						},
+					]
+		),
 		privacyPolicyUrl:
 			session.view?.legalLinks.privacyPolicy ?? state.privacyPolicyUrl,
-		rights: rightsOf(session, text, envelope),
+		rights: rightsOf(
+			session,
+			text,
+			layer === null ? [envelope] : [envelope, layer]
+		),
 		show: state.show,
 		staged: Object.fromEntries(staged),
 		v: 1,
+		view: state.view,
 		viewRevision: viewRevisionOf(envelope),
 		wording: {
 			controls,
 			language: text?.language ?? '',
-			strings: screenStrings(envelope, text, copy),
+			strings: screenStrings(
+				layer?.firstLayer ?? envelope.firstLayer,
+				text,
+				copy
+			),
 		},
 	};
 };
 
-/**
- * Deliver what a native surface showed, as the JavaScript surface does on
- * the same envelope: nothing while a locked control on it lacks the pack's
- * wording.
- *
- * @param session - The session.
- * @param envelope - The envelope the surface showed.
- * @param surface - Which surface.
- */
-export const deliverNativeSurface = function deliverNativeSurface(
+/** What a screen showed, as an intent names it. */
+export interface NativeShownView {
+	/** The envelope settings and the persistent links showed. */
+	readonly envelope: Envelope;
+	/** The first layer it showed, or `null`. */
+	readonly layer: Envelope | null;
+}
+
+/** The controls a surface of `shown` puts on screen. */
+const surfaceControls = function surfaceControls(
 	session: ConsentSession,
-	envelope: Envelope,
-	surface: 'first-layer' | 'settings' | 'persistent-links'
-): void {
-	const text = sessionText(session);
-	if (surface === 'persistent-links') {
-		const links = persistentLinks(session, envelope);
-		if (links.length > 0 && lockedWording(session, text, links)) {
-			deliverLinks(session, envelope, links);
-		}
-		return;
-	}
+	shown: NativeShownView,
+	surface: NativeSessionSurface
+): EnvelopeControl[] {
+	const { envelope, layer } = shown;
 	if (surface === 'first-layer') {
-		const first = envelope.controls.filter(
+		return (layer?.controls ?? []).filter(
 			(control) => control.layer === 'first'
 		);
-		if (lockedWording(session, text, first)) {
-			deliverSurface(
-				session,
-				[],
-				first.filter((control) => control.kind === 'objection-switch')
-			);
-			deliverLinks(
-				session,
-				envelope,
-				first.filter(
-					(control) =>
-						control.group === 'links' || control.kind === 'right-link'
-				)
-			);
-		}
-		return;
 	}
-	const links = envelope.controls.filter(
+	if (surface === 'persistent-links') {
+		return persistentLinks(session, envelope);
+	}
+	return envelope.controls.filter(
 		(control) =>
+			control.layer === 'settings' ||
 			control.kind === 'right-link' ||
 			control.kind === 'notice-at-collection-link' ||
 			control.kind === 'signal-status'
 	);
-	const shown = envelope.controls.filter(
-		(control) => control.layer === 'settings' || links.includes(control)
-	);
-	if (lockedWording(session, text, shown)) {
-		deliverSurface(
-			session,
-			envelope.notices,
-			envelope.controls.filter((control) => control.kind === 'objection-switch')
-		);
-		deliverLinks(session, envelope, links);
+};
+
+/**
+ * Deliver what one native element showed, as the JavaScript surface does on
+ * the same view: a surface body its notices (the first layer's body its
+ * first-layer notice), an objection row its route, a link carrying a notice
+ * its notice. Nothing while a locked control on that surface lacks the
+ * pack's wording, and nothing from a settings link carrying a notice without
+ * its `settingsLink.*` words.
+ *
+ * @param session - The session.
+ * @param shown - The view the element was on.
+ * @param surface - Which surface.
+ * @param controlId - The link or objection row; absent for the body.
+ */
+export const deliverNativeElement = function deliverNativeElement(
+	session: ConsentSession,
+	shown: NativeShownView,
+	surface: NativeSessionSurface,
+	controlId?: string
+): void {
+	const text = sessionText(session);
+	const controls = surfaceControls(session, shown, surface);
+	const body = surface === 'first-layer' ? shown.layer : shown.envelope;
+	if (controlId === undefined) {
+		if (
+			body !== null &&
+			surface !== 'persistent-links' &&
+			lockedWording(session, text, controls)
+		) {
+			deliverSurface(session, body.notices, []);
+		}
+		return;
+	}
+	const control = controls.find((each) => each.id === controlId);
+	if (
+		body === null ||
+		control === undefined ||
+		lockedTextMissing(text, control) ||
+		!lockedWording(session, text, controls)
+	) {
+		return;
+	}
+	if (control.kind === 'objection-switch') {
+		deliverSurface(session, [], [control]);
+	} else if (
+		carriesNotice(control) &&
+		(control.kind !== 'settings-link' ||
+			slotsUnder(session, text, 'settingsLink.').length > 0)
+	) {
+		deliverLinks(session, body, [control]);
 	}
 };
 
@@ -352,6 +403,63 @@ const pressOptions = function pressOptions(
 	return options;
 };
 
+/** A view this side sent, as an intent names it. */
+interface SentView extends NativeShownView {
+	readonly capture: SessionCapture;
+}
+
+/** The first-layer control a banner press names on the view it was made on. */
+const firstLayerControl = (
+	intent: NativePress,
+	shown: SentView | undefined
+): EnvelopeControl | undefined =>
+	intent.source === 'banner'
+		? shown?.layer?.controls.find(
+				(each) => each.id === intent.control && each.layer === 'first'
+			)
+		: undefined;
+
+/**
+ * What a native press names as its view: the capture it was made in; its
+ * revision alone for a view this side no longer holds; nothing for a first
+ * layer kept on screen after the session moved on, which is not the view it
+ * captured.
+ */
+const namedView = function namedView(
+	intent: NativePress,
+	shown: SentView | undefined
+): Pick<PressOptions, 'view' | 'viewRevision'> {
+	if (shown === undefined) {
+		return { viewRevision: intent.viewRevision };
+	}
+	const kept =
+		firstLayerControl(intent, shown) !== undefined &&
+		shown.layer?.hash !== shown.capture.envelope.hash;
+	return kept ? {} : { view: shown.capture };
+};
+
+/** What makes two views one: the capture's fields and the first layer drawn. */
+const viewKey = (capture: SessionCapture, layer: Envelope | null): string =>
+	JSON.stringify([
+		capture.envelope.hash,
+		capture.expected,
+		capture.after,
+		capture.policy,
+		capture.templateSet,
+		capture.language,
+		capture.account,
+		capture.authority,
+		capture.subjectId,
+		capture.resets,
+		layer?.hash ?? null,
+	]);
+
+const DECISIONS: ReadonlySet<EnvelopeControl['kind']> = new Set([
+	'accept-all',
+	'reject-all',
+	'acknowledge',
+]);
+
 /**
  * Show the native screens for `session` and keep them current until stopped.
  *
@@ -368,15 +476,58 @@ export const connectNativeScreens = function connectNativeScreens(
 	options: NativeScreensOptions
 ): NativeScreens {
 	const draft = createSessionDraft(session);
-	const views = new Map<string, Envelope>();
+	const views = new Map<string, SentView>();
 	let show: NativeSessionScreen['show'] = 'first-layer';
 	let closedFor: string | null = null;
+	let held: {
+		readonly envelope: Envelope;
+		readonly policy: string | null;
+		readonly seq: number;
+	} | null = null;
+	let lastKey: string | null = null;
+	let count = 0;
 	let sent: string | null = null;
 	let stopped = false;
-	let expiry: ReturnType<typeof setTimeout> | undefined;
 
 	const layerKey = (envelope: Envelope): string =>
 		`${session.policy?.hash ?? ''}|${envelope.firstLayer}`;
+
+	/**
+	 * The first layer on screen: the envelope's while the session owes one,
+	 * and a notice layer the person has not acted on after its notice was
+	 * delivered, until anything is recorded meanwhile; none once Close put
+	 * it away.
+	 */
+	const currentLayer = (): Envelope | null => {
+		const { envelope } = session;
+		const policy = session.policy?.hash ?? null;
+		const { seq } = session.state;
+		const live =
+			envelope !== null && envelope.firstLayer !== 'none' ? envelope : null;
+		if (
+			live !== null &&
+			(held?.envelope !== live || held.policy !== policy || held.seq !== seq)
+		) {
+			held = { envelope: live, policy, seq };
+		}
+		const kept =
+			held !== null &&
+			held.envelope.firstLayer === 'notice' &&
+			held.policy === policy &&
+			held.seq === seq
+				? held.envelope
+				: null;
+		const layer = live ?? kept;
+		return layer !== null && closedFor === layerKey(layer) ? null : layer;
+	};
+
+	/** The person acted on the first layer on screen: put it away. */
+	const actedOn = (layer: Envelope | null): void => {
+		if (layer !== null) {
+			closedFor = layerKey(layer);
+		}
+		held = null;
+	};
 
 	const report = (failure: unknown): void => {
 		options.report?.(failure);
@@ -407,28 +558,35 @@ export const connectNativeScreens = function connectNativeScreens(
 		if (stopped) {
 			return;
 		}
-		const { envelope } = session;
-		const screen = buildNativeSessionScreen(session, {
-			copy: options.copy(),
-			draft,
-			firstLayerClosed: envelope !== null && closedFor === layerKey(envelope),
-			privacyPolicyUrl: options.privacyPolicyUrl ?? null,
-			show,
-		});
-		if (screen === null) {
+		const capture = session.capture();
+		if (capture === null) {
 			if (sent !== null) {
 				void close();
 			}
 			return;
 		}
-		views.set(screen.envelope.hash, screen.envelope);
+		const layer = currentLayer();
+		const key = viewKey(capture, layer);
+		if (key !== lastKey) {
+			lastKey = key;
+			count += 1;
+		}
+		const view = `view-${count}`;
+		views.delete(view);
+		views.set(view, { capture, envelope: capture.envelope, layer });
 		while (views.size > KEPT_VIEWS) {
 			views.delete(views.keys().next().value as string);
 		}
-		clearTimeout(expiry);
-		const next = Math.min(...screen.lifts.map((lift) => lift.until));
-		if (Number.isFinite(next)) {
-			expiry = setTimeout(push, Math.max(0, next - Date.now()));
+		const screen = buildNativeSessionScreen(session, {
+			copy: options.copy(),
+			draft,
+			layer,
+			privacyPolicyUrl: options.privacyPolicyUrl ?? null,
+			show,
+			view,
+		});
+		if (screen === null) {
+			return;
 		}
 		const json = JSON.stringify(screen);
 		if (json !== sent) {
@@ -449,7 +607,8 @@ export const connectNativeScreens = function connectNativeScreens(
 
 	const run = async (
 		id: string,
-		act: () => Promise<PressResult>
+		act: () => Promise<PressResult>,
+		accepts: (result: PressResult) => boolean = (result) => result.ok
 	): Promise<PressResult | null> => {
 		let result: PressResult;
 		try {
@@ -458,43 +617,43 @@ export const connectNativeScreens = function connectNativeScreens(
 			void answer(id, { ok: false, reason: 'bridge' });
 			return null;
 		}
-		void answer(id, answerOf(result));
+		void answer(
+			id,
+			!result.ok && accepts(result) ? { ok: true } : answerOf(result)
+		);
 		return result;
 	};
 
 	const press = async (
 		intent: NativePress,
-		shown: Envelope | undefined
+		shown: SentView | undefined
 	): Promise<void> => {
-		const { control, right } = intent;
-		// A view this side no longer holds is named by its revision alone.
-		const named =
-			shown === undefined
-				? { viewRevision: intent.viewRevision }
-				: { view: shown };
-		const result = await run(intent.id, () =>
-			session.press(control, pressOptions(intent, named))
+		const { control } = intent;
+		const layerControl = firstLayerControl(intent, shown);
+		const decides =
+			layerControl !== undefined && DECISIONS.has(layerControl.kind);
+		// A notice layer whose notice was delivered meanwhile owes nothing to acknowledge.
+		const accepts = (result: PressResult): boolean =>
+			result.ok ||
+			(decides &&
+				result.reason === 'not-in-envelope' &&
+				session.firstLayer === 'none');
+		const result = await run(
+			intent.id,
+			() =>
+				session.press(control, pressOptions(intent, namedView(intent, shown))),
+			accepts
 		);
-		if (result === null) {
+		if (result === null || !accepts(result)) {
 			return;
 		}
-		if (right !== undefined) {
-			// A restrictive act on the right cancels a lift waiting for its second step.
-			const waits =
-				intent.lift === true &&
-				result.ok &&
-				result.confirmationRequired !== undefined;
-			setLiftStarted(
-				session,
-				liftKey(control, right),
-				waits ? Date.now() : null
-			);
+		if (decides) {
+			actedOn(shown?.layer ?? null);
 		}
-		const kind = (shown ?? session.envelope)?.controls.find(
+		const kind = (shown?.envelope ?? session.envelope)?.controls.find(
 			(each) => each.id === control
 		)?.kind;
 		if (
-			result.ok &&
 			intent.source === 'dialog' &&
 			(kind === 'accept-all' || kind === 'reject-all')
 		) {
@@ -511,39 +670,47 @@ export const connectNativeScreens = function connectNativeScreens(
 		}
 	};
 
-	const dismiss = async (id: string, view: Envelope | null): Promise<void> => {
+	const dismiss = async (
+		id: string,
+		how: 'close' | 'continue',
+		shown: SentView | undefined
+	): Promise<void> => {
 		const result = await run(id, () =>
-			session.dismiss('close', { source: 'banner' })
+			session.dismiss(how, { source: 'banner' })
 		);
-		if (result?.ok === true && view !== null) {
-			closedFor = layerKey(view);
+		if (result?.ok === true) {
+			actedOn(shown?.layer ?? currentLayer());
 		}
 	};
 
 	const handle = async (intent: NativeSessionIntent): Promise<void> => {
 		const shown = views.get(intent.view);
-		const view = shown ?? session.envelope;
 		switch (intent.type) {
 			case 'press':
 				await press(intent, shown);
 				break;
 			case 'set':
 				if (shown !== undefined) {
-					draft.set(intent.control, intent.value, shown);
+					draft.set(intent.control, intent.value, shown.capture);
 				}
 				break;
 			case 'save':
 				await save(intent.id);
 				break;
 			case 'dismiss':
-				await dismiss(intent.id, view);
+				await dismiss(intent.id, intent.how, shown);
+				break;
+			case 'confirm-lift':
+				await run(intent.id, () =>
+					session.confirm(intent.requestId, { source: 'dialog' })
+				);
 				break;
 			case 'cancel-lift':
-				setLiftStarted(session, liftKey(intent.control, intent.right), null);
+				session.cancel(intent.requestId);
 				break;
 			case 'delivered':
-				if (view !== null) {
-					deliverNativeSurface(session, view, intent.surface);
+				if (shown !== undefined) {
+					deliverNativeElement(session, shown, intent.surface, intent.control);
 				}
 				break;
 			default:
@@ -566,11 +733,7 @@ export const connectNativeScreens = function connectNativeScreens(
 			void handle(intent);
 		}
 	);
-	const stops = [
-		session.subscribe(push),
-		draft.subscribe(push),
-		subscribePendingLifts(push),
-	];
+	const stops = [session.subscribe(push), draft.subscribe(push)];
 	push();
 
 	return {
@@ -580,7 +743,6 @@ export const connectNativeScreens = function connectNativeScreens(
 		},
 		stop() {
 			stopped = true;
-			clearTimeout(expiry);
 			subscription.remove();
 			for (const stop of stops) {
 				stop();
