@@ -249,6 +249,11 @@
 			"import": "./lib/core/dist/session.js",
 			"default": "./lib/core/dist/session.js"
 		},
+		"./wording": {
+			"types": "./lib/core/dist-types/wording.d.ts",
+			"import": "./lib/core/dist/wording.js",
+			"default": "./lib/core/dist/wording.js"
+		},
 		"./static": {
 			"types": "./lib/core/dist-types/static.d.ts",
 			"import": "./lib/core/dist/static.js",
