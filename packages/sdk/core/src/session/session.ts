@@ -100,8 +100,9 @@ import {
 	EPOCH_STORE,
 	TEST_EPOCH_STORE,
 } from './epoch';
+import { gateHas } from './gate-has';
 import type { HasTarget, LegacyCondition } from './has';
-import { hasIn } from './has';
+import { registerContractTwoHas } from './has';
 import { accountOf } from './identity';
 import type { V3Records } from './legacy-import.model';
 import { importV3 } from './legacy-import.model';
@@ -320,6 +321,8 @@ export interface GuardianActor {
 export interface ConsentSession {
 	readonly status: SessionStatus;
 	readonly contract: 1 | 2;
+	/** The `/init` body when it answered contract 1, else `null`. */
+	readonly contractOneAnswer: unknown;
 	readonly policy: ClientPolicy | null;
 	readonly view: PolicyView | null;
 	readonly envelope: Envelope | null;
@@ -376,6 +379,12 @@ export interface ConsentSession {
 	setAge: (age: AgeInput) => Promise<void>;
 	setLanguage: (tag: string) => Promise<void>;
 	identify: (identityToken: string) => Promise<void>;
+	/**
+	 * Reads `readGpc` again: gates close at once for a signal now present,
+	 * and once the mirror holds the server's bindings its `signal.applied`
+	 * is queued (§3.9).
+	 */
+	observeSignals: () => void;
 	flush: () => Promise<void>;
 	/** Drops queued acts and local records in every tab (§3.7 rule 7); resolves once stored. */
 	clear: () => Promise<void>;
@@ -601,6 +610,8 @@ interface Core {
 	alone: Set<string>;
 	status: SessionStatus;
 	contract: 1 | 2;
+	/** The `/init` body that answered contract 1, for the contract-1 kernel to adopt. */
+	contractOneBody: unknown;
 	view: PolicyView | null;
 	context: V2Context | null;
 	/** Tokens minted for the view's resolution: its `/init` and answers to batches sent with one of them (api.md §4.5). */
@@ -1031,6 +1042,7 @@ export const createConsentSession = function createConsentSession(
 	if (options.contract !== 2) {
 		throw new TypeError('createConsentSession needs contract: 2');
 	}
+	registerContractTwoHas(gateHas);
 	const test = isTestSession(options);
 	// A test session reads no production record, v3 keys included (§3.4 rule 10, §3.8).
 	const sessionOptions: ConsentSessionOptions = test
@@ -1081,6 +1093,7 @@ export const createConsentSession = function createConsentSession(
 		clock,
 		context: null,
 		contract: 2,
+		contractOneBody: null,
 		cookie: options.cookie === undefined ? defaultCookie() : options.cookie,
 		deadline: null,
 		deliveredNotices: {},
@@ -3074,6 +3087,7 @@ const sessionView = function sessionView(core: Core): SessionView {
 	return {
 		contract: core.contract,
 		firstLayer: currentFirstLayer(core),
+		held: ageHeld(core),
 		pending: openActs(core).length,
 		policy: core.view?.hashes.policy ?? null,
 		revision: core.server?.revision ?? 'root',
@@ -3434,6 +3448,7 @@ const start = async function start(core: Core): Promise<void> {
 		core.status = 'failed';
 		if (error instanceof ContractOneAnswer) {
 			core.contract = 1;
+			core.contractOneBody = error.body;
 		}
 		diagnostic(core, 'init-failed', error);
 		recompute(core);
@@ -6622,6 +6637,9 @@ const facade = function facade(
 		get contract() {
 			return core.contract;
 		},
+		get contractOneAnswer() {
+			return core.contractOneBody;
+		},
 		dismiss: (how, options = {}) => {
 			const policy = policyOf();
 			const env = envelopeFor(core, scope);
@@ -6656,8 +6674,9 @@ const facade = function facade(
 			return core.gates;
 		},
 		has(target) {
-			return hasIn(
+			return gateHas(
 				{
+					available: core.view !== null && !ageHeld(core),
 					codeServices: core.options.codeServices,
 					contract: 2,
 					gates: core.gates,
@@ -6686,6 +6705,14 @@ const facade = function facade(
 			await core.outbox.idle();
 		},
 		markDelivered: (target) => markDelivered(core, target),
+		observeSignals() {
+			recompute(core);
+			// Writer rule (§3.9): no `signal.applied` before the mirror holds the server's bindings.
+			if (core.status === 'ready' && core.awaiting.size === 0) {
+				queueSignals(core);
+				autoFlush(core);
+			}
+		},
 		get outbox() {
 			return core.outbox;
 		},

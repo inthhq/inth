@@ -15,4 +15,6 @@ export interface SessionView {
 	readonly pending: number;
 	readonly firstLayer: 'none' | 'notice' | 'choice';
 	readonly policy: string | null;
+	/** The view is for another age than the site's current input: every gate reads closed (§3.3). */
+	readonly held: boolean;
 }

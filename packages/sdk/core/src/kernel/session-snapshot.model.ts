@@ -185,6 +185,7 @@ const sessionViewOf = function sessionViewOf(
 	return {
 		contract: session.contract,
 		firstLayer,
+		held: input.view?.held ?? false,
 		pending: input.view?.pending ?? 0,
 		policy: session.view?.hashes.policy ?? null,
 		revision: input.view?.revision ?? 'root',

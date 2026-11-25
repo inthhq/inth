@@ -49,10 +49,8 @@ export {
 } from './client-policy.model';
 export {
 	type GateSource,
-	type HasSource,
 	type HasTarget,
 	type LegacyCondition,
-	type PermissionSource,
 	hasIn,
 } from './has';
 export {
