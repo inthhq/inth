@@ -34,6 +34,7 @@ import {
 } from '../libs/storage-keys';
 import { vendorAxisActive } from '../libs/vendors';
 import { loaderRuleOf } from '../modules/catalogue-rule';
+import type { LoaderRule } from '../modules/gate-key';
 import { declarationGate } from '../modules/gate-key';
 import {
 	deniedVendorIds,
@@ -619,7 +620,11 @@ const contractTwoStartPlan = function contractTwoStartPlan(
 		},
 	};
 	// No native signal adapter runs on the server, so a catalogue `anyOf` reads as `allOf`.
-	const quiet = { deprecated: () => undefined, loaderRule: loaderRuleOf };
+	const loaderRule = (script: Script): LoaderRule | undefined => {
+		const load = loaderRuleOf(script);
+		return load && 'anyOf' in load ? { allOf: load.anyOf } : load;
+	};
+	const quiet = { deprecated: () => undefined, loaderRule };
 	const scripts = serverStartCandidates(options, failedPredicates).flatMap(
 		(script) =>
 			declarationGate(scriptDeclaration(script, quiet), view, () => false).open
