@@ -10,7 +10,11 @@
  * signal adapter is running ({@link activateNativeSignal}). Anything else
  * reads as `allOf`.
  *
+ * Published only as the internal `@inth/sdk-core/internal/catalogue-rule`
+ * subpath, for `@inth/integrations`; the engine's root does not export it.
+ *
  * @packageDocumentation
+ * @internal
  */
 
 import type { Script } from '../libs/script-loader/types';
@@ -82,24 +86,24 @@ export const activateNativeSignal = function activateNativeSignal(
 };
 
 /**
- * The rule a script loads on: the catalogue's, else its own `load` with
- * any `anyOf` read as `allOf`. A catalogue `anyOf` stays `anyOf` only while
- * each listed operation has a running native signal adapter.
+ * The rule a script loads on: the catalogue's, if it attached one. A
+ * catalogue `anyOf` stays `anyOf` only in a browser while each listed
+ * operation has a running native signal adapter: on a server the adapters
+ * run for every request at once, so no one visitor's signal is running.
  */
 export const loaderRuleOf = function loaderRuleOf(
-	script: Script,
-	own: LoaderRule | undefined
+	script: Script
 ): LoaderRule | undefined {
 	const rule = rules.get(script);
-	const load = rule?.load ?? own;
-	if (load === undefined || !('anyOf' in load)) {
-		return load;
+	if (rule === undefined || !('anyOf' in rule.load)) {
+		return rule?.load;
 	}
+	const { anyOf } = rule.load;
 	const signalled =
-		rule !== undefined &&
-		load.anyOf.every((operation) => {
+		typeof window !== 'undefined' &&
+		anyOf.every((operation) => {
 			const adapter = rule.signals?.[operation];
 			return adapter !== undefined && runningAdapters.has(adapter);
 		});
-	return signalled ? load : { allOf: load.anyOf };
+	return signalled ? rule.load : { allOf: anyOf };
 };

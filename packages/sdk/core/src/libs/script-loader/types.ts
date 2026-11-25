@@ -1,7 +1,6 @@
 import type { Vendor } from '@inth/sdk-schema/types';
 
 import type { AllConsentNames } from '../../consent/consent-types';
-import type { LoaderRule } from '../../modules/gate-key';
 import type { ConsentState, SnapshotGate } from '../../types';
 import type { HasCondition } from '../has';
 
@@ -225,14 +224,6 @@ export interface ScriptFields {
 
 	/** Contract 2: a sub-operation of `service`, gated as `service/operation`. */
 	operation?: string;
-
-	/**
-	 * Contract 2: the script loads once every listed operation is open. An
-	 * `anyOf` here reads as `allOf`: only a rule the catalogue attached
-	 * (`withCatalogueLoaderRule`) can load on any one of them.
-	 * @internal
-	 */
-	load?: LoaderRule;
 
 	/**
 	 * Whether this is a callback-only script that doesn't need to load an external resource.

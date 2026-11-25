@@ -113,14 +113,13 @@ export const LOADER_FIELDS = [
 	'iabSpecialFeatures',
 	// The script registry may move it to another URL first, or hold it.
 	'integration',
-	// Contract-2 gates need the engine's policy.
-	'load',
 	'observeConsentBeforeLoad',
 	'onBeforeLoad',
 	'onConsentChange',
 	'onDispose',
 	'onError',
 	'onLoad',
+	// Contract-2 gates need the engine's policy.
 	'operation',
 	// The loader keeps such an element after a revoke without a page mark,
 	// so only it can tell whether the element is already there.

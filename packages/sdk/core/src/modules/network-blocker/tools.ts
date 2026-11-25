@@ -33,9 +33,17 @@ export const networkBlockerTools: NetworkBlockerTools = {
 	evaluate: evaluateConsent,
 	failBlockedXhr,
 	forgetOwners: forgetOwnedVendors,
-	gate: (declaration, snapshot) =>
-		declarationGate(declaration, snapshot, (condition) =>
-			hasIn(snapshot, condition)
+	gate: (rule, snapshot) =>
+		declarationGate(
+			{
+				category: rule.category,
+				operation: rule.operation,
+				purpose: rule.purpose,
+				service: rule.service,
+				vendor: rule.vendor,
+			},
+			snapshot,
+			(condition) => hasIn(snapshot, condition)
 		),
 	releaseHolds: releaseNetworkRequests,
 	ruleMatches,

@@ -211,15 +211,6 @@ export {
 	emitScriptDebugEvent,
 	subscribeToScriptDebugEvents,
 } from './libs/script-loader/debug';
-export type {
-	CatalogueLoaderRule,
-	NativeSignalAdapter,
-} from './modules/catalogue-rule';
-export {
-	activateNativeSignal,
-	withCatalogueLoaderRule,
-} from './modules/catalogue-rule';
-
 // -- Provider option types -----------------------------------------------------
 export type {
 	AdditionalConsentConfig,

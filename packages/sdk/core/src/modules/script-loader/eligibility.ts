@@ -58,7 +58,7 @@ export const scriptDeclaration = function scriptDeclaration(
 	script: Script,
 	tools: Pick<ScriptLoaderTools, 'deprecated' | 'loaderRule'>
 ): GateDeclaration {
-	const load = tools.loaderRule(script, script.load);
+	const load = tools.loaderRule(script);
 	if (script.alwaysLoad) {
 		tools.deprecated(
 			`[inth] Script "${script.id}" sets alwaysLoad, which contract 2 ignores: it gates on ${script.service || script.purpose ? 'its service or purpose' : "purpose 'necessary'"}. Name the operation that may run before a choice instead.`
