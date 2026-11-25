@@ -641,7 +641,19 @@ export const connectNativeScreens = function connectNativeScreens(
 		const result = await run(
 			intent.id,
 			() =>
-				session.press(control, pressOptions(intent, namedView(intent, shown))),
+				layerControl?.kind === 'acknowledge' && shown !== undefined
+					? session.acknowledge({
+							source: intent.source,
+							// The notice layer drawn, which stays on screen after the session moved on.
+							view: {
+								...shown.capture,
+								envelope: shown.layer ?? shown.capture.envelope,
+							},
+						})
+					: session.press(
+							control,
+							pressOptions(intent, namedView(intent, shown))
+						),
 			accepts
 		);
 		if (result === null || !accepts(result)) {
