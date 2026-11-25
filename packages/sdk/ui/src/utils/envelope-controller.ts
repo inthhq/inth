@@ -288,6 +288,8 @@ export interface SurfaceConfirm {
 	readonly requestId: string;
 	/** Epoch ms of core's deadline on the session clock, for display; core closes the window. */
 	readonly deadline: number;
+	/** Times the lift was asked for again while this was open: the surface nudges it. */
+	readonly nudges: number;
 }
 
 export interface SurfaceState {
@@ -354,6 +356,8 @@ export interface SurfaceState {
 	readonly confirm: SurfaceConfirm | null;
 	/** `note.stale-view`, shown after core refused a choice made in a view that has since changed. */
 	readonly staleNote: string | undefined;
+	/** Whether the settings draft changes a control, so Save has something to record. */
+	readonly dirty: boolean;
 	/** Persistent carriers; the banner's are on `banner.carriers`. */
 	readonly carriers: Partial<Record<CarrierId, SurfaceCarrier>>;
 	/**
@@ -865,6 +869,10 @@ export const createSurfaceController = function createSurfaceController(
 			confirmYesText: slots['confirm.lift.yes'],
 			container: layoutEnv?.container ?? null,
 			description: shown?.body?.text,
+			dirty: [...draft].some(([id, value]) => {
+				const control = env?.controls.find((c) => c.id === id);
+				return control !== undefined && value !== (control.value === true);
+			}),
 			envelope: env,
 			errors,
 			exercisedText: slots['status.exercised'],
@@ -1057,6 +1065,8 @@ export const createSurfaceController = function createSurfaceController(
 		confirm = {
 			control,
 			deadline: Date.parse(step.expiresAt),
+			// Asked for again while its confirmation is open: a nudge.
+			nudges: confirm?.requestId === step.requestId ? confirm.nudges + 1 : 0,
 			requestId: step.requestId,
 			right,
 		};

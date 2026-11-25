@@ -64,7 +64,10 @@ import { InlineLegalLinks } from '~/components/shared/primitives/legal-links/inl
 import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links/inline-legal-links';
 import { BrandMarkIcon } from '~/components/shared/ui/brand-mark-icon';
 import { toSaveUISource } from '~/context/consent-tracking-context';
-import { useSessionSurface } from '~/context/session-surface-context';
+import {
+	SessionSurfaceContext,
+	useSessionSurface,
+} from '~/context/session-surface-context';
 import { ignoreHostText } from '~/context/session-text';
 import { LocalThemeContext } from '~/context/theme-context';
 import { ConsentDraftProvider, useConsentDraftStore } from '~/draft';
@@ -297,7 +300,19 @@ const SurfaceContent = ({
 	const { theme } = useTheme();
 	const { session, state } = useSurfaceSession();
 	// Contract 2: the envelope controller decides what shows (impl/sdk.md §4.2).
-	const envelope = useSessionSurface();
+	const liveEnvelope = useSessionSurface();
+	const liveBanner = liveEnvelope?.banner ?? null;
+	// The prompt keeps what it shows while it animates out, as contract 1's
+	// does (BNR-06). The controller drops its banner the moment the first
+	// layer is answered, so the exit renders the last state that had one.
+	const [heldEnvelope, setHeldEnvelope] = useState(liveEnvelope);
+	if (liveBanner && heldEnvelope !== liveEnvelope) {
+		setHeldEnvelope(liveEnvelope);
+	}
+	const envelope =
+		liveEnvelope && !liveBanner && heldEnvelope?.banner
+			? heldEnvelope
+			: liveEnvelope;
 	const shownBanner = envelope?.banner ?? null;
 	// The options chunk this prompt shows: the envelope's rows under contract 2.
 	const optionsModule = envelope ? sessionPanelModule : panelModule;
@@ -307,9 +322,13 @@ const SurfaceContent = ({
 	const phone = usePhoneLayout();
 	const reducedMotion = useReducedMotion();
 	const sheetsReady = useSurfaceSheetsReady(sheets, noStyle);
+	// The exit keeps the layout it showed with, too: an answered first layer
+	// resolves another (a notice never blocks; what follows it may).
+	const shownContainer =
+		envelope !== liveEnvelope && envelope?.layout ? envelope.layout : container;
 	const layout: ResolvedConsentLayout = phone
-		? container.phone
-		: container.desktop;
+		? shownContainer.phone
+		: shownContainer.desktop;
 	// The effective model: an `iab` rule whose vendor list is unavailable
 	// falls back to the standard opt-in prompt.
 	const sessionVariant: PrivacyChoicesPromptVariant =
@@ -326,7 +345,7 @@ const SurfaceContent = ({
 	// Under a session the banner shows from the first time a first layer is
 	// due until it is answered, and gives way to the dialog (§4.3).
 	const wantsShow = envelope
-		? sheetsReady && shownBanner !== null && activeUI !== 'dialog'
+		? sheetsReady && liveBanner !== null && activeUI !== 'dialog'
 		: sheetsReady &&
 			hasConsentUI &&
 			activeUI === 'banner' &&
@@ -360,8 +379,11 @@ const SurfaceContent = ({
 	}
 	const shellRef = useRef<HTMLDivElement>(null);
 	const cardRef = useRef<HTMLElement>(null);
+	const panelRef = useRef<HTMLDivElement>(null);
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const expandRef = useRef<HTMLButtonElement>(null);
+	/** Customize was pressed before its options rendered: they open once they have. */
+	const pendingOpen = useRef(false);
 	// Contract 2: a notice's own action, contract 1's "Do not sell or share"
 	// link: its first-layer right link, else its settings link. It opens the
 	// rights in place and is bound to its control for the render check.
@@ -439,6 +461,7 @@ const SurfaceContent = ({
 	// them loads the wording formatter; folding them without Save drops the
 	// draft (§3.4: nothing is recorded).
 	const controller = envelope?.controller;
+	const confirmOpen = Boolean(liveEnvelope?.confirm);
 	const choicesShown = wantsShow && optionsOpen;
 	const choicesWereShown = useRef(false);
 	useEffect(() => {
@@ -521,9 +544,17 @@ const SurfaceContent = ({
 				return;
 			}
 			const shell = shellRef.current;
+			const focusInside = Boolean(shell?.contains(document.activeElement));
+			// Contract 2: the rights row's open confirmation closes first, as
+			// contract 1's does (PERM-15). The lift stays unconfirmed.
+			if (confirmOpen && controller && (layout.blocking || focusInside)) {
+				controller.cancelLift();
+				event.preventDefault();
+				return;
+			}
 			const outcome = session.escape({
 				blocking: layout.blocking,
-				focusInside: Boolean(shell?.contains(document.activeElement)),
+				focusInside,
 			});
 			if (outcome === 'ignore') {
 				return;
@@ -535,7 +566,7 @@ const SurfaceContent = ({
 		};
 		document.addEventListener('keydown', onKeyDown);
 		return () => document.removeEventListener('keydown', onKeyDown);
-	}, [phase, session, layout.blocking]);
+	}, [phase, session, layout.blocking, confirmOpen, controller]);
 
 	// The options load with Customize; warm them on intent and with the
 	// dialog's idle warming while the prompt shows.
@@ -624,15 +655,46 @@ const SurfaceContent = ({
 		session.commit();
 		void dismissNotice(actionAt === undefined ? undefined : { actionAt });
 	};
+	const expandedText = envelope
+		? envelope.slots['announce.expanded']
+		: copy.expanded;
 	const expand = () => {
 		void optionsModule.preload();
 		setPanelWanted(true);
 		pendingPanelFocus.current = true;
-		session.expand();
-		session.announce(
-			envelope ? envelope.slots['announce.expanded'] : copy.expanded
-		);
+		// A collapsed Banner has no folded panel: opening it swaps its row
+		// for the header and the options, as before.
+		if (panelReady || barCollapsed) {
+			session.expand();
+			session.announce(expandedText);
+		} else {
+			// The options and the rules that fold them arrive with their
+			// chunk. They open once they have rendered folded, so the height
+			// animates from the folded panel to the rows; opened at once, the
+			// panel would jump to its full height when the rules arrive.
+			pendingOpen.current = true;
+		}
 	};
+	useBrowserLayoutEffect(() => {
+		if (!(panelReady && pendingOpen.current)) {
+			return;
+		}
+		pendingOpen.current = false;
+		const folded = panelRef.current;
+		// The folded panel needs a computed style before it opens, or the
+		// browser has nothing to animate from.
+		// oxlint-disable-next-line no-unused-expressions -- Reading the height computes the style.
+		folded?.offsetHeight;
+		// Its rules arrived with its rows, so the browser has just started
+		// to animate from the unstyled panel to the folded one (the rows
+		// fading out). End that at once: the panel opens from folded, its
+		// rows fading in as the height grows.
+		for (const arriving of folded?.getAnimations?.({ subtree: true }) ?? []) {
+			arriving.finish();
+		}
+		session.expand();
+		session.announce(expandedText);
+	}, [panelReady, session, expandedText]);
 	const warm = () => {
 		void optionsModule.preload();
 		warmDialogChunk();
@@ -693,13 +755,13 @@ const SurfaceContent = ({
 		// hidden while the prompt is. The region keeps its place, and so
 		// its node.
 		return (
-			<>
+			<SessionSurfaceContext.Provider value={envelope}>
 				{pageStatus}
 				<SurfaceStyles
 					sheets={sheets}
 					noStyle={noStyle}
 				/>
-			</>
+			</SessionSurfaceContext.Provider>
 		);
 	}
 
@@ -896,6 +958,7 @@ const SurfaceContent = ({
 						// The collapsed bar has no panel to point at (PERM-09).
 						aria-controls={inBar ? undefined : ids.panel}
 						data-testid={ACTION_TEST_IDS[action]}
+						earlyTap
 						onClick={() => sessionAct(action, layer)}
 						onWarm={warm}
 					/>
@@ -913,6 +976,9 @@ const SurfaceContent = ({
 					look={weight.shared(action)}
 					slotKey={action === 'save' ? 'banner.saveButton' : undefined}
 					data-testid={ACTION_TEST_IDS[action]}
+					// As contract 1: every choice replays a tap made before
+					// hydration, with the options open too; Save does not.
+					earlyTap={action !== 'save'}
 					onClick={() => sessionAct(action, layer)}
 				/>
 			);
@@ -1030,7 +1096,10 @@ const SurfaceContent = ({
 		// Contract 1's options, from the envelope: the rights rows, then the
 		// category group with its vendor tables.
 		panel = (
-			<LazySessionPanel noStyle={noStyle}>
+			<LazySessionPanel
+				noStyle={noStyle}
+				onReady={onPanelReady}
+			>
 				<envelope.parts.RightsRows
 					surface="consent-banner"
 					idPrefix={`inth-pc-${id}`}
@@ -1044,7 +1113,6 @@ const SurfaceContent = ({
 					source="banner"
 					noStyle={noStyle}
 					stale
-					onReady={onPanelReady}
 				/>
 			</LazySessionPanel>
 		);
@@ -1187,6 +1255,7 @@ const SurfaceContent = ({
 					</div>
 				) : (
 					<div
+						ref={panelRef}
 						{...mergeSlotProps(getSlotProps(components, 'banner.expand'), {
 							baseClassName: expandStyles.panel,
 							noStyle,
@@ -1213,8 +1282,10 @@ const SurfaceContent = ({
 		);
 	}
 
+	// The parts under the prompt read the state it renders: the held one
+	// while it animates out.
 	return (
-		<>
+		<SessionSurfaceContext.Provider value={envelope}>
 			{pageStatus}
 			<>
 				{/* Before the buttons, so a tap on them is never missed. */}
@@ -1297,7 +1368,7 @@ const SurfaceContent = ({
 					</div>
 				</div>
 			</>
-		</>
+		</SessionSurfaceContext.Provider>
 	);
 };
 

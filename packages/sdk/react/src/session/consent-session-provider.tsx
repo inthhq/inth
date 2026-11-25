@@ -24,6 +24,8 @@ import type {
 	SessionSurface,
 } from '~/context/session-surface-context';
 import { useActiveUI, useResolvedPresentation, useSetActiveUI } from '~/hooks';
+import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
+import { useKernel } from '~/use-kernel';
 import { useUIConfig } from '~/use-ui-config';
 
 import { sessionParts } from './links';
@@ -142,17 +144,25 @@ export const ConsentSessionProvider = ({
 
 	// The kernel's surface follows the envelope's banner: open while a first
 	// layer waits for an answer, none once it is answered. The prompt's
-	// in-place options, Escape and the rights row's confirmation run on the
-	// kernel's surface session, which only expands a banner the kernel shows;
-	// a contract-1 rule (an opt-out region's, say) must not decide that.
+	// in-place options and Escape run on the kernel's surface session, which
+	// only expands a banner the kernel shows; a contract-1 rule (an opt-out
+	// region's, say) must not decide that. It follows before paint, so a
+	// press as soon as the banner shows already expands, and again whenever
+	// the kernel settles its own surface (its rule resolving after mount).
+	const kernel = useKernel();
 	const bannerOpen = state.banner !== null;
-	useEffect(() => {
-		if (bannerOpen && activeUI === 'none') {
-			setActiveUI('banner');
-		} else if (!bannerOpen && activeUI === 'banner') {
-			setActiveUI('none');
-		}
-	}, [bannerOpen, activeUI, setActiveUI]);
+	useBrowserLayoutEffect(() => {
+		const follow = () => {
+			const shown = kernel.getSnapshot().activeUI ?? 'none';
+			if (bannerOpen && shown === 'none') {
+				setActiveUI('banner');
+			} else if (!bannerOpen && shown === 'banner') {
+				setActiveUI('none');
+			}
+		};
+		follow();
+		return kernel.subscribe(follow);
+	}, [bannerOpen, kernel, setActiveUI]);
 
 	const fixed = useMemo(() => {
 		const host: SurfaceHost = {

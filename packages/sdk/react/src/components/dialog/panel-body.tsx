@@ -492,6 +492,8 @@ const SessionDialogActions = ({
 									: { mode: 'stroke', variant: 'neutral' })
 							}
 							slotKey={action === 'save' ? 'dialog.saveButton' : undefined}
+							// Enabled only once the draft changes a choice (EU-03).
+							disabled={action === 'save' ? !surface.dirty : undefined}
 							data-testid={SESSION_ACTION_TEST_IDS[action]}
 							onClick={() => surface.actions.act(action, surface.host)}
 						/>
@@ -597,6 +599,8 @@ const DialogContent = ({
 	const envelope = useSessionSurface();
 	const bindRef = envelope?.bindRef;
 	const surfaceRef = useMemo(() => bindRef?.('surface'), [bindRef]);
+	const sessionController = envelope?.controller;
+	const confirmOpen = Boolean(envelope?.confirm);
 	const draft = useConsentDraftStore();
 	const hasChanges = useConsentDraftSlice(
 		draft,
@@ -841,6 +845,18 @@ const DialogContent = ({
 			if (event.key !== 'Escape' || event.defaultPrevented) {
 				return;
 			}
+			// Contract 2: with no sheet on top, the rights row's open
+			// confirmation closes first, as contract 1's does (FOC-04). The
+			// lift stays unconfirmed.
+			if (
+				confirmOpen &&
+				sessionController &&
+				session.getState().sheets.length === 0
+			) {
+				sessionController.cancelLift();
+				event.preventDefault();
+				return;
+			}
 			const outcome = session.escape({ blocking: true, focusInside: true });
 			if (outcome !== 'ignore') {
 				event.preventDefault();
@@ -848,7 +864,7 @@ const DialogContent = ({
 		};
 		document.addEventListener('keydown', onKeyDown);
 		return () => document.removeEventListener('keydown', onKeyDown);
-	}, [open, session]);
+	}, [open, session, confirmOpen, sessionController]);
 
 	// A tap on the dimmed parent closes only the sheet, and the tap's click
 	// never lands on what is under it (NEST-04, NEST-05).
@@ -964,7 +980,10 @@ const DialogContent = ({
 				idPrefix={`${prefix}-main`}
 				noStyle={noStyle}
 				stale
-				vendors="accordion"
+				vendors={phone ? 'sheet' : 'accordion'}
+				onOpenVendors={(category, openerKey) =>
+					pushSheet(`${VENDOR_SHEET_PREFIX}${category}`, openerKey)
+				}
 				slotKey="dialog.categoryGroup"
 				vendorTableSlotKey="dialog.vendorTable"
 			/>
@@ -1188,7 +1207,58 @@ const DialogContent = ({
 			state.announcement && state.announcement.layer === shownSheet.id
 				? announcementText(state.announcement)
 				: '';
-		if (vendorCategory) {
+		if (vendorCategory && envelope) {
+			// Contract 2: the same sheet, worded from the pack, over the
+			// envelope's rows for that category.
+			const sheetCopy = envelope.parts.vendorSheet(envelope, vendorCategory);
+			sheet = (
+				<Layer
+					layerRef={sheetRef}
+					titleRef={sheetTitleRef}
+					bodyRef={sheetBodyRef}
+					idPrefix={sheetPrefix}
+					title={sheetCopy.title}
+					intro={sheetCopy.intro}
+					closeLabel={sheetCopy.close}
+					onClose={popSheet}
+					footer={
+						<>
+							<span className={cx(noStyle, styles.footerNote)}>
+								{sheetCopy.note}
+							</span>
+							<div className={cx(noStyle, styles.footerActions)}>
+								<DoneButton
+									cue={0}
+									label={envelope.slots['dialog.done']}
+									cueLabel={envelope.slots['dialog.saved-cue']}
+									noStyle={noStyle}
+									testId="consent-dialog-sheet-done"
+									onClick={popSheet}
+								/>
+							</div>
+						</>
+					}
+					status={status}
+					nested
+					top
+					closing={closing}
+					depth={0}
+					eu={eu}
+					sheetId={shownSheet.id}
+					noStyle={noStyle}
+				>
+					<envelope.parts.CategoryGroup
+						surface="consent-dialog"
+						idPrefix={sheetPrefix}
+						only={vendorCategory}
+						vendors="inline"
+						noStyle={noStyle}
+						slotKey="dialog.categoryGroup"
+						vendorTableSlotKey="dialog.vendorTable"
+					/>
+				</Layer>
+			);
+		} else if (vendorCategory) {
 			const categoryTitle = resolveCategoryTitle(translations, vendorCategory);
 			const vendorCopy = resolveVendorTableCopy(translations, {
 				category: categoryTitle,
@@ -1270,10 +1340,16 @@ const DialogContent = ({
 			: '';
 	// The GPC note replaces the intro, never both (LAY-04). Contract 2: the
 	// dialog's title, intro and close are the pack's (`dialog.*`).
+	const rightLocked =
+		envelope?.rightEntries.some(
+			({ control }) =>
+				control.disabled === true && envelope.text.noteOf(control) !== null
+		) === true;
 	const { closeLabel, intro, title } = envelope
 		? {
 				closeLabel: envelope.slots['dialog.close'],
-				intro: envelope.slots['dialog.intro'],
+				// A locked right's note replaces the intro, as the GPC note does.
+				intro: !eu && rightLocked ? null : envelope.slots['dialog.intro'],
 				title: envelope.slots['dialog.title'],
 			}
 		: {

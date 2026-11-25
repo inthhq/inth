@@ -44,6 +44,10 @@ export const STOCK_PANEL_ENGLISH = {
 		text: 'Opt out',
 	},
 	'right.option.allow': { from: 'privacyChoices.allow', text: 'Allow' },
+	'confirm.lift.description': {
+		from: 'optOut.optInDescription',
+		text: 'Confirming ends your opt-out on this browser.',
+	},
 	'vendors.view': {
 		from: 'privacyChoices.vendorsView',
 		text: 'View {count} vendors',
@@ -85,6 +89,19 @@ export const STOCK_PANEL_ENGLISH = {
 	'vendors.policy': {
 		from: 'privacyChoices.vendorPolicy',
 		text: '{vendor} privacy policy',
+	},
+	// A category's vendors as a sheet over the dialog, on a phone.
+	'vendors.close': {
+		from: 'privacyChoices.vendorsClose',
+		text: 'Close {category} vendors',
+	},
+	'vendors.sheet-intro': {
+		from: 'privacyChoices.nestedSheetNote',
+		text: 'Changes apply when you save in Privacy settings.',
+	},
+	'dialog.sheet-note': {
+		from: 'privacyChoices.saveInSettings',
+		text: 'Save your choices in Privacy settings',
 	},
 } as const satisfies Readonly<Record<string, StockText>>;
 

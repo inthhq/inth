@@ -71,6 +71,7 @@ export const SURFACE_PANEL_SLOTS = [
 	'status.always-on',
 	'right.option.protect',
 	'right.option.allow',
+	'confirm.lift.description',
 	'vendors.view',
 	'vendors.view-one',
 	'vendors.hide',
@@ -83,6 +84,9 @@ export const SURFACE_PANEL_SLOTS = [
 	'vendors.column.policy',
 	'vendors.column.switch',
 	'vendors.policy',
+	'vendors.close',
+	'vendors.sheet-intro',
+	'dialog.sheet-note',
 ] as const satisfies readonly SurfacePanelSlot[];
 
 /** The control fields the slot lookups read. */

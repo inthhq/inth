@@ -26,6 +26,7 @@ import {
 	rightsRowTestIds,
 	RightsRowView,
 } from '~/components/parts/sale-rights-row';
+import { useSurfaceSession } from '~/components/parts/use-surface-session';
 import {
 	composeRefs,
 	useComposedRefs,
@@ -39,7 +40,6 @@ import type {
 	SessionRightsRowsProps,
 	SessionSurface,
 } from '~/context/session-surface-context';
-import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 
 import { ControlLabel, withoutName } from './parts';
 
@@ -61,6 +61,8 @@ const SessionActionButton = createForwardRef<
 			look,
 			onClick,
 			onWarm,
+			earlyTap,
+			disabled,
 			slotKey,
 			baseClassName,
 			...props
@@ -101,10 +103,11 @@ const SessionActionButton = createForwardRef<
 				action="custom-consent"
 				performDefaultAction={false}
 				consentAction={action}
-				earlyTap={layer === 'first'}
+				earlyTap={earlyTap ?? layer === 'first'}
 				isPrimary={isPrimary}
 				slotKey={slotKey}
 				{...(baseClassName ? { baseClassName } : undefined)}
+				{...(disabled === undefined ? undefined : { disabled })}
 				{...look}
 				data-inth-control={controlId}
 				onClick={onClick}
@@ -119,41 +122,38 @@ const SessionActionButton = createForwardRef<
 
 SessionActionButton.displayName = 'SessionActionButton';
 
+/** Ref callbacks by the surface's `bindRef`, which lives as long as its controller. */
+const controlRefs = new WeakMap<object, Map<string, ElementRef>>();
+
 /**
- * One ref callback per control for as long as the surface binds the same
- * way, so a re-render never unbinds and rebinds an element.
+ * The ref callback that binds `control`'s element on `place`, the same one
+ * on every render, so a re-render never unbinds and rebinds an element and
+ * a change to one control leaves the others bound. With `carrier`, it also
+ * delivers the control's objection route once visible (§4.6).
  */
-const useControlRefs = function useControlRefs(
-	surface: SessionSurface | null,
-	carriers = false
-): (control: string) => ElementRef | undefined {
-	const bindRef = surface?.bindRef;
-	const carrierRef = surface?.carrierRef;
-	// Every control the surface may show: the envelope's and the banner's.
-	const ids = [
-		...new Set(
-			[
-				...(surface?.envelope?.controls ?? []),
-				...(surface?.banner?.view.envelope.controls ?? []),
-			].map((c) => c.id)
-		),
-	].join(' ');
-	const refs = useMemo(() => {
-		const out = new Map<string, ElementRef>();
-		if (!(bindRef && carrierRef)) {
-			return out;
-		}
-		for (const control of ids.split(' ').filter(Boolean)) {
-			out.set(
-				control,
-				carriers
-					? composeRefs(bindRef(control), carrierRef(`objection:${control}`))
-					: bindRef(control)
-			);
-		}
-		return out;
-	}, [bindRef, carrierRef, carriers, ids]);
-	return (control) => refs.get(control);
+const boundRef = function boundRef(
+	surface: SessionSurface,
+	place: string,
+	control: string,
+	carrier = false
+): ElementRef {
+	let refs = controlRefs.get(surface.bindRef);
+	if (!refs) {
+		refs = new Map();
+		controlRefs.set(surface.bindRef, refs);
+	}
+	const key = `${place}\n${carrier ? 'carrier' : 'control'}\n${control}`;
+	let ref = refs.get(key);
+	if (!ref) {
+		ref = carrier
+			? composeRefs(
+					surface.bindRef(control),
+					surface.carrierRef(`objection:${control}`)
+				)
+			: surface.bindRef(control);
+		refs.set(key, ref);
+	}
+	return ref;
 };
 
 const rowText = (text: PanelText | null) =>
@@ -170,9 +170,9 @@ const STALE_TEST_IDS = {
  * (impl/sdk.md §4.2): the always-on row, each purpose switch with its
  * operation, separate and step switches in its vendor table, then the
  * objection switches. Edits stage in the controller's draft until Save;
- * objection and step switches press at once. With `rows: 'first-layer'`,
- * the banner's own objection switches, which deliver their objection
- * route once visible (§4.6).
+ * objection and step switches press at once. A first-layer objection
+ * delivers its objection route once visible (§4.6). With
+ * `rows: 'first-layer'`, only the banner's own objection switches.
  */
 const SessionCategoryGroup = ({
 	surface: testIdSurface,
@@ -182,28 +182,28 @@ const SessionCategoryGroup = ({
 	stale,
 	rows: which = 'settings',
 	vendors,
+	only,
+	onOpenVendors,
 	slotKey,
 	vendorTableSlotKey,
-	onReady,
 }: SessionCategoryGroupProps) => {
 	const surface = useSessionSurface();
-	const refOf = useControlRefs(surface);
-	const carrierRefOf = useControlRefs(surface, true);
-	useBrowserLayoutEffect(() => {
-		onReady?.();
-	}, [onReady]);
 	if (!surface) {
 		return null;
 	}
+	// One set of refs per place the group renders in: the banner, the
+	// dialog, and the dialog's vendor sheet.
+	const place = `${testIdSurface}:${idPrefix}`;
 	const panel = envelopePanel(
 		surface,
 		testIdSurface === 'consent-banner' ? 'banner' : 'dialog'
 	);
 	const actions = source ? surface.actions.as(source) : surface.actions;
-	const shown: readonly PanelCategory[] =
+	const listed: readonly PanelCategory[] =
 		which === 'first-layer' ? panel.firstLayerObjections : panel.categories;
-	// A first-layer objection presses on the banner's own view, and
-	// delivers its objection route once visible (§4.6).
+	const shown =
+		only === undefined ? listed : listed.filter((c) => c.key === only);
+	// A first-layer objection presses on the banner's own view.
 	const firstLayer = new Set(
 		panel.firstLayerObjections.flatMap((c) => (c.control ? [c.control.id] : []))
 	);
@@ -214,46 +214,46 @@ const SessionCategoryGroup = ({
 			actions.toggle(control, on);
 		}
 	};
-	const rows = shown.map((category): CategoryRowModel => ({
-		alwaysOn: category.alwaysOn,
-		checked: category.checked,
-		description: rowText(category.description),
-		disabled: category.disabled,
-		key: category.key,
-		note: rowText(category.note),
-		onToggle: (on) => {
-			if (category.control) {
-				toggle(category.control.id, on);
-			}
-		},
-		switchProps: category.control
-			? {
-					'data-inth-carrier': firstLayer.has(category.control.id)
-						? `objection:${category.control.id}`
-						: undefined,
-					'data-inth-control': category.control.id,
+	const rows = shown.map((category): CategoryRowModel => {
+		const id = category.control?.id;
+		const carries = id !== undefined && firstLayer.has(id);
+		return {
+			alwaysOn: category.alwaysOn,
+			checked: category.checked,
+			description: rowText(category.description),
+			disabled: category.disabled,
+			key: category.key,
+			note: rowText(category.note),
+			onToggle: (on) => {
+				if (id !== undefined) {
+					toggle(id, on);
 				}
-			: undefined,
-		switchRef: category.control
-			? (firstLayer.has(category.control.id) ? carrierRefOf : refOf)(
-					category.control.id
-				)
-			: undefined,
-		title: rowText(category.title) ?? { text: '' },
-		titleText: category.title.text,
-		vendors: category.vendors.map((vendor) => ({
-			checked: vendor.checked,
-			description: vendor.purpose?.text,
-			descriptionLang: vendor.purpose?.lang,
-			disabled: vendor.disabled,
-			id: vendor.key,
-			name: rowText(vendor.name) ?? { text: '' },
-			onToggle: (on) => toggle(vendor.control.id, on),
-			switchProps: { 'data-inth-control': vendor.control.id },
-			switchRef: refOf(vendor.control.id),
-			toggleable: true,
-		})),
-	}));
+			},
+			switchProps:
+				id === undefined
+					? undefined
+					: {
+							'data-inth-carrier': carries ? `objection:${id}` : undefined,
+							'data-inth-control': id,
+						},
+			switchRef:
+				id === undefined ? undefined : boundRef(surface, place, id, carries),
+			title: rowText(category.title) ?? { text: '' },
+			titleText: category.title.text,
+			vendors: category.vendors.map((vendor) => ({
+				checked: vendor.checked,
+				description: vendor.purpose?.text,
+				descriptionLang: vendor.purpose?.lang,
+				disabled: vendor.disabled,
+				id: vendor.key,
+				name: rowText(vendor.name) ?? { text: '' },
+				onToggle: (on) => toggle(vendor.control.id, on),
+				switchProps: { 'data-inth-control': vendor.control.id },
+				switchRef: boundRef(surface, place, vendor.control.id),
+				toggleable: true,
+			})),
+		};
+	});
 	const note =
 		stale && surface.staleNote ? (
 			<output
@@ -279,6 +279,7 @@ const SessionCategoryGroup = ({
 				}}
 				noStyle={noStyle}
 				vendors={vendors}
+				onOpenVendors={onOpenVendors}
 				slotKey={slotKey}
 				vendorTableSlotKey={vendorTableSlotKey}
 			/>
@@ -289,7 +290,9 @@ const SessionCategoryGroup = ({
 /**
  * The envelope's right links as Privacy Choices rights rows (§4.2, §10.7):
  * Opt out exercises the right at once; Allow on an exercised right asks
- * for the two-step lift, whose confirmation opens in the row.
+ * for the two-step lift, whose confirmation opens in the row. Pressing
+ * Allow again while it is open nudges it, and each recorded choice is
+ * announced, as contract 1's row does (RIGHT-04, LAW-04).
  */
 const SessionRightsRows = ({
 	surface: testIdSurface,
@@ -300,7 +303,7 @@ const SessionRightsRows = ({
 	onRecorded,
 }: SessionRightsRowsProps) => {
 	const surface = useSessionSurface();
-	const refOf = useControlRefs(surface);
+	const { session: layer } = useSurfaceSession();
 	if (!surface) {
 		return null;
 	}
@@ -310,6 +313,11 @@ const SessionRightsRows = ({
 	);
 	const actions = source ? surface.actions.as(source) : surface.actions;
 	const { copy } = panel;
+	/** Say what was recorded, and show the dialog's "Saved" cue. */
+	const recorded = () => {
+		layer.announce(surface.slots['announce.saved']);
+		onRecorded?.();
+	};
 	return (
 		<>
 			{panel.rights.map((right) => (
@@ -321,6 +329,7 @@ const SessionRightsRows = ({
 					title={rowText(right.title) ?? { text: '' }}
 					description={
 						right.note ??
+						right.description ??
 						(right.selected === 'protect'
 							? { text: surface.exercisedText }
 							: null)
@@ -333,13 +342,14 @@ const SessionRightsRows = ({
 					confirm={{
 						allow: copy.confirmAllow,
 						cancel: copy.confirmCancel,
-						nudges: 0,
+						description: copy.confirmDescription,
+						nudges: right.nudges,
 						onAllow: async () => {
 							const result = await surface.controller.confirmLift(
 								source ?? 'dialog'
 							);
 							if (result.ok) {
-								onRecorded?.();
+								recorded();
 							}
 						},
 						onCancel: () => surface.controller.cancelLift(),
@@ -347,14 +357,26 @@ const SessionRightsRows = ({
 						title: copy.confirmTitle,
 					}}
 					onPress={(option) => {
-						if (
-							pressPanelRight(actions, surface.host, right, option) ===
-							'protect'
-						) {
-							onRecorded?.();
+						const outcome = pressPanelRight(
+							actions,
+							surface.host,
+							right,
+							option
+						);
+						if (outcome === 'protect') {
+							recorded();
+						} else if (outcome === 'confirm' && right.confirming) {
+							// Asked again with the question open: say it again.
+							layer.announce(copy.confirmTitle);
 						}
 					}}
-					rowRef={refOf(right.control.id)}
+					// One ref per row: the rows of a multi-right control bind the
+					// same control, each with its own element.
+					rowRef={boundRef(
+						surface,
+						`${testIdSurface}:${idPrefix}:right:${right.key}`,
+						right.control.id
+					)}
 					rowProps={{ 'data-inth-control': right.control.id }}
 					slotKey={slotKey}
 					noStyle={noStyle}

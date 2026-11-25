@@ -6,7 +6,10 @@ import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import type { ConsentActionKey, Theme } from '@inth/sdk/ui/theme';
 import type { SurfaceRowView } from '@inth/sdk/ui/utils/envelope-controller';
-import { panelNoticeAction } from '@inth/sdk/ui/utils/envelope-primitives';
+import {
+	panelNoticeAction,
+	panelVendorSheet,
+} from '@inth/sdk/ui/utils/envelope-primitives';
 import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
 import type {
 	SurfaceControl,
@@ -482,4 +485,5 @@ export const sessionParts: SessionParts = {
 	bannerText,
 	equalWeight,
 	noticeAction: panelNoticeAction,
+	vendorSheet: panelVendorSheet,
 };

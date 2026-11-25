@@ -10,25 +10,41 @@
 
 import type { ReactNode } from 'react';
 
-import { SurfaceStyles } from '../shared/surface-styles';
+import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
+
+import { SurfaceStyles, useSurfaceSheetsReady } from '../shared/surface-styles';
 import { PANEL_SHEETS } from './panel-sheets';
 
 /** Props for {@link PromptSessionPanel}. */
 export interface PromptSessionPanelProps {
 	noStyle?: boolean;
+	/**
+	 * Called once the options have rendered with their rules in the page, so
+	 * the prompt can open them from their folded state and focus the first.
+	 */
+	onReady?: () => void;
 	/** The envelope's rights rows and category group. */
 	children: ReactNode;
 }
 
 export const PromptSessionPanel = ({
 	noStyle,
+	onReady,
 	children,
-}: PromptSessionPanelProps) => (
-	<>
-		<SurfaceStyles
-			sheets={PANEL_SHEETS}
-			noStyle={noStyle}
-		/>
-		{children}
-	</>
-);
+}: PromptSessionPanelProps) => {
+	const sheetsReady = useSurfaceSheetsReady(PANEL_SHEETS, noStyle);
+	useBrowserLayoutEffect(() => {
+		if (sheetsReady) {
+			onReady?.();
+		}
+	}, [onReady, sheetsReady]);
+	return (
+		<>
+			<SurfaceStyles
+				sheets={PANEL_SHEETS}
+				noStyle={noStyle}
+			/>
+			{children}
+		</>
+	);
+};

@@ -80,6 +80,12 @@ export interface PanelRight {
 	/** The right in a multi-right control; `undefined` for a single one. */
 	readonly right: string | undefined;
 	readonly title: PanelText;
+	/**
+	 * What the right is about, under its title: the pack's
+	 * `control.<control id>.description`, when it has one. The stock
+	 * wording has none, so a pack or the project's wording supplies it.
+	 */
+	readonly description: PanelText | null;
 	/** `protect` once exercised, else `allow`. */
 	readonly selected: 'protect' | 'allow';
 	/** The other option cannot be chosen (a signal or a lock holds it). */
@@ -87,6 +93,8 @@ export interface PanelRight {
 	readonly note: PanelText | null;
 	/** The two-step lift's confirmation is open for this right. */
 	readonly confirming: boolean;
+	/** Times Allow was pressed again while it was open: the row nudges it. */
+	readonly nudges: number;
 }
 
 /** The notice's own action: it opens the rights in place (`consent-banner-right-link-opt-out`). */
@@ -125,6 +133,8 @@ export interface PanelCopy {
 	readonly allow: string;
 	/** The confirmation's question (`confirm.lift`). */
 	readonly confirmTitle: string;
+	/** What confirming does (`confirm.lift.description`). */
+	readonly confirmDescription: string;
 	/** Allow in the confirmation (`confirm.lift.yes`). */
 	readonly confirmAllow: string;
 	/** Cancel in the confirmation (`control.cancel`). */
@@ -206,6 +216,7 @@ export const panelCopy = function panelCopy(text: SurfaceText): PanelCopy {
 		alwaysOn: text.panel('status.always-on'),
 		confirmAllow: text.ui('confirm.lift.yes'),
 		confirmCancel: text.ui('control.cancel'),
+		confirmDescription: text.panel('confirm.lift.description'),
 		confirmTitle: text.ui('confirm.lift'),
 		protect: text.panel('right.option.protect'),
 		vendors: ({ category, count, onCount, open }) => {
@@ -325,15 +336,21 @@ const rightsOf = function rightsOf(state: SurfaceState): PanelRight[] {
 		const { control, right } = entry;
 		const multi = (control.rights?.length ?? 0) > 1;
 		const note = state.text.noteOf(control);
+		const confirming =
+			state.confirm !== null &&
+			state.confirm.control === control.id &&
+			(state.confirm.right === undefined || state.confirm.right === right);
 		return {
-			confirming:
-				state.confirm !== null &&
-				state.confirm.control === control.id &&
-				(state.confirm.right === undefined || state.confirm.right === right),
+			confirming,
 			control,
+			description: (() => {
+				const own = state.text.slot(`control.${control.id}.description`);
+				return own ? textOf(own, state.text) : null;
+			})(),
 			key: right,
 			locked: control.disabled === true,
 			note: note ? textOf(note, state.text) : null,
+			nudges: confirming ? (state.confirm?.nudges ?? 0) : 0,
 			right: multi ? right : undefined,
 			selected: entry.exercised ? 'protect' : 'allow',
 			title:
@@ -466,6 +483,37 @@ export const envelopePanel = function envelopePanel(
 		noticeAction: where === 'banner' ? panelNoticeAction(state) : null,
 		rights: rightsOf(state),
 		variant,
+	};
+};
+
+/** The words of a category's vendor sheet, which a phone opens over the dialog. */
+export interface PanelVendorSheet {
+	/** The sheet's title (`vendors.table`). */
+	readonly title: string;
+	readonly intro: string;
+	/** Its close control's name (`vendors.close`). */
+	readonly close: string;
+	/** The footer note beside Done (`dialog.sheet-note`). */
+	readonly note: string;
+}
+
+/**
+ * The vendor sheet's words for the category `key` names (a
+ * `PanelCategory.key`), as contract 1's phone dialog shows them.
+ */
+export const panelVendorSheet = function panelVendorSheet(
+	state: SurfaceState,
+	key: string
+): PanelVendorSheet {
+	const { text } = state;
+	const category =
+		envelopePanel(state, 'dialog').categories.find((c) => c.key === key)?.title
+			.text ?? '';
+	return {
+		close: text.panel('vendors.close', { category }),
+		intro: text.panel('vendors.sheet-intro'),
+		note: text.panel('dialog.sheet-note'),
+		title: text.panel('vendors.table', { category }),
 	};
 };
 

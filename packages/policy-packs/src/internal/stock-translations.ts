@@ -15,6 +15,8 @@ export const STOCK_TRANSLATIONS: Readonly<
 > = {
 	ar: {
 		'announce.expanded': 'تم عرض خيارات إضافية.',
+		'confirm.lift.description':
+			'يؤدي التأكيد إلى إنهاء إلغاء الاشتراك على هذا المتصفح.',
 		'control.accept-all': 'قبول الكل',
 		'control.acknowledge': 'حسنًا',
 		'control.cancel': 'الاستمرار في الرفض',
@@ -42,6 +44,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'يمكنك تخصيص إعدادات الخصوصية من هنا، واختيار أنواع ملفات تعريف الارتباط وتقنيات التتبع التي تسمح بها.',
 		'dialog.saved-cue': 'تم الحفظ',
+		'dialog.sheet-note': 'احفظ اختياراتك في إعدادات الخصوصية',
 		'dialog.title': 'إعدادات الخصوصية',
 		'firstLayer.body':
 			'يستخدم هذا الموقع ملفات تعريف الارتباط لتحسين تجربة التصفح، وتحليل حركة المرور على الموقع، وعرض محتوى مخصّص.',
@@ -58,6 +61,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'إلغاء الاشتراك',
 		'settingsLink.label': 'إعدادات الخصوصية',
 		'status.always-on': 'مفعّلة دائمًا',
+		'vendors.close': 'إغلاق مورّدي فئة {category}',
 		'vendors.column.policy': 'سياسة الخصوصية',
 		'vendors.column.purpose': 'الغرض',
 		'vendors.column.switch': 'مفعّل',
@@ -67,12 +71,15 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'إخفاء مورّد واحد',
 		'vendors.on-count': 'المفعّلون: {count}',
 		'vendors.policy': 'سياسة الخصوصية لدى {vendor}',
+		'vendors.sheet-intro': 'تُطبَّق التغييرات عند الحفظ في إعدادات الخصوصية.',
 		'vendors.table': 'مورّدو فئة {category}',
 		'vendors.view': 'عرض المورّدين ({count})',
 		'vendors.view-one': 'عرض مورّد واحد',
 	},
 	bg: {
 		'announce.expanded': 'Показани са още опции.',
+		'confirm.lift.description':
+			'Потвърждаването прекратява отказа ви в този браузър.',
 		'control.accept-all': 'Приеми всички',
 		'control.acknowledge': 'Добре',
 		'control.cancel': 'Остани отказан',
@@ -100,6 +107,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Персонализирайте вашите настройки за поверителност тук. Можете да изберете кои видове бисквитки и технологии за проследяване разрешавате.',
 		'dialog.saved-cue': 'Запазено',
+		'dialog.sheet-note': 'Запазете изборите си в „Настройки за поверителност“',
 		'dialog.title': 'Настройки за поверителност',
 		'firstLayer.body':
 			'Този сайт използва бисквитки, за да подобри вашето потребителско изживяване, да анализира трафика на сайта и да показва персонализирано съдържание.',
@@ -116,6 +124,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Отказ',
 		'settingsLink.label': 'Настройки за поверителност',
 		'status.always-on': 'Винаги включено',
+		'vendors.close': 'Затвори доставчиците за {category}',
 		'vendors.column.policy': 'Политика за поверителност',
 		'vendors.column.purpose': 'Цел',
 		'vendors.column.switch': 'Включено',
@@ -125,12 +134,15 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Скрий 1 доставчик',
 		'vendors.on-count': 'Включени: {count}',
 		'vendors.policy': 'Политика за поверителност на {vendor}',
+		'vendors.sheet-intro':
+			'Промените се прилагат, когато запазите в „Настройки за поверителност“.',
 		'vendors.table': 'Доставчици за {category}',
 		'vendors.view': 'Виж {count} доставчици',
 		'vendors.view-one': 'Виж 1 доставчик',
 	},
 	bn: {
 		'announce.expanded': 'আরও বিকল্প দেখানো হচ্ছে।',
+		'confirm.lift.description': 'নিশ্চিত করলে এই ব্রাউজারে আপনার অপ্ট-আউট শেষ হবে।',
 		'control.accept-all': 'সব গ্রহণ করুন',
 		'control.acknowledge': 'ঠিক আছে',
 		'control.cancel': 'অপ্ট-আউট থাকুন',
@@ -158,6 +170,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'এখানে আপনার গোপনীয়তা সেটিংস কাস্টমাইজ করুন। আপনি কোন ধরনের কুকি ও ট্র্যাকিং প্রযুক্তির অনুমতি দেবেন, তা বেছে নিতে পারেন।',
 		'dialog.saved-cue': 'সংরক্ষিত',
+		'dialog.sheet-note': 'গোপনীয়তা সেটিংসে আপনার পছন্দ সংরক্ষণ করুন',
 		'dialog.title': 'গোপনীয়তা সেটিংস',
 		'firstLayer.body':
 			'আপনার ব্রাউজিং অভিজ্ঞতা উন্নত করতে, সাইটের ট্রাফিক বিশ্লেষণ করতে এবং ব্যক্তিগতকৃত কনটেন্ট দেখাতে এই সাইট কুকি ব্যবহার করে।',
@@ -174,6 +187,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'অপ্ট আউট করুন',
 		'settingsLink.label': 'গোপনীয়তা সেটিংস',
 		'status.always-on': 'সবসময় চালু',
+		'vendors.close': '{category} ভেন্ডর বন্ধ করুন',
 		'vendors.column.policy': 'গোপনীয়তা নীতি',
 		'vendors.column.purpose': 'উদ্দেশ্য',
 		'vendors.column.switch': 'চালু',
@@ -183,12 +197,15 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': '1টি ভেন্ডর লুকান',
 		'vendors.on-count': '{count}টি চালু',
 		'vendors.policy': '{vendor}-এর গোপনীয়তা নীতি',
+		'vendors.sheet-intro': 'গোপনীয়তা সেটিংসে সংরক্ষণ করলে পরিবর্তন কার্যকর হবে।',
 		'vendors.table': '{category} ভেন্ডর',
 		'vendors.view': '{count}টি ভেন্ডর দেখুন',
 		'vendors.view-one': '1টি ভেন্ডর দেখুন',
 	},
 	cs: {
 		'announce.expanded': 'Zobrazeny další možnosti.',
+		'confirm.lift.description':
+			'Potvrzením ukončíte své odhlášení v tomto prohlížeči.',
 		'control.accept-all': 'Přijmout vše',
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Zůstat odhlášen',
@@ -216,6 +233,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Zde si můžete přizpůsobit nastavení soukromí. Můžete zvolit, které typy souborů cookie a sledovacích technologií povolíte.',
 		'dialog.saved-cue': 'Uloženo',
+		'dialog.sheet-note': 'Uložte své volby v Nastavení soukromí',
 		'dialog.title': 'Nastavení soukromí',
 		'firstLayer.body':
 			'Tento web používá soubory cookie ke zlepšení vašeho prohlížení, analýze provozu na webu a zobrazování personalizovaného obsahu.',
@@ -232,6 +250,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Odhlásit se',
 		'settingsLink.label': 'Nastavení soukromí',
 		'status.always-on': 'Vždy zapnuto',
+		'vendors.close': 'Zavřít partnery: {category}',
 		'vendors.column.policy': 'Zásady ochrany osobních údajů',
 		'vendors.column.purpose': 'Účel',
 		'vendors.column.switch': 'Zapnuto',
@@ -241,12 +260,15 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Skrýt 1 partnera',
 		'vendors.on-count': 'Zapnuto: {count}',
 		'vendors.policy': 'Zásady ochrany osobních údajů: {vendor}',
+		'vendors.sheet-intro': 'Změny se projeví po uložení v Nastavení soukromí.',
 		'vendors.table': 'Partneři: {category}',
 		'vendors.view': 'Zobrazit partnery ({count})',
 		'vendors.view-one': 'Zobrazit 1 partnera',
 	},
 	cy: {
 		'announce.expanded': "Mae rhagor o opsiynau i'w gweld.",
+		'confirm.lift.description':
+			"Mae cadarnhau yn dod â'ch optio allan i ben ar y porwr hwn.",
 		'control.accept-all': 'Derbyn pob un',
 		'control.acknowledge': 'Iawn',
 		'control.cancel': 'Aros wedi optio allan',
@@ -274,6 +296,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Addaswch eich gosodiadau preifatrwydd yma. Gallwch ddewis pa fathau o gwcis a thechnolegau tracio rydych yn eu caniatáu.',
 		'dialog.saved-cue': "Wedi'i gadw",
+		'dialog.sheet-note': 'Cadwch eich dewisiadau yn Gosodiadau preifatrwydd',
 		'dialog.title': 'Gosodiadau preifatrwydd',
 		'firstLayer.body':
 			"Mae'r wefan hon yn defnyddio cwcis i wella eich profiad pori, dadansoddi traffig y wefan, a dangos cynnwys wedi'i bersonoli.",
@@ -290,6 +313,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Optio allan',
 		'settingsLink.label': 'Gosodiadau preifatrwydd',
 		'status.always-on': 'Ymlaen bob amser',
+		'vendors.close': 'Cau gwerthwyr {category}',
 		'vendors.column.policy': 'Polisi preifatrwydd',
 		'vendors.column.purpose': 'Diben',
 		'vendors.column.switch': 'Ymlaen',
@@ -299,12 +323,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Cuddio 1 gwerthwr',
 		'vendors.on-count': '{count} ymlaen',
 		'vendors.policy': 'Polisi preifatrwydd {vendor}',
+		'vendors.sheet-intro':
+			'Daw newidiadau i rym pan fyddwch yn cadw yn Gosodiadau preifatrwydd.',
 		'vendors.table': 'Gwerthwyr {category}',
 		'vendors.view': 'Gweld gwerthwyr ({count})',
 		'vendors.view-one': 'Gweld 1 gwerthwr',
 	},
 	da: {
 		'announce.expanded': 'Flere muligheder vises.',
+		'confirm.lift.description':
+			'Bekræftelse afslutter din framelding i denne browser.',
 		'control.accept-all': 'Accepter alle',
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Forbliv frameldt',
@@ -332,6 +360,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Tilpas dine privatlivsindstillinger her. Du kan vælge, hvilke typer cookies og sporingsteknologier du vil tillade.',
 		'dialog.saved-cue': 'Gemt',
+		'dialog.sheet-note': 'Gem dine valg i Privatlivsindstillinger',
 		'dialog.title': 'Privatlivsindstillinger',
 		'firstLayer.body':
 			'Denne side bruger cookies til at forbedre din browsingoplevelse, analysere trafikken på siden og vise personligt tilpasset indhold.',
@@ -348,6 +377,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Frameld',
 		'settingsLink.label': 'Privatlivsindstillinger',
 		'status.always-on': 'Altid slået til',
+		'vendors.close': 'Luk leverandører for {category}',
 		'vendors.column.policy': 'Privatlivspolitik',
 		'vendors.column.purpose': 'Formål',
 		'vendors.column.switch': 'Til',
@@ -357,12 +387,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Skjul 1 leverandør',
 		'vendors.on-count': '{count} slået til',
 		'vendors.policy': 'Privatlivspolitik for {vendor}',
+		'vendors.sheet-intro':
+			'Ændringer gælder, når du gemmer i Privatlivsindstillinger.',
 		'vendors.table': 'Leverandører for {category}',
 		'vendors.view': 'Vis {count} leverandører',
 		'vendors.view-one': 'Vis 1 leverandør',
 	},
 	de: {
 		'announce.expanded': 'Weitere Optionen werden angezeigt.',
+		'confirm.lift.description':
+			'Mit der Bestätigung endet dein Widerspruch in diesem Browser.',
 		'control.accept-all': 'Alle akzeptieren',
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Abgemeldet bleiben',
@@ -390,6 +424,8 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Passe deine Datenschutz-Einstellungen hier an. Wähle aus, welche Arten von Cookies und Tracking-Technologien zugelassen werden.',
 		'dialog.saved-cue': 'Gespeichert',
+		'dialog.sheet-note':
+			'Speichere deine Auswahl in den Datenschutz-Einstellungen',
 		'dialog.title': 'Datenschutz-Einstellungen',
 		'firstLayer.body':
 			'Diese Website verwendet Cookies, um deine Surf-Erfahrung zu verbessern, den Seitenverkehr zu analysieren und persönliche Inhalte anzuzeigen.',
@@ -406,6 +442,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Widersprechen',
 		'settingsLink.label': 'Datenschutz-Einstellungen',
 		'status.always-on': 'Immer aktiv',
+		'vendors.close': 'Anbieter für {category} schließen',
 		'vendors.column.policy': 'Datenschutzerklärung',
 		'vendors.column.purpose': 'Zweck',
 		'vendors.column.switch': 'Ein',
@@ -415,12 +452,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': '1 Anbieter ausblenden',
 		'vendors.on-count': '{count} aktiv',
 		'vendors.policy': 'Datenschutzerklärung von {vendor}',
+		'vendors.sheet-intro':
+			'Änderungen gelten, sobald du in den Datenschutz-Einstellungen speicherst.',
 		'vendors.table': 'Anbieter für {category}',
 		'vendors.view': '{count} Anbieter anzeigen',
 		'vendors.view-one': '1 Anbieter anzeigen',
 	},
 	el: {
 		'announce.expanded': 'Εμφανίζονται περισσότερες επιλογές.',
+		'confirm.lift.description':
+			'Η επιβεβαίωση τερματίζει την εξαίρεσή σας σε αυτό το πρόγραμμα περιήγησης.',
 		'control.accept-all': 'Αποδοχή όλων',
 		'control.acknowledge': 'Εντάξει',
 		'control.cancel': 'Παραμονή εκτός',
@@ -448,6 +489,8 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Προσαρμόστε τις ρυθμίσεις απορρήτου σας εδώ. Μπορείτε να επιλέξετε ποιους τύπους cookies και τεχνολογιών παρακολούθησης επιτρέπετε.',
 		'dialog.saved-cue': 'Αποθηκεύτηκε',
+		'dialog.sheet-note':
+			'Αποθηκεύστε τις επιλογές σας στις Ρυθμίσεις απορρήτου',
 		'dialog.title': 'Ρυθμίσεις απορρήτου',
 		'firstLayer.body':
 			'Αυτός ο ιστότοπος χρησιμοποιεί cookies για τη βελτίωση της εμπειρίας περιήγησής σας, την ανάλυση της επισκεψιμότητας του ιστότοπου και την προβολή εξατομικευμένου περιεχομένου.',
@@ -464,6 +507,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Εξαίρεση',
 		'settingsLink.label': 'Ρυθμίσεις απορρήτου',
 		'status.always-on': 'Πάντα ενεργό',
+		'vendors.close': 'Κλείσιμο συνεργατών για την κατηγορία «{category}»',
 		'vendors.column.policy': 'Πολιτική απορρήτου',
 		'vendors.column.purpose': 'Σκοπός',
 		'vendors.column.switch': 'Ενεργό',
@@ -473,12 +517,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Απόκρυψη 1 συνεργάτη',
 		'vendors.on-count': 'Ενεργοί: {count}',
 		'vendors.policy': 'Πολιτική απορρήτου: {vendor}',
+		'vendors.sheet-intro':
+			'Οι αλλαγές ισχύουν όταν αποθηκεύσετε στις Ρυθμίσεις απορρήτου.',
 		'vendors.table': 'Συνεργάτες για την κατηγορία «{category}»',
 		'vendors.view': 'Προβολή {count} συνεργατών',
 		'vendors.view-one': 'Προβολή 1 συνεργάτη',
 	},
 	es: {
 		'announce.expanded': 'Se muestran más opciones.',
+		'confirm.lift.description':
+			'Confirmar finaliza tu exclusión en este navegador.',
 		'control.accept-all': 'Aceptar todo',
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Seguir excluido',
@@ -506,6 +554,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Personaliza tus ajustes de privacidad aquí. Puedes elegir qué tipos de cookies y tecnologías de seguimiento permites.',
 		'dialog.saved-cue': 'Guardado',
+		'dialog.sheet-note': 'Guarda tus opciones en Configuración de privacidad',
 		'dialog.title': 'Configuración de privacidad',
 		'firstLayer.body':
 			'Este sitio web utiliza cookies para mejorar tu experiencia de navegación, analizar el tráfico del sitio y mostrar contenido personalizado.',
@@ -522,6 +571,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Excluirme',
 		'settingsLink.label': 'Configuración de privacidad',
 		'status.always-on': 'Siempre activo',
+		'vendors.close': 'Cerrar proveedores de {category}',
 		'vendors.column.policy': 'Política de privacidad',
 		'vendors.column.purpose': 'Finalidad',
 		'vendors.column.switch': 'Activado',
@@ -531,12 +581,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Ocultar 1 proveedor',
 		'vendors.on-count': 'Activos: {count}',
 		'vendors.policy': 'Política de privacidad de {vendor}',
+		'vendors.sheet-intro':
+			'Los cambios se aplican cuando guardas en Configuración de privacidad.',
 		'vendors.table': 'Proveedores de {category}',
 		'vendors.view': 'Ver {count} proveedores',
 		'vendors.view-one': 'Ver 1 proveedor',
 	},
 	et: {
 		'announce.expanded': 'Kuvatakse rohkem valikuid.',
+		'confirm.lift.description':
+			'Kinnitamine lõpetab sinu loobumise selles brauseris.',
 		'control.accept-all': 'Nõustu kõigiga',
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Jää loobunuks',
@@ -564,6 +618,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Kohandage siin oma privaatsusseadeid. Saate valida, milliseid küpsiseid ja jälgimistehnoloogiaid lubate.',
 		'dialog.saved-cue': 'Salvestatud',
+		'dialog.sheet-note': 'Salvestage oma valikud privaatsusseadetes',
 		'dialog.title': 'Privaatsusseaded',
 		'firstLayer.body':
 			'See sait kasutab küpsiseid, et parandada teie sirvimiskogemust, analüüsida saidi liiklust ja näidata isikupärastatud sisu.',
@@ -580,6 +635,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Loobu',
 		'settingsLink.label': 'Privaatsusseaded',
 		'status.always-on': 'Alati sees',
+		'vendors.close': 'Sulge teenusepakkujad: {category}',
 		'vendors.column.policy': 'Privaatsuspoliitika',
 		'vendors.column.purpose': 'Eesmärk',
 		'vendors.column.switch': 'Sees',
@@ -589,12 +645,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Peida 1 teenusepakkuja',
 		'vendors.on-count': '{count} sees',
 		'vendors.policy': 'Privaatsuspoliitika: {vendor}',
+		'vendors.sheet-intro':
+			'Muudatused hakkavad kehtima, kui salvestate need privaatsusseadetes.',
 		'vendors.table': 'Teenusepakkujad: {category}',
 		'vendors.view': 'Kuva {count} teenusepakkujat',
 		'vendors.view-one': 'Kuva 1 teenusepakkuja',
 	},
 	fi: {
 		'announce.expanded': 'Lisää vaihtoehtoja näkyvissä.',
+		'confirm.lift.description':
+			'Vahvistaminen päättää kieltäytymisesi tässä selaimessa.',
 		'control.accept-all': 'Hyväksy kaikki',
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Pysy kieltäytyneenä',
@@ -622,6 +682,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Mukauta yksityisyysasetuksiasi täällä. Voit valita, minkä tyyppiset evästeet ja seurantatekniikat sallit.',
 		'dialog.saved-cue': 'Tallennettu',
+		'dialog.sheet-note': 'Tallenna valintasi Tietosuoja-asetuksissa',
 		'dialog.title': 'Tietosuoja-asetukset',
 		'firstLayer.body':
 			'Tämä sivusto käyttää evästeitä parantaakseen selauskokemustasi, analysoidakseen sivuston liikennettä ja näyttääkseen yksilöllistä sisältöä.',
@@ -638,6 +699,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Kieltäydy',
 		'settingsLink.label': 'Tietosuoja-asetukset',
 		'status.always-on': 'Aina päällä',
+		'vendors.close': 'Sulje kumppanit: {category}',
 		'vendors.column.policy': 'Tietosuojakäytäntö',
 		'vendors.column.purpose': 'Tarkoitus',
 		'vendors.column.switch': 'Päällä',
@@ -647,12 +709,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Piilota 1 kumppani',
 		'vendors.on-count': '{count} päällä',
 		'vendors.policy': 'Tietosuojakäytäntö: {vendor}',
+		'vendors.sheet-intro':
+			'Muutokset tulevat voimaan, kun tallennat Tietosuoja-asetuksissa.',
 		'vendors.table': 'Kumppanit: {category}',
 		'vendors.view': 'Näytä {count} kumppania',
 		'vendors.view-one': 'Näytä 1 kumppani',
 	},
 	fr: {
 		'announce.expanded': "Plus d'options affichées.",
+		'confirm.lift.description':
+			'Confirmer met fin à votre opposition sur ce navigateur.',
 		'control.accept-all': 'Accepter tout',
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Rester désinscrit',
@@ -680,6 +746,8 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Personnalisez vos paramètres de confidentialité ici. Vous pouvez choisir les types de cookies et de technologies de suivi que vous autorisez.',
 		'dialog.saved-cue': 'Enregistré',
+		'dialog.sheet-note':
+			'Enregistrez vos choix dans Paramètres de confidentialité',
 		'dialog.title': 'Paramètres de confidentialité',
 		'firstLayer.body':
 			'Ce site utilise des cookies pour améliorer votre expérience de navigation, analyser le trafic du site et afficher du contenu personnalisé.',
@@ -696,6 +764,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Refuser',
 		'settingsLink.label': 'Paramètres de confidentialité',
 		'status.always-on': 'Toujours actif',
+		'vendors.close': 'Fermer les fournisseurs pour {category}',
 		'vendors.column.policy': 'Politique de confidentialité',
 		'vendors.column.purpose': 'Finalité',
 		'vendors.column.switch': 'Activé',
@@ -705,12 +774,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Masquer 1 fournisseur',
 		'vendors.on-count': 'Activés : {count}',
 		'vendors.policy': 'Politique de confidentialité de {vendor}',
+		'vendors.sheet-intro':
+			"Les modifications s'appliquent lorsque vous enregistrez dans Paramètres de confidentialité.",
 		'vendors.table': 'Fournisseurs pour {category}',
 		'vendors.view': 'Voir {count} fournisseurs',
 		'vendors.view-one': 'Voir 1 fournisseur',
 	},
 	ga: {
 		'announce.expanded': 'Tá tuilleadh roghanna ar taispeáint.',
+		'confirm.lift.description':
+			'Cuireann deimhniú deireadh le do dhiúltú ar an mbrabhsálaí seo.',
 		'control.accept-all': 'Glac le Gach Rud',
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Fan diúltaithe',
@@ -738,6 +811,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Saincheap do shocruithe príobháideachais anseo. Is féidir leat na cineálacha fianán agus teicneolaíochtaí rianaithe a cheadaíonn tú a roghnú.',
 		'dialog.saved-cue': 'Sábháilte',
+		'dialog.sheet-note': 'Sábháil do roghanna sna Socruithe Príobháideachais',
 		'dialog.title': 'Socruithe Príobháideachais',
 		'firstLayer.body':
 			'Úsáideann an suíomh seo fianáin chun do thaithí bhrabhsála a fheabhsú, trácht suímh a anailísiú, agus ábhar pearsantaithe a thaispeáint.',
@@ -754,6 +828,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Diúltaigh',
 		'settingsLink.label': 'Socruithe Príobháideachais',
 		'status.always-on': 'Ar siúl i gcónaí',
+		'vendors.close': 'Dún soláthróirí: {category}',
 		'vendors.column.policy': 'Beartas príobháideachta',
 		'vendors.column.purpose': 'Cuspóir',
 		'vendors.column.switch': 'Ar siúl',
@@ -763,12 +838,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Folaigh 1 soláthróir',
 		'vendors.on-count': '{count} ar siúl',
 		'vendors.policy': 'Beartas príobháideachta {vendor}',
+		'vendors.sheet-intro':
+			'Bíonn feidhm le hathruithe nuair a shábhálann tú sna Socruithe Príobháideachais.',
 		'vendors.table': 'Soláthróirí: {category}',
 		'vendors.view': 'Féach ar sholáthróirí ({count})',
 		'vendors.view-one': 'Féach ar 1 soláthróir',
 	},
 	gu: {
 		'announce.expanded': 'વધુ વિકલ્પો બતાવ્યા.',
+		'confirm.lift.description':
+			'પુષ્ટિ કરવાથી આ બ્રાઉઝર પર તમારું ઑપ્ટ-આઉટ સમાપ્ત થાય છે.',
 		'control.accept-all': 'બધું સ્વીકારો',
 		'control.acknowledge': 'ઠીક છે',
 		'control.cancel': 'ઑપ્ટ-આઉટ રહો',
@@ -796,6 +875,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'અહીં તમારી ગોપનીયતા સેટિંગ્સ કસ્ટમાઇઝ કરો. તમે પસંદ કરી શકો છો કે કયા પ્રકારની કૂકીઝ અને ટ્રેકિંગ ટેકનોલોજીની તમે મંજૂરી આપો છો.',
 		'dialog.saved-cue': 'સાચવ્યું',
+		'dialog.sheet-note': 'તમારી પસંદગીઓ ગોપનીયતા સેટિંગ્સમાં સાચવો',
 		'dialog.title': 'ગોપનીયતા સેટિંગ્સ',
 		'firstLayer.body':
 			'આ સાઇટ તમારા બ્રાઉઝિંગ અનુભવને સુધારવા, સાઇટ ટ્રાફિકનું વિશ્લેષણ કરવા અને વ્યક્તિગત સામગ્રી બતાવવા માટે કૂકીઝનો ઉપયોગ કરે છે.',
@@ -812,6 +892,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'ઓપ્ટ આઉટ કરો',
 		'settingsLink.label': 'ગોપનીયતા સેટિંગ્સ',
 		'status.always-on': 'હંમેશા ચાલુ',
+		'vendors.close': '{category}ના વિક્રેતાઓ બંધ કરો',
 		'vendors.column.policy': 'ગોપનીયતા નીતિ',
 		'vendors.column.purpose': 'હેતુ',
 		'vendors.column.switch': 'ચાલુ',
@@ -821,12 +902,14 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': '1 વિક્રેતા છુપાવો',
 		'vendors.on-count': '{count} ચાલુ',
 		'vendors.policy': '{vendor}ની ગોપનીયતા નીતિ',
+		'vendors.sheet-intro': 'તમે ગોપનીયતા સેટિંગ્સમાં સાચવો ત્યારે ફેરફારો લાગુ થાય છે.',
 		'vendors.table': '{category}ના વિક્રેતાઓ',
 		'vendors.view': '{count} વિક્રેતાઓ જુઓ',
 		'vendors.view-one': '1 વિક્રેતા જુઓ',
 	},
 	he: {
 		'announce.expanded': 'אפשרויות נוספות מוצגות.',
+		'confirm.lift.description': 'האישור מסיים את הביטול שלך בדפדפן זה.',
 		'control.accept-all': 'אפשר הכל',
 		'control.acknowledge': 'אישור',
 		'control.cancel': 'להשאיר את הביטול',
@@ -854,6 +937,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'בחר את הגדרות הפרטיות שלך כאן. באפשרותך לבחור אילו סוגי עוגיות וטכנולוגיות מעקב תרצה לאפשר.',
 		'dialog.saved-cue': 'נשמר',
+		'dialog.sheet-note': 'שמור את הבחירות שלך בהגדרות פרטיות',
 		'dialog.title': 'הגדרות פרטיות',
 		'firstLayer.body':
 			'אתר זה משתמש בעוגיות (קוקיז) בכדי לשפר את חוויית השימוש, לנטר את תעבורת האתר ולהציג תוכן מותאם אישית.',
@@ -870,6 +954,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'ביטול הסכמה',
 		'settingsLink.label': 'הגדרות פרטיות',
 		'status.always-on': 'פעיל תמיד',
+		'vendors.close': 'סגור ספקים: {category}',
 		'vendors.column.policy': 'מדיניות פרטיות',
 		'vendors.column.purpose': 'מטרה',
 		'vendors.column.switch': 'פעיל',
@@ -879,12 +964,15 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'הסתר ספק אחד',
 		'vendors.on-count': '{count} פעילים',
 		'vendors.policy': 'מדיניות הפרטיות של {vendor}',
+		'vendors.sheet-intro': 'השינויים ייכנסו לתוקף כשתשמור בהגדרות פרטיות.',
 		'vendors.table': 'ספקים: {category}',
 		'vendors.view': 'הצג {count} ספקים',
 		'vendors.view-one': 'הצג ספק אחד',
 	},
 	hi: {
 		'announce.expanded': 'और विकल्प दिखाए गए।',
+		'confirm.lift.description':
+			'पुष्टि करने से इस ब्राउज़र पर आपका ऑप्ट-आउट समाप्त हो जाता है।',
 		'control.accept-all': 'सभी स्वीकार करें',
 		'control.acknowledge': 'ठीक है',
 		'control.cancel': 'ऑप्ट-आउट बने रहें',
@@ -912,6 +1000,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'यहां अपनी गोपनीयता सेटिंग्स अनुकूलित करें। आप चुन सकते हैं कि किस प्रकार की कुकीज़ और ट्रैकिंग तकनीकों की अनुमति देनी है।',
 		'dialog.saved-cue': 'सहेजा गया',
+		'dialog.sheet-note': 'अपनी पसंद गोपनीयता सेटिंग्स में सेव करें',
 		'dialog.title': 'गोपनीयता सेटिंग्स',
 		'firstLayer.body':
 			'यह साइट आपके ब्राउज़िंग अनुभव को बेहतर बनाने, साइट ट्रैफ़िक का विश्लेषण करने और व्यक्तिगत सामग्री दिखाने के लिए कुकीज़ का उपयोग करती है।',
@@ -928,6 +1017,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'ऑप्ट आउट करें',
 		'settingsLink.label': 'गोपनीयता सेटिंग्स',
 		'status.always-on': 'हमेशा चालू',
+		'vendors.close': '{category} के विक्रेता बंद करें',
 		'vendors.column.policy': 'गोपनीयता नीति',
 		'vendors.column.purpose': 'उद्देश्य',
 		'vendors.column.switch': 'चालू',
@@ -937,12 +1027,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': '1 विक्रेता छिपाएँ',
 		'vendors.on-count': '{count} चालू',
 		'vendors.policy': '{vendor} की गोपनीयता नीति',
+		'vendors.sheet-intro':
+			'बदलाव तब लागू होते हैं जब आप गोपनीयता सेटिंग्स में सेव करते हैं।',
 		'vendors.table': '{category} के विक्रेता',
 		'vendors.view': '{count} विक्रेता देखें',
 		'vendors.view-one': '1 विक्रेता देखें',
 	},
 	hr: {
 		'announce.expanded': 'Prikazano je više opcija.',
+		'confirm.lift.description':
+			'Potvrda završava vaše isključenje u ovom pregledniku.',
 		'control.accept-all': 'Prihvati sve',
 		'control.acknowledge': 'U redu',
 		'control.cancel': 'Ostani odjavljen',
@@ -970,6 +1064,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Ovdje možete prilagoditi svoje postavke privatnosti. Možete odabrati koje vrste kolačića i tehnologija praćenja dopuštate.',
 		'dialog.saved-cue': 'Spremljeno',
+		'dialog.sheet-note': 'Spremite svoje izbore u Postavkama privatnosti',
 		'dialog.title': 'Postavke privatnosti',
 		'firstLayer.body':
 			'Ova stranica koristi kolačiće za poboljšanje vašeg iskustva pregledavanja, analizu prometa na stranici i prikaz personaliziranog sadržaja.',
@@ -986,6 +1081,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Odustani',
 		'settingsLink.label': 'Postavke privatnosti',
 		'status.always-on': 'Uvijek uključeno',
+		'vendors.close': 'Zatvori prodavače: {category}',
 		'vendors.column.policy': 'Pravila o privatnosti',
 		'vendors.column.purpose': 'Svrha',
 		'vendors.column.switch': 'Uključeno',
@@ -995,12 +1091,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Sakrij 1 prodavača',
 		'vendors.on-count': 'Uključeno: {count}',
 		'vendors.policy': 'Pravila o privatnosti: {vendor}',
+		'vendors.sheet-intro':
+			'Promjene se primjenjuju kada ih spremite u Postavkama privatnosti.',
 		'vendors.table': 'Prodavači: {category}',
 		'vendors.view': 'Prikaži prodavače ({count})',
 		'vendors.view-one': 'Prikaži 1 prodavača',
 	},
 	ht: {
 		'announce.expanded': 'Plis opsyon parèt.',
+		'confirm.lift.description':
+			'Konfime mete fen nan refi ou sou navigatè sa a.',
 		'control.accept-all': 'Aksepte tout',
 		'control.acknowledge': 'Dakò',
 		'control.cancel': 'Rete refize',
@@ -1028,6 +1128,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Pèsonalize paramèt konfidansyalite ou yo isit la. Ou ka chwazi ki kalite cookie ak teknoloji swivi ou vle otorize.',
 		'dialog.saved-cue': 'Anrejistre',
+		'dialog.sheet-note': 'Anrejistre chwa ou yo nan Paramèt konfidansyalite',
 		'dialog.title': 'Paramèt konfidansyalite',
 		'firstLayer.body':
 			'Sit sa a itilize cookie pou amelyore eksperyans navigasyon ou, analize trafik sit la epi montre ou kontni ki pèsonalize.',
@@ -1044,6 +1145,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Refize',
 		'settingsLink.label': 'Paramèt konfidansyalite',
 		'status.always-on': 'Toujou aktive',
+		'vendors.close': 'Fèmen founisè {category} yo',
 		'vendors.column.policy': 'Politik konfidansyalite',
 		'vendors.column.purpose': 'Objektif',
 		'vendors.column.switch': 'Aktive',
@@ -1053,12 +1155,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Kache 1 founisè',
 		'vendors.on-count': '{count} aktive',
 		'vendors.policy': 'Politik konfidansyalite {vendor}',
+		'vendors.sheet-intro':
+			'Chanjman yo aplike lè ou anrejistre nan Paramèt konfidansyalite.',
 		'vendors.table': 'Founisè {category}',
 		'vendors.view': 'Gade {count} founisè',
 		'vendors.view-one': 'Gade 1 founisè',
 	},
 	hu: {
 		'announce.expanded': 'További lehetőségek láthatók.',
+		'confirm.lift.description':
+			'A megerősítés megszünteti a letiltást ebben a böngészőben.',
 		'control.accept-all': 'Összes elfogadása',
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Maradjon letiltva',
@@ -1086,6 +1192,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Testreszabhatja adatvédelmi beállításait itt. Kiválaszthatja, hogy milyen típusú sütiket és nyomkövető technológiákat engedélyez.',
 		'dialog.saved-cue': 'Mentve',
+		'dialog.sheet-note': 'Mentse a választásait az Adatvédelmi beállításokban',
 		'dialog.title': 'Adatvédelmi beállítások',
 		'firstLayer.body':
 			'Ez a webhely sütiket használ a böngészési élmény javítására, a forgalom elemzésére és személyre szabott tartalom megjelenítésére.',
@@ -1102,6 +1209,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Leiratkozás',
 		'settingsLink.label': 'Adatvédelmi beállítások',
 		'status.always-on': 'Mindig bekapcsolva',
+		'vendors.close': 'Szolgáltatók bezárása: {category}',
 		'vendors.column.policy': 'Adatvédelmi szabályzat',
 		'vendors.column.purpose': 'Cél',
 		'vendors.column.switch': 'Bekapcsolva',
@@ -1111,12 +1219,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': '1 szolgáltató elrejtése',
 		'vendors.on-count': '{count} bekapcsolva',
 		'vendors.policy': 'Adatvédelmi szabályzat: {vendor}',
+		'vendors.sheet-intro':
+			'A módosítások akkor lépnek érvénybe, amikor menti őket az Adatvédelmi beállításokban.',
 		'vendors.table': 'Szolgáltatók: {category}',
 		'vendors.view': '{count} szolgáltató megjelenítése',
 		'vendors.view-one': '1 szolgáltató megjelenítése',
 	},
 	id: {
 		'announce.expanded': 'Opsi lainnya ditampilkan.',
+		'confirm.lift.description':
+			'Mengonfirmasi mengakhiri penolakan Anda di browser ini.',
 		'control.accept-all': 'Terima Semua',
 		'control.acknowledge': 'Oke',
 		'control.cancel': 'Tetap menolak',
@@ -1144,6 +1256,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Atur preferensi privasi Anda di sini. Anda dapat memilih jenis cookie dan teknologi pelacakan yang diizinkan.',
 		'dialog.saved-cue': 'Tersimpan',
+		'dialog.sheet-note': 'Simpan pilihan Anda di Pengaturan Privasi',
 		'dialog.title': 'Pengaturan Privasi',
 		'firstLayer.body':
 			'Situs ini menggunakan cookie untuk meningkatkan pengalaman penelusuran Anda, menganalisis lalu lintas situs, dan menampilkan konten yang dipersonalisasi.',
@@ -1160,6 +1273,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Pilih keluar',
 		'settingsLink.label': 'Pengaturan Privasi',
 		'status.always-on': 'Selalu aktif',
+		'vendors.close': 'Tutup vendor {category}',
 		'vendors.column.policy': 'Kebijakan privasi',
 		'vendors.column.purpose': 'Tujuan',
 		'vendors.column.switch': 'Aktif',
@@ -1169,12 +1283,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Sembunyikan 1 vendor',
 		'vendors.on-count': '{count} aktif',
 		'vendors.policy': 'Kebijakan privasi {vendor}',
+		'vendors.sheet-intro':
+			'Perubahan berlaku saat Anda menyimpan di Pengaturan Privasi.',
 		'vendors.table': 'Vendor {category}',
 		'vendors.view': 'Lihat {count} vendor',
 		'vendors.view-one': 'Lihat 1 vendor',
 	},
 	is: {
 		'announce.expanded': 'Fleiri valkostir sýndir.',
+		'confirm.lift.description':
+			'Staðfesting lýkur afskráningu þinni í þessum vafra.',
 		'control.accept-all': 'Samþykkja allt',
 		'control.acknowledge': 'Í lagi',
 		'control.cancel': 'Afþakka áfram',
@@ -1202,6 +1320,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Sérsníðaðu persónuverndastillingar þínar hér. Þú getur valið hvaða tegundir af vafrakökum og rakningartækni þú leyfir.',
 		'dialog.saved-cue': 'Vistað',
+		'dialog.sheet-note': 'Vistaðu val þitt í Persónuverndastillingum',
 		'dialog.title': 'Persónuverndastillingar',
 		'firstLayer.body':
 			'Þessi vefur notar vafrakökur til að bæta vafraupplifun þína, greina umferð á vefnum og sýna persónumiðað efni.',
@@ -1218,6 +1337,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Afþakka',
 		'settingsLink.label': 'Persónuverndastillingar',
 		'status.always-on': 'Alltaf virkt',
+		'vendors.close': 'Loka söluaðilum: {category}',
 		'vendors.column.policy': 'Persónuverndarstefna',
 		'vendors.column.purpose': 'Tilgangur',
 		'vendors.column.switch': 'Kveikt',
@@ -1227,12 +1347,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Fela 1 söluaðila',
 		'vendors.on-count': 'Virkt: {count}',
 		'vendors.policy': 'Persónuverndarstefna: {vendor}',
+		'vendors.sheet-intro':
+			'Breytingar taka gildi þegar þú vistar í Persónuverndastillingum.',
 		'vendors.table': 'Söluaðilar: {category}',
 		'vendors.view': 'Sýna söluaðila ({count})',
 		'vendors.view-one': 'Sýna 1 söluaðila',
 	},
 	it: {
 		'announce.expanded': 'Altre opzioni visualizzate.',
+		'confirm.lift.description':
+			'La conferma termina la tua esclusione su questo browser.',
 		'control.accept-all': 'Accetta tutto',
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Resta escluso',
@@ -1260,6 +1384,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Personalizza le tue impostazioni di privacy. Puoi scegliere i tipi di cookies e tecnologie di tracciamento che autorizzi.',
 		'dialog.saved-cue': 'Salvato',
+		'dialog.sheet-note': 'Salva le tue scelte in Impostazioni di privacy',
 		'dialog.title': 'Impostazioni di privacy',
 		'firstLayer.body':
 			'Questo sito utilizza cookies per migliorare la tua esperienza di navigazione, analizzare il traffico e mostrare contenuti personalizzati.',
@@ -1276,6 +1401,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Rifiuta',
 		'settingsLink.label': 'Impostazioni di privacy',
 		'status.always-on': 'Sempre attivi',
+		'vendors.close': 'Chiudi i fornitori per {category}',
 		'vendors.column.policy': 'Informativa sulla privacy',
 		'vendors.column.purpose': 'Finalità',
 		'vendors.column.switch': 'Attivo',
@@ -1285,12 +1411,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Nascondi 1 fornitore',
 		'vendors.on-count': 'Attivi: {count}',
 		'vendors.policy': 'Informativa sulla privacy di {vendor}',
+		'vendors.sheet-intro':
+			'Le modifiche si applicano quando salvi in Impostazioni di privacy.',
 		'vendors.table': 'Fornitori per {category}',
 		'vendors.view': 'Mostra {count} fornitori',
 		'vendors.view-one': 'Mostra 1 fornitore',
 	},
 	ja: {
 		'announce.expanded': 'その他のオプションを表示しました。',
+		'confirm.lift.description':
+			'確認すると、このブラウザでのオプトアウトが終了します。',
 		'control.accept-all': 'すべて同意する',
 		'control.acknowledge': '了解しました',
 		'control.cancel': 'オプトアウトを維持',
@@ -1318,6 +1448,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'ここでプライバシー設定を変更できます。許可するクッキーやトラッキング技術の種類をお選びください。',
 		'dialog.saved-cue': '保存しました',
+		'dialog.sheet-note': 'プライバシー設定で選択を保存してください',
 		'dialog.title': 'プライバシー設定',
 		'firstLayer.body':
 			'当サイトでは、閲覧体験の向上、サイトのトラフィック分析、パーソナライズされたコンテンツの表示のためにクッキーを使用しています。',
@@ -1334,6 +1465,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'オプトアウト',
 		'settingsLink.label': 'プライバシー設定',
 		'status.always-on': '常にオン',
+		'vendors.close': '{category}のベンダーを閉じる',
 		'vendors.column.policy': 'プライバシーポリシー',
 		'vendors.column.purpose': '目的',
 		'vendors.column.switch': 'オン',
@@ -1343,12 +1475,14 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': '1件のベンダーを非表示',
 		'vendors.on-count': '{count}件オン',
 		'vendors.policy': '{vendor}のプライバシーポリシー',
+		'vendors.sheet-intro': '変更は、プライバシー設定で保存すると反映されます。',
 		'vendors.table': '{category}のベンダー',
 		'vendors.view': '{count}件のベンダーを表示',
 		'vendors.view-one': '1件のベンダーを表示',
 	},
 	kn: {
 		'announce.expanded': 'ಹೆಚ್ಚಿನ ಆಯ್ಕೆಗಳನ್ನು ತೋರಿಸಲಾಗಿದೆ.',
+		'confirm.lift.description': 'ದೃಢೀಕರಿಸುವುದರಿಂದ ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ನಿಮ್ಮ ಆಪ್ಟ್-ಔಟ್ ಕೊನೆಗೊಳ್ಳುತ್ತದೆ.',
 		'control.accept-all': 'ಎಲ್ಲವನ್ನೂ ಸ್ವೀಕರಿಸಿ',
 		'control.acknowledge': 'ಸರಿ',
 		'control.cancel': 'ಆಪ್ಟ್-ಔಟ್ ಆಗಿಯೇ ಇರಿ',
@@ -1376,6 +1510,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'ನಿಮ್ಮ ಗೌಪ್ಯತಾ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಇಲ್ಲಿ ಕಸ್ಟಮೈಸ್ ಮಾಡಿ. ಯಾವ ರೀತಿಯ ಕುಕೀಗಳು ಮತ್ತು ಟ್ರ್ಯಾಕಿಂಗ್ ತಂತ್ರಜ್ಞಾನಗಳನ್ನು ಅನುಮತಿಸಬೇಕು ಎಂಬುದನ್ನು ನೀವು ಆಯ್ಕೆ ಮಾಡಬಹುದು.',
 		'dialog.saved-cue': 'ಉಳಿಸಲಾಗಿದೆ',
+		'dialog.sheet-note': 'ನಿಮ್ಮ ಆಯ್ಕೆಗಳನ್ನು ಗೌಪ್ಯತಾ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಉಳಿಸಿ',
 		'dialog.title': 'ಗೌಪ್ಯತಾ ಸೆಟ್ಟಿಂಗ್‌ಗಳು',
 		'firstLayer.body':
 			'ನಿಮ್ಮ ಬ್ರೌಸಿಂಗ್ ಅನುಭವವನ್ನು ಸುಧಾರಿಸಲು, ಸೈಟ್ ಟ್ರಾಫಿಕ್ ಅನ್ನು ವಿಶ್ಲೇಷಿಸಲು ಮತ್ತು ವೈಯಕ್ತೀಕರಿಸಿದ ವಿಷಯವನ್ನು ತೋರಿಸಲು ಈ ಸೈಟ್ ಕುಕೀಗಳನ್ನು ಬಳಸುತ್ತದೆ.',
@@ -1392,6 +1527,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'ಹೊರಗುಳಿಯಿರಿ',
 		'settingsLink.label': 'ಗೌಪ್ಯತಾ ಸೆಟ್ಟಿಂಗ್‌ಗಳು',
 		'status.always-on': 'ಯಾವಾಗಲೂ ಆನ್',
+		'vendors.close': '{category} ಮಾರಾಟಗಾರರನ್ನು ಮುಚ್ಚಿ',
 		'vendors.column.policy': 'ಗೌಪ್ಯತಾ ನೀತಿ',
 		'vendors.column.purpose': 'ಉದ್ದೇಶ',
 		'vendors.column.switch': 'ಆನ್',
@@ -1401,12 +1537,15 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': '1 ಮಾರಾಟಗಾರರನ್ನು ಮರೆಮಾಡಿ',
 		'vendors.on-count': '{count} ಆನ್',
 		'vendors.policy': '{vendor} ಗೌಪ್ಯತಾ ನೀತಿ',
+		'vendors.sheet-intro': 'ನೀವು ಗೌಪ್ಯತಾ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಉಳಿಸಿದಾಗ ಬದಲಾವಣೆಗಳು ಅನ್ವಯವಾಗುತ್ತವೆ.',
 		'vendors.table': '{category} ಮಾರಾಟಗಾರರು',
 		'vendors.view': '{count} ಮಾರಾಟಗಾರರನ್ನು ವೀಕ್ಷಿಸಿ',
 		'vendors.view-one': '1 ಮಾರಾಟಗಾರರನ್ನು ವೀಕ್ಷಿಸಿ',
 	},
 	ko: {
 		'announce.expanded': '추가 옵션이 표시되었습니다.',
+		'confirm.lift.description':
+			'확인하면 이 브라우저에서의 옵트아웃이 종료됩니다.',
 		'control.accept-all': '모두 허용',
 		'control.acknowledge': '확인',
 		'control.cancel': '옵트아웃 유지',
@@ -1434,6 +1573,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'여기에서 개인정보 보호 설정을 변경할 수 있습니다. 허용할 쿠키 및 추적 기술의 유형을 선택해 주십시오.',
 		'dialog.saved-cue': '저장됨',
+		'dialog.sheet-note': '개인정보 보호 설정에서 선택 내용을 저장해 주십시오',
 		'dialog.title': '개인정보 보호 설정',
 		'firstLayer.body':
 			'이 사이트는 브라우징 환경 개선, 사이트 트래픽 분석, 맞춤형 콘텐츠 제공을 위해 쿠키를 사용합니다.',
@@ -1450,6 +1590,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': '거부',
 		'settingsLink.label': '개인정보 보호 설정',
 		'status.always-on': '항상 켜짐',
+		'vendors.close': '{category} 공급업체 닫기',
 		'vendors.column.policy': '개인정보 처리방침',
 		'vendors.column.purpose': '목적',
 		'vendors.column.switch': '켜짐',
@@ -1459,12 +1600,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': '공급업체 1개 숨기기',
 		'vendors.on-count': '{count}개 켜짐',
 		'vendors.policy': '{vendor} 개인정보 처리방침',
+		'vendors.sheet-intro':
+			'변경 사항은 개인정보 보호 설정에서 저장하면 적용됩니다.',
 		'vendors.table': '{category} 공급업체',
 		'vendors.view': '공급업체 {count}개 보기',
 		'vendors.view-one': '공급업체 1개 보기',
 	},
 	lb: {
 		'announce.expanded': 'Méi Optioune ginn ugewisen.',
+		'confirm.lift.description':
+			'Mat der Bestätegung endegt ären Widdersproch op dësem Browser.',
 		'control.accept-all': 'All akzeptéieren',
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Ofgemellt bleiwen',
@@ -1492,6 +1637,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Passt Är Privatsphär Astellungen hei un. Dir kënnt wielen wéi eng Zorte vu Cookien an Tracking-Technologien Dir erlaabt.',
 		'dialog.saved-cue': 'Gespäichert',
+		'dialog.sheet-note': 'Späichert Är Auswiel an de Privatsphär Astellungen',
 		'dialog.title': 'Privatsphär Astellungen',
 		'firstLayer.body':
 			'Dës Websäit benotzt Cookien fir Är Surferfahrung ze verbesseren, Websäit-Verkéier ze analyséieren an personaliséierten Inhalt unzebidden.',
@@ -1508,6 +1654,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Ofmellen',
 		'settingsLink.label': 'Privatsphär Astellungen',
 		'status.always-on': 'Ëmmer un',
+		'vendors.close': 'Ubidder zoumaachen: {category}',
 		'vendors.column.policy': 'Dateschutzrichtlinn',
 		'vendors.column.purpose': 'Zweck',
 		'vendors.column.switch': 'Un',
@@ -1517,12 +1664,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': '1 Ubidder verstoppen',
 		'vendors.on-count': '{count} un',
 		'vendors.policy': 'Dateschutzrichtlinn: {vendor}',
+		'vendors.sheet-intro':
+			'Ännerunge gëllen, wann Dir an de Privatsphär Astellunge späichert.',
 		'vendors.table': 'Ubidder: {category}',
 		'vendors.view': 'Ubidder weisen ({count})',
 		'vendors.view-one': '1 Ubidder weisen',
 	},
 	lt: {
 		'announce.expanded': 'Rodoma daugiau parinkčių.',
+		'confirm.lift.description':
+			'Patvirtinimas užbaigia jūsų atsisakymą šioje naršyklėje.',
 		'control.accept-all': 'Priimti visus',
 		'control.acknowledge': 'Gerai',
 		'control.cancel': 'Likti atsisakius',
@@ -1550,6 +1701,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Čia galite tinkinti savo privatumo nustatymus. Galite pasirinkti, kokių tipų slapukus ir sekimo technologijas leidžiate naudoti.',
 		'dialog.saved-cue': 'Išsaugota',
+		'dialog.sheet-note': 'Išsaugokite savo pasirinkimus privatumo nustatymuose',
 		'dialog.title': 'Privatumo nustatymai',
 		'firstLayer.body':
 			'Ši svetainė naudoja slapukus naršymo patirčiai gerinti, svetainės srautui analizuoti ir rodyti jums pritaikytą turinį.',
@@ -1566,6 +1718,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Atsisakyti',
 		'settingsLink.label': 'Privatumo nustatymai',
 		'status.always-on': 'Visada įjungta',
+		'vendors.close': 'Uždaryti kategorijos „{category}“ tiekėjus',
 		'vendors.column.policy': 'Privatumo politika',
 		'vendors.column.purpose': 'Tikslas',
 		'vendors.column.switch': 'Įjungta',
@@ -1575,12 +1728,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Slėpti 1 tiekėją',
 		'vendors.on-count': 'Įjungta: {count}',
 		'vendors.policy': '„{vendor}“ privatumo politika',
+		'vendors.sheet-intro':
+			'Pakeitimai įsigalios, kai išsaugosite privatumo nustatymuose.',
 		'vendors.table': 'Kategorijos „{category}“ tiekėjai',
 		'vendors.view': 'Rodyti tiekėjus ({count})',
 		'vendors.view-one': 'Rodyti 1 tiekėją',
 	},
 	lv: {
 		'announce.expanded': 'Parādītas papildu iespējas.',
+		'confirm.lift.description':
+			'Apstiprināšana izbeidz jūsu atteikšanos šajā pārlūkprogrammā.',
 		'control.accept-all': 'Pieņemt visu',
 		'control.acknowledge': 'Labi',
 		'control.cancel': 'Palikt atteikušamies',
@@ -1608,6 +1765,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Pielāgojiet savus privātuma iestatījumus šeit. Jūs varat izvēlēties, kāda veida sīkdatnes un izsekošanas tehnoloģijas atļaut.',
 		'dialog.saved-cue': 'Saglabāts',
+		'dialog.sheet-note': 'Saglabājiet savas izvēles privātuma iestatījumos',
 		'dialog.title': 'Privātuma iestatījumi',
 		'firstLayer.body':
 			'Šī vietne izmanto sīkdatnes, lai uzlabotu jūsu pārlūkošanas pieredzi, analizētu vietnes datplūsmu un rādītu personalizētu saturu.',
@@ -1624,6 +1782,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Atteikties',
 		'settingsLink.label': 'Privātuma iestatījumi',
 		'status.always-on': 'Vienmēr ieslēgts',
+		'vendors.close': 'Aizvērt kategorijas „{category}” piegādātājus',
 		'vendors.column.policy': 'Privātuma politika',
 		'vendors.column.purpose': 'Mērķis',
 		'vendors.column.switch': 'Ieslēgts',
@@ -1633,12 +1792,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Paslēpt 1 piegādātāju',
 		'vendors.on-count': 'Ieslēgts: {count}',
 		'vendors.policy': '{vendor} privātuma politika',
+		'vendors.sheet-intro':
+			'Izmaiņas stājas spēkā, kad saglabājat privātuma iestatījumos.',
 		'vendors.table': 'Kategorijas „{category}” piegādātāji',
 		'vendors.view': 'Skatīt piegādātājus ({count})',
 		'vendors.view-one': 'Skatīt 1 piegādātāju',
 	},
 	ml: {
 		'announce.expanded': 'കൂടുതൽ ഓപ്ഷനുകൾ കാണിക്കുന്നു.',
+		'confirm.lift.description':
+			'സ്ഥിരീകരിക്കുന്നത് ഈ ബ്രൗസറിലെ നിങ്ങളുടെ ഒപ്റ്റ്-ഔട്ട് അവസാനിപ്പിക്കുന്നു.',
 		'control.accept-all': 'എല്ലാം സ്വീകരിക്കുക',
 		'control.acknowledge': 'ശരി',
 		'control.cancel': 'ഒഴിവായി തുടരുക',
@@ -1666,6 +1829,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'നിങ്ങളുടെ സ്വകാര്യതാ ക്രമീകരണങ്ങൾ ഇവിടെ മാറ്റാം. ഏതെല്ലാം തരം കുക്കികളും ട്രാക്കിംഗ് സാങ്കേതികവിദ്യകളും അനുവദിക്കണമെന്ന് നിങ്ങൾക്ക് തിരഞ്ഞെടുക്കാം.',
 		'dialog.saved-cue': 'സംരക്ഷിച്ചു',
+		'dialog.sheet-note': 'നിങ്ങളുടെ തിരഞ്ഞെടുപ്പുകൾ സ്വകാര്യതാ ക്രമീകരണങ്ങളിൽ സംരക്ഷിക്കുക',
 		'dialog.title': 'സ്വകാര്യതാ ക്രമീകരണങ്ങൾ',
 		'firstLayer.body':
 			'നിങ്ങളുടെ ബ്രൗസിംഗ് അനുഭവം മെച്ചപ്പെടുത്താനും സൈറ്റ് ട്രാഫിക് വിശകലനം ചെയ്യാനും വ്യക്തിഗതമാക്കിയ ഉള്ളടക്കം കാണിക്കാനും ഈ സൈറ്റ് കുക്കികൾ ഉപയോഗിക്കുന്നു.',
@@ -1682,6 +1846,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'ഒഴിവാകുക',
 		'settingsLink.label': 'സ്വകാര്യതാ ക്രമീകരണങ്ങൾ',
 		'status.always-on': 'എപ്പോഴും ഓൺ',
+		'vendors.close': '{category} വെണ്ടർമാരെ അടയ്ക്കുക',
 		'vendors.column.policy': 'സ്വകാര്യതാ നയം',
 		'vendors.column.purpose': 'ഉദ്ദേശ്യം',
 		'vendors.column.switch': 'ഓൺ',
@@ -1691,12 +1856,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': '1 വെണ്ടറെ മറയ്ക്കുക',
 		'vendors.on-count': '{count} ഓൺ',
 		'vendors.policy': '{vendor} സ്വകാര്യതാ നയം',
+		'vendors.sheet-intro':
+			'സ്വകാര്യതാ ക്രമീകരണങ്ങളിൽ സംരക്ഷിക്കുമ്പോൾ മാറ്റങ്ങൾ പ്രാബല്യത്തിൽ വരും.',
 		'vendors.table': '{category} വെണ്ടർമാർ',
 		'vendors.view': '{count} വെണ്ടർമാരെ കാണുക',
 		'vendors.view-one': '1 വെണ്ടറെ കാണുക',
 	},
 	mr: {
 		'announce.expanded': 'आणखी पर्याय दाखवले आहेत.',
+		'confirm.lift.description':
+			'पुष्टी केल्याने या ब्राउझरवरील तुमचे ऑप्ट-आउट समाप्त होते.',
 		'control.accept-all': 'सर्व स्वीकारा',
 		'control.acknowledge': 'ठीक आहे',
 		'control.cancel': 'ऑप्ट-आउट राहा',
@@ -1724,6 +1893,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'आपली गोपनीयता सेटिंग्ज येथे बदला. कोणत्या प्रकारच्या कुकीज आणि ट्रॅकिंग तंत्रज्ञानांना परवानगी द्यायची, ते आपण निवडू शकता.',
 		'dialog.saved-cue': 'जतन केले',
+		'dialog.sheet-note': 'तुमच्या निवडी गोपनीयता सेटिंग्जमध्ये जतन करा',
 		'dialog.title': 'गोपनीयता सेटिंग्ज',
 		'firstLayer.body':
 			'आपला ब्राउझिंग अनुभव सुधारण्यासाठी, साइटवरील ट्रॅफिकचे विश्लेषण करण्यासाठी आणि वैयक्तिकृत सामग्री दाखवण्यासाठी ही साइट कुकीज वापरते.',
@@ -1740,6 +1910,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'ऑप्ट आउट करा',
 		'settingsLink.label': 'गोपनीयता सेटिंग्ज',
 		'status.always-on': 'नेहमी सुरू',
+		'vendors.close': '{category} विक्रेते बंद करा',
 		'vendors.column.policy': 'गोपनीयता धोरण',
 		'vendors.column.purpose': 'उद्देश',
 		'vendors.column.switch': 'सुरू',
@@ -1749,12 +1920,15 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': '1 विक्रेता लपवा',
 		'vendors.on-count': '{count} सुरू',
 		'vendors.policy': '{vendor} चे गोपनीयता धोरण',
+		'vendors.sheet-intro': 'तुम्ही गोपनीयता सेटिंग्जमध्ये जतन केल्यावर बदल लागू होतात.',
 		'vendors.table': '{category} विक्रेते',
 		'vendors.view': '{count} विक्रेते पहा',
 		'vendors.view-one': '1 विक्रेता पहा',
 	},
 	ms: {
 		'announce.expanded': 'Lebih banyak pilihan ditunjukkan.',
+		'confirm.lift.description':
+			'Mengesahkan menamatkan pilihan keluar anda pada pelayar ini.',
 		'control.accept-all': 'Terima Semua',
 		'control.acknowledge': 'Baiklah',
 		'control.cancel': 'Kekal memilih keluar',
@@ -1782,6 +1956,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Sesuaikan tetapan privasi anda di sini. Anda boleh memilih jenis kuki dan teknologi penjejakan yang anda benarkan.',
 		'dialog.saved-cue': 'Disimpan',
+		'dialog.sheet-note': 'Simpan pilihan anda dalam Tetapan Privasi',
 		'dialog.title': 'Tetapan Privasi',
 		'firstLayer.body':
 			'Laman ini menggunakan kuki untuk meningkatkan pengalaman pelayaran anda, menganalisis trafik laman dan memaparkan kandungan yang diperibadikan.',
@@ -1798,6 +1973,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Pilih keluar',
 		'settingsLink.label': 'Tetapan Privasi',
 		'status.always-on': 'Sentiasa hidup',
+		'vendors.close': 'Tutup vendor {category}',
 		'vendors.column.policy': 'Dasar privasi',
 		'vendors.column.purpose': 'Tujuan',
 		'vendors.column.switch': 'Hidup',
@@ -1807,12 +1983,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Sembunyikan 1 vendor',
 		'vendors.on-count': '{count} dihidupkan',
 		'vendors.policy': 'Dasar privasi {vendor}',
+		'vendors.sheet-intro':
+			'Perubahan berkuat kuasa apabila anda menyimpan dalam Tetapan Privasi.',
 		'vendors.table': 'Vendor {category}',
 		'vendors.view': 'Lihat {count} vendor',
 		'vendors.view-one': 'Lihat 1 vendor',
 	},
 	mt: {
 		'announce.expanded': 'Qed jintwerew aktar għażliet.',
+		'confirm.lift.description':
+			'Il-konferma ttemm l-esklużjoni tiegħek fuq dan il-browser.',
 		'control.accept-all': 'Aċċetta kollox',
 		'control.acknowledge': 'OK',
 		'control.cancel': "Ibqa' eskluż",
@@ -1840,6 +2020,8 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			"Personalizza s-settings tal-privatezza tiegħek hawn. Tista' tagħżel liema tipi ta' cookies u teknoloġiji ta' traċċar tippermetti.",
 		'dialog.saved-cue': 'Issejvjat',
+		'dialog.sheet-note':
+			'Issejvja l-għażliet tiegħek fis-Settings tal-privatezza',
 		'dialog.title': 'Settings tal-privatezza',
 		'firstLayer.body':
 			'Dan is-sit juża cookies biex itejjeb l-esperjenza tal-browsing tiegħek, janalizza t-traffiku tas-sit, u juri kontenut personalizzat.',
@@ -1856,6 +2038,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Agħżel li toħroġ',
 		'settingsLink.label': 'Settings tal-privatezza',
 		'status.always-on': 'Dejjem mixgħul',
+		'vendors.close': "Agħlaq il-bejjiegħa ta' {category}",
 		'vendors.column.policy': 'Politika tal-privatezza',
 		'vendors.column.purpose': 'Skop',
 		'vendors.column.switch': 'Mixgħul',
@@ -1865,12 +2048,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Aħbi bejjiegħ wieħed',
 		'vendors.on-count': '{count} mixgħula',
 		'vendors.policy': "Politika tal-privatezza ta' {vendor}",
+		'vendors.sheet-intro':
+			'Il-bidliet japplikaw meta tissejvja fis-Settings tal-privatezza.',
 		'vendors.table': "Bejjiegħa ta' {category}",
 		'vendors.view': 'Ara {count} bejjiegħa',
 		'vendors.view-one': 'Ara bejjiegħ wieħed',
 	},
 	nb: {
 		'announce.expanded': 'Flere valg vises.',
+		'confirm.lift.description':
+			'Bekreftelse avslutter avmeldingen din i denne nettleseren.',
 		'control.accept-all': 'Godta alle',
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Forbli reservert',
@@ -1898,6 +2085,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Tilpass personverninnstillingene dine her. Du kan velge hvilke typer informasjonskapsler og sporingsteknologier du vil tillate.',
 		'dialog.saved-cue': 'Lagret',
+		'dialog.sheet-note': 'Lagre valgene dine i Personverninnstillinger',
 		'dialog.title': 'Personverninnstillinger',
 		'firstLayer.body':
 			'Dette nettstedet bruker informasjonskapsler for å forbedre din nettopplevelse, analysere trafikk og vise personlig tilpasset innhold.',
@@ -1914,6 +2102,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Reservere meg',
 		'settingsLink.label': 'Personverninnstillinger',
 		'status.always-on': 'Alltid på',
+		'vendors.close': 'Lukk leverandører for {category}',
 		'vendors.column.policy': 'Personvernerklæring',
 		'vendors.column.purpose': 'Formål',
 		'vendors.column.switch': 'På',
@@ -1923,12 +2112,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Skjul 1 leverandør',
 		'vendors.on-count': '{count} på',
 		'vendors.policy': 'Personvernerklæringen til {vendor}',
+		'vendors.sheet-intro':
+			'Endringene gjelder når du lagrer i Personverninnstillinger.',
 		'vendors.table': 'Leverandører for {category}',
 		'vendors.view': 'Vis {count} leverandører',
 		'vendors.view-one': 'Vis 1 leverandør',
 	},
 	nl: {
 		'announce.expanded': 'Meer opties weergegeven.',
+		'confirm.lift.description':
+			'Bevestigen beëindigt je afmelding in deze browser.',
 		'control.accept-all': 'Alles accepteren',
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Afgemeld blijven',
@@ -1956,6 +2149,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Pas hier uw privacyinstellingen aan. U kunt kiezen welke soorten cookies en trackingtechnologieën u toestaat.',
 		'dialog.saved-cue': 'Opgeslagen',
+		'dialog.sheet-note': 'Sla uw keuzes op in Privacy-instellingen',
 		'dialog.title': 'Privacy-instellingen',
 		'firstLayer.body':
 			'Deze site gebruikt cookies om uw surfervaring te verbeteren, het verkeer op de site te analyseren en gepersonaliseerde inhoud te tonen',
@@ -1972,6 +2166,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Afmelden',
 		'settingsLink.label': 'Privacy-instellingen',
 		'status.always-on': 'Altijd aan',
+		'vendors.close': 'Leveranciers voor {category} sluiten',
 		'vendors.column.policy': 'Privacybeleid',
 		'vendors.column.purpose': 'Doel',
 		'vendors.column.switch': 'Aan',
@@ -1981,12 +2176,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': '1 leverancier verbergen',
 		'vendors.on-count': '{count} aan',
 		'vendors.policy': 'Privacybeleid van {vendor}',
+		'vendors.sheet-intro':
+			'Wijzigingen gaan in wanneer u opslaat in Privacy-instellingen.',
 		'vendors.table': 'Leveranciers voor {category}',
 		'vendors.view': '{count} leveranciers bekijken',
 		'vendors.view-one': '1 leverancier bekijken',
 	},
 	nn: {
 		'announce.expanded': 'Fleire val vert viste.',
+		'confirm.lift.description':
+			'Stadfesting avsluttar avmeldinga di i denne nettlesaren.',
 		'control.accept-all': 'Godta alle',
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Ver framleis reservert',
@@ -2014,6 +2213,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Tilpass personverninnstillingane dine her. Du kan velje kva typar informasjonskapslar og sporingsteknologiar du tillèt.',
 		'dialog.saved-cue': 'Lagra',
+		'dialog.sheet-note': 'Lagre vala dine i Personverninnstillingar',
 		'dialog.title': 'Personverninnstillingar',
 		'firstLayer.body':
 			'Denne nettstaden brukar informasjonskapslar for å forbetre nettopplevinga di, analysere nettstadtrafikk og vise personleg tilpassa innhald.',
@@ -2030,6 +2230,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Reservere meg',
 		'settingsLink.label': 'Personverninnstillingar',
 		'status.always-on': 'Alltid på',
+		'vendors.close': 'Lukk leverandørar for {category}',
 		'vendors.column.policy': 'Personvernerklæring',
 		'vendors.column.purpose': 'Føremål',
 		'vendors.column.switch': 'På',
@@ -2039,12 +2240,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Skjul 1 leverandør',
 		'vendors.on-count': '{count} på',
 		'vendors.policy': 'Personvernerklæringa til {vendor}',
+		'vendors.sheet-intro':
+			'Endringane gjeld når du lagrar i Personverninnstillingar.',
 		'vendors.table': 'Leverandørar for {category}',
 		'vendors.view': 'Vis {count} leverandørar',
 		'vendors.view-one': 'Vis 1 leverandør',
 	},
 	pa: {
 		'announce.expanded': 'ਹੋਰ ਵਿਕਲਪ ਦਿਖਾਏ ਗਏ ਹਨ।',
+		'confirm.lift.description':
+			'ਪੁਸ਼ਟੀ ਕਰਨ ਨਾਲ ਇਸ ਬ੍ਰਾਊਜ਼ਰ ਤੇ ਤੁਹਾਡਾ ਆਪਟ-ਆਊਟ ਖ਼ਤਮ ਹੋ ਜਾਂਦਾ ਹੈ।',
 		'control.accept-all': 'ਸਭ ਸਵੀਕਾਰ ਕਰੋ',
 		'control.acknowledge': 'ਠੀਕ ਹੈ',
 		'control.cancel': 'ਆਪਟ-ਆਊਟ ਰਹੋ',
@@ -2072,6 +2277,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'ਆਪਣੀਆਂ ਪਰਦੇਦਾਰੀ ਸੈਟਿੰਗਾਂ ਇੱਥੇ ਬਦਲੋ। ਤੁਸੀਂ ਚੁਣ ਸਕਦੇ ਹੋ ਕਿ ਕਿਸ ਤਰ੍ਹਾਂ ਦੀਆਂ ਕੂਕੀਜ਼ ਅਤੇ ਟਰੈਕਿੰਗ ਤਕਨੀਕਾਂ ਦੀ ਇਜਾਜ਼ਤ ਦੇਣੀ ਹੈ।',
 		'dialog.saved-cue': 'ਸੰਭਾਲਿਆ ਗਿਆ',
+		'dialog.sheet-note': 'ਆਪਣੀਆਂ ਚੋਣਾਂ ਪਰਦੇਦਾਰੀ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਸੰਭਾਲੋ',
 		'dialog.title': 'ਪਰਦੇਦਾਰੀ ਸੈਟਿੰਗਾਂ',
 		'firstLayer.body':
 			'ਇਹ ਸਾਈਟ ਤੁਹਾਡੇ ਬ੍ਰਾਊਜ਼ਿੰਗ ਅਨੁਭਵ ਨੂੰ ਬਿਹਤਰ ਬਣਾਉਣ, ਸਾਈਟ ਟ੍ਰੈਫ਼ਿਕ ਦਾ ਵਿਸ਼ਲੇਸ਼ਣ ਕਰਨ ਅਤੇ ਤੁਹਾਡੀ ਪਸੰਦ ਮੁਤਾਬਕ ਸਮੱਗਰੀ ਦਿਖਾਉਣ ਲਈ ਕੂਕੀਜ਼ ਵਰਤਦੀ ਹੈ।',
@@ -2088,6 +2294,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'ਆਪਟ ਆਊਟ ਕਰੋ',
 		'settingsLink.label': 'ਪਰਦੇਦਾਰੀ ਸੈਟਿੰਗਾਂ',
 		'status.always-on': 'ਹਮੇਸ਼ਾ ਚਾਲੂ',
+		'vendors.close': '{category} ਵਿਕਰੇਤਾ ਬੰਦ ਕਰੋ',
 		'vendors.column.policy': 'ਪਰਦੇਦਾਰੀ ਨੀਤੀ',
 		'vendors.column.purpose': 'ਮਕਸਦ',
 		'vendors.column.switch': 'ਚਾਲੂ',
@@ -2097,12 +2304,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': '1 ਵਿਕਰੇਤਾ ਲੁਕਾਓ',
 		'vendors.on-count': '{count} ਚਾਲੂ',
 		'vendors.policy': '{vendor} ਦੀ ਪਰਦੇਦਾਰੀ ਨੀਤੀ',
+		'vendors.sheet-intro':
+			'ਜਦੋਂ ਤੁਸੀਂ ਪਰਦੇਦਾਰੀ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਸੰਭਾਲਦੇ ਹੋ ਤਾਂ ਤਬਦੀਲੀਆਂ ਲਾਗੂ ਹੁੰਦੀਆਂ ਹਨ।',
 		'vendors.table': '{category} ਵਿਕਰੇਤਾ',
 		'vendors.view': '{count} ਵਿਕਰੇਤਾ ਦੇਖੋ',
 		'vendors.view-one': '1 ਵਿਕਰੇਤਾ ਦੇਖੋ',
 	},
 	pl: {
 		'announce.expanded': 'Wyświetlono więcej opcji.',
+		'confirm.lift.description':
+			'Potwierdzenie kończy Twoją rezygnację w tej przeglądarce.',
 		'control.accept-all': 'Zaakceptuj wszystkie',
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Pozostań przy rezygnacji',
@@ -2130,6 +2341,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Dostosuj tutaj swoje ustawienia prywatności. Możesz wybrać, które rodzaje plików cookie i technologii śledzenia chcesz zaakceptować.',
 		'dialog.saved-cue': 'Zapisano',
+		'dialog.sheet-note': 'Zapisz swoje wybory w Ustawieniach prywatności',
 		'dialog.title': 'Ustawienia prywatności',
 		'firstLayer.body':
 			'Ta strona używa plików cookie, aby poprawić Twoje wrażenia z przeglądania, analizować ruch na stronie i wyświetlać spersonalizowane treści.',
@@ -2146,6 +2358,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Zrezygnuj',
 		'settingsLink.label': 'Ustawienia prywatności',
 		'status.always-on': 'Zawsze włączone',
+		'vendors.close': 'Zamknij listę dostawców: {category}',
 		'vendors.column.policy': 'Polityka prywatności',
 		'vendors.column.purpose': 'Cel',
 		'vendors.column.switch': 'Włączone',
@@ -2155,12 +2368,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Ukryj 1 dostawcę',
 		'vendors.on-count': 'Włączone: {count}',
 		'vendors.policy': 'Polityka prywatności: {vendor}',
+		'vendors.sheet-intro':
+			'Zmiany zaczną obowiązywać po zapisaniu w Ustawieniach prywatności.',
 		'vendors.table': 'Dostawcy: {category}',
 		'vendors.view': 'Pokaż {count} dostawców',
 		'vendors.view-one': 'Pokaż 1 dostawcę',
 	},
 	pt: {
 		'announce.expanded': 'Mais opções exibidas.',
+		'confirm.lift.description':
+			'Confirmar encerra sua exclusão neste navegador.',
 		'control.accept-all': 'Aceitar todos',
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Manter a recusa',
@@ -2188,6 +2405,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Personalize suas configurações de privacidade aqui. Você pode escolher quais tipos de cookies e tecnologias de rastreamento você permite.',
 		'dialog.saved-cue': 'Salvo',
+		'dialog.sheet-note': 'Salve suas escolhas em Configurações de privacidade',
 		'dialog.title': 'Configurações de privacidade',
 		'firstLayer.body':
 			'Este site utiliza cookies para melhorar a sua experiência de navegação, analisar o tráfego do site e mostrar conteúdos personalizados.',
@@ -2204,6 +2422,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Recusar',
 		'settingsLink.label': 'Configurações de privacidade',
 		'status.always-on': 'Sempre ativo',
+		'vendors.close': 'Fechar fornecedores de {category}',
 		'vendors.column.policy': 'Política de privacidade',
 		'vendors.column.purpose': 'Finalidade',
 		'vendors.column.switch': 'Ativado',
@@ -2213,12 +2432,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Ocultar 1 fornecedor',
 		'vendors.on-count': 'Ativos: {count}',
 		'vendors.policy': 'Política de privacidade de {vendor}',
+		'vendors.sheet-intro':
+			'As alterações valem quando você salvar em Configurações de privacidade.',
 		'vendors.table': 'Fornecedores de {category}',
 		'vendors.view': 'Ver {count} fornecedores',
 		'vendors.view-one': 'Ver 1 fornecedor',
 	},
 	rm: {
 		'announce.expanded': 'Dapli opziuns vegnan mussadas.',
+		'confirm.lift.description':
+			'Cun confermar finescha tia deannunzia en quest navigatur.',
 		'control.accept-all': 'Acceptar tut',
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Restar deannunzià',
@@ -2246,6 +2469,8 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Persunalisai vossas configuraziuns da la sfera privata qua. Vus pudais tscherner tge tips da cookies e tecnologias da tracking che vus lubis.',
 		'dialog.saved-cue': 'Memorisà',
+		'dialog.sheet-note':
+			'Memorisescha tias tschernas en las Configuraziuns da la sfera privata',
 		'dialog.title': 'Configuraziuns da la sfera privata',
 		'firstLayer.body':
 			"Questa pagina d'internet dovra cookies per meglierar vossa experientscha da navigaziun, analisar il traffic da la pagina e mussar cuntegns persunalisads.",
@@ -2262,6 +2487,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Renunziar',
 		'settingsLink.label': 'Configuraziuns da la sfera privata',
 		'status.always-on': 'Adina activ',
+		'vendors.close': 'Serrar ils proveders da {category}',
 		'vendors.column.policy': 'Directivas da protecziun da datas',
 		'vendors.column.purpose': 'Intent',
 		'vendors.column.switch': 'Activà',
@@ -2271,12 +2497,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Zuppentar 1 proveder',
 		'vendors.on-count': '{count} activads',
 		'vendors.policy': 'Directivas da protecziun da datas da {vendor}',
+		'vendors.sheet-intro':
+			'Las midadas valan cura che ti memoriseschas en las Configuraziuns da la sfera privata.',
 		'vendors.table': 'Proveders da {category}',
 		'vendors.view': 'Mussar {count} proveders',
 		'vendors.view-one': 'Mussar 1 proveder',
 	},
 	ro: {
 		'announce.expanded': 'Sunt afișate mai multe opțiuni.',
+		'confirm.lift.description':
+			'Confirmarea încheie renunțarea ta în acest browser.',
 		'control.accept-all': 'Acceptă toate',
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Păstrează renunțarea',
@@ -2304,6 +2534,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Personalizează setările de confidențialitate aici. Poți alege ce tipuri de cookie-uri și tehnologii de urmărire permiți.',
 		'dialog.saved-cue': 'Salvat',
+		'dialog.sheet-note': 'Salvează alegerile în „Setări de confidențialitate”',
 		'dialog.title': 'Setări de confidențialitate',
 		'firstLayer.body':
 			'Acest site folosește cookie-uri pentru a îmbunătăți experiența de navigare, a analiza traficul site-ului și a afișa conținut personalizat.',
@@ -2320,6 +2551,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Renunță',
 		'settingsLink.label': 'Setări de confidențialitate',
 		'status.always-on': 'Mereu active',
+		'vendors.close': 'Închide furnizorii pentru {category}',
 		'vendors.column.policy': 'Politica de confidențialitate',
 		'vendors.column.purpose': 'Scop',
 		'vendors.column.switch': 'Activ',
@@ -2329,12 +2561,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Ascunde 1 furnizor',
 		'vendors.on-count': '{count} activi',
 		'vendors.policy': 'Politica de confidențialitate {vendor}',
+		'vendors.sheet-intro':
+			'Modificările se aplică atunci când salvezi în „Setări de confidențialitate”.',
 		'vendors.table': 'Furnizori pentru {category}',
 		'vendors.view': 'Afișează furnizorii ({count})',
 		'vendors.view-one': 'Afișează 1 furnizor',
 	},
 	ru: {
 		'announce.expanded': 'Показаны дополнительные параметры.',
+		'confirm.lift.description':
+			'Подтверждение отменит ваш отказ в этом браузере.',
 		'control.accept-all': 'Принять все',
 		'control.acknowledge': 'Понятно',
 		'control.cancel': 'Оставить отказ',
@@ -2362,6 +2598,8 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Здесь вы можете изменить настройки конфиденциальности. Выберите, какие типы файлов cookie и технологий отслеживания вы разрешаете.',
 		'dialog.saved-cue': 'Сохранено',
+		'dialog.sheet-note':
+			'Сохраните выбор в разделе «Настройки конфиденциальности»',
 		'dialog.title': 'Настройки конфиденциальности',
 		'firstLayer.body':
 			'Этот сайт использует файлы cookie, чтобы сделать работу с ним удобнее, анализировать посещаемость и показывать персонализированный контент.',
@@ -2378,6 +2616,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Отказаться',
 		'settingsLink.label': 'Настройки конфиденциальности',
 		'status.always-on': 'Всегда включено',
+		'vendors.close': 'Закрыть список поставщиков: {category}',
 		'vendors.column.policy': 'Политика конфиденциальности',
 		'vendors.column.purpose': 'Цель',
 		'vendors.column.switch': 'Включено',
@@ -2387,12 +2626,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Скрыть 1 поставщика',
 		'vendors.on-count': 'Включено: {count}',
 		'vendors.policy': 'Политика конфиденциальности {vendor}',
+		'vendors.sheet-intro':
+			'Изменения применяются после сохранения в разделе «Настройки конфиденциальности».',
 		'vendors.table': 'Поставщики: {category}',
 		'vendors.view': 'Показать поставщиков ({count})',
 		'vendors.view-one': 'Показать 1 поставщика',
 	},
 	sk: {
 		'announce.expanded': 'Zobrazili sa ďalšie možnosti.',
+		'confirm.lift.description':
+			'Potvrdením ukončíte svoje odhlásenie v tomto prehliadači.',
 		'control.accept-all': 'Prijať všetko',
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Ponechať odhlásenie',
@@ -2420,6 +2663,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Prispôsobte si nastavenia súkromia tu. Môžete si vybrať, ktoré typy cookies a sledovacích technológií povolíte.',
 		'dialog.saved-cue': 'Uložené',
+		'dialog.sheet-note': 'Uložte svoje voľby v Nastaveniach súkromia',
 		'dialog.title': 'Nastavenia súkromia',
 		'firstLayer.body':
 			'Táto stránka používa cookies na zlepšenie vášho prehliadania, analýzu návštevnosti a zobrazovanie personalizovaného obsahu.',
@@ -2436,6 +2680,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Odhlásiť sa',
 		'settingsLink.label': 'Nastavenia súkromia',
 		'status.always-on': 'Vždy zapnuté',
+		'vendors.close': 'Zavrieť dodávateľov: {category}',
 		'vendors.column.policy': 'Zásady ochrany súkromia',
 		'vendors.column.purpose': 'Účel',
 		'vendors.column.switch': 'Zapnuté',
@@ -2445,12 +2690,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Skryť 1 dodávateľa',
 		'vendors.on-count': 'Zapnuté: {count}',
 		'vendors.policy': 'Zásady ochrany súkromia: {vendor}',
+		'vendors.sheet-intro':
+			'Zmeny sa použijú, keď ich uložíte v Nastaveniach súkromia.',
 		'vendors.table': 'Dodávatelia: {category}',
 		'vendors.view': 'Zobraziť dodávateľov ({count})',
 		'vendors.view-one': 'Zobraziť 1 dodávateľa',
 	},
 	sl: {
 		'announce.expanded': 'Prikazanih je več možnosti.',
+		'confirm.lift.description':
+			'Potrditev konča vašo izključitev v tem brskalniku.',
 		'control.accept-all': 'Sprejmi vse',
 		'control.acknowledge': 'V redu',
 		'control.cancel': 'Ohrani odjavo',
@@ -2478,6 +2727,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Tukaj prilagodite svoje nastavitve zasebnosti. Izberete lahko, katere vrste piškotkov in tehnologij sledenja dovolite.',
 		'dialog.saved-cue': 'Shranjeno',
+		'dialog.sheet-note': 'Shranite svoje izbire v Nastavitvah zasebnosti',
 		'dialog.title': 'Nastavitve zasebnosti',
 		'firstLayer.body':
 			'Ta spletna stran uporablja piškotke za izboljšanje vaše uporabniške izkušnje, analizo prometa na strani in prikaz personaliziranih vsebin.',
@@ -2494,6 +2744,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Odjava',
 		'settingsLink.label': 'Nastavitve zasebnosti',
 		'status.always-on': 'Vedno vklopljeno',
+		'vendors.close': 'Zapri ponudnike: {category}',
 		'vendors.column.policy': 'Pravilnik o zasebnosti',
 		'vendors.column.purpose': 'Namen',
 		'vendors.column.switch': 'Vklopljeno',
@@ -2503,12 +2754,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Skrij 1 ponudnika',
 		'vendors.on-count': 'Vklopljeno: {count}',
 		'vendors.policy': 'Pravilnik o zasebnosti: {vendor}',
+		'vendors.sheet-intro':
+			'Spremembe začnejo veljati, ko jih shranite v Nastavitvah zasebnosti.',
 		'vendors.table': 'Ponudniki: {category}',
 		'vendors.view': 'Prikaži ponudnike ({count})',
 		'vendors.view-one': 'Prikaži 1 ponudnika',
 	},
 	sv: {
 		'announce.expanded': 'Fler alternativ visas.',
+		'confirm.lift.description':
+			'Bekräftelse avslutar din avanmälan i den här webbläsaren.',
 		'control.accept-all': 'Acceptera alla',
 		'control.acknowledge': 'OK',
 		'control.cancel': 'Behåll bortvalet',
@@ -2536,6 +2791,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Anpassa dina integritetsinställningar här. Du kan välja vilka typer av cookies och spårningstekniker du tillåter.',
 		'dialog.saved-cue': 'Sparat',
+		'dialog.sheet-note': 'Spara dina val i Integritetsinställningar',
 		'dialog.title': 'Integritetsinställningar',
 		'firstLayer.body':
 			'Den här webbplatsen använder cookies för att förbättra din surfupplevelse, analysera webbplatstrafik och visa personligt anpassat innehåll.',
@@ -2552,6 +2808,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Välj bort',
 		'settingsLink.label': 'Integritetsinställningar',
 		'status.always-on': 'Alltid på',
+		'vendors.close': 'Stäng leverantörer för {category}',
 		'vendors.column.policy': 'Integritetspolicy',
 		'vendors.column.purpose': 'Syfte',
 		'vendors.column.switch': 'På',
@@ -2561,12 +2818,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Dölj 1 leverantör',
 		'vendors.on-count': '{count} på',
 		'vendors.policy': 'Integritetspolicy för {vendor}',
+		'vendors.sheet-intro':
+			'Ändringarna gäller när du sparar i Integritetsinställningar.',
 		'vendors.table': 'Leverantörer för {category}',
 		'vendors.view': 'Visa {count} leverantörer',
 		'vendors.view-one': 'Visa 1 leverantör',
 	},
 	ta: {
 		'announce.expanded': 'கூடுதல் விருப்பங்கள் காட்டப்படுகின்றன.',
+		'confirm.lift.description':
+			'உறுதிப்படுத்துவது இந்த உலாவியில் உங்கள் விலகலை முடிவுக்குக் கொண்டுவரும்.',
 		'control.accept-all': 'அனைத்தையும் ஏற்கவும்',
 		'control.acknowledge': 'சரி',
 		'control.cancel': 'விலகியே இருங்கள்',
@@ -2594,6 +2855,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'உங்கள் தனியுரிமை அமைப்புகளை இங்கே தனிப்பயனாக்கலாம். எந்த வகையான குக்கீகள் மற்றும் கண்காணிப்புத் தொழில்நுட்பங்களை அனுமதிப்பது என்பதை நீங்கள் தேர்வு செய்யலாம்.',
 		'dialog.saved-cue': 'சேமிக்கப்பட்டது',
+		'dialog.sheet-note': 'உங்கள் தேர்வுகளைத் தனியுரிமை அமைப்புகளில் சேமிக்கவும்',
 		'dialog.title': 'தனியுரிமை அமைப்புகள்',
 		'firstLayer.body':
 			'உங்கள் உலாவல் அனுபவத்தை மேம்படுத்தவும், தளப் போக்குவரத்தைப் பகுப்பாய்வு செய்யவும், தனிப்பயனாக்கப்பட்ட உள்ளடக்கத்தைக் காட்டவும் இந்தத் தளம் குக்கீகளைப் பயன்படுத்துகிறது.',
@@ -2610,6 +2872,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'விலகு',
 		'settingsLink.label': 'தனியுரிமை அமைப்புகள்',
 		'status.always-on': 'எப்போதும் இயக்கத்தில்',
+		'vendors.close': '{category} விற்பனையாளர்களை மூடவும்',
 		'vendors.column.policy': 'தனியுரிமைக் கொள்கை',
 		'vendors.column.purpose': 'நோக்கம்',
 		'vendors.column.switch': 'இயக்கத்தில்',
@@ -2619,12 +2882,15 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': '1 விற்பனையாளரை மறைக்கவும்',
 		'vendors.on-count': '{count} இயக்கத்தில்',
 		'vendors.policy': '{vendor} தனியுரிமைக் கொள்கை',
+		'vendors.sheet-intro':
+			'தனியுரிமை அமைப்புகளில் நீங்கள் சேமிக்கும்போது மாற்றங்கள் நடைமுறைக்கு வரும்.',
 		'vendors.table': '{category} விற்பனையாளர்கள்',
 		'vendors.view': '{count} விற்பனையாளர்களைக் காட்டவும்',
 		'vendors.view-one': '1 விற்பனையாளரைக் காட்டவும்',
 	},
 	te: {
 		'announce.expanded': 'మరిన్ని ఎంపికలు చూపబడ్డాయి.',
+		'confirm.lift.description': 'నిర్ధారించడం ఈ బ్రౌజర్‌లో మీ ఆప్ట్-అవుట్‌ను ముగిస్తుంది.',
 		'control.accept-all': 'అన్నింటినీ అంగీకరించండి',
 		'control.acknowledge': 'సరే',
 		'control.cancel': 'వైదొలగే ఉండండి',
@@ -2652,6 +2918,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'మీ గోప్యతా సెట్టింగ్‌లను ఇక్కడ అనుకూలీకరించండి. ఏ రకాల కుకీలు మరియు ట్రాకింగ్ సాంకేతికతలను అనుమతించాలో మీరు ఎంచుకోవచ్చు.',
 		'dialog.saved-cue': 'సేవ్ చేయబడింది',
+		'dialog.sheet-note': 'మీ ఎంపికలను గోప్యతా సెట్టింగ్‌లలో సేవ్ చేయండి',
 		'dialog.title': 'గోప్యతా సెట్టింగ్‌లు',
 		'firstLayer.body':
 			'మీ బ్రౌజింగ్ అనుభవాన్ని మెరుగుపరచడానికి, సైట్ ట్రాఫిక్‌ను విశ్లేషించడానికి మరియు వ్యక్తిగతీకరించిన కంటెంట్‌ను చూపించడానికి ఈ సైట్ కుకీలను ఉపయోగిస్తుంది.',
@@ -2668,6 +2935,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'వైదొలగండి',
 		'settingsLink.label': 'గోప్యతా సెట్టింగ్‌లు',
 		'status.always-on': 'ఎల్లప్పుడూ ఆన్',
+		'vendors.close': '{category} విక్రేతలను మూసివేయండి',
 		'vendors.column.policy': 'గోప్యతా విధానం',
 		'vendors.column.purpose': 'ప్రయోజనం',
 		'vendors.column.switch': 'ఆన్',
@@ -2677,12 +2945,14 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': '1 విక్రేతను దాచండి',
 		'vendors.on-count': '{count} ఆన్‌లో ఉన్నాయి',
 		'vendors.policy': '{vendor} గోప్యతా విధానం',
+		'vendors.sheet-intro': 'మీరు గోప్యతా సెట్టింగ్‌లలో సేవ్ చేసినప్పుడు మార్పులు వర్తిస్తాయి.',
 		'vendors.table': '{category} విక్రేతలు',
 		'vendors.view': '{count} విక్రేతలను చూడండి',
 		'vendors.view-one': '1 విక్రేతను చూడండి',
 	},
 	th: {
 		'announce.expanded': 'แสดงตัวเลือกเพิ่มเติมแล้ว',
+		'confirm.lift.description': 'การยืนยันจะสิ้นสุดการเลือกไม่รับของคุณบนเบราว์เซอร์นี้',
 		'control.accept-all': 'ยอมรับทั้งหมด',
 		'control.acknowledge': 'ตกลง',
 		'control.cancel': 'ยังคงเลือกไม่รับ',
@@ -2710,6 +2980,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'ปรับแต่งการตั้งค่าความเป็นส่วนตัวของคุณได้ที่นี่ คุณสามารถเลือกประเภทของคุกกี้และเทคโนโลยีการติดตามที่คุณอนุญาตได้',
 		'dialog.saved-cue': 'บันทึกแล้ว',
+		'dialog.sheet-note': 'บันทึกตัวเลือกของคุณในการตั้งค่าความเป็นส่วนตัว',
 		'dialog.title': 'การตั้งค่าความเป็นส่วนตัว',
 		'firstLayer.body':
 			'เว็บไซต์นี้ใช้คุกกี้เพื่อปรับปรุงประสบการณ์การเข้าชมของคุณ วิเคราะห์การเข้าชมเว็บไซต์ และแสดงเนื้อหาที่ปรับให้เหมาะกับคุณ',
@@ -2726,6 +2997,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'เลือกไม่รับ',
 		'settingsLink.label': 'การตั้งค่าความเป็นส่วนตัว',
 		'status.always-on': 'เปิดตลอดเวลา',
+		'vendors.close': 'ปิดรายชื่อผู้ให้บริการสำหรับ{category}',
 		'vendors.column.policy': 'นโยบายความเป็นส่วนตัว',
 		'vendors.column.purpose': 'วัตถุประสงค์',
 		'vendors.column.switch': 'เปิด',
@@ -2735,12 +3007,15 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'ซ่อนผู้ให้บริการ 1 ราย',
 		'vendors.on-count': 'เปิดอยู่ {count} ราย',
 		'vendors.policy': 'นโยบายความเป็นส่วนตัวของ {vendor}',
+		'vendors.sheet-intro': 'การเปลี่ยนแปลงจะมีผลเมื่อคุณบันทึกในการตั้งค่าความเป็นส่วนตัว',
 		'vendors.table': 'ผู้ให้บริการสำหรับ{category}',
 		'vendors.view': 'ดูผู้ให้บริการ {count} ราย',
 		'vendors.view-one': 'ดูผู้ให้บริการ 1 ราย',
 	},
 	tr: {
 		'announce.expanded': 'Daha fazla seçenek gösteriliyor.',
+		'confirm.lift.description':
+			'Onaylamak bu tarayıcıdaki devre dışı bırakma tercihinizi sonlandırır.',
 		'control.accept-all': 'Tümünü Kabul Et',
 		'control.acknowledge': 'Tamam',
 		'control.cancel': 'Vazgeçmeyi sürdür',
@@ -2768,6 +3043,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Gizlilik ayarlarınızı buradan özelleştirebilirsiniz. Hangi tür çerezlere ve izleme teknolojilerine izin vereceğinizi seçebilirsiniz.',
 		'dialog.saved-cue': 'Kaydedildi',
+		'dialog.sheet-note': 'Seçimlerinizi Gizlilik Ayarları bölümünde kaydedin',
 		'dialog.title': 'Gizlilik Ayarları',
 		'firstLayer.body':
 			'Bu site, gezinme deneyiminizi iyileştirmek, site trafiğini analiz etmek ve kişiselleştirilmiş içerik göstermek için çerezler kullanır.',
@@ -2784,6 +3060,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Vazgeç',
 		'settingsLink.label': 'Gizlilik Ayarları',
 		'status.always-on': 'Her zaman açık',
+		'vendors.close': '{category} satıcılarını kapat',
 		'vendors.column.policy': 'Gizlilik politikası',
 		'vendors.column.purpose': 'Amaç',
 		'vendors.column.switch': 'Açık',
@@ -2793,12 +3070,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': '1 satıcıyı gizle',
 		'vendors.on-count': '{count} açık',
 		'vendors.policy': '{vendor} gizlilik politikası',
+		'vendors.sheet-intro':
+			'Değişiklikler, Gizlilik Ayarları bölümünde kaydettiğinizde uygulanır.',
 		'vendors.table': '{category} satıcıları',
 		'vendors.view': '{count} satıcıyı göster',
 		'vendors.view-one': '1 satıcıyı göster',
 	},
 	ur: {
 		'announce.expanded': 'مزید اختیارات دکھائے گئے ہیں۔',
+		'confirm.lift.description':
+			'تصدیق کرنے سے اس براؤزر پر آپ کا آپٹ آؤٹ ختم ہو جاتا ہے۔',
 		'control.accept-all': 'سب قبول کریں',
 		'control.acknowledge': 'ٹھیک ہے',
 		'control.cancel': 'آپٹ آؤٹ رہیں',
@@ -2826,6 +3107,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'اپنی رازداری کی ترتیبات یہاں حسبِ ضرورت بنائیں۔ آپ منتخب کر سکتے ہیں کہ کن اقسام کی کوکیز اور ٹریکنگ ٹیکنالوجیز کی اجازت دینی ہے۔',
 		'dialog.saved-cue': 'محفوظ ہو گیا',
+		'dialog.sheet-note': 'اپنے انتخابات رازداری کی ترتیبات میں محفوظ کریں',
 		'dialog.title': 'رازداری کی ترتیبات',
 		'firstLayer.body':
 			'یہ سائٹ آپ کے براؤزنگ کے تجربے کو بہتر بنانے، سائٹ ٹریفک کا تجزیہ کرنے اور ذاتی نوعیت کا مواد دکھانے کے لیے کوکیز استعمال کرتی ہے۔',
@@ -2842,6 +3124,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'آپٹ آؤٹ کریں',
 		'settingsLink.label': 'رازداری کی ترتیبات',
 		'status.always-on': 'ہمیشہ آن',
+		'vendors.close': '{category} کے وینڈرز بند کریں',
 		'vendors.column.policy': 'رازداری کی پالیسی',
 		'vendors.column.purpose': 'مقصد',
 		'vendors.column.switch': 'آن',
@@ -2851,12 +3134,16 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': '1 وینڈر چھپائیں',
 		'vendors.on-count': '{count} آن',
 		'vendors.policy': '{vendor} کی رازداری کی پالیسی',
+		'vendors.sheet-intro':
+			'تبدیلیاں تب لاگو ہوں گی جب آپ رازداری کی ترتیبات میں محفوظ کریں گے۔',
 		'vendors.table': '{category} کے وینڈرز',
 		'vendors.view': '{count} وینڈرز دیکھیں',
 		'vendors.view-one': '1 وینڈر دیکھیں',
 	},
 	vi: {
 		'announce.expanded': 'Đã hiển thị thêm tùy chọn.',
+		'confirm.lift.description':
+			'Xác nhận sẽ kết thúc lựa chọn từ chối của bạn trên trình duyệt này.',
 		'control.accept-all': 'Chấp nhận tất cả',
 		'control.acknowledge': 'Đã hiểu',
 		'control.cancel': 'Giữ từ chối',
@@ -2884,6 +3171,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'Tùy chỉnh cài đặt quyền riêng tư của bạn tại đây. Bạn có thể chọn những loại cookie và công nghệ theo dõi mà bạn cho phép.',
 		'dialog.saved-cue': 'Đã lưu',
+		'dialog.sheet-note': 'Lưu lựa chọn của bạn trong Cài đặt quyền riêng tư',
 		'dialog.title': 'Cài đặt quyền riêng tư',
 		'firstLayer.body':
 			'Trang web này sử dụng cookie để cải thiện trải nghiệm duyệt web, phân tích lưu lượng truy cập và hiển thị nội dung được cá nhân hóa.',
@@ -2900,6 +3188,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'Từ chối',
 		'settingsLink.label': 'Cài đặt quyền riêng tư',
 		'status.always-on': 'Luôn bật',
+		'vendors.close': 'Đóng danh sách nhà cung cấp {category}',
 		'vendors.column.policy': 'Chính sách quyền riêng tư',
 		'vendors.column.purpose': 'Mục đích',
 		'vendors.column.switch': 'Bật',
@@ -2909,12 +3198,15 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'Ẩn 1 nhà cung cấp',
 		'vendors.on-count': '{count} đang bật',
 		'vendors.policy': 'Chính sách quyền riêng tư của {vendor}',
+		'vendors.sheet-intro':
+			'Thay đổi có hiệu lực khi bạn lưu trong Cài đặt quyền riêng tư.',
 		'vendors.table': 'Nhà cung cấp {category}',
 		'vendors.view': 'Xem {count} nhà cung cấp',
 		'vendors.view-one': 'Xem 1 nhà cung cấp',
 	},
 	yi: {
 		'announce.expanded': 'מער אָפּציעס װערן געװיזן.',
+		'confirm.lift.description': 'באַשטעטיקן ענדיקט דײַן אָפּזאָג אויף דעם בלעטערער.',
 		'control.accept-all': 'אַלץ אָננעמען',
 		'control.acknowledge': 'פֿאַרשטאַנען',
 		'control.cancel': 'בלײַבן אָפּגעזאָגט',
@@ -2942,6 +3234,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'פּאַסט דאָ צו אײַערע פּריװאַטקײט־אײַנשטעלונגען. איר קענט אױסקלײַבן װעלכע סאָרטן קוקיס און נאָכשפּיר־טעכנאָלאָגיעס איר דערלױבט.',
 		'dialog.saved-cue': 'אױפֿגעהיט',
+		'dialog.sheet-note': 'היט אױף אײַערע אױסװאַלן אין פּריװאַטקײט־אײַנשטעלונגען',
 		'dialog.title': 'פּריװאַטקײט־אײַנשטעלונגען',
 		'firstLayer.body':
 			'די װעבזײַט ניצט קוקיס כּדי צו פֿאַרבעסערן אײַער דערפֿאַרונג, אַנאַליזירן די באַזוכן אױף דער װעבזײַט, און װײַזן אינהאַלט צוגעפּאַסט פֿאַר אײַך.',
@@ -2958,6 +3251,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': 'אָפּזאָגן',
 		'settingsLink.label': 'פּריװאַטקײט־אײַנשטעלונגען',
 		'status.always-on': 'שטענדיק אָן',
+		'vendors.close': 'פֿאַרמאַכן פֿירמעס פֿאַר {category}',
 		'vendors.column.policy': 'פּריװאַטקײט־כּללים',
 		'vendors.column.purpose': 'צװעק',
 		'vendors.column.switch': 'אָן',
@@ -2967,12 +3261,15 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': 'באַהאַלטן 1 פֿירמע',
 		'vendors.on-count': '{count} אָן',
 		'vendors.policy': 'פּריװאַטקײט־כּללים פֿון {vendor}',
+		'vendors.sheet-intro':
+			'ענדערונגען װירקן װען איר היט זײ אױף אין פּריװאַטקײט־אײַנשטעלונגען.',
 		'vendors.table': 'פֿירמעס פֿאַר {category}',
 		'vendors.view': 'װײַזן {count} פֿירמעס',
 		'vendors.view-one': 'װײַזן 1 פֿירמע',
 	},
 	zh: {
 		'announce.expanded': '已显示更多选项。',
+		'confirm.lift.description': '确认后将结束您在此浏览器上的退出状态。',
 		'control.accept-all': '全部同意',
 		'control.acknowledge': '好的',
 		'control.cancel': '保持退出状态',
@@ -3000,6 +3297,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'dialog.intro':
 			'在此自定义您的隐私设置。您可以选择允许哪些类型的cookies和跟踪技术。',
 		'dialog.saved-cue': '已保存',
+		'dialog.sheet-note': '请在“隐私设置”中保存您的选择',
 		'dialog.title': '隐私设置',
 		'firstLayer.body':
 			'本网站使用cookies来提升您的浏览体验、分析网站流量并展示个性化内容。',
@@ -3015,6 +3313,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'right.option.protect': '选择退出',
 		'settingsLink.label': '隐私设置',
 		'status.always-on': '始终开启',
+		'vendors.close': '关闭{category}供应商列表',
 		'vendors.column.policy': '隐私政策',
 		'vendors.column.purpose': '用途',
 		'vendors.column.switch': '开启',
@@ -3024,6 +3323,7 @@ export const STOCK_TRANSLATIONS: Readonly<
 		'vendors.hide-one': '隐藏 1 家供应商',
 		'vendors.on-count': '已开启 {count} 家',
 		'vendors.policy': '{vendor} 隐私政策',
+		'vendors.sheet-intro': '在“隐私设置”中保存后，更改才会生效。',
 		'vendors.table': '{category}供应商',
 		'vendors.view': '查看 {count} 家供应商',
 		'vendors.view-one': '查看 1 家供应商',

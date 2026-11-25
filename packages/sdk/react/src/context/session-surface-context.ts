@@ -10,7 +10,10 @@ import type {
 	SurfaceSource,
 	SurfaceState,
 } from '@inth/sdk/ui/utils/envelope-controller';
-import type { PanelNoticeAction } from '@inth/sdk/ui/utils/envelope-primitives';
+import type {
+	PanelNoticeAction,
+	PanelVendorSheet,
+} from '@inth/sdk/ui/utils/envelope-primitives';
 import type {
 	CarrierId,
 	SurfaceAction,
@@ -91,10 +94,12 @@ export interface SessionCategoryGroupProps {
 	rows?: 'settings' | 'first-layer';
 	/** How each category shows its vendors, as `CategoryGroup` takes it. */
 	vendors?: 'accordion' | 'sheet' | 'inline' | 'none';
+	/** Show only this category (its `PanelCategory.key`), as a vendor sheet does. */
+	only?: string;
+	/** Opens a category's vendor sheet, for `vendors: 'sheet'`. */
+	onOpenVendors?: (category: string, opener: string) => void;
 	slotKey?: ConsentComponentSlotKey;
 	vendorTableSlotKey?: ConsentComponentSlotKey;
-	/** Called once the rows render. */
-	onReady?: () => void;
 }
 
 /** The Privacy Choices rights rows, one per right the envelope links to. */
@@ -119,6 +124,10 @@ export interface SessionActionButtonProps {
 	onClick: () => void;
 	/** Loads what the action opens on intent (hover, focus), as contract 1's Customize does. */
 	onWarm?: () => void;
+	/** Whether a tap before hydration replays. Default: the first layer's actions. */
+	earlyTap?: boolean;
+	/** Shows but cannot be pressed: the dialog's Save with nothing to save. */
+	disabled?: boolean;
 	slotKey?: ConsentButtonProps['slotKey'];
 	baseClassName?: string;
 	'data-testid'?: string;
@@ -151,6 +160,8 @@ export interface SessionParts {
 	) => EqualWeight;
 	/** A notice's own action on the banner (`panelNoticeAction`), or `null`. */
 	noticeAction: (session: SessionSurface) => PanelNoticeAction | null;
+	/** The words of a category's vendor sheet on a phone (`panelVendorSheet`). */
+	vendorSheet: (session: SessionSurface, category: string) => PanelVendorSheet;
 	/** The first layer's pack text, with `lang` and `dir` when it is in another language (§5.4). */
 	bannerText: (
 		session: SessionSurface,

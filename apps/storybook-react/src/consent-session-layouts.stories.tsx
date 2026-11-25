@@ -12,6 +12,7 @@ import { ConsentSessionProvider } from '../../../packages/sdk/react/src/headless
 import {
 	ConsentBanner,
 	ConsentDialog,
+	ConsentDialogTrigger,
 } from '../../../packages/sdk/react/src/index';
 import {
 	editableConsentOptions,
@@ -89,6 +90,8 @@ const LayoutStory = ({
 				<DemoPage />
 				<ConsentBanner />
 				<ConsentDialog />
+				{/* Where focus returns after a choice, as on a real page. */}
+				<ConsentDialogTrigger />
 			</ConsentSessionProvider>
 		</StorybookConsentProvider>
 	);

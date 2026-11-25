@@ -27,7 +27,7 @@ import { useSnapshot } from '~/hooks';
 import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import { inertProps } from '~/utils/inert-props';
 
-import { SurfaceStyles } from '../shared/surface-styles';
+import { SurfaceStyles, useSurfaceSheetsReady } from '../shared/surface-styles';
 import { PANEL_SHEETS } from './panel-sheets';
 
 /** Props for {@link PromptOptionsPanel}. */
@@ -37,7 +37,10 @@ export interface PromptOptionsPanelProps {
 	idPrefix: string;
 	uiSource?: SaveUISource;
 	noStyle?: boolean;
-	/** Called once the options render, so the prompt can focus the first one. */
+	/**
+	 * Called once the options have rendered with their rules in the page, so
+	 * the prompt can open them from their folded state and focus the first.
+	 */
 	onReady?: () => void;
 }
 
@@ -158,9 +161,12 @@ export const PromptOptionsPanel = ({
 	noStyle,
 	onReady,
 }: PromptOptionsPanelProps) => {
+	const sheetsReady = useSurfaceSheetsReady(PANEL_SHEETS, noStyle);
 	useBrowserLayoutEffect(() => {
-		onReady?.();
-	}, [onReady]);
+		if (sheetsReady) {
+			onReady?.();
+		}
+	}, [onReady, sheetsReady]);
 	const rights = (
 		<SaleRightsRow
 			idPrefix={idPrefix}
