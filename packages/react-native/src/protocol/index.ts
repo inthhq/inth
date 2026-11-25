@@ -16,6 +16,9 @@ export type {
 	NativeIABChoices,
 	CommitResult,
 	NativeSavePayload,
+	NativeSessionIntent,
+	NativeSessionIntentResult,
+	NativeSessionSource,
 	PressFailureReason,
 	PressResult,
 	SessionCommandSource,
@@ -69,7 +72,11 @@ export type {
 	EnvelopeLockReason,
 	FirstLayer,
 	NativeSessionGate,
+	NativeSessionControlText,
 	NativeSessionGateState,
+	NativeSessionRight,
+	NativeSessionScreen,
+	NativeSessionSurface,
 	RecordV4,
 	SessionActivity,
 	SessionActor,
@@ -97,7 +104,11 @@ export type {
 	PolicyResolutionFailure,
 	SnapshotResolution,
 } from './snapshot';
-export { POLICY_RESOLUTION_FAILURES, SESSION_STATUSES } from './snapshot';
+export {
+	NATIVE_SESSION_SURFACES,
+	POLICY_RESOLUTION_FAILURES,
+	SESSION_STATUSES,
+} from './snapshot';
 export type {
 	AllConsentNames,
 	CategoryDecision,

@@ -66,6 +66,7 @@ import {
 	carriesNotice,
 	deliverLinks,
 	deliverSurface,
+	persistentLinks,
 } from './internal/session-rows';
 import { useAnnounceOnOpen } from './internal/use-announce-on-open';
 import { VisibleView } from './internal/visible-view';
@@ -267,34 +268,6 @@ interface ConsentBannerSessionActionsProps {
 	readonly session: ConsentSession;
 	readonly text: SessionText | null;
 }
-
-/** Whether a right is placed as a persistent link, shown on every screen. */
-const persistentRight = (
-	session: ConsentSession,
-	control: EnvelopeControl
-): boolean =>
-	(control.rights ?? []).some(
-		(right) =>
-			session.policy?.rights
-				.find((each) => each.id === right)
-				?.placement.includes('persistent-link') === true
-	);
-
-/**
- * The links that stay once the first layer is gone (impl/sdk.md §4.2, spec
- * §10.4): the settings link carrying a notice, the notice at collection,
- * and the rights placed as persistent links.
- */
-const persistentLinks = (
-	session: ConsentSession,
-	envelope: Envelope
-): EnvelopeControl[] =>
-	envelope.controls.filter(
-		(control) =>
-			(control.kind === 'settings-link' && control.id === 'links:settings') ||
-			control.kind === 'notice-at-collection-link' ||
-			(control.kind === 'right-link' && persistentRight(session, control))
-	);
 
 /**
  * Press a link on the first layer or the persistent row: the settings link

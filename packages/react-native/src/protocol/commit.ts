@@ -420,3 +420,77 @@ export type PressResult =
 			};
 	  }
 	| { readonly ok: false; readonly reason: PressFailureReason };
+
+/** The surface a native contract-2 intent came from. */
+export type NativeSessionSource = 'banner' | 'dialog' | 'widget';
+
+/**
+ * What the native screens send JavaScript, as the `onSessionScreenIntent`
+ * event. Each carries the screen it was pressed on: its `viewRevision`, and
+ * `view`, the hash of the envelope it showed, which names that view even
+ * while the revision has not moved.
+ * `press`, `save` and `dismiss` are answered with `answerSessionIntent(id,
+ * json)`; the others are not answered.
+ */
+export type NativeSessionIntent =
+	| {
+			readonly id: string;
+			readonly type: 'press';
+			readonly control: string;
+			readonly viewRevision: string;
+			readonly view: string;
+			readonly source: NativeSessionSource;
+			readonly value?: boolean;
+			readonly right?: string;
+			readonly lift?: boolean;
+	  }
+	| {
+			readonly id: string;
+			readonly type: 'set';
+			readonly control: string;
+			readonly viewRevision: string;
+			readonly view: string;
+			readonly value: boolean;
+	  }
+	| {
+			readonly id: string;
+			readonly type: 'save';
+			readonly viewRevision: string;
+			readonly view: string;
+	  }
+	| {
+			readonly id: string;
+			readonly type: 'dismiss';
+			readonly viewRevision: string;
+			readonly view: string;
+	  }
+	| {
+			readonly id: string;
+			readonly type: 'cancel-lift';
+			readonly viewRevision: string;
+			readonly view: string;
+			readonly control: string;
+			readonly right: string;
+	  }
+	| {
+			readonly id: string;
+			readonly type: 'delivered';
+			readonly viewRevision: string;
+			readonly view: string;
+			readonly surface: 'first-layer' | 'settings' | 'persistent-links';
+	  }
+	| {
+			readonly id: string;
+			readonly type: 'closed';
+			readonly viewRevision: string;
+			readonly view: string;
+	  };
+
+/** JavaScript's answer to a native `press`, `save` or `dismiss`. */
+export interface NativeSessionIntentResult {
+	readonly ok: boolean;
+	/** Why the session refused it, or `bridge` when it threw. */
+	readonly reason?: PressFailureReason | 'bridge';
+	/** A two-step lift waits for its confirmation. */
+	readonly confirmationRequired?: boolean;
+}

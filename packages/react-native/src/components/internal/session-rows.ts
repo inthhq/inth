@@ -222,6 +222,63 @@ export const deliverSurface = function deliverSurface(
 	]);
 };
 
+/** Whether a right is placed as a persistent link, shown on every screen. */
+const persistentRight = (
+	session: ConsentSession,
+	control: EnvelopeControl
+): boolean =>
+	(control.rights ?? []).some(
+		(right) =>
+			session.policy?.rights
+				.find((each) => each.id === right)
+				?.placement.includes('persistent-link') === true
+	);
+
+/**
+ * The links that stay once the first layer is gone (impl/sdk.md §4.2, spec
+ * §10.4): the settings link carrying a notice, the notice at collection,
+ * and the rights placed as persistent links.
+ *
+ * @param session - The session.
+ * @param envelope - The current envelope.
+ * @returns The persistent links, in envelope order.
+ */
+export const persistentLinks = (
+	session: ConsentSession,
+	envelope: Envelope
+): EnvelopeControl[] =>
+	envelope.controls.filter(
+		(control) =>
+			(control.kind === 'settings-link' && control.id === 'links:settings') ||
+			control.kind === 'notice-at-collection-link' ||
+			(control.kind === 'right-link' && persistentRight(session, control))
+	);
+
+/**
+ * A right's title: the pack's in the session's language, else the link's
+ * own label when it carries that one right, else the right's id.
+ *
+ * @param session - The session.
+ * @param text - Its text view.
+ * @param control - The right link.
+ * @param right - One of its rights.
+ * @returns The title.
+ */
+export const rightTitle = function rightTitle(
+	session: ConsentSession,
+	text: SessionText | null,
+	control: EnvelopeControl,
+	right: string
+): string {
+	const titles = session.policy?.rights.find(
+		(each) => each.id === right
+	)?.titles;
+	return (
+		titles?.[text?.language ?? ''] ??
+		(control.rights?.length === 1 ? controlLabel(text, control, right) : right)
+	);
+};
+
 /** Whether a link carries a notice the session must be told was shown. */
 export const carriesNotice = (control: EnvelopeControl): boolean =>
 	(control.kind === 'settings-link' && control.notice !== undefined) ||

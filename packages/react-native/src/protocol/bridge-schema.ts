@@ -23,7 +23,11 @@
  */
 
 import { COMMIT_FAILURE_REASONS } from './commit';
-import { POLICY_RESOLUTION_FAILURES, SESSION_STATUSES } from './snapshot';
+import {
+	NATIVE_SESSION_SURFACES,
+	POLICY_RESOLUTION_FAILURES,
+	SESSION_STATUSES,
+} from './snapshot';
 import {
 	TRACKING_AUTHORIZATION_STATUSES,
 	TRACKING_PRESENTATIONS,
@@ -161,6 +165,47 @@ export const BRIDGE_PAYLOADS = {
 		subjectId: 'string',
 		v: 'number',
 		writtenAt: 'string',
+	},
+	sessionIntent: {
+		control: 'string?',
+		id: 'string',
+		lift: 'boolean?',
+		right: 'string?',
+		source: { enum: ['banner', 'dialog', 'widget'], optional: true },
+		surface: { enum: NATIVE_SESSION_SURFACES, optional: true },
+		type: {
+			enum: [
+				'press',
+				'set',
+				'save',
+				'dismiss',
+				'cancel-lift',
+				'delivered',
+				'closed',
+			],
+		},
+		value: 'boolean?',
+		view: 'string',
+		viewRevision: 'string',
+	},
+	sessionIntentResult: {
+		confirmationRequired: 'boolean?',
+		ok: 'boolean',
+		reason: 'string?',
+	},
+	sessionScreen: {
+		envelope: 'object',
+		firstLayerClosed: 'boolean',
+		lifts: 'array',
+		privacyPolicyUrl: 'string | null',
+		rights: 'object',
+		show: { enum: ['first-layer', 'settings'] },
+		staged: 'object',
+		v: 'number',
+		viewRevision: 'string',
+		wording: {
+			fields: { controls: 'object', language: 'string', strings: 'object' },
+		},
 	},
 	snapshot: {
 		activeUI: { enum: ACTIVE_SURFACES, nullable: true },
@@ -304,6 +349,8 @@ export const JS_TO_NATIVE_PAYLOADS = [
 	'commitIntent',
 	'overridesInput',
 	'sessionGateState',
+	'sessionIntentResult',
+	'sessionScreen',
 	'trackingRequestOptions',
 ] as const satisfies readonly BridgePayloadName[];
 

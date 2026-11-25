@@ -59,6 +59,7 @@ import {
 	buildSessionRows,
 	deliverLinks,
 	deliverSurface,
+	rightTitle,
 } from './internal/session-rows';
 import type { ConsentSessionRow } from './internal/session-rows';
 import { useAnnounceOnOpen } from './internal/use-announce-on-open';
@@ -494,17 +495,8 @@ export const ConsentSessionContent = ({
 		);
 	};
 
-	const titleOf = (control: EnvelopeControl, right: string): string => {
-		const titles = session.policy?.rights.find(
-			(each) => each.id === right
-		)?.titles;
-		return (
-			titles?.[text?.language ?? ''] ??
-			(control.rights?.length === 1
-				? controlLabel(text, control, right)
-				: right)
-		);
-	};
+	const titleOf = (control: EnvelopeControl, right: string): string =>
+		rightTitle(session, text, control, right);
 
 	/**
 	 * One right: its locked title exercises it; once exercised the title

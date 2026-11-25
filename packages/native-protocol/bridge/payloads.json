@@ -387,6 +387,165 @@
 				}
 			}
 		},
+		"sessionIntent": {
+			"direction": "native-to-js",
+			"fields": {
+				"control": {
+					"nullable": false,
+					"required": false,
+					"type": "string"
+				},
+				"id": {
+					"nullable": false,
+					"required": true,
+					"type": "string"
+				},
+				"lift": {
+					"nullable": false,
+					"required": false,
+					"type": "boolean"
+				},
+				"right": {
+					"nullable": false,
+					"required": false,
+					"type": "string"
+				},
+				"source": {
+					"nullable": false,
+					"required": false,
+					"type": "string",
+					"values": ["banner", "dialog", "widget"]
+				},
+				"surface": {
+					"nullable": false,
+					"required": false,
+					"type": "string",
+					"values": ["first-layer", "settings", "persistent-links"]
+				},
+				"type": {
+					"nullable": false,
+					"required": true,
+					"type": "string",
+					"values": [
+						"press",
+						"set",
+						"save",
+						"dismiss",
+						"cancel-lift",
+						"delivered",
+						"closed"
+					]
+				},
+				"value": {
+					"nullable": false,
+					"required": false,
+					"type": "boolean"
+				},
+				"view": {
+					"nullable": false,
+					"required": true,
+					"type": "string"
+				},
+				"viewRevision": {
+					"nullable": false,
+					"required": true,
+					"type": "string"
+				}
+			}
+		},
+		"sessionIntentResult": {
+			"direction": "js-to-native",
+			"fields": {
+				"confirmationRequired": {
+					"nullable": false,
+					"required": false,
+					"type": "boolean"
+				},
+				"ok": {
+					"nullable": false,
+					"required": true,
+					"type": "boolean"
+				},
+				"reason": {
+					"nullable": false,
+					"required": false,
+					"type": "string"
+				}
+			}
+		},
+		"sessionScreen": {
+			"direction": "js-to-native",
+			"fields": {
+				"envelope": {
+					"nullable": false,
+					"required": true,
+					"type": "object"
+				},
+				"firstLayerClosed": {
+					"nullable": false,
+					"required": true,
+					"type": "boolean"
+				},
+				"lifts": {
+					"nullable": false,
+					"required": true,
+					"type": "array"
+				},
+				"privacyPolicyUrl": {
+					"nullable": true,
+					"required": true,
+					"type": "string"
+				},
+				"rights": {
+					"nullable": false,
+					"required": true,
+					"type": "object"
+				},
+				"show": {
+					"nullable": false,
+					"required": true,
+					"type": "string",
+					"values": ["first-layer", "settings"]
+				},
+				"staged": {
+					"nullable": false,
+					"required": true,
+					"type": "object"
+				},
+				"v": {
+					"nullable": false,
+					"required": true,
+					"type": "number"
+				},
+				"viewRevision": {
+					"nullable": false,
+					"required": true,
+					"type": "string"
+				},
+				"wording": {
+					"nullable": false,
+					"required": true,
+					"fields": {
+						"controls": {
+							"nullable": false,
+							"required": true,
+							"type": "object"
+						},
+						"language": {
+							"nullable": false,
+							"required": true,
+							"type": "string"
+						},
+						"strings": {
+							"nullable": false,
+							"required": true,
+							"type": "object"
+						}
+					},
+					"type": "object"
+				}
+			}
+		},
 		"snapshot": {
 			"direction": "native-to-js",
 			"fields": {

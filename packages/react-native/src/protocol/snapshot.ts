@@ -779,3 +779,74 @@ export interface NativeSessionGateState {
 	readonly hold: 'age' | 'failed' | null;
 	readonly gates: Readonly<Record<string, NativeSessionGate>>;
 }
+
+/** Where a native screen shows a contract-2 control. */
+export const NATIVE_SESSION_SURFACES = [
+	'first-layer',
+	'settings',
+	'persistent-links',
+] as const;
+
+/** A native contract-2 surface: the first layer, settings, or the persistent links. */
+export type NativeSessionSurface = (typeof NATIVE_SESSION_SURFACES)[number];
+
+/** One control's words as the stock screens show it. */
+export interface NativeSessionControlText {
+	/** The session's wording, or the package copy where it has none. */
+	readonly label: string;
+	/** A switch row's description; empty for every other kind. */
+	readonly description: string;
+	/** A locked control without the pack's wording. Its surface takes no delivery credit. */
+	readonly missing: boolean;
+}
+
+/** One right of a right link, as the stock screens show it. */
+export interface NativeSessionRight {
+	/** The pack's locked title in the session's language. */
+	readonly title: string;
+	readonly icon: 'ca-privacy-options' | null;
+	/** Placed as a persistent link, so it stays once the first layer is gone. */
+	readonly persistent: boolean;
+	/** An active signal (GPC) exercises it, so no stock screen lifts it. */
+	readonly held: boolean;
+}
+
+/**
+ * What JavaScript hands the native screens under contract 2, through
+ * `showSessionScreen(json)`, when it presents them and after every session
+ * change while they are up. The session in JavaScript stays the only place
+ * that records acts: native renders `envelope.controls` by kind with these
+ * words and sends every press, switch, save, dismissal and delivery back as
+ * a `NativeSessionIntent`.
+ */
+export interface NativeSessionScreen {
+	readonly v: 1;
+	/**
+	 * `settings` when settings were asked for; otherwise native shows the
+	 * first layer the envelope owes, or the persistent links once it is gone.
+	 */
+	readonly show: 'first-layer' | 'settings';
+	/** The revision of `envelope`; native sends it back with each intent. */
+	readonly viewRevision: string;
+	readonly envelope: Envelope;
+	readonly wording: {
+		readonly language: string;
+		/** By control id. */
+		readonly controls: Readonly<Record<string, NativeSessionControlText>>;
+		/** First-layer title and body, and the package copy no control carries. */
+		readonly strings: Readonly<Record<string, string>>;
+	};
+	/** By right id. */
+	readonly rights: Readonly<Record<string, NativeSessionRight>>;
+	/** The draft's edits, by control id; a switch not listed shows its envelope value. */
+	readonly staged: Readonly<Record<string, boolean>>;
+	/** Two-step lifts waiting for their confirmation, until epoch milliseconds. */
+	readonly lifts: readonly {
+		readonly control: string;
+		readonly right: string;
+		readonly until: number;
+	}[];
+	/** Close was recorded for this first layer, so only the persistent links show. */
+	readonly firstLayerClosed: boolean;
+	readonly privacyPolicyUrl: string | null;
+}

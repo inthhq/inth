@@ -20,6 +20,7 @@ export const fmtConfig: FormatConfig = {
 		// Generated; a test compares it byte for byte with the generator's output.
 		'packages/native-protocol/policy-gate/cases.json',
 		'packages/native-protocol/session/gate-state.json',
+		'packages/native-protocol/session/screens.json',
 	],
 	jsxSingleQuote: false,
 	printWidth: 80,
