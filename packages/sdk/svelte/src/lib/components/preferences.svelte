@@ -175,7 +175,8 @@
 				<Switch.Root
 					aria-label={row.title}
 					checked={row.checked}
-					onclick={() => surface?.toggle(row.id, !row.checked)}
+					onclick={() =>
+						surface?.actions('dialog').toggle(row.id, !row.checked)}
 					disabled={row.disabled}
 					class={toggleStyle.className || ''}
 					style={toStyleAttributeValue(toggleStyle.style)}

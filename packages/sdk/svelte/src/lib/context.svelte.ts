@@ -536,18 +536,20 @@ const SAVE_ACTIONS = {
 	necessary: 'reject',
 } as const satisfies Record<SaveType, PresentationAction>;
 
-/** A legacy action on the banner while it offers it, else in settings. */
+/** A legacy action on the banner while it offers it, else in settings; recorded as `custom-ui`. */
 const sessionAct = function sessionAct(
 	surface: SessionSurface,
 	action: PresentationAction
 ): void {
-	const onBanner = surface.state.first?.controls[action] !== undefined;
-	surface.act(
-		action,
-		onBanner || action === 'dismiss' || action === 'customize'
-			? 'banner'
-			: 'dialog'
-	);
+	const onBanner = surface.state.banner?.footer.controls[action] !== undefined;
+	surface
+		.actions(
+			onBanner || action === 'dismiss' || action === 'customize'
+				? 'banner'
+				: 'dialog'
+		)
+		.as('custom-ui')
+		.act(action, surface.host);
 };
 
 /**
@@ -616,7 +618,7 @@ const resolveHeadlessSurface = (
 	if (surface === 'banner') {
 		return {
 			...resolved,
-			...(state.first ?? NO_ACTIONS),
+			...(state.banner?.footer ?? NO_ACTIONS),
 			isVisible: state.banner !== null && consent.activeUI !== 'dialog',
 		};
 	}

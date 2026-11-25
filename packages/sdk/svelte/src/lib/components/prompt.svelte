@@ -22,6 +22,8 @@
 	import styles from '@inth/sdk/ui/styles/components/consent-banner';
 	import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 	import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';
+	import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
+	import { isLocked } from '@inth/sdk/ui/utils/envelope-surface';
 	import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 	import { onMount } from 'svelte';
 
@@ -126,9 +128,9 @@
 	// its tap once the runtime has started, which the provider does after
 	// its children mounted.
 	onMount(() => {
-		// The early-tap replay records into the kernel, never the session.
+		// Under a session a tap replays only on the banner of the envelope it was made on (§2.5 rule 2).
 		if (surface) {
-			return;
+			return replayEarlyTaps(surface.store.controller, surface.host);
 		}
 		let stop: (() => void) | undefined;
 		let active = true;
@@ -299,17 +301,16 @@
 		})
 	);
 	// Contract 2: the banner's footer as it opened (§4.2, §4.3).
+	const footer = $derived(session?.banner?.footer);
 	const actionGroups = $derived(
-		session ? (session.first?.actionGroups ?? []) : presentation.actionGroups
+		session ? (footer?.actionGroups ?? []) : presentation.actionGroups
 	);
 	const primaryActions = $derived(
-		session
-			? (session.first?.primaryActions ?? [])
-			: presentation.primaryActions
+		session ? (footer?.primaryActions ?? []) : presentation.primaryActions
 	);
 	const equalWeight = $derived(
-		surface && session?.first
-			? surface.parts.equalWeight(session.first, theme.theme)
+		surface && footer
+			? surface.parts.equalWeight(footer, theme.theme)
 			: undefined
 	);
 	// Additional buttons that open preferences, styled as underlined text.
@@ -336,8 +337,13 @@
 
 	// A notice has its own copy: it informs and points at the opt-out
 	// instead of asking for permission.
+	// The banner's own view: delivery that ends the first layer does not change it.
 	const promptCopy = $derived(
-		resolvePromptCopy(translations, session?.envelope?.firstLayer ?? promptKind)
+		resolvePromptCopy(
+			translations,
+			(session?.banner?.view.envelope ?? session?.envelope)?.firstLayer ??
+				promptKind
+		)
 	);
 	// Contract 2: a prop replaces first-layer text unless the pack locked
 	// the slot (§5.3); text kept in another language gets `lang` and `dir` (§5.4).
@@ -363,16 +369,22 @@
 	const resolvedDescription = $derived(
 		bannerText('body', description) ?? promptCopy.description
 	);
+	// A description in place of unlocked notice text is code text: it delivers nothing.
+	const codeBody = $derived(
+		description !== undefined && session?.banner?.body?.locked !== true
+	);
 	const actionLabels = $derived({
 		...resolveActionLabels(translations),
 		...session?.labels,
 	});
 	const lockedAction = (action: keyof typeof actionLabels) => {
-		const id = session?.first?.controls[action];
+		const id = footer?.controls[action];
 		const entry = session?.banner?.view.envelope.controls.find(
 			(c) => c.id === id
 		);
-		return entry?.locked ? session?.text.labelOf(entry)?.text : undefined;
+		return entry && session && isLocked(entry, session.text)
+			? session.text.labelOf(entry)?.text
+			: undefined;
 	};
 	const rightLabels = $derived(resolvePreferenceControlLabels(translations));
 	// Acknowledgement records no category choice.
@@ -412,7 +424,8 @@
 			data-variant={resolvedVariant}
 			data-position={resolvedPosition}
 			data-blocking={isBlocking ? 'true' : undefined}
-			data-prompt={promptKind}
+			data-container={session?.container ?? undefined}
+			data-prompt={session?.banner?.view.envelope.hash ?? promptKind}
 			data-model={consent.state.model}
 			data-entry={visibility.lateEntry && !disableAnimation
 				? 'late'
@@ -471,6 +484,7 @@
 								: undefined}
 							use:sessionControl={{
 								carrier: session?.banner?.body ? 'firstLayer' : undefined,
+								code: codeBody,
 								surface,
 							}}
 						>

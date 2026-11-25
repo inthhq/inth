@@ -50,6 +50,7 @@
 	const noStyle = $derived(theme.noStyle ?? false);
 	const state = $derived(surface.state);
 	const source = $derived(layer === 'first' ? 'banner' : 'dialog');
+	const stale = $derived(layer === 'settings' ? state.staleNote : undefined);
 	const shown = $derived(layer === 'first' ? state.banner : null);
 	const rights = $derived(
 		layer === 'first'
@@ -87,8 +88,10 @@
 		)
 	);
 	const rightsOfPolicy = $derived(consent.snapshot.policyRule.rights.join(' '));
+	// The banner keeps showing what it opened with after delivery ends the first layer.
 	const current = (id: string) =>
-		state.envelope?.controls.find((c) => c.id === id);
+		state.envelope?.controls.find((c) => c.id === id) ??
+		state.banner?.view.envelope.controls.find((c) => c.id === id);
 	const confirmDeadline = $derived(
 		state.confirm ? new Date(state.confirm.deadline) : null
 	);
@@ -151,12 +154,13 @@
 			data-testid={`consent-banner-right-link-${entry.id}`}
 			use:sessionControl={{ control: entry.id, surface }}
 			onclick={() => {
+				const actions = surface.actions(source);
 				if (entry.kind === 'right-link') {
-					surface.pressRight(entry.id, source, controlRight);
+					actions.pressRight(entry.id, surface.host, controlRight);
 				} else if (entry.kind === 'close') {
-					surface.close();
+					actions.close();
 				} else {
-					surface.press(entry.id, { source });
+					void actions.press(entry.id);
 				}
 			}}
 		>
@@ -173,6 +177,9 @@
 	{/if}
 {/snippet}
 
+{#if stale}
+	<output data-testid="consent-dialog-stale">{stale}</output>
+{/if}
 {#if rights.length + objections.length > 0 || close || state.confirm}
 	<div
 		class={rightsStyle.className || ''}
@@ -187,14 +194,13 @@
 					>{/if}{#if exercised && layer === 'settings'}<button
 						type="button"
 						data-testid={`consent-control-lift-${right ?? c.id}`}
-						onclick={() => surface.lift(c.id, right)}
+						onclick={() => surface.actions('dialog').lift(c.id, right)}
 					>
 						{state.liftText}
 					</button>{/if}
 			</span>
 		{/each}
-		{#each objections as shownObjection (shownObjection.id)}
-			{@const c = current(shownObjection.id) ?? shownObjection}
+		{#each objections as c (c.id)}
 			<Switch.Root
 				aria-label={state.text.label(c)}
 				checked={c.value === true}
@@ -203,8 +209,10 @@
 				data-size={noStyle ? undefined : 'small'}
 				data-inth-carrier={`objection:${c.id}`}
 				data-inth-control={c.id}
+				data-testid={`consent-banner-objection-${c.id}`}
+				disabled={c.disabled === true}
 				onclick={() =>
-					surface.press(c.id, { source: 'banner', value: c.value !== true })}
+					surface.actions('banner').press(c.id, { value: c.value !== true })}
 				action={[
 					sessionControl,
 					{ carrier: `objection:${c.id}` as const, control: c.id, surface },

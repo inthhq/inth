@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { AllConsentNames, PresentationAction } from '@inth/sdk/engine';
-	import { EARLY_TAP_OPT_OUT } from '@inth/sdk/surface-actions';
 	import buttonStyles from '@inth/sdk/ui/styles/components/button';
 	import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';
 	import type { Snippet } from 'svelte';
@@ -70,8 +69,9 @@
 			return undefined;
 		}
 		const { state } = surface;
-		const pressed = (source === 'banner' ? state.first : state.settings)
-			?.controls[sessionAction];
+		const pressed = (
+			source === 'banner' ? state.banner?.footer : state.settings
+		)?.controls[sessionAction];
 		// Save commits the draft; it is no envelope control of its own.
 		return pressed === 'save' ? undefined : pressed;
 	});
@@ -124,7 +124,7 @@
 			return;
 		}
 		if (surface && sessionAction) {
-			surface.act(sessionAction, source);
+			surface.actions(source).act(sessionAction, surface.host);
 			return;
 		}
 		const { state } = consent;
@@ -177,7 +177,6 @@
 	data-size={noStyle ? undefined : size}
 	style={toStyleAttributeValue(buttonStyle.style)}
 	data-inth-control={control}
-	{...surface ? { [EARLY_TAP_OPT_OUT]: 'off' } : undefined}
 	{...restProps}
 	use:sessionControl={{ control, surface }}
 	onclick={handleClick}

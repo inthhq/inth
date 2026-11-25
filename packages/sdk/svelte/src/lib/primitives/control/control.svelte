@@ -14,6 +14,7 @@
 	 * ```
 	 */
 	import type { SurfaceSource } from '@inth/sdk/ui/utils/envelope-controller';
+	import { isLocked } from '@inth/sdk/ui/utils/envelope-surface';
 	import type { Snippet } from 'svelte';
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 
@@ -60,7 +61,11 @@
 	const isSwitch = $derived(
 		entry !== undefined && SWITCH_KINDS.has(entry.kind)
 	);
-	const locked = $derived(entry?.locked === true);
+	const locked = $derived(
+		entry !== undefined &&
+			surface !== null &&
+			isLocked(entry, surface.state.text)
+	);
 	const domProps = $derived.by(() => {
 		if (
 			!(locked && ('aria-label' in restProps || 'aria-labelledby' in restProps))
@@ -91,19 +96,24 @@
 	};
 </script>
 
-<button
-	type="button"
-	{...domProps}
-	role={isSwitch ? 'switch' : undefined}
-	aria-checked={isSwitch ? bound?.checked === true : undefined}
-	disabled={entry?.disabled === true || restProps.disabled}
-	data-inth-control={control}
-	use:sessionControl={{ control, surface }}
-	onclick={handleClick}
->
-	{#if locked && entry && surface}
-		{@render controlLabel(surface.state.text, entry)}{@render optOutIcon(entry)}
-	{:else}
-		{@render children?.()}
-	{/if}
-</button>
+<!-- A control the envelope does not offer renders nothing to press. -->
+{#if !(surface && !entry)}
+	<button
+		type="button"
+		{...domProps}
+		role={isSwitch ? 'switch' : undefined}
+		aria-checked={isSwitch ? bound?.checked === true : undefined}
+		disabled={entry?.disabled === true || restProps.disabled}
+		data-inth-control={control}
+		use:sessionControl={{ control, surface }}
+		onclick={handleClick}
+	>
+		{#if locked && entry && surface}
+			{@render controlLabel(surface.state.text, entry)}{@render optOutIcon(
+				entry
+			)}
+		{:else}
+			{@render children?.()}
+		{/if}
+	</button>
+{/if}

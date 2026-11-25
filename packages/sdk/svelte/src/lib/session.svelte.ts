@@ -18,7 +18,6 @@ import { createSubscriber } from 'svelte/reactivity';
 import SessionLinks from './components/session-links.svelte';
 import SessionRequiredLinks from './components/session-required-links.svelte';
 import {
-	createSessionAdapter,
 	getSessionHostRegistry,
 	getSessionStore,
 	sessionSurface,
@@ -45,7 +44,7 @@ export interface SessionControl {
 	 * switches, links and buttons act at once.
 	 */
 	press: (options?: { value?: boolean; source?: SurfaceSource }) => void;
-	/** Binds an element for the render check: `{@attach entry.attach}`. */
+	/** Binds an element for the render check; returns what unbinds it. */
 	attach: (element: Element) => () => void;
 }
 
@@ -152,24 +151,31 @@ const publicStore = function publicStore(
 			control: entry,
 			label: state.text.labelOf(entry),
 			press(options = {}) {
-				const source = options.source ?? 'custom-ui';
+				// The banner's set while the banner shows this control, else settings'.
+				const actions = surface
+					.actions(
+						entry.layer === 'first' && store.rendered.banner
+							? 'banner'
+							: 'dialog'
+					)
+					.as(options.source ?? 'custom-ui');
 				if (entry.value !== undefined) {
 					const value = options.value ?? !checked;
 					if (DRAFT_KINDS.has(entry.kind)) {
-						surface.toggle(id, value);
+						actions.toggle(id, value);
 					} else {
-						surface.press(id, { source, value });
+						void actions.press(id, { value });
 					}
 				} else if (entry.kind === 'right-link') {
-					surface.pressRight(id, source);
+					actions.pressRight(id, surface.host);
 				} else if (entry.kind === 'close') {
-					surface.close();
+					actions.close();
 				} else if (entry.kind === 'acknowledge') {
-					surface.act('dismiss', source === 'dialog' ? 'dialog' : 'banner');
+					actions.act('dismiss', surface.host);
 				} else if (entry.kind === 'settings-link') {
 					surface.openSettings();
 				} else {
-					surface.press(id, { source });
+					void actions.press(id);
 				}
 			},
 		};
@@ -214,9 +220,7 @@ const publicStore = function publicStore(
 export const setConsentSession = function setConsentSession(
 	session: SvelteConsentSession
 ): ConsentSessionStore {
-	const controller = createSurfaceController(session, {
-		adapter: createSessionAdapter(),
-	});
+	const controller = createSurfaceController(session);
 	const track = createSubscriber((update) => controller.subscribe(update));
 	let rendered = controller.getState();
 	const store: SessionStore = {

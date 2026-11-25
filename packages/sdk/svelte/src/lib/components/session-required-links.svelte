@@ -12,6 +12,7 @@
 <script lang="ts">
 	import styles from '@inth/sdk/ui/styles/components/consent-banner';
 	import {
+		BANNER_OPEN_ATTRIBUTE,
 		SESSION_CLASSES,
 		SESSION_CSS,
 	} from '@inth/sdk/ui/utils/envelope-styles';
@@ -39,11 +40,14 @@
 		};
 	});
 
-	// Leaving settings by any way but Save drops the draft (§3.4: nothing is recorded).
+	// Opening settings loads the wording formatter (§2.5); leaving them by
+	// any way but Save drops the draft (§3.4: nothing is recorded).
 	let settingsOpen = false;
 	$effect(() => {
 		const open = consent.state.activeUI === 'dialog';
-		if (settingsOpen && !open) {
+		if (open) {
+			untrack(() => store.controller.settingsOpened());
+		} else if (settingsOpen) {
 			untrack(() =>
 				store.controller.closeSettings({
 					closeSettings: () => undefined,
@@ -102,13 +106,14 @@
 {#if persistent.settings || persistent.noticeAtCollection || persistent.signalStatus || persistent.rights.length > 0}
 	<nav
 		use:portal
-		aria-label={state.text.slot('settingsLink.label')?.text}
+		aria-label={persistent.label}
 		class={noStyle
 			? undefined
 			: `${SESSION_CLASSES.persistentLinks} ${styles.rights}`}
 		data-testid="consent-persistent-links"
 		dir={state.text.dir}
 		lang={state.text.language}
+		{...{ [BANNER_OPEN_ATTRIBUTE]: state.banner === null ? undefined : '' }}
 	>
 		{#if persistent.settings}
 			{@render sessionLink(persistent.settings, 'settingsLink', undefined, () =>
@@ -118,7 +123,7 @@
 		{#each persistent.rights as right (right.id)}
 			<span>
 				{@render sessionLink(right, undefined, undefined, () =>
-					surface.pressRight(right.id, 'widget')
+					surface.actions('widget').pressRight(right.id, surface.host)
 				)}{#if (right.exercised?.length ?? 0) > 0}<output
 						data-testid={`consent-control-status-${right.id}`}
 						>{' '}{state.exercisedText}</output
@@ -127,8 +132,11 @@
 		{/each}
 		{#if persistent.noticeAtCollection}
 			{@const nac = persistent.noticeAtCollection}
-			{@render sessionLink(nac, 'noticeAtCollection', state.noticeHref, () =>
-				surface.press(nac.id, { source: 'widget' })
+			{@render sessionLink(
+				nac,
+				'noticeAtCollection',
+				state.noticeHref,
+				() => void surface.actions('widget').press(nac.id)
 			)}
 		{/if}
 		{#if persistent.signalStatus}

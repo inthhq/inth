@@ -5,12 +5,10 @@
  * renderers and the controller come from `setConsentSession`, so a
  * contract-1 page loads none of them.
  */
-import type { PresentationAction } from '@inth/sdk/engine';
 import type { resolveActionAppearance, Theme } from '@inth/sdk/ui/theme';
-import { createDomAdapter } from '@inth/sdk/ui/utils/envelope-binding';
-import type { SurfaceAdapter } from '@inth/sdk/ui/utils/envelope-binding';
 import type {
 	ControllerSession,
+	SurfaceBoundActions,
 	SurfaceController,
 	SurfaceHost,
 	SurfaceSource,
@@ -71,8 +69,8 @@ export interface SessionStore {
 }
 
 /**
- * The controller's state and its actions for a stock component, each bound
- * to the view the page rendered.
+ * The controller's state for a stock component, and the action sets of the
+ * state the page last rendered (§3.4 rule 3).
  */
 export interface SessionSurface {
 	readonly store: SessionStore;
@@ -80,25 +78,28 @@ export interface SessionSurface {
 	readonly parts: SessionParts;
 	/** Reactive: reading it subscribes the caller to the session. */
 	readonly state: SurfaceState;
+	/** Opens and closes the provider's settings dialog. */
+	readonly host: SurfaceHost;
 	/** The session's one `has()` (§3.5), re-run on every session change. */
 	has: (target: unknown) => boolean;
-	act: (action: PresentationAction, source: SessionLayerSource) => void;
-	press: (
-		control: string,
-		options?: { source?: SurfaceSource; value?: boolean }
-	) => void;
-	/** A right link's title; `widget` for the required links, `custom-ui` for headless parts. */
-	pressRight: (control: string, source: SurfaceSource, right?: string) => void;
-	lift: (control: string, right?: string) => void;
+	/**
+	 * The rendered state's bound actions recorded under `source`: the
+	 * banner's (settings' once it closed), settings', or the required
+	 * links'. A headless part takes the set of the layer it acts on and
+	 * calls `.as('custom-ui')`.
+	 */
+	actions: (source: SessionLayerSource | 'widget') => SurfaceBoundActions;
 	confirmLift: () => void;
 	cancelLift: () => void;
-	close: () => void;
-	toggle: (control: string, value: boolean) => void;
 	openSettings: () => void;
 	/** Escape or Cancel on settings: drops the draft, records nothing. */
 	closeSettings: () => void;
 	bind: (control: string, element: Element) => () => void;
-	observe: (carrier: CarrierId, element: Element) => () => void;
+	observe: (
+		carrier: CarrierId,
+		element: Element,
+		options?: { code?: boolean }
+	) => () => void;
 }
 
 export const setSessionStore = function setSessionStore(
@@ -130,9 +131,6 @@ export const getSessionHostRegistry =
 		);
 	};
 
-const layerOf = (source: SurfaceSource) =>
-	source === 'banner' ? 'first' : 'settings';
-
 const surfaces = new WeakMap<SessionStore, SessionSurface>();
 
 export const sessionSurface = function sessionSurface(
@@ -147,19 +145,18 @@ export const sessionSurface = function sessionSurface(
 		closeSettings: () => store.host.closeSettings(),
 		openSettings: () => store.host.openSettings(),
 	};
-	const view = () => store.rendered.view;
-	const bannerView = () => store.rendered.banner?.view ?? store.rendered.view;
 	const surface: SessionSurface = {
-		act: (action, source) =>
-			controller.act(
-				action,
-				layerOf(source),
-				host,
-				source === 'banner' ? bannerView() : view()
-			),
+		actions(source) {
+			const { rendered } = store;
+			if (source === 'widget') {
+				return rendered.persistent.actions;
+			}
+			return source === 'banner'
+				? (rendered.banner?.actions ?? rendered.actions)
+				: rendered.actions;
+		},
 		bind: (control, element) => controller.bind(control, element),
 		cancelLift: () => controller.cancelLift(),
-		close: () => controller.close(bannerView()),
 		closeSettings: () => controller.closeSettings(host),
 		confirmLift: () => {
 			void controller.confirmLift();
@@ -168,32 +165,12 @@ export const sessionSurface = function sessionSurface(
 			void store.state;
 			return store.session.has(target);
 		},
-		lift: (control, right) => controller.lift(control, right, view()),
-		observe: (carrier, element) => controller.observe(carrier, element),
+		host,
+		observe: (carrier, element, options) =>
+			controller.observe(carrier, element, options),
 		openSettings: host.openSettings,
 		get parts() {
 			return store.parts;
-		},
-		press(control, options) {
-			void controller.press(
-				control,
-				options,
-				options?.source === 'banner' ? bannerView() : view()
-			);
-		},
-		pressRight(control, source, right) {
-			const entry = view()?.envelope.controls.find((c) => c.id === control);
-			// The controller's pressRight records only banner and dialog sources.
-			if (
-				source === 'banner' ||
-				source === 'dialog' ||
-				right !== undefined ||
-				(entry?.rights?.length ?? 0) > 1
-			) {
-				controller.pressRight(control, layerOf(source), host, right, view());
-				return;
-			}
-			void controller.press(control, { source }, view());
 		},
 		get session() {
 			return store.session;
@@ -202,7 +179,6 @@ export const sessionSurface = function sessionSurface(
 			return store.state;
 		},
 		store,
-		toggle: (control, value) => controller.toggle(control, value, view()),
 	};
 	surfaces.set(store, surface);
 	return surface;
@@ -234,6 +210,8 @@ export interface SessionControlParams {
 	control?: string | undefined;
 	/** The notices this element carries, delivered once it is visible (§4.6). */
 	carrier?: CarrierId | undefined;
+	/** The carrier shows text code put in place of the pack's: it delivers nothing. */
+	code?: boolean | undefined;
 }
 
 const attachControl = function attachControl(
@@ -250,7 +228,7 @@ const attachControl = function attachControl(
 			: surface.bind(params.control, node),
 		params.carrier === undefined
 			? undefined
-			: surface.observe(params.carrier, node),
+			: surface.observe(params.carrier, node, { code: params.code === true }),
 	];
 	return () => {
 		for (const stop of release) {
@@ -279,7 +257,8 @@ export const sessionControl: Action<
 			if (
 				next?.surface === current?.surface &&
 				next?.control === current?.control &&
-				next?.carrier === current?.carrier
+				next?.carrier === current?.carrier &&
+				next?.code === current?.code
 			) {
 				return;
 			}
@@ -289,87 +268,6 @@ export const sessionControl: Action<
 		},
 	};
 };
-
-const HALF = 0.5;
-
-const nextFrame = (run: () => void): (() => void) => {
-	if (typeof requestAnimationFrame === 'function') {
-		const id = requestAnimationFrame(run);
-		return () => cancelAnimationFrame(id);
-	}
-	const id = setTimeout(run, 16);
-	return () => clearTimeout(id);
-};
-
-/** Whether nothing hides `element` (§4.6 visible: display, visibility, opacity, inert, aria-hidden). */
-const rendered = function rendered(element: Element): boolean {
-	if (element.closest('[inert],[aria-hidden="true"]')) {
-		return false;
-	}
-	if (typeof element.checkVisibility === 'function') {
-		return element.checkVisibility({
-			opacityProperty: true,
-			visibilityProperty: true,
-		});
-	}
-	for (let at: Element | null = element; at; at = at.parentElement) {
-		const style = getComputedStyle(at);
-		if (
-			style.display === 'none' ||
-			style.visibility === 'hidden' ||
-			style.opacity === '0'
-		) {
-			return false;
-		}
-	}
-	return true;
-};
-
-/**
- * The controller's DOM adapter, except that an element half in view but
- * not yet rendered, such as a banner fading in, is checked again every
- * frame until it renders or leaves the viewport. The intersection does not
- * change while it fades in, so nothing else would check it again.
- */
-export const createSessionAdapter =
-	function createSessionAdapter(): SurfaceAdapter {
-		return {
-			...createDomAdapter(),
-			observeVisible(element, visible) {
-				if (typeof IntersectionObserver === 'undefined') {
-					return () => undefined;
-				}
-				let ratio = 0;
-				let cancelFrame: (() => void) | undefined;
-				const check = () => {
-					cancelFrame = undefined;
-					if (!element.isConnected || ratio < HALF) {
-						return;
-					}
-					if (rendered(element)) {
-						// oxlint-disable-next-line no-use-before-define -- Assigned before any frame runs.
-						observer.disconnect();
-						visible();
-						return;
-					}
-					cancelFrame = nextFrame(check);
-				};
-				const observer = new IntersectionObserver(
-					(entries) => {
-						ratio = entries.at(-1)?.intersectionRatio ?? ratio;
-						cancelFrame?.();
-						cancelFrame = ratio >= HALF ? nextFrame(check) : undefined;
-					},
-					{ threshold: HALF }
-				);
-				observer.observe(element);
-				return () => {
-					cancelFrame?.();
-					observer.disconnect();
-				};
-			},
-		};
-	};
 
 const warned = new Set<string>();
 
