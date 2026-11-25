@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
 	ChangeDetectionStrategy,
 	Component,
@@ -10,6 +11,7 @@ import {
 import {
 	ConsentButton,
 	ConsentManager,
+	ConsentSession,
 	ConsentStyles,
 	ConsentTheme,
 	SURFACE_SCOPES,
@@ -17,6 +19,7 @@ import {
 	ɵNoStyleScope as NoStyleScope,
 	ɵPolicyActions as PolicyActions,
 	ɵresolveNoStyle as resolveNoStyle,
+	ɵSessionBinding as SessionBinding,
 	ɵshouldShowBranding as shouldShowBranding,
 } from '@inth/angular';
 import {
@@ -40,6 +43,7 @@ import {
 	resolveConsentPresentation,
 } from '@inth/sdk/surface-state';
 import accordionStyles from '@inth/sdk/ui/styles/components/accordion';
+import bannerStyles from '@inth/sdk/ui/styles/components/consent-banner';
 import managerStyles from '@inth/sdk/ui/styles/components/consent-manager';
 import switchStyles from '@inth/sdk/ui/styles/components/switch';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
@@ -49,6 +53,7 @@ import {
 	resolveStyles,
 	toStyleAttributeValue,
 } from '@inth/sdk/ui/utils';
+import type { SurfaceControl } from '@inth/sdk/ui/utils/envelope-surface';
 
 import { ConsentVendorList } from './consent-vendor-list';
 import { DIALOG_SHEETS } from './dialog-sheets';
@@ -75,6 +80,7 @@ type ChoiceCategory = Exclude<AllConsentNames, 'necessary'>;
 		Branding,
 		ConsentButton,
 		ConsentVendorList,
+		NgTemplateOutlet,
 		PolicyActions,
 		PreferenceItemContent,
 		PreferenceItemControl,
@@ -83,6 +89,7 @@ type ChoiceCategory = Exclude<AllConsentNames, 'necessary'>;
 		PreferenceItemLeading,
 		PreferenceItemTitle,
 		PreferenceItemTrigger,
+		SessionBinding,
 		SwitchControl,
 		Switch,
 		SwitchThumb,
@@ -92,7 +99,7 @@ type ChoiceCategory = Exclude<AllConsentNames, 'necessary'>;
 	// Its parts resolve `noStyle` through this surface.
 	providers: [NoStyleScope],
 	selector: 'div[data-testid="consent-widget-root"]',
-	template: `@if (consent.draft.isStale()) {
+	template: `@if (!session && consent.draft.isStale()) {
 			<div role="alert">
 				The policy changed. Review your preferences before saving.
 				<button
@@ -108,6 +115,12 @@ type ChoiceCategory = Exclude<AllConsentNames, 'necessary'>;
 			[attr.style]="styleOf(accordionStyle())"
 			data-testid="consent-widget-accordion"
 		>
+			@for (row of sessionRows(); track row.id) {
+				<ng-container
+					[ngTemplateOutlet]="sessionRow"
+					[ngTemplateOutletContext]="{ $implicit: row }"
+				/>
+			}
 			@for (consentType of displayedConsents(); track consentType.name) {
 				@let name = consentType.name;
 				@let isOpen = openItems()[name] ?? false;
@@ -240,7 +253,162 @@ type ChoiceCategory = Exclude<AllConsentNames, 'necessary'>;
 			[footerTestId]="'consent-widget-footer'"
 			[groupTestId]="'consent-widget-footer-sub-group'"
 			[action]="actionButton"
-		></div>
+		>
+			@if (sessionLinks(); as links) {
+				<div
+					[class]="resolvedNoStyle() ? '' : bannerStyles.rights || ''"
+					data-testid="consent-dialog-links"
+					[inthSessionDeliver]="links.delivers"
+				>
+					@for (
+						entry of links.rights;
+						track entry.control.id + ':' + (entry.right ?? '')
+					) {
+						<span>
+							<button
+								type="button"
+								[class]="resolvedNoStyle() ? '' : bannerStyles.rightLink || ''"
+								data-action="right"
+								[attr.data-icon]="entry.control.icon ?? null"
+								[attr.data-testid]="
+									'consent-banner-right-link-' + entry.control.id
+								"
+								[inthSessionBind]="entry.control.id"
+								(click)="
+									session?.pressRight(entry.control.id, 'settings', entry.right)
+								"
+							>
+								{{ entry.label }}
+							</button>
+							@if (entry.exercised) {
+								<output
+									[attr.data-testid]="
+										'consent-control-status-' + entry.control.id
+									"
+									>{{ ' ' + sessionState()?.exercisedText }}</output
+								>
+								<button
+									type="button"
+									[attr.data-testid]="
+										'consent-control-lift-' + (entry.right ?? entry.control.id)
+									"
+									(click)="session?.lift(entry.control.id, entry.right)"
+								>
+									{{ sessionState()?.liftText }}
+								</button>
+							}
+						</span>
+					}
+					@if (links.noticeAtCollection; as notice) {
+						<a
+							[class]="resolvedNoStyle() ? '' : bannerStyles.rightLink || ''"
+							data-action="right"
+							[attr.href]="sessionState()?.noticeHref"
+							[attr.data-testid]="'consent-banner-right-link-' + notice.id"
+							[inthSessionBind]="notice.id"
+							(click)="pressNotice(notice.id)"
+							>{{ label(notice) }}</a
+						>
+					}
+					@if (links.signalStatus; as status) {
+						<output
+							data-testid="consent-control-signal-status"
+							[inthSessionBind]="status.id"
+							>{{ label(status) }}</output
+						>
+					}
+					@if (links.confirm; as confirm) {
+						<output
+							role="alert"
+							data-testid="consent-widget-confirm-lift"
+						>
+							{{
+								sessionText('confirm.lift') ??
+									'Confirm that you want to allow this again. '
+							}}
+							<button
+								type="button"
+								(click)="confirmLift(confirm)"
+							>
+								{{ sessionText('confirm.lift.yes') ?? 'Confirm' }}
+							</button>
+							<button
+								type="button"
+								(click)="session?.cancelConfirm()"
+							>
+								{{ sessionText('close') ?? 'Cancel' }}
+							</button>
+						</output>
+					}
+				</div>
+			}
+		</div>
+		<ng-template
+			#sessionRow
+			let-row
+		>
+			<div
+				inthPreferenceItem
+				[class]="resolvedNoStyle() ? '' : accordion.item || ''"
+				[disabled]="row.disabled"
+				[noStyle]="true"
+				[attr.data-testid]="'consent-widget-accordion-item-' + row.id"
+			>
+				<div [class]="resolvedNoStyle() ? '' : accordion.triggerRow || ''">
+					<div inthPreferenceItemHeader>
+						<h3
+							inthPreferenceItemTitle
+							[class]="resolvedNoStyle() ? '' : accordion.title || ''"
+						>
+							{{ row.title }}
+						</h3>
+					</div>
+					<div
+						inthPreferenceItemControl
+						[class]="resolvedNoStyle() ? '' : accordion.control || ''"
+					>
+						<button
+							inthSwitch
+							[attr.aria-label]="row.title"
+							[checked]="row.checked"
+							(checkedChange)="session?.toggle(row.id, $event)"
+							[disabled]="row.disabled"
+							[class]="toggleStyle().className || ''"
+							[attr.style]="styleOf(toggleStyle())"
+							[attr.data-size]="resolvedNoStyle() ? null : 'small'"
+							[attr.data-testid]="'consent-widget-switch-' + row.id"
+							[inthSessionBind]="row.id"
+						>
+							<span
+								inthSwitchControl
+								[class]="resolvedNoStyle() ? '' : switches.track"
+							>
+								<span
+									inthSwitchThumb
+									[class]="resolvedNoStyle() ? '' : switches.thumb"
+								></span>
+							</span>
+						</button>
+					</div>
+				</div>
+				@if (row.note || row.children.length > 0) {
+					<div
+						[class]="resolvedNoStyle() ? '' : accordion.list || ''"
+						[attr.data-testid]="'consent-widget-nested-' + row.id"
+					>
+						@if (row.note) {
+							<p>{{ row.note }}</p>
+						}
+						@for (child of row.children; track child.id) {
+							<ng-container
+								[ngTemplateOutlet]="sessionRow"
+								[ngTemplateOutletContext]="{ $implicit: child }"
+							/>
+						}
+					</div>
+				}
+			</div>
+		</ng-template>
 		<ng-template
 			#actionButton
 			let-action
@@ -256,7 +424,7 @@ type ChoiceCategory = Exclude<AllConsentNames, 'necessary'>;
 						data-action="reject"
 						data-testid="consent-widget-reject-button"
 					>
-						{{ translations().common.rejectAll }}
+						{{ sessionLabels()['reject'] ?? translations().common.rejectAll }}
 					</button>
 				}
 				@case ('accept') {
@@ -268,20 +436,20 @@ type ChoiceCategory = Exclude<AllConsentNames, 'necessary'>;
 						data-action="accept"
 						data-testid="consent-widget-footer-accept-all-button"
 					>
-						{{ translations().common.acceptAll }}
+						{{ sessionLabels()['accept'] ?? translations().common.acceptAll }}
 					</button>
 				}
 				@case ('save') {
 					<button
 						inth-consent-button
 						[action]="'save'"
-						[disabled]="consent.draft.isStale()"
+						[disabled]="!session && consent.draft.isStale()"
 						[variant]="appearance('save', primary).variant"
 						[mode]="appearance('save', primary).mode"
 						data-action="save"
 						data-testid="consent-widget-footer-save-button"
 					>
-						{{ translations().common.save }}
+						{{ sessionLabels()['save'] ?? translations().common.save }}
 					</button>
 				}
 			}
@@ -323,8 +491,31 @@ export class ConsentWidgetRoot {
 		getTextDirection(this.consent.translations()?.language)
 	);
 
+	/** Contract 2: the session the rows and footer render from. @internal */
+	protected readonly session = inject(ConsentSession, { optional: true });
+	/** @internal */
+	protected readonly bannerStyles = bannerStyles;
+	/** @internal */
+	protected readonly sessionState = computed(() => this.session?.state());
+	/** Envelope rows with their nested operation, separate and step rows. @internal */
+	protected readonly sessionRows = computed(
+		() => this.sessionState()?.rowViews ?? []
+	);
+	/** @internal */
+	protected readonly sessionLabels = computed(
+		(): Partial<Record<string, string>> => this.sessionState()?.labels ?? {}
+	);
+	/** @internal */
+	protected readonly sessionLinks = computed(() => {
+		const links = this.session?.links('settings');
+		return links && !links.empty ? links : null;
+	});
+
 	/** @internal */
 	protected readonly displayedConsents = computed(() => {
+		if (this.session) {
+			return [];
+		}
 		const categories = this.consent.consentCategories();
 		return this.consent
 			.consentTypes()
@@ -368,14 +559,24 @@ export class ConsentWidgetRoot {
 		return resolveActionAppearance(this.#theme.theme(), action, primary);
 	}
 	/** @internal */
-	protected readonly presentation = computed(() =>
-		resolveConsentPresentation({
+	protected readonly presentation = computed(() => {
+		const resolved = resolveConsentPresentation({
 			actionAppearance: actionAppearanceFromTheme(this.#theme.theme()),
 			policy: this.consent.snapshot().policyRule,
 			presentation: this.consent.presentation(),
 			surface: 'preferences',
-		})
-	);
+		});
+		const settings = this.sessionState()?.settings;
+		// Contract 2: the envelope decides the actions (§4.2).
+		return settings
+			? {
+					...resolved,
+					actionGroups: settings.actionGroups,
+					orderedActions: settings.orderedActions,
+					primaryActions: settings.primaryActions,
+				}
+			: resolved;
+	});
 	/** @internal */
 	protected readonly showBranding = computed(() =>
 		shouldShowBranding(this.consent.branding(), this.hideBranding())
@@ -460,6 +661,26 @@ export class ConsentWidgetRoot {
 		this.consent.setSelectedConsent(name, checked);
 	}
 
+	/** A control's label from the session's wording. @internal */
+	protected label(control: SurfaceControl): string {
+		return this.sessionState()?.text.label(control) ?? control.id;
+	}
+
+	/** @internal */
+	protected sessionText(slot: string): string | undefined {
+		return this.session?.text(slot)?.text;
+	}
+
+	/** @internal */
+	protected pressNotice(control: string): void {
+		void this.session?.press(control, { source: 'dialog' });
+	}
+
+	/** The confirmed second step of a two-step lift (§10.7). @internal */
+	protected confirmLift(control: string): void {
+		void this.session?.press(control, { lift: true, source: 'dialog' });
+	}
+
 	/** @internal */
 	protected toggleOpenItem(name: AllConsentNames): void {
 		const nextOpen = !(this.openItems()[name] ?? false);
@@ -510,7 +731,7 @@ export class ConsentWidgetRoot {
 	host: { style: 'display: contents' },
 	imports: [ConsentWidgetRoot],
 	selector: 'inth-consent-widget',
-	template: `@if (consent.hasConsentUi()) {
+	template: `@if (consent.hasConsentUi() || hasSettings()) {
 		<div
 			data-testid="consent-widget-root"
 			[hideBranding]="hideBranding()"
@@ -522,6 +743,11 @@ export class ConsentWidgetRoot {
 export class ConsentWidget {
 	/** @internal */
 	protected readonly consent = inject(ConsentManager);
+	readonly #session = inject(ConsentSession, { optional: true });
+	/** Contract 2: the envelope offers settings. @internal */
+	protected readonly hasSettings = computed(
+		() => (this.#session?.state().settings ?? null) !== null
+	);
 
 	/** Hide the "Secured by" attribution. */
 	readonly hideBranding = input(true);

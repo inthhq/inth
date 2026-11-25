@@ -21,6 +21,7 @@ import {
 import type { ComponentRef, Type } from '@angular/core';
 import {
 	ConsentManager,
+	ConsentSession,
 	registerDialogWarmer,
 	ɵreturnFocusAfterDialog as returnFocusAfterDialog,
 } from '@inth/angular';
@@ -77,6 +78,7 @@ export const CONSENT_DIALOG_PANEL = new InjectionToken<
 })
 export class ConsentDialog {
 	readonly #consent = inject(ConsentManager);
+	readonly #session = inject(ConsentSession, { optional: true });
 
 	/**
 	 * Open or close the dialog from the parent. Unset, it follows
@@ -118,8 +120,9 @@ export class ConsentDialog {
 	 * Whether the policy is one this dialog renders for. Under another, such
 	 * as IAB beside an IAB dialog, an open preference dialog is not this one.
 	 */
-	readonly #applies = computed(() =>
-		this.models().includes(this.#consent.model())
+	readonly #applies = computed(
+		() =>
+			this.#session !== null || this.models().includes(this.#consent.model())
 	);
 
 	/** Whether this dialog is opening, by its parent or the consent state. */
