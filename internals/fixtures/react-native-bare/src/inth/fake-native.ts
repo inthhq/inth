@@ -456,6 +456,9 @@ class FakeCore {
 				this.setOverrides(overrides);
 				await settle();
 			},
+			setSessionGateState: async (_state) => {
+				await settle();
+			},
 		};
 
 		this.events = {
