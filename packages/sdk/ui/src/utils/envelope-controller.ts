@@ -588,11 +588,14 @@ export const createSurfaceController = function createSurfaceController(
 	/** The surface the open question was last asked on: a prompt's ends with it. */
 	let confirmFrom: SurfaceSource | undefined;
 	/**
-	 * Edits staged so far, with each switch's last one, and prompts ended:
-	 * what a slow answer compares with.
+	 * Edits staged so far, with each switch's last one and the view it was
+	 * made in, and prompts ended: what a slow answer compares with.
 	 */
 	let edits = 0;
-	const stagedAt = new Map<string, number>();
+	const stagedAt = new Map<
+		string,
+		{ at: number; view: SurfaceView | null | undefined }
+	>();
 	let prompts = 0;
 	let staleNote = false;
 	let formatterAsked = false;
@@ -760,6 +763,11 @@ export const createSurfaceController = function createSurfaceController(
 		const env = session.envelope;
 		const policy = session.view?.policy.hash;
 		if (banner.policy !== policy) {
+			// Another policy's banner is another prompt: a lift the old one
+			// asked for and core has not answered is not asked on the new.
+			if (banner.phase === 'open') {
+				prompts += 1;
+			}
 			banner = { phase: 'unseen', policy, shown: null };
 		}
 		if (
@@ -1084,6 +1092,10 @@ export const createSurfaceController = function createSurfaceController(
 				}
 			}
 			draftView = draft.size > 0 ? viewOf(env, textNow()) : null;
+			// What is left was shown again in this view.
+			for (const edit of stagedAt.values()) {
+				edit.view = draftView;
+			}
 		}
 		staleNote = true;
 		notify();
@@ -1150,7 +1162,10 @@ export const createSurfaceController = function createSurfaceController(
 			return result;
 		}
 		if (result.ok && result.confirmationRequired) {
-			if (pressOptions.source === 'banner' && prompts !== asked) {
+			if (confirm?.requestId === result.confirmationRequired.requestId) {
+				// Already open: asked again on another surface since, which
+				// this late answer does not take the question back from.
+			} else if (pressOptions.source === 'banner' && prompts !== asked) {
 				// The prompt that asked ended before core answered: its
 				// question is not put to anyone, and the lift stays unconfirmed.
 				session.cancel(result.confirmationRequired.requestId);
@@ -1239,8 +1254,8 @@ export const createSurfaceController = function createSurfaceController(
 		// in the dialog (opened while core answered) and stay.
 		const asked = confirmFrom === 'banner' && dropConfirm();
 		let dropped = false;
-		for (const [id, at] of stagedAt) {
-			if (at <= pressedAt) {
+		for (const [id, edit] of stagedAt) {
+			if (edit.at <= pressedAt) {
 				draft.delete(id);
 				stagedAt.delete(id);
 				dropped = true;
@@ -1249,9 +1264,11 @@ export const createSurfaceController = function createSurfaceController(
 		if (draft.size === 0) {
 			discardDraft();
 		} else if (dropped) {
-			// What is left was staged in the view current since.
-			const env = session.envelope;
-			draftView = env ? viewOf(env, textNow()) : null;
+			// What is left keeps the view it was staged in (the earliest, as
+			// a draft does), so core still refuses it when a choice changed
+			// since: this dismissal's own refusals included (§3.4 rule 3).
+			const [first] = [...stagedAt.values()].sort((a, b) => a.at - b.at);
+			draftView = first?.view ?? null;
 		}
 		answered();
 		if (asked || dropped) {
@@ -1388,7 +1405,7 @@ export const createSurfaceController = function createSurfaceController(
 		draftView ??= shownIn;
 		draft.set(control, value);
 		edits += 1;
-		stagedAt.set(control, edits);
+		stagedAt.set(control, { at: edits, view: shownIn });
 		notify();
 	};
 
