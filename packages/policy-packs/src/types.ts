@@ -383,15 +383,41 @@ export interface AdapterConfig {
 	version: string;
 	options?: Record<string, unknown>;
 }
-export type Container = 'bar' | 'card' | 'drawer' | 'sheet';
 /**
- * The envelope's presentation: the most specific entry's container, or
- * `responsive` when no entry matches the place (the SDK picks by viewport).
+ * Where a Card sits: a bottom corner or the centre. `start` and `end` are
+ * logical and follow the page's writing direction.
  */
-export type Presentation = Container | 'responsive';
+export type CardPosition = 'start' | 'end' | 'center';
+/** The viewport edge a Banner occupies. */
+export type BannerEdge = 'top' | 'bottom';
+/** The viewport side a Drawer slides in from; `start` and `end` are logical. */
+export type DrawerSide = 'top' | 'bottom' | 'start' | 'end';
+/**
+ * `inset` floats a Banner, Drawer or phone sheet off the edges it touches
+ * with rounded corners; `flush` runs it edge to edge. A Card is always inset.
+ */
+export type EdgeStyle = 'inset' | 'flush';
+/**
+ * The consent prompt's container: the stock UI's Card, Banner or Drawer,
+ * every field set. It is exactly the `container` the SDK's layout resolver
+ * (`resolveLayout` in `@inth/sdk-core`) takes, which keeps the phone layout,
+ * blocking and the other legal limits.
+ */
+export type Container =
+	| { type: 'card'; position: CardPosition }
+	| { type: 'banner'; edge: BannerEdge }
+	| { type: 'drawer'; side: DrawerSide };
+/**
+ * A site's choice of container for the places `where` names (none = every
+ * place). The most specific entry for a place wins (D15); with none, the
+ * envelope carries `DEFAULT_CONTAINER` (a Card in the `start` corner).
+ * Layout is the site's choice, never the pack's or the first layer's.
+ */
 export interface PresentationEntry {
 	where?: readonly (Territory | 'world')[];
 	container: Container;
+	/** Absent = `inset`. */
+	edgeStyle?: EdgeStyle;
 }
 
 /** §10.9: an approved fallback mode. */
@@ -532,8 +558,10 @@ export interface ResolvedPolicy {
 	reaskAfter?: Period;
 	/** The approved config field (§10.7); covers rights with agentPermissionMayBeRequired. */
 	agentOptOutRequiresSignedPermission: boolean;
-	/** The most specific `presentation` entry for the place, else `responsive`. */
-	container: Presentation;
+	/** The most specific `presentation` entry's container for the place, else `DEFAULT_CONTAINER`. */
+	container: Container;
+	/** That entry's edge style, else `inset`. */
+	edgeStyle: EdgeStyle;
 	/** `terms` of the most specific authority by territory containment (D15). */
 	terms?: Pack['terms'];
 	/** Over everything above except `explain`; excludes `at`. */

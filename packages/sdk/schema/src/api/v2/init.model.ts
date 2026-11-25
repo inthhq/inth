@@ -9,6 +9,12 @@
 import * as v from 'valibot';
 
 import {
+	CONSENT_BANNER_EDGES,
+	CONSENT_CARD_POSITIONS,
+	CONSENT_DRAWER_SIDES,
+	CONSENT_EDGE_STYLES,
+} from '../../shared/policy/policy-surface';
+import {
 	v2ActivitySchema,
 	v2ActorSchema,
 	v2AgeInputSchema,
@@ -154,6 +160,32 @@ export const v2ServiceInputSchema = v.object({
 	}),
 });
 
+/**
+ * The site's container for the place (project `presentation`), every field
+ * set: the `container` the stock UI's layout resolver takes. Under contract
+ * 2 it decides the layout; a host's `container` prop does not replace it.
+ */
+export const v2ContainerSchema = v.variant('type', [
+	v.object({
+		position: v.picklist(CONSENT_CARD_POSITIONS),
+		type: v.literal('card'),
+	}),
+	v.object({
+		edge: v.picklist(CONSENT_BANNER_EDGES),
+		type: v.literal('banner'),
+	}),
+	v.object({
+		side: v.picklist(CONSENT_DRAWER_SIDES),
+		type: v.literal('drawer'),
+	}),
+]);
+
+/** No presentation entry for the place: a Card in the `start` corner. */
+export const V2_DEFAULT_CONTAINER: Readonly<V2Container> = Object.freeze({
+	position: 'start',
+	type: 'card',
+});
+
 export const v2EnvelopeInputsSchema = v.object({
 	adapters: v.optional(
 		v.array(
@@ -168,9 +200,12 @@ export const v2EnvelopeInputsSchema = v.object({
 	legalLinks: v.optional(v.record(v.string(), v.string()), {}),
 	presentation: v.optional(
 		v.object({
-			container: v.picklist(['bar', 'card', 'drawer', 'sheet', 'responsive']),
+			container: v.optional(v2ContainerSchema, () => ({
+				...V2_DEFAULT_CONTAINER,
+			})),
+			edgeStyle: v.optional(v.picklist(CONSENT_EDGE_STYLES), 'inset'),
 		}),
-		{ container: 'responsive' }
+		() => ({ container: { ...V2_DEFAULT_CONTAINER }, edgeStyle: 'inset' })
 	),
 	reaskAfter: v.optional(v2PeriodSchema),
 	services: v.optional(v.array(v2ServiceInputSchema), []),
@@ -237,6 +272,7 @@ export type V2Notice = v.InferOutput<typeof v2NoticeSchema>;
 export type V2SignalBinding = v.InferOutput<typeof v2SignalBindingSchema>;
 export type V2Policy = v.InferOutput<typeof v2PolicySchema>;
 export type V2EnvelopeInputs = v.InferOutput<typeof v2EnvelopeInputsSchema>;
+export type V2Container = v.InferOutput<typeof v2ContainerSchema>;
 export type V2Wording = v.InferOutput<typeof v2WordingSchema>;
 export type V2Resolution = v.InferOutput<typeof v2ResolutionSchema>;
 export type V2InitOutput = v.InferOutput<typeof v2InitOutputSchema>;

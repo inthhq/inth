@@ -1,9 +1,10 @@
 /**
  * envelope(resolved, state, delivered, at) (spec §5). The envelope lists
- * what any UI must offer; free to vary are container, order inside an
- * equal group and non-locked text. Scope is the site's base and declared
- * operations, never synthetic purpose operations, except that a separate
- * constraint on a synthetic operation gets its own switch.
+ * what any UI must offer; free to vary are order inside an equal group and
+ * non-locked text. The container is the site's (project `presentation`).
+ * Scope is the site's base and declared operations, never synthetic purpose
+ * operations, except that a separate constraint on a synthetic operation
+ * gets its own switch.
  */
 
 import { digest } from './digest';
@@ -29,7 +30,8 @@ import type {
 	Actor,
 	Bcp47,
 	Constraint,
-	Presentation,
+	Container,
+	EdgeStyle,
 	Hash,
 	Id,
 	OperationKey,
@@ -115,7 +117,14 @@ export interface Control {
 export interface Envelope {
 	engine: string;
 	firstLayer: FirstLayer;
-	container: Presentation;
+	/**
+	 * The site's container for the place (its project `presentation`), else
+	 * `DEFAULT_CONTAINER`. It is the layout the stock UI renders: never
+	 * derived from the first layer, and a host prop does not replace it. The
+	 * SDK's layout resolver still applies the legal limits (blocking, phone).
+	 */
+	container: Container;
+	edgeStyle: EdgeStyle;
 	rejectOnFirstLayer: boolean;
 	equalProminence: boolean;
 	onClose: 'nothing' | 'refuse';
@@ -808,6 +817,7 @@ export const envelope = function envelope(
 	const body: Omit<Envelope, 'hash'> = {
 		container: policy.container,
 		controls: b.controls,
+		edgeStyle: policy.edgeStyle,
 		engine: ENGINE_VERSION,
 		equalProminence: duties.equalProminence === true,
 		firstLayer: layer,

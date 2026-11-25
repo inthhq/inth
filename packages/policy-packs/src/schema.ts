@@ -26,7 +26,11 @@ import type {
 import {
 	ACTIVITIES,
 	ACTORS,
+	BANNER_EDGES,
+	CARD_POSITIONS,
 	DATA_CATEGORIES,
+	DRAWER_SIDES,
+	EDGE_STYLES,
 	ID_PATTERN,
 	PURPOSES,
 	REQUIREMENTS,
@@ -464,6 +468,16 @@ export const AttestationSchema = v.variant('kind', [
 
 const where = v.array(v.union([v.literal('world'), TerritorySchema]));
 
+/** The stock UI's container, every field set (`Container`). */
+export const ContainerSchema = v.variant('type', [
+	strictObject({
+		position: v.picklist(CARD_POSITIONS),
+		type: v.literal('card'),
+	}),
+	strictObject({ edge: v.picklist(BANNER_EDGES), type: v.literal('banner') }),
+	strictObject({ side: v.picklist(DRAWER_SIDES), type: v.literal('drawer') }),
+]);
+
 export const TightenSchema = strictObject({
 	activity: v.optional(ActivitySchema),
 	disableExceptions: v.optional(v.array(IdSchema)),
@@ -508,7 +522,8 @@ export const ProjectConfigSchema = strictObject({
 	presentation: v.optional(
 		v.array(
 			strictObject({
-				container: v.picklist(['bar', 'card', 'drawer', 'sheet']),
+				container: ContainerSchema,
+				edgeStyle: v.optional(v.picklist(EDGE_STYLES)),
 				where: v.optional(where),
 			})
 		)

@@ -26,6 +26,7 @@ export {
 
 export {
 	type V2Constraint,
+	type V2Container,
 	type V2Duties,
 	type V2EnvelopeInputs,
 	type V2InitOutput,
@@ -37,10 +38,12 @@ export {
 	type V2Right,
 	type V2SignalBinding,
 	type V2Wording,
+	V2_DEFAULT_CONTAINER,
 	V2_SEMANTICS,
 	isV2InitBody,
 	parseV2InitOutput,
 	safeParseV2InitOutput,
+	v2ContainerSchema,
 	v2InitOutputSchema,
 	v2PolicySchema,
 } from './init.model';

@@ -210,7 +210,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -219,6 +222,7 @@
 						"territory": "XT"
 					},
 					"duties": {},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
 					"operations": [
@@ -367,7 +371,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:913dc193a5759af99d4fd7773a9fc8644471841798512776dbd8ce9413163de1"
+					"hash": "policy:54deeb74e2d805ca7c8229969811d8d0942e47b194fc95360f0645ddeb3fa032"
 				},
 				"state": {
 					"grants": [
@@ -546,7 +550,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -563,6 +570,7 @@
 							}
 						]
 					},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
 						{
@@ -759,7 +767,7 @@
 						}
 					],
 					"templateSet": "template-set:49369a0b4fdd7ff396d8f2e4d264d7d6eb00e4a18bedad1240f7c3b701ae7103",
-					"hash": "policy:e99f14e2beab86526c483e33935ee703225f3d902e5f1c2a59bf60a22ac0cc14"
+					"hash": "policy:e763264162b26a67ad2701d774083219b91d1cdde64ca6e8ae2f7fa1f1bf75e7"
 				},
 				"state": {
 					"grants": [],
@@ -1048,7 +1056,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -1065,6 +1076,7 @@
 							}
 						]
 					},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
 						{
@@ -1267,7 +1279,7 @@
 						}
 					],
 					"templateSet": "template-set:49369a0b4fdd7ff396d8f2e4d264d7d6eb00e4a18bedad1240f7c3b701ae7103",
-					"hash": "policy:8d6fce891cb78dd2d1b6d5d028e32c40d04ca286fb4752f3367c61c28a9e6c56"
+					"hash": "policy:2948697c9bfedcf198afa396ddc44eccb04be52c9153c09a31ba3beec8a91e52"
 				},
 				"state": {
 					"grants": [
@@ -1400,7 +1412,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -1409,6 +1424,7 @@
 						"territory": "FR"
 					},
 					"duties": {},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
 						{
@@ -1522,7 +1538,7 @@
 					"rights": [],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:96e34ea7f1e2df9370f72112f995401c45ac342cfcb0724929cfd8e5f9083852"
+					"hash": "policy:8ab7da55b09291d591c3f0e1d496b9739c2ed2c184cf19a0127815c555bfa579"
 				},
 				"state": {
 					"grants": [],
@@ -1651,7 +1667,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -1660,6 +1679,7 @@
 						"territory": "FR"
 					},
 					"duties": {},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
 						{
@@ -1773,7 +1793,7 @@
 					"rights": [],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:96e34ea7f1e2df9370f72112f995401c45ac342cfcb0724929cfd8e5f9083852"
+					"hash": "policy:8ab7da55b09291d591c3f0e1d496b9739c2ed2c184cf19a0127815c555bfa579"
 				},
 				"state": {
 					"grants": [],
@@ -1961,12 +1981,16 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"status": "fallback",
 						"territory": null
 					},
 					"duties": {},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
 					"operations": [
@@ -2063,7 +2087,7 @@
 					"rights": [],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:93ad8f915185b05bf01f5c31e58d36ca6a6648b702735a8d3eea74cd281f9704"
+					"hash": "policy:6e8c155c5367c50f1687c9eb1351c08a91a09f16128f69be79c367280e6714e8"
 				},
 				"state": {
 					"grants": [],
@@ -2274,7 +2298,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -2288,6 +2315,7 @@
 							"P1Y"
 						]
 					},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
 					"operations": [
@@ -2436,7 +2464,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:913dc193a5759af99d4fd7773a9fc8644471841798512776dbd8ce9413163de1"
+					"hash": "policy:54deeb74e2d805ca7c8229969811d8d0942e47b194fc95360f0645ddeb3fa032"
 				},
 				"state": {
 					"grants": [
@@ -2656,7 +2684,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -2670,6 +2701,7 @@
 							"P40DT2H30M"
 						]
 					},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
 					"operations": [
@@ -2818,7 +2850,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:913dc193a5759af99d4fd7773a9fc8644471841798512776dbd8ce9413163de1"
+					"hash": "policy:54deeb74e2d805ca7c8229969811d8d0942e47b194fc95360f0645ddeb3fa032"
 				},
 				"state": {
 					"grants": [
@@ -3050,7 +3082,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -3064,6 +3099,7 @@
 							"P1Y"
 						]
 					},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
 					"operations": [
@@ -3212,7 +3248,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:913dc193a5759af99d4fd7773a9fc8644471841798512776dbd8ce9413163de1"
+					"hash": "policy:54deeb74e2d805ca7c8229969811d8d0942e47b194fc95360f0645ddeb3fa032"
 				},
 				"state": {
 					"grants": [
@@ -3432,7 +3468,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -3446,6 +3485,7 @@
 							"P99999999999999999999D"
 						]
 					},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
 					"operations": [
@@ -3594,7 +3634,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:913dc193a5759af99d4fd7773a9fc8644471841798512776dbd8ce9413163de1"
+					"hash": "policy:54deeb74e2d805ca7c8229969811d8d0942e47b194fc95360f0645ddeb3fa032"
 				},
 				"state": {
 					"grants": [
@@ -3826,7 +3866,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -3842,6 +3885,7 @@
 							"P1Y"
 						]
 					},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
 					"operations": [
@@ -3990,7 +4034,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:913dc193a5759af99d4fd7773a9fc8644471841798512776dbd8ce9413163de1"
+					"hash": "policy:54deeb74e2d805ca7c8229969811d8d0942e47b194fc95360f0645ddeb3fa032"
 				},
 				"state": {
 					"grants": [
@@ -4216,7 +4260,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -4227,6 +4274,7 @@
 					"duties": {
 						"vendors": "choice"
 					},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
 					"operations": [
@@ -4375,7 +4423,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:913dc193a5759af99d4fd7773a9fc8644471841798512776dbd8ce9413163de1"
+					"hash": "policy:54deeb74e2d805ca7c8229969811d8d0942e47b194fc95360f0645ddeb3fa032"
 				},
 				"state": {
 					"grants": [
@@ -4601,7 +4649,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -4610,6 +4661,7 @@
 						"territory": "XT"
 					},
 					"duties": {},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
 					"operations": [
@@ -4758,7 +4810,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:913dc193a5759af99d4fd7773a9fc8644471841798512776dbd8ce9413163de1"
+					"hash": "policy:54deeb74e2d805ca7c8229969811d8d0942e47b194fc95360f0645ddeb3fa032"
 				},
 				"state": {
 					"grants": [
@@ -5013,7 +5065,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -5022,6 +5077,7 @@
 						"territory": "XT"
 					},
 					"duties": {},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
 					"operations": [
@@ -5170,7 +5226,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:913dc193a5759af99d4fd7773a9fc8644471841798512776dbd8ce9413163de1"
+					"hash": "policy:54deeb74e2d805ca7c8229969811d8d0942e47b194fc95360f0645ddeb3fa032"
 				},
 				"state": {
 					"grants": [
@@ -5421,7 +5477,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -5430,6 +5489,7 @@
 						"territory": "XT"
 					},
 					"duties": {},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
 					"operations": [
@@ -5578,7 +5638,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:913dc193a5759af99d4fd7773a9fc8644471841798512776dbd8ce9413163de1"
+					"hash": "policy:54deeb74e2d805ca7c8229969811d8d0942e47b194fc95360f0645ddeb3fa032"
 				},
 				"state": {
 					"grants": [
@@ -5832,7 +5892,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -5841,6 +5904,7 @@
 						"territory": "XT"
 					},
 					"duties": {},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
 					"operations": [
@@ -5989,7 +6053,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:913dc193a5759af99d4fd7773a9fc8644471841798512776dbd8ce9413163de1"
+					"hash": "policy:54deeb74e2d805ca7c8229969811d8d0942e47b194fc95360f0645ddeb3fa032"
 				},
 				"state": {
 					"grants": [
@@ -6235,7 +6299,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -6244,6 +6311,7 @@
 						"territory": "XT"
 					},
 					"duties": {},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
 					"operations": [
@@ -6392,7 +6460,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:913dc193a5759af99d4fd7773a9fc8644471841798512776dbd8ce9413163de1"
+					"hash": "policy:54deeb74e2d805ca7c8229969811d8d0942e47b194fc95360f0645ddeb3fa032"
 				},
 				"state": {
 					"grants": [
@@ -6640,7 +6708,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -6649,6 +6720,7 @@
 						"territory": "XT"
 					},
 					"duties": {},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
 					"operations": [
@@ -6801,7 +6873,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:913dc193a5759af99d4fd7773a9fc8644471841798512776dbd8ce9413163de1"
+					"hash": "policy:54deeb74e2d805ca7c8229969811d8d0942e47b194fc95360f0645ddeb3fa032"
 				},
 				"state": {
 					"grants": [],
@@ -6973,7 +7045,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -6990,6 +7065,7 @@
 							}
 						]
 					},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
 						{
@@ -7186,7 +7262,7 @@
 						}
 					],
 					"templateSet": "template-set:49369a0b4fdd7ff396d8f2e4d264d7d6eb00e4a18bedad1240f7c3b701ae7103",
-					"hash": "policy:e99f14e2beab86526c483e33935ee703225f3d902e5f1c2a59bf60a22ac0cc14"
+					"hash": "policy:e763264162b26a67ad2701d774083219b91d1cdde64ca6e8ae2f7fa1f1bf75e7"
 				},
 				"state": {
 					"grants": [],
@@ -7464,7 +7540,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -7478,6 +7557,7 @@
 							"P200D"
 						]
 					},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
 						{
@@ -7636,7 +7716,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:913dc193a5759af99d4fd7773a9fc8644471841798512776dbd8ce9413163de1"
+					"hash": "policy:54deeb74e2d805ca7c8229969811d8d0942e47b194fc95360f0645ddeb3fa032"
 				},
 				"state": {
 					"grants": [],
@@ -7860,7 +7940,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -7873,6 +7956,7 @@
 							"P6M"
 						]
 					},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
 						{
@@ -8031,7 +8115,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:913dc193a5759af99d4fd7773a9fc8644471841798512776dbd8ce9413163de1"
+					"hash": "policy:54deeb74e2d805ca7c8229969811d8d0942e47b194fc95360f0645ddeb3fa032"
 				},
 				"state": {
 					"grants": [],
@@ -8253,7 +8337,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -8262,6 +8349,7 @@
 						"territory": "XT"
 					},
 					"duties": {},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [],
 					"operations": [
@@ -8410,7 +8498,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:913dc193a5759af99d4fd7773a9fc8644471841798512776dbd8ce9413163de1"
+					"hash": "policy:54deeb74e2d805ca7c8229969811d8d0942e47b194fc95360f0645ddeb3fa032"
 				},
 				"state": {
 					"grants": [],
@@ -8556,7 +8644,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -8565,6 +8656,7 @@
 						"territory": "FR"
 					},
 					"duties": {},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
 						{
@@ -8678,7 +8770,7 @@
 					"rights": [],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:96e34ea7f1e2df9370f72112f995401c45ac342cfcb0724929cfd8e5f9083852"
+					"hash": "policy:8ab7da55b09291d591c3f0e1d496b9739c2ed2c184cf19a0127815c555bfa579"
 				},
 				"state": {
 					"grants": [],
@@ -8838,7 +8930,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -8849,6 +8944,7 @@
 					"duties": {
 						"noticeAtCollection": true
 					},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
 						{
@@ -8962,7 +9058,7 @@
 					"rights": [],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:96e34ea7f1e2df9370f72112f995401c45ac342cfcb0724929cfd8e5f9083852"
+					"hash": "policy:8ab7da55b09291d591c3f0e1d496b9739c2ed2c184cf19a0127815c555bfa579"
 				},
 				"state": {
 					"grants": [],
@@ -9095,7 +9191,10 @@
 							]
 						}
 					],
-					"container": "responsive",
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
 					"coverage": {
 						"entry": {
 							"from": "2026-01-01T00:00:00Z"
@@ -9104,6 +9203,7 @@
 						"territory": "FR"
 					},
 					"duties": {},
+					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
 					"notices": [
 						{
@@ -9217,7 +9317,7 @@
 					"rights": [],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:96e34ea7f1e2df9370f72112f995401c45ac342cfcb0724929cfd8e5f9083852"
+					"hash": "policy:8ab7da55b09291d591c3f0e1d496b9739c2ed2c184cf19a0127815c555bfa579"
 				},
 				"state": {
 					"grants": [],

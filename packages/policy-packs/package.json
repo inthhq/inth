@@ -93,6 +93,11 @@
 			"import": "./dist/wording.js",
 			"default": "./dist/wording.js"
 		},
+		"./templates": {
+			"types": "./dist-types/templates.d.ts",
+			"import": "./dist/templates.js",
+			"default": "./dist/templates.js"
+		},
 		"./release": {
 			"types": "./dist-types/release.d.ts",
 			"import": "./dist/release.js",
@@ -122,6 +127,7 @@
 		"lint": "vp lint -c ../../oxlint.sdk.config.ts ./src",
 		"test": "vp test run --passWithNoTests",
 		"test:watch": "vp test",
+		"translations:write": "vpx scripts/generate-stock-translations.ts",
 		"vectors:write": "VECTORS_WRITE=1 vp test run src/__tests__/vectors.test.ts"
 	},
 	"dependencies": {

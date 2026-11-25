@@ -6,7 +6,12 @@ import type {
 	Activity,
 	Actor,
 	AgeInput,
+	BannerEdge,
+	CardPosition,
+	Container,
 	DataCategory,
+	DrawerSide,
+	EdgeStyle,
 	Id,
 	OperationKey,
 	Purpose,
@@ -53,6 +58,31 @@ export const DATA_CATEGORIES: readonly DataCategory[] = [
 ];
 
 export const SIGNAL_GPC = 'gpc';
+
+/** Container values, as the SDK's layout resolver takes them. */
+export const CARD_POSITIONS: readonly CardPosition[] = [
+	'start',
+	'end',
+	'center',
+];
+export const BANNER_EDGES: readonly BannerEdge[] = ['top', 'bottom'];
+export const DRAWER_SIDES: readonly DrawerSide[] = [
+	'top',
+	'bottom',
+	'start',
+	'end',
+];
+export const EDGE_STYLES: readonly EdgeStyle[] = ['inset', 'flush'];
+
+/**
+ * The container when no presentation entry matches the place: a Card in the
+ * bottom `start` corner, the stock UI's own default.
+ */
+export const DEFAULT_CONTAINER: Container = Object.freeze({
+	position: 'start',
+	type: 'card',
+});
+export const DEFAULT_EDGE_STYLE: EdgeStyle = 'inset';
 
 /** The settings-link notice's id, outside the qualified row id namespace (§10.4). */
 export const SETTINGS_LINK_NOTICE = '@settings-link';

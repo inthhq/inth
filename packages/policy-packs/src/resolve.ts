@@ -37,7 +37,7 @@ import type {
 	Container,
 	CoverageStatus,
 	Duties,
-	Presentation,
+	EdgeStyle,
 	ExplainFact,
 	Explanation,
 	Facts,
@@ -58,7 +58,13 @@ import type {
 	Territory,
 	Tighten,
 } from './types';
-import { ACTIVITIES, PURPOSES, syntheticKey } from './vocabulary';
+import {
+	ACTIVITIES,
+	DEFAULT_CONTAINER,
+	DEFAULT_EDGE_STYLE,
+	PURPOSES,
+	syntheticKey,
+} from './vocabulary';
 import {
 	noticeVersion,
 	SETTINGS_LINK_NOTICE,
@@ -965,10 +971,10 @@ const resolveNotices = function resolveNotices(
 const resolveContainer = function resolveContainer(
 	artifact: Artifact,
 	place: Territory | null
-): { container: Presentation; conflict: string[] | null } {
+): { container: Container; edgeStyle: EdgeStyle; conflict: string[] | null } {
 	const candidates: {
 		territories: readonly Territory[];
-		value: Container;
+		value: { container: Container; edgeStyle: EdgeStyle };
 		id: string;
 	}[] = [];
 	(artifact.config.presentation ?? []).forEach((entry, index) => {
@@ -981,14 +987,18 @@ const resolveContainer = function resolveContainer(
 			candidates.push({
 				id: `presentation/${index}`,
 				territories,
-				value: entry.container,
+				value: {
+					container: entry.container,
+					edgeStyle: entry.edgeStyle ?? DEFAULT_EDGE_STYLE,
+				},
 			});
 		}
 	});
 	const picked = mostSpecific(artifact, candidates);
 	return {
 		conflict: picked.conflict,
-		container: picked.value ?? 'responsive',
+		container: picked.value?.container ?? DEFAULT_CONTAINER,
+		edgeStyle: picked.value?.edgeStyle ?? DEFAULT_EDGE_STYLE,
 	};
 };
 
@@ -1220,6 +1230,7 @@ export const resolveDetailed = function resolveDetailed(
 		container: container.container,
 		coverage: lookup.coverage,
 		duties: merged.duties,
+		edgeStyle: container.edgeStyle,
 		engine: artifact.engine,
 		notices,
 		operations: withRequires,
