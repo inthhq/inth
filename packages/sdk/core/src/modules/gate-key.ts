@@ -8,7 +8,8 @@
  * - a `service` or `operation` outside the §10.1 id pattern → never open;
  * - `purpose` (or a legacy single-category string) → `site-${purpose}` once
  *   the policy declares it, else the synthetic `purpose:${purpose}`;
- * - a legacy category tree → `has()` over the purpose gates.
+ * - a legacy category tree → `has()` over the purpose gates, except that a
+ *   `necessary` leaf reads the `necessary` purpose's key above.
  *
  * A catalogue loader rule (`load: { anyOf }` / `{ allOf }`) replaces the key
  * with a set of operations. No declaration bypasses its gate.
@@ -142,12 +143,16 @@ const isOpen = (snapshot: KeySource, key: string): boolean =>
 /**
  * Whether a declaration may run in a contract-2 snapshot, with the gate it
  * read. A category tree reads `treeHas`, which callers pass so this module
- * stays free of `has()`'s contract-1 path.
+ * stays free of `has()`'s contract-1 path, with the key each purpose leaf
+ * reads.
  */
 export const declarationGate = function declarationGate(
 	declaration: GateDeclaration,
 	snapshot: KeySource,
-	treeHas: (condition: HasCondition<AllConsentNames>) => boolean
+	treeHas: (
+		condition: HasCondition<AllConsentNames>,
+		leafKey: (purpose: AllConsentNames) => string
+	) => boolean
 ): DeclarationGate {
 	const { load } = declaration;
 	if (load) {
@@ -165,12 +170,19 @@ export const declarationGate = function declarationGate(
 		return { gate, open: gate?.open === true, operation: key };
 	}
 	const tree = declaration.category;
+	const necessary = purposeKey('necessary', snapshot);
+	// A `necessary` leaf reads what a `necessary` purpose reads, not the
+	// exempt synthetic gate `has('necessary')` reads (D12).
+	const leafKey = (purpose: AllConsentNames): string =>
+		purpose === 'necessary' && necessary !== null
+			? necessary
+			: `purpose:${purpose}`;
 	const open =
 		tree !== undefined &&
 		declaration.service === undefined &&
 		declaration.vendor === undefined &&
 		declaration.purpose === undefined &&
 		typeof tree === 'object' &&
-		treeHas(tree);
+		treeHas(tree, leafKey);
 	return { gate: null, open, operation: null };
 };

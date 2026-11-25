@@ -110,7 +110,10 @@ const legacyLeaf = function legacyLeaf(
 	condition: LegacyCondition
 ): boolean {
 	if (typeof condition === 'string') {
-		return isPurpose(condition) && open(source, syntheticKey(condition));
+		return (
+			isPurpose(condition) &&
+			open(source, (source.leafKey ?? syntheticKey)(condition))
+		);
 	}
 	if ('and' in condition) {
 		const parts = [condition.and].flat();

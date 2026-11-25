@@ -42,6 +42,8 @@ export interface GateSource {
 	/** Code-held services and their resolved purpose (unattested `necessary` is `functionality`). */
 	readonly codeServices?: Readonly<Record<string, AllConsentNames>>;
 	readonly warn?: (message: string) => void;
+	/** The gate a purpose leaf of a category tree reads; `purpose:${purpose}` by default. */
+	readonly leafKey?: (purpose: AllConsentNames) => string;
 }
 
 /**

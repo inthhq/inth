@@ -31,8 +31,8 @@ export const registerContractTwoHas = function registerContractTwoHas(
 ): void {
 	registerContractTwoGates({
 		declaration: (declaration, snapshot) =>
-			declarationGate(declaration, snapshot, (condition) =>
-				gateHas(snapshotSource(snapshot), condition)
+			declarationGate(declaration, snapshot, (condition, leafKey) =>
+				gateHas({ ...snapshotSource(snapshot), leafKey }, condition)
 			),
 		frameOpen,
 		guardFrames: guardKernelFrames,
