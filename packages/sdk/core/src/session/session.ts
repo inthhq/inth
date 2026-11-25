@@ -3427,6 +3427,8 @@ interface BuildContext {
 	surface?: Control['layer'];
 	/** Views the expansion was chosen in, checked before it is built (§3.4 rule 3). */
 	views?: readonly ViewCheck[];
+	/** When the expansion stops being accepted, on the session clock: a step 2's window (§10.7). */
+	expiresAt?: number;
 	gpc: boolean;
 }
 
@@ -3929,10 +3931,19 @@ const submit = async function submit(
 		expanding &&
 		(contextExpired(core) ||
 			(core.transport !== null && openActs(core).length > 0));
+	const expired = () =>
+		ctx.expiresAt !== undefined && core.clock.nowMs() > ctx.expiresAt;
+	const refused = (): PressFailure | null => {
+		if (stale()) {
+			return 'stale-view';
+		}
+		return expired() ? 'step-expired' : null;
+	};
 	if (!waits) {
-		if (expanding && stale()) {
+		const refusal = expanding ? refused() : null;
+		if (refusal !== null) {
 			await enqueue(core, notExpanding(), ctx);
-			return { ok: false, reason: 'stale-view' };
+			return { ok: false, reason: refusal };
 		}
 		return { acts: await enqueue(core, drafts, ctx), ok: true };
 	}
@@ -3959,6 +3970,9 @@ const submit = async function submit(
 	if (contextExpired(core)) {
 		// The token ran out while the flush ran, and the flush brought no new one.
 		return { ok: false, reason: 'context-expired' };
+	}
+	if (expired()) {
+		return { ok: false, reason: 'step-expired' };
 	}
 	return {
 		acts: [
@@ -5761,6 +5775,7 @@ const confirmLift = async function confirmLift(
 		actor,
 		env,
 		expectedRevision,
+		expiresAt: memory.at + TWO_STEP_WINDOW_MS,
 		pressed: control,
 		requestId,
 		scope,
