@@ -14,7 +14,8 @@ import type {
 /**
  * Remove configured browser data for denied optional consent categories.
  * Waits for policy resolution, then clears once on attachment and whenever
- * a granted category becomes denied. Draft edits do not trigger cleanup.
+ * a granted category becomes denied, and whenever an operation's gate in
+ * `config.operations` closes. Draft edits do not trigger cleanup.
  * Browser storage failures are ignored so consent changes can still complete.
  *
  * @param tools - Consent evaluation and Inth's storage keys.
@@ -40,12 +41,26 @@ export const createClearOnRevocationWith = (
 	]);
 	const protectedSessionKeys = new Set(tools.ownedSessionStorageKeys);
 	const previous = new Map<OptionalConsentCategory, boolean>();
+	const previousOperations = new Map<string, boolean>();
 	const reconcile = (): void => {
 		const snapshot = kernel.getSnapshot();
 		// Provisional opt-in fallback can deny a valid hydrated choice while
 		// the actual policy is still loading. Deletion cannot be undone.
 		if (snapshot.policyPending) {
 			return;
+		}
+		for (const [key, targets] of Object.entries(config.operations ?? {})) {
+			const open = snapshot.gates.get(key)?.open === true;
+			const wasOpen = previousOperations.get(key) === true;
+			previousOperations.set(key, open);
+			if (wasOpen && !open) {
+				clearTargets(
+					targets,
+					protectedKeys,
+					protectedSessionKeys,
+					tools.cookieDomainsOf
+				);
+			}
 		}
 		const { effectivePermissions } = gateState(snapshot);
 		for (const category of tools.optionalConsentCategories) {

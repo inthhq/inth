@@ -1,7 +1,8 @@
 import type { Vendor } from '@inth/sdk-schema/types';
 
 import type { AllConsentNames } from '../../consent/consent-types';
-import type { ConsentState } from '../../types';
+import type { LoaderRule } from '../../modules/gate-key';
+import type { ConsentState, SnapshotGate } from '../../types';
 import type { HasCondition } from '../has';
 
 /**
@@ -81,6 +82,12 @@ export interface ScriptCallbackInfo {
 	 * is granted.
 	 */
 	vendor?: { id: string; granted: boolean };
+
+	/** Contract 2: the operation key the script gates on, `null` for a loader rule. */
+	operation?: string | null;
+
+	/** Contract 2: that operation's gate, with its reasons. */
+	gate?: SnapshotGate | null;
 
 	/**
 	 * The script element (for load/error callbacks)
@@ -166,7 +173,36 @@ export interface Script {
 	/** Inline JavaScript code to execute */
 	textContent?: string;
 
-	/** Consent category or condition required to load this script */
+	/**
+	 * Contract 2: the service whose base operation (or `operation`) gates
+	 * this script. Takes precedence over `purpose`, `category` and `vendor`.
+	 */
+	service?: string;
+
+	/** Contract 2: a sub-operation of `service`, gated as `service/operation`. */
+	operation?: string;
+
+	/**
+	 * Contract 2, without a service: the purpose whose generic operation
+	 * (`site-${purpose}` once the project declares it, else the purpose
+	 * gate) gates this script.
+	 */
+	purpose?: AllConsentNames;
+
+	/**
+	 * Contract 2: a catalogue loader rule. The script loads when any
+	 * (`anyOf`) or every (`allOf`) listed operation is open. Only
+	 * `@inth/integrations` helpers set `anyOf`; on any other script it
+	 * reads as `allOf`.
+	 * @internal
+	 */
+	load?: LoaderRule;
+
+	/**
+	 * Consent category or condition required to load this script. Under
+	 * contract 2 a `service` or `purpose` takes precedence, and a single
+	 * category reads as the purpose.
+	 */
 	category: HasCondition<AllConsentNames>;
 
 	/**
@@ -211,6 +247,8 @@ export interface Script {
 	 * itself respects user consent preferences through its own consent management.
 	 *
 	 * @default false
+	 * @deprecated Ignored under contract 2, where nothing bypasses its gate:
+	 * a script with no `service` or `purpose` gates on `purpose: 'necessary'`.
 	 *
 	 * @example
 	 * ```ts
@@ -373,6 +411,8 @@ export interface Script {
 	 * off. Inert in IAB mode, where `vendorId` and the TC string decide.
 	 * The kernel checks a denial only for a declared vendor; a slug no
 	 * declaration names leaves the script gated on `category` alone.
+	 *
+	 * @deprecated Under contract 2 the slug is the `service`.
 	 *
 	 * @example
 	 * ```ts

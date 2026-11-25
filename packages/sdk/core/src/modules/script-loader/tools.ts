@@ -10,6 +10,7 @@
  * @internal
  */
 import { extractConsentNamesFromCondition } from '../../libs/has';
+import { warnInDevelopment } from '../../libs/is-production';
 import { dispatchScriptDebugEvent } from '../../libs/script-loader/debug';
 import {
 	declareOwnedVendors,
@@ -18,6 +19,8 @@ import {
 	vendorAxisActive,
 	withoutOwnedVendors,
 } from '../../libs/vendors';
+import { hasIn } from '../../session/has';
+import { declarationGate } from '../gate-key';
 import {
 	deniedVendorIds,
 	evaluateConsent,
@@ -26,14 +29,26 @@ import {
 } from '../has';
 import type { ScriptLoaderTools } from './types';
 
+const deprecations = new Set<string>();
+
 /** @internal */
 export const scriptLoaderTools: ScriptLoaderTools = {
 	categoriesOf: extractConsentNamesFromCondition,
 	debug: dispatchScriptDebugEvent,
 	declareOwners: declareOwnedVendors,
 	deniedVendors: deniedVendorIds,
+	deprecated(message) {
+		if (!deprecations.has(message)) {
+			deprecations.add(message);
+			warnInDevelopment(message);
+		}
+	},
 	evaluate: evaluateConsent,
 	forgetOwners: forgetOwnedVendors,
+	gate: (declaration, snapshot) =>
+		declarationGate(declaration, snapshot, (condition) =>
+			hasIn(snapshot, condition)
+		),
 	gateState: getEffectiveGateState,
 	has,
 	isVendorId: isValidVendorId,

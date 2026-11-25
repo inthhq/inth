@@ -22,6 +22,13 @@ import type { Script } from '../libs/script-loader/types';
 import type { ConsentSnapshot } from '../types';
 
 export { evaluateCategoryGate } from '../modules/category-gate';
+export {
+	OPERATION_ATTRIBUTE,
+	PURPOSE_ATTRIBUTE,
+	readTagAttributes,
+	SERVICE_ATTRIBUTE,
+	tagVerdict,
+} from '../modules/tag-gate';
 
 type Condition = HasCondition<string>;
 
@@ -104,18 +111,23 @@ export const LOADER_FIELDS = [
 	'iabSpecialFeatures',
 	// The script registry may move it to another URL first, or hold it.
 	'integration',
+	// Contract-2 gates need the engine's policy.
+	'load',
 	'observeConsentBeforeLoad',
 	'onBeforeLoad',
 	'onConsentChange',
 	'onDispose',
 	'onError',
 	'onLoad',
+	'operation',
 	// The loader keeps such an element after a revoke without a page mark,
 	// so only it can tell whether the element is already there.
 	'persistAfterConsentRevoked',
 	// Its element stays on dispose while its registry entry goes.
 	'persistAfterDispose',
+	'purpose',
 	'serverStart',
+	'service',
 	'textContent',
 	'validate',
 	'vendor',

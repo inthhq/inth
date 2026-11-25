@@ -5,7 +5,8 @@
  * current snapshot and the matcher and consent evaluator, and returns whether to block
  * the request.
  * Walks the rules in order and returns on the first match whose
- * consent condition is denied.
+ * consent condition is denied. Under contract 2 the rule's gate decides
+ * (impl/sdk.md §3.9).
  */
 import type { ConsentSnapshot } from '../../types';
 import type {
@@ -23,13 +24,14 @@ export const evaluateBlock = function evaluateBlock(
 	method: string,
 	rules: NetworkBlockerRule[],
 	snapshot: ConsentSnapshot,
-	tools: Pick<NetworkBlockerTools, 'evaluate' | 'ruleMatches'>
+	tools: Pick<NetworkBlockerTools, 'evaluate' | 'gate' | 'ruleMatches'>
 ): BlockDecision {
+	const allowed = (rule: NetworkBlockerRule) =>
+		snapshot.contract === 2
+			? tools.gate(rule, snapshot).open
+			: tools.evaluate(rule, snapshot);
 	for (const rule of rules) {
-		if (
-			tools.ruleMatches(rule, url, method) &&
-			!tools.evaluate(rule, snapshot)
-		) {
+		if (tools.ruleMatches(rule, url, method) && !allowed(rule)) {
 			return { rule, shouldBlock: true };
 		}
 	}

@@ -26,6 +26,7 @@ import {
 	buildReconcilePass,
 	determineCategory,
 	determineVendor,
+	IFRAME_GATE_ATTRIBUTES,
 	reconcileAllIframes,
 	reconcileIframeSafely,
 } from './reconcile';
@@ -220,7 +221,7 @@ export const createIframeBlocker = function createIframeBlocker(
 	const processAll = function processAll(): void {
 		registerIframes(
 			document.querySelectorAll<HTMLIFrameElement>(
-				'iframe[data-category], iframe[data-vendor]'
+				IFRAME_GATE_ATTRIBUTES.map((name) => `iframe[${name}]`).join(', ')
 			)
 		);
 		reconcileAllIframes(kernel.getSnapshot());
@@ -236,7 +237,7 @@ export const createIframeBlocker = function createIframeBlocker(
 		const root = document.documentElement ?? document.body;
 		if (root) {
 			observer.observe(root, {
-				attributeFilter: ['data-category', 'data-vendor'],
+				attributeFilter: [...IFRAME_GATE_ATTRIBUTES],
 				attributes: true,
 				childList: true,
 				subtree: true,
@@ -251,6 +252,7 @@ export const createIframeBlocker = function createIframeBlocker(
 	let lastVendorChoice: unknown = null;
 	let lastVendors: unknown = null;
 	let lastModel: unknown = null;
+	let lastGates: unknown = null;
 	const unsubscribe = kernel.subscribe((snapshot) => {
 		if (disableAuto) {
 			return;
@@ -261,7 +263,8 @@ export const createIframeBlocker = function createIframeBlocker(
 			snapshot.policyRule.scopeMode === lastScopeMode &&
 			snapshot.vendorChoice === lastVendorChoice &&
 			snapshot.vendors === lastVendors &&
-			snapshot.model === lastModel
+			snapshot.model === lastModel &&
+			snapshot.gates === lastGates
 		) {
 			return;
 		}
@@ -271,6 +274,7 @@ export const createIframeBlocker = function createIframeBlocker(
 		lastVendorChoice = snapshot.vendorChoice;
 		lastVendors = snapshot.vendors;
 		lastModel = snapshot.model;
+		lastGates = snapshot.gates;
 		processAll();
 	});
 

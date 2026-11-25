@@ -29,7 +29,12 @@ export const getEffectiveGateState = function getEffectiveGateState(
 	snapshot: ConsentSnapshot,
 	now = Date.now()
 ): Pick<ConsentSnapshot, 'effectivePermissions' | 'restrictions'> {
-	if (snapshot.nextDeadline === null || now < snapshot.nextDeadline) {
+	// Contract-2 gates carry their own deadlines; the kernel recomputes at them.
+	if (
+		snapshot.contract === 2 ||
+		snapshot.nextDeadline === null ||
+		now < snapshot.nextDeadline
+	) {
 		return snapshot;
 	}
 	const evaluation = evaluateConsentRecord({

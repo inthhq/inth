@@ -9,10 +9,25 @@ import type { HasCondition } from '../has';
  */
 export interface NetworkBlockerRule {
 	/**
+	 * Contract 2: the service whose base operation (or `operation`) gates
+	 * matching requests. Takes precedence over `purpose`, `category` and
+	 * `vendor`.
+	 */
+	service?: string;
+	/** Contract 2: a sub-operation of `service`, gated as `service/operation`. */
+	operation?: string;
+	/**
+	 * Contract 2, without a service: the purpose whose generic operation
+	 * (`site-${purpose}` once declared, else the purpose gate) gates
+	 * matching requests.
+	 */
+	purpose?: AllConsentNames;
+	/**
 	 * Vendor slug for vendor-level consent outside IAB. Requests match the
 	 * rule as usual, then are blocked while the subject has this vendor
 	 * turned off. Inert in IAB mode. A slug no declaration names is not
 	 * checked, so the rule follows its category alone.
+	 * @deprecated Under contract 2 the slug is the `service`.
 	 */
 	vendor?: string;
 	/** IAB TCF vendor id. Only evaluated in IAB mode. */

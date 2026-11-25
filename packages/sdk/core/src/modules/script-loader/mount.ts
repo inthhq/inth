@@ -38,6 +38,8 @@ export interface MountDeps {
 	tools: Pick<
 		ScriptLoaderTools,
 		| 'deniedVendors'
+		| 'deprecated'
+		| 'gate'
 		| 'gateState'
 		| 'getConsentReader'
 		| 'getLoadErrorReporter'

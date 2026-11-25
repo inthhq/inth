@@ -9,9 +9,11 @@
  */
 
 import type { ConsentSnapshot } from '../../types';
+import type { DeclarationGate, GateDeclaration } from '../gate-key';
 import type {
 	NormalizedScript,
 	ReconcilePass,
+	Script,
 	ScriptLoaderTools,
 } from './types';
 
@@ -48,6 +50,43 @@ const vendorAllowed = function vendorAllowed(
 };
 
 /**
+ * What a script gates on under contract 2. Only `@inth/integrations`
+ * helpers may load on `anyOf`; any other script needs every operation.
+ */
+export const scriptDeclaration = function scriptDeclaration(
+	script: Script,
+	tools: Pick<ScriptLoaderTools, 'deprecated'>
+): GateDeclaration {
+	const load =
+		script.load && 'anyOf' in script.load && script.integration === undefined
+			? { allOf: script.load.anyOf }
+			: script.load;
+	if (script.alwaysLoad) {
+		tools.deprecated(
+			`[inth] Script "${script.id}" sets alwaysLoad, which contract 2 ignores: it gates on ${script.service || script.purpose ? 'its service or purpose' : "purpose 'necessary'"}. Name the operation that may run before a choice instead.`
+		);
+	}
+	return {
+		alwaysLoad: script.alwaysLoad,
+		category: script.category,
+		load,
+		operation: script.operation,
+		purpose: script.purpose,
+		service: script.service,
+		vendor: script.vendor,
+	};
+};
+
+/** Contract 2: the script's gate. Nothing bypasses it (impl/sdk.md §3.9). */
+export const scriptGate = function scriptGate(
+	script: Script,
+	snapshot: ConsentSnapshot,
+	tools: Pick<ScriptLoaderTools, 'deprecated' | 'gate'>
+): DeclarationGate {
+	return tools.gate(scriptDeclaration(script, tools), snapshot);
+};
+
+/**
  * Evaluate the script's consent condition without applying `alwaysLoad`.
  * Always-loaded scripts still need the real result for their lifecycle
  * callbacks so consent-aware SDKs can switch tracking on and off.
@@ -57,6 +96,10 @@ export const hasScriptConsent = function hasScriptConsent(
 	pass: ReconcilePass
 ): boolean {
 	const { script } = entry;
+
+	if (pass.snapshot.contract === 2) {
+		return scriptGate(script, pass.snapshot, pass.tools).open;
+	}
 
 	if (entry.hasIabMeta) {
 		return pass.tools.evaluate(script, pass.snapshot);
@@ -84,6 +127,7 @@ export const hasScriptConsent = function hasScriptConsent(
  * current pass. Pure.
  *
  * Decision order:
+ * 0. Under contract 2 the script's gate decides alone (`scriptGate`).
  * 1. `alwaysLoad` short-circuits to `true` regardless of consent.
  * 2. In IAB mode, scripts with IAB metadata route through
  *    `hasIABConsent`. If IAB metadata is declared but no IAB slice
@@ -99,7 +143,7 @@ export const isEligible = function isEligible(
 	pass: ReconcilePass
 ): boolean {
 	const { script } = entry;
-	if (script.alwaysLoad) {
+	if (script.alwaysLoad && pass.snapshot.contract !== 2) {
 		return true;
 	}
 

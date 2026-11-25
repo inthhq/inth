@@ -11,6 +11,7 @@
  * its own.
  */
 import type { ConsentSnapshot } from '../../types';
+import { scriptGate } from './eligibility';
 import type {
 	Script,
 	ScriptCallbackInfo,
@@ -26,6 +27,8 @@ export const buildCallbackInfo = function buildCallbackInfo(
 	tools: Pick<
 		ScriptLoaderTools,
 		| 'deniedVendors'
+		| 'deprecated'
+		| 'gate'
 		| 'gateState'
 		| 'getConsentReader'
 		| 'getLoadErrorReporter'
@@ -74,7 +77,11 @@ export const buildCallbackInfo = function buildCallbackInfo(
 			info.source.crossorigin = crossorigin;
 		}
 	}
-	if (script.vendor && tools.vendorAxisActive(snapshot)) {
+	if (snapshot.contract === 2) {
+		const { gate, operation } = scriptGate(script, snapshot, tools);
+		info.gate = gate;
+		info.operation = operation;
+	} else if (script.vendor && tools.vendorAxisActive(snapshot)) {
 		info.vendor = {
 			granted: !tools.deniedVendors(snapshot)?.has(script.vendor),
 			id: script.vendor,

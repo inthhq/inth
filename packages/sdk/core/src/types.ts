@@ -133,7 +133,12 @@ export interface SnapshotGate {
 export interface SnapshotPolicy {
 	/** The engine semantics the policy was resolved with (`e<n>`). */
 	readonly engine: string;
-	readonly operations: readonly { readonly key: string }[];
+	readonly operations: readonly {
+		readonly key: string;
+		readonly service: string | null;
+		/** The purposes it serves: its resolved purpose, then any `alsoServes`. */
+		readonly purposes: readonly string[];
+	}[];
 }
 
 export type { SessionView };

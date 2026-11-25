@@ -31,6 +31,7 @@ import type {
 	ConsentState,
 	KernelIABState,
 } from '../../types';
+import type { DeclarationGate, GateDeclaration } from '../gate-key';
 import type {
 	deniedVendorIds,
 	evaluateConsent,
@@ -76,6 +77,13 @@ export interface ScriptLoaderTools {
 	/** Project declarations after this loader leaves, without mutations. */
 	withoutOwners: typeof withoutOwnedVendors;
 	gateState: typeof getEffectiveGateState;
+	/** Logs a deprecation once, in development builds. */
+	deprecated: (message: string) => void;
+	/** Contract 2: the gate a declaration waits for (`../gate-key`). */
+	gate: (
+		declaration: GateDeclaration,
+		snapshot: ConsentSnapshot
+	) => DeclarationGate;
 	has: typeof has;
 	isVendorId: typeof isValidVendorId;
 }
@@ -195,7 +203,7 @@ export interface NormalizedScript {
  */
 export interface ReconcilePass {
 	snapshot: ConsentSnapshot;
-	tools: Pick<ScriptLoaderTools, 'evaluate' | 'has'>;
+	tools: Pick<ScriptLoaderTools, 'deprecated' | 'evaluate' | 'gate' | 'has'>;
 	consents: ConsentState;
 	isIabMode: boolean;
 	iab: KernelIABState | null;

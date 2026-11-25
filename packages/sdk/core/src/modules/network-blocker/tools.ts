@@ -12,6 +12,8 @@
  */
 import { extractConsentNamesFromCondition } from '../../libs/has';
 import { declareOwnedVendors, forgetOwnedVendors } from '../../libs/vendors';
+import { hasIn } from '../../session/has';
+import { declarationGate } from '../gate-key';
 import { evaluateConsent } from '../has';
 import {
 	blockedResponse,
@@ -31,6 +33,10 @@ export const networkBlockerTools: NetworkBlockerTools = {
 	evaluate: evaluateConsent,
 	failBlockedXhr,
 	forgetOwners: forgetOwnedVendors,
+	gate: (declaration, snapshot) =>
+		declarationGate(declaration, snapshot, (condition) =>
+			hasIn(snapshot, condition)
+		),
 	releaseHolds: releaseNetworkRequests,
 	ruleMatches,
 	stashXhr,

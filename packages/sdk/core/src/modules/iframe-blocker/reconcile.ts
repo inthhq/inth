@@ -19,6 +19,8 @@ import { allConsentNames } from '../../consent/consent-types';
 import { vendorAxisActive } from '../../libs/vendors';
 import type { ConsentSnapshot, ConsentState } from '../../types';
 import { getEffectiveGateState, has } from '../has';
+import { readTagAttributes, tagVerdict } from '../tag-gate';
+import type { TagVerdict } from '../tag-gate';
 import { deniedVendorIds } from '../vendor-denial';
 
 /**
@@ -43,7 +45,24 @@ export interface ReconcilePass {
 	declared: ReadonlySet<string>;
 	/** Vendor denials are inert in IAB mode. */
 	isIabMode: boolean;
+	/** Contract 2: the snapshot whose gates decide (impl/sdk.md §3.9). */
+	contractTwo: ConsentSnapshot | null;
 }
+
+/** The v2 attributes' older names on an iframe, read after them. */
+export const IFRAME_ALIASES = {
+	purpose: ['data-category'],
+	service: ['data-vendor'],
+} as const;
+
+/** Attributes the blocker reacts to, v2 names and aliases. */
+export const IFRAME_GATE_ATTRIBUTES = [
+	'data-category',
+	'data-inth-operation',
+	'data-inth-purpose',
+	'data-inth-service',
+	'data-vendor',
+] as const;
 
 /**
  * Build a `ReconcilePass` from the current snapshot. Pure.
@@ -54,6 +73,7 @@ export const buildReconcilePass = function buildReconcilePass(
 	const stored = snapshot.vendorChoice?.denied;
 	return {
 		consents: getEffectiveGateState(snapshot).effectivePermissions,
+		contractTwo: snapshot.contract === 2 ? snapshot : null,
 		declared: new Set(snapshot.vendors?.declared.map((vendor) => vendor.id)),
 		isIabMode: !vendorAxisActive(snapshot),
 		storedDenied: stored && stored.length > 0 ? new Set(stored) : null,
@@ -122,6 +142,77 @@ const restoreSource = function restoreSource(iframe: HTMLIFrameElement): void {
 	iframe.removeAttribute(PAUSED_ATTRIBUTE);
 };
 
+/** Restore a paused source when `allowed`, else pause the live one. */
+const applyGate = function applyGate(
+	iframe: HTMLIFrameElement,
+	allowed: boolean
+): void {
+	const dataSrc = iframe.getAttribute('data-src');
+
+	if (allowed) {
+		if (dataSrc && !iframe.getAttribute('src')) {
+			restoreSource(iframe);
+		}
+		return;
+	}
+
+	const src = iframe.getAttribute('src');
+	if (!src) {
+		return;
+	}
+	if (!dataSrc) {
+		iframe.setAttribute('data-src', src);
+	}
+	iframe.removeAttribute('src');
+	// Marked only when the blocker itself moved a source: an iframe with no
+	// `src`, whether bare or with an author's own lazy `data-src`, was never
+	// paused and is never restored.
+	iframe.setAttribute(PAUSED_ATTRIBUTE, '');
+};
+
+const warnedTags = new Set<string>();
+
+const reportVerdict = function reportVerdict(
+	iframe: HTMLIFrameElement,
+	verdict: TagVerdict
+): void {
+	if (verdict !== 'invalid' && verdict !== 'unknown-service') {
+		return;
+	}
+	iframe.setAttribute('data-inth-activated', verdict);
+	const named =
+		iframe.getAttribute('data-inth-service') ??
+		iframe.getAttribute('data-vendor') ??
+		iframe.getAttribute('data-inth-purpose') ??
+		iframe.getAttribute('data-category');
+	const message =
+		verdict === 'invalid'
+			? `[inth] iframe-blocker: "${named}" does not serve that purpose, or names no purpose. The iframe stays blocked.`
+			: `[inth] iframe-blocker: service "${named}" is not in the policy. Declare it to gate it; the iframe stays blocked.`;
+	if (!warnedTags.has(message)) {
+		warnedTags.add(message);
+		// oxlint-disable-next-line no-console -- config bug the site owner must fix
+		console.warn(message);
+	}
+};
+
+/** Contract 2: the iframe's tag gate decides (impl/sdk.md §3.9). */
+const reconcileContractTwo = function reconcileContractTwo(
+	iframe: HTMLIFrameElement,
+	snapshot: ConsentSnapshot
+): void {
+	const attributes = readTagAttributes(iframe, IFRAME_ALIASES);
+	if (attributes === null) {
+		if (iframe.getAttribute(PAUSED_ATTRIBUTE) !== null) {
+			restoreSource(iframe);
+		}
+		return;
+	}
+	const verdict = tagVerdict(attributes, snapshot);
+	reportVerdict(iframe, verdict);
+	applyGate(iframe, verdict === 'open');
+};
+
 /**
  * Apply the consent gate to a single iframe. Mutates the iframe's
  * `src` / `data-src` attributes. No-op for iframes without a
@@ -136,6 +227,10 @@ export const reconcileIframe = function reconcileIframe(
 	iframe: HTMLIFrameElement,
 	pass: ReconcilePass
 ): void {
+	if (pass.contractTwo) {
+		reconcileContractTwo(iframe, pass.contractTwo);
+		return;
+	}
 	const category = determineCategory(iframe);
 	const vendor = determineVendor(iframe);
 	// No gate left. An iframe the blocker paused earlier is restored: its
@@ -173,28 +268,7 @@ export const reconcileIframe = function reconcileIframe(
 		pass.isIabMode ||
 		denied === null ||
 		!denied.has(vendor);
-	const allowed = categoryAllowed && vendorAllowed;
-	const dataSrc = iframe.getAttribute('data-src');
-
-	if (allowed) {
-		if (dataSrc && !iframe.getAttribute('src')) {
-			restoreSource(iframe);
-		}
-		return;
-	}
-
-	const src = iframe.getAttribute('src');
-	if (!src) {
-		return;
-	}
-	if (!dataSrc) {
-		iframe.setAttribute('data-src', src);
-	}
-	iframe.removeAttribute('src');
-	// Marked only when the blocker itself moved a source: an iframe with no
-	// `src`, whether bare or with an author's own lazy `data-src`, was never
-	// paused and is never restored.
-	iframe.setAttribute(PAUSED_ATTRIBUTE, '');
+	applyGate(iframe, categoryAllowed && vendorAllowed);
 };
 
 /**
