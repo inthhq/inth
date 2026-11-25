@@ -1266,6 +1266,24 @@ export const applyCommand = function applyCommand(
 		: { ...transition, receiptBindings: receipt.bindings };
 };
 
+/**
+ * Whether a restriction covering an expanding act is newer than the
+ * revision the act expects (§3): the revision check every expanding write
+ * path runs, which a client also runs before it builds an act from an
+ * older view.
+ */
+export const overtakenSince = function overtakenSince(
+	state: SessionState,
+	act: Act,
+	policy: ResolvedPolicy
+): boolean {
+	const expected = expectedSeq(state, act);
+	return (
+		expected === null ||
+		coveringRestrictions(state, act, policy).some((r) => r.seq > expected)
+	);
+};
+
 export const reduceState = function reduceState(
 	acts: readonly Act[],
 	ctx: TransitionContext,

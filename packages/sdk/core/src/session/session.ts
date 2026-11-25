@@ -27,7 +27,11 @@ import type {
 	GateResult,
 } from '@inth/policy-packs/gate';
 import { compareInstants, earliestDeadline } from '@inth/policy-packs/period';
-import { applyCommand, classifyAction } from '@inth/policy-packs/state';
+import {
+	applyCommand,
+	classifyAction,
+	overtakenSince,
+} from '@inth/policy-packs/state';
 import type {
 	Act,
 	Action,
@@ -141,6 +145,7 @@ import {
 	IDENTITY_TOKEN_REF,
 	localRevision,
 	seedFromServer,
+	seedRevision,
 	serverDeliveries,
 } from './session-state.model';
 import {
@@ -202,11 +207,31 @@ export interface PressedAct {
 	effective: boolean | 'pending';
 }
 
+/**
+ * A two-step lift waiting for its second step (§3.4 rule 4, §10.7). Only
+ * `confirm(requestId)` takes that step, within 15 minutes of the first on
+ * the session clock, under the same authority.
+ */
+export interface PendingLiftRequest {
+	readonly requestId: string;
+	/** The right-link control that lifts it in the current envelope, if any. */
+	readonly control: string | null;
+	readonly right: string;
+	readonly scope: Scope;
+	/** When step 2 is no longer accepted: an instant on the session clock. */
+	readonly expiresAt: string;
+}
+
 export type PressResult =
 	| {
 			ok: true;
 			acts: readonly PressedAct[];
-			confirmationRequired?: { control: string; step: 2 };
+			confirmationRequired?: {
+				control: string;
+				step: 2;
+				requestId: string;
+				expiresAt: string;
+			};
 	  }
 	| { ok: false; reason: PressFailure };
 
@@ -222,12 +247,35 @@ export interface PressOptions {
 	/** The revision the view showed; a mismatch returns `stale-view`. */
 	viewRevision?: string;
 	/**
-	 * The envelope the person saw when they pressed. An expanding press
-	 * returns `stale-view` when a control it expands has since been
-	 * restricted (refused, objected, locked, or gone): a restriction made
-	 * after that view is not overridden by it (§3.4 rule 3).
+	 * What the person saw when they chose, from `session.capture()`. An
+	 * expanding press returns `stale-view` when a restriction covering what
+	 * it expands was recorded after that view, or the view's policy,
+	 * wording or authority is no longer the session's: a restriction made
+	 * after the view is never overridden by it (§3.4 rule 3).
 	 */
-	view?: Envelope;
+	view?: SessionCapture;
+}
+
+/**
+ * A view as the person saw it (§3.4 rule 3): its envelope, the revision an
+ * expansion made from it expects, and the policy, wording and authority it
+ * was shown under. Take one when the person makes a choice, and pass it
+ * with the press or save that commits it.
+ */
+export interface SessionCapture {
+	readonly envelope: Envelope;
+	/** The revision (or `pending:<requestId>`) an expansion from this view expects. */
+	readonly expected: string;
+	/** The requestId of the newest act the mirror held over the server's state, if any. */
+	readonly after: string | null;
+	readonly policy: string | undefined;
+	readonly templateSet: string | undefined;
+	readonly language: string | undefined;
+	readonly account: string | null;
+	/** The authority acts from this view carry (`kind:ref`), as the mirror reads it. */
+	readonly authority: string | null;
+	readonly subjectId: string;
+	readonly resets: number;
 }
 
 /** One wording slot as shown: formatted, with whether the pack locked it. */
@@ -245,6 +293,13 @@ export interface SaveOptions extends PressOptions {
 	 * leaves nothing behind.
 	 */
 	draft?: ReadonlyMap<string, boolean>;
+	/**
+	 * The view each switch was set in, by control id; a switch without one
+	 * is checked against `view`. Each switch turned on is checked against
+	 * its own view, and one a later restriction overtook makes the save
+	 * `stale-view` after its restrictive part is queued.
+	 */
+	views?: ReadonlyMap<string, SessionCapture>;
 }
 
 export interface AcknowledgeOptions extends PressOptions {
@@ -277,6 +332,8 @@ export interface ConsentSession {
 	 * not format.
 	 */
 	slotText: (slot: string) => SessionSlotText | null;
+	/** What the person sees now, to pass with the choice they make in it; `null` before a policy. */
+	capture: () => SessionCapture | null;
 	/** The mirror (server state plus unacknowledged acts). */
 	readonly state: SessionState;
 	readonly subjectId: string;
@@ -292,6 +349,19 @@ export interface ConsentSession {
 		options?: Pick<PressOptions, 'source' | 'actionAt'>
 	) => Promise<PressResult>;
 	acknowledge: (options?: AcknowledgeOptions) => Promise<PressResult>;
+	/** Two-step lifts of this scope waiting for `confirm`, inside their window. */
+	readonly pendingLifts: readonly PendingLiftRequest[];
+	/**
+	 * Step 2 of the lift `requestId` names. `step-expired` when that request
+	 * is no longer pending (expired, cancelled, completed or replaced by a
+	 * newer step 1); `stale-view` under another authority.
+	 */
+	confirm: (
+		requestId: string,
+		options?: Pick<PressOptions, 'source' | 'actionAt'>
+	) => Promise<PressResult>;
+	/** Drops the lift `requestId` names: a later confirm of it is refused, and the next lift starts at step 1. */
+	cancel: (requestId: string) => void;
 	markDelivered: (target: string) => void;
 	setAge: (age: AgeInput) => Promise<void>;
 	setLanguage: (tag: string) => Promise<void>;
@@ -544,6 +614,9 @@ interface Core {
 	awaiting: Set<Scope>;
 	mirror: SessionState;
 	localEffective: Map<string, boolean>;
+	/** The mirror's revision after each open act, by requestId, and the seed's. */
+	mirrorAt: Map<string, string>;
+	seedRevision: string;
 	gates: Map<OperationKey, SessionGateResult>;
 	gateInput: SessionGateInput | null;
 	envelopes: Map<string, Envelope>;
@@ -551,6 +624,8 @@ interface Core {
 	routes: Set<OperationKey>;
 	draft: Map<string, boolean>;
 	lifts: Map<string, LiftMemory>;
+	/** Step 1s this page cancelled: never resumed from the mirror or another tab. */
+	cancelledLifts: Set<string>;
 	/** Receipt per requestId and per eventId (decision entries). */
 	receipts: Map<string, string>;
 	/** Receipt per idempotency key, for every acknowledged act (§3.6 rule 4). */
@@ -965,6 +1040,7 @@ export const createConsentSession = function createConsentSession(
 		awaiting: new Set(),
 		bodies: new Map(),
 		bodiesKey: `${outboxKey}-envelope:`,
+		cancelledLifts: new Set(),
 		clearGen: 0,
 		clearHold: null,
 		clearRetry: null,
@@ -1003,6 +1079,7 @@ export const createConsentSession = function createConsentSession(
 		}),
 		minted: false,
 		mirror: EMPTY_STATE,
+		mirrorAt: new Map(),
 		options: sessionOptions,
 		// Without Web Locks no store lock exists: each tab writes only its own document (§3.7 rule 6).
 		outbox: createOutbox({
@@ -1042,6 +1119,7 @@ export const createConsentSession = function createConsentSession(
 		resulting: new Map(),
 		retained: new Map(),
 		routes: new Set(),
+		seedRevision: 'root',
 		sentBodies: new Set(),
 		server: null,
 		stateConfirmed: true,
@@ -1205,7 +1283,11 @@ const adoptRecord = function adoptRecord(
 	}
 	const now = core.clock.nowMs();
 	for (const [key, memory] of Object.entries(stored.lifts ?? {})) {
-		if (now - memory.at <= TWO_STEP_WINDOW_MS && !core.lifts.has(key)) {
+		if (
+			now - memory.at <= TWO_STEP_WINDOW_MS &&
+			!core.lifts.has(key) &&
+			!core.cancelledLifts.has(memory.requestId)
+		) {
 			core.lifts.set(key, { ...memory });
 		}
 	}
@@ -1226,6 +1308,9 @@ const adoptShared = function adoptShared(
 	}
 	for (const [key, memory] of Object.entries(stored.lifts ?? {})) {
 		const mine = core.lifts.get(key);
+		if (core.cancelledLifts.has(memory.requestId)) {
+			continue;
+		}
 		if (mine?.requestId === memory.requestId) {
 			mine.resultingRevision ??= memory.resultingRevision;
 		} else if (mine === undefined || memory.at >= mine.at) {
@@ -2608,6 +2693,8 @@ const recompute = function recompute(
 	}
 	const applied = new Set<string>();
 	core.localEffective.clear();
+	core.mirrorAt.clear();
+	core.seedRevision = seedRevision(seed);
 	for (const queued of overlay(core)) {
 		if (expansionExpired(core, queued)) {
 			continue;
@@ -2620,6 +2707,7 @@ const recompute = function recompute(
 		}
 		applied.add(queued.command.requestId);
 		core.localEffective.set(queued.command.idempotencyKey, effective);
+		core.mirrorAt.set(queued.command.requestId, `r${state.seq}`);
 	}
 	core.mirror = state;
 	computeGates(core, policy);
@@ -2758,6 +2846,10 @@ const scheduleDeadline = function scheduleDeadline(core: Core): void {
 		return;
 	}
 	const candidates = [...core.gates.values()].map((g) => g.nextChangeAt);
+	// A step 1 stops waiting for its step 2 when its window closes.
+	for (const memory of core.lifts.values()) {
+		candidates.push(liftExpiry(memory));
+	}
 	// A pending expansion stops counting when its captured token expires.
 	for (const act of openActs(core)) {
 		if (!isRestrictive(act) && !expansionExpired(core, act)) {
@@ -3302,7 +3394,15 @@ interface BuildContext {
 	notice?: { id: string; version: string };
 	/** The control pressed, when there was one: where the press was made shows what was visible (§4.6). */
 	pressed?: Control;
+	/** Views the expansion was chosen in, checked before it is built (§3.4 rule 3). */
+	views?: readonly ViewCheck[];
 	gpc: boolean;
+}
+
+/** A view an expansion was chosen in; without `drafts`, every expanding draft of the press. */
+interface ViewCheck {
+	capture: SessionCapture;
+	drafts?: readonly ActDraft[];
 }
 
 /**
@@ -3505,6 +3605,38 @@ const queueSignals = function queueSignals(core: Core): void {
 	}
 };
 
+/** A locked control whose label the wording lacks, so no surface may show it as the pack's (§4.2). */
+const lockedTextMissing = function lockedTextMissing(
+	core: Core,
+	control: Control
+): boolean {
+	if (!control.locked) {
+		return false;
+	}
+	const wording = core.view?.wording;
+	if (wording === undefined) {
+		return true;
+	}
+	return (
+		control.titles?.[wording.language] === undefined &&
+		control.titles?.[wording.default] === undefined &&
+		slotText(core, `control.${control.id}`) === null
+	);
+};
+
+/** Whether the surface a press was made on (its layer, or the link pressed) had every locked label. */
+const showsLockedText = function showsLockedText(
+	core: Core,
+	env: Envelope,
+	pressed?: Control
+): boolean {
+	const onSurface =
+		pressed?.kind === 'notice-at-collection-link'
+			? [pressed]
+			: env.controls.filter((c) => c.layer === (pressed?.layer ?? 'first'));
+	return !onSurface.some((c) => lockedTextMissing(core, c));
+};
+
 /**
  * A press shows the surface it was on was visible (§4.6): the notices that
  * surface shows are delivered. A notice placed as a persistent link is
@@ -3519,6 +3651,10 @@ const noteDelivered = function noteDelivered(
 	env: Envelope,
 	pressed?: Control
 ): void {
+	if (!showsLockedText(core, env, pressed)) {
+		// The surface lacked the pack's locked words, so what it showed was not the notice.
+		return;
+	}
 	const at = core.clock.now();
 	const linked = new Set(
 		(core.view?.policy.notices ?? [])
@@ -3587,6 +3723,175 @@ const stillViewed = (core: Core, viewed: PressedView): boolean =>
 	core.subjectId === viewed.subjectId &&
 	core.resets === viewed.resets;
 
+/** What the person sees now under this actor and scope. */
+const captureOf = function captureOf(
+	core: Core,
+	actor: ActorInfo,
+	scope: Scope,
+	env: Envelope | null = envelopeFor(core, scope)
+): SessionCapture | null {
+	if (env === null) {
+		return null;
+	}
+	return {
+		...viewAtPress(core),
+		after: [...core.mirrorAt.keys()].at(-1) ?? null,
+		authority: authorityFor(core, actor, scope),
+		envelope: env,
+		expected: expectedRevisionFor(core, 'grant'),
+	};
+};
+
+/**
+ * A view's revision as the current mirror numbers it: the mirror's
+ * revision after the newest act it held then, while it still holds it;
+ * else an open act's revision; else the seed's when the view's is the
+ * server's current revision, and `root`, before every seeded item,
+ * otherwise (the mirror never treats an older view as newer).
+ */
+const localExpected = function localExpected(
+	core: Core,
+	seen: SessionCapture
+): string {
+	const held = seen.after === null ? undefined : core.mirrorAt.get(seen.after);
+	if (held !== undefined) {
+		return held;
+	}
+	const { expected } = seen;
+	let revision = expected;
+	if (expected.startsWith('pending:')) {
+		const ref = expected.slice('pending:'.length);
+		const open = core.mirrorAt.get(ref);
+		if (open !== undefined) {
+			return open;
+		}
+		revision = core.resulting.get(ref) ?? 'root';
+	}
+	return revision === (core.server?.revision ?? 'root')
+		? core.seedRevision
+		: 'root';
+};
+
+/**
+ * §3.4 rule 3: whether an expansion chosen in `seen` no longer stands. It
+ * does not when the session's policy, wording, account or authority moved
+ * on since that view, or the mirror holds a restriction covering one of its
+ * targets recorded after it, whatever the switch shows now.
+ */
+const overtaken = function overtaken(
+	core: Core,
+	drafts: readonly ActDraft[],
+	seen: SessionCapture,
+	ctx: Omit<BuildContext, 'gpc'>
+): boolean {
+	const policy = core.view?.policy;
+	if (
+		policy === undefined ||
+		!stillViewed(core, seen) ||
+		seen.authority !== authorityFor(core, ctx.actor, ctx.scope)
+	) {
+		return true;
+	}
+	const expected = localExpected(core, seen);
+	return drafts.some((draft) => {
+		if (classifyAction(draft.action) !== 'expanding' || draft.step === 2) {
+			return false;
+		}
+		const command: V2WireCommand = {
+			action: draft.action,
+			actor: ctx.actor,
+			expectedRevision: expected,
+			idempotencyKey: 'view-check',
+			kind: commandKind(draft.action, draft.target, draft.control),
+			occurredAt: core.clock.now(),
+			requestId: 'view-check',
+			scope: ctx.scope,
+			target: draft.target,
+		};
+		addDraftFields(command, draft);
+		// Each target on its own: none of them chains onto another here.
+		return localActs(
+			command,
+			{ contextIssuedAt: null, observedSignals: [] },
+			expected
+		).some((act) =>
+			overtakenSince(
+				core.mirror,
+				{ ...act, expectedRevision: expected },
+				policy
+			)
+		);
+	});
+};
+
+/**
+ * Without account authority a restrictive choice applies and is submitted
+ * at device scope; an expanding one can't open a gate (§3.4 rule 7).
+ */
+const submitWithoutAccount = async function submitWithoutAccount(
+	core: Core,
+	drafts: readonly ActDraft[],
+	ctx: Omit<BuildContext, 'gpc'>
+): Promise<PressResult> {
+	const device = { ...ctx, scope: 'device' as const };
+	const restrictive = drafts.filter(
+		(d) => classifyAction(d.action) !== 'expanding'
+	);
+	const acts = await enqueue(core, restrictive, device);
+	if (restrictive.length === drafts.length) {
+		return { acts, ok: true };
+	}
+	return {
+		ok: false,
+		reason: ctx.actor.type === 'guardian' ? 'needs-guardian' : 'needs-person',
+	};
+};
+
+/** Whether any view the expansion was chosen in, the press's own included, no longer stands. */
+const staleCheck = function staleCheck(
+	core: Core,
+	expanding: readonly ActDraft[],
+	pressedIn: SessionCapture | null,
+	ctx: Omit<BuildContext, 'gpc'>
+): () => boolean {
+	const checks: ViewCheck[] = [
+		...(ctx.views ?? []),
+		...(pressedIn === null ? [] : [{ capture: pressedIn }]),
+	];
+	return () => {
+		// A signal observed now is queued before anything is built, and may cover the expansion.
+		queueSignals(core);
+		return checks.some((c) =>
+			overtaken(core, c.drafts ?? expanding, c.capture, ctx)
+		);
+	};
+};
+
+/**
+ * Waits for a fresh context and for this tab's earlier acts to be answered
+ * before an expansion is built; the failure when it may not be.
+ */
+const waitToExpand = async function waitToExpand(
+	core: Core,
+	viewed: PressedView
+): Promise<'stale-view' | 'context-expired' | null> {
+	if (contextExpired(core)) {
+		await refresh(core);
+		if (!stillViewed(core, viewed)) {
+			// Fresh context or wording never joins an act built under the old view (§3.10).
+			return 'stale-view';
+		}
+		if (contextExpired(core)) {
+			return 'context-expired';
+		}
+	}
+	if (core.transport !== null && openActs(core).length > 0) {
+		// A fresh token after our own restrictive acts keeps a re-grant from reading stale (api.md §4.5).
+		await flush(core).catch(() => undefined);
+	}
+	return null;
+};
+
 const submit = async function submit(
 	core: Core,
 	drafts: readonly ActDraft[],
@@ -3604,52 +3909,45 @@ const submit = async function submit(
 		return refuseForAge(core, drafts, ctx);
 	}
 	if (ctx.scope === 'known-person' && core.identityToken === null) {
-		// Without account authority a restrictive choice applies and is
-		// submitted at device scope; an expanding one can't open a gate (rule 7).
-		const device = { ...ctx, scope: 'device' as const };
-		if (!expanding) {
-			return { acts: await enqueue(core, drafts, device), ok: true };
-		}
-		await enqueue(core, notExpanding(), device);
-		return {
-			ok: false,
-			reason: ctx.actor.type === 'guardian' ? 'needs-guardian' : 'needs-person',
-		};
+		return submitWithoutAccount(core, drafts, ctx);
 	}
 	const viewed = viewAtPress(core);
 	const sameView = () => stillViewed(core, viewed);
+	const remaining = drafts.filter(
+		(d) => classifyAction(d.action) === 'expanding'
+	);
+	// The press is a view too: what it expands is checked again after every wait.
+	const pressedIn = captureOf(core, ctx.actor, ctx.scope, ctx.env);
+	const stale = staleCheck(core, remaining, pressedIn, ctx);
 	const waits =
 		expanding &&
 		(contextExpired(core) ||
 			(core.transport !== null && openActs(core).length > 0));
 	if (!waits) {
+		if (expanding && stale()) {
+			await enqueue(core, notExpanding(), ctx);
+			return { ok: false, reason: 'stale-view' };
+		}
 		return { acts: await enqueue(core, drafts, ctx), ok: true };
 	}
 	// The restrictive part goes now, under the view, context and account pressed (§3.4 rule 2); only the expansion waits.
 	const early = await enqueue(core, notExpanding(), ctx);
-	const remaining = drafts.filter(
-		(d) => classifyAction(d.action) === 'expanding'
-	);
-	if (contextExpired(core)) {
-		await refresh(core);
-		if (!sameView()) {
-			// Fresh context or wording never joins an act built under the old view (§3.10).
-			return { ok: false, reason: 'stale-view' };
-		}
-		if (contextExpired(core)) {
-			return { ok: false, reason: 'context-expired' };
-		}
-	}
-	if (core.transport !== null && openActs(core).length > 0) {
-		// A fresh token after our own restrictive acts keeps a re-grant from reading stale (api.md §4.5).
-		await flush(core).catch(() => undefined);
+	// The expansion keeps the revision it was chosen at, so the server sees what was recorded since (§3.4 rule 1).
+	const last = early.at(-1);
+	const expected =
+		last === undefined
+			? (ctx.expectedRevision ?? pressedIn?.expected)
+			: `pending:${last.requestId}`;
+	const failed = await waitToExpand(core, viewed);
+	if (failed !== null) {
+		return { ok: false, reason: failed };
 	}
 	if (ageHeld(core)) {
 		// setAge() while this press waited: nothing expanding is built under the old age's view.
 		return refuseForAge(core, remaining, ctx);
 	}
-	if (!sameView()) {
-		// A refresh, another language or another account while this press waited.
+	if (!sameView() || stale()) {
+		// A refresh, another language or account, or a restriction recorded while this press waited.
 		return { ok: false, reason: 'stale-view' };
 	}
 	if (contextExpired(core)) {
@@ -3657,7 +3955,13 @@ const submit = async function submit(
 		return { ok: false, reason: 'context-expired' };
 	}
 	return {
-		acts: [...early, ...(await enqueue(core, remaining, ctx))],
+		acts: [
+			...early,
+			...(await enqueue(core, remaining, {
+				...ctx,
+				expectedRevision: expected,
+			})),
+		],
 		ok: true,
 	};
 };
@@ -5100,75 +5404,6 @@ const findControl = function findControl(
 	return env.controls.find((c) => c.id === id);
 };
 
-/** `id` and every switch it nests under. */
-const withParents = function withParents(env: Envelope, id: string): string[] {
-	const ids = [id];
-	let parent = findControl(env, id)?.parent;
-	while (parent !== undefined && !ids.includes(parent)) {
-		ids.push(parent);
-		parent = findControl(env, parent)?.parent;
-	}
-	return ids;
-};
-
-/** The controls a press expands, whose restriction since the view makes it stale. */
-const expandedBy = function expandedBy(
-	env: Envelope,
-	control: Control,
-	options: PressOptions
-): string[] {
-	switch (control.kind) {
-		case 'accept-all':
-			return env.controls
-				.filter(
-					(c) => c.kind === 'purpose-switch' || c.kind === 'operation-switch'
-				)
-				.map((c) => c.id);
-		case 'purpose-switch':
-		case 'operation-switch':
-		case 'separate-switch':
-			return (options.value ?? control.value !== true)
-				? withParents(env, control.id)
-				: [];
-		case 'objection-switch':
-			return (options.value ?? control.value !== true) ? [control.id] : [];
-		case 'consent-step':
-			return options.value === false ? [] : withParents(env, control.id);
-		case 'right-link':
-			return options.lift === true ? [control.id] : [];
-		default:
-			return [];
-	}
-};
-
-/** Whether a control moved toward restriction between two views of it. */
-const restrictedSince = (seen: Control, now: Control): boolean =>
-	(now.disabled === true && seen.disabled !== true) ||
-	(now.value === false && seen.value !== false && seen.value !== undefined) ||
-	(now.exercised ?? []).some((r) => !(seen.exercised ?? []).includes(r));
-
-/**
- * §3.4 rule 3: an expansion from a view no longer current applies only if
- * no control it expands was restricted since that view, by any surface,
- * tab or signal.
- */
-const staleView = function staleView(
-	view: Envelope,
-	current: Envelope,
-	expands: readonly string[]
-): boolean {
-	if (view.hash === current.hash) {
-		return false;
-	}
-	return expands.some((id) => {
-		const seen = findControl(view, id);
-		const now = findControl(current, id);
-		return (
-			seen === undefined || now === undefined || restrictedSince(seen, now)
-		);
-	});
-};
-
 const rightOf = function rightOf(
 	core: Core,
 	control: Control,
@@ -5236,7 +5471,10 @@ const stepOneOf = function stepOneOf(
 	// Step 1 was completed or cancelled (here or in another tab): start over.
 	core.lifts.delete(key);
 	const pending = core.mirror.pendingLifts.find(
-		(p) => p.right === right && p.scope === scope
+		(p) =>
+			p.right === right &&
+			p.scope === scope &&
+			!core.cancelledLifts.has(p.requestId)
 	);
 	return pending === undefined
 		? undefined
@@ -5264,6 +5502,50 @@ const authorityFor = function authorityFor(
 		: null;
 };
 
+/** When a step 1 stops accepting its step 2, on the session clock. */
+const liftExpiry = (memory: LiftMemory): string =>
+	new Date(memory.at + TWO_STEP_WINDOW_MS).toISOString();
+
+/** Step 1s of `scope` still inside their window, as the facade lists them. */
+const pendingLiftsOf = function pendingLiftsOf(
+	core: Core,
+	scope: Scope
+): PendingLiftRequest[] {
+	const policy = core.view?.policy;
+	const env = envelopeFor(core, scope);
+	const now = core.clock.nowMs();
+	return (policy?.rights ?? []).flatMap((definition) => {
+		const memory = stepOneOf(core, definition.id, scope);
+		if (memory === undefined || now - memory.at > TWO_STEP_WINDOW_MS) {
+			return [];
+		}
+		const control = env?.controls.find(
+			(c) => c.kind === 'right-link' && (c.rights ?? []).includes(definition.id)
+		);
+		return [
+			{
+				control: control?.id ?? null,
+				expiresAt: liftExpiry(memory),
+				requestId: memory.requestId,
+				right: definition.id,
+				scope,
+			},
+		];
+	});
+};
+
+const cancelLift = function cancelLift(core: Core, requestId: string): void {
+	core.cancelledLifts.add(requestId);
+	for (const [key, memory] of core.lifts) {
+		if (memory.requestId === requestId) {
+			core.lifts.delete(key);
+		}
+	}
+	recompute(core);
+};
+
+/** Step 1 of a lift: in two steps when the right asks for it, else the lift itself. */
+// oxlint-disable-next-line require-await -- A clear made while the lift is prepared is seen before it is built.
 const liftDrafts = async function liftDrafts(
 	core: Core,
 	control: Control,
@@ -5273,47 +5555,40 @@ const liftDrafts = async function liftDrafts(
 ): Promise<{
 	drafts: ActDraft[];
 	requestId?: string;
-	expectedRevision?: string;
-	step?: 1 | 2;
-	failure?: PressFailure;
+	step?: 1;
 	/** Records the step in the session's memory once it was submitted. */
-	commit?: () => void;
+	commit?: () => LiftMemory;
 }> {
 	const definition = core.view?.policy.rights.find((r) => r.id === right);
 	if (definition?.twoStepLift !== true) {
 		return { drafts: liftRightActs(control, right) };
 	}
-	const key = liftKey(right, scope);
-	const memory = stepOneOf(core, right, scope);
+	const requestId = core.uuid();
 	const now = core.clock.nowMs();
-	if (memory === undefined) {
-		const requestId = core.uuid();
-		return {
-			commit: () =>
-				core.lifts.set(key, {
-					actor: actor.type,
-					at: now,
-					authority: authorityFor(core, actor, scope),
-					requestId,
-					scope,
-				}),
-			drafts: liftRightActs(control, right, 1),
-			requestId,
-			step: 1,
-		};
-	}
-	if (now - memory.at > TWO_STEP_WINDOW_MS) {
-		core.lifts.delete(key);
-		return { drafts: [], failure: 'step-expired' };
-	}
 	return {
-		commit: () => core.lifts.delete(key),
-		drafts: liftRightActs(control, right, 2),
-		expectedRevision: await stepTwoRevision(core, memory),
-		requestId: memory.requestId,
-		step: 2,
+		commit: () => {
+			const memory: LiftMemory = {
+				actor: actor.type,
+				at: now,
+				authority: authorityFor(core, actor, scope),
+				requestId,
+				scope,
+			};
+			core.lifts.set(liftKey(right, scope), memory);
+			return memory;
+		},
+		drafts: liftRightActs(control, right, 1),
+		requestId,
+		step: 1,
 	};
 };
+
+const confirmationOf = (control: Control, memory: LiftMemory) => ({
+	control: control.id,
+	expiresAt: liftExpiry(memory),
+	requestId: memory.requestId,
+	step: 2 as const,
+});
 
 interface PressContext {
 	core: Core;
@@ -5387,6 +5662,18 @@ const pressRight = async function pressRight(
 			p.base
 		);
 	}
+	const waiting = stepOneOf(p.core, right, p.base.scope);
+	if (
+		waiting !== undefined &&
+		p.core.clock.nowMs() - waiting.at <= TWO_STEP_WINDOW_MS
+	) {
+		// Only confirm(requestId) takes step 2: pressing the lift again asks for that confirmation again.
+		return {
+			acts: [],
+			confirmationRequired: confirmationOf(p.control, waiting),
+			ok: true,
+		};
+	}
 	const viewed = viewAtPress(p.core);
 	const lift = await liftDrafts(
 		p.core,
@@ -5395,9 +5682,6 @@ const pressRight = async function pressRight(
 		p.base.scope,
 		p.actor
 	);
-	if (lift.failure) {
-		return { ok: false, reason: lift.failure };
-	}
 	joinSeenClears(p.core);
 	if (!stillViewed(p.core, viewed)) {
 		// A clear, refresh or account change while the lift was prepared.
@@ -5405,17 +5689,73 @@ const pressRight = async function pressRight(
 	}
 	const result = await submit(p.core, lift.drafts, {
 		...p.base,
-		expectedRevision: lift.expectedRevision,
 		requestId: lift.requestId,
 	});
-	if (result.ok) {
-		lift.commit?.();
+	if (!result.ok || lift.commit === undefined) {
+		return result;
 	}
-	if (result.ok && lift.step === 1) {
-		return {
-			...result,
-			confirmationRequired: { control: p.control.id, step: 2 },
-		};
+	const memory = lift.commit();
+	recompute(p.core);
+	return {
+		...result,
+		confirmationRequired: confirmationOf(p.control, memory),
+	};
+};
+
+/** Step 2 of the lift `requestId` names, under the authority step 1 had (§3.4 rule 4, api.md §4.6). */
+const confirmLift = async function confirmLift(
+	core: Core,
+	actor: ActorInfo,
+	scope: Scope,
+	requestId: string,
+	options: Pick<PressOptions, 'source' | 'actionAt'>
+): Promise<PressResult> {
+	const env = envelopeFor(core, scope);
+	if (core.view === null || env === null) {
+		return { ok: false, reason: 'policy-pending' };
+	}
+	const pending = pendingLiftsOf(core, scope).find(
+		(p) => p.requestId === requestId
+	);
+	const memory =
+		pending === undefined ? undefined : stepOneOf(core, pending.right, scope);
+	if (pending === undefined || memory === undefined) {
+		return { ok: false, reason: 'step-expired' };
+	}
+	if (
+		memory.actor !== actor.type ||
+		memory.authority !== authorityFor(core, actor, scope)
+	) {
+		return { ok: false, reason: 'stale-view' };
+	}
+	const control =
+		pending.control === null ? undefined : findControl(env, pending.control);
+	if (control === undefined) {
+		return { ok: false, reason: 'not-in-envelope' };
+	}
+	const viewed = viewAtPress(core);
+	const expectedRevision = await stepTwoRevision(core, memory);
+	joinSeenClears(core);
+	if (!stillViewed(core, viewed)) {
+		return { ok: false, reason: 'stale-view' };
+	}
+	if (stepOneOf(core, pending.right, scope)?.requestId !== requestId) {
+		// Cancelled, replaced or overtaken while step 2 was prepared.
+		return { ok: false, reason: 'step-expired' };
+	}
+	const result = await submit(core, liftRightActs(control, pending.right, 2), {
+		actionAt: options.actionAt,
+		actor,
+		env,
+		expectedRevision,
+		pressed: control,
+		requestId,
+		scope,
+		source: options.source ?? 'custom-ui',
+	});
+	if (result.ok) {
+		core.lifts.delete(liftKey(pending.right, scope));
+		recompute(core);
 	}
 	return result;
 };
@@ -5502,13 +5842,7 @@ const press = function press(
 	if (control.disabled === true) {
 		return Promise.resolve({ ok: false, reason: 'locked' });
 	}
-	if (
-		options.view !== undefined &&
-		staleView(options.view, env, expandedBy(env, control, options))
-	) {
-		return Promise.resolve({ ok: false, reason: 'stale-view' });
-	}
-	const base = {
+	const base: Omit<BuildContext, 'gpc'> = {
 		actionAt: options.actionAt,
 		actor,
 		env,
@@ -5516,6 +5850,15 @@ const press = function press(
 		scope,
 		source: options.source ?? 'custom-ui',
 	};
+	if (options.view !== undefined) {
+		// Accept-all is checked for what the one the person saw grants.
+		const seen = findControl(options.view.envelope, control.id);
+		base.views = [
+			control.kind === 'accept-all' && seen !== undefined
+				? { capture: options.view, drafts: acceptAllActs(policy, seen) }
+				: { capture: options.view },
+		];
+	}
 	return pressControl({ actor, base, control, core, env, options, policy });
 };
 
@@ -5821,6 +6164,30 @@ const retryClearQuietly = async function retryClearQuietly(
 // ---------------------------------------------------------------------------
 // Facade
 
+/** Each switch turned on, checked against the view it was set in for what it grants alone. */
+const switchViews = function switchViews(
+	core: Core,
+	policy: ClientPolicy,
+	env: Envelope,
+	draft: ReadonlyMap<string, boolean>,
+	options: SaveOptions
+): ViewCheck[] {
+	const views: ViewCheck[] = [];
+	for (const [id, value] of draft) {
+		const seen = options.views?.get(id) ?? options.view;
+		const grants = saveActs(
+			policy,
+			core.mirror,
+			env,
+			new Map([[id, value]])
+		).filter((d) => classifyAction(d.action) === 'expanding');
+		if (seen !== undefined && grants.length > 0) {
+			views.push({ capture: seen, drafts: grants });
+		}
+	}
+	return views;
+};
+
 const facade = function facade(
 	core: Core,
 	actor: ActorInfo,
@@ -5896,7 +6263,11 @@ const facade = function facade(
 		as(next) {
 			return facade(core, next, 'known-person');
 		},
+		cancel: (requestId) => cancelLift(core, requestId),
+		capture: () => captureOf(core, actor, scope),
 		clear: () => clearSession(core),
+		confirm: (requestId, options = {}) =>
+			confirmLift(core, actor, scope, requestId, options),
 		get contract() {
 			return core.contract;
 		},
@@ -5966,6 +6337,9 @@ const facade = function facade(
 		get outbox() {
 			return core.outbox;
 		},
+		get pendingLifts() {
+			return pendingLiftsOf(core, scope);
+		},
 		get policy() {
 			return policyOf();
 		},
@@ -5998,14 +6372,7 @@ const facade = function facade(
 				}
 			}
 			const submitted = new Map(draft);
-			if (options.view !== undefined) {
-				const expands = [...submitted]
-					.filter(([, value]) => value)
-					.flatMap(([id]) => withParents(options.view ?? env, id));
-				if (staleView(options.view, env, expands)) {
-					return { ok: false, reason: 'stale-view' };
-				}
-			}
+			const views = switchViews(core, policy, env, submitted, options);
 			const drafts = saveActs(policy, core.mirror, env, submitted);
 			const result = await submit(core, drafts, {
 				actionAt: options.actionAt,
@@ -6013,6 +6380,7 @@ const facade = function facade(
 				env,
 				scope,
 				source: options.source ?? 'custom-ui',
+				views,
 			});
 			// The staged draft survives a save that did not go through, so the person
 			// can retry; an edit made while this save waited stays for the next one.
