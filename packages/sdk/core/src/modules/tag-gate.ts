@@ -56,7 +56,8 @@ const first = function first(
 };
 
 /**
- * Reads a tag's gate attributes, or `null` when it carries none.
+ * Reads a tag's gate attributes, or `null` when it carries none. An
+ * operation alone is read too: it names no gate, so it never opens.
  *
  * @param aliases - Older names, read after the v2 ones.
  */
@@ -67,7 +68,11 @@ export const readTagAttributes = function readTagAttributes(
 	const service = first(element, [SERVICE_ATTRIBUTE, ...aliases.service]);
 	const operation = first(element, [OPERATION_ATTRIBUTE]);
 	const purpose = first(element, [PURPOSE_ATTRIBUTE, ...aliases.purpose]);
-	if (service === undefined && purpose === undefined) {
+	if (
+		service === undefined &&
+		purpose === undefined &&
+		operation === undefined
+	) {
 		return null;
 	}
 	return { operation, purpose, service };

@@ -114,7 +114,8 @@ const reportVerdict = function reportVerdict(
 		iframe.getAttribute('data-inth-service') ??
 		iframe.getAttribute('data-vendor') ??
 		iframe.getAttribute('data-inth-purpose') ??
-		iframe.getAttribute('data-category');
+		iframe.getAttribute('data-category') ??
+		iframe.getAttribute('data-inth-operation');
 	const message =
 		verdict === 'invalid'
 			? `[inth] iframe-blocker: "${named}" does not serve that purpose, or names no purpose. The iframe stays blocked.`
