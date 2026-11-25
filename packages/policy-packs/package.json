@@ -83,6 +83,11 @@
 			"import": "./dist/envelope.js",
 			"default": "./dist/envelope.js"
 		},
+		"./message": {
+			"types": "./dist-types/internal/message.d.ts",
+			"import": "./dist/internal/message.js",
+			"default": "./dist/internal/message.js"
+		},
 		"./wording": {
 			"types": "./dist-types/wording.d.ts",
 			"import": "./dist/wording.js",

@@ -205,10 +205,10 @@
 			"import": "./dist/session.js",
 			"default": "./dist/session.js"
 		},
-		"./wording": {
-			"types": "./dist-types/wording.d.ts",
-			"import": "./dist/wording.js",
-			"default": "./dist/wording.js"
+		"./message": {
+			"types": "./dist-types/message.d.ts",
+			"import": "./dist/message.js",
+			"default": "./dist/message.js"
 		},
 		"./static": {
 			"types": "./dist-types/static.d.ts",

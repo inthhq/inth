@@ -25,6 +25,7 @@ import type {
 	GateReason,
 	GateResult,
 } from '@inth/policy-packs/gate';
+import type { WordingVariables } from '@inth/policy-packs/message';
 import { compareInstants, earliestDeadline } from '@inth/policy-packs/period';
 import {
 	applyCommand,
@@ -51,7 +52,6 @@ import {
 	SETTINGS_LINK_NOTICE,
 	syntheticKey,
 } from '@inth/policy-packs/vocabulary';
-import type { WordingVariables } from '@inth/policy-packs/wording';
 import type {
 	V2CommandBatch,
 	V2CommandsResponse,
@@ -346,8 +346,9 @@ export interface ConsentSession {
 	/**
 	 * Formats wording slots with `format` from now on, on screen and in the
 	 * acts built after it; until called, plain `{name}` substitution. The
-	 * settings surfaces pass `formatMessage` from `@inth/policy-packs/wording`
-	 * when they first open, so the ICU formatter stays out of the session's
+	 * settings surfaces pass `formatMessage` from `@inth/policy-packs/message`
+	 * (`@inth/sdk/message` outside the SDK's own packages) when they first
+	 * open, so the ICU formatter stays out of the session's
 	 * own bundle (impl/sdk.md §1.2, §2.5). Subscribers hear of it once.
 	 */
 	setWordingFormatter: (format: WordingFormatter) => void;
