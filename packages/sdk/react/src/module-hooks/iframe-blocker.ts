@@ -15,6 +15,10 @@ import type {
 	IframeBlockerHandle,
 	IframeBlockerOptions,
 } from '@inth/sdk/modules/iframe-blocker';
+import {
+	readTagAttributes,
+	tagVerdict,
+} from '@inth/sdk/surface-actions/plain-scripts';
 import { useEffect, useRef, useState } from 'react';
 
 import { useRequiredKernel } from './shared';
@@ -67,7 +71,24 @@ export const useIframeBlocker = function useIframeBlocker(
 	return handle;
 };
 
-const GATED_IFRAME = 'iframe[data-category], iframe[data-vendor]';
+/** The attributes the blocker gates a frame on, v2 names and aliases. */
+const GATE_ATTRIBUTES = [
+	'data-category',
+	'data-inth-operation',
+	'data-inth-purpose',
+	'data-inth-service',
+	'data-vendor',
+];
+
+const GATED_IFRAME = GATE_ATTRIBUTES.map((name) => `iframe[${name}]`).join(
+	', '
+);
+
+/** The v2 attributes' older names on an iframe, as the blocker reads them. */
+const IFRAME_ALIASES = {
+	purpose: ['data-category'],
+	service: ['data-vendor'],
+};
 
 /** Same marker the blocker sets, so it restores what this pauses. */
 const PAUSED_ATTRIBUTE = 'data-inth-paused';
@@ -120,6 +141,10 @@ const isClearlyAllowed = function isClearlyAllowed(
 	kernel: ConsentKernel
 ): boolean {
 	const snapshot = kernel.getSnapshot();
+	if (snapshot.contract === 2) {
+		const attributes = readTagAttributes(iframe, IFRAME_ALIASES);
+		return attributes === null || tagVerdict(attributes, snapshot) === 'open';
+	}
 	const category = iframe.getAttribute('data-category');
 	if (category !== null) {
 		if (!allConsentNames.includes(category as AllConsentNames)) {
@@ -244,7 +269,7 @@ export const watchGatedIframes = function watchGatedIframes(
 		onFound();
 	});
 	observer.observe(document.body, {
-		attributeFilter: ['data-category', 'data-vendor', 'src'],
+		attributeFilter: [...GATE_ATTRIBUTES, 'src'],
 		attributes: true,
 		childList: true,
 		subtree: true,

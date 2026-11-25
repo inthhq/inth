@@ -22,6 +22,9 @@ import { getEffectiveGateState, has } from '../has';
 import { readTagAttributes, tagVerdict } from '../tag-gate';
 import type { TagVerdict } from '../tag-gate';
 import { deniedVendorIds } from '../vendor-denial';
+import { PAUSED_ATTRIBUTE, passThrough } from './guard';
+
+export { PAUSED_ATTRIBUTE } from './guard';
 
 /**
  * Per-pass eligibility context. Built once per kernel tick / DOM scan
@@ -114,13 +117,6 @@ export const determineCategory = function determineCategory(
 	return raw as AllConsentNames;
 };
 
-/**
- * Marks an iframe the blocker paused, as opposed to one whose author uses
- * `data-src` for their own lazy loading. Only a marked iframe is restored
- * when its last gate attribute is removed.
- */
-export const PAUSED_ATTRIBUTE = 'data-inth-paused';
-
 /** Move a paused `data-src` back to `src` when it is a web URL. */
 const restoreSource = function restoreSource(iframe: HTMLIFrameElement): void {
 	const dataSrc = iframe.getAttribute('data-src');
@@ -142,10 +138,15 @@ const restoreSource = function restoreSource(iframe: HTMLIFrameElement): void {
 	iframe.removeAttribute(PAUSED_ATTRIBUTE);
 };
 
-/** Restore a paused source when `allowed`, else pause the live one. */
+/**
+ * Restore a paused source when `allowed`, else pause the live one. With
+ * `unload`, a paused frame on the page also leaves the document it loaded:
+ * removing `src` alone keeps that document running.
+ */
 const applyGate = function applyGate(
 	iframe: HTMLIFrameElement,
-	allowed: boolean
+	allowed: boolean,
+	unload = false
 ): void {
 	const dataSrc = iframe.getAttribute('data-src');
 
@@ -168,6 +169,12 @@ const applyGate = function applyGate(
 	// `src`, whether bare or with an author's own lazy `data-src`, was never
 	// paused and is never restored.
 	iframe.setAttribute(PAUSED_ATTRIBUTE, '');
+	if (unload && iframe.isConnected) {
+		passThrough(() => {
+			iframe.setAttribute('src', 'about:blank');
+			iframe.removeAttribute('src');
+		});
+	}
 };
 
 const warnedTags = new Set<string>();
@@ -210,7 +217,7 @@ const reconcileContractTwo = function reconcileContractTwo(
 	}
 	const verdict = tagVerdict(attributes, snapshot);
 	reportVerdict(iframe, verdict);
-	applyGate(iframe, verdict === 'open');
+	applyGate(iframe, verdict === 'open', true);
 };
 
 /**

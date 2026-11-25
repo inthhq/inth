@@ -22,10 +22,13 @@
 import type { AllConsentNames } from '../../consent/consent-types';
 import { declareOwnedVendors, forgetOwnedVendors } from '../../libs/vendors';
 import type { VendorOwner } from '../../libs/vendors';
+import { readTagAttributes, tagVerdict } from '../tag-gate';
+import { guardFrames } from './guard';
 import {
 	buildReconcilePass,
 	determineCategory,
 	determineVendor,
+	IFRAME_ALIASES,
 	IFRAME_GATE_ATTRIBUTES,
 	reconcileAllIframes,
 	reconcileIframeSafely,
@@ -192,8 +195,14 @@ export const createIframeBlocker = function createIframeBlocker(
 
 	const observer = new MutationObserver((mutations) => {
 		const iframes = new Set<HTMLIFrameElement>();
+		// Contract 1 keeps reacting to gate attributes only.
+		const watchesSource = kernel.getSnapshot().contract === 2;
 		for (const mutation of mutations) {
-			if (mutation.type === 'attributes' && isIframe(mutation.target)) {
+			if (
+				mutation.type === 'attributes' &&
+				isIframe(mutation.target) &&
+				(mutation.attributeName !== 'src' || watchesSource)
+			) {
 				iframes.add(mutation.target);
 			}
 			for (const node of Array.from(mutation.addedNodes)) {
@@ -227,6 +236,21 @@ export const createIframeBlocker = function createIframeBlocker(
 		reconcileAllIframes(kernel.getSnapshot());
 	};
 
+	// Contract 2: a gated frame's source is held before it can load, not
+	// paused after the request has started.
+	const stopGuard = disableAuto
+		? () => undefined
+		: guardFrames((iframe) => {
+				const snapshot = kernel.getSnapshot();
+				if (snapshot.contract !== 2) {
+					return false;
+				}
+				const attributes = readTagAttributes(iframe, IFRAME_ALIASES);
+				return (
+					attributes !== null && tagVerdict(attributes, snapshot) !== 'open'
+				);
+			});
+
 	if (!disableAuto) {
 		processAll();
 		// The root element rather than `<body>`: client routers such as
@@ -237,7 +261,7 @@ export const createIframeBlocker = function createIframeBlocker(
 		const root = document.documentElement ?? document.body;
 		if (root) {
 			observer.observe(root, {
-				attributeFilter: [...IFRAME_GATE_ATTRIBUTES],
+				attributeFilter: [...IFRAME_GATE_ATTRIBUTES, 'src'],
 				attributes: true,
 				childList: true,
 				subtree: true,
@@ -281,6 +305,7 @@ export const createIframeBlocker = function createIframeBlocker(
 	return {
 		dispose() {
 			observer.disconnect();
+			stopGuard();
 			unsubscribe();
 			forgetOwnedVendors(kernel, ownerSource);
 		},
