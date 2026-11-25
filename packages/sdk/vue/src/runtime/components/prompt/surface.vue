@@ -938,7 +938,8 @@ watch(
 			:data-animation="disableAnimation ? 'off' : undefined"
 			data-testid="consent-banner-root"
 			:[SURFACE_ROOT_ATTRIBUTE]="'banner'"
-			:dir="textDirection"
+			:dir="sessionSurface ? sessionSurface.text.dir : textDirection"
+			:lang="sessionSurface?.text.language"
 			:inert="phase === 'leaving' || undefined"
 		>
 			<div

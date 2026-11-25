@@ -19,6 +19,7 @@ import {
 import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
+import switchStyles from '@inth/sdk/ui/styles/components/switch';
 import type {
 	SurfaceHost,
 	SurfaceRowView,
@@ -161,19 +162,38 @@ export const sessionLinksView = function sessionLinksView(
 			</span>
 		}
 		@for (objection of links.objections; track objection.id) {
+			<!-- The stock switch, small, as React's first layer renders it. -->
 			<button
-				inth-choice-switch
-				[checked]="objection.value === true"
-				[size]="'small'"
-				[disabled]="objection.disabled === true"
+				type="button"
+				role="switch"
+				data-slot="switch"
+				[attr.aria-checked]="objection.value === true ? 'true' : 'false'"
 				[attr.aria-label]="label(objection)"
+				[attr.class]="cx(switchStyles.root)"
+				[attr.data-disabled]="objection.disabled === true ? '' : null"
 				[attr.data-inth-carrier]="objectionCarrier(objection.id)"
 				[attr.data-inth-control]="objection.id"
+				[attr.data-size]="unstyled() ? null : 'small'"
+				[attr.data-state]="objection.value === true ? 'checked' : 'unchecked'"
 				[attr.data-testid]="'consent-banner-objection-' + objection.id"
+				[disabled]="objection.disabled === true"
 				[inthSessionBind]="objection.id"
 				[inthSessionCarrier]="objectionCarrier(objection.id)"
-				(checkedChange)="pressObjection(objection.id, $event)"
-			></button>
+				(click)="pressObjection(objection.id, objection.value !== true)"
+				(keydown.enter)="
+					$event.preventDefault();
+					pressObjection(objection.id, objection.value !== true)
+				"
+			>
+				<span
+					data-slot="switch-track"
+					[attr.class]="cx(switchStyles.track)"
+					><span
+						data-slot="switch-thumb"
+						[attr.class]="cx(switchStyles.thumb)"
+					></span
+				></span>
+			</button>
 		}
 		@if (layer() === 'settings') {
 			@if (links.confirm; as confirm) {
@@ -219,7 +239,11 @@ export class SessionLinks {
 
 	/** @internal */
 	protected readonly styles = styles;
+	/** @internal */
+	protected readonly switchStyles = switchStyles;
 	readonly #noStyle = resolveNoStyle(this.noStyle);
+	/** @internal */
+	protected readonly unstyled = this.#noStyle;
 
 	/** @internal */
 	protected readonly rights = computed(() =>

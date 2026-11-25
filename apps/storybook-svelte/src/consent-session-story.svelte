@@ -1,12 +1,23 @@
 <script lang="ts">
-	import type { V2Place } from '@inth/conformance/fixtures/v2-envelopes';
+	import type {
+		V2Place,
+		V2Presentation,
+	} from '@inth/conformance/fixtures/v2-envelopes';
 	import { createMockV2Transport } from '@inth/conformance/fixtures/v2-envelopes';
 	import { createConsentSession } from '@inth/sdk-core/session';
 	import type { ConsentSession } from '@inth/sdk-core/session';
 
 	import ConsentSessionScope from './consent-session-scope.svelte';
 
-	let { place, gpc = false }: { place: V2Place; gpc?: boolean } = $props();
+	let {
+		place,
+		gpc = false,
+		presentation,
+	}: {
+		place: V2Place;
+		gpc?: boolean;
+		presentation?: V2Presentation;
+	} = $props();
 
 	let session = $state.raw<ConsentSession | null>(null);
 
@@ -20,7 +31,7 @@
 			readGpc: () => gpc,
 			setTimer: null,
 			storage: null,
-			transport: createMockV2Transport(place),
+			transport: createMockV2Transport(place, Date.now, { presentation }),
 		});
 		const begin = async () => {
 			await created.start();

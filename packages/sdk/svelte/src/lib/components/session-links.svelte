@@ -34,7 +34,7 @@
 	import dialogStyles from '@inth/sdk/ui/styles/components/consent-dialog';
 	import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 	import confirmStyles from '@inth/sdk/ui/styles/components/opt-out-confirmation';
-	import * as dialogSheet from '@inth/sdk/ui/styles/sheets/dialog';
+	import switchStyles from '@inth/sdk/ui/styles/components/switch';
 
 	import { getConsentContext } from '../get-consent-context.svelte';
 	import { getThemeContext } from '../get-theme-context';
@@ -79,9 +79,6 @@
 			surfaceStyles.rightLink,
 			noStyle
 		)
-	);
-	const switchPart = $derived(
-		part('toggle', theme.theme, dialogStyles.switch, noStyle)
 	);
 	const buttonPart = $derived(
 		part('buttonSecondary', theme.theme, buttonStyles.button, noStyle)
@@ -174,15 +171,8 @@
 		data-testid="consent-dialog-stale">{stale}</output
 	>
 {/if}
-{#if objections.length > 0}
-	<!-- The switch's rules ship with the dialog sheet. -->
-	<SurfaceStyles
-		sheets={[dialogSheet]}
-		{noStyle}
-	/>
-{/if}
-{#if layer === 'settings' && state.confirm}
-	<!-- The confirmation's and switch's rules ship with these sheets. -->
+{#if objections.length > 0 || (layer === 'settings' && state.confirm)}
+	<!-- The switch's and confirmation's rules ship with these sheets. -->
 	<SurfaceStyles
 		sheets={WIDGET_SHEETS}
 		{noStyle}
@@ -211,14 +201,17 @@
 			</span>
 		{/each}
 		{#each objections as c (c.id)}
+			<!-- The stock switch, small, as React's first layer renders it. -->
 			<button
 				type="button"
 				role="switch"
 				aria-checked={c.value === true}
 				aria-label={state.text.label(c)}
-				class={switchPart.class}
-				style={switchPart.style}
+				class={noStyle ? undefined : switchStyles.root}
+				data-size={noStyle ? undefined : 'small'}
+				data-slot="switch"
 				data-state={c.value === true ? 'checked' : 'unchecked'}
+				data-disabled={c.disabled === true ? '' : undefined}
 				data-inth-carrier={`objection:${c.id}`}
 				data-inth-control={c.id}
 				data-testid={`consent-banner-objection-${c.id}`}
@@ -230,7 +223,15 @@
 				}}
 				onclick={() =>
 					surface.actions('banner').press(c.id, { value: c.value !== true })}
-			></button>
+				><span
+					class={noStyle ? undefined : switchStyles.track}
+					data-slot="switch-track"
+					><span
+						class={noStyle ? undefined : switchStyles.thumb}
+						data-slot="switch-thumb"
+					></span></span
+				></button
+			>
 		{/each}
 		<!-- The two-step lift's confirmation, in the opt-in confirmation's look:
 		     Confirm sends step 2 under step 1's request before core's deadline. -->

@@ -777,12 +777,17 @@
 	const notice = $derived(variant === 'notice');
 	// The policy's first-layer actions, in the host's order. A notice's
 	// "Your Privacy Choices" is the opt-out right, not an action, so it stays.
+	// Contract 2: the envelope's groups, a notice's acknowledgement included,
+	// as React renders them; Save waits for the choices.
 	const summaryGroups = $derived(
 		(env ? (shownBanner?.footer.actionGroups ?? []) : actionGroups)
 			.map((group) =>
 				group.filter(
 					(action) =>
-						action === 'reject' || action === 'accept' || action === 'customize'
+						action === 'reject' ||
+						action === 'accept' ||
+						action === 'customize' ||
+						(env !== null && action === 'dismiss')
 				)
 			)
 			.filter((group) => group.length > 0)
@@ -795,7 +800,12 @@
 		key: 'reject' | 'accept' | 'customize' | 'dismiss' | 'save',
 		primary: boolean
 	) => ({
-		...resolveActionAppearance(theme.theme, key, primary),
+		// Contract 2: the footer's own primary actions, as React reads them.
+		...resolveActionAppearance(
+			theme.theme,
+			key,
+			env ? (sessionFooter?.primaryActions.includes(key) ?? false) : primary
+		),
 		// Contract 2: a `weight: 'equal'` group renders with one look (§4.6).
 		...equalWeight?.shared(key),
 	});
@@ -918,7 +928,7 @@
 </script>
 
 {#snippet expandButton(label: string, inBar: boolean)}
-	{#if notice}
+	{#if notice && !env}
 		<!-- The notice's rights action reads as a link, in the
 		     text-on-surface blue in both palettes (VIS-02). The collapsed bar
 		     has no panel to point at (PERM-09). A tap before hydration replays
@@ -1042,6 +1052,8 @@
 		{@render refuseButton(copy.reject)}
 	{:else if action === 'accept'}
 		{@render allowButton(copy.accept)}
+	{:else if action === 'dismiss'}
+		{@render okButton()}
 	{:else}
 		{@render expandButton(
 			customizeButtonText ?? (inBar ? copy.expandBar : copy.expand),
@@ -1278,7 +1290,7 @@
 							style={barActionsPart.style}
 							data-testid="consent-banner-footer"
 						>
-							{#if notice}
+							{#if notice && !env}
 								{#if offers('customize')}
 									{@render expandButton(
 										customizeButtonText ?? copy.expandBar,
@@ -1361,17 +1373,17 @@
 						data-testid="consent-banner-footer"
 					>
 						{#if optionsOpen}
-							{#if notice}
+							{#if env}
+								{@render sessionOptionsFooter()}
+							{:else if notice}
 								{#if offers('dismiss')}
 									{@render okButton()}
 								{/if}
-							{:else if env}
-								{@render sessionOptionsFooter()}
 							{:else}
 								{@render actionGroup(copy.rejectExpanded, copy.acceptExpanded)}
 								{@render saveButton()}
 							{/if}
-						{:else if notice}
+						{:else if notice && !env}
 							{#if offers('customize')}
 								{@render expandButton(
 									customizeButtonText ?? copy.expand,

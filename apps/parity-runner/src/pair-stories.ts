@@ -208,3 +208,40 @@ export const missingRequiredStories = function missingRequiredStories(
 		return missing.length > 0 ? [`${key}: ${missing.join(', ')}`] : [];
 	});
 };
+
+/**
+ * The stories of a fully paired title that some framework shipping that
+ * title lacks.
+ *
+ * A title listed here promises the same story set in every framework that
+ * ships it: each story pairs by `title/name`, so a story one framework
+ * names differently (a display `name:` the others lack) or never ships
+ * pairs with nothing and the comparison silently skips it. Unlike
+ * {@link missingRequiredStories}, the set is read from the indexes, so a
+ * story added to React alone fails the run until every other framework
+ * with the title ships it too. A framework without the title (Astro keeps
+ * its contract-2 stories under their own title) is not held to it.
+ *
+ * @param entriesByFramework - Each enabled framework's index.
+ * @param titles - Framework-neutral titles (e.g. `Core/Consent Session
+ *   (contract 2)`) whose stories must pair across every framework shipping
+ *   them.
+ * @returns `key: framework, …` for each story a framework with the title
+ *   lacks.
+ */
+export const unpairedTitleStories = function unpairedTitleStories(
+	entriesByFramework: Readonly<Record<string, readonly StoryEntry[]>>,
+	titles: readonly string[]
+): string[] {
+	const pairs = pairStories(entriesByFramework);
+	return titles.flatMap((title) => {
+		const titled = pairs.filter((pair) => pair.key.startsWith(`${title}/`));
+		const shipping = Object.keys(entriesByFramework).filter((framework) =>
+			titled.some((pair) => pair.entries[framework])
+		);
+		return titled.flatMap((pair) => {
+			const missing = shipping.filter((framework) => !pair.entries[framework]);
+			return missing.length > 0 ? [`${pair.key}: ${missing.join(', ')}`] : [];
+		});
+	});
+};
