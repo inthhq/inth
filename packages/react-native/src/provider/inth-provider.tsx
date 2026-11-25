@@ -16,7 +16,7 @@
  */
 
 import type { ReactNode } from 'react';
-import { useContext, useEffect, useMemo } from 'react';
+import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import { isSnapshotReady } from '../lib/selectors';
@@ -27,6 +27,7 @@ import {
 	presentPreferences,
 	sessionPrivacyPolicyUrl,
 } from '../native/presenter';
+import { sessionStore } from '../session/session-store';
 import type { ConsentSession } from '../session/types';
 import {
 	assertPrivacyPolicyUrl,
@@ -131,10 +132,12 @@ export interface InthProviderBaseProps {
 	 *
 	 * The hooks and the stock JavaScript components then read and record
 	 * through it, and the provider starts it. The native prompt does not
-	 * present by itself under a session, because the native screens still
-	 * render contract 1: render `<ConsentBanner />` instead. Without a
-	 * session, or when its `/init` answers contract 1, everything runs on the
-	 * native core as before. A nested provider inherits the ancestor's session.
+	 * present by itself while the session runs contract 2, because the
+	 * native screens still render contract 1: render `<ConsentBanner />`
+	 * instead. Without a session, or once its `/init` answers contract 1,
+	 * everything runs on the native core as before, auto-presentation and
+	 * its `privacyPolicyUrl` check included. A nested provider inherits the
+	 * ancestor's session.
 	 *
 	 * @example
 	 * ```tsx
@@ -217,6 +220,8 @@ export interface InthProviderBaseProps {
 	readonly onTrackingAdditionalInformation?: () => void;
 }
 
+const noSubscription = (): (() => void) => () => undefined;
+
 /**
  * Publish the native consent state to the tree below it.
  *
@@ -298,13 +303,19 @@ export const InthProvider = ({
 		);
 	}
 
+	// A session that negotiated contract 1 leaves presenting to native again.
+	const contract = useSyncExternalStore(
+		session === null ? noSubscription : sessionStore(session).subscribe,
+		() => session?.contract ?? 1
+	);
+
 	// Only the outermost provider presents, so a nested one cannot double it. A
 	// binary built without the stock native screens has nothing to present, so it
 	// needs no URL either: the app draws its own consent UI.
 	const presents =
 		autoPresent &&
 		inherited === null &&
-		session === null &&
+		contract === 1 &&
 		linksNativeUI(client);
 	if (presents) {
 		assertPrivacyPolicyUrl(privacyPolicyUrl);
