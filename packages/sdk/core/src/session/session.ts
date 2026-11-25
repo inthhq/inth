@@ -2329,7 +2329,7 @@ const genOf = (core: Core, scope: Scope): number =>
  * (§2.3 rule 5). A known-person act waits only while an identity can read it.
  */
 const awaitsRead = (core: Core): boolean =>
-	core.retained.size > 0 ||
+	[...core.retained.values()].some((act) => mirrorable(core, act)) ||
 	[...core.unconfirmed.values()].some(
 		(scope) => scope === 'device' || core.identityToken !== null
 	) ||
@@ -2375,7 +2375,7 @@ const overlay = function overlay(core: Core): QueuedAct[] {
 			core.retained.delete(key);
 			return false;
 		}
-		return !seen.has(key);
+		return !seen.has(key) && mirrorable(core, act);
 	});
 	if (awaitsRead(core)) {
 		refetchState(core);
@@ -3927,39 +3927,71 @@ const answeredKeys = function answeredKeys(command: V2WireCommand): string[] {
 	}
 };
 
+/** Keys of a known-person act name its account: one account's answer never answers another's restriction. */
+const ofAccount = (act: QueuedAct, keys: string[]): string[] =>
+	act.command.scope === 'known-person'
+		? keys.map((k) => `${k}|${act.account ?? ''}`)
+		: keys;
+
+/** What a rejected act's answers stored with it hold (§3.6 rule 4). */
+const storedAnswers = (act: QueuedAct): string[] =>
+	Array.isArray(act.answered)
+		? act.answered.filter((k): k is string => typeof k === 'string')
+		: [];
+
 /**
  * A refused restrictive act stays applied (§3.6 rule 4) until later
  * acknowledged, effective acts answer every restriction it carried: from
  * then on the server's state holds those later choices, and the refused act
  * no longer overrides them. Read over the acts as this tab holds them,
  * with the settlement's own answers (`settled`): a refusal or
- * acknowledgement storage did not take counts too.
+ * acknowledgement storage did not take counts too. Answers pruned since
+ * count through the keys stored with the refused act; `answered` gives the
+ * keys to store now for one not yet superseded, from acknowledgements this
+ * write stores.
  */
 const supersededRejections = function supersededRejections(
 	core: Core,
 	tx: OutboxTx,
 	settled: ReadonlyMap<string, QueuedAct>
-): string[] {
+): { superseded: string[]; answered: Map<string, string[]> } {
 	const all = withUnrecorded(core, tx.acts())
 		.map((a) => settled.get(a.command.idempotencyKey) ?? a)
 		.filter((a) => belongs(core, a));
 	const superseded: string[] = [];
+	const answered = new Map<string, string[]>();
 	for (const [index, rejected] of all.entries()) {
 		if (rejected.status !== 'rejected' || !isRestrictive(rejected)) {
 			continue;
 		}
-		const answered = new Set(
-			all
-				.slice(index + 1)
-				.filter((a) => a.status === 'acknowledged' && a.effective === true)
-				.flatMap((a) => answeredKeys(a.command))
+		const later = all
+			.slice(index + 1)
+			.filter((a) => a.status === 'acknowledged' && a.effective === true);
+		const stored = storedAnswers(rejected);
+		const known = new Set([
+			...stored,
+			...later.flatMap((a) => ofAccount(a, answeredKeys(a.command))),
+		]);
+		const keys = ofAccount(rejected, restrictionKeys(rejected.command));
+		const key = rejected.command.idempotencyKey;
+		if (keys.length > 0 && keys.every((k) => known.has(k))) {
+			superseded.push(key);
+			continue;
+		}
+		const durable = new Set(
+			later
+				.filter(
+					(a) =>
+						inStorage(tx, a) && !core.unrecorded.has(a.command.idempotencyKey)
+				)
+				.flatMap((a) => ofAccount(a, answeredKeys(a.command)))
 		);
-		const keys = restrictionKeys(rejected.command);
-		if (keys.length > 0 && keys.every((k) => answered.has(k))) {
-			superseded.push(rejected.command.idempotencyKey);
+		const store = keys.filter((k) => stored.includes(k) || durable.has(k));
+		if (store.length > stored.length) {
+			answered.set(key, store);
 		}
 	}
-	return superseded;
+	return { answered, superseded };
 };
 
 /**
@@ -4224,9 +4256,20 @@ const settleResults = function settleResults(
 			return act === undefined ? [] : [[key, act] as const];
 		})
 	);
-	const superseded = supersededRejections(core, tx, answers);
+	const { answered, superseded } = supersededRejections(core, tx, answers);
 	for (const key of superseded) {
 		apart.delete(key);
+	}
+	// Stored with the acknowledgements this write stores: an answer only this tab holds is in no write.
+	for (const [key, keys] of answered) {
+		if (alone && !tx.unsaved(key)) {
+			continue;
+		}
+		const copy = core.unrecorded.get(key);
+		if (copy !== undefined) {
+			core.unrecorded.set(key, { ...copy, answered: keys });
+		}
+		tx.update(key, { answered: keys });
 	}
 	dropSupersededRejections(core, tx, superseded, alone);
 	// Anything the server didn't answer goes back to the queue, and so do acts answered apart from storage.

@@ -90,6 +90,12 @@ export interface QueuedAct {
 	ackGen?: number;
 	/** Refusal code for a rejected act. */
 	code?: string;
+	/**
+	 * A rejected restrictive act: the restrictions later effective acts
+	 * answered, stored with each answer's acknowledgement so they outlive
+	 * its pruning (§3.6 rule 4).
+	 */
+	answered?: string[];
 }
 
 export interface KeyValueStore {
