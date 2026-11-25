@@ -73,7 +73,6 @@ export type ConsentButtonSize = 'medium' | 'small' | 'xsmall' | 'xxsmall';
 		'(click)': 'run($event)',
 		'(focus)': 'warm()',
 		'(pointerenter)': 'warm()',
-		'[attr.data-early-tap]': 'inSession ? "off" : null',
 		'[attr.data-inth-control]': 'control() ?? null',
 		'[attr.data-mode]': 'resolvedNoStyle() ? null : mode()',
 		'[attr.data-size]': 'resolvedNoStyle() ? null : size()',
@@ -125,9 +124,6 @@ export class ConsentButton {
 		() => toStyleAttributeValue(this.#resolved().style) ?? ''
 	);
 
-	/** The early-tap replay records into the kernel, never the session. @internal */
-	protected readonly inSession = this.#session !== null;
-
 	/**
 	 * Under a contract-2 session, the envelope control the action presses.
 	 * Save commits the draft and is no envelope control of its own.
@@ -136,7 +132,8 @@ export class ConsentButton {
 	 */
 	protected readonly control = computed(() => {
 		const state = this.#session?.state();
-		const actions = this.#layer === 'first' ? state?.first : state?.settings;
+		const actions =
+			this.#layer === 'first' ? state?.banner?.footer : state?.settings;
 		const id = actions?.controls[this.action()];
 		return id === SAVE_CONTROL ? undefined : id;
 	});

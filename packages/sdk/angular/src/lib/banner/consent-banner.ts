@@ -176,7 +176,8 @@ const primaryActions = function primaryActions(
 					[attr.data-variant]="presentation().variant"
 					[attr.data-position]="presentation().position"
 					[attr.data-blocking]="presentation().blocking ? 'true' : null"
-					[attr.data-prompt]="policyPrompt()"
+					[attr.data-container]="session?.state()?.container ?? null"
+					[attr.data-prompt]="bannerPrompt()"
 					[attr.data-model]="consent.model()"
 					[attr.data-entry]="
 						visibility.lateEntry() && !resolvedDisableAnimation()
@@ -242,6 +243,7 @@ const primaryActions = function primaryActions(
 									[inthSessionCarrier]="
 										carriesFirstLayer() ? 'firstLayer' : undefined
 									"
+									[inthSessionCode]="codeBody()"
 									data-context="banner"
 									data-testid="consent-banner-description"
 								>
@@ -289,22 +291,20 @@ const primaryActions = function primaryActions(
 									>
 										@for (entry of links.rights; track entry.control.id) {
 											<span>
-												@if (entry.live) {
-													<button
-														type="button"
-														[class]="part().rightLink.className"
-														[style]="part().rightLink.style"
-														data-action="right"
-														[attr.data-inth-control]="entry.control.id"
-														[attr.data-inth-rights]="rights()"
-														[attr.data-testid]="
-															'consent-banner-right-link-' + entry.control.id
-														"
-														[inthSessionBind]="entry.control.id"
-														[inthSessionLabel]="entry.control"
-														(click)="pressRight(entry.control.id)"
-													></button>
-												}
+												<button
+													type="button"
+													[class]="part().rightLink.className"
+													[style]="part().rightLink.style"
+													data-action="right"
+													[attr.data-inth-control]="entry.control.id"
+													[attr.data-inth-rights]="rights()"
+													[attr.data-testid]="
+														'consent-banner-right-link-' + entry.control.id
+													"
+													[inthSessionBind]="entry.control.id"
+													[inthSessionLabel]="entry.control"
+													(click)="pressRight(entry.control.id)"
+												></button>
 												@if (entry.exercised) {
 													<output
 														[attr.data-testid]="
@@ -326,6 +326,10 @@ const primaryActions = function primaryActions(
 													objectionCarrier(objection.id)
 												"
 												[attr.data-inth-control]="objection.id"
+												[attr.data-testid]="
+													'consent-banner-objection-' + objection.id
+												"
+												[disabled]="objection.disabled === true"
 												[attr.data-size]="resolvedNoStyle() ? null : 'small'"
 												data-slot="switch"
 												[attr.data-state]="
@@ -536,9 +540,8 @@ export class ConsentBanner {
 	);
 
 	/**
-	 * Contract 2: the banner's first-layer rights, objection switches and
-	 * close, as it opened; a link whose control the envelope no longer
-	 * offers is not drawn. @internal
+	 * Contract 2: the banner's first-layer rights and objection switches with
+	 * their current values, and its Close as it opened. @internal
 	 */
 	protected readonly sessionLinks = computed(() => {
 		const state = this.session?.state();
@@ -546,31 +549,31 @@ export class ConsentBanner {
 		if (!(state && shown)) {
 			return null;
 		}
-		const live = (id: string) =>
-			state.envelope?.controls.find((c) => c.id === id);
 		if (
 			shown.rights.length + shown.objections.length === 0 &&
 			!(shown.close || state.confirm)
 		) {
 			return null;
 		}
-		const close = shown.close && live(shown.close.id);
 		return {
-			close,
-			objections: shown.objections.map((c) => live(c.id) ?? c),
-			rights: shown.rights.map((c) => {
-				const control = live(c.id);
-				return {
-					control: control ?? c,
-					exercised: ((control ?? c).exercised?.length ?? 0) > 0,
-					live: control !== undefined,
-				};
-			}),
+			close: shown.close,
+			objections: shown.objections,
+			rights: shown.rights.map((control) => ({
+				control,
+				exercised: (control.exercised?.length ?? 0) > 0,
+			})),
 		};
 	});
 	/** Contract 2: the first layer's text, which delivers its notice once seen (§4.6). @internal */
 	protected readonly carriesFirstLayer = computed(
 		() => (this.session?.state().banner?.body ?? null) !== null
+	);
+	/** Contract 2: a description input or template in place of unlocked notice text delivers nothing. @internal */
+	protected readonly codeBody = computed(
+		() =>
+			!this.bodyText().locked &&
+			(this.description() !== undefined ||
+				this.descriptionTemplate() !== undefined)
 	);
 	/** @internal */
 	protected readonly exercisedText = computed(
@@ -582,7 +585,7 @@ export class ConsentBanner {
 	);
 	/** Contract 2: the footer actions that share one look (§4.6). @internal */
 	protected readonly equalActions = computed(
-		(): readonly string[] => this.session?.state().first?.equal ?? []
+		(): readonly string[] => this.session?.state().banner?.footer.equal ?? []
 	);
 
 	/** @internal */
@@ -619,7 +622,7 @@ export class ConsentBanner {
 			return resolved;
 		}
 		// Contract 2: the envelope decides the actions (§4.2).
-		const first = state.first ?? NO_ACTIONS;
+		const first = state.banner?.footer ?? NO_ACTIONS;
 		return {
 			...resolved,
 			actionGroups: first.actionGroups,
@@ -633,10 +636,19 @@ export class ConsentBanner {
 	protected readonly policyPrompt = computed(
 		() => this.consent.snapshot().policyRule.prompt
 	);
-	/** @internal */
-	protected readonly promptKind = computed(
-		() => this.session?.firstLayer() ?? this.policyPrompt()
+	/** Contract 2: the banner envelope's hash, which an early tap must match (§2.5 rule 2). @internal */
+	protected readonly bannerPrompt = computed(
+		() =>
+			this.session?.state().banner?.view.envelope.hash ?? this.policyPrompt()
 	);
+	/** The banner's own view: delivery that ends the first layer does not change it. @internal */
+	protected readonly promptKind = computed(() => {
+		const state = this.session?.state();
+		return (
+			(state?.banner?.view.envelope ?? state?.envelope)?.firstLayer ??
+			this.policyPrompt()
+		);
+	});
 	/** @internal */
 	protected readonly isNotice = computed(() => this.promptKind() === 'notice');
 	/** @internal */
@@ -714,7 +726,7 @@ export class ConsentBanner {
 			...resolveActionLabels(this.#translations()),
 			...this.session?.state().labels,
 		};
-		const first = this.session?.state().first;
+		const first = this.session?.state().banner?.footer;
 		const own = (action: ConsentBannerButton, text: string | undefined) => {
 			const id = first?.controls[action];
 			return (
@@ -802,8 +814,7 @@ export class ConsentBanner {
 				}
 			});
 		}
-		// The early-tap replay records into the kernel, never the session.
-		if (isPlatformBrowser(inject(PLATFORM_ID)) && !this.session) {
+		if (isPlatformBrowser(inject(PLATFORM_ID))) {
 			this.#replayEarlyTaps();
 		}
 	}
@@ -816,11 +827,15 @@ export class ConsentBanner {
 	 */
 	#replayEarlyTaps(): void {
 		let stop: (() => void) | undefined;
+		const { session } = this;
 		afterNextRender(() => {
-			stop = replayEarlyConsentTaps(this.consent.kernel(), {
-				categories: () => this.consent.consentCategories(),
-				started: () => this.consent.runtime.started,
-			});
+			// Under a session a tap replays only on the banner of the envelope it was made on.
+			stop = session
+				? session.replayEarlyTaps()
+				: replayEarlyConsentTaps(this.consent.kernel(), {
+						categories: () => this.consent.consentCategories(),
+						started: () => this.consent.runtime.started,
+					});
 		});
 		inject(DestroyRef).onDestroy(() => stop?.());
 	}

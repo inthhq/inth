@@ -17,14 +17,15 @@ import type { PresentationAction } from '@inth/sdk/engine';
 import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
 import type {
 	ControllerSession,
+	SurfaceBoundActions,
 	SurfaceController,
 	SurfaceHost,
 	SurfacePressResult,
 	SurfaceRowView,
 	SurfaceSource,
 	SurfaceState,
-	SurfaceView,
 } from '@inth/sdk/ui/utils/envelope-controller';
+import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
 import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
 import type {
 	CarrierId,
@@ -124,8 +125,8 @@ const NO_HOST: SurfaceHost = {
  * whatever surfaces the page mounts.
  *
  * Its behaviour is the shared `createSurfaceController`, the same one the
- * browser and React surfaces wrap. Every action carries the view of the
- * state last rendered (§3.4 rule 3).
+ * browser and React surfaces wrap. Every action goes through the bound
+ * action sets of the state last rendered (§3.4 rule 3).
  *
  * @example
  * ```ts
@@ -179,11 +180,14 @@ export class ConsentSession {
 			this.#shown = untracked(state);
 		});
 
-		// Leaving settings by any way but Save drops the draft (§3.4: nothing is recorded).
+		// Opening settings loads the wording formatter (§2.5); leaving them by
+		// any way but Save drops the draft (§3.4: nothing is recorded).
 		let settingsOpen = false;
 		effect(() => {
 			const open = this.#consent.activeUI() === 'dialog';
-			if (settingsOpen && !open) {
+			if (open) {
+				controller.settingsOpened();
+			} else if (settingsOpen) {
 				controller.closeSettings(NO_HOST);
 			}
 			settingsOpen = open;
@@ -245,17 +249,26 @@ export class ConsentSession {
 	}
 
 	/**
-	 * A footer action on the banner (`first`) or in settings.
+	 * A footer action on the banner (`first`) or in settings, recorded as
+	 * the layer's source or as `source`.
 	 *
 	 * @internal
 	 */
-	act(action: PresentationAction, layer: 'first' | 'settings'): void {
-		this.#controller.act(action, layer, this.#host, this.#viewOf(layer));
+	act(
+		action: PresentationAction,
+		layer: 'first' | 'settings',
+		source?: SurfaceSource
+	): void {
+		this.#actions(layer === 'first' ? 'banner' : 'dialog', source).act(
+			action,
+			this.#host
+		);
 	}
 
 	/**
-	 * Presses a control with the view last rendered: the banner's when the
-	 * source is the banner.
+	 * Presses a control through the rendered state's set for `source`: the
+	 * banner's, settings', the required links' (`widget`), or settings' as
+	 * `custom-ui`.
 	 *
 	 * @internal
 	 */
@@ -263,10 +276,10 @@ export class ConsentSession {
 		control: string,
 		options: { source?: SurfaceSource; value?: boolean } = {}
 	): Promise<SurfacePressResult> {
-		return this.#controller.press(
+		const { source = 'dialog', value } = options;
+		return this.#actions(source).press(
 			control,
-			options,
-			this.#viewOf(options.source === 'banner' ? 'first' : 'settings')
+			value === undefined ? {} : { value }
 		);
 	}
 
@@ -276,18 +289,16 @@ export class ConsentSession {
 		layer: 'first' | 'settings',
 		right?: string
 	): void {
-		this.#controller.pressRight(
+		this.#actions(layer === 'first' ? 'banner' : 'dialog').pressRight(
 			control,
-			layer,
 			this.#host,
-			right,
-			this.#shown.view
+			right
 		);
 	}
 
 	/** "Allow again": a two-step right asks for confirmation first. @internal */
 	lift(control: string, right?: string): void {
-		this.#controller.lift(control, right, this.#shown.view);
+		this.#shown.actions.lift(control, right);
 	}
 
 	/** @internal */
@@ -302,17 +313,17 @@ export class ConsentSession {
 
 	/** Close: `dismiss('close')`. @internal */
 	close(): void {
-		this.#controller.close(this.#viewOf('first'));
+		this.#actions('banner').close();
 	}
 
 	/** An explicit Continue: `dismiss('continue')`. @internal */
 	continue(): void {
-		this.#controller.continue(this.#viewOf('first'));
+		this.#actions('banner').continue();
 	}
 
 	/** A switch row: objection and step switches press at once, others stage. @internal */
 	toggle(control: string, value: boolean): void {
-		this.#controller.toggle(control, value, this.#shown.view);
+		this.#shown.actions.toggle(control, value);
 	}
 
 	/** Escape or Cancel on settings: closes them and drops the draft. @internal */
@@ -330,26 +341,45 @@ export class ConsentSession {
 		return this.#controller.bind(control, element);
 	}
 
-	/** Delivers `carrier`'s notices once `element` is visible for a frame. @internal */
-	observe(carrier: CarrierId, element: Element): () => void {
-		return this.#controller.observe(carrier, element);
+	/**
+	 * Delivers `carrier`'s notices once `element` is visible for a frame;
+	 * `code` marks text code put in place of the pack's, which delivers
+	 * nothing. @internal
+	 */
+	observe(
+		carrier: CarrierId,
+		element: Element,
+		options?: { code?: boolean }
+	): () => void {
+		return this.#controller.observe(carrier, element, options);
+	}
+
+	/**
+	 * Records a tap the early-tap script kept on the server-rendered banner
+	 * before hydration, on the envelope it was made on (§2.5 rule 2).
+	 *
+	 * @internal
+	 */
+	replayEarlyTaps(): () => void {
+		return replayEarlyTaps(this.#controller, this.#host);
 	}
 
 	/**
 	 * The footer a legacy bulk save stands for: `all` presses accept-all,
-	 * `necessary` reject-all and `custom` saves the settings draft.
+	 * `necessary` reject-all and `custom` saves the settings draft, each
+	 * recorded as `custom-ui`.
 	 *
 	 * @internal
 	 */
 	saveLegacy(type: 'all' | 'custom' | 'necessary'): Promise<void> {
 		if (type === 'custom') {
-			this.act('save', 'settings');
+			this.act('save', 'settings', 'custom-ui');
 			return Promise.resolve();
 		}
 		const state = untracked(this.state);
 		const action = type === 'all' ? 'accept' : 'reject';
 		const id =
-			state.settings?.controls[action] ?? state.first?.controls[action];
+			state.settings?.controls[action] ?? state.banner?.footer.controls[action];
 		if (id === undefined) {
 			return Promise.resolve();
 		}
@@ -357,9 +387,24 @@ export class ConsentSession {
 		return this.press(id, { source: 'custom-ui' }).then(() => undefined);
 	}
 
-	#viewOf(layer: 'first' | 'settings'): SurfaceView | null {
-		const shown = this.#shown;
-		return layer === 'first' ? (shown.banner?.view ?? shown.view) : shown.view;
+	/**
+	 * The rendered state's bound actions for `layer`: the banner's (settings'
+	 * once it closed), settings', or the required links'; a headless source
+	 * records under settings' set unless it acts on the open banner.
+	 */
+	#actions(layer: SurfaceSource, source?: SurfaceSource): SurfaceBoundActions {
+		const { actions: settings, banner, persistent } = this.#shown;
+		let actions = settings;
+		if (layer === 'banner') {
+			actions = banner?.actions ?? settings;
+		} else if (layer === 'widget') {
+			({ actions } = persistent);
+		} else if (layer === 'custom-ui') {
+			actions = settings.as('custom-ui');
+		}
+		return source === undefined || source === actions.source
+			? actions
+			: actions.as(source);
 	}
 
 	#pressControl(
@@ -367,38 +412,29 @@ export class ConsentSession {
 		checked: boolean | undefined,
 		options: { value?: boolean; source?: SurfaceSource }
 	): void {
-		const source = options.source ?? 'custom-ui';
-		const layer = source === 'banner' ? 'first' : 'settings';
+		// The banner's set while the banner shows this control, else settings'.
+		const actions = this.#actions(
+			control.layer === 'first' && this.#shown.banner ? 'banner' : 'dialog',
+			options.source ?? 'custom-ui'
+		);
 		if (control.value !== undefined) {
 			const value = options.value ?? !checked;
 			if (DRAFT_KINDS.has(control.kind)) {
-				this.toggle(control.id, value);
+				actions.toggle(control.id, value);
 			} else {
-				void this.press(control.id, { source, value });
+				void actions.press(control.id, { value });
 			}
 		} else if (control.kind === 'right-link') {
-			this.pressRight(control.id, layer);
+			actions.pressRight(control.id, this.#host);
 		} else if (control.kind === 'close') {
-			this.close();
+			actions.close();
 		} else if (control.kind === 'acknowledge') {
-			this.act('dismiss', layer);
+			actions.act('dismiss', this.#host);
 		} else if (control.kind === 'settings-link') {
 			this.openSettings();
 		} else {
-			void this.press(control.id, { source });
+			void actions.press(control.id);
 		}
-	}
-
-	/** A persistent right link: an alternative group opens settings, which list each right. */
-	#pressPersistentRight(control: string): void {
-		const entry = this.#shown.view?.envelope.controls.find(
-			(c) => c.id === control
-		);
-		if ((entry?.rights?.length ?? 0) > 1) {
-			this.openSettings();
-			return;
-		}
-		void this.press(control, { source: 'widget' });
 	}
 
 	/** The required links and the contract-2 rules, in `<body>` after the page's sheets. */
@@ -425,9 +461,10 @@ export class ConsentSession {
 			observe: (carrier, element) => this.observe(carrier, element),
 			openSettings: () => this.openSettings(),
 			pressNotice: (control) => {
-				void this.press(control, { source: 'widget' });
+				void this.#shown.persistent.actions.press(control);
 			},
-			pressRight: (control) => this.#pressPersistentRight(control),
+			pressRight: (control) =>
+				this.#shown.persistent.actions.pressRight(control, this.#host),
 		});
 		const order = afterEveryRender(() => links.keepInOrder());
 		const draw = effect(() => {

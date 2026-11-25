@@ -95,7 +95,8 @@ export class HeadlessConsent {
 			}
 			this.#session.act(
 				action,
-				this.#consent.activeUI() === 'dialog' ? 'settings' : 'first'
+				this.#consent.activeUI() === 'dialog' ? 'settings' : 'first',
+				'custom-ui'
 			);
 			return;
 		}
@@ -145,7 +146,7 @@ export class HeadlessConsent {
 			return { ...resolved, isVisible: activeUI === surface };
 		}
 		// Contract 2: the envelope decides the actions and when they show (§4.2).
-		const actions = banner ? state.first : state.settings;
+		const actions = banner ? state.banner?.footer : state.settings;
 		return {
 			...resolved,
 			actionGroups:

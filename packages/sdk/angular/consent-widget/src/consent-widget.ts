@@ -256,6 +256,9 @@ type ChoiceCategory = Exclude<AllConsentNames, 'necessary'>;
 			[equalActions]="equalActions()"
 			[action]="actionButton"
 		>
+			@if (sessionState()?.staleNote; as stale) {
+				<output data-testid="consent-dialog-stale">{{ stale }}</output>
+			}
 			@if (sessionLinks(); as links) {
 				<div
 					[class]="resolvedNoStyle() ? '' : bannerStyles.rights || ''"

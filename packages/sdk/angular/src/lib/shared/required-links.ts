@@ -7,7 +7,10 @@
 import type { Renderer2 } from '@angular/core';
 import styles from '@inth/sdk/ui/styles/components/consent-banner';
 import type { SurfaceState } from '@inth/sdk/ui/utils/envelope-controller';
-import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
+import {
+	BANNER_OPEN_ATTRIBUTE,
+	SESSION_CLASSES,
+} from '@inth/sdk/ui/utils/envelope-styles';
 import type {
 	CarrierId,
 	SurfaceControl,
@@ -86,7 +89,8 @@ const keyOf = (state: SurfaceState, noStyle: boolean): string => {
 		noStyle,
 		text.dir,
 		text.language,
-		text.slot('settingsLink.label')?.text,
+		persistent.label,
+		state.banner === null,
 		state.exercisedText,
 		state.noticeHref,
 		[
@@ -182,9 +186,9 @@ export const createRequiredLinks = function createRequiredLinks(
 			return;
 		}
 		const region = renderer.createElement('nav');
-		const name = text.slot('settingsLink.label')?.text;
-		if (name !== undefined) {
-			renderer.setAttribute(region, 'aria-label', name);
+		renderer.setAttribute(region, 'aria-label', persistent.label);
+		if (state.banner !== null) {
+			renderer.setAttribute(region, BANNER_OPEN_ATTRIBUTE, '');
 		}
 		if (!noStyle) {
 			renderer.setAttribute(

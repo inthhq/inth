@@ -63,6 +63,7 @@ export const angularSurfaceAdapter =
 			waiting.clear();
 		});
 		return {
+			narrow: dom.narrow,
 			observeVisible: (element, visible) =>
 				zone.runOutsideAngular(() =>
 					dom.observeVisible(element, () => zone.run(visible))
@@ -86,7 +87,11 @@ export const angularSurfaceAdapter =
 /** What the binding directive needs from `ConsentSession`. @internal */
 export interface SessionBinder {
 	bind: (control: string, element: Element) => () => void;
-	observe: (carrier: CarrierId, element: Element) => () => void;
+	observe: (
+		carrier: CarrierId,
+		element: Element,
+		options?: { code?: boolean }
+	) => () => void;
 	readonly surfaceText: Signal<SurfaceText>;
 }
 
@@ -120,6 +125,8 @@ export class SessionBinding {
 	readonly carrier = input<CarrierId | undefined>(undefined, {
 		alias: 'inthSessionCarrier',
 	});
+	/** The carrier shows text code put in place of the pack's: it delivers nothing. */
+	readonly code = input(false, { alias: 'inthSessionCode' });
 	/** The control whose label the host shows; the host's own content is replaced. */
 	readonly label = input<SurfaceControl | undefined>(undefined, {
 		alias: 'inthSessionLabel',
@@ -144,7 +151,7 @@ export class SessionBinding {
 		effect((onCleanup) => {
 			const carrier = this.carrier();
 			if (carrier) {
-				onCleanup(session.observe(carrier, element));
+				onCleanup(session.observe(carrier, element, { code: this.code() }));
 			}
 		});
 		const renderer = inject(Renderer2);
