@@ -253,6 +253,11 @@ export const createSessionKernel = function createSessionKernel(
 		if (disposed) {
 			return { error: new Error('The kernel was disposed'), ok: false };
 		}
+		if (contractTwo()) {
+			handingOver = null;
+			// oxlint-disable-next-line no-use-before-define -- Runs only after the kernel is assembled.
+			return init();
+		}
 		const { backendURL, fetch } = config.session;
 		const kernel = contractOne.createKernel({
 			...config,
