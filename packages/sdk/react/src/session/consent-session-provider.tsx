@@ -26,6 +26,13 @@ import { ConsentRequiredLinks } from './required-links';
 export interface ConsentSessionProviderProps {
 	/** A started contract-2 session from `createConsentSession({ contract: 2, … })`. */
 	session: ReactConsentSession;
+	/**
+	 * The surface controller over `session`, when the page already has one:
+	 * surfaces outside this tree (an Astro banner beside a dialog island)
+	 * then share its banner lifecycle, draft and pending confirmation. The
+	 * page owns it, so it also renders the required links and disposes it.
+	 */
+	controller?: SurfaceController;
 	children?: ReactNode;
 }
 
@@ -41,14 +48,22 @@ const elementRef = (attach: (element: Element) => () => void): ElementRef => {
 /**
  * One controller per session. Each effect disposes its own controller once
  * no effect holds it: Strict Mode's unmount and remount in one commit keeps
- * it, and a new session disposes the old one.
+ * it, and a new session disposes the old one. A shared controller belongs
+ * to the page and is never disposed here.
  */
 const useController = function useController(
-	session: ReactConsentSession
+	session: ReactConsentSession,
+	shared: SurfaceController | undefined
 ): SurfaceController {
-	const controller = useMemo(() => createSurfaceController(session), [session]);
+	const controller = useMemo(
+		() => shared ?? createSurfaceController(session),
+		[session, shared]
+	);
 	const held = useRef<SurfaceController | null>(null);
 	useEffect(() => {
+		if (controller === shared) {
+			return;
+		}
 		held.current = controller;
 		return () => {
 			held.current = null;
@@ -58,7 +73,7 @@ const useController = function useController(
 				}
 			});
 		};
-	}, [controller]);
+	}, [controller, shared]);
 	return controller;
 };
 
@@ -82,9 +97,10 @@ const useController = function useController(
  */
 export const ConsentSessionProvider = ({
 	session,
+	controller: shared,
 	children,
 }: ConsentSessionProviderProps) => {
-	const controller = useController(session);
+	const controller = useController(session, shared);
 	const state = useSyncExternalStore(
 		controller.subscribe,
 		controller.getState,
@@ -139,7 +155,7 @@ export const ConsentSessionProvider = ({
 		<SessionSurfaceContext.Provider value={surface}>
 			<style nonce={nonce}>{SESSION_CSS}</style>
 			{children}
-			<ConsentRequiredLinks surface={surface} />
+			{shared ? null : <ConsentRequiredLinks surface={surface} />}
 		</SessionSurfaceContext.Provider>
 	);
 };

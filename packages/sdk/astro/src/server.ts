@@ -529,7 +529,12 @@ export type {
 	BrandingModel,
 	BrandingModelInput,
 } from './banner/branding-model';
-export { iabPromptClassNames, promptClassNames } from './banner/class-names';
+export {
+	iabPromptClassNames,
+	promptClassNames,
+	sessionPromptClassNames,
+} from './banner/class-names';
+export type { AstroFirstPaint } from './banner/first-paint-surface';
 export type {
 	ClassNameMap,
 	IABPromptClassNames,
@@ -543,7 +548,11 @@ export type {
 	IABPromptModelInput,
 	IABPromptProps,
 } from './banner/iab-prompt-model';
-export { joinClasses, resolvePromptModel } from './banner/prompt-model';
+export {
+	joinClasses,
+	resolvePromptModel,
+	resolveSessionPromptModel,
+} from './banner/prompt-model';
 export {
 	buildConsentBootJSON,
 	buildLocalsBootJSON,
@@ -555,12 +564,19 @@ export { EARLY_CONSENT_TAP_SCRIPT } from '@inth/sdk/surface-actions';
 export {
 	IAB_PROMPT_SLOT_ATTRIBUTE,
 	PROMPT_SLOT_ATTRIBUTE,
+	SESSION_BANNER_ATTRIBUTE,
+	SESSION_CSS_ATTRIBUTE,
+	SESSION_PROMPT_SLOT_ATTRIBUTE,
 } from './banner/slot';
 export type {
 	PromptAction,
 	PromptModel,
 	PromptModelInput,
 	PromptProps,
+	PromptSession,
+	PromptSessionLink,
+	PromptSessionSwitch,
+	SessionPromptModelInput,
 } from './banner/prompt-model';
 export type { KernelConfig } from '@inth/sdk/engine';
 

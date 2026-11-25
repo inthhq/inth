@@ -15,6 +15,7 @@ import actionStyles from '@inth/sdk/ui/styles/components/consent-actions';
 import bannerStyles from '@inth/sdk/ui/styles/components/consent-banner';
 import iabBannerStyles from '@inth/sdk/ui/styles/components/iab-consent-banner';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
+import switchStyles from '@inth/sdk/ui/styles/components/switch';
 
 /** Class names for one component, keyed by the stylesheet's own names. */
 export type ClassNameMap = Record<string, string | undefined>;
@@ -27,6 +28,8 @@ export interface PromptClassNames {
 	branding: ClassNameMap;
 	/** Optional: maps built against an earlier release do not carry it. */
 	legalLinks?: ClassNameMap;
+	/** Optional, as `legalLinks`: a contract-2 first-layer objection switch. */
+	switch?: ClassNameMap;
 }
 
 /** The class maps the IAB banner and its branding tag read. */
@@ -79,6 +82,12 @@ export const promptClassNames: PromptClassNames = {
 	]),
 	button: pick(buttonStyles, ['button']),
 	legalLinks: pick(legalLinkStyles, ['legalLink']),
+};
+
+/** The contract-2 banner's: the banner's, and the objection switch's. */
+export const sessionPromptClassNames: PromptClassNames = {
+	...promptClassNames,
+	switch: pick(switchStyles, ['root', 'thumb', 'track']),
 };
 
 /** The IAB banner's class names, trimmed to the ones its markup uses. */

@@ -90,6 +90,7 @@ import {
 	readPageNonce,
 } from './browser/page-state';
 import type * as PromptRenderer from './browser/render-prompt';
+import type { SessionSurfaces } from './browser/session-surfaces';
 import type { EarlyDialog, EngineHandoff } from './browser/shell';
 import type {
 	AstroConsentClient,
@@ -171,6 +172,7 @@ const NONCE_BEARING_SELECTOR = [
 	`style#${THEME_STYLE_ELEMENT_ID}`,
 	'style[data-inth-styles="inth-first-paint"]',
 	'style[data-inth-styles="inth-iab-first-paint"]',
+	'style[data-inth-session-css]',
 	...SCRIPT_TAG_GATE_ATTRIBUTES.map((name) => `script[${name}]`),
 ].join(', ');
 
@@ -266,6 +268,39 @@ let releaseBlocking: (() => void) | null = null;
  * Keyed by client so it stays off the public {@link AstroConsentClient}.
  */
 const dialogRecovery = new WeakMap<AstroConsentClient, () => Promise<void>>();
+
+/**
+ * The contract-2 surfaces of a client whose `clientEntrypoint` passed a
+ * session. Keyed by client so they stay off the public {@link AstroConsentClient}.
+ */
+const sessionSurfaces = new WeakMap<
+	AstroConsentClient,
+	Promise<SessionSurfaces | null>
+>();
+
+declare const process: { env: { NODE_ENV?: string } };
+
+const deprecationsWarned = new Set<string>();
+
+/** One development warning per legacy wrapper, naming its replacement (§4.5). */
+const warnDeprecated = function warnDeprecated(
+	name: string,
+	replacement: string
+): void {
+	try {
+		if (process.env.NODE_ENV === 'production') {
+			return;
+		}
+	} catch {
+		// No bundler-defined environment: development.
+	}
+	if (!deprecationsWarned.has(name)) {
+		deprecationsWarned.add(name);
+		console.warn(
+			`@inth/astro: ${name}() is deprecated on contract 2; use getConsentClient().session.${replacement}.`
+		);
+	}
+};
 
 /**
  * Takes over a dialog the first-load shell mounted before the engine.
@@ -682,10 +717,20 @@ const createClient = function createClient(
 		return true;
 	};
 
+	const session = extension.session ?? null;
+	let pendingSurfaces: Promise<SessionSurfaces | null> | null = null;
+
 	const client: AstroEngineClient = {
 		// Under an IAB policy the blanket goes through the CMP handle, so the
 		// TC string records it. Any surface closes on the local record.
 		async acceptAll() {
+			// Contract 1 records in this task, so the open surface closes at once.
+			const surfaces = pendingSurfaces && (await pendingSurfaces);
+			if (surfaces) {
+				warnDeprecated('acceptAll', "press('accept-all')");
+				await surfaces.legacy.press('accept-all');
+				return;
+			}
 			await saveConsentBlanket(runtime.kernel, 'all', runtime.iab);
 		},
 		closeDialog() {
@@ -703,6 +748,7 @@ const createClient = function createClient(
 			disposed = true;
 			resetDialogWarming();
 			detachPageSwapListeners();
+			void (async () => (await pendingSurfaces)?.dispose())();
 			releaseBlocking?.();
 			void dialog?.destroy();
 			dialog = null;
@@ -756,12 +802,27 @@ const createClient = function createClient(
 				showConsentSurface(runtime.kernel, 'dialog');
 				return;
 			}
-			// Decide against the settled resolution: an init still in flight is
-			// not "no policy". Nothing to open without a rule that owes UI, which
-			// excludes a `none` rule with no rights.
-			await whenPolicySettled(runtime.kernel);
-			if (disposed || !hasConsentUI(runtime.kernel.getSnapshot())) {
-				return;
+			const surfaces = pendingSurfaces && (await pendingSurfaces);
+			if (surfaces) {
+				// On contract 2 the envelope, not the contract-1 rule, says
+				// whether there is anything to show.
+				if (disposed || surfaces.controller.getState().envelope === null) {
+					return;
+				}
+				if (options.ui !== 'react') {
+					console.error(
+						`@inth/astro: the contract-2 preference dialog renders with ui: 'react'; the ${options.ui} dialog does not read a session yet.`
+					);
+					return;
+				}
+			} else {
+				// Decide against the settled resolution: an init still in flight
+				// is not "no policy". Nothing to open without a rule that owes UI,
+				// which excludes a `none` rule with no rights.
+				await whenPolicySettled(runtime.kernel);
+				if (disposed || !hasConsentUI(runtime.kernel.getSnapshot())) {
+					return;
+				}
 			}
 			if (opening) {
 				await opening;
@@ -813,6 +874,10 @@ const createClient = function createClient(
 								readDialogDisableAnimation(kind) ?? options.disableAnimation,
 						},
 						runtime,
+						session:
+							session && surfaces
+								? { controller: surfaces.controller, session }
+								: undefined,
 						tab,
 						target,
 					});
@@ -841,18 +906,56 @@ const createClient = function createClient(
 		options,
 		ready: Promise.resolve(),
 		async rejectAll() {
+			const surfaces = pendingSurfaces && (await pendingSurfaces);
+			if (surfaces) {
+				warnDeprecated('rejectAll', "press('reject-all')");
+				await surfaces.legacy.press('reject-all');
+				return;
+			}
 			await saveConsentBlanket(runtime.kernel, 'none', runtime.iab);
 		},
 		runtime,
 		async save(consents: AstroConsentSaveInput) {
+			const surfaces = pendingSurfaces && (await pendingSurfaces);
+			if (surfaces) {
+				warnDeprecated('save', 'set() and save()');
+				surfaces.legacy.save(consents);
+				return;
+			}
 			await saveConsentSurface(runtime.kernel, () =>
 				runtime.kernel.commands.save(consents)
 			);
 		},
+		session,
 		subscribe(listener) {
 			return runtime.kernel.subscribe(listener);
 		},
 	};
+
+	if (session) {
+		pendingSurfaces = (async () => {
+			const { attachSessionSurfaces } =
+				await import('./browser/session-surfaces');
+			if (disposed) {
+				return null;
+			}
+			return attachSessionSurfaces(session, {
+				branding: () => runtime.kernel.getSnapshot().branding,
+				dialogOpen: () => runtime.kernel.getSnapshot().activeUI === 'dialog',
+				disableAnimation: options.disableAnimation,
+				host: {
+					closeSettings: () => client.closeDialog(),
+					openSettings: () => {
+						void client.openDialog('preferences');
+					},
+				},
+				legalLinks: options.legalLinks,
+				nonce: pageNonce ?? readPageNonce(),
+				theme: options.theme,
+			});
+		})();
+		sessionSurfaces.set(client, pendingSurfaces);
+	}
 
 	Object.defineProperty(client, EVENTS_KEY, {
 		configurable: true,
@@ -1094,7 +1197,12 @@ const attach = function attach(client: AstroConsentClient): void {
 	const snapshot = client.getConsent();
 	ensurePromptRendered(client, snapshot);
 	syncBannerVisibility(snapshot);
-	syncSurfaceVisibility(snapshot);
+	const surfaces = sessionSurfaces.get(client);
+	if (surfaces) {
+		void (async () => (await surfaces)?.refresh())();
+	} else {
+		syncSurfaceVisibility(snapshot);
+	}
 	activateGatedScripts(snapshot, document, pageNonce);
 };
 
@@ -1157,7 +1265,12 @@ export const boot = function boot(
 		}
 		ensurePromptRendered(client, snapshot);
 		syncBannerVisibility(snapshot);
-		syncSurfaceVisibility(snapshot);
+		const surfaces = sessionSurfaces.get(client);
+		if (surfaces) {
+			void (async () => (await surfaces)?.sync())();
+		} else {
+			syncSurfaceVisibility(snapshot);
+		}
 		activateGatedScripts(snapshot, document, pageNonce);
 	});
 

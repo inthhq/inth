@@ -156,6 +156,13 @@ export const astroStoryVariants: readonly AstroStoryVariant[] = [
 		options: { colorScheme: 'light', iab: true },
 		ui: 'vue',
 	},
+	{
+		component: 'consent-banner',
+		id: 'consent-banner--session',
+		// Contract 2: the browser renders the banner from the story's session.
+		props: { envelope: null },
+		ui: 'react',
+	},
 ];
 
 /**
