@@ -16,8 +16,7 @@ import type {
 import { PURPOSES } from '@inth/policy-packs/vocabulary';
 import type { V2State } from '@inth/sdk-schema/v2';
 
-export const RECORD_V4_KEY = 'inth-v4';
-export const TEST_RECORD_V4_KEY = 'inth-test-v4';
+export { RECORD_V4_KEY, TEST_RECORD_V4_KEY } from '../libs/storage-keys';
 export const RECORD_V4_COOKIE_MAX_BYTES = 1024;
 
 export type DecisionActor = 'subject' | 'guardian' | 'agent';

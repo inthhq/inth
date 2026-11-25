@@ -7,8 +7,8 @@
  * The record v4 cookie is unsigned, so it only ever restricts: its
  * restriction codes and refused decisions apply with their scope, and
  * anything it leaves unknown (`x=*`, `o=*`, a code or delta this policy
- * can't name, a malformed record) applies every restriction or refusal it
- * could stand for. No gate opens on a grant unless the caller hands in an
+ * can't name, a malformed record, or a v3 or c15t cookie without a record
+ * v4 one) applies every restriction or refusal it could stand for. No gate opens on a grant unless the caller hands in an
  * authenticated `State` (api.md §4.11), whose grants keep their own act
  * instants. `Sec-GPC` on the page request applies the policy's signal
  * bindings for first paint only. Nothing here writes.
@@ -51,6 +51,7 @@ import type {
 	V2WireCommand,
 } from '@inth/sdk-schema/v2';
 
+import { v3RecordNames } from '../libs/storage-keys';
 import type {
 	FirstPaintPayload,
 	FirstPaintRequest,
@@ -700,8 +701,17 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 	const policy = toClientPolicy(init);
 	const at = iso(options.now ?? Date.now());
 	const cookieName = testContext ? TEST_RECORD_V4_KEY : RECORD_V4_KEY;
-	const raw = cookieValue(headerOf(options.headers, 'cookie'), cookieName);
-	const read = readCookie(raw);
+	const cookieHeader = headerOf(options.headers, 'cookie');
+	const raw = cookieValue(cookieHeader, cookieName);
+	let read = readCookie(raw);
+	// A v3 record's restrictions reach record v4 only once the browser imports it.
+	if (
+		read.kind === 'absent' &&
+		!testContext &&
+		v3RecordNames().some((name) => cookieValue(cookieHeader, name))
+	) {
+		read = { kind: 'malformed' };
+	}
 	let { answered, state } = serverState(
 		read,
 		policy,
