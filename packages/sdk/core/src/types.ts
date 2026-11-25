@@ -152,8 +152,35 @@ export interface FirstPaintPayload {
 	readonly gpc: boolean;
 }
 
+declare const VERIFIED_STATE: unique symbol;
+
+/**
+ * A visitor's `State` a server read from the backend's `/v1/consent/state`
+ * with the subject's credentials (`readVerifiedState` from
+ * `@inth/sdk-core/session`). Only that function makes one; structural, like
+ * {@link SnapshotGate}.
+ */
+export interface VerifiedState {
+	readonly [VERIFIED_STATE]: true;
+}
+
+/** What the site knows of the visitor's age (impl/sdk.md §3.3): a range in whole years, or `'unknown'`. */
+export type FirstPaintAge =
+	| 'unknown'
+	| { readonly atLeast?: number; readonly below?: number };
+
+/** The visitor inputs a server render resolves its contract-2 first paint with. */
+export interface FirstPaintInput {
+	/** Sent as `/init`'s `age`; `'unknown'` when omitted. Never a birth date. */
+	readonly age?: FirstPaintAge;
+	/** Hex part of the build's `code-registration:` digest, sent as `/init`'s `b`. */
+	readonly registration?: string;
+	/** The only source of grants at first paint; without it no gate opens on a grant. */
+	readonly state?: VerifiedState;
+}
+
 /** What a server render hands a contract-2 first-paint resolver. */
-export interface FirstPaintRequest {
+export interface FirstPaintRequest extends FirstPaintInput {
 	/** The backend's base URL; empty for a route the render answers in-process. */
 	readonly backendURL: string;
 	readonly fetch: (
@@ -172,16 +199,26 @@ export interface FirstPaintRequest {
 	readonly request: { get: (name: string) => string | null };
 	readonly language?: string;
 	readonly now?: number;
+	/**
+	 * Manifest mode: read the visitor's row from the contract-2 manifest
+	 * table (impl/sdk.md §3.10) before relaying `/init`. `territory` is the
+	 * CDN's place; without it the table answers only when every territory
+	 * gets the same row.
+	 */
+	readonly manifest?: { readonly territory?: string };
 }
 
 /**
- * Relays a contract-2 `/init` and computes the first paint, or answers
- * `null` when the project answers contract 1. `firstPaintForRequest` from
- * `@inth/sdk-core/session` is one.
+ * Relays a contract-2 `/init` and computes the first paint, or answers the
+ * `/init` body when the project answers contract 1, so the render maps it
+ * without asking again. `firstPaintForRequest` from `@inth/sdk-core/session`
+ * is one.
  */
 export type FirstPaintResolver = (
 	request: FirstPaintRequest
-) => Promise<FirstPaintPayload | null>;
+) => Promise<
+	FirstPaintPayload | { readonly contract: 1; readonly body: unknown }
+>;
 
 /** The contract-2 policy as every snapshot types it; see {@link SnapshotGate}. */
 export interface SnapshotPolicy {

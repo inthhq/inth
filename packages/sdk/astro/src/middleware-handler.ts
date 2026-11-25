@@ -23,6 +23,16 @@ export interface ConsentMiddlewareOptions {
 	 */
 	firstPaint?: ResolveConsentContextOptions['firstPaint'];
 	/**
+	 * Contract 2: this request's age, registration and verified state for
+	 * {@link firstPaint}; see `resolveConsentContext`. Not called for
+	 * prerendered routes. One that throws resolves without them.
+	 */
+	firstPaintInput?: (
+		context: APIContext
+	) =>
+		| ResolveConsentContextOptions['firstPaintInput']
+		| Promise<ResolveConsentContextOptions['firstPaintInput']>;
+	/**
 	 * Resolve this request's banner-experiment arm, for example from a
 	 * feature flag or a cookie. Overrides a static `experiment.arm`.
 	 * Return `undefined` to run no experiment for the request. Not called
@@ -108,10 +118,16 @@ export const createConsentMiddleware = function createConsentMiddleware(
 			options.experiment && !prerendered
 				? await middlewareOptions.experimentArm?.(context)
 				: undefined;
+		const firstPaintInput = prerendered
+			? undefined
+			: await Promise.resolve()
+					.then(() => middlewareOptions.firstPaintInput?.(context))
+					.catch(() => undefined);
 		context.locals.inth = await resolveConsentContext({
 			experimentArm,
 			fetch: middlewareOptions.fetch,
 			firstPaint: middlewareOptions.firstPaint,
+			firstPaintInput,
 			headers,
 			onBackgroundRevalidate: (revalidation) =>
 				waitUntilFromLocals(revalidation, context.locals),

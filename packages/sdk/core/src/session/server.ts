@@ -43,17 +43,25 @@ import type {
 } from '@inth/policy-packs/types';
 import { COUNTRY_HEADERS, REGION_HEADERS } from '@inth/sdk-schema/types';
 import { encodeAgeParam, V2_SEMANTICS } from '@inth/sdk-schema/v2';
-import type { V2InitQuery, V2State, V2WireCommand } from '@inth/sdk-schema/v2';
+import type {
+	V2InitQuery,
+	V2Manifest,
+	V2State,
+	V2StateRequest,
+	V2WireCommand,
+} from '@inth/sdk-schema/v2';
 
 import type {
 	FirstPaintPayload,
 	FirstPaintRequest,
 	FirstPaintResolver,
+	VerifiedState as VerifiedStateBrand,
 } from '../types';
 import type { ClientPolicy } from './client-policy.model';
 import { SUPPORTED_SEMANTICS, toClientPolicy } from './client-policy.model';
 import { acceptAllActs, rejectAllActs } from './commands.model';
 import type { ActDraft } from './commands.model';
+import { createManifestTransport } from './manifest';
 import {
 	decisionDeltaKey,
 	decisionKey,
@@ -76,6 +84,54 @@ type HeaderSource =
 	| { get: (name: string) => string | null }
 	| Readonly<Record<string, string | readonly string[] | undefined>>;
 
+/** A `State` read from `/v1/consent/state` by {@link readVerifiedState}. */
+export type VerifiedState = V2State & VerifiedStateBrand;
+
+export interface ReadVerifiedStateOptions {
+	/** The project URL; ignored when `transport` is given. */
+	backendURL?: string;
+	transport?: V2Transport;
+	fetch?: FetchLike;
+	/** Signed test context; reads the test partition (api.md §4.11). */
+	testContext?: string | null;
+	/** The subject whose state to read: the device's own needs only its id. */
+	subjectId: string;
+	property: string | null;
+	/** Reads known-person state too. */
+	identityToken?: string;
+}
+
+/**
+ * Reads a visitor's `State` from the backend with the subject's
+ * credentials, for a first paint that may open gates on its grants. The
+ * record v4 cookie is unsigned and never grants; this is the only way to
+ * make a {@link VerifiedState}.
+ *
+ * @throws {V2RequestError} When `/state` answers an error.
+ */
+export const readVerifiedState = async function readVerifiedState(
+	options: ReadVerifiedStateOptions
+): Promise<VerifiedState> {
+	if (!options.transport && !options.backendURL) {
+		throw new TypeError('readVerifiedState needs a backendURL or transport');
+	}
+	const transport =
+		options.transport ??
+		createV2Transport({
+			backendURL: options.backendURL as string,
+			fetch: options.fetch,
+			testContext: options.testContext,
+		});
+	const body: V2StateRequest = {
+		property: options.property,
+		subjectId: options.subjectId,
+	};
+	if (options.identityToken) {
+		body.identityToken = options.identityToken;
+	}
+	return (await transport.state(body)) as VerifiedState;
+};
+
 export interface FirstPaintOptions {
 	/** The project URL; ignored when `transport` is given. */
 	backendURL?: string;
@@ -90,11 +146,11 @@ export interface FirstPaintOptions {
 	/** Request instant (default now). */
 	now?: number;
 	/**
-	 * The visitor's `State` read with authority the caller holds (an
-	 * identified `/state`). The only source of grants: without it no gate
-	 * opens on a grant, and the browser decides after hydration.
+	 * The visitor's `State` from {@link readVerifiedState}. The only source
+	 * of grants: without it no gate opens on a grant, and the browser
+	 * decides after hydration.
 	 */
-	state?: V2State;
+	state?: VerifiedState;
 }
 
 export interface InstantOutcomes {
@@ -440,7 +496,7 @@ export const serverState = function serverState(
 	policy: ClientPolicy,
 	policyHash: string,
 	at: string,
-	verified?: V2State
+	verified?: VerifiedState
 ): ServerState {
 	let state = verified ? seedFromServer(verified) : initialState();
 	if (read.kind === 'absent') {
@@ -474,13 +530,19 @@ export const serverState = function serverState(
 		),
 		...deltas.flatMap((d) => (d.value && d.target ? [d.target.grant] : [])),
 	];
+	// A claimed answer ages from the cookie's last act, so the first layer
+	// asks again once its period would have passed.
+	const answeredAt =
+		cookie.lastActAt === null
+			? at
+			: iso(Math.min(cookie.lastActAt, Date.parse(at)));
 	const answered: SessionState = {
 		...state,
 		grants: [
 			...state.grants,
 			...claimed.map((grant, index) => ({
 				...grant,
-				at,
+				at: answeredAt,
 				requestId: 'cookie',
 				seq: state.seq + index + 1,
 			})),
@@ -703,25 +765,50 @@ export const firstPaintPayload = function firstPaintPayload(
 	};
 };
 
+/** The contract-2 manifests this server process read, until each one's `validUntil`. */
+const serverManifests = new Map<string, V2Manifest>();
+
 /**
  * {@link resolveFirstPaint} for a server render's adapter: relays `/init`
- * through the render's own fetch and headers and answers the page payload,
- * or `null` when the project answers contract 1.
+ * (or reads the manifest table in manifest mode) through the render's own
+ * fetch and headers and answers the page payload, or the `/init` body when
+ * the project answers contract 1.
  */
 export const firstPaintForRequest: FirstPaintResolver =
-	async function firstPaintForRequest(
-		request: FirstPaintRequest
-	): Promise<FirstPaintPayload | null> {
-		const paint = await resolveFirstPaint({
+	async function firstPaintForRequest(request: FirstPaintRequest) {
+		const testContext = request.request.get(TEST_CONTEXT_HEADER);
+		const relay = {
+			backendURL: request.backendURL,
+			fetch: request.fetch,
+			headers: { ...request.headers },
+			testContext,
+		};
+		const options: FirstPaintOptions = {
 			headers: request.request,
 			language: request.language,
 			now: request.now,
-			transport: createV2Transport({
-				backendURL: request.backendURL,
-				fetch: request.fetch,
-				headers: { ...request.headers },
-				testContext: request.request.get(TEST_CONTEXT_HEADER),
-			}),
-		});
-		return paint.contract === 2 ? firstPaintPayload(paint) : null;
+			transport: request.manifest
+				? createManifestTransport({
+						...relay,
+						// A signed test context reads its own table.
+						cache: testContext ? undefined : serverManifests,
+						now:
+							request.now === undefined
+								? undefined
+								: () => request.now as number,
+						territory: request.manifest.territory,
+					})
+				: createV2Transport(relay),
+		};
+		if (request.age !== undefined) {
+			options.age = request.age as AgeInput;
+		}
+		if (request.registration) {
+			options.registration = request.registration;
+		}
+		if (request.state) {
+			options.state = request.state as VerifiedState;
+		}
+		const paint = await resolveFirstPaint(options);
+		return paint.contract === 2 ? firstPaintPayload(paint) : paint;
 	};

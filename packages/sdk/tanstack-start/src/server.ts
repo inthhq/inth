@@ -76,7 +76,11 @@ import {
 	resolveRequestConsent,
 	resolveServerMode,
 } from '@inth/sdk/server';
-import type { FirstPaintResolver, ManifestCache } from '@inth/sdk/server';
+import type {
+	FirstPaintInput,
+	FirstPaintResolver,
+	ManifestCache,
+} from '@inth/sdk/server';
 
 import { handledRequestFor } from './libs/handled-request';
 import { isPrerendering } from './libs/prerendering';
@@ -198,6 +202,12 @@ export interface ResolveConsentOptions extends ConsentRequestOptions {
 	 * A project that answers contract 1 resolves as without it.
 	 */
 	firstPaint?: FirstPaintResolver;
+	/**
+	 * Contract 2: the visitor's age, the build's registration and a state
+	 * from `readVerifiedState`, for {@link firstPaint}. Without them `/init`
+	 * is asked for an unknown age and no gate opens on a grant.
+	 */
+	firstPaintInput?: FirstPaintInput;
 	/**
 	 * How the visitor's policy is resolved. The state carries it to
 	 * `InthProvider`.
@@ -407,6 +417,7 @@ const resolveConsentState = async function resolveConsentState(
 		experiment: options.experiment,
 		fetch: options.fetch,
 		firstPaint: options.firstPaint,
+		firstPaintInput: options.firstPaintInput,
 		forwardHeaders: options.forwardHeaders,
 		journey: options.journey,
 		now: options.now,

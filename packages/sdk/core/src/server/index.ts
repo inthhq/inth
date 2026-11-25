@@ -48,9 +48,12 @@ export {
 	resolveRequestConsent,
 } from './request-consent';
 export type {
+	FirstPaintAge,
+	FirstPaintInput,
 	FirstPaintPayload,
 	FirstPaintRequest,
 	FirstPaintResolver,
+	VerifiedState,
 } from '../types';
 export type { FetchCachedGvlOptions } from './gvl-cache';
 export { fetchServerGvl } from './gvl-cache';

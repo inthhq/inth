@@ -24,6 +24,7 @@ import { isIABConfigured } from '@inth/sdk/runtime';
 import type { RuntimePrefetch } from '@inth/sdk/runtime';
 import { resolveRequestConsent, resolveServerMode } from '@inth/sdk/server';
 import type {
+	FirstPaintInput,
 	FirstPaintResolver,
 	ManifestFetch,
 	ServerModeInput,
@@ -44,6 +45,15 @@ export interface InthServerOptions {
 	 * A project that answers contract 1 resolves as without it.
 	 */
 	firstPaint?: FirstPaintResolver;
+	/**
+	 * Contract 2: the visitor's age, the build's registration and a state
+	 * from `readVerifiedState`, for {@link firstPaint}; a function reads
+	 * them from each request. Without them `/init` is asked for an unknown
+	 * age and no gate opens on a grant.
+	 */
+	firstPaintInput?:
+		| FirstPaintInput
+		| ((request: Request | null) => FirstPaintInput | Promise<FirstPaintInput>);
 	/**
 	 * The app's consent route from `createConsentRoute()`. A relative
 	 * backend below its prefix, such as `hosted({ projectUrl: '/api/inth' })`,
@@ -100,13 +110,22 @@ export interface InthServerOptions {
 	shared?: boolean;
 }
 
-const resolveServerState = function resolveServerState(
+const resolveServerState = async function resolveServerState(
 	options: InthServerOptions,
 	provider: InthProviderOptions,
 	request: Request | null
 ): Promise<RuntimePrefetch> {
 	const localFetch: ManifestFetch | undefined =
 		options.route?.localFetchFor(request);
+	let firstPaintInput: FirstPaintInput | undefined;
+	try {
+		firstPaintInput =
+			typeof options.firstPaintInput === 'function'
+				? await options.firstPaintInput(request)
+				: options.firstPaintInput;
+	} catch {
+		// The render never fails: without inputs the first paint opens on no grant.
+	}
 	return resolveRequestConsent({
 		adapter: ADAPTER,
 		...resolveServerMode({
@@ -121,6 +140,7 @@ const resolveServerState = function resolveServerState(
 		}).consent,
 		fetch: options.fetch,
 		firstPaint: options.firstPaint,
+		firstPaintInput,
 		forwardHeaders: options.forwardHeaders,
 		journey: provider.journey,
 		localFetch,

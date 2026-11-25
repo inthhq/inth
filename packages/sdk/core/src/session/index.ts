@@ -90,10 +90,13 @@ export {
 	type FirstPaintOptions,
 	type FirstPaintResult,
 	type InstantOutcomes,
+	type ReadVerifiedStateOptions,
 	type ServerState,
+	type VerifiedState,
 	firstPaintForRequest,
 	firstPaintPayload,
 	readCookie,
+	readVerifiedState,
 	resolveFirstPaint,
 	serverState,
 } from './server';
