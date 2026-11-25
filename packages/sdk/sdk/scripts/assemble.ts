@@ -16,6 +16,11 @@
  * entry is `iab-client`, since `iab` is the IAB engine. IAB, schema,
  * translations and UI keep their folder as a prefix.
  *
+ * Private packages outside `packages/sdk` that the parts import, such as
+ * `@inth/policy-packs`, are copied into `lib/<folder>/` too, but get no
+ * public subpath: the parts' imports of them become relative paths, so
+ * `@inth/sdk` neither depends on them nor exports them.
+ *
  * The copies keep every module as its own file, so a module that two entries
  * reach is one file and runs once. The rewritten imports are bare
  * self-references to this package, which Node and bundlers resolve through
@@ -59,6 +64,20 @@ export const PACKAGE_ROOT = resolve(
 );
 const SDK_ROOT = resolve(PACKAGE_ROOT, '..');
 
+/** Private packages outside `packages/sdk` that are copied into `lib/`. */
+const INLINED = [
+	{
+		// No part imports the test helpers.
+		exclude: ['dist/testing/**', 'dist-types/testing/**'],
+		files: ['dist', 'dist-types'],
+		folder: 'policy-packs',
+		name: '@inth/policy-packs',
+		root: resolve(SDK_ROOT, '..', 'policy-packs'),
+	},
+] as const;
+
+type Inlined = (typeof INLINED)[number];
+
 type ExportTarget = string | null | { [condition: string]: ExportTarget };
 
 interface Manifest {
@@ -101,16 +120,42 @@ const toLibTarget = function toLibTarget(
 	);
 };
 
-export const readPartManifest = function readPartManifest(
-	part: Part
-): Manifest {
+const readManifestAt = function readManifestAt(root: string): Manifest {
 	return JSON.parse(
-		readFileSync(join(SDK_ROOT, part, 'package.json'), 'utf8')
+		readFileSync(join(root, 'package.json'), 'utf8')
 	) as Manifest;
 };
 
-const isWorkspacePart = function isWorkspacePart(name: string) {
-	return name.startsWith('@inth/sdk-');
+export const readPartManifest = function readPartManifest(
+	part: Part
+): Manifest {
+	return readManifestAt(join(SDK_ROOT, part));
+};
+
+const isWorkspacePackage = function isWorkspacePackage(name: string) {
+	return (
+		name.startsWith('@inth/sdk-') ||
+		INLINED.some((inlined) => inlined.name === name)
+	);
+};
+
+const addSideEffects = function addSideEffects(
+	sideEffects: Set<string>,
+	folder: string,
+	declared: Manifest['sideEffects']
+) {
+	if (declared === undefined || declared === true) {
+		// No declaration means every file may have side effects.
+		sideEffects.add(`./lib/${folder}/**`);
+	} else if (Array.isArray(declared)) {
+		for (const pattern of declared) {
+			sideEffects.add(
+				pattern.startsWith('./')
+					? `./lib/${folder}/${pattern.slice(2)}`
+					: pattern
+			);
+		}
+	}
 };
 
 /** The manifest fields this script owns, computed from the parts. */
@@ -118,6 +163,22 @@ export const computeManifestFields = function computeManifestFields() {
 	const exports: Record<string, ExportTarget> = {};
 	const sideEffects = new Set<string>();
 	const dependencies: Record<string, string> = {};
+	const addDependencies = function addDependencies(
+		owner: string,
+		manifest: Manifest
+	) {
+		for (const [name, range] of Object.entries(manifest.dependencies ?? {})) {
+			if (isWorkspacePackage(name)) {
+				continue;
+			}
+			if (dependencies[name] && dependencies[name] !== range) {
+				throw new Error(
+					`${name} is ${dependencies[name]} in one part and ${range} in ${owner}`
+				);
+			}
+			dependencies[name] = range;
+		}
+	};
 
 	for (const part of PARTS) {
 		const manifest = readPartManifest(part);
@@ -136,31 +197,13 @@ export const computeManifestFields = function computeManifestFields() {
 			exports[subpath] = toLibTarget(part, target);
 		}
 
-		const declared = manifest.sideEffects;
-		if (declared === undefined || declared === true) {
-			// No declaration means every file may have side effects.
-			sideEffects.add(`./lib/${part}/**`);
-		} else if (Array.isArray(declared)) {
-			for (const pattern of declared) {
-				sideEffects.add(
-					pattern.startsWith('./')
-						? `./lib/${part}/${pattern.slice(2)}`
-						: pattern
-				);
-			}
-		}
-
-		for (const [name, range] of Object.entries(manifest.dependencies ?? {})) {
-			if (isWorkspacePart(name)) {
-				continue;
-			}
-			if (dependencies[name] && dependencies[name] !== range) {
-				throw new Error(
-					`${name} is ${dependencies[name]} in one part and ${range} in ${part}`
-				);
-			}
-			dependencies[name] = range;
-		}
+		addSideEffects(sideEffects, part, manifest.sideEffects);
+		addDependencies(part, manifest);
+	}
+	for (const inlined of INLINED) {
+		const manifest = readManifestAt(inlined.root);
+		addSideEffects(sideEffects, inlined.folder, manifest.sideEffects);
+		addDependencies(inlined.name, manifest);
 	}
 	for (const subpath of Object.keys(MERGED_ENTRIES)) {
 		const name = subpath.slice(2);
@@ -209,14 +252,19 @@ const serialize = function serialize(manifest: Manifest) {
 	return `${JSON.stringify(manifest, null, '\t')}\n`;
 };
 
-/** Files a part publishes, as paths relative to its folder. */
-export const listPartFiles = function listPartFiles(part: Part): string[] {
-	const root = join(SDK_ROOT, part);
-	const entries = readPartManifest(part).files ?? ['dist', 'dist-types'];
+/** Files a package publishes from `entries`, as paths relative to `root`. */
+const listFiles = function listFiles(
+	root: string,
+	entries: readonly string[],
+	excluded: readonly string[] = []
+): string[] {
 	const include = entries.filter((entry) => !entry.startsWith('!'));
-	const exclude = entries
-		.filter((entry) => entry.startsWith('!'))
-		.map((entry) => entry.slice(1));
+	const exclude = [
+		...entries
+			.filter((entry) => entry.startsWith('!'))
+			.map((entry) => entry.slice(1)),
+		...excluded,
+	];
 	const files: string[] = [];
 
 	const walk = function walk(path: string) {
@@ -241,7 +289,7 @@ export const listPartFiles = function listPartFiles(part: Part): string[] {
 			continue;
 		}
 		if (/[*?[]/u.test(entry)) {
-			throw new Error(`${part}: files entry ${entry} is a glob`);
+			throw new Error(`${root}: files entry ${entry} is a glob`);
 		}
 		walk(entry);
 	}
@@ -256,7 +304,30 @@ export const listPartFiles = function listPartFiles(part: Part): string[] {
 	);
 };
 
+/** Files a part publishes, as paths relative to its folder. */
+export const listPartFiles = function listPartFiles(part: Part): string[] {
+	return listFiles(
+		join(SDK_ROOT, part),
+		readPartManifest(part).files ?? ['dist', 'dist-types']
+	);
+};
+
 const REWRITTEN = /\.(?:[cm]?js|[cm]?ts|tsx|jsx|css|json|map|vue|svelte)$/u;
+
+/** The file an export target names for `types` or for `import`. */
+const conditionTarget = function conditionTarget(
+	target: ExportTarget | undefined,
+	kind: 'types' | 'import'
+): string | null {
+	let current = target;
+	while (current && typeof current === 'object') {
+		current =
+			kind === 'types'
+				? (current.types ?? null)
+				: (current.import ?? current.default ?? null);
+	}
+	return typeof current === 'string' ? current : null;
+};
 
 /** The file an export key points at for `types` or for `import`. */
 const exportFile = function exportFile(
@@ -264,14 +335,8 @@ const exportFile = function exportFile(
 	key: string,
 	kind: 'types' | 'import'
 ): string {
-	let target = readPartManifest(part).exports?.[key];
-	while (target && typeof target === 'object') {
-		target =
-			kind === 'types'
-				? (target.types ?? null)
-				: (target.import ?? target.default ?? null);
-	}
-	if (typeof target !== 'string') {
+	const target = conditionTarget(readPartManifest(part).exports?.[key], kind);
+	if (target === null) {
 		throw new Error(`${part} exports no ${kind} file for ${key}`);
 	}
 	return `lib/${part}/${target.slice(2)}`;
@@ -306,6 +371,33 @@ const rewriteMergedImports = function rewriteMergedImports(
 	return out;
 };
 
+/** Imports of an inlined package: those point at its copy under `lib/`. */
+const rewriteInlinedImports = function rewriteInlinedImports(
+	text: string,
+	file: string
+): string {
+	const kind = file.endsWith('.d.ts') ? 'types' : 'import';
+	let out = text;
+	for (const inlined of INLINED) {
+		const exports = readManifestAt(inlined.root).exports ?? {};
+		for (const [key, value] of Object.entries(exports)) {
+			const target = conditionTarget(value, kind);
+			if (key.includes('*') || target === null) {
+				continue;
+			}
+			const specifier = `${inlined.name}${key === '.' ? '' : key.slice(1)}`;
+			const path = relativeImport(
+				dirname(file),
+				`lib/${inlined.folder}/${target.slice(2)}`
+			);
+			out = out
+				.replaceAll(`'${specifier}'`, `'${path}'`)
+				.replaceAll(`"${specifier}"`, `"${path}"`);
+		}
+	}
+	return out;
+};
+
 /** Writes `lib/entries/<name>.js` and `.d.ts` for each merged entry. */
 const writeMergedEntries = function writeMergedEntries() {
 	const dir = join(PACKAGE_ROOT, 'lib', 'entries');
@@ -329,36 +421,66 @@ const writeMergedEntries = function writeMergedEntries() {
 	}
 };
 
+/** Copies `files` from `source` into `lib/<folder>`, rewriting private names. */
+const copyInto = function copyInto(
+	source: string,
+	folder: string,
+	files: readonly string[]
+) {
+	const target = join(PACKAGE_ROOT, 'lib', folder);
+	rmSync(target, { force: true, recursive: true });
+	for (const file of files) {
+		const from = join(source, file);
+		const to = join(target, file);
+		mkdirSync(dirname(to), { recursive: true });
+		if (REWRITTEN.test(file)) {
+			const path = `lib/${folder}/${file}`;
+			writeFileSync(
+				to,
+				toPublicSpecifier(
+					rewriteInlinedImports(
+						rewriteMergedImports(readFileSync(from, 'utf8'), path),
+						path
+					)
+				)
+			);
+		} else {
+			cpSync(from, to);
+		}
+	}
+};
+
 /**
  * Copies one part into `lib/<part>` and rewrites its private names.
  * Returns the number of files copied.
  */
 export const assemblePart = function assemblePart(part: Part): number {
-	const source = join(SDK_ROOT, part);
-	const target = join(PACKAGE_ROOT, 'lib', part);
-	rmSync(target, { force: true, recursive: true });
 	const files = listPartFiles(part);
 	if (!files.some((file) => file.startsWith('dist/'))) {
 		throw new Error(
 			`${part} has no dist/ output; build @inth/sdk-${part} first`
 		);
 	}
-	for (const file of files) {
-		const from = join(source, file);
-		const to = join(target, file);
-		mkdirSync(dirname(to), { recursive: true });
-		if (REWRITTEN.test(file)) {
-			const text = readFileSync(from, 'utf8');
-			writeFileSync(
-				to,
-				toPublicSpecifier(rewriteMergedImports(text, `lib/${part}/${file}`))
-			);
-		} else {
-			cpSync(from, to);
-		}
-	}
+	copyInto(join(SDK_ROOT, part), part, files);
 	return files.length;
 };
+
+/** Copies an inlined package into `lib/<folder>`. */
+const assembleInlined = function assembleInlined(inlined: Inlined) {
+	const files = listFiles(inlined.root, inlined.files, inlined.exclude);
+	if (!files.some((file) => file.startsWith('dist/'))) {
+		throw new Error(
+			`${inlined.folder} has no dist/ output; build ${inlined.name} first`
+		);
+	}
+	copyInto(inlined.root, inlined.folder, files);
+};
+
+// An inlined package's own doc comments name it, so only a quoted specifier counts.
+const PRIVATE_NAME = new RegExp(
+	`@inth/sdk-|['"](?:${INLINED.map((inlined) => inlined.name).join('|')})['"/]`,
+	'u'
+);
 
 /** Paths under `lib/` that still name a private package. */
 export const findPrivateNames = function findPrivateNames(): string[] {
@@ -370,7 +492,7 @@ export const findPrivateNames = function findPrivateNames(): string[] {
 				walk(path);
 			} else if (
 				REWRITTEN.test(entry.name) &&
-				readFileSync(path, 'utf8').includes('@inth/sdk-')
+				PRIVATE_NAME.test(readFileSync(path, 'utf8'))
 			) {
 				found.push(relative(PACKAGE_ROOT, path));
 			}
@@ -381,6 +503,9 @@ export const findPrivateNames = function findPrivateNames(): string[] {
 };
 
 export const assemble = function assemble(parts: readonly Part[] = PARTS) {
+	for (const inlined of INLINED) {
+		assembleInlined(inlined);
+	}
 	for (const part of parts) {
 		assemblePart(part);
 	}
@@ -406,16 +531,26 @@ const watchParts = function watchParts() {
 			console.error(error);
 		}
 	};
-	const schedule = function schedule(part: Part) {
-		pending.add(part);
+	const scheduleAll = function scheduleAll() {
 		clearTimeout(timer);
 		timer = setTimeout(flush, 200);
+	};
+	const schedule = function schedule(part: Part) {
+		pending.add(part);
+		scheduleAll();
 	};
 	for (const part of PARTS) {
 		for (const dir of ['dist', 'dist-types']) {
 			const path = join(SDK_ROOT, part, dir);
 			mkdirSync(path, { recursive: true });
 			watch(path, { recursive: true }, schedule.bind(null, part));
+		}
+	}
+	for (const inlined of INLINED) {
+		for (const dir of inlined.files) {
+			const path = join(inlined.root, dir);
+			mkdirSync(path, { recursive: true });
+			watch(path, { recursive: true }, scheduleAll);
 		}
 	}
 };

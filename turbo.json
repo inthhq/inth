@@ -44,6 +44,7 @@
     },
     "@inth/sdk#build": {
       "dependsOn": [
+        "@inth/policy-packs#build",
         "@inth/sdk-browser#build",
         "@inth/sdk-core#build",
         "@inth/sdk-dev-tools#build",

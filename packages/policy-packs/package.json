@@ -111,7 +111,7 @@
 		"./vectors/*.json": "./vectors/*.json"
 	},
 	"scripts": {
-		"build": "rslib build",
+		"build": "rslib build && node ../../scripts/normalize-dist-types.mjs",
 		"check-types": "tsrs --noEmit",
 		"fmt": "vp fmt -c ../../oxfmt.sdk.config.ts .",
 		"lint": "vp lint -c ../../oxlint.sdk.config.ts ./src",

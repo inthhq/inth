@@ -244,6 +244,11 @@
 			"import": "./lib/core/dist/server.js",
 			"default": "./lib/core/dist/server.js"
 		},
+		"./session": {
+			"types": "./lib/core/dist-types/session/index.d.ts",
+			"import": "./lib/core/dist/session.js",
+			"default": "./lib/core/dist/session.js"
+		},
 		"./static": {
 			"types": "./lib/core/dist-types/static.d.ts",
 			"import": "./lib/core/dist/static.js",
@@ -383,6 +388,11 @@
 			"types": "./lib/schema/dist-types/api/v1/index.d.ts",
 			"import": "./lib/schema/dist/api/v1/index.js",
 			"default": "./lib/schema/dist/api/v1/index.js"
+		},
+		"./schema/v2": {
+			"types": "./lib/schema/dist-types/api/v2/index.d.ts",
+			"import": "./lib/schema/dist/api/v2/index.js",
+			"default": "./lib/schema/dist/api/v2/index.js"
 		},
 		"./translations": {
 			"types": "./lib/translations/dist-types/index.d.ts",
