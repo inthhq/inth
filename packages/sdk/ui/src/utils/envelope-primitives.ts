@@ -52,6 +52,8 @@ export interface PanelVendor {
 	readonly name: PanelText;
 	/** The purpose column: the row's note (guardian step, lock reason), if any. */
 	readonly purpose: PanelText | null;
+	/** The vendor's privacy policy, where the session's services give one. */
+	readonly policyUrl: string | undefined;
 	readonly checked: boolean;
 	readonly disabled: boolean;
 }
@@ -267,6 +269,10 @@ const vendorOf = function vendorOf(
 				? control.operation
 				: control.id,
 		name: rowText(row.title, row.lang, state.text) ?? { text: '' },
+		policyUrl:
+			control.operation === undefined
+				? undefined
+				: state.vendorPolicies[control.operation],
 		purpose: rowText(row.note, row.noteLang, state.text),
 	};
 };

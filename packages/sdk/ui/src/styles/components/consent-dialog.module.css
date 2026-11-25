@@ -1049,6 +1049,27 @@
 		border-bottom: 0;
 	}
 
+	/* A group none of whose vendors names a purpose gives that column to
+	   the names, so a name is not wrapped beside an empty column and its
+	   heading (a contract-2 session's services carry no purpose text).
+	   One purpose in the group keeps the column in each of its tables.
+	   Its rows are one line on a phone too, the name beside its switch. */
+	:not(:has(.vendorPurpose:not(:empty))) > .category .vendorTable > * {
+		grid-template-columns: minmax(0, 1fr) 20px 32px;
+	}
+
+	:not(:has(.vendorPurpose:not(:empty))) > .category .vendorTable > * > * {
+		grid-row: 1;
+	}
+
+	:not(:has(.vendorPurpose:not(:empty)))
+		> .category
+		.vendorTable
+		> *
+		> :nth-child(2) {
+		display: none;
+	}
+
 	/* A name wraps, so a narrow column never cuts it off. */
 	.vendorName {
 		min-width: 0;

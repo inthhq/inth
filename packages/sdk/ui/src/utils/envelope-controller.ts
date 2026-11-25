@@ -136,6 +136,11 @@ export interface ControllerSession extends BindingSession {
 			}[];
 		};
 		readonly legalLinks: Readonly<Record<string, string>>;
+		/** The site's services (`/init`), for each vendor's privacy policy link. */
+		readonly services?: readonly {
+			readonly operations: readonly string[];
+			readonly vendor: { readonly privacyPolicyUrl?: string };
+		}[];
 	} | null;
 	readonly subjectId?: string;
 	/** What the person sees now, to pass with the choice they make in it. */
@@ -366,6 +371,11 @@ export interface SurfaceState {
 	readonly staleNote: string | undefined;
 	/** Whether the settings draft changes a control, so Save has something to record. */
 	readonly dirty: boolean;
+	/**
+	 * Each operation's vendor privacy policy, by operation key, where the
+	 * session's services give one: the link in a vendor table's row.
+	 */
+	readonly vendorPolicies: Readonly<Record<string, string>>;
 	/** Persistent carriers; the banner's are on `banner.carriers`. */
 	readonly carriers: Partial<Record<CarrierId, SurfaceCarrier>>;
 	/**
@@ -918,6 +928,14 @@ export const createSurfaceController = function createSurfaceController(
 			staleNote: staleNote ? slots['note.stale-view'] : undefined,
 			text,
 			title: shown?.title?.text,
+			vendorPolicies: Object.fromEntries(
+				(session.view?.services ?? []).flatMap((service) => {
+					const url = service.vendor.privacyPolicyUrl;
+					return url
+						? service.operations.map((operation) => [operation, url])
+						: [];
+				})
+			),
 			view,
 		};
 	};
@@ -1117,12 +1135,13 @@ export const createSurfaceController = function createSurfaceController(
 		host: SurfaceHost
 	): Promise<boolean> {
 		const { ok } = await result;
-		if (ok && !disposed) {
+		const recorded = ok && !disposed;
+		if (recorded) {
 			discardDraft();
 			host.closeSettings();
 			answered();
 		}
-		return ok;
+		return recorded;
 	};
 
 	const save = function save(
@@ -1178,10 +1197,11 @@ export const createSurfaceController = function createSurfaceController(
 		const at = actionAt === undefined ? {} : { actionAt };
 		if (action === 'customize') {
 			host.openSettings();
-			if (id !== undefined) {
-				void press(id, { source, ...at }, view);
+			if (id === undefined) {
+				return true;
 			}
-			return true;
+			const opened = await press(id, { source, ...at }, view);
+			return opened.ok && !disposed;
 		}
 		if (action === 'save') {
 			return settle(save(source, view), host);
@@ -1208,7 +1228,21 @@ export const createSurfaceController = function createSurfaceController(
 			return settle(press(id, { source, ...at }, view), host);
 		}
 		const result = await press(id, { source, ...at }, view);
-		return result.ok;
+		return result.ok && !disposed;
+	};
+
+	/**
+	 * {@link act} for a caller that does not wait: a failure is core's to
+	 * report, never an unhandled rejection here.
+	 */
+	const actNow = async function actNow(
+		...args: Parameters<typeof act>
+	): Promise<boolean> {
+		try {
+			return await act(...args);
+		} catch {
+			return false;
+		}
 	};
 
 	const pressRight = function pressRight(
@@ -1301,12 +1335,13 @@ export const createSurfaceController = function createSurfaceController(
 		};
 		const actions: SurfaceBoundActions = {
 			act: live((action, host) => {
-				void act(action, layer, host, shownView(), source);
+				void actNow(action, layer, host, shownView(), source);
 			}),
+			// Never rejects: a failure is an action that was not recorded.
 			acted: (action, host) =>
 				disposed
 					? Promise.resolve(false)
-					: act(action, layer, host, shownView(), source),
+					: actNow(action, layer, host, shownView(), source),
 			as: (next) => makeActions(layer, shownView, next),
 			close: live(() => end('close', shownView(), source)),
 			continue: live(() => end('continue', shownView(), source)),
@@ -1342,7 +1377,7 @@ export const createSurfaceController = function createSurfaceController(
 
 	return {
 		act: live((action, layer, host, view, source) => {
-			void act(action, layer, host, view, source ?? sourceOf(layer));
+			void actNow(action, layer, host, view, source ?? sourceOf(layer));
 		}),
 		bind: (control, element) => bindControl(session, control, element),
 		cancelLift: live(() => {
@@ -1442,7 +1477,7 @@ export const createSurfaceController = function createSurfaceController(
 				(action === 'accept' || action === 'reject') &&
 				state.first?.controls[action] === undefined &&
 				state.settings?.controls[action] !== undefined;
-			void act(
+			void actNow(
 				action,
 				onSettings ? 'settings' : 'first',
 				host,

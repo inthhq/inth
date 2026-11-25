@@ -33,6 +33,7 @@ import {
 	attachPageBlock,
 	attachScrollFades,
 	attachTopLayerTrap,
+	deepActiveElement,
 	restoreFocus,
 } from '@inth/sdk/ui/primitives/surface';
 import type { LiveRegion } from '@inth/sdk/ui/primitives/surface';
@@ -142,6 +143,13 @@ const OPEN_WAIT_MS = 200;
  * its banner leaves well inside this.
  */
 const CHOICE_HOLD_MS = 1000;
+
+/**
+ * The longest a contract-2 choice keeps the prompt held and out of reach
+ * while core answers. Core answers at once unless it has to refresh or
+ * send earlier acts first; past this the banner takes input again.
+ */
+const CHOICE_LIMIT_MS = 5000;
 
 /** Class names of one container's sheet (`consent-card`, `consent-banner` or `consent-drawer`). */
 export type PresentationStyles = Readonly<Record<string, string>>;
@@ -451,19 +459,32 @@ const SurfaceContent = ({
 	if (wantsShow && heldExpanded !== liveExpanded) {
 		setHeldExpanded(liveExpanded);
 	}
+	// A hold belongs to the banner its choice was made on. One that shows
+	// again before the exit ends (a new policy asks again), or a session
+	// that was replaced, starts clean and takes input.
+	if (
+		choice !== null &&
+		((wantsShow && phase === 'leaving') ||
+			(choice.envelope !== null &&
+				choice.envelope.controller !== liveEnvelope?.controller))
+	) {
+		setChoice(null);
+	}
 	// Held from the press until the exit ends. A contract-2 choice core
-	// refuses lets go at once (`sessionAct`); contract 1 records its choice
-	// as it is pressed, so one that has not ended the banner after a moment
-	// lets go too.
+	// refuses lets go at once (`sessionAct`). Otherwise a hold has a limit,
+	// so a banner never stays out of reach: contract 1 records its choice
+	// as it is pressed, and a contract-2 answer that takes this long has
+	// hung.
 	const frozen = choice !== null && wantsShow;
-	const unanswered = frozen && choice.envelope === null;
+	const holdLimit =
+		choice?.envelope === null ? CHOICE_HOLD_MS : CHOICE_LIMIT_MS;
 	useEffect(() => {
-		if (!unanswered) {
+		if (!frozen) {
 			return;
 		}
-		const timer = setTimeout(() => setChoice(null), CHOICE_HOLD_MS);
+		const timer = setTimeout(() => setChoice(null), holdLimit);
 		return () => clearTimeout(timer);
-	}, [unanswered]);
+	}, [frozen, holdLimit]);
 	// The prompt takes no input while its choice is in flight (PERM-05).
 	// One that core refused gives focus back to the button that made it.
 	const pressedWith = useRef<HTMLElement | null>(null);
@@ -621,9 +642,11 @@ const SurfaceContent = ({
 	}, [blocking]);
 
 	// Escape folds the options or closes a confirmation, never the prompt
-	// (PERM-03, PERM-15).
+	// (PERM-03, PERM-15). A prompt whose choice is in flight takes no input,
+	// this key included: the listener is the document's, which `inert` on
+	// the prompt does not reach.
 	useEffect(() => {
-		if (phase !== 'shown') {
+		if (phase !== 'shown' || frozen) {
 			return;
 		}
 		const onKeyDown = (event: KeyboardEvent) => {
@@ -660,7 +683,7 @@ const SurfaceContent = ({
 		};
 		document.addEventListener('keydown', onKeyDown);
 		return () => document.removeEventListener('keydown', onKeyDown);
-	}, [phase, session, layout.blocking, confirmOpen, controller]);
+	}, [phase, frozen, session, layout.blocking, confirmOpen, controller]);
 
 	// The options load with Customize; warm them on intent and with the
 	// dialog's idle warming while the prompt shows.
@@ -882,15 +905,26 @@ const SurfaceContent = ({
 			return;
 		}
 		const made = hold();
-		const { activeElement } = document;
-		pressedWith.current =
-			activeElement instanceof HTMLElement ? activeElement : null;
+		const said = committed.current;
+		// The button itself, inside a shadow root too.
+		const pressed = deepActiveElement(document);
+		pressedWith.current = pressed instanceof HTMLElement ? pressed : null;
 		const settle = async () => {
 			// Recorded, it ends the banner, which leaves as it is held. Refused
-			// (the view changed under it) or failed, the banner stays and
-			// shows what it has now.
-			if (!(await actions.acted(action, inPlaceHost))) {
-				setChoice((current) => (current === made ? null : current));
+			// (the view changed under it) or failed, the banner stays, shows
+			// what it has now and has nothing to announce.
+			let recorded = false;
+			try {
+				recorded = await actions.acted(action, inPlaceHost);
+			} catch {
+				recorded = false;
+			}
+			if (recorded) {
+				return;
+			}
+			setChoice((current) => (current === made ? null : current));
+			if (committed.current === said) {
+				committed.current = null;
 			}
 		};
 		void settle();

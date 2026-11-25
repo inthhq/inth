@@ -248,6 +248,7 @@ const SessionCategoryGroup = ({
 				id: vendor.key,
 				name: rowText(vendor.name) ?? { text: '' },
 				onToggle: (on) => toggle(vendor.control.id, on),
+				privacyPolicyUrl: vendor.policyUrl,
 				switchProps: { 'data-inth-control': vendor.control.id },
 				switchRef: boundRef(surface, place, vendor.control.id),
 				toggleable: true,
