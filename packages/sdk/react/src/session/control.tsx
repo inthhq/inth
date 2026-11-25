@@ -58,7 +58,7 @@ export const Control = createForwardRef<HTMLButtonElement, ControlProps>(
 		);
 		const entry = bound?.control;
 		const isSwitch = entry !== undefined && SWITCH_KINDS.has(entry.kind);
-		const domProps = withoutName(entry, props);
+		const domProps = withoutName(surface, entry, props);
 		const content = boundContent(surface, entry, children, asChild);
 		// A control the envelope does not offer renders nothing to press (N2).
 		if (surface && !entry) {

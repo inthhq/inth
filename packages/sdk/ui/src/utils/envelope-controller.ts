@@ -258,8 +258,8 @@ export interface SurfaceBanner {
 	readonly title: SurfaceLabel | null;
 	readonly body: SurfaceLabel | null;
 	/**
-	 * First-layer objection switches, with their values from the current
-	 * envelope: an objection made from the banner shows at once.
+	 * First-layer objection switches and right links, from the current
+	 * envelope: an objection or an exercised right shows at once.
 	 */
 	readonly objections: readonly SurfaceControl[];
 	readonly rights: readonly SurfaceControl[];
@@ -463,9 +463,7 @@ export const createSurfaceController = function createSurfaceController(
 	let formatterAsked = false;
 	// The banner: unseen, open until answered, then done for this page load
 	// and this policy (§4.3).
-	type Shown = Omit<SurfaceBanner, 'actions' | 'objections'> & {
-		readonly objections: readonly SurfaceControl[];
-	};
+	type Shown = Omit<SurfaceBanner, 'actions'>;
 	let banner: {
 		phase: 'unseen' | 'open' | 'done';
 		policy: string | undefined;
@@ -712,6 +710,10 @@ export const createSurfaceController = function createSurfaceController(
 								...c,
 								disabled: true,
 							}
+					),
+					// A right's status shows as soon as it is exercised.
+					rights: shown.rights.map(
+						(c) => env?.controls.find((now) => now.id === c.id) ?? c
 					),
 				}
 			: null;

@@ -161,6 +161,14 @@ export const slotOf = function slotOf(control: SurfaceControl): string {
 		: `control.${control.id}`;
 };
 
+/**
+ * Whether code may not replace `control`'s text: the envelope locks the
+ * control, or its pack slot or right title is locked (§4.2, §5.3). Every
+ * wrapper decides by this one rule.
+ */
+export const isLocked = (control: SurfaceControl, text: SurfaceText): boolean =>
+	control.locked || text.labelOf(control)?.locked === true;
+
 /** The source for raw `/init` wording, for callers without a session formatter. */
 export const wordingSource = function wordingSource(
 	wording: SurfaceWording | null | undefined

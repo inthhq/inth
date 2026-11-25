@@ -1,6 +1,7 @@
 'use client';
 
 import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
+import { isLocked } from '@inth/sdk/ui/utils/envelope-surface';
 import type { SurfaceControl } from '@inth/sdk/ui/utils/envelope-surface';
 import {
 	OPT_OUT_ICON,
@@ -35,11 +36,17 @@ export const refuseOverride = function refuseOverride(
 
 /** `props` without an accessible name a locked control's label would lose to (§4.2 locked controls). */
 export const withoutName = function withoutName<T extends object>(
+	surface: SessionSurface | null,
 	control: SurfaceControl | undefined,
 	props: T
 ): T {
 	if (
-		!(control?.locked && ('aria-label' in props || 'aria-labelledby' in props))
+		!(
+			surface &&
+			control &&
+			isLocked(control, surface.text) &&
+			('aria-label' in props || 'aria-labelledby' in props)
+		)
 	) {
 		return props;
 	}
@@ -105,7 +112,7 @@ export const lockedChildren = function lockedChildren(
 	control: SurfaceControl | undefined,
 	children: ReactNode
 ): ReactNode {
-	if (!control?.locked) {
+	if (!(control && isLocked(control, surface.text))) {
 		return children;
 	}
 	if (children !== undefined) {
@@ -134,7 +141,7 @@ export const boundContent = function boundContent(
 	asChild: boolean | undefined,
 	label?: ReactNode
 ): ReactNode {
-	if (!(surface && control?.locked)) {
+	if (!(surface && control && isLocked(control, surface.text))) {
 		return children ?? label;
 	}
 	if (!(asChild && isValidElement(children))) {
@@ -144,7 +151,7 @@ export const boundContent = function boundContent(
 	const { children: own, ...rest } = child.props;
 	return createElement(
 		child.type,
-		{ ...withoutName(control, rest), key: child.key ?? undefined },
+		{ ...withoutName(surface, control, rest), key: child.key ?? undefined },
 		lockedChildren(surface, control, own as ReactNode)
 	);
 };

@@ -99,7 +99,7 @@ const SessionRightLink = createForwardRef<
 				<OptOutIcon control={entry} />
 			</>
 		);
-		const domProps = withoutName(entry, props);
+		const domProps = withoutName(session, entry, props);
 		const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
 			onClick?.(event);
 			if (event.defaultPrevented) {

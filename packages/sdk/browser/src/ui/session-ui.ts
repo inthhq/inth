@@ -18,6 +18,7 @@ import {
 	SESSION_CLASSES,
 	SESSION_CSS,
 } from '@inth/sdk-ui/utils/envelope-styles';
+import { slotOf } from '@inth/sdk-ui/utils/envelope-surface';
 import type {
 	CarrierId,
 	SurfaceControl,
@@ -235,7 +236,12 @@ export const mountSessionUI = function mountSessionUI(
 				if (code === undefined || own === null) {
 					return own;
 				}
-				if (own.locked) {
+				// Locked when the slot is, or a control the envelope locks reads it.
+				const env = session.envelope;
+				if (
+					own.locked ||
+					env?.controls.some((c) => c.locked && slotOf(c) === slot)
+				) {
 					if (!reported.has(slot)) {
 						reported.add(slot);
 						console.error(
