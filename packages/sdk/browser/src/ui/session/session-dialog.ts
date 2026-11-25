@@ -14,10 +14,12 @@ import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk-core/runtime/page-globals';
 import type { SurfaceHost } from '@inth/sdk-ui/utils/envelope-controller';
 import type { SurfaceAction } from '@inth/sdk-ui/utils/envelope-surface';
 
+import { classes } from '../../generated/styles';
 import { classes as expandStyles } from '../../generated/ui/expand';
 import { classes as surfaceStyles } from '../../generated/ui/surface';
+import { checkIcon } from '../parts/check-icon';
 import { cx, el, icon } from '../parts/el';
-import type { PartRef } from '../parts/el';
+import type { PartChild, PartRef } from '../parts/el';
 import {
 	actionGroups,
 	bound,
@@ -46,6 +48,41 @@ const DIALOG_BUTTON: Record<SurfaceAction, string> = {
 	save: 'consent-dialog-save-button',
 };
 
+/**
+ * Done, for settings that save nothing (rights and switches applied one
+ * by one): it closes and commits nothing (LAW-04), as #145's dialog draws
+ * it, with the saved cue's slot beside it.
+ */
+const doneButton = function doneButton(
+	params: SessionDialogParams
+): PartChild[] {
+	const { env, host, styles } = params;
+	const { noStyle, state } = env;
+	return [
+		el('span', { 'aria-hidden': 'true', class: cx(noStyle, styles.cueSlot) }),
+		el(
+			'button',
+			{
+				class: noStyle
+					? undefined
+					: [classes.button.button, styles.done].filter(Boolean).join(' '),
+				'data-mode': noStyle ? undefined : 'filled',
+				'data-size': noStyle ? undefined : 'small',
+				'data-testid': 'consent-dialog-done',
+				'data-variant': noStyle ? undefined : 'primary',
+				on: { click: () => env.controller.closeSettings(host) },
+				type: 'button',
+			},
+			el(
+				'span',
+				{ 'aria-hidden': 'true', class: cx(noStyle, styles.doneCheck) },
+				checkIcon()
+			),
+			state.slots['dialog.done']
+		),
+	];
+};
+
 /** The dialog for one render; `mountSessionUI` morphs it and runs its effects. */
 // oxlint-disable-next-line max-lines-per-function -- The tree mirrors `createConsentDialog`'s.
 export const buildSessionDialog = function buildSessionDialog(
@@ -53,11 +90,12 @@ export const buildSessionDialog = function buildSessionDialog(
 ): HTMLElement {
 	const { env, host, styles, refs } = params;
 	const { noStyle, state } = env;
-	const { text } = state;
+	const { slots, text } = state;
 	const titleId = `${params.idPrefix}-title`;
 	const settings = () => env.now().actions;
-	const title =
-		text.slot('settingsLink.label')?.text ?? state.labels.customize ?? '';
+	// Settings that stage choices until Save read as the EU's; rights alone,
+	// applied one by one, close with Done (as React's dialog decides).
+	const saves = state.settings?.orderedActions.includes('save') === true;
 	return bound(
 		'surface',
 		el(
@@ -65,8 +103,10 @@ export const buildSessionDialog = function buildSessionDialog(
 			{
 				[SURFACE_ROOT_ATTRIBUTE]: 'dialog',
 				class: cx(noStyle, styles.backdrop),
-				'data-container': state.container ?? undefined,
+				// The site's container from the envelope, as placed on desktop.
+				'data-container': state.layout?.desktop.placement,
 				'data-layout': params.phone ? 'phone' : 'desktop',
+				'data-regime': saves ? 'eu' : 'us',
 				'data-testid': 'consent-dialog-root',
 				dir: text.dir,
 				lang: text.language,
@@ -101,13 +141,23 @@ export const buildSessionDialog = function buildSessionDialog(
 								ref: refs.title,
 								tabindex: '-1',
 							},
-							title
-						)
+							slots['dialog.title']
+						),
+						slots['dialog.intro']
+							? el(
+									'p',
+									{
+										class: cx(noStyle, styles.intro),
+										'data-testid': 'consent-dialog-intro',
+									},
+									slots['dialog.intro']
+								)
+							: null
 					),
 					el(
 						'button',
 						{
-							'aria-label': state.cancelText,
+							'aria-label': slots['dialog.close'],
 							class: cx(noStyle, styles.close),
 							'data-testid': 'consent-dialog-close',
 							on: { click: () => env.controller.closeSettings(host) },
@@ -148,7 +198,7 @@ export const buildSessionDialog = function buildSessionDialog(
 					el(
 						'div',
 						{ class: cx(noStyle, styles.footerActions) },
-						...(state.settings
+						...(state.settings && saves
 							? actionGroups(env, {
 									actions: state.settings,
 									groupClass: styles.footerActions,
@@ -168,7 +218,7 @@ export const buildSessionDialog = function buildSessionDialog(
 									testId: (action) => DIALOG_BUTTON[action],
 									wrapEqualOnly: true,
 								})
-							: [])
+							: doneButton(params))
 					)
 				)
 			)

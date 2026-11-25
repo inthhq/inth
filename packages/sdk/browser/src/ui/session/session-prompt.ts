@@ -49,6 +49,10 @@ export interface SessionBannerParams {
 	options: ClassMap | null;
 	/** Customize opened the choices in place. */
 	expanded: boolean;
+	/** What the banner's status region reads: `announce.expanded` once Customize opened the choices. */
+	status: string;
+	/** A footer action is about to act: the page region announces its outcome once the banner leaves. */
+	onCommit: (action: SurfaceAction) => void;
 	host: SurfaceHost;
 	ids: { title: string; panel: string };
 	refs: { shell: PartRef; card: PartRef; scroll: PartRef };
@@ -120,7 +124,7 @@ const bannerLinks = function bannerLinks(
 					control: shown.close,
 					onClick: () => env.now().banner?.actions.close(),
 					testId: 'consent-banner-right-link-close',
-					text: text.label(shown.close, state.closeText),
+					text: text.label(shown.close),
 				})
 			: null,
 	]);
@@ -161,6 +165,7 @@ const footer = function footer(
 		groupClass: cx(env.noStyle, surfaceStyles.actionGroup, styles.actionGroup),
 		groupTestId: 'consent-banner-footer-sub-group',
 		onAction: (action) => {
+			params.onCommit(action);
 			const live = env.now();
 			if (open && settings) {
 				live.actions.as('banner').act(action, host);
@@ -319,7 +324,8 @@ export const buildSessionBanner = function buildSessionBanner(
 				[SURFACE_ROOT_ATTRIBUTE]: 'banner',
 				class: cx(noStyle, surfaceStyles.root, styles.root),
 				'data-blocking': blocking ? 'true' : undefined,
-				'data-container': state.container ?? undefined,
+				// The site's container from the envelope, as placed on desktop.
+				'data-container': state.layout?.desktop.placement,
 				'data-edge-style': layout.edgeStyle,
 				'data-expanded': params.expanded ? 'true' : undefined,
 				'data-flow': layout.flow,
@@ -358,7 +364,17 @@ export const buildSessionBanner = function buildSessionBanner(
 						role: blocking ? undefined : 'region',
 						tabindex: '-1',
 					},
-					...body
+					...body,
+					el(
+						'output',
+						{
+							'aria-atomic': 'true',
+							'aria-live': 'polite',
+							class: cx(noStyle, surfaceStyles.visuallyHidden),
+							'data-testid': 'consent-banner-status',
+						},
+						params.status
+					)
 				)
 			)
 		)

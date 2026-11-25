@@ -471,7 +471,8 @@ export const actionGroups = function actionGroups(
 			onClick: () => params.onAction(action),
 			primary: primary(action),
 			testId: params.testId(action),
-			text: env.state.labels[action] ?? action,
+			// Pack text only: a missing label is already in `state.errors`.
+			text: env.state.labels[action] ?? '',
 		});
 		const id = actions.controls[action];
 		return id !== undefined && id !== 'save' ? bound(id, element) : element;

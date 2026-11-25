@@ -17,6 +17,7 @@
 
 import type { ConsentContainer, ResolvedConsentLayout } from '@inth/sdk-core';
 import {
+	attachLiveRegion,
 	attachPageBlock,
 	attachScrollFades,
 	attachTopLayerTrap,
@@ -38,8 +39,10 @@ import {
 	SESSION_CLASSES,
 	SESSION_CSS,
 } from '@inth/sdk-ui/utils/envelope-styles';
-import { slotOf } from '@inth/sdk-ui/utils/envelope-surface';
-import type { CarrierId } from '@inth/sdk-ui/utils/envelope-surface';
+import type {
+	CarrierId,
+	SurfaceAction,
+} from '@inth/sdk-ui/utils/envelope-surface';
 
 import type { ConsentBannerOptions } from '../consent-client.model';
 import { dropRejection } from '../drop-rejection';
@@ -68,11 +71,20 @@ import { buildSessionBanner } from './session/session-prompt';
 /** The session members the stock surfaces use. */
 export type SurfaceSession = ControllerSession;
 
-/** The banner's container, as `ConsentBanner`'s contract-1 options shape it. */
+/**
+ * The banner's options. Its container and edge style are the site's, from
+ * the project config the envelope carries; only `blockUntilChoice` is the
+ * page's.
+ */
 export type SessionBannerOptions = Pick<
 	ConsentBannerOptions,
-	'blockUntilChoice' | 'container' | 'edgeStyle'
->;
+	'blockUntilChoice'
+> & {
+	/** @deprecated Ignored: the envelope carries the site's container. */
+	container?: ConsentBannerOptions['container'];
+	/** @deprecated Ignored: the envelope carries the site's edge style. */
+	edgeStyle?: ConsentBannerOptions['edgeStyle'];
+};
 
 interface SessionUIBaseOptions {
 	/** Where the UI host goes. Defaults to `document.body`. */
@@ -88,15 +100,14 @@ interface SessionUIBaseOptions {
 	noStyle?: boolean;
 	nonce?: string;
 	/**
-	 * The banner, or its container (`container`, `edgeStyle`,
-	 * `blockUntilChoice`, as contract 1 takes them). `false` leaves it to
-	 * the page; the required links (§4.2) still render.
+	 * The banner, or whether it blocks the page (`blockUntilChoice`).
+	 * `false` leaves it to the page; the required links (§4.2) still
+	 * render. Its container is the site's, from the envelope.
 	 */
 	banner?: boolean | SessionBannerOptions;
 	/**
-	 * Replacement text for unlocked wording slots, by slot id. A locked
-	 * slot keeps the pack's text (§5.3). Replaced notice text delivers
-	 * nothing until acts can record it as a code label.
+	 * @deprecated Ignored. Every word comes from the policy pack; the
+	 * site's own text goes in the project config's wording.
 	 */
 	text?: Readonly<Record<string, string>>;
 }
@@ -174,6 +185,26 @@ const keyOf = function keyOf(element: Element | null): string | null {
 	return control ? `[${CONTROL_ATTRIBUTE}="${quoted(control)}"]` : null;
 };
 
+/** Each ignored host option is reported once per page. */
+const warnedOptions = new Set<string>();
+const warnIgnored = function warnIgnored(key: string, message: string): void {
+	if (warnedOptions.has(key)) {
+		return;
+	}
+	warnedOptions.add(key);
+	console.warn(message);
+};
+
+/** What the page region says once the banner left after `action`. */
+const COMMIT_ANNOUNCEMENT: Partial<
+	Record<SurfaceAction, 'announce.saved' | 'announce.rejected' | ''>
+> = {
+	accept: 'announce.saved',
+	dismiss: '',
+	reject: 'announce.rejected',
+	save: 'announce.saved',
+};
+
 const reportLoadError = (what: string) => (error: unknown) => {
 	// oxlint-disable-next-line no-console -- A part failed to load.
 	console.error(`@inth/sdk: the ${what} failed to load.`, error);
@@ -202,43 +233,26 @@ export const mountSessionUI = function mountSessionUI(
 	const stylesOn = !noStyle && options.styles !== false;
 	const ownSettings = options.dialog !== false;
 	const showBanner = options.banner !== false;
-	const reported = new Set<string>();
-	const overrides = options.text ?? {};
-	const textSession: SurfaceSession = Object.assign(
-		Object.create(session) as SurfaceSession,
-		{
-			slotText(slot: string) {
-				const own = session.slotText(slot);
-				const code = overrides[slot];
-				if (code === undefined || own === null) {
-					return own;
-				}
-				// Locked when the slot is, or a control the envelope locks reads it.
-				const env = session.envelope;
-				if (
-					own.locked ||
-					env?.controls.some((c) => c.locked && slotOf(c) === slot)
-				) {
-					if (!reported.has(slot)) {
-						reported.add(slot);
-						console.error(
-							`@inth/sdk: wording slot ${slot} is locked; the pack's text stays.`
-						);
-					}
-					return own;
-				}
-				return { ...own, code: true, text: code };
-			},
-		}
-	);
+	if (options.text !== undefined) {
+		warnIgnored(
+			'text',
+			"[inth] A contract-2 session takes every word from the policy pack; the `text` you passed is ignored. Put the site's own wording in the project config."
+		);
+	}
 	const bannerOptions =
 		typeof options.banner === 'object' ? options.banner : {};
-	const controller = createSurfaceController(textSession, {
-		presentation: {
-			blockUntilChoice: bannerOptions.blockUntilChoice,
-			container: bannerOptions.container,
-			edgeStyle: bannerOptions.edgeStyle,
-		},
+	if (
+		bannerOptions.container !== undefined ||
+		bannerOptions.edgeStyle !== undefined
+	) {
+		warnIgnored(
+			'container',
+			'[inth] A contract-2 session takes its container and edge style from the project config (the envelope); the `container` and `edgeStyle` you passed are ignored.'
+		);
+	}
+	// Only `blockUntilChoice` is the page's: the envelope lays the banner out.
+	const controller = createSurfaceController(session, {
+		presentation: { blockUntilChoice: bannerOptions.blockUntilChoice },
 		viewportWidth: window.innerWidth,
 	});
 	const openOwn = ownSettings ? undefined : options.onOpenSettings;
@@ -285,7 +299,14 @@ export const mountSessionUI = function mountSessionUI(
 	// its z-index, stay above its scrim. The dialog, after both, covers them.
 	const bannerScope = el('div');
 	const linksRegion = el('div');
-	bannerScope.append(linksRegion);
+	// The page's status region outlives the banner, so a choice's outcome
+	// is read once the banner left (BNR-06), as React's prompt reads it.
+	const pageStatus = el('div', {
+		class: surfaceStyles.visuallyHidden,
+		'data-testid': 'consent-banner-announcement',
+	});
+	const pageRegion = attachLiveRegion(pageStatus);
+	bannerScope.append(linksRegion, pageStatus);
 	ui.themeRoot.append(bannerScope);
 	let linksEl: HTMLElement | null = null;
 	let bannerEl: HTMLElement | null = null;
@@ -366,6 +387,8 @@ export const mountSessionUI = function mountSessionUI(
 	};
 
 	let expanded = false;
+	/** The slot announced once the banner leaves after a footer action. */
+	let committed: 'announce.saved' | 'announce.rejected' | '' | null = null;
 	let dialogOpen = false;
 	let opener: Element | null = null;
 	/** The opener by test id or control: a banner that held it re-renders meanwhile. */
@@ -570,9 +593,14 @@ export const mountSessionUI = function mountSessionUI(
 				host: bannerHost,
 				ids,
 				layout,
+				onCommit: (action) => {
+					committed = COMMIT_ANNOUNCEMENT[action] ?? committed;
+				},
 				options: choicesClasses,
 				refs: bannerRefs,
 				shown,
+				// Customize opened the choices in place: say so (`announce.expanded`).
+				status: expanded ? state.slots['announce.expanded'] : '',
 				styles,
 			}),
 			bannerScope
@@ -779,6 +807,14 @@ export const mountSessionUI = function mountSessionUI(
 				// The banner closed: nothing is left to expand.
 				expanded = false;
 			}
+			if (!state.banner && committed !== null) {
+				// The choice closed the banner: say how, unless the dialog took over.
+				const slot = committed;
+				committed = null;
+				if (slot && !dialogOpen) {
+					pageRegion.announce(state.slots[slot]);
+				}
+			}
 			const dialog = renderDialog(state);
 			if (!dialog && dialogEl) {
 				dialogEl.remove();
@@ -822,6 +858,7 @@ export const mountSessionUI = function mountSessionUI(
 			document.removeEventListener('keydown', onKeyDown);
 			unsubscribe();
 			phoneLayout.stop();
+			pageRegion();
 			releaseBannerBlock?.();
 			releaseBannerBlock = undefined;
 			releaseDialogTrap();
