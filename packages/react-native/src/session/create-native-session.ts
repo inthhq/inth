@@ -23,7 +23,11 @@ import { isProduction } from '../native/client';
 import { getNativeInth } from '../native/module';
 import { registerDiagnostics } from './diagnostics';
 import type { NativeGateContext, NativeGateSink } from './native-gate-state';
-import { buildNativeGateState, connectNativeGate } from './native-gate-state';
+import {
+	buildNativeGateState,
+	connectNativeGate,
+	writeNativeGateOnce,
+} from './native-gate-state';
 import { createProcessLocks } from './process-locks';
 import { rootSessionDraft } from './session-draft';
 
@@ -121,17 +125,17 @@ const nativeSink = function nativeSink(): NativeGateSink | null {
  * Hand native the gate state of a session that never starts: its state
  * before any policy, in which every gate reads closed.
  */
-const writeClosed = async function writeClosed(
+const writeClosed = function writeClosed(
 	sink: NativeGateSink,
 	session: SdkConsentSession,
 	context: NativeGateContext,
 	onDiagnostic: ConsentSessionOptions['onDiagnostic']
-): Promise<void> {
-	try {
-		await sink(JSON.stringify(buildNativeGateState(session, context)));
-	} catch (failure) {
-		onDiagnostic?.('native-gate-write-failed', failure);
-	}
+): () => void {
+	return writeNativeGateOnce(sink, buildNativeGateState(session, context), {
+		report: (failure) => {
+			onDiagnostic?.('native-gate-write-failed', failure);
+		},
+	});
 };
 
 /** Keep `session` on contract 1: it never starts, so nothing reads it. */
@@ -215,13 +219,14 @@ export const createNativeConsentSession = function createNativeConsentSession(
 		now: clock.now(),
 		semantics: SUPPORTED_SEMANTICS,
 	});
+	let stopClosed = (): void => undefined;
 	if (nativeGate === undefined && !test) {
 		const native = nativeSink();
 		sink = native?.clear === undefined ? null : native;
 		if (sink === null) {
 			holdOnContractOne(session);
 			if (native !== null) {
-				void writeClosed(native, session, context(), rest.onDiagnostic);
+				stopClosed = writeClosed(native, session, context(), rest.onDiagnostic);
 			}
 			rest.onDiagnostic?.('native-gate-unsupported', UNSUPPORTED);
 			if (!isProduction()) {
@@ -231,7 +236,7 @@ export const createNativeConsentSession = function createNativeConsentSession(
 	}
 	const disconnectNativeGate =
 		sink === null
-			? () => undefined
+			? stopClosed
 			: connectNativeGate(session, sink, context, {
 					report: (failure) => {
 						rest.onDiagnostic?.('native-gate-write-failed', failure);

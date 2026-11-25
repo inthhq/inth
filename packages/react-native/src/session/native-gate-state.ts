@@ -122,32 +122,36 @@ interface Write {
 
 const CLEAR: Write = { json: null, key: 'clear', open: new Set() };
 
+const writeOf = (state: NativeSessionGateState): Write => ({
+	json: JSON.stringify(state),
+	// The clock fields move on every read; only a change in what it gates is news.
+	key: JSON.stringify({ ...state, clockOffsetMs: null, writtenAt: null }),
+	open: new Set(
+		Object.entries(state.gates)
+			.filter(([, gate]) => gate.open)
+			.map(([gateKey]) => gateKey)
+	),
+});
+
+/** One writer on a sink's lane. */
+interface LaneWriter {
+	/** The write waiting, else the one in flight, else the last acknowledged. */
+	readonly latest: () => Write | null;
+	readonly send: (write: Write) => void;
+	readonly stop: () => void;
+}
+
 /**
- * Hand the native core the gate state now and after every session change.
- *
- * Writes go one at a time per sink in the order they were built, and only
- * the latest one waiting is sent, so an older state never lands after a
- * newer one, also across sessions: a newer connection on the same sink
- * replaces the older writer, and its first write waits for the older one's
- * write in flight. A write counts once native acknowledged it; a rejected
- * write is retried with backoff, and a state is skipped only when native
- * already acknowledged that same state. A state that closes a gate the last
- * acknowledged one left open does not wait for a retry's backoff: it goes
- * as soon as the write in flight settles. When the session falls back to
- * contract 1, native's contract-2 state is cleared.
- *
- * @param session - The session.
- * @param sink - The native module's `setSessionGateState`.
- * @param context - Reads the clock and semantics at each change.
- * @param writer - Failure reports and retry timer.
- * @returns A function that stops the updates.
+ * Take over `sink`'s lane: writes go one at a time in the order they were
+ * sent, only the latest waiting is written, a rejected write is retried
+ * with backoff, and one that closes a gate native may hold open goes as
+ * soon as the write in flight settles. A newer writer on the same sink
+ * replaces this one, which then starts no more writes.
  */
-export const connectNativeGate = function connectNativeGate(
-	session: ConsentSession,
+const takeLane = function takeLane(
 	sink: NativeGateSink,
-	context: () => NativeGateContext,
-	writer: NativeGateWriter = {}
-): () => void {
+	writer: NativeGateWriter
+): LaneWriter {
 	const setTimer = writer.setTimer ?? defaultTimer;
 	let lane = lanes.get(sink);
 	if (lane === undefined) {
@@ -163,7 +167,6 @@ export const connectNativeGate = function connectNativeGate(
 	let cancelRetry: (() => void) | null = null;
 	let failures = 0;
 	let stopped = false;
-	let unclearableReported = false;
 	/** Whether `write` closes a gate native may hold open, or clears. */
 	const restricts = (write: Write | null): boolean =>
 		write !== null &&
@@ -231,6 +234,67 @@ export const connectNativeGate = function connectNativeGate(
 			);
 		}
 	};
+	return {
+		latest: () => waiting ?? sending ?? acknowledged,
+		send(write) {
+			waiting = write;
+			void pump();
+		},
+		stop() {
+			stopped = true;
+			cancelRetry?.();
+			cancelRetry = null;
+		},
+	};
+};
+
+/**
+ * Hand the native core one gate state on `sink`'s lane, retried with
+ * backoff until native acknowledges it or a newer writer takes the lane.
+ *
+ * @param sink - The native module's `setSessionGateState`.
+ * @param state - The state to write.
+ * @param writer - Failure reports and retry timer.
+ * @returns A function that stops the retries.
+ */
+export const writeNativeGateOnce = function writeNativeGateOnce(
+	sink: NativeGateSink,
+	state: NativeSessionGateState,
+	writer: NativeGateWriter = {}
+): () => void {
+	const lane = takeLane(sink, writer);
+	lane.send(writeOf(state));
+	return lane.stop;
+};
+
+/**
+ * Hand the native core the gate state now and after every session change.
+ *
+ * Writes go one at a time per sink in the order they were built, and only
+ * the latest one waiting is sent, so an older state never lands after a
+ * newer one, also across sessions: a newer connection on the same sink
+ * replaces the older writer, and its first write waits for the older one's
+ * write in flight. A write counts once native acknowledged it; a rejected
+ * write is retried with backoff, and a state is skipped only when native
+ * already acknowledged that same state. A state that closes a gate the last
+ * acknowledged one left open does not wait for a retry's backoff: it goes
+ * as soon as the write in flight settles. When the session falls back to
+ * contract 1, native's contract-2 state is cleared.
+ *
+ * @param session - The session.
+ * @param sink - The native module's `setSessionGateState`.
+ * @param context - Reads the clock and semantics at each change.
+ * @param writer - Failure reports and retry timer.
+ * @returns A function that stops the updates.
+ */
+export const connectNativeGate = function connectNativeGate(
+	session: ConsentSession,
+	sink: NativeGateSink,
+	context: () => NativeGateContext,
+	writer: NativeGateWriter = {}
+): () => void {
+	const lane = takeLane(sink, writer);
+	let unclearableReported = false;
 	const push = (): void => {
 		if (session.contract === 1) {
 			if (sink.clear === undefined) {
@@ -240,39 +304,20 @@ export const connectNativeGate = function connectNativeGate(
 				}
 				return;
 			}
-			if (CLEAR !== (waiting ?? sending ?? acknowledged)) {
-				waiting = CLEAR;
-				void pump();
+			if (CLEAR !== lane.latest()) {
+				lane.send(CLEAR);
 			}
 			return;
 		}
-		const state = buildNativeGateState(session, context());
-		// The clock fields move on every read; only a change in what it gates is news.
-		const key = JSON.stringify({
-			...state,
-			clockOffsetMs: null,
-			writtenAt: null,
-		});
-		if (key === (waiting?.key ?? sending?.key ?? acknowledged?.key)) {
-			return;
+		const write = writeOf(buildNativeGateState(session, context()));
+		if (write.key !== lane.latest()?.key) {
+			lane.send(write);
 		}
-		waiting = {
-			json: JSON.stringify(state),
-			key,
-			open: new Set(
-				Object.entries(state.gates)
-					.filter(([, gate]) => gate.open)
-					.map(([gateKey]) => gateKey)
-			),
-		};
-		void pump();
 	};
 	push();
 	const unsubscribe = session.subscribe(push);
 	return () => {
-		stopped = true;
-		cancelRetry?.();
-		cancelRetry = null;
+		lane.stop();
 		unsubscribe();
 	};
 };
