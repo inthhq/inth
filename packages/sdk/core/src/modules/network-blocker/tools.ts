@@ -10,9 +10,11 @@
  *
  * @internal
  */
+import { CONTRACT_TWO_BUILD } from '../../libs/contract-two-build';
 import { extractConsentNamesFromCondition } from '../../libs/has';
 import { declareOwnedVendors, forgetOwnedVendors } from '../../libs/vendors';
 import { evaluateConsent } from '../has';
+import { ruleGate } from './gates';
 import {
 	blockedResponse,
 	failBlockedXhr,
@@ -22,6 +24,10 @@ import {
 	XHR_REQUEST,
 } from './hold';
 import type { NetworkBlockerTools } from './types';
+
+const contractTwoTools: Pick<NetworkBlockerTools, 'gate'> = {
+	gate: ruleGate,
+};
 
 /** @internal */
 export const networkBlockerTools: NetworkBlockerTools = {
@@ -35,4 +41,6 @@ export const networkBlockerTools: NetworkBlockerTools = {
 	ruleMatches,
 	stashXhr,
 	xhrRequest: XHR_REQUEST,
+	// A script build has no contract-2 branch that reads it.
+	...(CONTRACT_TWO_BUILD ? contractTwoTools : ({} as typeof contractTwoTools)),
 };

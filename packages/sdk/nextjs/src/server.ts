@@ -14,6 +14,7 @@
  */
 import type { ConsentJourneyOption, ServerExperiment } from '@inth/sdk/engine';
 import { resolveRequestConsent } from '@inth/sdk/server';
+import type { FirstPaintInput, FirstPaintResolver } from '@inth/sdk/server';
 import * as React from 'react';
 
 import { createManifestFetchInit } from './api';
@@ -140,6 +141,21 @@ export { defineConsentConfig } from './config';
 
 export interface ResolveConsentOptions
 	extends ConsentRequestOptions, ConsentSourceOptions {
+	/**
+	 * Contract 2: `firstPaintForRequest` from `@inth/sdk-core/session`. The
+	 * page then resolves with the backend's contract-2 `/v1/consent/init`
+	 * and the state's `initialFirstPaint`, which the server start gates on.
+	 * A project that answers contract 1 resolves as without it.
+	 */
+	firstPaint?: FirstPaintResolver;
+
+	/**
+	 * Contract 2: the visitor's age, the build's registration and a state
+	 * from `readVerifiedState`, for {@link firstPaint}. Without them `/init`
+	 * is asked for an unknown age and no gate opens on a grant.
+	 */
+	firstPaintInput?: FirstPaintInput;
+
 	/**
 	 * Override fetch. Useful for testing or for wiring Vercel's
 	 * unstable_cache / Next.js `fetch`-level caching around the call.
@@ -296,6 +312,8 @@ export const resolveConsent = async function resolveConsent(
 		adapter: '@inth/nextjs',
 		experiment: options.experiment,
 		fetch: options.fetch,
+		firstPaint: options.firstPaint,
+		firstPaintInput: options.firstPaintInput,
 		forwardHeaders: options.forwardHeaders,
 		journey: options.journey ?? source.config?.journey,
 		// The manifest route's Data Cache hint, so a render and the route

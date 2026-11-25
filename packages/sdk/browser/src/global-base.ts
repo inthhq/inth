@@ -1,7 +1,5 @@
 import type {
-	AllConsentNames,
 	ConsentSnapshot,
-	HasCondition,
 	KernelHosting,
 	KernelUser,
 	Unsubscribe,
@@ -134,7 +132,8 @@ export interface GlobalApiBase {
 	) => Unsubscribe;
 	getSnapshot: () => ConsentSnapshot;
 	subscribe: (listener: (snapshot: ConsentSnapshot) => void) => Unsubscribe;
-	has: (condition: HasCondition<AllConsentNames>) => boolean;
+	/** See {@link ConsentClient.has}. */
+	has: ConsentClient['has'];
 	hasConsented: () => boolean;
 	/** See {@link ConsentClient.getDeclaredVendors}. */
 	getDeclaredVendors: ConsentClient['getDeclaredVendors'];

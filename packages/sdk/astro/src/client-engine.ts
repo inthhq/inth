@@ -19,7 +19,12 @@
  * @internal
  */
 
-import { isVendorAllowed, watchRevocationReload } from '@inth/sdk/engine';
+import {
+	contractTwoHas,
+	evaluateConsent,
+	isVendorAllowed,
+	watchRevocationReload,
+} from '@inth/sdk/engine';
 import type {
 	ConsentKernel,
 	ConsentSnapshot,
@@ -48,6 +53,7 @@ import {
 	saveConsentSurface,
 	showConsentSurface,
 } from '@inth/sdk/surface-actions';
+import { SCRIPT_TAG_GATE_ATTRIBUTES } from '@inth/sdk/surface-actions/plain-scripts';
 import { THEME_STYLE_ELEMENT_ID } from '@inth/sdk/ui/theme';
 import { setupColorScheme } from '@inth/sdk/ui/utils/color-scheme';
 import { setupFocusTrap, setupScrollLock } from '@inth/sdk/ui/utils/dom';
@@ -165,7 +171,7 @@ const NONCE_BEARING_SELECTOR = [
 	`style#${THEME_STYLE_ELEMENT_ID}`,
 	'style[data-inth-styles="inth-first-paint"]',
 	'style[data-inth-styles="inth-iab-first-paint"]',
-	'script[data-inth-category]',
+	...SCRIPT_TAG_GATE_ATTRIBUTES.map((name) => `script[${name}]`),
 ].join(', ');
 
 /**
@@ -618,6 +624,7 @@ const createClient = function createClient(
 				extension.clearOnRevocation ?? options.clearOnRevocation,
 			consentCategories: options.consentCategories,
 			consentSource: extension.consentSource,
+			contract: extension.contract,
 			createIAB: iab?.create,
 			// The server resolved this request's arm into the prefetch. Without
 			// one, no experiment runs: browser assignment would hold a banner
@@ -720,11 +727,23 @@ const createClient = function createClient(
 		getVendorChoice() {
 			return runtime.kernel.getSnapshot().vendorChoice;
 		},
+		has(target) {
+			const snapshot = runtime.kernel.getSnapshot();
+			if (snapshot.contract === 2) {
+				return contractTwoHas(snapshot, target);
+			}
+			return typeof target === 'object' && 'service' in target
+				? !('operation' in target) && isVendorAllowed(snapshot, target.service)
+				: evaluateConsent({ category: target }, snapshot);
+		},
 		async identify(user: KernelUser) {
 			await runtime.identify(user);
 		},
 		isVendorAllowed(vendorId: string) {
-			return isVendorAllowed(runtime.kernel.getSnapshot(), vendorId);
+			const snapshot = runtime.kernel.getSnapshot();
+			return snapshot.contract === 2
+				? contractTwoHas(snapshot, { service: vendorId })
+				: isVendorAllowed(snapshot, vendorId);
 		},
 		async openDialog(
 			kind: ConsentDialogKind = 'preferences',

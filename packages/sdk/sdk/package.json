@@ -209,6 +209,11 @@
 			"import": "./lib/core/dist/clear-on-revocation.js",
 			"default": "./lib/core/dist/clear-on-revocation.js"
 		},
+		"./internal/catalogue-rule": {
+			"types": "./lib/core/dist-types/modules/catalogue-rule.d.ts",
+			"import": "./lib/core/dist/modules/catalogue-rule.js",
+			"default": "./lib/core/dist/modules/catalogue-rule.js"
+		},
 		"./modules/script-loader": {
 			"types": "./lib/core/dist-types/modules/script-loader/index.d.ts",
 			"import": "./lib/core/dist/script-loader.js",

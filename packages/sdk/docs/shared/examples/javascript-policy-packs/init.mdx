@@ -1,0 +1,11 @@
+{/* Generated from examples/javascript-policy-packs/src/main.ts (docs:init) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```ts title="src/main.ts"
+import { init, policyPacks } from '@inth/sdk/hosted';
+
+init({
+	contract: policyPacks(),
+	// Your Inth project URL, from VITE_INTH_PROJECT_URL in .env.
+	projectUrl: import.meta.env.VITE_INTH_PROJECT_URL as string,
+});
+```

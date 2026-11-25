@@ -6,10 +6,20 @@
  * `/v1/consent/commands`, stores record v4 and answers `has()` from its
  * gates. Contract 1 (today's runtime) is untouched.
  *
+ * `createSessionKernel` puts the session behind the `ConsentKernel` shape
+ * framework adapters read, and loads the contract-1 kernel only when
+ * `/init` answers contract 1.
+ *
  * @packageDocumentation
  */
 
 // oxlint-disable-next-line oxc/no-barrel-file -- One module.
+export {
+	type SessionKernelConfig,
+	createSessionKernel,
+} from '../kernel/session-kernel';
+export type { SessionSnapshot } from '../kernel/session-snapshot.model';
+export { type PolicyPacksOptions, policyPacks } from './policy-packs';
 export {
 	type ConsentSession,
 	type ConsentSessionOptions,
@@ -40,10 +50,8 @@ export {
 } from './client-policy.model';
 export {
 	type GateSource,
-	type HasSource,
 	type HasTarget,
 	type LegacyCondition,
-	type PermissionSource,
 	hasIn,
 } from './has';
 export {
@@ -69,6 +77,7 @@ export {
 	type FetchLike,
 	type V2Transport,
 	type V2TransportOptions,
+	type V2View,
 	ContractOneAnswer,
 	TEST_CONTEXT_HEADER,
 	V2RequestError,
@@ -76,3 +85,28 @@ export {
 	createV2Transport,
 } from './transport';
 export { type V3Records, importV3 } from './legacy-import.model';
+export {
+	type FirstPaint,
+	type FirstPaintOptions,
+	type FirstPaintResult,
+	type InstantOutcomes,
+	type ReadVerifiedStateOptions,
+	type ServerState,
+	type VerifiedState,
+	firstPaintForRequest,
+	firstPaintPayload,
+	readCookie,
+	readVerifiedState,
+	resolveFirstPaint,
+	serverState,
+} from './server';
+export {
+	type ManifestTransportOptions,
+	type ManifestView,
+	type OfflineManifestOptions,
+	createManifestTransport,
+	initFromManifest,
+	lookupManifest,
+	manifestAgeCell,
+	offlinePolicyFromManifest,
+} from './manifest';

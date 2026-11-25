@@ -22,6 +22,7 @@ import type {
 	ResolvedVendor,
 	VendorSource,
 } from '../types';
+import { CONTRACT_TWO_BUILD } from './contract-two-build';
 import type { HasCondition } from './has';
 import { extractConsentNamesFromCondition } from './has';
 import type { VendorDetails } from './script-loader/types';
@@ -29,7 +30,13 @@ import type { VendorDetails } from './script-loader/types';
 /** A script or network rule that names the vendor it belongs to. */
 export interface VendorOwner {
 	vendor?: string;
-	category: HasCondition<AllConsentNames>;
+	/**
+	 * The category the owner gates on under contract 1. A contract-2 owner
+	 * may name only `purpose`, which stands in for it; one with neither
+	 * names no category and owns no slug.
+	 */
+	category?: HasCondition<AllConsentNames>;
+	purpose?: AllConsentNames;
 	/** What the owner knows about the vendor, listed when nothing declares it. */
 	vendorDetails?: VendorDetails;
 }
@@ -51,6 +58,24 @@ export interface ResolveVendorsInput {
 	/** Called once per vendor that is dropped or has no presentable declaration. */
 	onWarn?: (message: string) => void;
 }
+/** What an owner gates on: its `category`, else its `purpose`. */
+const ownerCategoryOf = (
+	owner: VendorOwner
+): HasCondition<AllConsentNames> | undefined => owner.category ?? owner.purpose;
+
+type CategorisedOwner = VendorOwner & {
+	category: HasCondition<AllConsentNames>;
+};
+
+/** The owners that name a contract-1 category, with it in `category`. */
+const categorisedOwners = (
+	owners: readonly VendorOwner[] = []
+): CategorisedOwner[] =>
+	owners.flatMap((owner) => {
+		const category = ownerCategoryOf(owner);
+		return category === undefined ? [] : [{ ...owner, category }];
+	});
+
 const SOURCE_RANK: Record<VendorSource, number> = {
 	config: 0,
 	manifest: 1,
@@ -414,6 +439,7 @@ export const mergeDeclaredVendors = function mergeDeclaredVendors(
  * @param input - Declarations from config, manifest and owning integrations.
  * @returns Resolved vendors. Empty when nothing is declared.
  */
+// oxlint-disable-next-line complexity -- `CONTRACT_TWO_BUILD` branches, which the script-tag builds drop.
 export const resolveVendors = function resolveVendors(
 	input: ResolveVendorsInput
 ): readonly ResolvedVendor[] {
@@ -451,7 +477,10 @@ export const resolveVendors = function resolveVendors(
 	// gate it, and the first owner's details so it is listed by name.
 	const ownerCategories = new Map<string, HasCondition<AllConsentNames>[]>();
 	const ownerDetails = new Map<string, VendorDetails>();
-	for (const owner of input.owners ?? []) {
+	// Without contract 2, every owner is a script or rule that names a category.
+	for (const owner of CONTRACT_TWO_BUILD
+		? categorisedOwners(input.owners)
+		: ((input.owners ?? []) as CategorisedOwner[])) {
 		if (!owner.vendor) {
 			continue;
 		}
@@ -601,7 +630,11 @@ export const declareOwnedVendors = function declareOwnedVendors(
 		registry = new Map();
 		registries.set(kernel, registry);
 	}
-	const own = owners.filter((owner) => owner.vendor);
+	const own = owners.filter(
+		CONTRACT_TWO_BUILD
+			? (owner) => owner.vendor && ownerCategoryOf(owner) !== undefined
+			: (owner) => owner.vendor
+	);
 	const before = source === undefined ? [] : (registry.get(source) ?? []);
 	if (source !== undefined) {
 		if (own.length > 0) {
@@ -613,7 +646,7 @@ export const declareOwnedVendors = function declareOwnedVendors(
 	const seen = new Set<string>();
 	const union: VendorOwner[] = [];
 	for (const owner of [...[...registry.values()].flat(), ...own]) {
-		const key = `${owner.vendor}\u0000${JSON.stringify(owner.category)}\u0000${JSON.stringify(owner.vendorDetails ?? null)}`;
+		const key = `${owner.vendor}\u0000${JSON.stringify(CONTRACT_TWO_BUILD ? ownerCategoryOf(owner) : owner.category)}\u0000${JSON.stringify(owner.vendorDetails ?? null)}`;
 		if (!seen.has(key)) {
 			seen.add(key);
 			union.push(owner);

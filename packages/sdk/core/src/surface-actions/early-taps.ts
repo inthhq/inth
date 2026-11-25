@@ -29,6 +29,7 @@ import type {
 	EarlyConsentTapQueue,
 } from '../libs/page-globals';
 import type { ConsentKernel, ConsentSnapshot, SaveUISource } from '../types';
+import { contractTwoTap } from './contract-two-tap';
 import { showConsentSurface } from './rules';
 import { saveConsentSurface } from './save';
 
@@ -54,13 +55,15 @@ const stillApplies = (
 	tap: EarlyConsentTap,
 	snapshot: ConsentSnapshot
 ): boolean =>
-	snapshot.resolution.status === 'matched' &&
-	!snapshot.externalPermissions &&
-	snapshot.model !== 'iab' &&
-	(tap.model === null ||
-		tap.model === snapshot.policyRule.model ||
-		tap.model === snapshot.model) &&
-	(tap.prompt === null || tap.prompt === snapshot.policyRule.prompt);
+	snapshot.contract === 2
+		? contractTwoTap(tap, snapshot)
+		: snapshot.resolution.status === 'matched' &&
+			!snapshot.externalPermissions &&
+			snapshot.model !== 'iab' &&
+			(tap.model === null ||
+				tap.model === snapshot.policyRule.model ||
+				tap.model === snapshot.model) &&
+			(tap.prompt === null || tap.prompt === snapshot.policyRule.prompt);
 
 /** Show the banner again: drop the style the tap added. */
 const unhide = (view: Window): void => {

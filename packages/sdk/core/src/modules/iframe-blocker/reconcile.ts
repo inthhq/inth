@@ -16,10 +16,12 @@
  */
 import type { AllConsentNames } from '../../consent/consent-types';
 import { allConsentNames } from '../../consent/consent-types';
+import { CONTRACT_TWO_BUILD } from '../../libs/contract-two-build';
 import { vendorAxisActive } from '../../libs/vendors';
 import type { ConsentSnapshot, ConsentState } from '../../types';
 import { getEffectiveGateState, has } from '../has';
 import { deniedVendorIds } from '../vendor-denial';
+import { frameGates } from './gates';
 
 /**
  * Per-pass eligibility context. Built once per kernel tick / DOM scan
@@ -43,6 +45,8 @@ export interface ReconcilePass {
 	declared: ReadonlySet<string>;
 	/** Vendor denials are inert in IAB mode. */
 	isIabMode: boolean;
+	/** Contract 2: the snapshot whose gates decide (impl/sdk.md §3.9). */
+	contractTwo?: ConsentSnapshot;
 }
 
 /**
@@ -52,13 +56,17 @@ export const buildReconcilePass = function buildReconcilePass(
 	snapshot: ConsentSnapshot
 ): ReconcilePass {
 	const stored = snapshot.vendorChoice?.denied;
-	return {
+	const pass: ReconcilePass = {
 		consents: getEffectiveGateState(snapshot).effectivePermissions,
 		declared: new Set(snapshot.vendors?.declared.map((vendor) => vendor.id)),
 		isIabMode: !vendorAxisActive(snapshot),
 		storedDenied: stored && stored.length > 0 ? new Set(stored) : null,
 		vendorDenied: deniedVendorIds(snapshot),
 	};
+	if (CONTRACT_TWO_BUILD && snapshot.contract === 2) {
+		pass.contractTwo = snapshot;
+	}
+	return pass;
 };
 
 /**
@@ -102,7 +110,9 @@ export const determineCategory = function determineCategory(
 export const PAUSED_ATTRIBUTE = 'data-inth-paused';
 
 /** Move a paused `data-src` back to `src` when it is a web URL. */
-const restoreSource = function restoreSource(iframe: HTMLIFrameElement): void {
+export const restoreSource = function restoreSource(
+	iframe: HTMLIFrameElement
+): void {
 	const dataSrc = iframe.getAttribute('data-src');
 	if (!dataSrc) {
 		return;
@@ -130,12 +140,18 @@ const restoreSource = function restoreSource(iframe: HTMLIFrameElement): void {
  * with no category to follow, an undeclared slug the visitor turned off
  * stays off rather than loading in the window before the backend declares
  * it. An iframe whose `data-category` names no known category stays
- * blocked, as the on-demand hook in `@inth/react` holds it.
+ * blocked, as the on-demand hook in `@inth/react` holds it. Under
+ * contract 2 the iframe's tag gate decides instead.
  */
+// oxlint-disable-next-line complexity -- `CONTRACT_TWO_BUILD` branches, which the script-tag builds drop.
 export const reconcileIframe = function reconcileIframe(
 	iframe: HTMLIFrameElement,
 	pass: ReconcilePass
 ): void {
+	if (CONTRACT_TWO_BUILD && pass.contractTwo) {
+		frameGates()?.reconcileFrame(iframe, pass.contractTwo);
+		return;
+	}
 	const category = determineCategory(iframe);
 	const vendor = determineVendor(iframe);
 	// No gate left. An iframe the blocker paused earlier is restored: its

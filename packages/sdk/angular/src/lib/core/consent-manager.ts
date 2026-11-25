@@ -26,11 +26,13 @@ import type {
 	ConsentType,
 	ExperimentAssignment,
 	HasCondition,
+	HasTarget,
 	KernelActiveUI,
 	KernelIABState,
 	Model,
 	ResolvedVendor,
 } from '@inth/sdk/engine';
+import { hasIn } from '@inth/sdk/engine';
 import type { IABHandle } from '@inth/sdk/iab';
 import type {
 	createPreferenceDraft,
@@ -41,7 +43,6 @@ import type { ConsentRuntime } from '@inth/sdk/runtime/provider';
 import {
 	hasConsentPreferences,
 	hasConsentUI,
-	isSnapshotVendorAllowed,
 	saveConsentSurface,
 	showConsentSurface,
 } from '@inth/sdk/surface-actions';
@@ -50,7 +51,6 @@ import {
 	applyExperimentAssignment,
 	applyExperimentTheme,
 	consentTypes as defaultConsentTypes,
-	has as evaluateHas,
 	hasGlobalPrivacyControlSignal,
 	IABUnavailableError,
 	iabSurfaceActions,
@@ -591,22 +591,23 @@ export class ConsentManager {
 	}
 
 	/**
-	 * Whether a consent condition holds now. Reads the snapshot signal, so
-	 * it updates templates and `computed()`s that call it.
+	 * Whether a purpose, a service or one of a service's operations may
+	 * run now: the one `has()` every framework shares. Reads the snapshot
+	 * signal, so it updates templates and `computed()`s that call it.
 	 *
-	 * @param condition - A category name or a boolean combination of them.
-	 * @returns `true` while the condition holds.
+	 * @param target - A purpose, `{ service }` or `{ service, operation }`.
+	 * A category condition still works and is deprecated.
+	 * @returns `true` while the target's gate is open.
 	 */
-	has(condition: HasCondition<AllConsentNames>): boolean {
-		return evaluateHas(
-			condition,
-			this.#snapshot().effectivePermissions as ConsentState
-		);
+	has(target: HasTarget | HasCondition<AllConsentNames>): boolean {
+		const snapshot = this.#snapshot();
+		return hasIn(snapshot, target, snapshot.evaluatedAt);
 	}
 
 	/**
 	 * Whether one vendor may load: it is declared, its category condition
-	 * passes, and outside IAB the visitor has not turned it off.
+	 * passes, and outside IAB the visitor has not turned it off. Under
+	 * contract 2 the vendor id is a service id: `has({ service: vendorId })`.
 	 *
 	 * @param vendorId - Vendor id as declared in `vendors`, on a script or by
 	 * the backend.
@@ -614,7 +615,7 @@ export class ConsentManager {
 	 * returns `false` and logs a development warning.
 	 */
 	isVendorAllowed(vendorId: string): boolean {
-		return isSnapshotVendorAllowed(this.#snapshot(), vendorId);
+		return this.has({ service: vendorId });
 	}
 
 	/**

@@ -13,6 +13,18 @@ import type {
 	Vendor,
 } from '@inth/sdk-schema/types';
 import type { Translations } from '@inth/sdk-translations';
+
+import type {
+	ConsentSubject,
+	EvaluationPolicy,
+	ExplicitChoice,
+	NoticeDismissal,
+	OptionalConsentCategory,
+	PromptReason,
+	PromptRequirement,
+	RestrictionReason,
+} from './consent-record/types';
+import type { RecordIssue } from './consent-record/validation';
 /**
  * Kernel public types.
  *
@@ -26,23 +38,12 @@ import type { Translations } from '@inth/sdk-translations';
  * active policy, expiry, scope and privacy signals. Draft values never
  * establish processing permissions.
  */
-
-import type {
-	ConsentSubject,
-	EvaluationPolicy,
-	ExplicitChoice,
-	NoticeDismissal,
-	OptionalConsentCategory,
-	PromptReason,
-	PromptRequirement,
-	RestrictionReason,
-} from './consent-record/types';
-import type { RecordIssue } from './consent-record/validation';
 import type { AllConsentNames } from './consent/consent-types';
 import type { ExperimentAssignment, ExperimentGate } from './libs/experiment';
 import type { HasCondition } from './libs/has';
 import type { VendorDetails } from './libs/script-loader/types';
 import type { PublisherRestriction } from './options/iab-tcf';
+import type { SessionView } from './session/view';
 
 // Re-export schema types that consumers need so they don't have to
 // import from @inth/sdk/schema directly for routine work.
@@ -91,11 +92,147 @@ export type KernelHosting = 'inth' | 'self-hosted';
  * - `opt-in`  — optional categories are denied until a valid explicit grant
  * - `opt-out` — optional categories are allowed until denied
  * - `iab`     — an IAB rule with the IAB module enabled
+ * - `policy-packs` — contract 2: gates come from the resolved policy
  *
  * The kernel always resolves a model because every non-matched resolution uses the
  * safe opt-in fallback rule.
  */
-export type KernelModel = 'opt-in' | 'opt-out' | 'iab' | 'none';
+export type KernelModel =
+	| 'opt-in'
+	| 'opt-out'
+	| 'iab'
+	| 'none'
+	| 'policy-packs';
+
+/** Signals the visitor's browser sends (contract 2: GPC only). */
+export interface SignalObservations {
+	readonly gpc: boolean;
+}
+
+/** The site's age input (impl/sdk.md §3.3): a range in whole years, or `'unknown'`. */
+export type SiteAge =
+	| 'unknown'
+	| { readonly atLeast?: number; readonly below?: number };
+
+/** What the first layer owes; the values of `promptRequirement.kind`. */
+export type FirstLayer = 'none' | 'notice' | 'choice';
+
+/**
+ * One contract-2 gate as every snapshot types it. These snapshot fields
+ * are structural, so the `@inth/sdk` declarations name no engine package;
+ * `SessionSnapshot` from `@inth/sdk-core/session` types them in full.
+ */
+export interface SnapshotGate {
+	readonly open: boolean;
+	readonly reasons: readonly Readonly<{ kind: string }>[];
+	/** ISO instant the outcome can change without a new act. */
+	readonly nextChangeAt: string | null;
+}
+
+/**
+ * A server render's contract-2 first paint as the page payload carries it
+ * (impl/sdk.md §2.2, §2.5 rule 2); structural, like {@link SnapshotGate}.
+ */
+export interface FirstPaintPayload {
+	readonly contract: 2;
+	readonly firstLayer: FirstLayer;
+	/** Operation keys whose server gate is open. */
+	readonly open: readonly string[];
+	/** The earliest instant an open gate can close without an act. */
+	readonly nextChangeAt: string | null;
+	/** Operation keys accept-all and reject-all leave open, for a tap before the engine loads. */
+	readonly instantOutcomes: Readonly<
+		Record<'accept-all' | 'reject-all', readonly string[]>
+	>;
+	/** Every operation the policy declares, so a declaration finds its gate key. */
+	readonly operations: readonly string[];
+	/** The record v4 cookie the render read; a later value means the browser holds newer acts. */
+	readonly cookie: { readonly name: string; readonly value: string | null };
+	/** Whether the page request carried `Sec-GPC`. */
+	readonly gpc: boolean;
+}
+
+declare const VERIFIED_STATE: unique symbol;
+
+/**
+ * A visitor's `State` a server read from the backend's `/v1/consent/state`
+ * with the subject's credentials (`readVerifiedState` from
+ * `@inth/sdk-core/session`). Only that function makes one; structural, like
+ * {@link SnapshotGate}.
+ */
+export interface VerifiedState {
+	readonly [VERIFIED_STATE]: true;
+}
+
+/** What the site knows of the visitor's age (impl/sdk.md §3.3): a range in whole years, or `'unknown'`. */
+export type FirstPaintAge =
+	| 'unknown'
+	| { readonly atLeast?: number; readonly below?: number };
+
+/** The visitor inputs a server render resolves its contract-2 first paint with. */
+export interface FirstPaintInput {
+	/** Sent as `/init`'s `age`; `'unknown'` when omitted. Never a birth date. */
+	readonly age?: FirstPaintAge;
+	/** Hex part of the build's `code-registration:` digest, sent as `/init`'s `b`. */
+	readonly registration?: string;
+	/** The only source of grants at first paint; without it no gate opens on a grant. */
+	readonly state?: VerifiedState;
+}
+
+/** What a server render hands a contract-2 first-paint resolver. */
+export interface FirstPaintRequest extends FirstPaintInput {
+	/** The backend's base URL; empty for a route the render answers in-process. */
+	readonly backendURL: string;
+	readonly fetch: (
+		url: string,
+		init?: {
+			method?: string;
+			headers?: Record<string, string>;
+			body?: string;
+			keepalive?: boolean;
+			credentials?: 'omit' | 'include' | 'same-origin';
+		}
+	) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
+	/** Headers for `/init`: language, place and forwarding; never the cookie or a signal. */
+	readonly headers: Readonly<Record<string, string>>;
+	/** Reads the page request's headers, the cookie included. */
+	readonly request: { get: (name: string) => string | null };
+	readonly language?: string;
+	readonly now?: number;
+	/**
+	 * Manifest mode: read the visitor's row from the contract-2 manifest
+	 * table (impl/sdk.md §3.10) before relaying `/init`. `territory` is the
+	 * CDN's place; without it the table answers only when every territory
+	 * gets the same row.
+	 */
+	readonly manifest?: { readonly territory?: string };
+}
+
+/**
+ * Relays a contract-2 `/init` and computes the first paint, or answers the
+ * `/init` body when the project answers contract 1, so the render maps it
+ * without asking again. `firstPaintForRequest` from `@inth/sdk-core/session`
+ * is one.
+ */
+export type FirstPaintResolver = (
+	request: FirstPaintRequest
+) => Promise<
+	FirstPaintPayload | { readonly contract: 1; readonly body: unknown }
+>;
+
+/** The contract-2 policy as every snapshot types it; see {@link SnapshotGate}. */
+export interface SnapshotPolicy {
+	/** The engine semantics the policy was resolved with (`e<n>`). */
+	readonly engine: string;
+	readonly operations: readonly {
+		readonly key: string;
+		readonly service: string | null;
+		/** The purposes it serves: its resolved purpose, then any `alsoServes`. */
+		readonly purposes: readonly string[];
+	}[];
+}
+
+export type { SessionView };
 
 /**
  * Consent model alias used by UI adapters.
@@ -363,6 +500,27 @@ export type HydrationResult =
  * value did not change.
  */
 export interface ConsentSnapshot {
+	// -- Policy contract -------------------------------------------------------
+	// A contract-1 snapshot carries none of these: `contract` absent is 1.
+	/** `2` when the kernel runs the policy-packs session. */
+	readonly contract?: 2;
+	/** Contract 2: the policy `/init` resolved; `null` before init. */
+	readonly policy?: Readonly<SnapshotPolicy> | null;
+	/** Contract 2: the session's state mirror; `null` before init. */
+	readonly session?: Readonly<SessionView> | null;
+	/** Contract 2: what the first layer owes. Replaces `promptRequirement`. */
+	readonly firstLayer?: FirstLayer;
+	/** Contract 2: site and synthetic operation gates. */
+	readonly gates?: ReadonlyMap<string, SnapshotGate>;
+	/** Contract 2: replaces `privacySignals`. */
+	readonly signals?: Readonly<SignalObservations>;
+	/** Contract 2: `/init`'s wording; `null` before init. */
+	readonly wording?: Readonly<object> | null;
+	/** Contract 2: `/init`'s code registration; `null` before init. */
+	readonly registration?: 'known' | 'unknown' | 'none' | null;
+	/** Contract 2: services declared in code, with their resolved purpose. */
+	readonly codeServices?: Readonly<Record<string, AllConsentNames>> | null;
+
 	/** Volatile external CMP authority, when configured. Never persisted as a receipt. */
 	readonly externalPermissions?: Readonly<ConsentState>;
 	/** Configured and discovered categories. Null uses the full policy scope. */
@@ -489,6 +647,8 @@ export interface KernelConfig {
 	initialRecords?: HydrationRecords;
 	/** Policy resolution already computed by a producer or a server prefetch. */
 	initialPolicyResolution?: PolicyResolution;
+	/** A server render's contract-2 first paint; the server start gates on it alone. */
+	initialFirstPaint?: FirstPaintPayload;
 	/** Detected privacy signals (for example `Sec-GPC: 1` on the request). */
 	initialPrivacySignals?: { gpc?: boolean };
 	/**
@@ -616,6 +776,12 @@ export interface KernelJourney {
  * fields leave the current snapshot value alone.
  */
 export interface InitResponse {
+	/**
+	 * `1` only on a contract-1 body that `/init?sem=2.0` returned. A
+	 * contract-2 kernel hands over to the contract-1 kernel for no other
+	 * answer: a v1 prefetch says nothing about the contract.
+	 */
+	contract?: 1;
 	/** Geographic context the transport resolved (e.g. from IP lookup). */
 	resolvedOverrides?: KernelOverrides;
 	/** Detected privacy signals, for example from the `Sec-GPC` header. */
@@ -1002,6 +1168,12 @@ export interface ConsentKernel {
 		draft: (input: Partial<ConsentState>) => void;
 		overrides: (input: KernelOverrides) => void;
 		language: (code: string) => void;
+		/**
+		 * Contract 2: what the site knows of the visitor's age (impl/sdk.md
+		 * §3.3), in whole years. Gates read closed until `/init` answers for
+		 * it; never stored. A contract-1 kernel has none.
+		 */
+		age?: (age: SiteAge) => void;
 		subjectId: (id: string | null) => void;
 		/** Detected user-agent privacy signals. */
 		privacySignals: (input: { gpc?: boolean }) => void;

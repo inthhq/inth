@@ -17,7 +17,8 @@ import type {
 	declareOwnedVendors,
 	forgetOwnedVendors,
 } from '../../libs/vendors';
-import type { ConsentKernel } from '../../types';
+import type { ConsentKernel, ConsentSnapshot } from '../../types';
+import type { DeclarationGate } from '../gate-key';
 import type { evaluateConsent } from '../has';
 import type {
 	blockedResponse,
@@ -79,6 +80,11 @@ export interface NetworkBlockerTools {
 	categoriesOf: typeof extractConsentNamesFromCondition;
 	declareOwners: typeof declareOwnedVendors;
 	evaluate: typeof evaluateConsent;
+	/** Contract 2: the gate a rule waits for (`./gates`). */
+	gate: (
+		rule: NetworkBlockerRule,
+		snapshot: ConsentSnapshot
+	) => DeclarationGate;
 	failBlockedXhr: typeof failBlockedXhr;
 	forgetOwners: typeof forgetOwnedVendors;
 	releaseHolds: typeof releaseNetworkRequests;

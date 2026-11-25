@@ -6,7 +6,9 @@
 import type {
 	ConsentSnapshot,
 	ConsentState,
+	HasTarget,
 	KernelUser,
+	LegacyCondition,
 	ResolvedVendor,
 	Unsubscribe,
 	VendorChoice,
@@ -117,8 +119,26 @@ export interface AstroConsentClient {
 	 */
 	getVendorChoice: () => Readonly<VendorChoice> | null;
 	/**
+	 * Whether a purpose, a service or one of a service's operations may
+	 * run: the one `has()` every framework shares.
+	 *
+	 * @param target - A purpose (`'measurement'`), `{ service }` or
+	 * `{ service, operation }`. A category condition still works and is
+	 * deprecated.
+	 * @returns `true` while the target's gate is open; `false` until the
+	 * consent engine has loaded.
+	 * @example
+	 * ```ts
+	 * if (getConsentClient()?.has({ service: 'posthog' })) {
+	 *   startAnalytics();
+	 * }
+	 * ```
+	 */
+	has: (target: HasTarget | LegacyCondition) => boolean;
+	/**
 	 * Whether a vendor may load: it is declared, its category condition
 	 * passes, and outside an IAB policy the visitor has not turned it off.
+	 * Under contract 2 the vendor id is a service id: `has({ service })`.
 	 *
 	 * @param vendorId - Vendor id as declared in `vendors`, on a script or by
 	 * the backend.

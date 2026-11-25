@@ -10,12 +10,28 @@ import type { APIContext, MiddlewareHandler } from 'astro';
 
 import { waitUntilFromLocals } from './api/handlers';
 import { resolveConsentContext } from './server';
+import type { ResolveConsentContextOptions } from './server';
 import type { InthResolvedOptions } from './types';
 
 /** Options for {@link createConsentMiddleware}. */
 export interface ConsentMiddlewareOptions {
 	/** Override fetch, mainly for tests. */
 	fetch?: typeof globalThis.fetch;
+	/**
+	 * Contract 2: `firstPaintForRequest` from `@inth/sdk-core/session`; see
+	 * `resolveConsentContext`.
+	 */
+	firstPaint?: ResolveConsentContextOptions['firstPaint'];
+	/**
+	 * Contract 2: this request's age, registration and verified state for
+	 * {@link firstPaint}; see `resolveConsentContext`. Not called for
+	 * prerendered routes. One that throws resolves without them.
+	 */
+	firstPaintInput?: (
+		context: APIContext
+	) =>
+		| ResolveConsentContextOptions['firstPaintInput']
+		| Promise<ResolveConsentContextOptions['firstPaintInput']>;
 	/**
 	 * Resolve this request's banner-experiment arm, for example from a
 	 * feature flag or a cookie. Overrides a static `experiment.arm`.
@@ -102,9 +118,16 @@ export const createConsentMiddleware = function createConsentMiddleware(
 			options.experiment && !prerendered
 				? await middlewareOptions.experimentArm?.(context)
 				: undefined;
+		const firstPaintInput = prerendered
+			? undefined
+			: await Promise.resolve()
+					.then(() => middlewareOptions.firstPaintInput?.(context))
+					.catch(() => undefined);
 		context.locals.inth = await resolveConsentContext({
 			experimentArm,
 			fetch: middlewareOptions.fetch,
+			firstPaint: middlewareOptions.firstPaint,
+			firstPaintInput,
 			headers,
 			onBackgroundRevalidate: (revalidation) =>
 				waitUntilFromLocals(revalidation, context.locals),

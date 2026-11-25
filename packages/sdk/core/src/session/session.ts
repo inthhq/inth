@@ -58,6 +58,7 @@ import type {
 	V2CommandTarget,
 	V2Context,
 	V2InitOutput,
+	V2InitQuery,
 	V2State,
 	V2WireCommand,
 } from '@inth/sdk-schema/v2';
@@ -93,6 +94,7 @@ import {
 	rejectAllActs,
 	saveActs,
 } from './commands.model';
+import { registerContractTwoHas } from './contract-two-has';
 import type { EpochStore } from './epoch';
 import {
 	createEpochStore,
@@ -100,8 +102,8 @@ import {
 	EPOCH_STORE,
 	TEST_EPOCH_STORE,
 } from './epoch';
+import { gateHas } from './gate-has';
 import type { HasTarget, LegacyCondition } from './has';
-import { hasIn } from './has';
 import { accountOf } from './identity';
 import type { V3Records } from './legacy-import.model';
 import { importV3 } from './legacy-import.model';
@@ -156,13 +158,16 @@ import {
 	signalApplications,
 	signalMemory,
 } from './signals/gpc';
-import type { V2Transport, FetchLike } from './transport';
+import type { V2Transport, V2View, FetchLike } from './transport';
 import {
 	ContractOneAnswer,
 	createV2Transport,
 	V2RequestError,
 } from './transport';
+import type { SessionStatus, SessionView } from './view';
 import { commandKind, localActs, targetKey } from './wire-command.model';
+
+export type { SessionStatus, SessionView } from './view';
 
 /** Gate reasons the session adds to the engine's. */
 export type SessionGateReason = GateReason | { kind: 'policy-pending' };
@@ -181,19 +186,6 @@ export interface SessionGateResult extends Omit<GateResult, 'reasons'> {
 export interface SessionGateInput {
 	readonly input: GateInput;
 	readonly hold: 'age' | 'failed' | null;
-}
-
-export type SessionStatus = 'pending' | 'ready' | 'refreshing' | 'failed';
-
-export interface SessionView {
-	readonly status: SessionStatus;
-	readonly contract: 1 | 2;
-	/** The last server revision (`root` for a subject with no events). */
-	readonly revision: string;
-	/** Acts not yet acknowledged. */
-	readonly pending: number;
-	readonly firstLayer: FirstLayer;
-	readonly policy: string | null;
 }
 
 export type PressFailure =
@@ -330,6 +322,8 @@ export interface GuardianActor {
 export interface ConsentSession {
 	readonly status: SessionStatus;
 	readonly contract: 1 | 2;
+	/** The `/init` body when it answered contract 1, else `null`. */
+	readonly contractOneAnswer: unknown;
 	readonly policy: ClientPolicy | null;
 	readonly view: PolicyView | null;
 	readonly envelope: Envelope | null;
@@ -386,10 +380,18 @@ export interface ConsentSession {
 	setAge: (age: AgeInput) => Promise<void>;
 	setLanguage: (tag: string) => Promise<void>;
 	identify: (identityToken: string) => Promise<void>;
+	/**
+	 * Reads `readGpc` again: gates close at once for a signal now present,
+	 * and once the mirror holds the server's bindings its `signal.applied`
+	 * is queued (§3.9).
+	 */
+	observeSignals: () => void;
 	flush: () => Promise<void>;
 	/** Drops queued acts and local records in every tab (§3.7 rule 7); resolves once stored. */
 	clear: () => Promise<void>;
 	subscribe: (listener: (view: SessionView) => void) => () => void;
+	/** Stops listening to other tabs, running timers and publishing views. */
+	dispose: () => void;
 	as: (actor: GuardianActor) => ConsentSession;
 	readonly outbox: Outbox;
 	readonly record: StoredStateV4;
@@ -422,8 +424,13 @@ export interface ConsentSessionOptions {
 	formatWording?: WordingFormatter;
 	transport?: V2Transport;
 	fetch?: FetchLike;
-	/** Offline and testing modes: the policy to use (no backend, nothing sent). */
-	policy?: V2InitOutput;
+	/**
+	 * Offline and testing modes: the policy to use (no backend, nothing
+	 * sent). A function is asked again for each `/init` query, after
+	 * `setAge()` and `setLanguage()` too, and its view stops counting once its
+	 * context expires.
+	 */
+	policy?: V2InitOutput | ((query: V2InitQuery) => V2InitOutput);
 	property?: string | null;
 	subjectId?: string;
 	/** Hex part of the build's `code-registration:` digest. */
@@ -611,8 +618,12 @@ interface Core {
 	alone: Set<string>;
 	status: SessionStatus;
 	contract: 1 | 2;
+	/** The `/init` body that answered contract 1, for the contract-1 kernel to adopt. */
+	contractOneBody: unknown;
 	view: PolicyView | null;
 	context: V2Context | null;
+	/** A manifest table's view: when the table stops holding (§3.10). */
+	viewValidUntil: string | null;
 	/** Tokens minted for the view's resolution: its `/init` and answers to batches sent with one of them (api.md §4.5). */
 	resolutionTokens: Set<string>;
 	/** Bumped per `clear()`: a retry of an earlier clear's generation commit stops once a later clear runs. */
@@ -688,12 +699,22 @@ interface Core {
 	timer: unknown;
 	/** A look at open acts another tab may have left is scheduled. */
 	watching: boolean;
+	/** After `dispose()`: no timer runs and nothing is published. */
+	disposed: boolean;
+	/** Stops listening to other tabs. */
+	unlisten: (() => void) | null;
 }
+
+type StorageEventListener = (event: { key: string | null }) => void;
 
 export interface StorageEventTarget {
 	addEventListener: (
 		type: 'storage' | 'pagehide',
-		listener: (event: { key: string | null }) => void
+		listener: StorageEventListener
+	) => void;
+	removeEventListener?: (
+		type: 'storage' | 'pagehide',
+		listener: StorageEventListener
 	) => void;
 }
 /** This session's stream: its subject on its property (§3.7 rule 2). */
@@ -1041,6 +1062,7 @@ export const createConsentSession = function createConsentSession(
 	if (options.contract !== 2) {
 		throw new TypeError('createConsentSession needs contract: 2');
 	}
+	registerContractTwoHas(gateHas);
 	const test = isTestSession(options);
 	// A test session reads no production record, v3 keys included (§3.4 rule 10, §3.8).
 	const sessionOptions: ConsentSessionOptions = test
@@ -1091,10 +1113,12 @@ export const createConsentSession = function createConsentSession(
 		clock,
 		context: null,
 		contract: 2,
+		contractOneBody: null,
 		cookie: options.cookie === undefined ? defaultCookie() : options.cookie,
 		deadline: null,
 		deliveredNotices: {},
 		deviceState: null,
+		disposed: false,
 		draft: new Map(),
 		envelopes: new Map(),
 		epoch,
@@ -1178,10 +1202,12 @@ export const createConsentSession = function createConsentSession(
 		transport,
 		tx: null,
 		unconfirmed: new Map(),
+		unlisten: null,
 		unrecorded: new Map(),
 		uuid,
 		v3Void: false,
 		view: null,
+		viewValidUntil: null,
 		waiters: 0,
 		watching: false,
 	};
@@ -1748,7 +1774,7 @@ const listenForOtherTabs = function listenForOtherTabs(
 	) {
 		return;
 	}
-	target.addEventListener('storage', (event) => {
+	const onStorage: StorageEventListener = (event) => {
 		if (
 			event.key === outboxKey ||
 			event.key?.startsWith(`${outboxKey}:`) === true ||
@@ -1759,9 +1785,15 @@ const listenForOtherTabs = function listenForOtherTabs(
 			core.outbox.reload();
 			recompute(core, { persist: false });
 		}
-	});
+	};
 	// Without Web Locks each tab's own outbox document is its own to remove (§3.7 rule 6).
-	target.addEventListener('pagehide', () => core.outbox.retire());
+	const onPageHide = () => core.outbox.retire();
+	target.addEventListener('storage', onStorage);
+	target.addEventListener('pagehide', onPageHide);
+	core.unlisten = () => {
+		target.removeEventListener?.('storage', onStorage);
+		target.removeEventListener?.('pagehide', onPageHide);
+	};
 };
 
 /**
@@ -2979,9 +3011,25 @@ const exemptOnly = (policy: ClientPolicy, key: OperationKey): boolean =>
 		.filter((c) => c.operation === key)
 		.every((c) => c.requirement === 'exempt');
 
-/** The view is for another age cell than the site's current input: every gate is closed (§3.3). */
+/** A manifest table's view past its `validUntil` (§3.10). */
+const manifestViewExpired = (core: Core): boolean =>
+	core.viewValidUntil !== null &&
+	core.clock.nowMs() > Date.parse(core.viewValidUntil);
+
+/** An offline or manifest table's view past its validity (§3.10). */
+const tableExpired = (core: Core): boolean =>
+	manifestViewExpired(core) ||
+	(core.transport === null &&
+		typeof core.options.policy === 'function' &&
+		core.context !== null &&
+		core.clock.nowMs() > Date.parse(core.context.expiresAt));
+
+/**
+ * The view is for another age cell than the site's current input, or is an
+ * offline table's past its validity: every gate is closed (§3.3, §3.10).
+ */
 const ageHeld = (core: Core): boolean =>
-	core.view !== null && !viewForCurrentAge(core);
+	core.view !== null && (!viewForCurrentAge(core) || tableExpired(core));
 
 const computeGates = function computeGates(
 	core: Core,
@@ -3013,6 +3061,23 @@ const computeGates = function computeGates(
 	core.gates = gates;
 };
 
+/** When an offline context or a manifest view stops holding. */
+const tableDeadlines = function tableDeadlines(core: Core): string[] {
+	const deadlines: string[] = [];
+	if (
+		typeof core.options.policy === 'function' &&
+		core.context !== null &&
+		!tableExpired(core)
+	) {
+		deadlines.push(core.context.expiresAt);
+	}
+	if (core.viewValidUntil !== null && !manifestViewExpired(core)) {
+		// Just past it: the table holds through `validUntil` itself.
+		deadlines.push(new Date(Date.parse(core.viewValidUntil) + 1).toISOString());
+	}
+	return deadlines;
+};
+
 const scheduleDeadline = function scheduleDeadline(core: Core): void {
 	const setTimer = timerOf(core);
 	if (setTimer === null) {
@@ -3031,6 +3096,7 @@ const scheduleDeadline = function scheduleDeadline(core: Core): void {
 			);
 		}
 	}
+	candidates.push(...tableDeadlines(core));
 	// A pending expansion stops counting when its captured token expires.
 	for (const act of openActs(core)) {
 		if (!isRestrictive(act) && !expansionExpired(core, act)) {
@@ -3067,6 +3133,9 @@ const scheduleDeadline = function scheduleDeadline(core: Core): void {
 			if (core.deadline?.token === token) {
 				core.deadline = null;
 				recompute(core);
+				if (manifestViewExpired(core) && core.status === 'ready') {
+					void refresh(core);
+				}
 			}
 		},
 		Math.min(ms + 1, 24 * 60 * 60 * 1000)
@@ -3084,6 +3153,7 @@ const sessionView = function sessionView(core: Core): SessionView {
 	return {
 		contract: core.contract,
 		firstLayer: currentFirstLayer(core),
+		held: ageHeld(core),
 		pending: openActs(core).length,
 		policy: core.view?.hashes.policy ?? null,
 		revision: core.server?.revision ?? 'root',
@@ -3172,7 +3242,7 @@ const initQuery = function initQuery(core: Core) {
 
 const applyInit = function applyInit(
 	core: Core,
-	init: V2InitOutput,
+	init: V2View,
 	anchor = true
 ): void {
 	if (anchor) {
@@ -3182,8 +3252,10 @@ const applyInit = function applyInit(
 	}
 	core.view = toPolicyView(init);
 	core.contract = 2;
+	// A view without a token sends its acts with `contextToken: null` and refreshes before an expansion.
 	core.context = init.context;
-	core.resolutionTokens = new Set([init.context.token]);
+	core.viewValidUntil = init.validUntil ?? null;
+	core.resolutionTokens = new Set(init.context ? [init.context.token] : []);
 	const { coverage } = core.view.policy;
 	if (coverage.status === 'fallback' || coverage.status === 'unknown') {
 		diagnostic(core, 'coverage-gap', coverage);
@@ -3202,15 +3274,20 @@ const runInit = async function runInit(core: Core): Promise<boolean> {
 	const age = JSON.stringify(core.age);
 	const { language } = core;
 	if (core.transport === null) {
-		if (core.options.policy === undefined) {
+		const { policy } = core.options;
+		if (policy === undefined) {
 			throw new TypeError('An offline session needs `policy`');
 		}
 		// The bundled policy is current only for the age cell it was resolved for (§3.3).
 		// Its serverTime is fixed, so only the first apply anchors the clock.
-		applyInit(core, core.options.policy, core.view === null);
+		applyInit(
+			core,
+			typeof policy === 'function' ? policy(query) : policy,
+			core.view === null
+		);
 		return true;
 	}
-	let init: V2InitOutput;
+	let init: V2View;
 	try {
 		init = await core.transport.init(query);
 	} catch (error) {
@@ -3286,15 +3363,31 @@ const fetchState = async function fetchState(
 	await requestState(core, scope, body, 1);
 };
 
-/** The timer the session uses; `null` when timers are off. */
-const timerOf = (core: Core) =>
+const setTimerOf = (core: Core) =>
 	core.options.setTimer === undefined
 		? globalThis.setTimeout
 		: core.options.setTimer;
 
+/** The timer the session uses; `null` when timers are off. */
+const timerOf = function timerOf(
+	core: Core
+): ((run: () => void, ms: number) => unknown) | null {
+	const setTimer = setTimerOf(core);
+	if (setTimer === null) {
+		return null;
+	}
+	return (run, ms) =>
+		setTimer(() => {
+			if (!core.disposed) {
+				run();
+			}
+		}, ms);
+};
+
+/** Resolves after `dispose()` too, so no caller waits forever. */
 const wait = (core: Core, ms: number): Promise<void> =>
 	new Promise((resolve) => {
-		const setTimer = timerOf(core);
+		const setTimer = setTimerOf(core);
 		if (setTimer === null) {
 			resolve();
 		} else {
@@ -3341,7 +3434,7 @@ const requestState = async function requestState(
 		diagnostic(core, 'state-failed', error);
 		if (attempt < 3 && seq === core.stateSeq) {
 			await wait(core, backoffMs(attempt));
-			if (seq === core.stateSeq) {
+			if (seq === core.stateSeq && !core.disposed) {
 				await requestState(core, scope, body, attempt + 1, seq, stale);
 			}
 		}
@@ -3444,6 +3537,7 @@ const start = async function start(core: Core): Promise<void> {
 		core.status = 'failed';
 		if (error instanceof ContractOneAnswer) {
 			core.contract = 1;
+			core.contractOneBody = error.body;
 		}
 		diagnostic(core, 'init-failed', error);
 		recompute(core);
@@ -3507,16 +3601,10 @@ const settleStartUp = function settleStartUp(
 		return null;
 	}
 	const flushing = flushQuietly(core);
-	const setTimer = timerOf(core);
-	if (setTimer === null) {
+	if (setTimerOf(core) === null) {
 		return flushing;
 	}
-	return Promise.race([
-		flushing,
-		new Promise<void>((resolve) => {
-			setTimer(resolve, START_SETTLE_MS);
-		}),
-	]);
+	return Promise.race([flushing, wait(core, START_SETTLE_MS)]);
 };
 
 /** Takes the clear generation IndexedDB holds; acts built under an older one are dropped (§3.7 rules 6–7). */
@@ -6542,6 +6630,7 @@ const facade = function facade(
 	scope: Scope
 ): ConsentSession {
 	const policyOf = () => core.view?.policy ?? null;
+	const warnHas = (message: string) => diagnostic(core, 'has', message);
 	const gateOf = (target: HasTarget): SessionGateResult => {
 		let key: OperationKey;
 		if (typeof target === 'string') {
@@ -6632,6 +6721,9 @@ const facade = function facade(
 		get contract() {
 			return core.contract;
 		},
+		get contractOneAnswer() {
+			return core.contractOneBody;
+		},
 		dismiss: (how, options = {}) => {
 			const policy = policyOf();
 			const env = envelopeFor(core, scope);
@@ -6650,6 +6742,12 @@ const facade = function facade(
 				surface: options.source === 'dialog' ? 'settings' : 'first',
 			});
 		},
+		dispose() {
+			core.disposed = true;
+			core.unlisten?.();
+			core.unlisten = null;
+			core.listeners.clear();
+		},
 		get envelope() {
 			// None for another age's view (§3.3); restrictive presses still build from it.
 			return ageHeld(core) ? null : envelopeFor(core, scope);
@@ -6666,13 +6764,14 @@ const facade = function facade(
 			return core.gates;
 		},
 		has(target) {
-			return hasIn(
+			return gateHas(
 				{
+					available: core.view !== null && !ageHeld(core),
 					codeServices: core.options.codeServices,
 					contract: 2,
 					gates: core.gates,
 					registration: core.view?.registration,
-					warn: (message) => diagnostic(core, 'has', message),
+					warn: warnHas,
 				},
 				target
 			);
@@ -6696,6 +6795,14 @@ const facade = function facade(
 			await core.outbox.idle();
 		},
 		markDelivered: (target) => markDelivered(core, target),
+		observeSignals() {
+			recompute(core);
+			// Writer rule (§3.9): no `signal.applied` before the mirror holds the server's bindings.
+			if (core.status === 'ready' && core.awaiting.size === 0) {
+				queueSignals(core);
+				autoFlush(core);
+			}
+		},
 		get outbox() {
 			return core.outbox;
 		},

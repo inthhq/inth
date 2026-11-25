@@ -34,6 +34,10 @@ export {
 	OPTIONAL_CONSENT_CATEGORIES,
 } from './consent-record';
 export { createConsentKernel } from './kernel';
+export { CONTRACT_TWO_BUILD } from './libs/contract-two-build';
+export { hasIn } from './session/has';
+export { contractTwoHas } from './session/contract-two-gates';
+export type { HasTarget, LegacyCondition } from './session/has';
 
 export {
 	resolveIABBannerCopy,
@@ -117,6 +121,11 @@ export type {
 	ConsentKernel,
 	ConsentSnapshot,
 	ConsentState,
+	FirstLayer,
+	SessionView,
+	SignalObservations,
+	SnapshotGate,
+	SnapshotPolicy,
 	GlobalVendorList,
 	HydrationRecords,
 	HydrationResult,
@@ -190,6 +199,8 @@ export type {
 	ScriptDebugListener,
 	ScriptDebugScope,
 	ScriptDebugSource,
+	ScriptDeclaration,
+	ScriptFields,
 	ScriptLifecycleCallback,
 	ScriptServerStart,
 	ScriptSource,
@@ -200,7 +211,6 @@ export {
 	emitScriptDebugEvent,
 	subscribeToScriptDebugEvents,
 } from './libs/script-loader/debug';
-
 // -- Provider option types -----------------------------------------------------
 export type {
 	AdditionalConsentConfig,
@@ -354,6 +364,7 @@ export type {
 	ResolvedIABCopy,
 } from './libs/consent-copy';
 
+export type { ConsentGateInput } from './modules/has';
 export {
 	deniedVendorIds,
 	evaluateConsent,

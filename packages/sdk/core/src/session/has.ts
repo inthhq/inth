@@ -3,19 +3,24 @@
  * the session computed for the current snapshot and never re-evaluates;
  * under contract 1 it evaluates the legacy condition over category
  * permissions exactly as before.
+ *
+ * The contract-2 answer is registered by the kernel that makes its
+ * snapshots (`./contract-two-gates`), so a contract-1 page carries no gate
+ * reader.
  */
 
-import type { OperationKey, Purpose } from '@inth/policy-packs/types';
-import { isPurpose, syntheticKey } from '@inth/policy-packs/vocabulary';
-
 import type { AllConsentNames } from '../consent/consent-types';
-import { has as hasLegacy } from '../libs/has';
+import { CONTRACT_TWO_BUILD } from '../libs/contract-two-build';
 import type { HasCondition } from '../libs/has';
-import type { ConsentState } from '../types';
+import { contractOneHas } from '../modules/contract-one-has';
+import type { ConsentSnapshot } from '../types';
+import { contractTwoHas } from './contract-two-gates';
+
+export type { ContractTwoHas } from './contract-two-gates';
 
 /** `has(purpose)`, `has({ service })`, `has({ service, operation })`. */
 export type HasTarget =
-	| Purpose
+	| AllConsentNames
 	| { service: string }
 	| { service: string; operation: string };
 
@@ -25,113 +30,35 @@ export type LegacyCondition = HasCondition<AllConsentNames>;
 /** What `has` reads under contract 2. */
 export interface GateSource {
 	readonly contract: 2;
-	readonly gates: ReadonlyMap<OperationKey, { readonly open: boolean }>;
+	readonly gates: ReadonlyMap<string, { readonly open: boolean }>;
+	/**
+	 * Whether the gates answer for the site's current inputs: `false` before
+	 * a policy, after a failed first `/init` and while the view is for another
+	 * age (§3.3). `has` then answers `false` for every target.
+	 */
+	readonly available: boolean;
 	/** `/init`'s registration; `unknown` lets code-only services fall back (§10.5). */
 	readonly registration?: 'known' | 'unknown' | 'none';
 	/** Code-held services and their resolved purpose (unattested `necessary` is `functionality`). */
-	readonly codeServices?: Readonly<Record<string, Purpose>>;
+	readonly codeServices?: Readonly<Record<string, AllConsentNames>>;
 	readonly warn?: (message: string) => void;
+	/** The gate a purpose leaf of a category tree reads; `purpose:${purpose}` by default. */
+	readonly leafKey?: (purpose: AllConsentNames) => string;
 }
-
-/** What `has` reads under contract 1. */
-export interface PermissionSource {
-	readonly contract: 1;
-	readonly consents: ConsentState;
-}
-
-export type HasSource = GateSource | PermissionSource;
-
-const warned = new Set<string>();
-const warnOnce = (source: GateSource, message: string): void => {
-	if (warned.has(message)) {
-		return;
-	}
-	warned.add(message);
-	source.warn?.(message);
-};
-
-const open = (source: GateSource, key: OperationKey): boolean =>
-	source.gates.get(key)?.open === true;
-
-const serviceGate = function serviceGate(
-	source: GateSource,
-	service: string
-): boolean {
-	if (source.gates.has(service)) {
-		return open(source, service);
-	}
-	const purpose = source.codeServices?.[service];
-	if (source.registration === 'unknown' && purpose !== undefined) {
-		warnOnce(
-			source,
-			`Inth: service "${service}" is not registered; run \`inth policy register\`.`
-		);
-		return open(
-			source,
-			syntheticKey(purpose === 'necessary' ? 'functionality' : purpose)
-		);
-	}
-	warnOnce(
-		source,
-		`Inth: service "${service}" is not in the policy; declare it to gate it.`
-	);
-	return false;
-};
-
-const legacyLeaf = function legacyLeaf(
-	source: GateSource,
-	condition: LegacyCondition
-): boolean {
-	if (typeof condition === 'string') {
-		return isPurpose(condition) && open(source, syntheticKey(condition));
-	}
-	if ('and' in condition) {
-		const parts = [condition.and].flat();
-		return parts.length > 0 && parts.every((c) => legacyLeaf(source, c));
-	}
-	if ('or' in condition) {
-		return [condition.or].flat().some((c) => legacyLeaf(source, c));
-	}
-	return !legacyLeaf(source, condition.not);
-};
-
-const isServiceTarget = (
-	target: unknown
-): target is { service: string; operation?: string } =>
-	typeof target === 'object' &&
-	target !== null &&
-	typeof (target as { service?: unknown }).service === 'string';
 
 /**
  * `has(target)` against one snapshot. Every framework calls this, so they
  * all give one answer at one snapshot.
+ *
+ * @param now - Contract 1 only: the gate clock an expiry is checked at
+ * (default now). Contract-2 gates carry their own deadlines.
  */
 export const hasIn = function hasIn(
-	source: HasSource,
-	target: HasTarget | LegacyCondition
+	input: GateSource | ConsentSnapshot,
+	target: HasTarget | LegacyCondition,
+	now?: number
 ): boolean {
-	if (source.contract === 1) {
-		return isServiceTarget(target)
-			? false
-			: hasLegacy(target as LegacyCondition, source.consents);
-	}
-	if (typeof target === 'string') {
-		return isPurpose(target) && open(source, syntheticKey(target));
-	}
-	if (isServiceTarget(target)) {
-		if (target.operation === undefined) {
-			return serviceGate(source, target.service);
-		}
-		const key = `${target.service}/${target.operation}`;
-		if (target.operation.includes('/') || !source.gates.has(key)) {
-			warnOnce(source, `Inth: operation "${key}" is not in the policy.`);
-			return false;
-		}
-		return open(source, key);
-	}
-	warnOnce(
-		source,
-		'Inth: category conditions are deprecated; pass a purpose or { service }.'
-	);
-	return legacyLeaf(source, target as LegacyCondition);
+	return CONTRACT_TWO_BUILD && input.contract === 2
+		? contractTwoHas(input, target)
+		: contractOneHas(input as ConsentSnapshot, target, now);
 };

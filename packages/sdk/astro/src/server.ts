@@ -41,6 +41,8 @@ import {
 	withResolutionBudget,
 } from '@inth/sdk/server';
 import type {
+	FirstPaintInput,
+	FirstPaintResolver,
 	ManifestFetch,
 	ResolveRequestConsentOptions,
 } from '@inth/sdk/server';
@@ -70,6 +72,19 @@ export interface ResolveConsentContextOptions {
 	experimentArm?: string;
 	/** Override fetch, mainly for tests. */
 	fetch?: typeof globalThis.fetch;
+	/**
+	 * Contract 2: `firstPaintForRequest` from `@inth/sdk-core/session`. The
+	 * page then resolves with the backend's contract-2 `/v1/consent/init`
+	 * and `config.initialFirstPaint`. A project that answers contract 1
+	 * resolves as without it.
+	 */
+	firstPaint?: FirstPaintResolver;
+	/**
+	 * Contract 2: the visitor's age, the build's registration and a state
+	 * from `readVerifiedState`, for {@link firstPaint}. Without them `/init`
+	 * is asked for an unknown age and no gate opens on a grant.
+	 */
+	firstPaintInput?: FirstPaintInput;
 	/**
 	 * Render once for every visitor, as a prerendered route does.
 	 *
@@ -322,6 +337,8 @@ export const resolveConsentContext = async function resolveConsentContext(
 		...modeOptions(options, translations),
 		experiment: seeded ? experiment : undefined,
 		fetch: input.fetch,
+		firstPaint: input.firstPaint,
+		firstPaintInput: input.firstPaintInput,
 		request: { ...facts.request, inputs },
 		seed: {
 			initialPolicyPending: true,

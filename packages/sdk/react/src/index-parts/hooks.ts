@@ -14,6 +14,7 @@ export {
 	useEffectivePermissions,
 	useExperiment,
 	useExplicitChoice,
+	useHas,
 	useHasConsentPolicy,
 	useHasConsentPreferences,
 	useHasConsentUI,

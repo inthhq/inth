@@ -1,0 +1,190 @@
+/**
+ * The gate a script, tag, iframe or network rule waits for under contract
+ * 2 (impl/sdk.md §3.9). Every declaration resolves to one operation key:
+ *
+ * - `service` (or a legacy `vendor` slug) + `operation` → `service/operation`;
+ * - `service` alone → the service's base operation, or for a code-held
+ *   service `/init` has not registered, its synthetic purpose gate (§10.5);
+ * - a `service` or `operation` outside the §10.1 id pattern → never open;
+ * - `purpose` (or a legacy single-category string) → `site-${purpose}` once
+ *   the policy declares it, else the synthetic `purpose:${purpose}`;
+ * - a legacy category tree → `has()` over the purpose gates, except that a
+ *   `necessary` leaf reads the `necessary` purpose's key above.
+ *
+ * A catalogue loader rule (`load: { anyOf }` / `{ allOf }`) replaces the key
+ * with a set of operations. No declaration bypasses its gate.
+ *
+ * Imports no engine code: the script loader, the iframe blocker and the
+ * network blocker ship in `@inth/sdk`.
+ *
+ * @packageDocumentation
+ */
+
+import type { AllConsentNames } from '../consent/consent-types';
+import type { HasCondition } from '../libs/has';
+import { ID_PATTERN, unregisteredServiceKey } from '../session/gate-has';
+import type { ConsentSnapshot, SnapshotGate } from '../types';
+
+/** A catalogue loader rule: which operations a loaded resource needs. */
+export type LoaderRule =
+	| { readonly anyOf: readonly string[] }
+	| { readonly allOf: readonly string[] };
+
+/** The gate fields a script, tag, iframe or network rule can carry. */
+export interface GateDeclaration {
+	service?: string;
+	operation?: string;
+	purpose?: string;
+	load?: LoaderRule;
+	/** @deprecated Use `purpose` or `service`. */
+	category?: HasCondition<AllConsentNames>;
+	/** @deprecated Use `service`. */
+	vendor?: string;
+	/** @deprecated Ignored under contract 2; reads as `purpose: 'necessary'`. */
+	alwaysLoad?: boolean;
+}
+
+export interface DeclarationGate {
+	open: boolean;
+	/** The operation key, or `null` for a loader rule or a category tree. */
+	operation: string | null;
+	gate: SnapshotGate | null;
+}
+
+const PURPOSES: ReadonlySet<string> = new Set<AllConsentNames>([
+	'necessary',
+	'functionality',
+	'experience',
+	'measurement',
+	'marketing',
+]);
+
+/**
+ * The key a purpose gates on: `site-${purpose}` once declared (§10.1).
+ * Until then a `necessary` claim reads the functionality gate: the engine
+ * resolves an unattested custom `necessary` as `functionality`, but the
+ * synthetic `purpose:necessary` gate is open wherever necessary is exempt.
+ */
+export const purposeKey = function purposeKey(
+	purpose: string,
+	snapshot: Pick<ConsentSnapshot, 'policy'>
+): string | null {
+	if (!PURPOSES.has(purpose)) {
+		return null;
+	}
+	const site = `site-${purpose}`;
+	if (snapshot.policy?.operations.some((op) => op.key === site)) {
+		return site;
+	}
+	return `purpose:${purpose === 'necessary' ? 'functionality' : purpose}`;
+};
+
+/** The snapshot fields a declaration's gate is read from. */
+export type KeySource = Pick<
+	ConsentSnapshot,
+	'codeServices' | 'gates' | 'policy' | 'registration'
+>;
+
+/**
+ * The key a service (and sub-operation) gates on, as `has({ service,
+ * operation })` reads it: `null` for an id outside §10.1, which never
+ * opens, and the synthetic purpose gate for a code-held service `/init`
+ * has not registered (§10.5).
+ */
+const serviceKey = function serviceKey(
+	service: string,
+	operation: string | undefined,
+	snapshot: KeySource
+): string | null {
+	if (!ID_PATTERN.test(service)) {
+		return null;
+	}
+	if (operation !== undefined) {
+		return ID_PATTERN.test(operation) ? `${service}/${operation}` : null;
+	}
+	if (snapshot.gates?.has(service)) {
+		return service;
+	}
+	return (
+		unregisteredServiceKey(
+			{
+				codeServices: snapshot.codeServices ?? undefined,
+				registration: snapshot.registration ?? undefined,
+			},
+			service
+		) ?? service
+	);
+};
+
+/**
+ * The operation key a declaration gates on, or `null` for a category tree
+ * (read with `has()`), an unknown purpose or an invalid id (never open).
+ */
+export const operationKeyOf = function operationKeyOf(
+	declaration: GateDeclaration,
+	snapshot: KeySource
+): string | null {
+	const service = declaration.service ?? declaration.vendor;
+	if (service !== undefined) {
+		return serviceKey(service, declaration.operation, snapshot);
+	}
+	const { category } = declaration;
+	const purpose =
+		declaration.purpose ??
+		(typeof category === 'string' ? category : undefined) ??
+		(declaration.alwaysLoad && category === undefined
+			? 'necessary'
+			: undefined);
+	return purpose === undefined ? null : purposeKey(purpose, snapshot);
+};
+
+const isOpen = (snapshot: KeySource, key: string | null): boolean =>
+	key !== null && snapshot.gates?.get(key)?.open === true;
+
+/**
+ * Whether a declaration may run in a contract-2 snapshot, with the gate it
+ * read. A category tree reads `treeHas`, which callers pass so this module
+ * stays free of `has()`'s contract-1 path, with the key each purpose leaf
+ * reads. With `alwaysLoad`, the tree also needs the `necessary` gate.
+ */
+export const declarationGate = function declarationGate(
+	declaration: GateDeclaration,
+	snapshot: KeySource,
+	treeHas: (
+		condition: HasCondition<AllConsentNames>,
+		leafKey: (purpose: AllConsentNames) => string
+	) => boolean
+): DeclarationGate {
+	const { load } = declaration;
+	if (load) {
+		const keys = 'anyOf' in load ? load.anyOf : load.allOf;
+		const open =
+			keys.length > 0 &&
+			('anyOf' in load
+				? keys.some((key) => isOpen(snapshot, key))
+				: keys.every((key) => isOpen(snapshot, key)));
+		return { gate: null, open, operation: null };
+	}
+	const key = operationKeyOf(declaration, snapshot);
+	if (key !== null) {
+		const gate = snapshot.gates?.get(key) ?? null;
+		return { gate, open: gate?.open === true, operation: key };
+	}
+	const tree = declaration.category;
+	const necessary = purposeKey('necessary', snapshot);
+	// A `necessary` leaf reads what a `necessary` purpose reads, not the
+	// exempt synthetic gate `has('necessary')` reads (D12).
+	const leafKey = (purpose: AllConsentNames): string =>
+		purpose === 'necessary' && necessary !== null
+			? necessary
+			: `purpose:${purpose}`;
+	const open =
+		tree !== undefined &&
+		declaration.service === undefined &&
+		declaration.vendor === undefined &&
+		declaration.purpose === undefined &&
+		typeof tree === 'object' &&
+		treeHas(tree, leafKey) &&
+		(!declaration.alwaysLoad || isOpen(snapshot, necessary));
+	return { gate: null, open, operation: null };
+};

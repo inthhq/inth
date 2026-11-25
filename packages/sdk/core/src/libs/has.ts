@@ -197,10 +197,12 @@ export const has = function has<CategoryType extends AllConsentNames>(
 export const extractConsentNamesFromCondition =
 	function extractConsentNamesFromCondition<
 		CategoryType extends AllConsentNames,
-	>(condition: HasCondition<CategoryType>): CategoryType[] {
+	>(condition: HasCondition<CategoryType> | undefined): CategoryType[] {
 		const categories = new Set<CategoryType>();
 
-		const recurse = function recurse(cond: HasCondition<CategoryType>) {
+		const recurse = function recurse(
+			cond: HasCondition<CategoryType> | undefined
+		) {
 			if (typeof cond === 'string') {
 				categories.add(cond);
 				return;

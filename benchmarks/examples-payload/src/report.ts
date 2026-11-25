@@ -36,6 +36,7 @@ const COLUMNS: [string, string][] = [
 const REQUEST_COLUMNS: [string, string][] = [
 	['initRequests', 'init'],
 	['manifestRequests', 'manifest'],
+	['policyRequests', 'policy'],
 	['crossOriginRequests', 'cross-origin'],
 ];
 

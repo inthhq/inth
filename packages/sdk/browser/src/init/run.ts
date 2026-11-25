@@ -20,7 +20,13 @@
  * @internal
  */
 
-import type { ConsentSnapshot, KernelEvent, SaveResult } from '@inth/sdk-core';
+import type {
+	AllConsentNames,
+	ConsentSnapshot,
+	HasCondition,
+	KernelEvent,
+	SaveResult,
+} from '@inth/sdk-core';
 import {
 	configFromPrefetchedInit,
 	hasStoredConsent,
@@ -1040,7 +1046,10 @@ export const runInitScript = function runInitScript(
 		has: (condition: Parameters<ConsentClient['has']>[0]) =>
 			api
 				? api.has(condition)
-				: isRunnableNow({ category: condition }, readSnapshot()),
+				: isRunnableNow(
+						{ category: condition as HasCondition<AllConsentNames> },
+						readSnapshot()
+					),
 		hasConsented: () => (api ? api.hasConsented() : hasDecided(readSnapshot())),
 		hosted: hostedMarker,
 		get hosting() {

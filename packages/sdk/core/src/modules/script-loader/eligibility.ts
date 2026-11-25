@@ -8,7 +8,11 @@
  * script in that reconcile.
  */
 
+import type { AllConsentNames } from '../../consent/consent-types';
+import type { HasCondition } from '../../libs/has';
 import type { ConsentSnapshot } from '../../types';
+import { CONTRACT_TWO_BUILD } from './contract-two-build';
+import { legacyCategoryOf } from './legacy-category';
 import type {
 	NormalizedScript,
 	ReconcilePass,
@@ -58,6 +62,12 @@ export const hasScriptConsent = function hasScriptConsent(
 ): boolean {
 	const { script } = entry;
 
+	if (CONTRACT_TWO_BUILD && pass.snapshot.contract === 2) {
+		return (
+			pass.tools.contractTwo()?.script(script, pass.snapshot).open === true
+		);
+	}
+
 	if (entry.hasIabMeta) {
 		return pass.tools.evaluate(script, pass.snapshot);
 	}
@@ -74,8 +84,19 @@ export const hasScriptConsent = function hasScriptConsent(
 		);
 	}
 
+	if (CONTRACT_TWO_BUILD) {
+		const category = legacyCategoryOf(script);
+		return (
+			category !== undefined &&
+			pass.tools.has(category, pass.consents) &&
+			vendorAllowed(entry, pass)
+		);
+	}
 	return (
-		pass.tools.has(script.category, pass.consents) && vendorAllowed(entry, pass)
+		pass.tools.has(
+			script.category as HasCondition<AllConsentNames>,
+			pass.consents
+		) && vendorAllowed(entry, pass)
 	);
 };
 
@@ -84,6 +105,8 @@ export const hasScriptConsent = function hasScriptConsent(
  * current pass. Pure.
  *
  * Decision order:
+ * 0. Under contract 2 the script's gate decides alone, read by the
+ *    contract-2 gate readers (`../../libs/page-globals`).
  * 1. `alwaysLoad` short-circuits to `true` regardless of consent.
  * 2. In IAB mode, scripts with IAB metadata route through
  *    `hasIABConsent`. If IAB metadata is declared but no IAB slice
@@ -96,12 +119,12 @@ export const hasScriptConsent = function hasScriptConsent(
  */
 export const isEligible = function isEligible(
 	entry: NormalizedScript,
-	pass: ReconcilePass
+	pass: ReconcilePass,
+	hasConsent: boolean = hasScriptConsent(entry, pass)
 ): boolean {
-	const { script } = entry;
-	if (script.alwaysLoad) {
-		return true;
-	}
-
-	return hasScriptConsent(entry, pass);
+	return (
+		(entry.script.alwaysLoad === true &&
+			!(CONTRACT_TWO_BUILD && pass.snapshot.contract === 2)) ||
+		hasConsent
+	);
 };

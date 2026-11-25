@@ -12,6 +12,7 @@
 
 import type { AllConsentNames } from '../../consent/consent-types';
 import type { extractConsentNamesFromCondition } from '../../libs/has';
+import type { contractTwoGates } from '../../libs/page-globals';
 import type { dispatchScriptDebugEvent } from '../../libs/script-loader/debug';
 import type {
 	Script,
@@ -76,6 +77,8 @@ export interface ScriptLoaderTools {
 	/** Project declarations after this loader leaves, without mutations. */
 	withoutOwners: typeof withoutOwnedVendors;
 	gateState: typeof getEffectiveGateState;
+	/** Contract 2: the gate readers the contract-2 kernel registered. */
+	contractTwo: typeof contractTwoGates;
 	has: typeof has;
 	isVendorId: typeof isValidVendorId;
 }
@@ -195,7 +198,7 @@ export interface NormalizedScript {
  */
 export interface ReconcilePass {
 	snapshot: ConsentSnapshot;
-	tools: Pick<ScriptLoaderTools, 'evaluate' | 'has'>;
+	tools: Pick<ScriptLoaderTools, 'contractTwo' | 'evaluate' | 'has'>;
 	consents: ConsentState;
 	isIabMode: boolean;
 	iab: KernelIABState | null;

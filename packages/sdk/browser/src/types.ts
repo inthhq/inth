@@ -10,6 +10,7 @@ import type {
 	ConsentSnapshot,
 	ConsentState,
 	HasCondition,
+	HasTarget,
 	I18nConfig,
 	KernelActiveUI,
 	KernelConfig,
@@ -223,7 +224,7 @@ export type ConsentSaveInput = Partial<ConsentState> & {
  */
 export interface ConsentClientBaseOptions extends Pick<
 	ConsentRuntimeOptions,
-	'consentSource' | 'persistence' | 'scriptLoader' | 'vendors'
+	'consentSource' | 'contract' | 'persistence' | 'scriptLoader' | 'vendors'
 > {
 	/**
 	 * Content Security Policy nonce for the elements Inth adds to the page:
@@ -483,11 +484,16 @@ export interface ConsentClient {
 	 */
 	ready: () => Promise<ConsentSnapshot>;
 	/**
-	 * Whether the given category (or condition) is granted.
+	 * Whether a purpose, a service or one of a service's operations may
+	 * run: the one `has()` every framework shares.
 	 *
-	 * @param condition - A category name or a `has()` condition.
+	 * @param target - A purpose (`'measurement'`), `{ service }` or
+	 * `{ service, operation }`. A category name or `has()` condition still
+	 * works and is deprecated. The script-tag files (`inth.js` and the
+	 * rest) take a category or condition only; read a vendor there with
+	 * `isVendorAllowed`.
 	 */
-	has: (condition: HasCondition<AllConsentNames>) => boolean;
+	has: (target: HasTarget | HasCondition<AllConsentNames>) => boolean;
 	/**
 	 * Whether the visitor has already made a choice, or acknowledged a
 	 * banner that had only strictly necessary to show.
@@ -520,6 +526,7 @@ export interface ConsentClient {
 	/**
 	 * Whether a vendor may load: it is declared, its category condition
 	 * passes, and outside an IAB policy the visitor has not turned it off.
+	 * Under contract 2 the vendor id is a service id: `has({ service })`.
 	 *
 	 * @param vendorId - Vendor id as declared in `vendors`, on a script or by
 	 * the backend.

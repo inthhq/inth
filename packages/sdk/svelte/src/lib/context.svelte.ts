@@ -3,6 +3,7 @@ import {
 	applyExperimentAssignment,
 	applyExperimentTheme,
 	consentTypes as defaultConsentTypes,
+	contractTwoHas,
 	has as evaluateHas,
 	resolveConsentPresentation,
 	vendorsListedUnder,
@@ -19,6 +20,7 @@ import type {
 	ConsentState,
 	ConsentType,
 	HasCondition,
+	HasTarget,
 	KernelActiveUI,
 	KernelIABState,
 	Model,
@@ -169,10 +171,16 @@ export interface ConsentManagerState extends Pick<
 	 * @returns The vendors to list, in declared order.
 	 */
 	getDisplayedVendors: (category: AllConsentNames) => ResolvedVendor[];
-	has: (condition: HasCondition<AllConsentNames>) => boolean;
+	/**
+	 * Whether a purpose, a service or one of a service's operations may
+	 * run: the one `has()` every framework shares, at the snapshot's clock.
+	 * A category condition still works and is deprecated.
+	 */
+	has: (target: HasTarget | HasCondition<AllConsentNames>) => boolean;
 	/**
 	 * Whether one vendor may load: it is declared, its category condition
-	 * passes, and outside IAB the visitor has not turned it off.
+	 * passes, and outside IAB the visitor has not turned it off. Under
+	 * contract 2 the vendor id is a service id: `has({ service: vendorId })`.
 	 *
 	 * @param vendorId - Vendor id as declared in `vendors`, on a script or by
 	 * the backend.
@@ -315,15 +323,24 @@ const createConsentState = function createConsentState(
 		getDisplayedVendors(category: AllConsentNames) {
 			return vendorsListedUnder(getSnapshotLocal(), category);
 		},
-		has(condition: HasCondition<AllConsentNames>) {
+		has(target: HasTarget | HasCondition<AllConsentNames>) {
 			const snapshot = getSnapshotLocal();
-			return evaluateHas(
-				condition,
-				snapshot.effectivePermissions as ConsentState
-			);
+			if (snapshot.contract === 2) {
+				return contractTwoHas(snapshot, target);
+			}
+			if (typeof target === 'object' && 'service' in target) {
+				return (
+					!('operation' in target) &&
+					isSnapshotVendorAllowed(snapshot, target.service)
+				);
+			}
+			return evaluateHas(target, snapshot.effectivePermissions as ConsentState);
 		},
 		isVendorAllowed(vendorId: string) {
-			return isSnapshotVendorAllowed(getSnapshotLocal(), vendorId);
+			const snapshot = getSnapshotLocal();
+			return snapshot.contract === 2
+				? contractTwoHas(snapshot, { service: vendorId })
+				: isSnapshotVendorAllowed(snapshot, vendorId);
 		},
 		dismissNotice() {
 			return getKernel().commands.dismissNotice();

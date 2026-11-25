@@ -1,10 +1,14 @@
-import { allConsentNames } from '@inth/sdk-core';
+import { allConsentNames, CONTRACT_TWO_BUILD } from '@inth/sdk-core';
 import type {
 	AllConsentNames,
 	ConsentSnapshot,
 	VendorOwner,
 } from '@inth/sdk-core';
-import { evaluateCategoryGate } from '@inth/sdk-core/surface-actions/plain-scripts';
+import {
+	evaluateCategoryGate,
+	isTagAllowedUnderPolicy,
+	SCRIPT_TAG_GATE_ATTRIBUTES,
+} from '@inth/sdk-core/surface-actions/plain-scripts';
 
 /** Attribute that names the category an inert `<script>` waits on. */
 export const CATEGORY_ATTRIBUTE = 'data-inth-category';
@@ -18,8 +22,9 @@ export const VENDOR_ATTRIBUTE = 'data-inth-vendor';
 
 /**
  * Set once a gated script has been activated (`true`), rejected for an
- * unknown category (`invalid`), or refused for lacking the page nonce
- * (`untrusted`).
+ * unknown category or a purpose its service does not serve (`invalid`),
+ * refused for lacking the page nonce (`untrusted`), or, under contract 2,
+ * refused for naming a service the policy does not (`unknown-service`).
  */
 export const ACTIVATED_ATTRIBUTE = 'data-inth-activated';
 
@@ -89,10 +94,25 @@ const createReplacement = function createReplacement(
 	return replacement;
 };
 
+/**
+ * Inert tags with a gate attribute, v2 names or aliases, not yet handled.
+ * A script build runs contract 1 only.
+ */
+const inertSelector = (): string =>
+	CONTRACT_TWO_BUILD
+		? SCRIPT_TAG_GATE_ATTRIBUTES.map(
+				(name) =>
+					`script[type="text/plain"][${name}]:not([${ACTIVATED_ATTRIBUTE}])`
+			).join(', ')
+		: `script[type="text/plain"][${CATEGORY_ATTRIBUTE}]:not([${ACTIVATED_ATTRIBUTE}])`;
+
 const isAllowed = function isAllowed(
 	element: HTMLScriptElement,
 	snapshot: ConsentSnapshot
 ): boolean {
+	if (CONTRACT_TWO_BUILD && snapshot.contract === 2) {
+		return isTagAllowedUnderPolicy(element, snapshot, '@inth/sdk');
+	}
 	const category = element.getAttribute(CATEGORY_ATTRIBUTE);
 	if (!category) {
 		return false;
@@ -225,7 +245,7 @@ export const createGatedScriptActivator = function createGatedScriptActivator(
 		};
 		let activated = 0;
 		try {
-			const selector = `script[type="text/plain"][${CATEGORY_ATTRIBUTE}]:not([${ACTIVATED_ATTRIBUTE}])`;
+			const selector = inertSelector();
 			// Untrusted tags are marked, so each is refused (and reported) once
 			// and cannot add a category to the UI.
 			const scope = root ?? document;

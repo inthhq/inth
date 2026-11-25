@@ -6,6 +6,7 @@
 import { CONSENT_ONLY_PURPOSES } from '@inth/sdk-schema/types';
 
 import type { AllConsentNames } from '../consent/consent-types';
+import { CONTRACT_TWO_BUILD } from '../libs/contract-two-build';
 import { extractConsentNamesFromCondition, has } from '../libs/has';
 import type { HasCondition } from '../libs/has';
 import type { PublisherRestriction } from '../options/iab-tcf';
@@ -257,6 +258,18 @@ export interface ConsentGate<
 	vendor?: string;
 }
 
+/**
+ * A {@link ConsentGate} as `evaluateConsent` takes it: a contract-2
+ * declaration may name `purpose` in place of `category`, and one that
+ * names neither (a script only a `service` gates) is never allowed.
+ */
+export type ConsentGateInput<
+	CategoryType extends AllConsentNames = AllConsentNames,
+> = Omit<ConsentGate<CategoryType>, 'category'> & {
+	category?: HasCondition<CategoryType>;
+	purpose?: CategoryType;
+};
+
 /** The target vendor's entry in the loaded vendor list, if any. */
 const vendorDeclaration = function vendorDeclaration(
 	snapshot: ConsentSnapshot,
@@ -308,10 +321,18 @@ const hasCurrentIABAuthority = function hasCurrentIABAuthority(
 export const evaluateConsent = function evaluateConsent<
 	CategoryType extends AllConsentNames,
 >(
-	target: ConsentGate<CategoryType>,
+	input: ConsentGateInput<CategoryType>,
 	snapshot: ConsentSnapshot,
 	now = Date.now()
 ): boolean {
+	let target = input as ConsentGate<CategoryType>;
+	if (CONTRACT_TWO_BUILD) {
+		const category = input.category ?? input.purpose;
+		if (category === undefined) {
+			return false;
+		}
+		target = { ...input, category };
+	}
 	const hasIABFields =
 		target.vendorId !== undefined ||
 		target.iabPurposes?.length ||

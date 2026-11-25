@@ -459,4 +459,5 @@ export {
 	useResolvedPresentation,
 	useResolvedTheme,
 } from './hooks/use-resolved-presentation';
+export { useHas } from './hooks/use-has';
 export { useVendorAllowed } from './hooks/use-vendor-allowed';

@@ -46,6 +46,16 @@ export {
 } from './init.model';
 
 export {
+	type V2ContextResponse,
+	type V2Manifest,
+	V2_FALLBACK_TERRITORY,
+	parseV2ContextResponse,
+	parseV2Manifest,
+	v2ContextResponseSchema,
+	v2ManifestSchema,
+} from './manifest.model';
+
+export {
 	type V2State,
 	type V2StateRequest,
 	type V2StateResponse,
