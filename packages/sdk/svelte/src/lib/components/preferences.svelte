@@ -15,10 +15,17 @@
 		resolveStyles,
 		toStyleAttributeValue,
 	} from '@inth/sdk/ui/utils';
+	import type { SurfaceRowView } from '@inth/sdk/ui/utils/envelope-controller';
+	import { fromAction } from 'svelte/attachments';
 
 	import { getConsentContext, getThemeContext } from '../context.svelte';
 	import { DIALOG_SHEETS } from '../dialog-sheets';
 	import { PreferenceItem, Switch } from '../primitives';
+	import {
+		getSessionSurface,
+		sessionControl,
+		setSessionSource,
+	} from '../session-binding';
 	import ConsentButton from './action-button.svelte';
 	import Branding from './branding.svelte';
 	import PolicyActionsRenderer from './policy-actions-renderer.svelte';
@@ -42,6 +49,9 @@
 	consent.provideDraft(createPreferenceDraft);
 	const widgetId = $props.id();
 	const theme = getThemeContext();
+	setSessionSource('dialog');
+	const surface = getSessionSurface();
+	const session = $derived(surface?.state ?? null);
 
 	const noStyle = $derived(localNoStyle ?? theme.noStyle ?? false);
 
@@ -126,21 +136,100 @@
 			surface: 'preferences',
 		})
 	);
-	const actionGroups = $derived(presentation.actionGroups);
-	const primaryActions = $derived(presentation.primaryActions);
+	// Contract 2: the envelope decides the actions (§4.2).
+	const actionGroups = $derived(
+		session?.settings?.actionGroups ?? presentation.actionGroups
+	);
+	const primaryActions = $derived(
+		session?.settings?.primaryActions ?? presentation.primaryActions
+	);
+	const equalWeight = $derived(
+		surface && session?.settings
+			? surface.parts.equalWeight(session.settings, theme.theme)
+			: undefined
+	);
 	const direction = $derived(presentation.direction);
 	const shouldFillActions = $derived(presentation.shouldFillActions);
 </script>
 
-{#if consent.state.hasConsentUi}
+<!-- An envelope row (§4.2) in the category row's markup. Its note and nested
+     operation, separate and step rows sit under the switch row, always
+     visible, so the render check finds every control. -->
+{#snippet sessionRow(row: SurfaceRowView)}
+	<PreferenceItem.Root
+		class={noStyle ? '' : accordionStyles.item || ''}
+		noStyle
+		data-testid={`consent-widget-accordion-item-${row.id}`}
+	>
+		<div class={noStyle ? '' : accordionStyles.triggerRow || ''}>
+			<PreferenceItem.Header>
+				<PreferenceItem.Title
+					class={noStyle ? '' : accordionStyles.title || ''}
+					lang={row.lang === session?.text.language ? undefined : row.lang}
+				>
+					{row.title}
+				</PreferenceItem.Title>
+			</PreferenceItem.Header>
+			<PreferenceItem.Control
+				class={noStyle ? '' : accordionStyles.control || ''}
+			>
+				<Switch.Root
+					aria-label={row.title}
+					checked={row.checked}
+					onclick={() => surface?.toggle(row.id, !row.checked)}
+					disabled={row.disabled}
+					class={toggleStyle.className || ''}
+					style={toStyleAttributeValue(toggleStyle.style)}
+					data-size={noStyle ? undefined : 'small'}
+					data-inth-control={row.id}
+					data-testid={`consent-widget-switch-${row.id}`}
+					{@attach fromAction(sessionControl, () => ({
+						control: row.id,
+						surface,
+					}))}
+				>
+					<Switch.Control class={noStyle ? '' : switchStyles.track}>
+						<Switch.Thumb class={noStyle ? '' : switchStyles.thumb} />
+					</Switch.Control>
+				</Switch.Root>
+			</PreferenceItem.Control>
+		</div>
+		{#if row.note || row.children.length > 0}
+			<div
+				class={noStyle ? '' : accordionStyles.list || ''}
+				data-testid={`consent-widget-nested-${row.id}`}
+			>
+				{#if row.note}
+					<p>{row.note}</p>
+				{/if}
+				{#each row.children as child (child.id)}
+					{@render sessionRow(child)}
+				{/each}
+			</div>
+		{/if}
+	</PreferenceItem.Root>
+{/snippet}
+
+{#snippet settingsLinks()}
+	{#if surface}
+		<surface.parts.Links
+			{surface}
+			layer="settings"
+		/>
+	{/if}
+{/snippet}
+
+{#if session ? session.settings !== null : consent.state.hasConsentUi}
 	<SurfaceStyles sheets={DIALOG_SHEETS} />
 	<div
 		class={widgetRootStyle.className || ''}
 		style={toStyleAttributeValue(widgetRootStyle.style)}
-		dir={textDirection}
+		dir={session ? session.text.dir : textDirection}
+		lang={session?.text.language}
 		data-testid="consent-widget-root"
+		use:sessionControl={{ control: 'surface', surface }}
 	>
-		{#if consent.state.draft.isStale}
+		{#if consent.state.draft.isStale && !session}
 			<div role="alert">
 				The policy changed. Review your preferences before saving. <button
 					type="button"
@@ -153,7 +242,12 @@
 			style={toStyleAttributeValue(accordionStyle.style)}
 			data-testid="consent-widget-accordion"
 		>
-			{#each displayedConsents as consentType (consentType.name)}
+			{#if session}
+				{#each session.rowViews as row (row.id)}
+					{@render sessionRow(row)}
+				{/each}
+			{/if}
+			{#each session ? [] : displayedConsents as consentType (consentType.name)}
 				{@const isOpen = openItems[consentType.name] ?? false}
 				{@const isChecked =
 					consent.state.selectedConsents?.[consentType.name] ??
@@ -282,40 +376,44 @@
 			footerSubGroupStyle={toStyleAttributeValue(footerGroupStyle.style)}
 			footerTestId="consent-widget-footer"
 			footerSubGroupTestId="consent-widget-footer-sub-group"
+			groupClassName={equalWeight?.groupClass}
+			leading={surface ? settingsLinks : undefined}
 		>
 			{#snippet renderAction(action: string, isPrimary: boolean)}
 				{#if action === 'reject'}
 					<ConsentButton
 						action="reject-consent"
 						{...resolveActionAppearance(theme.theme, 'reject', isPrimary)}
+						{...equalWeight?.shared('reject')}
 						closeConsentBanner
 						closeConsentDialog
 						data-action="reject"
 						data-testid="consent-widget-reject-button"
 					>
-						{translations.common.rejectAll}
+						{session?.labels.reject ?? translations.common.rejectAll}
 					</ConsentButton>
 				{:else if action === 'accept'}
 					<ConsentButton
 						action="accept-consent"
 						{...resolveActionAppearance(theme.theme, 'accept', isPrimary)}
+						{...equalWeight?.shared('accept')}
 						closeConsentBanner
 						closeConsentDialog
 						data-action="accept"
 						data-testid="consent-widget-footer-accept-all-button"
 					>
-						{translations.common.acceptAll}
+						{session?.labels.accept ?? translations.common.acceptAll}
 					</ConsentButton>
 				{:else if action === 'save'}
 					<ConsentButton
 						action="custom-consent"
-						disabled={consent.state.draft.isStale}
+						disabled={!session && consent.state.draft.isStale}
 						{...resolveActionAppearance(theme.theme, 'save', isPrimary)}
 						closeConsentDialog
 						data-action="save"
 						data-testid="consent-widget-footer-save-button"
 					>
-						{translations.common.save}
+						{session?.labels.save ?? translations.common.save}
 					</ConsentButton>
 				{/if}
 			{/snippet}

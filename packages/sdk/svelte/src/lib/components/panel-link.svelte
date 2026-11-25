@@ -2,9 +2,11 @@
 	import type { Snippet } from 'svelte';
 
 	import { getConsentContext } from '../context.svelte';
+	import { getSessionSurface } from '../session-binding';
 	import ConsentButton from './action-button.svelte';
 
 	const consent = getConsentContext();
+	const surface = getSessionSurface();
 
 	let {
 		children,
@@ -18,7 +20,7 @@
 	} = $props();
 </script>
 
-{#if consent.state.hasConsentPreferences}
+{#if consent.state.hasConsentPreferences || surface?.state.settings}
 	<ConsentButton
 		action="open-consent-dialog"
 		{noStyle}

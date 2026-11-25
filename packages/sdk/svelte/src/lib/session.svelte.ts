@@ -1,0 +1,256 @@
+import { resolveActionAppearance } from '@inth/sdk/ui/theme';
+import type { ConsentActionKey } from '@inth/sdk/ui/theme';
+import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
+import type {
+	SurfaceHost,
+	SurfaceRowView,
+	SurfaceSource,
+} from '@inth/sdk/ui/utils/envelope-controller';
+import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
+import type {
+	SurfaceControl,
+	SurfaceEnvelope,
+	SurfaceLabel,
+} from '@inth/sdk/ui/utils/envelope-surface';
+import { onDestroy } from 'svelte';
+import { createSubscriber } from 'svelte/reactivity';
+
+import SessionLinks from './components/session-links.svelte';
+import SessionRequiredLinks from './components/session-required-links.svelte';
+import {
+	createSessionAdapter,
+	getSessionHostRegistry,
+	getSessionStore,
+	sessionSurface,
+	setSessionStore,
+} from './session-binding';
+import type {
+	SessionParts,
+	SessionStore,
+	SvelteConsentSession,
+} from './session-binding';
+
+export type { SvelteConsentSession } from './session-binding';
+
+/** One envelope control with its text and the actions a custom part needs. */
+export interface SessionControl {
+	readonly control: SurfaceControl;
+	/** The pack's text; `null` for a locked control the pack sent none for. */
+	readonly label: SurfaceLabel | null;
+	/** For a switch: on, counting an edit staged in settings. */
+	readonly checked: boolean | undefined;
+	/**
+	 * Presses the control with the view the page rendered. A settings switch
+	 * stages in the stock draft that Save commits; objection and step
+	 * switches, links and buttons act at once.
+	 */
+	press: (options?: { value?: boolean; source?: SurfaceSource }) => void;
+	/** Binds an element for the render check: `{@attach entry.attach}`. */
+	attach: (element: Element) => () => void;
+}
+
+/**
+ * Levels 0 and 1 (impl/sdk.md §4.4): the live contract-2 session with
+ * reactive reads. Reading a field in a template, `$derived` or `$effect`
+ * re-runs it on every session change.
+ */
+export interface ConsentSessionStore {
+	readonly session: SvelteConsentSession;
+	/** The current envelope, or `null` before the policy arrives. */
+	readonly envelope: SurfaceEnvelope | null;
+	/** `none`, `notice` or `choice`. */
+	readonly firstLayer: SurfaceEnvelope['firstLayer'];
+	/** The session's one `has()` (impl/sdk.md §3.5). */
+	has: (target: unknown) => boolean;
+	/** One envelope control by id, or `undefined` when the envelope does not offer it. */
+	control: (id: string) => SessionControl | undefined;
+	/** A wording slot, formatted, or `null`. */
+	text: (slot: string) => SurfaceLabel | null;
+}
+
+const DRAFT_KINDS = new Set([
+	'purpose-switch',
+	'operation-switch',
+	'separate-switch',
+]);
+
+const findRow = function findRow(
+	rows: readonly SurfaceRowView[],
+	id: string
+): boolean | undefined {
+	for (const row of rows) {
+		if (row.id === id) {
+			return row.checked;
+		}
+		const nested = findRow(row.children, id);
+		if (nested !== undefined) {
+			return nested;
+		}
+	}
+	return undefined;
+};
+
+/** A `weight: 'equal'` group's one look (§4.6): the lead action's appearance for every action in it. */
+const equalWeight: SessionParts['equalWeight'] = (actions, theme) => {
+	const equal = actions.equal ?? [];
+	const [lead] = equal;
+	if (lead === undefined) {
+		return { groupClass: () => undefined, shared: () => undefined };
+	}
+	const appearance = resolveActionAppearance(
+		theme,
+		lead as ConsentActionKey,
+		actions.primaryActions.includes(lead)
+	);
+	const look = {
+		mode: appearance.mode,
+		variant: appearance.variant === 'primary' ? 'primary' : 'neutral',
+	} as const;
+	return {
+		groupClass: (group) =>
+			group.some((a) => equal.includes(a))
+				? SESSION_CLASSES.equalWeight
+				: undefined,
+		shared: (action) => (equal.includes(action) ? look : undefined),
+	};
+};
+
+const PARTS: SessionParts = {
+	Links: SessionLinks,
+	RequiredLinks: SessionRequiredLinks,
+	equalWeight,
+};
+
+const NO_HOST: SurfaceHost = {
+	closeSettings: () => undefined,
+	openSettings: () => undefined,
+};
+
+const stores = new WeakMap<SessionStore, ConsentSessionStore>();
+
+const publicStore = function publicStore(
+	store: SessionStore
+): ConsentSessionStore {
+	const known = stores.get(store);
+	if (known) {
+		return known;
+	}
+	const surface = sessionSurface(store);
+	const control = (id: string): SessionControl | undefined => {
+		const { state } = store;
+		const entry = state.envelope?.controls.find((c) => c.id === id);
+		if (!entry) {
+			return undefined;
+		}
+		const checked =
+			entry.value === undefined
+				? undefined
+				: (findRow(state.rowViews, id) ?? entry.value === true);
+		return {
+			attach: (element) => store.controller.bind(id, element),
+			checked,
+			control: entry,
+			label: state.text.labelOf(entry),
+			press(options = {}) {
+				const source = options.source ?? 'custom-ui';
+				if (entry.value !== undefined) {
+					const value = options.value ?? !checked;
+					if (DRAFT_KINDS.has(entry.kind)) {
+						surface.toggle(id, value);
+					} else {
+						surface.press(id, { source, value });
+					}
+				} else if (entry.kind === 'right-link') {
+					surface.pressRight(id, source);
+				} else if (entry.kind === 'close') {
+					surface.close();
+				} else if (entry.kind === 'acknowledge') {
+					surface.act('dismiss', source === 'dialog' ? 'dialog' : 'banner');
+				} else if (entry.kind === 'settings-link') {
+					surface.openSettings();
+				} else {
+					surface.press(id, { source });
+				}
+			},
+		};
+	};
+	const created: ConsentSessionStore = {
+		control,
+		get envelope() {
+			return store.state.envelope;
+		},
+		get firstLayer() {
+			return store.state.envelope?.firstLayer ?? 'none';
+		},
+		has: surface.has,
+		get session() {
+			return store.session;
+		},
+		text: (slot) => store.state.text.slot(slot),
+	};
+	stores.set(store, created);
+	return created;
+};
+
+/**
+ * Renders the stock components below the calling component from a
+ * contract-2 session's envelope (impl/sdk.md §4.2), and has the provider
+ * render the links the envelope requires on every page, whatever else the
+ * page mounts. Call it while a component initialises, inside or around
+ * `InthProvider`. The behaviour is the shared `createSurfaceController`;
+ * this makes its state reactive and binds rendered parts to it. First
+ * paint renders at the controller's fixed width, so server and browser
+ * agree; the viewport applies after mount.
+ *
+ * @example
+ * ```svelte
+ * <script lang="ts">
+ *   import { setConsentSession } from '@inth/svelte';
+ *   let { session, children } = $props();
+ *   setConsentSession(session);
+ * </script>
+ * ```
+ */
+export const setConsentSession = function setConsentSession(
+	session: SvelteConsentSession
+): ConsentSessionStore {
+	const controller = createSurfaceController(session, {
+		adapter: createSessionAdapter(),
+	});
+	const track = createSubscriber((update) => controller.subscribe(update));
+	let rendered = controller.getState();
+	const store: SessionStore = {
+		controller,
+		host: NO_HOST,
+		parts: PARTS,
+		get rendered() {
+			return rendered;
+		},
+		session,
+		get state() {
+			track();
+			return controller.getState();
+		},
+	};
+	// Effects run once the page shows the state they read.
+	$effect(() => {
+		rendered = store.state;
+	});
+	setSessionStore(store);
+	const detach = getSessionHostRegistry()?.attach(store);
+	onDestroy(() => {
+		detach?.();
+		controller.dispose();
+	});
+	return publicStore(store);
+};
+
+/**
+ * Level 0 (impl/sdk.md §4.4): the session set by `setConsentSession`, or
+ * `null` outside one (contract 1).
+ */
+export const getConsentSession =
+	function getConsentSession(): ConsentSessionStore | null {
+		const store = getSessionStore();
+		return store ? publicStore(store) : null;
+	};

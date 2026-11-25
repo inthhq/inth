@@ -6,6 +6,7 @@
 	import { onMount } from 'svelte';
 
 	import { getConsentContext, getThemeContext } from '../context.svelte';
+	import { getSessionSurface } from '../session-binding';
 	import { CONSENT_GATE_SHEETS } from '../surface-styles';
 	import ConsentButton from './action-button.svelte';
 	import SurfaceStyles from './surface-styles.svelte';
@@ -28,8 +29,12 @@
 	const theme = getThemeContext();
 
 	const noStyle = $derived(localNoStyle ?? theme.noStyle ?? false);
+	const surface = getSessionSurface();
+	// Contract 2: the session's gate, so the gate and the banner agree (§3.5).
 	const hasConsent = $derived(
-		consent.state.effectivePermissions[category] ?? false
+		surface
+			? surface.has(category)
+			: (consent.state.effectivePermissions[category] ?? false)
 	);
 	// Under a strict policy that leaves the category out, no choice can
 	// allow the content, so the placeholder says so and offers no button.
