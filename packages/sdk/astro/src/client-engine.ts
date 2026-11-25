@@ -53,6 +53,7 @@ import {
 	saveConsentSurface,
 	showConsentSurface,
 } from '@inth/sdk/surface-actions';
+import { SCRIPT_TAG_GATE_ATTRIBUTES } from '@inth/sdk/surface-actions/plain-scripts';
 import { THEME_STYLE_ELEMENT_ID } from '@inth/sdk/ui/theme';
 import { setupColorScheme } from '@inth/sdk/ui/utils/color-scheme';
 import { setupFocusTrap, setupScrollLock } from '@inth/sdk/ui/utils/dom';
@@ -170,7 +171,7 @@ const NONCE_BEARING_SELECTOR = [
 	`style#${THEME_STYLE_ELEMENT_ID}`,
 	'style[data-inth-styles="inth-first-paint"]',
 	'style[data-inth-styles="inth-iab-first-paint"]',
-	'script[data-inth-category]',
+	...SCRIPT_TAG_GATE_ATTRIBUTES.map((name) => `script[${name}]`),
 ].join(', ');
 
 /**
