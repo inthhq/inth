@@ -10,17 +10,22 @@
  * @internal
  */
 
+import type { LegalLinks } from '@inth/sdk-core';
 import { EARLY_TAP_OPT_OUT } from '@inth/sdk-core/surface-actions';
 import { resolveActionAppearance } from '@inth/sdk-ui/theme';
 import type { Theme } from '@inth/sdk-ui/theme';
 import { CONTROL_ATTRIBUTE } from '@inth/sdk-ui/utils/envelope-binding';
 import type {
-	SurfaceBoundActions,
+	ControllerSession,
 	SurfaceController,
-	SurfaceHost,
-	SurfaceRowView,
+	SurfaceSource,
 	SurfaceState,
 } from '@inth/sdk-ui/utils/envelope-controller';
+import {
+	envelopePanel,
+	pressPanelRight,
+} from '@inth/sdk-ui/utils/envelope-primitives';
+import type { PanelText } from '@inth/sdk-ui/utils/envelope-primitives';
 import { SESSION_CLASSES } from '@inth/sdk-ui/utils/envelope-styles';
 import type {
 	CarrierId,
@@ -35,8 +40,18 @@ import { getTextDirection } from '@inth/sdk-ui/utils/text-direction';
 import { dropRejection } from '../../drop-rejection';
 import { classes } from '../../generated/styles';
 import { createOptOutIcon } from '../create-opt-out-icon';
+import type { BrowserSlotKey } from '../create-slot-applier';
+import type {
+	CategoryGroupView,
+	CategoryRowModel,
+	VendorMode,
+} from '../parts/create-category-group';
+import type { RightsRowView } from '../parts/create-sale-rights-row';
 import { cx, el } from '../parts/el';
 import type { PartChild } from '../parts/el';
+import type { ViewEnv } from '../parts/view-env.model';
+import type * as PanelModule from '../prompt/panel';
+import type { LegalLinksParams } from '../render-legal-links';
 
 /** Marks the surface itself for the render check. */
 export const SURFACE_ATTRIBUTE = 'data-inth-surface';
@@ -52,9 +67,91 @@ export interface SessionEnv {
 	/** The state when a handler runs, never the one rendered. */
 	now: () => SurfaceState;
 	controller: SurfaceController;
+	/** The session, for the legal links' URLs `/init` sends. */
+	session: Pick<ControllerSession, 'view'>;
 	noStyle: boolean;
 	theme: Theme | undefined;
+	/** What contract 1's parts render against: `noStyle`, the slots and the theme. */
+	view: ViewEnv;
 }
+
+/**
+ * The options or dialog module's presentational parts (`inth.choices.js`
+ * and its dialog chunk on a script tag): contract 1's category group and
+ * rights row, which the session UI draws its choices with.
+ */
+export type SessionPanelModule = Pick<
+	typeof PanelModule,
+	| 'createCategoryGroupView'
+	| 'createRightsRowView'
+	| 'presentation'
+	| 'rightsRowTestIds'
+>;
+
+/**
+ * The stateful parts the session's choices render with, one per place,
+ * kept for the mount's lifetime: an open vendor table, a rights row's
+ * focus and nudge carry across renders.
+ */
+export interface SessionViews {
+	categories: (place: string) => CategoryGroupView;
+	right: (place: string) => RightsRowView;
+	/** Run the effects of the parts the last render drew. */
+	after: (params: {
+		root: Document | ShadowRoot;
+		isCurrent: () => boolean;
+	}) => void;
+	/** Forget which parts a render drew; call before each. */
+	reset: () => void;
+	dispose: () => void;
+}
+
+/** The parts of `module()`, created on first use. */
+export const createSessionViews = function createSessionViews(
+	module: () => SessionPanelModule | null
+): SessionViews {
+	const groups = new Map<string, CategoryGroupView>();
+	const rows = new Map<string, RightsRowView>();
+	const drawn = new Set<CategoryGroupView | RightsRowView>();
+	const take = function take<View extends CategoryGroupView | RightsRowView>(
+		views: Map<string, View>,
+		place: string,
+		create: (parts: SessionPanelModule) => View
+	): View {
+		let view = views.get(place);
+		if (!view) {
+			const parts = module();
+			if (!parts) {
+				throw new Error('@inth/sdk: the consent options are not loaded.');
+			}
+			view = create(parts);
+			views.set(place, view);
+		}
+		drawn.add(view);
+		return view;
+	};
+	return {
+		after(params) {
+			for (const view of drawn) {
+				view.after(params);
+			}
+		},
+		categories: (place) =>
+			take(groups, place, (parts) => parts.createCategoryGroupView()),
+		dispose() {
+			for (const view of [...groups.values(), ...rows.values()]) {
+				view.dispose();
+			}
+			groups.clear();
+			rows.clear();
+			drawn.clear();
+		},
+		reset() {
+			drawn.clear();
+		},
+		right: (place) => take(rows, place, (parts) => parts.createRightsRowView()),
+	};
+};
 
 /** Marks `element` as the control the envelope names (or the surface). */
 export const bound = function bound<ElementType extends Element>(
@@ -150,7 +247,7 @@ export const statusOutput = (state: SurfaceState, id: string): HTMLElement =>
 		state.exercisedText
 	);
 
-/** A right link and its status, as one entry of a links group. */
+/** A right link and its status, as one entry of the required links. */
 export const rightEntry = function rightEntry(
 	env: SessionEnv,
 	params: {
@@ -160,181 +257,13 @@ export const rightEntry = function rightEntry(
 		className: string | undefined;
 		onClick: () => void;
 		exercised: boolean;
-		/** The entry's own class: a settings right's row. */
-		entryClassName?: string;
-		/** A right link of a links group, as opposed to a required link. */
-		right?: { right: string | undefined };
-		lift?: { right: string; onClick: () => void; className?: string };
 	}
 ): HTMLElement {
 	return el(
 		'span',
-		{ class: cx(env.noStyle, params.entryClassName) },
+		{},
 		linkButton(env, params),
-		params.exercised ? statusOutput(env.state, params.control.id) : null,
-		params.exercised && params.lift
-			? el(
-					'button',
-					{
-						class: cx(env.noStyle, params.lift.className),
-						'data-testid': `consent-control-lift-${params.lift.right}`,
-						on: { click: params.lift.onClick },
-						type: 'button',
-					},
-					env.state.liftText
-				)
-			: null
-	);
-};
-
-/**
- * A switch with the dialog's look: a `role="switch"` button named by its
- * row (SR-06), as #145's choice switch is.
- */
-export const switchButton = function switchButton(
-	env: SessionEnv,
-	params: {
-		row: Pick<SurfaceRowView, 'id' | 'checked' | 'disabled' | 'title'>;
-		testId: string;
-		className: string | undefined;
-		onToggle: () => void;
-		size?: 'small';
-		describedBy?: string;
-		children?: PartChild[];
-	}
-): HTMLElement {
-	const { row } = params;
-	return bound(
-		row.id,
-		el(
-			'button',
-			{
-				'aria-checked': row.checked ? 'true' : 'false',
-				'aria-describedby': params.describedBy,
-				'aria-label': row.title,
-				class: cx(env.noStyle, params.className),
-				'data-size': env.noStyle ? undefined : params.size,
-				'data-state': row.checked ? 'checked' : 'unchecked',
-				'data-testid': params.testId,
-				disabled: row.disabled,
-				on: { click: params.onToggle },
-				role: 'switch',
-				type: 'button',
-			},
-			...(params.children ?? [])
-		)
-	);
-};
-
-/** The row `id` in the live state, wherever it nests. */
-const findRow = (
-	rows: readonly SurfaceRowView[],
-	id: string
-): SurfaceRowView | undefined =>
-	rows.find((r) => r.id === id) ??
-	rows.map((r) => findRow(r.children, id)).find(Boolean);
-
-/**
- * The settings rows (§4.6) as the Privacy Choices category group: purpose
- * switches with their nested operation, separate-processing and guardian
- * rows, then objection switches, as React's `SessionCategoryRows` draws
- * them. Edits stage in the controller's draft until Save; objection and
- * step switches press at once. A view refused as stale says so first.
- */
-export const categoryRows = function categoryRows(
-	env: SessionEnv,
-	params: {
-		/** `consent-banner` or `consent-dialog`, for the group's test ids. */
-		surface: 'consent-banner' | 'consent-dialog';
-		idPrefix: string;
-		actions: () => SurfaceBoundActions;
-		dialog: ClassMap;
-		expand: ClassMap;
-		stale: boolean;
-	}
-): HTMLElement | null {
-	const { noStyle, state } = env;
-	const { dialog } = params;
-	const row = (view: SurfaceRowView): HTMLElement => {
-		const nameId = `${params.idPrefix}-row-${view.id.replaceAll(/[^\w-]/gu, '-')}`;
-		const noteId = `${nameId}-note`;
-		return el(
-			'div',
-			{
-				class: cx(noStyle, dialog.category),
-				'data-category': view.id,
-				'data-testid': `consent-widget-accordion-item-${view.id}`,
-			},
-			el(
-				'div',
-				{ class: cx(noStyle, dialog.categoryRow) },
-				el(
-					'div',
-					{ class: cx(noStyle, dialog.categoryText) },
-					el(
-						'span',
-						{
-							class: cx(noStyle, dialog.categoryName),
-							id: nameId,
-							lang: view.lang === state.text.language ? undefined : view.lang,
-						},
-						view.title
-					),
-					view.note
-						? el(
-								'span',
-								{ class: cx(noStyle, dialog.categoryDescription), id: noteId },
-								view.note
-							)
-						: null
-				),
-				switchButton(env, {
-					className: dialog.switch,
-					describedBy: view.note ? noteId : undefined,
-					onToggle: () => {
-						const current = findRow(env.now().rowViews, view.id);
-						params
-							.actions()
-							.toggle(view.id, !(current?.checked ?? view.checked));
-					},
-					row: view,
-					testId: `consent-widget-switch-${view.id}`,
-				})
-			),
-			view.children.length > 0
-				? el(
-						'div',
-						{
-							class: cx(noStyle, params.expand.group),
-							'data-testid': `consent-widget-nested-${view.id}`,
-						},
-						...view.children.map(row)
-					)
-				: null
-		);
-	};
-	const note =
-		params.stale && state.staleNote
-			? el(
-					'output',
-					{
-						class: cx(noStyle, dialog.note),
-						'data-testid': `${params.surface}-stale`,
-					},
-					state.staleNote
-				)
-			: null;
-	if (state.rowViews.length === 0) {
-		return note;
-	}
-	return el(
-		'div',
-		{
-			class: cx(noStyle, params.expand.group),
-			'data-testid': `${params.surface}-category-group`,
-		},
-		note,
-		...state.rowViews.map(row)
+		params.exercised ? statusOutput(env.state, params.control.id) : null
 	);
 };
 
@@ -349,84 +278,37 @@ export const sessionButton = function sessionButton(
 		primary?: boolean;
 		className?: string;
 		appearance?: { mode: string; variant: string };
+		/** The slot that styles it, instead of `buttonPrimary` or `buttonSecondary`. */
+		slotKey?: BrowserSlotKey;
+		disabled?: boolean;
 	}
 ): HTMLButtonElement {
 	const appearance =
 		params.appearance ??
 		resolveActionAppearance(env.theme, params.action, params.primary === true);
 	const { noStyle } = env;
-	return el(
-		'button',
-		{
-			// The script tag replays no early tap.
-			[EARLY_TAP_OPT_OUT]: 'off',
-			class: noStyle
-				? undefined
-				: [classes.button.button, params.className].filter(Boolean).join(' '),
-			'data-action': params.action,
-			'data-mode': noStyle ? undefined : appearance.mode,
-			'data-size': noStyle ? undefined : 'small',
-			'data-testid': params.testId,
-			'data-variant': noStyle ? undefined : appearance.variant,
-			on: { click: params.onClick },
-			type: 'button',
-		},
-		params.text
-	);
-};
-
-/**
- * The two-step lift's confirmation (§10.7): last in the settings links,
- * open until its deadline.
- */
-export const confirmPanel = function confirmPanel(
-	env: SessionEnv,
-	dialog: ClassMap
-): HTMLElement | null {
-	const { confirm, text } = env.state;
-	const { noStyle } = env;
-	if (!confirm) {
-		return null;
-	}
-	const deadline = new Date(confirm.deadline).toISOString();
-	return el(
-		'output',
-		{
-			class: cx(noStyle, dialog.confirm),
-			'data-deadline': deadline,
-			'data-testid': 'consent-widget-confirm-lift',
-			role: 'alert',
-		},
-		env.state.confirmText,
-		' ',
-		el(
-			'time',
-			{ datetime: deadline },
-			new Date(confirm.deadline).toLocaleTimeString(text.language, {
-				hour: '2-digit',
-				minute: '2-digit',
-			})
-		),
+	return env.view.ctx.slot(
 		el(
 			'button',
 			{
-				class: cx(noStyle, dialog.textButton),
-				'data-testid': 'consent-widget-confirm-lift-yes',
-				on: { click: () => dropRejection(env.controller.confirmLift()) },
+				// The script tag replays no early tap.
+				[EARLY_TAP_OPT_OUT]: 'off',
+				class: noStyle
+					? undefined
+					: [classes.button.button, params.className].filter(Boolean).join(' '),
+				'data-action': params.action,
+				'data-mode': noStyle ? undefined : appearance.mode,
+				'data-size': noStyle ? undefined : 'small',
+				'data-testid': params.testId,
+				'data-variant': noStyle ? undefined : appearance.variant,
+				disabled: params.disabled === true,
+				on: { click: params.onClick },
 				type: 'button',
 			},
-			env.state.confirmYesText
+			params.text
 		),
-		el(
-			'button',
-			{
-				class: cx(noStyle, dialog.textButton),
-				'data-testid': 'consent-widget-confirm-lift-cancel',
-				on: { click: () => env.controller.cancelLift() },
-				type: 'button',
-			},
-			env.state.cancelText
-		)
+		params.slotKey ??
+			(appearance.variant === 'primary' ? 'buttonPrimary' : 'buttonSecondary')
 	);
 };
 
@@ -449,6 +331,12 @@ export const actionGroups = function actionGroups(
 		primary?: (action: SurfaceAction) => boolean;
 		groupClass: string | undefined;
 		groupTestId: string | undefined;
+		/** The slot each group of more than one takes. */
+		slotGroup?: BrowserSlotKey;
+		/** The slot Save takes. */
+		saveSlot?: BrowserSlotKey;
+		/** Save is disabled: nothing to record yet. */
+		saveDisabled?: boolean;
 		/** Wrap only an equal-weight group (the dialog), or every group (the banner). */
 		wrapEqualOnly?: boolean;
 		onAction: (action: SurfaceAction) => void;
@@ -468,8 +356,10 @@ export const actionGroups = function actionGroups(
 			appearance: actions.equal.includes(action)
 				? shared
 				: params.look?.(action),
+			disabled: action === 'save' && params.saveDisabled === true,
 			onClick: () => params.onAction(action),
 			primary: primary(action),
+			slotKey: action === 'save' ? params.saveSlot : undefined,
 			testId: params.testId(action),
 			// Pack text only: a missing label is already in `state.errors`.
 			text: env.state.labels[action] ?? '',
@@ -483,86 +373,287 @@ export const actionGroups = function actionGroups(
 		if (buttons.length <= 1 || (params.wrapEqualOnly && !equal)) {
 			return buttons;
 		}
+		const wrapper = el(
+			'div',
+			{
+				class: cx(
+					noStyle,
+					params.groupClass,
+					equal ? SESSION_CLASSES.equalWeight : undefined
+				),
+				'data-testid': params.groupTestId,
+			},
+			...buttons
+		);
 		return [
-			el(
-				'div',
-				{
-					class: cx(
-						noStyle,
-						params.groupClass,
-						equal ? SESSION_CLASSES.equalWeight : undefined
-					),
-					'data-testid': params.groupTestId,
-				},
-				...buttons
-			),
+			params.slotGroup ? env.view.ctx.slot(wrapper, params.slotGroup) : wrapper,
 		];
 	});
 };
 
+/** Panel text as a part's row text. */
+const rowText = (text: PanelText) => ({
+	dir: text.dir,
+	lang: text.lang,
+	text: text.text,
+});
+
+/** The surface a contract-2 part draws on, as the adapter names it. */
+const whereOf = (surface: 'consent-banner' | 'consent-dialog') =>
+	surface === 'consent-banner' ? 'banner' : 'dialog';
+
 /**
- * A surface's links group (§4.2): rights, objection switches, close, then
- * the lift confirmation; nothing when all are absent.
+ * The envelope's right links as contract 1's rights rows (§4.2, §10.7):
+ * Opt out exercises the right at once; Allow on an exercised right asks
+ * for the two-step lift, whose confirmation opens in the row. Pressing
+ * Allow again while it is open nudges it, and each recorded choice is
+ * announced once core has recorded it, as React's `SessionRightsRows`.
  */
-export const linksBox = function linksBox(
+export const sessionRightsRows = function sessionRightsRows(
 	env: SessionEnv,
-	testId: string,
-	children: PartChild[]
-): HTMLElement | null {
-	return children.some(Boolean)
-		? el('div', { 'data-testid': testId }, ...children)
-		: null;
+	params: {
+		surface: 'consent-banner' | 'consent-dialog';
+		idPrefix: string;
+		/** The source the rows record under; settings' own (`dialog`) when absent. */
+		source?: SurfaceSource;
+		module: SessionPanelModule;
+		views: SessionViews;
+		slotKey?: BrowserSlotKey;
+		announce: (text: string) => void;
+		/** Called after the row recorded a choice, for the dialog's "Saved" cue. */
+		onRecorded?: () => void;
+	}
+): HTMLElement[] {
+	const { state } = env;
+	const where = whereOf(params.surface);
+	const panel = envelopePanel(state, where);
+	const { copy } = panel;
+	const actions = () => {
+		const live = env.now().actions;
+		return params.source ? live.as(params.source) : live;
+	};
+	/** Say what was recorded, and show the dialog's "Saved" cue. */
+	const recorded = () => {
+		params.announce(state.slots['announce.saved']);
+		params.onRecorded?.();
+	};
+	return panel.rights.map((right) => {
+		const view = params.views.right(
+			`${params.surface}:${params.idPrefix}:${right.control.id}:${right.key}`
+		);
+		return view.render(env.view, {
+			allowLabel: copy.allow,
+			confirm: {
+				allow: copy.confirmAllow,
+				cancel: copy.confirmCancel,
+				description: copy.confirmDescription,
+				nudges: right.nudges,
+				onAllow: () => {
+					void (async () => {
+						const result = await env.controller.confirmLift(
+							params.source ?? 'dialog'
+						);
+						if (result.ok) {
+							recorded();
+						}
+					})();
+				},
+				onCancel: () => env.controller.cancelLift(),
+				open: right.confirming,
+				title: copy.confirmTitle,
+			},
+			description:
+				right.note ??
+				right.description ??
+				(right.selected === 'protect' ? { text: state.exercisedText } : null),
+			groupLabel: right.title.text,
+			idKey: `right-${right.key}`.replaceAll(/[^\w-]/gu, '-'),
+			idPrefix: params.idPrefix,
+			locked: right.locked,
+			onPress: (option) => {
+				// The row as it stands now: a press acts on the live question.
+				const live =
+					envelopePanel(env.now(), where).rights.find(
+						(r) => r.control.id === right.control.id && r.key === right.key
+					) ?? right;
+				const asked = live.confirming;
+				const press = pressPanelRight(actions(), live, option);
+				if (press.outcome === 'cancel') {
+					// Opt out with the question open: it stays opted out.
+					env.controller.cancelLift();
+					return;
+				}
+				if (press.outcome === 'confirm' && asked) {
+					// Asked again with the question open: say it again.
+					params.announce(copy.confirmTitle);
+				}
+				// Say "saved" once core has recorded the opt-out, never for a
+				// press it refused.
+				void (async () => {
+					if (press.recorded && (await press.recorded)) {
+						recorded();
+					}
+				})();
+			},
+			protectLabel: copy.protect,
+			rowAttrs: { [CONTROL_ATTRIBUTE]: right.control.id },
+			selected: right.selected,
+			slotKey: params.slotKey,
+			testIds: params.module.rightsRowTestIds(params.surface, right.key),
+			title: rowText(right.title),
+		});
+	});
 };
 
 /**
- * The settings' links (§4.2): each right of the envelope with its status,
- * a separate "Allow again" and the two-step confirmation last, after the
- * note of a view refused as stale.
+ * The envelope's settings rows as contract 1's category group (§4.2): the
+ * always-on row, each purpose switch with its operation, separate and
+ * step switches in its vendor table, then the objection switches. Edits
+ * stage in the controller's draft until Save; objection and step switches
+ * press at once. A first-layer objection delivers its objection route once
+ * visible (§4.6). A view refused as stale says so first.
  */
-export const settingsLinks = function settingsLinks(
+export const sessionCategoryGroup = function sessionCategoryGroup(
 	env: SessionEnv,
 	params: {
-		host: SurfaceHost;
-		actions: () => SurfaceBoundActions;
-		dialog: ClassMap;
-		rightLink: string | undefined;
+		surface: 'consent-banner' | 'consent-dialog';
+		idPrefix: string;
+		source?: SurfaceSource;
+		module: SessionPanelModule;
+		view: CategoryGroupView;
+		stale: boolean;
+		vendors?: VendorMode;
+		only?: string;
+		onOpenVendors?: (category: string, opener: string) => void;
+		rerender: () => void;
+		slotKey?: BrowserSlotKey;
+		vendorTableSlotKey?: BrowserSlotKey;
 	}
-): PartChild[] {
-	const { dialog } = params;
-	const { state } = env;
-	return [
-		state.staleNote
+): HTMLElement[] {
+	const { noStyle, state } = env;
+	const where = whereOf(params.surface);
+	const panel = envelopePanel(state, where);
+	const listed = panel.categories;
+	const shown =
+		params.only === undefined
+			? listed
+			: listed.filter((c) => c.key === params.only);
+	// A first-layer objection presses on the banner's own view.
+	const firstLayer = new Set(
+		panel.firstLayerObjections.flatMap((c) => (c.control ? [c.control.id] : []))
+	);
+	const toggle = (control: string, on: boolean) => {
+		const live = env.now();
+		if (firstLayer.has(control)) {
+			dropRejection(
+				live.banner?.actions.press(control, { value: on }) ?? Promise.resolve()
+			);
+		} else {
+			(params.source ? live.actions.as(params.source) : live.actions).toggle(
+				control,
+				on
+			);
+		}
+	};
+	const rows = shown.map((category): CategoryRowModel => {
+		const id = category.control?.id;
+		const carries = id !== undefined && firstLayer.has(id);
+		return {
+			alwaysOn: category.alwaysOn,
+			checked: category.checked,
+			description: category.description ? rowText(category.description) : null,
+			disabled: category.disabled && !category.alwaysOn,
+			key: category.key,
+			note: category.note ? rowText(category.note) : null,
+			onToggle: (on) => {
+				if (id !== undefined) {
+					toggle(id, on);
+				}
+			},
+			switchAttrs:
+				id === undefined
+					? undefined
+					: {
+							[CARRIER_ATTRIBUTE]: carries ? `objection:${id}` : undefined,
+							[CONTROL_ATTRIBUTE]: id,
+						},
+			title: rowText(category.title),
+			titleText: category.title.text,
+			vendors: category.vendors.map((vendor) => ({
+				checked: vendor.checked,
+				description: vendor.purpose?.text,
+				descriptionLang: vendor.purpose?.lang,
+				disabled: vendor.disabled,
+				id: vendor.key,
+				name: rowText(vendor.name),
+				onToggle: (on: boolean) => toggle(vendor.control.id, on),
+				privacyPolicyUrl: vendor.policyUrl,
+				switchAttrs: { [CONTROL_ATTRIBUTE]: vendor.control.id },
+				toggleable: true,
+			})),
+		};
+	});
+	const classMap = params.module.presentation.classes;
+	const note =
+		params.stale && state.staleNote
 			? el(
 					'output',
 					{
-						class: cx(env.noStyle, dialog.note),
-						'data-testid': 'consent-dialog-stale',
+						class: cx(noStyle, classMap.note),
+						'data-testid': `${params.surface}-stale`,
 					},
 					state.staleNote
 				)
-			: null,
-		linksBox(env, 'consent-dialog-links', [
-			...state.rightEntries.map((entry) =>
-				rightEntry(env, {
-					className: params.rightLink,
-					control: entry.control,
-					entryClassName: dialog.right,
-					exercised: entry.exercised,
-					lift: {
-						className: dialog.textButton,
-						onClick: () => params.actions().lift(entry.control.id, entry.right),
-						right: entry.right,
-					},
-					onClick: () =>
-						params
-							.actions()
-							.pressRight(entry.control.id, params.host, entry.right),
-					right: { right: entry.right },
-					testId: `consent-banner-right-link-${entry.control.id}`,
-					text: entry.label,
-				})
-			),
-			confirmPanel(env, dialog),
-		]),
-	];
+			: null;
+	if (rows.length === 0) {
+		return note ? [note] : [];
+	}
+	const group = params.view.render(env.view, {
+		copy: { alwaysOn: panel.copy.alwaysOn, vendors: panel.copy.vendors },
+		idPrefix: params.idPrefix,
+		onOpenVendors: params.onOpenVendors,
+		rerender: params.rerender,
+		rows,
+		slotKey: params.slotKey,
+		testIdPrefix: params.surface,
+		vendorTableSlotKey: params.vendorTableSlotKey,
+		vendors: params.vendors,
+	});
+	return note ? [note, group] : [group];
+};
+
+/** The pack's slot for each legal link. */
+const LEGAL_LINK_SLOTS = {
+	cookiePolicy: 'link.cookie-policy',
+	privacyPolicy: 'link.privacy-policy',
+} as const;
+
+/**
+ * The inputs of `renderLegalLinks` for `keys`: labelled from the pack
+ * (`link.*`), each at the URL `/init` sends, else the host's (§5).
+ */
+export const sessionLegalLinks = function sessionLegalLinks(
+	state: SurfaceState,
+	session: SessionEnv['session'],
+	host: LegalLinks | undefined,
+	keys: readonly (keyof LegalLinks)[] | null | undefined
+): Pick<LegalLinksParams, 'keys' | 'labels' | 'legalLinks'> {
+	const urls: Readonly<Record<string, string>> = session.view?.legalLinks ?? {};
+	const shown = (keys ?? []).filter(
+		(key): key is keyof typeof LEGAL_LINK_SLOTS => key in LEGAL_LINK_SLOTS
+	);
+	const legalLinks = Object.fromEntries(
+		shown.map((key) => [
+			key,
+			{
+				...host?.[key],
+				href: urls[key] ?? host?.[key]?.href,
+				label: undefined,
+			},
+		])
+	) as LegalLinks;
+	const labels = Object.fromEntries(
+		shown.map((key) => [key, state.text.ui(LEGAL_LINK_SLOTS[key])])
+	);
+	return { keys: shown, labels, legalLinks };
 };
