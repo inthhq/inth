@@ -97,6 +97,14 @@ extension ConsentTheme {
         if accessibilitySize || iabInWideWindow || firstLayer == .page { return appearance == .system ? .system : .standard }
         return firstLayer == .sheet ? .sheet : .prompt
     }
+
+    /// Under contract 2 the site's container picks the card, not the theme. These screens are
+    /// modal, so a centred Card is the centred prompt and every other container the sheet.
+    /// Accessibility sizes keep the page.
+    func firstLayerChrome(for screen: ConsentEnvelopeScreen, accessibilitySize: Bool) -> FirstLayerChrome {
+        if accessibilitySize { return firstLayerChrome(accessibilitySize: true) }
+        return screen.presentation == .prompt ? .prompt : .sheet
+    }
 }
 
 /// Height the first layer needs: its text plus its pinned decisions. A card takes exactly that.
@@ -302,9 +310,9 @@ private struct NoticeCard: View {
         let shape = RoundedRectangle(cornerRadius: theme.radius.resolvedLg, style: .continuous)
         VStack(alignment: .leading, spacing: theme.spacing.sm + theme.spacing.xs) {
             if let layer = screen.firstLayer {
-                Text(screen.string("title")).font(theme.font(.headline)).foregroundStyle(theme.colors.text.color)
+                Text(screen.string("firstLayer.title")).font(theme.font(.headline)).foregroundStyle(theme.colors.text.color)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier("inth.notice.title")
-                Text(screen.string("body")).font(theme.font(.subheadline)).foregroundStyle(theme.colors.textMuted.color)
+                Text(screen.string("firstLayer.body")).font(theme.font(.subheadline)).foregroundStyle(theme.colors.textMuted.color)
                     .modifier(EnvelopeVisibility(session: session, surface: .firstLayer))
                 ForEach(layer.objections) { parts.row($0, surface: .firstLayer) }
                 EqualDecisionLayout { ForEach(layer.actions) { parts.action($0, settings: true) } }
@@ -317,7 +325,7 @@ private struct NoticeCard: View {
                 let stacked = typeSize.isAccessibilitySize
                 let last = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: theme.spacing.sm))
                 last {
-                    PrivacyLink(url: parts.policyURL, style: .footnote)
+                    PrivacyLink(url: parts.policyURL, style: .footnote, label: screen.string("link.privacy-policy"))
                     if theme.showsBranding { Branding(id: "inth.notice.branding", alignment: stacked ? .leading : .trailing) }
                 }.padding(.vertical, -6)
             } else {
@@ -369,10 +377,12 @@ private struct NoticeCard: View {
 private struct PrivacyLink: View {
     let url: URL
     var style: Font.TextStyle = .subheadline
+    /// A contract-2 screen's pack wording (`link.privacy-policy`), in place of the package's copy.
+    var label: String? = nil
     @Environment(\.consentTheme) private var theme
     @Environment(\.iabCopy) private var copy
     var body: some View {
-        Link(copy.preferenceCenterVendorListPrivacyPolicy, destination: url).buttonStyle(TextLinkStyle(style: style)).accessibilityIdentifier("inth.privacy-policy")
+        Link(label ?? copy.preferenceCenterVendorListPrivacyPolicy, destination: url).buttonStyle(TextLinkStyle(style: style)).accessibilityIdentifier("inth.privacy-policy")
     }
 }
 
@@ -528,7 +538,7 @@ private struct EnvelopeParts {
                 Button { press(control, source: source) } label: { linkLabel(screen.label(control), icon: icon(control)) }
                     .buttonStyle(TextLinkStyle(style: .footnote)).accessibilityIdentifier("inth.link.\(control.id)")
                 ForEach(screen.lines(control), id: \.self) { status($0) }
-                if showsStatus, !(control.exercised ?? []).isEmpty { status(screen.string("rightExercised")) }
+                if showsStatus, !(control.exercised ?? []).isEmpty { status(screen.string("status.exercised")) }
             }
             .modifier(EnvelopeVisibility(session: session, surface: surface, control: control.id))
         }
@@ -586,18 +596,18 @@ private struct EnvelopeParts {
             }
             .buttonStyle(TextLinkStyle()).disabled(session.busy || exercised || control.disabled == true)
             .accessibilityIdentifier("inth.prefs.right.\(right)")
-            if exercised { status(screen.string("rightExercised")) }
+            if exercised { status(screen.string("status.exercised")) }
             if exercised, !held, confirming == nil {
-                Button(screen.string("liftRight")) { session.lift(control, right: right) }
+                Button(screen.string("control.lift")) { session.lift(control, right: right) }
                     .buttonStyle(TextLinkStyle()).disabled(session.busy).accessibilityIdentifier("inth.prefs.right.\(right).lift")
             }
             if exercised, !held, let confirming {
-                status(screen.string("confirmRightLiftDescription"))
+                status(screen.string("confirm.lift"))
                 EqualDecisionLayout {
-                    Button(screen.string("dismiss")) { session.cancelLift(confirming) }
+                    Button(screen.string("control.cancel")) { session.cancelLift(confirming) }
                         .buttonStyle(ConsentButtonStyle(variant: .quiet, settings: true))
                         .accessibilityIdentifier("inth.prefs.right.\(right).lift.dismiss")
-                    Button(screen.string("confirmRightLift")) { session.confirmLift(confirming) }
+                    Button(screen.string("confirm.lift.yes")) { session.confirmLift(confirming) }
                         .buttonStyle(ConsentButtonStyle(variant: .accent, settings: true))
                         .accessibilityIdentifier("inth.prefs.right.\(right).lift.confirm")
                 }.disabled(session.busy)
@@ -618,7 +628,7 @@ private struct EnvelopeParts {
 
     /// The session refused or failed the last press.
     @ViewBuilder var failure: some View {
-        if session.failed {
+        if session.failed, !session.failureMessage.isEmpty {
             Text(session.failureMessage).font(theme.font(.subheadline)).foregroundStyle(StatusColors.error)
                 .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("inth.envelope.error")
         }
@@ -905,7 +915,8 @@ private struct ConsentScreen: View {
     @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(\.verticalSizeClass) private var heightClass
     var body: some View {
-        let chrome = theme.firstLayerChrome(accessibilitySize: typeSize.isAccessibilitySize, iabInWideWindow: presenter.iab && (widthClass == .regular || heightClass == .compact))
+        let chrome = presenter.envelope.map { theme.firstLayerChrome(for: $0.screen, accessibilitySize: typeSize.isAccessibilitySize) }
+            ?? theme.firstLayerChrome(accessibilitySize: typeSize.isAccessibilitySize, iabInWideWindow: presenter.iab && (widthClass == .regular || heightClass == .compact))
         // A page stays in the stack once it exists. A card is not in the stack: Back from settings
         // returns to the card over the app, not to its text on a full page.
         let navigates = (navigated && !chrome.card) || presenter.preferences || !path.isEmpty
@@ -959,8 +970,10 @@ private struct NavigatingConsentScreen: View {
                 if presenter.preferences {
                     ToolbarItem(placement: .cancellationAction) {
                         Button { presenter.requestClose() } label: {
-                            if presenter.returnsToFirstLayer { Label(presenter.iabCopy.appBack, systemImage: "chevron.backward").frame(minHeight: 44) }
-                            else { Text(presenter.iabCopy.appCancel) }
+                            // Under contract 2 the pack words it (`dialog.close`).
+                            let close = presenter.envelope?.screen.string("dialog.close")
+                            if presenter.returnsToFirstLayer { Label(close ?? presenter.iabCopy.appBack, systemImage: "chevron.backward").frame(minHeight: 44) }
+                            else { Text(close ?? presenter.iabCopy.appCancel) }
                         }.disabled(presenter.pending).accessibilityIdentifier("inth.prefs.cancel")
                     }
                     if SaveInBar.shows(presenter, theme: theme, typeSize: typeSize) {
@@ -1059,7 +1072,7 @@ private struct FirstLayer: View {
     @ViewBuilder private func envelopeLayer(_ parts: EnvelopeParts) -> some View {
         let session = parts.session
         let screen = session.screen
-        let chrome = theme.firstLayerChrome(accessibilitySize: typeSize.isAccessibilitySize)
+        let chrome = theme.firstLayerChrome(for: screen, accessibilitySize: typeSize.isAccessibilitySize)
         let centered = chrome == .system
         ScrollView {
             VStack(alignment: centered ? .center : .leading, spacing: chrome.card ? theme.spacing.md - 2 : theme.spacing.md + theme.spacing.xs) {
@@ -1067,11 +1080,11 @@ private struct FirstLayer: View {
                     IdentityHeader(identity: ResolvedIdentity.resolve(theme.brand, provider: theme.branding, placeholder: presenter.copy.brandPlaceholder,
                         appIdentity: chrome != .standard), centered: centered, compact: chrome == .sheet)
                 }
-                let headline = Text(screen.string("title")).font(headlineFont(chrome))
+                let headline = Text(screen.string("firstLayer.title")).font(headlineFont(chrome))
                     .foregroundStyle((theme.slot(.consentBannerTitle).color ?? theme.colors.text).color).multilineTextAlignment(centered ? .center : .leading)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier("inth.first-layer.title").accessibilityFocused($titleFocused)
                 if centered { headline } else { BalancedTextLayout { headline } }
-                Text(screen.string("body")).font(theme.font(chrome.card ? .subheadline : .body, slot: .consentBannerDescription))
+                Text(screen.string("firstLayer.body")).font(theme.font(chrome.card ? .subheadline : .body, slot: .consentBannerDescription))
                     .foregroundStyle((theme.slot(.consentBannerDescription).color ?? (centered ? theme.colors.textMuted : theme.colors.text)).color)
                     .multilineTextAlignment(centered ? .center : .leading)
                     .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
@@ -1082,7 +1095,7 @@ private struct FirstLayer: View {
                     VStack(alignment: .leading, spacing: 0) { ForEach(layer.links) { parts.link($0, source: .banner, surface: .firstLayer, showsStatus: true) } }
                         .accessibilityIdentifier("inth.first-layer.links")
                 }
-                PrivacyLink(url: parts.policyURL, style: chrome == .standard ? .subheadline : .footnote)
+                PrivacyLink(url: parts.policyURL, style: chrome == .standard ? .subheadline : .footnote, label: screen.string("link.privacy-policy"))
             }
             .padding(.horizontal, chrome.card ? theme.spacing.lg - 2 : theme.spacing.lg)
             .padding(.top, chrome.card ? theme.spacing.lg - 2 : centered ? theme.spacing.xl * 3 + theme.spacing.lg : theme.spacing.xl + theme.spacing.sm)
@@ -1919,7 +1932,7 @@ private struct PreferencesList: View {
         let screen = session.screen
         List {
             Section {
-                Text(screen.string("dialogDescription")).accessibilityFocused($introFocused)
+                Text(screen.string("dialog.intro")).accessibilityFocused($introFocused)
                     .font(theme.font(.subheadline)).foregroundStyle(theme.colors.textMuted.color)
             }.modifier(PreferencesUnboxedSection(top: 0, bottom: 4))
             if !screen.settingsRows.isEmpty {
@@ -1928,7 +1941,7 @@ private struct PreferencesList: View {
             if !screen.settingsLinks.isEmpty {
                 Section { ForEach(screen.settingsLinks) { parts.settingsLink($0) } }.listRowBackground(surface)
             }
-            Section { PrivacyLink(url: parts.policyURL) }.listRowBackground(surface)
+            Section { PrivacyLink(url: parts.policyURL, label: screen.string("link.privacy-policy")) }.listRowBackground(surface)
         }
         .modifier(EnvelopeVisibility(session: session, surface: .settings))
         .onAppear {
@@ -1938,7 +1951,7 @@ private struct PreferencesList: View {
         }
         .listStyle(.insetGrouped).scrollContentBackground(.hidden).modifier(SectionSpacing()).modifier(ListTopMargin())
         .foregroundStyle(theme.colors.text.color)
-        .navigationTitle(screen.string("dialogTitle")).navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(screen.string("dialog.title")).navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("inth.prefs")
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: theme.spacing.sm) {
@@ -1950,7 +1963,7 @@ private struct PreferencesList: View {
                             .accessibilityIdentifier("inth.prefs.\(control.kind)")
                     }
                 }
-                Button(screen.string("save")) { session.save() }
+                Button(screen.string("control.save")) { session.save() }
                     .buttonStyle(ConsentButtonStyle(variant: .accent, settings: true)).accessibilityIdentifier("inth.prefs.save")
                 if theme.showsBranding { Branding(id: "inth.prefs.branding") }
             }

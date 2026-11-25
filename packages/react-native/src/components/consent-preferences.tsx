@@ -13,7 +13,11 @@ import { Text, View } from 'react-native';
 
 import { useSaveConsents } from '../hooks/use-consent-actions';
 import { useConsentSelector } from '../hooks/use-consent-selector';
-import { useActiveConsentSession } from '../hooks/use-consent-session';
+import {
+	useActiveConsentSession,
+	useSessionText,
+} from '../hooks/use-consent-session';
+import { uiText } from '../session/session-text';
 import { ConsentSessionContent } from './consent-dialog';
 import { ConsentBrandingTag } from './internal/consent-branding-tag';
 import {
@@ -285,6 +289,7 @@ export const ConsentPreferences = ({
 	const copy = useConsentSelector(selectConsentCopy, isConsentCopyEqual);
 	const surface = useConsentStyles({ presentation, styles, theme });
 	const session = useActiveConsentSession();
+	const text = useSessionText();
 
 	const branding = hideBranding ? undefined : (
 		<ConsentBrandingTag
@@ -298,9 +303,11 @@ export const ConsentPreferences = ({
 	return (
 		<ConsentSurface
 			branding={branding}
-			dismissLabel={copy.dismiss}
+			dismissLabel={
+				session === null ? copy.dismiss : uiText(text, 'dialog.close')
+			}
 			dismissTestID="inth.prefs.cancel"
-			label={copy.preferences}
+			label={session === null ? copy.preferences : uiText(text, 'dialog.title')}
 			onRequestClose={onRequestClose}
 			open={open}
 			presentation={presentation}
@@ -313,10 +320,8 @@ export const ConsentPreferences = ({
 				/>
 			) : (
 				<ConsentSessionContent
-					copy={copy}
 					onRequestClose={onRequestClose}
 					session={session}
-					title={copy.dialogTitle}
 				/>
 			)}
 		</ConsentSurface>

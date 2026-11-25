@@ -107,6 +107,7 @@ export type {
 	NativeGpcSignal,
 	NativePrivacySignals,
 	NativeSnapshotError,
+	PolicyContainer,
 	PolicyResolutionFailure,
 	SnapshotPolicyLayout,
 	SnapshotPolicySurface,

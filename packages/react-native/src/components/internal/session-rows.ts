@@ -2,8 +2,8 @@
  * The contract-2 rows a consent surface renders, from the envelope.
  *
  * The stock surfaces decide no policy: every row is an envelope control,
- * with its label from the session's wording and the package's own copy only
- * where the wording has none. Purpose switches are the category rows the
+ * with its label, description and note from the pack's wording and never
+ * the package's own copy. Purpose switches are the category rows the
  * surfaces already draw; operation, separate and joint-consent rows nest
  * inside their parent's disclosure, and objection switches use the same row.
  */
@@ -12,8 +12,7 @@ import type { Envelope, EnvelopeControl } from '../../protocol';
 import { DRAFT_KINDS, shownValue } from '../../session/session-draft';
 import { controlLabel } from '../../session/session-text';
 import type { SessionText } from '../../session/session-text';
-import type { ConsentSession, SessionPolicyView } from '../../session/types';
-import type { ConsentCopy } from './consent-copy.model';
+import type { ConsentSession } from '../../session/types';
 
 /** One switch row, with the rows nested under it. */
 export interface ConsentSessionRow {
@@ -21,74 +20,21 @@ export interface ConsentSessionRow {
 	/** Purpose rows keep the category's id, so test ids stay the same. */
 	readonly key: string;
 	readonly label: string;
+	/** The purpose's description, then the row's note (a guardian's step, or why it is locked). */
 	readonly description: string;
 	readonly disabled: boolean;
 	readonly value: boolean;
 	readonly children: readonly ConsentSessionRow[];
 }
 
-/** Fallback text for controls the contract-1 copy has no words for. */
-const FALLBACK = {
-	guardianStep: 'Consent from a parent or guardian',
-	needsGuardian: 'Needs a parent or guardian',
-	selfStep: 'Your consent',
-};
-
-const vendorName = function vendorName(
-	view: SessionPolicyView | null,
-	control: EnvelopeControl
-): string {
-	const service = view?.services.find(
-		(each) =>
-			each.vendor.id === control.vendor ||
-			(control.operation !== undefined &&
-				each.operations.includes(control.operation))
-	);
-	return (
-		service?.vendor.name ?? control.vendor ?? control.operation ?? control.id
-	);
-};
-
-/** What a row's label falls back to, by kind. */
-const fallbackLabel = function fallbackLabel(
+/** A row's description and note, one under the other. */
+const descriptionOf = (
 	control: EnvelopeControl,
-	copy: ConsentCopy,
-	view: SessionPolicyView | null
-): string {
-	const purpose = control.purposes?.[0];
-	switch (control.kind) {
-		case 'purpose-switch':
-			return purpose === undefined
-				? control.id
-				: copy.categories[purpose].title;
-		case 'separate-switch':
-			return `${vendorName(view, control)} (${control.activity ?? ''})`;
-		case 'consent-step':
-			return control.actor === 'guardian'
-				? FALLBACK.guardianStep
-				: FALLBACK.selfStep;
-		default:
-			return vendorName(view, control);
-	}
-};
-
-const descriptionOf = function descriptionOf(
-	control: EnvelopeControl,
-	text: SessionText | null,
-	copy: ConsentCopy
-): string {
-	const own = text?.slot(`control.${control.id}.description`)?.text;
-	if (own !== undefined) {
-		return own;
-	}
-	if (control.kind === 'consent-step' && control.actor === 'guardian') {
-		return text?.slot('control.needs-guardian')?.text ?? FALLBACK.needsGuardian;
-	}
-	const purpose = control.purposes?.[0];
-	return control.kind === 'purpose-switch' && purpose !== undefined
-		? copy.categories[purpose].description
-		: '';
-};
+	text: SessionText | null
+): string =>
+	[text?.description(control) ?? '', text?.note(control) ?? '']
+		.filter((line) => line !== '')
+		.join('\n');
 
 /**
  * Whether the stock UI can act on a control. A guardian's step needs the
@@ -104,20 +50,20 @@ const rowOf = function rowOf(
 	all: readonly EnvelopeControl[],
 	context: RowContext
 ): ConsentSessionRow {
-	const { copy, staged, text, view } = context;
+	const { staged, text } = context;
 	const purpose = control.purposes?.[0];
 	return {
 		children: all
 			.filter((each) => each.parent === control.id)
 			.map((each) => rowOf(each, all, context)),
 		control,
-		description: descriptionOf(control, text, copy),
+		description: descriptionOf(control, text),
 		disabled: !actionable(control),
 		key:
 			control.kind === 'purpose-switch' && purpose !== undefined
 				? purpose
 				: control.id,
-		label: controlLabel(text, control, fallbackLabel(control, copy, view)),
+		label: controlLabel(text, control),
 		value: DRAFT_KINDS.has(control.kind)
 			? shownValue(control, staged)
 			: control.value === true,
@@ -125,10 +71,8 @@ const rowOf = function rowOf(
 };
 
 interface RowContext {
-	readonly copy: ConsentCopy;
 	readonly staged: ReadonlyMap<string, boolean>;
 	readonly text: SessionText | null;
-	readonly view: SessionPolicyView | null;
 }
 
 /** The switch rows and links of one envelope. */
@@ -145,7 +89,7 @@ export interface ConsentSessionRows {
  * Build the rows of the settings layer.
  *
  * @param envelope - The current envelope.
- * @param context - Copy, staged values, wording and the `/init` view.
+ * @param context - Staged values and the wording.
  * @returns The rows to render.
  */
 export const buildSessionRows = function buildSessionRows(
@@ -256,7 +200,8 @@ export const persistentLinks = (
 
 /**
  * A right's title: the pack's in the session's language, else the link's
- * own label when it carries that one right, else the right's id.
+ * own label when it carries that one right. Empty (and reported) when the
+ * pack words neither.
  *
  * @param session - The session.
  * @param text - Its text view.
@@ -273,10 +218,11 @@ export const rightTitle = function rightTitle(
 	const titles = session.policy?.rights.find(
 		(each) => each.id === right
 	)?.titles;
-	return (
-		titles?.[text?.language ?? ''] ??
-		(control.rights?.length === 1 ? controlLabel(text, control, right) : right)
-	);
+	const title = titles?.[text?.language ?? ''];
+	if (title !== undefined) {
+		return title;
+	}
+	return control.rights?.length === 1 ? controlLabel(text, control) : '';
 };
 
 /** Whether a link carries a notice the session must be told was shown. */

@@ -19,7 +19,6 @@ import type { ReactNode } from 'react';
 import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
-import { selectConsentCopy } from '../components/internal/consent-copy.model';
 import { isSnapshotReady } from '../lib/consent-selectors.model';
 import { getConsentClient } from '../native/create-consent-client';
 import type { ConsentClient } from '../native/create-consent-client';
@@ -359,7 +358,6 @@ export const InthProvider = ({
 			nativeModule as NativeScreensModule,
 			getNativeInthEvents(),
 			{
-				copy: () => selectConsentCopy(client.getSnapshot()),
 				privacyPolicyUrl: privacyPolicyUrl ?? null,
 			}
 		);
@@ -368,7 +366,7 @@ export const InthProvider = ({
 			unroute();
 			screens.stop();
 		};
-	}, [client, presentsSession, privacyPolicyUrl, session]);
+	}, [presentsSession, privacyPolicyUrl, session]);
 
 	// An inner provider that was given nothing keeps the ancestor's measurement
 	// rather than dropping the tree back to the reserved floor.

@@ -63,7 +63,22 @@ class ConsentEnvelopeScreen private constructor(
         val notice: Notice?,
     )
 
-    data class Envelope(val firstLayer: String, val controls: List<Control>, val notices: List<String>, val hash: String)
+    /**
+     * The site's container from the project config: [type] `card`, `banner` or `drawer`, and [place]
+     * its position, edge or side. Null from a host that predates it.
+     */
+    data class Container(val type: String, val place: String?)
+
+    data class Envelope(val firstLayer: String, val controls: List<Control>, val notices: List<String>, val hash: String, val container: Container? = null)
+
+    /**
+     * How the modal stock screens draw the envelope's container: a centred Card as a centred prompt,
+     * which blocks as a centred Card always does, and every other container as a sheet over the app.
+     */
+    enum class Presentation { PROMPT, SHEET }
+
+    val presentation: Presentation get() =
+        if (envelope.container?.type == "card" && envelope.container.place == "center") Presentation.PROMPT else Presentation.SHEET
 
     /**
      * [missing]: a locked control without the pack's wording, for which nothing pressable renders.
@@ -71,6 +86,7 @@ class ConsentEnvelopeScreen private constructor(
      */
     data class Text(val label: String, val description: String, val missing: Boolean, val lines: List<String>)
 
+    /** [strings]: every named slot the stock screens render, by slot id (`firstLayer.title`, `control.save`, `dialog.title`, …). */
     data class Wording(val language: String, val controls: Map<String, Text>, val strings: Map<String, String>)
 
     /** A right's locked title and placement. [held]: a signal exercises it, so no stock screen lifts it. */
@@ -144,13 +160,13 @@ class ConsentEnvelopeScreen private constructor(
     }
 
     /** A control's label as the session words it. */
-    fun label(control: Control): String = wording.controls[control.id]?.label ?: control.id
+    fun label(control: Control): String = wording.controls[control.id]?.label.orEmpty()
 
     /** The words shown under a control's label: the settings link's `settingsLink.*` lines. */
     fun lines(control: Control): List<String> = wording.controls[control.id]?.lines.orEmpty()
 
-    /** A package string, such as `saveError`. */
-    fun string(key: String): String = wording.strings[key] ?: key
+    /** A named slot's pack wording, such as `dialog.title`; empty when the pack sent none. No package copy stands in. */
+    fun string(slot: String): String = wording.strings[slot].orEmpty()
 
     /** Whether a switch shows on: the staged edit, else its envelope value. */
     fun shownValue(control: Control): Boolean = staged[control.id] ?: (control.value == Value.ON)
@@ -239,6 +255,9 @@ class ConsentEnvelopeScreen private constructor(
                 controls = (o["controls"] as? JsonArray)?.map { control(it as? JsonObject ?: return null) ?: return null } ?: return null,
                 notices = (o["notices"] as? JsonArray)?.map { it.text() ?: return null } ?: return null,
                 hash = o["hash"].text() ?: return null,
+                container = (o["container"] as? JsonObject)?.let {
+                    Container(it["type"].text() ?: return null, it["position"].text() ?: it["edge"].text() ?: it["side"].text())
+                },
             )
         }
 
@@ -363,9 +382,8 @@ class ConsentEnvelopeSession(
     /** Why the session refused the last answered intent, such as `stale-view`; null once one is answered ok. */
     var failureReason by mutableStateOf<String?>(null); private set
 
-    /** The line under a refused or failed intent: `staleChoice` when the session refused it as `stale-view` and the screen carries that line, else `saveError`. */
-    val failureMessage: String get() =
-        screen.wording.strings["staleChoice"]?.takeIf { failureReason == "stale-view" } ?: screen.string("saveError")
+    /** The line under a refused intent: the pack's `note.stale-view` when the session refused it as `stale-view`; the pack words no other failure, so empty. */
+    val failureMessage: String get() = if (failureReason == "stale-view") screen.string("note.stale-view") else ""
     /** The alternative group whose rights are shown. */
     var openGroup by mutableStateOf<String?>(null)
     /** Called after [screen] or [settings] changed, so a presenter can follow [shows]. */

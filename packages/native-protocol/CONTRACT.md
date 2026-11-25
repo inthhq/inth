@@ -2868,16 +2868,24 @@ The screen is `sessionScreen` in `bridge/payloads.json`, declared as
     view              names what this screen shows: the session's capture()
                       with the first layer drawn; a new name when either moves
     viewRevision      the envelope's view revision
-    envelope          the session's Envelope, unchanged
+    envelope          the session's Envelope, unchanged; its `container` is the
+                      site's choice from the project config ({ type: card,
+                      position } | { type: banner, edge } | { type: drawer,
+                      side }) and `edgeStyle` its edge style
     layer             the Envelope the first layer is drawn from: the session's
                       while it owes one, a notice layer whose notice was
                       delivered until the person acts on it or anything is
                       recorded, or null (none owed, or Close put it away)
     wording           { language, controls: { id: { label, description, missing,
-                      lines } }, strings: { title, body, acceptAll, ..., saveError,
-                      staleChoice } }
-                      every word as the JavaScript stock components show it: the
-                      session's wording, else the same package copy; `missing`
+                      lines } }, strings: { slot: text } }
+                      every word as the JavaScript stock components show it,
+                      from the pack's wording alone, never package copy:
+                      `strings` holds every named slot the stock UI renders, by
+                      slot id (`firstLayer.title`, `control.save`,
+                      `dialog.title`, `link.privacy-policy`, `note.stale-view`,
+                      …); a slot the pack lacks is sent empty and JavaScript
+                      reports it; `description` is a purpose's description and
+                      the row's note one under the other; `missing`
                       marks a locked control without the pack's wording; the
                       settings link carrying a notice takes `settingsLink.label`
                       as its label and the notice's other `settingsLink.*` words
@@ -2891,7 +2899,11 @@ The screen is `sessionScreen` in `bridge/payloads.json`, declared as
     privacyPolicyUrl  `/init`'s privacy policy, else the provider's
 
 Native renders the controls by kind, laid out as the JavaScript components lay
-them out. A locked control with `missing` renders nothing pressable. With
+them out. The stock native screens are modal, so they map the envelope's
+container minimally: a centred Card is the centred prompt (it blocks, as a
+centred Card always does) and every other container the sheet over the app;
+accessibility text sizes keep the page, and a notice stays the non-blocking
+notice card. A locked control with `missing` renders nothing pressable. With
 `show: first-layer` it shows `layer` (`notice` as the notice card, `choice`
 as the first layer), or, with none, the persistent links: `links:settings`,
 the notice-at-collection link and rights placed as persistent links. Settings
@@ -2924,10 +2936,10 @@ its switches are not staged.
 `press`, `save`, `dismiss` and `confirm-lift` are answered with
 `answerSessionIntent(id, json)`, a `sessionIntentResult`:
 `{ ok, reason?, confirmationRequired? }`. Native takes one answered intent at a
-time and disables the screen's controls until it is answered; a refusal shows
-the package's save error, or `staleChoice` for `reason: stale-view` (a choice
-changed since the screen was drawn), the line the JavaScript components show
-then; a screen without `staleChoice` shows the save error. A decision or a save that succeeds in settings
+time and disables the screen's controls until it is answered; a refusal for
+`reason: stale-view` (a choice changed since the screen was drawn) shows the
+pack's `note.stale-view`, the line the JavaScript components show then. The
+pack words no other refusal, so it shows no line. A decision or a save that succeeds in settings
 closes them. A decision on the first layer puts it away; acknowledging a kept
 notice layer the envelope no longer offers answers `ok` and puts it away too.
 

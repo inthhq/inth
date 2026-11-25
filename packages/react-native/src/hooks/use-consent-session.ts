@@ -31,8 +31,9 @@ import {
 } from '../session/session-draft';
 import type { SessionDraft } from '../session/session-draft';
 import { sessionStore } from '../session/session-store';
-import { controlLabel, sessionText } from '../session/session-text';
+import { sessionText } from '../session/session-text';
 import type { SessionText } from '../session/session-text';
+import { controlLabelSlot } from '../session/surface-slots';
 import type {
 	ConsentSession,
 	HasTarget,
@@ -285,7 +286,7 @@ export const useControl = function useControl(
 		}
 		return {
 			control,
-			label: controlLabel(text, control, `control.${control.id}`),
+			label: text?.control(control)?.text ?? controlLabelSlot(control),
 			press: (options) =>
 				session.press(control.id, {
 					source: 'custom-ui',

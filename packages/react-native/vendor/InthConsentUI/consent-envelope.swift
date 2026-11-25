@@ -56,11 +56,30 @@ public struct ConsentEnvelopeScreen: Decodable, Equatable, Sendable {
         public let notice: Notice?
     }
 
+    /// The site's container from the project config: a `card` with its `position`, a `banner` with
+    /// its `edge`, or a `drawer` with its `side`.
+    public struct Container: Decodable, Equatable, Sendable {
+        public let type: String
+        public let position: String?
+        public let edge: String?
+        public let side: String?
+    }
+
     public struct Envelope: Decodable, Equatable, Sendable {
         public let firstLayer: String
         public let controls: [Control]
         public let notices: [String]
         public let hash: String
+        /// `nil` from a host that predates it.
+        public let container: Container?
+    }
+
+    /// How the modal stock screens draw the envelope's container: a centred Card as a centred
+    /// prompt, which blocks as a centred Card always does, and every other container as a sheet.
+    public enum Presentation: String, Sendable { case prompt, sheet }
+
+    public var presentation: Presentation {
+        envelope.container?.type == "card" && envelope.container?.position == "center" ? .prompt : .sheet
     }
 
     public struct Text: Decodable, Equatable, Sendable {
@@ -74,6 +93,8 @@ public struct ConsentEnvelopeScreen: Decodable, Equatable, Sendable {
 
     public struct Wording: Decodable, Equatable, Sendable {
         public let language: String
+        /// `strings`: every named slot the stock screens render, by slot id (`firstLayer.title`,
+        /// `control.save`, `dialog.title`, …).
         public let controls: [String: Text]
         public let strings: [String: String]
     }
@@ -256,13 +277,14 @@ public extension ConsentEnvelopeScreen {
     }
 
     /// A control's label as the session words it.
-    func label(_ control: Control) -> String { wording.controls[control.id]?.label ?? control.id }
+    func label(_ control: Control) -> String { wording.controls[control.id]?.label ?? "" }
 
     /// The words shown under a control's label: the settings link's `settingsLink.*` lines.
     func lines(_ control: Control) -> [String] { wording.controls[control.id]?.lines ?? [] }
 
-    /// A package string, such as `saveError`.
-    func string(_ key: String) -> String { wording.strings[key] ?? key }
+    /// A named slot's pack wording, such as `dialog.title`; empty when the pack sent none. No
+    /// package copy stands in.
+    func string(_ slot: String) -> String { wording.strings[slot] ?? "" }
 
     /// Whether a switch shows on: the staged edit, else its envelope value.
     func shownValue(_ control: Control) -> Bool { staged[control.id] ?? (control.value == .on) }
@@ -348,11 +370,10 @@ public final class ConsentEnvelopeSession: ObservableObject {
         done(ok)
     }
 
-    /// The line under a refused or failed intent: `staleChoice` when the session refused it as
-    /// `stale-view` and the screen carries that line, else `saveError`.
+    /// The line under a refused intent: the pack's `note.stale-view` when the session refused it as
+    /// `stale-view`. The pack words no other failure, so it is empty then.
     public var failureMessage: String {
-        if failureReason == "stale-view", let stale = screen.wording.strings["staleChoice"] { return stale }
-        return screen.string("saveError")
+        failureReason == "stale-view" ? screen.string("note.stale-view") : ""
     }
 
     private func intent(_ intent: ConsentEnvelopeIntent, then: ((Bool) -> Void)? = nil) {

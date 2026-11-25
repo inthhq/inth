@@ -164,7 +164,16 @@ fun InthConsent(presenter: ConsentPresenter, privacyPolicyUrl: String, noticeMod
 @Composable
 private fun ConsentDialog(presenter: ConsentPresenter, privacyPolicyUrl: String) {
     val theme = LocalConsentTheme.current
-    val chrome = theme.firstLayerChrome(largeText = actionsInPage(),
+    val largeText = actionsInPage()
+    // Under contract 2 the site's container picks the card, not the theme: these screens are modal, so a
+    // centred Card is the centred prompt and every other container the sheet. Large text keeps the page.
+    val chrome = presenter.envelope?.screen?.presentation?.let { presentation ->
+        when {
+            largeText -> theme.firstLayerChrome(largeText = true)
+            presentation == ConsentEnvelopeScreen.Presentation.PROMPT -> FirstLayerChrome.Prompt
+            else -> FirstLayerChrome.Sheet
+        }
+    } ?: theme.firstLayerChrome(largeText = largeText,
         iabInWideWindow = presenter.iab && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600)
     var page by rememberSaveable(presenter.presentationID) { mutableStateOf("root") }
     var purposeFilter by rememberSaveable(presenter.presentationID) { mutableStateOf<Int?>(null) }
@@ -196,7 +205,8 @@ private fun ConsentDialog(presenter: ConsentPresenter, privacyPolicyUrl: String)
         // Settings draw their own canvas, so a card's window stays clear around the card.
         Box(Modifier.fillMaxSize().then(if (chrome.card) Modifier else Modifier.background(theme.colors.canvas.color())).semantics {
             testTagsAsResourceId = true
-            paneTitle = if (presenter.preferences) presenter.iabCopy.preferenceCenterTitle else theme.copy.headline ?: presenter.copy.headline
+            paneTitle = presenter.envelope?.screen?.let { if (presenter.preferences) it.string("dialog.title") else it.string("firstLayer.title") }
+                ?: if (presenter.preferences) presenter.iabCopy.preferenceCenterTitle else theme.copy.headline ?: presenter.copy.headline
         }) {
             AnimatedContent(targetState = presenter.preferences, label = "consent-layer", transitionSpec = {
                 if (chrome.card) fadeIn() togetherWith fadeOut()
@@ -229,7 +239,7 @@ private fun SettingsScaffold(p: ConsentPresenter, policyUrl: String, page: Strin
     openCustomVendors: (Int?) -> Unit, openCustomVendor: (String) -> Unit) {
     val theme = LocalConsentTheme.current
     val title = when {
-        p.envelope != null -> p.envelope?.screen?.string("dialogTitle").orEmpty()
+        p.envelope != null -> p.envelope?.screen?.string("dialog.title").orEmpty()
         page == "vendors" -> p.iabCopy.appIabPartners
         page == "providers" -> p.iabCopy.preferenceCenterVendorListAdTechProvidersHeading
         page == "custom-vendors" -> p.iabCopy.preferenceCenterVendorListCustomVendorsHeading
@@ -252,7 +262,9 @@ private fun SettingsScaffold(p: ConsentPresenter, policyUrl: String, page: Strin
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = theme.colors.canvas.color(), titleContentColor = theme.colors.text.color(), navigationIconContentColor = theme.colors.text.color()),
                 navigationIcon = {
                     IconButton(onClick = back, enabled = !p.pending, modifier = Modifier.testTag(backTag)) {
-                        Icon(if (close) ConsentIcons.Close else ConsentIcons.ArrowBack, contentDescription = if (close) p.iabCopy.appClose else p.iabCopy.appBack)
+                        // Under contract 2 the pack words closing settings (`dialog.close`).
+                        Icon(if (close) ConsentIcons.Close else ConsentIcons.ArrowBack,
+                            contentDescription = p.envelope?.screen?.takeIf { page == "root" }?.string("dialog.close") ?: if (close) p.iabCopy.appClose else p.iabCopy.appBack)
                     }
                 },
                 actions = { if (page == "root" && saveInBar(p)) SaveInBar(p) })
@@ -298,6 +310,9 @@ private fun SettingsScaffold(p: ConsentPresenter, policyUrl: String, page: Strin
 @Composable private fun footnoteStyle(): TextStyle = MaterialTheme.typography.bodyMedium.let { it.copy(fontSize = it.fontSize * (13f / 14f), lineHeight = it.lineHeight * (13f / 14f)) }
 @Composable private fun PolicyLink(url: String, copy: IabCopy, style: TextStyle = MaterialTheme.typography.bodyMedium) =
     ExternalLink(copy.preferenceCenterVendorListPrivacyPolicy, url, "inth.privacy-policy", style)
+/** The privacy policy link on a contract-2 screen, labelled with the pack's `link.privacy-policy`. */
+@Composable private fun EnvelopePolicyLink(screen: ConsentEnvelopeScreen, url: String, style: TextStyle = MaterialTheme.typography.bodyMedium) =
+    ExternalLink(screen.string("link.privacy-policy"), url, "inth.privacy-policy", style)
 @Composable private fun ExternalLink(text: String, url: String, id: String, style: TextStyle = MaterialTheme.typography.bodyMedium) {
     val context = LocalContext.current
     TextButton(onClick = { val uri = Uri.parse(url); if (uri.scheme in listOf("https", "http")) context.startActivity(Intent(Intent.ACTION_VIEW, uri)) },
@@ -1701,7 +1716,7 @@ private fun openPolicy(context: android.content.Context, url: String?) {
             }
         }
         screen.lines(control).forEach { Body(it, style = footnoteStyle()) }
-        if (showsStatus && control.exercised.isNotEmpty()) Body(screen.string("rightExercised"), style = footnoteStyle())
+        if (showsStatus && control.exercised.isNotEmpty()) Body(screen.string("status.exercised"), style = footnoteStyle())
     }
 }
 
@@ -1718,15 +1733,15 @@ private fun openPolicy(context: android.content.Context, url: String?) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         EnvelopeLinkButton(screen.rights[right]?.title ?: right, "inth.prefs.right.$right", screen.rights[right]?.icon ?: control.icon,
             !session.busy && !exercised && !control.disabled) { session.exercise(control, right, ConsentEnvelopeSource.DIALOG) }
-        if (exercised) Body(screen.string("rightExercised"), style = footnoteStyle())
+        if (exercised) Body(screen.string("status.exercised"), style = footnoteStyle())
         if (exercised && !held && confirming == null) {
-            EnvelopeLinkButton(screen.string("liftRight"), "inth.prefs.right.$right.lift", null, !session.busy) { session.lift(control, right) }
+            EnvelopeLinkButton(screen.string("control.lift"), "inth.prefs.right.$right.lift", null, !session.busy) { session.lift(control, right) }
         }
         if (exercised && !held && confirming != null) {
-            Body(screen.string("confirmRightLiftDescription"), style = footnoteStyle())
+            Body(screen.string("confirm.lift"), style = footnoteStyle())
             EqualDecisions {
-                ConsentButton(screen.string("dismiss"), "inth.prefs.right.$right.lift.dismiss", !session.busy, ButtonVariant.QUIET, settings = true) { session.cancelLift(confirming) }
-                ConsentButton(screen.string("confirmRightLift"), "inth.prefs.right.$right.lift.confirm", !session.busy, ButtonVariant.ACCENT, settings = true) { session.confirmLift(confirming) }
+                ConsentButton(screen.string("control.cancel"), "inth.prefs.right.$right.lift.dismiss", !session.busy, ButtonVariant.QUIET, settings = true) { session.cancelLift(confirming) }
+                ConsentButton(screen.string("confirm.lift.yes"), "inth.prefs.right.$right.lift.confirm", !session.busy, ButtonVariant.ACCENT, settings = true) { session.confirmLift(confirming) }
             }
         }
     }
@@ -1753,7 +1768,7 @@ private fun openPolicy(context: android.content.Context, url: String?) {
 }
 
 @Composable private fun EnvelopeFailure(session: ConsentEnvelopeSession) {
-    if (session.failed) Text(session.failureMessage, style = MaterialTheme.typography.bodyMedium, color = ConsentThemeColor(0xB42318, 0xFF9C8F).color(),
+    if (session.failed && session.failureMessage.isNotEmpty()) Text(session.failureMessage, style = MaterialTheme.typography.bodyMedium, color = ConsentThemeColor(0xB42318, 0xFF9C8F).color(),
         modifier = Modifier.testTag("inth.envelope.error").semantics { liveRegion = LiveRegionMode.Polite })
 }
 
@@ -1768,8 +1783,8 @@ private fun openPolicy(context: android.content.Context, url: String?) {
     val layer = screen.firstLayer
     Column(Modifier.padding(theme.spacing.md + theme.spacing.xs), verticalArrangement = Arrangement.spacedBy(theme.spacing.sm + theme.spacing.xs)) {
         if (layer != null) {
-            Heading(screen.string("title"), "inth.notice.title", MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
-            Body(screen.string("body"), deliveredWhenVisible(session, ConsentEnvelopeSurface.FIRST_LAYER))
+            Heading(screen.string("firstLayer.title"), "inth.notice.title", MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+            Body(screen.string("firstLayer.body"), deliveredWhenVisible(session, ConsentEnvelopeSurface.FIRST_LAYER))
             layer.objections.forEach { EnvelopeRow(session, it, ConsentEnvelopeSurface.FIRST_LAYER) }
             EqualDecisions {
                 layer.actions.forEach { action ->
@@ -1782,7 +1797,7 @@ private fun openPolicy(context: android.content.Context, url: String?) {
                 layer.links.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.BANNER, ConsentEnvelopeSurface.FIRST_LAYER, showsStatus = true) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PolicyLink(screen.privacyPolicyUrl ?: privacyPolicyUrl, p.iabCopy, footnoteStyle())
+                EnvelopePolicyLink(screen, screen.privacyPolicyUrl ?: privacyPolicyUrl, footnoteStyle())
                 Spacer(Modifier.weight(1f))
                 if (theme.showsBranding) ProviderBranding(p.copy.securedBy, "inth.notice.branding", Modifier)
             }
@@ -1809,13 +1824,13 @@ private fun openPolicy(context: android.content.Context, url: String?) {
         horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
         if (!theme.brand.hidden && chrome != FirstLayerChrome.Prompt) IdentityHeader(p.copy.brandPlaceholder, chrome)
         val title = MaterialTheme.typography.titleLarge
-        Heading(screen.string("title"), "inth.first-layer.title", when (chrome) {
+        Heading(screen.string("firstLayer.title"), "inth.first-layer.title", when (chrome) {
             FirstLayerChrome.Sheet -> title.copy(fontWeight = FontWeight.Bold)
             FirstLayerChrome.Prompt -> title.copy(fontSize = title.fontSize * (20f / 22f), lineHeight = title.lineHeight * (20f / 22f), fontWeight = FontWeight.SemiBold)
             FirstLayerChrome.System -> headlineStyle(theme).copy(fontWeight = FontWeight.Bold)
             FirstLayerChrome.Standard -> headlineStyle(theme)
         }, color = theme.slot(ConsentTheme.Slot.ConsentBannerTitle).color ?: theme.colors.text, textAlign = if (centered) TextAlign.Center else null)
-        Text(screen.string("body"), style = if (card) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+        Text(screen.string("firstLayer.body"), style = if (card) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
             color = (theme.slot(ConsentTheme.Slot.ConsentBannerDescription).color ?: if (centered) theme.colors.textMuted else theme.colors.text).color(),
             textAlign = if (centered) TextAlign.Center else null,
             modifier = deliveredWhenVisible(session, ConsentEnvelopeSurface.FIRST_LAYER).testTag("inth.first-layer.body"))
@@ -1825,7 +1840,7 @@ private fun openPolicy(context: android.content.Context, url: String?) {
                 layer.links.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.BANNER, ConsentEnvelopeSurface.FIRST_LAYER, showsStatus = true) }
             }
         }
-        PolicyLink(screen.privacyPolicyUrl ?: policyUrl, p.iabCopy, if (chrome == FirstLayerChrome.Standard) MaterialTheme.typography.bodyMedium else footnoteStyle())
+        EnvelopePolicyLink(screen, screen.privacyPolicyUrl ?: policyUrl, if (chrome == FirstLayerChrome.Standard) MaterialTheme.typography.bodyMedium else footnoteStyle())
     }
 }
 
@@ -1857,7 +1872,7 @@ private fun openPolicy(context: android.content.Context, url: String?) {
             ConsentButton(screen.label(control), "inth.prefs.${control.kind}", !session.busy, ButtonVariant.QUIET, settings = true) { session.press(control, ConsentEnvelopeSource.DIALOG) }
         }
     }
-    ConsentButton(screen.string("save"), "inth.prefs.save", !session.busy, ButtonVariant.ACCENT, settings = true) { session.save() }
+    ConsentButton(screen.string("control.save"), "inth.prefs.save", !session.busy, ButtonVariant.ACCENT, settings = true) { session.save() }
     if (theme.showsBranding) ProviderBranding(p.copy.securedBy, "inth.prefs.branding")
 }
 
@@ -1872,12 +1887,12 @@ private fun openPolicy(context: android.content.Context, url: String?) {
     val links = screen.settingsLinks
     LazyColumn(Modifier.fillMaxSize().then(deliveredWhenVisible(session, ConsentEnvelopeSurface.SETTINGS)).testTag("inth.prefs"),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
-        item { Body(screen.string("dialogDescription"), Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+        item { Body(screen.string("dialog.intro"), Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
         group(rows.size, key = { rows[it].control.id }) { index -> EnvelopeRow(session, rows[index], ConsentEnvelopeSurface.SETTINGS) }
         if (links.isNotEmpty()) item { Spacer(Modifier.height(16.dp)) }
         group(links.size, key = { "link:" + links[it].id }) { index ->
             Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { EnvelopeSettingsLink(session, links[index]) }
         }
-        item { PolicyLink(screen.privacyPolicyUrl ?: policyUrl, p.iabCopy) }
+        item { EnvelopePolicyLink(screen, screen.privacyPolicyUrl ?: policyUrl) }
     }
 }

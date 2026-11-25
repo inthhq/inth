@@ -30,6 +30,7 @@ import type {
 	ConsentSnapshot,
 	Envelope,
 	EnvelopeControl,
+	PolicyContainer,
 	PressResult,
 } from '../protocol';
 import { useConsentClient } from '../provider/consent-client-context';
@@ -38,6 +39,7 @@ import {
 	lockedTextMissing,
 	lockedWording,
 	slotsUnder,
+	uiText,
 } from '../session/session-text';
 import type { SessionText } from '../session/session-text';
 import type {
@@ -227,12 +229,13 @@ const ConsentBannerActions = ({
 
 /**
  * Whether the banner shows, in which form, and its words: from the
- * session's first layer and wording under contract 2 (`firstLayer` set),
- * from the native requirement otherwise.
+ * session's first layer and the pack's wording alone under contract 2
+ * (`firstLayer` set), from the native requirement and the package's copy
+ * otherwise.
  *
  * @param firstLayer - The session's first layer, or `null` under contract 1.
  * @param status - The native lifecycle.
- * @param copy - The package's copy.
+ * @param copy - The package's copy, read under contract 1 only.
  * @param text - The session's wording.
  * @returns What the banner renders.
  */
@@ -246,24 +249,59 @@ const bannerState = function bannerState(
 		firstLayer === null
 			? status.promptRequirement.kind === 'notice'
 			: firstLayer === 'notice';
+	if (firstLayer !== null) {
+		return {
+			description: uiText(text, 'firstLayer.body'),
+			notice,
+			owed: firstLayer !== 'none',
+			title: uiText(text, 'firstLayer.title'),
+		};
+	}
 	return {
-		description:
-			text?.slot('firstLayer.body')?.text ??
-			(notice ? copy.noticeDescription : copy.bannerDescription),
+		description: notice ? copy.noticeDescription : copy.bannerDescription,
 		notice,
 		owed:
-			firstLayer === null
-				? isStatusPromptOwed(status) &&
-					(status.activeUI === null || status.activeUI === 'banner')
-				: firstLayer !== 'none',
-		title:
-			text?.slot('firstLayer.title')?.text ??
-			(notice ? copy.noticeTitle : copy.bannerTitle),
+			isStatusPromptOwed(status) &&
+			(status.activeUI === null || status.activeUI === 'banner'),
+		title: notice ? copy.noticeTitle : copy.bannerTitle,
 	};
 };
 
+/**
+ * How the stock banner draws the site's container under contract 2. React
+ * Native has no corner card or side drawer of its own, so it keeps this
+ * minimal: a centred Card is the centred dialog (which blocks, as a centred
+ * Card always does), and every other container is the banner layer over
+ * the app.
+ *
+ * @param container - The envelope's container.
+ * @returns The surface presentation.
+ */
+const presentationOf = (container: PolicyContainer): 'banner' | 'dialog' =>
+	container.type === 'card' && container.position === 'center'
+		? 'dialog'
+		: 'banner';
+
+/**
+ * The banner's surface and the accessible name of its dismiss control: the
+ * envelope's container and the pack's `control.close` under contract 2,
+ * the banner layer and the package's copy otherwise.
+ */
+const bannerChrome = function bannerChrome(
+	session: ConsentSession | null,
+	envelope: Envelope | null,
+	text: SessionText | null,
+	copy: ConsentCopy
+) {
+	return session === null || envelope === null
+		? { dismissLabel: copy.dismiss, presentation: 'banner' as const }
+		: {
+				dismissLabel: uiText(text, 'control.close'),
+				presentation: presentationOf(envelope.container),
+			};
+};
+
 interface ConsentBannerSessionActionsProps {
-	readonly copy: ConsentCopy;
 	readonly customize: () => void;
 	/** Told once Close was recorded, so the banner steps aside. */
 	readonly closed: () => void;
@@ -405,15 +443,8 @@ const firstLayerDelivery = function firstLayerDelivery(
 	};
 };
 
-/** A link's fallback label, for a link the wording has no text for. */
-const linkFallback = (control: EnvelopeControl, copy: ConsentCopy): string =>
-	control.kind === 'notice-at-collection-link'
-		? copy.noticeAtCollection
-		: copy.customize;
-
 interface SessionLinkProps {
 	readonly control: EnvelopeControl;
-	readonly copy: ConsentCopy;
 	readonly customize: () => void;
 	readonly disabled?: boolean;
 	readonly envelope: Envelope;
@@ -434,7 +465,6 @@ interface SessionLinkProps {
  */
 const SessionLink = ({
 	control,
-	copy,
 	customize,
 	disabled = false,
 	envelope,
@@ -449,11 +479,7 @@ const SessionLink = ({
 		return null;
 	}
 	if (control.kind === 'signal-status') {
-		return (
-			<Text style={parts.description}>
-				{controlLabel(text, control, copy.signalStatus)}
-			</Text>
-		);
+		return <Text style={parts.description}>{controlLabel(text, control)}</Text>;
 	}
 	const disclosure =
 		control.kind === 'settings-link' && control.notice !== undefined
@@ -461,7 +487,7 @@ const SessionLink = ({
 			: [];
 	const label =
 		disclosure.find(([id]) => id === 'settingsLink.label')?.[1].text ??
-		controlLabel(text, control, linkFallback(control, copy));
+		controlLabel(text, control);
 	const credits =
 		worded &&
 		carriesNotice(control) &&
@@ -500,7 +526,9 @@ const SessionLink = ({
 					</Text>
 				))}
 			{exercised ? (
-				<Text style={parts.description}>{copy.rightExercised}</Text>
+				<Text style={parts.description}>
+					{uiText(text, 'status.exercised')}
+				</Text>
 			) : null}
 		</VisibleView>
 	);
@@ -522,7 +550,6 @@ const SessionLink = ({
  */
 const ConsentBannerSessionActions = ({
 	closed,
-	copy,
 	customize,
 	envelope,
 	session,
@@ -532,7 +559,7 @@ const ConsentBannerSessionActions = ({
 	const [busy, setBusy] = useState(false);
 	const [failure, setFailure] = useState<string | null>(null);
 	const pending = useRef(false);
-	useAnnounceOnOpen(failure !== null, failure ?? copy.saveError);
+	useAnnounceOnOpen(failure !== null, failure ?? '');
 	// What the banner shows, taken with what it was built under: each choice made in it carries this view.
 	const view = useMemo<SessionCapture | undefined>(() => {
 		const seen = session.capture();
@@ -564,15 +591,12 @@ const ConsentBannerSessionActions = ({
 			ok =
 				result.ok ||
 				(result.reason === 'not-in-envelope' && session.firstLayer === 'none');
-			if (!ok) {
-				setFailure(
-					!result.ok && result.reason === 'stale-view'
-						? copy.staleChoice
-						: copy.saveError
-				);
+			// The pack words a stale view; no other failure has words of its own.
+			if (!ok && !result.ok && result.reason === 'stale-view') {
+				setFailure(uiText(text, 'note.stale-view'));
 			}
 		} catch {
-			setFailure(copy.saveError);
+			// Nothing was recorded; the person can press again.
 		}
 		pending.current = false;
 		setBusy(false);
@@ -607,7 +631,6 @@ const ConsentBannerSessionActions = ({
 
 	const button = (
 		control: EnvelopeControl | undefined,
-		fallback: string,
 		testID: string,
 		onPress?: () => void
 	): ReactNode =>
@@ -615,7 +638,7 @@ const ConsentBannerSessionActions = ({
 			<ConsentButton
 				disabled={busy}
 				kind="secondary"
-				label={controlLabel(text, control, fallback)}
+				label={controlLabel(text, control)}
 				onPress={
 					onPress ??
 					(() => {
@@ -672,14 +695,10 @@ const ConsentBannerSessionActions = ({
 							}}
 							parts={parts}
 							row={{
-								description: '',
+								description: text?.note(control) ?? '',
 								disabled: control.disabled === true || busy,
 								key: control.id,
-								label: controlLabel(
-									text,
-									control,
-									control.operation ?? control.id
-								),
+								label: controlLabel(text, control),
 								value: control.value === true,
 							}}
 							theme={theme}
@@ -689,36 +708,19 @@ const ConsentBannerSessionActions = ({
 			)}
 			{envelope.firstLayer === 'notice' ? (
 				<View style={parts.row}>
-					{button(
-						ofKind('acknowledge'),
-						copy.acknowledge,
-						'inth.first-layer.acknowledge'
-					)}
-					{button(
-						settings,
-						copy.customize,
-						'inth.first-layer.customize',
-						customize
-					)}
+					{button(ofKind('acknowledge'), 'inth.first-layer.acknowledge')}
+					{button(settings, 'inth.first-layer.customize', customize)}
 				</View>
 			) : (
 				<>
 					<View style={parts.row}>
-						{button(
-							ofKind('reject-all'),
-							copy.rejectAll,
-							'inth.first-layer.reject-all'
-						)}
-						{button(
-							ofKind('accept-all'),
-							copy.acceptAll,
-							'inth.first-layer.accept-all'
-						)}
+						{button(ofKind('reject-all'), 'inth.first-layer.reject-all')}
+						{button(ofKind('accept-all'), 'inth.first-layer.accept-all')}
 					</View>
 					{settings === undefined ? null : (
 						<ConsentButton
 							disabled={busy}
-							label={controlLabel(text, settings, copy.customize)}
+							label={controlLabel(text, settings)}
 							onPress={customize}
 							parts={parts}
 							testID="inth.first-layer.customize"
@@ -730,7 +732,7 @@ const ConsentBannerSessionActions = ({
 				<ConsentButton
 					disabled={busy}
 					kind="link"
-					label={controlLabel(text, close, copy.dismiss)}
+					label={controlLabel(text, close)}
 					onPress={() => {
 						void dismiss();
 					}}
@@ -742,7 +744,6 @@ const ConsentBannerSessionActions = ({
 				{links.map((control) => (
 					<SessionLink
 						control={control}
-						copy={copy}
 						customize={customize}
 						disabled={busy}
 						envelope={envelope}
@@ -761,7 +762,6 @@ const ConsentBannerSessionActions = ({
 };
 
 interface ConsentPersistentLinksProps {
-	readonly copy: ConsentCopy;
 	readonly customize: () => void;
 	readonly envelope: Envelope;
 	readonly layer: ConsentStyles['bannerLayer'];
@@ -780,7 +780,6 @@ interface ConsentPersistentLinksProps {
  * @returns The links, when the envelope has any.
  */
 const ConsentPersistentLinks = ({
-	copy,
 	customize,
 	envelope,
 	layer,
@@ -805,13 +804,13 @@ const ConsentPersistentLinks = ({
 			style={layer}
 		>
 			<View
+				accessibilityLabel={uiText(text, 'links.label')}
 				style={parts.row}
 				testID="inth.persistent-links"
 			>
 				{links.map((control) => (
 					<SessionLink
 						control={control}
-						copy={copy}
 						customize={customize}
 						envelope={envelope}
 						key={control.id}
@@ -861,9 +860,20 @@ export const ConsentBanner = ({
 	useEffect(() => claimPrompt(client), [client]);
 	const promptKey = useConsentSelector(selectBannerPromptKey);
 	const copy = useConsentSelector(selectConsentCopy, isConsentCopyEqual);
+	const session = useActiveConsentSession();
+	const live = useEnvelope();
+	const text = useSessionText();
+	const [envelope, release] = useHeldLayer(session, live);
+	// Under contract 2 the envelope's container picks the surface; host props never do.
+	const { dismissLabel, presentation } = bannerChrome(
+		session,
+		envelope,
+		text,
+		copy
+	);
 	// The banner's own type roles: its heading is larger than the copy under it,
 	// which is the opposite of the sheet this component can open.
-	const surface = useConsentStyles({ presentation: 'banner', styles, theme });
+	const surface = useConsentStyles({ presentation, styles, theme });
 	const [customizing, setCustomizing] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const pending = useRef(false);
@@ -888,10 +898,6 @@ export const ConsentBanner = ({
 		return written;
 	};
 
-	const session = useActiveConsentSession();
-	const live = useEnvelope();
-	const text = useSessionText();
-	const [envelope, release] = useHeldLayer(session, live);
 	const state = bannerState(
 		session === null ? null : (envelope?.firstLayer ?? 'none'),
 		status,
@@ -918,7 +924,7 @@ export const ConsentBanner = ({
 		<ConsentBrandingTag
 			label={copy.securedBy}
 			parts={parts}
-			presentation="banner"
+			presentation={presentation}
 			radius={surface.theme.radius.lg}
 		/>
 	);
@@ -927,10 +933,10 @@ export const ConsentBanner = ({
 		<>
 			<ConsentSurface
 				branding={branding}
-				dismissLabel={copy.dismiss}
+				dismissLabel={dismissLabel}
 				label={title}
 				open={owed && !customizing}
-				presentation="banner"
+				presentation={presentation}
 				styles={surface}
 			>
 				<ConsentSurfaceHeader>
@@ -959,7 +965,6 @@ export const ConsentBanner = ({
 								closeLayer();
 								release();
 							}}
-							copy={copy}
 							customize={customize}
 							envelope={envelope}
 							key={envelope.controls[0]?.viewRevision}
@@ -971,7 +976,6 @@ export const ConsentBanner = ({
 			</ConsentSurface>
 			{session === null || live === null || owed || customizing ? null : (
 				<ConsentPersistentLinks
-					copy={copy}
 					customize={customize}
 					envelope={live}
 					layer={surface.bannerLayer}

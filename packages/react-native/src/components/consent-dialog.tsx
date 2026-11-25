@@ -27,6 +27,7 @@ import {
 	controlLabel,
 	lockedTextMissing,
 	lockedWording,
+	uiText,
 } from '../session/session-text';
 import type { ConsentSession } from '../session/types';
 import { ConsentBrandingTag } from './internal/consent-branding-tag';
@@ -299,11 +300,13 @@ const ConsentDialogContent = ({
 /** The two whole-sheet decisions, in the order the footer row shows them. */
 const DECISIONS = ['reject-all', 'accept-all'] as const;
 
-/** What the contract-2 sheet contents need. */
-interface ConsentSessionContentProps extends ConsentDialogContentProps {
+/** What the contract-2 sheet contents need. Every word is the pack's. */
+interface ConsentSessionContentProps {
+	/** Entry point to the app's own preference centre. */
+	readonly onOpenPreferences?: () => void;
+	/** Request closing after dismissal or a successful local save. */
+	readonly onRequestClose: () => void;
 	readonly session: ConsentSession;
-	/** Shown above the rows: the dialog's title, or the centre's. */
-	readonly title: string;
 }
 
 /**
@@ -316,18 +319,17 @@ interface ConsentSessionContentProps extends ConsentDialogContentProps {
  * switches, a person's own consent step and right links record when
  * pressed, as the envelope says they apply. The sheet counts as delivered
  * once it is half on screen, and not while a locked control lacks the
- * pack's wording.
+ * pack's wording. Every word on it, the title and introduction included,
+ * is the pack's (`dialog.*`, `control.*`, `status.*`, `confirm.*`).
  *
  * @param props - Content props.
  * @returns The contents of the sheet.
  * @internal
  */
 export const ConsentSessionContent = ({
-	copy,
 	onOpenPreferences,
 	onRequestClose,
 	session,
-	title,
 }: ConsentSessionContentProps): ReactNode => {
 	const envelope = useEnvelope();
 	const text = useSessionText();
@@ -341,17 +343,10 @@ export const ConsentSessionContent = ({
 	useEffect(() => {
 		void session.loadWordingFormatter?.();
 	}, [session]);
-	useAnnounceOnOpen(failure !== null, failure ?? copy.saveError);
+	useAnnounceOnOpen(failure !== null, failure ?? '');
 	const pendingLifts = usePendingLifts(session);
 	const rows =
-		envelope === null
-			? null
-			: buildSessionRows(envelope, {
-					copy,
-					staged,
-					text,
-					view: session.view,
-				});
+		envelope === null ? null : buildSessionRows(envelope, { staged, text });
 	const shown =
 		envelope === null
 			? []
@@ -387,13 +382,12 @@ export const ConsentSessionContent = ({
 		let result: PressResult | null = null;
 		try {
 			result = await act();
-			if (!result.ok) {
-				setFailure(
-					result.reason === 'stale-view' ? copy.staleChoice : copy.saveError
-				);
+			// The pack words a stale view; no other failure has words of its own.
+			if (!result.ok && result.reason === 'stale-view') {
+				setFailure(uiText(text, 'note.stale-view'));
 			}
 		} catch {
-			setFailure(copy.saveError);
+			// Nothing was recorded; the person can press again.
 		}
 		pending.current = false;
 		setBusy(false);
@@ -526,13 +520,15 @@ export const ConsentSessionContent = ({
 					parts={parts}
 				/>
 				{exercised ? (
-					<Text style={parts.description}>{copy.rightExercised}</Text>
+					<Text style={parts.description}>
+						{uiText(text, 'status.exercised')}
+					</Text>
 				) : null}
 				{exercised && !held && confirming === undefined ? (
 					<ConsentButton
 						disabled={busy}
 						kind="link"
-						label={copy.liftRight}
+						label={uiText(text, 'control.lift')}
 						onPress={() => {
 							void lift(control, right);
 						}}
@@ -542,13 +538,13 @@ export const ConsentSessionContent = ({
 				{exercised && !held && confirming !== undefined ? (
 					<View>
 						<Text style={parts.description}>
-							{copy.confirmRightLiftDescription}
+							{uiText(text, 'confirm.lift')}
 						</Text>
 						<View style={parts.row}>
 							<ConsentButton
 								disabled={busy}
 								kind="secondary"
-								label={copy.dismiss}
+								label={uiText(text, 'control.cancel')}
 								onPress={() => {
 									session.cancel(confirming.requestId);
 								}}
@@ -557,7 +553,7 @@ export const ConsentSessionContent = ({
 							/>
 							<ConsentButton
 								disabled={busy}
-								label={copy.confirmRightLift}
+								label={uiText(text, 'confirm.lift.yes')}
 								onPress={() => {
 									void confirmLift(confirming.requestId);
 								}}
@@ -581,7 +577,7 @@ export const ConsentSessionContent = ({
 					key={control.id}
 					style={parts.description}
 				>
-					{controlLabel(text, control, copy.signalStatus)}
+					{controlLabel(text, control)}
 				</Text>
 			);
 		}
@@ -602,7 +598,7 @@ export const ConsentSessionContent = ({
 				>
 					<ConsentButton
 						kind="link"
-						label={controlLabel(text, control, copy.noticeAtCollection)}
+						label={controlLabel(text, control)}
 						onPress={() => {
 							void session.press(control.id, { source: 'dialog', view });
 							if (href !== undefined) {
@@ -625,7 +621,7 @@ export const ConsentSessionContent = ({
 				<ConsentButton
 					icon={control.icon}
 					kind="link"
-					label={controlLabel(text, control, titleOf(control, rights[0] ?? ''))}
+					label={controlLabel(text, control)}
 					onPress={() => {
 						setOpenGroup(expanded ? null : control.id);
 					}}
@@ -643,8 +639,10 @@ export const ConsentSessionContent = ({
 	return (
 		<>
 			<ConsentSurfaceHeader>
-				<ConsentSurfaceTitle>{title}</ConsentSurfaceTitle>
-				<Text style={parts.description}>{copy.dialogDescription}</Text>
+				<ConsentSurfaceTitle>
+					{uiText(text, 'dialog.title')}
+				</ConsentSurfaceTitle>
+				<Text style={parts.description}>{uiText(text, 'dialog.intro')}</Text>
 			</ConsentSurfaceHeader>
 			<ConsentSurfaceBody
 				onVisible={deliverBody}
@@ -674,11 +672,7 @@ export const ConsentSessionContent = ({
 							disabled={busy}
 							key={control.id}
 							kind="secondary"
-							label={controlLabel(
-								text,
-								control,
-								control.kind === 'accept-all' ? copy.acceptAll : copy.rejectAll
-							)}
+							label={controlLabel(text, control)}
 							testID={`inth.prefs.${control.id}`}
 							onPress={() => {
 								void run(
@@ -697,7 +691,7 @@ export const ConsentSessionContent = ({
 				</View>
 				<ConsentButton
 					disabled={busy}
-					label={copy.save}
+					label={uiText(text, 'control.save')}
 					testID="inth.prefs.save"
 					onPress={() => {
 						void run(() => draft.save({ source: 'dialog' }), true);
@@ -707,7 +701,7 @@ export const ConsentSessionContent = ({
 				{onOpenPreferences === undefined ? null : (
 					<ConsentButton
 						kind="link"
-						label={copy.preferences}
+						label={uiText(text, 'settingsLink.label')}
 						onPress={onOpenPreferences}
 						parts={parts}
 					/>
@@ -751,6 +745,7 @@ export const ConsentDialog = ({
 	const copy = useConsentSelector(selectConsentCopy, isConsentCopyEqual);
 	const surface = useConsentStyles({ presentation, styles, theme });
 	const session = useActiveConsentSession();
+	const text = useSessionText();
 
 	const branding = hideBranding ? undefined : (
 		<ConsentBrandingTag
@@ -764,9 +759,11 @@ export const ConsentDialog = ({
 	return (
 		<ConsentSurface
 			branding={branding}
-			dismissLabel={copy.dismiss}
+			dismissLabel={
+				session === null ? copy.dismiss : uiText(text, 'dialog.close')
+			}
 			dismissTestID="inth.prefs.cancel"
-			label={copy.dialogTitle}
+			label={session === null ? copy.dialogTitle : uiText(text, 'dialog.title')}
 			onRequestClose={onRequestClose}
 			open={open}
 			presentation={presentation}
@@ -780,11 +777,9 @@ export const ConsentDialog = ({
 				/>
 			) : (
 				<ConsentSessionContent
-					copy={copy}
 					onOpenPreferences={onOpenPreferences}
 					onRequestClose={onRequestClose}
 					session={session}
-					title={copy.dialogTitle}
 				/>
 			)}
 		</ConsentSurface>

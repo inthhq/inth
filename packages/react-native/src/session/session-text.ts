@@ -1,17 +1,26 @@
 /**
  * The words a contract-2 surface shows, from the wording `/init` sent.
  *
- * Slots are `firstLayer.*` for the first layer and `control.<control id>`
- * for a control's label; a right link's title is the pack's, per language,
- * on the control itself. A locked slot is legal text: no prop or fallback
- * may replace it. Every slot is formatted by the session with the variables
- * its acts record as their wording inputs, so what is shown is what is
- * recorded.
+ * Every word comes from the pack's template set: the named slots the stock
+ * surfaces render (`SURFACE_SLOTS`), and one label per envelope control
+ * (`controlLabelSlot`), with a purpose's description and a row's note. A
+ * right link's title is the pack's, per language, on the control itself. A
+ * locked slot is legal text: no prop or fallback may replace it. Nothing
+ * here falls back to package copy: a slot the wording lacks renders empty
+ * and is reported as a development error. Every slot is formatted by the
+ * session with the variables its acts record as their wording inputs, so
+ * what is shown is what is recorded.
  */
 
 import { isProduction } from '../native/create-consent-client';
 import type { EnvelopeControl } from '../protocol/consent-snapshot.model';
 import { reportDiagnostic } from './diagnostics';
+import {
+	controlDescriptionSlot,
+	controlLabelSlot,
+	controlNoteSlot,
+} from './surface-slots';
+import type { SurfaceSlot } from './surface-slots';
 import type { ConsentSession, SessionWording } from './types';
 
 /** One slot's text and whether the pack locked it. */
@@ -30,7 +39,51 @@ export interface SessionText {
 	readonly slot: (id: string) => SessionSlotText | undefined;
 	/** A control's label, or `undefined` when the wording has none. */
 	readonly control: (control: EnvelopeControl) => SessionSlotText | undefined;
+	/** A named slot's text; empty, and reported, when the wording lacks it. */
+	readonly ui: (slot: SurfaceSlot) => string;
+	/**
+	 * A control's label; empty, and reported, when the wording lacks it. A
+	 * locked control's missing label is reported by {@link lockedWording}.
+	 */
+	readonly label: (control: EnvelopeControl) => string;
+	/** A purpose switch's description; empty for any other control. */
+	readonly description: (control: EnvelopeControl) => string;
+	/** The note under a row: a guardian's step or why the switch is locked. */
+	readonly note: (control: EnvelopeControl) => string;
 }
+
+const missingReported = new WeakMap<ConsentSession, Set<string>>();
+
+/**
+ * Report a slot the stock surfaces need and the wording lacks: once per
+ * session and slot, to `console.error` in development and to the session's
+ * `onDiagnostic` as `wording-missing` in production. Nothing stands in for
+ * it: the pack supplies every word the visitor sees.
+ *
+ * @param session - The session.
+ * @param slot - The slot.
+ */
+export const reportMissingSlot = function reportMissingSlot(
+	session: ConsentSession,
+	slot: string
+): void {
+	let seen = missingReported.get(session);
+	if (seen === undefined) {
+		seen = new Set();
+		missingReported.set(session, seen);
+	}
+	if (seen.has(slot)) {
+		return;
+	}
+	seen.add(slot);
+	if (isProduction()) {
+		reportDiagnostic(session, 'wording-missing', [slot]);
+	} else {
+		console.error(
+			`Inth: ${slot}: no pack wording for this slot. Every word a contract-2 surface shows comes from the policy pack; the surface renders it empty.`
+		);
+	}
+};
 
 const texts = new WeakMap<
 	SessionWording,
@@ -63,17 +116,45 @@ const createText = function createText(
 		}
 		return slots.get(id);
 	};
+	const required = (id: string): string => {
+		const found = slot(id);
+		if (found === undefined) {
+			reportMissingSlot(session, id);
+			return '';
+		}
+		return found.text;
+	};
+	const control = (each: EnvelopeControl): SessionSlotText | undefined => {
+		const title =
+			each.titles?.[wording.language] ?? each.titles?.[wording.default];
+		if (title !== undefined) {
+			return { lang: wording.language, locked: true, text: title };
+		}
+		return slot(controlLabelSlot(each));
+	};
 	return {
-		control(control) {
-			const title =
-				control.titles?.[wording.language] ?? control.titles?.[wording.default];
-			if (title !== undefined) {
-				return { lang: wording.language, locked: true, text: title };
+		control,
+		description(each) {
+			const id = controlDescriptionSlot(each);
+			return id === null ? '' : required(id);
+		},
+		label(each) {
+			const found = control(each);
+			if (found !== undefined) {
+				return found.text;
 			}
-			return slot(`control.${control.id}`);
+			if (!each.locked) {
+				reportMissingSlot(session, controlLabelSlot(each));
+			}
+			return '';
 		},
 		language: wording.language,
+		note(each) {
+			const id = controlNoteSlot(each);
+			return id === null ? '' : required(id);
+		},
 		slot,
+		ui: required,
 	};
 };
 
@@ -102,22 +183,30 @@ export const sessionText = function sessionText(
 };
 
 /**
- * A label for a control: the wording's when it has one, else `fallback`.
- * A locked control is never labelled from here without its wording: a
- * surface checks {@link lockedWording} first.
+ * A control's label from the pack's wording; empty (and reported) when the
+ * wording has none. No package copy stands in for it. A locked control is
+ * never labelled from here without its wording: a surface checks
+ * {@link lockedWording} first.
  *
  * @param text - The session's text view.
  * @param control - The control.
- * @param fallback - The package's own copy.
  * @returns The label to render.
  */
-export const controlLabel = function controlLabel(
+export const controlLabel = (
 	text: SessionText | null,
-	control: EnvelopeControl,
-	fallback: string
-): string {
-	return text?.control(control)?.text ?? fallback;
-};
+	control: EnvelopeControl
+): string => text?.label(control) ?? '';
+
+/**
+ * A named slot's text from the pack's wording; empty (and reported) when the
+ * wording has none.
+ *
+ * @param text - The session's text view.
+ * @param slot - The slot.
+ * @returns The text to render.
+ */
+export const uiText = (text: SessionText | null, slot: SurfaceSlot): string =>
+	text?.ui(slot) ?? '';
 
 /**
  * Whether a control is locked and the wording lacks its text. Such a control

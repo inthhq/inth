@@ -14,7 +14,6 @@
  * surface has the pack's wording.
  */
 
-import type { ConsentCopy } from '../components/internal/consent-copy.model';
 import { signalHolds } from '../components/internal/session-rights';
 import {
 	buildSessionRows,
@@ -48,6 +47,7 @@ import {
 	slotsUnder,
 } from './session-text';
 import type { SessionText } from './session-text';
+import { SURFACE_SLOTS } from './surface-slots';
 import type { ConsentSession, PressOptions, SessionCapture } from './types';
 
 /** The native module's contract-2 screen methods. */
@@ -67,8 +67,6 @@ export interface NativeScreensEvents {
 
 /** What {@link connectNativeScreens} reads besides the session. */
 export interface NativeScreensOptions {
-	/** The package copy, for every word the session's wording has none for. */
-	readonly copy: () => ConsentCopy;
 	/** The privacy policy the screens link to when `/init` names none. */
 	readonly privacyPolicyUrl?: string | null;
 	/** Told when native rejects a screen; the next change sends it again. */
@@ -93,69 +91,13 @@ const KEPT_VIEWS = 8;
 const flatten = (rows: readonly ConsentSessionRow[]): ConsentSessionRow[] =>
 	rows.flatMap((row) => [row, ...flatten(row.children)]);
 
-/** A control's label fallback where no row covers it, as the stock components pick it. */
-const fallbackLabel = function fallbackLabel(
-	session: ConsentSession,
-	text: SessionText | null,
-	control: EnvelopeControl,
-	copy: ConsentCopy
-): string {
-	switch (control.kind) {
-		case 'accept-all':
-			return copy.acceptAll;
-		case 'reject-all':
-			return copy.rejectAll;
-		case 'acknowledge':
-			return copy.acknowledge;
-		case 'close':
-			return copy.dismiss;
-		case 'signal-status':
-			return copy.signalStatus;
-		case 'notice-at-collection-link':
-			return copy.noticeAtCollection;
-		case 'right-link': {
-			const rights = control.rights ?? [];
-			return control.alternativeGroup !== undefined && rights.length > 1
-				? rightTitle(session, text, control, rights[0] ?? '')
-				: copy.customize;
-		}
-		default:
-			return copy.customize;
-	}
-};
-
-/** The package strings the native screens show beside the controls. */
-const screenStrings = function screenStrings(
-	firstLayer: Envelope['firstLayer'],
-	text: SessionText | null,
-	copy: ConsentCopy
-): Record<string, string> {
-	const notice = firstLayer === 'notice';
-	return {
-		acceptAll: copy.acceptAll,
-		acknowledge: copy.acknowledge,
-		body:
-			text?.slot('firstLayer.body')?.text ??
-			(notice ? copy.noticeDescription : copy.bannerDescription),
-		confirmRightLift: copy.confirmRightLift,
-		confirmRightLiftDescription: copy.confirmRightLiftDescription,
-		customize: copy.customize,
-		dialogDescription: copy.dialogDescription,
-		dialogTitle: copy.dialogTitle,
-		dismiss: copy.dismiss,
-		liftRight: copy.liftRight,
-		noticeAtCollection: copy.noticeAtCollection,
-		rejectAll: copy.rejectAll,
-		rightExercised: copy.rightExercised,
-		save: copy.save,
-		saveError: copy.saveError,
-		signalStatus: copy.signalStatus,
-		staleChoice: copy.staleChoice,
-		title:
-			text?.slot('firstLayer.title')?.text ??
-			(notice ? copy.noticeTitle : copy.bannerTitle),
-	};
-};
+/**
+ * Every named slot the stock screens render, from the pack's wording, keyed
+ * by slot id (`firstLayer.title`, `control.save`, `dialog.title`, …). A slot
+ * the wording lacks is sent empty and reported; nothing stands in for it.
+ */
+const screenStrings = (text: SessionText | null): Record<string, string> =>
+	Object.fromEntries(SURFACE_SLOTS.map((slot) => [slot, text?.ui(slot) ?? '']));
 
 /** Each right of the envelope's right links, as the stock components show it. */
 const rightsOf = function rightsOf(
@@ -186,7 +128,6 @@ const showsNoticeWords = (control: EnvelopeControl): boolean =>
 
 /** What {@link buildNativeSessionScreen} needs besides the session. */
 export interface NativeScreenState {
-	readonly copy: ConsentCopy;
 	readonly draft: SessionDraft;
 	/** The first layer on screen, or `null`. */
 	readonly layer: Envelope | null;
@@ -200,10 +141,10 @@ export interface NativeScreenState {
  * The screen for the session as it is now, or `null` before an envelope.
  *
  * Every label is what the JavaScript stock components show for the same
- * control: the session's wording, else the same package copy.
+ * control: the pack's wording, and never package copy.
  *
  * @param session - The session.
- * @param state - Copy, draft and what is on screen.
+ * @param state - Draft and what is on screen.
  * @returns The payload `showSessionScreen` takes, before encoding.
  */
 export const buildNativeSessionScreen = function buildNativeSessionScreen(
@@ -215,14 +156,9 @@ export const buildNativeSessionScreen = function buildNativeSessionScreen(
 		return null;
 	}
 	const text = sessionText(session);
-	const { copy, draft, layer } = state;
+	const { draft, layer } = state;
 	const staged = draft.getValues();
-	const rows = buildSessionRows(envelope, {
-		copy,
-		staged,
-		text,
-		view: session.view,
-	});
+	const rows = buildSessionRows(envelope, { staged, text });
 	const rowText = new Map(
 		flatten([...rows.purposes, ...rows.objections]).map((row) => [
 			row.control.id,
@@ -239,11 +175,7 @@ export const buildNativeSessionScreen = function buildNativeSessionScreen(
 			label:
 				words.find(([id]) => id === 'settingsLink.label')?.[1].text ??
 				row?.label ??
-				controlLabel(
-					text,
-					control,
-					fallbackLabel(session, text, control, copy)
-				),
+				controlLabel(text, control),
 			lines: words
 				.filter(([id]) => id !== 'settingsLink.label')
 				.map(([, slot]) => slot.text),
@@ -280,11 +212,7 @@ export const buildNativeSessionScreen = function buildNativeSessionScreen(
 		wording: {
 			controls,
 			language: text?.language ?? '',
-			strings: screenStrings(
-				layer?.firstLayer ?? envelope.firstLayer,
-				text,
-				copy
-			),
+			strings: screenStrings(text),
 		},
 	};
 };
@@ -467,7 +395,7 @@ const DECISIONS: ReadonlySet<EnvelopeControl['kind']> = new Set([
  * @param session - The contract-2 session.
  * @param native - The native module's screen methods.
  * @param events - Where native's intents arrive.
- * @param options - Copy, the fallback privacy policy and a failure report.
+ * @param options - The fallback privacy policy and a failure report.
  * @returns The connected screens.
  */
 export const connectNativeScreens = function connectNativeScreens(
@@ -579,7 +507,6 @@ export const connectNativeScreens = function connectNativeScreens(
 			views.delete(views.keys().next().value as string);
 		}
 		const screen = buildNativeSessionScreen(session, {
-			copy: options.copy(),
 			draft,
 			layer,
 			privacyPolicyUrl: options.privacyPolicyUrl ?? null,

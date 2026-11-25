@@ -100,22 +100,30 @@ export const POLICY_PLACEMENTS = [
 /** Resolved flows, as `ConsentFlow` in `@inth/sdk-core`. */
 export const POLICY_FLOWS = ['expand-in-place', 'all-in-one'] as const;
 
+/**
+ * The consent prompt's container with every field set: a Card in a corner
+ * or the centre, a Banner on an edge, or a Drawer from a side. Under
+ * contract 2 it is the site's choice from the project config, carried by
+ * the envelope (`Container` in `@inth/policy-packs`).
+ */
+export type PolicyContainer =
+	| {
+			readonly type: 'card';
+			readonly position: (typeof POLICY_CARD_POSITIONS)[number];
+	  }
+	| {
+			readonly type: 'banner';
+			readonly edge: (typeof POLICY_BANNER_EDGES)[number];
+	  }
+	| {
+			readonly type: 'drawer';
+			readonly side: (typeof POLICY_DRAWER_SIDES)[number];
+	  };
+
 /** A policy rule's `surface`, as `ResolvedPolicySurface` in `@inth/sdk-schema`. */
 export interface SnapshotPolicySurface {
 	/** Container the prompt uses when the host picks none. */
-	readonly container?:
-		| {
-				readonly type: 'card';
-				readonly position: (typeof POLICY_CARD_POSITIONS)[number];
-		  }
-		| {
-				readonly type: 'banner';
-				readonly edge: (typeof POLICY_BANNER_EDGES)[number];
-		  }
-		| {
-				readonly type: 'drawer';
-				readonly side: (typeof POLICY_DRAWER_SIDES)[number];
-		  };
+	readonly container?: PolicyContainer;
 	/** Edge style when the host picks none. Never beside a card. */
 	readonly edgeStyle?: (typeof POLICY_EDGE_STYLES)[number];
 	/** Hard constraint on blocking the app until a choice is made. */
@@ -640,7 +648,9 @@ export interface ClientPolicy {
 	readonly templateSet: string | null;
 	readonly reaskAfter?: string;
 	readonly agentOptOutRequiresSignedPermission: boolean;
-	readonly container: 'bar' | 'card' | 'drawer' | 'sheet' | 'responsive';
+	/** The site's container for the place (its project `presentation`). */
+	readonly container: PolicyContainer;
+	readonly edgeStyle: (typeof POLICY_EDGE_STYLES)[number];
 	readonly grantGranularity: Readonly<
 		Record<SessionPurpose, 'purpose' | 'operation'>
 	>;
@@ -742,7 +752,13 @@ export interface EnvelopeControl {
 export interface Envelope {
 	readonly engine: string;
 	readonly firstLayer: FirstLayer;
-	readonly container: 'bar' | 'card' | 'drawer' | 'sheet' | 'responsive';
+	/**
+	 * The site's container (project `presentation`), never changed by the
+	 * first layer. The stock native screens are modal: a centred Card shows
+	 * as a centred prompt, every other container as a sheet over the app.
+	 */
+	readonly container: PolicyContainer;
+	readonly edgeStyle: (typeof POLICY_EDGE_STYLES)[number];
 	readonly rejectOnFirstLayer: boolean;
 	readonly equalProminence: boolean;
 	readonly onClose: 'nothing' | 'refuse';
@@ -940,7 +956,11 @@ export interface NativeSessionScreen {
 		readonly language: string;
 		/** By control id. */
 		readonly controls: Readonly<Record<string, NativeSessionControlText>>;
-		/** First-layer title and body, and the package copy no control carries. */
+		/**
+		 * Every named slot the stock screens render, by slot id
+		 * (`firstLayer.title`, `control.save`, `dialog.title`, …), from the
+		 * pack's wording; empty when the pack lacks one.
+		 */
 		readonly strings: Readonly<Record<string, string>>;
 	};
 	/** By right id. */
