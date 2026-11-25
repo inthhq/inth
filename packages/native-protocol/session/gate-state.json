@@ -291,6 +291,7 @@
 					},
 					"decisions": {},
 					"deliveries": {},
+					"events": {},
 					"hashes": {
 						"envelope": null,
 						"templateSet": "template-set:00"
@@ -647,6 +648,7 @@
 						}
 					},
 					"deliveries": {},
+					"events": {},
 					"hashes": {
 						"envelope": null,
 						"templateSet": "template-set:00"
@@ -1060,6 +1062,7 @@
 						}
 					},
 					"deliveries": {},
+					"events": {},
 					"hashes": {
 						"envelope": null,
 						"templateSet": "template-set:00"
@@ -1656,6 +1659,7 @@
 							"version": "notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
 						}
 					},
+					"events": {},
 					"hashes": {
 						"envelope": null,
 						"templateSet": "template-set:00"
@@ -2209,6 +2213,7 @@
 							"version": "notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
 						}
 					},
+					"events": {},
 					"hashes": {
 						"envelope": null,
 						"templateSet": "template-set:00"
@@ -2593,6 +2598,7 @@
 						}
 					},
 					"deliveries": {},
+					"events": {},
 					"hashes": {
 						"envelope": null,
 						"templateSet": "template-set:00"
@@ -2937,6 +2943,7 @@
 						}
 					},
 					"deliveries": {},
+					"events": {},
 					"hashes": {
 						"envelope": null,
 						"templateSet": "template-set:00"
@@ -3325,6 +3332,7 @@
 						}
 					},
 					"deliveries": {},
+					"events": {},
 					"hashes": {
 						"envelope": null,
 						"templateSet": "template-set:00"
@@ -3992,6 +4000,7 @@
 					},
 					"decisions": {},
 					"deliveries": {},
+					"events": {},
 					"hashes": {
 						"envelope": null,
 						"templateSet": "template-set:00"
@@ -4576,6 +4585,7 @@
 							"version": "notice:8ad7b38e561d0c7589a7a806999d306d89c6d82a43483daa8cdb43c4e4d0f2c0"
 						}
 					},
+					"events": {},
 					"hashes": {
 						"envelope": null,
 						"templateSet": "template-set:00"
