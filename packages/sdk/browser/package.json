@@ -62,6 +62,7 @@
 		"./dist/inth.headless.js",
 		"./dist/inth.devtools.js",
 		"./dist/inth.gpp.js",
+		"./dist/inth.session.js",
 		"**/*.css"
 	],
 	"main": "./dist/index.js",

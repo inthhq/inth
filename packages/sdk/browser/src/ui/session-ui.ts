@@ -71,8 +71,6 @@ export interface SessionUIHandle {
 	destroy: () => void;
 }
 
-const { banner: bannerStyles, dialog: dialogStyles } = classes;
-
 const resolveContainer = (container: SessionUIOptions['container']) => {
 	if (typeof container === 'string') {
 		const found = document.querySelector<HTMLElement>(container);
@@ -134,6 +132,7 @@ export const mountSessionUI = function mountSessionUI(
 	session: SurfaceSession,
 	options: SessionUIOptions = {}
 ): SessionUIHandle {
+	const { banner: bannerStyles, dialog: dialogStyles } = classes;
 	const noStyle = options.noStyle ?? false;
 	const reported = new Set<string>();
 	const overrides = options.text ?? {};
