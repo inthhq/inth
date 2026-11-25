@@ -46,9 +46,10 @@ export interface SessionDraft {
 	readonly reset: () => void;
 	/**
 	 * Commit the staged values in one save. What it committed clears once
-	 * it is recorded, or once the session refused it as `stale-view` (its
-	 * restrictions were still queued; what it would have opened no longer
-	 * stands); anything else stays for a retry.
+	 * it is recorded. A save refused as `stale-view` or `context-expired`
+	 * still queued its refusals, so those clear; each switch it would have
+	 * turned on stays staged for the person to review, against what the
+	 * screen shows now after `stale-view`. Anything else stays for a retry.
 	 */
 	readonly save: (options?: PressOptions) => Promise<PressResult>;
 }
@@ -115,6 +116,20 @@ export const createSessionDraft = function createSessionDraft(
 			listener();
 		}
 	};
+	/** Clears what a save committed, except the switches `keep` keeps staged. */
+	const settle = (
+		submitted: SessionDraftValues,
+		keep: (id: string, value: boolean) => boolean
+	): void => {
+		const next = new Map(values);
+		for (const [id, value] of submitted) {
+			if (next.get(id) === value && !keep(id, value)) {
+				next.delete(id);
+				seen.delete(id);
+			}
+		}
+		publish(next);
+	};
 	const revalidate = (): void => {
 		const current = session.envelope;
 		const stale = [...values.keys()].filter((id) => {
@@ -152,15 +167,28 @@ export const createSessionDraft = function createSessionDraft(
 			}
 			const saving: SaveOptions = { ...options, draft: submitted, views };
 			const result = await session.save(saving);
-			if (result.ok || result.reason === 'stale-view') {
-				const next = new Map(values);
-				for (const [id, value] of submitted) {
-					if (next.get(id) === value) {
-						next.delete(id);
-						seen.delete(id);
+			if (result.ok) {
+				settle(submitted, () => false);
+			} else if (result.reason === 'context-expired') {
+				settle(submitted, (_, value) => value);
+			} else if (result.reason === 'stale-view') {
+				// A switch the save could not turn on is reviewed against what the screen shows now.
+				const review = session.capture();
+				settle(submitted, (id, value) => {
+					const control =
+						review === null ? undefined : controlOf(review.envelope, id);
+					if (
+						!value ||
+						review === null ||
+						control === undefined ||
+						control.disabled === true ||
+						control.value === true
+					) {
+						return false;
 					}
-				}
-				publish(next);
+					seen.set(id, { control, view: review });
+					return true;
+				});
 			}
 			return result;
 		},

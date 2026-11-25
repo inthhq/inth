@@ -52,12 +52,14 @@ export interface PressOptions {
 
 /**
  * A view as the person saw it: its envelope, the revision an expansion from
- * it expects, and the policy, wording and authority it was shown under.
+ * it expects, the restrictions it showed, and the policy, wording and
+ * authority it was shown under.
  */
 export interface SessionCapture {
 	readonly envelope: Envelope;
 	readonly expected: string;
-	readonly after: string | null;
+	/** The restrictions the view showed; only another one overtakes a choice made in it. */
+	readonly restrictions: readonly string[];
 	readonly policy: string | undefined;
 	readonly templateSet: string | undefined;
 	readonly language: string | undefined;
