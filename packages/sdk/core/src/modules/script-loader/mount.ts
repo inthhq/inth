@@ -37,13 +37,13 @@ export interface MountDeps {
 	/** Consent reads for callback payloads. */
 	tools: Pick<
 		ScriptLoaderTools,
+		| 'contractTwo'
 		| 'deniedVendors'
 		| 'deprecated'
 		| 'gate'
 		| 'gateState'
 		| 'getConsentReader'
 		| 'getLoadErrorReporter'
-		| 'loaderRule'
 		| 'registration'
 		| 'vendorAxisActive'
 	>;

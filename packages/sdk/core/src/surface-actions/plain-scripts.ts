@@ -15,27 +15,27 @@
  * @internal
  */
 
+import { CONTRACT_TWO_BUILD } from '../libs/contract-two-build';
 import type { HasCondition } from '../libs/has';
 import { STARTED_KEY, startedElements } from '../libs/page-globals';
 import type { StartedElement } from '../libs/page-globals';
 import type { Script } from '../libs/script-loader/types';
-import { declarationGate } from '../modules/gate-key';
-import { gateHas } from '../session/gate-has';
-import type { LegacyCondition } from '../session/has';
+import { readDeclarationGate } from '../session/contract-two-gates';
 import type { ConsentSnapshot } from '../types';
 
 export { evaluateCategoryGate } from '../modules/category-gate';
 export {
 	IFRAME_ALIASES,
 	IFRAME_GATE_ATTRIBUTES,
-	isTagAllowedUnderPolicy,
 	OPERATION_ATTRIBUTE,
 	PURPOSE_ATTRIBUTE,
-	readTagAttributes,
 	SCRIPT_TAG_GATE_ATTRIBUTES,
 	SERVICE_ATTRIBUTE,
-	tagVerdict,
-} from '../modules/tag-gate';
+} from '../modules/tag-attributes';
+export {
+	isFrameOpen,
+	isTagAllowedUnderPolicy,
+} from '../session/contract-two-gates';
 
 type Condition = HasCondition<string>;
 
@@ -71,13 +71,7 @@ const gateOpen = function gateOpen(
 	snapshot: RunnableSnapshot,
 	gates: NonNullable<ConsentSnapshot['gates']>
 ): boolean {
-	const source = {
-		codeServices: snapshot.codeServices ?? null,
-		gates,
-		policy: snapshot.policy ?? null,
-		registration: snapshot.registration ?? null,
-	};
-	return declarationGate(
+	return readDeclarationGate(
 		{
 			alwaysLoad: script.alwaysLoad,
 			category: script.category,
@@ -86,18 +80,13 @@ const gateOpen = function gateOpen(
 			service: script.service,
 			vendor: script.vendor,
 		},
-		source,
-		(condition) =>
-			gateHas(
-				{
-					available: source.policy !== null && snapshot.session?.held !== true,
-					codeServices: source.codeServices ?? undefined,
-					contract: 2,
-					gates: source.gates,
-					registration: source.registration ?? undefined,
-				},
-				condition as LegacyCondition
-			)
+		{
+			codeServices: snapshot.codeServices ?? null,
+			gates,
+			policy: snapshot.policy ?? null,
+			registration: snapshot.registration ?? null,
+			session: snapshot.session,
+		}
 	).open;
 };
 
@@ -138,7 +127,8 @@ const allows = function allows(
  * Whether the script loader would run `script` with `snapshot`:
  * `alwaysLoad`, or its category condition holds for the snapshot's
  * effective permissions. Under contract 2 its gate decides alone, as in
- * the loader. Vendor and IAB checks are left to the loader; a deferred
+ * the loader, and nothing runs before a contract-2 kernel registered its
+ * gate readers. Vendor and IAB checks are left to the loader; a deferred
  * page never stands in for an IAB visitor.
  *
  * @param snapshot - The snapshot the page reads.
@@ -149,7 +139,11 @@ export const isRunnableNow = function isRunnableNow(
 	script: GatedScript,
 	snapshot: RunnableSnapshot
 ): boolean {
-	if (snapshot.contract === 2 && snapshot.gates !== undefined) {
+	if (
+		CONTRACT_TWO_BUILD &&
+		snapshot.contract === 2 &&
+		snapshot.gates !== undefined
+	) {
 		return gateOpen(script, snapshot, snapshot.gates);
 	}
 	if (script.alwaysLoad === true) {
@@ -190,21 +184,19 @@ export const LOADER_FIELDS = [
 	'onDispose',
 	'onError',
 	'onLoad',
-	// Contract-2 gates need the engine's policy.
-	'operation',
 	// The loader keeps such an element after a revoke without a page mark,
 	// so only it can tell whether the element is already there.
 	'persistAfterConsentRevoked',
 	// Its element stays on dispose while its registry entry goes.
 	'persistAfterDispose',
-	'purpose',
 	'serverStart',
-	'service',
 	'textContent',
 	'validate',
 	'vendor',
 	'vendorDetails',
 	'vendorId',
+	// Contract-2 gates need the engine's policy.
+	...(CONTRACT_TWO_BUILD ? (['operation', 'purpose', 'service'] as const) : []),
 ] as const;
 
 /**

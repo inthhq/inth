@@ -4,6 +4,7 @@
  * chunk. `index.ts` is the public entry.
  */
 import type { OptionalConsentCategory } from '../../consent-record/types';
+import { CONTRACT_TWO_BUILD } from './contract-two-build';
 import { clearTargets } from './targets';
 import type {
 	ClearOnRevocationHandle,
@@ -49,20 +50,25 @@ export const createClearOnRevocationWith = (
 		// gate until the view for the new age arrives. Deletion cannot be
 		// undone, so neither counts as a revocation, nor moves what the next
 		// snapshot is compared with.
-		if (snapshot.policyPending || snapshot.session?.held === true) {
+		if (
+			snapshot.policyPending ||
+			(CONTRACT_TWO_BUILD && snapshot.session?.held === true)
+		) {
 			return;
 		}
-		for (const [key, targets] of Object.entries(config.operations ?? {})) {
-			const open = snapshot.gates?.get(key)?.open === true;
-			const wasOpen = previousOperations.get(key) === true;
-			previousOperations.set(key, open);
-			if (wasOpen && !open) {
-				clearTargets(
-					targets,
-					protectedKeys,
-					protectedSessionKeys,
-					tools.cookieDomainsOf
-				);
+		if (CONTRACT_TWO_BUILD) {
+			for (const [key, targets] of Object.entries(config.operations ?? {})) {
+				const open = snapshot.gates?.get(key)?.open === true;
+				const wasOpen = previousOperations.get(key) === true;
+				previousOperations.set(key, open);
+				if (wasOpen && !open) {
+					clearTargets(
+						targets,
+						protectedKeys,
+						protectedSessionKeys,
+						tools.cookieDomainsOf
+					);
+				}
 			}
 		}
 		const { effectivePermissions } = gateState(snapshot);

@@ -10,10 +10,10 @@
  *
  * @internal
  */
+import { CONTRACT_TWO_BUILD } from '../../libs/contract-two-build';
 import { extractConsentNamesFromCondition } from '../../libs/has';
 import { declareOwnedVendors, forgetOwnedVendors } from '../../libs/vendors';
-import { hasIn } from '../../session/has';
-import { declarationGate } from '../gate-key';
+import { readDeclarationGate } from '../../session/contract-two-gates';
 import { evaluateConsent } from '../has';
 import {
 	blockedResponse,
@@ -25,6 +25,20 @@ import {
 } from './hold';
 import type { NetworkBlockerTools } from './types';
 
+const contractTwoTools: Pick<NetworkBlockerTools, 'gate'> = {
+	gate: (rule, snapshot) =>
+		readDeclarationGate(
+			{
+				category: rule.category,
+				operation: rule.operation,
+				purpose: rule.purpose,
+				service: rule.service,
+				vendor: rule.vendor,
+			},
+			snapshot
+		),
+};
+
 /** @internal */
 export const networkBlockerTools: NetworkBlockerTools = {
 	blockedResponse,
@@ -33,20 +47,10 @@ export const networkBlockerTools: NetworkBlockerTools = {
 	evaluate: evaluateConsent,
 	failBlockedXhr,
 	forgetOwners: forgetOwnedVendors,
-	gate: (rule, snapshot) =>
-		declarationGate(
-			{
-				category: rule.category,
-				operation: rule.operation,
-				purpose: rule.purpose,
-				service: rule.service,
-				vendor: rule.vendor,
-			},
-			snapshot,
-			(condition) => hasIn(snapshot, condition)
-		),
 	releaseHolds: releaseNetworkRequests,
 	ruleMatches,
 	stashXhr,
 	xhrRequest: XHR_REQUEST,
+	// A script build has no contract-2 branch that reads it.
+	...(CONTRACT_TWO_BUILD ? contractTwoTools : ({} as typeof contractTwoTools)),
 };

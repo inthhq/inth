@@ -9,6 +9,7 @@
  * (impl/sdk.md §3.9).
  */
 import type { ConsentSnapshot } from '../../types';
+import { CONTRACT_TWO_BUILD } from './contract-two-build';
 import type {
 	BlockDecision,
 	NetworkBlockerRule,
@@ -26,12 +27,13 @@ export const evaluateBlock = function evaluateBlock(
 	snapshot: ConsentSnapshot,
 	tools: Pick<NetworkBlockerTools, 'evaluate' | 'gate' | 'ruleMatches'>
 ): BlockDecision {
-	const allowed = (rule: NetworkBlockerRule) =>
-		snapshot.contract === 2
-			? tools.gate(rule, snapshot).open
-			: tools.evaluate(rule, snapshot);
 	for (const rule of rules) {
-		if (tools.ruleMatches(rule, url, method) && !allowed(rule)) {
+		if (
+			tools.ruleMatches(rule, url, method) &&
+			!(CONTRACT_TWO_BUILD && snapshot.contract === 2
+				? tools.gate(rule, snapshot).open
+				: tools.evaluate(rule, snapshot))
+		) {
 			return { rule, shouldBlock: true };
 		}
 	}

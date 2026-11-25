@@ -9,6 +9,7 @@
  *
  * @internal
  */
+import { CONTRACT_TWO_BUILD } from '../../libs/contract-two-build';
 import { extractConsentNamesFromCondition } from '../../libs/has';
 import { warnInDevelopment } from '../../libs/is-production';
 import { dispatchScriptDebugEvent } from '../../libs/script-loader/debug';
@@ -19,9 +20,10 @@ import {
 	vendorAxisActive,
 	withoutOwnedVendors,
 } from '../../libs/vendors';
-import { hasIn } from '../../session/has';
-import { inheritCatalogueLoaderRule, loaderRuleOf } from '../catalogue-rule';
-import { declarationGate } from '../gate-key';
+import {
+	contractTwoGates,
+	readDeclarationGate,
+} from '../../session/contract-two-gates';
 import {
 	deniedVendorIds,
 	evaluateConsent,
@@ -32,29 +34,33 @@ import type { ScriptLoaderTools } from './types';
 
 const deprecations = new Set<string>();
 
-/** @internal */
-export const scriptLoaderTools: ScriptLoaderTools = {
-	categoriesOf: extractConsentNamesFromCondition,
-	debug: dispatchScriptDebugEvent,
-	declareOwners: declareOwnedVendors,
-	deniedVendors: deniedVendorIds,
+const contractTwoTools: Pick<
+	ScriptLoaderTools,
+	'contractTwo' | 'deprecated' | 'gate'
+> = {
+	contractTwo: contractTwoGates,
 	deprecated(message) {
 		if (!deprecations.has(message)) {
 			deprecations.add(message);
 			warnInDevelopment(message);
 		}
 	},
+	gate: readDeclarationGate,
+};
+
+/** @internal */
+export const scriptLoaderTools: ScriptLoaderTools = {
+	categoriesOf: extractConsentNamesFromCondition,
+	debug: dispatchScriptDebugEvent,
+	declareOwners: declareOwnedVendors,
+	deniedVendors: deniedVendorIds,
 	evaluate: evaluateConsent,
 	forgetOwners: forgetOwnedVendors,
-	gate: (declaration, snapshot) =>
-		declarationGate(declaration, snapshot, (condition) =>
-			hasIn(snapshot, condition)
-		),
 	gateState: getEffectiveGateState,
 	has,
-	inheritLoaderRule: inheritCatalogueLoaderRule,
 	isVendorId: isValidVendorId,
-	loaderRule: loaderRuleOf,
 	vendorAxisActive,
 	withoutOwners: withoutOwnedVendors,
+	// A script build has no contract-2 branch that reads these.
+	...(CONTRACT_TWO_BUILD ? contractTwoTools : ({} as typeof contractTwoTools)),
 };

@@ -11,6 +11,7 @@
 
 import { evaluateConsentRecord } from '../consent-record/evaluate';
 import type { AllConsentNames } from '../consent/consent-types';
+import { CONTRACT_TWO_BUILD } from '../libs/contract-two-build';
 import { has } from '../libs/has';
 import type { HasCondition } from '../libs/has';
 import { vendorAxisActive } from '../libs/vendors';
@@ -31,7 +32,7 @@ export const getEffectiveGateState = function getEffectiveGateState(
 ): Pick<ConsentSnapshot, 'effectivePermissions' | 'restrictions'> {
 	// Contract-2 gates carry their own deadlines; the kernel recomputes at them.
 	if (
-		snapshot.contract === 2 ||
+		(CONTRACT_TWO_BUILD && snapshot.contract === 2) ||
 		snapshot.nextDeadline === null ||
 		now < snapshot.nextDeadline
 	) {

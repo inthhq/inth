@@ -1,4 +1,4 @@
-import { allConsentNames } from '@inth/sdk-core';
+import { allConsentNames, CONTRACT_TWO_BUILD } from '@inth/sdk-core';
 import type {
 	AllConsentNames,
 	ConsentSnapshot,
@@ -27,11 +27,6 @@ export const VENDOR_ATTRIBUTE = 'data-inth-vendor';
  * refused for naming a service the policy does not (`unknown-service`).
  */
 export const ACTIVATED_ATTRIBUTE = 'data-inth-activated';
-
-/** Inert tags with a gate attribute, v2 names or aliases, not yet handled. */
-const INERT_SELECTOR = SCRIPT_TAG_GATE_ATTRIBUTES.map(
-	(name) => `script[type="text/plain"][${name}]:not([${ACTIVATED_ATTRIBUTE}])`
-).join(', ');
 
 /**
  * Whether an inert tag may be activated under the configured nonce.
@@ -99,11 +94,23 @@ const createReplacement = function createReplacement(
 	return replacement;
 };
 
+/**
+ * Inert tags with a gate attribute, v2 names or aliases, not yet handled.
+ * A script build runs contract 1 only.
+ */
+const inertSelector = (): string =>
+	CONTRACT_TWO_BUILD
+		? SCRIPT_TAG_GATE_ATTRIBUTES.map(
+				(name) =>
+					`script[type="text/plain"][${name}]:not([${ACTIVATED_ATTRIBUTE}])`
+			).join(', ')
+		: `script[type="text/plain"][${CATEGORY_ATTRIBUTE}]:not([${ACTIVATED_ATTRIBUTE}])`;
+
 const isAllowed = function isAllowed(
 	element: HTMLScriptElement,
 	snapshot: ConsentSnapshot
 ): boolean {
-	if (snapshot.contract === 2) {
+	if (CONTRACT_TWO_BUILD && snapshot.contract === 2) {
 		return isTagAllowedUnderPolicy(element, snapshot, '@inth/sdk');
 	}
 	const category = element.getAttribute(CATEGORY_ATTRIBUTE);
@@ -238,11 +245,12 @@ export const createGatedScriptActivator = function createGatedScriptActivator(
 		};
 		let activated = 0;
 		try {
+			const selector = inertSelector();
 			// Untrusted tags are marked, so each is refused (and reported) once
 			// and cannot add a category to the UI.
 			const scope = root ?? document;
 			const elements = Array.from(
-				scope.querySelectorAll<HTMLScriptElement>(INERT_SELECTOR)
+				scope.querySelectorAll<HTMLScriptElement>(selector)
 			).filter((element) => isTrusted(element, nonce));
 			registerCategories?.(offeredCategories(scope, elements));
 			let namedNewVendor = false;

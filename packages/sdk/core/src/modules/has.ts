@@ -6,6 +6,7 @@
 import { CONSENT_ONLY_PURPOSES } from '@inth/sdk-schema/types';
 
 import type { AllConsentNames } from '../consent/consent-types';
+import { CONTRACT_TWO_BUILD } from '../libs/contract-two-build';
 import { extractConsentNamesFromCondition, has } from '../libs/has';
 import type { HasCondition } from '../libs/has';
 import type { PublisherRestriction } from '../options/iab-tcf';
@@ -324,11 +325,14 @@ export const evaluateConsent = function evaluateConsent<
 	snapshot: ConsentSnapshot,
 	now = Date.now()
 ): boolean {
-	const condition = input.category ?? input.purpose;
-	if (condition === undefined) {
-		return false;
+	let target = input as ConsentGate<CategoryType>;
+	if (CONTRACT_TWO_BUILD) {
+		const category = input.category ?? input.purpose;
+		if (category === undefined) {
+			return false;
+		}
+		target = { ...input, category };
 	}
-	const target: ConsentGate<CategoryType> = { ...input, category: condition };
 	const hasIABFields =
 		target.vendorId !== undefined ||
 		target.iabPurposes?.length ||

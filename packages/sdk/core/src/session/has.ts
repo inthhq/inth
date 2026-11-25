@@ -5,7 +5,7 @@
  * permissions exactly as before.
  *
  * The contract-2 answer is registered by the kernel that makes its
- * snapshots (`./contract-two-has`), so a contract-1 page carries no gate
+ * snapshots (`./contract-two-gates`), so a contract-1 page carries no gate
  * reader.
  */
 
@@ -14,10 +14,9 @@ import { CONTRACT_TWO_BUILD } from '../libs/contract-two-build';
 import type { HasCondition } from '../libs/has';
 import { contractOneHas } from '../modules/contract-one-has';
 import type { ConsentSnapshot } from '../types';
-import { contractTwoHas } from './contract-two-has';
+import { contractTwoHas } from './contract-two-gates';
 
-export { registerContractTwoHas } from './contract-two-has';
-export type { ContractTwoHas } from './contract-two-has';
+export type { ContractTwoHas } from './contract-two-gates';
 
 /** `has(purpose)`, `has({ service })`, `has({ service, operation })`. */
 export type HasTarget =

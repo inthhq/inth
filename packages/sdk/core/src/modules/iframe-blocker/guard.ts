@@ -22,12 +22,7 @@
  * first and removed with the last.
  */
 
-/**
- * Marks an iframe the blocker paused, as opposed to one whose author uses
- * `data-src` for their own lazy loading. Only a marked iframe is restored
- * when its last gate attribute is removed.
- */
-export const PAUSED_ATTRIBUTE = 'data-inth-paused';
+import { PAUSED_ATTRIBUTE } from './reconcile';
 
 /** Where a paused `srcdoc` waits, as a paused source waits in `data-src`. */
 export const PAUSED_SRCDOC_ATTRIBUTE = 'data-srcdoc';

@@ -26,16 +26,15 @@ import type {
 	withoutOwnedVendors,
 } from '../../libs/vendors';
 import type {
+	contractTwoGates,
+	readDeclarationGate,
+} from '../../session/contract-two-gates';
+import type {
 	ConsentKernel,
 	ConsentSnapshot,
 	ConsentState,
 	KernelIABState,
 } from '../../types';
-import type {
-	inheritCatalogueLoaderRule,
-	loaderRuleOf,
-} from '../catalogue-rule';
-import type { DeclarationGate, GateDeclaration } from '../gate-key';
 import type {
 	deniedVendorIds,
 	evaluateConsent,
@@ -83,15 +82,10 @@ export interface ScriptLoaderTools {
 	gateState: typeof getEffectiveGateState;
 	/** Logs a deprecation once, in development builds. */
 	deprecated: (message: string) => void;
-	/** Contract 2: the gate a declaration waits for (`../gate-key`). */
-	gate: (
-		declaration: GateDeclaration,
-		snapshot: ConsentSnapshot
-	) => DeclarationGate;
-	/** Contract 2: the loader rule a script loads on (`../catalogue-rule`). */
-	loaderRule: typeof loaderRuleOf;
-	/** Keeps a catalogue loader rule on a resolved copy of a script. */
-	inheritLoaderRule: typeof inheritCatalogueLoaderRule;
+	/** Contract 2: the gate a declaration waits for. */
+	gate: typeof readDeclarationGate;
+	/** Contract 2: the gate readers the contract-2 kernel registered. */
+	contractTwo: typeof contractTwoGates;
 	has: typeof has;
 	isVendorId: typeof isValidVendorId;
 }
@@ -213,7 +207,7 @@ export interface ReconcilePass {
 	snapshot: ConsentSnapshot;
 	tools: Pick<
 		ScriptLoaderTools,
-		'deprecated' | 'evaluate' | 'gate' | 'has' | 'loaderRule'
+		'contractTwo' | 'deprecated' | 'evaluate' | 'gate' | 'has'
 	>;
 	consents: ConsentState;
 	isIabMode: boolean;

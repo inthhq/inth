@@ -128,17 +128,23 @@ const warnInDevelopment = (message: string): void => {
 	}
 };
 
-const snapshotSource = function snapshotSource(
-	snapshot: ConsentSnapshot
+/** What `has` reads from a contract-2 snapshot. */
+export const snapshotSource = function snapshotSource(
+	snapshot: Pick<
+		ConsentSnapshot,
+		'codeServices' | 'gates' | 'policy' | 'registration'
+	> &
+		Partial<Pick<ConsentSnapshot, 'session'>>
 ): GateSource {
+	const policy = snapshot.policy ?? null;
 	return {
-		available: snapshot.policy !== null && snapshot.session?.held !== true,
+		available: policy !== null && snapshot.session?.held !== true,
 		codeServices: snapshot.codeServices ?? undefined,
 		contract: 2,
 		gates: snapshot.gates ?? NO_GATES,
 		registration: snapshot.registration ?? undefined,
 		// Before `/init` every service is unknown; that is no mistake of the site's.
-		warn: snapshot.policy === null ? undefined : warnInDevelopment,
+		warn: policy === null ? undefined : warnInDevelopment,
 	};
 };
 

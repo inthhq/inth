@@ -11,7 +11,8 @@
  * its own.
  */
 import type { ConsentSnapshot } from '../../types';
-import { scriptGate } from './eligibility';
+import { scriptGate } from './contract-two';
+import { CONTRACT_TWO_BUILD } from './contract-two-build';
 import type {
 	Script,
 	ScriptCallbackInfo,
@@ -26,6 +27,7 @@ import type {
 export const buildCallbackInfo = function buildCallbackInfo(
 	tools: Pick<
 		ScriptLoaderTools,
+		| 'contractTwo'
 		| 'deniedVendors'
 		| 'deprecated'
 		| 'gate'
@@ -33,7 +35,6 @@ export const buildCallbackInfo = function buildCallbackInfo(
 		| 'getConsentReader'
 		| 'getLoadErrorReporter'
 		| 'isReplacing'
-		| 'loaderRule'
 		| 'registration'
 		| 'vendorAxisActive'
 	>,
@@ -78,7 +79,7 @@ export const buildCallbackInfo = function buildCallbackInfo(
 			info.source.crossorigin = crossorigin;
 		}
 	}
-	if (snapshot.contract === 2) {
+	if (CONTRACT_TWO_BUILD && snapshot.contract === 2) {
 		const { gate, operation } = scriptGate(script, snapshot, tools);
 		info.gate = gate;
 		info.operation = operation;

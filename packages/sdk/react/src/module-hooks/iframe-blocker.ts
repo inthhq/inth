@@ -16,10 +16,8 @@ import type {
 	IframeBlockerOptions,
 } from '@inth/sdk/modules/iframe-blocker';
 import {
-	IFRAME_ALIASES,
 	IFRAME_GATE_ATTRIBUTES,
-	readTagAttributes,
-	tagVerdict,
+	isFrameOpen,
 } from '@inth/sdk/surface-actions/plain-scripts';
 import { useEffect, useRef, useState } from 'react';
 
@@ -129,8 +127,7 @@ const isClearlyAllowed = function isClearlyAllowed(
 ): boolean {
 	const snapshot = kernel.getSnapshot();
 	if (snapshot.contract === 2) {
-		const attributes = readTagAttributes(iframe, IFRAME_ALIASES);
-		return attributes === null || tagVerdict(attributes, snapshot) === 'open';
+		return isFrameOpen(iframe, snapshot);
 	}
 	const category = iframe.getAttribute('data-category');
 	if (category !== null) {

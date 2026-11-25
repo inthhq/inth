@@ -8,13 +8,15 @@
  * script in that reconcile.
  */
 
+import type { AllConsentNames } from '../../consent/consent-types';
+import type { HasCondition } from '../../libs/has';
 import type { ConsentSnapshot } from '../../types';
-import type { DeclarationGate, GateDeclaration } from '../gate-key';
+import { scriptGate } from './contract-two';
+import { CONTRACT_TWO_BUILD } from './contract-two-build';
 import { legacyCategoryOf } from './legacy-category';
 import type {
 	NormalizedScript,
 	ReconcilePass,
-	Script,
 	ScriptLoaderTools,
 } from './types';
 
@@ -50,53 +52,6 @@ const vendorAllowed = function vendorAllowed(
 	);
 };
 
-/** What decides the gate of a script that sets `alwaysLoad`, as `operationKeyOf` reads it. */
-const alwaysLoadGate = function alwaysLoadGate(script: Script): string {
-	if (script.service || script.vendor) {
-		return 'its service';
-	}
-	if (script.purpose) {
-		return `purpose '${script.purpose}'`;
-	}
-	return typeof script.category === 'string'
-		? `category '${script.category}'`
-		: "purpose 'necessary'";
-};
-
-/**
- * What a script gates on under contract 2. Its loader rule comes from the
- * catalogue only; see `../catalogue-rule`.
- */
-export const scriptDeclaration = function scriptDeclaration(
-	script: Script,
-	tools: Pick<ScriptLoaderTools, 'deprecated' | 'loaderRule'>
-): GateDeclaration {
-	const load = tools.loaderRule(script);
-	if (script.alwaysLoad) {
-		tools.deprecated(
-			`[inth] Script "${script.id}" sets alwaysLoad, which contract 2 ignores: it gates on ${alwaysLoadGate(script)}. Name the operation that may run before a choice instead.`
-		);
-	}
-	return {
-		alwaysLoad: script.alwaysLoad,
-		category: script.category,
-		load,
-		operation: script.operation,
-		purpose: script.purpose,
-		service: script.service,
-		vendor: script.vendor,
-	};
-};
-
-/** Contract 2: the script's gate. Nothing bypasses it (impl/sdk.md §3.9). */
-export const scriptGate = function scriptGate(
-	script: Script,
-	snapshot: ConsentSnapshot,
-	tools: Pick<ScriptLoaderTools, 'deprecated' | 'gate' | 'loaderRule'>
-): DeclarationGate {
-	return tools.gate(scriptDeclaration(script, tools), snapshot);
-};
-
 /**
  * Evaluate the script's consent condition without applying `alwaysLoad`.
  * Always-loaded scripts still need the real result for their lifecycle
@@ -108,7 +63,7 @@ export const hasScriptConsent = function hasScriptConsent(
 ): boolean {
 	const { script } = entry;
 
-	if (pass.snapshot.contract === 2) {
+	if (CONTRACT_TWO_BUILD && pass.snapshot.contract === 2) {
 		return scriptGate(script, pass.snapshot, pass.tools).open;
 	}
 
@@ -128,11 +83,19 @@ export const hasScriptConsent = function hasScriptConsent(
 		);
 	}
 
-	const category = legacyCategoryOf(script);
+	if (CONTRACT_TWO_BUILD) {
+		const category = legacyCategoryOf(script);
+		return (
+			category !== undefined &&
+			pass.tools.has(category, pass.consents) &&
+			vendorAllowed(entry, pass)
+		);
+	}
 	return (
-		category !== undefined &&
-		pass.tools.has(category, pass.consents) &&
-		vendorAllowed(entry, pass)
+		pass.tools.has(
+			script.category as HasCondition<AllConsentNames>,
+			pass.consents
+		) && vendorAllowed(entry, pass)
 	);
 };
 
@@ -158,7 +121,8 @@ export const isEligible = function isEligible(
 	hasConsent: boolean = hasScriptConsent(entry, pass)
 ): boolean {
 	return (
-		hasConsent ||
-		(entry.script.alwaysLoad === true && pass.snapshot.contract !== 2)
+		(entry.script.alwaysLoad === true &&
+			!(CONTRACT_TWO_BUILD && pass.snapshot.contract === 2)) ||
+		hasConsent
 	);
 };

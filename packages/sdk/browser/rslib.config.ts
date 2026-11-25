@@ -50,7 +50,7 @@ const INIT_SNAPSHOT_TRANSLATIONS = fileURLToPath(
 	new URL('./src/init/snapshot-translations.ts', import.meta.url)
 );
 
-/** What core's `libs/contract-two-build` is in a script build. */
+/** What core's `contract-two-build` modules are in a script build. */
 const CONTRACT_TWO_BUILD_SCRIPT = fileURLToPath(
 	new URL('./src/contract-two-build-script.ts', import.meta.url)
 );
@@ -136,7 +136,7 @@ const scriptTagLib = function scriptTagLib(name: string, entry: string) {
 					// A script tag cannot opt into contract 2 (`contract:
 					// policyPacks()`): its plumbing is dead code here.
 					new rspack.NormalModuleReplacementPlugin(
-						/[\\/]libs[\\/]contract-two-build(?:\.js)?$/u,
+						/[\\/]contract-two-build(?:\.js)?$/u,
 						CONTRACT_TWO_BUILD_SCRIPT
 					),
 					dialogModule(name),

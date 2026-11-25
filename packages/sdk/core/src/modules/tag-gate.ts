@@ -18,22 +18,20 @@
 import { warnInDevelopment } from '../libs/is-production';
 import type { ConsentSnapshot } from '../types';
 import { purposeKey } from './gate-key';
-
-export const SERVICE_ATTRIBUTE = 'data-inth-service';
-export const OPERATION_ATTRIBUTE = 'data-inth-operation';
-export const PURPOSE_ATTRIBUTE = 'data-inth-purpose';
+import {
+	ACTIVATED_ATTRIBUTE,
+	OPERATION_ATTRIBUTE,
+	PURPOSE_ATTRIBUTE,
+	SCRIPT_TAG_ALIASES,
+	SERVICE_ATTRIBUTE,
+} from './tag-attributes';
+import type { TagAliases } from './tag-attributes';
 
 /** A tag's gate attributes, aliases already read. */
 export interface TagAttributes {
 	service?: string;
 	operation?: string;
 	purpose?: string;
-}
-
-/** Older attribute names, read after the v2 ones, in order. */
-export interface TagAliases {
-	service: readonly string[];
-	purpose: readonly string[];
 }
 
 /**
@@ -134,38 +132,6 @@ export const warnUnknownOperation = function warnUnknownOperation(
 		`${source}: ${OPERATION_ATTRIBUTE} "${operation}" is not an operation of service "${service}" in the policy. The tag will not run.`
 	);
 };
-
-/** Set once a gated tag has run or been refused; see the browser activator. */
-export const ACTIVATED_ATTRIBUTE = 'data-inth-activated';
-
-/** The v2 names' older spellings on an inert `<script>` tag. */
-export const SCRIPT_TAG_ALIASES: TagAliases = {
-	purpose: ['data-inth-category'],
-	service: ['data-inth-vendor'],
-};
-
-/** The v2 names' older spellings on an `<iframe>`. */
-export const IFRAME_ALIASES: TagAliases = {
-	purpose: ['data-category'],
-	service: ['data-vendor'],
-};
-
-/** Every attribute that makes an iframe gated, v2 names and aliases. */
-export const IFRAME_GATE_ATTRIBUTES: readonly string[] = [
-	...IFRAME_ALIASES.purpose,
-	OPERATION_ATTRIBUTE,
-	PURPOSE_ATTRIBUTE,
-	SERVICE_ATTRIBUTE,
-	...IFRAME_ALIASES.service,
-];
-
-/** Every attribute that makes an inert `<script>` tag gated. */
-export const SCRIPT_TAG_GATE_ATTRIBUTES: readonly string[] = [
-	SERVICE_ATTRIBUTE,
-	PURPOSE_ATTRIBUTE,
-	...SCRIPT_TAG_ALIASES.service,
-	...SCRIPT_TAG_ALIASES.purpose,
-];
 
 /**
  * Contract 2: whether an inert `<script>` tag may run now. A tag whose

@@ -20,19 +20,19 @@
  * so multiple instances produce the same result.
  */
 import type { AllConsentNames } from '../../consent/consent-types';
+import { CONTRACT_TWO_BUILD } from '../../libs/contract-two-build';
 import { declareOwnedVendors, forgetOwnedVendors } from '../../libs/vendors';
 import type { VendorOwner } from '../../libs/vendors';
+import { contractTwoGates } from '../../session/contract-two-gates';
 import type { ConsentSnapshot } from '../../types';
-import { readTagAttributes, tagVerdict } from '../tag-gate';
-import { guardFrames } from './guard';
+import { IFRAME_GATE_ATTRIBUTES } from '../tag-attributes';
 import {
 	buildReconcilePass,
 	determineCategory,
 	determineVendor,
-	IFRAME_ALIASES,
-	IFRAME_GATE_ATTRIBUTES,
 	reconcileAllIframes,
 	reconcileIframeSafely,
+	reconcileIframesIn,
 } from './reconcile';
 import type { IframeBlockerHandle, IframeBlockerOptions } from './types';
 
@@ -199,14 +199,14 @@ export const createIframeBlocker = function createIframeBlocker(
 
 	const observer = new MutationObserver((mutations) => {
 		const iframes = new Set<HTMLIFrameElement>();
-		// Contract 1 keeps reacting to gate attributes only.
-		const watchesSource = kernel.getSnapshot().contract === 2;
 		for (const mutation of mutations) {
+			// Contract 1 keeps reacting to gate attributes only.
 			if (
 				mutation.type === 'attributes' &&
 				isIframe(mutation.target) &&
-				(!SOURCE_ATTRIBUTES.includes(mutation.attributeName ?? '') ||
-					watchesSource)
+				(!CONTRACT_TWO_BUILD ||
+					!SOURCE_ATTRIBUTES.includes(mutation.attributeName ?? '') ||
+					kernel.getSnapshot().contract === 2)
 			) {
 				iframes.add(mutation.target);
 			}
@@ -232,35 +232,43 @@ export const createIframeBlocker = function createIframeBlocker(
 		}
 	});
 
-	const observed: MutationObserverInit = {
-		attributeFilter: [...IFRAME_GATE_ATTRIBUTES, ...SOURCE_ATTRIBUTES],
+	const observed = (): MutationObserverInit => ({
+		attributeFilter: CONTRACT_TWO_BUILD
+			? [...IFRAME_GATE_ATTRIBUTES, ...SOURCE_ATTRIBUTES]
+			: ['data-category', 'data-vendor'],
 		attributes: true,
 		childList: true,
 		subtree: true,
-	};
-	// Shadow roots attached since the guard went in: the document's
-	// observer and queries don't reach inside them.
+	});
+	// Contract 2: shadow roots attached since the guard went in, which the
+	// document's observer and queries don't reach.
 	const shadowRoots = new Set<ShadowRoot>();
-	const liveRoots = (): ParentNode[] => {
+
+	const processAll = function processAll(): void {
+		if (!CONTRACT_TWO_BUILD) {
+			registerIframes(
+				document.querySelectorAll<HTMLIFrameElement>(
+					'iframe[data-category], iframe[data-vendor]'
+				)
+			);
+			reconcileAllIframes(kernel.getSnapshot());
+			return;
+		}
 		for (const root of shadowRoots) {
 			if (!root.host.isConnected) {
 				shadowRoots.delete(root);
 			}
 		}
-		return [document, ...shadowRoots];
-	};
-
-	const processAll = function processAll(): void {
+		const roots = [document, ...shadowRoots];
 		const selector = IFRAME_GATE_ATTRIBUTES.map(
 			(name) => `iframe[${name}]`
 		).join(', ');
-		const roots = liveRoots();
 		registerIframes(
 			roots.flatMap((root) =>
 				Array.from(root.querySelectorAll<HTMLIFrameElement>(selector))
 			)
 		);
-		reconcileAllIframes(kernel.getSnapshot(), roots);
+		reconcileIframesIn(kernel.getSnapshot(), roots);
 	};
 
 	// Contract 2: a gated frame's source is held before it can load, not
@@ -268,28 +276,24 @@ export const createIframeBlocker = function createIframeBlocker(
 	// contract-2 snapshot, so a contract-1 page keeps its DOM unpatched.
 	let stopGuard: (() => void) | null = null;
 	const guardOnContractTwo = (snapshot: ConsentSnapshot): void => {
-		if (disableAuto || stopGuard !== null || snapshot.contract !== 2) {
+		if (
+			!CONTRACT_TWO_BUILD ||
+			disableAuto ||
+			stopGuard !== null ||
+			snapshot.contract !== 2
+		) {
 			return;
 		}
-		stopGuard = guardFrames(
-			(iframe) => {
-				const current = kernel.getSnapshot();
-				if (current.contract !== 2) {
-					return false;
-				}
-				const attributes = readTagAttributes(iframe, IFRAME_ALIASES);
-				return (
-					attributes !== null && tagVerdict(attributes, current) !== 'open'
-				);
-			},
-			(root) => {
+		stopGuard =
+			contractTwoGates()?.guardFrames(kernel, (root) => {
 				shadowRoots.add(root);
-				observer.observe(root, observed);
-			}
-		);
+				observer.observe(root, observed());
+			}) ?? null;
 	};
 
-	guardOnContractTwo(kernel.getSnapshot());
+	if (CONTRACT_TWO_BUILD) {
+		guardOnContractTwo(kernel.getSnapshot());
+	}
 	if (!disableAuto) {
 		processAll();
 		// The root element rather than `<body>`: client routers such as
@@ -299,7 +303,7 @@ export const createIframeBlocker = function createIframeBlocker(
 		// a script in `<head>`.
 		const root = document.documentElement ?? document.body;
 		if (root) {
-			observer.observe(root, observed);
+			observer.observe(root, observed());
 		}
 	}
 
@@ -315,7 +319,9 @@ export const createIframeBlocker = function createIframeBlocker(
 		if (disableAuto) {
 			return;
 		}
-		guardOnContractTwo(snapshot);
+		if (CONTRACT_TWO_BUILD) {
+			guardOnContractTwo(snapshot);
+		}
 		if (
 			snapshot.effectivePermissions === lastConsents &&
 			snapshot.policyRule.scope === lastPolicyCategories &&
@@ -323,7 +329,7 @@ export const createIframeBlocker = function createIframeBlocker(
 			snapshot.vendorChoice === lastVendorChoice &&
 			snapshot.vendors === lastVendors &&
 			snapshot.model === lastModel &&
-			snapshot.gates === lastGates
+			(!CONTRACT_TWO_BUILD || snapshot.gates === lastGates)
 		) {
 			return;
 		}
@@ -333,15 +339,19 @@ export const createIframeBlocker = function createIframeBlocker(
 		lastVendorChoice = snapshot.vendorChoice;
 		lastVendors = snapshot.vendors;
 		lastModel = snapshot.model;
-		lastGates = snapshot.gates;
+		if (CONTRACT_TWO_BUILD) {
+			lastGates = snapshot.gates;
+		}
 		processAll();
 	});
 
 	return {
 		dispose() {
 			observer.disconnect();
-			stopGuard?.();
-			shadowRoots.clear();
+			if (CONTRACT_TWO_BUILD) {
+				stopGuard?.();
+				shadowRoots.clear();
+			}
 			unsubscribe();
 			forgetOwnedVendors(kernel, ownerSource);
 		},
