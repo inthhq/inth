@@ -5386,6 +5386,9 @@ importers:
 
   packages/sdk/ui:
     dependencies:
+      '@inth/policy-packs':
+        specifier: workspace:*
+        version: link:../../policy-packs
       '@inth/sdk-core':
         specifier: workspace:*
         version: link:../core

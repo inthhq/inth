@@ -14,6 +14,7 @@ import type {
 	SurfaceState,
 } from '@inth/sdk-ui/utils/envelope-controller';
 import {
+	BANNER_OPEN_ATTRIBUTE,
 	SESSION_CLASSES,
 	SESSION_CSS,
 } from '@inth/sdk-ui/utils/envelope-styles';
@@ -37,7 +38,7 @@ import { createUIRoot } from './root';
 /** The session members the stock surfaces use. */
 export type SurfaceSession = ControllerSession;
 
-export interface SessionUIOptions {
+interface SessionUIBaseOptions {
 	/** Where the UI host goes. Defaults to `document.body`. */
 	container?: string | HTMLElement;
 	/** Render inside a shadow root. Defaults to `true`. */
@@ -55,14 +56,33 @@ export interface SessionUIOptions {
 	 * (§4.2) still render.
 	 */
 	banner?: boolean;
-	/** The settings surface. `false` leaves it to the page; the required links still render. */
-	dialog?: boolean;
 	/**
 	 * Replacement text for unlocked wording slots, by slot id. A locked
-	 * slot keeps the pack's text (§5.3).
+	 * slot keeps the pack's text (§5.3). Replaced notice text delivers
+	 * nothing until acts can record it as a code label.
 	 */
 	text?: Readonly<Record<string, string>>;
 }
+
+export type SessionUIOptions = SessionUIBaseOptions &
+	(
+		| {
+				/** The settings surface. Defaults to `true`. */
+				dialog?: true;
+				onOpenSettings?: never;
+		  }
+		| {
+				/** `false` leaves settings to the page; the required links still render. */
+				dialog: false;
+				/**
+				 * Opens the page's own settings, which must render every
+				 * objection switch (§4.6). The settings link and the banner's
+				 * settings button call it; without it the settings link
+				 * delivers nothing.
+				 */
+				onOpenSettings: () => void;
+		  }
+	);
 
 export interface SessionUIHandle {
 	host: HTMLElement;
@@ -85,6 +105,8 @@ const resolveContainer = (container: SessionUIOptions['container']) => {
 };
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const SURFACE_ATTRIBUTE = 'data-inth-surface';
+const CARRIER_ATTRIBUTE = 'data-inth-carrier';
 
 /** The CPPA icon in its official colours (§4.6 icon). */
 const optOutIcon = (noStyle: boolean): SVGSVGElement => {
@@ -113,6 +135,73 @@ const langOf = (label: SurfaceLabel | null, surface: string) =>
 		? { dir: getTextDirection(label.lang), lang: label.lang }
 		: {};
 
+const keyOf = (node: Node): string =>
+	node instanceof Element
+		? `${node.tagName}#${node.getAttribute('data-testid') ?? node.getAttribute(CONTROL_ATTRIBUTE) ?? ''}`
+		: `#${node.nodeType}`;
+
+/**
+ * Updates `parent`'s children in place to match `next`: an element with
+ * the same tag and test id (or control) is kept and patched, so focus and
+ * a press in progress survive a state change. Listeners stay those of the
+ * kept element; every handler here reads the state when it runs.
+ */
+const morphChildren = function morphChildren(
+	parent: Element,
+	next: readonly Node[]
+): void {
+	const pool = new Map<string, Node[]>();
+	for (const child of parent.childNodes) {
+		const key = keyOf(child);
+		pool.set(key, [...(pool.get(key) ?? []), child]);
+	}
+	const kept = next.map((node) => {
+		const match = pool.get(keyOf(node))?.shift();
+		if (match === undefined) {
+			return node;
+		}
+		// oxlint-disable-next-line typescript/no-use-before-define -- Mutual recursion.
+		morph(match, node);
+		return match;
+	});
+	for (const rest of pool.values()) {
+		for (const node of rest) {
+			node.parentNode?.removeChild(node);
+		}
+	}
+	for (const [index, node] of kept.entries()) {
+		if (parent.childNodes[index] !== node) {
+			parent.insertBefore(node, parent.childNodes[index] ?? null);
+		}
+	}
+};
+
+const morph = function morph(from: Node, to: Node): void {
+	if (!(from instanceof Element && to instanceof Element)) {
+		if (from.nodeValue !== to.nodeValue) {
+			from.nodeValue = to.nodeValue;
+		}
+		return;
+	}
+	for (const { name } of [...from.attributes]) {
+		if (!to.hasAttribute(name)) {
+			from.removeAttribute(name);
+		}
+	}
+	for (const { name, value } of to.attributes) {
+		if (from.getAttribute(name) !== value) {
+			from.setAttribute(name, value);
+		}
+	}
+	if (from instanceof HTMLButtonElement && to instanceof HTMLButtonElement) {
+		from.disabled = to.disabled;
+	}
+	morphChildren(from, [...to.childNodes]);
+};
+
+const FOCUSABLE =
+	'a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])';
+
 /**
  * Renders the stock banner, settings and required links from a contract-2
  * session (impl/sdk.md §4.2). The required links (rights, the notice at
@@ -134,6 +223,7 @@ export const mountSessionUI = function mountSessionUI(
 ): SessionUIHandle {
 	const { banner: bannerStyles, dialog: dialogStyles } = classes;
 	const noStyle = options.noStyle ?? false;
+	const ownSettings = options.dialog !== false;
 	const reported = new Set<string>();
 	const overrides = options.text ?? {};
 	const textSession: SurfaceSession = Object.assign(
@@ -154,13 +244,19 @@ export const mountSessionUI = function mountSessionUI(
 					}
 					return own;
 				}
-				return { ...own, text: code };
+				return { ...own, code: true, text: code };
 			},
 		}
 	);
 	const controller = createSurfaceController(textSession, {
 		viewportWidth: window.innerWidth,
 	});
+	const openOwn = ownSettings ? undefined : options.onOpenSettings;
+	if (!(ownSettings || openOwn)) {
+		console.error(
+			'@inth/sdk: mountSessionUI with dialog: false needs onOpenSettings; the settings link delivers nothing without it.'
+		);
+	}
 	const styleText = [
 		noStyle || options.styles === false ? '' : `${stylesheet}\n${SESSION_CSS}`,
 		options.theme ? generateThemeCSS(options.theme) : '',
@@ -174,39 +270,73 @@ export const mountSessionUI = function mountSessionUI(
 		styleText,
 		options.nonce
 	);
-	const linksRegion = h('div');
 	const bannerRegion = h('div');
+	const linksRegion = h('div');
 	const dialogRegion = h('div');
-	ui.themeRoot.append(bannerRegion, dialogRegion, linksRegion);
+	// The links before the dialog: at equal z-index the dialog's overlay covers them.
+	ui.themeRoot.append(bannerRegion, linksRegion, dialogRegion);
 	let settingsOpen = false;
-	let cleanups: (() => void)[] = [];
+	// What had focus when settings opened, by test id or control: the banner holding it unmounts meanwhile.
+	let opener: string | null = null;
+	const bindings = new Map<Element, { key: string; stop: () => void }>();
 
 	// Settings open and close outside the controller's state; `paint` redraws for them.
 	const repaint = { paint: (): void => undefined };
+	const activeElement = () =>
+		ui.root instanceof ShadowRoot
+			? (ui.root.activeElement as HTMLElement | null)
+			: (document.activeElement as HTMLElement | null);
 	const host: SurfaceHost = {
 		closeSettings() {
+			if (!settingsOpen) {
+				return;
+			}
 			settingsOpen = false;
 			repaint.paint();
+			if (opener) {
+				ui.themeRoot.querySelector<HTMLElement>(opener)?.focus();
+			}
+			opener = null;
 		},
 		openSettings() {
+			if (!ownSettings) {
+				openOwn?.();
+				return;
+			}
+			if (settingsOpen) {
+				return;
+			}
+			const active = activeElement();
+			const testId = active?.getAttribute('data-testid');
+			const control = active?.getAttribute(CONTROL_ATTRIBUTE);
+			const quoted = (value: string) => value.replaceAll(/["\\]/gu, '\\$&');
+			opener = testId
+				? `[data-testid="${quoted(testId)}"]`
+				: control
+					? `[${CONTROL_ATTRIBUTE}="${quoted(control)}"]`
+					: null;
 			settingsOpen = true;
+			controller.settingsOpened();
 			repaint.paint();
+			dialogRegion
+				.querySelector<HTMLElement>(
+					`[data-testid="consent-dialog-content"] ${FOCUSABLE}`
+				)
+				?.focus();
 		},
 	};
+	const now = () => controller.getState();
 
-	const bound = function bound<T extends Element>(
-		control: string,
-		element: T
-	): T {
-		cleanups.push(controller.bind(control, element));
+	const bound = <T extends Element>(control: string, element: T): T => {
+		element.setAttribute(
+			control === 'surface' ? SURFACE_ATTRIBUTE : CONTROL_ATTRIBUTE,
+			control === 'surface' ? '' : control
+		);
 		return element;
 	};
 
-	const carrying = function carrying<T extends Element>(
-		carrier: CarrierId,
-		element: T
-	): T {
-		element.setAttribute('data-inth-carrier', carrier);
+	const carrying = <T extends Element>(carrier: CarrierId, element: T): T => {
+		element.setAttribute(CARRIER_ATTRIBUTE, carrier);
 		return element;
 	};
 
@@ -217,12 +347,13 @@ export const mountSessionUI = function mountSessionUI(
 		state: SurfaceState,
 		control: SurfaceControl,
 		text: string,
+		testId: string,
 		onclick: () => void,
 		href?: string
 	): HTMLElement {
 		const attrs = {
 			class: noStyle ? '' : bannerStyles.rightLink,
-			'data-testid': `consent-control-${control.id}`,
+			'data-testid': testId,
 			onclick,
 		};
 		const children = [
@@ -239,13 +370,15 @@ export const mountSessionUI = function mountSessionUI(
 
 	const status = (state: SurfaceState, id: string) =>
 		h(
-			'span',
-			{ 'data-testid': `consent-control-status-${id}`, role: 'status' },
+			'output',
+			{ 'data-testid': `consent-control-status-${id}` },
+			' ',
 			state.exercisedText
 		);
 
 	const switchButton = function switchButton(
 		row: Pick<SurfaceRowView, 'id' | 'checked' | 'disabled' | 'title'>,
+		testId: string,
 		onToggle: () => void
 	): HTMLElement {
 		return bound(
@@ -257,7 +390,9 @@ export const mountSessionUI = function mountSessionUI(
 					'aria-label': row.title,
 					class: noStyle ? '' : classes.switch.root,
 					'data-size': noStyle ? undefined : 'small',
+					'data-slot': 'switch',
 					'data-state': row.checked ? 'checked' : 'unchecked',
+					'data-testid': testId,
 					disabled: row.disabled,
 					onclick: onToggle,
 					role: 'switch',
@@ -265,8 +400,14 @@ export const mountSessionUI = function mountSessionUI(
 				},
 				h(
 					'span',
-					{ class: noStyle ? '' : classes.switch.track },
-					h('span', { class: noStyle ? '' : classes.switch.thumb })
+					{
+						class: noStyle ? '' : classes.switch.track,
+						'data-slot': 'switch-track',
+					},
+					h('span', {
+						class: noStyle ? '' : classes.switch.thumb,
+						'data-slot': 'switch-thumb',
+					})
 				)
 			)
 		);
@@ -274,28 +415,35 @@ export const mountSessionUI = function mountSessionUI(
 
 	/** The required links, on every page (§4.2). */
 	const renderLinks = function renderLinks(state: SurfaceState): HTMLElement[] {
-		const { persistent, text, view } = state;
+		const { persistent, text } = state;
 		const out: HTMLElement[] = [];
 		const { settings } = persistent;
 		if (settings) {
-			out.push(
-				carrying(
-					'settingsLink',
-					linkButton(state, settings, text.label(settings), () =>
-						host.openSettings()
-					)
-				)
+			const link = linkButton(
+				state,
+				settings,
+				text.label(settings),
+				`consent-control-${settings.id}`,
+				() => host.openSettings()
 			);
+			// The link delivers its notice only when it reaches the objection switches (§4.6).
+			out.push(ownSettings || openOwn ? carrying('settingsLink', link) : link);
 		}
 		for (const right of persistent.rights) {
 			out.push(
-				linkButton(state, right, text.label(right), () =>
-					controller.pressRight(right.id, 'first', host, undefined, view)
+				h(
+					'span',
+					{},
+					linkButton(
+						state,
+						right,
+						text.label(right),
+						`consent-control-${right.id}`,
+						() => now().persistent.actions.pressRight(right.id, host)
+					),
+					(right.exercised?.length ?? 0) > 0 ? status(state, right.id) : null
 				)
 			);
-			if ((right.exercised?.length ?? 0) > 0) {
-				out.push(status(state, right.id));
-			}
 		}
 		const nac = persistent.noticeAtCollection;
 		if (nac) {
@@ -306,10 +454,8 @@ export const mountSessionUI = function mountSessionUI(
 						state,
 						nac,
 						text.label(nac),
-						() =>
-							dropRejection(
-								controller.press(nac.id, { source: 'banner' }, view)
-							),
+						`consent-control-${nac.id}`,
+						() => dropRejection(now().persistent.actions.press(nac.id)),
 						state.noticeHref
 					)
 				)
@@ -321,8 +467,8 @@ export const mountSessionUI = function mountSessionUI(
 				bound(
 					signal.id,
 					h(
-						'span',
-						{ 'data-testid': 'consent-control-signal-status', role: 'status' },
+						'output',
+						{ 'data-testid': 'consent-control-signal-status' },
 						label(state, signal, text.label(signal))
 					)
 				)
@@ -334,10 +480,12 @@ export const mountSessionUI = function mountSessionUI(
 					h(
 						'nav',
 						{
-							'aria-label': text.slot('settingsLink.label')?.text,
+							'aria-label': persistent.label,
 							class: noStyle
 								? ''
 								: cx(SESSION_CLASSES.persistentLinks, bannerStyles.rights),
+							[BANNER_OPEN_ATTRIBUTE]:
+								state.banner !== null && options.banner !== false,
 							'data-testid': 'consent-persistent-links',
 							dir: text.dir,
 							lang: text.language,
@@ -356,7 +504,6 @@ export const mountSessionUI = function mountSessionUI(
 		if (!actions) {
 			return null;
 		}
-		const view = layer === 'first' ? (state.banner?.view ?? null) : state.view;
 		const element = renderActionFooter({
 			actions: {
 				...actions,
@@ -370,7 +517,13 @@ export const mountSessionUI = function mountSessionUI(
 				layer === 'first' ? 'consentBannerFooter' : 'consentWidgetFooter',
 			label: (action: PresentationAction) => state.labels[action] ?? action,
 			noStyle,
-			onAction: (action) => controller.act(action, layer, host, view),
+			onAction: (action) => {
+				const current = now();
+				(layer === 'first' ? current.banner?.actions : current.actions)?.act(
+					action,
+					host
+				);
+			},
 			slot: (el) => el,
 			subGroupTestId: `${testIdPrefix}-sub-group`,
 			testId: `${testIdPrefix}-root`,
@@ -403,68 +556,72 @@ export const mountSessionUI = function mountSessionUI(
 		return element;
 	};
 
+	/** A surface's links group (§4.2): rights, objection switches, close, then the lift confirmation. */
+	const linksBox = (testId: string, children: (Node | null)[]) =>
+		children.some(Boolean)
+			? h(
+					'div',
+					{ class: noStyle ? '' : bannerStyles.rights, 'data-testid': testId },
+					...children
+				)
+			: null;
+
 	/** The banner's first-layer rights, objection switches and close. */
-	const bannerExtras = function bannerExtras(
+	const bannerLinks = function bannerLinks(
 		state: SurfaceState,
 		shown: NonNullable<SurfaceState['banner']>
-	): HTMLElement[] {
+	): HTMLElement | null {
 		const { text } = state;
-		const extras: HTMLElement[] = [];
-		for (const right of shown.rights) {
-			extras.push(
-				linkButton(state, right, text.label(right), () =>
-					controller.pressRight(right.id, 'first', host, undefined, shown.view)
+		return linksBox('consent-banner-links', [
+			...shown.rights.map((right) =>
+				h(
+					'span',
+					{},
+					linkButton(
+						state,
+						right,
+						text.label(right),
+						`consent-banner-right-link-${right.id}`,
+						() => now().banner?.actions.pressRight(right.id, host)
+					),
+					(right.exercised?.length ?? 0) > 0 ? status(state, right.id) : null
 				)
-			);
-		}
-		for (const objection of shown.objections) {
-			const title = text.label(objection);
-			extras.push(
+			),
+			...shown.objections.map((objection) =>
 				carrying(
 					`objection:${objection.id}`,
-					h(
-						'label',
-						{ 'data-testid': `consent-banner-objection-${objection.id}` },
-						switchButton(
-							{
-								checked: objection.value === true,
-								disabled: objection.disabled === true,
-								id: objection.id,
-								title,
-							},
-							() =>
-								dropRejection(
-									controller.press(
-										objection.id,
-										{ source: 'banner', value: objection.value !== true },
-										shown.view
-									)
-								)
-						),
-						label(state, objection, title)
-					)
-				)
-			);
-		}
-		if (shown.close) {
-			extras.push(
-				bound(
-					shown.close.id,
-					h(
-						'button',
+					switchButton(
 						{
-							'aria-label': text.label(shown.close, state.closeText),
-							class: noStyle ? '' : dialogStyles.closeButton,
-							'data-testid': 'consent-banner-close-button',
-							onclick: () => controller.close(shown.view),
-							type: 'button',
+							checked: objection.value === true,
+							disabled: objection.disabled === true,
+							id: objection.id,
+							title: text.label(objection),
 						},
-						'×'
+						`consent-banner-objection-${objection.id}`,
+						() => {
+							const live = now().banner;
+							const current = live?.objections.find(
+								(c) => c.id === objection.id
+							);
+							dropRejection(
+								live?.actions.press(objection.id, {
+									value: current?.value !== true,
+								}) ?? Promise.resolve()
+							);
+						}
 					)
 				)
-			);
-		}
-		return extras;
+			),
+			shown.close
+				? linkButton(
+						state,
+						shown.close,
+						text.label(shown.close, state.closeText),
+						'consent-banner-right-link-close',
+						() => now().banner?.actions.close()
+					)
+				: null,
+		]);
 	};
 
 	const bannerHeader = function bannerHeader(
@@ -512,7 +669,6 @@ export const mountSessionUI = function mountSessionUI(
 			return [];
 		}
 		const { text } = state;
-		const extras = bannerExtras(state, shown);
 		const card = h(
 			'div',
 			{
@@ -524,16 +680,7 @@ export const mountSessionUI = function mountSessionUI(
 			},
 			bannerHeader(state, shown),
 			footer(state, 'first', 'consent-banner-footer'),
-			extras.length > 0
-				? h(
-						'div',
-						{
-							class: noStyle ? '' : bannerStyles.rights,
-							'data-testid': 'consent-banner-links',
-						},
-						...extras
-					)
-				: null
+			bannerLinks(state, shown)
 		);
 		const root = bound(
 			'surface',
@@ -576,7 +723,7 @@ export const mountSessionUI = function mountSessionUI(
 			'div',
 			{
 				class: noStyle ? '' : classes.accordion.item,
-				'data-testid': `consent-widget-row-${row.id}`,
+				'data-testid': `consent-widget-accordion-item-${row.id}`,
 			},
 			h(
 				'div',
@@ -592,9 +739,18 @@ export const mountSessionUI = function mountSessionUI(
 					},
 					row.title
 				),
-				switchButton(row, () =>
-					controller.toggle(row.id, !row.checked, state.view)
-				)
+				switchButton(row, `consent-widget-switch-${row.id}`, () => {
+					const current = now();
+					const find = (
+						rows: readonly SurfaceRowView[]
+					): SurfaceRowView | undefined =>
+						rows.find((r) => r.id === row.id) ??
+						rows.map((r) => find(r.children)).find(Boolean);
+					current.actions.toggle(
+						row.id,
+						!(find(current.rowViews)?.checked ?? row.checked)
+					);
+				})
 			),
 			row.note || row.children.length > 0
 				? h(
@@ -610,37 +766,85 @@ export const mountSessionUI = function mountSessionUI(
 		);
 	};
 
+	const confirmPanel = function confirmPanel(
+		state: SurfaceState
+	): HTMLElement | null {
+		const { confirm, text } = state;
+		if (!confirm) {
+			return null;
+		}
+		const deadline = new Date(confirm.deadline).toISOString();
+		return h(
+			'output',
+			{
+				'data-deadline': deadline,
+				'data-testid': 'consent-widget-confirm-lift',
+				role: 'alert',
+			},
+			state.confirmText,
+			' ',
+			h(
+				'time',
+				{ dateTime: deadline },
+				new Date(confirm.deadline).toLocaleTimeString(text.language, {
+					hour: '2-digit',
+					minute: '2-digit',
+				})
+			),
+			h(
+				'button',
+				{
+					'data-testid': 'consent-widget-confirm-lift-yes',
+					onclick: () => dropRejection(controller.confirmLift()),
+					type: 'button',
+				},
+				state.confirmYesText
+			),
+			h(
+				'button',
+				{
+					'data-testid': 'consent-widget-confirm-lift-cancel',
+					onclick: () => controller.cancelLift(),
+					type: 'button',
+				},
+				state.cancelText
+			)
+		);
+	};
+
 	const renderSettings = function renderSettings(
 		state: SurfaceState
 	): HTMLElement[] {
-		if (options.dialog === false || !settingsOpen || !state.envelope) {
+		if (!ownSettings || !settingsOpen || !state.envelope) {
 			return [];
 		}
-		const { text, view } = state;
-		const rights: HTMLElement[] = [];
-		for (const entry of state.rightEntries) {
+		const { text } = state;
+		const rights = state.rightEntries.map((entry) => {
 			const { control, right } = entry;
-			rights.push(
-				linkButton(state, control, entry.label, () =>
-					controller.pressRight(control.id, 'settings', host, right, view)
-				)
+			return h(
+				'span',
+				{},
+				linkButton(
+					state,
+					control,
+					entry.label,
+					`consent-banner-right-link-${control.id}`,
+					() => now().actions.pressRight(control.id, host, right)
+				),
+				entry.exercised ? status(state, control.id) : null,
+				entry.exercised
+					? h(
+							'button',
+							{
+								'data-testid': `consent-control-lift-${right}`,
+								onclick: () => now().actions.lift(control.id, right),
+								type: 'button',
+							},
+							state.liftText
+						)
+					: null
 			);
-			if (entry.exercised) {
-				rights.push(
-					status(state, control.id),
-					h(
-						'button',
-						{
-							'data-testid': `consent-control-lift-${right}`,
-							onclick: () => controller.lift(control.id, right, view),
-							type: 'button',
-						},
-						state.liftText
-					)
-				);
-			}
-		}
-		const { confirm } = state;
+		});
 		const content = bound(
 			'surface',
 			h(
@@ -686,63 +890,23 @@ export const mountSessionUI = function mountSessionUI(
 							class: noStyle ? '' : dialogStyles.content,
 							'data-testid': 'consent-dialog-content',
 						},
+						state.staleNote
+							? h(
+									'p',
+									{ 'data-testid': 'consent-dialog-stale', role: 'status' },
+									state.staleNote
+								)
+							: null,
 						h(
 							'div',
 							{ class: noStyle ? '' : classes.accordion.list },
 							...state.rowViews.map((row) => renderRow(state, row))
 						),
 						footer(state, 'settings', 'consent-widget-footer'),
-						rights.length > 0
-							? h(
-									'div',
-									{
-										class: noStyle ? '' : bannerStyles.rights,
-										'data-testid': 'consent-dialog-links',
-									},
-									...rights
-								)
-							: null,
-						confirm
-							? h(
-									'div',
-									{
-										'data-deadline': new Date(confirm.deadline).toISOString(),
-										'data-testid': 'consent-widget-confirm-lift',
-										role: 'alert',
-									},
-									state.confirmText,
-									' ',
-									h(
-										'time',
-										{ dateTime: new Date(confirm.deadline).toISOString() },
-										new Date(confirm.deadline).toLocaleTimeString(
-											text.language,
-											{
-												hour: '2-digit',
-												minute: '2-digit',
-											}
-										)
-									),
-									h(
-										'button',
-										{
-											'data-testid': 'consent-widget-confirm-lift-yes',
-											onclick: () => dropRejection(controller.confirmLift()),
-											type: 'button',
-										},
-										state.confirmYesText
-									),
-									h(
-										'button',
-										{
-											'data-testid': 'consent-widget-confirm-lift-cancel',
-											onclick: () => controller.cancelLift(),
-											type: 'button',
-										},
-										state.cancelText
-									)
-								)
-							: null
+						linksBox('consent-dialog-links', [
+							...rights,
+							confirmPanel(state),
+						])
 					)
 				)
 			)
@@ -753,6 +917,7 @@ export const mountSessionUI = function mountSessionUI(
 				class: noStyle
 					? ''
 					: cx(dialogStyles.overlay, dialogStyles.overlayVisible),
+				'data-testid': 'consent-dialog-overlay',
 			}),
 			h(
 				'div',
@@ -766,47 +931,87 @@ export const mountSessionUI = function mountSessionUI(
 		];
 	};
 
-	const focusKey = (element: Element | null) =>
-		element?.getAttribute(CONTROL_ATTRIBUTE) ??
-		element?.getAttribute('data-testid');
-
-	const render = function render(): void {
-		const active =
-			ui.root instanceof ShadowRoot
-				? ui.root.activeElement
-				: document.activeElement;
-		const key = active && ui.root.contains(active) ? focusKey(active) : null;
-		for (const cleanup of cleanups) {
-			cleanup();
-		}
-		cleanups = [];
-		const state = controller.getState();
-		bannerRegion.replaceChildren(...renderBanner(state));
-		dialogRegion.replaceChildren(...renderSettings(state));
-		linksRegion.replaceChildren(...renderLinks(state));
+	/** Binds and observes what the live tree renders, once per element. */
+	const sync = function sync(): void {
+		const live = new Map<Element, string>();
 		for (const element of ui.themeRoot.querySelectorAll(
-			'[data-inth-carrier]'
+			`[${CONTROL_ATTRIBUTE}],[${SURFACE_ATTRIBUTE}],[${CARRIER_ATTRIBUTE}]`
 		)) {
-			cleanups.push(
-				controller.observe(
-					element.getAttribute('data-inth-carrier') as CarrierId,
-					element
-				)
+			const control = element.hasAttribute(SURFACE_ATTRIBUTE)
+				? 'surface'
+				: element.getAttribute(CONTROL_ATTRIBUTE);
+			live.set(
+				element,
+				`${control ?? ''}|${element.getAttribute(CARRIER_ATTRIBUTE) ?? ''}`
 			);
 		}
-		if (key) {
-			ui.themeRoot
-				.querySelector<HTMLElement>(
-					`[${CONTROL_ATTRIBUTE}="${key}"],[data-testid="${key}"]`
-				)
-				?.focus();
+		for (const [element, entry] of bindings) {
+			if (live.get(element) !== entry.key) {
+				entry.stop();
+				bindings.delete(element);
+			}
+		}
+		for (const [element, key] of live) {
+			if (bindings.has(element)) {
+				continue;
+			}
+			const [control, carrier] = key.split('|');
+			const stops = [
+				control ? controller.bind(control, element) : undefined,
+				carrier
+					? controller.observe(carrier as CarrierId, element)
+					: undefined,
+			];
+			bindings.set(element, {
+				key,
+				stop: () => {
+					for (const stop of stops) {
+						stop?.();
+					}
+				},
+			});
 		}
 	};
 
-	// Escape closes settings and records nothing; it never dismisses a banner.
+	const render = function render(): void {
+		const state = controller.getState();
+		morphChildren(bannerRegion, renderBanner(state));
+		morphChildren(linksRegion, renderLinks(state));
+		morphChildren(dialogRegion, renderSettings(state));
+		sync();
+	};
+
 	const onKeyDown = (event: KeyboardEvent) => {
-		if (event.key === 'Escape' && settingsOpen) {
+		if (!settingsOpen) {
+			return;
+		}
+		// Escape closes settings and records nothing; it never dismisses a banner.
+		if (event.key === 'Escape') {
 			controller.closeSettings(host);
+			return;
+		}
+		if (event.key !== 'Tab') {
+			return;
+		}
+		const dialog = dialogRegion.querySelector('[role="dialog"]');
+		const focusable = [
+			...(dialog?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []),
+		];
+		const first = focusable[0];
+		const last = focusable.at(-1);
+		const active = activeElement();
+		if (!(first && last)) {
+			return;
+		}
+		if (!dialog?.contains(active)) {
+			event.preventDefault();
+			first.focus();
+		} else if (event.shiftKey && active === first) {
+			event.preventDefault();
+			last.focus();
+		} else if (!event.shiftKey && active === last) {
+			event.preventDefault();
+			first.focus();
 		}
 	};
 	document.addEventListener('keydown', onKeyDown);
@@ -819,9 +1024,10 @@ export const mountSessionUI = function mountSessionUI(
 		destroy() {
 			document.removeEventListener('keydown', onKeyDown);
 			unsubscribe();
-			for (const cleanup of cleanups) {
-				cleanup();
+			for (const entry of bindings.values()) {
+				entry.stop();
 			}
+			bindings.clear();
 			controller.dispose();
 			ui.releaseScheme();
 			ui.host.remove();

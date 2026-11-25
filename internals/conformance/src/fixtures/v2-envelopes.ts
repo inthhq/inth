@@ -27,7 +27,13 @@ import type {
 	V2WireCommand,
 } from '@inth/sdk-schema/v2';
 
-export type V2Place = 'DE' | 'US-CA' | 'GB' | 'GB-objection' | 'joint';
+export type V2Place =
+	| 'DE'
+	| 'US-CA'
+	| 'GB'
+	| 'GB-objection'
+	| 'GB-first-layer'
+	| 'joint';
 
 const T0 = '2026-06-01T00:00:00Z';
 
@@ -245,6 +251,30 @@ const policies: Record<
 				placement: 'persistent-link',
 				scope: 'device',
 				version: version('settings-link', ['posthog']),
+			},
+		],
+		operations: operations.filter((o) => o.id === 'posthog'),
+		rights: [],
+		signals: [],
+		territory: 'GB',
+	},
+	// An objectable operation whose objection switch is on the first layer.
+	'GB-first-layer': {
+		constraints: [
+			consent('posthog', 'measurement', {
+				pack: 'gb-duaa',
+				requirement: 'objectable',
+				sources: ['DUAA s.112'],
+			}),
+		],
+		duties: { objectionPlacement: 'first-layer' },
+		notices: [
+			{
+				id: 'gb-duaa:first-layer',
+				operations: ['posthog'],
+				placement: 'first-layer',
+				scope: 'device',
+				version: version('first-layer', ['posthog']),
 			},
 		],
 		operations: operations.filter((o) => o.id === 'posthog'),

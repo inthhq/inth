@@ -1,0 +1,160 @@
+/**
+ * The DOM every stock contract-2 renderer (impl/sdk.md §4.2) produces, so
+ * the browser, React, Vue, Svelte, Angular and Astro surfaces stay
+ * interchangeable for tests, the render check and customer CSS. React's
+ * markup is the reference. `sessionDomViolations` checks a rendered tree.
+ *
+ * Per control kind:
+ *
+ * | Kind | Where | Element | Test id | Attributes |
+ * | --- | --- | --- | --- | --- |
+ * | `links:settings` | required links | `button` | `consent-control-links:settings` | `data-inth-control`, `data-inth-carrier="settingsLink"` |
+ * | `right-link` (persistent) | required links | `span` > `button` [+ `output`] | `consent-control-<id>`, `consent-control-status-<id>` | `data-inth-control` |
+ * | `notice-at-collection-link` | required links | `a[href]` | `consent-control-notice-at-collection` | `data-inth-carrier="noticeAtCollection"` |
+ * | `signal-status` | required links | `output` | `consent-control-signal-status` | `data-inth-control` |
+ * | `right-link` | banner or settings links | `span` > `button` [+ `output`] [+ lift `button`] | `consent-banner-right-link-<id>`, `consent-control-status-<id>`, `consent-control-lift-<right>` | `data-inth-control` |
+ * | `objection-switch` (first layer) | banner links | `button[role=switch]` | `consent-banner-objection-<id>` | `aria-checked`, `aria-label`, `data-inth-carrier="objection:<id>"` |
+ * | `close` | banner links, last | `button` with its text | `consent-banner-right-link-close` | `data-inth-control` |
+ * | switch rows | settings | `div` > … `button[role=switch]` [+ `div` nested] | `consent-widget-accordion-item-<id>`, `consent-widget-switch-<id>`, `consent-widget-nested-<id>` | `aria-checked`, `aria-label`, `data-inth-control` |
+ * | two-step lift | settings links, last | `output[role=alert]` > `time`, `button`×2 | `consent-widget-confirm-lift`, `-yes`, `-cancel` | `data-deadline` |
+ *
+ * Order: the required links region lists the settings link, the rights, the
+ * notice at collection, then the signal line. A surface's links group
+ * (`consent-banner-links`, `consent-dialog-links`) lists rights, objection
+ * switches, close, then the lift confirmation.
+ */
+
+export const SESSION_DOM = {
+	bannerLinks: 'consent-banner-links',
+	close: 'consent-banner-right-link-close',
+	confirmLift: 'consent-widget-confirm-lift',
+	confirmLiftCancel: 'consent-widget-confirm-lift-cancel',
+	confirmLiftYes: 'consent-widget-confirm-lift-yes',
+	dialogLinks: 'consent-dialog-links',
+	lift: (right: string) => `consent-control-lift-${right}`,
+	nested: (id: string) => `consent-widget-nested-${id}`,
+	objection: (id: string) => `consent-banner-objection-${id}`,
+	persistentLink: (id: string) => `consent-control-${id}`,
+	persistentLinks: 'consent-persistent-links',
+	rightLink: (id: string) => `consent-banner-right-link-${id}`,
+	row: (id: string) => `consent-widget-accordion-item-${id}`,
+	signalStatus: 'consent-control-signal-status',
+	status: (id: string) => `consent-control-status-${id}`,
+	switch: (id: string) => `consent-widget-switch-${id}`,
+} as const;
+
+const testIdOf = (element: Element) => element.getAttribute('data-testid') ?? '';
+
+const startsWith = (element: Element, prefix: string) =>
+	testIdOf(element).startsWith(prefix);
+
+/** One line per way `root`'s contract-2 surfaces differ from {@link SESSION_DOM}. */
+// oxlint-disable-next-line max-statements, complexity -- One walk over the contract's rules.
+export const sessionDomViolations = function sessionDomViolations(
+	root: ParentNode
+): string[] {
+	const out: string[] = [];
+	const all = (selector: string) => [...root.querySelectorAll(selector)];
+	const isSwitch = (el: Element, what: string) => {
+		if (
+			el.tagName !== 'BUTTON' ||
+			el.getAttribute('role') !== 'switch' ||
+			!el.hasAttribute('aria-checked') ||
+			!el.getAttribute('aria-label')
+		) {
+			out.push(`${what}: not a labelled button[role=switch] with aria-checked`);
+		}
+	};
+	for (const el of all('[data-testid^="consent-banner-objection-"]')) {
+		isSwitch(el, testIdOf(el));
+		const id = testIdOf(el).slice('consent-banner-objection-'.length);
+		if (el.getAttribute('data-inth-carrier') !== `objection:${id}`) {
+			out.push(`${testIdOf(el)}: carries no objection:${id}`);
+		}
+	}
+	for (const el of all('[data-testid^="consent-widget-switch-"]')) {
+		isSwitch(el, testIdOf(el));
+		if (!el.closest('[data-testid^="consent-widget-accordion-item-"]')) {
+			out.push(`${testIdOf(el)}: outside its row`);
+		}
+	}
+	for (const el of all('[data-testid^="consent-control-status-"]')) {
+		if (el.tagName !== 'OUTPUT') {
+			out.push(`${testIdOf(el)}: not an output`);
+		}
+	}
+	for (const el of all(`[data-testid="${SESSION_DOM.confirmLift}"]`)) {
+		if (
+			el.tagName !== 'OUTPUT' ||
+			el.getAttribute('role') !== 'alert' ||
+			!el.hasAttribute('data-deadline')
+		) {
+			out.push(`${SESSION_DOM.confirmLift}: not an output[role=alert] with data-deadline`);
+		}
+		if (el.parentElement?.getAttribute('data-testid') !== SESSION_DOM.dialogLinks) {
+			out.push(`${SESSION_DOM.confirmLift}: not in ${SESSION_DOM.dialogLinks}`);
+		}
+	}
+	for (const el of all(`[data-testid="${SESSION_DOM.close}"]`)) {
+		if (el.tagName !== 'BUTTON' || (el.textContent ?? '').trim() === '') {
+			out.push(`${SESSION_DOM.close}: not a button with its text`);
+		}
+	}
+	for (const nav of all(`[data-testid="${SESSION_DOM.persistentLinks}"]`)) {
+		if (nav.tagName !== 'NAV' || !nav.getAttribute('aria-label')) {
+			out.push(`${SESSION_DOM.persistentLinks}: not a labelled nav`);
+		}
+		const settings = nav.querySelector('[data-inth-control="links:settings"]');
+		if (settings && nav.getAttribute('aria-label') === settings.textContent) {
+			out.push(`${SESSION_DOM.persistentLinks}: named like the settings link`);
+		}
+		const rank = (child: Element) => {
+			if (child.getAttribute('data-inth-control') === 'links:settings') {
+				return 0;
+			}
+			if (child.tagName === 'SPAN') {
+				return 1;
+			}
+			if (child.getAttribute('data-inth-carrier') === 'noticeAtCollection') {
+				return child.tagName === 'A' ? 2 : -1;
+			}
+			return testIdOf(child) === SESSION_DOM.signalStatus &&
+				child.tagName === 'OUTPUT'
+				? 3
+				: -1;
+		};
+		const ranks = [...nav.children].map(rank);
+		if (ranks.includes(-1) || ranks.some((r, i) => i > 0 && r < (ranks[i - 1] ?? 0))) {
+			out.push(`${SESSION_DOM.persistentLinks}: children ${ranks.join(',')}`);
+		}
+		for (const span of nav.querySelectorAll(':scope > span')) {
+			const link = span.firstElementChild;
+			if (link?.tagName !== 'BUTTON' || !startsWith(link, 'consent-control-')) {
+				out.push(`${SESSION_DOM.persistentLinks}: a right without its button first`);
+			}
+		}
+	}
+	for (const box of all(
+		`[data-testid="${SESSION_DOM.bannerLinks}"],[data-testid="${SESSION_DOM.dialogLinks}"]`
+	)) {
+		const rank = (child: Element) => {
+			if (child.tagName === 'SPAN') {
+				return startsWith(child.firstElementChild ?? child, 'consent-banner-right-link-')
+					? 0
+					: -1;
+			}
+			if (startsWith(child, 'consent-banner-objection-')) {
+				return 1;
+			}
+			if (testIdOf(child) === SESSION_DOM.close) {
+				return 2;
+			}
+			return testIdOf(child) === SESSION_DOM.confirmLift ? 3 : -1;
+		};
+		const ranks = [...box.children].map(rank);
+		if (ranks.includes(-1) || ranks.some((r, i) => i > 0 && r < (ranks[i - 1] ?? 0))) {
+			out.push(`${testIdOf(box)}: children ${ranks.join(',')}`);
+		}
+	}
+	return out;
+};

@@ -95,8 +95,26 @@ export const SHEET_BELOW_PX = 640;
 export const ENGLISH_SURFACE_TEXT = {
 	exercised: 'Request honored',
 	needsGuardian: 'Needs a parent or guardian',
+	privacyLinks: 'Privacy links',
 	save: 'Save',
 } as const;
+
+/**
+ * A readable title for an unlocked control the pack sent no slot for:
+ * its purpose, operation or activity in words, never its id.
+ */
+export const fallbackTitle = function fallbackTitle(
+	control: SurfaceControl
+): string {
+	const name =
+		control.kind === 'purpose-switch'
+			? control.purposes?.[0] ?? control.id.slice(control.id.indexOf(':') + 1)
+			: control.kind === 'separate-switch' && control.activity
+				? control.activity
+				: (control.operation ?? control.id.slice(control.id.indexOf(':') + 1));
+	const words = name.split(/[/:#@_-]+/u).filter(Boolean).join(' ');
+	return words.charAt(0).toUpperCase() + words.slice(1);
+};
 
 const ACTION_KINDS: Readonly<Record<string, SurfaceAction>> = {
 	'accept-all': 'accept',
@@ -110,6 +128,8 @@ export interface SurfaceLabel {
 	/** The text's own language, for locked legal text kept in its original (§5.4). */
 	readonly lang: string;
 	readonly locked: boolean;
+	/** Text code put in place of the pack's; acts do not carry it yet, so it delivers nothing. */
+	readonly code?: boolean;
 }
 
 export interface SurfaceText {
@@ -424,8 +444,12 @@ export const carrierTargets = function carrierTargets(
 	}
 	const links = surfaceLinks(env);
 	if (links.noticeAtCollection) {
-		out.noticeAtCollection = versions(
-			(n) => n.placement === 'persistent-link' && n.id !== SETTINGS_LINK_NOTICE
+		// The link delivers its own notice: the one it names, else the notices at collection.
+		const own = links.noticeAtCollection.notice;
+		out.noticeAtCollection = versions((n) =>
+			own
+				? n.id === own.id && n.version === own.version
+				: n.placement === 'persistent-link' && n.id !== SETTINGS_LINK_NOTICE
 		);
 	}
 	const carried = links.settings?.notice;

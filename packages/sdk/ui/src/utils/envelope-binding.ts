@@ -5,6 +5,8 @@
  * a pure projection of the session and a framework can bring its own.
  */
 
+import { SHEET_BELOW_PX } from './envelope-surface';
+
 export const CONTROL_ATTRIBUTE = 'data-inth-control';
 
 /** The session member binding uses. */
@@ -20,7 +22,9 @@ export interface SurfaceAdapter {
 	/**
 	 * Calls `visible` once `element` has been at least half inside its
 	 * clipped viewport for a frame, and at that frame is still connected,
-	 * rendered and half visible. Never synchronous.
+	 * rendered, half visible and not covered by another element. It checks
+	 * again every frame while half visible, so an element uncovered later
+	 * is still seen. Never synchronous.
 	 */
 	observeVisible: (element: Element, visible: () => void) => () => void;
 	/** Runs `run` after `ms`. */
@@ -29,6 +33,11 @@ export interface SurfaceAdapter {
 	watchViewport: (listener: (width: number) => void) => () => void;
 	/** The viewport width now, read only after first paint. */
 	viewportWidth: () => number | undefined;
+	/**
+	 * Whether the viewport is under the sheet breakpoint now, by the same
+	 * media query the stylesheet uses; `undefined` without `matchMedia`.
+	 */
+	narrow?: () => boolean | undefined;
 }
 
 export const bindControl = function bindControl(
@@ -78,35 +87,66 @@ const rendered = function rendered(element: Element): boolean {
 const HALF = 0.5;
 
 /**
+ * Whether the topmost element at `element`'s centre is `element` or inside
+ * it, asked of its own root so a shadow tree answers for itself. Without
+ * `elementFromPoint` (jsdom) nothing can be shown covered.
+ */
+const uncovered = function uncovered(element: Element): boolean {
+	const root = element.getRootNode() as Document | ShadowRoot;
+	if (typeof root.elementFromPoint !== 'function') {
+		return true;
+	}
+	const rect = element.getBoundingClientRect();
+	const view = element.ownerDocument.defaultView;
+	const x = Math.min(
+		Math.max(rect.left + rect.width / 2, 0),
+		(view?.innerWidth ?? rect.right) - 1
+	);
+	const y = Math.min(
+		Math.max(rect.top + rect.height / 2, 0),
+		(view?.innerHeight ?? rect.bottom) - 1
+	);
+	const hit = root.elementFromPoint(x, y);
+	return hit !== null && (hit === element || element.contains(hit));
+};
+
+/**
  * The browser adapter. Without `IntersectionObserver` nothing can show an
  * element was seen, so nothing is delivered.
  */
 export const createDomAdapter = function createDomAdapter(): SurfaceAdapter {
 	return {
+		narrow: () =>
+			typeof matchMedia === 'function'
+				? matchMedia(`(max-width: ${SHEET_BELOW_PX - 1}px)`).matches
+				: undefined,
 		observeVisible(element, visible) {
 			if (typeof IntersectionObserver === 'undefined') {
 				return () => undefined;
 			}
 			let ratio = 0;
 			let cancelFrame: (() => void) | undefined;
+			const check = () => {
+				cancelFrame = undefined;
+				if (ratio < HALF || !element.isConnected) {
+					return;
+				}
+				if (rendered(element) && uncovered(element)) {
+					observer.disconnect();
+					visible();
+					return;
+				}
+				cancelFrame = nextFrame(check);
+			};
 			const observer = new IntersectionObserver(
 				(entries) => {
 					ratio = entries.at(-1)?.intersectionRatio ?? ratio;
-					cancelFrame?.();
-					cancelFrame =
-						ratio >= HALF
-							? nextFrame(() => {
-									cancelFrame = undefined;
-									if (
-										element.isConnected &&
-										ratio >= HALF &&
-										rendered(element)
-									) {
-										observer.disconnect();
-										visible();
-									}
-								})
-							: undefined;
+					if (ratio >= HALF) {
+						cancelFrame ??= nextFrame(check);
+					} else {
+						cancelFrame?.();
+						cancelFrame = undefined;
+					}
 				},
 				{ threshold: HALF }
 			);
