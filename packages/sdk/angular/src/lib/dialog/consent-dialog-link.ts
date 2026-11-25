@@ -136,10 +136,14 @@ export class ConsentDialogLink {
 		if (this.right() !== 'opt-out') {
 			return null;
 		}
-		return resolveOptOutLink(
+		const link = resolveOptOutLink(
 			this.consent.copy(),
 			this.consent.presentation()?.optOutLink
 		);
+		// Contract 2: the label is the pack's.
+		return this.#session
+			? { ...link, label: this.#session.privacyChoicesLabel(link.variant) }
+			: link;
 	});
 
 	#icon: SVGSVGElement | null = null;

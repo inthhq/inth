@@ -21,6 +21,7 @@ import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import type {
 	SurfaceHost,
+	SurfaceRowView,
 	SurfaceSource,
 	SurfaceState,
 } from '@inth/sdk/ui/utils/envelope-controller';
@@ -48,7 +49,6 @@ interface RightEntry {
 export interface SessionLinksView {
 	readonly cancelText: string;
 	readonly close: SurfaceControl | undefined;
-	readonly closeText: string;
 	readonly confirm: { readonly at: string; readonly time: string } | null;
 	readonly confirmText: string;
 	readonly confirmYesText: string;
@@ -93,7 +93,6 @@ export const sessionLinksView = function sessionLinksView(
 	return {
 		cancelText: state.cancelText,
 		close,
-		closeText: state.closeText,
 		confirm: deadline && {
 			at: deadline.toISOString(),
 			time: deadline.toLocaleTimeString(state.text.language, {
@@ -192,7 +191,6 @@ export const sessionLinksView = function sessionLinksView(
 				data-testid="consent-banner-right-link-close"
 				[inthSessionBind]="close.id"
 				[inthSessionLabel]="close"
-				[inthSessionLabelFallback]="links.closeText"
 				(click)="session?.close()"
 			></button>
 		}
@@ -265,7 +263,7 @@ export class SessionLinks {
 
 	/** A control's label from the session's wording. @internal */
 	protected label(control: SurfaceControl): string {
-		return this.session?.state().text.label(control) ?? control.id;
+		return this.session?.state().text.label(control) ?? '';
 	}
 
 	/** A right link's title exercises the right (§4.2). @internal */
@@ -351,10 +349,21 @@ const SESSION_ROW_TEST_IDS = {
 							[attr.lang]="row.lang === language() ? null : row.lang"
 							>{{ row.title }}</span
 						>
+						@if (row.description) {
+							<span
+								[attr.class]="cx(styles.categoryDescription)"
+								[attr.id]="nameId(row.id) + '-description'"
+								[attr.lang]="otherLang(row.descriptionLang)"
+								[attr.data-testid]="'consent-widget-description-' + row.id"
+								>{{ row.description }}</span
+							>
+						}
 						@if (row.note) {
 							<span
 								[attr.class]="cx(styles.categoryDescription)"
 								[attr.id]="nameId(row.id) + '-note'"
+								[attr.lang]="otherLang(row.noteLang)"
+								[attr.data-testid]="'consent-widget-note-' + row.id"
 								>{{ row.note }}</span
 							>
 						}
@@ -364,7 +373,7 @@ const SESSION_ROW_TEST_IDS = {
 						[checked]="row.checked"
 						[disabled]="row.disabled"
 						[attr.aria-label]="row.title"
-						[attr.aria-describedby]="row.note ? nameId(row.id) + '-note' : null"
+						[attr.aria-describedby]="describedBy(row)"
 						[attr.data-inth-control]="row.id"
 						[attr.data-testid]="'consent-widget-switch-' + row.id"
 						[inthSessionBind]="row.id"
@@ -433,7 +442,21 @@ export class SessionRows {
 		return cx(this.#noStyle(), ...names);
 	}
 
-	/** A row's name id; its note's is this plus `-note`. @internal */
+	/** A row text's `lang`, when it is not the surface's (§5.4). @internal */
+	protected otherLang(lang: string | undefined): string | null {
+		return lang === undefined || lang === this.language() ? null : lang;
+	}
+
+	/** The switch's description: the purpose's description, then the row's note. @internal */
+	protected describedBy(row: SurfaceRowView): string | null {
+		const ids = [
+			row.description ? `${this.nameId(row.id)}-description` : null,
+			row.note ? `${this.nameId(row.id)}-note` : null,
+		].filter((id) => id !== null);
+		return ids.length > 0 ? ids.join(' ') : null;
+	}
+
+	/** A row's name id; its description's and note's add `-description` and `-note`. @internal */
 	protected nameId(id: string): string {
 		return `${this.idPrefix()}-row-${id.replaceAll(/[^\w-]/gu, '-')}`;
 	}

@@ -19,7 +19,6 @@ import {
 	effect,
 	inject,
 	input,
-	isDevMode,
 	linkedSignal,
 	PLATFORM_ID,
 	signal,
@@ -54,11 +53,7 @@ import dialogStyles from '@inth/sdk/ui/styles/components/consent-dialog';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import type { AllThemeKeys } from '@inth/sdk/ui/theme';
-import {
-	resolveBrandingTag,
-	resolveLegalLinkEntries,
-	tabbableElements,
-} from '@inth/sdk/ui/utils';
+import { resolveBrandingTag, tabbableElements } from '@inth/sdk/ui/utils';
 import type { SurfaceHost } from '@inth/sdk/ui/utils/envelope-controller';
 import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
 import { SAVE_CONTROL } from '@inth/sdk/ui/utils/envelope-surface';
@@ -89,7 +84,11 @@ import {
 import { SurfaceDraft } from '../parts/surface-draft';
 import { BrandMarkIcon } from '../shared/brand-mark-icon';
 import { ConsentSession } from '../shared/consent-session';
-import { InlineLegalLinks } from '../shared/inline-legal-links';
+import {
+	InlineLegalLinks,
+	legalLinkEntries,
+	packLegalLabels,
+} from '../shared/inline-legal-links';
 import type { LegalLinkSelection } from '../shared/inline-legal-links';
 import { SessionBinding } from '../shared/session-binding';
 import type { ContainerModule, PromptSurfaceOptions } from './prompt-loaders';
@@ -119,22 +118,9 @@ const isSummaryAction = (action: PresentationAction): action is SummaryAction =>
  */
 type SessionAction = SummaryAction | 'dismiss' | 'save';
 
-const lockedReported = new Set<string>();
-
-/** Reports, once, an input a locked first-layer text ignores (§5.3). */
-const reportLocked = function reportLocked(which: 'title' | 'body'): void {
-	if (!lockedReported.has(which)) {
-		lockedReported.add(which);
-		console.error(
-			`@inth/angular: firstLayer.${which} is locked; the pack's text stays and the override is ignored.`
-		);
-	}
-};
-
 /** Text kept in another language than the surface carries its `lang` and `dir` (§5.4). */
 interface ShownText {
 	readonly text: string | undefined;
-	readonly locked: boolean;
 	readonly lang: string | null;
 	readonly dir: string | null;
 }
@@ -142,7 +128,6 @@ interface ShownText {
 const NO_TEXT: ShownText = {
 	dir: null,
 	lang: null,
-	locked: false,
 	text: undefined,
 };
 
@@ -206,7 +191,7 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 				[attr.style]="rootPart().style"
 				[attr.data-model]="session ? null : model()"
 				[attr.data-prompt]="prompt()"
-				[attr.data-container]="sessionContainer()"
+				[attr.data-container]="sessionPlacement()"
 				[attr.data-placement]="layout().placement"
 				[attr.data-flow]="layout().flow"
 				[attr.data-edge-style]="layout().edgeStyle"
@@ -217,7 +202,8 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 				[attr.data-animation]="options().disableAnimation ? 'off' : null"
 				data-testid="consent-banner-root"
 				data-inth-surface="banner"
-				[attr.dir]="textDirection()"
+				[attr.dir]="sessionDir() ?? textDirection()"
+				[attr.lang]="sessionLanguage()"
 				[attr.inert]="phase() === 'leaving' ? '' : null"
 				[inthSessionBind]="session ? 'surface' : undefined"
 			>
@@ -286,7 +272,6 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 									[inthSessionCarrier]="
 										carriesFirstLayer() ? 'firstLayer' : undefined
 									"
-									[inthSessionCode]="codeBody()"
 									data-testid="consent-banner-description"
 								>
 									{{ description(copy().barDescription) }}
@@ -294,6 +279,7 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 										<span
 											inth-inline-legal-links
 											[links]="barLinks()"
+											[packLabels]="packLegal()"
 											[testIdPrefix]="'consent-banner-legal-link'"
 										></span>
 									}
@@ -371,7 +357,6 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 									[inthSessionCarrier]="
 										carriesFirstLayer() ? 'firstLayer' : undefined
 									"
-									[inthSessionCode]="codeBody()"
 									data-testid="consent-banner-description"
 								>
 									{{ description(copy().description) }}
@@ -379,6 +364,7 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 										<span
 											inth-inline-legal-links
 											[links]="links()"
+											[packLabels]="packLegal()"
 											[testIdPrefix]="'consent-banner-legal-link'"
 										></span>
 									}
@@ -889,10 +875,28 @@ export class PromptSurface {
 			this.#sessionState()?.banner?.view.envelope.hash ??
 			this.#consent.snapshot().policyRule.prompt
 	);
-	/** Contract 2: the envelope's container, for `data-container`. @internal */
-	protected readonly sessionContainer = computed(
-		() => this.#sessionState()?.container ?? null
+	/**
+	 * Contract 2: the envelope's container on desktop, as its placement
+	 * (`card-start`, `drawer-end`…), for `data-container`.
+	 *
+	 * @internal
+	 */
+	protected readonly sessionPlacement = computed(
+		() => this.#sessionState()?.layout?.desktop.placement ?? null
 	);
+	/** Contract 2: the surface's language and direction (§5.4). @internal */
+	protected readonly sessionLanguage = computed(
+		() => this.#sessionState()?.text.language ?? null
+	);
+	/** @internal */
+	protected readonly sessionDir = computed(
+		() => this.#sessionState()?.text.dir ?? null
+	);
+	/** Contract 2: the legal links' labels from the pack. @internal */
+	protected readonly packLegal = computed(() => {
+		const state = this.#sessionState();
+		return state ? packLegalLabels(state) : undefined;
+	});
 	readonly #activeUI = computed(() => this.#consent.activeUI() ?? 'none');
 	readonly #wantsShow = computed(() => {
 		const state = this.#sessionState();
@@ -1035,21 +1039,26 @@ export class PromptSurface {
 		() => this.#sessionState()?.staleNote ?? null
 	);
 	/**
-	 * Contract 2: the first layer's text as the banner opened. Locked pack
-	 * text wins over the inputs (§5.3).
+	 * Contract 2: the first layer's text as the banner opened, the pack's
+	 * only: no input replaces it.
 	 */
 	readonly #shownText = (which: 'title' | 'body') =>
 		computed((): ShownText => {
 			const state = this.#sessionState();
-			const shown: SurfaceLabel | null = state?.banner?.[which] ?? null;
-			if (!(state && shown)) {
+			if (!state) {
 				return NO_TEXT;
+			}
+			const shown: SurfaceLabel | null = state.banner?.[which] ?? null;
+			if (!shown) {
+				return {
+					...NO_TEXT,
+					text: which === 'title' ? state.title : state.description,
+				};
 			}
 			const other = shown.lang !== state.text.language;
 			return {
 				dir: other ? getTextDirection(shown.lang) : null,
 				lang: other ? shown.lang : null,
-				locked: shown.locked,
 				text: shown.text,
 			};
 		});
@@ -1061,19 +1070,12 @@ export class PromptSurface {
 	protected readonly carriesFirstLayer = computed(
 		() => (this.#sessionState()?.banner?.body ?? null) !== null
 	);
-	/** Contract 2: a description input in place of unlocked notice text delivers nothing. @internal */
-	protected readonly codeBody = computed(
-		() => !this.bodyText().locked && this.options().description !== undefined
-	);
 	/** @internal */
-	protected readonly heading = computed(() => {
-		const shown = this.titleText();
-		return (
-			this.#refuseLocked('title', shown.locked, this.options().heading) ??
-			shown.text ??
-			this.copy().title
-		);
-	});
+	protected readonly heading = computed(() =>
+		this.session
+			? (this.titleText().text ?? '')
+			: (this.options().heading ?? this.copy().title)
+	);
 	/** @internal */
 	protected readonly textDirection = computed(() =>
 		getTextDirection(this.#consent.translations()?.language)
@@ -1116,14 +1118,22 @@ export class PromptSurface {
 	 */
 	protected readonly hasLinks = computed(
 		() =>
-			resolveLegalLinkEntries(this.#consent.legalLinks(), this.links()).length >
-			0
+			legalLinkEntries(
+				this.#consent.legalLinks(),
+				this.links(),
+				undefined,
+				this.packLegal()
+			).length > 0
 	);
 	/** @internal */
 	protected readonly hasBarLinks = computed(
 		() =>
-			resolveLegalLinkEntries(this.#consent.legalLinks(), this.barLinks())
-				.length > 0
+			legalLinkEntries(
+				this.#consent.legalLinks(),
+				this.barLinks(),
+				undefined,
+				this.packLegal()
+			).length > 0
 	);
 
 	/** @internal */
@@ -1234,14 +1244,16 @@ export class PromptSurface {
 		return cx(this.#noStyle(), ...names);
 	}
 
-	/** The description, the first layer's under contract 2. @internal */
+	/**
+	 * The description: the input, else `fallback`; under contract 2 the
+	 * pack's first layer only.
+	 *
+	 * @internal
+	 */
 	protected description(fallback: string): string {
-		const shown = this.bodyText();
-		return (
-			this.#refuseLocked('body', shown.locked, this.options().description) ??
-			shown.text ??
-			fallback
-		);
+		return this.session
+			? (this.bodyText().text ?? '')
+			: (this.options().description ?? fallback);
 	}
 
 	/** Contract 2: the banner footer's control for `action`. @internal */
@@ -1263,8 +1275,8 @@ export class PromptSurface {
 	}
 
 	/**
-	 * A button's text: under contract 2 a locked control's pack text, then
-	 * the input, then the envelope's wording, then the stock copy.
+	 * A button's text: the input, else the stock copy; under contract 2 the
+	 * pack's label for the control the button presses, and nothing else.
 	 *
 	 * @internal
 	 */
@@ -1285,14 +1297,9 @@ export class PromptSurface {
 		} else {
 			id = this.firstControl(action);
 		}
-		const locked =
+		const shown =
 			id === undefined ? undefined : this.session?.text(`control.${id}`);
-		return (
-			(locked?.locked ? locked.text : undefined) ??
-			own ??
-			state.labels[action] ??
-			fallback
-		);
+		return shown?.text ?? state.labels[action] ?? '';
 	}
 
 	/**
@@ -1327,21 +1334,6 @@ export class PromptSurface {
 		return className
 			? `${className} ${SESSION_CLASSES.equalWeight}`
 			: SESSION_CLASSES.equalWeight;
-	}
-
-	/** Reports, once, an input a locked first-layer text ignores. */
-	#refuseLocked(
-		which: 'title' | 'body',
-		locked: boolean,
-		own: string | undefined
-	): string | undefined {
-		if (!locked) {
-			return own;
-		}
-		if (own !== undefined && isDevMode()) {
-			reportLocked(which);
-		}
-		return undefined;
 	}
 
 	/** A part's class and style, with its theme slot. @internal */
@@ -1604,12 +1596,11 @@ export class PromptSurface {
 		}
 		// The open choices act as settings, recorded as the banner's (§4.2).
 		const first = action !== 'save' && !untracked(this.optionsOpen);
-		const copy = untracked(this.copy);
-		let message = copy.saved;
+		let message = state.slots['announce.saved'];
 		if (action === 'dismiss') {
 			message = '';
 		} else if (action === 'reject') {
-			message = copy.rejected;
+			message = state.slots['announce.rejected'];
 		}
 		this.#committed = message;
 		session.act(
@@ -1654,7 +1645,10 @@ export class PromptSurface {
 		this.#pendingPanelFocus = true;
 		const session = this.#surface.session();
 		session.expand();
-		session.announce(this.copy().expanded);
+		const state = untracked(this.#sessionState);
+		session.announce(
+			state ? state.slots['announce.expanded'] : untracked(this.copy).expanded
+		);
 	}
 
 	/** @internal */

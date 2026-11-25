@@ -7,6 +7,7 @@ import {
 	inject,
 	Injectable,
 	InjectionToken,
+	isDevMode,
 	PendingTasks,
 	provideEnvironmentInitializer,
 	RendererFactory2,
@@ -38,6 +39,7 @@ import type {
 	SurfaceLabel,
 	SurfaceText,
 } from '@inth/sdk/ui/utils/envelope-surface';
+import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 
 import { ConsentManager, LEGACY_SESSION_SAVE } from '../core/consent-manager';
 import {
@@ -122,23 +124,36 @@ const NO_HOST: SurfaceHost = {
 	openSettings: () => undefined,
 };
 
-/** The layout options a host presentation sets, without the unset ones. */
+/**
+ * The one layout option a host still sets under contract 2: the envelope's
+ * container and edge style decide the layout (the site's project config),
+ * so a host `container` or `edgeStyle` is never forwarded.
+ */
 const layoutOptionsOf = function layoutOptionsOf(
 	options: ConsentLayoutOptions | undefined
 ): ConsentLayoutOptions {
-	const picked: {
-		-readonly [K in keyof ConsentLayoutOptions]: ConsentLayoutOptions[K];
-	} = {};
-	if (options?.container !== undefined) {
-		picked.container = options.container;
+	return options?.blockUntilChoice === undefined
+		? {}
+		: { blockUntilChoice: options.blockUntilChoice };
+};
+
+let warnedHostLayout = false;
+
+/** Warns once in development that a host container or edge style is ignored. */
+const warnHostLayout = function warnHostLayout(
+	options: ConsentLayoutOptions | undefined
+): void {
+	if (
+		warnedHostLayout ||
+		!isDevMode() ||
+		(options?.container === undefined && options?.edgeStyle === undefined)
+	) {
+		return;
 	}
-	if (options?.edgeStyle !== undefined) {
-		picked.edgeStyle = options.edgeStyle;
-	}
-	if (options?.blockUntilChoice !== undefined) {
-		picked.blockUntilChoice = options.blockUntilChoice;
-	}
-	return picked;
+	warnedHostLayout = true;
+	console.warn(
+		'[inth] A contract-2 session takes its container and edge style from the project config (the envelope); the `container` and `edgeStyle` you passed are ignored.'
+	);
 };
 
 /**
@@ -174,7 +189,7 @@ export class ConsentSession {
 		openSettings: () => this.#consent.setActiveUI('dialog'),
 	};
 	readonly #controls = new Map<string, Signal<SessionControl | undefined>>();
-	/** The stock banner's own `container`, `edgeStyle` and `blockUntilChoice`. */
+	/** The stock banner's own presentation inputs; only `blockUntilChoice` is read. */
 	readonly #bannerPresentation = signal<ConsentLayoutOptions | undefined>(
 		undefined
 	);
@@ -192,10 +207,16 @@ export class ConsentSession {
 
 	constructor() {
 		const hostPresentation = computed(
-			(): ConsentLayoutOptions => ({
-				...layoutOptionsOf(this.#consent.presentation()?.prompt),
-				...layoutOptionsOf(this.#bannerPresentation()),
-			}),
+			(): ConsentLayoutOptions => {
+				const provider = this.#consent.presentation()?.prompt;
+				const banner = this.#bannerPresentation();
+				warnHostLayout(provider);
+				warnHostLayout(banner);
+				return {
+					...layoutOptionsOf(provider),
+					...layoutOptionsOf(banner),
+				};
+			},
 			{ equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
 		);
 		const controller = createSurfaceController(this.session, {
@@ -229,8 +250,9 @@ export class ConsentSession {
 			settingsOpen = open;
 		});
 
-		// The host's Card, Banner or Drawer, as under contract 1 (§4.3): the
-		// provider's `presentation.prompt`, then the stock banner's inputs.
+		// The envelope decides the Card, Banner or Drawer (§4.3); the host may
+		// still ask to block: the provider's `presentation.prompt`, then the
+		// stock banner's input.
 		effect(() => {
 			controller.setPresentation(hostPresentation());
 		});
@@ -390,6 +412,56 @@ export class ConsentSession {
 			host,
 			right
 		);
+	}
+
+	readonly #ignoredText = new Set<string>();
+
+	/**
+	 * Reports, once per component and input, host text passed to a stock
+	 * component: a warning in development, ignored either way. Every word
+	 * comes from the policy pack; a site changes it with the project's
+	 * wording.
+	 *
+	 * @internal
+	 */
+	ignoreHostText(
+		component: string,
+		inputs: Readonly<Record<string, unknown>>
+	): void {
+		if (!isDevMode()) {
+			return;
+		}
+		for (const [name, value] of Object.entries(inputs)) {
+			const key = `${component}:${name}`;
+			if (value === undefined || value === null || this.#ignoredText.has(key)) {
+				continue;
+			}
+			this.#ignoredText.add(key);
+			console.warn(
+				`[inth] ${component}'s \`${name}\` is ignored under a contract-2 session: every word comes from the policy pack. Change it with the project's wording instead.`
+			);
+		}
+	}
+
+	/**
+	 * Contract 2: the Privacy Choices link's text, from the pack: the
+	 * opt-out right's own title for an opt-out variant (`do-not-sell`,
+	 * `california-privacy-choices`), else `link.privacy-choices`.
+	 *
+	 * @internal
+	 */
+	privacyChoicesLabel(variant: string): string {
+		const state = this.state();
+		if (variant !== 'privacy-choices' && variant !== 'choices') {
+			const right = this.rightControls().find(
+				(control) => control.icon === OPT_OUT_ICON_KIND
+			);
+			const title = right ? state.text.label(right) : '';
+			if (title) {
+				return title;
+			}
+		}
+		return state.slots['link.privacy-choices'];
 	}
 
 	/**

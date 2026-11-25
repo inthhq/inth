@@ -131,10 +131,6 @@ export class SessionBinding {
 	readonly label = input<SurfaceControl | undefined>(undefined, {
 		alias: 'inthSessionLabel',
 	});
-	/** The text an unlocked control without pack wording shows. */
-	readonly fallback = input<string | undefined>(undefined, {
-		alias: 'inthSessionLabelFallback',
-	});
 
 	constructor() {
 		const session = this.#session;
@@ -160,17 +156,10 @@ export class SessionBinding {
 			if (!control) {
 				return;
 			}
-			const fallback = this.fallback();
 			for (const child of [...element.childNodes]) {
 				renderer.removeChild(element, child);
 			}
-			appendControlLabel(
-				renderer,
-				element,
-				session.surfaceText(),
-				control,
-				fallback
-			);
+			appendControlLabel(renderer, element, session.surfaceText(), control);
 		});
 	}
 }

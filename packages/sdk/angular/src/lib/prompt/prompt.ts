@@ -128,9 +128,12 @@ export class ConsentBanner {
 	 * which follows `prefers-reduced-motion`.
 	 */
 	readonly disableAnimation = input<boolean | undefined>(undefined);
-	/** The heading text. Defaults to the translation. */
+	/**
+	 * The heading text. Defaults to the translation. Ignored under a
+	 * contract-2 session, whose wording is the policy pack's.
+	 */
 	readonly heading = input<string | undefined>(undefined);
-	/** The description. Defaults to the translation. */
+	/** The description. Defaults to the translation. Ignored under contract 2. */
 	readonly description = input<string | undefined>(undefined);
 	/** The Reject button's text. */
 	readonly rejectButtonText = input<string | undefined>(undefined);
@@ -156,13 +159,14 @@ export class ConsentBanner {
 	 * A Card, Banner or Drawer, and where it sits. Overrides
 	 * `presentation.prompt.container` and the policy's `surface.container`.
 	 * Positions are logical: `start` and `end` follow the writing direction.
-	 * Defaults to a Card in the `start` corner.
+	 * Defaults to a Card in the `start` corner. Ignored under a contract-2
+	 * session, whose project config picks the container.
 	 */
 	readonly container = input<ConsentContainer | undefined>(undefined);
 	/**
 	 * `inset` floats a Banner or Drawer off the viewport edges; `flush`
 	 * pins it to them. A Card is always inset. Overrides
-	 * `presentation.prompt.edgeStyle`.
+	 * `presentation.prompt.edgeStyle`. Ignored under contract 2.
 	 */
 	readonly edgeStyle = input<ConsentEdgeStyle | undefined>(undefined);
 	/**
@@ -288,7 +292,19 @@ export class ConsentBanner {
 		// with it the page's announcement region, which React keeps.
 		const session = this.#session;
 		if (session) {
-			// The banner's inputs are the host's presentation under contract 2 too.
+			// Under contract 2 the envelope decides the container and the pack
+			// every word: only `blockUntilChoice` is read, and the session warns
+			// once about a container, edge style or text input.
+			effect(() => {
+				session.ignoreHostText('ConsentBanner', {
+					acceptButtonText: this.acceptButtonText(),
+					customizeButtonText: this.customizeButtonText(),
+					description: this.description(),
+					dismissButtonText: this.dismissButtonText(),
+					heading: this.heading(),
+					rejectButtonText: this.rejectButtonText(),
+				});
+			});
 			effect(() => {
 				session.setBannerPresentation({
 					blockUntilChoice: this.blockUntilChoice(),

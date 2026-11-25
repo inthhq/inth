@@ -8,12 +8,55 @@ import {
 import type { LegalLinks } from '@inth/sdk/engine';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 import { resolveLegalLinkEntries } from '@inth/sdk/ui/utils';
+import type { LegalLinkEntry } from '@inth/sdk/ui/utils';
+import type { SurfaceState } from '@inth/sdk/ui/utils/envelope-controller';
 
 import { ConsentManager } from '../core/consent-manager';
 import { resolveNoStyle } from '../core/no-style-scope';
 
 /** Which legal links a surface shows. `null` or unset shows none. */
 export type LegalLinkSelection = readonly (keyof LegalLinks)[] | null;
+
+/** Legal link labels from the policy pack, by link; a link without one does not show. */
+export type PackLegalLabels = Partial<Record<keyof LegalLinks, string>>;
+
+/**
+ * Contract 2: the legal links' labels from the pack (`link.privacy-policy`,
+ * `link.cookie-policy`). The pack has no Terms of Service label, so that
+ * link does not show under a session.
+ *
+ * @internal
+ */
+export const packLegalLabels = function packLegalLabels(
+	state: SurfaceState
+): PackLegalLabels {
+	return {
+		cookiePolicy: state.slots['link.cookie-policy'],
+		privacyPolicy: state.slots['link.privacy-policy'],
+	};
+};
+
+/**
+ * The legal links to render: the provider's links with their translations,
+ * or, given the pack's labels (contract 2), only the links the pack names,
+ * each with the pack's label over any other.
+ *
+ * @internal
+ */
+export const legalLinkEntries = function legalLinkEntries(
+	links: LegalLinks | undefined,
+	keys: LegalLinkSelection | undefined,
+	translations: Parameters<typeof resolveLegalLinkEntries>[2],
+	pack?: PackLegalLabels
+): LegalLinkEntry[] {
+	if (!pack) {
+		return resolveLegalLinkEntries(links, keys, translations);
+	}
+	return resolveLegalLinkEntries(
+		links,
+		keys?.filter((key) => pack[key] !== undefined)
+	).map((entry) => ({ ...entry, label: pack[entry.key] ?? '' }));
+};
 
 /**
  * The legal links that follow a surface's description inline. The host is
@@ -52,16 +95,19 @@ export class InlineLegalLinks {
 	readonly testIdPrefix = input<string | undefined>(undefined);
 	/** Drop the stock classes. Defaults to the surface's `noStyle`. */
 	readonly noStyle = input<boolean | undefined>(undefined);
+	/** Contract 2: the pack's labels, which replace every other. */
+	readonly packLabels = input<PackLegalLabels | undefined>(undefined);
 	readonly #noStyle = resolveNoStyle(this.noStyle);
 
 	readonly #translations = this.#consent.copy;
 
 	/** @internal */
 	protected readonly entries = computed(() =>
-		resolveLegalLinkEntries(
+		legalLinkEntries(
 			this.#consent.legalLinks(),
 			this.links(),
-			this.#translations().legalLinks
+			this.#translations().legalLinks,
+			this.packLabels()
 		)
 	);
 	/** @internal */

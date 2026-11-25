@@ -120,18 +120,22 @@ export class PrivacyChoicesLink {
 		if (state.settings === null && rights.length === 0) {
 			return null;
 		}
-		const copy = this.#consent.copy();
+		// Every word is the pack's (`link.privacy-choices`, or the opt-out
+		// right's title); the translations only pick the variant and icon.
 		if (rights.some((control) => control.icon === OPT_OUT_ICON_KIND)) {
-			const link = resolveOptOutLink(copy, this.variant() ?? hostVariant);
+			const link = resolveOptOutLink(
+				this.#consent.copy(),
+				this.variant() ?? hostVariant
+			);
 			return {
 				icon: link.variant === 'privacy-choices' ? link.icon : null,
-				label: link.label,
+				label: session.privacyChoicesLabel(link.variant),
 				variant: link.variant,
 			};
 		}
 		return {
 			icon: null,
-			label: copy.rights.privacyChoices,
+			label: session.privacyChoicesLabel('choices'),
 			variant: 'choices',
 		};
 	}

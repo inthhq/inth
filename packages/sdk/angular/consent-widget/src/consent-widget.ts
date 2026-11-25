@@ -557,13 +557,26 @@ const formatRecordedAt = function formatRecordedAt(
 						</button>
 					</div>
 				</div>
-				@if (row.note || row.children.length > 0) {
+				@if (row.description || row.note || row.children.length > 0) {
 					<div
 						[class]="resolvedNoStyle() ? '' : accordion.list || ''"
 						[attr.data-testid]="'consent-widget-nested-' + row.id"
 					>
+						@if (row.description) {
+							<p
+								[attr.lang]="otherLang(row.descriptionLang)"
+								[attr.data-testid]="'consent-widget-description-' + row.id"
+							>
+								{{ row.description }}
+							</p>
+						}
 						@if (row.note) {
-							<p>{{ row.note }}</p>
+							<p
+								[attr.lang]="otherLang(row.noteLang)"
+								[attr.data-testid]="'consent-widget-note-' + row.id"
+							>
+								{{ row.note }}
+							</p>
 						}
 						@for (child of row.children; track child.id) {
 							<ng-container
@@ -590,7 +603,7 @@ const formatRecordedAt = function formatRecordedAt(
 						data-action="reject"
 						data-testid="consent-widget-reject-button"
 					>
-						{{ sessionLabels()['reject'] ?? translations().common.rejectAll }}
+						{{ actionText('reject', translations().common.rejectAll) }}
 					</button>
 				}
 				@case ('accept') {
@@ -602,7 +615,7 @@ const formatRecordedAt = function formatRecordedAt(
 						data-action="accept"
 						data-testid="consent-widget-footer-accept-all-button"
 					>
-						{{ sessionLabels()['accept'] ?? translations().common.acceptAll }}
+						{{ actionText('accept', translations().common.acceptAll) }}
 					</button>
 				}
 				@case ('save') {
@@ -615,7 +628,7 @@ const formatRecordedAt = function formatRecordedAt(
 						data-action="save"
 						data-testid="consent-widget-footer-save-button"
 					>
-						{{ sessionLabels()['save'] ?? translations().common.save }}
+						{{ actionText('save', translations().common.save) }}
 					</button>
 				}
 			}
@@ -721,6 +734,23 @@ export class ConsentWidgetRoot {
 	protected readonly sessionLabels = computed(
 		(): Partial<Record<string, string>> => this.sessionState()?.labels ?? {}
 	);
+
+	/**
+	 * A footer button's text: the stock copy, or under contract 2 the
+	 * pack's label only.
+	 *
+	 * @internal
+	 */
+	protected actionText(action: string, stock: string): string {
+		return this.session ? (this.sessionLabels()[action] ?? '') : stock;
+	}
+
+	/** A row text's `lang`, when it is not the surface's (§5.4). @internal */
+	protected otherLang(lang: string | undefined): string | null {
+		return lang === undefined || lang === this.sessionState()?.text.language
+			? null
+			: lang;
+	}
 	/** @internal */
 	protected readonly rights = computed(() =>
 		this.consent.snapshot().policyRule.rights.join(' ')

@@ -43,10 +43,11 @@ export const appendControlLabel = function appendControlLabel(
 	renderer: Renderer2,
 	parent: Element,
 	text: SurfaceText,
-	control: SurfaceControl,
-	fallback?: string
+	control: SurfaceControl
 ): void {
-	const own = text.labelOf(control, fallback);
+	// Pack wording only (contract 2): a label the pack did not send renders
+	// nothing and is already listed in the controller's errors.
+	const own = text.labelOf(control);
 	if (own && own.lang === text.language) {
 		renderer.appendChild(parent, renderer.createText(own.text));
 	} else if (own) {
