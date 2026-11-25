@@ -290,6 +290,28 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		}
 	}
 
+	/**
+	 * Store the contract-2 session's gate state for the pre-JS gate. Needs no core: the
+	 * state is the JavaScript session's, and the core never reads it. A payload that does
+	 * not parse, or a write that fails, leaves nothing stored, so the gate reads closed.
+	 */
+	override fun setSessionGateState(state: String, promise: Promise) {
+		val store = gateStore
+		if (InthPolicyGateStore.parse(state) == null) {
+			store.clear()
+			promise.reject(REJECT_SESSION_GATE_STATE, "The session gate state could not be read, so the stored one was dropped and the pre-JS gate reads closed.")
+			return
+		}
+		if (!store.save(state)) {
+			store.clear()
+			promise.reject(REJECT_SESSION_GATE_STATE_NOT_STORED, "The session gate state could not be stored, so the pre-JS gate reads closed until the next write.")
+			return
+		}
+		promise.resolve(null)
+	}
+
+	private val gateStore by lazy { InthPolicyGateStore.create(context) }
+
 	override fun addListener(eventName: String) {
 		listenerCount += 1
 	}
@@ -385,5 +407,7 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		const val REJECT_RESET = "INTH_RESET_FAILED"
 		const val REJECT_NOT_BOOTSTRAPPED = "INTH_NOT_BOOTSTRAPPED"
 		const val REJECT_SETTINGS = "INTH_INVALID_SETTINGS"
+		const val REJECT_SESSION_GATE_STATE = "INTH_SESSION_GATE_STATE_REJECTED"
+		const val REJECT_SESSION_GATE_STATE_NOT_STORED = "INTH_SESSION_GATE_STATE_NOT_STORED"
 	}
 }

@@ -88,6 +88,20 @@ public struct InthBridgeError: Error, Equatable, Sendable {
         code: "INTH_IDENTIFY_FAILED",
         message: "The subject could not be identified."
     )
+
+    /// The session gate state is not a `NativeSessionGateState` this build reads. The
+    /// stored one was dropped, so the pre-JS gate reads closed until the next write.
+    public static let unreadableSessionGateState = InthBridgeError(
+        code: "INTH_SESSION_GATE_STATE_REJECTED",
+        message: "The session gate state could not be read, so the stored one was dropped and the pre-JS gate reads closed."
+    )
+
+    /// The session gate state did not reach storage, or there is no store to write it to.
+    /// An older state is not left behind to answer for it, so the pre-JS gate reads closed.
+    public static let sessionGateStateNotStored = InthBridgeError(
+        code: "INTH_SESSION_GATE_STATE_NOT_STORED",
+        message: "The session gate state could not be stored, so the pre-JS gate reads closed until the next write."
+    )
 }
 
 /// Everything the TurboModule does, with no React Native in it.
@@ -144,6 +158,9 @@ public struct InthModuleHandler {
     /// copy that a second caller sees.
     public let trackingController: InthTrackingController
 
+    /// Where `setSessionGateState` writes. Injectable so a test can use a memory store.
+    public let gateStore: @Sendable () -> InthPolicyGateStore?
+
     public init(
         startCore: @escaping @Sendable () -> Bool = { InthReactNativeBootstrap.start() },
         trackingPlatformStatus: @escaping @Sendable () -> InthTrackingPlatformStatus? = { InthTracking.platformStatus() },
@@ -161,9 +178,11 @@ public struct InthModuleHandler {
                 completion: completion
             )
         },
-        trackingController: InthTrackingController? = nil
+        trackingController: InthTrackingController? = nil,
+        gateStore: @escaping @Sendable () -> InthPolicyGateStore? = { InthPolicyGateStore.shared }
     ) {
         self.startCore = startCore
+        self.gateStore = gateStore
         self.trackingPlatformStatus = trackingPlatformStatus
         self.trackingPromptStringPresent = trackingPromptStringPresent
         self.trackingPrompt = trackingPrompt
@@ -332,6 +351,23 @@ public struct InthModuleHandler {
     public func reset() -> Result<Void, InthBridgeError> {
         guard ensureCore(), let core = Inth.current else { return .failure(.notBootstrapped) }
         core.reset()
+        return .success(())
+    }
+
+    /// Store the contract-2 session's gate state for the pre-JS gate.
+    ///
+    /// Needs no core: the state is the JavaScript session's, and the core never reads it.
+    public func setSessionGateState(_ json: String) -> Result<Void, InthBridgeError> {
+        guard let store = gateStore() else { return .failure(.sessionGateStateNotStored) }
+        let data = Data(json.utf8)
+        guard InthPolicyGateStore.parse(data) != nil else {
+            store.clear()
+            return .failure(.unreadableSessionGateState)
+        }
+        guard store.save(data) else {
+            store.clear()
+            return .failure(.sessionGateStateNotStored)
+        }
         return .success(())
     }
 

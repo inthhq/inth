@@ -2718,7 +2718,15 @@ contract 1. A sink the app passes itself (`nativeGate`) without a clear keeps
 the last contract-2 state; JavaScript then reports
 `native-gate-clear-unsupported` (and a development error) and writes nothing
 more. Native clears durably before the promise resolves; a
-clear with nothing stored resolves. The payload is
+clear with nothing stored resolves.
+
+Native rejects a payload it cannot read with `INTH_SESSION_GATE_STATE_REJECTED`,
+and a write that did not reach storage with `INTH_SESSION_GATE_STATE_NOT_STORED`;
+either way it drops the stored state, so its gates read closed rather than
+answer from an older state. Swift keeps the state in the store the `Info.plist`
+configuration names, under `com.inth.v2.session-gate-state`
+(`InthPolicyGateStore.shared`); Android in an encrypted file in no-backup
+storage (`InthPolicyGateStore.create(context)`). The payload is
 `sessionGateState` in `bridge/payloads.json`, declared as
 `NativeSessionGateState` in `packages/react-native/src/protocol/snapshot.ts`:
 
@@ -2755,8 +2763,8 @@ are exactly the `GateInput` the session evaluated `gates` from. A native port of
   ordinary refresh (`refreshing` with `hold: null`, another language for
   example) the last policy's gates stand, as they do in JavaScript.
 
-A closed gate adds the reason `policy-pending`. Until the port lands, a reader
-may answer from `gates`: `open` holds only while `nextChangeAt` is null or
+A closed gate adds the reason `policy-pending`. `InthPolicyGate` in Swift and
+Kotlin is that port. A reader without it may answer from `gates`: `open` holds only while `nextChangeAt` is null or
 still ahead on that clock. Either way, before any policy (`policy: null`)
 every gate reads closed; a payload it cannot parse reads as no payload, and so
 does a cleared one. An operation key the payload does not list is closed.

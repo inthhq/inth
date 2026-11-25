@@ -138,6 +138,15 @@ export interface Spec extends TurboModule {
 	 * without the stock screens. A binary that predates it has no such method.
 	 */
 	configureAutoPresent: (settings: string) => Promise<void>;
+	/**
+	 * Store the contract-2 session's gate state, a JSON-encoded
+	 * `NativeSessionGateState`, for the native pre-JS gate. Native keeps the
+	 * last one durably and evaluates it on the next launch. Rejects with
+	 * `INTH_SESSION_GATE_STATE_REJECTED` for a payload it cannot read, after
+	 * dropping the stored one, so its gates read closed. A binary that
+	 * predates it has no such method.
+	 */
+	setSessionGateState: (state: string) => Promise<void>;
 	/** Register interest in an event; required by the event-emitter spec. */
 	addListener: (eventName: string) => void;
 	/** Report the number of live listeners; required by the emitter spec. */

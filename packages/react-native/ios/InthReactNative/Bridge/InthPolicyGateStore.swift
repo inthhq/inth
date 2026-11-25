@@ -3,62 +3,95 @@ import InthCore
 #endif
 import Foundation
 
-/// What the pre-JS gate last saw: the `ClientPolicy`, the gate's view of the session
-/// mirror, and the deliveries, all from the JavaScript session's last write.
+/// The contract-2 session's gate state as the JavaScript session last wrote it through
+/// `setSessionGateState`: `NativeSessionGateState` in
+/// `packages/react-native/src/protocol/snapshot.ts`, "Contract 2" in
+/// `packages/native-protocol/CONTRACT.md`.
 public struct InthPolicyGateSnapshot: Sendable {
-    public let policy: InthGatePolicy
+    public let status: String
+    /// Server clock minus device clock, in milliseconds.
+    public let clockOffsetMs: Double
+    /// The server-clock instant JavaScript computed `gates` at.
+    public let writtenAt: String
+    public let subjectId: String
+    /// `nil` before the session's first `/init`.
+    public let policy: InthGatePolicy?
     public let state: InthGateState
     public let delivered: InthGateDeliveries
-    public let semantics: [String]?
+    public let scope: String
+    public let semantics: [String]
+    /// The operation keys the payload lists in `gates`. Any other key reads closed.
+    public let operations: Set<String>
 
-    /// The gate at `at`, in the device scope.
-    public func gate(at: String) -> InthPolicyGate {
-        InthPolicyGate(policy: policy, state: state, delivered: delivered, at: at, semantics: semantics)
+    /// The gate at `at`, or `nil` before any policy.
+    public func gate(at: String) -> InthPolicyGate? {
+        policy.map {
+            InthPolicyGate(policy: $0, state: state, delivered: delivered, at: at, scope: scope, semantics: semantics)
+        }
     }
 
-    /// Whether `key` is open now. Closed when the stored inputs cannot be evaluated.
+    /// Whether `key` is open at the server-clock instant `at`.
+    ///
+    /// Closed before any policy, for a key the payload does not list, when the inputs
+    /// cannot be evaluated, and, unless every constraint on the operation is exempt,
+    /// while `status` is not `ready`.
+    public func isOpen(_ key: String, at: String) -> Bool {
+        guard operations.contains(key), let policy, let gate = gate(at: at),
+              (try? gate.gate(key).open) == true
+        else { return false }
+        if status == "ready" { return true }
+        let constraints = policy.constraintsByOperation[key] ?? []
+        return !constraints.isEmpty && constraints.allSatisfy { $0.requirement == "exempt" }
+    }
+
+    /// Whether `key` is open now, on the device clock moved by `clockOffsetMs`.
     public func isOpen(_ key: String, now: Date = Date()) -> Bool {
-        (try? gate(at: InthGateCalendar.instant(now)).gate(key).open) ?? false
+        isOpen(key, at: InthGateCalendar.instant(now.addingTimeInterval(clockOffsetMs / 1000)))
     }
 }
 
-/// Keeps the last `ClientPolicy` and record v4 in the kernel's protected store, so a
+/// Keeps the contract-2 session's last gate state in the kernel's protected store, so a
 /// native SDK can read a permission before JavaScript starts (impl/sdk.md §4.7).
 ///
-/// Three items, each the JSON the JavaScript session wrote, verbatim:
-///
-/// - ``Key/clientPolicy``: the `ClientPolicy`.
-/// - ``Key/record``: record v4 (`StoredStateV4`, `inth-v4`). Kept whole for the bridge;
-///   the gate reads only `v` and `context.policy` from it.
-/// - ``Key/gateInput``: `{ v: 1, policy, state, delivered, semantics? }`, where `policy`
-///   is the `ClientPolicy` hash, `state` the session mirror's `grants`, `refusals`,
-///   `rights`, `objections` and `signals` with their `seq`, and `delivered` the engine's
-///   `Deliveries`. Record v4 cannot stand in for it: its decisions carry no order and
-///   leave out acts still in the outbox, so a refusal not yet acknowledged would read as
-///   an open gate.
-///
-/// The three are read together and agree on the policy hash, or nothing is read.
+/// One item, ``Key/sessionGateState``, holding the `NativeSessionGateState` JSON the
+/// session wrote, verbatim. It carries the last `ClientPolicy` and record v4 alongside
+/// the session mirror and deliveries the gate needs: record v4 cannot stand in for the
+/// mirror, because its decisions carry no order and leave out acts still in the outbox,
+/// so a refusal not yet acknowledged would read as an open gate.
 public struct InthPolicyGateStore: Sendable {
     public enum Key {
-        public static let clientPolicy = "com.inth.v2.client-policy"
-        public static let record = "com.inth.v2.record"
-        public static let gateInput = "com.inth.v2.gate-input"
+        public static let sessionGateState = "com.inth.v2.session-gate-state"
     }
 
-    static let gateInputVersion = 1
+    /// The store the `Info.plist` configuration names, which is the one the bridge
+    /// writes to. `nil` when that store is unavailable.
+    public static let shared: InthPolicyGateStore? = InthBridgeConfiguration
+        .from(infoPlist: Bundle.main.infoDictionary ?? [:])
+        .makeStore()
+        .map(InthPolicyGateStore.init(store:))
 
-    private struct GateInput: Decodable {
+    private struct Payload: Decodable {
+        struct RecordHeader: Decodable {
+            struct Context: Decodable { let policy: String? }
+            let v: Int
+            let context: Context?
+        }
+
+        struct Gate: Decodable { let open: Bool }
+
         let v: Int
-        let policy: String
+        let contract: Int
+        let status: String
+        let clockOffsetMs: Double
+        let writtenAt: String
+        let subjectId: String
+        let policy: InthGatePolicy?
+        let record: RecordHeader
         let state: InthGateState
         let delivered: InthGateDeliveries
-        let semantics: [String]?
-    }
-
-    private struct RecordHeader: Decodable {
-        struct Context: Decodable { let policy: String }
-        let v: Int
-        let context: Context?
+        let scope: String
+        let semantics: [String]
+        let gates: [String: Gate]
     }
 
     private let store: any ConsentStore
@@ -67,36 +100,42 @@ public struct InthPolicyGateStore: Sendable {
         self.store = store
     }
 
-    /// Replaces all three items. The gate input goes first and comes back last, so an
-    /// interrupted save leaves nothing a reader accepts rather than a newer policy with
-    /// an older state.
+    /// The snapshot `data` describes, or `nil` when it is not a `NativeSessionGateState`
+    /// this build reads, or its record v4 was written for another policy.
+    public static func parse(_ data: Data) -> InthPolicyGateSnapshot? {
+        guard let payload = try? JSONDecoder().decode(Payload.self, from: data),
+              payload.v == 1, payload.contract == 2, payload.record.v == 4
+        else { return nil }
+        if let policy = payload.policy, let written = payload.record.context?.policy, written != policy.hash {
+            return nil
+        }
+        return InthPolicyGateSnapshot(
+            status: payload.status, clockOffsetMs: payload.clockOffsetMs, writtenAt: payload.writtenAt,
+            subjectId: payload.subjectId, policy: payload.policy, state: payload.state,
+            delivered: payload.delivered, scope: payload.scope, semantics: payload.semantics,
+            operations: Set(payload.gates.keys))
+    }
+
+    /// Replaces the stored state with `data`, the JSON `setSessionGateState` received.
+    ///
+    /// - Returns: `false` when `data` does not parse, after removing the stored state so
+    ///   every gate reads closed, or when the write did not reach storage.
     @discardableResult
-    public func save(clientPolicy: Data, record: Data, gateInput: Data) -> Bool {
-        store.set(nil, for: Key.gateInput)
-            && store.set(clientPolicy, for: Key.clientPolicy)
-            && store.set(record, for: Key.record)
-            && store.set(gateInput, for: Key.gateInput)
+    public func save(_ data: Data) -> Bool {
+        guard Self.parse(data) != nil else {
+            clear()
+            return false
+        }
+        return store.set(data, for: Key.sessionGateState)
     }
 
     @discardableResult
     public func clear() -> Bool {
-        store.set(nil, for: Key.gateInput) && store.set(nil, for: Key.record) && store.set(nil, for: Key.clientPolicy)
+        store.set(nil, for: Key.sessionGateState)
     }
 
-    /// The stored snapshot, or `nil` when an item is missing, unreadable, or written
-    /// for another policy.
+    /// The stored snapshot, or `nil` when nothing readable is stored.
     public func load() -> InthPolicyGateSnapshot? {
-        let decoder = JSONDecoder()
-        guard let policyData = store.data(for: Key.clientPolicy),
-              let recordData = store.data(for: Key.record),
-              let inputData = store.data(for: Key.gateInput),
-              let policy = try? decoder.decode(InthGatePolicy.self, from: policyData),
-              let record = try? decoder.decode(RecordHeader.self, from: recordData),
-              let input = try? decoder.decode(GateInput.self, from: inputData),
-              record.v == 4, input.v == Self.gateInputVersion, input.policy == policy.hash,
-              record.context.map({ $0.policy == policy.hash }) ?? true
-        else { return nil }
-        return InthPolicyGateSnapshot(
-            policy: policy, state: input.state, delivered: input.delivered, semantics: input.semantics)
+        store.data(for: Key.sessionGateState).flatMap(Self.parse)
     }
 }

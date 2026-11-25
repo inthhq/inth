@@ -1,5 +1,9 @@
 package com.inth.reactnative
 
+import android.content.Context
+import android.util.Log
+import com.inth.android.KeystoreKeyProvider
+import com.inth.core.crypto.AesGcmCodec
 import com.inth.core.spi.KeyValueStore
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -7,110 +11,208 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
+import java.io.File
+import java.io.IOException
+import kotlin.math.roundToLong
 
 /**
- * What the pre-JS gate last saw: the `ClientPolicy`, the gate's view of the session
- * mirror, and the deliveries, all from the JavaScript session's last write.
+ * The contract-2 session's gate state as the JavaScript session last wrote it through
+ * `setSessionGateState`: `NativeSessionGateState` in
+ * `packages/react-native/src/protocol/snapshot.ts`, "Contract 2" in
+ * `packages/native-protocol/CONTRACT.md`. The twin of `InthPolicyGateSnapshot` in Swift.
  */
 class InthPolicyGateSnapshot(
-	val policy: InthGatePolicy,
+	val status: String,
+	/** Server clock minus device clock, in milliseconds. */
+	val clockOffsetMs: Double,
+	/** The server-clock instant JavaScript computed `gates` at. */
+	val writtenAt: String,
+	val subjectId: String,
+	/** Null before the session's first `/init`. */
+	val policy: InthGatePolicy?,
 	val state: InthGateState,
 	val delivered: InthGateDeliveries,
-	val semantics: List<String>?,
+	val scope: String,
+	val semantics: List<String>,
+	/** The operation keys the payload lists in `gates`. Any other key reads closed. */
+	val operations: Set<String>,
 ) {
-	/** The gate at [at], in the device scope. */
-	fun gate(at: String): InthPolicyGate = InthPolicyGate(policy, state, delivered, at, semantics = semantics)
+	/** The gate at [at], or null before any policy. */
+	fun gate(at: String): InthPolicyGate? = policy?.let { InthPolicyGate(it, state, delivered, at, scope, semantics) }
 
-	/** Whether [key] is open now. Closed when the stored inputs cannot be evaluated. */
+	/**
+	 * Whether [key] is open at the server-clock instant [at].
+	 *
+	 * Closed before any policy, for a key the payload does not list, when the inputs
+	 * cannot be evaluated, and, unless every constraint on the operation is exempt,
+	 * while [status] is not `ready`.
+	 */
+	fun isOpen(
+		key: String,
+		at: String,
+	): Boolean {
+		if (key !in operations) return false
+		val policy = policy ?: return false
+		val open =
+			try {
+				gate(at)?.gate(key)?.open == true
+			} catch (_: IllegalArgumentException) {
+				false
+			}
+		if (!open) return false
+		if (status == "ready") return true
+		val constraints = policy.constraintsByOperation[key].orEmpty()
+		return constraints.isNotEmpty() && constraints.all { it.requirement == "exempt" }
+	}
+
+	/** Whether [key] is open now, on the device clock moved by [clockOffsetMs]. */
 	fun isOpen(
 		key: String,
 		nowMillis: Long = System.currentTimeMillis(),
-	): Boolean =
-		try {
-			gate(InthGateCalendar.instant(nowMillis)).gate(key).open
-		} catch (_: IllegalArgumentException) {
-			false
-		}
+	): Boolean = isOpen(key, InthGateCalendar.instant(nowMillis + clockOffsetMs.roundToLong()))
 }
 
 /**
- * Keeps the last `ClientPolicy` and record v4 in the kernel's protected store, so a
- * native SDK can read a permission before JavaScript starts (impl/sdk.md §4.7). The twin
- * of `InthPolicyGateStore` in Swift.
+ * Keeps the contract-2 session's last gate state in protected storage, so a native SDK
+ * can read a permission before JavaScript starts (impl/sdk.md §4.7). The twin of
+ * `InthPolicyGateStore` in Swift.
  *
- * Three items, each the JSON the JavaScript session wrote, verbatim:
- *
- * - [KEY_CLIENT_POLICY]: the `ClientPolicy`.
- * - [KEY_RECORD]: record v4 (`StoredStateV4`, `inth-v4`). Kept whole for the bridge; the
- *   gate reads only `v` and `context.policy` from it.
- * - [KEY_GATE_INPUT]: `{ v: 1, policy, state, delivered, semantics? }`, where `policy` is
- *   the `ClientPolicy` hash, `state` the session mirror's `grants`, `refusals`, `rights`,
- *   `objections` and `signals` with their `seq`, and `delivered` the engine's
- *   `Deliveries`. Record v4 cannot stand in for it: its decisions carry no order and
- *   leave out acts still in the outbox, so a refusal not yet acknowledged would read as
- *   an open gate.
- *
- * The three are read together and agree on the policy hash, or nothing is read.
+ * One item, [KEY_SESSION_GATE_STATE], holding the `NativeSessionGateState` JSON the
+ * session wrote, verbatim. It carries the last `ClientPolicy` and record v4 alongside
+ * the session mirror and deliveries the gate needs: record v4 cannot stand in for the
+ * mirror, because its decisions carry no order and leave out acts still in the outbox,
+ * so a refusal not yet acknowledged would read as an open gate.
  */
 class InthPolicyGateStore(
 	private val store: KeyValueStore,
 ) {
 	/**
-	 * Replaces all three items. The gate input goes first and comes back last, so an
-	 * interrupted save leaves nothing a reader accepts rather than a newer policy with
-	 * an older state.
+	 * Replaces the stored state with [state], the JSON `setSessionGateState` received.
+	 *
+	 * @return false when [state] does not parse, after removing the stored state so every
+	 *   gate reads closed, or when the write did not reach storage.
 	 */
-	fun save(
-		clientPolicy: String,
-		record: String,
-		gateInput: String,
-	): Boolean =
-		store.writeDurably(KEY_GATE_INPUT, null) &&
-			store.writeDurably(KEY_CLIENT_POLICY, clientPolicy) &&
-			store.writeDurably(KEY_RECORD, record) &&
-			store.writeDurably(KEY_GATE_INPUT, gateInput)
+	fun save(state: String): Boolean {
+		if (parse(state) == null) {
+			clear()
+			return false
+		}
+		return store.writeDurably(KEY_SESSION_GATE_STATE, state)
+	}
 
-	fun clear(): Boolean =
-		store.writeDurably(KEY_GATE_INPUT, null) &&
-			store.writeDurably(KEY_RECORD, null) &&
-			store.writeDurably(KEY_CLIENT_POLICY, null)
+	fun clear(): Boolean = store.writeDurably(KEY_SESSION_GATE_STATE, null)
 
-	/** The stored snapshot, or null when an item is missing, unreadable, or written for another policy. */
-	fun load(): InthPolicyGateSnapshot? {
-		return try {
-			val policy = InthGatePolicy.fromJson(parse(KEY_CLIENT_POLICY) ?: return null)
-			val record = parse(KEY_RECORD) ?: return null
-			val input = parse(KEY_GATE_INPUT) ?: return null
-			val context = record["context"]
-			when {
-				record["v"].integer() != 4 -> null
-				input["v"].integer() != GATE_INPUT_VERSION -> null
-				input["policy"].text() != policy.hash -> null
-				context != null && context != JsonNull && (context as? JsonObject)?.get("policy").text() != policy.hash -> null
-				else ->
-					InthPolicyGateSnapshot(
-						policy = policy,
-						state = InthGateState.fromJson(input["state"] as? JsonObject ?: return null),
-						delivered = InthGateDeliveries.fromJson(input["delivered"] as? JsonObject ?: return null),
-						semantics = (input["semantics"] as? JsonArray)?.map { it.text() ?: return null },
-					)
+	/** The stored snapshot, or null when nothing readable is stored. */
+	fun load(): InthPolicyGateSnapshot? = store.read(KEY_SESSION_GATE_STATE)?.let(::parse)
+
+	companion object {
+		const val KEY_SESSION_GATE_STATE = "com.inth.v2.session-gate-state"
+
+		/** Where the bridge writes: the app's no-backup files, encrypted with the core's keystore key. */
+		fun create(context: Context): InthPolicyGateStore =
+			InthPolicyGateStore(
+				InthEncryptedItemStore(
+					File(context.applicationContext.noBackupFilesDir, "inth-react-native"),
+					AesGcmCodec(KeystoreKeyProvider(context.applicationContext)),
+				),
+			)
+
+		/**
+		 * The snapshot [json] describes, or null when it is not a `NativeSessionGateState`
+		 * this build reads, or its record v4 was written for another policy.
+		 */
+		fun parse(json: String): InthPolicyGateSnapshot? =
+			try {
+				val payload = Json.parseToJsonElement(json) as? JsonObject
+				payload?.let(::snapshot)
+			} catch (_: IllegalArgumentException) {
+				null
 			}
-		} catch (_: IllegalArgumentException) {
+
+		private fun snapshot(payload: JsonObject): InthPolicyGateSnapshot? {
+			val record = payload["record"] as? JsonObject ?: return null
+			if (payload["v"].integer() != 1 || payload["contract"].integer() != 2 || record["v"].integer() != 4) return null
+			val policy =
+				when (val raw = payload["policy"]) {
+					null, JsonNull -> null
+					is JsonObject -> InthGatePolicy.fromJson(raw)
+					else -> return null
+				}
+			val written = (record["context"] as? JsonObject)?.get("policy").text()
+			if (policy != null && written != null && written != policy.hash) return null
+			return InthPolicyGateSnapshot(
+				status = payload["status"].text() ?: return null,
+				clockOffsetMs = (payload["clockOffsetMs"] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull ?: return null,
+				writtenAt = payload["writtenAt"].text() ?: return null,
+				subjectId = payload["subjectId"].text() ?: return null,
+				policy = policy,
+				state = InthGateState.fromJson(payload["state"] as? JsonObject ?: return null),
+				delivered = InthGateDeliveries.fromJson(payload["delivered"] as? JsonObject ?: return null),
+				scope = payload["scope"].text() ?: return null,
+				semantics = (payload["semantics"] as? JsonArray)?.map { it.text() ?: return null } ?: return null,
+				operations = (payload["gates"] as? JsonObject)?.keys ?: return null,
+			)
+		}
+
+		private fun JsonElement?.text(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+		private fun JsonElement?.integer(): Int? = (this as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
+	}
+}
+
+/**
+ * One AES/GCM blob per key, one file per blob, written through a rename. The core's
+ * encrypted store is not reachable from the binding, so the gate state keeps its own
+ * file with the same key and framing.
+ */
+internal class InthEncryptedItemStore(
+	private val directory: File,
+	private val codec: AesGcmCodec,
+) : KeyValueStore {
+	override fun read(key: String): String? {
+		val file = File(directory, key)
+		if (!file.isFile) return null
+		return try {
+			codec.decrypt(file.readBytes())?.let { String(it, Charsets.UTF_8) }
+		} catch (error: Exception) {
+			Log.w(TAG, "Inth could not read the stored session gate state; the pre-JS gate reads closed", error)
 			null
 		}
 	}
 
-	private fun parse(key: String): JsonObject? = store.read(key)?.let { Json.parseToJsonElement(it) as? JsonObject }
+	override fun write(
+		key: String,
+		value: String?,
+	) {
+		writeDurably(key, value)
+	}
 
-	private fun JsonElement?.text(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
+	override fun writeDurably(
+		key: String,
+		value: String?,
+	): Boolean {
+		val file = File(directory, key)
+		if (value == null) return !file.exists() || file.delete()
+		val temp = File(directory, "$key.tmp")
+		return try {
+			if (!directory.isDirectory && !directory.mkdirs()) throw IOException("cannot create ${directory.absolutePath}")
+			val blob = codec.encrypt(value.toByteArray(Charsets.UTF_8))
+			temp.outputStream().use { stream ->
+				stream.write(blob)
+				stream.fd.sync()
+			}
+			if (!temp.renameTo(file)) throw IOException("cannot replace ${file.name}")
+			true
+		} catch (error: Exception) {
+			Log.e(TAG, "Inth could not store the session gate state", error)
+			temp.delete()
+			false
+		}
+	}
 
-	private fun JsonElement?.integer(): Int? = (this as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
-
-	companion object {
-		const val KEY_CLIENT_POLICY = "com.inth.v2.client-policy"
-		const val KEY_RECORD = "com.inth.v2.record"
-		const val KEY_GATE_INPUT = "com.inth.v2.gate-input"
-		internal const val GATE_INPUT_VERSION = 1
+	private companion object {
+		const val TAG = "inth"
 	}
 }
