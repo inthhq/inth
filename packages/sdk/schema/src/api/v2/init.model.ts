@@ -200,12 +200,22 @@ export const v2EnvelopeInputsSchema = v.object({
 	legalLinks: v.optional(v.record(v.string(), v.string()), {}),
 	presentation: v.optional(
 		v.object({
+			/**
+			 * The site asks for a Close control on the first layer (project
+			 * `presentation`), which the stock UI draws as a × in the
+			 * container's corner. Off unless set.
+			 */
+			close: v.optional(v.boolean(), false),
 			container: v.optional(v2ContainerSchema, () => ({
 				...V2_DEFAULT_CONTAINER,
 			})),
 			edgeStyle: v.optional(v.picklist(CONSENT_EDGE_STYLES), 'inset'),
 		}),
-		() => ({ container: { ...V2_DEFAULT_CONTAINER }, edgeStyle: 'inset' })
+		() => ({
+			close: false,
+			container: { ...V2_DEFAULT_CONTAINER },
+			edgeStyle: 'inset',
+		})
 	),
 	reaskAfter: v.optional(v2PeriodSchema),
 	services: v.optional(v.array(v2ServiceInputSchema), []),

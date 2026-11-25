@@ -804,7 +804,9 @@ export const envelope = function envelope(
 			required: true,
 		});
 	}
-	if (layer !== 'none') {
+	// Close is the site's to offer (its `presentation` entry's `close`);
+	// what closing records stays the pack's (`onClose`).
+	if (layer !== 'none' && policy.close) {
 		push(b, {
 			group: 'primary',
 			id: 'close',

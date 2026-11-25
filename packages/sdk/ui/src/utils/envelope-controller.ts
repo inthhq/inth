@@ -268,6 +268,12 @@ export interface SurfaceBoundActions {
 	/** "Allow again": a two-step right asks for confirmation first. */
 	lift: (control: string, right?: string) => void;
 	close: () => void;
+	/**
+	 * {@link close} for a surface that holds its state until core answers:
+	 * resolves `true` once the dismissal ended the prompt, `false` when core
+	 * refused it or the controller is gone. Never rejects.
+	 */
+	closed: () => Promise<boolean>;
 	continue: () => void;
 	/** The same actions, recorded under `source` (a headless part records `custom-ui`). */
 	as: (source: SurfaceSource) => SurfaceBoundActions;
@@ -284,13 +290,21 @@ export interface SurfaceBanner {
 	readonly body: SurfaceLabel | null;
 	/**
 	 * First-layer objection switches and right links, from the current
-	 * envelope: an objection or an exercised right shows at once. The
-	 * envelope's `close` control is not part of the stock first layer: a
-	 * notice ends with its acknowledgement and a choice with its decision
-	 * buttons. A host that draws Close itself calls `actions.close()`.
+	 * envelope: an objection or an exercised right shows at once.
 	 */
 	readonly objections: readonly SurfaceControl[];
 	readonly rights: readonly SurfaceControl[];
+	/**
+	 * The envelope's Close control, only when the site's presentation asks
+	 * for one (`close: true`); by default a notice ends with its
+	 * acknowledgement and a choice with its decision buttons. The stock UI
+	 * draws it as an icon-only × in the container's top corner (inline-end),
+	 * named by the pack's `control.close`, never as a link in the body.
+	 * Pressing it is `actions.close()`: `dismiss('close')`, which records
+	 * what the pack says closing means. A host that draws its own Close
+	 * calls `actions.close()` whether or not this is set.
+	 */
+	readonly close: SurfaceControl | undefined;
 	readonly carriers: Partial<Record<CarrierId, SurfaceCarrier>>;
 }
 
@@ -715,6 +729,7 @@ export const createSurfaceController = function createSurfaceController(
 				text,
 				(id) => id === 'firstLayer' || id.startsWith('objection:')
 			),
+			close: links.close?.layer === 'first' ? links.close : undefined,
 			footer: surfaceActions(env, 'first'),
 			objections: links.objections.filter((c) => c.layer === 'first'),
 			rights: links.rights.filter(
@@ -1303,12 +1318,27 @@ export const createSurfaceController = function createSurfaceController(
 		notify();
 	};
 
+	/** Close or Continue; whether it ended the prompt. A failure is core's to report. */
+	const ended = async function ended(
+		how: 'close' | 'continue',
+		view: SurfaceView | null | undefined,
+		source: SurfaceSource
+	): Promise<boolean> {
+		try {
+			return await after(
+				session.dismiss(how, { source, ...stamp(bannerView(view)) })
+			);
+		} catch {
+			return false;
+		}
+	};
+
 	const end = function end(
 		how: 'close' | 'continue',
 		view: SurfaceView | null | undefined,
 		source: SurfaceSource
 	): void {
-		void after(session.dismiss(how, { source, ...stamp(bannerView(view)) }));
+		void ended(how, view, source);
 	};
 
 	const live =
@@ -1346,6 +1376,8 @@ export const createSurfaceController = function createSurfaceController(
 					: actNow(action, layer, host, shownView(), source),
 			as: (next) => makeActions(layer, shownView, next),
 			close: live(() => end('close', shownView(), source)),
+			closed: () =>
+				disposed ? Promise.resolve(false) : ended('close', shownView(), source),
 			continue: live(() => end('continue', shownView(), source)),
 			lift: live((control, right) => lift(control, right, shownView(), source)),
 			press: (control, pressOptions = {}) =>

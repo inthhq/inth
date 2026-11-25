@@ -239,6 +239,7 @@
 	}
 
 	.head {
+		position: relative;
 		display: flex;
 		flex: none;
 		flex-direction: column;
@@ -352,6 +353,52 @@
 		border-radius: var(--inth-radius-sm);
 	}
 
+	/* Close, when the site's presentation asks for it: the Privacy Choices
+	   dialog's ×, in the head's top inline-end corner. Out of flow with no
+	   offsets, it sits where a sole flex item would: at the top of the
+	   head and, by `align-self`, at its end, whatever the container's
+	   padding. The margins centre it on the title's line and bring the
+	   mark, not its box, to the text's edge. */
+	.close {
+		position: absolute;
+		align-self: flex-end;
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 28px;
+		height: 28px;
+		margin-block: calc(var(--inth-space-xs) * -0.5) 0;
+		margin-inline: 0 calc(var(--inth-space-xs) * -1.5);
+		padding: 0;
+		border: 0;
+		border-radius: var(--inth-radius-sm);
+		background: transparent;
+		color: var(--inth-text-muted);
+		cursor: pointer;
+		transition:
+			background-color calc(var(--inth-duration-slow) * 0.6)
+				var(--inth-easing-out),
+			color calc(var(--inth-duration-slow) * 0.6) var(--inth-easing-out);
+	}
+
+	/* A 44px hit area around the 28px button. */
+	.close::before {
+		content: '';
+		position: absolute;
+		inset: -8px;
+	}
+
+	.close:focus-visible {
+		outline: 2px solid var(--inth-text);
+		outline-offset: 2px;
+	}
+
+	/* The title leaves the × its corner. */
+	.root[data-close] .title {
+		padding-inline-end: calc(var(--inth-space-lg) + var(--inth-space-xs));
+	}
+
 	.visuallyHidden {
 		position: absolute;
 		width: 1px;
@@ -444,6 +491,11 @@
 	}
 
 	@media (hover: hover) and (pointer: fine) {
+		.close:hover {
+			background: var(--inth-surface-hover);
+			color: var(--inth-text);
+		}
+
 		.tag:hover {
 			--_consent-tag-ring-active: inset 0 0 0 1px
 				var(--inth-primary-text, var(--inth-primary));
@@ -557,6 +609,10 @@
 		animation: none !important;
 	}
 
+	.root[data-animation='off'] .close {
+		transition: none;
+	}
+
 	/* The same selectors as the rules that animate, so these win on source
 	   order. Exits end at once; renderers must not wait for animationend. */
 	@media (prefers-reduced-motion: reduce) {
@@ -564,6 +620,7 @@
 		.root[data-state='closed'] .scrim,
 		.shell,
 		.root[data-state='closed'] .shell,
+		.close,
 		.tag {
 			transition: none;
 			animation: none;

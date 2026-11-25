@@ -2943,6 +2943,20 @@ pack words no other refusal, so it shows no line. A decision or a save that succ
 closes them. A decision on the first layer puts it away; acknowledging a kept
 notice layer the envelope no longer offers answers `ok` and puts it away too.
 
+The envelope carries a `close` control (first layer, group `primary`, not
+required) only when the site's presentation asks for one (`close: true` on the
+place's `presentation` entry); by default a first layer ends with its decision
+or acknowledgement alone. With the control, native draws an icon-only × in the
+top trailing corner of the sheet or prompt (leading in right-to-left layouts),
+with the pack's `control.close` (`wording.controls.close.label`) as its
+accessibility label and no visible text, and sends `dismiss` with `how: close`;
+it is never a link or a row among the first layer's actions. Without the
+control there is no ×, and `dismiss` still serves a Close the host app wires.
+What closing records is the pack's (`onClose`), never the site's. The `close`
+case in `session/screens.json` carries the control. The stock React Native,
+SwiftUI and Compose screens do not draw the × yet, so no case lays it out;
+`layout.firstLayer` gains `close` with the ports that do.
+
 A right link's title only exercises the right. Once exercised it shows the
 status line and a separate lift; while the right's lift is in `lifts`, native
 shows its confirmation under the right instead: Confirm sends `confirm-lift`

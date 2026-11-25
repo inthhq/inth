@@ -88,16 +88,6 @@
 							"required": true,
 							"scope": "device",
 							"viewRevision": "root"
-						},
-						{
-							"group": "primary",
-							"id": "close",
-							"kind": "close",
-							"layer": "first",
-							"locked": false,
-							"required": false,
-							"scope": "device",
-							"viewRevision": "root"
 						}
 					],
 					"edgeStyle": "inset",
@@ -112,7 +102,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:98c4ca7da381a960901a50d19423e968d24a7d06c17902823812c4c39d90b76c"
+					"hash": "envelope:e230ddc468abcbbe2166e4058e34d4d20da2ee040cd41b6f88a40949bf51b382"
 				},
 				"layer": {
 					"container": {
@@ -191,16 +181,6 @@
 							"required": true,
 							"scope": "device",
 							"viewRevision": "root"
-						},
-						{
-							"group": "primary",
-							"id": "close",
-							"kind": "close",
-							"layer": "first",
-							"locked": false,
-							"required": false,
-							"scope": "device",
-							"viewRevision": "root"
 						}
 					],
 					"edgeStyle": "inset",
@@ -215,7 +195,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:98c4ca7da381a960901a50d19423e968d24a7d06c17902823812c4c39d90b76c"
+					"hash": "envelope:e230ddc468abcbbe2166e4058e34d4d20da2ee040cd41b6f88a40949bf51b382"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -254,12 +234,6 @@
 						"settings-link": {
 							"description": "",
 							"label": "Customize",
-							"lines": [],
-							"missing": false
-						},
-						"close": {
-							"description": "",
-							"label": "Close",
 							"lines": [],
 							"missing": false
 						}
@@ -430,16 +404,6 @@
 							"required": true,
 							"scope": "device",
 							"viewRevision": "root"
-						},
-						{
-							"group": "primary",
-							"id": "close",
-							"kind": "close",
-							"layer": "first",
-							"locked": false,
-							"required": false,
-							"scope": "device",
-							"viewRevision": "root"
 						}
 					],
 					"edgeStyle": "inset",
@@ -454,7 +418,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:98c4ca7da381a960901a50d19423e968d24a7d06c17902823812c4c39d90b76c"
+					"hash": "envelope:e230ddc468abcbbe2166e4058e34d4d20da2ee040cd41b6f88a40949bf51b382"
 				},
 				"layer": {
 					"container": {
@@ -533,16 +497,6 @@
 							"required": true,
 							"scope": "device",
 							"viewRevision": "root"
-						},
-						{
-							"group": "primary",
-							"id": "close",
-							"kind": "close",
-							"layer": "first",
-							"locked": false,
-							"required": false,
-							"scope": "device",
-							"viewRevision": "root"
 						}
 					],
 					"edgeStyle": "inset",
@@ -557,7 +511,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:98c4ca7da381a960901a50d19423e968d24a7d06c17902823812c4c39d90b76c"
+					"hash": "envelope:e230ddc468abcbbe2166e4058e34d4d20da2ee040cd41b6f88a40949bf51b382"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -598,12 +552,6 @@
 						"settings-link": {
 							"description": "",
 							"label": "Customize",
-							"lines": [],
-							"missing": false
-						},
-						"close": {
-							"description": "",
-							"label": "Close",
 							"lines": [],
 							"missing": false
 						}
@@ -775,16 +723,6 @@
 							"required": true,
 							"scope": "device",
 							"viewRevision": "root"
-						},
-						{
-							"group": "primary",
-							"id": "close",
-							"kind": "close",
-							"layer": "first",
-							"locked": false,
-							"required": false,
-							"scope": "device",
-							"viewRevision": "root"
 						}
 					],
 					"edgeStyle": "inset",
@@ -799,7 +737,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:138997bee1b7f182210cada777903a6444e64d076eb04a3d3e17b19e85520863"
+					"hash": "envelope:65ead26deef534381bbed050680699bff1c8fb98307369186d7a47c829cd1ea1"
 				},
 				"layer": {
 					"container": {
@@ -878,16 +816,6 @@
 							"required": true,
 							"scope": "device",
 							"viewRevision": "root"
-						},
-						{
-							"group": "primary",
-							"id": "close",
-							"kind": "close",
-							"layer": "first",
-							"locked": false,
-							"required": false,
-							"scope": "device",
-							"viewRevision": "root"
 						}
 					],
 					"edgeStyle": "inset",
@@ -902,7 +830,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:138997bee1b7f182210cada777903a6444e64d076eb04a3d3e17b19e85520863"
+					"hash": "envelope:65ead26deef534381bbed050680699bff1c8fb98307369186d7a47c829cd1ea1"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -941,12 +869,6 @@
 						"settings-link": {
 							"description": "",
 							"label": "Customize",
-							"lines": [],
-							"missing": false
-						},
-						"close": {
-							"description": "",
-							"label": "Close",
 							"lines": [],
 							"missing": false
 						}
@@ -1155,16 +1077,6 @@
 							"required": true,
 							"scope": "device",
 							"viewRevision": "root"
-						},
-						{
-							"group": "primary",
-							"id": "close",
-							"kind": "close",
-							"layer": "first",
-							"locked": false,
-							"required": false,
-							"scope": "device",
-							"viewRevision": "root"
 						}
 					],
 					"edgeStyle": "inset",
@@ -1179,7 +1091,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:8883094b9e0a07a74abe9ed84195a357dbf5cdf45ad3f0062ed59f45f467fab9"
+					"hash": "envelope:f6401caec2348d7cfaddaa82df28710b919960cf9e86c36aee669a5e9af2de8b"
 				},
 				"layer": {
 					"container": {
@@ -1296,16 +1208,6 @@
 							"required": true,
 							"scope": "device",
 							"viewRevision": "root"
-						},
-						{
-							"group": "primary",
-							"id": "close",
-							"kind": "close",
-							"layer": "first",
-							"locked": false,
-							"required": false,
-							"scope": "device",
-							"viewRevision": "root"
 						}
 					],
 					"edgeStyle": "inset",
@@ -1320,7 +1222,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:8883094b9e0a07a74abe9ed84195a357dbf5cdf45ad3f0062ed59f45f467fab9"
+					"hash": "envelope:f6401caec2348d7cfaddaa82df28710b919960cf9e86c36aee669a5e9af2de8b"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -1371,12 +1273,6 @@
 						"settings-link": {
 							"description": "",
 							"label": "Customize",
-							"lines": [],
-							"missing": false
-						},
-						"close": {
-							"description": "",
-							"label": "Close",
 							"lines": [],
 							"missing": false
 						}
@@ -1484,7 +1380,7 @@
 			}
 		},
 		{
-			"description": "A first layer the envelope lets the person close; Close refuses what is unanswered.",
+			"description": "A first layer whose envelope offers Close (the site’s presentation asks for it); Close refuses what is unanswered.",
 			"id": "close",
 			"kinds": [
 				"close"
@@ -1917,16 +1813,6 @@
 							"required": true,
 							"scope": "device",
 							"viewRevision": "r1"
-						},
-						{
-							"group": "primary",
-							"id": "close",
-							"kind": "close",
-							"layer": "first",
-							"locked": false,
-							"required": false,
-							"scope": "device",
-							"viewRevision": "r1"
 						}
 					],
 					"edgeStyle": "inset",
@@ -1944,7 +1830,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:cbb4fa31d757a1160ffcaad42817d4e7c7d3b34836cc9eaaae69ab7ab4e0a877"
+					"hash": "envelope:b62611092359c72500a76407ae7c56a62423fc92d6ca41bff80cde81d419577d"
 				},
 				"layer": {
 					"container": {
@@ -2027,16 +1913,6 @@
 							"required": true,
 							"scope": "device",
 							"viewRevision": "r1"
-						},
-						{
-							"group": "primary",
-							"id": "close",
-							"kind": "close",
-							"layer": "first",
-							"locked": false,
-							"required": false,
-							"scope": "device",
-							"viewRevision": "r1"
 						}
 					],
 					"edgeStyle": "inset",
@@ -2054,7 +1930,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:cbb4fa31d757a1160ffcaad42817d4e7c7d3b34836cc9eaaae69ab7ab4e0a877"
+					"hash": "envelope:b62611092359c72500a76407ae7c56a62423fc92d6ca41bff80cde81d419577d"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -2106,12 +1982,6 @@
 						"signal-status": {
 							"description": "",
 							"label": "Opt-Out Request Honored",
-							"lines": [],
-							"missing": false
-						},
-						"close": {
-							"description": "",
-							"label": "Close",
 							"lines": [],
 							"missing": false
 						}
@@ -2438,16 +2308,6 @@
 							"required": true,
 							"scope": "device",
 							"viewRevision": "root"
-						},
-						{
-							"group": "primary",
-							"id": "close",
-							"kind": "close",
-							"layer": "first",
-							"locked": false,
-							"required": false,
-							"scope": "device",
-							"viewRevision": "root"
 						}
 					],
 					"edgeStyle": "inset",
@@ -2462,7 +2322,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:8a560e06cd2ee4feacf8c25cbe5acddfd439fac9136bd03197ad93fb082ee5f5"
+					"hash": "envelope:96af2f624bb23a186354de5e8b279ff4277aeed7a932eb4f1add224211e52e22"
 				},
 				"layer": {
 					"container": {
@@ -2699,16 +2559,6 @@
 							"required": true,
 							"scope": "device",
 							"viewRevision": "root"
-						},
-						{
-							"group": "primary",
-							"id": "close",
-							"kind": "close",
-							"layer": "first",
-							"locked": false,
-							"required": false,
-							"scope": "device",
-							"viewRevision": "root"
 						}
 					],
 					"edgeStyle": "inset",
@@ -2723,7 +2573,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:8a560e06cd2ee4feacf8c25cbe5acddfd439fac9136bd03197ad93fb082ee5f5"
+					"hash": "envelope:96af2f624bb23a186354de5e8b279ff4277aeed7a932eb4f1add224211e52e22"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -2816,12 +2666,6 @@
 						"settings-link": {
 							"description": "",
 							"label": "Customize",
-							"lines": [],
-							"missing": false
-						},
-						"close": {
-							"description": "",
-							"label": "Close",
 							"lines": [],
 							"missing": false
 						}
@@ -3098,16 +2942,6 @@
 							"required": true,
 							"scope": "device",
 							"viewRevision": "root"
-						},
-						{
-							"group": "primary",
-							"id": "close",
-							"kind": "close",
-							"layer": "first",
-							"locked": false,
-							"required": false,
-							"scope": "device",
-							"viewRevision": "root"
 						}
 					],
 					"edgeStyle": "inset",
@@ -3122,7 +2956,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:86989a678df56eb62727a9f54e421da86ceb9dab2f2df2c688e4267aac97247e"
+					"hash": "envelope:7f242b6a95b89ce6d7dc64fe2a1a364033793f0be1d6a2b0063ff66b80236e13"
 				},
 				"layer": {
 					"container": {
@@ -3221,16 +3055,6 @@
 							"required": true,
 							"scope": "device",
 							"viewRevision": "root"
-						},
-						{
-							"group": "primary",
-							"id": "close",
-							"kind": "close",
-							"layer": "first",
-							"locked": false,
-							"required": false,
-							"scope": "device",
-							"viewRevision": "root"
 						}
 					],
 					"edgeStyle": "inset",
@@ -3245,7 +3069,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:86989a678df56eb62727a9f54e421da86ceb9dab2f2df2c688e4267aac97247e"
+					"hash": "envelope:7f242b6a95b89ce6d7dc64fe2a1a364033793f0be1d6a2b0063ff66b80236e13"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -3290,12 +3114,6 @@
 						"settings-link": {
 							"description": "",
 							"label": "Customize",
-							"lines": [],
-							"missing": false
-						},
-						"close": {
-							"description": "",
-							"label": "Close",
 							"lines": [],
 							"missing": false
 						}
@@ -4004,16 +3822,6 @@
 							"required": true,
 							"scope": "device",
 							"viewRevision": "root"
-						},
-						{
-							"group": "primary",
-							"id": "close",
-							"kind": "close",
-							"layer": "first",
-							"locked": false,
-							"required": false,
-							"scope": "device",
-							"viewRevision": "root"
 						}
 					],
 					"edgeStyle": "inset",
@@ -4031,7 +3839,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:1e88360cec1b1b54c3a2ff87dd9139c83ec1bcbefcbf37213d8ad68d83f68700"
+					"hash": "envelope:37f6b3aa190ff1a133295197c404b67a28de25f4efba15658faa08f5e0844586"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -4077,12 +3885,6 @@
 						"acknowledge": {
 							"description": "",
 							"label": "OK",
-							"lines": [],
-							"missing": false
-						},
-						"close": {
-							"description": "",
-							"label": "Close",
 							"lines": [],
 							"missing": false
 						}
@@ -4536,16 +4338,6 @@
 							"required": true,
 							"scope": "device",
 							"viewRevision": "root"
-						},
-						{
-							"group": "primary",
-							"id": "close",
-							"kind": "close",
-							"layer": "first",
-							"locked": false,
-							"required": false,
-							"scope": "device",
-							"viewRevision": "root"
 						}
 					],
 					"edgeStyle": "inset",
@@ -4563,7 +4355,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:1e88360cec1b1b54c3a2ff87dd9139c83ec1bcbefcbf37213d8ad68d83f68700"
+					"hash": "envelope:37f6b3aa190ff1a133295197c404b67a28de25f4efba15658faa08f5e0844586"
 				},
 				"layer": {
 					"container": {
@@ -4634,16 +4426,6 @@
 							"required": true,
 							"scope": "device",
 							"viewRevision": "root"
-						},
-						{
-							"group": "primary",
-							"id": "close",
-							"kind": "close",
-							"layer": "first",
-							"locked": false,
-							"required": false,
-							"scope": "device",
-							"viewRevision": "root"
 						}
 					],
 					"edgeStyle": "inset",
@@ -4661,7 +4443,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:1e88360cec1b1b54c3a2ff87dd9139c83ec1bcbefcbf37213d8ad68d83f68700"
+					"hash": "envelope:37f6b3aa190ff1a133295197c404b67a28de25f4efba15658faa08f5e0844586"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -4707,12 +4489,6 @@
 						"acknowledge": {
 							"description": "",
 							"label": "OK",
-							"lines": [],
-							"missing": false
-						},
-						"close": {
-							"description": "",
-							"label": "Close",
 							"lines": [],
 							"missing": false
 						}

@@ -106,6 +106,16 @@ export interface PanelNoticeAction {
 	readonly kind: 'right' | 'settings';
 }
 
+/**
+ * The banner's Close: an icon-only × in the container's top corner
+ * (inline-end), with `label` (the pack's `control.close`) as its accessible
+ * name and no visible text. Pressing it is `banner.actions.close()`.
+ */
+export interface PanelClose {
+	readonly control: SurfaceControl;
+	readonly label: PanelText;
+}
+
 export type PanelLegalKey = 'privacyPolicy' | 'cookiePolicy';
 
 export interface PanelLegalLink {
@@ -171,6 +181,12 @@ export interface EnvelopePanel {
 	readonly rights: readonly PanelRight[];
 	/** The notice's action on the banner, or `null`. */
 	readonly noticeAction: PanelNoticeAction | null;
+	/**
+	 * The banner's Close, when the envelope offers one (the site's
+	 * presentation asks for it): an icon-only × in the container's top
+	 * corner. `null` on settings, and on a banner without it.
+	 */
+	readonly close: PanelClose | null;
 	readonly legalLinks: readonly PanelLegalLink[];
 	readonly copy: PanelCopy;
 }
@@ -404,6 +420,19 @@ export const panelNoticeAction = function panelNoticeAction(
 };
 
 /**
+ * The banner's Close control with its accessible name, or `null`: the
+ * envelope offers Close only when the site's presentation asks for it.
+ */
+export const panelClose = function panelClose(
+	state: SurfaceState
+): PanelClose | null {
+	const control = state.banner?.close;
+	return control
+		? { control, label: textOf(state.text.labelOf(control), state.text) }
+		: null;
+};
+
+/**
  * The legal links `keys` names, labelled from the pack (`link.*`), at the
  * session's URLs (`/init`'s `legalLinks`), else the host's. A link with no
  * URL does not show.
@@ -478,6 +507,7 @@ export const envelopePanel = function envelopePanel(
 	}
 	return {
 		categories,
+		close: where === 'banner' ? panelClose(state) : null,
 		copy: panelCopy(text),
 		firstLayerObjections,
 		legalLinks: panelLegalLinks(

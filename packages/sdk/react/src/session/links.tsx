@@ -7,6 +7,7 @@ import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import type { ConsentActionKey, Theme } from '@inth/sdk/ui/theme';
 import type { SurfaceRowView } from '@inth/sdk/ui/utils/envelope-controller';
 import {
+	panelClose,
 	panelNoticeAction,
 	panelVendorSheet,
 } from '@inth/sdk/ui/utils/envelope-primitives';
@@ -483,6 +484,7 @@ export const sessionParts: SessionParts = {
 	RightsRows: SessionRightsRows,
 	Row: SessionRow,
 	bannerText,
+	close: panelClose,
 	equalWeight,
 	noticeAction: panelNoticeAction,
 	vendorSheet: panelVendorSheet,

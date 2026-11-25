@@ -14,13 +14,17 @@
  * | `signal-status` | required links | `output` | `consent-control-signal-status` | `data-inth-control` |
  * | `right-link` | banner or settings links | `span` > `button` [+ `output`] [+ lift `button`] | `consent-banner-right-link-<id>`, `consent-control-status-<id>`, `consent-control-lift-<right>` | `data-inth-control` |
  * | `objection-switch` (first layer) | banner links | `button[role=switch]` | `consent-banner-objection-<id>` | `aria-checked`, `aria-label`, `data-inth-carrier="objection:<id>"` |
+ * | `close` | banner, top inline-end corner | `button` > `svg[aria-hidden]`, no text | `consent-banner-close` | `aria-label` (the pack's `control.close`), `data-inth-control` |
  * | switch rows | settings | `div` > … `button[role=switch]` [+ `div` nested] | `consent-widget-accordion-item-<id>`, `consent-widget-switch-<id>`, `consent-widget-nested-<id>` | `aria-checked`, `aria-label`, `data-inth-control` |
  * | two-step lift | settings links, last | `output[role=alert]` > `time`, `button`×2 | `consent-widget-confirm-lift`, `-yes`, `-cancel` | `data-deadline` |
  *
- * The envelope's `close` control has no stock rendering: a notice ends
- * with its acknowledgement and a choice with its decision buttons, so no
- * stock surface carries `data-inth-control="close"`. A host that wants
- * Close draws it with the headless parts, outside the stock surfaces.
+ * The envelope carries a `close` control only when the site's
+ * presentation asks for one; by default a notice ends with its
+ * acknowledgement and a choice with its decision buttons. When it does,
+ * the banner draws it as an icon-only × in its top inline-end corner
+ * (`consent-banner-close`, the banner root carrying `data-close="true"`),
+ * never as a text link among the banner's links. A host that wants its
+ * own Close draws it with the headless parts, outside the stock surfaces.
  *
  * Order: the required links region lists the settings link, the rights, the
  * notice at collection, then the signal line. A surface's links group
@@ -30,6 +34,7 @@
 
 export const SESSION_DOM = {
 	bannerLinks: 'consent-banner-links',
+	close: 'consent-banner-close',
 	confirmLift: 'consent-widget-confirm-lift',
 	confirmLiftCancel: 'consent-widget-confirm-lift-cancel',
 	confirmLiftYes: 'consent-widget-confirm-lift-yes',
@@ -103,12 +108,32 @@ export const sessionDomViolations = function sessionDomViolations(
 			out.push(`${SESSION_DOM.confirmLift}: not in ${SESSION_DOM.dialogLinks}`);
 		}
 	}
+	// Close is an icon-only button named by the pack, never a text link.
 	for (const el of all(
 		'[data-testid="consent-banner-root"] [data-inth-control="close"],[data-testid="consent-banner-right-link-close"]'
 	)) {
-		out.push(
-			`${testIdOf(el) || 'close'}: the stock first layer draws no Close`
-		);
+		if (testIdOf(el) !== SESSION_DOM.close) {
+			out.push(
+				`${testIdOf(el) || 'close'}: the banner draws Close only as ${SESSION_DOM.close}`
+			);
+			continue;
+		}
+		if (
+			el.tagName !== 'BUTTON' ||
+			!el.getAttribute('aria-label') ||
+			(el.textContent ?? '').trim() !== ''
+		) {
+			out.push(
+				`${SESSION_DOM.close}: not an icon-only button with an aria-label`
+			);
+		}
+		if (
+			el.closest(
+				`[data-testid="${SESSION_DOM.bannerLinks}"],[data-testid="consent-banner-footer"]`
+			)
+		) {
+			out.push(`${SESSION_DOM.close}: among the banner's links or actions`);
+		}
 	}
 	for (const nav of all(`[data-testid="${SESSION_DOM.persistentLinks}"]`)) {
 		if (nav.tagName !== 'NAV' || !nav.getAttribute('aria-label')) {

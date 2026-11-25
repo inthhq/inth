@@ -110,8 +110,11 @@ type Story = StoryObj<typeof meta>;
 const layout = (
 	place: V2Place,
 	container: V2Presentation['container'],
-	edgeStyle: V2Presentation['edgeStyle'] = 'inset'
-): Story => ({ args: { place, presentation: { container, edgeStyle } } });
+	edgeStyle: V2Presentation['edgeStyle'] = 'inset',
+	close = false
+): Story => ({
+	args: { place, presentation: { close, container, edgeStyle } },
+});
 
 /** DE, a choice: Card, start (contract 1: `Card start · EU`). */
 export const CardStartEu = layout('DE', { position: 'start', type: 'card' });
@@ -145,3 +148,46 @@ export const DrawerEndUsNotice = layout('US-CA', {
 	side: 'end',
 	type: 'drawer',
 });
+
+/*
+ * Close is off in every story above: the first layer ends with its
+ * decision or acknowledgement. The site's presentation turns it on per
+ * place (`close: true`), and the prompt then draws a × in its top corner,
+ * named by the pack's `control.close`.
+ */
+
+/** DE, a choice with Close: Card, start. */
+export const CardStartEuClose = layout(
+	'DE',
+	{ position: 'start', type: 'card' },
+	'inset',
+	true
+);
+/** DE, a choice with Close: Banner, bottom; the × ends the row. */
+export const BannerBottomEuClose = layout(
+	'DE',
+	{ edge: 'bottom', type: 'banner' },
+	'inset',
+	true
+);
+/** DE, a choice with Close: Drawer, end. */
+export const DrawerEndEuClose = layout(
+	'DE',
+	{ side: 'end', type: 'drawer' },
+	'inset',
+	true
+);
+/** US-CA, a notice with Close: Card, start. */
+export const CardStartUsNoticeClose = layout(
+	'US-CA',
+	{ position: 'start', type: 'card' },
+	'inset',
+	true
+);
+/** US-CA, a notice with Close: Banner, bottom, edge to edge. */
+export const BannerBottomUsNoticeClose = layout(
+	'US-CA',
+	{ edge: 'bottom', type: 'banner' },
+	'flush',
+	true
+);

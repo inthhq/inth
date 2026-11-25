@@ -25,7 +25,7 @@
 					"territory": "XT"
 				},
 				"notices": [],
-				"policy": "policy:54deeb74e2d805ca7c8229969811d8d0942e47b194fc95360f0645ddeb3fa032",
+				"policy": "policy:9cc1238efee8ec72f08b245c052d6d6798c81e99135bfbfd7c36cb6dfc0f3fe6",
 				"rights": [
 					{
 						"id": "xt:opt-out-sale",
@@ -387,7 +387,7 @@
 					"territory": null
 				},
 				"notices": [],
-				"policy": "policy:6e1daf3142b694d783bc500758ab8630ba06c86a82bb50d97e13fbfaeefb85af",
+				"policy": "policy:7815481884077def91767eb6381fc2665010a2e5460de689b4e7481940178958",
 				"rights": []
 			},
 			"input": {
@@ -737,7 +737,7 @@
 					"territory": null
 				},
 				"notices": [],
-				"policy": "policy:e82ca69d91aa418625cde7ddda4da20315f36dd81aae788f954ab977939f8233",
+				"policy": "policy:e514132abd0ea096a1180e6ee17e4019cadbde127785fc2f69acb27141d5abb4",
 				"rights": []
 			},
 			"input": {
@@ -1088,7 +1088,7 @@
 					"us-ca:gpc device notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155",
 					"us-ca:gpc known-person notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
 				],
-				"policy": "policy:b1e91c710a09a1e8e814ab0193ddaac60b3612cc6cfdb68fb48551f1afc1d242",
+				"policy": "policy:b6565776969768eac310a2ab94557d29ae5d2609a6d11d71b83598b7cf1c48de",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale",
@@ -1529,7 +1529,7 @@
 					"us-ca:gpc device notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155",
 					"us-ca:gpc known-person notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
 				],
-				"policy": "policy:2948697c9bfedcf198afa396ddc44eccb04be52c9153c09a31ba3beec8a91e52",
+				"policy": "policy:8fa2de21a3d6f254d2a805ed8d3704ade505dd7b1f3a3331cd152779c6900eb5",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale",
@@ -1966,7 +1966,7 @@
 					"us-ca:gpc device notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155",
 					"us-ca:gpc known-person notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
 				],
-				"policy": "policy:aa2a33dc27be91d89f9e719e97ce0b42e715d9aec73773f014f16c190f0d755d",
+				"policy": "policy:b7e1011c0864867adec265758ce281532e92a4b57da967b1b05a9e51fae01f2f",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale",
@@ -2398,7 +2398,7 @@
 					"us-ca:gpc device notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155",
 					"us-ca:gpc known-person notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
 				],
-				"policy": "policy:e763264162b26a67ad2701d774083219b91d1cdde64ca6e8ae2f7fa1f1bf75e7",
+				"policy": "policy:c2cc709d6ac1143b52c1541dfef3bc1f74c9dd358a89704f58c5bb73b62af2d4",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale",
@@ -2829,7 +2829,7 @@
 					"@settings-link device notice:94d8d792b38d55308c428f6acac87ccc5e9d76813b58e9dea9b66da2b9b67fe3",
 					"@settings-link known-person notice:9e3c267cee929378bbe6dfe8f89675457d4bc52ab8de9479dc711f754a6140af"
 				],
-				"policy": "policy:8ab7da55b09291d591c3f0e1d496b9739c2ed2c184cf19a0127815c555bfa579",
+				"policy": "policy:d3c0ee0caf66c099b684561041e6bc4d8b6fa03ca728f13c1faeded8934ab48b",
 				"rights": []
 			},
 			"input": {
@@ -3238,7 +3238,7 @@
 					"territory": null
 				},
 				"notices": [],
-				"policy": "policy:6e8c155c5367c50f1687c9eb1351c08a91a09f16128f69be79c367280e6714e8",
+				"policy": "policy:1e74c682ddf362157e2bfdf53db96390cbfefb0fe951acdcb73a3d5048c7101f",
 				"rights": []
 			},
 			"input": {
@@ -3593,7 +3593,7 @@
 					"territory": null
 				},
 				"notices": [],
-				"policy": "policy:2c198e72e328bf5280f04154ce4a7f1d24bd0d7025ad5a0f3aaa273c65285f05",
+				"policy": "policy:e764984d2a623153441dae3de8be2624aff930b9ae51d48d609e6b4ae7a5d36d",
 				"rights": []
 			},
 			"input": {
@@ -3948,7 +3948,7 @@
 					"territory": null
 				},
 				"notices": [],
-				"policy": "policy:5f648875c9779ff86b845b9b61881a2f868fd7d40c6cad5106a2480b1999e46d",
+				"policy": "policy:141c3f4acbde2c792f3e7ea2aeec8bbbbea7d58d6a05fdf1a037773ada42a49f",
 				"rights": []
 			},
 			"input": {

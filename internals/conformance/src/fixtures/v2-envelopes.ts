@@ -109,8 +109,14 @@ const purposeOperations: V2InitOutput['policy']['operations'] = (
 
 export type V2Language = 'en' | 'es';
 
-/** The site's layout as `/init` carries it (project `presentation`). */
-export type V2Presentation = V2InitOutput['envelopeInputs']['presentation'];
+/**
+ * The site's layout as `/init` carries it (project `presentation`).
+ * `close: true` gives the first layer a Close control; absent, it has none.
+ */
+export type V2Presentation = Omit<
+	V2InitOutput['envelopeInputs']['presentation'],
+	'close'
+> & { close?: boolean };
 
 /** The rights and constraints every place below can show, for the template set. */
 const ccpaRight: V2InitOutput['policy']['rights'][number] = {
@@ -392,7 +398,8 @@ const card = (position: 'start' | 'end' | 'center'): V2Container => ({
 
 /**
  * Each place's layout, so stories and tests see every container: a Card
- * (the default), a Banner and a Drawer, inset and flush.
+ * (the default), a Banner and a Drawer, inset and flush. None asks for
+ * Close: a story or test that wants it passes its own `presentation`.
  */
 export const PLACE_PRESENTATION: Readonly<Record<V2Place, V2Presentation>> = {
 	DE: { container: card('start'), edgeStyle: 'inset' },
@@ -408,6 +415,12 @@ export const PLACE_PRESENTATION: Readonly<Record<V2Place, V2Presentation>> = {
 	},
 	joint: { container: { side: 'bottom', type: 'drawer' }, edgeStyle: 'flush' },
 };
+
+/** A place's layout with Close on its first layer, which the site's presentation asks for. */
+export const presentationWithClose = (place: V2Place): V2Presentation => ({
+	...PLACE_PRESENTATION[place],
+	close: true,
+});
 
 /**
  * A `/init` v2 body for one place (`joint`: a 13–15 year old in FR).
@@ -435,7 +448,10 @@ export const v2InitFor = function v2InitFor(
 			adapters: [],
 			agentOptOutRequiresSignedPermission: false,
 			legalLinks: {},
-			presentation: presentation ?? PLACE_PRESENTATION[place],
+			presentation: {
+				close: false,
+				...(presentation ?? PLACE_PRESENTATION[place]),
+			},
 			services: services.filter((s) =>
 				policy.operations.some((o) => o.id === s.id)
 			),

@@ -69,6 +69,7 @@ import {
 	useLegalLinkTranslations,
 } from '~/components/shared/primitives/legal-links/inline-legal-links';
 import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links/inline-legal-links';
+import { CloseIcon } from '~/components/shared/ui/close-icon';
 import { toSaveUISource } from '~/context/consent-tracking-context';
 import { useSessionSurface } from '~/context/session-surface-context';
 import type { SessionSurface } from '~/context/session-surface-context';
@@ -139,22 +140,6 @@ export interface ConsentDialogBodyProps {
 
 const cx = (noStyle: boolean | undefined, ...names: (string | undefined)[]) =>
 	noStyle ? undefined : names.filter(Boolean).join(' ') || undefined;
-
-const CloseIcon = () => (
-	<svg
-		width="16"
-		height="16"
-		viewBox="0 0 24 24"
-		fill="none"
-		stroke="currentColor"
-		strokeWidth="2"
-		strokeLinecap="round"
-		strokeLinejoin="round"
-		aria-hidden="true"
-	>
-		<path d="M18 6 6 18M6 6l12 12" />
-	</svg>
-);
 
 const Check = () => (
 	<svg

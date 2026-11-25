@@ -32,6 +32,8 @@ export const TEST_IDS = {
 		branding: 'consent-banner-branding',
 		card: 'consent-banner-card',
 		categoryGroup: 'consent-banner-category-group',
+		// The × in the container's corner, when the envelope offers Close.
+		close: 'consent-banner-close',
 		confirm: 'consent-banner-confirm',
 		confirmAllow: 'consent-banner-confirm-allow',
 		confirmCancel: 'consent-banner-confirm-cancel',

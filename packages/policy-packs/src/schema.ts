@@ -522,6 +522,7 @@ export const ProjectConfigSchema = strictObject({
 	presentation: v.optional(
 		v.array(
 			strictObject({
+				close: v.optional(v.boolean()),
 				container: ContainerSchema,
 				edgeStyle: v.optional(v.picklist(EDGE_STYLES)),
 				where: v.optional(where),

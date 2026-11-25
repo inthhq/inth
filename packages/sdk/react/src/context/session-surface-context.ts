@@ -11,6 +11,7 @@ import type {
 	SurfaceState,
 } from '@inth/sdk/ui/utils/envelope-controller';
 import type {
+	PanelClose,
 	PanelNoticeAction,
 	PanelVendorSheet,
 } from '@inth/sdk/ui/utils/envelope-primitives';
@@ -158,6 +159,8 @@ export interface SessionParts {
 		state: { equal?: readonly string[]; primaryActions: readonly string[] },
 		theme: Theme | undefined
 	) => EqualWeight;
+	/** The banner's Close when the envelope offers one (`panelClose`), or `null`. */
+	close: (session: SessionSurface) => PanelClose | null;
 	/** A notice's own action on the banner (`panelNoticeAction`), or `null`. */
 	noticeAction: (session: SessionSurface) => PanelNoticeAction | null;
 	/** The words of a category's vendor sheet on a phone (`panelVendorSheet`). */

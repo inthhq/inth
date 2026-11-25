@@ -98,6 +98,7 @@ import {
 import { SurfaceStyles, useSurfaceSheetsReady } from '../shared/surface-styles';
 import type { SurfaceStyleSheet } from '../shared/surface-styles';
 import { EarlyTapScript } from './early-tap-script';
+import { PromptCloseButton } from './prompt-close-button';
 import { removeStaticBanner } from './static-banner-shell';
 
 /**
@@ -921,6 +922,41 @@ const SurfaceContent = ({
 			}
 		},
 	};
+	/**
+	 * Holds the prompt as it stands from a contract-2 press until core has
+	 * answered it (`answer` resolves whether it was recorded).
+	 */
+	const heldUntil = (answer: () => Promise<boolean>) => {
+		const made = hold();
+		committedBy.current = made;
+		// The button itself, inside a shadow root too. A click that did not
+		// focus its button (a pointer in Safari) has none to return to.
+		const pressed = deepActiveElement(document);
+		pressedWith.current =
+			pressed instanceof HTMLElement && rootRef.current?.contains(pressed)
+				? pressed
+				: null;
+		const settle = async () => {
+			// Recorded, it ends the banner, which leaves as it is held. Refused
+			// (the view changed under it) or failed, the banner stays, shows
+			// what it has now and has nothing to announce.
+			let recorded = false;
+			try {
+				recorded = await answer();
+			} catch {
+				recorded = false;
+			}
+			if (recorded) {
+				return;
+			}
+			setChoice((current) => (current === made ? null : current));
+			if (committedBy.current === made) {
+				committedBy.current = null;
+				committed.current = null;
+			}
+		};
+		void settle();
+	};
 	const sessionAct = (action: SurfaceAction, layer: 'first' | 'settings') => {
 		if (!envelope) {
 			return;
@@ -940,35 +976,19 @@ const SurfaceContent = ({
 			actions.act(action, inPlaceHost);
 			return;
 		}
-		const made = hold();
-		committedBy.current = made;
-		// The button itself, inside a shadow root too. A click that did not
-		// focus its button (a pointer in Safari) has none to return to.
-		const pressed = deepActiveElement(document);
-		pressedWith.current =
-			pressed instanceof HTMLElement && rootRef.current?.contains(pressed)
-				? pressed
-				: null;
-		const settle = async () => {
-			// Recorded, it ends the banner, which leaves as it is held. Refused
-			// (the view changed under it) or failed, the banner stays, shows
-			// what it has now and has nothing to announce.
-			let recorded = false;
-			try {
-				recorded = await actions.acted(action, inPlaceHost);
-			} catch {
-				recorded = false;
-			}
-			if (recorded) {
-				return;
-			}
-			setChoice((current) => (current === made ? null : current));
-			if (committedBy.current === made) {
-				committedBy.current = null;
-				committed.current = null;
-			}
-		};
-		void settle();
+		heldUntil(() => actions.acted(action, inPlaceHost));
+	};
+	// Contract 2: Close, only when the site's presentation asks for it. It
+	// ends the prompt as the pack says closing does, with nothing to
+	// announce, and the prompt leaves as it stands.
+	const sessionClose = envelope ? envelope.parts.close(envelope) : null;
+	const closeNow = () => {
+		const actions = shownBanner?.actions;
+		if (!actions) {
+			return;
+		}
+		committed.current = '';
+		heldUntil(() => actions.closed());
 	};
 
 	// The page's status region outlives the prompt, so the outcome of a
@@ -1377,6 +1397,16 @@ const SurfaceContent = ({
 		</output>
 	);
 
+	// The × in the container's top corner: after the text in the head, and
+	// at the end of a collapsed Banner's row.
+	const closeButton = sessionClose ? (
+		<PromptCloseButton
+			close={sessionClose}
+			noStyle={noStyle}
+			onClose={closeNow}
+		/>
+	) : null;
+
 	let body: ReactNode;
 	if (barCollapsed) {
 		body = (
@@ -1429,6 +1459,7 @@ const SurfaceContent = ({
 						) : null}
 						{envelope || notice ? null : summaryRow(true)}
 					</div>
+					{closeButton}
 				</div>
 				{status}
 			</>
@@ -1469,6 +1500,7 @@ const SurfaceContent = ({
 							testIdPrefix="consent-banner-legal-link"
 						/>
 					</p>
+					{closeButton}
 				</div>
 				{allInOne ? (
 					<div
@@ -1547,6 +1579,8 @@ const SurfaceContent = ({
 					data-flow={layout.flow}
 					data-edge-style={layout.edgeStyle}
 					data-blocking={layout.blocking ? 'true' : undefined}
+					// The envelope offers Close: the text leaves room for its ×.
+					data-close={sessionClose ? 'true' : undefined}
 					data-expanded={expanded ? 'true' : undefined}
 					data-state={phase === 'leaving' ? 'closed' : 'open'}
 					data-variant={variant}

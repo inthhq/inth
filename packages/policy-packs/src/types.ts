@@ -418,6 +418,13 @@ export interface PresentationEntry {
 	container: Container;
 	/** Absent = `inset`. */
 	edgeStyle?: EdgeStyle;
+	/**
+	 * `true` gives the first layer a Close control, which the stock UI
+	 * draws as a × in the container's corner. Absent = `false`: the first
+	 * layer ends with its decision or acknowledgement alone. What closing
+	 * records is the pack's (`onClose`), never the site's.
+	 */
+	close?: boolean;
 }
 
 /** §10.9: an approved fallback mode. */
@@ -562,6 +569,8 @@ export interface ResolvedPolicy {
 	container: Container;
 	/** That entry's edge style, else `inset`. */
 	edgeStyle: EdgeStyle;
+	/** That entry's `close`, else `false`: the first layer offers a Close control. */
+	close: boolean;
 	/** `terms` of the most specific authority by territory containment (D15). */
 	terms?: Pack['terms'];
 	/** Over everything above except `explain`; excludes `at`. */

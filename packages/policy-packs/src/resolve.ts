@@ -971,10 +971,15 @@ const resolveNotices = function resolveNotices(
 const resolveContainer = function resolveContainer(
 	artifact: Artifact,
 	place: Territory | null
-): { container: Container; edgeStyle: EdgeStyle; conflict: string[] | null } {
+): {
+	container: Container;
+	edgeStyle: EdgeStyle;
+	close: boolean;
+	conflict: string[] | null;
+} {
 	const candidates: {
 		territories: readonly Territory[];
-		value: { container: Container; edgeStyle: EdgeStyle };
+		value: { container: Container; edgeStyle: EdgeStyle; close: boolean };
 		id: string;
 	}[] = [];
 	(artifact.config.presentation ?? []).forEach((entry, index) => {
@@ -988,6 +993,7 @@ const resolveContainer = function resolveContainer(
 				id: `presentation/${index}`,
 				territories,
 				value: {
+					close: entry.close === true,
 					container: entry.container,
 					edgeStyle: entry.edgeStyle ?? DEFAULT_EDGE_STYLE,
 				},
@@ -996,6 +1002,7 @@ const resolveContainer = function resolveContainer(
 	});
 	const picked = mostSpecific(artifact, candidates);
 	return {
+		close: picked.value?.close ?? false,
 		conflict: picked.conflict,
 		container: picked.value?.container ?? DEFAULT_CONTAINER,
 		edgeStyle: picked.value?.edgeStyle ?? DEFAULT_EDGE_STYLE,
@@ -1226,6 +1233,7 @@ export const resolveDetailed = function resolveDetailed(
 		agentOptOutRequiresSignedPermission:
 			artifact.config.agentOptOutRequiresSignedPermission !== undefined,
 		artifact: artifact.digest,
+		close: container.close,
 		constraints,
 		container: container.container,
 		coverage: lookup.coverage,

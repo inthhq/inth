@@ -123,6 +123,7 @@ export const toClientPolicy = function toClientPolicy(
 		agentOptOutRequiresSignedPermission:
 			init.envelopeInputs.agentOptOutRequiresSignedPermission,
 		artifact: init.artifact.digest,
+		close: init.envelopeInputs.presentation.close,
 		constraints: wire.constraints.map((c) => ({ ...c })),
 		container: init.envelopeInputs.presentation.container,
 		coverage: { ...wire.coverage },

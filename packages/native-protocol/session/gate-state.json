@@ -70,6 +70,7 @@
 					},
 					"agentOptOutRequiresSignedPermission": false,
 					"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
+					"close": false,
 					"constraints": [
 						{
 							"activity": "device-access",
@@ -170,7 +171,7 @@
 					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:e6a14dda7369bd6ac43b32a91dd43c50b0c2bc4a6dd01984e77154ae9dc2677f",
+					"hash": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
 					"notices": [],
 					"operations": [
 						{
@@ -290,7 +291,7 @@
 						"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:e6a14dda7369bd6ac43b32a91dd43c50b0c2bc4a6dd01984e77154ae9dc2677f",
+						"policy": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -416,6 +417,7 @@
 					},
 					"agentOptOutRequiresSignedPermission": false,
 					"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
+					"close": false,
 					"constraints": [
 						{
 							"activity": "device-access",
@@ -516,7 +518,7 @@
 					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:e6a14dda7369bd6ac43b32a91dd43c50b0c2bc4a6dd01984e77154ae9dc2677f",
+					"hash": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
 					"notices": [],
 					"operations": [
 						{
@@ -636,7 +638,7 @@
 						"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:01.000Z",
-						"policy": "policy:e6a14dda7369bd6ac43b32a91dd43c50b0c2bc4a6dd01984e77154ae9dc2677f",
+						"policy": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -834,6 +836,7 @@
 					},
 					"agentOptOutRequiresSignedPermission": false,
 					"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
+					"close": false,
 					"constraints": [
 						{
 							"activity": "device-access",
@@ -934,7 +937,7 @@
 					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:e6a14dda7369bd6ac43b32a91dd43c50b0c2bc4a6dd01984e77154ae9dc2677f",
+					"hash": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
 					"notices": [],
 					"operations": [
 						{
@@ -1054,7 +1057,7 @@
 						"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:01.000Z",
-						"policy": "policy:e6a14dda7369bd6ac43b32a91dd43c50b0c2bc4a6dd01984e77154ae9dc2677f",
+						"policy": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -1242,6 +1245,7 @@
 					},
 					"agentOptOutRequiresSignedPermission": false,
 					"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
+					"close": false,
 					"constraints": [
 						{
 							"activity": "device-access",
@@ -1412,7 +1416,7 @@
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:2c614e0c10a1f951f2f7b362338fbdd010c29256e8725c0358f4bf0f7904ce7b",
+					"hash": "policy:4083170197e286cff5b15271ab062ad7d753b22af29ff8a6796015239ab61f35",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -1661,7 +1665,7 @@
 						"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:2c614e0c10a1f951f2f7b362338fbdd010c29256e8725c0358f4bf0f7904ce7b",
+						"policy": "policy:4083170197e286cff5b15271ab062ad7d753b22af29ff8a6796015239ab61f35",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -1800,6 +1804,7 @@
 					},
 					"agentOptOutRequiresSignedPermission": false,
 					"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
+					"close": false,
 					"constraints": [
 						{
 							"activity": "device-access",
@@ -1970,7 +1975,7 @@
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:2c614e0c10a1f951f2f7b362338fbdd010c29256e8725c0358f4bf0f7904ce7b",
+					"hash": "policy:4083170197e286cff5b15271ab062ad7d753b22af29ff8a6796015239ab61f35",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -2219,7 +2224,7 @@
 						"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:01.000Z",
-						"policy": "policy:2c614e0c10a1f951f2f7b362338fbdd010c29256e8725c0358f4bf0f7904ce7b",
+						"policy": "policy:4083170197e286cff5b15271ab062ad7d753b22af29ff8a6796015239ab61f35",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -2390,6 +2395,7 @@
 					},
 					"agentOptOutRequiresSignedPermission": false,
 					"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
+					"close": false,
 					"constraints": [
 						{
 							"activity": "device-access",
@@ -2490,7 +2496,7 @@
 					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:e6a14dda7369bd6ac43b32a91dd43c50b0c2bc4a6dd01984e77154ae9dc2677f",
+					"hash": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
 					"notices": [],
 					"operations": [
 						{
@@ -2610,7 +2616,7 @@
 						"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:e6a14dda7369bd6ac43b32a91dd43c50b0c2bc4a6dd01984e77154ae9dc2677f",
+						"policy": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -2761,6 +2767,7 @@
 					},
 					"agentOptOutRequiresSignedPermission": false,
 					"artifact": "artifact:0fa02abab1d65e69b562240fba94c1f51fd8fc903f8380aceedea689f29ee26a",
+					"close": false,
 					"constraints": [
 						{
 							"activity": "device-access",
@@ -2849,7 +2856,7 @@
 					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:6d79ad8f3b8c79b388ed7c7350706f8e4307dd640821b55967a19b3fec7d2cac",
+					"hash": "policy:eedbd9508ae195c7461b4a42a8afcbbf75541358f7c5adbb785b62e9e43bef35",
 					"notices": [],
 					"operations": [
 						{
@@ -2958,7 +2965,7 @@
 						"artifact": "artifact:0fa02abab1d65e69b562240fba94c1f51fd8fc903f8380aceedea689f29ee26a",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:01.000Z",
-						"policy": "policy:6d79ad8f3b8c79b388ed7c7350706f8e4307dd640821b55967a19b3fec7d2cac",
+						"policy": "policy:eedbd9508ae195c7461b4a42a8afcbbf75541358f7c5adbb785b62e9e43bef35",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -3124,6 +3131,7 @@
 					},
 					"agentOptOutRequiresSignedPermission": false,
 					"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
+					"close": false,
 					"constraints": [
 						{
 							"activity": "device-access",
@@ -3224,7 +3232,7 @@
 					"duties": {},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:e6a14dda7369bd6ac43b32a91dd43c50b0c2bc4a6dd01984e77154ae9dc2677f",
+					"hash": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
 					"notices": [],
 					"operations": [
 						{
@@ -3344,7 +3352,7 @@
 						"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:01.000Z",
-						"policy": "policy:e6a14dda7369bd6ac43b32a91dd43c50b0c2bc4a6dd01984e77154ae9dc2677f",
+						"policy": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
 						"release": "release:e0"
 					},
 					"decisions": {
@@ -3612,6 +3620,7 @@
 					},
 					"agentOptOutRequiresSignedPermission": false,
 					"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
+					"close": false,
 					"constraints": [
 						{
 							"activity": "device-access",
@@ -3782,7 +3791,7 @@
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:2c614e0c10a1f951f2f7b362338fbdd010c29256e8725c0358f4bf0f7904ce7b",
+					"hash": "policy:4083170197e286cff5b15271ab062ad7d753b22af29ff8a6796015239ab61f35",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -4031,7 +4040,7 @@
 						"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:2c614e0c10a1f951f2f7b362338fbdd010c29256e8725c0358f4bf0f7904ce7b",
+						"policy": "policy:4083170197e286cff5b15271ab062ad7d753b22af29ff8a6796015239ab61f35",
 						"release": "release:e0"
 					},
 					"decisions": {},
@@ -4192,6 +4201,7 @@
 					},
 					"agentOptOutRequiresSignedPermission": false,
 					"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
+					"close": false,
 					"constraints": [
 						{
 							"activity": "device-access",
@@ -4362,7 +4372,7 @@
 					},
 					"edgeStyle": "inset",
 					"engine": "0.0.0+e1",
-					"hash": "policy:2c614e0c10a1f951f2f7b362338fbdd010c29256e8725c0358f4bf0f7904ce7b",
+					"hash": "policy:4083170197e286cff5b15271ab062ad7d753b22af29ff8a6796015239ab61f35",
 					"notices": [
 						{
 							"id": "xt:device-access",
@@ -4611,7 +4621,7 @@
 						"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
 						"config": "config:c0",
 						"issuedAt": "2026-06-01T00:00:01.000Z",
-						"policy": "policy:2c614e0c10a1f951f2f7b362338fbdd010c29256e8725c0358f4bf0f7904ce7b",
+						"policy": "policy:4083170197e286cff5b15271ab062ad7d753b22af29ff8a6796015239ab61f35",
 						"release": "release:e0"
 					},
 					"decisions": {},
