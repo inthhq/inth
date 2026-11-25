@@ -44,9 +44,6 @@ import {
 	syntheticKey,
 } from './vocabulary';
 
-/** Slot formatting for a client rendering an envelope, which loads no template sets (impl/sdk.md §1.2). */
-export { formatMessage } from './internal/message';
-
 export type FirstLayer = 'none' | 'notice' | 'choice';
 
 export type ControlKind =

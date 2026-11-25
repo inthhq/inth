@@ -12,7 +12,6 @@ import { digest } from '@inth/policy-packs/digest';
 import {
 	envelope as buildEnvelope,
 	firstLayer as engineFirstLayer,
-	formatMessage,
 } from '@inth/policy-packs/envelope';
 import type {
 	Control,
@@ -391,6 +390,18 @@ export interface ConsentSessionOptions {
 	contract: 2;
 	/** Hosted mode: the project URL. Without it (and without `transport`) the session runs offline. */
 	backendURL?: string;
+	/**
+	 * Formats a wording slot for `slotText`, on screen and in the evidence
+	 * alike; throws when the template does not format. Defaults to plain
+	 * `{name}` substitution. A caller that renders settings passes
+	 * `formatMessage` from `@inth/policy-packs/wording`, which stays out of
+	 * the session's own bundle (impl/sdk.md §1.2, §2.5).
+	 */
+	formatWording?: (
+		template: string,
+		variables: WordingVariables,
+		lang: string
+	) => string;
 	transport?: V2Transport;
 	fetch?: FetchLike;
 	/** Offline and testing modes: the policy to use (no backend, nothing sent). */
@@ -3393,6 +3404,29 @@ const wordingFor = function wordingFor(core: Core, control: string) {
 	};
 };
 
+/**
+ * The first layer's formatting (impl/sdk.md §2.5): each `{name}` becomes its
+ * variable. Plural and select need the ICU formatter, which loads with the
+ * dialog and is passed as `formatWording`.
+ */
+const substituteWording = function substituteWording(
+	template: string,
+	variables: WordingVariables
+): string {
+	const text = template.replaceAll(/\{\s*[^\s,{}]+\s*\}/gu, (match) => {
+		const name = match.slice(1, -1).trim();
+		const value = variables[name];
+		if (value === undefined) {
+			throw new Error(`No variable '${name}'`);
+		}
+		return value.kind === 'date' ? value.formatted : String(value.value);
+	});
+	if (/[{}]/u.test(text)) {
+		throw new Error('Needs the ICU formatter');
+	}
+	return typeof text.normalize === 'function' ? text.normalize('NFC') : text;
+};
+
 /** A slot's text formatted with {@link wordingVariables}; `null` without the slot or when it does not format. */
 const slotText = function slotText(
 	core: Core,
@@ -3404,7 +3438,8 @@ const slotText = function slotText(
 	}
 	const [, template, locked, lang] = row;
 	try {
-		return { lang, locked, text: formatMessage(template, wordingVariables()) };
+		const format = core.options.formatWording ?? substituteWording;
+		return { lang, locked, text: format(template, wordingVariables(), lang) };
 	} catch (error) {
 		diagnostic(core, 'wording-invalid', { error, slot });
 		return null;
