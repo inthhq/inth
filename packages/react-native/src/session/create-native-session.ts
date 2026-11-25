@@ -40,8 +40,10 @@ export interface NativeConsentSessionOptions extends Omit<
 > {
 	/**
 	 * Where the gate state goes after every change. Default: the native
-	 * module's `setSessionGateState`, when the binary has it. `null` sends
-	 * nothing.
+	 * module's `setSessionGateState`. A binary without it cannot gate
+	 * contract 2 before JavaScript starts, so the session stays on
+	 * contract 1 there. `null` sends nothing and runs contract 2 anyway. A
+	 * session with a `testContext` never writes the native module.
 	 */
 	readonly nativeGate?: NativeGateSink | null;
 	/** Start the session at once (default). With `false`, the provider starts it. */
@@ -63,6 +65,10 @@ const warnOnce = function warnOnce(message: string): void {
 	console.warn(message);
 };
 
+const UNSUPPORTED =
+	'Inth: this native build has no setSessionGateState, so it cannot gate contract 2 before JavaScript starts. The session stays on contract 1. Rebuild the app with a native core that supports contract 2.';
+
+/** The native module's `setSessionGateState`, or `null` when the binary has none. */
 const nativeSink = function nativeSink(): NativeGateSink | null {
 	let nativeModule: { setSessionGateState?: unknown };
 	try {
@@ -72,12 +78,17 @@ const nativeSink = function nativeSink(): NativeGateSink | null {
 	}
 	const write = nativeModule.setSessionGateState;
 	if (typeof write !== 'function') {
-		warnOnce(
-			'Inth: this native build has no setSessionGateState, so SDKs that read consent before JavaScript starts see contract-1 state. Rebuild the app with a native core that supports contract 2.'
-		);
 		return null;
 	}
 	return (state) => write.call(nativeModule, state) as void | Promise<void>;
+};
+
+/** Keep `session` on contract 1: it never starts, so nothing reads it. */
+const holdOnContractOne = function holdOnContractOne(
+	session: SdkConsentSession
+): void {
+	Object.defineProperty(session, 'contract', { get: () => 1 as const });
+	session.start = () => Promise.resolve();
 };
 
 /**
@@ -142,7 +153,19 @@ export const createNativeConsentSession = function createNativeConsentSession(
 		saveOptions.draft === undefined
 			? rootSessionDraft(session).save(saveOptions)
 			: saveExplicit(saveOptions);
-	const sink = nativeGate === undefined ? nativeSink() : nativeGate;
+	const test =
+		typeof rest.testContext === 'string' && rest.testContext.length > 0;
+	let sink: NativeGateSink | null = nativeGate ?? null;
+	if (nativeGate === undefined && !test) {
+		sink = nativeSink();
+		if (sink === null) {
+			holdOnContractOne(session);
+			rest.onDiagnostic?.('native-gate-unsupported', UNSUPPORTED);
+			if (!isProduction()) {
+				console.error(UNSUPPORTED);
+			}
+		}
+	}
 	const disconnectNativeGate =
 		sink === null
 			? () => undefined
@@ -154,8 +177,10 @@ export const createNativeConsentSession = function createNativeConsentSession(
 						now: clock.now(),
 						semantics: SUPPORTED_SEMANTICS,
 					}),
-					(failure) => {
-						rest.onDiagnostic?.('native-gate-write-failed', failure);
+					{
+						report: (failure) => {
+							rest.onDiagnostic?.('native-gate-write-failed', failure);
+						},
 					}
 				);
 	if (autoStart) {

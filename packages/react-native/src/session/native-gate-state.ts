@@ -12,7 +12,6 @@
 import type {
 	NativeSessionGate,
 	NativeSessionGateState,
-	RecordV4,
 } from '../protocol/snapshot';
 import type { ConsentSession } from './types';
 
@@ -23,27 +22,18 @@ export type NativeGateSink = (state: string) => void | Promise<void>;
 export interface NativeGateContext {
 	/** Server clock minus device clock, in milliseconds. */
 	readonly clockOffsetMs: number;
-	/** The session clock's current instant. */
+	/** The session clock's current instant, used before the first policy. */
 	readonly now: string;
 	/** Semantics flags this SDK implements. */
 	readonly semantics: readonly string[];
 }
 
-interface ServerNotice {
-	readonly deliveredAt?: unknown;
-	readonly scope?: unknown;
-	readonly version?: unknown;
-}
-
-const serverNotices = function serverNotices(
-	record: RecordV4
-): readonly ServerNotice[] {
-	const notices = (record.server as { notices?: unknown } | null)?.notices;
-	return Array.isArray(notices) ? (notices as ServerNotice[]) : [];
-};
-
 /**
  * The gate state for the session as it is now.
+ *
+ * `state`, `delivered` and `writtenAt` are the session's own gate input:
+ * grants of a scope still being read are left out and observed signals are
+ * applied, so `gate(key, …)` over them at `writtenAt` gives `gates[key]`.
  *
  * @param session - The session.
  * @param context - Clock and semantics.
@@ -54,19 +44,7 @@ export const buildNativeGateState = function buildNativeGateState(
 	context: NativeGateContext
 ): NativeSessionGateState {
 	const { policy, record } = session;
-	const notices: Record<string, string> = {};
-	for (const notice of serverNotices(record)) {
-		if (
-			notice.scope === 'device' &&
-			typeof notice.version === 'string' &&
-			typeof notice.deliveredAt === 'string'
-		) {
-			notices[notice.version] = notice.deliveredAt;
-		}
-	}
-	for (const delivery of Object.values(record.deliveries)) {
-		notices[delivery.version] ??= delivery.at;
-	}
+	const input = session.gateInput?.input;
 	const gates: Record<string, NativeSessionGate> = {};
 	for (const [key, result] of session.gates) {
 		gates[key] = {
@@ -75,62 +53,111 @@ export const buildNativeGateState = function buildNativeGateState(
 			reasons: result.reasons.map((reason) => reason.kind),
 		};
 	}
-	// The session keeps delivered objection routes to itself; a route is
-	// delivered exactly when its objectable gate does not report it missing.
-	const objectionRoutes = [
-		...new Set(
-			(policy?.constraints ?? [])
-				.filter((constraint) => constraint.requirement === 'objectable')
-				.map((constraint) => constraint.operation)
-		),
-	]
-		.filter(
-			(key) =>
-				gates[key] !== undefined &&
-				!gates[key].reasons.includes('objection-route-undelivered')
-		)
-		.sort();
 	return {
 		clockOffsetMs: context.clockOffsetMs,
 		contract: 2,
-		delivered: { notices, objectionRoutes },
+		delivered: {
+			notices: { ...input?.delivered.notices },
+			objectionRoutes: [...(input?.delivered.objectionRoutes ?? [])].sort(),
+		},
 		gates,
 		policy,
 		record,
 		scope: 'device',
-		semantics: context.semantics,
-		state: session.state,
+		semantics: input?.semantics ?? context.semantics,
+		state: input?.state ?? session.state,
 		status: session.status,
 		subjectId: session.subjectId,
 		v: 1,
-		writtenAt: context.now,
+		writtenAt: input?.at ?? context.now,
+	};
+};
+
+/** Longest wait between retries of a failed native write. */
+const MAX_RETRY_MS = 60_000;
+
+/** What {@link connectNativeGate} reports and schedules with. */
+export interface NativeGateWriter {
+	/** Told when the native side rejects a write; the write is retried. */
+	readonly report?: (failure: unknown) => void;
+	/** Schedules a retry. Default: `setTimeout`. */
+	readonly setTimer?: (run: () => void, ms: number) => () => void;
+}
+
+const defaultTimer = (run: () => void, ms: number): (() => void) => {
+	const id = setTimeout(run, ms);
+	return () => {
+		clearTimeout(id);
 	};
 };
 
 /**
- * Hand the native core the gate state now and after every session change,
- * skipping a state identical to the last one sent.
+ * Hand the native core the gate state now and after every session change.
+ *
+ * Writes go one at a time in the order the states were built, and only the
+ * latest state waiting is sent, so an older state never lands after a
+ * newer one. A write counts once native acknowledged it; a rejected write is
+ * retried with backoff, and a state is skipped only when native already
+ * acknowledged that same state.
  *
  * @param session - The session.
  * @param sink - The native module's `setSessionGateState`.
  * @param context - Reads the clock and semantics at each change.
- * @param report - Told when the native side rejects a write.
+ * @param writer - Failure report and retry timer.
  * @returns A function that stops the updates.
  */
 export const connectNativeGate = function connectNativeGate(
 	session: ConsentSession,
 	sink: NativeGateSink,
 	context: () => NativeGateContext,
-	report?: (failure: unknown) => void
+	writer: NativeGateWriter = {}
 ): () => void {
-	const write = async (state: string): Promise<void> => {
+	interface Write {
+		readonly json: string;
+		readonly key: string;
+	}
+	const setTimer = writer.setTimer ?? defaultTimer;
+	let acknowledged: string | null = null;
+	let sending: Write | null = null;
+	let waiting: Write | null = null;
+	let cancelRetry: (() => void) | null = null;
+	let failures = 0;
+	let stopped = false;
+	const pump = async (): Promise<void> => {
+		const write = waiting;
+		if (stopped || sending !== null || cancelRetry !== null || write === null) {
+			return;
+		}
+		waiting = null;
+		if (write.key === acknowledged) {
+			return;
+		}
+		sending = write;
+		let failed = false;
 		try {
-			await sink(state);
+			await sink(write.json);
+			acknowledged = write.key;
+			failures = 0;
 		} catch (failure) {
-			report?.(failure);
+			failed = true;
+			writer.report?.(failure);
+			waiting ??= write;
+			failures += 1;
+		} finally {
+			sending = null;
+		}
+		if (!failed) {
+			await pump();
+		} else if (!stopped) {
+			cancelRetry = setTimer(
+				() => {
+					cancelRetry = null;
+					void pump();
+				},
+				Math.min(MAX_RETRY_MS, 1000 * 2 ** (failures - 1))
+			);
 		}
 	};
-	let last: string | null = null;
 	const push = (): void => {
 		const state = buildNativeGateState(session, context());
 		// The clock fields move on every read; only a change in what it gates is news.
@@ -139,12 +166,18 @@ export const connectNativeGate = function connectNativeGate(
 			clockOffsetMs: null,
 			writtenAt: null,
 		});
-		if (key === last) {
+		if (key === (waiting?.key ?? sending?.key ?? acknowledged)) {
 			return;
 		}
-		last = key;
-		void write(JSON.stringify(state));
+		waiting = { json: JSON.stringify(state), key };
+		void pump();
 	};
 	push();
-	return session.subscribe(push);
+	const unsubscribe = session.subscribe(push);
+	return () => {
+		stopped = true;
+		cancelRetry?.();
+		cancelRetry = null;
+		unsubscribe();
+	};
 };
