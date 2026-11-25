@@ -84,3 +84,21 @@ export {
 	createV2Transport,
 } from './transport';
 export { type V3Records, importV3 } from './legacy-import.model';
+export {
+	type FirstPaint,
+	type FirstPaintOptions,
+	type FirstPaintResult,
+	type InstantOutcomes,
+	resolveFirstPaint,
+	stateFromCookie,
+} from './server';
+export {
+	type ManifestTransportOptions,
+	type ManifestView,
+	type OfflineManifestInput,
+	createManifestTransport,
+	initFromManifest,
+	lookupManifest,
+	manifestAgeCell,
+	offlineInitFromManifest,
+} from './manifest';
