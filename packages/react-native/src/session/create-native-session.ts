@@ -22,8 +22,8 @@ import type {
 import { isProduction } from '../native/client';
 import { getNativeInth } from '../native/module';
 import { registerDiagnostics } from './diagnostics';
-import type { NativeGateSink } from './native-gate-state';
-import { connectNativeGate } from './native-gate-state';
+import type { NativeGateContext, NativeGateSink } from './native-gate-state';
+import { buildNativeGateState, connectNativeGate } from './native-gate-state';
 import { createProcessLocks } from './process-locks';
 import { rootSessionDraft } from './session-draft';
 
@@ -41,10 +41,14 @@ export interface NativeConsentSessionOptions extends Omit<
 > {
 	/**
 	 * Where the gate state goes after every change. Default: the native
-	 * module's `setSessionGateState`. A binary without it cannot gate
-	 * contract 2 before JavaScript starts, so the session stays on
-	 * contract 1 there. `null` sends nothing and runs contract 2 anyway. A
-	 * session with a `testContext` never writes the native module.
+	 * module's `setSessionGateState`, with its `clearSessionGateState`. A
+	 * binary without both cannot gate contract 2 before JavaScript starts,
+	 * nor clear that gate when the session falls back, so the session stays
+	 * on contract 1 there; one with only `setSessionGateState` is handed a
+	 * closed state (`policy: null`) once, so no contract-2 state an earlier
+	 * build stored holds a gate open. `null` sends nothing and runs
+	 * contract 2 anyway. A session with a `testContext` never writes the
+	 * native module.
 	 */
 	readonly nativeGate?: NativeGateSink | null;
 	/** Start the session at once (default). With `false`, the provider starts it. */
@@ -67,7 +71,7 @@ const warnOnce = function warnOnce(message: string): void {
 };
 
 const UNSUPPORTED =
-	'Inth: this native build has no setSessionGateState, so it cannot gate contract 2 before JavaScript starts. The session stays on contract 1. Rebuild the app with a native core that supports contract 2.';
+	'Inth: this native build lacks setSessionGateState or clearSessionGateState, so it cannot gate contract 2 before JavaScript starts and clear that gate again. The session stays on contract 1. Rebuild the app with a native core that supports contract 2.';
 
 const UNCLEARABLE =
 	'Inth: this native build has no clearSessionGateState, so the contract-2 gate state it stored stays after the session fell back to contract 1. Rebuild the app with a native core that supports clearing it.';
@@ -81,8 +85,9 @@ interface GateModule {
 const sinks = new WeakMap<object, NativeGateSink>();
 
 /**
- * The native module's `setSessionGateState`, with `clearSessionGateState`
- * as `clear` when it has one, or `null` when the binary cannot take it.
+ * The native module's `setSessionGateState` with its `clearSessionGateState`
+ * as `clear`; `set` alone when the binary has only the first, `null` when it
+ * has neither.
  */
 const nativeSink = function nativeSink(): NativeGateSink | null {
 	let nativeModule: GateModule;
@@ -110,6 +115,23 @@ const nativeSink = function nativeSink(): NativeGateSink | null {
 			: set;
 	sinks.set(nativeModule, sink);
 	return sink;
+};
+
+/**
+ * Hand native the gate state of a session that never starts: its state
+ * before any policy, in which every gate reads closed.
+ */
+const writeClosed = async function writeClosed(
+	sink: NativeGateSink,
+	session: SdkConsentSession,
+	context: NativeGateContext,
+	onDiagnostic: ConsentSessionOptions['onDiagnostic']
+): Promise<void> {
+	try {
+		await sink(JSON.stringify(buildNativeGateState(session, context)));
+	} catch (failure) {
+		onDiagnostic?.('native-gate-write-failed', failure);
+	}
 };
 
 /** Keep `session` on contract 1: it never starts, so nothing reads it. */
@@ -188,10 +210,19 @@ export const createNativeConsentSession = function createNativeConsentSession(
 	const test =
 		typeof rest.testContext === 'string' && rest.testContext.length > 0;
 	let sink: NativeGateSink | null = nativeGate ?? null;
+	const context = () => ({
+		clockOffsetMs: clock.nowMs() - clock.wallMs(),
+		now: clock.now(),
+		semantics: SUPPORTED_SEMANTICS,
+	});
 	if (nativeGate === undefined && !test) {
-		sink = nativeSink();
+		const native = nativeSink();
+		sink = native?.clear === undefined ? null : native;
 		if (sink === null) {
 			holdOnContractOne(session);
+			if (native !== null) {
+				void writeClosed(native, session, context(), rest.onDiagnostic);
+			}
 			rest.onDiagnostic?.('native-gate-unsupported', UNSUPPORTED);
 			if (!isProduction()) {
 				console.error(UNSUPPORTED);
@@ -201,26 +232,17 @@ export const createNativeConsentSession = function createNativeConsentSession(
 	const disconnectNativeGate =
 		sink === null
 			? () => undefined
-			: connectNativeGate(
-					session,
-					sink,
-					() => ({
-						clockOffsetMs: clock.nowMs() - clock.wallMs(),
-						now: clock.now(),
-						semantics: SUPPORTED_SEMANTICS,
-					}),
-					{
-						report: (failure) => {
-							rest.onDiagnostic?.('native-gate-write-failed', failure);
-						},
-						reportUnclearable: () => {
-							rest.onDiagnostic?.('native-gate-clear-unsupported', UNCLEARABLE);
-							if (!isProduction()) {
-								console.error(UNCLEARABLE);
-							}
-						},
-					}
-				);
+			: connectNativeGate(session, sink, context, {
+					report: (failure) => {
+						rest.onDiagnostic?.('native-gate-write-failed', failure);
+					},
+					reportUnclearable: () => {
+						rest.onDiagnostic?.('native-gate-clear-unsupported', UNCLEARABLE);
+						if (!isProduction()) {
+							console.error(UNCLEARABLE);
+						}
+					},
+				});
 	if (autoStart) {
 		void session.start();
 	}
