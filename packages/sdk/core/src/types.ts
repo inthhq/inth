@@ -92,17 +92,14 @@ export type KernelHosting = 'inth' | 'self-hosted';
  * - `opt-in`  — optional categories are denied until a valid explicit grant
  * - `opt-out` — optional categories are allowed until denied
  * - `iab`     — an IAB rule with the IAB module enabled
- * - `policy-packs` — contract 2: gates come from the resolved policy
+ *
+ * A contract-2 snapshot (`contract: 2`) reports `opt-in`: its gates stay
+ * closed until a choice unless the policy exempts them.
  *
  * The kernel always resolves a model because every non-matched resolution uses the
  * safe opt-in fallback rule.
  */
-export type KernelModel =
-	| 'opt-in'
-	| 'opt-out'
-	| 'iab'
-	| 'none'
-	| 'policy-packs';
+export type KernelModel = 'opt-in' | 'opt-out' | 'iab' | 'none';
 
 /** Signals the visitor's browser sends (contract 2: GPC only). */
 export interface SignalObservations {
