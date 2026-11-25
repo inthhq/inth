@@ -667,6 +667,11 @@ export const serverScriptStartPlan = function serverScriptStartPlan(
 	if (firstPaint) {
 		return contractTwoStartPlan(options, firstPaint, renderId);
 	}
+	// A contract-2 client reads scripts by their gates, which only a first
+	// paint carries; contract-1 rules (`alwaysLoad`, categories) never apply.
+	if (options.contract) {
+		return nothingStarted(renderId);
+	}
 	const failedPredicates = new Set<Script>();
 	const { scripts, snapshot } = serverRunnableScripts(
 		options,
@@ -787,6 +792,7 @@ export const storedChoiceCheckScript = function storedChoiceCheckScript(
 	const { snapshot } = serverRunnableScripts(options, [SNAPSHOT_PROBE]);
 	if (
 		!snapshot ||
+		options.contract ||
 		snapshot.promptRequirement.kind !== 'none' ||
 		rootNeedsEngine({
 			clearOnRevocation: options.clearOnRevocation,
