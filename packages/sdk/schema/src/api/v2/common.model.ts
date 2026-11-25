@@ -43,9 +43,10 @@ const isCalendarInstant = function isCalendarInstant(value: string): boolean {
 		number,
 		number,
 	];
-	const date = new Date(Date.UTC(y, mo - 1, d, h, mi, s));
-	// Date.UTC reads years 0–99 as 1900–1999.
-	date.setUTCFullYear(y);
+	// Date.UTC reads years 0–99 as 1900–1999: the year is set with the date, so 0000-02-29 stays a leap day.
+	const date = new Date(0);
+	date.setUTCFullYear(y, mo - 1, d);
+	date.setUTCHours(h, mi, s);
 	return (
 		date.getUTCMonth() === mo - 1 &&
 		date.getUTCDate() === d &&
@@ -83,7 +84,8 @@ export const v2AgeRangeSchema = v.pipe(
 		below: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
 	}),
 	v.check(
-		(r) => (r.atLeast === undefined && r.below === undefined) || isV2AgeRange(r),
+		(r) =>
+			(r.atLeast === undefined && r.below === undefined) || isV2AgeRange(r),
 		'Not a whole-year age range'
 	)
 );
