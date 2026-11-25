@@ -207,6 +207,22 @@ export interface PressOptions {
 	lift?: boolean;
 	/** The revision the view showed; a mismatch returns `stale-view`. */
 	viewRevision?: string;
+	/**
+	 * The envelope the person saw when they pressed. An expanding press
+	 * returns `stale-view` when a control it expands has since been
+	 * restricted (refused, objected, locked, or gone): a restriction made
+	 * after that view is not overridden by it (§3.4 rule 3).
+	 */
+	view?: Envelope;
+}
+
+export interface SaveOptions extends PressOptions {
+	/**
+	 * The switches to save, by control id. When given, `save` commits these
+	 * alone and leaves the draft `set` staged untouched, so a failed save
+	 * leaves nothing behind.
+	 */
+	draft?: ReadonlyMap<string, boolean>;
 }
 
 export interface AcknowledgeOptions extends PressOptions {
@@ -240,7 +256,7 @@ export interface ConsentSession {
 	gate: (target: HasTarget) => SessionGateResult;
 	press: (control: string, options?: PressOptions) => Promise<PressResult>;
 	set: (control: string, value: boolean) => void;
-	save: (options?: PressOptions) => Promise<PressResult>;
+	save: (options?: SaveOptions) => Promise<PressResult>;
 	dismiss: (how: 'close' | 'continue') => Promise<PressResult>;
 	acknowledge: (options?: AcknowledgeOptions) => Promise<PressResult>;
 	markDelivered: (target: string) => void;
@@ -5017,6 +5033,75 @@ const findControl = function findControl(
 	return env.controls.find((c) => c.id === id);
 };
 
+/** `id` and every switch it nests under. */
+const withParents = function withParents(env: Envelope, id: string): string[] {
+	const ids = [id];
+	let parent = findControl(env, id)?.parent;
+	while (parent !== undefined && !ids.includes(parent)) {
+		ids.push(parent);
+		parent = findControl(env, parent)?.parent;
+	}
+	return ids;
+};
+
+/** The controls a press expands, whose restriction since the view makes it stale. */
+const expandedBy = function expandedBy(
+	env: Envelope,
+	control: Control,
+	options: PressOptions
+): string[] {
+	switch (control.kind) {
+		case 'accept-all':
+			return env.controls
+				.filter(
+					(c) => c.kind === 'purpose-switch' || c.kind === 'operation-switch'
+				)
+				.map((c) => c.id);
+		case 'purpose-switch':
+		case 'operation-switch':
+		case 'separate-switch':
+			return (options.value ?? control.value !== true)
+				? withParents(env, control.id)
+				: [];
+		case 'objection-switch':
+			return (options.value ?? control.value !== true) ? [control.id] : [];
+		case 'consent-step':
+			return options.value === false ? [] : withParents(env, control.id);
+		case 'right-link':
+			return options.lift === true ? [control.id] : [];
+		default:
+			return [];
+	}
+};
+
+/** Whether a control moved toward restriction between two views of it. */
+const restrictedSince = (seen: Control, now: Control): boolean =>
+	(now.disabled === true && seen.disabled !== true) ||
+	(now.value === false && seen.value !== false && seen.value !== undefined) ||
+	(now.exercised ?? []).some((r) => !(seen.exercised ?? []).includes(r));
+
+/**
+ * §3.4 rule 3: an expansion from a view no longer current applies only if
+ * no control it expands was restricted since that view, by any surface,
+ * tab or signal.
+ */
+const staleView = function staleView(
+	view: Envelope,
+	current: Envelope,
+	expands: readonly string[]
+): boolean {
+	if (view.hash === current.hash) {
+		return false;
+	}
+	return expands.some((id) => {
+		const seen = findControl(view, id);
+		const now = findControl(current, id);
+		return (
+			seen === undefined || now === undefined || restrictedSince(seen, now)
+		);
+	});
+};
+
 const rightOf = function rightOf(
 	core: Core,
 	control: Control,
@@ -5349,6 +5434,12 @@ const press = function press(
 	}
 	if (control.disabled === true) {
 		return Promise.resolve({ ok: false, reason: 'locked' });
+	}
+	if (
+		options.view !== undefined &&
+		staleView(options.view, env, expandedBy(env, control, options))
+	) {
+		return Promise.resolve({ ok: false, reason: 'stale-view' });
 	}
 	const base = {
 		actionAt: options.actionAt,
@@ -5824,7 +5915,8 @@ const facade = function facade(
 			) {
 				return { ok: false, reason: 'stale-view' };
 			}
-			for (const [id, value] of core.draft) {
+			const draft = options.draft ?? core.draft;
+			for (const [id, value] of draft) {
 				const control = findControl(env, id);
 				const wrong =
 					control?.kind === 'separate-switch' && value
@@ -5834,7 +5926,15 @@ const facade = function facade(
 					return { ok: false, reason: wrong };
 				}
 			}
-			const submitted = new Map(core.draft);
+			const submitted = new Map(draft);
+			if (options.view !== undefined) {
+				const expands = [...submitted]
+					.filter(([, value]) => value)
+					.flatMap(([id]) => withParents(options.view ?? env, id));
+				if (staleView(options.view, env, expands)) {
+					return { ok: false, reason: 'stale-view' };
+				}
+			}
 			const drafts = saveActs(policy, core.mirror, env, submitted);
 			const result = await submit(core, drafts, {
 				actionAt: options.actionAt,
@@ -5843,9 +5943,9 @@ const facade = function facade(
 				scope,
 				source: options.source ?? 'custom-ui',
 			});
-			// The draft survives a save that did not go through, so the person can
-			// retry; an edit made while this save waited stays for the next one.
-			if (result.ok) {
+			// The staged draft survives a save that did not go through, so the person
+			// can retry; an edit made while this save waited stays for the next one.
+			if (result.ok && options.draft === undefined) {
 				for (const [id, value] of submitted) {
 					if (core.draft.get(id) === value) {
 						core.draft.delete(id);

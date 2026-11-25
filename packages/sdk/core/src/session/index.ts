@@ -19,6 +19,7 @@ export {
 	type PressOptions,
 	type PressResult,
 	type PressedAct,
+	type SaveOptions,
 	type SessionGateReason,
 	type SessionGateResult,
 	type SessionStatus,
