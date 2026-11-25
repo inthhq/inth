@@ -311,6 +311,7 @@ private struct NoticeCard: View {
         VStack(alignment: .leading, spacing: theme.spacing.sm + theme.spacing.xs) {
             if let layer = screen.firstLayer {
                 Text(screen.string("firstLayer.title")).font(theme.font(.headline)).foregroundStyle(theme.colors.text.color)
+                    .padding(.trailing, layer.close == nil ? 0 : EnvelopeCloseButton.room)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier("inth.notice.title")
                 Text(screen.string("firstLayer.body")).font(theme.font(.subheadline)).foregroundStyle(theme.colors.textMuted.color)
                     .modifier(EnvelopeVisibility(session: session, surface: .firstLayer))
@@ -333,6 +334,9 @@ private struct NoticeCard: View {
             parts.failure
         }
         .padding(theme.spacing.md + theme.spacing.xs).frame(maxWidth: contentWidth)
+        .overlay(alignment: .topTrailing) {
+            if let close = screen.firstLayer?.close { EnvelopeCloseButton(session: session, control: close).padding(theme.spacing.xs) }
+        }
         .background(theme.colors.surface.color, in: shape)
         .overlay(shape.strokeBorder(theme.colors.text.color.opacity(0.1)))
         .shadow(color: .black.opacity(0.1), radius: 18, y: 8)
@@ -393,6 +397,29 @@ private enum OptOutIcon {
 /// its window cut down to its nearest scroll view, which is when it counts as delivered
 /// (impl/sdk.md §4.6). Measured after presentation, layout, scrolling and window size changes;
 /// a measurement overtaken by a newer one, or by another view, counts for nothing.
+/// The site's Close on a contract-2 first layer: an icon-only × in the top trailing corner of the
+/// sheet or prompt (trailing mirrors in a right-to-left layout), named by the pack's
+/// `control.close`. It sends `dismiss` with `how: close`; what that records is the pack's
+/// `onClose`. It is never a link or an action among the first layer's buttons.
+private struct EnvelopeCloseButton: View {
+    /// The room the title leaves at its trailing end for the ×.
+    static let room: CGFloat = 32
+    @ObservedObject var session: ConsentEnvelopeSession
+    let control: ConsentEnvelopeScreen.Control
+    @Environment(\.consentTheme) private var theme
+    var body: some View {
+        Button { session.dismiss() } label: {
+            Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.colors.textMuted.color)
+                .frame(width: 28, height: 28).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .frame(minWidth: 44, minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityLabel(session.screen.label(control))
+        .accessibilityIdentifier("inth.first-layer.close")
+    }
+}
+
 private struct EnvelopeVisibility: ViewModifier {
     let session: ConsentEnvelopeSession
     let surface: ConsentEnvelopeSurface
@@ -1064,7 +1091,8 @@ private struct FirstLayer: View {
 
     /// A contract-2 choice: the same page or card, its title and text from the session's
     /// wording, the first layer's switches and links under them, and reject beside accept over
-    /// the settings link in the pinned footer, with Close under them when the envelope offers it.
+    /// the settings link in the pinned footer. The site's Close, when the envelope offers it, is the ×
+    /// in the top trailing corner.
     @ViewBuilder private func envelopeLayer(_ parts: EnvelopeParts) -> some View {
         let session = parts.session
         let screen = session.screen
@@ -1078,6 +1106,7 @@ private struct FirstLayer: View {
                 }
                 let headline = Text(screen.string("firstLayer.title")).font(headlineFont(chrome))
                     .foregroundStyle((theme.slot(.consentBannerTitle).color ?? theme.colors.text).color).multilineTextAlignment(centered ? .center : .leading)
+                    .padding(centered ? .horizontal : .trailing, screen.firstLayer?.close == nil ? 0 : EnvelopeCloseButton.room)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier("inth.first-layer.title").accessibilityFocused($titleFocused)
                 if centered { headline } else { BalancedTextLayout { headline } }
                 Text(screen.string("firstLayer.body")).font(theme.font(chrome.card ? .subheadline : .body, slot: .consentBannerDescription))
@@ -1096,7 +1125,11 @@ private struct FirstLayer: View {
             .padding(.horizontal, chrome.card ? theme.spacing.lg - 2 : theme.spacing.lg)
             .padding(.top, chrome.card ? theme.spacing.lg - 2 : centered ? theme.spacing.xl * 3 + theme.spacing.lg : theme.spacing.xl + theme.spacing.sm)
             .padding(.bottom, chrome.card ? theme.spacing.xs : theme.spacing.md)
-            .frame(maxWidth: contentWidth, alignment: .leading).frame(maxWidth: .infinity)
+            .frame(maxWidth: contentWidth, alignment: .leading)
+            .overlay(alignment: .topTrailing) {
+                if let close = screen.firstLayer?.close { EnvelopeCloseButton(session: session, control: close).padding(theme.spacing.xs) }
+            }
+            .frame(maxWidth: .infinity)
             .countsTowardFirstLayerHeight()
         }
         .scrollBounceBehavior(.basedOnSize)

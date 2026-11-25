@@ -2953,9 +2953,11 @@ accessibility label and no visible text, and sends `dismiss` with `how: close`;
 it is never a link or a row among the first layer's actions. Without the
 control there is no ×, and `dismiss` still serves a Close the host app wires.
 What closing records is the pack's (`onClose`), never the site's. The `close`
-case in `session/screens.json` carries the control. The stock React Native,
-SwiftUI and Compose screens do not draw the × yet, so no case lays it out;
-`layout.firstLayer` gains `close` with the ports that do.
+case in `session/screens.json` carries the control, and every case's
+`layout.firstLayer.close` names it (`null` without it): the stock React
+Native, SwiftUI and Compose screens draw the × for it. The React Native
+banner also steps aside after a recorded Close the host draws itself
+(`session.dismiss('close')`).
 
 A right link's title only exercises the right. Once exercised it shows the
 status line and a separate lift; while the right's lift is in `lifts`, native

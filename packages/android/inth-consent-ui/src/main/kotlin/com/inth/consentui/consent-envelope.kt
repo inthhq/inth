@@ -112,6 +112,11 @@ class ConsentEnvelopeScreen private constructor(
         val actions: List<Control>,
         /** First-layer links: the links group and right links, with the signal status line. */
         val links: List<Control>,
+        /**
+         * The site's Close, when the envelope offers it (the site's presentation asks for it): an
+         * icon-only × in the top end corner, named by the pack's `control.close`.
+         */
+        val close: Control? = null,
     )
 
     /** What is on screen when settings are closed. */
@@ -136,6 +141,7 @@ class ConsentEnvelopeScreen private constructor(
             objections = first.filter { it.kind == "objection-switch" }.map { row(it, layer) },
             actions = order.mapNotNull(::primary),
             links = first.filter { it.group == "links" || it.kind == "right-link" },
+            close = primary("close"),
         )
     }
 

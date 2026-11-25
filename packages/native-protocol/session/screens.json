@@ -285,6 +285,7 @@
 						"accept-all",
 						"settings-link"
 					],
+					"close": null,
 					"links": [],
 					"objections": []
 				},
@@ -603,6 +604,7 @@
 						"accept-all",
 						"settings-link"
 					],
+					"close": null,
 					"links": [],
 					"objections": []
 				},
@@ -920,6 +922,7 @@
 						"accept-all",
 						"settings-link"
 					],
+					"close": null,
 					"links": [],
 					"objections": []
 				},
@@ -1324,6 +1327,7 @@
 						"accept-all",
 						"settings-link"
 					],
+					"close": null,
 					"links": [],
 					"objections": []
 				},
@@ -1686,6 +1690,7 @@
 						"accept-all",
 						"settings-link"
 					],
+					"close": "close",
 					"links": [],
 					"objections": []
 				},
@@ -2033,6 +2038,7 @@
 						"acknowledge",
 						"settings-link"
 					],
+					"close": null,
 					"links": [
 						"notice-at-collection",
 						"signal-status"
@@ -2717,6 +2723,7 @@
 						"accept-all",
 						"settings-link"
 					],
+					"close": null,
 					"links": [],
 					"objections": []
 				},
@@ -3165,6 +3172,7 @@
 						"accept-all",
 						"settings-link"
 					],
+					"close": null,
 					"links": [],
 					"objections": []
 				},
@@ -3936,6 +3944,7 @@
 						"acknowledge",
 						"settings-link"
 					],
+					"close": null,
 					"links": [
 						"notice-at-collection"
 					],
@@ -4540,6 +4549,7 @@
 						"acknowledge",
 						"settings-link"
 					],
+					"close": null,
 					"links": [],
 					"objections": []
 				},

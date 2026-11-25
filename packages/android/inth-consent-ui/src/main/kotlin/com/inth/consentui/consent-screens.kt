@@ -1781,31 +1781,54 @@ private fun openPolicy(context: android.content.Context, url: String?) {
     val theme = LocalConsentTheme.current
     val screen = session.screen
     val layer = screen.firstLayer
-    Column(Modifier.padding(theme.spacing.md + theme.spacing.xs), verticalArrangement = Arrangement.spacedBy(theme.spacing.sm + theme.spacing.xs)) {
-        if (layer != null) {
-            Heading(screen.string("firstLayer.title"), "inth.notice.title", MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
-            Body(screen.string("firstLayer.body"), deliveredWhenVisible(session, ConsentEnvelopeSurface.FIRST_LAYER))
-            layer.objections.forEach { EnvelopeRow(session, it, ConsentEnvelopeSurface.FIRST_LAYER) }
-            EqualDecisions {
-                layer.actions.forEach { action ->
-                    if (action.kind == "settings-link") ConsentButton(screen.label(action), "inth.first-layer.customize", !session.busy, ButtonVariant.QUIET, settings = true) { session.openSettings() }
-                    else ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy, settings = true) { session.press(action, ConsentEnvelopeSource.BANNER) }
+    val close = layer?.close
+    Box {
+        Column(Modifier.padding(theme.spacing.md + theme.spacing.xs), verticalArrangement = Arrangement.spacedBy(theme.spacing.sm + theme.spacing.xs)) {
+            if (layer != null) {
+                Box(Modifier.padding(end = if (close == null) 0.dp else CloseRoom)) {
+                    Heading(screen.string("firstLayer.title"), "inth.notice.title", MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+                }
+                Body(screen.string("firstLayer.body"), deliveredWhenVisible(session, ConsentEnvelopeSurface.FIRST_LAYER))
+                layer.objections.forEach { EnvelopeRow(session, it, ConsentEnvelopeSurface.FIRST_LAYER) }
+                EqualDecisions {
+                    layer.actions.forEach { action ->
+                        if (action.kind == "settings-link") ConsentButton(screen.label(action), "inth.first-layer.customize", !session.busy, ButtonVariant.QUIET, settings = true) { session.openSettings() }
+                        else ConsentButton(screen.label(action), "inth.first-layer.${action.kind}", !session.busy, settings = true) { session.press(action, ConsentEnvelopeSource.BANNER) }
+                    }
+                }
+                Column(Modifier.testTag("inth.first-layer.links")) {
+                    layer.links.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.BANNER, ConsentEnvelopeSurface.FIRST_LAYER, showsStatus = true) }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    EnvelopePolicyLink(screen, screen.privacyPolicyUrl ?: privacyPolicyUrl, footnoteStyle())
+                    Spacer(Modifier.weight(1f))
+                    if (theme.showsBranding) ProviderBranding(p.copy.securedBy, "inth.notice.branding", Modifier)
+                }
+            } else {
+                Column(Modifier.testTag("inth.persistent-links")) {
+                    screen.persistentLinks.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.WIDGET, ConsentEnvelopeSurface.PERSISTENT_LINKS, showsStatus = false) }
                 }
             }
-            Column(Modifier.testTag("inth.first-layer.links")) {
-                layer.links.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.BANNER, ConsentEnvelopeSurface.FIRST_LAYER, showsStatus = true) }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                EnvelopePolicyLink(screen, screen.privacyPolicyUrl ?: privacyPolicyUrl, footnoteStyle())
-                Spacer(Modifier.weight(1f))
-                if (theme.showsBranding) ProviderBranding(p.copy.securedBy, "inth.notice.branding", Modifier)
-            }
-        } else {
-            Column(Modifier.testTag("inth.persistent-links")) {
-                screen.persistentLinks.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.WIDGET, ConsentEnvelopeSurface.PERSISTENT_LINKS, showsStatus = false) }
-            }
+            EnvelopeFailure(session)
         }
-        EnvelopeFailure(session)
+        if (close != null) EnvelopeCloseButton(session, close, Modifier.align(Alignment.TopEnd).padding(theme.spacing.xs))
+    }
+}
+
+/** The room a first layer's title leaves at its end for the × beside it. */
+private val CloseRoom = 32.dp
+
+/**
+ * The site's Close on a contract-2 first layer: an icon-only × in the top end corner of the sheet
+ * or prompt (the end mirrors in a right-to-left layout), named by the pack's `control.close`. It
+ * sends `dismiss` with `how: close`; what that records is the pack's `onClose`. It is never a link
+ * or an action among the first layer's buttons.
+ */
+@Composable private fun EnvelopeCloseButton(session: ConsentEnvelopeSession, control: ConsentEnvelopeScreen.Control, modifier: Modifier = Modifier) {
+    val label = session.screen.label(control)
+    IconButton(onClick = { session.dismiss() }, enabled = !session.busy,
+        modifier = modifier.testTag("inth.first-layer.close").semantics { contentDescription = label }) {
+        Icon(ConsentIcons.Close, contentDescription = null, tint = LocalConsentTheme.current.colors.textMuted.color(), modifier = Modifier.size(16.dp))
     }
 }
 
@@ -1818,32 +1841,39 @@ private fun openPolicy(context: android.content.Context, url: String?) {
     val screen = session.screen
     val gutter = if (card) theme.spacing.lg - 2.dp else theme.spacing.lg
     val top = if (card) theme.spacing.lg - 2.dp else if (!centered) theme.spacing.xl else theme.spacing.xl * 3 + theme.spacing.lg
-    Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().padding(start = gutter, end = gutter, top = top, bottom = if (card) theme.spacing.xs else theme.spacing.md),
-        verticalArrangement = Arrangement.spacedBy(if (card) theme.spacing.md - 2.dp else theme.spacing.md + theme.spacing.xs),
-        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
-        if (!theme.brand.hidden && chrome != FirstLayerChrome.Prompt) IdentityHeader(p.copy.brandPlaceholder, chrome)
-        val title = MaterialTheme.typography.titleLarge
-        Heading(screen.string("firstLayer.title"), "inth.first-layer.title", when (chrome) {
-            FirstLayerChrome.Sheet -> title.copy(fontWeight = FontWeight.Bold)
-            FirstLayerChrome.Prompt -> title.copy(fontSize = title.fontSize * (20f / 22f), lineHeight = title.lineHeight * (20f / 22f), fontWeight = FontWeight.SemiBold)
-            FirstLayerChrome.System -> headlineStyle(theme).copy(fontWeight = FontWeight.Bold)
-            FirstLayerChrome.Standard -> headlineStyle(theme)
-        }, color = theme.slot(ConsentTheme.Slot.ConsentBannerTitle).color ?: theme.colors.text, textAlign = if (centered) TextAlign.Center else null)
-        Text(screen.string("firstLayer.body"), style = if (card) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
-            color = (theme.slot(ConsentTheme.Slot.ConsentBannerDescription).color ?: if (centered) theme.colors.textMuted else theme.colors.text).color(),
-            textAlign = if (centered) TextAlign.Center else null,
-            modifier = deliveredWhenVisible(session, ConsentEnvelopeSurface.FIRST_LAYER).testTag("inth.first-layer.body"))
-        screen.firstLayer?.let { layer ->
-            layer.objections.forEach { EnvelopeRow(session, it, ConsentEnvelopeSurface.FIRST_LAYER) }
-            Column(Modifier.testTag("inth.first-layer.links")) {
-                layer.links.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.BANNER, ConsentEnvelopeSurface.FIRST_LAYER, showsStatus = true) }
+    val close = screen.firstLayer?.close
+    val room = if (close == null) 0.dp else CloseRoom
+    Box(Modifier.widthIn(max = ContentWidth).fillMaxWidth()) {
+        Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().padding(start = gutter, end = gutter, top = top, bottom = if (card) theme.spacing.xs else theme.spacing.md),
+            verticalArrangement = Arrangement.spacedBy(if (card) theme.spacing.md - 2.dp else theme.spacing.md + theme.spacing.xs),
+            horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
+            if (!theme.brand.hidden && chrome != FirstLayerChrome.Prompt) IdentityHeader(p.copy.brandPlaceholder, chrome)
+            val title = MaterialTheme.typography.titleLarge
+            Box(Modifier.padding(start = if (centered) room else 0.dp, end = room)) {
+                Heading(screen.string("firstLayer.title"), "inth.first-layer.title", when (chrome) {
+                    FirstLayerChrome.Sheet -> title.copy(fontWeight = FontWeight.Bold)
+                    FirstLayerChrome.Prompt -> title.copy(fontSize = title.fontSize * (20f / 22f), lineHeight = title.lineHeight * (20f / 22f), fontWeight = FontWeight.SemiBold)
+                    FirstLayerChrome.System -> headlineStyle(theme).copy(fontWeight = FontWeight.Bold)
+                    FirstLayerChrome.Standard -> headlineStyle(theme)
+                }, color = theme.slot(ConsentTheme.Slot.ConsentBannerTitle).color ?: theme.colors.text, textAlign = if (centered) TextAlign.Center else null)
             }
+            Text(screen.string("firstLayer.body"), style = if (card) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+                color = (theme.slot(ConsentTheme.Slot.ConsentBannerDescription).color ?: if (centered) theme.colors.textMuted else theme.colors.text).color(),
+                textAlign = if (centered) TextAlign.Center else null,
+                modifier = deliveredWhenVisible(session, ConsentEnvelopeSurface.FIRST_LAYER).testTag("inth.first-layer.body"))
+            screen.firstLayer?.let { layer ->
+                layer.objections.forEach { EnvelopeRow(session, it, ConsentEnvelopeSurface.FIRST_LAYER) }
+                Column(Modifier.testTag("inth.first-layer.links")) {
+                    layer.links.forEach { EnvelopeLink(session, it, ConsentEnvelopeSource.BANNER, ConsentEnvelopeSurface.FIRST_LAYER, showsStatus = true) }
+                }
+            }
+            EnvelopePolicyLink(screen, screen.privacyPolicyUrl ?: policyUrl, if (chrome == FirstLayerChrome.Standard) MaterialTheme.typography.bodyMedium else footnoteStyle())
         }
-        EnvelopePolicyLink(screen, screen.privacyPolicyUrl ?: policyUrl, if (chrome == FirstLayerChrome.Standard) MaterialTheme.typography.bodyMedium else footnoteStyle())
+        if (close != null) EnvelopeCloseButton(session, close, Modifier.align(Alignment.TopEnd).padding(theme.spacing.xs))
     }
 }
 
-/** Reject beside accept, the settings link under them, and Close when the envelope offers it. */
+/** Reject beside accept and the settings link under them. The site's Close is the × in the first layer's top end corner. */
 @Composable private fun EnvelopeFirstLayerActions(p: ConsentPresenter, session: ConsentEnvelopeSession) {
     val theme = LocalConsentTheme.current
     val screen = session.screen

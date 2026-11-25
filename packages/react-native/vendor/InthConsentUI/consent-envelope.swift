@@ -224,6 +224,9 @@ public extension ConsentEnvelopeScreen {
         public let actions: [Control]
         /// First-layer links: the links group and right links, with the signal status line.
         public let links: [Control]
+        /// The site's Close, when the envelope offers it (the site's presentation asks for it):
+        /// an icon-only × in the top trailing corner, named by the pack's `control.close`.
+        public let close: Control?
     }
 
     /// What is on screen when settings are closed.
@@ -246,7 +249,8 @@ public extension ConsentEnvelopeScreen {
         return FirstLayer(
             objections: first.filter { $0.kind == "objection-switch" }.map { row($0, in: layer) },
             actions: order.compactMap(primary),
-            links: first.filter { $0.group == "links" || $0.kind == "right-link" })
+            links: first.filter { $0.group == "links" || $0.kind == "right-link" },
+            close: primary("close"))
     }
 
     /// Purpose switches with their nested rows, then objection switches.
