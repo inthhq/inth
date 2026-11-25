@@ -305,14 +305,14 @@ private struct NoticeCard: View {
                 Text(screen.string("title")).font(theme.font(.headline)).foregroundStyle(theme.colors.text.color)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier("inth.notice.title")
                 Text(screen.string("body")).font(theme.font(.subheadline)).foregroundStyle(theme.colors.textMuted.color)
-                ForEach(layer.objections) { parts.row($0) }
+                    .modifier(EnvelopeVisibility(session: session, surface: .firstLayer))
+                ForEach(layer.objections) { parts.row($0, surface: .firstLayer) }
                 EqualDecisionLayout { ForEach(layer.actions) { parts.action($0, settings: true) } }
                 if let close = layer.close {
                     Button(screen.label(close)) { session.dismiss() }.buttonStyle(TextLinkStyle(style: .footnote))
                         .accessibilityIdentifier("inth.first-layer.close")
                 }
-                VStack(alignment: .leading, spacing: 0) { ForEach(layer.links) { parts.link($0, source: .banner, showsStatus: true) } }
-                    .modifier(EnvelopeVisibility(session: session, surface: .firstLayer))
+                VStack(alignment: .leading, spacing: 0) { ForEach(layer.links) { parts.link($0, source: .banner, surface: .firstLayer, showsStatus: true) } }
                     .accessibilityIdentifier("inth.first-layer.links")
                 let stacked = typeSize.isAccessibilitySize
                 let last = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: theme.spacing.sm))
@@ -321,9 +321,10 @@ private struct NoticeCard: View {
                     if theme.showsBranding { Branding(id: "inth.notice.branding", alignment: stacked ? .leading : .trailing) }
                 }.padding(.vertical, -6)
             } else {
-                VStack(alignment: .leading, spacing: 0) { ForEach(screen.persistentLinks) { parts.link($0, source: .widget, showsStatus: false) } }
-                    .modifier(EnvelopeVisibility(session: session, surface: .persistentLinks))
-                    .accessibilityIdentifier("inth.persistent-links")
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(screen.persistentLinks) { parts.link($0, source: .widget, surface: .persistentLinks, showsStatus: false) }
+                }
+                .accessibilityIdentifier("inth.persistent-links")
             }
             parts.failure
         }
@@ -382,18 +383,23 @@ private enum OptOutIcon {
     static let image: UIImage? = Data(base64Encoded: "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").flatMap { UIImage(data: $0, scale: 3) }
 }
 
-/// Reports a contract-2 surface once at least half of it is inside its window for a frame,
-/// which is when it counts as delivered (impl/sdk.md §4.6). The session sends it once per
-/// surface and envelope.
+/// Reports a contract-2 surface body, link or objection row once at least half of it is inside
+/// its window cut down to its nearest scroll view, which is when it counts as delivered
+/// (impl/sdk.md §4.6). Measured after presentation, layout, scrolling and window size changes;
+/// a measurement overtaken by a newer one, or by another view, counts for nothing.
 private struct EnvelopeVisibility: ViewModifier {
     let session: ConsentEnvelopeSession
     let surface: ConsentEnvelopeSurface
+    var control: String?
     func body(content: Content) -> some View {
-        content.background(VisibilityReporter { [session, surface] in session.visible(surface) })
+        content.background(VisibilityReporter(key: "\(session.screen.view)|\(surface.rawValue)|\(control ?? "")") {
+            [session, surface, control] in session.visible(surface, control: control)
+        })
     }
 }
 
 private struct VisibilityReporter: UIViewRepresentable {
+    let key: String
     let onVisible: @MainActor () -> Void
     func makeUIView(context: Context) -> VisibilityView {
         let view = VisibilityView()
@@ -401,20 +407,56 @@ private struct VisibilityReporter: UIViewRepresentable {
         return view
     }
     func updateUIView(_ view: VisibilityView, context: Context) {
+        view.key = key
         view.onVisible = onVisible
         view.check()
     }
 }
 
 private final class VisibilityView: UIView {
+    var key = ""
     var onVisible: (@MainActor () -> Void)?
+    private var measurement = 0
+    private weak var scrollView: UIScrollView?
+    private var observations: [NSKeyValueObservation] = []
+
     override func layoutSubviews() { super.layoutSubviews(); check() }
-    override func didMoveToWindow() { super.didMoveToWindow(); check() }
-    /// Measured a frame after layout, as the JavaScript surfaces measure theirs.
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        observe()
+        check()
+        // A sheet or card measured while it slides in is measured again once it is presented.
+        var responder: UIResponder? = self
+        while let next = responder?.next, !(next is UIViewController) { responder = next }
+        _ = (responder?.next as? UIViewController)?.transitionCoordinator?.animate(alongsideTransition: nil) { [weak self] _ in self?.check() }
+    }
+
+    /// Scrolling and window size changes move the view without laying it out again.
+    private func observe() {
+        observations = []
+        guard let window else { return }
+        var ancestor = superview
+        while let view = ancestor, !(view is UIScrollView) { ancestor = view.superview }
+        scrollView = ancestor as? UIScrollView
+        let recheck: (Any) -> Void = { [weak self] _ in MainActor.assumeIsolated { self?.check() } }
+        observations.append(window.observe(\.bounds) { window, _ in recheck(window) })
+        if let scrollView {
+            observations.append(scrollView.observe(\.contentOffset) { view, _ in recheck(view) })
+            observations.append(scrollView.observe(\.bounds) { view, _ in recheck(view) })
+        }
+    }
+
+    /// Measured a frame after the change, as the JavaScript surfaces measure theirs.
     func check() {
+        measurement += 1
+        let token = measurement
+        let key = key
         DispatchQueue.main.async { [weak self] in
-            guard let self, let window = self.window, !self.bounds.isEmpty else { return }
-            let inside = self.convert(self.bounds, to: window).intersection(window.bounds)
+            guard let self, token == self.measurement, key == self.key, let window = self.window, !self.bounds.isEmpty else { return }
+            var visible = window.bounds
+            if let scrollView = self.scrollView { visible = visible.intersection(scrollView.convert(scrollView.bounds, to: window)) }
+            let inside = self.convert(self.bounds, to: window).intersection(visible)
             guard !inside.isNull, inside.width * inside.height / (self.bounds.width * self.bounds.height) >= 0.5 else { return }
             self.onVisible?()
         }
@@ -436,14 +478,20 @@ private struct EnvelopeParts {
 
     /// A switch row with its nested rows: a purpose switch with its operation, separate and
     /// joint-consent rows, or an objection switch. A guardian's step shows locked with its note.
-    func row(_ row: ConsentEnvelopeScreen.Row, depth: Int = 0) -> AnyView {
-        AnyView(VStack(alignment: .leading, spacing: 0) {
-            ConsentToggle(isOn: Binding(get: { row.value }, set: { session.toggle(row, $0) })) {
-                RowLabel(title: row.label, description: row.description)
+    func row(_ row: ConsentEnvelopeScreen.Row, surface: ConsentEnvelopeSurface, depth: Int = 0) -> AnyView {
+        let toggle = ConsentToggle(isOn: Binding(get: { row.value }, set: { session.toggle(row, $0) })) {
+            RowLabel(title: row.label, description: row.description)
+        }
+        .disabled(row.disabled || session.busy)
+        .accessibilityIdentifier("inth.prefs.control.\(row.control.id).switch")
+        return AnyView(VStack(alignment: .leading, spacing: 0) {
+            // An objection route counts once its own row is half on screen.
+            if row.control.kind == "objection-switch" {
+                toggle.modifier(EnvelopeVisibility(session: session, surface: surface, control: row.control.id))
+            } else {
+                toggle
             }
-            .disabled(row.disabled || session.busy)
-            .accessibilityIdentifier("inth.prefs.control.\(row.control.id).switch")
-            ForEach(row.children) { child in self.row(child, depth: depth + 1) }
+            ForEach(row.children) { child in self.row(child, surface: surface, depth: depth + 1) }
         }.padding(.leading, depth == 0 ? 0 : 16))
     }
 
@@ -469,15 +517,20 @@ private struct EnvelopeParts {
     /// A first-layer or persistent link: the settings link opens settings, the notice at
     /// collection records its press and opens the privacy policy, a single right not yet
     /// exercised is exercised, and any other right opens settings, where its status and lift are.
-    @ViewBuilder func link(_ control: ConsentEnvelopeScreen.Control, source: ConsentEnvelopeSource, showsStatus: Bool) -> some View {
+    /// The settings link carrying a notice shows that notice's words under it. Each link counts
+    /// as delivered by its own visibility.
+    @ViewBuilder func link(_ control: ConsentEnvelopeScreen.Control, source: ConsentEnvelopeSource, surface: ConsentEnvelopeSurface,
+        showsStatus: Bool) -> some View {
         if control.kind == "signal-status" {
             status(screen.label(control))
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 Button { press(control, source: source) } label: { linkLabel(screen.label(control), icon: icon(control)) }
                     .buttonStyle(TextLinkStyle(style: .footnote)).accessibilityIdentifier("inth.link.\(control.id)")
+                ForEach(screen.lines(control), id: \.self) { status($0) }
                 if showsStatus, !(control.exercised ?? []).isEmpty { status(screen.string("rightExercised")) }
             }
+            .modifier(EnvelopeVisibility(session: session, surface: surface, control: control.id))
         }
     }
 
@@ -507,6 +560,7 @@ private struct EnvelopeParts {
                 session.press(control, source: .dialog)
                 openURL(policyURL)
             }.buttonStyle(TextLinkStyle()).accessibilityIdentifier("inth.prefs.link.\(control.id)")
+                .modifier(EnvelopeVisibility(session: session, surface: .settings, control: control.id))
         default:
             if screen.groups(control) {
                 let expanded = session.openGroup == control.id
@@ -520,8 +574,8 @@ private struct EnvelopeParts {
     }
 
     /// One right: its locked title exercises it; once exercised the title shows the status, and a
-    /// separate action lifts it unless a signal holds it. A two-step lift shows its confirmation,
-    /// the description over Dismiss and Confirm, under the right.
+    /// separate action lifts it unless a signal holds it. A two-step lift the session holds shows
+    /// its confirmation, the description over Dismiss and Confirm for that request, under the right.
     @ViewBuilder func right(_ control: ConsentEnvelopeScreen.Control, _ right: String) -> some View {
         let exercised = control.exercised?.contains(right) ?? false
         let held = control.disabled == true || screen.rights[right]?.held == true
@@ -533,17 +587,17 @@ private struct EnvelopeParts {
             .buttonStyle(TextLinkStyle()).disabled(session.busy || exercised || control.disabled == true)
             .accessibilityIdentifier("inth.prefs.right.\(right)")
             if exercised { status(screen.string("rightExercised")) }
-            if exercised, !held, !confirming {
+            if exercised, !held, confirming == nil {
                 Button(screen.string("liftRight")) { session.lift(control, right: right) }
                     .buttonStyle(TextLinkStyle()).disabled(session.busy).accessibilityIdentifier("inth.prefs.right.\(right).lift")
             }
-            if exercised, !held, confirming {
+            if exercised, !held, let confirming {
                 status(screen.string("confirmRightLiftDescription"))
                 EqualDecisionLayout {
-                    Button(screen.string("dismiss")) { session.cancelLift(control, right: right) }
+                    Button(screen.string("dismiss")) { session.cancelLift(confirming) }
                         .buttonStyle(ConsentButtonStyle(variant: .quiet, settings: true))
                         .accessibilityIdentifier("inth.prefs.right.\(right).lift.dismiss")
-                    Button(screen.string("confirmRightLift")) { session.lift(control, right: right) }
+                    Button(screen.string("confirmRightLift")) { session.confirmLift(confirming) }
                         .buttonStyle(ConsentButtonStyle(variant: .accent, settings: true))
                         .accessibilityIdentifier("inth.prefs.right.\(right).lift.confirm")
                 }.disabled(session.busy)
@@ -1021,11 +1075,11 @@ private struct FirstLayer: View {
                     .foregroundStyle((theme.slot(.consentBannerDescription).color ?? (centered ? theme.colors.textMuted : theme.colors.text)).color)
                     .multilineTextAlignment(centered ? .center : .leading)
                     .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
+                    .modifier(EnvelopeVisibility(session: session, surface: .firstLayer))
                     .accessibilityIdentifier("inth.first-layer.body")
                 if let layer = screen.firstLayer {
-                    ForEach(layer.objections) { parts.row($0) }
-                    VStack(alignment: .leading, spacing: 0) { ForEach(layer.links) { parts.link($0, source: .banner, showsStatus: true) } }
-                        .modifier(EnvelopeVisibility(session: session, surface: .firstLayer))
+                    ForEach(layer.objections) { parts.row($0, surface: .firstLayer) }
+                    VStack(alignment: .leading, spacing: 0) { ForEach(layer.links) { parts.link($0, source: .banner, surface: .firstLayer, showsStatus: true) } }
                         .accessibilityIdentifier("inth.first-layer.links")
                 }
                 PrivacyLink(url: parts.policyURL, style: chrome == .standard ? .subheadline : .footnote)
@@ -1869,7 +1923,7 @@ private struct PreferencesList: View {
                     .font(theme.font(.subheadline)).foregroundStyle(theme.colors.textMuted.color)
             }.modifier(PreferencesUnboxedSection(top: 0, bottom: 4))
             if !screen.settingsRows.isEmpty {
-                Section { ForEach(screen.settingsRows) { parts.row($0) } }.listRowBackground(surface)
+                Section { ForEach(screen.settingsRows) { parts.row($0, surface: .settings) } }.listRowBackground(surface)
             }
             if !screen.settingsLinks.isEmpty {
                 Section { ForEach(screen.settingsLinks) { parts.settingsLink($0) } }.listRowBackground(surface)
