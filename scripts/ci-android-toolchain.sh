@@ -54,9 +54,10 @@ mkdir -p "${avd_home}"
 # image. The workflow can restore these from its cache first.
 ndk='ndk;27.1.12297006'
 image="${INTH_ANDROID_IMAGE:-system-images;android-36;google_apis;x86_64}"
+image_dir="${sdk}/${image//;//}"
 if [[ "${mode}" == emulator ]]; then
 	packages=('platform-tools' 'emulator' "${image}")
-	paths=("${sdk}/platform-tools/adb" "${sdk}/emulator/emulator" "${sdk}/${image//;//}")
+	paths=("${sdk}/platform-tools/adb" "${sdk}/emulator/emulator" "${image_dir}/package.xml" "${image_dir}/system.img")
 elif [[ "${ndk_wanted}" == true ]]; then
 	packages=('platform-tools' "${ndk}")
 	paths=("${sdk}/platform-tools/adb" "${sdk}/${ndk//;//}")
@@ -64,15 +65,23 @@ else
 	packages=('platform-tools')
 	paths=("${sdk}/platform-tools/adb")
 fi
+export JAVA_HOME="${jdk}"
+sdkmanager="${sdk}/cmdline-tools/latest/bin/sdkmanager"
+# avdmanager only accepts a system image the SDK's package list registers; a
+# directory left by an interrupted install or a bad cache entry has files but is
+# not registered, and avdmanager then fails with "Valid system image paths are: null".
+image_registered() {
+	[[ "${mode}" != emulator ]] && return 0
+	"${sdkmanager}" --list_installed 2> /dev/null | awk -F'|' '{gsub(/ /, "", $1); print $1}' | grep -xF "${image}" > /dev/null
+}
 installed() {
 	local path
 	for path in "${paths[@]}"; do
 		[[ -e "${path}" ]] || return 1
 	done
+	image_registered
 }
 
-export JAVA_HOME="${jdk}"
-sdkmanager="${sdk}/cmdline-tools/latest/bin/sdkmanager"
 if installed; then
 	echo "Already installed: ${packages[*]}"
 else
@@ -82,6 +91,10 @@ else
 	# sdkmanager can report that as a warning, so check the installed files rather
 	# than its exit status, and retry.
 	for attempt in 1 2 3; do
+		if [[ "${mode}" == emulator && -d "${image_dir}" ]] && ! image_registered; then
+			echo "Removing the unregistered system image at ${image_dir}: $(find "${image_dir}" -mindepth 1 -maxdepth 1 -printf '%f ')" >&2
+			rm -rf "${image_dir}"
+		fi
 		"${sdkmanager}" --install "${packages[@]}" > "${log}" 2>&1 || true
 		installed && break
 		echo "Android SDK install attempt ${attempt} incomplete:" >&2
