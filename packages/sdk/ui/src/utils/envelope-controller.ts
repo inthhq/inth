@@ -1006,14 +1006,12 @@ export const createSurfaceController = function createSurfaceController(
 			cachedFrom.lifts !== (confirm ? liftsKey() : '')
 		) {
 			reconcile();
+			// Keyed once reconciling is done, which may have ended a question,
+			// and before the state is built: a lift that expires while it is
+			// built leaves a key that is behind, so the next read builds again.
+			const lifts = confirm ? liftsKey() : '';
 			cached = compute();
-			// Keyed as it stands now: reconciling may have ended a question.
-			cachedFrom = {
-				envelope,
-				lifts: confirm ? liftsKey() : '',
-				local,
-				view,
-			};
+			cachedFrom = { envelope, lifts, local, view };
 			for (const error of cached.errors) {
 				if (!reported.has(error)) {
 					reported.add(error);
