@@ -35,6 +35,44 @@ import {
 // ---------------------------------------------------------------------------
 // Primitives
 
+/**
+ * valibot's strict check is `key in entries`, so `constructor` would pass as
+ * declared and be dropped; null-prototype entries keep it unknown.
+ */
+const strictObject = <const TEntries extends v.ObjectEntries>(
+	entries: TEntries
+) => v.strictObject(Object.assign(Object.create(null), entries) as TEntries);
+
+const RESERVED_KEYS: ReadonlySet<string> = new Set([
+	'__proto__',
+	'constructor',
+	'prototype',
+]);
+
+/** valibot's record takes an array as a map and silently drops reserved keys. */
+const isPlainMap = (input: unknown): boolean =>
+	typeof input === 'object' &&
+	input !== null &&
+	!Array.isArray(input) &&
+	Object.keys(input).every((key) => !RESERVED_KEYS.has(key));
+
+const record = <
+	TKey extends Parameters<typeof v.record>[0],
+	TValue extends v.GenericSchema,
+>(
+	key: TKey,
+	value: TValue
+) => {
+	const schema = v.record(key, value);
+	return v.pipe(
+		v.custom<v.InferInput<typeof schema>>(
+			isPlainMap,
+			'Expected a map, without __proto__, constructor or prototype keys'
+		),
+		schema
+	);
+};
+
 const INSTANT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/u;
 const HASH_PATTERN = /^[a-z][a-z-]*:[^\s:]+$/u;
 
@@ -71,7 +109,7 @@ export const PeriodSchema = v.pipe(
 export const TerritorySchema = v.pipe(v.string(), v.minLength(1));
 /** Half-open `[from, until)`; `until` after `from`, so it contains an instant. */
 export const IntervalSchema = v.pipe(
-	v.strictObject({
+	strictObject({
 		from: InstantSchema,
 		until: v.optional(InstantSchema),
 	}),
@@ -95,7 +133,7 @@ const wholeYears = v.pipe(v.number(), v.integer(), v.minValue(0));
 
 /** Whole years, half-open; `below` ≥ 1; `atLeast` < `below`. */
 export const AgeRangeSchema = v.pipe(
-	v.strictObject({
+	strictObject({
 		atLeast: v.optional(wholeYears),
 		below: v.optional(v.pipe(wholeYears, v.minValue(1))),
 	}),
@@ -127,7 +165,7 @@ const BOOL_FACTS = [
 ] as const;
 const bool = v.optional(v.boolean());
 
-export const FactsSchema = v.strictObject({
+export const FactsSchema = strictObject({
 	accessesDevice: bool,
 	adTargeting: v.optional(v.picklist(AD_TARGETING)),
 	aggregateOnly: bool,
@@ -155,22 +193,22 @@ export const FactsSchema = v.strictObject({
 const inClause = <F extends string, T extends readonly [string, ...string[]]>(
 	fact: F,
 	values: T
-) => v.strictObject({ fact: v.literal(fact), in: v.array(v.picklist(values)) });
+) => strictObject({ fact: v.literal(fact), in: v.array(v.picklist(values)) });
 
 export const ClauseSchema = v.union([
-	v.strictObject({ fact: v.literal('purpose'), in: v.array(PurposeSchema) }),
-	v.strictObject({ fact: v.picklist(BOOL_FACTS), is: v.boolean() }),
+	strictObject({ fact: v.literal('purpose'), in: v.array(PurposeSchema) }),
+	strictObject({ fact: v.picklist(BOOL_FACTS), is: v.boolean() }),
 	inClause('onwardTransfer', ONWARD),
 	inClause('sensitiveUsePurpose', SENSITIVE_USE),
 	inClause('valueExchange', VALUE_EXCHANGE),
 	inClause('adTargeting', AD_TARGETING),
 	inClause('profiling', PROFILING),
-	v.strictObject({
+	strictObject({
 		fact: v.literal('dataCategories'),
 		intersects: v.array(DataCategorySchema),
 	}),
-	v.strictObject({ fact: v.literal('ipMaskBits'), gte: v.number() }),
-	v.strictObject({
+	strictObject({ fact: v.literal('ipMaskBits'), gte: v.number() }),
+	strictObject({
 		atMost: PeriodSchema,
 		fact: v.picklist(['trackerLifetime', 'dataRetention']),
 	}),
@@ -180,9 +218,9 @@ export const WhenSchema = v.array(ClauseSchema);
 // ---------------------------------------------------------------------------
 // Rows
 
-export const DisplaySchema = v.record(
+export const DisplaySchema = record(
 	Bcp47Schema,
-	v.strictObject({ summary: v.string(), title: v.string() })
+	strictObject({ summary: v.string(), title: v.string() })
 );
 
 const row = {
@@ -192,20 +230,20 @@ const row = {
 	sources: v.pipe(v.array(IdSchema), v.minLength(1)),
 };
 
-export const InterpretationSchema = v.strictObject({
+export const InterpretationSchema = strictObject({
 	...row,
 	activity: ActivitySchema,
 	onUnknown: v.optional(v.picklist(['match', 'ignore'])),
 	when: WhenSchema,
 });
-export const ExceptionSchema = v.strictObject({
+export const ExceptionSchema = strictObject({
 	...row,
 	grantBy: v.optional(ActorSchema),
 	requirement: RequirementSchema,
 	separate: v.optional(v.boolean()),
 	when: WhenSchema,
 });
-export const RaiseSchema = v.strictObject({
+export const RaiseSchema = strictObject({
 	...row,
 	ages: v.optional(
 		v.pipe(
@@ -222,7 +260,7 @@ export const RaiseSchema = v.strictObject({
 	requirement: RequirementSchema,
 	separate: v.optional(v.boolean()),
 });
-export const ActivityRuleSchema = v.strictObject({
+export const ActivityRuleSchema = strictObject({
 	...row,
 	default: RequirementSchema,
 	exceptions: v.optional(v.array(ExceptionSchema)),
@@ -230,7 +268,7 @@ export const ActivityRuleSchema = v.strictObject({
 	raises: v.optional(v.array(RaiseSchema)),
 	separate: v.optional(v.boolean()),
 });
-export const RightSchema = v.strictObject({
+export const RightSchema = strictObject({
 	...row,
 	activities: v.array(ActivitySchema),
 	agentPermissionMayBeRequired: v.optional(v.boolean()),
@@ -241,25 +279,25 @@ export const RightSchema = v.strictObject({
 		v.picklist(['persistent-link', 'settings', 'first-layer'])
 	),
 	scope: v.picklist(['device', 'known-person', 'both']),
-	titles: v.record(Bcp47Schema, v.string()),
+	titles: record(Bcp47Schema, v.string()),
 	twoStepLift: v.optional(v.boolean()),
 });
 
-export const DutiesSchema = v.strictObject({
+export const DutiesSchema = strictObject({
 	agentsGrant: v.optional(v.picklist(['needs-person', 'allowed'])),
 	consentMax: v.optional(PeriodSchema),
 	equalProminence: v.optional(v.boolean()),
 	firstLayerFloor: v.optional(v.picklist(['none', 'notice', 'choice'])),
 	gpc: v.optional(
 		v.array(
-			v.strictObject({
+			strictObject({
 				activity: ActivitySchema,
 				handling: v.picklist(['ignored', 'honored', 'required']),
 			})
 		)
 	),
 	invalidateGrantsBefore: v.optional(
-		v.strictObject(
+		strictObject(
 			Object.fromEntries(
 				PURPOSES.map((q) => [q, v.optional(InstantSchema)])
 			) as Record<
@@ -288,13 +326,13 @@ export const DutiesSchema = v.strictObject({
 	unknownAgeAs: v.optional(wholeYears),
 	vendors: v.optional(v.picklist(['none', 'named', 'choice'])),
 });
-export const DutyRowSchema = v.strictObject({ ...row, value: DutiesSchema });
+export const DutyRowSchema = strictObject({ ...row, value: DutiesSchema });
 
 // ---------------------------------------------------------------------------
 // Packs and releases
 
-export const PackSchema = v.strictObject({
-	activities: v.strictObject(
+export const PackSchema = strictObject({
+	activities: strictObject(
 		Object.fromEntries(
 			ACTIVITIES.map((a) => [a, v.optional(ActivityRuleSchema)])
 		) as Record<
@@ -310,8 +348,8 @@ export const PackSchema = v.strictObject({
 	effective: IntervalSchema,
 	id: IdSchema,
 	implements: v.optional(
-		v.strictObject({
-			replaces: v.record(IdSchema, v.array(IdSchema)),
+		strictObject({
+			replaces: record(IdSchema, v.array(IdSchema)),
 			template: IdSchema,
 		})
 	),
@@ -321,32 +359,32 @@ export const PackSchema = v.strictObject({
 	notCoverable: v.optional(v.boolean()),
 	rights: v.array(RightSchema),
 	schema: v.literal(2),
-	sources: v.record(
+	sources: record(
 		IdSchema,
-		v.strictObject({
+		strictObject({
 			edition: v.optional(HashSchema),
 			force: v.picklist(['law', 'guidance', 'product', 'counsel']),
 			locator: v.string(),
 			uri: v.string(),
 		})
 	),
-	terms: v.optional(v.record(Bcp47Schema, v.record(v.string(), v.string()))),
+	terms: v.optional(record(Bcp47Schema, record(v.string(), v.string()))),
 });
 
-export const CoverageEntrySchema = v.strictObject({
+export const CoverageEntrySchema = strictObject({
 	effective: IntervalSchema,
 	packs: v.array(IdSchema),
 	partial: v.optional(v.literal(true)),
 });
 
-export const ReleaseSchema = v.strictObject({
+export const ReleaseSchema = strictObject({
 	ageBounds: v.array(wholeYears),
 	catalogue: HashSchema,
-	coverage: v.record(TerritorySchema, v.array(CoverageEntrySchema)),
+	coverage: record(TerritorySchema, v.array(CoverageEntrySchema)),
 	engine: v.string(),
 	hash: HashSchema,
 	id: v.string(),
-	packs: v.array(v.strictObject({ hash: HashSchema, id: IdSchema })),
+	packs: v.array(strictObject({ hash: HashSchema, id: IdSchema })),
 	publishedAt: InstantSchema,
 	purposeDefaults: HashSchema,
 	signature: v.string(),
@@ -356,23 +394,23 @@ export const ReleaseSchema = v.strictObject({
 // ---------------------------------------------------------------------------
 // Project configuration
 
-export const OperationSchema = v.strictObject({
+export const OperationSchema = strictObject({
 	alsoServes: v.optional(v.array(PurposeSchema)),
 	facts: v.optional(FactsSchema),
 	id: LocalIdSchema,
 	purpose: PurposeSchema,
 });
-export const ServiceSchema = v.strictObject({
+export const ServiceSchema = strictObject({
 	alsoServes: v.optional(v.array(PurposeSchema)),
 	catalogue: v.optional(IdSchema),
 	facts: v.optional(FactsSchema),
 	id: LocalIdSchema,
 	operations: v.optional(v.array(OperationSchema)),
-	options: v.optional(v.record(v.string(), v.unknown())),
+	options: v.optional(record(v.string(), v.unknown())),
 	purpose: PurposeSchema,
 	vendor: LocalIdSchema,
 });
-export const VendorSchema = v.strictObject({
+export const VendorSchema = strictObject({
 	id: LocalIdSchema,
 	legalName: v.string(),
 	name: v.string(),
@@ -387,19 +425,19 @@ const approval = {
 	note: v.string(),
 };
 
-/** `effective.from >= approvedAt` (§10.3). */
+/** `effective.from >= approvedAt` (§10.3); an invalid instant is reported on its own. */
 const approvedBeforeEffective = <
 	T extends { approvedAt: string; effective: { from: string } },
 >(
 	a: T
 ): boolean =>
-	isInstant(a.effective.from) &&
-	isInstant(a.approvedAt) &&
+	!isInstant(a.effective.from) ||
+	!isInstant(a.approvedAt) ||
 	compareInstants(a.effective.from, a.approvedAt) >= 0;
 
 export const AttestationSchema = v.variant('kind', [
 	v.pipe(
-		v.strictObject({
+		strictObject({
 			...approval,
 			basis: v.optional(HashSchema),
 			facts: v.optional(FactsSchema),
@@ -415,7 +453,7 @@ export const AttestationSchema = v.variant('kind', [
 		v.check(approvedBeforeEffective, 'effective.from precedes approvedAt')
 	),
 	v.pipe(
-		v.strictObject({
+		strictObject({
 			...approval,
 			kind: v.literal('not-covered'),
 			pack: IdSchema,
@@ -426,7 +464,7 @@ export const AttestationSchema = v.variant('kind', [
 
 const where = v.array(v.union([v.literal('world'), TerritorySchema]));
 
-export const TightenSchema = v.strictObject({
+export const TightenSchema = strictObject({
 	activity: v.optional(ActivitySchema),
 	disableExceptions: v.optional(v.array(IdSchema)),
 	duties: v.optional(DutiesSchema),
@@ -436,27 +474,27 @@ export const TightenSchema = v.strictObject({
 	where,
 });
 
-export const AdapterConfigSchema = v.strictObject({
+export const AdapterConfigSchema = strictObject({
 	kind: v.picklist(['google-consent-mode', 'iab-gpp', 'iab-tcf']),
-	options: v.optional(v.record(v.string(), v.unknown())),
+	options: v.optional(record(v.string(), v.unknown())),
 	version: v.string(),
 });
 
-export const ProjectConfigSchema = v.strictObject({
+export const ProjectConfigSchema = strictObject({
 	adapters: v.optional(v.array(AdapterConfigSchema)),
 	agentOptOutRequiresSignedPermission: v.optional(
-		v.strictObject({ approvedAt: InstantSchema, approvedBy: v.string() })
+		strictObject({ approvedAt: InstantSchema, approvedBy: v.string() })
 	),
 	attestations: v.array(AttestationSchema),
 	// `unknownLocation` only with 'none' (§10.9).
 	fallback: v.optional(
 		v.variant('mode', [
-			v.strictObject({
+			strictObject({
 				approvedAt: InstantSchema,
 				approvedBy: v.string(),
 				mode: v.literal('notice-only'),
 			}),
-			v.strictObject({
+			strictObject({
 				approvedAt: InstantSchema,
 				approvedBy: v.string(),
 				mode: v.literal('none'),
@@ -465,11 +503,11 @@ export const ProjectConfigSchema = v.strictObject({
 		])
 	),
 	holds: v.optional(
-		v.array(v.strictObject({ path: v.string(), release: HashSchema }))
+		v.array(strictObject({ path: v.string(), release: HashSchema }))
 	),
 	presentation: v.optional(
 		v.array(
-			v.strictObject({
+			strictObject({
 				container: v.picklist(['bar', 'card', 'drawer', 'sheet']),
 				where: v.optional(where),
 			})
@@ -477,14 +515,14 @@ export const ProjectConfigSchema = v.strictObject({
 	),
 	reaskAfter: v.optional(PeriodSchema),
 	release: v.union([
-		v.strictObject({ channel: v.picklist(['stable', 'preview']) }),
-		v.strictObject({ pin: HashSchema }),
+		strictObject({ channel: v.picklist(['stable', 'preview']) }),
+		strictObject({ pin: HashSchema }),
 	]),
 	schema: v.literal(2),
 	services: v.array(ServiceSchema),
 	tighten: v.array(TightenSchema),
 	vendors: v.optional(v.array(VendorSchema)),
-	wording: v.optional(v.record(Bcp47Schema, v.record(v.string(), v.string()))),
+	wording: v.optional(record(Bcp47Schema, record(v.string(), v.string()))),
 });
 
 // ---------------------------------------------------------------------------
@@ -512,7 +550,7 @@ export const ActorTypeSchema = v.picklist([
 	'operator',
 	'system',
 ]);
-export const AuthorizationSchema = v.strictObject({
+export const AuthorizationSchema = strictObject({
 	kind: v.picklist(['signed-permission', 'guardian', 'account']),
 	ref: v.string(),
 });
@@ -528,7 +566,7 @@ export const CommandTargetSchema = v.pipe(
 export const RevisionSchema = v.pipe(v.string(), v.minLength(1));
 
 export const DecisionsSchema = v.array(
-	v.strictObject({
+	strictObject({
 		activity: v.optional(ActivitySchema),
 		constraintSources: v.array(IdSchema),
 		operation: v.string(),
@@ -537,7 +575,7 @@ export const DecisionsSchema = v.array(
 	})
 );
 
-const AdapterRecordSchema = v.strictObject({
+const AdapterRecordSchema = strictObject({
 	kind: v.string(),
 	nativeInput: v.nullable(HashSchema),
 	output: HashSchema,
@@ -591,52 +629,52 @@ const interactive = {
 };
 
 const bindings = v.array(
-	v.strictObject({ activity: ActivitySchema, right: IdSchema })
+	strictObject({ activity: ActivitySchema, right: IdSchema })
 );
 
 /** Spec §6 `ConsentEvent`. */
 export const ConsentEventSchema = v.union([
-	v.strictObject({
+	strictObject({
 		...interactive,
 		kind: v.picklist(['consent.saved', 'prompt.dismissed']),
 	}),
 	// Names the notice version acknowledged, so the server counts its delivery (§10.4).
-	v.strictObject({
+	strictObject({
 		...interactive,
 		kind: v.literal('notice.acknowledged'),
 		notice: NoticeVersionSchema,
 	}),
-	v.strictObject({
+	strictObject({
 		...interactive,
 		kind: v.picklist(['opt_out.recorded', 'opt_out.lifted']),
 		right: IdSchema,
 		step: v.optional(v.picklist([1, 2])),
 	}),
-	v.strictObject({
+	strictObject({
 		...eventBase,
 		bindings,
 		kind: v.literal('signal.applied'),
 		signal: v.literal('gpc'),
 		source: v.literal('signal'),
 	}),
-	v.strictObject({
+	strictObject({
 		...eventBase,
 		decisions: DecisionsSchema,
 		kind: v.literal('consent.saved'),
 		source: v.picklist(['api', 'migration']),
 	}),
-	v.strictObject({
+	strictObject({
 		...eventBase,
 		kind: v.picklist(['opt_out.recorded', 'opt_out.lifted']),
 		right: IdSchema,
 		source: v.picklist(['api', 'migration']),
 	}),
 	v.pipe(
-		v.strictObject({
+		strictObject({
 			...eventBase,
 			action: v.literal('respond'),
 			kind: v.literal('request.responded'),
-			response: v.strictObject({
+			response: strictObject({
 				reason: v.optional(v.string()),
 				status: v.picklist(['honored', 'partly-honored', 'denied']),
 			}),
@@ -650,9 +688,9 @@ export const ConsentEventSchema = v.union([
 ]);
 
 /** The wording block an interactive command carries (api.md §4.1). */
-export const CommandWordingSchema = v.strictObject({
+export const CommandWordingSchema = strictObject({
 	codeLabels: v.array(
-		v.strictObject({
+		strictObject({
 			nfc: v.optional(v.literal(false)),
 			slot: v.string(),
 			source: v.literal('code'),
@@ -662,16 +700,16 @@ export const CommandWordingSchema = v.strictObject({
 	language: Bcp47Schema,
 	slots: v.array(v.string()),
 	templateSet: HashSchema,
-	variables: v.record(
+	variables: record(
 		v.string(),
 		v.variant('kind', [
-			v.strictObject({ kind: v.literal('text'), value: v.string() }),
-			v.strictObject({
+			strictObject({ kind: v.literal('text'), value: v.string() }),
+			strictObject({
 				kind: v.literal('count'),
 				plural: v.picklist(['zero', 'one', 'two', 'few', 'many', 'other']),
 				value: v.number(),
 			}),
-			v.strictObject({
+			strictObject({
 				formatted: v.string(),
 				kind: v.literal('date'),
 				value: InstantSchema,
@@ -685,9 +723,9 @@ export const CommandWordingSchema = v.strictObject({
  * command, and only it, names the notice version it acknowledges (§5).
  */
 export const CommandSchema = v.pipe(
-	v.strictObject({
+	strictObject({
 		action: ActionSchema,
-		actor: v.strictObject({
+		actor: strictObject({
 			authorization: v.optional(AuthorizationSchema),
 			confirmedBy: v.optional(v.picklist(['subject', 'guardian'])),
 			preparedBy: v.optional(v.literal('agent')),
@@ -740,7 +778,7 @@ export const CommandSchema = v.pipe(
 );
 
 /** The `POST /v1/consent/commands` body (§10.14). */
-export const CommandBatchSchema = v.strictObject({
+export const CommandBatchSchema = strictObject({
 	commands: v.array(CommandSchema),
 	contextToken: v.nullable(v.string()),
 	envelopeBody: v.optional(v.unknown()),
