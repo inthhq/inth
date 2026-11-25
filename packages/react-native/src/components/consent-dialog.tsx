@@ -331,10 +331,10 @@ export const ConsentSessionContent = ({
 	const staged = useSessionDraftValues(draft);
 	const { isCurrentPresentation, parts, theme } = useConsentSurfaceFrame();
 	const [busy, setBusy] = useState(false);
-	const [saveFailed, setSaveFailed] = useState(false);
+	const [failure, setFailure] = useState<string | null>(null);
 	const [openGroup, setOpenGroup] = useState<string | null>(null);
 	const pending = useRef(false);
-	useAnnounceOnOpen(saveFailed, copy.saveError);
+	useAnnounceOnOpen(failure !== null, failure ?? copy.saveError);
 	const pendingLifts = usePendingLifts(session);
 	const rows =
 		envelope === null
@@ -376,13 +376,17 @@ export const ConsentSessionContent = ({
 		}
 		pending.current = true;
 		setBusy(true);
-		setSaveFailed(false);
+		setFailure(null);
 		let result: PressResult | null = null;
 		try {
 			result = await act();
-			setSaveFailed(!result.ok);
+			if (!result.ok) {
+				setFailure(
+					result.reason === 'stale-view' ? copy.staleChoice : copy.saveError
+				);
+			}
 		} catch {
-			setSaveFailed(true);
+			setFailure(copy.saveError);
 		}
 		pending.current = false;
 		setBusy(false);
@@ -654,14 +658,14 @@ export const ConsentSessionContent = ({
 				{rows.links.map(renderLink)}
 			</ConsentSurfaceBody>
 			<ConsentSurfaceFooter>
-				{saveFailed ? (
+				{failure === null ? null : (
 					<Text
 						accessibilityRole="alert"
 						style={parts.description}
 					>
-						{copy.saveError}
+						{failure}
 					</Text>
-				) : null}
+				)}
 				<View style={parts.row}>
 					{DECISIONS.flatMap(
 						(kind) =>

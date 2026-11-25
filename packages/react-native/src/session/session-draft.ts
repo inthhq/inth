@@ -47,9 +47,11 @@ export interface SessionDraft {
 	/**
 	 * Commit the staged values in one save. What it committed clears once
 	 * it is recorded. A save refused as `stale-view` or `context-expired`
-	 * still queued its refusals, so those clear; each switch it would have
-	 * turned on stays staged for the person to review, against what the
-	 * screen shows now after `stale-view`. Anything else stays for a retry.
+	 * still queued its refusals, so those clear. After `context-expired`
+	 * each switch it would have turned on stays staged. After `stale-view`
+	 * a switch whose control now reads off, on, locked or newly exercised
+	 * clears and shows that value; one still unanswered stays staged
+	 * against what the screen shows now. Anything else stays for a retry.
 	 */
 	readonly save: (options?: PressOptions) => Promise<PressResult>;
 }
@@ -172,17 +174,19 @@ export const createSessionDraft = function createSessionDraft(
 			} else if (result.reason === 'context-expired') {
 				settle(submitted, (_, value) => value);
 			} else if (result.reason === 'stale-view') {
-				// A switch the save could not turn on is reviewed against what the screen shows now.
+				// The view shown now counts whatever overtook a switch as seen, so only a switch it still reads unanswered is staged against it.
 				const review = session.capture();
 				settle(submitted, (id, value) => {
 					const control =
 						review === null ? undefined : controlOf(review.envelope, id);
+					const was = seen.get(id);
 					if (
 						!value ||
 						review === null ||
 						control === undefined ||
 						control.disabled === true ||
-						control.value === true
+						typeof control.value === 'boolean' ||
+						(was !== undefined && overtaken(was.control, control))
 					) {
 						return false;
 					}

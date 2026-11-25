@@ -554,9 +554,9 @@ const ConsentBannerSessionActions = ({
 }: ConsentBannerSessionActionsProps): ReactNode => {
 	const { parts, theme } = useConsentSurfaceFrame();
 	const [busy, setBusy] = useState(false);
-	const [saveFailed, setSaveFailed] = useState(false);
+	const [failure, setFailure] = useState<string | null>(null);
 	const pending = useRef(false);
-	useAnnounceOnOpen(saveFailed, copy.saveError);
+	useAnnounceOnOpen(failure !== null, failure ?? copy.saveError);
 	// What the banner shows, taken with what it was built under: each choice made in it carries this view.
 	const view = useMemo<SessionCapture | undefined>(() => {
 		const seen = session.capture();
@@ -580,7 +580,7 @@ const ConsentBannerSessionActions = ({
 		}
 		pending.current = true;
 		setBusy(true);
-		setSaveFailed(false);
+		setFailure(null);
 		let ok = false;
 		try {
 			const result = await act();
@@ -588,9 +588,15 @@ const ConsentBannerSessionActions = ({
 			ok =
 				result.ok ||
 				(result.reason === 'not-in-envelope' && session.firstLayer === 'none');
-			setSaveFailed(!ok);
+			if (!ok) {
+				setFailure(
+					!result.ok && result.reason === 'stale-view'
+						? copy.staleChoice
+						: copy.saveError
+				);
+			}
 		} catch {
-			setSaveFailed(true);
+			setFailure(copy.saveError);
 		}
 		pending.current = false;
 		setBusy(false);
@@ -653,14 +659,14 @@ const ConsentBannerSessionActions = ({
 
 	return (
 		<>
-			{saveFailed ? (
+			{failure === null ? null : (
 				<Text
 					accessibilityRole="alert"
 					style={parts.description}
 				>
-					{copy.saveError}
+					{failure}
 				</Text>
-			) : null}
+			)}
 			{objections.map((control) =>
 				lockedTextMissing(text, control) ? null : (
 					<VisibleView

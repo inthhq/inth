@@ -75,6 +75,8 @@ export interface ConsentCopy {
 	/** What the confirmation of that withdrawal says above its button. */
 	readonly confirmRightLiftDescription: string;
 	readonly confirmRightLift: string;
+	/** Shown when a save was refused because a choice changed since the view it was made in. */
+	readonly staleChoice: string;
 }
 
 /**
@@ -111,6 +113,7 @@ const ENGLISH: Omit<ConsentCopy, 'categories'> = {
 	saveError: 'Your choices could not be saved. Try again.',
 	securedBy: 'Secured by',
 	signalStatus: 'Opt-Out Request Honored',
+	staleChoice: 'A choice changed since you opened this. Review and save again.',
 };
 
 /**
@@ -386,6 +389,7 @@ export const resolveConsentCopy = function resolveConsentCopy(
 		noticeAtCollection: ENGLISH.noticeAtCollection,
 		rightExercised: ENGLISH.rightExercised,
 		signalStatus: ENGLISH.signalStatus,
+		staleChoice: ENGLISH.staleChoice,
 		...managerCopy(source),
 		categories: categoryMap(source.consentTypes),
 	};
