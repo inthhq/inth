@@ -8,6 +8,7 @@
  * `aria-checked` follows the session and the stock draft. A locked control
  * renders the pack's text; the slot and `aria-label` cannot replace it.
  */
+import { isLocked } from '@inth/sdk/ui/utils/envelope-surface';
 import { computed, useAttrs, useSlots } from 'vue';
 
 import { useControl } from '../composables/session';
@@ -44,10 +45,16 @@ const entry = computed(() => bound.value?.control);
 const isSwitch = computed(
 	() => entry.value !== undefined && SWITCH_KINDS.has(entry.value.kind)
 );
+const locked = computed(
+	() =>
+		entry.value !== undefined &&
+		surface.value !== null &&
+		isLocked(entry.value, surface.value.text)
+);
 
 const ownAttrs = computed(() => {
 	const named = 'aria-label' in attrs || 'aria-labelledby' in attrs;
-	const dropName = entry.value?.locked === true && named;
+	const dropName = locked.value && named;
 	if (dropName && entry.value) {
 		surface.value?.parts.refuseOverride(entry.value, 'accessible name');
 	}
@@ -63,7 +70,7 @@ const ownAttrs = computed(() => {
 const Content = () => {
 	const current = surface.value;
 	const control = entry.value;
-	if (!(current && control?.locked)) {
+	if (!(current && control && locked.value)) {
 		return slots.default?.();
 	}
 	if (slots.default) {
@@ -81,8 +88,10 @@ const onClick = function onClick(event: MouseEvent) {
 </script>
 
 <template>
+	<!-- A control the envelope does not offer renders nothing to press. -->
 	<component
 		:is="as"
+		v-if="!(surface && !entry)"
 		:type="as === 'button' ? 'button' : undefined"
 		v-bind="ownAttrs"
 		:ref="bound?.ref"
