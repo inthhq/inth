@@ -15,11 +15,12 @@
  * `commands.init()`.
  */
 import { isPurpose } from '@inth/policy-packs/vocabulary';
+import { isV2AgeRange } from '@inth/sdk-schema/v2';
 
 import type { AllConsentNames } from '../consent/consent-types';
 import { pendingBootSnapshot } from '../runtime/pending-snapshot';
+import { registerContractTwoHas } from '../session/contract-two-has';
 import { gateHas } from '../session/gate-has';
-import { registerContractTwoHas } from '../session/has';
 import type {
 	ConsentSession,
 	ConsentSessionOptions,
@@ -40,6 +41,7 @@ import type {
 	KernelPrivacySignals,
 	Listener,
 	SaveUISource,
+	SiteAge,
 } from '../types';
 import type * as ContractOne from './contract-one';
 import { createDispatcher, createListenerSet } from './dispatch';
@@ -130,6 +132,8 @@ export const createSessionKernel = function createSessionKernel(
 	let handingOver: Promise<InitResult> | null = null;
 	let unsubscribeSession: (() => void) | null = null;
 	let provisionalSubject: string | null = null;
+	/** An age set before `init()` created the session. */
+	let pendingAge: SiteAge | undefined;
 	let disposed = false;
 	let now = config.now ?? Date.now();
 
@@ -272,6 +276,7 @@ export const createSessionKernel = function createSessionKernel(
 		}
 		const created = createSession({
 			...config.session,
+			age: pendingAge ?? config.session.age,
 			contract: 2,
 			language: config.session.language ?? config.initialOverrides?.language,
 			readGpc: config.session.readGpc ?? (() => privacySignals.gpc.active),
@@ -493,6 +498,16 @@ export const createSessionKernel = function createSessionKernel(
 				carry((kernel) => kernel.set.activeUI(ui));
 				activeUI = ui ?? undefined;
 				commit();
+			},
+			age(age) {
+				if (age !== 'unknown' && !isV2AgeRange(age)) {
+					throw new RangeError('Age must be whole years with a bound');
+				}
+				if (delegate) {
+					return;
+				}
+				pendingAge = age;
+				void session?.setAge(age);
 			},
 			consentCategories(categories) {
 				if (delegate) {

@@ -109,6 +109,11 @@ export interface SignalObservations {
 	readonly gpc: boolean;
 }
 
+/** The site's age input (impl/sdk.md §3.3): a range in whole years, or `'unknown'`. */
+export type SiteAge =
+	| 'unknown'
+	| { readonly atLeast?: number; readonly below?: number };
+
 /** What the first layer owes; the values of `promptRequirement.kind`. */
 export type FirstLayer = 'none' | 'notice' | 'choice';
 
@@ -1065,6 +1070,12 @@ export interface ConsentKernel {
 		draft: (input: Partial<ConsentState>) => void;
 		overrides: (input: KernelOverrides) => void;
 		language: (code: string) => void;
+		/**
+		 * Contract 2: what the site knows of the visitor's age (impl/sdk.md
+		 * §3.3), in whole years. Gates read closed until `/init` answers for
+		 * it; never stored. A contract-1 kernel has none.
+		 */
+		age?: (age: SiteAge) => void;
 		subjectId: (id: string | null) => void;
 		/** Detected user-agent privacy signals. */
 		privacySignals: (input: { gpc?: boolean }) => void;
