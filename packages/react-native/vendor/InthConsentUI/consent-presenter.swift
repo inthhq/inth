@@ -23,7 +23,7 @@ public final class ConsentPresenter: ObservableObject {
     public var snapshot: ConsentSnapshot { draft.snapshot }
     @Published public private(set) var presentationID: UUID?
     @Published public private(set) var preferences = false
-    public var pending: Bool { draft.isSaving }
+    public var pending: Bool { envelope?.busy ?? draft.isSaving }
     /// The action being committed while `pending`, so only its control shows progress.
     public var pendingAction: Action? { draft.savingAction.map(Action.init) }
     /// `true` once a commit has taken long enough to deserve a spinner.
@@ -47,6 +47,10 @@ public final class ConsentPresenter: ObservableObject {
     /// alert, such as App Tracking Transparency, over a presentation that is still leaving.
     public var onCoverDismissed: (() -> Void)?
     private var draftChanges: AnyCancellable?
+    /// A contract-2 screen another runtime's session drives (React Native). While set, the stock
+    /// screens render its envelope instead of the core's prompt, and record nothing themselves.
+    @Published public private(set) var envelope: ConsentEnvelopeSession?
+    private var envelopeChanges: AnyCancellable?
     private var fromFirstLayer = false
     /// The owed prompt the person saw and closed, by its key. The key carries the core's
     /// `promptOwedSince`, so a prompt owed again never matches it: nothing has to clear it.
@@ -121,7 +125,7 @@ public final class ConsentPresenter: ObservableObject {
     /// Open an owed prompt now if ``autoPresent`` says so. Idempotent. A host calls it before it
     /// reports an outcome, so the prompt that follows is on screen first.
     func presentIfOwed() {
-        guard autoPresent, snapshot.ready, !snapshot.policyPending, snapshot.promptRequirement.kind == .choice,
+        guard envelope == nil, autoPresent, snapshot.ready, !snapshot.policyPending, snapshot.promptRequirement.kind == .choice,
               presentationID == nil, !pending, suppressedPrompt != promptKey else { return }
         presentationID = UUID()
         // Skip writes that change nothing: each one republishes the whole presenter.
@@ -161,7 +165,8 @@ public final class ConsentPresenter: ObservableObject {
     }
 
     public var noticeVisible: Bool {
-        snapshot.ready && !snapshot.policyPending && snapshot.promptRequirement.kind == .notice && presentationID == nil
+        if let envelope { return envelope.shows == .notice || envelope.shows == .persistentLinks }
+        return snapshot.ready && !snapshot.policyPending && snapshot.promptRequirement.kind == .notice && presentationID == nil
             && (autoPresent || requestedNotice == promptKey)
     }
     public var isDirty: Bool { draft.isDirty }
@@ -193,7 +198,10 @@ public final class ConsentPresenter: ObservableObject {
         return preferences && !fromFirstLayer ? .sheet : .fullScreen
     }
     /// Only a clean standing preferences sheet may be swiped away. The first layer never can.
-    var allowsInteractiveDismiss: Bool { preferences && !isDirty && !pending }
+    var allowsInteractiveDismiss: Bool {
+        if let envelope { return envelope.settings && !envelope.busy && envelope.screen.staged.isEmpty }
+        return preferences && !isDirty && !pending
+    }
     /// The IAB first layer's required sentences. `nil` outside IAB mode or before a list loads.
     var iabFirstLayer: IABFirstLayerContent? { iabRows?.firstLayer }
     /// The IAB preferences content. `nil` outside IAB mode or before a list loads.
@@ -224,6 +232,7 @@ public final class ConsentPresenter: ObservableObject {
 
     /// Open standing privacy settings. A pending action keeps its original presentation.
     public func presentPreferences() {
+        if let envelope { envelope.openSettings(); return }
         guard !pending, presentationID == nil else { return }
         presentationID = UUID()
         preferences = true
@@ -233,7 +242,7 @@ public final class ConsentPresenter: ObservableObject {
     /// Open an owed prompt. An owed notice shows as the notice card. Existing sessions keep
     /// their identity and draft.
     public func presentPrompt() {
-        guard presentationID == nil, !pending else { return }
+        guard envelope == nil, presentationID == nil, !pending else { return }
         draft.sync()
         guard !snapshot.policyPending else { return }
         if snapshot.promptRequirement.kind == .notice { requestedNotice = promptKey; return }
@@ -249,6 +258,7 @@ public final class ConsentPresenter: ObservableObject {
         requestClose()
     }
     public func customize() {
+        if let envelope { envelope.openSettings(); return }
         guard !pending else { return }
         preferences = true
         fromFirstLayer = true
@@ -270,6 +280,7 @@ public final class ConsentPresenter: ObservableObject {
     }
     public func editProvider(id: Int, enabled: Bool) { draft.selectProvider(id: id, enabled: enabled) }
     public func requestClose() {
+        if let envelope { envelope.closeSettings(); return }
         guard !pending else { return }
         if isDirty { confirmDiscard = true } else { discard() }
     }
@@ -284,6 +295,55 @@ public final class ConsentPresenter: ObservableObject {
             closeSession()
         }
     }
+    /// Show the screens for a contract-2 session in place of the core's prompt.
+    public func show(_ envelope: ConsentEnvelopeSession) {
+        guard !draft.isSaving else { return }
+        self.envelope = envelope
+        envelopeChanges = envelope.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        envelope.onChange = { [weak self, weak envelope] in
+            guard let self, let envelope, self.envelope === envelope else { return }
+            self.followEnvelope()
+        }
+        confirmDiscard = false
+        followEnvelope()
+    }
+
+    /// Take the contract-2 screens down. The core's prompt shows again when it is owed.
+    public func endEnvelope() {
+        guard envelope != nil else { return }
+        envelope?.onChange = nil
+        envelope = nil
+        envelopeChanges = nil
+        presentationID = nil
+        if preferences { preferences = false }
+        if fromFirstLayer { fromFirstLayer = false }
+        presentIfOwed()
+    }
+
+    /// The first layer and settings opened from it cover the screen; settings the host asked
+    /// for on their own are a sheet, as standing preferences are.
+    private func followEnvelope() {
+        guard let envelope else { return }
+        switch envelope.shows {
+        case .choice:
+            if presentationID == nil { presentationID = UUID() }
+            if preferences { preferences = false }
+            if fromFirstLayer { fromFirstLayer = false }
+        case .settings:
+            if presentationID == nil {
+                presentationID = UUID()
+                fromFirstLayer = false
+            } else if !preferences {
+                fromFirstLayer = true
+            }
+            if !preferences { preferences = true }
+        case .notice, .persistentLinks, .nothing:
+            if presentationID != nil { presentationID = nil }
+            if preferences { preferences = false }
+            if fromFirstLayer { fromFirstLayer = false }
+        }
+    }
+
     func coverAppeared() { covering = true }
     func coverDismissed() {
         covering = false

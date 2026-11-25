@@ -1,0 +1,406 @@
+import Combine
+import Foundation
+
+// The contract-2 screen the stock views render. Foundation and Combine only, so `swift test` on
+// macOS checks it.
+
+/// What a host running a policy-packs v2 session in another runtime (React Native) hands the
+/// stock screens: the envelope, its words and the view revision, as `NativeSessionScreen` in
+/// `packages/react-native/src/protocol/snapshot.ts`. The session in that runtime records every
+/// act; the screens only render the envelope's controls by kind and send back what the person
+/// did as a ``ConsentEnvelopeIntent``.
+public struct ConsentEnvelopeScreen: Decodable, Equatable, Sendable {
+    public enum Show: String, Decodable, Sendable { case firstLayer = "first-layer", settings }
+
+    /// An envelope switch's initial value: `unanswered` renders unchecked.
+    public enum Value: Decodable, Equatable, Sendable {
+        case on, off, unanswered
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if let flag = try? container.decode(Bool.self) { self = flag ? .on : .off; return }
+            let text = try container.decode(String.self)
+            guard text == "unanswered" else {
+                throw DecodingError.dataCorruptedError(in: container, debugDescription: "unknown switch value \(text)")
+            }
+            self = .unanswered
+        }
+    }
+
+    public struct Notice: Decodable, Equatable, Sendable {
+        public let id: String
+        public let version: String
+    }
+
+    /// One envelope control. Kinds are the envelope's strings, such as `purpose-switch`.
+    public struct Control: Decodable, Equatable, Sendable, Identifiable {
+        public let id: String
+        public let kind: String
+        public let layer: String
+        public let group: String
+        public let required: Bool
+        public let locked: Bool
+        public let viewRevision: String
+        public let value: Value?
+        public let disabled: Bool?
+        public let lockReason: String?
+        public let parent: String?
+        public let purposes: [String]?
+        public let operation: String?
+        public let vendor: String?
+        public let activity: String?
+        public let actor: String?
+        public let rights: [String]?
+        public let exercised: [String]?
+        public let icon: String?
+        public let alternativeGroup: String?
+        public let notice: Notice?
+    }
+
+    public struct Envelope: Decodable, Equatable, Sendable {
+        public let firstLayer: String
+        public let controls: [Control]
+        public let notices: [String]
+        public let hash: String
+    }
+
+    public struct Text: Decodable, Equatable, Sendable {
+        public let label: String
+        public let description: String
+        /// A locked control without the pack's wording. Its surface takes no delivery credit.
+        public let missing: Bool
+    }
+
+    public struct Wording: Decodable, Equatable, Sendable {
+        public let language: String
+        public let controls: [String: Text]
+        public let strings: [String: String]
+    }
+
+    public struct Right: Decodable, Equatable, Sendable {
+        public let title: String
+        public let icon: String?
+        public let persistent: Bool
+        /// A signal exercises it, so no stock screen lifts it.
+        public let held: Bool
+    }
+
+    /// A two-step lift waiting for its confirmation until `until`, epoch milliseconds.
+    public struct Lift: Decodable, Equatable, Sendable {
+        public let control: String
+        public let right: String
+        public let until: Double
+    }
+
+    public let v: Int
+    public let show: Show
+    public let viewRevision: String
+    public let envelope: Envelope
+    public let wording: Wording
+    public let rights: [String: Right]
+    public let staged: [String: Bool]
+    public let lifts: [Lift]
+    public let firstLayerClosed: Bool
+    public let privacyPolicyUrl: String?
+
+    /// The screen `data` encodes, or `nil` when it is not one this build reads.
+    public static func parse(_ data: Data) -> ConsentEnvelopeScreen? {
+        guard let screen = try? JSONDecoder().decode(ConsentEnvelopeScreen.self, from: data), screen.v == 1 else { return nil }
+        return screen
+    }
+}
+
+/// The surfaces a screen counts as delivered.
+public enum ConsentEnvelopeSurface: String, Sendable { case firstLayer = "first-layer", settings, persistentLinks = "persistent-links" }
+
+/// Where a press came from, as the session records it.
+public enum ConsentEnvelopeSource: String, Sendable { case banner, dialog, widget }
+
+/// What the person did on a contract-2 screen, for the session to record.
+public enum ConsentEnvelopeIntent: Equatable, Sendable {
+    case press(control: String, source: ConsentEnvelopeSource, value: Bool? = nil, right: String? = nil, lift: Bool? = nil)
+    case set(control: String, value: Bool)
+    case save
+    case dismiss
+    case cancelLift(control: String, right: String)
+    case delivered(ConsentEnvelopeSurface)
+    case closed
+
+    /// Whether the session answers it.
+    public var answered: Bool {
+        switch self {
+        case .press, .save, .dismiss: true
+        default: false
+        }
+    }
+
+    /// The `NativeSessionIntent` JSON for this intent on `screen`.
+    public func json(id: String, screen: ConsentEnvelopeScreen) -> String {
+        var body: [String: Any] = ["id": id, "viewRevision": screen.viewRevision, "view": screen.envelope.hash]
+        switch self {
+        case let .press(control, source, value, right, lift):
+            body["type"] = "press"
+            body["control"] = control
+            body["source"] = source.rawValue
+            if let value { body["value"] = value }
+            if let right { body["right"] = right }
+            if let lift { body["lift"] = lift }
+        case let .set(control, value):
+            body["type"] = "set"
+            body["control"] = control
+            body["value"] = value
+        case .save: body["type"] = "save"
+        case .dismiss: body["type"] = "dismiss"
+        case let .cancelLift(control, right):
+            body["type"] = "cancel-lift"
+            body["control"] = control
+            body["right"] = right
+        case let .delivered(surface):
+            body["type"] = "delivered"
+            body["surface"] = surface.rawValue
+        case .closed: body["type"] = "closed"
+        }
+        let data = (try? JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])) ?? Data()
+        return String(decoding: data, as: UTF8.self)
+    }
+}
+
+/// How the stock screens lay out an envelope: the same rows, actions and links the React Native
+/// JavaScript components draw for it.
+public extension ConsentEnvelopeScreen {
+    /// One switch row, with the rows nested under it.
+    struct Row: Equatable, Identifiable, Sendable {
+        public let control: Control
+        public let label: String
+        public let description: String
+        public let value: Bool
+        /// The stock screens cannot act on it: disabled, or a guardian's step.
+        public let disabled: Bool
+        public let children: [Row]
+        public var id: String { control.id }
+    }
+
+    struct FirstLayer: Equatable, Sendable {
+        public let objections: [Row]
+        /// In row order: acknowledge, or reject beside accept; then the settings link.
+        public let actions: [Control]
+        public let close: Control?
+        /// First-layer links: the links group and right links, with the signal status line.
+        public let links: [Control]
+    }
+
+    /// What is on screen when settings are closed.
+    enum Surface: Equatable, Sendable { case notice, choice, persistentLinks, nothing }
+
+    var surface: Surface {
+        if firstLayer != nil { return envelope.firstLayer == "notice" ? .notice : .choice }
+        return persistentLinks.isEmpty ? .nothing : .persistentLinks
+    }
+
+    /// The first layer, or `nil` when the envelope owes none or Close put it away.
+    var firstLayer: FirstLayer? {
+        guard envelope.firstLayer != "none", !firstLayerClosed else { return nil }
+        let first = envelope.controls.filter { $0.layer == "first" }
+        func primary(_ kind: String) -> Control? { first.first { $0.kind == kind && $0.group == "primary" } }
+        let order = envelope.firstLayer == "notice" ? ["acknowledge", "settings-link"] : ["reject-all", "accept-all", "settings-link"]
+        return FirstLayer(
+            objections: first.filter { $0.kind == "objection-switch" }.map { row($0) },
+            actions: order.compactMap(primary),
+            close: primary("close"),
+            links: first.filter { $0.group == "links" || $0.kind == "right-link" })
+    }
+
+    /// Purpose switches with their nested rows, then objection switches.
+    var settingsRows: [Row] {
+        envelope.controls.filter { $0.kind == "purpose-switch" }.map { row($0) }
+            + envelope.controls.filter { $0.kind == "objection-switch" }.map { row($0) }
+    }
+
+    /// Right links, the notice-at-collection link and the signal status line, under the rows.
+    var settingsLinks: [Control] {
+        envelope.controls.filter { ["right-link", "notice-at-collection-link", "signal-status"].contains($0.kind) }
+    }
+
+    /// Reject all, then accept all, in the settings footer.
+    var decisions: [Control] {
+        ["reject-all", "accept-all"].flatMap { kind in envelope.controls.filter { $0.kind == kind } }
+    }
+
+    /// The links that stay once the first layer is gone: the settings link carrying a notice,
+    /// the notice at collection and the rights placed as persistent links.
+    var persistentLinks: [Control] {
+        envelope.controls.filter { control in
+            (control.kind == "settings-link" && control.id == "links:settings") || control.kind == "notice-at-collection-link"
+                || (control.kind == "right-link" && (control.rights ?? []).contains { rights[$0]?.persistent == true })
+        }
+    }
+
+    /// A control's label as the session words it.
+    func label(_ control: Control) -> String { wording.controls[control.id]?.label ?? control.id }
+
+    /// A package string, such as `saveError`.
+    func string(_ key: String) -> String { wording.strings[key] ?? key }
+
+    /// Whether a switch shows on: the staged edit, else its envelope value.
+    func shownValue(_ control: Control) -> Bool { staged[control.id] ?? (control.value == .on) }
+
+    /// Whether the lift of `right` on `control` waits for its confirmation at `now`, epoch milliseconds.
+    func confirming(_ control: Control, right: String, now: Double) -> Bool {
+        lifts.contains { $0.control == control.id && $0.right == right && now < $0.until }
+    }
+
+    /// A right link's entries: one per right, or one for an alternative group of several.
+    func groups(_ control: Control) -> Bool { control.alternativeGroup != nil && (control.rights?.count ?? 0) > 1 }
+
+    private static let draftKinds: Set<String> = ["purpose-switch", "operation-switch", "separate-switch"]
+
+    /// Whether a switch stages until Save, rather than recording when pressed.
+    static func stages(_ control: Control) -> Bool { draftKinds.contains(control.kind) }
+
+    private func row(_ control: Control) -> Row {
+        let actionable = control.disabled != true && !(control.kind == "consent-step" && control.actor == "guardian")
+        return Row(
+            control: control, label: label(control), description: wording.controls[control.id]?.description ?? "",
+            value: Self.stages(control) ? shownValue(control) : control.value == .on,
+            disabled: !actionable,
+            children: envelope.controls.filter { $0.parent == control.id }.map { row($0) })
+    }
+}
+
+/// One contract-2 presentation: the screen the host's session last handed over, what this side
+/// shows of it, and the intents it sent and is waiting on. The stock views observe it.
+@MainActor
+public final class ConsentEnvelopeSession: ObservableObject {
+    @Published public private(set) var screen: ConsentEnvelopeScreen { didSet { onChange?() } }
+    /// Settings are open, because the host asked or the person opened them.
+    @Published public private(set) var settings: Bool { didSet { onChange?() } }
+    /// Called after ``screen`` or ``settings`` changed, so a presenter can follow ``shows``.
+    var onChange: (() -> Void)?
+    /// An answered intent is in flight; every control waits for it.
+    @Published public private(set) var busy = false
+    /// The last answered intent was refused or failed.
+    @Published public private(set) var failed = false
+    /// The alternative group whose rights are shown.
+    @Published public var openGroup: String?
+    private let send: (String) -> Void
+    private let clock: () -> Double
+    private var count = 0
+    private var waiting: [String: (_ ok: Bool) -> Void] = [:]
+    private var delivered: Set<String> = []
+
+    /// - Parameters:
+    ///   - screen: The first screen.
+    ///   - clock: Epoch milliseconds, for the lift confirmation's window.
+    ///   - send: Hands the host one `NativeSessionIntent` JSON.
+    public init(screen: ConsentEnvelopeScreen, clock: @escaping () -> Double = { Date().timeIntervalSince1970 * 1000 },
+        send: @escaping (String) -> Void) {
+        self.screen = screen
+        self.settings = screen.show == .settings
+        self.clock = clock
+        self.send = send
+    }
+
+    /// Take the host's next screen.
+    public func update(_ next: ConsentEnvelopeScreen) {
+        if next.show == .settings, screen.show != .settings { settings = true }
+        if next != screen { screen = next }
+    }
+
+    /// The host's answer to an intent, a `NativeSessionIntentResult` JSON.
+    public func answer(id: String, result: Data) {
+        guard let done = waiting.removeValue(forKey: id) else { return }
+        let ok = ((try? JSONSerialization.jsonObject(with: result)) as? [String: Any])?["ok"] as? Bool ?? false
+        busy = !waiting.isEmpty
+        failed = !ok
+        done(ok)
+    }
+
+    private func intent(_ intent: ConsentEnvelopeIntent, then: ((Bool) -> Void)? = nil) {
+        count += 1
+        let id = "native-\(count)"
+        if intent.answered {
+            guard !busy else { return }
+            busy = true
+            failed = false
+            waiting[id] = then ?? { _ in }
+        }
+        send(intent.json(id: id, screen: screen))
+    }
+
+    /// Press a control that records at once: a decision, acknowledge, an objection or consent
+    /// step, the notice-at-collection link, or a right. A decision taken in settings closes them.
+    public func press(_ control: ConsentEnvelopeScreen.Control, source: ConsentEnvelopeSource, value: Bool? = nil,
+        right: String? = nil, lift: Bool? = nil) {
+        let closes = source == .dialog && (control.kind == "accept-all" || control.kind == "reject-all")
+        intent(.press(control: control.id, source: source, value: value, right: right, lift: lift)) { [weak self] ok in
+            if ok, closes { self?.settings = false }
+        }
+    }
+
+    /// Turn a switch: staged until Save for purpose, operation and separate switches, recorded
+    /// at once for the others.
+    public func toggle(_ row: ConsentEnvelopeScreen.Row, _ value: Bool) {
+        guard !row.disabled else { return }
+        if ConsentEnvelopeScreen.stages(row.control) {
+            intent(.set(control: row.control.id, value: value))
+        } else {
+            press(row.control, source: settings ? .dialog : .banner, value: value)
+        }
+    }
+
+    /// Save the staged switches. Settings close once the session recorded them.
+    public func save() {
+        intent(.save) { [weak self] ok in if ok { self?.settings = false } }
+    }
+
+    /// Close the first layer, recorded by the session.
+    public func dismiss() { intent(.dismiss) }
+
+    /// Exercise a right from its title. Inert once exercised.
+    public func exercise(_ control: ConsentEnvelopeScreen.Control, right: String, source: ConsentEnvelopeSource) {
+        guard control.exercised?.contains(right) != true, control.disabled != true else { return }
+        press(control, source: source, right: right)
+    }
+
+    /// Lift an exercised right: its first step, or the confirming second.
+    public func lift(_ control: ConsentEnvelopeScreen.Control, right: String) {
+        press(control, source: .dialog, right: right, lift: true)
+    }
+
+    /// Put a lift's confirmation away without lifting.
+    public func cancelLift(_ control: ConsentEnvelopeScreen.Control, right: String) {
+        intent(.cancelLift(control: control.id, right: right))
+    }
+
+    /// Whether the lift of `right` on `control` waits for its confirmation now.
+    public func confirming(_ control: ConsentEnvelopeScreen.Control, right: String) -> Bool {
+        screen.confirming(control, right: right, now: clock())
+    }
+
+    public func openSettings() { settings = true }
+
+    /// Close settings without saving. Records nothing; the staged switches are dropped.
+    public func closeSettings() {
+        guard settings, !busy else { return }
+        settings = false
+        intent(.closed)
+    }
+
+    /// A surface was at least half on screen for a frame. Sent once per surface and envelope.
+    public func visible(_ surface: ConsentEnvelopeSurface) {
+        guard delivered.insert("\(surface.rawValue)|\(screen.envelope.hash)").inserted else { return }
+        intent(.delivered(surface))
+    }
+
+    /// What is on screen now.
+    public var shows: Shows {
+        if settings { return .settings }
+        switch screen.surface {
+        case .notice: return .notice
+        case .choice: return .choice
+        case .persistentLinks: return .persistentLinks
+        case .nothing: return .nothing
+        }
+    }
+
+    public enum Shows: Equatable, Sendable { case notice, choice, settings, persistentLinks, nothing }
+}

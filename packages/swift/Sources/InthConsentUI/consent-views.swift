@@ -287,7 +287,54 @@ private struct NoticeCard: View {
     let privacyPolicyURL: URL
     @Environment(\.consentTheme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.openURL) private var openURL
     var body: some View {
+        if let envelope = presenter.envelope { envelopeCard(EnvelopeParts(session: envelope, theme: theme, privacyPolicyURL: privacyPolicyURL, openURL: openURL)) }
+        else { standardCard }
+    }
+
+    /// A contract-2 notice, or the persistent links once the first layer is gone: the same card,
+    /// title and text over acknowledge and the settings link, then the first layer's switches and
+    /// links. Without a first layer the card holds only the links.
+    @ViewBuilder private func envelopeCard(_ parts: EnvelopeParts) -> some View {
+        let session = parts.session
+        let screen = session.screen
+        let shape = RoundedRectangle(cornerRadius: theme.radius.resolvedLg, style: .continuous)
+        VStack(alignment: .leading, spacing: theme.spacing.sm + theme.spacing.xs) {
+            if let layer = screen.firstLayer {
+                Text(screen.string("title")).font(theme.font(.headline)).foregroundStyle(theme.colors.text.color)
+                    .accessibilityAddTraits(.isHeader).accessibilityIdentifier("inth.notice.title")
+                Text(screen.string("body")).font(theme.font(.subheadline)).foregroundStyle(theme.colors.textMuted.color)
+                ForEach(layer.objections) { parts.row($0) }
+                EqualDecisionLayout { ForEach(layer.actions) { parts.action($0, settings: true) } }
+                if let close = layer.close {
+                    Button(screen.label(close)) { session.dismiss() }.buttonStyle(TextLinkStyle(style: .footnote))
+                        .accessibilityIdentifier("inth.first-layer.close")
+                }
+                VStack(alignment: .leading, spacing: 0) { ForEach(layer.links) { parts.link($0, source: .banner, showsStatus: true) } }
+                    .modifier(EnvelopeVisibility(session: session, surface: .firstLayer))
+                    .accessibilityIdentifier("inth.first-layer.links")
+                let stacked = typeSize.isAccessibilitySize
+                let last = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: theme.spacing.sm))
+                last {
+                    PrivacyLink(url: parts.policyURL, style: .footnote)
+                    if theme.showsBranding { Branding(id: "inth.notice.branding", alignment: stacked ? .leading : .trailing) }
+                }.padding(.vertical, -6)
+            } else {
+                VStack(alignment: .leading, spacing: 0) { ForEach(screen.persistentLinks) { parts.link($0, source: .widget, showsStatus: false) } }
+                    .modifier(EnvelopeVisibility(session: session, surface: .persistentLinks))
+                    .accessibilityIdentifier("inth.persistent-links")
+            }
+            parts.failure
+        }
+        .padding(theme.spacing.md + theme.spacing.xs).frame(maxWidth: contentWidth)
+        .background(theme.colors.surface.color, in: shape)
+        .overlay(shape.strokeBorder(theme.colors.text.color.opacity(0.1)))
+        .shadow(color: .black.opacity(0.1), radius: 18, y: 8)
+        .disabled(session.busy).accessibilityElement(children: .contain).accessibilityIdentifier("inth.notice")
+    }
+
+    @ViewBuilder private var standardCard: some View {
         let shape = RoundedRectangle(cornerRadius: theme.radius.resolvedLg, style: .continuous)
         VStack(alignment: .leading, spacing: theme.spacing.sm + theme.spacing.xs) {
             Text(presenter.copy.noticeTitle).font(theme.font(.headline)).foregroundStyle(theme.colors.text.color)
@@ -325,6 +372,202 @@ private struct PrivacyLink: View {
     @Environment(\.iabCopy) private var copy
     var body: some View {
         Link(copy.preferenceCenterVendorListPrivacyPolicy, destination: url).buttonStyle(TextLinkStyle(style: style)).accessibilityIdentifier("inth.privacy-policy")
+    }
+}
+
+/// The official California opt-out icon (privacyoptions.svg) at 3x, the raster the React Native
+/// components draw for a right link whose control sets `icon: ca-privacy-options`.
+private enum OptOutIcon {
+    static let size = CGSize(width: 30, height: 14)
+    static let image: UIImage? = Data(base64Encoded: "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").flatMap { UIImage(data: $0, scale: 3) }
+}
+
+/// Reports a contract-2 surface once at least half of it is inside its window for a frame,
+/// which is when it counts as delivered (impl/sdk.md §4.6). The session sends it once per
+/// surface and envelope.
+private struct EnvelopeVisibility: ViewModifier {
+    let session: ConsentEnvelopeSession
+    let surface: ConsentEnvelopeSurface
+    func body(content: Content) -> some View {
+        content.background(VisibilityReporter { [session, surface] in session.visible(surface) })
+    }
+}
+
+private struct VisibilityReporter: UIViewRepresentable {
+    let onVisible: @MainActor () -> Void
+    func makeUIView(context: Context) -> VisibilityView {
+        let view = VisibilityView()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+    func updateUIView(_ view: VisibilityView, context: Context) {
+        view.onVisible = onVisible
+        view.check()
+    }
+}
+
+private final class VisibilityView: UIView {
+    var onVisible: (@MainActor () -> Void)?
+    override func layoutSubviews() { super.layoutSubviews(); check() }
+    override func didMoveToWindow() { super.didMoveToWindow(); check() }
+    /// Measured a frame after layout, as the JavaScript surfaces measure theirs.
+    func check() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let window = self.window, !self.bounds.isEmpty else { return }
+            let inside = self.convert(self.bounds, to: window).intersection(window.bounds)
+            guard !inside.isNull, inside.width * inside.height / (self.bounds.width * self.bounds.height) >= 0.5 else { return }
+            self.onVisible?()
+        }
+    }
+}
+
+/// The contract-2 envelope's controls drawn with the stock rows, buttons and links, by kind, as
+/// the React Native JavaScript components draw them. Every press goes to the session.
+@MainActor
+private struct EnvelopeParts {
+    let session: ConsentEnvelopeSession
+    let theme: ConsentTheme
+    let privacyPolicyURL: URL
+    let openURL: OpenURLAction
+    private var screen: ConsentEnvelopeScreen { session.screen }
+
+    /// The privacy policy `/init` names, else the host's.
+    var policyURL: URL { screen.privacyPolicyUrl.flatMap(URL.init(string:)) ?? privacyPolicyURL }
+
+    /// A switch row with its nested rows: a purpose switch with its operation, separate and
+    /// joint-consent rows, or an objection switch. A guardian's step shows locked with its note.
+    func row(_ row: ConsentEnvelopeScreen.Row, depth: Int = 0) -> AnyView {
+        AnyView(VStack(alignment: .leading, spacing: 0) {
+            ConsentToggle(isOn: Binding(get: { row.value }, set: { session.toggle(row, $0) })) {
+                RowLabel(title: row.label, description: row.description)
+            }
+            .disabled(row.disabled || session.busy)
+            .accessibilityIdentifier("inth.prefs.control.\(row.control.id).switch")
+            ForEach(row.children) { child in self.row(child, depth: depth + 1) }
+        }.padding(.leading, depth == 0 ? 0 : 16))
+    }
+
+    /// A label with the CPPA icon after it when the right asks for it.
+    @ViewBuilder func linkLabel(_ text: String, icon: String?) -> some View {
+        HStack(spacing: 6) {
+            Text(text)
+            if icon == "ca-privacy-options", let image = OptOutIcon.image {
+                Image(uiImage: image).resizable().frame(width: OptOutIcon.size.width, height: OptOutIcon.size.height)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private func icon(_ control: ConsentEnvelopeScreen.Control) -> String? {
+        control.rights?.first.flatMap { screen.rights[$0]?.icon } ?? control.icon
+    }
+
+    private func status(_ text: String) -> some View {
+        Text(text).font(theme.font(.footnote)).foregroundStyle(theme.colors.textMuted.color)
+    }
+
+    /// A first-layer or persistent link: the settings link opens settings, the notice at
+    /// collection records its press and opens the privacy policy, a single right not yet
+    /// exercised is exercised, and any other right opens settings, where its status and lift are.
+    @ViewBuilder func link(_ control: ConsentEnvelopeScreen.Control, source: ConsentEnvelopeSource, showsStatus: Bool) -> some View {
+        if control.kind == "signal-status" {
+            status(screen.label(control))
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                Button { press(control, source: source) } label: { linkLabel(screen.label(control), icon: icon(control)) }
+                    .buttonStyle(TextLinkStyle(style: .footnote)).accessibilityIdentifier("inth.link.\(control.id)")
+                if showsStatus, !(control.exercised ?? []).isEmpty { status(screen.string("rightExercised")) }
+            }
+        }
+    }
+
+    private func press(_ control: ConsentEnvelopeScreen.Control, source: ConsentEnvelopeSource) {
+        switch control.kind {
+        case "settings-link": session.openSettings()
+        case "notice-at-collection-link":
+            session.press(control, source: source)
+            openURL(policyURL)
+        default:
+            let rights = control.rights ?? []
+            if rights.count == 1, let right = rights.first, control.exercised?.contains(right) != true {
+                session.exercise(control, right: right, source: source)
+            } else {
+                session.openSettings()
+            }
+        }
+    }
+
+    /// A settings link: the signal status line, the notice at collection, or a right link. An
+    /// alternative group is one entry opening the choice of its rights.
+    @ViewBuilder func settingsLink(_ control: ConsentEnvelopeScreen.Control) -> some View {
+        switch control.kind {
+        case "signal-status": status(screen.label(control))
+        case "notice-at-collection-link":
+            Button(screen.label(control)) {
+                session.press(control, source: .dialog)
+                openURL(policyURL)
+            }.buttonStyle(TextLinkStyle()).accessibilityIdentifier("inth.prefs.link.\(control.id)")
+        default:
+            if screen.groups(control) {
+                let expanded = session.openGroup == control.id
+                Button { session.openGroup = expanded ? nil : control.id } label: { linkLabel(screen.label(control), icon: control.icon) }
+                    .buttonStyle(TextLinkStyle()).accessibilityIdentifier("inth.prefs.group.\(control.id)")
+                if expanded { ForEach(control.rights ?? [], id: \.self) { right(control, $0) } }
+            } else {
+                ForEach(control.rights ?? [], id: \.self) { right(control, $0) }
+            }
+        }
+    }
+
+    /// One right: its locked title exercises it; once exercised the title shows the status, and a
+    /// separate action lifts it unless a signal holds it. A two-step lift shows its confirmation,
+    /// the description over Dismiss and Confirm, under the right.
+    @ViewBuilder func right(_ control: ConsentEnvelopeScreen.Control, _ right: String) -> some View {
+        let exercised = control.exercised?.contains(right) ?? false
+        let held = control.disabled == true || screen.rights[right]?.held == true
+        let confirming = session.confirming(control, right: right)
+        VStack(alignment: .leading, spacing: 4) {
+            Button { session.exercise(control, right: right, source: .dialog) } label: {
+                linkLabel(screen.rights[right]?.title ?? right, icon: screen.rights[right]?.icon ?? control.icon)
+            }
+            .buttonStyle(TextLinkStyle()).disabled(session.busy || exercised || control.disabled == true)
+            .accessibilityIdentifier("inth.prefs.right.\(right)")
+            if exercised { status(screen.string("rightExercised")) }
+            if exercised, !held, !confirming {
+                Button(screen.string("liftRight")) { session.lift(control, right: right) }
+                    .buttonStyle(TextLinkStyle()).disabled(session.busy).accessibilityIdentifier("inth.prefs.right.\(right).lift")
+            }
+            if exercised, !held, confirming {
+                status(screen.string("confirmRightLiftDescription"))
+                EqualDecisionLayout {
+                    Button(screen.string("dismiss")) { session.cancelLift(control, right: right) }
+                        .buttonStyle(ConsentButtonStyle(variant: .quiet, settings: true))
+                        .accessibilityIdentifier("inth.prefs.right.\(right).lift.dismiss")
+                    Button(screen.string("confirmRightLift")) { session.lift(control, right: right) }
+                        .buttonStyle(ConsentButtonStyle(variant: .accent, settings: true))
+                        .accessibilityIdentifier("inth.prefs.right.\(right).lift.confirm")
+                }.disabled(session.busy)
+            }
+        }
+    }
+
+    /// A first-layer action: acknowledge, reject or accept all, or the settings link.
+    @ViewBuilder func action(_ control: ConsentEnvelopeScreen.Control, settings: Bool, link: DecisionStyle = .quiet) -> some View {
+        if control.kind == "settings-link" {
+            Button(screen.label(control)) { session.openSettings() }
+                .buttonStyle(ConsentButtonStyle(variant: link, settings: settings)).accessibilityIdentifier("inth.first-layer.customize")
+        } else {
+            Button(screen.label(control)) { session.press(control, source: .banner) }
+                .buttonStyle(ConsentButtonStyle(variant: .decision, settings: settings)).accessibilityIdentifier("inth.first-layer.\(control.kind)")
+        }
+    }
+
+    /// The session refused or failed the last press.
+    @ViewBuilder var failure: some View {
+        if session.failed {
+            Text(screen.string("saveError")).font(theme.font(.subheadline)).foregroundStyle(StatusColors.error)
+                .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("inth.envelope.error")
+        }
     }
 }
 
@@ -743,8 +986,94 @@ private struct FirstLayer: View {
     @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(\.verticalSizeClass) private var heightClass
     @AccessibilityFocusState private var titleFocused: Bool
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
+        if let envelope = presenter.envelope { envelopeLayer(EnvelopeParts(session: envelope, theme: theme, privacyPolicyURL: privacyPolicyURL, openURL: openURL)) }
+        else { standardLayer }
+    }
+
+    private func headlineFont(_ chrome: FirstLayerChrome) -> Font {
+        chrome == .sheet ? theme.font(.title2, weight: .bold) : chrome == .prompt ? theme.font(.title3, weight: .semibold)
+            : chrome == .system ? theme.typography.headlineFont.font(.largeTitle, weight: .bold, size: theme.slot(.consentBannerTitle).fontSize ?? theme.typography.fontSize.lg)
+            : theme.firstLayerHeadlineFont
+    }
+
+    /// A contract-2 choice: the same page or card, its title and text from the session's
+    /// wording, the first layer's switches and links under them, and reject beside accept over
+    /// the settings link in the pinned footer, with Close under them when the envelope offers it.
+    @ViewBuilder private func envelopeLayer(_ parts: EnvelopeParts) -> some View {
+        let session = parts.session
+        let screen = session.screen
+        let chrome = theme.firstLayerChrome(accessibilitySize: typeSize.isAccessibilitySize)
+        let centered = chrome == .system
+        ScrollView {
+            VStack(alignment: centered ? .center : .leading, spacing: chrome.card ? theme.spacing.md - 2 : theme.spacing.md + theme.spacing.xs) {
+                if !theme.brand.isHidden, chrome != .prompt {
+                    IdentityHeader(identity: ResolvedIdentity.resolve(theme.brand, provider: theme.branding, placeholder: presenter.copy.brandPlaceholder,
+                        appIdentity: chrome != .standard), centered: centered, compact: chrome == .sheet)
+                }
+                let headline = Text(screen.string("title")).font(headlineFont(chrome))
+                    .foregroundStyle((theme.slot(.consentBannerTitle).color ?? theme.colors.text).color).multilineTextAlignment(centered ? .center : .leading)
+                    .accessibilityAddTraits(.isHeader).accessibilityIdentifier("inth.first-layer.title").accessibilityFocused($titleFocused)
+                if centered { headline } else { BalancedTextLayout { headline } }
+                Text(screen.string("body")).font(theme.font(chrome.card ? .subheadline : .body, slot: .consentBannerDescription))
+                    .foregroundStyle((theme.slot(.consentBannerDescription).color ?? (centered ? theme.colors.textMuted : theme.colors.text)).color)
+                    .multilineTextAlignment(centered ? .center : .leading)
+                    .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
+                    .accessibilityIdentifier("inth.first-layer.body")
+                if let layer = screen.firstLayer {
+                    ForEach(layer.objections) { parts.row($0) }
+                    VStack(alignment: .leading, spacing: 0) { ForEach(layer.links) { parts.link($0, source: .banner, showsStatus: true) } }
+                        .modifier(EnvelopeVisibility(session: session, surface: .firstLayer))
+                        .accessibilityIdentifier("inth.first-layer.links")
+                }
+                PrivacyLink(url: parts.policyURL, style: chrome == .standard ? .subheadline : .footnote)
+            }
+            .padding(.horizontal, chrome.card ? theme.spacing.lg - 2 : theme.spacing.lg)
+            .padding(.top, chrome.card ? theme.spacing.lg - 2 : centered ? theme.spacing.xl * 3 + theme.spacing.lg : theme.spacing.xl + theme.spacing.sm)
+            .padding(.bottom, chrome.card ? theme.spacing.xs : theme.spacing.md)
+            .frame(maxWidth: contentWidth, alignment: .leading).frame(maxWidth: .infinity)
+            .countsTowardFirstLayerHeight()
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .toolbar(.hidden, for: .navigationBar)
+        .accessibilityIdentifier("inth.first-layer")
+        .modifier(PinnedFooter(below: chrome.card) { envelopeFooter(parts, chrome: chrome).countsTowardFirstLayerHeight() })
+        .environment(\.firstLayerChrome, chrome)
+        .onAppear { titleFocused = true }
+    }
+
+    @ViewBuilder private func envelopeFooter(_ parts: EnvelopeParts, chrome: FirstLayerChrome) -> some View {
+        let session = parts.session
+        let layer = session.screen.firstLayer
+        let actions = layer?.actions ?? []
+        VStack(spacing: theme.spacing.sm + theme.spacing.xs) {
+            parts.failure
+            EqualDecisionLayout { ForEach(actions.filter { $0.kind != "settings-link" }) { parts.action($0, settings: false) } }
+            ForEach(actions.filter { $0.kind == "settings-link" }) { parts.action($0, settings: false, link: .accent) }
+            if let close = layer?.close {
+                Button(session.screen.label(close)) { session.dismiss() }.buttonStyle(TextLinkStyle())
+                    .accessibilityIdentifier("inth.first-layer.close")
+            }
+            if theme.showsBranding { Branding() }
+        }
+        .padding(.horizontal, chrome.card ? theme.spacing.md : theme.spacing.lg)
+        .padding(.top, theme.spacing.sm + theme.spacing.xs).padding(.bottom, theme.spacing.sm)
+        .frame(maxWidth: contentWidth).frame(maxWidth: .infinity)
+        .background {
+            switch chrome {
+            case .prompt: Color.clear
+            case .sheet: theme.colors.surface.color
+            case .system: Rectangle().fill(.bar).ignoresSafeArea()
+            case .standard: theme.colors.canvas.color.ignoresSafeArea()
+            }
+        }
+        .disabled(session.busy)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("inth.footer")
+    }
+
+    @ViewBuilder private var standardLayer: some View {
         let page = typeSize.actionsInPage
         let chrome = theme.firstLayerChrome(accessibilitySize: typeSize.isAccessibilitySize, iabInWideWindow: presenter.iab && (widthClass == .regular || heightClass == .compact))
         let centered = chrome == .system
@@ -1420,7 +1749,7 @@ private struct DecisionButton: View {
 private struct SaveInBar: View {
     @ObservedObject var presenter: ConsentPresenter
     @MainActor static func shows(_ presenter: ConsentPresenter, theme: ConsentTheme, typeSize: DynamicTypeSize) -> Bool {
-        theme.savePlacement == .top && !typeSize.actionsInPage && presenter.preferences
+        presenter.envelope == nil && theme.savePlacement == .top && !typeSize.actionsInPage && presenter.preferences
             && !presenter.stale && !presenter.snapshot.policyPending && !presenter.listUnavailable
     }
     var body: some View {
@@ -1520,8 +1849,67 @@ private struct PreferencesList: View {
     private var surface: Color { theme.colors.surface.color }
     @AccessibilityFocusState private var introFocused: Bool
     @State private var arrived = false
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
+        if let envelope = presenter.envelope { envelopeList(EnvelopeParts(session: envelope, theme: theme, privacyPolicyURL: privacyPolicyURL, openURL: openURL)) }
+        else { standardList }
+    }
+
+    /// Contract-2 settings in the same list: the introduction, the purpose switches with their
+    /// nested operation, separate and joint-consent rows, the objection switches, the right links,
+    /// the notice at collection and the signal status, then the policy link. Reject and accept
+    /// sit in the footer row over Save.
+    @ViewBuilder private func envelopeList(_ parts: EnvelopeParts) -> some View {
+        let session = parts.session
+        let screen = session.screen
+        List {
+            Section {
+                Text(screen.string("dialogDescription")).accessibilityFocused($introFocused)
+                    .font(theme.font(.subheadline)).foregroundStyle(theme.colors.textMuted.color)
+            }.modifier(PreferencesUnboxedSection(top: 0, bottom: 4))
+            if !screen.settingsRows.isEmpty {
+                Section { ForEach(screen.settingsRows) { parts.row($0) } }.listRowBackground(surface)
+            }
+            if !screen.settingsLinks.isEmpty {
+                Section { ForEach(screen.settingsLinks) { parts.settingsLink($0) } }.listRowBackground(surface)
+            }
+            Section { PrivacyLink(url: parts.policyURL) }.listRowBackground(surface)
+        }
+        .modifier(EnvelopeVisibility(session: session, surface: .settings))
+        .onAppear {
+            guard !arrived else { return }
+            arrived = true
+            introFocused = true
+        }
+        .listStyle(.insetGrouped).scrollContentBackground(.hidden).modifier(SectionSpacing()).modifier(ListTopMargin())
+        .foregroundStyle(theme.colors.text.color)
+        .navigationTitle(screen.string("dialogTitle")).navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("inth.prefs")
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: theme.spacing.sm) {
+                parts.failure
+                EqualDecisionLayout {
+                    ForEach(screen.decisions) { control in
+                        Button(screen.label(control)) { session.press(control, source: .dialog) }
+                            .buttonStyle(ConsentButtonStyle(variant: .quiet, settings: true))
+                            .accessibilityIdentifier("inth.prefs.\(control.kind)")
+                    }
+                }
+                Button(screen.string("save")) { session.save() }
+                    .buttonStyle(ConsentButtonStyle(variant: .accent, settings: true)).accessibilityIdentifier("inth.prefs.save")
+                if theme.showsBranding { Branding(id: "inth.prefs.branding") }
+            }
+            .disabled(session.busy)
+            .padding(.horizontal, theme.spacing.md).padding(.top, theme.spacing.sm + theme.spacing.xs).padding(.bottom, theme.spacing.sm)
+            .frame(maxWidth: contentWidth).frame(maxWidth: .infinity)
+            .background { theme.colors.canvas.color.ignoresSafeArea() }
+            .overlay(alignment: .top) { Hairline() }
+            .accessibilityElement(children: .contain).accessibilityIdentifier("inth.footer")
+        }
+    }
+
+    @ViewBuilder private var standardList: some View {
         let page = typeSize.actionsInPage
         // One handle per pass: its texts and its rows come from the same disclosure.
         let rows = presenter.iabRows
