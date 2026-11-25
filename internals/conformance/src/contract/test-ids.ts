@@ -107,6 +107,11 @@ export const TEST_IDS = {
 		overlay: 'iab-consent-dialog-overlay',
 		root: 'iab-consent-dialog-root',
 	},
+	/** Contract-2 session surfaces (envelope links, the two-step lift confirmation). */
+	session: {
+		confirmLift: 'consent-widget-confirm-lift',
+		signalStatus: 'consent-control-signal-status',
+	},
 	vuePrimitive: {
 		// Generic Vue wrapper around rendered policy action buttons.
 		actions: 'consent-actions',
@@ -155,6 +160,13 @@ export const TEST_ID_PATTERNS = [
 	/^special-feature-item-[a-z0-9][a-z0-9-]*$/u,
 	/^feature-item-[a-z0-9][a-z0-9-]*$/u,
 	/^vendor-[a-z0-9][a-z0-9-]*$/u,
+	// Contract-2 session surfaces. The links group is keyed by the surface
+	// (`banner`, `dialog`); the others by envelope control id or right id,
+	// which may contain `:`, `@`, `#` and dots (`right:us-ca:sale-share`).
+	/^consent-[a-z][a-z0-9-]*-links$/u,
+	/^consent-control-status-[a-z][a-z0-9:@#._-]*$/u,
+	/^consent-control-lift-[a-z][a-z0-9:@#._-]*$/u,
+	/^consent-widget-nested-[a-z][a-z0-9:@#._-]*$/u,
 ] as const;
 
 const flatten = function flatten(value: unknown, out: Set<string>): void {
