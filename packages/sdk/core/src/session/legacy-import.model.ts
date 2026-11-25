@@ -4,6 +4,11 @@
  * refusals of the vendor's base operation (D11). Category grants become
  * `legacy` decisions that count only once the server confirms them in
  * `State.grants`, so no grant opens a gate before `/state` answers.
+ *
+ * v1 and v3 kept an opt-out (a "do not sell or share") as a category
+ * `false`. A purpose refusal closes no opt-out activity, so a refused
+ * category also exercises every right the policy offers over an opt-out
+ * activity of that purpose, as the v3 opt-out record's rights do.
  */
 
 import type { Act } from '@inth/policy-packs/state';
@@ -78,12 +83,41 @@ const migrationAct = function migrationAct(
 	};
 };
 
+/**
+ * Rights over an activity the policy holds to an opt-out on a declared
+ * operation serving `purpose` (a synthetic one stands for every activity,
+ * and would opt the visitor out of more than that category).
+ */
+const optOutRightsOf = function optOutRightsOf(
+	policy: ResolvedPolicy,
+	purpose: Purpose
+): string[] {
+	const declared = new Set(
+		policy.operations.filter((o) => !o.synthetic).map((o) => o.key)
+	);
+	const optOut = new Set(
+		policy.constraints
+			.filter((c) => c.requirement === 'opt-out' && declared.has(c.operation))
+			.map((c) => `${c.operation}|${c.activity}`)
+	);
+	return policy.rights
+		.filter((right) =>
+			right.targets.some(
+				(t) =>
+					t.purpose === purpose && optOut.has(`${t.operation}|${t.activity}`)
+			)
+		)
+		.map((right) => right.id);
+};
+
 export const importV3 = function importV3(
 	records: V3Records,
 	policy: ResolvedPolicy
 ): V3Import {
 	const restrictions: Act[] = [];
 	const legacyDecisions: Record<string, StoredDecision> = {};
+	/** Rights to exercise, with when the opt-out was recorded. */
+	const optedOut = new Map<string, string>();
 	const categories = records.envelope?.categories ?? {};
 	for (const [category, choice] of Object.entries(categories)) {
 		if (choice === undefined) {
@@ -111,6 +145,9 @@ export const importV3 = function importV3(
 					target: { kind: 'purposes', purposes: [purpose] },
 				})
 			);
+			for (const right of optOutRightsOf(policy, purpose)) {
+				optedOut.set(right, at);
+			}
 		}
 	}
 	const known = new Set(
@@ -136,15 +173,21 @@ export const importV3 = function importV3(
 		);
 		for (const right of policy.rights) {
 			if (right.activities.some((a) => activities.has(a))) {
-				restrictions.push(
-					migrationAct({
-						action: 'opt-out',
-						occurredAt: iso(optOut.recordedAt),
-						requestId: `v3:opt-out:${right.id}`,
-						target: { kind: 'right', right: right.id },
-					})
-				);
+				optedOut.set(right.id, iso(optOut.recordedAt));
 			}
+		}
+	}
+	for (const right of policy.rights) {
+		const at = optedOut.get(right.id);
+		if (at !== undefined) {
+			restrictions.push(
+				migrationAct({
+					action: 'opt-out',
+					occurredAt: at,
+					requestId: `v3:opt-out:${right.id}`,
+					target: { kind: 'right', right: right.id },
+				})
+			);
 		}
 	}
 	return {
