@@ -8,11 +8,12 @@
  */
 
 import type { ReactNode } from 'react';
-import { Pressable, Text } from 'react-native';
+import { Image, PixelRatio, Pressable, Text, View } from 'react-native';
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
 
 import { MIN_TAP_TARGET } from '../theme/consent-theme-parts';
 import type { ConsentResolvedParts } from '../theme/consent-theme-parts';
+import { OPT_OUT_ICON_SIZE, selectOptOutIcon } from './opt-out-icon';
 
 /**
  * The share of a row a control takes when it sits in one.
@@ -28,6 +29,13 @@ export const CONSENT_BUTTON_ROW_ITEM: ViewStyle = {
 	flexBasis: 0,
 	flexGrow: 1,
 	flexShrink: 1,
+};
+
+/** A label with the opt-out icon after it, on one line. */
+const ICON_ROW: ViewStyle = {
+	alignItems: 'center',
+	columnGap: 6,
+	flexDirection: 'row',
 };
 
 /** How a button is dressed. */
@@ -125,6 +133,11 @@ export interface ConsentButtonProps {
 	/** Disable the control, which also stops the press. */
 	readonly disabled?: boolean;
 	/**
+	 * The CPPA opt-out icon after the label, for a right link whose control
+	 * asks for it. Decorative: the label is what is announced.
+	 */
+	readonly icon?: 'ca-privacy-options';
+	/**
 	 * Announced instead of {@link ConsentButtonProps.label}, for a button whose
 	 * visible text is shorter than what it acts on.
 	 */
@@ -167,6 +180,7 @@ export interface ConsentButtonProps {
 export const ConsentButton = ({
 	accessibilityLabel,
 	disabled = false,
+	icon,
 	kind = 'primary',
 	label,
 	onPress,
@@ -184,6 +198,19 @@ export const ConsentButton = ({
 		style={[parts[CONTAINER_PART[kind]], CONTAINER_EXTRA[kind], style]}
 		testID={testID}
 	>
-		<Text style={parts[LABEL_PART[kind]]}>{label}</Text>
+		{icon === undefined ? (
+			<Text style={parts[LABEL_PART[kind]]}>{label}</Text>
+		) : (
+			<View style={ICON_ROW}>
+				<Text style={parts[LABEL_PART[kind]]}>{label}</Text>
+				<Image
+					accessible={false}
+					importantForAccessibility="no"
+					source={{ uri: selectOptOutIcon(PixelRatio.get()) }}
+					style={OPT_OUT_ICON_SIZE}
+					testID="inth.opt-out-icon"
+				/>
+			</View>
+		)}
 	</Pressable>
 );

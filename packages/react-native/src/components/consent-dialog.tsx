@@ -497,6 +497,10 @@ export const ConsentSessionContent = ({
 			<View key={`${control.id}|${right}`}>
 				<ConsentButton
 					disabled={busy || exercised || control.disabled === true}
+					icon={
+						session.policy?.rights.find((each) => each.id === right)?.icon ??
+						control.icon
+					}
 					kind="link"
 					label={titleOf(control, right)}
 					onPress={() => {
@@ -587,6 +591,7 @@ export const ConsentSessionContent = ({
 		return (
 			<View key={control.id}>
 				<ConsentButton
+					icon={control.icon}
 					kind="link"
 					label={controlLabel(text, control, titleOf(control, rights[0] ?? ''))}
 					onPress={() => {

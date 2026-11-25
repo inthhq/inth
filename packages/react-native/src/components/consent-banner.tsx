@@ -560,6 +560,7 @@ const ConsentBannerSessionActions = ({
 						<View key={control.id}>
 							<ConsentButton
 								disabled={busy}
+								icon={control.icon}
 								kind="link"
 								label={controlLabel(text, control, linkFallback(control, copy))}
 								onPress={() => {
@@ -635,6 +636,7 @@ const ConsentPersistentLinks = ({
 			>
 				{links.map((control) => (
 					<ConsentButton
+						icon={control.icon}
 						key={control.id}
 						kind="link"
 						label={controlLabel(text, control, linkFallback(control, copy))}
