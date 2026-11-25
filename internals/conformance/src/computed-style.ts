@@ -443,6 +443,27 @@ export const captureComputedStyleFor = function captureComputedStyleFor(
 	return out;
 };
 
+const PIXEL_LENGTH = /^-?\d+(?:\.\d+)?px$/u;
+
+// A shrink-to-fit box sums its text's fractional advances, so the same text
+// can land a few thousandths of a pixel apart between two renders.
+const SUBPIXEL_TOLERANCE = 0.05;
+
+const sameSubpixelLength = function sameSubpixelLength(
+	a: string | undefined,
+	b: string | undefined
+): boolean {
+	if (a === undefined || b === undefined) {
+		return false;
+	}
+	if (!(PIXEL_LENGTH.test(a) && PIXEL_LENGTH.test(b))) {
+		return false;
+	}
+	return (
+		Math.abs(Number.parseFloat(a) - Number.parseFloat(b)) < SUBPIXEL_TOLERANCE
+	);
+};
+
 export const diffComputedStyle = function diffComputedStyle(
 	a: ComputedStyleSnapshot,
 	b: ComputedStyleSnapshot,
@@ -459,7 +480,7 @@ export const diffComputedStyle = function diffComputedStyle(
 		const bv = b.properties[name];
 		const canonAv = av === undefined ? av : canonicalizeStyleValue(name, av);
 		const canonBv = bv === undefined ? bv : canonicalizeStyleValue(name, bv);
-		if (canonAv !== canonBv) {
+		if (canonAv !== canonBv && !sameSubpixelLength(canonAv, canonBv)) {
 			diffs.push({ a: av, b: bv, kind: 'property', name, path });
 		}
 	}
