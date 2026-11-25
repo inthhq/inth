@@ -34,6 +34,8 @@ export const TEST_CONTEXT_HEADER = 'x-inth-test-context';
  */
 export type V2View = Omit<V2InitOutput, 'context'> & {
 	context: V2InitOutput['context'] | null;
+	/** A view a manifest table built: the table's `validUntil`, after which every gate closes until a new view. */
+	validUntil?: string;
 };
 
 export interface V2Transport {

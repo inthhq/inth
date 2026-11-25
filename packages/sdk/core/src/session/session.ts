@@ -622,6 +622,8 @@ interface Core {
 	contractOneBody: unknown;
 	view: PolicyView | null;
 	context: V2Context | null;
+	/** A manifest table's view: when the table stops holding (§3.10). */
+	viewValidUntil: string | null;
 	/** Tokens minted for the view's resolution: its `/init` and answers to batches sent with one of them (api.md §4.5). */
 	resolutionTokens: Set<string>;
 	/** Bumped per `clear()`: a retry of an earlier clear's generation commit stops once a later clear runs. */
@@ -1205,6 +1207,7 @@ export const createConsentSession = function createConsentSession(
 		uuid,
 		v3Void: false,
 		view: null,
+		viewValidUntil: null,
 		waiters: 0,
 		watching: false,
 	};
@@ -3008,12 +3011,18 @@ const exemptOnly = (policy: ClientPolicy, key: OperationKey): boolean =>
 		.filter((c) => c.operation === key)
 		.every((c) => c.requirement === 'exempt');
 
-/** An offline table's view past its validity (§3.10). */
+/** A manifest table's view past its `validUntil` (§3.10). */
+const manifestViewExpired = (core: Core): boolean =>
+	core.viewValidUntil !== null &&
+	core.clock.nowMs() > Date.parse(core.viewValidUntil);
+
+/** An offline or manifest table's view past its validity (§3.10). */
 const tableExpired = (core: Core): boolean =>
-	core.transport === null &&
-	typeof core.options.policy === 'function' &&
-	core.context !== null &&
-	core.clock.nowMs() > Date.parse(core.context.expiresAt);
+	manifestViewExpired(core) ||
+	(core.transport === null &&
+		typeof core.options.policy === 'function' &&
+		core.context !== null &&
+		core.clock.nowMs() > Date.parse(core.context.expiresAt));
 
 /**
  * The view is for another age cell than the site's current input, or is an
@@ -3077,6 +3086,12 @@ const scheduleDeadline = function scheduleDeadline(core: Core): void {
 	) {
 		candidates.push(core.context.expiresAt);
 	}
+	if (core.viewValidUntil !== null && !manifestViewExpired(core)) {
+		// Just past it: the table holds through `validUntil` itself.
+		candidates.push(
+			new Date(Date.parse(core.viewValidUntil) + 1).toISOString()
+		);
+	}
 	// A pending expansion stops counting when its captured token expires.
 	for (const act of openActs(core)) {
 		if (!isRestrictive(act) && !expansionExpired(core, act)) {
@@ -3113,6 +3128,9 @@ const scheduleDeadline = function scheduleDeadline(core: Core): void {
 			if (core.deadline?.token === token) {
 				core.deadline = null;
 				recompute(core);
+				if (manifestViewExpired(core) && core.status === 'ready') {
+					void refresh(core);
+				}
 			}
 		},
 		Math.min(ms + 1, 24 * 60 * 60 * 1000)
@@ -3231,6 +3249,7 @@ const applyInit = function applyInit(
 	core.contract = 2;
 	// A view without a token sends its acts with `contextToken: null` and refreshes before an expansion.
 	core.context = init.context;
+	core.viewValidUntil = init.validUntil ?? null;
 	core.resolutionTokens = new Set(init.context ? [init.context.token] : []);
 	const { coverage } = core.view.policy;
 	if (coverage.status === 'fallback' || coverage.status === 'unknown') {

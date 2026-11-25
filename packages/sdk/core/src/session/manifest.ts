@@ -64,7 +64,16 @@ export const manifestAgeCell = function manifestAgeCell(
 	return encodeAgeParam(cell);
 };
 
-/** The territory and every territory containing it, nearest first. */
+/** The country an ISO 3166-2 subdivision (`US-CA`) is in. */
+const isoParent = (territory: string): string | undefined => {
+	const index = territory.indexOf('-');
+	return index > 0 ? territory.slice(0, index) : undefined;
+};
+
+/**
+ * The territory and every territory containing it, nearest first. A
+ * subdivision the manifest names no parent for is still in its country.
+ */
 const containing = function containing(
 	manifest: V2Manifest,
 	territory: string | null
@@ -73,10 +82,14 @@ const containing = function containing(
 	let current = territory ?? undefined;
 	while (current !== undefined && !chain.includes(current)) {
 		chain.push(current);
-		current = manifest.territories[current]?.parent;
+		current = manifest.territories[current]?.parent ?? isoParent(current);
 	}
 	return [...chain, V2_FALLBACK_TERRITORY];
 };
+
+/** Whether the table holds at `at` (api.md §3.4: from `issuedAt` until `validUntil`). */
+const tableValidAt = (manifest: V2Manifest, at: number): boolean =>
+	Date.parse(manifest.issuedAt) <= at && at <= Date.parse(manifest.validUntil);
 
 /**
  * The policy hash the table gives a territory and age, or `null` when the
@@ -204,10 +217,7 @@ export const offlinePolicyFromManifest = function offlinePolicyFromManifest(
 	const now = options.now ?? Date.now;
 	return (query) => {
 		const at = now();
-		if (
-			at < Date.parse(manifest.issuedAt) ||
-			at > Date.parse(manifest.validUntil)
-		) {
+		if (!tableValidAt(manifest, at)) {
 			throw new RangeError('The bundled manifest is not valid at this time');
 		}
 		const age = parseAgeParam(query.age ?? 'unknown');
@@ -244,6 +254,11 @@ export interface ManifestTransportOptions {
 	 * same row for the visitor's age; otherwise hosted `/init` does.
 	 */
 	territory?: string | null;
+	/**
+	 * Manifests shared across transports by language, such as one per
+	 * server process; each is read again once its `validUntil` passes.
+	 */
+	cache?: Map<string, V2Manifest>;
 }
 
 const queryString = (query: Record<string, string | undefined>): string =>
@@ -271,8 +286,7 @@ export const createManifestTransport = function createManifestTransport(
 	if (options.testContext) {
 		headers[TEST_CONTEXT_HEADER] = options.testContext;
 	}
-	let cached: { language: string | undefined; manifest: V2Manifest } | null =
-		null;
+	const cache = options.cache ?? new Map<string, V2Manifest>();
 	/** The parameters of the last view, and whether the table built it. */
 	let last: { key: string; table: boolean } | null = null;
 
@@ -291,18 +305,16 @@ export const createManifestTransport = function createManifestTransport(
 	const manifestFor = async function manifestFor(
 		language: string | undefined
 	): Promise<V2Manifest> {
-		if (
-			cached &&
-			cached.language === language &&
-			now() <= Date.parse(cached.manifest.validUntil)
-		) {
-			return cached.manifest;
+		const key = `${base} ${language ?? ''}`;
+		const cached = cache.get(key);
+		if (cached && now() <= Date.parse(cached.validUntil)) {
+			return cached;
 		}
 		const lang = queryString({ lang: language });
 		const manifest = parseV2Manifest(
 			await getJson(`${V1_ROUTES.manifest}${lang ? `?${lang}` : ''}`)
 		);
-		cached = { language, manifest };
+		cache.set(key, manifest);
 		return manifest;
 	};
 
@@ -318,7 +330,7 @@ export const createManifestTransport = function createManifestTransport(
 		}
 		const age = parseAgeParam(query.age ?? 'unknown');
 		const cell = age === null ? null : manifestAgeCell(age, manifest.ageBounds);
-		if (age === null || cell === null) {
+		if (age === null || cell === null || !tableValidAt(manifest, now())) {
 			return null;
 		}
 		const territory = options.territory ?? null;
@@ -342,6 +354,7 @@ export const createManifestTransport = function createManifestTransport(
 				serverTime: at,
 			}),
 			context: null,
+			validUntil: manifest.validUntil,
 		};
 	};
 
