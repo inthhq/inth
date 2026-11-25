@@ -28,14 +28,21 @@ const isPurpose = (value: string): value is AllConsentNames =>
 const syntheticKey = (purpose: AllConsentNames): string => `purpose:${purpose}`;
 /** §10.1 service and local operation ids: no `:` or `/`, so never a synthetic or sub-operation key. */
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u;
+const NO_GATES: GateSource['gates'] = new Map();
 
-const warned = new Set<string>();
+/** Messages each sink was given: once per session, and once per page for snapshots. */
+const warned = new WeakMap<(message: string) => void, Set<string>>();
 const warnOnce = (source: GateSource, message: string): void => {
-	if (warned.has(message)) {
+	const { warn } = source;
+	if (!warn) {
 		return;
 	}
-	warned.add(message);
-	source.warn?.(message);
+	const seen = warned.get(warn) ?? new Set<string>();
+	warned.set(warn, seen);
+	if (!seen.has(message)) {
+		seen.add(message);
+		warn(message);
+	}
 };
 
 const open = (source: GateSource, key: string): boolean =>
@@ -101,7 +108,7 @@ const legacyLeaf = function legacyLeaf(
 	if ('or' in condition) {
 		return [condition.or].flat().some((c) => legacyLeaf(source, c));
 	}
-	return !legacyLeaf(source, condition.not);
+	return 'not' in condition && !legacyLeaf(source, condition.not);
 };
 
 const warnInDevelopment = (message: string): void => {
@@ -117,7 +124,7 @@ const snapshotSource = function snapshotSource(
 		available: snapshot.policy !== null && snapshot.session?.held !== true,
 		codeServices: snapshot.codeServices ?? undefined,
 		contract: 2,
-		gates: snapshot.gates,
+		gates: snapshot.gates ?? NO_GATES,
 		registration: snapshot.registration ?? undefined,
 		// Before `/init` every service is unknown; that is no mistake of the site's.
 		warn: snapshot.policy === null ? undefined : warnInDevelopment,

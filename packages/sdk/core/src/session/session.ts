@@ -6547,6 +6547,7 @@ const facade = function facade(
 	scope: Scope
 ): ConsentSession {
 	const policyOf = () => core.view?.policy ?? null;
+	const warnHas = (message: string) => diagnostic(core, 'has', message);
 	const gateOf = (target: HasTarget): SessionGateResult => {
 		let key: OperationKey;
 		if (typeof target === 'string') {
@@ -6681,7 +6682,7 @@ const facade = function facade(
 					contract: 2,
 					gates: core.gates,
 					registration: core.view?.registration,
-					warn: (message) => diagnostic(core, 'has', message),
+					warn: warnHas,
 				},
 				target
 			);
