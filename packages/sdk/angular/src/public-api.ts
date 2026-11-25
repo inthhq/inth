@@ -41,11 +41,7 @@ export {
 	ConsentSession,
 	provideConsentSession,
 } from './lib/shared';
-export type {
-	AngularConsentSession,
-	SessionLinks,
-	SessionRightEntry,
-} from './lib/shared';
+export type { AngularConsentSession, SessionControl } from './lib/shared';
 export type {
 	HeadlessConsentAction,
 	HeadlessConsentSurfaceState,
@@ -198,6 +194,7 @@ export {
 	resolveNoStyle as ɵresolveNoStyle,
 } from './lib/core/no-style';
 export {
+	appendControlLabel as ɵappendControlLabel,
 	BrandMarkIcon as ɵBrandMarkIcon,
 	Branding as ɵBranding,
 	InlineLegalLinks as ɵInlineLegalLinks,

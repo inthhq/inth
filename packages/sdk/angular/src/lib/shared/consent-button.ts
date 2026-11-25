@@ -73,6 +73,7 @@ export type ConsentButtonSize = 'medium' | 'small' | 'xsmall' | 'xxsmall';
 		'(click)': 'run($event)',
 		'(focus)': 'warm()',
 		'(pointerenter)': 'warm()',
+		'[attr.data-early-tap]': 'inSession ? "off" : null',
 		'[attr.data-inth-control]': 'control() ?? null',
 		'[attr.data-mode]': 'resolvedNoStyle() ? null : mode()',
 		'[attr.data-size]': 'resolvedNoStyle() ? null : size()',
@@ -123,6 +124,9 @@ export class ConsentButton {
 	protected readonly style = computed(
 		() => toStyleAttributeValue(this.#resolved().style) ?? ''
 	);
+
+	/** The early-tap replay records into the kernel, never the session. @internal */
+	protected readonly inSession = this.#session !== null;
 
 	/**
 	 * Under a contract-2 session, the envelope control the action presses.

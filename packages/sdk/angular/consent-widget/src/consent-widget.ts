@@ -3,6 +3,7 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	ElementRef,
 	effect,
 	inject,
 	input,
@@ -53,7 +54,6 @@ import {
 	resolveStyles,
 	toStyleAttributeValue,
 } from '@inth/sdk/ui/utils';
-import type { SurfaceControl } from '@inth/sdk/ui/utils/envelope-surface';
 
 import { ConsentVendorList } from './consent-vendor-list';
 import { DIALOG_SHEETS } from './dialog-sheets';
@@ -72,7 +72,8 @@ type ChoiceCategory = Exclude<AllConsentNames, 'necessary'>;
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: {
-		'[attr.dir]': 'textDirection()',
+		'[attr.dir]': 'session ? sessionState()?.text?.dir : textDirection()',
+		'[attr.lang]': 'sessionState()?.text?.language ?? null',
 		'[attr.style]': 'styleOf(rootStyle())',
 		'[class]': "rootStyle().className || ''",
 	},
@@ -252,24 +253,25 @@ type ChoiceCategory = Exclude<AllConsentNames, 'necessary'>;
 			[groupStyle]="styleOf(footerGroupStyle()) ?? undefined"
 			[footerTestId]="'consent-widget-footer'"
 			[groupTestId]="'consent-widget-footer-sub-group'"
+			[equalActions]="equalActions()"
 			[action]="actionButton"
 		>
 			@if (sessionLinks(); as links) {
 				<div
 					[class]="resolvedNoStyle() ? '' : bannerStyles.rights || ''"
 					data-testid="consent-dialog-links"
-					[inthSessionDeliver]="links.delivers"
 				>
 					@for (
 						entry of links.rights;
-						track entry.control.id + ':' + (entry.right ?? '')
+						track entry.control.id + ':' + entry.right
 					) {
 						<span>
 							<button
 								type="button"
 								[class]="resolvedNoStyle() ? '' : bannerStyles.rightLink || ''"
 								data-action="right"
-								[attr.data-icon]="entry.control.icon ?? null"
+								[attr.data-inth-control]="entry.control.id"
+								[attr.data-inth-rights]="rights()"
 								[attr.data-testid]="
 									'consent-banner-right-link-' + entry.control.id
 								"
@@ -285,60 +287,39 @@ type ChoiceCategory = Exclude<AllConsentNames, 'necessary'>;
 									[attr.data-testid]="
 										'consent-control-status-' + entry.control.id
 									"
-									>{{ ' ' + sessionState()?.exercisedText }}</output
+									>{{ ' ' + links.exercisedText }}</output
 								>
 								<button
 									type="button"
-									[attr.data-testid]="
-										'consent-control-lift-' + (entry.right ?? entry.control.id)
-									"
+									[attr.data-testid]="'consent-control-lift-' + entry.right"
 									(click)="session?.lift(entry.control.id, entry.right)"
 								>
-									{{ sessionState()?.liftText }}
+									{{ links.liftText }}
 								</button>
 							}
 						</span>
 					}
-					@if (links.noticeAtCollection; as notice) {
-						<a
-							[class]="resolvedNoStyle() ? '' : bannerStyles.rightLink || ''"
-							data-action="right"
-							[attr.href]="sessionState()?.noticeHref"
-							[attr.data-testid]="'consent-banner-right-link-' + notice.id"
-							[inthSessionBind]="notice.id"
-							(click)="pressNotice(notice.id)"
-							>{{ label(notice) }}</a
-						>
-					}
-					@if (links.signalStatus; as status) {
-						<output
-							data-testid="consent-control-signal-status"
-							[inthSessionBind]="status.id"
-							>{{ label(status) }}</output
-						>
-					}
 					@if (links.confirm; as confirm) {
 						<output
 							role="alert"
+							[attr.data-deadline]="confirm.at"
 							data-testid="consent-widget-confirm-lift"
+							>{{ links.confirmText + ' '
+							}}<time [attr.datetime]="confirm.at">{{ confirm.time }}</time
+							><button
+								type="button"
+								data-testid="consent-widget-confirm-lift-yes"
+								(click)="session?.confirmLift()"
+							>
+								{{ links.confirmYesText }}</button
+							><button
+								type="button"
+								data-testid="consent-widget-confirm-lift-cancel"
+								(click)="session?.cancelLift()"
+							>
+								{{ links.cancelText }}
+							</button></output
 						>
-							{{
-								sessionText('confirm.lift') ??
-									'Confirm that you want to allow this again. '
-							}}
-							<button
-								type="button"
-								(click)="confirmLift(confirm)"
-							>
-								{{ sessionText('confirm.lift.yes') ?? 'Confirm' }}
-							</button>
-							<button
-								type="button"
-								(click)="session?.cancelConfirm()"
-							>
-								{{ sessionText('close') ?? 'Cancel' }}
-							</button>
-						</output>
 					}
 				</div>
 			}
@@ -359,6 +340,9 @@ type ChoiceCategory = Exclude<AllConsentNames, 'necessary'>;
 						<h3
 							inthPreferenceItemTitle
 							[class]="resolvedNoStyle() ? '' : accordion.title || ''"
+							[attr.lang]="
+								row.lang === sessionState()?.text?.language ? null : row.lang
+							"
 						>
 							{{ row.title }}
 						</h3>
@@ -376,6 +360,7 @@ type ChoiceCategory = Exclude<AllConsentNames, 'necessary'>;
 							[class]="toggleStyle().className || ''"
 							[attr.style]="styleOf(toggleStyle())"
 							[attr.data-size]="resolvedNoStyle() ? null : 'small'"
+							[attr.data-inth-control]="row.id"
 							[attr.data-testid]="'consent-widget-switch-' + row.id"
 							[inthSessionBind]="row.id"
 						>
@@ -506,9 +491,32 @@ export class ConsentWidgetRoot {
 		(): Partial<Record<string, string>> => this.sessionState()?.labels ?? {}
 	);
 	/** @internal */
+	protected readonly rights = computed(() =>
+		this.consent.snapshot().policyRule.rights.join(' ')
+	);
+	/** The envelope's rights, each with its status, "allow again" and the open confirmation (§4.2, §10.7). @internal */
 	protected readonly sessionLinks = computed(() => {
-		const links = this.session?.links('settings');
-		return links && !links.empty ? links : null;
+		const state = this.sessionState();
+		if (!state || (state.rightEntries.length === 0 && !state.confirm)) {
+			return null;
+		}
+		const { confirm } = state;
+		const deadline = confirm ? new Date(confirm.deadline) : null;
+		return {
+			cancelText: state.cancelText,
+			confirm: deadline && {
+				at: deadline.toISOString(),
+				time: deadline.toLocaleTimeString(state.text.language, {
+					hour: '2-digit',
+					minute: '2-digit',
+				}),
+			},
+			confirmText: state.confirmText,
+			confirmYesText: state.confirmYesText,
+			exercisedText: state.exercisedText,
+			liftText: state.liftText,
+			rights: state.rightEntries,
+		};
 	});
 
 	/** @internal */
@@ -554,9 +562,33 @@ export class ConsentWidgetRoot {
 		this.#slot('consentWidgetFooterSubGroup', undefined)
 	);
 
-	/** @internal */
+	/** Contract 2: the footer actions that share one look (§4.6). @internal */
+	protected readonly equalActions = computed(
+		(): readonly string[] => this.sessionState()?.settings?.equal ?? []
+	);
+
+	/**
+	 * An action's look. Every action of a `weight: 'equal'` group takes the
+	 * group lead's, whatever the theme sets per action.
+	 *
+	 * @internal
+	 */
 	protected appearance(action: ConsentActionKey, primary: boolean) {
-		return resolveActionAppearance(this.#theme.theme(), action, primary);
+		const theme = this.#theme.theme();
+		const equal = this.equalActions();
+		const [lead] = equal;
+		if (lead === undefined || !equal.includes(action)) {
+			return resolveActionAppearance(theme, action, primary);
+		}
+		const look = resolveActionAppearance(
+			theme,
+			lead as ConsentActionKey,
+			this.presentation().primaryActions.includes(lead as ConsentActionKey)
+		);
+		return {
+			mode: look.mode,
+			variant: look.variant === 'primary' ? 'primary' : 'neutral',
+		} as const;
 	}
 	/** @internal */
 	protected readonly presentation = computed(() => {
@@ -586,6 +618,12 @@ export class ConsentWidgetRoot {
 		// The draft ships with this widget, not with the provider. Handing it
 		// over here seeds the switches in this render, server-side too.
 		this.consent.provideDraft(createPreferenceDraft);
+		const { session } = this;
+		if (session) {
+			// Contract 2: the settings root binds as the surface (§4.6).
+			const element = inject<ElementRef<Element>>(ElementRef).nativeElement;
+			effect((onCleanup) => onCleanup(session.bind('surface', element)));
+		}
 		// Again when `noStyle` turns off.
 		effect(() => {
 			this.#styles.ensure(
@@ -659,26 +697,6 @@ export class ConsentWidgetRoot {
 	/** @internal */
 	protected toggleConsent(name: AllConsentNames, checked: boolean): void {
 		this.consent.setSelectedConsent(name, checked);
-	}
-
-	/** A control's label from the session's wording. @internal */
-	protected label(control: SurfaceControl): string {
-		return this.sessionState()?.text.label(control) ?? control.id;
-	}
-
-	/** @internal */
-	protected sessionText(slot: string): string | undefined {
-		return this.session?.text(slot)?.text;
-	}
-
-	/** @internal */
-	protected pressNotice(control: string): void {
-		void this.session?.press(control, { source: 'dialog' });
-	}
-
-	/** The confirmed second step of a two-step lift (§10.7). @internal */
-	protected confirmLift(control: string): void {
-		void this.session?.press(control, { lift: true, source: 'dialog' });
 	}
 
 	/** @internal */

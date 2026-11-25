@@ -1,22 +1,93 @@
 /**
- * The DOM side of the Angular session wrapper: binding elements for the
- * render check, delivery on visibility and the viewport width. Everything
- * else is the shared controller's.
+ * The DOM side of the Angular session wrapper: the host adapter the shared
+ * controller reaches the page through, and the directive that binds an
+ * element for the render check and delivers the notice it carries.
+ * Everything else is the shared controller's.
  */
+import { isPlatformBrowser } from '@angular/common';
 import {
-	computed,
+	afterNextRender,
 	Directive,
 	effect,
 	ElementRef,
 	inject,
 	InjectionToken,
 	input,
+	NgZone,
+	PLATFORM_ID,
+	Renderer2,
 } from '@angular/core';
+import type { Signal } from '@angular/core';
+import { createDomAdapter } from '@inth/sdk/ui/utils/envelope-binding';
+import type { SurfaceAdapter } from '@inth/sdk/ui/utils/envelope-binding';
+import type {
+	CarrierId,
+	SurfaceControl,
+	SurfaceText,
+} from '@inth/sdk/ui/utils/envelope-surface';
+
+import { appendControlLabel } from './required-links';
+
+const noop = () => undefined;
+
+/**
+ * The controller's host adapter for Angular, made in an injection context.
+ * Observers, frames and timers run outside the zone and call back into it,
+ * so a zone app does not check the page on every frame. The viewport is
+ * read only after the first render, so the client's first paint matches
+ * the server's (§4.3). On the server nothing is observed.
+ *
+ * @internal
+ */
+export const angularSurfaceAdapter =
+	function angularSurfaceAdapter(): SurfaceAdapter {
+		const zone = inject(NgZone);
+		const dom = createDomAdapter();
+		const schedule: SurfaceAdapter['schedule'] = (run, ms) =>
+			zone.runOutsideAngular(() => dom.schedule(() => zone.run(run), ms));
+		if (!isPlatformBrowser(inject(PLATFORM_ID))) {
+			return {
+				observeVisible: () => noop,
+				schedule,
+				viewportWidth: () => undefined,
+				watchViewport: () => noop,
+			};
+		}
+		let painted = false;
+		const waiting = new Set<(width: number) => void>();
+		afterNextRender(() => {
+			painted = true;
+			for (const listener of waiting) {
+				listener(window.innerWidth);
+			}
+			waiting.clear();
+		});
+		return {
+			observeVisible: (element, visible) =>
+				zone.runOutsideAngular(() =>
+					dom.observeVisible(element, () => zone.run(visible))
+				),
+			schedule,
+			viewportWidth: () => (painted ? window.innerWidth : undefined),
+			watchViewport(listener) {
+				const inZone = (width: number) => zone.run(() => listener(width));
+				if (!painted) {
+					waiting.add(inZone);
+				}
+				const stop = zone.runOutsideAngular(() => dom.watchViewport(inZone));
+				return () => {
+					waiting.delete(inZone);
+					stop();
+				};
+			},
+		};
+	};
 
 /** What the binding directive needs from `ConsentSession`. @internal */
 export interface SessionBinder {
 	bind: (control: string, element: Element) => () => void;
-	observe: (element: Element, targets: readonly string[]) => () => void;
+	observe: (carrier: CarrierId, element: Element) => () => void;
+	readonly surfaceText: Signal<SurfaceText>;
 }
 
 /** `ConsentSession`, under `provideConsentSession()`. @internal */
@@ -25,29 +96,19 @@ export const SESSION_BINDER = new InjectionToken<SessionBinder>(
 );
 
 /**
- * Follows the viewport width, which picks a responsive envelope's
- * container (§4.3).
- *
- * @returns Stops following.
- * @internal
- */
-export const followViewportWidth = function followViewportWidth(
-	onWidth: (width: number) => void
-): () => void {
-	const resize = () => onWidth(window.innerWidth);
-	window.addEventListener('resize', resize);
-	return () => window.removeEventListener('resize', resize);
-};
-
-/**
  * Binds the host to an envelope control for the render check
- * (`[inthSessionBind]`) and marks notices delivered once the host is
- * visible (`[inthSessionDeliver]`), under `provideConsentSession()`. It
- * does nothing without a session, so contract-1 surfaces render as before.
+ * (`[inthSessionBind]`, `surface` for a surface root), delivers what the
+ * carrier `[inthSessionCarrier]` names once the host is visible for a
+ * frame (§4.6), and fills the host with a control's label
+ * (`[inthSessionLabel]`), as React's `ControlLabel` and `OptOutIcon`
+ * render it. It does nothing without a session, so contract-1 surfaces
+ * render as before.
  *
  * @internal
  */
-@Directive({ selector: '[inthSessionBind],[inthSessionDeliver]' })
+@Directive({
+	selector: '[inthSessionBind],[inthSessionCarrier],[inthSessionLabel]',
+})
 export class SessionBinding {
 	readonly #session = inject(SESSION_BINDER, { optional: true });
 
@@ -55,14 +116,17 @@ export class SessionBinding {
 	readonly control = input<string | undefined>(undefined, {
 		alias: 'inthSessionBind',
 	});
-	/** Notice ids and routes the host delivers once visible. */
-	readonly deliver = input<readonly string[]>([], {
-		alias: 'inthSessionDeliver',
+	/** The notice carrier the host is, such as `firstLayer`. */
+	readonly carrier = input<CarrierId | undefined>(undefined, {
+		alias: 'inthSessionCarrier',
 	});
-
-	// A new state recomputes the targets; the observer restarts only when they change.
-	readonly #targets = computed(() => this.deliver(), {
-		equal: (a, b) => a.join('\n') === b.join('\n'),
+	/** The control whose label the host shows; the host's own content is replaced. */
+	readonly label = input<SurfaceControl | undefined>(undefined, {
+		alias: 'inthSessionLabel',
+	});
+	/** The text an unlocked control without pack wording shows. */
+	readonly fallback = input<string | undefined>(undefined, {
+		alias: 'inthSessionLabelFallback',
 	});
 
 	constructor() {
@@ -78,10 +142,28 @@ export class SessionBinding {
 			}
 		});
 		effect((onCleanup) => {
-			const targets = this.#targets();
-			if (targets.length > 0) {
-				onCleanup(session.observe(element, targets));
+			const carrier = this.carrier();
+			if (carrier) {
+				onCleanup(session.observe(carrier, element));
 			}
+		});
+		const renderer = inject(Renderer2);
+		effect(() => {
+			const control = this.label();
+			if (!control) {
+				return;
+			}
+			const fallback = this.fallback();
+			for (const child of [...element.childNodes]) {
+				renderer.removeChild(element, child);
+			}
+			appendControlLabel(
+				renderer,
+				element,
+				session.surfaceText(),
+				control,
+				fallback
+			);
 		});
 	}
 }

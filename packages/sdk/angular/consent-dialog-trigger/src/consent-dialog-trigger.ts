@@ -19,7 +19,6 @@ import {
 import type { ElementRef } from '@angular/core';
 import {
 	ConsentManager,
-	ConsentSession,
 	ConsentStyles,
 	ConsentTheme,
 	holdIdleDialogWarming,
@@ -30,7 +29,6 @@ import {
 	ɵBrandMarkIcon as BrandMarkIcon,
 	ɵNoStyleScope as NoStyleScope,
 	ɵresolveNoStyle as resolveNoStyle,
-	ɵSessionBinding as SessionBinding,
 } from '@inth/angular';
 import type { ConsentDialogTriggerVisibility } from '@inth/sdk/schema/config';
 import { resolveTriggerLabels } from '@inth/sdk/surface-state';
@@ -96,13 +94,7 @@ const joinStyles = function joinStyles(
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [
-		BrandMarkIcon,
-		DevToolsIcon,
-		NgTemplateOutlet,
-		Portal,
-		SessionBinding,
-	],
+	imports: [BrandMarkIcon, DevToolsIcon, NgTemplateOutlet, Portal],
 	// Its parts resolve `noStyle` through this surface.
 	providers: [NoStyleScope],
 	selector: 'inth-consent-dialog-trigger',
@@ -173,8 +165,6 @@ const joinStyles = function joinStyles(
 									[attr.data-inth-rights]="rights()"
 									data-inth-trigger-action="preferences"
 									data-inth-trigger-item="preferences"
-									[inthSessionBind]="settingsLink()?.id"
-									[inthSessionDeliver]="settingsDeliveries()"
 									(click)="openDialog($event)"
 									(pointerenter)="warm()"
 									(focus)="focusedItem.set(item); warm()"
@@ -206,8 +196,6 @@ const joinStyles = function joinStyles(
 						[attr.data-inth-rights]="rights()"
 						[attr.data-disable-animation]="theme.disableAnimation() ? '' : null"
 						[attr.aria-label]="resolvedLabel()"
-						[inthSessionBind]="settingsLink()?.id"
-						[inthSessionDeliver]="settingsDeliveries()"
 						(click)="openDialog($event)"
 						(pointerdown)="startDrag($event)"
 						(pointermove)="drag($event)"
@@ -303,39 +291,20 @@ export class ConsentDialogTrigger {
 	protected readonly labels = computed(() =>
 		resolveTriggerLabels(this.#translations())
 	);
-	readonly #session = inject(ConsentSession, { optional: true });
-	/** Contract 2: the envelope's persistent settings link (§4.2). @internal */
-	protected readonly settingsLink = computed(
-		() => this.#session?.state().links?.settings
-	);
 	/** @internal */
-	protected readonly settingsDeliveries = computed(
-		() => this.#session?.state().deliveries.settingsLink ?? []
+	protected readonly resolvedLabel = computed(
+		() => this.label() ?? this.labels().label
 	);
 
 	/** @internal */
-	protected readonly resolvedLabel = computed(() => {
-		const link = this.settingsLink();
-		// The link's label comes from the pack; the `label` input cannot replace it.
-		return link
-			? (this.#session?.state().text.label(link) ?? link.id)
-			: (this.label() ?? this.labels().label);
-	});
-
-	/** @internal */
-	protected readonly visible = computed(() => {
-		const dialogOpen = this.consent.snapshot().activeUI === 'dialog';
-		// A required link shows whatever the prompt state and `showWhen` are.
-		return (
-			(this.settingsLink() !== undefined && !dialogOpen) ||
-			isTriggerVisible({
-				dialogOpen,
-				hasConsentPreferences: this.consent.hasConsentPreferences(),
-				promptOwed: this.consent.promptRequirement().kind !== 'none',
-				showWhen: this.showWhen(),
-			})
-		);
-	});
+	protected readonly visible = computed(() =>
+		isTriggerVisible({
+			dialogOpen: this.consent.snapshot().activeUI === 'dialog',
+			hasConsentPreferences: this.consent.hasConsentPreferences(),
+			promptOwed: this.consent.promptRequirement().kind !== 'none',
+			showWhen: this.showWhen(),
+		})
+	);
 
 	readonly #launcherClaim = Symbol('ConsentDialogTrigger');
 	/** @internal */

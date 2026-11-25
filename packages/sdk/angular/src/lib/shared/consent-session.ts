@@ -1,33 +1,52 @@
-import { isPlatformBrowser } from '@angular/common';
 import {
+	afterEveryRender,
 	computed,
 	DestroyRef,
+	DOCUMENT,
+	effect,
 	inject,
 	Injectable,
 	InjectionToken,
-	PLATFORM_ID,
+	provideEnvironmentInitializer,
+	RendererFactory2,
 	signal,
 	untracked,
 } from '@angular/core';
-import type { Provider, Signal } from '@angular/core';
+import type { EnvironmentProviders, Provider, Signal } from '@angular/core';
 import type { PresentationAction } from '@inth/sdk/engine';
 import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
 import type {
 	ControllerSession,
 	SurfaceController,
 	SurfaceHost,
-	SurfacePressOptions,
 	SurfacePressResult,
+	SurfaceRowView,
+	SurfaceSource,
 	SurfaceState,
+	SurfaceView,
 } from '@inth/sdk/ui/utils/envelope-controller';
+import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
 import type {
+	CarrierId,
 	SurfaceControl,
 	SurfaceEnvelope,
 	SurfaceLabel,
+	SurfaceText,
 } from '@inth/sdk/ui/utils/envelope-surface';
 
 import { ConsentManager, LEGACY_SESSION_SAVE } from '../core/consent-manager';
-import { followViewportWidth, SESSION_BINDER } from './session-binding';
+import {
+	BANNER_SHEETS,
+	ConsentStyles,
+	STYLE_ATTRIBUTE,
+	SURFACE_SCOPES,
+} from '../core/consent-styles';
+import { ConsentTheme } from '../core/consent-theme';
+import { createRequiredLinks } from './required-links';
+import { angularSurfaceAdapter, SESSION_BINDER } from './session-binding';
+
+/** The contract-2 rules' `<style>`, which the server render carries too. */
+const SESSION_SHEET = 'session';
 
 /** The contract-2 session members the stock components use. */
 export interface AngularConsentSession extends ControllerSession {
@@ -52,93 +71,61 @@ export const SESSION_LAYER = new InjectionToken<'first' | 'settings'>(
 	{ factory: () => 'settings' }
 );
 
-/** One right link a surface lists, with its status. */
-export interface SessionRightEntry {
+/** One envelope control with its text and the action a custom part needs. */
+export interface SessionControl {
 	readonly control: SurfaceControl;
-	/** One right of an alternative group, as settings list them. */
-	readonly right: string | undefined;
-	readonly label: string;
-	readonly exercised: boolean;
+	/** The pack's text; `null` for a locked control the pack sent none for. */
+	readonly label: SurfaceLabel | null;
+	/** For a switch: on, counting an edit staged in settings. */
+	readonly checked: boolean | undefined;
+	/**
+	 * Presses the control with the view last rendered. A settings switch
+	 * stages in the stock draft that Save commits; objection and step
+	 * switches, links and buttons act at once.
+	 */
+	readonly press: (options?: {
+		value?: boolean;
+		source?: SurfaceSource;
+	}) => void;
 }
 
-/** The envelope's links on one surface (impl/sdk.md §4.2). */
-export interface SessionLinks {
-	readonly rights: readonly SessionRightEntry[];
-	readonly noticeAtCollection: SurfaceControl | undefined;
-	readonly signalStatus: SurfaceControl | undefined;
-	/** First-layer objection switches, on the banner only. */
-	readonly objections: readonly SurfaceControl[];
-	/** The banner's close control. */
-	readonly close: SurfaceControl | undefined;
-	/** The right control whose lift waits for confirmation, in settings only. */
-	readonly confirm: string | null;
-	/** Notices the links' box delivers once visible. */
-	readonly delivers: readonly string[];
-	readonly empty: boolean;
-}
+const DRAFT_KINDS = new Set([
+	'purpose-switch',
+	'operation-switch',
+	'separate-switch',
+]);
 
-/** Whether the banner shows: while its first layer is open, then for the persistent links (§4.2). */
-const bannerDue = (state: SurfaceState): boolean =>
-	state.first !== null ||
-	state.persistent.rights.length > 0 ||
-	state.persistent.noticeAtCollection !== undefined ||
-	state.persistent.signalStatus !== undefined;
+const findRow = function findRow(
+	rows: readonly SurfaceRowView[],
+	id: string
+): boolean | undefined {
+	for (const row of rows) {
+		if (row.id === id) {
+			return row.checked;
+		}
+		const nested = findRow(row.children, id);
+		if (nested !== undefined) {
+			return nested;
+		}
+	}
+	return undefined;
+};
 
-const linksOf = function linksOf(
-	state: SurfaceState,
-	layer: 'first' | 'persistent' | 'settings'
-): SessionLinks | null {
-	const { links, text } = state;
-	if (!links) {
-		return null;
-	}
-	const single = (control: SurfaceControl): SessionRightEntry => ({
-		control,
-		exercised: (control.exercised?.length ?? 0) > 0,
-		label: text.label(control),
-		right: undefined,
-	});
-	let rights: readonly SessionRightEntry[] = state.rightEntries;
-	if (layer === 'first') {
-		rights = links.rights
-			.filter((c) => c.layer === 'first' || state.persistent.rights.includes(c))
-			.map(single);
-	} else if (layer === 'persistent') {
-		rights = state.persistent.rights.map(single);
-	}
-	const objections =
-		layer === 'first'
-			? links.objections.filter((c) => c.layer === 'first')
-			: [];
-	const close = layer === 'first' ? links.close : undefined;
-	const confirm = layer === 'settings' ? state.confirm : null;
-	const nac = links.noticeAtCollection;
-	const status = links.signalStatus;
-	return {
-		close,
-		confirm,
-		delivers:
-			layer === 'first'
-				? state.deliveries.firstLayer
-				: state.deliveries.persistent,
-		empty:
-			rights.length + objections.length === 0 &&
-			!(nac || close || status || confirm),
-		noticeAtCollection: nac,
-		objections,
-		rights,
-		signalStatus: status,
-	};
+const NO_HOST: SurfaceHost = {
+	closeSettings: () => undefined,
+	openSettings: () => undefined,
 };
 
 /**
- * Level 0 and 1 (impl/sdk.md §4.4): the live contract-2 session as signals.
- * The stock components render from it when `provideConsentSession()` is
- * in the injector, and as today (contract 1) without it.
+ * Level 0 and 1 (impl/sdk.md §4.4): the live contract-2 session as
+ * signals. The stock components render from it when
+ * `provideConsentSession()` is in the injector, and as today (contract 1)
+ * without it. It also draws the links the envelope requires on every page,
+ * whatever surfaces the page mounts.
  *
  * Its behaviour is the shared `createSurfaceController`, the same one the
- * browser and React surfaces wrap; this service only exposes its state as
- * a signal and opens and closes the consent dialog for it.
+ * browser and React surfaces wrap. Every action carries the view of the
+ * state last rendered (§3.4 rule 3).
  *
  * @example
  * ```ts
@@ -161,42 +148,53 @@ export class ConsentSession {
 		closeSettings: () => this.#consent.setActiveUI('none'),
 		openSettings: () => this.#consent.setActiveUI('dialog'),
 	};
-	readonly #controls = new Map<string, Signal<SurfaceControl | undefined>>();
+	readonly #controls = new Map<string, Signal<SessionControl | undefined>>();
+	/** The state the page last rendered: what the person saw when they act. */
+	#shown: SurfaceState;
 
-	/** The shared controller's state: footers, rows, links, deliveries. */
+	/** The shared controller's state: banner, footers, rows, links, carriers. */
 	readonly state: Signal<SurfaceState>;
 	/** The current envelope, or `null` before the policy arrives. */
 	readonly envelope: Signal<SurfaceEnvelope | null>;
 	/** `none`, `notice` or `choice`. */
 	readonly firstLayer: Signal<SurfaceEnvelope['firstLayer']>;
-	/**
-	 * Whether the banner shows: from the first time a first layer is due
-	 * until the person answers it, then for the persistent links.
-	 *
-	 * @internal
-	 */
-	readonly bannerDue: Signal<boolean>;
+	/** The surface's wording. @internal */
+	readonly surfaceText: Signal<SurfaceText>;
 
 	constructor() {
-		const browser = isPlatformBrowser(inject(PLATFORM_ID));
 		const controller = createSurfaceController(this.session, {
-			viewportWidth: browser ? window.innerWidth : undefined,
+			adapter: angularSurfaceAdapter(),
 		});
 		this.#controller = controller;
 		const state = signal(controller.getState());
+		this.#shown = state();
 		this.state = state.asReadonly();
 		this.envelope = computed(() => state().envelope);
 		this.firstLayer = computed(() => state().envelope?.firstLayer ?? 'none');
-		this.bannerDue = computed(() => bannerDue(state()));
+		this.surfaceText = computed(() => state().text);
 		const unsubscribe = controller.subscribe(() => {
 			state.set(controller.getState());
 		});
-		const stopViewport = browser
-			? followViewportWidth((width) => controller.setViewportWidth(width))
-			: undefined;
+		const rendered = afterEveryRender(() => {
+			this.#shown = untracked(state);
+		});
+
+		// Leaving settings by any way but Save drops the draft (§3.4: nothing is recorded).
+		let settingsOpen = false;
+		effect(() => {
+			const open = this.#consent.activeUI() === 'dialog';
+			if (settingsOpen && !open) {
+				controller.closeSettings(NO_HOST);
+			}
+			settingsOpen = open;
+		});
+
+		const links = this.#drawRequiredLinks();
 		inject(DestroyRef).onDestroy(() => {
 			unsubscribe();
-			stopViewport?.();
+			rendered.destroy();
+			links();
+			controller.dispose();
 		});
 	}
 
@@ -210,34 +208,66 @@ export class ConsentSession {
 		return this.session.has(target);
 	}
 
-	/** One envelope control by id, as a signal; `undefined` while the envelope does not offer it. */
-	control(id: string): Signal<SurfaceControl | undefined> {
+	/**
+	 * Level 1: one envelope control by id, as a signal, with an action bound
+	 * to the view last rendered and the same draft the stock settings use;
+	 * `undefined` while the envelope does not offer it.
+	 */
+	control(id: string): Signal<SessionControl | undefined> {
 		let entry = this.#controls.get(id);
 		if (!entry) {
-			entry = computed(() =>
-				this.state().envelope?.controls.find((c) => c.id === id)
-			);
+			entry = computed(() => {
+				const state = this.state();
+				const control = state.envelope?.controls.find((c) => c.id === id);
+				if (!control) {
+					return undefined;
+				}
+				const checked =
+					control.value === undefined
+						? undefined
+						: (findRow(state.rowViews, id) ?? control.value === true);
+				return {
+					checked,
+					control,
+					label: state.text.labelOf(control),
+					press: (options = {}) =>
+						this.#pressControl(control, checked, options),
+				};
+			});
 			this.#controls.set(id, entry);
 		}
 		return entry;
 	}
 
-	/** A wording slot (`control.<id>` for a control's label), or `null`. */
+	/** A wording slot, formatted, or `null`. */
 	text(slot: string): SurfaceLabel | null {
 		return this.state().text.slot(slot);
 	}
 
-	/** Press a control through the session, with the view it was pressed in. */
-	press(
-		control: string,
-		options?: SurfacePressOptions
-	): Promise<SurfacePressResult> {
-		return this.#controller.press(control, options);
+	/**
+	 * A footer action on the banner (`first`) or in settings.
+	 *
+	 * @internal
+	 */
+	act(action: PresentationAction, layer: 'first' | 'settings'): void {
+		this.#controller.act(action, layer, this.#host, this.#viewOf(layer));
 	}
 
-	/** @internal */
-	act(action: PresentationAction, layer: 'first' | 'settings'): void {
-		this.#controller.act(action, layer, this.#host);
+	/**
+	 * Presses a control with the view last rendered: the banner's when the
+	 * source is the banner.
+	 *
+	 * @internal
+	 */
+	press(
+		control: string,
+		options: { source?: SurfaceSource; value?: boolean } = {}
+	): Promise<SurfacePressResult> {
+		return this.#controller.press(
+			control,
+			options,
+			this.#viewOf(options.source === 'banner' ? 'first' : 'settings')
+		);
 	}
 
 	/** @internal */
@@ -246,42 +276,63 @@ export class ConsentSession {
 		layer: 'first' | 'settings',
 		right?: string
 	): void {
-		this.#controller.pressRight(control, layer, this.#host, right);
+		this.#controller.pressRight(
+			control,
+			layer,
+			this.#host,
+			right,
+			this.#shown.view
+		);
 	}
 
-	/** @internal */
+	/** "Allow again": a two-step right asks for confirmation first. @internal */
 	lift(control: string, right?: string): void {
-		this.#controller.lift(control, right);
+		this.#controller.lift(control, right, this.#shown.view);
 	}
 
 	/** @internal */
+	confirmLift(): void {
+		void this.#controller.confirmLift();
+	}
+
+	/** @internal */
+	cancelLift(): void {
+		this.#controller.cancelLift();
+	}
+
+	/** Close: `dismiss('close')`. @internal */
 	close(): void {
-		this.#controller.close();
+		this.#controller.close(this.#viewOf('first'));
 	}
 
-	/** @internal */
+	/** An explicit Continue: `dismiss('continue')`. @internal */
+	continue(): void {
+		this.#controller.continue(this.#viewOf('first'));
+	}
+
+	/** A switch row: objection and step switches press at once, others stage. @internal */
 	toggle(control: string, value: boolean): void {
-		this.#controller.toggle(control, value);
+		this.#controller.toggle(control, value, this.#shown.view);
 	}
 
-	/** @internal */
-	cancelConfirm(): void {
-		this.#controller.cancelConfirm();
+	/** Escape or Cancel on settings: closes them and drops the draft. @internal */
+	closeSettings(): void {
+		this.#controller.closeSettings(this.#host);
 	}
 
-	/** Bind an element to a control for the render check. @internal */
+	/** Opens the settings surface. @internal */
+	openSettings(): void {
+		this.#host.openSettings();
+	}
+
+	/** Binds an element to a control for the render check. @internal */
 	bind(control: string, element: Element): () => void {
 		return this.#controller.bind(control, element);
 	}
 
-	/** Mark `targets` delivered once `element` is visible for a frame. @internal */
-	observe(element: Element, targets: readonly string[]): () => void {
-		return this.#controller.observe(element, targets);
-	}
-
-	/** @internal */
-	links(layer: 'first' | 'persistent' | 'settings'): SessionLinks | null {
-		return linksOf(this.state(), layer);
+	/** Delivers `carrier`'s notices once `element` is visible for a frame. @internal */
+	observe(carrier: CarrierId, element: Element): () => void {
+		return this.#controller.observe(carrier, element);
 	}
 
 	/**
@@ -291,11 +342,11 @@ export class ConsentSession {
 	 * @internal
 	 */
 	saveLegacy(type: 'all' | 'custom' | 'necessary'): Promise<void> {
-		const state = untracked(this.state);
 		if (type === 'custom') {
 			this.act('save', 'settings');
 			return Promise.resolve();
 		}
+		const state = untracked(this.state);
 		const action = type === 'all' ? 'accept' : 'reject';
 		const id =
 			state.settings?.controls[action] ?? state.first?.controls[action];
@@ -305,12 +356,99 @@ export class ConsentSession {
 		// oxlint-disable-next-line promise/prefer-await-to-then -- Drops the result.
 		return this.press(id, { source: 'custom-ui' }).then(() => undefined);
 	}
+
+	#viewOf(layer: 'first' | 'settings'): SurfaceView | null {
+		const shown = this.#shown;
+		return layer === 'first' ? (shown.banner?.view ?? shown.view) : shown.view;
+	}
+
+	#pressControl(
+		control: SurfaceControl,
+		checked: boolean | undefined,
+		options: { value?: boolean; source?: SurfaceSource }
+	): void {
+		const source = options.source ?? 'custom-ui';
+		const layer = source === 'banner' ? 'first' : 'settings';
+		if (control.value !== undefined) {
+			const value = options.value ?? !checked;
+			if (DRAFT_KINDS.has(control.kind)) {
+				this.toggle(control.id, value);
+			} else {
+				void this.press(control.id, { source, value });
+			}
+		} else if (control.kind === 'right-link') {
+			this.pressRight(control.id, layer);
+		} else if (control.kind === 'close') {
+			this.close();
+		} else if (control.kind === 'acknowledge') {
+			this.act('dismiss', layer);
+		} else if (control.kind === 'settings-link') {
+			this.openSettings();
+		} else {
+			void this.press(control.id, { source });
+		}
+	}
+
+	/** A persistent right link: an alternative group opens settings, which list each right. */
+	#pressPersistentRight(control: string): void {
+		const entry = this.#shown.view?.envelope.controls.find(
+			(c) => c.id === control
+		);
+		if ((entry?.rights?.length ?? 0) > 1) {
+			this.openSettings();
+			return;
+		}
+		void this.press(control, { source: 'widget' });
+	}
+
+	/** The required links and the contract-2 rules, in `<body>` after the page's sheets. */
+	#drawRequiredLinks(): () => void {
+		const document = inject(DOCUMENT);
+		const theme = inject(ConsentTheme);
+		const styles = inject(ConsentStyles);
+		const renderer = inject(RendererFactory2).createRenderer(null, null);
+		for (const stale of document.querySelectorAll(
+			`style[${STYLE_ATTRIBUTE}="${SESSION_SHEET}"]`
+		)) {
+			renderer.removeChild(stale.parentNode, stale);
+		}
+		const css = renderer.createElement('style');
+		renderer.setAttribute(css, STYLE_ATTRIBUTE, SESSION_SHEET);
+		const nonce = theme.nonce();
+		if (nonce) {
+			renderer.setAttribute(css, 'nonce', nonce);
+		}
+		renderer.appendChild(css, renderer.createText(SESSION_CSS));
+		renderer.appendChild(document.body, css);
+		const links = createRequiredLinks(document, renderer, {
+			bind: (control, element) => this.bind(control, element),
+			observe: (carrier, element) => this.observe(carrier, element),
+			openSettings: () => this.openSettings(),
+			pressNotice: (control) => {
+				void this.press(control, { source: 'widget' });
+			},
+			pressRight: (control) => this.#pressPersistentRight(control),
+		});
+		const order = afterEveryRender(() => links.keepInOrder());
+		const draw = effect(() => {
+			const noStyle = theme.noStyle();
+			styles.ensure(BANNER_SHEETS, noStyle, SURFACE_SCOPES.banner);
+			links.update(this.state(), noStyle);
+		});
+		return () => {
+			order.destroy();
+			draw.destroy();
+			links.destroy();
+			renderer.removeChild(css.parentNode, css);
+		};
+	}
 }
 
 /**
  * Renders the stock components from a contract-2 session's envelope
- * (impl/sdk.md §4.2) and provides {@link ConsentSession}. Add it next to
- * `provideInth()`. Without it the components render as before.
+ * (impl/sdk.md §4.2), draws the links it requires on every page and
+ * provides {@link ConsentSession}. Add it next to `provideInth()`. Without
+ * it the components render as before.
  *
  * @example
  * ```ts
@@ -323,11 +461,15 @@ export class ConsentSession {
  */
 export const provideConsentSession = function provideConsentSession(
 	session: AngularConsentSession
-): Provider[] {
+): (Provider | EnvironmentProviders)[] {
 	return [
 		{ provide: CONSENT_SESSION, useValue: session },
 		ConsentSession,
 		{ provide: LEGACY_SESSION_SAVE, useExisting: ConsentSession },
 		{ provide: SESSION_BINDER, useExisting: ConsentSession },
+		// The required links render whether or not a component asks for the session.
+		provideEnvironmentInitializer(() => {
+			inject(ConsentSession);
+		}),
 	];
 };

@@ -24,9 +24,6 @@ export {
 	provideConsentSession,
 	SESSION_LAYER,
 } from './consent-session';
-export type {
-	AngularConsentSession,
-	SessionLinks,
-	SessionRightEntry,
-} from './consent-session';
+export type { AngularConsentSession, SessionControl } from './consent-session';
+export { appendControlLabel } from './required-links';
 export { SessionBinding } from './session-binding';

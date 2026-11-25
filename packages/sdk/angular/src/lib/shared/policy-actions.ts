@@ -8,6 +8,7 @@ import {
 import type { TemplateRef } from '@angular/core';
 import type { SurfacePresentation } from '@inth/sdk/engine';
 import actionStyles from '@inth/sdk/ui/styles/components/consent-actions';
+import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
 
 import { resolveNoStyle } from '../core/no-style';
 
@@ -50,7 +51,7 @@ export interface PolicyActionContext {
 	template: `<ng-content />
 		@for (group of keyedGroups(); track group.key) {
 			<div
-				[class]="groupClass()"
+				[class]="group.className"
 				[style]="groupStyle() ?? ''"
 				[attr.data-testid]="groupTestId() ?? null"
 				[attr.data-direction]="direction()"
@@ -95,6 +96,11 @@ export class PolicyActions {
 	readonly footerTestId = input<string | undefined>(undefined);
 	/** `data-testid` of each group. */
 	readonly groupTestId = input<string | undefined>(undefined);
+	/**
+	 * Contract 2: the actions of a `weight: 'equal'` group (§4.6). A group
+	 * holding one gets the shared sizing rule.
+	 */
+	readonly equalActions = input<readonly string[]>([]);
 	/** Renders one action. */
 	readonly action = input<TemplateRef<PolicyActionContext> | undefined>(
 		undefined
@@ -119,10 +125,14 @@ export class PolicyActions {
 			.join(' ')
 	);
 	/** @internal */
-	protected readonly keyedGroups = computed(() =>
-		this.actionGroups().map((group, index) => ({
+	protected readonly keyedGroups = computed(() => {
+		const equal = this.equalActions();
+		return this.actionGroups().map((group, index) => ({
+			className: group.some((action) => equal.includes(action))
+				? `${this.groupClass()} ${SESSION_CLASSES.equalWeight}`.trim()
+				: this.groupClass(),
 			group,
 			key: `${group.join('-')}-${index}`,
-		}))
-	);
+		}));
+	});
 }

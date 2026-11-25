@@ -127,28 +127,36 @@ export class HeadlessConsent {
 	}
 
 	#resolve(surface: 'banner' | 'dialog'): HeadlessConsentSurfaceState {
+		const session = this.#session;
+		const state = session?.state();
+		const banner = surface === 'banner';
 		const resolved = resolveConsentPresentation({
+			// Contract 2: the envelope's container and blocking (§4.3).
+			override:
+				state && banner
+					? { ...state.layout, blocking: state.blocking }
+					: undefined,
 			policy: this.#consent.policyRule(),
 			presentation: this.#consent.presentation(),
-			surface: surface === 'banner' ? 'prompt' : 'preferences',
+			surface: banner ? 'prompt' : 'preferences',
 		});
-		const session = this.#session;
-		if (!session) {
-			return { ...resolved, isVisible: this.#consent.activeUI() === surface };
+		const activeUI = this.#consent.activeUI();
+		if (!state) {
+			return { ...resolved, isVisible: activeUI === surface };
 		}
 		// Contract 2: the envelope decides the actions and when they show (§4.2).
-		const state = session.state();
-		const actions = surface === 'banner' ? state.first : state.settings;
-		const activeUI = this.#consent.activeUI();
+		const actions = banner ? state.first : state.settings;
 		return {
 			...resolved,
-			actionGroups: actions?.actionGroups ?? [],
-			isVisible:
-				surface === 'banner'
-					? session.bannerDue() && activeUI !== 'dialog'
-					: activeUI === 'dialog',
-			orderedActions: actions?.orderedActions ?? [],
-			primaryActions: actions?.primaryActions ?? [],
+			actionGroups:
+				actions?.actionGroups ?? (banner ? [] : resolved.actionGroups),
+			isVisible: banner
+				? state.banner !== null && activeUI !== 'dialog'
+				: activeUI === 'dialog',
+			orderedActions:
+				actions?.orderedActions ?? (banner ? [] : resolved.orderedActions),
+			primaryActions:
+				actions?.primaryActions ?? (banner ? [] : resolved.primaryActions),
 		};
 	}
 }
