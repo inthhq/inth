@@ -2612,6 +2612,9 @@ importers:
 
   internals/conformance:
     dependencies:
+      '@inth/policy-packs':
+        specifier: workspace:*
+        version: link:../../packages/policy-packs
       '@inth/sdk-core':
         specifier: workspace:*
         version: link:../../packages/sdk/core
@@ -4825,6 +4828,9 @@ importers:
       '@inth/conformance':
         specifier: workspace:*
         version: link:../../../internals/conformance
+      '@inth/integrations':
+        specifier: workspace:*
+        version: link:../integrations
       '@inth/typescript-config':
         specifier: workspace:*
         version: link:../../../internals/typescript-config
@@ -5026,6 +5032,9 @@ importers:
       '@inth/conformance':
         specifier: workspace:*
         version: link:../../../internals/conformance
+      '@inth/integrations':
+        specifier: workspace:*
+        version: link:../integrations
       '@inth/typescript-config':
         specifier: workspace:*
         version: link:../../../internals/typescript-config
@@ -5396,6 +5405,9 @@ importers:
 
   packages/sdk/ui:
     dependencies:
+      '@inth/policy-packs':
+        specifier: workspace:*
+        version: link:../../policy-packs
       '@inth/sdk-core':
         specifier: workspace:*
         version: link:../core

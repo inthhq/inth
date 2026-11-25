@@ -5,6 +5,7 @@ import type { ReactNode, Ref } from 'react';
 
 import { ConsentButton } from '~/components/shared/primitives/button';
 import type { ConsentButtonProps } from '~/components/shared/primitives/button.types';
+import { useSessionSurface } from '~/context/session-surface-context';
 import { useHasConsentPreferences, usePolicyRule } from '~/hooks';
 
 /**
@@ -29,7 +30,8 @@ export const ConsentDialogLink = createForwardRef<
 >(({ children, noStyle = true, ...props }, ref) => {
 	const policy = usePolicyRule();
 	const hasConsentUI = useHasConsentPreferences();
-	if (!hasConsentUI) {
+	const hasSettings = Boolean(useSessionSurface()?.settings);
+	if (!(hasConsentUI || hasSettings)) {
 		// Nothing to open: without a policy, or under a `none` rule with no
 		// rights, the preference center renders nothing.
 		return null;

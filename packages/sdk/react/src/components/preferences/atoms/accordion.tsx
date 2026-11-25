@@ -16,6 +16,7 @@ import type { BoxProps } from '~/components/shared/primitives/box';
 import { LucideIcon } from '~/components/shared/ui/icon';
 import * as PreferenceItem from '~/components/shared/ui/preference-item';
 import * as RadixSwitch from '~/components/shared/ui/switch';
+import { useSessionSurface } from '~/context/session-surface-context';
 import { useConsentDraftSlice, useConsentDraftStore } from '~/draft';
 import { useExplicitChoice, useRestrictions } from '~/hooks';
 import { useTheme } from '~/hooks/use-theme';
@@ -265,6 +266,7 @@ const ConsentWidgetAccordionRow = ({
 };
 
 const ConsentWidgetAccordionItems = () => {
+	const session = useSessionSurface();
 	// The draft's list, in its order, so every framework lists the same rows
 	// in the same order.
 	const displayedCategories = useConsentDraftSlice(
@@ -292,6 +294,19 @@ const ConsentWidgetAccordionItems = () => {
 			),
 		[displayedCategories]
 	);
+
+	if (session) {
+		const { Row } = session.parts;
+		return session.rowViews.map((row) => (
+			<Row
+				key={row.id}
+				row={row}
+				noStyle={noStyle}
+				Trigger={ConsentWidgetAccordionTrigger}
+				Switch={ConsentWidgetSwitch}
+			/>
+		));
+	}
 
 	return consents.map((consent) => (
 		<ConsentWidgetAccordionRow

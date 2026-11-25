@@ -17,7 +17,9 @@ import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal
 import { BrandingTag } from '~/components/shared/ui/branding';
 import { useComponentConfig } from '~/hooks/use-component-config';
 import { useIABPolicyGuard } from '~/hooks/use-iab-policy-guard';
+import { cnExt as cn } from '~/utils/cn';
 
+import { useEqualWeight } from '../shared/policy-actions';
 import { StreamedConsentSurface } from '../shared/streamed-surface';
 import { ConsentBannerRoot } from './atoms/root';
 import {
@@ -267,6 +269,7 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 	const resolvedLayout = banner.actionGroups;
 	const resolvedDirection = banner.direction;
 	const { shouldFillActions } = banner;
+	const equalWeight = useEqualWeight(banner);
 
 	const renderButton = (type: ConsentBannerButton, className?: string) => {
 		if (!allowedActions.has(type)) {
@@ -274,6 +277,7 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 		}
 
 		const isPrimary = banner.primaryActions.includes(type);
+		const equal = equalWeight?.shared(type);
 
 		switch (type) {
 			case 'reject':
@@ -281,6 +285,7 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 					<ConsentBannerRejectButton
 						consentAction="reject"
 						isPrimary={isPrimary}
+						{...equal}
 						className={className}
 						data-action="reject"
 						data-testid="consent-banner-reject-button"
@@ -293,6 +298,7 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 					<ConsentBannerAcceptButton
 						consentAction="accept"
 						isPrimary={isPrimary}
+						{...equal}
 						className={className}
 						data-action="accept"
 						data-testid="consent-banner-accept-button"
@@ -383,7 +389,10 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 									return (
 										<ConsentBannerFooterSubGroup
 											key={groupKey ? `group-${groupKey}` : `group-${index}`}
-											className={actionStyles.actionGroup}
+											className={cn(
+												actionStyles.actionGroup,
+												equalWeight?.groupClass(filteredItems)
+											)}
 											data-direction={resolvedDirection}
 											data-fill={shouldFillActions ? true : undefined}
 										>

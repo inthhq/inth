@@ -14,7 +14,9 @@ import {
 import type { CSSProperties, FC, HTMLAttributes, ReactNode } from 'react';
 
 import { useHeadlessConsentUI } from '~/component-hooks/use-headless-consent-ui';
+import { useComposedRefs } from '~/components/shared/libs/compose-refs';
 import { ConsentTrackingContext } from '~/context/consent-tracking-context';
+import { useSessionSurface } from '~/context/session-surface-context';
 import { LocalThemeContext } from '~/context/theme-context';
 import {
 	useActiveUI,
@@ -133,6 +135,32 @@ interface ConsentBannerRootProps extends HTMLAttributes<HTMLDivElement> {
 	blocking?: boolean;
 }
 
+/**
+ * Whether the banner is due, and under a contract-2 session the ref that
+ * binds it as the surface (§4.6). The banner shows from the first time a
+ * first layer is due until the person answers it.
+ */
+const useSessionBanner = function useSessionBanner(kernelDue: boolean) {
+	const session = useSessionSurface();
+	const activeUI = useActiveUI();
+	const bindRef = session?.bindRef;
+	const ref = useMemo(() => bindRef?.('surface'), [bindRef]);
+	return session
+		? {
+				container: session.container ?? undefined,
+				due: session.banner !== null && activeUI !== 'dialog',
+				// The early-tap script records this, so a tap replays only on this envelope (§2.5 rule 2).
+				prompt: session.banner?.view.envelope.hash,
+				ref,
+			}
+		: {
+				container: undefined,
+				due: kernelDue,
+				prompt: undefined,
+				ref: undefined,
+			};
+};
+
 const ConsentBannerRootChildren = createForwardRef<
 	HTMLDivElement,
 	ConsentBannerRootChildrenProps
@@ -168,11 +196,11 @@ const ConsentBannerRootChildren = createForwardRef<
 		// Runs on every page, banner or not, so a banner the browser shows
 		// later finds its sheet loaded.
 		const sheetsReady = useSurfaceSheetsReady(BANNER_SHEETS, noStyle);
-		const shouldShowBanner =
-			sheetsReady &&
-			hasConsentUI &&
-			activeUI === 'banner' &&
-			models.includes(model);
+		const session = useSessionBanner(
+			hasConsentUI && activeUI === 'banner' && models.includes(model)
+		);
+		const shouldShowBanner = sheetsReady && session.due;
+		const rootRef = useComposedRefs(ref, session.ref);
 		// A banner that arrives after the page painted fades in, unless it
 		// replaces the static banner from `index.html`.
 		const lateEntry = useLateEntry(shouldShowBanner) && !disableAnimation;
@@ -204,13 +232,14 @@ const ConsentBannerRootChildren = createForwardRef<
 				/>
 				<Overlay />
 				<div
-					ref={ref}
+					ref={rootRef}
 					{...contentStyle}
 					className={finalClassName}
 					data-variant={surface.variant}
 					data-position={surface.position}
 					data-blocking={surface.blocking ? 'true' : undefined}
-					data-prompt={policy.prompt}
+					data-container={session.container}
+					data-prompt={session.prompt ?? policy.prompt}
 					data-model={policy.model}
 					data-entry={lateEntry ? 'late' : undefined}
 					data-testid="consent-banner-root"

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import { useHeadlessConsentUI } from '~/component-hooks/use-headless-consent-ui';
 import type { HeadlessConsentDialogAction } from '~/component-hooks/use-headless-consent-ui';
+import { useSessionSurface } from '~/context/session-surface-context';
 import { useConsentDraft } from '~/draft';
 
 import { PolicyActionsRenderer } from '../shared/policy-actions';
@@ -78,10 +79,11 @@ export const ConsentWidgetPolicyActions = ({
 	const { dialog } = useHeadlessConsentUI();
 	const draft = useConsentDraft();
 	const handleReview = draft.reset;
+	const session = useSessionSurface();
 
 	return (
 		<>
-			{draft.isStale ? (
+			{draft.isStale && !session ? (
 				<div role="alert">
 					The privacy policy changed. Review the current choices before saving.{' '}
 					<button
@@ -97,6 +99,7 @@ export const ConsentWidgetPolicyActions = ({
 				Footer={ConsentWidgetFooter}
 				FooterSubGroup={ConsentWidgetFooterSubGroup}
 				classNames={{}}
+				leading={session ? <session.parts.Links layer="settings" /> : undefined}
 				renderAction={renderAction}
 				renderDefaultAction={renderDefaultAction}
 			/>

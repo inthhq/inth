@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 
 import { useHeadlessConsentUI } from '~/component-hooks/use-headless-consent-ui';
 import { ConsentTrackingContext } from '~/context/consent-tracking-context';
+import { useSessionSurface } from '~/context/session-surface-context';
 import { LocalThemeContext } from '~/context/theme-context';
 import type { ThemeContextValue } from '~/context/theme-context';
 import { useActiveUI, useHasConsentUI, useModel } from '~/hooks';
@@ -55,11 +56,13 @@ const resolveDialogOpen = (
 	models: CoreTypes.Model[],
 	model: CoreTypes.Model | null,
 	open: boolean | undefined,
-	activeUI: string | null
+	activeUI: string | null,
+	session: boolean
 ): boolean => {
 	// Without a resolved policy, or under a `none` rule with no rights, there
 	// is nothing to manage: never open. The model is `null` only then too.
-	if (!hasConsentUI || !models.includes(model ?? 'opt-in')) {
+	// A contract-2 kernel resolves no contract-1 rule: its session decides.
+	if (!session && (!hasConsentUI || !models.includes(model ?? 'opt-in'))) {
 		return false;
 	}
 	return sheetsReady && (open ?? activeUI === 'dialog');
@@ -185,6 +188,7 @@ const ConsentDialogRoot: FC<ConsentDialogRootProps> = ({
 	const textDirection = useTextDirection(language);
 
 	const hasConsentUI = useHasConsentUI();
+	const session = useSessionSurface();
 	// A deferred first-paint sheet the page does not hold yet loads with
 	// the dialog's code; the dialog opens once both are here.
 	const sheetsReady = useSurfaceSheetsReady(DIALOG_SHEETS, noStyle);
@@ -194,7 +198,8 @@ const ConsentDialogRoot: FC<ConsentDialogRootProps> = ({
 		models,
 		model,
 		openProp,
-		activeUI
+		activeUI,
+		session !== null
 	);
 
 	const [isVisible, setIsVisible] = useState(false);

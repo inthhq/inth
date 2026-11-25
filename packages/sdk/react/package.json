@@ -311,6 +311,7 @@
 	"devDependencies": {
 		"@iabtechlabtcf/core": "^1.5.22",
 		"@inth/conformance": "workspace:*",
+		"@inth/integrations": "workspace:*",
 		"@inth/typescript-config": "workspace:*",
 		"@inth/vitest-config": "workspace:*",
 		"@rsbuild/plugin-react": "1.4.6",

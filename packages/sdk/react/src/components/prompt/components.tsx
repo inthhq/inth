@@ -1,13 +1,20 @@
 import type { PolicyRight } from '@inth/sdk/schema/types';
 import actionStyles from '@inth/sdk/ui/styles/components/consent-actions';
 import styles from '@inth/sdk/ui/styles/components/consent-banner';
-import { forwardRef as createForwardRef, isValidElement, useRef } from 'react';
+import {
+	forwardRef as createForwardRef,
+	isValidElement,
+	useMemo,
+	useRef,
+} from 'react';
 import type { ButtonHTMLAttributes, MouseEvent, ReactNode, Ref } from 'react';
 
 import { useConsentLabels } from '~/component-hooks/use-consent-labels';
 import { useHeadlessConsentUI } from '~/component-hooks/use-headless-consent-ui';
 import { useComposedRefs } from '~/components/shared/libs/compose-refs';
 import { Slot } from '~/components/shared/libs/slot';
+import { useConsentTracking } from '~/context/consent-tracking-context';
+import { useSessionSurface } from '~/context/session-surface-context';
 import { usePolicyRule, useSetActiveUI } from '~/hooks';
 import { useFocusTrap } from '~/hooks/use-focus-trap';
 import { useTheme } from '~/hooks/use-theme';
@@ -62,6 +69,9 @@ const ConsentBannerTitle = createForwardRef<
 	Omit<BoxProps, 'slotKey'>
 >(({ children, asChild, ...props }, ref) => {
 	const { title } = useBannerCopy();
+	const session = useSessionSurface();
+	const text = session?.parts.bannerText(session, 'title', children);
+	const own = text ? text.content : children;
 	return (
 		<Box
 			ref={ref as Ref<HTMLDivElement>}
@@ -71,10 +81,15 @@ const ConsentBannerTitle = createForwardRef<
 			{...props}
 			asChild
 		>
-			{asChild && isValidElement(children) ? (
-				children
+			{asChild && isValidElement(own) ? (
+				own
 			) : (
-				<h2>{children ?? title}</h2>
+				<h2
+					lang={text?.lang}
+					dir={text?.dir}
+				>
+					{own ?? title}
+				</h2>
 			)}
 		</Box>
 	);
@@ -108,6 +123,23 @@ const ConsentBannerDescription = createForwardRef<
 		const { description } = useBannerCopy();
 		const { components } = useUIConfig();
 		const { noStyle: contextNoStyle } = useTheme();
+		const session = useSessionSurface();
+		const text = session?.parts.bannerText(session, 'body', children);
+		const own = text ? text.content : children;
+		// Contract 2: the first layer's notice text is what delivers its notice (§4.6).
+		const carrierRef = session?.carrierRef;
+		const carries = Boolean(session?.banner?.body);
+		// Children in place of unlocked pack text are code text: they deliver nothing (§10.10).
+		const code =
+			children !== undefined && session?.banner?.body?.locked !== true;
+		const firstLayerRef = useMemo(
+			() => (carries ? carrierRef?.('firstLayer', code) : undefined),
+			[carrierRef, carries, code]
+		);
+		const composedRef = useComposedRefs(
+			ref as Ref<HTMLDivElement>,
+			firstLayerRef
+		);
 		const context = 'banner';
 		const descriptionProps = mergeSlotProps(
 			components?.description?.[context],
@@ -115,30 +147,33 @@ const ConsentBannerDescription = createForwardRef<
 				baseClassName: styles.description,
 				className,
 				'data-context': context,
+				'data-inth-carrier': carries ? 'firstLayer' : undefined,
 				'data-testid': 'consent-banner-description',
+				dir: text?.dir,
+				lang: text?.lang,
 				noStyle: noStyle ?? contextNoStyle,
 				style,
 				...props,
 			}
 		);
 
-		if (asChild && isValidElement(children)) {
+		if (asChild && isValidElement(own)) {
 			return (
 				<Slot
-					ref={ref as Ref<HTMLDivElement>}
+					ref={composedRef}
 					{...descriptionProps}
 				>
-					{children}
+					{own}
 				</Slot>
 			);
 		}
 
 		return (
 			<div
-				ref={ref as Ref<HTMLDivElement>}
+				ref={composedRef}
 				{...descriptionProps}
 			>
-				{children ?? description}
+				{own ?? description}
 				<InlineLegalLinks
 					links={legalLinks}
 					context="banner"
@@ -422,7 +457,15 @@ export interface ConsentBannerRightLinkProps extends Omit<
 	'children' | 'type'
 > {
 	/** Which persistent right the control keeps reachable. */
-	right: ConsentBannerRight;
+	right?: ConsentBannerRight;
+	/**
+	 * Contract 2: the envelope control this link presses, such as a
+	 * `right-link`. A locked control's label comes from the session's
+	 * wording; `children` and `aria-label` cannot replace it.
+	 */
+	control?: string;
+	/** Contract 2: one right of the control's alternative group, as settings list them. */
+	controlRight?: string;
 	/** Custom label. Defaults to the `rights` translation for `right`. */
 	children?: ReactNode;
 	/** Render the child element instead of a button, keeping the behavior. */
@@ -455,7 +498,18 @@ const ConsentBannerRightLink = createForwardRef<
 	ConsentBannerRightLinkProps
 >(
 	(
-		{ right, children, asChild, className, style, noStyle, onClick, ...props },
+		{
+			right = 'opt-out',
+			control,
+			controlRight,
+			children,
+			asChild,
+			className,
+			style,
+			noStyle,
+			onClick,
+			...props
+		},
 		ref
 	) => {
 		const labels = useConsentLabels();
@@ -463,6 +517,25 @@ const ConsentBannerRightLink = createForwardRef<
 		const { components } = useUIConfig();
 		const { noStyle: contextNoStyle } = useTheme();
 		const setActiveUI = useSetActiveUI();
+		const session = useSessionSurface();
+		if (session && control !== undefined) {
+			return (
+				<session.parts.RightLink
+					ref={ref}
+					control={control}
+					controlRight={controlRight}
+					right={right}
+					asChild={asChild}
+					className={className}
+					style={style}
+					noStyle={noStyle}
+					onClick={onClick}
+					{...props}
+				>
+					{children}
+				</session.parts.RightLink>
+			);
+		}
 		const label = labels.preferenceControls[right];
 		const mergedProps = mergeSlotProps(
 			getSlotProps(components, 'banner.rightLink'),
@@ -531,9 +604,20 @@ const ConsentBannerRights = createForwardRef<
 	ConsentBannerRightsProps
 >(({ rights, children, ...props }, ref) => {
 	const { banner } = useHeadlessConsentUI();
+	const session = useSessionSurface();
+	const { uiSource } = useConsentTracking();
 	const resolvedRights = (rights ?? banner.preferenceControls).filter(
 		(right): right is ConsentBannerRight => right !== 'disclosure'
 	);
+	if (session && children === undefined) {
+		return (
+			<session.parts.Links
+				ref={ref}
+				layer={uiSource === 'banner' ? 'first' : 'settings'}
+				{...props}
+			/>
+		);
+	}
 	if (children === undefined && resolvedRights.length === 0) {
 		return null;
 	}

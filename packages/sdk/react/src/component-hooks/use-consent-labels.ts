@@ -7,6 +7,7 @@ import {
 } from '@inth/sdk/engine';
 import { useMemo } from 'react';
 
+import { useSessionSurface } from '../context/session-surface-context';
 import { useTranslations } from './use-translations';
 
 /** Labels for the controls a consent surface renders. */
@@ -40,11 +41,12 @@ export interface ConsentLabels {
  */
 export const useConsentLabels = function useConsentLabels(): ConsentLabels {
 	const translations = useTranslations();
+	const sessionLabels = useSessionSurface()?.labels;
 	return useMemo(
 		() => ({
-			actions: resolveActionLabels(translations),
+			actions: { ...resolveActionLabels(translations), ...sessionLabels },
 			preferenceControls: resolvePreferenceControlLabels(translations),
 		}),
-		[translations]
+		[translations, sessionLabels]
 	);
 };

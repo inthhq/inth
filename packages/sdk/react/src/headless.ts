@@ -58,5 +58,22 @@ export { useColorScheme } from './hooks/use-color-scheme';
 export { useFocusTrap } from './hooks/use-focus-trap';
 export { useIABPolicyGuard } from './hooks/use-iab-policy-guard';
 export { useScrollLock } from './hooks/use-scroll-lock';
+export {
+	type ReactConsentSession,
+	type SessionSurface,
+	useSessionSurface,
+} from './context/session-surface-context';
+export {
+	ConsentSessionProvider,
+	type ConsentSessionProviderProps,
+} from './session/consent-session-provider';
+export {
+	useConsentSession,
+	useControl,
+	useEnvelope,
+	useFirstLayer,
+	useHas,
+	useText,
+} from './session/hooks';
 // IAB headless hook lives on the `@inth/react/iab` subpath.
 export type { ReactUIOptions } from './types/manager';
