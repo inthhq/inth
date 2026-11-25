@@ -6326,8 +6326,8 @@ const facade = function facade(
 	};
 	const session: ConsentSession = {
 		acknowledge: (options = {}) => {
-			const env = envelopeFor(core, scope);
-			if (env === null) {
+			const current = envelopeFor(core, scope);
+			if (current === null) {
 				return Promise.resolve({ ok: false, reason: 'policy-pending' });
 			}
 			if (
@@ -6336,7 +6336,9 @@ const facade = function facade(
 			) {
 				return Promise.resolve({ ok: false, reason: 'stale-view' });
 			}
-			// A notice.acknowledged comes only from the envelope's acknowledge control (api.md §4.3 step 5).
+			// A notice.acknowledged comes only from an acknowledge control (api.md §4.3 step 5): the
+			// envelope's, or the one the view showed, which stays on screen once delivered (§4.6).
+			const env = options.view?.envelope ?? current;
 			const control = env.controls.find((c) => c.kind === 'acknowledge');
 			const notice = noticeFor(core, env, scope, options.notice);
 			if (
@@ -6345,6 +6347,16 @@ const facade = function facade(
 				notice.version !== control.notice.version
 			) {
 				return Promise.resolve({ ok: false, reason: 'not-in-envelope' });
+			}
+			if (
+				!core.view?.policy.notices.some(
+					(n) =>
+						n.scope === scope &&
+						n.id === notice.id &&
+						n.version === notice.version
+				)
+			) {
+				return Promise.resolve({ ok: false, reason: 'stale-view' });
 			}
 			return submit(
 				core,
