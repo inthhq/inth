@@ -64,11 +64,15 @@ def fetch_json(path: str, body: dict | None = None) -> dict:
 # MARK: UI
 
 def hierarchy() -> ET.Element:
-    for _ in range(5):
+    # UiAutomation times out connecting while system_server is busy after a first boot.
+    deadline = time.monotonic() + 60
+    while True:
         dumped = device('exec-out', 'uiautomator', 'dump', '/dev/tty')
         start, end = dumped.find('<?xml'), dumped.rfind('</hierarchy>')
         if start != -1 and end != -1:
             return ET.fromstring(dumped[start:end + len('</hierarchy>')])
+        if time.monotonic() > deadline:
+            break
         time.sleep(0.5)
     raise JourneyFailure(f'UIAutomator returned no hierarchy: {dumped[-400:]}')
 

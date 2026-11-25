@@ -251,6 +251,8 @@ for p in list(range(5554, 5580, 2)) + [5582, 5584]:
   for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
     "${ADB}" -s "${DEVICE}" shell settings put global "${setting}" 0
   done
+  # Play services is busy for minutes after a first boot, and its ANR dialog would cover the journey.
+  "${ADB}" -s "${DEVICE}" shell settings put global hide_error_dialogs 1
   # JS/instrumentation keep a stable device endpoint; only this owned emulator is reversed.
   "${ADB}" -s "${DEVICE}" reverse tcp:3000 "tcp:${BACKEND_PORT}"
   "${ADB}" -s "${DEVICE}" shell input keyevent 224

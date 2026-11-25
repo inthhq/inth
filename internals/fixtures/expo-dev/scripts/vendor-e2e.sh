@@ -423,6 +423,8 @@ for p in range(5560, 5586, 2):
   for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
     "${ADB}" -s "${DEVICE}" shell settings put global "${setting}" 0
   done
+  # Play services is busy for minutes after a first boot, and its ANR dialog would cover the journey.
+  "${ADB}" -s "${DEVICE}" shell settings put global hide_error_dialogs 1
   "${ADB}" -s "${DEVICE}" reverse tcp:3000 "tcp:${BACKEND_PORT}"
   # Firebase cannot be redirected; its verbose log is the evidence for its consent state.
   "${ADB}" -s "${DEVICE}" shell setprop log.tag.FA VERBOSE

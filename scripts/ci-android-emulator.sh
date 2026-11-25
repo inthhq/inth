@@ -57,6 +57,9 @@ start)
 	for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
 		"${ADB}" -s "${SERIAL}" shell settings put global "${setting}" 0
 	done
+	# Play services is busy for minutes after a first boot, and its ANR dialog
+	# would cover the screen the tests read.
+	"${ADB}" -s "${SERIAL}" shell settings put global hide_error_dialogs 1
 	if [[ -n "${GITHUB_ENV:-}" ]]; then
 		echo "ANDROID_SERIAL=${SERIAL}" >> "${GITHUB_ENV}"
 	fi
