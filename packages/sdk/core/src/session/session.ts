@@ -2152,16 +2152,19 @@ const prune = function prune(
 			continue;
 		}
 		const key = act.command.idempotencyKey;
-		// An act storage never held is settled against this session's own state, its receipt with it.
+		// An act storage never held is settled against this session's own state, its receipt with it. One this
+		// tab's pending key still lists is held there, and another tab may store it from there: it stays until
+		// that key no longer lists it.
 		const memory = tx.unsaved(key);
 		const gen = memory ? Math.max(written.gen, core.stateGen) : written.gen;
 		const held =
 			act.status === 'acknowledged' &&
 			(act.ackGen ?? 0) <= gen &&
-			(memory ||
-				!act.receipt ||
-				written.receipts === null ||
-				written.receipts.has(key));
+			(memory
+				? !tx.pendingListed(key)
+				: !act.receipt ||
+					written.receipts === null ||
+					written.receipts.has(key));
 		if (
 			held ||
 			(!isMirrored(act) && act.status !== 'acknowledged') ||

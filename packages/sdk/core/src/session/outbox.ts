@@ -353,6 +353,8 @@ export interface OutboxTx {
 	claimable: (act: QueuedAct) => boolean;
 	/** Whether no other tab can see the act yet: its write failed, or this transaction stores it. */
 	unsaved: (idempotencyKey: string) => boolean;
+	/** Whether this tab's pending key, as last written, lists the act: another tab may store it from there. */
+	pendingListed: (idempotencyKey: string) => boolean;
 	/** Per-tab documents: copies the acts of stale tabs that `take` accepts into this tab's document. */
 	adopt: (take: (act: QueuedAct) => boolean) => void;
 	/** Whether this transaction stores acts of a gone tab's pending key: none is sent before it is stored. */
@@ -718,8 +720,9 @@ export const createOutbox = function createOutbox(
 		) {
 			return;
 		}
+		// A settled act is this tab's alone: no other tab stores it from here.
 		const shown = unsaved.filter(
-			(a) => !barred(a) && (a.clearGen ?? 0) <= highestClear
+			(a) => isMirrored(a) && !barred(a) && (a.clearGen ?? 0) <= highestClear
 		);
 		const acts = shown.length === 0 ? null : JSON.stringify(shown);
 		// Rewritten while this tab holds them, whether or not a write fails, so no other tab takes it for gone.
@@ -1220,6 +1223,9 @@ export const createOutbox = function createOutbox(
 			clearedGen: (stream) => doc.streams[stream]?.clearedGen ?? 0,
 			find,
 			gen: (stream) => doc.streams[stream]?.gen ?? 0,
+			pendingListed: (k) =>
+				pendingWritten !== null &&
+				(JSON.parse(pendingWritten) as QueuedAct[]).some((a) => keyOf(a) === k),
 			personGen: (stream) => doc.streams[stream]?.personGen ?? 0,
 			remove(k) {
 				const act = find(k);
