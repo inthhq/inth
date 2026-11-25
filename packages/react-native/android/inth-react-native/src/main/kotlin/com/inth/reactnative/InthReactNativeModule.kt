@@ -290,6 +290,74 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		}
 	}
 
+	/**
+	 * Store the contract-2 session's gate state for the pre-JS gate. Needs no core: the
+	 * state is the JavaScript session's, and the core never reads it. A payload that does
+	 * not parse, or a write that fails, leaves nothing stored, so the gate reads closed.
+	 */
+	override fun setSessionGateState(state: String, promise: Promise) {
+		val store = gateStore
+		if (InthPolicyGateStore.parse(state) == null) {
+			store.clear()
+			promise.reject(REJECT_SESSION_GATE_STATE, "The session gate state could not be read, so the stored one was dropped and the pre-JS gate reads closed.")
+			return
+		}
+		if (!store.save(state)) {
+			store.clear()
+			promise.reject(REJECT_SESSION_GATE_STATE_NOT_STORED, "The session gate state could not be stored, so the pre-JS gate reads closed until the next write.")
+			return
+		}
+		promise.resolve(null)
+	}
+
+	/**
+	 * Remove the contract-2 session's gate state, so the pre-JS gate reads contract 1.
+	 * Resolves once nothing is stored, including when nothing was.
+	 */
+	override fun clearSessionGateState(promise: Promise) {
+		if (!gateStore.clear()) {
+			promise.reject(REJECT_SESSION_GATE_STATE_NOT_CLEARED, "The stored session gate state could not be removed, so the pre-JS gate may still read contract 2.")
+			return
+		}
+		promise.resolve(null)
+	}
+
+	private val gateStore by lazy { InthPolicyGateStore.create(context) }
+
+	/**
+	 * Show the stock screens for the contract-2 session, or update them. JavaScript's session
+	 * records every act; the screens send what the person did back as `onSessionScreenIntent`.
+	 */
+	override fun showSessionScreen(screen: String, promise: Promise) {
+		if (!InthNativeUi.AVAILABLE) {
+			promise.reject(InthPayload.REJECT_NATIVE_UI_EXCLUDED, InthPayload.MESSAGE_NATIVE_UI_EXCLUDED); return
+		}
+		if (!ensureCore()) { promise.reject(REJECT_NOT_BOOTSTRAPPED, InthPayload.MESSAGE_NOT_BOOTSTRAPPED); return }
+		context.runOnUiQueueThread {
+			val activity = context.currentActivity
+			val core = Inth.current
+			if (activity == null || activity.isFinishing || core == null) {
+				promise.reject("INTH_PRESENTER_UNAVAILABLE", "Native presenter needs an active Activity and installed core"); return@runOnUiQueueThread
+			}
+			try {
+				if (InthNativeUi.showSession(activity, core, screen, ::publish)) promise.resolve(null)
+				else promise.reject(REJECT_SESSION_SCREEN, "The session screen could not be read.")
+			} catch (error: IllegalArgumentException) {
+				promise.reject("INTH_PRESENTER_INVALID_URL", error.message, error)
+			}
+		}
+	}
+
+	/** Take the contract-2 screens off screen. Records nothing. */
+	override fun closeSessionScreen(promise: Promise) {
+		context.runOnUiQueueThread { InthNativeUi.closeSession(); promise.resolve(null) }
+	}
+
+	/** Hand the contract-2 screens JavaScript's answer to one of their intents. */
+	override fun answerSessionIntent(id: String, result: String, promise: Promise) {
+		context.runOnUiQueueThread { InthNativeUi.answerSession(id, result); promise.resolve(null) }
+	}
+
 	override fun addListener(eventName: String) {
 		listenerCount += 1
 	}
@@ -385,5 +453,9 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		const val REJECT_RESET = "INTH_RESET_FAILED"
 		const val REJECT_NOT_BOOTSTRAPPED = "INTH_NOT_BOOTSTRAPPED"
 		const val REJECT_SETTINGS = "INTH_INVALID_SETTINGS"
+		const val REJECT_SESSION_GATE_STATE = "INTH_SESSION_GATE_STATE_REJECTED"
+		const val REJECT_SESSION_GATE_STATE_NOT_STORED = "INTH_SESSION_GATE_STATE_NOT_STORED"
+		const val REJECT_SESSION_GATE_STATE_NOT_CLEARED = "INTH_SESSION_GATE_STATE_NOT_CLEARED"
+		const val REJECT_SESSION_SCREEN = "INTH_SESSION_SCREEN_REJECTED"
 	}
 }

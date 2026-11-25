@@ -13,6 +13,8 @@ import { Text, View } from 'react-native';
 
 import { useSaveConsents } from '../hooks/use-consent-actions';
 import { useConsentSelector } from '../hooks/use-consent-selector';
+import { useActiveConsentSession } from '../hooks/use-consent-session';
+import { ConsentSessionContent } from './consent-dialog';
 import { ConsentBrandingTag } from './internal/branding-tag';
 import {
 	isConsentCategoryRowsEqual,
@@ -279,6 +281,7 @@ export const ConsentPreferences = ({
 }: ConsentPreferencesProps): ReactNode => {
 	const copy = useConsentSelector(selectConsentCopy, isConsentCopyEqual);
 	const surface = useConsentStyles({ presentation, styles, theme });
+	const session = useActiveConsentSession();
 
 	const branding = hideBranding ? undefined : (
 		<ConsentBrandingTag
@@ -300,10 +303,19 @@ export const ConsentPreferences = ({
 			presentation={presentation}
 			styles={surface}
 		>
-			<ConsentPreferencesContent
-				copy={copy}
-				onRequestClose={onRequestClose}
-			/>
+			{session === null ? (
+				<ConsentPreferencesContent
+					copy={copy}
+					onRequestClose={onRequestClose}
+				/>
+			) : (
+				<ConsentSessionContent
+					copy={copy}
+					onRequestClose={onRequestClose}
+					session={session}
+					title={copy.dialogTitle}
+				/>
+			)}
 		</ConsentSurface>
 	);
 };

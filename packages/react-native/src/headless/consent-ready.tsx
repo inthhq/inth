@@ -6,6 +6,10 @@ import type { ReactNode } from 'react';
 
 import type { ConsentActions } from '../hooks/use-consent-actions';
 import { useConsentActions } from '../hooks/use-consent-actions';
+import {
+	useActiveConsentSession,
+	useEnvelope,
+} from '../hooks/use-consent-session';
 import { useConsentStatus } from '../hooks/use-consent-status';
 import type { ConsentStatus } from '../lib/selectors';
 
@@ -39,7 +43,7 @@ export interface ConsentReadyProps {
  *
  * Useful around a screen whose first paint would look wrong under a deny-all
  * snapshot: while `ready` is false or `policyPending` is true, the fallback
- * shows instead.
+ * shows instead. Under contract 2 it waits for the session's envelope.
  *
  * @param props - Gate props.
  * @param props.children - Rendered once the snapshot can be trusted.
@@ -52,8 +56,12 @@ export const ConsentReady = ({
 }: ConsentReadyProps): ReactNode => {
 	const status = useConsentStatus();
 	const actions = useConsentActions();
+	const session = useActiveConsentSession();
+	const sessionReady = useEnvelope() !== null;
 
-	if (!status.ready || status.policyPending) {
+	if (
+		session === null ? !status.ready || status.policyPending : !sessionReady
+	) {
 		return fallback;
 	}
 

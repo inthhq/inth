@@ -280,20 +280,56 @@ export const presentConsentPrompt = async (
 	return announce(await callNativePrompt(privacyPolicyUrl), 'prompt');
 };
 
+/** The session id `presentPreferences` answers with while the contract-2 screens show settings. */
+const SESSION_SCREEN_ID = 'session-screen';
+
+/** The contract-2 native screens the provider connected, or `null`. */
+let sessionScreens: { readonly showSettings: () => void } | null = null;
+
+/**
+ * Route `presentPreferences` to the contract-2 native screens while they
+ * are connected, so it opens the session's settings rather than the
+ * contract-1 ones.
+ *
+ * @internal
+ * @param screens - The connected screens.
+ * @returns Stop routing, if these are still the screens.
+ */
+export const setSessionScreens = (screens: {
+	readonly showSettings: () => void;
+}): (() => void) => {
+	sessionScreens = screens;
+	return () => {
+		if (sessionScreens === screens) {
+			sessionScreens = null;
+		}
+	};
+};
+
 /** Open native standing preferences, including when no prompt is owed.
+ * Under contract 2 they are the session's settings on the native screens.
  * @param privacyPolicyUrl - The app's HTTPS privacy-policy URL.
  * @returns The existing or newly opened session.
  */
 export const presentPreferences = async (
 	privacyPolicyUrl: string
-): Promise<ConsentPresenterSession> =>
-	announce(
+): Promise<ConsentPresenterSession> => {
+	if (sessionScreens !== null) {
+		sessionScreens.showSettings();
+		return {
+			presentation: 'preferences',
+			sessionId: SESSION_SCREEN_ID,
+			status: 'presented',
+		};
+	}
+	return announce(
 		remember(
 			parseSession(await getNativeInth().presentPreferences(privacyPolicyUrl)),
 			privacyPolicyUrl
 		),
 		'preferences'
 	);
+};
 
 /** Request closing one native session. Dirty drafts require native confirmation.
  * @param sessionId - Identity returned when the session opened. Obsolete IDs do nothing.

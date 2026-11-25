@@ -62,6 +62,21 @@ export interface ConsentCopy {
 	 * not a string a translation gets to change.
 	 */
 	readonly securedBy: string;
+	/**
+	 * Contract 2 only: fallbacks for controls the contract-1 bundle has no
+	 * words for. The session's wording comes first, and a locked control's
+	 * label is always the pack's.
+	 */
+	readonly signalStatus: string;
+	readonly noticeAtCollection: string;
+	readonly rightExercised: string;
+	/** Label of the action that withdraws an exercised right. */
+	readonly liftRight: string;
+	/** What the confirmation of that withdrawal says above its button. */
+	readonly confirmRightLiftDescription: string;
+	readonly confirmRightLift: string;
+	/** Shown when a save was refused because a choice changed since the view it was made in. */
+	readonly staleChoice: string;
 }
 
 /**
@@ -79,18 +94,26 @@ const ENGLISH: Omit<ConsentCopy, 'categories'> = {
 	bannerDescription:
 		'Choose how your data may be used. You can change this at any time.',
 	bannerTitle: 'We value your privacy',
+	confirmRightLift: 'Confirm',
+	confirmRightLiftDescription:
+		'Confirm that you want to withdraw this request. This expires in 15 minutes.',
 	customize: 'Customize',
 	dialogDescription: 'Pick the categories you allow below.',
 	dialogTitle: 'Privacy Settings',
 	dismiss: 'Dismiss',
+	liftRight: 'Withdraw this request',
+	noticeAtCollection: 'Notice at Collection',
 	noticeDescription:
 		'We process your data to deliver this app. Learn more in the settings.',
 	noticeTitle: 'How we use your data',
 	preferences: 'Manage preferences',
 	rejectAll: 'Reject All',
+	rightExercised: 'Your request was recorded.',
 	save: 'Save Settings',
 	saveError: 'Your choices could not be saved. Try again.',
 	securedBy: 'Secured by',
+	signalStatus: 'Opt-Out Request Honored',
+	staleChoice: 'A choice changed since you opened this. Review and save again.',
 };
 
 /**
@@ -360,6 +383,13 @@ export const resolveConsentCopy = function resolveConsentCopy(
 		// a verb a subject presses, and this one is the lead-in to a brand name.
 		securedBy: text(common.securedBy, ENGLISH.securedBy),
 		...bannerCopy(banner),
+		confirmRightLift: ENGLISH.confirmRightLift,
+		confirmRightLiftDescription: ENGLISH.confirmRightLiftDescription,
+		liftRight: ENGLISH.liftRight,
+		noticeAtCollection: ENGLISH.noticeAtCollection,
+		rightExercised: ENGLISH.rightExercised,
+		signalStatus: ENGLISH.signalStatus,
+		staleChoice: ENGLISH.staleChoice,
 		...managerCopy(source),
 		categories: categoryMap(source.consentTypes),
 	};

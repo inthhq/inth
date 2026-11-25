@@ -220,6 +220,55 @@ object ConsentHost {
 
     fun close(sessionID: String) { current()?.takeIf { it.id == sessionID }?.presenter?.requestClose() }
 
+    /** The contract-2 screens a runtime's session drives: their presenter, and the view drawing it. */
+    private var envelopeSession: ConsentEnvelopeSession? = null
+    private var envelopePresenter: ConsentPresenter? = null
+    private var envelopeView = WeakReference<ComposeView>(null)
+
+    /**
+     * Show the contract-2 screens for [screen] on [activity], or update the ones on screen. The
+     * runtime's session records every act: [send] carries each `NativeSessionIntent` to it, and
+     * [answerEnvelope] brings its answers back. The core's prompt is not configured meanwhile.
+     */
+    fun showEnvelope(activity: Activity, core: ConsentCore, screen: ConsentEnvelopeScreen, privacyPolicyUrl: String, send: (String) -> Unit) {
+        val current = envelopeSession
+        if (current != null) current.update(screen)
+        else {
+            val session = ConsentEnvelopeSession(screen, send = send)
+            val presenter = envelopePresenter?.takeIf { it.core === core } ?: ConsentPresenter(core, autoPresent = false)
+            presenter.show(session)
+            envelopePresenter = presenter
+            envelopeSession = session
+        }
+        val presenter = envelopePresenter ?: return
+        val existing = envelopeView.get()
+        if (existing?.isAttachedToWindow == true && existing.context === activity) return
+        removeEnvelopeView()
+        val view = ComposeView(activity)
+        view.setContent { InthConsent(presenter, privacyPolicyUrl, noticeModifier = Modifier.fillMaxWidth()) }
+        activity.findViewById<ViewGroup>(android.R.id.content).addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        envelopeView = WeakReference(view)
+    }
+
+    /** Hand the contract-2 screens the session's answer to one of their intents. */
+    fun answerEnvelope(id: String, result: String) { envelopeSession?.answer(id, result) }
+
+    /** Take the contract-2 screens down. Records nothing. */
+    fun closeEnvelope() {
+        envelopePresenter?.endEnvelope()
+        envelopeSession = null
+        removeEnvelopeView()
+    }
+
+    private fun removeEnvelopeView() {
+        envelopeView.get()?.let {
+            (it.parent as? ViewGroup)?.removeView(it)
+            it.disposeComposition()
+        }
+        envelopeView.clear()
+    }
+
     /**
      * Detach a torn-down runtime without cancelling native durable work. A session on screen stays
      * for the person to finish; nothing presents by itself until a runtime configures this host again.

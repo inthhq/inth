@@ -39,7 +39,12 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
     val snapshot get() = draft.snapshot
     var presentationID by mutableStateOf<String?>(null); private set
     var preferences by mutableStateOf(false); private set
-    val pending get() = draft.isSaving
+    val pending get() = envelope?.busy ?: draft.isSaving
+    /**
+     * A contract-2 screen another runtime's session drives (React Native). While set, the stock
+     * screens render its envelope instead of the core's prompt, and record nothing themselves.
+     */
+    var envelope by mutableStateOf<ConsentEnvelopeSession?>(null); private set
     /** The action being committed while [pending], so only its control shows progress. */
     val pendingAction get() = draft.savingAction?.let(::action)
     /** `true` once a commit has taken long enough to deserve a spinner. */
@@ -90,8 +95,9 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
      */
     private val promptKey get() = "${snapshot.resolution.fingerprint}:${snapshot.promptRequirement.acknowledge}:${snapshot.promptRequirement.reason}:${snapshot.promptOwedSince}"
     val iab get() = draft.isIab
-    val noticeVisible get() = snapshot.ready && !snapshot.policyPending && snapshot.promptRequirement.notice && !snapshot.promptRequirement.acknowledge && presentationID == null
-        && (autoPresent || requestedNotice == promptKey)
+    val noticeVisible: Boolean get() = envelope?.let { it.shows == ConsentEnvelopeSession.Shows.NOTICE || it.shows == ConsentEnvelopeSession.Shows.PERSISTENT_LINKS }
+        ?: (snapshot.ready && !snapshot.policyPending && snapshot.promptRequirement.notice && !snapshot.promptRequirement.acknowledge && presentationID == null
+        && (autoPresent || requestedNotice == promptKey))
     val listUnavailable get() = draft.listUnavailable
     val dirty get() = draft.isDirty
     /** The language every label is shown in; see [ConsentDraft.language]. */
@@ -124,7 +130,7 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
     val providerPrerequisiteNames get() = listOf(1, 3, 4).mapNotNull { disclosure?.list?.purposes?.get(it)?.name }
     /** Open an owed prompt now if [autoPresent] says so. Idempotent; a host calls it before it reports an outcome, so the prompt that follows is on screen first. */
     internal fun presentIfOwed() {
-        if (autoPresent && snapshot.ready && !snapshot.policyPending && snapshot.promptRequirement.acknowledge && presentationID == null && !pending && suppressed != promptKey) {
+        if (envelope == null && autoPresent && snapshot.ready && !snapshot.policyPending && snapshot.promptRequirement.acknowledge && presentationID == null && !pending && suppressed != promptKey) {
             presentationID = UUID.randomUUID().toString(); preferences = false; fromFirst = false; loadDraft()
             automaticSession = presentationID
         }
@@ -143,12 +149,13 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
     }
     /** Open standing privacy settings without replacing an in-flight presentation. */
     fun presentPreferences() {
+        envelope?.let { it.openSettings(); return }
         if (pending || presentationID != null) return
         presentationID = UUID.randomUUID().toString(); preferences = true; fromFirst = false; loadDraft()
     }
     /** Open an owed prompt without replacing an existing draft. An owed notice shows as the notice card. */
     fun presentPrompt() {
-        if (pending || presentationID != null) return
+        if (envelope != null || pending || presentationID != null) return
         draft.sync()
         if (snapshot.policyPending) return
         if (snapshot.promptRequirement.notice && !snapshot.promptRequirement.acknowledge) { requestedNotice = promptKey; return }
@@ -157,13 +164,19 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
     }
     /** An obsolete host close must never dismiss a newer presentation. */
     fun requestClose(sessionID: String) { if (presentationID == sessionID) requestClose() }
-    fun customize() { if (!pending) { preferences = true; fromFirst = true; loadDraft() } }
+    fun customize() {
+        envelope?.let { it.openSettings(); return }
+        if (!pending) { preferences = true; fromFirst = true; loadDraft() }
+    }
     fun loadDraft() = draft.reset()
     internal fun initialChoices(presentation: IabPresentation, firstTime: Boolean): IabChoices = initialIabChoices(presentation, firstTime)
     fun restricted(category: ConsentCategory): Boolean = draft.isRestricted(category)
     fun setCategory(category: ConsentCategory, enabled: Boolean) = draft.setCategory(category, enabled)
     fun edit(transform: (IabChoices) -> IabChoices) = draft.edit(transform)
-    fun requestClose() { if (!pending) { if (dirty) confirmDiscard = true else discard() } }
+    fun requestClose() {
+        envelope?.let { it.closeSettings(); return }
+        if (!pending) { if (dirty) confirmDiscard = true else discard() }
+    }
     fun discard() {
         if (pending) return
         confirmDiscard = false
@@ -175,7 +188,7 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
      * nothing there; otherwise it dismisses this SDK window, never the activity.
      */
     fun backFromFirstLayer() {
-        if (pending || iab) return
+        if (envelope != null || pending || iab) return
         closeSession(ConsentPresenterOutcome.DISMISSED)
     }
     /**
@@ -190,6 +203,45 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
         onOutcome?.invoke(outcome)
         presentIfOwed()
     }
+    /** Show the screens for a contract-2 session in place of the core's prompt. */
+    fun show(session: ConsentEnvelopeSession) {
+        if (draft.isSaving) return
+        envelope?.onChange = null
+        envelope = session
+        session.onChange = { if (envelope === session) followEnvelope() }
+        confirmDiscard = false
+        followEnvelope()
+    }
+
+    /** Take the contract-2 screens down. The core's prompt shows again when it is owed. */
+    fun endEnvelope() {
+        val session = envelope ?: return
+        session.onChange = null
+        envelope = null
+        presentationID = null; preferences = false; fromFirst = false
+        presentIfOwed()
+    }
+
+    /**
+     * The first layer and settings opened from it cover the screen; settings the host asked for
+     * on their own are standing settings.
+     */
+    private fun followEnvelope() {
+        val session = envelope ?: return
+        when (session.shows) {
+            ConsentEnvelopeSession.Shows.CHOICE -> {
+                if (presentationID == null) presentationID = UUID.randomUUID().toString()
+                preferences = false; fromFirst = false
+            }
+            ConsentEnvelopeSession.Shows.SETTINGS -> {
+                if (presentationID == null) { presentationID = UUID.randomUUID().toString(); fromFirst = false }
+                else if (!preferences) fromFirst = true
+                preferences = true
+            }
+            else -> { presentationID = null; preferences = false; fromFirst = false }
+        }
+    }
+
     fun retry() { lastAction?.let(::commit) }
     fun refresh() = draft.refresh()
     /** All/necessary go to the core's accepting/withdrawing authority unchanged. */

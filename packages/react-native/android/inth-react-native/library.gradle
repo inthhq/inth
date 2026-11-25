@@ -284,6 +284,7 @@ dependencies {
 // makes a changed file rerun the tests instead of replaying a cached pass. A host app has no
 // fixtures beside the package, and never runs these tests.
 File nativeProtocolDir = new File(packageRoot.parentFile, 'native-protocol')
+File policyPackVectorsDir = new File(packageRoot.parentFile, 'policy-packs/vectors')
 tasks.withType(Test).configureEach {
 	systemProperty 'inth.spec.file', new File(specRoot, 'NativeInth.ts').absolutePath
 	systemProperty 'inth.stub.spec.file', stubSpec.absolutePath
@@ -291,6 +292,9 @@ tasks.withType(Test).configureEach {
 	inputs.file(stubSpec).withPropertyName('inthStubSpec').withPathSensitivity(PathSensitivity.RELATIVE)
 	if (nativeProtocolDir.isDirectory()) {
 		inputs.dir(nativeProtocolDir).withPropertyName('nativeProtocolFixtures').withPathSensitivity(PathSensitivity.RELATIVE)
+	}
+	if (policyPackVectorsDir.isDirectory()) {
+		inputs.dir(policyPackVectorsDir).withPropertyName('policyPackVectors').withPathSensitivity(PathSensitivity.RELATIVE)
 	}
 }
 

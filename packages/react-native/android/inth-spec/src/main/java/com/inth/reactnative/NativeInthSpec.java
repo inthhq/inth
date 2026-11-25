@@ -93,6 +93,16 @@ public abstract class NativeInthSpec extends ReactContextBaseJavaModule implemen
 	public abstract void closeConsentPresenter(String sessionId, Promise promise);
 	@ReactMethod
 	public abstract void configureAutoPresent(String settings, Promise promise);
+	@ReactMethod
+	public abstract void setSessionGateState(String state, Promise promise);
+	@ReactMethod
+	public abstract void clearSessionGateState(Promise promise);
+	@ReactMethod
+	public abstract void showSessionScreen(String screen, Promise promise);
+	@ReactMethod
+	public abstract void closeSessionScreen(Promise promise);
+	@ReactMethod
+	public abstract void answerSessionIntent(String id, String result, Promise promise);
 
 
 	@ReactMethod

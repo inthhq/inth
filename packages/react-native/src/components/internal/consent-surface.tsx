@@ -58,6 +58,11 @@ import { useModalA11y } from './use-modal-a11y';
 import type { ModalA11y } from './use-modal-a11y';
 import { usePromptMotion } from './use-prompt-motion';
 import { useReducedMotion } from './use-reduced-motion';
+import {
+	createVisibilitySignal,
+	useVisibleOnce,
+	VisibilityContext,
+} from './use-visible-once';
 
 /** Fills the screen so the sheet can sit at its bottom edge. */
 const FILL: ViewStyle = { flex: 1 };
@@ -110,6 +115,20 @@ export interface ConsentSurfaceFrame {
 export interface ConsentSurfaceSlotProps {
 	/** Content of the slot. */
 	readonly children: ReactNode;
+}
+
+/** Props for {@link ConsentSurfaceBody}. */
+export interface ConsentSurfaceBodyProps extends ConsentSurfaceSlotProps {
+	/**
+	 * Run once the body itself is half on screen for a frame after the
+	 * surface finished presenting; `null` to wait. What it shows counts as
+	 * delivered then.
+	 */
+	readonly onVisible?: (() => void) | null;
+	/** What the body shows; a change measures again. */
+	readonly visibleKey?: string;
+	/** Locates the body, and lets a test place it in the window. */
+	readonly testID?: string;
 }
 
 /** `null` outside a surface, which is what makes the accessor throw. */
@@ -179,8 +198,23 @@ export const ConsentSurfaceTitle = ({
  */
 export const ConsentSurfaceBody = ({
 	children,
-}: ConsentSurfaceSlotProps): ReactNode => {
+	onVisible = null,
+	testID,
+	visibleKey = '',
+}: ConsentSurfaceBodyProps): ReactNode => {
 	const { maxBodyHeight, parts, presentation } = useConsentSurfaceFrame();
+	const surface = useContext(VisibilityContext);
+	const [bodyRef, handleBodyLayout] = useVisibleOnce(
+		onVisible,
+		visibleKey,
+		surface
+	);
+	// The rows inside are clipped to the body as it scrolls, inside the window.
+	const signal = useMemo(
+		() => createVisibilitySignal({ clipped: true, parent: surface }),
+		[surface]
+	);
+	const handleScroll = signal.notify;
 	// What the list asks for, as the list itself reports it. Nothing above this
 	// point can know it: the card is content-sized, and a scroll view that is
 	// asked to size itself reports something other than what it draws.
@@ -204,8 +238,19 @@ export const ConsentSurfaceBody = ({
 	return (
 		<ScrollView
 			keyboardShouldPersistTaps="handled"
+			onLayout={() => {
+				handleBodyLayout();
+				signal.notify();
+			}}
+			onScroll={handleScroll}
+			ref={(host: unknown) => {
+				bodyRef.current = host as typeof bodyRef.current;
+				signal.setHost(host);
+			}}
 			scrollEnabled={scrolling}
+			scrollEventThrottle={16}
 			style={[parts.scroll, fullPage ? BODY_GROW : { height: bodyHeight }]}
+			testID={testID}
 		>
 			{/*
 			 * The wrapper doubles as the measure. It is a plain `View` rather than
@@ -222,7 +267,9 @@ export const ConsentSurfaceBody = ({
 				}}
 				style={parts.scrollContent}
 			>
-				{children}
+				<VisibilityContext.Provider value={signal}>
+					{children}
+				</VisibilityContext.Provider>
 			</View>
 		</ScrollView>
 	);
@@ -398,6 +445,11 @@ export const ConsentSurface = (props: ConsentSurfaceProps) => {
 		styles;
 	const reducedMotion = useReducedMotion();
 	const drawer = presentation === 'drawer';
+	// Nothing on the surface counts as shown while it is still entering.
+	const visibility = useMemo(
+		() => createVisibilitySignal({ ready: false }),
+		[]
+	);
 	const { contentKey, motionStyle, rendered } = usePromptMotion(open, {
 		// A page arrives from the trailing edge and every other surface lifts from
 		// below. One reveal and one reduced-motion collapse either way, which is the
@@ -406,6 +458,7 @@ export const ConsentSurface = (props: ConsentSurfaceProps) => {
 		distance: drawer ? drawerTravel : theme.motion.enterDistance,
 		enterDuration: theme.motion.enterDuration,
 		exitDuration: theme.motion.exitDuration,
+		onPresented: visibility.setReady,
 		reducedMotion,
 	});
 	const currentPresentation = useRef(contentKey);
@@ -473,7 +526,9 @@ export const ConsentSurface = (props: ConsentSurfaceProps) => {
 				key={contentKey}
 				value={frame}
 			>
-				{children}
+				<VisibilityContext.Provider value={visibility}>
+					{children}
+				</VisibilityContext.Provider>
 			</FrameContext.Provider>
 		</View>
 	);

@@ -83,6 +83,12 @@
 			"import": "./dist/integrations/index.js",
 			"default": "./dist/integrations/index.js"
 		},
+		"./session": {
+			"types": "./dist-types/session/index.d.ts",
+			"react-native": "./dist/session/index.js",
+			"import": "./dist/session/index.js",
+			"default": "./dist/session/index.js"
+		},
 		"./testing": {
 			"types": "./dist-types/testing/index.d.ts",
 			"react-native": "./dist/testing/index.js",
@@ -108,6 +114,7 @@
 		"fmt": "vp fmt -c ../../oxfmt.sdk.config.ts .",
 		"generate:bridge-schema": "vpx scripts/generate-bridge-schema.ts",
 		"generate:fixtures": "vpx scripts/generate-protocol-fixtures.ts",
+		"generate:policy-gate-fixtures": "vpx scripts/generate-policy-gate-fixtures.ts",
 		"lint": "vp lint -c ../../oxlint.sdk.config.ts ./src",
 		"prepack": "pnpm run build:docs && bun -e \"await Bun.write('LICENSE.md', Bun.file('../../LICENSE')); await Bun.write('NOTICE', Bun.file('../../NOTICE'));\" && bun ../../scripts/sync-vendored-core.ts && bun ../../scripts/sync-vendored-apple.ts && bun ../../scripts/verify-package-artifacts.ts",
 		"test": "vp test run --passWithNoTests",
@@ -118,6 +125,7 @@
 		"@babel/core": "7.29.7",
 		"@babel/parser": "7.28.5",
 		"@iabtechlabtcf/core": "1.5.22",
+		"@inth/policy-packs": "workspace:*",
 		"@inth/sdk": "workspace:*",
 		"@inth/typescript-config": "workspace:*",
 		"@inth/vitest-config": "workspace:*",

@@ -1,0 +1,207 @@
+/**
+ * The words a contract-2 surface shows, from the wording `/init` sent.
+ *
+ * Slots are `firstLayer.*` for the first layer and `control.<control id>`
+ * for a control's label; a right link's title is the pack's, per language,
+ * on the control itself. A locked slot is legal text: no prop or fallback
+ * may replace it. Every slot is formatted by the session with the variables
+ * its acts record as their wording inputs, so what is shown is what is
+ * recorded.
+ */
+
+import { isProduction } from '../native/client';
+import type { EnvelopeControl } from '../protocol/snapshot';
+import { reportDiagnostic } from './diagnostics';
+import type { ConsentSession, SessionWording } from './types';
+
+/** One slot's text and whether the pack locked it. */
+export interface SessionSlotText {
+	readonly text: string;
+	readonly locked: boolean;
+	/** The language the text is in; locked legal text may keep its own. */
+	readonly lang: string;
+}
+
+/** The text of the session's current wording. */
+export interface SessionText {
+	/** The language the server chose. */
+	readonly language: string;
+	/** A slot's text, or `undefined` when the wording has no such slot. */
+	readonly slot: (id: string) => SessionSlotText | undefined;
+	/** A control's label, or `undefined` when the wording has none. */
+	readonly control: (control: EnvelopeControl) => SessionSlotText | undefined;
+}
+
+const texts = new WeakMap<
+	SessionWording,
+	{ readonly formatter: number; readonly text: SessionText }
+>();
+
+/** How many times each session's wording formatter was replaced. */
+const formatters = new WeakMap<ConsentSession, number>();
+
+/**
+ * Drop the text formatted before a session's wording formatter changed, so
+ * the next read formats every slot again.
+ *
+ * @param session - The session whose formatter changed.
+ */
+export const wordingFormatterChanged = function wordingFormatterChanged(
+	session: ConsentSession
+): void {
+	formatters.set(session, (formatters.get(session) ?? 0) + 1);
+};
+
+const createText = function createText(
+	session: ConsentSession,
+	wording: SessionWording
+): SessionText {
+	const slots = new Map<string, SessionSlotText | undefined>();
+	const slot = (id: string): SessionSlotText | undefined => {
+		if (!slots.has(id)) {
+			slots.set(id, session.slotText(id) ?? undefined);
+		}
+		return slots.get(id);
+	};
+	return {
+		control(control) {
+			const title =
+				control.titles?.[wording.language] ?? control.titles?.[wording.default];
+			if (title !== undefined) {
+				return { lang: wording.language, locked: true, text: title };
+			}
+			return slot(`control.${control.id}`);
+		},
+		language: wording.language,
+		slot,
+	};
+};
+
+/**
+ * The text view of a session's wording, `null` before the first `/init`.
+ *
+ * @param session - The session.
+ * @returns The text view; the same object while the wording and its
+ * formatter are unchanged.
+ */
+export const sessionText = function sessionText(
+	session: ConsentSession
+): SessionText | null {
+	const wording = session.view?.wording;
+	if (wording === undefined) {
+		return null;
+	}
+	const formatter = formatters.get(session) ?? 0;
+	const cached = texts.get(wording);
+	if (cached?.formatter === formatter) {
+		return cached.text;
+	}
+	const text = createText(session, wording);
+	texts.set(wording, { formatter, text });
+	return text;
+};
+
+/**
+ * A label for a control: the wording's when it has one, else `fallback`.
+ * A locked control is never labelled from here without its wording: a
+ * surface checks {@link lockedWording} first.
+ *
+ * @param text - The session's text view.
+ * @param control - The control.
+ * @param fallback - The package's own copy.
+ * @returns The label to render.
+ */
+export const controlLabel = function controlLabel(
+	text: SessionText | null,
+	control: EnvelopeControl,
+	fallback: string
+): string {
+	return text?.control(control)?.text ?? fallback;
+};
+
+/**
+ * Whether a control is locked and the wording lacks its text. Such a control
+ * renders nothing a person could press: no package copy stands in for legal
+ * text.
+ *
+ * @param text - The session's text view.
+ * @param control - The control.
+ * @returns `true` when its locked text is missing.
+ */
+export const lockedTextMissing = (
+	text: SessionText | null,
+	control: EnvelopeControl
+): boolean => control.locked && text?.control(control) === undefined;
+
+/**
+ * The slots under a prefix (`settingsLink.` for the settings link's notice),
+ * in slot order, formatted as the session records them.
+ *
+ * @param session - The session.
+ * @param text - Its text view.
+ * @param prefix - The slot prefix.
+ * @returns Each slot's id and text.
+ */
+export const slotsUnder = function slotsUnder(
+	session: ConsentSession,
+	text: SessionText | null,
+	prefix: string
+): readonly (readonly [string, SessionSlotText])[] {
+	const ids = (session.view?.wording.slots ?? [])
+		.map(([id]) => id)
+		.filter((id) => id.startsWith(prefix))
+		.sort();
+	return ids.flatMap((id) => {
+		const slot = text?.slot(id);
+		return slot === undefined ? [] : [[id, slot] as const];
+	});
+};
+
+const reported = new WeakMap<ConsentSession, Set<string>>();
+
+/**
+ * Whether every locked control a surface shows has the pack's wording.
+ *
+ * A locked label is legal text, so the package's own copy never stands in
+ * for it silently. A missing one is an error: in development it goes to
+ * `console.error` (the red-box overlay), in production to the session's
+ * `onDiagnostic` as `locked-wording-missing`. The surface still renders,
+ * but takes no delivery credit while it lacks the pack's words.
+ *
+ * @param session - The session.
+ * @param text - Its text view.
+ * @param controls - The controls the surface shows.
+ * @returns `true` when nothing locked is missing its wording.
+ */
+export const lockedWording = function lockedWording(
+	session: ConsentSession,
+	text: SessionText | null,
+	controls: readonly EnvelopeControl[]
+): boolean {
+	const missing = controls.filter(
+		(control) => control.locked && text?.control(control) === undefined
+	);
+	if (missing.length === 0) {
+		return true;
+	}
+	let seen = reported.get(session);
+	if (seen === undefined) {
+		seen = new Set();
+		reported.set(session, seen);
+	}
+	const fresh = missing.filter((control) => !seen.has(control.id));
+	if (fresh.length > 0) {
+		for (const control of fresh) {
+			seen.add(control.id);
+		}
+		const ids = fresh.map((control) => control.id);
+		if (isProduction()) {
+			reportDiagnostic(session, 'locked-wording-missing', ids);
+		} else {
+			console.error(
+				`Inth: the wording has no text for the locked controls ${ids.map((id) => `"${id}"`).join(', ')}. Locked text comes from the pack and cannot be replaced; the surface takes no delivery credit until the server sends it.`
+			);
+		}
+	}
+	return false;
+};

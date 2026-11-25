@@ -138,6 +138,40 @@ export interface Spec extends TurboModule {
 	 * without the stock screens. A binary that predates it has no such method.
 	 */
 	configureAutoPresent: (settings: string) => Promise<void>;
+	/**
+	 * Store the contract-2 session's gate state, a JSON-encoded
+	 * `NativeSessionGateState`, for the native pre-JS gate. Native keeps the
+	 * last one durably and evaluates it on the next launch. Rejects with
+	 * `INTH_SESSION_GATE_STATE_REJECTED` for a payload it cannot read, after
+	 * dropping the stored one, so its gates read closed. A binary that
+	 * predates it has no such method.
+	 */
+	setSessionGateState: (state: string) => Promise<void>;
+	/**
+	 * Remove the stored contract-2 gate state, so the pre-JS gate reads
+	 * contract-1 state again. Resolves once the removal is durable, and when
+	 * nothing is stored. Rejects with `INTH_SESSION_GATE_STATE_NOT_CLEARED`
+	 * when it could not remove it. A binary that predates it has no such
+	 * method.
+	 */
+	clearSessionGateState: () => Promise<void>;
+	/**
+	 * Show the stock native screens for the contract-2 session, or update the
+	 * ones on screen, where `screen` is a JSON-encoded `NativeSessionScreen`.
+	 * Native renders the envelope's controls and sends what the person does
+	 * back as `onSessionScreenIntent`; it records nothing itself. Rejects with
+	 * `INTH_NATIVE_UI_EXCLUDED` in a build without the stock screens and
+	 * `INTH_SESSION_SCREEN_REJECTED` for a payload it cannot read. A binary
+	 * that predates it has no such method.
+	 */
+	showSessionScreen: (screen: string) => Promise<void>;
+	/** Take the contract-2 screens off screen. Records nothing. */
+	closeSessionScreen: () => Promise<void>;
+	/**
+	 * Answer the `press`, `save` or `dismiss` intent `id` with a JSON-encoded
+	 * `NativeSessionIntentResult`.
+	 */
+	answerSessionIntent: (id: string, result: string) => Promise<void>;
 	/** Register interest in an event; required by the event-emitter spec. */
 	addListener: (eventName: string) => void;
 	/** Report the number of live listeners; required by the emitter spec. */

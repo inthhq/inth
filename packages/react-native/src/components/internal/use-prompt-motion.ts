@@ -48,6 +48,8 @@ export interface PromptMotionOptions {
 	readonly enterDuration: number;
 	/** Exit duration in ms. */
 	readonly exitDuration: number;
+	/** Told `true` once the surface has finished entering, `false` as it starts to leave. */
+	readonly onPresented?: (presented: boolean) => void;
 }
 
 /** One reveal with no travel, for a surface that fades in place. */
@@ -92,9 +94,14 @@ export const usePromptMotion = function usePromptMotion(
 		distance,
 		enterDuration,
 		exitDuration,
+		onPresented,
 		reducedMotion,
 	}: PromptMotionOptions
 ): PromptMotion {
+	const presented = useRef(onPresented);
+	useEffect(() => {
+		presented.current = onPresented;
+	});
 	// Owned by the render rather than a ref: the animated style below reads it,
 	// and one instance has to survive every re-render underneath it.
 	const progress = useMemo(() => new Animated.Value(0), []);
@@ -121,6 +128,9 @@ export const usePromptMotion = function usePromptMotion(
 
 	useEffect(() => {
 		closingRef.current = !open;
+		if (!open) {
+			presented.current?.(false);
+		}
 
 		if (open) {
 			revealedRef.current = true;
@@ -144,6 +154,8 @@ export const usePromptMotion = function usePromptMotion(
 			if (finished && closingRef.current) {
 				revealedRef.current = false;
 				setMounted(false);
+			} else if (finished) {
+				presented.current?.(true);
 			}
 		});
 
