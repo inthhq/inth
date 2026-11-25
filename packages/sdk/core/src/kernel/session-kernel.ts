@@ -31,6 +31,8 @@ import type {
 } from '../session/session';
 import { createConsentSession } from '../session/session';
 import { readGpc } from '../session/signals/gpc';
+import { registerContractTwoTap } from '../surface-actions/contract-two-tap';
+import { contractTwoTapApplies } from '../surface-actions/contract-two-tap-applies';
 import type {
 	ConsentSnapshot,
 	ConsentState,
@@ -116,6 +118,7 @@ export const createSessionKernel = function createSessionKernel(
 	seams: SessionKernelSeams = {}
 ): InternalKernel {
 	registerContractTwoHas(gateHas);
+	registerContractTwoTap(contractTwoTapApplies);
 	const createSession = seams.createSession ?? createConsentSession;
 	const loadContractOne =
 		seams.loadContractOne ?? (() => import('./contract-one'));
