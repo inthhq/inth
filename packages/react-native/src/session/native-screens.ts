@@ -443,7 +443,7 @@ const viewKey = (capture: SessionCapture, layer: Envelope | null): string =>
 	JSON.stringify([
 		capture.envelope.hash,
 		capture.expected,
-		capture.after,
+		capture.restrictions,
 		capture.policy,
 		capture.templateSet,
 		capture.language,
