@@ -76,7 +76,11 @@ export const IntervalSchema = v.pipe(
 		until: v.optional(InstantSchema),
 	}),
 	v.check(
-		(i) => i.until === undefined || compareInstants(i.from, i.until) < 0,
+		(i) =>
+			i.until === undefined ||
+			!isInstant(i.from) ||
+			!isInstant(i.until) ||
+			compareInstants(i.from, i.until) < 0,
 		'An interval ends after it starts'
 	)
 );
