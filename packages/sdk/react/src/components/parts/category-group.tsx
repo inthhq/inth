@@ -27,6 +27,7 @@ import {
 	resolveSwitchAnnouncement,
 	resolveVendorTableCopy,
 } from '@inth/sdk/surface-state';
+import type { VendorTableCopy } from '@inth/sdk/surface-state';
 import {
 	revealDisclosure,
 	scheduleReveal,
@@ -34,7 +35,7 @@ import {
 import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import { useEffect, useRef, useState } from 'react';
-import type { MouseEvent, ReactNode } from 'react';
+import type { MouseEvent, ReactNode, Ref } from 'react';
 
 import { useTranslations } from '~/component-hooks/use-translations';
 import { useConsentDraftSlice, useConsentDraftStore } from '~/draft';
@@ -175,17 +176,73 @@ const ExternalIcon = () => (
 );
 
 /** The opener key for a category's vendor trigger, where focus returns (NEST-04). */
-export const vendorOpenerKey = (category: AllConsentNames): string =>
+export const vendorOpenerKey = (category: string): string =>
 	`vendors:${category}`;
 
+/** Text a row shows, with `lang` and `dir` when it is in another language than the surface (§5.4). */
+export interface RowText {
+	text: ReactNode;
+	lang?: string;
+	dir?: 'ltr' | 'rtl';
+}
+
+/** One vendor line of {@link CategoryGroupView}'s table. */
+export interface VendorRowModel {
+	/** Its key in element and test ids. */
+	id: string;
+	name: RowText;
+	/** The purpose column, cut off with its full text on hover. */
+	description?: string;
+	descriptionLang?: string;
+	privacyPolicyUrl?: string;
+	checked: boolean;
+	/** A line with no switch at all. */
+	toggleable: boolean;
+	/** A switch that shows but cannot change (contract 2: a guardian step). */
+	disabled?: boolean;
+	/** Extra attributes and ref for the switch (contract 2 binds it to its control). */
+	switchProps?: Readonly<Record<string, string | undefined>>;
+	switchRef?: Ref<HTMLButtonElement>;
+	onToggle: (on: boolean) => void;
+}
+
+/** One category row of {@link CategoryGroupView}. */
+export interface CategoryRowModel {
+	/** Its key in element ids, test ids and `data-category`. */
+	key: string;
+	title: RowText;
+	/** The title as plain text, for the vendor table's words. */
+	titleText: string;
+	description?: RowText | null;
+	/** A note under the description (contract 2: why a row is locked). */
+	note?: RowText | null;
+	/** Shows "Always on" instead of a switch. */
+	alwaysOn: boolean;
+	checked: boolean;
+	disabled?: boolean;
+	switchProps?: Readonly<Record<string, string | undefined>>;
+	switchRef?: Ref<HTMLButtonElement>;
+	vendors: readonly VendorRowModel[];
+	onToggle: (on: boolean) => void;
+}
+
+/** The words the group shows besides its rows'. */
+export interface CategoryGroupCopy {
+	alwaysOn: ReactNode;
+	vendors: (input: {
+		category: string;
+		count: number;
+		onCount: number;
+		open: boolean;
+	}) => Omit<VendorTableCopy, 'close'>;
+}
+
 interface VendorTableProps {
-	category: AllConsentNames;
+	category: string;
 	categoryTitle: string;
 	idPrefix: string;
-	vendors: readonly ResolvedVendor[];
-	/** Each vendor's switch, as shown: on only while its category is on. */
-	shown: (vendor: ResolvedVendor) => boolean;
-	onToggle: (vendor: ResolvedVendor, granted: boolean) => void;
+	vendors: readonly VendorRowModel[];
+	copy: CategoryGroupCopy;
 	testIds: (typeof GROUP_TEST_IDS)[CategoryGroupSurface];
 	noStyle?: boolean;
 	slotKey?: ConsentComponentSlotKey;
@@ -203,15 +260,13 @@ const VendorTable = ({
 	categoryTitle,
 	idPrefix,
 	vendors,
-	shown,
-	onToggle,
+	copy: groupCopy,
 	testIds,
 	noStyle,
 	slotKey,
 }: VendorTableProps) => {
-	const translations = useTranslations();
 	const { components } = useUIConfig();
-	const copy = resolveVendorTableCopy(translations, {
+	const copy = groupCopy.vendors({
 		category: categoryTitle,
 		count: vendors.length,
 		onCount: 0,
@@ -246,21 +301,20 @@ const VendorTable = ({
 				</span>
 			</div>
 			{vendors.map((vendor) => {
-				const name = vendor.name ?? vendor.id;
 				const nameId = `${idPrefix}-vendor-${category}-${vendor.id}`;
 				const purposeId = `${nameId}-purpose`;
-				const toggleable = vendor.disabled !== true;
-				const checked = shown(vendor);
+				const { toggleable, checked } = vendor;
+				const pressable = toggleable && vendor.disabled !== true;
 				return (
 					// oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- A pointer shortcut like a label's; the switch stays the only keyboard and focus target (CAT-10).
 					<div
 						key={vendor.id}
 						className={cx(noStyle, styles.vendorRow)}
 						role="row"
-						data-row-toggle={toggleable ? '' : undefined}
+						data-row-toggle={pressable ? '' : undefined}
 						onClick={(event) => {
-							if (toggleable && isToggleClick(event)) {
-								onToggle(vendor, !checked);
+							if (pressable && isToggleClick(event)) {
+								vendor.onToggle(!checked);
 							}
 						}}
 					>
@@ -268,14 +322,17 @@ const VendorTable = ({
 							className={cx(noStyle, styles.vendorName)}
 							role="cell"
 							id={nameId}
+							lang={vendor.name.lang}
+							dir={vendor.name.dir}
 						>
-							{name}
+							{vendor.name.text}
 						</span>
 						<span
 							className={cx(noStyle, styles.vendorPurpose)}
 							role="cell"
 							id={purposeId}
 							title={vendor.description}
+							lang={vendor.descriptionLang}
 						>
 							{vendor.description}
 						</span>
@@ -286,7 +343,11 @@ const VendorTable = ({
 									href={vendor.privacyPolicyUrl}
 									target="_blank"
 									rel="noopener noreferrer"
-									aria-label={copy.policyLink(name)}
+									aria-label={copy.policyLink(
+										typeof vendor.name.text === 'string'
+											? vendor.name.text
+											: vendor.id
+									)}
 								>
 									<ExternalIcon />
 								</a>
@@ -295,7 +356,10 @@ const VendorTable = ({
 						<span role="cell">
 							{toggleable ? (
 								<ChoiceSwitch
+									ref={vendor.switchRef}
+									{...vendor.switchProps}
 									checked={checked}
+									disabled={vendor.disabled}
 									size="small"
 									noStyle={noStyle}
 									aria-labelledby={nameId}
@@ -305,7 +369,7 @@ const VendorTable = ({
 											? `consent-dialog-vendor-switch-${category}-${vendor.id}`
 											: `consent-banner-vendor-switch-${category}-${vendor.id}`
 									}
-									onCheckedChange={(next) => onToggle(vendor, next)}
+									onCheckedChange={(next) => vendor.onToggle(next)}
 								/>
 							) : null}
 						</span>
@@ -364,63 +428,51 @@ export const AdvertisingRow = ({
 	);
 };
 
+/** Props for {@link CategoryGroupView}. */
+export interface CategoryGroupViewProps {
+	rows: readonly CategoryRowModel[];
+	idPrefix: string;
+	testIdPrefix: CategoryGroupSurface;
+	copy: CategoryGroupCopy;
+	footer?: ReactNode;
+	noStyle?: boolean;
+	vendors?: VendorMode;
+	onOpenVendors?: (category: string, opener: string) => void;
+	slotKey?: ConsentComponentSlotKey;
+	vendorTableSlotKey?: ConsentComponentSlotKey;
+}
+
 /**
- * One row per displayed category: its name and one-sentence description
- * inline, and a switch named by both (SR-06). `necessary` shows "Always
- * on". The switches stage into the nearest consent draft, or apply at once
- * in the US dialog.
- *
- * A category's switch gates its vendors (CAT-02): turning it on with no
- * vendor on turns them all on, and turning off its last vendor turns it
- * off. A vendor switch is never disabled: turning one on under an off
- * category turns the category on with only that vendor (CAT-03). Changes
- * the visitor did not press are announced (CAT-04).
+ * The category group's markup (CAT-01..10): one row per category, its
+ * name and description inline and a switch named by both (SR-06), or
+ * "Always on"; under it the vendor trigger and table. Contract 1 feeds it
+ * from the kernel ({@link CategoryGroup}); contract 2 from the envelope
+ * (`envelopePanel`), so both draw the same DOM.
  *
  * @internal
  */
-// oxlint-disable-next-line max-lines-per-function -- The group, its vendors and their shared toggle rules stay together.
-export const CategoryGroup = ({
+// oxlint-disable-next-line max-lines-per-function -- The group and its vendor disclosures stay together.
+export const CategoryGroupView = ({
+	rows,
 	idPrefix,
 	testIdPrefix,
-	exclude = NO_CATEGORIES,
-	only,
+	copy,
 	footer,
 	noStyle: localNoStyle,
-	apply = 'draft',
-	uiSource,
 	vendors: vendorMode = 'accordion',
 	onOpenVendors,
-	onApplied,
 	slotKey,
 	vendorTableSlotKey,
-}: CategoryGroupProps) => {
-	const kernel = useKernel();
-	const translations = useTranslations();
+}: CategoryGroupViewProps) => {
 	const { components } = useUIConfig();
 	const { session } = useSurfaceSession();
-	const draft = useConsentDraftStore();
-	const displayed = useConsentDraftSlice(
-		draft,
-		(state) => state.displayedCategories
-	);
-	const values = useConsentDraftSlice(draft, (state) => state.values);
-	const grants = useConsentDraftSlice(draft, (state) => state.vendors);
-	const model = useKernelSelector((snapshot) => snapshot.model);
-	const declared = useKernelSelector((snapshot) => snapshot.vendors);
-	const vendorChoice = useVendorChoice();
 	const { noStyle: themeNoStyle } = useTheme();
 	const noStyle = localNoStyle ?? themeNoStyle;
-	const [openVendors, setOpenVendors] = useState<
-		Partial<Record<AllConsentNames, boolean>>
-	>({});
-	const triggerRefs = useRef(new Map<AllConsentNames, HTMLButtonElement>());
-	const panelRefs = useRef(new Map<AllConsentNames, HTMLDivElement>());
-	const revealing = useRef<AllConsentNames | null>(null);
+	const [openVendors, setOpenVendors] = useState<Record<string, boolean>>({});
+	const triggerRefs = useRef(new Map<string, HTMLButtonElement>());
+	const panelRefs = useRef(new Map<string, HTMLDivElement>());
+	const revealing = useRef<string | null>(null);
 	const testIds = GROUP_TEST_IDS[testIdPrefix];
-	const rows = displayed.filter(
-		(name) => !exclude.includes(name) && (only === undefined || name === only)
-	);
-	const { alwaysOn } = resolvePrivacyChoicesCopy(translations);
 
 	// Bring an opened vendor table into view without scrolling its trigger
 	// out (LAY-05), unless the surface moved on (PERM-16).
@@ -443,71 +495,6 @@ export const CategoryGroup = ({
 		);
 	}, [openVendors, session]);
 
-	const vendorsOf = (category: AllConsentNames): ResolvedVendor[] =>
-		vendorMode === 'none'
-			? []
-			: vendorsListedUnder(
-					{ model, vendorChoice, vendors: declared },
-					category
-				);
-	const titleOf = (category: AllConsentNames) =>
-		resolveCategoryTitle(translations, category);
-	const granted = (vendor: ResolvedVendor) => grants[vendor.id] ?? true;
-
-	/** Stage a plan, apply it in the US dialog, and announce it. */
-	const commit = (
-		category: AllConsentNames,
-		plan: CategorySwitchPlan,
-		changes: { name: string; on: boolean }[]
-	) => {
-		draft.set(category, plan.on);
-		for (const [id, value] of Object.entries(plan.vendors)) {
-			draft.setVendor(id, value);
-		}
-		const applied = apply === 'immediate';
-		if (applied) {
-			void applyDialogCategories(kernel, draft, [category], { uiSource });
-			onApplied?.();
-		}
-		if (applied || changes.length > 1) {
-			session.announce(
-				resolveSwitchAnnouncement(translations, { applied, changes })
-			);
-		}
-	};
-
-	const stateOf = (category: AllConsentNames, listed: ResolvedVendor[]) => ({
-		on: values[category] === true,
-		vendors: Object.fromEntries(
-			listed
-				.filter((vendor) => vendor.disabled !== true)
-				.map((vendor) => [vendor.id, granted(vendor)])
-		),
-	});
-
-	const toggleCategory = (
-		category: AllConsentNames,
-		listed: ResolvedVendor[],
-		on: boolean
-	) => {
-		const plan = planCategorySwitch(stateOf(category, listed), on);
-		commit(category, plan, [{ name: titleOf(category), on }]);
-	};
-
-	const toggleVendor = (
-		category: AllConsentNames,
-		listed: ResolvedVendor[],
-		vendor: ResolvedVendor,
-		on: boolean
-	) => {
-		const plan = planVendorSwitch(stateOf(category, listed), vendor.id, on);
-		const changes = [{ name: vendor.name ?? vendor.id, on }];
-		if (plan.categoryChanged) {
-			changes.push({ name: titleOf(category), on: plan.on });
-		}
-		commit(category, plan, changes);
-	};
-
 	const groupProps = mergeSlotProps(getSlotProps(components, slotKey), {
 		baseClassName: expandStyles.group,
 		noStyle,
@@ -521,35 +508,36 @@ export const CategoryGroup = ({
 			{...groupProps}
 			data-testid={testIds.group}
 		>
-			{rows.map((name) => {
+			{rows.map((row) => {
+				const name = row.key;
 				const nameId = `${idPrefix}-category-${name}`;
 				const descriptionId = `${nameId}-description`;
-				const required = name === 'necessary';
-				const checked = required || values[name] === true;
-				const description =
-					translations.consentTypes[name]?.description ??
-					consentTypes.find((type) => type.name === name)?.description;
-				const listed = vendorsOf(name);
-				const vendorsOn = listed.filter(
-					(vendor) => checked && granted(vendor)
-				).length;
+				const noteId = `${nameId}-note`;
+				const required = row.alwaysOn;
+				const { checked } = row;
+				const pressable = !required && row.disabled !== true;
+				const listed = vendorMode === 'none' ? [] : row.vendors;
+				const vendorsOn = listed.filter((vendor) => vendor.checked).length;
 				const open = openVendors[name] === true;
 				const tablePanelId = `${idPrefix}-vendors-${name}`;
-				const triggerCopy = resolveVendorTableCopy(translations, {
-					category: titleOf(name),
+				const triggerCopy = copy.vendors({
+					category: row.titleText,
 					count: listed.length,
 					onCount: vendorsOn,
 					open,
 				});
+				const describedBy =
+					[row.description ? descriptionId : '', row.note ? noteId : '']
+						.filter(Boolean)
+						.join(' ') || undefined;
 				const table =
 					listed.length > 0 ? (
 						<VendorTable
 							category={name}
-							categoryTitle={titleOf(name)}
+							categoryTitle={row.titleText}
 							idPrefix={idPrefix}
 							vendors={listed}
-							shown={(vendor) => checked && granted(vendor)}
-							onToggle={(vendor, on) => toggleVendor(name, listed, vendor, on)}
+							copy={copy}
 							testIds={testIds}
 							noStyle={noStyle}
 							slotKey={vendorTableSlotKey}
@@ -567,10 +555,10 @@ export const CategoryGroup = ({
 						{/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- A pointer shortcut like a label's; the switch stays the only keyboard and focus target (CAT-10). */}
 						<div
 							className={cx(noStyle, styles.categoryRow)}
-							data-row-toggle={required ? undefined : ''}
+							data-row-toggle={pressable ? '' : undefined}
 							onClick={(event) => {
-								if (!required && isToggleClick(event)) {
-									toggleCategory(name, listed, !checked);
+								if (pressable && isToggleClick(event)) {
+									row.onToggle(!checked);
 								}
 							}}
 						>
@@ -578,30 +566,47 @@ export const CategoryGroup = ({
 								<span
 									className={cx(noStyle, styles.categoryName)}
 									id={nameId}
+									lang={row.title.lang}
+									dir={row.title.dir}
 								>
-									{titleOf(name)}
+									{row.title.text}
 								</span>
-								{description ? (
+								{row.description ? (
 									<span
 										className={cx(noStyle, styles.categoryDescription)}
 										id={descriptionId}
+										lang={row.description.lang}
+										dir={row.description.dir}
 									>
-										{description}
+										{row.description.text}
+									</span>
+								) : null}
+								{row.note ? (
+									<span
+										className={cx(noStyle, styles.categoryDescription)}
+										id={noteId}
+										lang={row.note.lang}
+										dir={row.note.dir}
+									>
+										{row.note.text}
 									</span>
 								) : null}
 							</div>
 							{required ? (
 								<span className={cx(noStyle, styles.categoryState)}>
-									{alwaysOn}
+									{copy.alwaysOn}
 								</span>
 							) : (
 								<ChoiceSwitch
+									ref={row.switchRef}
+									{...row.switchProps}
 									checked={checked}
+									disabled={row.disabled}
 									noStyle={noStyle}
 									aria-labelledby={nameId}
-									aria-describedby={description ? descriptionId : undefined}
+									aria-describedby={describedBy}
 									data-testid={testIds.switchPrefix + name}
-									onCheckedChange={(next) => toggleCategory(name, listed, next)}
+									onCheckedChange={(next) => row.onToggle(next)}
 								/>
 							)}
 						</div>
@@ -677,5 +682,168 @@ export const CategoryGroup = ({
 			})}
 			{footer}
 		</div>
+	);
+};
+
+/**
+ * One row per displayed category: its name and one-sentence description
+ * inline, and a switch named by both (SR-06). `necessary` shows "Always
+ * on". The switches stage into the nearest consent draft, or apply at once
+ * in the US dialog.
+ *
+ * A category's switch gates its vendors (CAT-02): turning it on with no
+ * vendor on turns them all on, and turning off its last vendor turns it
+ * off. A vendor switch is never disabled: turning one on under an off
+ * category turns the category on with only that vendor (CAT-03). Changes
+ * the visitor did not press are announced (CAT-04).
+ *
+ * @internal
+ */
+export const CategoryGroup = ({
+	idPrefix,
+	testIdPrefix,
+	exclude = NO_CATEGORIES,
+	only,
+	footer,
+	noStyle,
+	apply = 'draft',
+	uiSource,
+	vendors: vendorMode = 'accordion',
+	onOpenVendors,
+	onApplied,
+	slotKey,
+	vendorTableSlotKey,
+}: CategoryGroupProps) => {
+	const kernel = useKernel();
+	const translations = useTranslations();
+	const { session } = useSurfaceSession();
+	const draft = useConsentDraftStore();
+	const displayed = useConsentDraftSlice(
+		draft,
+		(state) => state.displayedCategories
+	);
+	const values = useConsentDraftSlice(draft, (state) => state.values);
+	const grants = useConsentDraftSlice(draft, (state) => state.vendors);
+	const model = useKernelSelector((snapshot) => snapshot.model);
+	const declared = useKernelSelector((snapshot) => snapshot.vendors);
+	const vendorChoice = useVendorChoice();
+	const names = displayed.filter(
+		(name) => !exclude.includes(name) && (only === undefined || name === only)
+	);
+	const { alwaysOn } = resolvePrivacyChoicesCopy(translations);
+
+	const vendorsOf = (category: AllConsentNames): ResolvedVendor[] =>
+		vendorMode === 'none'
+			? []
+			: vendorsListedUnder(
+					{ model, vendorChoice, vendors: declared },
+					category
+				);
+	const titleOf = (category: AllConsentNames) =>
+		resolveCategoryTitle(translations, category);
+	const granted = (vendor: ResolvedVendor) => grants[vendor.id] ?? true;
+
+	/** Stage a plan, apply it in the US dialog, and announce it. */
+	const commit = (
+		category: AllConsentNames,
+		plan: CategorySwitchPlan,
+		changes: { name: string; on: boolean }[]
+	) => {
+		draft.set(category, plan.on);
+		for (const [id, value] of Object.entries(plan.vendors)) {
+			draft.setVendor(id, value);
+		}
+		const applied = apply === 'immediate';
+		if (applied) {
+			void applyDialogCategories(kernel, draft, [category], { uiSource });
+			onApplied?.();
+		}
+		if (applied || changes.length > 1) {
+			session.announce(
+				resolveSwitchAnnouncement(translations, { applied, changes })
+			);
+		}
+	};
+
+	const stateOf = (category: AllConsentNames, listed: ResolvedVendor[]) => ({
+		on: values[category] === true,
+		vendors: Object.fromEntries(
+			listed
+				.filter((vendor) => vendor.disabled !== true)
+				.map((vendor) => [vendor.id, granted(vendor)])
+		),
+	});
+
+	const toggleCategory = (
+		category: AllConsentNames,
+		listed: ResolvedVendor[],
+		on: boolean
+	) => {
+		const plan = planCategorySwitch(stateOf(category, listed), on);
+		commit(category, plan, [{ name: titleOf(category), on }]);
+	};
+
+	const toggleVendor = (
+		category: AllConsentNames,
+		listed: ResolvedVendor[],
+		vendor: ResolvedVendor,
+		on: boolean
+	) => {
+		const plan = planVendorSwitch(stateOf(category, listed), vendor.id, on);
+		const changes = [{ name: vendor.name ?? vendor.id, on }];
+		if (plan.categoryChanged) {
+			changes.push({ name: titleOf(category), on: plan.on });
+		}
+		commit(category, plan, changes);
+	};
+
+	const rows = names.map((name): CategoryRowModel => {
+		const required = name === 'necessary';
+		const checked = required || values[name] === true;
+		const description =
+			translations.consentTypes[name]?.description ??
+			consentTypes.find((type) => type.name === name)?.description;
+		const listed = vendorsOf(name);
+		return {
+			alwaysOn: required,
+			checked,
+			description: description ? { text: description } : null,
+			key: name,
+			onToggle: (on) => toggleCategory(name, listed, on),
+			title: { text: titleOf(name) },
+			titleText: titleOf(name),
+			vendors: listed.map((vendor) => ({
+				checked: checked && granted(vendor),
+				description: vendor.description,
+				id: vendor.id,
+				name: { text: vendor.name ?? vendor.id },
+				onToggle: (on) => toggleVendor(name, listed, vendor, on),
+				privacyPolicyUrl: vendor.privacyPolicyUrl,
+				toggleable: vendor.disabled !== true,
+			})),
+		};
+	});
+
+	return (
+		<CategoryGroupView
+			rows={rows}
+			idPrefix={idPrefix}
+			testIdPrefix={testIdPrefix}
+			copy={{
+				alwaysOn,
+				vendors: (input) => resolveVendorTableCopy(translations, input),
+			}}
+			footer={footer}
+			noStyle={noStyle}
+			vendors={vendorMode}
+			onOpenVendors={
+				onOpenVendors
+					? (category, opener) =>
+							onOpenVendors(category as AllConsentNames, opener)
+					: undefined
+			}
+			slotKey={slotKey}
+			vendorTableSlotKey={vendorTableSlotKey}
+		/>
 	);
 };

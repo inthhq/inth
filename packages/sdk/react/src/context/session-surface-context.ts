@@ -1,5 +1,6 @@
 'use client';
 
+import type { ConsentComponentSlotKey } from '@inth/sdk/schema/config';
 import type { Theme } from '@inth/sdk/ui/theme';
 import type {
 	ControllerSession,
@@ -9,6 +10,7 @@ import type {
 	SurfaceSource,
 	SurfaceState,
 } from '@inth/sdk/ui/utils/envelope-controller';
+import type { PanelNoticeAction } from '@inth/sdk/ui/utils/envelope-primitives';
 import type {
 	CarrierId,
 	SurfaceAction,
@@ -67,8 +69,8 @@ export interface SessionRowProps {
 	Switch: ElementType;
 }
 
-/** The Privacy Choices category rows, drawn from the envelope's rows. */
-export interface SessionCategoryRowsProps {
+/** The Privacy Choices category group, drawn from the envelope's rows (`envelopePanel`). */
+export interface SessionCategoryGroupProps {
 	/** The surface whose test ids and look the group takes. */
 	surface: 'consent-banner' | 'consent-dialog';
 	/** Prefix for element ids inside the group. */
@@ -77,12 +79,34 @@ export interface SessionCategoryRowsProps {
 	source?: SurfaceSource;
 	noStyle?: boolean;
 	/**
-	 * Show the note core's refusal of a stale view leaves (`staleNote`);
-	 * the dialog shows it with its rights instead.
+	 * Show the note core's refusal of a stale view leaves (`staleNote`)
+	 * above the group.
 	 */
 	stale?: boolean;
+	/**
+	 * `settings` (default): the always-on row, purpose rows with their
+	 * vendor tables, then objection rows. `first-layer`: the banner's own
+	 * objection switches.
+	 */
+	rows?: 'settings' | 'first-layer';
+	/** How each category shows its vendors, as `CategoryGroup` takes it. */
+	vendors?: 'accordion' | 'sheet' | 'inline' | 'none';
+	slotKey?: ConsentComponentSlotKey;
+	vendorTableSlotKey?: ConsentComponentSlotKey;
 	/** Called once the rows render. */
 	onReady?: () => void;
+}
+
+/** The Privacy Choices rights rows, one per right the envelope links to. */
+export interface SessionRightsRowsProps {
+	surface: 'consent-banner' | 'consent-dialog';
+	idPrefix: string;
+	/** Records under this source; settings record `dialog`. */
+	source?: SurfaceSource;
+	noStyle?: boolean;
+	slotKey?: ConsentComponentSlotKey;
+	/** Called once a press recorded, for the dialog's "Saved" cue. */
+	onRecorded?: () => void;
 }
 
 /** A Privacy Choices footer button bound to the envelope control its action presses. */
@@ -108,7 +132,8 @@ export interface SessionParts {
 	ActionButton: ForwardRefExoticComponent<
 		SessionActionButtonProps & RefAttributes<HTMLButtonElement>
 	>;
-	CategoryRows: ComponentType<SessionCategoryRowsProps>;
+	CategoryGroup: ComponentType<SessionCategoryGroupProps>;
+	RightsRows: ComponentType<SessionRightsRowsProps>;
 	Links: ForwardRefExoticComponent<
 		Omit<BoxProps, 'slotKey'> & {
 			layer: 'first' | 'settings';
@@ -122,6 +147,8 @@ export interface SessionParts {
 		state: { equal?: readonly string[]; primaryActions: readonly string[] },
 		theme: Theme | undefined
 	) => EqualWeight;
+	/** A notice's own action on the banner (`panelNoticeAction`), or `null`. */
+	noticeAction: (session: SessionSurface) => PanelNoticeAction | null;
 	/** The first layer's pack text, with `lang` and `dir` when it is in another language (§5.4). */
 	bannerText: (
 		session: SessionSurface,

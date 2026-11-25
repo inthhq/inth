@@ -6,6 +6,7 @@ import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import type { ConsentActionKey, Theme } from '@inth/sdk/ui/theme';
 import type { SurfaceRowView } from '@inth/sdk/ui/utils/envelope-controller';
+import { panelNoticeAction } from '@inth/sdk/ui/utils/envelope-primitives';
 import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
 import type {
 	SurfaceControl,
@@ -42,7 +43,8 @@ import { getSlotProps, mergeSlotProps } from '~/utils/merge-slot-props';
 import { boundContent, ControlLabel, OptOutIcon, withoutName } from './parts';
 import {
 	SessionActionButton,
-	SessionCategoryRows,
+	SessionCategoryGroup,
+	SessionRightsRows,
 } from './privacy-choices-parts';
 
 /**
@@ -472,10 +474,12 @@ const bannerText = function bannerText(
 /** The contract-2 renderers the stock components hand over to under `ConsentSessionProvider`. */
 export const sessionParts: SessionParts = {
 	ActionButton: SessionActionButton,
-	CategoryRows: SessionCategoryRows,
+	CategoryGroup: SessionCategoryGroup,
 	Links: SessionLinks,
 	RightLink: SessionRightLink,
+	RightsRows: SessionRightsRows,
 	Row: SessionRow,
 	bannerText,
 	equalWeight,
+	noticeAction: panelNoticeAction,
 };

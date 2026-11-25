@@ -6,8 +6,9 @@
  * A key is copied only while its English equals the slot's English, so a
  * translation always says what the English slot says. Those languages are
  * machine translated (lingo.dev, `packages/sdk/translations/i18n.json`) and
- * the generated file marks them so. Text that would not parse as a template
- * (braces) is left out.
+ * the generated file marks them so. Text with braces is copied only when it
+ * names exactly the variables the English names (`{count}`), so it formats
+ * the same way; other braces would not parse as a template and are left out.
  *
  * ```bash
  * vpx scripts/generate-stock-translations.ts
@@ -40,6 +41,17 @@ const read = (tree: Tree, path: string): string | undefined => {
 	return typeof node === 'string' ? node : undefined;
 };
 
+/** The `{name}` variables a text names, sorted; `null` when it has other braces. */
+const variablesOf = (text: string): string | null => {
+	const names = [...text.matchAll(/\{(?<name>\w+)\}/gu)].map(
+		(match) => match.groups?.name ?? ''
+	);
+	if (/[{}]/u.test(text.replaceAll(/\{\w+\}/gu, ''))) {
+		return null;
+	}
+	return names.sort().join(',');
+};
+
 const languages = baseTranslations as unknown as Readonly<Record<string, Tree>>;
 const english = languages.en;
 if (english === undefined) {
@@ -61,7 +73,10 @@ for (const [slot, source] of stockSources()) {
 			continue;
 		}
 		const text = read(tree, source.from);
-		if (text === undefined || /[{}]/u.test(text)) {
+		if (
+			text === undefined ||
+			(/[{}]/u.test(text) && variablesOf(text) !== variablesOf(source.text))
+		) {
 			continue;
 		}
 		out[lang] ??= {};

@@ -7,10 +7,13 @@
  * from the pack's template set. None has SDK copy behind it.
  */
 
-import type { StockUiSlot } from '@inth/policy-packs/templates';
+import type { StockPanelSlot, StockUiSlot } from '@inth/policy-packs/templates';
 
 /** A named slot the stock UI renders, as `STOCK_UI_SLOTS` lists it. */
 export type SurfaceSlot = StockUiSlot;
+
+/** A slot only the Privacy Choices panel renders, as `STOCK_PANEL_SLOTS` lists it. */
+export type SurfacePanelSlot = StockPanelSlot;
 
 /** Every named slot, in template order (the same as `STOCK_UI_SLOTS`). */
 export const SURFACE_SLOTS = [
@@ -51,6 +54,32 @@ export const SURFACE_SLOTS = [
 	'announce.rejected',
 	'announce.expanded',
 ] as const satisfies readonly SurfaceSlot[];
+
+/**
+ * The Privacy Choices panel's slots (the same as `STOCK_PANEL_SLOTS`): the
+ * always-on row, the rights row's options and the vendor table. Some take
+ * variables the panel fills (`{count}`, `{category}`, `{vendor}`), so they
+ * are read with `SurfaceText.panel`, never `ui`.
+ */
+export const SURFACE_PANEL_SLOTS = [
+	'necessary.title',
+	'necessary.description',
+	'status.always-on',
+	'right.option.protect',
+	'right.option.allow',
+	'vendors.view',
+	'vendors.view-one',
+	'vendors.hide',
+	'vendors.hide-one',
+	'vendors.for',
+	'vendors.on-count',
+	'vendors.table',
+	'vendors.column.vendor',
+	'vendors.column.purpose',
+	'vendors.column.policy',
+	'vendors.column.switch',
+	'vendors.policy',
+] as const satisfies readonly SurfacePanelSlot[];
 
 /** The control fields the slot lookups read. */
 export interface SlotControl {

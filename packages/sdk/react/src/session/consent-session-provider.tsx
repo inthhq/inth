@@ -140,6 +140,20 @@ export const ConsentSessionProvider = ({
 		wasOpen.current = activeUI === 'dialog';
 	}, [activeUI, controller]);
 
+	// The kernel's surface follows the envelope's banner: open while a first
+	// layer waits for an answer, none once it is answered. The prompt's
+	// in-place options, Escape and the rights row's confirmation run on the
+	// kernel's surface session, which only expands a banner the kernel shows;
+	// a contract-1 rule (an opt-out region's, say) must not decide that.
+	const bannerOpen = state.banner !== null;
+	useEffect(() => {
+		if (bannerOpen && activeUI === 'none') {
+			setActiveUI('banner');
+		} else if (!bannerOpen && activeUI === 'banner') {
+			setActiveUI('none');
+		}
+	}, [bannerOpen, activeUI, setActiveUI]);
+
 	const fixed = useMemo(() => {
 		const host: SurfaceHost = {
 			closeSettings: () => setActiveUI('none'),

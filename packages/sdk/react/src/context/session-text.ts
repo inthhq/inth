@@ -54,20 +54,31 @@ const LEGAL_LINK_SLOTS: Partial<Record<keyof LegalLinks, SurfaceSlot>> = {
 };
 
 /**
- * The legal links `keys` names, labelled from the pack. A link the pack has
- * no slot for does not show, and a host `label` is ignored.
+ * The legal links `keys` names, labelled from the pack. Each opens the URL
+ * the session's `/init` gives (`legalLinks`), else the host's. A link the
+ * pack has no slot for, or with no URL, does not show, and a host `label`
+ * is ignored.
  */
 export const sessionLegalLinkEntries = function sessionLegalLinkEntries(
 	surface: SessionSurface,
 	links: LegalLinks | undefined,
 	keys: readonly (keyof LegalLinks)[] | null | undefined
 ): LegalLinkEntry[] {
-	if (!(links && keys)) {
+	if (!keys) {
 		return [];
 	}
+	const urls: Readonly<Record<string, string>> =
+		surface.session.view?.legalLinks ?? {};
 	const shown = keys.filter((key) => LEGAL_LINK_SLOTS[key] !== undefined);
 	const unlabelled = Object.fromEntries(
-		shown.map((key) => [key, { ...links[key], label: undefined }])
+		shown.map((key) => [
+			key,
+			{
+				...links?.[key],
+				href: urls[key] ?? links?.[key]?.href,
+				label: undefined,
+			},
+		])
 	) as LegalLinks;
 	const labels = Object.fromEntries(
 		shown.map((key) => [

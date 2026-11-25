@@ -1,9 +1,11 @@
 'use client';
 
 /**
- * The options a contract-2 prompt shows in place: the envelope's settings
- * rows, with the same stylesheets the contract-1 options panel loads.
- * Loaded on Customize, or at once by a side Drawer, like that panel.
+ * The options a contract-2 prompt shows in place: contract 1's rights rows
+ * and category group drawn from the envelope (`envelope.parts.RightsRows`,
+ * `envelope.parts.CategoryGroup`), with the stylesheets the contract-1
+ * options panel loads. Loaded on Customize, or at once by a side Drawer,
+ * like that panel.
  */
 
 import type { ReactNode } from 'react';
@@ -14,7 +16,7 @@ import { PANEL_SHEETS } from './panel-sheets';
 /** Props for {@link PromptSessionPanel}. */
 export interface PromptSessionPanelProps {
 	noStyle?: boolean;
-	/** The envelope's rows (`envelope.parts.CategoryRows`). */
+	/** The envelope's rights rows and category group. */
 	children: ReactNode;
 }
 

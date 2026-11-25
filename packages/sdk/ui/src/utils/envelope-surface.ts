@@ -25,7 +25,7 @@ import {
 	controlLabelSlot,
 	controlNoteSlot,
 } from './surface-slots';
-import type { SurfaceSlot } from './surface-slots';
+import type { SurfacePanelSlot, SurfaceSlot } from './surface-slots';
 
 /** The envelope control fields the stock surfaces read. */
 export interface SurfaceControl {
@@ -97,6 +97,11 @@ export interface SurfaceTextSource {
 	readonly language: string;
 	/** A slot formatted with the variables acts record, or `null`. */
 	slotText: (slot: string) => SurfaceLabel | null;
+	/**
+	 * A slot's raw template, for the panel slots whose variables the
+	 * surface fills itself (`SURFACE_PANEL_SLOTS`), or `null`.
+	 */
+	template?: (slot: string) => SurfaceLabel | null;
 }
 
 /** The pack's slots for the notices the stock surfaces carry (§10.4). */
@@ -170,7 +175,47 @@ export interface SurfaceText {
 	descriptionOf: (control: SurfaceControl) => SurfaceLabel | null;
 	/** The note under a row (`controlNoteSlot`): guardian step or why it is locked. */
 	noteOf: (control: SurfaceControl) => SurfaceLabel | null;
+	/**
+	 * A Privacy Choices panel slot (`SURFACE_PANEL_SLOTS`), each `{name}` in
+	 * its template filled from `variables`. Like {@link SurfaceText.uiOf}, a
+	 * slot the pack did not send is reported and renders as empty text.
+	 */
+	panelOf: (
+		id: SurfacePanelSlot,
+		variables?: Readonly<Record<string, string | number>>
+	) => SurfaceLabel;
+	/** {@link SurfaceText.panelOf}'s text. */
+	panel: (
+		id: SurfacePanelSlot,
+		variables?: Readonly<Record<string, string | number>>
+	) => string;
 }
+
+/**
+ * `template` with each `{name}` replaced by its variable, and the ICU
+ * escapes (`''`, `'{'`) read as the characters they quote. A variable the
+ * caller did not give stays as written.
+ */
+export const fillTemplate = function fillTemplate(
+	template: string,
+	variables: Readonly<Record<string, string | number>> = {}
+): string {
+	return template.replaceAll(
+		/'(?<quoted>[{}])'|''|\{\s*(?<name>\w+)\s*\}/gu,
+		(match, ...rest: unknown[]) => {
+			const groups = rest.at(-1) as { quoted?: string; name?: string };
+			if (groups.quoted !== undefined) {
+				return groups.quoted;
+			}
+			if (groups.name === undefined) {
+				return "'";
+			}
+			return Object.hasOwn(variables, groups.name)
+				? String(variables[groups.name])
+				: match;
+		}
+	);
+};
 
 /** The pack slot a control's label comes from (`controlLabelSlot`). */
 export const slotOf = controlLabelSlot;
@@ -194,6 +239,7 @@ export const wordingSource = function wordingSource(
 	return {
 		language: wording?.language ?? 'en',
 		slotText: (id) => slots.get(id) ?? null,
+		template: (id) => slots.get(id) ?? null,
 	};
 };
 
@@ -241,6 +287,17 @@ export const createSurfaceText = function createSurfaceText(
 	};
 	const optional = (id: string | null): SurfaceLabel | null =>
 		id === null ? null : required(id);
+	const panelOf = (
+		id: SurfacePanelSlot,
+		variables?: Readonly<Record<string, string | number>>
+	): SurfaceLabel => {
+		const raw = source?.template?.(id) ?? null;
+		if (raw === null) {
+			onMissing(id);
+			return { lang: language, locked: false, text: '' };
+		}
+		return { ...raw, text: fillTemplate(raw.text, variables) };
+	};
 	return {
 		descriptionOf: (control) => optional(controlDescriptionSlot(control)),
 		dir: dirOf(language),
@@ -248,6 +305,8 @@ export const createSurfaceText = function createSurfaceText(
 		labelOf,
 		language,
 		noteOf: (control) => optional(controlNoteSlot(control)),
+		panel: (id, variables) => panelOf(id, variables).text,
+		panelOf,
 		slot,
 		ui: (id) => uiOf(id).text,
 		uiOf,

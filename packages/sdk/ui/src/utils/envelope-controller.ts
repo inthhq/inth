@@ -39,7 +39,7 @@ import type {
 	SurfaceText,
 	SurfaceWording,
 } from './envelope-surface';
-import { SURFACE_SLOTS } from './surface-slots';
+import { SURFACE_PANEL_SLOTS, SURFACE_SLOTS } from './surface-slots';
 import type { SurfaceSlot } from './surface-slots';
 import { getTextDirection } from './text-direction';
 
@@ -598,6 +598,10 @@ export const createSurfaceController = function createSurfaceController(
 			{
 				language: session.view?.wording?.language ?? 'en',
 				slotText: (slot) => session.slotText(slot),
+				template: (slot) => {
+					const row = session.view?.wording?.slots.find(([id]) => id === slot);
+					return row ? { lang: row[3], locked: row[2], text: row[1] } : null;
+				},
 			},
 			getTextDirection,
 			onMissing
@@ -781,6 +785,12 @@ export const createSurfaceController = function createSurfaceController(
 		const slots = Object.fromEntries(
 			SURFACE_SLOTS.map((id) => [id, env ? text.ui(id) : ''])
 		) as Record<SurfaceSlot, string>;
+		// The panel's own wording must come from the pack too.
+		if (env) {
+			for (const id of SURFACE_PANEL_SLOTS) {
+				text.panelOf(id);
+			}
+		}
 		// Every control's label, description and note must come from the pack.
 		for (const c of env?.controls ?? []) {
 			text.labelOf(c);

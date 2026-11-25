@@ -23,6 +23,7 @@ import {
 	purposeSlot,
 	STOCK_ACTIVITIES,
 	STOCK_ENGLISH,
+	STOCK_PANEL_ENGLISH,
 	STOCK_PATTERNS,
 	STOCK_PURPOSES,
 } from './internal/stock-english';
@@ -55,6 +56,28 @@ export type StockUiSlot = keyof typeof STOCK_ENGLISH;
 export const STOCK_UI_SLOTS: readonly StockUiSlot[] = Object.keys(
 	STOCK_ENGLISH
 ) as StockUiSlot[];
+
+/** A slot only the Privacy Choices panel renders (`STOCK_PANEL_SLOTS`). */
+export type StockPanelSlot = keyof typeof STOCK_PANEL_ENGLISH;
+
+/**
+ * The Privacy Choices panel's slots, in template order: the always-on row,
+ * the rights row's options and the vendor table. Some take variables the
+ * SDK fills when it renders them (`{count}`, `{category}`, `{vendor}`).
+ */
+export const STOCK_PANEL_SLOTS: readonly StockPanelSlot[] = Object.keys(
+	STOCK_PANEL_ENGLISH
+) as StockPanelSlot[];
+
+/** Every slot with fixed English: the named slots, then the panel's. */
+const FIXED_SLOTS: readonly SlotId[] = [
+	...STOCK_UI_SLOTS,
+	...STOCK_PANEL_SLOTS,
+];
+
+const fixedEnglish = (slot: SlotId): StockText =>
+	(STOCK_ENGLISH as Record<SlotId, StockText>)[slot] ??
+	(STOCK_PANEL_ENGLISH as Record<SlotId, StockText>)[slot] ?? { text: '' };
 
 /** Statutory slots: locked, so code and project wording cannot replace them. */
 export const STOCK_LOCKED_SLOTS: readonly StockUiSlot[] = STOCK_UI_SLOTS.filter(
@@ -270,7 +293,7 @@ export const requiredSlots = function requiredSlots(
 ): SlotId[] {
 	const texts = controlTexts(policy);
 	return uniqueSorted([
-		...STOCK_UI_SLOTS,
+		...FIXED_SLOTS,
 		...controlLabelSlots(policy),
 		...texts.flatMap((t) =>
 			t.kind === 'purpose' ? [purposeDescriptionSlot(t.purpose)] : []
@@ -481,8 +504,8 @@ export const stockTemplateInput = function stockTemplateInput(
 	const names = namer(input);
 	const base: Texts = {};
 	for (const lang of uniqueSorted([...languages, 'en'])) {
-		for (const slot of STOCK_UI_SLOTS) {
-			const source: StockText = STOCK_ENGLISH[slot];
+		for (const slot of FIXED_SLOTS) {
+			const source = fixedEnglish(slot);
 			const text = stockText(lang, slot, englishOf(source));
 			if (text !== undefined && source.locked !== true) {
 				put(base, lang, slot, text);
@@ -507,9 +530,9 @@ export const stockTemplateInput = function stockTemplateInput(
 		}
 	}
 	const locked = lockedTexts(policy, texts);
-	const named = new Set<string>(STOCK_UI_SLOTS);
+	const named = new Set<string>(FIXED_SLOTS);
 	const slots = [
-		...STOCK_UI_SLOTS,
+		...FIXED_SLOTS,
 		...uniqueSorted(
 			[
 				...texts.map((t) => `control.${t.id}`),

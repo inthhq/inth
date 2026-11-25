@@ -362,6 +362,17 @@ const SurfaceContent = ({
 	const cardRef = useRef<HTMLElement>(null);
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const expandRef = useRef<HTMLButtonElement>(null);
+	// Contract 2: a notice's own action, contract 1's "Do not sell or share"
+	// link: its first-layer right link, else its settings link. It opens the
+	// rights in place and is bound to its control for the render check.
+	const noticeControl = envelope
+		? envelope.parts.noticeAction(envelope)?.control.id
+		: undefined;
+	const noticeRef = useMemo(
+		() => (noticeControl ? bindRef?.(noticeControl) : undefined),
+		[bindRef, noticeControl]
+	);
+	const expandActionRef = useComposedRefs(expandRef, noticeRef);
 	const pageRegionRef = useRef<HTMLDivElement>(null);
 	const pageRegion = useLiveRegion(pageRegionRef);
 	/** A choice was made here: release, announce and return focus as the prompt leaves. */
@@ -697,6 +708,8 @@ const SurfaceContent = ({
 		noStyle,
 	});
 	const notice = variant === 'notice';
+	// Contract 2: the notice's action, labelled from the pack.
+	const sessionNotice = envelope ? envelope.parts.noticeAction(envelope) : null;
 	// The policy's first-layer actions, in the host's order. A notice's
 	// "Your Privacy Choices" is the opt-out right, not an action, so it stays.
 	const summaryGroups = actionGroups
@@ -716,7 +729,7 @@ const SurfaceContent = ({
 			// text-on-surface blue in both palettes (VIS-02).
 			<button
 				key="customize"
-				ref={expandRef}
+				ref={expandActionRef}
 				type="button"
 				{...mergeSlotProps(getSlotProps(components, 'banner.rightLink'), {
 					baseClassName: surfaceStyles.rightLink,
@@ -728,8 +741,13 @@ const SurfaceContent = ({
 				// A tap before hydration replays as Customize: the options
 				// expand in place.
 				data-action="customize"
+				data-inth-control={noticeControl}
 				data-testid="consent-banner-right-link-opt-out"
-				onClick={expand}
+				onClick={
+					sessionNotice?.kind === 'settings'
+						? () => sessionAct('customize', 'first')
+						: expand
+				}
 				onFocus={warm}
 				onPointerEnter={warm}
 			>
@@ -861,8 +879,9 @@ const SurfaceContent = ({
 		const weight = envelope.parts.equalWeight(footer, theme);
 		const button = (action: SurfaceAction) => {
 			if (action === 'customize') {
-				// Customize opens the choices in place; all-in-one shows them already.
-				if (allInOne || layer === 'settings') {
+				// Customize opens the choices in place; all-in-one shows them
+				// already, and a notice's is its own action.
+				if (allInOne || layer === 'settings' || notice) {
 					return null;
 				}
 				return (
@@ -922,8 +941,23 @@ const SurfaceContent = ({
 			);
 		});
 	};
-	// Contract 2: the first layer's rights, objection switches and close.
-	const sessionLinks = envelope ? <envelope.parts.Links layer="first" /> : null;
+	// The notice's action under contract 2, labelled from the pack.
+	const sessionNoticeButton = (inBar: boolean) =>
+		sessionNotice && !optionsOpen
+			? expandButton(
+					sessionNotice.label.lang ? (
+						<span
+							lang={sessionNotice.label.lang}
+							dir={sessionNotice.label.dir}
+						>
+							{sessionNotice.label.text}
+						</span>
+					) : (
+						sessionNotice.label.text
+					),
+					inBar
+				)
+			: null;
 	// Contract 2: the pack's first-layer title and body, nothing else (§5).
 	const titleText = envelope
 		? envelope.parts.bannerText(envelope, 'title')
@@ -948,7 +982,17 @@ const SurfaceContent = ({
 
 	let footerContent: ReactNode;
 	if (envelope) {
-		footerContent = sessionGroups(optionsOpen ? 'settings' : 'first', false);
+		// A notice keeps its first layer's footer (OK) with its options open,
+		// as contract 1 does; choices take the settings footer.
+		footerContent =
+			optionsOpen && !notice ? (
+				sessionGroups('settings', false)
+			) : (
+				<>
+					{sessionNoticeButton(false)}
+					{sessionGroups('first', false)}
+				</>
+			);
 	} else if (optionsOpen) {
 		footerContent = notice ? (
 			okButton
@@ -982,9 +1026,18 @@ const SurfaceContent = ({
 	);
 	let panel: ReactNode = null;
 	if (envelope && wantPanel) {
+		// Contract 1's options, from the envelope: the rights rows, then the
+		// category group with its vendor tables.
 		panel = (
 			<LazySessionPanel noStyle={noStyle}>
-				<envelope.parts.CategoryRows
+				<envelope.parts.RightsRows
+					surface="consent-banner"
+					idPrefix={`inth-pc-${id}`}
+					source="banner"
+					slotKey="banner.rightsRow"
+					noStyle={noStyle}
+				/>
+				<envelope.parts.CategoryGroup
 					surface="consent-banner"
 					idPrefix={`inth-pc-${id}`}
 					source="banner"
@@ -1056,7 +1109,6 @@ const SurfaceContent = ({
 							testIdPrefix="consent-banner-legal-link"
 						/>
 					</p>
-					{sessionLinks}
 					<div
 						{...mergeSlotProps(getSlotProps(components, 'banner.footer'), {
 							baseClassName: presentation.actions,
@@ -1064,7 +1116,12 @@ const SurfaceContent = ({
 						})}
 						data-testid="consent-banner-footer"
 					>
-						{envelope ? sessionGroups('first', true) : null}
+						{envelope ? (
+							<>
+								{sessionNoticeButton(true)}
+								{sessionGroups('first', true)}
+							</>
+						) : null}
 						{!envelope && notice ? (
 							<>
 								{expandButton(customizeButtonText ?? copy.expandBar, true)}
@@ -1113,7 +1170,6 @@ const SurfaceContent = ({
 							testIdPrefix="consent-banner-legal-link"
 						/>
 					</p>
-					{sessionLinks}
 				</div>
 				{allInOne ? (
 					<div

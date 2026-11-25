@@ -60,7 +60,16 @@ const SessionStory = ({
 		return null;
 	}
 	return (
-		<StorybookConsentProvider options={editableConsentOptions}>
+		<StorybookConsentProvider
+			options={{
+				...editableConsentOptions,
+				// The host's URLs; the pack labels them (`link.*`).
+				legalLinks: {
+					cookiePolicy: { href: '#cookies' },
+					privacyPolicy: { href: '#privacy' },
+				},
+			}}
+		>
 			<ConsentSessionProvider session={session}>
 				<ConsentBanner />
 				<ConsentDialog />

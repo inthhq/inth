@@ -931,9 +931,10 @@ const DialogContent = ({
 	const [legal] = envelope
 		? sessionLegalLinkEntries(envelope, legalLinks, legalKeys)
 		: resolveLegalLinkEntries(legalLinks, legalKeys, legalTranslations);
-	// Contract 2: rights first, each with its status, Allow again and the
-	// two-step confirmation, then the envelope's settings rows (§4.2). With
-	// both, each section takes the pack's heading.
+	// Contract 2: contract 1's rights rows first (Opt out / Allow, the
+	// two-step lift as their confirmation), then its category group with
+	// the vendor tables, from the envelope (§4.2). With both, each section
+	// takes the pack's heading.
 	const sections =
 		envelope !== null &&
 		envelope.rightEntries.length > 0 &&
@@ -950,12 +951,22 @@ const DialogContent = ({
 	const sessionBody = envelope ? (
 		<>
 			{sectionHeading('rights')}
-			<envelope.parts.Links layer="settings" />
+			<envelope.parts.RightsRows
+				surface="consent-dialog"
+				idPrefix={`${prefix}-main`}
+				slotKey="dialog.rightsRow"
+				noStyle={noStyle}
+				onRecorded={showCue}
+			/>
 			{sectionHeading('choices')}
-			<envelope.parts.CategoryRows
+			<envelope.parts.CategoryGroup
 				surface="consent-dialog"
 				idPrefix={`${prefix}-main`}
 				noStyle={noStyle}
+				stale
+				vendors="accordion"
+				slotKey="dialog.categoryGroup"
+				vendorTableSlotKey="dialog.vendorTable"
 			/>
 		</>
 	) : null;
