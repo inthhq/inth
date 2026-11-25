@@ -232,7 +232,7 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 		evaluatedAt: input.now,
 		firstLayer,
 		gates,
-		model: 'opt-in',
+		model: 'policy-packs',
 		nextDeadline: nextDeadlineOf(gates),
 		policy: session?.policy ?? null,
 		policyPending: status === 'pending',
