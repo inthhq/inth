@@ -21,17 +21,30 @@ import com.inth.core.model.KernelError
 import com.inth.core.model.KernelIabState
 import com.inth.core.model.KernelOverrides
 import com.inth.core.model.KernelUser
+import com.inth.core.model.LiftOptOutPayload
+import com.inth.core.model.OptOutActKind
+import com.inth.core.model.OptOutHolder
+import com.inth.core.model.OptOutMethod
+import com.inth.core.model.OptOutPayload
+import com.inth.core.model.OptOutRecord
+import com.inth.core.model.OptOutRight
 import com.inth.core.model.PrivacySignals
+import com.inth.core.model.QueuedOptOut
 import com.inth.core.model.QueuedSave
 import com.inth.core.model.SavePayload
 import com.inth.core.policy.EvaluationPolicy
 import com.inth.core.policy.NoticeDismissal
+import com.inth.core.policy.OptOutLock
 import com.inth.core.policy.PolicyEvaluator
 import com.inth.core.policy.PolicyPrompt
+import com.inth.core.policy.ResolvedOptOutState
+import com.inth.core.policy.resolveCategoryOptOutLock
+import com.inth.core.policy.resolveOptOutState
 import com.inth.core.spi.Clock
 import com.inth.core.spi.TaskExecutor
 import com.inth.core.store.InthStore
 import com.inth.core.store.FailedAttempt
+import com.inth.core.store.PendingOptOutQueue
 import com.inth.core.store.PendingSaveQueue
 import com.inth.core.store.SnapshotEnvelope
 import com.inth.core.store.UnusableSubjectId
@@ -42,8 +55,10 @@ import com.inth.core.tc.narrowToVendorIds
 import com.inth.core.transport.InthTransport
 import com.inth.core.transport.InitContext
 import com.inth.core.transport.InitMapper
+import com.inth.core.transport.LiftOptOutOutcome
 import com.inth.core.transport.MappedInit
 import com.inth.core.transport.LinkOutcome
+import com.inth.core.transport.OptOutOutcome
 import com.inth.core.transport.SaveOutcome
 import com.inth.core.transport.TransportOutcome
 import java.lang.ref.WeakReference
@@ -366,11 +381,43 @@ class ConsentCore @InthInternalApi constructor(
 
 	/**
 	 * The user [identify] last attached, so a record can name its identity provider and
-	 * properties as well as the external id the subject carries. Memory only, like the
-	 * token it never holds: after a relaunch records name the external id alone.
+	 * properties as well as the external id the subject carries. Memory only: after a
+	 * relaunch records name the external id alone.
 	 */
 	@Volatile
 	private var identifiedUser: KernelUser? = null
+
+	/**
+	 * The identity token [identify] last supplied, kept in memory only so account-held
+	 * opt-out lifts and opt-out requests can prove identity while this session lives.
+	 * Never written to storage or to `/v1/consent/records` bodies, and cleared on [logout].
+	 */
+	@Volatile
+	private var identifiedToken: String? = null
+
+	/**
+	 * Monotonic counter bumped on every local opt-out act (record or lift), guarded by
+	 * [mutationLock]. Fences delayed backend answers so an answer from before a newer
+	 * local act is ignored.
+	 */
+	private var optOutActVersion = 0L
+	/** Bumped when a save reaffirms a held opt-out so pending account lifts stay fenced. */
+	private var optOutRefusalVersion = 0L
+	private var optOutGpcReported = false
+	/** Opt-out act version captured when a queued save was recorded in this process. */
+	private val saveActVersions = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+	/**
+	 * Monotonic counter bumped whenever stored records are reset, guarded by [mutationLock].
+	 * Fences in-flight opt-out answers against a wipe.
+	 */
+	private var recordsGeneration = 0L
+
+	/**
+	 * Monotonic counter bumped on every [identify], guarded by [mutationLock]. Fences
+	 * link responses so a link started before a newer identify cannot apply its opt-out.
+	 */
+	private var identifyGeneration = 0L
 
 	@Volatile
 	private var storedSnapshotFound = false
@@ -419,6 +466,82 @@ class ConsentCore @InthInternalApi constructor(
 	private val pendingStale = AtomicReference<BundledPolicyAuthority?>(null)
 
 	private val queue = PendingSaveQueue(store, config.maxPendingSaves, queueIdGenerator)
+	private val optOutQueue = PendingOptOutQueue(store, config.maxPendingSaves)
+
+	/**
+	 * Fencing inputs checked before applying a backend opt-out answer.
+	 *
+	 * [identifyGeneration] is the [identify] / [logout] generation when the request was handed
+	 * over. An answer is the account's that made the request: it applies, and may move the
+	 * subject, only while that account is still the identified one and nobody was identified or
+	 * signed out since. [refusalVersion], when set, also drops a clearing answer after a newer
+	 * save reaffirmed the opt-out.
+	 */
+	private data class OptOutAnswerFence(
+		val actVersion: Long,
+		val generation: Long,
+		val allowClear: Boolean,
+		val identifyGeneration: Long,
+		val refusalVersion: Long? = null,
+	)
+
+	/** The account a request was made for, and the identification generation it was made under. */
+	private data class AnswerOwner(
+		val account: KernelUser?,
+		val identifyGeneration: Long,
+	)
+
+	/** The backend's answer to one queued opt-out act. */
+	private data class OptOutAnswer(
+		val optOut: OptOutRecord?,
+		val cleared: Boolean,
+		val applied: Boolean,
+	)
+
+	/** What a queued account-held opt-out lift came to, for the call that queued it. */
+	private sealed interface AccountLiftOutcome {
+		/** The backend answered. [answer] says whether its answer changed local state. */
+		data class Answered(val answer: OptOutAnswer) : AccountLiftOutcome
+
+		/** Not answered yet: it stays queued and replays in order with the same idempotency key. */
+		data object Queued : AccountLiftOutcome
+
+		/** Never sent: a newer act, refusal, identity change or GPC made it moot. */
+		data object Withdrawn : AccountLiftOutcome
+
+		/** The backend refused it for good, or it ran out of attempts, so it left the queue. */
+		data object Dropped : AccountLiftOutcome
+
+		/** The lift could not be stored, so it was not sent. */
+		data object StorageFailed : AccountLiftOutcome
+	}
+
+	/** A newly recorded automatic GPC opt-out waiting to be delivered. */
+	private data class GpcQueuedAct(
+		val entry: QueuedOptOut,
+		val fence: OptOutAnswerFence,
+	)
+
+	/** Outcome of folding an init response into local state. */
+	private data class InitApplied(
+		val changed: Boolean,
+		val error: KernelError?,
+		val gpcOptOut: GpcQueuedAct? = null,
+	)
+
+	/** Snapshot and fencing captured before sending an account-held opt-out lift. */
+	private data class AccountLiftPlan(
+		val actVersion: Long,
+		val refusalVersion: Long,
+		val generation: Long,
+		val identifyGeneration: Long,
+		val snapshot: ConsentSnapshot,
+		val subjectId: String?,
+		val user: KernelUser?,
+		val identityToken: String?,
+		val uiSource: ActiveUI?,
+		val now: Long,
+	)
 
 	/**
 	 * Which delivery work, if any, holds this core. See [requestDeliveryPass] for the rule it
@@ -480,6 +603,7 @@ class ConsentCore @InthInternalApi constructor(
 						it >= 0
 					}
 				noticeDismissal = envelope.noticeDismissal
+				optOutGpcReported = envelope.optOutGpcReported && restored.optOut != null
 			}
 			val hydratedOverrides = merge(restored.overrides, config.overrides)
 			val hydrated = restored.copy(
@@ -516,20 +640,28 @@ class ConsentCore @InthInternalApi constructor(
 				// after the signal that caused it is gone.
 				privacySignals = signalsFor(hydratedOverrides),
 			)
+			var gpcOptOut: QueuedOptOut? = null
 			synchronized(mutationLock) {
-				publishPure(
-					validateIab(
-						PolicyEvaluator.evaluate(
-						hydrated,
+				val gpcRecorded = gpcOptOutDue(hydrated, envelope.evaluationPolicy)
+				val evaluated = validateIab(
+					PolicyEvaluator.evaluate(
+						maybeRecordGpcOptOut(hydrated, envelope.evaluationPolicy, now),
 						envelope.evaluationPolicy,
 						envelope.noticeDismissal,
 						now,
 						choiceScopeOf(envelope.evaluationPolicy),
-						)
 					)
 				)
+				gpcOptOut = reconcileGpcOptOutLocked(
+					previous = hydrated,
+					evaluated = evaluated,
+					policy = envelope.evaluationPolicy,
+					now = now,
+					gpcRecorded = gpcRecorded,
+				)?.entry
+				publishPure(evaluated)
 			}
-			persist()
+			persist(optOutEntry = gpcOptOut)
 		}
 
 		// Contract: retry on the next launch and on foreground, so a write that
@@ -686,6 +818,25 @@ class ConsentCore @InthInternalApi constructor(
 	 * is not ready or the policy is still pending.
 	 */
 	fun isAllowed(category: ConsentCategory): Boolean = snapshot().isAllowed(category)
+
+	/**
+	 * Headless opt-out display state for the current snapshot and active policy.
+	 *
+	 * Reads cached state and never blocks on disk or network.
+	 */
+	fun optOutState(): ResolvedOptOutState = synchronized(mutationLock) {
+		resolveOptOutState(snapshot(), evaluationPolicy)
+	}
+
+	/**
+	 * Why [category]'s preference switch is locked or annotated for an opt-out or privacy signal,
+	 * or `null` when it is neither.
+	 *
+	 * Reads cached state and never blocks on disk or network.
+	 */
+	fun categoryOptOutLock(category: ConsentCategory): OptOutLock? = synchronized(mutationLock) {
+		resolveCategoryOptOutLock(snapshot(), evaluationPolicy, category)
+	}
 
 	/**
 	 * Call [onChange] now with the current permission for [category], then again on
@@ -885,6 +1036,10 @@ class ConsentCore @InthInternalApi constructor(
 		var confirmed: Map<String, Boolean>
 		var acknowledgement: NoticeDismissal?
 		var nextIab: IabCommittedConsent? = null
+		var liftsOptOut = false
+		var liftsAccountOptOut = false
+		var recordedOptOut = false
+		var keepsOptOut = false
 
 		synchronized(mutationLock) {
 			val current = state.get()
@@ -1018,9 +1173,31 @@ class ConsentCore @InthInternalApi constructor(
 						.orEmpty(),
 				)
 			}
+			val decidingCategory = PolicyEvaluator.optOutDecidingCategory(policy)
+			val confirmedDeciding = decidingCategory?.let { confirmed[it.wireName] }
+			val grantsDecidingCategory = confirmedDeciding == true
+			val optOutBlocker = optOutLiftBlocker(current, policy)
+			liftsOptOut = grantsDecidingCategory && optOutBlocker == null
+			liftsAccountOptOut = grantsDecidingCategory && optOutBlocker == OptInRefusalReason.HELD_BY_ACCOUNT
+			keepsOptOut = current.optOut != null && confirmedDeciding == false
+			recordedOptOut =
+				current.optOut == null &&
+					policy?.model == ConsentModel.OPT_OUT &&
+					confirmedDeciding == false
+			val nextOptOut = when {
+				liftsOptOut -> null
+				recordedOptOut -> OptOutRecord(
+					rights = emptyList(),
+					method = OptOutMethod.BUTTON,
+					recordedAt = actionAt,
+					heldBy = OptOutHolder.DEVICE,
+				)
+				else -> current.optOut
+			}
 			published = PolicyEvaluator.evaluate(
 				snapshot = current.copy(
 					explicitChoice = choice,
+					optOut = nextOptOut,
 					revision = current.revision + 1,
 					error = null,
 				),
@@ -1053,11 +1230,31 @@ class ConsentCore @InthInternalApi constructor(
 			if (isIab) UUID.randomUUID().toString() else queueIdGenerator(),
 			actionAt, payload, body = frozen,
 		)
+		val optOutEntry: QueuedOptOut? = when {
+			config.dryRun -> null
+			recordedOptOut -> buildOptOutEntry(
+				snapshot = published,
+				policy = policy,
+				method = OptOutMethod.BUTTON,
+				actionAt = actionAt,
+				uiSource = surfaceAtAction,
+			)
+			liftsOptOut -> buildLiftOptOutEntry(
+				payload = buildLiftOptOutPayload(published, payload.subjectId, actionAt, surfaceAtAction),
+				actionAt = actionAt,
+			)
+			else -> null
+		}
+		val identityToken = currentIdentityTokenFor(payload.user)
+		val nextOptOutGpcReported: Boolean
 		val envelope = synchronized(mutationLock) {
+			nextOptOutGpcReported =
+				if (liftsOptOut || recordedOptOut || published.optOut == null) false else optOutGpcReported
 			SnapshotEnvelope(bundledPolicyAuthority = bundledPolicyAuthority,
 				snapshot = published.copy(iab = null),
 				evaluationPolicy = policy,
 				noticeDismissal = acknowledgement ?: noticeDismissal,
+				optOutGpcReported = nextOptOutGpcReported,
 				gvl = published.iab?.gvl,
 				iabConsent = if (isIab) nextIab else committedIab,
 				lastIabActionAt = if (isIab) actionAt else lastIabActionAt,
@@ -1069,7 +1266,15 @@ class ConsentCore @InthInternalApi constructor(
 		// dryRun stores the decision and drops the record. The same write empties a queue an
 		// earlier run left, so an old grant cannot be sent after this newer choice.
 		val stored = if (config.dryRun) store.writeEnvelope(envelope, publishBus = false, dropPending = true)
-			else store.commit(envelope, entry, config.maxPendingSaves, supersedeGrants = isIab, publishBus = false)
+			else store.commit(
+				envelope,
+				entry,
+				config.maxPendingSaves,
+				supersedeGrants = isIab,
+				publishBus = false,
+				optOutEntry = optOutEntry,
+				dropQueuedLifts = keepsOptOut,
+			)
 		if (!stored) {
 			publishCurrentTcStorageBus(allowConsent = false)
 			return@mutate refusedCommit(
@@ -1079,11 +1284,25 @@ class ConsentCore @InthInternalApi constructor(
 		}
 
 		// The mutation gate owns this revision through the durable write and swap.
+		var actVersion: Long
+		var refusalVersion: Long
+		var generation: Long
+		var identifyGen: Long
 		synchronized(mutationLock) {
 			if (isIab) {
 				committedIab = nextIab
 				lastIabActionAt = actionAt
 			}
+			if (liftsOptOut || recordedOptOut) {
+				optOutActVersion += 1
+			} else if (keepsOptOut) {
+				optOutRefusalVersion += 1
+			}
+			optOutGpcReported = nextOptOutGpcReported
+			actVersion = optOutActVersion
+			refusalVersion = optOutRefusalVersion
+			generation = recordsGeneration
+			identifyGen = identifyGeneration
 			installSnapshot(published)
 			acknowledgement?.let { noticeDismissal = it }
 		}
@@ -1106,13 +1325,48 @@ class ConsentCore @InthInternalApi constructor(
 		// atomic holds at this instant and nothing more: `null` behind a pool, and the
 		// settled answer only where the host's executor ran the send before returning.
 		val firstSend = AtomicReference<Delivery>()
+		saveActVersions[entry.id] = actVersion
+		val saveFence = OptOutAnswerFence(
+			actVersion = actVersion,
+			generation = generation,
+			allowClear = false,
+			identifyGeneration = identifyGen,
+		)
+		val optOutFence = optOutEntry?.let {
+			OptOutAnswerFence(
+				actVersion = actVersion,
+				generation = generation,
+				allowClear = it.kind == OptOutActKind.LIFT,
+				identifyGeneration = identifyGen,
+			)
+		}
 		// Published before the first send, so the response to it -- which can name a canonical
 		// subject id and so commit an identity change of its own -- is the later publication.
 		// An observer that throws still fails this call, but the durable entry is sent.
 		try {
 			notifySnapshot()
 		} finally {
-			background.execute { requestDeliveryPass { deliverIfOwed(entry)?.let(firstSend::set) } }
+			background.execute {
+				requestDeliveryPass {
+					deliverIfOwed(entry, saveFence)?.let(firstSend::set)
+					if (optOutEntry != null && optOutFence != null) {
+						deliverQueuedOptOutInOrder(optOutEntry, optOutFence, identityToken = identityToken)
+					}
+				}
+				if (liftsAccountOptOut && firstSend.get() === Delivery.Reached) {
+					liftAccountOptOutAfterSave(
+						subjectId = payload.subjectId,
+						authorizedUser = payload.user,
+						authorizedToken = identityToken,
+						actionAt = actionAt,
+						uiSource = surfaceAtAction,
+						actVersion = actVersion,
+						refusalVersion = refusalVersion,
+						generation = generation,
+						expectedIdentifyGeneration = identifyGen,
+					)
+				}
+			}
 		}
 		val delivered = firstSend.get() === Delivery.Reached
 
@@ -1161,7 +1415,8 @@ class ConsentCore @InthInternalApi constructor(
                 policy = policy, noticeDismissal = dismissal, now = now, choiceScope = choiceScopeOf(policy))
             val envelope = SnapshotEnvelope(bundledPolicyAuthority = bundledPolicyAuthority,
                 snapshot = next.copy(iab = null), evaluationPolicy = policy,
-                noticeDismissal = dismissal, gvl = state.get().iab?.gvl, iabConsent = committedIab,
+                noticeDismissal = dismissal, optOutGpcReported = optOutGpcReported,
+                gvl = state.get().iab?.gvl, iabConsent = committedIab,
                 additionalConsentList = additionalConsentList,
 				customVendors = customVendors, iabListFetchedAt = iabListFetchedAt, lastIabActionAt = lastIabActionAt)
             Triple(next, dismissal, envelope)
@@ -1175,6 +1430,507 @@ class ConsentCore @InthInternalApi constructor(
         notifySnapshot()
         true
     }
+
+	/**
+	 * Record a durable button opt-out under an `opt-out` policy.
+	 *
+	 * Available only while a non-provisional `opt-out` rule is in force. When an opt-out
+	 * record is already held, this is a no-op that returns the existing record with
+	 * [OptOutResult.changed] false and without bumping the revision. When a notice prompt
+	 * is owed under the same rule, it is acknowledged in the same commit.
+	 *
+	 * Performs a blocking durable write. Android app code should call `awaitOptOut()`
+	 * from `inth-android` rather than calling this on the main thread.
+	 */
+	fun optOut(): OptOutResult = mutate { mutation ->
+		val now = clock.nowMillis()
+		var surfaceAtAction: ActiveUI? = null
+		var policy: EvaluationPolicy? = null
+		val plan = synchronized(mutationLock) {
+			val current = state.get()
+			policy = evaluationPolicy
+			if (
+				current.policyPending ||
+				policy == null ||
+				policy!!.model != ConsentModel.OPT_OUT ||
+				bundledPolicyAuthority?.isUsable(config.backendUrl, now) == false
+			) {
+				return@mutate OptOutResult(
+					ok = false,
+					revision = current.revision,
+					reason = OptOutRefusalReason.NOT_AVAILABLE,
+				)
+			}
+			current.optOut?.let { existing ->
+				return@mutate OptOutResult(
+					ok = true,
+					revision = current.revision,
+					optOut = existing,
+					changed = false,
+				)
+			}
+			surfaceAtAction = current.activeUI
+			val record = OptOutRecord(
+				rights = emptyList(),
+				method = OptOutMethod.BUTTON,
+				recordedAt = now,
+				heldBy = OptOutHolder.DEVICE,
+			)
+			val nextDismissal =
+				if (policy!!.prompt == PolicyPrompt.NOTICE &&
+					current.promptRequirement.notice &&
+					!current.promptRequirement.acknowledge
+				) {
+					NoticeDismissal(dismissedAt = now, fingerprint = policy!!.noticeFingerprint)
+				} else {
+					noticeDismissal
+				}
+			val next = PolicyEvaluator.evaluate(
+				snapshot = current.copy(
+					optOut = record,
+					revision = current.revision + 1,
+					error = null,
+				),
+				policy = policy,
+				noticeDismissal = nextDismissal,
+				now = now,
+				choiceScope = choiceScopeOf(policy),
+			)
+			val envelope = SnapshotEnvelope(
+				bundledPolicyAuthority = bundledPolicyAuthority,
+				snapshot = next.copy(iab = null, gppString = null),
+				evaluationPolicy = policy,
+				noticeDismissal = nextDismissal,
+				gvl = next.iab?.gvl,
+				iabConsent = committedIab,
+				additionalConsentList = additionalConsentList,
+				customVendors = customVendors,
+				iabListFetchedAt = iabListFetchedAt,
+				lastIabActionAt = lastIabActionAt,
+			)
+			Triple(next, nextDismissal, envelope)
+		}
+		val optOutEntry = if (config.dryRun) {
+			null
+		} else {
+			buildOptOutEntry(
+				snapshot = plan.first,
+				policy = policy,
+				method = OptOutMethod.BUTTON,
+				actionAt = now,
+				uiSource = surfaceAtAction,
+			)
+		}
+		val identityToken = currentIdentityTokenFor(optOutEntry?.user)
+		val written = if (config.dryRun) {
+			store.writeEnvelope(plan.third, publishBus = false, dropPending = true)
+		} else {
+			store.commitOptOut(plan.third, optOutEntry!!, config.maxPendingSaves, publishBus = false)
+		}
+		if (!written) {
+			val error = KernelError("queue-write-failed", "The opt-out record could not be stored.")
+			emitError(error)
+			return@mutate OptOutResult(
+				ok = false,
+				revision = state.get().revision,
+				reason = OptOutRefusalReason.STORAGE_FAILED,
+				error = error,
+			)
+		}
+		store.flush()
+		var actVersion: Long
+		var generation: Long
+		var identifyGen: Long
+		synchronized(mutationLock) {
+			optOutActVersion += 1
+			optOutGpcReported = false
+			actVersion = optOutActVersion
+			generation = recordsGeneration
+			identifyGen = identifyGeneration
+			noticeDismissal = plan.second
+			installSnapshot(plan.first)
+		}
+		publishCurrentTcStorageBus()
+		mutation.release()
+		if (config.dryRun) {
+			notifySnapshot()
+			return@mutate OptOutResult(
+				ok = true,
+				revision = plan.first.revision,
+				optOut = plan.first.optOut,
+				changed = true,
+			)
+		}
+		val fence = OptOutAnswerFence(
+			actVersion = actVersion,
+			generation = generation,
+			allowClear = false,
+			identifyGeneration = identifyGen,
+		)
+		try {
+			notifySnapshot()
+		} finally {
+			background.execute {
+				requestDeliveryPass {
+					deliverQueuedOptOutInOrder(optOutEntry!!, fence, identityToken = identityToken)
+				}
+			}
+		}
+		val after = synchronized(mutationLock) {
+			val current = state.get()
+			if (optOutActVersion == actVersion && current.optOut != null) current else plan.first
+		}
+		OptOutResult(
+			ok = true,
+			revision = after.revision,
+			optOut = after.optOut,
+			changed = true,
+		)
+	}
+
+	/**
+	 * Lift a held durable opt-out record.
+	 *
+	 * Refused without changing state when no record is held ([OptInRefusalReason.NOT_OPTED_OUT])
+	 * or when GPC is active under a policy that maps it ([OptInRefusalReason.GPC_ACTIVE]).
+	 * When the record is held by the account (`person` or `both`), stores the lift in the
+	 * opt-out queue, sends it behind any earlier queued act for the subject and waits for the
+	 * backend's answer (carrying the in-memory identity token if held): a `null` answer clears
+	 * the record and reports success; a non-null answer stores it and reports
+	 * [OptInRefusalReason.HELD_BY_ACCOUNT]. A request that does not reach the backend keeps the
+	 * record, reports [OptInRefusalReason.HELD_BY_ACCOUNT] and stays queued: it replays in order
+	 * with the same idempotency key, and its answer applies only while the account that asked
+	 * is still the identified one.
+	 *
+	 * Performs blocking disk I/O, and blocks on the network when the account holds the record.
+	 * Android app code should call `awaitOptIn()` from `inth-android` rather than calling this
+	 * on the main thread.
+	 */
+	fun optIn(): OptInResult {
+		val now = clock.nowMillis()
+		val accountPlan = synchronized(mutationLock) {
+			val current = state.get()
+			if (optOutLiftBlocker(current, evaluationPolicy) == OptInRefusalReason.HELD_BY_ACCOUNT) {
+				val user = currentUserFor(current.subject)
+				AccountLiftPlan(
+					actVersion = optOutActVersion,
+					refusalVersion = optOutRefusalVersion,
+					generation = recordsGeneration,
+					identifyGeneration = identifyGeneration,
+					snapshot = current,
+					subjectId = current.subject?.id,
+					user = user,
+					identityToken = currentIdentityTokenFor(user),
+					uiSource = current.activeUI,
+					now = now,
+				)
+			} else {
+				null
+			}
+		}
+		if (accountPlan != null) {
+			return liftAccountOptOut(accountPlan)
+		}
+		return liftDeviceOptOut(now)
+	}
+
+	private fun liftDeviceOptOut(now: Long): OptInResult {
+		var deferredAccountPlan: AccountLiftPlan? = null
+		val result = mutate { mutation ->
+			var surfaceAtAction: ActiveUI? = null
+			val plan = synchronized(mutationLock) {
+				val current = state.get()
+				val policy = evaluationPolicy
+				optOutLiftBlocker(current, policy)?.let { reason ->
+					if (reason == OptInRefusalReason.HELD_BY_ACCOUNT) {
+						val user = currentUserFor(current.subject)
+						deferredAccountPlan = AccountLiftPlan(
+							actVersion = optOutActVersion,
+							refusalVersion = optOutRefusalVersion,
+							generation = recordsGeneration,
+							identifyGeneration = identifyGeneration,
+							snapshot = current,
+							subjectId = current.subject?.id,
+							user = user,
+							identityToken = currentIdentityTokenFor(user),
+							uiSource = current.activeUI,
+							now = now,
+						)
+						return@mutate null
+					}
+					return@mutate OptInResult(
+						ok = false,
+						revision = current.revision,
+						reason = reason,
+					)
+				}
+				surfaceAtAction = current.activeUI
+				val evaluated = PolicyEvaluator.evaluate(
+					snapshot = current.copy(
+						optOut = null,
+						revision = current.revision + 1,
+						error = null,
+					),
+					policy = policy,
+					noticeDismissal = noticeDismissal,
+					now = now,
+					choiceScope = choiceScopeOf(policy),
+				)
+				val next = validateIab(evaluated)
+				val envelope = SnapshotEnvelope(
+					bundledPolicyAuthority = bundledPolicyAuthority,
+					snapshot = next.copy(iab = null, gppString = null),
+					evaluationPolicy = policy,
+					noticeDismissal = noticeDismissal,
+					gvl = next.iab?.gvl,
+					iabConsent = committedIab,
+					additionalConsentList = additionalConsentList,
+					customVendors = customVendors,
+					iabListFetchedAt = iabListFetchedAt,
+					lastIabActionAt = lastIabActionAt,
+				)
+				next to envelope
+			}
+			val liftEntry = if (config.dryRun) {
+				null
+			} else {
+				val subjectId = plan.first.subject?.id ?: resolveSubject().id
+				buildLiftOptOutEntry(
+					payload = buildLiftOptOutPayload(plan.first, subjectId, now, surfaceAtAction),
+					actionAt = now,
+				)
+			}
+			val identityToken = currentIdentityTokenFor(liftEntry?.user)
+			val written = if (config.dryRun) {
+				store.writeEnvelope(plan.second, publishBus = false, dropPending = true)
+			} else {
+				store.commitOptOut(plan.second, liftEntry!!, config.maxPendingSaves, publishBus = false)
+			}
+			if (!written) {
+				val error = KernelError("queue-write-failed", "The opt-out lift could not be stored.")
+				emitError(error)
+				return@mutate OptInResult(
+					ok = false,
+					revision = state.get().revision,
+					reason = OptInRefusalReason.STORAGE_FAILED,
+					error = error,
+				)
+			}
+			store.flush()
+			var actVersion: Long
+			var generation: Long
+			var identifyGen: Long
+			synchronized(mutationLock) {
+				optOutActVersion += 1
+				optOutGpcReported = false
+				actVersion = optOutActVersion
+				generation = recordsGeneration
+				identifyGen = identifyGeneration
+				installSnapshot(plan.first)
+			}
+			publishCurrentTcStorageBus()
+			mutation.release()
+			if (config.dryRun) {
+				notifySnapshot()
+				return@mutate OptInResult(ok = true, revision = plan.first.revision)
+			}
+			val fence = OptOutAnswerFence(
+				actVersion = actVersion,
+				generation = generation,
+				allowClear = true,
+				identifyGeneration = identifyGen,
+			)
+			try {
+				notifySnapshot()
+			} finally {
+				background.execute {
+					requestDeliveryPass {
+						deliverQueuedOptOutInOrder(liftEntry!!, fence, identityToken = identityToken)
+					}
+				}
+			}
+			OptInResult(
+				ok = true,
+				revision = plan.first.revision,
+			)
+		}
+		if (result != null) return result
+		return liftAccountOptOut(deferredAccountPlan!!)
+	}
+
+	private fun liftAccountOptOut(plan: AccountLiftPlan): OptInResult {
+		fun refused(reason: OptInRefusalReason = OptInRefusalReason.HELD_BY_ACCOUNT, error: KernelError? = null) =
+			OptInResult(ok = false, revision = state.get().revision, reason = reason, error = error)
+		if (config.dryRun) return refused()
+		val dispatchRefusal = {
+			accountLiftDispatchRefusal(
+				actVersion = plan.actVersion,
+				refusalVersion = plan.refusalVersion,
+				generation = plan.generation,
+				expectedIdentifyGeneration = plan.identifyGeneration,
+			)
+		}
+		dispatchRefusal()?.let { return refused(it) }
+		var gpcBlocked = false
+		val outcome = queueAccountOptOutLift(
+			snapshot = plan.snapshot,
+			subjectId = plan.subjectId ?: resolveSubject().id,
+			user = plan.user,
+			identityToken = plan.identityToken,
+			uiSource = plan.uiSource,
+			actionAt = plan.now,
+			fence = OptOutAnswerFence(
+				actVersion = plan.actVersion,
+				generation = plan.generation,
+				allowClear = true,
+				identifyGeneration = plan.identifyGeneration,
+				refusalVersion = plan.refusalVersion,
+			),
+			canDispatch = {
+				val refusal = dispatchRefusal()
+				if (refusal == OptInRefusalReason.GPC_ACTIVE) gpcBlocked = true
+				refusal == null
+			},
+		)
+		return when (outcome) {
+			is AccountLiftOutcome.Answered -> {
+				val current = state.get()
+				when {
+					outcome.answer.cleared && outcome.answer.applied && current.optOut == null ->
+						OptInResult(ok = true, revision = current.revision)
+
+					optOutLiftBlocker(current, evaluationPolicy) == OptInRefusalReason.GPC_ACTIVE ->
+						refused(OptInRefusalReason.GPC_ACTIVE)
+
+					else -> refused()
+				}
+			}
+
+			AccountLiftOutcome.StorageFailed -> refused(
+				OptInRefusalReason.STORAGE_FAILED,
+				KernelError("queue-write-failed", "The opt-out lift could not be stored."),
+			)
+
+			AccountLiftOutcome.Withdrawn -> refused(
+				if (gpcBlocked) OptInRefusalReason.GPC_ACTIVE else OptInRefusalReason.HELD_BY_ACCOUNT,
+			)
+
+			AccountLiftOutcome.Queued,
+			AccountLiftOutcome.Dropped -> refused()
+		}
+	}
+
+	private fun liftAccountOptOutAfterSave(
+		subjectId: String,
+		authorizedUser: KernelUser?,
+		authorizedToken: String?,
+		actionAt: Long,
+		uiSource: ActiveUI?,
+		actVersion: Long,
+		refusalVersion: Long,
+		generation: Long,
+		expectedIdentifyGeneration: Long,
+	) {
+		if (config.dryRun) return
+		val canDispatch = {
+			accountLiftDispatchRefusal(
+				actVersion = actVersion,
+				refusalVersion = refusalVersion,
+				generation = generation,
+				expectedIdentifyGeneration = expectedIdentifyGeneration,
+			) == null
+		}
+		if (!canDispatch()) return
+		val snapshot = state.get()
+		queueAccountOptOutLift(
+			snapshot = snapshot,
+			subjectId = snapshot.subject?.id ?: subjectId,
+			user = authorizedUser,
+			identityToken = authorizedToken,
+			uiSource = uiSource,
+			actionAt = actionAt,
+			fence = OptOutAnswerFence(
+				actVersion = actVersion,
+				generation = generation,
+				allowClear = true,
+				identifyGeneration = expectedIdentifyGeneration,
+				refusalVersion = refusalVersion,
+			),
+			canDispatch = canDispatch,
+		)
+	}
+
+	private fun accountLiftDispatchRefusal(
+		actVersion: Long,
+		refusalVersion: Long,
+		generation: Long,
+		expectedIdentifyGeneration: Long,
+	): OptInRefusalReason? = synchronized(mutationLock) {
+		val current = state.get()
+		val blocker = optOutLiftBlocker(current, evaluationPolicy)
+		if (blocker == OptInRefusalReason.GPC_ACTIVE) {
+			return@synchronized OptInRefusalReason.GPC_ACTIVE
+		}
+		if (
+			optOutActVersion != actVersion ||
+			optOutRefusalVersion != refusalVersion ||
+			recordsGeneration != generation ||
+			identifyGeneration != expectedIdentifyGeneration ||
+			blocker != OptInRefusalReason.HELD_BY_ACCOUNT
+		) {
+			return@synchronized OptInRefusalReason.HELD_BY_ACCOUNT
+		}
+		null
+	}
+
+	/**
+	 * Store one account-held opt-out lift in the opt-out queue, then send it behind any earlier
+	 * queued act for the same subject.
+	 *
+	 * Queue before send, as the web core does: a lift that does not reach the backend, or whose
+	 * answer is lost with the process, stays queued and replays in order with the same
+	 * idempotency key. The identity token is never stored; a replay carries it only while the
+	 * account that asked is still identified in this process. [canDispatch] runs right before
+	 * the request leaves: when it fails, the lift leaves the queue unsent. The answer applies
+	 * under [fence], so an answer that arrives after a newer act, a newer refusal, a reset, or
+	 * an identity change never changes the record or the subject.
+	 */
+	private fun queueAccountOptOutLift(
+		snapshot: ConsentSnapshot,
+		subjectId: String,
+		user: KernelUser?,
+		identityToken: String?,
+		uiSource: ActiveUI?,
+		actionAt: Long,
+		fence: OptOutAnswerFence,
+		canDispatch: () -> Boolean,
+	): AccountLiftOutcome {
+		val entry = buildLiftOptOutEntry(
+			payload = buildLiftOptOutPayload(snapshot, subjectId, actionAt, uiSource, user = user),
+			actionAt = actionAt,
+		)
+		if (!optOutQueue.enqueue(entry)) {
+			emitError(KernelError("queue-write-failed", "The opt-out lift could not be stored."))
+			return AccountLiftOutcome.StorageFailed
+		}
+		var answer: OptOutAnswer? = null
+		var withdrawn = false
+		requestDeliveryPass {
+			deliverQueuedOptOutInOrder(
+				entry = entry,
+				fence = fence,
+				identityToken = identityToken,
+				beforeSend = { canDispatch().also { if (!it) withdrawn = true } },
+				onAnswered = { answer = it },
+			)
+		}
+		answer?.let { return AccountLiftOutcome.Answered(it) }
+		return when {
+			withdrawn -> AccountLiftOutcome.Withdrawn
+			optOutQueue.isPending(entry.id) -> AccountLiftOutcome.Queued
+			else -> AccountLiftOutcome.Dropped
+		}
+	}
 
 	/** Re-run init: policy, geo and translations. */
 	fun refresh() {
@@ -1212,24 +1968,35 @@ class ConsentCore @InthInternalApi constructor(
 	 * again with a fresh token. A successful one adopts the canonical subject id it names.
 	 */
 	fun identify(user: KernelUser, identityToken: String? = null) = mutate { mutation ->
+		var attempt: Long
+		var actVersion: Long
+		var generation: Long
 		val transition = transitionIab(user.externalId, false)
 		if (transition != null) {
-			mutation.release()
-			if (!transition)
+			if (transition) {
+				synchronized(mutationLock) {
+					identifyGeneration += 1
+					attempt = identifyGeneration
+					actVersion = optOutActVersion
+					generation = recordsGeneration
+					identifiedUser = user
+					identifiedToken = identityToken
+				}
+				val snapshot = state.get()
+				mutation.release()
+				notifySnapshot()
+				background.execute {
+					link(snapshot.subject!!, user, identityToken, attempt, actVersion, generation)
+					runInit()
+				}
+			} else {
+				mutation.release()
 				emitError(
 					KernelError(
 						"identity-write-failed",
 						"Identity consent reset could not be persisted",
 					)
 				)
-			else {
-				identifiedUser = user
-				val snapshot = state.get()
-				notifySnapshot()
-				background.execute {
-					link(snapshot.subject!!, user, identityToken)
-					runInit()
-				}
 			}
 			return@mutate
 		}
@@ -1237,6 +2004,10 @@ class ConsentCore @InthInternalApi constructor(
 		var subject: ConsentSubject
 		synchronized(mutationLock) {
 			val current = state.get()
+			identifyGeneration += 1
+			attempt = identifyGeneration
+			actVersion = optOutActVersion
+			generation = recordsGeneration
 			subject = (current.subject ?: ConsentSubject(subjectIdGenerator())).let {
 				it.copy(externalId = user.externalId)
 			}
@@ -1250,12 +2021,13 @@ class ConsentCore @InthInternalApi constructor(
 				published = published.copy(model = ConsentModel.IAB)
 			installSnapshot(published)
 			identifiedUser = user
+			identifiedToken = identityToken
 		}
 		persist()
 		mutation.release()
 		notifySnapshot()
 		background.execute {
-			link(subject, user, identityToken)
+			link(subject, user, identityToken, attempt, actVersion, generation)
 			runInit()
 		}
 	}
@@ -1264,9 +2036,17 @@ class ConsentCore @InthInternalApi constructor(
 	 * Send the link request for [identify], when there is a token and records are sent.
 	 *
 	 * Runs off the mutation gate, like every network call. A refusal names the backend's
-	 * code, status and request id; a success adopts the canonical subject id.
+	 * code, status and request id; a success adopts the canonical subject id and applies
+	 * any effective opt-out record returned by the backend.
 	 */
-	private fun link(subject: ConsentSubject, user: KernelUser, identityToken: String?) {
+	private fun link(
+		subject: ConsentSubject,
+		user: KernelUser,
+		identityToken: String?,
+		attempt: Long,
+		actVersion: Long,
+		generation: Long,
+	) {
 		if (identityToken == null || config.dryRun) return
 		val outcome = try {
 			transport.link(subject, user, identityToken)
@@ -1274,7 +2054,21 @@ class ConsentCore @InthInternalApi constructor(
 			LinkOutcome.Unavailable("Inth transport: ${error.message ?: error.javaClass.simpleName}")
 		}
 		when (outcome) {
-			is LinkOutcome.Linked -> adoptCanonicalSubject(subject.id, outcome.subjectId, linkedUser = user)
+			is LinkOutcome.Linked -> {
+				val adopted = adoptCanonicalSubject(subject.id, outcome.subjectId, linkedUser = user)
+				val effectiveSubjectId = adopted ?: subject.id
+				if (outcome.optOut != null && synchronized(mutationLock) { attempt == identifyGeneration }) {
+					applySyncedOptOut(
+						optOut = outcome.optOut,
+						cleared = false,
+						actVersion = actVersion,
+						generation = generation,
+						subjectId = effectiveSubjectId,
+						allowClear = false,
+						expectedIdentifyGeneration = attempt,
+					)
+				}
+			}
 			is LinkOutcome.Rejected -> emitError(
 				KernelError(
 					code = outcome.failure.code ?: IDENTITY_LINK_FAILED,
@@ -1314,8 +2108,13 @@ class ConsentCore @InthInternalApi constructor(
 	 * names the same identity provider. An `identify` for another person while the link was
 	 * in flight keeps the local id.
 	 */
-	private fun adoptCanonicalSubject(sentId: String, canonical: String?, linkedUser: KernelUser? = null) {
-		if (canonical == null || canonical == sentId || !SubjectIdGenerator.isUuidV7(canonical)) return
+	private fun adoptCanonicalSubject(
+		sentId: String,
+		canonical: String?,
+		linkedUser: KernelUser? = null,
+	): String? {
+		if (canonical == null || canonical == sentId || !SubjectIdGenerator.isUuidV7(canonical)) return null
+		var adopted: String? = null
 		mutate { mutation ->
 			val replaced = synchronized(mutationLock) {
 				state.get().subject
@@ -1333,9 +2132,11 @@ class ConsentCore @InthInternalApi constructor(
 				installSnapshot(current.copy(subject = replaced, revision = current.revision + 1))
 			}
 			persist()
+			adopted = canonical
 			mutation.release()
 			notifySnapshot()
 		}
+		return adopted
 	}
 
 	/**
@@ -1347,27 +2148,34 @@ class ConsentCore @InthInternalApi constructor(
 	fun logout() = mutate { mutation ->
 		val transition = transitionIab(null, false)
 		if (transition != null) {
-			mutation.release()
 			if (transition) {
-				identifiedUser = null
+				synchronized(mutationLock) {
+					identifyGeneration += 1
+					identifiedUser = null
+					identifiedToken = null
+				}
+				mutation.release()
 				notifySnapshot()
-			}
-			else
+			} else {
+				mutation.release()
 				emitError(
 					KernelError(
 						"identity-write-failed",
 						"Logout consent reset could not be persisted",
 					)
 				)
+			}
 			return@mutate
 		}
 		var published: ConsentSnapshot
 		var subject: ConsentSubject
 		synchronized(mutationLock) {
 			val current = state.get()
+			identifyGeneration += 1
 			subject = (current.subject ?: ConsentSubject(subjectIdGenerator())).copy(externalId = null)
 			published = current.copy(subject = subject, revision = current.revision + 1)
 			identifiedUser = null
+			identifiedToken = null
 			if (
 				iabConfiguration != null &&
 					evaluationPolicy?.model == ConsentModel.IAB &&
@@ -1393,19 +2201,25 @@ class ConsentCore @InthInternalApi constructor(
 	 */
 	fun setOverrides(overrides: KernelOverrides, merge: Boolean = true) = mutate { mutation ->
 		var published: ConsentSnapshot
+		var gpcAct: GpcQueuedAct? = null
 		synchronized(mutationLock) {
 			val current = state.get()
 			// Merged against the host's own pins rather than the snapshot's, which an
 			// earlier init may have widened with a matched country.
 			configuredOverrides = if (merge) merge(configuredOverrides, overrides) else overrides
+			val nextOverrides = if (merge) merge(current.overrides, overrides) else overrides
+			val now = clock.nowMillis()
+			val candidate = current.copy(
+				overrides = nextOverrides,
+				privacySignals = signalsFor(nextOverrides),
+				revision = current.revision + 1,
+			)
+			val gpcRecorded = gpcOptOutDue(candidate, evaluationPolicy)
 			published = PolicyEvaluator.evaluate(
-				snapshot = current.copy(
-					overrides = if (merge) merge(current.overrides, overrides) else overrides,
-					revision = current.revision + 1,
-				),
+				snapshot = maybeRecordGpcOptOut(candidate, evaluationPolicy, now),
 				policy = evaluationPolicy,
 				noticeDismissal = noticeDismissal,
-				now = clock.nowMillis(),
+				now = now,
 				choiceScope = choiceScopeOf(evaluationPolicy),
 			)
 			if (
@@ -1415,11 +2229,25 @@ class ConsentCore @InthInternalApi constructor(
 			)
 				published = published.copy(model = ConsentModel.IAB)
 			published = validateIab(published)
+			gpcAct = reconcileGpcOptOutLocked(
+				previous = current,
+				evaluated = published,
+				policy = evaluationPolicy,
+				now = now,
+				gpcRecorded = gpcRecorded,
+			)
 			installSnapshot(published)
 		}
-		persist()
+		val written = persist(optOutEntry = gpcAct?.entry)
 		mutation.release()
 		notifySnapshot()
+		if (written) {
+			gpcAct?.let { act ->
+				background.execute {
+					requestDeliveryPass { deliverQueuedOptOutInOrder(act.entry, act.fence) }
+				}
+			}
+		}
 		refresh()
 	}
 
@@ -1458,15 +2286,20 @@ class ConsentCore @InthInternalApi constructor(
 	 * is guarded here instead of left to the shape of a queue.
 	 */
 	fun flushPending(): FlushResult {
-		if (queue.pending().isEmpty()) {
+		if (queue.pending().isEmpty() && optOutQueue.pending().isEmpty()) {
 			return FlushResult(delivered = 0, remaining = 0)
 		}
 		// dryRun sends nothing, including what an earlier run left queued.
-		if (config.dryRun) return FlushResult(delivered = 0, remaining = queue.pending().size)
+		if (config.dryRun) {
+			return FlushResult(
+				delivered = 0,
+				remaining = queue.pending().size + optOutQueue.pending().size,
+			)
+		}
 		val pass = requestDeliveryPass(ownSend = null)
 		return FlushResult(
 			delivered = pass.delivered,
-			remaining = queue.pending().size,
+			remaining = queue.pending().size + optOutQueue.pending().size,
 			error = pass.error,
 		)
 	}
@@ -1541,7 +2374,8 @@ class ConsentCore @InthInternalApi constructor(
 	 */
 	private fun runDeliveryPass(): PassReport {
 		val pending = queue.pending()
-		if (pending.isEmpty()) {
+		val pendingOptOuts = optOutQueue.pending()
+		if (pending.isEmpty() && pendingOptOuts.isEmpty()) {
 			return PassReport(delivered = 0, error = null, unreachable = false)
 		}
 		var delivered = 0
@@ -1563,6 +2397,47 @@ class ConsentCore @InthInternalApi constructor(
 
 				is Delivery.Refused -> lastError = delivery.error
 
+			}
+		}
+		// Replay queued opt-out acts in exact enqueue order. Only the answer to the last
+		// entry is applied, so an earlier record answer cannot undo a later queued lift.
+		val moved = LinkedHashMap<String, String>()
+		for ((index, queued) in pendingOptOuts.withIndex()) {
+			val entry = moved[queued.subjectId]?.let { queued.withSubjectId(it) } ?: queued
+			val (actVersion, generation, identifyGen) = synchronized(mutationLock) {
+				Triple(optOutActVersion, recordsGeneration, identifyGeneration)
+			}
+			val fence = OptOutAnswerFence(
+				actVersion = actVersion,
+				generation = generation,
+				allowClear = entry.kind == OptOutActKind.LIFT,
+				identifyGeneration = identifyGen,
+			)
+			val delivery = deliverOptOutIfOwed(
+				entry = entry,
+				fence = fence,
+				applyAnswer = index == pendingOptOuts.lastIndex,
+				requireQueueEmpty = true,
+				moved = moved,
+				retryWithoutSnapshotToken = true,
+			) ?: continue
+			when (delivery) {
+				Delivery.Reached -> delivered += 1
+
+				is Delivery.Unreachable -> return PassReport(
+					delivered = delivered,
+					error = lastError ?: delivery.error,
+					unreachable = true,
+				)
+
+				is Delivery.Refused -> {
+					lastError = delivery.error
+					// Preserve FIFO order on the wire: if an earlier act stays queued for
+					// retry, later acts must wait behind it rather than overtaking it.
+					if (delivery.attempt == FailedAttempt.Retrying) {
+						break
+					}
+				}
 			}
 		}
 		return PassReport(delivered = delivered, error = lastError, unreachable = false)
@@ -1622,6 +2497,7 @@ class ConsentCore @InthInternalApi constructor(
 		val published: ConsentSnapshot
 		synchronized(mutationLock) {
 			val current = state.get()
+			recordsGeneration += 1
 			evaluationPolicy = null
 			bundledPolicyAuthority = null
 			additionalConsentList = null
@@ -1631,6 +2507,7 @@ class ConsentCore @InthInternalApi constructor(
 			iabListOffline = false
 			committedIab = null
 			noticeDismissal = null
+			optOutGpcReported = false
 			published = ConsentSnapshot.denyAll(current.subject ?: resolved, now)
 					.copy(
 				// The list goes with the policy. Not because a wipe has anything to hide -- the list
@@ -1650,14 +2527,24 @@ class ConsentCore @InthInternalApi constructor(
 			)
 			installSnapshot(published)
 		}
+		optOutQueue.clear()
 		queue.clear()
+		saveActVersions.clear()
 		store.clearConsentState()
 		storedSnapshotFound = false
 		mutation.release()
 		// The cleared baseline goes out first, at revision + 1, as on iOS. The bundled
 		// manifest or the in-code policy then publishes on top of it.
 		notifySnapshot()
-		config.bundledPolicy?.let { resource -> BundledPolicy.resolve(resource, config.backendUrl, configuredOverrides, clock.nowMillis())?.let { if (applyInit(it.mapped, config.detectedGpc, false, it).first) notifySnapshot() } }
+		config.bundledPolicy?.let { resource ->
+			BundledPolicy.resolve(resource, config.backendUrl, configuredOverrides, clock.nowMillis())?.let { selection ->
+				val applied = applyInit(selection.mapped, config.detectedGpc, false, selection)
+				if (applied.changed) notifySnapshot()
+				applied.gpcOptOut?.let { act ->
+					background.execute { requestDeliveryPass { deliverQueuedOptOutInOrder(act.entry, act.fence) } }
+				}
+			}
+		}
 		if (inCodePolicy) runInit() else background.execute { runInit() }
 	}
 
@@ -1755,9 +2642,12 @@ class ConsentCore @InthInternalApi constructor(
 					error = KernelError(POLICY_INVALID, "The in-code policy was refused: $reason"),
 				)
 			} ?: return
-			val (changed, emitted) = applyInit(mapped, detectedGpc, config.policy != null)
-			emitted?.let(::emitError)
-			if (changed) notifySnapshot()
+			val applied = applyInit(mapped, detectedGpc, config.policy != null)
+			applied.error?.let(::emitError)
+			if (applied.changed) notifySnapshot()
+			applied.gpcOptOut?.let { act ->
+				background.execute { requestDeliveryPass { deliverQueuedOptOutInOrder(act.entry, act.fence) } }
+			}
 			return
 		}
 		var detected = detectedGpc
@@ -1781,15 +2671,24 @@ class ConsentCore @InthInternalApi constructor(
 				)
 			}
 		val mapped = InitMapper.map(outcome)
-		val (changed, emitted) = applyInit(mapped, detected, outcome is TransportOutcome.Success)
-		emitted?.let(::emitError)
-		if (changed) notifySnapshot()
+		val applied = applyInit(mapped, detected, outcome is TransportOutcome.Success)
+		applied.error?.let(::emitError)
+		if (applied.changed) notifySnapshot()
+		applied.gpcOptOut?.let { act ->
+			background.execute { requestDeliveryPass { deliverQueuedOptOutInOrder(act.entry, act.fence) } }
+		}
 	}
 
-	private fun applyInit(mapped: com.inth.core.transport.MappedInit, detection: Boolean?, online: Boolean, bundle: BundledPolicy.Selection? = null): Pair<Boolean, KernelError?> = mutate { mutation ->
+	private fun applyInit(
+		mapped: com.inth.core.transport.MappedInit,
+		detection: Boolean?,
+		online: Boolean,
+		bundle: BundledPolicy.Selection? = null,
+	): InitApplied = mutate { mutation ->
 		var detected = detection
 		var published: ConsentSnapshot
 		var emitted: KernelError?
+		var gpcAct: GpcQueuedAct? = null
 		synchronized(mutationLock) {
 			val base = state.get()
 			// The shortcut below compares the snapshot only. A bundle can change the custom vendor
@@ -1839,7 +2738,7 @@ class ConsentCore @InthInternalApi constructor(
 			// through this line on the launch that served it, and on the read that hydrated it.
 			if (mapped.adTechProvidersInvalid) additionalConsentList = null
 			else mapped.adTechProviders?.let { additionalConsentList = AdditionalConsentList(it, if (bundle == null) clock.nowMillis() else bundle.atpFetchedAt ?: -1) }
-			// An unreadable list is none. An absent one keeps the list held, as `init-lifecycle.ts` does
+			// An unreadable list is none. An absent one keeps the list held, as `create-init-lifecycle.ts` does
 			// on the web, except in a live answer for a matched IAB policy: the backend sends the key
 			// whenever it declares custom vendors there, so leaving it out means it declares none. A
 			// bundle from an older CLI has no key and keeps the list. A grant for a vendor no longer
@@ -1877,55 +2776,72 @@ class ConsentCore @InthInternalApi constructor(
 			// subject's own refusal and invites a host to stop listening, which would
 			// make the category unrecoverable when the next resolution parses.
 			val superseded = mapped.policyPending && !base.policyPending && !mapped.isFinal
+			val now = clock.nowMillis()
+			val candidate = base.copy(
+				// The latch lands on the snapshot's own field, which is the copy the bridge
+				// reads, so the list behind a JavaScript disclosure is the list a host's own
+				// Kotlin reads off [vendorList].
+				iab = latchedVendorList?.let(::KernelIabState),
+				resolution = if (superseded) base.resolution else mapped.resolution,
+				policyPending = mapped.policyPending &&
+					(base.policyPending || mapped.policyUnreadable || mapped.isFinal),
+				// A failed init leaves the local state unready: nothing resolved, so
+				// gates keep denying. Only a definitive answer makes it ready.
+				ready = if (mapped.policyPending) base.ready else true,
+				subject = subject,
+				location = mapped.location ?: base.location,
+				// The overrides the decision was actually made against, which is
+				// what the backend recomputes before it accepts a save.
+				// `mapResolvedOverrides` and the merge in `@inth/sdk-core` fold the served
+				// location and translation language over the app's own overrides, so a
+				// device that pinned nothing still reports the country and region it
+				// was matched on. `gpc` survives from the app because `/init` serves a
+				// detection, not an override.
+				overrides = resolvedOverrides(base.overrides, mapped),
+				privacySignals = signalsFor(resolvedOverrides(base.overrides, mapped), detected),
+				policySnapshotToken = mapped.policySnapshotToken ?: base.policySnapshotToken,
+				translations = mapped.translations ?: base.translations,
+				error = mapped.error,
+				revision = base.revision + 1,
+				consentCategories = decidedCategories(evaluationPolicy),
+			)
+			val gpcRecorded = gpcOptOutDue(candidate, evaluationPolicy)
 			published = PolicyEvaluator.evaluate(
-				snapshot = base.copy(
-					// The latch lands on the snapshot's own field, which is the copy the bridge
-					// reads, so the list behind a JavaScript disclosure is the list a host's own
-					// Kotlin reads off [vendorList].
-					iab = latchedVendorList?.let(::KernelIabState),
-					resolution = if (superseded) base.resolution else mapped.resolution,
-					policyPending = mapped.policyPending &&
-						(base.policyPending || mapped.policyUnreadable || mapped.isFinal),
-					// A failed init leaves the local state unready: nothing resolved, so
-					// gates keep denying. Only a definitive answer makes it ready.
-					ready = if (mapped.policyPending) base.ready else true,
-					subject = subject,
-					location = mapped.location ?: base.location,
-					// The overrides the decision was actually made against, which is
-					// what the backend recomputes before it accepts a save.
-					// `mapResolvedOverrides` and the merge in `@inth/sdk-core` fold the served
-					// location and translation language over the app's own overrides, so a
-					// device that pinned nothing still reports the country and region it
-					// was matched on. `gpc` survives from the app because `/init` serves a
-					// detection, not an override.
-					overrides = resolvedOverrides(base.overrides, mapped),
-					privacySignals = signalsFor(resolvedOverrides(base.overrides, mapped), detected),
-					policySnapshotToken = mapped.policySnapshotToken ?: base.policySnapshotToken,
-					translations = mapped.translations ?: base.translations,
-					error = mapped.error,
-					revision = base.revision + 1,
-					consentCategories = decidedCategories(evaluationPolicy),
-				),
+				snapshot = maybeRecordGpcOptOut(candidate, evaluationPolicy, now),
 				policy = evaluationPolicy,
 				noticeDismissal = noticeDismissal,
-				now = clock.nowMillis(),
+				now = now,
 				choiceScope = choiceScopeOf(evaluationPolicy),
 			)
 			published = validateIab(published)
+			val gpcReportNeeded = gpcSignalReportDue(published, evaluationPolicy, optOutGpcReported)
+			val gpcClearNeeded = optOutGpcReported && (
+				published.optOut == null ||
+					(base.privacySignals.gpc.active && !published.privacySignals.gpc.active) ||
+					(!published.policyPending && !published.privacySignals.gpc.active)
+				)
 			if (!online && !mapped.policyUnreadable && evaluationPolicy?.model == ConsentModel.IAB &&
 				base.iab?.gvl != null && listIsUsable() &&
 				customVendors == heldCustomVendors && committedIab == heldIab &&
+				!gpcRecorded && !gpcReportNeeded && !gpcClearNeeded &&
 				published.copy(revision = base.revision, evaluatedAt = base.evaluatedAt,
 					error = base.error, nextDeadline = base.nextDeadline) == base
-			) return@mutate false to emitted
+			) return@mutate InitApplied(changed = false, error = emitted)
+			gpcAct = reconcileGpcOptOutLocked(
+				previous = base,
+				evaluated = published,
+				policy = evaluationPolicy,
+				now = now,
+				gpcRecorded = gpcRecorded,
+			)
 			installSnapshot(published)
 		}
 
 		// A resolved subject belongs in protected storage as soon as it is known.
 		published.subject?.let { store.writeSubject(it) }
-		persist()
+		val written = persist(optOutEntry = gpcAct?.entry)
 		mutation.release()
-		true to emitted
+		InitApplied(changed = true, error = emitted, gpcOptOut = if (written) gpcAct else null)
 	}
 
 	/**
@@ -1937,10 +2853,10 @@ class ConsentCore @InthInternalApi constructor(
 	 * Sending anyway is the second POST the contract names, so the queue gets asked last, and an
 	 * entry that is not owed spends no attempt and announces nothing.
 	 */
-	private fun deliverIfOwed(entry: QueuedSave): Delivery? {
+	private fun deliverIfOwed(entry: QueuedSave, fence: OptOutAnswerFence? = null): Delivery? {
 		if (entry.isWithdrawal()) {
 			if (!queue.isPending(entry.id)) return null
-			return deliver(entry)
+			return deliver(entry, fence)
 		}
 		if (state.get().subject?.owns(entry.payload.subjectId) != true) return null
 		val requiresIab =
@@ -1970,7 +2886,7 @@ class ConsentCore @InthInternalApi constructor(
 		if (!queue.isPending(entry.id)) {
 			return null
 		}
-		return deliver(entry)
+		return deliver(entry, fence)
 	}
 
 	/**
@@ -1979,11 +2895,34 @@ class ConsentCore @InthInternalApi constructor(
 	 * A delivered answer is a claim about storage rather than about the network: the entry is
 	 * gone from disk, which is the only thing that lets a caller stop owing this body.
 	 */
-	private fun deliver(entry: QueuedSave): Delivery {
+	private fun deliver(entry: QueuedSave, fence: OptOutAnswerFence? = null): Delivery {
+		val activeFence = fence ?: synchronized(mutationLock) {
+			OptOutAnswerFence(
+				actVersion = saveActVersions[entry.id] ?: optOutActVersion,
+				generation = recordsGeneration,
+				allowClear = false,
+				identifyGeneration = identifyGeneration,
+			)
+		}
 		return when (val outcome = transport.save(entry)) {
 			is SaveOutcome.Delivered -> {
 				if (queue.complete(entry.id)) {
-					adoptCanonicalSubject(entry.payload.subjectId, outcome.subjectId)
+					saveActVersions.remove(entry.id)
+					// Saved either way; only the account that saved takes the answer's subject and opt-out.
+					val owner = AnswerOwner(entry.payload.user, activeFence.identifyGeneration)
+					val owned = answerOwnedBy(owner)
+					val adopted = if (owned) adoptCanonicalSubject(entry.payload.subjectId, outcome.subjectId) else null
+					if (owned && outcome.optOut != null && optOutQueue.pending().isEmpty()) {
+						applySyncedOptOut(
+							optOut = outcome.optOut,
+							cleared = false,
+							actVersion = activeFence.actVersion,
+							generation = activeFence.generation,
+							subjectId = adopted ?: entry.payload.subjectId,
+							allowClear = false,
+							owner = owner,
+						)
+					}
 					Delivery.Reached
 				} else {
 					// Accepted, and still on disk. Keep the obligation: the next replay sends
@@ -2015,6 +2954,7 @@ class ConsentCore @InthInternalApi constructor(
 					// earn the same answer every time, so the entry leaves and the reason is
 					// named rather than occupying a slot until it expires.
 					queue.complete(entry.id)
+					saveActVersions.remove(entry.id)
 					refusedSave(entry, outcome).also(::emitError)
 				} else {
 					// A status the producer answered with, and not a permanent one: the entry
@@ -2028,6 +2968,560 @@ class ConsentCore @InthInternalApi constructor(
 			}
 		}
 	}
+
+	private fun sameOptOutSubject(candidateSubjectId: String, targetSubjectId: String): Boolean {
+		if (candidateSubjectId == targetSubjectId) return true
+		val currentSubject = state.get().subject ?: return false
+		return currentSubject.owns(candidateSubjectId) && currentSubject.owns(targetSubjectId)
+	}
+
+	/**
+	 * Drain every earlier queued opt-out act for the same subject before sending [entry].
+	 * When nothing earlier is queued for that subject, sends [entry] immediately.
+	 */
+	private fun deliverQueuedOptOutInOrder(
+		entry: QueuedOptOut,
+		fence: OptOutAnswerFence,
+		identityToken: String? = null,
+		beforeSend: (() -> Boolean)? = null,
+		onAnswered: ((OptOutAnswer) -> Unit)? = null,
+	): Delivery? {
+		val pending = optOutQueue.pending()
+		val index = pending.indexOfFirst { it.id == entry.id }
+		if (index < 0) return null
+		val current = pending[index]
+		val earlier = pending.subList(0, index).filter { sameOptOutSubject(it.subjectId, current.subjectId) }
+		if (earlier.isEmpty()) {
+			return deliverOptOutIfOwed(
+				entry = current,
+				fence = fence,
+				identityToken = identityToken,
+				applyAnswer = true,
+				requireQueueEmpty = true,
+				beforeSend = beforeSend,
+				onAnswered = onAnswered,
+			)
+		}
+		val moved = LinkedHashMap<String, String>()
+		for (queued in earlier) {
+			val candidate = moved[queued.subjectId]?.let { queued.withSubjectId(it) } ?: queued
+			val (actVersion, generation, identifyGen) = synchronized(mutationLock) {
+				Triple(optOutActVersion, recordsGeneration, identifyGeneration)
+			}
+			val earlierFence = OptOutAnswerFence(
+				actVersion = actVersion,
+				generation = generation,
+				allowClear = candidate.kind == OptOutActKind.LIFT,
+				identifyGeneration = identifyGen,
+			)
+			val delivery = deliverOptOutIfOwed(
+				entry = candidate,
+				fence = earlierFence,
+				applyAnswer = false,
+				requireQueueEmpty = true,
+				moved = moved,
+			) ?: continue
+			when (delivery) {
+				Delivery.Reached -> Unit
+				is Delivery.Unreachable -> return delivery
+				is Delivery.Refused -> if (delivery.attempt == FailedAttempt.Retrying) return delivery
+			}
+		}
+		val updated = moved[current.subjectId]?.let { current.withSubjectId(it) } ?: current
+		return deliverOptOutIfOwed(
+			entry = updated,
+			fence = fence,
+			identityToken = identityToken,
+			applyAnswer = true,
+			requireQueueEmpty = true,
+			moved = moved,
+			beforeSend = beforeSend,
+			onAnswered = onAnswered,
+		)
+	}
+
+	/**
+	 * Send one queued opt-out act (`record` or `lift`) once, unless it is no longer queued.
+	 *
+	 * Handles `409 subject_conflict` once by moving the visitor to a new subject ID and
+	 * rekeying queued opt-outs, drops permanent refusals (`413` and `400 invalid_request`),
+	 * and keeps every other failure (including policy snapshot codes and `404`, since the
+	 * native core only talks to the hosted backend) queued for retry.
+	 *
+	 * [beforeSend] runs right before the request leaves; when it answers `false` the act leaves
+	 * the queue unsent and this returns `null`. [onAnswered] hears the backend's answer once the
+	 * act is delivered, and whether that answer changed local state.
+	 */
+	private fun deliverOptOutIfOwed(
+		entry: QueuedOptOut,
+		fence: OptOutAnswerFence,
+		identityToken: String? = null,
+		applyAnswer: Boolean = true,
+		requireQueueEmpty: Boolean = false,
+		moved: MutableMap<String, String>? = null,
+		allowReassign: Boolean = true,
+		retryWithoutSnapshotToken: Boolean = false,
+		beforeSend: (() -> Boolean)? = null,
+		onAnswered: ((OptOutAnswer) -> Unit)? = null,
+	): Delivery? {
+		val currentEntry = optOutQueue.pending().firstOrNull { it.id == entry.id } ?: return null
+		if (beforeSend != null && !beforeSend()) {
+			if (!optOutQueue.complete(currentEntry.id)) {
+				emitError(
+					KernelError(
+						code = "queue-write-failed",
+						message = "Inth: a queued opt-out lift is no longer wanted but the queue could not " +
+							"release it, so it stays queued",
+					),
+				)
+			}
+			return null
+		}
+		val token = identityToken ?: currentIdentityTokenFor(currentEntry.user)
+
+		when (currentEntry.kind) {
+			OptOutActKind.RECORD -> {
+				val outcome = try {
+					transport.optOut(currentEntry.recordPayload!!, token)
+				} catch (error: Exception) {
+					OptOutOutcome.Unavailable("Inth transport: ${error.message ?: error.javaClass.simpleName}")
+				}
+				return settleOptOutDelivery(
+					entry = currentEntry,
+					fence = fence,
+					identityToken = token,
+					applyAnswer = applyAnswer,
+					requireQueueEmpty = requireQueueEmpty,
+					moved = moved,
+					allowReassign = allowReassign,
+					retryWithoutSnapshotToken = retryWithoutSnapshotToken,
+					onAnswered = onAnswered,
+					delivered = outcome is OptOutOutcome.Delivered,
+					deliveredSubjectId = (outcome as? OptOutOutcome.Delivered)?.subjectId,
+					deliveredOptOut = (outcome as? OptOutOutcome.Delivered)?.optOut,
+					deliveredCleared = false,
+					unavailableMessage = (outcome as? OptOutOutcome.Unavailable)?.message,
+					failure = (outcome as? OptOutOutcome.Rejected)?.failure,
+					subjectConflict = outcome.isSubjectConflict,
+					policySnapshotConflict = outcome.isPolicySnapshotConflict,
+					permanentRejection = outcome.isPermanentlyRejected,
+				)
+			}
+
+			OptOutActKind.LIFT -> {
+				val outcome = try {
+					transport.liftOptOut(currentEntry.liftPayload!!, token)
+				} catch (error: Exception) {
+					LiftOptOutOutcome.Unavailable("Inth transport: ${error.message ?: error.javaClass.simpleName}")
+				}
+				return settleOptOutDelivery(
+					entry = currentEntry,
+					fence = fence,
+					identityToken = token,
+					applyAnswer = applyAnswer,
+					requireQueueEmpty = requireQueueEmpty,
+					moved = moved,
+					allowReassign = allowReassign,
+					retryWithoutSnapshotToken = retryWithoutSnapshotToken,
+					onAnswered = onAnswered,
+					delivered = outcome is LiftOptOutOutcome.Delivered,
+					deliveredSubjectId = (outcome as? LiftOptOutOutcome.Delivered)?.subjectId,
+					deliveredOptOut = (outcome as? LiftOptOutOutcome.Delivered)?.optOut,
+					deliveredCleared = (outcome as? LiftOptOutOutcome.Delivered)?.cleared == true,
+					unavailableMessage = (outcome as? LiftOptOutOutcome.Unavailable)?.message,
+					failure = (outcome as? LiftOptOutOutcome.Rejected)?.failure,
+					subjectConflict = outcome.isSubjectConflict,
+					policySnapshotConflict = outcome.isPolicySnapshotConflict,
+					permanentRejection = outcome.isPermanentlyRejected,
+				)
+			}
+		}
+	}
+
+	private fun settleOptOutDelivery(
+		entry: QueuedOptOut,
+		fence: OptOutAnswerFence,
+		identityToken: String?,
+		applyAnswer: Boolean,
+		requireQueueEmpty: Boolean,
+		moved: MutableMap<String, String>?,
+		allowReassign: Boolean,
+		retryWithoutSnapshotToken: Boolean,
+		onAnswered: ((OptOutAnswer) -> Unit)?,
+		delivered: Boolean,
+		deliveredSubjectId: String?,
+		deliveredOptOut: OptOutRecord?,
+		deliveredCleared: Boolean,
+		unavailableMessage: String?,
+		failure: TransportOutcome.HttpFailure?,
+		subjectConflict: Boolean,
+		policySnapshotConflict: Boolean,
+		permanentRejection: Boolean,
+	): Delivery {
+		if (delivered) {
+			// The act is recorded either way, but its answer is the account's that made it: after
+			// a sign-out or another identify it must not move the subject or change the record.
+			val owner = AnswerOwner(entry.user, fence.identifyGeneration)
+			val owned = answerOwnedBy(owner)
+			val adopted = if (owned) adoptCanonicalSubject(entry.subjectId, deliveredSubjectId) else null
+			if (adopted != null) {
+				moved?.set(entry.subjectId, adopted)
+			}
+			val effectiveSubjectId = adopted ?: entry.subjectId
+			val canApply = owned && applyAnswer && (!requireQueueEmpty || optOutQueue.pending().none { it.id != entry.id })
+			val applyOutcome = if (canApply && (deliveredOptOut != null || deliveredCleared)) {
+				applySyncedOptOut(
+					optOut = deliveredOptOut,
+					cleared = deliveredCleared,
+					actVersion = fence.actVersion,
+					generation = fence.generation,
+					subjectId = effectiveSubjectId,
+					allowClear = fence.allowClear,
+					expectedRefusalVersion = fence.refusalVersion,
+					owner = owner,
+					completeOptOutId = entry.id,
+				)
+			} else {
+				SyncedOptOutOutcome.SKIPPED
+			}
+			val released = when (applyOutcome) {
+				SyncedOptOutOutcome.APPLIED -> true
+				SyncedOptOutOutcome.WRITE_FAILED -> false
+				SyncedOptOutOutcome.SKIPPED -> optOutQueue.complete(entry.id)
+			}
+			if (!released) {
+				val error = KernelError(
+					code = "queue-write-failed",
+					message = "Inth: the backend accepted a queued opt-out act but the queue " +
+						"could not release it, so the same act will be sent again",
+				)
+				emitError(error)
+				return Delivery.Refused(FailedAttempt.Retrying, error)
+			}
+			onAnswered?.invoke(
+				OptOutAnswer(
+					optOut = deliveredOptOut,
+					cleared = deliveredCleared,
+					applied = applyOutcome == SyncedOptOutOutcome.APPLIED,
+				),
+			)
+			return Delivery.Reached
+		}
+
+		if (unavailableMessage != null) {
+			val error = announceFailedOptOutAttempt(entry, unavailableMessage, "transport-unavailable")
+			return Delivery.Unreachable(error)
+		}
+
+		if (subjectConflict && allowReassign) {
+			val newSubjectId = reassignSubject(entry.subjectId)
+			if (newSubjectId != null) {
+				moved?.set(entry.subjectId, newSubjectId)
+				return deliverOptOutIfOwed(
+					entry = entry.withSubjectId(newSubjectId),
+					fence = fence,
+					identityToken = identityToken,
+					applyAnswer = applyAnswer,
+					requireQueueEmpty = requireQueueEmpty,
+					moved = moved,
+					allowReassign = false,
+					retryWithoutSnapshotToken = retryWithoutSnapshotToken,
+					onAnswered = onAnswered,
+				) ?: Delivery.Reached
+			}
+		}
+
+		if (policySnapshotConflict && entry.policySnapshotToken != null) {
+			val updated = optOutQueue.clearPolicySnapshotToken(entry.id) ?: entry.withoutPolicySnapshotToken()
+			if (retryWithoutSnapshotToken) {
+				return deliverOptOutIfOwed(
+					entry = updated,
+					fence = fence,
+					identityToken = identityToken,
+					applyAnswer = applyAnswer,
+					requireQueueEmpty = requireQueueEmpty,
+					moved = moved,
+					allowReassign = allowReassign,
+					retryWithoutSnapshotToken = false,
+					onAnswered = onAnswered,
+				) ?: Delivery.Reached
+			}
+		}
+
+		val detail = failure?.describe() ?: "unknown failure"
+		// Treat a repeated 409 subject_conflict (allowReassign == false) as permanent so a
+		// backend that refuses every subject ID does not retry forever.
+		val drop = permanentRejection || (subjectConflict && !allowReassign)
+		if (drop) {
+			if (!optOutQueue.complete(entry.id)) {
+				val error = KernelError(
+					code = "queue-write-failed",
+					message = "Inth: the backend permanently refused a queued opt-out act for ${entry.subjectId} " +
+						"($detail), but the queue could not release it, so it stays queued",
+				).also(::emitError)
+				return Delivery.Refused(attempt = FailedAttempt.Retrying, error = error)
+			}
+			val error = KernelError(
+				code = "opt-out-rejected",
+				message = "Inth: the backend refused a queued opt-out act for ${entry.subjectId} " +
+					"($detail), so it was dropped and will not be retried",
+			).also(::emitError)
+			return Delivery.Refused(attempt = FailedAttempt.AlreadyGone, error = error)
+		}
+		val error = announceFailedOptOutAttempt(entry, detail, "http-status")
+		return Delivery.Refused(attempt = FailedAttempt.Retrying, error = error)
+	}
+
+	private fun announceFailedOptOutAttempt(
+		entry: QueuedOptOut,
+		detail: String,
+		notice: String,
+	): KernelError {
+		val attempt = optOutQueue.recordFailedAttempt(entry.id, clock.nowMillis())
+		val error = if (attempt.dropsEntry) {
+			val reason = when (attempt) {
+				is FailedAttempt.DroppedAfterAttempts ->
+					"it was refused ${attempt.attempts} times, which is the ceiling of " +
+						"${PendingOptOutQueue.MAX_ATTEMPTS} attempts"
+
+				is FailedAttempt.DroppedAsTooOld ->
+					"it waited longer than the queue's ${PendingOptOutQueue.MAX_AGE_MS / 86_400_000L} " +
+						"day retention window"
+
+				FailedAttempt.Retrying,
+				FailedAttempt.AlreadyGone -> "it left the queue unaccepted"
+			}
+			KernelError(
+				code = "opt-out-undeliverable",
+				message = "Inth: a queued opt-out act for ${entry.subjectId} was dropped " +
+					"because $reason. Last backend answer: $detail",
+			)
+		} else {
+			KernelError(
+				code = notice,
+				message = "Inth: a queued opt-out act did not reach the backend ($detail), so " +
+					"it stays queued for a later attempt",
+			)
+		}
+		emitError(error)
+		return error
+	}
+
+	/**
+	 * Move the visitor to a new subject ID after `409 subject_conflict`, rekeying any
+	 * queued opt-out acts under [from] so the resend goes out under the new subject ID.
+	 */
+	private fun reassignSubject(from: String): String? {
+		var assigned: String? = null
+		mutate { mutation ->
+			val currentSubject = synchronized(mutationLock) {
+				state.get().subject?.takeIf { it.id == from }
+			} ?: return@mutate
+			val newId = subjectIdGenerator()
+			// Do not retain `from` in `previousIds`: the backend refused it as belonging
+			// to another tenant, so nothing still under `from` belongs to this subject.
+			val replacement = ConsentSubject(id = newId, externalId = currentSubject.externalId)
+			if (!store.writeSubjectDurably(replacement)) return@mutate
+			synchronized(mutationLock) {
+				val current = state.get()
+				installSnapshot(current.copy(subject = replacement, revision = current.revision + 1))
+			}
+			persist()
+			optOutQueue.reassignSubject(from, newId)
+			assigned = newId
+			mutation.release()
+			notifySnapshot()
+		}
+		return assigned
+	}
+
+	private enum class SyncedOptOutOutcome {
+		APPLIED,
+		SKIPPED,
+		WRITE_FAILED,
+	}
+
+	/** Test hook run after a caller's pre-check and immediately before [applySyncedOptOut] enters [mutate]. */
+	internal var beforeSyncedOptOutMutation: (() -> Unit)? = null
+
+	/**
+	 * Apply an authoritative backend opt-out answer when it is still current.
+	 *
+	 * Replaces `snapshot.optOut` with the server's `rights`, `recordedAt`, `method` and
+	 * `heldBy` (or clears it to `null` when [cleared] and [allowClear] are both true),
+	 * persists the updated envelope (and optionally releases [completeOptOutId] in the same
+	 * atomic write), and notifies observers. Sends nothing.
+	 */
+	private fun applySyncedOptOut(
+		optOut: OptOutRecord?,
+		cleared: Boolean,
+		actVersion: Long,
+		generation: Long,
+		subjectId: String,
+		allowClear: Boolean,
+		expectedIdentifyGeneration: Long? = null,
+		expectedRefusalVersion: Long? = null,
+		owner: AnswerOwner? = null,
+		completeOptOutId: String? = null,
+	): SyncedOptOutOutcome {
+		if (optOut == null && (!cleared || !allowClear)) return SyncedOptOutOutcome.SKIPPED
+		val nextOptOut: OptOutRecord? = if (optOut != null) {
+			if (optOut.rights.isEmpty()) return SyncedOptOutOutcome.SKIPPED
+			optOut.copy(rights = OptOutRight.entries.filter { it in optOut.rights })
+		} else {
+			null
+		}
+		beforeSyncedOptOutMutation?.invoke()
+		return mutate { mutation ->
+			val prepared = synchronized(mutationLock) {
+				val current = state.get()
+				if (
+					optOutActVersion != actVersion ||
+					(expectedRefusalVersion != null && nextOptOut == null && optOutRefusalVersion != expectedRefusalVersion) ||
+					recordsGeneration != generation ||
+					(expectedIdentifyGeneration != null && identifyGeneration != expectedIdentifyGeneration) ||
+					(owner != null && !answerOwnedByLocked(owner, current)) ||
+					current.subject?.owns(subjectId) != true
+				) {
+					return@synchronized null
+				}
+				if (nextOptOut == null && optOutLiftBlocker(current, evaluationPolicy) == OptInRefusalReason.GPC_ACTIVE) {
+					return@synchronized null
+				}
+				if (current.optOut == nextOptOut) {
+					return@synchronized null
+				}
+				val policy = evaluationPolicy
+				val evaluated = PolicyEvaluator.evaluate(
+					snapshot = current.copy(
+						optOut = nextOptOut,
+						revision = current.revision + 1,
+					),
+					policy = policy,
+					noticeDismissal = noticeDismissal,
+					now = clock.nowMillis(),
+					choiceScope = choiceScopeOf(policy),
+				)
+				val next = validateIab(evaluated)
+				val nextReported = if (nextOptOut == null) false else optOutGpcReported
+				val envelope = SnapshotEnvelope(
+					bundledPolicyAuthority = bundledPolicyAuthority,
+					snapshot = next.copy(iab = null, gppString = null),
+					evaluationPolicy = policy,
+					noticeDismissal = noticeDismissal,
+					optOutGpcReported = nextReported,
+					gvl = next.iab?.gvl,
+					iabConsent = committedIab,
+					additionalConsentList = additionalConsentList,
+					customVendors = customVendors,
+					iabListFetchedAt = iabListFetchedAt,
+					lastIabActionAt = lastIabActionAt,
+				)
+				Triple(next, envelope, nextReported)
+			} ?: return@mutate SyncedOptOutOutcome.SKIPPED
+			if (!store.writeEnvelope(prepared.second, publishBus = false, completeOptOutId = completeOptOutId)) {
+				return@mutate SyncedOptOutOutcome.WRITE_FAILED
+			}
+			store.flush()
+			synchronized(mutationLock) {
+				optOutGpcReported = prepared.third
+				installSnapshot(prepared.first)
+			}
+			publishCurrentTcStorageBus()
+			mutation.release()
+			notifySnapshot()
+			SyncedOptOutOutcome.APPLIED
+		}
+	}
+
+	/**
+	 * Whether an answer to a request made for [owner]'s account still belongs to whoever is
+	 * identified now: no [identify] or [logout] happened since, and that account is the current
+	 * user. A stale answer must not change the opt-out or the subject of the account identified now.
+	 */
+	private fun answerOwnedBy(owner: AnswerOwner): Boolean = synchronized(mutationLock) {
+		answerOwnedByLocked(owner, state.get())
+	}
+
+	/** [answerOwnedBy] for a caller that already holds [mutationLock]. */
+	private fun answerOwnedByLocked(owner: AnswerOwner, current: ConsentSnapshot): Boolean =
+		identifyGeneration == owner.identifyGeneration &&
+			sameAccount(owner.account, currentUserFor(current.subject))
+
+	private fun currentUserFor(subject: ConsentSubject?): KernelUser? =
+		subject?.externalId?.let { externalId ->
+			identifiedUser?.takeIf { it.externalId == externalId } ?: KernelUser(externalId = externalId)
+		}
+
+	private fun currentIdentityTokenFor(user: KernelUser?): String? {
+		val token = identifiedToken ?: return null
+		val current = identifiedUser ?: return null
+		if (
+			user == null ||
+			user.externalId != current.externalId ||
+			user.identityProvider != current.identityProvider
+		) {
+			return null
+		}
+		return token
+	}
+
+	private fun buildOptOutEntry(
+		snapshot: ConsentSnapshot,
+		policy: EvaluationPolicy?,
+		method: OptOutMethod,
+		actionAt: Long,
+		uiSource: ActiveUI?,
+	): QueuedOptOut {
+		val subject = snapshot.subject ?: resolveSubject()
+		val key = idempotencyKeyGenerator()
+		val payload = OptOutPayload(
+			subjectId = subject.id,
+			idempotencyKey = key,
+			method = method,
+			givenAt = actionAt,
+			user = currentUserFor(subject),
+			uiSource = uiSource,
+			policyId = if (snapshot.resolution.matched) snapshot.resolution.policyId ?: policy?.id else null,
+			country = snapshot.overrides.country ?: snapshot.location?.country,
+			region = snapshot.overrides.region ?: snapshot.location?.region,
+			language = (snapshot.overrides.language ?: snapshot.location?.language)?.takeIf { it.isNotEmpty() },
+			policySnapshotToken = snapshot.policySnapshotToken,
+		)
+		return QueuedOptOut(
+			id = queueIdGenerator(),
+			queuedAt = actionAt,
+			kind = OptOutActKind.RECORD,
+			idempotencyKey = key,
+			recordPayload = payload,
+		)
+	}
+
+	private fun buildLiftOptOutPayload(
+		snapshot: ConsentSnapshot,
+		subjectId: String,
+		actionAt: Long,
+		uiSource: ActiveUI?,
+		user: KernelUser? = currentUserFor(snapshot.subject),
+	): LiftOptOutPayload = LiftOptOutPayload(
+		subjectId = subjectId,
+		idempotencyKey = idempotencyKeyGenerator(),
+		givenAt = actionAt,
+		user = user,
+		uiSource = uiSource,
+		policySnapshotToken = snapshot.policySnapshotToken,
+	)
+
+	private fun buildLiftOptOutEntry(
+		payload: LiftOptOutPayload,
+		actionAt: Long,
+	): QueuedOptOut = QueuedOptOut(
+		id = queueIdGenerator(),
+		queuedAt = actionAt,
+		kind = OptOutActKind.LIFT,
+		idempotencyKey = payload.idempotencyKey,
+		liftPayload = payload,
+	)
 
 	/**
 	 * Spend one attempt on a send that did not land, and announce the result.
@@ -2210,23 +3704,27 @@ class ConsentCore @InthInternalApi constructor(
 					)
 			val next = if (evaluationPolicy?.model == ConsentModel.IAB)
 				evaluated.copy(effectivePermissions = ConsentState.DENY_ALL) else evaluated
+			val nextReported = if (reset || next.optOut == null) false else optOutGpcReported
 			val envelope =
 				SnapshotEnvelope(bundledPolicyAuthority = bundledPolicyAuthority,
 					snapshot = next.copy(iab = null),
 					evaluationPolicy = if (reset) null else evaluationPolicy,
+					optOutGpcReported = nextReported,
 					gvl = if (reset) null else next.iab?.gvl,
 					lastIabActionAt = lastIabActionAt,
 					iabListFetchedAt = if (reset) null else iabListFetchedAt,
 					additionalConsentList = if (reset) null else additionalConsentList,
 					customVendors = if (reset) null else customVendors,
 				)
-			envelope to next
+			Triple(envelope, next, nextReported)
 		} ?: return null
-		if (!store.replace(prepared.first)) return false
+		if (!store.replace(prepared.first, clearOptOuts = reset)) return false
 		synchronized(mutationLock) {
 			committedIab = null
 			noticeDismissal = null
+			optOutGpcReported = prepared.third
 			if (reset) {
+				recordsGeneration += 1
 				additionalConsentList = null
 				customVendors = emptyList()
 				evaluationPolicy = null
@@ -2462,11 +3960,12 @@ class ConsentCore @InthInternalApi constructor(
 		if (left > Long.MAX_VALUE - right) Long.MAX_VALUE else left + right
 
 	/** Persist the published state. Always called with [mutationLock] released. */
-	private fun persist(): Boolean {
+	private fun persist(optOutEntry: QueuedOptOut? = null): Boolean {
 		val cleanup = synchronized(mutationLock) {
 			needsGrantCleanup.also { needsGrantCleanup = false }
 		}
 		if (cleanup) queue.discardGrants()
+		val markGpcReported = optOutEntry?.recordPayload?.method == OptOutMethod.GPC
 		val envelope = synchronized(mutationLock) {
 				val snapshot = state.get()
 				SnapshotEnvelope(bundledPolicyAuthority = bundledPolicyAuthority,
@@ -2478,6 +3977,7 @@ class ConsentCore @InthInternalApi constructor(
 				snapshot = snapshot.copy(iab = null, gppString = null),
 				evaluationPolicy = evaluationPolicy,
 				noticeDismissal = noticeDismissal,
+				optOutGpcReported = (optOutGpcReported || markGpcReported) && snapshot.optOut != null,
 				gvl = snapshot.iab?.gvl,
 					iabConsent = committedIab,
 					additionalConsentList = additionalConsentList,
@@ -2486,7 +3986,18 @@ class ConsentCore @InthInternalApi constructor(
 					lastIabActionAt = lastIabActionAt,
 				)
 		}
-		val written = store.writeEnvelope(envelope, publishBus = false)
+		val written = if (optOutEntry != null) {
+			store.commitOptOut(envelope, optOutEntry, config.maxPendingSaves, publishBus = false)
+		} else {
+			store.writeEnvelope(envelope, publishBus = false)
+		}
+		if (written && markGpcReported) {
+			synchronized(mutationLock) {
+				if (state.get().optOut != null) {
+					optOutGpcReported = true
+				}
+			}
+		}
 		store.flush()
 		publishCurrentTcStorageBus(allowConsent = written)
 		return written
@@ -2526,6 +4037,143 @@ class ConsentCore @InthInternalApi constructor(
 			?: base.language,
 		gpc = mapped.resolvedOverrides?.gpc ?: base.gpc,
 	)
+
+	/**
+	 * Whether this live core sees an active GPC signal under a matched, non-provisional
+	 * rule that maps it. Port of `gpcSignalApplicable` in `packages/sdk/core/src/kernel/kernel-opt-out.model.ts`.
+	 */
+	private fun gpcSignalApplicable(
+		snapshot: ConsentSnapshot,
+		policy: EvaluationPolicy?,
+	): Boolean =
+		!snapshot.policyPending &&
+			snapshot.resolution.matched &&
+			snapshot.privacySignals.gpc.active &&
+			policy != null &&
+			policy.gpcDenyCategories.isNotEmpty()
+
+	/**
+	 * Whether this live core must record a durable GPC opt-out for [snapshot] under [policy].
+	 *
+	 * Port of `gpcOptOutDue` in `packages/sdk/core/src/kernel/kernel-opt-out.model.ts`: fires once when a
+	 * matched, non-provisional rule maps GPC, GPC is active, and no record is held yet.
+	 */
+	private fun gpcOptOutDue(
+		snapshot: ConsentSnapshot,
+		policy: EvaluationPolicy?,
+	): Boolean = gpcSignalApplicable(snapshot, policy) && snapshot.optOut == null
+
+	/**
+	 * Whether this live core must report an active GPC signal for an opt-out record already held
+	 * on the device. Port of `gpcSignalReportDue` in `packages/sdk/core/src/kernel/kernel-opt-out.model.ts`.
+	 */
+	private fun gpcSignalReportDue(
+		snapshot: ConsentSnapshot,
+		policy: EvaluationPolicy?,
+		reported: Boolean,
+	): Boolean = gpcSignalApplicable(snapshot, policy) && snapshot.optOut != null && !reported
+
+	/**
+	 * Clears [optOutGpcReported] when GPC turns off or the record is gone, and returns one
+	 * queued `gpc` opt-out act when either [gpcRecorded] just created a record or
+	 * [gpcSignalReportDue] holds for a record already held. [persist] sets [optOutGpcReported]
+	 * to true only after the queued act is written durably. Must be called under [mutationLock].
+	 */
+	private fun reconcileGpcOptOutLocked(
+		previous: ConsentSnapshot,
+		evaluated: ConsentSnapshot,
+		policy: EvaluationPolicy?,
+		now: Long,
+		gpcRecorded: Boolean,
+	): GpcQueuedAct? {
+		if (gpcRecorded) {
+			optOutActVersion += 1
+			if (config.dryRun) {
+				return null
+			}
+			val entry = buildOptOutEntry(
+				snapshot = evaluated,
+				policy = policy,
+				method = OptOutMethod.GPC,
+				actionAt = now,
+				uiSource = null,
+			)
+			return GpcQueuedAct(
+				entry = entry,
+				fence = OptOutAnswerFence(
+					actVersion = optOutActVersion,
+					generation = recordsGeneration,
+					allowClear = false,
+					identifyGeneration = identifyGeneration,
+				),
+			)
+		}
+		if (
+			evaluated.optOut == null ||
+			(previous.privacySignals.gpc.active && !evaluated.privacySignals.gpc.active) ||
+			(!evaluated.policyPending && !evaluated.privacySignals.gpc.active)
+		) {
+			optOutGpcReported = false
+			return null
+		}
+		if (!gpcSignalReportDue(evaluated, policy, optOutGpcReported) || config.dryRun) {
+			return null
+		}
+		val entry = buildOptOutEntry(
+			snapshot = evaluated,
+			policy = policy,
+			method = OptOutMethod.GPC,
+			actionAt = now,
+			uiSource = null,
+		)
+		return GpcQueuedAct(
+			entry = entry,
+			fence = OptOutAnswerFence(
+				actVersion = optOutActVersion,
+				generation = recordsGeneration,
+				allowClear = false,
+				identifyGeneration = identifyGeneration,
+			),
+		)
+	}
+
+	/** Record a local GPC opt-out on [snapshot] when [gpcOptOutDue] holds. */
+	private fun maybeRecordGpcOptOut(
+		snapshot: ConsentSnapshot,
+		policy: EvaluationPolicy?,
+		now: Long,
+	): ConsentSnapshot {
+		if (!gpcOptOutDue(snapshot, policy)) {
+			return snapshot
+		}
+		return snapshot.copy(
+			optOut = OptOutRecord(
+				rights = emptyList(),
+				method = OptOutMethod.GPC,
+				recordedAt = now,
+				heldBy = OptOutHolder.DEVICE,
+			),
+		)
+	}
+
+	/**
+	 * Reason the held opt-out cannot be lifted locally, or `null` when it can.
+	 *
+	 * Port of `optOutLiftBlocker` in `packages/sdk/core/src/consent-record/opt-out-rules.model.ts`.
+	 */
+	private fun optOutLiftBlocker(
+		snapshot: ConsentSnapshot,
+		policy: EvaluationPolicy?,
+	): OptInRefusalReason? {
+		val optOut = snapshot.optOut ?: return OptInRefusalReason.NOT_OPTED_OUT
+		if (snapshot.privacySignals.gpc.active && policy?.gpcDenyCategories?.isNotEmpty() == true) {
+			return OptInRefusalReason.GPC_ACTIVE
+		}
+		if (optOut.heldBy == OptOutHolder.PERSON || optOut.heldBy == OptOutHolder.BOTH) {
+			return OptInRefusalReason.HELD_BY_ACCOUNT
+		}
+		return null
+	}
 
 	/**
 	 * The signal view the snapshot carries, derived rather than stored. The app's
@@ -2597,4 +4245,18 @@ class ConsentCore @InthInternalApi constructor(
 			Thread(runnable, "inth-core").apply { isDaemon = true }
 		}
 	}
+}
+
+/**
+ * Whether two users are the same account: the same external ID and, when both name one, the
+ * same identity provider. `null` (nobody identified) matches only `null`. The provider is
+ * memory-only, so after a relaunch the current user names the external ID alone and still
+ * matches the account that queued an act before it. Properties and tokens never name the account.
+ */
+internal fun sameAccount(left: KernelUser?, right: KernelUser?): Boolean {
+	if (left == null || right == null) return left == null && right == null
+	if (left.externalId != right.externalId) return false
+	val leftProvider = left.identityProvider ?: return true
+	val rightProvider = right.identityProvider ?: return true
+	return leftProvider == rightProvider
 }

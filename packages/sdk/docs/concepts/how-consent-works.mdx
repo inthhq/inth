@@ -65,16 +65,30 @@ Never copy a permission into a saved choice. Hydrating server state, reading a c
 
 Dismissing a notice records an acknowledgement only. It grants no optional categories and leaves earlier refusals intact.
 
-Global Privacy Control, or GPC, asks sites not to sell or share personal data. Inth reads GPC live on every evaluation and applies the restrictions configured in your policy. GPC never becomes a stored refusal. When the browser stops sending GPC, the restriction ends. Inth also receives the current GPC value on backend requests.
+Global Privacy Control, or GPC, asks sites not to sell or share personal data. The first time Inth sees GPC under a policy that maps it, Inth records a durable opt-out. If the browser already holds an opt-out record from a click or an account when GPC is active under a policy that maps it, Inth sends one `gpc` opt-out request for that record without replacing the local record, and stores a local mark so reloads do not repeat the request until the record is cleared or GPC turns off. Under an opt-out policy, rejecting all or turning `marketing` off in preferences records a durable opt-out too (`measurement` decides when `marketing` is not in the rule's scope). Nothing under an opt-in policy records an opt-out. A durable opt-out switches off the categories the rule's `privacySignals.gpc.denyCategories` lists, whether GPC or the visitor recorded it; a rule that maps no GPC categories switches off `marketing` and `measurement`. The US presets map GPC to `marketing` only, because GPC opts out of sale, sharing and targeted advertising and says nothing about analytics. The browser stores those categories with the record, so a later policy that maps fewer categories never lifts one the visitor already opted out of; an opt-out recorded before the mapping was configurable keeps switching off both `marketing` and `measurement`. The opt-out stays in effect after the browser stops sending GPC, and survives reloads and policy changes. If a visitor turns `measurement` back on while `marketing` stays off, `measurement` stays allowed and the opt-out remains in effect. Turning `marketing` back on and saving under any policy model lifts a device-held opt-out once the browser stops sending GPC. Inth also receives the current GPC value on backend requests.
+
+A `measurement` grant stands under an opt-out only while `marketing` holds an
+explicit refusal. Inth does not compare the times of the two. This has two
+consequences:
+
+- After a one-click opt-out, `marketing` has no explicit choice yet. Saving
+  `{ measurement: true }` alone does not turn `measurement` on. Save
+  `{ marketing: false, measurement: true }` instead. The built-in preference
+  surfaces already do this, because they save every category they display.
+- A visitor who refused `marketing` and granted `measurement` before they
+  opted out keeps `measurement` on after the opt-out.
 
 ## What happens when a visitor saves
 
-When a visitor clicks Accept, Reject, or Save, Inth runs four steps:
+When a visitor clicks Accept, Reject, or Save, Inth runs five steps:
 
 1. Updates `effectivePermissions` and closes the banner or dialog in the same click, so gated scripts, embeds, and network rules react right away.
 2. Writes the choice to the consent cookie and `localStorage`.
-3. Sends the choice to Inth. If the request fails, the choice stays saved in the browser and Inth retries automatically.
-4. Reloads the page if the visitor revoked a previously allowed category, because already-executed code cannot be unloaded. Set `reloadOnConsentRevoked: false` to handle revocation yourself.
+3. Sends the choice to `/v1/consent/records` with `keepalive: true` (when the UTF-8 body is at most 32 KiB) so a reload or tab close does not cancel it. If the save also records or lifts a durable opt-out, Inth sends the opt-out act to `/v1/consent/opt-outs` or `/v1/consent/opt-outs/lift` with `keepalive: true` as well. If a request fails or is interrupted, the local state stays in effect and the stored queue replays the request on the next page or when the browser comes back online. If the backend answers `404` on an opt-out route, Inth keeps opt-outs local without errors.
+4. Applies any authoritative opt-out record returned by the backend (replacing the local timestamp, method, and holder) and persists it.
+5. Reloads the page if the visitor revoked a previously allowed category, waiting up to one second, counted from when the choice is stored on the device, for in-flight save, opt-out, and lift requests, because already-executed code cannot be unloaded. A one-click opt-out reloads the same way when it turns off an allowed category and shows the opt-out confirmation view once on the new page. Because the new choice and opt-out record are already stored in cookies and `localStorage` and init carries no choices or opt-outs, the next page reflects the new state right away; a local opt-out's `rights` stay empty until the request finishes or replays after init. Privacy signals, expiry, policy changes, and backend-synced opt-outs do not reload. With `persistence: false`, nothing reloads because a reload would discard the choice it was for. Set `reloadOnConsentRevoked: false` to handle revocation yourself. The Google tag and Google Tag Manager load before consent by default with Consent Mode signals, so set `loadMode: 'after-consent'` if you want no request to Google from an opted-out visitor.
+
+When `identify()` links the device to an account, the link response can carry the account's active opt-out (`heldBy: 'person'`). Inth adopts that record, switches off `marketing` and `measurement` in scope by default, and persists it across reloads. Lifting an account-held opt-out requires an `optIn()` call (or a save that grants `marketing`) with a verifying identity token; when the backend clears the opt-out and answers `optOut: null`, Inth removes the local record as well.
 
 ## Next steps
 

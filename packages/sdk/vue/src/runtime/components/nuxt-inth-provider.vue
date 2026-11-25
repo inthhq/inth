@@ -1,23 +1,29 @@
 <script lang="ts" setup>
-import { computed, inject, onMounted, ref, toValue, watch } from 'vue';
+import { computed, inject, onMounted, provide, ref, toValue, watch } from 'vue';
 
+import { applyRootOverrides } from '../apply-root-overrides';
 import {
 	useConsentActiveUI,
 	useConsentInit,
 	useConsentKernelContext,
 } from '../composables';
-import { useMounted } from '../composables/use-mounted';
-import { applyRootOverrides } from '../root-overrides';
-import { consentConfigKey } from '../utils/symbols';
 import {
-	ConsentBannerHost as ConsentBanner,
-	LazyConsentDialogTrigger,
-	LazyConsentManager,
-	LazyIabConsentBanner,
-	LazyIabConsentDialog,
-	prefetchConsentManager,
-	prefetchIabConsentDialog,
-} from './lazy-surfaces';
+	useConsentKernel,
+	useHasOptOutConfirmationHost,
+	useOptOutConfirmationOpen,
+} from '../composables/use-consent-kernel';
+import { useMounted } from '../composables/use-mounted';
+import {
+	consentConfigKey,
+	symbolConfirmationHosted,
+} from '../utils/consent-symbols.model';
+import { LazyIabConsentDialog } from './lazy-iab-panel';
+import { LazyIabConsentBanner } from './lazy-iab-prompt';
+import { LazyConsentDialog } from './lazy-manager';
+import { LazyConsentDialogTrigger } from './lazy-panel-trigger';
+import { useAdoptOptOutConfirmation } from './parts/use-adopt-opt-out-confirmation';
+import { prefetchIabConsentDialog } from './prefetch-iab-panel';
+import { ConsentBannerHost as ConsentBanner } from './prompt-host';
 
 // The default slot renders after the surfaces, so a root that wraps the
 // app the way a React provider does keeps the app.
@@ -35,11 +41,23 @@ const showTrigger = computed(() => Boolean(toValue(configSource)?.showTrigger));
 const init = useConsentInit();
 const activeUI = useConsentActiveUI();
 const context = useConsentKernelContext();
+const confirmationOpen = useOptOutConfirmationOpen();
+const hasStandaloneConfirmation = useHasOptOutConfirmationHost();
+provide(symbolConfirmationHosted, true);
 // An `iab` policy without `iab` has no surface to show; the context reports
 // the error instead.
 const { iabUnavailable } = context;
 // The trigger shows only after mount, so its chunk loads after mount too.
 const mounted = useMounted();
+// The dialog confirms an opt-out on its receipt, unless a standalone
+// `OptOutConfirmation` shows it.
+useAdoptOptOutConfirmation(
+	useConsentKernel(),
+	() =>
+		!(init.value?.gvl || init.value?.gvlReference) &&
+		confirmationOpen.value &&
+		!hasStandaloneConfirmation.value
+);
 
 watch(
 	() => ({
@@ -59,7 +77,7 @@ const iabDialogNeeded = ref(false);
 watch(
 	activeUI,
 	(ui) => {
-		if (ui === 'manager') {
+		if (ui === 'dialog') {
 			if (init.value?.gvl || init.value?.gvlReference) {
 				iabDialogNeeded.value = true;
 			} else {
@@ -70,10 +88,9 @@ watch(
 	{ immediate: true }
 );
 onMounted(() => {
+	// The consent dialog warms on intent, from the banner.
 	if (init.value?.gvl || init.value?.gvlReference) {
 		prefetchIabConsentDialog();
-	} else {
-		prefetchConsentManager();
 	}
 });
 </script>
@@ -85,7 +102,7 @@ onMounted(() => {
 		<LazyIabConsentDialog
 			v-if="(init?.gvl || init?.gvlReference) && iabDialogNeeded"
 		/>
-		<LazyConsentManager
+		<LazyConsentDialog
 			v-else-if="!(init?.gvl || init?.gvlReference) && managerNeeded"
 		/>
 		<LazyConsentDialogTrigger v-if="showTrigger && mounted" />

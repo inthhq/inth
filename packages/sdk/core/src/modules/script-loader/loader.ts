@@ -3,13 +3,11 @@
  * nothing the first-load graph has, so it can load on demand as one chunk.
  * `index.ts` is the public entry and passes the shared implementations.
  */
-import type { ConsentSnapshot } from '../../types';
-import { isCallbackOnly } from './callback-only';
-import { buildCallbackInfo, invokeCallback } from './callbacks';
-import { createDebugEmitter } from './debug';
+import type { ConsentSnapshot } from '../../consent-kernel.model';
+import { createDebugEmitter } from './create-debug-emitter';
 import { registerScriptDiagnostics } from './diagnostics';
 import type { ScriptDiagnostic, ScriptDiagnosticStatus } from './diagnostics';
-import { buildReconcilePass, hasScriptConsent } from './eligibility';
+import { isCallbackOnly } from './is-callback-only';
 import {
 	flushPendingMounts,
 	mountScript,
@@ -21,15 +19,12 @@ import {
 	createElementIdResolver,
 	hasSameResource,
 	normalizeScripts,
-} from './normalize';
-import { readScriptRegistry } from './registry';
-import { createRegistryVerifier } from './signature';
-import { createScriptSourceResolver } from './sources';
-import type {
-	HeldScript,
-	RegistryEntryCheck,
-	ScriptRegistryState,
-} from './sources';
+} from './normalize-scripts';
+import { buildCallbackInfo, invokeCallback } from './script-callbacks.model';
+import {
+	buildReconcilePass,
+	hasScriptConsent,
+} from './script-eligibility.model';
 import type {
 	NormalizedScript,
 	PendingMount,
@@ -39,7 +34,18 @@ import type {
 	ScriptLoaderOptions,
 	ScriptLoaderDebugEvent,
 	ScriptLoaderTools,
-} from './types';
+} from './script-loader.model';
+import { readScriptRegistry } from './script-registry.model';
+import {
+	createRegistryVerifier,
+	isRegistrySignatureExpired,
+} from './script-signature.model';
+import { createScriptSourceResolver } from './script-sources.model';
+import type {
+	HeldScript,
+	RegistryEntryCheck,
+	ScriptRegistryState,
+} from './script-sources.model';
 
 const MAX_RECONCILE_PASSES = 100;
 
@@ -133,20 +139,22 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			onSettled: () => {
 				signatureSettled();
 			},
-			requireSignatures: options.registry.requireSignatures ?? true,
+			requireSignatures: options.registry.requireSignatures ?? false,
 		});
 		verifyEntry = (script, entry) => {
 			const verdict = verifier(script.src ?? '', entry);
+			const expired =
+				!!entry.signature && isRegistrySignatureExpired(entry.signature);
 			if (
 				verdict === 'load' &&
-				!entry.signature &&
+				(!entry.signature || expired) &&
 				!unsignedIds.has(script.id)
 			) {
 				unsignedIds.add(script.id);
-				// Reported, not counted as a failure: the script loads because requireSignatures is false.
+				// Reported, not counted as a failure: the script loads.
 				emitDebug({
 					action: 'error',
-					message: `The script registry lists ${script.id} with no release signature. It loads from the registry on its integrity hash because experimentalScriptRegistry.requireSignatures is false.`,
+					message: `The script registry lists ${script.id} with ${expired ? 'an expired' : 'no'} release signature. It loads from the registry on its integrity hash; set experimentalScriptRegistry.requireSignatures to refuse entries without a current one.`,
 					scope: 'step',
 					scriptId: script.id,
 					source: 'script-loader',
@@ -168,9 +176,18 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	/** Scripts registered for consent but not mounted; see `HeldScript`. */
 	let held: HeldScript[] = [];
 	const refusedIds = new Set<string>();
+	/** When each script resolved from a signed registry entry stops being valid. */
+	const signatureExpiry = new WeakMap<Script, number>();
 	/** Resolve a list and keep what it holds back; returns what mounts. */
 	const resolveSources = (scripts: readonly Script[]): Script[] => {
 		const resolved = withSources(scripts);
+		// Only a site that requires signatures refuses an expired one, so
+		// only there must a script not mount past its expiry
+		if (options.registry?.requireSignatures) {
+			for (const [script, expiresAt] of resolved.expiresAt) {
+				signatureExpiry.set(script, expiresAt);
+			}
+		}
 		// A held script is checked once it resolves, against the URL it then
 		// loads from, so it is not compared with its vendor URL meanwhile.
 		validateScripts(resolved.scripts);
@@ -199,6 +216,15 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	);
 
 	const loadedElements = new Map<string, HTMLScriptElement | null>();
+	/** Whether `script` is not mounted yet and its signature has expired. */
+	const signatureExpiredBeforeMount = (script: Script): boolean => {
+		const expiresAt = signatureExpiry.get(script);
+		return (
+			expiresAt !== undefined &&
+			!loadedElements.has(script.id) &&
+			!(Date.now() < expiresAt)
+		);
+	};
 	const retainedElements = new Map<string, HTMLScriptElement>();
 	const ownedScriptIds = new Set<string>();
 	const elementIds = createElementIdResolver();
@@ -453,6 +479,19 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		lastIab = snapshot.iab;
 
 		const pass = buildReconcilePass(snapshot, tools);
+		// A script resolved while its signature was current may first mount
+		// later, once consent arrives. Past the expiry the list is resolved
+		// again before anything mounts, and the verifier holds it back
+		if (
+			normalized.some(
+				(entry) =>
+					signatureExpiredBeforeMount(entry.script) &&
+					(entry.script.alwaysLoad === true || hasScriptConsent(entry, pass))
+			)
+		) {
+			pendingScripts ??= configured;
+			return;
+		}
 		const batch: PendingMount[] = [];
 
 		for (const entry of normalized) {

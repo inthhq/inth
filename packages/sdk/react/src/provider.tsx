@@ -73,14 +73,13 @@ import {
 	useSyncExternalStore,
 } from 'react';
 
-import type { DialogPreload } from './chunk-warming';
 import {
 	KernelContext,
 	ProviderServicesContext,
 	StreamedPrefetchContext,
 } from './context';
 import type { ProviderServices } from './context';
-import { ExternalIABProvider } from './external-iab-context';
+import { ExternalIABProvider } from './external-iab-provider';
 import { useColorScheme } from './hooks/use-color-scheme';
 import { useIsHydrated } from './hooks/use-is-hydrated';
 import type {
@@ -90,12 +89,13 @@ import type {
 } from './module-hooks';
 import { createIframeBlockerOnDemand } from './module-hooks/iframe-blocker';
 import type { UseIframeBlockerOptions } from './module-hooks/iframe-blocker';
-import { UNCOMMITTED_HOLD_MS } from './module-hooks/network-hold';
+import { UNCOMMITTED_HOLD_MS } from './module-hooks/use-early-network-hold';
 import { V3ThemeProvider } from './theme-provider';
-import { selectedMode } from './transports/select-mode';
-import type { ReactUIOptions } from './types/manager';
-import type { ReactComponentSlots } from './types/slots';
-import type { V3UIConfigValue } from './ui-config-context';
+import { selectedMode } from './transports/selected-mode';
+import type { ReactComponentSlots } from './types/react-slots.model';
+import type { ReactUIOptions } from './types/react-ui-options.model';
+import type { V3UIConfigValue } from './use-ui-config';
+import type { DialogPreload } from './warm-dialog-chunk';
 
 /** Replaced by the app's bundler; see the development warnings below. */
 declare const process: { env: { NODE_ENV?: string } };
@@ -283,21 +283,20 @@ export interface InthProviderOptions
 	/**
 	 * Load `@inth/integrations` scripts from the Inth script registry: each
 	 * script the consent manifest lists loads from the registry's URL with an
-	 * integrity hash the browser checks. Listed entries require a valid
-	 * release signature by default; pass `{ requireSignatures: false }` to
-	 * allow unsigned entries (for example on a local stack), and `signingKeys`
-	 * to pick the keys. Initial-only: remount the provider to change
+	 * integrity hash the browser checks. An entry with a release signature
+	 * loads once it verifies; pass `{ requireSignatures: true }` to refuse
+	 * entries without one, and `signingKeys` to pick the keys. Initial-only: remount the provider to change
 	 * it. Experimental: its name
 	 * and behaviour can change in a minor release.
 	 * @default false
 	 */
 	experimentalScriptRegistry?: ConsentRuntimeOptions['experimentalScriptRegistry'];
 	/**
-	 * Reload the page after an accept, reject or save turns off a category or
-	 * vendor that was granted, or after a `consentSource` withdraws one.
-	 * Removing a script cannot stop code that already ran, so the reload
-	 * starts a document with only permitted code. Waits for the save request.
-	 * Set `false` to handle revocation yourself.
+	 * Reload the page after an accept, reject, save or one-click opt-out turns
+	 * off a category or vendor that was granted, or after a `consentSource`
+	 * withdraws one. Removing a script cannot stop code that already ran, so
+	 * the reload starts a document with only permitted code. Waits for the
+	 * save or opt-out request. Set `false` to handle revocation yourself.
 	 * @default true
 	 */
 	reloadOnConsentRevoked?: boolean;

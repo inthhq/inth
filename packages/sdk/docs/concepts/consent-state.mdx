@@ -47,9 +47,11 @@ Saves update the browser optimistically before sending to Inth. Stock surfaces a
 | --- | --- | --- |
 | 1 | Click task | Updates `explicitChoice` and `effectivePermissions`, runs `onChoiceRecorded` and `onPermissionsChanged`, updates gated scripts, embeds, and network rules, and closes the surface while its exit animation plays. |
 | 2 | Next task | Writes the record to the consent cookie and `localStorage`. |
-| 3 | After write queues | Posts the consent payload to Inth. |
+| 3 | After write queues | Posts the consent payload to Inth with `fetch`'s `keepalive: true` (when the UTF-8 body is at most 32 KiB) so a reload or tab close does not cancel it. |
 | 4 | On network settle | Emits `command:save:completed` and settles promises from `kernel.commands.save()`, `performAction()`, and `saveConsents()`. |
-| 5 | Next task on revocation | If a previously allowed category or vendor turned off, runs `onBeforeConsentRevocationReload` and reloads the page after the last in-flight save settles. Set `reloadOnConsentRevoked: false` to handle revocation yourself. |
+| 5 | Next task on revocation | If a save or one-click opt-out turned off a previously allowed category or vendor, reloads the page after every in-flight save, opt-out, and lift request settles, or after one second from when the revoking action was recorded, whichever comes first. `onBeforeConsentRevocationReload` runs immediately before the reload in both cases. When a one-click opt-out triggers a reload, the confirmation view opens once on the new document instead of flashing before the reload. Privacy signals, expiry, policy changes, and backend-synced opt-outs do not reload. With `persistence: false`, nothing reloads because a reload would discard the choice it was for. Set `reloadOnConsentRevoked: false` to handle revocation yourself. |
+
+Because the choice and opt-out record are written to cookies and `localStorage` before the request leaves, and `/v1/consent/init` carries no choices or opt-outs, a reloaded page shows the visitor's new state immediately even if it loads before the backend processes the request. A new local opt-out record's `rights` list stays empty until the request is answered or replayed, and any entry still in the `localStorage` queue replays after initialization on the next page.
 
 ### Surface transitions
 
@@ -59,11 +61,25 @@ Saves update the browser optimistically before sending to Inth. Stock surfaces a
 
 ### Offline retries and failed saves
 
-- Before sending, Inth queues the payload in `localStorage`, or in memory if storage is blocked.
+- Before sending, Inth queues the payload in `localStorage` (or in memory if storage is blocked) and sends it with `keepalive: true` when its UTF-8 body is at most 32 KiB.
 - Failed requests never roll back local state or reopen the banner. They emit `command:error`, reaching `onError`, and keep the payload queued.
-- Queued saves replay after the next successful init and on reconnect, up to 10 attempts over 7 days, keeping the original timestamp and `policySnapshotToken`. Duplicate replays resolve to the same record.
+- If the page closes or reloads before the response arrives, or if the browser rejects a `keepalive` request, queued saves replay after the next successful init and on reconnect, up to 10 attempts over 7 days, keeping the original timestamp, idempotency key, and `policySnapshotToken`. Duplicate replays resolve to the same record.
 - Transient replay failures emit `save:replayed` with `ok: false` without repeating `command:error`.
 - Permanent rejections like an expired snapshot token, 10 failed attempts, or 7 days elapsed drop the item, emit `command:error` once, and log a `[inth]` warning in development. The choice stays stored locally only.
+
+## Sync durable opt-outs
+
+A local opt-out takes effect in the browser at once with `rights: []` and blocks `marketing` and `measurement` in scope before any network call. When the transport supports opt-outs (`hosted()` and `manifest()`), every local opt-out act syncs to Inth:
+
+- `POST /v1/consent/opt-outs` runs when `commands.optOut()` records an opt-out, a save under an opt-out policy refuses `marketing` (or `measurement` when `marketing` is not in scope), a live browser kernel detects GPC under a policy that maps it, or once when GPC is active under a policy that maps it while the browser already holds an opt-out record it has not yet reported GPC for. The held-record request does not change `snapshot.optOut` locally or emit `opt-out:recorded`; Inth stores a local mark beside the opt-out record when it queues a `gpc` request and clears that mark when the record is cleared or GPC turns off. The body carries `subjectId`, `property`, `method` (`'button'` or `'gpc'`), `givenAt`, a per-act UUID `idempotencyKey`, optional identity fields, and snapshot context (`policyId`, `country`, `region`, `language`, `policySnapshotToken`). The SDK omits `rights`: the backend derives which rights apply from the visitor's location and returns them in `optOut.rights`.
+- `POST /v1/consent/opt-outs/lift` runs when `commands.optIn()` lifts an opt-out or a save under any policy model grants `marketing` (or `measurement` when `marketing` is not in scope) while an opt-out is active. The body carries `subjectId`, `property`, `givenAt`, `idempotencyKey`, optional identity fields, `policySnapshotToken` when held, and `uiSource`, omitting `rights` so all device-held rights lift. With a verified identity token, the server also clears opt-outs recorded by click on that person's other devices and can answer `optOut: null`, which clears the locally held record.
+- `POST /v1/consent/records` and `POST /v1/subjects/:id/link` can also return an effective `optOut` object.
+
+Opt-out acts, including account-held lifts, queue in `localStorage` under `inth-pending-opt-outs:v1` before the request starts, separate from pending consent saves. Queued acts replay in strict order on the next init and on reconnect, without narrowing or supersession, and are never dropped for policy or snapshot-token changes. Identity tokens are never written to storage; a replay reads the token from the current user only when the queued act belongs to that user. A `409 subject_conflict` moves the visitor to a new subject ID and resends once; `413` and `400 invalid_request` drop the entry.
+
+If the transport has no `optOut` method (such as `testing()`, the offline transport, or a custom transport without one), Inth records all three rights (`sale`, `share`, `targeted_ads`) locally. If the backend answers `404` on either opt-out route, Inth treats the backend as not storing opt-outs. It empties the opt-out queue, fills an empty local `rights` list with all three rights through `opt-out:synced` without overwriting backend-supplied rights, creates later local records on that kernel with all three rights, stops sending opt-out requests, and reports no error or warning.
+
+When any response carries a valid `optOut` (or a lift returns `optOut: null`), Inth stores the backend's authoritative record (using the server's `rights`, `recordedAt`, `method`, and `heldBy`), emits `opt-out:synced`, and writes the updated record to storage without sending another request. Stale answers that arrive after a newer local opt-out act, a records clear, or a subject switch are ignored.
 
 ## Storage persistence and conflict rules
 
@@ -75,6 +91,7 @@ Inth writes consent records to both a cookie for SSR and `localStorage`.
 | Denials win | On same-millisecond conflicts, denial wins. If a cookie write fails, such as exceeding cookie size limits, while `localStorage` succeeds, newer local denials layer onto the cookie while newer local grants do not. `<storageKey>-cookie-miss` tracks dropped cookie writes until the next cookie write or clear. |
 | Storage full | If `localStorage` rejects a write that the cookie accepts, the stale `localStorage` copy is removed. |
 | Notice records | Stored in v1 format in `<key>-notice`, with subject bound in `<key>-notice-subject` by matching timestamp and fingerprint. Rewritten on subject ID changes and protected from wildcard cleanup. |
+| Opt-out categories | The categories an opt-out switches off are stored in `<key>-opt-out-categories`, bound to the opt-out in `<key>-opt-out` by matching time and method, so SDKs that predate the list still read the opt-out. Copies from the same millisecond switch off what either does; a record without a list switches off `marketing` and `measurement`. |
 | Vendor denials | A `localStorage` vendor copy at least as new as the cookie adds denials without lifting cookie denials. With `crossSubdomain`, a vendor-only visitor keeps the local subject ID until a later vendor save updates the shared cookie. |
 
 ### Clearing records and clear epochs

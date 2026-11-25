@@ -1,6 +1,6 @@
 # @inth/node
 
-Read what your signed-in users consent to, link them to the browsers they chose on, and, with an experimental API, publish and record acceptance of your legal documents, from Node.js, Vercel Functions or Cloudflare Workers.
+Read what your signed-in users consent to, link them to the browsers they chose on, and publish and record acceptance of your legal documents, from Node.js, Vercel Functions or Cloudflare Workers.
 
 ```bash
 pnpm add @inth/node
@@ -10,7 +10,7 @@ pnpm add @inth/node
 
 - Link a browser's consent to your user at sign-in, or from another domain with identity tokens
 - Read what a user consents to across every device they signed in on
-- Publish your terms and privacy policy, record who accepted which version, and check whether a user accepted the latest one (experimental: `inth.experimental_documents` may change in any release)
+- Publish your terms and privacy policy, record who accepted which version, and check whether a user accepted the latest one
 - Every call resolves to `{ data, error }`, with typed error codes, field errors and safe retries
 - No Node built-ins: runs on Node.js 20.3 or later, Vercel Functions and Cloudflare Workers
 

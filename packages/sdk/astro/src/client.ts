@@ -30,10 +30,13 @@ import type {
 	RuntimeEventDispatcherOptions,
 } from '@inth/sdk/events';
 
-import { preloadDialogChunks } from './browser/dialog-loading';
-import { GLOBAL_KEY, getWindow, readPageNonce } from './browser/page-state';
-import type { AstroConsentClient } from './client-types';
-import type { ConsentDialogKind } from './ui/adapter';
+import type { AstroConsentClient } from './astro-consent-client.model';
+import { getWindow } from './browser/get-window';
+import { preloadDialogChunks } from './browser/load-dialog';
+import { GLOBAL_KEY } from './browser/page-state.model';
+import { readPageNonce } from './browser/read-page-nonce';
+import { warmDialogTarget } from './browser/warm-dialog';
+import type { ConsentDialogKind } from './ui/register-dialog-adapter';
 
 /**
  * The page's consent client, once the page script has run.
@@ -87,7 +90,17 @@ export const openDialog = async function openDialog(
 	await getConsentClient()?.openDialog(kind, tab);
 };
 
-/** `EVENTS_KEY` in `./client-engine`; a test keeps them equal. */
+/**
+ * Record an opt-out in one click and open the confirmation view under an
+ * opt-out rule, or open the preference dialog under other models.
+ */
+export const optOut = async function optOut(
+	opener?: HTMLElement | null
+): Promise<void> {
+	await getConsentClient()?.optOut(opener);
+};
+
+/** `EVENTS_KEY` in `./boot-client-engine`; a test keeps them equal. */
 const EVENTS_KEY = Symbol.for('inth.astro.events');
 
 type WithEvents = AstroConsentClient & {
@@ -160,11 +173,8 @@ export const preloadDialog = async function preloadDialog(): Promise<void> {
 		return;
 	}
 	try {
-		await preloadDialogChunks(
-			client.options.ui,
-			client.getConsent().model === 'iab' ? 'iab' : 'preferences',
-			readPageNonce()
-		);
+		const { kind } = warmDialogTarget(client);
+		await preloadDialogChunks(client.options.ui, kind, readPageNonce());
 	} catch {
 		// The open reports its own failure.
 	}
@@ -174,25 +184,25 @@ export type {
 	AstroConsentClient,
 	AstroConsentSaveInput,
 	ConsentAction,
-} from './client-types';
+} from './astro-consent-client.model';
+export { attachBannerActions } from './browser/attach-banner-actions';
 export {
 	ACTION_ATTRIBUTE,
-	attachBannerActions,
 	DIALOG_ATTRIBUTE,
 	DIALOG_TAB_ATTRIBUTE,
-} from './browser/banner-actions';
-export { startDeferredClient } from './browser/shell';
-export { activateGatedScripts } from './browser/inline-scripts';
+} from './browser/banner-actions.model';
+export { startDeferredClient } from './browser/start-deferred-client';
+export { activateGatedScripts } from './browser/activate-gated-scripts';
 export {
 	boot,
-	registerIAB,
-	registerRuntimeModules,
-	registerTransport,
-	setPromptRendererLoaderForTest,
+	setIABPromptRendererLoaderForTest,
 	syncBannerVisibility,
 	syncSurfaceVisibility,
-} from './client-engine';
-export type { PageIAB } from './client-engine';
+} from './boot-client-engine';
+export { registerIAB } from './register-iab';
+export { registerRuntimeModules } from './register-runtime-modules';
+export { registerTransport } from './register-transport';
+export type { PageIAB } from './register-iab';
 export type { ConsentRuntime } from '@inth/sdk/runtime';
 export type {
 	EventDispatcher,
@@ -200,14 +210,21 @@ export type {
 	RuntimeEventDispatcherOptions as GetEventDispatcherOptions,
 } from '@inth/sdk/events';
 export type { ResolvedVendor, VendorChoice } from '@inth/sdk/engine';
-export type { ConsentDialogKind } from './ui/adapter';
-export { registerDialogAdapter, registerDialogSurface } from './ui/adapter';
-export { registerDialogStyles } from './browser/dialog-styles';
+export type { ConsentDialogKind } from './ui/register-dialog-adapter';
+export {
+	registerDialogAdapter,
+	registerDialogSurface,
+} from './ui/register-dialog-adapter';
+export { registerDialogStyles } from './browser/load-dialog-styles';
 // The engine chunk registers one of these with `registerTransport()`.
-export { hostedTransport, lazyTransport, testingTransport } from './transport';
+export {
+	hostedTransport,
+	lazyTransport,
+	testingTransport,
+} from './transport-resolvers.model';
 export type {
 	ConsentDialogAdapter,
 	ConsentDialogContext,
 	ConsentDialogHandle,
 	ConsentDialogSurfaceLoader,
-} from './ui/adapter';
+} from './ui/register-dialog-adapter';

@@ -50,20 +50,19 @@ export interface ConsentConfig
 	/**
 	 * Load `@inth/integrations` scripts from the Inth script registry: each
 	 * script the consent manifest lists loads from the registry's URL with an
-	 * integrity hash the browser checks. Listed entries require a valid
-	 * release signature by default; pass `{ requireSignatures: false }` to
-	 * allow unsigned entries (for example on a local stack), and `signingKeys`
-	 * to pick the keys. Initial-only. Experimental: its name
+	 * integrity hash the browser checks. An entry with a release signature
+	 * loads once it verifies; pass `{ requireSignatures: true }` to refuse
+	 * entries without one, and `signingKeys` to pick the keys. Initial-only. Experimental: its name
 	 * and behaviour can change in a minor release.
 	 * @default false
 	 */
 	experimentalScriptRegistry?: ConsentRuntimeOptions['experimentalScriptRegistry'];
 	/**
-	 * Reload the page after an accept, reject or save turns off a category or
-	 * vendor that was granted, or after a `consentSource` withdraws one.
-	 * Removing a script cannot stop code that already ran, so the reload
-	 * starts a document with only permitted code. Waits for the save request.
-	 * Set `false` to handle revocation yourself.
+	 * Reload the page after an accept, reject, save or one-click opt-out turns
+	 * off a category or vendor that was granted, or after a `consentSource`
+	 * withdraws one. Removing a script cannot stop code that already ran, so
+	 * the reload starts a document with only permitted code. Waits for the
+	 * save or opt-out request. Set `false` to handle revocation yourself.
 	 * @default true
 	 */
 	reloadOnConsentRevoked?: boolean;

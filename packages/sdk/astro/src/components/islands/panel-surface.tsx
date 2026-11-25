@@ -9,20 +9,25 @@
  * of its own: Astro islands cannot see each other's context, so the kernel
  * has to be owned outside the component tree. `<InthProvider runtime>`
  * borrows it and leaves `start()`/`dispose()` to the owner.
- *
- * `<ConsentDraftProvider>` is what makes Save work. `useConsentDraft()`
- * falls back to a draft per hook call when no provider is in scope, so the
- * category toggles and the Save button would each stage into their own
- * copy: the switch would flip, and the save would commit nothing.
  */
 
-import { ConsentDialog, ConsentDraftProvider, InthProvider } from '@inth/react';
+import { InthProvider, OptOutConfirmation } from '@inth/react';
 import type { LegalLinks } from '@inth/sdk/engine';
 import type { ConsentRuntime } from '@inth/sdk/runtime';
-import { useEffect, useState } from 'react';
+import {
+	hasOptOutConfirmationHost,
+	subscribeOptOutConfirmation,
+} from '@inth/sdk/surface-actions';
+import {
+	useCallback,
+	useEffect,
+	useMemo,
+	useState,
+	useSyncExternalStore,
+} from 'react';
 import type { ComponentType } from 'react';
 
-import type { DialogPresentationOptions } from '../../ui/provider-props';
+import type { DialogPresentationOptions } from '../../ui/build-provider-props';
 import type { IABDialogSurfaceProps } from './iab-dialog-surface';
 
 // The TCF surface is the larger half of this island and only an IAB site
@@ -38,6 +43,85 @@ const loadIABSurface = () => {
 		return loadedIABSurface;
 	})();
 	return iabSurfacePromise;
+};
+
+type PreferencesDialog = ComponentType<{
+	disableAnimation?: boolean;
+	legalLinks?: (keyof LegalLinks)[] | null;
+}>;
+
+// React's `ConsentDialog` arrives on its own chunk, so an IAB page never
+// downloads it. It stages its own draft and hosts the opt-in confirmation
+// and the opt-out receipt.
+let loadedDialog: PreferencesDialog | undefined;
+let dialogPromise: Promise<PreferencesDialog> | undefined;
+
+/**
+ * Download the dialog. The adapter awaits it before it mounts, so the
+ * island renders the dialog on its first commit; a failed download is
+ * forgotten, so the next open tries again.
+ *
+ * @internal
+ */
+export const preloadDialog =
+	function preloadDialog(): Promise<PreferencesDialog> {
+		dialogPromise ??= (async () => {
+			try {
+				const component = (await import('@inth/react/consent-dialog'))
+					.ConsentDialog as PreferencesDialog;
+				loadedDialog = component;
+				return component;
+			} catch (error) {
+				dialogPromise = undefined;
+				throw error;
+			}
+		})();
+		return dialogPromise;
+	};
+
+const PreferencesDialogSurface = ({
+	disableAnimation,
+	legalLinks,
+}: {
+	disableAnimation?: boolean;
+	legalLinks?: (keyof LegalLinks)[] | null;
+}) => {
+	const [loadedComponent, setLoadedComponent] = useState(() => loadedDialog);
+	const [failure, setFailure] = useState<{ error: unknown }>();
+	useEffect(() => {
+		if (loadedComponent) {
+			return;
+		}
+		let active = true;
+		void (async () => {
+			try {
+				const loaded = await preloadDialog();
+				if (active) {
+					setLoadedComponent(() => loaded);
+				}
+			} catch (error) {
+				if (active) {
+					setFailure({ error });
+				}
+			}
+		})();
+		return () => {
+			active = false;
+		};
+	}, [loadedComponent]);
+	if (failure) {
+		throw failure.error;
+	}
+	const Component = loadedComponent;
+	// Its footer shows the regime's one legal link, which `legalLinks` may
+	// hide. It reads `disableAnimation` from its own prop, not the
+	// provider's, as React's `<ConsentDialog disableAnimation>` does.
+	return Component ? (
+		<Component
+			disableAnimation={disableAnimation}
+			legalLinks={legalLinks}
+		/>
+	) : null;
 };
 
 // This island only mounts in the browser. Resolve its component through state
@@ -95,19 +179,51 @@ const ConsentDialogSurface = ({
 	kind = 'preferences',
 	tab,
 	legalLinks,
-}: ConsentDialogSurfaceProps) => (
-	<InthProvider
-		runtime={runtime}
-		options={options}
-	>
-		{kind === 'iab' ? (
+}: ConsentDialogSurfaceProps) => {
+	// A page with `<OptOutConfirmation />` asks for the standalone
+	// confirmation, as React's `<OptOutConfirmation />` shows it. Mounting
+	// React's claims the confirmation, so the dialog does not adopt it and
+	// open on its receipt instead.
+	const standaloneOptOut = useMemo(
+		() =>
+			document.querySelector('[data-inth-opt-out-confirmation-host]') !== null,
+		[]
+	);
+	// The confirmation claims the host in an effect. A dialog rendered in the
+	// same commit has already read the host as unclaimed and adopts the
+	// confirmation in its own effect, so it waits for the claim.
+	const subscribeHost = useCallback(
+		(listener: () => void) =>
+			subscribeOptOutConfirmation(runtime.kernel, listener),
+		[runtime.kernel]
+	);
+	const hostClaimed = useSyncExternalStore(subscribeHost, () =>
+		hasOptOutConfirmationHost(runtime.kernel)
+	);
+	const surface =
+		kind === 'iab' ? (
 			<IABDialogSurface tab={tab} />
 		) : (
-			<ConsentDraftProvider>
-				<ConsentDialog legalLinks={legalLinks} />
-			</ConsentDraftProvider>
-		)}
-	</InthProvider>
-);
+			<>
+				{standaloneOptOut ? (
+					<OptOutConfirmation disableAnimation={options.disableAnimation} />
+				) : null}
+				{!standaloneOptOut || hostClaimed ? (
+					<PreferencesDialogSurface
+						disableAnimation={options.disableAnimation}
+						legalLinks={legalLinks}
+					/>
+				) : null}
+			</>
+		);
+	return (
+		<InthProvider
+			runtime={runtime}
+			options={options}
+		>
+			{surface}
+		</InthProvider>
+	);
+};
 
 export default ConsentDialogSurface;

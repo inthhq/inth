@@ -12,14 +12,16 @@
 	import switchStyles from '@inth/sdk/ui/styles/components/switch';
 	import vendorListStyles from '@inth/sdk/ui/styles/components/vendor-list';
 
-	import { getConsentContext } from '../context.svelte';
+	import { getConsentContext } from '../get-consent-context.svelte';
 	import { PreferenceItem, Switch } from '../primitives';
 
 	let {
 		category,
+		hideHint = false,
 		noStyle = false,
 	}: {
 		category: AllConsentNames;
+		hideHint?: boolean;
 		noStyle?: boolean;
 	} = $props();
 
@@ -65,7 +67,7 @@
 		aria-label={title}
 		data-testid={`consent-widget-vendor-list-${category}`}
 	>
-		{#if !categoryOn}
+		{#if !categoryOn && !hideHint}
 			<p
 				class={styles?.hint}
 				data-testid={`consent-widget-vendor-hint-${category}`}

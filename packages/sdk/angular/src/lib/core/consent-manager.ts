@@ -1,6 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
 import {
 	afterNextRender,
+	ApplicationRef,
 	computed,
 	CSP_NONCE,
 	DestroyRef,
@@ -29,7 +30,9 @@ import type {
 	KernelActiveUI,
 	KernelIABState,
 	Model,
+	OptOutResult,
 	ResolvedVendor,
+	SaveUISource,
 } from '@inth/sdk/engine';
 import type { IABHandle } from '@inth/sdk/iab';
 import type {
@@ -37,13 +40,22 @@ import type {
 	PreferenceDraft,
 	PreferenceDraftState,
 } from '@inth/sdk/preference-draft';
+import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import type { ConsentRuntime } from '@inth/sdk/runtime/provider';
 import {
+	getOptOutReceiptData,
+	getServerOptOutReceiptData,
 	hasConsentPreferences,
 	hasConsentUI,
+	hasOptOutConfirmationHost,
+	isOptOutConfirmationOpen,
 	isSnapshotVendorAllowed,
+	optOutConsentSurface,
 	saveConsentSurface,
+	saveConsentSurfaceWithOptInCheck,
 	showConsentSurface,
+	subscribeOptOutConfirmation,
+	subscribeOptOutReceiptData,
 } from '@inth/sdk/surface-actions';
 import {
 	allConsentNames,
@@ -56,34 +68,47 @@ import {
 	iabSurfaceActions,
 	pendingBootSnapshot,
 	policyNeedsIAB,
+	resolveOptOut,
 	resolveSurfaceTranslations,
 	vendorsListedUnder,
 } from '@inth/sdk/surface-state';
+import type { OptOutReceiptData, OptOutState } from '@inth/sdk/surface-state';
 import type { CompleteTranslations } from '@inth/sdk/translations';
 import type { Theme } from '@inth/sdk/ui/theme';
 
-import { BOOT_STATE_KEY, restoreBoot } from './deferred/boot';
-import type { ConsentBoot } from './deferred/boot';
-import { createDeferredRuntime } from './deferred/deferred-runtime';
+import { BOOT_STATE_KEY } from './deferred/boot-state-key';
+import { restoreBoot } from './deferred/consent-boot.model';
+import type { ConsentBoot } from './deferred/consent-boot.model';
+import { createDeferredRuntime } from './deferred/create-deferred-runtime';
 import type {
 	DeferredRuntime,
 	EngineFactory,
-} from './deferred/deferred-runtime';
-import type * as EngineModule from './deferred/engine';
-import { isIABConfigured } from './iab-loader';
-import { INTH_OPTIONS, runtimeOptionsFor } from './options';
-import type { InthResolvedOptions, InthSharedOptions } from './options';
-import { SERVER_STATE_KEY, SERVER_STATE_GATE } from './server-state';
+} from './deferred/create-deferred-runtime';
+import type * as EngineModule from './deferred/create-engine';
+import { INTH_OPTIONS, runtimeOptionsFor } from './inth-options';
+import type { InthResolvedOptions, InthSharedOptions } from './inth-options';
+import { isIABConfigured } from './lazy-create-iab';
+import { SERVER_STATE_KEY, SERVER_STATE_GATE } from './server-state-gate';
 
 /**
- * Loads the consent engine's chunk. Provide another to test a failed load.
+ * Loads the consent engine's chunk. Each call imports it again, so the
+ * engine's next try after a failed download fetches it again
+ * (`importChunk`). Provide another to test a failed load.
  *
  * @internal
  */
 export const CONSENT_ENGINE_MODULE = new InjectionToken<
 	() => Promise<typeof EngineModule>
 >('INTH_CONSENT_ENGINE_MODULE', {
-	factory: () => () => import('./deferred/engine'),
+	factory: () => () =>
+		importChunk(
+			() => import('./deferred/create-engine'),
+			(module) =>
+				typeof module.createEngine === 'function' &&
+				typeof module.preloadSavePath === 'function'
+					? module
+					: undefined
+		),
 });
 
 /** How long after a failed draft import its readers try again, doubling. */
@@ -205,7 +230,7 @@ const noop = () => {
  * (storage, `/v1/consent/init`, script loading, IAB) only in the browser, after the
  * first render, so hydration sees the state the server rendered with; for
  * a visitor the server's state lets wait, after the page's priority
- * images (`deferred/trigger.ts`).
+ * images (`deferred/schedule-deferred-engine.ts`).
  *
  * @example
  * ```ts
@@ -246,6 +271,22 @@ export class ConsentManager {
 	readonly #draftRetry = signal(0);
 	#draftFailures = 0;
 	#unsubscribeKernel: () => void = noop;
+	#unsubscribeOptOutConfirmation: () => void = noop;
+	#unsubscribeOptOutReceiptData: () => void = noop;
+	readonly #optOutConfirmationOpen = signal(false);
+	readonly #hasStandaloneOptOutConfirmation = signal(false);
+	/**
+	 * Whether the receipt data is this browser's local data. Until the
+	 * application is stable, which is after hydration, it is the server's
+	 * value, so a server-rendered receipt or rights bundle hydrates as the
+	 * server rendered it; the server never switches.
+	 */
+	#receiptDataLive = false;
+	readonly #optOutReceiptData = signal<Readonly<OptOutReceiptData>>({
+		localAct: null,
+		reference: null,
+		rightsConfirmed: false,
+	});
 	readonly #consentListeners = new Set<(state: ConsentState) => void>();
 	#noBootPrefetch = false;
 
@@ -326,6 +367,28 @@ export class ConsentManager {
 	readonly promptRequirement: Signal<ConsentSnapshot['promptRequirement']>;
 	/** The notice dismissal record. */
 	readonly noticeDismissal: Signal<ConsentSnapshot['noticeDismissal']>;
+	/** The durable opt-out record, or `null`. */
+	readonly optOut: Signal<ConsentSnapshot['optOut']>;
+	/** Merged opt-out display state and receipt derived from the current snapshot and local receipt data. */
+	readonly optOutState: Signal<OptOutState>;
+	/** Whether the opt-out confirmation view is currently open. */
+	readonly optOutConfirmationOpen: Signal<boolean> =
+		this.#optOutConfirmationOpen.asReadonly();
+	/**
+	 * Whether a standalone `<inth-opt-out-confirmation>` host is mounted.
+	 *
+	 * @internal
+	 */
+	readonly ɵhasStandaloneOptOutConfirmation: Signal<boolean> =
+		this.#hasStandaloneOptOutConfirmation.asReadonly();
+	/**
+	 * This browser's local opt-out receipt data, which says whether a
+	 * backend answer confirmed the held record's rights.
+	 *
+	 * @internal
+	 */
+	readonly ɵoptOutReceiptData: Signal<Readonly<OptOutReceiptData>> =
+		this.#optOutReceiptData.asReadonly();
 	/** GPC and other privacy signals. */
 	readonly privacySignals: Signal<ConsentSnapshot['privacySignals']>;
 	/** How the policy was resolved. */
@@ -356,6 +419,27 @@ export class ConsentManager {
 	constructor() {
 		const destroyRef = inject(DestroyRef);
 		const errorHandler = inject(ErrorHandler);
+		if (this.#browser) {
+			// The first render is the one that hydrates; parts it loads, such
+			// as a lazy prompt, hold the application unstable until they are in.
+			let destroyed = false;
+			destroyRef.onDestroy(() => {
+				destroyed = true;
+			});
+			const appRef = inject(ApplicationRef);
+			afterNextRender(() => {
+				// oxlint-disable-next-line promise/prefer-await-to-then -- Fire and forget from a render hook.
+				void appRef.whenStable().then(() => {
+					if (destroyed) {
+						return;
+					}
+					this.#receiptDataLive = true;
+					this.#optOutReceiptData.set(
+						getOptOutReceiptData(untracked(this.#kernel))
+					);
+				});
+			});
+		}
 		const { runtime: external, ...given } = inject(INTH_OPTIONS);
 		// What `provideInthServer()` resolved for this request: set on the
 		// server before the render, read back in the browser, so both start
@@ -453,6 +537,7 @@ export class ConsentManager {
 		this.effectivePermissions = field('effectivePermissions');
 		this.promptRequirement = field('promptRequirement');
 		this.noticeDismissal = field('noticeDismissal');
+		this.optOut = field('optOut');
 		this.privacySignals = field('privacySignals');
 		this.resolution = field('resolution');
 		this.policyRule = field('policyRule');
@@ -461,6 +546,16 @@ export class ConsentManager {
 		this.subject = field('subject');
 		this.evaluatedAt = field('evaluatedAt');
 		this.evaluationPolicy = field('evaluationPolicy');
+		this.optOutState = computed(() =>
+			resolveOptOut(
+				{
+					evaluationPolicy: this.evaluationPolicy(),
+					optOut: this.optOut(),
+					privacySignals: this.privacySignals(),
+				},
+				this.#optOutReceiptData()
+			)
+		);
 		this.policyPending = field('policyPending');
 		this.location = field('location');
 		this.overrides = field('overrides');
@@ -539,6 +634,8 @@ export class ConsentManager {
 			// final `null` IAB handle and this service is already tearing down.
 			unsubscribeRuntime();
 			this.#unsubscribeKernel();
+			this.#unsubscribeOptOutConfirmation();
+			this.#unsubscribeOptOutReceiptData();
 			this.#stopDraft();
 			owned?.dispose();
 		});
@@ -619,9 +716,21 @@ export class ConsentManager {
 
 	/**
 	 * Record that the visitor dismissed a notice.
+	 *
+	 * @param context - `actionAt`: when the visitor dismissed it, such as a
+	 * tap made before the app hydrated. Defaults to now.
 	 */
-	dismissNotice(): Promise<unknown> {
-		return untracked(this.#kernel).commands.dismissNotice();
+	dismissNotice(context?: { actionAt?: number }): Promise<unknown> {
+		return untracked(this.#kernel).commands.dismissNotice(context);
+	}
+
+	/**
+	 * Record an opt-out in one click and open `<inth-opt-out-confirmation>`
+	 * under an opt-out policy. Under other policy models, open the preference
+	 * dialog.
+	 */
+	requestOptOut(context?: { uiSource?: SaveUISource }): Promise<OptOutResult> {
+		return optOutConsentSurface(untracked(this.#kernel), context);
 	}
 
 	/**
@@ -639,18 +748,33 @@ export class ConsentManager {
 		const kernel = untracked(this.#kernel);
 		const { draft } = this;
 		const categories = untracked(this.consentCategories);
-		const result = await saveConsentSurface(kernel, async () => {
-			if (type === 'custom') {
+		if (type === 'custom') {
+			const result = await saveConsentSurface(kernel, async () => {
 				await draft.save(categories);
 				return { ok: true };
+			});
+			if (!result.ok) {
+				throw new Error('Unable to save preferences.');
 			}
-			// No category list: the kernel narrows a bulk choice to its own
-			// choice scope, the categories the draft displays.
-			const pending = kernel.commands.save(type === 'all' ? 'all' : 'none');
-			// A bulk choice supersedes every staged edit.
-			draft.reset();
-			return pending;
-		});
+			return;
+		}
+		const input = type === 'all' ? 'all' : 'none';
+		const preferenceDraft = this.#preferenceDraft;
+		const result = preferenceDraft
+			? await saveConsentSurface(kernel, () => preferenceDraft.save({ input }))
+			: await saveConsentSurfaceWithOptInCheck(
+					kernel,
+					input,
+					() => {
+						// No category list: the kernel narrows a bulk choice to its own
+						// choice scope, the categories the draft displays.
+						const pending = kernel.commands.save(input);
+						// A bulk choice supersedes every staged edit.
+						draft.reset();
+						return pending;
+					},
+					{ categories }
+				);
 		if (!result.ok) {
 			throw new Error('Unable to save preferences.');
 		}
@@ -820,7 +944,7 @@ export class ConsentManager {
 			if (!runtime) {
 				return;
 			}
-			const { planServerBoot } = await import('./deferred/boot-server');
+			const { planServerBoot } = await import('./deferred/plan-server-boot');
 			// The options the engine started from, with the request's state.
 			transferState.set(
 				BOOT_STATE_KEY,
@@ -868,7 +992,31 @@ export class ConsentManager {
 
 	#follow(kernel: ConsentKernel): void {
 		this.#unsubscribeKernel();
+		this.#unsubscribeOptOutConfirmation();
+		this.#unsubscribeOptOutReceiptData();
 		this.#kernel.set(kernel);
+		const syncConfirmation = () => {
+			this.#optOutConfirmationOpen.set(isOptOutConfirmationOpen(kernel));
+			this.#hasStandaloneOptOutConfirmation.set(
+				hasOptOutConfirmationHost(kernel)
+			);
+		};
+		syncConfirmation();
+		this.#unsubscribeOptOutConfirmation = subscribeOptOutConfirmation(
+			kernel,
+			syncConfirmation
+		);
+		const readReceiptData = () =>
+			this.#receiptDataLive
+				? getOptOutReceiptData(kernel)
+				: getServerOptOutReceiptData(kernel);
+		this.#optOutReceiptData.set(readReceiptData());
+		this.#unsubscribeOptOutReceiptData = subscribeOptOutReceiptData(
+			kernel,
+			() => {
+				this.#optOutReceiptData.set(readReceiptData());
+			}
+		);
 		const emit = (snapshot: ConsentSnapshot) => {
 			this.#snapshot.set(snapshot);
 			for (const listener of [...this.#consentListeners]) {

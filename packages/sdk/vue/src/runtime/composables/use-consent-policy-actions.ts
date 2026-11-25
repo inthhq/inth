@@ -3,13 +3,12 @@ import type {
 	PreferencesPresentation,
 	PromptPresentation,
 } from '@inth/sdk/engine';
-import { DEFAULT_BANNER_POSITION } from '@inth/sdk/schema/config';
 import { computed, toValue, watch } from 'vue';
-import type { MaybeRefOrGetter } from 'vue';
+import type { ComputedRef, MaybeRefOrGetter } from 'vue';
 
 import { useConsentConfig } from './config';
-import { useResolvedPresentation } from './experiment';
-import { useConsentSnapshot } from './kernel';
+import { useConsentSnapshot } from './use-consent-kernel';
+import { useResolvedPresentation } from './use-experiment';
 
 /** Resolve the shared policy constraints and application presentation. */
 export const useConsentPolicyActions = function useConsentPolicyActions(
@@ -23,36 +22,12 @@ export const useConsentPolicyActions = function useConsentPolicyActions(
 	// computed keeps the presentation, and every component using it, from
 	// recomputing on kernel changes that leave the rule alone.
 	const policyRule = computed(() => snapshot.value.policyRule);
-	const config = useConsentConfig();
 	const hostPresentation = useResolvedPresentation();
-	/**
-	 * `bannerPosition` predates the presentation API and is merged in with
-	 * the schema defaults, so only a non-default value counts as a host
-	 * choice. It maps onto the prompt position so existing configs keep
-	 * their corner.
-	 */
-	const legacyPosition = computed(() => {
-		const value = config.value.bannerPosition;
-		return value === undefined || value === DEFAULT_BANNER_POSITION
-			? undefined
-			: value;
-	});
 	const presentation = computed(() =>
 		resolveConsentPresentation({
 			override: toValue(override),
 			policy: policyRule.value,
-			presentation: {
-				...hostPresentation.value,
-				preferences: {
-					trapFocus: config.value.trapFocus,
-					...hostPresentation.value?.preferences,
-				},
-				prompt: {
-					position: legacyPosition.value,
-					trapFocus: config.value.trapFocus,
-					...hostPresentation.value?.prompt,
-				},
-			},
+			presentation: hostPresentation.value,
 			surface,
 		})
 	);
@@ -70,16 +45,59 @@ export const useConsentPolicyActions = function useConsentPolicyActions(
 		/** Backdrop, scroll lock, focus trap and no outside dismissal as one value. */
 		blocking: computed(() => presentation.value.blocking),
 		direction: computed(() => presentation.value.direction),
-		/** Resolved position, valid for the resolved variant. */
-		position: computed(() => presentation.value.position),
-		/** Whether the host chose the position or the variant default applied. */
-		positionSource: computed(() => presentation.value.positionSource),
 		/** Additional preferences buttons recommended for the stock UI. */
 		preferenceControls: computed(() => presentation.value.preferenceControls),
 		presentation,
 		primaryActions: computed(() => presentation.value.primaryActions),
 		shouldFillActions: computed(() => presentation.value.shouldFillActions),
-		/** Surface shape: floating card, edge bar, compact widget or centered wall. */
-		variant: computed(() => presentation.value.variant),
 	};
+};
+
+/** The scroll and focus options a surface or the config can set. */
+export interface FocusOptions {
+	readonly scrollLock?: boolean;
+	readonly trapFocus?: boolean;
+}
+
+/** One blocking mode from the scroll and focus options, as one value. */
+const fromFocusOptions = (options: FocusOptions): boolean | undefined =>
+	options.scrollLock === false || options.trapFocus === false
+		? false
+		: (options.scrollLock ?? options.trapFocus);
+
+/**
+ * The blocking the IAB banner and dialog ask for through their
+ * `scrollLock` and `trapFocus` props, or the config's. The banner passes
+ * it on as `blockUntilChoice`, the dialog as `blocking`. An explicit
+ * `presentation.prompt.blockUntilChoice` or `presentation.preferences.blocking`
+ * wins over both; then the component's own props, then the config's.
+ * `undefined` leaves the presentation to decide. React, Svelte and Angular
+ * resolve it the same way.
+ *
+ * @param surface - The presentation tier the surface reads.
+ * @param local - The component's own props.
+ * @internal
+ */
+export const useFocusBlocking = function useFocusBlocking(
+	surface: 'prompt' | 'preferences',
+	local: MaybeRefOrGetter<FocusOptions> = {}
+): ComputedRef<boolean | undefined> {
+	const config = useConsentConfig();
+	const hostPresentation = useResolvedPresentation();
+	return computed(() => {
+		const explicit =
+			surface === 'prompt'
+				? hostPresentation.value?.prompt?.blockUntilChoice
+				: hostPresentation.value?.preferences?.blocking;
+		if (explicit !== undefined) {
+			return undefined;
+		}
+		return (
+			fromFocusOptions(toValue(local)) ??
+			fromFocusOptions({
+				scrollLock: config.value.scrollLock,
+				trapFocus: config.value.trapFocus,
+			})
+		);
+	});
 };

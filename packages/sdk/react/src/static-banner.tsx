@@ -16,18 +16,77 @@
 import { snapshotFromPrefetchedInit } from '@inth/sdk/runtime/deferred-snapshot';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { ConsentBanner } from './components/prompt';
-import { BANNER_SHEETS } from './components/shared/first-paint-sheets';
-import { DeferredConsentShell } from './deferred/shell';
+import { CARD_SHEETS, CardSurface } from './components/prompt/card-surface';
+import {
+	DRAWER_SHEETS,
+	DrawerSurface,
+} from './components/prompt/drawer-surface';
+import { ConsentBanner } from './components/prompt/index';
+import { PromptContainersContext } from './components/prompt/prompt';
+import type { PromptContainers } from './components/prompt/prompt';
+import { BANNER_SHEETS, BannerSurface } from './components/prompt/strip';
+import { DeferredConsentShell } from './deferred/deferred-consent-shell';
+
+interface StaticSheet {
+	id: string;
+	css: string;
+}
+
+/** `sheets` in order, each once, as plain `{ id, css }`. */
+const unique = function unique(
+	sheets: readonly StaticSheet[]
+): readonly StaticSheet[] {
+	return [
+		...new Map(
+			sheets.map((sheet) => [sheet.id, { css: sheet.css, id: sheet.id }])
+		).values(),
+	];
+};
 
 /**
- * The banner's stylesheets, in cascade order. The page holds them in
- * `<style data-href>` elements, which the app's banner adopts.
+ * The banner's stylesheets, in cascade order: the tokens, the buttons, the
+ * prompt shell, then every container, since a manifest's regions can show
+ * different ones. The page holds them in `<style data-href>` elements,
+ * which the app's banner adopts.
  *
  * @internal
  */
-export const STATIC_BANNER_SHEETS: readonly { id: string; css: string }[] =
-	BANNER_SHEETS.map(({ css, id }) => ({ css, id }));
+export const STATIC_BANNER_SHEETS: readonly StaticSheet[] = unique([
+	...CARD_SHEETS,
+	...BANNER_SHEETS,
+	...DRAWER_SHEETS,
+]);
+
+const CONTAINER_SHEETS: Record<string, readonly StaticSheet[]> = {
+	banner: unique(BANNER_SHEETS),
+	card: unique(CARD_SHEETS),
+	drawer: unique(DRAWER_SHEETS),
+};
+
+/**
+ * The sheets a page with `markup` needs, in cascade order: the shared ones
+ * and those of the container the markup shows. An app banner in another
+ * container, such as on a phone, loads its own. Without markup (no static
+ * banner), every container's.
+ *
+ * @param markup - What {@link renderStaticBanner} returned, as the page holds it.
+ * @internal
+ */
+export const staticBannerSheets = function staticBannerSheets(
+	markup: string | undefined
+): readonly StaticSheet[] {
+	// `data-placement` reads `<type>-<position>`, such as `card-start`.
+	const placement = markup?.split('data-placement="')[1] ?? '';
+	const type = placement.slice(0, placement.search(/[-"]/u));
+	return (type && CONTAINER_SHEETS[type]) || STATIC_BANNER_SHEETS;
+};
+
+/** The containers, already loaded: a static render cannot wait for a chunk. */
+const EAGER_CONTAINERS: PromptContainers = {
+	banner: BannerSurface,
+	card: CardSurface,
+	drawer: DrawerSurface,
+};
 
 const never = (): Promise<never> =>
 	new Promise(() => {
@@ -43,7 +102,8 @@ const never = (): Promise<never> =>
  * @param init - A `/v1/consent/init` answer, such as one resolved from the manifest.
  * @returns The markup, or `undefined` when that answer shows no choice
  * banner: no prompt, a notice, IAB, vendors, or an answer the
- * client-rendered provider would not read itself.
+ * client-rendered provider would not read itself. A side Drawer has none
+ * either: it shows its options from the start, and they load with the app.
  * @internal
  */
 export const renderStaticBanner = function renderStaticBanner(
@@ -69,8 +129,15 @@ export const renderStaticBanner = function renderStaticBanner(
 			renderEngine={() => null}
 			slotAfterMount
 		>
-			<ConsentBanner />
+			<PromptContainersContext.Provider value={EAGER_CONTAINERS}>
+				<ConsentBanner />
+			</PromptContainersContext.Provider>
 		</DeferredConsentShell>
 	);
-	return html.includes('data-testid="consent-banner-root"') ? html : undefined;
+	// A side Drawer's options would render empty here: they are a chunk of
+	// their own that a static render cannot wait for.
+	return html.includes('data-testid="consent-banner-root"') &&
+		!html.includes('data-flow="all-in-one"')
+		? html
+		: undefined;
 };

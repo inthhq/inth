@@ -11,21 +11,38 @@
  * or the DOM; callers pass `now`.
  */
 
-export { evaluateConsentRecord } from './evaluate';
+export {
+	evaluateConsentRecord,
+	OPT_OUT_REPROMPT_WAIT_MS,
+	optInPromptAllowedAt,
+} from './evaluate';
+export {
+	optOutDenyCategories,
+	saveWouldLiftOptOut,
+} from './opt-out-rules.model';
+export type { SaveOptOutLiftSnapshot } from './opt-out-rules.model';
 export type { ConsentEvaluationInput } from './evaluate';
+export {
+	LEGACY_OPT_OUT_CATEGORIES,
+	optOutDecidingCategory,
+	policyOptOutCategories,
+} from './types';
 export {
 	canonicalizeCategories,
 	createEvaluationPolicy,
-} from './evaluation-policy';
-export type { EvaluationPolicyInput } from './evaluation-policy';
-export { normalizeLegacyConsentRecord } from './normalize';
+} from './evaluation-policy.model';
+export type { EvaluationPolicyInput } from './evaluation-policy.model';
+export { normalizeLegacyConsentRecord } from './normalize-legacy-consent-record';
 export type {
 	LegacyRecordEncoding,
 	NormalizeLegacyOptions,
 	NormalizeLegacyResult,
-} from './normalize';
-export { recordCategoryPatch } from './record';
-export type { RecordPatchOptions, RecordPatchResult } from './record';
+} from './normalize-legacy-consent-record';
+export { recordCategoryPatch } from './consent-record.model';
+export type {
+	RecordPatchOptions,
+	RecordPatchResult,
+} from './consent-record.model';
 export { CONSENT_CATEGORIES, OPTIONAL_CONSENT_CATEGORIES } from './types';
 export type {
 	CategoryDecision,
@@ -48,9 +65,19 @@ export type {
 	RecordValidity,
 	RestrictionReason,
 } from './types';
+export type {
+	OptOutHolder,
+	OptOutMethod,
+	OptOutRecord,
+	OptOutRight,
+} from '@inth/sdk-schema/types';
 export {
 	isOptionalConsentCategory,
 	validateExplicitChoice,
 	validateNoticeDismissal,
-} from './validation';
-export type { RecordIssue, ValidationResult } from './validation';
+	validateOptOutRecord,
+} from './consent-record-validation.model';
+export type {
+	RecordIssue,
+	ValidationResult,
+} from './consent-record-validation.model';

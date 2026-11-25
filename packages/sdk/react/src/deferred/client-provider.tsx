@@ -4,7 +4,7 @@
  * `InthProvider` for client-rendered apps, whose consent engine loads
  * after the page's priority images when the visitor still has to choose.
  *
- * The page renders at once, under a stand-in kernel (`deferred-kernel.ts`).
+ * The page renders at once, under a stand-in kernel (`create-deferred-kernel.ts`).
  * The `/v1/consent/init` request, from the inline prefetch that `consentManifest()` or
  * `buildPrefetchScript()` put in the HTML or else started by the provider
  * as it first renders, carries the policy and the copy, so once it
@@ -34,6 +34,7 @@ import {
 	startPrefetchedInit,
 } from '@inth/sdk/runtime/deferred-boot';
 import type { DeferredSnapshotOptions } from '@inth/sdk/runtime/deferred-snapshot';
+import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import { storageFor } from '@inth/sdk/runtime/storage-for';
 import type { ReactNode } from 'react';
 import { Suspense, useState } from 'react';
@@ -50,12 +51,13 @@ import type {
 } from '../provider';
 import { awaitsChoice, rootNeedsEngine } from './boot';
 import type * as ClientEngine from './client-engine';
-import type { DeferredCommitConfig } from './committed';
-import type { DeferredKernelHandle } from './deferred-kernel';
-import { read, recordOnce } from './session';
-import { DeferredConsentShell } from './shell';
-import { warmSurfaces } from './surface-warmers';
-import { scheduleDeferredEngine } from './trigger';
+import type { DeferredKernelHandle } from './create-deferred-kernel';
+import type { DeferredCommitConfig } from './deferred-committed.model';
+import { DeferredConsentShell } from './deferred-consent-shell';
+import { read } from './read';
+import { recordOnce } from './recorded-promise.model';
+import { scheduleDeferredEngine } from './schedule-deferred-engine';
+import { warmSurfaces } from './surface-warmers.model';
 
 type EngineModule = typeof ClientEngine;
 
@@ -104,7 +106,7 @@ interface DeferredPlan {
 	schedule: (
 		start: () => void,
 		handle: DeferredKernelHandle,
-		onTap?: (pressed?: string) => void
+		onTap?: () => void
 	) => () => void;
 }
 
@@ -298,13 +300,21 @@ const plan = function plan(
  *
  * @param importEngine - Imports the engine's module. Defaults to
  * `import('./client-engine')`, which keeps it out of the first-load chunk.
+ * Each try calls it again (`importChunk`).
  * @returns The provider. Each loads its engine once per page.
  * @internal
  */
 export const createConsentProvider = function createConsentProvider(
 	importEngine: () => Promise<EngineModule> = () => import('./client-engine')
 ): (props: InthProviderProps) => ReactNode {
-	const loadEngine = recordOnce(importEngine);
+	const loadEngine = recordOnce(() =>
+		importChunk(importEngine, (module) =>
+			typeof module.InthProvider === 'function' &&
+			typeof module.DeferredEngineHost === 'function'
+				? module
+				: undefined
+		)
+	);
 
 	const EngineProvider = (props: InthProviderProps): ReactNode => {
 		const loaded = read(loadEngine());

@@ -74,15 +74,15 @@ anywhere else.
 
 **Confirm.** The call returns `data`.
 
-## `experimental_documents.accept` returns `conflict` with apiCode `document_unknown`
+## `documents.accept` returns `conflict` with apiCode `document_unknown`
 
 **Cause.** A hash names no version the project published, often because the
 hash came from a different copy of the file.
 
-**Fix.** Send the `hash` that `experimental_documents.current` returned when you showed the
-form. Publish with `experimental_hashDocument` of the exact file you serve.
+**Fix.** Send the `hash` that `documents.current` returned when you showed the
+form. Publish with `hashDocument` of the exact file you serve.
 
-**Confirm.** `experimental_documents.accept` returns `data.acceptances`.
+**Confirm.** `documents.accept` returns `data.acceptances`.
 
 ## `users.createIdentityToken` returns `not_found` with apiCode `identity_tokens_disabled`
 

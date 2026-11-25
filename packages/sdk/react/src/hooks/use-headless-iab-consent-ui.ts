@@ -9,7 +9,7 @@ import type {
 import { saveIABConsentSurface } from '@inth/sdk/surface-actions';
 import { useCallback, useMemo } from 'react';
 
-import { useKernel } from '../kernel-selector';
+import { useKernel } from '../use-kernel';
 import { useIABConsentManager } from './use-iab-manager';
 
 export type {
@@ -63,8 +63,8 @@ export const useHeadlessIABConsentUI =
 			activeUI,
 			model,
 			iab,
-			policyBanner: { scrollLock: policyBannerScrollLock },
-			policyDialog: { scrollLock: policyDialogScrollLock },
+			policyBanner: { blocking: policyBannerScrollLock },
+			policyDialog: { blocking: policyDialogScrollLock },
 			setActiveUI,
 		} = useIABConsentManager();
 		const isIABEnabled = Boolean(iab?.config.enabled);

@@ -42,11 +42,9 @@ import {
 import { useCallback, useContext, useSyncExternalStore } from 'react';
 
 import { ProviderServicesContext } from './context';
-import {
-	useKernel,
-	useKernelSelector,
-	useServerSnapshot,
-} from './kernel-selector';
+import { useKernel } from './use-kernel';
+import { useKernelSelector } from './use-kernel-selector';
+import { useServerSnapshot } from './use-server-snapshot';
 
 /**
  * Full snapshot accessor. Escape hatch for consumers that genuinely need
@@ -453,6 +451,8 @@ export const useExperiment =
 // In modules of their own, so a bundler that keeps whole modules leaves
 // their imports (experiment arms, vendor evaluation) out of a page that
 // only reads consent.
+export { useOptOut } from './hooks/use-opt-out';
+export { useOptOutState } from './hooks/use-opt-out-state';
 export {
 	usePreferencesPresentation,
 	usePromptPresentation,

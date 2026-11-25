@@ -66,10 +66,34 @@ buttons and order required by the policy:
 `{ measurement: true }`. `dismissNotice()` records notice acknowledgement
 without granting consent.
 
-Use `resolveActionLabels`, `resolvePreferenceControlLabels` and
-`resolvePromptCopy` from `@inth/sdk/engine` (or `@inth/sdk/headless`) with
+Use `resolveActionLabels`, `resolvePreferenceControlLabels`, `resolveOptOutLink`,
+`resolveOptOutCopy`, `resolveOptOutReceiptSentence` and `resolvePromptCopy` from
+`@inth/sdk/engine`, `@inth/sdk/surface-state` or `@inth/sdk/headless` with
 `snapshot.translations?.translations` to get localized copy with English
-fallbacks.
+fallbacks. `resolveOptOutLink` resolves `'do-not-sell'`, `'privacy-choices'`
+or `'california-privacy-choices'` and returns
+`{ variant: 'privacy-choices', label, icon: 'cppa-opt-out' }` for both
+"Privacy Choices" forms.
+
+`resolveOptOutLink` returns data and renders nothing. When the result carries
+`icon: 'cppa-opt-out'`, your own markup must render the California Privacy
+Protection Agency opt-out icon next to the label, because neither Privacy
+Choices title may appear without it. Get the icon from `@inth/sdk/ui/utils`:
+`cppaOptOutIconSvg()` returns it as an `<svg>` string, and `CPPA_OPT_OUT_ICON`
+holds its view box and paths for a framework that builds the element itself.
+
+<include src="../../shared/privacy-choices-link.mdx" />
+
+`resolveOptOutCopy` returns the opt-out
+confirmation and lock-reason copy. `resolveOptOut(snapshot, local)` returns
+the combined `OptOutState` from `resolveOptOutState(snapshot)` and
+`resolveOptOutReceipt(snapshot, local)`, and
+`resolveOptOutReceiptSentence(translations, receipt)` formats the matching
+receipt sentence.
+`resolveCategoryOptOutLock(snapshot, category)` returns `'gpc-active'`,
+`'held-by-account'` or `null` for one category row.
+
+<include src="../../shared/opt-out-state-fields.mdx" />
 
 ## Build a preference form with a draft
 
@@ -83,7 +107,7 @@ stage unsaved category and vendor switches before saving:
 | Field | What it holds |
 | --- | --- |
 | `displayedCategories` | `necessary` plus policy-editable categories in canonical order. |
-| `values` | Staged edit, else recorded choice, else policy default. |
+| `values` | Staged edit, else `false` when an active opt-out or GPC restriction denies it, else recorded choice, else policy default. GPC-restricted categories cannot be staged on or granted by `acceptAll()` or bulk `'all'` saves. |
 | `vendors` | Declared vendor switches (empty under IAB). |
 | `isDirty` | Whether any staged value differs from the stored record. |
 | `isStale` | Whether policy, categories or vendors changed since edits began. |
@@ -105,6 +129,7 @@ closing matches Inth's framework adapters:
 | `saveConsentBlanket(kernel, 'all' \| 'none', runtime.iab)` | Runs Accept All or Reject All (routing through the CMP under IAB). |
 | `saveIABConsentSurface(kernel, saveFn)` | Closes an IAB surface immediately and restores it if the CMP could not record. |
 | `showConsentSurface(kernel, 'banner' \| 'dialog' \| 'none')` | Opens or closes a surface, restoring the banner if a prompt is still due. |
+| `activateOptOutLink(kernel, variant, context?)` | Runs the rule for an opt-out link, banner link or trigger: `'privacy-choices'` opens the preference dialog without recording, `'do-not-sell'` opts out in one click. |
 | `hasConsentUI(snapshot)` | Whether the resolved policy owes any Inth UI. |
 | `hasConsentPreferences(snapshot)` | Whether a privacy settings link has a destination (Inth UI or external CMP). |
 

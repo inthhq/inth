@@ -11,6 +11,12 @@ object InthProtocol {
 	/** `POST`: one consent save, the bytes the pending queue holds. */
 	const val RECORDS_PATH = "/v1/consent/records"
 
+	/** `POST`: record a durable opt-out (`button` or `gpc`). */
+	const val OPT_OUTS_PATH = "/v1/consent/opt-outs"
+
+	/** `POST`: lift a durable opt-out. */
+	const val OPT_OUT_LIFT_PATH = "/v1/consent/opt-outs/lift"
+
 	/** `POST /v1/subjects/{id}/link`, with [encodedSubjectId] already percent-encoded. */
 	fun linkPath(encodedSubjectId: String): String = "/v1/subjects/$encodedSubjectId/link"
 
@@ -42,7 +48,7 @@ object InthProtocol {
 	/**
 	 * How many declared ids this build will still put on one request line.
 	 *
-	 * The same ceiling as `MAX_GVL_QUERY_VENDOR_IDS` in `packages/sdk/iab/src/tcf/fetch-gvl.ts` and in
+	 * The same ceiling as `MAX_GVL_QUERY_VENDOR_IDS` in `packages/sdk/iab/src/tcf/fetch-gvl.api.ts` and in
 	 * `packages/backend/src/http/gvl.ts`, for the same reason: past it the scope stops fitting
 	 * comfortably in a request line, the producer is expected to fetch the list whole, and every
 	 * consumer narrows locally. Both web functions keep that local prune above the cap, so the web

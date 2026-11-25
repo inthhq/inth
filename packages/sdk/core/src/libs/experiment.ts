@@ -16,7 +16,7 @@
  * validation live in `experiment-assignment` and `experiment-engine`,
  * loaded on demand.
  */
-import type { ConsentKernel, ConsentSnapshot } from '../types';
+import type { ConsentKernel, ConsentSnapshot } from '../consent-kernel.model';
 import type { StorageConfig } from './cookie';
 import { CONTROL_ARM } from './experiment-presentation';
 import {
@@ -122,7 +122,7 @@ export interface ConsentExperiment<Arm extends string = string> {
  * ```ts
  * const bannerShape = defineExperiment({
  *   id: 'banner-shape',
- *   arms: { wall: { prompt: { variant: 'wall' } } },
+ *   arms: { wall: { prompt: { container: { type: 'card', position: 'center' } } } },
  * });
  *
  * // With a flag: experiment: { ...bannerShape, arm: flagValue }
@@ -146,7 +146,7 @@ export const defineExperiment = function defineExperiment<Arm extends string>(
  * ```ts
  * const bannerShape = defineExperiment({
  *   id: 'banner-shape',
- *   arms: { wall: { prompt: { variant: 'wall' } } },
+ *   arms: { wall: { prompt: { container: { type: 'card', position: 'center' } } } },
  * });
  *
  * type BannerShapeArm = ExperimentArmName<typeof bannerShape>;

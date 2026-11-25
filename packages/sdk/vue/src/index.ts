@@ -8,27 +8,56 @@ import { getCurrentInstance } from 'vue';
 import type { App, Plugin } from 'vue';
 
 import { consentConfigKey } from './runtime/composables/config';
-import {
-	createVueConsentKernelContext,
-	provideVueConsentContext,
-} from './runtime/kernel';
-import type { RuntimeConsentConfig } from './runtime/kernel';
-import { selectedMode } from './runtime/modes';
-import { mountTokensStyle } from './runtime/theme-tokens';
+import { createVueConsentKernelContext } from './runtime/create-vue-consent-kernel-context';
+import { selectedMode } from './runtime/modes.model';
+import { mountTokensStyle } from './runtime/mount-tokens-style';
+import { provideVueConsentContext } from './runtime/provide-vue-consent-context';
+import type { RuntimeConsentConfig } from './runtime/vue-consent-kernel-context.model';
 
 export type {
 	AllConsentNames,
+	BannerEdge,
+	CardPosition,
 	ClearOnRevocationConfig,
+	ConsentContainer,
+	ConsentEdgeStyle,
+	ConsentPresentation,
+	DrawerSide,
+	PreferencesPresentation,
+	PromptPresentation,
+	ResolvedConsentLayout,
+	ResolvedConsentPresentation,
 } from '@inth/sdk/engine';
 export {
 	resolveActionLabels,
+	resolveOptInConfirmationSentence,
+	resolveOptOut,
+	resolveOptOutBlockHeading,
+	resolveOptOutCopy,
+	resolveOptOutLink,
+	resolveOptOutReceipt,
+	resolveOptOutReceiptSentence,
+	resolveOptOutState,
 	resolvePreferenceControlLabels,
 	resolvePromptCopy,
 } from '@inth/sdk/engine';
 export type {
+	OptOutLinkIcon,
+	OptOutLinkVariant,
+	OptOutLocalAct,
+	OptOutLock,
+	OptOutReceipt,
+	OptOutReceiptData,
+	OptOutReceiptScope,
+	OptOutReceiptSource,
+	OptOutResult,
+	OptOutState,
+	OptOutVia,
 	PreferenceControl,
 	PresentationAction,
 	PromptCopy,
+	ResolvedOptOutLink,
+	ResolvedOptOutState,
 } from '@inth/sdk/engine';
 export type * from '@inth/sdk/schema/config';
 export { defineTheme, type Theme } from '@inth/sdk/ui/theme';
@@ -41,19 +70,19 @@ export type {
 export type {
 	RuntimeConsentConfig,
 	UseNetworkBlockerOptions,
-} from './runtime/kernel';
+} from './runtime/vue-consent-kernel-context.model';
 export {
 	manifest,
 	type BrowserManifestModeFactory,
 	type HostedModeFactory,
 	type ProviderTransportFactory,
-} from './runtime/modes';
+} from './runtime/modes.model';
 export type { ConsentTesting } from '@inth/sdk/testing';
 export { hosted, type HostedMode } from '@inth/sdk/modes';
 export {
 	generateTokensCSS,
 	type TokensCSSOptions,
-} from './runtime/theme-tokens';
+} from './runtime/theme-tokens.model';
 
 /**
  * The consent config the {@link inth} plugin takes, without where the

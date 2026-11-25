@@ -29,14 +29,14 @@ import {
 } from '@inth/sdk/server';
 import type { AstroIntegration } from 'astro';
 
-import { absoluteManifestUrl } from './libs/absolute-manifest-url';
-import { createClassMapPlugin } from './libs/class-map-plugin';
 import type {
 	InthAstroOptions,
 	InthMiddlewareOptions,
 	InthResolvedOptions,
 	InthUIAdapterName,
-} from './types';
+} from './inth-options.model';
+import { absoluteManifestUrl } from './libs/absolute-manifest-url';
+import { createClassMapPlugin } from './libs/create-class-map-plugin';
 
 const VIRTUAL_ID = 'virtual:inth/options';
 const RESOLVED_VIRTUAL_ID = `\0${VIRTUAL_ID}`;
@@ -87,9 +87,18 @@ export const createOwnEntryResolver =
 		}
 	};
 
-/** The dialog and preference-widget rules, which no first paint needs. */
-const DIALOG_STYLESHEET = '@inth/sdk/ui/styles/sheets/dialog.css';
+/**
+ * The preference widget's rules: the IAB dialog's tabs, switches and vendor
+ * list. No first paint needs them.
+ */
+const WIDGET_STYLESHEET = '@inth/sdk/ui/styles/sheets/widget.css';
 const IAB_DIALOG_STYLESHEET = '@inth/sdk/ui/styles/sheets/iab-dialog.css';
+/**
+ * The `@inth/sdk/ui/styles/primitives` class maps' rules. Svelte's IAB
+ * dialog renders its purposes, features and vendors with them, and neither
+ * `styles.css` nor the IAB sheets carry them.
+ */
+const PRIMITIVES_STYLESHEET = '@inth/sdk/ui/styles/primitives.css';
 
 /**
  * What each `ui` adapter needs from the app, keyed by adapter name.
@@ -106,19 +115,12 @@ const UI_ADAPTERS: Record<
 		adapterModule: string;
 		adapterExport: string;
 		surfaceModule: string;
-		/**
-		 * The stylesheets the island's dialog needs beyond the first-paint
-		 * rules the page inlines. The client links them when the dialog
-		 * opens.
-		 */
-		dialogStyles: string[];
 	}
 > = {
 	react: {
 		adapterExport: 'reactDialogAdapter',
 		adapterModule: '@inth/astro/ui/react',
 		astroIntegration: '@astrojs/react',
-		dialogStyles: [DIALOG_STYLESHEET],
 		packages: ['@astrojs/react', '@inth/react', 'react', 'react-dom'],
 		surfaceModule: '@inth/astro/islands/panel-surface.tsx',
 	},
@@ -126,9 +128,6 @@ const UI_ADAPTERS: Record<
 		adapterExport: 'svelteDialogAdapter',
 		adapterModule: '@inth/astro/ui/svelte',
 		astroIntegration: '@astrojs/svelte',
-		// The Svelte components also read the `@inth/sdk/ui/styles/primitives`
-		// class maps, whose rules live in their own stylesheet.
-		dialogStyles: [DIALOG_STYLESHEET, '@inth/sdk/ui/styles/primitives.css'],
 		packages: ['@astrojs/svelte', 'svelte'],
 		surfaceModule: '@inth/astro/islands/panel-surface.svelte',
 	},
@@ -136,7 +135,6 @@ const UI_ADAPTERS: Record<
 		adapterExport: 'vueDialogAdapter',
 		adapterModule: '@inth/astro/ui/vue',
 		astroIntegration: '@astrojs/vue',
-		dialogStyles: [DIALOG_STYLESHEET],
 		packages: ['@astrojs/vue', '@inth/vue', 'vue'],
 		surfaceModule: '@inth/astro/islands/panel-surface.vue',
 	},
@@ -607,7 +605,7 @@ export interface BootScripts {
  * runtime, its transport, persistence and the runtime modules) is
  * `virtual:inth/engine`, behind `import()`.
  *
- * The adapter and island specifiers are written here, not in `adapter.ts`
+ * The adapter and island specifiers are written here, not in `register-dialog-adapter.ts`
  * or the `.astro` components, because this is the one place that knows
  * `ui` before the app's bundler runs. A static reference to all three
  * would make a Svelte-only site's build resolve `@inth/react` and `vue`.
@@ -636,28 +634,33 @@ export const buildBootScript = function buildBootScript(
 		`registerDialogAdapter(${serializedUI}, async () => (await import(${quote(adapter.adapterModule)})).${adapter.adapterExport});`,
 		`registerDialogSurface(${serializedUI}, () => import(${quote(adapter.surfaceModule)}));`,
 	];
+	// Every island's preferences dialog renders with the sheets the client
+	// puts in (tokens, button, expand and dialog), and each confirmation it
+	// hosts brings or gets the widget's, so it links no stylesheet.
+	//
 	// `?url` makes each stylesheet an emitted file and the import a string,
 	// so none of its rules reach the page until the client links it. Pages
-	// that link `styles.css` already have the dialog's rules.
-	const dialogStyles = resolved.inlineStyles
-		? adapter.dialogStyles
-		: adapter.dialogStyles.filter(
-				(specifier) => specifier !== DIALOG_STYLESHEET
-			);
-	if (resolved.styles !== false && dialogStyles.length > 0) {
-		const names = dialogStyles.map((_, index) => `dialogStyle${index}`);
-		dialogStyles.forEach((specifier, index) => {
+	// that link `styles.css` already have the IAB dialog's own rules, but
+	// not the primitives' that Svelte's IAB dialog renders.
+	const iabStyles = [
+		// The IAB dialog renders the widget's tabs, switches and vendor list.
+		...(resolved.inlineStyles
+			? [WIDGET_STYLESHEET, IAB_DIALOG_STYLESHEET]
+			: []),
+		...(ui === 'svelte' ? [PRIMITIVES_STYLESHEET] : []),
+	];
+	if (
+		resolved.styles !== false &&
+		isIABConfigured(resolved.iab) &&
+		iabStyles.length > 0
+	) {
+		const names = iabStyles.map((_, index) => `iabDialogStyle${index}`);
+		iabStyles.forEach((specifier, index) => {
 			page.push(
 				`import ${names[index]} from ${JSON.stringify(`${resolveEntry(specifier)}?url`)};`
 			);
 		});
-		page.push(`registerDialogStyles([${names.join(', ')}]);`);
-	}
-	if (resolved.inlineStyles && isIABConfigured(resolved.iab)) {
-		page.push(
-			`import iabDialogStyle from ${JSON.stringify(`${resolveEntry(IAB_DIALOG_STYLESHEET)}?url`)};`,
-			"registerDialogStyles([iabDialogStyle], 'iab');"
-		);
+		page.push(`registerDialogStyles([${names.join(', ')}], 'iab');`);
 	}
 	const loadEngine = `() => import('${ENGINE_ID}')`;
 	if (resolved.clientEntrypoint) {
@@ -1023,7 +1026,7 @@ export const inth = function inth(
 				// can name the `clientEntrypoint` scripts the policy lacks.
 				// Loaded here so the package root, which browser code may
 				// import, does not pull in the server renderers.
-				const { buildAstroCsp } = await import('./csp');
+				const { buildAstroCsp } = await import('./build-astro-csp');
 				const csp = await buildAstroCsp(config, site);
 				const serialized = csp?.browser ? { ...site, csp: csp.browser } : site;
 				const bootScripts = buildBootScript(

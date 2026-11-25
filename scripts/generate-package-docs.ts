@@ -296,10 +296,10 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 			install:
 				'`npm install @inth/node @inth/sdk`; `@inth/sdk/server` reads the subject ID from the consent cookie',
 			topic:
-				'server code reads what a signed-in user consents to or links users to their browsers',
+				'server code reads what a signed-in user consents to, links users to their browsers, or publishes and records acceptance of legal documents',
 		},
 		summary:
-			'Server client for the Inth API on Node.js, Vercel Functions and Cloudflare Workers: link signed-in users to their consent and read it. Its legal documents API is experimental.',
+			'Server client for the Inth API on Node.js, Vercel Functions and Cloudflare Workers: link signed-in users to their consent, read it, and publish and record acceptance of legal documents.',
 		usingTheseDocs:
 			'These docs describe `@inth/node`, the Inth client for server code. Start with the quickstart, which links users at sign-in and reads their consent. Keep the secret key on the server, and check `error` before reading `data`.',
 	},

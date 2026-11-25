@@ -1,6 +1,6 @@
 ---
 title: "@inth/node API"
-description: Reference for the @inth/node client options, consents, users and experimental_documents methods, experimental_hashDocument, and document type narrowing.
+description: Reference for the @inth/node client options, consents, users and documents methods, hashDocument, and document type narrowing.
 group: server
 ---
 
@@ -31,7 +31,7 @@ the project and hold the permissions for the calls it makes:
 | Calls | Permissions |
 | --- | --- |
 | `users.*`, `consents.check` | `consent.subjects.read` and `consent.subjects.write` |
-| `experimental_documents.*` | `documents.read` and `documents.write` |
+| `documents.*` | `documents.read` and `documents.write` |
 
 Without them, a call returns `forbidden`.
 
@@ -50,19 +50,12 @@ Without them, a call returns `forbidden`.
 
 ## Documents
 
-<Callout type="warn">
-  The documents API is experimental. `experimental_documents` and
-  `experimental_hashDocument` may change in any release until Inth Documents
-  ships, when the `experimental_` prefix goes. Pin the `@inth/node` version
-  you use.
-</Callout>
-
 | Method | Returns | What it does |
 | --- | --- | --- |
-| `experimental_documents.publish({ type, version, hash, effectiveDate, requiresAcceptance? })` | `InthDocument` | Publishes a version and makes it current. Sent once, never retried. |
-| `experimental_documents.current({ type })` | `InthDocument` | The version in force. The request carries no key, but `new Inth()` still needs one. |
-| `experimental_documents.accept({ externalId?, subjectId?, acceptances, context, acceptedAt?, property?, idempotencyKey? })` | `InthAcceptances` | Records acceptances for a user, a device or both. All or none. |
-| `experimental_documents.check({ externalId, types })` | `InthDocumentChecks` | `accepted` and `acceptedLatest` for each type asked about. With a list built at run time, each entry is typed as possibly absent. |
+| `documents.publish({ type, version, hash, effectiveDate, requiresAcceptance? })` | `InthDocument` | Publishes a version and makes it current. Sent once, never retried. |
+| `documents.current({ type })` | `InthDocument` | The version in force. The request carries no key, but `new Inth()` still needs one. |
+| `documents.accept({ externalId?, subjectId?, acceptances, context, acceptedAt?, property?, idempotencyKey? })` | `InthAcceptances` | Records acceptances for a user, a device or both. All or none. |
+| `documents.check({ externalId, types })` | `InthDocumentChecks` | `accepted` and `acceptedLatest` for each type asked about. With a list built at run time, each entry is typed as possibly absent. |
 
 `effectiveDate` takes a `Date` or an ISO 8601 string. `acceptedAt` takes a
 `Date` or milliseconds since the epoch, and defaults to the time of the call.
@@ -71,10 +64,10 @@ Every method takes a second argument, `{ signal, timeout, maxRetries }`, for
 that call only. Every method resolves to `{ data, error }`; see
 [Errors and retries](/docs/node/errors).
 
-## experimental_hashDocument
+## hashDocument
 
-`experimental_hashDocument(bytes)` resolves to `sha256:` and the lowercase hex SHA-256 of
-the bytes, the form `experimental_documents.publish` takes. Await it. It throws a `TypeError` for a
+`hashDocument(bytes)` resolves to `sha256:` and the lowercase hex SHA-256 of
+the bytes, the form `documents.publish` takes. Await it. It throws a `TypeError` for a
 string: pass the file's bytes, such as `readFile(path)` without an encoding.
 
 ## Your project's document types

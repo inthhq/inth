@@ -74,14 +74,17 @@ export const collectExperimentDiagnostics =
 					)
 				: (options.actionAppearance ??
 					actionAppearanceFromTheme(options.theme));
-			const found = (['prompt', 'preferences'] as const).flatMap(
-				(surface) =>
-					resolveConsentPresentation({
-						actionAppearance,
-						policy,
-						presentation,
-						surface,
-					}).diagnostics
+			const found = (['prompt', 'preferences'] as const).flatMap((surface) =>
+				resolveConsentPresentation({
+					actionAppearance,
+					policy,
+					presentation,
+					surface,
+				}).diagnostics.filter(
+					// A removed option does nothing, so it changes nothing an
+					// arm shows; the prompt warns about it on its own.
+					(diagnostic) => diagnostic.code !== 'removed-option'
+				)
 			);
 			if (found.length > 0) {
 				diagnostics[name] = found;
@@ -119,7 +122,7 @@ export const describeRejectedArms = function describeRejectedArms(
  * Resolve every arm under `policy` and collect presentation diagnostics.
  *
  * An arm that trips a diagnostic (a forbidden action, unequal prominence for
- * equivalent actions, an invalid variant or position) is a misconfiguration
+ * equivalent actions) is a misconfiguration
  * unless the host set `acknowledgeDiagnostics`. The host owns that review;
  * Inth records the acknowledgement with the arm. The runtime does not call
  * this: it runs the base presentation instead of an arm the visitor's policy
