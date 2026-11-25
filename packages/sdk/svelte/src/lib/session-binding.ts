@@ -5,16 +5,27 @@
  * renderers and the controller come from `setConsentSession`, so a
  * contract-1 page loads none of them.
  */
-import type { resolveActionAppearance, Theme } from '@inth/sdk/ui/theme';
+import type {
+	AllThemeKeys,
+	resolveActionAppearance,
+	Theme,
+} from '@inth/sdk/ui/theme';
 import type {
 	ControllerSession,
 	SurfaceBoundActions,
 	SurfaceController,
 	SurfaceHost,
-	SurfaceRowView,
 	SurfaceSource,
 	SurfaceState,
 } from '@inth/sdk/ui/utils/envelope-controller';
+import type {
+	HostLegalLinks,
+	PanelClose,
+	PanelLegalKey,
+	PanelLegalLink,
+	PanelNoticeAction,
+	PanelVendorSheet,
+} from '@inth/sdk/ui/utils/envelope-primitives';
 import type { CarrierId } from '@inth/sdk/ui/utils/envelope-surface';
 import { getContext, setContext } from 'svelte';
 import type { Component } from 'svelte';
@@ -58,16 +69,53 @@ export interface SessionParts {
 	}>;
 	/** The links required on every page, with the session's stylesheet. */
 	RequiredLinks: Component<{ store: SessionStore }>;
-	/** The envelope's switch rows, for in-place choices and the dialog. */
-	Rows: Component<{
+	/**
+	 * The envelope's settings rows as the Privacy Choices category group
+	 * (`envelopePanel`), for the in-place choices and the dialog.
+	 */
+	CategoryGroup: Component<{
 		surface: SessionSurface;
-		rows: readonly SurfaceRowView[];
-		/** The settings actions, recorded under the surface's source. */
-		actions: () => SurfaceBoundActions;
-		idPrefix: string;
+		/** The state to draw: the prompt's held one while it leaves. */
+		state?: SurfaceState;
 		testIdPrefix: 'consent-banner' | 'consent-dialog';
+		idPrefix: string;
+		/** Records under this source; settings record `dialog`. */
+		source?: SurfaceSource;
 		noStyle?: boolean;
+		/** Show the note a stale view's refusal leaves above the group. */
+		stale?: boolean;
+		vendors?: 'accordion' | 'sheet' | 'inline' | 'none';
+		/** Show only this category, as a vendor sheet does. */
+		only?: string;
+		onOpenVendors?: (category: string, opener: string) => void;
+		themeKey?: AllThemeKeys;
+		vendorTableThemeKey?: AllThemeKeys;
 	}>;
+	/** The envelope's right links as Privacy Choices rights rows. */
+	RightsRows: Component<{
+		surface: SessionSurface;
+		state?: SurfaceState;
+		testIdPrefix: 'consent-banner' | 'consent-dialog';
+		idPrefix: string;
+		source?: SurfaceSource;
+		noStyle?: boolean;
+		themeKey?: AllThemeKeys;
+		/** Called once a press recorded, for the dialog's "Saved" cue. */
+		onRecorded?: () => void;
+	}>;
+	/** A notice's own action on the banner (`panelNoticeAction`), or `null`. */
+	noticeAction: (state: SurfaceState) => PanelNoticeAction | null;
+	/** The banner's Close when the envelope offers one (`panelClose`), or `null`. */
+	close: (state: SurfaceState) => PanelClose | null;
+	/** The words of a category's vendor sheet on a phone (`panelVendorSheet`). */
+	vendorSheet: (state: SurfaceState, category: string) => PanelVendorSheet;
+	/** The legal links `keys` names, labelled `link.*`, at the session's URLs, else the host's. */
+	legalLinks: (
+		state: SurfaceState,
+		keys: readonly PanelLegalKey[],
+		host: HostLegalLinks | undefined,
+		sessionLinks: Readonly<Record<string, string>> | undefined
+	) => PanelLegalLink[];
 	equalWeight: (
 		actions: { equal?: readonly string[]; primaryActions: readonly string[] },
 		theme: Theme | undefined

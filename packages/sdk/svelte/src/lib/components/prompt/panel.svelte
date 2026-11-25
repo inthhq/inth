@@ -8,6 +8,9 @@
 	 *   Preferences.
 	 * - US notice: the rights row, which applies at once (LAW-04).
 	 *
+	 * Contract 2: the same rights rows and category group, drawn from the
+	 * envelope (`envelopePanel`).
+	 *
 	 * Banner panels always use accordions, never sheets (PERM-01). Loaded on
 	 * Customize, or at once by a side Drawer, with the stylesheets and the
 	 * draft module they need. The dialog sheet carries the switch and
@@ -22,6 +25,7 @@
 	import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 	import * as dialog from '@inth/sdk/ui/styles/sheets/dialog';
 	import * as expand from '@inth/sdk/ui/styles/sheets/expand';
+	import type { SurfaceState } from '@inth/sdk/ui/utils/envelope-controller';
 	import { onMount } from 'svelte';
 
 	import { getConsentContext } from '../../get-consent-context.svelte';
@@ -42,6 +46,7 @@
 		variant,
 		idPrefix,
 		uiSource,
+		sessionState,
 		noStyle = false,
 		onReady,
 	}: {
@@ -49,6 +54,11 @@
 		/** Prefix for element ids inside the panel (SR-05). */
 		idPrefix: string;
 		uiSource?: SaveUISource;
+		/**
+		 * Contract 2: the state the prompt renders, held while it leaves, so
+		 * the options do not redraw on the way out.
+		 */
+		sessionState?: SurfaceState;
 		noStyle?: boolean;
 		/** Called once the options render, so the prompt can focus the first one. */
 		onReady?: () => void;
@@ -113,13 +123,25 @@
 {/snippet}
 
 {#if envelopeSurface}
-	<envelopeSurface.parts.Rows
+	<!-- Contract 1's options, from the envelope: the rights rows, then the
+	     category group with its vendor tables. -->
+	<envelopeSurface.parts.RightsRows
 		surface={envelopeSurface}
-		rows={envelopeSurface.state.rowViews}
-		actions={() => envelopeSurface.actions('dialog').as('banner')}
-		{idPrefix}
+		state={sessionState}
 		testIdPrefix="consent-banner"
+		{idPrefix}
+		source="banner"
+		themeKey="consentBannerRightsRow"
 		{noStyle}
+	/>
+	<envelopeSurface.parts.CategoryGroup
+		surface={envelopeSurface}
+		state={sessionState}
+		testIdPrefix="consent-banner"
+		{idPrefix}
+		source="banner"
+		{noStyle}
+		stale
 	/>
 {:else if variant === 'choice'}
 	<CategoryGroup

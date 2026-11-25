@@ -1,6 +1,7 @@
 /**
  * Contract 2: the legal links a stock surface shows, labelled with the
- * pack's text (`link.privacy-policy`, `link.cookie-policy`). A link the
+ * pack's text (`link.privacy-policy`, `link.cookie-policy`), at the URLs
+ * the session's `/init` gives (`legalLinks`), else the host's. A link the
  * pack has no slot for is left out, and a label set on the link in code is
  * ignored: under a session every word comes from the pack.
  */
@@ -26,17 +27,19 @@ export const LEGAL_LINK_SLOTS: Partial<Record<keyof LegalLinks, SurfaceSlot>> =
 export const sessionLegalLinkEntries = function sessionLegalLinkEntries(
 	links: LegalLinks | undefined,
 	keys: readonly (keyof LegalLinks)[] | null | undefined,
-	text: Pick<SurfaceText, 'ui'>
+	text: Pick<SurfaceText, 'ui'>,
+	urls: Readonly<Record<string, string>> = {}
 ): LegalLinkEntry[] {
 	const slotted = keys?.filter((key) => LEGAL_LINK_SLOTS[key] !== undefined);
-	const bare =
-		links &&
-		(Object.fromEntries(
-			Object.entries(links).map(([key, link]) => [
-				key,
-				link ? { ...link, label: undefined } : link,
-			])
-		) as LegalLinks);
+	const bare = Object.fromEntries(
+		[...new Set([...Object.keys(links ?? {}), ...Object.keys(urls)])].map(
+			(key) => {
+				const link = links?.[key as keyof LegalLinks];
+				const href = urls[key] ?? link?.href;
+				return [key, link || href ? { ...link, href, label: undefined } : link];
+			}
+		)
+	) as LegalLinks;
 	return resolveLegalLinkEntries(bare, slotted).map((entry) => ({
 		...entry,
 		label: text.ui(LEGAL_LINK_SLOTS[entry.key] as SurfaceSlot),

@@ -33,7 +33,8 @@
 			? sessionLegalLinkEntries(
 					consent.state.legalLinks,
 					links,
-					session.state.text
+					session.state.text,
+					session.session.view?.legalLinks
 				)
 			: resolveLegalLinkEntries(
 					consent.state.legalLinks,

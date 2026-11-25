@@ -234,6 +234,7 @@
 	const sale = $derived(resolveSaleRight(snapshot));
 	const gpcLocked = $derived(sale.available && sale.lock === 'gpc-active');
 	const hasChanges = $derived(surfaceDraft.state?.hasEffectiveChanges ?? false);
+	const confirmOpen = $derived(Boolean(env?.confirm));
 
 	let backdropEl = $state<HTMLDivElement | null>(null);
 	let mainEl = $state<HTMLElement | null>(null);
@@ -388,13 +389,23 @@
 
 	// Escape: the top sheet, then an open confirmation, then the dialog
 	// (FOC-04).
-	$effect(() => {
+	$effect.pre(() => {
 		if (!open) {
 			return;
 		}
 		const { session } = surface;
+		const lifting = confirmOpen;
+		const current = envelopeSurface;
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key !== 'Escape' || event.defaultPrevented) {
+				return;
+			}
+			// Contract 2: with no sheet on top, the rights row's open
+			// confirmation closes first, as contract 1's does (FOC-04). The
+			// lift stays unconfirmed.
+			if (lifting && current && session.getState().sheets.length === 0) {
+				current.cancelLift();
+				event.preventDefault();
 				return;
 			}
 			const outcome = session.escape({ blocking: true, focusInside: true });
@@ -497,7 +508,12 @@
 	// Contract 2: the pack's link text, never the SDK's or the link's own label.
 	const legal = $derived(
 		(env
-			? sessionLegalLinkEntries(consent.state.legalLinks, legalKeys, env.text)
+			? sessionLegalLinkEntries(
+					consent.state.legalLinks,
+					legalKeys,
+					env.text,
+					envelopeSurface?.session.view?.legalLinks
+				)
 			: resolveLegalLinkEntries(
 					consent.state.legalLinks,
 					legalKeys,
@@ -540,6 +556,13 @@
 			? (shownSheet.id.slice(VENDOR_SHEET_PREFIX.length) as AllConsentNames)
 			: null
 	);
+	// Contract 2: the same sheet, worded from the pack, over the envelope's
+	// rows for that category.
+	const sessionVendorSheet = $derived(
+		vendorCategory && env && envelopeSurface
+			? envelopeSurface.parts.vendorSheet(env, vendorCategory)
+			: null
+	);
 	const vendorSheetCopy = $derived(
 		vendorCategory
 			? resolveVendorTableCopy(translations, {
@@ -575,8 +598,17 @@
 				}
 			: copy
 	);
-	// The GPC note replaces the intro, never both (LAY-04).
-	const intro = $derived(!env && !eu && gpcLocked ? null : text.intro);
+	// The GPC note replaces the intro, never both (LAY-04). Contract 2: a
+	// locked right's note replaces it, as the GPC note does.
+	const rightLocked = $derived(
+		env?.rightEntries.some(
+			({ control }) =>
+				control.disabled === true && env.text.noteOf(control) !== null
+		) === true
+	);
+	const intro = $derived(
+		!eu && (env ? rightLocked : gpcLocked) ? null : text.intro
+	);
 	const appearance = (key: 'reject' | 'accept' | 'save', primary: boolean) =>
 		resolveActionAppearance(theme.theme, key, primary);
 	const sessionEqual = $derived(
@@ -587,6 +619,12 @@
 	const sessionAct = (action: 'reject' | 'accept' | 'save') => {
 		envelopeSurface?.actions('dialog').act(action, envelopeSurface.host);
 	};
+	/** A settings button's look: the equal group's, else Save primary and the rest quiet. */
+	const sessionLook = (action: 'reject' | 'accept' | 'save') =>
+		sessionEqual?.shared(action) ??
+		(action === 'save'
+			? resolveActionAppearance(theme.theme, 'save', true)
+			: ({ mode: 'stroke', variant: 'neutral' } as const));
 	const sessionControlOf = (action: 'reject' | 'accept' | 'save') => {
 		const id = env?.settings?.controls[action];
 		return id === 'save' ? undefined : id;
@@ -709,8 +747,10 @@
 	/>
 {/snippet}
 
-<!-- Contract 2: the rights first, with their status and "allow again",
-     then the envelope's switch rows. -->
+<!-- Contract 2: contract 1's rights rows first (Opt out / Allow, the
+     two-step lift as their confirmation), then its category group with the
+     vendor tables, from the envelope. With both, each section takes the
+     pack's heading. -->
 {#snippet sectionHeading(slot: 'rights' | 'choices')}
 	{#if env && env.rightEntries.length > 0 && env.rowViews.length > 0}
 		<h3
@@ -722,33 +762,46 @@
 	{/if}
 {/snippet}
 
-<!-- With both rights and rows, each section takes the pack's heading. -->
 {#snippet sessionBody()}
 	{#if envelopeSurface && env}
 		{@render sectionHeading('rights')}
-		<envelopeSurface.parts.Links
+		<envelopeSurface.parts.RightsRows
 			surface={envelopeSurface}
-			layer="settings"
+			testIdPrefix="consent-dialog"
+			idPrefix={`${prefix}-main`}
+			themeKey="consentDialogRightsRow"
+			{noStyle}
+			onRecorded={showCue}
 		/>
 		{@render sectionHeading('choices')}
-		<envelopeSurface.parts.Rows
+		<envelopeSurface.parts.CategoryGroup
 			surface={envelopeSurface}
-			rows={env.rowViews}
-			actions={() => envelopeSurface.actions('dialog')}
-			idPrefix={`${prefix}-main`}
 			testIdPrefix="consent-dialog"
+			idPrefix={`${prefix}-main`}
 			{noStyle}
+			stale
+			vendors={phone ? 'sheet' : 'accordion'}
+			onOpenVendors={(category, openerKey) =>
+				pushSheet(`${VENDOR_SHEET_PREFIX}${category}`, openerKey)}
+			themeKey="consentDialogCategoryGroup"
+			vendorTableThemeKey="consentDialogVendorTable"
 		/>
 	{/if}
 {/snippet}
 
 {#snippet sessionActions()}
 	{#each env?.settings?.actionGroups ?? [] as group (group.join('-'))}
+		{@const shown = group.filter(
+			(action) =>
+				action === 'reject' || action === 'accept' || action === 'save'
+		)}
 		{@const equalClass = sessionEqual?.groupClass(group)}
-		{#if equalClass}
-			<div class={equalClass}>{@render sessionGroup(group)}</div>
+		{#if equalClass && shown.length > 1}
+			<div class={cx(noStyle, styles.footerActions, equalClass)}>
+				{@render sessionGroup(shown)}
+			</div>
 		{:else}
-			{@render sessionGroup(group)}
+			{@render sessionGroup(shown)}
 		{/if}
 	{/each}
 {/snippet}
@@ -756,14 +809,13 @@
 {#snippet sessionGroup(group: readonly string[])}
 	{#each group as action (action)}
 		{#if action === 'reject' || action === 'accept' || action === 'save'}
-			{@const primary = env?.settings?.primaryActions.includes(action)}
 			<ConsentButton
 				action="custom-consent"
 				performDefaultAction={false}
-				{...appearance(action, primary === true)}
-				{...sessionEqual?.shared(action)}
+				{...sessionLook(action)}
 				themeKey={action === 'save' ? 'consentDialogSaveButton' : undefined}
 				{noStyle}
+				disabled={action === 'save' ? !env?.dirty : undefined}
 				data-action={action}
 				data-early-tap="off"
 				data-testid={action === 'save'
@@ -865,6 +917,20 @@
 	</div>
 {/snippet}
 
+{#snippet sessionSheetFooter()}
+	<span class={cx(noStyle, styles.footerNote)}>{sessionVendorSheet?.note}</span>
+	<div class={cx(noStyle, styles.footerActions)}>
+		<DoneButton
+			cue={0}
+			label={text.done}
+			cueLabel={text.savedCue}
+			{noStyle}
+			testId="consent-dialog-sheet-done"
+			onclick={popSheet}
+		/>
+	</div>
+{/snippet}
+
 {#if open}
 	<SurfaceStyles
 		sheets={DIALOG_SHEETS}
@@ -912,7 +978,38 @@
 		{#if shownSheet}
 			<!-- The phone sheet on top: Preferences in the US, a category's
 			     vendors in the EU. Its ids carry their own prefix (SR-05). -->
-			{#if vendorCategory && vendorSheetCopy}
+			{#if vendorCategory && sessionVendorSheet && envelopeSurface}
+				<Layer
+					bind:layerEl={sheetEl}
+					bind:titleEl={sheetTitleEl}
+					bind:bodyEl={sheetBodyEl}
+					idPrefix={`${prefix}-sheet`}
+					title={sessionVendorSheet.title}
+					intro={sessionVendorSheet.intro}
+					closeLabel={sessionVendorSheet.close}
+					onClose={popSheet}
+					footer={sessionSheetFooter}
+					status={sheetStatus}
+					nested
+					top
+					closing={shownSheet.closing}
+					depth={0}
+					{eu}
+					sheetId={shownSheet.id}
+					{noStyle}
+				>
+					<envelopeSurface.parts.CategoryGroup
+						surface={envelopeSurface}
+						testIdPrefix="consent-dialog"
+						idPrefix={`${prefix}-sheet`}
+						only={vendorCategory}
+						vendors="inline"
+						{noStyle}
+						themeKey="consentDialogCategoryGroup"
+						vendorTableThemeKey="consentDialogVendorTable"
+					/>
+				</Layer>
+			{:else if vendorCategory && vendorSheetCopy}
 				<Layer
 					bind:layerEl={sheetEl}
 					bind:titleEl={sheetTitleEl}

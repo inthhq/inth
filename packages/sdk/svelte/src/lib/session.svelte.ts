@@ -6,6 +6,12 @@ import type {
 	SurfaceRowView,
 	SurfaceSource,
 } from '@inth/sdk/ui/utils/envelope-controller';
+import {
+	panelClose,
+	panelLegalLinks,
+	panelNoticeAction,
+	panelVendorSheet,
+} from '@inth/sdk/ui/utils/envelope-primitives';
 import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
 import type {
 	SurfaceControl,
@@ -15,7 +21,8 @@ import type {
 import { onDestroy } from 'svelte';
 import { createSubscriber } from 'svelte/reactivity';
 
-import SessionRows from './components/parts/session-rows.svelte';
+import SessionCategoryGroup from './components/parts/session-category-group.svelte';
+import SessionRightsRows from './components/parts/session-rights-rows.svelte';
 import SessionLinks from './components/session-links.svelte';
 import SessionRequiredLinks from './components/session-required-links.svelte';
 import {
@@ -116,10 +123,15 @@ const equalWeight: SessionParts['equalWeight'] = (actions, theme) => {
 };
 
 const PARTS: SessionParts = {
+	CategoryGroup: SessionCategoryGroup,
 	Links: SessionLinks,
 	RequiredLinks: SessionRequiredLinks,
-	Rows: SessionRows,
+	RightsRows: SessionRightsRows,
+	close: panelClose,
 	equalWeight,
+	legalLinks: panelLegalLinks,
+	noticeAction: panelNoticeAction,
+	vendorSheet: panelVendorSheet,
 };
 
 const NO_HOST: SurfaceHost = {

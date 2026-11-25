@@ -59,6 +59,30 @@
 		settingsOpen = open;
 	});
 
+	// The kernel's surface follows the envelope's banner: open while a first
+	// layer waits for an answer, none once it is answered. The prompt's
+	// in-place options and Escape run on the kernel's surface session, which
+	// only expands a banner the kernel shows; a contract-1 rule (an opt-out
+	// region's, say) must not decide that. It follows before the page
+	// updates, so a press as soon as the banner shows already expands, and
+	// again whenever the kernel settles its own surface (its rule resolving
+	// after mount).
+	const bannerOpen = $derived(surface.state.banner !== null);
+	$effect.pre(() => {
+		const open = bannerOpen;
+		const { kernel } = consent;
+		const follow = () => {
+			const shown = kernel.getSnapshot().activeUI ?? 'none';
+			if (open && shown === 'none') {
+				consent.state.setActiveUI('banner');
+			} else if (!open && shown === 'banner') {
+				consent.state.setActiveUI('none');
+			}
+		};
+		untrack(follow);
+		return kernel.subscribe(() => untrack(follow));
+	});
+
 	const noStyle = $derived(theme.noStyle ?? false);
 	const linkClass = $derived(noStyle ? undefined : surfaceStyles.rightLink);
 	const state = $derived(surface.state);
