@@ -70,7 +70,18 @@ def hierarchy() -> ET.Element:
         dumped = device('exec-out', 'uiautomator', 'dump', '/dev/tty')
         start, end = dumped.find('<?xml'), dumped.rfind('</hierarchy>')
         if start != -1 and end != -1:
-            return ET.fromstring(dumped[start:end + len('</hierarchy>')])
+            root = ET.fromstring(dumped[start:end + len('</hierarchy>')])
+            # A system app's "isn't responding" dialog can outlive hide_error_dialogs when the
+            # ANR came first (Pixel Launcher's, from the boot's unlock keys), and a dump then
+            # holds only the dialog. Wait is what a user would press; it leaves the app alone.
+            wait = find(root, 'android:id/aerr_wait')
+            if wait is None or time.monotonic() > deadline:
+                return root
+            note(f"Dismissed a system ANR dialog: {next((n.get('text') for n in root.iter('node') if n.get('resource-id') == 'android:id/alertTitle'), '?')}")
+            x1, y1, x2, y2 = bounds(wait)
+            device('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
+            time.sleep(0.5)
+            continue
         if time.monotonic() > deadline:
             break
         time.sleep(0.5)
@@ -121,6 +132,28 @@ def reveal(resource_id: str) -> ET.Element:
         device('shell', 'input', 'swipe', str(middle), str(y2 - (y2 - y1) // 5), str(middle), str(y1 + (y2 - y1) // 5), '400')
         time.sleep(0.5)
     raise JourneyFailure(f'Not reachable: {resource_id}')
+
+
+def press(resource_id: str, label: str, value: str) -> None:
+    """Tap a first-layer action and wait for the fixture label it sets.
+
+    While SystemUI restarts after a first-boot ANR, InputDispatcher drops a touch with
+    "no touchable window" though the prompt stays on screen. Tap once more only if the
+    action is still shown and the label never changed, so the prompt cannot answer twice."""
+    tap(resource_id)
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        root = hierarchy()
+        node = find(root, label)
+        if node is not None and node.get('text') == value:
+            return
+        if find(root, resource_id) is None:
+            break
+        time.sleep(0.3)
+    else:
+        note(f'{resource_id}: the prompt stayed after the tap; tapped again')
+        tap(resource_id)
+    await_label(label, value)
 
 
 def await_label(resource_id: str, value: str) -> None:
@@ -296,8 +329,7 @@ def journey() -> None:
     await_node('inth.first-layer.reject-all', timeout=60)
     capture('01-fresh-prompt')
 
-    tap('inth.first-layer.reject-all')
-    await_label('fixture.prompt', 'prompt:none')
+    press('inth.first-layer.reject-all', 'fixture.prompt', 'prompt:none')
     capture('02-rejected')
     # Vendor step 2: a refusal keeps every vendor silent.
     reject_seq = governed_capture(0)[0]
