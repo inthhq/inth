@@ -8,7 +8,7 @@
  * made elsewhere in the app does not rerender it.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Linking, Text, View } from 'react-native';
 
@@ -33,9 +33,18 @@ import type {
 	PressResult,
 } from '../protocol';
 import { useConsentClient } from '../provider/consent-context';
-import { controlLabel, lockedWording } from '../session/session-text';
+import {
+	controlLabel,
+	lockedTextMissing,
+	lockedWording,
+	slotsUnder,
+} from '../session/session-text';
 import type { SessionText } from '../session/session-text';
-import type { ConsentSession, PressOptions } from '../session/types';
+import type {
+	ConsentSession,
+	PressOptions,
+	SessionCapture,
+} from '../session/types';
 import { ConsentDialog } from './consent-dialog';
 import { ConsentBrandingTag } from './internal/branding-tag';
 import {
@@ -53,9 +62,13 @@ import {
 } from './internal/consent-surface';
 import { isConsentCopyEqual, selectConsentCopy } from './internal/copy';
 import type { ConsentCopy } from './internal/copy';
-import { deliverLinks, deliverSurface } from './internal/session-rows';
+import {
+	carriesNotice,
+	deliverLinks,
+	deliverSurface,
+} from './internal/session-rows';
 import { useAnnounceOnOpen } from './internal/use-announce-on-open';
-import { useVisibleOnce } from './internal/use-visible-once';
+import { VisibleView } from './internal/visible-view';
 import type { ConsentPartStyles } from './theme/consent-theme-parts';
 import type { ConsentTheme } from './theme/create-consent-theme';
 import { useConsentStyles } from './theme/use-consent-styles';
@@ -346,11 +359,176 @@ const useClosedLayer = function useClosedLayer(
 	];
 };
 
+/**
+ * The first layer on screen: the envelope's while the session owes one, and
+ * a notice layer the person has not acted on yet after that. Delivering the
+ * notice ends what the session owes, never the prompt on screen (spec
+ * §10.4): it stays until the person acknowledges or closes it, or anything
+ * is recorded meanwhile.
+ *
+ * @param session - The active session, if any.
+ * @param envelope - Its envelope, if any.
+ * @returns The layer to show, and what to call once the person acted on it.
+ */
+const useHeldLayer = function useHeldLayer(
+	session: ConsentSession | null,
+	envelope: Envelope | null
+): readonly [Envelope | null, () => void] {
+	const policy = session?.policy?.hash ?? null;
+	const seq = session?.state.seq ?? 0;
+	const [held, setHeld] = useState<{
+		readonly envelope: Envelope;
+		readonly policy: string | null;
+		readonly seq: number;
+	} | null>(null);
+	const live =
+		envelope !== null && envelope.firstLayer !== 'none' ? envelope : null;
+	if (
+		live !== null &&
+		(held?.envelope !== live || held.policy !== policy || held.seq !== seq)
+	) {
+		setHeld({ envelope: live, policy, seq });
+	}
+	const kept =
+		held !== null &&
+		held.envelope.firstLayer === 'notice' &&
+		held.policy === policy &&
+		held.seq === seq
+			? held.envelope
+			: null;
+	return [
+		live ?? kept,
+		() => {
+			setHeld(null);
+		},
+	];
+};
+
+/**
+ * What the banner's body delivers once half on screen: it is the first
+ * layer's notice, so its notices, while the layer is on screen with every
+ * locked label; `null` otherwise.
+ */
+const firstLayerDelivery = function firstLayerDelivery(
+	session: ConsentSession | null,
+	envelope: Envelope | null,
+	text: SessionText | null,
+	owed: boolean
+): (() => void) | null {
+	if (session === null || envelope === null || !owed) {
+		return null;
+	}
+	const first = envelope.controls.filter(
+		(control) => control.layer === 'first'
+	);
+	if (!lockedWording(session, text, first)) {
+		return null;
+	}
+	return () => {
+		deliverSurface(session, envelope.notices, []);
+	};
+};
+
 /** A link's fallback label, for a link the wording has no text for. */
 const linkFallback = (control: EnvelopeControl, copy: ConsentCopy): string =>
 	control.kind === 'notice-at-collection-link'
 		? copy.noticeAtCollection
 		: copy.customize;
+
+interface SessionLinkProps {
+	readonly control: EnvelopeControl;
+	readonly copy: ConsentCopy;
+	readonly customize: () => void;
+	readonly disabled?: boolean;
+	readonly envelope: Envelope;
+	readonly parts: ConsentStyles['parts'];
+	readonly press: (control: EnvelopeControl, options: PressOptions) => void;
+	readonly session: ConsentSession;
+	readonly source: PressOptions['source'];
+	readonly text: SessionText | null;
+	/** Whether the surface has every locked label, so its links may count as delivered. */
+	readonly worded: boolean;
+}
+
+/**
+ * One link of the first layer or the persistent row. A link carrying a
+ * notice counts as delivered by its own visibility; the settings link
+ * carrying one shows that notice's `settingsLink.*` words, and counts only
+ * with them. A locked link the wording has no text for renders nothing.
+ */
+const SessionLink = ({
+	control,
+	copy,
+	customize,
+	disabled = false,
+	envelope,
+	parts,
+	press,
+	session,
+	source,
+	text,
+	worded,
+}: SessionLinkProps): ReactNode => {
+	if (lockedTextMissing(text, control)) {
+		return null;
+	}
+	if (control.kind === 'signal-status') {
+		return (
+			<Text style={parts.description}>
+				{controlLabel(text, control, copy.signalStatus)}
+			</Text>
+		);
+	}
+	const disclosure =
+		control.kind === 'settings-link' && control.notice !== undefined
+			? slotsUnder(session, text, 'settingsLink.')
+			: [];
+	const label =
+		disclosure.find(([id]) => id === 'settingsLink.label')?.[1].text ??
+		controlLabel(text, control, linkFallback(control, copy));
+	const credits =
+		worded &&
+		carriesNotice(control) &&
+		(control.kind !== 'settings-link' || disclosure.length > 0);
+	const exercised = (control.exercised?.length ?? 0) > 0;
+	return (
+		<VisibleView
+			onVisible={
+				credits
+					? () => {
+							deliverLinks(session, envelope, [control]);
+						}
+					: null
+			}
+			testID={`inth.link.${control.id}`}
+			visibleKey={control.notice?.version ?? envelope.notices.join(' ')}
+		>
+			<ConsentButton
+				disabled={disabled}
+				icon={control.icon}
+				kind="link"
+				label={label}
+				onPress={() => {
+					pressLink(session, control, customize, press, source);
+				}}
+				parts={parts}
+			/>
+			{disclosure
+				.filter(([id]) => id !== 'settingsLink.label')
+				.map(([id, slot]) => (
+					<Text
+						key={id}
+						style={parts.description}
+					>
+						{slot.text}
+					</Text>
+				))}
+			{exercised ? (
+				<Text style={parts.description}>{copy.rightExercised}</Text>
+			) : null}
+		</VisibleView>
+	);
+};
 
 /**
  * The contract-2 first layer: the envelope's first-layer controls in the
@@ -358,8 +536,10 @@ const linkFallback = (control: EnvelopeControl, copy: ConsentCopy): string =>
  * link; a choice gets reject (when the first layer must offer it) beside
  * accept, and the settings link below. Close, when the envelope offers it,
  * records the dismissal. First-layer objection switches, right links, the
- * notice-at-collection link and the signal status follow; the links count
- * as delivered once they are half on screen.
+ * notice-at-collection link and the signal status follow; each objection
+ * switch and notice-bearing link counts as delivered once it is half on
+ * screen itself. A locked control the wording has no text for renders
+ * nothing to press.
  *
  * @param props - Action props.
  * @returns The banner's actions.
@@ -377,6 +557,12 @@ const ConsentBannerSessionActions = ({
 	const [saveFailed, setSaveFailed] = useState(false);
 	const pending = useRef(false);
 	useAnnounceOnOpen(saveFailed, copy.saveError);
+	// What the banner shows, taken with what it was built under: each choice made in it carries this view.
+	const view = useMemo<SessionCapture | undefined>(() => {
+		const seen = session.capture();
+		// A first layer kept on screen after the session moved on is not the view it captures now.
+		return seen?.envelope.hash === envelope.hash ? seen : undefined;
+	}, [envelope, session]);
 	const first = envelope.controls.filter(
 		(control) => control.layer === 'first'
 	);
@@ -387,15 +573,6 @@ const ConsentBannerSessionActions = ({
 		(control) => control.group === 'links' || control.kind === 'right-link'
 	);
 	const worded = lockedWording(session, text, first);
-	const [linksRef, handleLinksLayout] = useVisibleOnce(
-		worded
-			? () => {
-					deliverSurface(session, [], objections);
-					deliverLinks(session, envelope, links);
-				}
-			: null,
-		envelope.notices.join(' ')
-	);
 
 	const record = async (act: () => Promise<PressResult>): Promise<boolean> => {
 		if (pending.current) {
@@ -406,7 +583,11 @@ const ConsentBannerSessionActions = ({
 		setSaveFailed(false);
 		let ok = false;
 		try {
-			({ ok } = await act());
+			const result = await act();
+			// A notice layer whose notice was delivered meanwhile owes nothing to acknowledge.
+			ok =
+				result.ok ||
+				(result.reason === 'not-in-envelope' && session.firstLayer === 'none');
 			setSaveFailed(!ok);
 		} catch {
 			setSaveFailed(true);
@@ -420,10 +601,19 @@ const ConsentBannerSessionActions = ({
 		void record(() =>
 			session.press(control.id, {
 				source: 'banner',
-				view: envelope,
+				view,
 				...options,
 			})
 		);
+	};
+
+	/** A first-layer decision: once recorded, the person acted on the layer. */
+	const decide = async (control: EnvelopeControl): Promise<void> => {
+		if (
+			await record(() => session.press(control.id, { source: 'banner', view }))
+		) {
+			closed();
+		}
 	};
 
 	const button = (
@@ -432,7 +622,7 @@ const ConsentBannerSessionActions = ({
 		testID: string,
 		onPress?: () => void
 	): ReactNode =>
-		control === undefined ? null : (
+		control === undefined || lockedTextMissing(text, control) ? null : (
 			<ConsentButton
 				disabled={busy}
 				kind="secondary"
@@ -440,7 +630,7 @@ const ConsentBannerSessionActions = ({
 				onPress={
 					onPress ??
 					(() => {
-						press(control);
+						void decide(control);
 					})
 				}
 				parts={parts}
@@ -471,23 +661,41 @@ const ConsentBannerSessionActions = ({
 					{copy.saveError}
 				</Text>
 			) : null}
-			{objections.map((control) => (
-				<ConsentCategoryRow
-					key={control.id}
-					onToggle={(value) => {
-						press(control, { value });
-					}}
-					parts={parts}
-					row={{
-						description: '',
-						disabled: control.disabled === true || busy,
-						key: control.id,
-						label: controlLabel(text, control, control.operation ?? control.id),
-						value: control.value === true,
-					}}
-					theme={theme}
-				/>
-			))}
+			{objections.map((control) =>
+				lockedTextMissing(text, control) ? null : (
+					<VisibleView
+						key={control.id}
+						onVisible={
+							worded
+								? () => {
+										deliverSurface(session, [], [control]);
+									}
+								: null
+						}
+						testID={`inth.objection.${control.id}`}
+						visibleKey={envelope.notices.join(' ')}
+					>
+						<ConsentCategoryRow
+							onToggle={(value) => {
+								press(control, { value });
+							}}
+							parts={parts}
+							row={{
+								description: '',
+								disabled: control.disabled === true || busy,
+								key: control.id,
+								label: controlLabel(
+									text,
+									control,
+									control.operation ?? control.id
+								),
+								value: control.value === true,
+							}}
+							theme={theme}
+						/>
+					</VisibleView>
+				)
+			)}
 			{envelope.firstLayer === 'notice' ? (
 				<View style={parts.row}>
 					{button(
@@ -539,41 +747,23 @@ const ConsentBannerSessionActions = ({
 					testID="inth.first-layer.close"
 				/>
 			)}
-			<View
-				onLayout={handleLinksLayout}
-				ref={linksRef}
-				testID="inth.first-layer.links"
-			>
-				{links.map((control) => {
-					if (control.kind === 'signal-status') {
-						return (
-							<Text
-								key={control.id}
-								style={parts.description}
-							>
-								{controlLabel(text, control, copy.signalStatus)}
-							</Text>
-						);
-					}
-					const exercised = (control.exercised?.length ?? 0) > 0;
-					return (
-						<View key={control.id}>
-							<ConsentButton
-								disabled={busy}
-								icon={control.icon}
-								kind="link"
-								label={controlLabel(text, control, linkFallback(control, copy))}
-								onPress={() => {
-									pressLink(session, control, customize, press, 'banner');
-								}}
-								parts={parts}
-							/>
-							{exercised ? (
-								<Text style={parts.description}>{copy.rightExercised}</Text>
-							) : null}
-						</View>
-					);
-				})}
+			<View testID="inth.first-layer.links">
+				{links.map((control) => (
+					<SessionLink
+						control={control}
+						copy={copy}
+						customize={customize}
+						disabled={busy}
+						envelope={envelope}
+						key={control.id}
+						parts={parts}
+						press={press}
+						session={session}
+						source="banner"
+						text={text}
+						worded={worded}
+					/>
+				))}
 			</View>
 		</>
 	);
@@ -593,7 +783,7 @@ interface ConsentPersistentLinksProps {
  * The persistent links once the first layer is gone, or with none at all:
  * the same link buttons the banner ends with, on the banner's own layer,
  * so the settings link and the notice at collection stay reachable and
- * keep counting as delivered (spec §10.4).
+ * keep counting as delivered, each by its own visibility (spec §10.4).
  *
  * @param props - Link props.
  * @returns The links, when the envelope has any.
@@ -609,19 +799,14 @@ const ConsentPersistentLinks = ({
 }: ConsentPersistentLinksProps): ReactNode => {
 	const links = persistentLinks(session, envelope);
 	const worded = lockedWording(session, text, links);
-	const [rowRef, handleRowLayout] = useVisibleOnce(
-		worded && links.length > 0
-			? () => {
-					deliverLinks(session, envelope, links);
-				}
-			: null,
-		envelope.notices.join(' ')
-	);
 	if (links.length === 0) {
 		return null;
 	}
 	const press = (control: EnvelopeControl, options: PressOptions) => {
-		void session.press(control.id, { view: envelope, ...options });
+		void session.press(control.id, {
+			view: session.capture() ?? undefined,
+			...options,
+		});
 	};
 	return (
 		<View
@@ -629,21 +814,22 @@ const ConsentPersistentLinks = ({
 			style={layer}
 		>
 			<View
-				onLayout={handleRowLayout}
-				ref={rowRef}
 				style={parts.row}
 				testID="inth.persistent-links"
 			>
 				{links.map((control) => (
-					<ConsentButton
-						icon={control.icon}
+					<SessionLink
+						control={control}
+						copy={copy}
+						customize={customize}
+						envelope={envelope}
 						key={control.id}
-						kind="link"
-						label={controlLabel(text, control, linkFallback(control, copy))}
-						onPress={() => {
-							pressLink(session, control, customize, press, 'widget');
-						}}
 						parts={parts}
+						press={press}
+						session={session}
+						source="widget"
+						text={text}
+						worded={worded}
 					/>
 				))}
 			</View>
@@ -712,8 +898,9 @@ export const ConsentBanner = ({
 	};
 
 	const session = useActiveConsentSession();
-	const envelope = useEnvelope();
+	const live = useEnvelope();
 	const text = useSessionText();
+	const [envelope, release] = useHeldLayer(session, live);
 	const state = bannerState(
 		session === null ? null : (envelope?.firstLayer ?? 'none'),
 		status,
@@ -723,6 +910,7 @@ export const ConsentBanner = ({
 	const { description, notice, title } = state;
 	const [layerClosed, closeLayer] = useClosedLayer(session, envelope);
 	const owed = state.owed && !layerClosed;
+	const deliverFirstLayer = firstLayerDelivery(session, envelope, text, owed);
 
 	const customize = (): void => {
 		if (onCustomize === undefined) {
@@ -757,7 +945,11 @@ export const ConsentBanner = ({
 				<ConsentSurfaceHeader>
 					<ConsentSurfaceTitle>{title}</ConsentSurfaceTitle>
 				</ConsentSurfaceHeader>
-				<ConsentSurfaceBody>
+				<ConsentSurfaceBody
+					onVisible={deliverFirstLayer}
+					testID="inth.first-layer.body"
+					visibleKey={envelope?.notices.join(' ') ?? ''}
+				>
 					<Text style={parts.description}>{description}</Text>
 				</ConsentSurfaceBody>
 				<ConsentSurfaceFooter>
@@ -772,7 +964,10 @@ export const ConsentBanner = ({
 						/>
 					) : (
 						<ConsentBannerSessionActions
-							closed={closeLayer}
+							closed={() => {
+								closeLayer();
+								release();
+							}}
 							copy={copy}
 							customize={customize}
 							envelope={envelope}
@@ -783,11 +978,11 @@ export const ConsentBanner = ({
 					)}
 				</ConsentSurfaceFooter>
 			</ConsentSurface>
-			{session === null || envelope === null || owed || customizing ? null : (
+			{session === null || live === null || owed || customizing ? null : (
 				<ConsentPersistentLinks
 					copy={copy}
 					customize={customize}
-					envelope={envelope}
+					envelope={live}
 					layer={surface.bannerLayer}
 					parts={parts}
 					session={session}

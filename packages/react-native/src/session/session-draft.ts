@@ -1,16 +1,21 @@
 /**
  * Switches staged on a contract-2 settings screen until Save.
  *
- * The draft holds only what the person changed, each with the control as
- * the screen showed it when they changed it, and Save hands exactly that to
- * `session.save` with the envelope of the last change. The session keeps
- * none of it, so a failed save or a reset leaves nothing behind there.
- * Nothing is recorded before Save.
+ * The draft holds only what the person changed, each with the view the
+ * screen showed when they changed it (`session.capture()`), and Save hands
+ * exactly that to `session.save`: the session checks each switch turned on
+ * against its own view. The session keeps none of it, so a failed save or a
+ * reset leaves nothing behind there. Nothing is recorded before Save.
  */
 
 import type { PressResult } from '../protocol/commit';
 import type { Envelope, EnvelopeControl } from '../protocol/snapshot';
-import type { ConsentSession, PressOptions, SaveOptions } from './types';
+import type {
+	ConsentSession,
+	PressOptions,
+	SaveOptions,
+	SessionCapture,
+} from './types';
 
 /** The kinds a settings Save commits; every other control acts on press. */
 export const DRAFT_KINDS: ReadonlySet<EnvelopeControl['kind']> = new Set([
@@ -29,15 +34,21 @@ export interface SessionDraft {
 	readonly getValues: () => SessionDraftValues;
 	readonly subscribe: (listener: () => void) => () => void;
 	/**
-	 * Stage a switch as `view` showed it (default: the current envelope).
-	 * Controls a Save does not commit are ignored.
+	 * Stage a switch as `view` showed it (default: what the session shows
+	 * now). Controls a Save does not commit are ignored.
 	 */
-	readonly set: (control: string, value: boolean, view?: Envelope) => void;
+	readonly set: (
+		control: string,
+		value: boolean,
+		view?: SessionCapture
+	) => void;
 	/** Drop every staged value. */
 	readonly reset: () => void;
 	/**
 	 * Commit the staged values in one save. What it committed clears once
-	 * it is recorded; everything stays for a retry when it is not.
+	 * it is recorded, or once the session refused it as `stale-view` (its
+	 * restrictions were still queued; what it would have opened no longer
+	 * stands); anything else stays for a retry.
 	 */
 	readonly save: (options?: PressOptions) => Promise<PressResult>;
 }
@@ -87,15 +98,16 @@ export const createSessionDraft = function createSessionDraft(
 	session: ConsentSession
 ): SessionDraft {
 	let values: SessionDraftValues = new Map();
-	const seen = new Map<string, EnvelopeControl>();
-	let view: Envelope | null = null;
+	const seen = new Map<
+		string,
+		{ readonly control: EnvelopeControl; readonly view: SessionCapture }
+	>();
 	const listeners = new Set<() => void>();
 	let stop: (() => void) | null = null;
 	const publish = (next: SessionDraftValues): void => {
 		values = next;
 		if (values.size === 0) {
 			seen.clear();
-			view = null;
 			stop?.();
 			stop = null;
 		}
@@ -107,7 +119,9 @@ export const createSessionDraft = function createSessionDraft(
 		const current = session.envelope;
 		const stale = [...values.keys()].filter((id) => {
 			const was = seen.get(id);
-			return was !== undefined && overtaken(was, controlOf(current, id));
+			return (
+				was !== undefined && overtaken(was.control, controlOf(current, id))
+			);
 		});
 		if (stale.length === 0) {
 			return;
@@ -129,12 +143,16 @@ export const createSessionDraft = function createSessionDraft(
 		async save(options = {}) {
 			revalidate();
 			const submitted = new Map(values);
-			const saving: SaveOptions = { ...options, draft: submitted };
-			if (view !== null) {
-				saving.view = view;
+			const views = new Map<string, SessionCapture>();
+			for (const id of submitted.keys()) {
+				const was = seen.get(id);
+				if (was !== undefined) {
+					views.set(id, was.view);
+				}
 			}
+			const saving: SaveOptions = { ...options, draft: submitted, views };
 			const result = await session.save(saving);
-			if (result.ok) {
+			if (result.ok || result.reason === 'stale-view') {
 				const next = new Map(values);
 				for (const [id, value] of submitted) {
 					if (next.get(id) === value) {
@@ -147,8 +165,8 @@ export const createSessionDraft = function createSessionDraft(
 			return result;
 		},
 		session,
-		set(control, value, shown = session.envelope ?? undefined) {
-			const target = controlOf(shown ?? null, control);
+		set(control, value, shown = session.capture() ?? undefined) {
+			const target = controlOf(shown?.envelope ?? null, control);
 			if (
 				shown === undefined ||
 				target === undefined ||
@@ -169,9 +187,8 @@ export const createSessionDraft = function createSessionDraft(
 				seen.delete(control);
 			} else {
 				next.set(control, value);
-				seen.set(control, target);
+				seen.set(control, { control: target, view: shown });
 			}
-			view = shown;
 			stop ??= session.subscribe(revalidate);
 			publish(next);
 		},

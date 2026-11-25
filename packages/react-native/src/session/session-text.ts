@@ -98,6 +98,44 @@ export const controlLabel = function controlLabel(
 	return text?.control(control)?.text ?? fallback;
 };
 
+/**
+ * Whether a control is locked and the wording lacks its text. Such a control
+ * renders nothing a person could press: no package copy stands in for legal
+ * text.
+ *
+ * @param text - The session's text view.
+ * @param control - The control.
+ * @returns `true` when its locked text is missing.
+ */
+export const lockedTextMissing = (
+	text: SessionText | null,
+	control: EnvelopeControl
+): boolean => control.locked && text?.control(control) === undefined;
+
+/**
+ * The slots under a prefix (`settingsLink.` for the settings link's notice),
+ * in slot order, formatted as the session records them.
+ *
+ * @param session - The session.
+ * @param text - Its text view.
+ * @param prefix - The slot prefix.
+ * @returns Each slot's id and text.
+ */
+export const slotsUnder = function slotsUnder(
+	session: ConsentSession,
+	text: SessionText | null,
+	prefix: string
+): readonly (readonly [string, SessionSlotText])[] {
+	const ids = (session.view?.wording.slots ?? [])
+		.map(([id]) => id)
+		.filter((id) => id.startsWith(prefix))
+		.sort();
+	return ids.flatMap((id) => {
+		const slot = text?.slot(id);
+		return slot === undefined ? [] : [[id, slot] as const];
+	});
+};
+
 const reported = new WeakMap<ConsentSession, Set<string>>();
 
 /**

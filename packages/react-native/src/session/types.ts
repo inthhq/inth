@@ -43,10 +43,38 @@ export interface PressOptions {
 	/** The revision the view showed; a mismatch returns `stale-view`. */
 	viewRevision?: string;
 	/**
-	 * The envelope the person saw. An expanding press returns `stale-view`
-	 * when a control it expands was restricted since, by any surface.
+	 * What the person saw, from `session.capture()`. An expanding press
+	 * returns `stale-view` when a restriction covering what it expands was
+	 * recorded since, or the policy, wording or authority moved on.
 	 */
-	view?: Envelope;
+	view?: SessionCapture;
+}
+
+/**
+ * A view as the person saw it: its envelope, the revision an expansion from
+ * it expects, and the policy, wording and authority it was shown under.
+ */
+export interface SessionCapture {
+	readonly envelope: Envelope;
+	readonly expected: string;
+	readonly after: string | null;
+	readonly policy: string | undefined;
+	readonly templateSet: string | undefined;
+	readonly language: string | undefined;
+	readonly account: string | null;
+	readonly authority: string | null;
+	readonly subjectId: string;
+	readonly resets: number;
+}
+
+/** A two-step lift waiting for `confirm(requestId)` (impl/sdk.md §3.4 rule 4). */
+export interface PendingLiftRequest {
+	readonly requestId: string;
+	readonly control: string | null;
+	readonly right: string;
+	readonly scope: SessionScope;
+	/** When step 2 is no longer accepted: an instant on the session clock. */
+	readonly expiresAt: string;
 }
 
 /** What a save may carry beyond a press's options. */
@@ -56,6 +84,8 @@ export interface SaveOptions extends PressOptions {
 	 * and keeps nothing of them when the save fails.
 	 */
 	draft?: ReadonlyMap<string, boolean>;
+	/** The view each switch was set in, by control id; default `view`. */
+	views?: ReadonlyMap<string, SessionCapture>;
 }
 
 /**
@@ -147,6 +177,17 @@ export interface ConsentSession {
 		options?: PressOptions & { notice?: string }
 	) => Promise<PressResult>;
 	markDelivered: (target: string) => void;
+	/** What the person sees now, to pass with the choice they make in it. */
+	capture: () => SessionCapture | null;
+	/** Two-step lifts waiting for `confirm`, inside their window. */
+	readonly pendingLifts: readonly PendingLiftRequest[];
+	/** Step 2 of the lift `requestId` names; `step-expired` once it is no longer pending. */
+	confirm: (
+		requestId: string,
+		options?: Pick<PressOptions, 'source' | 'actionAt'>
+	) => Promise<PressResult>;
+	/** Drops the lift `requestId` names; the next lift starts at step 1. */
+	cancel: (requestId: string) => void;
 	/**
 	 * A wording slot formatted with the variables acts record; `null` when
 	 * the wording has no such slot or it does not format.

@@ -134,12 +134,13 @@ export type {
 } from './hooks';
 export {
 	useConsentSession,
+	useContinue,
 	useControl,
 	useEnvelope,
 	useHas,
 	useSessionText,
 } from './hooks';
-export type { ConsentControl } from './hooks';
+export type { ConsentControl, ContinueOptions } from './hooks';
 export type {
 	ConsentSession,
 	HasTarget,

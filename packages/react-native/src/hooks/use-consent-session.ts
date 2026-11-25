@@ -17,7 +17,7 @@ import {
 
 import { isCategoryAllowed } from '../lib/selectors';
 import type { ConsentSnapshot, Envelope, EnvelopeControl } from '../protocol';
-import type { PressResult } from '../protocol/commit';
+import type { PressResult, SessionCommandSource } from '../protocol/commit';
 import { CONSENT_CATEGORIES } from '../protocol/vocabulary';
 import type { AllConsentNames } from '../protocol/vocabulary';
 import { ConsentSessionContext } from '../provider/consent-session-context';
@@ -265,6 +265,11 @@ export const useControl = function useControl(
 	const text = useSessionText();
 	const draft = useSessionDraft(session);
 	const staged = useSessionDraftValues(draft);
+	// What the person sees now, carried by a press or a staged switch from it.
+	const view = useMemo(
+		() => (envelope === null ? undefined : (session?.capture() ?? undefined)),
+		[envelope, session]
+	);
 	return useMemo(() => {
 		if (session === null || envelope === null || control === null) {
 			return null;
@@ -281,13 +286,45 @@ export const useControl = function useControl(
 			press: (options) =>
 				session.press(control.id, {
 					source: 'custom-ui',
-					view: envelope,
+					view,
 					...options,
 				}),
 			set: (next) => {
-				draft?.set(control.id, next, envelope);
+				draft?.set(control.id, next, view);
 			},
 			value,
 		};
-	}, [control, draft, envelope, session, staged, text]);
+	}, [control, draft, envelope, session, staged, text, view]);
+};
+
+/** What a Continue may carry. */
+export interface ContinueOptions {
+	/** The surface the Continue came from; default `custom-ui`. */
+	readonly source?: SessionCommandSource;
+	/** An early tap keeps the original time (epoch milliseconds). */
+	readonly actionAt?: number;
+}
+
+/**
+ * Continue past the first layer, for an app's own Continue control: the
+ * stock surfaces offer none. It records one `prompt.dismissed` through
+ * `session.dismiss('continue')`, which refuses only the decisions still
+ * unanswered where the envelope's `onContinue` refuses, and leaves every
+ * saved decision as it is (impl/sdk.md §3.4). Back, Escape and a tap on a
+ * sheet's scrim are not a Continue and record nothing.
+ *
+ * @returns Continue, resolving with the session's result; `policy-pending`
+ *   under contract 1.
+ */
+export const useContinue = function useContinue(): (
+	options?: ContinueOptions
+) => Promise<PressResult> {
+	const session = useActiveConsentSession();
+	return useCallback(
+		(options: ContinueOptions = {}) =>
+			session === null
+				? Promise.resolve({ ok: false, reason: 'policy-pending' } as const)
+				: session.dismiss('continue', { source: 'custom-ui', ...options }),
+		[session]
+	);
 };

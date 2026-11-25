@@ -3,17 +3,15 @@
  * whether a signal holds the right, and the two-step lift waiting for its
  * confirmation.
  *
- * The confirmation outlives the sheet that asked for it, as step 1 does in
- * the session: reopening settings within the window shows it again, bound
- * to the same request, and it closes on its own after 15 minutes (§10.7).
+ * The session owns the pending lift: reopening settings within its window
+ * shows the confirmation again for the same request, Confirm takes step 2
+ * of exactly that request, Dismiss cancels it, and it closes when the
+ * session's 15-minute window does (§10.7).
  */
 
-import { useEffect, useReducer } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
-import type { ConsentSession } from '../../session/types';
-
-/** How long a lift's first step waits for its second (§3.4 rule 4). */
-export const LIFT_WINDOW_MS = 15 * 60 * 1000;
+import type { ConsentSession, PendingLiftRequest } from '../../session/types';
 
 interface SignalEntry {
 	readonly right?: string;
@@ -37,96 +35,39 @@ export const signalHolds = (session: ConsentSession, right: string): boolean =>
 			signal.scope === 'device'
 	);
 
-const started = new WeakMap<ConsentSession, Map<string, number>>();
-const listeners = new Set<() => void>();
-
-const notify = (): void => {
-	for (const listener of [...listeners]) {
-		listener();
-	}
-};
-
-/** The key of one right of one right-link control. */
-export const liftKey = (control: string, right: string): string =>
-	`${control}|${right}`;
-
 /**
- * When the lift of `key` took its first step, while the window is open.
+ * The session's two-step lifts waiting for their confirmation, kept current
+ * as they start, complete, are cancelled or run out of time.
  *
  * @param session - The session.
- * @param key - From {@link liftKey}.
- * @param now - The current time, epoch milliseconds.
- * @returns The step's time, or `null` without one in the window.
- */
-export const liftStartedAt = function liftStartedAt(
-	session: ConsentSession,
-	key: string,
-	now = Date.now()
-): number | null {
-	const at = started.get(session)?.get(key);
-	return at !== undefined && now - at < LIFT_WINDOW_MS ? at : null;
-};
-
-/**
- * Record that a lift took its first step, or forget it.
- *
- * @param session - The session.
- * @param key - From {@link liftKey}.
- * @param at - When, or `null` once confirmed, refused or replaced.
- */
-export const setLiftStarted = function setLiftStarted(
-	session: ConsentSession,
-	key: string,
-	at: number | null
-): void {
-	let map = started.get(session);
-	if (map === undefined) {
-		map = new Map();
-		started.set(session, map);
-	}
-	if (at === null) {
-		map.delete(key);
-	} else {
-		map.set(key, at);
-	}
-	notify();
-};
-
-/**
- * Rerender when a pending lift starts, ends or runs out of time.
- *
- * @param session - The session.
+ * @returns The pending lifts.
  */
 export const usePendingLifts = function usePendingLifts(
 	session: ConsentSession
-): void {
-	const [, rerender] = useReducer((count: number) => count + 1, 0);
-	useEffect(() => {
-		let timer: ReturnType<typeof setTimeout> | undefined;
-		const schedule = (): void => {
-			clearTimeout(timer);
-			const now = Date.now();
-			const next = Math.min(
-				...[...(started.get(session)?.values() ?? [])]
-					.map((at) => at + LIFT_WINDOW_MS - now)
-					.filter((wait) => wait > 0)
-			);
-			if (Number.isFinite(next)) {
-				timer = setTimeout(() => {
-					rerender();
-					schedule();
-				}, next);
-			}
-		};
-		const listener = (): void => {
-			rerender();
-			schedule();
-		};
-		listeners.add(listener);
-		schedule();
-		return () => {
-			listeners.delete(listener);
-			clearTimeout(timer);
-		};
-	}, [session]);
+): readonly PendingLiftRequest[] {
+	const subscribe = useCallback(
+		(listener: () => void) => session.subscribe(listener),
+		[session]
+	);
+	const read = useCallback(
+		() => JSON.stringify(session.pendingLifts),
+		[session]
+	);
+	const key = useSyncExternalStore(subscribe, read, read);
+	return useMemo(() => JSON.parse(key) as PendingLiftRequest[], [key]);
 };
+
+/**
+ * The lift of `right` from `control` waiting for its confirmation.
+ *
+ * @param pending - From {@link usePendingLifts}.
+ * @param control - The right-link control.
+ * @param right - The right.
+ * @returns The request, or `undefined` without one.
+ */
+export const pendingLiftOf = (
+	pending: readonly PendingLiftRequest[],
+	control: string,
+	right: string
+): PendingLiftRequest | undefined =>
+	pending.find((each) => each.control === control && each.right === right);

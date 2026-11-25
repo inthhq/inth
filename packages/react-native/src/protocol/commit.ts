@@ -408,10 +408,15 @@ export type PressResult =
 				readonly action: WireAction;
 				readonly effective: boolean | 'pending';
 			}[];
-			/** A two-step lift waits for the confirming second press. */
+			/**
+			 * A two-step lift waits for `confirm(requestId)` until `expiresAt`,
+			 * an instant on the session clock.
+			 */
 			readonly confirmationRequired?: {
 				readonly control: string;
 				readonly step: 2;
+				readonly requestId: string;
+				readonly expiresAt: string;
 			};
 	  }
 	| { readonly ok: false; readonly reason: PressFailureReason };
