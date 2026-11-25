@@ -28,6 +28,7 @@ export {
 	type SessionGateResult,
 	type SessionStatus,
 	type SessionView,
+	type WordingFormatter,
 	createConsentSession,
 } from './session';
 export {

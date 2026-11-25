@@ -337,6 +337,14 @@ export interface ConsentSession {
 	 * not format.
 	 */
 	slotText: (slot: string) => SessionSlotText | null;
+	/**
+	 * Formats wording slots with `format` from now on, on screen and in the
+	 * acts built after it; until called, plain `{name}` substitution. The
+	 * settings surfaces pass `formatMessage` from `@inth/policy-packs/wording`
+	 * when they first open, so the ICU formatter stays out of the session's
+	 * own bundle (impl/sdk.md §1.2, §2.5). Subscribers hear of it once.
+	 */
+	setWordingFormatter: (format: WordingFormatter) => void;
 	/** What the person sees now, to pass with the choice they make in it; `null` before a policy. */
 	capture: () => SessionCapture | null;
 	/** The mirror (server state plus unacknowledged acts). */
@@ -385,23 +393,26 @@ export interface CookieWriter {
 	remove?: (name: string) => void;
 }
 
+/**
+ * Formats one wording slot for display and for what acts record alike;
+ * throws when the template does not format.
+ */
+export type WordingFormatter = (
+	template: string,
+	variables: WordingVariables,
+	lang: string
+) => string;
+
 export interface ConsentSessionOptions {
 	/** Contract 2 is opt-in; contract 1 keeps today's runtime. */
 	contract: 2;
 	/** Hosted mode: the project URL. Without it (and without `transport`) the session runs offline. */
 	backendURL?: string;
 	/**
-	 * Formats a wording slot for `slotText`, on screen and in the evidence
-	 * alike; throws when the template does not format. Defaults to plain
-	 * `{name}` substitution. A caller that renders settings passes
-	 * `formatMessage` from `@inth/policy-packs/wording`, which stays out of
-	 * the session's own bundle (impl/sdk.md §1.2, §2.5).
+	 * The wording formatter to start with; `setWordingFormatter` replaces
+	 * it. Defaults to plain `{name}` substitution.
 	 */
-	formatWording?: (
-		template: string,
-		variables: WordingVariables,
-		lang: string
-	) => string;
+	formatWording?: WordingFormatter;
 	transport?: V2Transport;
 	fetch?: FetchLike;
 	/** Offline and testing modes: the policy to use (no backend, nothing sent). */
@@ -580,6 +591,8 @@ interface Core {
 	resulting: Map<string, string>;
 	/** The requestId of each acknowledged act by the eventId the server recorded it under. */
 	events: Map<string, string>;
+	/** Formats wording slots; `null` for plain `{name}` substitution. */
+	formatWording: WordingFormatter | null;
 	bodies: Map<string, Envelope>;
 	bodiesKey: string;
 	sentBodies: Set<string>;
@@ -1075,6 +1088,7 @@ export const createConsentSession = function createConsentSession(
 		epochPending: false,
 		events: new Map(),
 		flushing: null,
+		formatWording: options.formatWording ?? null,
 		gateInput: null,
 		gates: new Map(),
 		identityToken: null,
@@ -3434,7 +3448,7 @@ const wordingFor = function wordingFor(core: Core, control: string) {
 /**
  * The first layer's formatting (impl/sdk.md §2.5): each `{name}` becomes its
  * variable. Plural and select need the ICU formatter, which loads with the
- * dialog and is passed as `formatWording`.
+ * dialog and is set with `setWordingFormatter`.
  */
 const substituteWording = function substituteWording(
 	template: string,
@@ -3465,7 +3479,7 @@ const slotText = function slotText(
 	}
 	const [, template, locked, lang] = row;
 	try {
-		const format = core.options.formatWording ?? substituteWording;
+		const format = core.formatWording ?? substituteWording;
 		return { lang, locked, text: format(template, wordingVariables(), lang) };
 	} catch (error) {
 		diagnostic(core, 'wording-invalid', { error, slot });
@@ -6515,6 +6529,10 @@ const facade = function facade(
 			if (core.status !== 'pending') {
 				await refresh(core);
 			}
+		},
+		setWordingFormatter(format) {
+			core.formatWording = format;
+			notify(core);
 		},
 		slotText: (slot) => slotText(core, slot),
 		start: () => start(core),
