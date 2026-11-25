@@ -12,6 +12,7 @@ import { digest } from '@inth/policy-packs/digest';
 import {
 	envelope as buildEnvelope,
 	firstLayer as engineFirstLayer,
+	formatMessage,
 } from '@inth/policy-packs/envelope';
 import type {
 	Control,
@@ -45,6 +46,7 @@ import {
 	ENGINE_VERSION,
 	syntheticKey,
 } from '@inth/policy-packs/vocabulary';
+import type { WordingVariables } from '@inth/policy-packs/wording';
 import type {
 	V2CommandBatch,
 	V2CommandsResponse,
@@ -228,6 +230,14 @@ export interface PressOptions {
 	view?: Envelope;
 }
 
+/** One wording slot as shown: formatted, with whether the pack locked it. */
+export interface SessionSlotText {
+	readonly text: string;
+	readonly locked: boolean;
+	/** The language of the text; locked legal text may keep its own. */
+	readonly lang: string;
+}
+
 export interface SaveOptions extends PressOptions {
 	/**
 	 * The switches to save, by control id. When given, `save` commits these
@@ -261,6 +271,12 @@ export interface ConsentSession {
 	readonly gates: ReadonlyMap<OperationKey, SessionGateResult>;
 	/** The input `gates` were evaluated from, `null` before a policy. */
 	readonly gateInput: SessionGateInput | null;
+	/**
+	 * A wording slot formatted with the variables acts record as their
+	 * wording inputs; `null` when the wording has no such slot or it does
+	 * not format.
+	 */
+	slotText: (slot: string) => SessionSlotText | null;
 	/** The mirror (server state plus unacknowledged acts). */
 	readonly state: SessionState;
 	readonly subjectId: string;
@@ -3233,6 +3249,12 @@ const contextExpired = (core: Core): boolean =>
 	(core.context === null ||
 		core.clock.nowMs() >= Date.parse(core.context.expiresAt));
 
+/**
+ * The variables wording is formatted with, on screen and in an act's
+ * wording inputs alike (api.md §4.1), so what is shown is what is recorded.
+ */
+const wordingVariables = (): WordingVariables => ({});
+
 const wordingFor = function wordingFor(core: Core, control: string) {
 	const wording = core.view?.wording;
 	if (wording === undefined) {
@@ -3246,8 +3268,26 @@ const wordingFor = function wordingFor(core: Core, control: string) {
 			(slot) => slot.startsWith('firstLayer.') || slot === `control.${control}`
 		),
 		templateSet: wording.templateSet,
-		variables: {},
+		variables: wordingVariables(),
 	};
+};
+
+/** A slot's text formatted with {@link wordingVariables}; `null` without the slot or when it does not format. */
+const slotText = function slotText(
+	core: Core,
+	slot: string
+): SessionSlotText | null {
+	const row = core.view?.wording?.slots.find(([id]) => id === slot);
+	if (row === undefined) {
+		return null;
+	}
+	const [, template, locked, lang] = row;
+	try {
+		return { lang, locked, text: formatMessage(template, wordingVariables()) };
+	} catch (error) {
+		diagnostic(core, 'wording-invalid', { error, slot });
+		return null;
+	}
 };
 
 interface BuildContext {
@@ -6006,6 +6046,7 @@ const facade = function facade(
 				await refresh(core);
 			}
 		},
+		slotText: (slot) => slotText(core, slot),
 		start: () => start(core),
 		get state() {
 			return core.mirror;

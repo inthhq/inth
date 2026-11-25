@@ -22,6 +22,7 @@ export {
 	type SaveOptions,
 	type SessionGateInput,
 	type SessionGateReason,
+	type SessionSlotText,
 	type SessionGateResult,
 	type SessionStatus,
 	type SessionView,
