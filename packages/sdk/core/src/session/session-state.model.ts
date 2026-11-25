@@ -172,9 +172,14 @@ const order = function order(items: Seeded[]): Seeded[] {
 		place(item);
 		release();
 	}
-	// Whatever still waits goes last, in instant order: later never opens more.
-	for (const { item } of deferred) {
-		place(item);
+	// What still waits is a cycle of waits: its grants go before its refusals, so
+	// no grant opens past a refusal the server may have committed after it.
+	for (const kind of ['grant', 'refusal']) {
+		for (const { item } of deferred) {
+			if ((item.kind === 'grant') === (kind === 'grant')) {
+				place(item);
+			}
+		}
 	}
 	return out;
 };

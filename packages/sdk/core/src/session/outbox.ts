@@ -1315,8 +1315,9 @@ export const createOutbox = function createOutbox(
 				ledger.exceptions = [];
 			}
 		}
+		/** Acts some pending key in storage lists. */
+		const listed = new Set<string>();
 		if (layout === 'shared' && store !== null && !detached) {
-			const listed = new Set<string>();
 			for (const k of storeKeys(store)) {
 				const raw = k.startsWith(pendingPrefix) ? read(k) : null;
 				for (const act of raw === null ? [] : parsePending(raw).acts) {
@@ -1333,10 +1334,19 @@ export const createOutbox = function createOutbox(
 			}
 		}
 		if (doc.fromPending !== undefined) {
-			const kept = Object.entries(doc.fromPending)
-				.filter(([, at]) => now() - at <= EXPANDING_RETRY_WINDOW_MS)
-				.sort(([, x], [, y]) => y - x)
-				.slice(0, OUTBOX_MAX_ACTS);
+			// A marker whose act a pending key still lists stays past the window and the cap,
+			// or the next read would take that act back in; pending keys bound how many there are.
+			const entries = Object.entries(doc.fromPending);
+			const kept = [
+				...entries.filter(([k]) => listed.has(k)),
+				...entries
+					.filter(
+						([k, at]) =>
+							!listed.has(k) && now() - at <= EXPANDING_RETRY_WINDOW_MS
+					)
+					.sort(([, x], [, y]) => y - x)
+					.slice(0, OUTBOX_MAX_ACTS),
+			];
 			if (kept.length > 0) {
 				doc.fromPending = Object.fromEntries(kept);
 			} else {

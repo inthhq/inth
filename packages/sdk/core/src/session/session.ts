@@ -652,8 +652,8 @@ interface Core {
 	/** The subject id was minted by this tab (no site, v3 or stored id). */
 	minted: boolean;
 	importRestrictions: Act[];
-	/** This load found a clear whose cleanup never finished: what the site read before it predates that clear. */
-	clearUnfinished: boolean;
+	/** The v3 records the site supplied predate a clear (one whose cleanup never finished, or one made since): never imported. */
+	v3Void: boolean;
 	legacyDecisions: StoredStateV4['decisions'];
 	stateConfirmed: boolean;
 	awaiting: Set<Scope>;
@@ -1088,7 +1088,6 @@ export const createConsentSession = function createConsentSession(
 		clearHold: null,
 		clearRetry: null,
 		clearSeq: 0,
-		clearUnfinished: false,
 		clock,
 		context: null,
 		contract: 2,
@@ -1181,6 +1180,7 @@ export const createConsentSession = function createConsentSession(
 		unconfirmed: new Map(),
 		unrecorded: new Map(),
 		uuid,
+		v3Void: false,
 		view: null,
 		waiters: 0,
 		watching: false,
@@ -1192,7 +1192,7 @@ export const createConsentSession = function createConsentSession(
 		diagnostic(core, 'act-not-durable', act.command.idempotencyKey);
 	core.clearGen = core.outbox.clearGen();
 	if (restoreRecord(core)) {
-		core.clearUnfinished = true;
+		core.v3Void = true;
 		finishClear(core);
 	}
 	listenForOtherTabs(core, outboxKey);
@@ -1626,14 +1626,17 @@ const v3KeyOf = (core: Core): string | null =>
 		? (core.options.v3StorageKey ?? STORAGE_KEY_V2)
 		: null;
 
+/** Removes a key (and its cookie); false when storage refused the removal. */
 const removeKey = function removeKey(
 	core: Core,
 	key: string,
 	cookie: boolean
-): void {
+): boolean {
+	let removed = true;
 	try {
 		core.store?.removeItem(key);
 	} catch (error) {
+		removed = false;
 		diagnostic(core, 'storage-remove-failed', { error, key });
 	}
 	if (cookie) {
@@ -1643,6 +1646,7 @@ const removeKey = function removeKey(
 			diagnostic(core, 'cookie-remove-failed', { error, key });
 		}
 	}
+	return removed;
 };
 
 /**
@@ -1663,8 +1667,13 @@ const removeStale = function removeStale(
 		const unlisted = keysWith(core, prefix)
 			.map((k) => k.slice(prefix.length))
 			.filter((key) => !liveAct(core, key));
+		let removed = true;
 		for (const key of new Set([...(stale.receiptKeys ?? []), ...unlisted])) {
-			removeKey(core, `${prefix}${key}`, false);
+			removed = removeKey(core, `${prefix}${key}`, false) && removed;
+		}
+		if (!removed) {
+			// The stale record fences what is left until a later load removes it.
+			return;
 		}
 	}
 	removeKey(core, core.recordKey, true);
@@ -1681,6 +1690,7 @@ const removeStale = function removeStale(
  */
 const resetSession = function resetSession(core: Core, clearGen: number): void {
 	core.resets += 1;
+	core.v3Void = true;
 	core.clearGen = clearGen;
 	core.stateSeq += 1;
 	core.localGen += 1;
@@ -1853,8 +1863,25 @@ const persistBodies = function persistBodies(
 	}
 };
 
-/** Drops the bodies of these hashes once no open act, nor one whose append is still ahead, references them. */
+/**
+ * Drops the bodies of these hashes once no open act, nor one whose append is
+ * still ahead, references them. Inside a transaction it waits for the write:
+ * a settlement that is not stored leaves its acts open, bodies included.
+ */
 const releaseBodies = function releaseBodies(
+	core: Core,
+	hashes: Iterable<string | null>
+): void {
+	const { tx } = core;
+	if (tx !== null) {
+		const pending = [...hashes];
+		tx.afterCommit(() => releaseNow(core, pending));
+		return;
+	}
+	releaseNow(core, hashes);
+};
+
+const releaseNow = function releaseNow(
 	core: Core,
 	hashes: Iterable<string | null>
 ): void {
@@ -2995,12 +3022,13 @@ const scheduleDeadline = function scheduleDeadline(core: Core): void {
 		}
 	}
 	// A deadline already passed was recomputed when its timer fired; scheduling it again would spin.
+	// One at this instant still holds (a step 1 is listed through its last instant), so it stays.
 	const now = core.clock.nowMs();
 	let next: string | null = null;
 	for (const at of candidates) {
 		if (
 			at !== null &&
-			Date.parse(at) > now &&
+			Date.parse(at) >= now &&
 			(next === null || compareInstants(at, next) < 0)
 		) {
 			next = at;
@@ -3406,7 +3434,7 @@ const start = async function start(core: Core): Promise<void> {
 		return;
 	}
 	// The import runs once per subject: its restrictions persist with the record until the server answers them.
-	if (core.options.v3 && core.view && withoutMirror && !core.clearUnfinished) {
+	if (core.options.v3 && core.view && withoutMirror && !core.v3Void) {
 		const imported = importV3(core.options.v3, core.view.policy);
 		const known = new Set(core.importRestrictions.map((a) => a.requestId));
 		if (Object.keys(core.record.decisions).length === 0) {
@@ -3483,7 +3511,7 @@ const observeEpoch = async function observeEpoch(core: Core): Promise<void> {
 	try {
 		const gen = await core.epoch.read();
 		if (gen > core.outbox.clearGen()) {
-			core.clearUnfinished = true;
+			core.v3Void = true;
 			core.outbox.observeClear(gen);
 			// Stores the generation in this tab's document and finishes that clear's cleanup.
 			await finishClear(core);
@@ -4529,7 +4557,12 @@ const rememberStepOne = function rememberStepOne(
 	resultingRevision: string
 ): void {
 	const { command } = act;
-	if (command.action !== 'lift' || command.step !== 1) {
+	// A late answer never brings back a step 1 that was cancelled.
+	if (
+		command.action !== 'lift' ||
+		command.step !== 1 ||
+		core.cancelledLifts.has(command.requestId)
+	) {
 		return;
 	}
 	const key = liftKey(command.right ?? '', command.scope);
@@ -5754,6 +5787,7 @@ const stepOneOf = function stepOneOf(
 	const memory = core.lifts.get(key);
 	if (
 		memory !== undefined &&
+		!core.cancelledLifts.has(memory.requestId) &&
 		core.mirror.pendingLifts.some((p) => p.requestId === memory.requestId)
 	) {
 		return memory;
