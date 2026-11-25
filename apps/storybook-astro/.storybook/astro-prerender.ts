@@ -191,6 +191,7 @@ const buildVariantOptions = function buildVariantOptions(
 	const astroOptions: Record<string, unknown> = {
 		colorScheme: variant.options?.colorScheme ?? 'light',
 		consentCategories: variant.options?.consentCategories,
+		legalLinks: variant.options?.legalLinks,
 		mode: mode.manifest({
 			snapshot:
 				variant.options?.policy === 'opt-out'

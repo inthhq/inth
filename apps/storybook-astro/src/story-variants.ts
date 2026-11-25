@@ -68,6 +68,8 @@ export interface AstroStoryVariant {
 		policy?: 'default' | 'opt-out';
 		/** Prevent page reloads on opt-out revocation inside Storybook fixtures. */
 		reloadOnConsentRevoked?: boolean;
+		/** The host's legal link URLs; a contract-2 prompt labels them from the pack. */
+		legalLinks?: Record<string, { href: string }>;
 		/** Banner presentation, merged over the shared story presentation. */
 		presentation?: {
 			optOutLink?:
@@ -632,6 +634,13 @@ export const astroStoryVariants: readonly AstroStoryVariant[] = [
 	{
 		component: 'consent-banner',
 		id: 'consent-banner--session',
+		// The host's URLs; the pack labels them (`link.*`).
+		options: {
+			legalLinks: {
+				cookiePolicy: { href: '#cookies' },
+				privacyPolicy: { href: '#privacy' },
+			},
+		},
 		// Contract 2: the browser renders the banner from the story's session.
 		props: { envelope: null },
 		ui: 'react',
