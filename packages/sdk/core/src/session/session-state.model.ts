@@ -48,8 +48,15 @@ type Seeded = { at: Instant; commit?: number } & (
 const objectionKey = (target: string): string =>
 	target.startsWith('operation:') ? target.slice('operation:'.length) : target;
 
+type StateItem = V2State[
+	| 'grants'
+	| 'refusals'
+	| 'rights'
+	| 'objections'
+	| 'signals'][number];
+
 /** A `seq` on a `State` item: its commit order, which api.md §4.11 does not send yet. */
-const commitOf = (item: object): number | undefined => {
+const commitOf = (item: StateItem): number | undefined => {
 	const { seq } = item as { seq?: unknown };
 	return typeof seq === 'number' && Number.isFinite(seq) ? seq : undefined;
 };
@@ -128,8 +135,7 @@ const order = function order(items: Seeded[]): Seeded[] {
 		if (item.kind === 'refusal') {
 			const { value } = item;
 			const after = grants.filter(
-				(g) =>
-					g.kind === 'grant' && !placed.has(g) && unordered(value, g.value)
+				(g) => g.kind === 'grant' && !placed.has(g) && unordered(value, g.value)
 			);
 			if (after.length > 0) {
 				deferred.push({ after, item });
@@ -147,7 +153,7 @@ const order = function order(items: Seeded[]): Seeded[] {
 
 const collect = function collect(server: V2State): Seeded[] {
 	const items: Seeded[] = [];
-	const push = (source: object, item: Seeded) => {
+	const push = (source: StateItem, item: Seeded) => {
 		const commit = commitOf(source);
 		items.push(commit === undefined ? item : { ...item, commit });
 	};
