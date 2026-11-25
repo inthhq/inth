@@ -633,7 +633,6 @@ export {
 	promptFirstPaintSheets,
 	renderPromptHTML,
 	renderSessionPromptHTML,
-	sessionSwitchSheets,
 } from './prompt/render-prompt-html';
 // Contract 2: the same prompt, from a session's envelope.
 export {
@@ -643,8 +642,10 @@ export {
 export type {
 	PromptSession,
 	PromptSessionAction,
+	PromptSessionClose,
 	PromptSessionLink,
-	PromptSessionSwitch,
+	PromptSessionNoticeAction,
+	PromptSessionText,
 	SessionPromptModel,
 	SessionPromptModelInput,
 } from './prompt/session-prompt.model';

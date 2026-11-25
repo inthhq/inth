@@ -17,7 +17,6 @@ import drawerStyles from '@inth/sdk/ui/styles/components/consent-drawer';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
-import switchStyles from '@inth/sdk/ui/styles/components/switch';
 
 import type { ClassNameMap } from '../banner/banner-class-names.model';
 
@@ -35,8 +34,6 @@ export interface PromptClassNames {
 	dialog: ClassNameMap;
 	button: ClassNameMap;
 	legalLinks: ClassNameMap;
-	/** Contract 2 only: a first-layer objection switch (`switch`). */
-	switch?: ClassNameMap;
 }
 
 const pick = function pick(
@@ -130,11 +127,14 @@ export const promptClassNames: PromptClassNames = {
 };
 
 /**
- * A contract-2 prompt's: the prompt's, and the first-layer objection
- * switch's. Only a session's spot carries them, so a contract-1 spot
- * stays as it was.
+ * A contract-2 prompt's: the prompt's, and its Close (`consent-surface`'s
+ * `close`), which only a session's envelope offers. Only a session's spot
+ * carries it, so a contract-1 spot stays as it was.
  */
 export const sessionPromptClassNames: PromptClassNames = {
 	...promptClassNames,
-	switch: pick(switchStyles, ['root', 'thumb', 'track']),
+	surface: {
+		...promptClassNames.surface,
+		...pick(surfaceStyles, ['close']),
+	},
 };

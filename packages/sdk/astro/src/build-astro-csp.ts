@@ -12,9 +12,7 @@
  * - the colour-scheme script, the banner reveal scripts, the early-tap
  *   script a banner whose engine loads after the page runs, the first-paint
  *   stylesheets (the prompt's sheets for each container, `first-paint`
- *   for a page that cannot know its container yet, the switch rules a
- *   contract-2 first layer with objection switches adds, and the IAB
- *   banner's),
+ *   for a page that cannot know its container yet, and the IAB banner's),
  *   the theme stylesheet (one per experiment arm) and the
  *   inline `scripts` entries
  *   the loader injects depend only on the integration options, so their
@@ -40,10 +38,7 @@ import {
 import type { BrowserCsp, InthResolvedOptions } from './inth-options.model';
 import { hashSource } from './libs/csp-hash.model';
 import type { CspHashAlgorithm, CspHashSource } from './libs/csp-hash.model';
-import {
-	promptFirstPaintSheets,
-	SESSION_SWITCH_SHEETS,
-} from './prompt/render-prompt-html';
+import { promptFirstPaintSheets } from './prompt/render-prompt-html';
 import {
 	buildBannerRevealScript,
 	buildColorSchemeScript,
@@ -97,8 +92,7 @@ export const buildInlineCodeHashes = async function buildInlineCodeHashes(
 	const iab = options.inlineStyles && isIABConfigured(options.iab);
 	// The first-paint rules the components inline, unless the page links
 	// Inth's stylesheet instead: the prompt's sheets for whichever
-	// container the policy resolves, or `first-paint` before it does, and
-	// the switch rules a contract-2 first layer may add.
+	// container the policy resolves, or `first-paint` before it does.
 	const firstPaint =
 		options.inlineStyles === false
 			? []
@@ -107,7 +101,6 @@ export const buildInlineCodeHashes = async function buildInlineCodeHashes(
 					...(['card', 'banner', 'drawer'] as const).flatMap((container) =>
 						promptFirstPaintSheets(container).map((sheet) => sheet.css)
 					),
-					...SESSION_SWITCH_SHEETS.map((sheet) => sheet.css),
 				];
 	const styles = [
 		...new Set([

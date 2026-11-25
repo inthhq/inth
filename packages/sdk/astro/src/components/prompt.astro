@@ -61,7 +61,6 @@ import {
 	SESSION_CSS_ATTRIBUTE,
 	SESSION_PROMPT_SLOT_ATTRIBUTE,
 	sessionPresentation,
-	sessionSwitchSheets,
 } from '@inth/astro/server';
 import type { AstroFirstPaint, PromptProps } from '@inth/astro/server';
 import ComponentStyles from './component-styles.astro';
@@ -137,7 +136,7 @@ const sessionModel = envelope
 			hostname: Astro.url.hostname,
 			options: promptOptions,
 			props,
-			rights: snapshot.policyRule?.rights,
+			sessionLegalLinks: envelope.view?.legalLinks,
 			state: projectFirstPaint({
 				...envelope,
 				presentation: sessionPresentation(inth.options.presentation),
@@ -182,14 +181,6 @@ const model = !session && inth.hasPolicy
 // after the page script ran, so it gets none, as does a prompt the page
 // ships hidden to every visitor. Under a session the page's session
 // replays the tap, on the envelope it was made on (`data-prompt`).
-// The open first layer's objection switches paint with their rules: the
-// sheet the browser would otherwise add once its chunk lands, after the
-// container's sheets as the browser places it. Only then; see
-// `sessionSwitchSheets`.
-const switchSheets =
-	inlineStyles && inth.options.inlineStyles && sessionModel
-		? sessionSwitchSheets(sessionModel)
-		: [];
 const earlyTaps =
 	inlineStyles &&
 	shouldRender &&
@@ -217,17 +208,6 @@ const earlyTaps =
 			session={session}
 		/>
 	)
-}
-
-{
-	switchSheets.map((sheet) => (
-		<style
-			is:inline
-			data-inth-styles={sheet.id}
-			nonce={nonce}
-			set:html={sheet.css}
-		/>
-	))
 }
 
 {

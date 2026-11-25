@@ -13,7 +13,6 @@ import * as drawerSheet from '@inth/sdk/ui/styles/sheets/drawer';
 import * as surfaceSheet from '@inth/sdk/ui/styles/sheets/surface';
 import * as tokensSheet from '@inth/sdk/ui/styles/sheets/tokens';
 import * as triggerSheet from '@inth/sdk/ui/styles/sheets/trigger';
-import * as widgetSheet from '@inth/sdk/ui/styles/sheets/widget';
 
 import type { StyleSheet } from '../parts/insert-sheets';
 import { toHTML } from '../parts/vnode.model';
@@ -25,7 +24,6 @@ import {
 	renderPageStatus,
 	renderPrompt,
 	renderRequiredLinks,
-	renderSessionRows,
 } from './render-prompt';
 import type { SessionPromptModel } from './session-prompt.model';
 
@@ -66,30 +64,6 @@ export const promptFirstPaintSheets = function promptFirstPaintSheets(
 	];
 };
 
-/** The sheets {@link sessionSwitchSheets} adds, for the CSP's hashes. */
-export const SESSION_SWITCH_SHEETS: readonly StyleSheet[] = [widgetSheet];
-
-/**
- * The sheets a contract-2 first paint adds for the open first layer's
- * objection switches, after {@link promptFirstPaintSheets}: `widget`,
- * which holds the switch rules. The browser loads the same sheet for
- * them (`../browser/session-surfaces.ts`) and skips it once the page
- * holds it, so the switches paint styled instead of flashing bare until
- * the chunk lands. None without a switch, without a banner or under
- * `noStyle`, so no other page carries the rules.
- *
- * @param model - From `resolveSessionPromptModel`.
- */
-export const sessionSwitchSheets = function sessionSwitchSheets(
-	model: SessionPromptModel
-): readonly StyleSheet[] {
-	return model.session.banner &&
-		model.session.switches.length > 0 &&
-		!model.noStyle
-		? SESSION_SWITCH_SHEETS
-		: [];
-};
-
 /**
  * The page status region and the collapsed prompt on its desktop layout,
  * as HTML.
@@ -128,17 +102,14 @@ export const renderPromptHTML = function renderPromptHTML(
 export const renderSessionPromptHTML = function renderSessionPromptHTML(
 	model: SessionPromptModel
 ): string {
-	const layout = model.container.desktop;
-	// All-in-one shows the session's settings from the start.
+	// The options render in the browser, with their sheets, as contract
+	// 1's do: all-in-one shows them once they load.
 	const banner = model.session.banner
 		? renderPrompt(model, {
 				expanded: false,
 				ids: promptIds(PROMPT_ID_PREFIX),
-				layout,
-				panel:
-					layout.flow === 'all-in-one'
-						? renderSessionRows(model, PROMPT_ID_PREFIX)
-						: null,
+				layout: model.container.desktop,
+				panel: null,
 				phase: 'shown',
 				status: '',
 			})

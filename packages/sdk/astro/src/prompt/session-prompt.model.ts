@@ -28,10 +28,11 @@ import {
 	resolveBrandingTag,
 	resolveLegalLinkEntries,
 } from '@inth/sdk/ui/utils';
-import type {
-	SurfaceRowView,
-	SurfaceState,
-} from '@inth/sdk/ui/utils/envelope-controller';
+import type { SurfaceState } from '@inth/sdk/ui/utils/envelope-controller';
+import {
+	panelClose,
+	panelNoticeAction,
+} from '@inth/sdk/ui/utils/envelope-primitives';
 import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
 import type {
 	CarrierId,
@@ -56,10 +57,9 @@ import type {
 import { PART_SLOTS } from './prompt.model';
 
 /**
- * An envelope link: in the banner's links box a first-layer right link
- * (with its status once exercised); in the required links the
- * settings link, persistent right links, the notice at collection and the
- * signal status line (impl/sdk.md §4.2).
+ * An envelope link in the required links: the settings link, persistent
+ * right links, the notice at collection and the signal status line
+ * (impl/sdk.md §4.2).
  */
 export interface PromptSessionLink {
 	control: string;
@@ -77,14 +77,29 @@ export interface PromptSessionLink {
 	carrier?: CarrierId;
 }
 
-/** A first-layer objection switch. */
-export interface PromptSessionSwitch {
-	control: string;
-	label: string;
+/** Text with the language attributes it needs when it is not in the banner's language (§5.4). */
+export interface PromptSessionText {
+	text: string;
 	lang?: string;
-	checked: boolean;
-	disabled: boolean;
-	carrier: CarrierId;
+	dir?: 'ltr' | 'rtl';
+}
+
+/**
+ * A notice's own action (contract 1's "Do not sell or share" link, labelled
+ * from the pack): it opens the rights in place.
+ */
+export interface PromptSessionNoticeAction {
+	control: string;
+	label: PromptSessionText;
+	/** `right`: a right link; `settings`: the settings link (Customize). */
+	kind: 'right' | 'settings';
+}
+
+/** The banner's Close, when the site's presentation offers one: an icon-only ×. */
+export interface PromptSessionClose {
+	control: string;
+	/** Its accessible name, the pack's `control.close`. */
+	label: PromptSessionText;
 }
 
 /** One footer button, pressing an envelope control. */
@@ -125,19 +140,10 @@ export interface PromptSession {
 	 * settings' once Customize opened them in place.
 	 */
 	footers: { first: PromptSessionGroup[]; settings: PromptSessionGroup[] };
-	/** The settings rows the choices show in place. */
-	rows: readonly SurfaceRowView[];
-	/** Shown above the rows after core refused a stale view. */
-	staleNote: string | undefined;
-	/** The policy's rights, on each right link as `data-inth-rights`. */
-	rights: string;
-	/**
-	 * The banner's own right links and switches, in its links box. The stock
-	 * first layer never shows Close: it ends with its decision or
-	 * acknowledgement.
-	 */
-	links: PromptSessionLink[];
-	switches: PromptSessionSwitch[];
+	/** A notice's action, which opens the rights in place; `null` for a choice. */
+	noticeAction: PromptSessionNoticeAction | null;
+	/** The × in the banner's corner, only when the site's presentation asks for it. */
+	close: PromptSessionClose | null;
 	/** The links the envelope requires on every page, whatever chrome shows. */
 	required: PromptSessionLink[];
 	/** The required links' accessible name, distinct from the settings link's. */
@@ -155,8 +161,6 @@ export interface PromptSession {
 		equal: string;
 		optOutIcon: string;
 		required: string;
-		/** A first-layer objection switch: root, track, thumb. */
-		objection: { root: string; track: string; thumb: string };
 	};
 }
 
@@ -174,8 +178,11 @@ export interface SessionPromptModelInput {
 	branding?: ConsentSnapshot['branding'];
 	/** The page's host name, for the tag's `?ref=`. */
 	hostname?: string;
-	/** The policy's rights, which right links carry as `data-inth-rights`. */
-	rights?: readonly string[];
+	/**
+	 * The session's legal link URLs (`/init`'s `legalLinks`), which win
+	 * over the host's.
+	 */
+	sessionLegalLinks?: Readonly<Record<string, string>>;
 }
 
 type TranslationBundle = Partial<Translations>;
@@ -264,31 +271,6 @@ const rightLink = (state: SurfaceState, right: SurfaceControl) =>
 		status:
 			(right.exercised?.length ?? 0) > 0 ? state.exercisedText : undefined,
 	});
-
-/** The open banner's first-layer right links and objection switches (§4.2). */
-const bannerParts = function bannerParts(
-	state: SurfaceState
-): Pick<PromptSession, 'links' | 'switches'> {
-	const shown = state.banner;
-	if (!shown) {
-		return { links: [], switches: [] };
-	}
-	return {
-		links: shown.rights.map((right) => rightLink(state, right)),
-		// The objections' values are the current envelope's.
-		switches: shown.objections.map((c) => {
-			const label = state.text.labelOf(c);
-			return {
-				carrier: `objection:${c.id}`,
-				checked: c.value === true,
-				control: c.id,
-				disabled: c.disabled === true,
-				label: label?.text ?? '',
-				lang: langOf(label, state.text.language),
-			};
-		}),
-	};
-};
 
 /**
  * The links required on every page (§4.2): the settings link, rights
@@ -510,7 +492,8 @@ const footerGroups = function footerGroups(
 const legalLinksOf = function legalLinksOf(
 	state: SurfaceState,
 	props: PromptProps,
-	options: PromptOptions
+	options: PromptOptions,
+	sessionLinks: Readonly<Record<string, string>>
 ) {
 	const keys =
 		props.legalLinks === undefined
@@ -521,10 +504,12 @@ const legalLinksOf = function legalLinksOf(
 	const configured: LegalLinks = {};
 	for (const key of shown) {
 		const link = options.legalLinks?.[key];
-		if (link) {
+		// The session's URL (`/init`), else the host's.
+		const href = sessionLinks[key] ?? link?.href;
+		if (href) {
 			labels[key] = state.text.ui(LEGAL_LINK_SLOTS[key] as SurfaceSlot);
 			// The host's `label` is SDK-side text; the pack's wins (§4.2).
-			configured[key] = { ...link, label: labels[key] };
+			configured[key] = { ...link, href, label: labels[key] };
 		}
 	}
 	return resolveLegalLinkEntries(configured, shown, labels);
@@ -587,7 +572,11 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 
 	const title = shown?.title ?? null;
 	const description = shown?.body ?? null;
-	const links = shown ? legalLinksOf(state, props, options) : [];
+	const links = shown
+		? legalLinksOf(state, props, options, input.sessionLegalLinks ?? {})
+		: [];
+	const notice = panelNoticeAction(state);
+	const close = panelClose(state);
 
 	return {
 		barLinks: links.filter((link) => link.key === 'privacyPolicy'),
@@ -628,29 +617,30 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 				saved: text.ui('announce.saved'),
 			},
 			banner: shown !== null,
-			...bannerParts(state),
 			classes: {
 				equal: noStyle ? '' : SESSION_CLASSES.equalWeight,
-				objection: {
-					root: noStyle ? '' : join(classNames.switch?.root),
-					thumb: noStyle ? '' : join(classNames.switch?.thumb),
-					track: noStyle ? '' : join(classNames.switch?.track),
-				},
 				optOutIcon: SESSION_CLASSES.optOutIcon,
 				required: noStyle ? '' : SESSION_CLASSES.persistentLinks,
 			},
+			close: close
+				? { control: close.control.id, label: { ...close.label } }
+				: null,
 			container: layout.desktop.placement,
 			descriptionCarrier: description ? 'firstLayer' : undefined,
 			descriptionLang: langOf(description, text.language),
 			dir: text.dir,
 			footers,
 			language: text.language,
+			noticeAction: notice
+				? {
+						control: notice.control.id,
+						kind: notice.kind,
+						label: { ...notice.label },
+					}
+				: null,
 			prompt: shown?.view.envelope.hash,
 			required,
 			requiredLabel: state.persistent.label,
-			rights: (input.rights ?? []).join(' '),
-			rows: state.rowViews,
-			staleNote: state.staleNote,
 			titleLang: langOf(title, text.language),
 		},
 		summaryGroups: [],

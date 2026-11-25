@@ -11,7 +11,6 @@ import type { ResolvedConsentLayout } from '@inth/sdk/engine';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
 import { BRAND_MARKS, getTextDirection } from '@inth/sdk/ui/utils';
 import type { LegalLinkEntry } from '@inth/sdk/ui/utils';
-import type { SurfaceRowView } from '@inth/sdk/ui/utils/envelope-controller';
 import { BANNER_OPEN_ATTRIBUTE } from '@inth/sdk/ui/utils/envelope-styles';
 import { OPT_OUT_ICON } from '@inth/sdk/ui/utils/opt-out-icon';
 
@@ -31,6 +30,8 @@ export interface PromptViewState {
 	layout: ResolvedConsentLayout;
 	/** `'leaving'` plays the exit and takes no input (PERM-05). */
 	phase: 'shown' | 'leaving';
+	/** A choice is in flight: the prompt takes no input until core answers. */
+	frozen?: boolean;
 	/** The session's expanded flag, ignored all-in-one. */
 	expanded: boolean;
 	/** The card's status text. */
@@ -202,6 +203,9 @@ const consentButton = function consentButton(
 const langAttributes = (lang: string | undefined): VAttributes =>
 	lang ? { dir: getTextDirection(lang), lang } : {};
 
+/** The dialog's ×, which the banner's Close shows (§11). */
+const CLOSE_ICON = '<path d="M18 6 6 18M6 6l12 12"></path>';
+
 /** The CPPA opt-out icon in its official colours, on a right link that asks for it (§4.6). */
 const optOutIcon = function optOutIcon(session: PromptSession): VElement {
 	return h(
@@ -276,211 +280,6 @@ const sessionLink = function sessionLink(
 	);
 };
 
-/** A control's label: its text, in a `span` with `lang` and `dir` when kept in another language (§5.4). */
-const controlLabel = (link: { label: string; lang?: string }): VChild =>
-	link.lang ? h('span', langAttributes(link.lang), link.label) : link.label;
-
-/** A first-layer right link or Close, as React's `SessionRightLink` renders it. */
-const bannerLink = function bannerLink(
-	model: PromptView,
-	session: PromptSession,
-	link: PromptSessionLink
-): VElement {
-	return h(
-		'button',
-		bound(model.parts.rightLink, {
-			// The early-tap script holds a tap on it as Customize.
-			'data-action': 'right',
-			'data-inth-control': link.control,
-			'data-inth-rights': session.rights,
-			'data-testid': `consent-banner-right-link-${link.control}`,
-			type: 'button',
-		}),
-		controlLabel(link),
-		link.optOutIcon ? optOutIcon(session) : null
-	);
-};
-
-/**
- * The open banner's first-layer right links (with their status once
- * exercised) and objection switches, in its links box
- * (`consent-banner-links`), or nothing.
- */
-const sessionLinksBox = function sessionLinksBox(
-	model: PromptView,
-	session: PromptSession
-): VElement | null {
-	if (session.links.length + session.switches.length === 0) {
-		return null;
-	}
-	const { objection } = session.classes;
-	return h(
-		'div',
-		{ 'data-testid': 'consent-banner-links' },
-		session.links.map((link) =>
-			h(
-				'span',
-				{},
-				bannerLink(model, session, link),
-				link.status
-					? h(
-							'output',
-							{ 'data-testid': `consent-control-status-${link.control}` },
-							' ',
-							link.status
-						)
-					: null
-			)
-		),
-		session.switches.map((control) =>
-			h(
-				'button',
-				{
-					'aria-checked': bool(control.checked),
-					'aria-label': control.label,
-					class: objection.root || undefined,
-					'data-disabled': control.disabled ? '' : undefined,
-					'data-inth-carrier': control.carrier,
-					'data-inth-control': control.control,
-					'data-size': model.noStyle ? undefined : 'small',
-					'data-slot': 'switch',
-					'data-state': control.checked ? 'checked' : 'unchecked',
-					'data-testid': `consent-banner-objection-${control.control}`,
-					disabled: flag(control.disabled),
-					role: 'switch',
-					type: 'button',
-				},
-				h(
-					'span',
-					{ class: objection.track || undefined, 'data-slot': 'switch-track' },
-					h('span', {
-						class: objection.thumb || undefined,
-						'data-slot': 'switch-thumb',
-					})
-				)
-			)
-		)
-	);
-};
-
-/**
- * The settings rows a contract-2 session shows in place, as React's
- * `SessionCategoryRows` renders them: each purpose with its nested
- * operation, separate and step rows, then objection switches.
- *
- * @param model - From `resolveSessionPromptModel`.
- * @param idPrefix - The prompt's id prefix.
- */
-export const renderSessionRows = function renderSessionRows(
-	model: SessionPromptModel,
-	idPrefix: string
-): VChild {
-	const { session, classNames } = model;
-	const choices = classNames.dialog;
-	const group = cx(model, classNames.expand.group);
-	const note = session.staleNote
-		? h(
-				'output',
-				{
-					class: cx(model, choices.note),
-					'data-testid': 'consent-banner-stale',
-				},
-				session.staleNote
-			)
-		: null;
-	if (session.rows.length === 0) {
-		return note;
-	}
-	const langOf = (lang: string | undefined) =>
-		lang === undefined || lang === session.language ? undefined : lang;
-	const row = (view: SurfaceRowView): VElement => {
-		const nameId = `${idPrefix}-row-${view.id.replace(/[^\w-]/gu, '-')}`;
-		const descriptionId = `${nameId}-description`;
-		const noteId = `${nameId}-note`;
-		const describedBy =
-			[view.description ? descriptionId : '', view.note ? noteId : '']
-				.filter(Boolean)
-				.join(' ') || undefined;
-		return h(
-			'div',
-			{
-				class: cx(model, choices.category),
-				'data-category': view.id,
-				'data-testid': `consent-widget-accordion-item-${view.id}`,
-			},
-			h(
-				'div',
-				{ class: cx(model, choices.categoryRow) },
-				h(
-					'div',
-					{ class: cx(model, choices.categoryText) },
-					h(
-						'span',
-						{
-							class: cx(model, choices.categoryName),
-							id: nameId,
-							lang: langOf(view.lang),
-						},
-						view.title
-					),
-					view.description
-						? h(
-								'span',
-								{
-									class: cx(model, choices.categoryDescription),
-									'data-testid': `consent-widget-description-${view.id}`,
-									id: descriptionId,
-									lang: langOf(view.descriptionLang),
-								},
-								view.description
-							)
-						: null,
-					view.note
-						? h(
-								'span',
-								{
-									class: cx(model, choices.categoryDescription),
-									'data-testid': `consent-widget-note-${view.id}`,
-									id: noteId,
-									lang: langOf(view.noteLang),
-								},
-								view.note
-							)
-						: null
-				),
-				h('button', {
-					'aria-checked': bool(view.checked),
-					'aria-describedby': describedBy,
-					'aria-label': view.title,
-					class: cx(model, choices.switch),
-					'data-inth-control': view.id,
-					'data-state': view.checked ? 'checked' : 'unchecked',
-					'data-testid': `consent-widget-switch-${view.id}`,
-					disabled: flag(view.disabled),
-					role: 'switch',
-					type: 'button',
-				})
-			),
-			view.children.length > 0
-				? h(
-						'div',
-						{
-							class: group,
-							'data-testid': `consent-widget-nested-${view.id}`,
-						},
-						view.children.map(row)
-					)
-				: null
-		);
-	};
-	return h(
-		'div',
-		{ class: group, 'data-testid': 'consent-banner-category-group' },
-		note,
-		session.rows.map(row)
-	);
-};
-
 /**
  * The links a contract-2 envelope requires on every page (§4.2), fixed to
  * the page whatever else is open, or nothing when it requires none.
@@ -536,7 +335,11 @@ export const renderPrompt = function renderPrompt(
 	// Contract 2: the envelope's footer, links box and markers.
 	const { session } = model;
 
-	const expandButton = (label: string, inBar: boolean): VElement => {
+	const expandButton = (
+		label: VChild,
+		inBar: boolean,
+		control?: string
+	): VElement => {
 		const aria = {
 			'aria-controls': inBar ? undefined : ids.panel,
 			'aria-expanded': bool(expanded),
@@ -550,13 +353,15 @@ export const renderPrompt = function renderPrompt(
 					// Held and replayed like Customize: it opens the rights in
 					// place.
 					'data-action': 'customize',
+					// Contract 2: the control it stands for, for the render check.
+					'data-inth-control': control,
 					'data-testid': 'consent-banner-right-link-opt-out',
 					type: 'button',
 				}),
 				label
 			);
 		}
-		return consentButton(model, 'customize', label, aria);
+		return consentButton(model, 'customize', label as string, aria);
 	};
 	const okButton = consentButton(model, 'dismiss', labels.ok);
 	const saveButton = consentButton(model, 'save', labels.save);
@@ -599,7 +404,10 @@ export const renderPrompt = function renderPrompt(
 	): VChild[] =>
 		current.footers[layer].map((group) => {
 			const buttons = group.actions
-				.filter((entry) => !(entry.action === 'customize' && allInOne))
+				// A notice's Customize is its own action (the notice action).
+				.filter(
+					(entry) => !(entry.action === 'customize' && (allInOne || notice))
+				)
 				.map((entry) => {
 					const customize = entry.action === 'customize';
 					return consentButton(
@@ -633,9 +441,31 @@ export const renderPrompt = function renderPrompt(
 			);
 		});
 
+	// Contract 2: the notice's action, labelled from the pack. It opens the
+	// rights in place, and leaves once they show.
+	const noticeAction = (inBar: boolean): VChild => {
+		const action = session?.noticeAction;
+		if (!action || optionsOpen) {
+			return null;
+		}
+		const label = action.label.lang
+			? h(
+					'span',
+					{ dir: action.label.dir, lang: action.label.lang },
+					action.label.text
+				)
+			: action.label.text;
+		return expandButton(label, inBar, action.control);
+	};
+
 	let footer: VChild;
 	if (session) {
-		footer = sessionRow(session, optionsOpen ? 'settings' : 'first', false);
+		// A notice keeps its first layer's footer (OK) with its options open,
+		// as contract 1 does; a choice takes the settings footer.
+		footer =
+			optionsOpen && !notice
+				? sessionRow(session, 'settings', false)
+				: [noticeAction(false), sessionRow(session, 'first', false)];
 	} else if (optionsOpen) {
 		footer = notice
 			? okButton
@@ -675,15 +505,45 @@ export const renderPrompt = function renderPrompt(
 	// The collapsed Banner's buttons.
 	let barActions: VChild;
 	if (session) {
-		barActions = sessionRow(session, 'first', true);
+		barActions = [noticeAction(true), sessionRow(session, 'first', true)];
 	} else if (notice) {
 		barActions = [expandButton(labels.expandBar, true), okButton];
 	} else {
 		barActions = summaryRow(true);
 	}
 
-	// Contract 2: the first layer's rights, objection switches and Close.
-	const sessionLinks = session ? sessionLinksBox(model, session) : null;
+	// Contract 2: Close, only when the site's presentation asks for it: the
+	// dialog's × with the pack's name, in the container's top corner (§11).
+	const close = session?.close;
+	const closeButton = close
+		? h(
+				'button',
+				{
+					'aria-label': close.label.text,
+					class: cx(model, surface.close),
+					'data-inth-control': close.control,
+					'data-testid': 'consent-banner-close',
+					dir: close.label.dir,
+					lang: close.label.lang,
+					type: 'button',
+				},
+				raw(
+					'svg',
+					{
+						'aria-hidden': 'true',
+						fill: 'none',
+						height: '16',
+						stroke: 'currentColor',
+						'stroke-linecap': 'round',
+						'stroke-linejoin': 'round',
+						'stroke-width': '2',
+						viewBox: '0 0 24 24',
+						width: '16',
+					},
+					CLOSE_ICON
+				)
+			)
+		: null;
 
 	// Under the head: the side Drawer's body or the in-place panel.
 	let optionsArea: VChild;
@@ -734,14 +594,15 @@ export const renderPrompt = function renderPrompt(
 					labels.barDescription,
 					legalLinks(model, model.barLinks)
 				),
-				sessionLinks,
 				h(
 					'div',
 					bound(parts.barActions, {
 						'data-testid': 'consent-banner-footer',
 					}),
 					barActions
-				)
+				),
+				// The × ends the row, after the actions, with no wrapper.
+				closeButton
 			),
 			status,
 		];
@@ -769,7 +630,8 @@ export const renderPrompt = function renderPrompt(
 					labels.description,
 					legalLinks(model, model.links)
 				),
-				sessionLinks
+				// The × is the header's last child, in its top corner.
+				closeButton
 			),
 			optionsArea,
 			status,
@@ -789,6 +651,8 @@ export const renderPrompt = function renderPrompt(
 			[SURFACE_ROOT_ATTRIBUTE]: 'banner',
 			'data-animation': model.disableAnimation ? 'off' : undefined,
 			'data-blocking': layout.blocking ? 'true' : undefined,
+			// The envelope offers Close: the text leaves room for its ×.
+			'data-close': close ? 'true' : undefined,
 			// Contract 2: the envelope's container as placed on desktop
 			// (`card-start`, `drawer-end`…), for CSS and tests.
 			'data-container': session?.container,
@@ -804,8 +668,11 @@ export const renderPrompt = function renderPrompt(
 			'data-testid': 'consent-banner-root',
 			'data-variant': model.variant,
 			dir: model.textDirection,
-			// A prompt on its way out takes no input (PERM-05).
-			inert: flag(state.phase === 'leaving'),
+			// A prompt on its way out, or whose choice is in flight, takes no
+			// input (PERM-05).
+			inert: flag(state.phase === 'leaving' || state.frozen === true),
+			// Contract 2: the surface is in the session's language (§5.4).
+			lang: session?.language,
 		}),
 		layout.blocking
 			? h(
