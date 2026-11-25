@@ -74,7 +74,7 @@ export const UnitedKingdom: Story = {
  * the settings link. Its project config names a Card, end.
  */
 export const UnitedKingdomObjection: Story = {
-	name: 'United Kingdom objection · settings link only (Card end)',
+	name: 'United Kingdom objection · settings link only',
 	render: () =>
 		renderAstroStory('consent-banner--session', {
 			session: sessionFor('GB-objection'),

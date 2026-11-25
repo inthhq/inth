@@ -106,10 +106,10 @@ export const UnitedKingdom: Story = {
 	name: 'United Kingdom · Drawer end',
 };
 
-/** GB with an objection on the first layer. Card, end. */
+/** GB with an objection and no first layer: only the settings link shows. */
 export const UnitedKingdomObjection: Story = {
 	args: { place: 'GB-objection' },
-	name: 'United Kingdom objection · Card end',
+	name: 'United Kingdom objection · settings link only',
 };
 
 /** GB with every choice on the first layer. Banner, top. */

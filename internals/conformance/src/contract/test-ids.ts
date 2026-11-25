@@ -231,6 +231,11 @@ export const TEST_ID_PATTERNS = [
 	/^consent-widget-accordion-content-[a-z][a-z0-9-]*$/u,
 	/^consent-widget-switch-[a-z][a-z0-9-]*$/u,
 	/^consent-widget-restriction-[a-z][a-z0-9-]*$/u,
+	// Contract 2: a row's pack description and note, keyed by row id.
+	/^consent-widget-description-[a-z][a-z0-9:./-]*$/u,
+	/^consent-widget-note-[a-z][a-z0-9:./-]*$/u,
+	// Contract 2: the dialog's section headings (`rights`, `choices`).
+	/^consent-dialog-heading-[a-z][a-z0-9-]*$/u,
 	// Vendor rows nested under a category, rendered by React, Vue and
 	// Svelte. Vendor ids are lowercase slugs that may contain dots.
 	/^consent-widget-vendor-list-[a-z][a-z0-9-]*$/u,
