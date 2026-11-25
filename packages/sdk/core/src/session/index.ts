@@ -98,10 +98,10 @@ export {
 export {
 	type ManifestTransportOptions,
 	type ManifestView,
-	type OfflineManifestInput,
+	type OfflineManifestOptions,
 	createManifestTransport,
 	initFromManifest,
 	lookupManifest,
 	manifestAgeCell,
-	offlineInitFromManifest,
+	offlinePolicyFromManifest,
 } from './manifest';
