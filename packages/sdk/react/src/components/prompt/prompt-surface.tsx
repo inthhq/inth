@@ -137,8 +137,9 @@ const EXIT_MS = 160;
 const OPEN_WAIT_MS = 200;
 
 /**
- * How long a choice made on the prompt keeps it as it stood when it was
- * pressed. A recorded choice ends the banner well inside this.
+ * How long a contract-1 choice keeps the prompt as it stood when it was
+ * pressed, if the banner is still there. It records as it is pressed, so
+ * its banner leaves well inside this.
  */
 const CHOICE_HOLD_MS = 1000;
 
@@ -450,21 +451,37 @@ const SurfaceContent = ({
 	if (wantsShow && heldExpanded !== liveExpanded) {
 		setHeldExpanded(liveExpanded);
 	}
-	// Core refused the choice (the view changed under it): the banner
-	// stays, and shows what it has now.
-	if (choice !== null && wantsShow && liveEnvelope?.staleNote) {
-		setChoice(null);
-	}
-	// So does one that failed without a word: a choice that has not ended
-	// the banner after a moment gives it back to the live state.
+	// Held from the press until the exit ends. A contract-2 choice core
+	// refuses lets go at once (`sessionAct`); contract 1 records its choice
+	// as it is pressed, so one that has not ended the banner after a moment
+	// lets go too.
 	const frozen = choice !== null && wantsShow;
+	const unanswered = frozen && choice.envelope === null;
 	useEffect(() => {
-		if (!frozen) {
+		if (!unanswered) {
 			return;
 		}
 		const timer = setTimeout(() => setChoice(null), CHOICE_HOLD_MS);
 		return () => clearTimeout(timer);
-	}, [frozen]);
+	}, [unanswered]);
+	// The prompt takes no input while its choice is in flight (PERM-05).
+	// One that core refused gives focus back to the button that made it.
+	const pressedWith = useRef<HTMLElement | null>(null);
+	useEffect(() => {
+		const pressed = pressedWith.current;
+		if (frozen || !pressed) {
+			return;
+		}
+		pressedWith.current = null;
+		if (
+			wantsShow &&
+			pressed.isConnected &&
+			(document.activeElement === null ||
+				document.activeElement === document.body)
+		) {
+			pressed.focus({ preventScroll: true });
+		}
+	}, [frozen, wantsShow]);
 	const expanded =
 		!allInOne &&
 		(choice?.expanded ?? (wantsShow ? liveExpanded : heldExpanded));
@@ -629,9 +646,6 @@ const SurfaceContent = ({
 				event.preventDefault();
 				return;
 			}
-			// A choice that did not end the banner no longer holds it as it
-			// stood: Escape folds the options as usual.
-			setChoice(null);
 			const outcome = session.escape({
 				blocking: layout.blocking,
 				focusInside,
@@ -713,8 +727,16 @@ const SurfaceContent = ({
 	});
 	const saveSource = toSaveUISource(uiSource ?? 'banner');
 
+	/** A choice was pressed: hold the prompt as it stands, and open nothing after it. */
+	const hold = () => {
+		pendingOpen.current = false;
+		clearTimeout(openDeadline.current);
+		const made = { envelope, expanded };
+		setChoice(made);
+		return made;
+	};
 	const commit = (action: BannerCommitAction, actionAt?: number) => {
-		setChoice({ envelope, expanded });
+		hold();
 		const { plan } = commitBannerChoice(kernel, action, {
 			actionAt,
 			draft: action === 'save' ? draft : undefined,
@@ -733,7 +755,7 @@ const SurfaceContent = ({
 	};
 	const acknowledge = (actionAt?: number) => {
 		committed.current = '';
-		setChoice({ envelope, expanded });
+		hold();
 		session.commit();
 		void dismissNotice(actionAt === undefined ? undefined : { actionAt });
 	};
@@ -742,7 +764,6 @@ const SurfaceContent = ({
 		: copy.expanded;
 	/** Opens the options and says so. */
 	const open = () => {
-		setChoice(null);
 		session.expand();
 		session.announce(expandedText);
 	};
@@ -772,7 +793,7 @@ const SurfaceContent = ({
 	};
 	// A pending open ends with the prompt: one that left, gave way to the
 	// dialog or now shows its options from the start opens nothing later.
-	const mayOpen = wantsShow && !allInOne;
+	const mayOpen = wantsShow && !allInOne && choice === null;
 	useEffect(() => {
 		if (!mayOpen) {
 			pendingOpen.current = false;
@@ -852,14 +873,27 @@ const SurfaceContent = ({
 		} else if (action !== 'customize') {
 			committed.current = envelope.slots['announce.saved'];
 		}
-		if (action !== 'customize') {
-			setChoice({ envelope, expanded });
-		}
 		const actions =
 			layer === 'first'
 				? (shownBanner?.actions ?? envelope.actions)
 				: envelope.actions.as('banner');
-		actions.act(action, inPlaceHost);
+		if (action === 'customize') {
+			actions.act(action, inPlaceHost);
+			return;
+		}
+		const made = hold();
+		const { activeElement } = document;
+		pressedWith.current =
+			activeElement instanceof HTMLElement ? activeElement : null;
+		const settle = async () => {
+			// Recorded, it ends the banner, which leaves as it is held. Refused
+			// (the view changed under it) or failed, the banner stays and
+			// shows what it has now.
+			if (!(await actions.acted(action, inPlaceHost))) {
+				setChoice((current) => (current === made ? null : current));
+			}
+		};
+		void settle();
 	};
 
 	// The page's status region outlives the prompt, so the outcome of a
@@ -1448,7 +1482,7 @@ const SurfaceContent = ({
 					dir={envelope ? envelope.text.dir : textDirection}
 					lang={envelope?.text.language}
 					// A prompt on its way out takes no input (PERM-05).
-					{...inertProps(phase === 'leaving')}
+					{...inertProps(phase === 'leaving' || frozen)}
 				>
 					{layout.blocking ? (
 						<div

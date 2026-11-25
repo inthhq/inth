@@ -244,6 +244,14 @@ export interface SurfaceBoundActions {
 	readonly source: SurfaceSource;
 	/** A footer action: the banner's on `banner.actions`, settings' on `actions`. */
 	act: (action: SurfaceAction, host: SurfaceHost) => void;
+	/**
+	 * {@link SurfaceBoundActions.act}, resolving once core has answered:
+	 * `true` when the action was recorded (a choice or an acknowledgement
+	 * then ends the banner), `false` when core refused it or it failed. A
+	 * surface that holds what it shows while a choice is in flight lets go
+	 * on `false`.
+	 */
+	acted: (action: SurfaceAction, host: SurfaceHost) => Promise<boolean>;
 	press: (
 		control: string,
 		options?: { value?: boolean; right?: string }
@@ -1107,12 +1115,14 @@ export const createSurfaceController = function createSurfaceController(
 	const settle = async function settle(
 		result: Promise<SurfacePressResult>,
 		host: SurfaceHost
-	): Promise<void> {
-		if ((await result).ok && !disposed) {
+	): Promise<boolean> {
+		const { ok } = await result;
+		if (ok && !disposed) {
 			discardDraft();
 			host.closeSettings();
 			answered();
 		}
+		return ok;
 	};
 
 	const save = function save(
@@ -1134,11 +1144,14 @@ export const createSurfaceController = function createSurfaceController(
 	// answered the first layer they have nothing to record, and still close it.
 	const after = async function after(
 		result: Promise<SurfacePressResult>
-	): Promise<void> {
+	): Promise<boolean> {
 		const out = await settled(result);
-		if (!disposed && (out.ok || session.envelope?.firstLayer === 'none')) {
+		const ended =
+			!disposed && (out.ok || session.envelope?.firstLayer === 'none');
+		if (ended) {
 			answered();
 		}
+		return ended;
 	};
 
 	const bannerView = (view: SurfaceView | null | undefined) =>
@@ -1147,14 +1160,18 @@ export const createSurfaceController = function createSurfaceController(
 	const sourceOf = (layer: 'first' | 'settings'): SurfaceSource =>
 		layer === 'first' ? 'banner' : 'dialog';
 
-	const act = function act(
+	/**
+	 * A footer action. Everything up to core's answer runs at once, as the
+	 * press it is; the promise resolves whether the action was recorded.
+	 */
+	const act = async function act(
 		action: SurfaceAction,
 		layer: 'first' | 'settings',
 		host: SurfaceHost,
 		view: SurfaceView | null | undefined,
 		source: SurfaceSource,
 		actionAt?: number
-	): void {
+	): Promise<boolean> {
 		const state = getState();
 		const actions = layer === 'first' ? state.first : state.settings;
 		const id = actions?.controls[action];
@@ -1164,9 +1181,12 @@ export const createSurfaceController = function createSurfaceController(
 			if (id !== undefined) {
 				void press(id, { source, ...at }, view);
 			}
-		} else if (action === 'save') {
-			void settle(save(source, view), host);
-		} else if (action === 'dismiss') {
+			return true;
+		}
+		if (action === 'save') {
+			return settle(save(source, view), host);
+		}
+		if (action === 'dismiss') {
 			const shownIn = bannerView(view);
 			const shown = shownIn?.envelope.controls.find(
 				(c) => c.kind === 'acknowledge'
@@ -1179,12 +1199,16 @@ export const createSurfaceController = function createSurfaceController(
 			if (shown?.notice) {
 				acknowledged.notice = shown.notice.id;
 			}
-			void after(session.acknowledge(acknowledged));
-		} else if (id !== undefined && layer === 'settings') {
-			void settle(press(id, { source, ...at }, view), host);
-		} else if (id !== undefined) {
-			void press(id, { source, ...at }, view);
+			return after(session.acknowledge(acknowledged));
 		}
+		if (id === undefined) {
+			return false;
+		}
+		if (layer === 'settings') {
+			return settle(press(id, { source, ...at }, view), host);
+		}
+		const result = await press(id, { source, ...at }, view);
+		return result.ok;
 	};
 
 	const pressRight = function pressRight(
@@ -1276,9 +1300,13 @@ export const createSurfaceController = function createSurfaceController(
 				: shownView();
 		};
 		const actions: SurfaceBoundActions = {
-			act: live((action, host) =>
-				act(action, layer, host, shownView(), source)
-			),
+			act: live((action, host) => {
+				void act(action, layer, host, shownView(), source);
+			}),
+			acted: (action, host) =>
+				disposed
+					? Promise.resolve(false)
+					: act(action, layer, host, shownView(), source),
 			as: (next) => makeActions(layer, shownView, next),
 			close: live(() => end('close', shownView(), source)),
 			continue: live(() => end('continue', shownView(), source)),
@@ -1313,9 +1341,9 @@ export const createSurfaceController = function createSurfaceController(
 	};
 
 	return {
-		act: live((action, layer, host, view, source) =>
-			act(action, layer, host, view, source ?? sourceOf(layer))
-		),
+		act: live((action, layer, host, view, source) => {
+			void act(action, layer, host, view, source ?? sourceOf(layer));
+		}),
 		bind: (control, element) => bindControl(session, control, element),
 		cancelLift: live(() => {
 			if (confirm) {
@@ -1414,7 +1442,7 @@ export const createSurfaceController = function createSurfaceController(
 				(action === 'accept' || action === 'reject') &&
 				state.first?.controls[action] === undefined &&
 				state.settings?.controls[action] !== undefined;
-			act(
+			void act(
 				action,
 				onSettings ? 'settings' : 'first',
 				host,

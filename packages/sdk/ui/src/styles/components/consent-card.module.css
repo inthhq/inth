@@ -62,7 +62,7 @@
 	   the card would shrink for a frame before it grows. */
 	.root .head {
 		transition: padding-bottom var(--inth-duration-slow)
-			var(--inth-easing-out-strong);
+			var(--inth-easing-out-strong, cubic-bezier(0.23, 1, 0.32, 1));
 	}
 
 	.root[data-expanded='true'] .head {

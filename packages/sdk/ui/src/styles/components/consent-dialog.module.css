@@ -544,13 +544,6 @@
 		padding: var(--inth-space-xs) calc(var(--inth-space-xs) * 2.5);
 	}
 
-	/* The confirmation folds with the in-place panel's classes, whose
-	   divider belongs to the prompt's header: none above the confirmation,
-	   in the dialog either. Outweighs that rule whichever sheet loads last. */
-	.right .bleed > * {
-		border-top: 0;
-	}
-
 	/* Opting back in: the choice, then this confirmation (LAW-02). It opens
 	   on Cancel (RIGHT-06). */
 	.confirm {
