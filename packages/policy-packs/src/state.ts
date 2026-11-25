@@ -711,6 +711,17 @@ const objectionKeys = function objectionKeys(
 	return [];
 };
 
+/** The scope an opt-out or limit of a right is recorded in (§10.7, §10.12). */
+const rightAppliedScope = function rightAppliedScope(
+	act: Act,
+	policy: ResolvedPolicy
+): Scope {
+	const scope = effectiveScope(act);
+	return scope === 'known-person' && lacksSignedPermission(act, policy)
+		? 'device'
+		: scope;
+};
+
 /** An opt-out or limit of a right (§3 state, §10.7). */
 const restrictRight = function restrictRight(
 	state: SessionState,
@@ -720,8 +731,7 @@ const restrictRight = function restrictRight(
 	pendingLifts: readonly PendingLift[]
 ): Transition {
 	const scope = effectiveScope(act);
-	const deviceOnly =
-		scope === 'known-person' && lacksSignedPermission(act, policy);
+	const deviceOnly = rightAppliedScope(act, policy) !== scope;
 	const applied: Scope = deviceOnly ? 'device' : scope;
 	const kind = act.action === 'limit' ? 'limit' : 'opt-out';
 	const transition = commit(
@@ -769,15 +779,21 @@ const applyRestrictive = function applyRestrictive(
 	const seq = state.seq + 1;
 	const base = { at: act.occurredAt, requestId: act.requestId, scope, seq };
 	const { target } = act;
-	// A restrictive act on a right between two lift steps cancels step 1 (§10.7).
+	// A restrictive act on a right between two lift steps cancels step 1 in
+	// each scope it covers: a device restriction does not restrict the
+	// account, an account restriction restricts its devices (§10.7, api.md §4.5).
 	const restricted = new Set<Id>();
+	let restrictedScope: Scope = 'device';
 	if (target.kind === 'right') {
 		restricted.add(target.right);
+		restrictedScope = rightAppliedScope(act, policy);
 	} else if (target.kind === 'signal') {
 		target.bindings.forEach((b) => restricted.add(b.right));
 	}
 	const pendingLifts = state.pendingLifts.filter(
-		(p) => !restricted.has(p.right)
+		(p) =>
+			!restricted.has(p.right) ||
+			(p.scope === 'known-person' && restrictedScope === 'device')
 	);
 	if (act.action === 'opt-out' || act.action === 'limit') {
 		return target.kind === 'right'
@@ -998,7 +1014,9 @@ const liftRight = function liftRight(
 		);
 	};
 	if (definition?.twoStepLift !== true) {
-		return apply(state);
+		// A step 2 is bound to its step 1; if the right no longer takes a
+		// two-step lift, it must not clear the restriction as a one-step lift.
+		return act.step === 2 ? reject(state, act, 'step-mismatch') : apply(state);
 	}
 	if (act.step !== 2) {
 		const pending: PendingLift = {
