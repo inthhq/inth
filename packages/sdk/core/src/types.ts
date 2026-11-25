@@ -673,6 +673,12 @@ export interface KernelJourney {
  * fields leave the current snapshot value alone.
  */
 export interface InitResponse {
+	/**
+	 * `1` only on a contract-1 body that `/init?sem=2.0` returned. A
+	 * contract-2 kernel hands over to the contract-1 kernel for no other
+	 * answer: a v1 prefetch says nothing about the contract.
+	 */
+	contract?: 1;
 	/** Geographic context the transport resolved (e.g. from IP lookup). */
 	resolvedOverrides?: KernelOverrides;
 	/** Detected privacy signals, for example from the `Sec-GPC` header. */

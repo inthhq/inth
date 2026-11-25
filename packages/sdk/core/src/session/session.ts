@@ -389,6 +389,8 @@ export interface ConsentSession {
 	/** Drops queued acts and local records in every tab (§3.7 rule 7); resolves once stored. */
 	clear: () => Promise<void>;
 	subscribe: (listener: (view: SessionView) => void) => () => void;
+	/** Stops listening to other tabs, running timers and publishing views. */
+	dispose: () => void;
 	as: (actor: GuardianActor) => ConsentSession;
 	readonly outbox: Outbox;
 	readonly record: StoredStateV4;
@@ -689,12 +691,22 @@ interface Core {
 	timer: unknown;
 	/** A look at open acts another tab may have left is scheduled. */
 	watching: boolean;
+	/** After `dispose()`: no timer runs and nothing is published. */
+	disposed: boolean;
+	/** Stops listening to other tabs. */
+	unlisten: (() => void) | null;
 }
+
+type StorageEventListener = (event: { key: string | null }) => void;
 
 export interface StorageEventTarget {
 	addEventListener: (
 		type: 'storage' | 'pagehide',
-		listener: (event: { key: string | null }) => void
+		listener: StorageEventListener
+	) => void;
+	removeEventListener?: (
+		type: 'storage' | 'pagehide',
+		listener: StorageEventListener
 	) => void;
 }
 /** This session's stream: its subject on its property (§3.7 rule 2). */
@@ -1098,6 +1110,7 @@ export const createConsentSession = function createConsentSession(
 		deadline: null,
 		deliveredNotices: {},
 		deviceState: null,
+		disposed: false,
 		draft: new Map(),
 		envelopes: new Map(),
 		epoch,
@@ -1181,6 +1194,7 @@ export const createConsentSession = function createConsentSession(
 		transport,
 		tx: null,
 		unconfirmed: new Map(),
+		unlisten: null,
 		unrecorded: new Map(),
 		uuid,
 		v3Void: false,
@@ -1751,7 +1765,7 @@ const listenForOtherTabs = function listenForOtherTabs(
 	) {
 		return;
 	}
-	target.addEventListener('storage', (event) => {
+	const onStorage: StorageEventListener = (event) => {
 		if (
 			event.key === outboxKey ||
 			event.key?.startsWith(`${outboxKey}:`) === true ||
@@ -1762,9 +1776,15 @@ const listenForOtherTabs = function listenForOtherTabs(
 			core.outbox.reload();
 			recompute(core, { persist: false });
 		}
-	});
+	};
 	// Without Web Locks each tab's own outbox document is its own to remove (§3.7 rule 6).
-	target.addEventListener('pagehide', () => core.outbox.retire());
+	const onPageHide = () => core.outbox.retire();
+	target.addEventListener('storage', onStorage);
+	target.addEventListener('pagehide', onPageHide);
+	core.unlisten = () => {
+		target.removeEventListener?.('storage', onStorage);
+		target.removeEventListener?.('pagehide', onPageHide);
+	};
 };
 
 /**
@@ -3291,10 +3311,23 @@ const fetchState = async function fetchState(
 };
 
 /** The timer the session uses; `null` when timers are off. */
-const timerOf = (core: Core) =>
-	core.options.setTimer === undefined
-		? globalThis.setTimeout
-		: core.options.setTimer;
+const timerOf = function timerOf(
+	core: Core
+): ((run: () => void, ms: number) => unknown) | null {
+	const setTimer =
+		core.options.setTimer === undefined
+			? globalThis.setTimeout
+			: core.options.setTimer;
+	if (setTimer === null) {
+		return null;
+	}
+	return (run, ms) =>
+		setTimer(() => {
+			if (!core.disposed) {
+				run();
+			}
+		}, ms);
+};
 
 const wait = (core: Core, ms: number): Promise<void> =>
 	new Promise((resolve) => {
@@ -6658,6 +6691,12 @@ const facade = function facade(
 				source: options.source ?? 'custom-ui',
 				surface: options.source === 'dialog' ? 'settings' : 'first',
 			});
+		},
+		dispose() {
+			core.disposed = true;
+			core.unlisten?.();
+			core.unlisten = null;
+			core.listeners.clear();
 		},
 		get envelope() {
 			// None for another age's view (§3.3); restrictive presses still build from it.

@@ -91,6 +91,13 @@ const sortedCategories = (
 
 type CarriedCall = (kernel: InternalKernel) => void;
 
+interface ForwardedListener {
+	readonly type: KernelEvent['type'];
+	readonly listener: Listener<KernelEvent>;
+	/** Removes it from the contract-1 kernel, once there is one. */
+	off: (() => void) | null;
+}
+
 /**
  * Create a contract-2 kernel. Pure: no I/O until `commands.init()`.
  */
@@ -106,7 +113,7 @@ export const createSessionKernel = function createSessionKernel(
 	const dispatcher = createDispatcher();
 	const listeners = createListenerSet<ConsentSnapshot>();
 	const eventBus = createEventBus(dispatcher);
-	const forwarded = new Set<[KernelEvent['type'], Listener<KernelEvent>]>();
+	const forwarded = new Set<ForwardedListener>();
 	const codeServices = config.session.codeServices ?? null;
 	/** Calls made before the contract is known, replayed in order on the contract-1 kernel. */
 	const carried: CarriedCall[] = [];
@@ -240,8 +247,10 @@ export const createSessionKernel = function createSessionKernel(
 		delegate = kernel;
 		unsubscribeSession?.();
 		unsubscribeSession = null;
-		for (const [type, listener] of forwarded) {
-			kernel.events.on(type, listener);
+		// A contract-1 answer adopted while the session's `/init` was in flight.
+		session?.dispose();
+		for (const entry of forwarded) {
+			entry.off = kernel.events.on(entry.type, entry.listener);
 		}
 		kernel.subscribe((next) => {
 			dispatcher.deliver(listeners, next);
@@ -293,9 +302,15 @@ export const createSessionKernel = function createSessionKernel(
 		const current = ensureSession();
 		starting ??= current.start();
 		await starting;
+		if (handingOver) {
+			return handingOver;
+		}
 		if (current.contract === 1) {
 			handingOver ??= handOver({ body: current.contractOneAnswer });
 			return handingOver;
+		}
+		if (contractTwo()) {
+			carried.length = 0;
 		}
 		now = Date.now();
 		commit();
@@ -325,8 +340,8 @@ export const createSessionKernel = function createSessionKernel(
 				delegate.adoptInit(response, afterStart);
 				return;
 			}
-			// A contract-1 answer from elsewhere (a server prefetch): hand over with it.
-			if (!contractTwo()) {
+			// Only the answer to `sem=2.0` decides the contract; a plain v1 prefetch does not.
+			if (response.contract === 1 && !contractTwo()) {
 				handingOver ??= handOver({ response });
 			}
 		},
@@ -394,6 +409,7 @@ export const createSessionKernel = function createSessionKernel(
 			disposed = true;
 			unsubscribeSession?.();
 			unsubscribeSession = null;
+			session?.dispose();
 			delegate?.dispose();
 		},
 		events: {
@@ -401,17 +417,17 @@ export const createSessionKernel = function createSessionKernel(
 				(delegate?.events ?? eventBus).emit(event);
 			},
 			on(type, listener) {
-				const entry: [KernelEvent['type'], Listener<KernelEvent>] = [
+				const entry: ForwardedListener = {
+					listener: listener as Listener<KernelEvent>,
+					off: delegate?.events.on(type, listener) ?? null,
 					type,
-					listener as Listener<KernelEvent>,
-				];
+				};
 				forwarded.add(entry);
 				const off = eventBus.on(type, listener);
-				const offDelegate = delegate?.events.on(type, listener);
 				return () => {
 					forwarded.delete(entry);
 					off();
-					offDelegate?.();
+					entry.off?.();
 				};
 			},
 		},
@@ -441,6 +457,10 @@ export const createSessionKernel = function createSessionKernel(
 				return;
 			}
 			carry((kernel) => kernel.markLive(at));
+			// The runtime marks a kernel live in place of `init()` when a server
+			// prefetch answered it. That is a contract-1 answer, not the one
+			// `sem=2.0` gets: ask `/init`.
+			void init();
 		},
 		markProvisionalSubject(id) {
 			if (delegate) {
