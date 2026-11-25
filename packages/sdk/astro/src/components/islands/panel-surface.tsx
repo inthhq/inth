@@ -17,11 +17,14 @@
  */
 
 import { ConsentDialog, ConsentDraftProvider, InthProvider } from '@inth/react';
+import { ConsentSessionProvider } from '@inth/react/headless';
+import type { ReactConsentSession } from '@inth/react/headless';
 import type { LegalLinks } from '@inth/sdk/engine';
 import type { ConsentRuntime } from '@inth/sdk/runtime';
 import { useEffect, useState } from 'react';
 import type { ComponentType } from 'react';
 
+import type { ConsentDialogContext } from '../../ui/adapter';
 import type { DialogPresentationOptions } from '../../ui/provider-props';
 import type { IABDialogSurfaceProps } from './iab-dialog-surface';
 
@@ -87,6 +90,8 @@ export interface ConsentDialogSurfaceProps {
 	tab?: 'purposes' | 'vendors';
 	/** Which legal links the preferences dialog shows. */
 	legalLinks?: (keyof LegalLinks)[] | null;
+	/** Contract 2: the page's session and the controller its banner renders from. */
+	session?: ConsentDialogContext['session'];
 }
 
 const ConsentDialogSurface = ({
@@ -95,19 +100,33 @@ const ConsentDialogSurface = ({
 	kind = 'preferences',
 	tab,
 	legalLinks,
-}: ConsentDialogSurfaceProps) => (
-	<InthProvider
-		runtime={runtime}
-		options={options}
-	>
-		{kind === 'iab' ? (
-			<IABDialogSurface tab={tab} />
-		) : (
-			<ConsentDraftProvider>
+	session,
+}: ConsentDialogSurfaceProps) => {
+	let surface = (
+		<ConsentDraftProvider>
+			<ConsentDialog legalLinks={legalLinks} />
+		</ConsentDraftProvider>
+	);
+	if (kind === 'iab') {
+		surface = <IABDialogSurface tab={tab} />;
+	} else if (session) {
+		surface = (
+			<ConsentSessionProvider
+				controller={session.controller}
+				session={session.session as ReactConsentSession}
+			>
 				<ConsentDialog legalLinks={legalLinks} />
-			</ConsentDraftProvider>
-		)}
-	</InthProvider>
-);
+			</ConsentSessionProvider>
+		);
+	}
+	return (
+		<InthProvider
+			runtime={runtime}
+			options={options}
+		>
+			{surface}
+		</InthProvider>
+	);
+};
 
 export default ConsentDialogSurface;

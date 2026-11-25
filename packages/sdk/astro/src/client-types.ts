@@ -13,7 +13,7 @@ import type {
 } from '@inth/sdk/engine';
 import type { ConsentRuntime } from '@inth/sdk/runtime';
 
-import type { InthResolvedOptions } from './types';
+import type { AstroConsentSession, InthResolvedOptions } from './types';
 import type { ConsentDialogKind } from './ui/adapter';
 
 /** Actions the banner can trigger. */
@@ -49,6 +49,12 @@ export interface AstroConsentClient {
 	readonly runtime: ConsentRuntime | undefined;
 	readonly options: InthResolvedOptions;
 	/**
+	 * Contract 2: the page's consent session, the one `clientEntrypoint`
+	 * passed as `session`, or `null` on contract 1. Read its envelope, text
+	 * and gates, and press its controls, for a headless UI (impl/sdk.md §4.4).
+	 */
+	readonly session: AstroConsentSession | null;
+	/**
 	 * Resolves once the consent engine has loaded and `runtime` is set.
 	 * Reading it does not load the engine.
 	 */
@@ -75,7 +81,8 @@ export interface AstroConsentClient {
 	/** Close the open dialog. */
 	closeDialog: () => void;
 	/**
-	 * Without IAB, accept every category in scope. Under an IAB policy, the CMP
+	 * Without IAB, accept every category in scope.
+	 * On contract 2, presses the envelope's `accept-all`. Under an IAB policy, the CMP
 	 * grants only the vendors' declared processing after publisher restrictions
 	 * apply, including custom vendors. Optional categories without declared
 	 * consent purposes remain denied. The TC string records the IAB signals.
@@ -85,12 +92,13 @@ export interface AstroConsentClient {
 	acceptAll: () => Promise<void>;
 	/**
 	 * Reject everything but strictly necessary, through the CMP under an IAB
-	 * policy. Closes the open surface like {@link AstroConsentClient.acceptAll}.
+	 * policy. On contract 2, presses the envelope's `reject-all`. Closes the open surface like {@link AstroConsentClient.acceptAll}.
 	 */
 	rejectAll: () => Promise<void>;
 	/**
 	 * Save a specific set of consents. The open banner or dialog closes once
-	 * the choice is recorded locally.
+	 * the choice is recorded locally. On contract 2, sets each purpose's and
+	 * each vendor's switch in the envelope and saves them.
 	 *
 	 * @param consents - The categories to persist, and optionally per-vendor
 	 * grants under `vendors`.

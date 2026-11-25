@@ -169,6 +169,8 @@ const canWait = function canWait(
 		!document.querySelector('[data-blocking="true"]') &&
 		snapshot.activeUI === 'banner' &&
 		!extension.consentSource &&
+		// A session's surfaces are the engine's.
+		!extension.session &&
 		!(blocker && blocker.enabled !== false) &&
 		!scripts.some((script) => isRunnableNow(script, snapshot)) &&
 		// An inline tag gated on `necessary` runs at once under the engine.
@@ -676,6 +678,7 @@ export const startDeferredClient = function startDeferredClient(
 			}
 			await choose(consents as Choice, (real) => real.save(consents));
 		},
+		session: extension.session ?? null,
 		subscribe(listener) {
 			listeners.add(listener);
 			return () => {

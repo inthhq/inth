@@ -33,6 +33,7 @@ import type {
 	GlobalVendorList,
 } from '@inth/sdk/schema/types';
 import type { Theme } from '@inth/sdk/ui/theme';
+import type { ControllerSession } from '@inth/sdk/ui/utils/envelope-controller';
 
 /**
  * Which framework renders the on-demand dialog islands.
@@ -472,7 +473,27 @@ export interface InthClientOptionsExtension {
 	 * generates theme CSS, so put tokens in the integration's `theme`.
 	 */
 	theme?: Theme;
+	/**
+	 * Contract 2: the page's consent session, from
+	 * `createConsentSession({ contract: 2, … })`. The stock banner
+	 * (`<ConsentBanner envelope>`), the `<ConsentDialogLink>` triggers and
+	 * the preference dialog then render from its envelope, and every press
+	 * goes through it (impl/sdk.md §4.2). Start it here or later; the
+	 * surfaces render once its envelope arrives. The dialog needs
+	 * `ui: 'react'` for now.
+	 *
+	 * @example
+	 * ```ts
+	 * const session = createConsentSession({ contract: 2, backendURL });
+	 * void session.start();
+	 * export default { session };
+	 * ```
+	 */
+	session?: AstroConsentSession;
 }
+
+/** The contract-2 session members the Astro surfaces use. */
+export type AstroConsentSession = ControllerSession;
 
 /**
  * The serialized options shape shared by the middleware, the components and
