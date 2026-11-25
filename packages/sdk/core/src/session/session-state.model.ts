@@ -36,18 +36,121 @@ export const signalKey = (
 	scope: string
 ): string => `${activity}|${right}|${scope}`;
 
-type Seeded =
-	| { kind: 'grant'; at: Instant; value: Omit<Grant, 'seq'> }
-	| { kind: 'refusal'; at: Instant; value: Omit<Refusal, 'seq'> }
-	| { kind: 'right'; at: Instant; value: Omit<RightRestriction, 'seq'> }
-	| { kind: 'objection'; at: Instant; value: Omit<Objection, 'seq'> }
-	| { kind: 'signal'; at: Instant; value: Omit<SignalRestriction, 'seq'> };
+/** `commit`: the item's commit order on the server, when `State` carries one. */
+type Seeded = { at: Instant; commit?: number } & (
+	| { kind: 'grant'; value: Omit<Grant, 'seq'> }
+	| { kind: 'refusal'; value: Omit<Refusal, 'seq'> }
+	| { kind: 'right'; value: Omit<RightRestriction, 'seq'> }
+	| { kind: 'objection'; value: Omit<Objection, 'seq'> }
+	| { kind: 'signal'; value: Omit<SignalRestriction, 'seq'> }
+);
 
 const objectionKey = (target: string): string =>
 	target.startsWith('operation:') ? target.slice('operation:'.length) : target;
 
+/** A `seq` on a `State` item: its commit order, which api.md §4.11 does not send yet. */
+const commitOf = (item: object): number | undefined => {
+	const { seq } = item as { seq?: unknown };
+	return typeof seq === 'number' && Number.isFinite(seq) ? seq : undefined;
+};
+
+/**
+ * Whether a refusal and a grant both in `State` may decide one constraint
+ * in an order `at` does not show. Within one scope a refusal removes the
+ * grants it covers and a grant the refusal it answers, so a purpose refusal,
+ * or an operation refusal beside a separate grant of that operation, is
+ * older than the grant: those keep act order, which a person switching one
+ * service back on under a refused purpose relies on. Any other overlap (an
+ * operation refusal under a purpose grant, or the two in different scopes)
+ * committed in either order.
+ */
+const unordered = function unordered(
+	refusal: Omit<Refusal, 'seq'>,
+	grant: Omit<Grant, 'seq'>
+): boolean {
+	const purposeTarget = (t: string) => t.startsWith('purpose:');
+	const overlaps =
+		refusal.target === grant.target ||
+		purposeTarget(refusal.target) ||
+		purposeTarget(grant.target);
+	if (!overlaps) {
+		return false;
+	}
+	if (refusal.scope !== grant.scope) {
+		return true;
+	}
+	return !(
+		purposeTarget(refusal.target) ||
+		(refusal.activity === undefined && refusal.target === grant.target)
+	);
+};
+
+/**
+ * Items by commit order when every one carries it. Otherwise by act
+ * instant, a restriction after a grant at one instant, and a refusal after
+ * every grant it is `unordered` with: the server may have committed it
+ * last, and the mirror never opens what the server may have closed.
+ */
+const order = function order(items: Seeded[]): Seeded[] {
+	const commits = items.map((i) => i.commit);
+	if (items.length > 0 && commits.every((c) => c !== undefined)) {
+		return items
+			.map((item, index) => ({ index, item }))
+			.sort(
+				(a, b) =>
+					(a.item.commit ?? 0) - (b.item.commit ?? 0) || a.index - b.index
+			)
+			.map(({ item }) => item);
+	}
+	const byAt = items
+		.map((item, index) => ({ index, item }))
+		.sort((a, b) => {
+			if (a.item.at !== b.item.at) {
+				return a.item.at < b.item.at ? -1 : 1;
+			}
+			const rank = (i: Seeded): number => (i.kind === 'grant' ? 0 : 1);
+			return rank(a.item) - rank(b.item) || a.index - b.index;
+		})
+		.map(({ item }) => item);
+	const grants = byAt.filter((i) => i.kind === 'grant');
+	const out: Seeded[] = [];
+	const placed = new Set<Seeded>();
+	let deferred: { item: Seeded; after: Seeded[] }[] = [];
+	const release = () => {
+		const ready = deferred.filter((d) => d.after.every((g) => placed.has(g)));
+		deferred = deferred.filter((d) => !ready.includes(d));
+		for (const { item } of ready) {
+			out.push(item);
+			placed.add(item);
+		}
+	};
+	for (const item of byAt) {
+		if (item.kind === 'refusal') {
+			const { value } = item;
+			const after = grants.filter(
+				(g) =>
+					g.kind === 'grant' && !placed.has(g) && unordered(value, g.value)
+			);
+			if (after.length > 0) {
+				deferred.push({ after, item });
+				continue;
+			}
+		}
+		out.push(item);
+		placed.add(item);
+		if (item.kind === 'grant') {
+			release();
+		}
+	}
+	return out;
+};
+
 const collect = function collect(server: V2State): Seeded[] {
 	const items: Seeded[] = [];
+	const push = (source: object, item: Seeded) => {
+		const commit = commitOf(source);
+		items.push(commit === undefined ? item : { ...item, commit });
+	};
 	for (const g of server.grants) {
 		const grant: Omit<Grant, 'seq'> = {
 			at: g.at,
@@ -63,7 +166,7 @@ const collect = function collect(server: V2State): Seeded[] {
 		if (g.legacy) {
 			grant.legacy = true;
 		}
-		items.push({ at: g.at, kind: 'grant', value: grant });
+		push(g, { at: g.at, kind: 'grant', value: grant });
 	}
 	for (const r of server.refusals) {
 		const refusal: Omit<Refusal, 'seq'> = {
@@ -79,10 +182,10 @@ const collect = function collect(server: V2State): Seeded[] {
 		if (r.migratedVendorDenial) {
 			refusal.migrated = true;
 		}
-		items.push({ at: r.at, kind: 'refusal', value: refusal });
+		push(r, { at: r.at, kind: 'refusal', value: refusal });
 	}
 	for (const r of server.rights) {
-		items.push({
+		push(r, {
 			at: r.exercisedAt,
 			kind: 'right',
 			value: {
@@ -95,7 +198,7 @@ const collect = function collect(server: V2State): Seeded[] {
 		});
 	}
 	for (const o of server.objections) {
-		items.push({
+		push(o, {
 			at: o.at,
 			kind: 'objection',
 			value: {
@@ -122,19 +225,9 @@ const collect = function collect(server: V2State): Seeded[] {
 				signal.liftedRevision = s.liftedRevision;
 			}
 		}
-		items.push({ at: firstSeenAt, kind: 'signal', value: signal });
+		push(s, { at: firstSeenAt, kind: 'signal', value: signal });
 	}
-	// Order by act instant; at one instant a restriction sorts after a grant.
-	return items
-		.map((item, index) => ({ index, item }))
-		.sort((a, b) => {
-			if (a.item.at !== b.item.at) {
-				return a.item.at < b.item.at ? -1 : 1;
-			}
-			const rank = (i: Seeded): number => (i.kind === 'grant' ? 0 : 1);
-			return rank(a.item) - rank(b.item) || a.index - b.index;
-		})
-		.map(({ item }) => item);
+	return order(items);
 };
 
 /** `n` of an engine revision (`root` is 0); null for any other string. */
@@ -168,8 +261,9 @@ export const localRevision = function localRevision(
 };
 
 /**
- * The engine state for the server's `State`. Items are numbered in act
- * order so "later than" reads the same as on the server. When the server's
+ * The engine state for the server's `State`. Items are numbered in the
+ * order `order` gives, so "later than" reads as on the server, or closes
+ * where `State` cannot tell what the server decided. When the server's
  * revision is `r<n>`, the last item takes `n` and the ones before it the
  * numbers just below, so each seeded item is numbered at or after the
  * revision that recorded it and a stale check never misses a restriction.
