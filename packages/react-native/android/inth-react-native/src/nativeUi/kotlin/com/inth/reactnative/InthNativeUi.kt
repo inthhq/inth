@@ -2,6 +2,7 @@ package com.inth.reactnative
 
 import android.app.Activity
 import android.app.Application
+import com.inth.consentui.ConsentEnvelopeScreen
 import com.inth.consentui.ConsentHost
 import com.inth.consentui.ConsentHostOutcome
 import com.inth.consentui.ConsentHostPresentation
@@ -60,5 +61,33 @@ internal object InthNativeUi {
 
 	fun close(sessionId: String) = ConsentHost.close(sessionId)
 
-	fun detach(owner: Any) = ConsentHost.detach(owner)
+	fun detach(owner: Any) {
+		ConsentHost.closeEnvelope()
+		ConsentHost.detach(owner)
+	}
+
+	/**
+	 * Show the contract-2 screens for [screen], a `NativeSessionScreen`, or update them; [emit]
+	 * carries each intent to JavaScript.
+	 *
+	 * @return false when [screen] does not parse.
+	 * @throws IllegalArgumentException When the screen names no HTTPS privacy policy.
+	 */
+	fun showSession(
+		activity: Activity,
+		core: ConsentCore,
+		screen: String,
+		emit: (event: String, payload: String) -> Unit,
+	): Boolean {
+		val parsed = ConsentEnvelopeScreen.parse(screen) ?: return false
+		val url = requireNotNull(parsed.privacyPolicyUrl?.takeIf { android.net.Uri.parse(it).let { uri -> uri.scheme == "https" && !uri.host.isNullOrEmpty() } }) {
+			"The privacy-policy URL is not an absolute HTTPS URL with a host."
+		}
+		ConsentHost.showEnvelope(activity, core, parsed, url) { emit(InthPayload.EVENT_SESSION_SCREEN_INTENT, it) }
+		return true
+	}
+
+	fun answerSession(id: String, result: String) = ConsentHost.answerEnvelope(id, result)
+
+	fun closeSession() = ConsentHost.closeEnvelope()
 }

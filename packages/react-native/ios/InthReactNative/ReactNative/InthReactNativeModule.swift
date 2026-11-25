@@ -331,6 +331,48 @@ public final class InthReactNativeModule: RCTEventEmitter {
         }
     }
 
+    @objc(showSessionScreen:resolve:reject:)
+    public func showSessionScreen(_ screen: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        #if INTH_NO_NATIVE_UI
+        reject(InthPayload.nativeUIExcludedCode, InthPayload.nativeUIExcludedMessage, nil)
+        #else
+        followCore()
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            do {
+                try self.host().showSession(screen)
+                resolve(nil)
+            } catch InthConsentHost.HostError.invalidScreen {
+                reject(InthPayload.sessionScreenRejectedCode, "The session screen could not be read.", nil)
+            } catch InthConsentHost.HostError.invalidPrivacyPolicy {
+                reject("INTH_PRESENTER_INVALID_URL", "The privacy-policy URL is not an absolute HTTPS URL with a host.", nil)
+            } catch { reject("INTH_PRESENTER_UNAVAILABLE", "Native presenter needs an active host and installed core. \(error)", error) }
+        }
+        #endif
+    }
+
+    @objc(closeSessionScreen:reject:)
+    public func closeSessionScreen(_ resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        DispatchQueue.main.async { [weak self] in
+            #if !INTH_NO_NATIVE_UI
+            self?.consentHost?.closeSession()
+            #endif
+            _ = self
+            resolve(nil)
+        }
+    }
+
+    @objc(answerSessionIntent:result:resolve:reject:)
+    public func answerSessionIntent(_ id: String, result: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        DispatchQueue.main.async { [weak self] in
+            #if !INTH_NO_NATIVE_UI
+            self?.consentHost?.answerSession(id: id, result: result)
+            #endif
+            _ = self
+            resolve(nil)
+        }
+    }
+
     @objc(closeConsentPresenter:resolve:reject:)
     public func closeConsentPresenter(_ sessionId: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         DispatchQueue.main.async { [weak self] in
@@ -349,6 +391,7 @@ public final class InthReactNativeModule: RCTEventEmitter {
             InthPayload.eventPresenterOutcome,
             InthPayload.eventPresenterPresented,
             InthPayload.eventPresenterUnavailable,
+            InthPayload.eventSessionScreenIntent,
             InthPayload.eventSnapshot,
             InthPayload.eventError,
             InthPayload.eventInitialized,

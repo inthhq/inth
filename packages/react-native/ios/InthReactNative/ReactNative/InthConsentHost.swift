@@ -20,10 +20,15 @@ import UIKit
 /// bridge's types.
 @MainActor
 final class InthConsentHost {
-    enum HostError: Error { case invalidPrivacyPolicy, noCore, noHost }
+    enum HostError: Error { case invalidPrivacyPolicy, invalidScreen, noCore, noHost }
 
     private let driver: ConsentHostDriver
     private var activation: NSObjectProtocol?
+    /// The contract-2 screens: the JavaScript session's envelope on a presenter of their own,
+    /// drawn on a canvas of their own. The core's prompt is not configured under contract 2.
+    private var envelope: ConsentEnvelopeSession?
+    private var sessionPresenter: ConsentPresenter?
+    private let sessionCanvas = Canvas()
 
     /// Every event JavaScript hears from the presenter: the name and its JSON body.
     var emit: ((_ event: String, _ payload: String) -> Void)? {
@@ -95,10 +100,43 @@ final class InthConsentHost {
 
     func close(sessionID: String) { driver.close(sessionID: sessionID) }
 
+    /// Show the contract-2 screens for `json`, a `NativeSessionScreen`, or update them.
+    func showSession(_ json: String) throws {
+        guard let screen = ConsentEnvelopeScreen.parse(Data(json.utf8)) else { throw HostError.invalidScreen }
+        guard let url = screen.privacyPolicyUrl.flatMap(URL.init(string:)), url.scheme == "https", url.host != nil else {
+            throw HostError.invalidPrivacyPolicy
+        }
+        if let envelope {
+            envelope.update(screen)
+        } else {
+            guard let core = Inth.current else { throw HostError.noCore }
+            let session = ConsentEnvelopeSession(screen: screen) { [weak self] intent in
+                self?.emit?(InthPayload.eventSessionScreenIntent, intent)
+            }
+            let presenter = sessionPresenter.flatMap { $0.core === core ? $0 : nil } ?? ConsentPresenter(core: core, autoPresent: false)
+            presenter.show(session)
+            sessionPresenter = presenter
+            envelope = session
+        }
+        guard let sessionPresenter else { return }
+        try sessionCanvas.show(sessionPresenter, privacyPolicyURL: url)
+    }
+
+    /// Hand the contract-2 screens the session's answer to one of their intents.
+    func answerSession(id: String, result: String) { envelope?.answer(id: id, result: Data(result.utf8)) }
+
+    /// Take the contract-2 screens down. Records nothing.
+    func closeSession() {
+        sessionPresenter?.endEnvelope()
+        sessionCanvas.hide()
+        envelope = nil
+    }
+
     /// After `Inth` installed a new core, move the prompt to it.
     func follow(_ core: ConsentCore) { driver.follow(core) }
 
     func detach() {
+        closeSession()
         driver.detach()
         emit = nil
         if let activation { NotificationCenter.default.removeObserver(activation) }

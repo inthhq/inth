@@ -388,10 +388,16 @@ class FakeCore {
 				// The emitter is in JavaScript here, so there is nothing to enable
 				// natively. The real module uses this to start and stop emitting.
 			},
+			answerSessionIntent: async (_id, _result) => {
+				await settle();
+			},
 			clearSessionGateState: async () => {
 				await settle();
 			},
 			closeConsentPresenter: () => Promise.resolve(),
+			closeSessionScreen: async () => {
+				await settle();
+			},
 			commit: (intent) => this.commit(intent),
 			// The fixtures draw their own JavaScript banner with autoPresent={false};
 			// the fake has no native prompt to configure.
@@ -456,6 +462,9 @@ class FakeCore {
 				await settle();
 			},
 			setSessionGateState: async (_state) => {
+				await settle();
+			},
+			showSessionScreen: async (_screen) => {
 				await settle();
 			},
 		};

@@ -151,6 +151,9 @@ object InthPayload {
 	const val EVENT_PRESENTER_PRESENTED = "onConsentPresenterPresented"
 	const val EVENT_PRESENTER_UNAVAILABLE = "onConsentPresenterUnavailable"
 
+	/** What the person did on the contract-2 screens, by the name `src/session/native-screens.ts` listens for. */
+	const val EVENT_SESSION_SCREEN_INTENT = "onSessionScreenIntent"
+
 	/** What a presenter call rejects with in a build without the stock consent screens. */
 	const val REJECT_NATIVE_UI_EXCLUDED = "INTH_NATIVE_UI_EXCLUDED"
 	const val MESSAGE_NATIVE_UI_EXCLUDED =

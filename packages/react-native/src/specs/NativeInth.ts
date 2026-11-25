@@ -155,6 +155,23 @@ export interface Spec extends TurboModule {
 	 * method.
 	 */
 	clearSessionGateState: () => Promise<void>;
+	/**
+	 * Show the stock native screens for the contract-2 session, or update the
+	 * ones on screen, where `screen` is a JSON-encoded `NativeSessionScreen`.
+	 * Native renders the envelope's controls and sends what the person does
+	 * back as `onSessionScreenIntent`; it records nothing itself. Rejects with
+	 * `INTH_NATIVE_UI_EXCLUDED` in a build without the stock screens and
+	 * `INTH_SESSION_SCREEN_REJECTED` for a payload it cannot read. A binary
+	 * that predates it has no such method.
+	 */
+	showSessionScreen: (screen: string) => Promise<void>;
+	/** Take the contract-2 screens off screen. Records nothing. */
+	closeSessionScreen: () => Promise<void>;
+	/**
+	 * Answer the `press`, `save` or `dismiss` intent `id` with a JSON-encoded
+	 * `NativeSessionIntentResult`.
+	 */
+	answerSessionIntent: (id: string, result: string) => Promise<void>;
 	/** Register interest in an event; required by the event-emitter spec. */
 	addListener: (eventName: string) => void;
 	/** Report the number of live listeners; required by the emitter spec. */

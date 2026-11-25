@@ -2778,3 +2778,97 @@ pending identity, an age change being read, an ordinary refresh, a failed
 `/init` and GPC observed or gone included. A gate port evaluates each case at
 its `writtenAt`, applies its `hold`, and must reproduce its `gates` exactly, in
 every status.
+
+### Native screens
+
+Under contract 2 the stock native screens (SwiftUI in `InthConsentUI`, Compose
+in `inth-consent-ui`) render the session's envelope, and the session in
+JavaScript stays the only place that records acts. The provider connects them
+when it presents (`autoPresent`, a binary with the stock screens) and the
+module has the three methods below; a binary without them shows no native
+screen under contract 2.
+
+    showSessionScreen(screen: string): Promise<void>            JavaScript to native
+    closeSessionScreen(): Promise<void>                         JavaScript to native
+    answerSessionIntent(id: string, result: string): Promise<void>   JavaScript to native
+    onSessionScreenIntent(intent: string)                       native to JavaScript (event)
+
+`showSessionScreen` presents the screens or updates the ones on screen. It
+rejects with `INTH_NATIVE_UI_EXCLUDED` in a build without the stock screens,
+`INTH_SESSION_SCREEN_REJECTED` for a payload it cannot read, and
+`INTH_PRESENTER_INVALID_URL` when the screen names no HTTPS privacy policy.
+`closeSessionScreen` takes them down and records nothing. JavaScript sends a
+new screen after every session change, draft edit and lift step while
+connected, and only when it differs from the last.
+
+The screen is `sessionScreen` in `bridge/payloads.json`, declared as
+`NativeSessionScreen` in `packages/react-native/src/protocol/snapshot.ts`:
+
+    v                 1
+    show              first-layer | settings
+    viewRevision      the envelope's view revision
+    envelope          the session's Envelope, unchanged
+    wording           { language, controls: { id: { label, description, missing } },
+                        strings: { title, body, acceptAll, ..., saveError } }
+                      every word as the JavaScript stock components show it: the
+                      session's wording, else the same package copy; `missing`
+                      marks a locked control without the pack's wording
+    rights            { rightId: { title, icon, persistent, held } }
+    staged            { controlId: boolean }, the draft's edits
+    lifts             [{ control, right, until }], two-step lifts waiting for
+                      their confirmation until `until` (epoch milliseconds)
+    firstLayerClosed  Close was recorded for this first layer
+    privacyPolicyUrl  `/init`'s privacy policy, else the provider's
+
+Native renders `envelope.controls` by kind, laid out as the JavaScript
+components lay them out. With `show: first-layer` it shows the first layer the
+envelope owes (`notice` as the notice card, `choice` as the first layer), or,
+once none is owed or Close was recorded, the persistent links: `links:settings`,
+the notice-at-collection link and rights placed as persistent links. Settings
+open from the settings link, from a right link that has more than one right or
+is exercised, or from `show: settings`.
+
+Each intent is `sessionIntent`, declared as `NativeSessionIntent` in
+`packages/react-native/src/protocol/commit.ts`, and carries `viewRevision` and
+`view` (the envelope's `hash`) of the screen it was made on. JavaScript keeps
+the last envelopes it sent by hash and passes the one named as the press's
+`view`, so an expanding press a later restriction overtook is refused as
+`stale-view`; a view it no longer holds is named by its revision alone.
+
+    press        control, source (banner | dialog | widget), value?, right?, lift?
+                 session.press(control, { source, view, value, right, lift })
+    set          control, value      stages into the draft; nothing is recorded
+    save         session.save({ draft, view }) through the draft, source dialog
+    dismiss      session.dismiss('close', { source: 'banner' })
+    cancel-lift  control, right      puts a lift's confirmation away
+    delivered    surface (first-layer | settings | persistent-links)
+    closed       settings closed without saving; the draft is dropped
+
+`press`, `save` and `dismiss` are answered with `answerSessionIntent(id,
+json)`, a `sessionIntentResult`: `{ ok, reason?, confirmationRequired? }`.
+Native takes one answered intent at a time and disables the screen's controls
+until it is answered; a refusal shows the package's save error. A decision or
+a save that succeeds in settings closes them.
+
+A right link's title only exercises the right. Once exercised it shows the
+status line and a separate lift; a lift whose answer has
+`confirmationRequired` is listed in `lifts`, and native shows its confirmation
+under the right until `until`: Dismiss sends `cancel-lift`, Confirm sends the
+same lift again. A right a signal holds (`rights[id].held`) has no lift. An
+`alternativeGroup` with more than one right is one entry that opens the
+choice of its rights. A control or right with `icon: ca-privacy-options` shows
+the CPPA icon after its label.
+
+A surface counts as delivered once at least half of it is inside the window,
+clipped by its parents, for a frame: the first layer's links row, the
+persistent links row, or the settings list. Native sends `delivered` once per
+surface and envelope; JavaScript then marks what the JavaScript surface marks
+for the same envelope, and nothing while a locked control on that surface
+lacks the pack's wording. Acknowledge is a press and delivers nothing by
+itself.
+
+`session/screens.json` holds a screen per control kind from real sessions
+against the mocked v2 backend, with the layout the JavaScript components draw
+for it, generated by
+`packages/react-native/src/session/__tests__/native-screens.test.ts`. The Swift
+and Kotlin screen tests decode every case and must lay it out the same way.

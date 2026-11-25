@@ -93,6 +93,10 @@ public enum InthPayload {
     public static let eventPresenterOutcome = "onConsentPresenterOutcome"
     public static let eventPresenterPresented = "onConsentPresenterPresented"
     public static let eventPresenterUnavailable = "onConsentPresenterUnavailable"
+    /// What the person did on the contract-2 screens, by the name `src/session/native-screens.ts` listens for.
+    public static let eventSessionScreenIntent = "onSessionScreenIntent"
+    /// `showSessionScreen` was handed a payload this build cannot read.
+    public static let sessionScreenRejectedCode = "INTH_SESSION_SCREEN_REJECTED"
     public static let eventError = "error"
     public static let eventInitialized = "initialized"
 

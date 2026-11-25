@@ -324,6 +324,40 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 
 	private val gateStore by lazy { InthPolicyGateStore.create(context) }
 
+	/**
+	 * Show the stock screens for the contract-2 session, or update them. JavaScript's session
+	 * records every act; the screens send what the person did back as `onSessionScreenIntent`.
+	 */
+	override fun showSessionScreen(screen: String, promise: Promise) {
+		if (!InthNativeUi.AVAILABLE) {
+			promise.reject(InthPayload.REJECT_NATIVE_UI_EXCLUDED, InthPayload.MESSAGE_NATIVE_UI_EXCLUDED); return
+		}
+		if (!ensureCore()) { promise.reject(REJECT_NOT_BOOTSTRAPPED, InthPayload.MESSAGE_NOT_BOOTSTRAPPED); return }
+		context.runOnUiQueueThread {
+			val activity = context.currentActivity
+			val core = Inth.current
+			if (activity == null || activity.isFinishing || core == null) {
+				promise.reject("INTH_PRESENTER_UNAVAILABLE", "Native presenter needs an active Activity and installed core"); return@runOnUiQueueThread
+			}
+			try {
+				if (InthNativeUi.showSession(activity, core, screen, ::publish)) promise.resolve(null)
+				else promise.reject(REJECT_SESSION_SCREEN, "The session screen could not be read.")
+			} catch (error: IllegalArgumentException) {
+				promise.reject("INTH_PRESENTER_INVALID_URL", error.message, error)
+			}
+		}
+	}
+
+	/** Take the contract-2 screens off screen. Records nothing. */
+	override fun closeSessionScreen(promise: Promise) {
+		context.runOnUiQueueThread { InthNativeUi.closeSession(); promise.resolve(null) }
+	}
+
+	/** Hand the contract-2 screens JavaScript's answer to one of their intents. */
+	override fun answerSessionIntent(id: String, result: String, promise: Promise) {
+		context.runOnUiQueueThread { InthNativeUi.answerSession(id, result); promise.resolve(null) }
+	}
+
 	override fun addListener(eventName: String) {
 		listenerCount += 1
 	}
@@ -422,5 +456,6 @@ class InthReactNativeModule(appContext: ReactApplicationContext) : NativeInthSpe
 		const val REJECT_SESSION_GATE_STATE = "INTH_SESSION_GATE_STATE_REJECTED"
 		const val REJECT_SESSION_GATE_STATE_NOT_STORED = "INTH_SESSION_GATE_STATE_NOT_STORED"
 		const val REJECT_SESSION_GATE_STATE_NOT_CLEARED = "INTH_SESSION_GATE_STATE_NOT_CLEARED"
+		const val REJECT_SESSION_SCREEN = "INTH_SESSION_SCREEN_REJECTED"
 	}
 }

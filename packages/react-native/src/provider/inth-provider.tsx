@@ -19,14 +19,18 @@ import type { ReactNode } from 'react';
 import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
+import { selectConsentCopy } from '../components/internal/copy';
 import { isSnapshotReady } from '../lib/selectors';
 import { getConsentClient } from '../native/client';
 import type { ConsentClient } from '../native/client';
+import { getNativeInth, getNativeInthEvents } from '../native/module';
 import {
 	onConsentPresenterOutcome,
 	presentPreferences,
 	sessionPrivacyPolicyUrl,
 } from '../native/presenter';
+import { connectNativeScreens } from '../session/native-screens';
+import type { NativeScreensModule } from '../session/native-screens';
 import { sessionStore } from '../session/session-store';
 import type { ConsentSession } from '../session/types';
 import {
@@ -131,10 +135,12 @@ export interface InthProviderBaseProps {
 	 * `createNativeConsentSession` in `@inth/react-native/session`.
 	 *
 	 * The hooks and the stock JavaScript components then read and record
-	 * through it, and the provider starts it. The native prompt does not
-	 * present by itself while the session runs contract 2, because the
-	 * native screens still render contract 1: render `<ConsentBanner />`
-	 * instead. Without a session, or once its `/init` answers contract 1,
+	 * through it, and the provider starts it. While the session runs
+	 * contract 2 the provider shows the stock native screens rendering the
+	 * session's envelope (a binary whose module has `showSessionScreen`),
+	 * and they record through the session too; with `autoPresent={false}`,
+	 * render `<ConsentBanner />` instead. Without a session, or once its
+	 * `/init` answers contract 1,
 	 * everything runs on the native core as before, auto-presentation and
 	 * its `privacyPolicyUrl` check included. A nested provider inherits the
 	 * ancestor's session.
@@ -326,6 +332,38 @@ export const InthProvider = ({
 			startSession(session);
 		}
 	}, [session]);
+
+	// Under contract 2 the native screens render the session's envelope and
+	// record through it. A binary that predates them shows nothing native.
+	const presentsSession =
+		autoPresent &&
+		inherited === null &&
+		contract === 2 &&
+		session !== null &&
+		linksNativeUI(client);
+	useEffect(() => {
+		if (!presentsSession || session === null) {
+			return;
+		}
+		const nativeModule = getNativeInth() as Partial<NativeScreensModule>;
+		if (
+			typeof nativeModule.showSessionScreen !== 'function' ||
+			typeof nativeModule.closeSessionScreen !== 'function' ||
+			typeof nativeModule.answerSessionIntent !== 'function'
+		) {
+			return;
+		}
+		const screens = connectNativeScreens(
+			session,
+			nativeModule as NativeScreensModule,
+			getNativeInthEvents(),
+			{
+				copy: () => selectConsentCopy(client.getSnapshot()),
+				privacyPolicyUrl: privacyPolicyUrl ?? null,
+			}
+		);
+		return screens.stop;
+	}, [client, presentsSession, privacyPolicyUrl, session]);
 
 	// An inner provider that was given nothing keeps the ancestor's measurement
 	// rather than dropping the tree back to the reserved floor.
