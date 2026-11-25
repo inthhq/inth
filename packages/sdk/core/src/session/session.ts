@@ -5297,15 +5297,14 @@ const takeNext = async function takeNext(
  * tab keeps applying and scheduling its own copies until storage records
  * them (`recorded`), and keeps them if this write fails. Acts that left
  * storage need nothing more. Once storage reflects this tab's answers,
- * refusals they answered store them (`storeAnswered`). Returns whether it
- * queued an act again.
+ * refusals they answered store them (`storeAnswered`), in the same write
+ * and after it records them refused: one storage still held open never
+ * takes them otherwise. Returns whether it queued an act again.
  */
 const recordAgain = function recordAgain(core: Core, tx: OutboxTx): boolean {
 	const gone: string[] = [];
+	const copies: { copy: QueuedAct; key: string; wrote: boolean }[] = [];
 	let queued = false;
-	if (!core.localAhead && core.store !== null && !core.outbox.detached) {
-		storeAnswered(core, tx);
-	}
 	for (const key of core.superseded.keys()) {
 		const act = tx.find(key);
 		if (act === undefined || tx.unsaved(key)) {
@@ -5339,7 +5338,17 @@ const recordAgain = function recordAgain(core: Core, tx: OutboxTx): boolean {
 			tx.update(key, patch);
 			queued ||= patch.status === 'queued';
 		}
-		releaseAfter(core, tx, key, { copy, wrote });
+		copies.push({ copy, key, wrote });
+	}
+	if (!core.localAhead && core.store !== null && !core.outbox.detached) {
+		storeAnswered(core, tx);
+	}
+	// After `storeAnswered`, which may replace a copy with one that holds its answers.
+	for (const { copy, key, wrote } of copies) {
+		releaseAfter(core, tx, key, {
+			copy: core.unrecorded.get(key) ?? copy,
+			wrote,
+		});
 	}
 	for (const key of gone) {
 		releaseAfter(core, tx, key, { wrote: false });
