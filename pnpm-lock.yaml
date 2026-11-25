@@ -5190,6 +5190,9 @@ importers:
       '@inth/conformance':
         specifier: workspace:*
         version: link:../../../internals/conformance
+      '@inth/integrations':
+        specifier: workspace:*
+        version: link:../integrations
       '@inth/typescript-config':
         specifier: workspace:*
         version: link:../../../internals/typescript-config

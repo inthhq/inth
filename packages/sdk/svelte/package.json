@@ -181,6 +181,7 @@
 	},
 	"devDependencies": {
 		"@inth/conformance": "workspace:*",
+		"@inth/integrations": "workspace:*",
 		"@inth/typescript-config": "workspace:*",
 		"@inth/vitest-config": "workspace:*",
 		"@sveltejs/kit": "^2.63.0",
