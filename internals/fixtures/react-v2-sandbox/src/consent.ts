@@ -20,7 +20,7 @@ import {
 	createManifestTransport,
 	createSessionKernel,
 	createV2Transport,
-	offlineInitFromManifest,
+	offlinePolicyFromManifest,
 } from '@inth/sdk-core/session';
 import type {
 	ConsentSession,
@@ -52,7 +52,7 @@ const sessionOptions = function sessionOptions(
 	}
 	if (scenario.mode === 'offline') {
 		return {
-			policy: offlineInitFromManifest(sandboxManifest(), {
+			policy: offlinePolicyFromManifest(sandboxManifest(), {
 				territory: scenario.place,
 			}),
 			readGpc,

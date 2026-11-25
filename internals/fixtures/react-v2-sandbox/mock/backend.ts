@@ -10,9 +10,9 @@
  */
 import { createMockV2Transport } from '@inth/conformance/fixtures/v2-envelopes';
 import type { MockV2Transport } from '@inth/conformance/fixtures/v2-envelopes';
+import type { V2View } from '@inth/sdk-core/session';
 import type {
 	V2CommandBatch,
-	V2InitOutput,
 	V2InitQuery,
 	V2StateRequest,
 } from '@inth/sdk-schema/v2';
@@ -56,7 +56,7 @@ const MEASUREMENT_ONLY = new Set(['posthog']);
  * service. Publishing the update serves the full fixture, whose marketing
  * services the visitor has not decided.
  */
-const beforeUpdate = function beforeUpdate(init: V2InitOutput): V2InitOutput {
+const beforeUpdate = function beforeUpdate(init: V2View): V2View {
 	const { policy, envelopeInputs } = init;
 	return {
 		...init,
@@ -80,7 +80,7 @@ const beforeUpdate = function beforeUpdate(init: V2InitOutput): V2InitOutput {
 const init = async function init(
 	scenario: Scenario,
 	query: V2InitQuery
-): Promise<V2InitOutput> {
+): Promise<V2View> {
 	const backend = backendFor(scenario);
 	const body = await backend.transport.init(query);
 	return backend.policyVersion === 1 ? beforeUpdate(body) : body;
