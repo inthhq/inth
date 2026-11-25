@@ -418,6 +418,13 @@ interface Core {
 	 * drops them from storage once a write may (`mayUnstore`, §3.6 rule 4).
 	 */
 	superseded: Map<string, Supersession>;
+	/**
+	 * Per refused restrictive act: the restrictions effective acts this tab
+	 * learnt of answered, those storage never took included (an answer only
+	 * its memory held, since pruned). With the answers stored with the act's
+	 * copies, they supersede it (§3.6 rule 4).
+	 */
+	answered: Map<string, string[]>;
 	/** `/state` requests in flight. */
 	statePending: number;
 	/** No refetch for acts another tab settled before this time. */
@@ -832,6 +839,7 @@ export const createConsentSession = function createConsentSession(
 		actReceipts: new Map(),
 		age: options.age ?? 'unknown',
 		aheadOf: null,
+		answered: new Map(),
 		awaiting: new Set(),
 		bodies: new Map(),
 		bodiesKey: `${outboxKey}-envelope:`,
@@ -1379,6 +1387,7 @@ const resetSession = function resetSession(core: Core, clearGen: number): void {
 	core.unconfirmed.clear();
 	core.unrecorded.clear();
 	core.superseded.clear();
+	core.answered.clear();
 	core.receiptKeys.clear();
 	core.stateConfirmed = true;
 	core.awaiting.clear();
@@ -1860,7 +1869,11 @@ const prune = function prune(
 				!act.receipt ||
 				written.receipts === null ||
 				written.receipts.has(key));
-		if (held || (!isMirrored(act) && act.status !== 'acknowledged')) {
+		if (
+			held ||
+			(!isMirrored(act) && act.status !== 'acknowledged') ||
+			answeredAll(core, act, false)
+		) {
 			tx.remove(key);
 		}
 	}
@@ -2349,7 +2362,8 @@ const overlay = function overlay(core: Core): QueuedAct[] {
 	const out: QueuedAct[] = [];
 	const seen = new Set<string>();
 	for (const act of viewActs(core)) {
-		if (!mirrorable(core, act)) {
+		// A refusal answered by acts another tab settled, or this tab did since, no longer applies (§3.6 rule 4).
+		if (!mirrorable(core, act) || answeredAll(core, act, true)) {
 			continue;
 		}
 		const key = act.command.idempotencyKey;
@@ -3933,11 +3947,32 @@ const ofAccount = (act: QueuedAct, keys: string[]): string[] =>
 		? keys.map((k) => `${k}|${act.account ?? ''}`)
 		: keys;
 
-/** What a rejected act's answers stored with it hold (§3.6 rule 4). */
-const storedAnswers = (act: QueuedAct): string[] =>
-	Array.isArray(act.answered)
-		? act.answered.filter((k): k is string => typeof k === 'string')
-		: [];
+/** What the answers stored with copies of a rejected act hold (§3.6 rule 4). */
+const storedAnswers = (...copies: (QueuedAct | undefined)[]): string[] => [
+	...new Set(
+		copies.flatMap((act) =>
+			Array.isArray(act?.answered)
+				? act.answered.filter((k): k is string => typeof k === 'string')
+				: []
+		)
+	),
+];
+
+/**
+ * Whether answers stored with a refused restrictive act, with those this
+ * tab learnt of (`memory`), answer every restriction it carries.
+ */
+const answeredAll = (core: Core, act: QueuedAct, memory: boolean): boolean => {
+	if (act.status !== 'rejected' || !isRestrictive(act)) {
+		return false;
+	}
+	const keys = ofAccount(act, restrictionKeys(act.command));
+	const known = new Set([
+		...storedAnswers(act),
+		...(memory ? (core.answered.get(act.command.idempotencyKey) ?? []) : []),
+	]);
+	return keys.length > 0 && keys.every((k) => known.has(k));
+};
 
 /**
  * A refused restrictive act stays applied (§3.6 rule 4) until later
@@ -3946,19 +3981,32 @@ const storedAnswers = (act: QueuedAct): string[] =>
  * no longer overrides them. Read over the acts as this tab holds them,
  * with the settlement's own answers (`settled`): a refusal or
  * acknowledgement storage did not take counts too. Answers pruned since
- * count through the keys stored with the refused act; `answered` gives the
- * keys to store now for one not yet superseded, from acknowledgements this
- * write stores.
+ * count through the keys stored with the refused act's copies and those
+ * this tab learnt of (`core.answered`, which this records); `answered`
+ * gives the keys to store now for one not yet superseded, from
+ * acknowledgements this write stores. `apart` holds the superseded ones
+ * only answers storage never took answered (§3.7 rule 6).
  */
 const supersededRejections = function supersededRejections(
 	core: Core,
 	tx: OutboxTx,
 	settled: ReadonlyMap<string, QueuedAct>
-): { superseded: string[]; answered: Map<string, string[]> } {
+): {
+	superseded: string[];
+	apart: Set<string>;
+	answered: Map<string, string[]>;
+} {
+	for (const key of core.answered.keys()) {
+		const held = tx.find(key);
+		if (held === undefined) {
+			core.answered.delete(key);
+		}
+	}
 	const all = withUnrecorded(core, tx.acts())
 		.map((a) => settled.get(a.command.idempotencyKey) ?? a)
 		.filter((a) => belongs(core, a));
 	const superseded: string[] = [];
+	const apart = new Set<string>();
 	const answered = new Map<string, string[]>();
 	for (const [index, rejected] of all.entries()) {
 		if (rejected.status !== 'rejected' || !isRestrictive(rejected)) {
@@ -3967,15 +4015,24 @@ const supersededRejections = function supersededRejections(
 		const later = all
 			.slice(index + 1)
 			.filter((a) => a.status === 'acknowledged' && a.effective === true);
-		const stored = storedAnswers(rejected);
-		const known = new Set([
-			...stored,
-			...later.flatMap((a) => ofAccount(a, answeredKeys(a.command))),
-		]);
-		const keys = ofAccount(rejected, restrictionKeys(rejected.command));
 		const key = rejected.command.idempotencyKey;
-		if (keys.length > 0 && keys.every((k) => known.has(k))) {
+		const stored = storedAnswers(rejected, tx.find(key));
+		const answers = new Set(
+			later.flatMap((a) => ofAccount(a, answeredKeys(a.command)))
+		);
+		const remembered = core.answered.get(key) ?? [];
+		const keys = ofAccount(rejected, restrictionKeys(rejected.command));
+		const heard = keys.filter(
+			(k) => stored.includes(k) || remembered.includes(k) || answers.has(k)
+		);
+		if (heard.length > remembered.length) {
+			core.answered.set(key, heard);
+		}
+		if (keys.length > 0 && heard.length === keys.length) {
 			superseded.push(key);
+			if (!keys.every((k) => stored.includes(k) || answers.has(k))) {
+				apart.add(key);
+			}
 			continue;
 		}
 		const durable = new Set(
@@ -3991,7 +4048,7 @@ const supersededRejections = function supersededRejections(
 			answered.set(key, store);
 		}
 	}
-	return { answered, superseded };
+	return { answered, apart, superseded };
 };
 
 /**
@@ -3999,18 +4056,20 @@ const supersededRejections = function supersededRejections(
  * nor sends them from then on (`superseded`). One only this tab held goes
  * at once. One storage holds leaves it in this write when the answer is
  * shared (kept apart if that write fails); when the answer is this tab's
- * alone it stays there, applied for other tabs, until storage holds a
- * state read after that answer (`mayUnstore`).
+ * alone (or one only such answers superseded, `apart`) it stays there,
+ * applied for other tabs, until storage holds a state read after that
+ * answer (`mayUnstore`).
  */
 const dropSupersededRejections = function dropSupersededRejections(
 	core: Core,
 	tx: OutboxTx,
 	keys: readonly string[],
-	alone: boolean
+	alone: boolean,
+	apart: ReadonlySet<string>
 ): void {
-	const kind: Supersession =
-		alone && !core.outbox.detached ? 'alone' : 'shared';
 	for (const key of keys) {
+		const kind: Supersession =
+			(alone || apart.has(key)) && !core.outbox.detached ? 'alone' : 'shared';
 		const act = tx.find(key);
 		if (act === undefined || !inStorage(tx, act)) {
 			tx.remove(key);
@@ -4262,13 +4321,15 @@ const settleResults = function settleResults(
 			return act === undefined ? [] : [[key, act] as const];
 		})
 	);
-	const { answered, superseded } = supersededRejections(core, tx, answers);
+	const supersession = supersededRejections(core, tx, answers);
+	const { answered, superseded } = supersession;
 	for (const key of superseded) {
 		apart.delete(key);
 	}
-	// Stored with the acknowledgements this write stores: an answer only this tab holds is in no write.
+	// Stored with the acknowledgements this write stores: an answer only this tab holds is in no write
+	// another tab reads. A page without IndexedDB keeps its document in memory, so that answer goes there.
 	for (const [key, keys] of answered) {
-		if (alone && !tx.unsaved(key)) {
+		if (alone && !core.outbox.detached && !tx.unsaved(key)) {
 			continue;
 		}
 		const copy = core.unrecorded.get(key);
@@ -4277,7 +4338,7 @@ const settleResults = function settleResults(
 		}
 		tx.update(key, { answered: keys });
 	}
-	dropSupersededRejections(core, tx, superseded, alone);
+	dropSupersededRejections(core, tx, superseded, alone, supersession.apart);
 	// Anything the server didn't answer goes back to the queue, and so do acts answered apart from storage.
 	for (const act of batch) {
 		const key = act.command.idempotencyKey;

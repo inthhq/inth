@@ -820,7 +820,35 @@ export const createOutbox = function createOutbox(
 		return w;
 	};
 
-	/** Stored acts in order, each once: this tab's copy, else the copy of the most recently live tab. */
+	/**
+	 * A refused act with what every copy this world reads answered: each
+	 * tab stores the answers it settled in its own copy (per-tab documents).
+	 */
+	const withAnswers = (w: World, act: QueuedAct): QueuedAct => {
+		if (layout === 'shared' || act.status !== 'rejected') {
+			return act;
+		}
+		const k = keyOf(act);
+		const answered = new Set(act.answered);
+		for (const d of [w.doc, ...w.others.map((o) => o.doc)]) {
+			for (const copy of d.acts) {
+				if (
+					keyOf(copy) === k &&
+					Array.isArray(copy.answered) &&
+					!hidden(w, copy)
+				) {
+					for (const answer of copy.answered) {
+						answered.add(answer);
+					}
+				}
+			}
+		}
+		return answered.size === (act.answered?.length ?? 0)
+			? act
+			: { ...act, answered: [...answered] };
+	};
+
+	/** Stored acts in order, each once: this tab's copy, else the copy of the most recently live tab, with every copy's answers. */
 	const visibleOf = (w: World): QueuedAct[] => {
 		if (layout === 'shared') {
 			return w.doc.acts;
@@ -835,7 +863,7 @@ export const createOutbox = function createOutbox(
 				}
 			}
 		}
-		return interleave(acts);
+		return interleave(acts.map((a) => withAnswers(w, a)));
 	};
 
 	const ownIn = (w: World, act: QueuedAct): boolean => {
@@ -921,10 +949,14 @@ export const createOutbox = function createOutbox(
 		}
 		// An act whose own append is still ahead is not in storage's order yet: no change sees it.
 		const failed = () => unsaved.filter((a) => !appending.has(keyOf(a)));
-		const find = (k: string): QueuedAct | undefined =>
-			doc.acts.find((a) => keyOf(a) === k) ??
-			visibleOf(w).find((a) => keyOf(a) === k) ??
-			failed().find((a) => keyOf(a) === k);
+		const find = (k: string): QueuedAct | undefined => {
+			const own = doc.acts.find((a) => keyOf(a) === k);
+			return (
+				(own === undefined ? undefined : withAnswers(w, own)) ??
+				visibleOf(w).find((a) => keyOf(a) === k) ??
+				failed().find((a) => keyOf(a) === k)
+			);
+		};
 		const tx: OutboxTx = {
 			acts: () => [...visibleOf(w), ...failed()],
 			adopt(take) {
