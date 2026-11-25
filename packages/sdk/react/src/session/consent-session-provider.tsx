@@ -19,6 +19,7 @@ import type {
 import { useActiveUI, useSetActiveUI } from '~/hooks';
 import { useUIConfig } from '~/ui-config-context';
 
+import { sessionParts } from './links';
 import { ConsentRequiredLinks } from './required-links';
 
 export interface ConsentSessionProviderProps {
@@ -140,6 +141,7 @@ export const ConsentSessionProvider = ({
 			controller,
 			lift: (control, right) => controller.lift(control, right, view),
 			openSettings: host.openSettings,
+			parts: sessionParts,
 			press: (control, options) => {
 				void controller.press(
 					control,

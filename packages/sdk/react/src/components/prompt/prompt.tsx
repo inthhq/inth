@@ -277,9 +277,7 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 		}
 
 		const isPrimary = banner.primaryActions.includes(type);
-		const equal = equalWeight.equal.includes(type)
-			? equalWeight.shared
-			: undefined;
+		const equal = equalWeight?.shared(type);
 
 		switch (type) {
 			case 'reject':
@@ -393,7 +391,7 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 											key={groupKey ? `group-${groupKey}` : `group-${index}`}
 											className={cn(
 												actionStyles.actionGroup,
-												equalWeight.groupClass(filteredItems)
+												equalWeight?.groupClass(filteredItems)
 											)}
 											data-direction={resolvedDirection}
 											data-fill={shouldFillActions ? true : undefined}

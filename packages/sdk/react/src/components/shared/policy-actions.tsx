@@ -1,13 +1,12 @@
 'use client';
 
 import actionStyles from '@inth/sdk/ui/styles/components/consent-actions';
-import { resolveActionAppearance } from '@inth/sdk/ui/theme';
-import type { ConsentActionKey } from '@inth/sdk/ui/theme';
-import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
 import { Fragment } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 
 import type { HeadlessConsentSurfaceState } from '~/component-hooks/use-headless-consent-ui';
+import { useSessionSurface } from '~/context/session-surface-context';
+import type { EqualWeight } from '~/context/session-surface-context';
 import { useTheme } from '~/hooks/use-theme';
 import type { CSSPropertiesWithVars, CSSVariables } from '~/types/theme';
 import { cnExt as cn } from '~/utils/cn';
@@ -62,44 +61,13 @@ interface PolicyActionsRendererProps<TAction extends string> {
 	leading?: ReactNode;
 }
 
-/**
- * A `weight: 'equal'` group's one look (§4.6): the lead action's theme
- * appearance for every action in it, and the group class that sizes them
- * alike. Nothing outside a contract-2 session.
- */
+/** Contract 2: one look for a `weight: 'equal'` group (§4.6); nothing on a contract-1 page. */
 export const useEqualWeight = function useEqualWeight(state: {
 	equal?: readonly string[];
 	primaryActions: readonly string[];
-}): {
-	equal: readonly string[];
-	shared: Pick<ConsentButtonProps, 'mode' | 'variant'> | undefined;
-	groupClass: (group: readonly string[]) => string | undefined;
-} {
+}): EqualWeight | undefined {
 	const { theme } = useTheme();
-	const equal = state.equal ?? [];
-	const [lead] = equal;
-	const appearance =
-		lead === undefined
-			? undefined
-			: resolveActionAppearance(
-					theme,
-					lead as ConsentActionKey,
-					state.primaryActions.includes(lead)
-				);
-	const shared = appearance && {
-		mode: appearance.mode as ConsentButtonProps['mode'],
-		variant: (appearance.variant === 'primary'
-			? 'primary'
-			: 'neutral') as ConsentButtonProps['variant'],
-	};
-	return {
-		equal,
-		groupClass: (group) =>
-			shared && group.some((a) => equal.includes(a))
-				? SESSION_CLASSES.equalWeight
-				: undefined,
-		shared,
-	};
+	return useSessionSurface()?.parts.equalWeight(state, theme);
 };
 
 export const PolicyActionsRenderer = <TAction extends string>({
@@ -112,7 +80,7 @@ export const PolicyActionsRenderer = <TAction extends string>({
 	leading,
 }: PolicyActionsRendererProps<TAction>) => {
 	const { shouldFillActions } = state;
-	const { shared, equal, groupClass } = useEqualWeight(state);
+	const equalWeight = useEqualWeight(state);
 	const isColumn = state.direction === 'column';
 	const isSplit = state.actionGroups.length > 1;
 	const actionStyle = shouldFillActions
@@ -141,7 +109,7 @@ export const PolicyActionsRenderer = <TAction extends string>({
 						actionStyles.actionGroup,
 						shouldFillActions && classNames.footerSubGroupFill,
 						isColumn && classNames.footerSubGroupColumn,
-						groupClass(group)
+						equalWeight?.groupClass(group)
 					)}
 					data-direction={state.direction}
 					data-fill={shouldFillActions ? true : undefined}
@@ -153,7 +121,7 @@ export const PolicyActionsRenderer = <TAction extends string>({
 							isPrimary: state.primaryActions.includes(action),
 							key: itemKey,
 							style: actionStyle,
-							...(shared && equal.includes(action) ? shared : undefined),
+							...equalWeight?.shared(action),
 						};
 
 						return (

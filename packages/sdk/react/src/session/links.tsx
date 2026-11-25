@@ -1,0 +1,436 @@
+'use client';
+
+import accordionStyles from '@inth/sdk/ui/styles/components/accordion';
+import styles from '@inth/sdk/ui/styles/components/consent-banner';
+import { resolveActionAppearance } from '@inth/sdk/ui/theme';
+import type { ConsentActionKey, Theme } from '@inth/sdk/ui/theme';
+import type { SurfaceRowView } from '@inth/sdk/ui/utils/envelope-controller';
+import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
+import type {
+	SurfaceControl,
+	SurfaceLabel,
+} from '@inth/sdk/ui/utils/envelope-surface';
+import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
+import { forwardRef as createForwardRef, useMemo } from 'react';
+import type { MouseEvent, ReactNode, Ref } from 'react';
+
+import {
+	composeRefs,
+	useComposedRefs,
+} from '~/components/shared/libs/compose-refs';
+import { Slot } from '~/components/shared/libs/slot';
+import { Box } from '~/components/shared/primitives/box';
+import type { BoxProps } from '~/components/shared/primitives/box';
+import type { ConsentButtonProps } from '~/components/shared/primitives/button.types';
+import * as PreferenceItem from '~/components/shared/ui/preference-item';
+import * as RadixSwitch from '~/components/shared/ui/switch';
+import { useConsentTracking } from '~/context/consent-tracking-context';
+import { useSessionSurface } from '~/context/session-surface-context';
+import type {
+	EqualWeight,
+	SessionParts,
+	SessionRightLinkProps,
+	SessionRowProps,
+	SessionSurface,
+} from '~/context/session-surface-context';
+import { usePolicyRule } from '~/hooks';
+import { useTheme } from '~/hooks/use-theme';
+import { useUIConfig } from '~/ui-config-context';
+import { getSlotProps, mergeSlotProps } from '~/utils/merge-slot-props';
+
+import {
+	boundContent,
+	ControlLabel,
+	OptOutIcon,
+	refuseOverride,
+} from './parts';
+
+/** Replaced by the app's bundler. */
+declare const process: { env: { NODE_ENV?: string } };
+
+/**
+ * A right link, the notice-at-collection link or close, bound to its
+ * envelope control. A locked control renders the pack's text whatever
+ * `children` or `aria-label` say (§4.2 locked controls).
+ */
+const SessionRightLink = createForwardRef<
+	HTMLButtonElement,
+	SessionRightLinkProps
+>(
+	(
+		{
+			control,
+			controlRight,
+			children,
+			asChild,
+			className,
+			style,
+			noStyle,
+			onClick,
+			right,
+			...props
+		},
+		ref
+	) => {
+		const session = useSessionSurface();
+		const policy = usePolicyRule();
+		const { components } = useUIConfig();
+		const { noStyle: contextNoStyle } = useTheme();
+		const { uiSource } = useConsentTracking();
+		const entry = session?.envelope?.controls.find((c) => c.id === control);
+		const bindRef = session?.bindRef;
+		const entryId = entry?.id;
+		const entryRef = useMemo(
+			() => (entryId ? bindRef?.(entryId) : undefined),
+			[bindRef, entryId]
+		);
+		const composedRef = useComposedRefs(
+			ref as Ref<HTMLButtonElement>,
+			entryRef
+		);
+		if (!(session && entry)) {
+			return null;
+		}
+		const groupLabel = session.rightEntries.find(
+			(e) => e.control.id === control && e.right === controlRight
+		)?.label;
+		const label = groupLabel ?? (
+			<>
+				<ControlLabel
+					surface={session}
+					control={entry}
+					fallback={entry.kind === 'close' ? session.closeText : undefined}
+				/>
+				<OptOutIcon control={entry} />
+			</>
+		);
+		const named = entry.locked && 'aria-label' in props;
+		if (named) {
+			refuseOverride(entry, 'accessible name');
+		}
+		const domProps = named
+			? Object.fromEntries(
+					Object.entries(props).filter(([key]) => key !== 'aria-label')
+				)
+			: props;
+		const source = uiSource === 'banner' ? 'banner' : 'dialog';
+		const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
+			onClick?.(event);
+			if (event.defaultPrevented) {
+				return;
+			}
+			if (entry.kind === 'right-link') {
+				session.pressRight(entry.id, source, controlRight);
+			} else if (entry.kind === 'close') {
+				session.close();
+			} else {
+				session.press(entry.id, { source });
+			}
+		};
+		const Comp = asChild ? Slot : 'button';
+		return (
+			<Comp
+				ref={composedRef}
+				type={asChild ? undefined : 'button'}
+				{...mergeSlotProps(getSlotProps(components, 'banner.rightLink'), {
+					baseClassName: styles.rightLink,
+					className,
+					noStyle: noStyle ?? contextNoStyle,
+					style,
+				})}
+				data-action="right"
+				data-right={right}
+				data-inth-control={entry.id}
+				data-inth-rights={policy.rights.join(' ')}
+				data-testid={`consent-banner-right-link-${entry.id}`}
+				onClick={handleClick}
+				{...domProps}
+			>
+				{boundContent(session, entry, children, asChild, label)}
+			</Comp>
+		);
+	}
+);
+
+SessionRightLink.displayName = 'SessionRightLink';
+
+/** A first-layer objection switch; visible, it delivers its objection route (§4.6). */
+const SessionObjection = ({
+	session,
+	control,
+}: {
+	session: SessionSurface;
+	control: SurfaceControl;
+}) => {
+	const { bindRef, carrierRef } = session;
+	const ref = useMemo(
+		() =>
+			composeRefs(bindRef(control.id), carrierRef(`objection:${control.id}`)),
+		[bindRef, carrierRef, control.id]
+	);
+	const view = session.banner?.view ?? null;
+	return (
+		<RadixSwitch.Root
+			ref={ref}
+			aria-label={session.text.label(control)}
+			checked={control.value === true}
+			data-inth-carrier={`objection:${control.id}`}
+			data-inth-control={control.id}
+			onCheckedChange={(value: boolean) => {
+				void session.controller.press(
+					control.id,
+					{ source: 'banner', value },
+					view
+				);
+			}}
+			size="small"
+		/>
+	);
+};
+
+/** The two-step lift's confirmation, open until the deadline (§10.7). */
+const LiftConfirmation = ({ session }: { session: SessionSurface }) => {
+	const { confirm } = session;
+	if (!confirm) {
+		return null;
+	}
+	const deadline = new Date(confirm.deadline);
+	return (
+		<output
+			role="alert"
+			data-deadline={deadline.toISOString()}
+			data-testid="consent-widget-confirm-lift"
+		>
+			{session.confirmText}{' '}
+			<time dateTime={deadline.toISOString()}>
+				{deadline.toLocaleTimeString(session.text.language, {
+					hour: '2-digit',
+					minute: '2-digit',
+				})}
+			</time>
+			<button
+				type="button"
+				data-testid="consent-widget-confirm-lift-yes"
+				onClick={() => session.confirmLift()}
+			>
+				{session.confirmYesText}
+			</button>
+			<button
+				type="button"
+				data-testid="consent-widget-confirm-lift-cancel"
+				onClick={() => session.cancelLift()}
+			>
+				{session.cancelText}
+			</button>
+		</output>
+	);
+};
+
+/**
+ * The envelope's links on a surface (impl/sdk.md §4.2), composed from the
+ * right-link part. The banner shows its first-layer rights, objection
+ * switches and close; settings list each right with its status, a separate
+ * "allow again" and the two-step confirmation. The links required on every
+ * page are `ConsentSessionProvider`'s own region.
+ */
+const SessionLinks = createForwardRef<
+	HTMLDivElement,
+	Omit<BoxProps, 'slotKey'> & { layer: 'first' | 'settings' }
+>(({ layer, ...props }, ref) => {
+	const session = useSessionSurface();
+	if (!session) {
+		return null;
+	}
+	const shown = layer === 'first' ? session.banner : null;
+	const rights =
+		layer === 'first'
+			? (shown?.rights ?? []).map((control) => ({
+					control,
+					exercised: (control.exercised?.length ?? 0) > 0,
+					right: undefined,
+				}))
+			: session.rightEntries;
+	const objections = shown?.objections ?? [];
+	const close = shown?.close;
+	if (rights.length + objections.length === 0 && !(close || session.confirm)) {
+		return null;
+	}
+	return (
+		<Box
+			ref={ref}
+			baseClassName={styles.rights}
+			data-testid={`consent-${layer === 'first' ? 'banner' : 'dialog'}-links`}
+			slotKey="banner.rights"
+			{...props}
+		>
+			{rights.map(({ control: c, right, exercised }) => (
+				<span key={`${c.id}:${right ?? ''}`}>
+					<SessionRightLink
+						control={c.id}
+						controlRight={right}
+					/>
+					{exercised ? (
+						<output data-testid={`consent-control-status-${c.id}`}>
+							{' '}
+							{session.exercisedText}
+						</output>
+					) : null}
+					{exercised && layer === 'settings' ? (
+						<button
+							type="button"
+							data-testid={`consent-control-lift-${right ?? c.id}`}
+							onClick={() => session.lift(c.id, right)}
+						>
+							{session.liftText}
+						</button>
+					) : null}
+				</span>
+			))}
+			{objections.map((c) => (
+				<SessionObjection
+					key={c.id}
+					session={session}
+					control={c}
+				/>
+			))}
+			{close ? <SessionRightLink control={close.id} /> : null}
+			{layer === 'settings' ? <LiftConfirmation session={session} /> : null}
+		</Box>
+	);
+});
+
+SessionLinks.displayName = 'SessionLinks';
+
+/**
+ * An envelope row (impl/sdk.md §4.2) in the category row's markup. Its note
+ * and nested operation, separate and step rows sit under the switch row,
+ * always visible, so the render check finds every control.
+ */
+const SessionRow = ({ row, noStyle, Trigger, Switch }: SessionRowProps) => {
+	const session = useSessionSurface();
+	const bindRef = session?.bindRef;
+	const ref = useMemo(() => bindRef?.(row.id), [bindRef, row.id]);
+	if (!session) {
+		return null;
+	}
+	return (
+		<PreferenceItem.Root
+			className={noStyle ? undefined : accordionStyles.item}
+			data-testid={`consent-widget-accordion-item-${row.id}`}
+			disabled={row.disabled}
+			noStyle
+			slotKey="accordion-item.root"
+		>
+			<Trigger slotKey="accordion.triggerRow">
+				<PreferenceItem.Header
+					noStyle
+					slotKey="accordion.header"
+				>
+					<PreferenceItem.Title
+						className={noStyle ? undefined : accordionStyles.title}
+						lang={row.lang === session.text.language ? undefined : row.lang}
+						noStyle
+						slotKey="accordion.title"
+					>
+						{row.title}
+					</PreferenceItem.Title>
+				</PreferenceItem.Header>
+				<PreferenceItem.Control
+					className={noStyle ? undefined : accordionStyles.control}
+					noStyle
+					slotKey="accordion.control"
+				>
+					<Switch
+						ref={ref}
+						aria-label={row.title}
+						checked={row.checked}
+						data-inth-control={row.id}
+						data-testid={`consent-widget-switch-${row.id}`}
+						disabled={row.disabled}
+						onCheckedChange={(value: boolean) => session.toggle(row.id, value)}
+						size="small"
+					/>
+				</PreferenceItem.Control>
+			</Trigger>
+			{row.note || row.children.length > 0 ? (
+				<div
+					className={noStyle ? undefined : accordionStyles.list}
+					data-testid={`consent-widget-nested-${row.id}`}
+				>
+					{row.note ? <p>{row.note}</p> : null}
+					{row.children.map((child: SurfaceRowView) => (
+						<SessionRow
+							key={child.id}
+							row={child}
+							noStyle={noStyle}
+							Trigger={Trigger}
+							Switch={Switch}
+						/>
+					))}
+				</div>
+			) : null}
+		</PreferenceItem.Root>
+	);
+};
+
+/** A `weight: 'equal'` group's one look (§4.6): the lead action's appearance for every action in it. */
+const equalWeight = function equalWeight(
+	state: { equal?: readonly string[]; primaryActions: readonly string[] },
+	theme: Theme | undefined
+): EqualWeight {
+	const equal = state.equal ?? [];
+	const [lead] = equal;
+	if (lead === undefined) {
+		return { groupClass: () => undefined, shared: () => undefined };
+	}
+	const appearance = resolveActionAppearance(
+		theme,
+		lead as ConsentActionKey,
+		state.primaryActions.includes(lead)
+	);
+	const look: Pick<ConsentButtonProps, 'mode' | 'variant'> = {
+		mode: appearance.mode as ConsentButtonProps['mode'],
+		variant: appearance.variant === 'primary' ? 'primary' : 'neutral',
+	};
+	return {
+		groupClass: (group) =>
+			group.some((a) => equal.includes(a))
+				? SESSION_CLASSES.equalWeight
+				: undefined,
+		shared: (action) => (equal.includes(action) ? look : undefined),
+	};
+};
+
+/**
+ * First-layer text: `children` unless the pack locked the slot, which
+ * `children` cannot replace (§5.3), with `lang` and `dir` for text kept in
+ * another language (§5.4).
+ */
+const bannerText = function bannerText(
+	session: SessionSurface,
+	which: 'title' | 'body',
+	children: ReactNode
+): { content: ReactNode; lang?: string; dir?: 'ltr' | 'rtl' } {
+	const shown: SurfaceLabel | null | undefined = session.banner?.[which];
+	let content = children;
+	if (shown?.locked && children !== undefined) {
+		if (process.env.NODE_ENV !== 'production') {
+			console.error(
+				`@inth/react: firstLayer.${which} is locked; the pack's text stays and the override is ignored.`
+			);
+		}
+		content = undefined;
+	}
+	return shown && shown.lang !== session.text.language
+		? { content, dir: getTextDirection(shown.lang), lang: shown.lang }
+		: { content };
+};
+
+/** The contract-2 renderers the stock components hand over to under `ConsentSessionProvider`. */
+export const sessionParts: SessionParts = {
+	Links: SessionLinks,
+	RightLink: SessionRightLink,
+	Row: SessionRow,
+	bannerText,
+	equalWeight,
+};
