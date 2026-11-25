@@ -55,7 +55,12 @@ const PURPOSES: ReadonlySet<string> = new Set<AllConsentNames>([
 	'marketing',
 ]);
 
-/** The key a purpose gates on: `site-${purpose}` once declared (§10.1). */
+/**
+ * The key a purpose gates on: `site-${purpose}` once declared (§10.1).
+ * Until then a `necessary` claim reads the functionality gate: the engine
+ * resolves an unattested custom `necessary` as `functionality`, but the
+ * synthetic `purpose:necessary` gate is open wherever necessary is exempt.
+ */
 export const purposeKey = function purposeKey(
 	purpose: string,
 	snapshot: Pick<ConsentSnapshot, 'policy'>
@@ -64,9 +69,10 @@ export const purposeKey = function purposeKey(
 		return null;
 	}
 	const site = `site-${purpose}`;
-	return snapshot.policy?.operations.some((op) => op.key === site)
-		? site
-		: `purpose:${purpose}`;
+	if (snapshot.policy?.operations.some((op) => op.key === site)) {
+		return site;
+	}
+	return `purpose:${purpose === 'necessary' ? 'functionality' : purpose}`;
 };
 
 /**
