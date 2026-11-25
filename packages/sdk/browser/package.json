@@ -110,6 +110,7 @@
 		"./inth.headless.js": "./dist/inth.headless.js",
 		"./inth.devtools.js": "./dist/inth.devtools.js",
 		"./inth.gpp.js": "./dist/inth.gpp.js",
+		"./inth.session.js": "./dist/inth.session.js",
 		"./iab": {
 			"types": "./dist-types/iab.d.ts",
 			"import": "./dist/iab.js",
