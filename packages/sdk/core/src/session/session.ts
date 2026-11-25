@@ -1755,7 +1755,8 @@ const mirrorable = (core: Core, act: QueuedAct): boolean =>
 const sendable = (core: Core, act: QueuedAct): boolean =>
 	mirrorable(core, act) &&
 	(act.command.scope !== 'known-person' || core.account !== null) &&
-	(core.tx ?? core.outbox).claimable(act);
+	(core.tx ?? core.outbox).claimable(act) &&
+	core.tx?.adopted(act) !== true;
 
 /**
  * The account a batch of this act is sent as: this session's for acts of
@@ -5378,13 +5379,20 @@ const takeNext = async function takeNext(
 				}
 			}
 		}
-		if (requeue && recordAgain(core, tx)) {
+		// Acts of a gone tab stored in this write go out in their place, from the next transaction.
+		if (requeue && (tx.adopting() || recordAgain(core, tx))) {
 			tx.afterCommit(() => {
 				queuedAgain = true;
 			});
 			return 'again';
 		}
 		const batch = takeBatch(core, tx, fence.shared);
+		if (batch === null && tx.adopting()) {
+			// A gone tab's acts keep their place unsent until a write stores them: the next flush tries again.
+			const again = () => flushLater(core, backoffMs(1));
+			tx.afterCommit(again);
+			tx.afterAbort(again);
+		}
 		if (batch !== null) {
 			const begin = () => {
 				batch.post = post(core, fence, batch);

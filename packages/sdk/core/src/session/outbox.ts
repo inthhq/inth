@@ -123,6 +123,12 @@ export const EXPANDING_RETRY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 export const TAB_STALE_MS = 10_000;
 /** How often a tab with stored acts renews its heartbeat. */
 export const TAB_HEARTBEAT_MS = TAB_STALE_MS / 3;
+/**
+ * A pending key not rewritten for this long belongs to a tab that is gone:
+ * longer than a hidden tab's timers may be held back (browsers run them as
+ * rarely as once a minute), as a live tab's acts are its own to store.
+ */
+export const PENDING_STALE_MS = 2 * 60 * 1000;
 
 export const isRestrictive = (act: QueuedAct): boolean =>
 	classifyAction(act.command.action) === 'restrictive';
@@ -177,6 +183,14 @@ export interface OutboxDoc {
 	next?: number;
 	/** Per-tab documents: settled sequences per origin tab. */
 	origins?: Record<string, OriginMarks>;
+	/**
+	 * Shared document: acts stored from another tab's pending key, with when.
+	 * That tab may be alive and hold them still: no tab takes them from a
+	 * pending key or its memory again.
+	 */
+	fromPending?: Record<string, number>;
+	/** Shared document: acts a tab stored that its pending key still lists, while it does. */
+	listedStored?: string[];
 }
 
 const emptyDoc = (): OutboxDoc => ({
@@ -287,6 +301,18 @@ const parse = function parse(raw: string | null): OutboxDoc {
 			// An act stored without its own clear generation has the document's.
 			.map((a) => (typeof a.clearGen === 'number' ? a : { ...a, clearGen }));
 		const doc: OutboxDoc = { acts, clearGen, streams, v: 3 };
+		if (Array.isArray(value.listedStored)) {
+			doc.listedStored = value.listedStored.filter(
+				(k): k is string => typeof k === 'string'
+			);
+		}
+		if (typeof value.fromPending === 'object' && value.fromPending !== null) {
+			doc.fromPending = Object.fromEntries(
+				Object.entries(value.fromPending).filter(
+					(e): e is [string, number] => typeof e[1] === 'number'
+				)
+			);
+		}
 		if (typeof value.tab === 'string') {
 			doc.tab = value.tab;
 			doc.beat = num(value.beat);
@@ -329,6 +355,10 @@ export interface OutboxTx {
 	unsaved: (idempotencyKey: string) => boolean;
 	/** Per-tab documents: copies the acts of stale tabs that `take` accepts into this tab's document. */
 	adopt: (take: (act: QueuedAct) => boolean) => void;
+	/** Whether this transaction stores acts of a gone tab's pending key: none is sent before it is stored. */
+	adopting: () => boolean;
+	/** Whether this transaction stores the act from a gone tab's pending key: it keeps its place, unsent. */
+	adopted: (act: QueuedAct) => boolean;
 	/** Runs once this transaction is stored, still under the store lock; never if the write failed. */
 	afterCommit: (run: () => void) => void;
 	/** Runs if this transaction's write failed. */
@@ -379,9 +409,9 @@ export interface Outbox {
 	/** Takes a clear generation the authority holds that storage may not show yet. */
 	observeClear: (gen: number) => void;
 	/**
-	 * Shows the act at once and stores it in the next transaction; resolves
-	 * once tried. `prepare` runs in that transaction just before (the act's
-	 * envelope body, so no other tab sees the act without it).
+	 * Shows the act at once, writes it to this tab's pending key, and stores
+	 * it in the next transaction; resolves once tried. `prepare` runs first
+	 * (the act's envelope body, so no other tab sees the act without it).
 	 */
 	append: (act: QueuedAct, prepare?: () => void) => Promise<void>;
 	/** Runs `change` synchronously on the latest documents under the store lock, then stores this tab's. */
@@ -519,7 +549,39 @@ interface World {
 	others: OtherDoc[];
 	/** The clear generation storage holds, before a clear this tab asked for. */
 	stored: number;
+	/** Other tabs' acts their own transaction has not stored yet, from their pending keys. */
+	pending: QueuedAct[];
+	/** Those of tabs gone (their key not rewritten for `PENDING_STALE_MS`): any tab stores them. */
+	stalePending: Set<string>;
+	/** Stale pending keys as read whose acts storage records: removed by this transaction. */
+	pendingKeys: { key: string; raw: string }[];
 }
+
+/** A pending key: when its tab last wrote it, and its acts. */
+interface PendingDoc {
+	at: number;
+	acts: QueuedAct[];
+}
+
+/** A pending key's contents; no acts when it is unreadable. */
+const parsePending = function parsePending(raw: string): PendingDoc {
+	try {
+		const value = JSON.parse(raw) as Partial<PendingDoc> | null;
+		const acts = Array.isArray(value?.acts) ? value.acts : [];
+		return {
+			acts: acts.filter(
+				(a): a is QueuedAct =>
+					typeof a === 'object' &&
+					a !== null &&
+					a.v === 1 &&
+					typeof a.command?.idempotencyKey === 'string'
+			),
+			at: num(value?.at),
+		};
+	} catch {
+		return { acts: [], at: 0 };
+	}
+};
 
 export const storeKeys = function storeKeys(store: KeyValueStore): string[] {
 	const out: string[] = [];
@@ -582,6 +644,13 @@ export const createOutbox = function createOutbox(
 	let detached = false;
 	const prefix = `${key}:`;
 	const ownKey = layout === 'tab' ? `${prefix}${tab}` : key;
+	/**
+	 * Each tab's acts not yet stored by a transaction, under its own key and
+	 * written at once: the store lock may be granted only after the page is
+	 * gone, and a reload must not lose a choice. Only that tab writes it.
+	 */
+	const pendingPrefix = `${key}-pending:`;
+	const ownPendingKey = `${pendingPrefix}${tab}`;
 	const now = options.now ?? (() => Date.now());
 	const setTimer = options.setTimer ?? null;
 	const pause =
@@ -615,6 +684,9 @@ export const createOutbox = function createOutbox(
 	};
 	let highestClear = 0;
 	let writable = true;
+	let pendingWritten: string | null = null;
+	let pendingAt = 0;
+	let pendingBeat = false;
 	/** The next sequence this tab gives its own acts (per-tab documents). */
 	let nextSeq = 1;
 	let unsaved: QueuedAct[] = [];
@@ -628,6 +700,57 @@ export const createOutbox = function createOutbox(
 		barriers.some((b) => b.keys.has(keyOf(act)));
 	let onDrop: Outbox['onDrop'];
 	let onUnsaved: Outbox['onUnsaved'];
+
+	/**
+	 * Stores this tab's unsaved acts under its pending key, or removes the
+	 * key once there are none. An act built under a clear not yet stored
+	 * stays out: until that clear has its generation no other tab can tell
+	 * whether a clear drops it (rule 7). A page without timers writes none:
+	 * it cannot keep the key fresh, and another tab would take its acts
+	 * while it still holds them.
+	 */
+	const writePending = (): void => {
+		if (
+			store === null ||
+			detached ||
+			layout !== 'shared' ||
+			setTimer === null
+		) {
+			return;
+		}
+		const shown = unsaved.filter(
+			(a) => !barred(a) && (a.clearGen ?? 0) <= highestClear
+		);
+		const acts = shown.length === 0 ? null : JSON.stringify(shown);
+		// Rewritten while this tab holds them, whether or not a write fails, so no other tab takes it for gone.
+		if (acts !== null && !pendingBeat) {
+			pendingBeat = true;
+			setTimer(() => {
+				pendingBeat = false;
+				writePending();
+			}, TAB_HEARTBEAT_MS);
+		}
+		if (
+			acts === pendingWritten &&
+			(acts === null || now() - pendingAt < TAB_HEARTBEAT_MS)
+		) {
+			return;
+		}
+		const raw =
+			acts === null ? null : JSON.stringify({ acts: shown, at: now() });
+		try {
+			if (raw === null) {
+				store.removeItem(ownPendingKey);
+			} else {
+				store.setItem(ownPendingKey, raw);
+			}
+			pendingWritten = acts;
+			pendingAt = now();
+		} catch {
+			// Storage full: the acts stay in this tab's memory, reported as not durable, and the key as
+			// last written. The next transaction records what it lists that this tab no longer holds.
+		}
+	};
 	/** One clear not yet stored; clears asked for meanwhile join it. */
 	let pendingClear: {
 		/** The latest generation the session reset to for it. */
@@ -769,6 +892,47 @@ export const createOutbox = function createOutbox(
 		return Math.max(pendingClear.goal, w.doc.clearGen);
 	};
 
+	/**
+	 * Other tabs' acts their own transaction has not stored yet, from their
+	 * pending keys (shared document): shown at once, and stored by any tab
+	 * once that tab's key is stale.
+	 */
+	const readPending = (w: World, cleared: number): void => {
+		if (store === null || detached || layout !== 'shared') {
+			return;
+		}
+		const { doc } = w;
+		const recorded = new Set([
+			...doc.acts.map(keyOf),
+			...Object.keys(doc.fromPending ?? {}),
+			...(doc.listedStored ?? []),
+		]);
+		const known = new Set([...recorded, ...unsaved.map(keyOf)]);
+		for (const k of storeKeys(store)) {
+			const pendingRaw =
+				k.startsWith(pendingPrefix) && k !== ownPendingKey ? read(k) : null;
+			if (pendingRaw === null) {
+				continue;
+			}
+			const pendingDoc = parsePending(pendingRaw);
+			const stale = now() - pendingDoc.at > PENDING_STALE_MS;
+			// Removed only once storage, as read here, records every act it lists: never in the write
+			// that stores them, which another tab may see after the removal.
+			if (stale && pendingDoc.acts.every((a) => recorded.has(keyOf(a)))) {
+				w.pendingKeys.push({ key: k, raw: pendingRaw });
+			}
+			for (const act of pendingDoc.acts) {
+				if (!known.has(keyOf(act)) && (act.clearGen ?? 0) >= cleared) {
+					known.add(keyOf(act));
+					w.pending.push(act);
+					if (stale) {
+						w.stalePending.add(keyOf(act));
+					}
+				}
+			}
+		}
+	};
+
 	const load = (): World => {
 		const raw = read(ownKey);
 		const doc = parse(raw);
@@ -807,10 +971,23 @@ export const createOutbox = function createOutbox(
 		// A wiped store never takes the clear generation back.
 		highestClear = stored;
 		doc.clearGen = stored;
-		const w: World = { doc, others, stored };
+		const w: World = {
+			doc,
+			others,
+			pending: [],
+			pendingKeys: [],
+			stalePending: new Set(),
+			stored,
+		};
 		doc.acts = doc.acts.filter((a) => !hidden(w, a));
 		const cleared = applyPending(w);
+		readPending(w, cleared);
 		unsaved = unsaved.filter((a) => {
+			// Another tab took it from this tab's pending key: its copy is the one now.
+			if (doc.fromPending?.[keyOf(a)] !== undefined) {
+				appending.delete(keyOf(a));
+				return false;
+			}
 			if (barred(a) || (a.clearGen ?? 0) >= cleared) {
 				return true;
 			}
@@ -852,7 +1029,9 @@ export const createOutbox = function createOutbox(
 	/** Stored acts in order, each once: this tab's copy, else the copy of the most recently live tab, with every copy's answers. */
 	const visibleOf = (w: World): QueuedAct[] => {
 		if (layout === 'shared') {
-			return w.doc.acts;
+			return w.pending.length === 0
+				? w.doc.acts
+				: [...w.doc.acts, ...w.pending];
 		}
 		const seen = new Set(w.doc.acts.map(keyOf));
 		const acts = [...w.doc.acts];
@@ -877,7 +1056,14 @@ export const createOutbox = function createOutbox(
 
 	const claimableIn = (w: World, act: QueuedAct): boolean => {
 		const k = keyOf(act);
-		if (layout === 'shared' || ownIn(w, act)) {
+		if (ownIn(w, act)) {
+			return true;
+		}
+		// Another tab's act not stored yet: that tab stores it, or another once it is gone; no tab sends it before.
+		if (w.pending.some((a) => keyOf(a) === k)) {
+			return false;
+		}
+		if (layout === 'shared') {
 			return true;
 		}
 		return (
@@ -892,7 +1078,6 @@ export const createOutbox = function createOutbox(
 		change: (tx: OutboxTx) => unknown;
 		/** The unsaved act this change stores first. */
 		append?: string;
-		prepare?: () => void;
 		resolve: (value: unknown) => void;
 		reject: (error: unknown) => void;
 	}[] = [];
@@ -915,8 +1100,35 @@ export const createOutbox = function createOutbox(
 		const w = load();
 		const { doc } = w;
 		const moved = new Set<string>();
+		/** Acts this transaction stores from this tab's own memory: its pending key may list them. */
+		const ownStored = new Set<string>();
+		/** Acts this transaction takes from a gone tab's pending key: no tab sends one before it is stored. */
+		const adopting = new Set<string>();
+		// This tab's pending key could not be rewritten: what it still lists that this tab no longer holds
+		// was stored or settled, and no tab takes it from there.
+		if (layout === 'shared' && pendingWritten !== null) {
+			const holding = new Set(unsaved.map(keyOf));
+			for (const act of JSON.parse(pendingWritten) as QueuedAct[]) {
+				if (!holding.has(keyOf(act))) {
+					doc.fromPending = { ...doc.fromPending, [keyOf(act)]: now() };
+				}
+			}
+		}
 		const commits: (() => void)[] = [];
 		const aborts: (() => void)[] = [];
+		const place = (act: QueuedAct): void => {
+			if (layout === 'tab') {
+				const seq = doc.next ?? 1;
+				doc.next = seq + 1;
+				nextSeq = seq + 1;
+				doc.acts.push({ ...act, origin: tab, seq });
+			} else {
+				const ledger = ledgerFor(w, streamOfAct(act));
+				const seq = ledger.next;
+				ledger.next += 1;
+				doc.acts.push({ ...act, seq });
+			}
+		};
 		/**
 		 * Stores one unsaved act: next in its stream (shared) or in this tab's
 		 * acts. One left `sent`, or a refused restrictive one the mirror still
@@ -929,19 +1141,31 @@ export const createOutbox = function createOutbox(
 				return;
 			}
 			unsaved = unsaved.filter((a) => a !== act);
-			if (layout === 'tab') {
-				const seq = doc.next ?? 1;
-				doc.next = seq + 1;
-				nextSeq = seq + 1;
-				doc.acts.push({ ...act, origin: tab, seq });
-			} else {
-				const ledger = ledgerFor(w, streamOfAct(act));
-				const seq = ledger.next;
-				ledger.next += 1;
-				doc.acts.push({ ...act, seq });
+			// Another tab stored it from this tab's pending key: that copy is the one, or it settled.
+			if (
+				visibleOf(w).some((a) => keyOf(a) === k) ||
+				doc.fromPending?.[k] !== undefined ||
+				doc.listedStored?.includes(k) === true
+			) {
+				return;
 			}
+			place(act);
 			moved.add(k);
+			ownStored.add(k);
 		};
+		// Acts of a tab gone before its transaction ran, from its pending key: stored like a stale tab's, by a
+		// tab whose writes are stored (one whose last write failed would hold them up behind it).
+		if (layout === 'shared' && writable) {
+			for (const act of w.pending) {
+				if (w.stalePending.has(keyOf(act)) && isMirrored(act)) {
+					place(act);
+					adopting.add(keyOf(act));
+					doc.fromPending = { ...doc.fromPending, [keyOf(act)]: now() };
+				}
+			}
+			w.pending = w.pending.filter((a) => !w.stalePending.has(keyOf(a)));
+			w.stalePending.clear();
+		}
 		// Acts an earlier write failed to store go in first, in the order this tab built them.
 		for (const act of [...unsaved]) {
 			if (!appending.has(keyOf(act))) {
@@ -980,6 +1204,8 @@ export const createOutbox = function createOutbox(
 					}
 				}
 			},
+			adopted: (act) => adopting.has(keyOf(act)),
+			adopting: () => adopting.size > 0,
 			afterAbort(run) {
 				aborts.push(run);
 			},
@@ -1035,7 +1261,6 @@ export const createOutbox = function createOutbox(
 			try {
 				if (p.append !== undefined) {
 					appending.delete(p.append);
-					p.prepare?.();
 					moveIn(p.append);
 				}
 				return { ok: true as const, value: p.change(tx) };
@@ -1084,9 +1309,49 @@ export const createOutbox = function createOutbox(
 				ledger.exceptions = [];
 			}
 		}
+		if (layout === 'shared' && store !== null && !detached) {
+			const listed = new Set<string>();
+			for (const k of storeKeys(store)) {
+				const raw = k.startsWith(pendingPrefix) ? read(k) : null;
+				for (const act of raw === null ? [] : parsePending(raw).acts) {
+					listed.add(keyOf(act));
+				}
+			}
+			const still = [
+				...new Set([...(doc.listedStored ?? []), ...ownStored]),
+			].filter((k) => listed.has(k));
+			if (still.length > 0) {
+				doc.listedStored = still;
+			} else {
+				delete doc.listedStored;
+			}
+		}
+		if (doc.fromPending !== undefined) {
+			const kept = Object.entries(doc.fromPending)
+				.filter(([, at]) => now() - at <= EXPANDING_RETRY_WINDOW_MS)
+				.sort(([, x], [, y]) => y - x)
+				.slice(0, OUTBOX_MAX_ACTS);
+			if (kept.length > 0) {
+				doc.fromPending = Object.fromEntries(kept);
+			} else {
+				delete doc.fromPending;
+			}
+		}
 		const clearing = pendingClear;
 		const stored = write(JSON.stringify(doc));
 		writable = stored;
+		// A gone tab's key, unchanged since read, whose acts storage recorded before this write.
+		for (const { key: k, raw } of stored && layout === 'shared'
+			? w.pendingKeys
+			: []) {
+			if (read(k) === raw) {
+				try {
+					store?.removeItem(k);
+				} catch {
+					// Read again by the next transaction, which finds its acts stored.
+				}
+			}
+		}
 		if (stored) {
 			highestClear = Math.max(highestClear, doc.clearGen);
 			w.stored = doc.clearGen;
@@ -1157,6 +1422,7 @@ export const createOutbox = function createOutbox(
 				nudge();
 			});
 		}
+		writePending();
 		for (const [index, p] of batch.entries()) {
 			const outcome = outcomes[index];
 			if (outcome?.ok) {
@@ -1205,15 +1471,9 @@ export const createOutbox = function createOutbox(
 			} catch (error) {
 				// The lock itself failed: every change still waiting fails with it.
 				// An act it would have stored stays unsaved, so the next transaction
-				// stores it like an act whose write failed; what it needs stored with
-				// it is stored now.
+				// stores it like an act whose write failed.
 				for (const p of pending.splice(0)) {
 					if (p.append !== undefined) {
-						try {
-							p.prepare?.();
-						} catch {
-							// Its act is unsaved either way.
-						}
 						appending.delete(p.append);
 					}
 					p.reject(error);
@@ -1227,14 +1487,12 @@ export const createOutbox = function createOutbox(
 
 	const enqueue = <T>(
 		change: (tx: OutboxTx) => T,
-		append?: string,
-		prepare?: () => void
+		append?: string
 	): Promise<T> => {
 		const result = new Promise<T>((resolve, reject) => {
 			pending.push({
 				append,
 				change,
-				prepare,
 				reject,
 				resolve: resolve as (value: unknown) => void,
 			});
@@ -1272,9 +1530,15 @@ export const createOutbox = function createOutbox(
 				reported.add(k);
 				onUnsaved?.(act);
 			}
+			try {
+				prepare?.();
+			} catch {
+				// Its act is stored all the same.
+			}
 			unsaved = [...unsaved, without(act)];
 			appending.add(k);
-			return enqueue(() => undefined, k, prepare);
+			writePending();
+			return enqueue(() => undefined, k);
 		},
 		awaitsClear: barred,
 		claimable: (act) => claimableIn(view, act),
@@ -1308,6 +1572,13 @@ export const createOutbox = function createOutbox(
 		detach() {
 			if (!detached) {
 				const gen = load().stored;
+				// No other tab can tell whether a clear dropped its acts (rule 6): they stay in this page's memory.
+				try {
+					store?.removeItem(ownPendingKey);
+				} catch {
+					// Blocked storage holds no pending key to remove.
+				}
+				pendingWritten = null;
 				detached = true;
 				adopts = false;
 				const latest = barriers.at(-1);
@@ -1534,21 +1805,23 @@ export const createOutbox = function createOutbox(
 
 /**
  * Storage's outbox as any tab reads it, without a session: the shared
- * document, or every tab's document joined. For tooling and tests.
+ * document, or every tab's document joined; tabs' pending keys are left
+ * out. For tooling and tests.
  */
 export const readOutbox = function readOutbox(
 	store: KeyValueStore,
 	key: string,
 	layout: OutboxLayout
 ): { acts: QueuedAct[]; clearGen: number; gen: (stream: string) => number } {
+	const keys = storeKeys(store).filter((k) => !k.startsWith(`${key}-pending:`));
 	const reader = createOutbox({
 		key,
 		layout,
 		store: {
 			getItem: (k) => store.getItem(k),
-			key: (i) => store.key?.(i) ?? null,
+			key: (i) => keys[i] ?? null,
 			get length() {
-				return store.length;
+				return keys.length;
 			},
 			removeItem: () => undefined,
 			setItem: () => {
