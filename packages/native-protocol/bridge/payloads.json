@@ -332,6 +332,12 @@
 					"required": true,
 					"type": "object"
 				},
+				"hold": {
+					"nullable": true,
+					"required": true,
+					"type": "string",
+					"values": ["age", "failed"]
+				},
 				"policy": {
 					"nullable": true,
 					"required": true,

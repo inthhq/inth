@@ -151,6 +151,7 @@ export const BRIDGE_PAYLOADS = {
 			fields: { notices: 'object', objectionRoutes: 'array' },
 		},
 		gates: 'object',
+		hold: { enum: ['age', 'failed'], nullable: true },
 		policy: 'object | null',
 		record: 'object',
 		scope: { enum: ['device', 'known-person'] },

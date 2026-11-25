@@ -747,10 +747,10 @@ export interface NativeSessionGate {
  *
  * `policy`, `state`, `delivered`, `scope` and `semantics` are exactly the
  * engine's `GateInput` without `at`: a native port of `gate` evaluates them
- * at its own clock plus `clockOffsetMs`. `gates` is what JavaScript computed
- * at `writtenAt`; a reader without the port may trust `open` only while
- * `nextChangeAt` has not passed. Before any policy (`policy: null`) and while
- * `status` is not `ready`, every non-exempt gate reads closed.
+ * at its own clock plus `clockOffsetMs`, then applies `hold` as JavaScript
+ * does. `gates` is what JavaScript computed at `writtenAt`; a reader without
+ * the port may trust `open` only while `nextChangeAt` has not passed. Before
+ * any policy (`policy: null`) every gate reads closed.
  */
 export interface NativeSessionGateState {
 	readonly v: 1;
@@ -770,5 +770,12 @@ export interface NativeSessionGateState {
 	};
 	readonly scope: SessionScope;
 	readonly semantics: readonly string[];
+	/**
+	 * What closes gates the input would open: `age`, every gate (an age
+	 * change is being read); `failed`, every gate of an operation with a
+	 * constraint that is not `exempt` (`/init` failed); `null`, none (an
+	 * ordinary refresh keeps the last policy's gates).
+	 */
+	readonly hold: 'age' | 'failed' | null;
 	readonly gates: Readonly<Record<string, NativeSessionGate>>;
 }

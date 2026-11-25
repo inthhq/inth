@@ -69,11 +69,25 @@ const warnOnce = function warnOnce(message: string): void {
 const UNSUPPORTED =
 	'Inth: this native build has no setSessionGateState, so it cannot gate contract 2 before JavaScript starts. The session stays on contract 1. Rebuild the app with a native core that supports contract 2.';
 
-/** The native module's `setSessionGateState`, or `null` when the binary has none. */
+const UNCLEARABLE =
+	'Inth: this native build has no clearSessionGateState, so the contract-2 gate state it stored stays after the session fell back to contract 1. Rebuild the app with a native core that supports clearing it.';
+
+interface GateModule {
+	setSessionGateState?: unknown;
+	clearSessionGateState?: unknown;
+}
+
+/** One sink per native module, so every session's writes to it go in one order. */
+const sinks = new WeakMap<object, NativeGateSink>();
+
+/**
+ * The native module's `setSessionGateState`, with `clearSessionGateState`
+ * as `clear` when it has one, or `null` when the binary cannot take it.
+ */
 const nativeSink = function nativeSink(): NativeGateSink | null {
-	let nativeModule: { setSessionGateState?: unknown };
+	let nativeModule: GateModule;
 	try {
-		nativeModule = getNativeInth() as { setSessionGateState?: unknown };
+		nativeModule = getNativeInth() as GateModule;
 	} catch {
 		return null;
 	}
@@ -81,7 +95,21 @@ const nativeSink = function nativeSink(): NativeGateSink | null {
 	if (typeof write !== 'function') {
 		return null;
 	}
-	return (state) => write.call(nativeModule, state) as void | Promise<void>;
+	const known = sinks.get(nativeModule);
+	if (known !== undefined) {
+		return known;
+	}
+	const clear = nativeModule.clearSessionGateState;
+	const set = (state: string) =>
+		write.call(nativeModule, state) as void | Promise<void>;
+	const sink: NativeGateSink =
+		typeof clear === 'function'
+			? Object.assign(set, {
+					clear: () => clear.call(nativeModule) as void | Promise<void>,
+				})
+			: set;
+	sinks.set(nativeModule, sink);
+	return sink;
 };
 
 /** Keep `session` on contract 1: it never starts, so nothing reads it. */
@@ -184,6 +212,12 @@ export const createNativeConsentSession = function createNativeConsentSession(
 					{
 						report: (failure) => {
 							rest.onDiagnostic?.('native-gate-write-failed', failure);
+						},
+						reportUnclearable: () => {
+							rest.onDiagnostic?.('native-gate-clear-unsupported', UNCLEARABLE);
+							if (!isProduction()) {
+								console.error(UNCLEARABLE);
+							}
 						},
 					}
 				);

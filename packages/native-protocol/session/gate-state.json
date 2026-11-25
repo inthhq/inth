@@ -62,6 +62,7 @@
 						]
 					}
 				},
+				"hold": null,
 				"policy": {
 					"age": {
 						"input": "unknown",
@@ -402,6 +403,7 @@
 						"reasons": []
 					}
 				},
+				"hold": null,
 				"policy": {
 					"age": {
 						"input": "unknown",
@@ -814,6 +816,7 @@
 						]
 					}
 				},
+				"hold": null,
 				"policy": {
 					"age": {
 						"input": "unknown",
@@ -1216,6 +1219,7 @@
 						]
 					}
 				},
+				"hold": null,
 				"policy": {
 					"age": {
 						"input": "unknown",
@@ -1768,6 +1772,7 @@
 						]
 					}
 				},
+				"hold": null,
 				"policy": {
 					"age": {
 						"input": "unknown",
@@ -2352,6 +2357,7 @@
 						]
 					}
 				},
+				"hold": null,
 				"policy": {
 					"age": {
 						"input": "unknown",
@@ -2713,6 +2719,7 @@
 						]
 					}
 				},
+				"hold": "age",
 				"policy": {
 					"age": {
 						"input": {
@@ -3022,6 +3029,479 @@
 			}
 		},
 		{
+			"description": "An ordinary refresh (another language) while its /init is read: the last policy's gates stand, with no hold.",
+			"id": "refresh-ordinary",
+			"state": {
+				"clockOffsetMs": 0,
+				"contract": 2,
+				"delivered": {
+					"notices": {},
+					"objectionRoutes": []
+				},
+				"gates": {
+					"ads": {
+						"nextChangeAt": null,
+						"open": true,
+						"reasons": []
+					},
+					"purpose:experience": {
+						"nextChangeAt": null,
+						"open": false,
+						"reasons": [
+							"no-grant"
+						]
+					},
+					"purpose:functionality": {
+						"nextChangeAt": null,
+						"open": false,
+						"reasons": [
+							"no-grant"
+						]
+					},
+					"purpose:marketing": {
+						"nextChangeAt": null,
+						"open": true,
+						"reasons": []
+					},
+					"purpose:measurement": {
+						"nextChangeAt": null,
+						"open": true,
+						"reasons": []
+					},
+					"purpose:necessary": {
+						"nextChangeAt": null,
+						"open": false,
+						"reasons": [
+							"no-grant"
+						]
+					},
+					"stats": {
+						"nextChangeAt": null,
+						"open": true,
+						"reasons": []
+					}
+				},
+				"hold": null,
+				"policy": {
+					"age": {
+						"input": "unknown",
+						"normalised": "unknown"
+					},
+					"agentOptOutRequiresSignedPermission": false,
+					"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
+					"constraints": [
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "ads",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:experience",
+							"pack": "xt",
+							"purpose": "experience",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:functionality",
+							"pack": "xt",
+							"purpose": "functionality",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:marketing",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:measurement",
+							"pack": "xt",
+							"purpose": "measurement",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:necessary",
+							"pack": "xt",
+							"purpose": "necessary",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "stats",
+							"pack": "xt",
+							"purpose": "measurement",
+							"requirement": "consent",
+							"separate": false,
+							"sources": [
+								"law"
+							]
+						}
+					],
+					"container": "responsive",
+					"coverage": {
+						"entry": {
+							"from": "2026-01-01T00:00:00Z"
+						},
+						"status": "active",
+						"territory": "XT"
+					},
+					"duties": {},
+					"engine": "0.0.0+e1",
+					"hash": "policy:7e12cef2d8515c0dbbc14e39d263c0cc8315a97e7e87de8c762b1766ae2333a1",
+					"notices": [],
+					"operations": [
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access"
+								]
+							},
+							"key": "ads",
+							"purposes": [
+								"marketing"
+							],
+							"service": "ads",
+							"synthetic": false,
+							"vendor": "acme"
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access"
+								]
+							},
+							"key": "purpose:experience",
+							"purposes": [
+								"experience"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access"
+								]
+							},
+							"key": "purpose:functionality",
+							"purposes": [
+								"functionality"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access"
+								]
+							},
+							"key": "purpose:marketing",
+							"purposes": [
+								"marketing"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access"
+								]
+							},
+							"key": "purpose:measurement",
+							"purposes": [
+								"measurement"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access"
+								]
+							},
+							"key": "purpose:necessary",
+							"purposes": [
+								"necessary"
+							],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": [
+									"device-access"
+								]
+							},
+							"key": "stats",
+							"purposes": [
+								"measurement"
+							],
+							"service": "stats",
+							"synthetic": false,
+							"vendor": "acme"
+						}
+					],
+					"rights": [],
+					"signals": [],
+					"templateSet": "template-set:00",
+					"grantGranularity": {
+						"necessary": "purpose",
+						"functionality": "purpose",
+						"experience": "purpose",
+						"measurement": "purpose",
+						"marketing": "purpose"
+					}
+				},
+				"record": {
+					"clearGen": 0,
+					"context": {
+						"ageBounds": [],
+						"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
+						"config": "config:c0",
+						"issuedAt": "2026-06-01T00:00:01.000Z",
+						"policy": "policy:7e12cef2d8515c0dbbc14e39d263c0cc8315a97e7e87de8c762b1766ae2333a1",
+						"release": "release:e0"
+					},
+					"decisions": {
+						"purpose:marketing|marketing||subject|device": {
+							"at": "2026-06-01T00:00:00.000Z",
+							"requestId": "id-0003",
+							"status": "effective",
+							"value": true,
+							"receipt": "receipt.id-0004"
+						},
+						"purpose:measurement|measurement||subject|device": {
+							"at": "2026-06-01T00:00:00.000Z",
+							"requestId": "id-0003",
+							"status": "effective",
+							"value": true,
+							"receipt": "receipt.id-0004"
+						}
+					},
+					"deliveries": {},
+					"hashes": {
+						"envelope": null,
+						"templateSet": "template-set:00"
+					},
+					"imported": [],
+					"lifts": {},
+					"property": "app.example",
+					"receiptKeys": [
+						"id-0004"
+					],
+					"revision": "r1",
+					"server": {
+						"grants": [
+							{
+								"actor": "subject",
+								"at": "2026-06-01T00:00:00.000Z",
+								"eventId": "id-0003",
+								"legacy": false,
+								"operation": "purpose:marketing",
+								"purpose": "marketing",
+								"scope": "device"
+							},
+							{
+								"actor": "subject",
+								"at": "2026-06-01T00:00:00.000Z",
+								"eventId": "id-0003",
+								"legacy": false,
+								"operation": "purpose:measurement",
+								"purpose": "measurement",
+								"scope": "device"
+							}
+						],
+						"notices": [],
+						"objections": [],
+						"pendingLifts": [],
+						"refusals": [],
+						"revision": "r1",
+						"rights": [],
+						"signals": []
+					},
+					"signals": {},
+					"stateGen": 1,
+					"subject": {
+						"subjectId": "id-0002"
+					},
+					"v": 4,
+					"receipts": {
+						"id-0004": "receipt.id-0004"
+					}
+				},
+				"scope": "device",
+				"semantics": [
+					"age-range",
+					"joint-consent",
+					"notice-at-collection",
+					"objection-route",
+					"per-operation-switches",
+					"separate-grants",
+					"two-step-lift"
+				],
+				"state": {
+					"acknowledgements": [],
+					"cleared": {
+						"objections": [],
+						"refusals": [],
+						"rights": []
+					},
+					"grants": [
+						{
+							"at": "2026-06-01T00:00:00.000Z",
+							"by": "subject",
+							"requestId": "id-0003",
+							"scope": "device",
+							"target": "purpose:marketing",
+							"seq": 1
+						},
+						{
+							"at": "2026-06-01T00:00:00.000Z",
+							"by": "subject",
+							"requestId": "id-0003",
+							"scope": "device",
+							"target": "purpose:measurement",
+							"seq": 2
+						}
+					],
+					"lastApplied": {
+						"device": null,
+						"known-person": null
+					},
+					"log": [],
+					"objections": [],
+					"pendingLifts": [],
+					"refusals": [],
+					"revisions": {
+						"device": "r2",
+						"known-person": "r2"
+					},
+					"rights": [],
+					"seen": [],
+					"seq": 2,
+					"signals": []
+				},
+				"status": "refreshing",
+				"subjectId": "id-0002",
+				"v": 1,
+				"writtenAt": "2026-06-01T00:00:02.000Z"
+			}
+		},
+		{
+			"description": "The first /init failed: with no policy there is no gate and nothing to hold.",
+			"id": "init-failed",
+			"state": {
+				"clockOffsetMs": 0,
+				"contract": 2,
+				"delivered": {
+					"notices": {},
+					"objectionRoutes": []
+				},
+				"gates": {},
+				"hold": null,
+				"policy": null,
+				"record": {
+					"context": null,
+					"decisions": {},
+					"deliveries": {},
+					"hashes": {
+						"envelope": null,
+						"templateSet": null
+					},
+					"revision": "root",
+					"server": null,
+					"signals": {},
+					"v": 4,
+					"receipts": {}
+				},
+				"scope": "device",
+				"semantics": [
+					"age-range",
+					"joint-consent",
+					"notice-at-collection",
+					"objection-route",
+					"per-operation-switches",
+					"separate-grants",
+					"two-step-lift"
+				],
+				"state": {
+					"acknowledgements": [],
+					"cleared": {
+						"objections": [],
+						"refusals": [],
+						"rights": []
+					},
+					"grants": [],
+					"lastApplied": {
+						"device": null,
+						"known-person": null
+					},
+					"log": [],
+					"objections": [],
+					"pendingLifts": [],
+					"refusals": [],
+					"revisions": {
+						"device": "root",
+						"known-person": "root"
+					},
+					"rights": [],
+					"seen": [],
+					"seq": 0,
+					"signals": []
+				},
+				"status": "failed",
+				"subjectId": "id-0002",
+				"v": 1,
+				"writtenAt": "2026-06-01T00:00:00.000Z"
+			}
+		},
+		{
 			"description": "GPC observed before its signal.applied is acknowledged: the bound activity is blocked from the observation on.",
 			"id": "signal-observed",
 			"state": {
@@ -3084,6 +3564,7 @@
 						]
 					}
 				},
+				"hold": null,
 				"policy": {
 					"age": {
 						"input": "unknown",
@@ -3658,6 +4139,7 @@
 						]
 					}
 				},
+				"hold": null,
 				"policy": {
 					"age": {
 						"input": "unknown",

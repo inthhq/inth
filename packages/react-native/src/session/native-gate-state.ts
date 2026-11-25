@@ -15,8 +15,14 @@ import type {
 } from '../protocol/snapshot';
 import type { ConsentSession } from './types';
 
-/** Where the state goes: the native module's `setSessionGateState`. */
-export type NativeGateSink = (state: string) => void | Promise<void>;
+/**
+ * Where the state goes: the native module's `setSessionGateState`, with its
+ * `clearSessionGateState` as `clear` when the binary has one. `clear`
+ * removes the contract-2 state, so the pre-JS gate reads contract 1 again.
+ */
+export type NativeGateSink = ((state: string) => void | Promise<void>) & {
+	readonly clear?: () => void | Promise<void>;
+};
 
 /** What {@link buildNativeGateState} needs besides the session. */
 export interface NativeGateContext {
@@ -61,6 +67,7 @@ export const buildNativeGateState = function buildNativeGateState(
 			objectionRoutes: [...(input?.delivered.objectionRoutes ?? [])].sort(),
 		},
 		gates,
+		hold: session.gateInput?.hold ?? null,
 		policy,
 		record,
 		scope: 'device',
@@ -80,6 +87,8 @@ const MAX_RETRY_MS = 60_000;
 export interface NativeGateWriter {
 	/** Told when the native side rejects a write; the write is retried. */
 	readonly report?: (failure: unknown) => void;
+	/** Told once when a contract-1 downgrade finds no `clear` to call. */
+	readonly reportUnclearable?: () => void;
 	/** Schedules a retry. Default: `setTimeout`. */
 	readonly setTimer?: (run: () => void, ms: number) => () => void;
 }
@@ -91,19 +100,44 @@ const defaultTimer = (run: () => void, ms: number): (() => void) => {
 	};
 };
 
+/** One native sink's writes, whichever session makes them. */
+interface Lane {
+	/** The writer allowed to start writes; a newer connection replaces it. */
+	owner: object | null;
+	/** Settles once the write in flight, from any writer, has; `null` while none is. */
+	settled: Promise<void> | null;
+}
+
+const lanes = new WeakMap<NativeGateSink, Lane>();
+
+interface Write {
+	readonly key: string;
+	/** The JSON to set, or `null` to clear. */
+	readonly json: string | null;
+	/** Open gates by key, as the write leaves them. */
+	readonly open: ReadonlySet<string>;
+}
+
+const CLEAR: Write = { json: null, key: 'clear', open: new Set() };
+
 /**
  * Hand the native core the gate state now and after every session change.
  *
- * Writes go one at a time in the order the states were built, and only the
- * latest state waiting is sent, so an older state never lands after a
- * newer one. A write counts once native acknowledged it; a rejected write is
- * retried with backoff, and a state is skipped only when native already
- * acknowledged that same state.
+ * Writes go one at a time per sink in the order they were built, and only
+ * the latest one waiting is sent, so an older state never lands after a
+ * newer one, also across sessions: a newer connection on the same sink
+ * replaces the older writer, and its first write waits for the older one's
+ * write in flight. A write counts once native acknowledged it; a rejected
+ * write is retried with backoff, and a state is skipped only when native
+ * already acknowledged that same state. A state that closes a gate the last
+ * acknowledged one left open does not wait for a retry's backoff: it goes
+ * as soon as the write in flight settles. When the session falls back to
+ * contract 1, native's contract-2 state is cleared.
  *
  * @param session - The session.
  * @param sink - The native module's `setSessionGateState`.
  * @param context - Reads the clock and semantics at each change.
- * @param writer - Failure report and retry timer.
+ * @param writer - Failure reports and retry timer.
  * @returns A function that stops the updates.
  */
 export const connectNativeGate = function connectNativeGate(
@@ -112,41 +146,80 @@ export const connectNativeGate = function connectNativeGate(
 	context: () => NativeGateContext,
 	writer: NativeGateWriter = {}
 ): () => void {
-	interface Write {
-		readonly json: string;
-		readonly key: string;
-	}
 	const setTimer = writer.setTimer ?? defaultTimer;
-	let acknowledged: string | null = null;
+	let lane = lanes.get(sink);
+	if (lane === undefined) {
+		lane = { owner: null, settled: null };
+		lanes.set(sink, lane);
+	}
+	const own = lane;
+	const owner = {};
+	own.owner = owner;
+	let acknowledged: Write | null = null;
 	let sending: Write | null = null;
 	let waiting: Write | null = null;
 	let cancelRetry: (() => void) | null = null;
 	let failures = 0;
 	let stopped = false;
+	let unclearableReported = false;
+	// Gates native may hold open: the acknowledged state's, and any failed write's since.
+	let exposed = new Set<string>();
+	/** Whether `write` closes a gate native may hold open, or clears. */
+	const restricts = (write: Write | null): boolean =>
+		write !== null &&
+		(write === CLEAR || [...exposed].some((key) => !write.open.has(key)));
 	const pump = async (): Promise<void> => {
 		const write = waiting;
-		if (stopped || sending !== null || cancelRetry !== null || write === null) {
+		if (stopped || own.owner !== owner || sending !== null || write === null) {
 			return;
 		}
+		if (cancelRetry !== null) {
+			if (!restricts(write)) {
+				return;
+			}
+			cancelRetry();
+			cancelRetry = null;
+		}
 		waiting = null;
-		if (write.key === acknowledged) {
+		if (write.key === acknowledged?.key) {
 			return;
 		}
 		sending = write;
 		let failed = false;
+		const previous = own.settled;
+		// Behind another writer's write in flight on this sink, else at once.
+		const attempt = (async () => {
+			if (previous !== null) {
+				await previous;
+			}
+			await (write.json === null ? sink.clear?.() : sink(write.json));
+		})();
+		const settled = (async () => {
+			try {
+				await attempt;
+			} catch {
+				// Settled either way; the writer that made it handles the failure.
+			}
+		})();
+		own.settled = settled;
 		try {
-			await sink(write.json);
-			acknowledged = write.key;
+			await attempt;
+			acknowledged = write;
+			exposed = new Set(write.open);
 			failures = 0;
 		} catch (failure) {
 			failed = true;
+			exposed = new Set([...exposed, ...write.open]);
 			writer.report?.(failure);
 			waiting ??= write;
 			failures += 1;
 		} finally {
 			sending = null;
+			if (own.settled === settled) {
+				own.settled = null;
+			}
 		}
-		if (!failed) {
+		if (!failed || restricts(waiting === write ? null : waiting)) {
 			await pump();
 		} else if (!stopped) {
 			cancelRetry = setTimer(
@@ -159,6 +232,20 @@ export const connectNativeGate = function connectNativeGate(
 		}
 	};
 	const push = (): void => {
+		if (session.contract === 1) {
+			if (sink.clear === undefined) {
+				if (!unclearableReported) {
+					unclearableReported = true;
+					writer.reportUnclearable?.();
+				}
+				return;
+			}
+			if (CLEAR !== (waiting ?? sending ?? acknowledged)) {
+				waiting = CLEAR;
+				void pump();
+			}
+			return;
+		}
 		const state = buildNativeGateState(session, context());
 		// The clock fields move on every read; only a change in what it gates is news.
 		const key = JSON.stringify({
@@ -166,10 +253,18 @@ export const connectNativeGate = function connectNativeGate(
 			clockOffsetMs: null,
 			writtenAt: null,
 		});
-		if (key === (waiting?.key ?? sending?.key ?? acknowledged)) {
+		if (key === (waiting?.key ?? sending?.key ?? acknowledged?.key)) {
 			return;
 		}
-		waiting = { json: JSON.stringify(state), key };
+		waiting = {
+			json: JSON.stringify(state),
+			key,
+			open: new Set(
+				Object.entries(state.gates)
+					.filter(([, gate]) => gate.open)
+					.map(([gateKey]) => gateKey)
+			),
+		};
 		void pump();
 	};
 	push();
