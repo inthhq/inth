@@ -85,6 +85,8 @@ export interface QueuedAct {
 	origin?: string;
 	/** Server answer once acknowledged. */
 	effective?: boolean;
+	/** The event the server recorded it as. */
+	eventId?: string;
 	receipt?: string | null;
 	resultingRevision?: string;
 	/** The stream generation its acknowledgement made; a state of an older one does not hold it. */

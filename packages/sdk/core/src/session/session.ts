@@ -30,7 +30,8 @@ import { compareInstants, earliestDeadline } from '@inth/policy-packs/period';
 import {
 	applyCommand,
 	classifyAction,
-	overtakenSince,
+	coveringRestrictions,
+	restrictionsOf,
 } from '@inth/policy-packs/state';
 import type {
 	Act,
@@ -146,7 +147,6 @@ import {
 	IDENTITY_TOKEN_REF,
 	localRevision,
 	seedFromServer,
-	seedRevision,
 	serverDeliveries,
 } from './session-state.model';
 import {
@@ -259,16 +259,21 @@ export interface PressOptions {
 
 /**
  * A view as the person saw it (§3.4 rule 3): its envelope, the revision an
- * expansion made from it expects, and the policy, wording and authority it
- * was shown under. Take one when the person makes a choice, and pass it
- * with the press or save that commits it.
+ * expansion made from it expects, the restrictions it showed, and the
+ * policy, wording and authority it was shown under. Take one when the
+ * person makes a choice, and pass it with the press or save that commits it.
  */
 export interface SessionCapture {
 	readonly envelope: Envelope;
 	/** The revision (or `pending:<requestId>`) an expansion from this view expects. */
 	readonly expected: string;
-	/** The requestId of the newest act the mirror held over the server's state, if any. */
-	readonly after: string | null;
+	/**
+	 * Every restriction the mirror held: requestIds (and the server's
+	 * eventIds) of refusals, objections and rights, and signal bindings with
+	 * when they were first seen. Only a restriction outside these overtakes
+	 * an expansion chosen in the view.
+	 */
+	readonly restrictions: readonly string[];
 	readonly policy: string | undefined;
 	readonly templateSet: string | undefined;
 	readonly language: string | undefined;
@@ -562,6 +567,8 @@ interface Core {
 	initLanguage: string | undefined;
 	/** Resulting revision per acknowledged requestId, for `pending:` references. */
 	resulting: Map<string, string>;
+	/** The requestId of each acknowledged act by the eventId the server recorded it under. */
+	events: Map<string, string>;
 	bodies: Map<string, Envelope>;
 	bodiesKey: string;
 	sentBodies: Set<string>;
@@ -615,9 +622,6 @@ interface Core {
 	awaiting: Set<Scope>;
 	mirror: SessionState;
 	localEffective: Map<string, boolean>;
-	/** The mirror's revision after each open act, by requestId, and the seed's. */
-	mirrorAt: Map<string, string>;
-	seedRevision: string;
 	gates: Map<OperationKey, SessionGateResult>;
 	gateInput: SessionGateInput | null;
 	envelopes: Map<string, Envelope>;
@@ -1058,6 +1062,7 @@ export const createConsentSession = function createConsentSession(
 		epoch,
 		epochFailures: 0,
 		epochPending: false,
+		events: new Map(),
 		flushing: null,
 		gateInput: null,
 		gates: new Map(),
@@ -1080,7 +1085,6 @@ export const createConsentSession = function createConsentSession(
 		}),
 		minted: false,
 		mirror: EMPTY_STATE,
-		mirrorAt: new Map(),
 		options: sessionOptions,
 		// Without Web Locks no store lock exists: each tab writes only its own document (§3.7 rule 6).
 		outbox: createOutbox({
@@ -1120,7 +1124,6 @@ export const createConsentSession = function createConsentSession(
 		resulting: new Map(),
 		retained: new Map(),
 		routes: new Set(),
-		seedRevision: 'root',
 		sentBodies: new Set(),
 		server: null,
 		stateConfirmed: true,
@@ -2571,6 +2574,9 @@ const overlay = function overlay(core: Core): QueuedAct[] {
 	const out: QueuedAct[] = [];
 	const seen = new Set<string>();
 	for (const act of viewActs(core)) {
+		if (act.eventId !== undefined) {
+			core.events.set(act.eventId, act.command.requestId);
+		}
 		// A refusal answered by acts another tab settled, or this tab did since, no longer applies (§3.6 rule 4).
 		if (!mirrorable(core, act) || answeredAll(core, act, true)) {
 			continue;
@@ -2694,8 +2700,6 @@ const recompute = function recompute(
 	}
 	const applied = new Set<string>();
 	core.localEffective.clear();
-	core.mirrorAt.clear();
-	core.seedRevision = seedRevision(seed);
 	for (const queued of overlay(core)) {
 		if (expansionExpired(core, queued)) {
 			continue;
@@ -2708,7 +2712,6 @@ const recompute = function recompute(
 		}
 		applied.add(queued.command.requestId);
 		core.localEffective.set(queued.command.idempotencyKey, effective);
-		core.mirrorAt.set(queued.command.requestId, `r${state.seq}`);
 	}
 	core.mirror = state;
 	computeGates(core, policy);
@@ -3732,50 +3735,29 @@ const captureOf = function captureOf(
 	if (env === null) {
 		return null;
 	}
+	const restrictions = new Set<string>();
+	for (const { id } of restrictionsOf(core.mirror)) {
+		restrictions.add(id);
+		const request = core.events.get(id);
+		if (request !== undefined) {
+			restrictions.add(request);
+		}
+	}
 	return {
 		...viewAtPress(core),
-		after: [...core.mirrorAt.keys()].at(-1) ?? null,
 		authority: authorityFor(core, actor, scope),
 		envelope: env,
 		expected: expectedRevisionFor(core, 'grant'),
+		restrictions: [...restrictions],
 	};
-};
-
-/**
- * A view's revision as the current mirror numbers it: the mirror's
- * revision after the newest act it held then, while it still holds it;
- * else an open act's revision; else the seed's when the view's is the
- * server's current revision, and `root`, before every seeded item,
- * otherwise (the mirror never treats an older view as newer).
- */
-const localExpected = function localExpected(
-	core: Core,
-	seen: SessionCapture
-): string {
-	const held = seen.after === null ? undefined : core.mirrorAt.get(seen.after);
-	if (held !== undefined) {
-		return held;
-	}
-	const { expected } = seen;
-	let revision = expected;
-	if (expected.startsWith('pending:')) {
-		const ref = expected.slice('pending:'.length);
-		const open = core.mirrorAt.get(ref);
-		if (open !== undefined) {
-			return open;
-		}
-		revision = core.resulting.get(ref) ?? 'root';
-	}
-	return revision === (core.server?.revision ?? 'root')
-		? core.seedRevision
-		: 'root';
 };
 
 /**
  * §3.4 rule 3: whether an expansion chosen in `seen` no longer stands. It
  * does not when the session's policy, wording, account or authority moved
  * on since that view, or the mirror holds a restriction covering one of its
- * targets recorded after it, whatever the switch shows now.
+ * targets that the view did not show, whatever the switch shows now. A
+ * restriction is the same one once acknowledged, under the server's eventId.
  */
 const overtaken = function overtaken(
 	core: Core,
@@ -3791,7 +3773,12 @@ const overtaken = function overtaken(
 	) {
 		return true;
 	}
-	const expected = localExpected(core, seen);
+	const shown = new Set(seen.restrictions);
+	const unseen = (id: string) => {
+		const request = core.events.get(id);
+		return !shown.has(id) && (request === undefined || !shown.has(request));
+	};
+	const revision = core.mirror.revisions[ctx.scope];
 	return drafts.some((draft) => {
 		if (classifyAction(draft.action) !== 'expanding' || draft.step === 2) {
 			return false;
@@ -3799,7 +3786,7 @@ const overtaken = function overtaken(
 		const command: V2WireCommand = {
 			action: draft.action,
 			actor: ctx.actor,
-			expectedRevision: expected,
+			expectedRevision: revision,
 			idempotencyKey: 'view-check',
 			kind: commandKind(draft.action, draft.target, draft.control),
 			occurredAt: core.clock.now(),
@@ -3808,17 +3795,12 @@ const overtaken = function overtaken(
 			target: draft.target,
 		};
 		addDraftFields(command, draft);
-		// Each target on its own: none of them chains onto another here.
 		return localActs(
 			command,
 			{ contextIssuedAt: null, observedSignals: [] },
-			expected
+			revision
 		).some((act) =>
-			overtakenSince(
-				core.mirror,
-				{ ...act, expectedRevision: expected },
-				policy
-			)
+			coveringRestrictions(core.mirror, act, policy).some((r) => unseen(r.id))
 		);
 	});
 };
@@ -4938,11 +4920,13 @@ const settleResult = function settleResult(
 	tx.update(act.command.idempotencyKey, {
 		ackGen: gen,
 		effective: result.effective,
+		eventId: result.eventId,
 		receipt: result.receipt ?? null,
 		resultingRevision: result.resultingRevision,
 		status: 'acknowledged',
 	});
 	core.resulting.set(act.command.requestId, result.resultingRevision);
+	core.events.set(result.eventId, act.command.requestId);
 	rememberStepOne(core, act, result.resultingRevision);
 	if (result.receipt) {
 		core.receipts.set(act.command.requestId, result.receipt);

@@ -392,12 +392,53 @@ const rightTargets = function rightTargets(
 	);
 };
 
-interface Restriction {
+/**
+ * A restriction as an expanding act's checks read it. `id` names it across
+ * revisions: the requestId of the act that recorded a refusal, objection or
+ * right (the server's eventId once seeded from its state), and for a signal
+ * its binding and when it was first seen.
+ */
+export interface Restriction {
+	id: string;
 	seq: number;
 	at: Instant;
 }
 
-const coveringRestrictions = function coveringRestrictions(
+const signalRestriction = (s: SignalRestriction): Restriction => ({
+	at: s.firstSeenAt,
+	id: `signal:${s.activity}|${s.right}|${s.scope}|${s.firstSeenAt}`,
+	seq: s.seq,
+});
+
+const recorded = (r: Refusal | Objection | RightRestriction): Restriction => ({
+	at: r.at,
+	id: r.requestId,
+	seq: r.seq,
+});
+
+/** Every restriction the state holds, cleared ones included: what a view showed (§3.4 rule 3). */
+export const restrictionsOf = function restrictionsOf(
+	state: SessionState
+): Restriction[] {
+	return [
+		...[
+			...state.refusals,
+			...state.cleared.refusals,
+			...state.objections,
+			...state.cleared.objections,
+			...state.rights,
+			...state.cleared.rights,
+		].map(recorded),
+		...state.signals.map(signalRestriction),
+	];
+};
+
+/**
+ * The restrictions covering an expanding act's target (§3, §10.6). Lifted
+ * signals and cleared rows still count: an act built before them is stale
+ * whatever the current switch value.
+ */
+export const coveringRestrictions = function coveringRestrictions(
 	state: SessionState,
 	act: Act,
 	policy: ResolvedPolicy
@@ -409,19 +450,20 @@ const coveringRestrictions = function coveringRestrictions(
 	if (target.kind === 'right') {
 		// A lift covers only that right's restrictions in its own scope (§3).
 		return [
-			...rights.filter(
-				(r) => r.right === target.right && r.scope === act.scope
-			),
+			...rights
+				.filter((r) => r.right === target.right && r.scope === act.scope)
+				.map(recorded),
 			...state.signals
 				.filter((s) => s.right === target.right && s.scope === act.scope)
-				.map((s) => ({ at: s.firstSeenAt, seq: s.seq })),
+				.map(signalRestriction),
 		];
 	}
 	const mine = targetEntities(policy, target);
+	const objected = objections
+		.filter((o) => overlap(mine, keyEntities(policy, o.operation)))
+		.map(recorded);
 	if (act.action === 'lift') {
-		return objections.filter((o) =>
-			overlap(mine, keyEntities(policy, o.operation))
-		);
+		return objected;
 	}
 	// A separate refusal covers only a grant of that exact constraint (D23).
 	const sameSeparate = (r: Refusal): boolean =>
@@ -429,21 +471,21 @@ const coveringRestrictions = function coveringRestrictions(
 		target.operation === r.target &&
 		target.purpose === r.purpose &&
 		target.activity === r.activity;
-	// Lifted signals and cleared rows still count: an act built before them
-	// is stale whatever the current switch value (§3, §10.6).
 	return [
-		...refusals.filter((r) =>
-			r.activity === undefined
-				? overlap(mine, keyEntities(policy, r.target))
-				: sameSeparate(r)
-		),
-		...objections.filter((o) =>
-			overlap(mine, keyEntities(policy, o.operation))
-		),
-		...rights.filter((r) => overlap(mine, rightTargets(policy, r.right))),
+		...refusals
+			.filter((r) =>
+				r.activity === undefined
+					? overlap(mine, keyEntities(policy, r.target))
+					: sameSeparate(r)
+			)
+			.map(recorded),
+		...objected,
+		...rights
+			.filter((r) => overlap(mine, rightTargets(policy, r.right)))
+			.map(recorded),
 		...state.signals
 			.filter((s) => overlap(mine, rightTargets(policy, s.right, s.activity)))
-			.map((s) => ({ at: s.firstSeenAt, seq: s.seq })),
+			.map(signalRestriction),
 	];
 };
 
@@ -1264,24 +1306,6 @@ export const applyCommand = function applyCommand(
 	return receipt.bindings.length === 0
 		? transition
 		: { ...transition, receiptBindings: receipt.bindings };
-};
-
-/**
- * Whether a restriction covering an expanding act is newer than the
- * revision the act expects (§3): the revision check every expanding write
- * path runs, which a client also runs before it builds an act from an
- * older view.
- */
-export const overtakenSince = function overtakenSince(
-	state: SessionState,
-	act: Act,
-	policy: ResolvedPolicy
-): boolean {
-	const expected = expectedSeq(state, act);
-	return (
-		expected === null ||
-		coveringRestrictions(state, act, policy).some((r) => r.seq > expected)
-	);
 };
 
 export const reduceState = function reduceState(
