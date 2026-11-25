@@ -291,7 +291,11 @@ export interface SurfaceState {
 	readonly title: string | undefined;
 	readonly description: string | undefined;
 	readonly settings: SurfaceActions | null;
-	/** `data-container`: the envelope's, or `responsive` for CSS to pick by viewport. */
+	/**
+	 * `data-container`: the envelope's, or `responsive` for CSS to pick by
+	 * viewport. While the banner is open, `container`, `layout` and
+	 * `blocking` come from the view it opened with.
+	 */
 	readonly container: SurfaceRendered | null;
 	readonly layout: ReturnType<typeof containerLayout> | null;
 	/** `pageBlocking` chosen by presentation. */
@@ -659,6 +663,11 @@ export const createSurfaceController = function createSurfaceController(
 			: null;
 	};
 
+	const shownLayout = (env: SurfaceEnvelope | null) =>
+		env
+			? containerLayout(resolveSurfaceContainer(env, FIRST_PAINT_WIDTH))
+			: null;
+
 	// oxlint-disable-next-line complexity -- One projection of the envelope.
 	const compute = function compute(): SurfaceState {
 		const env = session.envelope;
@@ -721,7 +730,7 @@ export const createSurfaceController = function createSurfaceController(
 			// oxlint-disable-next-line no-use-before-define -- As above.
 			actions: makeActions('settings', () => view, 'dialog'),
 			banner: shownBanner,
-			blocking: env?.blocking === true,
+			blocking: (shown?.view.envelope ?? env)?.blocking === true,
 			cancelText: text.slot('control.cancel')?.text ?? 'Cancel',
 			carriers,
 			closeText: text.slot('control.close')?.text ?? 'Close',
@@ -730,7 +739,7 @@ export const createSurfaceController = function createSurfaceController(
 				text.slot('confirm.lift')?.text ??
 				'Confirm that you want to allow this again.',
 			confirmYesText: text.slot('confirm.lift.yes')?.text ?? 'Confirm',
-			container: env?.container ?? null,
+			container: (shown?.view.envelope ?? env)?.container ?? null,
 			description: shown?.body?.text,
 			envelope: env,
 			errors,
@@ -738,9 +747,8 @@ export const createSurfaceController = function createSurfaceController(
 				text.slot('status.exercised')?.text ?? ENGLISH_SURFACE_TEXT.exercised,
 			first: shown?.footer ?? null,
 			labels,
-			layout: env
-				? containerLayout(resolveSurfaceContainer(env, FIRST_PAINT_WIDTH))
-				: null,
+			// The banner's own view: delivery that ends the first layer does not move it.
+			layout: shownLayout(shown?.view.envelope ?? env),
 			liftText: text.slot('control.lift')?.text ?? 'Allow again',
 			links,
 			noticeHref:

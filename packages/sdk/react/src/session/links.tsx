@@ -72,7 +72,10 @@ const SessionRightLink = createForwardRef<
 		const { components } = useUIConfig();
 		const { noStyle: contextNoStyle } = useTheme();
 		const { uiSource } = useConsentTracking();
-		const entry = session?.envelope?.controls.find((c) => c.id === control);
+		// The banner keeps showing what it opened with after delivery ends the first layer.
+		const entry =
+			session?.envelope?.controls.find((c) => c.id === control) ??
+			session?.banner?.view.envelope.controls.find((c) => c.id === control);
 		const bindRef = session?.bindRef;
 		const entryId = entry?.id;
 		const entryRef = useMemo(
