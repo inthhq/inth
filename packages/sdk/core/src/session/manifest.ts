@@ -18,8 +18,8 @@
  *   same format, kept by the session and asked again for each age.
  */
 
-import { ageCell } from '@inth/policy-packs/compile';
 import type { AgeInput } from '@inth/policy-packs/types';
+import { ageCell } from '@inth/policy-packs/vocabulary';
 import {
 	encodeAgeParam,
 	parseAgeParam,
