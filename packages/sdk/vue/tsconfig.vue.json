@@ -7,6 +7,9 @@
 			"#imports": ["./src/runtime/vue/stubs.ts"],
 			"#inth/composables": ["./src/runtime/composables/index.ts"],
 			"@inth/conformance": ["../../../internals/conformance/src/index.ts"],
+			"@inth/conformance/contract/*": [
+				"../../../internals/conformance/src/contract/*"
+			],
 			"@inth/conformance/fixtures/*": [
 				"../../../internals/conformance/src/fixtures/*"
 			],

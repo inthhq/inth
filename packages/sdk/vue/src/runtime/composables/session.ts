@@ -124,12 +124,18 @@ export const provideConsentSession = function provideConsentSession(
 		{ immediate: true }
 	);
 
-	// Leaving settings by any way but Save drops the draft (§3.4: nothing is recorded).
-	watch(activeUI, (next, previous) => {
-		if (previous === 'manager' && next !== 'manager') {
-			current.value?.controller.closeSettings(NO_HOST);
+	// Opening settings loads the wording formatter (§2.5); leaving them by
+	// any way but Save drops the draft (§3.4: nothing is recorded).
+	watch(
+		[activeUI, () => current.value?.controller],
+		([next, controller], [previous]) => {
+			if (next === 'manager') {
+				controller?.settingsOpened();
+			} else if (previous === 'manager') {
+				controller?.closeSettings(NO_HOST);
+			}
 		}
-	});
+	);
 
 	const surface = computed<SessionSurface | null>(() => {
 		const active = current.value;
@@ -137,39 +143,13 @@ export const provideConsentSession = function provideConsentSession(
 		if (!(active && snapshot)) {
 			return null;
 		}
-		const { controller, session } = active;
-		const { view } = snapshot;
-		const bannerView = snapshot.banner?.view ?? view;
-		const layerOf = (from: SessionSource) =>
-			from === 'banner' ? 'first' : 'settings';
 		return {
 			...snapshot,
-			act: (action, from) =>
-				controller.act(
-					action,
-					layerOf(from),
-					host,
-					from === 'banner' ? bannerView : view
-				),
-			cancelLift: controller.cancelLift,
-			close: () => controller.close(bannerView),
-			confirmLift: () => {
-				void controller.confirmLift();
-			},
-			controller,
-			lift: (control, right) => controller.lift(control, right, view),
+			controller: active.controller,
+			host,
 			openSettings: host.openSettings,
 			parts: sessionParts,
-			press: (control, options) =>
-				controller.press(
-					control,
-					options,
-					options?.source === 'banner' ? bannerView : view
-				),
-			pressRight: (control, from, right) =>
-				controller.pressRight(control, layerOf(from), host, right, view),
-			session,
-			toggle: (control, value) => controller.toggle(control, value, view),
+			session: active.session,
 		};
 	});
 
@@ -289,24 +269,29 @@ export const useControl = (
 			control,
 			label: current.text.labelOf(control),
 			press(options = {}) {
-				const source = options.source ?? 'custom-ui';
+				// The banner's set while the banner shows this control, else settings'.
+				const bound =
+					control.layer === 'first' && current.banner
+						? current.banner.actions
+						: current.actions;
+				const actions = bound.as(options.source ?? 'custom-ui');
 				if (control.value !== undefined) {
 					const value = options.value ?? !checked;
 					if (DRAFT_KINDS.has(control.kind)) {
-						current.toggle(key, value);
+						actions.toggle(key, value);
 					} else {
-						void current.press(key, { source, value });
+						void actions.press(key, { value });
 					}
 				} else if (control.kind === 'right-link') {
-					current.pressRight(key, source);
+					actions.pressRight(key, current.host);
 				} else if (control.kind === 'close') {
-					current.close();
+					actions.close();
 				} else if (control.kind === 'acknowledge') {
-					current.act('dismiss', source);
+					actions.act('dismiss', current.host);
 				} else if (control.kind === 'settings-link') {
 					current.openSettings();
 				} else {
-					void current.press(key, { source });
+					void actions.press(key);
 				}
 			},
 			ref: refs.bind(key),

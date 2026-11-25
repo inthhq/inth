@@ -12,6 +12,7 @@ import '@inth/sdk/ui/styles/components/consent-banner.css';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import type { ConsentActionKey, Theme } from '@inth/sdk/ui/theme';
 import {
+	BANNER_OPEN_ATTRIBUTE,
 	SESSION_CLASSES,
 	SESSION_CSS,
 } from '@inth/sdk/ui/utils/envelope-styles';
@@ -25,7 +26,14 @@ import {
 	OPT_OUT_ICON_KIND,
 } from '@inth/sdk/ui/utils/opt-out-icon';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
-import { defineComponent, h, mergeProps, onBeforeUnmount, watch } from 'vue';
+import {
+	defineComponent,
+	Fragment,
+	h,
+	mergeProps,
+	onBeforeUnmount,
+	watch,
+} from 'vue';
 import type { Component, PropType, Ref, VNode, VNodeChild } from 'vue';
 
 import type { ConsentConfig } from './config';
@@ -168,14 +176,16 @@ const rightLink = function rightLink(
 	layer: 'first' | 'settings',
 	controlRight?: string
 ): VNode | null {
-	const entry = surface.envelope?.controls.find((c) => c.id === control);
+	// The banner keeps showing what it opened with after delivery ends the first layer.
+	const entry =
+		surface.envelope?.controls.find((c) => c.id === control) ??
+		surface.banner?.view.envelope.controls.find((c) => c.id === control);
 	if (!entry) {
 		return null;
 	}
 	const groupLabel = surface.rightEntries.find(
 		(e) => e.control.id === control && e.right === controlRight
 	)?.label;
-	const source = layer === 'first' ? 'banner' : 'dialog';
 	return h(
 		'button',
 		mergeProps(
@@ -189,12 +199,16 @@ const rightLink = function rightLink(
 					if (event.defaultPrevented) {
 						return;
 					}
+					const actions =
+						layer === 'first'
+							? (surface.banner?.actions ?? surface.actions)
+							: surface.actions;
 					if (entry.kind === 'right-link') {
-						surface.pressRight(entry.id, source, controlRight);
+						actions.pressRight(entry.id, surface.host, controlRight);
 					} else if (entry.kind === 'close') {
-						surface.close();
+						actions.close();
 					} else {
-						void surface.press(entry.id, { source });
+						void actions.press(entry.id);
 					}
 				},
 				ref: refs.bind(entry.id, `${entry.id}:${controlRight ?? ''}`),
@@ -242,7 +256,9 @@ const liftConfirmation = function liftConfirmation(
 				'button',
 				{
 					'data-testid': 'consent-widget-confirm-lift-yes',
-					onClick: () => surface.confirmLift(),
+					onClick: () => {
+						void surface.controller.confirmLift();
+					},
 					type: 'button',
 				},
 				surface.confirmYesText
@@ -251,7 +267,7 @@ const liftConfirmation = function liftConfirmation(
 				'button',
 				{
 					'data-testid': 'consent-widget-confirm-lift-cancel',
-					onClick: () => surface.cancelLift(),
+					onClick: () => surface.controller.cancelLift(),
 					type: 'button',
 				},
 				surface.cancelText
@@ -271,16 +287,15 @@ const objectionSwitch = (
 				ariaLabel: surface.text.label(control),
 				'data-inth-carrier': `objection:${control.id}`,
 				'data-inth-control': control.id,
+				disabled: control.disabled === true,
 				key: control.id,
-				modelValue:
-					surface.envelope?.controls.find((c) => c.id === control.id)?.value ===
-					true,
+				modelValue: control.value === true,
 				'onUpdate:modelValue': (value: boolean) => {
-					void surface.press(control.id, { source: 'banner', value });
+					void surface.banner?.actions.press(control.id, { value });
 				},
 				ref: refs.carrier(`objection:${control.id}`, control.id),
 				size: 'small',
-				testId: null,
+				testId: `consent-banner-objection-${control.id}`,
 			});
 
 /**
@@ -306,10 +321,18 @@ export const sessionLinks = function sessionLinks(
 			: surface.rightEntries;
 	const objections = shown?.objections ?? [];
 	const close = shown?.close;
+	const stale =
+		layer === 'settings' && surface.staleNote
+			? h(
+					'output',
+					{ 'data-testid': 'consent-dialog-stale' },
+					surface.staleNote
+				)
+			: null;
 	if (rights.length + objections.length === 0 && !(close || surface.confirm)) {
-		return null;
+		return stale;
 	}
-	return h(
+	const box = h(
 		'div',
 		mergeProps(slotAttrs(components?.banner?.rights, bannerStyles.rights), {
 			'data-testid': `consent-${layer === 'first' ? 'banner' : 'dialog'}-links`,
@@ -330,7 +353,7 @@ export const sessionLinks = function sessionLinks(
 								'button',
 								{
 									'data-testid': `consent-control-lift-${right ?? c.id}`,
-									onClick: () => surface.lift(c.id, right),
+									onClick: () => surface.actions.lift(c.id, right),
 									type: 'button',
 								},
 								surface.liftText
@@ -343,6 +366,7 @@ export const sessionLinks = function sessionLinks(
 			layer === 'settings' ? liftConfirmation(surface) : null,
 		]
 	);
+	return stale ? h(Fragment, [stale, box]) : box;
 };
 
 /** One link of the required region, bound and, for a notice carrier, delivering (§4.6). */
@@ -413,11 +437,14 @@ export const SessionRequiredLinks = defineComponent({
 			return h(
 				'nav',
 				{
-					'aria-label': text.slot('settingsLink.label')?.text,
+					'aria-label': persistent.label,
 					class: `${SESSION_CLASSES.persistentLinks} ${bannerStyles.rights}`,
 					'data-testid': 'consent-persistent-links',
 					dir: text.dir,
 					lang: text.language,
+					...{
+						[BANNER_OPEN_ATTRIBUTE]: surface.banner === null ? undefined : '',
+					},
 				},
 				[
 					settings
@@ -435,7 +462,8 @@ export const SessionRequiredLinks = defineComponent({
 								surface,
 								bound,
 								right,
-								() => surface.pressRight(right.id, 'widget'),
+								() =>
+									surface.persistent.actions.pressRight(right.id, surface.host),
 								{}
 							),
 							(right.exercised?.length ?? 0) > 0
@@ -453,7 +481,7 @@ export const SessionRequiredLinks = defineComponent({
 								bound,
 								nac,
 								() => {
-									void surface.press(nac.id, { source: 'widget' });
+									void surface.persistent.actions.press(nac.id);
 								},
 								{ carrier: 'noticeAtCollection', href: surface.noticeHref }
 							)

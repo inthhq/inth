@@ -192,7 +192,6 @@ const appearance = function appearance(action: T) {
 				"
 				v-bind="equalWeight?.shared(action) ?? appearance(action)"
 				:data-inth-control="actionControl(action)"
-				:data-early-tap="controls ? 'off' : undefined"
 				:size="buttonSize ?? size"
 				:disabled="disabled || disabledActions?.includes(action)"
 				:data-action="action"

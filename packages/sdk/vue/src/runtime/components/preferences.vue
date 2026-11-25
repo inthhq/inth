@@ -254,7 +254,7 @@ const sessionSwitch = function sessionSwitch(
 			'data-state': row.checked ? 'checked' : 'unchecked',
 			'data-testid': `consent-widget-switch-${row.id}`,
 			disabled: row.disabled,
-			onClick: () => current.toggle(row.id, !row.checked),
+			onClick: () => current.actions.toggle(row.id, !row.checked),
 			ref: refs.bind(row.id),
 			role: 'switch',
 			type: 'button',
@@ -407,7 +407,7 @@ const footerSubGroupClass = computed(() =>
 
 const onAction = async function onAction(action: PresentationAction) {
 	if (session.value) {
-		session.value.act(action, 'dialog');
+		session.value.actions.act(action, session.value.host);
 		return;
 	}
 	if (manager) {

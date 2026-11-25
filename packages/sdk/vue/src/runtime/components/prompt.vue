@@ -15,6 +15,7 @@ import {
 import '@inth/sdk/ui/styles/components/consent-banner.css';
 import bannerStyles from '@inth/sdk/ui/styles/components/consent-banner';
 import { getTextDirection } from '@inth/sdk/ui/utils';
+import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
 import {
 	computed,
 	mergeProps,
@@ -103,13 +104,12 @@ const context = useConsentKernelContext();
 const nonce = computed(() => (config.value as RuntimeConsentConfig).nonce);
 let stopEarlyTaps: (() => void) | undefined;
 onMounted(() => {
-	// The early-tap replay records into the kernel, never the session.
-	if (session.value) {
-		return;
-	}
-	stopEarlyTaps = replayEarlyConsentTaps(kernel, {
-		started: () => context.runtime?.started ?? false,
-	});
+	// Under a session a tap replays only on the banner of the envelope it was made on (§2.5 rule 2).
+	stopEarlyTaps = session.value
+		? replayEarlyTaps(session.value.controller, session.value.host)
+		: replayEarlyConsentTaps(kernel, {
+				started: () => context.runtime?.started ?? false,
+			});
 });
 onBeforeUnmount(() => stopEarlyTaps?.());
 
@@ -138,11 +138,14 @@ const {
 // No footer while the banner is not open.
 const sessionActions = computed(() =>
 	session.value
-		? (session.value.first ?? { actionGroups: [], primaryActions: [] })
+		? (session.value.banner?.footer ?? { actionGroups: [], primaryActions: [] })
 		: null
 );
 const equalWeight = computed(() =>
-	session.value?.parts.equalWeight(session.value.first, config.value.theme)
+	session.value?.parts.equalWeight(
+		session.value.banner?.footer,
+		config.value.theme
+	)
 );
 const actionGroups = computed(
 	() => sessionActions.value?.actionGroups ?? policyActionGroups.value
@@ -151,8 +154,11 @@ const primaryActions = computed(
 	() => sessionActions.value?.primaryActions ?? policyPrimaryActions.value
 );
 const translations = useSurfaceTranslations();
+// The banner's own view: delivery that ends the first layer does not change it.
 const promptKind = computed(
-	() => session.value?.envelope?.firstLayer ?? snapshot.value.policyRule.prompt
+	() =>
+		(session.value?.banner?.view.envelope ?? session.value?.envelope)
+			?.firstLayer ?? snapshot.value.policyRule.prompt
 );
 
 const hasConsentUi = useHasConsentUi();
@@ -260,7 +266,7 @@ const actionTestIds = {
 
 const onAction = function onAction(action: PresentationAction) {
 	if (session.value) {
-		session.value.act(action, 'banner');
+		session.value.banner?.actions.act(action, session.value.host);
 		return;
 	}
 	if (action === 'dismiss') {
@@ -287,7 +293,7 @@ const onAction = function onAction(action: PresentationAction) {
 		:disabled="!mounted"
 	>
 		<EarlyTapScript
-			v-if="isOpen && !session"
+			v-if="isOpen"
 			:nonce="nonce"
 		/>
 		<Transition
@@ -338,7 +344,10 @@ const onAction = function onAction(action: PresentationAction) {
 				:data-variant="variant"
 				:data-position="position"
 				:data-blocking="blocking ? 'true' : undefined"
-				:data-prompt="snapshot.policyRule.prompt"
+				:data-container="session?.container ?? undefined"
+				:data-prompt="
+					session?.banner?.view.envelope.hash ?? snapshot.policyRule.prompt
+				"
 				:data-model="snapshot.policyRule.model"
 				:dir="textDirection"
 			>
@@ -411,7 +420,7 @@ const onAction = function onAction(action: PresentationAction) {
 							:fill="shouldFillActions"
 							:labels="labels"
 							:test-ids="actionTestIds"
-							:controls="session?.first?.controls"
+							:controls="session?.banner?.footer.controls"
 							:bind="refs.bind"
 							:equal-weight="equalWeight"
 							:root-attrs="

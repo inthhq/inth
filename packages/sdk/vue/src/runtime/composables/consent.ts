@@ -91,7 +91,11 @@ const saveThroughSession = function saveThroughSession(
 				)
 			: undefined;
 	if (bulk) {
-		return surface.press(bulk.id, { source: 'custom-ui' });
+		const bound =
+			bulk.layer === 'first' && surface.banner
+				? surface.banner.actions
+				: surface.actions;
+		return bound.as('custom-ui').press(bulk.id);
 	}
 	const selected = new Set<string>(Array.isArray(categories) ? categories : []);
 	const draft = new Map(

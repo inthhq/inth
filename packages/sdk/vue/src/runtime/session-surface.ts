@@ -1,8 +1,7 @@
-import type { PresentationAction } from '@inth/sdk/engine';
 import type {
 	ControllerSession,
 	SurfaceController,
-	SurfacePressResult,
+	SurfaceHost,
 	SurfaceSource,
 	SurfaceState,
 } from '@inth/sdk/ui/utils/envelope-controller';
@@ -26,25 +25,18 @@ export type SessionRef = (element: unknown) => void;
 
 /**
  * What `provideConsentSession` gives the stock components: the shared
- * controller's state (impl/sdk.md §4.2) and its actions, each bound to the
- * view this state rendered (§3.4 rule 3). Every action the Vue components
- * take goes through these.
+ * controller's state (impl/sdk.md §4.2). Act through the bound action sets
+ * it carries: `banner.actions` (source `banner`), `actions` (settings,
+ * `dialog`) and `persistent.actions` (`widget`), each with `.as(source)`
+ * for another source. Each is bound to the view its state rendered
+ * (§3.4 rule 3).
  */
 export interface SessionSurface extends SurfaceState {
 	readonly session: VueConsentSession;
 	readonly controller: SurfaceController;
 	readonly parts: SessionParts;
-	act: (action: PresentationAction, source: SessionSource) => void;
-	press: (
-		control: string,
-		options?: { source?: SessionSource; value?: boolean }
-	) => Promise<SurfacePressResult>;
-	pressRight: (control: string, source: SessionSource, right?: string) => void;
-	lift: (control: string, right?: string) => void;
-	confirmLift: () => void;
-	cancelLift: () => void;
-	close: () => void;
-	toggle: (control: string, value: boolean) => void;
+	/** Opens and closes the stock settings (`activeUI: 'manager'`). */
+	readonly host: SurfaceHost;
 	openSettings: () => void;
 }
 
