@@ -774,7 +774,8 @@ export const createSurfaceController = function createSurfaceController(
 					// Core takes it back once this read is over: a snapshot
 					// being read publishes nothing.
 					queueMicrotask(() => {
-						if (!disposed) {
+						// Unless another surface has asked for it since.
+						if (!disposed && confirm?.requestId !== requestId) {
 							session.cancel(requestId);
 						}
 					});
@@ -997,17 +998,22 @@ export const createSurfaceController = function createSurfaceController(
 	// subscribed or not, so a framework can compare snapshots by identity.
 	const getState = (): SurfaceState => {
 		const { envelope, view } = session;
-		const lifts = confirm ? liftsKey() : '';
 		if (
 			cached === null ||
 			cachedFrom?.envelope !== envelope ||
 			cachedFrom.view !== view ||
 			cachedFrom.local !== local ||
-			cachedFrom.lifts !== lifts
+			cachedFrom.lifts !== (confirm ? liftsKey() : '')
 		) {
 			reconcile();
 			cached = compute();
-			cachedFrom = { envelope, lifts, local, view };
+			// Keyed as it stands now: reconciling may have ended a question.
+			cachedFrom = {
+				envelope,
+				lifts: confirm ? liftsKey() : '',
+				local,
+				view,
+			};
 			for (const error of cached.errors) {
 				if (!reported.has(error)) {
 					reported.add(error);
@@ -1081,6 +1087,17 @@ export const createSurfaceController = function createSurfaceController(
 		}
 	};
 
+	/** Takes back a lift's open question, unconfirmed; whether one was open. */
+	const dropConfirm = function dropConfirm(): boolean {
+		if (!confirm) {
+			return false;
+		}
+		session.cancel(confirm.requestId);
+		confirm = null;
+		confirmFrom = undefined;
+		return true;
+	};
+
 	/**
 	 * Core refused a choice made in a view that changed (§3.4 rule 3): show
 	 * the current one, keep only edits to controls that did not change, and
@@ -1091,6 +1108,10 @@ export const createSurfaceController = function createSurfaceController(
 		if (banner.phase === 'open') {
 			if (env === null || env.firstLayer === 'none') {
 				prompts += 1;
+				// Its open question goes with it.
+				if (confirmFrom === 'banner') {
+					dropConfirm();
+				}
 				banner = { ...banner, phase: 'done', shown: null };
 			} else {
 				banner = { ...banner, shown: snapshotBanner(env) };
@@ -1150,7 +1171,11 @@ export const createSurfaceController = function createSurfaceController(
 		step: { requestId: string; expiresAt: string },
 		source: SurfaceSource | undefined
 	): void {
-		confirmFrom = source;
+		// A question another surface has open is never the banner's for
+		// asking again: only the banner's own ends with the prompt.
+		if (confirm?.requestId !== step.requestId || source !== 'banner') {
+			confirmFrom = source;
+		}
 		confirm = {
 			control,
 			deadline: Date.parse(step.expiresAt),
@@ -1204,17 +1229,6 @@ export const createSurfaceController = function createSurfaceController(
 			answered();
 		}
 		return result;
-	};
-
-	/** Takes back a lift's open question, unconfirmed; whether one was open. */
-	const dropConfirm = function dropConfirm(): boolean {
-		if (!confirm) {
-			return false;
-		}
-		session.cancel(confirm.requestId);
-		confirm = null;
-		confirmFrom = undefined;
-		return true;
 	};
 
 	const discardDraft = function discardDraft(): void {
