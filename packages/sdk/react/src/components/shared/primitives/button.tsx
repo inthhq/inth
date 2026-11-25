@@ -382,19 +382,21 @@ export const ConsentButton = createForwardRef<
 		};
 		const renderedLayers = [ownProps, buttonStyleProps, domProps];
 		// The early-tap replay records into the kernel, never the session.
-		const earlyTapOptOut = sessionButton.inSession || skipsEarlyTap({
-			action,
-			asChild,
-			dataAction: renderedProp('data-action', renderedLayers),
-			ownsClick: ownsClick({
+		const earlyTapOptOut =
+			sessionButton.inSession ||
+			skipsEarlyTap({
+				action,
 				asChild,
-				onClick: forwardedOnClick,
-				type: renderedProp('type', renderedLayers),
-			}),
-			performDefaultAction,
-		})
-			? { [EARLY_TAP_OPT_OUT]: 'off' }
-			: undefined;
+				dataAction: renderedProp('data-action', renderedLayers),
+				ownsClick: ownsClick({
+					asChild,
+					onClick: forwardedOnClick,
+					type: renderedProp('type', renderedLayers),
+				}),
+				performDefaultAction,
+			})
+				? { [EARLY_TAP_OPT_OUT]: 'off' }
+				: undefined;
 
 		return (
 			<Comp

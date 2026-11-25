@@ -15,6 +15,7 @@ import { useHeadlessConsentUI } from '~/component-hooks/use-headless-consent-ui'
 import { Box } from '~/components/shared/primitives/box';
 import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links';
 import { BrandingTag } from '~/components/shared/ui/branding';
+import { useSessionSurface } from '~/context/session-surface-context';
 import { useComponentConfig } from '~/hooks/use-component-config';
 import { useIABPolicyGuard } from '~/hooks/use-iab-policy-guard';
 
@@ -238,6 +239,7 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 }) => {
 	// Outside the banner's own error boundary, which would swallow it.
 	useIABPolicyGuard();
+	const session = useSessionSurface();
 	const primaryActions =
 		typeof primaryButton === 'string' ? [primaryButton] : primaryButton;
 	const { banner } = useHeadlessConsentUI({
@@ -263,6 +265,8 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 	});
 
 	const { orderedActions } = banner;
+	// Contract 2: once the first layer is answered only the persistent links stay.
+	const linksOnly = session !== null && session.first === null;
 	const allowedActions = new Set(orderedActions);
 	const resolvedLayout = banner.actionGroups;
 	const resolvedDirection = banner.direction;
@@ -354,12 +358,14 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 						hideBranding={hideBranding}
 					/>
 					<ConsentBannerCard>
-						<ConsentBannerHeader>
-							<ConsentBannerTitle>{title}</ConsentBannerTitle>
-							<ConsentBannerDescription legalLinks={legalLinks}>
-								{description}
-							</ConsentBannerDescription>
-						</ConsentBannerHeader>
+						{linksOnly ? null : (
+							<ConsentBannerHeader>
+								<ConsentBannerTitle>{title}</ConsentBannerTitle>
+								<ConsentBannerDescription legalLinks={legalLinks}>
+									{description}
+								</ConsentBannerDescription>
+							</ConsentBannerHeader>
+						)}
 						<ConsentBannerFooter
 							className={actionStyles.actionRoot}
 							data-direction={resolvedDirection}

@@ -16,7 +16,10 @@ import type { CSSProperties, FC, HTMLAttributes, ReactNode } from 'react';
 import { useHeadlessConsentUI } from '~/component-hooks/use-headless-consent-ui';
 import { composeRefs } from '~/components/shared/libs/compose-refs';
 import { ConsentTrackingContext } from '~/context/consent-tracking-context';
-import { useSessionSurface } from '~/context/session-surface-context';
+import {
+	hasBanner,
+	useSessionSurface,
+} from '~/context/session-surface-context';
 import { LocalThemeContext } from '~/context/theme-context';
 import {
 	useActiveUI,
@@ -146,7 +149,7 @@ const useSessionBanner = function useSessionBanner(kernelDue: boolean) {
 		() =>
 			session
 				? {
-						due: session.first !== null && activeUI !== 'dialog',
+						due: hasBanner(session) && activeUI !== 'dialog',
 						ref: composeRefs(
 							session.bind('surface'),
 							session.deliver('banner', session.deliveries.firstLayer)

@@ -27,14 +27,26 @@ export interface SessionSurface extends SurfaceState {
 	readonly session: ReactConsentSession;
 	act: (action: PresentationAction, source: SessionSource) => void;
 	press: (control: string, options?: SurfacePressOptions) => void;
-	pressRight: (control: string, source: SessionSource) => void;
+	pressRight: (control: string, source: SessionSource, right?: string) => void;
+	lift: (control: string, right?: string) => void;
+	close: () => void;
 	toggle: (control: string, value: boolean) => void;
 	cancelConfirm: () => void;
 	/** A ref callback that binds `control` for the render check. */
 	bind: (control: string) => (element: Element | null) => void;
 	/** A ref callback that marks `targets` delivered once the element is visible. */
-	deliver: (key: string, targets: readonly string[]) => (element: Element | null) => void;
+	deliver: (
+		key: string,
+		targets: readonly string[]
+	) => (element: Element | null) => void;
 }
+
+/** The banner shows while its first layer is open, then for the persistent links (§4.2). */
+export const hasBanner = (surface: SessionSurface): boolean =>
+	surface.first !== null ||
+	surface.persistent.rights.length > 0 ||
+	surface.persistent.noticeAtCollection !== undefined ||
+	surface.persistent.signalStatus !== undefined;
 
 export const SessionSurfaceContext = createContext<SessionSurface | null>(null);
 

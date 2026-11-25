@@ -15,6 +15,8 @@ export interface SurfaceControl {
 	readonly weight?: 'equal';
 	readonly required: boolean;
 	readonly locked: boolean;
+	/** The revision of the view the envelope was built for. */
+	readonly viewRevision?: string;
 	readonly value?: boolean | 'unanswered';
 	readonly disabled?: boolean;
 	readonly lockReason?: string;
@@ -59,7 +61,12 @@ export interface SurfaceNotice {
 }
 
 /** Same strings as `PresentationAction`, so the footers render unchanged. */
-export type SurfaceAction = 'accept' | 'reject' | 'customize' | 'dismiss' | 'save';
+export type SurfaceAction =
+	| 'accept'
+	| 'reject'
+	| 'customize'
+	| 'dismiss'
+	| 'save';
 
 /** The control a synthesized Save button stands for; `session.save()` commits it. */
 export const SAVE_CONTROL = 'save';
@@ -94,8 +101,8 @@ export interface SurfaceText {
 	slot: (id: string) => SurfaceLabel | null;
 	/**
 	 * A control's label: its `control.<id>` slot, then a right's title in
-	 * the current language. A locked control never takes `fallback` while
-	 * the server sent text for it.
+	 * the current language. A locked control never takes `fallback`: with
+	 * no pack text its label is empty.
 	 */
 	label: (control: SurfaceControl, fallback?: string) => string;
 }
@@ -117,7 +124,11 @@ export const createSurfaceText = function createSurfaceText(
 			}
 			const titles = control.titles ?? {};
 			const title = titles[language] ?? Object.values(titles)[0];
-			return title ?? fallback ?? control.id;
+			if (title !== undefined) {
+				return title;
+			}
+			// Locked text comes from the pack only; empty marks it missing.
+			return control.locked ? '' : (fallback ?? control.id);
 		},
 		language,
 		slot,
@@ -135,22 +146,34 @@ export interface SurfaceActions {
 const groupsOf = function groupsOf(
 	env: SurfaceEnvelope,
 	layer: 'first' | 'settings'
-): { groups: SurfaceAction[][]; controls: Partial<Record<SurfaceAction, string>> } {
+): {
+	groups: SurfaceAction[][];
+	controls: Partial<Record<SurfaceAction, string>>;
+} {
 	const controls: Partial<Record<SurfaceAction, string>> = {};
 	for (const c of env.controls) {
 		const action = ACTION_KINDS[c.kind];
 		// Only the primary-group settings link opens settings from a footer;
 		// `links:settings` is the persistent trigger.
-		if (action === undefined || (action === 'customize' && c.group !== 'primary')) {
+		if (
+			action === undefined ||
+			(action === 'customize' && c.group !== 'primary')
+		) {
 			continue;
 		}
-		if (layer === 'settings' ? action !== 'customize' && action !== 'dismiss' : c.layer === 'first') {
+		if (
+			layer === 'settings'
+				? action !== 'customize' && action !== 'dismiss'
+				: c.layer === 'first'
+		) {
 			controls[action] = c.id;
 		}
 	}
 	if (
 		layer === 'settings' &&
-		env.controls.some((c) => c.layer === 'settings' && c.kind.endsWith('-switch'))
+		env.controls.some(
+			(c) => c.layer === 'settings' && c.kind.endsWith('-switch')
+		)
 	) {
 		controls.save = SAVE_CONTROL;
 	}
@@ -175,7 +198,10 @@ export const surfaceActions = function surfaceActions(
 	const { controls, groups } = groupsOf(env, layer);
 	const orderedActions = groups.flat();
 	// Reject and accept stay neutral together; the lone other action leads.
-	const lead = layer === 'first' ? (['customize', 'dismiss'] as const) : (['save'] as const);
+	const lead =
+		layer === 'first'
+			? (['customize', 'dismiss'] as const)
+			: (['save'] as const);
 	const primary = lead.find((a) => orderedActions.includes(a));
 	return {
 		actionGroups: groups,
@@ -220,7 +246,8 @@ export const surfaceRows = function surfaceRows(
 	}
 	const row = (control: SurfaceControl): SurfaceRow => {
 		const staged = draft?.get(control.id);
-		const needsGuardian = control.kind === 'consent-step' && control.actor === 'guardian';
+		const needsGuardian =
+			control.kind === 'consent-step' && control.actor === 'guardian';
 		return {
 			checked: staged ?? control.value === true,
 			children: (children.get(control.id) ?? []).map(row),
@@ -285,7 +312,10 @@ export const resolveSurfaceContainer = function resolveSurfaceContainer(
  */
 export const containerLayout = function containerLayout(
 	container: SurfaceContainer
-): { variant: 'bar' | 'floating' | 'widget'; position: 'bottom' | 'bottom-left' | 'bottom-right' } {
+): {
+	variant: 'bar' | 'floating' | 'widget';
+	position: 'bottom' | 'bottom-left' | 'bottom-right';
+} {
 	switch (container) {
 		case 'card':
 			return { position: 'bottom-left', variant: 'floating' };
@@ -326,10 +356,14 @@ export const settingsLinkDeliveries = function settingsLinkDeliveries(
 		return [];
 	}
 	const objectable = new Set(
-		env.controls.filter((c) => c.kind === 'objection-switch').map((c) => c.operation)
+		env.controls
+			.filter((c) => c.kind === 'objection-switch')
+			.map((c) => c.operation)
 	);
 	return [
 		notice.id,
-		...notice.operations.filter((o) => objectable.has(o)).map((o) => `operation:${o}`),
+		...notice.operations
+			.filter((o) => objectable.has(o))
+			.map((o) => `operation:${o}`),
 	];
 };

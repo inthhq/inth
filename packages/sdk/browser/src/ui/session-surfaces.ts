@@ -41,36 +41,72 @@ const link = function link(
 		: h('a', { ...attrs, href }, label);
 };
 
-/** Right links with their status, the notice at collection and the signal line (§4.2). */
+const statusOf = (state: SurfaceState, id: string): HTMLElement =>
+	h(
+		'span',
+		{ 'data-testid': `consent-control-status-${id}`, role: 'status' },
+		state.exercisedText
+	);
+
+/**
+ * Right links with their status, the notice at collection and the signal
+ * line (§4.2). A right link's title only exercises it; settings list each
+ * right of an alternative group and add a separate "allow again" action.
+ */
+// oxlint-disable-next-line max-lines-per-function -- One list of the envelope's link kinds.
 const renderLinks = function renderLinks(
 	controller: SurfaceController,
 	state: SurfaceState,
 	ctx: SurfaceContext,
-	layer: 'first' | 'settings'
+	mode: 'first' | 'persistent' | 'settings'
 ): HTMLElement[] {
 	const { links, text } = state;
 	if (!links) {
 		return [];
 	}
+	const layer = mode === 'settings' ? 'settings' : 'first';
 	const source = layer === 'first' ? 'banner' : 'dialog';
+	const host = hostOf(ctx);
 	const out: HTMLElement[] = [];
-	for (const right of links.rights) {
-		if (layer === 'first' && right.layer !== 'first') {
-			continue;
-		}
-		out.push(
-			link(ctx, right, text.label(right), () =>
-				controller.pressRight(right.id, layer, hostOf(ctx))
-			)
-		);
-		if ((right.exercised?.length ?? 0) > 0) {
+	if (mode === 'settings') {
+		for (const entry of state.rightEntries) {
+			const { control, right } = entry;
 			out.push(
-				h(
-					'span',
-					{ 'data-testid': `consent-control-status-${right.id}`, role: 'status' },
-					state.exercisedText
+				link(ctx, control, entry.label, () =>
+					controller.pressRight(control.id, 'settings', host, right)
 				)
 			);
+			if (entry.exercised) {
+				out.push(
+					statusOf(state, control.id),
+					h(
+						'button',
+						{
+							'data-testid': `consent-control-lift-${right}`,
+							onclick: () => controller.lift(control.id, right),
+							type: 'button',
+						},
+						state.liftText
+					)
+				);
+			}
+		}
+	} else {
+		const rights =
+			mode === 'persistent'
+				? state.persistent.rights
+				: links.rights.filter(
+						(c) => c.layer === 'first' || state.persistent.rights.includes(c)
+					);
+		for (const right of rights) {
+			out.push(
+				link(ctx, right, text.label(right), () =>
+					controller.pressRight(right.id, 'first', host)
+				)
+			);
+			if ((right.exercised?.length ?? 0) > 0) {
+				out.push(statusOf(state, right.id));
+			}
 		}
 	}
 	const nac = links.noticeAtCollection;
@@ -133,7 +169,10 @@ const firstLayerControls = function firstLayerControls(
 					'data-state': checked ? 'checked' : 'unchecked',
 					onclick: () =>
 						dropRejection(
-							controller.press(objection.id, { source: 'banner', value: !checked })
+							controller.press(objection.id, {
+								source: 'banner',
+								value: !checked,
+							})
 						),
 					role: 'switch',
 					type: 'button',
@@ -155,7 +194,7 @@ const firstLayerControls = function firstLayerControls(
 					'aria-label': state.text.label(close, 'Close'),
 					class: ctx.noStyle ? '' : classes.dialog.closeButton,
 					'data-testid': 'consent-banner-close-button',
-					onclick: () => dropRejection(controller.press(close.id, { source: 'banner' })),
+					onclick: () => controller.close(),
 					type: 'button',
 				},
 				'×'
@@ -178,12 +217,15 @@ const confirmation = function confirmation(
 		h(
 			'div',
 			{ 'data-testid': 'consent-widget-confirm-lift', role: 'alert' },
-			text.slot('confirm.lift')?.text ?? 'Confirm that you want to allow this again. ',
+			text.slot('confirm.lift')?.text ??
+				'Confirm that you want to allow this again. ',
 			h(
 				'button',
 				{
 					onclick: () =>
-						dropRejection(controller.press(confirm, { lift: true, source: 'dialog' })),
+						dropRejection(
+							controller.press(confirm, { lift: true, source: 'dialog' })
+						),
 					type: 'button',
 				},
 				text.slot('confirm.lift.yes')?.text ?? 'Confirm'
@@ -229,9 +271,11 @@ const footer = function footer(
 	controller: SurfaceController,
 	state: SurfaceState,
 	layer: 'first' | 'settings'
-): Omit<SessionFooter, 'extras' | 'attach'> & {
-	controls: Partial<Record<PresentationAction, string>>;
-} | null {
+):
+	| (Omit<SessionFooter, 'extras' | 'attach'> & {
+			controls: Partial<Record<PresentationAction, string>>;
+	  })
+	| null {
 	const actions = layer === 'first' ? state.first : state.settings;
 	return (
 		actions && {
@@ -259,15 +303,39 @@ export const createSessionSurfaces = function createSessionSurfaces(
 	session: SurfaceSession
 ): SessionSurfaces {
 	const controller = createSurfaceController(session, {
-		viewportWidth: typeof window === 'undefined' ? undefined : window.innerWidth,
+		viewportWidth:
+			typeof window === 'undefined' ? undefined : window.innerWidth,
 	});
 	let revision = 0;
 	return {
 		banner() {
 			const state = controller.getState();
 			const f = footer(controller, state, 'first');
-			if (!(f && state.layout)) {
+			const { persistent } = state;
+			const hasLinks =
+				persistent.rights.length > 0 ||
+				persistent.noticeAtCollection !== undefined ||
+				persistent.signalStatus !== undefined;
+			if (!state.layout || !(f || hasLinks)) {
 				return null;
+			}
+			if (!f) {
+				// Persistent links stay on every page once the first layer is answered (§4.2).
+				return {
+					actionGroups: [],
+					attach: (root) =>
+						attachAll(controller, root, {}, state.deliveries.persistent),
+					description: undefined,
+					extras: (ctx) => renderLinks(controller, state, ctx, 'persistent'),
+					label: () => undefined,
+					linksOnly: true,
+					onAction: () => undefined,
+					orderedActions: [],
+					position: 'bottom',
+					primaryActions: [],
+					title: undefined,
+					variant: 'bar',
+				};
 			}
 			return {
 				...f,
@@ -278,6 +346,7 @@ export const createSessionSurfaces = function createSessionSurfaces(
 					...renderLinks(controller, state, ctx, 'first'),
 					...firstLayerControls(controller, state, ctx),
 				],
+				linksOnly: false,
 				position: state.layout.position,
 				title: state.title,
 				variant: state.layout.variant,
@@ -331,7 +400,10 @@ export const createSessionSurfaces = function createSessionSurfaces(
 				attach(element) {
 					element.setAttribute('aria-label', state.text.label(settings));
 					const unbind = controller.bind(settings.id, element);
-					const stop = controller.observe(element, state.deliveries.settingsLink);
+					const stop = controller.observe(
+						element,
+						state.deliveries.settingsLink
+					);
 					return () => {
 						unbind();
 						stop();

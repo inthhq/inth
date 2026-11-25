@@ -435,6 +435,8 @@ export interface ConsentBannerRightLinkProps extends Omit<
 	 * wording and ignores `children`.
 	 */
 	control?: string;
+	/** Contract 2: one right of the control's alternative group, as settings list them. */
+	controlRight?: string;
 	/** Custom label. Defaults to the `rights` translation for `right`. */
 	children?: ReactNode;
 	/** Render the child element instead of a button, keeping the behavior. */
@@ -470,6 +472,7 @@ const ConsentBannerRightLink = createForwardRef<
 		{
 			right = 'opt-out',
 			control,
+			controlRight,
 			children,
 			asChild,
 			className,
@@ -492,9 +495,15 @@ const ConsentBannerRightLink = createForwardRef<
 			ref as Ref<HTMLButtonElement>,
 			entry ? session?.bind(entry.id) : undefined
 		);
-		const label = entry
+		const groupEntry = session?.rightEntries.find(
+			(e) => e.control.id === control && e.right === controlRight
+		);
+		let label = entry
 			? session?.text.label(entry)
 			: labels.preferenceControls[right];
+		if (groupEntry) {
+			({ label } = groupEntry);
+		}
 		const mergedProps = mergeSlotProps(
 			getSlotProps(components, 'banner.rightLink'),
 			{
@@ -513,7 +522,13 @@ const ConsentBannerRightLink = createForwardRef<
 			if (!(session && entry)) {
 				setActiveUI('dialog');
 			} else if (entry.kind === 'right-link') {
-				session.pressRight(entry.id, onBanner ? 'banner' : 'dialog');
+				session.pressRight(
+					entry.id,
+					onBanner ? 'banner' : 'dialog',
+					controlRight
+				);
+			} else if (entry.kind === 'close') {
+				session.close();
 			} else {
 				session.press(entry.id, { source: onBanner ? 'banner' : 'dialog' });
 			}
@@ -548,7 +563,7 @@ ConsentBannerRightLink.displayName = CONSENT_BANNER_RIGHT_LINK_NAME;
  */
 const ConsentSessionLinks = createForwardRef<
 	HTMLDivElement,
-	Omit<BoxProps, 'slotKey'> & { layer: 'first' | 'settings' }
+	Omit<BoxProps, 'slotKey'> & { layer: 'first' | 'persistent' | 'settings' }
 	// oxlint-disable-next-line max-lines-per-function, complexity -- One list of the envelope's link kinds.
 >(({ layer, ...props }, ref) => {
 	const session = useSessionSurface();
@@ -557,14 +572,33 @@ const ConsentSessionLinks = createForwardRef<
 		return null;
 	}
 	const { text } = session;
-	const source = layer === 'first' ? 'banner' : 'dialog';
-	const rights = links.rights.filter(
-		(c) => layer === 'settings' || c.layer === 'first'
-	);
+	const source = layer === 'settings' ? 'dialog' : 'banner';
+	let rights: readonly {
+		control: (typeof links.rights)[number];
+		right?: string;
+	}[] = session.rightEntries.map((e) => ({
+		control: e.control,
+		right: e.right,
+	}));
+	if (layer === 'first') {
+		rights = links.rights
+			.filter(
+				(c) => c.layer === 'first' || session.persistent.rights.includes(c)
+			)
+			.map((control) => ({ control }));
+	} else if (layer === 'persistent') {
+		rights = session.persistent.rights.map((control) => ({ control }));
+	}
 	const nac = links.noticeAtCollection;
 	const objections =
-		layer === 'first' ? links.objections.filter((c) => c.layer === 'first') : [];
+		layer === 'first'
+			? links.objections.filter((c) => c.layer === 'first')
+			: [];
 	const close = layer === 'first' ? links.close : undefined;
+	const delivers =
+		layer === 'first'
+			? session.deliveries.firstLayer
+			: session.deliveries.persistent;
 	const status = links.signalStatus;
 	const confirm = layer === 'settings' ? session.confirm : null;
 	if (
@@ -575,36 +609,46 @@ const ConsentSessionLinks = createForwardRef<
 	}
 	return (
 		<Box
-			ref={composeRefs(
-				ref,
-				session.deliver(source, session.deliveries.persistent)
-			)}
+			ref={composeRefs(ref, session.deliver(layer, delivers))}
 			baseClassName={styles.rights}
 			data-testid={`consent-${source}-links`}
 			slotKey="banner.rights"
 			{...props}
 		>
-			{rights.map((c) => (
-				<span key={c.id}>
-					<ConsentBannerRightLink control={c.id} />
-					{(c.exercised?.length ?? 0) > 0 ? (
-						<output data-testid={`consent-control-status-${c.id}`}>
-							{' '}
-							{session.exercisedText}
-						</output>
-					) : null}
-				</span>
-			))}
+			{rights.map(({ control: c, right }) => {
+				const exercised = right
+					? (c.exercised?.includes(right) ?? false)
+					: (c.exercised?.length ?? 0) > 0;
+				return (
+					<span key={`${c.id}:${right ?? ''}`}>
+						<ConsentBannerRightLink
+							control={c.id}
+							controlRight={right}
+						/>
+						{exercised ? (
+							<output data-testid={`consent-control-status-${c.id}`}>
+								{' '}
+								{session.exercisedText}
+							</output>
+						) : null}
+						{exercised && layer === 'settings' ? (
+							<button
+								type="button"
+								data-testid={`consent-control-lift-${right ?? c.id}`}
+								onClick={() => session.lift(c.id, right)}
+							>
+								{session.liftText}
+							</button>
+						) : null}
+					</span>
+				);
+			})}
 			{nac ? (
 				<ConsentBannerRightLink
 					control={nac.id}
 					asChild
 				>
-					<a
-						href={session.noticeHref}
-					>
-						{text.label(nac)}
-					</a>
+					<a href={session.noticeHref}>{text.label(nac)}</a>
 				</ConsentBannerRightLink>
 			) : null}
 			{status ? (
@@ -659,6 +703,17 @@ const ConsentSessionLinks = createForwardRef<
 
 ConsentSessionLinks.displayName = 'ConsentSessionLinks';
 
+/** After the first layer is answered the banner keeps only the persistent links (§4.2). */
+const sessionLayer = (
+	uiSource: string | undefined,
+	firstShown: boolean
+): 'first' | 'persistent' | 'settings' => {
+	if (uiSource !== 'banner') {
+		return 'settings';
+	}
+	return firstShown ? 'first' : 'persistent';
+};
+
 /**
  * Props for {@link ConsentBannerRights}.
  * @public
@@ -699,7 +754,7 @@ const ConsentBannerRights = createForwardRef<
 		return (
 			<ConsentSessionLinks
 				ref={ref}
-				layer={uiSource === 'banner' ? 'first' : 'settings'}
+				layer={sessionLayer(uiSource, session.first !== null)}
 				{...props}
 			/>
 		);
@@ -727,7 +782,6 @@ const ConsentBannerRights = createForwardRef<
 });
 
 ConsentBannerRights.displayName = CONSENT_BANNER_RIGHTS_NAME;
-
 
 const Title = ConsentBannerTitle;
 const Description = ConsentBannerDescription;

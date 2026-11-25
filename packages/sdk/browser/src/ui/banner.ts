@@ -94,7 +94,10 @@ export const createBanner = function createBanner(
 		);
 		const actions = env ? { ...resolved, ...env } : resolved;
 		attach = env?.attach;
-		({ trapFocus, scrollLock } = actions);
+		// Persistent links alone never block the page.
+		({ trapFocus, scrollLock } = env?.linksOnly
+			? { scrollLock: false, trapFocus: false }
+			: actions);
 		const { position } = actions;
 
 		const card = slot(
@@ -178,6 +181,9 @@ export const createBanner = function createBanner(
 			'consentBannerCard'
 		);
 
+		if (env?.linksOnly) {
+			card.replaceChildren();
+		}
 		card.append(...(env?.extras(ctx) ?? []));
 		for (const control of env ? [] : actions.preferenceControls) {
 			card.append(
@@ -303,9 +309,6 @@ export const createBanner = function createBanner(
 			ctx.root.append(overlay);
 		}
 		ctx.root.append(element);
-		if (attach) {
-			cleanups.push(attach(element));
-		}
 		const card = element.querySelector<HTMLElement>('[role="dialog"]');
 		if (trapFocus && card) {
 			cleanups.push(setupFocusTrap(card));
@@ -321,6 +324,10 @@ export const createBanner = function createBanner(
 			void element.offsetHeight;
 			element.classList.replace(styles.bannerHidden, styles.bannerVisible);
 			overlay?.classList.replace(styles.overlayHidden, styles.overlayVisible);
+		}
+		// Last: binding can make the session publish, which syncs this surface again.
+		if (attach) {
+			cleanups.push(attach(element));
 		}
 	};
 

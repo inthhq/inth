@@ -3,8 +3,8 @@
 import type { AllConsentNames, Translations } from '@inth/sdk/engine';
 import { useCallback, useEffect, useMemo } from 'react';
 
-import { useRegisterConsentCategories, useSetActiveUI } from '../hooks';
 import { useSessionSurface } from '../context/session-surface-context';
+import { useRegisterConsentCategories, useSetActiveUI } from '../hooks';
 import { useCategoryAllowed } from '../hooks/use-category-allowed';
 import { useIsHydrated } from '../hooks/use-is-hydrated';
 import { useKernelSelector } from '../kernel-selector';

@@ -17,11 +17,7 @@ import { renderActionFooter, resolveActions } from './actions';
 import { renderBranding } from './branding';
 import { resolveCopy } from './copy';
 import { cx, h, svg } from './dom';
-import type {
-	SessionPreferences,
-	SessionRow,
-	SurfaceContext,
-} from './surface';
+import type { SessionPreferences, SessionRow, SurfaceContext } from './surface';
 import { createVendorList } from './vendor-list';
 import type { VendorList } from './vendor-list';
 
@@ -488,7 +484,9 @@ export const createWidget = function createWidget(
 		sessionRows = [];
 		rows = env
 			? []
-			: categories.map((name) => buildRow(snapshot, resolveRowCopy(t, name), t));
+			: categories.map((name) =>
+					buildRow(snapshot, resolveRowCopy(t, name), t)
+				);
 		review = h(
 			'div',
 			{ 'data-testid': 'consent-widget-review', role: 'alert' },

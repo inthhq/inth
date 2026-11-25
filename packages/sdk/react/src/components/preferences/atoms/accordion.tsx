@@ -1,6 +1,7 @@
 import { consentTypes, resolveCategoryTitle } from '@inth/sdk/engine';
 import type { AllConsentNames, ConsentType } from '@inth/sdk/engine';
 import accordionStyles from '@inth/sdk/ui/styles/components/accordion';
+import type { SurfaceRowView } from '@inth/sdk/ui/utils/envelope-controller';
 import {
 	createContext,
 	forwardRef as createForwardRef,
@@ -11,14 +12,13 @@ import {
 import type { ComponentPropsWithoutRef, ReactNode, Ref } from 'react';
 
 import { useTranslations } from '~/component-hooks/use-translations';
-import { useSessionSurface } from '~/context/session-surface-context';
-import type { SessionSurface } from '~/context/session-surface-context';
-import type { SurfaceRowView } from '@inth/sdk/ui/utils/envelope-controller';
 import { Box } from '~/components/shared/primitives/box';
 import type { BoxProps } from '~/components/shared/primitives/box';
 import { LucideIcon } from '~/components/shared/ui/icon';
 import * as PreferenceItem from '~/components/shared/ui/preference-item';
 import * as RadixSwitch from '~/components/shared/ui/switch';
+import { useSessionSurface } from '~/context/session-surface-context';
+import type { SessionSurface } from '~/context/session-surface-context';
 import { useConsentDraftSlice, useConsentDraftStore } from '~/draft';
 import { useExplicitChoice, useRestrictions } from '~/hooks';
 import { useTheme } from '~/hooks/use-theme';
@@ -322,7 +322,9 @@ const renderSessionRow = function renderSessionRow(
 					data-testid={`consent-widget-nested-${row.id}`}
 				>
 					{row.note ? <p>{row.note}</p> : null}
-					{row.children.map((child) => renderSessionRow(session, child, noStyle))}
+					{row.children.map((child) =>
+						renderSessionRow(session, child, noStyle)
+					)}
 				</div>
 			) : null}
 		</PreferenceItem.Root>
@@ -360,7 +362,9 @@ const ConsentWidgetAccordionItems = () => {
 	);
 
 	if (session) {
-		return session.rowViews.map((row) => renderSessionRow(session, row, noStyle));
+		return session.rowViews.map((row) =>
+			renderSessionRow(session, row, noStyle)
+		);
 	}
 
 	return consents.map((consent) => (

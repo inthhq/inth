@@ -11,7 +11,10 @@ import type {
 } from '@inth/sdk/engine';
 import { useCallback, useContext, useEffect, useMemo } from 'react';
 
-import { useSessionSurface } from '../context/session-surface-context';
+import {
+	hasBanner,
+	useSessionSurface,
+} from '../context/session-surface-context';
 import { GlobalThemeContext } from '../context/theme-context';
 import { useConsentSaveAction } from '../draft-context';
 import {
@@ -46,6 +49,13 @@ export interface HeadlessConsentSurfaceState<
 }
 export type HeadlessConsentBannerState = HeadlessConsentSurfaceState;
 export type HeadlessConsentDialogState = HeadlessConsentSurfaceState;
+
+/** The banner's footer once its first layer is answered: links only. */
+const LINKS_ONLY: {
+	actionGroups: PresentationAction[][];
+	orderedActions: PresentationAction[];
+	primaryActions: PresentationAction[];
+} = { actionGroups: [], orderedActions: [], primaryActions: [] };
 
 /** Resolve required controls with optional component-level presentation. */
 export const useHeadlessConsentUI = function useHeadlessConsentUI(
@@ -93,9 +103,9 @@ export const useHeadlessConsentUI = function useHeadlessConsentUI(
 				presentation,
 				surface: 'prompt',
 			}),
-			...session?.first,
+			...(session ? (session.first ?? LINKS_ONLY) : undefined),
 			isVisible: session
-				? session.first !== null && activeUI !== 'dialog'
+				? hasBanner(session) && activeUI !== 'dialog'
 				: activeUI === 'banner',
 		}),
 		[policy, presentation, overrides?.prompt, activeUI, appearance, session]
@@ -112,7 +122,14 @@ export const useHeadlessConsentUI = function useHeadlessConsentUI(
 			...session?.settings,
 			isVisible: activeUI === 'dialog',
 		}),
-		[policy, presentation, overrides?.preferences, activeUI, appearance, session]
+		[
+			policy,
+			presentation,
+			overrides?.preferences,
+			activeUI,
+			appearance,
+			session,
+		]
 	);
 	useEffect(() => {
 		// `globalThis.process` would hide this from the bundler's replacement

@@ -6,11 +6,10 @@ import type {
 	PromptVariant,
 } from '@inth/sdk-core';
 import type { LegalLinksTranslations } from '@inth/sdk-translations';
+import type { SurfaceRowView } from '@inth/sdk-ui/utils/envelope-controller';
 import { resolveLegalLinkEntries } from '@inth/sdk-ui/utils/legal-links';
 
 import { classes } from '../generated/styles';
-import type { SurfaceRowView } from '@inth/sdk-ui/utils/envelope-controller';
-
 import type { ConsentClient } from '../types';
 import { h } from './dom';
 import type { SlotApplier } from './slots';
@@ -48,6 +47,8 @@ export interface SessionFooter {
 }
 
 export interface SessionBanner extends SessionFooter {
+	/** Only the persistent links: the first layer was answered (§4.2). */
+	linksOnly: boolean;
 	title: string | undefined;
 	description: string | undefined;
 	variant: PromptVariant;

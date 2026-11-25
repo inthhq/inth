@@ -41,7 +41,8 @@ export const ConsentSessionProvider = ({
 	const controller = useMemo(
 		() =>
 			createSurfaceController(session, {
-				viewportWidth: typeof window === 'undefined' ? undefined : window.innerWidth,
+				viewportWidth:
+					typeof window === 'undefined' ? undefined : window.innerWidth,
 			}),
 		[session]
 	);
@@ -64,7 +65,8 @@ export const ConsentSessionProvider = ({
 			closeSettings: () => setActiveUI('none'),
 			openSettings: () => setActiveUI('dialog'),
 		};
-		const layerOf = (source: string) => (source === 'banner' ? 'first' : 'settings');
+		const layerOf = (source: string) =>
+			source === 'banner' ? 'first' : 'settings';
 		/** One stable ref callback per key, so React keeps elements bound across renders. */
 		const refFor = (key: string, attach: (element: Element) => () => void) => {
 			let ref = refs.current.get(key);
@@ -82,17 +84,21 @@ export const ConsentSessionProvider = ({
 			...state,
 			act: (action, source) => controller.act(action, layerOf(source), host),
 			bind: (control) =>
-				refFor(`bind:${control}`, (element) => controller.bind(control, element)),
+				refFor(`bind:${control}`, (element) =>
+					controller.bind(control, element)
+				),
 			cancelConfirm: controller.cancelConfirm,
+			close: controller.close,
 			deliver: (key, targets) =>
 				refFor(`deliver:${key}:${targets.join(',')}`, (element) =>
 					controller.observe(element, targets)
 				),
+			lift: controller.lift,
 			press: (control, options) => {
 				void controller.press(control, options);
 			},
-			pressRight: (control, source) =>
-				controller.pressRight(control, layerOf(source), host),
+			pressRight: (control, source, right) =>
+				controller.pressRight(control, layerOf(source), host, right),
 			session,
 			toggle: controller.toggle,
 		};
