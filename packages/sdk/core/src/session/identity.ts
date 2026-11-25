@@ -29,13 +29,20 @@ const claimsOf = function claimsOf(
 	}
 };
 
-/** `iss|sub` of a JWT; the token itself when it is not one. */
+/**
+ * A JWT's `iss` and `sub` as a tagged JSON tuple, so no claim value can
+ * shift the boundary between them; an opaque token gets its own tag.
+ */
 export const accountClaim = function accountClaim(token: string): string {
 	const claims = claimsOf(token);
 	if (claims === null || typeof claims.sub !== 'string') {
-		return token;
+		return JSON.stringify(['token', token]);
 	}
-	return `${typeof claims.iss === 'string' ? claims.iss : ''}|${claims.sub}`;
+	return JSON.stringify([
+		'jwt',
+		typeof claims.iss === 'string' ? claims.iss : null,
+		claims.sub,
+	]);
 };
 
 /** The account acts are built and sent for: a hash of the token's subject claim. */

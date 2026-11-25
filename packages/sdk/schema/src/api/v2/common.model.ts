@@ -79,6 +79,12 @@ export const v2RevisionSchema = v.pipe(v.string(), v.minLength(1));
  * the query parameter cannot carry.
  */
 export const v2AgeRangeSchema = v.pipe(
+	// valibot's object takes `[]` and projects it to `{}`, every age.
+	v.custom<Record<string, unknown>>(
+		(input) =>
+			typeof input === 'object' && input !== null && !Array.isArray(input),
+		'Not an age range object'
+	),
 	v.object({
 		atLeast: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
 		below: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
