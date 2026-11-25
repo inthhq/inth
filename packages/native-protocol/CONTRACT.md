@@ -2947,8 +2947,8 @@ The envelope carries a `close` control (first layer, group `primary`, not
 required) only when the site's presentation asks for one (`close: true` on the
 place's `presentation` entry); by default a first layer ends with its decision
 or acknowledgement alone. With the control, native draws an icon-only × in the
-top trailing corner of the sheet or prompt (leading in right-to-left layouts),
-with the pack's `control.close` (`wording.controls.close.label`) as its
+top trailing corner of the sheet or prompt (the right in a left-to-right
+layout, the left in a right-to-left one), with the pack's `control.close` (`wording.controls.close.label`) as its
 accessibility label and no visible text, and sends `dismiss` with `how: close`;
 it is never a link or a row among the first layer's actions. Without the
 control there is no ×, and `dismiss` still serves a Close the host app wires.

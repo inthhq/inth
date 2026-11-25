@@ -110,7 +110,7 @@ export const sessionDomViolations = function sessionDomViolations(
 	}
 	// Close is an icon-only button named by the pack, never a text link.
 	for (const el of all(
-		'[data-testid="consent-banner-root"] [data-inth-control="close"],[data-testid="consent-banner-right-link-close"]'
+		`[data-testid="consent-banner-root"] [data-inth-control="close"],[data-testid="consent-banner-right-link-close"],[data-testid="${SESSION_DOM.close}"]`
 	)) {
 		if (testIdOf(el) !== SESSION_DOM.close) {
 			out.push(
@@ -120,11 +120,13 @@ export const sessionDomViolations = function sessionDomViolations(
 		}
 		if (
 			el.tagName !== 'BUTTON' ||
+			el.getAttribute('data-inth-control') !== 'close' ||
 			!el.getAttribute('aria-label') ||
-			(el.textContent ?? '').trim() !== ''
+			(el.textContent ?? '').trim() !== '' ||
+			el.querySelector('svg[aria-hidden="true"]') === null
 		) {
 			out.push(
-				`${SESSION_DOM.close}: not an icon-only button with an aria-label`
+				`${SESSION_DOM.close}: not the close control as an icon-only button with an aria-label`
 			);
 		}
 		if (

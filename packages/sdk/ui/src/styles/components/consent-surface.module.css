@@ -394,9 +394,11 @@
 		outline-offset: 2px;
 	}
 
-	/* The title leaves the × its corner. */
+	/* The title leaves the × its corner, and breaks a word too long for
+	   what is left rather than widen the card past the ×. */
 	.root[data-close] .title {
 		padding-inline-end: calc(var(--inth-space-lg) + var(--inth-space-xs));
+		overflow-wrap: anywhere;
 	}
 
 	.visuallyHidden {

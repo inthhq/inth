@@ -281,6 +281,12 @@ export interface SurfaceBoundActions {
 
 /** The banner as it was when it opened; delivery does not change it (§4.3). */
 export interface SurfaceBanner {
+	/**
+	 * The policy this banner opened for (its hash). The same banner keeps
+	 * it when its view is redrawn after a stale choice; another value is
+	 * another banner, which a surface must not take for the one it holds.
+	 */
+	readonly policy: string | undefined;
 	readonly view: SurfaceView;
 	/** The footer as it opened. */
 	readonly footer: SurfaceActions;
@@ -583,7 +589,7 @@ export const createSurfaceController = function createSurfaceController(
 	let formatterAsked = false;
 	// The banner: unseen, open until answered, then done for this page load
 	// and this policy (§4.3).
-	type Shown = Omit<SurfaceBanner, 'actions'>;
+	type Shown = Omit<SurfaceBanner, 'actions' | 'policy'>;
 	let banner: {
 		phase: 'unseen' | 'open' | 'done';
 		policy: string | undefined;
@@ -883,6 +889,7 @@ export const createSurfaceController = function createSurfaceController(
 								disabled: true,
 							}
 					),
+					policy: banner.policy,
 					// A right's status shows as soon as it is exercised.
 					rights: shown.rights.map(
 						(c) => env?.controls.find((now) => now.id === c.id) ?? c
@@ -1136,6 +1143,16 @@ export const createSurfaceController = function createSurfaceController(
 		return result;
 	};
 
+	/** Takes back a lift's open question, unconfirmed; whether one was open. */
+	const dropConfirm = function dropConfirm(): boolean {
+		if (!confirm) {
+			return false;
+		}
+		session.cancel(confirm.requestId);
+		confirm = null;
+		return true;
+	};
+
 	const discardDraft = function discardDraft(): void {
 		if (draft.size > 0 || draftView || staleNote) {
 			draft.clear();
@@ -1183,10 +1200,19 @@ export const createSurfaceController = function createSurfaceController(
 		const out = await settled(result);
 		const ended =
 			!disposed && (out.ok || session.envelope?.firstLayer === 'none');
-		if (ended) {
-			answered();
+		if (!ended) {
+			return false;
 		}
-		return ended;
+		// Ending the prompt saves nothing: switches staged in it are dropped,
+		// and a lift it was asking about stays unconfirmed (§3.4, §10.7).
+		const asked = dropConfirm();
+		discardDraft();
+		answered();
+		if (asked) {
+			notify();
+		}
+		// A subscriber may end the session as the banner goes.
+		return !disposed;
 	};
 
 	const bannerView = (view: SurfaceView | null | undefined) =>
@@ -1213,8 +1239,8 @@ export const createSurfaceController = function createSurfaceController(
 		const at = actionAt === undefined ? {} : { actionAt };
 		if (action === 'customize') {
 			host.openSettings();
-			if (id === undefined) {
-				// The host may end the session as it opens its settings.
+			// The host may end the session as it opens its settings.
+			if (disposed || id === undefined) {
 				return !disposed;
 			}
 			const opened = await press(id, { source, ...at }, view);
@@ -1415,10 +1441,7 @@ export const createSurfaceController = function createSurfaceController(
 		}),
 		bind: (control, element) => bindControl(session, control, element),
 		cancelLift: live(() => {
-			if (confirm) {
-				session.cancel(confirm.requestId);
-			}
-			confirm = null;
+			dropConfirm();
 			notify();
 		}),
 		close: live((view, source) => end('close', view, source ?? 'banner')),

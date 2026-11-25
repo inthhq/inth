@@ -467,33 +467,41 @@ const SurfaceContent = ({
 		setHeldExpanded(liveExpanded);
 	}
 	// A hold belongs to the banner its choice was made on. One that shows
-	// again before the exit ends (a new policy asks again), a banner that
-	// replaced it without leaving first (its view is another one), or a
-	// session that was replaced, starts clean and takes input.
+	// again before the exit ends (a new policy asks again), another policy's
+	// banner that replaced it without leaving first, or a session that was
+	// replaced, starts clean and takes input. The same banner redrawn (an
+	// earlier press of it came back stale) keeps a later press's hold.
 	if (
 		choice !== null &&
 		((wantsShow && phase === 'leaving') ||
 			(choice.envelope !== null &&
 				(choice.envelope.controller !== liveEnvelope?.controller ||
 					(liveBanner !== null &&
-						choice.envelope.banner?.view !== liveBanner.view))))
+						choice.envelope.banner?.policy !== liveBanner.policy))))
 	) {
 		setChoice(null);
 	}
-	// A session that was replaced says nothing for a press the old one
-	// never answered.
+	// A session or a banner that was replaced says nothing for a press the
+	// old one never answered here.
 	const liveController = liveEnvelope?.controller;
-	const answeredBy = useRef(liveController);
+	const livePolicy = liveBanner?.policy;
+	const bannerLive = liveBanner !== null;
+	const answeredBy = useRef({ controller: liveController, policy: livePolicy });
 	useEffect(() => {
-		if (answeredBy.current === liveController) {
-			return;
-		}
-		answeredBy.current = liveController;
-		if (committedBy.current !== null) {
+		const last = answeredBy.current;
+		const replaced =
+			last.controller !== liveController ||
+			(bannerLive && last.policy !== livePolicy);
+		answeredBy.current = {
+			controller: liveController,
+			// No banner showing keeps the last one's, to tell the next apart.
+			policy: bannerLive ? livePolicy : last.policy,
+		};
+		if (replaced && committedBy.current !== null) {
 			committedBy.current = null;
 			committed.current = null;
 		}
-	}, [liveController]);
+	}, [liveController, bannerLive, livePolicy]);
 	// Held from the press until the exit ends. A contract-2 choice core
 	// refuses lets go at once (`sessionAct`). Otherwise a hold has a limit,
 	// so a banner never stays out of reach: contract 1 records its choice
