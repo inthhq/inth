@@ -3061,6 +3061,23 @@ const computeGates = function computeGates(
 	core.gates = gates;
 };
 
+/** When an offline context or a manifest view stops holding. */
+const tableDeadlines = function tableDeadlines(core: Core): string[] {
+	const deadlines: string[] = [];
+	if (
+		typeof core.options.policy === 'function' &&
+		core.context !== null &&
+		!tableExpired(core)
+	) {
+		deadlines.push(core.context.expiresAt);
+	}
+	if (core.viewValidUntil !== null && !manifestViewExpired(core)) {
+		// Just past it: the table holds through `validUntil` itself.
+		deadlines.push(new Date(Date.parse(core.viewValidUntil) + 1).toISOString());
+	}
+	return deadlines;
+};
+
 const scheduleDeadline = function scheduleDeadline(core: Core): void {
 	const setTimer = timerOf(core);
 	if (setTimer === null) {
@@ -3079,19 +3096,7 @@ const scheduleDeadline = function scheduleDeadline(core: Core): void {
 			);
 		}
 	}
-	if (
-		typeof core.options.policy === 'function' &&
-		core.context !== null &&
-		!tableExpired(core)
-	) {
-		candidates.push(core.context.expiresAt);
-	}
-	if (core.viewValidUntil !== null && !manifestViewExpired(core)) {
-		// Just past it: the table holds through `validUntil` itself.
-		candidates.push(
-			new Date(Date.parse(core.viewValidUntil) + 1).toISOString()
-		);
-	}
+	candidates.push(...tableDeadlines(core));
 	// A pending expansion stops counting when its captured token expires.
 	for (const act of openActs(core)) {
 		if (!isRestrictive(act) && !expansionExpired(core, act)) {
