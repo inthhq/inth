@@ -34,6 +34,9 @@
  */
 import { THEME_STYLE_ELEMENT_ID } from '@inth/sdk/ui/theme';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
+import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
+import { OPT_OUT_ICON } from '@inth/sdk/ui/utils/opt-out-icon';
+import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 import { applyExperimentAssignment, applyExperimentTheme } from '@inth/sdk/engine';
 import {
 	buildBannerRevealScript,
@@ -46,9 +49,15 @@ import {
 	markConfigEmitted,
 	PROMPT_SLOT_ATTRIBUTE,
 	promptClassNames,
+	resolveFirstPaintSurface,
 	resolvePromptModel,
+	resolveSessionPromptModel,
+	SESSION_BANNER_ATTRIBUTE,
+	SESSION_CSS_ATTRIBUTE,
+	SESSION_PROMPT_SLOT_ATTRIBUTE,
+	sessionPromptClassNames,
 } from '@inth/astro/server';
-import type { PromptProps } from '@inth/astro/server';
+import type { AstroFirstPaint, PromptProps } from '@inth/astro/server';
 import Branding from './branding.astro';
 import ComponentStyles from './component-styles.astro';
 
@@ -67,12 +76,21 @@ interface Props extends PromptProps {
 	nonce?: string;
 	/** The deferred wrapper already renders the static CSS. @internal */
 	inlineStyles?: boolean;
+	/**
+	 * Contract 2: render from a consent session's envelope (impl/sdk.md
+	 * §4.2) instead of the contract-1 policy. Pass the request's first-paint
+	 * envelope and view to render it on the server, or `null` to leave the
+	 * banner to the page's session (`clientEntrypoint`'s `session`) in the
+	 * browser. Unset, the banner renders contract 1 as before.
+	 */
+	envelope?: AstroFirstPaint | null;
 }
 
 const {
 	force = false,
 	inlineStyles = true,
 	nonce: nonceProp,
+	envelope,
 	...props
 } = Astro.props;
 
@@ -95,12 +113,30 @@ const theme = applyExperimentTheme(
 // Rendered as a server island, this is a request of its own with its own
 // nonce, but the page's policy is the one that judges the inserted markup.
 const nonce = nonceProp ?? inth.nonce;
+const session = envelope !== undefined;
+// The envelope decides what a contract-2 banner shows.
+const sessionModel = envelope
+	? resolveSessionPromptModel({
+			classNames: sessionPromptClassNames,
+			disableAnimation: inth.options.disableAnimation,
+			legalLinks: inth.options.legalLinks,
+			props,
+			state: resolveFirstPaintSurface(envelope),
+			theme,
+		})
+	: null;
+const sessionParts = sessionModel?.session;
+// `lang` and `dir` for text kept in another language than the banner's (§5.4).
+const langOf = (lang: string | undefined) =>
+	lang ? { dir: getTextDirection(lang), lang } : {};
 // No resolved policy means no consent surface, even when forced.
-const shouldRender = inth.hasConsentUi && (force || inth.shouldShowBanner);
+const shouldRender = session
+	? sessionParts?.banner === true
+	: inth.hasConsentUi && (force || inth.shouldShowBanner);
 // A prerendered page is shared by every visitor, so it cannot know whether
 // this one has already chosen. It ships hidden, and the browser shows it
 // after reading the visitor's cookie.
-const hidden = inth.prerendered && !force;
+const hidden = inth.prerendered && !force && !session;
 const emitConfig = markConfigEmitted(Astro.locals);
 // A fallback for layouts with no <ConsentScript /> in <head>. It still runs
 // before the banner markup it precedes, so the first paint is right.
@@ -111,7 +147,7 @@ const themeCSS = emitConfig
 	? buildThemeCSS(theme)
 	: '';
 
-const model = resolvePromptModel({
+const model = sessionModel ?? resolvePromptModel({
 	classNames: promptClassNames,
 	disableAnimation: inth.options.disableAnimation,
 	legalLinks: inth.options.legalLinks,
@@ -130,6 +166,7 @@ const model = resolvePromptModel({
 // page script ran, and the script would then hold the banner's clicks with
 // nothing to release them, so it gets none.
 const earlyTaps =
+	!session &&
 	inlineStyles &&
 	shouldRender &&
 	!hidden &&
@@ -206,7 +243,21 @@ const earlyTaps =
 	 * init failed. The browser renders it into this spot from the same
 	 * model, with the same props and class names.
 	 */
-	!inth.hasPolicy && (
+	session && (
+		<div
+			hidden
+			{...{
+				[SESSION_PROMPT_SLOT_ATTRIBUTE]: JSON.stringify({
+					classNames: sessionPromptClassNames,
+					props,
+				}),
+			}}
+		/>
+	)
+}
+
+{
+	!session && !inth.hasPolicy && (
 		<div
 			hidden
 			{...{
@@ -216,6 +267,12 @@ const earlyTaps =
 				}),
 			}}
 		/>
+	)
+}
+
+{
+	session && (
+		<style is:inline {...{ [SESSION_CSS_ATTRIBUTE]: '' }} nonce={nonce} set:html={SESSION_CSS} />
 	)
 }
 
@@ -237,6 +294,7 @@ const earlyTaps =
 			class={model.classes.root}
 			style={model.styles.root}
 			data-blocking={model.blocking ? 'true' : undefined}
+			{...(session ? { [SESSION_BANNER_ATTRIBUTE]: 'true' } : {})}
 			data-inth-visible={hidden ? 'false' : 'true'}
 			data-model={model.model}
 			data-position={model.position}
@@ -276,6 +334,7 @@ const earlyTaps =
 							class={model.classes.title}
 							style={model.styles.title}
 							data-testid="consent-banner-title"
+							{...langOf(sessionParts?.titleLang)}
 						>
 							{model.copy.title}
 						</h2>
@@ -283,7 +342,9 @@ const earlyTaps =
 							class={model.classes.description}
 							style={model.styles.description}
 							data-context="banner"
+							data-inth-carrier={sessionParts?.descriptionCarrier}
 							data-testid="consent-banner-description"
+							{...langOf(sessionParts?.descriptionLang)}
 						>
 							{model.copy.description}
 							{
@@ -335,25 +396,86 @@ const earlyTaps =
 								))}
 							</div>
 						)}
-						{model.actionGroups.map((group) => (
+						{sessionParts && sessionParts.links.length + sessionParts.switches.length > 0 && (
 							<div
-								class={model.classes.actionGroup}
+								class={model.classes.rights}
+								style={model.styles.rights}
+								data-testid="consent-banner-rights"
+							>
+								{sessionParts.links.map((link) => (
+									<span>
+										<button
+											class={model.classes.rightLink}
+											style={model.styles.rightLink}
+											data-inth-carrier={link.carrier}
+											data-inth-control={link.control}
+											data-testid={`consent-banner-right-link-${link.control}`}
+											type="button"
+										>
+											<span {...langOf(link.lang)}>{link.label}</span>
+											{link.optOutIcon && (
+												<svg
+													aria-hidden="true"
+													class={sessionParts.optOutIconClass || undefined}
+													data-testid="consent-opt-out-icon"
+													focusable="false"
+													height={OPT_OUT_ICON.height}
+													viewBox={OPT_OUT_ICON.viewBox}
+													width={OPT_OUT_ICON.width}
+												>
+													{OPT_OUT_ICON.paths.map(({ d, fill }) => <path d={d} fill={fill} />)}
+												</svg>
+											)}
+										</button>
+										{link.status && (
+											<output data-testid={`consent-control-status-${link.control}`}>{' '}{link.status}</output>
+										)}
+									</span>
+								))}
+								{sessionParts.switches.map((control) => (
+									<button
+										aria-checked={String(control.checked)}
+										aria-label={control.label}
+										class={model.classes.switch || undefined}
+										data-inth-carrier={control.carrier}
+										data-inth-control={control.control}
+										data-size={props.noStyle ? undefined : 'small'}
+										data-state={control.checked ? 'checked' : 'unchecked'}
+										disabled={control.disabled ? true : undefined}
+										role="switch"
+										type="button"
+										{...langOf(control.lang)}
+									>
+										<span class={model.classes.switchTrack || undefined}>
+											<span class={model.classes.switchThumb || undefined} />
+										</span>
+									</button>
+								))}
+							</div>
+						)}
+						{model.actionGroups.map((group, index) => (
+							<div
+								class={sessionParts?.equalGroup === index
+									? [model.classes.actionGroup, sessionParts.equalClass].filter(Boolean).join(' ')
+									: model.classes.actionGroup}
 								style={model.styles.actionGroup}
 								data-direction={model.direction}
 								data-fill={model.shouldFill ? 'true' : undefined}
 								data-testid="consent-banner-footer-sub-group"
 							>
-								{group.map(({ action, className, label, mode, style, variant }) => (
+								{group.map(({ action, className, control, label, lang, mode, style, variant }) => (
 									<button
 										class={className}
 										style={style}
 										data-action={action}
-										data-inth-action={action}
+										data-inth-action={session ? undefined : action}
+										data-inth-control={control}
 										data-mode={mode}
 										data-size={props.noStyle ? undefined : 'small'}
 										data-testid={`consent-banner-${action}-button`}
 										data-variant={variant}
 										type="button"
+										{...langOf(lang)}
 									>
 										{label}
 									</button>
@@ -364,6 +486,69 @@ const earlyTaps =
 				</div>
 			</div>
 		</div>
+	)
+}
+
+{
+	/*
+	 * The links the envelope requires on every page (§4.2), whether or not
+	 * the banner is open. The browser replaces them from the live session.
+	 */
+	sessionParts && sessionParts.required.length > 0 && (
+		<nav
+			class={sessionParts.requiredClass || undefined}
+			data-testid="consent-persistent-links"
+			dir={sessionParts.dir}
+			lang={model.language}
+			{...{ [SESSION_BANNER_ATTRIBUTE]: 'true' }}
+		>
+			{sessionParts.required.map((link) =>
+				link.kind === 'notice' ? (
+					<a
+						class={model.classes.rightLink}
+						style={model.styles.rightLink}
+						data-inth-carrier={link.carrier}
+						data-inth-control={link.control}
+						data-testid={`consent-banner-right-link-${link.control}`}
+						href={link.href}
+					><span {...langOf(link.lang)}>{link.label}</span></a>
+				) : link.kind === 'status' ? (
+					<output
+						data-inth-control={link.control}
+						data-testid="consent-control-signal-status"
+					><span {...langOf(link.lang)}>{link.label}</span></output>
+				) : (
+					<span>
+						<button
+							class={model.classes.rightLink}
+							style={model.styles.rightLink}
+							data-inth-carrier={link.carrier}
+							data-inth-control={link.control}
+							data-testid={`consent-banner-right-link-${link.control}`}
+							type="button"
+						>
+							<span {...langOf(link.lang)}>{link.label}</span>
+							{link.optOutIcon && (
+								<svg
+									aria-hidden="true"
+									class={sessionParts.optOutIconClass || undefined}
+									data-testid="consent-opt-out-icon"
+									focusable="false"
+									height={OPT_OUT_ICON.height}
+									viewBox={OPT_OUT_ICON.viewBox}
+									width={OPT_OUT_ICON.width}
+								>
+									{OPT_OUT_ICON.paths.map(({ d, fill }) => <path d={d} fill={fill} />)}
+								</svg>
+							)}
+						</button>
+						{link.status && (
+							<output data-testid={`consent-control-status-${link.control}`}>{' '}{link.status}</output>
+						)}
+					</span>
+				)
+			)}
+		</nav>
 	)
 }
 

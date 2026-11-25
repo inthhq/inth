@@ -20,12 +20,22 @@ import type {
 	ConsentPresentation,
 	ConsentSnapshot,
 	LegalLinks,
+	PresentationAction,
 } from '@inth/sdk/engine';
 import type { Translations } from '@inth/sdk/translations';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import type { AllThemeKeys, Theme } from '@inth/sdk/ui/theme';
 import { getTextDirection, resolveLegalLinkEntries } from '@inth/sdk/ui/utils';
 import type { LegalLinkEntry } from '@inth/sdk/ui/utils';
+import type { SurfaceState } from '@inth/sdk/ui/utils/envelope-controller';
+import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
+import { NOTICE_SLOTS } from '@inth/sdk/ui/utils/envelope-surface';
+import type {
+	CarrierId,
+	SurfaceControl,
+	SurfaceLabel,
+} from '@inth/sdk/ui/utils/envelope-surface';
+import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 
 import type { PromptClassNames } from './class-names';
 import { resolveSlotBinding } from './theme-slots';
@@ -78,7 +88,11 @@ export interface PromptModelInput {
 /** One banner button. */
 export interface PromptAction {
 	action: string;
+	/** Contract 2: the envelope control the button presses. */
+	control?: string;
 	label: string;
+	/** Contract 2: the label's language, when it is not the banner's. */
+	lang?: string;
 	primary: boolean;
 	/** The button's `data-mode`, or `undefined` with `noStyle`. */
 	mode: string | undefined;
@@ -124,9 +138,69 @@ export interface PromptModel {
 		actionGroup: string;
 		button: string;
 		legalLink: string;
+		/** Contract 2: a first-layer objection switch. */
+		switch: string;
+		switchTrack: string;
+		switchThumb: string;
 	};
 	/** Inline styles from `theme.slots`, by the same element names. */
 	styles: Partial<Record<keyof PromptModel['classes'], string>>;
+	/** Contract 2: what the banner renders from a session's envelope. */
+	session?: PromptSession;
+}
+
+/**
+ * An envelope link: in the banner's rights box a first-layer right link
+ * (with its status once exercised) or Close; in the required links the
+ * settings link, persistent right links, the notice at collection and the
+ * signal status line (impl/sdk.md §4.2).
+ */
+export interface PromptSessionLink {
+	control: string;
+	kind: 'right' | 'notice' | 'status' | 'close' | 'settings';
+	label: string;
+	/** The label's language, when it is not the banner's (§5.4). */
+	lang?: string;
+	/** The notice at collection's page. */
+	href?: string;
+	/** Shows the CPPA opt-out icon (§4.6). */
+	optOutIcon?: boolean;
+	/** "Request honored" once the right is exercised. */
+	status?: string;
+	/** The notice carrier the element is (§4.6 delivery). */
+	carrier?: CarrierId;
+}
+
+/** A first-layer objection switch. */
+export interface PromptSessionSwitch {
+	control: string;
+	label: string;
+	lang?: string;
+	checked: boolean;
+	disabled: boolean;
+	carrier: CarrierId;
+}
+
+export interface PromptSession {
+	/** The first layer is open; without it only the required links render. */
+	banner: boolean;
+	/** The banner's own links and switches, in its rights box. */
+	links: PromptSessionLink[];
+	switches: PromptSessionSwitch[];
+	/** The links the envelope requires on every page, whatever chrome shows. */
+	required: PromptSessionLink[];
+	/** The required links' container: the rights box, fixed to the page. */
+	requiredClass: string;
+	titleLang?: string;
+	descriptionLang?: string;
+	/** The description is the first layer's carrier; unset without its pack copy. */
+	descriptionCarrier?: CarrierId;
+	/** The action group holding the `weight: 'equal'` set, which shares one size (§4.6). */
+	equalGroup: number | undefined;
+	equalClass: string;
+	optOutIconClass: string;
+	/** `dir` of the surface text. */
+	dir: 'ltr' | 'rtl';
 }
 
 /**
@@ -261,6 +335,9 @@ const resolveClasses = function resolveClasses(
 			banner.bannerVisible,
 			entering(banner.bannerEntering)
 		),
+		switch: cls(classNames.switch?.root),
+		switchThumb: cls(classNames.switch?.thumb),
+		switchTrack: cls(classNames.switch?.track),
 		title: cls(banner.title),
 	};
 	const classes = { ...stock };
@@ -276,6 +353,34 @@ const resolveClasses = function resolveClasses(
 	// The `class` prop goes last, as the component's own override.
 	classes.root = joinClasses(classes.root, props.class);
 	return { classes, styles };
+};
+
+/** One footer button, with its `consentActions` appearance and button slot. */
+const promptAction = function promptAction(
+	action: PresentationAction,
+	label: string,
+	primary: boolean,
+	theme: Theme | undefined,
+	props: PromptProps,
+	buttonClass: string
+): PromptAction {
+	const style = props.noStyle
+		? undefined
+		: resolveActionAppearance(theme, action, primary);
+	const slot = resolveSlotBinding(
+		theme,
+		primary ? 'buttonPrimary' : 'buttonSecondary',
+		buttonClass
+	);
+	return {
+		action,
+		className: slot.class,
+		label,
+		mode: style?.mode,
+		primary,
+		style: slot.style,
+		variant: style?.variant,
+	};
 };
 
 /**
@@ -323,26 +428,16 @@ export const resolvePromptModel = function resolvePromptModel(
 	);
 	return {
 		actionGroups: actionGroups.map((group) =>
-			group.map((action) => {
-				const primary = primaryActions.includes(action);
-				const style = props.noStyle
-					? undefined
-					: resolveActionAppearance(input.theme, action, primary);
-				const slot = resolveSlotBinding(
-					input.theme,
-					primary ? 'buttonPrimary' : 'buttonSecondary',
-					classesAndStyles.classes.button
-				);
-				return {
+			group.map((action) =>
+				promptAction(
 					action,
-					className: slot.class,
-					label: labels.actions[action] ?? action,
-					mode: style?.mode,
-					primary,
-					style: slot.style,
-					variant: style?.variant,
-				};
-			})
+					labels.actions[action] ?? action,
+					primaryActions.includes(action),
+					input.theme,
+					props,
+					classesAndStyles.classes.button
+				)
+			)
 		),
 		blocking,
 		...classesAndStyles,
@@ -368,5 +463,330 @@ export const resolvePromptModel = function resolvePromptModel(
 		split: actionGroups.length > 1 && !shouldFill,
 		textDirection,
 		variant,
+	};
+};
+
+/** Input for {@link resolveSessionPromptModel}. */
+export interface SessionPromptModelInput {
+	/** The shared surface controller's state (`@inth/sdk/ui/utils/envelope-controller`). */
+	state: SurfaceState;
+	props: PromptProps;
+	/** The integration's `legalLinks` option. */
+	legalLinks?: LegalLinks;
+	theme?: Theme;
+	disableAnimation?: boolean;
+	classNames: PromptClassNames;
+}
+
+const PROP_LABELS = {
+	accept: 'acceptButtonText',
+	customize: 'customizeButtonText',
+	dismiss: 'dismissButtonText',
+	reject: 'rejectButtonText',
+} as const satisfies Partial<Record<PresentationAction, keyof PromptProps>>;
+
+const refusedOverrides = new Set<string>();
+
+/** The text's `lang`, when it is kept in another language than the banner's (§5.4). */
+const langOf = (label: SurfaceLabel | null, language: string) =>
+	label && label.lang !== language ? label.lang : undefined;
+
+/**
+ * A prop over pack text. Locked text comes from the pack only (§4.2): a
+ * prop that would replace it is ignored with an error. Otherwise the prop,
+ * the pack, then `fallback`.
+ */
+const overridable = function overridable(
+	label: SurfaceLabel | null,
+	locked: boolean,
+	prop: { name: string; value: string | undefined; what: string },
+	fallback: string
+): { label: SurfaceLabel | null; text: string } {
+	if (locked || label?.locked === true) {
+		const key = `${prop.what}:${prop.name}`;
+		if (prop.value !== undefined && !refusedOverrides.has(key)) {
+			refusedOverrides.add(key);
+			console.error(
+				`@inth/astro: "${prop.what}" has locked pack wording, so ${prop.name} is ignored.`
+			);
+		}
+		return { label, text: label?.text ?? '' };
+	}
+	if (prop.value !== undefined) {
+		return { label: null, text: prop.value };
+	}
+	return { label, text: label?.text ?? fallback };
+};
+
+/** A footer button's label: a prop, the control's pack slot, then English. */
+const footerLabel = function footerLabel(
+	state: SurfaceState,
+	action: PresentationAction,
+	props: PromptProps,
+	english: Record<string, string>
+): { label: SurfaceLabel | null; text: string } {
+	const id = state.first?.controls[action];
+	const control = state.banner?.view.envelope.controls.find((c) => c.id === id);
+	const name = PROP_LABELS[action as keyof typeof PROP_LABELS];
+	const fallback = english[action] ?? action;
+	return overridable(
+		control ? state.text.labelOf(control, fallback) : null,
+		control?.locked === true,
+		{ name, value: name ? props[name] : undefined, what: id ?? action },
+		fallback
+	);
+};
+
+const linkOf = function linkOf(
+	state: SurfaceState,
+	control: SurfaceControl,
+	kind: PromptSessionLink['kind'],
+	extra: Partial<PromptSessionLink> = {},
+	fallback?: string
+): PromptSessionLink {
+	const label = state.text.labelOf(control, fallback);
+	return {
+		control: control.id,
+		kind,
+		label: label?.text ?? '',
+		lang: langOf(label, state.text.language),
+		optOutIcon: control.icon === OPT_OUT_ICON_KIND ? true : undefined,
+		...extra,
+	};
+};
+
+const rightLink = (state: SurfaceState, right: SurfaceControl) =>
+	linkOf(state, right, 'right', {
+		status:
+			(right.exercised?.length ?? 0) > 0 ? state.exercisedText : undefined,
+	});
+
+/** The open banner's first-layer right links, Close and objection switches (§4.2). */
+const bannerParts = function bannerParts(
+	state: SurfaceState
+): Pick<PromptSession, 'links' | 'switches'> {
+	const shown = state.banner;
+	if (!shown) {
+		return { links: [], switches: [] };
+	}
+	const links = shown.rights.map((right) => rightLink(state, right));
+	if (shown.close) {
+		links.push(linkOf(state, shown.close, 'close', {}, state.closeText));
+	}
+	return {
+		links,
+		switches: shown.objections.map((shownControl) => {
+			// The banner keeps the controls it opened with; their values are now's.
+			const c =
+				state.envelope?.controls.find((now) => now.id === shownControl.id) ??
+				shownControl;
+			const label = state.text.labelOf(c);
+			return {
+				carrier: `objection:${c.id}`,
+				checked: c.value === true,
+				control: c.id,
+				disabled: c.disabled === true,
+				label: label?.text ?? '',
+				lang: langOf(label, state.text.language),
+			};
+		}),
+	};
+};
+
+/**
+ * The links required on every page (§4.2): the settings link, rights
+ * placed as persistent links with their status, the notice at collection
+ * and the signal status line.
+ */
+const requiredLinks = function requiredLinks(
+	state: SurfaceState
+): PromptSessionLink[] {
+	const { settings, rights, noticeAtCollection, signalStatus } =
+		state.persistent;
+	return [
+		...(settings
+			? [linkOf(state, settings, 'settings', { carrier: 'settingsLink' })]
+			: []),
+		...rights.map((right) => rightLink(state, right)),
+		...(noticeAtCollection
+			? [
+					linkOf(state, noticeAtCollection, 'notice', {
+						carrier: 'noticeAtCollection',
+						href: state.noticeHref,
+					}),
+				]
+			: []),
+		...(signalStatus ? [linkOf(state, signalStatus, 'status')] : []),
+	];
+};
+
+/** The session parts that follow from the state and props alone. */
+const sessionChrome = (
+	state: SurfaceState,
+	props: PromptProps,
+	rightsClass: string
+): Pick<
+	PromptSession,
+	| 'banner'
+	| 'descriptionCarrier'
+	| 'dir'
+	| 'equalClass'
+	| 'optOutIconClass'
+	| 'requiredClass'
+> => ({
+	banner: state.banner !== null,
+	descriptionCarrier: state.banner?.body ? 'firstLayer' : undefined,
+	dir: state.text.dir,
+	equalClass: props.noStyle ? '' : SESSION_CLASSES.equalWeight,
+	optOutIconClass: props.noStyle ? '' : SESSION_CLASSES.optOutIcon,
+	requiredClass: props.noStyle
+		? ''
+		: joinClasses(SESSION_CLASSES.persistentLinks, rightsClass),
+});
+
+/**
+ * The open banner's footer buttons. The `weight: 'equal'` set shares the
+ * lead action's look, and its group one size rule (§4.6).
+ */
+const sessionActionGroups = function sessionActionGroups(
+	state: SurfaceState,
+	props: PromptProps,
+	theme: Theme | undefined,
+	buttonClass: string,
+	english: Record<string, string>
+): { actionGroups: PromptAction[][]; equalGroup: number | undefined } {
+	const first = state.banner?.actions;
+	if (!first) {
+		return { actionGroups: [], equalGroup: undefined };
+	}
+	const [lead] = first.equal;
+	const leadStyle =
+		lead && !props.noStyle
+			? resolveActionAppearance(
+					theme,
+					lead,
+					first.primaryActions.includes(lead)
+				)
+			: undefined;
+	const actionGroups = first.actionGroups.map((group) =>
+		group.map((action) => {
+			const label = footerLabel(state, action, props, english);
+			const button: PromptAction = {
+				...promptAction(
+					action,
+					label.text,
+					first.primaryActions.includes(action),
+					theme,
+					props,
+					buttonClass
+				),
+				control: first.controls[action],
+				lang: langOf(label.label, state.text.language),
+			};
+			if (leadStyle && first.equal.includes(action)) {
+				button.mode = leadStyle.mode;
+				button.variant = leadStyle.variant;
+			}
+			return button;
+		})
+	);
+	return {
+		actionGroups,
+		equalGroup:
+			lead === undefined
+				? undefined
+				: first.actionGroups.findIndex((group) => group.includes(lead)),
+	};
+};
+
+/**
+ * The banner for a contract-2 session: the same markup as
+ * {@link resolvePromptModel}, from the envelope by control kind, and the
+ * required links beside it. The state comes from the shared surface
+ * controller, on the server from its first-paint projection and in the
+ * browser from the live session.
+ *
+ * @returns The model, or `null` while no first layer is open and no link
+ * is required.
+ */
+// oxlint-disable-next-line max-lines-per-function -- One mapping of the surface state onto the banner model.
+export const resolveSessionPromptModel = function resolveSessionPromptModel(
+	input: SessionPromptModelInput
+): PromptModel | null {
+	const { state, props } = input;
+	const { banner: shown, layout, text } = state;
+	const required = requiredLinks(state);
+	if (!(layout && state.envelope && (shown || required.length > 0))) {
+		return null;
+	}
+	const fallback = defaultTranslationConfig.translations
+		.en as TranslationBundle;
+	const english = resolveActionLabels(fallback);
+	const { firstLayer } = shown?.view.envelope ?? state.envelope;
+	const prompt = firstLayer === 'notice' ? 'notice' : 'choice';
+	const copy = resolvePromptCopy(fallback, prompt);
+	const classesAndStyles = resolveClasses(
+		input.classNames,
+		props,
+		input.theme,
+		props.disableAnimation ?? input.disableAnimation ?? false
+	);
+	const { actionGroups, equalGroup } = sessionActionGroups(
+		state,
+		props,
+		input.theme,
+		classesAndStyles.classes.button,
+		english
+	);
+	const title = overridable(
+		shown?.title ?? null,
+		false,
+		{ name: 'title', value: props.title, what: NOTICE_SLOTS.firstLayerTitle },
+		copy.title
+	);
+	const description = overridable(
+		shown?.body ?? null,
+		false,
+		{
+			name: 'description',
+			value: props.description,
+			what: NOTICE_SLOTS.firstLayerBody,
+		},
+		copy.description
+	);
+	return {
+		actionGroups,
+		blocking: false,
+		...classesAndStyles,
+		copy: {
+			description: description.text,
+			securedBy: fallback.common?.securedBy ?? '',
+			title: title.text,
+		},
+		direction: 'row',
+		language: text.language,
+		legalLinks: shown
+			? resolveLegalLinkEntries(
+					input.legalLinks,
+					props.legalLinks,
+					fallback.legalLinks
+				)
+			: [],
+		model: 'contract-2',
+		position: layout.position,
+		prompt: firstLayer === 'none' ? undefined : prompt,
+		rights: [],
+		session: {
+			...sessionChrome(state, props, classesAndStyles.classes.rights),
+			descriptionLang: langOf(description.label, text.language),
+			equalGroup,
+			required,
+			titleLang: langOf(title.label, text.language),
+			...bannerParts(state),
+		},
+		shouldFill: false,
+		split: actionGroups.length > 1,
+		textDirection: text.dir,
+		variant: layout.variant,
 	};
 };

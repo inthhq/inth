@@ -11,6 +11,19 @@ export const PROMPT_SLOT_ATTRIBUTE = 'data-inth-prompt-slot';
 export const IAB_PROMPT_SLOT_ATTRIBUTE = 'data-inth-iab-prompt-slot';
 
 /**
+ * The same, for a `<ConsentBanner envelope>` on contract 2. The browser
+ * renders the banner from the page's session after this spot, replacing
+ * any banner the server rendered from the first-paint envelope.
+ */
+export const SESSION_PROMPT_SLOT_ATTRIBUTE = 'data-inth-session-prompt-slot';
+
+/** Marks a banner, or the required links, rendered from a contract-2 envelope. */
+export const SESSION_BANNER_ATTRIBUTE = 'data-inth-session';
+
+/** Marks the contract-2 stylesheet, which a page adds once. */
+export const SESSION_CSS_ATTRIBUTE = 'data-inth-session-css';
+
+/**
  * The consent models an `<IABConsentBanner />` spot answers, so the boot
  * script can pick the IAB banner over the standard one without loading
  * either renderer first.

@@ -21,11 +21,26 @@ import type {
 } from '@inth/sdk/engine';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
 import type { Theme } from '@inth/sdk/ui/theme';
+import type { SurfaceState } from '@inth/sdk/ui/utils/envelope-controller';
+import { OPT_OUT_ICON } from '@inth/sdk/ui/utils/opt-out-icon';
+import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 
 import type { PromptClassNames } from '../banner/class-names';
-import { resolvePromptModel } from '../banner/prompt-model';
-import type { PromptModel, PromptProps } from '../banner/prompt-model';
-import { PROMPT_SLOT_ATTRIBUTE } from '../banner/slot';
+import {
+	joinClasses,
+	resolvePromptModel,
+	resolveSessionPromptModel,
+} from '../banner/prompt-model';
+import type {
+	PromptModel,
+	PromptProps,
+	PromptSession,
+	PromptSessionLink,
+} from '../banner/prompt-model';
+import {
+	PROMPT_SLOT_ATTRIBUTE,
+	SESSION_BANNER_ATTRIBUTE,
+} from '../banner/slot';
 import { element, hiddenBanner, readSpot, renderBrandingTag } from './dom';
 
 /** Site options the banner reads. */
@@ -53,15 +68,150 @@ const EMPTY_CLASS_NAMES: PromptClassNames = {
 	button: {},
 };
 
-const readSlot = function readSlot(slot: HTMLElement): PromptSlotData {
-	const parsed = readSpot(
-		slot,
-		PROMPT_SLOT_ATTRIBUTE
-	) as Partial<PromptSlotData> | null;
+export const readSlot = function readSlot(
+	slot: HTMLElement,
+	attribute = PROMPT_SLOT_ATTRIBUTE
+): PromptSlotData {
+	const parsed = readSpot(slot, attribute) as Partial<PromptSlotData> | null;
 	return {
 		classNames: { ...EMPTY_CLASS_NAMES, ...parsed?.classNames },
 		props: parsed?.props ?? {},
 	};
+};
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** `lang` and `dir` for text kept in another language than the banner's (§5.4). */
+const langAttributes = (lang: string | undefined) =>
+	lang ? { dir: getTextDirection(lang), lang } : {};
+
+/** The CPPA opt-out icon, in its official colours (§4.6). */
+const optOutIcon = function optOutIcon(className: string): SVGSVGElement {
+	const icon = document.createElementNS(SVG_NS, 'svg');
+	icon.setAttribute('viewBox', OPT_OUT_ICON.viewBox);
+	icon.setAttribute('width', String(OPT_OUT_ICON.width));
+	icon.setAttribute('height', String(OPT_OUT_ICON.height));
+	icon.setAttribute('aria-hidden', 'true');
+	icon.setAttribute('focusable', 'false');
+	icon.setAttribute('data-testid', 'consent-opt-out-icon');
+	if (className) {
+		icon.setAttribute('class', className);
+	}
+	for (const { d, fill } of OPT_OUT_ICON.paths) {
+		const path = document.createElementNS(SVG_NS, 'path');
+		path.setAttribute('d', d);
+		path.setAttribute('fill', fill);
+		icon.append(path);
+	}
+	return icon;
+};
+
+/** One envelope link, by kind: a link, a status line, or a button with its status. */
+const renderSessionLink = function renderSessionLink(
+	model: PromptModel,
+	session: PromptSession,
+	link: PromptSessionLink
+): HTMLElement {
+	const label = element('span', langAttributes(link.lang), [link.label]);
+	const attributes = {
+		class: model.classes.rightLink,
+		'data-inth-carrier': link.carrier,
+		'data-inth-control': link.control,
+		'data-testid': `consent-banner-right-link-${link.control}`,
+		style: model.styles.rightLink,
+	};
+	const content = link.optOutIcon
+		? [label, optOutIcon(session.optOutIconClass)]
+		: [label];
+	if (link.kind === 'notice') {
+		return element('a', { ...attributes, href: link.href }, content);
+	}
+	if (link.kind === 'status') {
+		return element(
+			'output',
+			{
+				'data-inth-control': link.control,
+				'data-testid': 'consent-control-signal-status',
+			},
+			[label]
+		);
+	}
+	return element('span', {}, [
+		element('button', { ...attributes, type: 'button' }, content),
+		...(link.status
+			? [
+					element(
+						'output',
+						{ 'data-testid': `consent-control-status-${link.control}` },
+						[' ', link.status]
+					),
+				]
+			: []),
+	]);
+};
+
+/** The banner's first-layer links and objection switches, in the rights box. */
+const renderSessionRights = function renderSessionRights(
+	model: PromptModel,
+	session: PromptSession,
+	props: PromptProps
+): HTMLElement {
+	const links = session.links.map((link) =>
+		renderSessionLink(model, session, link)
+	);
+	const switches = session.switches.map((control) =>
+		element(
+			'button',
+			{
+				'aria-checked': String(control.checked),
+				'aria-label': control.label,
+				class: model.classes.switch || undefined,
+				'data-inth-carrier': control.carrier,
+				'data-inth-control': control.control,
+				'data-size': props.noStyle ? undefined : 'small',
+				'data-state': control.checked ? 'checked' : 'unchecked',
+				disabled: control.disabled ? '' : undefined,
+				role: 'switch',
+				type: 'button',
+				...langAttributes(control.lang),
+			},
+			[
+				element('span', { class: model.classes.switchTrack || undefined }, [
+					element('span', { class: model.classes.switchThumb || undefined }),
+				]),
+			]
+		)
+	);
+	return element(
+		'div',
+		{
+			class: model.classes.rights,
+			'data-testid': 'consent-banner-rights',
+			style: model.styles.rights,
+		},
+		[...links, ...switches]
+	);
+};
+
+/**
+ * The links the envelope requires on every page (§4.2), in the rights
+ * box's look, fixed to the page whatever else is open.
+ */
+const renderRequiredLinks = function renderRequiredLinks(
+	model: PromptModel,
+	session: PromptSession
+): HTMLElement {
+	return element(
+		'nav',
+		{
+			[SESSION_BANNER_ATTRIBUTE]: 'true',
+			class: session.requiredClass || undefined,
+			'data-testid': 'consent-persistent-links',
+			dir: session.dir,
+			lang: model.language,
+		},
+		session.required.map((link) => renderSessionLink(model, session, link))
+	);
 };
 
 const renderFooter = function renderFooter(
@@ -69,6 +219,10 @@ const renderFooter = function renderFooter(
 	props: PromptProps
 ): HTMLElement {
 	const children: HTMLElement[] = [];
+	const { session } = model;
+	if (session && session.links.length + session.switches.length > 0) {
+		children.push(renderSessionRights(model, session, props));
+	}
 	if (model.rights.length > 0) {
 		children.push(
 			element(
@@ -96,33 +250,39 @@ const renderFooter = function renderFooter(
 			)
 		);
 	}
-	for (const group of model.actionGroups) {
+	for (const [index, group] of model.actionGroups.entries()) {
 		children.push(
 			element(
 				'div',
 				{
-					class: model.classes.actionGroup,
+					class:
+						session?.equalGroup === index
+							? joinClasses(model.classes.actionGroup, session.equalClass)
+							: model.classes.actionGroup,
 					'data-direction': model.direction,
 					'data-fill': model.shouldFill ? 'true' : undefined,
 					'data-testid': 'consent-banner-footer-sub-group',
 					style: model.styles.actionGroup,
 				},
-				group.map(({ action, className, label, mode, style, variant }) =>
-					element(
-						'button',
-						{
-							class: className,
-							'data-action': action,
-							'data-inth-action': action,
-							'data-mode': mode,
-							'data-size': props.noStyle ? undefined : 'small',
-							'data-testid': `consent-banner-${action}-button`,
-							'data-variant': variant,
-							style,
-							type: 'button',
-						},
-						[label]
-					)
+				group.map(
+					({ action, className, control, label, lang, mode, style, variant }) =>
+						element(
+							'button',
+							{
+								class: className,
+								'data-action': action,
+								'data-inth-action': session ? undefined : action,
+								'data-inth-control': control,
+								'data-mode': mode,
+								'data-size': props.noStyle ? undefined : 'small',
+								'data-testid': `consent-banner-${action}-button`,
+								'data-variant': variant,
+								style,
+								type: 'button',
+								...langAttributes(lang),
+							},
+							[label]
+						)
 				)
 			)
 		);
@@ -170,6 +330,110 @@ const renderLegalLinks = function renderLegalLinks(
 	]);
 };
 
+/** The banner's markup for a model, with its branding tag. */
+const buildBanner = function buildBanner(
+	model: PromptModel,
+	slot: PromptSlotData,
+	theme: Theme | undefined,
+	branding: ConsentSnapshot['branding']
+): HTMLElement[] {
+	const { props } = slot;
+	const description = element(
+		'div',
+		{
+			class: model.classes.description,
+			'data-context': 'banner',
+			'data-inth-carrier': model.session?.descriptionCarrier,
+			'data-testid': 'consent-banner-description',
+			style: model.styles.description,
+			...langAttributes(model.session?.descriptionLang),
+		},
+		[
+			model.copy.description,
+			...(model.legalLinks.length > 0 ? [renderLegalLinks(model)] : []),
+		]
+	);
+	const header = element(
+		'div',
+		{
+			class: model.classes.header,
+			'data-testid': 'consent-banner-header',
+			style: model.styles.header,
+		},
+		[
+			element(
+				'h2',
+				{
+					class: model.classes.title,
+					'data-testid': 'consent-banner-title',
+					style: model.styles.title,
+					...langAttributes(model.session?.titleLang),
+				},
+				[model.copy.title]
+			),
+			description,
+		]
+	);
+	const card = element(
+		'div',
+		{
+			'aria-label': model.copy.title,
+			'aria-modal': model.blocking ? 'true' : undefined,
+			class: model.classes.card,
+			'data-testid': 'consent-banner-card',
+			role: model.blocking ? 'dialog' : 'region',
+			style: model.styles.card,
+			tabindex: '-1',
+		},
+		[header, renderFooter(model, props)]
+	);
+	const brandingTag = renderBrandingTag(
+		{
+			branding,
+			hide: props.hideBranding,
+			noStyle: props.noStyle,
+			styles: slot.classNames.branding,
+			surface: 'banner',
+			theme,
+		},
+		model.copy.securedBy
+	);
+	const root = element(
+		'div',
+		{
+			[SURFACE_ROOT_ATTRIBUTE]: 'banner',
+			class: model.classes.root,
+			'data-blocking': model.blocking ? 'true' : undefined,
+			'data-model': model.model,
+			'data-position': model.position,
+			'data-prompt': model.prompt,
+			'data-testid': 'consent-banner-root',
+			'data-variant': model.variant,
+			dir: model.textDirection,
+			lang: model.language,
+			style: model.styles.root,
+		},
+		[
+			element(
+				'div',
+				{ class: model.classes.cardShell },
+				brandingTag ? [brandingTag, card] : [card]
+			),
+		]
+	);
+	return hiddenBanner(
+		root,
+		model.blocking
+			? element('div', {
+					'aria-hidden': 'true',
+					class: model.classes.overlay,
+					'data-testid': 'consent-banner-overlay',
+					style: model.styles.overlay,
+				})
+			: null
+	);
+};
+
 /**
  * Build the banner for a snapshot, without inserting it.
  *
@@ -203,99 +467,45 @@ export const buildPrompt = function buildPrompt(
 		snapshot,
 		theme,
 	});
-	const description = element(
-		'div',
-		{
-			class: model.classes.description,
-			'data-context': 'banner',
-			'data-testid': 'consent-banner-description',
-			style: model.styles.description,
-		},
-		[
-			model.copy.description,
-			...(model.legalLinks.length > 0 ? [renderLegalLinks(model)] : []),
-		]
-	);
-	const card = element(
-		'div',
-		{
-			'aria-label': model.copy.title,
-			'aria-modal': model.blocking ? 'true' : undefined,
-			class: model.classes.card,
-			'data-testid': 'consent-banner-card',
-			role: model.blocking ? 'dialog' : 'region',
-			style: model.styles.card,
-			tabindex: '-1',
-		},
-		[
-			element(
-				'div',
-				{
-					class: model.classes.header,
-					'data-testid': 'consent-banner-header',
-					style: model.styles.header,
-				},
-				[
-					element(
-						'h2',
-						{
-							class: model.classes.title,
-							'data-testid': 'consent-banner-title',
-							style: model.styles.title,
-						},
-						[model.copy.title]
-					),
-					description,
-				]
-			),
-			renderFooter(model, props),
-		]
-	);
-	const branding = renderBrandingTag(
-		{
-			branding: snapshot.branding,
-			hide: props.hideBranding,
-			noStyle: props.noStyle,
-			styles: slot.classNames.branding,
-			surface: 'banner',
-			theme,
-		},
-		model.copy.securedBy
-	);
-	const root = element(
-		'div',
-		{
-			[SURFACE_ROOT_ATTRIBUTE]: 'banner',
-			class: model.classes.root,
-			'data-blocking': model.blocking ? 'true' : undefined,
-			'data-model': model.model,
-			'data-position': model.position,
-			'data-prompt': model.prompt,
-			'data-testid': 'consent-banner-root',
-			'data-variant': model.variant,
-			dir: model.textDirection,
-			lang: model.language,
-			style: model.styles.root,
-		},
-		[
-			element(
-				'div',
-				{ class: model.classes.cardShell },
-				branding ? [branding, card] : [card]
-			),
-		]
-	);
-	return hiddenBanner(
-		root,
-		model.blocking
-			? element('div', {
-					'aria-hidden': 'true',
-					class: model.classes.overlay,
-					'data-testid': 'consent-banner-overlay',
-					style: model.styles.overlay,
-				})
-			: null
-	);
+	return buildBanner(model, slot, theme, snapshot.branding);
+};
+
+/**
+ * Build the banner and the required links for a contract-2 session's
+ * surface state, without inserting them: the same banner markup, from the
+ * envelope (impl/sdk.md §4.2). The banner comes back hidden, as
+ * {@link buildPrompt}'s.
+ *
+ * @returns Each part, or `null` when it has nothing to show.
+ */
+export const buildSessionPrompt = function buildSessionPrompt(
+	state: SurfaceState,
+	slot: PromptSlotData,
+	options: RenderPromptOptions & {
+		branding: ConsentSnapshot['branding'];
+	}
+): { banner: HTMLElement | null; required: HTMLElement | null } {
+	const model = resolveSessionPromptModel({
+		classNames: slot.classNames,
+		disableAnimation: options.disableAnimation,
+		legalLinks: options.legalLinks,
+		props: slot.props,
+		state,
+		theme: options.theme,
+	});
+	const session = model?.session;
+	if (!(model && session)) {
+		return { banner: null, required: null };
+	}
+	const [banner] = session.banner
+		? buildBanner(model, slot, options.theme, options.branding)
+		: [];
+	banner?.setAttribute(SESSION_BANNER_ATTRIBUTE, 'true');
+	return {
+		banner: banner ?? null,
+		required:
+			session.required.length > 0 ? renderRequiredLinks(model, session) : null,
+	};
 };
 
 /**
