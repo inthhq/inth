@@ -3255,6 +3255,9 @@ const requestState = async function requestState(
 	}
 	core.stateSeq = seq;
 	const { clearGen, localGen } = core;
+	// Generations are numbered within the clear storage holds: once another clear is stored (this tab's own, not
+	// stored yet, too) a later commit may take the same number, which then no longer orders it after this read.
+	const storedClear = core.outbox.clearGen();
 	const gen = sharedGen(core);
 	const base = storedRevisionAt(core, readRecord(core), gen);
 	const identity = body.identityToken ?? null;
@@ -3290,7 +3293,11 @@ const requestState = async function requestState(
 			return 'dropped';
 		}
 		const current = currentGen(core, tx, stored);
-		if (current !== gen || core.localGen !== localGen) {
+		if (
+			current !== gen ||
+			core.localGen !== localGen ||
+			tx.clearGen !== storedClear
+		) {
 			return 'stale';
 		}
 		// The state storage already holds at its generation: reading it is no new commit, so the tab whose
