@@ -30,7 +30,7 @@
 
 	import { getConsentContext } from '../get-consent-context.svelte';
 	import { getThemeContext } from '../get-theme-context';
-	import { getSessionSurface } from '../session-binding';
+	import { getSessionSurface, ignoreHostProp } from '../session-binding';
 	import ConsentButton from './action-button.svelte';
 	import OptOutIcon from './icons/opt-out-icon.svelte';
 
@@ -83,13 +83,23 @@
 		}
 		return {
 			icon: iconRight !== undefined,
+			// The pack's text alone (§5): the right's label, else `link.privacy-choices`.
 			label:
 				(iconRight && state.text.labelOf(iconRight)?.text) ||
-				consent.state.copy.rights.privacyChoices,
+				state.slots['link.privacy-choices'],
 			variant: iconRight ? ('privacy-choices' as const) : ('choices' as const),
 		};
 	});
 	const optOutLink = $derived(surface ? sessionLink : resolved);
+	// Contract 2: the pack's words, whatever the host passes (§5).
+	$effect(() => {
+		if (surface && children) {
+			ignoreHostProp('PrivacyChoicesLink', 'children', 'text');
+		}
+		if (surface && variant !== undefined) {
+			ignoreHostProp('PrivacyChoicesLink', 'variant', 'text');
+		}
+	});
 </script>
 
 {#if optOutLink}
@@ -106,6 +116,6 @@
 		{#if optOutLink.icon}<OptOutIcon
 				class={theme.noStyle ? '' : legalLinkStyles.optOutIcon || ''}
 				sized={!theme.noStyle}
-			/>{/if}{#if children}{@render children()}{:else}{optOutLink.label}{/if}
+			/>{/if}{#if children && !surface}{@render children()}{:else}{optOutLink.label}{/if}
 	</ConsentButton>
 {/if}

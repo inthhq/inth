@@ -110,18 +110,13 @@
 		SurfaceHost,
 	} from '@inth/sdk/ui/utils/envelope-controller';
 	import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
-	import { isLocked } from '@inth/sdk/ui/utils/envelope-surface';
 	import type { SurfaceAction } from '@inth/sdk/ui/utils/envelope-surface';
 	import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 	import { onMount, untrack } from 'svelte';
 
 	import { getConsentContext } from '../../get-consent-context.svelte';
 	import { getThemeContext } from '../../get-theme-context';
-	import {
-		getSessionSurface,
-		refuseOverride,
-		sessionControl,
-	} from '../../session-binding';
+	import { getSessionSurface, sessionControl } from '../../session-binding';
 	import { registerDialogWarmer, warmDialog } from '../../warm-dialog';
 	import ConsentButton from '../action-button.svelte';
 	import BrandMark from '../icons/brand-mark.svelte';
@@ -560,16 +555,19 @@
 		resolvePrivacyChoicesBannerCopy(translations, { bundle, gpc, variant })
 	);
 
-	// Contract 2: a prop replaces first-layer text unless the pack locked
-	// the slot (§5.3); text kept in another language gets `lang` and `dir` (§5.4).
-	const bannerText = (which: 'title' | 'body', own: string | undefined) => {
-		const shown = shownBanner?.[which];
-		if (shown?.locked && own !== undefined) {
-			refuseOverride(`firstLayer.${which}`);
-			return shown.text;
-		}
-		return own ?? shown?.text;
-	};
+	// Contract 2: the first layer's text is the pack's alone; a slot it did
+	// not send renders empty (the controller reports it). Text kept in
+	// another language gets `lang` and `dir` (§5.4).
+	const bannerText = (
+		which: 'title' | 'body',
+		own: string | undefined,
+		stock: string
+	) =>
+		env
+			? (shownBanner?.[which]?.text ??
+				(which === 'title' ? env.title : env.description) ??
+				'')
+			: (own ?? stock);
 	const bannerLang = (which: 'title' | 'body') => {
 		const shown = shownBanner?.[which];
 		return shown && shown.lang !== env?.text.language ? shown.lang : undefined;
@@ -577,16 +575,15 @@
 	/** `lang` and `dir` for text kept in another language, else nothing. */
 	const langAttributes = (lang: string | undefined) =>
 		lang ? { dir: getTextDirection(lang), lang } : {};
-	const titleText = $derived(bannerText('title', title));
-	const bodyText = $derived(bannerText('body', description));
+	const titleText = $derived(bannerText('title', title, copy.title));
+	const bodyText = $derived(bannerText('body', description, copy.description));
+	const barBodyText = $derived(
+		bannerText('body', description, copy.barDescription)
+	);
 	const titleLang = $derived(bannerLang('title'));
 	const bodyLang = $derived(bannerLang('body'));
-	// The first layer's notice text delivers its notice (§4.6); a
-	// description in place of unlocked text is code text: it delivers nothing.
+	// The first layer's notice text delivers its notice (§4.6).
 	const bodyCarrier = $derived(shownBanner?.body ? 'firstLayer' : undefined);
-	const codeBody = $derived(
-		description !== undefined && shownBanner?.body?.locked !== true
-	);
 	/** The footer the buttons render from: settings' once the choices show. */
 	const sessionFooter = $derived(
 		optionsOpen ? (env?.settings ?? shownBanner?.footer) : shownBanner?.footer
@@ -601,19 +598,24 @@
 		const id = sessionFooter?.controls[action];
 		return id === 'save' ? undefined : id;
 	};
-	/** A locked action label: the pack's text, which no prop replaces (§4.2). */
-	const lockedLabel = (action: SurfaceAction) => {
+	/**
+	 * Under a session, a button's text is the pack's alone: its control's
+	 * label, or Save's (`control.save`), which is no envelope control.
+	 */
+	const sessionLabel = (action: SurfaceAction) => {
 		const id = controlOf(action);
-		const entry = shownEnvelope?.controls.find((c) => c.id === id);
-		return entry && env && isLocked(entry, env.text)
-			? env.text.labelOf(entry)?.text
-			: undefined;
+		const entry =
+			id === undefined
+				? undefined
+				: shownEnvelope?.controls.find((c) => c.id === id);
+		return entry && env ? env.text.label(entry) : (env?.labels[action] ?? '');
 	};
+	/** A button's text: the pack's under a session, else the prop or the stock copy. */
 	const labelFor = (
 		action: SurfaceAction,
 		own: string | undefined,
 		fallback: string
-	) => lockedLabel(action) ?? own ?? env?.labels[action] ?? fallback;
+	) => (env ? sessionLabel(action) : (own ?? fallback));
 
 	// Contract 2: Customize opens the choices in place; leaving them folds them.
 	const bannerHost: SurfaceHost = {
@@ -637,9 +639,9 @@
 			return;
 		}
 		if (action === 'reject') {
-			committed = copy.rejected;
+			committed = env?.slots['announce.rejected'] ?? '';
 		} else if (action === 'accept' || action === 'save') {
-			committed = copy.saved;
+			committed = env?.slots['announce.saved'] ?? '';
 		} else if (action === 'dismiss') {
 			committed = '';
 		}
@@ -694,7 +696,9 @@
 		panelWanted = true;
 		pendingPanelFocus = true;
 		surface.session.expand();
-		surface.session.announce(copy.expanded);
+		surface.session.announce(
+			env ? env.slots['announce.expanded'] : copy.expanded
+		);
 	};
 	const warm = function warm() {
 		void preloadPanel();
@@ -1194,7 +1198,7 @@
 		class={rootPart.class}
 		style={rootPart.style}
 		data-model={env ? undefined : model}
-		data-container={env?.container ?? undefined}
+		data-container={env ? container.desktop.placement : undefined}
 		data-prompt={shownBanner?.view.envelope.hash ?? snapshot.policyRule.prompt}
 		data-placement={layout.placement}
 		data-flow={layout.flow}
@@ -1207,6 +1211,7 @@
 		data-testid="consent-banner-root"
 		{...{ [SURFACE_ROOT_ATTRIBUTE]: 'banner' }}
 		dir={env ? env.text.dir : textDirection}
+		lang={env?.text.language}
 		inert={phase === 'leaving' || undefined}
 		use:sessionControl={{ control: 'surface', surface: envelopeSurface }}
 	>
@@ -1248,7 +1253,7 @@
 						data-testid="consent-banner-title"
 						{...langAttributes(titleLang)}
 					>
-						{titleText ?? copy.title}
+						{titleText}
 					</h2>
 					<div class={cx(noStyle, presentation.row)}>
 						<p
@@ -1259,11 +1264,10 @@
 							{...langAttributes(bodyLang)}
 							use:sessionControl={{
 								carrier: bodyCarrier,
-								code: codeBody,
 								surface: envelopeSurface,
 							}}
 						>
-							{bodyText ?? copy.barDescription}<InlineLegalLinks
+							{barBodyText}<InlineLegalLinks
 								links={barLinks}
 								testIdPrefix="consent-banner-legal-link"
 							/>
@@ -1303,7 +1307,7 @@
 							data-testid="consent-banner-title"
 							{...langAttributes(titleLang)}
 						>
-							{titleText ?? copy.title}
+							{titleText}
 						</h2>
 						<p
 							class={descriptionPart.class}
@@ -1313,11 +1317,10 @@
 							{...langAttributes(bodyLang)}
 							use:sessionControl={{
 								carrier: bodyCarrier,
-								code: codeBody,
 								surface: envelopeSurface,
 							}}
 						>
-							{bodyText ?? copy.description}<InlineLegalLinks
+							{bodyText}<InlineLegalLinks
 								{links}
 								testIdPrefix="consent-banner-legal-link"
 							/>

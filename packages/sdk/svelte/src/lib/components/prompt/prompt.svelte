@@ -22,7 +22,11 @@
 
 	import { getConsentContext } from '../../get-consent-context.svelte';
 	import { getThemeContext } from '../../get-theme-context';
-	import { getSessionSurface, setSessionSource } from '../../session-binding';
+	import {
+		getSessionSurface,
+		ignoreHostProp,
+		setSessionSource,
+	} from '../../session-binding';
 	import DeferredOptInConfirmation from '../confirmation/deferred-opt-in-confirmation.svelte';
 	import Surface from './surface.svelte';
 
@@ -80,14 +84,15 @@
 		 * A Card, Banner or Drawer, and where it sits. Overrides
 		 * `presentation.prompt.container` and the policy's
 		 * `surface.container`. Positions are logical: `start` and `end`
-		 * follow the writing direction.
+		 * follow the writing direction. Ignored under a contract-2 session,
+		 * where the project config picks the container.
 		 * @default { type: 'card', position: 'start' }
 		 */
 		container?: ConsentContainer;
 		/**
 		 * `inset` floats a Banner or Drawer off the viewport edges; `flush`
 		 * pins it to them. A Card is always inset. Overrides
-		 * `presentation.prompt.edgeStyle`.
+		 * `presentation.prompt.edgeStyle`. Ignored under a contract-2 session.
 		 * @default 'inset'
 		 */
 		edgeStyle?: ConsentEdgeStyle;
@@ -106,29 +111,49 @@
 	const consent = getConsentContext();
 	const theme = getThemeContext();
 	setSessionSource('banner');
-	// Contract 2: the envelope's container, unless the props or the
-	// provider's `presentation.prompt` set one (the controller resolves it).
+	// Contract 2: the envelope's container, from the project config. Only
+	// `blockUntilChoice` reaches the controller, within the pack's limits;
+	// the host's container, edge style and text are ignored.
 	const envelopeSurface = getSessionSurface();
-	const hostPresentation = $derived({
-		blockUntilChoice:
-			blockUntilChoice ?? consent.state.presentation?.prompt?.blockUntilChoice,
-		container: container ?? consent.state.presentation?.prompt?.container,
-		edgeStyle: edgeStyle ?? consent.state.presentation?.prompt?.edgeStyle,
-	});
+	const hostBlocking = $derived(
+		blockUntilChoice ?? consent.state.presentation?.prompt?.blockUntilChoice
+	);
 	if (envelopeSurface) {
-		let applied = '';
-		const apply = (next: typeof hostPresentation) => {
-			const key = JSON.stringify(next);
-			if (key !== applied) {
-				applied = key;
-				envelopeSurface.store.controller.setPresentation(next);
+		let applied: boolean | undefined | null = null;
+		const apply = (next: boolean | undefined) => {
+			if (next !== applied) {
+				applied = next;
+				envelopeSurface.store.controller.setPresentation({
+					blockUntilChoice: next,
+				});
 			}
 		};
 		// Before the first render, so server and browser paint the same container.
-		untrack(() => apply(hostPresentation));
+		untrack(() => apply(hostBlocking));
 		$effect.pre(() => {
-			const next = hostPresentation;
+			const next = hostBlocking;
 			untrack(() => apply(next));
+		});
+		$effect(() => {
+			const layoutProps = { container, edgeStyle };
+			const textProps = {
+				acceptButtonText,
+				customizeButtonText,
+				description,
+				dismissButtonText,
+				rejectButtonText,
+				title,
+			};
+			for (const [prop, value] of Object.entries(layoutProps)) {
+				if (value !== undefined) {
+					ignoreHostProp('ConsentBanner', prop, 'layout');
+				}
+			}
+			for (const [prop, value] of Object.entries(textProps)) {
+				if (value !== undefined) {
+					ignoreHostProp('ConsentBanner', prop, 'text');
+				}
+			}
 		});
 	}
 

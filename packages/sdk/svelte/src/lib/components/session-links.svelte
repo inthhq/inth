@@ -97,12 +97,8 @@
 </script>
 
 <!-- A control's label, with `lang` and `dir` when it is in another language than the surface (§5.4). -->
-{#snippet controlLabel(
-	text: SurfaceText,
-	control: SurfaceControl,
-	fallback?: string
-)}
-	{@const label = text.labelOf(control, fallback)}
+{#snippet controlLabel(text: SurfaceText, control: SurfaceControl)}
+	{@const label = text.labelOf(control)}
 	{#if label && label.lang === text.language}
 		{label.text}
 	{:else if label}
@@ -164,11 +160,7 @@
 			}}
 		>
 			{#if groupLabel === undefined}
-				{@render controlLabel(
-					state.text,
-					entry,
-					entry.kind === 'close' ? state.closeText : undefined
-				)}{@render optOutIcon(entry)}
+				{@render controlLabel(state.text, entry)}{@render optOutIcon(entry)}
 			{:else}
 				{groupLabel}
 			{/if}

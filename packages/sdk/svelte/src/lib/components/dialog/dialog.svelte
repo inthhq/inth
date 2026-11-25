@@ -109,6 +109,7 @@
 	import { takeReceiptFocus } from '../parts/receipt-focus.model';
 	import RightsReceipt from '../parts/receipt.svelte';
 	import SaleRightsRow from '../parts/rights-row.svelte';
+	import { sessionLegalLinkEntries } from '../parts/session-legal-links.model';
 	import { cx, foldSlots, part } from '../parts/surface-parts.model';
 	import { usePhoneLayout } from '../parts/use-phone-layout.svelte';
 	import { useReducedMotion } from '../parts/use-reduced-motion.svelte';
@@ -174,9 +175,13 @@
 	const translations = $derived(consent.state.copy);
 	const phone = $derived(phoneLayout.phone);
 	// The model and the US markers decide the body, never the prompt: an EU
-	// opt-in policy that shows no banner still gets the EU dialog.
+	// opt-in policy that shows no banner still gets the EU dialog. Under a
+	// session, settings that save staged choices read as the EU's; rights
+	// alone, applied one by one, as the US's.
 	const eu = $derived(
-		resolvePrivacyChoicesRegime(snapshot.policyRule) === 'eu'
+		env
+			? env.settings?.orderedActions.includes('save') === true
+			: resolvePrivacyChoicesRegime(snapshot.policyRule) === 'eu'
 	);
 	const activeUI = $derived(snapshot.activeUI ?? 'none');
 	const model = $derived(consent.state.model);
@@ -215,12 +220,15 @@
 	});
 	// Phone sheets take the prompt's resolved phone edge style, which the
 	// policy and a Card's own rule (always inset) have already settled.
+	// Contract 2: the envelope's layout, from the project config.
 	const edgeStyle = $derived(
-		resolveConsentPresentation({
-			policy: snapshot.policyRule,
-			presentation: consent.state.presentation,
-			surface: 'prompt',
-		}).container?.phone.edgeStyle ?? 'inset'
+		(env
+			? env.layout?.phone.edgeStyle
+			: resolveConsentPresentation({
+					policy: snapshot.policyRule,
+					presentation: consent.state.presentation,
+					surface: 'prompt',
+				}).container?.phone.edgeStyle) ?? 'inset'
 	);
 	const copy = $derived(resolvePrivacyChoicesDialogCopy(translations, { eu }));
 	const sale = $derived(resolveSaleRight(snapshot));
@@ -478,14 +486,23 @@
 	};
 
 	// The footer shows the regime's one link; `legalLinks` may hide it.
-	const legalKey = $derived(eu ? 'cookiePolicy' : 'privacyPolicy');
+	const legalKey: keyof LegalLinks = $derived(
+		eu ? 'cookiePolicy' : 'privacyPolicy'
+	);
+	const legalKeys: (keyof LegalLinks)[] = $derived(
+		allowedLegalLinks === undefined
+			? [legalKey]
+			: (allowedLegalLinks?.filter((key) => key === legalKey) ?? [])
+	);
+	// Contract 2: the pack's link text, never the SDK's or the link's own label.
 	const legal = $derived(
-		resolveLegalLinkEntries(
-			consent.state.legalLinks,
-			allowedLegalLinks === undefined
-				? [legalKey]
-				: (allowedLegalLinks?.filter((key) => key === legalKey) ?? []),
-			translations.legalLinks
+		(env
+			? sessionLegalLinkEntries(consent.state.legalLinks, legalKeys, env.text)
+			: resolveLegalLinkEntries(
+					consent.state.legalLinks,
+					legalKeys,
+					translations.legalLinks
+				)
 		)[0]
 	);
 	const saleCategory = $derived(sale.category);
@@ -546,8 +563,20 @@
 			? announcementText(surface.state.announcement)
 			: ''
 	);
+	// Contract 2: every word the dialog shows is the pack's (§5).
+	const text = $derived(
+		env
+			? {
+					close: env.slots['dialog.close'],
+					done: env.slots['dialog.done'],
+					intro: env.slots['dialog.intro'],
+					savedCue: env.slots['dialog.saved-cue'],
+					title: env.slots['dialog.title'],
+				}
+			: copy
+	);
 	// The GPC note replaces the intro, never both (LAY-04).
-	const intro = $derived(!eu && gpcLocked ? null : copy.intro);
+	const intro = $derived(!env && !eu && gpcLocked ? null : text.intro);
 	const appearance = (key: 'reject' | 'accept' | 'save', primary: boolean) =>
 		resolveActionAppearance(theme.theme, key, primary);
 	const sessionEqual = $derived(
@@ -562,13 +591,14 @@
 		const id = env?.settings?.controls[action];
 		return id === 'save' ? undefined : id;
 	};
+	/** The pack's text: the control's label, or Save's (`control.save`). */
 	const sessionLabel = (action: 'reject' | 'accept' | 'save') => {
-		const fallback = {
-			accept: copy.acceptAll,
-			reject: copy.rejectAll,
-			save: copy.save,
-		}[action];
-		return env?.labels[action] ?? fallback;
+		const id = sessionControlOf(action);
+		const entry =
+			id === undefined
+				? undefined
+				: env?.envelope?.controls.find((c) => c.id === id);
+		return entry && env ? env.text.label(entry) : (env?.labels[action] ?? '');
 	};
 </script>
 
@@ -681,12 +711,26 @@
 
 <!-- Contract 2: the rights first, with their status and "allow again",
      then the envelope's switch rows. -->
+{#snippet sectionHeading(slot: 'rights' | 'choices')}
+	{#if env && env.rightEntries.length > 0 && env.rowViews.length > 0}
+		<h3
+			class={cx(noStyle, styles.rightTitle)}
+			data-testid={`consent-dialog-heading-${slot}`}
+		>
+			{env.slots[`dialog.heading.${slot}`]}
+		</h3>
+	{/if}
+{/snippet}
+
+<!-- With both rights and rows, each section takes the pack's heading. -->
 {#snippet sessionBody()}
 	{#if envelopeSurface && env}
+		{@render sectionHeading('rights')}
 		<envelopeSurface.parts.Links
 			surface={envelopeSurface}
 			layer="settings"
 		/>
+		{@render sectionHeading('choices')}
 		<envelopeSurface.parts.Rows
 			surface={envelopeSurface}
 			rows={env.rowViews}
@@ -751,7 +795,7 @@
 		<span></span>
 	{/if}
 	<div class={cx(noStyle, styles.footerActions)}>
-		{#if env}
+		{#if env && eu}
 			{@render sessionActions()}
 		{:else if eu}
 			<ConsentButton
@@ -797,8 +841,8 @@
 		{:else}
 			<DoneButton
 				cue={shownSheet ? 0 : cue}
-				label={copy.done}
-				cueLabel={copy.savedCue}
+				label={text.done}
+				cueLabel={text.savedCue}
 				{noStyle}
 				testId="consent-dialog-done"
 				onclick={close}
@@ -845,9 +889,9 @@
 			bind:titleEl={mainTitleEl}
 			bind:bodyEl
 			idPrefix={`${prefix}-main`}
-			title={copy.title}
+			title={text.title}
 			{intro}
-			closeLabel={copy.close}
+			closeLabel={text.close}
 			onClose={close}
 			footer={mainFooter}
 			status={mainStatus}

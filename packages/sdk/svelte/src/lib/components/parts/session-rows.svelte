@@ -46,12 +46,21 @@
 		part('toggle', theme.theme, styles.switch, noStyle)
 	);
 	const language = $derived(surface.state.text.language);
+	/** `lang` and `dir` for text in another language than the surface (§5.4). */
+	const langAttributes = (lang: string | undefined) =>
+		lang === undefined || lang === language
+			? {}
+			: { dir: getTextDirection(lang), lang };
 </script>
 
 {#snippet row(view: SurfaceRowView)}
 	{@const nameId = `${idPrefix}-row-${view.id.replaceAll(/[^\w-]/gu, '-')}`}
+	{@const descriptionId = `${nameId}-description`}
 	{@const noteId = `${nameId}-note`}
-	{@const lang = view.lang === language ? undefined : view.lang}
+	{@const describedBy =
+		[view.description ? descriptionId : '', view.note ? noteId : '']
+			.filter(Boolean)
+			.join(' ') || undefined}
 	<div
 		class={cx(noStyle, styles.category)}
 		data-category={view.id}
@@ -62,14 +71,26 @@
 				<span
 					class={cx(noStyle, styles.categoryName)}
 					id={nameId}
-					{...lang ? { dir: getTextDirection(lang), lang } : {}}
+					{...langAttributes(view.lang)}
 				>
 					{view.title}
 				</span>
+				{#if view.description}
+					<span
+						class={cx(noStyle, styles.categoryDescription)}
+						id={descriptionId}
+						data-testid={`consent-widget-description-${view.id}`}
+						{...langAttributes(view.descriptionLang)}
+					>
+						{view.description}
+					</span>
+				{/if}
 				{#if view.note}
 					<span
 						class={cx(noStyle, styles.categoryDescription)}
 						id={noteId}
+						data-testid={`consent-widget-note-${view.id}`}
+						{...langAttributes(view.noteLang)}
 					>
 						{view.note}
 					</span>
@@ -80,7 +101,7 @@
 				role="switch"
 				aria-checked={view.checked}
 				aria-label={view.title}
-				aria-describedby={view.note ? noteId : undefined}
+				aria-describedby={describedBy}
 				disabled={view.disabled}
 				class={switchPart.class}
 				style={switchPart.style}

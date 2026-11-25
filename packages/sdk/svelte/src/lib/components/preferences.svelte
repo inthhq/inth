@@ -68,6 +68,9 @@
 	setSessionSource('widget');
 	const surface = getSessionSurface();
 	const session = $derived(surface?.state ?? null);
+	/** `lang` for text in another language than the surface (§5.4), else nothing. */
+	const langOf = (lang: string | undefined) =>
+		lang === undefined || lang === session?.text.language ? undefined : lang;
 
 	const noStyle = $derived(localNoStyle ?? theme.noStyle ?? false);
 
@@ -257,7 +260,7 @@
 			<PreferenceItem.Header>
 				<PreferenceItem.Title
 					class={noStyle ? '' : accordionStyles.title || ''}
-					lang={row.lang === session?.text.language ? undefined : row.lang}
+					lang={langOf(row.lang)}
 				>
 					{row.title}
 				</PreferenceItem.Title>
@@ -284,13 +287,26 @@
 				</Switch.Root>
 			</PreferenceItem.Control>
 		</div>
-		{#if row.note || row.children.length > 0}
+		{#if row.description || row.note || row.children.length > 0}
 			<div
 				class={noStyle ? '' : accordionStyles.list || ''}
 				data-testid={`consent-widget-nested-${row.id}`}
 			>
+				{#if row.description}
+					<p
+						lang={langOf(row.descriptionLang)}
+						data-testid={`consent-widget-description-${row.id}`}
+					>
+						{row.description}
+					</p>
+				{/if}
 				{#if row.note}
-					<p>{row.note}</p>
+					<p
+						lang={langOf(row.noteLang)}
+						data-testid={`consent-widget-note-${row.id}`}
+					>
+						{row.note}
+					</p>
 				{/if}
 				{#each row.children as child (child.id)}
 					{@render sessionRow(child)}
@@ -572,7 +588,9 @@
 						data-action="reject"
 						data-testid="consent-widget-reject-button"
 					>
-						{session?.labels.reject ?? translations.common.rejectAll}
+						{session
+							? (session.labels.reject ?? '')
+							: translations.common.rejectAll}
 					</ConsentButton>
 				{:else if action === 'accept'}
 					<ConsentButton
@@ -584,7 +602,9 @@
 						data-action="accept"
 						data-testid="consent-widget-footer-accept-all-button"
 					>
-						{session?.labels.accept ?? translations.common.acceptAll}
+						{session
+							? (session.labels.accept ?? '')
+							: translations.common.acceptAll}
 					</ConsentButton>
 				{:else if action === 'save'}
 					<ConsentButton
@@ -595,7 +615,7 @@
 						data-action="save"
 						data-testid="consent-widget-footer-save-button"
 					>
-						{session?.labels.save ?? translations.common.save}
+						{session ? (session.labels.save ?? '') : translations.common.save}
 					</ConsentButton>
 				{/if}
 			{/snippet}

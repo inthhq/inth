@@ -5,6 +5,8 @@
 
 	import { getConsentContext } from '../get-consent-context.svelte';
 	import { getThemeContext } from '../get-theme-context';
+	import { getSessionSurface } from '../session-binding';
+	import { sessionLegalLinkEntries } from './parts/session-legal-links.model';
 
 	// No theme slot: the React and Vue legal links take only the stock link
 	// class, and the description's slot belongs to the description.
@@ -23,12 +25,21 @@
 		theme.noStyle ? undefined : legalLinkStyles.legalLink || undefined
 	);
 
+	const session = getSessionSurface();
+
+	// Contract 2: the pack's link text, never the SDK's or the link's own label.
 	const entries = $derived(
-		resolveLegalLinkEntries(
-			consent.state.legalLinks,
-			links,
-			consent.state.copy.legalLinks
-		)
+		session
+			? sessionLegalLinkEntries(
+					consent.state.legalLinks,
+					links,
+					session.state.text
+				)
+			: resolveLegalLinkEntries(
+					consent.state.legalLinks,
+					links,
+					consent.state.copy.legalLinks
+				)
 	);
 </script>
 
