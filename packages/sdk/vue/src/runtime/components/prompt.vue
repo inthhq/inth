@@ -42,10 +42,13 @@ import { useMounted } from '../composables/use-mounted';
 import { useSurfaceTranslations } from '../composables/use-surface-translations';
 import type { RuntimeConsentConfig } from '../kernel';
 import { useFocusTrap } from '../primitives/use-focus-trap';
+import { useSessionRefs } from '../session-adapter';
+import { useSessionSurface } from '../session-surface';
 import { slotAttrs } from '../utils/slot-attrs';
 import ConsentActions from './actions.vue';
 import DescriptionContent from './description-content.vue';
 import EarlyTapScript from './early-tap-script';
+import ConsentSwitch from './switch.vue';
 import ConsentTag from './tag.vue';
 
 /**
@@ -87,6 +90,9 @@ const kernel = useConsentKernel();
 const snapshot = useConsentSnapshot();
 
 const transitionStyles = bannerStyles as Record<string, string>;
+// Contract 2: the envelope decides the actions, copy and container (§4.2).
+const session = useSessionSurface();
+const refs = useSessionRefs();
 
 // A tap on the server-rendered banner before this component hydrated is
 // held by the inline script. From here the banner's own handlers work: stop
@@ -97,6 +103,10 @@ const context = useConsentKernelContext();
 const nonce = computed(() => (config.value as RuntimeConsentConfig).nonce);
 let stopEarlyTaps: (() => void) | undefined;
 onMounted(() => {
+	// The early-tap replay records into the kernel, never the session.
+	if (session.value) {
+		return;
+	}
 	stopEarlyTaps = replayEarlyConsentTaps(kernel, {
 		started: () => context.runtime?.started ?? false,
 	});
@@ -105,25 +115,51 @@ onBeforeUnmount(() => stopEarlyTaps?.());
 
 const {
 	presentation: surface,
-	actionGroups,
+	actionGroups: policyActionGroups,
 	blocking,
 	direction,
 	position,
-	primaryActions,
+	primaryActions: policyPrimaryActions,
 	shouldFillActions,
 	preferenceControls,
 	variant,
 } = useConsentPolicyActions('prompt', () => ({
-	blocking: props.blocking,
-	position: props.position,
-	variant: props.variant,
+	...session.value?.layout,
+	...(session.value ? { blocking: session.value.blocking } : undefined),
+	...Object.fromEntries(
+		Object.entries({
+			blocking: props.blocking,
+			position: props.position,
+			variant: props.variant,
+		}).filter(([, value]) => value !== undefined)
+	),
 }));
 
+// No footer while the banner is not open.
+const sessionActions = computed(() =>
+	session.value
+		? (session.value.first ?? { actionGroups: [], primaryActions: [] })
+		: null
+);
+const equalWeight = computed(() =>
+	session.value?.parts.equalWeight(session.value.first, config.value.theme)
+);
+const actionGroups = computed(
+	() => sessionActions.value?.actionGroups ?? policyActionGroups.value
+);
+const primaryActions = computed(
+	() => sessionActions.value?.primaryActions ?? policyPrimaryActions.value
+);
 const translations = useSurfaceTranslations();
-const promptKind = computed(() => snapshot.value.policyRule.prompt);
+const promptKind = computed(
+	() => session.value?.envelope?.firstLayer ?? snapshot.value.policyRule.prompt
+);
 
 const hasConsentUi = useHasConsentUi();
 const isOpen = computed(() => {
+	if (session.value) {
+		return session.value.banner !== null && activeUI.value !== 'manager';
+	}
 	if (!hasConsentUi.value) {
 		return false;
 	}
@@ -158,11 +194,41 @@ const shouldTrapFocus = computed(() =>
 const card = ref<HTMLElement | null>(null);
 useFocusTrap(card, () => shouldTrapFocus.value);
 
+const promptCopy = computed(() =>
+	resolvePromptCopy(translations.value, promptKind.value)
+);
 const bannerTitle = computed(
-	() => resolvePromptCopy(translations.value, promptKind.value).title
+	() => session.value?.title ?? promptCopy.value.title
+);
+const sessionDescription = computed(
+	() => session.value?.description ?? promptCopy.value.description
 );
 
-const labels = computed(() => resolveActionLabels(translations.value));
+/** `lang` and `dir` for first-layer text kept in another language (§5.4). */
+const bannerTextAttrs = function bannerTextAttrs(which: 'title' | 'body'): {
+	dir?: 'ltr' | 'rtl';
+	lang?: string;
+} {
+	const shown = session.value?.banner?.[which];
+	return shown && shown.lang !== session.value?.text.language
+		? { dir: getTextDirection(shown.lang), lang: shown.lang }
+		: {};
+};
+
+/** The first layer's notice text is what delivers its notice (§4.6). */
+const descriptionAttrs = computed(() =>
+	session.value?.banner?.body
+		? {
+				...bannerTextAttrs('body'),
+				'data-inth-carrier': 'firstLayer',
+			}
+		: bannerTextAttrs('body')
+);
+
+const labels = computed(() => ({
+	...resolveActionLabels(translations.value),
+	...session.value?.labels,
+}));
 
 const rightLabels = computed(() =>
 	resolvePreferenceControlLabels(translations.value)
@@ -172,6 +238,19 @@ const onRight = function onRight() {
 	activeUI.value = 'manager';
 };
 
+/** The envelope's first-layer links (§4.2), in the right-link markup. */
+const SessionLinks = () =>
+	session.value?.parts.links(
+		{
+			Switch: ConsentSwitch,
+			components: config.value.components,
+			refs,
+			rights: snapshot.value.policyRule.rights,
+			surface: session.value,
+		},
+		'first'
+	) ?? null;
+
 const actionTestIds = {
 	accept: 'consent-banner-accept-button',
 	customize: 'consent-banner-customize-button',
@@ -180,6 +259,10 @@ const actionTestIds = {
 } as const;
 
 const onAction = function onAction(action: PresentationAction) {
+	if (session.value) {
+		session.value.act(action, 'banner');
+		return;
+	}
 	if (action === 'dismiss') {
 		void kernel.commands.dismissNotice();
 		return;
@@ -204,7 +287,7 @@ const onAction = function onAction(action: PresentationAction) {
 		:disabled="!mounted"
 	>
 		<EarlyTapScript
-			v-if="isOpen"
+			v-if="isOpen && !session"
 			:nonce="nonce"
 		/>
 		<Transition
@@ -241,6 +324,7 @@ const onAction = function onAction(action: PresentationAction) {
 		>
 			<div
 				v-if="isOpen"
+				:ref="refs.bind('surface')"
 				v-bind="
 					slotAttrs(config.components?.banner?.root, [
 						bannerStyles.root,
@@ -254,7 +338,7 @@ const onAction = function onAction(action: PresentationAction) {
 				:data-variant="variant"
 				:data-position="position"
 				:data-blocking="blocking ? 'true' : undefined"
-				:data-prompt="promptKind"
+				:data-prompt="snapshot.policyRule.prompt"
 				:data-model="snapshot.policyRule.model"
 				:dir="textDirection"
 			>
@@ -294,13 +378,26 @@ const onAction = function onAction(action: PresentationAction) {
 									)
 								"
 								data-testid="consent-banner-title"
+								:lang="bannerTextAttrs('title').lang"
+								:dir="bannerTextAttrs('title').dir"
 							>
 								{{ bannerTitle }}
 							</h2>
 							<DescriptionContent
+								:ref="
+									session?.banner?.body ? refs.carrier('firstLayer') : undefined
+								"
+								v-bind="descriptionAttrs"
 								context="banner"
 								:description-class="bannerStyles.description"
-							/>
+							>
+								<template
+									v-if="session"
+									#default
+								>
+									{{ sessionDescription }}
+								</template>
+							</DescriptionContent>
 						</div>
 						<ConsentActions
 							data-testid="consent-banner-footer"
@@ -314,6 +411,9 @@ const onAction = function onAction(action: PresentationAction) {
 							:fill="shouldFillActions"
 							:labels="labels"
 							:test-ids="actionTestIds"
+							:controls="session?.first?.controls"
+							:bind="refs.bind"
+							:equal-weight="equalWeight"
 							:root-attrs="
 								mergeProps(
 									{ ...config.components?.banner?.footer },
@@ -326,8 +426,9 @@ const onAction = function onAction(action: PresentationAction) {
 							@action="onAction"
 						>
 							<template #leading>
+								<SessionLinks v-if="session" />
 								<div
-									v-if="preferenceControls.length > 0"
+									v-else-if="preferenceControls.length > 0"
 									v-bind="
 										slotAttrs(
 											config.components?.banner?.rights,

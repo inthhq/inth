@@ -7,10 +7,15 @@ import {
 	usePolicyRule,
 } from '../composables';
 import { useSurfaceTranslations } from '../composables/use-surface-translations';
+import { useSessionSurface } from '../session-surface';
 
 const policy = usePolicyRule();
 const activeUI = useConsentActiveUI();
-const hasConsentUi = useHasConsentPreferences();
+const hasConsentPreferences = useHasConsentPreferences();
+const session = useSessionSurface();
+const hasConsentUi = computed(
+	() => hasConsentPreferences.value || Boolean(session.value?.settings)
+);
 const translations = useSurfaceTranslations();
 // Names what the link opens, in the visitor's language.
 const label = computed(() => translations.value.consentManagerDialog.title);

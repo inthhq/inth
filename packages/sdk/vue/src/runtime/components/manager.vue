@@ -26,6 +26,7 @@ import {
 	DialogPortal,
 	DialogRoot,
 } from '../primitives';
+import { useSessionSurface } from '../session-surface';
 import { slotAttrs } from '../utils/slot-attrs';
 import ConsentDescription from './description.vue';
 import { consentWidgetManagerKey } from './preferences-manager-context';
@@ -49,8 +50,13 @@ const activeUI = useConsentActiveUI();
 const config = useConsentConfig();
 const save = useConsentSave();
 const kernel = useConsentKernel();
+// Contract 2: the dialog shows while the envelope offers a settings layer.
+const session = useSessionSurface();
 // No resolved policy means nothing to manage: render no surface at all.
-const hasConsentUi = useHasConsentUi();
+const kernelHasConsentUi = useHasConsentUi();
+const hasConsentUi = computed(() =>
+	session.value ? session.value.settings !== null : kernelHasConsentUi.value
+);
 
 const { presentation: surface } = useConsentPolicyActions('preferences');
 let actionSequence = 0;
@@ -157,7 +163,7 @@ provide(consentWidgetManagerKey, { draft: draftState, onAction });
 
 <template>
 	<div
-		v-if="hasConsentUi && isStale"
+		v-if="hasConsentUi && isStale && !session"
 		role="status"
 	>
 		Privacy choices have changed.

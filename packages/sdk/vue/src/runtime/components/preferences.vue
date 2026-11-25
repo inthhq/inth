@@ -26,12 +26,16 @@ import '@inth/sdk/ui/styles/components/button.css';
 import actionStyles from '@inth/sdk/ui/styles/components/consent-actions';
 
 import '@inth/sdk/ui/styles/components/consent-actions.css';
+import '@inth/sdk/ui/styles/components/consent-banner.css';
 import managerStyles from '@inth/sdk/ui/styles/components/consent-manager';
 
 import '@inth/sdk/ui/styles/components/consent-manager.css';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import { getTextDirection } from '@inth/sdk/ui/utils/dom';
-import { computed, inject, mergeProps, ref, useId } from 'vue';
+import type { SurfaceRowView } from '@inth/sdk/ui/utils/envelope-controller';
+import { SAVE_CONTROL } from '@inth/sdk/ui/utils/envelope-surface';
+import { computed, h, inject, mergeProps, ref, useId } from 'vue';
+import type { VNode } from 'vue';
 
 import {
 	useConsentConfig,
@@ -43,6 +47,9 @@ import { useConsentDraft } from '../composables/draft';
 import { useConsentSnapshot } from '../composables/kernel';
 import { useConsentPolicyActions } from '../composables/use-consent-policy-actions';
 import { switchVariants } from '../primitives/switch-variants';
+import { useSessionRefs } from '../session-adapter';
+import { useSessionSurface } from '../session-surface';
+import type { SessionSurface } from '../session-surface';
 import { slotAttrs } from '../utils/slot-attrs';
 import { consentWidgetManagerKey } from './preferences-manager-context';
 import ConsentTag from './tag.vue';
@@ -66,8 +73,14 @@ const props = withDefaults(
 
 const init = useConsentInit();
 const config = useConsentConfig();
+// Contract 2: the envelope's settings layer decides the rows and actions (§4.2).
+const session = useSessionSurface();
+const refs = useSessionRefs();
 // No resolved policy means nothing to manage: render no surface at all.
-const hasConsentUi = useHasConsentUi();
+const kernelHasConsentUi = useHasConsentUi();
+const hasConsentUi = computed(() =>
+	session.value ? session.value.settings !== null : kernelHasConsentUi.value
+);
 
 const manager = inject(consentWidgetManagerKey, null);
 const save = useConsentSave();
@@ -83,11 +96,17 @@ const uid = useId();
 
 const {
 	presentation: surface,
-	actionGroups,
+	actionGroups: policyActionGroups,
 	direction,
-	primaryActions,
+	primaryActions: policyPrimaryActions,
 	shouldFillActions,
 } = useConsentPolicyActions('preferences');
+const actionGroups = computed(
+	() => session.value?.settings?.actionGroups ?? policyActionGroups.value
+);
+const primaryActions = computed(
+	() => session.value?.settings?.primaryActions ?? policyPrimaryActions.value
+);
 
 const textDirection = computed(() =>
 	getTextDirection(props.language ?? init.value?.translations?.language)
@@ -183,13 +202,171 @@ const contentId = function contentId(index: number): string {
 	return `inth-preference-item-content-${uid}-${index}`;
 };
 
-const labels = computed(() =>
-	resolveActionLabels(
+const labels = computed(() => ({
+	...resolveActionLabels(
 		init.value?.translations?.translations as
 			| Parameters<typeof resolveActionLabels>[0]
 			| undefined
-	)
+	),
+	...session.value?.labels,
+}));
+
+/** The envelope control a footer action presses; Save commits the draft and is none. */
+const actionControl = function actionControl(action: PresentationAction) {
+	const control = session.value?.settings?.controls[action];
+	return control === SAVE_CONTROL ? undefined : control;
+};
+
+/** The envelope's links in settings (§4.2): each right separately, with its lift. */
+const SessionLinks = () =>
+	session.value?.parts.links(
+		{
+			components: config.value.components,
+			refs,
+			rights: snapshot.value.policyRule.rights,
+			surface: session.value,
+		},
+		'settings'
+	) ?? null;
+
+const equalWeight = computed(() =>
+	session.value?.parts.equalWeight(session.value.settings, config.value.theme)
 );
+
+const sessionStyle = (name: string | undefined) =>
+	props.noStyle ? undefined : name;
+
+/** An envelope row's switch, in the category switch's markup. */
+const sessionSwitch = function sessionSwitch(
+	current: SessionSurface,
+	row: SurfaceRowView
+): VNode {
+	const { components } = config.value;
+	return h(
+		'button',
+		mergeProps(slotAttrs(components?.switch?.root, sessionStyle(sw.root())), {
+			'aria-checked': row.checked ? 'true' : 'false',
+			'aria-label': row.title,
+			'data-disabled': row.disabled ? '' : undefined,
+			'data-inth-control': row.id,
+			'data-size': sessionStyle('small'),
+			'data-slot': 'switch',
+			'data-state': row.checked ? 'checked' : 'unchecked',
+			'data-testid': `consent-widget-switch-${row.id}`,
+			disabled: row.disabled,
+			onClick: () => current.toggle(row.id, !row.checked),
+			ref: refs.bind(row.id),
+			role: 'switch',
+			type: 'button',
+		}),
+		[
+			h(
+				'span',
+				mergeProps(
+					{ class: sessionStyle(sw.track()) },
+					{ ...components?.switch?.track },
+					{ 'data-slot': 'switch-track' }
+				),
+				[
+					h(
+						'span',
+						mergeProps(
+							{ class: sessionStyle(sw.thumb()) },
+							{ ...components?.switch?.thumb },
+							{ 'data-slot': 'switch-thumb' }
+						)
+					),
+				]
+			),
+		]
+	);
+};
+
+/**
+ * An envelope row in the category row's markup. Its note and nested
+ * operation, separate and step rows sit under the switch row, always
+ * visible, so the render check finds every control.
+ */
+const sessionRow = function sessionRow(row: SurfaceRowView): VNode | null {
+	const current = session.value;
+	if (!current) {
+		return null;
+	}
+	const { components } = config.value;
+	const nested = row.note !== undefined || row.children.length > 0;
+	return h(
+		'div',
+		mergeProps(
+			{ ...components?.['accordion-item']?.root },
+			{
+				class: sessionStyle(accordionStyles.item),
+				'data-disabled': row.disabled ? '' : undefined,
+				'data-slot': 'preference-item-root',
+				'data-testid': `consent-widget-accordion-item-${row.id}`,
+				key: row.id,
+			}
+		),
+		[
+			h(
+				'div',
+				mergeProps(
+					{ ...components?.accordion?.triggerRow },
+					{ class: sessionStyle(accordionStyles.triggerRow) }
+				),
+				[
+					h(
+						'div',
+						mergeProps(
+							{ ...components?.accordion?.header },
+							{ 'data-slot': 'preference-item-header' }
+						),
+						[
+							h(
+								'h3',
+								mergeProps(
+									{ ...components?.accordion?.title },
+									{
+										class: sessionStyle(accordionStyles.title),
+										'data-slot': 'preference-item-title',
+										lang:
+											row.lang === current.text.language ? undefined : row.lang,
+									}
+								),
+								row.title
+							),
+						]
+					),
+					h(
+						'div',
+						mergeProps(
+							{ ...components?.accordion?.control },
+							{
+								class: sessionStyle(accordionStyles.control),
+								'data-slot': 'preference-item-control',
+							}
+						),
+						[sessionSwitch(current, row)]
+					),
+				]
+			),
+			nested
+				? h(
+						'div',
+						{
+							class: sessionStyle(accordionStyles.list),
+							'data-testid': `consent-widget-nested-${row.id}`,
+						},
+						[
+							row.note === undefined ? null : h('p', row.note),
+							...row.children.map(sessionRow),
+						]
+					)
+				: null,
+		]
+	);
+};
+
+const SessionRows = () => session.value?.rowViews.map(sessionRow) ?? [];
 
 const ACTION_TEST_IDS: Partial<Record<PresentationAction, string>> = {
 	accept: 'consent-widget-footer-accept-all-button',
@@ -205,6 +382,10 @@ const actionClass = function actionClass(): string | undefined {
 };
 
 const actionAppearance = function actionAppearance(action: PresentationAction) {
+	const equal = equalWeight.value?.shared(action);
+	if (equal) {
+		return equal;
+	}
 	return resolveActionAppearance(
 		config.value.theme,
 		action,
@@ -225,6 +406,10 @@ const footerSubGroupClass = computed(() =>
 );
 
 const onAction = async function onAction(action: PresentationAction) {
+	if (session.value) {
+		session.value.act(action, 'dialog');
+		return;
+	}
 	if (manager) {
 		await manager.onAction(action);
 		return;
@@ -242,7 +427,7 @@ const onAction = async function onAction(action: PresentationAction) {
 
 <template>
 	<div
-		v-if="hasConsentUi && isStale && !manager"
+		v-if="hasConsentUi && isStale && !manager && !session"
 		role="status"
 	>
 		Privacy choices have changed.
@@ -261,7 +446,9 @@ const onAction = async function onAction(action: PresentationAction) {
 				noStyle ? undefined : managerStyles.manager
 			)
 		"
-		:dir="textDirection"
+		:ref="refs.bind('surface')"
+		:dir="session ? session.text.dir : textDirection"
+		:lang="session?.text.language"
 		data-testid="consent-widget-root"
 		:data-disable-animation="config.disableAnimation ? true : undefined"
 	>
@@ -274,8 +461,9 @@ const onAction = async function onAction(action: PresentationAction) {
 			"
 			data-testid="consent-widget-accordion"
 		>
+			<SessionRows v-if="session" />
 			<div
-				v-for="(category, index) in categories"
+				v-for="(category, index) in session ? [] : categories"
 				:key="category"
 				v-bind="config.components?.['accordion-item']?.root"
 				:class="noStyle ? undefined : accordionStyles.item"
@@ -423,6 +611,7 @@ const onAction = async function onAction(action: PresentationAction) {
 			:data-fill="shouldFillActions ? true : undefined"
 			:data-split="isSplitLayout && !shouldFillActions ? true : undefined"
 		>
+			<SessionLinks v-if="session" />
 			<div
 				v-for="(group, groupIndex) in actionGroups"
 				:key="`group-${group.join('-') || groupIndex}`"
@@ -432,6 +621,7 @@ const onAction = async function onAction(action: PresentationAction) {
 						footerSubGroupClass
 					)
 				"
+				:class="equalWeight?.groupClass(group)"
 				data-testid="consent-widget-footer-sub-group"
 				:data-direction="direction"
 				:data-fill="shouldFillActions ? true : undefined"
@@ -439,6 +629,11 @@ const onAction = async function onAction(action: PresentationAction) {
 				<button
 					v-for="action in group"
 					:key="action"
+					:ref="
+						actionControl(action)
+							? refs.bind(actionControl(action) as string)
+							: undefined
+					"
 					type="button"
 					v-bind="
 						slotAttrs(
@@ -448,8 +643,10 @@ const onAction = async function onAction(action: PresentationAction) {
 							actionClass()
 						)
 					"
-					:disabled="isStale"
+					:disabled="isStale && !session"
 					:data-action="action"
+					:data-inth-control="actionControl(action)"
+					:data-early-tap="session ? 'off' : undefined"
 					:data-mode="noStyle ? undefined : actionAppearance(action).mode"
 					:data-size="noStyle ? undefined : 'small'"
 					:data-testid="ACTION_TEST_IDS[action]"

@@ -11,6 +11,7 @@ export * from './kernel';
 export * from './language';
 export * from './region';
 export * from './script-loader';
+export * from './session';
 
 export * from './draft';
 export * from './experiment';

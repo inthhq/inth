@@ -5,9 +5,11 @@ import '@inth/sdk/ui/styles/components/consent-actions.css';
 import type { ButtonSize } from '@inth/sdk/ui/styles/primitives';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import type { ConsentActionKey } from '@inth/sdk/ui/theme';
+import { SAVE_CONTROL } from '@inth/sdk/ui/utils/envelope-surface';
 import { computed } from 'vue';
 
 import { useConsentConfig } from '../composables/config';
+import type { EqualWeight } from '../session-parts';
 import { slotAttrs } from '../utils/slot-attrs';
 import ConsentButton from './button.vue';
 
@@ -50,6 +52,12 @@ const props = withDefaults(
 		secondaryMode?: 'stroke' | 'filled';
 		fill?: boolean;
 		buttonSize?: 'small' | 'medium';
+		/** Contract 2: the envelope control each action presses, stamped as `data-inth-control`. */
+		controls?: Partial<Record<T, string>>;
+		/** Contract 2: a template ref that binds a control for the render check. */
+		bind?: (control: string) => ((element: unknown) => void) | undefined;
+		/** Contract 2: one look and one size for a `weight: 'equal'` group (§4.6). */
+		equalWeight?: EqualWeight;
 	}>(),
 	{
 		direction: 'row',
@@ -126,6 +134,12 @@ const actionTestId = function actionTestId(action: T) {
 	return `consent-actions-${action}-button`;
 };
 
+/** Save commits the draft; it is no envelope control of its own. */
+const actionControl = function actionControl(action: T) {
+	const control = props.controls?.[action];
+	return control === SAVE_CONTROL ? undefined : control;
+};
+
 const config = useConsentConfig();
 
 /**
@@ -163,6 +177,7 @@ const appearance = function appearance(action: T) {
 			v-for="(group, groupIndex) in actionGroups"
 			:key="`group-${group.join('-') || groupIndex}`"
 			v-bind="slotAttrs(groupAttrs, actionStyles.actionGroup)"
+			:class="equalWeight?.groupClass(group)"
 			:data-testid="groupTestId"
 			:data-direction="resolvedDirection"
 			:data-fill="shouldFill ? true : undefined"
@@ -170,7 +185,14 @@ const appearance = function appearance(action: T) {
 			<ConsentButton
 				v-for="action in group"
 				:key="action"
-				v-bind="appearance(action)"
+				:ref="
+					actionControl(action)
+						? bind?.(actionControl(action) as string)
+						: undefined
+				"
+				v-bind="equalWeight?.shared(action) ?? appearance(action)"
+				:data-inth-control="actionControl(action)"
+				:data-early-tap="controls ? 'off' : undefined"
 				:size="buttonSize ?? size"
 				:disabled="disabled || disabledActions?.includes(action)"
 				:data-action="action"

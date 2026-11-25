@@ -13,6 +13,7 @@ import {
 } from '../composables';
 import { useConsentConfig } from '../composables/config';
 import { useSurfaceTranslations } from '../composables/use-surface-translations';
+import { useSessionSurface } from '../session-surface';
 import { slotAttrs } from '../utils/slot-attrs';
 import ConsentButton from './button.vue';
 
@@ -22,12 +23,16 @@ const kernel = useConsentKernel();
 const activeUI = useConsentActiveUI();
 const translations = useSurfaceTranslations();
 const config = useConsentConfig();
+// Contract 2: the session's gate, so the gate and the banner agree (§3.5).
+const session = useSessionSurface();
 const allowed = computed(() =>
-	evaluateConsent(
-		{ category: props.category },
-		snapshot.value,
-		snapshot.value.evaluatedAt
-	)
+	session.value
+		? session.value.session.has(props.category)
+		: evaluateConsent(
+				{ category: props.category },
+				snapshot.value,
+				snapshot.value.evaluatedAt
+			)
 );
 
 // The preferences the button opens list this category, as React's gate

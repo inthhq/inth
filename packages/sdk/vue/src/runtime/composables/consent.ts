@@ -3,6 +3,8 @@ import { isVendorAllowed } from '@inth/sdk/engine';
 import { computed } from 'vue';
 import type { ComputedRef } from 'vue';
 
+import { useSessionSurface } from '../session-surface';
+import type { SessionSurface } from '../session-surface';
 import { useConsentKernel, useConsentKernelContext } from './kernel';
 
 const useStoredConsent = function useStoredConsent() {
@@ -61,10 +63,62 @@ const useVendorAllowed = function useVendorAllowed(
 
 export type ConsentSaveInput = CONSENT_CATEGORY[] | 'all' | 'none';
 
+/** Bundlers replace `process.env.NODE_ENV` at build time. */
+declare const process: { env: { NODE_ENV?: string } };
+
+let warnedSave = false;
+
+/**
+ * `useConsentSave()` under a contract-2 session (impl/sdk.md §4.5): all or
+ * none presses the first layer's accept-all or reject-all; otherwise every
+ * purpose switch is saved on or off, with the view on screen.
+ */
+const saveThroughSession = function saveThroughSession(
+	surface: SessionSurface,
+	categories: ConsentSaveInput
+) {
+	if (process.env.NODE_ENV !== 'production' && !warnedSave) {
+		warnedSave = true;
+		console.warn(
+			'[inth] useConsentSave() is deprecated under a contract-2 session. Press the envelope controls with useControl() or the Control primitive instead.'
+		);
+	}
+	const controls = surface.envelope?.controls ?? [];
+	const bulk =
+		categories === 'all' || categories === 'none'
+			? controls.find(
+					(c) => c.kind === (categories === 'all' ? 'accept-all' : 'reject-all')
+				)
+			: undefined;
+	if (bulk) {
+		return surface.press(bulk.id, { source: 'custom-ui' });
+	}
+	const selected = new Set<string>(Array.isArray(categories) ? categories : []);
+	const draft = new Map(
+		controls
+			.filter((c) => c.kind === 'purpose-switch')
+			.map((c) => [
+				c.id,
+				categories === 'all' ||
+					(c.purposes ?? []).some((purpose) => selected.has(purpose)),
+			])
+	);
+	const capture = surface.view?.capture;
+	return surface.session.save({
+		draft,
+		source: 'custom-ui',
+		...(capture ? { view: capture } : undefined),
+	});
+};
+
 const useConsentSave = function useConsentSave() {
 	const kernel = useConsentKernel();
+	const surface = useSessionSurface();
 
 	return (categories: ConsentSaveInput) => {
+		if (surface.value) {
+			return saveThroughSession(surface.value, categories);
+		}
 		const snapshot = kernel.getSnapshot();
 		const available = [
 			'necessary' as const,
