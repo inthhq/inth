@@ -1,16 +1,34 @@
 /**
- * Render-check binding and delivery for stock surfaces (impl/sdk.md §4.6).
- * Every rendered control carries `data-inth-control` and is handed to
- * `session.bind` when the session has a render check; a surface marks its
- * notices delivered once at least half of it stays visible for a frame.
+ * The DOM side of the stock surfaces (impl/sdk.md §4.6): render-check
+ * binding and the visibility a notice's delivery waits for. The controller
+ * reaches the DOM only through a {@link SurfaceAdapter}, so its state stays
+ * a pure projection of the session and a framework can bring its own.
  */
 
 export const CONTROL_ATTRIBUTE = 'data-inth-control';
 
-/** The session members binding and delivery use. */
+/** The session member binding uses. */
 export interface BindingSession {
 	bind?: (control: string, element: Element) => () => void;
-	markDelivered: (target: string) => void;
+}
+
+/**
+ * Everything the controller needs from its host. Each method returns a
+ * cancel; `dispose()` on the controller calls every one still running.
+ */
+export interface SurfaceAdapter {
+	/**
+	 * Calls `visible` once `element` has been at least half inside its
+	 * clipped viewport for a frame, and at that frame is still connected,
+	 * rendered and half visible. Never synchronous.
+	 */
+	observeVisible: (element: Element, visible: () => void) => () => void;
+	/** Runs `run` after `ms`. */
+	schedule: (run: () => void, ms: number) => () => void;
+	/** Calls `listener` with the viewport width whenever it changes. */
+	watchViewport: (listener: (width: number) => void) => () => void;
+	/** The viewport width now, read only after first paint. */
+	viewportWidth: () => number | undefined;
 }
 
 export const bindControl = function bindControl(
@@ -33,40 +51,84 @@ const nextFrame = (run: () => void): (() => void) => {
 	return () => clearTimeout(id);
 };
 
-/**
- * Calls `markDelivered` for each target once `element` has been at least
- * 50 % visible for a frame. Delivery is never synchronous, so a surface can
- * finish rendering before the session reacts. Without
- * `IntersectionObserver` nothing can show the element was seen, so nothing
- * is delivered.
- */
-export const observeDelivery = function observeDelivery(
-	session: BindingSession,
-	element: Element,
-	targets: readonly string[]
-): () => void {
-	if (targets.length === 0 || typeof IntersectionObserver === 'undefined') {
-		return () => undefined;
+/** Whether nothing hides `element` (§4.6 visible: display, visibility, opacity, inert, aria-hidden). */
+const rendered = function rendered(element: Element): boolean {
+	if (element.closest('[inert],[aria-hidden="true"]')) {
+		return false;
 	}
-	let cancelFrame: (() => void) | undefined;
-	const observer = new IntersectionObserver(
-		(entries) => {
-			const visible = entries.some((e) => e.intersectionRatio >= 0.5);
-			cancelFrame?.();
-			cancelFrame = visible
-				? nextFrame(() => {
-						observer.disconnect();
-						for (const target of targets) {
-							session.markDelivered(target);
-						}
-					})
-				: undefined;
+	if (typeof element.checkVisibility === 'function') {
+		return element.checkVisibility({
+			opacityProperty: true,
+			visibilityProperty: true,
+		});
+	}
+	for (let at: Element | null = element; at; at = at.parentElement) {
+		const style = getComputedStyle(at);
+		if (
+			style.display === 'none' ||
+			style.visibility === 'hidden' ||
+			style.opacity === '0'
+		) {
+			return false;
+		}
+	}
+	return true;
+};
+
+const HALF = 0.5;
+
+/**
+ * The browser adapter. Without `IntersectionObserver` nothing can show an
+ * element was seen, so nothing is delivered.
+ */
+export const createDomAdapter = function createDomAdapter(): SurfaceAdapter {
+	return {
+		observeVisible(element, visible) {
+			if (typeof IntersectionObserver === 'undefined') {
+				return () => undefined;
+			}
+			let ratio = 0;
+			let cancelFrame: (() => void) | undefined;
+			const observer = new IntersectionObserver(
+				(entries) => {
+					ratio = entries.at(-1)?.intersectionRatio ?? ratio;
+					cancelFrame?.();
+					cancelFrame =
+						ratio >= HALF
+							? nextFrame(() => {
+									cancelFrame = undefined;
+									if (
+										element.isConnected &&
+										ratio >= HALF &&
+										rendered(element)
+									) {
+										observer.disconnect();
+										visible();
+									}
+								})
+							: undefined;
+				},
+				{ threshold: HALF }
+			);
+			observer.observe(element);
+			return () => {
+				cancelFrame?.();
+				observer.disconnect();
+			};
 		},
-		{ threshold: 0.5 }
-	);
-	observer.observe(element);
-	return () => {
-		cancelFrame?.();
-		observer.disconnect();
+		schedule(run, ms) {
+			const id = setTimeout(run, ms);
+			return () => clearTimeout(id);
+		},
+		viewportWidth: () =>
+			typeof window === 'undefined' ? undefined : window.innerWidth,
+		watchViewport(listener) {
+			if (typeof window === 'undefined') {
+				return () => undefined;
+			}
+			const resize = () => listener(window.innerWidth);
+			window.addEventListener('resize', resize);
+			return () => window.removeEventListener('resize', resize);
+		},
 	};
 };

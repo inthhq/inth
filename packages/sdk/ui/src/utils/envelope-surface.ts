@@ -39,6 +39,8 @@ export type SurfaceContainer = 'bar' | 'card' | 'drawer' | 'sheet';
 export interface SurfaceEnvelope {
 	readonly firstLayer: 'none' | 'notice' | 'choice';
 	readonly container: SurfaceContainer | 'responsive';
+	/** `pageBlocking` allowed and chosen by presentation. */
+	readonly blocking?: boolean;
 	readonly rejectOnFirstLayer: boolean;
 	readonly equalProminence: boolean;
 	readonly controls: readonly SurfaceControl[];
@@ -51,6 +53,21 @@ export interface SurfaceWording {
 	readonly language: string;
 	readonly slots: readonly (readonly [string, string, boolean, string])[];
 }
+
+/** Where the stock UI reads wording: the session's formatter, in one language. */
+export interface SurfaceTextSource {
+	readonly language: string;
+	/** A slot formatted with the variables acts record, or `null`. */
+	slotText: (slot: string) => SurfaceLabel | null;
+}
+
+/** The pack's slots for the notices the stock surfaces carry (§10.4). */
+export const NOTICE_SLOTS = {
+	firstLayerBody: 'firstLayer.body',
+	firstLayerTitle: 'firstLayer.title',
+	noticeAtCollection: 'noticeAtCollection.title',
+	settingsLink: 'settingsLink.label',
+} as const;
 
 /** A notice as the policy lists it. */
 export interface SurfaceNotice {
@@ -97,39 +114,78 @@ export interface SurfaceLabel {
 
 export interface SurfaceText {
 	readonly language: string;
-	/** A wording slot, when the server sent it. */
+	readonly dir: 'ltr' | 'rtl';
+	/** A wording slot, formatted, when the server sent it. */
 	slot: (id: string) => SurfaceLabel | null;
 	/**
-	 * A control's label: its `control.<id>` slot, then a right's title in
-	 * the current language. A locked control never takes `fallback`: with
-	 * no pack text its label is empty.
+	 * A control's text with its language: its pack slot (the notice slots
+	 * for the notice at collection and the settings link, else
+	 * `control.<id>`), then a right's locked title. A locked control never
+	 * takes `fallback`, so `null` marks its copy missing.
 	 */
+	labelOf: (control: SurfaceControl, fallback?: string) => SurfaceLabel | null;
+	/** {@link SurfaceText.labelOf}'s text, empty when it is missing. */
 	label: (control: SurfaceControl, fallback?: string) => string;
 }
 
-export const createSurfaceText = function createSurfaceText(
+/** The pack slot a control's label comes from. */
+export const slotOf = function slotOf(control: SurfaceControl): string {
+	if (control.kind === 'notice-at-collection-link') {
+		return NOTICE_SLOTS.noticeAtCollection;
+	}
+	return control.id === 'links:settings'
+		? NOTICE_SLOTS.settingsLink
+		: `control.${control.id}`;
+};
+
+/** The source for raw `/init` wording, for callers without a session formatter. */
+export const wordingSource = function wordingSource(
 	wording: SurfaceWording | null | undefined
-): SurfaceText {
-	const language = wording?.language ?? 'en';
+): SurfaceTextSource {
 	const slots = new Map<string, SurfaceLabel>();
 	for (const [id, text, locked, lang] of wording?.slots ?? []) {
 		slots.set(id, { lang, locked, text });
 	}
-	const slot = (id: string) => slots.get(id) ?? null;
 	return {
-		label(control, fallback) {
-			const own = slot(`control.${control.id}`)?.text;
-			if (own !== undefined) {
-				return own;
-			}
-			const titles = control.titles ?? {};
-			const title = titles[language] ?? Object.values(titles)[0];
-			if (title !== undefined) {
-				return title;
-			}
-			// Locked text comes from the pack only; empty marks it missing.
-			return control.locked ? '' : (fallback ?? control.id);
-		},
+		language: wording?.language ?? 'en',
+		slotText: (id) => slots.get(id) ?? null,
+	};
+};
+
+export const createSurfaceText = function createSurfaceText(
+	source: SurfaceTextSource | null,
+	dirOf: (language: string) => 'ltr' | 'rtl' = () => 'ltr'
+): SurfaceText {
+	const language = source?.language ?? 'en';
+	const cache = new Map<string, SurfaceLabel | null>();
+	const slot = (id: string): SurfaceLabel | null => {
+		if (!cache.has(id)) {
+			cache.set(id, source?.slotText(id) ?? null);
+		}
+		return cache.get(id) ?? null;
+	};
+	const labelOf = (
+		control: SurfaceControl,
+		fallback?: string
+	): SurfaceLabel | null => {
+		const own = slot(slotOf(control));
+		if (own !== null) {
+			return own;
+		}
+		const titles = control.titles ?? {};
+		const lang =
+			titles[language] === undefined ? Object.keys(titles)[0] : language;
+		if (lang !== undefined && titles[lang] !== undefined) {
+			return { lang, locked: true, text: titles[lang] };
+		}
+		return control.locked
+			? null
+			: { lang: language, locked: false, text: fallback ?? control.id };
+	};
+	return {
+		dir: dirOf(language),
+		label: (control, fallback) => labelOf(control, fallback)?.text ?? '',
+		labelOf,
 		language,
 		slot,
 	};
@@ -141,6 +197,11 @@ export interface SurfaceActions {
 	readonly primaryActions: SurfaceAction[];
 	/** The envelope control each action presses. */
 	readonly controls: Partial<Record<SurfaceAction, string>>;
+	/**
+	 * Actions of a `weight: 'equal'` group (§4.6 equal weight): they render
+	 * with one style and one sizing rule, whatever a theme sets per action.
+	 */
+	readonly equal: SurfaceAction[];
 }
 
 const groupsOf = function groupsOf(
@@ -203,9 +264,13 @@ export const surfaceActions = function surfaceActions(
 			? (['customize', 'dismiss'] as const)
 			: (['save'] as const);
 	const primary = lead.find((a) => orderedActions.includes(a));
+	const equal = orderedActions.filter(
+		(a) => env.controls.find((c) => c.id === controls[a])?.weight === 'equal'
+	);
 	return {
 		actionGroups: groups,
 		controls,
+		equal: equal.length > 1 ? equal : [],
 		orderedActions,
 		primaryActions: primary ? [primary] : [],
 	};
@@ -327,43 +392,57 @@ export const containerLayout = function containerLayout(
 };
 
 /**
- * Notice ids a visible surface delivers (§4.6): the first layer delivers
- * the first-layer notices it shows; a visible persistent link delivers the
- * persistent-link notices.
+ * The element that carries notices or objection routes: the first layer's
+ * notice text, the notice-at-collection link, the settings link, or a
+ * first-layer objection switch (`objection:<control id>`).
  */
-export const deliveredBy = function deliveredBy(
-	env: SurfaceEnvelope,
-	notices: readonly SurfaceNotice[],
-	surface: 'first-layer' | 'persistent-link'
-): string[] {
-	const shown = new Set(env.notices);
-	return notices
-		.filter((n) => shown.has(n.version) && n.placement === surface)
-		.map((n) => n.id);
-};
+export type CarrierId =
+	| 'firstLayer'
+	| 'noticeAtCollection'
+	| 'settingsLink'
+	| `objection:${string}`;
+
+const SETTINGS_LINK_NOTICE = '@settings-link';
 
 /**
- * `links:settings` delivers its notice and the objection route of each
- * site operation the notice discloses (§4.6).
+ * What each carrier delivers once it is visible (§4.6, §10.4): the notice
+ * versions it renders, as `markDelivered` takes them, and the objection
+ * routes (`operation:<key>`). Only versions the envelope shows count.
  */
-export const settingsLinkDeliveries = function settingsLinkDeliveries(
+export const carrierTargets = function carrierTargets(
 	env: SurfaceEnvelope,
 	notices: readonly SurfaceNotice[]
-): string[] {
-	const link = env.controls.find((c) => c.id === 'links:settings')?.notice;
-	const notice = link && notices.find((n) => n.id === link.id);
-	if (!notice) {
-		return [];
+): Partial<Record<CarrierId, readonly string[]>> {
+	const shown = new Set(env.notices);
+	const versions = (keep: (n: SurfaceNotice) => boolean) =>
+		notices
+			.filter((n) => shown.has(n.version) && keep(n))
+			.map((n) => n.version);
+	const out: Partial<Record<CarrierId, readonly string[]>> = {};
+	if (env.firstLayer !== 'none') {
+		out.firstLayer = versions((n) => n.placement === 'first-layer');
 	}
-	const objectable = new Set(
-		env.controls
-			.filter((c) => c.kind === 'objection-switch')
-			.map((c) => c.operation)
-	);
-	return [
-		notice.id,
-		...notice.operations
-			.filter((o) => objectable.has(o))
-			.map((o) => `operation:${o}`),
-	];
+	const links = surfaceLinks(env);
+	if (links.noticeAtCollection) {
+		out.noticeAtCollection = versions(
+			(n) => n.placement === 'persistent-link' && n.id !== SETTINGS_LINK_NOTICE
+		);
+	}
+	const carried = links.settings?.notice;
+	if (carried) {
+		const notice = notices.find((n) => n.version === carried.version);
+		const objectable = new Set(links.objections.map((c) => c.operation));
+		out.settingsLink = [
+			...(shown.has(carried.version) ? [carried.version] : []),
+			...(notice?.operations ?? [])
+				.filter((o) => objectable.has(o))
+				.map((o) => `operation:${o}`),
+		];
+	}
+	for (const c of links.objections) {
+		if (c.layer === 'first' && c.operation !== undefined) {
+			out[`objection:${c.id}`] = [`operation:${c.operation}`];
+		}
+	}
+	return out;
 };
