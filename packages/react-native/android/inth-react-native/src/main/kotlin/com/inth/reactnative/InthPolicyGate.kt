@@ -266,7 +266,10 @@ data class InthGateDeliveries(
 	}
 }
 
-/** Why an operation is closed. The engine's `GateReason`, one subclass per `kind`. */
+/**
+ * Why an operation is closed. The engine's `GateReason`, one subclass per `kind`, plus the
+ * session's `policy-pending`, which `gate` never gives.
+ */
 sealed class InthGateReason(
 	val kind: String,
 ) {
@@ -293,6 +296,9 @@ sealed class InthGateReason(
 	data class UnknownOperation(val operation: String) : InthGateReason("unknown-operation")
 
 	data class UnsupportedSemantics(val semantics: String) : InthGateReason("unsupported-semantics")
+
+	/** The session holds the gate closed while its policy is read again (an age change) or failed to load. */
+	object PolicyPending : InthGateReason("policy-pending")
 
 	/** The reason as the engine writes it. */
 	fun toJson(): JsonObject =
@@ -343,6 +349,7 @@ sealed class InthGateReason(
 					)
 				}
 				is UnsupportedSemantics -> put("semantics", reason.semantics)
+				PolicyPending -> Unit
 			}
 		}
 }

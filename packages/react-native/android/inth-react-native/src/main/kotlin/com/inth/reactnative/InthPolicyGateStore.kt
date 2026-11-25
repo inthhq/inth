@@ -38,26 +38,41 @@ class InthPolicyGateSnapshot(
 	val semantics: List<String>,
 	/** The operation keys the payload lists in `gates`. Any other key reads closed. */
 	val operations: Set<String>,
+	/** The keys the session held closed with `policy-pending`. */
+	val held: Set<String>,
 ) {
 	/** The gate at [at], or null before any policy. */
 	fun gate(at: String): InthPolicyGate? = policy?.let { InthPolicyGate(it, state, delivered, at, scope, semantics) }
 
 	/**
+	 * The session's result for [key] at [at]: the gate's, closed with `policy-pending` added
+	 * when the session held it. Null before any policy or for an unlisted key.
+	 */
+	fun result(
+		key: String,
+		at: String,
+	): InthGateResult? {
+		if (key !in operations) return null
+		val result = gate(at)?.gate(key) ?: return null
+		if (key !in held) return result
+		return result.copy(open = false, reasons = result.reasons + InthGateReason.PolicyPending)
+	}
+
+	/**
 	 * Whether [key] is open at the server-clock instant [at].
 	 *
 	 * Closed before any policy, for a key the payload does not list, when the inputs
-	 * cannot be evaluated, and, unless every constraint on the operation is exempt,
-	 * while [status] is not `ready`.
+	 * cannot be evaluated, while the session holds it, and, unless every constraint on
+	 * the operation is exempt, while [status] is not `ready`.
 	 */
 	fun isOpen(
 		key: String,
 		at: String,
 	): Boolean {
-		if (key !in operations) return false
 		val policy = policy ?: return false
 		val open =
 			try {
-				gate(at)?.gate(key)?.open == true
+				result(key, at)?.open == true
 			} catch (_: IllegalArgumentException) {
 				false
 			}
@@ -142,6 +157,7 @@ class InthPolicyGateStore(
 				}
 			val written = (record["context"] as? JsonObject)?.get("policy").text()
 			if (policy != null && written != null && written != policy.hash) return null
+			val gates = payload["gates"] as? JsonObject ?: return null
 			return InthPolicyGateSnapshot(
 				status = payload["status"].text() ?: return null,
 				clockOffsetMs = (payload["clockOffsetMs"] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull ?: return null,
@@ -152,7 +168,12 @@ class InthPolicyGateStore(
 				delivered = InthGateDeliveries.fromJson(payload["delivered"] as? JsonObject ?: return null),
 				scope = payload["scope"].text() ?: return null,
 				semantics = (payload["semantics"] as? JsonArray)?.map { it.text() ?: return null } ?: return null,
-				operations = (payload["gates"] as? JsonObject)?.keys ?: return null,
+				operations = gates.keys,
+				held =
+					gates
+						.filterValues { gate ->
+							((gate as? JsonObject)?.get("reasons") as? JsonArray).orEmpty().any { it.text() == "policy-pending" }
+						}.keys,
 			)
 		}
 

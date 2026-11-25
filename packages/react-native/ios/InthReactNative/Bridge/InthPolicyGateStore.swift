@@ -22,6 +22,8 @@ public struct InthPolicyGateSnapshot: Sendable {
     public let semantics: [String]
     /// The operation keys the payload lists in `gates`. Any other key reads closed.
     public let operations: Set<String>
+    /// The keys the session held closed with `policy-pending`.
+    public let held: Set<String>
 
     /// The gate at `at`, or `nil` before any policy.
     public func gate(at: String) -> InthPolicyGate? {
@@ -30,15 +32,22 @@ public struct InthPolicyGateSnapshot: Sendable {
         }
     }
 
+    /// The session's result for `key` at `at`: the gate's, closed with `policy-pending`
+    /// added when the session held it. `nil` before any policy or for an unlisted key.
+    public func result(_ key: String, at: String) throws -> InthGateResult? {
+        guard operations.contains(key), let gate = gate(at: at) else { return nil }
+        let result = try gate.gate(key)
+        guard held.contains(key) else { return result }
+        return InthGateResult(open: false, reasons: result.reasons + [.policyPending], nextChangeAt: result.nextChangeAt)
+    }
+
     /// Whether `key` is open at the server-clock instant `at`.
     ///
     /// Closed before any policy, for a key the payload does not list, when the inputs
-    /// cannot be evaluated, and, unless every constraint on the operation is exempt,
-    /// while `status` is not `ready`.
+    /// cannot be evaluated, while the session holds it, and, unless every constraint on
+    /// the operation is exempt, while `status` is not `ready`.
     public func isOpen(_ key: String, at: String) -> Bool {
-        guard operations.contains(key), let policy, let gate = gate(at: at),
-              (try? gate.gate(key).open) == true
-        else { return false }
+        guard let policy, (try? result(key, at: at))??.open == true else { return false }
         if status == "ready" { return true }
         let constraints = policy.constraintsByOperation[key] ?? []
         return !constraints.isEmpty && constraints.allSatisfy { $0.requirement == "exempt" }
@@ -77,7 +86,10 @@ public struct InthPolicyGateStore: Sendable {
             let context: Context?
         }
 
-        struct Gate: Decodable { let open: Bool }
+        struct Gate: Decodable {
+            let open: Bool
+            let reasons: [String]
+        }
 
         let v: Int
         let contract: Int
@@ -113,7 +125,8 @@ public struct InthPolicyGateStore: Sendable {
             status: payload.status, clockOffsetMs: payload.clockOffsetMs, writtenAt: payload.writtenAt,
             subjectId: payload.subjectId, policy: payload.policy, state: payload.state,
             delivered: payload.delivered, scope: payload.scope, semantics: payload.semantics,
-            operations: Set(payload.gates.keys))
+            operations: Set(payload.gates.keys),
+            held: Set(payload.gates.filter { $0.value.reasons.contains("policy-pending") }.keys))
     }
 
     /// Replaces the stored state with `data`, the JSON `setSessionGateState` received.

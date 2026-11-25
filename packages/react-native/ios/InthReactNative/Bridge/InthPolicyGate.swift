@@ -169,7 +169,8 @@ public struct InthGateDeliveries: Decodable, Sendable {
     }
 }
 
-/// Why an operation is closed. The engine's `GateReason`, one case per `kind`.
+/// Why an operation is closed. The engine's `GateReason`, one case per `kind`, plus the
+/// session's `policy-pending`, which `gate` never gives.
 public enum InthGateReason: Hashable, Sendable {
     case rightExercised(right: String, scope: String)
     case signalActive(activity: String, right: String)
@@ -183,6 +184,9 @@ public enum InthGateReason: Hashable, Sendable {
     case prohibited(constraint: InthGatePolicy.Constraint)
     case unknownOperation(operation: String)
     case unsupportedSemantics(semantics: String)
+    /// The session holds the gate closed while its policy is read again (an age change)
+    /// or failed to load.
+    case policyPending
 
     public var kind: String {
         switch self {
@@ -198,6 +202,7 @@ public enum InthGateReason: Hashable, Sendable {
         case .prohibited: return "prohibited"
         case .unknownOperation: return "unknown-operation"
         case .unsupportedSemantics: return "unsupported-semantics"
+        case .policyPending: return "policy-pending"
         }
     }
 
@@ -235,6 +240,8 @@ public enum InthGateReason: Hashable, Sendable {
             ] as [String: Any]
         case let .unsupportedSemantics(semantics):
             object["semantics"] = semantics
+        case .policyPending:
+            break
         }
         return object
     }
