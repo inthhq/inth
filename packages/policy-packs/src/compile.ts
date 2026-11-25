@@ -1188,9 +1188,13 @@ const checkRows = function checkRows(
 			}
 		}
 		for (const row of pack.interpretations) {
+			// A copied row cites its own pack's sources, which the copying
+			// pack may shadow with a source of the same id.
+			const sources =
+				compiled.get(splitQualified(row.id).pack)?.sources ?? pack.sources;
 			if (
 				row.onUnknown === 'ignore' &&
-				!row.sources.some((s) => pack.sources[s]?.force === 'counsel')
+				!row.sources.some((s) => sources[s]?.force === 'counsel')
 			) {
 				issues.error(
 					'unknown-ignore-without-counsel',
@@ -1551,13 +1555,14 @@ const checkPeriods = function checkPeriods(
 	const minima = new Set<string>();
 	for (const pack of compiled.values()) {
 		for (const row of pack.duties) {
-			if (row.value.refusalMin !== undefined) {
+			// A null minimum is already `null-duty`.
+			if (typeof row.value.refusalMin === 'string') {
 				minima.add(row.value.refusalMin);
 			}
 		}
 	}
 	for (const t of config.tighten) {
-		if (t.duties?.refusalMin !== undefined) {
+		if (typeof t.duties?.refusalMin === 'string') {
 			minima.add(t.duties.refusalMin);
 		}
 	}
