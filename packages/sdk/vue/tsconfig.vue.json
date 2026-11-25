@@ -6,7 +6,11 @@
 		"paths": {
 			"#imports": ["./src/runtime/vue/stubs.ts"],
 			"#inth/composables": ["./src/runtime/composables/index.ts"],
-			"@inth/conformance": ["../../../internals/conformance/src/index.ts"]
+			"@inth/conformance": ["../../../internals/conformance/src/index.ts"],
+			"@inth/conformance/fixtures/*": [
+				"../../../internals/conformance/src/fixtures/*"
+			],
+			"@inth/sdk-core/session": ["../core/src/session/index.ts"]
 		}
 	},
 	"include": [
