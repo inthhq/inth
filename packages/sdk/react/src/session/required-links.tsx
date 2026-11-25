@@ -1,7 +1,10 @@
 'use client';
 
 import styles from '@inth/sdk/ui/styles/components/consent-banner';
-import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
+import {
+	BANNER_OPEN_ATTRIBUTE,
+	SESSION_CLASSES,
+} from '@inth/sdk/ui/utils/envelope-styles';
 import type {
 	CarrierId,
 	SurfaceControl,
@@ -121,7 +124,10 @@ export const ConsentRequiredLinks = ({
 	}
 	return (
 		<nav
-			aria-label={text.slot('settingsLink.label')?.text}
+			aria-label={persistent.label}
+			{...{
+				[BANNER_OPEN_ATTRIBUTE]: surface.banner === null ? undefined : '',
+			}}
 			className={
 				noStyle
 					? undefined
@@ -146,7 +152,9 @@ export const ConsentRequiredLinks = ({
 						surface={surface}
 						control={right}
 						noStyle={noStyle}
-						onClick={() => surface.pressRight(right.id, 'banner')}
+						onClick={() =>
+							surface.persistent.actions.pressRight(right.id, surface.host)
+						}
 					/>
 					{(right.exercised?.length ?? 0) > 0 ? (
 						<output data-testid={`consent-control-status-${right.id}`}>
@@ -163,7 +171,9 @@ export const ConsentRequiredLinks = ({
 					carrier="noticeAtCollection"
 					href={surface.noticeHref}
 					noStyle={noStyle}
-					onClick={() => surface.press(nac.id, { source: 'banner' })}
+					onClick={() => {
+						void surface.persistent.actions.press(nac.id);
+					}}
 				/>
 			) : null}
 			{signal ? (

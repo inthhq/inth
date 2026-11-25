@@ -98,24 +98,29 @@ export const useControl = (id: string): SessionControl | undefined => {
 		control,
 		label: surface.text.labelOf(control),
 		press(options = {}) {
-			const source = options.source ?? 'custom-ui';
+			// The banner's set while the banner shows this control, else settings'.
+			const bound =
+				control.layer === 'first' && surface.banner
+					? surface.banner.actions
+					: surface.actions;
+			const actions = bound.as(options.source ?? 'custom-ui');
 			if (control.value !== undefined) {
 				const value = options.value ?? !checked;
 				if (DRAFT_KINDS.has(control.kind)) {
-					surface.toggle(id, value);
+					actions.toggle(id, value);
 				} else {
-					surface.press(id, { source, value });
+					void actions.press(id, { value });
 				}
 			} else if (control.kind === 'right-link') {
-				surface.pressRight(id, source);
+				actions.pressRight(id, surface.host);
 			} else if (control.kind === 'close') {
-				surface.close();
+				actions.close();
 			} else if (control.kind === 'acknowledge') {
-				surface.act('dismiss', source);
+				actions.act('dismiss', surface.host);
 			} else if (control.kind === 'settings-link') {
 				surface.openSettings();
 			} else {
-				surface.press(id, { source });
+				void actions.press(id);
 			}
 		},
 		ref,

@@ -13,6 +13,7 @@ import {
 } from 'react';
 
 import { ProviderServicesContext } from '~/context';
+import { useSessionSurface } from '~/context/session-surface-context';
 import {
 	toSaveUISource,
 	useConsentTracking,
@@ -59,15 +60,18 @@ export const EarlyTapScript = () => {
 	useBrowserLayoutEffect(() => {
 		view.current = script.current?.ownerDocument.defaultView ?? null;
 	}, []);
+	const replaySession = useSessionSurface()?.replayTaps;
 	useEffect(
 		() =>
-			replayEarlyConsentTaps(kernel, {
-				categories: () => services.current?.getConsentCategories(),
-				started: () => services.current?.isStarted() ?? true,
-				uiSource,
-				view: view.current,
-			}),
-		[kernel, services, uiSource]
+			replaySession
+				? replaySession(view.current)
+				: replayEarlyConsentTaps(kernel, {
+						categories: () => services.current?.getConsentCategories(),
+						started: () => services.current?.isStarted() ?? true,
+						uiSource,
+						view: view.current,
+					}),
+		[kernel, services, uiSource, replaySession]
 	);
 	if (!serverRendered) {
 		return null;

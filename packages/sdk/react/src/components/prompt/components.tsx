@@ -129,9 +129,11 @@ const ConsentBannerDescription = createForwardRef<
 		// Contract 2: the first layer's notice text is what delivers its notice (§4.6).
 		const carrierRef = session?.carrierRef;
 		const carries = Boolean(session?.banner?.body);
+		// Children in place of unlocked pack text are code text: they deliver nothing (§10.10).
+		const code = children !== undefined && session?.banner?.body?.locked !== true;
 		const firstLayerRef = useMemo(
-			() => (carries ? carrierRef?.('firstLayer') : undefined),
-			[carrierRef, carries]
+			() => (carries ? carrierRef?.('firstLayer', code) : undefined),
+			[carrierRef, carries, code]
 		);
 		const composedRef = useComposedRefs(
 			ref as Ref<HTMLDivElement>,

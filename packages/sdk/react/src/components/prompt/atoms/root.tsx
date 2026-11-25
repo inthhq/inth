@@ -146,8 +146,14 @@ const useSessionBanner = function useSessionBanner(kernelDue: boolean) {
 	const bindRef = session?.bindRef;
 	const ref = useMemo(() => bindRef?.('surface'), [bindRef]);
 	return session
-		? { due: session.banner !== null && activeUI !== 'dialog', ref }
-		: { due: kernelDue, ref: undefined };
+		? {
+				container: session.container ?? undefined,
+				due: session.banner !== null && activeUI !== 'dialog',
+				// The early-tap script records this, so a tap replays only on this envelope (§2.5 rule 2).
+				prompt: session.banner?.view.envelope.hash,
+				ref,
+			}
+		: { container: undefined, due: kernelDue, prompt: undefined, ref: undefined };
 };
 
 const ConsentBannerRootChildren = createForwardRef<
@@ -227,7 +233,8 @@ const ConsentBannerRootChildren = createForwardRef<
 					data-variant={surface.variant}
 					data-position={surface.position}
 					data-blocking={surface.blocking ? 'true' : undefined}
-					data-prompt={policy.prompt}
+					data-container={session.container}
+					data-prompt={session.prompt ?? policy.prompt}
 					data-model={policy.model}
 					data-entry={lateEntry ? 'late' : undefined}
 					data-testid="consent-banner-root"

@@ -148,7 +148,12 @@ export const useHeadlessConsentUI = function useHeadlessConsentUI(
 	const performAction = useCallback(
 		(action: PresentationAction) => {
 			if (session) {
-				return session.act(action, activeUI === 'dialog' ? 'dialog' : 'banner');
+				// A headless banner or dialog records `custom-ui` (§10.10).
+				const actions =
+					activeUI === 'dialog'
+						? session.actions
+						: (session.banner?.actions ?? session.actions);
+				return actions.as('custom-ui').act(action, session.host);
 			}
 			switch (action) {
 				case 'accept':

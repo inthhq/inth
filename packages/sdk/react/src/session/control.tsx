@@ -1,6 +1,5 @@
 'use client';
 
-import type { SurfaceControl } from '@inth/sdk/ui/utils/envelope-surface';
 import { forwardRef as createForwardRef } from 'react';
 import type { ButtonHTMLAttributes, MouseEvent, Ref } from 'react';
 
@@ -10,7 +9,7 @@ import { useSessionSurface } from '~/context/session-surface-context';
 import type { SessionSource } from '~/context/session-surface-context';
 
 import { useControl } from './hooks';
-import { boundContent, refuseOverride } from './parts';
+import { boundContent, withoutName } from './parts';
 
 export interface ControlProps extends Omit<
 	ButtonHTMLAttributes<HTMLButtonElement>,
@@ -23,24 +22,6 @@ export interface ControlProps extends Omit<
 	/** Recorded as the act's source. Defaults to `custom-ui`. */
 	source?: SessionSource;
 }
-
-/** `props` without an accessible name a locked control's label would lose to. */
-const withoutName = function withoutName(
-	entry: SurfaceControl | undefined,
-	props: Record<string, unknown>
-): Record<string, unknown> {
-	if (
-		!(entry?.locked && ('aria-label' in props || 'aria-labelledby' in props))
-	) {
-		return props;
-	}
-	refuseOverride(entry, 'accessible name');
-	return Object.fromEntries(
-		Object.entries(props).filter(
-			([key]) => key !== 'aria-label' && key !== 'aria-labelledby'
-		)
-	);
-};
 
 const SWITCH_KINDS = new Set([
 	'purpose-switch',
@@ -79,6 +60,10 @@ export const Control = createForwardRef<HTMLButtonElement, ControlProps>(
 		const isSwitch = entry !== undefined && SWITCH_KINDS.has(entry.kind);
 		const domProps = withoutName(entry, props);
 		const content = boundContent(surface, entry, children, asChild);
+		// A control the envelope does not offer renders nothing to press (N2).
+		if (surface && !entry) {
+			return null;
+		}
 		const Comp = asChild ? Slot : 'button';
 		const disabled = entry?.disabled === true || props.disabled;
 		return (

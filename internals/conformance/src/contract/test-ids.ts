@@ -116,6 +116,7 @@ export const TEST_IDS = {
 		optOutIcon: 'consent-opt-out-icon',
 		persistentLinks: 'consent-persistent-links',
 		signalStatus: 'consent-control-signal-status',
+		staleView: 'consent-dialog-stale',
 	},
 	vuePrimitive: {
 		// Generic Vue wrapper around rendered policy action buttons.
@@ -172,9 +173,11 @@ export const TEST_ID_PATTERNS = [
 	/^consent-control-status-[a-z][a-z0-9:@#._-]*$/u,
 	/^consent-control-lift-[a-z][a-z0-9:@#._-]*$/u,
 	/^consent-widget-nested-[a-z][a-z0-9:@#._-]*$/u,
-	/^consent-widget-row-[a-z][a-z0-9:@#._-]*$/u,
 	/^consent-control-[a-z][a-z0-9:@#._-]*$/u,
 	/^consent-banner-objection-[a-z][a-z0-9:@#._-]*$/u,
+	/^consent-banner-right-link-[a-z][a-z0-9:@#._-]*$/u,
+	/^consent-widget-accordion-item-[a-z][a-z0-9:@#._-]*$/u,
+	/^consent-widget-switch-[a-z][a-z0-9:@#._-]*$/u,
 ] as const;
 
 const flatten = function flatten(value: unknown, out: Set<string>): void {

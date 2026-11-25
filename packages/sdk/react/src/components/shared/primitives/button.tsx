@@ -80,10 +80,13 @@ const useSessionButton = function useSessionButton(
 		() => ({
 			act:
 				surface && sessionAction
-					? () => surface.act(sessionAction, onBanner ? 'banner' : 'dialog')
+					? () =>
+							(onBanner
+								? (surface.banner?.actions ?? surface.actions)
+								: surface.actions
+							).act(sessionAction, surface.host)
 					: undefined,
 			control: control || undefined,
-			inSession: surface !== null,
 			ref: composedRef,
 		}),
 		[surface, sessionAction, onBanner, control, composedRef]
@@ -383,22 +386,19 @@ export const ConsentButton = createForwardRef<
 			type: asChild ? undefined : ('button' as const),
 		};
 		const renderedLayers = [ownProps, buttonStyleProps, domProps];
-		// The early-tap replay records into the kernel, never the session.
-		const earlyTapOptOut =
-			sessionButton.inSession ||
-			skipsEarlyTap({
-				action,
+		const earlyTapOptOut = skipsEarlyTap({
+			action,
+			asChild,
+			dataAction: renderedProp('data-action', renderedLayers),
+			ownsClick: ownsClick({
 				asChild,
-				dataAction: renderedProp('data-action', renderedLayers),
-				ownsClick: ownsClick({
-					asChild,
-					onClick: forwardedOnClick,
-					type: renderedProp('type', renderedLayers),
-				}),
-				performDefaultAction,
-			})
-				? { [EARLY_TAP_OPT_OUT]: 'off' }
-				: undefined;
+				onClick: forwardedOnClick,
+				type: renderedProp('type', renderedLayers),
+			}),
+			performDefaultAction,
+		})
+			? { [EARLY_TAP_OPT_OUT]: 'off' }
+			: undefined;
 
 		return (
 			<Comp

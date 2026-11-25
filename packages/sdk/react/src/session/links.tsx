@@ -38,12 +38,7 @@ import { useTheme } from '~/hooks/use-theme';
 import { useUIConfig } from '~/ui-config-context';
 import { getSlotProps, mergeSlotProps } from '~/utils/merge-slot-props';
 
-import {
-	boundContent,
-	ControlLabel,
-	OptOutIcon,
-	refuseOverride,
-} from './parts';
+import { boundContent, ControlLabel, OptOutIcon, withoutName } from './parts';
 
 /** Replaced by the app's bundler. */
 declare const process: { env: { NODE_ENV?: string } };
@@ -104,27 +99,22 @@ const SessionRightLink = createForwardRef<
 				<OptOutIcon control={entry} />
 			</>
 		);
-		const named = entry.locked && 'aria-label' in props;
-		if (named) {
-			refuseOverride(entry, 'accessible name');
-		}
-		const domProps = named
-			? Object.fromEntries(
-					Object.entries(props).filter(([key]) => key !== 'aria-label')
-				)
-			: props;
-		const source = uiSource === 'banner' ? 'banner' : 'dialog';
+		const domProps = withoutName(entry, props);
 		const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
 			onClick?.(event);
 			if (event.defaultPrevented) {
 				return;
 			}
+			const actions =
+				uiSource === 'banner'
+					? (session.banner?.actions ?? session.actions)
+					: session.actions;
 			if (entry.kind === 'right-link') {
-				session.pressRight(entry.id, source, controlRight);
+				actions.pressRight(entry.id, session.host, controlRight);
 			} else if (entry.kind === 'close') {
-				session.close();
+				actions.close();
 			} else {
-				session.press(entry.id, { source });
+				void actions.press(entry.id);
 			}
 		};
 		const Comp = asChild ? Slot : 'button';
@@ -168,20 +158,17 @@ const SessionObjection = ({
 			composeRefs(bindRef(control.id), carrierRef(`objection:${control.id}`)),
 		[bindRef, carrierRef, control.id]
 	);
-	const view = session.banner?.view ?? null;
 	return (
 		<RadixSwitch.Root
 			ref={ref}
 			aria-label={session.text.label(control)}
 			checked={control.value === true}
+			disabled={control.disabled === true}
 			data-inth-carrier={`objection:${control.id}`}
 			data-inth-control={control.id}
+			data-testid={`consent-banner-objection-${control.id}`}
 			onCheckedChange={(value: boolean) => {
-				void session.controller.press(
-					control.id,
-					{ source: 'banner', value },
-					view
-				);
+				void session.banner?.actions.press(control.id, { value });
 			}}
 			size="small"
 		/>
@@ -211,14 +198,16 @@ const LiftConfirmation = ({ session }: { session: SessionSurface }) => {
 			<button
 				type="button"
 				data-testid="consent-widget-confirm-lift-yes"
-				onClick={() => session.confirmLift()}
+				onClick={() => {
+					void session.controller.confirmLift();
+				}}
 			>
 				{session.confirmYesText}
 			</button>
 			<button
 				type="button"
 				data-testid="consent-widget-confirm-lift-cancel"
-				onClick={() => session.cancelLift()}
+				onClick={() => session.controller.cancelLift()}
 			>
 				{session.cancelText}
 			</button>
@@ -252,11 +241,22 @@ const SessionLinks = createForwardRef<
 			: session.rightEntries;
 	const objections = shown?.objections ?? [];
 	const close = shown?.close;
+	const stale =
+		layer === 'settings' && session.staleNote ? (
+			<p
+				data-testid="consent-dialog-stale"
+				role="status"
+			>
+				{session.staleNote}
+			</p>
+		) : null;
 	if (rights.length + objections.length === 0 && !(close || session.confirm)) {
-		return null;
+		return stale;
 	}
 	return (
-		<Box
+		<>
+			{stale}
+			<Box
 			ref={ref}
 			baseClassName={styles.rights}
 			data-testid={`consent-${layer === 'first' ? 'banner' : 'dialog'}-links`}
@@ -279,7 +279,7 @@ const SessionLinks = createForwardRef<
 						<button
 							type="button"
 							data-testid={`consent-control-lift-${right ?? c.id}`}
-							onClick={() => session.lift(c.id, right)}
+							onClick={() => session.actions.lift(c.id, right)}
 						>
 							{session.liftText}
 						</button>
@@ -295,7 +295,8 @@ const SessionLinks = createForwardRef<
 			))}
 			{close ? <SessionRightLink control={close.id} /> : null}
 			{layer === 'settings' ? <LiftConfirmation session={session} /> : null}
-		</Box>
+			</Box>
+		</>
 	);
 });
 
@@ -347,7 +348,9 @@ const SessionRow = ({ row, noStyle, Trigger, Switch }: SessionRowProps) => {
 						data-inth-control={row.id}
 						data-testid={`consent-widget-switch-${row.id}`}
 						disabled={row.disabled}
-						onCheckedChange={(value: boolean) => session.toggle(row.id, value)}
+						onCheckedChange={(value: boolean) =>
+							session.actions.toggle(row.id, value)
+						}
 						size="small"
 					/>
 				</PreferenceItem.Control>

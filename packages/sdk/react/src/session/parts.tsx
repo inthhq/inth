@@ -33,6 +33,24 @@ export const refuseOverride = function refuseOverride(
 	}
 };
 
+/** `props` without an accessible name a locked control's label would lose to (§4.2 locked controls). */
+export const withoutName = function withoutName<T extends object>(
+	control: SurfaceControl | undefined,
+	props: T
+): T {
+	if (
+		!(control?.locked && ('aria-label' in props || 'aria-labelledby' in props))
+	) {
+		return props;
+	}
+	refuseOverride(control, 'accessible name');
+	return Object.fromEntries(
+		Object.entries(props).filter(
+			([key]) => key !== 'aria-label' && key !== 'aria-labelledby'
+		)
+	) as T;
+};
+
 /** A control's label, with `lang` and `dir` when it is in another language than the surface (§5.4). */
 export const ControlLabel = ({
 	surface,
@@ -123,13 +141,10 @@ export const boundContent = function boundContent(
 		return lockedChildren(surface, control, children);
 	}
 	const child = children as ReactElement<Record<string, unknown>>;
-	const { 'aria-label': named, children: own, ...rest } = child.props;
-	if (named !== undefined) {
-		refuseOverride(control, 'accessible name');
-	}
+	const { children: own, ...rest } = child.props;
 	return createElement(
 		child.type,
-		{ ...rest, key: child.key ?? undefined },
+		{ ...withoutName(control, rest), key: child.key ?? undefined },
 		lockedChildren(surface, control, own as ReactNode)
 	);
 };

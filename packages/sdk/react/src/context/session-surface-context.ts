@@ -1,10 +1,10 @@
 'use client';
 
-import type { PresentationAction } from '@inth/sdk/engine';
 import type { Theme } from '@inth/sdk/ui/theme';
 import type {
 	ControllerSession,
 	SurfaceController,
+	SurfaceHost,
 	SurfaceRowView,
 	SurfaceSource,
 	SurfaceState,
@@ -92,29 +92,29 @@ export type ElementRef = (element: Element | null) => void;
 
 /**
  * What `ConsentSessionProvider` gives the stock components: the shared
- * controller's state (impl/sdk.md §4.2) and its actions, each bound to the
- * view this state rendered (§3.4 rule 3).
+ * controller's state (impl/sdk.md §4.2). Act through the bound action sets
+ * it carries: `banner.actions` (source `banner`), `actions` (settings,
+ * `dialog`) and `persistent.actions` (`widget`), each with `.as(source)`
+ * for another source. Each is bound to the view its state rendered
+ * (§3.4 rule 3).
  */
 export interface SessionSurface extends SurfaceState {
 	readonly session: ReactConsentSession;
 	readonly controller: SurfaceController;
 	readonly parts: SessionParts;
-	act: (action: PresentationAction, source: SessionSource) => void;
-	press: (
-		control: string,
-		options?: { source?: SessionSource; value?: boolean }
-	) => void;
-	pressRight: (control: string, source: SessionSource, right?: string) => void;
-	lift: (control: string, right?: string) => void;
-	confirmLift: () => void;
-	cancelLift: () => void;
-	close: () => void;
-	toggle: (control: string, value: boolean) => void;
+	/** Opens and closes the stock settings (`activeUI: 'dialog'`). */
+	readonly host: SurfaceHost;
 	openSettings: () => void;
+	/** Records a tap the early-tap script kept from before hydration (§2.5 rule 2). */
+	replayTaps: (view: Window | null) => () => void;
 	/** A new ref callback binding an element to `control` for the render check. */
 	bindRef: (control: string) => ElementRef;
-	/** A new ref callback delivering `carrier`'s notices once the element is visible. */
-	carrierRef: (carrier: CarrierId) => ElementRef;
+	/**
+	 * A new ref callback delivering `carrier`'s notices once the element is
+	 * visible; `code` marks text code put in place of the pack's, which
+	 * delivers nothing.
+	 */
+	carrierRef: (carrier: CarrierId, code?: boolean) => ElementRef;
 }
 
 export const SessionSurfaceContext = createContext<SessionSurface | null>(null);

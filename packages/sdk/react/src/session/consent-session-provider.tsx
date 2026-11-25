@@ -5,6 +5,7 @@ import type {
 	SurfaceController,
 	SurfaceHost,
 } from '@inth/sdk/ui/utils/envelope-controller';
+import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
 import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
 import type { CarrierId } from '@inth/sdk/ui/utils/envelope-surface';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
@@ -38,20 +39,21 @@ const elementRef = (attach: (element: Element) => () => void): ElementRef => {
 };
 
 /**
- * One controller per session. Disposed after the provider unmounts for
- * good: Strict Mode's unmount and remount in one commit keeps it.
+ * One controller per session. Each effect disposes its own controller once
+ * no effect holds it: Strict Mode's unmount and remount in one commit keeps
+ * it, and a new session disposes the old one.
  */
 const useController = function useController(
 	session: ReactConsentSession
 ): SurfaceController {
 	const controller = useMemo(() => createSurfaceController(session), [session]);
-	const mounted = useRef(false);
+	const held = useRef<SurfaceController | null>(null);
 	useEffect(() => {
-		mounted.current = true;
+		held.current = controller;
 		return () => {
-			mounted.current = false;
+			held.current = null;
 			queueMicrotask(() => {
-				if (!mounted.current) {
+				if (held.current !== controller) {
 					controller.dispose();
 				}
 			});
@@ -66,8 +68,7 @@ const useController = function useController(
  * every page whatever else the page mounts. The behaviour is the shared
  * `createSurfaceController`; this provider exposes its state to React and
  * turns its bindings into ref callbacks. Server and first client render
- * use the same snapshot; the viewport applies after hydration. Place it
- * inside `InthProvider`.
+ * use the same snapshot. Place it inside `InthProvider`.
  *
  * @example
  * ```tsx
@@ -96,7 +97,9 @@ export const ConsentSessionProvider = ({
 	// Leaving settings by any way but Save drops the draft (§3.4: nothing is recorded).
 	const wasOpen = useRef(false);
 	useEffect(() => {
-		if (wasOpen.current && activeUI !== 'dialog') {
+		if (activeUI === 'dialog') {
+			controller.settingsOpened();
+		} else if (wasOpen.current) {
 			controller.closeSettings({
 				closeSettings: () => undefined,
 				openSettings: () => undefined,
@@ -105,56 +108,32 @@ export const ConsentSessionProvider = ({
 		wasOpen.current = activeUI === 'dialog';
 	}, [activeUI, controller]);
 
-	const refs = useMemo(
-		() => ({
-			bindRef: (control: string) =>
-				elementRef((element) => controller.bind(control, element)),
-			carrierRef: (carrier: CarrierId) =>
-				elementRef((element) => controller.observe(carrier, element)),
-		}),
-		[controller]
-	);
-
-	const surface = useMemo<SessionSurface>(() => {
+	const fixed = useMemo(() => {
 		const host: SurfaceHost = {
 			closeSettings: () => setActiveUI('none'),
 			openSettings: () => setActiveUI('dialog'),
 		};
-		const layerOf = (source: string) =>
-			source === 'banner' ? 'first' : 'settings';
-		const { view } = state;
 		return {
-			...state,
-			...refs,
-			act: (action, source) =>
-				controller.act(
-					action,
-					layerOf(source),
-					host,
-					source === 'banner' ? (state.banner?.view ?? view) : view
+			bindRef: (control: string) =>
+				elementRef((element) => controller.bind(control, element)),
+			carrierRef: (carrier: CarrierId, code?: boolean) =>
+				elementRef((element) =>
+					controller.observe(carrier, element, { code: code === true })
 				),
-			cancelLift: controller.cancelLift,
-			close: () => controller.close(state.banner?.view ?? view),
-			confirmLift: () => {
-				void controller.confirmLift();
-			},
 			controller,
-			lift: (control, right) => controller.lift(control, right, view),
+			host,
 			openSettings: host.openSettings,
 			parts: sessionParts,
-			press: (control, options) => {
-				void controller.press(
-					control,
-					options,
-					options?.source === 'banner' ? (state.banner?.view ?? view) : view
-				);
-			},
-			pressRight: (control, source, right) =>
-				controller.pressRight(control, layerOf(source), host, right, view),
+			replayTaps: (view: Window | null) =>
+				replayEarlyTaps(controller, host, view ?? undefined),
 			session,
-			toggle: (control, value) => controller.toggle(control, value, view),
 		};
-	}, [state, refs, controller, session, setActiveUI]);
+	}, [controller, session, setActiveUI]);
+
+	const surface = useMemo<SessionSurface>(
+		() => ({ ...state, ...fixed }),
+		[state, fixed]
+	);
 
 	return (
 		<SessionSurfaceContext.Provider value={surface}>
