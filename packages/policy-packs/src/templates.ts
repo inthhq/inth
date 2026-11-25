@@ -61,23 +61,21 @@ export const STOCK_UI_SLOTS: readonly StockUiSlot[] = Object.keys(
 export type StockPanelSlot = keyof typeof STOCK_PANEL_ENGLISH;
 
 /**
- * The Privacy Choices panel's slots, in template order: the always-on row,
- * the rights row's options and the vendor table. Some take variables the
- * SDK fills when it renders them (`{count}`, `{category}`, `{vendor}`).
+ * The Privacy Choices panel's slots, the last of `STOCK_UI_SLOTS`: the
+ * always-on row, the rights row's options and the vendor table. Some take
+ * variables the SDK fills when it renders them (`{count}`, `{category}`,
+ * `{vendor}`), so a surface that formats named slots without those (React
+ * Native's screen strings) leaves them out.
  */
 export const STOCK_PANEL_SLOTS: readonly StockPanelSlot[] = Object.keys(
 	STOCK_PANEL_ENGLISH
 ) as StockPanelSlot[];
 
-/** Every slot with fixed English: the named slots, then the panel's. */
-const FIXED_SLOTS: readonly SlotId[] = [
-	...STOCK_UI_SLOTS,
-	...STOCK_PANEL_SLOTS,
-];
+/** Every slot with fixed English: the named slots, the panel's last. */
+const FIXED_SLOTS: readonly SlotId[] = STOCK_UI_SLOTS;
 
 const fixedEnglish = (slot: SlotId): StockText =>
-	(STOCK_ENGLISH as Record<SlotId, StockText>)[slot] ??
-	(STOCK_PANEL_ENGLISH as Record<SlotId, StockText>)[slot] ?? { text: '' };
+	(STOCK_ENGLISH as Record<SlotId, StockText>)[slot] ?? { text: '' };
 
 /** Statutory slots: locked, so code and project wording cannot replace them. */
 export const STOCK_LOCKED_SLOTS: readonly StockUiSlot[] = STOCK_UI_SLOTS.filter(

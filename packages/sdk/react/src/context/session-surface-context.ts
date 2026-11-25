@@ -117,6 +117,8 @@ export interface SessionActionButtonProps {
 	isPrimary: boolean;
 	look?: Pick<ConsentButtonProps, 'mode' | 'variant'>;
 	onClick: () => void;
+	/** Loads what the action opens on intent (hover, focus), as contract 1's Customize does. */
+	onWarm?: () => void;
 	slotKey?: ConsentButtonProps['slotKey'];
 	baseClassName?: string;
 	'data-testid'?: string;

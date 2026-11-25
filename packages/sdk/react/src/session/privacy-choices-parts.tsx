@@ -60,6 +60,7 @@ const SessionActionButton = createForwardRef<
 			isPrimary,
 			look,
 			onClick,
+			onWarm,
 			slotKey,
 			baseClassName,
 			...props
@@ -107,6 +108,7 @@ const SessionActionButton = createForwardRef<
 				{...look}
 				data-inth-control={controlId}
 				onClick={onClick}
+				onWarm={onWarm}
 				{...withoutName(surface, control, props)}
 			>
 				{content}

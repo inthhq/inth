@@ -20,6 +20,74 @@ export interface StockText {
 	readonly from?: string;
 }
 
+/**
+ * The Privacy Choices panel's own wording: the always-on row of strictly
+ * necessary uses, the rights row's two options and the vendor table. They
+ * are named slots like the rest (`STOCK_UI_SLOTS`), listed last; some take
+ * variables the SDK fills (`{count}`, `{category}`, `{vendor}`), with one
+ * slot per plural form it shows, so `STOCK_PANEL_SLOTS` names them for
+ * surfaces that format slots without those variables.
+ */
+// oxlint-disable-next-line sort-keys -- Template order is semantic (§10.4).
+export const STOCK_PANEL_ENGLISH = {
+	'necessary.title': {
+		from: 'consentTypes.necessary.title',
+		text: 'Strictly Necessary',
+	},
+	'necessary.description': {
+		from: 'consentTypes.necessary.description',
+		text: 'These cookies are essential for the website to function properly and cannot be disabled.',
+	},
+	'status.always-on': { from: 'privacyChoices.alwaysOn', text: 'Always on' },
+	'right.option.protect': {
+		from: 'privacyChoices.optOutOption',
+		text: 'Opt out',
+	},
+	'right.option.allow': { from: 'privacyChoices.allow', text: 'Allow' },
+	'vendors.view': {
+		from: 'privacyChoices.vendorsView',
+		text: 'View {count} vendors',
+	},
+	'vendors.view-one': {
+		from: 'privacyChoices.vendorsViewOne',
+		text: 'View 1 vendor',
+	},
+	'vendors.hide': {
+		from: 'privacyChoices.vendorsHide',
+		text: 'Hide {count} vendors',
+	},
+	'vendors.hide-one': {
+		from: 'privacyChoices.vendorsHideOne',
+		text: 'Hide 1 vendor',
+	},
+	'vendors.for': { from: 'privacyChoices.vendorsFor', text: 'for {category}' },
+	'vendors.on-count': {
+		from: 'privacyChoices.vendorsOnCount',
+		text: '{count} on',
+	},
+	'vendors.table': {
+		from: 'privacyChoices.vendorsTable',
+		text: '{category} vendors',
+	},
+	'vendors.column.vendor': {
+		from: 'privacyChoices.vendorColumn',
+		text: 'Vendor',
+	},
+	'vendors.column.purpose': {
+		from: 'privacyChoices.purposeColumn',
+		text: 'Purpose',
+	},
+	'vendors.column.policy': {
+		from: 'privacyChoices.policyColumn',
+		text: 'Privacy policy',
+	},
+	'vendors.column.switch': { from: 'privacyChoices.switchColumn', text: 'On' },
+	'vendors.policy': {
+		from: 'privacyChoices.vendorPolicy',
+		text: '{vendor} privacy policy',
+	},
+} as const satisfies Readonly<Record<string, StockText>>;
+
 /** Named slots, in the order the template set lists them (first layer first). */
 // oxlint-disable-next-line sort-keys -- Template order is semantic (§10.4).
 export const STOCK_ENGLISH = {
@@ -116,73 +184,8 @@ export const STOCK_ENGLISH = {
 		from: 'privacyChoices.panelExpanded',
 		text: 'More options shown.',
 	},
-} as const satisfies Readonly<Record<string, StockText>>;
-
-/**
- * The Privacy Choices panel's own wording: the always-on row of strictly
- * necessary uses, the rights row's two options and the vendor table. Kept
- * apart from the named slots (`STOCK_UI_SLOTS`) because only the panel
- * renders them, and some take variables the SDK fills (`{count}`,
- * `{category}`, `{vendor}`), with one slot per plural form it shows.
- */
-// oxlint-disable-next-line sort-keys -- Template order is semantic (§10.4).
-export const STOCK_PANEL_ENGLISH = {
-	'necessary.title': {
-		from: 'consentTypes.necessary.title',
-		text: 'Strictly Necessary',
-	},
-	'necessary.description': {
-		from: 'consentTypes.necessary.description',
-		text: 'These cookies are essential for the website to function properly and cannot be disabled.',
-	},
-	'status.always-on': { from: 'privacyChoices.alwaysOn', text: 'Always on' },
-	'right.option.protect': {
-		from: 'privacyChoices.optOutOption',
-		text: 'Opt out',
-	},
-	'right.option.allow': { from: 'privacyChoices.allow', text: 'Allow' },
-	'vendors.view': {
-		from: 'privacyChoices.vendorsView',
-		text: 'View {count} vendors',
-	},
-	'vendors.view-one': {
-		from: 'privacyChoices.vendorsViewOne',
-		text: 'View 1 vendor',
-	},
-	'vendors.hide': {
-		from: 'privacyChoices.vendorsHide',
-		text: 'Hide {count} vendors',
-	},
-	'vendors.hide-one': {
-		from: 'privacyChoices.vendorsHideOne',
-		text: 'Hide 1 vendor',
-	},
-	'vendors.for': { from: 'privacyChoices.vendorsFor', text: 'for {category}' },
-	'vendors.on-count': {
-		from: 'privacyChoices.vendorsOnCount',
-		text: '{count} on',
-	},
-	'vendors.table': {
-		from: 'privacyChoices.vendorsTable',
-		text: '{category} vendors',
-	},
-	'vendors.column.vendor': {
-		from: 'privacyChoices.vendorColumn',
-		text: 'Vendor',
-	},
-	'vendors.column.purpose': {
-		from: 'privacyChoices.purposeColumn',
-		text: 'Purpose',
-	},
-	'vendors.column.policy': {
-		from: 'privacyChoices.policyColumn',
-		text: 'Privacy policy',
-	},
-	'vendors.column.switch': { from: 'privacyChoices.switchColumn', text: 'On' },
-	'vendors.policy': {
-		from: 'privacyChoices.vendorPolicy',
-		text: '{vendor} privacy policy',
-	},
+	// The Privacy Choices panel: always-on row, rights options, vendor table.
+	...STOCK_PANEL_ENGLISH,
 } as const satisfies Readonly<Record<string, StockText>>;
 
 /** A purpose row's label and description (`control.purpose:<q>`, `…description`). */
@@ -257,7 +260,6 @@ export const purposeDescriptionSlot = (purpose: Purpose): string =>
 export const stockSources = function stockSources(): [string, StockText][] {
 	return [
 		...Object.entries(STOCK_ENGLISH),
-		...Object.entries(STOCK_PANEL_ENGLISH),
 		...Object.entries(STOCK_PURPOSES).flatMap(
 			([purpose, { title, description }]): [string, StockText][] => [
 				[purposeSlot(purpose as Purpose), title],

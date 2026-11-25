@@ -10,12 +10,16 @@
 import type { StockPanelSlot, StockUiSlot } from '@inth/policy-packs/templates';
 
 /** A named slot the stock UI renders, as `STOCK_UI_SLOTS` lists it. */
-export type SurfaceSlot = StockUiSlot;
+export type SurfaceSlot = Exclude<StockUiSlot, StockPanelSlot>;
 
 /** A slot only the Privacy Choices panel renders, as `STOCK_PANEL_SLOTS` lists it. */
 export type SurfacePanelSlot = StockPanelSlot;
 
-/** Every named slot, in template order (the same as `STOCK_UI_SLOTS`). */
+/**
+ * Every named slot read with `SurfaceText.ui`, in template order:
+ * `STOCK_UI_SLOTS` without the panel's (`SURFACE_PANEL_SLOTS`), which
+ * take variables and are read with `SurfaceText.panel`.
+ */
 export const SURFACE_SLOTS = [
 	'firstLayer.title',
 	'firstLayer.body',

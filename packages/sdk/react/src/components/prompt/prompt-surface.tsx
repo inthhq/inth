@@ -897,6 +897,7 @@ const SurfaceContent = ({
 						aria-controls={inBar ? undefined : ids.panel}
 						data-testid={ACTION_TEST_IDS[action]}
 						onClick={() => sessionAct(action, layer)}
+						onWarm={warm}
 					/>
 				);
 			}
