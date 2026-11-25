@@ -257,6 +257,18 @@ export interface ConsentGate<
 	vendor?: string;
 }
 
+/**
+ * A {@link ConsentGate} as `evaluateConsent` takes it: a contract-2
+ * declaration may name `purpose` in place of `category`, and one that
+ * names neither (a script only a `service` gates) is never allowed.
+ */
+export type ConsentGateInput<
+	CategoryType extends AllConsentNames = AllConsentNames,
+> = Omit<ConsentGate<CategoryType>, 'category'> & {
+	category?: HasCondition<CategoryType>;
+	purpose?: CategoryType;
+};
+
 /** The target vendor's entry in the loaded vendor list, if any. */
 const vendorDeclaration = function vendorDeclaration(
 	snapshot: ConsentSnapshot,
@@ -308,10 +320,15 @@ const hasCurrentIABAuthority = function hasCurrentIABAuthority(
 export const evaluateConsent = function evaluateConsent<
 	CategoryType extends AllConsentNames,
 >(
-	target: ConsentGate<CategoryType>,
+	input: ConsentGateInput<CategoryType>,
 	snapshot: ConsentSnapshot,
 	now = Date.now()
 ): boolean {
+	const condition = input.category ?? input.purpose;
+	if (condition === undefined) {
+		return false;
+	}
+	const target: ConsentGate<CategoryType> = { ...input, category: condition };
 	const hasIABFields =
 		target.vendorId !== undefined ||
 		target.iabPurposes?.length ||

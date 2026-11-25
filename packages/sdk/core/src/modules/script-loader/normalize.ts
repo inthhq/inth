@@ -7,6 +7,7 @@
  * a `Map<>` argument so callers don't have to plumb identity through.
  */
 import type { AllConsentNames } from '../../consent/consent-types';
+import { legacyCategoryOf } from './legacy-category';
 import type { NormalizedScript, Script, ScriptLoaderTools } from './types';
 
 const anonymizedElementIds = new Map<string, string>();
@@ -35,25 +36,26 @@ export const normalizeScripts = function normalizeScripts(
 	scripts: Script[],
 	isVendorId: ScriptLoaderTools['isVendorId']
 ): NormalizedScript[] {
-	return scripts.map((script) => ({
-		hasIabMeta: Boolean(
-			script.vendorId !== undefined ||
-			(script.iabPurposes && script.iabPurposes.length > 0) ||
-			(script.iabLegIntPurposes && script.iabLegIntPurposes.length > 0) ||
-			(script.iabSpecialFeatures && script.iabSpecialFeatures.length > 0)
-		),
-		script,
-		simpleCategory:
-			typeof script.category === 'string'
-				? (script.category as AllConsentNames)
-				: null,
-		// An invalid slug is ignored here too, so the gate never denies on a
-		// vendor the preference surface cannot present or the wire cannot carry.
-		vendor:
-			typeof script.vendor === 'string' && isVendorId(script.vendor)
-				? script.vendor
-				: null,
-	}));
+	return scripts.map((script) => {
+		const category = legacyCategoryOf(script);
+		return {
+			hasIabMeta: Boolean(
+				script.vendorId !== undefined ||
+				(script.iabPurposes && script.iabPurposes.length > 0) ||
+				(script.iabLegIntPurposes && script.iabLegIntPurposes.length > 0) ||
+				(script.iabSpecialFeatures && script.iabSpecialFeatures.length > 0)
+			),
+			script,
+			simpleCategory:
+				typeof category === 'string' ? (category as AllConsentNames) : null,
+			// An invalid slug is ignored here too, so the gate never denies on a
+			// vendor the preference surface cannot present or the wire cannot carry.
+			vendor:
+				typeof script.vendor === 'string' && isVendorId(script.vendor)
+					? script.vendor
+					: null,
+		};
+	});
 };
 
 export interface ElementIdResolver {

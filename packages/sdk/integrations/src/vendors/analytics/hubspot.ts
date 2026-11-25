@@ -677,7 +677,9 @@ const createController = (host: Window, installation: HubSpotInstallation) => {
  * @see https://developers.hubspot.com/docs/api/events/cookie-banner
  */
 export const hubspot = function hubspot(options: HubSpotOptions): Script {
-	const category = (options?.category ?? 'marketing') as Script['category'];
+	const category = (options?.category ?? 'marketing') as NonNullable<
+		Script['category']
+	>;
 	const rawPortalId = readId(options?.portalId);
 	if (rawPortalId === undefined || !PORTAL_ID_PATTERN.test(rawPortalId)) {
 		return skipMissingId('hubspot', 'portalId', {

@@ -7,7 +7,7 @@ import type { VendorManifest } from '../../types';
  * category and the manifest that names and describes the vendor.
  */
 export interface SkippedScript {
-	category: Script['category'];
+	category: NonNullable<Script['category']>;
 	manifest: Pick<VendorManifest, 'vendor' | 'vendorDetails'>;
 }
 

@@ -33,6 +33,7 @@ export const buildCallbackInfo = function buildCallbackInfo(
 		| 'getConsentReader'
 		| 'getLoadErrorReporter'
 		| 'isReplacing'
+		| 'loaderRule'
 		| 'registration'
 		| 'vendorAxisActive'
 	>,

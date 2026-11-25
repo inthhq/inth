@@ -246,13 +246,16 @@ const heldReason = (
  * is off.
  * @param verify - Checks a registry entry's signature. Without it, every
  * entry loads.
+ * @param keep - Carries what is keyed by the script object (a catalogue
+ * loader rule) over to the copy that points at its source.
  * @returns A function that resolves a script list.
  * @internal
  */
 export const createScriptSourceResolver = function createScriptSourceResolver(
 	sources: ScriptSources | undefined,
 	registry?: () => ScriptRegistryState,
-	verify?: RegistryEntryCheck
+	verify?: RegistryEntryCheck,
+	keep?: (from: Script, to: Script) => void
 ): (scripts: readonly Script[]) => ResolvedScripts {
 	// The same script and source resolve to the same copy, so resolving the
 	// list again when the registry's list arrives does not remount a script
@@ -264,6 +267,9 @@ export const createScriptSourceResolver = function createScriptSourceResolver(
 			return cached.copy;
 		}
 		const copy = applySource(script, source);
+		if (copy !== script) {
+			keep?.(script, copy);
+		}
 		copies.set(script, { copy, source });
 		return copy;
 	};

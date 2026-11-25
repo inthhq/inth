@@ -29,7 +29,13 @@ import type { VendorDetails } from './script-loader/types';
 /** A script or network rule that names the vendor it belongs to. */
 export interface VendorOwner {
 	vendor?: string;
-	category: HasCondition<AllConsentNames>;
+	/**
+	 * The category the owner gates on under contract 1. A contract-2 owner
+	 * may name only `purpose`, which stands in for it; one with neither
+	 * names no category and owns no slug.
+	 */
+	category?: HasCondition<AllConsentNames>;
+	purpose?: AllConsentNames;
 	/** What the owner knows about the vendor, listed when nothing declares it. */
 	vendorDetails?: VendorDetails;
 }
@@ -51,6 +57,19 @@ export interface ResolveVendorsInput {
 	/** Called once per vendor that is dropped or has no presentable declaration. */
 	onWarn?: (message: string) => void;
 }
+const ownerCategoryOf = (
+	owner: VendorOwner
+): HasCondition<AllConsentNames> | undefined => owner.category ?? owner.purpose;
+
+/** The owners that name a contract-1 category, with it in `category`. */
+const categorisedOwners = (
+	owners: readonly VendorOwner[] = []
+): (VendorOwner & { category: HasCondition<AllConsentNames> })[] =>
+	owners.flatMap((owner) => {
+		const category = ownerCategoryOf(owner);
+		return category === undefined ? [] : [{ ...owner, category }];
+	});
+
 const SOURCE_RANK: Record<VendorSource, number> = {
 	config: 0,
 	manifest: 1,
@@ -451,7 +470,7 @@ export const resolveVendors = function resolveVendors(
 	// gate it, and the first owner's details so it is listed by name.
 	const ownerCategories = new Map<string, HasCondition<AllConsentNames>[]>();
 	const ownerDetails = new Map<string, VendorDetails>();
-	for (const owner of input.owners ?? []) {
+	for (const owner of categorisedOwners(input.owners)) {
 		if (!owner.vendor) {
 			continue;
 		}
@@ -601,7 +620,9 @@ export const declareOwnedVendors = function declareOwnedVendors(
 		registry = new Map();
 		registries.set(kernel, registry);
 	}
-	const own = owners.filter((owner) => owner.vendor);
+	const own = owners.filter(
+		(owner) => owner.vendor && ownerCategoryOf(owner) !== undefined
+	);
 	const before = source === undefined ? [] : (registry.get(source) ?? []);
 	if (source !== undefined) {
 		if (own.length > 0) {
@@ -613,7 +634,7 @@ export const declareOwnedVendors = function declareOwnedVendors(
 	const seen = new Set<string>();
 	const union: VendorOwner[] = [];
 	for (const owner of [...[...registry.values()].flat(), ...own]) {
-		const key = `${owner.vendor}\u0000${JSON.stringify(owner.category)}\u0000${JSON.stringify(owner.vendorDetails ?? null)}`;
+		const key = `${owner.vendor}\u0000${JSON.stringify(ownerCategoryOf(owner))}\u0000${JSON.stringify(owner.vendorDetails ?? null)}`;
 		if (!seen.has(key)) {
 			seen.add(key);
 			union.push(owner);

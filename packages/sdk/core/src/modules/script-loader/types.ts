@@ -31,6 +31,10 @@ import type {
 	ConsentState,
 	KernelIABState,
 } from '../../types';
+import type {
+	inheritCatalogueLoaderRule,
+	loaderRuleOf,
+} from '../catalogue-rule';
 import type { DeclarationGate, GateDeclaration } from '../gate-key';
 import type {
 	deniedVendorIds,
@@ -84,6 +88,10 @@ export interface ScriptLoaderTools {
 		declaration: GateDeclaration,
 		snapshot: ConsentSnapshot
 	) => DeclarationGate;
+	/** Contract 2: the loader rule a script loads on (`../catalogue-rule`). */
+	loaderRule: typeof loaderRuleOf;
+	/** Keeps a catalogue loader rule on a resolved copy of a script. */
+	inheritLoaderRule: typeof inheritCatalogueLoaderRule;
 	has: typeof has;
 	isVendorId: typeof isValidVendorId;
 }
@@ -203,7 +211,10 @@ export interface NormalizedScript {
  */
 export interface ReconcilePass {
 	snapshot: ConsentSnapshot;
-	tools: Pick<ScriptLoaderTools, 'deprecated' | 'evaluate' | 'gate' | 'has'>;
+	tools: Pick<
+		ScriptLoaderTools,
+		'deprecated' | 'evaluate' | 'gate' | 'has' | 'loaderRule'
+	>;
 	consents: ConsentState;
 	isIabMode: boolean;
 	iab: KernelIABState | null;

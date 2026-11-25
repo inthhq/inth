@@ -1,15 +1,20 @@
-/**
- * The script loader, written against {@link ScriptLoaderTools}: it imports
- * nothing the first-load graph has, so it can load on demand as one chunk.
- * `index.ts` is the public entry and passes the shared implementations.
- */
 import type { ConsentSnapshot } from '../../types';
 import { isCallbackOnly } from './callback-only';
 import { buildCallbackInfo, invokeCallback } from './callbacks';
 import { createDebugEmitter } from './debug';
 import { registerScriptDiagnostics } from './diagnostics';
 import type { ScriptDiagnostic, ScriptDiagnosticStatus } from './diagnostics';
-import { buildReconcilePass, hasScriptConsent } from './eligibility';
+import {
+	buildReconcilePass,
+	hasScriptConsent,
+	isEligible,
+} from './eligibility';
+/**
+ * The script loader, written against {@link ScriptLoaderTools}: it imports
+ * nothing the first-load graph has, so it can load on demand as one chunk.
+ * `index.ts` is the public entry and passes the shared implementations.
+ */
+import { legacyCategoryOf } from './legacy-category';
 import {
 	flushPendingMounts,
 	mountScript,
@@ -108,7 +113,10 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	let replacingScript: Script | undefined;
 	const registerCategories = (scripts: Script[]) => {
 		kernel.set.registerConsentCategories(
-			scripts.flatMap((script) => categoriesOf(script.category))
+			scripts.flatMap((script) => {
+				const category = legacyCategoryOf(script);
+				return category === undefined ? [] : categoriesOf(category);
+			})
 		);
 		declareOwners(kernel, scripts, ownerSource);
 	};
@@ -164,7 +172,8 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	const withSources = createScriptSourceResolver(
 		options.sources,
 		options.registry ? () => registryState : undefined,
-		verifyEntry
+		verifyEntry,
+		tools.inheritLoaderRule
 	);
 	/** The list as given, so the registry's list can resolve it again. */
 	let configured: readonly Script[] = options.scripts;
@@ -399,10 +408,19 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	let lastEvaluationPolicy: unknown = null;
 	let lastVendorChoice: unknown = null;
 	let lastVendors: unknown = null;
+	let lastContract: unknown = null;
+	let lastGates: unknown = null;
+	let lastPolicy: unknown = null;
 
+	// Under contract 2 an operation's gate can close while every purpose
+	// permission stays the same, so the gates and the policy that keys them
+	// count as consent state too.
 	const isConsentStateUnchanged = (snapshot: ConsentSnapshot): boolean => {
 		const effective = gateState(snapshot);
 		return (
+			snapshot.contract === lastContract &&
+			snapshot.gates === lastGates &&
+			snapshot.policy === lastPolicy &&
 			effective.effectivePermissions === lastConsents &&
 			snapshot.policyRule.scope === lastPolicyCategories &&
 			snapshot.policyRule.scopeMode === lastScopeMode &&
@@ -460,11 +478,16 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			snapshot = kernel.getSnapshot();
 		}
 		const effective = gateState(snapshot);
-		const permissionsChanged = effective.effectivePermissions !== lastConsents;
+		const permissionsChanged =
+			effective.effectivePermissions !== lastConsents ||
+			snapshot.gates !== lastGates;
 
 		if (!force && isConsentStateUnchanged(snapshot)) {
 			return;
 		}
+		lastContract = snapshot.contract;
+		lastGates = snapshot.gates;
+		lastPolicy = snapshot.policy;
 		lastVendorChoice = snapshot.vendorChoice;
 		lastVendors = snapshot.vendors;
 		lastConsents = effective.effectivePermissions;
@@ -482,8 +505,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		if (
 			normalized.some(
 				(entry) =>
-					signatureExpiredBeforeMount(entry.script) &&
-					(entry.script.alwaysLoad === true || hasScriptConsent(entry, pass))
+					signatureExpiredBeforeMount(entry.script) && isEligible(entry, pass)
 			)
 		) {
 			pendingScripts ??= configured;
@@ -494,7 +516,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		for (const entry of normalized) {
 			const { script } = entry;
 			const hasConsent = hasScriptConsent(entry, pass);
-			const eligible = script.alwaysLoad === true || hasConsent;
+			const eligible = isEligible(entry, pass, hasConsent);
 			const previousEligibility = eligibilityByScriptId.get(script.id);
 			const previousConsent = consentByScriptId.get(script.id);
 			eligibilityByScriptId.set(script.id, eligible);
@@ -565,7 +587,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 				return {
 					alwaysLoad: script.alwaysLoad ?? false,
 					callbackOnly: isCallbackOnly(script),
-					category: script.category,
+					category: legacyCategoryOf(script),
 					elementId,
 					eligible,
 					hasConsent: hasScriptConsent(

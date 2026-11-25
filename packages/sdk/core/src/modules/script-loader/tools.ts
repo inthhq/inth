@@ -20,6 +20,7 @@ import {
 	withoutOwnedVendors,
 } from '../../libs/vendors';
 import { hasIn } from '../../session/has';
+import { inheritCatalogueLoaderRule, loaderRuleOf } from '../catalogue-rule';
 import { declarationGate } from '../gate-key';
 import {
 	deniedVendorIds,
@@ -51,7 +52,9 @@ export const scriptLoaderTools: ScriptLoaderTools = {
 		),
 	gateState: getEffectiveGateState,
 	has,
+	inheritLoaderRule: inheritCatalogueLoaderRule,
 	isVendorId: isValidVendorId,
+	loaderRule: loaderRuleOf,
 	vendorAxisActive,
 	withoutOwners: withoutOwnedVendors,
 };

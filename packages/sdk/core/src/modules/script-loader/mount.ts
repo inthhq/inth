@@ -43,6 +43,7 @@ export interface MountDeps {
 		| 'gateState'
 		| 'getConsentReader'
 		| 'getLoadErrorReporter'
+		| 'loaderRule'
 		| 'registration'
 		| 'vendorAxisActive'
 	>;

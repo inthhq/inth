@@ -199,6 +199,8 @@ export type {
 	ScriptDebugListener,
 	ScriptDebugScope,
 	ScriptDebugSource,
+	ScriptDeclaration,
+	ScriptFields,
 	ScriptLifecycleCallback,
 	ScriptServerStart,
 	ScriptSource,
@@ -209,6 +211,14 @@ export {
 	emitScriptDebugEvent,
 	subscribeToScriptDebugEvents,
 } from './libs/script-loader/debug';
+export type {
+	CatalogueLoaderRule,
+	NativeSignalAdapter,
+} from './modules/catalogue-rule';
+export {
+	activateNativeSignal,
+	withCatalogueLoaderRule,
+} from './modules/catalogue-rule';
 
 // -- Provider option types -----------------------------------------------------
 export type {
@@ -363,6 +373,7 @@ export type {
 	ResolvedIABCopy,
 } from './libs/consent-copy';
 
+export type { ConsentGateInput } from './modules/has';
 export {
 	deniedVendorIds,
 	evaluateConsent,

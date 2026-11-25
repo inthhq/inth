@@ -134,6 +134,49 @@ export interface ScriptServerStart {
 }
 
 /**
+ * What gates a script. Contract 1 requires `category`. Contract 2 reads
+ * `service` (with `operation`) or `purpose` first, so either replaces
+ * `category`; a script with both keeps working under either contract.
+ *
+ * @public
+ */
+export type ScriptDeclaration =
+	| {
+			/**
+			 * Consent category or condition required to load this script. Under
+			 * contract 2 a `service` or `purpose` takes precedence, and a single
+			 * category reads as the purpose.
+			 */
+			category: HasCondition<AllConsentNames>;
+			service?: string;
+			purpose?: AllConsentNames;
+	  }
+	| {
+			/** @deprecated Use `service` or `purpose`. */
+			category?: HasCondition<AllConsentNames>;
+			/**
+			 * Contract 2: the service whose base operation (or `operation`)
+			 * gates this script. Takes precedence over `purpose`, `category`
+			 * and `vendor`. Under contract 1 a script with no `category` or
+			 * `purpose` never loads.
+			 */
+			service: string;
+			purpose?: AllConsentNames;
+	  }
+	| {
+			/** @deprecated Use `service` or `purpose`. */
+			category?: HasCondition<AllConsentNames>;
+			service?: string;
+			/**
+			 * Contract 2, without a service: the purpose whose generic
+			 * operation (`site-${purpose}` once the project declares it, else
+			 * the purpose gate) gates this script. Contract 1 reads it as the
+			 * category when `category` is absent.
+			 */
+			purpose: AllConsentNames;
+	  };
+
+/**
  * Represents a script to be loaded based on consent conditions.
  *
  * Scripts can be one of three types:
@@ -144,7 +187,14 @@ export interface ScriptServerStart {
  *
  * @public
  */
-export interface Script {
+export type Script = ScriptFields & ScriptDeclaration;
+
+/**
+ * Everything a {@link Script} carries besides its {@link ScriptDeclaration}.
+ *
+ * @public
+ */
+export interface ScriptFields {
 	/** Unique identifier for the script */
 	id: string;
 
@@ -173,37 +223,16 @@ export interface Script {
 	/** Inline JavaScript code to execute */
 	textContent?: string;
 
-	/**
-	 * Contract 2: the service whose base operation (or `operation`) gates
-	 * this script. Takes precedence over `purpose`, `category` and `vendor`.
-	 */
-	service?: string;
-
 	/** Contract 2: a sub-operation of `service`, gated as `service/operation`. */
 	operation?: string;
 
 	/**
-	 * Contract 2, without a service: the purpose whose generic operation
-	 * (`site-${purpose}` once the project declares it, else the purpose
-	 * gate) gates this script.
-	 */
-	purpose?: AllConsentNames;
-
-	/**
-	 * Contract 2: a catalogue loader rule. The script loads when any
-	 * (`anyOf`) or every (`allOf`) listed operation is open. Only
-	 * `@inth/integrations` helpers set `anyOf`; on any other script it
-	 * reads as `allOf`.
+	 * Contract 2: the script loads once every listed operation is open. An
+	 * `anyOf` here reads as `allOf`: only a rule the catalogue attached
+	 * (`withCatalogueLoaderRule`) can load on any one of them.
 	 * @internal
 	 */
 	load?: LoaderRule;
-
-	/**
-	 * Consent category or condition required to load this script. Under
-	 * contract 2 a `service` or `purpose` takes precedence, and a single
-	 * category reads as the purpose.
-	 */
-	category: HasCondition<AllConsentNames>;
 
 	/**
 	 * Whether this is a callback-only script that doesn't need to load an external resource.
