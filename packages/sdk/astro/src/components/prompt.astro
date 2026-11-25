@@ -2,7 +2,9 @@
 /**
  * The consent prompt: a Card, Banner or Drawer, from the `container`,
  * `edgeStyle` and `blockUntilChoice` the integration's `presentation` and
- * the policy's `surface` resolve to.
+ * the policy's `surface` resolve to. Under contract 2 the envelope's
+ * container (the project config's) decides instead, and the text props
+ * give way to the pack's wording.
  *
  * The server renders the collapsed prompt with zero framework JavaScript:
  * markup, copy, layout and the policy-driven button order, with the same
@@ -124,8 +126,10 @@ const promptOptions = {
 	presentation: inth.options.presentation,
 	theme,
 };
-// Contract 2: the envelope decides what the prompt shows, laid out with
-// the host's presentation as the browser's controller lays it out.
+// Contract 2: the envelope decides what the prompt shows and its Card,
+// Banner or Drawer (the project config's container); every word is the
+// pack's. The host may still ask to block until a choice, within the
+// pack's limits, as the browser's controller does.
 const sessionModel = envelope
 	? resolveSessionPromptModel({
 			branding: snapshot.branding,
@@ -207,9 +211,10 @@ const earlyTaps =
 {
 	inlineStyles && (
 		<ComponentStyles
-			container={sessionModel?.presentation}
+			container={sessionModel?.session.banner ? sessionModel.presentation : undefined}
 			force={shouldRender}
 			nonce={nonce}
+			session={session}
 		/>
 	)
 }

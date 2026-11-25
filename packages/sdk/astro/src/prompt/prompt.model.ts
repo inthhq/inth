@@ -106,14 +106,17 @@ export interface PromptButton extends PartBinding {
 /** A first-layer action the collapsed prompt can show. */
 export type SummaryAction = 'reject' | 'accept' | 'customize';
 
-/** Everything the prompt markup needs, besides its live state. */
-export interface PromptModel {
+/**
+ * Everything the prompt markup needs, besides its live state: the part a
+ * contract-1 prompt and a contract-2 session share. Every label is
+ * resolved here, so the markup reads no copy of its own.
+ */
+export interface PromptView {
 	container: PromptLayouts;
 	presentation: PromptContainerType;
 	variant: PrivacyChoicesPromptVariant;
 	/** The policy rule's model and prompt, for the root's data attributes. */
 	rule: { model: string; prompt: string };
-	copy: PrivacyChoicesBannerCopy;
 	/**
 	 * The policy's first-layer actions, in the host's order and groups,
 	 * for the collapsed prompt. A notice's opt-out link and OK are not
@@ -122,7 +125,10 @@ export interface PromptModel {
 	summaryGroups: SummaryAction[][];
 	/** `dir` for the root, from the banner's language. */
 	textDirection: 'ltr' | 'rtl';
-	/** The props' overrides, else the copy. */
+	/**
+	 * Contract 1: the props' overrides, else the copy. Contract 2: the
+	 * pack's wording only.
+	 */
 	labels: {
 		title: string;
 		description: string;
@@ -134,6 +140,7 @@ export interface PromptModel {
 		accept: string;
 		acceptExpanded: string;
 		ok: string;
+		save: string;
 	};
 	links: LegalLinkEntry[];
 	barLinks: LegalLinkEntry[];
@@ -160,6 +167,11 @@ export interface PromptModel {
 	 * contract 1.
 	 */
 	session?: PromptSession;
+}
+
+/** A contract-1 prompt: its view, and the copy its announcements read. */
+export interface PromptModel extends PromptView {
+	copy: PrivacyChoicesBannerCopy;
 }
 
 /** Elements a `theme.slots` key can style. */
@@ -425,6 +437,7 @@ export const resolvePromptModel = function resolvePromptModel(
 			ok: props.dismissButtonText ?? copy.ok,
 			reject: props.rejectButtonText ?? copy.reject,
 			rejectExpanded: props.rejectButtonText ?? copy.rejectExpanded,
+			save: copy.save,
 			title: props.title ?? copy.title,
 		},
 		links,

@@ -26,20 +26,33 @@ interface Props {
 	 * prompt lays out from its envelope, not the snapshot's policy.
 	 */
 	container?: PromptContainerType;
+	/**
+	 * Contract 2: the page's session decides. Its banner's container comes
+	 * from the envelope (`container`), and without a server-painted banner
+	 * the page carries no prompt sheets: the browser loads the one
+	 * container the envelope names when its banner opens. Unset, a page
+	 * whose `/init` answered contract 2 counts as a session page.
+	 */
+	session?: boolean;
 }
 
 const { inth } = Astro.locals;
+const session =
+	Astro.props.session ?? inth?.config.initialFirstPaint !== undefined;
 // A visitor the server shows no banner, such as one with a stored choice,
 // gets no first-paint rules: the dialog, which builds on them, adds them
 // when it opens. A page shared by every visitor (prerendered, or no policy
 // yet) may still show one, and IAB sites keep both sheets.
-const needed =
-	Astro.props.force === true ||
-	inth === undefined ||
-	inth.shouldShowBanner ||
-	inth.prerendered ||
-	!inth.hasPolicy ||
-	isIABConfigured(inth.options.iab);
+// A session page carries prompt sheets only with the banner its server
+// render paints.
+const needed = session
+	? Astro.props.force === true && Astro.props.container !== undefined
+	: Astro.props.force === true ||
+		inth === undefined ||
+		inth.shouldShowBanner ||
+		inth.prerendered ||
+		!inth.hasPolicy ||
+		isIABConfigured(inth.options.iab);
 const emit =
 	inth?.options.inlineStyles === true &&
 	needed &&
@@ -48,7 +61,8 @@ const nonce = Astro.props.nonce ?? inth?.nonce;
 // A page that knows its policy carries the prompt's shell and the one
 // container it shows (Card, Banner or Drawer), as React's banner does. One
 // that does not yet, which the browser renders the prompt into later,
-// carries `first-paint`, which holds every container.
+// carries `first-paint`, which holds every container. A session page only
+// ever carries its envelope's container.
 const container = emit
 	? (Astro.props.container ??
 		(inth?.hasPolicy ? promptContainerType(inth.snapshot, inth.options) : null))

@@ -76,6 +76,9 @@ const optOutIconClass = noStyle
 	? undefined
 	: promptClassNames.legalLinks.optOutIcon;
 const policyRights = inth ? inth.snapshot.policyRule.rights.join(' ') : undefined;
+// Marks the default label, which a contract-2 session replaces with the
+// pack's settings link label; slotted content is the host's own.
+const hasSlot = Astro.slots.has('default');
 ---
 
 <ComponentStyles />
@@ -83,6 +86,7 @@ const policyRights = inth ? inth.snapshot.policyRule.rights.join(' ') : undefine
 <Tag
 	class={className}
 	data-inth-action={isOptOut ? 'opt-out' : 'customize'}
+	data-inth-default-label={hasSlot ? undefined : ''}
 	data-inth-dialog={kind}
 	data-inth-rights={policyRights}
 	data-inth-surface="trigger"

@@ -18,12 +18,9 @@ import type {
 	ConsentLayoutOptions,
 	ConsentPresentation,
 	ConsentSnapshot,
+	LegalLinks,
 } from '@inth/sdk/engine';
-import { resolvePrivacyChoicesBannerCopy } from '@inth/sdk/surface-state';
-import type {
-	PrivacyChoicesBannerCopy,
-	PrivacyChoicesPromptVariant,
-} from '@inth/sdk/surface-state';
+import type { PrivacyChoicesPromptVariant } from '@inth/sdk/surface-state';
 import type { Translations } from '@inth/sdk/translations';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import type { AllThemeKeys, Theme } from '@inth/sdk/ui/theme';
@@ -36,7 +33,6 @@ import type {
 	SurfaceState,
 } from '@inth/sdk/ui/utils/envelope-controller';
 import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
-import { isLocked, NOTICE_SLOTS } from '@inth/sdk/ui/utils/envelope-surface';
 import type {
 	CarrierId,
 	SurfaceAction,
@@ -44,6 +40,7 @@ import type {
 	SurfaceLabel,
 } from '@inth/sdk/ui/utils/envelope-surface';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
+import type { SurfaceSlot } from '@inth/sdk/ui/utils/surface-slots';
 
 import { resolveSlotBinding } from '../banner/theme-slots.model';
 import type { PromptClassNames } from './prompt-class-names';
@@ -52,9 +49,9 @@ import type {
 	PartBinding,
 	PartName,
 	PromptButton,
-	PromptModel,
 	PromptOptions,
 	PromptProps,
+	PromptView,
 } from './prompt.model';
 import { PART_SLOTS } from './prompt.model';
 
@@ -96,8 +93,6 @@ export interface PromptSessionAction {
 	/** The envelope control it presses; Save commits the draft and has none. */
 	control: string | undefined;
 	label: string;
-	/** Customize's shorter label on the collapsed Banner. */
-	barLabel?: string;
 	/** The label's language, when it is not the banner's (§5.4). */
 	lang?: string;
 	/** Its look: the `weight: 'equal'` set shares the lead action's (§4.6). */
@@ -117,8 +112,14 @@ export interface PromptSession {
 	banner: boolean;
 	/** The banner envelope's hash, which an early tap must match (§2.5 rule 2). */
 	prompt: string | undefined;
-	/** `data-container`: the envelope's, `responsive` included. */
+	/**
+	 * `data-container`: the envelope's container as placed on desktop
+	 * (`card-start`, `banner-bottom`, `drawer-end`…), from the project
+	 * config; host props never change it.
+	 */
 	container: string | undefined;
+	/** The page status line's text after a choice and on Customize (`announce.*`). */
+	announcements: { saved: string; rejected: string; expanded: string };
 	/**
 	 * The footers: the first layer's while the choices are folded, the
 	 * settings' once Customize opened them in place.
@@ -157,7 +158,7 @@ export interface PromptSession {
 }
 
 /** A prompt model with its session parts. */
-export type SessionPromptModel = PromptModel & { session: PromptSession };
+export type SessionPromptModel = PromptView & { session: PromptSession };
 
 /** Input for {@link resolveSessionPromptModel}. */
 export interface SessionPromptModelInput {
@@ -176,73 +177,75 @@ export interface SessionPromptModelInput {
 
 type TranslationBundle = Partial<Translations>;
 
-const PROP_LABELS = {
-	accept: 'acceptButtonText',
-	customize: 'customizeButtonText',
-	dismiss: 'dismissButtonText',
-	reject: 'rejectButtonText',
-} as const satisfies Partial<Record<SurfaceAction, keyof PromptProps>>;
+/**
+ * Host text props a contract-2 session ignores: every word comes from the
+ * policy pack, and a site changes it through its project wording.
+ */
+const HOST_TEXT_PROPS = [
+	'title',
+	'description',
+	'acceptButtonText',
+	'rejectButtonText',
+	'customizeButtonText',
+	'dismissButtonText',
+] as const satisfies readonly (keyof PromptProps)[];
 
-const refusedOverrides = new Set<string>();
+/** The pack slot each legal link reads its label from. */
+const LEGAL_LINK_SLOTS: Partial<Record<keyof LegalLinks, SurfaceSlot>> = {
+	cookiePolicy: 'link.cookie-policy',
+	privacyPolicy: 'link.privacy-policy',
+};
+
+const warnedProps = new Set<string>();
+
+const isProduction = (): boolean => {
+	try {
+		return process.env.NODE_ENV === 'production';
+	} catch {
+		return false;
+	}
+};
+
+/** One development warning per host text prop a contract-2 prompt was given. */
+const warnHostText = function warnHostText(props: PromptProps): void {
+	for (const name of HOST_TEXT_PROPS) {
+		if (props[name] === undefined || warnedProps.has(name) || isProduction()) {
+			continue;
+		}
+		warnedProps.add(name);
+		console.warn(
+			`[inth] ConsentBanner's \`${name}\` is ignored under a contract-2 session: every word comes from the policy pack. Change it with the project's wording instead.`
+		);
+	}
+};
 
 const join = (...names: (string | undefined)[]): string =>
 	names.filter(Boolean).join(' ');
 
 /**
- * The host presentation the controller lays the banner out with: the
- * integration's `presentation.prompt` container, edge style and blocking,
- * the same options contract 1 takes.
+ * What the host may still ask of a contract-2 layout: only
+ * `presentation.prompt.blockUntilChoice`, within the pack's limits. The
+ * container and edge style come from the project config through the
+ * envelope, so the integration's are not passed on.
  */
 export const sessionPresentation = function sessionPresentation(
 	presentation: ConsentPresentation | undefined
 ): ConsentLayoutOptions | undefined {
-	const prompt = presentation?.prompt;
-	if (!prompt) {
-		return undefined;
-	}
-	const { container, edgeStyle, blockUntilChoice } = prompt;
-	return { blockUntilChoice, container, edgeStyle };
+	const blockUntilChoice = presentation?.prompt?.blockUntilChoice;
+	return blockUntilChoice === undefined ? undefined : { blockUntilChoice };
 };
 
 /** The text's `lang`, when it is kept in another language than the banner's (§5.4). */
 const langOf = (label: SurfaceLabel | null, language: string) =>
 	label && label.lang !== language ? label.lang : undefined;
 
-/**
- * A prop over pack text. Locked text comes from the pack only (§4.2): a
- * prop that would replace it is ignored with an error. Otherwise the prop,
- * the pack, then `fallback`.
- */
-const overridable = function overridable(
-	label: SurfaceLabel | null,
-	locked: boolean,
-	prop: { name: string; value: string | undefined; what: string },
-	fallback: string
-): { label: SurfaceLabel | null; text: string } {
-	if (locked || label?.locked === true) {
-		const key = `${prop.what}:${prop.name}`;
-		if (prop.value !== undefined && !refusedOverrides.has(key)) {
-			refusedOverrides.add(key);
-			console.error(
-				`@inth/astro: "${prop.what}" has locked pack wording, so ${prop.name} is ignored.`
-			);
-		}
-		return { label, text: label?.text ?? '' };
-	}
-	if (prop.value !== undefined) {
-		return { label: null, text: prop.value };
-	}
-	return { label, text: label?.text ?? fallback };
-};
-
 const linkOf = function linkOf(
 	state: SurfaceState,
 	control: SurfaceControl,
 	kind: PromptSessionLink['kind'],
-	extra: Partial<PromptSessionLink> = {},
-	fallback?: string
+	extra: Partial<PromptSessionLink> = {}
 ): PromptSessionLink {
-	const label = state.text.labelOf(control, fallback);
+	const label = state.text.labelOf(control);
 	return {
 		control: control.id,
 		kind,
@@ -268,9 +271,7 @@ const bannerParts = function bannerParts(
 		return { close: undefined, links: [], switches: [] };
 	}
 	return {
-		close: shown.close
-			? linkOf(state, shown.close, 'close', {}, state.closeText)
-			: undefined,
+		close: shown.close ? linkOf(state, shown.close, 'close') : undefined,
 		links: shown.rights.map((right) => rightLink(state, right)),
 		// The objections' values are the current envelope's.
 		switches: shown.objections.map((c) => {
@@ -315,30 +316,23 @@ const requiredLinks = function requiredLinks(
 };
 
 /**
- * A footer button's label: the pack's while its control is locked, else a
- * prop, the control's pack text, the wording's action label, then the
- * stock copy, as React's session button reads it.
+ * A footer button's label, from the pack only: its control's slot
+ * (`control.<id>`), or `control.save` for Save, which presses no control.
  */
 const footerLabel = function footerLabel(
 	state: SurfaceState,
 	layer: 'first' | 'settings',
-	action: SurfaceAction,
-	props: PromptProps,
-	fallback: string
-): { label: SurfaceLabel | null; text: string } {
+	action: SurfaceAction
+): SurfaceLabel | null {
 	const footer = layer === 'first' ? state.first : state.settings;
 	const envelope =
 		layer === 'first' ? state.banner?.view.envelope : state.envelope;
 	const id = footer?.controls[action];
 	const control = envelope?.controls.find((c) => c.id === id);
-	const name = PROP_LABELS[action as keyof typeof PROP_LABELS];
-	const wording = state.labels[action] ?? fallback;
-	return overridable(
-		control ? state.text.labelOf(control, wording) : null,
-		control !== undefined && isLocked(control, state.text),
-		{ name, value: name ? props[name] : undefined, what: id ?? action },
-		wording
-	);
+	if (control) {
+		return state.text.labelOf(control);
+	}
+	return action === 'save' ? state.text.uiOf('control.save') : null;
 };
 
 /** One stock consent button's class, style and appearance. */
@@ -419,7 +413,7 @@ const tagOf = function tagOf(
 	classNames: PromptClassNames,
 	presentation: ReturnType<typeof containerTypeOf>,
 	theme: Theme | undefined
-): PromptModel['tag'] {
+): PromptView['tag'] {
 	const { props } = input;
 	if (props.hideBranding || input.branding === undefined) {
 		return null;
@@ -456,7 +450,6 @@ interface FooterContext {
 	props: PromptProps;
 	theme: Theme | undefined;
 	classNames: PromptClassNames;
-	copy: PrivacyChoicesBannerCopy;
 }
 
 /**
@@ -468,28 +461,12 @@ const footerGroups = function footerGroups(
 	context: FooterContext,
 	layer: 'first' | 'settings'
 ): PromptSessionGroup[] {
-	const { state, props, theme, classNames, copy } = context;
+	const { state, props, theme, classNames } = context;
 	const footer = layer === 'first' ? state.first : state.settings;
 	if (!footer) {
 		return [];
 	}
 	const noStyle = props.noStyle === true;
-	const stock: Record<SurfaceAction, string> =
-		layer === 'first'
-			? {
-					accept: copy.accept,
-					customize: copy.expand,
-					dismiss: copy.ok,
-					reject: copy.reject,
-					save: copy.save,
-				}
-			: {
-					accept: copy.acceptExpanded,
-					customize: copy.expand,
-					dismiss: copy.ok,
-					reject: copy.rejectExpanded,
-					save: copy.save,
-				};
 	const [lead] = footer.equal;
 	const skip: SurfaceAction = layer === 'first' ? 'save' : 'customize';
 	return footer.actionGroups
@@ -497,15 +474,11 @@ const footerGroups = function footerGroups(
 			const actions = group
 				.filter((action) => action !== skip)
 				.map((action): PromptSessionAction => {
-					const label = footerLabel(state, layer, action, props, stock[action]);
+					const label = footerLabel(state, layer, action);
 					const look =
 						lead !== undefined && footer.equal.includes(action) ? lead : action;
 					return {
 						action,
-						barLabel:
-							action === 'customize'
-								? footerLabel(state, layer, action, props, copy.expandBar).text
-								: undefined,
 						button: buttonFor(
 							theme,
 							classNames,
@@ -515,8 +488,8 @@ const footerGroups = function footerGroups(
 							action === 'save' ? 'consentBannerSaveButton' : undefined
 						),
 						control: footer.controls[action],
-						label: label.text,
-						lang: langOf(label.label, state.text.language),
+						label: label?.text ?? '',
+						lang: langOf(label, state.text.language),
 					};
 				});
 			return {
@@ -528,9 +501,39 @@ const footerGroups = function footerGroups(
 };
 
 /**
+ * The legal links after the description, labelled from the pack
+ * (`link.privacy-policy`, `link.cookie-policy`). A link with no pack slot
+ * shows nothing rather than SDK copy.
+ */
+const legalLinksOf = function legalLinksOf(
+	state: SurfaceState,
+	props: PromptProps,
+	options: PromptOptions
+) {
+	const keys =
+		props.legalLinks === undefined
+			? (['privacyPolicy', 'cookiePolicy'] as const)
+			: props.legalLinks;
+	const shown = (keys ?? []).filter((key) => LEGAL_LINK_SLOTS[key]);
+	const labels: Partial<Record<keyof LegalLinks, string>> = {};
+	const configured: LegalLinks = {};
+	for (const key of shown) {
+		const link = options.legalLinks?.[key];
+		if (link) {
+			labels[key] = state.text.ui(LEGAL_LINK_SLOTS[key] as SurfaceSlot);
+			// The host's `label` is SDK-side text; the pack's wins (§4.2).
+			configured[key] = { ...link, label: labels[key] };
+		}
+	}
+	return resolveLegalLinkEntries(configured, shown, labels);
+};
+
+/**
  * The prompt for a contract-2 session: the Card, Banner or Drawer the
- * controller's `layout` resolves, its copy and footer from the envelope by
- * control kind, and the session parts beside them.
+ * envelope's container resolves to (`state.layout`), every word from the
+ * pack's wording, its footer from the envelope by control kind, and the
+ * session parts beside them. Host text props and the host's container do
+ * not change it.
  *
  * @returns The model, or `null` while no first layer is open and no link
  * is required.
@@ -545,20 +548,15 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 	if (!(layout && state.envelope && (shown || required.length > 0))) {
 		return null;
 	}
+	warnHostText(props);
 	const { theme } = options;
 	const noStyle = props.noStyle === true;
-	const english = defaultTranslationConfig.translations.en as TranslationBundle;
 	const { firstLayer } = shown?.view.envelope ?? state.envelope;
 	const variant = variantOf(firstLayer);
-	const copy = resolvePrivacyChoicesBannerCopy(english, {
-		bundle: 'all',
-		gpc: false,
-		variant,
-	});
 	const presentation = containerTypeOf(layout);
 	const parts = bindParts(classNames, presentation, props, theme);
 
-	const context: FooterContext = { classNames, copy, props, state, theme };
+	const context: FooterContext = { classNames, props, state, theme };
 	const footers = {
 		first: footerGroups(context, 'first'),
 		settings: footerGroups(context, 'settings'),
@@ -566,8 +564,8 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 	const labelOf = (action: SurfaceAction) =>
 		footers.first
 			.flatMap((group) => group.actions)
-			.find((entry) => entry.action === action)?.label;
-	const buttons = {} as PromptModel['buttons'];
+			.find((entry) => entry.action === action)?.label ?? '';
+	const buttons = {} as PromptView['buttons'];
 	for (const action of [
 		'accept',
 		'customize',
@@ -585,33 +583,9 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 		);
 	}
 
-	const title = overridable(
-		shown?.title ?? null,
-		false,
-		{ name: 'title', value: props.title, what: NOTICE_SLOTS.firstLayerTitle },
-		copy.title
-	);
-	const description = overridable(
-		shown?.body ?? null,
-		false,
-		{
-			name: 'description',
-			value: props.description,
-			what: NOTICE_SLOTS.firstLayerBody,
-		},
-		copy.description
-	);
-	const linkKeys =
-		props.legalLinks === undefined
-			? (['privacyPolicy', 'cookiePolicy'] as const)
-			: props.legalLinks;
-	const links = shown
-		? resolveLegalLinkEntries(
-				options.legalLinks,
-				linkKeys ? [...linkKeys] : null,
-				english.legalLinks
-			)
-		: [];
+	const title = shown?.title ?? null;
+	const description = shown?.body ?? null;
+	const links = shown ? legalLinksOf(state, props, options) : [];
 
 	return {
 		barLinks: links.filter((link) => link.key === 'privacyPolicy'),
@@ -619,21 +593,21 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 		buttons,
 		classNames,
 		container: layout,
-		copy,
 		disableAnimation:
 			props.disableAnimation ?? options.disableAnimation ?? false,
 		gpc: false,
 		labels: {
-			accept: labelOf('accept') ?? copy.accept,
-			acceptExpanded: copy.acceptExpanded,
-			barDescription: description.text,
-			description: description.text,
-			expand: labelOf('customize') ?? copy.expand,
-			expandBar: copy.expandBar,
-			ok: labelOf('dismiss') ?? copy.ok,
-			reject: labelOf('reject') ?? copy.reject,
-			rejectExpanded: copy.rejectExpanded,
-			title: title.text,
+			accept: labelOf('accept'),
+			acceptExpanded: labelOf('accept'),
+			barDescription: description?.text ?? '',
+			description: description?.text ?? '',
+			expand: labelOf('customize'),
+			expandBar: labelOf('customize'),
+			ok: labelOf('dismiss'),
+			reject: labelOf('reject'),
+			rejectExpanded: labelOf('reject'),
+			save: text.ui('control.save'),
+			title: title?.text ?? '',
 		},
 		links,
 		noStyle,
@@ -646,6 +620,11 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 			prompt: shown?.view.envelope.hash ?? '',
 		},
 		session: {
+			announcements: {
+				expanded: text.ui('announce.expanded'),
+				rejected: text.ui('announce.rejected'),
+				saved: text.ui('announce.saved'),
+			},
 			banner: shown !== null,
 			...bannerParts(state),
 			classes: {
@@ -658,10 +637,9 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 				optOutIcon: SESSION_CLASSES.optOutIcon,
 				required: noStyle ? '' : SESSION_CLASSES.persistentLinks,
 			},
-			container: state.container ?? undefined,
-			descriptionCarrier:
-				shown?.body && description.label !== null ? 'firstLayer' : undefined,
-			descriptionLang: langOf(description.label, text.language),
+			container: layout.desktop.placement,
+			descriptionCarrier: description ? 'firstLayer' : undefined,
+			descriptionLang: langOf(description, text.language),
 			dir: text.dir,
 			footers,
 			language: text.language,
@@ -671,7 +649,7 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 			rights: (input.rights ?? []).join(' '),
 			rows: state.rowViews,
 			staleNote: state.staleNote,
-			titleLang: langOf(title.label, text.language),
+			titleLang: langOf(title, text.language),
 		},
 		summaryGroups: [],
 		tag: tagOf(input, classNames, presentation, theme),

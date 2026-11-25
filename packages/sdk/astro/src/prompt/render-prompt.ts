@@ -18,7 +18,7 @@ import { OPT_OUT_ICON } from '@inth/sdk/ui/utils/opt-out-icon';
 import { SESSION_BANNER_ATTRIBUTE } from '../banner/prompt-slot.model';
 import { h, raw } from '../parts/vnode.model';
 import type { VAttributes, VChild, VElement } from '../parts/vnode.model';
-import type { PromptModel, PromptButton, SummaryAction } from './prompt.model';
+import type { PromptButton, PromptView, SummaryAction } from './prompt.model';
 import type {
 	PromptSession,
 	PromptSessionLink,
@@ -73,7 +73,7 @@ const bound = function bound(
 
 /** A class list, or none under `noStyle`. */
 const cx = function cx(
-	model: PromptModel,
+	model: PromptView,
 	...names: (string | undefined)[]
 ): string | undefined {
 	if (model.noStyle) {
@@ -109,7 +109,7 @@ const brandMark = function brandMark(
 };
 
 /** The "Consent by [INTH]" tag (BNR-11). */
-const consentTag = function consentTag(model: PromptModel): VElement | null {
+const consentTag = function consentTag(model: PromptView): VElement | null {
 	const { tag } = model;
 	if (!tag) {
 		return null;
@@ -136,7 +136,7 @@ const consentTag = function consentTag(model: PromptModel): VElement | null {
 
 /** The inline legal links after a description, as React's `InlineLegalLinks`. */
 const legalLinks = function legalLinks(
-	model: PromptModel,
+	model: PromptView,
 	entries: readonly LegalLinkEntry[]
 ): VElement | null {
 	if (entries.length === 0) {
@@ -172,7 +172,7 @@ type ButtonAction = 'reject' | 'accept' | 'customize' | 'dismiss' | 'save';
 
 /** A stock consent button, as `ConsentButton` renders it. */
 const consentButton = function consentButton(
-	model: PromptModel,
+	model: PromptView,
 	action: ButtonAction,
 	label: string,
 	attrs: VAttributes = {},
@@ -229,7 +229,7 @@ type SessionPlace = 'banner' | 'required';
  * its status.
  */
 const sessionLink = function sessionLink(
-	model: PromptModel,
+	model: PromptView,
 	session: PromptSession,
 	link: PromptSessionLink,
 	place: SessionPlace
@@ -282,7 +282,7 @@ const controlLabel = (link: { label: string; lang?: string }): VChild =>
 
 /** A first-layer right link or Close, as React's `SessionRightLink` renders it. */
 const bannerLink = function bannerLink(
-	model: PromptModel,
+	model: PromptView,
 	session: PromptSession,
 	link: PromptSessionLink
 ): VElement {
@@ -307,7 +307,7 @@ const bannerLink = function bannerLink(
  * (`consent-banner-links`), or nothing.
  */
 const sessionLinksBox = function sessionLinksBox(
-	model: PromptModel,
+	model: PromptView,
 	session: PromptSession
 ): VElement | null {
 	if (session.links.length + session.switches.length === 0 && !session.close) {
@@ -392,9 +392,16 @@ export const renderSessionRows = function renderSessionRows(
 	if (session.rows.length === 0) {
 		return note;
 	}
+	const langOf = (lang: string | undefined) =>
+		lang === undefined || lang === session.language ? undefined : lang;
 	const row = (view: SurfaceRowView): VElement => {
 		const nameId = `${idPrefix}-row-${view.id.replace(/[^\w-]/gu, '-')}`;
+		const descriptionId = `${nameId}-description`;
 		const noteId = `${nameId}-note`;
+		const describedBy =
+			[view.description ? descriptionId : '', view.note ? noteId : '']
+				.filter(Boolean)
+				.join(' ') || undefined;
 		return h(
 			'div',
 			{
@@ -413,21 +420,38 @@ export const renderSessionRows = function renderSessionRows(
 						{
 							class: cx(model, choices.categoryName),
 							id: nameId,
-							lang: view.lang === session.language ? undefined : view.lang,
+							lang: langOf(view.lang),
 						},
 						view.title
 					),
+					view.description
+						? h(
+								'span',
+								{
+									class: cx(model, choices.categoryDescription),
+									'data-testid': `consent-widget-description-${view.id}`,
+									id: descriptionId,
+									lang: langOf(view.descriptionLang),
+								},
+								view.description
+							)
+						: null,
 					view.note
 						? h(
 								'span',
-								{ class: cx(model, choices.categoryDescription), id: noteId },
+								{
+									class: cx(model, choices.categoryDescription),
+									'data-testid': `consent-widget-note-${view.id}`,
+									id: noteId,
+									lang: langOf(view.noteLang),
+								},
 								view.note
 							)
 						: null
 				),
 				h('button', {
 					'aria-checked': bool(view.checked),
-					'aria-describedby': view.note ? noteId : undefined,
+					'aria-describedby': describedBy,
 					'aria-label': view.title,
 					class: cx(model, choices.switch),
 					'data-inth-control': view.id,
@@ -496,7 +520,7 @@ export const renderRequiredLinks = function renderRequiredLinks(
  */
 // oxlint-disable-next-line complexity, max-lines-per-function -- The prompt's markup in one place, as React's surface renders it.
 export const renderPrompt = function renderPrompt(
-	model: PromptModel,
+	model: PromptView,
 	state: PromptViewState
 ): VElement {
 	const { layout, ids } = state;
@@ -536,7 +560,7 @@ export const renderPrompt = function renderPrompt(
 		return consentButton(model, 'customize', label, aria);
 	};
 	const okButton = consentButton(model, 'dismiss', labels.ok);
-	const saveButton = consentButton(model, 'save', model.copy.save);
+	const saveButton = consentButton(model, 'save', labels.save);
 	const actionGroup = (...children: VChild[]) =>
 		h(
 			'div',
@@ -582,9 +606,7 @@ export const renderPrompt = function renderPrompt(
 					return consentButton(
 						model,
 						entry.action,
-						inBar && entry.barLabel !== undefined
-							? entry.barLabel
-							: entry.label,
+						entry.label,
 						{
 							'aria-controls': customize && !inBar ? ids.panel : undefined,
 							'aria-expanded': customize ? bool(expanded) : undefined,
@@ -768,7 +790,8 @@ export const renderPrompt = function renderPrompt(
 			[SURFACE_ROOT_ATTRIBUTE]: 'banner',
 			'data-animation': model.disableAnimation ? 'off' : undefined,
 			'data-blocking': layout.blocking ? 'true' : undefined,
-			// Contract 2: the envelope's container, for CSS and tests.
+			// Contract 2: the envelope's container as placed on desktop
+			// (`card-start`, `drawer-end`…), for CSS and tests.
 			'data-container': session?.container,
 			'data-edge-style': layout.edgeStyle,
 			'data-expanded': expanded ? 'true' : undefined,
@@ -823,7 +846,7 @@ export const renderPrompt = function renderPrompt(
  * after it leaves (BNR-06). Rendered once; a controller owns it after.
  */
 export const renderPageStatus = function renderPageStatus(
-	model: Pick<PromptModel, 'classNames'>
+	model: Pick<PromptView, 'classNames'>
 ): VElement {
 	return h('div', {
 		class: model.classNames.surface.visuallyHidden,

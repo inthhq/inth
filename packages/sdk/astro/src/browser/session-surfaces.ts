@@ -39,6 +39,7 @@ import type {
 	CarrierId,
 	SurfaceAction,
 	SurfaceControl,
+	SurfaceLabel,
 } from '@inth/sdk/ui/utils/envelope-surface';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 
@@ -73,6 +74,7 @@ import {
 } from '../prompt/session-prompt.model';
 import type { SessionPromptModel } from '../prompt/session-prompt.model';
 import {
+	DEFAULT_LABEL_ATTRIBUTE,
 	ICON_CLASS_ATTRIBUTE,
 	PRIVACY_CHOICES_LINK_ATTRIBUTE,
 } from './sync-privacy-choices-links';
@@ -257,6 +259,60 @@ const build = function build(node: VElement): HTMLElement {
 	return element;
 };
 
+/** The stock opt-out icon: the only unfocusable SVG child of a stock link. */
+const ICON_SELECTOR = ':scope > svg[focusable="false"]';
+
+const warnedHostText = new Set<string>();
+
+const isProduction = (): boolean => {
+	try {
+		return process.env.NODE_ENV === 'production';
+	} catch {
+		return false;
+	}
+};
+
+/**
+ * Puts the pack's words in a stock link, keeping its stock icon, as React
+ * renders it under a session: its own default label, or the host's
+ * slotted content, which is ignored with one development warning per
+ * component (§5: host text only through the project's wording). Sets
+ * `lang` when the pack kept the text in another language than the
+ * surface's.
+ */
+const setPackLabel = function setPackLabel(
+	element: HTMLElement,
+	component: string,
+	label: SurfaceLabel | null,
+	language: string
+): void {
+	const text = label?.text ?? '';
+	const icon = element.querySelector(ICON_SELECTOR);
+	const rest = [...element.childNodes].filter((node) => node !== icon);
+	const host = !element.hasAttribute(DEFAULT_LABEL_ATTRIBUTE);
+	if (rest.length !== 1 || rest[0]?.nodeType !== Node.TEXT_NODE) {
+		if (host && !warnedHostText.has(component) && !isProduction()) {
+			warnedHostText.add(component);
+			console.warn(
+				`[inth] ${component}'s \`children\` is ignored under a contract-2 session: every word comes from the policy pack. Change it with the project's wording instead.`
+			);
+		}
+		for (const node of rest) {
+			node.remove();
+		}
+		element.append(text);
+		// The label is the pack's from now on.
+		element.setAttribute(DEFAULT_LABEL_ATTRIBUTE, '');
+	} else if (rest[0].textContent !== text) {
+		rest[0].textContent = text;
+	}
+	if (label && label.lang !== language) {
+		element.setAttribute('lang', label.lang);
+	} else {
+		element.removeAttribute('lang');
+	}
+};
+
 const matches = (query: string): boolean =>
 	typeof window.matchMedia === 'function' && window.matchMedia(query).matches;
 
@@ -290,7 +346,13 @@ const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
 		// contract-1 opt-out variant.
 		link.removeAttribute('data-opt-out-variant');
 		link.removeAttribute('data-inth-rights');
-		const icon = link.querySelector(':scope > svg[focusable="false"]');
+		setPackLabel(
+			link,
+			'PrivacyChoicesLink',
+			state.text.uiOf('link.privacy-choices'),
+			state.text.language
+		);
+		const icon = link.querySelector(ICON_SELECTOR);
 		if (!iconRight) {
 			icon?.remove();
 			continue;
@@ -378,7 +440,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			}
 			panelWanted = true;
 			surfaceSession.expand();
-			surfaceSession.announce(model.copy.expanded);
+			surfaceSession.announce(model.session.announcements.expanded);
 		},
 	};
 
@@ -389,11 +451,11 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			return;
 		}
 		if (action === 'reject') {
-			committed = model.copy.rejected;
+			committed = model.session.announcements.rejected;
 		} else if (action === 'dismiss') {
 			committed = '';
 		} else if (action !== 'customize') {
-			committed = model.copy.saved;
+			committed = model.session.announcements.saved;
 		}
 		const actions = optionsOpen(model)
 			? state.actions.as('banner')
@@ -786,6 +848,20 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			TRIGGER_SELECTOR
 		)) {
 			trigger.hidden = state.envelope === null;
+			if (
+				state.envelope !== null &&
+				trigger.getAttribute('data-inth-dialog') !== 'iab'
+			) {
+				// The settings link's words, from the pack (`settingsLink.label`).
+				setPackLabel(
+					trigger,
+					'ConsentDialogLink',
+					settings
+						? state.text.labelOf(settings)
+						: state.text.uiOf('settingsLink.label'),
+					state.text.language
+				);
+			}
 			if (settings) {
 				const label = state.text.labelOf(settings);
 				trigger.setAttribute('aria-label', label?.text ?? '');
