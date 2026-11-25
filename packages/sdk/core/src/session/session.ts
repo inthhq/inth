@@ -127,7 +127,7 @@ import {
 	TAB_STALE_MS,
 	TEST_OUTBOX_V2_KEY,
 } from './outbox';
-import type { StoredStateV4 } from './record-v4.model';
+import type { StoredLift, StoredStateV4 } from './record-v4.model';
 import {
 	decisionsFromState,
 	decodeRecordV4,
@@ -629,8 +629,8 @@ interface Core {
 	routes: Set<OperationKey>;
 	draft: Map<string, boolean>;
 	lifts: Map<string, LiftMemory>;
-	/** Step 1s this page cancelled: never resumed from the mirror or another tab. */
-	cancelledLifts: Set<string>;
+	/** Step 1s cancelled here or in another tab, with when each was taken: never resumed. */
+	cancelledLifts: Map<string, number>;
 	/** Receipt per requestId and per eventId (decision entries). */
 	receipts: Map<string, string>;
 	/** Receipt per idempotency key, for every acknowledged act (§3.6 rule 4). */
@@ -1045,7 +1045,7 @@ export const createConsentSession = function createConsentSession(
 		awaiting: new Set(),
 		bodies: new Map(),
 		bodiesKey: `${outboxKey}-envelope:`,
-		cancelledLifts: new Set(),
+		cancelledLifts: new Map(),
 		clearGen: 0,
 		clearHold: null,
 		clearRetry: null,
@@ -1286,15 +1286,37 @@ const adoptRecord = function adoptRecord(
 		core.deliveredNotices[notice] ??= entry.at;
 	}
 	const now = core.clock.nowMs();
-	for (const [key, memory] of Object.entries(stored.lifts ?? {})) {
-		if (
-			now - memory.at <= TWO_STEP_WINDOW_MS &&
-			!core.lifts.has(key) &&
-			!core.cancelledLifts.has(memory.requestId)
-		) {
+	for (const [key, memory] of storedStepOnes(core, stored)) {
+		if (now - memory.at <= TWO_STEP_WINDOW_MS && !core.lifts.has(key)) {
 			core.lifts.set(key, { ...memory });
 		}
 	}
+};
+
+/**
+ * Takes the step 1s a stored record lists as cancelled, dropping what this
+ * tab remembers of them, and returns the step 1s it lists that are not.
+ */
+const storedStepOnes = function storedStepOnes(
+	core: Core,
+	stored: StoredStateV4
+): [string, StoredLift][] {
+	const lifts = Object.entries(stored.lifts ?? {});
+	for (const [, memory] of lifts) {
+		if (memory.cancelled === true) {
+			core.cancelledLifts.set(memory.requestId, memory.at);
+		}
+	}
+	for (const [key, memory] of core.lifts) {
+		if (core.cancelledLifts.has(memory.requestId)) {
+			core.lifts.delete(key);
+		}
+	}
+	return lifts.filter(
+		(entry): entry is [string, StoredLift] =>
+			entry[1].cancelled !== true &&
+			!core.cancelledLifts.has(entry[1].requestId)
+	);
 };
 
 /**
@@ -1310,11 +1332,8 @@ const adoptShared = function adoptShared(
 	for (const [notice, entry] of Object.entries(stored.deliveries ?? {})) {
 		core.deliveredNotices[notice] ??= entry.at;
 	}
-	for (const [key, memory] of Object.entries(stored.lifts ?? {})) {
+	for (const [key, memory] of storedStepOnes(core, stored)) {
 		const mine = core.lifts.get(key);
-		if (core.cancelledLifts.has(memory.requestId)) {
-			continue;
-		}
 		if (mine?.requestId === memory.requestId) {
 			mine.resultingRevision ??= memory.resultingRevision;
 		} else if (mine === undefined || memory.at >= mine.at) {
@@ -2183,13 +2202,19 @@ const liftMemory = function liftMemory(
 	core: Core
 ): NonNullable<StoredStateV4['lifts']> {
 	const now = core.clock.nowMs();
-	// Only step 1s still pending: a completed or cancelled one never comes back from the record.
+	// Only step 1s still pending: a completed one never comes back from the record, a cancelled one is listed as such.
 	const pending = new Set(core.mirror.pendingLifts.map((p) => p.requestId));
-	return Object.fromEntries(
+	const lifts: NonNullable<StoredStateV4['lifts']> = Object.fromEntries(
 		[...core.lifts].filter(
 			([, m]) => now - m.at <= TWO_STEP_WINDOW_MS && pending.has(m.requestId)
 		)
 	);
+	for (const [requestId, at] of core.cancelledLifts) {
+		if (now - at <= TWO_STEP_WINDOW_MS) {
+			lifts[requestId] = { at, cancelled: true, requestId };
+		}
+	}
+	return lifts;
 };
 
 const V3_CATEGORIES = [
@@ -5518,12 +5543,17 @@ const pendingLiftsOf = function pendingLiftsOf(
 };
 
 const cancelLift = function cancelLift(core: Core, requestId: string): void {
-	core.cancelledLifts.add(requestId);
+	const pending = core.mirror.pendingLifts.find(
+		(p) => p.requestId === requestId
+	);
+	let at = pending === undefined ? core.clock.nowMs() : Date.parse(pending.at);
 	for (const [key, memory] of core.lifts) {
 		if (memory.requestId === requestId) {
+			({ at } = memory);
 			core.lifts.delete(key);
 		}
 	}
+	core.cancelledLifts.set(requestId, at);
 	recompute(core);
 };
 

@@ -83,18 +83,29 @@ export interface StoredStateV4 {
 	 * identity read it.
 	 */
 	stateGen?: number;
-	/** Step 1 of each two-step lift inside its window, keyed `right|scope` (§10.12). */
-	lifts?: Record<
-		string,
-		{
-			requestId: string;
-			at: number;
-			scope: DecisionScope;
-			actor: ActorInfo['type'];
-			authority: string | null;
-			resultingRevision?: string;
-		}
-	>;
+	/**
+	 * Step 1 of each two-step lift inside its window, keyed `right|scope`
+	 * (§10.12), and each step 1 cancelled inside its window, keyed by its
+	 * requestId: no page or tab resumes that one.
+	 */
+	lifts?: Record<string, StoredLift | CancelledLift>;
+}
+
+export interface StoredLift {
+	requestId: string;
+	at: number;
+	scope: DecisionScope;
+	actor: ActorInfo['type'];
+	authority: string | null;
+	resultingRevision?: string;
+	cancelled?: never;
+}
+
+export interface CancelledLift {
+	requestId: string;
+	/** When its step 1 was taken: the record keeps it for that step's window. */
+	at: number;
+	cancelled: true;
 }
 
 export const decisionKey = function decisionKey(
