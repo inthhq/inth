@@ -435,7 +435,7 @@ const STALE_NOTE =
 	'A choice changed since you opened this. Review and save again.';
 
 const loadFormatter = async (): Promise<SurfaceWordingFormatter> => {
-	const { formatMessage } = await import('@inth/policy-packs/wording');
+	const { formatMessage } = await import('@inth/policy-packs/message');
 	return (template, variables) => formatMessage(template, variables as never);
 };
 
