@@ -23,16 +23,16 @@ import type { AllConsentNames } from '../../consent/consent-types';
 import { CONTRACT_TWO_BUILD } from '../../libs/contract-two-build';
 import { declareOwnedVendors, forgetOwnedVendors } from '../../libs/vendors';
 import type { VendorOwner } from '../../libs/vendors';
-import { contractTwoGates } from '../../session/contract-two-gates';
 import type { ConsentSnapshot } from '../../types';
 import { IFRAME_GATE_ATTRIBUTES } from '../tag-attributes';
+import { frameGates } from './gates';
+import type { FrameWatch } from './gates';
 import {
 	buildReconcilePass,
 	determineCategory,
 	determineVendor,
 	reconcileAllIframes,
 	reconcileIframeSafely,
-	reconcileIframesIn,
 } from './reconcile';
 import type { IframeBlockerHandle, IframeBlockerOptions } from './types';
 
@@ -240,55 +240,37 @@ export const createIframeBlocker = function createIframeBlocker(
 		childList: true,
 		subtree: true,
 	});
-	// Contract 2: shadow roots attached since the guard went in, which the
-	// document's observer and queries don't reach.
-	const shadowRoots = new Set<ShadowRoot>();
-
-	const processAll = function processAll(): void {
-		if (!CONTRACT_TWO_BUILD) {
-			registerIframes(
-				document.querySelectorAll<HTMLIFrameElement>(
-					'iframe[data-category], iframe[data-vendor]'
-				)
-			);
-			reconcileAllIframes(kernel.getSnapshot());
-			return;
-		}
-		for (const root of shadowRoots) {
-			if (!root.host.isConnected) {
-				shadowRoots.delete(root);
-			}
-		}
-		const roots = [document, ...shadowRoots];
-		const selector = IFRAME_GATE_ATTRIBUTES.map(
-			(name) => `iframe[${name}]`
-		).join(', ');
-		registerIframes(
-			roots.flatMap((root) =>
-				Array.from(root.querySelectorAll<HTMLIFrameElement>(selector))
-			)
-		);
-		reconcileIframesIn(kernel.getSnapshot(), roots);
-	};
-
 	// Contract 2: a gated frame's source is held before it can load, not
 	// paused after the request has started. Installed with the first
 	// contract-2 snapshot, so a contract-1 page keeps its DOM unpatched.
-	let stopGuard: (() => void) | null = null;
+	let frames: FrameWatch | null = null;
 	const guardOnContractTwo = (snapshot: ConsentSnapshot): void => {
 		if (
 			!CONTRACT_TWO_BUILD ||
 			disableAuto ||
-			stopGuard !== null ||
+			frames !== null ||
 			snapshot.contract !== 2
 		) {
 			return;
 		}
-		stopGuard =
-			contractTwoGates()?.guardFrames(kernel, (root) => {
-				shadowRoots.add(root);
-				observer.observe(root, observed());
-			}) ?? null;
+		frames =
+			frameGates()?.watchFrames(
+				kernel,
+				(root) => observer.observe(root, observed()),
+				registerIframes
+			) ?? null;
+	};
+
+	const processAll = function processAll(): void {
+		registerIframes(
+			document.querySelectorAll<HTMLIFrameElement>(
+				'iframe[data-category], iframe[data-vendor]'
+			)
+		);
+		reconcileAllIframes(kernel.getSnapshot());
+		if (CONTRACT_TWO_BUILD) {
+			frames?.processShadowRoots();
+		}
 	};
 
 	if (CONTRACT_TWO_BUILD) {
@@ -349,8 +331,7 @@ export const createIframeBlocker = function createIframeBlocker(
 		dispose() {
 			observer.disconnect();
 			if (CONTRACT_TWO_BUILD) {
-				stopGuard?.();
-				shadowRoots.clear();
+				frames?.stop();
 			}
 			unsubscribe();
 			forgetOwnedVendors(kernel, ownerSource);

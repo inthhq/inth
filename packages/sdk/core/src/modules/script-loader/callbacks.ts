@@ -11,7 +11,6 @@
  * its own.
  */
 import type { ConsentSnapshot } from '../../types';
-import { scriptGate } from './contract-two';
 import { CONTRACT_TWO_BUILD } from './contract-two-build';
 import type {
 	Script,
@@ -24,13 +23,12 @@ import type {
  * Build the `ScriptCallbackInfo` payload exposed to user callbacks.
  * The loader supplies the element ID and optional current-consent reader.
  */
+// oxlint-disable-next-line complexity -- `CONTRACT_TWO_BUILD` branches, which the script-tag builds drop.
 export const buildCallbackInfo = function buildCallbackInfo(
 	tools: Pick<
 		ScriptLoaderTools,
 		| 'contractTwo'
 		| 'deniedVendors'
-		| 'deprecated'
-		| 'gate'
 		| 'gateState'
 		| 'getConsentReader'
 		| 'getLoadErrorReporter'
@@ -80,9 +78,9 @@ export const buildCallbackInfo = function buildCallbackInfo(
 		}
 	}
 	if (CONTRACT_TWO_BUILD && snapshot.contract === 2) {
-		const { gate, operation } = scriptGate(script, snapshot, tools);
-		info.gate = gate;
-		info.operation = operation;
+		const gate = tools.contractTwo()?.script(script, snapshot);
+		info.gate = gate?.gate ?? null;
+		info.operation = gate?.operation ?? null;
 	} else if (script.vendor && tools.vendorAxisActive(snapshot)) {
 		info.vendor = {
 			granted: !tools.deniedVendors(snapshot)?.has(script.vendor),

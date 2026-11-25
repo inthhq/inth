@@ -1,9 +1,9 @@
 /**
  * Contract 2: an iframe's tag gate decides (impl/sdk.md §3.9). Reached
- * through `session/contract-two-gates`, so a contract-1 page carries none
+ * through `session/has`, so a contract-1 page carries none
  * of it.
  */
-import type { TagSnapshot } from '../../session/contract-two-gates';
+import type { TagSnapshot } from '../../libs/page-globals';
 import type { ConsentKernel } from '../../types';
 import { IFRAME_ALIASES } from '../tag-attributes';
 import {
@@ -12,8 +12,14 @@ import {
 	warnUnknownOperation,
 } from '../tag-gate';
 import type { TagVerdict } from '../tag-gate';
+import type { FrameWatch } from './gates';
 import { guardFrames, PAUSED_SRCDOC_ATTRIBUTE, passThrough } from './guard';
-import { PAUSED_ATTRIBUTE, restoreSource } from './reconcile';
+import {
+	buildReconcilePass,
+	PAUSED_ATTRIBUTE,
+	reconcileIframeSafely,
+	restoreSource,
+} from './reconcile';
 
 /** Whether an iframe carries no gate attribute or its gate is open. */
 export const frameOpen = function frameOpen(
@@ -24,15 +30,51 @@ export const frameOpen = function frameOpen(
 	return attributes === null || tagVerdict(attributes, snapshot) === 'open';
 };
 
-/** Holds a gated frame's source before it loads while the snapshot is contract 2. */
-export const guardKernelFrames = function guardKernelFrames(
+/**
+ * Holds a gated frame's source before it loads while the snapshot is
+ * contract 2, and keeps the shadow roots the page attaches meanwhile, which
+ * the blocker's observer and document queries don't reach.
+ */
+export const watchFrames = function watchFrames(
 	kernel: Pick<ConsentKernel, 'getSnapshot'>,
-	onShadowRoot: (root: ShadowRoot) => void
-): () => void {
-	return guardFrames((iframe) => {
-		const current = kernel.getSnapshot();
-		return current.contract === 2 && !frameOpen(iframe, current);
-	}, onShadowRoot);
+	observe: (root: ShadowRoot) => void,
+	register: (iframes: Iterable<HTMLIFrameElement>) => void
+): FrameWatch {
+	const shadowRoots = new Set<ShadowRoot>();
+	const stop = guardFrames(
+		(iframe) => {
+			const current = kernel.getSnapshot();
+			return current.contract === 2 && !frameOpen(iframe, current);
+		},
+		(root) => {
+			shadowRoots.add(root);
+			observe(root);
+		}
+	);
+	return {
+		processShadowRoots() {
+			const iframes: HTMLIFrameElement[] = [];
+			for (const root of shadowRoots) {
+				if (root.host.isConnected) {
+					iframes.push(...root.querySelectorAll('iframe'));
+				} else {
+					shadowRoots.delete(root);
+				}
+			}
+			if (iframes.length === 0) {
+				return;
+			}
+			register(iframes);
+			const pass = buildReconcilePass(kernel.getSnapshot());
+			for (const iframe of iframes) {
+				reconcileIframeSafely(iframe, pass);
+			}
+		},
+		stop() {
+			stop();
+			shadowRoots.clear();
+		},
+	};
 };
 
 /**

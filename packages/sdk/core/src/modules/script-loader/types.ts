@@ -12,6 +12,7 @@
 
 import type { AllConsentNames } from '../../consent/consent-types';
 import type { extractConsentNamesFromCondition } from '../../libs/has';
+import type { contractTwoGates } from '../../libs/page-globals';
 import type { dispatchScriptDebugEvent } from '../../libs/script-loader/debug';
 import type {
 	Script,
@@ -25,10 +26,6 @@ import type {
 	vendorAxisActive,
 	withoutOwnedVendors,
 } from '../../libs/vendors';
-import type {
-	contractTwoGates,
-	readDeclarationGate,
-} from '../../session/contract-two-gates';
 import type {
 	ConsentKernel,
 	ConsentSnapshot,
@@ -80,10 +77,6 @@ export interface ScriptLoaderTools {
 	/** Project declarations after this loader leaves, without mutations. */
 	withoutOwners: typeof withoutOwnedVendors;
 	gateState: typeof getEffectiveGateState;
-	/** Logs a deprecation once, in development builds. */
-	deprecated: (message: string) => void;
-	/** Contract 2: the gate a declaration waits for. */
-	gate: typeof readDeclarationGate;
 	/** Contract 2: the gate readers the contract-2 kernel registered. */
 	contractTwo: typeof contractTwoGates;
 	has: typeof has;
@@ -205,10 +198,7 @@ export interface NormalizedScript {
  */
 export interface ReconcilePass {
 	snapshot: ConsentSnapshot;
-	tools: Pick<
-		ScriptLoaderTools,
-		'contractTwo' | 'deprecated' | 'evaluate' | 'gate' | 'has'
-	>;
+	tools: Pick<ScriptLoaderTools, 'contractTwo' | 'evaluate' | 'has'>;
 	consents: ConsentState;
 	isIabMode: boolean;
 	iab: KernelIABState | null;

@@ -18,10 +18,10 @@ import type { AllConsentNames } from '../../consent/consent-types';
 import { allConsentNames } from '../../consent/consent-types';
 import { CONTRACT_TWO_BUILD } from '../../libs/contract-two-build';
 import { vendorAxisActive } from '../../libs/vendors';
-import { contractTwoGates } from '../../session/contract-two-gates';
 import type { ConsentSnapshot, ConsentState } from '../../types';
 import { getEffectiveGateState, has } from '../has';
 import { deniedVendorIds } from '../vendor-denial';
+import { frameGates } from './gates';
 
 /**
  * Per-pass eligibility context. Built once per kernel tick / DOM scan
@@ -149,7 +149,7 @@ export const reconcileIframe = function reconcileIframe(
 	pass: ReconcilePass
 ): void {
 	if (CONTRACT_TWO_BUILD && pass.contractTwo) {
-		contractTwoGates()?.reconcileFrame(iframe, pass.contractTwo);
+		frameGates()?.reconcileFrame(iframe, pass.contractTwo);
 		return;
 	}
 	const category = determineCategory(iframe);
@@ -241,18 +241,5 @@ export const reconcileAllIframes = function reconcileAllIframes(
 	const pass = buildReconcilePass(snapshot);
 	for (const iframe of Array.from(iframes) as HTMLIFrameElement[]) {
 		reconcileIframeSafely(iframe, pass);
-	}
-};
-
-/** `reconcileAllIframes` over the document and shadow roots in `roots`. */
-export const reconcileIframesIn = function reconcileIframesIn(
-	snapshot: ConsentSnapshot,
-	roots: Iterable<ParentNode>
-): void {
-	const pass = buildReconcilePass(snapshot);
-	for (const root of roots) {
-		for (const iframe of Array.from(root.querySelectorAll('iframe'))) {
-			reconcileIframeSafely(iframe, pass);
-		}
 	}
 };

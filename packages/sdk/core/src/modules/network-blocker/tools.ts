@@ -13,8 +13,8 @@
 import { CONTRACT_TWO_BUILD } from '../../libs/contract-two-build';
 import { extractConsentNamesFromCondition } from '../../libs/has';
 import { declareOwnedVendors, forgetOwnedVendors } from '../../libs/vendors';
-import { readDeclarationGate } from '../../session/contract-two-gates';
 import { evaluateConsent } from '../has';
+import { ruleGate } from './gates';
 import {
 	blockedResponse,
 	failBlockedXhr,
@@ -26,17 +26,7 @@ import {
 import type { NetworkBlockerTools } from './types';
 
 const contractTwoTools: Pick<NetworkBlockerTools, 'gate'> = {
-	gate: (rule, snapshot) =>
-		readDeclarationGate(
-			{
-				category: rule.category,
-				operation: rule.operation,
-				purpose: rule.purpose,
-				service: rule.service,
-				vendor: rule.vendor,
-			},
-			snapshot
-		),
+	gate: ruleGate,
 };
 
 /** @internal */

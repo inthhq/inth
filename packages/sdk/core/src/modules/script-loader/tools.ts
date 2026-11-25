@@ -11,7 +11,7 @@
  */
 import { CONTRACT_TWO_BUILD } from '../../libs/contract-two-build';
 import { extractConsentNamesFromCondition } from '../../libs/has';
-import { warnInDevelopment } from '../../libs/is-production';
+import { contractTwoGates } from '../../libs/page-globals';
 import { dispatchScriptDebugEvent } from '../../libs/script-loader/debug';
 import {
 	declareOwnedVendors,
@@ -21,10 +21,6 @@ import {
 	withoutOwnedVendors,
 } from '../../libs/vendors';
 import {
-	contractTwoGates,
-	readDeclarationGate,
-} from '../../session/contract-two-gates';
-import {
 	deniedVendorIds,
 	evaluateConsent,
 	getEffectiveGateState,
@@ -32,20 +28,8 @@ import {
 } from '../has';
 import type { ScriptLoaderTools } from './types';
 
-const deprecations = new Set<string>();
-
-const contractTwoTools: Pick<
-	ScriptLoaderTools,
-	'contractTwo' | 'deprecated' | 'gate'
-> = {
+const contractTwoTools: Pick<ScriptLoaderTools, 'contractTwo'> = {
 	contractTwo: contractTwoGates,
-	deprecated(message) {
-		if (!deprecations.has(message)) {
-			deprecations.add(message);
-			warnInDevelopment(message);
-		}
-	},
-	gate: readDeclarationGate,
 };
 
 /** @internal */
@@ -61,6 +45,6 @@ export const scriptLoaderTools: ScriptLoaderTools = {
 	isVendorId: isValidVendorId,
 	vendorAxisActive,
 	withoutOwners: withoutOwnedVendors,
-	// A script build has no contract-2 branch that reads these.
+	// A script build has no contract-2 branch that reads it.
 	...(CONTRACT_TWO_BUILD ? contractTwoTools : ({} as typeof contractTwoTools)),
 };

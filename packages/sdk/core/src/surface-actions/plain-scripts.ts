@@ -17,10 +17,13 @@
 
 import { CONTRACT_TWO_BUILD } from '../libs/contract-two-build';
 import type { HasCondition } from '../libs/has';
-import { STARTED_KEY, startedElements } from '../libs/page-globals';
+import {
+	readDeclarationGate,
+	STARTED_KEY,
+	startedElements,
+} from '../libs/page-globals';
 import type { StartedElement } from '../libs/page-globals';
 import type { Script } from '../libs/script-loader/types';
-import { readDeclarationGate } from '../session/contract-two-gates';
 import type { ConsentSnapshot } from '../types';
 
 export { evaluateCategoryGate } from '../modules/category-gate';
@@ -32,10 +35,7 @@ export {
 	SCRIPT_TAG_GATE_ATTRIBUTES,
 	SERVICE_ATTRIBUTE,
 } from '../modules/tag-attributes';
-export {
-	isFrameOpen,
-	isTagAllowedUnderPolicy,
-} from '../session/contract-two-gates';
+export { isFrameOpen, isTagAllowedUnderPolicy } from '../libs/page-globals';
 
 type Condition = HasCondition<string>;
 

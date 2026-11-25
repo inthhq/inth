@@ -39,8 +39,6 @@ export interface MountDeps {
 		ScriptLoaderTools,
 		| 'contractTwo'
 		| 'deniedVendors'
-		| 'deprecated'
-		| 'gate'
 		| 'gateState'
 		| 'getConsentReader'
 		| 'getLoadErrorReporter'

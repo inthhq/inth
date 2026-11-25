@@ -80,7 +80,7 @@ export interface NetworkBlockerTools {
 	categoriesOf: typeof extractConsentNamesFromCondition;
 	declareOwners: typeof declareOwnedVendors;
 	evaluate: typeof evaluateConsent;
-	/** Contract 2: the gate a rule waits for (`../gate-key`). */
+	/** Contract 2: the gate a rule waits for (`./gates`). */
 	gate: (
 		rule: NetworkBlockerRule,
 		snapshot: ConsentSnapshot

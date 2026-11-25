@@ -1,10 +1,12 @@
 /**
  * What a script gates on under contract 2 (impl/sdk.md §3.9). Nothing
- * bypasses its gate.
+ * bypasses its gate. Reached through the contract-2 gate readers
+ * (`../../libs/page-globals`), so a contract-1 page carries none of it.
  */
-import type { ConsentSnapshot } from '../../types';
-import type { DeclarationGate, GateDeclaration } from '../gate-key';
-import type { Script, ScriptLoaderTools } from './types';
+import { warnInDevelopment } from '../../libs/is-production';
+import type { Script } from '../../libs/script-loader/types';
+import { loaderRuleOf } from '../catalogue-rule';
+import type { GateDeclaration } from '../gate-key';
 
 /** What decides the gate of a script that sets `alwaysLoad`, as `operationKeyOf` reads it. */
 const alwaysLoadGate = function alwaysLoadGate(script: Script): string {
@@ -22,36 +24,30 @@ const alwaysLoadGate = function alwaysLoadGate(script: Script): string {
 		: "its category condition and purpose 'necessary'";
 };
 
+const warned = new Set<string>();
+
 /**
- * What a script gates on under contract 2. Its loader rule comes from the
- * catalogue only; see `../catalogue-rule`.
+ * What a script gates on. Its loader rule comes from the catalogue only;
+ * see `../catalogue-rule`. A script that sets `alwaysLoad` is reported
+ * once, in development builds.
  */
 export const scriptDeclaration = function scriptDeclaration(
-	script: Script,
-	tools: Pick<ScriptLoaderTools, 'contractTwo' | 'deprecated'>
+	script: Script
 ): GateDeclaration {
-	const load = tools.contractTwo()?.loaderRule(script);
 	if (script.alwaysLoad) {
-		tools.deprecated(
-			`[inth] Script "${script.id}" sets alwaysLoad, which contract 2 ignores: it gates on ${alwaysLoadGate(script)}. Name the operation that may run before a choice instead.`
-		);
+		const message = `[inth] Script "${script.id}" sets alwaysLoad, which contract 2 ignores: it gates on ${alwaysLoadGate(script)}. Name the operation that may run before a choice instead.`;
+		if (!warned.has(message)) {
+			warned.add(message);
+			warnInDevelopment(message);
+		}
 	}
 	return {
 		alwaysLoad: script.alwaysLoad,
 		category: script.category,
-		load,
+		load: loaderRuleOf(script),
 		operation: script.operation,
 		purpose: script.purpose,
 		service: script.service,
 		vendor: script.vendor,
 	};
-};
-
-/** Contract 2: the script's gate. Nothing bypasses it (impl/sdk.md §3.9). */
-export const scriptGate = function scriptGate(
-	script: Script,
-	snapshot: ConsentSnapshot,
-	tools: Pick<ScriptLoaderTools, 'contractTwo' | 'deprecated' | 'gate'>
-): DeclarationGate {
-	return tools.gate(scriptDeclaration(script, tools), snapshot);
 };

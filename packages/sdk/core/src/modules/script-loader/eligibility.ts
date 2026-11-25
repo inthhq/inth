@@ -11,7 +11,6 @@
 import type { AllConsentNames } from '../../consent/consent-types';
 import type { HasCondition } from '../../libs/has';
 import type { ConsentSnapshot } from '../../types';
-import { scriptGate } from './contract-two';
 import { CONTRACT_TWO_BUILD } from './contract-two-build';
 import { legacyCategoryOf } from './legacy-category';
 import type {
@@ -64,7 +63,9 @@ export const hasScriptConsent = function hasScriptConsent(
 	const { script } = entry;
 
 	if (CONTRACT_TWO_BUILD && pass.snapshot.contract === 2) {
-		return scriptGate(script, pass.snapshot, pass.tools).open;
+		return (
+			pass.tools.contractTwo()?.script(script, pass.snapshot).open === true
+		);
 	}
 
 	if (entry.hasIabMeta) {
@@ -104,7 +105,8 @@ export const hasScriptConsent = function hasScriptConsent(
  * current pass. Pure.
  *
  * Decision order:
- * 0. Under contract 2 the script's gate decides alone (`scriptGate`).
+ * 0. Under contract 2 the script's gate decides alone, read by the
+ *    contract-2 gate readers (`../../libs/page-globals`).
  * 1. `alwaysLoad` short-circuits to `true` regardless of consent.
  * 2. In IAB mode, scripts with IAB metadata route through
  *    `hasIABConsent`. If IAB metadata is declared but no IAB slice
