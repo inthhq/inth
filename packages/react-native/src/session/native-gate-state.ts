@@ -106,6 +106,8 @@ interface Lane {
 	owner: object | null;
 	/** Settles once the write in flight, from any writer, has; `null` while none is. */
 	settled: Promise<void> | null;
+	/** Gates native may hold open: the last acknowledged state's, and any failed write's since, from any writer. */
+	exposed: ReadonlySet<string>;
 }
 
 const lanes = new WeakMap<NativeGateSink, Lane>();
@@ -149,7 +151,7 @@ export const connectNativeGate = function connectNativeGate(
 	const setTimer = writer.setTimer ?? defaultTimer;
 	let lane = lanes.get(sink);
 	if (lane === undefined) {
-		lane = { owner: null, settled: null };
+		lane = { exposed: new Set(), owner: null, settled: null };
 		lanes.set(sink, lane);
 	}
 	const own = lane;
@@ -162,12 +164,10 @@ export const connectNativeGate = function connectNativeGate(
 	let failures = 0;
 	let stopped = false;
 	let unclearableReported = false;
-	// Gates native may hold open: the acknowledged state's, and any failed write's since.
-	let exposed = new Set<string>();
 	/** Whether `write` closes a gate native may hold open, or clears. */
 	const restricts = (write: Write | null): boolean =>
 		write !== null &&
-		(write === CLEAR || [...exposed].some((key) => !write.open.has(key)));
+		(write === CLEAR || [...own.exposed].some((key) => !write.open.has(key)));
 	const pump = async (): Promise<void> => {
 		const write = waiting;
 		if (stopped || own.owner !== owner || sending !== null || write === null) {
@@ -205,11 +205,11 @@ export const connectNativeGate = function connectNativeGate(
 		try {
 			await attempt;
 			acknowledged = write;
-			exposed = new Set(write.open);
+			own.exposed = write.open;
 			failures = 0;
 		} catch (failure) {
 			failed = true;
-			exposed = new Set([...exposed, ...write.open]);
+			own.exposed = new Set([...own.exposed, ...write.open]);
 			writer.report?.(failure);
 			waiting ??= write;
 			failures += 1;
