@@ -245,6 +245,7 @@
 		"ufo": "^1.6.1"
 	},
 	"devDependencies": {
+		"@inth/integrations": "workspace:*",
 		"@inth/typescript-config": "workspace:*",
 		"@inth/vitest-config": "workspace:*",
 		"@nuxt/module-builder": "^1.0.2",

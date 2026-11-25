@@ -13,6 +13,7 @@ import {
 } from '../composables';
 import { useConsentConfig } from '../composables/config';
 import { useSurfaceTranslations } from '../composables/use-surface-translations';
+import { useSessionSurface } from '../session-surface';
 import { slotAttrs } from '../utils/slot-attrs';
 import ConsentButton from './button.vue';
 
@@ -22,9 +23,13 @@ const kernel = useConsentKernel();
 const activeUI = useConsentActiveUI();
 const translations = useSurfaceTranslations();
 const config = useConsentConfig();
+// Contract 2: the session's gate, so the gate and the banner agree (§3.5).
+const session = useSessionSurface();
 const allowed = computed(() =>
-	snapshot.value.contract === 2
-		? contractTwoHas(snapshot.value, props.category)
+	session.value
+		? session.value.session.has(props.category)
+		: snapshot.value.contract === 2
+			? contractTwoHas(snapshot.value, props.category)
 		: evaluateConsent(
 				{ category: props.category },
 				snapshot.value,

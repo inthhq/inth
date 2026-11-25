@@ -4,6 +4,7 @@ import type { InjectionKey, MaybeRefOrGetter, Ref } from 'vue';
 
 import type { ConsentConfig } from '../config';
 import type { VueConsentKernelContext, VueConsentDisplayData } from '../kernel';
+import type { SessionSurface } from '../session-surface';
 
 export const symbolInit = Symbol('inth:init') as InjectionKey<
 	Ref<VueConsentDisplayData | undefined>
@@ -23,6 +24,9 @@ export const symbolSnapshot = Symbol('inth:snapshot') as InjectionKey<
 export const symbolKernelContext = Symbol(
 	'inth:kernel-context'
 ) as InjectionKey<VueConsentKernelContext>;
+export const symbolSessionSurface = Symbol(
+	'inth:session-surface'
+) as InjectionKey<Readonly<Ref<SessionSurface | null>>>;
 
 /**
  * The app's Inth config, as the plugin provides it. Here rather than next

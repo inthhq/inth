@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { onMounted, watch } from 'vue';
+import { computed, onMounted, watch } from 'vue';
 
 import {
 	useConsentActiveUI,
@@ -9,6 +9,7 @@ import {
 import { useConsentConfig } from '../composables/config';
 import { useMounted } from '../composables/use-mounted';
 import { applyRootOverrides } from '../root-overrides';
+import { useSessionSurface } from '../session-surface';
 import {
 	LazyConsentDialogTrigger,
 	LazyConsentManager,
@@ -28,6 +29,13 @@ const props = defineProps<{
 }>();
 
 const activeUI = useConsentActiveUI();
+// A contract-2 session from `provideConsentSession()` in a parent. Under it
+// the banner decides when it shows, from the first time a first layer is
+// due until the person answers it.
+const session = useSessionSurface();
+const showsBanner = computed(() =>
+	session.value ? activeUI.value !== 'manager' : activeUI.value === 'banner'
+);
 const init = useConsentInit();
 const config = useConsentConfig();
 const context = useConsentKernelContext();
@@ -66,7 +74,7 @@ watch(
 			v-else-if="(init?.gvl || init?.gvlReference) && activeUI === 'manager'"
 		/>
 		<ConsentBanner
-			v-else-if="!(init?.gvl || init?.gvlReference) && activeUI === 'banner'"
+			v-else-if="!(init?.gvl || init?.gvlReference) && showsBanner"
 		/>
 		<LazyConsentManager
 			v-else-if="!(init?.gvl || init?.gvlReference) && activeUI === 'manager'"
