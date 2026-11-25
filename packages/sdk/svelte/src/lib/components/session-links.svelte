@@ -31,7 +31,6 @@
 	import styles from '@inth/sdk/ui/styles/components/consent-banner';
 	import switchStyles from '@inth/sdk/ui/styles/components/switch';
 	import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';
-	import { fromAction } from 'svelte/attachments';
 
 	import { getConsentContext, getThemeContext } from '../context.svelte';
 	import { Switch } from '../primitives/switch';
@@ -206,11 +205,10 @@
 				data-inth-control={c.id}
 				onclick={() =>
 					surface.press(c.id, { source: 'banner', value: c.value !== true })}
-				{@attach fromAction(sessionControl, () => ({
-					carrier: `objection:${c.id}` as const,
-					control: c.id,
-					surface,
-				}))}
+				action={[
+					sessionControl,
+					{ carrier: `objection:${c.id}` as const, control: c.id, surface },
+				]}
 			>
 				<Switch.Control class={noStyle ? '' : switchStyles.track}>
 					<Switch.Thumb class={noStyle ? '' : switchStyles.thumb} />

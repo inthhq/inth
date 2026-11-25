@@ -16,7 +16,6 @@
 		toStyleAttributeValue,
 	} from '@inth/sdk/ui/utils';
 	import type { SurfaceRowView } from '@inth/sdk/ui/utils/envelope-controller';
-	import { fromAction } from 'svelte/attachments';
 
 	import { getConsentContext, getThemeContext } from '../context.svelte';
 	import { DIALOG_SHEETS } from '../dialog-sheets';
@@ -183,10 +182,7 @@
 					data-size={noStyle ? undefined : 'small'}
 					data-inth-control={row.id}
 					data-testid={`consent-widget-switch-${row.id}`}
-					{@attach fromAction(sessionControl, () => ({
-						control: row.id,
-						surface,
-					}))}
+					action={[sessionControl, { control: row.id, surface }]}
 				>
 					<Switch.Control class={noStyle ? '' : switchStyles.track}>
 						<Switch.Thumb class={noStyle ? '' : switchStyles.thumb} />

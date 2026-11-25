@@ -263,7 +263,7 @@ const attachControl = function attachControl(
  * Binds an element to an envelope control for the render check and, with
  * `carrier`, delivers that carrier's notices once the element has been
  * half visible for a frame (§4.6). For a primitive's element, use it as
- * `{@attach fromAction(sessionControl, () => params)}`.
+ * `action={[sessionControl, params]}` (the prop applies it with `use:`).
  */
 export const sessionControl: Action<
 	Element,
