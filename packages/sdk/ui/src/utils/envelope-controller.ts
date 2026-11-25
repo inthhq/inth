@@ -585,8 +585,14 @@ export const createSurfaceController = function createSurfaceController(
 	let width = options.viewportWidth ?? FIRST_PAINT_WIDTH;
 	let blockUntilChoice = hostBlocking(options.presentation);
 	let confirm: SurfaceConfirm | null = null;
-	/** Edits staged so far, and prompts ended: what a slow answer compares with. */
+	/** The surface the open question was last asked on: a prompt's ends with it. */
+	let confirmFrom: SurfaceSource | undefined;
+	/**
+	 * Edits staged so far, with each switch's last one, and prompts ended:
+	 * what a slow answer compares with.
+	 */
 	let edits = 0;
+	const stagedAt = new Map<string, number>();
 	let prompts = 0;
 	let staleNote = false;
 	let formatterAsked = false;
@@ -1064,6 +1070,7 @@ export const createSurfaceController = function createSurfaceController(
 		const env = session.envelope;
 		if (banner.phase === 'open') {
 			if (env === null || env.firstLayer === 'none') {
+				prompts += 1;
 				banner = { ...banner, phase: 'done', shown: null };
 			} else {
 				banner = { ...banner, shown: snapshotBanner(env) };
@@ -1073,6 +1080,7 @@ export const createSurfaceController = function createSurfaceController(
 			for (const id of [...draft.keys()]) {
 				if (changedSince(draftView.envelope, env, id)) {
 					draft.delete(id);
+					stagedAt.delete(id);
 				}
 			}
 			draftView = draft.size > 0 ? viewOf(env, textNow()) : null;
@@ -1112,8 +1120,10 @@ export const createSurfaceController = function createSurfaceController(
 	const openConfirm = function openConfirm(
 		control: string,
 		right: string | undefined,
-		step: { requestId: string; expiresAt: string }
+		step: { requestId: string; expiresAt: string },
+		source: SurfaceSource | undefined
 	): void {
+		confirmFrom = source;
 		confirm = {
 			control,
 			deadline: Date.parse(step.expiresAt),
@@ -1145,7 +1155,12 @@ export const createSurfaceController = function createSurfaceController(
 				// question is not put to anyone, and the lift stays unconfirmed.
 				session.cancel(result.confirmationRequired.requestId);
 			} else {
-				openConfirm(control, pressOptions.right, result.confirmationRequired);
+				openConfirm(
+					control,
+					pressOptions.right,
+					result.confirmationRequired,
+					pressOptions.source
+				);
 			}
 		}
 		if (result.ok && entry && ANSWERS_FIRST_LAYER.has(entry.kind)) {
@@ -1161,12 +1176,14 @@ export const createSurfaceController = function createSurfaceController(
 		}
 		session.cancel(confirm.requestId);
 		confirm = null;
+		confirmFrom = undefined;
 		return true;
 	};
 
 	const discardDraft = function discardDraft(): void {
 		if (draft.size > 0 || draftView || staleNote) {
 			draft.clear();
+			stagedAt.clear();
 			draftView = null;
 			staleNote = false;
 			notify();
@@ -1208,27 +1225,36 @@ export const createSurfaceController = function createSurfaceController(
 	const after = async function after(
 		result: Promise<SurfacePressResult>
 	): Promise<boolean> {
-		const staged = edits;
-		const question = confirm?.requestId;
+		const pressedAt = edits;
 		const out = await settled(result);
 		const ended =
 			!disposed && (out.ok || session.envelope?.firstLayer === 'none');
 		if (!ended) {
 			return false;
 		}
-		// Ending the prompt saves nothing: switches staged in it are dropped,
-		// and a lift it was asking about stays unconfirmed (§3.4, §10.7). An
-		// edit or a question since the press was made elsewhere (the dialog,
-		// opened while core answered) and stays.
-		const asked =
-			question !== undefined &&
-			confirm?.requestId === question &&
-			dropConfirm();
-		if (edits === staged) {
+		// Ending the prompt saves nothing: the switches staged when it was
+		// pressed are dropped, and a lift the prompt asked about stays
+		// unconfirmed, whichever answer came first (§3.4, §10.7). A switch
+		// staged since, and a question asked on another surface, were made
+		// in the dialog (opened while core answered) and stay.
+		const asked = confirmFrom === 'banner' && dropConfirm();
+		let dropped = false;
+		for (const [id, at] of stagedAt) {
+			if (at <= pressedAt) {
+				draft.delete(id);
+				stagedAt.delete(id);
+				dropped = true;
+			}
+		}
+		if (draft.size === 0) {
 			discardDraft();
+		} else if (dropped) {
+			// What is left was staged in the view current since.
+			const env = session.envelope;
+			draftView = env ? viewOf(env, textNow()) : null;
 		}
 		answered();
-		if (asked) {
+		if (asked || dropped) {
 			notify();
 		}
 		// A subscriber may end the session as the banner goes.
@@ -1337,7 +1363,7 @@ export const createSurfaceController = function createSurfaceController(
 		);
 		if (step) {
 			// Step 1 is still open in core: only its confirmation completes the lift.
-			openConfirm(control, right, step);
+			openConfirm(control, right, step, source);
 			return;
 		}
 		void press(
@@ -1362,6 +1388,7 @@ export const createSurfaceController = function createSurfaceController(
 		draftView ??= shownIn;
 		draft.set(control, value);
 		edits += 1;
+		stagedAt.set(control, edits);
 		notify();
 	};
 

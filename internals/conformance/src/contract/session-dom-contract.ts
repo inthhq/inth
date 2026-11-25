@@ -130,14 +130,27 @@ export const sessionDomViolations = function sessionDomViolations(
 				`${SESSION_DOM.close}: not the close control as a button with an aria-label holding only svg[aria-hidden="true"]`
 			);
 		}
-		// The button itself, unwrapped: the header's last child, or the
-		// element right after a collapsed Banner's actions.
+		// The button itself, unwrapped: the header's last child, or the last
+		// child of a collapsed Banner's row, right after its actions. The
+		// row holds the sentence too; a Card's footer is the card's own
+		// child, so nothing after that footer is the row's Close.
+		const parent = el.parentElement;
+		const isLast = el.nextElementSibling === null;
 		const endsHeader =
-			el.parentElement?.getAttribute('data-testid') ===
-				'consent-banner-header' && el.nextElementSibling === null;
+			isLast &&
+			parent?.getAttribute('data-testid') === 'consent-banner-header' &&
+			!parent.closest(
+				`[data-testid="consent-banner-footer"],[data-testid="${SESSION_DOM.bannerLinks}"]`
+			);
 		const endsRow =
+			isLast &&
 			el.previousElementSibling?.getAttribute('data-testid') ===
-			'consent-banner-footer';
+				'consent-banner-footer' &&
+			parent?.getAttribute('data-testid') !== 'consent-banner-card' &&
+			[...(parent?.children ?? [])].some(
+				(child) =>
+					child.getAttribute('data-testid') === 'consent-banner-description'
+			);
 		if (!(endsHeader || endsRow)) {
 			out.push(
 				`${SESSION_DOM.close}: not the header's last child, nor right after the Banner's actions`
