@@ -8,6 +8,7 @@ import {
 	DestroyRef,
 	effect,
 	inject,
+	Injector,
 	input,
 	isDevMode,
 	PLATFORM_ID,
@@ -23,12 +24,17 @@ import {
 	resolvePromptCopy,
 } from '@inth/sdk/surface-state';
 import styles from '@inth/sdk/ui/styles/components/consent-banner';
+import switchStyles from '@inth/sdk/ui/styles/components/switch';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import {
 	resolveLegalLinkEntries,
 	resolveStyles,
 	toStyleAttributeValue,
 } from '@inth/sdk/ui/utils';
+import type {
+	SurfaceAction,
+	SurfaceControl,
+} from '@inth/sdk/ui/utils/envelope-surface';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 
 import { ConsentManager } from '../core/consent-manager';
@@ -45,9 +51,11 @@ import { Portal } from '../overlay/portal';
 import { ScrollLock } from '../overlay/scroll-lock';
 import { Branding, shouldShowBranding } from '../shared/branding';
 import { ConsentButton } from '../shared/consent-button';
+import { ConsentSession, SESSION_LAYER } from '../shared/consent-session';
 import { InlineLegalLinks } from '../shared/inline-legal-links';
 import type { LegalLinkSelection } from '../shared/inline-legal-links';
 import { PolicyActions } from '../shared/policy-actions';
+import { SessionBinding } from '../shared/session-binding';
 import {
 	ConsentBannerAction,
 	ConsentBannerDescription,
@@ -75,6 +83,13 @@ const BANNER_ACTIONS = new Set<string>([
 // As React's banner: IAB policies belong to <inth-iab-consent-banner>, so
 // the two render side by side without both showing.
 const DEFAULT_MODELS: readonly Model[] = ['opt-in', 'opt-out'];
+
+/** The banner's footer once its first layer is answered: links only. */
+const LINKS_ONLY: {
+	actionGroups: SurfaceAction[][];
+	orderedActions: SurfaceAction[];
+	primaryActions: SurfaceAction[];
+} = { actionGroups: [], orderedActions: [], primaryActions: [] };
 
 const primaryActions = function primaryActions(
 	primary: ConsentBannerButton | ConsentBannerButton[] | undefined
@@ -120,9 +135,11 @@ const primaryActions = function primaryActions(
 		PolicyActions,
 		Portal,
 		ScrollLock,
+		SessionBinding,
 	],
-	// Its parts resolve `noStyle` through this surface.
-	providers: [NoStyleScope],
+	// Its parts resolve `noStyle` through this surface; its buttons press
+	// the first layer's controls.
+	providers: [NoStyleScope, { provide: SESSION_LAYER, useValue: 'first' }],
 	selector: 'inth-consent-banner',
 	template: `
 		@if (visibility.shouldRender()) {
@@ -154,6 +171,8 @@ const primaryActions = function primaryActions(
 					data-inth-surface="banner"
 					data-inth-streamed=""
 					[inthScrollLock]="presentation().scrollLock"
+					[inthSessionBind]="session ? 'surface' : undefined"
+					[inthSessionDeliver]="firstLayerDeliveries()"
 				>
 					<div [class]="resolvedNoStyle() ? '' : styles.cardShell || ''">
 						@if (showBranding()) {
@@ -173,54 +192,56 @@ const primaryActions = function primaryActions(
 							[attr.aria-label]="resolvedHeading()"
 							[inthFocusTrap]="presentation().trapFocus"
 						>
-							<div
-								[class]="part().header.className"
-								[style]="part().header.style"
-								data-testid="consent-banner-header"
-							>
-								<h2
-									[class]="part().title.className"
-									[style]="part().title.style"
-									data-testid="consent-banner-title"
-								>
-									@if (titleTemplate(); as custom) {
-										<ng-container
-											[ngTemplateOutlet]="custom.template"
-											[ngTemplateOutletContext]="{
-												$implicit: resolvedHeading(),
-												notice: isNotice(),
-											}"
-										/>
-									} @else {
-										{{ resolvedHeading() }}
-									}
-								</h2>
+							@if (!linksOnly()) {
 								<div
-									[class]="part().description.className"
-									[style]="part().description.style"
-									data-context="banner"
-									data-testid="consent-banner-description"
+									[class]="part().header.className"
+									[style]="part().header.style"
+									data-testid="consent-banner-header"
 								>
-									@if (descriptionTemplate(); as custom) {
-										<ng-container
-											[ngTemplateOutlet]="custom.template"
-											[ngTemplateOutletContext]="{
-												$implicit: resolvedDescription(),
-												notice: isNotice(),
-											}"
-										/>
-									} @else {
-										{{ resolvedDescription() }}
-									}
-									@if (hasLegalLinks()) {
-										<span
-											inth-inline-legal-links
-											[links]="legalLinks()"
-											[testIdPrefix]="'consent-banner-legal-link'"
-										></span>
-									}
+									<h2
+										[class]="part().title.className"
+										[style]="part().title.style"
+										data-testid="consent-banner-title"
+									>
+										@if (customTitle(); as custom) {
+											<ng-container
+												[ngTemplateOutlet]="custom.template"
+												[ngTemplateOutletContext]="{
+													$implicit: resolvedHeading(),
+													notice: isNotice(),
+												}"
+											/>
+										} @else {
+											{{ resolvedHeading() }}
+										}
+									</h2>
+									<div
+										[class]="part().description.className"
+										[style]="part().description.style"
+										data-context="banner"
+										data-testid="consent-banner-description"
+									>
+										@if (customDescription(); as custom) {
+											<ng-container
+												[ngTemplateOutlet]="custom.template"
+												[ngTemplateOutletContext]="{
+													$implicit: resolvedDescription(),
+													notice: isNotice(),
+												}"
+											/>
+										} @else {
+											{{ resolvedDescription() }}
+										}
+										@if (hasLegalLinks()) {
+											<span
+												inth-inline-legal-links
+												[links]="legalLinks()"
+												[testIdPrefix]="'consent-banner-legal-link'"
+											></span>
+										}
+									</div>
 								</div>
-							</div>
+							}
 							<div
 								inth-policy-actions
 								[actionGroups]="presentation().actionGroups"
@@ -236,7 +257,99 @@ const primaryActions = function primaryActions(
 								[groupTestId]="'consent-banner-footer-sub-group'"
 								[action]="actionTemplate"
 							>
-								@if (presentation().preferenceControls.length > 0) {
+								@if (sessionLinks(); as links) {
+									<div
+										[class]="part().rights.className"
+										[style]="part().rights.style"
+										data-testid="consent-banner-links"
+										[inthSessionDeliver]="links.delivers"
+									>
+										@for (entry of links.rights; track entry.control.id) {
+											<span>
+												<button
+													type="button"
+													[class]="part().rightLink.className"
+													[style]="part().rightLink.style"
+													data-action="right"
+													[attr.data-icon]="entry.control.icon ?? null"
+													[attr.data-inth-rights]="rights()"
+													[attr.data-testid]="
+														'consent-banner-right-link-' + entry.control.id
+													"
+													[inthSessionBind]="entry.control.id"
+													(click)="pressRight(entry.control.id)"
+												>
+													{{ entry.label }}
+												</button>
+												@if (entry.exercised) {
+													<output
+														[attr.data-testid]="
+															'consent-control-status-' + entry.control.id
+														"
+														>{{ ' ' + exercisedText() }}</output
+													>
+												}
+											</span>
+										}
+										@if (links.noticeAtCollection; as notice) {
+											<a
+												[class]="part().rightLink.className"
+												[style]="part().rightLink.style"
+												data-action="right"
+												[attr.href]="noticeHref()"
+												[attr.data-testid]="
+													'consent-banner-right-link-' + notice.id
+												"
+												[inthSessionBind]="notice.id"
+												(click)="pressNotice(notice.id)"
+												>{{ label(notice) }}</a
+											>
+										}
+										@if (links.signalStatus; as status) {
+											<output
+												data-testid="consent-control-signal-status"
+												[inthSessionBind]="status.id"
+												>{{ label(status) }}</output
+											>
+										}
+										@for (objection of links.objections; track objection.id) {
+											<button
+												type="button"
+												role="switch"
+												[class]="resolvedNoStyle() ? '' : switches.root"
+												[attr.data-size]="resolvedNoStyle() ? null : 'small'"
+												[attr.data-state]="
+													objection.value === true ? 'checked' : 'unchecked'
+												"
+												[attr.aria-checked]="objection.value === true"
+												[attr.aria-label]="label(objection)"
+												[inthSessionBind]="objection.id"
+												(click)="
+													pressObjection(objection.id, objection.value !== true)
+												"
+											>
+												<span [class]="resolvedNoStyle() ? '' : switches.track">
+													<span
+														[class]="resolvedNoStyle() ? '' : switches.thumb"
+													></span>
+												</span>
+											</button>
+										}
+										@if (links.close; as close) {
+											<button
+												type="button"
+												[class]="part().rightLink.className"
+												[style]="part().rightLink.style"
+												data-action="right"
+												data-testid="consent-banner-right-link-close"
+												[inthSessionBind]="close.id"
+												(click)="closeBanner()"
+											>
+												{{ closeLabel(close) }}
+											</button>
+										}
+									</div>
+								} @else if (presentation().preferenceControls.length > 0) {
 									<div
 										[class]="part().rights.className"
 										[style]="part().rights.style"
@@ -287,6 +400,7 @@ const primaryActions = function primaryActions(
 					<ng-container
 						[ngTemplateOutlet]="custom.template"
 						[ngTemplateOutletContext]="context"
+						[ngTemplateOutletInjector]="session ? injector : null"
 					/>
 				} @else {
 					<button
@@ -389,12 +503,44 @@ export class ConsentBanner {
 		getTextDirection(this.consent.translations()?.language)
 	);
 
-	readonly #shouldShow = computed(
-		() =>
-			this.consent.hasConsentUi() &&
-			this.consent.activeUI() === 'banner' &&
-			this.consent.promptRequirement().kind !== 'none' &&
-			this.models().includes(this.consent.model())
+	/** Custom action buttons press the first layer's controls too. @internal */
+	protected readonly injector = inject(Injector);
+	/** Contract 2: the session the banner renders from. @internal */
+	protected readonly session = inject(ConsentSession, { optional: true });
+	/** @internal */
+	protected readonly switches = switchStyles;
+
+	readonly #shouldShow = computed(() =>
+		this.session
+			? this.session.bannerDue() && this.consent.activeUI() !== 'dialog'
+			: this.consent.hasConsentUi() &&
+				this.consent.activeUI() === 'banner' &&
+				this.consent.promptRequirement().kind !== 'none' &&
+				this.models().includes(this.consent.model())
+	);
+
+	/** Contract 2: once the first layer is answered only the persistent links stay. @internal */
+	protected readonly linksOnly = computed(
+		() => this.session !== null && this.session.state().first === null
+	);
+	/** @internal */
+	protected readonly sessionLinks = computed(() => {
+		const links = this.session?.links(
+			this.linksOnly() ? 'persistent' : 'first'
+		);
+		return links && !links.empty ? links : null;
+	});
+	/** The notices the banner delivers once visible (§4.6). @internal */
+	protected readonly firstLayerDeliveries = computed(
+		() => this.session?.state().deliveries.firstLayer ?? []
+	);
+	/** @internal */
+	protected readonly exercisedText = computed(
+		() => this.session?.state().exercisedText ?? ''
+	);
+	/** @internal */
+	protected readonly noticeHref = computed(
+		() => this.session?.state().noticeHref ?? '#'
 	);
 
 	/** @internal */
@@ -404,16 +550,17 @@ export class ConsentBanner {
 	protected readonly presentation = computed(() => {
 		const primary = this.primaryButton();
 		const presentation = this.consent.presentation();
-		return resolveConsentPresentation({
+		const state = this.session?.state();
+		const resolved = resolveConsentPresentation({
 			actionAppearance: actionAppearanceFromTheme(this.#theme.theme()),
 			override: {
 				blocking: this.blocking(),
 				layout: this.layout(),
-				position: this.position(),
+				position: this.position() ?? state?.layout?.position,
 				primaryActions: primaryActions(primary),
 				scrollLock: this.scrollLock(),
 				trapFocus: this.trapFocus(),
-				variant: this.variant(),
+				variant: this.variant() ?? state?.layout?.variant,
 			},
 			policy: this.consent.snapshot().policyRule,
 			presentation: {
@@ -426,11 +573,24 @@ export class ConsentBanner {
 			},
 			surface: 'prompt',
 		});
+		if (!state) {
+			return resolved;
+		}
+		// Contract 2: the envelope decides the actions (§4.2).
+		const first = state.first ?? LINKS_ONLY;
+		return {
+			...resolved,
+			actionGroups: first.actionGroups,
+			orderedActions: first.orderedActions,
+			preferenceControls: [],
+			primaryActions: first.primaryActions,
+		};
 	});
 
 	/** @internal */
 	protected readonly promptKind = computed(
-		() => this.consent.snapshot().policyRule.prompt
+		() =>
+			this.session?.firstLayer() ?? this.consent.snapshot().policyRule.prompt
 	);
 	/** @internal */
 	protected readonly isNotice = computed(() => this.promptKind() === 'notice');
@@ -454,13 +614,37 @@ export class ConsentBanner {
 		resolvePromptCopy(this.#translations(), this.promptKind())
 	);
 
+	// Locked pack text: inputs and templates cannot replace it (§4.2).
+	readonly #lockedTitle = computed(() => this.#locked('firstLayer.title'));
+	readonly #lockedDescription = computed(() =>
+		this.#locked('firstLayer.description')
+	);
+
 	/** @internal */
 	protected readonly resolvedHeading = computed(
-		() => this.heading() ?? this.#promptCopy().title
+		() =>
+			this.#lockedTitle() ??
+			this.heading() ??
+			this.session?.text('firstLayer.title')?.text ??
+			this.#promptCopy().title
 	);
 	/** @internal */
 	protected readonly resolvedDescription = computed(
-		() => this.description() ?? this.#promptCopy().description
+		() =>
+			this.#lockedDescription() ??
+			this.description() ??
+			this.session?.text('firstLayer.description')?.text ??
+			this.#promptCopy().description
+	);
+	/** @internal */
+	protected readonly customTitle = computed(() =>
+		this.#lockedTitle() === undefined ? this.titleTemplate() : undefined
+	);
+	/** @internal */
+	protected readonly customDescription = computed(() =>
+		this.#lockedDescription() === undefined
+			? this.descriptionTemplate()
+			: undefined
 	);
 	/** @internal */
 	protected readonly rightLabels = computed(
@@ -468,13 +652,25 @@ export class ConsentBanner {
 			resolvePreferenceControlLabels(this.#translations())
 	);
 	readonly #labels = computed(() => {
-		const labels = resolveActionLabels(this.#translations());
+		const labels = {
+			...resolveActionLabels(this.#translations()),
+			...this.session?.state().labels,
+		};
+		const first = this.session?.state().first;
+		const own = (action: ConsentBannerButton, text: string | undefined) => {
+			const id = first?.controls[action];
+			return (
+				(id === undefined ? undefined : this.#locked(`control.${id}`)) ??
+				text ??
+				labels[action]
+			);
+		};
 		return {
-			accept: this.acceptButtonText() ?? labels.accept,
-			customize: this.customizeButtonText() ?? labels.customize,
+			accept: own('accept', this.acceptButtonText()),
+			customize: own('customize', this.customizeButtonText()),
 			// Acknowledgement records no category choice.
-			dismiss: this.dismissButtonText() ?? labels.dismiss,
-			reject: this.rejectButtonText() ?? labels.reject,
+			dismiss: own('dismiss', this.dismissButtonText()),
+			reject: own('reject', this.rejectButtonText()),
 		} satisfies Record<ConsentBannerButton, string>;
 	});
 
@@ -548,7 +744,8 @@ export class ConsentBanner {
 				}
 			});
 		}
-		if (isPlatformBrowser(inject(PLATFORM_ID))) {
+		// The early-tap replay records into the kernel, never the session.
+		if (isPlatformBrowser(inject(PLATFORM_ID)) && !this.session) {
 			this.#replayEarlyTaps();
 		}
 	}
@@ -607,5 +804,42 @@ export class ConsentBanner {
 	 */
 	protected openPreferences(): void {
 		this.consent.setActiveUI('dialog');
+	}
+
+	/** A wording slot's text when the pack locks it. */
+	#locked(slot: string): string | undefined {
+		const label = this.session?.text(slot);
+		return label?.locked ? label.text : undefined;
+	}
+
+	/** A control's label from the session's wording. @internal */
+	protected label(control: SurfaceControl): string {
+		return this.session?.state().text.label(control) ?? control.id;
+	}
+
+	/** @internal */
+	protected closeLabel(control: SurfaceControl): string {
+		const state = this.session?.state();
+		return state?.text.label(control, state.closeText) ?? control.id;
+	}
+
+	/** A right link's title exercises the right (§4.2). @internal */
+	protected pressRight(control: string): void {
+		this.session?.pressRight(control, 'first');
+	}
+
+	/** @internal */
+	protected pressNotice(control: string): void {
+		void this.session?.press(control, { source: 'banner' });
+	}
+
+	/** @internal */
+	protected pressObjection(control: string, value: boolean): void {
+		void this.session?.press(control, { source: 'banner', value });
+	}
+
+	/** Close: `session.dismiss('close')`. @internal */
+	protected closeBanner(): void {
+		this.session?.close();
 	}
 }

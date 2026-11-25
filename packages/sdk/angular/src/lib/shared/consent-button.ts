@@ -5,18 +5,22 @@ import {
 	Component,
 	computed,
 	DestroyRef,
+	effect,
+	ElementRef,
 	inject,
 	input,
 	PLATFORM_ID,
 } from '@angular/core';
 import buttonStyles from '@inth/sdk/ui/styles/components/button';
 import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';
+import { SAVE_CONTROL } from '@inth/sdk/ui/utils/envelope-surface';
 
 import { ConsentManager } from '../core/consent-manager';
 import { ConsentTheme } from '../core/consent-theme';
 import { holdIdleDialogWarming, warmDialog } from '../core/dialog-warming';
 import { resolveNoStyle } from '../core/no-style';
 import { SURFACE_CLOSED } from '../core/surface-close';
+import { ConsentSession, SESSION_LAYER } from './consent-session';
 
 /**
  * What a {@link ConsentButton} does when clicked.
@@ -69,6 +73,7 @@ export type ConsentButtonSize = 'medium' | 'small' | 'xsmall' | 'xxsmall';
 		'(click)': 'run($event)',
 		'(focus)': 'warm()',
 		'(pointerenter)': 'warm()',
+		'[attr.data-inth-control]': 'control() ?? null',
 		'[attr.data-mode]': 'resolvedNoStyle() ? null : mode()',
 		'[attr.data-size]': 'resolvedNoStyle() ? null : size()',
 		'[attr.data-variant]': 'resolvedNoStyle() ? null : variant()',
@@ -83,6 +88,8 @@ export class ConsentButton {
 	readonly #consent = inject(ConsentManager);
 	readonly #surfaceClosed = inject(SURFACE_CLOSED, { optional: true });
 	readonly #theme = inject(ConsentTheme);
+	readonly #session = inject(ConsentSession, { optional: true });
+	readonly #layer = inject(SESSION_LAYER);
 
 	/** What the button does when clicked. */
 	readonly action = input.required<ConsentButtonAction>();
@@ -117,7 +124,30 @@ export class ConsentButton {
 		() => toStyleAttributeValue(this.#resolved().style) ?? ''
 	);
 
+	/**
+	 * Under a contract-2 session, the envelope control the action presses.
+	 * Save commits the draft and is no envelope control of its own.
+	 *
+	 * @internal
+	 */
+	protected readonly control = computed(() => {
+		const state = this.#session?.state();
+		const actions = this.#layer === 'first' ? state?.first : state?.settings;
+		const id = actions?.controls[this.action()];
+		return id === SAVE_CONTROL ? undefined : id;
+	});
+
 	constructor() {
+		const session = this.#session;
+		if (session) {
+			const element = inject<ElementRef<Element>>(ElementRef).nativeElement;
+			effect((onCleanup) => {
+				const id = this.control();
+				if (id !== undefined) {
+					onCleanup(session.bind(id, element));
+				}
+			});
+		}
 		if (!isPlatformBrowser(inject(PLATFORM_ID))) {
 			return;
 		}
@@ -149,6 +179,10 @@ export class ConsentButton {
 			return;
 		}
 		const action = this.action();
+		if (this.#session) {
+			this.#session.act(action, this.#layer);
+			return;
+		}
 		if (action === 'customize') {
 			this.#consent.setActiveUI('dialog');
 			return;
