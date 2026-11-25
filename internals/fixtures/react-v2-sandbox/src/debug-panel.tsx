@@ -1,5 +1,5 @@
-import { hasIn } from '@inth/sdk-core';
-import type { HasTarget } from '@inth/sdk-core';
+import { hasIn } from '@inth/sdk/engine';
+import type { HasTarget } from '@inth/sdk/engine';
 import { useEffect, useState } from 'react';
 
 import type { Sandbox } from './consent';

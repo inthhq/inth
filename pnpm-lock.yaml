@@ -3546,12 +3546,12 @@ importers:
       '@inth/conformance':
         specifier: workspace:*
         version: link:../../conformance
-      '@inth/sdk-browser':
+      '@inth/react':
         specifier: workspace:*
-        version: link:../../../packages/sdk/browser
-      '@inth/sdk-core':
+        version: link:../../../packages/sdk/react
+      '@inth/sdk':
         specifier: workspace:*
-        version: link:../../../packages/sdk/core
+        version: link:../../../packages/sdk/sdk
       '@inth/sdk-schema':
         specifier: workspace:*
         version: link:../../../packages/sdk/schema

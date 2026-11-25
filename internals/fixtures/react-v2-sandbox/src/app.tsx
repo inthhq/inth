@@ -1,3 +1,13 @@
+import {
+	ConsentBanner,
+	ConsentDialog,
+	ConsentDialogTrigger,
+	InthProvider,
+} from '@inth/react';
+import {
+	ConsentSessionProvider,
+	useSessionSurface,
+} from '@inth/react/headless';
 import { useEffect, useState } from 'react';
 
 import type { Sandbox } from './consent';
@@ -66,6 +76,7 @@ const startOver = async function startOver(id: ScenarioId): Promise<void> {
 
 const Controls = ({ sandbox }: { sandbox: Sandbox }) => {
 	const { scenario } = sandbox;
+	const surface = useSessionSurface();
 	const base = backendURLFor(scenario.id);
 	return (
 		<section>
@@ -92,7 +103,7 @@ const Controls = ({ sandbox }: { sandbox: Sandbox }) => {
 			<p>{scenario.summary}</p>
 			<p>
 				<button
-					onClick={() => sandbox.client.openDialog()}
+					onClick={() => surface?.openSettings()}
 					type="button"
 				>
 					Open preference centre
@@ -126,18 +137,25 @@ const Controls = ({ sandbox }: { sandbox: Sandbox }) => {
 export const App = ({ sandbox }: { sandbox: Sandbox }) => {
 	useSandboxTick(sandbox);
 	return (
-		<main
-			style={{
-				fontFamily: 'system-ui',
-				margin: '0 auto',
-				maxWidth: 960,
-				padding: 16,
-			}}
-		>
-			<h1>Contract 2 sandbox</h1>
-			<Controls sandbox={sandbox} />
-			<Demos sandbox={sandbox} />
-			<DebugPanel sandbox={sandbox} />
-		</main>
+		<InthProvider runtime={sandbox.runtime}>
+			<ConsentSessionProvider session={sandbox.session}>
+				<main
+					style={{
+						fontFamily: 'system-ui',
+						margin: '0 auto',
+						maxWidth: 960,
+						padding: 16,
+					}}
+				>
+					<h1>Contract 2 sandbox</h1>
+					<Controls sandbox={sandbox} />
+					<Demos sandbox={sandbox} />
+					<DebugPanel sandbox={sandbox} />
+				</main>
+				<ConsentBanner />
+				<ConsentDialog />
+				<ConsentDialogTrigger />
+			</ConsentSessionProvider>
+		</InthProvider>
 	);
 };

@@ -10,12 +10,12 @@
  */
 import { createMockV2Transport } from '@inth/conformance/fixtures/v2-envelopes';
 import type { MockV2Transport } from '@inth/conformance/fixtures/v2-envelopes';
-import type { V2View } from '@inth/sdk-core/session';
 import type {
 	V2CommandBatch,
 	V2InitQuery,
 	V2StateRequest,
 } from '@inth/sdk-schema/v2';
+import type { V2View } from '@inth/sdk/session';
 
 import { sandboxManifest } from '../src/manifest';
 import { scenarioById } from '../src/scenarios';

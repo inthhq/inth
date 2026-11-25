@@ -1,4 +1,4 @@
-import { hasIn } from '@inth/sdk-core';
+import { hasIn } from '@inth/sdk/engine';
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 

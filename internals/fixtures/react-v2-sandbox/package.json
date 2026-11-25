@@ -10,8 +10,8 @@
 	},
 	"dependencies": {
 		"@inth/conformance": "workspace:*",
-		"@inth/sdk-browser": "workspace:*",
-		"@inth/sdk-core": "workspace:*",
+		"@inth/react": "workspace:*",
+		"@inth/sdk": "workspace:*",
 		"@inth/sdk-schema": "workspace:*",
 		"react": "19.2.7",
 		"react-dom": "19.2.7"
