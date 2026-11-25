@@ -141,6 +141,8 @@ export interface V2CommandBatch {
 
 export const V2_BATCH_MAX_COMMANDS = 20;
 export const V2_BATCH_MAX_BYTES = 32 * 1024;
+/** A larger `envelopeBody` fails the whole batch with `422 invalid_command` (api.md §3.9). */
+export const V2_ENVELOPE_BODY_MAX_BYTES = 16 * 1024;
 
 export const v2CommandResultSchema = v.variant('status', [
 	v.object({

@@ -1605,6 +1605,8 @@ export interface BatchOptions {
 	 * they no longer hold their place. Default none.
 	 */
 	requested?: (act: QueuedAct) => boolean;
+	/** Acts that go in a batch of their own. Default none. */
+	alone?: (act: QueuedAct) => boolean;
 }
 
 /**
@@ -1678,6 +1680,7 @@ export const planBatch = function planBatch(
 	const inQueue = options.queued ?? (() => true);
 	const sendAs = options.sendAs ?? (() => null);
 	const requested = options.requested ?? (() => false);
+	const alone = options.alone ?? (() => false);
 	const queue = acts.filter(
 		(a) =>
 			(a.status === 'queued' || (a.status === 'sent' && !requested(a))) &&
@@ -1703,6 +1706,8 @@ export const planBatch = function planBatch(
 		const needs = bodyOf(act);
 		return (
 			batch.length < V2_BATCH_MAX_COMMANDS &&
+			!alone(first) &&
+			!alone(act) &&
 			act.nextAt <= now &&
 			sendable(act) &&
 			(!head.restrictiveOnly || isRestrictive(act)) &&

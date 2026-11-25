@@ -66,6 +66,7 @@ import {
 	encodeAgeParam,
 	isV2AgeRange,
 	V2_BATCH_MAX_BYTES,
+	V2_ENVELOPE_BODY_MAX_BYTES,
 	V2_SEMANTICS,
 } from '@inth/sdk-schema/v2';
 
@@ -155,7 +156,11 @@ import {
 	signalMemory,
 } from './signals/gpc';
 import type { V2Transport, FetchLike } from './transport';
-import { ContractOneAnswer, createV2Transport } from './transport';
+import {
+	ContractOneAnswer,
+	createV2Transport,
+	V2RequestError,
+} from './transport';
 import { commandKind, localActs, targetKey } from './wire-command.model';
 
 /** Gate reasons the session adds to the engine's. */
@@ -598,6 +603,8 @@ interface Core {
 	sentBodies: Set<string>;
 	/** Idempotency keys of acts whose request this page started. */
 	requested: Set<string>;
+	/** Acts of a batch the server rejected whole: each goes in a batch of its own. */
+	alone: Set<string>;
 	status: SessionStatus;
 	contract: 1 | 2;
 	view: PolicyView | null;
@@ -1065,6 +1072,7 @@ export const createConsentSession = function createConsentSession(
 		actReceipts: new Map(),
 		age: options.age ?? 'unknown',
 		aheadOf: null,
+		alone: new Set(),
 		answered: new Map(),
 		awaiting: new Set(),
 		bodies: new Map(),
@@ -5083,6 +5091,7 @@ const takeBatch = function takeBatch(
 			core.clock.nowMs(),
 			(hash) => needsBody(core, hash),
 			{
+				alone: (act) => core.alone.has(act.command.idempotencyKey),
 				// FIFO per stream (§3.7 rules 2 and 6) over every act of this subject and property, whatever its
 				// account: one this sender may not send (another account's, rule 3) waits for a sender that may, and
 				// the acts behind it wait too. Without Web Locks the queue is this tab's (its own acts and those it
@@ -5197,7 +5206,10 @@ const sendAll = async function sendAll(
 				failBatch(core, tx, fence, sent, error)
 			);
 			recompute(core, { persist: false });
-			return held;
+			if (!held || !rejectsWhole(error)) {
+				return held;
+			}
+			continue;
 		}
 		// oxlint-disable-next-line no-await-in-loop -- One batch in flight (§3.7 rule 2).
 		const outcome = await transact(core, (tx) => ({
@@ -5337,6 +5349,11 @@ const takeNext = async function takeNext(
 					core.requested.delete(key);
 				}
 			}
+			for (const key of core.alone) {
+				if (!present.has(key)) {
+					core.alone.delete(key);
+				}
+			}
 		}
 		if (requeue && recordAgain(core, tx)) {
 			tx.afterCommit(() => {
@@ -5440,7 +5457,61 @@ const recordAgain = function recordAgain(core: Core, tx: OutboxTx): boolean {
 	return queued;
 };
 
-/** Inside a transaction: a batch whose request failed waits on backoff. Returns whether the lock is still held. */
+/** Statuses with which the server refuses a batch whole and would refuse it again unchanged (api.md §3.9, §4.8). */
+const TERMINAL_BATCH_STATUSES: ReadonlySet<number> = new Set([400, 413, 422]);
+
+const rejectsWhole = (error: unknown): error is V2RequestError =>
+	error instanceof V2RequestError && TERMINAL_BATCH_STATUSES.has(error.status);
+
+/**
+ * Inside a transaction: a batch the server refused whole is never sent
+ * again unchanged. A single act is rejected; a restrictive one stays
+ * applied (§3.6 rule 4). An envelope body over the limit rejects the acts
+ * of that envelope, and the rest go again without it. Otherwise each act
+ * goes again alone, so one the server cannot take holds up no other.
+ */
+const rejectBatch = function rejectBatch(
+	core: Core,
+	tx: OutboxTx,
+	sent: InFlight,
+	error: V2RequestError
+): void {
+	const code = error.code ?? `http_${error.status}`;
+	diagnostic(core, 'batch-rejected', {
+		code,
+		idempotencyKeys: sent.batch.map((a) => a.command.idempotencyKey),
+		status: error.status,
+	});
+	const body =
+		sent.bodyHash === undefined ? undefined : bodyOf(core, sent.bodyHash);
+	const oversized =
+		body !== undefined && jsonBytes(body) > V2_ENVELOPE_BODY_MAX_BYTES;
+	for (const act of sent.batch) {
+		const key = act.command.idempotencyKey;
+		if (
+			sent.batch.length === 1 ||
+			(oversized && act.envelopeHash === sent.bodyHash)
+		) {
+			rejectAct(core, tx, act, code);
+			core.alone.delete(key);
+			continue;
+		}
+		if (!oversized) {
+			core.alone.add(key);
+		}
+		tx.update(key, { status: 'queued' });
+	}
+	releaseBodies(
+		core,
+		sent.batch.map((a) => a.envelopeHash)
+	);
+};
+
+/**
+ * Inside a transaction: a batch whose request failed waits on backoff, or
+ * is settled at once when the server refused it whole. Returns whether the
+ * lock is still held.
+ */
 const failBatch = function failBatch(
 	core: Core,
 	tx: OutboxTx,
@@ -5451,7 +5522,11 @@ const failBatch = function failBatch(
 	syncStored(core, tx.clearGen, readRecord(core));
 	const held = fence.held();
 	if (held && !clearedSince(core, sent)) {
-		retryLater(core, tx, sent.batch, error);
+		if (rejectsWhole(error)) {
+			rejectBatch(core, tx, sent, error);
+		} else {
+			retryLater(core, tx, sent.batch, error);
+		}
 		// Each act keeps its backoff in this tab while storage does not take it (§3.7 rule 4).
 		const waiting = sent.batch
 			.filter((a) => inStorage(tx, a))

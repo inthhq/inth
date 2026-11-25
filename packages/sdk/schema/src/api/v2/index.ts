@@ -72,6 +72,7 @@ export {
 	type V2WordingVariable,
 	V2_BATCH_MAX_BYTES,
 	V2_BATCH_MAX_COMMANDS,
+	V2_ENVELOPE_BODY_MAX_BYTES,
 	parseV2CommandsResponse,
 	v2CommandResultSchema,
 	v2CommandsResponseSchema,
