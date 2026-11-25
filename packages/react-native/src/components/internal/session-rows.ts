@@ -139,8 +139,6 @@ export interface ConsentSessionRows {
 	readonly objections: readonly ConsentSessionRow[];
 	/** Right links, the notice-at-collection link and the signal status line. */
 	readonly links: readonly EnvelopeControl[];
-	/** Every switch a settings Save confirms, at the value it shows. */
-	readonly confirm: readonly EnvelopeControl[];
 }
 
 /**
@@ -156,7 +154,6 @@ export const buildSessionRows = function buildSessionRows(
 ): ConsentSessionRows {
 	const { controls } = envelope;
 	return {
-		confirm: controls.filter((control) => DRAFT_KINDS.has(control.kind)),
 		links: controls.filter(
 			(control) =>
 				control.kind === 'right-link' ||

@@ -30,7 +30,12 @@ import type { SessionDraft } from '../session/session-draft';
 import { sessionStore } from '../session/session-store';
 import { controlLabel, sessionText } from '../session/session-text';
 import type { SessionText } from '../session/session-text';
-import type { ConsentSession, HasTarget, PressOptions } from '../session/types';
+import type {
+	ConsentSession,
+	HasTarget,
+	PressOptions,
+	SaveOptions,
+} from '../session/types';
 import { useConsentSelector } from './use-consent-selector';
 
 const noSubscription = (): (() => void) => () => undefined;
@@ -72,6 +77,35 @@ export const useActiveConsentSession =
 		return useSessionRead(activeOf);
 	};
 
+const bound = new WeakMap<SessionDraft, ConsentSession>();
+
+/**
+ * The session with `set` and `save` going through a `ConsentDraftProvider`'s
+ * draft, so `useControl().set` and `session.save()` under one provider stage
+ * into and commit the same draft.
+ */
+const draftBound = function draftBound(draft: SessionDraft): ConsentSession {
+	let session = bound.get(draft);
+	if (session === undefined) {
+		const { session: base } = draft;
+		session = Object.create(base, {
+			save: {
+				value: (options: SaveOptions = {}) =>
+					options.draft === undefined
+						? draft.save(options)
+						: base.save(options),
+			},
+			set: {
+				value: (control: string, value: boolean) => {
+					draft.set(control, value);
+				},
+			},
+		}) as ConsentSession;
+		bound.set(draft, session);
+	}
+	return session;
+};
+
 /**
  * The live contract-2 session (headless level 0).
  *
@@ -91,6 +125,7 @@ export const useActiveConsentSession =
  */
 export const useConsentSession = function useConsentSession(): ConsentSession {
 	const session = useContext(ConsentSessionContext);
+	const scoped = useContext(SessionDraftContext);
 	useSessionRead((current) =>
 		current === null ? 0 : sessionStore(current).version()
 	);
@@ -99,7 +134,7 @@ export const useConsentSession = function useConsentSession(): ConsentSession {
 			'useConsentSession needs <InthProvider session={…}>. Create the session with createNativeConsentSession from @inth/react-native/session.'
 		);
 	}
-	return session;
+	return scoped?.session === session ? draftBound(scoped) : session;
 };
 
 const isCategory = (target: HasTarget): target is AllConsentNames =>
@@ -225,16 +260,13 @@ export const useControl = function useControl(
 	id: string
 ): ConsentControl | null {
 	const session = useActiveConsentSession();
-	const control = useSessionRead(
-		(current) =>
-			activeOf(current)?.envelope?.controls.find((each) => each.id === id) ??
-			null
-	);
+	const envelope = useEnvelope();
+	const control = envelope?.controls.find((each) => each.id === id) ?? null;
 	const text = useSessionText();
 	const draft = useSessionDraft(session);
 	const staged = useSessionDraftValues(draft);
 	return useMemo(() => {
-		if (session === null || control === null) {
+		if (session === null || envelope === null || control === null) {
 			return null;
 		}
 		let value: boolean | undefined;
@@ -247,11 +279,15 @@ export const useControl = function useControl(
 			control,
 			label: controlLabel(text, control, `control.${control.id}`),
 			press: (options) =>
-				session.press(control.id, { source: 'custom-ui', ...options }),
+				session.press(control.id, {
+					source: 'custom-ui',
+					view: envelope,
+					...options,
+				}),
 			set: (next) => {
-				draft?.set(control.id, next);
+				draft?.set(control.id, next, envelope);
 			},
 			value,
 		};
-	}, [control, draft, session, staged, text]);
+	}, [control, draft, envelope, session, staged, text]);
 };

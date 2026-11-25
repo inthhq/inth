@@ -17,6 +17,7 @@ import type {
 	RecordV4,
 	SessionActivity,
 	SessionMirror,
+	SessionScope,
 	SessionStatus,
 	SessionView,
 } from '../protocol/snapshot';
@@ -41,6 +42,40 @@ export interface PressOptions {
 	lift?: boolean;
 	/** The revision the view showed; a mismatch returns `stale-view`. */
 	viewRevision?: string;
+	/**
+	 * The envelope the person saw. An expanding press returns `stale-view`
+	 * when a control it expands was restricted since, by any surface.
+	 */
+	view?: Envelope;
+}
+
+/** What a save may carry beyond a press's options. */
+export interface SaveOptions extends PressOptions {
+	/**
+	 * The switches to save, by control id. The session saves these alone
+	 * and keeps nothing of them when the save fails.
+	 */
+	draft?: ReadonlyMap<string, boolean>;
+}
+
+/**
+ * What the session's device-scope gates were evaluated from: the engine's
+ * `gate(key, input)` gives each, and `hold` closes gates it would open
+ * (`age`: every gate while an age change is read; `failed`: every gate
+ * that is not exempt only, after `/init` failed).
+ */
+export interface SessionGateInput {
+	readonly input: {
+		readonly at: string;
+		readonly state: SessionMirror;
+		readonly delivered: {
+			readonly notices: Readonly<Record<string, string>>;
+			readonly objectionRoutes: readonly string[];
+		};
+		readonly scope?: SessionScope;
+		readonly semantics?: readonly string[];
+	};
+	readonly hold: 'age' | 'failed' | null;
 }
 
 /** One gate with the reasons it is closed. */
@@ -91,6 +126,7 @@ export interface ConsentSession {
 	readonly envelope: Envelope | null;
 	readonly firstLayer: FirstLayer;
 	readonly gates: ReadonlyMap<string, SessionGateResult>;
+	readonly gateInput: SessionGateInput | null;
 	readonly state: SessionMirror;
 	readonly record: RecordV4;
 	readonly subjectId: string;
@@ -102,8 +138,11 @@ export interface ConsentSession {
 	press: (control: string, options?: PressOptions) => Promise<PressResult>;
 	/** Stage a switch; nothing is recorded until `save`. */
 	set: (control: string, value: boolean) => void;
-	save: (options?: PressOptions) => Promise<PressResult>;
-	dismiss: (how: 'close' | 'continue') => Promise<PressResult>;
+	save: (options?: SaveOptions) => Promise<PressResult>;
+	dismiss: (
+		how: 'close' | 'continue',
+		options?: Pick<PressOptions, 'source' | 'actionAt'>
+	) => Promise<PressResult>;
 	acknowledge: (
 		options?: PressOptions & { notice?: string }
 	) => Promise<PressResult>;

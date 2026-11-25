@@ -205,10 +205,11 @@ const sessionDraftHandle = function sessionDraftHandle(
 		reset: draft.reset,
 		save: async () => {
 			warnDeprecated('useConsentDraft', 'useControl');
+			const edited = switches.filter((control) => staged.has(control.id));
 			return toCommitResult(
 				session,
-				await draft.save({ source: 'custom-ui' }, switches),
-				optionalPurposes(switches)
+				await draft.save({ source: 'custom-ui' }),
+				optionalPurposes(edited)
 			);
 		},
 		set: (category, value) => {

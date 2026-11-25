@@ -174,23 +174,26 @@ const saveThroughSession = async function saveThroughSession(
 		);
 	}
 	if (input === undefined) {
+		const staged = draft.getValues();
 		return toCommitResult(
 			session,
-			await draft.save({ source }, switches),
-			optionalPurposes(switches)
+			await draft.save({ source }),
+			optionalPurposes(switches.filter((control) => staged.has(control.id)))
 		);
 	}
 	const decided = switches.filter((control) => {
 		const purpose = purposeOf(control);
 		return purpose !== null && purpose !== 'necessary' && purpose in input;
 	});
-	for (const control of decided) {
-		const purpose = purposeOf(control) as OptionalConsentCategory;
-		session.set(control.id, input[purpose] === true);
-	}
+	const choice = new Map(
+		decided.map((control) => [
+			control.id,
+			input[purposeOf(control) as OptionalConsentCategory] === true,
+		])
+	);
 	return toCommitResult(
 		session,
-		await session.save({ source }),
+		await session.save({ draft: choice, source }),
 		optionalPurposes(decided)
 	);
 };

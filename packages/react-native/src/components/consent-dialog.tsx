@@ -379,11 +379,16 @@ export const ConsentSessionContent = ({
 
 	const toggle = (row: ConsentSessionRow, value: boolean): void => {
 		if (DRAFT_KINDS.has(row.control.kind)) {
-			draft.set(row.control.id, value);
+			draft.set(row.control.id, value, envelope ?? undefined);
 			return;
 		}
 		void run(
-			() => session.press(row.control.id, { source: 'dialog', value }),
+			() =>
+				session.press(row.control.id, {
+					source: 'dialog',
+					value,
+					view: envelope ?? undefined,
+				}),
 			false
 		);
 	};
@@ -521,7 +526,11 @@ export const ConsentSessionContent = ({
 							testID={`inth.prefs.${control.id}`}
 							onPress={() => {
 								void run(
-									() => session.press(control.id, { source: 'dialog' }),
+									() =>
+										session.press(control.id, {
+											source: 'dialog',
+											view: envelope ?? undefined,
+										}),
 									true
 								);
 							}}
@@ -535,10 +544,7 @@ export const ConsentSessionContent = ({
 					label={copy.save}
 					testID="inth.prefs.save"
 					onPress={() => {
-						void run(
-							() => draft.save({ source: 'dialog' }, rows.confirm),
-							true
-						);
+						void run(() => draft.save({ source: 'dialog' }), true);
 					}}
 					parts={parts}
 				/>

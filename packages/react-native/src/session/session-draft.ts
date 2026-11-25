@@ -1,15 +1,16 @@
 /**
  * Switches staged on a contract-2 settings screen until Save.
  *
- * The session's own `set` stages into a draft it does not expose and cannot
- * drop, so a screen that shows staged values, or resets them, stages here
- * instead and hands the values to `session.set` only as part of `save`.
- * Nothing is recorded before then.
+ * The draft holds only what the person changed, each with the control as
+ * the screen showed it when they changed it, and Save hands exactly that to
+ * `session.save` with the envelope of the last change. The session keeps
+ * none of it, so a failed save or a reset leaves nothing behind there.
+ * Nothing is recorded before Save.
  */
 
 import type { PressResult } from '../protocol/commit';
-import type { EnvelopeControl } from '../protocol/snapshot';
-import type { ConsentSession, PressOptions } from './types';
+import type { Envelope, EnvelopeControl } from '../protocol/snapshot';
+import type { ConsentSession, PressOptions, SaveOptions } from './types';
 
 /** The kinds a settings Save commits; every other control acts on press. */
 export const DRAFT_KINDS: ReadonlySet<EnvelopeControl['kind']> = new Set([
@@ -27,27 +28,25 @@ export interface SessionDraft {
 	/** Staged values; a new map after every change. */
 	readonly getValues: () => SessionDraftValues;
 	readonly subscribe: (listener: () => void) => () => void;
-	/** Stage a switch. Controls a Save does not commit are ignored. */
-	readonly set: (control: string, value: boolean) => void;
+	/**
+	 * Stage a switch as `view` showed it (default: the current envelope).
+	 * Controls a Save does not commit are ignored.
+	 */
+	readonly set: (control: string, value: boolean, view?: Envelope) => void;
 	/** Drop every staged value. */
 	readonly reset: () => void;
 	/**
-	 * Commit the staged values, plus `confirm` (the switches on screen, at
-	 * the value they show), in one save. Staged values clear once it is
-	 * recorded and stay for a retry when it is not.
+	 * Commit the staged values in one save. What it committed clears once
+	 * it is recorded; everything stays for a retry when it is not.
 	 */
-	readonly save: (
-		options?: PressOptions,
-		confirm?: readonly EnvelopeControl[]
-	) => Promise<PressResult>;
+	readonly save: (options?: PressOptions) => Promise<PressResult>;
 }
 
-const controlOf = function controlOf(
-	session: ConsentSession,
+const controlOf = (
+	envelope: Envelope | null,
 	id: string
-): EnvelopeControl | undefined {
-	return session.envelope?.controls.find((control) => control.id === id);
-};
+): EnvelopeControl | undefined =>
+	envelope?.controls.find((control) => control.id === id);
 
 /**
  * What a switch shows: its staged value, else its saved one. `unanswered`
@@ -65,6 +64,20 @@ export const shownValue = function shownValue(
 };
 
 /**
+ * Whether a staged choice no longer stands: its control is gone, locked,
+ * or was refused (or newly exercised) since the person staged it. Such a
+ * choice is dropped, so the screen shows the restriction instead of the
+ * stale choice (impl/sdk.md §3.4 rule 3).
+ */
+const overtaken = (seen: EnvelopeControl, now?: EnvelopeControl): boolean =>
+	now === undefined ||
+	(now.disabled === true && seen.disabled !== true) ||
+	(now.value === false && seen.value !== false) ||
+	(now.exercised ?? []).some(
+		(right) => !(seen.exercised ?? []).includes(right)
+	);
+
+/**
  * Create a draft over `session`.
  *
  * @param session - The session it saves through.
@@ -74,12 +87,37 @@ export const createSessionDraft = function createSessionDraft(
 	session: ConsentSession
 ): SessionDraft {
 	let values: SessionDraftValues = new Map();
+	const seen = new Map<string, EnvelopeControl>();
+	let view: Envelope | null = null;
 	const listeners = new Set<() => void>();
+	let stop: (() => void) | null = null;
 	const publish = (next: SessionDraftValues): void => {
 		values = next;
+		if (values.size === 0) {
+			seen.clear();
+			view = null;
+			stop?.();
+			stop = null;
+		}
 		for (const listener of [...listeners]) {
 			listener();
 		}
+	};
+	const revalidate = (): void => {
+		const current = session.envelope;
+		const stale = [...values.keys()].filter((id) => {
+			const was = seen.get(id);
+			return was !== undefined && overtaken(was, controlOf(current, id));
+		});
+		if (stale.length === 0) {
+			return;
+		}
+		const next = new Map(values);
+		for (const id of stale) {
+			next.delete(id);
+			seen.delete(id);
+		}
+		publish(next);
 	};
 	return {
 		getValues: () => values,
@@ -88,43 +126,31 @@ export const createSessionDraft = function createSessionDraft(
 				publish(new Map());
 			}
 		},
-		async save(options, confirm = []) {
-			const staged = new Map(values);
-			// Turning a parent off refuses what is nested under it (D23), so an
-			// untouched parent is not confirmed off over a child turned on.
-			const holding = new Set<string>();
-			for (const [id, value] of values) {
-				let parent = value ? controlOf(session, id)?.parent : undefined;
-				while (parent !== undefined) {
-					holding.add(parent);
-					parent = controlOf(session, parent)?.parent;
-				}
+		async save(options = {}) {
+			revalidate();
+			const submitted = new Map(values);
+			const saving: SaveOptions = { ...options, draft: submitted };
+			if (view !== null) {
+				saving.view = view;
 			}
-			for (const control of confirm) {
-				if (
-					DRAFT_KINDS.has(control.kind) &&
-					control.disabled !== true &&
-					!values.has(control.id) &&
-					!holding.has(control.id)
-				) {
-					staged.set(control.id, shownValue(control, staged));
-				}
-			}
-			for (const [id, value] of staged) {
-				if (controlOf(session, id) !== undefined) {
-					session.set(id, value);
-				}
-			}
-			const result = await session.save(options);
+			const result = await session.save(saving);
 			if (result.ok) {
-				publish(new Map());
+				const next = new Map(values);
+				for (const [id, value] of submitted) {
+					if (next.get(id) === value) {
+						next.delete(id);
+						seen.delete(id);
+					}
+				}
+				publish(next);
 			}
 			return result;
 		},
 		session,
-		set(control, value) {
-			const target = controlOf(session, control);
+		set(control, value, shown = session.envelope ?? undefined) {
+			const target = controlOf(shown ?? null, control);
 			if (
+				shown === undefined ||
 				target === undefined ||
 				!DRAFT_KINDS.has(target.kind) ||
 				target.disabled === true ||
@@ -132,7 +158,22 @@ export const createSessionDraft = function createSessionDraft(
 			) {
 				return;
 			}
-			publish(new Map(values).set(control, value));
+			const saved = value === (target.value === true);
+			if (saved && !values.has(control) && target.value !== 'unanswered') {
+				return;
+			}
+			const next = new Map(values);
+			if (saved && values.has(control)) {
+				// Back to what the screen showed: no edit left to commit.
+				next.delete(control);
+				seen.delete(control);
+			} else {
+				next.set(control, value);
+				seen.set(control, target);
+			}
+			view = shown;
+			stop ??= session.subscribe(revalidate);
+			publish(next);
 		},
 		subscribe(listener) {
 			listeners.add(listener);
@@ -146,7 +187,8 @@ export const createSessionDraft = function createSessionDraft(
 const roots = new WeakMap<ConsentSession, SessionDraft>();
 
 /**
- * The draft every hook outside a `ConsentDraftProvider` shares.
+ * The draft every hook outside a `ConsentDraftProvider` shares, and that
+ * the session's own `set` and `save` stage into and commit.
  *
  * @param session - The session.
  * @returns Its shared draft.

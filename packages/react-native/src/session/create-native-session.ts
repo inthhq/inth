@@ -24,6 +24,7 @@ import { getNativeInth } from '../native/module';
 import type { NativeGateSink } from './native-gate-state';
 import { connectNativeGate } from './native-gate-state';
 import { createProcessLocks } from './process-locks';
+import { rootSessionDraft } from './session-draft';
 
 /** Options for {@link createNativeConsentSession}. */
 export interface NativeConsentSessionOptions extends Omit<
@@ -131,6 +132,16 @@ export const createNativeConsentSession = function createNativeConsentSession(
 		started ??= begin();
 		return started;
 	};
+	// One draft for `set`, `useControl().set` and the stock surfaces' hooks,
+	// so `session.save()` commits what any of them staged, and only that.
+	const saveExplicit = session.save;
+	session.set = (control, value) => {
+		rootSessionDraft(session).set(control, value);
+	};
+	session.save = (saveOptions = {}) =>
+		saveOptions.draft === undefined
+			? rootSessionDraft(session).save(saveOptions)
+			: saveExplicit(saveOptions);
 	const sink = nativeGate === undefined ? nativeSink() : nativeGate;
 	const disconnectNativeGate =
 		sink === null
