@@ -764,9 +764,21 @@ export const createSurfaceController = function createSurfaceController(
 		const policy = session.view?.policy.hash;
 		if (banner.policy !== policy) {
 			// Another policy's banner is another prompt: a lift the old one
-			// asked for and core has not answered is not asked on the new.
+			// asked for is not asked on the new, answered yet or not.
 			if (banner.phase === 'open') {
 				prompts += 1;
+				if (confirm && confirmFrom === 'banner') {
+					const { requestId } = confirm;
+					confirm = null;
+					confirmFrom = undefined;
+					// Core takes it back once this read is over: a snapshot
+					// being read publishes nothing.
+					queueMicrotask(() => {
+						if (!disposed) {
+							session.cancel(requestId);
+						}
+					});
+				}
 			}
 			banner = { phase: 'unseen', policy, shown: null };
 		}
@@ -1086,7 +1098,10 @@ export const createSurfaceController = function createSurfaceController(
 		}
 		if (draftView && env) {
 			for (const id of [...draft.keys()]) {
-				if (changedSince(draftView.envelope, env, id)) {
+				// Against the view the switch itself was staged in: one made
+				// after the change it is refused for has seen it.
+				const seen = stagedAt.get(id)?.view ?? draftView;
+				if (changedSince(seen.envelope, env, id)) {
 					draft.delete(id);
 					stagedAt.delete(id);
 				}
@@ -1162,9 +1177,16 @@ export const createSurfaceController = function createSurfaceController(
 			return result;
 		}
 		if (result.ok && result.confirmationRequired) {
+			// A policy that changed meanwhile has ended the banner that asked,
+			// read yet or not.
+			reconcile();
 			if (confirm?.requestId === result.confirmationRequired.requestId) {
-				// Already open: asked again on another surface since, which
-				// this late answer does not take the question back from.
+				// Already open, asked on two surfaces: a banner's answer never
+				// takes the question back from another surface, and another
+				// surface's makes it its own, whichever comes first.
+				if (pressOptions.source !== 'banner') {
+					confirmFrom = pressOptions.source;
+				}
 			} else if (pressOptions.source === 'banner' && prompts !== asked) {
 				// The prompt that asked ended before core answered: its
 				// question is not put to anyone, and the lift stays unconfirmed.
