@@ -48,6 +48,7 @@ import type {
 import {
 	ageCell,
 	ENGINE_VERSION,
+	SETTINGS_LINK_NOTICE,
 	syntheticKey,
 } from '@inth/policy-packs/vocabulary';
 import type { WordingVariables } from '@inth/policy-packs/wording';
@@ -3394,6 +3395,8 @@ interface BuildContext {
 	notice?: { id: string; version: string };
 	/** The control pressed, when there was one: where the press was made shows what was visible (§4.6). */
 	pressed?: Control;
+	/** The layer a press with no control of its own was made on; default the pressed control's, else the first. */
+	surface?: Control['layer'];
 	/** Views the expansion was chosen in, checked before it is built (§3.4 rule 3). */
 	views?: readonly ViewCheck[];
 	gpc: boolean;
@@ -3628,63 +3631,59 @@ const lockedTextMissing = function lockedTextMissing(
 const showsLockedText = function showsLockedText(
 	core: Core,
 	env: Envelope,
-	pressed?: Control
+	pressed: Control | undefined,
+	surface: Control['layer']
 ): boolean {
 	const onSurface =
 		pressed?.kind === 'notice-at-collection-link'
 			? [pressed]
-			: env.controls.filter((c) => c.layer === (pressed?.layer ?? 'first'));
+			: env.controls.filter((c) => c.layer === surface);
 	return !onSurface.some((c) => lockedTextMissing(core, c));
 };
 
 /**
- * A press shows the surface it was on was visible (§4.6): the notices that
- * surface shows are delivered. A notice placed as a persistent link is
- * shown by that link, so a press delivers it only when made on the link,
- * or when a press on the first layer shows it (its acknowledge control
- * names it). Another persistent link (`links`), or a right's link outside
- * the first layer, carries no notice, and a press there or on the link
- * shows nothing of the first layer.
+ * A press shows the surface it was on was visible (§4.6), so the notices
+ * that surface carries are delivered: the first layer's notices for a
+ * press there, and the notice at collection for a press on its link. The
+ * settings layer, another persistent link (`links`) and a right's link
+ * outside the first layer carry none. A press delivers an objection route
+ * only from that objection switch; every other route is delivered by its
+ * switch or the settings link being seen (`markDelivered`).
  */
 const noteDelivered = function noteDelivered(
 	core: Core,
 	env: Envelope,
-	pressed?: Control
+	pressed: Control | undefined,
+	surface: Control['layer'] = pressed?.layer ?? 'first'
 ): void {
-	if (!showsLockedText(core, env, pressed)) {
+	if (!showsLockedText(core, env, pressed, surface)) {
 		// The surface lacked the pack's locked words, so what it showed was not the notice.
 		return;
 	}
 	const at = core.clock.now();
+	if (pressed?.kind === 'objection-switch' && pressed.operation !== undefined) {
+		core.routes.add(pressed.operation);
+	}
+	const notices = core.view?.policy.notices ?? [];
 	const linked = new Set(
-		(core.view?.policy.notices ?? [])
+		notices
 			.filter((n) => n.placement === 'persistent-link')
 			.map((n) => n.version)
 	);
+	const settingsLink = new Set(
+		notices.filter((n) => n.id === SETTINGS_LINK_NOTICE).map((n) => n.version)
+	);
 	const shown = env.controls.find((c) => c.kind === 'acknowledge')?.notice;
-	const onLink = pressed?.kind === 'notice-at-collection-link';
-	const onFirstLayer = pressed === undefined || pressed.layer === 'first';
-	const delivered = (notice: string) =>
-		onLink
-			? linked.has(notice)
-			: (onFirstLayer && notice === shown?.version) || !linked.has(notice);
-	if (
-		!onLink &&
-		(pressed?.group === 'links' ||
-			(pressed?.kind === 'right-link' && !onFirstLayer))
-	) {
+	let delivered: (notice: string) => boolean;
+	if (pressed?.kind === 'notice-at-collection-link') {
+		delivered = (notice) => linked.has(notice) && !settingsLink.has(notice);
+	} else if (surface === 'first' && pressed?.group !== 'links') {
+		delivered = (notice) => notice === shown?.version || !linked.has(notice);
+	} else {
 		return;
 	}
 	for (const notice of env.notices.filter(delivered)) {
 		core.deliveredNotices[notice] ??= at;
-	}
-	if (onLink) {
-		return;
-	}
-	for (const c of env.controls) {
-		if (c.kind === 'objection-switch' && c.operation !== undefined) {
-			core.routes.add(c.operation);
-		}
 	}
 };
 
@@ -4004,7 +4003,7 @@ const enqueue = async function enqueue(
 	const gpc = (core.options.readGpc ?? readGpc)();
 	// Another age's envelope is not offered (§3.3): an act may name it, but nothing in it was delivered.
 	if (ctx.env && !ageHeld(core)) {
-		noteDelivered(core, ctx.env, ctx.pressed);
+		noteDelivered(core, ctx.env, ctx.pressed, ctx.surface);
 	}
 	const built: QueuedAct[] = [];
 	const appends: Promise<void>[] = [];
@@ -6247,6 +6246,7 @@ const facade = function facade(
 					actor,
 					env,
 					notice,
+					pressed: control,
 					scope,
 					source: options.source ?? 'custom-ui',
 				}
@@ -6286,6 +6286,7 @@ const facade = function facade(
 				env,
 				scope,
 				source: options.source ?? 'custom-ui',
+				surface: options.source === 'dialog' ? 'settings' : 'first',
 			});
 		},
 		get envelope() {
@@ -6380,6 +6381,7 @@ const facade = function facade(
 				env,
 				scope,
 				source: options.source ?? 'custom-ui',
+				surface: 'settings',
 				views,
 			});
 			// The staged draft survives a save that did not go through, so the person
