@@ -1,12 +1,5 @@
-import type {
-	ConsentSnapshot,
-	LegalLinks,
-	PresentationAction,
-	PromptPosition,
-	PromptVariant,
-} from '@inth/sdk-core';
+import type { ConsentSnapshot, LegalLinks } from '@inth/sdk-core';
 import type { LegalLinksTranslations } from '@inth/sdk-translations';
-import type { SurfaceRowView } from '@inth/sdk-ui/utils/envelope-controller';
 import { resolveLegalLinkEntries } from '@inth/sdk-ui/utils/legal-links';
 
 import { classes } from '../generated/styles';
@@ -28,51 +21,6 @@ export interface SurfaceContext {
 	legalLinks: LegalLinks | undefined;
 	/** Marks an element as a `theme.slots` part and applies its overrides. */
 	slot: SlotApplier;
-	/** Contract 2: the surfaces render from the session's envelope. */
-	session?: SessionSurfaces;
-}
-
-/** Footer actions and labels one envelope layer renders with. */
-export interface SessionFooter {
-	actionGroups: PresentationAction[][];
-	orderedActions: PresentationAction[];
-	primaryActions: PresentationAction[];
-	/** The text for an action's control, when the server sent one. */
-	label: (action: PresentationAction) => string | undefined;
-	onAction: (action: PresentationAction, ctx: SurfaceContext) => void;
-	/** Links, status lines and panels rendered after the footer. */
-	extras: (ctx: SurfaceContext) => HTMLElement[];
-	/** Binds the rendered controls and observes delivery; returns a cleanup. */
-	attach: (root: HTMLElement) => () => void;
-}
-
-export interface SessionBanner extends SessionFooter {
-	/** Only the persistent links: the first layer was answered (§4.2). */
-	linksOnly: boolean;
-	title: string | undefined;
-	description: string | undefined;
-	variant: PromptVariant;
-	position: PromptPosition;
-}
-
-/** A preference row: a switch, with nested rows under it. */
-export type SessionRow = SurfaceRowView;
-
-export interface SessionPreferences extends SessionFooter {
-	rows: readonly SessionRow[];
-	toggle: (id: string, value: boolean) => void;
-}
-
-/** What `createSessionSurfaces` gives the stock surfaces. */
-export interface SessionSurfaces {
-	subscribe: (listener: () => void) => () => void;
-	/** Changes whenever what a surface shows changes. */
-	key: () => string;
-	/** `null` while no first layer is due. */
-	banner: () => SessionBanner | null;
-	preferences: () => SessionPreferences | null;
-	/** The persistent settings trigger, present when the envelope offers it. */
-	trigger: () => { attach: (element: HTMLElement) => () => void } | null;
 }
 
 /** A mounted surface. */

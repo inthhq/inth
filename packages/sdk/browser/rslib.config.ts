@@ -44,6 +44,8 @@ import { modeBundleBoundary } from './scripts/mode-bundle-boundary';
  * - `dist/inth.iab.js` — an optional replacement with the CMP and IAB UI.
  * - `dist/inth.devtools.js` — the DevTools panel as a second tag.
  * - `dist/inth.gpp.js` — IAB GPP as a second tag.
+ * - `dist/inth.session.js` — the contract-2 stock UI, loaded once `/init`
+ *   answers contract 2, so no contract-1 file carries it.
  */
 /** What core's snapshot code reads copy through, in the init script. */
 const INIT_SNAPSHOT_TRANSLATIONS = fileURLToPath(
@@ -230,6 +232,7 @@ export default defineConfig({
 		scriptTagLib('inth.iab', './src/entries/cdn-iab.ts'),
 		scriptTagLib('inth.devtools', './src/entries/cdn-devtools.ts'),
 		scriptTagLib('inth.gpp', './src/entries/cdn-gpp.ts'),
+		scriptTagLib('inth.session', './src/entries/cdn-session.ts'),
 	],
 	output: {
 		cleanDistPath: true,

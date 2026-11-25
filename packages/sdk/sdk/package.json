@@ -47,6 +47,7 @@
 		"./lib/browser/dist/inth.local.js",
 		"./lib/browser/dist/inth.offline.js",
 		"./lib/browser/dist/inth.records.js",
+		"./lib/browser/dist/inth.session.js",
 		"./lib/dev-tools/**",
 		"./lib/iab/**",
 		"./lib/translations/dist/all.js",
@@ -87,6 +88,7 @@
 		"./inth.headless.js": "./lib/browser/dist/inth.headless.js",
 		"./inth.devtools.js": "./lib/browser/dist/inth.devtools.js",
 		"./inth.gpp.js": "./lib/browser/dist/inth.gpp.js",
+		"./inth.session.js": "./lib/browser/dist/inth.session.js",
 		"./iab-client": {
 			"types": "./lib/browser/dist-types/iab.d.ts",
 			"import": "./lib/browser/dist/iab.js",

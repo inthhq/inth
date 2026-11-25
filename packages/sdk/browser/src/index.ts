@@ -81,9 +81,12 @@ export type {
 	TriggerPosition,
 } from './types';
 export { mountConsentUI } from './ui/mount';
-export { createSessionSurfaces } from './ui/session-surfaces';
-export type { SurfaceSession } from './ui/session-surfaces';
-export type { SessionSurfaces } from './ui/surface';
+export { mountSessionUI } from './ui/session-ui';
+export type {
+	SessionUIHandle,
+	SessionUIOptions,
+	SurfaceSession,
+} from './ui/session-ui';
 export { version } from './version';
 export type {
 	ConsentSnapshot,

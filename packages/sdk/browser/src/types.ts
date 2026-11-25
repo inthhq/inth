@@ -37,8 +37,6 @@ import type { ConsentDialogTriggerVisibility } from '@inth/sdk-schema/config';
 import type { ConsentManifest } from '@inth/sdk-schema/types';
 import type { Theme } from '@inth/sdk-ui/theme';
 
-import type { SessionSurfaces } from './ui/surface';
-
 /**
  * The transports a script-tag site can name without importing anything.
  * `init()` from `@inth/sdk` takes `hosted()` or a factory instead.
@@ -198,12 +196,6 @@ export interface ConsentUIOptions {
 	dialog?: boolean | ConsentDialogOptions;
 	/** Render the floating reopen button. Defaults to `false`. */
 	trigger?: boolean | ConsentTriggerOptions;
-	/**
-	 * Contract 2: render from a consent session's envelope, through
-	 * `createSessionSurfaces(session)`. The trigger then shows whenever the
-	 * envelope offers the persistent settings link.
-	 */
-	session?: SessionSurfaces;
 }
 
 /**

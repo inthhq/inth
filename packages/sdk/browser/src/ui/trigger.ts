@@ -61,7 +61,6 @@ export const createTrigger = function createTrigger(
 
 	let dragging = false;
 	let visible = false;
-	let detachLink: (() => void) | undefined;
 	// Ends the wait for the current snap; set while one runs.
 	let cancelSnap: (() => void) | undefined;
 	// The arm the slots were applied for.
@@ -301,7 +300,6 @@ export const createTrigger = function createTrigger(
 
 	return {
 		destroy() {
-			detachLink?.();
 			cancelSnap?.();
 			unsubscribeLauncher();
 			stopDocking?.();
@@ -311,20 +309,13 @@ export const createTrigger = function createTrigger(
 			element.remove();
 		},
 		sync(snapshot: ConsentSnapshot) {
-			// The envelope's persistent settings link shows whatever the
-			// prompt state is (impl/sdk.md §4.2).
-			const link = ctx.session?.trigger() ?? null;
-			visible =
-				(link !== null && snapshot.activeUI !== 'dialog') ||
-				isTriggerVisible({
-					dialogOpen: snapshot.activeUI === 'dialog',
-					hasConsentPreferences: hasConsentPreferences(snapshot),
-					promptOwed: snapshot.promptRequirement.kind !== 'none',
-					showWhen,
-				});
+			visible = isTriggerVisible({
+				dialogOpen: snapshot.activeUI === 'dialog',
+				hasConsentPreferences: hasConsentPreferences(snapshot),
+				promptOwed: snapshot.promptRequirement.kind !== 'none',
+				showWhen,
+			});
 			element.hidden = !visible;
-			detachLink?.();
-			detachLink = visible && link ? link.attach(element) : undefined;
 			const nextLabels = labels(snapshot);
 			if (
 				nextLabels.label !== renderedLabels.label ||
