@@ -21,12 +21,12 @@ import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 
 import '@inth/sdk/ui/styles/components/legal-links.css';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
-import { computed } from 'vue';
+import { computed, useSlots, watchEffect } from 'vue';
 
 import { useConsentActiveUI, useConsentSnapshot } from '../composables';
 import { useResolvedPresentation } from '../composables/use-experiment';
 import { useSurfaceTranslations } from '../composables/use-surface-translations';
-import { useSessionSurface } from '../session-surface';
+import { ignoreHostText, useSessionSurface } from '../session-surface';
 import OptOutIcon from './opt-out-icon.vue';
 
 const props = defineProps<{
@@ -60,9 +60,14 @@ const link = computed(() => {
 		...current.persistent.rights,
 		...current.rightEntries.map((entry) => entry.control),
 	];
+	// Every word is the pack's (§5): a right marked with the CPPA icon names
+	// the link, with the icon; else it reads `link.privacy-choices`.
+	const marked = rights.find((right) => right.icon === OPT_OUT_ICON_KIND);
 	return {
-		icon: rights.some((right) => right.icon === OPT_OUT_ICON_KIND),
-		label: translations.value.rights.privacyChoices,
+		icon: marked !== undefined,
+		label: marked
+			? current.text.label(marked)
+			: current.slots['link.privacy-choices'],
 		variant: 'choices' as const,
 	};
 });
@@ -74,6 +79,13 @@ const onClick = function onClick() {
 	}
 	activeUI.value = 'dialog';
 };
+// Contract 2: slot text never replaces the pack's (§5).
+const slots = useSlots();
+watchEffect(() => {
+	if (session.value) {
+		ignoreHostText('PrivacyChoicesLink', { default: slots.default });
+	}
+});
 </script>
 
 <template>
@@ -91,6 +103,7 @@ const onClick = function onClick() {
 			v-if="link.icon"
 			:class="legalLinkStyles.optOutIcon"
 		/>
-		<slot>{{ link.label }}</slot>
+		<template v-if="session">{{ link.label }}</template>
+		<slot v-else>{{ link.label }}</slot>
 	</button>
 </template>

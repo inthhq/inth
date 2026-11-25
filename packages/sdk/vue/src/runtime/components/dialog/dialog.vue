@@ -221,21 +221,47 @@ const open = computed(
 );
 // Phone sheets take the prompt's resolved phone edge style, which the
 // policy and a Card's own rule (always inset) have already settled.
-const edgeStyle = computed(
-	() =>
-		resolveConsentPresentation({
-			policy: snapshot.value.policyRule,
-			presentation: presentation.value,
-			surface: 'prompt',
-		}).container?.phone.edgeStyle ?? 'inset'
+// Under a session, the envelope's (the project config's) phone layout.
+const edgeStyle = computed(() =>
+	sessionSurface.value
+		? (sessionSurface.value.layout?.phone.edgeStyle ?? 'inset')
+		: (resolveConsentPresentation({
+				policy: snapshot.value.policyRule,
+				presentation: presentation.value,
+				surface: 'prompt',
+			}).container?.phone.edgeStyle ?? 'inset')
 );
 const saveSource = computed<SaveUISource | undefined>(() => {
 	const value = props.uiSource ?? 'dialog';
 	return SAVE_SOURCES.has(value) ? (value as SaveUISource) : undefined;
 });
+/** Contract 1's copy. A session's dialog reads none of it. */
 const copy = computed(() =>
 	resolvePrivacyChoicesDialogCopy(translations.value, { eu: eu.value })
 );
+/**
+ * The main layer's words: under a session, every one is the pack's
+ * (`dialog.*`, §5); a slot it lacks renders empty and the controller
+ * reports it.
+ */
+const mainText = computed(() => {
+	const current = sessionSurface.value;
+	if (!current) {
+		return {
+			close: copy.value.close,
+			done: copy.value.done,
+			savedCue: copy.value.savedCue,
+			title: copy.value.title,
+		};
+	}
+	const { slots } = current;
+	return {
+		close: slots['dialog.close'],
+		done: slots['dialog.done'],
+		savedCue: slots['dialog.saved-cue'],
+		title: slots['dialog.title'],
+	};
+});
 const sale = computed(() => resolveSaleRight(snapshot.value));
 const gpcLocked = computed(
 	() => sale.value.available && sale.value.lock === 'gpc-active'
@@ -562,10 +588,24 @@ const legal = computed(() => {
 	const key: ConsentLegalLinkKey = eu.value ? 'cookiePolicy' : 'privacyPolicy';
 	const chosen = config.value.dialogLegalLinks;
 	const keys = chosen ? chosen.filter((link) => link === key) : [key];
+	const current = sessionSurface.value;
+	if (!current) {
+		return resolveLegalLinkEntries(
+			config.value.legalLinks,
+			keys,
+			translations.value.legalLinks
+		)[0];
+	}
+	// Contract 2: the pack's label (`link.*`); a host `label` never replaces it.
+	const link = config.value.legalLinks?.[key];
+	const label =
+		current.slots[
+			key === 'cookiePolicy' ? 'link.cookie-policy' : 'link.privacy-policy'
+		];
 	return resolveLegalLinkEntries(
-		config.value.legalLinks,
+		link ? { [key]: { ...link, label: undefined } } : undefined,
 		keys,
-		translations.value.legalLinks
+		{ [key]: label }
 	)[0];
 });
 const saleCategory = computed(() => sale.value.category);
@@ -651,10 +691,14 @@ const mainStatus = computed(() =>
 		? announcementText(state.value.announcement)
 		: ''
 );
-// The GPC note replaces the intro, never both (LAY-04).
-const intro = computed(() =>
-	!eu.value && gpcLocked.value ? null : copy.value.intro
-);
+// The GPC note replaces the intro, never both (LAY-04). Under a session,
+// the pack's intro.
+const intro = computed(() => {
+	if (sessionSurface.value) {
+		return sessionSurface.value.slots['dialog.intro'];
+	}
+	return !eu.value && gpcLocked.value ? null : copy.value.intro;
+});
 
 // The dialog joins the render check while it shows (§4.6).
 watch(
@@ -664,6 +708,29 @@ watch(
 	},
 	{ flush: 'post', immediate: true }
 );
+/**
+ * With both rights and choices, each section takes the pack's heading
+ * (`dialog.heading.*`).
+ */
+const SessionHeading = (headingProps: { section: 'rights' | 'choices' }) => {
+	const current = sessionSurface.value;
+	if (
+		!current ||
+		current.rightEntries.length === 0 ||
+		current.rowViews.length === 0
+	) {
+		return null;
+	}
+	return h(
+		'h3',
+		{
+			class: styles.rightTitle,
+			'data-testid': `consent-dialog-heading-${headingProps.section}`,
+		},
+		current.slots[`dialog.heading.${headingProps.section}`]
+	);
+};
+SessionHeading.props = ['section'];
 /** The envelope's rights first (§4.2): each right with its status, Allow again and the two-step confirmation. */
 const SessionRights = () => {
 	const current = sessionSurface.value;
@@ -685,6 +752,8 @@ const SessionRights = () => {
 			)
 		: null;
 };
+/** The settings footer's actions: Save commits the draft, Accept and Reject press theirs. */
+const SESSION_FOOTER_ACTIONS = new Set<string>(['accept', 'reject', 'save']);
 const SESSION_TEST_IDS: Partial<Record<string, string>> = {
 	accept: 'consent-dialog-accept-all',
 	reject: 'consent-dialog-reject-all',
@@ -702,11 +771,6 @@ const SessionFooter = () => {
 		return null;
 	}
 	const equal = current.parts.equalWeight(footer, config.value.theme);
-	const stock: Partial<Record<string, string>> = {
-		accept: copy.value.acceptAll,
-		reject: copy.value.rejectAll,
-		save: copy.value.save,
-	};
 	const button = (action: SurfaceAction) => {
 		const control = footer.controls[action];
 		// Save commits the draft; it is no envelope control of its own.
@@ -734,20 +798,20 @@ const SessionFooter = () => {
 				variant: look?.variant,
 			},
 			() => {
-				const label = current.labels[action] ?? stock[action] ?? action;
-				// A locked control keeps the pack's text (§4.2 locked controls).
+				// The control's pack text, in its own language (§5.4); Save,
+				// no envelope control, reads `control.save`.
 				const entry = bound
 					? current.envelope?.controls.find((c) => c.id === bound)
 					: undefined;
 				return entry
-					? current.parts.controlLabel(current, entry, label)
-					: label;
+					? current.parts.controlLabel(current, entry)
+					: (current.labels[action] ?? '');
 			}
 		);
 	};
 	return footer.actionGroups.map((group) => {
 		const buttons = group
-			.filter((action) => stock[action] !== undefined)
+			.filter((action) => SESSION_FOOTER_ACTIONS.has(action))
 			.map(button);
 		const groupClass = equal.groupClass(group);
 		return groupClass && buttons.length > 1
@@ -785,9 +849,9 @@ const SessionFooter = () => {
 			<Layer
 				ref="mainRef"
 				:id-prefix="`${prefix}-main`"
-				:title="copy.title"
+				:title="mainText.title"
 				:intro="intro"
-				:close-label="copy.close"
+				:close-label="mainText.close"
 				:status="mainStatus"
 				:nested="false"
 				:top="!sheetOpen"
@@ -797,7 +861,9 @@ const SessionFooter = () => {
 				@close="close"
 			>
 				<template v-if="sessionSurface">
+					<SessionHeading section="rights" />
 					<SessionRights />
+					<SessionHeading section="choices" />
 					<SessionRows
 						:rows="sessionSurface.rowViews"
 						:actions="sessionSurface.actions"
@@ -968,8 +1034,8 @@ const SessionFooter = () => {
 					>
 						<DoneButton
 							:cue="shownSheet ? 0 : cue"
-							:label="copy.done"
-							:cue-label="copy.savedCue"
+							:label="mainText.done"
+							:cue-label="mainText.savedCue"
 							test-id="consent-dialog-done"
 							@click="close"
 						/>

@@ -79,7 +79,8 @@ export const provideConsentSession = function provideConsentSession(
 ): Readonly<Ref<SessionSurface | null>> {
 	const activeUI = useConsentActiveUI();
 	const config = useConsentConfig();
-	// The host's prompt presentation; a stock banner's own props replace it.
+	// The host's prompt presentation, read only for `blockUntilChoice`; a
+	// stock banner's own prop replaces it.
 	const presentation = useResolvedPresentation();
 	const instance = getCurrentInstance();
 	// The parts' stylesheet loads with the session, never with a contract-1
@@ -124,16 +125,13 @@ export const provideConsentSession = function provideConsentSession(
 				state.value = null;
 				return;
 			}
-			const prompt = presentation.value?.prompt;
+			// The envelope decides the container and edge style; the host
+			// may only ask the prompt to block until a choice.
+			const blockUntilChoice = presentation.value?.prompt?.blockUntilChoice;
 			const controller = createSurfaceController(session, {
 				adapter: createVueSurfaceAdapter(),
-				presentation: prompt
-					? {
-							blockUntilChoice: prompt.blockUntilChoice,
-							container: prompt.container,
-							edgeStyle: prompt.edgeStyle,
-						}
-					: undefined,
+				presentation:
+					blockUntilChoice === undefined ? undefined : { blockUntilChoice },
 			});
 			current.value = { controller, session };
 			state.value = controller.getState();

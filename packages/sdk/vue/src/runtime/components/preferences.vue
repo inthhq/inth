@@ -283,14 +283,17 @@ const contentId = function contentId(index: number): string {
 	return `inth-preference-item-content-${uid}-${index}`;
 };
 
-const labels = computed(() => ({
-	...resolveActionLabels(
-		init.value?.translations?.translations as
-			| Parameters<typeof resolveActionLabels>[0]
-			| undefined
-	),
-	...session.value?.labels,
-}));
+// Contract 2: every label is the pack's; a slot it lacks renders empty
+// and the controller reports it.
+const labels = computed<Partial<Record<PresentationAction, string>>>(() =>
+	session.value
+		? session.value.labels
+		: resolveActionLabels(
+				init.value?.translations?.translations as
+					| Parameters<typeof resolveActionLabels>[0]
+					| undefined
+			)
+);
 
 /** The envelope control a footer action presses; Save commits the draft and is none. */
 const actionControl = function actionControl(action: PresentationAction) {
@@ -374,7 +377,13 @@ const sessionRow = function sessionRow(row: SurfaceRowView): VNode | null {
 		return null;
 	}
 	const { components } = config.value;
-	const nested = row.note !== undefined || row.children.length > 0;
+	const nested =
+		row.description !== undefined ||
+		row.note !== undefined ||
+		row.children.length > 0;
+	/** `lang` for row text in another language than the surface (§5.4). */
+	const textLang = (lang: string | undefined) =>
+		lang === undefined || lang === current.text.language ? undefined : lang;
 	return h(
 		'div',
 		mergeProps(
@@ -438,7 +447,26 @@ const sessionRow = function sessionRow(row: SurfaceRowView): VNode | null {
 							'data-testid': `consent-widget-nested-${row.id}`,
 						},
 						[
-							row.note === undefined ? null : h('p', row.note),
+							row.description === undefined
+								? null
+								: h(
+										'p',
+										{
+											'data-testid': `consent-widget-description-${row.id}`,
+											lang: textLang(row.descriptionLang),
+										},
+										row.description
+									),
+							row.note === undefined
+								? null
+								: h(
+										'p',
+										{
+											'data-testid': `consent-widget-note-${row.id}`,
+											lang: textLang(row.noteLang),
+										},
+										row.note
+									),
 							...row.children.map(sessionRow),
 						]
 					)

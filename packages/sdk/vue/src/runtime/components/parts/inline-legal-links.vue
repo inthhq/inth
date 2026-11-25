@@ -18,17 +18,36 @@ import { slotAttrs } from '../../utils/slot-attrs';
  */
 const props = defineProps<{
 	links: readonly ConsentLegalLinkKey[];
+	/**
+	 * Contract 2: the pack's label of each link it names. Only those links
+	 * show, and a host `label` never replaces the pack's.
+	 */
+	labels?: Partial<Record<ConsentLegalLinkKey, string>>;
 }>();
 
 const config = useConsentConfig();
 const translations = useSurfaceTranslations();
-const entries = computed(() =>
-	resolveLegalLinkEntries(
-		config.value.legalLinks,
-		[...props.links],
-		translations.value.legalLinks
-	)
-);
+const entries = computed(() => {
+	const { labels } = props;
+	if (!labels) {
+		return resolveLegalLinkEntries(
+			config.value.legalLinks,
+			[...props.links],
+			translations.value.legalLinks
+		);
+	}
+	const links = config.value.legalLinks;
+	const shown = props.links.filter((key) => labels[key] !== undefined);
+	const unlabelled = links
+		? Object.fromEntries(
+				shown.map((key) => [
+					key,
+					links[key] && { ...links[key], label: undefined },
+				])
+			)
+		: undefined;
+	return resolveLegalLinkEntries(unlabelled, shown, labels);
+});
 </script>
 
 <!-- The tags sit tight against the text on purpose: a line break beside an interpolation would render as an extra space. -->

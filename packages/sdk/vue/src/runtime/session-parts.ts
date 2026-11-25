@@ -68,13 +68,16 @@ export const refuseOverride = function refuseOverride(
 	}
 };
 
-/** A control's label, with `lang` and `dir` when it is in another language than the surface (§5.4). */
+/**
+ * A control's pack label, with `lang` and `dir` when it is in another
+ * language than the surface (§5.4). A label the pack lacks renders nothing;
+ * the controller reports it.
+ */
 export const controlLabel = function controlLabel(
 	surface: SessionSurface,
-	control: SurfaceControl,
-	fallback?: string
+	control: SurfaceControl
 ): VNodeChild {
-	const label = surface.text.labelOf(control, fallback);
+	const label = surface.text.labelOf(control);
 	if (!label) {
 		return null;
 	}
@@ -238,14 +241,7 @@ const rightLink = function rightLink(
 				type: 'button',
 			}
 		),
-		groupLabel ?? [
-			controlLabel(
-				surface,
-				entry,
-				entry.kind === 'close' ? surface.closeText : undefined
-			),
-			optOutIcon(entry),
-		]
+		groupLabel ?? [controlLabel(surface, entry), optOutIcon(entry)]
 	);
 };
 

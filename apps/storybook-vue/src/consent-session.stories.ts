@@ -27,7 +27,11 @@ const SessionScope = defineComponent({
 	template: '<ConsentBanner /><ConsentDialog /><ConsentDialogTrigger />',
 });
 
-/** The stock components from a contract-2 envelope, on mocked v2 routes. */
+/**
+ * The stock components from a contract-2 envelope, on mocked v2 routes.
+ * Each place's container is the project config's (`PLACE_PRESENTATION`):
+ * the envelope lays the banner out, and every word is the pack's.
+ */
 const SessionStory = defineComponent({
 	components: { SessionScope },
 	props: {
@@ -73,19 +77,31 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** DE: a choice with reject on the first layer and per-vendor rows in settings. */
+/**
+ * DE: a choice with reject on the first layer and per-vendor rows in
+ * settings, in the Card at the start the project config picks for DE.
+ */
 export const GermanyChoice: Story = { args: { place: 'DE' } };
 
-/** US-CA: a notice with the right link, its status and the GPC status line. */
+/**
+ * US-CA: a notice with the right link, its status and the GPC status line,
+ * in the flush bottom Banner the project config picks for US-CA.
+ */
 export const CaliforniaNotice: Story = { args: { gpc: true, place: 'US-CA' } };
 
-/** GB: a choice for marketing; measurement objectable from the persistent settings link. */
+/**
+ * GB: a choice for marketing; measurement objectable from the persistent
+ * settings link. The project config picks a Drawer at the end for GB.
+ */
 export const UnitedKingdom: Story = { args: { place: 'GB' } };
 
-/** A 13–15 year old: the guardian step needs a parent or guardian. */
+/**
+ * A 13–15 year old: the guardian step needs a parent or guardian, in the
+ * flush bottom Drawer the project config picks for this place.
+ */
 export const JointConsent: Story = { args: { place: 'joint' } };
 
-/** DE with Customize pressed: the settings rows and footer open in place. */
+/** DE with Customize pressed: the settings rows and footer open in place in the Card. */
 export const CustomizeOpen: Story = {
 	args: { place: 'DE' },
 	play: sessionCustomizeOpen,

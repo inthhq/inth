@@ -85,6 +85,9 @@ const props = withDefaults(
 	}
 );
 
+/** Replaced by the app's bundler. */
+declare const process: { env: { NODE_ENV?: string } };
+
 const LazyOptInConfirmation = defineChunkComponent(
 	'LazyOptInConfirmation',
 	() => importComponent(() => import('../opt-in-confirmation.vue'))
@@ -99,22 +102,35 @@ const { actionGroups, presentation } = useConsentPolicyActions(
 		edgeStyle: props.edgeStyle,
 	})
 );
-// Contract 2: the session's controller resolves the layout from the
-// envelope and the host's presentation, and decides when a banner is owed
-// (impl/sdk.md §4.2).
+// Contract 2: the session's controller lays the prompt out from the
+// envelope's container (the project config's choice), and decides when a
+// banner is owed (impl/sdk.md §4.2). `container` and `edgeStyle` do not
+// change it; the host may only ask it to block until a choice.
 const sessionSurface = useSessionSurface();
 const hostPresentation = useResolvedPresentation();
-const promptOptions = computed(() => {
-	const stock = hostPresentation.value?.prompt;
-	return {
-		blockUntilChoice: props.blockUntilChoice ?? stock?.blockUntilChoice,
-		container: props.container ?? stock?.container,
-		edgeStyle: props.edgeStyle ?? stock?.edgeStyle,
-	};
-});
+const blockUntilChoice = computed(
+	() =>
+		props.blockUntilChoice ?? hostPresentation.value?.prompt?.blockUntilChoice
+);
 watch(
-	[promptOptions, () => sessionSurface.value?.controller],
-	([options, controller]) => controller?.setPresentation(options),
+	[blockUntilChoice, () => sessionSurface.value?.controller],
+	([block, controller]) =>
+		controller?.setPresentation({ blockUntilChoice: block }),
+	{ immediate: true }
+);
+let warnedLayout = false;
+watch(
+	() =>
+		sessionSurface.value !== null &&
+		(props.container !== undefined || props.edgeStyle !== undefined),
+	(ignored) => {
+		if (ignored && !warnedLayout && process.env.NODE_ENV !== 'production') {
+			warnedLayout = true;
+			console.warn(
+				"@inth/vue: a contract-2 session takes the banner's container and edge style from the project config; ConsentBanner's `container` and `edgeStyle` are ignored."
+			);
+		}
+	},
 	{ immediate: true }
 );
 const resolvedContainer = computed(() =>

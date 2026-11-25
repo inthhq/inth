@@ -55,6 +55,17 @@ const langOf = (row: SurfaceRowView) =>
 const nameId = (row: SurfaceRowView) =>
 	`${props.idPrefix}-row-${row.id.replace(/[^\w-]/gu, '-')}`;
 const noteId = (row: SurfaceRowView) => `${nameId(row)}-note`;
+const descriptionId = (row: SurfaceRowView) => `${nameId(row)}-description`;
+/** `lang` for row text in another language than the surface (§5.4). */
+const textLang = (lang: string | undefined) =>
+	lang === undefined || lang === surface.value?.text.language
+		? undefined
+		: lang;
+/** The row's description and note, which describe its switch. */
+const describedBy = (row: SurfaceRowView) =>
+	[row.description ? descriptionId(row) : '', row.note ? noteId(row) : '']
+		.filter(Boolean)
+		.join(' ') || undefined;
 /** The surface's category group, or a row's nested group under it. */
 const groupAttrs = computed(() =>
 	props.nestedIn === undefined
@@ -91,9 +102,20 @@ const groupAttrs = computed(() =>
 						{{ row.title }}
 					</span>
 					<span
+						v-if="row.description"
+						:class="styles.categoryDescription"
+						:id="descriptionId(row)"
+						:lang="textLang(row.descriptionLang)"
+						:data-testid="`consent-widget-description-${row.id}`"
+					>
+						{{ row.description }}
+					</span>
+					<span
 						v-if="row.note"
 						:class="styles.categoryDescription"
 						:id="noteId(row)"
+						:lang="textLang(row.noteLang)"
+						:data-testid="`consent-widget-note-${row.id}`"
 					>
 						{{ row.note }}
 					</span>
@@ -103,7 +125,7 @@ const groupAttrs = computed(() =>
 					:checked="row.checked"
 					:disabled="row.disabled"
 					:aria-label="row.title"
-					:aria-describedby="row.note ? noteId(row) : undefined"
+					:aria-describedby="describedBy(row)"
 					:data-inth-control="row.id"
 					:data-testid="`consent-widget-switch-${row.id}`"
 					@change="(next: boolean) => actions.toggle(row.id, next)"

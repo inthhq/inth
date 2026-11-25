@@ -45,6 +45,7 @@ import type { SurfaceHost } from '@inth/sdk/ui/utils/envelope-controller';
 import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
 import type { SurfaceActions } from '@inth/sdk/ui/utils/envelope-surface';
 import { prefersReducedMotion } from '@inth/sdk/ui/utils/reduced-motion';
+import type { SurfaceSlot } from '@inth/sdk/ui/utils/surface-slots';
 import {
 	computed,
 	h,
@@ -451,28 +452,46 @@ const bundle = computed(() =>
 const gpc = computed(
 	() => resolveOptOutState(snapshot.value).lock === 'gpc-active'
 );
-const stockCopy = computed(() =>
+/** Contract 1's copy. A session's surface reads none of it. */
+const copy = computed(() =>
 	resolvePrivacyChoicesBannerCopy(translations.value, {
 		bundle: bundle.value,
 		gpc: gpc.value,
 		variant: variant.value,
 	})
 );
-// Under a session the title and body are the pack's (§4.2).
-const copy = computed(() => {
+/**
+ * Every word a session's surface shows is the pack's (§4.2): a slot the
+ * pack lacks renders empty, and the controller reports it.
+ */
+const slotText = (slot: SurfaceSlot): string =>
+	sessionSurface.value?.slots[slot] ?? '';
+// The banner keeps the first layer's text it opened with after delivery
+// ends the first layer.
+const titleText = computed(() => {
 	const current = sessionSurface.value;
-	if (!current) {
-		return stockCopy.value;
-	}
-	const title = current.title ?? stockCopy.value.title;
-	const description = current.description ?? stockCopy.value.description;
-	return {
-		...stockCopy.value,
-		barDescription: description,
-		description,
-		title,
-	};
+	return current
+		? (sessionBanner.value?.title?.text ?? current.title ?? '')
+		: copy.value.title;
 });
+const bodyText = computed(() => {
+	const current = sessionSurface.value;
+	return current
+		? (sessionBanner.value?.body?.text ?? current.description ?? '')
+		: copy.value.description;
+});
+const barBodyText = computed(() =>
+	sessionSurface.value ? bodyText.value : copy.value.barDescription
+);
+/** The policy links' labels under a session: the pack's, for the links it names. */
+const sessionLinkLabels = computed(() =>
+	sessionSurface.value
+		? {
+				cookiePolicy: slotText('link.cookie-policy'),
+				privacyPolicy: slotText('link.privacy-policy'),
+			}
+		: undefined
+);
 /** `lang` and `dir` for first-layer text kept in another language (§5.4). */
 const sessionTextAttrs = (which: 'title' | 'body') => {
 	const shown = sessionBanner.value?.[which];
@@ -529,7 +548,9 @@ const expand = () => {
 	panelWanted.value = true;
 	pendingPanelFocus = true;
 	session.expand();
-	session.announce(copy.value.expanded);
+	session.announce(
+		sessionSurface.value ? slotText('announce.expanded') : copy.value.expanded
+	);
 };
 const warm = () => {
 	void preload(loadPanel);
@@ -752,11 +773,11 @@ const sessionAct = (
 	}
 	// The outcome is announced as the prompt leaves (BNR-06).
 	if (action === 'reject') {
-		committed = copy.value.rejected;
+		committed = slotText('announce.rejected');
 	} else if (action === 'dismiss') {
 		committed = '';
 	} else if (action !== 'customize') {
-		committed = copy.value.saved;
+		committed = slotText('announce.saved');
 	}
 	const actions =
 		layer === 'first'
@@ -771,30 +792,6 @@ const sessionControl = (
 ) => {
 	const control = actions.controls[action];
 	return control === 'save' ? undefined : control;
-};
-/** The stock text of a footer action, for a pack that sends none. */
-const sessionLabel = (
-	action: PresentationAction,
-	layer: 'first' | 'settings',
-	inBar: boolean
-): string => {
-	const stock: Record<PresentationAction, string> =
-		layer === 'first'
-			? {
-					accept: copy.value.accept,
-					customize: inBar ? copy.value.expandBar : copy.value.expand,
-					dismiss: copy.value.ok,
-					reject: copy.value.reject,
-					save: copy.value.save,
-				}
-			: {
-					accept: copy.value.acceptExpanded,
-					customize: copy.value.expand,
-					dismiss: copy.value.ok,
-					reject: copy.value.rejectExpanded,
-					save: copy.value.save,
-				};
-	return sessionSurface.value?.labels[action] ?? stock[action];
 };
 /**
  * The envelope's actions in its groups, each button bound to its control.
@@ -851,14 +848,14 @@ const SessionActionRow = (rowProps: {
 				variant: shared?.variant,
 			},
 			() => {
-				// A locked control keeps the pack's text (§4.2 locked controls).
+				// The control's pack text, in its own language (§5.4); Save,
+				// no envelope control, reads `control.save`.
 				const entry = control
 					? shownIn?.controls.find((c) => c.id === control)
 					: undefined;
-				const label = sessionLabel(action, layer, inBar);
 				return entry
-					? current.parts.controlLabel(current, entry, label)
-					: label;
+					? current.parts.controlLabel(current, entry)
+					: (current.labels[action] ?? '');
 			}
 		);
 	};
@@ -930,7 +927,7 @@ watch(
 					? sessionBanner.view.envelope.hash
 					: snapshot.policyRule.prompt
 			"
-			:data-container="sessionSurface?.container ?? undefined"
+			:data-container="sessionSurface?.layout?.desktop.placement"
 			:data-placement="layout.placement"
 			:data-flow="layout.flow"
 			:data-edge-style="layout.edgeStyle"
@@ -995,7 +992,7 @@ watch(
 							:id="ids.title"
 							data-testid="consent-banner-title"
 						>
-							{{ copy.title }}
+							{{ titleText }}
 						</h2>
 						<div :class="presentation.row">
 							<p
@@ -1009,7 +1006,11 @@ watch(
 								:ref="descriptionRef"
 								data-testid="consent-banner-description"
 							>
-								{{ copy.barDescription }}<InlineLegalLinks :links="barLinks" />
+								{{ barBodyText
+								}}<InlineLegalLinks
+									:links="barLinks"
+									:labels="sessionLinkLabels"
+								/>
 							</p>
 							<SessionLinks v-if="sessionSurface" />
 							<div
@@ -1090,7 +1091,7 @@ watch(
 								:id="ids.title"
 								data-testid="consent-banner-title"
 							>
-								{{ copy.title }}
+								{{ titleText }}
 							</h2>
 							<p
 								v-bind="{
@@ -1103,7 +1104,11 @@ watch(
 								:ref="descriptionRef"
 								data-testid="consent-banner-description"
 							>
-								{{ copy.description }}<InlineLegalLinks :links="links" />
+								{{ bodyText
+								}}<InlineLegalLinks
+									:links="links"
+									:labels="sessionLinkLabels"
+								/>
 							</p>
 							<SessionLinks v-if="sessionSurface" />
 						</div>

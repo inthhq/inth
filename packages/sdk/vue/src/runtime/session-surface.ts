@@ -45,3 +45,32 @@ const NO_SESSION: Readonly<Ref<SessionSurface | null>> = shallowRef(null);
 /** The session surface; its value is `null` without a provided session (contract 1). */
 export const useSessionSurface = (): Readonly<Ref<SessionSurface | null>> =>
 	inject(symbolSessionSurface, NO_SESSION);
+
+/** Replaced by the app's bundler. */
+declare const process: { env: { NODE_ENV?: string } };
+const warnedHostText = new Set<string>();
+
+/**
+ * Reports, once per component and prop, host text given to a stock
+ * component under a contract-2 session: a warning in development, ignored
+ * either way. Every word comes from the policy pack; the project's
+ * `wording` is where a site changes it (impl/sdk.md §5).
+ */
+export const ignoreHostText = function ignoreHostText(
+	component: string,
+	props: Readonly<Record<string, unknown>>
+): void {
+	if (process.env.NODE_ENV === 'production') {
+		return;
+	}
+	for (const [prop, value] of Object.entries(props)) {
+		const key = `${component}:${prop}`;
+		if (value === undefined || value === null || warnedHostText.has(key)) {
+			continue;
+		}
+		warnedHostText.add(key);
+		console.warn(
+			`[inth] ${component}'s \`${prop}\` is ignored under a contract-2 session: every word comes from the policy pack. Change it with the project's wording instead.`
+		);
+	}
+};
