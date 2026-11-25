@@ -36,7 +36,7 @@ import {
 } from '../libs/storage-keys';
 import { vendorAxisActive } from '../libs/vendors';
 import { loaderRuleOf } from '../modules/catalogue-rule';
-import type { LoaderRule } from '../modules/gate-key';
+import type { GateDeclaration, LoaderRule } from '../modules/gate-key';
 import { declarationGate } from '../modules/gate-key';
 import {
 	deniedVendorIds,
@@ -48,7 +48,6 @@ import {
 	SUBJECT_CODES,
 } from '../modules/persistence/writer/encode';
 import { isCallbackOnly } from '../modules/script-loader/callback-only';
-import { scriptDeclaration } from '../modules/script-loader/eligibility';
 import { readScriptRegistry } from '../modules/script-loader/registry';
 import { createRegistryVerifier } from '../modules/script-loader/signature';
 import { createScriptSourceResolver } from '../modules/script-loader/sources';
@@ -632,10 +631,18 @@ const contractTwoStartPlan = function contractTwoStartPlan(
 		const load = loaderRuleOf(script);
 		return load && 'anyOf' in load ? { allOf: load.anyOf } : load;
 	};
-	const quiet = { deprecated: () => undefined, loaderRule };
+	const declaration = (script: Script): GateDeclaration => ({
+		alwaysLoad: script.alwaysLoad,
+		category: script.category,
+		load: loaderRule(script),
+		operation: script.operation,
+		purpose: script.purpose,
+		service: script.service,
+		vendor: script.vendor,
+	});
 	const scripts = serverStartCandidates(options, failedPredicates).flatMap(
 		(script) =>
-			declarationGate(scriptDeclaration(script, quiet), view, () => false).open
+			declarationGate(declaration(script), view, () => false).open
 				? [{ hasConsent: true, script }]
 				: []
 	);
