@@ -1,0 +1,49 @@
+{
+	"state": {
+		"grants": [
+			{
+				"actor": "subject",
+				"at": "2026-06-01T00:00:05.000Z",
+				"eventId": "evt-req-accept-all",
+				"legacy": false,
+				"operation": "purpose:experience",
+				"purpose": "experience",
+				"scope": "device"
+			},
+			{
+				"actor": "subject",
+				"at": "2026-06-01T00:00:05.000Z",
+				"eventId": "evt-req-accept-all",
+				"legacy": false,
+				"operation": "purpose:functionality",
+				"purpose": "functionality",
+				"scope": "device"
+			},
+			{
+				"actor": "subject",
+				"at": "2026-06-01T00:00:05.000Z",
+				"eventId": "evt-req-accept-all",
+				"legacy": false,
+				"operation": "purpose:marketing",
+				"purpose": "marketing",
+				"scope": "device"
+			},
+			{
+				"actor": "subject",
+				"at": "2026-06-01T00:00:05.000Z",
+				"eventId": "evt-req-accept-all",
+				"legacy": false,
+				"operation": "purpose:measurement",
+				"purpose": "measurement",
+				"scope": "device"
+			}
+		],
+		"notices": [],
+		"objections": [],
+		"pendingLifts": [],
+		"refusals": [],
+		"revision": "r1",
+		"rights": [],
+		"signals": []
+	}
+}

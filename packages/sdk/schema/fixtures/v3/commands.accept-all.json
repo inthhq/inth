@@ -1,0 +1,190 @@
+{
+	"commands": [
+		{
+			"action": "grant",
+			"actor": {
+				"type": "subject"
+			},
+			"control": "accept-all",
+			"decisions": [
+				{
+					"constraintSources": ["law"],
+					"operation": "purpose:experience",
+					"purpose": "experience",
+					"value": true
+				},
+				{
+					"constraintSources": ["law"],
+					"operation": "purpose:functionality",
+					"purpose": "functionality",
+					"value": true
+				},
+				{
+					"constraintSources": ["law"],
+					"operation": "purpose:marketing",
+					"purpose": "marketing",
+					"value": true
+				},
+				{
+					"constraintSources": ["law"],
+					"operation": "purpose:measurement",
+					"purpose": "measurement",
+					"value": true
+				}
+			],
+			"envelope": "envelope:004f3459d51278dfdd2a9656d60ac1786ede8058e819e145ccf34edc12c2306d",
+			"expectedRevision": "root",
+			"idempotencyKey": "req-accept-all#0",
+			"kind": "consent.saved",
+			"occurredAt": "2026-06-01T00:00:05.000Z",
+			"requestId": "req-accept-all",
+			"scope": "device",
+			"source": "banner",
+			"target": "prompt",
+			"viewRevision": "root",
+			"wording": {
+				"codeLabels": [],
+				"language": "en",
+				"slots": [
+					"firstLayer.title",
+					"firstLayer.body",
+					"control.accept-all",
+					"control.reject-all",
+					"control.settings-link"
+				],
+				"templateSet": "template-set:7d12a5c8e88da96e4ab2a72bdf775712dfc6a4a36a461d5b39efed6f7fa776c0",
+				"variables": {}
+			}
+		}
+	],
+	"envelopeBody": {
+		"container": {
+			"position": "start",
+			"type": "card"
+		},
+		"controls": [
+			{
+				"grants": {
+					"operations": [],
+					"purposes": [
+						"experience",
+						"functionality",
+						"marketing",
+						"measurement"
+					]
+				},
+				"group": "primary",
+				"id": "accept-all",
+				"kind": "accept-all",
+				"layer": "first",
+				"locked": false,
+				"required": true,
+				"weight": "equal",
+				"scope": "device",
+				"viewRevision": "root"
+			},
+			{
+				"group": "primary",
+				"id": "reject-all",
+				"kind": "reject-all",
+				"layer": "first",
+				"locked": false,
+				"refuses": {
+					"operations": [],
+					"purposes": [
+						"experience",
+						"functionality",
+						"marketing",
+						"measurement"
+					]
+				},
+				"required": true,
+				"weight": "equal",
+				"scope": "device",
+				"viewRevision": "root"
+			},
+			{
+				"group": "purpose:functionality",
+				"id": "purpose:functionality",
+				"kind": "purpose-switch",
+				"layer": "settings",
+				"locked": false,
+				"purposes": ["functionality"],
+				"required": true,
+				"value": "unanswered",
+				"scope": "device",
+				"viewRevision": "root"
+			},
+			{
+				"group": "purpose:experience",
+				"id": "purpose:experience",
+				"kind": "purpose-switch",
+				"layer": "settings",
+				"locked": false,
+				"purposes": ["experience"],
+				"required": true,
+				"value": "unanswered",
+				"scope": "device",
+				"viewRevision": "root"
+			},
+			{
+				"group": "purpose:measurement",
+				"id": "purpose:measurement",
+				"kind": "purpose-switch",
+				"layer": "settings",
+				"locked": false,
+				"purposes": ["measurement"],
+				"required": true,
+				"value": "unanswered",
+				"scope": "device",
+				"viewRevision": "root"
+			},
+			{
+				"group": "purpose:marketing",
+				"id": "purpose:marketing",
+				"kind": "purpose-switch",
+				"layer": "settings",
+				"locked": false,
+				"purposes": ["marketing"],
+				"required": true,
+				"value": "unanswered",
+				"scope": "device",
+				"viewRevision": "root"
+			},
+			{
+				"group": "primary",
+				"id": "settings-link",
+				"kind": "settings-link",
+				"layer": "first",
+				"locked": false,
+				"required": true,
+				"scope": "device",
+				"viewRevision": "root"
+			}
+		],
+		"edgeStyle": "inset",
+		"engine": "0.0.0+e1",
+		"equalProminence": true,
+		"firstLayer": "choice",
+		"languages": {
+			"default": "en",
+			"offer": ["en"]
+		},
+		"notices": [],
+		"onClose": "nothing",
+		"onContinue": "nothing",
+		"rejectOnFirstLayer": true,
+		"hash": "envelope:004f3459d51278dfdd2a9656d60ac1786ede8058e819e145ccf34edc12c2306d"
+	},
+	"observedSignals": [],
+	"property": "shop.example",
+	"sdk": "web@0.0.0-alpha.0",
+	"shown": {
+		"age": "unknown",
+		"artifact": "artifact:14c1b2a1686f3bf88625c61ad9ef113bd2d1f4cdd389e9b0c09a7fda0f7f4cdc",
+		"language": "en",
+		"policy": "policy:fa8b9617dda2133653e718553c2f4df62f46d6ec0e9c8b5040ee16052727b241",
+		"territory": "FR"
+	},
+	"subjectId": "sub_fixture_eu_01"
+}

@@ -1,0 +1,281 @@
+/**
+ * `POST /v1/consent/commands` for schema 3. Every act is one command; the
+ * client sends them in batches whose `shown` block names what the visitor
+ * was shown, with no context token.
+ */
+
+import type {
+	Activity as V3Activity,
+	Purpose as V3Purpose,
+} from '@inth/policy-packs/types';
+import * as v from 'valibot';
+
+import {
+	v3ActivitySchema,
+	v3AgeParamSchema,
+	v3HashSchema,
+	v3InstantSchema,
+	v3PurposeSchema,
+	v3RevisionSchema,
+	v3ScopeSchema,
+} from './common.model';
+import { v3StateSchema } from './state.model';
+
+export const v3ActionSchema = v.picklist([
+	'grant',
+	'refuse',
+	'withdraw',
+	'object',
+	'opt-out',
+	'limit',
+	'lift',
+	'acknowledge',
+	'dismiss',
+	'signal',
+	'respond',
+]);
+export type V3Action = v.InferOutput<typeof v3ActionSchema>;
+
+export const v3CommandKindSchema = v.picklist([
+	'consent.saved',
+	'notice.acknowledged',
+	'prompt.dismissed',
+	'opt_out.recorded',
+	'opt_out.lifted',
+	'signal.applied',
+]);
+export type V3CommandKind = v.InferOutput<typeof v3CommandKindSchema>;
+
+/** `purpose:<p>` | `operation:<key>` | `right:<id>` | `notice:<scope>` | `prompt` | `request:<id>`. */
+export type V3CommandTarget =
+	| `purpose:${V3Purpose}`
+	| `operation:${string}`
+	| `right:${string}`
+	| `notice:${'device' | 'known-person'}`
+	| 'prompt'
+	| `request:${string}`;
+
+export const v3CommandTargetSchema = v.pipe(
+	v.string(),
+	v.regex(
+		/^(?:purpose:(?:necessary|functionality|experience|measurement|marketing)|operation:\S+|right:\S+|notice:(?:device|known-person)|prompt|request:\S+)$/u
+	)
+) as v.GenericSchema<string, V3CommandTarget>;
+
+export type V3Scope = 'device' | 'known-person';
+
+export const v3ActorInfoSchema = v.object({
+	authorization: v.optional(
+		v.object({
+			kind: v.picklist(['signed-permission', 'guardian', 'account']),
+			ref: v.string(),
+		})
+	),
+	confirmedBy: v.optional(v.picklist(['subject', 'guardian'])),
+	preparedBy: v.optional(v.literal('agent')),
+	type: v.picklist([
+		'subject',
+		'guardian',
+		'agent',
+		'business',
+		'operator',
+		'system',
+	]),
+});
+export type V3Actor = v.InferOutput<typeof v3ActorInfoSchema>;
+
+/** One decision a command carries; a separate grant names its activity. */
+export const v3DecisionSchema = v.object({
+	activity: v.optional(v3ActivitySchema),
+	constraintSources: v.array(v.string()),
+	operation: v.string(),
+	purpose: v3PurposeSchema,
+	value: v.boolean(),
+});
+export type V3Decision = v.InferOutput<typeof v3DecisionSchema>;
+
+export const v3WordingVariableSchema = v.variant('kind', [
+	v.object({ kind: v.literal('text'), value: v.string() }),
+	v.object({
+		kind: v.literal('count'),
+		plural: v.picklist(['zero', 'one', 'two', 'few', 'many', 'other']),
+		value: v.number(),
+	}),
+	v.object({
+		formatted: v.string(),
+		kind: v.literal('date'),
+		value: v.string(),
+	}),
+]);
+export type V3WordingVariable = v.InferOutput<typeof v3WordingVariableSchema>;
+
+export const v3CodeLabelSchema = v.object({
+	nfc: v.optional(v.literal(false)),
+	slot: v.string(),
+	source: v.literal('code'),
+	text: v.nullable(v.string()),
+});
+export type V3CodeLabel = v.InferOutput<typeof v3CodeLabelSchema>;
+
+export const v3CommandWordingSchema = v.object({
+	codeLabels: v.array(v3CodeLabelSchema),
+	language: v.string(),
+	slots: v.array(v.string()),
+	templateSet: v3HashSchema,
+	variables: v.record(v.string(), v3WordingVariableSchema),
+});
+export type V3CommandWording = v.InferOutput<typeof v3CommandWordingSchema>;
+
+export const v3AdapterRecordSchema = v.object({
+	kind: v.string(),
+	nativeInput: v.nullable(v.string()),
+	output: v.string(),
+	version: v.string(),
+});
+export type V3AdapterRecord = v.InferOutput<typeof v3AdapterRecordSchema>;
+
+/** One command as the SDK sends it. */
+export const v3WireCommandSchema = v.object({
+	action: v3ActionSchema,
+	actor: v3ActorInfoSchema,
+	adapters: v.optional(v.array(v3AdapterRecordSchema)),
+	bindings: v.optional(
+		v.array(v.object({ activity: v3ActivitySchema, right: v.string() }))
+	),
+	control: v.optional(v.string()),
+	decisions: v.optional(v.array(v3DecisionSchema)),
+	envelope: v.optional(v3HashSchema),
+	expectedRevision: v3RevisionSchema,
+	idempotencyKey: v.pipe(v.string(), v.minLength(1)),
+	kind: v3CommandKindSchema,
+	/** `notice.acknowledged` only: the notice version acknowledged (`notice:…`). */
+	notice: v.optional(v3HashSchema),
+	occurredAt: v3InstantSchema,
+	requestId: v.pipe(v.string(), v.minLength(1)),
+	right: v.optional(v.string()),
+	scope: v3ScopeSchema,
+	signal: v.optional(v.literal('gpc')),
+	source: v.optional(
+		v.picklist([
+			'banner',
+			'dialog',
+			'widget',
+			'custom-ui',
+			'agent-tool',
+			'signal',
+		])
+	),
+	step: v.optional(v.picklist([1, 2])),
+	target: v3CommandTargetSchema,
+	viewRevision: v.optional(v3RevisionSchema),
+	wording: v.optional(v3CommandWordingSchema),
+});
+export interface V3WireCommand {
+	kind: V3CommandKind;
+	action: V3Action;
+	target: V3CommandTarget;
+	scope: V3Scope;
+	idempotencyKey: string;
+	requestId: string;
+	expectedRevision: string;
+	occurredAt: string;
+	actor: V3Actor;
+	source?:
+		| 'banner'
+		| 'dialog'
+		| 'widget'
+		| 'custom-ui'
+		| 'agent-tool'
+		| 'signal';
+	control?: string;
+	envelope?: string;
+	viewRevision?: string;
+	decisions?: V3Decision[];
+	wording?: V3CommandWording;
+	/** `notice.acknowledged` only: the notice version acknowledged (`notice:…`). */
+	notice?: string;
+	right?: string;
+	step?: 1 | 2;
+	signal?: 'gpc';
+	bindings?: { activity: V3Activity; right: string }[];
+	adapters?: V3AdapterRecord[];
+}
+
+/** What the visitor was shown when this batch's commands were built. */
+export const v3ShownSchema = v.object({
+	age: v3AgeParamSchema,
+	artifact: v3HashSchema,
+	language: v.pipe(v.string(), v.minLength(1)),
+	policy: v3HashSchema,
+	territory: v.nullable(v.string()),
+});
+export type V3Shown = v.InferOutput<typeof v3ShownSchema>;
+
+export const V3_BATCH_MAX_COMMANDS = 20;
+export const V3_BATCH_MAX_BYTES = 32 * 1024;
+/** A larger `envelopeBody` fails the whole batch with `422 invalid_command`. */
+export const V3_ENVELOPE_BODY_MAX_BYTES = 16 * 1024;
+
+/** The request body. 1..20 commands, ≤ 32 KiB, applied in order. */
+export const v3CommandBatchSchema = v.object({
+	commands: v.pipe(
+		v.array(v3WireCommandSchema),
+		v.minLength(1),
+		v.maxLength(V3_BATCH_MAX_COMMANDS)
+	),
+	envelopeBody: v.optional(v.unknown()),
+	identityToken: v.optional(v.string()),
+	observedSignals: v.array(v.literal('gpc')),
+	property: v.nullable(v.string()),
+	sdk: v.pipe(v.string(), v.minLength(1)),
+	shown: v3ShownSchema,
+	subjectId: v.pipe(v.string(), v.minLength(1)),
+});
+
+export interface V3CommandBatch {
+	subjectId: string;
+	property: string | null;
+	shown: V3Shown;
+	sdk: string;
+	identityToken?: string;
+	observedSignals: 'gpc'[];
+	envelopeBody?: unknown;
+	commands: V3WireCommand[];
+}
+
+export const parseV3CommandBatch = (input: unknown): V3CommandBatch =>
+	v.parse(v3CommandBatchSchema, input);
+
+export const v3CommandResultSchema = v.variant('status', [
+	v.object({
+		effective: v.boolean(),
+		eventId: v.string(),
+		idempotencyKey: v.string(),
+		receipt: v.optional(v.nullable(v.string())),
+		resultingRevision: v3RevisionSchema,
+		status: v.picklist(['recorded', 'replayed']),
+		verification: v.picklist([
+			'verified',
+			'mismatch',
+			'legacy',
+			'unverifiable',
+		]),
+		verificationReason: v.optional(v.nullable(v.string())),
+	}),
+	v.object({
+		code: v.string(),
+		idempotencyKey: v.string(),
+		status: v.literal('refused'),
+	}),
+]);
+
+export const v3CommandsResponseSchema = v.object({
+	results: v.array(v3CommandResultSchema),
+	state: v3StateSchema,
+});
+
+export type V3CommandResult = v.InferOutput<typeof v3CommandResultSchema>;
+export type V3CommandsResponse = v.InferOutput<typeof v3CommandsResponseSchema>;
+
+export const parseV3CommandsResponse = (input: unknown): V3CommandsResponse =>
+	v.parse(v3CommandsResponseSchema, input);

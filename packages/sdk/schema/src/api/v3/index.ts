@@ -1,0 +1,93 @@
+/**
+ * Schemas for schema 3 of the consent routes: `/v1/consent/init`,
+ * `/v1/consent/manifest`, `/v1/consent/state` and `/v1/consent/commands`.
+ *
+ * @packageDocumentation
+ */
+
+export {
+	type V3AgeInput,
+	type V3AgeRange,
+	V3_AGE_MAX,
+	ageRangeFromLegacyBand,
+	ageRangeOf,
+	encodeAgeParam,
+	isV3AgeRange,
+	parseAgeParam,
+} from './age.model';
+
+export {
+	v3AgeInputSchema,
+	v3AgeParamSchema,
+	v3HashSchema,
+	v3InstantSchema,
+	v3PeriodSchema,
+} from './common.model';
+
+export {
+	type V3Constraint,
+	type V3Container,
+	type V3Duties,
+	type V3EnvelopeInputs,
+	type V3InitOutput,
+	type V3InitQuery,
+	type V3Notice,
+	type V3Operation,
+	type V3Policy,
+	type V3Resolution,
+	type V3Right,
+	type V3SignalBinding,
+	type V3Wording,
+	V3_DEFAULT_CONTAINER,
+	isV3InitBody,
+	parseV3InitOutput,
+	safeParseV3InitOutput,
+	v3ContainerSchema,
+	v3InitOutputSchema,
+	v3PolicySchema,
+} from './init.model';
+
+export {
+	type V3Manifest,
+	V3_FALLBACK_TERRITORY,
+	parseV3Manifest,
+	v3ManifestSchema,
+} from './manifest.model';
+
+export {
+	type V3State,
+	type V3StateRequest,
+	type V3StateResponse,
+	emptyV3State,
+	parseV3StateResponse,
+	v3StateResponseSchema,
+	v3StateSchema,
+} from './state.model';
+
+export {
+	type V3Action,
+	type V3Actor,
+	type V3AdapterRecord,
+	type V3CodeLabel,
+	type V3CommandBatch,
+	type V3CommandKind,
+	type V3CommandResult,
+	type V3CommandTarget,
+	type V3CommandWording,
+	type V3CommandsResponse,
+	type V3Decision,
+	type V3Scope,
+	type V3Shown,
+	type V3WireCommand,
+	type V3WordingVariable,
+	V3_BATCH_MAX_BYTES,
+	V3_BATCH_MAX_COMMANDS,
+	V3_ENVELOPE_BODY_MAX_BYTES,
+	parseV3CommandBatch,
+	parseV3CommandsResponse,
+	v3CommandBatchSchema,
+	v3CommandResultSchema,
+	v3CommandsResponseSchema,
+	v3ShownSchema,
+	v3WireCommandSchema,
+} from './commands.model';

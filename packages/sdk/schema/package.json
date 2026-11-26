@@ -66,12 +66,18 @@
 			"types": "./dist-types/api/v2/index.d.ts",
 			"import": "./dist/api/v2/index.js",
 			"default": "./dist/api/v2/index.js"
+		},
+		"./v3": {
+			"types": "./dist-types/api/v3/index.d.ts",
+			"import": "./dist/api/v3/index.js",
+			"default": "./dist/api/v3/index.js"
 		}
 	},
 	"scripts": {
 		"build": "rslib build && node ../../../scripts/normalize-dist-types.mjs",
 		"check-types": "tsrs --noEmit && tsrs -p tsconfig.type-tests.json",
 		"dev": "sh -c 'rslib build --no-dts --no-clean && rslib build --watch --no-dts --no-clean'",
+		"fixtures:v3:write": "vpx scripts/generate-v3-fixtures.ts",
 		"fmt": "vp fmt -c ../../../oxfmt.sdk.config.ts .",
 		"lint": "vp lint -c ../../../oxlint.sdk.config.ts ./src",
 		"test": "vp test run --passWithNoTests",
