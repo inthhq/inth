@@ -61,7 +61,14 @@ const meta = {
 	parameters: { layout: 'fullscreen' },
 	render: (args, { loaded }) => {
 		const { providers } = consentApplication({
-			options: editableConsentOptions,
+			options: {
+				...editableConsentOptions,
+				// The host's URLs; the pack labels them (`link.*`).
+				legalLinks: {
+					cookiePolicy: { href: '#cookies' },
+					privacyPolicy: { href: '#privacy' },
+				},
+			},
 		});
 		return {
 			applicationConfig: {
