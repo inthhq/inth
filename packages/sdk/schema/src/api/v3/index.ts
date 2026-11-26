@@ -1,6 +1,7 @@
 /**
  * Schemas for schema 3 of the consent routes: `/v1/consent/init`,
- * `/v1/consent/manifest`, `/v1/consent/state` and `/v1/consent/commands`.
+ * `/v1/consent/manifest`, `/v1/consent/wording`, `/v1/consent/state` and
+ * `/v1/consent/commands`.
  *
  * @packageDocumentation
  */
@@ -17,6 +18,7 @@ export {
 } from './age.model';
 
 export {
+	V3_ROUTES,
 	v3AgeInputSchema,
 	v3AgeParamSchema,
 	v3HashSchema,
@@ -51,18 +53,31 @@ export {
 
 export {
 	type V3Manifest,
+	type V3WordingRef,
 	V3_FALLBACK_TERRITORY,
 	parseV3Manifest,
 	v3ManifestSchema,
+	v3WordingRefSchema,
 } from './manifest.model';
+
+export {
+	type V3WordingQuery,
+	type V3WordingResponse,
+	parseV3Wording,
+	safeParseV3Wording,
+	v3WordingQuerySchema,
+	v3WordingResponseSchema,
+} from './wording.model';
 
 export {
 	type V3State,
 	type V3StateRequest,
 	type V3StateResponse,
+	type V3StateRevisions,
 	emptyV3State,
 	parseV3StateResponse,
 	v3StateResponseSchema,
+	v3StateRevisionsSchema,
 	v3StateSchema,
 } from './state.model';
 

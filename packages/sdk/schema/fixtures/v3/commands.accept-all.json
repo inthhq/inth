@@ -183,6 +183,7 @@
 		"age": "unknown",
 		"artifact": "artifact:14c1b2a1686f3bf88625c61ad9ef113bd2d1f4cdd389e9b0c09a7fda0f7f4cdc",
 		"language": "en",
+		"pending": [],
 		"policy": "policy:fa8b9617dda2133653e718553c2f4df62f46d6ec0e9c8b5040ee16052727b241",
 		"revisions": {
 			"device": "root",

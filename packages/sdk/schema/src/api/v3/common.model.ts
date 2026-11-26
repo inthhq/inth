@@ -14,6 +14,15 @@ import * as v from 'valibot';
 
 import { isV3AgeRange, parseAgeParam } from './age.model';
 
+/** Route paths below the project URL for schema 3. */
+export const V3_ROUTES = {
+	commands: '/v1/consent/commands',
+	init: '/v1/consent/init',
+	manifest: '/v1/consent/manifest',
+	state: '/v1/consent/state',
+	wording: '/v1/consent/wording',
+} as const;
+
 export const v3PurposeSchema = v.picklist(PURPOSES);
 export const v3ActivitySchema = v.picklist(ACTIVITIES);
 export const v3RequirementSchema = v.picklist(REQUIREMENTS);

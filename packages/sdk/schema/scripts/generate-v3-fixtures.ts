@@ -36,12 +36,16 @@ import type {
 import { templateSetHash } from '@inth/policy-packs/wording';
 import type { WordingTemplateSet } from '@inth/policy-packs/wording';
 
-import type {
-	V3CommandBatch,
-	V3CommandsResponse,
-	V3InitOutput,
-	V3State,
-	V3StateResponse,
+import {
+	V3_FALLBACK_TERRITORY,
+	type V3CommandBatch,
+	type V3CommandsResponse,
+	type V3InitOutput,
+	type V3Manifest,
+	type V3Policy,
+	type V3State,
+	type V3StateResponse,
+	type V3Wording,
 } from '../src/api/v3';
 
 const OPTIONAL_PURPOSES: readonly Purpose[] = [
@@ -165,38 +169,8 @@ const resolveWithStockWording = function resolveWithStockWording(
 	return { policy, templates };
 };
 
-const toV3InitOutput = function toV3InitOutput(
-	artifact: Artifact,
-	policy: ResolvedPolicy,
-	templates: WordingTemplateSet,
-	place: Territory,
-	activePacks: readonly string[]
-): V3InitOutput {
-	const languageDefault = policy.duties.languageDefault ?? 'en';
-	const offer = [...(policy.duties.languagesOffer ?? [languageDefault])];
-	const slots = (templates.languages[languageDefault] ?? []).map(
-		([slot, text, locked, lang]): [string, string, boolean, string] => [
-			slot,
-			text,
-			locked,
-			lang,
-		]
-	);
-	const envelopeInputs: V3InitOutput['envelopeInputs'] = {
-		adapters: (artifact.config.adapters ?? []).map((a) => ({
-			kind: a.kind,
-			version: a.version,
-		})),
-		agentOptOutRequiresSignedPermission:
-			policy.agentOptOutRequiresSignedPermission,
-		legalLinks: {},
-		services: [],
-	};
-	if (policy.reaskAfter !== undefined) {
-		envelopeInputs.reaskAfter = policy.reaskAfter;
-	}
-
-	const coverage: V3InitOutput['policy']['coverage'] = {
+const toV3Policy = function toV3Policy(policy: ResolvedPolicy): V3Policy {
+	const coverage: V3Policy['coverage'] = {
 		status: policy.coverage.status,
 		territory: policy.coverage.territory,
 	};
@@ -204,26 +178,25 @@ const toV3InitOutput = function toV3InitOutput(
 		coverage.entry = { ...policy.coverage.entry };
 	}
 
-	const operations: V3InitOutput['policy']['operations'] =
-		policy.operations.map((o) => {
-			const op: V3InitOutput['policy']['operations'][number] = {
-				id: o.key,
-				purpose: o.purposes[0] ?? 'functionality',
-				service: o.service,
-				synthetic: o.synthetic,
-				vendor: o.vendor,
-			};
-			if (o.purposes.length > 1) {
-				op.alsoServes = o.purposes.slice(1);
-			}
-			if (o.requires && o.requires.length > 0) {
-				op.requires = [...o.requires];
-			}
-			return op;
-		});
+	const operations: V3Policy['operations'] = policy.operations.map((o) => {
+		const op: V3Policy['operations'][number] = {
+			id: o.key,
+			purpose: o.purposes[0] ?? 'functionality',
+			service: o.service,
+			synthetic: o.synthetic,
+			vendor: o.vendor,
+		};
+		if (o.purposes.length > 1) {
+			op.alsoServes = o.purposes.slice(1);
+		}
+		if (o.requires && o.requires.length > 0) {
+			op.requires = [...o.requires];
+		}
+		return op;
+	});
 
-	const rights: V3InitOutput['policy']['rights'] = policy.rights.map((r) => {
-		const right: V3InitOutput['policy']['rights'][number] = {
+	const rights: V3Policy['rights'] = policy.rights.map((r) => {
+		const right: V3Policy['rights'][number] = {
 			activities: [...r.activities],
 			id: r.id,
 			pack: r.pack,
@@ -248,6 +221,77 @@ const toV3InitOutput = function toV3InitOutput(
 	});
 
 	return {
+		constraints: policy.constraints.map((c) => ({
+			...c,
+			sources: [...c.sources],
+		})),
+		coverage,
+		duties: policy.duties as V3Policy['duties'],
+		hash: policy.hash,
+		notices: policy.notices.map((n) => ({
+			...n,
+			operations: [...n.operations],
+		})),
+		operations,
+		presentation: {
+			close: policy.close,
+			container: policy.container,
+			edgeStyle: policy.edgeStyle,
+		},
+		rights,
+		signals: policy.signals.map((s) => ({ ...s })),
+	};
+};
+
+const toV3Wording = function toV3Wording(
+	templates: WordingTemplateSet,
+	language: string,
+	languageDefault: string,
+	offer: readonly string[],
+	templateSet: string
+): V3Wording {
+	const slots = (templates.languages[language] ?? []).map(
+		([slot, text, locked, lang]): [string, string, boolean, string] => [
+			slot,
+			text,
+			locked,
+			lang,
+		]
+	);
+	return {
+		default: languageDefault,
+		language,
+		offer: [...offer],
+		placeholders: {},
+		slots,
+		templateSet,
+	};
+};
+
+const toV3InitOutput = function toV3InitOutput(
+	artifact: Artifact,
+	policy: ResolvedPolicy,
+	templates: WordingTemplateSet,
+	place: Territory,
+	activePacks: readonly string[]
+): V3InitOutput {
+	const languageDefault = policy.duties.languageDefault ?? 'en';
+	const offer = [...(policy.duties.languagesOffer ?? [languageDefault])];
+	const envelopeInputs: V3InitOutput['envelopeInputs'] = {
+		adapters: (artifact.config.adapters ?? []).map((a) => ({
+			kind: a.kind,
+			version: a.version,
+		})),
+		agentOptOutRequiresSignedPermission:
+			policy.agentOptOutRequiresSignedPermission,
+		legalLinks: {},
+		services: [],
+	};
+	if (policy.reaskAfter !== undefined) {
+		envelopeInputs.reaskAfter = policy.reaskAfter;
+	}
+
+	return {
 		ageBounds: [...artifact.ageBounds],
 		artifact: {
 			config: digest('config', artifact.config),
@@ -257,27 +301,7 @@ const toV3InitOutput = function toV3InitOutput(
 			release: artifact.release,
 		},
 		envelopeInputs,
-		policy: {
-			constraints: policy.constraints.map((c) => ({
-				...c,
-				sources: [...c.sources],
-			})),
-			coverage,
-			duties: policy.duties as V3InitOutput['policy']['duties'],
-			hash: policy.hash,
-			notices: policy.notices.map((n) => ({
-				...n,
-				operations: [...n.operations],
-			})),
-			operations,
-			presentation: {
-				close: policy.close,
-				container: policy.container,
-				edgeStyle: policy.edgeStyle,
-			},
-			rights,
-			signals: policy.signals.map((s) => ({ ...s })),
-		},
+		policy: toV3Policy(policy),
 		resolution: {
 			age: { input: 'unknown', source: 'none' },
 			at: AT,
@@ -287,14 +311,13 @@ const toV3InitOutput = function toV3InitOutput(
 		},
 		schema: 3,
 		serverTime: AT,
-		wording: {
-			default: languageDefault,
-			language: languageDefault,
+		wording: toV3Wording(
+			templates,
+			languageDefault,
+			languageDefault,
 			offer,
-			placeholders: {},
-			slots,
-			templateSet: policy.templateSet ?? templateSetHash(templates),
-		},
+			policy.templateSet ?? templateSetHash(templates)
+		),
 	};
 };
 
@@ -371,6 +394,10 @@ const toV3State = function toV3State(
 			return entry;
 		}),
 		revision: state.seq === 0 ? 'root' : `r${state.seq}`,
+		revisions: {
+			device: state.revisions.device,
+			'known-person': state.revisions['known-person'],
+		},
 		rights: state.rights.map((r) => ({
 			eventId: `evt-${r.requestId}`,
 			exercisedAt: r.at,
@@ -395,8 +422,121 @@ export interface V3FixtureSet {
 	'commands.response.json': V3CommandsResponse;
 	'init.eu-opt-in.json': V3InitOutput;
 	'init.us-ca-opt-out.json': V3InitOutput;
+	'manifest.json': V3Manifest;
 	'state.json': V3StateResponse;
+	'wording.en.json': V3Wording;
 }
+
+const buildManifestAndWording = function buildManifestAndWording(): {
+	manifest: V3Manifest;
+	wording: V3Wording;
+} {
+	const eu = euOptInScenario();
+	const ca = usCaOptOutScenario();
+	const artifact = artifactFor({
+		config: {
+			presentation: [
+				{
+					close: false,
+					container: { position: 'start', type: 'card' },
+					edgeStyle: 'inset',
+					where: ['FR'],
+				},
+				{
+					close: true,
+					container: { edge: 'bottom', type: 'banner' },
+					edgeStyle: 'flush',
+					where: ['US-CA'],
+				},
+			],
+		},
+		coverage: { ...eu.coverage, ...ca.coverage },
+		packs: [...eu.packs, ...ca.packs],
+		services: [],
+	});
+	const frFirst = resolve(artifact, { age: 'unknown', at: AT, place: 'FR' });
+	const caFirst = resolve(artifact, { age: 'unknown', at: AT, place: 'US-CA' });
+	const fbFirst = resolve(artifact, { age: 'unknown', at: AT, place: 'GB' });
+	const templates = stockTemplateSet({
+		languageDefault: 'en',
+		languages: ['en'],
+		policy: {
+			...frFirst,
+			constraints: [
+				...frFirst.constraints,
+				...caFirst.constraints,
+				...fbFirst.constraints,
+			],
+			rights: [...frFirst.rights, ...caFirst.rights, ...fbFirst.rights],
+		},
+		project: artifact.config.wording,
+		vendors: artifact.config.vendors,
+	});
+	const templateSet = templateSetHash(templates);
+	const frPolicy = resolve(artifact, {
+		age: 'unknown',
+		at: AT,
+		place: 'FR',
+		templateSet: templates,
+	});
+	const caPolicy = resolve(artifact, {
+		age: 'unknown',
+		at: AT,
+		place: 'US-CA',
+		templateSet: templates,
+	});
+	const fbPolicy = resolve(artifact, {
+		age: 'unknown',
+		at: AT,
+		place: 'GB',
+		templateSet: templates,
+	});
+	const policies: Record<string, V3Policy> = {};
+	for (const p of [fbPolicy, frPolicy, caPolicy]) {
+		policies[p.hash] = toV3Policy(p);
+	}
+	const envelopeInputs: V3Manifest['envelopeInputs'] = {
+		adapters: (artifact.config.adapters ?? []).map((a) => ({
+			kind: a.kind,
+			version: a.version,
+		})),
+		agentOptOutRequiresSignedPermission:
+			frPolicy.agentOptOutRequiresSignedPermission,
+		legalLinks: {},
+		services: [],
+	};
+	const manifest: V3Manifest = {
+		ageBounds: [...artifact.ageBounds],
+		artifact: {
+			config: digest('config', artifact.config),
+			digest: artifact.digest,
+			engine: artifact.engine,
+			registration: null,
+			release: artifact.release,
+		},
+		envelopeInputs,
+		issuedAt: AT,
+		policies,
+		schema: 3,
+		table: [
+			[V3_FALLBACK_TERRITORY, 'unknown', fbPolicy.hash],
+			['FR', 'unknown', frPolicy.hash],
+			['US-CA', 'unknown', caPolicy.hash],
+		],
+		territories: {
+			FR: { parent: 'EU' },
+			'US-CA': { parent: 'US' },
+		},
+		validUntil: null,
+		wording: {
+			default: 'en',
+			offer: ['en'],
+			templateSet,
+		},
+	};
+	const wording = toV3Wording(templates, 'en', 'en', ['en'], templateSet);
+	return { manifest, wording };
+};
 
 export const buildV3Fixtures = function buildV3Fixtures(): V3FixtureSet {
 	const euArtifact = artifactFor(euOptInScenario());
@@ -484,6 +624,7 @@ export const buildV3Fixtures = function buildV3Fixtures(): V3FixtureSet {
 			age: 'unknown',
 			artifact: euInit.artifact.digest,
 			language: euInit.wording.language,
+			pending: [],
 			policy: euInit.policy.hash,
 			revisions: { device: 'root', 'known-person': 'root' },
 			territory: euInit.resolution.place.territory,
@@ -496,7 +637,10 @@ export const buildV3Fixtures = function buildV3Fixtures(): V3FixtureSet {
 		actor: { type: 'subject' },
 		expectedRevision: command.expectedRevision,
 		idempotencyKey: command.idempotencyKey,
-		observed: acceptBatch.shown.revisions,
+		observed: {
+			pending: acceptBatch.shown.pending,
+			revisions: acceptBatch.shown.revisions,
+		},
 		observedSignals: acceptBatch.observedSignals,
 		occurredAt: command.occurredAt,
 		requestId: command.requestId,
@@ -528,13 +672,16 @@ export const buildV3Fixtures = function buildV3Fixtures(): V3FixtureSet {
 		state: wireState,
 	};
 	const stateResponse: V3StateResponse = { state: wireState };
+	const { manifest, wording } = buildManifestAndWording();
 
 	return {
 		'commands.accept-all.json': acceptBatch,
 		'commands.response.json': commandsResponse,
 		'init.eu-opt-in.json': euInit,
 		'init.us-ca-opt-out.json': caInit,
+		'manifest.json': manifest,
 		'state.json': stateResponse,
+		'wording.en.json': wording,
 	};
 };
 

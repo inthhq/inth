@@ -43,6 +43,10 @@
 		"pendingLifts": [],
 		"refusals": [],
 		"revision": "r1",
+		"revisions": {
+			"device": "r1",
+			"known-person": "root"
+		},
 		"rights": [],
 		"signals": []
 	}

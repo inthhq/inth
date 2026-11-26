@@ -222,6 +222,7 @@ export const v3ShownSchema = v.strictObject({
 	age: v3AgeParamSchema,
 	artifact: v3HashSchema,
 	language: v.pipe(v.string(), v.minLength(1)),
+	pending: v.array(v.pipe(v.string(), v.minLength(1))),
 	policy: v3HashSchema,
 	revisions: v3ShownRevisionsSchema,
 	territory: v.nullable(v.string()),

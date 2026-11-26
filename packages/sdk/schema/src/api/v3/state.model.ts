@@ -16,6 +16,13 @@ import {
 	v3ScopeSchema,
 } from './common.model';
 
+/** Last server-confirmed revision per scope (`known-person` is `'root'` without proven identity). */
+export const v3StateRevisionsSchema = v.object({
+	device: v3RevisionSchema,
+	'known-person': v3RevisionSchema,
+});
+export type V3StateRevisions = v.InferOutput<typeof v3StateRevisionsSchema>;
+
 export const v3StateSchema = v.object({
 	grants: v.array(
 		v.object({
@@ -65,6 +72,7 @@ export const v3StateSchema = v.object({
 		})
 	),
 	revision: v3RevisionSchema,
+	revisions: v3StateRevisionsSchema,
 	rights: v.array(
 		v.object({
 			eventId: v.string(),
@@ -109,6 +117,7 @@ export const emptyV3State = function emptyV3State(): V3State {
 		pendingLifts: [],
 		refusals: [],
 		revision: 'root',
+		revisions: { device: 'root', 'known-person': 'root' },
 		rights: [],
 		signals: [],
 	};
