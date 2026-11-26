@@ -27,6 +27,7 @@ import {
 	buildReconcilePass,
 	hasScriptConsent,
 	isConsentPending,
+	isInitFailed,
 } from './script-eligibility.model';
 import { pinRegistryFiles } from './script-files';
 import type { FilePin } from './script-files';
@@ -515,6 +516,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 				([key, gate]) => lastGates?.get(key)?.open === gate.open
 			));
 	let lastConsentPending: boolean | null = null;
+	let lastInitFailed: boolean | null = null;
 
 	// Under contract 2 an operation's gate can close while every purpose
 	// permission stays the same, so the gates and the policy that keys them
@@ -535,7 +537,8 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			snapshot.evaluationPolicy === lastEvaluationPolicy &&
 			snapshot.vendorChoice === lastVendorChoice &&
 			snapshot.vendors === lastVendors &&
-			isConsentPending(snapshot) === lastConsentPending
+			isConsentPending(snapshot) === lastConsentPending &&
+			isInitFailed(snapshot) === lastInitFailed
 		);
 	};
 
@@ -607,6 +610,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		lastScopeMode = snapshot.policyRule.scopeMode;
 		lastIab = snapshot.iab;
 		lastConsentPending = isConsentPending(snapshot);
+		lastInitFailed = isInitFailed(snapshot);
 
 		const pass = buildReconcilePass(snapshot, tools);
 		const contractTwo = CONTRACT_TWO_BUILD && snapshot.contract === 2;

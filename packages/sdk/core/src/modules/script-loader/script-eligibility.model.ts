@@ -35,6 +35,23 @@ export const isConsentPending = (
 	(snapshot.policyPending || snapshot.userConsentPending === true);
 
 /**
+ * Whether `/init` failed and left the policy pending, with no `userConsent`
+ * on its way. A `necessary` script that names a vendor then loads instead
+ * of waiting on a retry that may never answer; the browser's own vendor
+ * choices still apply, and the remembered script registry list, when there
+ * is one, pins what it loads.
+ */
+export const isInitFailed = (
+	snapshot: Pick<
+		ConsentSnapshot,
+		'policyPending' | 'resolution' | 'userConsentPending'
+	>
+): boolean =>
+	snapshot.policyPending &&
+	snapshot.resolution.status === 'failed' &&
+	snapshot.userConsentPending !== true;
+
+/**
  * Build the per-pass eligibility context from a snapshot. The kernel snapshot
  * already contains policy-effective consents, so modules must not re-apply
  * policy scope here.
@@ -98,7 +115,8 @@ export const hasScriptConsent = function hasScriptConsent(
 		}
 		if (
 			isConsentPending(pass.snapshot) &&
-			(entry.simpleCategory !== 'necessary' || entry.vendor !== null)
+			(entry.simpleCategory !== 'necessary' ||
+				(entry.vendor !== null && !isInitFailed(pass.snapshot)))
 		) {
 			return false;
 		}

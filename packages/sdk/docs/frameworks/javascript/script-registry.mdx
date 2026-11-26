@@ -94,8 +94,11 @@ cannot read counts as no list. Without a remembered list, every script loads
 from its vendor's URL.
 
 When init fails, optional categories stay denied, so only `necessary` scripts
-load and the list applies to those. After an `unavailable` answer the visitor's
-choices apply as usual, and the list applies to every script that loads.
+load and the list applies to those. A `necessary` script that names a vendor,
+such as an `@inth/integrations` helper's script, waits while init is in
+flight and loads once it has failed, unless a signed-in user's account
+consent is still pending. After an `unavailable` answer the visitor's choices
+apply as usual, and the list applies to every script that loads.
 
 - **Stored like the rest of Inth's state.** The list is kept in `localStorage`
   under `inth-script-registry:v1:` followed by the runtime's absolute
