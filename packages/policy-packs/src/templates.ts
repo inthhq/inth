@@ -41,7 +41,7 @@ import type {
 	ResolvedPolicy,
 	Vendor,
 } from './types';
-import { PURPOSES } from './vocabulary';
+import { isSyntheticKey, PURPOSES } from './vocabulary';
 import { buildTemplateSet, formatMessage } from './wording';
 import type { SlotId, TemplateSetInput, WordingTemplateSet } from './wording';
 
@@ -219,6 +219,9 @@ const controlTexts = function controlTexts(
 		add({ id: `purpose:${purpose}`, kind: 'purpose', purpose });
 	}
 	for (const op of site) {
+		if (isSyntheticKey(op.key)) {
+			continue;
+		}
 		const own = new Set<Purpose>([
 			...op.purposes,
 			...consent.filter((c) => c.operation === op.key).map((c) => c.purpose),

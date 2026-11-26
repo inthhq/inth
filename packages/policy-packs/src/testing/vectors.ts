@@ -353,6 +353,119 @@ const france: Scenario = {
 	],
 };
 
+const noServicesEuOptIn: Scenario = {
+	coverage: { FR: [{ effective: { from: T0 }, packs: ['eu-opt-in'] }] },
+	packs: [
+		pack({
+			activities: {
+				processing: rule('processing', { default: 'consent' }),
+			},
+			appliesTo: ['EU'],
+			duties: [
+				{
+					id: 'choice',
+					sources: ['law'],
+					value: { equalProminence: true, rejectOnFirstLayer: true },
+				},
+			],
+			id: 'eu-opt-in',
+			interpretations: [
+				{
+					activity: 'processing',
+					id: 'optional',
+					sources: ['law'],
+					when: [
+						{
+							fact: 'purpose',
+							in: ['functionality', 'experience', 'measurement', 'marketing'],
+						},
+					],
+				},
+			],
+		}),
+	],
+	services: [],
+};
+
+const noServicesCaOptOut: Scenario = {
+	coverage: { 'US-CA': [{ effective: { from: T0 }, packs: ['us-ca'] }] },
+	packs: [
+		pack({
+			activities: {
+				sale: rule('sale', { default: 'opt-out' }),
+				share: rule('share', { default: 'opt-out' }),
+			},
+			appliesTo: ['US-CA'],
+			duties: [
+				{
+					id: 'gpc',
+					sources: ['law'],
+					value: {
+						gpc: [
+							{ activity: 'sale', handling: 'required' },
+							{ activity: 'share', handling: 'required' },
+						],
+					},
+				},
+			],
+			id: 'us-ca',
+			interpretations: [
+				{
+					activity: 'sale',
+					id: 'marketing-sale',
+					sources: ['law'],
+					when: [{ fact: 'purpose', in: ['marketing'] }],
+				},
+				{
+					activity: 'share',
+					id: 'marketing-share',
+					sources: ['law'],
+					when: [{ fact: 'purpose', in: ['marketing'] }],
+				},
+			],
+			rights: [
+				{
+					activities: ['sale', 'share'],
+					id: 'opt-out-sale-share',
+					key: 'opt-out-sale-share',
+					placement: ['persistent-link'],
+					scope: 'both',
+					sources: ['law'],
+					titles: { en: 'Do Not Sell or Share My Personal Information' },
+				},
+			],
+		}),
+	],
+	services: [],
+};
+
+const noServicesNotice: Scenario = {
+	coverage: { XT: [{ effective: { from: T0 }, packs: ['xt-notice'] }] },
+	packs: [
+		pack({
+			activities: {
+				processing: rule('processing', { default: 'notice' }),
+			},
+			appliesTo: ['XT'],
+			id: 'xt-notice',
+			interpretations: [
+				{
+					activity: 'processing',
+					id: 'optional',
+					sources: ['law'],
+					when: [
+						{
+							fact: 'purpose',
+							in: ['functionality', 'experience', 'measurement', 'marketing'],
+						},
+					],
+				},
+			],
+		}),
+	],
+	services: [],
+};
+
 const templateSet = buildTemplateSet({
 	base: {
 		en: {
@@ -533,6 +646,70 @@ export const vectorInputs = function vectorInputs(): Record<
 				},
 				name: 'fallback-none',
 			},
+			{
+				input: {
+					acts: [
+						vact(1, {
+							action: 'grant',
+							expectedRevision: 'root',
+							target: {
+								kind: 'purposes',
+								purposes: [
+									'experience',
+									'functionality',
+									'marketing',
+									'measurement',
+								],
+							},
+						}),
+					],
+					age: 'unknown',
+					at: AT,
+					compile: scenarioInput(noServicesEuOptIn),
+					delivered: { notices: [], objectionRoutes: [] },
+					operations: ['purpose:marketing', 'purpose:necessary'],
+					place: 'FR',
+				},
+				name: 'no-services-eu-accept-all',
+			},
+			{
+				input: {
+					acts: [
+						vact(1, {
+							action: 'signal',
+							expectedRevision: 'root',
+							source: 'signal',
+							target: {
+								bindings: [
+									{ activity: 'sale', right: 'us-ca:opt-out-sale-share' },
+									{ activity: 'share', right: 'us-ca:opt-out-sale-share' },
+								],
+								kind: 'signal',
+								signal: 'gpc',
+							},
+						}),
+					],
+					age: 'unknown',
+					at: AT,
+					compile: scenarioInput(noServicesCaOptOut),
+					delivered: { notices: [], objectionRoutes: [] },
+					operations: ['purpose:marketing', 'purpose:functionality'],
+					place: 'US-CA',
+				},
+				name: 'no-services-opt-out-gpc',
+			},
+			{
+				input: {
+					acts: [],
+					age: 'unknown',
+					at: AT,
+					compile: scenarioInput(noServicesNotice),
+					delivered: { notices: ['first-layer'], objectionRoutes: [] },
+					operations: ['purpose:marketing', 'purpose:necessary'],
+					place: 'XT',
+				},
+				name: 'no-services-notice-delivered',
+			},
 		],
 		period: [
 			{
@@ -681,6 +858,33 @@ export const vectorInputs = function vectorInputs(): Record<
 				},
 				name,
 			})),
+			{
+				input: {
+					age: 'unknown',
+					at: AT,
+					compile: scenarioInput(noServicesEuOptIn),
+					place: 'FR',
+				},
+				name: 'no-services-eu-opt-in',
+			},
+			{
+				input: {
+					age: 'unknown',
+					at: AT,
+					compile: scenarioInput(noServicesCaOptOut),
+					place: 'US-CA',
+				},
+				name: 'no-services-opt-out-gpc',
+			},
+			{
+				input: {
+					age: 'unknown',
+					at: AT,
+					compile: scenarioInput(noServicesNotice),
+					place: 'XT',
+				},
+				name: 'no-services-notice',
+			},
 		],
 	};
 };

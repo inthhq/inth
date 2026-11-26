@@ -62,6 +62,7 @@ import {
 	ACTIVITIES,
 	DEFAULT_CONTAINER,
 	DEFAULT_EDGE_STYLE,
+	isSyntheticKey,
 	PURPOSES,
 	syntheticKey,
 } from './vocabulary';
@@ -420,7 +421,8 @@ const operationContext = function operationContext(
 
 const syntheticContext = function syntheticContext(
 	artifact: Artifact,
-	purpose: Purpose
+	purpose: Purpose,
+	synthetic: boolean
 ): OperationContext {
 	const defaults = artifact.purposeDefaults[purpose] ?? {};
 	return {
@@ -429,7 +431,7 @@ const syntheticContext = function syntheticContext(
 			factEntries([{ facts: defaults, layer: 'default' }], false),
 		key: syntheticKey(purpose),
 		purposes: [purpose],
-		synthetic: true,
+		synthetic,
 		trusted: {},
 		untrusted: () => [defaults],
 	};
@@ -1068,6 +1070,7 @@ const operationRequirements = function operationRequirements(
 		}
 		if (
 			!op.synthetic &&
+			!isSyntheticKey(op.key) &&
 			own.some((c) => c.requirement === 'consent' && perOperation(c.purpose))
 		) {
 			flags.add('per-operation-switches');
@@ -1129,9 +1132,10 @@ export const resolveDetailed = function resolveDetailed(
 		packs,
 		tightens,
 	};
+	const hasServices = artifact.operations.length > 0;
 	const contexts = [
 		...artifact.operations.map((op) => operationContext(artifact, op, at)),
-		...PURPOSES.map((q) => syntheticContext(artifact, q)),
+		...PURPOSES.map((q) => syntheticContext(artifact, q, hasServices)),
 	];
 	const results = contexts.flatMap((ctx) =>
 		ctx.purposes.map((purpose) => ({
@@ -1250,6 +1254,9 @@ export const resolveDetailed = function resolveDetailed(
 	};
 	const policy: ResolvedPolicy = { ...body, hash: digest('policy', body) };
 	if (input.explain === true) {
+		const syntheticOps = new Set(
+			operations.filter((o) => o.synthetic).map((o) => o.key)
+		);
 		policy.explain = {
 			age: {
 				from: normalised.from,
@@ -1263,7 +1270,7 @@ export const resolveDetailed = function resolveDetailed(
 			),
 			rights: rights.map((r) => ({
 				because: r.targets
-					.filter((t) => !t.operation.startsWith('purpose:'))
+					.filter((t) => !syntheticOps.has(t.operation))
 					.map((t) => ({ activity: t.activity, operation: t.operation })),
 				right: r.id,
 			})),

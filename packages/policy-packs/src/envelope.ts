@@ -41,6 +41,7 @@ import type {
 } from './types';
 import {
 	ENGINE_VERSION,
+	isSyntheticKey,
 	PURPOSES,
 	SETTINGS_LINK_NOTICE,
 	syntheticKey,
@@ -412,6 +413,7 @@ const choiceControls = function choiceControls(
 	// purpose operations (§5).
 	for (const op of siteOperations(input)) {
 		const perPurpose = (c: Constraint): boolean =>
+			isSyntheticKey(op.key) ||
 			grantGranularity(input.policy, c.purpose) === 'purpose';
 		// Reject-all is a remembered refusal of every consent operation in
 		// scope, granted or separate ones included (§10.6, D23).
@@ -537,6 +539,7 @@ const switchControls = function switchControls(b: Builder): void {
 			// always gets the operation's own switch (§5).
 			const ownSwitch =
 				!op.synthetic &&
+				!isSyntheticKey(op.key) &&
 				((grantGranularity(input.policy, q) === 'operation' &&
 					consent.length > 0) ||
 					denied.has(op.key));
