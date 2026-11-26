@@ -488,7 +488,6 @@ const vact = function vact(
 	const seconds = String(n * 2).padStart(2, '0');
 	return {
 		actor: { type: 'subject' },
-		contextIssuedAt: `2026-05-01T00:00:${String(n * 2 - 1).padStart(2, '0')}Z`,
 		occurredAt: `2026-05-01T00:00:${seconds}Z`,
 		requestId: `req-${n}`,
 		scope: 'device',

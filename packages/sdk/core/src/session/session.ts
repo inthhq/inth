@@ -2550,7 +2550,6 @@ const diagnostic = function diagnostic(
 // Mirror and gates
 
 const capture = (act: QueuedAct, identified: boolean) => ({
-	contextIssuedAt: act.contextIssuedAt,
 	identified,
 	noticeId: act.noticeId ?? null,
 	observedSignals: act.observedSignals,
@@ -3015,7 +3014,6 @@ const withObservedSignals = function withObservedSignals(
 			{
 				action: 'signal',
 				actor: { type: 'subject' },
-				contextIssuedAt: null,
 				expectedRevision: next.revisions.device,
 				occurredAt: at,
 				requestId: `observed:${app.right}`,
@@ -4187,11 +4185,7 @@ const overtaken = function overtaken(
 			target: draft.target,
 		};
 		addDraftFields(command, draft);
-		return localActs(
-			command,
-			{ contextIssuedAt: null, observedSignals: [] },
-			revision
-		).some((act) =>
+		return localActs(command, { observedSignals: [] }, revision).some((act) =>
 			coveringRestrictions(core.mirror, act, policy).some((r) => unseen(r.id))
 		);
 	});

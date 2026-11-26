@@ -91,8 +91,6 @@ export const targetKey = function targetKey(
 };
 
 export interface ActCapture {
-	/** `issuedAt` of the context token captured for the act; null without one. */
-	contextIssuedAt: string | null;
 	observedSignals: readonly 'gpc'[];
 	/** Qualified id of the notice an `acknowledge` names (§10.12). */
 	noticeId?: string | null;
@@ -195,7 +193,6 @@ export const localActs = function localActs(
 		const act: Act = {
 			action: command.action,
 			actor: command.actor,
-			contextIssuedAt: capture.contextIssuedAt,
 			expectedRevision: index === 0 ? expected : `pending:${command.requestId}`,
 			idempotencyKey:
 				targets.length === 1

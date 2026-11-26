@@ -75,7 +75,6 @@ const migrationAct = function migrationAct(
 ): Act {
 	return {
 		actor: { type: 'system' },
-		contextIssuedAt: null,
 		expectedRevision: 'pending:none',
 		scope: 'device',
 		source: 'migration',

@@ -5,8 +5,7 @@
  * - Restrictive acts (refuse, withdraw, object, opt-out, limit, signal)
  *   apply at once, verified or not.
  * - Expanding acts (grant, lift) apply only when verified, by an eligible
- *   actor, with no covering restriction newer than the expected revision
- *   and a context token issued after every covering restriction.
+ *   actor, with no covering restriction newer than the expected revision.
  * - Every act is logged; `effective` says whether it changed state.
  */
 
@@ -91,8 +90,6 @@ export interface Act {
 		| 'migration'
 		| 'signal';
 	step?: 1 | 2;
-	/** From the context token; null when the act carries none. */
-	contextIssuedAt: Instant | null;
 	occurredAt: Instant;
 	/**
 	 * Signals observed when the act was built (§10.6); absence of 'gpc' is an
@@ -185,7 +182,6 @@ export type IneffectiveReason =
 	| 'needs-guardian'
 	| 'needs-authority'
 	| 'revision-conflict'
-	| 'context-stale'
 	| 'already-active'
 	| 'step-mismatch'
 	| 'step-expired'
@@ -218,8 +214,8 @@ export interface SessionState {
 	pendingLifts: readonly PendingLift[];
 	/**
 	 * Restrictions a later expanding act cleared. They no longer close a gate
-	 * but still count in the revision and context checks of every expanding
-	 * act, so an act built before them never applies (§3, §10.6).
+	 * but still count in the revision check of every expanding act, so an act
+	 * built before them never applies (§3, §10.6).
 	 */
 	cleared: Readonly<{
 		refusals: readonly Refusal[];
@@ -1073,29 +1069,20 @@ const liftRight = function liftRight(
 };
 
 /**
- * The covering-restriction checks every expanding write path runs (§3):
- * no covering restriction newer than the expected revision, and, when the
- * act carries a context token, one issued after every covering restriction.
+ * The covering-restriction check every expanding write path runs (§3):
+ * no covering restriction newer than the expected revision.
  */
 const restrictionCheck = function restrictionCheck(
 	state: SessionState,
 	act: Act,
-	policy: ResolvedPolicy,
-	options: { needsContext: boolean }
+	policy: ResolvedPolicy
 ): IneffectiveReason | null {
 	const pending = pendingStep(state, act);
 	const expected =
 		pending === undefined ? expectedSeq(state, act) : pending.expectedSeq;
 	const covering = coveringRestrictions(state, act, policy);
-	if (expected === null || covering.some((r) => r.seq > expected)) {
-		return 'revision-conflict';
-	}
-	const issued = act.contextIssuedAt;
-	if (issued === null) {
-		return options.needsContext ? 'context-stale' : null;
-	}
-	return covering.some((r) => compareInstants(issued, r.at) <= 0)
-		? 'context-stale'
+	return expected === null || covering.some((r) => r.seq > expected)
+		? 'revision-conflict'
 		: null;
 };
 
@@ -1109,9 +1096,7 @@ const checkExpanding = function checkExpanding(
 	if (legacy) {
 		// Accepted legacy grants skip verification and the actor rule (§10.6),
 		// never the revision check against newer restrictions (§3).
-		return (
-			restrictionCheck(state, act, policy, { needsContext: false }) ?? 'subject'
-		);
+		return restrictionCheck(state, act, policy) ?? 'subject';
 	}
 	if (act.verification !== 'verified') {
 		return 'unverified';
@@ -1120,7 +1105,7 @@ const checkExpanding = function checkExpanding(
 	if (by !== 'subject' && by !== 'guardian' && by !== 'agent') {
 		return by;
 	}
-	return restrictionCheck(state, act, policy, { needsContext: true }) ?? by;
+	return restrictionCheck(state, act, policy) ?? by;
 };
 
 const liftObjection = function liftObjection(
@@ -1258,7 +1243,6 @@ const applyReceiptPresence = function applyReceiptPresence(
 		{
 			action: 'signal',
 			actor: { type: 'system' },
-			contextIssuedAt: null,
 			expectedRevision: state.revisions.device,
 			idempotencyKey: requestId,
 			observedSignals: ['gpc'],

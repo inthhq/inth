@@ -598,7 +598,7 @@ const openKeys = (
 const afterTap = function afterTap(
 	input: GateInput,
 	drafts: readonly ActDraft[],
-	capture: { contextIssuedAt: string | null; observedSignals: 'gpc'[] }
+	capture: { observedSignals: 'gpc'[] }
 ): SessionState {
 	let { state } = input;
 	drafts.forEach((draft, index) => {
@@ -629,7 +629,7 @@ const afterTap = function afterTap(
 const instantOutcomesOf = function instantOutcomesOf(
 	input: GateInput,
 	env: Envelope,
-	capture: { contextIssuedAt: string | null; observedSignals: 'gpc'[] }
+	capture: { observedSignals: 'gpc'[] }
 ): InstantOutcomes {
 	const outcome = (
 		control: Control | undefined,
@@ -739,8 +739,6 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 		gpc,
 		init,
 		instantOutcomes: instantOutcomesOf(input, env, {
-			// A tap is built under this render's token, before any restriction the cookie names.
-			contextIssuedAt: init.context?.issuedAt ?? null,
 			observedSignals: gpc ? ['gpc'] : [],
 		}),
 		isOpen: (key) => gates.get(key)?.open === true,

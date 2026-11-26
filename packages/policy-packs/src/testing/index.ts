@@ -291,17 +291,13 @@ const actInstant = function actInstant(seconds: number): string {
 	return at;
 };
 
-/**
- * A verified act by the subject. Each act is two seconds after the last,
- * with a context token issued one second before it.
- */
+/** A verified act by the subject. Each act is two seconds after the last. */
 export const act = function act(
 	partial: Partial<Act> & Pick<Act, 'action' | 'target'>
 ): Act {
 	counter += 1;
 	return {
 		actor: { type: 'subject' },
-		contextIssuedAt: actInstant(counter * 2 - 1),
 		expectedRevision: 'pending:none',
 		occurredAt: actInstant(counter * 2),
 		requestId: `req-${counter}`,

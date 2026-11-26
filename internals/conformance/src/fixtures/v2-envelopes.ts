@@ -649,8 +649,6 @@ export const createMockV2Transport = function createMockV2Transport(
 					const act: Act = {
 						action: command.action,
 						actor: command.actor,
-						contextIssuedAt:
-							(batch.contextToken && issued.get(batch.contextToken)) ?? null,
 						expectedRevision:
 							index === 0
 								? command.expectedRevision
