@@ -100,18 +100,15 @@ public struct InthGatePolicy: Decodable, Sendable {
     }
 
     /// Consent per operation when vendors = choice or the purpose mixes requirements
-    /// across its site operations; else per purpose (spec §3). A site with no declared
-    /// services for the purpose has only `purpose:<q>` operations, which stay per purpose.
+    /// across its site operations; else per purpose (spec §3). A site that declares no
+    /// services at all has only `purpose:<q>` operations, which stay per purpose.
     private static func purposeGranularity(
         vendors: String?, operations: [Operation], constraints: [String: [Constraint]], purpose: String
     ) -> Granularity {
-        let siteOps = operations.filter {
-            !$0.synthetic && !$0.key.hasPrefix("purpose:") && $0.purposes.contains(purpose)
-        }
-        if siteOps.isEmpty { return .purpose }
+        if !operations.contains(where: { !$0.key.hasPrefix("purpose:") }) { return .purpose }
         if vendors == "choice" { return .operation }
         var signatures = Set<String>()
-        for operation in siteOps {
+        for operation in operations where !operation.synthetic && operation.purposes.contains(purpose) {
             let requirements = (constraints[operation.key] ?? [])
                 .filter { $0.purpose == purpose }
                 .map(\.requirement)
