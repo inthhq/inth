@@ -44,6 +44,7 @@ so the module is safe to import on the server.
 | `vendors` | `Vendor[]` | none | Declared vendors for non-IAB vendor consent. |
 | `nonce` | `string` | none | CSP nonce stamped on inserted `<script>` tags (script-level `nonce` overrides). |
 | `scriptLoader` | `{ onDebug? }` | none | `onDebug` receives script loader lifecycle events (read at start). |
+| `experimentalScriptRegistry` | `boolean` or `{ requireSignatures?, signingKeys? }` | `false` | Experimental. Loads `@inth/integrations` scripts, and the files their loaders download, from the Inth script registry under hashes the browser checks; see [Inth script registry](/docs/frameworks/javascript/script-registry). Read at start. |
 | `iab` | IAB options or `false` | none | CMP settings (requires `createIAB`). |
 | `createIAB` | `createIAB` from `@inth/sdk/iab` | none | IAB module factory. |
 | `consentSource` | `{ getPermissions, subscribe, openPreferences }` | none | Delegates authority to an external CMP or `webViewConsentSource()`; see Consent in WebViews in the Swift, Android, or React Native docs. Read once. |
