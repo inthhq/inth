@@ -275,4 +275,61 @@ export class ConsentStyles {
 			this.#browser ? PENDING_REVEAL_MS : null
 		);
 	}
+
+	/**
+	 * Inserts `sheets` as {@link ensure} does, without hiding any surface
+	 * while one loads, and tells when all their rules are in the page:
+	 * `null` when they already are (or are not wanted), else a promise that
+	 * settles once they are, or once the reveal timeout gives up on them. A
+	 * part that renders only with its rules (the prompt's options) waits on
+	 * it, so it never shows unstyled, and the surface around it stays.
+	 */
+	whenReady(
+		sheets: readonly SurfaceStyleSheet[],
+		noStyle: boolean
+	): Promise<void> | null {
+		if (this.#theme.styles() === false || noStyle) {
+			return null;
+		}
+		// A scope that matches nothing: the surface keeps showing.
+		this.ensure(sheets, noStyle, ':not(*)');
+		const head = this.#document.head as HTMLHeadElement | null;
+		if (!(this.#browser && head)) {
+			// The server render waits for the text, so it is in the HTML.
+			return null;
+		}
+		const pendingOf = () =>
+			sheets.flatMap((sheet) => {
+				const element = head.querySelector(
+					`style[${STYLE_ATTRIBUTE}="${sheet.id}"]`
+				);
+				return element?.hasAttribute(PENDING_ATTRIBUTE) ? [element] : [];
+			});
+		if (pendingOf().length === 0) {
+			return null;
+		}
+		return new Promise((resolve) => {
+			const watch: {
+				observer?: MutationObserver;
+				timer?: ReturnType<typeof setTimeout>;
+			} = {};
+			const done = () => {
+				watch.observer?.disconnect();
+				clearTimeout(watch.timer);
+				resolve();
+			};
+			watch.observer = new MutationObserver(() => {
+				if (pendingOf().length === 0) {
+					done();
+				}
+			});
+			watch.observer.observe(head, {
+				attributeFilter: [PENDING_ATTRIBUTE],
+				attributes: true,
+				childList: true,
+				subtree: true,
+			});
+			watch.timer = setTimeout(done, PENDING_REVEAL_MS);
+		});
+	}
 }

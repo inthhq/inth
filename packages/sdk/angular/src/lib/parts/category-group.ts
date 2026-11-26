@@ -13,6 +13,7 @@ import {
 	Component,
 	computed,
 	DestroyRef,
+	Directive,
 	ElementRef,
 	inject,
 	input,
@@ -20,6 +21,7 @@ import {
 	signal,
 	untracked,
 } from '@angular/core';
+import type { Signal } from '@angular/core';
 import {
 	applyDialogCategories,
 	planCategorySwitch,
@@ -32,6 +34,7 @@ import type {
 	ResolvedVendor,
 	SaveUISource,
 } from '@inth/sdk/engine';
+import type { VendorTableCopy } from '@inth/sdk/surface-state';
 import {
 	consentTypes,
 	resolveAdvertisingRowCopy,
@@ -47,10 +50,12 @@ import {
 import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import type { AllThemeKeys } from '@inth/sdk/ui/theme';
+import type { CarrierId } from '@inth/sdk/ui/utils/envelope-surface';
 
 import { ConsentManager } from '../core/consent-manager';
 import { ConsentTheme } from '../core/consent-theme';
 import { resolveNoStyle } from '../core/no-style-scope';
+import { SessionBinding } from '../shared/session-binding';
 import { ChevronIcon } from './chevron-icon';
 import { ChoiceSwitch } from './choice-switch';
 import { ExternalIcon } from './external-icon';
@@ -99,7 +104,8 @@ export type VendorMode = 'accordion' | 'sheet' | 'inline' | 'none';
 
 /** A category's vendor trigger asked for its phone sheet. */
 export interface OpenVendorsRequest {
-	readonly category: AllConsentNames;
+	/** The category's key: its name under contract 1, its `PanelCategory.key` under contract 2. */
+	readonly category: string;
 	/** Where focus returns when the sheet closes (NEST-04). */
 	readonly opener: string;
 }
@@ -121,8 +127,67 @@ const isToggleClick = function isToggleClick(event: MouseEvent): boolean {
 };
 
 /** The opener key for a category's vendor trigger, where focus returns (NEST-04). */
-export const vendorOpenerKey = (category: AllConsentNames): string =>
+export const vendorOpenerKey = (category: string): string =>
 	`vendors:${category}`;
+
+/** Text a row shows, with `lang` and `dir` when it is in another language than the surface (§5.4). */
+export interface RowText {
+	readonly text: string;
+	readonly lang?: string;
+	readonly dir?: 'ltr' | 'rtl';
+}
+
+/** One vendor line of the category group's table. */
+export interface VendorRowModel {
+	/** Its key in element and test ids. */
+	readonly id: string;
+	readonly name: RowText;
+	/** The purpose column, cut off with its full text on hover. */
+	readonly description?: string;
+	readonly descriptionLang?: string;
+	readonly privacyPolicyUrl?: string;
+	readonly checked: boolean;
+	/** A line with no switch at all. */
+	readonly toggleable: boolean;
+	/** A switch that shows but cannot change (contract 2: a guardian step). */
+	readonly disabled?: boolean;
+	/** Contract 2: the envelope control the switch is bound to. */
+	readonly control?: string;
+	readonly onToggle: (on: boolean) => void;
+}
+
+/** One category row of the category group. */
+export interface CategoryRowModel {
+	/** Its key in element ids, test ids and `data-category`. */
+	readonly key: string;
+	readonly title: RowText;
+	/** The title as plain text, for the vendor table's words. */
+	readonly titleText: string;
+	readonly description?: RowText | null;
+	/** A note under the description (contract 2: why a row is locked). */
+	readonly note?: RowText | null;
+	/** Shows "Always on" instead of a switch. */
+	readonly alwaysOn: boolean;
+	readonly checked: boolean;
+	readonly disabled?: boolean;
+	/** Contract 2: the envelope control the switch is bound to. */
+	readonly control?: string;
+	/** Contract 2: the notice the switch carries once visible (a first-layer objection). */
+	readonly carrier?: CarrierId;
+	readonly vendors: readonly VendorRowModel[];
+	readonly onToggle: (on: boolean) => void;
+}
+
+/** The words the group shows besides its rows'. */
+export interface CategoryGroupCopy {
+	readonly alwaysOn: string;
+	readonly vendors: (input: {
+		category: string;
+		count: number;
+		onCount: number;
+		open: boolean;
+	}) => Omit<VendorTableCopy, 'close'>;
+}
 
 /**
  * A category's vendors as a boxed table (CAT-09): one 40px line each, the
@@ -144,7 +209,7 @@ export const vendorOpenerKey = (category: AllConsentNames): string =>
 		'[attr.style]': 'part().style',
 		role: 'table',
 	},
-	imports: [ChoiceSwitch, ExternalIcon],
+	imports: [ChoiceSwitch, ExternalIcon, SessionBinding],
 	selector: 'div[inth-vendor-table]',
 	template: `<div
 			[attr.class]="cx(styles.vendorHead)"
@@ -167,20 +232,23 @@ export const vendorOpenerKey = (category: AllConsentNames): string =>
 			<div
 				[attr.class]="cx(styles.vendorRow)"
 				role="row"
-				[attr.data-row-toggle]="vendor.disabled !== true ? '' : null"
+				[attr.data-row-toggle]="pressable(vendor) ? '' : null"
 				(click)="rowClick($event, vendor)"
 			>
 				<span
 					[attr.class]="cx(styles.vendorName)"
 					role="cell"
 					[attr.id]="nameId(vendor)"
-					>{{ vendor.name ?? vendor.id }}</span
+					[attr.lang]="vendor.name.lang ?? null"
+					[attr.dir]="vendor.name.dir ?? null"
+					>{{ vendor.name.text }}</span
 				>
 				<span
 					[attr.class]="cx(styles.vendorPurpose)"
 					role="cell"
 					[attr.id]="nameId(vendor) + '-purpose'"
 					[attr.title]="vendor.description ?? null"
+					[attr.lang]="vendor.descriptionLang ?? null"
 					>{{ vendor.description }}</span
 				>
 				<span role="cell">
@@ -190,26 +258,29 @@ export const vendorOpenerKey = (category: AllConsentNames): string =>
 							[attr.href]="vendor.privacyPolicyUrl"
 							target="_blank"
 							rel="noopener noreferrer"
-							[attr.aria-label]="copy().policyLink(vendor.name ?? vendor.id)"
+							[attr.aria-label]="copy().policyLink(vendor.name.text)"
 						>
 							<svg inth-external-glyph></svg>
 						</a>
 					}
 				</span>
 				<span role="cell">
-					@if (vendor.disabled !== true) {
+					@if (vendor.toggleable) {
 						<button
 							inth-choice-switch
-							[checked]="shown()(vendor)"
+							[checked]="vendor.checked"
+							[disabled]="vendor.disabled === true"
 							[size]="'small'"
 							[attr.aria-labelledby]="nameId(vendor)"
 							[attr.aria-describedby]="
 								vendor.description ? nameId(vendor) + '-purpose' : null
 							"
+							[attr.data-inth-control]="vendor.control ?? null"
 							[attr.data-testid]="
 								testIds().vendorSwitchPrefix + category() + '-' + vendor.id
 							"
-							(checkedChange)="toggled.emit({ granted: $event, vendor })"
+							[inthSessionBind]="vendor.control"
+							(checkedChange)="vendor.onToggle($event)"
 						></button>
 					}
 				</span>
@@ -217,20 +288,16 @@ export const vendorOpenerKey = (category: AllConsentNames): string =>
 		}`,
 })
 export class VendorTable {
-	readonly #consent = inject(ConsentManager);
 	readonly #theme = inject(ConsentTheme);
 
-	readonly category = input.required<AllConsentNames>();
+	readonly category = input.required<string>();
 	readonly categoryTitle = input.required<string>();
 	readonly idPrefix = input.required<string>();
-	readonly vendors = input.required<readonly ResolvedVendor[]>();
-	/** Each vendor's switch, as shown: on only while its category is on. */
-	readonly shown = input.required<(vendor: ResolvedVendor) => boolean>();
+	readonly vendors = input.required<readonly VendorRowModel[]>();
+	readonly groupCopy = input.required<CategoryGroupCopy>();
 	readonly testIds = input.required<GroupTestIds>();
 	readonly slot = input<AllThemeKeys | undefined>(undefined);
 	readonly noStyle = input<boolean | undefined>(undefined);
-	/** A vendor's switch, or its row, asked for a new grant. */
-	readonly toggled = output<{ vendor: ResolvedVendor; granted: boolean }>();
 
 	/** @internal */
 	protected readonly styles = styles;
@@ -238,7 +305,7 @@ export class VendorTable {
 
 	/** @internal */
 	protected readonly copy = computed(() =>
-		resolveVendorTableCopy(this.#consent.copy(), {
+		this.groupCopy().vendors({
 			category: this.categoryTitle(),
 			count: this.vendors().length,
 			onCount: 0,
@@ -261,8 +328,13 @@ export class VendorTable {
 	}
 
 	/** @internal */
-	protected nameId(vendor: ResolvedVendor): string {
+	protected nameId(vendor: VendorRowModel): string {
 		return `${this.idPrefix()}-vendor-${this.category()}-${vendor.id}`;
+	}
+
+	/** @internal */
+	protected pressable(vendor: VendorRowModel): boolean {
+		return vendor.toggleable && vendor.disabled !== true;
 	}
 
 	/**
@@ -271,9 +343,9 @@ export class VendorTable {
 	 *
 	 * @internal
 	 */
-	protected rowClick(event: MouseEvent, vendor: ResolvedVendor): void {
-		if (vendor.disabled !== true && isToggleClick(event)) {
-			this.toggled.emit({ granted: !this.shown()(vendor), vendor });
+	protected rowClick(event: MouseEvent, vendor: VendorRowModel): void {
+		if (this.pressable(vendor) && isToggleClick(event)) {
+			vendor.onToggle(!vendor.checked);
 		}
 	}
 }
@@ -338,168 +410,181 @@ export class AdvertisingRow {
 	}
 }
 
-/** One category row's view model. */
-interface CategoryRow {
-	readonly name: AllConsentNames;
-	readonly title: string;
+/** One category row as the template draws it. */
+interface CategoryRowView {
+	readonly model: CategoryRowModel;
+	readonly key: string;
 	readonly nameId: string;
 	readonly descriptionId: string;
-	readonly description: string | undefined;
-	readonly required: boolean;
-	readonly checked: boolean;
-	readonly listed: ResolvedVendor[];
+	readonly noteId: string;
+	readonly describedBy: string | null;
+	/** The description and the note, each with its element id. */
+	readonly texts: readonly (RowText & { readonly id: string })[];
+	readonly pressable: boolean;
+	readonly listed: readonly VendorRowModel[];
 	readonly open: boolean;
 	readonly tablePanelId: string;
-	readonly trigger: ReturnType<typeof resolveVendorTableCopy>;
+	readonly trigger: Omit<VendorTableCopy, 'close'>;
 	readonly showTrigger: boolean;
 }
 
 /**
- * One row per displayed category: its name and one-sentence description
- * inline, and a switch named by both (SR-06). `necessary` shows "Always
- * on". The switches stage into the surface's draft, or apply at once in
- * the US dialog. Content between the tags, such as the advertising row,
- * follows the categories. The host is the group's element.
- *
- * A category's switch gates its vendors (CAT-02): turning it on with no
- * vendor on turns them all on, and turning off its last vendor turns it
- * off. A vendor switch is never disabled: turning one on under an off
- * category turns the category on with only that vendor (CAT-03). Changes
- * the visitor did not press are announced (CAT-04).
+ * The category group's markup (CAT-01..10): one row per category, its
+ * name and description inline and a switch named by both (SR-06), or
+ * "Always on"; under it the vendor trigger and table. Contract 1 feeds it
+ * from the kernel ({@link CategoryGroup}); contract 2 from the envelope
+ * (`envelopePanel`, `SessionCategoryGroup`), so both draw the same DOM.
+ */
+const CATEGORY_GROUP_TEMPLATE = `@for (row of viewRows(); track row.key) {
+		<div
+			[attr.class]="cx(styles.category)"
+			[attr.data-category]="row.key"
+		>
+			<div
+				[attr.class]="cx(styles.categoryRow)"
+				[attr.data-row-toggle]="row.pressable ? '' : null"
+				(click)="rowClick($event, row)"
+			>
+				<div [attr.class]="cx(styles.categoryText)">
+					<span
+						[attr.class]="cx(styles.categoryName)"
+						[attr.id]="row.nameId"
+						[attr.lang]="row.model.title.lang ?? null"
+						[attr.dir]="row.model.title.dir ?? null"
+						>{{ row.model.title.text }}</span
+					>
+					<!-- The description, then contract 2's note (why a row is locked). -->
+					@for (text of row.texts; track text.id) {
+						<span
+							[attr.class]="cx(styles.categoryDescription)"
+							[attr.id]="text.id"
+							[attr.lang]="text.lang ?? null"
+							[attr.dir]="text.dir ?? null"
+							>{{ text.text }}</span
+						>
+					}
+				</div>
+				@if (row.model.alwaysOn) {
+					<span [attr.class]="cx(styles.categoryState)">{{
+						groupCopy().alwaysOn
+					}}</span>
+				} @else {
+					<button
+						inth-choice-switch
+						[checked]="row.model.checked"
+						[disabled]="row.model.disabled === true"
+						[attr.aria-labelledby]="row.nameId"
+						[attr.aria-describedby]="row.describedBy"
+						[attr.data-inth-carrier]="row.model.carrier ?? null"
+						[attr.data-inth-control]="row.model.control ?? null"
+						[attr.data-testid]="testIds().switchPrefix + row.key"
+						[inthSessionBind]="row.model.control"
+						[inthSessionCarrier]="row.model.carrier"
+						(checkedChange)="row.model.onToggle($event)"
+					></button>
+				}
+			</div>
+			@if (row.showTrigger) {
+				<button
+					type="button"
+					[attr.class]="cx(styles.vendorTrigger)"
+					[attr.aria-expanded]="
+						vendorMode() === 'accordion' ? bool(row.open) : null
+					"
+					[attr.aria-controls]="
+						vendorMode() === 'accordion' ? row.tablePanelId : null
+					"
+					[attr.aria-haspopup]="vendorMode() === 'sheet' ? 'dialog' : null"
+					[attr.data-opener]="openerKey(row.key)"
+					[attr.data-testid]="testIds().vendorTriggerPrefix + row.key"
+					(click)="triggerClick(row)"
+				>
+					<!-- The name starts with the visible text (CAT-05). -->
+					<span
+						>{{ row.trigger.trigger
+						}}<span [attr.class]="cx(styles.visuallyHidden)">{{
+							' ' + row.trigger.triggerSuffix
+						}}</span></span
+					>
+					<span [attr.class]="cx(styles.vendorMeta)"
+						>{{ row.trigger.onCount
+						}}<span
+							[attr.class]="cx(styles.chevron)"
+							[attr.data-direction]="
+								vendorMode() === 'sheet' ? 'end' : 'down'
+							"
+							><svg
+								inth-chevron-glyph
+								[direction]="vendorMode() === 'sheet' ? 'end' : 'down'"
+							></svg></span
+					></span>
+				</button>
+			}
+			@if (vendorMode() === 'accordion' && row.listed.length > 0) {
+				<div
+					[attr.class]="cx(styles.disclosure)"
+					[attr.id]="row.tablePanelId"
+					[attr.data-open]="bool(row.open)"
+					[attr.inert]="row.open ? null : ''"
+				>
+					<div [attr.class]="cx(styles.disclosureInner)">
+						<ng-container
+							[ngTemplateOutlet]="table"
+							[ngTemplateOutletContext]="{ $implicit: row }"
+						/>
+					</div>
+				</div>
+			}
+			@if (vendorMode() === 'inline' && row.listed.length > 0) {
+				<ng-container
+					[ngTemplateOutlet]="table"
+					[ngTemplateOutletContext]="{ $implicit: row }"
+				/>
+			}
+		</div>
+	}
+	<ng-content />
+	<ng-template
+		#table
+		let-row
+	>
+		<div
+			inth-vendor-table
+			[category]="row.key"
+			[categoryTitle]="row.model.titleText"
+			[idPrefix]="idPrefix()"
+			[vendors]="row.listed"
+			[groupCopy]="groupCopy()"
+			[testIds]="testIds()"
+			[slot]="vendorTableSlot()"
+		></div>
+	</ng-template>`;
+
+const CATEGORY_GROUP_HOST = {
+	'[attr.class]': 'groupPart().className',
+	'[attr.data-testid]': 'testIds().group',
+	'[attr.style]': 'groupPart().style',
+};
+
+const CATEGORY_GROUP_IMPORTS = [
+	ChevronIcon,
+	ChoiceSwitch,
+	NgTemplateOutlet,
+	SessionBinding,
+	VendorTable,
+];
+
+/**
+ * What both category groups share: the rows' markup, the vendor
+ * disclosures and their reveal. A subclass gives the rows
+ * ({@link CategoryGroupBase.rowModels}) and their words
+ * ({@link CategoryGroupBase.groupCopy}). The host is the group's element.
  *
  * @internal
  */
-@Component({
-	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: {
-		'[attr.class]': 'groupPart().className',
-		'[attr.data-testid]': 'testIds().group',
-		'[attr.style]': 'groupPart().style',
-	},
-	imports: [ChevronIcon, ChoiceSwitch, NgTemplateOutlet, VendorTable],
-	selector: 'div[inth-category-group]',
-	template: `@for (row of rows(); track row.name) {
-			<div
-				[attr.class]="cx(styles.category)"
-				[attr.data-category]="row.name"
-			>
-				<div
-					[attr.class]="cx(styles.categoryRow)"
-					[attr.data-row-toggle]="row.required ? null : ''"
-					(click)="rowClick($event, row)"
-				>
-					<div [attr.class]="cx(styles.categoryText)">
-						<span
-							[attr.class]="cx(styles.categoryName)"
-							[attr.id]="row.nameId"
-							>{{ row.title }}</span
-						>
-						@if (row.description) {
-							<span
-								[attr.class]="cx(styles.categoryDescription)"
-								[attr.id]="row.descriptionId"
-								>{{ row.description }}</span
-							>
-						}
-					</div>
-					@if (row.required) {
-						<span [attr.class]="cx(styles.categoryState)">{{
-							alwaysOn()
-						}}</span>
-					} @else {
-						<button
-							inth-choice-switch
-							[checked]="row.checked"
-							[attr.aria-labelledby]="row.nameId"
-							[attr.aria-describedby]="
-								row.description ? row.descriptionId : null
-							"
-							[attr.data-testid]="testIds().switchPrefix + row.name"
-							(checkedChange)="toggleCategory(row, $event)"
-						></button>
-					}
-				</div>
-				@if (row.showTrigger) {
-					<button
-						type="button"
-						[attr.class]="cx(styles.vendorTrigger)"
-						[attr.aria-expanded]="
-							vendorMode() === 'accordion' ? bool(row.open) : null
-						"
-						[attr.aria-controls]="
-							vendorMode() === 'accordion' ? row.tablePanelId : null
-						"
-						[attr.aria-haspopup]="vendorMode() === 'sheet' ? 'dialog' : null"
-						[attr.data-opener]="openerKey(row.name)"
-						[attr.data-testid]="testIds().vendorTriggerPrefix + row.name"
-						(click)="triggerClick(row)"
-					>
-						<!-- The name starts with the visible text (CAT-05). -->
-						<span
-							>{{ row.trigger.trigger
-							}}<span [attr.class]="cx(styles.visuallyHidden)">{{
-								' ' + row.trigger.triggerSuffix
-							}}</span></span
-						>
-						<span [attr.class]="cx(styles.vendorMeta)"
-							>{{ row.trigger.onCount
-							}}<span
-								[attr.class]="cx(styles.chevron)"
-								[attr.data-direction]="
-									vendorMode() === 'sheet' ? 'end' : 'down'
-								"
-								><svg
-									inth-chevron-glyph
-									[direction]="vendorMode() === 'sheet' ? 'end' : 'down'"
-								></svg></span
-						></span>
-					</button>
-				}
-				@if (vendorMode() === 'accordion' && row.listed.length > 0) {
-					<div
-						[attr.class]="cx(styles.disclosure)"
-						[attr.id]="row.tablePanelId"
-						[attr.data-open]="bool(row.open)"
-						[attr.inert]="row.open ? null : ''"
-					>
-						<div [attr.class]="cx(styles.disclosureInner)">
-							<ng-container
-								[ngTemplateOutlet]="table"
-								[ngTemplateOutletContext]="{ $implicit: row }"
-							/>
-						</div>
-					</div>
-				}
-				@if (vendorMode() === 'inline' && row.listed.length > 0) {
-					<ng-container
-						[ngTemplateOutlet]="table"
-						[ngTemplateOutletContext]="{ $implicit: row }"
-					/>
-				}
-			</div>
-		}
-		<ng-content />
-		<ng-template
-			#table
-			let-row
-		>
-			<div
-				inth-vendor-table
-				[category]="row.name"
-				[categoryTitle]="row.title"
-				[idPrefix]="idPrefix()"
-				[vendors]="row.listed"
-				[shown]="shownFor(row)"
-				[testIds]="testIds()"
-				[slot]="vendorTableSlot()"
-				(toggled)="toggleVendor(row, $event.vendor, $event.granted)"
-			></div>
-		</ng-template>`,
-})
-export class CategoryGroup {
-	readonly #consent = inject(ConsentManager);
+@Directive()
+export abstract class CategoryGroupBase {
 	readonly #theme = inject(ConsentTheme);
-	readonly #draft = inject(SurfaceDraft);
 	readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
 
 	/**
@@ -507,23 +592,6 @@ export class CategoryGroup {
 	 * `aria-labelledby` never resolves into another layer (SR-05).
 	 */
 	readonly idPrefix = input.required<string>();
-	/** The surface it renders on, which prefixes its test ids. */
-	readonly testIdPrefix = input.required<CategoryGroupSurface>();
-	/**
-	 * Categories to leave out, such as the one that decides sale in the US,
-	 * which follows the rights row instead (LAW-05, CAT-08).
-	 */
-	readonly exclude = input<readonly AllConsentNames[]>(NO_CATEGORIES);
-	/** Show only this category, as a vendor sheet does (NEST-07). */
-	readonly only = input<AllConsentNames | undefined>(undefined);
-	/**
-	 * `'draft'` stages each switch until a Save (EU, every banner panel).
-	 * `'immediate'` applies each switch at once, as the US dialog does
-	 * (LAW-04).
-	 */
-	readonly apply = input<'draft' | 'immediate'>('draft');
-	/** Surface to attribute an immediate change to. */
-	readonly uiSource = input<SaveUISource | undefined>(undefined);
 	readonly vendorMode = input<VendorMode>('accordion', { alias: 'vendors' });
 	/** The theme slot that styles the group. */
 	readonly slot = input<AllThemeKeys | undefined>(undefined);
@@ -532,8 +600,6 @@ export class CategoryGroup {
 	readonly noStyle = input<boolean | undefined>(undefined);
 	/** A category's vendor trigger asked for its sheet, for `vendors: 'sheet'`. */
 	readonly openVendors = output<OpenVendorsRequest>();
-	/** Emits after an immediate change applied, for the dialog's "Saved" cue. */
-	readonly applied = output();
 
 	/** @internal */
 	protected readonly styles = styles;
@@ -543,15 +609,23 @@ export class CategoryGroup {
 	protected readonly openerKey = vendorOpenerKey;
 
 	readonly #noStyle = resolveNoStyle(this.noStyle);
-	readonly #surface = injectSurfaceSession();
-	readonly #openVendors = signal<Partial<Record<AllConsentNames, boolean>>>({});
+	/** @internal */
+	protected readonly surfaceSession = injectSurfaceSession();
+	readonly #openVendors = signal<Partial<Record<string, boolean>>>({});
 	/** The category whose table just opened, to reveal once it renders. */
-	readonly #revealing = signal<AllConsentNames | null>(null);
+	readonly #revealing = signal<string | null>(null);
 	#cancelReveal: (() => void) | undefined;
+
+	/** The surface the group renders on, as its test ids name it. */
+	protected abstract readonly surfaceName: Signal<CategoryGroupSurface>;
+	/** The rows to draw. */
+	protected abstract readonly rowModels: Signal<readonly CategoryRowModel[]>;
+	/** The group's own words. @internal */
+	protected abstract readonly groupCopy: Signal<CategoryGroupCopy>;
 
 	/** @internal */
 	protected readonly testIds = computed(
-		() => GROUP_TEST_IDS[this.testIdPrefix()]
+		() => GROUP_TEST_IDS[this.surfaceName()]
 	);
 	/** @internal */
 	protected readonly groupPart = computed(() =>
@@ -562,57 +636,51 @@ export class CategoryGroup {
 			expandStyles.group
 		)
 	);
-	/** @internal */
-	protected readonly alwaysOn = computed(
-		() => resolvePrivacyChoicesCopy(this.#consent.copy()).alwaysOn
-	);
 
 	/** @internal */
-	protected readonly rows = computed((): CategoryRow[] => {
-		const translations = this.#consent.copy();
-		const draft = this.#draft.state();
-		const exclude = this.exclude();
-		const only = this.only();
+	protected readonly viewRows = computed((): CategoryRowView[] => {
 		const open = this.#openVendors();
 		const mode = this.vendorMode();
-		return draft.displayedCategories
-			.filter(
-				(name) =>
-					!exclude.includes(name) && (only === undefined || name === only)
-			)
-			.map((name) => {
-				const nameId = `${this.idPrefix()}-category-${name}`;
-				const required = name === 'necessary';
-				const checked = required || draft.values[name] === true;
-				const listed = this.#vendorsOf(name);
-				const title = resolveCategoryTitle(translations, name);
-				const vendorsOn = listed.filter(
-					(vendor) => checked && this.#granted(vendor)
-				).length;
-				const isOpen = open[name] === true;
-				return {
-					checked,
-					description:
-						translations.consentTypes[name]?.description ??
-						consentTypes.find((type) => type.name === name)?.description,
-					descriptionId: `${nameId}-description`,
-					listed,
-					name,
-					nameId,
+		const copy = this.groupCopy();
+		const prefix = this.idPrefix();
+		return this.rowModels().map((model) => {
+			const { key } = model;
+			const nameId = `${prefix}-category-${key}`;
+			const descriptionId = `${nameId}-description`;
+			const noteId = `${nameId}-note`;
+			const listed = mode === 'none' ? [] : model.vendors;
+			const isOpen = open[key] === true;
+			const describedBy =
+				[model.description ? descriptionId : '', model.note ? noteId : '']
+					.filter(Boolean)
+					.join(' ') || null;
+			return {
+				describedBy,
+				descriptionId,
+				key,
+				listed,
+				model,
+				nameId,
+				noteId,
+				open: isOpen,
+				pressable: !model.alwaysOn && model.disabled !== true,
+				showTrigger:
+					listed.length > 0 && (mode === 'accordion' || mode === 'sheet'),
+				tablePanelId: `${prefix}-vendors-${key}`,
+				texts: [
+					...(model.description
+						? [{ ...model.description, id: descriptionId }]
+						: []),
+					...(model.note ? [{ ...model.note, id: noteId }] : []),
+				],
+				trigger: copy.vendors({
+					category: model.titleText,
+					count: listed.length,
+					onCount: listed.filter((vendor) => vendor.checked).length,
 					open: isOpen,
-					required,
-					showTrigger:
-						listed.length > 0 && (mode === 'accordion' || mode === 'sheet'),
-					tablePanelId: `${this.idPrefix()}-vendors-${name}`,
-					title,
-					trigger: resolveVendorTableCopy(translations, {
-						category: title,
-						count: listed.length,
-						onCount: vendorsOn,
-						open: isOpen,
-					}),
-				};
-			});
+				}),
+			};
+		});
 	});
 
 	constructor() {
@@ -629,7 +697,7 @@ export class CategoryGroup {
 			untracked(() => {
 				this.#revealing.set(null);
 				this.#cancelReveal?.();
-				const session = this.#surface.session();
+				const session = this.surfaceSession.session();
 				const { token } = session.getState();
 				const host = this.#host.nativeElement;
 				this.#cancelReveal = scheduleReveal(
@@ -660,6 +728,133 @@ export class CategoryGroup {
 		return cx(this.#noStyle(), ...names);
 	}
 
+	/**
+	 * A pointer shortcut like a label's; the switch stays the only keyboard
+	 * and focus target (CAT-10).
+	 *
+	 * @internal
+	 */
+	protected rowClick(event: MouseEvent, row: CategoryRowView): void {
+		if (row.pressable && isToggleClick(event)) {
+			row.model.onToggle(!row.model.checked);
+		}
+	}
+
+	/** @internal */
+	protected triggerClick(row: CategoryRowView): void {
+		if (this.vendorMode() === 'sheet') {
+			this.openVendors.emit({
+				category: row.key,
+				opener: vendorOpenerKey(row.key),
+			});
+			return;
+		}
+		if (!row.open) {
+			this.#revealing.set(row.key);
+		}
+		this.#openVendors.update((state) => ({ ...state, [row.key]: !row.open }));
+	}
+}
+
+/**
+ * One row per displayed category: its name and one-sentence description
+ * inline, and a switch named by both (SR-06). `necessary` shows "Always
+ * on". The switches stage into the surface's draft, or apply at once in
+ * the US dialog. Content between the tags, such as the advertising row,
+ * follows the categories. The host is the group's element.
+ *
+ * A category's switch gates its vendors (CAT-02): turning it on with no
+ * vendor on turns them all on, and turning off its last vendor turns it
+ * off. A vendor switch is never disabled: turning one on under an off
+ * category turns the category on with only that vendor (CAT-03). Changes
+ * the visitor did not press are announced (CAT-04).
+ *
+ * @internal
+ */
+@Component({
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	host: CATEGORY_GROUP_HOST,
+	imports: CATEGORY_GROUP_IMPORTS,
+	selector: 'div[inth-category-group]',
+	template: CATEGORY_GROUP_TEMPLATE,
+})
+export class CategoryGroup extends CategoryGroupBase {
+	readonly #consent = inject(ConsentManager);
+	readonly #draft = inject(SurfaceDraft);
+
+	/** The surface it renders on, which prefixes its test ids. */
+	readonly testIdPrefix = input.required<CategoryGroupSurface>();
+	/**
+	 * Categories to leave out, such as the one that decides sale in the US,
+	 * which follows the rights row instead (LAW-05, CAT-08).
+	 */
+	readonly exclude = input<readonly AllConsentNames[]>(NO_CATEGORIES);
+	/** Show only this category, as a vendor sheet does (NEST-07). */
+	readonly only = input<AllConsentNames | undefined>(undefined);
+	/**
+	 * `'draft'` stages each switch until a Save (EU, every banner panel).
+	 * `'immediate'` applies each switch at once, as the US dialog does
+	 * (LAW-04).
+	 */
+	readonly apply = input<'draft' | 'immediate'>('draft');
+	/** Surface to attribute an immediate change to. */
+	readonly uiSource = input<SaveUISource | undefined>(undefined);
+	/** Emits after an immediate change applied, for the dialog's "Saved" cue. */
+	readonly applied = output();
+
+	/** @internal */
+	protected readonly surfaceName = this.testIdPrefix;
+
+	/** @internal */
+	protected readonly groupCopy = computed((): CategoryGroupCopy => {
+		const translations = this.#consent.copy();
+		return {
+			alwaysOn: resolvePrivacyChoicesCopy(translations).alwaysOn,
+			vendors: (request) => resolveVendorTableCopy(translations, request),
+		};
+	});
+
+	/** @internal */
+	protected readonly rowModels = computed((): CategoryRowModel[] => {
+		const translations = this.#consent.copy();
+		const draft = this.#draft.state();
+		const exclude = this.exclude();
+		const only = this.only();
+		return draft.displayedCategories
+			.filter(
+				(name) =>
+					!exclude.includes(name) && (only === undefined || name === only)
+			)
+			.map((name) => {
+				const required = name === 'necessary';
+				const checked = required || draft.values[name] === true;
+				const listed = this.#vendorsOf(name);
+				const title = resolveCategoryTitle(translations, name);
+				const description =
+					translations.consentTypes[name]?.description ??
+					consentTypes.find((type) => type.name === name)?.description;
+				return {
+					alwaysOn: required,
+					checked,
+					description: description ? { text: description } : null,
+					key: name,
+					onToggle: (on: boolean) => this.#toggleCategory(name, listed, on),
+					title: { text: title },
+					titleText: title,
+					vendors: listed.map((vendor) => ({
+						checked: checked && this.#granted(vendor),
+						description: vendor.description,
+						id: vendor.id,
+						name: { text: vendor.name ?? vendor.id },
+						onToggle: (on: boolean) =>
+							this.#toggleVendor(name, listed, vendor, on),
+						privacyPolicyUrl: vendor.privacyPolicyUrl,
+						toggleable: vendor.disabled !== true,
+					})),
+				};
+			});
+	});
+
 	#vendorsOf(category: AllConsentNames): ResolvedVendor[] {
 		if (this.vendorMode() === 'none') {
 			return [];
@@ -677,11 +872,6 @@ export class CategoryGroup {
 
 	#granted(vendor: ResolvedVendor): boolean {
 		return this.#draft.state().vendors[vendor.id] ?? true;
-	}
-
-	/** @internal */
-	protected shownFor(row: CategoryRow): (vendor: ResolvedVendor) => boolean {
-		return (vendor) => row.checked && this.#granted(vendor);
 	}
 
 	/** Stage a plan, apply it in the US dialog, and announce it. */
@@ -703,7 +893,7 @@ export class CategoryGroup {
 			this.applied.emit();
 		}
 		if (applied || changes.length > 1) {
-			this.#surface
+			this.surfaceSession
 				.session()
 				.announce(
 					resolveSwitchAnnouncement(this.#consent.copy(), { applied, changes })
@@ -711,61 +901,49 @@ export class CategoryGroup {
 		}
 	}
 
-	#stateOf(row: CategoryRow) {
+	#stateOf(category: AllConsentNames, listed: readonly ResolvedVendor[]) {
 		return {
-			on: this.#draft.state().values[row.name] === true,
+			on: this.#draft.state().values[category] === true,
 			vendors: Object.fromEntries(
-				row.listed
+				listed
 					.filter((vendor) => vendor.disabled !== true)
 					.map((vendor) => [vendor.id, this.#granted(vendor)])
 			),
 		};
 	}
 
-	/** @internal */
-	protected toggleCategory(row: CategoryRow, on: boolean): void {
-		const plan = planCategorySwitch(this.#stateOf(row), on);
-		this.#commit(row.name, plan, [{ name: row.title, on }]);
+	#toggleCategory(
+		category: AllConsentNames,
+		listed: readonly ResolvedVendor[],
+		on: boolean
+	): void {
+		const plan = planCategorySwitch(this.#stateOf(category, listed), on);
+		this.#commit(category, plan, [
+			{ name: resolveCategoryTitle(this.#consent.copy(), category), on },
+		]);
 	}
 
-	/** @internal */
-	protected toggleVendor(
-		row: CategoryRow,
+	#toggleVendor(
+		category: AllConsentNames,
+		listed: readonly ResolvedVendor[],
 		vendor: ResolvedVendor,
 		on: boolean
 	): void {
-		const plan = planVendorSwitch(this.#stateOf(row), vendor.id, on);
+		const plan = planVendorSwitch(
+			this.#stateOf(category, listed),
+			vendor.id,
+			on
+		);
 		const changes = [{ name: vendor.name ?? vendor.id, on }];
 		if (plan.categoryChanged) {
-			changes.push({ name: row.title, on: plan.on });
-		}
-		this.#commit(row.name, plan, changes);
-	}
-
-	/**
-	 * A pointer shortcut like a label's; the switch stays the only keyboard
-	 * and focus target (CAT-10).
-	 *
-	 * @internal
-	 */
-	protected rowClick(event: MouseEvent, row: CategoryRow): void {
-		if (!row.required && isToggleClick(event)) {
-			this.toggleCategory(row, !row.checked);
-		}
-	}
-
-	/** @internal */
-	protected triggerClick(row: CategoryRow): void {
-		if (this.vendorMode() === 'sheet') {
-			this.openVendors.emit({
-				category: row.name,
-				opener: vendorOpenerKey(row.name),
+			changes.push({
+				name: resolveCategoryTitle(this.#consent.copy(), category),
+				on: plan.on,
 			});
-			return;
 		}
-		if (!row.open) {
-			this.#revealing.set(row.name);
-		}
-		this.#openVendors.update((state) => ({ ...state, [row.name]: !row.open }));
+		this.#commit(category, plan, changes);
 	}
 }
+
+/** @internal */
+export { CATEGORY_GROUP_HOST, CATEGORY_GROUP_IMPORTS, CATEGORY_GROUP_TEMPLATE };

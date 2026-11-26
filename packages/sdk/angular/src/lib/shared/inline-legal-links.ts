@@ -39,7 +39,9 @@ export const packLegalLabels = function packLegalLabels(
 /**
  * The legal links to render: the provider's links with their translations,
  * or, given the pack's labels (contract 2), only the links the pack names,
- * each with the pack's label over any other.
+ * each with the pack's label over any other, opening the URL the session's
+ * `/init` gives (`sessionUrls`), else the provider's. A link with no URL
+ * does not show.
  *
  * @internal
  */
@@ -47,15 +49,24 @@ export const legalLinkEntries = function legalLinkEntries(
 	links: LegalLinks | undefined,
 	keys: LegalLinkSelection | undefined,
 	translations: Parameters<typeof resolveLegalLinkEntries>[2],
-	pack?: PackLegalLabels
+	pack?: PackLegalLabels,
+	sessionUrls?: Readonly<Record<string, string>>
 ): LegalLinkEntry[] {
 	if (!pack) {
 		return resolveLegalLinkEntries(links, keys, translations);
 	}
-	return resolveLegalLinkEntries(
-		links,
-		keys?.filter((key) => pack[key] !== undefined)
-	).map((entry) => ({ ...entry, label: pack[entry.key] ?? '' }));
+	const shown = keys?.filter((key) => pack[key] !== undefined) ?? [];
+	const urls = sessionUrls ?? {};
+	const withUrls = Object.fromEntries(
+		shown.map((key) => [
+			key,
+			{ ...links?.[key], href: urls[key] ?? links?.[key]?.href },
+		])
+	) as LegalLinks;
+	return resolveLegalLinkEntries(withUrls, shown).map((entry) => ({
+		...entry,
+		label: pack[entry.key] ?? '',
+	}));
 };
 
 /**
@@ -97,6 +108,10 @@ export class InlineLegalLinks {
 	readonly noStyle = input<boolean | undefined>(undefined);
 	/** Contract 2: the pack's labels, which replace every other. */
 	readonly packLabels = input<PackLegalLabels | undefined>(undefined);
+	/** Contract 2: the session's URLs (`/init`), over the provider's. */
+	readonly sessionUrls = input<Readonly<Record<string, string>> | undefined>(
+		undefined
+	);
 	readonly #noStyle = resolveNoStyle(this.noStyle);
 
 	readonly #translations = this.#consent.copy;
@@ -107,7 +122,8 @@ export class InlineLegalLinks {
 			this.#consent.legalLinks(),
 			this.links(),
 			this.#translations().legalLinks,
-			this.packLabels()
+			this.packLabels(),
+			this.sessionUrls()
 		)
 	);
 	/** @internal */

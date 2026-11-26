@@ -1,3 +1,4 @@
+import { isPlatformBrowser } from '@angular/common';
 import {
 	afterEveryRender,
 	computed,
@@ -9,6 +10,7 @@ import {
 	InjectionToken,
 	isDevMode,
 	PendingTasks,
+	PLATFORM_ID,
 	provideEnvironmentInitializer,
 	RendererFactory2,
 	signal,
@@ -250,6 +252,34 @@ export class ConsentSession {
 			settingsOpen = open;
 		});
 
+		// The kernel's surface follows the envelope's banner: open while a
+		// first layer waits for an answer, none once it is answered. The
+		// prompt's in-place options and Escape run on the kernel's surface
+		// session, which only expands a banner the kernel shows; a contract-1
+		// rule (an opt-out region's, say) must not decide that. It follows
+		// before the page renders, so a press as soon as the banner shows
+		// already expands, and again whenever the kernel settles its own
+		// surface (its rule resolving later). The browser's only: the server
+		// renders from the envelope.
+		if (isPlatformBrowser(inject(PLATFORM_ID))) {
+			effect((onCleanup) => {
+				const kernel = this.#consent.kernel();
+				// Re-run when the banner opens or ends.
+				state();
+				const follow = () => {
+					const bannerOpen = controller.getState().banner !== null;
+					const shown = kernel.getSnapshot().activeUI ?? 'none';
+					if (bannerOpen && shown === 'none') {
+						this.#consent.setActiveUI('banner');
+					} else if (!bannerOpen && shown === 'banner') {
+						this.#consent.setActiveUI('none');
+					}
+				};
+				untracked(follow);
+				onCleanup(kernel.subscribe(follow));
+			});
+		}
+
 		// The envelope decides the Card, Banner or Drawer (§4.3); the host may
 		// still ask to block: the provider's `presentation.prompt`, then the
 		// stock banner's input.
@@ -490,9 +520,14 @@ export class ConsentSession {
 		this.#shown.actions.lift(control, right);
 	}
 
-	/** @internal */
-	confirmLift(): void {
-		void this.#controller.confirmLift();
+	/**
+	 * Confirms the open lift (step 2), recorded under `source`; resolves
+	 * with core's answer.
+	 *
+	 * @internal
+	 */
+	confirmLift(source?: SurfaceSource): Promise<SurfacePressResult> {
+		return this.#controller.confirmLift(source);
 	}
 
 	/** @internal */

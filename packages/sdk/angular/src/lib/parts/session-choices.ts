@@ -1,480 +1,383 @@
 /**
- * The contract-2 parts the stock Privacy Choices surfaces render from a
- * session's envelope (impl/sdk.md §4.2), as React's `sessionParts` does:
- * the links on a surface (right links, first-layer objection switches,
- * each right's status and "Allow again", the two-step lift's
- * confirmation) and the envelope's switch rows in the category markup.
+ * The contract-2 parts the stock Privacy Choices prompt and dialog render
+ * from a session's envelope (impl/sdk.md §4.2), as React's `sessionParts`
+ * does: the category group and the rights rows, drawn with the same
+ * markup contract 1 uses ({@link CategoryGroupBase}, {@link RightsRowBase})
+ * from `envelopePanel`. So a contract-2 banner and dialog have contract
+ * 1's DOM, classes and test ids; only the words are the pack's.
  *
  * @packageDocumentation
  */
 
-import { NgTemplateOutlet } from '@angular/common';
 import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
 	inject,
+	Injectable,
 	input,
 } from '@angular/core';
-import styles from '@inth/sdk/ui/styles/components/consent-dialog';
-import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
-import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
-import switchStyles from '@inth/sdk/ui/styles/components/switch';
+import type { Signal } from '@angular/core';
+import type { RightOption } from '@inth/sdk/engine';
 import type {
-	SurfaceHost,
-	SurfaceRowView,
 	SurfaceSource,
 	SurfaceState,
 } from '@inth/sdk/ui/utils/envelope-controller';
+import {
+	envelopePanel,
+	pressPanelRight,
+} from '@inth/sdk/ui/utils/envelope-primitives';
 import type {
-	CarrierId,
-	SurfaceControl,
-} from '@inth/sdk/ui/utils/envelope-surface';
+	EnvelopePanel,
+	PanelCategory,
+	PanelRight,
+	PanelText,
+} from '@inth/sdk/ui/utils/envelope-primitives';
 
-import { ConsentManager } from '../core/consent-manager';
-import { ConsentTheme } from '../core/consent-theme';
-import { resolveNoStyle } from '../core/no-style-scope';
 import { ConsentSession } from '../shared/consent-session';
 import { SessionBinding } from '../shared/session-binding';
-import { ChoiceSwitch } from './choice-switch';
-import { cx, slotPart } from './part-class-names.model';
-
-/** One right link with whether it is exercised and which right of a group. */
-interface RightEntry {
-	readonly control: SurfaceControl;
-	readonly exercised: boolean;
-	readonly right: string | undefined;
-}
-
-/** What {@link SessionLinks} renders for one layer. @internal */
-export interface SessionLinksView {
-	readonly cancelText: string;
-	readonly confirm: { readonly at: string; readonly time: string } | null;
-	readonly confirmText: string;
-	readonly confirmYesText: string;
-	readonly exercisedText: string;
-	readonly liftText: string;
-	readonly objections: readonly SurfaceControl[];
-	readonly rights: readonly RightEntry[];
-}
+import {
+	CATEGORY_GROUP_HOST,
+	CATEGORY_GROUP_IMPORTS,
+	CATEGORY_GROUP_TEMPLATE,
+	CategoryGroupBase,
+} from './category-group';
+import type {
+	CategoryGroupCopy,
+	CategoryGroupSurface,
+	CategoryRowModel,
+	RowText,
+} from './category-group';
+import {
+	RIGHTS_ROW_HOST,
+	RIGHTS_ROW_IMPORTS,
+	RIGHTS_ROW_TEMPLATE,
+	RightsRowBase,
+	rightsRowTestIds,
+} from './sale-rights-row';
+import type { RightsRowModel, RightsRowSurface } from './sale-rights-row';
 
 /**
- * The links a layer shows, or `null` when it has none, so the surface
- * renders no empty links element (as React's `SessionLinks` renders none).
+ * The session state the parts under a surface render: the live one, or
+ * what the prompt holds while it animates out (its last state with a
+ * banner, or the state a choice was pressed in). The prompt provides it
+ * and points it at its own; elsewhere it is the session's.
  *
  * @internal
  */
-export const sessionLinksView = function sessionLinksView(
-	state: SurfaceState | undefined,
-	layer: 'first' | 'settings'
-): SessionLinksView | null {
-	if (!state) {
-		return null;
+@Injectable()
+export class SessionView {
+	readonly #session = inject(ConsentSession, { optional: true });
+	#source: Signal<SurfaceState | null> | null = null;
+
+	/** The state the parts render, or `null` without a session. */
+	readonly state = computed(
+		(): SurfaceState | null =>
+			(this.#source ?? this.#session?.state)?.() ?? null
+	);
+
+	/** Renders the parts from `source` instead of the live state. Call it once, as the surface starts. */
+	follow(source: Signal<SurfaceState | null>): void {
+		this.#source = source;
 	}
-	const first = layer === 'first';
-	const shown = first ? state.banner : null;
-	const rights: readonly RightEntry[] = first
-		? (shown?.rights ?? []).map((control) => ({
-				control,
-				exercised: (control.exercised?.length ?? 0) > 0,
-				right: undefined,
-			}))
-		: state.rightEntries;
-	const objections = shown?.objections ?? [];
-	const { confirm } = state;
-	if (rights.length + objections.length === 0 && (first || !confirm)) {
-		return null;
-	}
-	const deadline = confirm ? new Date(confirm.deadline) : null;
-	return {
-		cancelText: state.cancelText,
-		confirm: deadline && {
-			at: deadline.toISOString(),
-			time: deadline.toLocaleTimeString(state.text.language, {
-				hour: '2-digit',
-				minute: '2-digit',
-			}),
-		},
-		confirmText: state.confirmText,
-		confirmYesText: state.confirmYesText,
-		exercisedText: state.exercisedText,
-		liftText: state.liftText,
-		objections,
-		rights,
+}
+
+/** The session state the parts under this surface render. */
+const injectViewState =
+	function injectViewState(): Signal<SurfaceState | null> {
+		const view = inject(SessionView, { optional: true });
+		if (view) {
+			return view.state;
+		}
+		const session = inject(ConsentSession, { optional: true });
+		return computed(() => session?.state() ?? null);
 	};
+
+const rowText = (text: PanelText | null): RowText | null =>
+	text ? { dir: text.dir, lang: text.lang, text: text.text } : null;
+
+const NO_COPY: CategoryGroupCopy = {
+	alwaysOn: '',
+	vendors: () => ({
+		onCount: '',
+		policyColumn: '',
+		policyLink: () => '',
+		purposeColumn: '',
+		switchColumn: '',
+		table: '',
+		trigger: '',
+		triggerSuffix: '',
+		vendorColumn: '',
+	}),
+};
+
+/** The panel `surface` shows, from `state`. @internal */
+export const panelOf = function panelOf(
+	state: SurfaceState,
+	surface: CategoryGroupSurface
+): EnvelopePanel {
+	return envelopePanel(
+		state,
+		surface === 'consent-banner' ? 'banner' : 'dialog'
+	);
 };
 
 /**
- * The envelope's links on a surface: the banner (`first`) shows its
- * first-layer rights and objection switches (never Close: the stock first
- * layer ends with its decision or acknowledgement); settings list each
- * right with its status, a separate "Allow again" and the two-step
- * confirmation. The surface renders it only for a layer
- * {@link sessionLinksView} returns a view for.
+ * The categories {@link SessionCategoryGroup} shows on `surface`; the
+ * surface renders the group only when there are any, as React's renders
+ * none.
  *
  * @internal
  */
-@Component({
-	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: {
-		'[attr.data-testid]':
-			"layer() === 'first' ? 'consent-banner-links' : 'consent-dialog-links'",
-	},
-	imports: [ChoiceSwitch, SessionBinding],
-	selector: 'div[inth-session-links]',
-	template: `@let links = view();
-		@for (
-			entry of links.rights;
-			track entry.control.id + ':' + (entry.right ?? '')
-		) {
-			<span [attr.class]="layer() === 'settings' ? cx(styles.right) : null">
-				<button
-					type="button"
-					[attr.class]="rightLink().className"
-					[attr.style]="rightLink().style"
-					data-action="right"
-					[attr.data-right]="entry.right ?? null"
-					[attr.data-inth-control]="entry.control.id"
-					[attr.data-inth-rights]="rights()"
-					[attr.data-testid]="'consent-banner-right-link-' + entry.control.id"
-					[inthSessionBind]="entry.control.id"
-					[inthSessionLabel]="entry.control"
-					(click)="pressRight(entry)"
-				></button>
-				@if (entry.exercised) {
-					<output
-						[attr.data-testid]="'consent-control-status-' + entry.control.id"
-						>{{ ' ' + links.exercisedText }}</output
-					>
-					@if (layer() === 'settings') {
-						<button
-							type="button"
-							[attr.class]="cx(styles.textButton)"
-							[attr.data-testid]="
-								'consent-control-lift-' + (entry.right ?? entry.control.id)
-							"
-							(click)="session?.lift(entry.control.id, entry.right)"
-						>
-							{{ links.liftText }}
-						</button>
-					}
-				}
-			</span>
-		}
-		@for (objection of links.objections; track objection.id) {
-			<!-- The stock switch, small, as React's first layer renders it. -->
-			<button
-				type="button"
-				role="switch"
-				data-slot="switch"
-				[attr.aria-checked]="objection.value === true ? 'true' : 'false'"
-				[attr.aria-label]="label(objection)"
-				[attr.class]="cx(switchStyles.root)"
-				[attr.data-disabled]="objection.disabled === true ? '' : null"
-				[attr.data-inth-carrier]="objectionCarrier(objection.id)"
-				[attr.data-inth-control]="objection.id"
-				[attr.data-size]="unstyled() ? null : 'small'"
-				[attr.data-state]="objection.value === true ? 'checked' : 'unchecked'"
-				[attr.data-testid]="'consent-banner-objection-' + objection.id"
-				[disabled]="objection.disabled === true"
-				[inthSessionBind]="objection.id"
-				[inthSessionCarrier]="objectionCarrier(objection.id)"
-				(click)="pressObjection(objection.id, objection.value !== true)"
-				(keydown.enter)="
-					$event.preventDefault();
-					pressObjection(objection.id, objection.value !== true)
-				"
-			>
-				<span
-					data-slot="switch-track"
-					[attr.class]="cx(switchStyles.track)"
-					><span
-						data-slot="switch-thumb"
-						[attr.class]="cx(switchStyles.thumb)"
-					></span
-				></span>
-			</button>
-		}
-		@if (layer() === 'settings') {
-			@if (links.confirm; as confirm) {
-				<output
-					role="alert"
-					[attr.data-deadline]="confirm.at"
-					data-testid="consent-widget-confirm-lift"
-					>{{ links.confirmText + ' '
-					}}<time [attr.datetime]="confirm.at">{{ confirm.time }}</time
-					><button
-						type="button"
-						[attr.class]="cx(styles.textButton)"
-						data-testid="consent-widget-confirm-lift-yes"
-						(click)="session?.confirmLift()"
-					>
-						{{ links.confirmYesText }}</button
-					><button
-						type="button"
-						[attr.class]="cx(styles.textButton)"
-						data-testid="consent-widget-confirm-lift-cancel"
-						(click)="session?.cancelLift()"
-					>
-						{{ links.cancelText }}
-					</button></output
-				>
-			}
-		}`,
-})
-export class SessionLinks {
-	readonly #consent = inject(ConsentManager);
-	readonly #theme = inject(ConsentTheme);
-	/** @internal */
-	protected readonly session = inject(ConsentSession, { optional: true });
-
-	/** The banner's first layer, or settings. */
-	readonly layer = input.required<'first' | 'settings'>();
-	/**
-	 * Opens the choices a right of an alternative group lists; the banner
-	 * passes its own, which opens them in place.
-	 */
-	readonly host = input<SurfaceHost | undefined>(undefined);
-	readonly noStyle = input<boolean | undefined>(undefined);
-
-	/** @internal */
-	protected readonly styles = styles;
-	/** @internal */
-	protected readonly switchStyles = switchStyles;
-	readonly #noStyle = resolveNoStyle(this.noStyle);
-	/** @internal */
-	protected readonly unstyled = this.#noStyle;
-
-	/** @internal */
-	protected readonly rights = computed(() =>
-		this.#consent.snapshot().policyRule.rights.join(' ')
-	);
-	/** @internal */
-	protected readonly rightLink = computed(() =>
-		slotPart(
-			'consentBannerRightLink',
-			this.#theme.theme(),
-			this.#noStyle(),
-			surfaceStyles.rightLink
-		)
-	);
-	/** What the links show, from {@link sessionLinksView}. */
-	readonly view = input.required<SessionLinksView>();
-
-	/** @internal */
-	protected cx(...names: (string | undefined)[]): string | null {
-		return cx(this.#noStyle(), ...names);
+export const sessionCategories = function sessionCategories(
+	state: SurfaceState | null,
+	surface: CategoryGroupSurface,
+	rows: 'settings' | 'first-layer' = 'settings'
+): readonly PanelCategory[] {
+	if (!state) {
+		return [];
 	}
-
-	/** A control's label from the session's wording. @internal */
-	protected label(control: SurfaceControl): string {
-		return this.session?.state().text.label(control) ?? '';
-	}
-
-	/** A right link's title exercises the right (§4.2). @internal */
-	protected pressRight(entry: RightEntry): void {
-		this.session?.pressRight(
-			entry.control.id,
-			this.layer(),
-			entry.right,
-			this.host()
-		);
-	}
-
-	/** A first-layer objection switch delivers its route once seen (§4.6). @internal */
-	protected objectionCarrier(control: string): CarrierId {
-		return `objection:${control}`;
-	}
-
-	/** A first-layer objection switch presses at once. @internal */
-	protected pressObjection(control: string, value: boolean): void {
-		void this.session?.press(control, { source: 'banner', value });
-	}
-}
-
-/** The category group and stale note ids on each surface the rows render in. */
-const SESSION_ROW_TEST_IDS = {
-	'consent-banner': {
-		group: 'consent-banner-category-group',
-		stale: 'consent-banner-stale',
-	},
-	'consent-dialog': {
-		group: 'consent-dialog-category-group',
-		stale: 'consent-dialog-stale',
-	},
-} as const;
+	const panel = panelOf(state, surface);
+	return rows === 'first-layer' ? panel.firstLayerObjections : panel.categories;
+};
 
 /**
- * The envelope's switch rows (impl/sdk.md §4.2) as the Privacy Choices
- * category group, as React's `SessionCategoryRows` renders them: purpose
- * rows with their note and nested operation, separate and step rows
- * always visible, so the render check finds every control, then the
- * objection switches. A switch stages in the settings draft that Save
- * commits; objection and step switches press at once. The host is the
- * group, so the surface renders it only while the session has rows
- * ({@link sessionRowsShown}); the stale note leads the group when asked.
+ * The envelope's settings rows as the Privacy Choices category group
+ * (impl/sdk.md §4.2): the always-on row, each purpose switch with its
+ * operation, separate and step switches in its vendor table, then the
+ * objection switches. Edits stage in the controller's draft until Save;
+ * objection and step switches press at once. A first-layer objection
+ * delivers its objection route once visible (§4.6). The host is the
+ * group; render it only while {@link sessionCategories} lists rows, with
+ * the stale note before it.
  *
  * @internal
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: {
-		'[attr.class]': 'groupClass()',
-		'[attr.data-testid]': 'testIds().group',
-	},
-	imports: [ChoiceSwitch, NgTemplateOutlet, SessionBinding],
-	selector: 'div[inth-session-rows]',
-	template: `@if (staleNote(); as note) {
-			<output
-				[attr.class]="cx(styles.note)"
-				[attr.data-testid]="testIds().stale"
-				>{{ note }}</output
-			>
-		}
-		@for (row of rows(); track row.id) {
-			<ng-container
-				[ngTemplateOutlet]="rowTemplate"
-				[ngTemplateOutletContext]="{ $implicit: row }"
-			/>
-		}
-		<ng-template
-			#rowTemplate
-			let-row
-		>
-			<div
-				[attr.class]="cx(styles.category)"
-				[attr.data-category]="row.id"
-				[attr.data-testid]="'consent-widget-accordion-item-' + row.id"
-			>
-				<div [attr.class]="cx(styles.categoryRow)">
-					<div [attr.class]="cx(styles.categoryText)">
-						<span
-							[attr.class]="cx(styles.categoryName)"
-							[attr.id]="nameId(row.id)"
-							[attr.lang]="row.lang === language() ? null : row.lang"
-							>{{ row.title }}</span
-						>
-						@if (row.description) {
-							<span
-								[attr.class]="cx(styles.categoryDescription)"
-								[attr.id]="nameId(row.id) + '-description'"
-								[attr.lang]="otherLang(row.descriptionLang)"
-								[attr.data-testid]="'consent-widget-description-' + row.id"
-								>{{ row.description }}</span
-							>
-						}
-						@if (row.note) {
-							<span
-								[attr.class]="cx(styles.categoryDescription)"
-								[attr.id]="nameId(row.id) + '-note'"
-								[attr.lang]="otherLang(row.noteLang)"
-								[attr.data-testid]="'consent-widget-note-' + row.id"
-								>{{ row.note }}</span
-							>
-						}
-					</div>
-					<button
-						inth-choice-switch
-						[checked]="row.checked"
-						[disabled]="row.disabled"
-						[attr.aria-label]="row.title"
-						[attr.aria-describedby]="describedBy(row)"
-						[attr.data-inth-control]="row.id"
-						[attr.data-testid]="'consent-widget-switch-' + row.id"
-						[inthSessionBind]="row.id"
-						(checkedChange)="session?.toggle(row.id, $event, source())"
-					></button>
-				</div>
-				@if (row.children.length > 0) {
-					<div
-						[attr.class]="cx(expandStyles.group)"
-						[attr.data-testid]="'consent-widget-nested-' + row.id"
-					>
-						@for (child of row.children; track child.id) {
-							<ng-container
-								[ngTemplateOutlet]="rowTemplate"
-								[ngTemplateOutletContext]="{ $implicit: child }"
-							/>
-						}
-					</div>
-				}
-			</div>
-		</ng-template>`,
+	host: CATEGORY_GROUP_HOST,
+	imports: CATEGORY_GROUP_IMPORTS,
+	selector: 'div[inth-session-category-group]',
+	template: CATEGORY_GROUP_TEMPLATE,
 })
-export class SessionRows {
-	/** @internal */
-	protected readonly session = inject(ConsentSession, { optional: true });
+export class SessionCategoryGroup extends CategoryGroupBase {
+	readonly #state = injectViewState();
 
-	/** The surface the rows render on, which names the group's test ids. */
-	readonly surface = input.required<'consent-banner' | 'consent-dialog'>();
-	/** Prefix for the rows' element ids, one per layer (SR-05). */
-	readonly idPrefix = input.required<string>();
-	/** The source the switches record under; settings' own when unset. */
+	/** The surface whose test ids and look the group takes. */
+	readonly surface = input.required<CategoryGroupSurface>();
+	/** Records under this source; settings record `dialog`. */
 	readonly source = input<SurfaceSource | undefined>(undefined);
-	/** Lead the group with the session's stale note. */
-	readonly stale = input(false);
-	readonly noStyle = input<boolean | undefined>(undefined);
+	/**
+	 * `settings` (default): the always-on row, purpose rows with their
+	 * vendor tables, then objection rows. `first-layer`: the banner's own
+	 * objection switches.
+	 */
+	readonly rows = input<'settings' | 'first-layer'>('settings');
+	/** Show only this category (its `PanelCategory.key`), as a vendor sheet does. */
+	readonly only = input<string | undefined>(undefined);
 
 	/** @internal */
-	protected readonly styles = styles;
-	/** @internal */
-	protected readonly expandStyles = expandStyles;
-	readonly #noStyle = resolveNoStyle(this.noStyle);
+	protected readonly surfaceName = this.surface;
+
+	readonly #panel = computed(() => {
+		const state = this.#state();
+		return state ? panelOf(state, this.surface()) : null;
+	});
 
 	/** @internal */
-	protected readonly testIds = computed(
-		() => SESSION_ROW_TEST_IDS[this.surface()]
-	);
-	/** @internal */
-	protected readonly rows = computed(
-		() => this.session?.state().rowViews ?? []
-	);
-	/** @internal */
-	protected readonly staleNote = computed(() =>
-		this.stale() ? (this.session?.state().staleNote ?? null) : null
-	);
-	/** @internal */
-	protected readonly language = computed(
-		() => this.session?.state().text.language
-	);
-	/** @internal */
-	protected readonly groupClass = computed(() =>
-		cx(this.#noStyle(), expandStyles.group)
-	);
+	protected readonly groupCopy = computed((): CategoryGroupCopy => {
+		const panel = this.#panel();
+		return panel
+			? { alwaysOn: panel.copy.alwaysOn, vendors: panel.copy.vendors }
+			: NO_COPY;
+	});
 
 	/** @internal */
-	protected cx(...names: (string | undefined)[]): string | null {
-		return cx(this.#noStyle(), ...names);
-	}
-
-	/** A row text's `lang`, when it is not the surface's (§5.4). @internal */
-	protected otherLang(lang: string | undefined): string | null {
-		return lang === undefined || lang === this.language() ? null : lang;
-	}
-
-	/** The switch's description: the purpose's description, then the row's note. @internal */
-	protected describedBy(row: SurfaceRowView): string | null {
-		const ids = [
-			row.description ? `${this.nameId(row.id)}-description` : null,
-			row.note ? `${this.nameId(row.id)}-note` : null,
-		].filter((id) => id !== null);
-		return ids.length > 0 ? ids.join(' ') : null;
-	}
-
-	/** A row's name id; its description's and note's add `-description` and `-note`. @internal */
-	protected nameId(id: string): string {
-		return `${this.idPrefix()}-row-${id.replaceAll(/[^\w-]/gu, '-')}`;
-	}
+	protected readonly rowModels = computed((): CategoryRowModel[] => {
+		const state = this.#state();
+		const panel = this.#panel();
+		if (!(state && panel)) {
+			return [];
+		}
+		const source = this.source();
+		const actions = source ? state.actions.as(source) : state.actions;
+		const listed =
+			this.rows() === 'first-layer'
+				? panel.firstLayerObjections
+				: panel.categories;
+		const only = this.only();
+		const shown =
+			only === undefined ? listed : listed.filter((c) => c.key === only);
+		// A first-layer objection presses on the banner's own view.
+		const firstLayer = new Set(
+			panel.firstLayerObjections.flatMap((c) =>
+				c.control ? [c.control.id] : []
+			)
+		);
+		const toggle = (control: string, on: boolean) => {
+			if (firstLayer.has(control)) {
+				void state.banner?.actions.press(control, { value: on });
+			} else {
+				actions.toggle(control, on);
+			}
+		};
+		return shown.map((category): CategoryRowModel => {
+			const id = category.control?.id;
+			const carries = id !== undefined && firstLayer.has(id);
+			return {
+				alwaysOn: category.alwaysOn,
+				carrier: carries ? `objection:${id}` : undefined,
+				checked: category.checked,
+				control: id,
+				description: rowText(category.description),
+				disabled: category.disabled,
+				key: category.key,
+				note: rowText(category.note),
+				onToggle: (on: boolean) => {
+					if (id !== undefined) {
+						toggle(id, on);
+					}
+				},
+				title: rowText(category.title) ?? { text: '' },
+				titleText: category.title.text,
+				vendors: category.vendors.map((vendor) => ({
+					checked: vendor.checked,
+					control: vendor.control.id,
+					description: vendor.purpose?.text,
+					descriptionLang: vendor.purpose?.lang,
+					disabled: vendor.disabled,
+					id: vendor.key,
+					name: rowText(vendor.name) ?? { text: '' },
+					onToggle: (on: boolean) => toggle(vendor.control.id, on),
+					privacyPolicyUrl: vendor.policyUrl,
+					toggleable: true,
+				})),
+			};
+		});
+	});
 }
 
 /**
- * Whether a surface renders {@link SessionRows}: only while the session
- * has rows, as React's `SessionCategoryRows` renders no empty group.
+ * One of the envelope's right links as a Privacy Choices rights row
+ * (§4.2, §10.7): Opt out exercises the right at once; Allow on an
+ * exercised right asks for the two-step lift, whose confirmation opens in
+ * the row. Pressing Allow again while it is open nudges it, and each
+ * recorded choice is announced, as contract 1's row does (RIGHT-04,
+ * LAW-04). The host is the row; the surface renders one per
+ * `envelopePanel(…).rights` entry and binds it to the right's control
+ * (`[inthSessionBind]`).
  *
  * @internal
  */
-export const sessionRowsShown = function sessionRowsShown(
-	state: SurfaceState | undefined | null
-): boolean {
-	return (state?.rowViews.length ?? 0) > 0;
-};
+@Component({
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	host: {
+		...RIGHTS_ROW_HOST,
+		'[attr.data-inth-control]': 'right().control.id',
+	},
+	hostDirectives: [{ directive: SessionBinding, inputs: ['inthSessionBind'] }],
+	imports: RIGHTS_ROW_IMPORTS,
+	selector: 'section[inth-session-rights-row]',
+	template: RIGHTS_ROW_TEMPLATE,
+})
+export class SessionRightsRow extends RightsRowBase {
+	readonly #session = inject(ConsentSession);
+	readonly #state = injectViewState();
+
+	/** The surface it renders on, which prefixes its test ids. */
+	readonly surface = input.required<RightsRowSurface>();
+	/** The right, from `envelopePanel(…).rights`. */
+	readonly right = input.required<PanelRight>();
+	/** Records under this source; settings record `dialog`. */
+	readonly source = input<SurfaceSource | undefined>(undefined);
+
+	readonly #copy = computed(() => {
+		const state = this.#state();
+		return state ? panelOf(state, this.surface()).copy : null;
+	});
+
+	/** @internal */
+	protected readonly model = computed((): RightsRowModel => {
+		const right = this.right();
+		const copy = this.#copy();
+		const exercised = this.#state()?.exercisedText ?? '';
+		return {
+			allowLabel: copy?.allow ?? '',
+			confirm: {
+				allow: copy?.confirmAllow ?? '',
+				cancel: copy?.confirmCancel ?? '',
+				description: copy?.confirmDescription ?? null,
+				nudges: right.nudges,
+				open: right.confirming,
+				title: copy?.confirmTitle ?? '',
+			},
+			description:
+				rowText(right.note) ??
+				rowText(right.description) ??
+				(right.selected === 'protect' ? { text: exercised } : null),
+			groupLabel: right.title.text,
+			idKey: `right-${right.key}`.replaceAll(/[^\w-]/gu, '-'),
+			locked: right.locked,
+			protectLabel: copy?.protect ?? '',
+			selected: right.selected,
+			testIds: rightsRowTestIds(this.surface(), right.key),
+			title: rowText(right.title) ?? { text: '' },
+		};
+	});
+
+	/** Say what was recorded, and show the dialog's "Saved" cue. */
+	#recorded(): void {
+		const state = this.#state();
+		if (state) {
+			this.session().announce(state.slots['announce.saved']);
+		}
+		this.recorded.emit();
+	}
+
+	/** @internal */
+	protected press(option: RightOption): void {
+		const state = this.#state();
+		if (!state) {
+			return;
+		}
+		const right = this.right();
+		const source = this.source();
+		const actions = source ? state.actions.as(source) : state.actions;
+		const asked = right.confirming;
+		const press = pressPanelRight(actions, right, option);
+		if (press.outcome === 'cancel') {
+			// Opt out with the question open: it stays opted out.
+			this.#session.cancelLift();
+			return;
+		}
+		if (press.outcome === 'confirm' && asked) {
+			// Asked again with the question open: say it again.
+			this.session().announce(this.#copy()?.confirmTitle ?? '');
+		}
+		// Say "saved" once core has recorded the opt-out, never for a press
+		// it refused.
+		const { recorded } = press;
+		if (recorded) {
+			void (async () => {
+				if (await recorded) {
+					this.#recorded();
+				}
+			})();
+		}
+	}
+
+	/** @internal */
+	protected confirmAllow(): void {
+		void (async () => {
+			const result = await this.#session.confirmLift(this.source() ?? 'dialog');
+			if (result.ok) {
+				this.#recorded();
+			}
+		})();
+	}
+
+	/** @internal */
+	protected cancelConfirm(): void {
+		this.#session.cancelLift();
+	}
+}
