@@ -143,6 +143,12 @@ export interface ControllerSession extends BindingSession {
 		}[];
 	} | null;
 	readonly subjectId?: string;
+	/**
+	 * The last Close or Continue core accepted on this page load, for the
+	 * current policy: a new object for each. One the controller did not
+	 * make (a host's own `session.dismiss`) ends the banner as its × does.
+	 */
+	readonly dismissed?: { readonly policy: string } | null;
 	/** What the person sees now, to pass with the choice they make in it. */
 	capture: () => SurfaceCapture | null;
 	/**
@@ -611,12 +617,16 @@ export const createSurfaceController = function createSurfaceController(
 	let cached: SurfaceState | null = null;
 	let cachedFrom: {
 		envelope: unknown;
+		dismissed: unknown;
 		view: unknown;
 		local: number;
 		lifts: string;
 	} | null = null;
 	let unsubscribe: (() => void) | null = null;
 	let disposed = false;
+	/** Dismissals this controller has in flight, and core's last one it has followed. */
+	let dismissing = 0;
+	let seenDismissal: unknown = null;
 
 	interface Watch {
 		readonly carrier: CarrierId;
@@ -758,6 +768,63 @@ export const createSurfaceController = function createSurfaceController(
 		};
 	};
 
+	/**
+	 * Ends the open banner while a state is read: it counts as an ended
+	 * prompt, and a lift it asked for is no longer asked, confirmed or not.
+	 */
+	const endBannerInRead = function endBannerInRead(): void {
+		if (banner.phase !== 'open') {
+			return;
+		}
+		prompts += 1;
+		if (confirm && confirmFrom === 'banner') {
+			const { requestId } = confirm;
+			confirm = null;
+			confirmFrom = undefined;
+			// Core takes it back once this read is over: a snapshot
+			// being read publishes nothing.
+			queueMicrotask(() => {
+				// Unless another surface has asked for it since.
+				if (!disposed && confirm?.requestId !== requestId) {
+					session.cancel(requestId);
+				}
+			});
+		}
+	};
+
+	/**
+	 * Follows a Close or Continue core accepted that this controller did not
+	 * make (a host's own `session.dismiss`): it ends this policy's banner as
+	 * the banner's own × does, and the switches staged before it are dropped
+	 * (§3.4, §4.3). Core keeps the prompt ended for this page load, so a
+	 * banner not opened yet stays closed.
+	 */
+	const followDismissal = function followDismissal(
+		policy: string | undefined
+	): void {
+		const dismissal = session.dismissed ?? null;
+		// One of the controller's own is followed by its own answer.
+		if (dismissing > 0 || dismissal === seenDismissal) {
+			return;
+		}
+		seenDismissal = dismissal;
+		if (
+			dismissal === null ||
+			dismissal.policy !== policy ||
+			banner.phase === 'done'
+		) {
+			return;
+		}
+		if (banner.phase === 'open') {
+			endBannerInRead();
+			draft.clear();
+			stagedAt.clear();
+			draftView = null;
+			staleNote = false;
+		}
+		banner = { phase: 'done', policy, shown: null };
+	};
+
 	/** Opens the banner the first time a first layer is due, once per page and policy. */
 	const reconcile = function reconcile(): void {
 		const env = session.envelope;
@@ -765,24 +832,10 @@ export const createSurfaceController = function createSurfaceController(
 		if (banner.policy !== policy) {
 			// Another policy's banner is another prompt: a lift the old one
 			// asked for is not asked on the new, answered yet or not.
-			if (banner.phase === 'open') {
-				prompts += 1;
-				if (confirm && confirmFrom === 'banner') {
-					const { requestId } = confirm;
-					confirm = null;
-					confirmFrom = undefined;
-					// Core takes it back once this read is over: a snapshot
-					// being read publishes nothing.
-					queueMicrotask(() => {
-						// Unless another surface has asked for it since.
-						if (!disposed && confirm?.requestId !== requestId) {
-							session.cancel(requestId);
-						}
-					});
-				}
-			}
+			endBannerInRead();
 			banner = { phase: 'unseen', policy, shown: null };
 		}
+		followDismissal(policy);
 		if (
 			env === null ||
 			env.firstLayer === 'none' ||
@@ -998,9 +1051,11 @@ export const createSurfaceController = function createSurfaceController(
 	// subscribed or not, so a framework can compare snapshots by identity.
 	const getState = (): SurfaceState => {
 		const { envelope, view } = session;
+		const dismissed = session.dismissed ?? null;
 		if (
 			cached === null ||
 			cachedFrom?.envelope !== envelope ||
+			cachedFrom.dismissed !== dismissed ||
 			cachedFrom.view !== view ||
 			cachedFrom.local !== local ||
 			cachedFrom.lifts !== (confirm ? liftsKey() : '')
@@ -1011,7 +1066,7 @@ export const createSurfaceController = function createSurfaceController(
 			// built leaves a key that is behind, so the next read builds again.
 			const lifts = confirm ? liftsKey() : '';
 			cached = compute();
-			cachedFrom = { envelope, lifts, local, view };
+			cachedFrom = { dismissed, envelope, lifts, local, view };
 			for (const error of cached.errors) {
 				if (!reported.has(error)) {
 					reported.add(error);
@@ -1449,12 +1504,15 @@ export const createSurfaceController = function createSurfaceController(
 		view: SurfaceView | null | undefined,
 		source: SurfaceSource
 	): Promise<boolean> {
+		dismissing += 1;
 		try {
 			return await after(
 				session.dismiss(how, { source, ...stamp(bannerView(view)) })
 			);
 		} catch {
 			return false;
+		} finally {
+			dismissing -= 1;
 		}
 	};
 
