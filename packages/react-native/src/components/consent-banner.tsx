@@ -43,10 +43,6 @@ import type {
 } from '../protocol';
 import { useConsentClient } from '../provider/consent-client-context';
 import {
-	dismissedLayer,
-	subscribeDismissedLayer,
-} from '../session/dismissed-layer';
-import {
 	controlLabel,
 	lockedTextMissing,
 	lockedWording,
@@ -387,15 +383,14 @@ const useClosedLayer = function useClosedLayer(
 	const [closedFor, setClosedFor] = useState<string | null>(null);
 	const subscribe = useCallback(
 		(listener: () => void) =>
-			session === null
-				? () => undefined
-				: subscribeDismissedLayer(session, listener),
+			session === null ? () => undefined : session.subscribe(listener),
 		[session]
 	);
-	const read = useCallback(
-		() => (session === null ? undefined : dismissedLayer(session)),
-		[session]
-	);
+	// Core marks the layer a recorded dismissal put away, whoever pressed it.
+	const read = useCallback(() => {
+		const last = session?.dismissed;
+		return last ? `${last.policy}|${last.firstLayer}` : undefined;
+	}, [session]);
 	const dismissed = useSyncExternalStore(subscribe, read, read);
 	const key =
 		session === null || envelope === null

@@ -125,12 +125,6 @@ export interface SessionSurfaces {
 	sync: () => void;
 	/** Render again on a page the router swapped in. */
 	refresh: () => void;
-	/**
-	 * A host's own Close or Continue (`session.dismiss`): through the open
-	 * banner's controller, so the prompt ends as its own × ends it; straight
-	 * to the session when no banner is open.
-	 */
-	dismiss: ControllerSession['dismiss'];
 	dispose: () => void;
 }
 
@@ -427,19 +421,9 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	surfaceOptions: SessionSurfacesOptions
 ): SessionSurfaces {
 	const { host, options, kernel } = surfaceOptions;
-	// The controller's dismissals, so a host's own Close that goes through
-	// it can answer with core's result (see `dismiss` below).
-	let lastDismiss: ReturnType<ControllerSession['dismiss']> | null = null;
-	const tracked = Object.create(session, {
-		dismiss: {
-			value: (...args: Parameters<ControllerSession['dismiss']>) => {
-				const result = session.dismiss(...args);
-				lastDismiss = result;
-				return result;
-			},
-		},
-	}) as ControllerSession;
-	const controller = createSurfaceController(tracked, {
+	// A host's own Close or Continue (`session.dismiss`) ends the banner
+	// too: the controller follows every dismissal core accepts.
+	const controller = createSurfaceController(session, {
 		presentation: sessionPresentation(options.presentation),
 	});
 	// The prompt's expansion and its status line, as React's prompt reads
@@ -1608,30 +1592,6 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	// envelope it was made on; Customize opens the choices in place.
 	const stopTaps = replayEarlyTaps(controller, inPlaceHost);
 
-	/**
-	 * A dismissal made on the session directly would answer core but not
-	 * the controller, which ends the banner only for a dismissal it made:
-	 * the prompt stayed up. While a banner is open, the host's Close and
-	 * Continue go through its bound actions instead, as React's headless
-	 * Close does.
-	 */
-	const madeDismiss = () => lastDismiss;
-	const dismiss: SessionSurfaces['dismiss'] = (how, dismissOptions = {}) => {
-		const actions = controller
-			.getState()
-			.banner?.actions.as(dismissOptions.source ?? 'custom-ui');
-		if (!actions || disposed) {
-			return session.dismiss(how, dismissOptions);
-		}
-		lastDismiss = null;
-		if (how === 'close') {
-			actions.close();
-		} else {
-			actions.continue();
-		}
-		return madeDismiss() ?? session.dismiss(how, dismissOptions);
-	};
-
 	const legacy: SessionSurfaces['legacy'] = {
 		async press(kind) {
 			const state = controller.getState();
@@ -1671,7 +1631,6 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 
 	return {
 		controller,
-		dismiss,
 		dispose() {
 			disposed = true;
 			stopTaps();

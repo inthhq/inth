@@ -160,6 +160,17 @@ export interface ConsentSession {
 	readonly view: SessionPolicyView | null;
 	readonly envelope: Envelope | null;
 	readonly firstLayer: FirstLayer;
+	/**
+	 * The last Close or Continue core accepted since the session started,
+	 * whoever made it, while its policy is the current one: the first
+	 * layer it put away. Under an `onClose` that records nothing the
+	 * envelope still owes that layer; the prompt on screen ends anyway.
+	 */
+	readonly dismissed?: {
+		readonly policy: string;
+		readonly firstLayer: FirstLayer;
+		readonly how: 'close' | 'continue';
+	} | null;
 	readonly gates: ReadonlyMap<string, SessionGateResult>;
 	readonly gateInput: SessionGateInput | null;
 	readonly state: SessionMirror;

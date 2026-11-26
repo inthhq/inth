@@ -121,7 +121,6 @@ import type {
 import { syncPrivacyChoicesLinks } from './browser/sync-privacy-choices-links';
 import { resetDialogWarming, warmDialog } from './browser/warm-dialog';
 import type {
-	AstroConsentSession,
 	InthClientOptionsExtension,
 	InthResolvedOptions,
 } from './inth-options.model';
@@ -562,28 +561,6 @@ const disposePrompt = function disposePrompt(): void {
 	promptLoading = null;
 };
 
-/**
- * The session a page reads as `client.session`: the page's own, with
- * `dismiss` going through the open banner's surfaces
- * (`SessionSurfaces.dismiss`), so a host's own Close ends the prompt as
- * its × does.
- */
-const hostSession = function hostSession(
-	session: AstroConsentSession | null,
-	surfaces: () => Promise<SessionSurfaces | null> | null
-): AstroConsentSession | null {
-	if (!session) {
-		return null;
-	}
-	const dismiss: AstroConsentSession['dismiss'] = async (how, options) => {
-		const shown = await surfaces();
-		return shown ? shown.dismiss(how, options) : session.dismiss(how, options);
-	};
-	return Object.create(session, {
-		dismiss: { value: dismiss },
-	}) as AstroConsentSession;
-};
-
 const createClient = function createClient(
 	options: InthResolvedOptions,
 	extension: InthClientOptionsExtension = {},
@@ -976,8 +953,8 @@ const createClient = function createClient(
 			);
 		},
 		// A host's own Close or Continue ends the banner the surfaces show,
-		// as their own × does.
-		session: hostSession(session, () => pendingSurfaces),
+		// as their own × does: their controller follows core's dismissals.
+		session,
 		subscribe(listener) {
 			return runtime.kernel.subscribe(listener);
 		},
