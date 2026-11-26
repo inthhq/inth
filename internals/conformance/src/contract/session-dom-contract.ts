@@ -4,52 +4,62 @@
  * interchangeable for tests, the render check and customer CSS. React's
  * markup is the reference. `sessionDomViolations` checks a rendered tree.
  *
- * Per control kind:
+ * Contract 2 draws its banner and dialog with the Privacy Choices
+ * primitives contract 1 uses (`<s>` is `consent-banner` or
+ * `consent-dialog`):
  *
- * | Kind | Where | Element | Test id | Attributes |
+ * | Envelope | Primitive | Element | Test id | Attributes |
  * | --- | --- | --- | --- | --- |
+ * | purpose / objection switch | category row | `button[role=switch]` in `[data-category]` in the group | `<s>-category-group`, `<s>-category-switch-<key>` | `aria-checked`, a name, `data-inth-control` |
+ * | exempt purposes | always-on row | `[data-category=necessary]`, no switch | | |
+ * | operation / separate / step switch | vendor table under its purpose | `button[role=switch]` in the table | `<s>-vendor-trigger-<purpose>`, `<s>-vendor-table-<purpose>`, `<s>-vendor-switch-<purpose>-<key>` | `aria-checked`, a name |
+ * | `right-link` | rights row | `button[aria-pressed]` ×2 in a `[role=group]` | `<s>-rights-row-<right>`, `<s>-right-option-<right>-protect\|allow` | |
+ * | two-step lift | the row's confirmation | `[role=group]` > `button`×2 | `<s>-confirm`, `-confirm-cancel`, `-confirm-allow` | |
+ * | `close` | banner, top inline-end corner | `button` > `svg[aria-hidden]`, no text | `consent-banner-close` | `aria-label` (the pack's `control.close`), `data-inth-control` |
+ * | legal links | in the description | `a[href]` | `<s>-legal-link-<key>` | |
  * | `links:settings` | required links | `button` | `consent-control-links:settings` | `data-inth-control`, `data-inth-carrier="settingsLink"` |
  * | `right-link` (persistent) | required links | `span` > `button` [+ `output`] | `consent-control-<id>`, `consent-control-status-<id>` | `data-inth-control` |
  * | `notice-at-collection-link` | required links | `a[href]` | `consent-control-notice-at-collection` | `data-inth-carrier="noticeAtCollection"` |
  * | `signal-status` | required links | `output` | `consent-control-signal-status` | `data-inth-control` |
- * | `right-link` | banner or settings links | `span` > `button` [+ `output`] [+ lift `button`] | `consent-banner-right-link-<id>`, `consent-control-status-<id>`, `consent-control-lift-<right>` | `data-inth-control` |
- * | `objection-switch` (first layer) | banner links | `button[role=switch]` | `consent-banner-objection-<id>` | `aria-checked`, `aria-label`, `data-inth-carrier="objection:<id>"` |
- * | `close` | banner, top inline-end corner | `button` > `svg[aria-hidden]`, no text | `consent-banner-close` | `aria-label` (the pack's `control.close`), `data-inth-control` |
- * | switch rows | settings | `div` > … `button[role=switch]` [+ `div` nested] | `consent-widget-accordion-item-<id>`, `consent-widget-switch-<id>`, `consent-widget-nested-<id>` | `aria-checked`, `aria-label`, `data-inth-control` |
- * | two-step lift | settings links, last | `output[role=alert]` > `time`, `button`×2 | `consent-widget-confirm-lift`, `-yes`, `-cancel` | `data-deadline` |
  *
  * The envelope carries a `close` control only when the site's
  * presentation asks for one; by default a notice ends with its
  * acknowledgement and a choice with its decision buttons. When it does,
  * the banner draws it as an icon-only × in its top inline-end corner
  * (`consent-banner-close`, the banner root carrying `data-close="true"`),
- * never as a text link among the banner's links. A host that wants its
- * own Close draws it with the headless parts, outside the stock surfaces.
+ * never as a text link among the banner's links.
+ *
+ * The session-only parts contract 2 drew before (a links box with rights,
+ * objection switches and a lift alert; `consent-widget-*` switch rows)
+ * are retired inside the banner and the dialog.
  *
  * Order: the required links region lists the settings link, the rights, the
- * notice at collection, then the signal line. A surface's links group
- * (`consent-banner-links`, `consent-dialog-links`) lists rights, objection
- * switches, then the lift confirmation.
+ * notice at collection, then the signal line.
  */
 
 export const SESSION_DOM = {
-	bannerLinks: 'consent-banner-links',
 	close: 'consent-banner-close',
-	confirmLift: 'consent-widget-confirm-lift',
-	confirmLiftCancel: 'consent-widget-confirm-lift-cancel',
-	confirmLiftYes: 'consent-widget-confirm-lift-yes',
-	dialogLinks: 'consent-dialog-links',
-	lift: (right: string) => `consent-control-lift-${right}`,
-	nested: (id: string) => `consent-widget-nested-${id}`,
-	objection: (id: string) => `consent-banner-objection-${id}`,
 	persistentLink: (id: string) => `consent-control-${id}`,
 	persistentLinks: 'consent-persistent-links',
-	rightLink: (id: string) => `consent-banner-right-link-${id}`,
-	row: (id: string) => `consent-widget-accordion-item-${id}`,
 	signalStatus: 'consent-control-signal-status',
 	status: (id: string) => `consent-control-status-${id}`,
-	switch: (id: string) => `consent-widget-switch-${id}`,
 } as const;
+
+/** The stock surfaces' roots: the banner and the dialog. */
+const SURFACES =
+	'[data-testid="consent-banner-root"],[data-testid="consent-dialog-root"]';
+
+/** Test ids contract 2's session-only parts used, retired inside a surface. */
+const RETIRED = [
+	'consent-banner-links',
+	'consent-dialog-links',
+	'consent-banner-objection-',
+	'consent-control-lift-',
+	'consent-widget-confirm-lift',
+	'consent-widget-switch-',
+	'consent-widget-accordion-item-',
+	'consent-banner-right-link-close',
+] as const;
 
 const testIdOf = (element: Element) =>
 	element.getAttribute('data-testid') ?? '';
@@ -69,43 +79,89 @@ export const sessionDomViolations = function sessionDomViolations(
 			el.tagName !== 'BUTTON' ||
 			el.getAttribute('role') !== 'switch' ||
 			!el.hasAttribute('aria-checked') ||
-			!el.getAttribute('aria-label')
+			!(el.getAttribute('aria-label') || el.getAttribute('aria-labelledby'))
 		) {
-			out.push(`${what}: not a labelled button[role=switch] with aria-checked`);
+			out.push(`${what}: not a named button[role=switch] with aria-checked`);
 		}
 	};
-	for (const el of all('[data-testid^="consent-banner-objection-"]')) {
-		isSwitch(el, testIdOf(el));
-		const id = testIdOf(el).slice('consent-banner-objection-'.length);
-		if (el.getAttribute('data-inth-carrier') !== `objection:${id}`) {
-			out.push(`${testIdOf(el)}: carries no objection:${id}`);
+	for (const surface of all(SURFACES)) {
+		for (const el of surface.querySelectorAll('[data-testid]')) {
+			const id = testIdOf(el);
+			const retired = RETIRED.find((prefix) => id.startsWith(prefix));
+			if (retired) {
+				out.push(
+					`${id}: retired session-only markup; draw the Privacy Choices primitive`
+				);
+			}
 		}
 	}
-	for (const el of all('[data-testid^="consent-widget-switch-"]')) {
+	for (const el of all(
+		'[data-testid^="consent-banner-category-switch-"],[data-testid^="consent-dialog-category-switch-"]'
+	)) {
 		isSwitch(el, testIdOf(el));
-		if (!el.closest('[data-testid^="consent-widget-accordion-item-"]')) {
-			out.push(`${testIdOf(el)}: outside its row`);
+		if (
+			!el
+				.closest('[data-category]')
+				?.closest('[data-testid$="-category-group"]')
+		) {
+			out.push(`${testIdOf(el)}: outside a category row of its group`);
+		}
+	}
+	for (const el of all(
+		'[data-testid^="consent-banner-vendor-switch-"],[data-testid^="consent-dialog-vendor-switch-"]'
+	)) {
+		isSwitch(el, testIdOf(el));
+		if (!el.closest('[data-testid*="-vendor-table-"]')) {
+			out.push(`${testIdOf(el)}: outside its vendor table`);
+		}
+	}
+	for (const el of all(
+		'[data-testid^="consent-banner-right-option-"],[data-testid^="consent-dialog-right-option-"]'
+	)) {
+		const id = testIdOf(el);
+		const { surface, right } =
+			/^(?<surface>consent-(?:banner|dialog))-right-option-(?<right>.+)-(?:protect|allow)$/u.exec(
+				id
+			)?.groups ?? {};
+		if (
+			el.tagName !== 'BUTTON' ||
+			!el.hasAttribute('aria-pressed') ||
+			!el.closest('[role="group"]')
+		) {
+			out.push(`${id}: not a button[aria-pressed] in its options group`);
+		}
+		if (
+			!surface ||
+			!el.closest(`[data-testid="${surface}-rights-row-${right}"]`)
+		) {
+			out.push(`${id}: outside its rights row`);
+		}
+	}
+	for (const el of all(
+		'[data-testid="consent-banner-confirm"],[data-testid="consent-dialog-confirm"]'
+	)) {
+		const id = testIdOf(el);
+		if (
+			el.getAttribute('role') !== 'group' ||
+			el.querySelector(`button[data-testid="${id}-cancel"]`) === null ||
+			el.querySelector(`button[data-testid="${id}-allow"]`) === null
+		) {
+			out.push(`${id}: not a [role=group] with its cancel and allow buttons`);
+		}
+		if (!el.closest('[data-testid*="-rights-row-"]')) {
+			out.push(`${id}: outside a rights row`);
+		}
+	}
+	for (const el of all(
+		'[data-testid^="consent-banner-legal-link-"],[data-testid^="consent-dialog-legal-link-"]'
+	)) {
+		if (el.tagName !== 'A' || !el.getAttribute('href')) {
+			out.push(`${testIdOf(el)}: not an a[href]`);
 		}
 	}
 	for (const el of all('[data-testid^="consent-control-status-"]')) {
 		if (el.tagName !== 'OUTPUT') {
 			out.push(`${testIdOf(el)}: not an output`);
-		}
-	}
-	for (const el of all(`[data-testid="${SESSION_DOM.confirmLift}"]`)) {
-		if (
-			el.tagName !== 'OUTPUT' ||
-			el.getAttribute('role') !== 'alert' ||
-			!el.hasAttribute('data-deadline')
-		) {
-			out.push(
-				`${SESSION_DOM.confirmLift}: not an output[role=alert] with data-deadline`
-			);
-		}
-		if (
-			el.parentElement?.getAttribute('data-testid') !== SESSION_DOM.dialogLinks
-		) {
-			out.push(`${SESSION_DOM.confirmLift}: not in ${SESSION_DOM.dialogLinks}`);
 		}
 	}
 	// Close is an icon-only button named by the pack, never a text link.
@@ -139,9 +195,7 @@ export const sessionDomViolations = function sessionDomViolations(
 		const endsHeader =
 			isLast &&
 			parent?.getAttribute('data-testid') === 'consent-banner-header' &&
-			!parent.closest(
-				`[data-testid="consent-banner-footer"],[data-testid="${SESSION_DOM.bannerLinks}"]`
-			);
+			!parent.closest('[data-testid="consent-banner-footer"]');
 		const endsRow =
 			isLast &&
 			el.previousElementSibling?.getAttribute('data-testid') ===
@@ -194,31 +248,6 @@ export const sessionDomViolations = function sessionDomViolations(
 					`${SESSION_DOM.persistentLinks}: a right without its button first`
 				);
 			}
-		}
-	}
-	for (const box of all(
-		`[data-testid="${SESSION_DOM.bannerLinks}"],[data-testid="${SESSION_DOM.dialogLinks}"]`
-	)) {
-		const rank = (child: Element) => {
-			if (child.tagName === 'SPAN') {
-				return startsWith(
-					child.firstElementChild ?? child,
-					'consent-banner-right-link-'
-				)
-					? 0
-					: -1;
-			}
-			if (startsWith(child, 'consent-banner-objection-')) {
-				return 1;
-			}
-			return testIdOf(child) === SESSION_DOM.confirmLift ? 2 : -1;
-		};
-		const ranks = [...box.children].map(rank);
-		if (
-			ranks.includes(-1) ||
-			ranks.some((r, i) => i > 0 && r < (ranks[i - 1] ?? 0))
-		) {
-			out.push(`${testIdOf(box)}: children ${ranks.join(',')}`);
 		}
 	}
 	return out;
