@@ -78,6 +78,7 @@ export {
 	type V3Decision,
 	type V3Scope,
 	type V3Shown,
+	type V3ShownRevisions,
 	type V3WireCommand,
 	type V3WordingVariable,
 	V3_BATCH_MAX_BYTES,
@@ -88,6 +89,7 @@ export {
 	v3CommandBatchSchema,
 	v3CommandResultSchema,
 	v3CommandsResponseSchema,
+	v3ShownRevisionsSchema,
 	v3ShownSchema,
 	v3WireCommandSchema,
 } from './commands.model';

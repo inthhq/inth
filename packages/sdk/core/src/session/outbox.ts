@@ -33,6 +33,7 @@
 
 import { utf8Encode } from '@inth/policy-packs/digest';
 import { classifyAction } from '@inth/policy-packs/state';
+import type { Scope } from '@inth/policy-packs/state';
 import type { V2WireCommand } from '@inth/sdk-schema/v2';
 import { V2_BATCH_MAX_BYTES, V2_BATCH_MAX_COMMANDS } from '@inth/sdk-schema/v2';
 
@@ -56,6 +57,8 @@ export interface QueuedAct {
 	contextIssuedAt: string | null;
 	/** `expiresAt` of that token: an expanding act stops counting after it (§3.7 rule 4). */
 	contextExpiresAt?: string | null;
+	/** Revisions of each scope in the state the act's view was built from. */
+	observed?: Readonly<Record<Scope, string>>;
 	observedSignals: readonly 'gpc'[];
 	envelopeHash: string | null;
 	/**

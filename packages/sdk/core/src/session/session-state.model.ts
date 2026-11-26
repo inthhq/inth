@@ -359,6 +359,7 @@ export const seedFromServer = function seedFromServer(
 			authority:
 				stepOne === undefined ? browserAuthority(p.scope) : stepOne.authority,
 			expectedSeq: seq,
+			observedSeq: { device: seq, 'known-person': seq },
 			requestId: p.requestId,
 			resultingRevision: revision,
 			right: p.right,

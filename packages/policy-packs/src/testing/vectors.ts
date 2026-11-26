@@ -486,11 +486,17 @@ const vact = function vact(
 	partial: Partial<Act> & Pick<Act, 'action' | 'target' | 'expectedRevision'>
 ): Act {
 	const seconds = String(n * 2).padStart(2, '0');
+	const scope = partial.scope ?? 'device';
 	return {
 		actor: { type: 'subject' },
+		observed: {
+			device: scope === 'device' ? partial.expectedRevision : 'root',
+			'known-person':
+				scope === 'known-person' ? partial.expectedRevision : 'root',
+		},
 		occurredAt: `2026-05-01T00:00:${seconds}Z`,
 		requestId: `req-${n}`,
-		scope: 'device',
+		scope,
 		verification: 'verified',
 		...partial,
 	};

@@ -201,12 +201,20 @@ export interface V3WireCommand {
 	adapters?: V3AdapterRecord[];
 }
 
+/** Revisions per scope in the state the batch's view was built from. */
+export const v3ShownRevisionsSchema = v.object({
+	device: v3RevisionSchema,
+	'known-person': v3RevisionSchema,
+});
+export type V3ShownRevisions = v.InferOutput<typeof v3ShownRevisionsSchema>;
+
 /** What the visitor was shown when this batch's commands were built. */
 export const v3ShownSchema = v.object({
 	age: v3AgeParamSchema,
 	artifact: v3HashSchema,
 	language: v.pipe(v.string(), v.minLength(1)),
 	policy: v3HashSchema,
+	revisions: v3ShownRevisionsSchema,
 	territory: v.nullable(v.string()),
 });
 export type V3Shown = v.InferOutput<typeof v3ShownSchema>;

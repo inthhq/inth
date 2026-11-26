@@ -545,6 +545,8 @@ interface LiftMemory {
 	/** Step 1's actor and authority (`kind:ref`); step 2 must carry the same (api.md §4.6). */
 	actor: ActorInfo['type'];
 	authority: string | null;
+	/** Revisions observed by step 1's view; step 2 carries the same. */
+	observed?: Readonly<Record<Scope, string>>;
 	/** Step 1's resulting revision once acknowledged; step 2 expects it (§10.12). */
 	resultingRevision?: string;
 }
@@ -694,6 +696,7 @@ interface Core {
 	gates: Map<OperationKey, SessionGateResult>;
 	gateInput: SessionGateInput | null;
 	envelopes: Map<string, Envelope>;
+	envelopeRevisions: WeakMap<Envelope, Readonly<Record<Scope, string>>>;
 	deliveredNotices: Record<string, string>;
 	routes: Set<OperationKey>;
 	draft: Map<string, boolean>;
@@ -1144,6 +1147,7 @@ export const createConsentSession = function createConsentSession(
 		dismissed: null,
 		disposed: false,
 		draft: new Map(),
+		envelopeRevisions: new WeakMap(),
 		envelopes: new Map(),
 		epoch,
 		epochFailures: 0,
@@ -2549,9 +2553,14 @@ const diagnostic = function diagnostic(
 // ---------------------------------------------------------------------------
 // Mirror and gates
 
-const capture = (act: QueuedAct, identified: boolean) => ({
+const capture = (
+	act: QueuedAct,
+	identified: boolean,
+	observed: Readonly<Record<Scope, string>>
+) => ({
 	identified,
 	noticeId: act.noticeId ?? null,
+	observed,
 	observedSignals: act.observedSignals,
 });
 
@@ -2622,9 +2631,24 @@ const overlayActs = function overlayActs(
 		);
 		expected = pendingLift?.resultingRevision ?? expected;
 	}
+	const fallbackObserved = (): Readonly<Record<Scope, string>> => {
+		const rev =
+			command.viewRevision === undefined
+				? 'root'
+				: localRevision(
+						core.server ?? emptyV2State(),
+						seed,
+						command.viewRevision
+					);
+		return { device: rev, 'known-person': rev };
+	};
 	const acts = localActs(
 		command,
-		capture(act, core.identityToken !== null),
+		capture(
+			act,
+			core.identityToken !== null,
+			act.observed ?? fallbackObserved()
+		),
 		expected
 	);
 	return acts.map((a) =>
@@ -2918,6 +2942,7 @@ const recompute = function recompute(
 			{
 				...narrowImport(policy, core.server, act),
 				expectedRevision: state.revisions.device,
+				observed: { ...state.revisions },
 			},
 			{ policy }
 		));
@@ -3015,6 +3040,7 @@ const withObservedSignals = function withObservedSignals(
 				action: 'signal',
 				actor: { type: 'subject' },
 				expectedRevision: next.revisions.device,
+				observed: { ...next.revisions },
 				occurredAt: at,
 				requestId: `observed:${app.right}`,
 				scope: 'device',
@@ -3204,6 +3230,9 @@ const envelopeFor = function envelopeFor(
 	if (cached) {
 		return cached;
 	}
+	const observed: Readonly<Record<Scope, string>> = {
+		...core.mirror.revisions,
+	};
 	const env = buildEnvelope({
 		...gateInput(core, policy, scope),
 		view: {
@@ -3213,6 +3242,7 @@ const envelopeFor = function envelopeFor(
 		},
 	});
 	core.envelopes.set(scope, env);
+	core.envelopeRevisions.set(env, observed);
 	return env;
 };
 
@@ -3781,6 +3811,7 @@ interface BuildContext {
 	actionAt?: number;
 	requestId?: string;
 	expectedRevision?: string;
+	observed?: Readonly<Record<Scope, string>>;
 	/** `acknowledge`: the notice it names (§10.4, §10.12). */
 	notice?: { id: string; version: string };
 	/** The control pressed, when there was one: where the press was made shows what was visible (§4.6). */
@@ -3884,6 +3915,15 @@ const addDraftFields = function addDraftFields(
 	}
 };
 
+const observedFor = (
+	core: Core,
+	ctx: Pick<BuildContext, 'env' | 'observed'>
+): Readonly<Record<Scope, string>> =>
+	ctx.observed ??
+	(ctx.env ? core.envelopeRevisions.get(ctx.env) : undefined) ?? {
+		...core.mirror.revisions,
+	};
+
 /** Builds one act; its digest is computed once here and never again (§3.6 rule 1). */
 const buildAct = function buildAct(
 	core: Core,
@@ -3930,6 +3970,7 @@ const buildAct = function buildAct(
 		digest: digest('command', command),
 		envelopeHash: command.envelope ?? null,
 		nextAt: 0,
+		observed: observedFor(core, ctx),
 		observedSignals: observedSignalsOf(ctx.gpc),
 		property: core.options.property ?? null,
 		status: 'queued',
@@ -4185,7 +4226,11 @@ const overtaken = function overtaken(
 			target: draft.target,
 		};
 		addDraftFields(command, draft);
-		return localActs(command, { observedSignals: [] }, revision).some((act) =>
+		return localActs(
+			command,
+			{ observed: { ...core.mirror.revisions }, observedSignals: [] },
+			revision
+		).some((act) =>
 			coveringRestrictions(core.mirror, act, policy).some((r) => unseen(r.id))
 		);
 	});
@@ -6027,7 +6072,8 @@ const liftDrafts = async function liftDrafts(
 	control: Control,
 	right: string,
 	scope: Scope,
-	actor: ActorInfo
+	actor: ActorInfo,
+	observed: Readonly<Record<Scope, string>>
 ): Promise<{
 	drafts: ActDraft[];
 	requestId?: string;
@@ -6047,6 +6093,7 @@ const liftDrafts = async function liftDrafts(
 				actor: actor.type,
 				at: now,
 				authority: authorityFor(core, actor, scope),
+				observed,
 				requestId,
 				scope,
 			};
@@ -6151,12 +6198,16 @@ const pressRight = async function pressRight(
 		};
 	}
 	const viewed = viewAtPress(p.core);
+	const observed = p.core.envelopeRevisions.get(p.env) ?? {
+		...p.core.mirror.revisions,
+	};
 	const lift = await liftDrafts(
 		p.core,
 		p.control,
 		right,
 		p.base.scope,
-		p.actor
+		p.actor,
+		observed
 	);
 	joinSeenClears(p.core);
 	if (!stillViewed(p.core, viewed)) {
@@ -6225,6 +6276,7 @@ const confirmLift = async function confirmLift(
 		env,
 		expectedRevision,
 		expiresAt: memory.at + TWO_STEP_WINDOW_MS,
+		observed: memory.observed,
 		pressed: control,
 		requestId,
 		scope,

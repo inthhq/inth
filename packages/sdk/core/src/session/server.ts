@@ -601,6 +601,7 @@ const afterTap = function afterTap(
 	capture: { observedSignals: 'gpc'[] }
 ): SessionState {
 	let { state } = input;
+	const observed = { ...state.revisions };
 	drafts.forEach((draft, index) => {
 		const command: V2WireCommand = {
 			action: draft.action,
@@ -618,7 +619,11 @@ const afterTap = function afterTap(
 		if (draft.decisions) {
 			command.decisions = draft.decisions;
 		}
-		for (const act of localActs(command, capture, command.expectedRevision)) {
+		for (const act of localActs(
+			command,
+			{ ...capture, observed },
+			command.expectedRevision
+		)) {
 			({ state } = applyCommand(state, act, { policy: input.policy }));
 		}
 	});

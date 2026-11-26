@@ -6,7 +6,12 @@
  * the revision the one before it produced.
  */
 
-import type { Act, Action, CommandTarget } from '@inth/policy-packs/state';
+import type {
+	Act,
+	Action,
+	CommandTarget,
+	Scope,
+} from '@inth/policy-packs/state';
 import type { Activity, OperationKey, Purpose } from '@inth/policy-packs/types';
 import type {
 	V2CommandKind,
@@ -91,6 +96,7 @@ export const targetKey = function targetKey(
 };
 
 export interface ActCapture {
+	observed: Readonly<Record<Scope, string>>;
 	observedSignals: readonly 'gpc'[];
 	/** Qualified id of the notice an `acknowledge` names (§10.12). */
 	noticeId?: string | null;
@@ -198,6 +204,7 @@ export const localActs = function localActs(
 				targets.length === 1
 					? command.idempotencyKey
 					: `${command.idempotencyKey}#${index}`,
+			observed: capture.observed,
 			observedSignals: capture.observedSignals,
 			occurredAt: command.occurredAt,
 			requestId: command.requestId,

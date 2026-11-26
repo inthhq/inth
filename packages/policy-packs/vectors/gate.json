@@ -25,6 +25,10 @@
 						"actor": {
 							"type": "subject"
 						},
+						"observed": {
+							"device": "root",
+							"known-person": "root"
+						},
 						"occurredAt": "2026-05-01T00:00:02Z",
 						"requestId": "req-1",
 						"scope": "device",
@@ -39,6 +43,10 @@
 					{
 						"actor": {
 							"type": "subject"
+						},
+						"observed": {
+							"device": "r1",
+							"known-person": "root"
 						},
 						"occurredAt": "2026-05-01T00:00:04Z",
 						"requestId": "req-2",
@@ -406,6 +414,10 @@
 					{
 						"actor": {
 							"type": "subject"
+						},
+						"observed": {
+							"device": "root",
+							"known-person": "root"
 						},
 						"occurredAt": "2026-05-01T00:00:02Z",
 						"requestId": "req-1",
@@ -841,6 +853,10 @@
 						"actor": {
 							"type": "subject"
 						},
+						"observed": {
+							"device": "root",
+							"known-person": "root"
+						},
 						"occurredAt": "2026-05-01T00:00:02Z",
 						"requestId": "req-1",
 						"scope": "device",
@@ -1268,6 +1284,10 @@
 						"actor": {
 							"type": "subject"
 						},
+						"observed": {
+							"device": "root",
+							"known-person": "root"
+						},
 						"occurredAt": "2026-05-01T00:00:02Z",
 						"requestId": "req-1",
 						"scope": "device",
@@ -1282,6 +1302,10 @@
 					{
 						"actor": {
 							"type": "subject"
+						},
+						"observed": {
+							"device": "r1",
+							"known-person": "root"
 						},
 						"occurredAt": "2026-05-01T00:00:04Z",
 						"requestId": "req-2",
@@ -2459,6 +2483,10 @@
 						"actor": {
 							"type": "subject"
 						},
+						"observed": {
+							"device": "root",
+							"known-person": "root"
+						},
 						"occurredAt": "2026-05-01T00:00:02Z",
 						"requestId": "req-1",
 						"scope": "device",
@@ -2802,6 +2830,10 @@
 					{
 						"actor": {
 							"type": "subject"
+						},
+						"observed": {
+							"device": "root",
+							"known-person": "root"
 						},
 						"occurredAt": "2026-05-01T00:00:02Z",
 						"requestId": "req-1",

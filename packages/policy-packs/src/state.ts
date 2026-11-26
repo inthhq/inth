@@ -78,6 +78,12 @@ export interface Act {
 	scope: Scope;
 	/** A revision, or `pending:${requestId}` (§10.6). */
 	expectedRevision: string;
+	/**
+	 * Revisions of each scope in the state the act's view was built from
+	 * (`'root'` when nothing had been seen in that scope). Every act built
+	 * from one view carries the same `observed`.
+	 */
+	observed: Readonly<Record<Scope, string>>;
 	actor: ActorInfo;
 	verification: 'verified' | 'mismatch' | 'legacy' | 'unverifiable';
 	source?:
@@ -169,6 +175,8 @@ export interface PendingLift {
 	resultingRevision: string;
 	/** The revision step 1 expected, resolved when it applied (§10.6 `pending:`). */
 	expectedSeq: number | null;
+	/** The revisions step 1 observed per scope, resolved when it applied. */
+	observedSeq: Readonly<Record<Scope, number | null>>;
 	actor: ActorInfo['type'];
 	/** The authenticated authority of step 1 (`kind:ref`), or null without one. */
 	authority: string | null;
@@ -309,6 +317,14 @@ const expectedSeq = function expectedSeq(
 	return revisionSeq(act.expectedRevision);
 };
 
+/** Resolves an act's per-scope observed revisions; malformed ones read as null (never seen). */
+const observedSeq = (
+	observed: Readonly<Record<Scope, string>>
+): Readonly<Record<Scope, number | null>> => ({
+	device: revisionSeq(observed.device),
+	'known-person': revisionSeq(observed['known-person']),
+});
+
 // ---------------------------------------------------------------------------
 // Coverage of targets
 
@@ -396,6 +412,7 @@ const rightTargets = function rightTargets(
  */
 export interface Restriction {
 	id: string;
+	scope: Scope;
 	seq: number;
 	at: Instant;
 }
@@ -403,12 +420,14 @@ export interface Restriction {
 const signalRestriction = (s: SignalRestriction): Restriction => ({
 	at: s.firstSeenAt,
 	id: `signal:${s.activity}|${s.right}|${s.scope}|${s.firstSeenAt}`,
+	scope: s.scope,
 	seq: s.seq,
 });
 
 const recorded = (r: Refusal | Objection | RightRestriction): Restriction => ({
 	at: r.at,
 	id: r.requestId,
+	scope: r.scope,
 	seq: r.seq,
 });
 
@@ -1020,6 +1039,7 @@ const liftRight = function liftRight(
 			at: receivedAt,
 			authority: authorityOf(act),
 			expectedSeq: expectedSeq(state, act),
+			observedSeq: observedSeq(act.observed),
 			requestId: act.requestId,
 			resultingRevision: `r${state.seq + 1}`,
 			right,
@@ -1070,7 +1090,8 @@ const liftRight = function liftRight(
 
 /**
  * The covering-restriction check every expanding write path runs (§3):
- * no covering restriction newer than the expected revision.
+ * no covering restriction newer than the expected revision or newer than
+ * what the view observed in that restriction's own scope.
  */
 const restrictionCheck = function restrictionCheck(
 	state: SessionState,
@@ -1080,8 +1101,16 @@ const restrictionCheck = function restrictionCheck(
 	const pending = pendingStep(state, act);
 	const expected =
 		pending === undefined ? expectedSeq(state, act) : pending.expectedSeq;
+	const observed =
+		pending === undefined ? observedSeq(act.observed) : pending.observedSeq;
+	if (expected === null) {
+		return 'revision-conflict';
+	}
 	const covering = coveringRestrictions(state, act, policy);
-	return expected === null || covering.some((r) => r.seq > expected)
+	return covering.some((r) => {
+		const seen = observed[r.scope];
+		return r.seq > expected || seen === null || r.seq > seen;
+	})
 		? 'revision-conflict'
 		: null;
 };
@@ -1245,6 +1274,7 @@ const applyReceiptPresence = function applyReceiptPresence(
 			actor: { type: 'system' },
 			expectedRevision: state.revisions.device,
 			idempotencyKey: requestId,
+			observed: { ...state.revisions },
 			observedSignals: ['gpc'],
 			occurredAt: act.occurredAt,
 			requestId,

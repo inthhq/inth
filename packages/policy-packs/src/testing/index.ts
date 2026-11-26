@@ -291,17 +291,30 @@ const actInstant = function actInstant(seconds: number): string {
 	return at;
 };
 
+const PENDING_SENTINEL = 'pending:none';
+
 /** A verified act by the subject. Each act is two seconds after the last. */
 export const act = function act(
 	partial: Partial<Act> & Pick<Act, 'action' | 'target'>
 ): Act {
 	counter += 1;
+	const scope = partial.scope ?? 'device';
+	const expected = partial.expectedRevision ?? PENDING_SENTINEL;
+	const observed =
+		partial.observed ??
+		(expected === PENDING_SENTINEL
+			? { device: PENDING_SENTINEL, 'known-person': PENDING_SENTINEL }
+			: {
+					device: scope === 'device' ? expected : 'root',
+					'known-person': scope === 'known-person' ? expected : 'root',
+				});
 	return {
 		actor: { type: 'subject' },
-		expectedRevision: 'pending:none',
+		expectedRevision: expected,
+		observed,
 		occurredAt: actInstant(counter * 2),
 		requestId: `req-${counter}`,
-		scope: 'device',
+		scope,
 		verification: 'verified',
 		...partial,
 	};
@@ -318,10 +331,18 @@ export const run = function run(
 ): SessionState {
 	let state = seed;
 	for (const a of acts) {
-		const next =
-			a.expectedRevision === 'pending:none'
-				? { ...a, expectedRevision: state.revisions[a.scope] }
-				: a;
+		const next: Act = {
+			...a,
+			expectedRevision:
+				a.expectedRevision === PENDING_SENTINEL
+					? state.revisions[a.scope]
+					: a.expectedRevision,
+			observed:
+				a.observed.device === PENDING_SENTINEL &&
+				a.observed['known-person'] === PENDING_SENTINEL
+					? { ...state.revisions }
+					: a.observed,
+		};
 		state = reduceState([next], { policy }, state);
 	}
 	return state;

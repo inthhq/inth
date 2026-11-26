@@ -645,6 +645,13 @@ export const createMockV2Transport = function createMockV2Transport(
 					init.policy.notices.find((n) => n.version === command.notice)?.id ??
 					null;
 				let effective = false;
+				const observedRev = command.expectedRevision.startsWith('pending:')
+					? (command.viewRevision ?? 'root')
+					: command.expectedRevision;
+				const observed =
+					command.source === 'signal'
+						? { ...state.revisions }
+						: { device: observedRev, 'known-person': observedRev };
 				for (const [index, target] of targetsOf(command, noticeId).entries()) {
 					const act: Act = {
 						action: command.action,
@@ -654,6 +661,7 @@ export const createMockV2Transport = function createMockV2Transport(
 								? command.expectedRevision
 								: `pending:${command.requestId}`,
 						idempotencyKey: `${command.idempotencyKey}#${index}`,
+						observed,
 						observedSignals: batch.observedSignals,
 						occurredAt: command.occurredAt,
 						requestId: command.requestId,
