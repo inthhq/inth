@@ -2,11 +2,11 @@ import type {
 	Script,
 	ScriptSource,
 } from '../../libs/script-loader/script.model';
+import type { RegistryFiles } from './script-files';
 import type {
 	RegistryEntryVerdict,
 	RegistrySignature,
 } from './script-signature.model';
-import type { RegistryFiles } from './script-files';
 
 /** Script sources by script `id`, as `scriptLoader.sources` takes them. */
 export type ScriptSources = Readonly<Record<string, ScriptSource>>;

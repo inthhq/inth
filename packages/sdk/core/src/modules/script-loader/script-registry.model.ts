@@ -1,7 +1,7 @@
 import type { ConsentSnapshot } from '../../consent-kernel.model';
-import { parseRegistrySignature } from './script-signature.model';
 import { normalizeFileUrl } from './script-files';
 import type { RegistryFile, RegistryFiles } from './script-files';
+import { parseRegistrySignature } from './script-signature.model';
 import { sriHashes } from './script-sources.model';
 import type {
 	RegistrySource,

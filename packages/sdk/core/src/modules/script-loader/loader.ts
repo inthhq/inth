@@ -10,8 +10,6 @@ import { registerScriptDiagnostics } from './diagnostics';
 import type { ScriptDiagnostic, ScriptDiagnosticStatus } from './diagnostics';
 import { isCallbackOnly } from './is-callback-only';
 import { legacyCategoryOf } from './legacy-category';
-import { pinRegistryFiles } from './script-files';
-import type { FilePin } from './script-files';
 import {
 	flushPendingMounts,
 	mountScript,
@@ -30,6 +28,8 @@ import {
 	hasScriptConsent,
 	isConsentPending,
 } from './script-eligibility.model';
+import { pinRegistryFiles } from './script-files';
+import type { FilePin } from './script-files';
 import type {
 	NormalizedScript,
 	PendingMount,
