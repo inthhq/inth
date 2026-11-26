@@ -319,6 +319,20 @@ export interface GuardianActor {
 	authorization: { kind: 'guardian'; ref: string };
 }
 
+/**
+ * A Close or Continue core accepted on this page load: the first layer it
+ * put away (§4.3). Under an `onClose` (or `onContinue`) that records
+ * nothing the envelope still owes that layer, so a surface reads this, not
+ * the envelope, to end the prompt on screen.
+ */
+export interface SessionDismissal {
+	/** The policy (its hash) whose first layer was dismissed. */
+	readonly policy: string;
+	/** The first layer the envelope owed when it was dismissed. */
+	readonly firstLayer: FirstLayer;
+	readonly how: 'close' | 'continue';
+}
+
 export interface ConsentSession {
 	readonly status: SessionStatus;
 	readonly contract: 1 | 2;
@@ -328,6 +342,13 @@ export interface ConsentSession {
 	readonly view: PolicyView | null;
 	readonly envelope: Envelope | null;
 	readonly firstLayer: FirstLayer;
+	/**
+	 * The last Close or Continue core accepted on this page load, whoever
+	 * made it, while its policy is the current one; else `null`. A new
+	 * object for each, which subscribers hear of. A refused or failed
+	 * dismissal leaves it as it was.
+	 */
+	readonly dismissed: SessionDismissal | null;
 	readonly gates: ReadonlyMap<OperationKey, SessionGateResult>;
 	/** The input `gates` were evaluated from, `null` before a policy. */
 	readonly gateInput: SessionGateInput | null;
@@ -701,6 +722,8 @@ interface Core {
 	watching: boolean;
 	/** After `dispose()`: no timer runs and nothing is published. */
 	disposed: boolean;
+	/** The last dismissal core accepted on this page load (`ConsentSession.dismissed`). */
+	dismissed: SessionDismissal | null;
 	/** Stops listening to other tabs. */
 	unlisten: (() => void) | null;
 }
@@ -1118,6 +1141,7 @@ export const createConsentSession = function createConsentSession(
 		deadline: null,
 		deliveredNotices: {},
 		deviceState: null,
+		dismissed: null,
 		disposed: false,
 		draft: new Map(),
 		envelopes: new Map(),
@@ -6221,6 +6245,26 @@ const confirmLift = async function confirmLift(
 	return result;
 };
 
+/**
+ * A Close or Continue: once core accepted it, the first layer `env` owed
+ * is put away for this page load, whatever the act recorded (§4.3), and
+ * subscribers hear of it. A refused or failed one changes nothing.
+ */
+const dismissing = async function dismissing(
+	core: Core,
+	env: Envelope,
+	how: 'close' | 'continue',
+	result: Promise<PressResult>
+): Promise<PressResult> {
+	const policy = core.view?.policy.hash;
+	const out = await result;
+	if (out.ok && policy !== undefined && !core.disposed) {
+		core.dismissed = { firstLayer: env.firstLayer, how, policy };
+		notify(core);
+	}
+	return out;
+};
+
 const pressControl = function pressControl(
 	p: PressContext
 ): Promise<PressResult> {
@@ -6249,10 +6293,11 @@ const pressControl = function pressControl(
 		case 'right-link':
 			return pressRight(p);
 		case 'close':
-			return submit(
+			return dismissing(
 				core,
-				dismissActs(policy, core.mirror, env, 'close'),
-				p.base
+				env,
+				'close',
+				submit(core, dismissActs(policy, core.mirror, env, 'close'), p.base)
 			);
 		case 'acknowledge':
 			// Names the notice version the first layer showed (§5, §10.4).
@@ -6758,14 +6803,25 @@ const facade = function facade(
 					reason: 'policy-pending',
 				} as const);
 			}
-			return submit(core, dismissActs(policy, core.mirror, env, how), {
-				actionAt: options.actionAt,
-				actor,
+			return dismissing(
+				core,
 				env,
-				scope,
-				source: options.source ?? 'custom-ui',
-				surface: options.source === 'dialog' ? 'settings' : 'first',
-			});
+				how,
+				submit(core, dismissActs(policy, core.mirror, env, how), {
+					actionAt: options.actionAt,
+					actor,
+					env,
+					scope,
+					source: options.source ?? 'custom-ui',
+					surface: options.source === 'dialog' ? 'settings' : 'first',
+				})
+			);
+		},
+		get dismissed() {
+			const { dismissed } = core;
+			return dismissed !== null && dismissed.policy === policyOf()?.hash
+				? dismissed
+				: null;
 		},
 		dispose() {
 			core.disposed = true;

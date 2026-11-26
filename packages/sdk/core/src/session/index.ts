@@ -32,6 +32,7 @@ export {
 	type PressedAct,
 	type SaveOptions,
 	type SessionCapture,
+	type SessionDismissal,
 	type SessionGateInput,
 	type SessionGateReason,
 	type SessionSlotText,
