@@ -28,14 +28,6 @@ import { canonicalFacts } from './internal/canonical';
 import { activeAt } from './internal/interval';
 import { compareStrings, sortBy, uniqueSorted } from './internal/order';
 import { activePacks } from './internal/packs';
-
-/**
- * The compiled packs of `ids` in force at `at`, deduplicated and sorted by id,
- * as `resolve` applies them: drops packs covered by an active `not-covered`
- * attestation at `at`, omits ids absent from the artifact, and drops packs
- * whose `effective` window does not include `at`.
- */
-export { activePacks };
 import { compareInstants } from './period';
 import type {
 	Activity,
@@ -130,6 +122,14 @@ const latestEntry = function latestEntry(
 	}
 	return latest;
 };
+
+/**
+ * The compiled packs of `ids` in force at `at`, deduplicated and sorted by id,
+ * as `resolve` applies them: drops packs covered by an active `not-covered`
+ * attestation at `at`, omits ids absent from the artifact, and drops packs
+ * whose `effective` window does not include `at`.
+ */
+export { activePacks };
 
 /** D6 coverage lookup. */
 export const lookupCoverage = function lookupCoverage(
