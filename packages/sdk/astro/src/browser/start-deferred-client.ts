@@ -124,6 +124,39 @@ export interface EngineModule {
 }
 
 /**
+ * Whether a signed-in user's account consent is on its way or applied. Only
+ * the engine applies it, so the page neither waits nor commits early.
+ */
+const usesAccountConsent = function usesAccountConsent(
+	snapshot: ConsentBoot['s'],
+	extension: InthClientOptionsExtension
+): boolean {
+	return (
+		Boolean(snapshot.userConsentPending) ||
+		Boolean(snapshot.hasAccountLayer) ||
+		extension.userConsent !== undefined
+	);
+};
+
+/**
+ * Whether a choice may be recorded without the engine: the server found it a
+ * short case (`boot.d`) and nothing the browser adds, such as a consent
+ * source, account consent or a script naming a vendor, takes it away.
+ */
+const canCommitEarly = function canCommitEarly(
+	boot: ConsentBoot,
+	extension: InthClientOptionsExtension,
+	scripts: NonNullable<InthClientOptionsExtension['scripts']>
+): boolean {
+	return (
+		boot.d &&
+		!usesAccountConsent(boot.s, extension) &&
+		!extension.consentSource &&
+		!scripts.some(declaresVendor)
+	);
+};
+
+/**
  * Whether this page can wait for the engine, given what only the browser
  * knows: the `clientEntrypoint` additions and the page's inline gated
  * scripts.
@@ -146,7 +179,10 @@ const canWait = function canWait(
 		// and they are the engine's and the panel's, so neither waits.
 		!document.querySelector(`${EARLY_TAP_ROOT}[data-flow="all-in-one"]`) &&
 		snapshot.activeUI === 'banner' &&
+		!usesAccountConsent(snapshot, extension) &&
 		!extension.consentSource &&
+		// A session's surfaces are the engine's.
+		!extension.session &&
 		!(blocker && blocker.enabled !== false) &&
 		!scripts.some((script) => isRunnableNow(script, snapshot)) &&
 		// An inline tag gated on `necessary` runs at once under the engine.
@@ -441,8 +477,7 @@ export const startDeferredClient = function startDeferredClient(
 	// Whether a choice may be recorded without the engine: the server found
 	// it a short case (see `canDeferEngine`) and nothing the browser adds,
 	// such as a consent source or a script naming a vendor, takes it away.
-	const commitsEarly =
-		boot.d && !extension.consentSource && !scripts.some(declaresVendor);
+	const commitsEarly = canCommitEarly(boot, extension, scripts);
 
 	/**
 	 * Commit a choice before the engine, in this task. `null` when only the
@@ -674,6 +709,9 @@ export const startDeferredClient = function startDeferredClient(
 		getVendorChoice() {
 			return engine ? engine.getVendorChoice() : snapshot.vendorChoice;
 		},
+		has(target) {
+			return engine ? engine.has(target) : false;
+		},
 		async identify(user) {
 			await (engine ?? (await start())).identify(user);
 		},
@@ -746,6 +784,7 @@ export const startDeferredClient = function startDeferredClient(
 			}
 			await choose(consents as Choice, (real) => real.save(consents));
 		},
+		session: extension.session ?? null,
 		subscribe(listener) {
 			listeners.add(listener);
 			return () => {

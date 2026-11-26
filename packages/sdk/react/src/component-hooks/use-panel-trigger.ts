@@ -6,6 +6,8 @@ import { resolveOptOutLink } from '@inth/sdk/surface-state';
 import { isTriggerVisible } from '@inth/sdk/ui/utils/trigger-utils';
 import { useCallback } from 'react';
 
+import { useSessionSurface } from '~/context/session-surface-context';
+
 import {
 	useActiveUI,
 	useHasConsentPreferences,
@@ -52,7 +54,11 @@ export const useConsentDialogTrigger = function useConsentDialogTrigger(
 	const presentation = useResolvedPresentation();
 	const promptRequirement = usePromptRequirement();
 	const hasConsentUI = useHasConsentPreferences();
-	const isOptOut = isOptOutTrigger(snapshot);
+	// A contract-2 kernel resolves no contract-1 rule: its session decides.
+	const session = useSessionSurface();
+	// Under contract 2 the session's restrictions are the opt-out record, so
+	// the trigger opens the Privacy Choices dialog, which reads them.
+	const isOptOut = session === null && isOptOutTrigger(snapshot);
 	const optOutVariant = isOptOut
 		? resolveOptOutLink(translations, presentation?.optOutLink).variant
 		: null;
@@ -68,8 +74,10 @@ export const useConsentDialogTrigger = function useConsentDialogTrigger(
 		isOptOut,
 		isVisible: isTriggerVisible({
 			dialogOpen: activeUI === 'dialog' || confirmationOpen,
-			hasConsentPreferences: hasConsentUI,
-			promptOwed: promptRequirement.kind !== 'none',
+			hasConsentPreferences: session ? session.settings !== null : hasConsentUI,
+			promptOwed: session
+				? session.banner !== null
+				: promptRequirement.kind !== 'none',
 			showWhen,
 		}),
 		openDialog,

@@ -1,0 +1,249 @@
+/**
+ * Unordered sets in packs and project config, sorted by full canonical
+ * element before compile hashes or emits them (§2 `Hash`), so authoring
+ * order never changes an artifact or policy digest. Semantic order
+ * (wording, clause positions that explain reports) is kept.
+ */
+
+import type {
+	Catalogue,
+	CatalogueEntry,
+	PurposeDefaults,
+	RegisteredCodeConfig,
+	TerritoryTable,
+} from '../artifact';
+import { canonicalize } from '../digest';
+import type {
+	Attestation,
+	Clause,
+	Duties,
+	Facts,
+	Operation,
+	PresentationEntry,
+	ProjectConfig,
+	Right,
+	Row,
+	Service,
+	Tighten,
+	When,
+} from '../types';
+import { compareStrings, uniqueSorted } from './order';
+
+/** A sorted, de-duplicated copy of a set, ordered by canonical element. */
+export const canonicalOrder = function canonicalOrder<T>(
+	items: readonly T[]
+): T[] {
+	const byKey = new Map<string, T>();
+	for (const item of items) {
+		byKey.set(canonicalize(item), item);
+	}
+	return [...byKey.entries()]
+		.sort(([a], [b]) => compareStrings(a, b))
+		.map(([, item]) => item);
+};
+
+const optionalSet = <T extends string>(
+	items: readonly T[] | undefined
+): T[] | undefined => (items === undefined ? undefined : uniqueSorted(items));
+
+const clause = function clause(c: Clause): Clause {
+	if ('in' in c) {
+		return { ...c, in: uniqueSorted(c.in as readonly string[]) } as Clause;
+	}
+	if ('intersects' in c) {
+		return { ...c, intersects: uniqueSorted(c.intersects) };
+	}
+	return c;
+};
+
+export const canonicalWhen = (when: When): When => when.map(clause);
+
+export const canonicalFacts = function canonicalFacts(
+	facts: Facts | undefined
+): Facts | undefined {
+	if (facts?.dataCategories === undefined) {
+		return facts;
+	}
+	return { ...facts, dataCategories: uniqueSorted(facts.dataCategories) };
+};
+
+export const canonicalDuties = function canonicalDuties(
+	duties: Duties
+): Duties {
+	const out: Duties = { ...duties };
+	if (duties.languagesOffer !== undefined) {
+		out.languagesOffer = uniqueSorted(duties.languagesOffer);
+	}
+	if (duties.recordFieldsForbidden !== undefined) {
+		out.recordFieldsForbidden = uniqueSorted(duties.recordFieldsForbidden);
+	}
+	if (duties.gpc !== undefined) {
+		out.gpc = canonicalOrder(duties.gpc);
+	}
+	return out;
+};
+
+/** A row's own sets: sources, clause value lists, categories, activities. */
+export const canonicalRow = function canonicalRow<T extends Row>(row: T): T {
+	const out = {
+		...row,
+		sources: uniqueSorted(row.sources),
+	} as unknown as Record<string, unknown>;
+	if ('when' in row) {
+		out.when = canonicalWhen(row.when as When);
+	}
+	if ('dataCategories' in row && Array.isArray(row.dataCategories)) {
+		out.dataCategories = uniqueSorted(row.dataCategories as string[]);
+	}
+	if ('activities' in row && Array.isArray(row.activities)) {
+		const right = row as unknown as Right;
+		out.activities = uniqueSorted(right.activities);
+		out.placement = uniqueSorted(right.placement);
+	}
+	if ('value' in row) {
+		out.value = canonicalDuties(row.value as Duties);
+	}
+	return out as T;
+};
+
+const canonicalOperation = (op: Operation): Operation => ({
+	...op,
+	alsoServes: optionalSet(op.alsoServes),
+	facts: canonicalFacts(op.facts),
+});
+
+export const canonicalService = (service: Service): Service => ({
+	...service,
+	alsoServes: optionalSet(service.alsoServes),
+	facts: canonicalFacts(service.facts),
+	operations:
+		service.operations === undefined
+			? undefined
+			: [...service.operations]
+					.map(canonicalOperation)
+					.sort((a, b) => compareStrings(a.id, b.id)),
+});
+
+const canonicalTighten = (t: Tighten): Tighten => ({
+	...t,
+	disableExceptions: optionalSet(t.disableExceptions),
+	duties: t.duties === undefined ? undefined : canonicalDuties(t.duties),
+	where: uniqueSorted(t.where),
+});
+
+const canonicalAttestation = (a: Attestation): Attestation =>
+	a.kind === 'facts' ? { ...a, facts: canonicalFacts(a.facts) } : a;
+
+const canonicalPresentation = (p: PresentationEntry): PresentationEntry => ({
+	...p,
+	where: optionalSet(p.where),
+});
+
+/** The config's sets: services, tighten, presentation, adapters, holds, attestations. */
+export const canonicalConfig = (config: ProjectConfig): ProjectConfig => ({
+	...config,
+	adapters:
+		config.adapters === undefined ? undefined : canonicalOrder(config.adapters),
+	attestations: canonicalOrder(config.attestations.map(canonicalAttestation)),
+	holds: config.holds === undefined ? undefined : canonicalOrder(config.holds),
+	presentation:
+		config.presentation === undefined
+			? undefined
+			: canonicalOrder(config.presentation.map(canonicalPresentation)),
+	services: [...config.services]
+		.map(canonicalService)
+		.sort((a, b) => compareStrings(a.id, b.id)),
+	tighten: canonicalOrder(config.tighten.map(canonicalTighten)),
+	vendors:
+		config.vendors === undefined
+			? undefined
+			: [...config.vendors].sort((a, b) => compareStrings(a.id, b.id)),
+});
+
+export const canonicalTerritories = (
+	table: TerritoryTable
+): TerritoryTable => ({
+	parents: Object.fromEntries(
+		Object.entries(table.parents).map(([t, parents]) => [
+			t,
+			uniqueSorted(parents),
+		])
+	),
+});
+
+const mapValues = <T, U>(
+	record: Readonly<Record<string, T>>,
+	f: (value: T) => U
+): Record<string, U> =>
+	Object.fromEntries(Object.entries(record).map(([k, v]) => [k, f(v)]));
+
+const canonicalEntry = (entry: CatalogueEntry): CatalogueEntry => ({
+	...entry,
+	alsoServes: optionalSet(entry.alsoServes),
+	facts: canonicalFacts(entry.facts),
+	frameworks:
+		entry.frameworks?.gcm === undefined
+			? entry.frameworks
+			: {
+					...entry.frameworks,
+					gcm: mapValues(entry.frameworks.gcm, canonicalOrder),
+				},
+	operations:
+		entry.operations === undefined
+			? undefined
+			: mapValues(entry.operations, (op) => ({
+					...op,
+					facts: canonicalFacts(op.facts),
+				})),
+	options:
+		entry.options === undefined
+			? undefined
+			: mapValues(entry.options, (option) => ({
+					...option,
+					enforcedBy: optionalSet(option.enforcedBy),
+					values: mapValues(
+						option.values,
+						(facts) => canonicalFacts(facts) ?? {}
+					),
+				})),
+});
+
+/** The catalogue's sets: purposes, fact categories, enforcing helpers, GCM consumers. */
+export const canonicalCatalogue = (catalogue: Catalogue): Catalogue => ({
+	entries: mapValues(catalogue.entries, canonicalEntry),
+});
+
+export const canonicalPurposeDefaults = (
+	defaults: PurposeDefaults
+): PurposeDefaults =>
+	mapValues(
+		defaults,
+		(facts) => canonicalFacts(facts) ?? {}
+	) as PurposeDefaults;
+
+/** A registered code config's sets, as `canonicalConfig` orders the merged one. */
+export const canonicalCodeConfig = (
+	code: RegisteredCodeConfig
+): RegisteredCodeConfig => ({
+	...code,
+	adapters:
+		code.adapters === undefined ? undefined : canonicalOrder(code.adapters),
+	presentation:
+		code.presentation === undefined
+			? undefined
+			: canonicalOrder(code.presentation.map(canonicalPresentation)),
+	services:
+		code.services === undefined
+			? undefined
+			: [...code.services]
+					.map(canonicalService)
+					.sort((a, b) => compareStrings(a.id, b.id)),
+	tighten:
+		code.tighten === undefined
+			? undefined
+			: canonicalOrder(code.tighten.map(canonicalTighten)),
+	vendors:
+		code.vendors === undefined
+			? undefined
+			: [...code.vendors].sort((a, b) => compareStrings(a.id, b.id)),
+});

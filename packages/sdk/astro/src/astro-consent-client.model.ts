@@ -7,14 +7,19 @@
 import type {
 	ConsentSnapshot,
 	ConsentState,
+	HasTarget,
 	KernelUser,
+	LegacyCondition,
 	ResolvedVendor,
 	Unsubscribe,
 	VendorChoice,
 } from '@inth/sdk/engine';
 import type { ConsentRuntime } from '@inth/sdk/runtime';
 
-import type { InthResolvedOptions } from './inth-options.model';
+import type {
+	AstroConsentSession,
+	InthResolvedOptions,
+} from './inth-options.model';
 import type { ConsentDialogKind } from './ui/register-dialog-adapter';
 
 /** Actions the banner can trigger. */
@@ -51,6 +56,12 @@ export interface AstroConsentClient {
 	readonly runtime: ConsentRuntime | undefined;
 	readonly options: InthResolvedOptions;
 	/**
+	 * Contract 2: the page's consent session, the one `clientEntrypoint`
+	 * passed as `session`, or `null` on contract 1. Read its envelope, text
+	 * and gates, and press its controls, for a headless UI (impl/sdk.md §4.4).
+	 */
+	readonly session: AstroConsentSession | null;
+	/**
 	 * Resolves once the consent engine has loaded and `runtime` is set.
 	 * Reading it does not load the engine.
 	 */
@@ -78,11 +89,13 @@ export interface AstroConsentClient {
 	closeDialog: () => void;
 	/**
 	 * Record an opt-out in one click and open the confirmation view under an
-	 * opt-out rule, or open the preference dialog under other models.
+	 * opt-out rule, or open the preference dialog under other models. On
+	 * contract 2, presses the envelope's unused right links.
 	 */
 	optOut: (opener?: HTMLElement | null) => Promise<void>;
 	/**
-	 * Without IAB, accept every category in scope. Under an IAB policy, the CMP
+	 * Without IAB, accept every category in scope.
+	 * On contract 2, presses the envelope's `accept-all`. Under an IAB policy, the CMP
 	 * grants only the vendors' declared processing after publisher restrictions
 	 * apply, including custom vendors. Optional categories without declared
 	 * consent purposes remain denied. The TC string records the IAB signals.
@@ -92,12 +105,13 @@ export interface AstroConsentClient {
 	acceptAll: () => Promise<void>;
 	/**
 	 * Reject everything but strictly necessary, through the CMP under an IAB
-	 * policy. Closes the open surface like {@link AstroConsentClient.acceptAll}.
+	 * policy. On contract 2, presses the envelope's `reject-all`. Closes the open surface like {@link AstroConsentClient.acceptAll}.
 	 */
 	rejectAll: () => Promise<void>;
 	/**
 	 * Save a specific set of consents. The open banner or dialog closes once
-	 * the choice is recorded locally.
+	 * the choice is recorded locally. On contract 2, sets each purpose's and
+	 * each vendor's switch in the envelope and saves them.
 	 *
 	 * @param consents - The categories to persist, and optionally per-vendor
 	 * grants under `vendors`.
@@ -124,8 +138,26 @@ export interface AstroConsentClient {
 	 */
 	getVendorChoice: () => Readonly<VendorChoice> | null;
 	/**
+	 * Whether a purpose, a service or one of a service's operations may
+	 * run: the one `has()` every framework shares.
+	 *
+	 * @param target - A purpose (`'measurement'`), `{ service }` or
+	 * `{ service, operation }`. A category condition still works and is
+	 * deprecated.
+	 * @returns `true` while the target's gate is open; `false` until the
+	 * consent engine has loaded.
+	 * @example
+	 * ```ts
+	 * if (getConsentClient()?.has({ service: 'posthog' })) {
+	 *   startAnalytics();
+	 * }
+	 * ```
+	 */
+	has: (target: HasTarget | LegacyCondition) => boolean;
+	/**
 	 * Whether a vendor may load: it is declared, its category condition
 	 * passes, and outside an IAB policy the visitor has not turned it off.
+	 * Under contract 2 the vendor id is a service id: `has({ service })`.
 	 *
 	 * @param vendorId - Vendor id as declared in `vendors`, on a script or by
 	 * the backend.

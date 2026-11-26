@@ -23,7 +23,9 @@ import {
 	promptIds,
 	renderPageStatus,
 	renderPrompt,
+	renderRequiredLinks,
 } from './render-prompt';
+import type { SessionPromptModel } from './session-prompt.model';
 
 const CONTAINERS: Record<PromptContainerType, StyleSheet> = {
 	banner: bannerSheet,
@@ -88,4 +90,34 @@ export const renderPromptHTML = function renderPromptHTML(
 			}
 		: tree;
 	return toHTML([renderPageStatus(model), root]);
+};
+
+/**
+ * A contract-2 session's first paint as HTML: the page status region, the
+ * banner on its desktop layout while a first layer is open, and the links
+ * the envelope requires on every page.
+ *
+ * @param model - From `resolveSessionPromptModel`.
+ */
+export const renderSessionPromptHTML = function renderSessionPromptHTML(
+	model: SessionPromptModel
+): string {
+	// The options render in the browser, with their sheets, as contract
+	// 1's do: all-in-one shows them once they load.
+	const banner = model.session.banner
+		? renderPrompt(model, {
+				expanded: false,
+				ids: promptIds(PROMPT_ID_PREFIX),
+				layout: model.container.desktop,
+				panel: null,
+				phase: 'shown',
+				status: '',
+			})
+		: null;
+	const required = renderRequiredLinks(model);
+	return toHTML([
+		renderPageStatus(model),
+		...(banner ? [banner] : []),
+		...(required ? [required] : []),
+	]);
 };

@@ -21,6 +21,7 @@ import {
 import type { ComponentRef, Type } from '@angular/core';
 import {
 	ConsentManager,
+	ConsentSession,
 	registerDialogWarmer,
 	ɵloadConsentDialogBody as loadConsentDialogBody,
 	ɵOptInConfirmation as OptInConfirmation,
@@ -116,6 +117,7 @@ export const CONSENT_DIALOG_BODY = new InjectionToken<
 })
 export class ConsentDialog {
 	readonly #consent = inject(ConsentManager);
+	readonly #session = inject(ConsentSession, { optional: true });
 
 	/**
 	 * Control the open state. `true` asks the consent manager to show the
@@ -154,8 +156,9 @@ export class ConsentDialog {
 	 *
 	 * @internal
 	 */
-	protected readonly applies = computed(() =>
-		this.models().includes(this.#consent.model())
+	protected readonly applies = computed(
+		() =>
+			this.#session !== null || this.models().includes(this.#consent.model())
 	);
 
 	/**

@@ -5,6 +5,8 @@ import { resolveLegalLinkEntries } from '@inth/sdk/ui/utils';
 import { useContext, useSyncExternalStore } from 'react';
 
 import { KernelContext } from '~/context';
+import { useSessionSurface } from '~/context/session-surface-context';
+import { sessionLegalLinkEntries } from '~/context/session-text';
 import { useServerSnapshot } from '~/use-server-snapshot';
 import { useUIConfig, V3UIConfigContext } from '~/use-ui-config';
 import { mergeSlotProps } from '~/utils/merge-slot-props';
@@ -69,11 +71,13 @@ export const InlineLegalLinks = ({
 	context,
 	testIdPrefix,
 }: InlineLegalLinksProps) => {
-	const entries = resolveLegalLinkEntries(
-		useLegalLinksConfig(),
-		links,
-		useLegalLinkTranslations()
-	);
+	const config = useLegalLinksConfig();
+	const translations = useLegalLinkTranslations();
+	// Contract 2: the labels are the pack's (`link.*`).
+	const session = useSessionSurface();
+	const entries = session
+		? sessionLegalLinkEntries(session, config, links)
+		: resolveLegalLinkEntries(config, links, translations);
 	const { components } = useUIConfig();
 	const rootStyles = mergeSlotProps(components?.['legal-links']?.root, {});
 	const linkStyles = mergeSlotProps(components?.link?.[context], {

@@ -4,6 +4,7 @@ import legalStyles from '@inth/sdk/ui/styles/components/legal-links';
 
 import '@inth/sdk/ui/styles/components/legal-links.css';
 import { resolveLegalLinkEntries } from '@inth/sdk/ui/utils';
+import type { LegalLinkEntry } from '@inth/sdk/ui/utils';
 import { computed } from 'vue';
 
 import { useConsentConfig } from '../../composables/config';
@@ -18,16 +19,24 @@ import { slotAttrs } from '../../utils/slot-attrs';
  */
 const props = defineProps<{
 	links: readonly ConsentLegalLinkKey[];
+	/**
+	 * Contract 2: the links as the session shows them, labelled from the
+	 * pack (`link.*`) at the URLs `/init` or the host gives. A host `label`
+	 * never replaces the pack's.
+	 */
+	entries?: readonly LegalLinkEntry[];
 }>();
 
 const config = useConsentConfig();
 const translations = useSurfaceTranslations();
-const entries = computed(() =>
-	resolveLegalLinkEntries(
-		config.value.legalLinks,
-		[...props.links],
-		translations.value.legalLinks
-	)
+const entries = computed(
+	() =>
+		props.entries ??
+		resolveLegalLinkEntries(
+			config.value.legalLinks,
+			[...props.links],
+			translations.value.legalLinks
+		)
 );
 </script>
 

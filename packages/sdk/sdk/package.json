@@ -47,6 +47,7 @@
 		"./lib/browser/dist/inth.local.js",
 		"./lib/browser/dist/inth.offline.js",
 		"./lib/browser/dist/inth.records.js",
+		"./lib/browser/dist/inth.session.js",
 		"./lib/dev-tools/**",
 		"./lib/iab/**",
 		"./lib/translations/dist/all.js",
@@ -87,6 +88,7 @@
 		"./inth.headless.js": "./lib/browser/dist/inth.headless.js",
 		"./inth.devtools.js": "./lib/browser/dist/inth.devtools.js",
 		"./inth.gpp.js": "./lib/browser/dist/inth.gpp.js",
+		"./inth.session.js": "./lib/browser/dist/inth.session.js",
 		"./iab-client": {
 			"types": "./lib/browser/dist-types/iab.d.ts",
 			"import": "./lib/browser/dist/iab.js",
@@ -209,6 +211,11 @@
 			"import": "./lib/core/dist/clear-on-revocation.js",
 			"default": "./lib/core/dist/clear-on-revocation.js"
 		},
+		"./internal/catalogue-rule": {
+			"types": "./lib/core/dist-types/modules/catalogue-rule.d.ts",
+			"import": "./lib/core/dist/modules/catalogue-rule.js",
+			"default": "./lib/core/dist/modules/catalogue-rule.js"
+		},
 		"./modules/script-loader": {
 			"types": "./lib/core/dist-types/modules/script-loader/index.d.ts",
 			"import": "./lib/core/dist/script-loader.js",
@@ -243,6 +250,16 @@
 			"types": "./lib/core/dist-types/server/index.d.ts",
 			"import": "./lib/core/dist/server.js",
 			"default": "./lib/core/dist/server.js"
+		},
+		"./session": {
+			"types": "./lib/core/dist-types/session/index.d.ts",
+			"import": "./lib/core/dist/session.js",
+			"default": "./lib/core/dist/session.js"
+		},
+		"./message": {
+			"types": "./lib/core/dist-types/message.d.ts",
+			"import": "./lib/core/dist/message.js",
+			"default": "./lib/core/dist/message.js"
 		},
 		"./static": {
 			"types": "./lib/core/dist-types/static.d.ts",
@@ -388,6 +405,11 @@
 			"types": "./lib/schema/dist-types/api/v1/index.d.ts",
 			"import": "./lib/schema/dist/api/v1/index.js",
 			"default": "./lib/schema/dist/api/v1/index.js"
+		},
+		"./schema/v2": {
+			"types": "./lib/schema/dist-types/api/v2/index.d.ts",
+			"import": "./lib/schema/dist/api/v2/index.js",
+			"default": "./lib/schema/dist/api/v2/index.js"
 		},
 		"./translations": {
 			"types": "./lib/translations/dist-types/index.d.ts",

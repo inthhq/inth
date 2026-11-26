@@ -2,7 +2,9 @@
 /**
  * The consent prompt: a Card, Banner or Drawer, from the `container`,
  * `edgeStyle` and `blockUntilChoice` the integration's `presentation` and
- * the policy's `surface` resolve to.
+ * the policy's `surface` resolve to. Under contract 2 the envelope's
+ * container (the project config's) decides instead, and the text props
+ * give way to the pack's wording.
  *
  * The server renders the collapsed prompt with zero framework JavaScript:
  * markup, copy, layout and the policy-driven button order, with the same
@@ -25,6 +27,11 @@
  * `data-inth-boot` data block, which the page script reads so the client
  * answers before the engine loads.
  *
+ * Contract 2: with `envelope`, the same Card, Banner or Drawer renders
+ * from a consent session's envelope by control kind (impl/sdk.md §4.2),
+ * with the links the envelope requires on every page beside it. The page's
+ * session (`clientEntrypoint`'s `session`) takes both over in the browser.
+ *
  * ```astro
  * ---
  * import ConsentBanner from '@inth/astro/components/consent-banner.astro';
@@ -34,6 +41,8 @@
  */
 import { THEME_STYLE_ELEMENT_ID } from '@inth/sdk/ui/theme';
 import { applyExperimentTheme } from '@inth/sdk/engine';
+import { projectFirstPaint } from '@inth/sdk/ui/utils/envelope-controller';
+import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
 import {
 	buildBannerRevealScript,
 	buildColorSchemeScript,
@@ -44,10 +53,16 @@ import {
 	markConfigEmitted,
 	PROMPT_SLOT_ATTRIBUTE,
 	promptClassNames,
+	sessionPromptClassNames,
 	renderPromptHTML,
+	renderSessionPromptHTML,
 	resolvePromptModel,
+	resolveSessionPromptModel,
+	SESSION_CSS_ATTRIBUTE,
+	SESSION_PROMPT_SLOT_ATTRIBUTE,
+	sessionPresentation,
 } from '@inth/astro/server';
-import type { PromptProps } from '@inth/astro/server';
+import type { AstroFirstPaint, PromptProps } from '@inth/astro/server';
 import ComponentStyles from './component-styles.astro';
 
 interface Props extends PromptProps {
@@ -65,12 +80,21 @@ interface Props extends PromptProps {
 	nonce?: string;
 	/** The deferred wrapper already renders the static CSS. @internal */
 	inlineStyles?: boolean;
+	/**
+	 * Contract 2: render from a consent session's envelope (impl/sdk.md
+	 * §4.2) instead of the contract-1 policy. Pass the request's first-paint
+	 * envelope and view to render it on the server, or `null` to leave the
+	 * prompt to the page's session (`clientEntrypoint`'s `session`) in the
+	 * browser. Unset, the prompt renders contract 1.
+	 */
+	envelope?: AstroFirstPaint | null;
 }
 
 const {
 	force = false,
 	inlineStyles = true,
 	nonce: nonceProp,
+	envelope,
 	...props
 } = Astro.props;
 
@@ -93,12 +117,41 @@ const theme = applyExperimentTheme(
 // Rendered as a server island, this is a request of its own with its own
 // nonce, but the page's policy is the one that judges the inserted markup.
 const nonce = nonceProp ?? inth.nonce;
+const session = envelope !== undefined;
+const promptOptions = {
+	disableAnimation: inth.options.disableAnimation,
+	experiment: inth.options.experiment,
+	legalLinks: inth.options.legalLinks,
+	presentation: inth.options.presentation,
+	theme,
+};
+// Contract 2: the envelope decides what the prompt shows and its Card,
+// Banner or Drawer (the project config's container); every word is the
+// pack's. The host may still ask to block until a choice, within the
+// pack's limits, as the browser's controller does.
+const sessionModel = envelope
+	? resolveSessionPromptModel({
+			branding: snapshot.branding,
+			classNames: sessionPromptClassNames,
+			hostname: Astro.url.hostname,
+			options: promptOptions,
+			props,
+			sessionLegalLinks: envelope.view?.legalLinks,
+			state: projectFirstPaint({
+				...envelope,
+				presentation: sessionPresentation(inth.options.presentation),
+			}),
+		})
+	: null;
 // No resolved policy means no consent surface, even when forced.
-const shouldRender = inth.hasConsentUi && (force || inth.shouldShowBanner);
+const shouldRender = session
+	? sessionModel?.session.banner === true
+	: inth.hasConsentUi && (force || inth.shouldShowBanner);
 // A prerendered page is shared by every visitor, so it cannot know whether
 // this one has already chosen. It ships hidden, and the browser shows it
-// after reading the visitor's cookie.
-const hidden = inth.prerendered && !force;
+// after reading the visitor's cookie. A session's first paint is the
+// visitor's own.
+const hidden = inth.prerendered && !force && !session;
 const emitConfig = markConfigEmitted(Astro.locals);
 // A fallback for layouts with no <ConsentScript /> in <head>. It still runs
 // before the banner markup it precedes, so the first paint is right.
@@ -112,17 +165,11 @@ const themeCSS = emitConfig
 // The prompt in its Card, Banner or Drawer, rendered collapsed on the
 // desktop layout as React's banner renders it; the browser takes it over
 // from the spot below.
-const model = inth.hasPolicy
+const model = !session && inth.hasPolicy
 	? resolvePromptModel({
 			classNames: promptClassNames,
 			hostname: Astro.url.hostname,
-			options: {
-				disableAnimation: inth.options.disableAnimation,
-				experiment: inth.options.experiment,
-				legalLinks: inth.options.legalLinks,
-				presentation: inth.options.presentation,
-				theme,
-			},
+			options: promptOptions,
 			props,
 			snapshot,
 		})
@@ -132,14 +179,13 @@ const model = inth.hasPolicy
 // prompt's own handlers, so Customize opens the options in place and a
 // choice commits through the prompt's plan. A server island is inserted
 // after the page script ran, so it gets none, as does a prompt the page
-// ships hidden to every visitor.
+// ships hidden to every visitor. Under a session the page's session
+// replays the tap, on the envelope it was made on (`data-prompt`).
 const earlyTaps =
 	inlineStyles &&
 	shouldRender &&
-	model !== null &&
-	!hidden &&
-	inth.shouldShowBanner &&
-	!inth.prerendered;
+	!inth.prerendered &&
+	(session || (model !== null && !hidden && inth.shouldShowBanner));
 ---
 
 {
@@ -153,7 +199,16 @@ const earlyTaps =
 	)
 }
 
-{inlineStyles && <ComponentStyles force={shouldRender} nonce={nonce} />}
+{
+	inlineStyles && (
+		<ComponentStyles
+			container={sessionModel?.session.banner ? sessionModel.presentation : undefined}
+			force={shouldRender}
+			nonce={nonce}
+			session={session}
+		/>
+	)
+}
 
 {
 	themeCSS && (
@@ -203,22 +258,45 @@ const earlyTaps =
 	 * the browser may still owe a prompt: a prerendered page in hosted or
 	 * manifest mode only learns its policy from the visitor's own init, and
 	 * so does a server render whose init failed. The browser then renders
-	 * it here from the same model.
+	 * it here from the same model. A session's prompt takes over from a
+	 * spot of its own, which the contract-1 prompt never claims.
 	 */
 	<div
 		hidden
 		{...{
-			[PROMPT_SLOT_ATTRIBUTE]: JSON.stringify({
-				classNames: promptClassNames,
-				props,
-			}),
+			[session ? SESSION_PROMPT_SLOT_ATTRIBUTE : PROMPT_SLOT_ATTRIBUTE]:
+				JSON.stringify({
+					classNames: session ? sessionPromptClassNames : promptClassNames,
+					props,
+				}),
 		}}
 	/>
 }
 
 {
+	session && (
+		<style
+			is:inline
+			{...{ [SESSION_CSS_ATTRIBUTE]: '' }}
+			nonce={nonce}
+			set:html={SESSION_CSS}
+		/>
+	)
+}
+
+{
 	shouldRender && model && (
 		<Fragment set:html={renderPromptHTML(model, hidden)} />
+	)
+}
+
+{
+	/*
+	 * Contract 2: the banner while a first layer is open, and the links the
+	 * envelope requires on every page whether or not it is.
+	 */
+	sessionModel && (
+		<Fragment set:html={renderSessionPromptHTML(sessionModel)} />
 	)
 }
 

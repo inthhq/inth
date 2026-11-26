@@ -46,10 +46,20 @@ import { modeBundleBoundary } from './scripts/mode-bundle-boundary';
  * - `dist/inth.iab.js` — an optional replacement with the CMP and IAB UI.
  * - `dist/inth.devtools.js` — the DevTools panel as a second tag.
  * - `dist/inth.gpp.js` — IAB GPP as a second tag.
+ * - `dist/inth.session.js` — the contract-2 stock UI (`mountSessionUI`),
+ *   so no contract-1 file carries it. It draws the Privacy Choices
+ *   surfaces with the class names and stylesheets of `inth.choices.js`
+ *   (each container) and `inth.choices-dialog.js` (the dialog), which it
+ *   loads beside itself as `inth.hosted.js` does.
  */
 /** What core's snapshot code reads copy through, in the init script. */
 const INIT_SNAPSHOT_TRANSLATIONS = fileURLToPath(
 	new URL('./src/init/snapshot-translations.ts', import.meta.url)
+);
+
+/** What core's `contract-two-build` modules are in a script build. */
+const CONTRACT_TWO_BUILD_SCRIPT = fileURLToPath(
+	new URL('./src/contract-two-build-script.ts', import.meta.url)
 );
 
 /** Script builds allowed to contain `@inth/sdk-iab` code. */
@@ -67,17 +77,22 @@ const PARTS_LOADER = /(?:^|\/)(?:\.\.\/parts\/)?load$/u;
 /**
  * Where each script build gets the UI parts. `inth.hosted.js` loads
  * `inth.choices.js` (`ui/parts/load-script.ts`), so a returning visitor
- * who never sees the UI never downloads it; that file, and the other
- * script builds, which stay one file, carry them (`load-static.ts`).
+ * who never sees the UI never downloads it, and so does `inth.session.js`,
+ * whose contract-2 surfaces take each container's and the dialog's class
+ * names and stylesheets from that file and its dialog chunk. The choices
+ * file, and the other script builds, which stay one file, carry them
+ * (`load-static.ts`).
  */
 const partsModule = (name: string) =>
 	new rspack.NormalModuleReplacementPlugin(PARTS_LOADER, (resource) => {
 		if (
-			/[\\/]src[\\/]ui[\\/](?:parts|prompt|dialog)$/u.test(resource.context)
+			/[\\/]src[\\/]ui(?:[\\/](?:parts|prompt|dialog))?$/u.test(
+				resource.context
+			)
 		) {
 			resource.request = fileURLToPath(
 				new URL(
-					name === 'inth.hosted'
+					name === 'inth.hosted' || name === 'inth.session'
 						? './src/ui/parts/load-script.ts'
 						: './src/ui/parts/load-static.ts',
 					import.meta.url
@@ -187,6 +202,12 @@ const scriptTagLib = function scriptTagLib(name: string, entry: string) {
 							'./create-runtime-static'
 						),
 						partsModule(name),
+						// A script tag cannot opt into contract 2 (`contract:
+						// policyPacks()`): its plumbing is dead code here.
+						new rspack.NormalModuleReplacementPlugin(
+							/[\\/]contract-two-build(?:\.js)?$/u,
+							CONTRACT_TWO_BUILD_SCRIPT
+						),
 						// The write code is in the file already: no loader, no preload.
 						new rspack.NormalModuleReplacementPlugin(
 							/^\.\/writer-loader(?:\.js)?$/u,
@@ -202,6 +223,7 @@ const scriptTagLib = function scriptTagLib(name: string, entry: string) {
 							? [modeBundleBoundary(INIT_BUNDLES.has(name) ? 'init' : 'hosted')]
 							: []),
 						...(name === 'inth.choices' ? [modeBundleBoundary('choices')] : []),
+						...(name === 'inth.session' ? [modeBundleBoundary('session')] : []),
 						// The init script reads copy only through core's snapshot
 						// code, and carries no translations of its own
 						// (`src/init/snapshot-translations.ts`).
@@ -262,6 +284,7 @@ export default defineConfig({
 		scriptTagLib('inth.iab', './src/entries/cdn-iab.ts'),
 		scriptTagLib('inth.devtools', './src/entries/cdn-devtools.ts'),
 		scriptTagLib('inth.gpp', './src/entries/cdn-gpp.ts'),
+		scriptTagLib('inth.session', './src/entries/cdn-session.ts'),
 	],
 	output: {
 		cleanDistPath: true,

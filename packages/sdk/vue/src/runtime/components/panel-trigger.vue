@@ -23,7 +23,7 @@ import type {
 } from '@inth/sdk/ui/utils/trigger-utils';
 
 import '@inth/sdk/ui/styles/components/consent-dialog-trigger.css';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, inject, onMounted, ref, watch } from 'vue';
 
 import {
 	useConsentActiveUI,
@@ -43,6 +43,8 @@ import { useDevToolsLauncher } from '../composables/use-devtools-launcher';
 import { useResolvedPresentation } from '../composables/use-experiment';
 import { useMounted } from '../composables/use-mounted';
 import { useSurfaceTranslations } from '../composables/use-surface-translations';
+import { ignoreHostText, useSessionSurface } from '../session-surface';
+import { symbolSessionPromptPending } from '../utils/consent-symbols.model';
 import { slotAttrs } from '../utils/slot-attrs';
 import TriggerIcon from './trigger-icon.vue';
 
@@ -57,6 +59,9 @@ const translations = useSurfaceTranslations();
 const confirmationOpen = useOptOutConfirmationOpen();
 
 const mounted = useMounted();
+// Contract 2: after the prompt the banner owes, as React's page reads.
+const promptPending = inject(symbolSessionPromptPending, null);
+const afterPrompt = computed(() => promptPending?.value !== true);
 const triggerRef = ref<HTMLElement | null>(null);
 
 const isOptOut = computed(() => isOptOutTrigger(snapshot.value));
@@ -64,11 +69,21 @@ const labels = computed(() => resolveTriggerLabels(translations.value));
 const optOutLink = computed(() =>
 	resolveOptOutLink(translations.value, presentation.value?.optOutLink)
 );
-const triggerLabel = computed(
-	() =>
-		config.value.triggerAriaLabel ??
-		(isOptOut.value ? optOutLink.value.label : labels.value.label)
-);
+// Contract 2: the pack's `trigger.label`; host text never replaces it (§5).
+const sessionSurface = useSessionSurface();
+const triggerLabel = computed(() => {
+	const current = sessionSurface.value;
+	if (!current) {
+		return (
+			config.value.triggerAriaLabel ??
+			(isOptOut.value ? optOutLink.value.label : labels.value.label)
+		);
+	}
+	ignoreHostText('ConsentDialogTrigger', {
+		triggerAriaLabel: config.value.triggerAriaLabel,
+	});
+	return current.slots['trigger.label'];
+});
 
 const hasConsentPreferences = useHasConsentPreferences();
 const promptRequirement = usePromptRequirement();
@@ -256,7 +271,7 @@ const selectItem = function selectItem(
 
 <template>
 	<Teleport
-		v-if="mounted"
+		v-if="mounted && afterPrompt"
 		to="body"
 	>
 		<div

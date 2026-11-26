@@ -48,6 +48,7 @@ on:
       - "scripts/vendor_capture.py"
       - ".github/workflows/android-emulator.yml"
       - ".github/actions/setup-sdk/**"
+      - ".github/actions/free-runner-disk/**"
       - ".node-version"
       - "package.json"
       - "patches/**"
@@ -230,6 +231,8 @@ jobs:
           name: native-android-build
           path: .ci-reports/native-build
       # Also pins the emulator: a new emulator release arrives only when the key changes.
+      # The AVD's userdata partition needs about 7.4 GB the runner lacks otherwise.
+      - uses: ./.github/actions/free-runner-disk
       - name: Restore the emulator and system image
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -303,6 +306,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      # The AVD's userdata partition needs about 7.4 GB the runner lacks otherwise.
+      - uses: ./.github/actions/free-runner-disk
       - name: Restore the emulator and system image
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -388,6 +393,8 @@ jobs:
         with:
           name: rn-android-build
           path: .ci-reports/rn-android-build
+      # The AVD's userdata partition needs about 7.4 GB the runner lacks otherwise.
+      - uses: ./.github/actions/free-runner-disk
       - name: Restore the emulator and system image
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -493,6 +500,8 @@ jobs:
           path: .ci-reports/expo-build/${{ matrix.cell }}
       - name: Check the build produced an APK
         run: test -s ".ci-reports/expo-build/${{ matrix.cell }}/apk/app-release.apk"
+      # The AVD's userdata partition needs about 7.4 GB the runner lacks otherwise.
+      - uses: ./.github/actions/free-runner-disk
       - name: Restore the emulator and system image
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:

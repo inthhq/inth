@@ -41,6 +41,7 @@ export interface MountDeps {
 	/** Consent reads for callback payloads. */
 	tools: Pick<
 		ScriptLoaderTools,
+		| 'contractTwo'
 		| 'deniedVendors'
 		| 'gateState'
 		| 'getConsentReader'

@@ -513,7 +513,7 @@ export const defaultComPixel = function defaultComPixel(
 	);
 	if (publicKey === undefined) {
 		return skipMissingId('defaultComPixel', 'publicKey', {
-			category: script.category,
+			category: script.category as NonNullable<Script['category']>,
 			manifest: defaultComPixelManifest,
 		});
 	}
@@ -623,7 +623,7 @@ export const defaultComFormsSdk = function defaultComFormsSdk(
 	if (publicKey === undefined) {
 		return {
 			...skipMissingId('defaultComFormsSdk', 'publicKey', {
-				category: script.category,
+				category: script.category as NonNullable<Script['category']>,
 				manifest: defaultComFormsSdkManifest,
 			}),
 			id: 'default-com-forms-sdk',

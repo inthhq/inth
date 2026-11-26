@@ -211,7 +211,8 @@ export const toNativeSnapshot = function toNativeSnapshot(
 		iab: null,
 		iabMarketingPurposes: null,
 		location: kernel.location,
-		model: kernel.model,
+		// The native protocol knows the contract-1 models; contract 2 comes to React Native later (impl/sdk.md §4.7).
+		model: kernel.model === 'policy-packs' ? 'opt-in' : kernel.model,
 		nextDeadline: kernel.nextDeadline,
 		optOut: kernel.optOut
 			? {

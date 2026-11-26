@@ -26,7 +26,7 @@ import {
 import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import { useEffect, useRef } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import { useTranslations } from '~/component-hooks/use-translations';
 import { ConsentButton } from '~/components/shared/primitives/consent-button';
@@ -110,6 +110,318 @@ const CheckIcon = (): ReactNode => (
 const cls = (noStyle: boolean | undefined, ...names: (string | undefined)[]) =>
 	noStyle ? undefined : names.filter(Boolean).join(' ') || undefined;
 
+/** Text the row shows, with `lang` and `dir` when it is in another language than the surface (§5.4). */
+export interface RightsRowText {
+	text: ReactNode;
+	lang?: string;
+	dir?: 'ltr' | 'rtl';
+}
+
+/** The row's test ids: the contract-1 sale row's, or one right's under contract 2. */
+export interface RightsRowTestIds {
+	row: string;
+	protect: string;
+	allow: string;
+	confirm: string;
+	confirmAllow: string;
+	confirmCancel: string;
+}
+
+/** The test ids of the row for `right` on `surface` (`sale` for contract 1's sale row). */
+export const rightsRowTestIds = (
+	surface: RightsRowSurface,
+	right: string
+): RightsRowTestIds =>
+	right === 'sale'
+		? ROW_TEST_IDS[surface]
+		: {
+				allow: `${surface}-right-option-${right}-allow`,
+				confirm: `${surface}-confirm`,
+				confirmAllow: `${surface}-confirm-allow`,
+				confirmCancel: `${surface}-confirm-cancel`,
+				protect: `${surface}-right-option-${right}-protect`,
+				row: `${surface}-rights-row-${right}`,
+			};
+
+/** Props for {@link RightsRowView}. */
+export interface RightsRowViewProps {
+	/** Prefix for the row's element ids, one per layer (SR-05). */
+	idPrefix: string;
+	/** The right's key in element ids: `sale` for contract 1's row. */
+	idKey: string;
+	testIds: RightsRowTestIds;
+	title: RightsRowText;
+	/** Under the title, or in the note box while locked. */
+	description?: RightsRowText | null;
+	/** Only the selected option can be chosen (GPC-03). */
+	locked: boolean;
+	selected: RightOption;
+	/** The options group's accessible name. */
+	groupLabel: string;
+	protectLabel: ReactNode;
+	allowLabel: ReactNode;
+	confirm: {
+		open: boolean;
+		nudges: number;
+		title: ReactNode;
+		description?: ReactNode;
+		cancel: ReactNode;
+		allow: ReactNode;
+		onCancel: () => void;
+		onAllow: () => void | Promise<void>;
+	};
+	onPress: (option: RightOption) => void | Promise<void>;
+	/** Contract 2: binds the row to the right's control for the render check. */
+	rowRef?: Ref<HTMLElement>;
+	rowProps?: Readonly<Record<string, string | undefined>>;
+	/** The `components` part that styles the row. */
+	slotKey?: ConsentComponentSlotKey;
+	noStyle?: boolean;
+}
+
+/**
+ * The rights row's markup (LAW-01, RIGHT-01..06): the title, a segmented
+ * control of Opt out and Allow, and the confirmation that opting back in
+ * needs, in place. Contract 1 feeds it from the kernel
+ * ({@link SaleRightsRow}); contract 2 from the envelope (`envelopePanel`),
+ * so both draw the same DOM.
+ *
+ * @internal
+ */
+// oxlint-disable-next-line max-lines-per-function -- The row, its options and its confirmation stay together.
+export const RightsRowView = ({
+	idPrefix,
+	idKey,
+	testIds,
+	title,
+	description,
+	locked,
+	selected,
+	groupLabel,
+	protectLabel,
+	allowLabel,
+	confirm,
+	onPress,
+	rowRef,
+	rowProps,
+	slotKey,
+	noStyle,
+}: RightsRowViewProps) => {
+	const { components } = useUIConfig();
+	const { session } = useSurfaceSession();
+	const confirmRef = useRef<HTMLDivElement>(null);
+	const cancelRef = useRef<HTMLButtonElement>(null);
+	const allowRef = useRef<HTMLButtonElement>(null);
+	const { open, nudges } = confirm;
+	const wasOpen = useRef(open);
+
+	// Focus follows the confirmation: Cancel when it opens (RIGHT-06), the
+	// invoking Allow when it closes from inside it.
+	useEffect(() => {
+		const panel = confirmRef.current;
+		let cancelReveal: (() => void) | undefined;
+		if (open && !wasOpen.current) {
+			cancelRef.current?.focus({ preventScroll: true });
+			// Bring the question into view in the scroll body only, once it
+			// has started to open, unless the surface moved on (RIGHT-07,
+			// LAY-05, PERM-16).
+			const { token } = session.getState();
+			cancelReveal = scheduleReveal(
+				() => {
+					if (panel) {
+						revealInScrollBody(panel);
+					}
+				},
+				{ isCurrent: () => session.isCurrent(token) }
+			);
+		} else if (
+			!open &&
+			wasOpen.current &&
+			panel &&
+			(panel.contains(document.activeElement) ||
+				document.activeElement === document.body)
+		) {
+			allowRef.current?.focus({ preventScroll: true });
+		}
+		wasOpen.current = open;
+		return cancelReveal;
+	}, [open, session]);
+
+	// Replay the shake on every nudge; the red ring stays until it closes.
+	useEffect(() => {
+		const panel = confirmRef.current;
+		if (!panel || nudges === 0) {
+			return;
+		}
+		panel.dataset.nudged = 'false';
+		void panel.offsetWidth;
+		panel.dataset.nudged = 'true';
+		cancelRef.current?.focus({ preventScroll: true });
+	}, [nudges]);
+
+	const ids = {
+		cancel: `${idPrefix}-${idKey}-confirm-cancel`,
+		confirmDescription: `${idPrefix}-${idKey}-confirm-description`,
+		confirmTitle: `${idPrefix}-${idKey}-confirm-title`,
+		description: `${idPrefix}-${idKey}-description`,
+		panel: `${idPrefix}-${idKey}-confirm`,
+		title: `${idPrefix}-${idKey}-title`,
+	};
+	const rowAttributes = mergeSlotProps(getSlotProps(components, slotKey), {
+		baseClassName: styles.right,
+		noStyle,
+	});
+	const hasConfirmDescription =
+		confirm.description !== undefined &&
+		confirm.description !== null &&
+		confirm.description !== '';
+
+	return (
+		<section
+			ref={rowRef}
+			{...rowAttributes}
+			{...rowProps}
+			aria-labelledby={ids.title}
+			data-testid={testIds.row}
+		>
+			<div>
+				<h3
+					className={cls(noStyle, styles.rightTitle)}
+					id={ids.title}
+					lang={title.lang}
+					dir={title.dir}
+				>
+					{title.text}
+				</h3>
+				{locked || !description ? null : (
+					<p
+						className={cls(noStyle, styles.rightDescription)}
+						id={ids.description}
+						lang={description.lang}
+						dir={description.dir}
+					>
+						{description.text}
+					</p>
+				)}
+			</div>
+			{locked && description ? (
+				<div
+					className={cls(noStyle, styles.note)}
+					id={ids.description}
+					lang={description.lang}
+					dir={description.dir}
+				>
+					<span>{description.text}</span>
+				</div>
+			) : null}
+			<div
+				className={cls(noStyle, styles.segmented)}
+				// oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Pressed buttons in a group, never radios (RIGHT-01); a fieldset would bring its own border and legend.
+				role="group"
+				aria-label={groupLabel}
+				aria-describedby={description ? ids.description : undefined}
+				data-selected={selected === 'protect' ? '0' : '1'}
+			>
+				<span
+					className={cls(noStyle, styles.segmentedThumb)}
+					aria-hidden="true"
+				/>
+				{OPTIONS.map((option) => {
+					const pressed = selected === option;
+					return (
+						<button
+							key={option}
+							ref={option === 'allow' ? allowRef : undefined}
+							type="button"
+							className={cls(noStyle, styles.segmentedOption)}
+							aria-pressed={pressed}
+							// Under GPC only the unselected option is disabled (GPC-03).
+							aria-disabled={locked && !pressed ? true : undefined}
+							data-right-option={option}
+							data-testid={testIds[option]}
+							onClick={() => {
+								void onPress(option);
+							}}
+						>
+							<span
+								className={cls(noStyle, styles.segmentedCheck)}
+								aria-hidden="true"
+							>
+								<CheckIcon />
+							</span>
+							{option === 'protect' ? protectLabel : allowLabel}
+						</button>
+					);
+				})}
+			</div>
+			<div
+				className={cls(noStyle, expandStyles.panel, styles.bleed)}
+				id={ids.panel}
+				data-open={open}
+				{...inertProps(!open)}
+			>
+				<div className={cls(noStyle, expandStyles.inner)}>
+					<div
+						ref={confirmRef}
+						className={cls(noStyle, styles.confirm)}
+						// oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- A labelled group, as the dialog's confirmation is; a fieldset would bring its own border and legend.
+						role="group"
+						aria-labelledby={ids.confirmTitle}
+						aria-describedby={
+							hasConfirmDescription ? ids.confirmDescription : undefined
+						}
+						data-nudged={nudges > 0}
+						data-testid={testIds.confirm}
+					>
+						<p
+							className={cls(noStyle, styles.confirmTitle)}
+							id={ids.confirmTitle}
+						>
+							{confirm.title}
+						</p>
+						{hasConfirmDescription ? (
+							<p
+								className={cls(noStyle, styles.confirmDescription)}
+								id={ids.confirmDescription}
+							>
+								{confirm.description}
+							</p>
+						) : null}
+						<div className={cls(noStyle, styles.confirmActions)}>
+							<ConsentButton
+								ref={cancelRef}
+								action="custom-consent"
+								performDefaultAction={false}
+								variant="neutral"
+								mode="stroke"
+								noStyle={noStyle}
+								id={ids.cancel}
+								data-testid={testIds.confirmCancel}
+								onClick={() => confirm.onCancel()}
+							>
+								{confirm.cancel}
+							</ConsentButton>
+							<ConsentButton
+								action="custom-consent"
+								performDefaultAction={false}
+								variant="neutral"
+								mode="stroke"
+								noStyle={noStyle}
+								data-testid={testIds.confirmAllow}
+								onClick={() => {
+									void confirm.onAllow();
+								}}
+							>
+								{confirm.allow}
+							</ConsentButton>
+						</div>
+					</div>
+				</div>
+			</div>
+		</section>
+	);
+};
+
 /**
  * The sale row (LAW-01, RIGHT-01..06, GPC-03, GPC-04). Refusing applies in
  * one press; allowing a refusal, or any grant under opt-in, opens the
@@ -132,68 +444,20 @@ export const SaleRightsRow = ({
 	const kernel = useKernel();
 	const snapshot = useSnapshot();
 	const translations = useTranslations();
-	const { components } = useUIConfig();
 	const { session, state } = useSurfaceSession();
 	const receiptData = useOptOutReceiptData();
 	const right = resolveSaleRight(snapshot);
-	const confirmRef = useRef<HTMLDivElement>(null);
-	const cancelRef = useRef<HTMLButtonElement>(null);
-	const allowRef = useRef<HTMLButtonElement>(null);
 	const open = state.confirmation?.right === 'sale';
 	const nudges = open ? (state.confirmation?.nudges ?? 0) : 0;
-	const wasOpen = useRef(open);
-
-	// Focus follows the confirmation: Cancel when it opens (RIGHT-06), the
-	// invoking Allow when it closes from inside it.
-	useEffect(() => {
-		const confirm = confirmRef.current;
-		let cancelReveal: (() => void) | undefined;
-		if (open && !wasOpen.current) {
-			cancelRef.current?.focus({ preventScroll: true });
-			// Bring the question into view in the scroll body only, once it
-			// has started to open, unless the surface moved on (RIGHT-07,
-			// LAY-05, PERM-16).
-			const { token } = session.getState();
-			cancelReveal = scheduleReveal(
-				() => {
-					if (confirm) {
-						revealInScrollBody(confirm);
-					}
-				},
-				{ isCurrent: () => session.isCurrent(token) }
-			);
-		} else if (
-			!open &&
-			wasOpen.current &&
-			confirm &&
-			(confirm.contains(document.activeElement) ||
-				document.activeElement === document.body)
-		) {
-			allowRef.current?.focus({ preventScroll: true });
-		}
-		wasOpen.current = open;
-		return cancelReveal;
-	}, [open, session]);
-
-	// Replay the shake on every nudge; the red ring stays until it closes.
-	useEffect(() => {
-		const confirm = confirmRef.current;
-		if (!confirm || nudges === 0) {
-			return;
-		}
-		confirm.dataset.nudged = 'false';
-		void confirm.offsetWidth;
-		confirm.dataset.nudged = 'true';
-		cancelRef.current?.focus({ preventScroll: true });
-	}, [nudges]);
 
 	if (!right.available || right.category === null) {
 		return null;
 	}
 
 	const { model } = snapshot.evaluationPolicy;
+	const bundle = rightsBundleOf(snapshot, receiptData);
 	const copy = resolveSaleRightCopy(translations, {
-		bundle: rightsBundleOf(snapshot, receiptData),
+		bundle,
 		business,
 		locked: right.locked,
 		model,
@@ -201,16 +465,6 @@ export const SaleRightsRow = ({
 		source: right.source,
 	});
 	const { nudge } = resolvePrivacyChoicesCopy(translations);
-	const testIds = ROW_TEST_IDS[testIdPrefix];
-	const ids = {
-		cancel: `${idPrefix}-sale-confirm-cancel`,
-		confirmDescription: `${idPrefix}-sale-confirm-description`,
-		confirmTitle: `${idPrefix}-sale-confirm-title`,
-		description: `${idPrefix}-sale-description`,
-		panel: `${idPrefix}-sale-confirm`,
-		title: `${idPrefix}-sale-title`,
-	};
-	const bundle = rightsBundleOf(snapshot, receiptData);
 	/** Say what was recorded, ending in "Saved." (LAW-04). */
 	const recorded = (outcome: SaleAnnouncementOutcome) => {
 		session.announce(
@@ -230,141 +484,36 @@ export const SaleRightsRow = ({
 			recorded('recorded');
 		}
 	};
-	const rowProps = mergeSlotProps(getSlotProps(components, slotKey), {
-		baseClassName: styles.right,
-		noStyle,
-	});
 
 	return (
-		<section
-			{...rowProps}
-			aria-labelledby={ids.title}
-			data-testid={testIds.row}
-		>
-			<div>
-				<h3
-					className={cls(noStyle, styles.rightTitle)}
-					id={ids.title}
-				>
-					{copy.title}
-				</h3>
-				{right.locked ? null : (
-					<p
-						className={cls(noStyle, styles.rightDescription)}
-						id={ids.description}
-					>
-						{copy.description}
-					</p>
-				)}
-			</div>
-			{right.locked ? (
-				<div
-					className={cls(noStyle, styles.note)}
-					id={ids.description}
-				>
-					<span>{copy.description}</span>
-				</div>
-			) : null}
-			<div
-				className={cls(noStyle, styles.segmented)}
-				// oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Pressed buttons in a group, never radios (RIGHT-01); a fieldset would bring its own border and legend.
-				role="group"
-				aria-label={copy.groupLabel}
-				aria-describedby={ids.description}
-				data-selected={right.selected === 'protect' ? '0' : '1'}
-			>
-				<span
-					className={cls(noStyle, styles.segmentedThumb)}
-					aria-hidden="true"
-				/>
-				{OPTIONS.map((option) => {
-					const pressed = right.selected === option;
-					return (
-						<button
-							key={option}
-							ref={option === 'allow' ? allowRef : undefined}
-							type="button"
-							className={cls(noStyle, styles.segmentedOption)}
-							aria-pressed={pressed}
-							// Under GPC only the unselected option is disabled (GPC-03).
-							aria-disabled={right.locked && !pressed ? true : undefined}
-							data-right-option={option}
-							data-testid={testIds[option]}
-							onClick={() => press(option)}
-						>
-							<span
-								className={cls(noStyle, styles.segmentedCheck)}
-								aria-hidden="true"
-							>
-								<CheckIcon />
-							</span>
-							{option === 'protect' ? copy.protect : copy.allow}
-						</button>
+		<RightsRowView
+			idPrefix={idPrefix}
+			idKey="sale"
+			testIds={ROW_TEST_IDS[testIdPrefix]}
+			title={{ text: copy.title }}
+			description={{ text: copy.description }}
+			locked={right.locked}
+			selected={right.selected}
+			groupLabel={copy.groupLabel}
+			protectLabel={copy.protect}
+			allowLabel={copy.allow}
+			confirm={{
+				allow: copy.confirmAllow,
+				cancel: copy.confirmCancel,
+				description: copy.confirmDescription,
+				nudges,
+				onAllow: () => {
+					confirmSaleRightThen(kernel, { translations, uiSource }, () =>
+						recorded('allow')
 					);
-				})}
-			</div>
-			<div
-				className={cls(noStyle, expandStyles.panel, styles.bleed)}
-				id={ids.panel}
-				data-open={open}
-				{...inertProps(!open)}
-			>
-				<div className={cls(noStyle, expandStyles.inner)}>
-					<div
-						ref={confirmRef}
-						className={cls(noStyle, styles.confirm)}
-						// oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- A labelled group, as the dialog's confirmation is; a fieldset would bring its own border and legend.
-						role="group"
-						aria-labelledby={ids.confirmTitle}
-						aria-describedby={ids.confirmDescription}
-						data-nudged={nudges > 0}
-						data-testid={testIds.confirm}
-					>
-						<p
-							className={cls(noStyle, styles.confirmTitle)}
-							id={ids.confirmTitle}
-						>
-							{copy.confirmTitle}
-						</p>
-						<p
-							className={cls(noStyle, styles.confirmDescription)}
-							id={ids.confirmDescription}
-						>
-							{copy.confirmDescription}
-						</p>
-						<div className={cls(noStyle, styles.confirmActions)}>
-							<ConsentButton
-								ref={cancelRef}
-								action="custom-consent"
-								performDefaultAction={false}
-								variant="neutral"
-								mode="stroke"
-								noStyle={noStyle}
-								id={ids.cancel}
-								data-testid={testIds.confirmCancel}
-								onClick={() => session.closeConfirmation()}
-							>
-								{copy.confirmCancel}
-							</ConsentButton>
-							<ConsentButton
-								action="custom-consent"
-								performDefaultAction={false}
-								variant="neutral"
-								mode="stroke"
-								noStyle={noStyle}
-								data-testid={testIds.confirmAllow}
-								onClick={() => {
-									confirmSaleRightThen(kernel, { translations, uiSource }, () =>
-										recorded('allow')
-									);
-								}}
-							>
-								{copy.confirmAllow}
-							</ConsentButton>
-						</div>
-					</div>
-				</div>
-			</div>
-		</section>
+				},
+				onCancel: () => session.closeConfirmation(),
+				open,
+				title: copy.confirmTitle,
+			}}
+			onPress={press}
+			slotKey={slotKey}
+			noStyle={noStyle}
+		/>
 	);
 };

@@ -7,6 +7,8 @@ import type { ComponentProps, FC, ReactNode } from 'react';
 
 import { useTranslations } from '~/component-hooks/use-translations';
 import { useTriggerLabels } from '~/component-hooks/use-trigger-labels';
+import { useSessionSurface } from '~/context/session-surface-context';
+import { ignoreHostText } from '~/context/session-text';
 import { useResolvedPresentation, useSnapshot } from '~/hooks';
 import { useDevToolsLauncherAvailable } from '~/use-dev-tools-launcher';
 
@@ -134,10 +136,16 @@ const ConsentDialogTriggerComponent = ({
 	const translations = useTranslations();
 	const presentation = useResolvedPresentation();
 	const triggerLabels = useTriggerLabels();
-	const defaultLabel = isOptOutTrigger(snapshot)
-		? resolveOptOutLink(translations, presentation?.optOutLink).label
-		: triggerLabels.label;
-	const label = ariaLabel ?? defaultLabel;
+	// Contract 2: the pack's `trigger.label`, whatever the host passes.
+	const contract2 = useSessionSurface() !== null;
+	if (contract2) {
+		ignoreHostText('ConsentDialogTrigger', { ariaLabel });
+	}
+	const defaultLabel =
+		!contract2 && isOptOutTrigger(snapshot)
+			? resolveOptOutLink(translations, presentation?.optOutLink).label
+			: triggerLabels.label;
+	const label = contract2 ? defaultLabel : (ariaLabel ?? defaultLabel);
 	const preferences = useMemo(
 		() => ({ className, icon, label }),
 		[className, icon, label]

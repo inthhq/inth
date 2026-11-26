@@ -29,14 +29,17 @@ export const captureDomSnapshot = function captureDomSnapshot(
 		// The branding link attributes the referral to the page's host,
 		// which is whatever port a Storybook happens to be served on.
 		const REFERRAL_HOST = /(?<prefix>[?&]ref=)[^&]*/u;
+		// React writes its `useId` counter in base 32 (`0-9a-v`), so a word
+		// such as `row` is never its token. A bare `r…` token must hold a
+		// digit: `right` is all base-32 letters, and is a word.
 		const AUTO_ID_SUFFIX =
-			/-(?:_r_[0-9a-z]+_|r[0-9a-z]+|c[0-9]+|v(?:-[0-9]+)+)$/u;
+			/-(?:_r_[0-9a-v]+_|r(?=[a-v]*[0-9])[0-9a-v]+|c[0-9]+|v(?:-[0-9]+)+)$/u;
 		// The same generated token, but in the middle of a composed id —
 		// `inth-tabs-{id}-content-purposes`. React's `useId`, Svelte's
 		// `$props.id()` and Vue's `useId()` will never agree on the token,
 		// and the surrounding structure is the part worth comparing.
 		const AUTO_ID_SEGMENT =
-			/-(?:_r_[0-9a-z]+_|r[0-9a-z]+|c[0-9]+|v(?:-[0-9]+)+)-/gu;
+			/-(?:_r_[0-9a-v]+_|r(?=[a-v]*[0-9])[0-9a-v]+|c[0-9]+|v(?:-[0-9]+)+)-/gu;
 		// Angular has no `useId`: @inth/angular counts ids per application and
 		// appends the count to the part's `inth-` prefix, `inth-pc-3-category-
 		// necessary` where React writes `inth-pc-_r_1_-category-necessary`.

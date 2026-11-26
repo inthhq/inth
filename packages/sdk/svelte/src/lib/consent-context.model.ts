@@ -10,6 +10,7 @@ import type {
 	ConsentState,
 	ConsentType,
 	HasCondition,
+	HasTarget,
 	KernelIABState,
 	Model,
 	OptOutResult,
@@ -161,10 +162,16 @@ export interface ConsentManagerState extends Pick<
 	 * @returns The vendors to list, in declared order.
 	 */
 	getDisplayedVendors: (category: AllConsentNames) => ResolvedVendor[];
-	has: (condition: HasCondition<AllConsentNames>) => boolean;
+	/**
+	 * Whether a purpose, a service or one of a service's operations may
+	 * run: the one `has()` every framework shares, at the snapshot's clock.
+	 * A category condition still works and is deprecated.
+	 */
+	has: (target: HasTarget | HasCondition<AllConsentNames>) => boolean;
 	/**
 	 * Whether one vendor may load: it is declared, its category condition
-	 * passes, and outside IAB the visitor has not turned it off.
+	 * passes, and outside IAB the visitor has not turned it off. Under
+	 * contract 2 the vendor id is a service id: `has({ service: vendorId })`.
 	 *
 	 * @param vendorId - Vendor id as declared in `vendors`, on a script or by
 	 * the backend.

@@ -1,14 +1,15 @@
-import type { AllConsentNames } from '@inth/sdk/engine';
+import type { AllConsentNames, PresentationAction } from '@inth/sdk/engine';
 import { EARLY_TAP_OPT_OUT } from '@inth/sdk/surface-actions';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import type { ConsentActionKey } from '@inth/sdk/ui/theme';
-import { forwardRef as createForwardRef, useCallback } from 'react';
-import type { FocusEvent, MouseEvent, PointerEvent } from 'react';
+import { forwardRef as createForwardRef, useCallback, useMemo } from 'react';
+import type { FocusEvent, MouseEvent, PointerEvent, Ref } from 'react';
 
 import {
 	toSaveUISource,
 	useConsentTracking,
 } from '~/context/consent-tracking-context';
+import { useSessionSurface } from '~/context/session-surface-context';
 import { useConsentSaveAction } from '~/draft-context';
 import { useSetActiveUI, useDismissNotice } from '~/hooks';
 import { useTheme } from '~/hooks/use-theme';
@@ -18,6 +19,7 @@ import { useUIConfig } from '~/use-ui-config';
 import { getSlotProps, mergeSlotProps } from '~/utils/merge-slot-props';
 import { warmDialogChunk } from '~/warm-dialog-chunk';
 
+import { useComposedRefs } from '../libs/compose-refs';
 import { Slot } from '../libs/slot';
 import * as Button from '../ui/button';
 import type { ButtonVariantsProps } from '../ui/button/button';
@@ -44,6 +46,61 @@ const EARLY_TAP_ACTIONS: Partial<Record<string, string>> = {
 	'dismiss-notice': 'dismiss',
 	'open-consent-dialog': 'customize',
 	'reject-consent': 'reject',
+};
+
+/** The envelope action each button action presses under a contract-2 session. */
+const SESSION_ACTIONS: Partial<Record<string, PresentationAction>> = {
+	'accept-consent': 'accept',
+	'custom-consent': 'save',
+	'dismiss-notice': 'dismiss',
+	'open-consent-dialog': 'customize',
+	'reject-consent': 'reject',
+};
+
+/**
+ * Under a contract-2 session a button presses its envelope control and is
+ * bound for the render check; `act` is unset outside a session.
+ */
+const useSessionButton = function useSessionButton(
+	action: string,
+	uiSource: string | undefined,
+	ref: Ref<ConsentButtonElement>,
+	performDefaultAction: boolean
+) {
+	const surface = useSessionSurface();
+	// A button that skips the default action handles its own click, also
+	// under a session (the Privacy Choices prompt and dialog bind their
+	// envelope controls themselves).
+	const engaged = performDefaultAction || action === 'open-consent-dialog';
+	const sessionAction =
+		surface && engaged ? SESSION_ACTIONS[action] : undefined;
+	const onBanner = uiSource === 'banner';
+	const pressed =
+		sessionAction &&
+		(onBanner ? surface?.first : surface?.settings)?.controls[sessionAction];
+	// Save commits the draft; it is no envelope control of its own.
+	const control = pressed === 'save' ? undefined : pressed;
+	const bindRef = surface?.bindRef;
+	const controlRef = useMemo(
+		() => (control ? bindRef?.(control) : undefined),
+		[bindRef, control]
+	);
+	const composedRef = useComposedRefs(ref, controlRef);
+	return useMemo(
+		() => ({
+			act:
+				surface && sessionAction
+					? () =>
+							(onBanner
+								? (surface.banner?.actions ?? surface.actions)
+								: surface.actions
+							).act(sessionAction, surface.host)
+					: undefined,
+			control: control || undefined,
+			ref: composedRef,
+		}),
+		[surface, sessionAction, onBanner, control, composedRef]
+	);
 };
 
 /**
@@ -211,6 +268,12 @@ export const ConsentButton = createForwardRef<
 		);
 		const setActiveUI = useSetActiveUI();
 		const dismissNotice = useDismissNotice();
+		const sessionButton = useSessionButton(
+			action,
+			trackedUISource,
+			ref,
+			performDefaultAction
+		);
 		const { noStyle: contextNoStyle, theme } = useTheme();
 		const { components } = useUIConfig();
 		const resolvedButtonStyle = resolveConsentButtonStyle({
@@ -253,6 +316,10 @@ export const ConsentButton = createForwardRef<
 				if (e.defaultPrevented) {
 					return;
 				}
+				if (sessionButton.act) {
+					sessionButton.act();
+					return;
+				}
 				const actionSavesConsent =
 					action === 'accept-consent' ||
 					action === 'reject-consent' ||
@@ -292,6 +359,7 @@ export const ConsentButton = createForwardRef<
 				}
 			},
 			[
+				sessionButton,
 				closeConsentBanner,
 				closeConsentDialog,
 				forwardedOnClick,
@@ -373,7 +441,8 @@ export const ConsentButton = createForwardRef<
 
 		return (
 			<Comp
-				ref={ref}
+				ref={sessionButton.ref}
+				data-inth-control={sessionButton.control}
 				data-variant={isStyled ? resolvedButtonStyle.variant : undefined}
 				data-mode={isStyled ? resolvedButtonStyle.mode : undefined}
 				data-size={isStyled ? size : undefined}

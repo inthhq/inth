@@ -65,6 +65,11 @@ const config: StorybookConfig = {
 						find: /^@inth\/conformance\/(?<capture1>.*)$/u,
 						replacement: path.resolve(repoRoot, 'internals/conformance/src/$1'),
 					},
+					// The contract-2 session stories build sessions on mocked v2 routes.
+					{
+						find: /^@inth\/sdk-core\/session$/u,
+						replacement: core('session', 'index.ts'),
+					},
 					{
 						find: /^@inth\/vue$/u,
 						replacement: vuePackage('index.ts'),

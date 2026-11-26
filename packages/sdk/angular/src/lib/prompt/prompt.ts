@@ -3,6 +3,7 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	DestroyRef,
 	effect,
 	inject,
 	input,
@@ -29,6 +30,7 @@ import { ConsentManager } from '../core/consent-manager';
 import { ConsentTheme } from '../core/consent-theme';
 import { NoStyleScope, resolveNoStyle } from '../core/no-style-scope';
 import { OptInConfirmation } from '../dialog/opt-in-confirmation';
+import { ConsentSession, SESSION_LAYER } from '../shared/consent-session';
 import type { LegalLinkSelection } from '../shared/inline-legal-links';
 import { PROMPT_LOADERS } from './prompt-loaders';
 import type { PromptSurfaceOptions, PromptSurfaceType } from './prompt-loaders';
@@ -98,8 +100,9 @@ const sameOptions = function sameOptions(
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [OptInConfirmation],
-	// The confirmation and the prompt resolve `noStyle` through this surface.
-	providers: [NoStyleScope],
+	// The confirmation and the prompt resolve `noStyle` through this surface;
+	// under a contract-2 session its buttons press the first layer's controls.
+	providers: [NoStyleScope, { provide: SESSION_LAYER, useValue: 'first' }],
 	selector: 'inth-consent-banner',
 	// The banner hosts the opt-in confirmation: the confirmation claims the
 	// host here, so no other surface renders it.
@@ -115,6 +118,8 @@ export class ConsentBanner {
 	readonly #loaders = inject(PROMPT_LOADERS);
 	readonly #pendingTasks = inject(PendingTasks);
 	readonly #browser = isPlatformBrowser(inject(PLATFORM_ID));
+	/** Contract 2: the session the banner renders from. */
+	readonly #session = inject(ConsentSession, { optional: true });
 
 	/** Drop the stock classes. Defaults to the provider's `noStyle`. */
 	readonly noStyle = input<boolean | undefined>(undefined);
@@ -123,9 +128,12 @@ export class ConsentBanner {
 	 * which follows `prefers-reduced-motion`.
 	 */
 	readonly disableAnimation = input<boolean | undefined>(undefined);
-	/** The heading text. Defaults to the translation. */
+	/**
+	 * The heading text. Defaults to the translation. Ignored under a
+	 * contract-2 session, whose wording is the policy pack's.
+	 */
 	readonly heading = input<string | undefined>(undefined);
-	/** The description. Defaults to the translation. */
+	/** The description. Defaults to the translation. Ignored under contract 2. */
 	readonly description = input<string | undefined>(undefined);
 	/** The Reject button's text. */
 	readonly rejectButtonText = input<string | undefined>(undefined);
@@ -151,13 +159,14 @@ export class ConsentBanner {
 	 * A Card, Banner or Drawer, and where it sits. Overrides
 	 * `presentation.prompt.container` and the policy's `surface.container`.
 	 * Positions are logical: `start` and `end` follow the writing direction.
-	 * Defaults to a Card in the `start` corner.
+	 * Defaults to a Card in the `start` corner. Ignored under a contract-2
+	 * session, whose project config picks the container.
 	 */
 	readonly container = input<ConsentContainer | undefined>(undefined);
 	/**
 	 * `inset` floats a Banner or Drawer off the viewport edges; `flush`
 	 * pins it to them. A Card is always inset. Overrides
-	 * `presentation.prompt.edgeStyle`.
+	 * `presentation.prompt.edgeStyle`. Ignored under contract 2.
 	 */
 	readonly edgeStyle = input<ConsentEdgeStyle | undefined>(undefined);
 	/**
@@ -179,8 +188,8 @@ export class ConsentBanner {
 	);
 
 	/** @internal */
-	protected readonly presentation = computed(() =>
-		resolveConsentPresentation({
+	protected readonly presentation = computed(() => {
+		const resolved = resolveConsentPresentation({
 			actionAppearance: actionAppearanceFromTheme(this.#theme.theme()),
 			override: {
 				blockUntilChoice: this.blockUntilChoice(),
@@ -191,7 +200,28 @@ export class ConsentBanner {
 			policy: this.#consent.snapshot().policyRule,
 			presentation: this.#consent.presentation(),
 			surface: 'prompt',
-		})
+		});
+		const state = this.#session?.state();
+		if (!state) {
+			return resolved;
+		}
+		// Contract 2: the envelope decides the actions (§4.2), and the
+		// controller resolves the container from the host's presentation and
+		// the envelope's, with the pack's blocking duty (§4.3).
+		const first = state.banner?.footer;
+		return {
+			...resolved,
+			actionGroups: first?.actionGroups ?? [],
+			blocking: state.blocking,
+			container: state.layout,
+			orderedActions: first?.orderedActions ?? [],
+			preferenceControls: [],
+			primaryActions: first?.primaryActions ?? [],
+		};
+	});
+	/** Contract 2: the session's banner is open (§4.3). */
+	readonly #sessionOwed = computed(
+		() => (this.#session?.state().banner ?? null) !== null
 	);
 
 	/**
@@ -227,7 +257,11 @@ export class ConsentBanner {
 
 	private readonly outlet = viewChild('outlet', { read: ViewContainerRef });
 	/** Whether a choice was owed while the banner was on the page. */
-	readonly #owed = signal(this.#consent.activeUI() === 'banner');
+	readonly #owed = signal(
+		this.#session
+			? untracked(this.#sessionOwed)
+			: this.#consent.activeUI() === 'banner'
+	);
 	/** The container the prompt loaded with; a later one keeps it. */
 	readonly #type = computed(() => this.options()?.container.desktop.type);
 	/** The container loading or loaded, or `null` after a failed load. */
@@ -256,7 +290,41 @@ export class ConsentBanner {
 		// only the last one before it runs: a page that opens the dialog as
 		// soon as the prompt is owed would otherwise skip the prompt, and
 		// with it the page's announcement region, which React keeps.
+		const session = this.#session;
+		if (session) {
+			// Under contract 2 the envelope decides the container and the pack
+			// every word: only `blockUntilChoice` is read, and the session warns
+			// once about a container, edge style or text input.
+			effect(() => {
+				session.ignoreHostText('ConsentBanner', {
+					acceptButtonText: this.acceptButtonText(),
+					customizeButtonText: this.customizeButtonText(),
+					description: this.description(),
+					dismissButtonText: this.dismissButtonText(),
+					heading: this.heading(),
+					rejectButtonText: this.rejectButtonText(),
+				});
+			});
+			effect(() => {
+				session.setBannerPresentation({
+					blockUntilChoice: this.blockUntilChoice(),
+					container: this.container(),
+					edgeStyle: this.edgeStyle(),
+				});
+			});
+			inject(DestroyRef).onDestroy(() =>
+				session.setBannerPresentation(undefined)
+			);
+			effect(() => {
+				if (this.#sessionOwed()) {
+					this.#owed.set(true);
+				}
+			});
+		}
 		effect((onCleanup) => {
+			if (session) {
+				return;
+			}
 			const kernel = this.#consent.kernel();
 			const follow = (activeUI: unknown) => {
 				if (activeUI === 'banner') {
@@ -274,7 +342,9 @@ export class ConsentBanner {
 			const type = this.#type();
 			const options = this.options();
 			this.#consent.snapshot();
-			const owedNow = this.#consent.activeUI() === 'banner';
+			const owedNow = session
+				? this.#sessionOwed()
+				: this.#consent.activeUI() === 'banner';
 			if (this.#owed() && outlet && type && options) {
 				untracked(() => {
 					void this.#load(outlet, type, owedNow);

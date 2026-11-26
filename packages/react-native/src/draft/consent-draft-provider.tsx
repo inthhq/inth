@@ -12,12 +12,30 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 
+import {
+	SessionDraftContext,
+	useActiveConsentSession,
+	useEnvelope,
+	useSessionDraft,
+	useSessionDraftValues,
+} from '../hooks/use-consent-session';
 import type { CommitResult } from '../protocol';
+import { CONSENT_CATEGORIES } from '../protocol/consent-vocabulary.model';
 import type {
 	AllConsentNames,
 	ConsentState,
 } from '../protocol/consent-vocabulary.model';
 import { useConsentClient } from '../provider/consent-client-context';
+import {
+	optionalPurposes,
+	purposeOf,
+	purposeSwitches,
+	toCommitResult,
+	warnDeprecated,
+} from '../session/legacy';
+import { createSessionDraft, shownValue } from '../session/session-draft';
+import type { SessionDraft } from '../session/session-draft';
+import type { ConsentSession } from '../session/types';
 import { createConsentDraft, rootConsentDraft } from './create-consent-draft';
 import type { ConsentDraft, ConsentDraftState } from './create-consent-draft';
 
@@ -47,6 +65,7 @@ export const ConsentDraftProvider = ({
 	initial,
 }: ConsentDraftProviderProps): ReactNode => {
 	const client = useConsentClient();
+	const session = useActiveConsentSession();
 	const [entry, setEntry] = useState(() => ({
 		client,
 		draft: createConsentDraft(client, initial),
@@ -58,11 +77,19 @@ export const ConsentDraftProvider = ({
 		draft = createConsentDraft(client, initial);
 		setEntry({ client, draft });
 	}
+	const sessionDraft = useMemo(
+		() => (session === null ? null : createSessionDraft(session)),
+		[session]
+	);
 	useEffect(() => {
 		draft.setDefaults(initial);
 	}, [draft, initial]);
 	return (
-		<DraftContext.Provider value={draft}>{children}</DraftContext.Provider>
+		<DraftContext.Provider value={draft}>
+			<SessionDraftContext.Provider value={sessionDraft}>
+				{children}
+			</SessionDraftContext.Provider>
+		</DraftContext.Provider>
 	);
 };
 
@@ -120,6 +147,84 @@ export interface ConsentDraftHandle extends ConsentDraftState {
 }
 
 /**
+ * The draft handle over the contract-2 session: categories are the
+ * envelope's purpose switches, and Save commits them through the session.
+ *
+ * @param session - The session.
+ * @param draft - The session draft.
+ * @param staged - Its staged values.
+ * @returns The handle.
+ */
+const sessionDraftHandle = function sessionDraftHandle(
+	session: ConsentSession,
+	draft: SessionDraft,
+	staged: ReadonlyMap<string, boolean>
+): ConsentDraftHandle {
+	const switches = purposeSwitches(session);
+	const byPurpose = new Map(
+		switches.map((control) => [purposeOf(control), control])
+	);
+	const values = Object.fromEntries(
+		CONSENT_CATEGORIES.map((category) => {
+			const control = byPurpose.get(category);
+			return [
+				category,
+				control === undefined
+					? session.has(category)
+					: shownValue(control, staged),
+			];
+		})
+	) as ConsentState;
+	const stage = (patch: Partial<ConsentState>): void => {
+		warnDeprecated('useConsentDraft', 'useControl');
+		for (const [category, value] of Object.entries(patch)) {
+			const control = byPurpose.get(category as AllConsentNames);
+			if (control !== undefined && value !== undefined) {
+				draft.set(control.id, value);
+			}
+		}
+	};
+	const stageAll = (value: boolean): void => {
+		stage(
+			Object.fromEntries(
+				optionalPurposes(switches).map((purpose) => [purpose, value])
+			)
+		);
+	};
+	return {
+		acceptAll: () => {
+			stageAll(true);
+		},
+		displayedCategories: [
+			'necessary',
+			...optionalPurposes(switches),
+		] as readonly AllConsentNames[],
+		iab: null,
+		isDirty: staged.size > 0,
+		isStale: false,
+		rejectAll: () => {
+			stageAll(false);
+		},
+		reset: draft.reset,
+		save: async () => {
+			warnDeprecated('useConsentDraft', 'useControl');
+			const edited = switches.filter((control) => staged.has(control.id));
+			return toCommitResult(
+				session,
+				await draft.save({ source: 'custom-ui' }),
+				optionalPurposes(edited)
+			);
+		},
+		set: (category, value) => {
+			stage({ [category]: value });
+		},
+		staleCategories: [],
+		update: stage,
+		values,
+	};
+};
+
+/**
  * Read and stage category choices for a custom preference screen. The values
  * are the subject's own choices, not the masked effective permissions, so a GPC
  * denial does not show as a staged refusal.
@@ -127,6 +232,9 @@ export interface ConsentDraftHandle extends ConsentDraftState {
  * Every component outside a {@link ConsentDraftProvider} shares one draft, so a
  * Save button elsewhere on the screen can confirm it with
  * `useSaveConsents()()`.
+ *
+ * Under contract 2 it is a thin wrapper over the session's purpose switches;
+ * prefer `useControl` there.
  *
  * @example
  * ```tsx
@@ -143,16 +251,23 @@ export const useConsentDraft = function useConsentDraft(): ConsentDraftHandle {
 		draft.getState,
 		draft.getState
 	);
+	const session = useActiveConsentSession();
+	const sessionDraft = useSessionDraft(session);
+	const staged = useSessionDraftValues(sessionDraft);
+	const envelope = useEnvelope();
 	return useMemo(
-		() => ({
-			...state,
-			acceptAll: draft.acceptAll,
-			rejectAll: draft.rejectAll,
-			reset: draft.reset,
-			save: draft.save,
-			set: draft.set,
-			update: draft.update,
-		}),
-		[draft, state]
+		() =>
+			session !== null && sessionDraft !== null && envelope !== null
+				? sessionDraftHandle(session, sessionDraft, staged)
+				: {
+						...state,
+						acceptAll: draft.acceptAll,
+						rejectAll: draft.rejectAll,
+						reset: draft.reset,
+						save: draft.save,
+						set: draft.set,
+						update: draft.update,
+					},
+		[draft, envelope, session, sessionDraft, staged, state]
 	);
 };

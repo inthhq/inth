@@ -47,6 +47,14 @@ export {
 	resolveRenderBudgetMs,
 	resolveRequestConsent,
 } from './request-consent.api';
+export type {
+	FirstPaintAge,
+	FirstPaintInput,
+	FirstPaintPayload,
+	FirstPaintRequest,
+	FirstPaintResolver,
+	VerifiedState,
+} from '../consent-kernel.model';
 export type { FetchCachedGvlOptions } from './server-gvl-cache.api';
 export { fetchServerGvl } from './server-gvl-cache.api';
 export { clearGvlCache } from '../transports/gvl-cache.model';

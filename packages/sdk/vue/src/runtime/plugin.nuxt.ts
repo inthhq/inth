@@ -97,7 +97,9 @@ export const serverScriptStartHead = async function serverScriptStartHead(
 	config: Partial<RuntimeConsentConfig>,
 	state: RequestConsentState
 ) {
-	if (!config.scripts?.length) {
+	// Nuxt resolves no contract-2 first paint, and only one starts scripts
+	// for a `policyPacks()` client.
+	if (!config.scripts?.length || config.contract) {
 		return;
 	}
 	let code: string | undefined;

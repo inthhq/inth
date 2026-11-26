@@ -322,14 +322,19 @@ const newContext = async function newContext(
 		async (route) => {
 			const target = new URL(route.request().url());
 			if (isFixtureHost(target.hostname)) {
-				const response = await route.fetch({
-					headers: {
-						...route.request().headers(),
-						[PUBLIC_ORIGIN_HEADER]: target.origin,
-					},
-					url: `${backend.url}${target.pathname}${target.search}`,
-				});
-				await route.fulfill({ response });
+				try {
+					const response = await route.fetch({
+						headers: {
+							...route.request().headers(),
+							[PUBLIC_ORIGIN_HEADER]: target.origin,
+						},
+						url: `${backend.url}${target.pathname}${target.search}`,
+					});
+					await route.fulfill({ response });
+				} catch {
+					// The page went away while the request was in flight; a request the
+					// page still waits on fails there and shows in its measurement.
+				}
 				return;
 			}
 			blocked.push(target.href);

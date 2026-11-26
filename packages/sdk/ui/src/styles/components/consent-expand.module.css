@@ -71,6 +71,15 @@
 			visibility var(--inth-duration-slow) linear;
 	}
 
+	/* The divider is the prompt's own, between its header and the options
+	   it opens. A disclosure that reuses these classes inside the options
+	   (the rights row's confirmation, Preferences) draws none: in the
+	   panel, in a side Drawer, which has no outer `.inner`, and in the
+	   dialog, whose body is a scroll area too. */
+	.scroll .inner {
+		border-top: 0;
+	}
+
 	/* The content fades in once the height is under way. */
 	.panel[data-open='true'] > .inner {
 		opacity: 1;

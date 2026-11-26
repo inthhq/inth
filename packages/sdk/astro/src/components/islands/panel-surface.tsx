@@ -12,6 +12,8 @@
  */
 
 import { InthProvider, OptOutConfirmation } from '@inth/react';
+import { ConsentSessionProvider } from '@inth/react/headless';
+import type { ReactConsentSession } from '@inth/react/headless';
 import type { LegalLinks } from '@inth/sdk/engine';
 import type { ConsentRuntime } from '@inth/sdk/runtime';
 import {
@@ -28,6 +30,7 @@ import {
 import type { ComponentType } from 'react';
 
 import type { DialogPresentationOptions } from '../../ui/build-provider-props';
+import type { ConsentDialogContext } from '../../ui/register-dialog-adapter';
 import type { IABDialogSurfaceProps } from './iab-dialog-surface';
 
 // The TCF surface is the larger half of this island and only an IAB site
@@ -171,6 +174,8 @@ export interface ConsentDialogSurfaceProps {
 	tab?: 'purposes' | 'vendors';
 	/** Which legal links the preferences dialog shows. */
 	legalLinks?: (keyof LegalLinks)[] | null;
+	/** Contract 2: the page's session and the controller its banner renders from. */
+	session?: ConsentDialogContext['session'];
 }
 
 const ConsentDialogSurface = ({
@@ -179,6 +184,7 @@ const ConsentDialogSurface = ({
 	kind = 'preferences',
 	tab,
 	legalLinks,
+	session,
 }: ConsentDialogSurfaceProps) => {
 	// A page with `<OptOutConfirmation />` asks for the standalone
 	// confirmation, as React's `<OptOutConfirmation />` shows it. Mounting
@@ -200,7 +206,7 @@ const ConsentDialogSurface = ({
 	const hostClaimed = useSyncExternalStore(subscribeHost, () =>
 		hasOptOutConfirmationHost(runtime.kernel)
 	);
-	const surface =
+	let surface =
 		kind === 'iab' ? (
 			<IABDialogSurface tab={tab} />
 		) : (
@@ -216,6 +222,22 @@ const ConsentDialogSurface = ({
 				) : null}
 			</>
 		);
+	if (kind !== 'iab' && session) {
+		// Contract 2: the Privacy Choices dialog renders from the page's
+		// session, through the controller the Astro banner renders from, so
+		// both share the banner lifecycle, the draft and a pending lift.
+		surface = (
+			<ConsentSessionProvider
+				controller={session.controller}
+				session={session.session as ReactConsentSession}
+			>
+				<PreferencesDialogSurface
+					disableAnimation={options.disableAnimation}
+					legalLinks={legalLinks}
+				/>
+			</ConsentSessionProvider>
+		);
+	}
 	return (
 		<InthProvider
 			runtime={runtime}

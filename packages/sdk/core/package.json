@@ -165,6 +165,11 @@
 			"import": "./dist/clear-on-revocation.js",
 			"default": "./dist/clear-on-revocation.js"
 		},
+		"./internal/catalogue-rule": {
+			"types": "./dist-types/modules/catalogue-rule.d.ts",
+			"import": "./dist/modules/catalogue-rule.js",
+			"default": "./dist/modules/catalogue-rule.js"
+		},
 		"./modules/script-loader": {
 			"types": "./dist-types/modules/script-loader/index.d.ts",
 			"import": "./dist/script-loader.js",
@@ -199,6 +204,16 @@
 			"types": "./dist-types/server/index.d.ts",
 			"import": "./dist/server.js",
 			"default": "./dist/server.js"
+		},
+		"./session": {
+			"types": "./dist-types/session/index.d.ts",
+			"import": "./dist/session.js",
+			"default": "./dist/session.js"
+		},
+		"./message": {
+			"types": "./dist-types/message.d.ts",
+			"import": "./dist/message.js",
+			"default": "./dist/message.js"
 		},
 		"./static": {
 			"types": "./dist-types/static.d.ts",
@@ -313,6 +328,7 @@
 		"test:watch": "pnpm run prebuild && vp test"
 	},
 	"dependencies": {
+		"@inth/policy-packs": "workspace:*",
 		"@inth/sdk-schema": "workspace:*",
 		"@inth/sdk-translations": "workspace:*"
 	},
@@ -324,10 +340,12 @@
 		"@types/node": "25.5.0",
 		"@vitest/coverage-istanbul": "catalog:",
 		"esbuild": "^0.28.1",
+		"fake-indexeddb": "6.2.8",
 		"genversion": "3.2.0",
 		"jsdom": "25.0.1",
 		"tsrs": "catalog:",
 		"typescript": "7.0.2",
+		"valibot": "1.4.2",
 		"vite": "catalog:",
 		"vite-plus": "catalog:",
 		"vitest": "catalog:",

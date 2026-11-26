@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { onMounted, provide, ref, watch } from 'vue';
+import { computed, onMounted, provide, ref, watch } from 'vue';
 
 import { applyRootOverrides } from '../apply-root-overrides';
 import {
@@ -14,6 +14,7 @@ import {
 	useOptOutConfirmationOpen,
 } from '../composables/use-consent-kernel';
 import { useMounted } from '../composables/use-mounted';
+import { useSessionSurface } from '../session-surface';
 import { symbolConfirmationHosted } from '../utils/consent-symbols.model';
 import { LazyIabConsentDialog } from './lazy-iab-panel';
 import { LazyIabConsentBanner } from './lazy-iab-prompt';
@@ -33,6 +34,11 @@ const props = defineProps<{
 }>();
 
 const activeUI = useConsentActiveUI();
+// A contract-2 session from `provideConsentSession()` in a parent. Under it
+// the banner decides when it shows, from the first time a first layer is
+// due until the person answers it, so it stays mounted.
+const session = useSessionSurface();
+const hasSession = computed(() => session.value !== null);
 const init = useConsentInit();
 const config = useConsentConfig();
 const context = useConsentKernelContext();
@@ -88,11 +94,13 @@ watch(
 			v-else-if="(init?.gvl || init?.gvlReference) && activeUI === 'dialog'"
 		/>
 		<template v-else-if="!(init?.gvl || init?.gvlReference)">
-			<ConsentBanner v-if="activeUI === 'banner' || bannerShown" />
+			<ConsentBanner
+				v-if="hasSession || activeUI === 'banner' || bannerShown"
+			/>
 			<LazyConsentDialog v-if="activeUI === 'dialog'" />
 			<!-- The banner and the dialog each host the opt-in confirmation.
 			     With neither on the page, the root hosts it. -->
-			<OptInConfirmationHost v-else-if="!bannerShown" />
+			<OptInConfirmationHost v-else-if="!(bannerShown || hasSession)" />
 		</template>
 		<LazyConsentDialogTrigger v-if="config.showTrigger && mounted" />
 	</template>

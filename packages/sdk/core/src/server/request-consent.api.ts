@@ -42,6 +42,7 @@ import {
 	extractConsentRequestInputs,
 	formatExperimentHeader,
 	getIpAddress,
+	GPC_HEADERS,
 	isSpeculativeRequest,
 	journeyDomainFrom,
 	POLICY_CONTRACT_VERSION,
@@ -52,9 +53,15 @@ import type {
 	InitOutput,
 	ResolveInitFromManifestInputs,
 	SessionJourney,
+	UserConsent,
 } from '@inth/sdk-schema/types';
 
-import type { KernelConfig } from '../consent-kernel.model';
+import type {
+	FirstPaintInput,
+	FirstPaintRequest,
+	FirstPaintResolver,
+	KernelConfig,
+} from '../consent-kernel.model';
 import type { StorageConfig } from '../libs/cookie/cookie.model';
 import { experimentArmRef } from '../libs/experiment';
 import type { ExperimentState, ServerExperiment } from '../libs/experiment';
@@ -179,6 +186,25 @@ export interface ResolveRequestConsentOptions {
 	 * matters here: it names the cookie the records are read from.
 	 */
 	storage?: StorageConfig;
+	/**
+	 * Signed-in user identity for server-side account consent folding. Only
+	 * `externalId` (and optional `identityProvider` / `externalIdType`) is
+	 * carried into the boot state; never put an identity token in shared HTML.
+	 */
+	user?: {
+		readonly externalId: string;
+		readonly externalIdType?: string;
+		readonly identityProvider?: string;
+	};
+	/**
+	 * Resolved `UserConsent` document from `@inth/node` `consents.check()`, or
+	 * `null` when signed out. Folded into the server boot snapshot so server
+	 * HTML, hydration, and `serverStart` scripts agree. The boot payload
+	 * carries the raw document so the client converts it with its own clock
+	 * before persisting. When omitted (`undefined`), the server reads account
+	 * cookies gated by `user.externalId`.
+	 */
+	userConsent?: UserConsent | null;
 	/** Request clock reused for record validation and hydration. */
 	now?: number;
 	/**
@@ -201,6 +227,24 @@ export interface ResolveRequestConsentOptions {
 	 * {@link projectUrl}, and the request-only state otherwise.
 	 */
 	mode?: RequestConsentMode;
+	/**
+	 * Contract 2: `firstPaintForRequest` from `@inth/sdk-core/session`. With
+	 * it, hosted mode relays the contract-2 `/v1/consent/init` (manifest
+	 * mode reads the contract-2 manifest table first) and puts the first
+	 * paint on `initialFirstPaint`:
+	 * gates from the visitor's restrictions alone, the first layer and the
+	 * tap outcomes, or grants too with a verified `firstPaintInput.state`.
+	 * A project that answers contract 1 resolves from that one answer as
+	 * without it; a resolver that throws falls back to the request this
+	 * mode makes without it.
+	 */
+	firstPaint?: FirstPaintResolver;
+	/**
+	 * The visitor's age, the build's registration and a verified state for
+	 * {@link firstPaint}. Without them `/init` is asked for `age=unknown`
+	 * with no registration, and no gate opens on a grant.
+	 */
+	firstPaintInput?: FirstPaintInput;
 	/**
 	 * Project URL, absolute or `/`-relative. Manifest mode reads
 	 * `${projectUrl}/v1/consent/manifest` without a {@link manifestUrl};
@@ -415,11 +459,45 @@ export const readRequestConsent = function readRequestConsent(
 		const now = options.now ?? Date.now();
 		const cookie =
 			options.request.cookie ?? readHeader(options.request.headers, 'cookie');
-		state.initialRecords = readStoredRecordsFromCookieHeader(
+		const records = readStoredRecordsFromCookieHeader(
 			cookie ?? undefined,
 			options.storage,
 			now
 		);
+		const externalId = options.user?.externalId;
+		if (externalId) {
+			const initialUser: NonNullable<RequestConsentState['initialUser']> = {
+				externalId,
+			};
+			if (options.user?.identityProvider) {
+				initialUser.identityProvider = options.user.identityProvider;
+			}
+			if (options.user?.externalIdType) {
+				initialUser.externalIdType = options.user.externalIdType;
+			}
+			state.initialUser = initialUser;
+			if (
+				records.accountLayer &&
+				records.accountLayer.externalId !== externalId
+			) {
+				delete records.accountLayer;
+			}
+			if (options.userConsent === null) {
+				state.initialUserConsent = null;
+				delete records.accountLayer;
+			} else if (
+				options.userConsent !== undefined &&
+				options.userConsent.sync?.externalId === externalId
+			) {
+				state.initialUserConsent = options.userConsent;
+			}
+		} else {
+			delete records.accountLayer;
+			if (options.userConsent === null) {
+				state.initialUserConsent = null;
+			}
+		}
+		state.initialRecords = records;
 		state.initialPrivacySignals = { gpc: inputs.gpc };
 		state.now = now;
 	}
@@ -928,6 +1006,47 @@ const resolveRequest = async function resolveRequest(
 		}
 	};
 
+	/** The caller's `initHeaders` that name a consent input, except `skip`. */
+	const writeInitHeaders = function writeInitHeaders(
+		headers: Record<string, string>,
+		skip: readonly string[] = []
+	): void {
+		for (const [name, value] of Object.entries(options.initHeaders ?? {})) {
+			const lower = name.toLowerCase();
+			if (
+				(CONSENT_REQUEST_HEADER_NAMES as readonly string[]).includes(lower) &&
+				!skip.includes(lower)
+			) {
+				headers[lower] = value;
+			}
+		}
+	};
+
+	/** A remote `x-forwarded-for` is the trusted hop chain, not a credential; the named headers are. */
+	const identifies = (identity: Record<string, string>): boolean =>
+		Object.keys(identity).some((name) => name !== 'x-forwarded-for');
+
+	/** A contract-1 `/v1/consent/init` answer as the page's state. */
+	const hostedState = function hostedState(
+		payload: InitOutput,
+		headers: Record<string, string>,
+		target: Target,
+		identifying: boolean
+	): RequestConsentState {
+		// A reference makes the browser ask the same `/v1/consent/init` for the list;
+		// it cannot replay a caller's fetch, cookie or private headers.
+		const deferred =
+			options.fetch || identifying
+				? payload
+				: (deferInitGvl(payload, target.url, 'init', headers) as InitOutput);
+		return mergeInitResponseIntoKernelConfig(
+			base,
+			mapInitOutputToInitResponse(deferred, headers, {
+				producerContract: POLICY_CONTRACT_VERSION,
+			})
+		);
+	};
+
 	const resolveFromHosted =
 		async function resolveFromHosted(): Promise<RequestConsentState> {
 			const initUrl =
@@ -942,21 +1061,10 @@ const resolveRequest = async function resolveRequest(
 				headers['user-agent'] = userAgent;
 			}
 			const identity = identityHeaders(target);
-			// A remote `x-forwarded-for` is the trusted hop chain, not a
-			// credential; the named headers are.
-			const identifying = Object.keys(identity).some(
-				(name) => name !== 'x-forwarded-for'
-			);
+			const identifying = identifies(identity);
 			Object.assign(headers, identity);
 			writeInputHeaders(headers);
-			for (const [name, value] of Object.entries(options.initHeaders ?? {})) {
-				const lower = name.toLowerCase();
-				if (
-					(CONSENT_REQUEST_HEADER_NAMES as readonly string[]).includes(lower)
-				) {
-					headers[lower] = value;
-				}
-			}
+			writeInitHeaders(headers);
 			if (arm) {
 				headers[CONSENT_EXPERIMENT_HEADER] = formatExperimentHeader(arm);
 			}
@@ -1004,18 +1112,7 @@ const resolveRequest = async function resolveRequest(
 				responseHeaders: response.headers,
 				url: target.url,
 			});
-			// A reference makes the browser ask the same `/v1/consent/init` for the list;
-			// it cannot replay a caller's fetch, cookie or private headers.
-			const deferred =
-				options.fetch || identifying
-					? payload
-					: (deferInitGvl(payload, target.url, 'init', headers) as InitOutput);
-			return mergeInitResponseIntoKernelConfig(
-				base,
-				mapInitOutputToInitResponse(deferred, headers, {
-					producerContract: POLICY_CONTRACT_VERSION,
-				})
-			);
+			return hostedState(payload, headers, target, identifying);
 		};
 
 	const resolveOffline =
@@ -1053,7 +1150,7 @@ const resolveRequest = async function resolveRequest(
 			}
 		};
 
-	const run = (): Promise<RequestConsentState> => {
+	const resolveWithoutFirstPaint = (): Promise<RequestConsentState> => {
 		switch (mode) {
 			case 'manifest':
 				return resolveFromManifestOrInit();
@@ -1062,6 +1159,145 @@ const resolveRequest = async function resolveRequest(
 			default:
 				return resolveFromHosted();
 		}
+	};
+
+	/** The CDN's place as a manifest territory (`US-CA`, `FR`). */
+	const manifestPlace = (): { territory?: string } => {
+		const { country, region } = inputs;
+		if (!country) {
+			return {};
+		}
+		if (!region) {
+			return { territory: country };
+		}
+		return {
+			territory: region.includes('-') ? region : `${country}-${region}`,
+		};
+	};
+
+	/**
+	 * The headers a contract-2 `/init` is relayed with: the hosted request's,
+	 * with no signal whoever names it (`/init`'s body is shared-cached,
+	 * api.md §3.7).
+	 */
+	const firstPaintHeaders = function firstPaintHeaders(
+		target: Target,
+		identity: Record<string, string>,
+		left: number | undefined
+	): Record<string, string> {
+		const headers: Record<string, string> = { accept: 'application/json' };
+		const userAgent = readHeader(options.request.headers, 'user-agent');
+		if (userAgent) {
+			headers['user-agent'] = userAgent;
+		}
+		Object.assign(headers, identity);
+		writeConsentInputHeaders(headers, { ...inputs, gpc: undefined });
+		const acceptLanguage = options.overrides?.language
+			? undefined
+			: readHeader(options.request.headers, 'accept-language');
+		if (acceptLanguage) {
+			headers['accept-language'] = acceptLanguage;
+		}
+		writeInitHeaders(headers, GPC_HEADERS);
+		nameThePage(headers, target);
+		if (target.sameOrigin) {
+			headers[RENDER_REQUEST_HEADER] = '1';
+		}
+		if (target.inProcess && left !== undefined) {
+			headers[CONSENT_ROUTE_TIMEOUT_HEADER] = String(Math.floor(left));
+		}
+		return headers;
+	};
+
+	/**
+	 * Contract 2: the render relays `/v1/consent/init?sem=2.0` under the
+	 * same target, forwarding and budget rules, with no cookie and no
+	 * signal upstream, and reads the visitor's restrictions itself.
+	 */
+	const resolveFirstPaintFromHosted =
+		async function resolveFirstPaintFromHosted(
+			resolver: FirstPaintResolver
+		): Promise<RequestConsentState> {
+			const initUrl =
+				options.initUrl ??
+				(options.projectUrl
+					? `${trimSlash(options.projectUrl)}${V1_ROUTES.init}`
+					: '');
+			const target = resolveTarget(initUrl);
+			const route = target.url.lastIndexOf(V1_ROUTES.init);
+			if (route < 0) {
+				throw new RequestConsentError(
+					`${options.adapter}: contract 2 needs the backend's ${V1_ROUTES.init} route, not ${target.url}.`,
+					target.url
+				);
+			}
+			const identity = Object.fromEntries(
+				Object.entries(identityHeaders(target)).filter(
+					([name]) => !(GPC_HEADERS as readonly string[]).includes(name)
+				)
+			);
+			const left = remaining();
+			const headers = firstPaintHeaders(target, identity, left);
+			const cookie =
+				options.request.cookie ?? readHeader(options.request.headers, 'cookie');
+			const request: FirstPaintRequest = {
+				...options.firstPaintInput,
+				backendURL: target.url.slice(0, route),
+				fetch: (url, init) =>
+					target.fetch(url, {
+						...init,
+						cache: 'no-store',
+						signal: left === undefined ? undefined : AbortSignal.timeout(left),
+					}),
+				headers,
+				language: options.overrides?.language,
+				now: base.now,
+				request: {
+					get: (name) =>
+						(name === 'cookie'
+							? cookie
+							: readHeader(options.request.headers, name)) ?? null,
+				},
+			};
+			let answer: Awaited<ReturnType<FirstPaintResolver>>;
+			try {
+				answer = await resolver(
+					mode === 'manifest'
+						? { ...request, manifest: manifestPlace() }
+						: request
+				);
+			} catch (error) {
+				if (remaining() === 0) {
+					throw error;
+				}
+				options.onError?.(error, target.url);
+				return resolveWithoutFirstPaint();
+			}
+			if (answer.contract === 2) {
+				return { ...base, initialFirstPaint: answer };
+			}
+			// The signal stays local: it decides the contract-1 mapping, never the request.
+			const mapped = { ...headers };
+			if (inputs.gpc !== undefined) {
+				mapped['sec-gpc'] = inputs.gpc ? '1' : '0';
+			}
+			return hostedState(
+				answer.body as InitOutput,
+				mapped,
+				target,
+				identifies(identity)
+			);
+		};
+
+	const run = (): Promise<RequestConsentState> => {
+		if (
+			options.firstPaint &&
+			mode !== 'offline' &&
+			(options.initUrl || options.projectUrl)
+		) {
+			return resolveFirstPaintFromHosted(options.firstPaint);
+		}
+		return resolveWithoutFirstPaint();
 	};
 
 	let task: Promise<RequestConsentState> | undefined;
@@ -1166,7 +1402,7 @@ export const fetchRequestInit = async function fetchRequestInit(
 ): Promise<RequestInitAnswer | undefined> {
 	let answer: RequestInitAnswer | undefined;
 	await resolveRequest(
-		{ ...options, mode: 'hosted' },
+		{ ...options, firstPaint: undefined, mode: 'hosted' },
 		(received) => {
 			answer = received;
 		},

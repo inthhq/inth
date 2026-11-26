@@ -45,9 +45,11 @@ import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 
 import '@inth/sdk/ui/styles/components/consent-dialog.css';
 import { getTextDirection, resolveLegalLinkEntries } from '@inth/sdk/ui/utils';
+import type { SurfaceAction } from '@inth/sdk/ui/utils/envelope-surface';
 import { prefersReducedMotion } from '@inth/sdk/ui/utils/reduced-motion';
 import {
 	computed,
+	h,
 	mergeProps,
 	onBeforeUnmount,
 	onMounted,
@@ -67,6 +69,8 @@ import {
 import { useResolvedPresentation } from '../../composables/use-experiment';
 import { useMounted } from '../../composables/use-mounted';
 import { useSurfaceTranslations } from '../../composables/use-surface-translations';
+import { useSessionRefs } from '../../session-adapter';
+import { useSessionSurface } from '../../session-surface';
 import { slotAttrs } from '../../utils/slot-attrs';
 import AdvertisingRow from '../parts/advertising-row.vue';
 import CategoryGroup from '../parts/category-group.vue';
@@ -74,6 +78,8 @@ import ChoiceButton from '../parts/choice-button.vue';
 import { takeReceiptFocus } from '../parts/receipt-focus.model';
 import RightsReceipt from '../parts/receipt.vue';
 import SaleRightsRow from '../parts/rights-row.vue';
+import SessionCategoryGroup from '../parts/session-category-group.vue';
+import SessionRightsRows from '../parts/session-rights-rows.vue';
 import { provideChoiceDraft } from '../parts/use-choice-draft';
 import { usePhoneLayout } from '../parts/use-phone-layout';
 import { useSurfaceSession } from '../parts/use-surface-session';
@@ -131,8 +137,14 @@ const config = useConsentConfig();
 const hasConsentUi = useHasConsentUi();
 const translations = useSurfaceTranslations();
 const init = useConsentInit();
+// Contract 2: a session's settings layer decides whether the dialog opens,
+// its rights, rows and actions (impl/sdk.md §4.2).
+const sessionSurface = useSessionSurface();
+const refs = useSessionRefs();
 const textDirection = computed(() =>
-	getTextDirection(init.value?.translations?.language)
+	sessionSurface.value
+		? sessionSurface.value.text.dir
+		: getTextDirection(init.value?.translations?.language)
 );
 const presentation = useResolvedPresentation();
 const { session, state } = useSurfaceSession();
@@ -163,8 +175,12 @@ let opener: Element | null = null;
 
 // The model and the US markers decide the body, never the prompt: an EU
 // opt-in policy that shows no banner still gets the EU dialog.
-const eu = computed(
-	() => resolvePrivacyChoicesRegime(snapshot.value.policyRule) === 'eu'
+// Under a session, settings that save staged choices read as the EU's;
+// rights alone, applied one by one, as the US's.
+const eu = computed(() =>
+	sessionSurface.value
+		? sessionSurface.value.settings?.orderedActions.includes('save') === true
+		: resolvePrivacyChoicesRegime(snapshot.value.policyRule) === 'eu'
 );
 const activeUI = computed(() => snapshot.value.activeUI ?? 'none');
 const modelAllowed = computed(() => {
@@ -174,19 +190,24 @@ const modelAllowed = computed(() => {
 			: null;
 	return !props.models || model === null || props.models.includes(model);
 });
+// A contract-2 kernel resolves no contract-1 rule: its session decides.
+const canShow = computed(
+	() =>
+		sessionSurface.value !== null || (hasConsentUi.value && modelAllowed.value)
+);
 // A controlled `open` goes through the consent manager, so the session,
 // sheets and Escape follow this dialog and the banner hands over to it. It
 // asks once each time it turns true; Close and Escape then close the
 // dialog as usual.
 let openRequested = false;
 watch(
-	[() => props.open, hasConsentUi, modelAllowed],
+	[() => props.open, canShow],
 	() => {
 		if (props.open !== true) {
 			openRequested = false;
 			return;
 		}
-		if (openRequested || !hasConsentUi.value || !modelAllowed.value) {
+		if (openRequested || !canShow.value) {
 			return;
 		}
 		openRequested = true;
@@ -197,29 +218,51 @@ watch(
 	{ immediate: true }
 );
 const open = computed(
-	() =>
-		props.open !== false &&
-		activeUI.value === 'dialog' &&
-		hasConsentUi.value &&
-		modelAllowed.value
+	() => props.open !== false && activeUI.value === 'dialog' && canShow.value
 );
 // Phone sheets take the prompt's resolved phone edge style, which the
 // policy and a Card's own rule (always inset) have already settled.
-const edgeStyle = computed(
-	() =>
-		resolveConsentPresentation({
-			policy: snapshot.value.policyRule,
-			presentation: presentation.value,
-			surface: 'prompt',
-		}).container?.phone.edgeStyle ?? 'inset'
+// Under a session, the envelope's (the project config's) phone layout.
+const edgeStyle = computed(() =>
+	sessionSurface.value
+		? (sessionSurface.value.layout?.phone.edgeStyle ?? 'inset')
+		: (resolveConsentPresentation({
+				policy: snapshot.value.policyRule,
+				presentation: presentation.value,
+				surface: 'prompt',
+			}).container?.phone.edgeStyle ?? 'inset')
 );
 const saveSource = computed<SaveUISource | undefined>(() => {
 	const value = props.uiSource ?? 'dialog';
 	return SAVE_SOURCES.has(value) ? (value as SaveUISource) : undefined;
 });
+/** Contract 1's copy. A session's dialog reads none of it. */
 const copy = computed(() =>
 	resolvePrivacyChoicesDialogCopy(translations.value, { eu: eu.value })
 );
+/**
+ * The main layer's words: under a session, every one is the pack's
+ * (`dialog.*`, §5); a slot it lacks renders empty and the controller
+ * reports it.
+ */
+const mainText = computed(() => {
+	const current = sessionSurface.value;
+	if (!current) {
+		return {
+			close: copy.value.close,
+			done: copy.value.done,
+			savedCue: copy.value.savedCue,
+			title: copy.value.title,
+		};
+	}
+	const { slots } = current;
+	return {
+		close: slots['dialog.close'],
+		done: slots['dialog.done'],
+		savedCue: slots['dialog.saved-cue'],
+		title: slots['dialog.title'],
+	};
+});
 const sale = computed(() => resolveSaleRight(snapshot.value));
 const gpcLocked = computed(
 	() => sale.value.available && sale.value.lock === 'gpc-active'
@@ -424,6 +467,15 @@ const onKeyDown = (event: KeyboardEvent) => {
 	if (event.key !== 'Escape' || event.defaultPrevented) {
 		return;
 	}
+	// Contract 2: with no sheet on top, the rights row's open confirmation
+	// closes first, as contract 1's does (FOC-04). The lift stays
+	// unconfirmed.
+	const current = sessionSurface.value;
+	if (current?.confirm && session.getState().sheets.length === 0) {
+		current.controller.cancelLift();
+		event.preventDefault();
+		return;
+	}
 	const outcome = session.escape({ blocking: true, focusInside: true });
 	if (outcome !== 'ignore') {
 		event.preventDefault();
@@ -546,10 +598,24 @@ const legal = computed(() => {
 	const key: ConsentLegalLinkKey = eu.value ? 'cookiePolicy' : 'privacyPolicy';
 	const chosen = config.value.dialogLegalLinks;
 	const keys = chosen ? chosen.filter((link) => link === key) : [key];
+	const current = sessionSurface.value;
+	if (!current) {
+		return resolveLegalLinkEntries(
+			config.value.legalLinks,
+			keys,
+			translations.value.legalLinks
+		)[0];
+	}
+	// Contract 2: the pack's label (`link.*`); a host `label` never replaces it.
+	const link = config.value.legalLinks?.[key];
+	const label =
+		current.slots[
+			key === 'cookiePolicy' ? 'link.cookie-policy' : 'link.privacy-policy'
+		];
 	return resolveLegalLinkEntries(
-		config.value.legalLinks,
+		link ? { [key]: { ...link, label: undefined } } : undefined,
 		keys,
-		translations.value.legalLinks
+		{ [key]: label }
 	)[0];
 });
 const saleCategory = computed(() => sale.value.category);
@@ -604,10 +670,26 @@ const vendorCategory = computed(() =>
 );
 const sheetTitles = computed(() => {
 	const category = vendorCategory.value;
+	const current = sessionSurface.value;
+	if (category && current) {
+		// Contract 2: the same sheet, worded from the pack.
+		const sheetCopy = current.parts.vendorSheet(current, category);
+		return {
+			close: sheetCopy.close,
+			done: current.slots['dialog.done'],
+			intro: sheetCopy.intro,
+			note: sheetCopy.note,
+			savedCue: current.slots['dialog.saved-cue'],
+			title: sheetCopy.title,
+		};
+	}
 	if (!category) {
 		return {
 			close: copy.value.preferencesClose,
+			done: copy.value.done,
 			intro: copy.value.preferencesIntro,
+			note: copy.value.sheetNote,
+			savedCue: copy.value.savedCue,
 			title: copy.value.preferencesTitle,
 		};
 	}
@@ -619,7 +701,10 @@ const sheetTitles = computed(() => {
 	});
 	return {
 		close: vendorCopy.close,
+		done: copy.value.done,
 		intro: copy.value.vendorSheetIntro,
+		note: copy.value.sheetNote,
+		savedCue: copy.value.savedCue,
 		title: vendorCopy.table,
 	};
 });
@@ -635,10 +720,130 @@ const mainStatus = computed(() =>
 		? announcementText(state.value.announcement)
 		: ''
 );
-// The GPC note replaces the intro, never both (LAY-04).
-const intro = computed(() =>
-	!eu.value && gpcLocked.value ? null : copy.value.intro
+// The GPC note replaces the intro, never both (LAY-04). Under a session,
+// the pack's intro.
+const intro = computed(() => {
+	const current = sessionSurface.value;
+	if (current) {
+		// A locked right's note replaces the intro, as the GPC note does.
+		const rightLocked = current.rightEntries.some(
+			({ control }) =>
+				control.disabled === true && current.text.noteOf(control) !== null
+		);
+		return !eu.value && rightLocked ? null : current.slots['dialog.intro'];
+	}
+	return !eu.value && gpcLocked.value ? null : copy.value.intro;
+});
+
+// The dialog joins the render check while it shows (§4.6).
+watch(
+	[backdropRef, () => sessionSurface.value?.controller],
+	([backdrop]) => {
+		refs.bind('surface')?.(backdrop);
+	},
+	{ flush: 'post', immediate: true }
 );
+/**
+ * Contract 2: contract 1's rights rows first (Opt out / Allow, the two-step
+ * lift as their confirmation), then its category group with the vendor
+ * tables, from the envelope (§4.2). With both rights and choices, each
+ * section takes the pack's heading (`dialog.heading.*`).
+ */
+const SessionHeading = (headingProps: { section: 'rights' | 'choices' }) => {
+	const current = sessionSurface.value;
+	if (
+		!current ||
+		current.rightEntries.length === 0 ||
+		current.rowViews.length === 0
+	) {
+		return null;
+	}
+	return h(
+		'h3',
+		{
+			class: styles.rightTitle,
+			'data-testid': `consent-dialog-heading-${headingProps.section}`,
+		},
+		current.slots[`dialog.heading.${headingProps.section}`]
+	);
+};
+SessionHeading.props = ['section'];
+/** The settings footer's actions: Save commits the draft, Accept and Reject press theirs. */
+const SESSION_FOOTER_ACTIONS = new Set<string>(['accept', 'reject', 'save']);
+const SESSION_TEST_IDS: Partial<Record<string, string>> = {
+	accept: 'consent-dialog-accept-all',
+	reject: 'consent-dialog-reject-all',
+	save: 'consent-dialog-save-button',
+};
+/**
+ * Contract 2: the settings footer from the envelope (Reject, Accept, Save
+ * as it orders them), each bound to the control it presses; a
+ * `weight: 'equal'` group shares one look (§4.6).
+ */
+const SessionFooter = () => {
+	const current = sessionSurface.value;
+	const footer = current?.settings;
+	if (!(current && footer)) {
+		return null;
+	}
+	const equal = current.parts.equalWeight(footer, config.value.theme);
+	const button = (action: SurfaceAction) => {
+		const control = footer.controls[action];
+		// Save commits the draft; it is no envelope control of its own.
+		const bound = control === 'save' ? undefined : control;
+		const look =
+			equal.shared(action) ??
+			(action === 'save'
+				? undefined
+				: { mode: 'stroke' as const, variant: 'neutral' as const });
+		return h(
+			ChoiceButton,
+			{
+				consentAction: action,
+				'data-inth-control': bound,
+				'data-testid': SESSION_TEST_IDS[action],
+				// Enabled only once the draft changes a choice (EU-03).
+				disabled: action === 'save' ? !current.dirty : undefined,
+				isPrimary: action === 'save',
+				key: action,
+				mode: look?.mode,
+				onClick: () => current.actions.act(action, current.host),
+				part:
+					action === 'save'
+						? config.value.components?.dialog?.saveButton
+						: undefined,
+				ref: bound ? refs.bind(bound) : undefined,
+				variant: look?.variant,
+			},
+			() => {
+				// The control's pack text, in its own language (§5.4); Save,
+				// no envelope control, reads `control.save`.
+				const entry = bound
+					? current.envelope?.controls.find((c) => c.id === bound)
+					: undefined;
+				return entry
+					? current.parts.controlLabel(current, entry)
+					: (current.labels[action] ?? '');
+			}
+		);
+	};
+	return footer.actionGroups.map((group) => {
+		const buttons = group
+			.filter((action) => SESSION_FOOTER_ACTIONS.has(action))
+			.map(button);
+		const groupClass = equal.groupClass(group);
+		return groupClass && buttons.length > 1
+			? h(
+					'div',
+					{
+						class: [styles.footerActions, groupClass],
+						key: group.join('-'),
+					},
+					buttons
+				)
+			: buttons;
+	});
+};
 </script>
 
 <template>
@@ -657,13 +862,14 @@ const intro = computed(() =>
 			:data-layout="phone ? 'phone' : 'desktop'"
 			data-testid="consent-dialog-root"
 			:dir="textDirection"
+			:lang="sessionSurface?.text.language"
 		>
 			<Layer
 				ref="mainRef"
 				:id-prefix="`${prefix}-main`"
-				:title="copy.title"
+				:title="mainText.title"
 				:intro="intro"
-				:close-label="copy.close"
+				:close-label="mainText.close"
 				:status="mainStatus"
 				:nested="false"
 				:top="!sheetOpen"
@@ -672,8 +878,30 @@ const intro = computed(() =>
 				:part="config.components?.dialog?.card"
 				@close="close"
 			>
+				<template v-if="sessionSurface">
+					<SessionHeading section="rights" />
+					<SessionRightsRows
+						surface="consent-dialog"
+						:id-prefix="`${prefix}-main`"
+						:part="config.components?.dialog?.rightsRow"
+						@recorded="showCue"
+					/>
+					<SessionHeading section="choices" />
+					<SessionCategoryGroup
+						surface="consent-dialog"
+						:id-prefix="`${prefix}-main`"
+						stale
+						:vendors="phone ? 'sheet' : 'accordion'"
+						:part="config.components?.dialog?.categoryGroup"
+						:vendor-table-part="config.components?.dialog?.vendorTable"
+						@open-vendors="
+							(category, openerKey) =>
+								pushSheet(`${VENDOR_SHEET_PREFIX}${category}`, openerKey)
+						"
+					/>
+				</template>
 				<CategoryGroup
-					v-if="eu"
+					v-else-if="eu"
 					:id-prefix="`${prefix}-main`"
 					test-id-prefix="consent-dialog"
 					:vendors="phone ? 'sheet' : 'accordion'"
@@ -789,7 +1017,13 @@ const intro = computed(() =>
 					>
 					<span v-else />
 					<div
-						v-if="eu"
+						v-if="sessionSurface && eu"
+						:class="styles.footerActions"
+					>
+						<SessionFooter />
+					</div>
+					<div
+						v-else-if="eu"
 						:class="styles.footerActions"
 					>
 						<ChoiceButton
@@ -828,8 +1062,8 @@ const intro = computed(() =>
 					>
 						<DoneButton
 							:cue="shownSheet ? 0 : cue"
-							:label="copy.done"
-							:cue-label="copy.savedCue"
+							:label="mainText.done"
+							:cue-label="mainText.savedCue"
 							test-id="consent-dialog-done"
 							@click="close"
 						/>
@@ -853,8 +1087,17 @@ const intro = computed(() =>
 				:part="config.components?.dialog?.sheet"
 				@close="popSheet"
 			>
+				<SessionCategoryGroup
+					v-if="vendorCategory && sessionSurface"
+					surface="consent-dialog"
+					:id-prefix="sheetPrefix"
+					:only="vendorCategory"
+					vendors="inline"
+					:part="config.components?.dialog?.categoryGroup"
+					:vendor-table-part="config.components?.dialog?.vendorTable"
+				/>
 				<CategoryGroup
-					v-if="vendorCategory"
+					v-else-if="vendorCategory"
 					:id-prefix="sheetPrefix"
 					test-id-prefix="consent-dialog"
 					:only="vendorCategory"
@@ -884,12 +1127,12 @@ const intro = computed(() =>
 					</template>
 				</CategoryGroup>
 				<template #footer>
-					<span :class="styles.footerNote">{{ copy.sheetNote }}</span>
+					<span :class="styles.footerNote">{{ sheetTitles.note }}</span>
 					<div :class="styles.footerActions">
 						<DoneButton
 							:cue="eu ? 0 : cue"
-							:label="copy.done"
-							:cue-label="copy.savedCue"
+							:label="sheetTitles.done"
+							:cue-label="sheetTitles.savedCue"
 							test-id="consent-dialog-sheet-done"
 							@click="popSheet"
 						/>

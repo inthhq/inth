@@ -66,6 +66,13 @@ const config: StorybookConfig = {
 						find: /^@inth\/conformance\/(?<capture1>.*)$/u,
 						replacement: workspace('internals/conformance/src/$1'),
 					},
+					// The contract-2 session stories build sessions on mocked v2 routes.
+					// Core's built entry, the copy `@inth/angular` imports too: its
+					// source does not load through the Angular plugin's transform.
+					{
+						find: /^@inth\/sdk-core\/session$/u,
+						replacement: workspace('packages/sdk/core/dist/session.js'),
+					},
 					{
 						find: /^@inth\/angular$/u,
 						replacement: workspace('packages/sdk/angular/src/public-api.ts'),

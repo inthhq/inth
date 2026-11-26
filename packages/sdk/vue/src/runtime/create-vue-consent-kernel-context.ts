@@ -178,6 +178,7 @@ const toRuntimeOptions = function toRuntimeOptions(
 		clearOnRevocation: config.clearOnRevocation,
 		consentCategories: config.consentCategories,
 		consentSource: config.consentSource,
+		contract: config.contract,
 		experiment: config.experiment,
 		experimentalScriptRegistry: config.experimentalScriptRegistry,
 		gpp: config.gpp,
@@ -192,6 +193,8 @@ const toRuntimeOptions = function toRuntimeOptions(
 		scripts: config.scripts,
 		storageConfig: config.storageConfig,
 		theme: config.theme,
+		user: config.user,
+		userConsent: config.userConsent,
 		vendors: config.vendors,
 	};
 };

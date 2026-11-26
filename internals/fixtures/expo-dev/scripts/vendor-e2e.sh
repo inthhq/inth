@@ -401,8 +401,9 @@ for p in range(5560, 5586, 2):
   DEVICE="emulator-${PORT}"
   printf '%s\n' "${DEVICE}" > "${OUT}/device-id.txt"
   # The emulator writes the guest log itself, so it survives a lost adb connection.
+  # The pixel_6 defaults (2 cores, 2.5 GB) starve the software-rendered image into system ANRs.
   "${ANDROID_HOME}/emulator/emulator" -avd "${AVD_NAME}" -port "${PORT}" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
-    -logcat "*:v" -logcat-output "${OUT}/emulator-logcat.log" > "${OUT}/emulator.log" 2>&1 &
+    -cores 4 -memory 4096 -logcat "*:v" -logcat-output "${OUT}/emulator-logcat.log" > "${OUT}/emulator.log" 2>&1 &
   EMULATOR_PID=$!
   # Poll rather than `adb wait-for-device`, which never returns if the emulator exits.
   STARTED="${SECONDS}"
@@ -422,6 +423,8 @@ for p in range(5560, 5586, 2):
   for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
     "${ADB}" -s "${DEVICE}" shell settings put global "${setting}" 0
   done
+  # Play services is busy for minutes after a first boot, and its ANR dialog would cover the journey.
+  "${ADB}" -s "${DEVICE}" shell settings put global hide_error_dialogs 1
   "${ADB}" -s "${DEVICE}" reverse tcp:3000 "tcp:${BACKEND_PORT}"
   # Firebase cannot be redirected; its verbose log is the evidence for its consent state.
   "${ADB}" -s "${DEVICE}" shell setprop log.tag.FA VERBOSE

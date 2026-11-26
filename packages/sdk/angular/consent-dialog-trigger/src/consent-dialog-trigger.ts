@@ -29,6 +29,7 @@ import {
 	ɵBrandMarkIcon as BrandMarkIcon,
 	ɵNoStyleScope as NoStyleScope,
 	ɵresolveNoStyle as resolveNoStyle,
+	ɵSESSION_BINDER as SESSION_BINDER,
 } from '@inth/angular';
 import type { ConsentDialogTriggerVisibility } from '@inth/sdk/schema/config';
 import { activateOptOutLink, isOptOutTrigger } from '@inth/sdk/surface-actions';
@@ -291,6 +292,8 @@ export class ConsentDialogTrigger {
 	);
 
 	readonly #translations = this.consent.copy;
+	/** Contract 2: the session whose pack names the trigger. */
+	readonly #session = inject(SESSION_BINDER, { optional: true });
 	/** @internal */
 	protected readonly labels = computed(() =>
 		resolveTriggerLabels(this.#translations())
@@ -303,11 +306,17 @@ export class ConsentDialogTrigger {
 		)
 	);
 	/** @internal */
-	protected readonly resolvedLabel = computed(
-		() =>
+	protected readonly resolvedLabel = computed(() => {
+		// Contract 2: the pack's `trigger.label`; the `label` input is ignored.
+		const session = this.#session;
+		if (session) {
+			return session.surfaceText().ui('trigger.label');
+		}
+		return (
 			this.label() ??
 			(this.#isOptOut() ? this.#optOutLink().label : this.labels().label)
-	);
+		);
+	});
 
 	/** @internal */
 	protected readonly visible = computed(() =>

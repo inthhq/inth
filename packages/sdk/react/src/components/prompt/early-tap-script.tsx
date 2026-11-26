@@ -5,6 +5,7 @@ import {
 	EARLY_CONSENT_TAP_SCRIPT,
 	replayEarlyConsentTaps,
 } from '@inth/sdk/surface-actions';
+import type { SurfaceHost } from '@inth/sdk/ui/utils/envelope-controller';
 import {
 	useContext,
 	useEffect,
@@ -18,6 +19,7 @@ import {
 	toSaveUISource,
 	useConsentTracking,
 } from '~/context/consent-tracking-context';
+import { useSessionSurface } from '~/context/session-surface-context';
 import { useCommittedRef } from '~/hooks/use-committed-ref';
 import { useIsHydrated } from '~/hooks/use-is-hydrated';
 import { useKernel } from '~/use-kernel';
@@ -45,12 +47,17 @@ const useBrowserLayoutEffect =
  * its action, in place of the stock surface actions. The Privacy Choices
  * prompt passes it: its choices commit through its own plan, and Customize
  * opens its options in place.
+ * @param props.sessionHost - Under a contract-2 session the tap replays
+ * into the session (`replayEarlyTaps`); a Customize tap opens this host's
+ * settings, the prompt's choices in place.
  * @internal
  */
 export const EarlyTapScript = ({
 	act,
+	sessionHost,
 }: {
 	act?: (tap: EarlyConsentTap) => void;
+	sessionHost?: SurfaceHost;
 } = {}) => {
 	const { nonce } = useUIConfig();
 	const hydrated = useIsHydrated();
@@ -71,20 +78,42 @@ export const EarlyTapScript = ({
 	useBrowserLayoutEffect(() => {
 		view.current = script.current?.ownerDocument.defaultView ?? null;
 	}, []);
+	const replaySession = useSessionSurface()?.replayTaps;
+	const hostRef = useCommittedRef(sessionHost);
+	const hasHost = sessionHost !== undefined;
 	useEffect(
 		() =>
-			replayEarlyConsentTaps(kernel, {
-				act: replays
-					? (tap) => {
-							actRef.current?.(tap);
-						}
-					: undefined,
-				categories: () => services.current?.getConsentCategories(),
-				started: () => services.current?.isStarted() ?? true,
-				uiSource,
-				view: view.current,
-			}),
-		[kernel, services, uiSource, replays, actRef]
+			replaySession
+				? replaySession(
+						view.current,
+						hasHost
+							? {
+									closeSettings: () => hostRef.current?.closeSettings(),
+									openSettings: () => hostRef.current?.openSettings(),
+								}
+							: undefined
+					)
+				: replayEarlyConsentTaps(kernel, {
+						act: replays
+							? (tap) => {
+									actRef.current?.(tap);
+								}
+							: undefined,
+						categories: () => services.current?.getConsentCategories(),
+						started: () => services.current?.isStarted() ?? true,
+						uiSource,
+						view: view.current,
+					}),
+		[
+			kernel,
+			services,
+			uiSource,
+			replays,
+			actRef,
+			replaySession,
+			hasHost,
+			hostRef,
+		]
 	);
 	if (!serverRendered) {
 		return null;

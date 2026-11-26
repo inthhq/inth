@@ -9,11 +9,30 @@
  */
 
 import type { ConsentSnapshot } from '../../consent-kernel.model';
+import type { AllConsentNames } from '../../consent/consent-types';
+import type { HasCondition } from '../../libs/has';
+import { CONTRACT_TWO_BUILD } from './contract-two-build';
+import { legacyCategoryOf } from './legacy-category';
 import type {
 	NormalizedScript,
 	ReconcilePass,
 	ScriptLoaderTools,
 } from './script-loader.model';
+
+/**
+ * Whether scripts wait for policy or `userConsent`. An external CMP owns the
+ * outcome, so its permissions decide at once, as the category gate does.
+ * Local copy of `@inth/sdk-core`'s `consentPending`: this chunk imports
+ * values only from its own folder.
+ */
+export const isConsentPending = (
+	snapshot: Pick<
+		ConsentSnapshot,
+		'externalPermissions' | 'policyPending' | 'userConsentPending'
+	>
+): boolean =>
+	!snapshot.externalPermissions &&
+	(snapshot.policyPending || snapshot.userConsentPending === true);
 
 /**
  * Build the per-pass eligibility context from a snapshot. The kernel snapshot
@@ -58,7 +77,16 @@ export const hasScriptConsent = function hasScriptConsent(
 ): boolean {
 	const { script } = entry;
 
+	if (CONTRACT_TWO_BUILD && pass.snapshot.contract === 2) {
+		return (
+			pass.tools.contractTwo()?.script(script, pass.snapshot).open === true
+		);
+	}
+
 	if (entry.hasIabMeta) {
+		if (isConsentPending(pass.snapshot)) {
+			return false;
+		}
 		return pass.tools.evaluate(script, pass.snapshot);
 	}
 
@@ -68,14 +96,35 @@ export const hasScriptConsent = function hasScriptConsent(
 				`Consent category "${entry.simpleCategory}" not found in consent state`
 			);
 		}
+		if (
+			isConsentPending(pass.snapshot) &&
+			(entry.simpleCategory !== 'necessary' || entry.vendor !== null)
+		) {
+			return false;
+		}
 		return (
 			(pass.consents[entry.simpleCategory] || false) &&
 			vendorAllowed(entry, pass)
 		);
 	}
 
+	if (isConsentPending(pass.snapshot)) {
+		return false;
+	}
+
+	if (CONTRACT_TWO_BUILD) {
+		const category = legacyCategoryOf(script);
+		return (
+			category !== undefined &&
+			pass.tools.has(category, pass.consents) &&
+			vendorAllowed(entry, pass)
+		);
+	}
 	return (
-		pass.tools.has(script.category, pass.consents) && vendorAllowed(entry, pass)
+		pass.tools.has(
+			script.category as HasCondition<AllConsentNames>,
+			pass.consents
+		) && vendorAllowed(entry, pass)
 	);
 };
 
@@ -84,6 +133,8 @@ export const hasScriptConsent = function hasScriptConsent(
  * current pass. Pure.
  *
  * Decision order:
+ * 0. Under contract 2 the script's gate decides alone, read by the
+ *    contract-2 gate readers (`../../libs/page-globals`).
  * 1. `alwaysLoad` short-circuits to `true` regardless of consent.
  * 2. In IAB mode, scripts with IAB metadata route through
  *    `hasIABConsent`. If IAB metadata is declared but no IAB slice
@@ -96,12 +147,12 @@ export const hasScriptConsent = function hasScriptConsent(
  */
 export const isEligible = function isEligible(
 	entry: NormalizedScript,
-	pass: ReconcilePass
+	pass: ReconcilePass,
+	hasConsent: boolean = hasScriptConsent(entry, pass)
 ): boolean {
-	const { script } = entry;
-	if (script.alwaysLoad) {
-		return true;
-	}
-
-	return hasScriptConsent(entry, pass);
+	return (
+		(entry.script.alwaysLoad === true &&
+			!(CONTRACT_TWO_BUILD && pass.snapshot.contract === 2)) ||
+		hasConsent
+	);
 };

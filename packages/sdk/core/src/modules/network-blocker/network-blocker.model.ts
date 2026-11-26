@@ -7,12 +7,16 @@
  * mirror the v2 surface so adapters can import either way.
  */
 
-import type { ConsentKernel } from '../../consent-kernel.model';
+import type {
+	ConsentKernel,
+	ConsentSnapshot,
+} from '../../consent-kernel.model';
 import type { extractConsentNamesFromCondition } from '../../libs/has';
 import type {
 	declareOwnedVendors,
 	forgetOwnedVendors,
 } from '../../libs/vendors';
+import type { DeclarationGate } from '../gate-key';
 import type { evaluateConsent } from '../has';
 import type {
 	blockedResponse,
@@ -79,6 +83,11 @@ export interface NetworkBlockerTools {
 	categoriesOf: typeof extractConsentNamesFromCondition;
 	declareOwners: typeof declareOwnedVendors;
 	evaluate: typeof evaluateConsent;
+	/** Contract 2: the gate a rule waits for (`./gates`). */
+	gate: (
+		rule: NetworkBlockerRule,
+		snapshot: ConsentSnapshot
+	) => DeclarationGate;
 	failBlockedXhr: typeof failBlockedXhr;
 	forgetOwners: typeof forgetOwnedVendors;
 	releaseHolds: typeof releaseNetworkRequests;

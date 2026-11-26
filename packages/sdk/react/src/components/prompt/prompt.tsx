@@ -8,12 +8,15 @@ import type {
 import type * as CoreTypes from '@inth/sdk/engine';
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import { EARLY_TAP_STYLE_ID } from '@inth/sdk/runtime/page-globals';
-import { Suspense, createContext, useContext, useState } from 'react';
+import { Suspense, createContext, useContext, useRef, useState } from 'react';
 import type { ComponentType, FC, ReactNode } from 'react';
 
 import { useHeadlessConsentUI } from '~/component-hooks/use-headless-consent-ui';
 import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links/inline-legal-links';
-import { useActiveUI } from '~/hooks';
+import { useSessionSurface } from '~/context/session-surface-context';
+import { ignoreHostText } from '~/context/session-text';
+import { useActiveUI, useResolvedPresentation } from '~/hooks';
+import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import { useComponentConfig } from '~/hooks/use-component-config';
 import { useIABPolicyGuard } from '~/hooks/use-iab-policy-guard';
 import { useOptInConfirmationHost } from '~/hooks/use-opt-out';
@@ -251,39 +254,49 @@ export interface ConsentBannerProps {
 
 	/**
 	 * Content to display as the banner's title
+	 * @remarks Ignored under a contract-2 session, whose words all come from
+	 * the policy pack; change them with the project's wording.
 	 * @default undefined
 	 */
 	title?: ReactNode;
 
 	/**
 	 * Content to display as the banner's description
+	 * @remarks Ignored under a contract-2 session, whose words all come from
+	 * the policy pack; change them with the project's wording.
 	 * @default undefined
 	 */
 	description?: ReactNode;
 
 	/**
 	 * Content to display on the reject button
-	 * @remarks Required by GDPR for explicit consent rejection
+	 * @remarks Required by GDPR for explicit consent rejection. Ignored under
+	 * a contract-2 session, whose words all come from the policy pack.
 	 * @default undefined
 	 */
 	rejectButtonText?: ReactNode;
 
 	/**
 	 * Content to display on the customize button
-	 * @remarks Opens the options in place
+	 * @remarks Opens the options in place. Ignored under a contract-2
+	 * session, whose words all come from the policy pack.
 	 * @default undefined
 	 */
 	customizeButtonText?: ReactNode;
 
 	/**
 	 * Content to display on the accept button
+	 * @remarks Ignored under a contract-2 session, whose words all come from
+	 * the policy pack; change them with the project's wording.
 	 * @default undefined
 	 */
 	acceptButtonText?: ReactNode;
 
 	/**
 	 * Content to display on the dismiss button
-	 * @remarks Only rendered when the active policy requires a notice prompt
+	 * @remarks Only rendered when the active policy requires a notice prompt.
+	 * Ignored under a contract-2 session, whose words all come from the
+	 * policy pack.
 	 * @default undefined
 	 */
 	dismissButtonText?: ReactNode;
@@ -338,6 +351,8 @@ export interface ConsentBannerProps {
 	 * A Card, Banner or Drawer, and where it sits. Overrides
 	 * `presentation.prompt.container` and the policy's `surface.container`.
 	 * Positions are logical: `start` and `end` follow the writing direction.
+	 * @remarks Ignored under a contract-2 session: the project config's
+	 * presentation chooses the container, through the envelope.
 	 * @default { type: 'card', position: 'start' }
 	 */
 	container?: ConsentContainer;
@@ -346,6 +361,7 @@ export interface ConsentBannerProps {
 	 * `inset` floats a Banner or Drawer off the viewport edges; `flush`
 	 * pins it to them. A Card is always inset. Overrides
 	 * `presentation.prompt.edgeStyle`.
+	 * @remarks Ignored under a contract-2 session, like `container`.
 	 * @default 'inset'
 	 */
 	edgeStyle?: ConsentEdgeStyle;
@@ -360,6 +376,38 @@ export interface ConsentBannerProps {
 	blockUntilChoice?: boolean;
 }
 
+/**
+ * Contract 2: the banner's own `blockUntilChoice` goes to the session's
+ * controller over the provider's `presentation.prompt`. The container and
+ * edge style are the project config's, through the envelope: the
+ * `container` and `edgeStyle` props do not change them (§4.3).
+ */
+const useSessionPresentation = function useSessionPresentation(
+	own: Pick<ConsentBannerProps, 'blockUntilChoice'>
+): void {
+	const controller = useSessionSurface()?.controller;
+	const prompt = useResolvedPresentation()?.prompt;
+	const blockUntilChoice = own.blockUntilChoice ?? prompt?.blockUntilChoice;
+	// Set only when the value changes: setting notifies every session surface.
+	const applied = useRef<{
+		controller: unknown;
+		blockUntilChoice: boolean | undefined;
+	} | null>(null);
+	useBrowserLayoutEffect(() => {
+		if (
+			!controller ||
+			(applied.current?.controller === controller &&
+				applied.current.blockUntilChoice === blockUntilChoice)
+		) {
+			return;
+		}
+		applied.current = { blockUntilChoice, controller };
+		controller.setPresentation(
+			blockUntilChoice === undefined ? {} : { blockUntilChoice }
+		);
+	});
+};
+
 type ContainerOptions = PromptSurfaceOptions & {
 	actionGroups: readonly (readonly PresentationAction[])[];
 };
@@ -372,8 +420,11 @@ type ContainerOptions = PromptSurfaceOptions & {
 const PromptContainer = (props: ContainerOptions) => {
 	const containers = useContext(PromptContainersContext);
 	const activeUI = useActiveUI();
-	const [owed, setOwed] = useState(activeUI === 'banner');
-	if (activeUI === 'banner' && !owed) {
+	// Contract 2: the session's banner lifecycle decides (§4.3).
+	const session = useSessionSurface();
+	const due = session ? session.banner !== null : activeUI === 'banner';
+	const [owed, setOwed] = useState(due);
+	if (due && !owed) {
 		setOwed(true);
 	}
 	if (!owed) {
@@ -407,6 +458,11 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 	const { banner } = useHeadlessConsentUI({
 		prompt: { blockUntilChoice, container, edgeStyle, layout },
 	});
+	useSessionPresentation({ blockUntilChoice });
+	const contract2 = useSessionSurface() !== null;
+	if (contract2) {
+		ignoreHostText('ConsentBanner', { container, edgeStyle });
+	}
 	const config = useComponentConfig({
 		disableAnimation: localDisableAnimation,
 		noStyle: localNoStyle,

@@ -9,9 +9,9 @@
 	--legal-links-outline-offset: 2px;
 	/* The dark palette redefines --inth-primary under .inth-dark, so the
 	   -dark variable follows it too. */
-	--legal-links-color: var(--inth-primary);
+	--legal-links-color: var(--inth-primary-text, var(--inth-primary));
 	--legal-links-focus-color: var(--inth-primary);
-	--legal-links-focus-color-dark: var(--inth-primary);
+	--legal-links-focus-color-dark: var(--inth-primary-text, var(--inth-primary));
 }
 
 @layer components {

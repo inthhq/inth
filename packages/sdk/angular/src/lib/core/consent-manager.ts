@@ -10,6 +10,8 @@ import {
 	inject,
 	Injectable,
 	InjectionToken,
+	Injector,
+	isDevMode,
 	PendingTasks,
 	PLATFORM_ID,
 	signal,
@@ -27,6 +29,7 @@ import type {
 	ConsentType,
 	ExperimentAssignment,
 	HasCondition,
+	HasTarget,
 	KernelActiveUI,
 	KernelIABState,
 	Model,
@@ -34,6 +37,7 @@ import type {
 	ResolvedVendor,
 	SaveUISource,
 } from '@inth/sdk/engine';
+import { hasIn } from '@inth/sdk/engine';
 import type { IABHandle } from '@inth/sdk/iab';
 import type {
 	createPreferenceDraft,
@@ -49,7 +53,6 @@ import {
 	hasConsentUI,
 	hasOptOutConfirmationHost,
 	isOptOutConfirmationOpen,
-	isSnapshotVendorAllowed,
 	optOutConsentSurface,
 	saveConsentSurface,
 	saveConsentSurfaceWithOptInCheck,
@@ -62,7 +65,6 @@ import {
 	applyExperimentAssignment,
 	applyExperimentTheme,
 	consentTypes as defaultConsentTypes,
-	has as evaluateHas,
 	hasGlobalPrivacyControlSignal,
 	IABUnavailableError,
 	iabSurfaceActions,
@@ -89,6 +91,23 @@ import { INTH_OPTIONS, runtimeOptionsFor } from './inth-options';
 import type { InthResolvedOptions, InthSharedOptions } from './inth-options';
 import { isIABConfigured } from './lazy-create-iab';
 import { SERVER_STATE_KEY, SERVER_STATE_GATE } from './server-state-gate';
+
+/** The contract-2 session's legacy save. */
+interface LegacySessionSave {
+	saveLegacy: (type: SaveType) => Promise<void>;
+}
+
+/**
+ * `ConsentSession`, under `provideConsentSession()`. A token, read at call
+ * time, because the session injects this manager.
+ *
+ * @internal
+ */
+export const LEGACY_SESSION_SAVE = new InjectionToken<LegacySessionSave>(
+	'INTH_LEGACY_SESSION_SAVE'
+);
+
+let warnedSaveConsents = false;
 
 /**
  * Loads the consent engine's chunk. Each call imports it again, so the
@@ -289,6 +308,7 @@ export class ConsentManager {
 	});
 	readonly #consentListeners = new Set<(state: ConsentState) => void>();
 	#noBootPrefetch = false;
+	readonly #injector = inject(Injector);
 
 	/** The runtime this manager renders, owned or handed in. */
 	readonly runtime: ConsentRuntime;
@@ -688,22 +708,23 @@ export class ConsentManager {
 	}
 
 	/**
-	 * Whether a consent condition holds now. Reads the snapshot signal, so
-	 * it updates templates and `computed()`s that call it.
+	 * Whether a purpose, a service or one of a service's operations may
+	 * run now: the one `has()` every framework shares. Reads the snapshot
+	 * signal, so it updates templates and `computed()`s that call it.
 	 *
-	 * @param condition - A category name or a boolean combination of them.
-	 * @returns `true` while the condition holds.
+	 * @param target - A purpose, `{ service }` or `{ service, operation }`.
+	 * A category condition still works and is deprecated.
+	 * @returns `true` while the target's gate is open.
 	 */
-	has(condition: HasCondition<AllConsentNames>): boolean {
-		return evaluateHas(
-			condition,
-			this.#snapshot().effectivePermissions as ConsentState
-		);
+	has(target: HasTarget | HasCondition<AllConsentNames>): boolean {
+		const snapshot = this.#snapshot();
+		return hasIn(snapshot, target, snapshot.evaluatedAt);
 	}
 
 	/**
 	 * Whether one vendor may load: it is declared, its category condition
-	 * passes, and outside IAB the visitor has not turned it off.
+	 * passes, and outside IAB the visitor has not turned it off. Under
+	 * contract 2 the vendor id is a service id: `has({ service: vendorId })`.
 	 *
 	 * @param vendorId - Vendor id as declared in `vendors`, on a script or by
 	 * the backend.
@@ -711,7 +732,7 @@ export class ConsentManager {
 	 * returns `false` and logs a development warning.
 	 */
 	isVendorAllowed(vendorId: string): boolean {
-		return isSnapshotVendorAllowed(this.#snapshot(), vendorId);
+		return this.has({ service: vendorId });
 	}
 
 	/**
@@ -744,6 +765,17 @@ export class ConsentManager {
 	 * stale.
 	 */
 	async saveConsents(type: SaveType): Promise<void> {
+		const session = this.#injector.get(LEGACY_SESSION_SAVE, null);
+		if (session) {
+			if (isDevMode() && !warnedSaveConsents) {
+				warnedSaveConsents = true;
+				console.warn(
+					'@inth/angular: ConsentManager.saveConsents is deprecated under a contract-2 session; use ConsentSession.press() or the inthControl directive.'
+				);
+			}
+			await session.saveLegacy(type);
+			return;
+		}
 		// The kernel this action started on, even if `enabled` swaps it.
 		const kernel = untracked(this.#kernel);
 		const { draft } = this;

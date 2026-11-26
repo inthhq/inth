@@ -89,6 +89,12 @@ export type {
 	PrivacyChoicesLinkHandle,
 	PrivacyChoicesLinkOptions,
 } from './ui/create-privacy-choices-link';
+export { mountSessionUI } from './ui/session-ui';
+export type {
+	SessionUIHandle,
+	SessionUIOptions,
+	SurfaceSession,
+} from './ui/session-ui';
 export { version } from './version';
 export type {
 	ConsentSnapshot,

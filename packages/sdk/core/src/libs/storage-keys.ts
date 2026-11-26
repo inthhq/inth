@@ -3,6 +3,12 @@ import type { StorageConfig } from './cookie';
 /** Default consent storage key. */
 export const STORAGE_KEY_V2 = 'inth';
 
+/** The contract-2 record (impl/sdk.md §3.8), cookie and localStorage. */
+export const RECORD_V4_KEY = 'inth-v4';
+
+/** {@link RECORD_V4_KEY} for a signed test session, which reads no other record. */
+export const TEST_RECORD_V4_KEY = 'inth-test-v4';
+
 /** The consent key before 1.8, read as a fallback under every other key. */
 export const STORAGE_KEY = 'privacy-consent-storage';
 
@@ -161,6 +167,22 @@ export const storageKeyFamilies = function storageKeyFamilies(
 ): StorageKeyFamily[] {
 	const { legacy, ...configured } = keys;
 	return [configured, ...legacy];
+};
+
+/**
+ * Every name a v3 consent record or vendor choice is stored under, in
+ * every family: what a contract-2 session imports while it holds no
+ * record v4 (impl/sdk.md §3.8).
+ *
+ * @returns The consent and vendor names, configured family first.
+ */
+export const v3RecordNames = function v3RecordNames(
+	config?: StorageConfig
+): string[] {
+	return storageKeyFamilies(resolveStorageKeys(config)).flatMap((family) => [
+		family.consent,
+		family.vendors,
+	]);
 };
 
 /**

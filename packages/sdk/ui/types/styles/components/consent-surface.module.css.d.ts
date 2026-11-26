@@ -1,6 +1,7 @@
 declare const styles: {
   readonly "actionGroup": string;
   readonly "card": string;
+  readonly "close": string;
   readonly "consentSurfaceFadeIn": string;
   readonly "consentSurfaceFadeOut": string;
   readonly "consentSurfaceRise": string;

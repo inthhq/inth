@@ -42,6 +42,7 @@
 	import { portal } from '../actions/portal';
 	import { getConsentContext } from '../get-consent-context.svelte';
 	import { getThemeContext } from '../get-theme-context';
+	import { getSessionSurface, ignoreHostProp } from '../session-binding';
 	import { TRIGGER_SHEETS } from '../surface-styles';
 	import { holdIdleDialogWarming, warmDialog } from '../warm-dialog';
 	import { useOptOutConfirmationState } from './confirmation/use-opt-out-confirmation-state.svelte';
@@ -103,15 +104,33 @@
 			showWhen,
 		})
 	);
-	const labels = $derived(resolveTriggerLabels(consent.state.copy));
+	// Contract 2: the trigger and its toolbar take the pack's `trigger.label`;
+	// the DevTools item, a development tool, keeps the SDK's.
+	const session = getSessionSurface();
+	const labels = $derived.by(() => {
+		const stock = resolveTriggerLabels(consent.state.copy);
+		if (!session) {
+			return stock;
+		}
+		const pack = session.state.slots['trigger.label'];
+		return { ...stock, label: pack, toolbarLabel: pack };
+	});
 	const optOutLink = $derived(
 		resolveOptOutLink(
 			consent.state.copy,
 			consent.state.presentation?.optOutLink
 		)
 	);
+	// Contract 2: a host `ariaLabel` is ignored.
+	$effect(() => {
+		if (session && ariaLabel !== undefined) {
+			ignoreHostProp('ConsentDialogTrigger', 'ariaLabel', 'text');
+		}
+	});
 	const preferencesLabel = $derived(
-		ariaLabel ?? (isOptOut ? optOutLink.label : labels.label)
+		session
+			? labels.label
+			: (ariaLabel ?? (isOptOut ? optOutLink.label : labels.label))
 	);
 
 	// Load the deferred dialog before the first click, but only while the

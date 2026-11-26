@@ -42,11 +42,28 @@ export const storyKey = function storyKey(entry: StoryEntry): string {
 	return `${stripped}/${entry.name}`;
 };
 
+/**
+ * The order a pair lists its frameworks in. The first one present is the
+ * baseline the others are compared against, so a pair without React has
+ * the same baseline (and its allowlist entries the same keys) whatever
+ * order a run enables the frameworks in.
+ */
+const BASELINE_ORDER = ['react', 'svelte', 'vue', 'astro', 'angular', 'solid'];
+
+const baselineRank = (framework: string): number => {
+	const rank = BASELINE_ORDER.indexOf(framework);
+	return rank === -1 ? BASELINE_ORDER.length : rank;
+};
+
 export const pairStories = function pairStories(
 	entriesByFramework: Readonly<Record<string, readonly StoryEntry[]>>
 ): PairedStory[] {
 	const byKey = new Map<string, Record<string, StoryEntry>>();
-	for (const [framework, entries] of Object.entries(entriesByFramework)) {
+	const frameworks = Object.keys(entriesByFramework).sort(
+		(a, b) => baselineRank(a) - baselineRank(b)
+	);
+	for (const framework of frameworks) {
+		const entries = entriesByFramework[framework] ?? [];
 		for (const entry of entries) {
 			const key = storyKey(entry);
 			const existing = byKey.get(key) ?? {};
@@ -189,5 +206,42 @@ export const missingRequiredStories = function missingRequiredStories(
 		const entries = shipped.get(key) ?? {};
 		const missing = adapters.filter((framework) => !entries[framework]);
 		return missing.length > 0 ? [`${key}: ${missing.join(', ')}`] : [];
+	});
+};
+
+/**
+ * The stories of a fully paired title that some framework shipping that
+ * title lacks.
+ *
+ * A title listed here promises the same story set in every framework that
+ * ships it: each story pairs by `title/name`, so a story one framework
+ * names differently (a display `name:` the others lack) or never ships
+ * pairs with nothing and the comparison silently skips it. Unlike
+ * {@link missingRequiredStories}, the set is read from the indexes, so a
+ * story added to React alone fails the run until every other framework
+ * with the title ships it too. A framework without the title (Astro keeps
+ * its contract-2 stories under their own title) is not held to it.
+ *
+ * @param entriesByFramework - Each enabled framework's index.
+ * @param titles - Framework-neutral titles (e.g. `Core/Consent Session
+ *   (contract 2)`) whose stories must pair across every framework shipping
+ *   them.
+ * @returns `key: framework, …` for each story a framework with the title
+ *   lacks.
+ */
+export const unpairedTitleStories = function unpairedTitleStories(
+	entriesByFramework: Readonly<Record<string, readonly StoryEntry[]>>,
+	titles: readonly string[]
+): string[] {
+	const pairs = pairStories(entriesByFramework);
+	return titles.flatMap((title) => {
+		const titled = pairs.filter((pair) => pair.key.startsWith(`${title}/`));
+		const shipping = Object.keys(entriesByFramework).filter((framework) =>
+			titled.some((pair) => pair.entries[framework])
+		);
+		return titled.flatMap((pair) => {
+			const missing = shipping.filter((framework) => !pair.entries[framework]);
+			return missing.length > 0 ? [`${pair.key}: ${missing.join(', ')}`] : [];
+		});
 	});
 };

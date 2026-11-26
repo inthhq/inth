@@ -71,6 +71,10 @@ export type {
 	RuntimeConsentConfig,
 	UseNetworkBlockerOptions,
 } from './runtime/vue-consent-kernel-context.model';
+export type {
+	SessionSurface,
+	VueConsentSession,
+} from './runtime/session-surface';
 export {
 	manifest,
 	type BrowserManifestModeFactory,

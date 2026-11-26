@@ -1,0 +1,1815 @@
+/**
+ * The behaviour every framework's stock UI shares on a contract-2 session
+ * (impl/sdk.md §4.2–§4.6): the banner's once-per-page lifecycle, the
+ * settings draft and the view it was made in, press routing, rights and
+ * their two-step lift, persistent links, labelled rows, deliveries and
+ * render-check binding. `getState()` is a pure projection of the session
+ * and the controller's own state; timers, visibility and the viewport go
+ * through a {@link SurfaceAdapter}. Frameworks wrap it in their own
+ * reactivity and render its state, calling the actions each state carries.
+ */
+
+import { bindControl, createDomAdapter } from './envelope-binding';
+import type { BindingSession, SurfaceAdapter } from './envelope-binding';
+import {
+	carrierTargets,
+	createSurfaceText,
+	isPhoneWidth,
+	NOTICE_SLOTS,
+	renderedContainerOf,
+	resolveSurfaceLayout,
+	SAVE_CONTROL,
+	surfaceActions,
+	surfaceLinks,
+	surfaceRows,
+} from './envelope-surface';
+import type {
+	CarrierId,
+	SurfaceLayout,
+	SurfaceLayoutInput,
+	SurfaceAction,
+	SurfaceActions,
+	SurfaceContainer,
+	SurfaceControl,
+	SurfaceEnvelope,
+	SurfaceLabel,
+	SurfaceLinks,
+	SurfaceNotice,
+	SurfaceRow,
+	SurfaceText,
+	SurfaceWording,
+} from './envelope-surface';
+import { SURFACE_PANEL_SLOTS, SURFACE_SLOTS } from './surface-slots';
+import type { SurfaceSlot } from './surface-slots';
+import { getTextDirection } from './text-direction';
+
+export type SurfaceSource = 'banner' | 'dialog' | 'widget' | 'custom-ui';
+
+/**
+ * What the person saw when they acted (§3.4 rule 3). Every state carries
+ * one, and the actions on that state are bound to it, so an action is
+ * judged against what was on screen, not against whatever the session
+ * holds when the handler runs.
+ */
+export interface SurfaceView {
+	readonly envelope: SurfaceEnvelope;
+	/**
+	 * `session.capture()` when this view was rendered: what core checks an
+	 * expansion against (restrictions since, policy, wording, language and
+	 * authority).
+	 */
+	readonly capture: SurfaceCapture | null;
+	/** The revision the envelope was built for. */
+	readonly revision: string | undefined;
+	readonly policy: string | undefined;
+	readonly language: string;
+	/** The template set the text came from. */
+	readonly wording: string | undefined;
+	/** Whose choices the view showed (the session's subject). */
+	readonly authority: string | null;
+	/** The site's container this view renders (§4.3); an act records the one on screen. */
+	readonly container: SurfaceContainer;
+}
+
+/** What core's `session.capture()` returns; the controller only passes it back. */
+export interface SurfaceCapture {
+	readonly envelope: SurfaceEnvelope;
+}
+
+/** What the controller sends with each press. */
+export interface SurfacePressOptions {
+	source?: SurfaceSource;
+	value?: boolean;
+	lift?: boolean;
+	right?: string;
+	/** What the person saw when they chose (§3.4 rule 3). */
+	view?: SurfaceCapture;
+	/**
+	 * The container on screen when they chose (§4.3, §10.10): the site's
+	 * container after the phone and blocking fallbacks, e.g. a bottom
+	 * Drawer for an `end` Drawer on a phone.
+	 */
+	container?: SurfaceContainer;
+	/** Epoch ms of a tap made before hydration (§2.5 rule 2). */
+	actionAt?: number;
+}
+
+export interface SurfaceSaveOptions extends SurfacePressOptions {
+	/** The switches the person changed, by control id: the whole save. */
+	draft?: ReadonlyMap<string, boolean>;
+}
+
+export interface SurfacePressResult {
+	ok: boolean;
+	reason?: string;
+	acts?: readonly { readonly requestId: string }[];
+	confirmationRequired?: {
+		control: string;
+		requestId: string;
+		/** When step 2 is no longer accepted, on the session clock. */
+		expiresAt: string;
+	};
+}
+
+/** Formats a wording template; what `session.setWordingFormatter` takes. */
+export type SurfaceWordingFormatter = (
+	template: string,
+	variables: Readonly<Record<string, unknown>>,
+	lang: string
+) => string;
+
+/** The contract-2 session members the controller uses. */
+export interface ControllerSession extends BindingSession {
+	readonly envelope: SurfaceEnvelope | null;
+	readonly view: {
+		readonly wording:
+			| (SurfaceWording & { readonly templateSet?: string })
+			| null;
+		readonly policy: {
+			readonly hash?: string;
+			readonly notices: readonly SurfaceNotice[];
+			/** The pack's `pageBlocking` duty decides whether the banner may block. */
+			readonly duties?: { readonly pageBlocking?: 'forbidden' | 'allowed' };
+			readonly rights?: readonly {
+				readonly id: string;
+				readonly placement: readonly string[];
+			}[];
+		};
+		readonly legalLinks: Readonly<Record<string, string>>;
+		/** The site's services (`/init`), for each vendor's privacy policy link. */
+		readonly services?: readonly {
+			readonly operations: readonly string[];
+			readonly vendor: { readonly privacyPolicyUrl?: string };
+		}[];
+	} | null;
+	readonly subjectId?: string;
+	/**
+	 * The last Close or Continue core accepted on this page load, for the
+	 * current policy: a new object for each. One the controller did not
+	 * make (a host's own `session.dismiss`) ends the banner as its × does.
+	 */
+	readonly dismissed?: { readonly policy: string } | null;
+	/** What the person sees now, to pass with the choice they make in it. */
+	capture: () => SurfaceCapture | null;
+	/**
+	 * Two-step lifts waiting for `confirm`, inside their window on the
+	 * session clock (§10.7). The confirmation shows while core lists its
+	 * request; core republishes when a window closes.
+	 */
+	readonly pendingLifts: readonly {
+		readonly requestId: string;
+		readonly control: string | null;
+		readonly right: string;
+		readonly expiresAt: string;
+	}[];
+	/** A wording slot formatted with the variables acts record (§5.1). */
+	slotText: (slot: string) => SurfaceLabel | null;
+	/** Formats wording with `format` from now on; settings pass the ICU formatter when they open (§2.5). */
+	setWordingFormatter?: (format: SurfaceWordingFormatter) => void;
+	// Methods, so core's session fits: the `view` sent is always an envelope it published.
+	// oxlint-disable-next-line typescript/method-signature-style
+	press(
+		control: string,
+		options?: SurfacePressOptions
+	): Promise<SurfacePressResult>;
+	// oxlint-disable-next-line typescript/method-signature-style
+	save(options?: SurfaceSaveOptions): Promise<SurfacePressResult>;
+	// oxlint-disable-next-line typescript/method-signature-style
+	acknowledge(options?: {
+		source?: SurfaceSource;
+		notice?: string;
+		/** The view the banner showed, whose notice version is acknowledged. */
+		view?: SurfaceCapture;
+		container?: SurfaceContainer;
+		actionAt?: number;
+	}): Promise<SurfacePressResult>;
+	dismiss: (
+		how: 'close' | 'continue',
+		options?: {
+			source?: SurfaceSource;
+			view?: SurfaceCapture;
+			container?: SurfaceContainer;
+			actionAt?: number;
+		}
+	) => Promise<SurfacePressResult>;
+	markDelivered: (target: string) => void;
+	subscribe: (listener: () => void) => () => void;
+	/** Step 2 of the two-step lift `requestId` names (§10.7). */
+	confirm: (
+		requestId: string,
+		options?: { source?: SurfaceSource }
+	) => Promise<SurfacePressResult>;
+	/** Drops that lift: a later confirm is refused and the next lift starts at step 1. */
+	cancel: (requestId: string) => void;
+}
+
+/** What opens and closes the framework's settings surface. */
+export interface SurfaceHost {
+	openSettings: () => void;
+	closeSettings: () => void;
+}
+
+/** A labelled switch row; objection switches follow the purpose rows. */
+export interface SurfaceRowView {
+	readonly id: string;
+	readonly kind: string;
+	/** The control's label (`controlLabelSlot`), empty when the pack sent none. */
+	readonly title: string;
+	readonly lang: string;
+	/** A purpose's description (`control.purpose:<q>.description`). */
+	readonly description: string | undefined;
+	readonly descriptionLang: string | undefined;
+	readonly checked: boolean;
+	readonly disabled: boolean;
+	/** Why the row cannot be pressed (`controlNoteSlot`): guardian step or lock reason. */
+	readonly note: string | undefined;
+	readonly noteLang: string | undefined;
+	readonly children: readonly SurfaceRowView[];
+}
+
+/** One entry of a right link: a single right, or one right of an alternative group. */
+export interface SurfaceRightEntry {
+	readonly control: SurfaceControl;
+	readonly right: string;
+	readonly label: string;
+	readonly exercised: boolean;
+}
+
+/** A carrier's deliveries and the copy it waits for. */
+export interface SurfaceCarrier {
+	/** Notice versions and objection routes it delivers once visible. */
+	readonly targets: readonly string[];
+	/**
+	 * Slots or locked controls with no pack text, or whose text code
+	 * replaced; nothing is delivered while any is listed.
+	 */
+	readonly missing: readonly string[];
+}
+
+/**
+ * Actions bound to the view and source of the state that carries them.
+ * Wrappers call these instead of passing a view back, so a press can never
+ * name another view than the one rendered.
+ */
+export interface SurfaceBoundActions {
+	readonly source: SurfaceSource;
+	/** A footer action: the banner's on `banner.actions`, settings' on `actions`. */
+	act: (action: SurfaceAction, host: SurfaceHost) => void;
+	/**
+	 * {@link SurfaceBoundActions.act}, resolving once core has answered:
+	 * `true` when the action was recorded (a choice or an acknowledgement
+	 * then ends the banner), `false` when core refused it or it failed. A
+	 * surface that holds what it shows while a choice is in flight lets go
+	 * on `false`.
+	 */
+	acted: (action: SurfaceAction, host: SurfaceHost) => Promise<boolean>;
+	press: (
+		control: string,
+		options?: { value?: boolean; right?: string }
+	) => Promise<SurfacePressResult>;
+	/** A right link's title; an alternative group opens settings, which list each right. */
+	pressRight: (control: string, host: SurfaceHost, right?: string) => void;
+	/** A settings switch: objection and step switches press at once, others stage in the draft. */
+	toggle: (control: string, value: boolean) => void;
+	/** "Allow again": a two-step right asks for confirmation first. */
+	lift: (control: string, right?: string) => void;
+	close: () => void;
+	/**
+	 * {@link close} for a surface that holds its state until core answers:
+	 * resolves `true` once the dismissal ended the prompt, `false` when core
+	 * refused it or the controller is gone. Never rejects.
+	 */
+	closed: () => Promise<boolean>;
+	continue: () => void;
+	/** The same actions, recorded under `source` (a headless part records `custom-ui`). */
+	as: (source: SurfaceSource) => SurfaceBoundActions;
+}
+
+/** The banner as it was when it opened; delivery does not change it (§4.3). */
+export interface SurfaceBanner {
+	/**
+	 * The policy this banner opened for (its hash). The same banner keeps
+	 * it when its view is redrawn after a stale choice; another value is
+	 * another banner, which a surface must not take for the one it holds.
+	 */
+	readonly policy: string | undefined;
+	readonly view: SurfaceView;
+	/** The footer as it opened. */
+	readonly footer: SurfaceActions;
+	/** Bound to `view` and source `banner`; objection switches press with the current view. */
+	readonly actions: SurfaceBoundActions;
+	readonly title: SurfaceLabel | null;
+	readonly body: SurfaceLabel | null;
+	/**
+	 * First-layer objection switches and right links, from the current
+	 * envelope: an objection or an exercised right shows at once.
+	 */
+	readonly objections: readonly SurfaceControl[];
+	readonly rights: readonly SurfaceControl[];
+	/**
+	 * The envelope's Close control, only when the site's presentation asks
+	 * for one (`close: true`); by default a notice ends with its
+	 * acknowledgement and a choice with its decision buttons. The stock UI
+	 * draws it as an icon-only × in the container's top corner (inline-end),
+	 * named by the pack's `control.close`, never as a link in the body.
+	 * Pressing it is `actions.close()`: `dismiss('close')`, which records
+	 * what the pack says closing means. A host that draws its own Close
+	 * calls `actions.close()` whether or not this is set.
+	 */
+	readonly close: SurfaceControl | undefined;
+	readonly carriers: Partial<Record<CarrierId, SurfaceCarrier>>;
+}
+
+/** A lift waiting for its confirmation (§10.7). */
+export interface SurfaceConfirm {
+	readonly control: string;
+	readonly right: string | undefined;
+	readonly requestId: string;
+	/** Epoch ms of core's deadline on the session clock, for display; core closes the window. */
+	readonly deadline: number;
+	/** Times the lift was asked for again while this was open: the surface nudges it. */
+	readonly nudges: number;
+}
+
+export interface SurfaceState {
+	readonly envelope: SurfaceEnvelope | null;
+	/** The view this state rendered; `actions` are bound to it. */
+	readonly view: SurfaceView | null;
+	/** Settings actions: bound to `view`, source `dialog`. */
+	readonly actions: SurfaceBoundActions;
+	/**
+	 * Every word the stock UI shows, from the pack only: `text.ui(slot)`
+	 * for a named slot, `text.label(control)` for a control,
+	 * `text.descriptionOf` and `text.noteOf` for rows. A missing slot is
+	 * listed in `errors` and renders as empty text.
+	 */
+	readonly text: SurfaceText;
+	/** Each named slot's text (`text.ui`), for templates that read a record. */
+	readonly slots: Readonly<Record<SurfaceSlot, string>>;
+	/** The banner while it is open: from the first time a first layer is due until answered. */
+	readonly banner: SurfaceBanner | null;
+	/** The banner's footer, `banner?.footer`. */
+	readonly first: SurfaceActions | null;
+	/** The banner's `firstLayer.title` and `firstLayer.body` text. */
+	readonly title: string | undefined;
+	readonly description: string | undefined;
+	readonly settings: SurfaceActions | null;
+	/**
+	 * The envelope's container: the site's choice from its project config.
+	 * While the banner is open, `container`, `layout` and `blocking` come
+	 * from the view it opened with. For a `data-*` attribute use
+	 * `layout.desktop.placement`.
+	 */
+	readonly container: SurfaceContainer | null;
+	/**
+	 * The banner's Card, Banner or Drawer on each viewport, as the stock
+	 * `ConsentBanner` takes it (`container`): the envelope's container and
+	 * edge style through `resolveLayout`. Pick `phone` where
+	 * `PHONE_LAYOUT_QUERY` matches, as under contract 1.
+	 */
+	readonly layout: SurfaceLayout | null;
+	/** Whether the banner blocks the page on desktop (`layout.desktop.blocking`). */
+	readonly blocking: boolean;
+	readonly rows: readonly SurfaceRow[];
+	readonly rowViews: readonly SurfaceRowView[];
+	readonly links: SurfaceLinks | null;
+	/**
+	 * The links required on every page, whatever surface the host mounts
+	 * (§4.2): rights placed as persistent links, the notice at collection,
+	 * the signal line and the settings link carrying an objectable notice.
+	 * `actions` records source `widget`.
+	 */
+	readonly persistent: {
+		readonly rights: readonly SurfaceControl[];
+		readonly noticeAtCollection: SurfaceControl | undefined;
+		readonly signalStatus: SurfaceControl | undefined;
+		readonly settings: SurfaceControl | undefined;
+		readonly actions: SurfaceBoundActions;
+		/** The region's accessible name (`links.label`), distinct from the settings link's. */
+		readonly label: string;
+	};
+	/** Each right of an alternative group separately, as settings list them. */
+	readonly rightEntries: readonly SurfaceRightEntry[];
+	/** Footer action labels (`control.<control id>`, Save `control.save`); empty when missing. */
+	readonly labels: Partial<Record<SurfaceAction, string>>;
+	readonly confirm: SurfaceConfirm | null;
+	/** `note.stale-view`, shown after core refused a choice made in a view that has since changed. */
+	readonly staleNote: string | undefined;
+	/** Whether the settings draft changes a control, so Save has something to record. */
+	readonly dirty: boolean;
+	/**
+	 * Each operation's vendor privacy policy, by operation key, where the
+	 * session's services give one: the link in a vendor table's row.
+	 */
+	readonly vendorPolicies: Readonly<Record<string, string>>;
+	/** Persistent carriers; the banner's are on `banner.carriers`. */
+	readonly carriers: Partial<Record<CarrierId, SurfaceCarrier>>;
+	/**
+	 * Missing required copy, one line per carrier, locked control or slot
+	 * the pack did not send: a development error and a render-check
+	 * failure. Each line is logged once with `console.error`.
+	 */
+	readonly errors: readonly string[];
+	readonly noticeHref: string;
+	/** `status.exercised`. */
+	readonly exercisedText: string;
+	/** `control.lift`. */
+	readonly liftText: string;
+	/** `control.close`. */
+	readonly closeText: string;
+	/** `confirm.lift`. */
+	readonly confirmText: string;
+	/** `confirm.lift.yes`. */
+	readonly confirmYesText: string;
+	/** `control.cancel`. */
+	readonly cancelText: string;
+}
+
+export interface SurfaceController {
+	getState: () => SurfaceState;
+	subscribe: (listener: () => void) => () => void;
+	/**
+	 * A footer action on the banner (`first`) or in settings. Prefer the
+	 * bound `state.banner.actions.act` and `state.actions.act`.
+	 */
+	act: (
+		action: SurfaceAction,
+		layer: 'first' | 'settings',
+		host: SurfaceHost,
+		view?: SurfaceView | null,
+		source?: SurfaceSource
+	) => void;
+	press: (
+		control: string,
+		options?: { source?: SurfaceSource; value?: boolean },
+		view?: SurfaceView | null
+	) => Promise<SurfacePressResult>;
+	pressRight: (
+		control: string,
+		layer: 'first' | 'settings',
+		host: SurfaceHost,
+		right?: string,
+		view?: SurfaceView | null,
+		source?: SurfaceSource
+	) => void;
+	lift: (
+		control: string,
+		right?: string,
+		view?: SurfaceView | null,
+		source?: SurfaceSource
+	) => void;
+	/** Confirms the open lift: step 2 under step 1's request. */
+	confirmLift: (source?: SurfaceSource) => Promise<SurfacePressResult>;
+	cancelLift: () => void;
+	/** Close: `dismiss('close')` with the banner's view. */
+	close: (view?: SurfaceView | null, source?: SurfaceSource) => void;
+	/** An explicit Continue: `dismiss('continue')` with the banner's view. */
+	continue: (view?: SurfaceView | null, source?: SurfaceSource) => void;
+	toggle: (
+		control: string,
+		value: boolean,
+		view?: SurfaceView | null,
+		source?: SurfaceSource
+	) => void;
+	/** Escape or Cancel on settings: closes them and drops the draft; nothing is recorded. */
+	closeSettings: (host: SurfaceHost) => void;
+	/**
+	 * Call when the settings surface first opens: loads the ICU wording
+	 * formatter with the settings code and hands it to the session (§2.5).
+	 */
+	settingsOpened: () => void;
+	/** Records a tap made on the server-rendered banner before hydration (§2.5 rule 2). */
+	replayTap: (
+		tap: { action: string; at: number; prompt: string | null },
+		host: SurfaceHost
+	) => boolean;
+	bind: (control: string, element: Element) => () => void;
+	/**
+	 * Delivers `carrier`'s targets once `element` is visible for a frame,
+	 * and watches again whenever what the carrier delivers changes. `code`
+	 * marks text code replaced on that element: it delivers nothing.
+	 */
+	observe: (
+		carrier: CarrierId,
+		element: Element,
+		options?: { code?: boolean }
+	) => () => void;
+	/** The viewport width, for hosts without `matchMedia`; it only decides the container an act records. */
+	setViewportWidth: (width: number) => void;
+	/**
+	 * The host's prompt presentation. Under contract 2 only
+	 * `blockUntilChoice` is read: the envelope's container and edge style
+	 * decide the layout, and a host `container` or `edgeStyle` logs a
+	 * one-time development warning.
+	 */
+	setPresentation: (presentation: SurfaceLayoutInput['presentation']) => void;
+	/** Stops every observer, timer and subscription. */
+	dispose: () => void;
+}
+
+/** First paint renders at this width on every runtime, server included. */
+export const FIRST_PAINT_WIDTH = 1024;
+
+const ANSWERS_FIRST_LAYER = new Set(['accept-all', 'reject-all']);
+const PRESSES_AT_ONCE = new Set(['objection-switch', 'consent-step']);
+
+/** What the draft edit `id` made in `seen` no longer matches in `now`. */
+const changedSince = function changedSince(
+	seen: SurfaceEnvelope,
+	now: SurfaceEnvelope,
+	id: string
+): boolean {
+	const before = seen.controls.find((c) => c.id === id);
+	const after = now.controls.find((c) => c.id === id);
+	return (
+		after === undefined ||
+		before?.value !== after.value ||
+		before?.disabled !== after.disabled ||
+		before?.lockReason !== after.lockReason
+	);
+};
+
+// Typed here so the UI needs no Node types; bundlers replace the expression.
+declare const process: { env: { NODE_ENV?: string } };
+
+const isProduction = (): boolean => {
+	try {
+		return process.env.NODE_ENV === 'production';
+	} catch {
+		return false;
+	}
+};
+
+let warnedPresentation = false;
+
+/**
+ * The host's `blockUntilChoice`. Contract 2 takes the container and edge
+ * style from the envelope, so a host that passes either hears it once.
+ */
+const hostBlocking = function hostBlocking(
+	presentation: SurfaceLayoutInput['presentation']
+): boolean | undefined {
+	if (
+		!warnedPresentation &&
+		(presentation?.container !== undefined ||
+			presentation?.edgeStyle !== undefined) &&
+		!isProduction()
+	) {
+		warnedPresentation = true;
+		console.warn(
+			'[inth] A contract-2 session takes its container and edge style from the project config (the envelope); the `container` and `edgeStyle` you passed are ignored.'
+		);
+	}
+	return presentation?.blockUntilChoice;
+};
+
+const loadFormatter = async (): Promise<SurfaceWordingFormatter> => {
+	const { formatMessage } = await import('@inth/policy-packs/message');
+	return (template, variables) => formatMessage(template, variables as never);
+};
+
+// oxlint-disable-next-line max-lines-per-function, max-statements -- One closure over the session, its draft and listeners.
+export const createSurfaceController = function createSurfaceController(
+	session: ControllerSession,
+	options: {
+		adapter?: SurfaceAdapter;
+		/** Without `matchMedia`, the width a responsive act is recorded at until the viewport is read. */
+		viewportWidth?: number;
+		/** Loads the formatter `settingsOpened` hands the session; the ICU one by default. */
+		loadFormatter?: () => Promise<SurfaceWordingFormatter>;
+		/** The host's prompt presentation; only `blockUntilChoice` is read (see {@link SurfaceController.setPresentation}). */
+		presentation?: SurfaceLayoutInput['presentation'];
+	} = {}
+): SurfaceController {
+	const adapter = options.adapter ?? createDomAdapter();
+	const listeners = new Set<() => void>();
+	const running = new Set<() => void>();
+	const delivered = new Set<string>();
+	const reported = new Set<string>();
+	const draft = new Map<string, boolean>();
+	let draftView: SurfaceView | null = null;
+	let width = options.viewportWidth ?? FIRST_PAINT_WIDTH;
+	let blockUntilChoice = hostBlocking(options.presentation);
+	let confirm: SurfaceConfirm | null = null;
+	/** The surface the open question was last asked on: a prompt's ends with it. */
+	let confirmFrom: SurfaceSource | undefined;
+	/**
+	 * Edits staged so far, with each switch's last one and the view it was
+	 * made in, and prompts ended: what a slow answer compares with.
+	 */
+	let edits = 0;
+	const stagedAt = new Map<
+		string,
+		{ at: number; view: SurfaceView | null | undefined }
+	>();
+	let prompts = 0;
+	let staleNote = false;
+	let formatterAsked = false;
+	// The banner: unseen, open until answered, then done for this page load
+	// and this policy (§4.3).
+	type Shown = Omit<SurfaceBanner, 'actions' | 'policy'>;
+	let banner: {
+		phase: 'unseen' | 'open' | 'done';
+		policy: string | undefined;
+		shown: Shown | null;
+	} = { phase: 'unseen', policy: undefined, shown: null };
+	let local = 0;
+	let cached: SurfaceState | null = null;
+	let cachedFrom: {
+		envelope: unknown;
+		dismissed: unknown;
+		view: unknown;
+		local: number;
+		lifts: string;
+	} | null = null;
+	let unsubscribe: (() => void) | null = null;
+	let disposed = false;
+	/** Dismissals this controller has in flight, and core's last one it has followed. */
+	let dismissing = 0;
+	let seenDismissal: unknown = null;
+
+	interface Watch {
+		readonly carrier: CarrierId;
+		readonly element: Element;
+		readonly code: boolean;
+		armed: string | null;
+		stop: (() => void) | null;
+	}
+	const watches = new Set<Watch>();
+
+	const track = function track(cancel: () => void): () => void {
+		const stop = () => {
+			running.delete(stop);
+			cancel();
+		};
+		running.add(stop);
+		return stop;
+	};
+
+	/** Reports a slot the pack did not send, once per page. */
+	const reportMissing = function reportMissing(slot: string): void {
+		const error = `${slot}: no pack wording for this slot`;
+		if (!reported.has(error)) {
+			reported.add(error);
+			console.error(`@inth/sdk: ${error}; it renders empty.`);
+		}
+	};
+
+	const textNow = (
+		onMissing: (slot: string) => void = reportMissing
+	): SurfaceText =>
+		createSurfaceText(
+			{
+				language: session.view?.wording?.language ?? 'en',
+				slotText: (slot) => session.slotText(slot),
+				template: (slot) => {
+					const row = session.view?.wording?.slots.find(([id]) => id === slot);
+					return row ? { lang: row[3], locked: row[2], text: row[1] } : null;
+				},
+			},
+			getTextDirection,
+			onMissing
+		);
+
+	const viewOf = (env: SurfaceEnvelope, text: SurfaceText): SurfaceView => ({
+		authority: session.subjectId ?? null,
+		capture: session.capture(),
+		container: env.container,
+		envelope: env,
+		language: text.language,
+		policy: session.view?.policy.hash,
+		revision: env.controls[0]?.viewRevision,
+		wording: session.view?.wording?.templateSet,
+	});
+
+	/** The layout `env` renders with: its own container, blocking as the host asks and the pack allows. */
+	const layoutOf = (env: SurfaceEnvelope): SurfaceLayout =>
+		resolveSurfaceLayout(env, {
+			blockUntilChoice,
+			pageBlocking: session.view?.policy.duties?.pageBlocking,
+		});
+
+	/** The container on screen now, by the media query the stock banner picks its layout with. */
+	const onScreen = function onScreen(view: SurfaceView): SurfaceContainer {
+		const layout = layoutOf(view.envelope);
+		const phone = adapter.narrow?.() ?? isPhoneWidth(width);
+		return renderedContainerOf(phone ? layout.phone : layout.desktop);
+	};
+
+	const carriersOf = function carriersOf(
+		env: SurfaceEnvelope,
+		text: SurfaceText,
+		keep: (id: CarrierId) => boolean
+	): Partial<Record<CarrierId, SurfaceCarrier>> {
+		const targets = carrierTargets(env, session.view?.policy.notices ?? []);
+		const links = surfaceLinks(env);
+		const unsent = (label: SurfaceLabel | null) =>
+			!label || label.code === true;
+		const copy: Partial<Record<CarrierId, string | undefined>> = {
+			firstLayer: unsent(text.slot(NOTICE_SLOTS.firstLayerBody))
+				? NOTICE_SLOTS.firstLayerBody
+				: undefined,
+			noticeAtCollection:
+				links.noticeAtCollection &&
+				unsent(text.labelOf(links.noticeAtCollection))
+					? NOTICE_SLOTS.noticeAtCollection
+					: undefined,
+			settingsLink:
+				links.settings && unsent(text.labelOf(links.settings))
+					? NOTICE_SLOTS.settingsLink
+					: undefined,
+		};
+		const out: Partial<Record<CarrierId, SurfaceCarrier>> = {};
+		for (const [id, list] of Object.entries(targets) as [
+			CarrierId,
+			readonly string[],
+		][]) {
+			if (!keep(id)) {
+				continue;
+			}
+			const objection = id.startsWith('objection:')
+				? env.controls.find((c) => `objection:${c.id}` === id)
+				: undefined;
+			const missing =
+				copy[id] ??
+				(objection && unsent(text.labelOf(objection))
+					? objection.id
+					: undefined);
+			out[id] = { missing: missing ? [missing] : [], targets: list };
+		}
+		return out;
+	};
+
+	const placedPersistent = (control: SurfaceControl): boolean =>
+		(control.rights ?? []).some((id) =>
+			session.view?.policy.rights
+				?.find((r) => r.id === id)
+				?.placement.includes('persistent-link')
+		);
+
+	const snapshotBanner = function snapshotBanner(env: SurfaceEnvelope): Shown {
+		const text = textNow();
+		const links = surfaceLinks(env);
+		return {
+			body: text.slot(NOTICE_SLOTS.firstLayerBody),
+			carriers: carriersOf(
+				env,
+				text,
+				(id) => id === 'firstLayer' || id.startsWith('objection:')
+			),
+			close: links.close?.layer === 'first' ? links.close : undefined,
+			footer: surfaceActions(env, 'first'),
+			objections: links.objections.filter((c) => c.layer === 'first'),
+			rights: links.rights.filter(
+				(c) => c.layer === 'first' && !placedPersistent(c)
+			),
+			title: text.slot(NOTICE_SLOTS.firstLayerTitle),
+			view: viewOf(env, text),
+		};
+	};
+
+	/**
+	 * Ends the open banner while a state is read: it counts as an ended
+	 * prompt, and a lift it asked for is no longer asked, confirmed or not.
+	 */
+	const endBannerInRead = function endBannerInRead(): void {
+		if (banner.phase !== 'open') {
+			return;
+		}
+		prompts += 1;
+		if (confirm && confirmFrom === 'banner') {
+			const { requestId } = confirm;
+			confirm = null;
+			confirmFrom = undefined;
+			// Core takes it back once this read is over: a snapshot
+			// being read publishes nothing.
+			queueMicrotask(() => {
+				// Unless another surface has asked for it since.
+				if (!disposed && confirm?.requestId !== requestId) {
+					session.cancel(requestId);
+				}
+			});
+		}
+	};
+
+	/**
+	 * Follows a Close or Continue core accepted that this controller did not
+	 * make (a host's own `session.dismiss`): it ends this policy's banner as
+	 * the banner's own × does, and the switches staged before it are dropped
+	 * (§3.4, §4.3). Core keeps the prompt ended for this page load, so a
+	 * banner not opened yet stays closed.
+	 */
+	const followDismissal = function followDismissal(
+		policy: string | undefined
+	): void {
+		const dismissal = session.dismissed ?? null;
+		// One of the controller's own is followed by its own answer.
+		if (dismissing > 0 || dismissal === seenDismissal) {
+			return;
+		}
+		seenDismissal = dismissal;
+		if (
+			dismissal === null ||
+			dismissal.policy !== policy ||
+			banner.phase === 'done'
+		) {
+			return;
+		}
+		if (banner.phase === 'open') {
+			endBannerInRead();
+			draft.clear();
+			stagedAt.clear();
+			draftView = null;
+			staleNote = false;
+		}
+		banner = { phase: 'done', policy, shown: null };
+	};
+
+	/** Opens the banner the first time a first layer is due, once per page and policy. */
+	const reconcile = function reconcile(): void {
+		const env = session.envelope;
+		const policy = session.view?.policy.hash;
+		if (banner.policy !== policy) {
+			// Another policy's banner is another prompt: a lift the old one
+			// asked for is not asked on the new, answered yet or not.
+			endBannerInRead();
+			banner = { phase: 'unseen', policy, shown: null };
+		}
+		followDismissal(policy);
+		if (
+			env === null ||
+			env.firstLayer === 'none' ||
+			banner.phase !== 'unseen'
+		) {
+			return;
+		}
+		banner = { phase: 'open', policy, shown: snapshotBanner(env) };
+	};
+
+	/** A row's label, description and note, each with its language. */
+	const labelled = function labelled(
+		text: SurfaceText,
+		control: SurfaceControl
+	): Omit<SurfaceRowView, 'checked' | 'children' | 'disabled'> {
+		const label = text.labelOf(control);
+		const description = text.descriptionOf(control);
+		const note = text.noteOf(control);
+		return {
+			description: description?.text,
+			descriptionLang: description?.lang,
+			id: control.id,
+			kind: control.kind,
+			lang: label?.lang ?? text.language,
+			note: note?.text,
+			noteLang: note?.lang,
+			title: label?.text ?? '',
+		};
+	};
+
+	const rowView = function rowView(
+		text: SurfaceText,
+		row: SurfaceRow
+	): SurfaceRowView {
+		const { control } = row;
+		return {
+			...labelled(text, control),
+			checked: row.checked,
+			children: row.children.map((child) => rowView(text, child)),
+			disabled: row.disabled,
+		};
+	};
+
+	const rightEntriesOf = (text: SurfaceText, links: SurfaceLinks | null) =>
+		(links?.rights ?? []).flatMap((control) =>
+			(control.rights ?? []).map((right) => ({
+				control,
+				exercised: control.exercised?.includes(right) ?? false,
+				label:
+					(control.rights?.length ?? 0) > 1
+						? (text.slot(`control.right:${right}`)?.text ?? text.label(control))
+						: text.label(control),
+				right,
+			}))
+		);
+
+	const confirmNow = function confirmNow(): SurfaceConfirm | null {
+		// Core lists a step 1 only inside its window on the session clock.
+		return confirm &&
+			session.pendingLifts.some((p) => p.requestId === confirm?.requestId)
+			? confirm
+			: null;
+	};
+
+	// oxlint-disable-next-line complexity -- One projection of the envelope.
+	const compute = function compute(): SurfaceState {
+		const env = session.envelope;
+		const missing = new Set<string>();
+		const text = textNow((slot) => {
+			missing.add(slot);
+			reportMissing(slot);
+		});
+		const slots = Object.fromEntries(
+			SURFACE_SLOTS.map((id) => [id, env ? text.ui(id) : ''])
+		) as Record<SurfaceSlot, string>;
+		// The panel's own wording must come from the pack too.
+		if (env) {
+			for (const id of SURFACE_PANEL_SLOTS) {
+				text.panelOf(id);
+			}
+		}
+		// Every control's label, description and note must come from the pack.
+		for (const c of env?.controls ?? []) {
+			text.labelOf(c);
+			text.descriptionOf(c);
+			text.noteOf(c);
+		}
+		const view = env ? viewOf(env, text) : null;
+		const shown = banner.phase === 'open' ? banner.shown : null;
+		// The banner's own view: delivery that ends the first layer does not move it.
+		const layoutEnv = shown?.view.envelope ?? env;
+		const layout = layoutEnv ? layoutOf(layoutEnv) : null;
+		const settings = env ? surfaceActions(env, 'settings') : null;
+		const labels: Partial<Record<SurfaceAction, string>> = {};
+		for (const actions of [settings, shown?.footer]) {
+			for (const [action, id] of Object.entries(actions?.controls ?? {})) {
+				labels[action as SurfaceAction] =
+					id === SAVE_CONTROL
+						? text.ui('control.save')
+						: (text.slot(`control.${id}`)?.text ?? '');
+			}
+		}
+		const links = env ? surfaceLinks(env) : null;
+		const rows = env ? surfaceRows(env, draft) : [];
+		const legal = session.view?.legalLinks ?? {};
+		const carriers = env
+			? carriersOf(
+					env,
+					text,
+					(id) => id === 'noticeAtCollection' || id === 'settingsLink'
+				)
+			: {};
+		const errors = [
+			...Object.entries({ ...shown?.carriers, ...carriers }).flatMap(
+				([id, c]) =>
+					c && c.missing.length > 0
+						? [`${id}: no pack wording for ${c.missing.join(', ')}`]
+						: []
+			),
+			...(env?.controls ?? [])
+				.filter((c) => c.locked && !text.labelOf(c))
+				.map((c) => `${c.id}: no pack wording for this locked control`),
+			...[...missing].map((slot) => `${slot}: no pack wording for this slot`),
+		];
+		const shownBanner: SurfaceBanner | null = shown
+			? {
+					...shown,
+					// oxlint-disable-next-line no-use-before-define -- `compute` runs only once a state is read, after every action exists.
+					actions: makeActions('first', () => shown.view, 'banner'),
+					objections: shown.objections.map(
+						(c) =>
+							env?.controls.find((now) => now.id === c.id) ?? {
+								...c,
+								disabled: true,
+							}
+					),
+					policy: banner.policy,
+					// A right's status shows as soon as it is exercised.
+					rights: shown.rights.map(
+						(c) => env?.controls.find((now) => now.id === c.id) ?? c
+					),
+				}
+			: null;
+		return {
+			// oxlint-disable-next-line no-use-before-define -- As above.
+			actions: makeActions('settings', () => view, 'dialog'),
+			banner: shownBanner,
+			blocking: layout?.desktop.blocking ?? false,
+			cancelText: slots['control.cancel'],
+			carriers,
+			closeText: slots['control.close'],
+			confirm: confirmNow(),
+			confirmText: slots['confirm.lift'],
+			confirmYesText: slots['confirm.lift.yes'],
+			container: layoutEnv?.container ?? null,
+			description: shown?.body?.text,
+			dirty: [...draft].some(([id, value]) => {
+				const control = env?.controls.find((c) => c.id === id);
+				return control !== undefined && value !== (control.value === true);
+			}),
+			envelope: env,
+			errors,
+			exercisedText: slots['status.exercised'],
+			first: shown?.footer ?? null,
+			labels,
+			layout,
+			liftText: slots['control.lift'],
+			links,
+			noticeHref:
+				(links?.noticeAtCollection && legal[links.noticeAtCollection.id]) ??
+				legal.privacyPolicy ??
+				'#',
+			persistent: {
+				// oxlint-disable-next-line no-use-before-define -- As above.
+				actions: makeActions('first', () => view, 'widget'),
+				label: slots['links.label'],
+				noticeAtCollection: links?.noticeAtCollection,
+				rights: (links?.rights ?? []).filter(placedPersistent),
+				settings: links?.settings,
+				signalStatus: links?.signalStatus,
+			},
+			rightEntries: rightEntriesOf(text, links),
+			rowViews: [
+				...rows.map((row) => rowView(text, row)),
+				...(links?.objections ?? []).map((c) => ({
+					...labelled(text, c),
+					checked: c.value === true,
+					children: [],
+					disabled: c.disabled === true,
+				})),
+			],
+			rows,
+			settings,
+			slots,
+			staleNote: staleNote ? slots['note.stale-view'] : undefined,
+			text,
+			title: shown?.title?.text,
+			vendorPolicies: Object.fromEntries(
+				(session.view?.services ?? []).flatMap((service) => {
+					const url = service.vendor.privacyPolicyUrl;
+					return url
+						? service.operations.map((operation) => [operation, url])
+						: [];
+				})
+			),
+			view,
+		};
+	};
+
+	const liftsKey = () => session.pendingLifts.map((p) => p.requestId).join(' ');
+
+	// The same envelope, view and local state give the same state object,
+	// subscribed or not, so a framework can compare snapshots by identity.
+	const getState = (): SurfaceState => {
+		const { envelope, view } = session;
+		const dismissed = session.dismissed ?? null;
+		if (
+			cached === null ||
+			cachedFrom?.envelope !== envelope ||
+			cachedFrom.dismissed !== dismissed ||
+			cachedFrom.view !== view ||
+			cachedFrom.local !== local ||
+			cachedFrom.lifts !== (confirm ? liftsKey() : '')
+		) {
+			reconcile();
+			// Keyed once reconciling is done, which may have ended a question,
+			// and before the state is built: a lift that expires while it is
+			// built leaves a key that is behind, so the next read builds again.
+			const lifts = confirm ? liftsKey() : '';
+			cached = compute();
+			cachedFrom = { dismissed, envelope, lifts, local, view };
+			for (const error of cached.errors) {
+				if (!reported.has(error)) {
+					reported.add(error);
+					console.error(
+						`@inth/sdk: ${error}; nothing it carries is delivered.`
+					);
+				}
+			}
+		}
+		return cached;
+	};
+
+	const carriedBy = (state: SurfaceState, carrier: CarrierId) =>
+		carrier === 'firstLayer' || carrier.startsWith('objection:')
+			? state.banner?.carriers[carrier]
+			: state.carriers[carrier];
+
+	/** (Re)watches `watch` when what its carrier still has to deliver changed. */
+	const arm = function arm(watch: Watch): void {
+		const seen = carriedBy(getState(), watch.carrier);
+		const owed =
+			seen && !watch.code && seen.missing.length === 0
+				? seen.targets.filter((t) => !delivered.has(t))
+				: [];
+		const key = owed.length > 0 ? owed.join('\n') : null;
+		if (key === watch.armed && (key === null || watch.stop)) {
+			return;
+		}
+		watch.stop?.();
+		watch.stop = null;
+		watch.armed = key;
+		if (key === null) {
+			return;
+		}
+		watch.stop = adapter.observeVisible(watch.element, () => {
+			watch.stop = null;
+			watch.armed = null;
+			// At the frame: deliver only what the carrier still renders.
+			const still = carriedBy(getState(), watch.carrier);
+			if (!still || still.missing.length > 0) {
+				return;
+			}
+			for (const target of owed) {
+				if (still.targets.includes(target) && !delivered.has(target)) {
+					delivered.add(target);
+					session.markDelivered(target);
+				}
+			}
+		});
+	};
+
+	const notify = function notify(): void {
+		local += 1;
+		for (const watch of watches) {
+			arm(watch);
+		}
+		for (const listener of listeners) {
+			listener();
+		}
+	};
+
+	const answered = function answered(): void {
+		if (banner.phase !== 'done') {
+			prompts += 1;
+			banner = {
+				phase: 'done',
+				policy: session.view?.policy.hash,
+				shown: null,
+			};
+			notify();
+		}
+	};
+
+	/** Takes back a lift's open question, unconfirmed; whether one was open. */
+	const dropConfirm = function dropConfirm(): boolean {
+		if (!confirm) {
+			return false;
+		}
+		session.cancel(confirm.requestId);
+		confirm = null;
+		confirmFrom = undefined;
+		return true;
+	};
+
+	/**
+	 * Core refused a choice made in a view that changed (§3.4 rule 3): show
+	 * the current one, keep only edits to controls that did not change, and
+	 * say so. Nothing retries with the old view.
+	 */
+	const rebase = function rebase(): void {
+		const env = session.envelope;
+		if (banner.phase === 'open') {
+			if (env === null || env.firstLayer === 'none') {
+				prompts += 1;
+				// Its open question goes with it.
+				if (confirmFrom === 'banner') {
+					dropConfirm();
+				}
+				banner = { ...banner, phase: 'done', shown: null };
+			} else {
+				banner = { ...banner, shown: snapshotBanner(env) };
+			}
+		}
+		if (draftView && env) {
+			for (const id of [...draft.keys()]) {
+				// Against the view the switch itself was staged in: one made
+				// after the change it is refused for has seen it.
+				const seen = stagedAt.get(id)?.view ?? draftView;
+				if (changedSince(seen.envelope, env, id)) {
+					draft.delete(id);
+					stagedAt.delete(id);
+				}
+			}
+			draftView = draft.size > 0 ? viewOf(env, textNow()) : null;
+			// What is left was shown again in this view.
+			for (const edit of stagedAt.values()) {
+				edit.view = draftView;
+			}
+		}
+		staleNote = true;
+		notify();
+	};
+
+	/** What every act carries: the view it was made in and the container on screen (§3.4 rule 3, §4.3). */
+	const stamp = function stamp(
+		view: SurfaceView | null | undefined
+	): SurfacePressOptions {
+		const shownIn = view ?? getState().view;
+		if (!shownIn) {
+			return {};
+		}
+		const out: SurfacePressOptions = { container: onScreen(shownIn) };
+		if (shownIn.capture) {
+			out.view = shownIn.capture;
+		}
+		return out;
+	};
+
+	const settled = async function settled<T extends SurfacePressResult>(
+		result: Promise<T>
+	): Promise<T> {
+		const out = await result;
+		if (!disposed && !out.ok && out.reason === 'stale-view') {
+			rebase();
+		} else if (!disposed && out.ok && staleNote) {
+			staleNote = false;
+			notify();
+		}
+		return out;
+	};
+
+	const openConfirm = function openConfirm(
+		control: string,
+		right: string | undefined,
+		step: { requestId: string; expiresAt: string },
+		source: SurfaceSource | undefined
+	): void {
+		// A question another surface has open is never the banner's for
+		// asking again: only the banner's own ends with the prompt.
+		if (confirm?.requestId !== step.requestId || source !== 'banner') {
+			confirmFrom = source;
+		}
+		confirm = {
+			control,
+			deadline: Date.parse(step.expiresAt),
+			// Asked for again while its confirmation is open: a nudge.
+			nudges: confirm?.requestId === step.requestId ? confirm.nudges + 1 : 0,
+			requestId: step.requestId,
+			right,
+		};
+		notify();
+	};
+
+	const press = async function press(
+		control: string,
+		pressOptions: SurfacePressOptions,
+		view: SurfaceView | null | undefined
+	): Promise<SurfacePressResult> {
+		const shownIn = (view ?? getState().view)?.envelope;
+		const entry = shownIn?.controls.find((c) => c.id === control);
+		const asked = prompts;
+		const result = await settled(
+			session.press(control, { ...stamp(view), ...pressOptions })
+		);
+		if (disposed) {
+			return result;
+		}
+		if (result.ok && result.confirmationRequired) {
+			// A policy that changed meanwhile has ended the banner that asked,
+			// read yet or not.
+			reconcile();
+			if (confirm?.requestId === result.confirmationRequired.requestId) {
+				// Already open, asked on two surfaces: a banner's answer never
+				// takes the question back from another surface, and another
+				// surface's makes it its own, whichever comes first.
+				if (pressOptions.source !== 'banner') {
+					confirmFrom = pressOptions.source;
+				}
+			} else if (pressOptions.source === 'banner' && prompts !== asked) {
+				// The prompt that asked ended before core answered: its
+				// question is not put to anyone, and the lift stays unconfirmed.
+				session.cancel(result.confirmationRequired.requestId);
+			} else {
+				openConfirm(
+					control,
+					pressOptions.right,
+					result.confirmationRequired,
+					pressOptions.source
+				);
+			}
+		}
+		if (result.ok && entry && ANSWERS_FIRST_LAYER.has(entry.kind)) {
+			answered();
+		}
+		return result;
+	};
+
+	const discardDraft = function discardDraft(): void {
+		if (draft.size > 0 || draftView || staleNote) {
+			draft.clear();
+			stagedAt.clear();
+			draftView = null;
+			staleNote = false;
+			notify();
+		}
+	};
+
+	const settle = async function settle(
+		result: Promise<SurfacePressResult>,
+		host: SurfaceHost
+	): Promise<boolean> {
+		const { ok } = await result;
+		if (!ok || disposed) {
+			return false;
+		}
+		discardDraft();
+		host.closeSettings();
+		answered();
+		// The host may end the session as it closes its settings.
+		return !disposed;
+	};
+
+	const save = function save(
+		source: SurfaceSource,
+		view: SurfaceView | null | undefined
+	): Promise<SurfacePressResult> {
+		// The draft keeps the view of its first edit; a retry sends the same,
+		// until core refuses it as stale and the draft is rebased.
+		return settled(
+			session.save({
+				...stamp(draftView ?? view),
+				draft: new Map(draft),
+				source,
+			})
+		);
+	};
+
+	// Acknowledge and close only end the prompt (§4.6): once delivery has
+	// answered the first layer they have nothing to record, and still close it.
+	const after = async function after(
+		result: Promise<SurfacePressResult>
+	): Promise<boolean> {
+		const pressedAt = edits;
+		const out = await settled(result);
+		const ended =
+			!disposed && (out.ok || session.envelope?.firstLayer === 'none');
+		if (!ended) {
+			return false;
+		}
+		// Ending the prompt saves nothing: the switches staged when it was
+		// pressed are dropped, and a lift the prompt asked about stays
+		// unconfirmed, whichever answer came first (§3.4, §10.7). A switch
+		// staged since, and a question asked on another surface, were made
+		// in the dialog (opened while core answered) and stay.
+		const asked = confirmFrom === 'banner' && dropConfirm();
+		let dropped = false;
+		for (const [id, edit] of stagedAt) {
+			if (edit.at <= pressedAt) {
+				draft.delete(id);
+				stagedAt.delete(id);
+				dropped = true;
+			}
+		}
+		if (draft.size === 0) {
+			discardDraft();
+		} else if (dropped) {
+			// What is left keeps the view it was staged in (the earliest, as
+			// a draft does), so core still refuses it when a choice changed
+			// since: this dismissal's own refusals included (§3.4 rule 3).
+			const [first] = [...stagedAt.values()].sort((a, b) => a.at - b.at);
+			draftView = first?.view ?? null;
+		}
+		answered();
+		if (asked || dropped) {
+			notify();
+		}
+		// A subscriber may end the session as the banner goes.
+		return !disposed;
+	};
+
+	const bannerView = (view: SurfaceView | null | undefined) =>
+		view ?? getState().banner?.view ?? getState().view;
+
+	const sourceOf = (layer: 'first' | 'settings'): SurfaceSource =>
+		layer === 'first' ? 'banner' : 'dialog';
+
+	/**
+	 * A footer action. Everything up to core's answer runs at once, as the
+	 * press it is; the promise resolves whether the action was recorded.
+	 */
+	const act = async function act(
+		action: SurfaceAction,
+		layer: 'first' | 'settings',
+		host: SurfaceHost,
+		view: SurfaceView | null | undefined,
+		source: SurfaceSource,
+		actionAt?: number
+	): Promise<boolean> {
+		const state = getState();
+		const actions = layer === 'first' ? state.first : state.settings;
+		const id = actions?.controls[action];
+		const at = actionAt === undefined ? {} : { actionAt };
+		if (action === 'customize') {
+			host.openSettings();
+			// The host may end the session as it opens its settings.
+			if (disposed || id === undefined) {
+				return !disposed;
+			}
+			const opened = await press(id, { source, ...at }, view);
+			return opened.ok && !disposed;
+		}
+		if (action === 'save') {
+			return settle(save(source, view), host);
+		}
+		if (action === 'dismiss') {
+			const shownIn = bannerView(view);
+			const shown = shownIn?.envelope.controls.find(
+				(c) => c.kind === 'acknowledge'
+			);
+			const acknowledged: Parameters<ControllerSession['acknowledge']>[0] = {
+				source,
+				...stamp(shownIn),
+				...at,
+			};
+			if (shown?.notice) {
+				acknowledged.notice = shown.notice.id;
+			}
+			return after(session.acknowledge(acknowledged));
+		}
+		if (id === undefined) {
+			return false;
+		}
+		if (layer === 'settings') {
+			return settle(press(id, { source, ...at }, view), host);
+		}
+		const result = await press(id, { source, ...at }, view);
+		return result.ok && !disposed;
+	};
+
+	/**
+	 * {@link act} for a caller that does not wait: a failure is core's to
+	 * report, never an unhandled rejection here.
+	 */
+	const actNow = async function actNow(
+		...args: Parameters<typeof act>
+	): Promise<boolean> {
+		try {
+			return await act(...args);
+		} catch {
+			return false;
+		}
+	};
+
+	const pressRight = function pressRight(
+		control: string,
+		layer: 'first' | 'settings',
+		host: SurfaceHost,
+		right: string | undefined,
+		view: SurfaceView | null | undefined,
+		source: SurfaceSource
+	): void {
+		const entry = (view ?? getState().view)?.envelope.controls.find(
+			(c) => c.id === control
+		);
+		if (right === undefined && (entry?.rights?.length ?? 0) > 1) {
+			host.openSettings();
+			return;
+		}
+		void press(control, right ? { right, source } : { source }, view);
+	};
+
+	const lift = function lift(
+		control: string,
+		right: string | undefined,
+		view: SurfaceView | null | undefined,
+		source: SurfaceSource
+	): void {
+		const step = session.pendingLifts.find(
+			(p) => p.control === control && (right === undefined || p.right === right)
+		);
+		if (step) {
+			// Step 1 is still open in core: only its confirmation completes the lift.
+			openConfirm(control, right, step, source);
+			return;
+		}
+		void press(
+			control,
+			right ? { lift: true, right, source } : { lift: true, source },
+			view
+		);
+	};
+
+	const toggle = function toggle(
+		control: string,
+		value: boolean,
+		view: SurfaceView | null | undefined,
+		source: SurfaceSource
+	): void {
+		const shownIn = view ?? getState().view;
+		const kind = shownIn?.envelope.controls.find((c) => c.id === control)?.kind;
+		if (kind !== undefined && PRESSES_AT_ONCE.has(kind)) {
+			void press(control, { source, value }, shownIn);
+			return;
+		}
+		draftView ??= shownIn;
+		draft.set(control, value);
+		edits += 1;
+		stagedAt.set(control, { at: edits, view: shownIn });
+		notify();
+	};
+
+	/** Close or Continue; whether it ended the prompt. A failure is core's to report. */
+	const ended = async function ended(
+		how: 'close' | 'continue',
+		view: SurfaceView | null | undefined,
+		source: SurfaceSource
+	): Promise<boolean> {
+		dismissing += 1;
+		try {
+			return await after(
+				session.dismiss(how, { source, ...stamp(bannerView(view)) })
+			);
+		} catch {
+			return false;
+		} finally {
+			dismissing -= 1;
+		}
+	};
+
+	const end = function end(
+		how: 'close' | 'continue',
+		view: SurfaceView | null | undefined,
+		source: SurfaceSource
+	): void {
+		void ended(how, view, source);
+	};
+
+	const live =
+		<T extends unknown[]>(run: (...args: T) => void) =>
+		(...args: T): void => {
+			if (!disposed) {
+				run(...args);
+			}
+		};
+
+	// Bound in `compute()`, called only once a state is read.
+	const makeActions = function makeActions(
+		layer: 'first' | 'settings',
+		shownView: () => SurfaceView | null,
+		source: SurfaceSource
+	): SurfaceBoundActions {
+		const current = () => getState().view;
+		// A banner objection switch shows the current value and presses from it (B1).
+		const viewFor = (control: string) => {
+			const kind = current()?.envelope.controls.find(
+				(c) => c.id === control
+			)?.kind;
+			return layer === 'first' && kind === 'objection-switch'
+				? current()
+				: shownView();
+		};
+		const actions: SurfaceBoundActions = {
+			act: live((action, host) => {
+				void actNow(action, layer, host, shownView(), source);
+			}),
+			// Never rejects: a failure is an action that was not recorded.
+			acted: (action, host) =>
+				disposed
+					? Promise.resolve(false)
+					: actNow(action, layer, host, shownView(), source),
+			as: (next) => makeActions(layer, shownView, next),
+			close: live(() => end('close', shownView(), source)),
+			closed: () =>
+				disposed ? Promise.resolve(false) : ended('close', shownView(), source),
+			continue: live(() => end('continue', shownView(), source)),
+			lift: live((control, right) => lift(control, right, shownView(), source)),
+			press: (control, pressOptions = {}) =>
+				disposed
+					? Promise.resolve({ ok: false, reason: 'disposed' })
+					: press(control, { ...pressOptions, source }, viewFor(control)),
+			pressRight: live((control, host, right) =>
+				pressRight(control, layer, host, right, shownView(), source)
+			),
+			source,
+			toggle: live((control, value) =>
+				toggle(control, value, shownView(), source)
+			),
+		};
+		return actions;
+	};
+
+	const setViewportWidth = function setViewportWidth(next: number): void {
+		width = next;
+	};
+
+	const setPresentation = function setPresentation(
+		next: SurfaceLayoutInput['presentation']
+	): void {
+		const blocking = hostBlocking(next);
+		if (blocking !== blockUntilChoice) {
+			blockUntilChoice = blocking;
+			notify();
+		}
+	};
+
+	return {
+		act: live((action, layer, host, view, source) => {
+			void actNow(action, layer, host, view, source ?? sourceOf(layer));
+		}),
+		bind: (control, element) => bindControl(session, control, element),
+		cancelLift: live(() => {
+			dropConfirm();
+			notify();
+		}),
+		close: live((view, source) => end('close', view, source ?? 'banner')),
+		closeSettings: live((host) => {
+			discardDraft();
+			host.closeSettings();
+		}),
+		async confirmLift(source = 'dialog') {
+			const open = confirmNow();
+			if (disposed || !open) {
+				return { ok: false, reason: 'not-in-envelope' };
+			}
+			const result = await session.confirm(open.requestId, { source });
+			if (
+				!disposed &&
+				confirm === open &&
+				(result.ok || result.reason === 'step-expired')
+			) {
+				confirm = null;
+				notify();
+			}
+			return result;
+		},
+		continue: live((view, source) => end('continue', view, source ?? 'banner')),
+		dispose() {
+			disposed = true;
+			for (const watch of watches) {
+				watch.stop?.();
+			}
+			watches.clear();
+			for (const stop of [...running]) {
+				stop();
+			}
+			unsubscribe?.();
+			unsubscribe = null;
+			listeners.clear();
+		},
+		getState,
+		lift: live((control, right, view, source) =>
+			lift(control, right, view, source ?? 'dialog')
+		),
+		observe(carrier, element, observeOptions = {}) {
+			if (disposed) {
+				return () => undefined;
+			}
+			const watch: Watch = {
+				armed: null,
+				carrier,
+				code: observeOptions.code === true,
+				element,
+				stop: null,
+			};
+			watches.add(watch);
+			arm(watch);
+			return () => {
+				watch.stop?.();
+				watches.delete(watch);
+			};
+		},
+		press: (control, pressOptions = {}, view = undefined) =>
+			disposed
+				? Promise.resolve({ ok: false, reason: 'disposed' })
+				: press(control, pressOptions, view),
+		pressRight: live((control, layer, host, right, view, source) =>
+			pressRight(control, layer, host, right, view, source ?? sourceOf(layer))
+		),
+		replayTap(tap, host) {
+			const shown = getState().banner;
+			const action = (
+				{
+					accept: 'accept',
+					customize: 'customize',
+					dismiss: 'dismiss',
+					reject: 'reject',
+				} as const
+			)[tap.action as 'accept'];
+			// A tap counts only on the banner whose envelope it was made on.
+			if (
+				disposed ||
+				!shown ||
+				action === undefined ||
+				tap.prompt !== shown.view.envelope.hash
+			) {
+				return false;
+			}
+			// A side Drawer shows the settings footer from first paint: a tap
+			// on a choice only that footer has replays there.
+			const state = getState();
+			const onSettings =
+				(action === 'accept' || action === 'reject') &&
+				state.first?.controls[action] === undefined &&
+				state.settings?.controls[action] !== undefined;
+			void actNow(
+				action,
+				onSettings ? 'settings' : 'first',
+				host,
+				shown.view,
+				'banner',
+				tap.at
+			);
+			return true;
+		},
+		setPresentation: live(setPresentation),
+		setViewportWidth: live(setViewportWidth),
+		settingsOpened: live(() => {
+			if (formatterAsked || !session.setWordingFormatter) {
+				return;
+			}
+			formatterAsked = true;
+			const load = async () => {
+				try {
+					const format = await (options.loadFormatter ?? loadFormatter)();
+					if (!disposed) {
+						session.setWordingFormatter?.(format);
+					}
+				} catch (failure) {
+					formatterAsked = false;
+					console.error(
+						'@inth/sdk: the wording formatter failed to load; wording keeps plain substitution.',
+						failure
+					);
+				}
+			};
+			void load();
+		}),
+		subscribe(listener) {
+			if (disposed) {
+				return () => undefined;
+			}
+			listeners.add(listener);
+			if (unsubscribe === null) {
+				unsubscribe = session.subscribe(notify);
+				const measured = adapter.viewportWidth();
+				if (measured !== undefined) {
+					width = measured;
+				}
+				const stopViewport = track(adapter.watchViewport(setViewportWidth));
+				const stopSession = unsubscribe;
+				unsubscribe = () => {
+					stopSession();
+					stopViewport();
+				};
+			}
+			return () => {
+				listeners.delete(listener);
+				if (listeners.size === 0) {
+					unsubscribe?.();
+					unsubscribe = null;
+				}
+			};
+		},
+		toggle: live((control, value, view, source) =>
+			toggle(control, value, view, source ?? 'dialog')
+		),
+	};
+};
+
+/** What a server render has instead of a session: the `/init` view and its envelope. */
+export interface FirstPaintInput {
+	readonly envelope: SurfaceEnvelope | null;
+	readonly view: ControllerSession['view'];
+	readonly subjectId?: string;
+	/** Formatted slot text; defaults to the `/init` wording with no substitution. */
+	readonly slotText?: (slot: string) => SurfaceLabel | null;
+	/** The host's prompt presentation, as the browser's controller gets it: only `blockUntilChoice` is read. */
+	readonly presentation?: SurfaceLayoutInput['presentation'];
+}
+
+const refused = (): Promise<SurfacePressResult> =>
+	Promise.resolve({ ok: false, reason: 'first-paint' });
+
+/**
+ * The state a server render paints from an envelope, with no session
+ * (Astro, §4.2): the same projection the browser's controller starts with,
+ * so hydration matches. Its actions record nothing.
+ */
+export const projectFirstPaint = function projectFirstPaint(
+	input: FirstPaintInput
+): SurfaceState {
+	const slots = new Map(
+		(input.view?.wording?.slots ?? []).map(([id, text, locked, lang]) => [
+			id,
+			{ lang, locked, text },
+		])
+	);
+	const inert: ControllerSession = {
+		acknowledge: refused,
+		cancel: () => undefined,
+		capture: () => null,
+		confirm: refused,
+		dismiss: refused,
+		envelope: input.envelope,
+		markDelivered: () => undefined,
+		pendingLifts: [],
+		press: refused,
+		save: refused,
+		slotText: input.slotText ?? ((slot) => slots.get(slot) ?? null),
+		subjectId: input.subjectId,
+		subscribe: () => () => undefined,
+		view: input.view,
+	};
+	const controller = createSurfaceController(inert, {
+		adapter: {
+			observeVisible: () => () => undefined,
+			schedule: () => () => undefined,
+			viewportWidth: () => undefined,
+			watchViewport: () => () => undefined,
+		},
+		presentation: input.presentation,
+	});
+	const state = controller.getState();
+	controller.dispose();
+	return state;
+};

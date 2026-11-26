@@ -21,6 +21,7 @@ import type { LiveRegion } from '@inth/sdk/ui/primitives/surface';
 import {
 	computed,
 	inject,
+	nextTick,
 	onScopeDispose,
 	provide,
 	ref,
@@ -34,7 +35,10 @@ import {
 	useOptInConfirmationHost,
 } from '../../composables/use-consent-kernel';
 import { useConsentPolicyActions } from '../../composables/use-consent-policy-actions';
+import { useResolvedPresentation } from '../../composables/use-experiment';
 import { useMounted } from '../../composables/use-mounted';
+import { useSessionSurface } from '../../session-surface';
+import { symbolSessionPromptPending } from '../../utils/consent-symbols.model';
 import { defineChunkComponent } from '../parts/define-chunk-component';
 import { importComponent } from '../parts/import-component';
 import { useHydrationHold } from '../parts/use-hydration-hold';
@@ -81,6 +85,9 @@ const props = withDefaults(
 	}
 );
 
+/** Replaced by the app's bundler. */
+declare const process: { env: { NODE_ENV?: string } };
+
 const LazyOptInConfirmation = defineChunkComponent(
 	'LazyOptInConfirmation',
 	() => importComponent(() => import('../opt-in-confirmation.vue'))
@@ -95,10 +102,49 @@ const { actionGroups, presentation } = useConsentPolicyActions(
 		edgeStyle: props.edgeStyle,
 	})
 );
-const resolvedContainer = computed(() => presentation.value.container);
+// Contract 2: the session's controller lays the prompt out from the
+// envelope's container (the project config's choice), and decides when a
+// banner is owed (impl/sdk.md §4.2). `container` and `edgeStyle` do not
+// change it; the host may only ask it to block until a choice.
+const sessionSurface = useSessionSurface();
+const hostPresentation = useResolvedPresentation();
+const blockUntilChoice = computed(
+	() =>
+		props.blockUntilChoice ?? hostPresentation.value?.prompt?.blockUntilChoice
+);
+watch(
+	[blockUntilChoice, () => sessionSurface.value?.controller],
+	([block, controller]) =>
+		controller?.setPresentation({ blockUntilChoice: block }),
+	{ immediate: true }
+);
+let warnedLayout = false;
+watch(
+	() =>
+		sessionSurface.value !== null &&
+		(props.container !== undefined || props.edgeStyle !== undefined),
+	(ignored) => {
+		if (ignored && !warnedLayout && process.env.NODE_ENV !== 'production') {
+			warnedLayout = true;
+			console.warn(
+				"@inth/vue: a contract-2 session takes the banner's container and edge style from the project config; ConsentBanner's `container` and `edgeStyle` are ignored."
+			);
+		}
+	},
+	{ immediate: true }
+);
+const resolvedContainer = computed(() =>
+	sessionSurface.value
+		? sessionSurface.value.layout
+		: presentation.value.container
+);
 
 const snapshot = useConsentSnapshot();
-const owed = ref(snapshot.value.activeUI === 'banner');
+const owedNow = () =>
+	sessionSurface.value
+		? sessionSurface.value.banner !== null
+		: snapshot.value.activeUI === 'banner';
+const owed = ref(owedNow());
 
 // Under the Nuxt plugin's deferred context, a container the server
 // rendered hydrates once its chunk arrives: until then the banner keeps
@@ -116,7 +162,14 @@ let serverPrompt: Element[] = [];
 let containerMounted = false;
 let stopTapRetry: (() => void) | undefined;
 
+// Contract 2: the container is in the page, past its own move to the body.
+const containerPlaced = ref(false);
+
 const onContainerMounted = () => {
+	void (async () => {
+		await nextTick();
+		containerPlaced.value = true;
+	})();
 	releaseHydration();
 	containerMounted = true;
 	stopTapRetry?.();
@@ -177,7 +230,7 @@ watch(type, (name) => {
 // the banner is owed, on the next snapshot while it is, or on a tap on
 // the server's prompt (above).
 const retry = () => {
-	if (snapshot.value.activeUI === 'banner') {
+	if (owedNow()) {
 		current.value.retry();
 	}
 };
@@ -190,7 +243,37 @@ watch(
 	},
 	{ flush: 'sync' }
 );
+watch(
+	() => sessionSurface.value?.banner ?? null,
+	(banner) => {
+		if (banner) {
+			owed.value = true;
+		}
+	},
+	{ flush: 'sync' }
+);
 watch(snapshot, retry);
+
+// Contract 2: the trigger and the required links wait while the prompt
+// this banner owes is still on its way, so they follow it in the page.
+const promptPending = inject(symbolSessionPromptPending, null);
+if (promptPending) {
+	watch(
+		() =>
+			sessionSurface.value !== null &&
+			owed.value &&
+			Boolean(resolvedContainer.value) &&
+			!containerPlaced.value &&
+			!current.value.failed.value,
+		(pending) => {
+			promptPending.value = pending;
+		},
+		{ flush: 'sync', immediate: true }
+	);
+	onScopeDispose(() => {
+		promptPending.value = false;
+	});
+}
 
 // The page's status region renders once a choice is owed, before the
 // container's chunk arrives, as React's renders with its prompt. It

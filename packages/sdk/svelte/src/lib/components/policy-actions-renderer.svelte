@@ -21,6 +21,7 @@
 		footerSubGroupStyle,
 		footerTestId,
 		footerSubGroupTestId,
+		groupClassName,
 		leading,
 		renderAction,
 	}: {
@@ -37,6 +38,8 @@
 		footerSubGroupStyle?: string;
 		footerTestId?: string;
 		footerSubGroupTestId?: string;
+		/** Contract 2: an extra class for a group, such as an equal-weight group's (§4.6). */
+		groupClassName?: (group: readonly string[]) => string | undefined;
 		/** Rendered inside the footer before the action groups, e.g. rights links. */
 		leading?: Snippet;
 		renderAction?: Snippet<[string, boolean]>;
@@ -73,7 +76,12 @@
 	{@render leading?.()}
 	{#each keyedActionGroups as actionGroup (actionGroup.key)}
 		<div
-			class={resolvedFooterSubGroupClassName}
+			class={[
+				resolvedFooterSubGroupClassName,
+				groupClassName?.(actionGroup.group),
+			]
+				.filter(Boolean)
+				.join(' ')}
 			style={footerSubGroupStyle}
 			data-testid={footerSubGroupTestId}
 			data-direction={direction}

@@ -14,6 +14,8 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useConsentLabels } from '~/component-hooks/use-consent-labels';
 import { useTranslations } from '~/component-hooks/use-translations';
 import { useTriggerLabels } from '~/component-hooks/use-trigger-labels';
+import { useSessionSurface } from '~/context/session-surface-context';
+import { ignoreHostText } from '~/context/session-text';
 import { usePolicyRule, useResolvedPresentation } from '~/hooks';
 import { useTheme } from '~/hooks/use-theme';
 import type { ClassNameStyle } from '~/types/theme';
@@ -125,14 +127,20 @@ const usePreferencesActionDefaults =
 		const translations = useTranslations();
 		const presentation = useResolvedPresentation();
 		const { preferenceControls } = useConsentLabels();
+		// Contract 2: the pack's `trigger.label`.
+		const packLabel = useSessionSurface()?.slots['trigger.label'];
 		return useMemo(() => {
 			const right = resolvePreferencesRight(policy.rights);
-			const label =
+			let label =
 				right === 'opt-out' && policy.i18n?.messageProfile !== 'preferences'
 					? resolveOptOutLink(translations, presentation?.optOutLink).label
 					: preferenceControls.preferences;
+			if (packLabel !== undefined) {
+				label = packLabel;
+			}
 			return { label, right, rights: policy.rights.join(' ') };
 		}, [
+			packLabel,
 			policy.rights,
 			policy.i18n?.messageProfile,
 			preferenceControls,
@@ -235,6 +243,33 @@ export interface TriggerToolbarProps extends Omit<
 }
 
 /**
+ * The toolbar's name and its preferences action's host label. Under a
+ * contract-2 session both are the pack's `trigger.label`, whatever the
+ * host passes.
+ */
+const usePackLabels = function usePackLabels(
+	ariaLabel: string | undefined,
+	preferences: ConsentDialogTriggerToolbarPreferences,
+	toolbarLabel: string
+): {
+	name: string;
+	preferences: ConsentDialogTriggerToolbarPreferences;
+} {
+	const contract2 = useSessionSurface() !== null;
+	if (contract2) {
+		ignoreHostText('ConsentDialogTrigger.Toolbar', { ariaLabel });
+	}
+	const shown = useMemo(
+		() => (contract2 ? { ...preferences, label: undefined } : preferences),
+		[contract2, preferences]
+	);
+	return {
+		name: contract2 ? toolbarLabel : (ariaLabel ?? toolbarLabel),
+		preferences: shown,
+	};
+};
+
+/**
  * A draggable group of app-owned actions and one built-in preferences action.
  */
 export const TriggerToolbar = ({
@@ -251,6 +286,11 @@ export const TriggerToolbar = ({
 	const { components } = useUIConfig();
 	const { disableAnimation, noStyle: contextNoStyle } = useTheme();
 	const triggerLabels = useTriggerLabels();
+	const { name: toolbarName, preferences: shownPreferences } = usePackLabels(
+		ariaLabel,
+		preferences,
+		triggerLabels.toolbarLabel
+	);
 	const {
 		label: defaultPreferencesLabel,
 		right: preferencesRight,
@@ -274,7 +314,7 @@ export const TriggerToolbar = ({
 			orderItemsForCorner(
 				createToolbarItems(
 					actions,
-					preferences,
+					shownPreferences,
 					preferencesRight,
 					defaultPreferencesLabel,
 					showPreferences,
@@ -288,7 +328,7 @@ export const TriggerToolbar = ({
 			corner,
 			defaultPreferencesLabel,
 			orientation,
-			preferences,
+			shownPreferences,
 			preferencesRight,
 			showDevTools,
 			showPreferences,
@@ -374,7 +414,7 @@ export const TriggerToolbar = ({
 	return (
 		<div
 			{...toolbarDOMStyle}
-			aria-label={ariaLabel ?? triggerLabels.toolbarLabel}
+			aria-label={toolbarName}
 			aria-orientation={orientation}
 			data-corner={corner}
 			data-inth-trigger-toolbar="true"

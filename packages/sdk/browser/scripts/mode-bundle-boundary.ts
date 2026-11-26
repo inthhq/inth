@@ -6,7 +6,19 @@ interface BundledModule {
 	modules?: BundledModule[];
 }
 
+/**
+ * The contract-2 stock UI (`ui/session-ui.ts`, `ui/session/`) and the
+ * envelope controller it renders from: only `inth.session.js` carries
+ * them, so no contract-1 file does (a script tag runs contract 1:
+ * `contract-two-build-script.ts`).
+ */
+const CONTRACT_TWO_UI = [
+	/\/(?:packages\/(?:sdk\/)?browser|@inth\/sdk-browser)\/(?:src|dist)\/ui\/session(?:-ui\.[jt]s(?:$|[?|])|\/)/u,
+	/\/(?:packages\/(?:sdk\/)?ui|@inth\/sdk-ui)\/(?:src|dist)\/utils\/envelope-[^/]+\.[jt]s(?:$|[?|])/u,
+];
+
 const COMMON_EXCLUSIONS = [
+	...CONTRACT_TWO_UI,
 	/\/(?:packages\/(?:sdk\/)?browser|@inth\/sdk-browser)\/(?:src|dist)\/(?:client|global|transports\/manifest)\.[jt]s(?:$|[?|])/u,
 	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/transports\/manifest[^/]*\.[jt]s(?:$|[?|])/u,
 ];
@@ -90,16 +102,42 @@ const DIALOG_PARTS = [
 	),
 ];
 
+/**
+ * What `inth.session.js` must not carry: the prompt in each container, the
+ * dialog and their stylesheets, whose class names and rules it takes from
+ * `inth.choices.js` and its dialog chunk, and every module the engine
+ * shares with that file but the shared functions it publishes for it
+ * (`ui/parts/engine.ts`, as `inth.hosted.js` does), so the session UI
+ * stays one way to draw each surface.
+ */
+const SESSION_EXCLUSIONS = [
+	...COMMON_EXCLUSIONS.slice(CONTRACT_TWO_UI.length),
+	...TESTING_ONLY,
+	new RegExp(
+		`/${BROWSER}/(?:ui/(?:prompt/|dialog/|opt-in-confirmation\\.|parts/(?:create-|consent-button|choice-switch))|entries/cdn-choices)`,
+		'u'
+	),
+	SURFACE_SHEETS,
+	/\/(?:packages\/(?:sdk\/)?core|@inth\/sdk-core)\/(?:src|dist)\/(?:kernel|transports|runtime)\//u,
+];
+
 /** The one chunk `inth.choices.js` may load on demand. */
 export const CHOICES_DIALOG_CHUNK = 'inth.choices-dialog';
 
-type BoundaryMode = 'choices' | 'hosted' | 'init' | 'production' | 'testing';
+type BoundaryMode =
+	| 'choices'
+	| 'hosted'
+	| 'init'
+	| 'production'
+	| 'session'
+	| 'testing';
 
 const EXCLUSIONS: Record<BoundaryMode, RegExp[]> = {
 	choices: CHOICES_EXCLUSIONS,
 	hosted: [...HOSTED_EXCLUSIONS, ...UI_PARTS],
 	init: INIT_EXCLUSIONS,
-	production: TESTING_ONLY,
+	production: [...TESTING_ONLY, ...CONTRACT_TWO_UI],
+	session: SESSION_EXCLUSIONS,
 	testing: TESTING_EXCLUSIONS,
 };
 

@@ -19,6 +19,7 @@ import { CPPA_OPT_OUT_ICON } from '@inth/sdk/ui/utils';
 import { ConsentManager } from '../core/consent-manager';
 import { ConsentTheme } from '../core/consent-theme';
 import { holdIdleDialogWarming, warmDialog } from '../core/warm-dialog';
+import { ConsentSession } from '../shared/consent-session';
 import { OPT_OUT_ICON_SIZE } from '../shared/opt-out-icon';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -101,6 +102,7 @@ const createOptOutIconElement = function createOptOutIconElement(
 export class ConsentDialogLink {
 	/** @internal */
 	protected readonly consent = inject(ConsentManager);
+	readonly #session = inject(ConsentSession, { optional: true });
 	readonly #element = inject<ElementRef<HTMLElement>>(ElementRef);
 	readonly #theme = inject(ConsentTheme);
 
@@ -118,8 +120,10 @@ export class ConsentDialogLink {
 	 * not, the host is hidden and carries neither the test id nor the
 	 * rights, as if it were not rendered.
 	 */
-	protected readonly offered = computed(() =>
-		this.consent.hasConsentPreferences()
+	protected readonly offered = computed(
+		() =>
+			this.consent.hasConsentPreferences() ||
+			(this.#session?.state().settings ?? null) !== null
 	);
 
 	/** The rights the policy grants, space-separated. */
@@ -132,10 +136,14 @@ export class ConsentDialogLink {
 		if (this.right() !== 'opt-out') {
 			return null;
 		}
-		return resolveOptOutLink(
+		const link = resolveOptOutLink(
 			this.consent.copy(),
 			this.consent.presentation()?.optOutLink
 		);
+		// Contract 2: the label is the pack's.
+		return this.#session
+			? { ...link, label: this.#session.privacyChoicesLabel(link.variant) }
+			: link;
 	});
 
 	#icon: SVGSVGElement | null = null;
@@ -206,6 +214,16 @@ export class ConsentDialogLink {
 		}
 		event.preventDefault();
 		const link = this.optOutLink();
+		const session = this.#session;
+		if (session) {
+			// Contract 2: the envelope's right links, through the session (§4.2).
+			if (link && link.variant !== 'privacy-choices') {
+				session.optOut();
+			} else {
+				session.openSettings();
+			}
+			return;
+		}
 		if (link) {
 			void activateOptOutLink(this.consent.kernel(), link.variant);
 			return;

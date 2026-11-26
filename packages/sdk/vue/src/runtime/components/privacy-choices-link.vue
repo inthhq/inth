@@ -20,11 +20,13 @@ import { resolvePrivacyChoicesLink } from '@inth/sdk/surface-state';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 
 import '@inth/sdk/ui/styles/components/legal-links.css';
-import { computed } from 'vue';
+import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
+import { computed, useSlots, watchEffect } from 'vue';
 
 import { useConsentActiveUI, useConsentSnapshot } from '../composables';
 import { useResolvedPresentation } from '../composables/use-experiment';
 import { useSurfaceTranslations } from '../composables/use-surface-translations';
+import { ignoreHostText, useSessionSurface } from '../session-surface';
 import OptOutIcon from './opt-out-icon.vue';
 
 const props = defineProps<{
@@ -40,15 +42,50 @@ const activeUI = useConsentActiveUI();
 const translations = useSurfaceTranslations();
 const presentation = useResolvedPresentation();
 
-const link = computed(() =>
-	resolvePrivacyChoicesLink(snapshot.value, translations.value, {
-		variant: props.variant ?? presentation.value?.optOutLink,
-	})
-);
+// Contract 2: the session's settings layer is what the link opens, and its
+// rights decide the opt-out icon (impl/sdk.md §4.2).
+const session = useSessionSurface();
+
+const link = computed(() => {
+	const current = session.value;
+	if (!current) {
+		return resolvePrivacyChoicesLink(snapshot.value, translations.value, {
+			variant: props.variant ?? presentation.value?.optOutLink,
+		});
+	}
+	if (current.settings === null) {
+		return null;
+	}
+	const rights = [
+		...current.persistent.rights,
+		...current.rightEntries.map((entry) => entry.control),
+	];
+	// Every word is the pack's (§5): a right marked with the CPPA icon names
+	// the link, with the icon; else it reads `link.privacy-choices`.
+	const marked = rights.find((right) => right.icon === OPT_OUT_ICON_KIND);
+	return {
+		icon: marked !== undefined,
+		label: marked
+			? current.text.label(marked)
+			: current.slots['link.privacy-choices'],
+		variant: 'choices' as const,
+	};
+});
 
 const onClick = function onClick() {
+	if (session.value) {
+		session.value.openSettings();
+		return;
+	}
 	activeUI.value = 'dialog';
 };
+// Contract 2: slot text never replaces the pack's (§5).
+const slots = useSlots();
+watchEffect(() => {
+	if (session.value) {
+		ignoreHostText('PrivacyChoicesLink', { default: slots.default });
+	}
+});
 </script>
 
 <template>
@@ -66,6 +103,7 @@ const onClick = function onClick() {
 			v-if="link.icon"
 			:class="legalLinkStyles.optOutIcon"
 		/>
-		<slot>{{ link.label }}</slot>
+		<template v-if="session">{{ link.label }}</template>
+		<slot v-else>{{ link.label }}</slot>
 	</button>
 </template>

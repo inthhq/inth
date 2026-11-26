@@ -33,12 +33,15 @@ import {
 	attachPageBlock,
 	attachScrollFades,
 	attachTopLayerTrap,
+	deepActiveElement,
 	restoreFocus,
 } from '@inth/sdk/ui/primitives/surface';
 import type { LiveRegion } from '@inth/sdk/ui/primitives/surface';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import { resolveBrandingTag, tabbableElements } from '@inth/sdk/ui/utils';
+import type { SurfaceHost } from '@inth/sdk/ui/utils/envelope-controller';
+import type { SurfaceAction } from '@inth/sdk/ui/utils/envelope-surface';
 import {
 	useCallback,
 	useEffect,
@@ -56,11 +59,17 @@ import {
 	useOptOutReceiptData,
 	useSurfaceSession,
 } from '~/components/parts/use-surface-session';
+import { useComposedRefs } from '~/components/shared/libs/compose-refs';
 import { ConsentButton } from '~/components/shared/primitives/consent-button';
 import { InlineLegalLinks } from '~/components/shared/primitives/legal-links/inline-legal-links';
 import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links/inline-legal-links';
 import { BrandMarkIcon } from '~/components/shared/ui/brand-mark-icon';
 import { toSaveUISource } from '~/context/consent-tracking-context';
+import {
+	SessionSurfaceContext,
+	useSessionSurface,
+} from '~/context/session-surface-context';
+import { ignoreHostText } from '~/context/session-text';
 import { LocalThemeContext } from '~/context/theme-context';
 import { ConsentDraftProvider, useConsentDraftStore } from '~/draft';
 import {
@@ -75,6 +84,7 @@ import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import { useIsHydrated } from '~/hooks/use-is-hydrated';
 import { useReducedMotion } from '~/hooks/use-reduced-motion';
 import { useTextDirection } from '~/hooks/use-text-direction';
+import { useTheme } from '~/hooks/use-theme';
 import { useKernel } from '~/use-kernel';
 import { useUIConfig } from '~/use-ui-config';
 import { createDeferredModule } from '~/utils/create-deferred-module';
@@ -88,6 +98,7 @@ import {
 import { SurfaceStyles, useSurfaceSheetsReady } from '../shared/surface-styles';
 import type { SurfaceStyleSheet } from '../shared/surface-styles';
 import { EarlyTapScript } from './early-tap-script';
+import { PromptCloseButton } from './prompt-close-button';
 import { removeStaticBanner } from './static-banner-shell';
 
 /**
@@ -102,9 +113,44 @@ const panelModule = createDeferredModule(() =>
 	)
 );
 const LazyPanel = panelModule.component((module) => module.PromptOptionsPanel);
+/**
+ * A contract-2 session's options: the envelope's rows with the same
+ * stylesheets, loaded the same way.
+ */
+const sessionPanelModule = createDeferredModule(() =>
+	importChunk(
+		() => import('./prompt-session-panel'),
+		(module) =>
+			typeof module.PromptSessionPanel === 'function' ? module : undefined
+	)
+);
+const LazySessionPanel = sessionPanelModule.component(
+	(module) => module.PromptSessionPanel
+);
 
 /** Exits are 160ms; the controllers add their own slack. */
 const EXIT_MS = 160;
+
+/**
+ * How long Customize waits for its options to render folded before it
+ * opens without them. Longer than a warm or local load takes, short enough
+ * that a slow one still answers the press.
+ */
+const OPEN_WAIT_MS = 200;
+
+/**
+ * How long a contract-1 choice keeps the prompt as it stood when it was
+ * pressed, if the banner is still there. It records as it is pressed, so
+ * its banner leaves well inside this.
+ */
+const CHOICE_HOLD_MS = 1000;
+
+/**
+ * The longest a contract-2 choice keeps the prompt held and out of reach
+ * while core answers. Core answers at once unless it has to refresh or
+ * send earlier acts first; past this the banner takes input again.
+ */
+const CHOICE_LIMIT_MS = 5000;
 
 /** Class names of one container's sheet (`consent-card`, `consent-banner` or `consent-drawer`). */
 export type PresentationStyles = Readonly<Record<string, string>>;
@@ -155,6 +201,21 @@ const RETURN_TARGETS = [
 
 const cx = (noStyle: boolean | undefined, ...names: (string | undefined)[]) =>
 	noStyle ? undefined : names.filter(Boolean).join(' ') || undefined;
+
+/** Settings the prompt closes itself: nothing else to open or close. */
+const NO_HOST: SurfaceHost = {
+	closeSettings: () => undefined,
+	openSettings: () => undefined,
+};
+
+/** The stock test id of each footer action on the prompt. */
+const ACTION_TEST_IDS: Record<SurfaceAction, string> = {
+	accept: 'consent-banner-accept-button',
+	customize: 'consent-banner-customize-button',
+	dismiss: 'consent-banner-dismiss-button',
+	reject: 'consent-banner-reject-button',
+	save: 'consent-banner-save-button',
+};
 
 /** The "Consent by [INTH]" tag (BNR-11, §5). */
 const ConsentTag = ({
@@ -259,41 +320,135 @@ const SurfaceContent = ({
 		kernelTranslations?.language ?? defaultTranslationConfig.defaultLanguage
 	);
 	const { components } = useUIConfig();
+	const { theme } = useTheme();
 	const { session, state } = useSurfaceSession();
+	// Contract 2: the envelope controller decides what shows (impl/sdk.md §4.2).
+	const liveEnvelope = useSessionSurface();
+	const liveBanner = liveEnvelope?.banner ?? null;
+	// The prompt keeps what it shows while it animates out, as contract 1's
+	// does (BNR-06). The controller drops its banner the moment the first
+	// layer is answered, so the exit renders the last state that had one.
+	const [heldEnvelope, setHeldEnvelope] = useState(liveEnvelope);
+	if (liveBanner && heldEnvelope !== liveEnvelope) {
+		setHeldEnvelope(liveEnvelope);
+	}
+	// A choice made here freezes the prompt as it stood when it was pressed:
+	// recording it changes the envelope (its Reject and Accept go) and folds
+	// the options a moment before the banner is answered, and the prompt
+	// must not redraw itself on its way out.
+	const [choice, setChoice] = useState<{
+		envelope: typeof liveEnvelope;
+		expanded: boolean;
+	} | null>(null);
+	const held =
+		!liveBanner &&
+		heldEnvelope?.banner &&
+		heldEnvelope.controller === liveEnvelope?.controller
+			? heldEnvelope
+			: liveEnvelope;
+	const envelope =
+		liveEnvelope && choice?.envelope?.controller === liveEnvelope.controller
+			? choice.envelope
+			: held;
+	const shownBanner = envelope?.banner ?? null;
+	// The options chunk this prompt shows: the envelope's rows under contract 2.
+	const optionsModule = envelope ? sessionPanelModule : panelModule;
 	const receiptData = useOptOutReceiptData();
 	const dismissNotice = useDismissNotice();
 	const draft = useConsentDraftStore();
 	const phone = usePhoneLayout();
 	const reducedMotion = useReducedMotion();
 	const sheetsReady = useSurfaceSheetsReady(sheets, noStyle);
+	// The exit keeps the layout it showed with, too: an answered first layer
+	// resolves another (a notice never blocks; what follows it may).
+	const shownContainer =
+		envelope !== liveEnvelope && envelope?.layout ? envelope.layout : container;
 	const layout: ResolvedConsentLayout = phone
-		? container.phone
-		: container.desktop;
+		? shownContainer.phone
+		: shownContainer.desktop;
 	// The effective model: an `iab` rule whose vendor list is unavailable
 	// falls back to the standard opt-in prompt.
-	const variant: PrivacyChoicesPromptVariant = resolvePrivacyChoicesVariant({
-		...snapshot.policyRule,
-		model,
-	});
+	const sessionVariant: PrivacyChoicesPromptVariant =
+		(shownBanner?.view.envelope ?? envelope?.envelope)?.firstLayer === 'notice'
+			? 'notice'
+			: 'choice';
+	const variant: PrivacyChoicesPromptVariant = envelope
+		? sessionVariant
+		: resolvePrivacyChoicesVariant({
+				...snapshot.policyRule,
+				model,
+			});
 	const activeUI = snapshot.activeUI ?? 'none';
-	const wantsShow =
-		sheetsReady &&
-		hasConsentUI &&
-		activeUI === 'banner' &&
-		models.includes(model) &&
-		variant !== 'none';
+	// Under a session the banner shows from the first time a first layer is
+	// due until it is answered, and gives way to the dialog (§4.3).
+	const wantsShow = envelope
+		? sheetsReady && liveBanner !== null && activeUI !== 'dialog'
+		: sheetsReady &&
+			hasConsentUI &&
+			activeUI === 'banner' &&
+			models.includes(model) &&
+			variant !== 'none';
 
 	const [phase, setPhase] = useState<Phase>(wantsShow ? 'shown' : 'hidden');
 	const [panelReady, setPanelReady] = useState(false);
 	const rootRef = useRef<HTMLDivElement>(null);
+	// Contract 2: the prompt binds as the surface for the render check (§4.6).
+	const bindRef = envelope?.bindRef;
+	const surfaceRef = useMemo(() => bindRef?.('surface'), [bindRef]);
+	const composedRootRef = useComposedRefs(rootRef, surfaceRef);
+	// Contract 2: the first layer's notice text is what delivers its notice
+	// (§4.6). It is always the pack's: host text props never replace it.
+	const carrierRef = envelope?.carrierRef;
+	const carries = Boolean(shownBanner?.body);
+	const firstLayerRef = useMemo(
+		() => (carries ? carrierRef?.('firstLayer') : undefined),
+		[carrierRef, carries]
+	);
+	if (envelope) {
+		ignoreHostText('ConsentBanner', {
+			acceptButtonText,
+			customizeButtonText,
+			description,
+			dismissButtonText,
+			rejectButtonText,
+			title,
+		});
+	}
 	const shellRef = useRef<HTMLDivElement>(null);
 	const cardRef = useRef<HTMLElement>(null);
+	const panelRef = useRef<HTMLDivElement>(null);
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const expandRef = useRef<HTMLButtonElement>(null);
+	/** Customize was pressed before its options rendered: they open once they have. */
+	const pendingOpen = useRef(false);
+	/** Opens them anyway once the wait is over, so a slow load still answers the press. */
+	const openDeadline = useRef<ReturnType<typeof setTimeout> | undefined>(
+		undefined
+	);
+	// Contract 2: a notice's own action, contract 1's "Do not sell or share"
+	// link: its first-layer right link, else its settings link. It opens the
+	// rights in place and is bound to its control for the render check.
+	const noticeControl = envelope
+		? envelope.parts.noticeAction(envelope)?.control.id
+		: undefined;
+	const noticeRef = useMemo(
+		() => (noticeControl ? bindRef?.(noticeControl) : undefined),
+		[bindRef, noticeControl]
+	);
+	const expandActionRef = useComposedRefs(expandRef, noticeRef);
 	const pageRegionRef = useRef<HTMLDivElement>(null);
 	const pageRegion = useLiveRegion(pageRegionRef);
 	/** A choice was made here: release, announce and return focus as the prompt leaves. */
 	const committed = useRef<string | null>(null);
+	/**
+	 * The hold of the contract-2 press `committed` speaks for, until core
+	 * has answered it. A press core refuses takes back only its own
+	 * announcement, never a later press's with the same words; one still
+	 * unanswered announces nothing, however the prompt came to leave.
+	 */
+	const committedBy = useRef<object | null>(null);
+	/** The hold of the last press core recorded: its announcement may run. */
+	const [recordedBy, setRecordedBy] = useState<object | null>(null);
 	const pendingPanelFocus = useRef(false);
 	/** Folding the options returns focus to Customize once it renders again. */
 	const pendingExpandFocus = useRef(false);
@@ -305,7 +460,98 @@ const SurfaceContent = ({
 
 	const allInOne = layout.flow === 'all-in-one';
 	const bar = layout.type === 'banner';
-	const expanded = !allInOne && state.expanded;
+	// The exit keeps the options as they were shown, open or folded
+	// (BNR-06). Recording a choice folds them in the surface session, and
+	// under contract 2 it does so a moment before the banner is answered,
+	// so a choice made here keeps how they stood when it was pressed.
+	const liveExpanded = !allInOne && state.expanded;
+	const [heldExpanded, setHeldExpanded] = useState(liveExpanded);
+	if (wantsShow && heldExpanded !== liveExpanded) {
+		setHeldExpanded(liveExpanded);
+	}
+	// A hold belongs to the banner its choice was made on. One that shows
+	// again before the exit ends (a new policy asks again), another policy's
+	// banner that replaced it without leaving first, or a session that was
+	// replaced, starts clean and takes input. The same banner redrawn (an
+	// earlier press of it came back stale) keeps a later press's hold.
+	if (
+		choice !== null &&
+		((wantsShow && phase === 'leaving') ||
+			(choice.envelope !== null &&
+				(choice.envelope.controller !== liveEnvelope?.controller ||
+					(liveBanner !== null &&
+						choice.envelope.banner?.policy !== liveBanner.policy))))
+	) {
+		setChoice(null);
+	}
+	// A session or a banner that was replaced says nothing for a press the
+	// old one never answered here.
+	const liveController = liveEnvelope?.controller;
+	const livePolicy = liveBanner?.policy;
+	const bannerLive = liveBanner !== null;
+	const answeredBy = useRef({ controller: liveController, policy: livePolicy });
+	useEffect(() => {
+		const last = answeredBy.current;
+		const replaced =
+			last.controller !== liveController ||
+			(bannerLive && last.policy !== livePolicy);
+		answeredBy.current = {
+			controller: liveController,
+			// No banner showing keeps the last one's, to tell the next apart.
+			policy: bannerLive ? livePolicy : last.policy,
+		};
+		if (replaced && committedBy.current !== null) {
+			committedBy.current = null;
+			committed.current = null;
+		}
+	}, [liveController, bannerLive, livePolicy]);
+	// Held from the press until the exit ends. A contract-2 choice core
+	// refuses lets go at once (`sessionAct`). Otherwise a hold has a limit,
+	// so a banner never stays out of reach: contract 1 records its choice
+	// as it is pressed, and a contract-2 answer that takes this long has
+	// hung.
+	const frozen = choice !== null && wantsShow;
+	const holdLimit =
+		choice?.envelope === null ? CHOICE_HOLD_MS : CHOICE_LIMIT_MS;
+	useEffect(() => {
+		if (!frozen) {
+			return;
+		}
+		const timer = setTimeout(() => setChoice(null), holdLimit);
+		return () => clearTimeout(timer);
+	}, [frozen, holdLimit]);
+	// The prompt takes no input while its choice is in flight (PERM-05).
+	// One that core refused gives focus back to the button that made it.
+	const pressedWith = useRef<HTMLElement | null>(null);
+	useEffect(() => {
+		const pressed = pressedWith.current;
+		if (frozen || !pressed) {
+			return;
+		}
+		pressedWith.current = null;
+		if (!wantsShow) {
+			return;
+		}
+		// Focus went nowhere while the prompt was out of reach: the page's
+		// body, or the host of the shadow root the prompt is in.
+		const scope = rootRef.current?.getRootNode();
+		const active = deepActiveElement(document);
+		const nowhere =
+			active === null ||
+			active === document.body ||
+			(typeof ShadowRoot !== 'undefined' &&
+				scope instanceof ShadowRoot &&
+				active === scope.host);
+		if (nowhere) {
+			// The button, or the card when the refusal redrew it away.
+			(pressed.isConnected ? pressed : cardRef.current)?.focus({
+				preventScroll: true,
+			});
+		}
+	}, [frozen, wantsShow]);
+	const expanded =
+		!allInOne &&
+		(choice?.expanded ?? (wantsShow ? liveExpanded : heldExpanded));
 	const barCollapsed = bar && !expanded;
 	const showing = phase !== 'hidden';
 	const blocking = layout.blocking && phase === 'shown';
@@ -330,6 +576,19 @@ const SurfaceContent = ({
 	if (nextPhase !== phase) {
 		setPhase(nextPhase);
 	}
+	// The exit is over: the next banner starts from the surface session.
+	if (nextPhase === 'hidden' && choice !== null) {
+		setChoice(null);
+	}
+	// And nothing renders the held state any more.
+	if (
+		nextPhase === 'hidden' &&
+		!liveBanner &&
+		heldEnvelope !== liveEnvelope &&
+		heldEnvelope?.banner
+	) {
+		setHeldEnvelope(liveEnvelope);
+	}
 
 	// Before the browser paints this prompt, so it and the static banner
 	// from `index.html` never show together.
@@ -352,6 +611,25 @@ const SurfaceContent = ({
 		}
 	}, [allInOne, state.expanded, session]);
 
+	// Contract 2: choices shown in place are the session's settings. Showing
+	// them loads the wording formatter; folding them without Save drops the
+	// draft (§3.4: nothing is recorded).
+	const controller = envelope?.controller;
+	const confirmOpen = Boolean(liveEnvelope?.confirm);
+	const choicesShown = wantsShow && optionsOpen;
+	const choicesWereShown = useRef(false);
+	useEffect(() => {
+		if (!controller) {
+			return;
+		}
+		if (choicesShown) {
+			controller.settingsOpened();
+		} else if (choicesWereShown.current && wantsShow) {
+			controller.closeSettings(NO_HOST);
+		}
+		choicesWereShown.current = choicesShown;
+	}, [controller, choicesShown, wantsShow]);
+
 	useEffect(() => {
 		if (phase !== 'leaving' || !rootRef.current) {
 			return;
@@ -370,11 +648,18 @@ const SurfaceContent = ({
 	// page's status region, and focus moves to "Your Privacy Choices"
 	// (BNR-06). Not when the dialog took over.
 	useEffect(() => {
-		if (phase === 'shown' || committed.current === null) {
+		if (
+			phase === 'shown' ||
+			committed.current === null ||
+			// Core has not answered the press yet (the prompt left for
+			// another reason): it speaks once it is recorded.
+			(committedBy.current !== null && committedBy.current !== recordedBy)
+		) {
 			return;
 		}
 		const message = committed.current;
 		committed.current = null;
+		committedBy.current = null;
 		if (activeUI === 'dialog') {
 			return;
 		}
@@ -389,7 +674,7 @@ const SurfaceContent = ({
 		) {
 			focusReturnTarget();
 		}
-	}, [phase, activeUI, pageRegion]);
+	}, [phase, activeUI, pageRegion, recordedBy]);
 
 	// Blocking (BNR-13): the shell, card and tag together, is the modal
 	// boundary (PERM-08). Focus moves to the card and stays in the shell.
@@ -410,9 +695,12 @@ const SurfaceContent = ({
 	}, [blocking]);
 
 	// Escape folds the options or closes a confirmation, never the prompt
-	// (PERM-03, PERM-15).
-	useEffect(() => {
-		if (phase !== 'shown') {
+	// (PERM-03, PERM-15). A prompt whose choice is in flight takes no input,
+	// this key included: the listener is the document's, which `inert` on
+	// the prompt does not reach. It goes in the commit that holds the
+	// prompt, so no key lands between the two.
+	useBrowserLayoutEffect(() => {
+		if (phase !== 'shown' || frozen) {
 			return;
 		}
 		const onKeyDown = (event: KeyboardEvent) => {
@@ -420,9 +708,24 @@ const SurfaceContent = ({
 				return;
 			}
 			const shell = shellRef.current;
+			const focusInside = Boolean(shell?.contains(document.activeElement));
+			// Customize is still waiting for its options: Escape takes it back.
+			if (pendingOpen.current && (layout.blocking || focusInside)) {
+				pendingOpen.current = false;
+				clearTimeout(openDeadline.current);
+				event.preventDefault();
+				return;
+			}
+			// Contract 2: the rights row's open confirmation closes first, as
+			// contract 1's does (PERM-15). The lift stays unconfirmed.
+			if (confirmOpen && controller && (layout.blocking || focusInside)) {
+				controller.cancelLift();
+				event.preventDefault();
+				return;
+			}
 			const outcome = session.escape({
 				blocking: layout.blocking,
-				focusInside: Boolean(shell?.contains(document.activeElement)),
+				focusInside,
 			});
 			if (outcome === 'ignore') {
 				return;
@@ -434,7 +737,7 @@ const SurfaceContent = ({
 		};
 		document.addEventListener('keydown', onKeyDown);
 		return () => document.removeEventListener('keydown', onKeyDown);
-	}, [phase, session, layout.blocking]);
+	}, [phase, frozen, session, layout.blocking, confirmOpen, controller]);
 
 	// The options load with Customize; warm them on intent and with the
 	// dialog's idle warming while the prompt shows.
@@ -443,9 +746,9 @@ const SurfaceContent = ({
 			return;
 		}
 		return registerDialogChunkWarmer(() => {
-			void panelModule.preload();
+			void optionsModule.preload();
 		});
-	}, [phase, allInOne]);
+	}, [phase, allInOne, optionsModule]);
 
 	// The first control of the options takes focus once they render.
 	useEffect(() => {
@@ -501,7 +804,16 @@ const SurfaceContent = ({
 	});
 	const saveSource = toSaveUISource(uiSource ?? 'banner');
 
+	/** A choice was pressed: hold the prompt as it stands, and open nothing after it. */
+	const hold = () => {
+		pendingOpen.current = false;
+		clearTimeout(openDeadline.current);
+		const made = { envelope, expanded };
+		setChoice(made);
+		return made;
+	};
 	const commit = (action: BannerCommitAction, actionAt?: number) => {
+		hold();
 		const { plan } = commitBannerChoice(kernel, action, {
 			actionAt,
 			draft: action === 'save' ? draft : undefined,
@@ -520,18 +832,85 @@ const SurfaceContent = ({
 	};
 	const acknowledge = (actionAt?: number) => {
 		committed.current = '';
+		hold();
 		session.commit();
 		void dismissNotice(actionAt === undefined ? undefined : { actionAt });
 	};
+	const expandedText = envelope
+		? envelope.slots['announce.expanded']
+		: copy.expanded;
+	/** Opens the options and says so. */
+	const open = () => {
+		session.expand();
+		session.announce(expandedText);
+	};
 	const expand = () => {
-		void panelModule.preload();
+		void optionsModule.preload();
 		setPanelWanted(true);
 		pendingPanelFocus.current = true;
-		session.expand();
-		session.announce(copy.expanded);
+		// A collapsed Banner has no folded panel: opening it swaps its row
+		// for the header and the options, as before.
+		if (panelReady || barCollapsed) {
+			open();
+			return;
+		}
+		// The options and the rules that fold them arrive with their chunk.
+		// They open once they have rendered folded, so the height animates
+		// from the folded panel to the rows; opened at once, the panel would
+		// jump to its full height when the rules arrive. A load that takes
+		// longer than the wait opens as it used to, so the press is answered.
+		pendingOpen.current = true;
+		clearTimeout(openDeadline.current);
+		openDeadline.current = setTimeout(() => {
+			if (pendingOpen.current) {
+				pendingOpen.current = false;
+				open();
+			}
+		}, OPEN_WAIT_MS);
 	};
+	// A pending open ends with the prompt: one that left, gave way to the
+	// dialog or now shows its options from the start opens nothing later.
+	const mayOpen = wantsShow && !allInOne && choice === null;
+	useEffect(() => {
+		if (!mayOpen) {
+			pendingOpen.current = false;
+			clearTimeout(openDeadline.current);
+		}
+		return () => clearTimeout(openDeadline.current);
+	}, [mayOpen]);
+	useBrowserLayoutEffect(() => {
+		if (!(panelReady && pendingOpen.current)) {
+			return;
+		}
+		pendingOpen.current = false;
+		clearTimeout(openDeadline.current);
+		if (!mayOpen) {
+			return;
+		}
+		const folded = panelRef.current;
+		// The folded panel needs a computed style before it opens, or the
+		// browser has nothing to animate from.
+		// oxlint-disable-next-line no-unused-expressions -- Reading the height computes the style.
+		folded?.offsetHeight;
+		// Its rules arrived with its rows, so the browser has just started
+		// to animate from the unstyled panel to the folded one (the rows
+		// fading out). End those transitions at once: the panel opens from
+		// folded, its rows fading in as the height grows. Only transitions:
+		// an animation a site runs inside the options is its own, and one
+		// that never ends cannot be finished.
+		for (const arriving of folded?.getAnimations?.({ subtree: true }) ?? []) {
+			if (
+				typeof CSSTransition !== 'undefined' &&
+				arriving instanceof CSSTransition
+			) {
+				arriving.finish();
+			}
+		}
+		session.expand();
+		session.announce(expandedText);
+	}, [panelReady, mayOpen, session, expandedText]);
 	const warm = () => {
-		void panelModule.preload();
+		void optionsModule.preload();
 		warmDialogChunk();
 	};
 	// A tap on the server-rendered prompt before it hydrated, which the
@@ -549,6 +928,90 @@ const SurfaceContent = ({
 			expand();
 		}
 	};
+	// Contract 2: Customize opens the session's settings in place.
+	const inPlaceHost: SurfaceHost = {
+		// The choice that closes the settings answers the banner, which
+		// leaves as it is shown: nothing folds first.
+		closeSettings: () => undefined,
+		openSettings: () => {
+			if (!allInOne) {
+				expand();
+			}
+		},
+	};
+	/**
+	 * Holds the prompt as it stands from a contract-2 press until core has
+	 * answered it (`answer` resolves whether it was recorded). `said` is
+	 * what the press announces once recorded (`''`: nothing).
+	 */
+	const heldUntil = (said: string, answer: () => Promise<boolean>) => {
+		const made = hold();
+		committed.current = said;
+		committedBy.current = made;
+		// The button itself, inside a shadow root too. A click that did not
+		// focus its button (a pointer in Safari) has none to return to.
+		const pressed = deepActiveElement(document);
+		pressedWith.current =
+			pressed instanceof HTMLElement && rootRef.current?.contains(pressed)
+				? pressed
+				: null;
+		const settle = async () => {
+			// Recorded, it ends the banner, which leaves as it is held. Refused
+			// (the view changed under it) or failed, the banner stays, shows
+			// what it has now and has nothing to announce.
+			let recorded = false;
+			try {
+				recorded = await answer();
+			} catch {
+				recorded = false;
+			}
+			if (recorded) {
+				// Answered: the prompt leaves on this press, so it says this
+				// press's words, even if a later press is still in flight.
+				committed.current = said;
+				committedBy.current = made;
+				setRecordedBy(made);
+				return;
+			}
+			setChoice((current) => (current === made ? null : current));
+			if (committedBy.current === made) {
+				committedBy.current = null;
+				committed.current = null;
+			}
+		};
+		void settle();
+	};
+	const sessionAct = (action: SurfaceAction, layer: 'first' | 'settings') => {
+		if (!envelope) {
+			return;
+		}
+		const actions =
+			layer === 'first'
+				? (shownBanner?.actions ?? envelope.actions)
+				: envelope.actions.as('banner');
+		if (action === 'customize') {
+			actions.act(action, inPlaceHost);
+			return;
+		}
+		let said = envelope.slots['announce.saved'];
+		if (action === 'reject') {
+			said = envelope.slots['announce.rejected'];
+		} else if (action === 'dismiss') {
+			said = '';
+		}
+		heldUntil(said, () => actions.acted(action, inPlaceHost));
+	};
+	// Contract 2: Close, only when the site's presentation asks for it. It
+	// ends the prompt as the pack says closing does, with nothing to
+	// announce, and the prompt leaves as it stands.
+	const sessionClose = envelope ? envelope.parts.close(envelope) : null;
+	const closeNow = () => {
+		const actions = shownBanner?.actions;
+		if (!actions) {
+			return;
+		}
+		heldUntil('', () => actions.closed());
+	};
 
 	// The page's status region outlives the prompt, so the outcome of a
 	// choice is read after the prompt leaves (BNR-06). It keeps its node.
@@ -564,13 +1027,13 @@ const SurfaceContent = ({
 		// hidden while the prompt is. The region keeps its place, and so
 		// its node.
 		return (
-			<>
+			<SessionSurfaceContext.Provider value={envelope}>
 				{pageStatus}
 				<SurfaceStyles
 					sheets={sheets}
 					noStyle={noStyle}
 				/>
-			</>
+			</SessionSurfaceContext.Provider>
 		);
 	}
 
@@ -579,6 +1042,8 @@ const SurfaceContent = ({
 		noStyle,
 	});
 	const notice = variant === 'notice';
+	// Contract 2: the notice's action, labelled from the pack.
+	const sessionNotice = envelope ? envelope.parts.noticeAction(envelope) : null;
 	// The policy's first-layer actions, in the host's order. A notice's
 	// "Your Privacy Choices" is the opt-out right, not an action, so it stays.
 	const summaryGroups = actionGroups
@@ -598,7 +1063,7 @@ const SurfaceContent = ({
 			// text-on-surface blue in both palettes (VIS-02).
 			<button
 				key="customize"
-				ref={expandRef}
+				ref={expandActionRef}
 				type="button"
 				{...mergeSlotProps(getSlotProps(components, 'banner.rightLink'), {
 					baseClassName: surfaceStyles.rightLink,
@@ -610,8 +1075,13 @@ const SurfaceContent = ({
 				// A tap before hydration replays as Customize: the options
 				// expand in place.
 				data-action="customize"
+				data-inth-control={noticeControl}
 				data-testid="consent-banner-right-link-opt-out"
-				onClick={expand}
+				onClick={
+					sessionNotice?.kind === 'settings'
+						? () => sessionAct('customize', 'first')
+						: expand
+				}
 				onFocus={warm}
 				onPointerEnter={warm}
 			>
@@ -726,8 +1196,143 @@ const SurfaceContent = ({
 				: buttons[0];
 		});
 
+	// Contract 2: the footers come from the envelope, each button bound to
+	// the control it presses; a `weight: 'equal'` group shares one look (§4.6).
+	const SessionButton = envelope?.parts.ActionButton;
+	const sessionGroups = (
+		layer: 'first' | 'settings',
+		inBar: boolean
+	): ReactNode => {
+		const footer =
+			layer === 'first'
+				? (shownBanner?.footer ?? null)
+				: (envelope?.settings ?? null);
+		if (!(envelope && SessionButton && footer)) {
+			return null;
+		}
+		const weight = envelope.parts.equalWeight(footer, theme);
+		const button = (action: SurfaceAction) => {
+			if (action === 'customize') {
+				// Customize opens the choices in place; all-in-one shows them
+				// already, and a notice's is its own action.
+				if (allInOne || layer === 'settings' || notice) {
+					return null;
+				}
+				return (
+					<SessionButton
+						key={action}
+						ref={expandRef}
+						action={action}
+						layer={layer}
+						isPrimary={footer.primaryActions.includes(action)}
+						look={weight.shared(action)}
+						aria-expanded={expanded}
+						// The collapsed bar has no panel to point at (PERM-09).
+						aria-controls={inBar ? undefined : ids.panel}
+						data-testid={ACTION_TEST_IDS[action]}
+						earlyTap
+						onClick={() => sessionAct(action, layer)}
+						onWarm={warm}
+					/>
+				);
+			}
+			if (layer === 'first' && action === 'save') {
+				return null;
+			}
+			return (
+				<SessionButton
+					key={action}
+					action={action}
+					layer={layer}
+					isPrimary={footer.primaryActions.includes(action)}
+					look={weight.shared(action)}
+					slotKey={action === 'save' ? 'banner.saveButton' : undefined}
+					data-testid={ACTION_TEST_IDS[action]}
+					// As contract 1: every choice replays a tap made before
+					// hydration, with the options open too; Save does not.
+					earlyTap={action !== 'save'}
+					onClick={() => sessionAct(action, layer)}
+				/>
+			);
+		};
+		return footer.actionGroups.map((group) => {
+			const buttons = group.map(button).filter(Boolean);
+			if (buttons.length === 0) {
+				return null;
+			}
+			return buttons.length > 1 ? (
+				<div
+					key={group.join('-')}
+					{...mergeSlotProps(getSlotProps(components, 'banner.actionGroup'), {
+						baseClassName: [
+							surfaceStyles.actionGroup,
+							presentation.actionGroup,
+							weight.groupClass(group),
+						],
+						noStyle,
+					})}
+					data-testid="consent-banner-footer-sub-group"
+				>
+					{buttons}
+				</div>
+			) : (
+				buttons[0]
+			);
+		});
+	};
+	// The notice's action under contract 2, labelled from the pack.
+	const sessionNoticeButton = (inBar: boolean) =>
+		sessionNotice && !optionsOpen
+			? expandButton(
+					sessionNotice.label.lang ? (
+						<span
+							lang={sessionNotice.label.lang}
+							dir={sessionNotice.label.dir}
+						>
+							{sessionNotice.label.text}
+						</span>
+					) : (
+						sessionNotice.label.text
+					),
+					inBar
+				)
+			: null;
+	// Contract 2: the pack's first-layer title and body, nothing else (§5).
+	const titleText = envelope
+		? envelope.parts.bannerText(envelope, 'title')
+		: null;
+	const descriptionText = envelope
+		? envelope.parts.bannerText(envelope, 'body')
+		: null;
+	const shownTitle = titleText ? titleText.content : (title ?? copy.title);
+	const shownDescription = (stock: string) =>
+		descriptionText ? descriptionText.content : (description ?? stock);
+	const descriptionProps = envelope
+		? {
+				'data-inth-carrier': carries ? 'firstLayer' : undefined,
+				dir: descriptionText?.dir,
+				lang: descriptionText?.lang,
+				ref: firstLayerRef,
+			}
+		: undefined;
+	const titleProps = envelope
+		? { dir: titleText?.dir, lang: titleText?.lang }
+		: undefined;
+
 	let footerContent: ReactNode;
-	if (optionsOpen) {
+	if (envelope) {
+		// A notice keeps its first layer's footer (OK) with its options open,
+		// as contract 1 does; choices take the settings footer.
+		footerContent =
+			optionsOpen && !notice ? (
+				sessionGroups('settings', false)
+			) : (
+				<>
+					{sessionNoticeButton(false)}
+					{sessionGroups('first', false)}
+				</>
+			);
+	} else if (optionsOpen) {
 		footerContent = notice ? (
 			okButton
 		) : (
@@ -758,15 +1363,42 @@ const SurfaceContent = ({
 			className={presentation.tag}
 		/>
 	);
-	const panel = wantPanel ? (
-		<LazyPanel
-			variant={variant}
-			idPrefix={`inth-pc-${id}`}
-			uiSource={saveSource}
-			noStyle={noStyle}
-			onReady={onPanelReady}
-		/>
-	) : null;
+	let panel: ReactNode = null;
+	if (envelope && wantPanel) {
+		// Contract 1's options, from the envelope: the rights rows, then the
+		// category group with its vendor tables.
+		panel = (
+			<LazySessionPanel
+				noStyle={noStyle}
+				onReady={onPanelReady}
+			>
+				<envelope.parts.RightsRows
+					surface="consent-banner"
+					idPrefix={`inth-pc-${id}`}
+					source="banner"
+					slotKey="banner.rightsRow"
+					noStyle={noStyle}
+				/>
+				<envelope.parts.CategoryGroup
+					surface="consent-banner"
+					idPrefix={`inth-pc-${id}`}
+					source="banner"
+					noStyle={noStyle}
+					stale
+				/>
+			</LazySessionPanel>
+		);
+	} else if (wantPanel) {
+		panel = (
+			<LazyPanel
+				variant={variant}
+				idPrefix={`inth-pc-${id}`}
+				uiSource={saveSource}
+				noStyle={noStyle}
+				onReady={onPanelReady}
+			/>
+		);
+	}
 	const scroll = (
 		<div
 			ref={scrollRef}
@@ -787,6 +1419,16 @@ const SurfaceContent = ({
 		</output>
 	);
 
+	// The × in the container's top corner: after the text in the head, and
+	// at the end of a collapsed Banner's row.
+	const closeButton = sessionClose ? (
+		<PromptCloseButton
+			close={sessionClose}
+			noStyle={noStyle}
+			onClose={closeNow}
+		/>
+	) : null;
+
 	let body: ReactNode;
 	if (barCollapsed) {
 		body = (
@@ -798,8 +1440,9 @@ const SurfaceContent = ({
 					})}
 					id={ids.title}
 					data-testid="consent-banner-title"
+					{...titleProps}
 				>
-					{title ?? copy.title}
+					{shownTitle}
 				</h2>
 				<div className={cx(noStyle, presentation.row)}>
 					<p
@@ -808,8 +1451,9 @@ const SurfaceContent = ({
 							noStyle,
 						})}
 						data-testid="consent-banner-description"
+						{...descriptionProps}
 					>
-						{description ?? copy.barDescription}
+						{shownDescription(copy.barDescription)}
 						<InlineLegalLinks
 							links={barLinks}
 							context="banner"
@@ -823,15 +1467,21 @@ const SurfaceContent = ({
 						})}
 						data-testid="consent-banner-footer"
 					>
-						{notice ? (
+						{envelope ? (
+							<>
+								{sessionNoticeButton(true)}
+								{sessionGroups('first', true)}
+							</>
+						) : null}
+						{!envelope && notice ? (
 							<>
 								{expandButton(customizeButtonText ?? copy.expandBar, true)}
 								{okButton}
 							</>
-						) : (
-							summaryRow(true)
-						)}
+						) : null}
+						{envelope || notice ? null : summaryRow(true)}
 					</div>
+					{closeButton}
 				</div>
 				{status}
 			</>
@@ -853,8 +1503,9 @@ const SurfaceContent = ({
 						})}
 						id={ids.title}
 						data-testid="consent-banner-title"
+						{...titleProps}
 					>
-						{title ?? copy.title}
+						{shownTitle}
 					</h2>
 					<p
 						{...mergeSlotProps(getSlotProps(components, 'description.banner'), {
@@ -862,14 +1513,16 @@ const SurfaceContent = ({
 							noStyle,
 						})}
 						data-testid="consent-banner-description"
+						{...descriptionProps}
 					>
-						{description ?? copy.description}
+						{shownDescription(copy.description)}
 						<InlineLegalLinks
 							links={links}
 							context="banner"
 							testIdPrefix="consent-banner-legal-link"
 						/>
 					</p>
+					{closeButton}
 				</div>
 				{allInOne ? (
 					<div
@@ -886,6 +1539,7 @@ const SurfaceContent = ({
 					</div>
 				) : (
 					<div
+						ref={panelRef}
 						{...mergeSlotProps(getSlotProps(components, 'banner.expand'), {
 							baseClassName: expandStyles.panel,
 							noStyle,
@@ -912,37 +1566,54 @@ const SurfaceContent = ({
 		);
 	}
 
+	// The parts under the prompt read the state it renders: the held one
+	// while it animates out.
 	return (
-		<>
+		<SessionSurfaceContext.Provider value={envelope}>
 			{pageStatus}
 			<>
 				{/* Before the buttons, so a tap on them is never missed. */}
-				<EarlyTapScript act={replayTap} />
+				<EarlyTapScript
+					act={replayTap}
+					sessionHost={inPlaceHost}
+				/>
 				<SurfaceStyles
 					sheets={sheets}
 					noStyle={noStyle}
 				/>
 				<div
-					ref={rootRef}
+					ref={composedRootRef}
 					{...rootProps}
 					// The early-tap script records these with a tap, so a replay
 					// against another model or prompt than the one the visitor
 					// saw is dropped (`stillApplies` in core's `early-taps`).
-					data-model={model}
-					data-prompt={snapshot.policyRule.prompt}
+					data-model={envelope ? undefined : model}
+					// Under a session the early-tap script records the envelope,
+					// so a tap replays only on the envelope it was made on (§2.5).
+					data-prompt={
+						envelope
+							? shownBanner?.view.envelope.hash
+							: snapshot.policyRule.prompt
+					}
+					// Contract 2: the container the project config chose, as placed on a desktop.
+					data-container={envelope?.layout?.desktop.placement}
 					data-placement={layout.placement}
 					data-flow={layout.flow}
 					data-edge-style={layout.edgeStyle}
 					data-blocking={layout.blocking ? 'true' : undefined}
+					// The envelope offers Close: the text leaves room for its ×.
+					data-close={sessionClose ? 'true' : undefined}
 					data-expanded={expanded ? 'true' : undefined}
 					data-state={phase === 'leaving' ? 'closed' : 'open'}
 					data-variant={variant}
 					data-animation={disableAnimation ? 'off' : undefined}
 					data-testid="consent-banner-root"
 					{...{ [SURFACE_ROOT_ATTRIBUTE]: 'banner' }}
-					dir={textDirection}
+					// Contract 2: the surface is in the session's language (§5.4).
+					dir={envelope ? envelope.text.dir : textDirection}
+					lang={envelope?.text.language}
 					// A prompt on its way out takes no input (PERM-05).
-					{...inertProps(phase === 'leaving')}
+					{...inertProps(phase === 'leaving' || frozen)}
 				>
 					{layout.blocking ? (
 						<div
@@ -983,7 +1654,7 @@ const SurfaceContent = ({
 					</div>
 				</div>
 			</>
-		</>
+		</SessionSurfaceContext.Provider>
 	);
 };
 

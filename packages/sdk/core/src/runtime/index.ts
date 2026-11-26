@@ -79,6 +79,7 @@ export type {
 	GPPModuleLoader,
 	RuntimeGPPOptions,
 	RuntimeIABOptions,
+	RuntimeContract,
 	RuntimeNetworkBlockerOptions,
 	RuntimePersistenceOptions,
 	RuntimePrefetch,

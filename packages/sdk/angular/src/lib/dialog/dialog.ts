@@ -55,7 +55,14 @@ import {
 	scheduleReveal,
 } from '@inth/sdk/ui/primitives/surface';
 import styles from '@inth/sdk/ui/styles/components/consent-dialog';
-import { resolveLegalLinkEntries } from '@inth/sdk/ui/utils';
+import {
+	envelopePanel,
+	panelVendorSheet,
+} from '@inth/sdk/ui/utils/envelope-primitives';
+import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
+import type { SurfaceAction } from '@inth/sdk/ui/utils/envelope-surface';
+import { SAVE_CONTROL } from '@inth/sdk/ui/utils/envelope-surface';
+import type { SurfaceSlot } from '@inth/sdk/ui/utils/surface-slots';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 
 import { ConsentManager } from '../core/consent-manager';
@@ -76,7 +83,19 @@ import { bool, cx, foldSlots, slotPart } from '../parts/part-class-names.model';
 import { takeReceiptFocus } from '../parts/request-receipt-focus';
 import { RightsReceipt } from '../parts/rights-receipt';
 import { hasSaleRight, SaleRightsRow } from '../parts/sale-rights-row';
+import {
+	sessionCategories,
+	SessionCategoryGroup,
+	SessionRightsRow,
+	SessionView,
+} from '../parts/session-choices';
 import { SurfaceDraft } from '../parts/surface-draft';
+import { ConsentSession } from '../shared/consent-session';
+import {
+	legalLinkEntries,
+	packLegalLabels,
+} from '../shared/inline-legal-links';
+import { SessionBinding } from '../shared/session-binding';
 import { DialogLayer } from './dialog-layer';
 import { DIALOG_SHEETS } from './dialog-sheets';
 
@@ -91,6 +110,13 @@ const SHEET_EXIT_MS = 160;
 const PREFERENCES_OPENER = 'preferences';
 const PREFERENCES_SHEET = 'preferences';
 const VENDOR_SHEET_PREFIX = 'vendors:';
+
+/** Contract 2: the settings actions the dialog footer renders, as React's. */
+const SESSION_ACTIONS: ReadonlySet<SurfaceAction> = new Set([
+	'accept',
+	'reject',
+	'save',
+]);
 /**
  * Where focus goes when the dialog's opener is gone (FOC-03): "Your
  * Privacy Choices", the floating trigger, then a `[inthConsentDialogLink]`.
@@ -149,8 +175,11 @@ interface ShownSheet {
 		DialogLayer,
 		RightsReceipt,
 		SaleRightsRow,
+		SessionBinding,
+		SessionCategoryGroup,
+		SessionRightsRow,
 	],
-	providers: [NoStyleScope, SurfaceDraft],
+	providers: [NoStyleScope, SessionView, SurfaceDraft],
 	selector: 'inth-consent-dialog-body',
 	template: `@if (isOpen()) {
 			<div
@@ -163,16 +192,18 @@ interface ShownSheet {
 				[attr.data-layout]="phone() ? 'phone' : 'desktop'"
 				data-testid="consent-dialog-root"
 				data-inth-surface="dialog"
-				[attr.dir]="textDirection()"
+				[attr.dir]="sessionDir() ?? textDirection()"
+				[attr.lang]="sessionLanguage()"
+				[inthSessionBind]="session ? 'surface' : undefined"
 			>
 				<section
 					inth-dialog-layer
 					#main
 					[idPrefix]="prefix + '-main'"
-					[title]="copy().title"
+					[title]="title()"
 					[intro]="intro()"
-					[closeLabel]="copy().close"
-					[footer]="mainFooter"
+					[closeLabel]="closeLabel()"
+					[footer]="session && eu() ? sessionFooter : mainFooter"
 					[status]="mainStatus()"
 					[nested]="false"
 					[top]="!sheetOpen()"
@@ -180,7 +211,60 @@ interface ShownSheet {
 					[eu]="eu()"
 					(closed)="close()"
 				>
-					@if (eu()) {
+					@if (session) {
+						<!-- Contract 2: contract 1's rights rows first (Opt out / Allow,
+						     the two-step lift as their confirmation), then its category
+						     group with the vendor tables, from the envelope (§4.2). With
+						     both, each section takes the pack's heading. -->
+						@if (sessionSections()) {
+							<h3
+								[attr.class]="cx(styles.rightTitle)"
+								data-testid="consent-dialog-heading-rights"
+							>
+								{{ sessionSlot('dialog.heading.rights') }}
+							</h3>
+						}
+						@for (
+							right of sessionRights();
+							track right.control.id + ':' + right.key
+						) {
+							<section
+								inth-session-rights-row
+								[surface]="'consent-dialog'"
+								[idPrefix]="prefix + '-main'"
+								[right]="right"
+								[slot]="'consentDialogRightsRow'"
+								[inthSessionBind]="right.control.id"
+								(recorded)="showCue()"
+							></section>
+						}
+						@if (sessionSections()) {
+							<h3
+								[attr.class]="cx(styles.rightTitle)"
+								data-testid="consent-dialog-heading-choices"
+							>
+								{{ sessionSlot('dialog.heading.choices') }}
+							</h3>
+						}
+						@if (sessionStale(); as stale) {
+							<output
+								[attr.class]="cx(styles.note)"
+								data-testid="consent-dialog-stale"
+								>{{ stale }}</output
+							>
+						}
+						@if (sessionCategoriesShown()) {
+							<div
+								inth-session-category-group
+								[surface]="'consent-dialog'"
+								[idPrefix]="prefix + '-main'"
+								[vendors]="phone() ? 'sheet' : 'accordion'"
+								[slot]="'consentDialogCategoryGroup'"
+								[vendorTableSlot]="'consentDialogVendorTable'"
+								(openVendors)="openVendors($event)"
+							></div>
+						}
+					} @else if (eu()) {
 						<div
 							inth-category-group
 							[idPrefix]="prefix + '-main'"
@@ -264,7 +348,9 @@ interface ShownSheet {
 						[title]="sheetTitle()"
 						[intro]="sheetIntro()"
 						[closeLabel]="sheetCloseLabel()"
-						[footer]="sheetFooter"
+						[footer]="
+							session && vendorCategory() ? sessionSheetFooter : sheetFooter
+						"
 						[status]="sheetStatus()"
 						[nested]="true"
 						[top]="true"
@@ -274,12 +360,25 @@ interface ShownSheet {
 						[sheetId]="sheet.id"
 						(closed)="popSheet()"
 					>
-						@if (vendorCategory(); as category) {
+						@if (session && vendorCategory()) {
+							<!-- Contract 2: the same sheet, worded from the pack, over the
+							     envelope's rows for that category. -->
+							<div
+								inth-session-category-group
+								[surface]="'consent-dialog'"
+								[idPrefix]="prefix + '-sheet'"
+								[only]="vendorCategory() ?? undefined"
+								[vendors]="'inline'"
+								[slot]="'consentDialogCategoryGroup'"
+								[vendorTableSlot]="'consentDialogVendorTable'"
+							></div>
+						} @else if (vendorCategory()) {
+							<!-- Angular 20 has no alias on @else if. -->
 							<div
 								inth-category-group
 								[idPrefix]="prefix + '-sheet'"
 								[testIdPrefix]="'consent-dialog'"
-								[only]="category"
+								[only]="vendorCategory() ?? undefined"
 								[vendors]="'inline'"
 								[slot]="'consentDialogCategoryGroup'"
 								[vendorTableSlot]="'consentDialogVendorTable'"
@@ -383,6 +482,81 @@ interface ShownSheet {
 				}
 			</div>
 		</ng-template>
+		<!-- Contract 2: the envelope's settings actions, in its order and groups (§4.2). -->
+		<ng-template #sessionFooter>
+			@if (legal(); as legal) {
+				<a
+					[attr.class]="cx(styles.quietLink)"
+					[attr.href]="legal.href"
+					[attr.target]="legal.target"
+					[attr.rel]="legal.rel ?? null"
+					data-testid="consent-dialog-legal-link-cookiePolicy"
+					>{{ legal.label }}</a
+				>
+			} @else {
+				<span></span>
+			}
+			<div [attr.class]="cx(styles.footerActions)">
+				@for (group of sessionGroups(); track $index) {
+					@if (group.equal) {
+						<div [attr.class]="equalGroupClass()">
+							@for (action of group.actions; track action) {
+								<ng-container
+									[ngTemplateOutlet]="sessionAction"
+									[ngTemplateOutletContext]="{ $implicit: action }"
+								/>
+							}
+						</div>
+					} @else {
+						@for (action of group.actions; track action) {
+							<ng-container
+								[ngTemplateOutlet]="sessionAction"
+								[ngTemplateOutletContext]="{ $implicit: action }"
+							/>
+						}
+					}
+				}
+			</div>
+		</ng-template>
+		<ng-template
+			#sessionAction
+			let-action
+		>
+			<!-- Save is primary; the others are neutral, or every action of a
+			     equal-weight group takes its lead's look (§4.6). Save is enabled
+			     only once the draft changes a choice (EU-03). -->
+			<button
+				inth-choice-button
+				[consentAction]="action"
+				[primary]="sessionPrimary(action)"
+				[variant]="sessionNeutral(action) ? 'neutral' : undefined"
+				[mode]="sessionNeutral(action) ? 'stroke' : undefined"
+				[slot]="action === 'save' ? 'consentDialogSaveButton' : undefined"
+				[disabled]="action === 'save' && !sessionDirty()"
+				[attr.data-inth-control]="sessionControl(action) ?? null"
+				[attr.data-testid]="sessionTestId(action)"
+				[inthSessionBind]="sessionControl(action)"
+				(click)="sessionAct(action)"
+			>
+				{{ sessionLabel(action) }}
+			</button>
+		</ng-template>
+		<!-- Contract 2: the vendor sheet's footer, worded from the pack. -->
+		<ng-template #sessionSheetFooter>
+			<span [attr.class]="cx(styles.footerNote)">{{
+				vendorSheet()?.note
+			}}</span>
+			<div [attr.class]="cx(styles.footerActions)">
+				<ng-container
+					[ngTemplateOutlet]="doneButton"
+					[ngTemplateOutletContext]="{
+						cue: 0,
+						testId: 'consent-dialog-sheet-done',
+						sheet: true,
+					}"
+				/>
+			</div>
+		</ng-template>
 		<ng-template #sheetFooter>
 			<span [attr.class]="cx(styles.footerNote)">{{ copy().sheetNote }}</span>
 			<div [attr.class]="cx(styles.footerActions)">
@@ -413,7 +587,7 @@ interface ShownSheet {
 					<span
 						[attr.class]="cx(styles.savedCue)"
 						data-testid="consent-dialog-saved-cue"
-						><svg inth-check-glyph></svg>{{ copy().savedCue }}</span
+						><svg inth-check-glyph></svg>{{ savedCueLabel() }}</span
 					>
 				}
 			</span>
@@ -430,7 +604,7 @@ interface ShownSheet {
 					[attr.class]="cx(styles.doneCheck)"
 					aria-hidden="true"
 					><svg inth-check-glyph></svg></span
-				>{{ copy().done }}
+				>{{ doneLabel() }}
 			</button>
 		</ng-template>`,
 })
@@ -439,6 +613,32 @@ export class ConsentDialogBody {
 	readonly #theme = inject(ConsentTheme);
 	readonly #styles = inject(ConsentStyles);
 	readonly #draft = inject(SurfaceDraft);
+	/** Contract 2: the session the dialog renders from (§4.2). @internal */
+	protected readonly session = inject(ConsentSession, { optional: true });
+	readonly #sessionState = computed(() => this.session?.state() ?? null);
+	/** Contract 2: the rights rows, one per right the envelope links to. @internal */
+	protected readonly sessionRights = computed(() => {
+		const state = this.#sessionState();
+		return state ? envelopePanel(state, 'dialog').rights : [];
+	});
+	/** Contract 2: whether the dialog shows the category group. @internal */
+	protected readonly sessionCategoriesShown = computed(
+		() => sessionCategories(this.#sessionState(), 'consent-dialog').length > 0
+	);
+	/** Contract 2: the draft changes a control, so Save may record it. @internal */
+	protected readonly sessionDirty = computed(
+		() => this.#sessionState()?.dirty === true
+	);
+	/** Contract 2: the note that the settings are out of date, if any. @internal */
+	protected readonly sessionStale = computed(
+		() => this.#sessionState()?.staleNote ?? null
+	);
+	/** Contract 2: a group holding an equal-weight action, sized alike (§4.6). @internal */
+	protected readonly equalGroupClass = computed(() =>
+		[this.cx(styles.footerActions), SESSION_CLASSES.equalWeight]
+			.filter(Boolean)
+			.join(' ')
+	);
 
 	/** Drop the stock classes. Defaults to the provider's `noStyle`. */
 	readonly noStyle = input<boolean | undefined>(undefined);
@@ -500,10 +700,17 @@ export class ConsentDialogBody {
 	 *
 	 * @internal
 	 */
-	protected readonly eu = computed(
-		() =>
+	protected readonly eu = computed(() => {
+		// Contract 2: settings that save staged choices read as the EU's, as
+		// React's do; the session resolves no contract-1 rule.
+		const state = this.#sessionState();
+		if (state) {
+			return state.settings?.orderedActions.includes('save') === true;
+		}
+		return (
 			resolvePrivacyChoicesRegime(this.#consent.snapshot().policyRule) === 'eu'
-	);
+		);
+	});
 	readonly #modelAllowed = computed(() => {
 		const models = this.models();
 		return !models || models.includes(this.#consent.model());
@@ -513,9 +720,66 @@ export class ConsentDialogBody {
 		() =>
 			this.open() !== false &&
 			this.#consent.activeUI() === 'dialog' &&
-			this.#consent.hasConsentUi() &&
-			this.#modelAllowed()
+			// Contract 2: whenever the envelope has settings (§4.2).
+			(this.session
+				? (this.#sessionState()?.settings ?? null) !== null
+				: this.#consent.hasConsentUi() && this.#modelAllowed())
 	);
+	/** Contract 2: the surface's language, when the session sets one. @internal */
+	protected readonly sessionLanguage = computed(
+		() => this.#sessionState()?.text.language ?? null
+	);
+	/** Contract 2: the surface's direction (§5.4). @internal */
+	protected readonly sessionDir = computed(
+		() => this.#sessionState()?.text.dir ?? null
+	);
+	/**
+	 * Contract 2: with rights and switch rows both, each section takes the
+	 * pack's heading.
+	 *
+	 * @internal
+	 */
+	protected readonly sessionSections = computed(() => {
+		const state = this.#sessionState();
+		return (
+			state !== null &&
+			state.rightEntries.length > 0 &&
+			state.rowViews.length > 0
+		);
+	});
+	/** The dialog's title: the pack's (`dialog.title`) under contract 2. @internal */
+	protected readonly title = computed(
+		() => this.#sessionState()?.slots['dialog.title'] ?? this.copy().title
+	);
+	/** The close button's name: the pack's (`dialog.close`) under contract 2. @internal */
+	protected readonly closeLabel = computed(
+		() => this.#sessionState()?.slots['dialog.close'] ?? this.copy().close
+	);
+	/** Done: the pack's (`dialog.done`) under contract 2. @internal */
+	protected readonly doneLabel = computed(
+		() => this.#sessionState()?.slots['dialog.done'] ?? this.copy().done
+	);
+	/** The saved cue: the pack's (`dialog.saved-cue`) under contract 2. @internal */
+	protected readonly savedCueLabel = computed(
+		() =>
+			this.#sessionState()?.slots['dialog.saved-cue'] ?? this.copy().savedCue
+	);
+	/** Contract 2: the settings footer's groups, each marked when it holds an equal-weight action. @internal */
+	protected readonly sessionGroups = computed(() => {
+		const settings = this.#sessionState()?.settings;
+		if (!settings) {
+			return [];
+		}
+		return settings.actionGroups
+			.map((group) => group.filter((action) => SESSION_ACTIONS.has(action)))
+			.filter((actions) => actions.length > 0)
+			.map((actions) => ({
+				actions,
+				equal:
+					actions.length > 1 &&
+					actions.some((action) => settings.equal.includes(action)),
+			}));
+	});
 	/** @internal */
 	protected readonly textDirection = computed(() =>
 		getTextDirection(this.#consent.translations()?.language)
@@ -528,11 +792,14 @@ export class ConsentDialogBody {
 	 */
 	protected readonly edgeStyle = computed(
 		() =>
-			resolveConsentPresentation({
-				policy: this.#consent.snapshot().policyRule,
-				presentation: this.#consent.presentation(),
-				surface: 'prompt',
-			}).container?.phone.edgeStyle ?? 'inset'
+			// Contract 2: the envelope's layout, from the project config.
+			(this.#sessionState()
+				? this.#sessionState()?.layout?.phone.edgeStyle
+				: resolveConsentPresentation({
+						policy: this.#consent.snapshot().policyRule,
+						presentation: this.#consent.presentation(),
+						surface: 'prompt',
+					}).container?.phone.edgeStyle) ?? 'inset'
 	);
 	/** @internal */
 	protected readonly copy = computed(() =>
@@ -556,6 +823,16 @@ export class ConsentDialogBody {
 	protected readonly intro = computed(() => {
 		const sale = this.#sale();
 		const gpcLocked = sale.available && sale.lock === 'gpc-active';
+		const state = this.#sessionState();
+		if (state) {
+			// Contract 2: the pack's (`dialog.intro`). A locked right's note
+			// replaces it, as the GPC note does.
+			const rightLocked = state.rightEntries.some(
+				({ control }) =>
+					control.disabled === true && state.text.noteOf(control) !== null
+			);
+			return !this.eu() && rightLocked ? null : state.slots['dialog.intro'];
+		}
 		return !this.eu() && gpcLocked ? null : this.copy().intro;
 	});
 	/** @internal */
@@ -581,12 +858,17 @@ export class ConsentDialogBody {
 	protected readonly legal = computed(() => {
 		const key = this.eu() ? 'cookiePolicy' : 'privacyPolicy';
 		const allowed = this.legalLinks();
-		const [legal] = resolveLegalLinkEntries(
+		const state = this.#sessionState();
+		// Contract 2: the link's label is the pack's (`link.*`).
+		const [legal] = legalLinkEntries(
 			this.#consent.legalLinks(),
 			allowed === undefined
 				? [key]
 				: (allowed?.filter((entry) => entry === key) ?? []),
-			this.#consent.copy().legalLinks
+			this.#consent.copy().legalLinks,
+			state ? packLegalLabels(state) : undefined,
+			// Contract 2: the session's URLs (`/init`), else the host's.
+			state ? this.session?.session.view?.legalLinks : undefined
 		);
 		return legal ?? null;
 	});
@@ -654,7 +936,7 @@ export class ConsentDialogBody {
 	});
 	readonly #vendorCopy = computed(() => {
 		const category = this.vendorCategory();
-		return category
+		return category && !this.session
 			? resolveVendorTableCopy(this.#consent.copy(), {
 					category: resolveCategoryTitle(this.#consent.copy(), category),
 					count: 0,
@@ -663,19 +945,35 @@ export class ConsentDialogBody {
 				})
 			: null;
 	});
+	/** Contract 2: the vendor sheet's words, from the pack (`panelVendorSheet`). @internal */
+	protected readonly vendorSheet = computed(() => {
+		const state = this.#sessionState();
+		const category = this.vendorCategory();
+		return state && category ? panelVendorSheet(state, category) : null;
+	});
 	/** @internal */
 	protected readonly sheetTitle = computed(
-		() => this.#vendorCopy()?.table ?? this.copy().preferencesTitle
+		() =>
+			this.vendorSheet()?.title ??
+			this.#vendorCopy()?.table ??
+			this.copy().preferencesTitle
 	);
 	/** @internal */
-	protected readonly sheetIntro = computed(() =>
-		this.vendorCategory()
+	protected readonly sheetIntro = computed(() => {
+		const sheet = this.vendorSheet();
+		if (sheet) {
+			return sheet.intro;
+		}
+		return this.vendorCategory()
 			? this.copy().vendorSheetIntro
-			: this.copy().preferencesIntro
-	);
+			: this.copy().preferencesIntro;
+	});
 	/** @internal */
 	protected readonly sheetCloseLabel = computed(
-		() => this.#vendorCopy()?.close ?? this.copy().preferencesClose
+		() =>
+			this.vendorSheet()?.close ??
+			this.#vendorCopy()?.close ??
+			this.copy().preferencesClose
 	);
 	/** @internal */
 	protected readonly sheetStatus = computed(() => {
@@ -916,6 +1214,18 @@ export class ConsentDialogBody {
 				if (event.key !== 'Escape' || event.defaultPrevented) {
 					return;
 				}
+				// Contract 2: with no sheet on top, the rights row's open
+				// confirmation closes first, as contract 1's does (FOC-04). The
+				// lift stays unconfirmed.
+				if (
+					this.session &&
+					untracked(this.#sessionState)?.confirm &&
+					session.getState().sheets.length === 0
+				) {
+					this.session.cancelLift();
+					event.preventDefault();
+					return;
+				}
 				const outcome = session.escape({ blocking: true, focusInside: true });
 				if (outcome !== 'ignore') {
 					event.preventDefault();
@@ -1026,8 +1336,77 @@ export class ConsentDialogBody {
 		this.cue.set(this.#cueCount);
 	}
 
+	/** Contract 2: the settings control an action presses; Save is the draft's. @internal */
+	protected sessionControl(action: SurfaceAction): string | undefined {
+		const id = this.#sessionState()?.settings?.controls[action];
+		return id === SAVE_CONTROL ? undefined : id;
+	}
+
+	/** Contract 2: an action's text, the pack's label for the control it presses. @internal */
+	protected sessionLabel(action: SurfaceAction): string {
+		const id = this.sessionControl(action);
+		const shown =
+			id === undefined ? undefined : this.session?.text(`control.${id}`);
+		return shown?.text ?? this.#sessionState()?.labels[action] ?? '';
+	}
+
+	/** Contract 2: a named slot's pack text. @internal */
+	protected sessionSlot(slot: SurfaceSlot): string {
+		return this.#sessionState()?.slots[slot] ?? '';
+	}
+
+	/**
+	 * Save is the primary action; every action of a `weight: 'equal'`
+	 * group takes the lead's look (§4.6).
+	 *
+	 * @internal
+	 */
+	protected sessionPrimary(action: SurfaceAction): boolean {
+		const settings = this.#sessionState()?.settings;
+		const [lead] = settings?.equal ?? [];
+		if (settings && lead !== undefined && settings.equal.includes(action)) {
+			return settings.primaryActions.includes(lead);
+		}
+		return action === 'save';
+	}
+
+	/** Reject and Accept read neutral unless an equal-weight group decides their look. @internal */
+	protected sessionNeutral(action: SurfaceAction): boolean {
+		const equal = this.#sessionState()?.settings?.equal ?? [];
+		return action !== 'save' && !equal.includes(action);
+	}
+
+	/** The stock dialog's test ids for its actions. @internal */
+	protected sessionTestId(action: SurfaceAction): string {
+		if (action === 'reject') {
+			return 'consent-dialog-reject-all';
+		}
+		if (action === 'accept') {
+			return 'consent-dialog-accept-all';
+		}
+		return action === 'save'
+			? 'consent-dialog-save-button'
+			: `consent-dialog-${action}-button`;
+	}
+
+	/** Contract 2: the action through the settings set of the view last rendered. @internal */
+	protected sessionAct(action: SurfaceAction): void {
+		this.session?.act(action, 'settings');
+		if (this.open() !== undefined) {
+			this.openChange.emit(false);
+		}
+	}
+
 	/** @internal */
 	protected close(): void {
+		if (this.session) {
+			// Escape, the close button or the backdrop: nothing is recorded (§3.4).
+			this.session.closeSettings();
+			if (this.open() !== undefined) {
+				this.openChange.emit(false);
+			}
+			return;
+		}
 		showConsentSurface(this.#consent.kernel(), 'none');
 		if (this.open() !== undefined) {
 			this.openChange.emit(false);

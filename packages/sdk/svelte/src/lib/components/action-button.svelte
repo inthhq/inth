@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { AllConsentNames } from '@inth/sdk/engine';
+	import type { AllConsentNames, PresentationAction } from '@inth/sdk/engine';
 	import buttonStyles from '@inth/sdk/ui/styles/components/button';
 	import type { AllThemeKeys } from '@inth/sdk/ui/theme';
 	import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';
@@ -9,7 +9,21 @@
 
 	import { getConsentContext } from '../get-consent-context.svelte';
 	import { getThemeContext } from '../get-theme-context';
+	import {
+		getSessionSource,
+		getSessionSurface,
+		sessionControl,
+	} from '../session-binding';
 	import { holdIdleDialogWarming, warmDialog } from '../warm-dialog';
+
+	/** The envelope action each button action presses under a contract-2 session. */
+	const SESSION_ACTIONS: Partial<Record<string, PresentationAction>> = {
+		'accept-consent': 'accept',
+		'custom-consent': 'save',
+		'dismiss-notice': 'dismiss',
+		'open-consent-dialog': 'customize',
+		'reject-consent': 'reject',
+	};
 
 	let {
 		action,
@@ -30,6 +44,7 @@
 		performDefaultAction = true,
 		ref = $bindable(null),
 		onref,
+		envelopeControl,
 		...restProps
 	}: Omit<HTMLButtonAttributes, 'class'> & {
 		action:
@@ -70,6 +85,12 @@
 		 * declares (`$$render_inner is not defined`).
 		 */
 		onref?: (element: HTMLButtonElement | null) => void;
+		/**
+		 * Contract 2: the envelope control this button stands for, when a
+		 * surface handles the click itself. The button is bound to it for
+		 * the render check.
+		 */
+		envelopeControl?: string;
 	} = $props();
 
 	$effect(() => {
@@ -83,6 +104,25 @@
 
 	const consent = getConsentContext();
 	const theme = getThemeContext();
+	// Contract 2: the button presses its envelope control and is bound for
+	// the render check. Outside the banner it acts on settings.
+	const surface = getSessionSurface();
+	const source = getSessionSource() ?? 'dialog';
+	const sessionAction = $derived(surface ? SESSION_ACTIONS[action] : undefined);
+	const control = $derived.by(() => {
+		if (surface && envelopeControl !== undefined) {
+			return envelopeControl;
+		}
+		if (!(surface && sessionAction) || !performDefaultAction) {
+			return undefined;
+		}
+		const { state } = surface;
+		const pressed = (
+			source === 'banner' ? state.banner?.footer : state.settings
+		)?.controls[sessionAction];
+		// Save commits the draft; it is no envelope control of its own.
+		return pressed === 'save' ? undefined : pressed;
+	});
 
 	const noStyle = $derived(localNoStyle ?? theme.noStyle ?? false);
 
@@ -140,6 +180,10 @@
 		if (e.defaultPrevented || !performDefaultAction) {
 			return;
 		}
+		if (surface && sessionAction) {
+			surface.actions(source).act(sessionAction, surface.host);
+			return;
+		}
 		const { state } = consent;
 		// The surface closes as soon as the choice is recorded locally. A
 		// failed request is reported through `onError` and stays queued for
@@ -190,7 +234,9 @@
 	data-mode={noStyle ? undefined : mode}
 	data-size={noStyle ? undefined : size}
 	style={toStyleAttributeValue(buttonStyle.style)}
+	data-inth-control={control}
 	{...restProps}
+	use:sessionControl={{ control, surface }}
 	onclick={handleClick}
 	onfocus={handleFocus}
 	onpointerenter={handlePointerEnter}

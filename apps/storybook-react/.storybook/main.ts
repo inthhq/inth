@@ -50,6 +50,11 @@ const config: StorybookConfig = {
 							'../../../internals/conformance/src/$1'
 						),
 					},
+					// The contract-2 session stories build sessions on mocked v2 routes.
+					{
+						find: /^@inth\/sdk-core\/session$/u,
+						replacement: workspace('packages/sdk/core/src/session/index.ts'),
+					},
 					{
 						find: '@inth/react/primitives',
 						replacement: workspace('packages/sdk/react/src/primitives.ts'),

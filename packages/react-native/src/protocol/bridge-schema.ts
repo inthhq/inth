@@ -24,6 +24,7 @@
 
 import { COMMIT_FAILURE_REASONS } from './commit-payload.model';
 import {
+	NATIVE_SESSION_SURFACES,
 	POLICY_BANNER_EDGES,
 	POLICY_BLOCKING_CONSTRAINTS,
 	POLICY_CARD_POSITIONS,
@@ -33,6 +34,7 @@ import {
 	POLICY_FLOWS,
 	POLICY_PLACEMENTS,
 	POLICY_RESOLUTION_FAILURES,
+	SESSION_STATUSES,
 } from './consent-snapshot.model';
 import {
 	ACTIVE_SURFACES,
@@ -159,6 +161,69 @@ export const BRIDGE_PAYLOADS = {
 	presenterUnavailable: {
 		code: 'string',
 		message: 'string',
+	},
+	sessionGateState: {
+		clockOffsetMs: 'number',
+		contract: 'number',
+		delivered: {
+			fields: { notices: 'object', objectionRoutes: 'array' },
+		},
+		gates: 'object',
+		hold: { enum: ['age', 'failed'], nullable: true },
+		policy: 'object | null',
+		record: 'object',
+		scope: { enum: ['device', 'known-person'] },
+		semantics: 'array',
+		state: 'object',
+		status: { enum: SESSION_STATUSES },
+		subjectId: 'string',
+		v: 'number',
+		writtenAt: 'string',
+	},
+	sessionIntent: {
+		control: 'string?',
+		how: { enum: ['close', 'continue'], optional: true },
+		id: 'string',
+		lift: 'boolean?',
+		requestId: 'string?',
+		right: 'string?',
+		source: { enum: ['banner', 'dialog', 'widget'], optional: true },
+		surface: { enum: NATIVE_SESSION_SURFACES, optional: true },
+		type: {
+			enum: [
+				'press',
+				'set',
+				'save',
+				'dismiss',
+				'confirm-lift',
+				'cancel-lift',
+				'delivered',
+				'closed',
+			],
+		},
+		value: 'boolean?',
+		view: 'string',
+		viewRevision: 'string',
+	},
+	sessionIntentResult: {
+		confirmationRequired: 'boolean?',
+		ok: 'boolean',
+		reason: 'string?',
+	},
+	sessionScreen: {
+		envelope: 'object',
+		layer: 'object | null',
+		lifts: 'array',
+		privacyPolicyUrl: 'string | null',
+		rights: 'object',
+		show: { enum: ['first-layer', 'settings'] },
+		staged: 'object',
+		v: 'number',
+		view: 'string',
+		viewRevision: 'string',
+		wording: {
+			fields: { controls: 'object', language: 'string', strings: 'object' },
+		},
 	},
 	snapshot: {
 		activeUI: { enum: ACTIVE_SURFACES, nullable: true },
@@ -338,6 +403,9 @@ export const JS_TO_NATIVE_PAYLOADS = [
 	'autoPresentSettings',
 	'commitIntent',
 	'overridesInput',
+	'sessionGateState',
+	'sessionIntentResult',
+	'sessionScreen',
 	'trackingRequestOptions',
 ] as const satisfies readonly BridgePayloadName[];
 

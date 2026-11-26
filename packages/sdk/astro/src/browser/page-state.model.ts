@@ -27,9 +27,12 @@ export type ClientWindow = Window &
 		[ACTIONS_KEY]?: boolean;
 	};
 
-/** The server-rendered banner roots, standard and IAB. */
+/**
+ * The server-rendered banner roots, standard and IAB. A contract-2 banner
+ * (`data-inth-session`) follows its session, not the snapshot.
+ */
 export const BANNER_ROOT_SELECTOR =
-	'[data-testid="consent-banner-root"], [data-testid="iab-consent-banner-root"]';
+	'[data-testid="consent-banner-root"]:not([data-inth-session]), [data-testid="iab-consent-banner-root"]';
 
 /** The overlays a blocking banner renders. */
 export const BANNER_OVERLAY_SELECTOR =

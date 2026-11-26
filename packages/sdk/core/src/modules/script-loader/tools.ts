@@ -9,7 +9,9 @@
  *
  * @internal
  */
+import { CONTRACT_TWO_BUILD } from '../../libs/contract-two-build';
 import { extractConsentNamesFromCondition } from '../../libs/has';
+import { contractTwoGates } from '../../libs/page-globals';
 import { dispatchScriptDebugEvent } from '../../libs/script-loader/debug';
 import {
 	declareOwnedVendors,
@@ -26,6 +28,10 @@ import {
 } from '../has';
 import type { ScriptLoaderTools } from './script-loader.model';
 
+const contractTwoTools: Pick<ScriptLoaderTools, 'contractTwo'> = {
+	contractTwo: contractTwoGates,
+};
+
 /** @internal */
 export const scriptLoaderTools: ScriptLoaderTools = {
 	categoriesOf: extractConsentNamesFromCondition,
@@ -39,4 +45,6 @@ export const scriptLoaderTools: ScriptLoaderTools = {
 	isVendorId: isValidVendorId,
 	vendorAxisActive,
 	withoutOwners: withoutOwnedVendors,
+	// A script build has no contract-2 branch that reads it.
+	...(CONTRACT_TWO_BUILD ? contractTwoTools : ({} as typeof contractTwoTools)),
 };

@@ -1,6 +1,8 @@
 import {
 	applyExperimentAssignment,
 	applyExperimentTheme,
+	CONTRACT_TWO_BUILD,
+	contractTwoHas,
 	evaluateConsent,
 	declareOwnedVendors,
 	forgetOwnedVendors,
@@ -14,6 +16,7 @@ import type {
 	ConsentPresentation,
 	ConsentSnapshot,
 	HasCondition,
+	HasTarget,
 	KernelActiveUI,
 	KernelOverrides,
 	KernelUser,
@@ -242,36 +245,40 @@ export const createConsentClientWith = function createConsentClientWith(
 	if (options.iab && options.iab.enabled !== false && !context.createIAB) {
 		throw new Error('@inth/sdk: IAB requires the @inth/sdk/iab-client entry.');
 	}
-	const runtime = createBrowserRuntime({
-		callbacks: options.callbacks,
-		clearOnRevocation: options.clearOnRevocation,
-		consentCategories: options.consentCategories,
-		consentSource: options.consentSource,
-		createIAB: context.createIAB,
-		enabled: options.enabled,
-		experiment: options.experiment,
-		experimentalScriptRegistry: options.experimentalScriptRegistry,
-		gpp: options.gpp ?? context.defaultGPP,
-		i18n: options.i18n,
-		iab: context.createIAB ? (options.iab ?? { enabled: true }) : undefined,
-		iframeBlocker: options.iframeBlocker,
-		loadGPP: context.loadGPP,
-		mode: mode.factory,
-		networkBlocker: options.networkBlocker,
-		nonce: options.nonce,
-		overrides: options.overrides,
-		persistence: options.persistence,
-		pkg: options.pkg ?? context.pkg ?? '@inth/sdk',
-		prefetch: options.prefetch,
-		presentation: options.presentation,
-		reloadOnConsentRevoked: options.reloadOnConsentRevoked,
-		scriptLoader: options.scriptLoader,
-		scripts: options.scripts,
-		storageConfig: options.storageConfig,
-		theme: options.ui === false ? undefined : options.ui?.theme,
-		user: options.user,
-		vendors: options.vendors,
-	});
+	const runtime = createBrowserRuntime(
+		{
+			callbacks: options.callbacks,
+			clearOnRevocation: options.clearOnRevocation,
+			consentCategories: options.consentCategories,
+			consentSource: options.consentSource,
+			createIAB: context.createIAB,
+			enabled: options.enabled,
+			experiment: options.experiment,
+			experimentalScriptRegistry: options.experimentalScriptRegistry,
+			gpp: options.gpp ?? context.defaultGPP,
+			i18n: options.i18n,
+			iab: context.createIAB ? (options.iab ?? { enabled: true }) : undefined,
+			iframeBlocker: options.iframeBlocker,
+			loadGPP: context.loadGPP,
+			mode: mode.factory,
+			networkBlocker: options.networkBlocker,
+			nonce: options.nonce,
+			overrides: options.overrides,
+			persistence: options.persistence,
+			pkg: options.pkg ?? context.pkg ?? '@inth/sdk',
+			prefetch: options.prefetch,
+			presentation: options.presentation,
+			reloadOnConsentRevoked: options.reloadOnConsentRevoked,
+			scriptLoader: options.scriptLoader,
+			scripts: options.scripts,
+			storageConfig: options.storageConfig,
+			theme: options.ui === false ? undefined : options.ui?.theme,
+			user: options.user,
+			userConsent: options.userConsent,
+			vendors: options.vendors,
+		},
+		options
+	);
 	const { kernel } = runtime;
 	// Inert tags own the vendor slugs they name, the way scripts, rules and
 	// iframes do, so a stored denial holds before a backend declares them.
@@ -604,9 +611,25 @@ export const createConsentClientWith = function createConsentClientWith(
 		getVendorChoice() {
 			return kernel.getSnapshot().vendorChoice;
 		},
-		has(condition: HasCondition<AllConsentNames>) {
+		has(target: HasTarget | HasCondition<AllConsentNames>) {
 			const snapshot = kernel.getSnapshot();
-			return evaluateConsent({ category: condition }, snapshot);
+			if (CONTRACT_TWO_BUILD && snapshot.contract === 2) {
+				return contractTwoHas(snapshot, target);
+			}
+			// The script-tag builds answer categories only, as before contract 2.
+			if (
+				CONTRACT_TWO_BUILD &&
+				typeof target === 'object' &&
+				'service' in target
+			) {
+				return (
+					!('operation' in target) && isVendorAllowed(snapshot, target.service)
+				);
+			}
+			return evaluateConsent(
+				{ category: target as HasCondition<AllConsentNames> },
+				snapshot
+			);
 		},
 		hasConsented() {
 			return hasDecided(kernel.getSnapshot());
@@ -615,7 +638,10 @@ export const createConsentClientWith = function createConsentClientWith(
 			await runtime.identify(user);
 		},
 		isVendorAllowed(vendorId: string) {
-			return isVendorAllowed(kernel.getSnapshot(), vendorId);
+			const snapshot = kernel.getSnapshot();
+			return CONTRACT_TWO_BUILD && snapshot.contract === 2
+				? contractTwoHas(snapshot, { service: vendorId })
+				: isVendorAllowed(snapshot, vendorId);
 		},
 		kernel,
 		mode: mode.name,
@@ -774,6 +800,20 @@ export const createConsentClientWith = function createConsentClientWith(
 		},
 		subscribe(listener) {
 			return kernel.subscribe(listener);
+		},
+		async syncUserConsent(value) {
+			runtime.syncUserConsent(value);
+			if (
+				value !== null &&
+				value !== undefined &&
+				typeof (value as PromiseLike<unknown>).then === 'function'
+			) {
+				try {
+					await value;
+				} catch {
+					// Rejection already releases the pending hold.
+				}
+			}
 		},
 		get theme(): Theme | undefined {
 			// A headless client renders nothing, so an arm's theme has nothing

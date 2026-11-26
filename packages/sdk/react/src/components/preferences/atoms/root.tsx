@@ -15,6 +15,7 @@ import {
 	ConsentTrackingContext,
 	useConsentTracking,
 } from '~/context/consent-tracking-context';
+import { useSessionSurface } from '~/context/session-surface-context';
 import { LocalThemeContext } from '~/context/theme-context';
 import type { ThemeContextValue } from '~/context/theme-context';
 import { ConsentDraftProvider } from '~/draft';
@@ -108,7 +109,11 @@ const ConsentWidgetRoot: FC<ConsentWidgetRootProps> = ({
 	const hasConsentUI = useHasConsentUI();
 	const sheetsReady = useSurfaceSheetsReady(WIDGET_SHEETS, noStyle);
 	const optInConfirmationActive = useOptInConfirmationHost();
-	if (!(hasConsentUI && sheetsReady)) {
+	// Contract 2: the settings root binds as the surface (impl/sdk.md §4.6).
+	const session = useSessionSurface();
+	const bindRef = session?.bindRef;
+	const surfaceRef = useMemo(() => bindRef?.('surface'), [bindRef]);
+	if (!((hasConsentUI || session?.settings) && sheetsReady)) {
 		// No resolved policy, or a `none` rule with no right to exercise: there
 		// is nothing to manage, so render nothing.
 		return null;
@@ -127,10 +132,12 @@ const ConsentWidgetRoot: FC<ConsentWidgetRootProps> = ({
 				/>
 			)}
 			<Box
+				ref={surfaceRef}
 				baseClassName={styles.manager}
 				data-testid="consent-widget-root"
 				slotKey="manager.root"
-				dir={textDirection}
+				dir={session ? session.text.dir : textDirection}
+				lang={session?.text.language}
 			>
 				{children}
 			</Box>

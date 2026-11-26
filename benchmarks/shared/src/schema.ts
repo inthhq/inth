@@ -110,6 +110,12 @@ export interface MetricBudget {
 	 * `createConsentManagerStore` for `createConsentKernel`).
 	 */
 	baseArmMetric?: string;
+	/**
+	 * A budget the head is known to miss, and the follow-up that makes it
+	 * pass. A miss is reported as `known-failure` and fails no gate; a pass
+	 * is evaluated as usual, so the entry can be removed.
+	 */
+	knownFailure?: string;
 }
 
 export type MetricBudgetStatus =
@@ -121,7 +127,9 @@ export type MetricBudgetStatus =
 	 * A relative budget on a result the base revision cannot produce (a
 	 * framework new on the head). Skipped; the absolute budgets still apply.
 	 */
-	| 'new-on-head';
+	| 'new-on-head'
+	/** Missed, as its `knownFailure` says it will be until the follow-up lands. */
+	| 'known-failure';
 
 export interface MetricBudgetResult {
 	metric: string;
@@ -233,6 +241,8 @@ export interface BenchmarkComparisonSummary {
 		unevaluatedArm: number;
 		/** Relative budgets skipped because their result is new on the head. */
 		newOnHead?: number;
+		/** Budgets missed as their `knownFailure` says; they fail no gate. */
+		knownFailures?: number;
 		/** Expected budgets the head artifact does not define at all. */
 		missingDefinitions: string[];
 		/**

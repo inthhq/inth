@@ -28,12 +28,18 @@ import {
 /**
  * Creates the page's consent runtime.
  *
+ * @param client - The client's contract and project URL: an ESM page may
+ * run contract 2 (`contract: policyPacks()`); a script tag cannot.
  * @returns The runtime, not started.
  */
 export const createBrowserRuntime = function createBrowserRuntime(
-	options: ConsentRuntimeOptions
+	options: ConsentRuntimeOptions,
+	client: Pick<ConsentRuntimeOptions, 'contract' | 'projectUrl'> = {}
 ): ConsentRuntime {
-	return createConsentRuntimeWith(options, {
+	const runtimeOptions = client.contract
+		? { ...options, contract: client.contract, projectUrl: client.projectUrl }
+		: options;
+	return createConsentRuntimeWith(runtimeOptions, {
 		...onDemandRuntimeModules,
 		createIframeBlocker,
 		createPersistence,

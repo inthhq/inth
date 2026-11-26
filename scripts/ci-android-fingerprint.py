@@ -22,6 +22,7 @@ from pathlib import Path
 # CI itself: changing how a suite runs must run it again.
 COMMON = [
     '.github/workflows/android-emulator.yml',
+    '.github/actions/free-runner-disk',
     'scripts/ci-android-emulator.sh',
     'scripts/ci-android-fingerprint.py',
     'scripts/ci-android-instrument.py',

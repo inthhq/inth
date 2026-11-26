@@ -15,6 +15,10 @@ import type {
 	IframeBlockerHandle,
 	IframeBlockerOptions,
 } from '@inth/sdk/modules/iframe-blocker';
+import {
+	IFRAME_GATE_ATTRIBUTES,
+	isFrameOpen,
+} from '@inth/sdk/surface-actions/plain-scripts';
 import { useEffect, useRef, useState } from 'react';
 
 import { useRequiredKernel } from './use-required-kernel';
@@ -67,7 +71,9 @@ export const useIframeBlocker = function useIframeBlocker(
 	return handle;
 };
 
-const GATED_IFRAME = 'iframe[data-category], iframe[data-vendor]';
+const GATED_IFRAME = IFRAME_GATE_ATTRIBUTES.map(
+	(name) => `iframe[${name}]`
+).join(', ');
 
 /** Same marker the blocker sets, so it restores what this pauses. */
 const PAUSED_ATTRIBUTE = 'data-inth-paused';
@@ -120,6 +126,9 @@ const isClearlyAllowed = function isClearlyAllowed(
 	kernel: ConsentKernel
 ): boolean {
 	const snapshot = kernel.getSnapshot();
+	if (snapshot.contract === 2) {
+		return isFrameOpen(iframe, snapshot);
+	}
 	const category = iframe.getAttribute('data-category');
 	if (category !== null) {
 		if (!allConsentNames.includes(category as AllConsentNames)) {
@@ -244,7 +253,7 @@ export const watchGatedIframes = function watchGatedIframes(
 		onFound();
 	});
 	observer.observe(document.body, {
-		attributeFilter: ['data-category', 'data-vendor', 'src'],
+		attributeFilter: [...IFRAME_GATE_ATTRIBUTES, 'src'],
 		attributes: true,
 		childList: true,
 		subtree: true,

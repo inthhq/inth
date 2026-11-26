@@ -15,11 +15,14 @@ import type { ConsentSnapshot, ConsentState } from '../../consent-kernel.model';
  *   Outside IAB mode a `data-vendor` the subject turned off denies the
  *   iframe even when its category passes.
  */
+import { consentPending } from '../../consent-pending';
 import type { AllConsentNames } from '../../consent/consent-types';
 import { allConsentNames } from '../../consent/consent-types';
+import { CONTRACT_TWO_BUILD } from '../../libs/contract-two-build';
 import { vendorAxisActive } from '../../libs/vendors';
 import { getEffectiveGateState, has } from '../has';
 import { deniedVendorIds } from '../vendor-denial';
+import { frameGates } from './gates';
 
 /**
  * Per-pass eligibility context. Built once per kernel tick / DOM scan
@@ -43,7 +46,21 @@ export interface ReconcilePass {
 	declared: ReadonlySet<string>;
 	/** Vendor denials are inert in IAB mode. */
 	isIabMode: boolean;
+	/** Contract 2: the snapshot whose gates decide (impl/sdk.md §3.9). */
+	contractTwo?: ConsentSnapshot;
+	/** Consent outcomes are waiting on policy or userConsent. */
+	pending: boolean;
 }
+
+/**
+ * Whether frames wait for policy or `userConsent`. An external CMP owns the
+ * outcome, so its permissions decide at once, as the category gate does.
+ */
+export const framesPending = function framesPending(
+	snapshot: ConsentSnapshot
+): boolean {
+	return !snapshot.externalPermissions && consentPending(snapshot);
+};
 
 /**
  * Build a `ReconcilePass` from the current snapshot. Pure.
@@ -52,13 +69,18 @@ export const buildReconcilePass = function buildReconcilePass(
 	snapshot: ConsentSnapshot
 ): ReconcilePass {
 	const stored = snapshot.vendorChoice?.denied;
-	return {
+	const pass: ReconcilePass = {
 		consents: getEffectiveGateState(snapshot).effectivePermissions,
 		declared: new Set(snapshot.vendors?.declared.map((vendor) => vendor.id)),
 		isIabMode: !vendorAxisActive(snapshot),
+		pending: framesPending(snapshot),
 		storedDenied: stored && stored.length > 0 ? new Set(stored) : null,
 		vendorDenied: deniedVendorIds(snapshot),
 	};
+	if (CONTRACT_TWO_BUILD && snapshot.contract === 2) {
+		pass.contractTwo = snapshot;
+	}
+	return pass;
 };
 
 /**
@@ -102,7 +124,9 @@ export const determineCategory = function determineCategory(
 export const PAUSED_ATTRIBUTE = 'data-inth-paused';
 
 /** Move a paused `data-src` back to `src` when it is a web URL. */
-const restoreSource = function restoreSource(iframe: HTMLIFrameElement): void {
+export const restoreSource = function restoreSource(
+	iframe: HTMLIFrameElement
+): void {
 	const dataSrc = iframe.getAttribute('data-src');
 	if (!dataSrc) {
 		return;
@@ -130,12 +154,18 @@ const restoreSource = function restoreSource(iframe: HTMLIFrameElement): void {
  * with no category to follow, an undeclared slug the visitor turned off
  * stays off rather than loading in the window before the backend declares
  * it. An iframe whose `data-category` names no known category stays
- * blocked, as the on-demand hook in `@inth/react` holds it.
+ * blocked, as the on-demand hook in `@inth/react` holds it. Under
+ * contract 2 the iframe's tag gate decides instead.
  */
+// oxlint-disable-next-line complexity -- `CONTRACT_TWO_BUILD` branches, which the script-tag builds drop.
 export const reconcileIframe = function reconcileIframe(
 	iframe: HTMLIFrameElement,
 	pass: ReconcilePass
 ): void {
+	if (CONTRACT_TWO_BUILD && pass.contractTwo) {
+		frameGates()?.reconcileFrame(iframe, pass.contractTwo);
+		return;
+	}
 	const category = determineCategory(iframe);
 	const vendor = determineVendor(iframe);
 	// No gate left. An iframe the blocker paused earlier is restored: its
@@ -148,32 +178,45 @@ export const reconcileIframe = function reconcileIframe(
 		return;
 	}
 
-	let categoryAllowed = true;
-	if (category === null) {
-		// oxlint-disable-next-line no-console -- config bug the site owner must fix
-		console.warn(
-			`[inth] iframe-blocker: invalid data-category "${iframe.getAttribute(
-				'data-category'
-			)}". Must be one of: ${allConsentNames.join(', ')}. The iframe stays blocked.`
+	const isAllowed = (
+		frameCategory: AllConsentNames | null | undefined,
+		frameVendor: string | undefined
+	): boolean => {
+		if (
+			pass.pending &&
+			(frameCategory !== 'necessary' || frameVendor !== undefined)
+		) {
+			return false;
+		}
+		if (frameCategory === null) {
+			// oxlint-disable-next-line no-console -- config bug the site owner must fix
+			console.warn(
+				`[inth] iframe-blocker: invalid data-category "${iframe.getAttribute(
+					'data-category'
+				)}". Must be one of: ${allConsentNames.join(', ')}. The iframe stays blocked.`
+			);
+			return false;
+		}
+		if (frameCategory && !has(frameCategory, pass.consents)) {
+			return false;
+		}
+		// A vendor-only frame holds against every stored denial only while its
+		// slug is undeclared. Once declared, the gate's own filtered set decides,
+		// so a `disabled` declaration lifts a stale denial here as everywhere.
+		const denied =
+			frameCategory !== undefined ||
+			(frameVendor !== undefined && pass.declared.has(frameVendor))
+				? pass.vendorDenied
+				: pass.storedDenied;
+		return (
+			frameVendor === undefined ||
+			pass.isIabMode ||
+			denied === null ||
+			!denied.has(frameVendor)
 		);
-		categoryAllowed = false;
-	} else if (category) {
-		categoryAllowed = has(category, pass.consents);
-	}
-	// A vendor-only frame holds against every stored denial only while its
-	// slug is undeclared. Once declared, the gate's own filtered set decides,
-	// so a `disabled` declaration lifts a stale denial here as everywhere.
-	const denied =
-		category !== undefined ||
-		(vendor !== undefined && pass.declared.has(vendor))
-			? pass.vendorDenied
-			: pass.storedDenied;
-	const vendorAllowed =
-		vendor === undefined ||
-		pass.isIabMode ||
-		denied === null ||
-		!denied.has(vendor);
-	const allowed = categoryAllowed && vendorAllowed;
+	};
+
+	const allowed = isAllowed(category, vendor);
 	const dataSrc = iframe.getAttribute('data-src');
 
 	if (allowed) {

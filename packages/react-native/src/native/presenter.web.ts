@@ -152,6 +152,20 @@ export const presentPreferences = (
 };
 
 /**
+ * Web has no native screens to route preferences to.
+ *
+ * @internal
+ * @param screens - Unused.
+ * @returns A no-op.
+ */
+export const setSessionScreens = (screens: {
+	readonly showSettings: () => void;
+}): (() => void) => {
+	void screens;
+	return nothing;
+};
+
+/**
  * Resolves: web never opens a native session, so there is none to close.
  *
  * @param sessionId - Unused.

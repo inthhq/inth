@@ -4,6 +4,7 @@ import type { InjectionKey, MaybeRefOrGetter, Ref } from 'vue';
 
 import type { ConsentConfig } from '../config';
 import type { VueConsentDisplayData } from '../display-data.model';
+import type { SessionSurface } from '../session-surface';
 import type { VueConsentKernelContext } from '../vue-consent-kernel-context.model';
 
 export const symbolInit = Symbol('inth:init') as InjectionKey<
@@ -24,6 +25,18 @@ export const symbolSnapshot = Symbol('inth:snapshot') as InjectionKey<
 export const symbolKernelContext = Symbol(
 	'inth:kernel-context'
 ) as InjectionKey<VueConsentKernelContext>;
+export const symbolSessionSurface = Symbol(
+	'inth:session-surface'
+) as InjectionKey<Readonly<Ref<SessionSurface | null>>>;
+/**
+ * Contract 2: whether the stock banner owes a prompt whose container has
+ * not reached the page yet. The floating trigger and the required links
+ * wait for it, so the page reads in React's order (prompt, links,
+ * trigger) however late the container's chunk arrives.
+ */
+export const symbolSessionPromptPending = Symbol(
+	'inth:session-prompt-pending'
+) as InjectionKey<Ref<boolean>>;
 
 /**
  * The app's Inth config, as the plugin provides it. Here rather than next

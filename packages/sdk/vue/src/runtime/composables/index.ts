@@ -11,6 +11,8 @@ export * from './use-consent-kernel';
 export * from './use-consent-language';
 export * from './use-request-region';
 export * from './script-loader';
+export * from './session';
+export * from './provide-consent-session';
 
 export * from './use-consent-draft';
 export * from './use-experiment';

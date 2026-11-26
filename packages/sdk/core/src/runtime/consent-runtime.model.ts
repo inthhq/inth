@@ -7,7 +7,7 @@
  * lifecycle handle. Framework packages extend {@link ConsentRuntimeOptions}
  * with their own UI-only fields rather than restating the shared ones.
  */
-import type { Vendor } from '@inth/sdk-schema/types';
+import type { UserConsent, Vendor } from '@inth/sdk-schema/types';
 import type { I18nConfig } from '@inth/sdk-translations';
 
 import type {
@@ -391,7 +391,8 @@ export interface ConsentRuntimeModules {
 		mode: ProviderTransportFactory,
 		prefetch: PromiseLike<RuntimePrefetch>,
 		options: Pick<ConsentProviderRuntimeOptions, 'experiment' | 'overrides'>,
-		getKernel: () => ConsentKernel | undefined
+		getKernel: () => ConsentKernel | undefined,
+		isStreamAllowed?: () => boolean
 	) => ProviderTransportFactory;
 	/**
 	 * Lets the provider runtime start loading the script loader before
@@ -445,6 +446,19 @@ export interface ExperimentalScriptRegistryOptions {
  * Framework-independent lifecycle options. Adapters add presentation options.
  * External sources are initial-only; recreate the runtime to change authority.
  */
+/**
+ * The kernel a runtime runs instead of the contract-1 one: `policyPacks()`
+ * from `@inth/sdk-core/session`. It asks `/init` for contract 2 and loads
+ * the contract-1 kernel only when the backend answers contract 1.
+ */
+export interface RuntimeContract {
+	readonly contract: 2;
+	readonly createKernel: (
+		config: KernelConfig,
+		context: { readonly projectUrl?: string }
+	) => ConsentKernel;
+}
+
 export interface ConsentRuntimeOptions {
 	/** External authority. Disables Inth persistence, initialization, IAB and choice UI. */
 	consentSource?: ExternalConsentSource;
@@ -477,6 +491,12 @@ export interface ConsentRuntimeOptions {
 	 * `enabled: false`.
 	 */
 	mode?: ProviderTransportFactory | HostedMode | ConsentTesting;
+	/**
+	 * `policyPacks()` from `@inth/sdk-core/session`: negotiate the policy
+	 * contract with `/init` (impl/sdk.md §3.2). Omitted, the runtime runs
+	 * contract 1. Initial-only.
+	 */
+	contract?: RuntimeContract;
 	/** Cookie/localStorage naming and lifetime for stored consent. */
 	storageConfig?: StorageConfig;
 	/**
@@ -514,6 +534,13 @@ export interface ConsentRuntimeOptions {
 	reloadOnConsentRevoked?: boolean;
 	/** Subject identity forwarded to the backend on `identify`. */
 	user?: User | KernelUser;
+	/**
+	 * Cross-domain consent document for the signed-in `user`, returned by
+	 * `@inth/node` `consents.check()`. Accepts a resolved document, `null`
+	 * (signed out; drops the account layer), `undefined` (unknown; no-op), or a
+	 * `Promise` that holds consent outcomes until it settles or times out (3 s).
+	 */
+	userConsent?: UserConsent | null | Promise<UserConsent | null | undefined>;
 	/** Decision inputs (country, region, language, GPC) forced by the host. */
 	overrides?: KernelOverrides;
 	/**
@@ -757,6 +784,17 @@ export interface ConsentRuntime {
 	 * event and the `onError` callback.
 	 */
 	identify: (user: User | KernelUser | undefined) => Promise<void>;
+	/**
+	 * Apply a cross-domain `userConsent` document, `null`, or `Promise` to the
+	 * account consent layer. `undefined` is a no-op.
+	 */
+	syncUserConsent: (
+		value:
+			| UserConsent
+			| null
+			| Promise<UserConsent | null | undefined>
+			| undefined
+	) => void;
 	/**
 	 * Merge decision-input overrides into the current ones: a key you pass
 	 * replaces its value, a key set to `undefined` clears it, and a key you

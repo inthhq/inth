@@ -32,6 +32,8 @@ export const TEST_IDS = {
 		branding: 'consent-banner-branding',
 		card: 'consent-banner-card',
 		categoryGroup: 'consent-banner-category-group',
+		// The × in the container's corner, when the envelope offers Close.
+		close: 'consent-banner-close',
 		confirm: 'consent-banner-confirm',
 		confirmAllow: 'consent-banner-confirm-allow',
 		confirmCancel: 'consent-banner-confirm-cancel',
@@ -176,6 +178,19 @@ export const TEST_IDS = {
 		title: 'opt-out-confirmation-title',
 	},
 	privacyChoicesLink: 'privacy-choices-link',
+	/** Contract-2 session surfaces (envelope links, the two-step lift confirmation). */
+	session: {
+		// The stale-view note when the choices are open in place on the banner.
+		bannerStaleView: 'consent-banner-stale',
+		cancel: 'consent-dialog-cancel',
+		confirmLift: 'consent-widget-confirm-lift',
+		confirmLiftCancel: 'consent-widget-confirm-lift-cancel',
+		confirmLiftYes: 'consent-widget-confirm-lift-yes',
+		optOutIcon: 'consent-opt-out-icon',
+		persistentLinks: 'consent-persistent-links',
+		signalStatus: 'consent-control-signal-status',
+		staleView: 'consent-dialog-stale',
+	},
 	vuePrimitive: {
 		// Generic Vue wrapper around rendered policy action buttons.
 		actions: 'consent-actions',
@@ -218,6 +233,11 @@ export const TEST_ID_PATTERNS = [
 	/^consent-widget-accordion-content-[a-z][a-z0-9-]*$/u,
 	/^consent-widget-switch-[a-z][a-z0-9-]*$/u,
 	/^consent-widget-restriction-[a-z][a-z0-9-]*$/u,
+	// Contract 2: a row's pack description and note, keyed by row id.
+	/^consent-widget-description-[a-z][a-z0-9:./-]*$/u,
+	/^consent-widget-note-[a-z][a-z0-9:./-]*$/u,
+	// Contract 2: the dialog's section headings (`rights`, `choices`).
+	/^consent-dialog-heading-[a-z][a-z0-9-]*$/u,
 	// Vendor rows nested under a category, rendered by React, Vue and
 	// Svelte. Vendor ids are lowercase slugs that may contain dots.
 	/^consent-widget-vendor-list-[a-z][a-z0-9-]*$/u,
@@ -241,6 +261,18 @@ export const TEST_ID_PATTERNS = [
 	/^special-feature-item-[a-z0-9][a-z0-9-]*$/u,
 	/^feature-item-[a-z0-9][a-z0-9-]*$/u,
 	/^vendor-[a-z0-9][a-z0-9-]*$/u,
+	// Contract-2 session surfaces. The links group is keyed by the surface
+	// (`banner`, `dialog`); the others by envelope control id or right id,
+	// which may contain `:`, `@`, `#` and dots (`right:us-ca:sale-share`).
+	/^consent-[a-z][a-z0-9-]*-links$/u,
+	/^consent-control-status-[a-z][a-z0-9:@#._-]*$/u,
+	/^consent-control-lift-[a-z][a-z0-9:@#._-]*$/u,
+	/^consent-widget-nested-[a-z][a-z0-9:@#._-]*$/u,
+	/^consent-control-[a-z][a-z0-9:@#._-]*$/u,
+	/^consent-banner-objection-[a-z][a-z0-9:@#._-]*$/u,
+	/^consent-banner-right-link-[a-z][a-z0-9:@#._-]*$/u,
+	/^consent-widget-accordion-item-[a-z][a-z0-9:@#._-]*$/u,
+	/^consent-widget-switch-[a-z][a-z0-9:@#._-]*$/u,
 ] as const;
 
 const flatten = function flatten(value: unknown, out: Set<string>): void {

@@ -72,3 +72,19 @@ export const cppaOptOutIconSvg = function cppaOptOutIconSvg(
 	const classAttr = className ? ` class="${className}"` : '';
 	return `<svg aria-hidden="true"${classAttr} focusable="false" viewBox="${CPPA_OPT_OUT_ICON.viewBox}" xmlns="http://www.w3.org/2000/svg">${paths}</svg>`;
 };
+
+/**
+ * The `icon` value an envelope control sets when its right link must carry
+ * the CPPA opt-out icon (contract 2, §4.6 icon check).
+ */
+export const OPT_OUT_ICON_KIND = 'ca-privacy-options';
+
+/**
+ * {@link CPPA_OPT_OUT_ICON} with its intrinsic size, for adapters that set
+ * `width` and `height` on the `<svg>` of a contract-2 right link.
+ */
+export const OPT_OUT_ICON = {
+	...CPPA_OPT_OUT_ICON,
+	height: 14,
+	width: 30,
+} as const;

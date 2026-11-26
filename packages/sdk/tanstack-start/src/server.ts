@@ -64,6 +64,7 @@ import type {
 	JourneyState,
 	KernelConfig,
 	ServerExperiment,
+	UserConsent,
 } from '@inth/sdk/engine';
 import {
 	projectUrl as generatedProjectUrl,
@@ -76,7 +77,11 @@ import {
 	resolveRequestConsent,
 	resolveServerMode,
 } from '@inth/sdk/server';
-import type { ManifestCache } from '@inth/sdk/server';
+import type {
+	FirstPaintInput,
+	FirstPaintResolver,
+	ManifestCache,
+} from '@inth/sdk/server';
 
 import {
 	readConsentInputs,
@@ -191,6 +196,19 @@ export type ConsentState = Omit<KernelConfig, 'transport'> &
 
 /** Options for {@link resolveConsent}. */
 export interface ResolveConsentOptions extends ConsentRequestOptions {
+	/**
+	 * Contract 2: `firstPaintForRequest` from `@inth/sdk-core/session`. The
+	 * page then resolves with the backend's contract-2 `/v1/consent/init`
+	 * and the state's `initialFirstPaint`, which the server start gates on.
+	 * A project that answers contract 1 resolves as without it.
+	 */
+	firstPaint?: FirstPaintResolver;
+	/**
+	 * Contract 2: the visitor's age, the build's registration and a state
+	 * from `readVerifiedState`, for {@link firstPaint}. Without them `/init`
+	 * is asked for an unknown age and no gate opens on a grant.
+	 */
+	firstPaintInput?: FirstPaintInput;
 	/**
 	 * How the visitor's policy is resolved. The state carries it to
 	 * `InthProvider`.
@@ -308,6 +326,23 @@ export interface ResolveConsentOptions extends ConsentRequestOptions {
 	journey?: ConsentJourneyOption;
 
 	/**
+	 * Signed-in user identity for server-side cross-domain consent folding.
+	 * Pass alongside `userConsent` (or alone on reload so account cookies are
+	 * read for this `externalId`).
+	 */
+	user?: {
+		readonly externalId: string;
+		readonly externalIdType?: string;
+		readonly identityProvider?: string;
+	};
+	/**
+	 * Resolved `UserConsent` document from `@inth/node` `consents.check()`, or
+	 * `null` when signed out. Folded into the server boot state so server HTML,
+	 * hydration, and `serverStart` scripts agree.
+	 */
+	userConsent?: UserConsent | null;
+
+	/**
 	 * The banner experiment with the arm this request runs, from your
 	 * feature flag. While the visitor has no stored choice, the render's
 	 * session report carries the arm, so the backend counts the visitors
@@ -399,6 +434,8 @@ const resolveConsentState = async function resolveConsentState(
 		cookieNames: options.cookieNames,
 		experiment: options.experiment,
 		fetch: options.fetch,
+		firstPaint: options.firstPaint,
+		firstPaintInput: options.firstPaintInput,
 		forwardHeaders: options.forwardHeaders,
 		journey: options.journey,
 		now: options.now,
@@ -416,6 +453,8 @@ const resolveConsentState = async function resolveConsentState(
 			: undefined,
 		timeoutMs: options.timeoutMs,
 		trustForwardedHeaders: options.trustForwardedHeaders,
+		user: options.user,
+		userConsent: options.userConsent,
 		waitUntil: options.onBackgroundRevalidate,
 	});
 	return { ...state, ...client };

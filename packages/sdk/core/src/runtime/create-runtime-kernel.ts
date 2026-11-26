@@ -20,6 +20,7 @@ import type {
 import type { AllConsentNames } from '../consent/consent-types';
 import { createKernel } from '../kernel';
 import type { InternalKernel } from '../kernel/kernel-internals.model';
+import { CONTRACT_TWO_BUILD } from '../libs/contract-two-build';
 import { hostExperiment, seedExperiment } from '../libs/experiment';
 import { extractConsentNamesFromCondition } from '../libs/has';
 import { warnInDevelopment } from '../libs/is-production';
@@ -36,6 +37,7 @@ import type {
 } from '../transports/mode';
 import type { ConsentRuntimeOptions } from './consent-runtime.model';
 import { isIABConfigured } from './is-iab-configured';
+import { isUserConsentPromise } from './user-consent-sync';
 
 const DEFAULT_TRANSLATIONS: KernelTranslations = {
 	language: 'en',
@@ -327,7 +329,29 @@ export const createRuntimeKernel = function createRuntimeKernel(
 			)
 		: {};
 
-	return createKernel({
+	const initialUser = normalizeKernelUser(options.user) ?? prefetch.initialUser;
+	const rawUserConsent = options.userConsent;
+	const userConsentIsPromise = isUserConsentPromise(rawUserConsent);
+	let initialUserConsent: KernelConfig['initialUserConsent'];
+	if (enabled && !options.consentSource && !userConsentIsPromise) {
+		initialUserConsent =
+			rawUserConsent === undefined
+				? prefetch.initialUserConsent
+				: rawUserConsent;
+	}
+	const initialUserConsentPending =
+		enabled && !options.consentSource
+			? Boolean(userConsentIsPromise && initialUser?.externalId)
+			: false;
+
+	const create =
+		CONTRACT_TWO_BUILD && options.contract
+			? (config: KernelConfig) =>
+					options.contract?.createKernel(config, {
+						projectUrl: options.projectUrl,
+					}) as InternalKernel
+			: createKernel;
+	return create({
 		...prefetch,
 		consentCategories: options.consentCategories,
 		// Every declared vendor, from code or a resolved prefetch, makes its
@@ -366,7 +390,9 @@ export const createRuntimeKernel = function createRuntimeKernel(
 		initialRecords:
 			enabled && !options.consentSource ? prefetch.initialRecords : undefined,
 		initialTranslations: prefetch.initialTranslations ?? i18nTranslations,
-		initialUser: normalizeKernelUser(options.user) ?? prefetch.initialUser,
+		initialUser,
+		initialUserConsent,
+		initialUserConsentPending,
 		initialVendors:
 			declaredVendors.length > 0 || vendorListVersion !== null
 				? { declared: declaredVendors, listVersion: vendorListVersion }

@@ -347,6 +347,17 @@ export interface FakeNativeInth {
 	};
 	/** The settings `configureAutoPresent()` was handed, in order. */
 	readonly autoPresentSettings: NativeAutoPresentSettings[];
+	/** The JSON `setSessionGateState()` was handed, in order. */
+	readonly sessionGateStates: string[];
+	/** How many times `clearSessionGateState()` was called. */
+	readonly sessionGateClears: () => number;
+	/** The JSON `showSessionScreen()` was handed, in order; `null` for each `closeSessionScreen()`. */
+	readonly sessionScreens: (string | null)[];
+	/** What `answerSessionIntent()` was handed, in order. */
+	readonly sessionIntentAnswers: {
+		readonly id: string;
+		readonly result: string;
+	}[];
 	/** The session on screen, or `null`. */
 	readonly session: () => FakePresenterSession | null;
 	/**
@@ -392,6 +403,10 @@ export const createFakeNativeInth = function createFakeNativeInth(
 	let sessionCount = 0;
 	const commits: CommitIntent[] = [];
 	const autoPresentSettings: NativeAutoPresentSettings[] = [];
+	const sessionGateStates: string[] = [];
+	let sessionGateClears = 0;
+	const sessionScreens: (string | null)[] = [];
+	const sessionIntentAnswers: { id: string; result: string }[] = [];
 	const tracking: FakeNativeInth['tracking'] = {
 		fallback: { status: trackingStatus },
 		payloads: [],
@@ -752,10 +767,22 @@ export const createFakeNativeInth = function createFakeNativeInth(
 
 	const nativeModule: NativeInthTurboModule = {
 		addListener: () => undefined,
+		answerSessionIntent: (id: string, result: string) => {
+			sessionIntentAnswers.push({ id, result });
+			return Promise.resolve();
+		},
+		clearSessionGateState: () => {
+			sessionGateClears += 1;
+			return Promise.resolve();
+		},
 		closeConsentPresenter: (sessionId: string) => {
 			if (session?.sessionId === sessionId) {
 				closeSession('dismissed');
 			}
+			return Promise.resolve();
+		},
+		closeSessionScreen: () => {
+			sessionScreens.push(null);
 			return Promise.resolve();
 		},
 		commit: (intent: string) => {
@@ -934,6 +961,14 @@ export const createFakeNativeInth = function createFakeNativeInth(
 			return Promise.resolve();
 		},
 		setOverrides: () => Promise.resolve(),
+		setSessionGateState: (state: string) => {
+			sessionGateStates.push(state);
+			return Promise.resolve();
+		},
+		showSessionScreen: (screen: string) => {
+			sessionScreens.push(screen);
+			return Promise.resolve();
+		},
 	};
 
 	return {
@@ -950,6 +985,10 @@ export const createFakeNativeInth = function createFakeNativeInth(
 			autoPresentIfOwed();
 		},
 		session: () => session,
+		sessionGateClears: () => sessionGateClears,
+		sessionGateStates,
+		sessionIntentAnswers,
+		sessionScreens,
 		setBootstrap: (payload: unknown) => {
 			bootstrap = payload;
 		},

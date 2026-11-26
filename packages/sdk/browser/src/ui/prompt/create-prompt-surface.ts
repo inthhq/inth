@@ -70,6 +70,8 @@ import type { PromptPanel } from './panel';
 
 /** Exits are 160ms; the controllers add their own slack. */
 const EXIT_MS = 160;
+/** Customize waits this long for the folded options before it opens them anyway. */
+const OPEN_WAIT_MS = 200;
 
 /** Where focus goes after a choice (BNR-06, ARCH-03). */
 const RETURN_TARGETS = [
@@ -228,6 +230,15 @@ export const createPromptSurface = function createPromptSurface(
 	let pendingPanelFocus = false;
 	/** Folding the options returns focus to Customize once it renders again. */
 	let pendingExpandFocus = false;
+	/**
+	 * Customize was pressed: the options mount folded and open once their
+	 * rules are in, so they animate open; a slow load opens them anyway.
+	 * Holds what to announce as they open.
+	 */
+	let pendingOpen: {
+		announce: string;
+		timer: ReturnType<typeof setTimeout>;
+	} | null = null;
 	let rendering = false;
 	let renderAgain = false;
 	let destroyed = false;
@@ -284,6 +295,26 @@ export const createPromptSurface = function createPromptSurface(
 		);
 	};
 
+	/** Open the options Customize asked for, now. */
+	const openPending = function openPending(): void {
+		const pending = pendingOpen;
+		if (!pending) {
+			return;
+		}
+		pendingOpen = null;
+		clearTimeout(pending.timer);
+		session.expand();
+		session.announce(pending.announce);
+	};
+
+	/** Forget a press of Customize the options have not answered yet. */
+	const cancelPendingOpen = function cancelPendingOpen(): void {
+		if (pendingOpen) {
+			clearTimeout(pendingOpen.timer);
+			pendingOpen = null;
+		}
+	};
+
 	/** Move focus to "Your Privacy Choices", or leave it where it is. */
 	const focusReturnTarget = function focusReturnTarget(): void {
 		for (const selector of RETURN_TARGETS) {
@@ -299,6 +330,14 @@ export const createPromptSurface = function createPromptSurface(
 		}
 		const shell = shellRef.current;
 		const active = activeElementOf(shell);
+		if (pendingOpen) {
+			// Escape takes back a press of Customize the options have not
+			// answered yet.
+			event.preventDefault();
+			cancelPendingOpen();
+			pendingPanelFocus = false;
+			return;
+		}
 		const outcome = session.escape({
 			blocking: layoutOf(container).blocking,
 			focusInside: Boolean(shell && active && shell.contains(active)),
@@ -393,6 +432,8 @@ export const createPromptSurface = function createPromptSurface(
 			});
 
 		const commit = (action: BannerCommitAction) => {
+			// A choice cancels a pending open: nothing opens mid-exit.
+			cancelPendingOpen();
 			const { plan } = commitBannerChoice(kernel, action, {
 				draft: action === 'save' ? draft : undefined,
 				uiSource: 'banner',
@@ -409,6 +450,7 @@ export const createPromptSurface = function createPromptSurface(
 			committed = message;
 		};
 		const acknowledge = () => {
+			cancelPendingOpen();
 			committed = '';
 			session.commit();
 			void kernel.commands.dismissNotice();
@@ -417,8 +459,23 @@ export const createPromptSurface = function createPromptSurface(
 			loadPanel();
 			panelWanted = true;
 			pendingPanelFocus = true;
-			session.expand();
-			session.announce(copy.expanded);
+			// A collapsed Banner has no folded options to open from, and
+			// options already in place open at once. Otherwise they mount
+			// folded first, so they animate open once their rules are in
+			// (`effects`); a load slower than `OPEN_WAIT_MS` opens anyway.
+			if (bar || panel) {
+				session.expand();
+				session.announce(copy.expanded);
+				return;
+			}
+			if (pendingOpen) {
+				return;
+			}
+			pendingOpen = {
+				announce: copy.expanded,
+				timer: setTimeout(openPending, OPEN_WAIT_MS),
+			};
+			render();
 		};
 		const warm = () => {
 			loadPanel();
@@ -870,6 +927,26 @@ export const createPromptSurface = function createPromptSurface(
 			keysAttached = false;
 		}
 
+		// Open from folded: the options rendered folded with their rules in
+		// the page. Take their folded size, end the transitions their
+		// arrival started (an animation a site runs is left alone), then
+		// open them, so they animate open rather than snap.
+		const fold = scrollRef.current?.closest<HTMLElement>(
+			'[data-testid="consent-banner-expand-panel"]'
+		);
+		if (pendingOpen && panelReady && fold && phase === 'shown') {
+			void fold.offsetHeight;
+			for (const animation of fold.getAnimations?.({ subtree: true }) ?? []) {
+				if (
+					typeof CSSTransition !== 'undefined' &&
+					animation instanceof CSSTransition
+				) {
+					animation.finish();
+				}
+			}
+			openPending();
+		}
+
 		// The first control of the options takes focus once they render.
 		if (expanded && panelReady && pendingPanelFocus) {
 			pendingPanelFocus = false;
@@ -911,6 +988,7 @@ export const createPromptSurface = function createPromptSurface(
 	};
 
 	const removeRoot = function removeRoot(): void {
+		cancelPendingOpen();
 		releaseBlock?.();
 		releaseBlock = undefined;
 		stopLeaving?.();

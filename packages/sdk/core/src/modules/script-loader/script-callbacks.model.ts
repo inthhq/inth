@@ -11,6 +11,7 @@
  * its own.
  */
 import type { ConsentSnapshot } from '../../consent-kernel.model';
+import { CONTRACT_TWO_BUILD } from './contract-two-build';
 import type {
 	Script,
 	ScriptCallbackInfo,
@@ -22,9 +23,11 @@ import type {
  * Build the `ScriptCallbackInfo` payload exposed to user callbacks.
  * The loader supplies the element ID and optional current-consent reader.
  */
+// oxlint-disable-next-line complexity -- `CONTRACT_TWO_BUILD` branches, which the script-tag builds drop.
 export const buildCallbackInfo = function buildCallbackInfo(
 	tools: Pick<
 		ScriptLoaderTools,
+		| 'contractTwo'
 		| 'deniedVendors'
 		| 'gateState'
 		| 'getConsentReader'
@@ -74,7 +77,11 @@ export const buildCallbackInfo = function buildCallbackInfo(
 			info.source.crossorigin = crossorigin;
 		}
 	}
-	if (script.vendor && tools.vendorAxisActive(snapshot)) {
+	if (CONTRACT_TWO_BUILD && snapshot.contract === 2) {
+		const gate = tools.contractTwo()?.script(script, snapshot);
+		info.gate = gate?.gate ?? null;
+		info.operation = gate?.operation ?? null;
+	} else if (script.vendor && tools.vendorAxisActive(snapshot)) {
 		info.vendor = {
 			granted: !tools.deniedVendors(snapshot)?.has(script.vendor),
 			id: script.vendor,

@@ -1,4 +1,4 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable, isDevMode } from '@angular/core';
 import type { Signal } from '@angular/core';
 import type {
 	ActiveUI,
@@ -8,7 +8,10 @@ import type {
 } from '@inth/sdk/engine';
 import { resolveConsentPresentation } from '@inth/sdk/surface-state';
 
+import { ConsentSession } from '../shared/consent-session';
 import { ConsentManager } from './consent-manager';
+
+let warnedPerformAction = false;
 
 /** A surface's resolved presentation, and whether it is open. */
 export interface HeadlessConsentSurfaceState extends ResolvedConsentPresentation {
@@ -51,6 +54,7 @@ export type HeadlessConsentAction =
 @Injectable()
 export class HeadlessConsent {
 	readonly #consent = inject(ConsentManager);
+	readonly #session = inject(ConsentSession, { optional: true });
 
 	/** Which consent surface is open. */
 	readonly activeUI: Signal<ActiveUI> = this.#consent.activeUI;
@@ -95,6 +99,20 @@ export class HeadlessConsent {
 	 * @throws {Error} When the save fails.
 	 */
 	async performAction(action: HeadlessConsentAction): Promise<void> {
+		if (this.#session) {
+			if (isDevMode() && !warnedPerformAction) {
+				warnedPerformAction = true;
+				console.warn(
+					'@inth/angular: HeadlessConsent.performAction is deprecated under a contract-2 session; use ConsentSession.press() or the inthControl directive.'
+				);
+			}
+			this.#session.act(
+				action,
+				this.#consent.activeUI() === 'dialog' ? 'settings' : 'first',
+				'custom-ui'
+			);
+			return;
+		}
 		switch (action) {
 			case 'dismiss':
 				await this.#consent.dismissNotice();
@@ -123,13 +141,36 @@ export class HeadlessConsent {
 	}
 
 	#resolve(surface: 'banner' | 'dialog'): HeadlessConsentSurfaceState {
+		const session = this.#session;
+		const state = session?.state();
+		const banner = surface === 'banner';
+		const resolved = resolveConsentPresentation({
+			policy: this.#consent.policyRule(),
+			presentation: this.#consent.presentation(),
+			surface: banner ? 'prompt' : 'preferences',
+		});
+		const activeUI = this.#consent.activeUI();
+		if (!state) {
+			return { ...resolved, isVisible: activeUI === surface };
+		}
+		// Contract 2: the envelope decides the actions and when they show
+		// (§4.2), and the controller resolves the prompt's Card, Banner or
+		// Drawer and its blocking from the envelope and the host (§4.3).
+		const actions = banner ? state.banner?.footer : state.settings;
 		return {
-			...resolveConsentPresentation({
-				policy: this.#consent.policyRule(),
-				presentation: this.#consent.presentation(),
-				surface: surface === 'banner' ? 'prompt' : 'preferences',
-			}),
-			isVisible: this.#consent.activeUI() === surface,
+			...resolved,
+			...(banner
+				? { blocking: state.blocking, container: state.layout }
+				: undefined),
+			actionGroups:
+				actions?.actionGroups ?? (banner ? [] : resolved.actionGroups),
+			isVisible: banner
+				? state.banner !== null && activeUI !== 'dialog'
+				: activeUI === 'dialog',
+			orderedActions:
+				actions?.orderedActions ?? (banner ? [] : resolved.orderedActions),
+			primaryActions:
+				actions?.primaryActions ?? (banner ? [] : resolved.primaryActions),
 		};
 	}
 }

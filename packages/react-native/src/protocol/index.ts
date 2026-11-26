@@ -16,6 +16,15 @@ export type {
 	NativeIABChoices,
 	CommitResult,
 	NativeSavePayload,
+	NativeSessionIntent,
+	NativeSessionIntentResult,
+	NativeSessionSource,
+	PressFailureReason,
+	PressResult,
+	SessionCommandSource,
+	WireAction,
+	WireCommand,
+	WireDecision,
 } from './commit-payload.model';
 export { COMMIT_FAILURE_REASONS } from './commit-payload.model';
 export type {
@@ -57,6 +66,33 @@ export {
 	TRACKING_REQUEST_STAGES,
 } from './tracking-protocol.model';
 export type {
+	ClientPolicy,
+	ClientPolicyConstraint,
+	ClientPolicyNotice,
+	ClientPolicyOperation,
+	ClientPolicyRight,
+	ClientPolicySignal,
+	Envelope,
+	EnvelopeControl,
+	EnvelopeControlKind,
+	EnvelopeLockReason,
+	FirstLayer,
+	NativeSessionGate,
+	NativeSessionControlText,
+	NativeSessionGateState,
+	NativeSessionRight,
+	NativeSessionScreen,
+	NativeSessionSurface,
+	RecordV4,
+	SessionActivity,
+	SessionActor,
+	SessionAgeInput,
+	SessionMirror,
+	SessionPurpose,
+	SessionRequirement,
+	SessionScope,
+	SessionStatus,
+	SessionView,
 	ConsentSnapshot,
 	NativeAdTechProvider,
 	NativeIABCommittedConsent,
@@ -71,12 +107,17 @@ export type {
 	NativeGpcSignal,
 	NativePrivacySignals,
 	NativeSnapshotError,
+	PolicyContainer,
 	PolicyResolutionFailure,
 	SnapshotPolicyLayout,
 	SnapshotPolicySurface,
 	SnapshotResolution,
 } from './consent-snapshot.model';
-export { POLICY_RESOLUTION_FAILURES } from './consent-snapshot.model';
+export {
+	NATIVE_SESSION_SURFACES,
+	POLICY_RESOLUTION_FAILURES,
+	SESSION_STATUSES,
+} from './consent-snapshot.model';
 export type {
 	AllConsentNames,
 	CategoryDecision,

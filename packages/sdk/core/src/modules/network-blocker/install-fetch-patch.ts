@@ -25,7 +25,7 @@ export interface FetchPatchDeps {
 	notifyBlocked: (info: BlockedRequestInfo) => void;
 	tools: Pick<
 		NetworkBlockerTools,
-		'blockedResponse' | 'evaluate' | 'ruleMatches'
+		'blockedResponse' | 'evaluate' | 'gate' | 'ruleMatches'
 	>;
 	/**
 	 * Promise that settles once consent is known, or `null` when it already

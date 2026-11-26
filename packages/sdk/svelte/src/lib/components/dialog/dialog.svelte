@@ -96,6 +96,11 @@
 
 	import { getConsentContext } from '../../get-consent-context.svelte';
 	import { getThemeContext } from '../../get-theme-context';
+	import {
+		getSessionSurface,
+		sessionControl,
+		setSessionSource,
+	} from '../../session-binding';
 	import ConsentButton from '../action-button.svelte';
 	import AdvertisingRow from '../parts/advertising-row.svelte';
 	import CategoryGroup from '../parts/category-group.svelte';
@@ -104,6 +109,7 @@
 	import { takeReceiptFocus } from '../parts/receipt-focus.model';
 	import RightsReceipt from '../parts/receipt.svelte';
 	import SaleRightsRow from '../parts/rights-row.svelte';
+	import { sessionLegalLinkEntries } from '../parts/session-legal-links.model';
 	import { cx, foldSlots, part } from '../parts/surface-parts.model';
 	import { usePhoneLayout } from '../parts/use-phone-layout.svelte';
 	import { useReducedMotion } from '../parts/use-reduced-motion.svelte';
@@ -145,6 +151,11 @@
 	const consent = getConsentContext();
 	const theme = getThemeContext();
 	const surface = useSurfaceSession();
+	// Contract 2: the envelope's settings (impl/sdk.md §4.2): rights first,
+	// then its rows, with the settings' actions recorded as `dialog`.
+	setSessionSource('dialog');
+	const envelopeSurface = getSessionSurface();
+	const env = $derived(envelopeSurface?.state ?? null);
 	const phoneLayout = usePhoneLayout();
 	const systemMotion = useReducedMotion();
 	const surfaceDraft = createSurfaceDraft();
@@ -164,9 +175,13 @@
 	const translations = $derived(consent.state.copy);
 	const phone = $derived(phoneLayout.phone);
 	// The model and the US markers decide the body, never the prompt: an EU
-	// opt-in policy that shows no banner still gets the EU dialog.
+	// opt-in policy that shows no banner still gets the EU dialog. Under a
+	// session, settings that save staged choices read as the EU's; rights
+	// alone, applied one by one, as the US's.
 	const eu = $derived(
-		resolvePrivacyChoicesRegime(snapshot.policyRule) === 'eu'
+		env
+			? env.settings?.orderedActions.includes('save') === true
+			: resolvePrivacyChoicesRegime(snapshot.policyRule) === 'eu'
 	);
 	const activeUI = $derived(snapshot.activeUI ?? 'none');
 	const model = $derived(consent.state.model);
@@ -179,8 +194,8 @@
 	const open = $derived(
 		openProp !== false &&
 			activeUI === 'dialog' &&
-			consent.state.hasConsentUi &&
-			modelAllowed
+			// Contract 2: settings open whenever the envelope offers them.
+			(env ? env.settings !== null : consent.state.hasConsentUi && modelAllowed)
 	);
 	// A controlled `open` turning false closes a shown dialog through the
 	// consent manager, as Close does, so an unanswered banner comes back and
@@ -205,17 +220,21 @@
 	});
 	// Phone sheets take the prompt's resolved phone edge style, which the
 	// policy and a Card's own rule (always inset) have already settled.
+	// Contract 2: the envelope's layout, from the project config.
 	const edgeStyle = $derived(
-		resolveConsentPresentation({
-			policy: snapshot.policyRule,
-			presentation: consent.state.presentation,
-			surface: 'prompt',
-		}).container?.phone.edgeStyle ?? 'inset'
+		(env
+			? env.layout?.phone.edgeStyle
+			: resolveConsentPresentation({
+					policy: snapshot.policyRule,
+					presentation: consent.state.presentation,
+					surface: 'prompt',
+				}).container?.phone.edgeStyle) ?? 'inset'
 	);
 	const copy = $derived(resolvePrivacyChoicesDialogCopy(translations, { eu }));
 	const sale = $derived(resolveSaleRight(snapshot));
 	const gpcLocked = $derived(sale.available && sale.lock === 'gpc-active');
 	const hasChanges = $derived(surfaceDraft.state?.hasEffectiveChanges ?? false);
+	const confirmOpen = $derived(Boolean(env?.confirm));
 
 	let backdropEl = $state<HTMLDivElement | null>(null);
 	let mainEl = $state<HTMLElement | null>(null);
@@ -370,13 +389,23 @@
 
 	// Escape: the top sheet, then an open confirmation, then the dialog
 	// (FOC-04).
-	$effect(() => {
+	$effect.pre(() => {
 		if (!open) {
 			return;
 		}
 		const { session } = surface;
+		const lifting = confirmOpen;
+		const current = envelopeSurface;
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key !== 'Escape' || event.defaultPrevented) {
+				return;
+			}
+			// Contract 2: with no sheet on top, the rights row's open
+			// confirmation closes first, as contract 1's does (FOC-04). The
+			// lift stays unconfirmed.
+			if (lifting && current && session.getState().sheets.length === 0) {
+				current.cancelLift();
+				event.preventDefault();
 				return;
 			}
 			const outcome = session.escape({ blocking: true, focusInside: true });
@@ -468,14 +497,28 @@
 	};
 
 	// The footer shows the regime's one link; `legalLinks` may hide it.
-	const legalKey = $derived(eu ? 'cookiePolicy' : 'privacyPolicy');
+	const legalKey: keyof LegalLinks = $derived(
+		eu ? 'cookiePolicy' : 'privacyPolicy'
+	);
+	const legalKeys: (keyof LegalLinks)[] = $derived(
+		allowedLegalLinks === undefined
+			? [legalKey]
+			: (allowedLegalLinks?.filter((key) => key === legalKey) ?? [])
+	);
+	// Contract 2: the pack's link text, never the SDK's or the link's own label.
 	const legal = $derived(
-		resolveLegalLinkEntries(
-			consent.state.legalLinks,
-			allowedLegalLinks === undefined
-				? [legalKey]
-				: (allowedLegalLinks?.filter((key) => key === legalKey) ?? []),
-			translations.legalLinks
+		(env
+			? sessionLegalLinkEntries(
+					consent.state.legalLinks,
+					legalKeys,
+					env.text,
+					envelopeSurface?.session.view?.legalLinks
+				)
+			: resolveLegalLinkEntries(
+					consent.state.legalLinks,
+					legalKeys,
+					translations.legalLinks
+				)
 		)[0]
 	);
 	const saleCategory = $derived(sale.category);
@@ -513,6 +556,13 @@
 			? (shownSheet.id.slice(VENDOR_SHEET_PREFIX.length) as AllConsentNames)
 			: null
 	);
+	// Contract 2: the same sheet, worded from the pack, over the envelope's
+	// rows for that category.
+	const sessionVendorSheet = $derived(
+		vendorCategory && env && envelopeSurface
+			? envelopeSurface.parts.vendorSheet(env, vendorCategory)
+			: null
+	);
 	const vendorSheetCopy = $derived(
 		vendorCategory
 			? resolveVendorTableCopy(translations, {
@@ -536,10 +586,58 @@
 			? announcementText(surface.state.announcement)
 			: ''
 	);
-	// The GPC note replaces the intro, never both (LAY-04).
-	const intro = $derived(!eu && gpcLocked ? null : copy.intro);
+	// Contract 2: every word the dialog shows is the pack's (§5).
+	const text = $derived(
+		env
+			? {
+					close: env.slots['dialog.close'],
+					done: env.slots['dialog.done'],
+					intro: env.slots['dialog.intro'],
+					savedCue: env.slots['dialog.saved-cue'],
+					title: env.slots['dialog.title'],
+				}
+			: copy
+	);
+	// The GPC note replaces the intro, never both (LAY-04). Contract 2: a
+	// locked right's note replaces it, as the GPC note does.
+	const rightLocked = $derived(
+		env?.rightEntries.some(
+			({ control }) =>
+				control.disabled === true && env.text.noteOf(control) !== null
+		) === true
+	);
+	const intro = $derived(
+		!eu && (env ? rightLocked : gpcLocked) ? null : text.intro
+	);
 	const appearance = (key: 'reject' | 'accept' | 'save', primary: boolean) =>
 		resolveActionAppearance(theme.theme, key, primary);
+	const sessionEqual = $derived(
+		envelopeSurface && env?.settings
+			? envelopeSurface.parts.equalWeight(env.settings, theme.theme)
+			: undefined
+	);
+	const sessionAct = (action: 'reject' | 'accept' | 'save') => {
+		envelopeSurface?.actions('dialog').act(action, envelopeSurface.host);
+	};
+	/** A settings button's look: the equal group's, else Save primary and the rest quiet. */
+	const sessionLook = (action: 'reject' | 'accept' | 'save') =>
+		sessionEqual?.shared(action) ??
+		(action === 'save'
+			? resolveActionAppearance(theme.theme, 'save', true)
+			: ({ mode: 'stroke', variant: 'neutral' } as const));
+	const sessionControlOf = (action: 'reject' | 'accept' | 'save') => {
+		const id = env?.settings?.controls[action];
+		return id === 'save' ? undefined : id;
+	};
+	/** The pack's text: the control's label, or Save's (`control.save`). */
+	const sessionLabel = (action: 'reject' | 'accept' | 'save') => {
+		const id = sessionControlOf(action);
+		const entry =
+			id === undefined
+				? undefined
+				: env?.envelope?.controls.find((c) => c.id === id);
+		return entry && env ? env.text.label(entry) : (env?.labels[action] ?? '');
+	};
 </script>
 
 {#snippet advertising(idPrefix: string)}
@@ -649,6 +747,89 @@
 	/>
 {/snippet}
 
+<!-- Contract 2: contract 1's rights rows first (Opt out / Allow, the
+     two-step lift as their confirmation), then its category group with the
+     vendor tables, from the envelope. With both, each section takes the
+     pack's heading. -->
+{#snippet sectionHeading(slot: 'rights' | 'choices')}
+	{#if env && env.rightEntries.length > 0 && env.rowViews.length > 0}
+		<h3
+			class={cx(noStyle, styles.rightTitle)}
+			data-testid={`consent-dialog-heading-${slot}`}
+		>
+			{env.slots[`dialog.heading.${slot}`]}
+		</h3>
+	{/if}
+{/snippet}
+
+{#snippet sessionBody()}
+	{#if envelopeSurface && env}
+		{@render sectionHeading('rights')}
+		<envelopeSurface.parts.RightsRows
+			surface={envelopeSurface}
+			testIdPrefix="consent-dialog"
+			idPrefix={`${prefix}-main`}
+			themeKey="consentDialogRightsRow"
+			{noStyle}
+			onRecorded={showCue}
+		/>
+		{@render sectionHeading('choices')}
+		<envelopeSurface.parts.CategoryGroup
+			surface={envelopeSurface}
+			testIdPrefix="consent-dialog"
+			idPrefix={`${prefix}-main`}
+			{noStyle}
+			stale
+			vendors={phone ? 'sheet' : 'accordion'}
+			onOpenVendors={(category, openerKey) =>
+				pushSheet(`${VENDOR_SHEET_PREFIX}${category}`, openerKey)}
+			themeKey="consentDialogCategoryGroup"
+			vendorTableThemeKey="consentDialogVendorTable"
+		/>
+	{/if}
+{/snippet}
+
+{#snippet sessionActions()}
+	{#each env?.settings?.actionGroups ?? [] as group (group.join('-'))}
+		{@const shown = group.filter(
+			(action) =>
+				action === 'reject' || action === 'accept' || action === 'save'
+		)}
+		{@const equalClass = sessionEqual?.groupClass(group)}
+		{#if equalClass && shown.length > 1}
+			<div class={cx(noStyle, styles.footerActions, equalClass)}>
+				{@render sessionGroup(shown)}
+			</div>
+		{:else}
+			{@render sessionGroup(shown)}
+		{/if}
+	{/each}
+{/snippet}
+
+{#snippet sessionGroup(group: readonly string[])}
+	{#each group as action (action)}
+		{#if action === 'reject' || action === 'accept' || action === 'save'}
+			<ConsentButton
+				action="custom-consent"
+				performDefaultAction={false}
+				{...sessionLook(action)}
+				themeKey={action === 'save' ? 'consentDialogSaveButton' : undefined}
+				{noStyle}
+				disabled={action === 'save' ? !env?.dirty : undefined}
+				data-action={action}
+				data-early-tap="off"
+				data-testid={action === 'save'
+					? 'consent-dialog-save-button'
+					: `consent-dialog-${action}-all`}
+				envelopeControl={sessionControlOf(action)}
+				onclick={() => sessionAct(action)}
+			>
+				{sessionLabel(action)}
+			</ConsentButton>
+		{/if}
+	{/each}
+{/snippet}
+
 {#snippet mainFooter()}
 	{#if legal}
 		<a
@@ -666,7 +847,9 @@
 		<span></span>
 	{/if}
 	<div class={cx(noStyle, styles.footerActions)}>
-		{#if eu}
+		{#if env && eu}
+			{@render sessionActions()}
+		{:else if eu}
 			<ConsentButton
 				action="custom-consent"
 				performDefaultAction={false}
@@ -710,8 +893,8 @@
 		{:else}
 			<DoneButton
 				cue={shownSheet ? 0 : cue}
-				label={copy.done}
-				cueLabel={copy.savedCue}
+				label={text.done}
+				cueLabel={text.savedCue}
 				{noStyle}
 				testId="consent-dialog-done"
 				onclick={close}
@@ -734,6 +917,20 @@
 	</div>
 {/snippet}
 
+{#snippet sessionSheetFooter()}
+	<span class={cx(noStyle, styles.footerNote)}>{sessionVendorSheet?.note}</span>
+	<div class={cx(noStyle, styles.footerActions)}>
+		<DoneButton
+			cue={0}
+			label={text.done}
+			cueLabel={text.savedCue}
+			{noStyle}
+			testId="consent-dialog-sheet-done"
+			onclick={popSheet}
+		/>
+	</div>
+{/snippet}
+
 {#if open}
 	<SurfaceStyles
 		sheets={DIALOG_SHEETS}
@@ -749,16 +946,18 @@
 		data-layout={phone ? 'phone' : 'desktop'}
 		data-testid="consent-dialog-root"
 		{...{ [SURFACE_ROOT_ATTRIBUTE]: 'dialog' }}
-		dir={textDirection}
+		dir={env ? env.text.dir : textDirection}
+		lang={env?.text.language}
+		use:sessionControl={{ control: 'surface', surface: envelopeSurface }}
 	>
 		<Layer
 			bind:layerEl={mainEl}
 			bind:titleEl={mainTitleEl}
 			bind:bodyEl
 			idPrefix={`${prefix}-main`}
-			title={copy.title}
+			title={text.title}
 			{intro}
-			closeLabel={copy.close}
+			closeLabel={text.close}
 			onClose={close}
 			footer={mainFooter}
 			status={mainStatus}
@@ -768,7 +967,9 @@
 			{eu}
 			{noStyle}
 		>
-			{#if eu}
+			{#if env}
+				{@render sessionBody()}
+			{:else if eu}
 				{@render euBody()}
 			{:else}
 				{@render usBody()}
@@ -777,7 +978,38 @@
 		{#if shownSheet}
 			<!-- The phone sheet on top: Preferences in the US, a category's
 			     vendors in the EU. Its ids carry their own prefix (SR-05). -->
-			{#if vendorCategory && vendorSheetCopy}
+			{#if vendorCategory && sessionVendorSheet && envelopeSurface}
+				<Layer
+					bind:layerEl={sheetEl}
+					bind:titleEl={sheetTitleEl}
+					bind:bodyEl={sheetBodyEl}
+					idPrefix={`${prefix}-sheet`}
+					title={sessionVendorSheet.title}
+					intro={sessionVendorSheet.intro}
+					closeLabel={sessionVendorSheet.close}
+					onClose={popSheet}
+					footer={sessionSheetFooter}
+					status={sheetStatus}
+					nested
+					top
+					closing={shownSheet.closing}
+					depth={0}
+					{eu}
+					sheetId={shownSheet.id}
+					{noStyle}
+				>
+					<envelopeSurface.parts.CategoryGroup
+						surface={envelopeSurface}
+						testIdPrefix="consent-dialog"
+						idPrefix={`${prefix}-sheet`}
+						only={vendorCategory}
+						vendors="inline"
+						{noStyle}
+						themeKey="consentDialogCategoryGroup"
+						vendorTableThemeKey="consentDialogVendorTable"
+					/>
+				</Layer>
+			{:else if vendorCategory && vendorSheetCopy}
 				<Layer
 					bind:layerEl={sheetEl}
 					bind:titleEl={sheetTitleEl}

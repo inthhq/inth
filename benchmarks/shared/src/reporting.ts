@@ -258,6 +258,11 @@ const summaryLines = function summaryLines(
 			`- New on the head: ${summary.results.newOnHead.join(', ')}. The base revision has no bench for them, so the base comparison is skipped: ${summary.budgets.newOnHead ?? 0} relative budgets not evaluated, absolute budgets enforced.`
 		);
 	}
+	if (summary.budgets.knownFailures) {
+		lines.push(
+			`- Known failures: ${summary.budgets.knownFailures} budgets missed as their entries say; see each budget's message for the follow-up.`
+		);
+	}
 	lines.push(
 		`- Budgets: ${summary.budgets.passed} passed, ${summary.budgets.failed} failed, ${summary.budgets.missingHeadMetric} missing head metric, ${summary.budgets.missingBaseMetric} missing base metric, ${summary.budgets.unevaluatedArm} unevaluated (arm), ${summary.budgets.missingDefinitions.length} missing definitions, ${summary.budgets.definitionMismatches.length} definition mismatches of ${summary.budgets.expected} expected`
 	);

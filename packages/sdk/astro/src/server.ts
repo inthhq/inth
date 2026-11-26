@@ -41,6 +41,8 @@ import {
 	withResolutionBudget,
 } from '@inth/sdk/server';
 import type {
+	FirstPaintInput,
+	FirstPaintResolver,
 	ManifestFetch,
 	ResolveRequestConsentOptions,
 } from '@inth/sdk/server';
@@ -70,6 +72,19 @@ export interface ResolveConsentContextOptions {
 	experimentArm?: string;
 	/** Override fetch, mainly for tests. */
 	fetch?: typeof globalThis.fetch;
+	/**
+	 * Contract 2: `firstPaintForRequest` from `@inth/sdk-core/session`. The
+	 * page then resolves with the backend's contract-2 `/v1/consent/init`
+	 * and `config.initialFirstPaint`. A project that answers contract 1
+	 * resolves as without it.
+	 */
+	firstPaint?: FirstPaintResolver;
+	/**
+	 * Contract 2: the visitor's age, the build's registration and a state
+	 * from `readVerifiedState`, for {@link firstPaint}. Without them `/init`
+	 * is asked for an unknown age and no gate opens on a grant.
+	 */
+	firstPaintInput?: FirstPaintInput;
 	/**
 	 * Render once for every visitor, as a prerendered route does.
 	 *
@@ -322,6 +337,8 @@ export const resolveConsentContext = async function resolveConsentContext(
 		...modeOptions(options, translations),
 		experiment: seeded ? experiment : undefined,
 		fetch: input.fetch,
+		firstPaint: input.firstPaint,
+		firstPaintInput: input.firstPaintInput,
 		request: { ...facts.request, inputs },
 		seed: {
 			initialPolicyPending: true,
@@ -516,6 +533,7 @@ export {
 	iabPromptClassNames,
 	joinClasses,
 } from './banner/banner-class-names.model';
+export type { AstroFirstPaint } from './banner/first-paint-surface';
 export type {
 	ClassNameMap,
 	IABPromptClassNames,
@@ -539,6 +557,9 @@ export { EARLY_CONSENT_TAP_SCRIPT } from '@inth/sdk/surface-actions';
 export {
 	IAB_PROMPT_SLOT_ATTRIBUTE,
 	PROMPT_SLOT_ATTRIBUTE,
+	SESSION_BANNER_ATTRIBUTE,
+	SESSION_CSS_ATTRIBUTE,
+	SESSION_PROMPT_SLOT_ATTRIBUTE,
 } from './banner/prompt-slot.model';
 export type { KernelConfig } from '@inth/sdk/engine';
 
@@ -591,7 +612,10 @@ export const markConfigEmitted = function markConfigEmitted(
 };
 
 // The consent prompt: its model, its markup and its first-paint sheets.
-export { promptClassNames } from './prompt/prompt-class-names';
+export {
+	promptClassNames,
+	sessionPromptClassNames,
+} from './prompt/prompt-class-names';
 export type { PromptClassNames } from './prompt/prompt-class-names';
 export {
 	promptContainerType,
@@ -608,7 +632,23 @@ export type {
 export {
 	promptFirstPaintSheets,
 	renderPromptHTML,
+	renderSessionPromptHTML,
 } from './prompt/render-prompt-html';
+// Contract 2: the same prompt, from a session's envelope.
+export {
+	resolveSessionPromptModel,
+	sessionPresentation,
+} from './prompt/session-prompt.model';
+export type {
+	PromptSession,
+	PromptSessionAction,
+	PromptSessionClose,
+	PromptSessionLink,
+	PromptSessionNoticeAction,
+	PromptSessionText,
+	SessionPromptModel,
+	SessionPromptModelInput,
+} from './prompt/session-prompt.model';
 
 // The first-paint rules the components inline (see `inline-styles.model.ts`).
 export {

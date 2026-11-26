@@ -751,7 +751,7 @@ export const resolvedManifestToScript = function resolvedManifestToScript(
 		async: resolvedManifest.loadScript?.async,
 		attributes: resolvedManifest.loadScript?.attributes,
 		callbackOnly: resolvedManifest.loadScript ? undefined : true,
-		category: resolvedManifest.category as Script['category'],
+		category: resolvedManifest.category as NonNullable<Script['category']>,
 		defer: resolvedManifest.loadScript?.defer,
 		fetchPriority: resolvedManifest.loadScript?.fetchPriority,
 		id: resolvedManifest.vendor,

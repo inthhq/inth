@@ -89,8 +89,15 @@ const hitSlopFor = function hitSlopFor(
 
 /** Props for {@link ConsentCategoryRow}. */
 export interface ConsentCategoryRowProps {
-	/** Row to render. */
-	readonly row: CategoryRow;
+	/** Row to render: a category, or a contract-2 control keyed by its id. */
+	readonly row: Pick<
+		CategoryRow,
+		'description' | 'disabled' | 'label' | 'value'
+	> & {
+		readonly key: string;
+	};
+	/** Rows nested under this one, shown with the description when it opens. */
+	readonly children?: ReactNode;
 	/** Parts in force for this surface. */
 	readonly parts: ConsentResolvedParts;
 	/** Theme, for the switch track and thumb. */
@@ -115,6 +122,7 @@ export interface ConsentCategoryRowProps {
  * @returns The row.
  */
 export const ConsentCategoryRow = ({
+	children,
 	onToggle,
 	parts,
 	row,
@@ -153,7 +161,10 @@ export const ConsentCategoryRow = ({
 			</Pressable>
 			{open ? (
 				<View style={parts.categoryContent}>
-					<Text style={parts.categoryDescription}>{row.description}</Text>
+					{row.description === '' ? null : (
+						<Text style={parts.categoryDescription}>{row.description}</Text>
+					)}
+					{children}
 				</View>
 			) : null}
 		</View>

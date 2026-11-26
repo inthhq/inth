@@ -177,6 +177,7 @@ Rules that hold everywhere
 1. Native owns consent state. There is no second consent kernel in JavaScript.
    The React Native layer renders native state and forwards user actions. It may
    import `@inth/sdk-core` for types and pure selectors, never for state ownership.
+   Contract 2 is the one, opt-in, exception: see "Contract 2" at the end.
 2. The consent cores (`InthCore`, `InthApple`, `inth-core`, `inth-android`) must not
    import React Native, Expo, UIKit, SwiftUI, or Android UI classes. Native screens
    live in the optional `InthConsentUI` and `inth-consent-ui` modules, and React
@@ -2726,3 +2727,267 @@ can prove that a person, rather than any script on the page, made the choice.
   without document-start support), a page script on a listed origin could
   define the global first and capture the token. It could then forge updates
   for that page only; native state is never affected.
+
+Contract 2
+----------
+
+Policy packs v2 (impl/sdk.md §4.7) is opt-in through
+`createNativeConsentSession` in `@inth/react-native/session`. Under it the
+consent session from `@inth/sdk/session` runs in JavaScript (Hermes) with the
+`@inth/policy-packs` engine: it reads `/v1/consent/init?sem=2.0`, sends every
+act to `/v1/consent/commands`, and keeps record v4 and the outbox in an app
+store. Contract 1 stays the default, and the native core keeps running beside
+the session for everything else (tracking, WebView, IAB).
+
+SDKs that read permission before JavaScript starts need the session's answer
+natively, so after every change the session hands the native core its gate
+state, and native stores it durably for the next launch:
+
+    setSessionGateState(state: string): Promise<void>     JavaScript to native
+    clearSessionGateState(): Promise<void>                JavaScript to native
+
+Contract 2 needs both: on a binary whose module lacks either, the session
+stays on contract 1 (JavaScript reports `native-gate-unsupported` and a
+development error), so the pre-JS gate never reads contract-1 state while
+JavaScript decides under contract 2, and never keeps a contract-2 state it
+cannot clear. A module with `setSessionGateState` alone is written one state
+before any policy (`policy: null`, every gate closed) once, so a contract-2
+state an earlier build stored holds no gate open. JavaScript writes one state
+at a time per native module, in the order it built them, sending only the
+latest one waiting, so an older state never lands after a newer one. That
+holds across sessions: a session that replaces another on the same module
+starts its first write only once the older session's write in flight
+settled, and the older session starts no write after that. A write counts
+once its promise resolves; a rejected write is retried with backoff, and a
+state is skipped only when native already acknowledged that same state. A
+state that closes a gate native may hold open (the last acknowledged state's,
+or a rejected write's since, whichever session wrote them) never waits for
+that backoff: it is written as soon as the write in flight settles. A session
+started with a signed test context never writes it.
+
+`clearSessionGateState` removes the stored contract-2 state, so the pre-JS
+gate reads contract-1 state again. JavaScript calls it when the session falls
+back to contract 1 after it wrote a contract-2 state (`/init` answered
+contract 1), under the same ordering as a write and ahead of any backoff; a
+contract-2 state is never written after it while the session stays on
+contract 1. A sink the app passes itself (`nativeGate`) without a clear keeps
+the last contract-2 state; JavaScript then reports
+`native-gate-clear-unsupported` (and a development error) and writes nothing
+more. Native clears durably before the promise resolves; a
+clear with nothing stored resolves.
+
+Native rejects a payload it cannot read with `INTH_SESSION_GATE_STATE_REJECTED`,
+and a write that did not reach storage with `INTH_SESSION_GATE_STATE_NOT_STORED`;
+either way it drops the stored state, so its gates read closed rather than
+answer from an older state. A clear that could not remove the stored state
+rejects with `INTH_SESSION_GATE_STATE_NOT_CLEARED`. Swift keeps the state in the store the `Info.plist`
+configuration names, under `com.inth.v2.session-gate-state`
+(`InthPolicyGateStore.shared`); Android in an encrypted file in no-backup
+storage (`InthPolicyGateStore.create(context)`). The payload is
+`sessionGateState` in `bridge/payloads.json`, declared as
+`NativeSessionGateState` in `packages/react-native/src/protocol/snapshot.ts`:
+
+    v              1
+    contract       2
+    status         pending | ready | refreshing | failed
+    clockOffsetMs  server clock minus device clock, milliseconds
+    writtenAt      server-clock instant the gates were evaluated at
+    subjectId      the session's subject
+    policy         the last ClientPolicy (ResolvedPolicy without explain, plus
+                   grantGranularity), or null before the first /init
+    record         record v4 (decisions, server state, deliveries, signals, hashes)
+    state          the SessionState the gates were evaluated from: the mirror
+                   (server state plus unacknowledged acts) without grants of a
+                   scope still being read, with observed signals applied
+    delivered      { notices: { version: instant }, objectionRoutes: [operation] },
+                   the session's own delivery record
+    scope          device
+    semantics      the semantics flags this SDK implements
+    hold           age | failed | null: what closes gates the input would open
+    gates          { operationKey: { open, nextChangeAt, reasons } }
+
+`policy`, `state`, `delivered`, `scope` and `semantics` with `writtenAt` as `at`
+are exactly the `GateInput` the session evaluated `gates` from. A native port of
+`gate` evaluates every operation of `policy` at the device clock plus
+`clockOffsetMs`, must agree with `@inth/policy-packs/vectors`, and then applies
+`hold` exactly as JavaScript does:
+
+- `age` (an age change is being read): every gate is closed;
+- `failed` (`/init` failed): every gate of an operation with any constraint
+  whose requirement is not `exempt` is closed; an operation whose constraints
+  are all `exempt` keeps its gate;
+- `null`: nothing more is closed. `status` alone closes nothing: during an
+  ordinary refresh (`refreshing` with `hold: null`, another language for
+  example) the last policy's gates stand, as they do in JavaScript.
+
+A closed gate adds the reason `policy-pending`. `InthPolicyGate` in Swift and
+Kotlin is that port. A reader without it may answer from `gates`: `open` holds
+only while `nextChangeAt` is null or still ahead on that clock. Either way,
+before any policy (`policy: null`) every gate reads closed; a payload it cannot
+parse reads as no payload, and so does a cleared one. An operation key the payload does not list is closed.
+
+`session/gate-state.json` holds payloads from real sessions against the mocked
+v2 backend, generated by
+`packages/react-native/src/session/__tests__/gate-state-fixture.test.ts`, which
+also re-evaluates every case with the engine's `gate` and the `hold` rule: a
+pending identity, an age change being read, an ordinary refresh, a failed
+`/init` and GPC observed or gone included. A gate port evaluates each case at
+its `writtenAt`, applies its `hold`, and must reproduce its `gates` exactly, in
+every status.
+
+### Native screens
+
+Under contract 2 the stock native screens (SwiftUI in `InthConsentUI`, Compose
+in `inth-consent-ui`) render the session's envelope, and the session in
+JavaScript stays the only place that records acts. The provider connects them
+when it presents (`autoPresent`, a binary with the stock screens) and the
+module has the three methods below; a binary without them shows no native
+screen under contract 2. While they are connected, `presentPreferences()`
+opens the session's settings on them and answers
+`{ status: presented, sessionId: session-screen, presentation: preferences }`
+without calling native's contract-1 preferences.
+
+    showSessionScreen(screen: string): Promise<void>            JavaScript to native
+    closeSessionScreen(): Promise<void>                         JavaScript to native
+    answerSessionIntent(id: string, result: string): Promise<void>   JavaScript to native
+    onSessionScreenIntent(intent: string)                       native to JavaScript (event)
+
+`showSessionScreen` presents the screens or updates the ones on screen. It
+rejects with `INTH_NATIVE_UI_EXCLUDED` in a build without the stock screens,
+`INTH_SESSION_SCREEN_REJECTED` for a payload it cannot read, and
+`INTH_PRESENTER_INVALID_URL` when the screen names no HTTPS privacy policy.
+`closeSessionScreen` takes them down and records nothing. JavaScript sends a
+new screen after every session change, draft edit and lift step while
+connected, and only when it differs from the last.
+
+The screen is `sessionScreen` in `bridge/payloads.json`, declared as
+`NativeSessionScreen` in `packages/react-native/src/protocol/snapshot.ts`:
+
+    v                 1
+    show              first-layer | settings
+    view              names what this screen shows: the session's capture()
+                      with the first layer drawn; a new name when either moves
+    viewRevision      the envelope's view revision
+    envelope          the session's Envelope, unchanged; its `container` is the
+                      site's choice from the project config ({ type: card,
+                      position } | { type: banner, edge } | { type: drawer,
+                      side }) and `edgeStyle` its edge style
+    layer             the Envelope the first layer is drawn from: the session's
+                      while it owes one, a notice layer whose notice was
+                      delivered until the person acts on it or anything is
+                      recorded, or null (none owed, or Close put it away)
+    wording           { language, controls: { id: { label, description, missing,
+                      lines } }, strings: { slot: text } }
+                      every word as the JavaScript stock components show it,
+                      from the pack's wording alone, never package copy:
+                      `strings` holds every named slot the stock UI renders, by
+                      slot id (`firstLayer.title`, `control.save`,
+                      `dialog.title`, `link.privacy-policy`, `note.stale-view`,
+                      …); a slot the pack lacks is sent empty and JavaScript
+                      reports it; `description` is a purpose's description and
+                      the row's note one under the other; `missing`
+                      marks a locked control without the pack's wording; the
+                      settings link carrying a notice takes `settingsLink.label`
+                      as its label and the notice's other `settingsLink.*` words
+                      as `lines`
+    rights            { rightId: { title, icon, persistent, held } }
+    staged            { controlId: boolean }, the draft's edits
+    lifts             [{ requestId, control, right, expiresAt }], the session's
+                      two-step lifts waiting for confirm(requestId); a lift
+                      leaves the list when the session's window closes
+                      (`expiresAt`, session clock)
+    privacyPolicyUrl  `/init`'s privacy policy, else the provider's
+
+Native renders the controls by kind, laid out as the JavaScript components lay
+them out. The stock native screens are modal, so they map the envelope's
+container minimally: a centred Card is the centred prompt (it blocks, as a
+centred Card always does) and every other container the sheet over the app;
+accessibility text sizes keep the page, and a notice stays the non-blocking
+notice card. A locked control with `missing` renders nothing pressable. With
+`show: first-layer` it shows `layer` (`notice` as the notice card, `choice`
+as the first layer), or, with none, the persistent links: `links:settings`,
+the notice-at-collection link and rights placed as persistent links. Settings
+open from the settings link, from a right link that has more than one right or
+is exercised, or from `show: settings`.
+
+Each intent is `sessionIntent`, declared as `NativeSessionIntent` in
+`packages/react-native/src/protocol/commit.ts`, and carries `viewRevision` and
+`view` of the screen it was made on. JavaScript keeps the last views it sent
+and maps `view` back to the capture it showed: a press carries it as its
+`view`, a staged switch keeps it and the save carries each switch's as
+`views`, so an expansion a later restriction overtook is refused as
+`stale-view`. A view it no longer holds is named by its revision alone, and
+its switches are not staged.
+
+    press         control, source (banner | dialog | widget), value?, right?, lift?
+                  session.press(control, { source, view, value, right, lift });
+                  a lift pressed again while its confirmation waits asks for
+                  the same request
+    set           control, value      stages into the draft; nothing is recorded
+    save          session.save({ draft, views }) through the draft, source dialog
+    dismiss       how (close | continue)
+                  session.dismiss(how, { source: 'banner' }); `continue` only
+                  from a Continue the host app wires, the stock screens have none
+    confirm-lift  requestId           session.confirm(requestId, { source: 'dialog' })
+    cancel-lift   requestId           session.cancel(requestId)
+    delivered     surface (first-layer | settings | persistent-links), control?
+    closed        settings closed without saving; the draft is dropped
+
+`press`, `save`, `dismiss` and `confirm-lift` are answered with
+`answerSessionIntent(id, json)`, a `sessionIntentResult`:
+`{ ok, reason?, confirmationRequired? }`. Native takes one answered intent at a
+time and disables the screen's controls until it is answered; a refusal for
+`reason: stale-view` (a choice changed since the screen was drawn) shows the
+pack's `note.stale-view`, the line the JavaScript components show then. The
+pack words no other refusal, so it shows no line. A decision or a save that succeeds in settings
+closes them. A decision on the first layer puts it away; acknowledging a kept
+notice layer the envelope no longer offers answers `ok` and puts it away too.
+
+The envelope carries a `close` control (first layer, group `primary`, not
+required) only when the site's presentation asks for one (`close: true` on the
+place's `presentation` entry); by default a first layer ends with its decision
+or acknowledgement alone. With the control, native draws an icon-only × in the
+top trailing corner of the sheet or prompt (the right in a left-to-right
+layout, the left in a right-to-left one), with the pack's `control.close` (`wording.controls.close.label`) as its
+accessibility label and no visible text, and sends `dismiss` with `how: close`;
+it is never a link or a row among the first layer's actions. Without the
+control there is no ×, and `dismiss` still serves a Close the host app wires.
+What closing records is the pack's (`onClose`), never the site's. The `close`
+case in `session/screens.json` carries the control, and every case's
+`layout.firstLayer.close` names it (`null` without it): the stock React
+Native, SwiftUI and Compose screens draw the × for it. The React Native
+banner also steps aside after a recorded Close the host draws itself
+(`session.dismiss('close')`).
+
+A right link's title only exercises the right. Once exercised it shows the
+status line and a separate lift; while the right's lift is in `lifts`, native
+shows its confirmation under the right instead: Confirm sends `confirm-lift`
+and Dismiss `cancel-lift`, both naming that `requestId`. The device clock
+plays no part. A right a signal holds (`rights[id].held`) has no lift. An
+`alternativeGroup` with more than one right is one entry that opens the
+choice of its rights. A control or right with `icon: ca-privacy-options` shows
+the CPPA icon after its label.
+
+Delivery is per element. Native sends `delivered` for a surface's body (no
+`control`): the first layer's text and the settings list; and for each link
+and objection row (`control`) on the first layer, the persistent links and
+settings. Each is measured on its own: it counts once at least half of it is
+inside the window cut down to its nearest scroll container (Android: its
+bounds clipped by its parents), measured when the screen is presented and
+again after layout, scrolling and window size or rotation changes, a frame
+later; a measurement a newer one or another view overtook counts for nothing.
+Native sends each once per element and view. JavaScript then marks what the
+JavaScript surface marks for the same element of that view: the first layer's
+body its notices, so a fully visible first layer is delivered without a
+press; the settings body the notices it shows; an objection row its route; a
+link carrying a notice its notice, the settings link only with its
+`settingsLink.*` words. Nothing counts while a locked control on that surface
+lacks the pack's wording. Acknowledge is a press and delivers nothing by
+itself.
+
+`session/screens.json` holds screens from real sessions against the mocked v2
+backend, every control kind included, with the layout the JavaScript
+components draw for each (controls with `missing` left out, and each right
+showing its lift confirmation), generated by
+`packages/react-native/src/session/__tests__/native-screens.test.ts`. The Swift
+and Kotlin screen tests decode every case and must lay it out the same way.

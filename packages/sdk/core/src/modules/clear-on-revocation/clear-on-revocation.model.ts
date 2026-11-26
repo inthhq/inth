@@ -29,7 +29,14 @@ export interface ClearOnRevocationTargets {
 /** Explicit browser-data targets to remove when their category is denied. */
 export type ClearOnRevocationConfig = Partial<
 	Record<OptionalConsentCategory, ClearOnRevocationTargets>
->;
+> & {
+	/**
+	 * Contract 2: targets by operation key (`service` for its base
+	 * operation, `service/operation` for another), removed when that gate
+	 * goes from open to closed.
+	 */
+	operations?: Readonly<Record<string, ClearOnRevocationTargets>>;
+};
 
 /** Options for subscribing browser-data cleanup to a consent kernel. */
 export interface ClearOnRevocationOptions {

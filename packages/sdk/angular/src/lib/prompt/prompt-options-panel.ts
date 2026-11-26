@@ -8,19 +8,21 @@
  */
 
 import {
-	afterNextRender,
+	afterRenderEffect,
 	computed,
 	Directive,
 	effect,
 	inject,
 	input,
 	output,
+	signal,
+	untracked,
 } from '@angular/core';
 import * as dialog from '@inth/sdk/ui/styles/sheets/dialog-deferred';
 import * as expand from '@inth/sdk/ui/styles/sheets/expand-deferred';
 
 import { ConsentManager } from '../core/consent-manager';
-import { ConsentStyles, SURFACE_SCOPES } from '../core/consent-styles';
+import { ConsentStyles } from '../core/consent-styles';
 import type { SurfaceStyleSheet } from '../core/consent-styles';
 import { resolveNoStyle } from '../core/no-style-scope';
 import { hasSaleRight } from '../parts/sale-rights-row';
@@ -47,8 +49,11 @@ export const PANEL_SHEETS: readonly SurfaceStyleSheet[] = [expand, dialog];
  * The prompt renders the options itself, inside its deferred block; this
  * directive sits on an `<ng-container>` around them. A component would add
  * its own element between the scroll area and the options, which React's
- * markup has no counterpart for. It loads the options' stylesheets and
- * tells the prompt once they render.
+ * markup has no counterpart for. It loads the options' stylesheets, and
+ * the prompt renders the options only once they are in the page
+ * ({@link PromptOptionsPanel.sheetsReady}): a sheet still loading would
+ * show them unfolded. It tells the prompt once they render, so the prompt
+ * can open them from their folded state and focus the first.
  *
  * @internal
  */
@@ -61,7 +66,7 @@ export class PromptOptionsPanel {
 	readonly #styles = inject(ConsentStyles);
 
 	readonly noStyle = input<boolean | undefined>(undefined);
-	/** Emits once the options render, so the prompt can focus the first one. */
+	/** Emits once the options render with their rules. */
 	readonly ready = output();
 
 	readonly #noStyle = resolveNoStyle(this.noStyle);
@@ -70,12 +75,44 @@ export class PromptOptionsPanel {
 		hasSaleRight(this.#consent.snapshot())
 	);
 
+	/** The options' rules are in the page. */
+	readonly sheetsReady = signal(false);
+
 	constructor() {
+		// The surface keeps showing while they load; the options wait.
+		let waiting = 0;
+		const load = (noStyle: boolean) => {
+			waiting += 1;
+			const mine = waiting;
+			const wait = this.#styles.whenReady(PANEL_SHEETS, noStyle);
+			if (!wait) {
+				this.sheetsReady.set(true);
+				return;
+			}
+			const settle = async () => {
+				await wait;
+				if (mine === waiting) {
+					this.sheetsReady.set(true);
+				}
+			};
+			void settle();
+		};
+		load(untracked(this.#noStyle));
+		let first = true;
 		effect(() => {
-			this.#styles.ensure(PANEL_SHEETS, this.#noStyle(), SURFACE_SCOPES.banner);
+			const noStyle = this.#noStyle();
+			if (first) {
+				first = false;
+				return;
+			}
+			untracked(() => load(noStyle));
 		});
-		afterNextRender(() => {
-			this.ready.emit();
+		let told = false;
+		afterRenderEffect(() => {
+			if (this.sheetsReady() && !told) {
+				told = true;
+				untracked(() => this.ready.emit());
+			}
 		});
 	}
 }

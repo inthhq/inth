@@ -21,9 +21,12 @@ import { computed, onMounted, ref } from 'vue';
 import { useConsentConfig } from '../../composables/config';
 import { useConsentSnapshot } from '../../composables/use-consent-kernel';
 import { useSurfaceTranslations } from '../../composables/use-surface-translations';
+import { useSessionSurface } from '../../session-surface';
 import AdvertisingRow from '../parts/advertising-row.vue';
 import CategoryGroup from '../parts/category-group.vue';
 import SaleRightsRow from '../parts/rights-row.vue';
+import SessionCategoryGroup from '../parts/session-category-group.vue';
+import SessionRightsRows from '../parts/session-rights-rows.vue';
 import { useChoiceDraft } from '../parts/use-choice-draft';
 
 /**
@@ -51,6 +54,10 @@ const emit = defineEmits<{
 onMounted(() => emit('ready'));
 
 const config = useConsentConfig();
+// Contract 2: contract 1's options drawn from the envelope (impl/sdk.md
+// §4.2): the rights rows, then the category group with its vendor tables,
+// staged in the session's draft until the prompt's Save.
+const sessionSurface = useSessionSurface();
 const snapshot = useConsentSnapshot();
 const translations = useSurfaceTranslations();
 const { state: draftState } = useChoiceDraft();
@@ -81,8 +88,22 @@ const preferencesId = computed(() => `${props.idPrefix}-preferences`);
 </script>
 
 <template>
+	<template v-if="sessionSurface">
+		<SessionRightsRows
+			surface="consent-banner"
+			:id-prefix="idPrefix"
+			source="banner"
+			:part="config.components?.banner?.rightsRow"
+		/>
+		<SessionCategoryGroup
+			surface="consent-banner"
+			:id-prefix="idPrefix"
+			source="banner"
+			stale
+		/>
+	</template>
 	<CategoryGroup
-		v-if="variant === 'choice'"
+		v-else-if="variant === 'choice'"
 		:id-prefix="idPrefix"
 		test-id-prefix="consent-banner"
 	/>

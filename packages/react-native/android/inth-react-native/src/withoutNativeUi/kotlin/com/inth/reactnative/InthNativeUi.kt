@@ -38,4 +38,15 @@ internal object InthNativeUi {
 	fun close(sessionId: String) = Unit
 
 	fun detach(owner: Any) = Unit
+
+	fun showSession(
+		activity: Activity,
+		core: ConsentCore,
+		screen: String,
+		emit: (event: String, payload: String) -> Unit,
+	): Boolean = throw UnsupportedOperationException(InthPayload.MESSAGE_NATIVE_UI_EXCLUDED)
+
+	fun answerSession(id: String, result: String) = Unit
+
+	fun closeSession() = Unit
 }

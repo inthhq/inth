@@ -2,31 +2,7 @@
 	lang="ts"
 	module
 >
-	/** Surfaces that render the rights row, by their test-id prefix. */
-	export type RightsRowSurface = 'consent-banner' | 'consent-dialog';
-
-	/**
-	 * The row's test ids on each surface, spelled out so each one matches
-	 * `internals/conformance/src/contract/test-ids.ts`.
-	 */
-	const ROW_TEST_IDS = {
-		'consent-banner': {
-			allow: 'consent-banner-right-option-sale-allow',
-			confirm: 'consent-banner-confirm',
-			confirmAllow: 'consent-banner-confirm-allow',
-			confirmCancel: 'consent-banner-confirm-cancel',
-			protect: 'consent-banner-right-option-sale-protect',
-			row: 'consent-banner-rights-row-sale',
-		},
-		'consent-dialog': {
-			allow: 'consent-dialog-right-option-sale-allow',
-			confirm: 'consent-dialog-confirm',
-			confirmAllow: 'consent-dialog-confirm-allow',
-			confirmCancel: 'consent-dialog-confirm-cancel',
-			protect: 'consent-dialog-right-option-sale-protect',
-			row: 'consent-dialog-rights-row-sale',
-		},
-	} as const satisfies Record<RightsRowSurface, Record<string, string>>;
+	export type { RightsRowSurface } from './rights-row.model';
 </script>
 
 <script lang="ts">
@@ -53,21 +29,13 @@
 		resolveSaleRightCopy,
 	} from '@inth/sdk/surface-state';
 	import type { SaleAnnouncementOutcome } from '@inth/sdk/surface-state';
-	import {
-		revealInScrollBody,
-		scheduleReveal,
-	} from '@inth/sdk/ui/primitives/surface';
-	import styles from '@inth/sdk/ui/styles/components/consent-dialog';
-	import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 	import type { AllThemeKeys } from '@inth/sdk/ui/theme';
-	import { untrack } from 'svelte';
 
 	import { getConsentContext } from '../../get-consent-context.svelte';
-	import { getThemeContext } from '../../get-theme-context';
-	import ConsentButton from '../action-button.svelte';
-	import Icon from './icon.svelte';
 	import { rightsBundleOf } from './rights-bundle.model';
-	import { cx, part } from './surface-parts.model';
+	import RightsRowView from './rights-row-view.svelte';
+	import { rightsRowTestIds } from './rights-row.model';
+	import type { RightsRowSurface } from './rights-row.model';
 	import { useOptOutReceiptData } from './use-opt-out-receipt-data.svelte';
 	import { useSurfaceSession } from './use-surface-session.svelte';
 
@@ -99,16 +67,9 @@
 		onRecorded?: () => void;
 	} = $props();
 
-	const OPTIONS: readonly RightOption[] = ['protect', 'allow'];
-
 	const consent = getConsentContext();
-	const theme = getThemeContext();
 	const surface = useSurfaceSession();
 	const receiptData = useOptOutReceiptData();
-
-	let confirmEl = $state<HTMLDivElement | null>(null);
-	let cancelEl = $state<HTMLButtonElement | null>(null);
-	let allowEl = $state<HTMLButtonElement | null>(null);
 
 	const snapshot = $derived(consent.snapshot);
 	const translations = $derived(consent.state.copy);
@@ -127,69 +88,6 @@
 			source: right.source,
 		})
 	);
-	const testIds = $derived(ROW_TEST_IDS[testIdPrefix]);
-	const ids = $derived({
-		cancel: `${idPrefix}-sale-confirm-cancel`,
-		confirmDescription: `${idPrefix}-sale-confirm-description`,
-		confirmTitle: `${idPrefix}-sale-confirm-title`,
-		description: `${idPrefix}-sale-description`,
-		panel: `${idPrefix}-sale-confirm`,
-		title: `${idPrefix}-sale-title`,
-	});
-	const rowPart = $derived(part(themeKey, theme.theme, styles.right, noStyle));
-
-	// Focus follows the confirmation: Cancel when it opens (RIGHT-06), the
-	// invoking Allow when it closes from inside it.
-	let wasOpen = false;
-	$effect(() => {
-		const isOpen = open;
-		return untrack(() => {
-			const confirm = confirmEl;
-			let cancelReveal: (() => void) | undefined;
-			if (isOpen && !wasOpen) {
-				cancelEl?.focus({ preventScroll: true });
-				// Bring the question into view in the scroll body only, once it
-				// has started to open, unless the surface moved on (RIGHT-07,
-				// LAY-05, PERM-16).
-				const { session } = surface;
-				const { token } = session.getState();
-				cancelReveal = scheduleReveal(
-					() => {
-						if (confirm) {
-							revealInScrollBody(confirm);
-						}
-					},
-					{ isCurrent: () => session.isCurrent(token) }
-				);
-			} else if (
-				!isOpen &&
-				wasOpen &&
-				confirm &&
-				(confirm.contains(document.activeElement) ||
-					document.activeElement === document.body)
-			) {
-				allowEl?.focus({ preventScroll: true });
-			}
-			wasOpen = isOpen;
-			return cancelReveal;
-		});
-	});
-
-	// Replay the shake on every nudge; the red ring stays until it closes.
-	$effect(() => {
-		const count = nudges;
-		untrack(() => {
-			const confirm = confirmEl;
-			if (!confirm || count === 0) {
-				return;
-			}
-			confirm.dataset.nudged = 'false';
-			void confirm.offsetWidth;
-			confirm.dataset.nudged = 'true';
-			cancelEl?.focus({ preventScroll: true });
-		});
-	});
-
 	/** Say what was recorded, ending in "Saved." (LAW-04). */
 	const recorded = function recorded(outcome: SaleAnnouncementOutcome) {
 		surface.session.announce(
@@ -219,158 +117,29 @@
 </script>
 
 {#if right.available && right.category !== null}
-	<section
-		class={rowPart.class}
-		style={rowPart.style}
-		aria-labelledby={ids.title}
-		data-testid={testIds.row}
-	>
-		<div>
-			<h3
-				class={cx(noStyle, styles.rightTitle)}
-				id={ids.title}
-			>
-				{copy.title}
-			</h3>
-			{#if !right.locked}
-				<p
-					class={cx(noStyle, styles.rightDescription)}
-					id={ids.description}
-				>
-					{copy.description}
-				</p>
-			{/if}
-		</div>
-		{#if right.locked}
-			<div
-				class={cx(noStyle, styles.note)}
-				id={ids.description}
-			>
-				<span>{copy.description}</span>
-			</div>
-		{/if}
-		<!-- Pressed buttons in a group, never radios (RIGHT-01); a fieldset
-		     would bring its own border and legend. -->
-		<div
-			class={cx(noStyle, styles.segmented)}
-			role="group"
-			aria-label={copy.groupLabel}
-			aria-describedby={ids.description}
-			data-selected={right.selected === 'protect' ? '0' : '1'}
-		>
-			<span
-				class={cx(noStyle, styles.segmentedThumb)}
-				aria-hidden="true"
-			></span>
-			{#each OPTIONS as option (option)}
-				{@const pressed = right.selected === option}
-				{#if option === 'allow'}
-					<button
-						bind:this={allowEl}
-						type="button"
-						class={cx(noStyle, styles.segmentedOption)}
-						aria-pressed={pressed}
-						aria-disabled={right.locked && !pressed ? true : undefined}
-						data-right-option={option}
-						data-testid={testIds[option]}
-						onclick={() => press(option)}
-					>
-						<span
-							class={cx(noStyle, styles.segmentedCheck)}
-							aria-hidden="true"
-						>
-							<Icon
-								name="check"
-								size={13}
-							/>
-						</span>
-						{copy.allow}
-					</button>
-				{:else}
-					<!-- Under GPC only the unselected option is disabled (GPC-03). -->
-					<button
-						type="button"
-						class={cx(noStyle, styles.segmentedOption)}
-						aria-pressed={pressed}
-						aria-disabled={right.locked && !pressed ? true : undefined}
-						data-right-option={option}
-						data-testid={testIds[option]}
-						onclick={() => press(option)}
-					>
-						<span
-							class={cx(noStyle, styles.segmentedCheck)}
-							aria-hidden="true"
-						>
-							<Icon
-								name="check"
-								size={13}
-							/>
-						</span>
-						{copy.protect}
-					</button>
-				{/if}
-			{/each}
-		</div>
-		<div
-			class={cx(noStyle, expandStyles.panel, styles.bleed)}
-			id={ids.panel}
-			data-open={open}
-			inert={!open}
-		>
-			<div class={cx(noStyle, expandStyles.inner)}>
-				<!-- A labelled group, as the dialog's confirmation is; a fieldset
-				     would bring its own border and legend. -->
-				<div
-					bind:this={confirmEl}
-					class={cx(noStyle, styles.confirm)}
-					role="group"
-					aria-labelledby={ids.confirmTitle}
-					aria-describedby={ids.confirmDescription}
-					data-nudged={nudges > 0}
-					data-testid={testIds.confirm}
-				>
-					<p
-						class={cx(noStyle, styles.confirmTitle)}
-						id={ids.confirmTitle}
-					>
-						{copy.confirmTitle}
-					</p>
-					<p
-						class={cx(noStyle, styles.confirmDescription)}
-						id={ids.confirmDescription}
-					>
-						{copy.confirmDescription}
-					</p>
-					<div class={cx(noStyle, styles.confirmActions)}>
-						<ConsentButton
-							onref={(element) => {
-								cancelEl = element;
-							}}
-							action="custom-consent"
-							performDefaultAction={false}
-							variant="neutral"
-							mode="stroke"
-							{noStyle}
-							id={ids.cancel}
-							data-testid={testIds.confirmCancel}
-							onclick={() => surface.session.closeConfirmation()}
-						>
-							{copy.confirmCancel}
-						</ConsentButton>
-						<ConsentButton
-							action="custom-consent"
-							performDefaultAction={false}
-							variant="neutral"
-							mode="stroke"
-							{noStyle}
-							data-testid={testIds.confirmAllow}
-							onclick={confirmAllow}
-						>
-							{copy.confirmAllow}
-						</ConsentButton>
-					</div>
-				</div>
-			</div>
-		</div>
-	</section>
+	<RightsRowView
+		{idPrefix}
+		idKey="sale"
+		testIds={rightsRowTestIds(testIdPrefix, 'sale')}
+		title={{ text: copy.title }}
+		description={{ text: copy.description }}
+		locked={right.locked}
+		selected={right.selected}
+		groupLabel={copy.groupLabel}
+		protectLabel={copy.protect}
+		allowLabel={copy.allow}
+		confirm={{
+			allow: copy.confirmAllow,
+			cancel: copy.confirmCancel,
+			description: copy.confirmDescription,
+			nudges,
+			onAllow: confirmAllow,
+			onCancel: () => surface.session.closeConfirmation(),
+			open,
+			title: copy.confirmTitle,
+		}}
+		onPress={press}
+		{themeKey}
+		{noStyle}
+	/>
 {/if}

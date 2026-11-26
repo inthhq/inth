@@ -11,6 +11,7 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	Directive,
 	ElementRef,
 	inject,
 	input,
@@ -18,6 +19,7 @@ import {
 	untracked,
 	viewChild,
 } from '@angular/core';
+import type { Signal } from '@angular/core';
 import {
 	confirmSaleRightThen,
 	pressSaleRight,
@@ -45,6 +47,7 @@ import type { AllThemeKeys } from '@inth/sdk/ui/theme';
 import { ConsentManager } from '../core/consent-manager';
 import { ConsentTheme } from '../core/consent-theme';
 import { resolveNoStyle } from '../core/no-style-scope';
+import type { RowText } from './category-group';
 import { CheckIcon } from './check-icon';
 import { ChoiceButton } from './choice-button';
 import { injectSurfaceSession, rightsBundleOf } from './inject-surface-session';
@@ -91,58 +94,101 @@ export const hasSaleRight = function hasSaleRight(
 	return right.available && right.category !== null;
 };
 
+/** The row's test ids: the contract-1 sale row's, or one right's under contract 2. */
+export interface RightsRowTestIds {
+	readonly row: string;
+	readonly protect: string;
+	readonly allow: string;
+	readonly confirm: string;
+	readonly confirmAllow: string;
+	readonly confirmCancel: string;
+}
+
+/** The test ids of the row for `right` on `surface` (`sale` for contract 1's sale row). */
+export const rightsRowTestIds = (
+	surface: RightsRowSurface,
+	right: string
+): RightsRowTestIds =>
+	right === 'sale'
+		? ROW_TEST_IDS[surface]
+		: {
+				allow: `${surface}-right-option-${right}-allow`,
+				confirm: `${surface}-confirm`,
+				confirmAllow: `${surface}-confirm-allow`,
+				confirmCancel: `${surface}-confirm-cancel`,
+				protect: `${surface}-right-option-${right}-protect`,
+				row: `${surface}-rights-row-${right}`,
+			};
+
+/** What the rights row shows. */
+export interface RightsRowModel {
+	/** The right's key in element ids: `sale` for contract 1's row. */
+	readonly idKey: string;
+	readonly testIds: RightsRowTestIds;
+	readonly title: RowText;
+	/** Under the title, or in the note box while locked. */
+	readonly description: RowText | null;
+	/** Only the selected option can be chosen (GPC-03). */
+	readonly locked: boolean;
+	readonly selected: RightOption;
+	/** The options group's accessible name. */
+	readonly groupLabel: string;
+	readonly protectLabel: string;
+	readonly allowLabel: string;
+	readonly confirm: {
+		readonly open: boolean;
+		readonly nudges: number;
+		readonly title: string;
+		readonly description: string | null;
+		readonly cancel: string;
+		readonly allow: string;
+	};
+}
+
 /**
- * The sale row (LAW-01, RIGHT-01..06, GPC-03, GPC-04). Refusing applies in
- * one press; allowing a refusal, or any grant under opt-in, opens the
- * confirmation in place and records nothing until the visitor confirms
- * (LAW-02). Pressing Allow again while it is open nudges (RIGHT-04).
- *
- * The host is the row's `<section>`. Render it only while
- * {@link hasSaleRight} holds: with no category that decides sale there is
- * no row.
- *
- * @internal
+ * The rights row's markup (LAW-01, RIGHT-01..06): the title, a segmented
+ * control of Opt out and Allow, and the confirmation that opting back in
+ * needs, in place. Contract 1 feeds it from the kernel
+ * ({@link SaleRightsRow}); contract 2 from the envelope (`envelopePanel`,
+ * `SessionRightsRow`), so both draw the same DOM.
  */
-@Component({
-	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: {
-		'[attr.aria-labelledby]': 'ids().title',
-		'[attr.class]': 'rowPart().className',
-		'[attr.data-testid]': 'testIds().row',
-		'[attr.style]': 'rowPart().style',
-	},
-	imports: [CheckIcon, ChoiceButton],
-	selector: 'section[inth-rights-row]',
-	template: `<div>
+const RIGHTS_ROW_TEMPLATE = `@let row = model();
+		<div>
 			<h3
 				[attr.class]="cx(styles.rightTitle)"
 				[attr.id]="ids().title"
+				[attr.lang]="row.title.lang ?? null"
+				[attr.dir]="row.title.dir ?? null"
 			>
-				{{ copy().title }}
+				{{ row.title.text }}
 			</h3>
-			@if (!right().locked) {
+			@if (!row.locked && row.description) {
 				<p
 					[attr.class]="cx(styles.rightDescription)"
 					[attr.id]="ids().description"
+					[attr.lang]="row.description.lang ?? null"
+					[attr.dir]="row.description.dir ?? null"
 				>
-					{{ copy().description }}
+					{{ row.description.text }}
 				</p>
 			}
 		</div>
-		@if (right().locked) {
+		@if (row.locked && row.description) {
 			<div
 				[attr.class]="cx(styles.note)"
 				[attr.id]="ids().description"
+				[attr.lang]="row.description.lang ?? null"
+				[attr.dir]="row.description.dir ?? null"
 			>
-				<span>{{ copy().description }}</span>
+				<span>{{ row.description.text }}</span>
 			</div>
 		}
 		<div
 			[attr.class]="cx(styles.segmented)"
 			role="group"
-			[attr.aria-label]="copy().groupLabel"
-			[attr.aria-describedby]="ids().description"
-			[attr.data-selected]="right().selected === 'protect' ? '0' : '1'"
+			[attr.aria-label]="row.groupLabel"
+			[attr.aria-describedby]="row.description ? ids().description : null"
+			[attr.data-selected]="row.selected === 'protect' ? '0' : '1'"
 		>
 			<span
 				[attr.class]="cx(styles.segmentedThumb)"
@@ -152,12 +198,12 @@ export const hasSaleRight = function hasSaleRight(
 				<button
 					type="button"
 					[attr.class]="cx(styles.segmentedOption)"
-					[attr.aria-pressed]="bool(right().selected === option)"
+					[attr.aria-pressed]="bool(row.selected === option)"
 					[attr.aria-disabled]="
-						right().locked && right().selected !== option ? 'true' : null
+						row.locked && row.selected !== option ? 'true' : null
 					"
 					[attr.data-right-option]="option"
-					[attr.data-testid]="testIds()[option]"
+					[attr.data-testid]="row.testIds[option]"
 					(click)="press(option)"
 				>
 					<span
@@ -169,7 +215,7 @@ export const hasSaleRight = function hasSaleRight(
 							[size]="13"
 						></svg>
 					</span>
-					{{ option === 'protect' ? copy().protect : copy().allow }}
+					{{ option === 'protect' ? row.protectLabel : row.allowLabel }}
 				</button>
 			}
 		</div>
@@ -185,21 +231,24 @@ export const hasSaleRight = function hasSaleRight(
 					[attr.class]="cx(styles.confirm)"
 					role="group"
 					[attr.aria-labelledby]="ids().confirmTitle"
-					[attr.aria-describedby]="ids().confirmDescription"
+					[attr.aria-describedby]="
+						row.confirm.description ? ids().confirmDescription : null
+					"
 					[attr.data-nudged]="bool(nudges() > 0)"
-					[attr.data-testid]="testIds().confirm"
+					[attr.data-testid]="row.testIds.confirm"
 				>
 					<p
 						[attr.class]="cx(styles.confirmTitle)"
 						[attr.id]="ids().confirmTitle"
 					>
-						{{ copy().confirmTitle }}
+						{{ row.confirm.title }}
 					</p>
+					<!-- Always there: contract 1 and the stock pack both describe it. -->
 					<p
 						[attr.class]="cx(styles.confirmDescription)"
 						[attr.id]="ids().confirmDescription"
 					>
-						{{ copy().confirmDescription }}
+						{{ row.confirm.description }}
 					</p>
 					<div [attr.class]="cx(styles.confirmActions)">
 						<button
@@ -208,27 +257,44 @@ export const hasSaleRight = function hasSaleRight(
 							[variant]="'neutral'"
 							[mode]="'stroke'"
 							[attr.id]="ids().cancel"
-							[attr.data-testid]="testIds().confirmCancel"
-							(click)="session().closeConfirmation()"
+							[attr.data-testid]="row.testIds.confirmCancel"
+							(click)="cancelConfirm()"
 						>
-							{{ copy().confirmCancel }}
+							{{ row.confirm.cancel }}
 						</button>
 						<button
 							inth-choice-button
 							[variant]="'neutral'"
 							[mode]="'stroke'"
-							[attr.data-testid]="testIds().confirmAllow"
+							[attr.data-testid]="row.testIds.confirmAllow"
 							(click)="confirmAllow()"
 						>
-							{{ copy().confirmAllow }}
+							{{ row.confirm.allow }}
 						</button>
 					</div>
 				</div>
 			</div>
-		</div> `,
-})
-export class SaleRightsRow {
-	readonly #consent = inject(ConsentManager);
+		</div> `;
+
+const RIGHTS_ROW_HOST = {
+	'[attr.aria-labelledby]': 'ids().title',
+	'[attr.class]': 'rowPart().className',
+	'[attr.data-testid]': 'model().testIds.row',
+	'[attr.style]': 'rowPart().style',
+};
+
+const RIGHTS_ROW_IMPORTS = [CheckIcon, ChoiceButton];
+
+/**
+ * What both rights rows share: the markup, focus that follows the
+ * confirmation, and the nudge's shake. A subclass gives the row's
+ * {@link RightsRowBase.model} and what its options do. The host is the
+ * row's `<section>`.
+ *
+ * @internal
+ */
+@Directive()
+export abstract class RightsRowBase {
 	readonly #theme = inject(ConsentTheme);
 	readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -238,12 +304,6 @@ export class SaleRightsRow {
 	 * layer (SR-05).
 	 */
 	readonly idPrefix = input.required<string>();
-	/** The surface it renders on, which prefixes its test ids. */
-	readonly testIdPrefix = input.required<RightsRowSurface>();
-	/** The site's name for `{business}`. */
-	readonly business = input<string | undefined>(undefined);
-	/** Surface the recorded choice is attributed to. */
-	readonly uiSource = input<SaveUISource | undefined>(undefined);
 	/** The theme slot that styles the row. */
 	readonly slot = input<AllThemeKeys | undefined>(undefined);
 	/** Drop the stock classes. Defaults to the surface's `noStyle`. */
@@ -261,54 +321,39 @@ export class SaleRightsRow {
 	protected readonly bool = bool;
 
 	readonly #noStyle = resolveNoStyle(this.noStyle);
-	readonly #surface = injectSurfaceSession();
 	/** @internal */
-	protected readonly session = this.#surface.session;
+	protected readonly surfaceSession = injectSurfaceSession();
+	/** @internal */
+	protected readonly session = this.surfaceSession.session;
 
 	private readonly confirm = viewChild<ElementRef<HTMLElement>>('confirm');
 	private readonly cancel = viewChild('cancel', { read: ElementRef });
 
+	/** What the row shows. @internal */
+	protected abstract readonly model: Signal<RightsRowModel>;
+	/** An option was pressed. @internal */
+	protected abstract press(option: RightOption): void;
+	/** Allow in the confirmation. @internal */
+	protected abstract confirmAllow(): void;
+	/** Cancel in the confirmation. @internal */
+	protected abstract cancelConfirm(): void;
+
 	/** @internal */
-	protected readonly right = computed(() =>
-		resolveSaleRight(this.#consent.snapshot())
-	);
-	/** @internal */
-	protected readonly open = computed(
-		() => this.#surface.state().confirmation?.right === 'sale'
-	);
+	protected readonly open = computed(() => this.model().confirm.open);
 	/** @internal */
 	protected readonly nudges = computed(() =>
-		this.open() ? (this.#surface.state().confirmation?.nudges ?? 0) : 0
-	);
-	readonly #bundle = computed(() =>
-		rightsBundleOf(this.#consent.snapshot(), this.#consent.ɵoptOutReceiptData())
-	);
-	/** @internal */
-	protected readonly copy = computed(() => {
-		const right = this.right();
-		return resolveSaleRightCopy(this.#consent.copy(), {
-			bundle: this.#bundle(),
-			business: this.business(),
-			locked: right.locked,
-			model: this.#consent.snapshot().evaluationPolicy.model,
-			selected: right.selected,
-			source: right.source,
-		});
-	});
-	/** @internal */
-	protected readonly testIds = computed(
-		() => ROW_TEST_IDS[this.testIdPrefix()]
+		this.open() ? this.model().confirm.nudges : 0
 	);
 	/** @internal */
 	protected readonly ids = computed(() => {
-		const prefix = this.idPrefix();
+		const prefix = `${this.idPrefix()}-${this.model().idKey}`;
 		return {
-			cancel: `${prefix}-sale-confirm-cancel`,
-			confirmDescription: `${prefix}-sale-confirm-description`,
-			confirmTitle: `${prefix}-sale-confirm-title`,
-			description: `${prefix}-sale-description`,
-			panel: `${prefix}-sale-confirm`,
-			title: `${prefix}-sale-title`,
+			cancel: `${prefix}-confirm-cancel`,
+			confirmDescription: `${prefix}-confirm-description`,
+			confirmTitle: `${prefix}-confirm-title`,
+			description: `${prefix}-description`,
+			panel: `${prefix}-confirm`,
+			title: `${prefix}-title`,
 		};
 	});
 	/** @internal */
@@ -348,7 +393,7 @@ export class SaleRightsRow {
 					(confirm.contains(document.activeElement) ||
 						document.activeElement === document.body)
 				) {
-					this.#allowButton()?.focus({ preventScroll: true });
+					this.allowButton()?.focus({ preventScroll: true });
 				}
 				wasOpen = open;
 			});
@@ -382,11 +427,81 @@ export class SaleRightsRow {
 		return this.cancel()?.nativeElement as HTMLElement | undefined;
 	}
 
-	#allowButton(): HTMLElement | null {
+	/** The row's Allow option. @internal */
+	protected allowButton(): HTMLElement | null {
 		return this.#host.nativeElement.querySelector<HTMLElement>(
 			'[data-right-option="allow"]'
 		);
 	}
+}
+
+/**
+ * The sale row (LAW-01, RIGHT-01..06, GPC-03, GPC-04). Refusing applies in
+ * one press; allowing a refusal, or any grant under opt-in, opens the
+ * confirmation in place and records nothing until the visitor confirms
+ * (LAW-02). Pressing Allow again while it is open nudges (RIGHT-04).
+ *
+ * The host is the row's `<section>`. Render it only while
+ * {@link hasSaleRight} holds: with no category that decides sale there is
+ * no row.
+ *
+ * @internal
+ */
+@Component({
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	host: RIGHTS_ROW_HOST,
+	imports: RIGHTS_ROW_IMPORTS,
+	selector: 'section[inth-rights-row]',
+	template: RIGHTS_ROW_TEMPLATE,
+})
+export class SaleRightsRow extends RightsRowBase {
+	readonly #consent = inject(ConsentManager);
+
+	/** The surface it renders on, which prefixes its test ids. */
+	readonly testIdPrefix = input.required<RightsRowSurface>();
+	/** The site's name for `{business}`. */
+	readonly business = input<string | undefined>(undefined);
+	/** Surface the recorded choice is attributed to. */
+	readonly uiSource = input<SaveUISource | undefined>(undefined);
+
+	readonly #right = computed(() => resolveSaleRight(this.#consent.snapshot()));
+	readonly #bundle = computed(() =>
+		rightsBundleOf(this.#consent.snapshot(), this.#consent.ɵoptOutReceiptData())
+	);
+
+	/** @internal */
+	protected readonly model = computed((): RightsRowModel => {
+		const right = this.#right();
+		const { confirmation } = this.surfaceSession.state();
+		const open = confirmation?.right === 'sale';
+		const copy = resolveSaleRightCopy(this.#consent.copy(), {
+			bundle: this.#bundle(),
+			business: this.business(),
+			locked: right.locked,
+			model: this.#consent.snapshot().evaluationPolicy.model,
+			selected: right.selected,
+			source: right.source,
+		});
+		return {
+			allowLabel: copy.allow,
+			confirm: {
+				allow: copy.confirmAllow,
+				cancel: copy.confirmCancel,
+				description: copy.confirmDescription,
+				nudges: open ? (confirmation?.nudges ?? 0) : 0,
+				open,
+				title: copy.confirmTitle,
+			},
+			description: { text: copy.description },
+			groupLabel: copy.groupLabel,
+			idKey: 'sale',
+			locked: right.locked,
+			protectLabel: copy.protect,
+			selected: right.selected,
+			testIds: ROW_TEST_IDS[this.testIdPrefix()],
+			title: { text: copy.title },
+		};
+	});
 
 	/** Say what was recorded, ending in "Saved." (LAW-04). */
 	#recorded(outcome: SaleAnnouncementOutcome): void {
@@ -426,4 +541,12 @@ export class SaleRightsRow {
 			() => this.#recorded('allow')
 		);
 	}
+
+	/** @internal */
+	protected cancelConfirm(): void {
+		this.session().closeConfirmation();
+	}
 }
+
+/** @internal */
+export { RIGHTS_ROW_HOST, RIGHTS_ROW_IMPORTS, RIGHTS_ROW_TEMPLATE };

@@ -25,6 +25,7 @@ import {
 	CONSENT_GATE_SHEETS,
 	ConsentButton,
 	ConsentManager,
+	ConsentSession,
 	ConsentStyles,
 	ConsentTheme,
 	SURFACE_SCOPES,
@@ -189,6 +190,7 @@ export class ConsentGate {
 	readonly #consent = inject(ConsentManager);
 	readonly #theme = inject(ConsentTheme);
 	readonly #styles = inject(ConsentStyles);
+	readonly #session = inject(ConsentSession, { optional: true });
 
 	/**
 	 * The category whose permission the content needs, such as
@@ -217,8 +219,10 @@ export class ConsentGate {
 
 	/** @internal */
 	protected readonly allowed = computed(() => {
-		const granted =
-			this.#consent.effectivePermissions()[this.category()] ?? false;
+		// Contract 2: the session's gate, so the gate and the banner agree (§3.5).
+		const granted = this.#session
+			? this.#session.has(this.category())
+			: (this.#consent.effectivePermissions()[this.category()] ?? false);
 		const vendor = this.vendor();
 		return (
 			granted && (vendor === undefined || this.#consent.isVendorAllowed(vendor))

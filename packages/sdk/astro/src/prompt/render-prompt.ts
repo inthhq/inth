@@ -9,12 +9,20 @@
 
 import type { ResolvedConsentLayout } from '@inth/sdk/engine';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
-import { BRAND_MARKS } from '@inth/sdk/ui/utils';
+import { BRAND_MARKS, getTextDirection } from '@inth/sdk/ui/utils';
 import type { LegalLinkEntry } from '@inth/sdk/ui/utils';
+import { BANNER_OPEN_ATTRIBUTE } from '@inth/sdk/ui/utils/envelope-styles';
+import { OPT_OUT_ICON } from '@inth/sdk/ui/utils/opt-out-icon';
 
+import { SESSION_BANNER_ATTRIBUTE } from '../banner/prompt-slot.model';
 import { h, raw } from '../parts/vnode.model';
 import type { VAttributes, VChild, VElement } from '../parts/vnode.model';
-import type { PromptModel, PromptButton, SummaryAction } from './prompt.model';
+import type { PromptButton, PromptView, SummaryAction } from './prompt.model';
+import type {
+	PromptSession,
+	PromptSessionLink,
+	SessionPromptModel,
+} from './session-prompt.model';
 
 /** The prompt's live state. */
 export interface PromptViewState {
@@ -22,6 +30,8 @@ export interface PromptViewState {
 	layout: ResolvedConsentLayout;
 	/** `'leaving'` plays the exit and takes no input (PERM-05). */
 	phase: 'shown' | 'leaving';
+	/** A choice is in flight: the prompt takes no input until core answers. */
+	frozen?: boolean;
 	/** The session's expanded flag, ignored all-in-one. */
 	expanded: boolean;
 	/** The card's status text. */
@@ -64,7 +74,7 @@ const bound = function bound(
 
 /** A class list, or none under `noStyle`. */
 const cx = function cx(
-	model: PromptModel,
+	model: PromptView,
 	...names: (string | undefined)[]
 ): string | undefined {
 	if (model.noStyle) {
@@ -100,7 +110,7 @@ const brandMark = function brandMark(
 };
 
 /** The "Consent by [INTH]" tag (BNR-11). */
-const consentTag = function consentTag(model: PromptModel): VElement | null {
+const consentTag = function consentTag(model: PromptView): VElement | null {
 	const { tag } = model;
 	if (!tag) {
 		return null;
@@ -127,7 +137,7 @@ const consentTag = function consentTag(model: PromptModel): VElement | null {
 
 /** The inline legal links after a description, as React's `InlineLegalLinks`. */
 const legalLinks = function legalLinks(
-	model: PromptModel,
+	model: PromptView,
 	entries: readonly LegalLinkEntry[]
 ): VElement | null {
 	if (entries.length === 0) {
@@ -163,12 +173,13 @@ type ButtonAction = 'reject' | 'accept' | 'customize' | 'dismiss' | 'save';
 
 /** A stock consent button, as `ConsentButton` renders it. */
 const consentButton = function consentButton(
-	model: PromptModel,
+	model: PromptView,
 	action: ButtonAction,
 	label: string,
-	attrs: VAttributes = {}
+	attrs: VAttributes = {},
+	look: PromptButton = model.buttons[action]
 ): VElement {
-	const style: PromptButton = model.buttons[action];
+	const style: PromptButton = look;
 	return h(
 		'button',
 		{
@@ -188,6 +199,117 @@ const consentButton = function consentButton(
 	);
 };
 
+/** `lang` and `dir` for text kept in another language than the banner's (§5.4). */
+const langAttributes = (lang: string | undefined): VAttributes =>
+	lang ? { dir: getTextDirection(lang), lang } : {};
+
+/** The dialog's ×, which the banner's Close shows (§11). */
+const CLOSE_ICON = '<path d="M18 6 6 18M6 6l12 12"></path>';
+
+/** The CPPA opt-out icon in its official colours, on a right link that asks for it (§4.6). */
+const optOutIcon = function optOutIcon(session: PromptSession): VElement {
+	return h(
+		'svg',
+		{
+			'aria-hidden': 'true',
+			class: session.classes.optOutIcon,
+			'data-testid': 'consent-opt-out-icon',
+			focusable: 'false',
+			height: String(OPT_OUT_ICON.height),
+			viewBox: OPT_OUT_ICON.viewBox,
+			width: String(OPT_OUT_ICON.width),
+		},
+		OPT_OUT_ICON.paths.map((path) => h('path', { d: path.d, fill: path.fill }))
+	);
+};
+
+/** Where an envelope link sits, which picks its test id. */
+type SessionPlace = 'banner' | 'required';
+
+/**
+ * One envelope link, by kind and place, in the contract-2 DOM every
+ * framework shares: the notice at collection a link, the signal a status
+ * line, the settings link and Close a bare button, a right a button with
+ * its status.
+ */
+const sessionLink = function sessionLink(
+	model: PromptView,
+	session: PromptSession,
+	link: PromptSessionLink,
+	place: SessionPlace
+): VElement {
+	const label = h('span', langAttributes(link.lang), link.label);
+	const attrs = bound(model.parts.rightLink, {
+		'data-inth-carrier': link.carrier,
+		'data-inth-control': link.control,
+		'data-testid':
+			place === 'required'
+				? `consent-control-${link.control}`
+				: `consent-banner-right-link-${link.control}`,
+	});
+	const content = [label, link.optOutIcon ? optOutIcon(session) : null];
+	if (link.kind === 'notice') {
+		return h('a', { ...attrs, href: link.href }, content);
+	}
+	if (link.kind === 'status') {
+		return h(
+			'output',
+			{
+				'data-inth-control': link.control,
+				'data-testid': 'consent-control-signal-status',
+			},
+			label
+		);
+	}
+	const button = h('button', { ...attrs, type: 'button' }, content);
+	if (link.kind !== 'right') {
+		return button;
+	}
+	return h(
+		'span',
+		{},
+		button,
+		link.status
+			? h(
+					'output',
+					{ 'data-testid': `consent-control-status-${link.control}` },
+					' ',
+					link.status
+				)
+			: null
+	);
+};
+
+/**
+ * The links a contract-2 envelope requires on every page (§4.2), fixed to
+ * the page whatever else is open, or nothing when it requires none.
+ *
+ * @param model - From `resolveSessionPromptModel`.
+ */
+export const renderRequiredLinks = function renderRequiredLinks(
+	model: SessionPromptModel
+): VElement | null {
+	const { session } = model;
+	if (session.required.length === 0) {
+		return null;
+	}
+	return h(
+		'nav',
+		{
+			[BANNER_OPEN_ATTRIBUTE]: flag(session.banner),
+			[SESSION_BANNER_ATTRIBUTE]: 'true',
+			'aria-label': session.requiredLabel,
+			class: session.classes.required || undefined,
+			'data-testid': 'consent-persistent-links',
+			dir: session.dir,
+			lang: session.language,
+		},
+		session.required.map((link) =>
+			sessionLink(model, session, link, 'required')
+		)
+	);
+};
+
 /**
  * The prompt's root, overlay, shell and card for one state.
  *
@@ -196,7 +318,7 @@ const consentButton = function consentButton(
  */
 // oxlint-disable-next-line complexity, max-lines-per-function -- The prompt's markup in one place, as React's surface renders it.
 export const renderPrompt = function renderPrompt(
-	model: PromptModel,
+	model: PromptView,
 	state: PromptViewState
 ): VElement {
 	const { layout, ids } = state;
@@ -210,8 +332,14 @@ export const renderPrompt = function renderPrompt(
 	const barCollapsed = bar && !expanded;
 	const optionsOpen = allInOne || expanded;
 	const notice = model.variant === 'notice';
+	// Contract 2: the envelope's footer, links box and markers.
+	const { session } = model;
 
-	const expandButton = (label: string, inBar: boolean): VElement => {
+	const expandButton = (
+		label: VChild,
+		inBar: boolean,
+		control?: string
+	): VElement => {
 		const aria = {
 			'aria-controls': inBar ? undefined : ids.panel,
 			'aria-expanded': bool(expanded),
@@ -225,16 +353,18 @@ export const renderPrompt = function renderPrompt(
 					// Held and replayed like Customize: it opens the rights in
 					// place.
 					'data-action': 'customize',
+					// Contract 2: the control it stands for, for the render check.
+					'data-inth-control': control,
 					'data-testid': 'consent-banner-right-link-opt-out',
 					type: 'button',
 				}),
 				label
 			);
 		}
-		return consentButton(model, 'customize', label, aria);
+		return consentButton(model, 'customize', label as string, aria);
 	};
 	const okButton = consentButton(model, 'dismiss', labels.ok);
-	const saveButton = consentButton(model, 'save', model.copy.save);
+	const saveButton = consentButton(model, 'save', labels.save);
 	const actionGroup = (...children: VChild[]) =>
 		h(
 			'div',
@@ -263,8 +393,80 @@ export const renderPrompt = function renderPrompt(
 			return group.length > 1 ? actionGroup(...buttons) : buttons[0];
 		});
 
+	// Contract 2: the envelope's footer, in its groups and order, each
+	// button bound to the control it presses; a `weight: 'equal'` group
+	// shares one look and size (§4.6). Customize opens the choices in
+	// place, and all-in-one shows them already.
+	const sessionRow = (
+		current: PromptSession,
+		layer: 'first' | 'settings',
+		inBar: boolean
+	): VChild[] =>
+		current.footers[layer].map((group) => {
+			const buttons = group.actions
+				// A notice's Customize is its own action (the notice action).
+				.filter(
+					(entry) => !(entry.action === 'customize' && (allInOne || notice))
+				)
+				.map((entry) => {
+					const customize = entry.action === 'customize';
+					return consentButton(
+						model,
+						entry.action,
+						entry.label,
+						{
+							'aria-controls': customize && !inBar ? ids.panel : undefined,
+							'aria-expanded': customize ? bool(expanded) : undefined,
+							'data-inth-control': entry.control,
+							...langAttributes(entry.lang),
+						},
+						entry.button
+					);
+				});
+			if (buttons.length < 2) {
+				return buttons[0];
+			}
+			return h(
+				'div',
+				{
+					...bound(parts.actionGroup, {
+						'data-testid': 'consent-banner-footer-sub-group',
+					}),
+					class:
+						[parts.actionGroup.class, group.equal ? current.classes.equal : '']
+							.filter(Boolean)
+							.join(' ') || undefined,
+				},
+				...buttons
+			);
+		});
+
+	// Contract 2: the notice's action, labelled from the pack. It opens the
+	// rights in place, and leaves once they show.
+	const noticeAction = (inBar: boolean): VChild => {
+		const action = session?.noticeAction;
+		if (!action || optionsOpen) {
+			return null;
+		}
+		const label = action.label.lang
+			? h(
+					'span',
+					{ dir: action.label.dir, lang: action.label.lang },
+					action.label.text
+				)
+			: action.label.text;
+		return expandButton(label, inBar, action.control);
+	};
+
 	let footer: VChild;
-	if (optionsOpen) {
+	if (session) {
+		// A notice keeps its first layer's footer (OK) with its options open,
+		// as contract 1 does; a choice takes the settings footer.
+		footer =
+			optionsOpen && !notice
+				? sessionRow(session, 'settings', false)
+				: [noticeAction(false), sessionRow(session, 'first', false)];
+	} else if (optionsOpen) {
 		footer = notice
 			? okButton
 			: [
@@ -300,6 +502,73 @@ export const renderPrompt = function renderPrompt(
 		state.status
 	);
 
+	// The collapsed Banner's buttons.
+	let barActions: VChild;
+	if (session) {
+		barActions = [noticeAction(true), sessionRow(session, 'first', true)];
+	} else if (notice) {
+		barActions = [expandButton(labels.expandBar, true), okButton];
+	} else {
+		barActions = summaryRow(true);
+	}
+
+	// Contract 2: Close, only when the site's presentation asks for it: the
+	// dialog's × with the pack's name, in the container's top corner (§11).
+	const close = session?.close;
+	const closeButton = close
+		? h(
+				'button',
+				{
+					'aria-label': close.label.text,
+					class: cx(model, surface.close),
+					'data-inth-control': close.control,
+					'data-testid': 'consent-banner-close',
+					dir: close.label.dir,
+					lang: close.label.lang,
+					type: 'button',
+				},
+				raw(
+					'svg',
+					{
+						'aria-hidden': 'true',
+						fill: 'none',
+						height: '16',
+						stroke: 'currentColor',
+						'stroke-linecap': 'round',
+						'stroke-linejoin': 'round',
+						'stroke-width': '2',
+						viewBox: '0 0 24 24',
+						width: '16',
+					},
+					CLOSE_ICON
+				)
+			)
+		: null;
+
+	// Under the head: the side Drawer's body or the in-place panel.
+	let optionsArea: VChild;
+	if (allInOne) {
+		optionsArea = h(
+			'div',
+			bound(parts.body, {
+				'data-testid': 'consent-banner-expand-panel',
+			}),
+			scroll,
+			tag ? h('div', { class: cx(model, presentation.tagSlot) }, tag) : null
+		);
+	} else {
+		optionsArea = h(
+			'div',
+			bound(parts.expand, {
+				'data-open': bool(expanded),
+				'data-testid': 'consent-banner-expand-panel',
+				id: ids.panel,
+				inert: flag(!expanded),
+			}),
+			h('div', { class: cx(model, expandClasses.inner) }, scroll)
+		);
+	}
+
 	let body: VChild;
 	if (barCollapsed) {
 		body = [
@@ -308,6 +577,7 @@ export const renderPrompt = function renderPrompt(
 				bound(parts.barTitle, {
 					'data-testid': 'consent-banner-title',
 					id: ids.title,
+					...langAttributes(session?.titleLang),
 				}),
 				labels.title
 			),
@@ -317,7 +587,9 @@ export const renderPrompt = function renderPrompt(
 				h(
 					'p',
 					bound(parts.barText, {
+						'data-inth-carrier': session?.descriptionCarrier,
 						'data-testid': 'consent-banner-description',
+						...langAttributes(session?.descriptionLang),
 					}),
 					labels.barDescription,
 					legalLinks(model, model.barLinks)
@@ -327,10 +599,10 @@ export const renderPrompt = function renderPrompt(
 					bound(parts.barActions, {
 						'data-testid': 'consent-banner-footer',
 					}),
-					notice
-						? [expandButton(labels.expandBar, true), okButton]
-						: summaryRow(true)
-				)
+					barActions
+				),
+				// The × ends the row, after the actions, with no wrapper.
+				closeButton
 			),
 			status,
 		];
@@ -344,39 +616,24 @@ export const renderPrompt = function renderPrompt(
 					bound(parts.title, {
 						'data-testid': 'consent-banner-title',
 						id: ids.title,
+						...langAttributes(session?.titleLang),
 					}),
 					labels.title
 				),
 				h(
 					'p',
 					bound(parts.description, {
+						'data-inth-carrier': session?.descriptionCarrier,
 						'data-testid': 'consent-banner-description',
+						...langAttributes(session?.descriptionLang),
 					}),
 					labels.description,
 					legalLinks(model, model.links)
-				)
+				),
+				// The × is the header's last child, in its top corner.
+				closeButton
 			),
-			allInOne
-				? h(
-						'div',
-						bound(parts.body, {
-							'data-testid': 'consent-banner-expand-panel',
-						}),
-						scroll,
-						tag
-							? h('div', { class: cx(model, presentation.tagSlot) }, tag)
-							: null
-					)
-				: h(
-						'div',
-						bound(parts.expand, {
-							'data-open': bool(expanded),
-							'data-testid': 'consent-banner-expand-panel',
-							id: ids.panel,
-							inert: flag(!expanded),
-						}),
-						h('div', { class: cx(model, expandClasses.inner) }, scroll)
-					),
+			optionsArea,
 			status,
 			h(
 				'div',
@@ -389,23 +646,33 @@ export const renderPrompt = function renderPrompt(
 	return h(
 		'div',
 		bound(parts.root, {
+			// Contract 2: the root follows its session, not the snapshot.
+			[SESSION_BANNER_ATTRIBUTE]: session ? 'true' : undefined,
 			[SURFACE_ROOT_ATTRIBUTE]: 'banner',
 			'data-animation': model.disableAnimation ? 'off' : undefined,
 			'data-blocking': layout.blocking ? 'true' : undefined,
+			// The envelope offers Close: the text leaves room for its ×.
+			'data-close': close ? 'true' : undefined,
+			// Contract 2: the envelope's container as placed on desktop
+			// (`card-start`, `drawer-end`…), for CSS and tests.
+			'data-container': session?.container,
 			'data-edge-style': layout.edgeStyle,
 			'data-expanded': expanded ? 'true' : undefined,
 			'data-flow': layout.flow,
 			// The policy a held tap was made under: the replay drops a tap
 			// for another model or prompt than the one that resolves.
-			'data-model': model.rule.model,
+			'data-model': session ? undefined : model.rule.model,
 			'data-placement': layout.placement,
 			'data-prompt': model.rule.prompt,
 			'data-state': state.phase === 'leaving' ? 'closed' : 'open',
 			'data-testid': 'consent-banner-root',
 			'data-variant': model.variant,
 			dir: model.textDirection,
-			// A prompt on its way out takes no input (PERM-05).
-			inert: flag(state.phase === 'leaving'),
+			// A prompt on its way out, or whose choice is in flight, takes no
+			// input (PERM-05).
+			inert: flag(state.phase === 'leaving' || state.frozen === true),
+			// Contract 2: the surface is in the session's language (§5.4).
+			lang: session?.language,
 		}),
 		layout.blocking
 			? h(
@@ -445,7 +712,7 @@ export const renderPrompt = function renderPrompt(
  * after it leaves (BNR-06). Rendered once; a controller owns it after.
  */
 export const renderPageStatus = function renderPageStatus(
-	model: Pick<PromptModel, 'classNames'>
+	model: Pick<PromptView, 'classNames'>
 ): VElement {
 	return h('div', {
 		class: model.classNames.surface.visuallyHidden,

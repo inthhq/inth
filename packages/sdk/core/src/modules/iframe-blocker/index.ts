@@ -1,3 +1,4 @@
+import type { ConsentSnapshot } from '../../consent-kernel.model';
 /**
  * `@inth/sdk/modules/iframe-blocker`
  *
@@ -20,8 +21,12 @@
  * so multiple instances produce the same result.
  */
 import type { AllConsentNames } from '../../consent/consent-types';
+import { CONTRACT_TWO_BUILD } from '../../libs/contract-two-build';
 import { declareOwnedVendors, forgetOwnedVendors } from '../../libs/vendors';
 import type { VendorOwner } from '../../libs/vendors';
+import { IFRAME_GATE_ATTRIBUTES } from '../tag-attributes';
+import { frameGates } from './gates';
+import type { FrameWatch } from './gates';
 import type {
 	IframeBlockerHandle,
 	IframeBlockerOptions,
@@ -30,6 +35,7 @@ import {
 	buildReconcilePass,
 	determineCategory,
 	determineVendor,
+	framesPending,
 	reconcileAllIframes,
 	reconcileIframeSafely,
 } from './reconcile-iframe';
@@ -38,6 +44,9 @@ export type {
 	IframeBlockerHandle,
 	IframeBlockerOptions,
 } from './iframe-blocker.model';
+
+/** The attributes that give a frame its document, watched under contract 2. */
+const SOURCE_ATTRIBUTES: readonly string[] = ['src', 'srcdoc'];
 
 /**
  * Whether a node is an iframe. False for a node page script can't read:
@@ -198,7 +207,14 @@ export const createIframeBlocker = function createIframeBlocker(
 	const observer = new MutationObserver((mutations) => {
 		const iframes = new Set<HTMLIFrameElement>();
 		for (const mutation of mutations) {
-			if (mutation.type === 'attributes' && isIframe(mutation.target)) {
+			// Contract 1 keeps reacting to gate attributes only.
+			if (
+				mutation.type === 'attributes' &&
+				isIframe(mutation.target) &&
+				(!CONTRACT_TWO_BUILD ||
+					!SOURCE_ATTRIBUTES.includes(mutation.attributeName ?? '') ||
+					kernel.getSnapshot().contract === 2)
+			) {
 				iframes.add(mutation.target);
 			}
 			for (const node of Array.from(mutation.addedNodes)) {
@@ -223,6 +239,35 @@ export const createIframeBlocker = function createIframeBlocker(
 		}
 	});
 
+	const observed = (): MutationObserverInit => ({
+		attributeFilter: CONTRACT_TWO_BUILD
+			? [...IFRAME_GATE_ATTRIBUTES, ...SOURCE_ATTRIBUTES]
+			: ['data-category', 'data-vendor'],
+		attributes: true,
+		childList: true,
+		subtree: true,
+	});
+	// Contract 2: a gated frame's source is held before it can load, not
+	// paused after the request has started. Installed with the first
+	// contract-2 snapshot, so a contract-1 page keeps its DOM unpatched.
+	let frames: FrameWatch | null = null;
+	const guardOnContractTwo = (snapshot: ConsentSnapshot): void => {
+		if (
+			!CONTRACT_TWO_BUILD ||
+			disableAuto ||
+			frames !== null ||
+			snapshot.contract !== 2
+		) {
+			return;
+		}
+		frames =
+			frameGates()?.watchFrames(
+				kernel,
+				(root) => observer.observe(root, observed()),
+				registerIframes
+			) ?? null;
+	};
+
 	const processAll = function processAll(): void {
 		registerIframes(
 			document.querySelectorAll<HTMLIFrameElement>(
@@ -230,8 +275,14 @@ export const createIframeBlocker = function createIframeBlocker(
 			)
 		);
 		reconcileAllIframes(kernel.getSnapshot());
+		if (CONTRACT_TWO_BUILD) {
+			frames?.processShadowRoots();
+		}
 	};
 
+	if (CONTRACT_TWO_BUILD) {
+		guardOnContractTwo(kernel.getSnapshot());
+	}
 	if (!disableAuto) {
 		processAll();
 		// The root element rather than `<body>`: client routers such as
@@ -241,12 +292,7 @@ export const createIframeBlocker = function createIframeBlocker(
 		// a script in `<head>`.
 		const root = document.documentElement ?? document.body;
 		if (root) {
-			observer.observe(root, {
-				attributeFilter: ['data-category', 'data-vendor'],
-				attributes: true,
-				childList: true,
-				subtree: true,
-			});
+			observer.observe(root, observed());
 		}
 	}
 
@@ -257,17 +303,25 @@ export const createIframeBlocker = function createIframeBlocker(
 	let lastVendorChoice: unknown = null;
 	let lastVendors: unknown = null;
 	let lastModel: unknown = null;
+	let lastGates: unknown = null;
+	let lastConsentPending: boolean | null = null;
 	const unsubscribe = kernel.subscribe((snapshot) => {
 		if (disableAuto) {
 			return;
 		}
+		if (CONTRACT_TWO_BUILD) {
+			guardOnContractTwo(snapshot);
+		}
+		const pending = framesPending(snapshot);
 		if (
 			snapshot.effectivePermissions === lastConsents &&
 			snapshot.policyRule.scope === lastPolicyCategories &&
 			snapshot.policyRule.scopeMode === lastScopeMode &&
 			snapshot.vendorChoice === lastVendorChoice &&
 			snapshot.vendors === lastVendors &&
-			snapshot.model === lastModel
+			snapshot.model === lastModel &&
+			pending === lastConsentPending &&
+			(!CONTRACT_TWO_BUILD || snapshot.gates === lastGates)
 		) {
 			return;
 		}
@@ -277,12 +331,19 @@ export const createIframeBlocker = function createIframeBlocker(
 		lastVendorChoice = snapshot.vendorChoice;
 		lastVendors = snapshot.vendors;
 		lastModel = snapshot.model;
+		if (CONTRACT_TWO_BUILD) {
+			lastGates = snapshot.gates;
+		}
+		lastConsentPending = pending;
 		processAll();
 	});
 
 	return {
 		dispose() {
 			observer.disconnect();
+			if (CONTRACT_TWO_BUILD) {
+				frames?.stop();
+			}
 			unsubscribe();
 			forgetOwnedVendors(kernel, ownerSource);
 		},

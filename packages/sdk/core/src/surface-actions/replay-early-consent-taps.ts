@@ -33,6 +33,7 @@ import type {
 	EarlyConsentTap,
 	EarlyConsentTapQueue,
 } from '../libs/page-globals';
+import { contractTwoTap } from './contract-two-tap';
 import { optOutConsentSurface } from './opt-out';
 import { showConsentSurface } from './rules';
 import { saveConsentSurface } from './save-consent-surface';
@@ -59,13 +60,15 @@ const stillApplies = (
 	tap: EarlyConsentTap,
 	snapshot: ConsentSnapshot
 ): boolean =>
-	snapshot.resolution.status === 'matched' &&
-	!snapshot.externalPermissions &&
-	snapshot.model !== 'iab' &&
-	(tap.model === null ||
-		tap.model === snapshot.policyRule.model ||
-		tap.model === snapshot.model) &&
-	(tap.prompt === null || tap.prompt === snapshot.policyRule.prompt);
+	snapshot.contract === 2
+		? contractTwoTap(tap, snapshot)
+		: snapshot.resolution.status === 'matched' &&
+			!snapshot.externalPermissions &&
+			snapshot.model !== 'iab' &&
+			(tap.model === null ||
+				tap.model === snapshot.policyRule.model ||
+				tap.model === snapshot.model) &&
+			(tap.prompt === null || tap.prompt === snapshot.policyRule.prompt);
 
 /** Show the banner again: drop the style the tap added. */
 const unhide = (view: Window): void => {
@@ -217,11 +220,11 @@ export const replayEarlyConsentTaps = (
 		if (stops.length === 0 || !options.started()) {
 			return;
 		}
-		const { policyPending, resolution } = kernel.getSnapshot();
-		if (policyPending) {
+		const snapshot = kernel.getSnapshot();
+		if (snapshot.policyPending || snapshot.userConsentPending === true) {
 			// A failed init shows no banner either way. Keep the tap for a
 			// retry that resolves the policy.
-			if (resolution.status === 'failed') {
+			if (snapshot.resolution.status === 'failed') {
 				unhide(view);
 			}
 			return;

@@ -5,6 +5,7 @@ import type {
 	GlobalVendorList,
 	LocationResponse,
 	NonIABVendor,
+	OptOutDeviceRow,
 	OptOutHolder,
 	OptOutMethod,
 	OptOutRecord,
@@ -14,9 +15,22 @@ import type {
 	ResolvedPolicyRule,
 	ScriptRegistryWire,
 	TranslationsResponse,
+	UserConsent,
 	Vendor,
 } from '@inth/sdk-schema/types';
 import type { Translations } from '@inth/sdk-translations';
+
+import type { RecordIssue } from './consent-record/consent-record-validation.model';
+import type {
+	ConsentSubject,
+	EvaluationPolicy,
+	ExplicitChoice,
+	NoticeDismissal,
+	OptionalConsentCategory,
+	PromptReason,
+	PromptRequirement,
+	RestrictionReason,
+} from './consent-record/types';
 /**
  * Kernel public types.
  *
@@ -30,23 +44,13 @@ import type { Translations } from '@inth/sdk-translations';
  * active policy, expiry, scope and privacy signals. Draft values never
  * establish processing permissions.
  */
-
-import type { RecordIssue } from './consent-record/consent-record-validation.model';
-import type {
-	ConsentSubject,
-	EvaluationPolicy,
-	ExplicitChoice,
-	NoticeDismissal,
-	OptionalConsentCategory,
-	PromptReason,
-	PromptRequirement,
-	RestrictionReason,
-} from './consent-record/types';
 import type { AllConsentNames } from './consent/consent-types';
+import type { AccountConsentLayer } from './kernel/account-layer';
 import type { ExperimentAssignment, ExperimentGate } from './libs/experiment';
 import type { HasCondition } from './libs/has';
 import type { VendorDetails } from './libs/script-loader/script.model';
 import type { PublisherRestriction } from './options/iab-tcf-options.model';
+import type { SessionView } from './session/view';
 
 // Re-export schema types that consumers need so they don't have to
 // import from @inth/sdk/schema directly for routine work.
@@ -55,6 +59,7 @@ export type {
 	GlobalVendorList,
 	LocationResponse,
 	NonIABVendor,
+	OptOutDeviceRow,
 	OptOutHolder,
 	OptOutMethod,
 	OptOutRecord,
@@ -63,6 +68,7 @@ export type {
 	PolicyScopeMode,
 	ResolvedPolicyRule,
 	TranslationsResponse,
+	UserConsent,
 	Vendor,
 };
 
@@ -99,11 +105,147 @@ export type KernelHosting = 'inth' | 'self-hosted';
  * - `opt-in`  — optional categories are denied until a valid explicit grant
  * - `opt-out` — optional categories are allowed until denied
  * - `iab`     — an IAB rule with the IAB module enabled
+ * - `policy-packs` — contract 2: gates come from the resolved policy
  *
  * The kernel always resolves a model because every non-matched resolution uses the
  * safe opt-in fallback rule.
  */
-export type KernelModel = 'opt-in' | 'opt-out' | 'iab' | 'none';
+export type KernelModel =
+	| 'opt-in'
+	| 'opt-out'
+	| 'iab'
+	| 'none'
+	| 'policy-packs';
+
+/** Signals the visitor's browser sends (contract 2: GPC only). */
+export interface SignalObservations {
+	readonly gpc: boolean;
+}
+
+/** The site's age input (impl/sdk.md §3.3): a range in whole years, or `'unknown'`. */
+export type SiteAge =
+	| 'unknown'
+	| { readonly atLeast?: number; readonly below?: number };
+
+/** What the first layer owes; the values of `promptRequirement.kind`. */
+export type FirstLayer = 'none' | 'notice' | 'choice';
+
+/**
+ * One contract-2 gate as every snapshot types it. These snapshot fields
+ * are structural, so the `@inth/sdk` declarations name no engine package;
+ * `SessionSnapshot` from `@inth/sdk-core/session` types them in full.
+ */
+export interface SnapshotGate {
+	readonly open: boolean;
+	readonly reasons: readonly Readonly<{ kind: string }>[];
+	/** ISO instant the outcome can change without a new act. */
+	readonly nextChangeAt: string | null;
+}
+
+/**
+ * A server render's contract-2 first paint as the page payload carries it
+ * (impl/sdk.md §2.2, §2.5 rule 2); structural, like {@link SnapshotGate}.
+ */
+export interface FirstPaintPayload {
+	readonly contract: 2;
+	readonly firstLayer: FirstLayer;
+	/** Operation keys whose server gate is open. */
+	readonly open: readonly string[];
+	/** The earliest instant an open gate can close without an act. */
+	readonly nextChangeAt: string | null;
+	/** Operation keys accept-all and reject-all leave open, for a tap before the engine loads. */
+	readonly instantOutcomes: Readonly<
+		Record<'accept-all' | 'reject-all', readonly string[]>
+	>;
+	/** Every operation the policy declares, so a declaration finds its gate key. */
+	readonly operations: readonly string[];
+	/** The record v4 cookie the render read; a later value means the browser holds newer acts. */
+	readonly cookie: { readonly name: string; readonly value: string | null };
+	/** Whether the page request carried `Sec-GPC`. */
+	readonly gpc: boolean;
+}
+
+declare const VERIFIED_STATE: unique symbol;
+
+/**
+ * A visitor's `State` a server read from the backend's `/v1/consent/state`
+ * with the subject's credentials (`readVerifiedState` from
+ * `@inth/sdk-core/session`). Only that function makes one; structural, like
+ * {@link SnapshotGate}.
+ */
+export interface VerifiedState {
+	readonly [VERIFIED_STATE]: true;
+}
+
+/** What the site knows of the visitor's age (impl/sdk.md §3.3): a range in whole years, or `'unknown'`. */
+export type FirstPaintAge =
+	| 'unknown'
+	| { readonly atLeast?: number; readonly below?: number };
+
+/** The visitor inputs a server render resolves its contract-2 first paint with. */
+export interface FirstPaintInput {
+	/** Sent as `/init`'s `age`; `'unknown'` when omitted. Never a birth date. */
+	readonly age?: FirstPaintAge;
+	/** Hex part of the build's `code-registration:` digest, sent as `/init`'s `b`. */
+	readonly registration?: string;
+	/** The only source of grants at first paint; without it no gate opens on a grant. */
+	readonly state?: VerifiedState;
+}
+
+/** What a server render hands a contract-2 first-paint resolver. */
+export interface FirstPaintRequest extends FirstPaintInput {
+	/** The backend's base URL; empty for a route the render answers in-process. */
+	readonly backendURL: string;
+	readonly fetch: (
+		url: string,
+		init?: {
+			method?: string;
+			headers?: Record<string, string>;
+			body?: string;
+			keepalive?: boolean;
+			credentials?: 'omit' | 'include' | 'same-origin';
+		}
+	) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
+	/** Headers for `/init`: language, place and forwarding; never the cookie or a signal. */
+	readonly headers: Readonly<Record<string, string>>;
+	/** Reads the page request's headers, the cookie included. */
+	readonly request: { get: (name: string) => string | null };
+	readonly language?: string;
+	readonly now?: number;
+	/**
+	 * Manifest mode: read the visitor's row from the contract-2 manifest
+	 * table (impl/sdk.md §3.10) before relaying `/init`. `territory` is the
+	 * CDN's place; without it the table answers only when every territory
+	 * gets the same row.
+	 */
+	readonly manifest?: { readonly territory?: string };
+}
+
+/**
+ * Relays a contract-2 `/init` and computes the first paint, or answers the
+ * `/init` body when the project answers contract 1, so the render maps it
+ * without asking again. `firstPaintForRequest` from `@inth/sdk-core/session`
+ * is one.
+ */
+export type FirstPaintResolver = (
+	request: FirstPaintRequest
+) => Promise<
+	FirstPaintPayload | { readonly contract: 1; readonly body: unknown }
+>;
+
+/** The contract-2 policy as every snapshot types it; see {@link SnapshotGate}. */
+export interface SnapshotPolicy {
+	/** The engine semantics the policy was resolved with (`e<n>`). */
+	readonly engine: string;
+	readonly operations: readonly {
+		readonly key: string;
+		readonly service: string | null;
+		/** The purposes it serves: its resolved purpose, then any `alsoServes`. */
+		readonly purposes: readonly string[];
+	}[];
+}
+
+export type { SessionView };
 
 /**
  * Consent model alias used by UI adapters.
@@ -349,12 +491,29 @@ export interface VendorChoice {
  * `now` before anything is applied; an invalid input rejects the whole
  * call.
  */
+/**
+ * Effective opt-out answer returned by a transport or init response.
+ * Carries the optional `device` row on `/v1` answers; the kernel strips
+ * `device` before storing an {@link OptOutRecord} on the snapshot.
+ */
+export type OptOutAnswer = OptOutRecord & {
+	device?: OptOutDeviceRow;
+};
+
+/**
+ * Hydration records applied to a kernel at construction or via `hydrate()`.
+ *
+ * Semantics per key: omitted preserves the current value, an explicit
+ * `null` (or empty array) clears it. Every record is validated against
+ * `now` before anything is applied; an invalid input rejects the whole
+ * call.
+ */
 export interface HydrationRecords {
 	choice?: ExplicitChoice | null;
 	subject?: ConsentSubject | null;
 	noticeDismissal?: NoticeDismissal | null;
 	/** Durable opt-out record. `null` clears it. */
-	optOut?: OptOutRecord | null;
+	optOut?: OptOutAnswer | null;
 	/**
 	 * Whether this browser has already handed a GPC opt-out request to the save
 	 * outbox for the hydrated opt-out record. Omitted or `false` means not yet
@@ -378,6 +537,21 @@ export interface HydrationRecords {
 	optOutRightsConfirmed?: boolean;
 	/** Vendors the subject turned off. `null` clears the denial list. */
 	vendorChoice?: VendorChoice | null;
+	/**
+	 * Declared vendor IDs covered by `vendorChoice`, when known from storage.
+	 * `null` clears the covered set.
+	 */
+	vendorDeclared?: readonly string[] | null;
+	/**
+	 * Per-vendor confirmation timestamps (`vendorId -> confirmedAt`) recorded in
+	 * localStorage. `null` clears the per-vendor times map.
+	 */
+	vendorTimes?: Readonly<Record<string, number>> | null;
+	/**
+	 * Stored account consent layer, hydrated separately from browser records.
+	 * Gated by `user.externalId`. `null` clears it.
+	 */
+	accountLayer?: AccountConsentLayer | null;
 	/** Evaluation time in epoch milliseconds. Defaults to `Date.now()`. */
 	now?: number;
 }
@@ -394,6 +568,27 @@ export type HydrationResult =
  * value did not change.
  */
 export interface ConsentSnapshot {
+	// -- Policy contract -------------------------------------------------------
+	// A contract-1 snapshot carries none of these: `contract` absent is 1.
+	/** `2` when the kernel runs the policy-packs session. */
+	readonly contract?: 2;
+	/** Contract 2: the policy `/init` resolved; `null` before init. */
+	readonly policy?: Readonly<SnapshotPolicy> | null;
+	/** Contract 2: the session's state mirror; `null` before init. */
+	readonly session?: Readonly<SessionView> | null;
+	/** Contract 2: what the first layer owes. Replaces `promptRequirement`. */
+	readonly firstLayer?: FirstLayer;
+	/** Contract 2: site and synthetic operation gates. */
+	readonly gates?: ReadonlyMap<string, SnapshotGate>;
+	/** Contract 2: replaces `privacySignals`. */
+	readonly signals?: Readonly<SignalObservations>;
+	/** Contract 2: `/init`'s wording; `null` before init. */
+	readonly wording?: Readonly<object> | null;
+	/** Contract 2: `/init`'s code registration; `null` before init. */
+	readonly registration?: 'known' | 'unknown' | 'none' | null;
+	/** Contract 2: services declared in code, with their resolved purpose. */
+	readonly codeServices?: Readonly<Record<string, AllConsentNames>> | null;
+
 	/** Volatile external CMP authority, when configured. Never persisted as a receipt. */
 	readonly externalPermissions?: Readonly<ConsentState>;
 	/** Configured and discovered categories. Null uses the full policy scope. */
@@ -467,6 +662,18 @@ export interface ConsentSnapshot {
 	 */
 	readonly policyPending: boolean;
 	/**
+	 * `true` while a `userConsent` Promise is pending for the current user.
+	 * While pending, optional `effectivePermissions` are `false`, `activeUI`
+	 * stays `'none'`, and gates hold consent outcomes until settlement or timeout.
+	 */
+	readonly userConsentPending: boolean;
+	/**
+	 * `true` when an active account consent layer is applied for `user`.
+	 * Present so instant-commit and deferred-boot checks always route through
+	 * the kernel when an account layer is active.
+	 */
+	readonly hasAccountLayer?: boolean;
+	/**
 	 * Epoch milliseconds of the first time each prompt surface became
 	 * visible in this kernel's lifetime, or `null` while it never has. The
 	 * event bus does not replay `surface:shown` to late subscribers; read
@@ -522,6 +729,8 @@ export interface KernelConfig {
 	initialRecords?: HydrationRecords;
 	/** Policy resolution already computed by a producer or a server prefetch. */
 	initialPolicyResolution?: PolicyResolution;
+	/** A server render's contract-2 first paint; the server start gates on it alone. */
+	initialFirstPaint?: FirstPaintPayload;
 	/** Detected privacy signals (for example `Sec-GPC: 1` on the request). */
 	initialPrivacySignals?: { gpc?: boolean };
 	/**
@@ -533,6 +742,14 @@ export interface KernelConfig {
 	initialOverrides?: KernelOverrides;
 	/** Initial identified user, if known at construction. */
 	initialUser?: KernelUser;
+	/** Initial resolved cross-domain `userConsent` document, if known at construction. */
+	initialUserConsent?: UserConsent | null;
+	/**
+	 * Marks `userConsent` as pending an in-flight Promise at construction.
+	 * Holds optional permissions at `false` and suppresses prompt surfaces until
+	 * cleared.
+	 */
+	initialUserConsentPending?: boolean;
 	/** Presentation experiment arm already assigned (a host-resolved variant). */
 	initialExperiment?: ExperimentAssignment;
 	/**
@@ -649,6 +866,12 @@ export interface KernelJourney {
  * fields leave the current snapshot value alone.
  */
 export interface InitResponse {
+	/**
+	 * `1` only on a contract-1 body that `/init?sem=2.0` returned. A
+	 * contract-2 kernel hands over to the contract-1 kernel for no other
+	 * answer: a v1 prefetch says nothing about the contract.
+	 */
+	contract?: 1;
 	/** Geographic context the transport resolved (e.g. from IP lookup). */
 	resolvedOverrides?: KernelOverrides;
 	/** Detected privacy signals, for example from the `Sec-GPC` header. */
@@ -802,14 +1025,18 @@ export interface LiftOptOutPayload {
 	user: Readonly<KernelUser> | null;
 	uiSource?: SaveUISource;
 	policySnapshotToken?: string | null;
+	/** Supported opt-out rights to lift, sent when lifting an account opt-out. */
+	rights?: readonly OptOutRight[];
 }
 
 /** Result returned by `transport.optOut()`. */
 export interface OptOutTransportResult {
 	ok: boolean;
 	subjectId?: string;
+	/** Verified subject link confirmation returned by the backend, when present. */
+	link?: { readonly stored?: boolean; readonly verifiedBy?: string };
 	/** Authoritative effective opt-out returned by the backend, when valid. */
-	optOut?: OptOutRecord;
+	optOut?: OptOutAnswer;
 	/** `true` when the backend answered 404 (does not store opt-outs). */
 	unsupported?: boolean;
 }
@@ -822,7 +1049,7 @@ export interface LiftOptOutTransportResult {
 	 * Authoritative remaining opt-out returned by the backend, or `null` when
 	 * lifted completely. Omitted when the response carried no valid opt-out info.
 	 */
-	optOut?: OptOutRecord | null;
+	optOut?: OptOutAnswer | null;
 	/** `true` when the backend answered 404 (does not store opt-outs). */
 	unsupported?: boolean;
 }
@@ -862,7 +1089,7 @@ export interface KernelTransport {
 		user: KernelUser,
 		subjectId: string | null
 		// oxlint-disable-next-line no-invalid-void-type -- A transport with nothing to report returns `Promise<void>`.
-	) => Promise<{ subjectId?: string; optOut?: OptOutRecord } | void>;
+	) => Promise<{ subjectId?: string; optOut?: OptOutAnswer } | void>;
 	/**
 	 * Load the server-side record of a subject as validated receipts. The
 	 * kernel calls it after `identify` succeeds and applies the result through
@@ -1070,7 +1297,7 @@ export interface SaveResult {
 	/** Categories this save confirmed. Empty when nothing was recorded. */
 	confirmed?: readonly OptionalConsentCategory[];
 	/** Authoritative effective opt-out returned by the backend, when valid. */
-	optOut?: OptOutRecord;
+	optOut?: OptOutAnswer;
 	issues?: RecordIssue[];
 }
 
@@ -1146,7 +1373,15 @@ export interface ConsentKernel {
 		draft: (input: Partial<ConsentState>) => void;
 		overrides: (input: KernelOverrides) => void;
 		language: (code: string) => void;
+		/**
+		 * Contract 2: what the site knows of the visitor's age (impl/sdk.md
+		 * §3.3), in whole years. Gates read closed until `/init` answers for
+		 * it; never stored. A contract-1 kernel has none.
+		 */
+		age?: (age: SiteAge) => void;
 		subjectId: (id: string | null) => void;
+		/** Replace or clear the identified user. Drops any previous user's account layer synchronously. */
+		user: (user: KernelUser | null) => void;
 		/** Detected user-agent privacy signals. */
 		privacySignals: (input: { gpc?: boolean }) => void;
 		/** Set the active UI surface. */
@@ -1257,6 +1492,12 @@ export interface ConsentKernel {
 		}) => Promise<OptInResult>;
 		identify: (user: KernelUser) => Promise<void>;
 	};
+
+	/**
+	 * Apply a resolved `userConsent` document from `@inth/node` `consents.check()`,
+	 * or clear the account consent layer with `null`. `undefined` is a no-op.
+	 */
+	syncUserConsent: (value: UserConsent | null | undefined) => boolean;
 
 	/**
 	 * Typed event stream for observability, devtools, analytics.

@@ -1,6 +1,6 @@
 import type { Vendor } from '@inth/sdk-schema/types';
 
-import type { ConsentState } from '../../consent-kernel.model';
+import type { ConsentState, SnapshotGate } from '../../consent-kernel.model';
 import type { AllConsentNames } from '../../consent/consent-types';
 import type { HasCondition } from '../has';
 
@@ -82,6 +82,12 @@ export interface ScriptCallbackInfo {
 	 */
 	vendor?: { id: string; granted: boolean };
 
+	/** Contract 2: the operation key the script gates on, `null` for a loader rule. */
+	operation?: string | null;
+
+	/** Contract 2: that operation's gate, with its reasons. */
+	gate?: SnapshotGate | null;
+
 	/**
 	 * The script element (for load/error callbacks)
 	 * Will be undefined for callback-only scripts
@@ -127,6 +133,49 @@ export interface ScriptServerStart {
 }
 
 /**
+ * What gates a script. Contract 1 requires `category`. Contract 2 reads
+ * `service` (with `operation`) or `purpose` first, so either replaces
+ * `category`; a script with both keeps working under either contract.
+ *
+ * @public
+ */
+export type ScriptDeclaration =
+	| {
+			/**
+			 * Consent category or condition required to load this script. Under
+			 * contract 2 a `service` or `purpose` takes precedence, and a single
+			 * category reads as the purpose.
+			 */
+			category: HasCondition<AllConsentNames>;
+			service?: string;
+			purpose?: AllConsentNames;
+	  }
+	| {
+			/** @deprecated Use `service` or `purpose`. */
+			category?: HasCondition<AllConsentNames>;
+			/**
+			 * Contract 2: the service whose base operation (or `operation`)
+			 * gates this script. Takes precedence over `purpose`, `category`
+			 * and `vendor`. Under contract 1 a script with no `category` or
+			 * `purpose` never loads.
+			 */
+			service: string;
+			purpose?: AllConsentNames;
+	  }
+	| {
+			/** @deprecated Use `service` or `purpose`. */
+			category?: HasCondition<AllConsentNames>;
+			service?: string;
+			/**
+			 * Contract 2, without a service: the purpose whose generic
+			 * operation (`site-${purpose}` once the project declares it, else
+			 * the purpose gate) gates this script. Contract 1 reads it as the
+			 * category when `category` is absent.
+			 */
+			purpose: AllConsentNames;
+	  };
+
+/**
  * Represents a script to be loaded based on consent conditions.
  *
  * Scripts can be one of three types:
@@ -137,7 +186,14 @@ export interface ScriptServerStart {
  *
  * @public
  */
-export interface Script {
+export type Script = ScriptFields & ScriptDeclaration;
+
+/**
+ * Everything a {@link Script} carries besides its {@link ScriptDeclaration}.
+ *
+ * @public
+ */
+export interface ScriptFields {
 	/** Unique identifier for the script */
 	id: string;
 
@@ -166,8 +222,8 @@ export interface Script {
 	/** Inline JavaScript code to execute */
 	textContent?: string;
 
-	/** Consent category or condition required to load this script */
-	category: HasCondition<AllConsentNames>;
+	/** Contract 2: a sub-operation of `service`, gated as `service/operation`. */
+	operation?: string;
 
 	/**
 	 * Whether this is a callback-only script that doesn't need to load an external resource.
@@ -211,6 +267,10 @@ export interface Script {
 	 * itself respects user consent preferences through its own consent management.
 	 *
 	 * @default false
+	 * @deprecated Ignored under contract 2, where nothing bypasses its gate:
+	 * a script with no `service`, `purpose` or single `category` gates on
+	 * `purpose: 'necessary'`, which waits for the functionality gate until
+	 * the project declares `site-necessary`.
 	 *
 	 * @example
 	 * ```ts
@@ -373,6 +433,8 @@ export interface Script {
 	 * off. Inert in IAB mode, where `vendorId` and the TC string decide.
 	 * The kernel checks a denial only for a declared vendor; a slug no
 	 * declaration names leaves the script gated on `category` alone.
+	 *
+	 * @deprecated Under contract 2 the slug is the `service`.
 	 *
 	 * @example
 	 * ```ts

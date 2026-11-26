@@ -1,0 +1,26 @@
+name: Free runner disk for the emulator
+description: >-
+  Remove preinstalled toolchains the emulator jobs never use, so a GitHub-hosted ubuntu-24.04 runner has room for the AVD's userdata partition. The Android SDK, NDK and JDK stay.
+runs:
+  using: composite
+  steps:
+    - name: Remove unused toolchains and docker images
+      shell: bash
+      run: |
+        df -h /
+        # .NET, Haskell, CodeQL, Boost, Swift, PowerShell, Julia and Chromium:
+        # nothing in the emulator jobs reads them.
+        sudo rm -rf \
+          /usr/share/dotnet \
+          /opt/ghc \
+          /usr/local/.ghcup \
+          /opt/hostedtoolcache/CodeQL \
+          /usr/local/share/boost \
+          /usr/share/swift \
+          /usr/local/share/powershell \
+          /usr/local/julia* \
+          /usr/local/share/chromium
+        if command -v docker > /dev/null; then
+          docker image prune --all --force > /dev/null
+        fi
+        df -h /

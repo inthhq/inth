@@ -125,3 +125,16 @@ export const promptClassNames: PromptClassNames = {
 		'visuallyHidden',
 	]),
 };
+
+/**
+ * A contract-2 prompt's: the prompt's, and its Close (`consent-surface`'s
+ * `close`), which only a session's envelope offers. Only a session's spot
+ * carries it, so a contract-1 spot stays as it was.
+ */
+export const sessionPromptClassNames: PromptClassNames = {
+	...promptClassNames,
+	surface: {
+		...promptClassNames.surface,
+		...pick(surfaceStyles, ['close']),
+	},
+};

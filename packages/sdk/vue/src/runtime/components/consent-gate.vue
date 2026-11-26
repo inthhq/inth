@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { evaluateConsent } from '@inth/sdk/engine';
+import { contractTwoHas, evaluateConsent } from '@inth/sdk/engine';
 import type { AllConsentNames } from '@inth/sdk/engine';
 import gateStyles from '@inth/sdk/ui/styles/components/consent-gate';
 
@@ -13,6 +13,7 @@ import {
 } from '../composables';
 import { useConsentConfig } from '../composables/config';
 import { useSurfaceTranslations } from '../composables/use-surface-translations';
+import { useSessionSurface } from '../session-surface';
 import { slotAttrs } from '../utils/slot-attrs';
 import ConsentButton from './button.vue';
 
@@ -22,13 +23,21 @@ const kernel = useConsentKernel();
 const activeUI = useConsentActiveUI();
 const translations = useSurfaceTranslations();
 const config = useConsentConfig();
-const allowed = computed(() =>
-	evaluateConsent(
+// Contract 2: the session's gate, so the gate and the banner agree (§3.5).
+const session = useSessionSurface();
+const allowed = computed(() => {
+	if (session.value) {
+		return session.value.session.has(props.category);
+	}
+	if (snapshot.value.contract === 2) {
+		return contractTwoHas(snapshot.value, props.category);
+	}
+	return evaluateConsent(
 		{ category: props.category },
 		snapshot.value,
 		snapshot.value.evaluatedAt
-	)
-);
+	);
+});
 
 // The preferences the button opens list this category, as React's gate
 // registers it.

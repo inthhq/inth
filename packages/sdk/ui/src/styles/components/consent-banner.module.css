@@ -64,6 +64,14 @@
 		--legal-links-text-decoration: underline;
 	}
 
+	/* Close, when the envelope offers it, ends the row: in flow, centred
+	   on it like the buttons. `.root` outweighs the surface's own rule. */
+	.root .row > .actions + * {
+		position: relative;
+		align-self: center;
+		margin-block: 0;
+	}
+
 	/* Underlined, as in the card's description (WCAG 1.4.1). */
 	.text a {
 		color: var(--inth-primary-text, var(--inth-primary));
@@ -227,10 +235,25 @@
 	   content column inset stays, so the tag still lines up (PERM-10). */
 	@container (max-width: 720px) {
 		.row {
+			position: relative;
 			flex-direction: column;
 			align-items: stretch;
 			gap: calc(var(--inth-space-xs) * 2.5);
 			padding-block: calc(var(--inth-space-sm) * 1.5);
+		}
+
+		/* Stacked, Close takes the row's top corner, as in the head, and
+		   the sentence leaves it room. */
+		.root .row > .actions + * {
+			position: absolute;
+			align-self: flex-end;
+			margin-block: calc(var(--inth-space-xs) * -1) 0;
+		}
+
+		.root[data-close] .text {
+			align-self: flex-start;
+			inline-size: calc(100% - var(--inth-space-lg) - var(--inth-space-xs));
+			overflow-wrap: anywhere;
 		}
 
 		/* Every button takes an equal track, grouped or not. A group keeps
@@ -259,8 +282,8 @@
 			grid-column: span 4;
 		}
 
-		.root .actions > :not(.actionGroup),
-		.root .actions > .actionGroup > * {
+		.root.root .actions > :not(.actionGroup),
+		.root.root .actions > .actionGroup > * {
 			min-height: 40px;
 		}
 	}
@@ -282,9 +305,11 @@
 		}
 	}
 
+	/* `.root.root` ties the collapsed bar's 32px rule and comes later, so a
+	   phone and a touch screen still get their taller buttons. */
 	@media (pointer: coarse) {
-		.root .actions > :not(.actionGroup),
-		.root .actions > .actionGroup > * {
+		.root.root .actions > :not(.actionGroup),
+		.root.root .actions > .actionGroup > * {
 			min-height: 44px;
 		}
 	}

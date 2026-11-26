@@ -88,6 +88,13 @@ export {
 	getSnapshot,
 } from './get-headless-consent';
 export {
+	getConsentSession,
+	setConsentSession,
+	type ConsentSessionStore,
+	type SessionControl,
+	type SvelteConsentSession,
+} from './session.svelte';
+export {
 	getEventDispatcher,
 	type EventDispatcher,
 	type EventProperties,
@@ -96,6 +103,7 @@ export {
 export {
 	Accordion,
 	Collapsible,
+	Control,
 	Dialog,
 	Portal,
 	PreferenceItem,

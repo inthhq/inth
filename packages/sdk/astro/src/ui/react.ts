@@ -64,6 +64,7 @@ export const reactDialogAdapter: ConsentDialogAdapter = {
 				...buildProviderProps(context.runtime, context.options),
 				kind: context.kind,
 				legalLinks: context.legalLinks,
+				session: context.session,
 				tab: context.tab,
 			})
 		);

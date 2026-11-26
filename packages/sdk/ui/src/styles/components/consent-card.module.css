@@ -57,7 +57,14 @@
 		);
 	}
 
-	/* The card grows upward from its anchor when Customize opens. */
+	/* The card grows upward from its anchor when Customize opens. The
+	   header gives up its extra padding at the panel's pace: set at once,
+	   the card would shrink for a frame before it grows. */
+	.root .head {
+		transition: padding-bottom var(--inth-duration-slow)
+			var(--inth-easing-out-strong, cubic-bezier(0.23, 1, 0.32, 1));
+	}
+
 	.root[data-expanded='true'] .head {
 		padding-bottom: var(--inth-space-md);
 	}
@@ -131,6 +138,10 @@
 		.root[data-placement='card-center'] .shell,
 		.root[data-placement='card-center'][data-state='closed'] .shell {
 			animation: none;
+		}
+
+		.root .head {
+			transition: none;
 		}
 	}
 

@@ -24,7 +24,10 @@ import type {
 	ConsentRuntimeIABHandle,
 	RuntimeGPPOptions,
 } from '@inth/sdk/runtime';
-import type { ConsentRuntime } from '@inth/sdk/runtime/provider';
+import type {
+	ConsentRuntime,
+	ConsentRuntimeUpdate,
+} from '@inth/sdk/runtime/provider';
 import type { ConsentActiveUI } from '@inth/sdk/schema/config';
 import type { InitOutput } from '@inth/sdk/schema/types';
 import type { Ref } from 'vue';
@@ -205,6 +208,8 @@ export type RuntimeConsentConfig = ConsentConfig & {
 	 * ```
 	 */
 	gpp?: RuntimeGPPOptions | boolean;
+	/** `policyPacks()`: negotiate the policy contract with `/init`. */
+	contract?: ConsentRuntimeUpdate['contract'];
 };
 
 /** Where an app sets `iab`, for the fix an {@link IABUnavailableError} names. */

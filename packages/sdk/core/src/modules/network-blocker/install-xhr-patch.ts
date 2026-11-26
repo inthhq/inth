@@ -26,7 +26,12 @@ export interface XhrPatchDeps {
 	notifyBlocked: (info: BlockedRequestInfo) => void;
 	tools: Pick<
 		NetworkBlockerTools,
-		'evaluate' | 'failBlockedXhr' | 'ruleMatches' | 'stashXhr' | 'xhrRequest'
+		| 'evaluate'
+		| 'failBlockedXhr'
+		| 'gate'
+		| 'ruleMatches'
+		| 'stashXhr'
+		| 'xhrRequest'
 	>;
 	/**
 	 * Promise that settles once consent is known, or `null` when it already

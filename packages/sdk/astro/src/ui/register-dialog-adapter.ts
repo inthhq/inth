@@ -17,8 +17,10 @@
 
 import type { LegalLinks } from '@inth/sdk/engine';
 import type { ConsentRuntime } from '@inth/sdk/runtime';
+import type { SurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
 
 import type {
+	AstroConsentSession,
 	InthResolvedOptions,
 	InthUIAdapterName,
 } from '../inth-options.model';
@@ -45,6 +47,14 @@ export interface ConsentDialogContext {
 	 * Ignored by the IAB dialog.
 	 */
 	legalLinks?: (keyof LegalLinks)[] | null;
+	/**
+	 * Contract 2: the page's session and the surface controller the banner
+	 * renders from, so the dialog shares its banner lifecycle and draft.
+	 */
+	session?: {
+		session: AstroConsentSession;
+		controller: SurfaceController;
+	};
 }
 
 /**

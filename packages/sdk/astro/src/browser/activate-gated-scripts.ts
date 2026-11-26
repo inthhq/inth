@@ -21,6 +21,12 @@
  * visitor has not turned that vendor off. Revoking consent does not un-run a script that already
  * executed, so the element is marked and skipped instead.
  *
+ * Under a contract-2 policy a tag names `data-inth-service` (and
+ * optionally `data-inth-operation`) or `data-inth-purpose`, with the two
+ * attributes above as aliases, and runs when that operation's gate opens.
+ * A tag whose service the policy does not name, or whose purpose its
+ * service does not serve, never runs.
+ *
  * Under a nonce-based Content Security Policy, put the page's nonce on the
  * tag (`nonce={Astro.locals.inth.nonce}`). Activation creates a new
  * script, which a policy with `'strict-dynamic'` runs without checking a
@@ -30,6 +36,10 @@
 
 import { allConsentNames, has, isVendorDenied } from '@inth/sdk/engine';
 import type { AllConsentNames, ConsentSnapshot } from '@inth/sdk/engine';
+import {
+	isTagAllowedUnderPolicy,
+	SCRIPT_TAG_GATE_ATTRIBUTES,
+} from '@inth/sdk/surface-actions/plain-scripts';
 
 /** Attribute that marks a script for consent gating. */
 export const CATEGORY_ATTRIBUTE = 'data-inth-category';
@@ -136,13 +146,27 @@ export const activateGatedScripts = function activateGatedScripts(
 	root: ParentNode = document,
 	nonce?: string
 ): number {
-	const selector = `script[${CATEGORY_ATTRIBUTE}]:not([${ACTIVATED_ATTRIBUTE}])`;
+	// Contract 2 also reads `data-inth-service`, `data-inth-operation` and
+	// `data-inth-purpose`, and the tag's gate decides alone (impl/sdk.md §3.9).
+	const contractTwo = snapshot.contract === 2;
+	const selector = (
+		contractTwo ? SCRIPT_TAG_GATE_ATTRIBUTES : [CATEGORY_ATTRIBUTE]
+	)
+		.map((name) => `script[${name}]:not([${ACTIVATED_ATTRIBUTE}])`)
+		.join(', ');
 	const elements = Array.from(
 		root.querySelectorAll<HTMLScriptElement>(selector)
 	);
 	let activated = 0;
 	for (const element of elements) {
 		if (!isTrusted(element, nonce)) {
+			continue;
+		}
+		if (contractTwo) {
+			if (isTagAllowedUnderPolicy(element, snapshot, '@inth/astro')) {
+				activate(element, nonce);
+				activated += 1;
+			}
 			continue;
 		}
 		const category = element.getAttribute(CATEGORY_ATTRIBUTE);

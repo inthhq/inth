@@ -4,15 +4,17 @@
  * keep its table semantics, which some engines drop from a <table>
  * restyled as a grid.
  */
-import type { AllConsentNames, ResolvedVendor } from '@inth/sdk/engine';
-import { resolveVendorTableCopy } from '@inth/sdk/surface-state';
 import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 
 import '@inth/sdk/ui/styles/components/consent-dialog.css';
 import { computed } from 'vue';
 
-import { useSurfaceTranslations } from '../../composables/use-surface-translations';
 import { slotAttrs } from '../../utils/slot-attrs';
+import type {
+	CategoryGroupCopy,
+	PartSurface,
+	VendorRowModel,
+} from './category-group.model';
 import ChoiceSwitch from './choice-switch.vue';
 import { isToggleClick } from './toggle-click.model';
 
@@ -20,38 +22,35 @@ import { isToggleClick } from './toggle-click.model';
  * A category's vendors as a boxed table (CAT-09): one 40px line each, the
  * purpose cut off with its full text on hover, a privacy policy link named
  * for the vendor (CAT-07), and a small switch that is never disabled
- * (CAT-03).
+ * (CAT-03). Contract 2 binds each switch to its envelope control, and a
+ * guardian step shows a switch that cannot change.
  */
 const props = defineProps<{
-	category: AllConsentNames;
+	category: string;
 	categoryTitle: string;
 	idPrefix: string;
-	vendors: readonly ResolvedVendor[];
-	/** Each vendor's switch, as shown: on only while its category is on. */
-	shown: (vendor: ResolvedVendor) => boolean;
-	surface: 'consent-banner' | 'consent-dialog';
+	rows: readonly VendorRowModel[];
+	copy: CategoryGroupCopy;
+	surface: PartSurface;
 	/** The `components` part that styles the table. */
 	part?: object;
 }>();
 
-const emit = defineEmits<{
-	toggle: [vendor: ResolvedVendor, granted: boolean];
-}>();
-
-const translations = useSurfaceTranslations();
 const copy = computed(() =>
-	resolveVendorTableCopy(translations.value, {
+	props.copy.vendors({
 		category: props.categoryTitle,
-		count: props.vendors.length,
+		count: props.rows.length,
 		onCount: 0,
 		open: true,
 	})
 );
-const nameId = (vendor: ResolvedVendor) =>
+const nameId = (vendor: VendorRowModel) =>
 	`${props.idPrefix}-vendor-${props.category}-${vendor.id}`;
-const onRowClick = (event: MouseEvent, vendor: ResolvedVendor) => {
-	if (vendor.disabled !== true && isToggleClick(event)) {
-		emit('toggle', vendor, !props.shown(vendor));
+const pressable = (vendor: VendorRowModel) =>
+	vendor.toggleable && vendor.disabled !== true;
+const onRowClick = (event: MouseEvent, vendor: VendorRowModel) => {
+	if (pressable(vendor) && isToggleClick(event)) {
+		vendor.onToggle(!vendor.checked);
 	}
 };
 </script>
@@ -78,25 +77,28 @@ const onRowClick = (event: MouseEvent, vendor: ResolvedVendor) => {
 		</div>
 		<!-- A pointer shortcut like a label's; the switch stays the only keyboard and focus target (CAT-10). -->
 		<div
-			v-for="vendor in vendors"
+			v-for="vendor in rows"
 			:key="vendor.id"
 			:class="styles.vendorRow"
 			role="row"
-			:data-row-toggle="vendor.disabled !== true ? '' : undefined"
+			:data-row-toggle="pressable(vendor) ? '' : undefined"
 			@click="onRowClick($event, vendor)"
 		>
 			<span
 				:class="styles.vendorName"
 				role="cell"
 				:id="nameId(vendor)"
+				:lang="vendor.name.lang"
+				:dir="vendor.name.dir"
 			>
-				{{ vendor.name ?? vendor.id }}
+				{{ vendor.name.text }}
 			</span>
 			<span
 				:class="styles.vendorPurpose"
 				role="cell"
 				:id="`${nameId(vendor)}-purpose`"
 				:title="vendor.description"
+				:lang="vendor.descriptionLang"
 			>
 				{{ vendor.description }}
 			</span>
@@ -107,7 +109,7 @@ const onRowClick = (event: MouseEvent, vendor: ResolvedVendor) => {
 					:href="vendor.privacyPolicyUrl"
 					target="_blank"
 					rel="noopener noreferrer"
-					:aria-label="copy.policyLink(vendor.name ?? vendor.id)"
+					:aria-label="copy.policyLink(vendor.name.text)"
 				>
 					<svg
 						width="13"
@@ -128,15 +130,18 @@ const onRowClick = (event: MouseEvent, vendor: ResolvedVendor) => {
 			</span>
 			<span role="cell">
 				<ChoiceSwitch
-					v-if="vendor.disabled !== true"
-					:checked="shown(vendor)"
+					v-if="vendor.toggleable"
+					:ref="vendor.switchRef"
+					:checked="vendor.checked"
 					size="small"
 					:aria-labelledby="nameId(vendor)"
 					:aria-describedby="
 						vendor.description ? `${nameId(vendor)}-purpose` : undefined
 					"
+					v-bind="vendor.switchAttrs"
+					:disabled="vendor.disabled"
 					:data-testid="`${surface}-vendor-switch-${category}-${vendor.id}`"
-					@change="(next: boolean) => emit('toggle', vendor, next)"
+					@change="(next: boolean) => vendor.onToggle(next)"
 				/>
 			</span>
 		</div>

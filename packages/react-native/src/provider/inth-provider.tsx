@@ -16,17 +16,23 @@
  */
 
 import type { ReactNode } from 'react';
-import { useContext, useEffect, useMemo } from 'react';
+import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import { isSnapshotReady } from '../lib/consent-selectors.model';
 import { getConsentClient } from '../native/create-consent-client';
 import type { ConsentClient } from '../native/create-consent-client';
+import { getNativeInth, getNativeInthEvents } from '../native/get-native-inth';
 import {
 	onConsentPresenterOutcome,
 	presentPreferences,
 	sessionPrivacyPolicyUrl,
+	setSessionScreens,
 } from '../native/presenter';
+import { connectNativeScreens } from '../session/native-screens';
+import type { NativeScreensModule } from '../session/native-screens';
+import { sessionStore } from '../session/session-store';
+import type { ConsentSession } from '../session/types';
 import {
 	cancelSequence,
 	checkTrackingAtLaunch,
@@ -56,6 +62,7 @@ import {
 	useConsentSafeAreaInsets,
 } from './consent-safe-area-context';
 import type { ConsentSafeAreaInsets } from './consent-safe-area-context';
+import { ConsentSessionContext, startSession } from './consent-session-context';
 
 /**
  * Whether the provider presents the native consent prompt by itself.
@@ -123,6 +130,32 @@ export interface InthProviderBaseProps {
 	 * ```
 	 */
 	readonly client?: ConsentClient;
+	/**
+	 * Opt in to contract 2 (policy packs v2): the consent session from
+	 * `createNativeConsentSession` in `@inth/react-native/session`.
+	 *
+	 * The hooks and the stock JavaScript components then read and record
+	 * through it, and the provider starts it. While the session runs
+	 * contract 2 the provider shows the stock native screens rendering the
+	 * session's envelope (a binary whose module has `showSessionScreen`),
+	 * and they record through the session too; with `autoPresent={false}`,
+	 * render `<ConsentBanner />` instead. Without a session, or once its
+	 * `/init` answers contract 1,
+	 * everything runs on the native core as before, auto-presentation and
+	 * its `privacyPolicyUrl` check included. A nested provider inherits the
+	 * ancestor's session.
+	 *
+	 * @example
+	 * ```tsx
+	 * const session = createNativeConsentSession({ backendURL, storage });
+	 *
+	 * <InthProvider autoPresent={false} session={session}>
+	 *     <App />
+	 *     <ConsentBanner />
+	 * </InthProvider>;
+	 * ```
+	 */
+	readonly session?: ConsentSession;
 	/**
 	 * The system-reserved bands to lay the consent surfaces outside of.
 	 *
@@ -193,6 +226,8 @@ export interface InthProviderBaseProps {
 	readonly onTrackingAdditionalInformation?: () => void;
 }
 
+const noSubscription = (): (() => void) => () => undefined;
+
 /**
  * Publish the native consent state to the tree below it.
  *
@@ -245,11 +280,14 @@ export const InthProvider = ({
 	client: clientProp,
 	privacyPolicyUrl,
 	safeAreaInsets,
+	session: sessionProp,
 	trackingRequest = 'afterConsent',
 	trackingReprompt = 'never',
 	onTrackingAdditionalInformation,
 }: InthProviderProps): ReactNode => {
 	const inherited = useContext(ConsentClientContext);
+	const inheritedSession = useContext(ConsentSessionContext);
+	const session = sessionProp ?? inheritedSession;
 	const inheritedInsets = useConsentSafeAreaInsets();
 	// The handshake runs here, during render, on purpose. A binary that cannot
 	// speak this protocol is a configuration error, and the app should stop at
@@ -271,13 +309,64 @@ export const InthProvider = ({
 		);
 	}
 
+	// A session that negotiated contract 1 leaves presenting to native again.
+	const contract = useSyncExternalStore(
+		session === null ? noSubscription : sessionStore(session).subscribe,
+		() => session?.contract ?? 1
+	);
+
 	// Only the outermost provider presents, so a nested one cannot double it. A
 	// binary built without the stock native screens has nothing to present, so it
 	// needs no URL either: the app draws its own consent UI.
-	const presents = autoPresent && inherited === null && linksNativeUI(client);
+	const presents =
+		autoPresent &&
+		inherited === null &&
+		contract === 1 &&
+		linksNativeUI(client);
 	if (presents) {
 		assertPrivacyPolicyUrl(privacyPolicyUrl);
 	}
+
+	useEffect(() => {
+		if (session !== null) {
+			startSession(session);
+		}
+	}, [session]);
+
+	// Under contract 2 the native screens render the session's envelope and
+	// record through it. A binary that predates them shows nothing native.
+	const presentsSession =
+		autoPresent &&
+		inherited === null &&
+		contract === 2 &&
+		session !== null &&
+		linksNativeUI(client);
+	useEffect(() => {
+		if (!presentsSession || session === null) {
+			return;
+		}
+		const nativeModule = getNativeInth() as Partial<NativeScreensModule>;
+		if (
+			typeof nativeModule.showSessionScreen !== 'function' ||
+			typeof nativeModule.closeSessionScreen !== 'function' ||
+			typeof nativeModule.answerSessionIntent !== 'function'
+		) {
+			return;
+		}
+		const screens = connectNativeScreens(
+			session,
+			nativeModule as NativeScreensModule,
+			getNativeInthEvents(),
+			{
+				privacyPolicyUrl: privacyPolicyUrl ?? null,
+			}
+		);
+		const unroute = setSessionScreens(screens);
+		return () => {
+			unroute();
+			screens.stop();
+		};
+	}, [presentsSession, privacyPolicyUrl, session]);
 
 	// An inner provider that was given nothing keeps the ancestor's measurement
 	// rather than dropping the tree back to the reserved floor.
@@ -485,9 +574,11 @@ export const InthProvider = ({
 
 	return (
 		<ConsentClientContext.Provider value={client}>
-			<ConsentSafeAreaContext.Provider value={insets}>
-				{children}
-			</ConsentSafeAreaContext.Provider>
+			<ConsentSessionContext.Provider value={session}>
+				<ConsentSafeAreaContext.Provider value={insets}>
+					{children}
+				</ConsentSafeAreaContext.Provider>
+			</ConsentSessionContext.Provider>
 		</ConsentClientContext.Provider>
 	);
 };
