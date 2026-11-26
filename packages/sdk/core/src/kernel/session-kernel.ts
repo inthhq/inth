@@ -54,6 +54,7 @@ import { contractTwoTapApplies } from '../surface-actions/contract-two-tap-appli
 import type * as ContractOne from './contract-one';
 import { createDispatcher, createListenerSet } from './create-dispatcher';
 import { createEventBus } from './create-event-bus';
+import type { BrowserConsentRecords } from './account-layer';
 import type { InternalKernel } from './kernel-internals.model';
 import {
 	nextSessionSnapshot,
@@ -76,6 +77,13 @@ export interface SessionKernelSeams {
 	/** Loads the contract-1 chunk. Defaults to a dynamic import of `./contract-one`. */
 	loadContractOne?: () => Promise<typeof ContractOne>;
 }
+
+/** A session keeps no contract-1 browser records apart from an account layer. */
+const EMPTY_BROWSER_RECORDS: BrowserConsentRecords = Object.freeze({
+	choice: null,
+	optOut: null,
+	vendorChoice: null,
+});
 
 const privacySignalsOf = function privacySignalsOf(
 	detected: boolean,
@@ -238,6 +246,12 @@ export const createSessionKernel = function createSessionKernel(
 	>((kernel, listener) => kernel.onOptOutReceiptDataChange(listener));
 	const onOptOutRequestsChange = createRelay<(inFlight: number) => void>(
 		(kernel, listener) => kernel.onOptOutRequestsChange(listener)
+	);
+	// A signed-in user's account consent layer (`userConsent`) is contract-1
+	// state: the session has none, so these follow the contract-1 kernel.
+	const onAccountLayerChange = createRelay<
+		Parameters<InternalKernel['onAccountLayerChange']>[0]
+	>((kernel, listener) => kernel.onAccountLayerChange(listener)
 	);
 
 	const observeSignals = function observeSignals(): void {
@@ -605,6 +619,51 @@ export const createSessionKernel = function createSessionKernel(
 		getOptOutReceiptData: () =>
 			delegate?.getOptOutReceiptData() ?? EMPTY_OPT_OUT_RECEIPT_DATA,
 		getOptOutRequestsInFlight: () => delegate?.getOptOutRequestsInFlight() ?? 0,
+		getAccountLayer: () => delegate?.getAccountLayer() ?? null,
+		getAccountLayerSource: () =>
+			delegate?.getAccountLayerSource() ?? 'incoming',
+		getAccountSyncGeneration: () => delegate?.getAccountSyncGeneration() ?? 0,
+		getBrowserRecords: () =>
+			delegate?.getBrowserRecords() ?? EMPTY_BROWSER_RECORDS,
+		bumpAccountSyncGeneration() {
+			if (delegate) {
+				return delegate.bumpAccountSyncGeneration();
+			}
+			carry((kernel) => kernel.bumpAccountSyncGeneration());
+			return 0;
+		},
+		onAccountLayerChange,
+		setUserConsentPending(pending) {
+			if (delegate) {
+				delegate.setUserConsentPending(pending);
+				return;
+			}
+			carry((kernel) => kernel.setUserConsentPending(pending));
+		},
+		setUserWithPending(user, options) {
+			if (delegate) {
+				delegate.setUserWithPending(user, options);
+				return;
+			}
+			carry((kernel) => kernel.setUserWithPending(user, options));
+			if (user !== snapshot.user) {
+				commit({ user: user ? { ...user } : null });
+			}
+		},
+		settleUserConsent(value, options) {
+			if (delegate) {
+				return delegate.settleUserConsent(value, options);
+			}
+			carry((kernel) => kernel.settleUserConsent(value, options));
+			return false;
+		},
+		syncUserConsent(value) {
+			if (delegate) {
+				return delegate.syncUserConsent(value);
+			}
+			carry((kernel) => kernel.syncUserConsent(value));
+			return false;
+		},
 		getProvisionalSubject: () =>
 			delegate ? delegate.getProvisionalSubject() : provisionalSubject,
 		getRecordsGeneration: () => delegate?.getRecordsGeneration() ?? 0,
@@ -801,6 +860,15 @@ export const createSessionKernel = function createSessionKernel(
 				// The session owns the subject id once it is created.
 				if (!session) {
 					pendingSubjectId = id ?? undefined;
+				}
+			},
+			user(user) {
+				if (delegate) {
+					return delegate.set.user(user);
+				}
+				carry((kernel) => kernel.set.user(user));
+				if (user !== snapshot.user) {
+					commit({ user: user ? { ...user } : null });
 				}
 			},
 			vendors(patch, options) {

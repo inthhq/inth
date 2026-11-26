@@ -39,6 +39,7 @@ export {
 	policyOptOutCategories,
 	saveWouldLiftOptOut,
 } from './consent-record';
+export { consentPending } from './consent-pending';
 export { createConsentKernel } from './kernel';
 export { CONTRACT_TWO_BUILD } from './libs/contract-two-build';
 export { hasIn } from './session/has';
@@ -179,6 +180,7 @@ export type {
 	SaveResult,
 	TranslationsResponse,
 	Unsubscribe,
+	UserConsent,
 	Vendor,
 	VendorChoice,
 	VendorSource,

@@ -33,6 +33,7 @@ export const getEffectiveGateState = function getEffectiveGateState(
 	// Contract-2 gates carry their own deadlines; the kernel recomputes at them.
 	if (
 		(CONTRACT_TWO_BUILD && snapshot.contract === 2) ||
+		(snapshot.userConsentPending && !snapshot.externalPermissions) ||
 		snapshot.nextDeadline === null ||
 		now < snapshot.nextDeadline
 	) {

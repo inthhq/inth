@@ -35,6 +35,7 @@ import {
 	buildReconcilePass,
 	determineCategory,
 	determineVendor,
+	framesPending,
 	reconcileAllIframes,
 	reconcileIframeSafely,
 } from './reconcile-iframe';
@@ -303,6 +304,7 @@ export const createIframeBlocker = function createIframeBlocker(
 	let lastVendors: unknown = null;
 	let lastModel: unknown = null;
 	let lastGates: unknown = null;
+	let lastConsentPending: boolean | null = null;
 	const unsubscribe = kernel.subscribe((snapshot) => {
 		if (disableAuto) {
 			return;
@@ -310,6 +312,7 @@ export const createIframeBlocker = function createIframeBlocker(
 		if (CONTRACT_TWO_BUILD) {
 			guardOnContractTwo(snapshot);
 		}
+		const pending = framesPending(snapshot);
 		if (
 			snapshot.effectivePermissions === lastConsents &&
 			snapshot.policyRule.scope === lastPolicyCategories &&
@@ -317,6 +320,7 @@ export const createIframeBlocker = function createIframeBlocker(
 			snapshot.vendorChoice === lastVendorChoice &&
 			snapshot.vendors === lastVendors &&
 			snapshot.model === lastModel &&
+			pending === lastConsentPending &&
 			(!CONTRACT_TWO_BUILD || snapshot.gates === lastGates)
 		) {
 			return;
@@ -330,6 +334,7 @@ export const createIframeBlocker = function createIframeBlocker(
 		if (CONTRACT_TWO_BUILD) {
 			lastGates = snapshot.gates;
 		}
+		lastConsentPending = pending;
 		processAll();
 	});
 

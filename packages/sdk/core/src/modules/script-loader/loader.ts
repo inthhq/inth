@@ -26,6 +26,7 @@ import { buildCallbackInfo, invokeCallback } from './script-callbacks.model';
 import {
 	buildReconcilePass,
 	hasScriptConsent,
+	isConsentPending,
 } from './script-eligibility.model';
 import type {
 	NormalizedScript,
@@ -433,6 +434,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			[...gates].every(
 				([key, gate]) => lastGates?.get(key)?.open === gate.open
 			));
+	let lastConsentPending: boolean | null = null;
 
 	// Under contract 2 an operation's gate can close while every purpose
 	// permission stays the same, so the gates and the policy that keys them
@@ -452,7 +454,8 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			snapshot.model === lastModel &&
 			snapshot.evaluationPolicy === lastEvaluationPolicy &&
 			snapshot.vendorChoice === lastVendorChoice &&
-			snapshot.vendors === lastVendors
+			snapshot.vendors === lastVendors &&
+			isConsentPending(snapshot) === lastConsentPending
 		);
 	};
 
@@ -523,6 +526,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		lastPolicyCategories = snapshot.policyRule.scope;
 		lastScopeMode = snapshot.policyRule.scopeMode;
 		lastIab = snapshot.iab;
+		lastConsentPending = isConsentPending(snapshot);
 
 		const pass = buildReconcilePass(snapshot, tools);
 		const contractTwo = CONTRACT_TWO_BUILD && snapshot.contract === 2;

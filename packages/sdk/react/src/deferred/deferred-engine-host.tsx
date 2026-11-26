@@ -157,8 +157,9 @@ const Publisher = ({
 			(kernel as { replaySaves?: () => void }).replaySaves?.();
 		}
 		// The page already shows the resolved state; attaching while a
-		// streamed init is still applying would flash the pending one.
-		if (!kernel.getSnapshot().policyPending) {
+		// streamed init or userConsent is still settling would flash the pending one.
+		const currentSnapshot = kernel.getSnapshot();
+		if (!currentSnapshot.policyPending && !currentSnapshot.userConsentPending) {
 			publish();
 			return;
 		}
@@ -179,7 +180,7 @@ const Publisher = ({
 			}
 		};
 		wait.off = kernel.subscribe((snapshot: ConsentSnapshot) => {
-			if (!snapshot.policyPending) {
+			if (!snapshot.policyPending && !snapshot.userConsentPending) {
 				finish();
 			}
 		});

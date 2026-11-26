@@ -45,13 +45,14 @@ export const createClearOnRevocationWith = (
 	const previousOperations = new Map<string, boolean>();
 	const reconcile = (): void => {
 		const snapshot = kernel.getSnapshot();
-		// Provisional opt-in fallback can deny a valid hydrated choice while
-		// the actual policy is still loading, and an age hold closes every
-		// gate until the view for the new age arrives. Deletion cannot be
-		// undone, so neither counts as a revocation, nor moves what the next
-		// snapshot is compared with.
+		// Provisional opt-in fallback or a pending userConsent Promise can deny
+		// a valid choice while consent is still settling, and an age hold
+		// closes every gate until the view for the new age arrives. Deletion
+		// cannot be undone, so none counts as a revocation, nor moves what the
+		// next snapshot is compared with.
 		if (
 			snapshot.policyPending ||
+			snapshot.userConsentPending === true ||
 			(CONTRACT_TWO_BUILD && snapshot.session?.held === true)
 		) {
 			return;

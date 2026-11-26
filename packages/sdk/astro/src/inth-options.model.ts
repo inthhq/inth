@@ -469,6 +469,14 @@ export interface InthClientOptionsExtension {
 	consentSource?: ConsentRuntimeOptions['consentSource'];
 	/** `policyPacks()`: negotiate the policy contract with `/init`. */
 	contract?: ConsentRuntimeOptions['contract'];
+	/** Subject identity forwarded to the backend on `identify`. */
+	user?: ConsentRuntimeOptions['user'];
+	/**
+	 * Cross-domain consent document for `user`, from `@inth/node`
+	 * `consents.check()`. Accepts a resolved document, `null`, `undefined`, or
+	 * a `Promise`.
+	 */
+	userConsent?: ConsentRuntimeOptions['userConsent'];
 	/**
 	 * Merged over the serialized theme for slot styles and consent-action
 	 * variants. Design tokens here are not applied: the browser no longer
