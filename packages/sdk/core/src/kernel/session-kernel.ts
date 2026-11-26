@@ -51,10 +51,10 @@ import { createConsentSession } from '../session/session';
 import { readGpc } from '../session/signals/gpc';
 import { registerContractTwoTap } from '../surface-actions/contract-two-tap';
 import { contractTwoTapApplies } from '../surface-actions/contract-two-tap-applies';
+import type { BrowserConsentRecords } from './account-layer';
 import type * as ContractOne from './contract-one';
 import { createDispatcher, createListenerSet } from './create-dispatcher';
 import { createEventBus } from './create-event-bus';
-import type { BrowserConsentRecords } from './account-layer';
 import type { InternalKernel } from './kernel-internals.model';
 import {
 	nextSessionSnapshot,
@@ -251,8 +251,7 @@ export const createSessionKernel = function createSessionKernel(
 	// state: the session has none, so these follow the contract-1 kernel.
 	const onAccountLayerChange = createRelay<
 		Parameters<InternalKernel['onAccountLayerChange']>[0]
-	>((kernel, listener) => kernel.onAccountLayerChange(listener)
-	);
+	>((kernel, listener) => kernel.onAccountLayerChange(listener));
 
 	const observeSignals = function observeSignals(): void {
 		if (session) {
@@ -512,6 +511,13 @@ export const createSessionKernel = function createSessionKernel(
 				handingOver ??= handOver({ response });
 			}
 		},
+		bumpAccountSyncGeneration() {
+			if (delegate) {
+				return delegate.bumpAccountSyncGeneration();
+			}
+			carry((kernel) => kernel.bumpAccountSyncGeneration());
+			return 0;
+		},
 		clearIdentity() {
 			if (delegate) {
 				delegate.clearIdentity();
@@ -616,54 +622,15 @@ export const createSessionKernel = function createSessionKernel(
 				};
 			},
 		},
-		getOptOutReceiptData: () =>
-			delegate?.getOptOutReceiptData() ?? EMPTY_OPT_OUT_RECEIPT_DATA,
-		getOptOutRequestsInFlight: () => delegate?.getOptOutRequestsInFlight() ?? 0,
 		getAccountLayer: () => delegate?.getAccountLayer() ?? null,
 		getAccountLayerSource: () =>
 			delegate?.getAccountLayerSource() ?? 'incoming',
 		getAccountSyncGeneration: () => delegate?.getAccountSyncGeneration() ?? 0,
 		getBrowserRecords: () =>
 			delegate?.getBrowserRecords() ?? EMPTY_BROWSER_RECORDS,
-		bumpAccountSyncGeneration() {
-			if (delegate) {
-				return delegate.bumpAccountSyncGeneration();
-			}
-			carry((kernel) => kernel.bumpAccountSyncGeneration());
-			return 0;
-		},
-		onAccountLayerChange,
-		setUserConsentPending(pending) {
-			if (delegate) {
-				delegate.setUserConsentPending(pending);
-				return;
-			}
-			carry((kernel) => kernel.setUserConsentPending(pending));
-		},
-		setUserWithPending(user, options) {
-			if (delegate) {
-				delegate.setUserWithPending(user, options);
-				return;
-			}
-			carry((kernel) => kernel.setUserWithPending(user, options));
-			if (user !== snapshot.user) {
-				commit({ user: user ? { ...user } : null });
-			}
-		},
-		settleUserConsent(value, options) {
-			if (delegate) {
-				return delegate.settleUserConsent(value, options);
-			}
-			carry((kernel) => kernel.settleUserConsent(value, options));
-			return false;
-		},
-		syncUserConsent(value) {
-			if (delegate) {
-				return delegate.syncUserConsent(value);
-			}
-			carry((kernel) => kernel.syncUserConsent(value));
-			return false;
-		},
+		getOptOutReceiptData: () =>
+			delegate?.getOptOutReceiptData() ?? EMPTY_OPT_OUT_RECEIPT_DATA,
+		getOptOutRequestsInFlight: () => delegate?.getOptOutRequestsInFlight() ?? 0,
 		getProvisionalSubject: () =>
 			delegate ? delegate.getProvisionalSubject() : provisionalSubject,
 		getRecordsGeneration: () => delegate?.getRecordsGeneration() ?? 0,
@@ -724,6 +691,7 @@ export const createSessionKernel = function createSessionKernel(
 			provisionalSubject = id;
 			carry((kernel) => kernel.markProvisionalSubject(id));
 		},
+		onAccountLayerChange,
 		onOptOutGpcReportedChange,
 		onOptOutReceiptDataChange,
 		onOptOutRequestsChange,
@@ -879,6 +847,37 @@ export const createSessionKernel = function createSessionKernel(
 				carry((kernel) => kernel.set.vendors(patch, options));
 			},
 		},
+		setUserConsentPending(pending) {
+			if (delegate) {
+				delegate.setUserConsentPending(pending);
+				return;
+			}
+			carry((kernel) => kernel.setUserConsentPending(pending));
+		},
+		setUserWithPending(user, options) {
+			if (delegate) {
+				delegate.setUserWithPending(user, options);
+				return;
+			}
+			carry((kernel) => kernel.setUserWithPending(user, options));
+			if (user !== snapshot.user) {
+				commit({ user: user ? { ...user } : null });
+			}
+		},
+		settleUserConsent(value, options) {
+			if (delegate) {
+				return delegate.settleUserConsent(value, options);
+			}
+			carry((kernel) => kernel.settleUserConsent(value, options));
+			return false;
+		},
 		subscribe: (listener) => listeners.add(listener),
+		syncUserConsent(value) {
+			if (delegate) {
+				return delegate.syncUserConsent(value);
+			}
+			carry((kernel) => kernel.syncUserConsent(value));
+			return false;
+		},
 	};
 };

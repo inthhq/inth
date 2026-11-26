@@ -139,6 +139,24 @@ const usesAccountConsent = function usesAccountConsent(
 };
 
 /**
+ * Whether a choice may be recorded without the engine: the server found it a
+ * short case (`boot.d`) and nothing the browser adds, such as a consent
+ * source, account consent or a script naming a vendor, takes it away.
+ */
+const canCommitEarly = function canCommitEarly(
+	boot: ConsentBoot,
+	extension: InthClientOptionsExtension,
+	scripts: NonNullable<InthClientOptionsExtension['scripts']>
+): boolean {
+	return (
+		boot.d &&
+		!usesAccountConsent(boot.s, extension) &&
+		!extension.consentSource &&
+		!scripts.some(declaresVendor)
+	);
+};
+
+/**
  * Whether this page can wait for the engine, given what only the browser
  * knows: the `clientEntrypoint` additions and the page's inline gated
  * scripts.
@@ -459,11 +477,7 @@ export const startDeferredClient = function startDeferredClient(
 	// Whether a choice may be recorded without the engine: the server found
 	// it a short case (see `canDeferEngine`) and nothing the browser adds,
 	// such as a consent source or a script naming a vendor, takes it away.
-	const commitsEarly =
-		boot.d &&
-		!usesAccountConsent(snapshot, extension) &&
-		!extension.consentSource &&
-		!scripts.some(declaresVendor);
+	const commitsEarly = canCommitEarly(boot, extension, scripts);
 
 	/**
 	 * Commit a choice before the engine, in this task. `null` when only the
