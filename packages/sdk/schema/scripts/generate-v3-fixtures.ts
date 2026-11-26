@@ -190,11 +190,6 @@ const toV3InitOutput = function toV3InitOutput(
 		agentOptOutRequiresSignedPermission:
 			policy.agentOptOutRequiresSignedPermission,
 		legalLinks: {},
-		presentation: {
-			close: policy.close,
-			container: policy.container,
-			edgeStyle: policy.edgeStyle,
-		},
 		services: [],
 	};
 	if (policy.reaskAfter !== undefined) {
@@ -275,6 +270,11 @@ const toV3InitOutput = function toV3InitOutput(
 				operations: [...n.operations],
 			})),
 			operations,
+			presentation: {
+				close: policy.close,
+				container: policy.container,
+				edgeStyle: policy.edgeStyle,
+			},
 			rights,
 			signals: policy.signals.map((s) => ({ ...s })),
 		},

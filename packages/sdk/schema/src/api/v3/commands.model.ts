@@ -64,9 +64,9 @@ export const v3CommandTargetSchema = v.pipe(
 
 export type V3Scope = 'device' | 'known-person';
 
-export const v3ActorInfoSchema = v.object({
+export const v3ActorInfoSchema = v.strictObject({
 	authorization: v.optional(
-		v.object({
+		v.strictObject({
 			kind: v.picklist(['signed-permission', 'guardian', 'account']),
 			ref: v.string(),
 		})
@@ -85,7 +85,7 @@ export const v3ActorInfoSchema = v.object({
 export type V3Actor = v.InferOutput<typeof v3ActorInfoSchema>;
 
 /** One decision a command carries; a separate grant names its activity. */
-export const v3DecisionSchema = v.object({
+export const v3DecisionSchema = v.strictObject({
 	activity: v.optional(v3ActivitySchema),
 	constraintSources: v.array(v.string()),
 	operation: v.string(),
@@ -95,13 +95,13 @@ export const v3DecisionSchema = v.object({
 export type V3Decision = v.InferOutput<typeof v3DecisionSchema>;
 
 export const v3WordingVariableSchema = v.variant('kind', [
-	v.object({ kind: v.literal('text'), value: v.string() }),
-	v.object({
+	v.strictObject({ kind: v.literal('text'), value: v.string() }),
+	v.strictObject({
 		kind: v.literal('count'),
 		plural: v.picklist(['zero', 'one', 'two', 'few', 'many', 'other']),
 		value: v.number(),
 	}),
-	v.object({
+	v.strictObject({
 		formatted: v.string(),
 		kind: v.literal('date'),
 		value: v.string(),
@@ -109,7 +109,7 @@ export const v3WordingVariableSchema = v.variant('kind', [
 ]);
 export type V3WordingVariable = v.InferOutput<typeof v3WordingVariableSchema>;
 
-export const v3CodeLabelSchema = v.object({
+export const v3CodeLabelSchema = v.strictObject({
 	nfc: v.optional(v.literal(false)),
 	slot: v.string(),
 	source: v.literal('code'),
@@ -117,7 +117,7 @@ export const v3CodeLabelSchema = v.object({
 });
 export type V3CodeLabel = v.InferOutput<typeof v3CodeLabelSchema>;
 
-export const v3CommandWordingSchema = v.object({
+export const v3CommandWordingSchema = v.strictObject({
 	codeLabels: v.array(v3CodeLabelSchema),
 	language: v.string(),
 	slots: v.array(v.string()),
@@ -126,7 +126,7 @@ export const v3CommandWordingSchema = v.object({
 });
 export type V3CommandWording = v.InferOutput<typeof v3CommandWordingSchema>;
 
-export const v3AdapterRecordSchema = v.object({
+export const v3AdapterRecordSchema = v.strictObject({
 	kind: v.string(),
 	nativeInput: v.nullable(v.string()),
 	output: v.string(),
@@ -135,41 +135,50 @@ export const v3AdapterRecordSchema = v.object({
 export type V3AdapterRecord = v.InferOutput<typeof v3AdapterRecordSchema>;
 
 /** One command as the SDK sends it. */
-export const v3WireCommandSchema = v.object({
-	action: v3ActionSchema,
-	actor: v3ActorInfoSchema,
-	adapters: v.optional(v.array(v3AdapterRecordSchema)),
-	bindings: v.optional(
-		v.array(v.object({ activity: v3ActivitySchema, right: v.string() }))
-	),
-	control: v.optional(v.string()),
-	decisions: v.optional(v.array(v3DecisionSchema)),
-	envelope: v.optional(v3HashSchema),
-	expectedRevision: v3RevisionSchema,
-	idempotencyKey: v.pipe(v.string(), v.minLength(1)),
-	kind: v3CommandKindSchema,
-	/** `notice.acknowledged` only: the notice version acknowledged (`notice:…`). */
-	notice: v.optional(v3HashSchema),
-	occurredAt: v3InstantSchema,
-	requestId: v.pipe(v.string(), v.minLength(1)),
-	right: v.optional(v.string()),
-	scope: v3ScopeSchema,
-	signal: v.optional(v.literal('gpc')),
-	source: v.optional(
-		v.picklist([
-			'banner',
-			'dialog',
-			'widget',
-			'custom-ui',
-			'agent-tool',
-			'signal',
-		])
-	),
-	step: v.optional(v.picklist([1, 2])),
-	target: v3CommandTargetSchema,
-	viewRevision: v.optional(v3RevisionSchema),
-	wording: v.optional(v3CommandWordingSchema),
-});
+export const v3WireCommandSchema = v.pipe(
+	v.strictObject({
+		action: v3ActionSchema,
+		actor: v3ActorInfoSchema,
+		adapters: v.optional(v.array(v3AdapterRecordSchema)),
+		bindings: v.optional(
+			v.array(v.strictObject({ activity: v3ActivitySchema, right: v.string() }))
+		),
+		control: v.optional(v.string()),
+		decisions: v.optional(v.array(v3DecisionSchema)),
+		envelope: v.optional(v3HashSchema),
+		expectedRevision: v3RevisionSchema,
+		idempotencyKey: v.pipe(v.string(), v.minLength(1)),
+		kind: v3CommandKindSchema,
+		/** `notice.acknowledged` only: the notice version acknowledged (`notice:…`). */
+		notice: v.optional(v3HashSchema),
+		occurredAt: v3InstantSchema,
+		requestId: v.pipe(v.string(), v.minLength(1)),
+		right: v.optional(v.string()),
+		scope: v3ScopeSchema,
+		signal: v.optional(v.literal('gpc')),
+		source: v.optional(
+			v.picklist([
+				'banner',
+				'dialog',
+				'widget',
+				'custom-ui',
+				'agent-tool',
+				'signal',
+			])
+		),
+		step: v.optional(v.picklist([1, 2])),
+		target: v3CommandTargetSchema,
+		viewRevision: v.optional(v3RevisionSchema),
+		wording: v.optional(v3CommandWordingSchema),
+	}),
+	v.check(
+		(c) =>
+			c.kind === 'notice.acknowledged'
+				? c.notice !== undefined
+				: c.notice === undefined,
+		'notice is required on notice.acknowledged and forbidden on other command kinds'
+	)
+);
 export interface V3WireCommand {
 	kind: V3CommandKind;
 	action: V3Action;
@@ -202,14 +211,14 @@ export interface V3WireCommand {
 }
 
 /** Revisions per scope in the state the batch's view was built from. */
-export const v3ShownRevisionsSchema = v.object({
+export const v3ShownRevisionsSchema = v.strictObject({
 	device: v3RevisionSchema,
 	'known-person': v3RevisionSchema,
 });
 export type V3ShownRevisions = v.InferOutput<typeof v3ShownRevisionsSchema>;
 
 /** What the visitor was shown when this batch's commands were built. */
-export const v3ShownSchema = v.object({
+export const v3ShownSchema = v.strictObject({
 	age: v3AgeParamSchema,
 	artifact: v3HashSchema,
 	language: v.pipe(v.string(), v.minLength(1)),
@@ -225,7 +234,7 @@ export const V3_BATCH_MAX_BYTES = 32 * 1024;
 export const V3_ENVELOPE_BODY_MAX_BYTES = 16 * 1024;
 
 /** The request body. 1..20 commands, ≤ 32 KiB, applied in order. */
-export const v3CommandBatchSchema = v.object({
+export const v3CommandBatchSchema = v.strictObject({
 	commands: v.pipe(
 		v.array(v3WireCommandSchema),
 		v.minLength(1),

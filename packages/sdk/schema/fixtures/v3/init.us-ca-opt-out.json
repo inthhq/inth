@@ -16,14 +16,6 @@
 		],
 		"agentOptOutRequiresSignedPermission": false,
 		"legalLinks": {},
-		"presentation": {
-			"close": false,
-			"container": {
-				"position": "start",
-				"type": "card"
-			},
-			"edgeStyle": "inset"
-		},
 		"services": []
 	},
 	"policy": {
@@ -143,6 +135,14 @@
 				"requires": ["notice-at-collection"]
 			}
 		],
+		"presentation": {
+			"close": false,
+			"container": {
+				"position": "start",
+				"type": "card"
+			},
+			"edgeStyle": "inset"
+		},
 		"rights": [
 			{
 				"activities": ["sale", "share"],

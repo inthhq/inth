@@ -34,6 +34,7 @@ export {
 	type V3Notice,
 	type V3Operation,
 	type V3Policy,
+	type V3Presentation,
 	type V3Resolution,
 	type V3Right,
 	type V3SignalBinding,
@@ -45,6 +46,7 @@ export {
 	v3ContainerSchema,
 	v3InitOutputSchema,
 	v3PolicySchema,
+	v3PresentationSchema,
 } from './init.model';
 
 export {

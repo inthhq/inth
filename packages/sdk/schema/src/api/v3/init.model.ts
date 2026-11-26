@@ -131,30 +131,6 @@ export const v3CoverageSchema = v.object({
 	territory: v.nullable(v.string()),
 });
 
-/** The resolved policy without `explain`. */
-export const v3PolicySchema = v.object({
-	constraints: v.array(v3ConstraintSchema),
-	coverage: v3CoverageSchema,
-	duties: v3DutiesSchema,
-	hash: v3HashSchema,
-	notices: v.array(v3NoticeSchema),
-	operations: v.array(v3OperationSchema),
-	rights: v.array(v3RightSchema),
-	signals: v.array(v3SignalBindingSchema),
-});
-
-export const v3ServiceInputSchema = v.object({
-	id: v.string(),
-	operations: v.array(v.string()),
-	purpose: v3PurposeSchema,
-	vendor: v.object({
-		id: v.string(),
-		legalName: v.optional(v.string()),
-		name: v.string(),
-		privacyPolicyUrl: v.optional(v.string()),
-	}),
-});
-
 /**
  * The site's container for the place (project `presentation`), every field
  * set: the `container` the stock UI's layout resolver takes.
@@ -180,6 +156,38 @@ export const V3_DEFAULT_CONTAINER: Readonly<V3Container> = Object.freeze({
 	type: 'card',
 });
 
+/** Per-place layout resolved onto the policy (covered by `policy.hash`). */
+export const v3PresentationSchema = v.object({
+	close: v.boolean(),
+	container: v3ContainerSchema,
+	edgeStyle: v.picklist(CONSENT_EDGE_STYLES),
+});
+
+/** The resolved policy without `explain`. */
+export const v3PolicySchema = v.object({
+	constraints: v.array(v3ConstraintSchema),
+	coverage: v3CoverageSchema,
+	duties: v3DutiesSchema,
+	hash: v3HashSchema,
+	notices: v.array(v3NoticeSchema),
+	operations: v.array(v3OperationSchema),
+	presentation: v3PresentationSchema,
+	rights: v.array(v3RightSchema),
+	signals: v.array(v3SignalBindingSchema),
+});
+
+export const v3ServiceInputSchema = v.object({
+	id: v.string(),
+	operations: v.array(v.string()),
+	purpose: v3PurposeSchema,
+	vendor: v.object({
+		id: v.string(),
+		legalName: v.optional(v.string()),
+		name: v.string(),
+		privacyPolicyUrl: v.optional(v.string()),
+	}),
+});
+
 export const v3EnvelopeInputsSchema = v.object({
 	adapters: v.optional(
 		v.array(
@@ -192,25 +200,6 @@ export const v3EnvelopeInputsSchema = v.object({
 	),
 	agentOptOutRequiresSignedPermission: v.optional(v.boolean(), false),
 	legalLinks: v.optional(v.record(v.string(), v.string()), {}),
-	presentation: v.optional(
-		v.object({
-			/**
-			 * The site asks for a Close control on the first layer (project
-			 * `presentation`), which the stock UI draws as a × in the
-			 * container's corner. Off unless set.
-			 */
-			close: v.optional(v.boolean(), false),
-			container: v.optional(v3ContainerSchema, () => ({
-				...V3_DEFAULT_CONTAINER,
-			})),
-			edgeStyle: v.optional(v.picklist(CONSENT_EDGE_STYLES), 'inset'),
-		}),
-		() => ({
-			close: false,
-			container: { ...V3_DEFAULT_CONTAINER },
-			edgeStyle: 'inset',
-		})
-	),
 	reaskAfter: v.optional(v3PeriodSchema),
 	services: v.optional(v.array(v3ServiceInputSchema), []),
 });
@@ -273,6 +262,7 @@ export type V3Right = v.InferOutput<typeof v3RightSchema>;
 export type V3Notice = v.InferOutput<typeof v3NoticeSchema>;
 export type V3SignalBinding = v.InferOutput<typeof v3SignalBindingSchema>;
 export type V3Policy = v.InferOutput<typeof v3PolicySchema>;
+export type V3Presentation = v.InferOutput<typeof v3PresentationSchema>;
 export type V3EnvelopeInputs = v.InferOutput<typeof v3EnvelopeInputsSchema>;
 export type V3Container = v.InferOutput<typeof v3ContainerSchema>;
 export type V3Wording = v.InferOutput<typeof v3WordingSchema>;

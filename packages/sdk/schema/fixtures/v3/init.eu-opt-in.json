@@ -11,14 +11,6 @@
 		"adapters": [],
 		"agentOptOutRequiresSignedPermission": false,
 		"legalLinks": {},
-		"presentation": {
-			"close": false,
-			"container": {
-				"position": "start",
-				"type": "card"
-			},
-			"edgeStyle": "inset"
-		},
 		"services": []
 	},
 	"policy": {
@@ -116,6 +108,14 @@
 				"vendor": null
 			}
 		],
+		"presentation": {
+			"close": false,
+			"container": {
+				"position": "start",
+				"type": "card"
+			},
+			"edgeStyle": "inset"
+		},
 		"rights": [],
 		"signals": []
 	},
