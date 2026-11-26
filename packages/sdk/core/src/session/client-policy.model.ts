@@ -13,7 +13,11 @@ import type {
 	ResolvedOperation,
 	ResolvedPolicy,
 } from '@inth/policy-packs/types';
-import { PURPOSES, SEMANTICS_BY_VERSION } from '@inth/policy-packs/vocabulary';
+import {
+	isSyntheticKey,
+	PURPOSES,
+	SEMANTICS_BY_VERSION,
+} from '@inth/policy-packs/vocabulary';
 import type { V2InitOutput } from '@inth/sdk-schema/v2';
 
 /**
@@ -93,8 +97,11 @@ export const toClientPolicy = function toClientPolicy(
 		activitiesByOperation.set(c.operation, byPack);
 	}
 	const operations: ResolvedOperation[] = wire.operations.map((op) => {
+		const isPurposeKey = isSyntheticKey(op.id);
 		const service =
-			op.service ?? (op.synthetic ? null : (op.id.split('/')[0] ?? null));
+			isPurposeKey || op.synthetic
+				? null
+				: (op.service ?? op.id.split('/')[0] ?? null);
 		const byPack = activitiesByOperation.get(op.id) ?? new Map();
 		const resolved: ResolvedOperation = {
 			activitiesByPack: Object.fromEntries(
@@ -108,7 +115,9 @@ export const toClientPolicy = function toClientPolicy(
 			service,
 			synthetic: op.synthetic,
 			vendor:
-				op.vendor ?? (op.synthetic ? null : vendorOf(init, op.id, service)),
+				isPurposeKey || op.synthetic
+					? null
+					: (op.vendor ?? vendorOf(init, op.id, service)),
 		};
 		// The gate keeps an operation off when the client lacks a flag (D11).
 		return op.requires === undefined || op.requires.length === 0
