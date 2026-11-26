@@ -3,6 +3,10 @@
 	--button-primary-dark: var(--inth-primary);
 	--button-primary-hover: var(--inth-primary-hover);
 	--button-primary-hover-dark: var(--inth-primary-hover);
+	/* Primary as text on the surface, and text on a primary fill. The
+	   dark primary fill is too dark to read as text on a dark surface. */
+	--button-primary-text: var(--inth-primary-text, var(--inth-primary));
+	--button-on-primary: var(--inth-text-on-primary, var(--inth-surface));
 
 	--button-neutral: var(--inth-text-muted);
 	--button-neutral-dark: var(--inth-text-muted);
@@ -149,7 +153,7 @@
 
 	.button-primary-filled {
 		background-color: var(--button-primary);
-		color: var(--button-background-color);
+		color: var(--button-on-primary);
 	}
 
 	.button-primary-filled:focus-visible {
@@ -158,7 +162,7 @@
 
 	:global(.inth-dark) .button-primary-filled {
 		background-color: var(--button-primary-dark);
-		color: var(--button-background-color-dark);
+		color: var(--button-on-primary);
 	}
 
 	.button-primary-filled:hover:not(:disabled) {
@@ -173,13 +177,13 @@
 
 	.button-primary-stroke {
 		background-color: var(--button-background-color);
-		color: var(--button-primary);
+		color: var(--button-primary-text);
 		box-shadow: var(--button-shadow-primary);
 	}
 
 	:global(.inth-dark) .button-primary-stroke {
 		background-color: var(--button-background-color-dark);
-		color: var(--button-primary-dark);
+		color: var(--button-primary-text);
 		box-shadow: var(--button-shadow-primary-dark);
 	}
 
@@ -210,7 +214,7 @@
 			var(--button-primary-dark) 10%,
 			transparent
 		);
-		color: var(--button-primary-dark);
+		color: var(--button-primary-text);
 	}
 
 	.button-primary-lighter:hover:not(:disabled) {
@@ -232,11 +236,11 @@
 	}
 
 	.button-primary-ghost {
-		color: var(--button-primary);
+		color: var(--button-primary-text);
 	}
 
 	:global(.inth-dark) .button-primary-ghost {
-		color: var(--button-primary-dark);
+		color: var(--button-primary-text);
 	}
 
 	.button-primary-ghost:hover:not(:disabled) {

@@ -37,8 +37,14 @@
 	--iab-consent-banner-description-color-dark: var(--inth-text-muted);
 	--iab-consent-banner-overlay-background-color: var(--inth-overlay);
 	--iab-consent-banner-overlay-background-color-dark: var(--inth-overlay);
-	--iab-consent-banner-link-color: var(--inth-primary);
-	--iab-consent-banner-link-color-dark: var(--inth-primary);
+	--iab-consent-banner-link-color: var(
+		--inth-primary-text,
+		var(--inth-primary)
+	);
+	--iab-consent-banner-link-color-dark: var(
+		--inth-primary-text,
+		var(--inth-primary)
+	);
 
 	/* Stacking. The banner's z-index must stay above its overlay's. */
 	--iab-consent-banner-z-index: 999998;
