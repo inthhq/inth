@@ -59,6 +59,7 @@ import { isCallbackOnly } from '../modules/script-loader/is-callback-only';
 import { readScriptRegistry } from '../modules/script-loader/script-registry.model';
 import { createRegistryVerifier } from '../modules/script-loader/script-signature.model';
 import { createScriptSourceResolver } from '../modules/script-loader/script-sources.model';
+import type { ScriptRegistryState } from '../modules/script-loader/script-sources.model';
 import {
 	portableDeclaration,
 	rootNeedsEngine,
@@ -395,6 +396,17 @@ const sharedResources = function sharedResources(
 	return shared;
 };
 
+/** The registry's list as the prefetched init carries it. */
+const prefetchedRegistry = (
+	prefetch: RuntimePrefetch | undefined
+): ScriptRegistryState =>
+	readScriptRegistry({
+		policyPending:
+			prefetch?.initialPolicyPending ?? !prefetch?.initialPolicyResolution,
+		resolution: prefetch?.initialPolicyResolution,
+		scriptRegistry: prefetch?.initialScriptRegistry ?? null,
+	});
+
 /**
  * The scripts a server start considers: every element script when one of
  * them can start from the HTML, and none when the app turns it off.
@@ -421,14 +433,7 @@ const serverStartCandidates = function serverStartCandidates(
 				requireSignatures: signatures.requireSignatures ?? false,
 			})
 		: undefined;
-	const registry = signatures
-		? readScriptRegistry({
-				policyPending:
-					prefetch?.initialPolicyPending ?? !prefetch?.initialPolicyResolution,
-				resolution: prefetch?.initialPolicyResolution,
-				scriptRegistry: prefetch?.initialScriptRegistry ?? null,
-			})
-		: undefined;
+	const registry = signatures ? prefetchedRegistry(prefetch) : undefined;
 	const { scripts } = createScriptSourceResolver(
 		options.scriptLoader?.sources,
 		registry ? () => registry : undefined,

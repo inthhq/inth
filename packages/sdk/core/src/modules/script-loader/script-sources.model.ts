@@ -282,6 +282,26 @@ const heldReason = (
 };
 
 /**
+ * How the registry's `entry` holds `script` back, or `undefined` when it
+ * loads. An entry whose `refuseIfSet` names an option the script's
+ * options set refuses it before its signature is checked.
+ */
+const heldByRegistry = (
+	script: Script,
+	entry: RegistrySource | null | undefined,
+	verify: RegistryEntryCheck | undefined
+): HeldScript | undefined => {
+	const path = entry ? refusedOption(script, entry.refuseIfSet) : undefined;
+	if (path !== undefined) {
+		// With that option the loader downloads code from a server the
+		// registry cannot pin, so neither URL may load it.
+		return { path, reason: 'option', script };
+	}
+	const reason = heldReason(script, entry, verify);
+	return reason ? { reason, script } : undefined;
+};
+
+/**
  * Point each script with an entry in `sources` at that entry's URL, and
  * each other script an integration built at the source the script
  * registry lists for it.
@@ -363,15 +383,9 @@ export const createScriptSourceResolver = function createScriptSourceResolver(
 				state.status === 'listed' && Object.hasOwn(state.sources, script.id)
 					? state.sources[script.id]
 					: undefined;
-			const path = entry ? refusedOption(script, entry.refuseIfSet) : undefined;
-			const reason =
-				path === undefined ? heldReason(script, entry, verify) : undefined;
-			if (path !== undefined) {
-				// With that option the loader downloads code from a server the
-				// registry cannot pin, so neither URL may load it.
-				resolved.held.push({ path, reason: 'option', script });
-			} else if (reason) {
-				resolved.held.push({ reason, script });
+			const held = heldByRegistry(script, entry, verify);
+			if (held) {
+				resolved.held.push(held);
 			} else if (entry) {
 				const copy = applyOnce(script, entry);
 				resolved.scripts.push(copy);
