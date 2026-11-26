@@ -68,6 +68,22 @@ export interface ActorInfo {
 	};
 }
 
+export interface Observed {
+	/**
+	 * Per scope: the last revision the server confirmed, in the state the view
+	 * was built from. `'root'` when the server confirmed nothing for that
+	 * scope, which includes `'known-person'` for a session that has not signed
+	 * in. Never a revision the client assigned to an unsent act.
+	 */
+	revisions: Readonly<Record<Scope, string>>;
+	/**
+	 * `requestId`s of the client's own acts that were queued and not yet
+	 * confirmed when the view was built, and were applied in that view. Never
+	 * an act of the same save.
+	 */
+	pending: readonly string[];
+}
+
 /** One act as recorded (spec §6 `EventBase`, the fields state reads). */
 export interface Act {
 	requestId: string;
@@ -79,11 +95,12 @@ export interface Act {
 	/** A revision, or `pending:${requestId}` (§10.6). */
 	expectedRevision: string;
 	/**
-	 * Revisions of each scope in the state the act's view was built from
-	 * (`'root'` when nothing had been seen in that scope). Every act built
-	 * from one view carries the same `observed`.
+	 * What the act's view was built from: the last server-confirmed revision
+	 * per scope and the requestIds of the client's own queued acts already
+	 * applied in that view. Every act built from one view carries the same
+	 * `observed`.
 	 */
-	observed: Readonly<Record<Scope, string>>;
+	observed: Observed;
 	actor: ActorInfo;
 	verification: 'verified' | 'mismatch' | 'legacy' | 'unverifiable';
 	source?:
@@ -158,6 +175,7 @@ export interface SignalRestriction {
 	scope: Scope;
 	firstSeenAt: Instant;
 	seq: number;
+	requestId: string;
 	liftedAt?: Instant;
 	/** The lift's resulting revision; absence counts only from acts built at or after it. */
 	liftedRevision?: string;
@@ -175,8 +193,10 @@ export interface PendingLift {
 	resultingRevision: string;
 	/** The revision step 1 expected, resolved when it applied (§10.6 `pending:`). */
 	expectedSeq: number | null;
-	/** The revisions step 1 observed per scope, resolved when it applied. */
+	/** The server-confirmed revisions step 1 observed per scope, resolved when it applied. */
 	observedSeq: Readonly<Record<Scope, number | null>>;
+	/** Request ids of unconfirmed queued acts step 1's view had already applied. */
+	observedPending: readonly string[];
 	actor: ActorInfo['type'];
 	/** The authenticated authority of step 1 (`kind:ref`), or null without one. */
 	authority: string | null;
@@ -319,10 +339,10 @@ const expectedSeq = function expectedSeq(
 
 /** Resolves an act's per-scope observed revisions; malformed ones read as null (never seen). */
 const observedSeq = (
-	observed: Readonly<Record<Scope, string>>
+	observed: Observed
 ): Readonly<Record<Scope, number | null>> => ({
-	device: revisionSeq(observed.device),
-	'known-person': revisionSeq(observed['known-person']),
+	device: revisionSeq(observed.revisions.device),
+	'known-person': revisionSeq(observed.revisions['known-person']),
 });
 
 // ---------------------------------------------------------------------------
@@ -412,6 +432,7 @@ const rightTargets = function rightTargets(
  */
 export interface Restriction {
 	id: string;
+	requestId: string;
 	scope: Scope;
 	seq: number;
 	at: Instant;
@@ -420,6 +441,7 @@ export interface Restriction {
 const signalRestriction = (s: SignalRestriction): Restriction => ({
 	at: s.firstSeenAt,
 	id: `signal:${s.activity}|${s.right}|${s.scope}|${s.firstSeenAt}`,
+	requestId: s.requestId,
 	scope: s.scope,
 	seq: s.seq,
 });
@@ -427,6 +449,7 @@ const signalRestriction = (s: SignalRestriction): Restriction => ({
 const recorded = (r: Refusal | Objection | RightRestriction): Restriction => ({
 	at: r.at,
 	id: r.requestId,
+	requestId: r.requestId,
 	scope: r.scope,
 	seq: r.seq,
 });
@@ -837,6 +860,7 @@ const applyRestrictive = function applyRestrictive(
 			const record: SignalRestriction = {
 				...binding,
 				firstSeenAt: act.occurredAt,
+				requestId: act.requestId,
 				scope: 'device',
 				seq,
 				signal: 'gpc',
@@ -1039,6 +1063,7 @@ const liftRight = function liftRight(
 			at: receivedAt,
 			authority: authorityOf(act),
 			expectedSeq: expectedSeq(state, act),
+			observedPending: [...act.observed.pending],
 			observedSeq: observedSeq(act.observed),
 			requestId: act.requestId,
 			resultingRevision: `r${state.seq + 1}`,
@@ -1090,8 +1115,10 @@ const liftRight = function liftRight(
 
 /**
  * The covering-restriction check every expanding write path runs (§3):
- * no covering restriction newer than the expected revision or newer than
- * what the view observed in that restriction's own scope.
+ * `expectedRevision` must resolve, no covering restriction may be newer than
+ * it, and every covering restriction must either sit at or below the view's
+ * server-confirmed revision for that restriction's own scope or carry a
+ * `requestId` listed in `observed.pending`.
  */
 const restrictionCheck = function restrictionCheck(
 	state: SessionState,
@@ -1103,13 +1130,20 @@ const restrictionCheck = function restrictionCheck(
 		pending === undefined ? expectedSeq(state, act) : pending.expectedSeq;
 	const observed =
 		pending === undefined ? observedSeq(act.observed) : pending.observedSeq;
+	const observedPending =
+		pending === undefined ? act.observed.pending : pending.observedPending;
 	if (expected === null) {
 		return 'revision-conflict';
 	}
 	const covering = coveringRestrictions(state, act, policy);
 	return covering.some((r) => {
+		if (r.seq > expected) {
+			return true;
+		}
 		const seen = observed[r.scope];
-		return r.seq > expected || seen === null || r.seq > seen;
+		const seenByRevision = seen !== null && r.seq <= seen;
+		const seenByPending = observedPending.includes(r.requestId);
+		return !seenByRevision && !seenByPending;
 	})
 		? 'revision-conflict'
 		: null;
@@ -1274,7 +1308,7 @@ const applyReceiptPresence = function applyReceiptPresence(
 			actor: { type: 'system' },
 			expectedRevision: state.revisions.device,
 			idempotencyKey: requestId,
-			observed: { ...state.revisions },
+			observed: { pending: [], revisions: { ...state.revisions } },
 			observedSignals: ['gpc'],
 			occurredAt: act.occurredAt,
 			requestId,

@@ -1093,6 +1093,7 @@ const signalProbes = function signalProbes(
 	return [...a.signals, ...b.signals].map((binding, i) => ({
 		activity: binding.activity,
 		firstSeenAt: at,
+		requestId: `probe-signal-${i}`,
 		right: binding.right,
 		scope: 'device',
 		seq: i + 1,

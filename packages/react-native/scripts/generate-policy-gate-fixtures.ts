@@ -415,6 +415,7 @@ const supplementary = function supplementary(
 						{
 							activity: 'sale',
 							firstSeenAt: '2026-05-01T00:00:04Z',
+							requestId: 's-4',
 							right: 'us-ca:opt-out-sale',
 							scope: 'device',
 							seq: 4,
@@ -423,6 +424,7 @@ const supplementary = function supplementary(
 						{
 							activity: 'sale',
 							firstSeenAt: '2026-05-01T00:00:05Z',
+							requestId: 's-5',
 							right: 'us-ca:opt-out-sale',
 							scope: 'known-person',
 							seq: 5,
@@ -431,6 +433,7 @@ const supplementary = function supplementary(
 						{
 							activity: 'share',
 							firstSeenAt: '2026-05-01T00:00:06Z',
+							requestId: 's-6',
 							right: 'us-ca:opt-out-sale',
 							scope: 'device',
 							seq: 6,
@@ -440,6 +443,7 @@ const supplementary = function supplementary(
 							activity: 'sale',
 							firstSeenAt: '2026-05-01T00:00:07Z',
 							liftedAt: '2026-05-01T00:00:08Z',
+							requestId: 's-7',
 							right: 'us-ca:opt-out-sale',
 							scope: 'device',
 							seq: 7,

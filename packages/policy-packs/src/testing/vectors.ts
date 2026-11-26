@@ -490,9 +490,12 @@ const vact = function vact(
 	return {
 		actor: { type: 'subject' },
 		observed: {
-			device: scope === 'device' ? partial.expectedRevision : 'root',
-			'known-person':
-				scope === 'known-person' ? partial.expectedRevision : 'root',
+			pending: [],
+			revisions: {
+				device: scope === 'device' ? partial.expectedRevision : 'root',
+				'known-person':
+					scope === 'known-person' ? partial.expectedRevision : 'root',
+			},
 		},
 		occurredAt: `2026-05-01T00:00:${seconds}Z`,
 		requestId: `req-${n}`,

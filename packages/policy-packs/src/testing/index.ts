@@ -16,7 +16,7 @@ import type { Deliveries } from '../gate';
 import { addPeriod } from '../period';
 import { resolve } from '../resolve';
 import { initialState, reduceState } from '../state';
-import type { Act, SessionState } from '../state';
+import type { Act, Observed, SessionState } from '../state';
 import type {
 	Activity,
 	ActivityRule,
@@ -300,13 +300,22 @@ export const act = function act(
 	counter += 1;
 	const scope = partial.scope ?? 'device';
 	const expected = partial.expectedRevision ?? PENDING_SENTINEL;
-	const observed =
+	const observed: Observed =
 		partial.observed ??
 		(expected === PENDING_SENTINEL
-			? { device: PENDING_SENTINEL, 'known-person': PENDING_SENTINEL }
+			? {
+					pending: [],
+					revisions: {
+						device: PENDING_SENTINEL,
+						'known-person': PENDING_SENTINEL,
+					},
+				}
 			: {
-					device: scope === 'device' ? expected : 'root',
-					'known-person': scope === 'known-person' ? expected : 'root',
+					pending: [],
+					revisions: {
+						device: scope === 'device' ? expected : 'root',
+						'known-person': scope === 'known-person' ? expected : 'root',
+					},
 				});
 	return {
 		actor: { type: 'subject' },
@@ -338,9 +347,12 @@ export const run = function run(
 					? state.revisions[a.scope]
 					: a.expectedRevision,
 			observed:
-				a.observed.device === PENDING_SENTINEL &&
-				a.observed['known-person'] === PENDING_SENTINEL
-					? { ...state.revisions }
+				a.observed.revisions.device === PENDING_SENTINEL &&
+				a.observed.revisions['known-person'] === PENDING_SENTINEL
+					? {
+							pending: [...a.observed.pending],
+							revisions: { ...state.revisions },
+						}
 					: a.observed,
 		};
 		state = reduceState([next], { policy }, state);
