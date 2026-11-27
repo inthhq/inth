@@ -405,10 +405,11 @@ export const createVueConsentKernelContext =
 
 		const syncBannerWithKernel = () => {
 			const state = controllerState.value;
-			if (!state) {
+			const currentSnapshot = kernel.getSnapshot();
+			if (!state || sessionPolicyNeedsIAB(currentSnapshot)) {
 				return;
 			}
-			const shown = kernel.getSnapshot().activeUI ?? 'none';
+			const shown = currentSnapshot.activeUI ?? 'none';
 			const bannerOpen = state.banner !== null;
 			if (bannerOpen && shown === 'none') {
 				showConsentSurface(kernel, 'banner');
