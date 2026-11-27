@@ -131,6 +131,16 @@ const initialGpc = (config: SessionKernelConfig): boolean =>
 	config.initialPrivacySignals?.gpc === true ||
 	config.initialFirstPaint?.gpc === true;
 
+const resolveInitialTranslations = (config: SessionKernelConfig) =>
+	(config.initialOverrides?.language
+		? resolveLocalTranslations(
+				config.initialOverrides.language,
+				config.translationOverrides
+			)
+		: undefined) ??
+	config.initialTranslations ??
+	null;
+
 /**
  * Create a contract-2 kernel. Pure: no I/O until `commands.init()`.
  */
@@ -217,15 +227,7 @@ export const createSessionKernel = function createSessionKernel(
 		gpc: privacySignals.gpc.detected,
 		overrides: config.initialOverrides,
 	});
-	const initialTranslations =
-		(config.initialOverrides?.language
-			? resolveLocalTranslations(
-					config.initialOverrides.language,
-					config.translationOverrides
-				)
-			: undefined) ??
-		config.initialTranslations ??
-		null;
+	const initialTranslations = resolveInitialTranslations(config);
 	let snapshot: ConsentSnapshot = Object.freeze({
 		...nextSessionSnapshot(boot, input(), {
 			experiment: seededExperiment,
@@ -989,6 +991,8 @@ export const createSessionKernel = function createSessionKernel(
 		return issues;
 	};
 
+	const currentSubjectId = (): string | undefined => session?.subjectId;
+
 	const failSave = (reason: string, issues?: RecordIssue[]): SaveResult => {
 		commit();
 		const error = new Error(`Consent save rejected: ${reason}`);
@@ -1132,7 +1136,7 @@ export const createSessionKernel = function createSessionKernel(
 					if (unmet.length > 0) {
 						return failSave(unmet.map((issue) => issue.path).join(', '), unmet);
 					}
-					return { ok: true, subjectId: session?.subjectId };
+					return { ok: true, subjectId: currentSubjectId() };
 				}
 				return pressResult(await session.save(options));
 			},
@@ -1268,10 +1272,13 @@ export const createSessionKernel = function createSessionKernel(
 					code,
 					config.translationOverrides
 				);
-				commit({
+				const patch: Parameters<typeof nextSessionSnapshot>[2] = {
 					overrides: { ...snapshot.overrides, language: code },
-					...(nextTranslations ? { translations: nextTranslations } : {}),
-				});
+				};
+				if (nextTranslations) {
+					patch.translations = nextTranslations;
+				}
+				commit(patch);
 				void session?.setLanguage(code);
 			},
 			overrides(overrides) {
@@ -1290,10 +1297,13 @@ export const createSessionKernel = function createSessionKernel(
 					overrides.gpc
 				);
 				observeSignals();
-				commit({
+				const patch: Parameters<typeof nextSessionSnapshot>[2] = {
 					overrides: { ...overrides },
-					...(nextTranslations ? { translations: nextTranslations } : {}),
-				});
+				};
+				if (nextTranslations) {
+					patch.translations = nextTranslations;
+				}
+				commit(patch);
 				if (languageChanged && overrides.language) {
 					void session?.setLanguage(overrides.language);
 				}

@@ -141,7 +141,7 @@ const baselineVendors = (
 	}
 	const declared = resolveSessionDeclaredVendors(session, snapshot);
 	const choice = resolveSessionVendorChoice(session, snapshot);
-	const denied = new Set(choice?.denied ?? []);
+	const denied = new Set(choice ? choice.denied : undefined);
 	const grants: Grants = {};
 	const toggleable = new Set<string>();
 	for (const vendor of declared) {
@@ -171,6 +171,54 @@ const baselineVendors = (
 		])
 	);
 	return { grants, surface, toggleable };
+};
+
+const pruneStaged = (
+	staged: Map<AllConsentNames, boolean>,
+	stagedVendors: Map<string, boolean>,
+	baseline: ConsentState,
+	displayed: readonly AllConsentNames[],
+	seeded: Grants,
+	toggleable: ReadonlySet<string>
+): void => {
+	for (const [cat, val] of staged) {
+		if (baseline[cat] === val || !displayed.includes(cat)) {
+			staged.delete(cat);
+		}
+	}
+	for (const [id, val] of stagedVendors) {
+		if (seeded[id] === val || !toggleable.has(id)) {
+			stagedVendors.delete(id);
+		}
+	}
+};
+
+const overlayDraftValues = (
+	baseline: ConsentState,
+	staged: ReadonlyMap<AllConsentNames, boolean>,
+	displayed: readonly AllConsentNames[],
+	seeded: Grants,
+	stagedVendors: ReadonlyMap<string, boolean>,
+	toggleable: ReadonlySet<string>
+): { values: ConsentState; vendors: Grants } => {
+	const values: ConsentState = { ...baseline };
+	for (const [cat, val] of staged) {
+		if (displayed.includes(cat)) {
+			values[cat] = val;
+		}
+	}
+	const vendors: Grants = { ...seeded };
+	for (const [id, val] of stagedVendors) {
+		if (toggleable.has(id)) {
+			Object.defineProperty(vendors, id, {
+				configurable: true,
+				enumerable: true,
+				value: val,
+				writable: true,
+			});
+		}
+	}
+	return { values, vendors };
 };
 
 /**
@@ -207,21 +255,23 @@ export const createSessionPreferenceDraft =
 			if (isClean()) {
 				shownDefaults = defaults;
 			}
-			baseline = baselineValues(session, snapshot, displayedCategories, shownDefaults);
+			baseline = baselineValues(
+				session,
+				snapshot,
+				displayedCategories,
+				shownDefaults
+			);
 			const vendorInfo = baselineVendors(session, snapshot);
-			seeded = vendorInfo.grants;
-			toggleable = vendorInfo.toggleable;
+			({ grants: seeded, toggleable } = vendorInfo);
 
-			for (const [cat, val] of staged) {
-				if (baseline[cat] === val || !displayedCategories.includes(cat)) {
-					staged.delete(cat);
-				}
-			}
-			for (const [id, val] of stagedVendors) {
-				if (seeded[id] === val || !toggleable.has(id)) {
-					stagedVendors.delete(id);
-				}
-			}
+			pruneStaged(
+				staged,
+				stagedVendors,
+				baseline,
+				displayedCategories,
+				seeded,
+				toggleable
+			);
 			if (isClean() && shownDefaults !== defaults) {
 				shownDefaults = defaults;
 				baseline = baselineValues(
@@ -233,7 +283,8 @@ export const createSessionPreferenceDraft =
 			}
 
 			const isDirty = !isClean();
-			const policyKey = session?.view?.hashes.policy ?? snapshot.session?.policy ?? '';
+			const policyKey =
+				session?.view?.hashes.policy ?? snapshot.session?.policy ?? '';
 			const review = [
 				policyKey,
 				displayedCategories.join(','),
@@ -243,23 +294,14 @@ export const createSessionPreferenceDraft =
 				seen = review;
 			}
 
-			const values: ConsentState = { ...baseline };
-			for (const [cat, val] of staged) {
-				if (displayedCategories.includes(cat)) {
-					values[cat] = val;
-				}
-			}
-			const vendors: Grants = { ...seeded };
-			for (const [id, val] of stagedVendors) {
-				if (toggleable.has(id)) {
-					Object.defineProperty(vendors, id, {
-						configurable: true,
-						enumerable: true,
-						value: val,
-						writable: true,
-					});
-				}
-			}
+			const { values, vendors } = overlayDraftValues(
+				baseline,
+				staged,
+				displayedCategories,
+				seeded,
+				stagedVendors,
+				toggleable
+			);
 
 			const isStale = isDirty && seen !== review;
 			const hasEffectiveChanges =
@@ -416,12 +458,16 @@ export const createSessionPreferenceDraft =
 				refresh();
 			},
 			async save(saveOptions: PreferenceDraftSaveOptions = {}): Promise<SaveResult> {
-				const context = {
-					...(saveOptions.categories
-						? { categories: saveOptions.categories }
-						: {}),
-					...(saveOptions.uiSource ? { uiSource: saveOptions.uiSource } : {}),
-				};
+				const context: {
+					categories?: readonly AllConsentNames[];
+					uiSource?: PreferenceDraftSaveOptions['uiSource'];
+				} = {};
+				if (saveOptions.categories) {
+					context.categories = saveOptions.categories;
+				}
+				if (saveOptions.uiSource) {
+					context.uiSource = saveOptions.uiSource;
+				}
 				if (saveOptions.input === 'all' || saveOptions.input === 'none') {
 					staged.clear();
 					stagedVendors.clear();
