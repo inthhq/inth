@@ -1600,29 +1600,140 @@ const checkTighten = function checkTighten(
 	});
 };
 
-const checkAdapters = function checkAdapters(
-	config: ProjectConfig,
-	issues: Issues
-): void {
-	(config.adapters ?? []).forEach((adapter, index) => {
-		if (adapter.version !== '1') {
-			issues.error('adapter-unrepresentable', `adapters.${adapter.kind}`, [
-				adapter.version,
+const canCanonicalizeOptions = (options: unknown): boolean => {
+	if (
+		options === null ||
+		typeof options !== 'object' ||
+		Array.isArray(options)
+	) {
+		return false;
+	}
+	try {
+		canonicalize(options);
+		return true;
+	} catch {
+		return false;
+	}
+};
+
+const adapterMergeKey = (adapter: AdapterConfig): string | null => {
+	try {
+		return `${adapter.kind}\u0000${canonicalize(uniqueSorted(adapter.where ?? ['world']))}`;
+	} catch {
+		return null;
+	}
+};
+
+const checkAdapterEntry = function checkAdapterEntry(
+	adapter: AdapterConfig,
+	pathPrefix: string,
+	issues: Issues,
+	overridden?: ReadonlySet<string>
+): boolean {
+	const key = adapterMergeKey(adapter);
+	const isOverridden =
+		overridden !== undefined && key !== null && overridden.has(key);
+	if (isOverridden) {
+		if (
+			adapter.options !== undefined &&
+			!canCanonicalizeOptions(adapter.options)
+		) {
+			issues.error('invalid-adapter-options', `${pathPrefix}.options`, [
+				{ field: 'options', reason: 'options must be valid JSON' },
 			]);
-			return;
+			return true;
 		}
-		if (adapter.kind === 'iab-tcf') {
-			for (const issue of validateIabTcfOptions(adapter.options)) {
+		return false;
+	}
+	if (adapter.version !== '1') {
+		issues.error('adapter-unrepresentable', pathPrefix, [adapter.version]);
+		return true;
+	}
+	if (adapter.kind === 'iab-tcf') {
+		const optionIssues = validateIabTcfOptions(adapter.options);
+		if (optionIssues.length > 0) {
+			for (const issue of optionIssues) {
 				const path =
 					issue.field === ''
-						? `adapters.${index}.options`
-						: `adapters.${index}.options.${issue.field}`;
+						? `${pathPrefix}.options`
+						: `${pathPrefix}.options.${issue.field}`;
 				issues.error('invalid-adapter-options', path, [
 					{ field: issue.field || 'options', reason: issue.reason },
 				]);
 			}
+			return true;
 		}
-	});
+	}
+	if (
+		adapter.options !== undefined &&
+		!canCanonicalizeOptions(adapter.options)
+	) {
+		issues.error('invalid-adapter-options', `${pathPrefix}.options`, [
+			{ field: 'options', reason: 'options must be valid JSON' },
+		]);
+		return true;
+	}
+	return false;
+};
+
+const checkAdapterList = function checkAdapterList(
+	adapters: readonly AdapterConfig[] | undefined,
+	prefix: string,
+	issues: Issues,
+	overridden?: ReadonlySet<string>
+): boolean {
+	if (adapters === undefined) {
+		return false;
+	}
+	let failed = false;
+	for (let index = 0; index < adapters.length; index += 1) {
+		const pathPrefix = `${prefix}.${index}`;
+		const adapter = index in adapters ? adapters[index] : undefined;
+		if (
+			adapter === undefined ||
+			adapter === null ||
+			typeof adapter !== 'object'
+		) {
+			issues.error('invalid-adapter-options', pathPrefix, [
+				{ field: 'options', reason: 'adapter entry must be an object' },
+			]);
+			failed = true;
+			continue;
+		}
+		if (checkAdapterEntry(adapter, pathPrefix, issues, overridden)) {
+			failed = true;
+		}
+	}
+	return failed;
+};
+
+/** Validates raw adapter entries before canonicalization, using authored indices. */
+const checkRawAdapters = function checkRawAdapters(
+	input: CompileInput,
+	issues: Issues
+): boolean {
+	const overridden = new Set<string>();
+	const dashboard = input.config.adapters ?? [];
+	for (let i = 0; i < dashboard.length; i += 1) {
+		if (i in dashboard && dashboard[i] !== undefined) {
+			const key = adapterMergeKey(dashboard[i] as AdapterConfig);
+			if (key !== null) {
+				overridden.add(key);
+			}
+		}
+	}
+	const configFailed = checkAdapterList(
+		input.config.adapters,
+		'adapters',
+		issues
+	);
+	const codeFailed = checkAdapterList(
+		input.codeConfig?.adapters,
+		'codeConfig.adapters',
+		issues,
+		overridden
+	);
+	return configFailed || codeFailed;
 };
 
 // ---------------------------------------------------------------------------
@@ -2188,6 +2299,7 @@ const defaultAdapters = function defaultAdapters(
 
 export const compile = function compile(input: CompileInput): CompileResult {
 	const issues = new Issues();
+	const adapterFailed = checkRawAdapters(input, issues);
 	const restored = restoreHolds(input, issues);
 	// Unordered sets in the catalogue and purpose defaults are sorted before
 	// anything reads or hashes them (§2 Hash).
@@ -2196,7 +2308,19 @@ export const compile = function compile(input: CompileInput): CompileResult {
 		catalogue: canonicalCatalogue(restored.catalogue),
 		purposeDefaults: canonicalPurposeDefaults(restored.purposeDefaults),
 	};
-	const config = mergeConfig(input, issues);
+	const config = mergeConfig(
+		adapterFailed
+			? {
+					...input,
+					codeConfig:
+						input.codeConfig === undefined
+							? undefined
+							: { ...input.codeConfig, adapters: undefined },
+					config: { ...input.config, adapters: undefined },
+				}
+			: input,
+		issues
+	);
 	checkServices(config, inputs.catalogue, issues);
 	const expansion = expandPacks(inputs.packs, issues);
 	const releasePacks = new Set(
@@ -2225,7 +2349,6 @@ export const compile = function compile(input: CompileInput): CompileResult {
 	checkAttestations(config, expansion.compiled, issues);
 	checkPeriods(config, expansion.compiled, issues);
 	checkTighten(config.tighten, issues);
-	checkAdapters(config, issues);
 
 	const operations = compileOperations(
 		config,
@@ -2241,6 +2364,10 @@ export const compile = function compile(input: CompileInput): CompileResult {
 		issues
 	);
 	warnSuspended(config, inputs.catalogue, issues);
+
+	if (issues.errors.length > 0) {
+		return { errors: issues.errors, ok: false, warnings: issues.warnings };
+	}
 
 	const packs: Record<Id, CompiledPack> = {};
 	for (const id of [...expansion.compiled.keys()].sort(compareStrings)) {
