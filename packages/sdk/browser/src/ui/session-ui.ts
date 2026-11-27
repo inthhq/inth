@@ -146,6 +146,14 @@ interface SessionUIBaseOptions {
 	onActiveUIChange?: (ui: 'none' | 'banner' | 'dialog') => void;
 	/** Called when the settings surface is opened, before its dialog chunk finishes loading. @internal */
 	onSettingsOpen?: () => void;
+	/**
+	 * When true, suppresses the ordinary session banner while keeping
+	 * required links and dialog active (used when an IAB surface owns the
+	 * first layer).
+	 *
+	 * @internal
+	 */
+	suppressBanner?: () => boolean;
 }
 
 export type SessionUIOptions = SessionUIBaseOptions &
@@ -539,8 +547,12 @@ export const mountSessionUI = function mountSessionUI(
 	let surfaceToken = 0;
 	const phoneLayout = watchPhoneLayout(() => repaint.render());
 
+	const bannerAllowed = () => showBanner && options.suppressBanner?.() !== true;
 	const bannerShown = (state: SurfaceState) =>
-		showBanner && state.banner !== null && state.layout !== null && !dialogOpen;
+		bannerAllowed() &&
+		state.banner !== null &&
+		state.layout !== null &&
+		!dialogOpen;
 
 	const cancelPendingOpen = () => {
 		if (pendingOpen !== null) {
@@ -935,9 +947,10 @@ export const mountSessionUI = function mountSessionUI(
 	// oxlint-disable-next-line complexity -- The phase follows contract 1's prompt.
 	const renderBanner = function renderBanner(state: SurfaceState): boolean {
 		const live = state.banner;
+		const allowed = bannerAllowed();
 		if (
 			hold &&
-			(!showBanner ||
+			(!allowed ||
 				dialogOpen ||
 				(live !== null && live.policy !== hold.shown.banner.policy))
 		) {
@@ -945,7 +958,7 @@ export const mountSessionUI = function mountSessionUI(
 			// one the choice was made on: that is another prompt.
 			releaseHold(false);
 		}
-		if (!showBanner || dialogOpen) {
+		if (!allowed || dialogOpen) {
 			bannerPhase = 'hidden';
 		} else if (live && state.layout && !hold) {
 			bannerPhase = 'shown';

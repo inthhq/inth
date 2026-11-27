@@ -834,7 +834,11 @@ const createClient = function createClient(
 		},
 		getDeclaredVendors() {
 			const snapshot = runtime.kernel.getSnapshot();
-			return snapshot.model === 'iab'
+			const isIab =
+				snapshot.contract === 2
+					? snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true
+					: snapshot.model === 'iab';
+			return isIab
 				? NO_VENDORS
 				: (snapshot.vendors?.declared ?? NO_VENDORS);
 		},

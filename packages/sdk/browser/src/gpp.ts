@@ -30,17 +30,10 @@ import type { ConsentClient } from './consent-client.model';
  * which removes `__gpp`. Dispose it before disposing the client.
  * @throws {Error} When a CMP that has already loaded owns `__gpp`.
  */
-export const mountGPP = function mountGPP(
+export const mountGPP = (
 	client: ConsentClient,
 	options: RuntimeGPPOptions = {}
-): GPPHandle {
-	if (client.kernel.getSnapshot().contract === 2) {
-		throw new Error(
-			'@inth/sdk/gpp: `gpp` is not supported with the policies contract yet.'
-		);
-	}
-	return createGPP({ ...options, kernel: client.kernel });
-};
+): GPPHandle => createGPP({ ...options, kernel: client.kernel });
 
 export type { GPPHandle, GPPPingData } from '@inth/sdk-iab/gpp';
 export type { RuntimeGPPOptions } from '@inth/sdk-core/runtime';

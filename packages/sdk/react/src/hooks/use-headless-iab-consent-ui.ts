@@ -70,6 +70,14 @@ export const useHeadlessIABConsentUI =
 		const isIABEnabled = Boolean(iab?.config.enabled);
 
 		const kernel = useKernel();
+		const snapshot = kernel.getSnapshot();
+		const isTcfPolicy =
+			snapshot.contract === 2
+				? snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true
+				: model === 'iab';
+		const iabOwnsBanner =
+			isTcfPolicy &&
+			(snapshot.contract !== 2 || snapshot.firstLayer === 'choice');
 		const bannerSummary = useMemo(() => resolveIABBannerSummary(iab), [iab]);
 
 		const openBanner = useCallback<UseHeadlessIABConsentUIResult['openBanner']>(
@@ -175,14 +183,14 @@ export const useHeadlessIABConsentUI =
 			activeUI,
 			banner: {
 				...bannerSummary,
-				isVisible: activeUI === 'banner' && model === 'iab' && isIABEnabled,
+				isVisible: activeUI === 'banner' && iabOwnsBanner && isIABEnabled,
 				scrollLock: policyBannerScrollLock,
 			},
 			closeUI,
 			dialog: {
 				activeTab: iab?.preferenceCenterTab ?? 'purposes',
 				isLoading: Boolean(iab?.isLoadingGVL || !iab?.gvl),
-				isVisible: activeUI === 'dialog' && model === 'iab' && isIABEnabled,
+				isVisible: activeUI === 'dialog' && isTcfPolicy && isIABEnabled,
 				scrollLock: policyDialogScrollLock,
 			},
 			iab,

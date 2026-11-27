@@ -105,10 +105,6 @@ export interface CreateConsentClientContext {
 	createIAB?: ConsentRuntimeIABFactory;
 	/** Loads `@inth/sdk/iab/gpp`. Only the script-tag global supplies it. */
 	loadGPP?: GPPModuleLoader;
-	/** Whether `inth.gpp.js` has already provided a GPP module. */
-	gppProvided?: () => boolean;
-	/** Called when GPP is refused on a policies session so any pre-installed stub is removed. */
-	onGPPRefused?: () => void;
 	/** The `gpp` option when the page sets none. Off unless an entry sets it. */
 	defaultGPP?: RuntimeGPPOptions | boolean;
 	/** Mounts the prebuilt UI. Absent in the headless build. */
@@ -339,21 +335,6 @@ const assertSessionOptionsSupported = function assertSessionOptionsSupported(
 			`${pkg}: \`${option}\` is not supported with the policies contract yet.`
 		);
 	};
-	if (
-		(options.iab && options.iab.enabled !== false) ||
-		(context.createIAB !== undefined &&
-			options.iab !== false &&
-			options.iab?.enabled !== false)
-	) {
-		unsupported('iab');
-	}
-	if (
-		(options.gpp !== undefined && options.gpp !== false) ||
-		(context.gppProvided?.() === true && options.gpp !== false)
-	) {
-		context.onGPPRefused?.();
-		unsupported('gpp');
-	}
 	if (options.user !== undefined) {
 		unsupported('user');
 	}
@@ -417,6 +398,11 @@ export const createConsentClientWith = function createConsentClientWith(
 	if (options.iab && options.iab.enabled !== false && !context.createIAB) {
 		throw new Error('@inth/sdk: IAB requires the @inth/sdk/iab-client entry.');
 	}
+	// The IAB entry's mounter draws the TCF first layer and loads the ordinary
+	// session UI itself for places outside the TCF.
+	const iabMountsSessionUI = Boolean(
+		resolvedContract && context.createIAB && context.mountUI
+	);
 	const runtime = createBrowserRuntime(
 		{
 			callbacks: options.callbacks,
@@ -427,11 +413,11 @@ export const createConsentClientWith = function createConsentClientWith(
 			enabled: options.enabled,
 			experiment: options.experiment,
 			experimentalScriptRegistry: options.experimentalScriptRegistry,
-			gpp: resolvedContract ? undefined : (options.gpp ?? context.defaultGPP),
+			gpp: options.gpp ?? context.defaultGPP,
 			i18n: options.i18n,
 			iab: context.createIAB ? (options.iab ?? { enabled: true }) : undefined,
 			iframeBlocker: options.iframeBlocker,
-			loadGPP: resolvedContract ? undefined : context.loadGPP,
+			loadGPP: context.loadGPP,
 			mode: mode.factory,
 			networkBlocker: options.networkBlocker,
 			nonce: options.nonce,
@@ -761,13 +747,19 @@ export const createConsentClientWith = function createConsentClientWith(
 	const emitError = (error: unknown): void => {
 		emit('error', error instanceof Error ? error : new Error(String(error)));
 	};
+	const isSnapshotIAB = (snapshot: ConsentSnapshot): boolean =>
+		CONTRACT_TWO_BUILD && snapshot.contract === 2
+			? snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true
+			: snapshot.policyRule.model === 'iab';
 	const saveIAB = async (blanket?: 'acceptAll' | 'rejectAll') => {
 		const handle = runtime.iab;
 		const snapshot = kernel.getSnapshot();
+		const iabGvl =
+			CONTRACT_TWO_BUILD && snapshot.contract === 2
+				? handle?.getState?.()?.gvl
+				: snapshot.iab?.gvl;
 		try {
-			if (
-				!(handle && snapshot.iab?.gvl && snapshot.policyRule.model === 'iab')
-			) {
+			if (!(handle && iabGvl && isSnapshotIAB(snapshot))) {
 				throw new Error('IAB privacy settings are not ready.');
 			}
 			return await saveIABConsentSurface(
@@ -786,11 +778,11 @@ export const createConsentClientWith = function createConsentClientWith(
 		}
 	};
 	const acceptAll = (): Promise<SaveResult> =>
-		kernel.getSnapshot().policyRule.model === 'iab'
+		isSnapshotIAB(kernel.getSnapshot())
 			? saveIAB('acceptAll')
 			: saveSelection('all');
 	const rejectAll = (): Promise<SaveResult> =>
-		kernel.getSnapshot().policyRule.model === 'iab'
+		isSnapshotIAB(kernel.getSnapshot())
 			? saveIAB('rejectAll')
 			: saveSelection('none');
 
@@ -830,7 +822,7 @@ export const createConsentClientWith = function createConsentClientWith(
 				const snapshot = kernel.getSnapshot();
 				if (CONTRACT_TWO_BUILD && snapshot.contract === 2) {
 					void acceptAll();
-				} else if (snapshot.policyRule.model === 'iab') {
+				} else if (isSnapshotIAB(snapshot)) {
 					void saveIAB('acceptAll');
 				} else {
 					void saveConsentSurfaceWithOptInCheck(
@@ -978,7 +970,7 @@ export const createConsentClientWith = function createConsentClientWith(
 			}
 			const resolvedUIOptions =
 				uiOptions ?? (options.ui === false ? undefined : options.ui);
-			if (resolvedContract) {
+			if (resolvedContract && !iabMountsSessionUI) {
 				if (!context.loadSessionUI) {
 					throw new Error(
 						'@inth/sdk: this build is headless. Load inth.js, or import `mountSessionUI` from "@inth/sdk".'
@@ -1066,7 +1058,7 @@ export const createConsentClientWith = function createConsentClientWith(
 				return Promise.resolve({ ok: false });
 			}
 			const snapshot = kernel.getSnapshot();
-			if (snapshot.policyRule.model === 'iab') {
+			if (isSnapshotIAB(snapshot)) {
 				emit('error', new Error('Use saveIAB() to confirm IAB preferences.'));
 				return Promise.resolve({ ok: false });
 			}
@@ -1157,7 +1149,9 @@ export const createConsentClientWith = function createConsentClientWith(
 			};
 			if (
 				options.ui === false ||
-				(resolvedContract ? !context.loadSessionUI : !context.mountUI)
+				(resolvedContract && !iabMountsSessionUI
+					? !context.loadSessionUI
+					: !context.mountUI)
 			) {
 				return;
 			}

@@ -16,7 +16,11 @@ import type {
 	Purpose,
 	ResolvedPolicy,
 } from '@inth/policy-packs/types';
-import type { V3CommandTarget, V3Decision } from '@inth/sdk-schema/v3';
+import type {
+	V3AdapterRecord,
+	V3CommandTarget,
+	V3Decision,
+} from '@inth/sdk-schema/v3';
 
 import { decisionsTarget, operationTarget } from './wire-command.model';
 
@@ -30,7 +34,23 @@ export interface ActDraft {
 	step?: 1 | 2;
 	/** `signal.applied`: the right's activity/right pairs. */
 	bindings?: { activity: Activity; right: string }[];
+	/** Adapter records carried on the final command of a press or save. */
+	adapters?: readonly V3AdapterRecord[];
 }
+
+/** Attaches adapter records to the final draft only (NOTES 20a). */
+export const attachAdapters = function attachAdapters<T extends ActDraft>(
+	drafts: readonly T[],
+	adapters: readonly V3AdapterRecord[] | undefined
+): T[] {
+	if (adapters === undefined || adapters.length === 0 || drafts.length === 0) {
+		return [...drafts];
+	}
+	const copy = adapters.map((record) => ({ ...record }));
+	return drafts.map((draft, index) =>
+		index === drafts.length - 1 ? { ...draft, adapters: copy } : draft
+	);
+};
 
 const PURPOSE_PREFIX = 'purpose:';
 
@@ -538,6 +558,46 @@ export const saveActs = function saveActs(
 		...grantAct(keptOn, controlId),
 		...objectOn,
 	];
+};
+
+/**
+ * Repeat save for adapter-only changes (e.g. TCF vendor toggles when no mapped
+ * category changed): emits one act repeating the granted switches (or refused
+ * switches when none are granted) so the command carries the new adapter record.
+ */
+export const repeatSaveActs = function repeatSaveActs(
+	policy: ResolvedPolicy,
+	state: SessionState,
+	env: Envelope,
+	draft: ReadonlyMap<string, boolean>,
+	controlId = 'save'
+): ActDraft[] {
+	const on: V3Decision[] = [];
+	const off: V3Decision[] = [];
+	for (const [id, value] of draft) {
+		const control = env.controls.find((c) => c.id === id);
+		if (control === undefined || control.disabled === true) {
+			continue;
+		}
+		(value ? on : off).push(
+			...switchDecisions(policy, state, env, control, value)
+		);
+	}
+	if (on.length > 0) {
+		return grantAct(on, controlId);
+	}
+	if (off.length > 0) {
+		const refused = unique(off.map((d) => ({ ...d, value: false })));
+		return [
+			{
+				action: 'refuse',
+				control: controlId,
+				decisions: refused,
+				target: decisionsTarget(refused),
+			},
+		];
+	}
+	return [];
 };
 
 /** A joint-consent step: a grant by the step's actor (the caller checks who acts). */

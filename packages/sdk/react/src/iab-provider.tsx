@@ -91,9 +91,11 @@ const useKernelSelection = function useKernelSelection(
 
 export interface IABProviderProps extends Omit<
 	CreateIABOptions,
-	'kernel' | 'gvl'
+	'cmpId' | 'kernel' | 'gvl'
 > {
 	children: ReactNode;
+	/** CMP ID; optional under contract 2 when the policy's `iab-tcf` adapter supplies it. */
+	cmpId?: number;
 	gvl?: GlobalVendorList | null;
 }
 
@@ -170,7 +172,15 @@ export const IABProvider = ({ children, ...options }: IABProviderProps) => {
 		if (selection.kernel.getSnapshot().externalPermissions) {
 			return;
 		}
-		const next = createIAB({ ...optionsRef.current, kernel: selection.kernel });
+		const next = createIAB({
+			...optionsRef.current,
+			cmpId:
+				optionsRef.current.cmpId ??
+				(selection.kernel.getSnapshot().contract === 2
+					? 0
+					: (undefined as unknown as number)),
+			kernel: selection.kernel,
+		});
 		handleRef.current = { handle: next, selection };
 		setMountedHandle({ handle: next, selection });
 		const queued = queuedRef.current;
@@ -274,9 +284,53 @@ export const useIAB = function useIAB(): ReactIABState | null {
 		);
 	}
 
+	const handle = iabContext?.handle ?? null;
+	const isContractTwo = kernel.getSnapshot().contract === 2;
+	const subscribeIAB = useCallback(
+		(listener: () => void) => {
+			if (isContractTwo) {
+				const unsubHandle = handle?.subscribe?.(listener);
+				const unsubKernel = kernel.subscribe(listener);
+				return () => {
+					unsubHandle?.();
+					unsubKernel();
+				};
+			}
+			return kernel.subscribe(listener);
+		},
+		[handle, isContractTwo, kernel]
+	);
+	const cachedStateRef = useRef<Readonly<KernelIABState> | null>(null);
+	const getIABSnapshot = useCallback((): Readonly<KernelIABState> | null => {
+		if (!isContractTwo) {
+			return kernel.getSnapshot().iab;
+		}
+		const next = handle?.getState?.() ?? null;
+		const prev = cachedStateRef.current;
+		if (
+			prev &&
+			next &&
+			prev.enabled === next.enabled &&
+			prev.cmpId === next.cmpId &&
+			prev.gvl === next.gvl &&
+			prev.tcString === next.tcString &&
+			prev.purposeConsents === next.purposeConsents &&
+			prev.purposeLegitimateInterests === next.purposeLegitimateInterests &&
+			prev.vendorConsents === next.vendorConsents &&
+			prev.vendorLegitimateInterests === next.vendorLegitimateInterests &&
+			prev.specialFeatureOptIns === next.specialFeatureOptIns &&
+			prev.adTechProviders === next.adTechProviders &&
+			prev.adTechProviderConsents === next.adTechProviderConsents
+		) {
+			return prev;
+		}
+		cachedStateRef.current = next;
+		return next;
+	}, [handle, isContractTwo, kernel]);
+
 	const iab = useSyncExternalStore(
-		(listener) => kernel.subscribe(listener),
-		() => kernel.getSnapshot().iab,
+		subscribeIAB,
+		getIABSnapshot,
 		() => kernel.getServerSnapshot().iab
 	);
 
@@ -284,7 +338,6 @@ export const useIAB = function useIAB(): ReactIABState | null {
 		if (!iab) {
 			return null;
 		}
-		const handle = iabContext?.handle;
 		const noop = () => {
 			// Intentionally empty.
 		};
@@ -339,7 +392,7 @@ export const useIAB = function useIAB(): ReactIABState | null {
 				(mounted) => mounted.setVendorLegitimateInterest
 			),
 		};
-	}, [iab, iabContext]);
+	}, [handle, iab, iabContext]);
 };
 
 export type { CreateIABOptions, IABHandle };

@@ -105,22 +105,38 @@ const mergeRecords = function mergeRecords(
  * not IAB gets no `__tcfapi`. A policy that changes away from IAB unmounts
  * the CMP, and a new `cmpId` mounts a new one.
  */
+const nextVueIABCmpId = (
+	snapshot: ConsentSnapshot,
+	configuredCmpId: number | undefined
+): number | null | 'pending' => {
+	if (snapshot.contract === 2) {
+		if (snapshot.policy === null && configuredCmpId === undefined) {
+			return 'pending';
+		}
+		const adapterCmpId = (
+			snapshot.policy?.adapters?.find((a) => a.kind === 'iab-tcf')?.options as
+				| { cmpId?: number }
+				| undefined
+		)?.cmpId;
+		return adapterCmpId ?? configuredCmpId ?? 0;
+	}
+	const cmpId = configuredCmpId ?? snapshot.iab?.cmpId;
+	return snapshot.policyRule.model === 'iab' &&
+		typeof cmpId === 'number' &&
+		Number.isInteger(cmpId) &&
+		cmpId > 0
+		? cmpId
+		: null;
+};
+
 const mountIABUnderIABPolicy: NonNullable<ConsentRuntimeModules['mountIAB']> = (
 	options
 ) => {
 	let unmount: (() => void) | null = null;
 	let mountedCmpId: number | null = null;
 	const sync = () => {
-		const snapshot = options.kernel.getSnapshot();
-		const cmpId = options.iab.cmpId ?? snapshot.iab?.cmpId;
-		const next =
-			snapshot.policyRule.model === 'iab' &&
-			typeof cmpId === 'number' &&
-			Number.isInteger(cmpId) &&
-			cmpId > 0
-				? cmpId
-				: null;
-		if (next === mountedCmpId) {
+		const next = nextVueIABCmpId(options.kernel.getSnapshot(), options.iab.cmpId);
+		if (next === 'pending' || next === mountedCmpId) {
 			return;
 		}
 		unmount?.();
@@ -349,13 +365,31 @@ export const createVueConsentKernelContext =
 			iabGuard.check(next);
 		});
 		const iab = shallowRef(runtime.iab ?? undefined);
+		const iabStoreRevision = shallowRef(0);
+		let unsubscribeIabStore: (() => void) | null = null;
+		const followIabStore = () => {
+			unsubscribeIabStore?.();
+			unsubscribeIabStore =
+				iab.value?.subscribe?.(() => {
+					iabStoreRevision.value += 1;
+				}) ?? null;
+			iabStoreRevision.value += 1;
+		};
+		followIabStore();
 		const unsubscribeIab = runtime.subscribe(() => {
 			iab.value = runtime.iab ?? undefined;
+			followIabStore();
 		});
 
-		const init = computed<VueConsentDisplayData | undefined>((previous) =>
-			reuseDisplayData(snapshotToDisplayData(snapshot.value), previous)
-		);
+		const init = computed<VueConsentDisplayData | undefined>((previous) => {
+			void iabStoreRevision.value;
+			const state =
+				snapshot.value.contract === 2 ? (iab.value?.getState?.() ?? null) : null;
+			return reuseDisplayData(
+				snapshotToDisplayData(snapshot.value, state),
+				previous
+			);
+		});
 		const activeUI = computed<ConsentActiveUI>({
 			get: () => toVueActiveUI(snapshot.value.activeUI),
 			// Explicit navigation supersedes a pending save.
@@ -451,6 +485,8 @@ export const createVueConsentKernelContext =
 			clearRecords: () => runtime.clearRecords(),
 			dispose() {
 				active = false;
+				unsubscribeIabStore?.();
+				unsubscribeIabStore = null;
 				unsubscribeIab();
 				unsubscribe();
 				borrowedLoader?.dispose();

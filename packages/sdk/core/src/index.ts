@@ -542,6 +542,8 @@ export {
 	IABUnavailableError,
 	policyNeedsIAB,
 } from './libs/iab-unavailable-error';
+export type { IABGateNeeds, IABVendorGateCheck } from './modules/gate-key';
+export type { SnapshotAdapter } from './consent-kernel.model';
 export type {
 	WebViewConsentSource,
 	WebViewConsentState,

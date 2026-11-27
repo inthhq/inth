@@ -30,12 +30,52 @@ export type LoaderRule =
 	| { readonly anyOf: readonly string[] }
 	| { readonly allOf: readonly string[] };
 
+/** IAB TCF needs declared on a contract-2 gate. */
+export interface IABGateNeeds {
+	readonly vendorId?: number | string;
+	readonly purposes?: readonly number[];
+	readonly legIntPurposes?: readonly number[];
+	readonly specialFeatures?: readonly number[];
+}
+
+/** Vendor check registered by the TCF module on a contract-2 session. */
+export type IABVendorGateCheck = (needs: IABGateNeeds) => boolean;
+
+/** Normalizes modern `iab` or legacy top-level IAB fields into {@link IABGateNeeds}. */
+export const iabNeedsFrom = function iabNeedsFrom(target: {
+	iab?: IABGateNeeds;
+	vendorId?: number | string;
+	iabPurposes?: readonly number[];
+	iabLegIntPurposes?: readonly number[];
+	iabSpecialFeatures?: readonly number[];
+}): IABGateNeeds | undefined {
+	if (target.iab !== undefined) {
+		return target.iab;
+	}
+	if (
+		target.vendorId !== undefined ||
+		target.iabPurposes?.length ||
+		target.iabLegIntPurposes?.length ||
+		target.iabSpecialFeatures?.length
+	) {
+		return {
+			legIntPurposes: target.iabLegIntPurposes,
+			purposes: target.iabPurposes,
+			specialFeatures: target.iabSpecialFeatures,
+			vendorId: target.vendorId,
+		};
+	}
+	return undefined;
+};
+
 /** The gate fields a script, tag, iframe or network rule can carry. */
 export interface GateDeclaration {
 	service?: string;
 	operation?: string;
 	purpose?: string;
 	load?: LoaderRule;
+	/** IAB TCF needs; checked alongside the purpose gate when `iab-tcf` applies. */
+	iab?: IABGateNeeds;
 	/** @deprecated Use `purpose` or `service`. */
 	category?: HasCondition<AllConsentNames>;
 	/** @deprecated Use `service`. */
@@ -82,7 +122,7 @@ export const purposeKey = function purposeKey(
 /** The snapshot fields a declaration's gate is read from. */
 export type KeySource = Pick<
 	ConsentSnapshot,
-	'codeServices' | 'gates' | 'policy' | 'registration'
+	'codeServices' | 'gates' | 'iabVendorCheck' | 'policy' | 'registration'
 >;
 
 /**
@@ -141,6 +181,26 @@ export const operationKeyOf = function operationKeyOf(
 const isOpen = (snapshot: KeySource, key: string | null): boolean =>
 	key !== null && snapshot.gates?.get(key)?.open === true;
 
+const applyIABCheck = function applyIABCheck(
+	result: DeclarationGate,
+	declaration: GateDeclaration,
+	snapshot: KeySource
+): DeclarationGate {
+	if (!result.open || declaration.iab === undefined) {
+		return result;
+	}
+	const hasTcf =
+		snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true;
+	if (!hasTcf) {
+		return result;
+	}
+	const check = snapshot.iabVendorCheck;
+	if (!check || check(declaration.iab) !== true) {
+		return { ...result, open: false };
+	}
+	return result;
+};
+
 /**
  * Whether a declaration may run in a contract-2 snapshot, with the gate it
  * read. A category tree reads `treeHas`, which callers pass so this module
@@ -163,12 +223,20 @@ export const declarationGate = function declarationGate(
 			('anyOf' in load
 				? keys.some((key) => isOpen(snapshot, key))
 				: keys.every((key) => isOpen(snapshot, key)));
-		return { gate: null, open, operation: null };
+		return applyIABCheck(
+			{ gate: null, open, operation: null },
+			declaration,
+			snapshot
+		);
 	}
 	const key = operationKeyOf(declaration, snapshot);
 	if (key !== null) {
 		const gate = snapshot.gates?.get(key) ?? null;
-		return { gate, open: gate?.open === true, operation: key };
+		return applyIABCheck(
+			{ gate, open: gate?.open === true, operation: key },
+			declaration,
+			snapshot
+		);
 	}
 	const tree = declaration.category;
 	const necessary = purposeKey('necessary', snapshot);
@@ -186,5 +254,9 @@ export const declarationGate = function declarationGate(
 		typeof tree === 'object' &&
 		treeHas(tree, leafKey) &&
 		(!declaration.alwaysLoad || isOpen(snapshot, necessary));
-	return { gate: null, open, operation: null };
+	return applyIABCheck(
+		{ gate: null, open, operation: null },
+		declaration,
+		snapshot
+	);
 };

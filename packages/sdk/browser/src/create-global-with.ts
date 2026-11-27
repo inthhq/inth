@@ -533,16 +533,10 @@ export const createGlobalWith = function createGlobalWith(
 	// Resolved by `inth.gpp.js`. Until then a client's GPP waits; pages
 	// without the add-on never load it.
 	const gppModule = createDeferred<{ createGPP: ConsentRuntimeGPPFactory }>();
-	let gppProvided = false;
-	let cleanupGPPStub: (() => void) | undefined;
 	const clientContext: CreateConsentClientContext = {
 		...context,
 		defaultGPP: true,
-		gppProvided: () => gppProvided,
 		loadGPP: () => gppModule.promise,
-		onGPPRefused: () => {
-			cleanupGPPStub?.();
-		},
 		scriptTag: true,
 	};
 	// Created lazily only when `ready()` waits before `init()`, so a throwing
@@ -706,18 +700,6 @@ export const createGlobalWith = function createGlobalWith(
 			require().processIframes();
 		},
 		provideGPP(module) {
-			gppProvided = true;
-			cleanupGPPStub = module.destroyGPPStub;
-			if (
-				client &&
-				client.getSnapshot().contract === 2 &&
-				client.options.gpp !== false
-			) {
-				cleanupGPPStub?.();
-				throw new Error(
-					`${context.pkg ?? '@inth/sdk'}: \`gpp\` is not supported with the policies contract yet.`
-				);
-			}
 			gppModule.resolve(module);
 		},
 		publishDevToolsLauncher: context.publishDevToolsLauncher,

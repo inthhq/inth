@@ -6,6 +6,7 @@
 import { warnInDevelopment } from '../../libs/is-production';
 import type { Script } from '../../libs/script-loader/script.model';
 import { loaderRuleOf } from '../catalogue-rule';
+import { iabNeedsFrom } from '../gate-key';
 import type { GateDeclaration } from '../gate-key';
 
 /** What decides the gate of a script that sets `alwaysLoad`, as `operationKeyOf` reads it. */
@@ -44,6 +45,7 @@ export const scriptDeclaration = function scriptDeclaration(
 	return {
 		alwaysLoad: script.alwaysLoad,
 		category: script.category,
+		iab: iabNeedsFrom(script),
 		load: loaderRuleOf(script),
 		operation: script.operation,
 		purpose: script.purpose,

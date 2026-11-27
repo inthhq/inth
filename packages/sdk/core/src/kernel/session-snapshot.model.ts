@@ -255,6 +255,7 @@ const resolveSessionGates = (
  * The next contract-2 snapshot. Fields whose value did not change keep
  * their reference, so `===` stays a valid change check.
  */
+// oxlint-disable-next-line complexity -- Maps every session snapshot field in one place.
 export const nextSessionSnapshot = function nextSessionSnapshot(
 	current: ConsentSnapshot,
 	input: SessionSnapshotInput,
@@ -292,6 +293,7 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 		externalPermissions,
 		firstLayer,
 		gates,
+		iabVendorCheck: session?.iabVendorCheck ?? null,
 		model: 'policy-packs',
 		nextDeadline: nextDeadlineOf(gates),
 		policy: session?.policy ?? null,

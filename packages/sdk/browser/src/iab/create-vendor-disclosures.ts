@@ -80,7 +80,7 @@ const createPolicyLinks = (
  */
 const appendFeaturesStandardText = (
 	content: DocumentFragment,
-	snapshot: ConsentSnapshot,
+	gvl: GlobalVendorList | null | undefined,
 	row: HeadlessIABProcessedVendor,
 	copy: SurfaceCopy
 ): void => {
@@ -91,7 +91,7 @@ const appendFeaturesStandardText = (
 		h(
 			'p',
 			{ 'data-testid': 'iab-vendor-features-standard-text' },
-			snapshot.iab?.gvl?.standardTexts?.features ||
+			gvl?.standardTexts?.features ||
 				copy.t.iab.preferenceCenter.features?.description ||
 				''
 		)
@@ -105,16 +105,18 @@ const appendFeaturesStandardText = (
  * @param snapshot - Current consent state containing the GVL definitions.
  * @param vendor - Registered or custom vendor to describe.
  * @param copy - Resolved translations and preferred language.
+ * @param gvlOverride - Optional GVL from the contract-2 TCF store.
  * @returns Disclosure content to append after the vendor's consent controls.
  */
 export const createVendorDisclosures = (
 	snapshot: ConsentSnapshot,
 	vendor: Vendor,
-	copy: SurfaceCopy
+	copy: SurfaceCopy,
+	gvlOverride?: GlobalVendorList | null
 ): DocumentFragment => {
 	const content = document.createDocumentFragment();
 	const t = copy.t.iab.preferenceCenter.vendorList;
-	const gvl = snapshot.iab?.gvl;
+	const gvl = gvlOverride ?? snapshot.iab?.gvl;
 	const custom = 'privacyPolicyUrl' in vendor;
 	const row = custom
 		? mapCustomVendor(vendor)
@@ -185,7 +187,7 @@ export const createVendorDisclosures = (
 		standardRetention
 	);
 	appendGroup(t.features, row.features, gvl?.features);
-	appendFeaturesStandardText(content, snapshot, row, copy);
+	appendFeaturesStandardText(content, gvl, row, copy);
 	appendGroup(t.specialFeatures, row.specialFeatures, gvl?.specialFeatures);
 	appendGroup(t.dataCategories, row.dataDeclaration ?? [], gvl?.dataCategories);
 	content.append(createStorageDisclosures(row, copy, standardRetention));

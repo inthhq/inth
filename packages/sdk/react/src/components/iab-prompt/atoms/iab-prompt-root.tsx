@@ -14,6 +14,7 @@ import { useIABConsentManager } from '~/hooks/use-iab-manager';
 import { useLateEntry } from '~/hooks/use-late-entry';
 import { useTextDirection } from '~/hooks/use-text-direction';
 import type { CSSPropertiesWithVars } from '~/types/theme';
+import { useKernel } from '~/use-kernel';
 import { useUIConfig } from '~/use-ui-config';
 import { mergeSlotProps } from '~/utils/merge-slot-props';
 
@@ -25,6 +26,21 @@ import {
 import { IABConsentBannerOverlay } from './iab-prompt-overlay';
 
 const DEFAULT_MODELS: CoreTypes.Model[] = ['iab'];
+
+const matchesBannerModel = (
+	snapshot: CoreTypes.ConsentSnapshot,
+	model: CoreTypes.Model | null,
+	models: readonly CoreTypes.Model[]
+): boolean => {
+	if (snapshot.contract === 2) {
+		return (
+			snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true &&
+			snapshot.firstLayer === 'choice' &&
+			models.includes('iab')
+		);
+	}
+	return model !== null && models.includes(model);
+};
 
 interface IABConsentBannerRootProps extends HTMLAttributes<HTMLDivElement> {
 	children: ReactNode;
@@ -67,14 +83,15 @@ const IABConsentBannerRootChildren = createForwardRef<
 		const activeUI = useActiveUI();
 		const { components } = useUIConfig();
 		const model = useModel();
+		const kernel = useKernel();
+		const snapshot = kernel.getSnapshot();
 		const translations = useTranslations();
 		const textDirection = useTextDirection(translations?.language ?? 'en');
 		const sheetsReady = useSurfaceSheetsReady(IAB_FIRST_PAINT_SHEETS, noStyle);
 		const shouldShowBanner =
 			sheetsReady &&
-			model !== null &&
 			activeUI === 'banner' &&
-			models.includes(model);
+			matchesBannerModel(snapshot, model, models);
 		// A banner that arrives after the page painted fades in.
 		const lateEntry = useLateEntry(shouldShowBanner) && !disableAnimation;
 		const contentStyle = mergeSlotProps(components?.['iab-banner']?.root, {

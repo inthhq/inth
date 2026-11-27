@@ -287,13 +287,21 @@ export class IABConsentBanner {
 	protected readonly textDirection = computed(() =>
 		getTextDirection(this.#consent.translations()?.language)
 	);
-	readonly #shouldShow = computed(
-		() =>
+	readonly #shouldShow = computed(() => {
+		const snap = this.#consent.snapshot();
+		const modelMatches =
+			snap.contract === 2
+				? snap.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true &&
+					snap.firstLayer === 'choice' &&
+					this.models().includes('iab')
+				: this.models().includes(this.#consent.model());
+		return (
 			this.#consent.hasConsentUi() &&
 			this.#consent.activeUI() === 'banner' &&
-			this.models().includes(this.#consent.model()) &&
+			modelMatches &&
 			this.#iab()?.config.enabled === true
-	);
+		);
+	});
 	/** @internal */
 	protected readonly visibility = bannerVisibility(() => this.#shouldShow());
 	/** @internal */

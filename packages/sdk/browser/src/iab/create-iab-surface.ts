@@ -18,6 +18,11 @@ import { resolveCopy } from '../ui/resolve-copy';
 import type { Surface, SurfaceContext } from '../ui/surface.model';
 import { createIABPreferences } from './create-iab-preferences';
 import type { IABPreferences } from './create-iab-preferences';
+import {
+	iabOwnsFirstLayer,
+	isIabActive,
+	readIabState,
+} from './iab-state-source';
 
 /** One IAB banner/dialog lifecycle on the client's existing kernel. */
 export const createIABSurface = (
@@ -65,6 +70,11 @@ export const createIABSurface = (
 	let rendered: {
 		ui: string;
 		snapshot: ConsentSnapshot;
+		gvl: ReturnType<typeof readIabState> extends infer S
+			? S extends { gvl: infer G } | null
+				? G | null | undefined
+				: never
+			: never;
 		ready: boolean;
 		loadFailed: boolean;
 	} | null = null;
@@ -205,7 +215,7 @@ export const createIABSurface = (
 				h('div', { class: css(classes.dialog.body) }, preferences.element)
 			);
 		} else {
-			const summary = resolveIABBannerSummary(snapshot.iab);
+			const summary = resolveIABBannerSummary(readIabState(client, snapshot));
 			const bannerCopy = resolveIABBannerCopy(
 				t,
 				summary,
@@ -407,21 +417,23 @@ export const createIABSurface = (
 				? rendered.ui
 				: snapshot.activeUI;
 		if (
-			snapshot.policyRule.model !== 'iab' ||
+			!isIabActive(snapshot) ||
 			!ui ||
 			ui === 'none' ||
-			(ui === 'banner' && options.banner === false) ||
+			(ui === 'banner' &&
+				(options.banner === false || !iabOwnsFirstLayer(snapshot))) ||
 			(ui === 'dialog' && options.dialog === false)
 		) {
 			clear();
 			return;
 		}
+		const iabState = readIabState(client, snapshot);
 		if (
 			rendered &&
 			rendered.ui === ui &&
 			rendered.ready === ready &&
 			rendered.loadFailed === loadFailed &&
-			rendered.snapshot.iab?.gvl === snapshot.iab?.gvl &&
+			rendered.gvl === iabState?.gvl &&
 			rendered.snapshot.translations === snapshot.translations &&
 			rendered.snapshot.policyRule === snapshot.policyRule &&
 			rendered.snapshot.branding === snapshot.branding &&
@@ -435,20 +447,33 @@ export const createIABSurface = (
 		const entering = rendered?.ui !== ui;
 		clear();
 		build(snapshot, ui === 'dialog', entering);
-		rendered = { loadFailed, ready, snapshot, ui };
+		rendered = { gvl: iabState?.gvl, loadFailed, ready, snapshot, ui };
 	};
+	let unsubscribeStore: (() => void) | null = null;
 	const watch = (handle: ConsentRuntimeIABHandle | null): void => {
+		unsubscribeStore?.();
+		unsubscribeStore = null;
 		ready = false;
 		loadFailed = false;
 		if (!handle) {
 			sync(client.getSnapshot());
 			return;
 		}
+		unsubscribeStore =
+			handle.subscribe?.(() => {
+				if (!disposed && client.runtime.iab === handle) {
+					const currentGvl = readIabState(client, client.getSnapshot())?.gvl;
+					if (currentGvl) {
+						ready = true;
+					}
+					sync(client.getSnapshot());
+				}
+			}) ?? null;
 		void (async () => {
 			try {
 				await handle.whenReady?.();
 				if (!disposed && client.runtime.iab === handle) {
-					ready = Boolean(client.getSnapshot().iab?.gvl);
+					ready = Boolean(readIabState(client, client.getSnapshot())?.gvl);
 				}
 			} catch {
 				if (!disposed && client.runtime.iab === handle) {
@@ -465,6 +490,8 @@ export const createIABSurface = (
 	return {
 		destroy: () => {
 			disposed = true;
+			unsubscribeStore?.();
+			unsubscribeStore = null;
 			unsubscribe();
 			clear();
 		},

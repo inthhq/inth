@@ -93,22 +93,30 @@ const gvl = computed(() => initValue.value?.gvl ?? null);
 const customVendors = computed(() => initValue.value?.customVendors ?? []);
 
 const hasConsentUi = useHasConsentUi();
-const isOpen = computed(() => {
-	if (!hasConsentUi.value) {
-		return false;
-	}
+const isIabBannerPolicy = () => {
+	const current = snapshot.value;
 	const models = config.value.iabBannerModels;
-	const { model } = snapshot.value.policyRule;
-	const matchesModel =
-		!models?.length ||
-		(model !== undefined && model !== 'none' && models.includes(model));
+	if (current.contract === 2) {
+		return (
+			current.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true &&
+			current.firstLayer === 'choice' &&
+			(!models?.length || models.includes('iab'))
+		);
+	}
+	const { model } = current.policyRule;
 	return (
-		activeUI.value === 'banner' &&
-		snapshot.value.policyRule.model === 'iab' &&
-		Boolean(gvl.value || initValue.value?.gvlReference) &&
-		matchesModel
+		model === 'iab' &&
+		(!models?.length || models.includes(model))
 	);
-});
+};
+
+const isOpen = computed(
+	() =>
+		hasConsentUi.value &&
+		activeUI.value === 'banner' &&
+		isIabBannerPolicy() &&
+		Boolean(gvl.value || initValue.value?.gvlReference)
+);
 const disableAnimation = computed(() =>
 	Boolean(props.disableAnimation ?? toValue(config).disableAnimation)
 );

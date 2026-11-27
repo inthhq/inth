@@ -313,6 +313,7 @@ export interface DecodedTCString {
 	cmpVersion: number;
 	consentLanguage: string;
 	isServiceSpecific: boolean;
+	publisherCountryCode: string;
 	purposeConsents: Record<number, boolean>;
 	purposeLegitimateInterests: Record<number, boolean>;
 	vendorConsents: Record<number, boolean>;
@@ -381,6 +382,7 @@ export const decodeTCString = async function decodeTCString(
 		isServiceSpecific: tcModel.isServiceSpecific,
 		lastUpdated: tcModel.lastUpdated,
 		policyVersion: tcModel.policyVersion as number,
+		publisherCountryCode: tcModel.publisherCountryCode,
 		publisherRestrictions: readPublisherRestrictions(
 			tcModel.publisherRestrictions,
 			tcModel.isServiceSpecific,

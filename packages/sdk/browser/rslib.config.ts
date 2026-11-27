@@ -197,6 +197,16 @@ const scriptTagLib = function scriptTagLib(name: string, entry: string) {
 							'./create-runtime-static'
 						),
 						partsModule(name),
+						// `inth.iab.js` loads `inth.session.js` beside itself for regions
+						// outside the TCF.
+						...(name === 'inth.iab'
+							? [
+									new rspack.NormalModuleReplacementPlugin(
+										/^\.\/load-session-ui$/u,
+										'./load-session-ui-script'
+									),
+								]
+							: []),
 						// The write code is in the file already: no loader, no preload.
 						new rspack.NormalModuleReplacementPlugin(
 							/^\.\/writer-loader(?:\.js)?$/u,

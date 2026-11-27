@@ -17,6 +17,8 @@ export {
 	type SessionKernelConfig,
 	createSessionKernel,
 } from '../kernel/session-kernel';
+export { getKernelSession, onKernelSession } from './session-kernel-bridge';
+export type { IABGateNeeds, IABVendorGateCheck } from '../modules/gate-key';
 export type { SessionSnapshot } from '../kernel/session-snapshot.model';
 export { type PolicyPacksOptions, policyPacks } from './policy-packs';
 export {

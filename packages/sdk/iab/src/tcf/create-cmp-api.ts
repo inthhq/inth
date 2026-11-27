@@ -62,15 +62,24 @@ export const createCMPApi = function createCMPApi(
 	config: CMPApiConfig
 ): CMPApi {
 	// Vendors read these two fields from `__tcfapi` ping, so an unusable CMP ID
-	// must fail here rather than be reported as if it were valid.
-	const cmpId = assertValidCmpId(config.cmpId);
+	// must fail here rather than be reported as if it were valid. When TCF does
+	// not apply and no CMP ID was supplied (e.g. EU-only TCF on a policies
+	// session), allow 0 for the outside-TCF response.
+	const tcfInitiallyApplies = config.gdprApplies ?? true;
+	const cmpId =
+		!tcfInitiallyApplies && (config.cmpId === undefined || config.cmpId === 0)
+			? 0
+			: assertValidCmpId(config.cmpId);
 	const cmpVersion = config.cmpVersion ?? CMP_VERSION_NUMBER;
+	const defaultPublisherCC =
+		(config as CMPApiConfig & { publisherCountryCode?: string })
+			.publisherCountryCode ?? 'US';
 	let { gvl } = config;
 	/**
 	 * Whether the visitor's policy uses IAB TCF. `__tcfapi` reports it as
 	 * `gdprApplies`, the CMP API's name for it.
 	 */
-	let tcfApplies = config.gdprApplies ?? true;
+	let tcfApplies = tcfInitiallyApplies;
 
 	let tcString = '';
 	/** The AC string confirmed with `tcString`, if any. */
@@ -125,11 +134,15 @@ export const createCMPApi = function createCMPApi(
 		);
 		// Restrictions always come from the string vendors receive.
 		let restrictions: Record<number, Record<number, number>> = {};
+		let publisherCC = defaultPublisherCC;
 
 		if (string) {
 			try {
 				const decoded = await decodeTCString(string);
 				restrictions = toTCDataRestrictions(decoded.publisherRestrictions);
+				if (decoded.publisherCountryCode) {
+					publisherCC = decoded.publisherCountryCode;
+				}
 				if (!consentData) {
 					// oxlint-disable-next-line prefer-destructuring -- Preserve declaration order, interface shape, and public compatibility.
 					purposeConsents = decoded.purposeConsents;
@@ -162,7 +175,7 @@ export const createCMPApi = function createCMPApi(
 				legitimateInterests: {},
 				restrictions,
 			},
-			publisherCC: 'US',
+			publisherCC,
 			purpose: {
 				consents: purposeConsents,
 				legitimateInterests: purposeLegitInterests,

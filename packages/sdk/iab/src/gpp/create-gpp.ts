@@ -12,6 +12,7 @@ import type {
 import type { ConsentRuntimeGPPFactoryOptions } from '@inth/sdk-core/runtime';
 import { consentPending } from '@inth/sdk-core/surface-state';
 
+import { createSessionGPP } from '../session/create-session-gpp';
 import { isValidCmpId, MAX_CMP_ID } from '../tcf/cmp-id.model';
 import { createGPPCmpApi } from './create-gpp-cmp-api';
 import type { GPPSectionState, GPPState } from './create-gpp-cmp-api';
@@ -129,6 +130,9 @@ export const createGPPRuntime = function createGPPRuntime(
 	options: CreateGPPOptions,
 	dependencies: GPPRuntimeDependencies
 ): GPPHandle {
+	if (options.kernel.getSnapshot().contract === 2) {
+		return createSessionGPP(options, dependencies);
+	}
 	const {
 		kernel,
 		mspaMode,
@@ -353,10 +357,5 @@ export const createGPPRuntime = function createGPPRuntime(
 export const createGPP = function createGPP(
 	options: CreateGPPOptions
 ): GPPHandle {
-	if (options.kernel.getSnapshot().contract === 2) {
-		throw new Error(
-			'@inth/sdk/iab/gpp: `gpp` is not supported with the policies contract yet.'
-		);
-	}
 	return createGPPRuntime(options, { parseTCFEUSection });
 };

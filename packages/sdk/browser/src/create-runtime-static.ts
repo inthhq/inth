@@ -7,7 +7,7 @@
  * bundled anyway, so that only adds the on-demand wrapper and mounts them a
  * tick late. This mounts them as it mounts the rest.
  */
-import { watchRevocationReload } from '@inth/sdk-core';
+import { CONTRACT_TWO_BUILD, watchRevocationReload } from '@inth/sdk-core';
 import { createClearOnRevocation } from '@inth/sdk-core/modules/clear-on-revocation';
 import { createIframeBlocker } from '@inth/sdk-core/modules/iframe-blocker';
 import { createNetworkBlocker } from '@inth/sdk-core/modules/network-blocker';
@@ -33,9 +33,10 @@ export const createBrowserRuntime = function createBrowserRuntime(
 	options: ConsentRuntimeOptions,
 	client: Pick<ConsentRuntimeOptions, 'contract' | 'projectUrl'> = {}
 ): ConsentRuntime {
-	const runtimeOptions = client.contract
-		? { ...options, contract: client.contract, projectUrl: client.projectUrl }
-		: options;
+	const runtimeOptions =
+		CONTRACT_TWO_BUILD && client.contract
+			? { ...options, contract: client.contract, projectUrl: client.projectUrl }
+			: options;
 	return createConsentRuntimeWith(runtimeOptions, {
 		connectConsentSource,
 		createClearOnRevocation,
