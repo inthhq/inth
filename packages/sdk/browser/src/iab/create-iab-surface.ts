@@ -263,7 +263,10 @@ export const createIABSurface = (
 		}
 		headerCopy.append(
 			...renderLegalLinks({
-				keys: surfaceOptions.legalLinks,
+				keys:
+					dialog && surfaceOptions.legalLinks === undefined
+						? bannerOptions.legalLinks
+						: surfaceOptions.legalLinks,
 				labels: all.legalLinks,
 				legalLinks: ctx.legalLinks,
 				noStyle,
