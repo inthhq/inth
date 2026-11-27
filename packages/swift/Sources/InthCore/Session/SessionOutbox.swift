@@ -504,6 +504,15 @@ public final class SessionOutbox: @unchecked Sendable {
                       !exp.arm.isEmpty, exp.arm.utf16.count <= SessionWire.experimentMaxChars
                 else { return false }
             }
+            if let adapters = act.command.adapters {
+                guard adapters.count <= SessionWire.commandMaxAdapters,
+                      adapters.allSatisfy({ r in
+                          SessionWire.isValidAdapterVersion(r.version)
+                              && r.output.utf16.count <= SessionWire.adapterRecordMaxChars
+                              && (r.nativeInput?.utf16.count ?? 0) <= SessionWire.adapterRecordMaxChars
+                      })
+                else { return false }
+            }
             if let seq = act.seq {
                 let stream = streamKey(subjectId: act.subjectId, property: act.property)
                 if let ledger = decoded.streams[stream], seq <= ledger.settled {

@@ -137,6 +137,8 @@ public struct CoreConfig: @unchecked Sendable {
     public let onIdentityTokenExpired: (@Sendable () async throws -> String?)?
     /// Optional A/B experiment on consent UI look (`theme` tokens and action styles).
     public let experiment: SessionExperiment?
+    /// Optional identity token known at launch so the policies session starts signed in.
+    public let identityToken: String?
 
     /// Internal API for tests and first-party fixtures. Apps install through
     /// `InthApple.install(InthAppleConfiguration(backendURL:))`.
@@ -170,7 +172,8 @@ public struct CoreConfig: @unchecked Sendable {
         adTechProviders: [AdTechProvider]? = nil,
         customVendors: [IABCustomVendor] = [],
         onIdentityTokenExpired: (@Sendable () async throws -> String?)? = nil,
-        experiment: SessionExperiment? = nil
+        experiment: SessionExperiment? = nil,
+        identityToken: String? = nil
     ) {
         self.store = store
         precondition(
@@ -205,6 +208,7 @@ public struct CoreConfig: @unchecked Sendable {
         self.customVendors = customVendors
         self.onIdentityTokenExpired = onIdentityTokenExpired
         self.experiment = experiment
+        self.identityToken = identityToken
     }
 }
 

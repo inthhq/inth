@@ -344,6 +344,9 @@ public struct SessionOptions: Sendable {
     public var experiment: SessionExperiment?
     /// Random value source in `[0, 1)` used when Inth assigns an experiment arm.
     public var random: @Sendable () -> Double
+    /// Optional identity token known at launch so the first `/v1/consent/state` read
+    /// starts signed in (`initialIdentity` in session.ts).
+    public var identityToken: String?
 
     public init(
         property: String? = nil,
@@ -363,7 +366,8 @@ public struct SessionOptions: Sendable {
         onDiagnostic: (@Sendable (String, String?) -> Void)? = nil,
         onIdentityTokenExpired: (@Sendable () async throws -> String?)? = nil,
         experiment: SessionExperiment? = nil,
-        random: @escaping @Sendable () -> Double = { Double.random(in: 0 ..< 1) }
+        random: @escaping @Sendable () -> Double = { Double.random(in: 0 ..< 1) },
+        identityToken: String? = nil
     ) {
         self.property = property
         self.subjectId = subjectId
@@ -383,5 +387,6 @@ public struct SessionOptions: Sendable {
         self.onIdentityTokenExpired = onIdentityTokenExpired
         self.experiment = experiment
         self.random = random
+        self.identityToken = identityToken
     }
 }

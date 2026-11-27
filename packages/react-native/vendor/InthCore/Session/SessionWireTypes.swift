@@ -33,6 +33,20 @@ public enum SessionWire {
         "separate-grants",
         "two-step-lift",
     ]
+
+    /// Whether `version` is a valid short adapter version token (`^[A-Za-z0-9._-]{1,32}$`).
+    public static func isValidAdapterVersion(_ version: String) -> Bool {
+        let bytes = Array(version.utf8)
+        guard (1 ... 32).contains(bytes.count) else { return false }
+        return bytes.allSatisfy { b in
+            (b >= 0x41 && b <= 0x5A)
+                || (b >= 0x61 && b <= 0x7A)
+                || (b >= 0x30 && b <= 0x39)
+                || b == 0x2E
+                || b == 0x5F
+                || b == 0x2D
+        }
+    }
 }
 
 // MARK: - Age Parameter Encoding / Widening
@@ -745,6 +759,22 @@ public struct SessionWireStateAdapter: Codable, Equatable, Hashable, Sendable {
         self.nativeInput = nativeInput
         self.output = output
         self.version = version
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try c.decode(Policy.AdapterKind.self, forKey: .kind)
+        nativeInput = try c.decodeIfPresent(String.self, forKey: .nativeInput)
+        output = try c.decode(String.self, forKey: .output)
+        let decodedVersion = try c.decode(String.self, forKey: .version)
+        guard SessionWire.isValidAdapterVersion(decodedVersion) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .version,
+                in: c,
+                debugDescription: "Expected a short adapter version token (^[A-Za-z0-9._-]{1,32}$), got '\(decodedVersion)'"
+            )
+        }
+        version = decodedVersion
     }
 
     public func encode(to encoder: any Encoder) throws {

@@ -184,7 +184,8 @@ extension ConsentCore {
                 }
             },
             onIdentityTokenExpired: config.onIdentityTokenExpired,
-            experiment: config.experiment
+            experiment: config.experiment,
+            identityToken: config.identityToken
         ))
 
         let (initialSnapshot, busPub, fetchPlan): (
@@ -1002,12 +1003,17 @@ extension ConsentCore {
         lock.withLock {
             self.user = user
         }
-        handleSessionDidChange()
         if let identityToken, !identityToken.isEmpty {
-            scheduleSessionWork { [weak self] in
-                await session.identify(identityToken)
-                self?.handleSessionDidChange()
+            let needsFetch = session.prepareIdentifySync(identityToken)
+            handleSessionDidChange()
+            if needsFetch {
+                scheduleSessionWork { [weak self] in
+                    await session.fetchStateAfterIdentify()
+                    self?.handleSessionDidChange()
+                }
             }
+        } else {
+            handleSessionDidChange()
         }
     }
 

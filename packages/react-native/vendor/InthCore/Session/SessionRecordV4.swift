@@ -422,6 +422,36 @@ public struct StoredStateV4: Codable, Equatable, Sendable {
                 }
             }
         }
+        if let rawAdapters = s["adapters"], !(rawAdapters is NSNull) {
+            guard isValidStoredAdapters(rawAdapters) else { return false }
+        }
+        return true
+    }
+
+    private static func isValidStoredAdapters(_ raw: Any) -> Bool {
+        guard let buckets = raw as? [String: Any] else { return false }
+        for scopeKey in ["device", "known-person"] {
+            guard let entry = buckets[scopeKey] else { continue }
+            guard let rows = entry as? [[String: Any]] else { return false }
+            for row in rows {
+                guard let kindStr = row["kind"] as? String,
+                      Policy.AdapterKind(rawValue: kindStr) != nil,
+                      let version = row["version"] as? String,
+                      SessionWire.isValidAdapterVersion(version),
+                      let output = row["output"] as? String,
+                      output.utf16.count <= SessionWire.adapterRecordMaxChars
+                else {
+                    return false
+                }
+                if let nativeInput = row["nativeInput"], !(nativeInput is NSNull) {
+                    guard let nativeStr = nativeInput as? String,
+                          nativeStr.utf16.count <= SessionWire.adapterRecordMaxChars
+                    else {
+                        return false
+                    }
+                }
+            }
+        }
         return true
     }
 }

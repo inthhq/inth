@@ -99,6 +99,11 @@ public struct InthAppleConfiguration: Sendable {
     public var onIdentityTokenExpired: (@Sendable () async throws -> String?)?
     /// Optional A/B experiment on consent UI look (`theme` tokens and action styles).
     public var experiment: SessionExperiment?
+    /// Optional user known at launch. Pair with ``identityToken`` so the first
+    /// `/v1/consent/state` read starts signed in.
+    public var user: KernelUser?
+    /// Optional identity token known at launch for ``user``.
+    public var identityToken: String?
 
     /// The host reported as `x-inth-platform: <platform>-><version>` on hosted
     /// requests. `apple` for a Swift app; the React Native bridge sets `rn`, so the
@@ -121,7 +126,9 @@ public struct InthAppleConfiguration: Sendable {
         iab: IABConfiguration? = nil,
         gpp: GPPOptions? = nil,
         onIdentityTokenExpired: (@Sendable () async throws -> String?)? = nil,
-        experiment: SessionExperiment? = nil
+        experiment: SessionExperiment? = nil,
+        user: KernelUser? = nil,
+        identityToken: String? = nil
     ) {
         self.backendURL = backendURL
         self.dryRun = dryRun
@@ -138,6 +145,8 @@ public struct InthAppleConfiguration: Sendable {
         self.gpp = gpp
         self.onIdentityTokenExpired = onIdentityTokenExpired
         self.experiment = experiment
+        self.user = user
+        self.identityToken = identityToken
     }
 
     /// The checked project URL in its normal form: `https://<host>`, no trailing slash.
@@ -218,6 +227,7 @@ public struct InthAppleConfiguration: Sendable {
             vendors: vendors,
             iab: iab,
             overrides: overrides,
+            user: user,
             gpc: gpc,
             storageBus: UserDefaultsStorageBus(),
             gpp: gpp,
@@ -226,7 +236,8 @@ public struct InthAppleConfiguration: Sendable {
             initialLanguage: overrides.language,
             hydrateCachedInit: true,
             onIdentityTokenExpired: onIdentityTokenExpired,
-            experiment: experiment
+            experiment: experiment,
+            identityToken: identityToken
         )
     }
 

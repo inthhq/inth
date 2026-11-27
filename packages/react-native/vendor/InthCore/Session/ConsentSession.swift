@@ -141,6 +141,7 @@ public final class ConsentSession: @unchecked Sendable {
     var dismissed: SessionDismissal?
     var policiesUnconfigured: Bool = false
     var knownPersonUnavailable: Bool = false
+    var started: Bool = false
     var disposed: Bool = false
     var stateSeq: Int = 0
     var initSeq: Int = 0
@@ -163,6 +164,10 @@ public final class ConsentSession: @unchecked Sendable {
         self.age = options.initialAge
         self.language = options.initialLanguage
         self.identityTokenExpiredHandler = options.onIdentityTokenExpired
+        if let initialToken = options.identityToken, !initialToken.isEmpty {
+            self.identityToken = initialToken
+            self.account = SessionIdentity.accountOf(initialToken)
+        }
         let isTest = options.testContext != nil
         self.recordKey = isTest ? SessionStorageKey.testRecordV4 : SessionStorageKey.recordV4
         self.cachedInitKey = isTest ? SessionStorageKey.testCachedInit : SessionStorageKey.cachedInit
@@ -378,23 +383,30 @@ public final class ConsentSession: @unchecked Sendable {
     // MARK: - Lifecycle: Start, Refresh, Age, Language, Identify, Clear
 
     public func start() async {
-        let (withoutMirror, shouldFetchState, transport): (Bool, Bool, (any SessionTransport)?) = lock.withLock {
+        let (withoutMirror, shouldFetchState, initialScope, transport): (Bool, Bool, Policy.Scope, (any SessionTransport)?) = lock.withLock {
+            started = true
             policiesUnconfigured = false
             let noMirror = record.server == nil
             let hasLegacy = resolvedLegacyInput != nil && !legacyImported
             let knownWithoutMirror = noMirror && (
                 options.subjectId != nil || hasLegacy || (!minted && serverDiscarded)
             )
-            if knownWithoutMirror, options.transport != nil {
+            let initialDeviceFetch = knownWithoutMirror && options.transport != nil
+            let initialPersonFetch = options.transport != nil && identityToken != nil && !knownPersonUnavailable
+            if initialDeviceFetch {
                 awaiting.insert(.device)
                 stateConfirmed = false
             }
-            return (noMirror, knownWithoutMirror && options.transport != nil, options.transport)
+            if initialPersonFetch {
+                awaiting.insert(.knownPerson)
+            }
+            let scope: Policy.Scope = initialPersonFetch ? .knownPerson : .device
+            return (noMirror, initialDeviceFetch || initialPersonFetch, scope, options.transport)
         }
 
         async let stateTask: Void = {
             if shouldFetchState, transport != nil {
-                await self.fetchState(scope: .device)
+                await self.fetchState(scope: initialScope)
             }
         }()
 
@@ -417,6 +429,15 @@ public final class ConsentSession: @unchecked Sendable {
 
         if shouldFetchState {
             await stateTask
+            let needsDeviceFallback: Bool = lock.withLock {
+                awaiting.contains(.device)
+                    && !policiesUnconfigured
+                    && !disposed
+                    && identityToken == nil
+            }
+            if needsDeviceFallback {
+                await fetchState(scope: .device)
+            }
             let unconfigured = lock.withLock { policiesUnconfigured }
             if !unconfigured {
                 do {
@@ -493,7 +514,18 @@ public final class ConsentSession: @unchecked Sendable {
             if hadIdentity { recompute() }
             return
         }
-        let shouldContinue = lock.withLock { () -> Bool in
+        let needsFetch = prepareIdentifySync(token)
+        guard needsFetch else { return }
+        recompute()
+        await fetchState(scope: .knownPerson)
+        recompute()
+    }
+
+    /// Synchronously records `token` on the session. Returns `true` when the session
+    /// has already started and the caller should follow up with `/v1/consent/state`;
+    /// returns `false` when called before `start()` (remembered and applied at start).
+    func prepareIdentifySync(_ token: String) -> Bool {
+        lock.withLock { () -> Bool in
             if policiesUnconfigured { return false }
             if knownPersonUnavailable {
                 diagnostic("known-person-not-available", nil)
@@ -506,10 +538,15 @@ public final class ConsentSession: @unchecked Sendable {
             }
             identityToken = token
             account = nextAccount
+            guard started else {
+                return false
+            }
             awaiting.insert(.knownPerson)
             return true
         }
-        guard shouldContinue else { return }
+    }
+
+    func fetchStateAfterIdentify() async {
         recompute()
         await fetchState(scope: .knownPerson)
         recompute()
