@@ -90,6 +90,11 @@ const translationsByLanguage = new Map<
 	VueConsentDisplayData['translations']
 >([['en', EMPTY_TRANSLATIONS]]);
 
+const wrappedTranslationsCache = new WeakMap<
+	object,
+	Map<string, VueConsentDisplayData['translations']>
+>();
+
 const translationsFor = (
 	language: string | undefined
 ): VueConsentDisplayData['translations'] => {
@@ -100,6 +105,30 @@ const translationsFor = (
 	if (!cached) {
 		cached = { ...EMPTY_TRANSLATIONS, language };
 		translationsByLanguage.set(language, cached);
+	}
+	return cached;
+};
+
+const reuseSnapshotTranslations = (
+	snapshotTranslations: NonNullable<ConsentSnapshot['translations']>,
+	language: string | undefined
+): VueConsentDisplayData['translations'] => {
+	const resolvedLanguage = language ?? snapshotTranslations.language;
+	if (resolvedLanguage === snapshotTranslations.language) {
+		return snapshotTranslations as unknown as VueConsentDisplayData['translations'];
+	}
+	let byLanguage = wrappedTranslationsCache.get(snapshotTranslations);
+	if (!byLanguage) {
+		byLanguage = new Map();
+		wrappedTranslationsCache.set(snapshotTranslations, byLanguage);
+	}
+	let cached = byLanguage.get(resolvedLanguage);
+	if (!cached) {
+		cached = Object.freeze({
+			language: resolvedLanguage,
+			translations: snapshotTranslations.translations as VueConsentDisplayData['translations']['translations'],
+		});
+		byLanguage.set(resolvedLanguage, cached);
 	}
 	return cached;
 };
@@ -121,11 +150,7 @@ export const snapshotToDisplayData = function snapshotToDisplayData(
 		return undefined;
 	}
 	const translations = snapshot.translations?.translations
-		? {
-				language: language ?? snapshot.translations.language,
-				translations: snapshot.translations
-					.translations as VueConsentDisplayData['translations']['translations'],
-			}
+		? reuseSnapshotTranslations(snapshot.translations, language)
 		: translationsFor(language);
 	return {
 		branding: snapshot.branding,

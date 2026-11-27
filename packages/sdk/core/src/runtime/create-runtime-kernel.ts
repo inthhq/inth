@@ -369,6 +369,7 @@ export const createRuntimeKernel = function createRuntimeKernel(
 	return create({
 		...prefetch,
 		consentCategories: options.consentCategories,
+		i18nLocale: options.i18n?.locale,
 		// Every declared vendor, from code or a resolved prefetch, makes its
 		// category selectable at construction, so the server snapshot and the
 		// hydrated one evaluate the same scope.

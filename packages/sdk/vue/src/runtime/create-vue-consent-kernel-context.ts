@@ -25,6 +25,7 @@ import {
 import type {
 	ConsentRuntime,
 	ConsentRuntimeModules,
+	ConsentRuntimeOptions,
 	GPPModuleLoader,
 } from '@inth/sdk/runtime';
 import { onDemandRuntimeModules } from '@inth/sdk/runtime/on-demand';
@@ -283,6 +284,7 @@ export const createVueConsentKernelContext =
 					experiment: config.experiment,
 					experimentalScriptRegistry: config.experimentalScriptRegistry,
 					gpp: config.gpp,
+					i18n: (config as { i18n?: ConsentRuntimeOptions['i18n'] }).i18n,
 					iab: config.iab,
 					iframeBlocker: config.iframeBlocker,
 					loadGPP: loadSessionGPP,

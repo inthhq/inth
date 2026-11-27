@@ -55,9 +55,9 @@ export const resolveCopy = function resolveCopy(
 			? (snapshot.wording as { language: string }).language
 			: undefined;
 	const language =
-		snapshot.translations?.language ??
 		wordingLanguage ??
-		snapshot.overrides?.language;
+		snapshot.overrides?.language ??
+		snapshot.translations?.language;
 	const promptKind =
 		snapshot.contract === 2
 			? (snapshot.firstLayer ?? snapshot.policyRule.prompt)

@@ -781,6 +781,8 @@ export interface KernelConfig {
 	 * built-in assignment, which only runs in the browser.
 	 */
 	initialExperimentPending?: boolean;
+	/** Explicit locale configured via `options.i18n?.locale`, if any. */
+	i18nLocale?: string;
 	/** Initial translation bundle (e.g. from prefetch). */
 	initialTranslations?: KernelTranslations;
 	/**
