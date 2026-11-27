@@ -147,10 +147,9 @@ import {
 } from './sender-lock';
 import {
 	IDENTITY_TOKEN_REF,
-	localRevision,
-	localScopeRevision,
 	seedFromServer,
 	serverDeliveries,
+	serverSeqOf,
 } from './session-state.model';
 import {
 	observedSignalsOf,
@@ -2571,11 +2570,7 @@ const diagnostic = function diagnostic(
 // ---------------------------------------------------------------------------
 // Mirror and gates
 
-const capture = (
-	act: QueuedAct,
-	identified: boolean,
-	observed: Observed
-) => ({
+const capture = (act: QueuedAct, identified: boolean, observed: Observed) => ({
 	identified,
 	noticeId: act.noticeId ?? null,
 	observed,
@@ -2585,52 +2580,32 @@ const capture = (
 /**
  * The revision a queued act was built at, as the seeded mirror reads it:
  * its own captured `expectedRevision`, never the mirror's current one
- * (§3.4 rule 1, §3.9). A `pending:` reference to an act applied in this
- * overlay stays as it is; to an acknowledged act it is that act's
- * resulting revision; to anything else it reads as built before the seed.
+ * (§3.4 rule 1, §3.9). Non-`pending:` revisions use the server's sequence
+ * numbering directly (every seeded row carries its server `seq`). A
+ * `pending:` reference to an act applied in this overlay stays as it is;
+ * once that act settled on the server, `V3State` does not carry
+ * `lastApplied`, so the mirror resolves it to that act's resulting revision
+ * (from this tab's acknowledgement or from the row's server `seq`), else
+ * `'root'`.
  */
 const builtAt = function builtAt(
 	core: Core,
-	seed: SessionState,
 	revision: string,
 	open: Set<string>
 ): string {
-	const server = core.server ?? emptyV3State();
 	if (!revision.startsWith('pending:')) {
-		return localRevision(server, seed, revision);
+		return revision;
 	}
 	const ref = revision.slice('pending:'.length);
 	if (open.has(ref)) {
 		return revision;
 	}
 	const resulting = core.resulting.get(ref);
-	return resulting === undefined
-		? 'root'
-		: localRevision(server, seed, resulting);
-};
-
-/**
- * Expands `observed.pending` with any server `eventId` this tab knows came
- * from one of those `requestId`s, so a restriction already seeded from
- * `core.server` between two batches still matches the pending act its view
- * applied. Mirror-only: never mutates the wire `shown.pending`.
- */
-const mirrorPendingIds = function mirrorPendingIds(
-	core: Core,
-	pending: readonly string[]
-): readonly string[] {
-	if (pending.length === 0 || core.events.size === 0) {
-		return pending;
+	if (resulting !== undefined) {
+		return resulting;
 	}
-	const seen = new Set(pending);
-	const out = [...pending];
-	for (const [eventId, requestId] of core.events) {
-		if (seen.has(requestId) && !seen.has(eventId)) {
-			seen.add(eventId);
-			out.push(eventId);
-		}
-	}
-	return out;
+	const seq = serverSeqOf(core.server, ref);
+	return seq === null ? 'root' : `r${seq}`;
 };
 
 /**
@@ -2653,17 +2628,20 @@ const expectsStepOne = function expectsStepOne(
 	return expected === (known ?? core.server?.revision ?? 'root');
 };
 
-/** Engine acts for a queued act, expecting the revision and observation it was built at. */
+/**
+ * Engine acts for a queued act, expecting the revision and observation it
+ * was built at. Seeded rows carry the server's `seq` and `requestId`, so
+ * `act.observed` passes straight through without remapping and `pending`
+ * matches by `requestId`.
+ */
 const overlayActs = function overlayActs(
 	core: Core,
-	seed: SessionState,
 	state: SessionState,
 	act: QueuedAct,
 	open: Set<string>
 ): Act[] {
 	const { command } = act;
-	const server = core.server ?? emptyV3State();
-	let expected = builtAt(core, seed, command.expectedRevision, open);
+	let expected = builtAt(core, command.expectedRevision, open);
 	if (command.step === 2 && expectsStepOne(core, command)) {
 		// Step 2 expects step 1's resulting revision (§10.12).
 		const pendingLift = state.pendingLifts.find(
@@ -2674,26 +2652,9 @@ const overlayActs = function overlayActs(
 		);
 		expected = pendingLift?.resultingRevision ?? expected;
 	}
-	const observed: Observed = {
-		pending: mirrorPendingIds(core, act.observed.pending),
-		revisions: {
-			device: localScopeRevision(
-				server,
-				seed,
-				act.observed.revisions.device,
-				'device'
-			),
-			'known-person': localScopeRevision(
-				server,
-				seed,
-				act.observed.revisions['known-person'],
-				'known-person'
-			),
-		},
-	};
 	const acts = localActs(
 		command,
-		capture(act, core.identityToken !== null, observed),
+		capture(act, core.identityToken !== null, act.observed),
 		expected
 	);
 	return acts.map((a) =>
@@ -2987,9 +2948,13 @@ const recompute = function recompute(
 	const pendingApplied: string[] = [];
 	const pendingSeen = new Set<string>();
 	core.localEffective.clear();
+	// Replay unacknowledged acts against the server-seeded mirror. Because the
+	// server's state answer does not list cleared restrictions, the mirror's
+	// covering-restriction check is best effort; the server decides when the
+	// batch arrives.
 	for (const queued of overlay(core)) {
 		let effective = false;
-		for (const act of overlayActs(core, seed, state, queued, applied)) {
+		for (const act of overlayActs(core, state, queued, applied)) {
 			const result = applyCommand(state, act, { policy });
 			({ state } = result);
 			effective ||= result.effective;

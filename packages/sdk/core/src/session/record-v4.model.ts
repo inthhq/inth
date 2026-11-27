@@ -248,25 +248,63 @@ export const isValidObserved = function isValidObserved(
 	return pending.every((id) => typeof id === 'string' && id.length > 0);
 };
 
-const hasValidStateRevisions = (server: unknown): server is V3State => {
+const isValidStateRow = (row: unknown): boolean => {
+	if (typeof row !== 'object' || row === null) {
+		return false;
+	}
+	const { requestId, seq } = row as { requestId?: unknown; seq?: unknown };
+	return (
+		typeof requestId === 'string' &&
+		requestId.length > 0 &&
+		typeof seq === 'number' &&
+		Number.isInteger(seq) &&
+		seq >= 0
+	);
+};
+
+const hasValidStoredState = (server: unknown): server is V3State => {
 	if (typeof server !== 'object' || server === null) {
 		return false;
 	}
-	const { revisions } = server as Partial<V3State>;
-	return (
-		typeof revisions === 'object' &&
-		revisions !== null &&
-		typeof revisions.device === 'string' &&
-		typeof revisions['known-person'] === 'string'
-	);
+	const s = server as Partial<V3State>;
+	const { revisions } = s;
+	if (
+		typeof revisions !== 'object' ||
+		revisions === null ||
+		typeof revisions.device !== 'string' ||
+		typeof revisions['known-person'] !== 'string'
+	) {
+		return false;
+	}
+	for (const key of [
+		'grants',
+		'objections',
+		'refusals',
+		'rights',
+		'signals',
+	] as const) {
+		const rows = s[key];
+		if (!Array.isArray(rows) || !rows.every(isValidStateRow)) {
+			return false;
+		}
+	}
+	return true;
 };
+
+/** Records decoded by {@link decodeRecordV4} whose stored `server` was discarded. */
+const discardedServers = new WeakSet<StoredStateV4>();
+
+/** Whether {@link decodeRecordV4} discarded a stored server state on `record`. */
+export const hadDiscardedServer = (record: StoredStateV4): boolean =>
+	discardedServers.has(record);
 
 /**
  * Reads the localStorage JSON; `null` when absent or not a v4 record.
  * Safely migrates or discards pre-schema-3 nested shapes: a stored `server`
- * lacking per-scope `revisions` is discarded (the session fetches fresh state),
- * non-cancelled stored lifts lacking `observed` are dropped, and imported
- * migration acts with an older `observed` shape are normalized to root.
+ * lacking per-scope `revisions` or row `seq`/`requestId` is discarded (so
+ * `start()` fetches fresh state for a stored subject), non-cancelled stored
+ * lifts lacking `observed` are dropped, and imported migration acts with an
+ * older `observed` shape are normalized to root.
  */
 export const decodeRecordV4 = function decodeRecordV4(
 	raw: string | null
@@ -288,9 +326,10 @@ export const decodeRecordV4 = function decodeRecordV4(
 			return null;
 		}
 		const merged = { ...emptyRecordV4(), ...value } as StoredStateV4;
-		if (merged.server !== null && !hasValidStateRevisions(merged.server)) {
+		if (merged.server !== null && !hasValidStoredState(merged.server)) {
 			merged.server = null;
 			merged.stateGen = 0;
+			discardedServers.add(merged);
 		}
 		if (merged.lifts !== undefined) {
 			const cleanLifts: Record<string, StoredLift | CancelledLift> = {};
@@ -335,7 +374,9 @@ const cookieDecisions = function cookieDecisions(
 	record: StoredStateV4
 ): [DecisionKey, boolean][] {
 	const confirmed = new Set(
-		(record.server?.grants ?? []).filter((g) => g.legacy).map((g) => g.eventId)
+		(record.server?.grants ?? [])
+			.filter((g) => g.legacy)
+			.map((g) => g.requestId)
 	);
 	return Object.entries(record.decisions)
 		.filter(([, d]) => d.status !== 'legacy' || confirmed.has(d.requestId))

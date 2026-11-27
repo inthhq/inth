@@ -603,7 +603,10 @@ const afterTap = function afterTap(
 	capture: { observedSignals: 'gpc'[] }
 ): SessionState {
 	let { state } = input;
-	const observed = { pending: [] as readonly string[], revisions: { ...state.revisions } };
+	const observed = {
+		pending: [] as readonly string[],
+		revisions: { ...state.revisions },
+	};
 	drafts.forEach((draft, index) => {
 		const command: V3WireCommand = {
 			action: draft.action,

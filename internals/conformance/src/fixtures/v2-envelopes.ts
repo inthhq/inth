@@ -489,7 +489,9 @@ const toWireState = (
 		legacy: g.legacy === true,
 		operation: g.target,
 		purpose: g.purpose ?? purposeOf(policy, g.target),
+		requestId: g.requestId,
 		scope: g.scope,
+		seq: g.seq,
 	})),
 	notices: state.acknowledgements.map((a) => ({
 		deliveredAt: a.at,
@@ -500,7 +502,9 @@ const toWireState = (
 	objections: state.objections.map((o) => ({
 		at: o.at,
 		eventId: o.requestId,
+		requestId: o.requestId,
 		scope: o.scope,
+		seq: o.seq,
 		target: o.operation.startsWith('purpose:')
 			? o.operation
 			: `operation:${o.operation}`,
@@ -518,7 +522,9 @@ const toWireState = (
 		migratedVendorDenial: r.migrated === true,
 		operation: r.target,
 		purpose: r.purpose ?? purposeOf(policy, r.target),
+		requestId: r.requestId,
 		scope: r.scope,
+		seq: r.seq,
 	})),
 	revision: state.seq === 0 ? 'root' : `r${state.seq}`,
 	revisions: {
@@ -528,16 +534,20 @@ const toWireState = (
 	rights: state.rights.map((r) => ({
 		eventId: r.requestId,
 		exercisedAt: r.at,
+		requestId: r.requestId,
 		right: r.right,
 		scope: r.scope,
+		seq: r.seq,
 	})),
 	signals: state.signals.map((s) => ({
 		activity: s.activity,
 		firstSeenAt: s.firstSeenAt,
 		liftedAt: s.liftedAt ?? null,
 		liftedRevision: s.liftedRevision ?? null,
+		requestId: s.requestId,
 		right: s.right,
 		scope: s.scope,
+		seq: s.seq,
 		signal: 'gpc' as const,
 		status:
 			s.liftedAt === undefined ? ('active' as const) : ('lifted' as const),
@@ -613,7 +623,7 @@ export interface MockV2Options {
 
 /**
  * A transport answering the three v2 routes for one place. Commands apply
- * in order with `applyCommand`; context tokens are always valid.
+ * in order with `applyCommand`.
  */
 export const createMockV2Transport = function createMockV2Transport(
 	place: V2Place,
