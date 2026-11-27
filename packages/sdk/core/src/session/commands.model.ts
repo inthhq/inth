@@ -454,6 +454,23 @@ export const dropCoveredByRefusals = function dropCoveredByRefusals(
 	);
 };
 
+/** An objection switch: off sends `object`, back on sends the matching `lift`. */
+export const objectionActs = function objectionActs(
+	control: Control,
+	value: boolean
+): ActDraft[] {
+	if (control.operation === undefined) {
+		return [];
+	}
+	return [
+		{
+			action: value ? 'lift' : 'object',
+			control: control.id,
+			target: operationTarget(control.operation),
+		},
+	];
+};
+
 /**
  * save: the draft's switches turned off become `refuse`/`withdraw`, those
  * turned on become one `grant`; restrictive acts first. When
@@ -474,12 +491,18 @@ export const saveActs = function saveActs(
 ): ActDraft[] {
 	const off: V3Decision[] = [];
 	const on: V3Decision[] = [];
+	const objectOff: ActDraft[] = [];
+	const objectOn: ActDraft[] = [];
 	for (const [id, value] of draft) {
 		const control = env.controls.find((c) => c.id === id);
 		if (control === undefined || control.disabled === true) {
 			continue;
 		}
 		if (control.value !== 'unanswered' && value === savedValue(control)) {
+			continue;
+		}
+		if (control.kind === 'objection-switch') {
+			(value ? objectOn : objectOff).push(...objectionActs(control, value));
 			continue;
 		}
 		(value ? on : off).push(
@@ -500,24 +523,9 @@ export const saveActs = function saveActs(
 	const keptOn = dropCoveredByRefusals(policy, candidates, off);
 	return [
 		...restrictiveActs(state, env, off, controlId),
+		...objectOff,
 		...grantAct(keptOn, controlId),
-	];
-};
-
-/** An objection switch: off sends `object`, back on sends the matching `lift`. */
-export const objectionActs = function objectionActs(
-	control: Control,
-	value: boolean
-): ActDraft[] {
-	if (control.operation === undefined) {
-		return [];
-	}
-	return [
-		{
-			action: value ? 'lift' : 'object',
-			control: control.id,
-			target: operationTarget(control.operation),
-		},
+		...objectOn,
 	];
 };
 

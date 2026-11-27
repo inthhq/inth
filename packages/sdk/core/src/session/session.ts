@@ -4579,6 +4579,14 @@ const enqueue = async function enqueue(
 	// Another age's envelope is not offered (§3.3): an act may name it, but nothing in it was delivered.
 	if (ctx.env && !ageHeld(core)) {
 		noteDelivered(core, ctx.env, ctx.pressed, ctx.surface);
+		for (const draft of drafts) {
+			if (draft.action === 'object' || draft.action === 'lift') {
+				const control = findControl(ctx.env, draft.control);
+				if (control?.kind === 'objection-switch' && control !== ctx.pressed) {
+					noteDelivered(core, ctx.env, control, ctx.surface);
+				}
+			}
+		}
 	}
 	const built: QueuedAct[] = [];
 	const appends: Promise<void>[] = [];

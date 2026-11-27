@@ -196,6 +196,15 @@ export const createSessionKernel = function createSessionKernel(
 			(c) => c.kind === 'purpose-switch' && c.purposes?.length === 1
 		);
 
+	/** Envelope switches that can express an individual decision for `vendor`. */
+	const vendorSwitchesFor = (current: ConsentSession, vendor: string) =>
+		(current.envelope?.controls ?? []).filter(
+			(c) =>
+				(c.kind === 'operation-switch' || c.kind === 'objection-switch') &&
+				c.operation === vendor &&
+				c.disabled !== true
+		);
+
 	/** Stages purpose values on the envelope's purpose switches. */
 	const stage = function stage(values: Partial<ConsentState>): void {
 		const switches = purposeSwitches();
@@ -208,6 +217,58 @@ export const createSessionKernel = function createSessionKernel(
 				session?.set(control.id, value);
 			}
 		}
+	};
+
+	/**
+	 * Validate and translate purpose and vendor decisions into a single save
+	 * draft before anything is staged. Fails if any vendor has no control in
+	 * the active envelope that can express an individual decision.
+	 */
+	const planSaveDraft = function planSaveDraft(
+		current: ConsentSession,
+		values: Partial<ConsentState> | undefined,
+		vendors: Readonly<Record<string, boolean>> | undefined
+	):
+		| { ok: true; draft: Map<string, boolean> }
+		| { ok: false; error: Error; vendor: string } {
+		const vendorControls: { id: string; value: boolean }[] = [];
+		if (vendors) {
+			for (const [vendor, value] of Object.entries(vendors)) {
+				if (typeof value !== 'boolean') {
+					continue;
+				}
+				const controls = vendorSwitchesFor(current, vendor);
+				if (controls.length === 0) {
+					return {
+						error: new Error(
+							`Cannot save decision for vendor "${vendor}": the active policy has no individual control for it.`
+						),
+						ok: false,
+						vendor,
+					};
+				}
+				for (const control of controls) {
+					vendorControls.push({ id: control.id, value });
+				}
+			}
+		}
+		const draft = new Map<string, boolean>();
+		if (values) {
+			const switches = purposeSwitches();
+			for (const [purpose, value] of Object.entries(values)) {
+				if (!isPurpose(purpose) || typeof value !== 'boolean') {
+					continue;
+				}
+				const control = switches.find((c) => c.purposes?.[0] === purpose);
+				if (control) {
+					draft.set(control.id, value);
+				}
+			}
+		}
+		for (const entry of vendorControls) {
+			draft.set(entry.id, entry.value);
+		}
+		return { draft, ok: true };
 	};
 
 	/**
@@ -453,8 +514,28 @@ export const createSessionKernel = function createSessionKernel(
 						await saveAll(session, saveInput === 'all', options)
 					);
 				}
-				if (saveInput) {
-					stage(saveInput);
+				const vendors =
+					saveInput?.vendors || context.vendors
+						? { ...saveInput?.vendors, ...context.vendors }
+						: undefined;
+				if (saveInput || vendors) {
+					const planned = planSaveDraft(session, saveInput, vendors);
+					if (!planned.ok) {
+						eventBus.emit({
+							command: 'save',
+							error: planned.error,
+							type: 'command:error',
+						});
+						return {
+							error: planned.error,
+							issues: [{ code: 'out-of-scope', path: `vendors.${planned.vendor}` }],
+							ok: false,
+							subjectId: session.subjectId,
+						};
+					}
+					return pressResult(
+						await session.save({ ...options, draft: planned.draft })
+					);
 				}
 				return pressResult(await session.save(options));
 			},
