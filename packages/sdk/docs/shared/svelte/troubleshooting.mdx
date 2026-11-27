@@ -2,7 +2,7 @@
 
 ## Why is there no banner?
 
-**Check.** Read `getConsentManager().policyRule.prompt` and `.location`, or open
+**Check.** Read `getConsentManager().firstLayer` and `.hasPolicy`, or open
 DevTools. In the Network panel, find the `/v1/consent/init` request.
 
 **Fix.** Work through these causes in order:
@@ -18,9 +18,9 @@ DevTools. In the Network panel, find the `/v1/consent/init` request.
    banner shows.
 4. **The component is outside the provider.** `ConsentBanner` must render
    inside `InthProvider`; outside it, Svelte throws
-   `inth: no v3 consent context`.
+   `inth: no consent context`.
 
-## Svelte throws "no v3 consent context"
+## Svelte throws "no consent context"
 
 **Check.** A getter or component ran without an `InthProvider` above
 it.
