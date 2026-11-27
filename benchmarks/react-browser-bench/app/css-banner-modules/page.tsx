@@ -1,7 +1,7 @@
 'use client';
 
 import { hosted } from '@inth/react';
-import type { WithProjectUrl } from '@inth/react';
+import type { WithProjectUrl } from '@inth/sdk/runtime';
 import { ConsentBanner } from '@inth/react/consent-banner';
 import { InthProvider } from '@inth/react/provider';
 import type { InthProviderOptions } from '@inth/react/provider';

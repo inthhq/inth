@@ -7,13 +7,9 @@ import {
 	InthProvider,
 	ConsentWidget,
 } from '@inth/react';
+import { manifest } from '@inth/react/modes';
 import type { Script } from '@inth/sdk/modules/script-loader';
-import { createV1ManifestTransport } from '@inth/sdk/transports/manifest';
-import { lazy, Suspense, useMemo } from 'react';
-
-/** A transport factory that hands the provider `transport`. */
-const customMode = <Transport,>(transport: Transport) =>
-	Object.assign(() => transport, { kind: 'custom' as const });
+import { lazy, Suspense } from 'react';
 
 const Diagnostics = lazy(() => import('../react-harness/diagnostics'));
 
@@ -66,30 +62,22 @@ const BANNER_DESCRIPTION =
 	'Click a button below to commit immediately, or Customize to open the ' +
 	'preference dialog.';
 
-const ReactManifestClientPage = () => {
-	const transport = useMemo(
-		() =>
-			createV1ManifestTransport({
-				projectUrl: '/api/bench-consent',
-			}),
-		[]
-	);
-
-	return (
-		<InthProvider
-			options={{
-				mode: customMode(transport),
-				networkBlocker: {
-					logBlockedRequests: false,
-					rules: [
-						{ category: 'measurement', domain: 'google-analytics.com' },
-						{ category: 'marketing', domain: 'facebook.net' },
-						{ category: 'measurement', domain: 'hotjar.com' },
-					],
-				},
-				scripts: DEMO_SCRIPTS,
-			}}
-		>
+const ReactManifestClientPage = () => (
+	<InthProvider
+		options={{
+			mode: manifest({ projectUrl: '/api/bench-consent' }),
+			networkBlocker: {
+				logBlockedRequests: false,
+				rules: [
+					{ category: 'measurement', domain: 'google-analytics.com' },
+					{ category: 'marketing', domain: 'facebook.net' },
+					{ category: 'measurement', domain: 'hotjar.com' },
+				],
+			},
+			projectUrl: '/api/bench-consent',
+			scripts: DEMO_SCRIPTS,
+		}}
+	>
 			<ConsentDraftProvider>
 				<main
 					style={{
@@ -120,7 +108,6 @@ const ReactManifestClientPage = () => {
 				<ConsentWidget />
 			</ConsentDraftProvider>
 		</InthProvider>
-	);
-};
+);
 
 export default ReactManifestClientPage;
