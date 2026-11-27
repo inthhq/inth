@@ -303,7 +303,7 @@ const createRunner = function createRunner(
 		clock,
 		overrideCommands: null,
 		reload(extra = {}) {
-			runner.session = makeSession(extra.autoFlush ?? options.autoFlush ?? true);
+			runner.session = makeSession(extra.autoFlush ?? options.autoFlush ?? false);
 		},
 		session: null as unknown as ConsentSession,
 		async step(op, args, run) {
@@ -445,7 +445,7 @@ const createRunner = function createRunner(
 			writeV3Projection: false,
 		});
 
-	runner.session = makeSession(options.autoFlush ?? true);
+	runner.session = makeSession(options.autoFlush ?? false);
 	return runner;
 };
 
@@ -462,7 +462,7 @@ const makeCase = (
 ): ParityCase => ({
 	config: {
 		...(extra.age === undefined ? {} : { age: extra.age }),
-		autoFlush: extra.autoFlush ?? true,
+		autoFlush: extra.autoFlush ?? false,
 		...(extra.language === undefined ? {} : { language: extra.language }),
 		property: TEST_PROPERTY,
 		sdk: TEST_SDK,
@@ -827,8 +827,8 @@ export const buildSessionParityDocument =
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			// Sign out: reload session without identify -> anonymous device scope, no identityToken on batches
-			await r.step('reload', { autoFlush: true }, () => {
-				r.reload({ autoFlush: true });
+			await r.step('reload', { autoFlush: false }, () => {
+				r.reload({ autoFlush: false });
 			});
 			await r.step('start', undefined, () => r.session.start());
 			await r.step(

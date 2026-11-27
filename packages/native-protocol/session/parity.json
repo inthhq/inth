@@ -3,7 +3,7 @@
 	"cases": [
 		{
 			"config": {
-				"autoFlush": true,
+				"autoFlush": false,
 				"property": "app.example",
 				"sdk": "@inth/sdk@parity+e1",
 				"startMs": 1780272000000,
@@ -822,6 +822,144 @@
 				},
 				{
 					"after": {
+						"envelopeHash": "envelope:ed9e3a9acaf947a7942880719baab6d943102fb5a9b147e1d530b887506f42c9",
+						"firstLayer": "none",
+						"gates": {
+							"ads": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"purpose:experience": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									{
+										"grantBy": "person",
+										"kind": "no-grant",
+										"purpose": "experience"
+									}
+								]
+							},
+							"purpose:functionality": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									{
+										"grantBy": "person",
+										"kind": "no-grant",
+										"purpose": "functionality"
+									}
+								]
+							},
+							"purpose:marketing": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"purpose:measurement": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"purpose:necessary": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									{
+										"grantBy": "person",
+										"kind": "no-grant",
+										"purpose": "necessary"
+									}
+								]
+							},
+							"stats": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							}
+						},
+						"mirror": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {},
+								"known-person": {}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [
+								{
+									"at": "2026-06-01T00:00:00.000Z",
+									"by": "subject",
+									"requestId": "id-0002",
+									"scope": "device",
+									"seq": 1,
+									"target": "purpose:marketing"
+								},
+								{
+									"at": "2026-06-01T00:00:00.000Z",
+									"by": "subject",
+									"requestId": "id-0002",
+									"scope": "device",
+									"seq": 1,
+									"target": "purpose:measurement"
+								}
+							],
+							"lastApplied": {
+								"device": {
+									"requestId": "id-0002",
+									"revision": "r1"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "id-0002",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": [
+								"id-0003"
+							],
+							"seq": 1,
+							"signals": []
+						},
+						"pendingLifts": [],
+						"staleRejections": 0,
+						"status": "ready"
+					},
+					"http": [],
+					"op": "press",
+					"args": {
+						"control": "accept-all",
+						"source": "banner"
+					},
+					"pressResult": {
+						"acts": [
+							{
+								"action": "grant",
+								"effective": "pending",
+								"requestId": "id-0002"
+							}
+						],
+						"ok": true
+					}
+				},
+				{
+					"after": {
 						"envelopeHash": "envelope:7e5b87854fb066367658287a577c13c1e83569ae32bf54ba8da78c7627f9cb3a",
 						"firstLayer": "none",
 						"gates": {
@@ -1149,139 +1287,13 @@
 							"route": "commands"
 						}
 					],
-					"op": "press",
-					"args": {
-						"control": "accept-all",
-						"source": "banner"
-					},
-					"pressResult": {
-						"acts": [
-							{
-								"action": "grant",
-								"effective": "pending",
-								"requestId": "id-0002"
-							}
-						],
-						"ok": true
-					}
-				},
-				{
-					"after": {
-						"envelopeHash": "envelope:7e5b87854fb066367658287a577c13c1e83569ae32bf54ba8da78c7627f9cb3a",
-						"firstLayer": "none",
-						"gates": {
-							"ads": {
-								"nextChangeAt": null,
-								"open": true,
-								"reasons": []
-							},
-							"purpose:experience": {
-								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"grantBy": "person",
-										"kind": "no-grant",
-										"purpose": "experience"
-									}
-								]
-							},
-							"purpose:functionality": {
-								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"grantBy": "person",
-										"kind": "no-grant",
-										"purpose": "functionality"
-									}
-								]
-							},
-							"purpose:marketing": {
-								"nextChangeAt": null,
-								"open": true,
-								"reasons": []
-							},
-							"purpose:measurement": {
-								"nextChangeAt": null,
-								"open": true,
-								"reasons": []
-							},
-							"purpose:necessary": {
-								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"grantBy": "person",
-										"kind": "no-grant",
-										"purpose": "necessary"
-									}
-								]
-							},
-							"stats": {
-								"nextChangeAt": null,
-								"open": true,
-								"reasons": []
-							}
-						},
-						"mirror": {
-							"acknowledgements": [],
-							"adapters": {
-								"device": {},
-								"known-person": {}
-							},
-							"cleared": {
-								"objections": [],
-								"refusals": [],
-								"rights": []
-							},
-							"grants": [
-								{
-									"at": "2026-06-01T00:00:00.000Z",
-									"by": "subject",
-									"requestId": "id-0002",
-									"scope": "device",
-									"seq": 1,
-									"target": "purpose:marketing"
-								},
-								{
-									"at": "2026-06-01T00:00:00.000Z",
-									"by": "subject",
-									"requestId": "id-0002",
-									"scope": "device",
-									"seq": 1,
-									"target": "purpose:measurement"
-								}
-							],
-							"lastApplied": {
-								"device": null,
-								"known-person": null
-							},
-							"log": [],
-							"objections": [],
-							"pendingLifts": [],
-							"refusals": [],
-							"revisions": {
-								"device": "r1",
-								"known-person": "root"
-							},
-							"rights": [],
-							"seen": [],
-							"seq": 1,
-							"signals": []
-						},
-						"pendingLifts": [],
-						"staleRejections": 0,
-						"status": "ready"
-					},
-					"http": [],
 					"op": "flush"
 				}
 			]
 		},
 		{
 			"config": {
-				"autoFlush": true,
+				"autoFlush": false,
 				"property": "app.example",
 				"sdk": "@inth/sdk@parity+e1",
 				"startMs": 1780272000000,
@@ -2100,6 +2112,166 @@
 				},
 				{
 					"after": {
+						"envelopeHash": "envelope:49b153c19dcf6c1e3ae443695e065e273806141912ec11100f7b71bdeb68e046",
+						"firstLayer": "none",
+						"gates": {
+							"ads": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									{
+										"grantBy": "person",
+										"kind": "no-grant",
+										"purpose": "marketing"
+									}
+								]
+							},
+							"purpose:experience": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									{
+										"grantBy": "person",
+										"kind": "no-grant",
+										"purpose": "experience"
+									}
+								]
+							},
+							"purpose:functionality": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									{
+										"grantBy": "person",
+										"kind": "no-grant",
+										"purpose": "functionality"
+									}
+								]
+							},
+							"purpose:marketing": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									{
+										"grantBy": "person",
+										"kind": "no-grant",
+										"purpose": "marketing"
+									}
+								]
+							},
+							"purpose:measurement": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									{
+										"grantBy": "person",
+										"kind": "no-grant",
+										"purpose": "measurement"
+									}
+								]
+							},
+							"purpose:necessary": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									{
+										"grantBy": "person",
+										"kind": "no-grant",
+										"purpose": "necessary"
+									}
+								]
+							},
+							"stats": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									{
+										"grantBy": "person",
+										"kind": "no-grant",
+										"purpose": "measurement"
+									}
+								]
+							}
+						},
+						"mirror": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {},
+								"known-person": {}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "id-0002",
+									"revision": "r1"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "refuse",
+									"effective": true,
+									"requestId": "id-0002",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [
+								{
+									"at": "2026-06-01T00:00:00.000Z",
+									"requestId": "id-0002",
+									"scope": "device",
+									"seq": 1,
+									"target": "purpose:marketing"
+								},
+								{
+									"at": "2026-06-01T00:00:00.000Z",
+									"requestId": "id-0002",
+									"scope": "device",
+									"seq": 1,
+									"target": "purpose:measurement"
+								}
+							],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": [
+								"id-0003"
+							],
+							"seq": 1,
+							"signals": []
+						},
+						"pendingLifts": [],
+						"staleRejections": 0,
+						"status": "ready"
+					},
+					"http": [],
+					"op": "press",
+					"args": {
+						"control": "reject-all",
+						"source": "banner"
+					},
+					"pressResult": {
+						"acts": [
+							{
+								"action": "refuse",
+								"effective": "pending",
+								"requestId": "id-0002"
+							}
+						],
+						"ok": true
+					}
+				},
+				{
+					"after": {
 						"envelopeHash": "envelope:78debb068b57bb457304eeef711ffa3d1a5360cc9e9ac9f46be77b00d75fc609",
 						"firstLayer": "none",
 						"gates": {
@@ -2447,161 +2619,13 @@
 							"route": "commands"
 						}
 					],
-					"op": "press",
-					"args": {
-						"control": "reject-all",
-						"source": "banner"
-					},
-					"pressResult": {
-						"acts": [
-							{
-								"action": "refuse",
-								"effective": "pending",
-								"requestId": "id-0002"
-							}
-						],
-						"ok": true
-					}
-				},
-				{
-					"after": {
-						"envelopeHash": "envelope:78debb068b57bb457304eeef711ffa3d1a5360cc9e9ac9f46be77b00d75fc609",
-						"firstLayer": "none",
-						"gates": {
-							"ads": {
-								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"grantBy": "person",
-										"kind": "no-grant",
-										"purpose": "marketing"
-									}
-								]
-							},
-							"purpose:experience": {
-								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"grantBy": "person",
-										"kind": "no-grant",
-										"purpose": "experience"
-									}
-								]
-							},
-							"purpose:functionality": {
-								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"grantBy": "person",
-										"kind": "no-grant",
-										"purpose": "functionality"
-									}
-								]
-							},
-							"purpose:marketing": {
-								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"grantBy": "person",
-										"kind": "no-grant",
-										"purpose": "marketing"
-									}
-								]
-							},
-							"purpose:measurement": {
-								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"grantBy": "person",
-										"kind": "no-grant",
-										"purpose": "measurement"
-									}
-								]
-							},
-							"purpose:necessary": {
-								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"grantBy": "person",
-										"kind": "no-grant",
-										"purpose": "necessary"
-									}
-								]
-							},
-							"stats": {
-								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"grantBy": "person",
-										"kind": "no-grant",
-										"purpose": "measurement"
-									}
-								]
-							}
-						},
-						"mirror": {
-							"acknowledgements": [],
-							"adapters": {
-								"device": {},
-								"known-person": {}
-							},
-							"cleared": {
-								"objections": [],
-								"refusals": [],
-								"rights": []
-							},
-							"grants": [],
-							"lastApplied": {
-								"device": null,
-								"known-person": null
-							},
-							"log": [],
-							"objections": [],
-							"pendingLifts": [],
-							"refusals": [
-								{
-									"at": "2026-06-01T00:00:00.000Z",
-									"requestId": "id-0002",
-									"scope": "device",
-									"seq": 1,
-									"target": "purpose:marketing"
-								},
-								{
-									"at": "2026-06-01T00:00:00.000Z",
-									"requestId": "id-0002",
-									"scope": "device",
-									"seq": 1,
-									"target": "purpose:measurement"
-								}
-							],
-							"revisions": {
-								"device": "r1",
-								"known-person": "root"
-							},
-							"rights": [],
-							"seen": [],
-							"seq": 1,
-							"signals": []
-						},
-						"pendingLifts": [],
-						"staleRejections": 0,
-						"status": "ready"
-					},
-					"http": [],
 					"op": "flush"
 				}
 			]
 		},
 		{
 			"config": {
-				"autoFlush": true,
+				"autoFlush": false,
 				"property": "app.example",
 				"sdk": "@inth/sdk@parity+e1",
 				"startMs": 1780272000000,
@@ -4269,7 +4293,7 @@
 				"age": {
 					"atLeast": 16
 				},
-				"autoFlush": true,
+				"autoFlush": false,
 				"property": "app.example",
 				"sdk": "@inth/sdk@parity+e1",
 				"startMs": 1780272000000,
@@ -5048,6 +5072,150 @@
 				},
 				{
 					"after": {
+						"envelopeHash": "envelope:ceb546a6677f9ec53301eae76217aead08fd1f271953de0d1236e5da0b4b9965",
+						"firstLayer": "none",
+						"gates": {
+							"purpose:experience": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									{
+										"kind": "right-exercised",
+										"right": "us-ca:opt-out-sale",
+										"scope": "device"
+									}
+								]
+							},
+							"purpose:functionality": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									{
+										"kind": "right-exercised",
+										"right": "us-ca:opt-out-sale",
+										"scope": "device"
+									}
+								]
+							},
+							"purpose:marketing": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									{
+										"kind": "right-exercised",
+										"right": "us-ca:opt-out-sale",
+										"scope": "device"
+									}
+								]
+							},
+							"purpose:measurement": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									{
+										"kind": "right-exercised",
+										"right": "us-ca:opt-out-sale",
+										"scope": "device"
+									}
+								]
+							},
+							"purpose:necessary": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									{
+										"kind": "right-exercised",
+										"right": "us-ca:opt-out-sale",
+										"scope": "device"
+									}
+								]
+							},
+							"shop-ads": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									{
+										"kind": "right-exercised",
+										"right": "us-ca:opt-out-sale",
+										"scope": "device"
+									}
+								]
+							}
+						},
+						"mirror": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {},
+								"known-person": {}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "id-0002",
+									"revision": "r1"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "opt-out",
+									"effective": true,
+									"requestId": "id-0002",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [
+								{
+									"at": "2026-06-01T00:00:00.000Z",
+									"kind": "opt-out",
+									"requestId": "id-0002",
+									"right": "us-ca:opt-out-sale",
+									"scope": "device",
+									"seq": 1
+								}
+							],
+							"seen": [
+								"id-0003"
+							],
+							"seq": 1,
+							"signals": []
+						},
+						"pendingLifts": [],
+						"staleRejections": 0,
+						"status": "ready"
+					},
+					"http": [],
+					"op": "press",
+					"args": {
+						"control": "right:us-ca:opt-out-sale",
+						"right": "us-ca:opt-out-sale",
+						"source": "widget"
+					},
+					"pressResult": {
+						"acts": [
+							{
+								"action": "opt-out",
+								"effective": "pending",
+								"requestId": "id-0002"
+							}
+						],
+						"ok": true
+					}
+				},
+				{
+					"after": {
 						"envelopeHash": "envelope:8dcc4de6f1a129065ba6b0158c35d297724a269cc61324e6dd44ce260bed9373",
 						"firstLayer": "none",
 						"gates": {
@@ -5304,138 +5472,6 @@
 							"route": "commands"
 						}
 					],
-					"op": "press",
-					"args": {
-						"control": "right:us-ca:opt-out-sale",
-						"right": "us-ca:opt-out-sale",
-						"source": "widget"
-					},
-					"pressResult": {
-						"acts": [
-							{
-								"action": "opt-out",
-								"effective": "pending",
-								"requestId": "id-0002"
-							}
-						],
-						"ok": true
-					}
-				},
-				{
-					"after": {
-						"envelopeHash": "envelope:8dcc4de6f1a129065ba6b0158c35d297724a269cc61324e6dd44ce260bed9373",
-						"firstLayer": "none",
-						"gates": {
-							"purpose:experience": {
-								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"kind": "right-exercised",
-										"right": "us-ca:opt-out-sale",
-										"scope": "device"
-									}
-								]
-							},
-							"purpose:functionality": {
-								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"kind": "right-exercised",
-										"right": "us-ca:opt-out-sale",
-										"scope": "device"
-									}
-								]
-							},
-							"purpose:marketing": {
-								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"kind": "right-exercised",
-										"right": "us-ca:opt-out-sale",
-										"scope": "device"
-									}
-								]
-							},
-							"purpose:measurement": {
-								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"kind": "right-exercised",
-										"right": "us-ca:opt-out-sale",
-										"scope": "device"
-									}
-								]
-							},
-							"purpose:necessary": {
-								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"kind": "right-exercised",
-										"right": "us-ca:opt-out-sale",
-										"scope": "device"
-									}
-								]
-							},
-							"shop-ads": {
-								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"kind": "right-exercised",
-										"right": "us-ca:opt-out-sale",
-										"scope": "device"
-									}
-								]
-							}
-						},
-						"mirror": {
-							"acknowledgements": [],
-							"adapters": {
-								"device": {},
-								"known-person": {}
-							},
-							"cleared": {
-								"objections": [],
-								"refusals": [],
-								"rights": []
-							},
-							"grants": [],
-							"lastApplied": {
-								"device": null,
-								"known-person": null
-							},
-							"log": [],
-							"objections": [],
-							"pendingLifts": [],
-							"refusals": [],
-							"revisions": {
-								"device": "r1",
-								"known-person": "root"
-							},
-							"rights": [
-								{
-									"at": "2026-06-01T00:00:00.000Z",
-									"kind": "opt-out",
-									"requestId": "id-0002",
-									"right": "us-ca:opt-out-sale",
-									"scope": "device",
-									"seq": 1
-								}
-							],
-							"seen": [],
-							"seq": 1,
-							"signals": []
-						},
-						"pendingLifts": [],
-						"staleRejections": 0,
-						"status": "ready"
-					},
-					"http": [],
 					"op": "flush"
 				},
 				{
@@ -7845,7 +7881,7 @@
 		},
 		{
 			"config": {
-				"autoFlush": true,
+				"autoFlush": false,
 				"property": "app.example",
 				"sdk": "@inth/sdk@parity+e1",
 				"startMs": 1780272000000,
@@ -15498,7 +15534,7 @@
 		},
 		{
 			"config": {
-				"autoFlush": true,
+				"autoFlush": false,
 				"property": "app.example",
 				"sdk": "@inth/sdk@parity+e1",
 				"startMs": 1780272000000,
@@ -16317,6 +16353,144 @@
 				},
 				{
 					"after": {
+						"envelopeHash": "envelope:ed9e3a9acaf947a7942880719baab6d943102fb5a9b147e1d530b887506f42c9",
+						"firstLayer": "none",
+						"gates": {
+							"ads": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"purpose:experience": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									{
+										"grantBy": "person",
+										"kind": "no-grant",
+										"purpose": "experience"
+									}
+								]
+							},
+							"purpose:functionality": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									{
+										"grantBy": "person",
+										"kind": "no-grant",
+										"purpose": "functionality"
+									}
+								]
+							},
+							"purpose:marketing": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"purpose:measurement": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"purpose:necessary": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									{
+										"grantBy": "person",
+										"kind": "no-grant",
+										"purpose": "necessary"
+									}
+								]
+							},
+							"stats": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							}
+						},
+						"mirror": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {},
+								"known-person": {}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [
+								{
+									"at": "2026-06-01T00:00:00.000Z",
+									"by": "subject",
+									"requestId": "id-0002",
+									"scope": "device",
+									"seq": 1,
+									"target": "purpose:marketing"
+								},
+								{
+									"at": "2026-06-01T00:00:00.000Z",
+									"by": "subject",
+									"requestId": "id-0002",
+									"scope": "device",
+									"seq": 1,
+									"target": "purpose:measurement"
+								}
+							],
+							"lastApplied": {
+								"device": {
+									"requestId": "id-0002",
+									"revision": "r1"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "id-0002",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": [
+								"id-0003"
+							],
+							"seq": 1,
+							"signals": []
+						},
+						"pendingLifts": [],
+						"staleRejections": 0,
+						"status": "ready"
+					},
+					"http": [],
+					"op": "press",
+					"args": {
+						"control": "accept-all",
+						"source": "banner"
+					},
+					"pressResult": {
+						"acts": [
+							{
+								"action": "grant",
+								"effective": "pending",
+								"requestId": "id-0002"
+							}
+						],
+						"ok": true
+					}
+				},
+				{
+					"after": {
 						"envelopeHash": "envelope:7e5b87854fb066367658287a577c13c1e83569ae32bf54ba8da78c7627f9cb3a",
 						"firstLayer": "none",
 						"gates": {
@@ -16644,132 +16818,6 @@
 							"route": "commands"
 						}
 					],
-					"op": "press",
-					"args": {
-						"control": "accept-all",
-						"source": "banner"
-					},
-					"pressResult": {
-						"acts": [
-							{
-								"action": "grant",
-								"effective": "pending",
-								"requestId": "id-0002"
-							}
-						],
-						"ok": true
-					}
-				},
-				{
-					"after": {
-						"envelopeHash": "envelope:7e5b87854fb066367658287a577c13c1e83569ae32bf54ba8da78c7627f9cb3a",
-						"firstLayer": "none",
-						"gates": {
-							"ads": {
-								"nextChangeAt": null,
-								"open": true,
-								"reasons": []
-							},
-							"purpose:experience": {
-								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"grantBy": "person",
-										"kind": "no-grant",
-										"purpose": "experience"
-									}
-								]
-							},
-							"purpose:functionality": {
-								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"grantBy": "person",
-										"kind": "no-grant",
-										"purpose": "functionality"
-									}
-								]
-							},
-							"purpose:marketing": {
-								"nextChangeAt": null,
-								"open": true,
-								"reasons": []
-							},
-							"purpose:measurement": {
-								"nextChangeAt": null,
-								"open": true,
-								"reasons": []
-							},
-							"purpose:necessary": {
-								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"grantBy": "person",
-										"kind": "no-grant",
-										"purpose": "necessary"
-									}
-								]
-							},
-							"stats": {
-								"nextChangeAt": null,
-								"open": true,
-								"reasons": []
-							}
-						},
-						"mirror": {
-							"acknowledgements": [],
-							"adapters": {
-								"device": {},
-								"known-person": {}
-							},
-							"cleared": {
-								"objections": [],
-								"refusals": [],
-								"rights": []
-							},
-							"grants": [
-								{
-									"at": "2026-06-01T00:00:00.000Z",
-									"by": "subject",
-									"requestId": "id-0002",
-									"scope": "device",
-									"seq": 1,
-									"target": "purpose:marketing"
-								},
-								{
-									"at": "2026-06-01T00:00:00.000Z",
-									"by": "subject",
-									"requestId": "id-0002",
-									"scope": "device",
-									"seq": 1,
-									"target": "purpose:measurement"
-								}
-							],
-							"lastApplied": {
-								"device": null,
-								"known-person": null
-							},
-							"log": [],
-							"objections": [],
-							"pendingLifts": [],
-							"refusals": [],
-							"revisions": {
-								"device": "r1",
-								"known-person": "root"
-							},
-							"rights": [],
-							"seen": [],
-							"seq": 1,
-							"signals": []
-						},
-						"pendingLifts": [],
-						"staleRejections": 0,
-						"status": "ready"
-					},
-					"http": [],
 					"op": "flush"
 				},
 				{
@@ -17210,7 +17258,7 @@
 					"http": [],
 					"op": "reload",
 					"args": {
-						"autoFlush": true
+						"autoFlush": false
 					}
 				},
 				{
@@ -18225,7 +18273,7 @@
 		},
 		{
 			"config": {
-				"autoFlush": true,
+				"autoFlush": false,
 				"property": "app.example",
 				"sdk": "@inth/sdk@parity+e1",
 				"startMs": 1780272000000,
@@ -19084,6 +19132,109 @@
 							},
 							"grants": [],
 							"lastApplied": {
+								"device": {
+									"requestId": "id-0002",
+									"revision": "r1"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "dismiss",
+									"effective": true,
+									"requestId": "id-0002",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": [
+								"id-0003"
+							],
+							"seq": 1,
+							"signals": []
+						},
+						"pendingLifts": [],
+						"staleRejections": 0,
+						"status": "ready"
+					},
+					"http": [],
+					"op": "dismiss",
+					"args": {
+						"how": "close",
+						"source": "banner"
+					},
+					"pressResult": {
+						"acts": [
+							{
+								"action": "dismiss",
+								"effective": "pending",
+								"requestId": "id-0002"
+							}
+						],
+						"ok": true
+					}
+				},
+				{
+					"after": {
+						"envelopeHash": "envelope:33d4ba0817ab263c70fc022c557fbda4cb52b21f0a37360bc7b02a4fb440ea53",
+						"firstLayer": "none",
+						"gates": {
+							"ads": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"purpose:experience": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"purpose:functionality": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"purpose:marketing": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"purpose:measurement": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"purpose:necessary": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"stats": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							}
+						},
+						"mirror": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {},
+								"known-person": {}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
 								"device": null,
 								"known-person": null
 							},
@@ -19227,97 +19378,6 @@
 							"route": "commands"
 						}
 					],
-					"op": "dismiss",
-					"args": {
-						"how": "close",
-						"source": "banner"
-					},
-					"pressResult": {
-						"acts": [
-							{
-								"action": "dismiss",
-								"effective": "pending",
-								"requestId": "id-0002"
-							}
-						],
-						"ok": true
-					}
-				},
-				{
-					"after": {
-						"envelopeHash": "envelope:33d4ba0817ab263c70fc022c557fbda4cb52b21f0a37360bc7b02a4fb440ea53",
-						"firstLayer": "none",
-						"gates": {
-							"ads": {
-								"nextChangeAt": null,
-								"open": true,
-								"reasons": []
-							},
-							"purpose:experience": {
-								"nextChangeAt": null,
-								"open": true,
-								"reasons": []
-							},
-							"purpose:functionality": {
-								"nextChangeAt": null,
-								"open": true,
-								"reasons": []
-							},
-							"purpose:marketing": {
-								"nextChangeAt": null,
-								"open": true,
-								"reasons": []
-							},
-							"purpose:measurement": {
-								"nextChangeAt": null,
-								"open": true,
-								"reasons": []
-							},
-							"purpose:necessary": {
-								"nextChangeAt": null,
-								"open": true,
-								"reasons": []
-							},
-							"stats": {
-								"nextChangeAt": null,
-								"open": true,
-								"reasons": []
-							}
-						},
-						"mirror": {
-							"acknowledgements": [],
-							"adapters": {
-								"device": {},
-								"known-person": {}
-							},
-							"cleared": {
-								"objections": [],
-								"refusals": [],
-								"rights": []
-							},
-							"grants": [],
-							"lastApplied": {
-								"device": null,
-								"known-person": null
-							},
-							"log": [],
-							"objections": [],
-							"pendingLifts": [],
-							"refusals": [],
-							"revisions": {
-								"device": "r1",
-								"known-person": "root"
-							},
-							"rights": [],
-							"seen": [],
-							"seq": 1,
-							"signals": []
-						},
-						"pendingLifts": [],
-						"staleRejections": 0,
-						"status": "ready"
-					},
-					"http": [],
 					"op": "flush"
 				},
 				{
