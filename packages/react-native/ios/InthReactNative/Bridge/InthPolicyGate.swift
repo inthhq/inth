@@ -1,3 +1,6 @@
+#if canImport(InthCore)
+@_spi(InthInternal) import InthCore
+#endif
 import Foundation
 
 /// The part of a contract-2 `ClientPolicy` (`ResolvedPolicy` without `explain`) that
@@ -63,9 +66,9 @@ public struct InthGatePolicy: Decodable, Sendable {
     public let notices: [Notice]
     public let duties: Duties
 
-    let operationsByKey: [String: Operation]
     let constraintsByOperation: [String: [Constraint]]
     let granularity: [String: Granularity]
+    let corePolicy: Policy.ResolvedPolicy
 
     enum Granularity: Sendable { case purpose, operation }
 
@@ -83,38 +86,177 @@ public struct InthGatePolicy: Decodable, Sendable {
         notices = try container.decode([Notice].self, forKey: .notices)
         duties = try container.decode(Duties.self, forKey: .duties)
 
-        operationsByKey = Dictionary(operations.map { ($0.key, $0) }, uniquingKeysWith: { _, last in last })
         var byOperation: [String: [Constraint]] = [:]
         for constraint in constraints {
             byOperation[constraint.operation, default: []].append(constraint)
         }
         constraintsByOperation = byOperation
-        var granularity: [String: Granularity] = [:]
-        for operation in operations {
-            for purpose in operation.purposes where granularity[purpose] == nil {
-                granularity[purpose] = Self.purposeGranularity(
-                    vendors: duties.vendors, operations: operations, constraints: byOperation, purpose: purpose)
+
+        let coreOperations: [Policy.ResolvedOperation] = try operations.map { op in
+            let purposes = try op.purposes.map { raw -> Policy.Purpose in
+                guard let purpose = Policy.Purpose(rawValue: raw) else {
+                    throw DecodingError.dataCorruptedError(
+                        forKey: .operations, in: container,
+                        debugDescription: "Unknown purpose '\(raw)'"
+                    )
+                }
+                return purpose
+            }
+            return Policy.ResolvedOperation(
+                key: op.key,
+                service: nil,
+                vendor: nil,
+                purposes: purposes,
+                synthetic: op.synthetic,
+                activitiesByPack: [:],
+                requires: op.requires
+            )
+        }
+        let coreConstraints: [Policy.Constraint] = try constraints.map { c in
+            guard let purpose = Policy.Purpose(rawValue: c.purpose),
+                  let activity = Policy.Activity(rawValue: c.activity),
+                  let requirement = Policy.Requirement(rawValue: c.requirement),
+                  let grantBy = Policy.Actor(rawValue: c.grantBy)
+            else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .constraints, in: container,
+                    debugDescription: "Unknown enum value in constraint for '\(c.operation)'"
+                )
+            }
+            return Policy.Constraint(
+                operation: c.operation,
+                purpose: purpose,
+                activity: activity,
+                requirement: requirement,
+                grantBy: grantBy,
+                separate: c.separate,
+                pack: c.pack,
+                sources: c.sources
+            )
+        }
+        let coreRights: [Policy.ResolvedRight] = try rights.map { r in
+            let activities = try r.activities.map { raw -> Policy.Activity in
+                guard let activity = Policy.Activity(rawValue: raw) else {
+                    throw DecodingError.dataCorruptedError(
+                        forKey: .rights, in: container,
+                        debugDescription: "Unknown activity '\(raw)'"
+                    )
+                }
+                return activity
+            }
+            let targets = try r.targets.map { t -> Policy.RightTarget in
+                guard let purpose = Policy.Purpose(rawValue: t.purpose),
+                      let activity = Policy.Activity(rawValue: t.activity)
+                else {
+                    throw DecodingError.dataCorruptedError(
+                        forKey: .rights, in: container,
+                        debugDescription: "Unknown target enum in right '\(r.id)'"
+                    )
+                }
+                return Policy.RightTarget(operation: t.operation, purpose: purpose, activity: activity)
+            }
+            return Policy.ResolvedRight(
+                id: r.id,
+                key: r.id,
+                pack: "",
+                activities: activities,
+                titles: [:],
+                placement: [],
+                scope: .both,
+                sources: [],
+                targets: targets
+            )
+        }
+        let coreSignals: [Policy.SignalBinding] = try signals.map { s in
+            guard let activity = Policy.Activity(rawValue: s.activity) else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .signals, in: container,
+                    debugDescription: "Unknown signal activity '\(s.activity)'"
+                )
+            }
+            return Policy.SignalBinding(signal: .gpc, activity: activity, handling: .honored, right: s.right)
+        }
+        let coreNotices: [Policy.NoticeVersion] = try notices.map { n in
+            guard let placement = Policy.NoticePlacement(rawValue: n.placement),
+                  let scope = Policy.Scope(rawValue: n.scope)
+            else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .notices, in: container,
+                    debugDescription: "Unknown placement or scope in notice '\(n.id)'"
+                )
+            }
+            return Policy.NoticeVersion(
+                id: n.id,
+                version: n.version,
+                placement: placement,
+                scope: scope,
+                operations: n.operations
+            )
+        }
+        let vendorsDuty: Policy.VendorsDuty?
+        if let rawVendors = duties.vendors {
+            guard let parsed = Policy.VendorsDuty(rawValue: rawVendors) else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .duties, in: container,
+                    debugDescription: "Unknown vendors duty '\(rawVendors)'"
+                )
+            }
+            vendorsDuty = parsed
+        } else {
+            vendorsDuty = nil
+        }
+        var invalidateBefore: [Policy.Purpose: String]?
+        if let rawMap = duties.invalidateGrantsBefore {
+            var typed: [Policy.Purpose: String] = [:]
+            for (rawPurpose, instant) in rawMap {
+                guard let purpose = Policy.Purpose(rawValue: rawPurpose) else {
+                    throw DecodingError.dataCorruptedError(
+                        forKey: .duties, in: container,
+                        debugDescription: "Unknown purpose '\(rawPurpose)' in invalidateGrantsBefore"
+                    )
+                }
+                typed[purpose] = instant
+            }
+            invalidateBefore = typed
+        }
+        let coreDuties = Policy.ResolvedDuties(
+            noticeAtCollection: duties.noticeAtCollection,
+            vendors: vendorsDuty,
+            consentMax: duties.consentMax,
+            noticeRepeat: duties.noticeRepeat,
+            invalidateGrantsBefore: invalidateBefore
+        )
+        let builtPolicy = Policy.ResolvedPolicy(
+            engine: "",
+            artifact: "",
+            coverage: Policy.CoverageStatus(territory: nil, status: .unknown),
+            age: Policy.ResolvedAge(input: .unknown, normalised: .unknown),
+            operations: coreOperations,
+            constraints: coreConstraints,
+            rights: coreRights,
+            signals: coreSignals,
+            duties: coreDuties,
+            notices: coreNotices,
+            templateSet: nil,
+            agentOptOutRequiresSignedPermission: false,
+            container: .card(position: .start),
+            edgeStyle: .inset,
+            close: false,
+            block: false,
+            preselected: [],
+            hash: hash
+        )
+        corePolicy = builtPolicy
+
+        var granularityMap: [String: Granularity] = [:]
+        for op in coreOperations {
+            for purpose in op.purposes where granularityMap[purpose.rawValue] == nil {
+                granularityMap[purpose.rawValue] = PolicyGateEngine.isPerOperationGranularity(
+                    builtPolicy, purpose: purpose
+                ) ? .operation : .purpose
             }
         }
-        self.granularity = granularity
-    }
-
-    /// Consent per operation when vendors = choice or the purpose mixes requirements
-    /// across its site operations; else per purpose (spec §3). A site that declares no
-    /// services at all has only `purpose:<q>` operations, which stay per purpose.
-    private static func purposeGranularity(
-        vendors: String?, operations: [Operation], constraints: [String: [Constraint]], purpose: String
-    ) -> Granularity {
-        if !operations.contains(where: { !$0.key.hasPrefix("purpose:") }) { return .purpose }
-        if vendors == "choice" { return .operation }
-        var signatures = Set<String>()
-        for operation in operations where !operation.synthetic && operation.purposes.contains(purpose) {
-            let requirements = (constraints[operation.key] ?? [])
-                .filter { $0.purpose == purpose }
-                .map(\.requirement)
-            signatures.insert(Set(requirements).sorted().joined(separator: ","))
-        }
-        return signatures.count > 1 ? .operation : .purpose
+        granularity = granularityMap
     }
 }
 
@@ -157,6 +299,155 @@ public struct InthGateState: Decodable, Sendable {
     public let rights: [RightRestriction]
     public let objections: [Objection]
     public let signals: [Signal]
+
+    let coreState: Policy.SessionState
+
+    private enum CodingKeys: String, CodingKey {
+        case grants, refusals, rights, objections, signals
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        grants = try container.decode([Grant].self, forKey: .grants)
+        refusals = try container.decode([Refusal].self, forKey: .refusals)
+        rights = try container.decode([RightRestriction].self, forKey: .rights)
+        objections = try container.decode([Objection].self, forKey: .objections)
+        signals = try container.decode([Signal].self, forKey: .signals)
+
+        let coreGrants: [Policy.Grant] = try grants.map { g in
+            guard let by = Policy.GrantBy(rawValue: g.by) else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .grants, in: container,
+                    debugDescription: "Unknown grantor '\(g.by)'"
+                )
+            }
+            let purpose: Policy.Purpose?
+            if let raw = g.purpose {
+                guard let parsed = Policy.Purpose(rawValue: raw) else {
+                    throw DecodingError.dataCorruptedError(
+                        forKey: .grants, in: container,
+                        debugDescription: "Unknown grant purpose '\(raw)'"
+                    )
+                }
+                purpose = parsed
+            } else {
+                purpose = nil
+            }
+            let activity: Policy.Activity?
+            if let raw = g.activity {
+                guard let parsed = Policy.Activity(rawValue: raw) else {
+                    throw DecodingError.dataCorruptedError(
+                        forKey: .grants, in: container,
+                        debugDescription: "Unknown grant activity '\(raw)'"
+                    )
+                }
+                activity = parsed
+            } else {
+                activity = nil
+            }
+            return Policy.Grant(
+                target: g.target,
+                purpose: purpose,
+                activity: activity,
+                by: by,
+                scope: .device,
+                at: g.at,
+                seq: g.seq,
+                requestId: ""
+            )
+        }
+        let coreRefusals: [Policy.Refusal] = try refusals.map { r in
+            let purpose: Policy.Purpose?
+            if let raw = r.purpose {
+                guard let parsed = Policy.Purpose(rawValue: raw) else {
+                    throw DecodingError.dataCorruptedError(
+                        forKey: .refusals, in: container,
+                        debugDescription: "Unknown refusal purpose '\(raw)'"
+                    )
+                }
+                purpose = parsed
+            } else {
+                purpose = nil
+            }
+            let activity: Policy.Activity?
+            if let raw = r.activity {
+                guard let parsed = Policy.Activity(rawValue: raw) else {
+                    throw DecodingError.dataCorruptedError(
+                        forKey: .refusals, in: container,
+                        debugDescription: "Unknown refusal activity '\(raw)'"
+                    )
+                }
+                activity = parsed
+            } else {
+                activity = nil
+            }
+            return Policy.Refusal(
+                target: r.target,
+                purpose: purpose,
+                activity: activity,
+                scope: .device,
+                at: "",
+                seq: r.seq,
+                requestId: "",
+                migrated: r.migrated
+            )
+        }
+        let coreRights: [Policy.RightRestriction] = try rights.map { r in
+            guard let scope = Policy.Scope(rawValue: r.scope) else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .rights, in: container,
+                    debugDescription: "Unknown right restriction scope '\(r.scope)'"
+                )
+            }
+            return Policy.RightRestriction(
+                kind: .optOut,
+                right: r.right,
+                scope: scope,
+                at: "",
+                seq: 0,
+                requestId: ""
+            )
+        }
+        let coreObjections = objections.map {
+            Policy.Objection(operation: $0.operation, scope: .device, at: "", seq: 0, requestId: "")
+        }
+        let coreSignals: [Policy.SignalRestriction] = try signals.map { s in
+            guard let activity = Policy.Activity(rawValue: s.activity) else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .signals, in: container,
+                    debugDescription: "Unknown signal activity '\(s.activity)'"
+                )
+            }
+            return Policy.SignalRestriction(
+                signal: .gpc,
+                activity: activity,
+                right: s.right,
+                scope: .device,
+                firstSeenAt: "",
+                seq: 0,
+                requestId: "",
+                liftedAt: s.liftedAt
+            )
+        }
+
+        let empty = Policy.initialState()
+        coreState = Policy.SessionState(
+            seq: empty.seq,
+            revisions: empty.revisions,
+            lastApplied: empty.lastApplied,
+            seen: empty.seen,
+            grants: coreGrants,
+            refusals: coreRefusals,
+            rights: coreRights,
+            objections: coreObjections,
+            signals: coreSignals,
+            pendingLifts: empty.pendingLifts,
+            cleared: empty.cleared,
+            acknowledgements: empty.acknowledgements,
+            adapters: empty.adapters,
+            log: empty.log
+        )
+    }
 }
 
 /// Delivery instant per notice version, and the operations whose objection route was
@@ -168,6 +459,10 @@ public struct InthGateDeliveries: Decodable, Sendable {
     public init(notices: [String: String], objectionRoutes: [String]) {
         self.notices = notices
         self.objectionRoutes = objectionRoutes
+    }
+
+    var coreDeliveries: Policy.Deliveries {
+        Policy.Deliveries(notices: notices, objectionRoutes: objectionRoutes)
     }
 }
 
@@ -189,6 +484,44 @@ public enum InthGateReason: Hashable, Sendable {
     /// The session holds the gate closed while its policy is read again (an age change)
     /// or failed to load.
     case policyPending
+
+    init(_ reason: Policy.GateReason) {
+        switch reason {
+        case let .rightExercised(right, scope):
+            self = .rightExercised(right: right, scope: scope.rawValue)
+        case let .signalActive(_, activity, right):
+            self = .signalActive(activity: activity.rawValue, right: right)
+        case let .noticeUndelivered(notice):
+            self = .noticeUndelivered(notice: notice)
+        case let .objectionRouteUndelivered(operation):
+            self = .objectionRouteUndelivered(operation: operation)
+        case let .objected(operation):
+            self = .objected(operation: operation)
+        case let .migratedDenial(operation):
+            self = .migratedDenial(operation: operation)
+        case let .noGrant(purpose, grantBy, activity):
+            self = .noGrant(purpose: purpose.rawValue, grantBy: grantBy.rawValue, activity: activity?.rawValue)
+        case let .grantExpired(purpose, deadline):
+            self = .grantExpired(purpose: purpose.rawValue, deadline: deadline)
+        case let .grantInvalidated(purpose, before):
+            self = .grantInvalidated(purpose: purpose.rawValue, before: before)
+        case let .prohibited(c):
+            self = .prohibited(constraint: InthGatePolicy.Constraint(
+                operation: c.operation,
+                purpose: c.purpose.rawValue,
+                activity: c.activity.rawValue,
+                requirement: c.requirement.rawValue,
+                grantBy: c.grantBy.rawValue,
+                separate: c.separate,
+                pack: c.pack,
+                sources: c.sources
+            ))
+        case let .unknownOperation(operation):
+            self = .unknownOperation(operation: operation)
+        case let .unsupportedSemantics(semantics):
+            self = .unsupportedSemantics(semantics: semantics)
+        }
+    }
 
     public var kind: String {
         switch self {
@@ -256,12 +589,11 @@ public struct InthGateResult: Sendable {
     public let nextChangeAt: String?
 }
 
-/// `gate(o, input)` from `@inth/policy-packs/gate`, ported line for line so a native SDK
-/// can read a permission before JavaScript starts (impl/sdk.md §4.7). Same inputs,
-/// same reasons in the same order; `packages/native-protocol/policy-gate/cases.json`
-/// holds it to the engine and to `packages/policy-packs/vectors/gate.json`.
+/// Bridge facade over `InthCore`'s ``Policy/gate(_:input:)`` so a native SDK
+/// can read a permission before JavaScript starts (impl/sdk.md §4.7).
 ///
-/// Throws only for an instant or period the engine would also reject.
+/// Throws ``InthGateCalendarError`` only for an instant or period the engine
+/// would also reject.
 public struct InthPolicyGate: Sendable {
     public let policy: InthGatePolicy
     public let state: InthGateState
@@ -284,221 +616,32 @@ public struct InthPolicyGate: Sendable {
         self.semantics = semantics
     }
 
-    static let settingsLinkNotice = "@settings-link"
-    static let noticeAtCollection = "notice-at-collection"
-
-    private enum NoticeKind { case firstLayer, settingsLink, noticeAtCollection }
-
-    private static func syntheticKey(_ purpose: String) -> String { "purpose:\(purpose)" }
-
-    private static func noticeKind(_ notice: InthGatePolicy.Notice) -> NoticeKind {
-        if notice.id == settingsLinkNotice { return .settingsLink }
-        return notice.placement == "first-layer" ? .firstLayer : .noticeAtCollection
-    }
-
-    /// D16: who may meet a constraint naming `actor`.
-    private static func actorMeets(_ by: String, _ actor: String) -> Bool {
-        switch actor {
-        case "guardian": return by == "guardian"
-        case "self": return by == "subject"
-        default: return true
-        }
-    }
-
-    private func settingsLinkShown(_ notice: InthGatePolicy.Notice) -> Bool {
-        notice.operations.contains { policy.operationsByKey[$0]?.synthetic == false }
-    }
-
-    private func currentNotice(_ kind: NoticeKind, _ key: String) -> InthGatePolicy.Notice? {
-        policy.notices.first { Self.noticeKind($0) == kind && $0.scope == scope && $0.operations.contains(key) }
-    }
-
-    private func settingsLinkDelivered(_ key: String) -> Bool {
-        guard let link = currentNotice(.settingsLink, key) else { return false }
-        return settingsLinkShown(link) && delivered.notices[link.version] != nil
-    }
-
-    private func noticeStatus(_ key: String) throws -> (current: Bool, until: InthGateInstant?, id: String) {
-        let notice = currentNotice(.firstLayer, key)
-        if notice == nil, let link = currentNotice(.settingsLink, key) {
-            return (settingsLinkDelivered(key), nil, link.id)
-        }
-        let id = notice?.id ?? "first-layer"
-        guard let notice, let deliveredAt = delivered.notices[notice.version] else {
-            return (false, nil, id)
-        }
-        let until = try InthGateCalendar.earliest(deliveredAt, policy.duties.noticeRepeat ?? [])
-        let current = try until.map { try InthGateCalendar.parseInstant(at) < $0 } ?? true
-        return (current, until, id)
-    }
-
-    private func collectionNoticeDelivered(_ key: String) -> Bool {
-        if policy.duties.noticeAtCollection != true { return true }
-        guard let notice = currentNotice(.noticeAtCollection, key) else { return false }
-        return delivered.notices[notice.version] != nil
-    }
-
-    private func siteRouteDelivered(_ key: String) -> Bool {
-        delivered.objectionRoutes.contains(key) || settingsLinkDelivered(key)
-    }
-
-    private func routeDelivered(_ op: InthGatePolicy.Operation) -> Bool {
-        if !op.synthetic { return siteRouteDelivered(op.key) }
-        // A synthetic operation's route counts when every site operation of its purpose has one (§10.7).
-        let purpose = op.purposes.first
-        let site = policy.operations.filter { o in
-            !o.synthetic && purpose.map { o.purposes.contains($0) } == true
-        }
-        let every = !site.isEmpty && site.allSatisfy { siteRouteDelivered($0.key) }
-        if let link = currentNotice(.settingsLink, op.key) {
-            return every && site.contains { link.operations.contains($0.key) }
-        }
-        return delivered.objectionRoutes.contains(op.key) || every
-    }
-
-    private func objected(_ op: InthGatePolicy.Operation) -> Bool {
-        state.objections.contains { o in
-            o.operation == op.key || op.purposes.contains { o.operation == Self.syntheticKey($0) }
-        }
-    }
-
-    /// A later refusal answers a constraint: an ordinary refusal of the operation or of
-    /// the constraint's purpose answers every constraint on it; a separate refusal only
-    /// the separate constraint naming the same operation, purpose and activity (D23).
-    private func refusedAfter(_ grant: InthGateState.Grant, _ key: String, _ c: InthGatePolicy.Constraint) -> Bool {
-        state.refusals.contains { r in
-            if r.seq <= grant.seq { return false }
-            if r.activity != nil {
-                return c.separate && r.target == key && r.purpose == c.purpose && r.activity == c.activity
-            }
-            return r.target == key || r.target == Self.syntheticKey(c.purpose)
-        }
-    }
-
-    private func grantCovers(
-        _ grant: InthGateState.Grant, _ op: InthGatePolicy.Operation, _ c: InthGatePolicy.Constraint
-    ) -> Bool {
-        if !Self.actorMeets(grant.by, c.grantBy) { return false }
-        if c.separate {
-            return grant.target == op.key && grant.purpose == c.purpose && grant.activity == c.activity
-        }
-        if grant.activity != nil { return false }
-        if op.synthetic || (policy.granularity[c.purpose] ?? .purpose) == .operation {
-            return grant.target == op.key
-        }
-        return grant.target == op.key || grant.target == Self.syntheticKey(c.purpose)
-    }
-
-    private func consentReason(
-        _ op: InthGatePolicy.Operation, _ c: InthGatePolicy.Constraint
-    ) throws -> (reason: InthGateReason?, expiresAt: InthGateInstant?) {
-        let candidates = state.grants.filter { grantCovers($0, op, c) && !refusedAfter($0, op.key, c) }
-        var failure: InthGateReason?
-        for grant in candidates {
-            let deadline = try InthGateCalendar.earliest(grant.at, policy.duties.consentMax ?? [])
-            if let deadline, try InthGateCalendar.parseInstant(at) >= deadline {
-                // At or before `at`, so within year 9999.
-                failure = .grantExpired(purpose: c.purpose, deadline: InthGateCalendar.toInstant(deadline) ?? "")
-                continue
-            }
-            if let before = policy.duties.invalidateGrantsBefore?[c.purpose],
-               try InthGateCalendar.parseInstant(grant.at) <= InthGateCalendar.parseInstant(before) {
-                failure = .grantInvalidated(purpose: c.purpose, before: before)
-                continue
-            }
-            return (nil, deadline)
-        }
-        if let failure { return (failure, nil) }
-        return (.noGrant(purpose: c.purpose, grantBy: c.grantBy, activity: c.separate ? c.activity : nil), nil)
-    }
-
-    /// A migrated vendor denial (D11) closes the operation under any non-exempt
-    /// requirement until a later effective grant naming that operation.
-    private func migratedDenial(_ op: InthGatePolicy.Operation, _ constraints: [InthGatePolicy.Constraint]) -> Bool {
-        if constraints.allSatisfy({ $0.requirement == "exempt" }) { return false }
-        return state.refusals.contains { r in
-            r.migrated == true && r.target == op.key
-                && !state.grants.contains { $0.seq > r.seq && $0.activity == nil && $0.target == op.key }
-        }
-    }
-
-    /// Exercised rights and active signal bindings that target the operation (D1).
-    private func blockedByRestrictions(_ key: String) -> [InthGateReason] {
-        var reasons: [InthGateReason] = []
-        for right in policy.rights where right.targets.contains(where: { $0.operation == key }) {
-            for exercised in state.rights where exercised.right == right.id {
-                reasons.append(.rightExercised(right: right.id, scope: exercised.scope))
-            }
-        }
-        for signal in state.signals where signal.liftedAt == nil {
-            let bound = policy.signals.contains { $0.activity == signal.activity && $0.right == signal.right }
-            let right = policy.rights.first { $0.id == signal.right }
-            if bound, right?.targets.contains(where: { $0.operation == key && $0.activity == signal.activity }) == true {
-                reasons.append(.signalActive(activity: signal.activity, right: signal.right))
-            }
-        }
-        return reasons
-    }
-
-    private func constraintReasons(
-        _ op: InthGatePolicy.Operation, _ c: InthGatePolicy.Constraint
-    ) throws -> (reasons: [InthGateReason], expiresAt: InthGateInstant?) {
-        switch c.requirement {
-        case "exempt", "opt-out":
-            // Opt-out is enforced through rights and signal targets above (D1).
-            return ([], nil)
-        case "notice":
-            let notice = try noticeStatus(op.key)
-            return (notice.current ? [] : [.noticeUndelivered(notice: notice.id)], notice.current ? notice.until : nil)
-        case "objectable":
-            var reasons: [InthGateReason] = []
-            let notice = try noticeStatus(op.key)
-            if !notice.current { reasons.append(.noticeUndelivered(notice: notice.id)) }
-            if !routeDelivered(op) { reasons.append(.objectionRouteUndelivered(operation: op.key)) }
-            if objected(op) { reasons.append(.objected(operation: op.key)) }
-            return (reasons, notice.current ? notice.until : nil)
-        case "consent":
-            let result = try consentReason(op, c)
-            return (result.reason.map { [$0] } ?? [], result.expiresAt)
-        default:
-            return ([.prohibited(constraint: c)], nil)
-        }
+    private var gateInput: Policy.GateInput {
+        Policy.GateInput(
+            policy: policy.corePolicy,
+            state: state.coreState,
+            delivered: delivered.coreDeliveries,
+            at: at,
+            scope: Policy.Scope(rawValue: scope) ?? .device,
+            semantics: semantics
+        )
     }
 
     public func gate(_ key: String) throws -> InthGateResult {
-        guard let op = policy.operationsByKey[key] else {
-            return InthGateResult(open: false, reasons: [.unknownOperation(operation: key)], nextChangeAt: nil)
+        do {
+            let result = try Policy.gate(key, input: gateInput)
+            return InthGateResult(
+                open: result.open,
+                reasons: result.reasons.map(InthGateReason.init),
+                nextChangeAt: result.nextChangeAt
+            )
+        } catch {
+            throw InthGateCalendar.mapError(error)
         }
-        let constraints = policy.constraintsByOperation[key] ?? []
-        var reasons = blockedByRestrictions(key)
-        if let semantics {
-            let supported = Set(semantics)
-            for flag in op.requires ?? [] where !supported.contains(flag) {
-                reasons.append(.unsupportedSemantics(semantics: flag))
-            }
-        }
-        if !collectionNoticeDelivered(key) {
-            reasons.append(.noticeUndelivered(notice: currentNotice(.noticeAtCollection, key)?.id ?? Self.noticeAtCollection))
-        }
-        if migratedDenial(op, constraints) {
-            reasons.append(.migratedDenial(operation: key))
-        }
-        var next: InthGateInstant?
-        for c in constraints {
-            let result = try constraintReasons(op, c)
-            reasons.append(contentsOf: result.reasons)
-            if let expiresAt = result.expiresAt, next.map({ expiresAt < $0 }) ?? true {
-                next = expiresAt
-            }
-        }
-        var seen = Set<InthGateReason>()
-        let unique = reasons.filter { seen.insert($0).inserted }
-        // A deadline past year 9999 is later than every instant the gate can be asked about.
-        return InthGateResult(open: unique.isEmpty, reasons: unique, nextChangeAt: next.flatMap(InthGateCalendar.toInstant))
     }
 
     /// D12: `has(purpose)` gates the synthetic operation.
-    public func has(purpose: String) throws -> Bool { try gate(Self.syntheticKey(purpose)).open }
+    public func has(purpose: String) throws -> Bool { try gate("purpose:\(purpose)").open }
 
     /// D12: a service gates its base operation, or `service/operation`.
     public func has(service: String, operation: String? = nil) throws -> Bool {
@@ -508,13 +651,7 @@ public struct InthPolicyGate: Sendable {
     /// Advisory (§10.7): no exercised right and no active signal binding blocks the
     /// activity. Gates stay the authority.
     public func allows(_ activity: String) -> Bool {
-        let exercised = policy.rights.contains { right in
-            right.activities.contains(activity) && state.rights.contains { $0.right == right.id }
-        }
-        let signalled = state.signals.contains { s in
-            s.liftedAt == nil && s.activity == activity
-                && policy.signals.contains { $0.activity == s.activity && $0.right == s.right }
-        }
-        return !exercised && !signalled
+        guard let typed = Policy.Activity(rawValue: activity) else { return true }
+        return PolicyGateEngine.allows(typed, input: gateInput)
     }
 }
