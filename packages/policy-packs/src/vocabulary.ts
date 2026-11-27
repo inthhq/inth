@@ -64,6 +64,12 @@ export const ADAPTER_KINDS: readonly AdapterKind[] = [
 	'iab-tcf',
 ];
 
+/**
+ * An adapter record's version: a short token (`1`, `2.2`). Stored on events
+ * and state that outlive erasure, so it is never free text.
+ */
+export const ADAPTER_VERSION_PATTERN = /^[A-Za-z0-9._-]{1,32}$/u;
+
 export const DATA_CATEGORIES: readonly DataCategory[] = [
 	'standard',
 	'sensitive',

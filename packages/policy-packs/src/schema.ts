@@ -27,6 +27,7 @@ import {
 	ACTIVITIES,
 	ACTORS,
 	ADAPTER_KINDS,
+	ADAPTER_VERSION_PATTERN,
 	BANNER_EDGES,
 	CARD_POSITIONS,
 	DATA_CATEGORIES,
@@ -618,7 +619,10 @@ export const AdapterRecordSchema = strictObject({
 	kind: v.picklist(ADAPTER_KINDS),
 	nativeInput: v.nullable(v.string()),
 	output: v.string(),
-	version: v.string(),
+	version: v.pipe(
+		v.string(),
+		v.regex(ADAPTER_VERSION_PATTERN, 'Expected a short version token')
+	),
 });
 
 const eventBase = {
