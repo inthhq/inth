@@ -20,12 +20,26 @@ import {
 	resolveOptOutState,
 } from '../libs/opt-out-state.model';
 import type { OptOutReceiptData } from '../libs/opt-out-state.model';
+import { resolveSessionOptOut } from '../session/client-state';
+import type { ConsentSession } from '../session/session';
+import { getKernelSession } from '../session/session-kernel-bridge';
 import {
 	actions,
 	beginAction,
 	onSurfaceNavigation,
 	showConsentSurface,
 } from './rules';
+
+const resolveKernelOptOut = (
+	kernel: ConsentKernel,
+	snapshot: ConsentSnapshot
+): { available: boolean; honored: boolean } =>
+	snapshot.contract === 2
+		? resolveSessionOptOut(
+				getKernelSession(kernel) as ConsentSession | null,
+				snapshot
+			)
+		: resolveOptOutState(snapshot);
 
 interface ConfirmationEntry {
 	hosts: Set<symbol>;
@@ -403,7 +417,8 @@ export const optOutConsentSurface = function optOutConsentSurface(
 		actionAt: context?.actionAt,
 		uiSource: context?.uiSource ?? before.activeUI,
 	});
-	if (!resolveOptOutState(before).available) {
+	if (!resolveKernelOptOut(kernel, before).available) {
+		closeOptOutConfirmation(kernel);
 		showConsentSurface(kernel, 'dialog');
 		return pending;
 	}
@@ -412,7 +427,7 @@ export const optOutConsentSurface = function optOutConsentSurface(
 	}
 	const action = beginAction(kernel);
 	const after = kernel.getSnapshot();
-	const honoredSynchronously = resolveOptOutState(after).honored;
+	const honoredSynchronously = resolveKernelOptOut(kernel, after).honored;
 	const syncReloadHook = honoredSynchronously
 		? activeReloadHook(kernel, before, after)
 		: undefined;
@@ -439,7 +454,7 @@ export const optOutConsentSurface = function optOutConsentSurface(
 				const settled = kernel.getSnapshot();
 				if (
 					settled.activeUI !== 'dialog' &&
-					resolveOptOutState(settled).honored
+					resolveKernelOptOut(kernel, settled).honored
 				) {
 					const settledReloadHook = activeReloadHook(kernel, before, settled);
 					if (settledReloadHook) {
