@@ -73,6 +73,7 @@ import type {
 	PromptOptions,
 	PromptProps,
 } from '../prompt/prompt.model';
+import type { Theme } from '@inth/sdk/ui/theme';
 import {
 	PROMPT_ID_PREFIX,
 	promptIds,
@@ -126,7 +127,7 @@ export interface SessionSurfaces {
 	readonly host: SurfaceHost;
 	/** What the deprecated `acceptAll`, `rejectAll` and `save` do on contract 2 (§4.5). */
 	readonly legacy: {
-		press: (kind: 'accept-all' | 'reject-all') => Promise<void>;
+		press: (kind: 'accept-all' | 'reject-all') => Promise<boolean>;
 		save: (consents: AstroConsentSaveInput) => void;
 	};
 	/** Render again when the open dialog changed. */
@@ -148,6 +149,8 @@ export interface SessionSurfacesOptions {
 	/** Suppress the ordinary session banner when another surface (such as IAB TCF) owns the first layer. */
 	suppressBanner?: () => boolean;
 	branding: () => ConsentSnapshot['branding'];
+	/** Effective theme with any assigned experiment arm merged over `options.theme`. */
+	theme?: () => Theme | undefined;
 	nonce?: string;
 }
 
@@ -518,10 +521,13 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	const optionsOpen = (model: SessionPromptModel): boolean =>
 		layoutOf(model).flow === 'all-in-one' || expandedNow(model);
 
+	const effectiveTheme = (): Theme | undefined =>
+		surfaceOptions.theme ? surfaceOptions.theme() : options.theme;
+
 	const viewEnv = (model: SessionPromptModel): ViewEnv => ({
 		classNames: model.classNames,
 		noStyle: model.noStyle,
-		theme: options.theme,
+		theme: effectiveTheme(),
 	});
 
 	const refresh = function refresh(): void {
@@ -1268,6 +1274,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			status: announcementText(surfaceSession.getState().announcement),
 		});
 		if (root) {
+			ensurePageStatus(model, spot);
 			patchElement(root, tree);
 		} else {
 			root = build(tree);
@@ -1351,11 +1358,15 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	const renderSurfaces = function renderSurfaces(state: SurfaceState): void {
 		const spot = document.querySelector(`[${SESSION_PROMPT_SLOT_ATTRIBUTE}]`);
 		const { props, classNames } = readSpot(spot);
+		const resolvedTheme = effectiveTheme();
 		const model = resolveSessionPromptModel({
 			branding: surfaceOptions.branding(),
 			classNames,
 			hostname: window.location.hostname,
-			options,
+			options:
+				resolvedTheme === options.theme
+					? options
+					: { ...options, theme: resolvedTheme },
 			props,
 			sessionLegalLinks: session.view?.legalLinks,
 			state,
@@ -1454,12 +1465,16 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 
 	const syncTriggers = function syncTriggers(state: SurfaceState): void {
 		const { settings } = state.persistent;
+		const hasConsentUi =
+			state.envelope !== null &&
+			(state.envelope.firstLayer !== 'none' ||
+				state.envelope.controls.length > 0);
 		for (const trigger of document.querySelectorAll<HTMLElement>(
 			TRIGGER_SELECTOR
 		)) {
-			trigger.hidden = state.envelope === null;
+			trigger.hidden = !hasConsentUi;
 			if (
-				state.envelope !== null &&
+				hasConsentUi &&
 				trigger.getAttribute('data-inth-dialog') !== 'iab'
 			) {
 				// The settings link's words, from the pack (`settingsLink.label`).
@@ -1588,13 +1603,20 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			event.preventDefault();
 			return;
 		}
+		const wasOpen = surfaceSession.getState().expanded;
+		if (wasOpen) {
+			pendingExpandFocus = true;
+		}
 		const outcome = surfaceSession.escape({ blocking, focusInside });
 		if (outcome === 'ignore') {
+			if (wasOpen) {
+				pendingExpandFocus = false;
+			}
 			return;
 		}
 		event.preventDefault();
-		if (outcome === 'collapse') {
-			pendingExpandFocus = true;
+		if (outcome !== 'collapse' && wasOpen) {
+			pendingExpandFocus = false;
 		}
 	};
 	document.addEventListener('keydown', onKeyDown);
@@ -1641,9 +1663,11 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		async press(kind) {
 			const state = controller.getState();
 			const control = state.envelope?.controls.find((c) => c.kind === kind);
-			if (control) {
-				await legacyActions(state, control).press(control.id);
+			if (!control) {
+				return false;
 			}
+			const result = await legacyActions(state, control).press(control.id);
+			return result.ok;
 		},
 		save(consents) {
 			const state = controller.getState();
