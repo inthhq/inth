@@ -134,10 +134,23 @@ const canonicalTighten = (t: Tighten): Tighten => ({
 const canonicalAttestation = (a: Attestation): Attestation =>
 	a.kind === 'facts' ? { ...a, facts: canonicalFacts(a.facts) } : a;
 
-const canonicalPresentation = (p: PresentationEntry): PresentationEntry => ({
-	...p,
-	where: optionalSet(p.where),
-});
+const canonicalPresentation = (p: PresentationEntry): PresentationEntry => {
+	const { block, close, preselected, ...rest } = p;
+	const out: PresentationEntry = {
+		...rest,
+		where: optionalSet(p.where),
+	};
+	if (close === true) {
+		out.close = true;
+	}
+	if (block === true) {
+		out.block = true;
+	}
+	if (preselected !== undefined && preselected.length > 0) {
+		out.preselected = uniqueSorted(preselected);
+	}
+	return out;
+};
 
 /** The config's sets: services, tighten, presentation, adapters, holds, attestations. */
 export const canonicalConfig = (config: ProjectConfig): ProjectConfig => ({

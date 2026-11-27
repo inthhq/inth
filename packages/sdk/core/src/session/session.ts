@@ -57,6 +57,7 @@ import type {
 	V3CommandBatch,
 	V3CommandsResponse,
 	V3CommandTarget,
+	V3Decision,
 	V3InitQuery,
 	V3State,
 	V3WireCommand,
@@ -82,6 +83,7 @@ import {
 	acceptAllActs,
 	consentStepActs,
 	dismissActs,
+	dropCoveredByRefusals,
 	exerciseRightActs,
 	liftRightActs,
 	objectionActs,
@@ -6797,7 +6799,12 @@ const pressStep = function pressStep(p: PressContext): Promise<PressResult> {
 const pressSwitch = function pressSwitch(
 	p: PressContext
 ): Promise<PressResult> {
-	const value = p.options.value ?? p.control.value !== true;
+	const value =
+		p.options.value ??
+		!(
+			p.control.value === true ||
+			(p.control.value === 'unanswered' && p.control.preselected === true)
+		);
 	// A separate step for a guardian (or the person only) grants only in that actor's session.
 	const wrong =
 		p.control.kind === 'separate-switch' && value
@@ -6809,7 +6816,7 @@ const pressSwitch = function pressSwitch(
 	const draft = new Map([[p.control.id, value]]);
 	return submit(
 		p.core,
-		saveActs(p.policy, p.core.mirror, p.env, draft, p.control.id),
+		saveActs(p.policy, p.core.mirror, p.env, draft, p.control.id, false),
 		p.base
 	);
 };
@@ -7379,12 +7386,6 @@ const retryClearQuietly = async function retryClearQuietly(
 // ---------------------------------------------------------------------------
 // Facade
 
-const decisionKeyOf = (d: {
-	operation: string;
-	purpose: string;
-	activity?: string;
-}): string => `${d.operation}|${d.purpose}|${d.activity ?? ''}`;
-
 type SavePlan =
 	| { ok: false; reason: 'stale-view' }
 	| {
@@ -7433,48 +7434,73 @@ const groupSaveByCapture = function groupSaveByCapture(
 	return groups;
 };
 
+/** Drops, from each expanding draft, the decisions a refusal of the same save covers. */
 const filterOutOffDecisions = (
+	policy: ClientPolicy,
 	expanding: readonly SubmittedDraft[],
-	offKeys: ReadonlySet<string>
+	offDecisions: readonly V3Decision[]
 ): SubmittedDraft[] => {
 	const out: SubmittedDraft[] = [];
 	for (const draft of expanding) {
-		const kept = draft.decisions?.filter((d) => !offKeys.has(decisionKeyOf(d)));
-		if (kept !== undefined && kept.length === 0) {
+		if (draft.decisions === undefined) {
+			out.push(draft);
 			continue;
 		}
-		out.push(kept === undefined ? draft : { ...draft, decisions: kept });
+		const kept = dropCoveredByRefusals(policy, draft.decisions, offDecisions);
+		if (kept.length > 0) {
+			out.push({ ...draft, decisions: kept });
+		}
 	}
 	return out;
 };
+
+const EMPTY_DRAFT: ReadonlyMap<string, boolean> = new Map();
 
 const planMultiViewSave = function planMultiViewSave(
 	core: Core,
 	policy: ClientPolicy,
 	current: Envelope,
-	groups: ReadonlyMap<SessionCapture | undefined, Map<string, boolean>>
+	groups: ReadonlyMap<SessionCapture | undefined, Map<string, boolean>>,
+	submitted: ReadonlyMap<string, boolean>,
+	fallbackView?: SessionCapture
 ): SavePlan {
 	const restrictive: SubmittedDraft[] = [];
 	const expanding: SubmittedDraft[] = [];
-	const offKeys = new Set<string>();
-	for (const [seen, groupDraft] of groups) {
+	const offDecisions: V3Decision[] = [];
+	const entries: [
+		SessionCapture | undefined,
+		ReadonlyMap<string, boolean>,
+	][] = [...groups.entries()];
+	if (!groups.has(fallbackView)) {
+		entries.push([fallbackView, EMPTY_DRAFT]);
+	}
+	for (const [seen, groupDraft] of entries) {
 		const view = draftViewOf(core, seen);
 		const groupEnv = seen?.envelope ?? current;
-		for (const draft of saveActs(policy, core.mirror, groupEnv, groupDraft)) {
+		const includePreselected = seen === fallbackView;
+		for (const draft of saveActs(
+			policy,
+			core.mirror,
+			groupEnv,
+			groupDraft,
+			'save',
+			includePreselected,
+			submitted
+		)) {
 			const tagged = view === undefined ? draft : { ...draft, view };
 			if (classifyAction(draft.action) === 'expanding') {
 				expanding.push(tagged);
 			} else {
 				for (const d of draft.decisions ?? []) {
-					offKeys.add(decisionKeyOf(d));
+					offDecisions.push(d);
 				}
 				restrictive.push(tagged);
 			}
 		}
 	}
-	const filtered = filterOutOffDecisions(expanding, offKeys);
+	const filtered = filterOutOffDecisions(policy, expanding, offDecisions);
 	const views: ViewCheck[] = [];
-	for (const seen of groups.keys()) {
+	for (const [seen] of entries) {
 		if (seen === undefined) {
 			continue;
 		}
@@ -7510,8 +7536,15 @@ const planSave = function planSave(
 	if (groups === null) {
 		return { ok: false, reason: 'stale-view' };
 	}
-	if (groups.size > 1) {
-		return planMultiViewSave(core, policy, current, groups);
+	if (groups.size > 1 || (groups.size === 1 && !groups.has(options.view))) {
+		return planMultiViewSave(
+			core,
+			policy,
+			current,
+			groups,
+			submitted,
+			options.view
+		);
 	}
 	const [only] = groups.keys();
 	const seen = only ?? (submitted.size === 0 ? options.view : undefined);

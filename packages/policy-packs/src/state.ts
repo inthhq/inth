@@ -395,6 +395,24 @@ const overlap = (a: Entities, b: Entities): boolean =>
 	[...a.operations].some((o) => b.operations.has(o)) ||
 	[...a.purposes].some((q) => b.purposes.has(q));
 
+/**
+ * Whether a refusal or withdrawal of `restricted` covers a grant of
+ * `expanding`, by the overlap `coveringRestrictions` applies to recorded
+ * refusals (§10.6): both keys reach a common operation. A purpose key reaches
+ * every operation that serves it. A session reads this to keep a save from
+ * sending a grant its own refusals would make ineffective.
+ */
+export const restrictionCovers = function restrictionCovers(
+	policy: ResolvedPolicy,
+	restricted: OperationKey,
+	expanding: OperationKey
+): boolean {
+	return overlap(
+		keyEntities(policy, expanding),
+		keyEntities(policy, restricted)
+	);
+};
+
 const targetEntities = function targetEntities(
 	policy: ResolvedPolicy,
 	target: CommandTarget

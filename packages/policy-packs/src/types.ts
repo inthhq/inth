@@ -32,6 +32,7 @@ export type Purpose =
 	| 'experience'
 	| 'measurement'
 	| 'marketing';
+export type OptionalPurpose = Exclude<Purpose, 'necessary'>;
 export type Activity =
 	| 'device-access'
 	| 'processing'
@@ -227,6 +228,7 @@ export interface Duties {
 	recordRetentionMin?: Period;
 	recordRetentionMax?: Period;
 	recordFieldsForbidden?: readonly ('ipAddress' | 'userAgent')[];
+	recordLanguage?: 'required' | 'optional';
 	gpc?: readonly {
 		activity: Activity;
 		handling: 'ignored' | 'honored' | 'required';
@@ -285,12 +287,15 @@ export interface Pack {
 
 /**
  * `packs: []` = covered, no duties. `partial`: sub-territory rules unknown,
- * so fallback joins (a country without its state).
+ * so fallback joins (a country without its state). `projectOwned`: the
+ * project takes responsibility for this territory in this window, so the
+ * entry may omit other authority packs that claim it.
  */
 export interface CoverageEntry {
 	packs: readonly Id[];
 	effective: Interval;
 	partial?: true;
+	projectOwned?: true;
 }
 export interface Release {
 	id: string;
@@ -425,6 +430,21 @@ export interface PresentationEntry {
 	 * records is the pack's (`onClose`), never the site's.
 	 */
 	close?: boolean;
+	/**
+	 * `true` asks the prompt to block the page until the visitor answers.
+	 * Absent = `false`. Has effect only where the resolved `pageBlocking`
+	 * duty is `allowed`; where it is `forbidden` (or absent), the resolved
+	 * value is `false`.
+	 */
+	block?: boolean;
+	/**
+	 * Optional purposes whose unanswered switches start on as a display default.
+	 * `necessary` is not allowed and duplicates are refused; stored sorted.
+	 * Absent or empty = none. Has effect only where the resolved `preselected`
+	 * duty is `allowed`; where it is `forbidden` or absent, the resolved value
+	 * is `[]`. Never grants consent or opens a gate.
+	 */
+	preselected?: readonly OptionalPurpose[];
 }
 
 /** §10.9: an approved fallback mode. */
@@ -571,6 +591,10 @@ export interface ResolvedPolicy {
 	edgeStyle: EdgeStyle;
 	/** That entry's `close`, else `false`: the first layer offers a Close control. */
 	close: boolean;
+	/** That entry's `block` when `pageBlocking` is `allowed`, else `false`. */
+	block: boolean;
+	/** That entry's sorted `preselected` purposes when `preselected` duty is `allowed`, else `[]`. */
+	preselected: readonly OptionalPurpose[];
 	/** `terms` of the most specific authority by territory containment (D15). */
 	terms?: Pack['terms'];
 	/** Over everything above except `explain`; excludes `at`. */

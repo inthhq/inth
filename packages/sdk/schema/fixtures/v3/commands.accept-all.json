@@ -32,7 +32,7 @@
 					"value": true
 				}
 			],
-			"envelope": "envelope:004f3459d51278dfdd2a9656d60ac1786ede8058e819e145ccf34edc12c2306d",
+			"envelope": "envelope:e11b458e07227cbc38f03ce8219e00a600fef925493ccb8a4f827dc7e0e088e7",
 			"expectedRevision": "root",
 			"idempotencyKey": "req-accept-all#0",
 			"kind": "consent.saved",
@@ -58,6 +58,7 @@
 		}
 	],
 	"envelopeBody": {
+		"blocking": false,
 		"container": {
 			"position": "start",
 			"type": "card"
@@ -174,7 +175,7 @@
 		"onClose": "nothing",
 		"onContinue": "nothing",
 		"rejectOnFirstLayer": true,
-		"hash": "envelope:004f3459d51278dfdd2a9656d60ac1786ede8058e819e145ccf34edc12c2306d"
+		"hash": "envelope:e11b458e07227cbc38f03ce8219e00a600fef925493ccb8a4f827dc7e0e088e7"
 	},
 	"observedSignals": [],
 	"property": "shop.example",
@@ -184,7 +185,7 @@
 		"artifact": "artifact:14c1b2a1686f3bf88625c61ad9ef113bd2d1f4cdd389e9b0c09a7fda0f7f4cdc",
 		"language": "en",
 		"pending": [],
-		"policy": "policy:fa8b9617dda2133653e718553c2f4df62f46d6ec0e9c8b5040ee16052727b241",
+		"policy": "policy:9cbed35217f9aa23fe4176a6637cd89620450c457ddf210154ca0278fe6f2e1c",
 		"revisions": {
 			"device": "root",
 			"known-person": "root"

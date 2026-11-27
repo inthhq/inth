@@ -8,6 +8,7 @@
 
 import type { Control, Envelope } from '@inth/policy-packs/envelope';
 import { grantGranularity, migratedDenial } from '@inth/policy-packs/gate';
+import { restrictionCovers } from '@inth/policy-packs/state';
 import type { Action, SessionState } from '@inth/policy-packs/state';
 import type {
 	Activity,
@@ -387,16 +388,89 @@ const switchDecisions = function switchDecisions(
 /** Saved value of a switch in the envelope; `unanswered` counts as off. */
 const savedValue = (control: Control): boolean => control.value === true;
 
+const hasOperationSwitches = (env: Envelope, purposeId: string): boolean =>
+	env.controls.some(
+		(c) => c.kind === 'operation-switch' && c.parent === purposeId
+	);
+
+/**
+ * Decisions for untouched preselected switches, kept apart from explicit draft
+ * edits: under per-operation switches, grants only operation switches (never
+ * expanding a purpose switch); under per-purpose switches, grants the purpose
+ * switch.
+ */
+const preselectedDecisions = function preselectedDecisions(
+	policy: ResolvedPolicy,
+	state: SessionState,
+	env: Envelope,
+	excluded: ReadonlyMap<string, boolean> | ReadonlySet<string>
+): V3Decision[] {
+	const out: V3Decision[] = [];
+	for (const control of env.controls) {
+		if (
+			excluded.has(control.id) ||
+			control.disabled === true ||
+			control.value !== 'unanswered' ||
+			control.preselected !== true
+		) {
+			continue;
+		}
+		if (
+			control.kind === 'purpose-switch' &&
+			hasOperationSwitches(env, control.id)
+		) {
+			continue;
+		}
+		out.push(...switchDecisions(policy, state, env, control, true));
+	}
+	return out;
+};
+
+/**
+ * The expanding decisions a save may send beside its own restrictive ones.
+ * The engine refuses a whole grant when a refusal recorded after the view
+ * covers any part of its target, and a save's refusals are recorded first.
+ * So a decision that one of them covers could never take effect, and would
+ * take the rest of its act down with it: it is left out, and the switch
+ * stays as the refusal leaves it. A separate refusal covers only the same
+ * separate constraint (D23).
+ */
+export const dropCoveredByRefusals = function dropCoveredByRefusals(
+	policy: ResolvedPolicy,
+	expanding: readonly V3Decision[],
+	off: readonly V3Decision[]
+): V3Decision[] {
+	if (expanding.length === 0 || off.length === 0) {
+		return [...expanding];
+	}
+	const offKeys = new Set(off.map(decisionKey));
+	const ordinaryOff = off.filter((d) => d.activity === undefined);
+	return expanding.filter(
+		(d) =>
+			!offKeys.has(decisionKey(d)) &&
+			!ordinaryOff.some((r) =>
+				restrictionCovers(policy, r.operation, d.operation)
+			)
+	);
+};
+
 /**
  * save: the draft's switches turned off become `refuse`/`withdraw`, those
- * turned on become one `grant`; restrictive acts first.
+ * turned on become one `grant`; restrictive acts first. When
+ * `includePreselected` is true (default for settings save), untouched enabled
+ * switches with `value === 'unanswered'` and `preselected === true` are also
+ * saved as grants at their own level (operations under per-operation switches,
+ * purposes otherwise), matching what the screen shows; untouched unanswered
+ * switches without preselection stay unanswered.
  */
 export const saveActs = function saveActs(
 	policy: ResolvedPolicy,
 	state: SessionState,
 	env: Envelope,
 	draft: ReadonlyMap<string, boolean>,
-	controlId = 'save'
+	controlId = 'save',
+	includePreselected = controlId === 'save',
+	excludedPreselected?: ReadonlyMap<string, boolean> | ReadonlySet<string>
 ): ActDraft[] {
 	const off: V3Decision[] = [];
 	const on: V3Decision[] = [];
@@ -412,13 +486,21 @@ export const saveActs = function saveActs(
 			...switchDecisions(policy, state, env, control, value)
 		);
 	}
-	const offKeys = new Set(off.map(decisionKey));
+	const candidates = includePreselected
+		? [
+				...on,
+				...preselectedDecisions(
+					policy,
+					state,
+					env,
+					excludedPreselected ?? draft
+				),
+			]
+		: on;
+	const keptOn = dropCoveredByRefusals(policy, candidates, off);
 	return [
 		...restrictiveActs(state, env, off, controlId),
-		...grantAct(
-			on.filter((d) => !offKeys.has(decisionKey(d))),
-			controlId
-		),
+		...grantAct(keptOn, controlId),
 	];
 };
 

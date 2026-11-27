@@ -32,6 +32,7 @@ import {
 	DRAWER_SIDES,
 	EDGE_STYLES,
 	ID_PATTERN,
+	OPTIONAL_PURPOSES,
 	PURPOSES,
 	REQUIREMENTS,
 } from './vocabulary';
@@ -128,6 +129,7 @@ export const IntervalSchema = v.pipe(
 );
 
 export const PurposeSchema = v.picklist(PURPOSES);
+export const OptionalPurposeSchema = v.picklist(OPTIONAL_PURPOSES);
 export const ActivitySchema = v.picklist(ACTIVITIES);
 export const RequirementSchema = v.picklist(REQUIREMENTS);
 export const DataCategorySchema = v.picklist(DATA_CATEGORIES);
@@ -322,6 +324,7 @@ export const DutiesSchema = strictObject({
 	recordFieldsForbidden: v.optional(
 		v.array(v.picklist(['ipAddress', 'userAgent']))
 	),
+	recordLanguage: v.optional(v.picklist(['required', 'optional'])),
 	recordRetentionMax: v.optional(PeriodSchema),
 	recordRetentionMin: v.optional(PeriodSchema),
 	refusalMin: v.optional(PeriodSchema),
@@ -379,6 +382,7 @@ export const CoverageEntrySchema = strictObject({
 	effective: IntervalSchema,
 	packs: v.array(IdSchema),
 	partial: v.optional(v.literal(true)),
+	projectOwned: v.optional(v.literal(true)),
 });
 
 export const ReleaseSchema = strictObject({
@@ -522,9 +526,19 @@ export const ProjectConfigSchema = strictObject({
 	presentation: v.optional(
 		v.array(
 			strictObject({
+				block: v.optional(v.boolean()),
 				close: v.optional(v.boolean()),
 				container: ContainerSchema,
 				edgeStyle: v.optional(v.picklist(EDGE_STYLES)),
+				preselected: v.optional(
+					v.pipe(
+						v.array(OptionalPurposeSchema),
+						v.check(
+							(list) => new Set(list).size === list.length,
+							'preselected must not contain duplicates'
+						)
+					)
+				),
 				where: v.optional(where),
 			})
 		)

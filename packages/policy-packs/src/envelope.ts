@@ -38,6 +38,7 @@ import type {
 	Purpose,
 	Requirement,
 	ResolvedOperation,
+	ResolvedPolicy,
 } from './types';
 import {
 	ENGINE_VERSION,
@@ -82,8 +83,10 @@ export interface Control {
 	locked: boolean;
 	scope: Scope;
 	viewRevision: string;
-	/** Initial value; unanswered renders unchecked and leaves the gate closed. */
+	/** Initial value; unanswered leaves the gate closed and renders unchecked unless `preselected` is true. */
 	value?: boolean | 'unanswered';
+	/** Display default only: `true` when an unanswered switch starts on in UI. */
+	preselected?: boolean;
 	disabled?: boolean;
 	lockReason?: LockReason;
 	parent?: string;
@@ -126,6 +129,8 @@ export interface Envelope {
 	 */
 	container: Container;
 	edgeStyle: EdgeStyle;
+	/** `true` when the site asked to block and `pageBlocking` is `allowed`. */
+	blocking: boolean;
 	rejectOnFirstLayer: boolean;
 	equalProminence: boolean;
 	onClose: 'nothing' | 'refuse';
@@ -490,6 +495,64 @@ const deniedOperations = function deniedOperations(
 	);
 };
 
+const isPurposePreselected = (policy: ResolvedPolicy, q: Purpose): boolean =>
+	policy.duties.preselected === 'allowed' &&
+	q !== 'necessary' &&
+	policy.preselected.includes(q);
+
+const isOperationPreselected = (
+	input: GateInput,
+	op: ResolvedOperation,
+	value: boolean | 'unanswered',
+	options: {
+		denied: ReadonlySet<OperationKey>;
+		reason: LockReason | undefined;
+	}
+): boolean =>
+	value === 'unanswered' &&
+	options.reason === undefined &&
+	!options.denied.has(op.key) &&
+	op.purposes.length > 0 &&
+	op.purposes.every(
+		(p) =>
+			isPurposePreselected(input.policy, p) &&
+			switchValue(input, syntheticKey(p), {}) === 'unanswered'
+	);
+
+const operationSwitchControl = function operationSwitchControl(
+	input: GateInput,
+	op: ResolvedOperation,
+	q: Purpose,
+	options: {
+		consent: readonly Constraint[];
+		denied: ReadonlySet<OperationKey>;
+		purposes: readonly Purpose[];
+		reason: LockReason | undefined;
+	}
+): Omit<Control, 'scope' | 'viewRevision'> {
+	const value = switchValue(input, op.key, {});
+	const control: Omit<Control, 'scope' | 'viewRevision'> = {
+		disabled: options.reason !== undefined,
+		group: `vendor:${op.vendor ?? ''}`,
+		id: `op:${op.key}@${q}`,
+		kind: 'operation-switch',
+		layer: 'settings',
+		lockReason: options.reason,
+		locked: false,
+		operation: op.key,
+		parent: `purpose:${q}`,
+		purposes: options.purposes.length > 0 ? options.purposes : op.purposes,
+		required: true,
+		requirement: options.consent.length > 0 ? 'consent' : undefined,
+		value,
+		vendor: op.vendor,
+	};
+	if (isOperationPreselected(input, op, value, options)) {
+		control.preselected = true;
+	}
+	return control;
+};
+
 const switchControls = function switchControls(b: Builder): void {
 	const { input } = b;
 	const denied = deniedOperations(input);
@@ -520,16 +583,8 @@ const switchControls = function switchControls(b: Builder): void {
 		if (siteOps.length === 0 && !hasSeparateOnSynthetic) {
 			continue;
 		}
-		push(b, {
-			group: `purpose:${q}`,
-			id: `purpose:${q}`,
-			kind: 'purpose-switch',
-			layer: 'settings',
-			locked: false,
-			purposes: [q],
-			required: true,
-			value: switchValue(input, syntheticKey(q), {}),
-		});
+		const value = switchValue(input, syntheticKey(q), {});
+		const opControls: Omit<Control, 'scope' | 'viewRevision'>[] = [];
 		for (const op of ops) {
 			const consent = constraintsOf(input, op.key).filter(
 				(c) => c.requirement === 'consent' && c.purpose === q
@@ -545,23 +600,14 @@ const switchControls = function switchControls(b: Builder): void {
 					denied.has(op.key));
 			const entry = `op:${op.key}@${q}`;
 			if (ownSwitch) {
-				const purposes = consentPurposes(op);
-				push(b, {
-					disabled: reason !== undefined,
-					group: `vendor:${op.vendor ?? ''}`,
-					id: entry,
-					kind: 'operation-switch',
-					layer: 'settings',
-					lockReason: reason,
-					locked: false,
-					operation: op.key,
-					parent: `purpose:${q}`,
-					purposes: purposes.length > 0 ? purposes : op.purposes,
-					required: true,
-					requirement: consent.length > 0 ? 'consent' : undefined,
-					value: switchValue(input, op.key, {}),
-					vendor: op.vendor,
-				});
+				opControls.push(
+					operationSwitchControl(input, op, q, {
+						consent,
+						denied,
+						purposes: consentPurposes(op),
+						reason,
+					})
+				);
 			}
 			later.push(() => {
 				const parent = ownSwitch ? entry : `purpose:${q}`;
@@ -621,6 +667,28 @@ const switchControls = function switchControls(b: Builder): void {
 					});
 				}
 			});
+		}
+		const control: Omit<Control, 'scope' | 'viewRevision'> = {
+			group: `purpose:${q}`,
+			id: `purpose:${q}`,
+			kind: 'purpose-switch',
+			layer: 'settings',
+			locked: false,
+			purposes: [q],
+			required: true,
+			value,
+		};
+		const purposePreselected =
+			opControls.length > 0
+				? value === 'unanswered' &&
+					opControls.every((c) => c.preselected === true)
+				: value === 'unanswered' && isPurposePreselected(input.policy, q);
+		if (purposePreselected) {
+			control.preselected = true;
+		}
+		push(b, control);
+		for (const opControl of opControls) {
+			push(b, opControl);
 		}
 	}
 	for (const run of later) {
@@ -820,6 +888,7 @@ export const envelope = function envelope(
 		});
 	}
 	const body: Omit<Envelope, 'hash'> = {
+		blocking: policy.block === true && duties.pageBlocking === 'allowed',
 		container: policy.container,
 		controls: b.controls,
 		edgeStyle: policy.edgeStyle,

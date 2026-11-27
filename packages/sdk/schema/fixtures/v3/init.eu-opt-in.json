@@ -69,7 +69,7 @@
 			"languagesOffer": ["en"],
 			"languageDefault": "en"
 		},
-		"hash": "policy:fa8b9617dda2133653e718553c2f4df62f46d6ec0e9c8b5040ee16052727b241",
+		"hash": "policy:9cbed35217f9aa23fe4176a6637cd89620450c457ddf210154ca0278fe6f2e1c",
 		"notices": [],
 		"operations": [
 			{
@@ -109,12 +109,14 @@
 			}
 		],
 		"presentation": {
+			"block": false,
 			"close": false,
 			"container": {
 				"position": "start",
 				"type": "card"
 			},
-			"edgeStyle": "inset"
+			"edgeStyle": "inset",
+			"preselected": []
 		},
 		"rights": [],
 		"signals": []

@@ -1315,13 +1315,15 @@ const checkCoverage = function checkCoverage(
 					issues.error('coverage-territory', `${path}.${i}`, [id]);
 				}
 			}
-			for (const pack of authorities) {
-				if (
-					!entry.packs.includes(pack.id) &&
-					intervalsOverlap(pack.effective, entry.effective) &&
-					pack.appliesTo.some((t) => contains(table, t, territory))
-				) {
-					issues.error('coverage-omits-authority', `${path}.${i}`, [pack.id]);
+			if (entry.projectOwned !== true) {
+				for (const pack of authorities) {
+					if (
+						!entry.packs.includes(pack.id) &&
+						intervalsOverlap(pack.effective, entry.effective) &&
+						pack.appliesTo.some((t) => contains(table, t, territory))
+					) {
+						issues.error('coverage-omits-authority', `${path}.${i}`, [pack.id]);
+					}
 				}
 			}
 		});

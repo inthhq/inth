@@ -47,6 +47,7 @@ import type {
 	Instant,
 	NoticeVersion,
 	OperationKey,
+	OptionalPurpose,
 	Purpose,
 	Raise,
 	ResolvedDuties,
@@ -982,14 +983,22 @@ const resolveContainer = function resolveContainer(
 	artifact: Artifact,
 	place: Territory | null
 ): {
+	block: boolean;
 	container: Container;
 	edgeStyle: EdgeStyle;
 	close: boolean;
+	preselected: readonly OptionalPurpose[];
 	conflict: string[] | null;
 } {
 	const candidates: {
 		territories: readonly Territory[];
-		value: { container: Container; edgeStyle: EdgeStyle; close: boolean };
+		value: {
+			block: boolean;
+			container: Container;
+			edgeStyle: EdgeStyle;
+			close: boolean;
+			preselected: readonly OptionalPurpose[];
+		};
 		id: string;
 	}[] = [];
 	(artifact.config.presentation ?? []).forEach((entry, index) => {
@@ -1003,19 +1012,23 @@ const resolveContainer = function resolveContainer(
 				id: `presentation/${index}`,
 				territories,
 				value: {
+					block: entry.block === true,
 					close: entry.close === true,
 					container: entry.container,
 					edgeStyle: entry.edgeStyle ?? DEFAULT_EDGE_STYLE,
+					preselected: uniqueSorted(entry.preselected ?? []),
 				},
 			});
 		}
 	});
 	const picked = mostSpecific(artifact, candidates);
 	return {
+		block: picked.value?.block ?? false,
 		close: picked.value?.close ?? false,
 		conflict: picked.conflict,
 		container: picked.value?.container ?? DEFAULT_CONTAINER,
 		edgeStyle: picked.value?.edgeStyle ?? DEFAULT_EDGE_STYLE,
+		preselected: picked.value?.preselected ?? [],
 	};
 };
 
@@ -1088,18 +1101,30 @@ const operationRequirements = function operationRequirements(
 };
 
 /**
- * A tighten may only set agentsGrant to needs-person (§4); every other
- * duty merges monotonically, so a looser tighten value has no effect.
+ * A tighten may only restrict (§4): drop `allowed` for `agentsGrant`,
+ * `pageBlocking` and `preselected`, since each takes effect only when
+ * allowed and a tighten cannot grant permission where the packs are silent.
+ * Every other duty merges monotonically, so a looser tighten value has no
+ * effect.
  */
 const tightenDuties = function tightenDuties(duties: Duties): Duties {
-	if (
-		duties.agentsGrant === undefined ||
-		duties.agentsGrant === 'needs-person'
-	) {
+	const dropAgents = duties.agentsGrant === 'allowed';
+	const dropBlocking = duties.pageBlocking === 'allowed';
+	const dropPreselected = duties.preselected === 'allowed';
+	if (!dropAgents && !dropBlocking && !dropPreselected) {
 		return duties;
 	}
-	const { agentsGrant: _ignored, ...rest } = duties;
-	return rest;
+	const out: Duties = { ...duties };
+	if (dropAgents) {
+		delete out.agentsGrant;
+	}
+	if (dropBlocking) {
+		delete out.pageBlocking;
+	}
+	if (dropPreselected) {
+		delete out.preselected;
+	}
+	return out;
 };
 
 /** resolve with the conflicts compile reports as build errors. */
@@ -1245,6 +1270,7 @@ export const resolveDetailed = function resolveDetailed(
 		agentOptOutRequiresSignedPermission:
 			artifact.config.agentOptOutRequiresSignedPermission !== undefined,
 		artifact: artifact.digest,
+		block: container.block && merged.duties.pageBlocking === 'allowed',
 		close: container.close,
 		constraints,
 		container: container.container,
@@ -1254,6 +1280,8 @@ export const resolveDetailed = function resolveDetailed(
 		engine: artifact.engine,
 		notices,
 		operations: withRequires,
+		preselected:
+			merged.duties.preselected === 'allowed' ? container.preselected : [],
 		reaskAfter: artifact.config.reaskAfter,
 		rights,
 		signals,

@@ -1,0 +1,5407 @@
+{
+	"cases": [
+		{
+			"expected": {
+				"steps": [
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"by": "subject",
+									"requestId": "req-1",
+									"scope": "device",
+									"seq": 1,
+									"target": "purpose:marketing"
+								}
+							],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-1",
+									"revision": "r1"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0"],
+							"seq": 1,
+							"signals": []
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-2",
+									"revision": "r2"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "withdraw",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [
+								{
+									"at": "2026-05-01T00:00:04Z",
+									"requestId": "req-2",
+									"scope": "device",
+									"seq": 2,
+									"target": "purpose:marketing"
+								}
+							],
+							"revisions": {
+								"device": "r2",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0"],
+							"seq": 2,
+							"signals": []
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [
+								{
+									"at": "2026-05-01T00:00:06Z",
+									"by": "subject",
+									"requestId": "req-3",
+									"scope": "device",
+									"seq": 3,
+									"target": "ads"
+								}
+							],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-3",
+									"revision": "r3"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "withdraw",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								},
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-3",
+									"resultingRevision": "r3"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [
+								{
+									"at": "2026-05-01T00:00:04Z",
+									"requestId": "req-2",
+									"scope": "device",
+									"seq": 2,
+									"target": "purpose:marketing"
+								}
+							],
+							"revisions": {
+								"device": "r3",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0", "req-3#0"],
+							"seq": 3,
+							"signals": []
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-4",
+									"revision": "r4"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "withdraw",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								},
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-3",
+									"resultingRevision": "r3"
+								},
+								{
+									"action": "refuse",
+									"effective": true,
+									"requestId": "req-4",
+									"resultingRevision": "r4"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [
+								{
+									"at": "2026-05-01T00:00:04Z",
+									"requestId": "req-2",
+									"scope": "device",
+									"seq": 2,
+									"target": "purpose:marketing"
+								},
+								{
+									"at": "2026-05-01T00:00:08Z",
+									"requestId": "req-4",
+									"scope": "device",
+									"seq": 4,
+									"target": "ads"
+								}
+							],
+							"revisions": {
+								"device": "r4",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0", "req-3#0", "req-4#0"],
+							"seq": 4,
+							"signals": []
+						}
+					}
+				]
+			},
+			"input": {
+				"policy": {
+					"age": {
+						"input": "unknown",
+						"normalised": "unknown"
+					},
+					"agentOptOutRequiresSignedPermission": false,
+					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"block": false,
+					"close": false,
+					"constraints": [
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "ads",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "ads",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:experience",
+							"pack": "xt",
+							"purpose": "experience",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:experience",
+							"pack": "xt",
+							"purpose": "experience",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:functionality",
+							"pack": "xt",
+							"purpose": "functionality",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:functionality",
+							"pack": "xt",
+							"purpose": "functionality",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:marketing",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:marketing",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:measurement",
+							"pack": "xt",
+							"purpose": "measurement",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:measurement",
+							"pack": "xt",
+							"purpose": "measurement",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:necessary",
+							"pack": "xt",
+							"purpose": "necessary",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:necessary",
+							"pack": "xt",
+							"purpose": "necessary",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						}
+					],
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
+					"coverage": {
+						"entry": {
+							"from": "2026-01-01T00:00:00Z"
+						},
+						"status": "active",
+						"territory": "XT"
+					},
+					"duties": {},
+					"edgeStyle": "inset",
+					"engine": "0.0.0+e1",
+					"notices": [],
+					"operations": [
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "ads",
+							"purposes": ["marketing"],
+							"service": "ads",
+							"synthetic": false,
+							"vendor": "acme"
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:experience",
+							"purposes": ["experience"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:functionality",
+							"purposes": ["functionality"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:marketing",
+							"purposes": ["marketing"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:measurement",
+							"purposes": ["measurement"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:necessary",
+							"purposes": ["necessary"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						}
+					],
+					"preselected": [],
+					"rights": [
+						{
+							"activities": ["sale"],
+							"id": "xt:opt-out-sale",
+							"key": "opt-out-sale",
+							"placement": ["persistent-link"],
+							"scope": "both",
+							"sources": ["law"],
+							"titles": {
+								"en": "Do not sell"
+							},
+							"pack": "xt",
+							"targets": [
+								{
+									"activity": "sale",
+									"operation": "ads",
+									"purpose": "marketing"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:experience",
+									"purpose": "experience"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:functionality",
+									"purpose": "functionality"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:marketing",
+									"purpose": "marketing"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:measurement",
+									"purpose": "measurement"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:necessary",
+									"purpose": "necessary"
+								}
+							]
+						}
+					],
+					"signals": [],
+					"templateSet": null,
+					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+				},
+				"steps": [
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "root",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:02Z",
+							"requestId": "req-1",
+							"scope": "device",
+							"verification": "verified",
+							"action": "grant",
+							"expectedRevision": "root",
+							"target": {
+								"kind": "purposes",
+								"purposes": ["marketing"]
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r1",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:04Z",
+							"requestId": "req-2",
+							"scope": "device",
+							"verification": "verified",
+							"action": "withdraw",
+							"expectedRevision": "r1",
+							"target": {
+								"kind": "purposes",
+								"purposes": ["marketing"]
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r2",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:06Z",
+							"requestId": "req-3",
+							"scope": "device",
+							"verification": "verified",
+							"action": "grant",
+							"expectedRevision": "r2",
+							"target": {
+								"kind": "operations",
+								"operations": ["ads"]
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r3",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:08Z",
+							"requestId": "req-4",
+							"scope": "device",
+							"verification": "verified",
+							"action": "refuse",
+							"expectedRevision": "r3",
+							"target": {
+								"kind": "operations",
+								"operations": ["ads"]
+							}
+						}
+					}
+				]
+			},
+			"name": "grant-refuse-withdraw"
+		},
+		{
+			"expected": {
+				"steps": [
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-1",
+									"revision": "r1"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "opt-out",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"kind": "opt-out",
+									"requestId": "req-1",
+									"right": "xt:opt-out-sale",
+									"scope": "device",
+									"seq": 1
+								}
+							],
+							"seen": ["req-1#0"],
+							"seq": 1,
+							"signals": []
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": [
+									{
+										"at": "2026-05-01T00:00:02Z",
+										"kind": "opt-out",
+										"requestId": "req-1",
+										"right": "xt:opt-out-sale",
+										"scope": "device",
+										"seq": 1
+									}
+								]
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-2",
+									"revision": "r2"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "opt-out",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "lift",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r2",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0"],
+							"seq": 2,
+							"signals": []
+						}
+					}
+				]
+			},
+			"input": {
+				"policy": {
+					"age": {
+						"input": "unknown",
+						"normalised": "unknown"
+					},
+					"agentOptOutRequiresSignedPermission": false,
+					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"block": false,
+					"close": false,
+					"constraints": [
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "ads",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "ads",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:experience",
+							"pack": "xt",
+							"purpose": "experience",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:experience",
+							"pack": "xt",
+							"purpose": "experience",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:functionality",
+							"pack": "xt",
+							"purpose": "functionality",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:functionality",
+							"pack": "xt",
+							"purpose": "functionality",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:marketing",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:marketing",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:measurement",
+							"pack": "xt",
+							"purpose": "measurement",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:measurement",
+							"pack": "xt",
+							"purpose": "measurement",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:necessary",
+							"pack": "xt",
+							"purpose": "necessary",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:necessary",
+							"pack": "xt",
+							"purpose": "necessary",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						}
+					],
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
+					"coverage": {
+						"entry": {
+							"from": "2026-01-01T00:00:00Z"
+						},
+						"status": "active",
+						"territory": "XT"
+					},
+					"duties": {},
+					"edgeStyle": "inset",
+					"engine": "0.0.0+e1",
+					"notices": [],
+					"operations": [
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "ads",
+							"purposes": ["marketing"],
+							"service": "ads",
+							"synthetic": false,
+							"vendor": "acme"
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:experience",
+							"purposes": ["experience"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:functionality",
+							"purposes": ["functionality"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:marketing",
+							"purposes": ["marketing"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:measurement",
+							"purposes": ["measurement"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:necessary",
+							"purposes": ["necessary"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						}
+					],
+					"preselected": [],
+					"rights": [
+						{
+							"activities": ["sale"],
+							"id": "xt:opt-out-sale",
+							"key": "opt-out-sale",
+							"placement": ["persistent-link"],
+							"scope": "both",
+							"sources": ["law"],
+							"titles": {
+								"en": "Do not sell"
+							},
+							"pack": "xt",
+							"targets": [
+								{
+									"activity": "sale",
+									"operation": "ads",
+									"purpose": "marketing"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:experience",
+									"purpose": "experience"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:functionality",
+									"purpose": "functionality"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:marketing",
+									"purpose": "marketing"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:measurement",
+									"purpose": "measurement"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:necessary",
+									"purpose": "necessary"
+								}
+							]
+						}
+					],
+					"signals": [],
+					"templateSet": null,
+					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+				},
+				"steps": [
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "root",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:02Z",
+							"requestId": "req-1",
+							"scope": "device",
+							"verification": "verified",
+							"action": "opt-out",
+							"expectedRevision": "root",
+							"target": {
+								"kind": "right",
+								"right": "xt:opt-out-sale"
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r1",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:04Z",
+							"requestId": "req-2",
+							"scope": "device",
+							"verification": "verified",
+							"action": "lift",
+							"expectedRevision": "r1",
+							"target": {
+								"kind": "right",
+								"right": "xt:opt-out-sale"
+							}
+						}
+					}
+				]
+			},
+			"name": "opt-out-and-lift"
+		},
+		{
+			"expected": {
+				"steps": [
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-1",
+									"revision": "r1"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "opt-out",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"kind": "opt-out",
+									"requestId": "req-1",
+									"right": "us-ca:opt-out-sale",
+									"scope": "device",
+									"seq": 1
+								}
+							],
+							"seen": ["req-1#0"],
+							"seq": 1,
+							"signals": []
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-lift",
+									"revision": "r2"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "opt-out",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "lift",
+									"effective": true,
+									"requestId": "req-lift",
+									"resultingRevision": "r2"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [
+								{
+									"actor": "subject",
+									"at": "2026-05-01T00:01:00Z",
+									"authority": null,
+									"expectedSeq": 1,
+									"observedPending": [],
+									"observedSeq": {
+										"device": 1,
+										"known-person": 0
+									},
+									"requestId": "req-lift",
+									"resultingRevision": "r2",
+									"right": "us-ca:opt-out-sale",
+									"scope": "device"
+								}
+							],
+							"refusals": [],
+							"revisions": {
+								"device": "r2",
+								"known-person": "root"
+							},
+							"rights": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"kind": "opt-out",
+									"requestId": "req-1",
+									"right": "us-ca:opt-out-sale",
+									"scope": "device",
+									"seq": 1
+								}
+							],
+							"seen": ["req-1#0", "req-lift#1"],
+							"seq": 2,
+							"signals": []
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": [
+									{
+										"at": "2026-05-01T00:00:02Z",
+										"kind": "opt-out",
+										"requestId": "req-1",
+										"right": "us-ca:opt-out-sale",
+										"scope": "device",
+										"seq": 1
+									}
+								]
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-lift",
+									"revision": "r3"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "opt-out",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "lift",
+									"effective": true,
+									"requestId": "req-lift",
+									"resultingRevision": "r2"
+								},
+								{
+									"action": "lift",
+									"effective": true,
+									"requestId": "req-lift",
+									"resultingRevision": "r3"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r3",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-lift#1", "req-lift#2"],
+							"seq": 3,
+							"signals": []
+						}
+					}
+				]
+			},
+			"input": {
+				"policy": {
+					"age": {
+						"input": {
+							"atLeast": 16
+						},
+						"normalised": {
+							"atLeast": 16
+						}
+					},
+					"agentOptOutRequiresSignedPermission": false,
+					"artifact": "artifact:1057cd631390907efa13f0b891c1ec2528e0616d0e83948383c8a605731bc1b1",
+					"block": false,
+					"close": false,
+					"constraints": [
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:experience",
+							"pack": "us-ca",
+							"purpose": "experience",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:functionality",
+							"pack": "us-ca",
+							"purpose": "functionality",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:marketing",
+							"pack": "us-ca",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:measurement",
+							"pack": "us-ca",
+							"purpose": "measurement",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:necessary",
+							"pack": "us-ca",
+							"purpose": "necessary",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "shop-ads",
+							"pack": "us-ca",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						}
+					],
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
+					"coverage": {
+						"entry": {
+							"from": "2026-01-01T00:00:00Z"
+						},
+						"status": "active",
+						"territory": "US-CA"
+					},
+					"duties": {
+						"noticeAtCollection": true,
+						"signalStatus": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
+					"edgeStyle": "inset",
+					"engine": "0.0.0+e1",
+					"notices": [
+						{
+							"id": "us-ca:gpc",
+							"operations": [
+								"purpose:experience",
+								"purpose:functionality",
+								"purpose:marketing",
+								"purpose:measurement",
+								"purpose:necessary",
+								"shop-ads"
+							],
+							"placement": "persistent-link",
+							"scope": "device",
+							"version": "notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155"
+						},
+						{
+							"id": "us-ca:gpc",
+							"operations": [
+								"purpose:experience",
+								"purpose:functionality",
+								"purpose:marketing",
+								"purpose:measurement",
+								"purpose:necessary",
+								"shop-ads"
+							],
+							"placement": "persistent-link",
+							"scope": "known-person",
+							"version": "notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
+						}
+					],
+					"operations": [
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:experience",
+							"purposes": ["experience"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection", "two-step-lift"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:functionality",
+							"purposes": ["functionality"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection", "two-step-lift"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:marketing",
+							"purposes": ["marketing"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection", "two-step-lift"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:measurement",
+							"purposes": ["measurement"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection", "two-step-lift"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:necessary",
+							"purposes": ["necessary"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection", "two-step-lift"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "shop-ads",
+							"purposes": ["marketing"],
+							"service": "shop-ads",
+							"synthetic": false,
+							"vendor": "acme",
+							"requires": ["notice-at-collection", "two-step-lift"]
+						}
+					],
+					"preselected": [],
+					"rights": [
+						{
+							"activities": ["sale"],
+							"id": "us-ca:opt-out-sale",
+							"key": "opt-out-sale",
+							"placement": ["persistent-link"],
+							"scope": "both",
+							"sources": ["law"],
+							"titles": {
+								"en": "Do not sell"
+							},
+							"twoStepLift": true,
+							"pack": "us-ca",
+							"targets": [
+								{
+									"activity": "sale",
+									"operation": "purpose:experience",
+									"purpose": "experience"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:functionality",
+									"purpose": "functionality"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:marketing",
+									"purpose": "marketing"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:measurement",
+									"purpose": "measurement"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:necessary",
+									"purpose": "necessary"
+								},
+								{
+									"activity": "sale",
+									"operation": "shop-ads",
+									"purpose": "marketing"
+								}
+							]
+						}
+					],
+					"signals": [
+						{
+							"activity": "sale",
+							"handling": "required",
+							"right": "us-ca:opt-out-sale",
+							"signal": "gpc"
+						}
+					],
+					"templateSet": "template-set:49369a0b4fdd7ff396d8f2e4d264d7d6eb00e4a18bedad1240f7c3b701ae7103",
+					"hash": "policy:05039dddd796dee199a6efd5dfcda46b84e68c8c04bcd4a50f08e56a6940445c"
+				},
+				"steps": [
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "root",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:02Z",
+							"requestId": "req-1",
+							"scope": "device",
+							"verification": "verified",
+							"action": "opt-out",
+							"expectedRevision": "root",
+							"target": {
+								"kind": "right",
+								"right": "us-ca:opt-out-sale"
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r1",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:04Z",
+							"requestId": "req-lift",
+							"scope": "device",
+							"verification": "verified",
+							"action": "lift",
+							"expectedRevision": "r1",
+							"step": 1,
+							"target": {
+								"kind": "right",
+								"right": "us-ca:opt-out-sale"
+							}
+						},
+						"recordedAt": "2026-05-01T00:01:00Z"
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r1",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:06Z",
+							"requestId": "req-lift",
+							"scope": "device",
+							"verification": "verified",
+							"action": "lift",
+							"expectedRevision": "r2",
+							"step": 2,
+							"target": {
+								"kind": "right",
+								"right": "us-ca:opt-out-sale"
+							}
+						},
+						"recordedAt": "2026-05-01T00:05:00Z"
+					}
+				]
+			},
+			"name": "two-step-lift"
+		},
+		{
+			"expected": {
+				"steps": [
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-1",
+									"revision": "r1"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "signal",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0"],
+							"seq": 1,
+							"signals": [
+								{
+									"activity": "sale",
+									"right": "us-ca:opt-out-sale",
+									"firstSeenAt": "2026-05-01T00:00:02Z",
+									"requestId": "req-1",
+									"scope": "device",
+									"seq": 1,
+									"signal": "gpc"
+								}
+							]
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-2",
+									"revision": "r2"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "signal",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "lift",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r2",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0"],
+							"seq": 2,
+							"signals": [
+								{
+									"activity": "sale",
+									"right": "us-ca:opt-out-sale",
+									"firstSeenAt": "2026-05-01T00:00:02Z",
+									"requestId": "req-1",
+									"scope": "device",
+									"seq": 1,
+									"signal": "gpc",
+									"absentAfterLift": false,
+									"liftedAt": "2026-05-01T00:00:04Z",
+									"liftedRevision": "r2"
+								}
+							]
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [
+								{
+									"at": "2026-05-01T00:00:06Z",
+									"by": "subject",
+									"requestId": "req-3",
+									"scope": "device",
+									"seq": 3,
+									"target": "purpose:marketing"
+								}
+							],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-3",
+									"revision": "r3"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "signal",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "lift",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								},
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-3",
+									"resultingRevision": "r3"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r3",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0", "req-3#0"],
+							"seq": 3,
+							"signals": [
+								{
+									"activity": "sale",
+									"right": "us-ca:opt-out-sale",
+									"firstSeenAt": "2026-05-01T00:00:02Z",
+									"requestId": "req-1",
+									"scope": "device",
+									"seq": 1,
+									"signal": "gpc",
+									"absentAfterLift": true,
+									"liftedAt": "2026-05-01T00:00:04Z",
+									"liftedRevision": "r2"
+								}
+							]
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [
+								{
+									"at": "2026-05-01T00:00:06Z",
+									"by": "subject",
+									"requestId": "req-3",
+									"scope": "device",
+									"seq": 3,
+									"target": "purpose:marketing"
+								}
+							],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-4",
+									"revision": "r4"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "signal",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "lift",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								},
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-3",
+									"resultingRevision": "r3"
+								},
+								{
+									"action": "signal",
+									"effective": true,
+									"requestId": "req-4",
+									"resultingRevision": "r4"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r4",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0", "req-3#0", "req-4#0"],
+							"seq": 4,
+							"signals": [
+								{
+									"activity": "sale",
+									"right": "us-ca:opt-out-sale",
+									"firstSeenAt": "2026-05-01T00:00:08Z",
+									"requestId": "req-4",
+									"scope": "device",
+									"seq": 4,
+									"signal": "gpc"
+								}
+							]
+						}
+					}
+				]
+			},
+			"input": {
+				"policy": {
+					"age": {
+						"input": {
+							"atLeast": 16
+						},
+						"normalised": {
+							"atLeast": 16
+						}
+					},
+					"agentOptOutRequiresSignedPermission": false,
+					"artifact": "artifact:b5839056384b41878c67dd0c2b0564806601a6f71132e156b0885b5d67e8257d",
+					"block": false,
+					"close": false,
+					"constraints": [
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:experience",
+							"pack": "us-ca",
+							"purpose": "experience",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:functionality",
+							"pack": "us-ca",
+							"purpose": "functionality",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:marketing",
+							"pack": "us-ca",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:measurement",
+							"pack": "us-ca",
+							"purpose": "measurement",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:necessary",
+							"pack": "us-ca",
+							"purpose": "necessary",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "shop-ads",
+							"pack": "us-ca",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						}
+					],
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
+					"coverage": {
+						"entry": {
+							"from": "2026-01-01T00:00:00Z"
+						},
+						"status": "active",
+						"territory": "US-CA"
+					},
+					"duties": {
+						"noticeAtCollection": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
+					"edgeStyle": "inset",
+					"engine": "0.0.0+e1",
+					"notices": [
+						{
+							"id": "us-ca:gpc",
+							"operations": [
+								"purpose:experience",
+								"purpose:functionality",
+								"purpose:marketing",
+								"purpose:measurement",
+								"purpose:necessary",
+								"shop-ads"
+							],
+							"placement": "persistent-link",
+							"scope": "device",
+							"version": "notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155"
+						},
+						{
+							"id": "us-ca:gpc",
+							"operations": [
+								"purpose:experience",
+								"purpose:functionality",
+								"purpose:marketing",
+								"purpose:measurement",
+								"purpose:necessary",
+								"shop-ads"
+							],
+							"placement": "persistent-link",
+							"scope": "known-person",
+							"version": "notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
+						}
+					],
+					"operations": [
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:experience",
+							"purposes": ["experience"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:functionality",
+							"purposes": ["functionality"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:marketing",
+							"purposes": ["marketing"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:measurement",
+							"purposes": ["measurement"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:necessary",
+							"purposes": ["necessary"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "shop-ads",
+							"purposes": ["marketing"],
+							"service": "shop-ads",
+							"synthetic": false,
+							"vendor": "acme",
+							"requires": ["notice-at-collection"]
+						}
+					],
+					"preselected": [],
+					"rights": [
+						{
+							"activities": ["sale"],
+							"id": "us-ca:opt-out-sale",
+							"key": "opt-out-sale",
+							"placement": ["persistent-link"],
+							"scope": "both",
+							"sources": ["law"],
+							"titles": {
+								"en": "Do not sell"
+							},
+							"pack": "us-ca",
+							"targets": [
+								{
+									"activity": "sale",
+									"operation": "purpose:experience",
+									"purpose": "experience"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:functionality",
+									"purpose": "functionality"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:marketing",
+									"purpose": "marketing"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:measurement",
+									"purpose": "measurement"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:necessary",
+									"purpose": "necessary"
+								},
+								{
+									"activity": "sale",
+									"operation": "shop-ads",
+									"purpose": "marketing"
+								}
+							]
+						}
+					],
+					"signals": [
+						{
+							"activity": "sale",
+							"handling": "required",
+							"right": "us-ca:opt-out-sale",
+							"signal": "gpc"
+						}
+					],
+					"templateSet": "template-set:49369a0b4fdd7ff396d8f2e4d264d7d6eb00e4a18bedad1240f7c3b701ae7103",
+					"hash": "policy:2a56b90c2aa544bb8bb38a1c07c5d9da67751752cc69d9b474644c8d17725d15"
+				},
+				"steps": [
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "root",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:02Z",
+							"requestId": "req-1",
+							"scope": "device",
+							"verification": "verified",
+							"action": "signal",
+							"expectedRevision": "root",
+							"source": "signal",
+							"target": {
+								"bindings": [
+									{
+										"activity": "sale",
+										"right": "us-ca:opt-out-sale"
+									}
+								],
+								"kind": "signal",
+								"signal": "gpc"
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r1",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:04Z",
+							"requestId": "req-2",
+							"scope": "device",
+							"verification": "verified",
+							"action": "lift",
+							"expectedRevision": "r1",
+							"target": {
+								"kind": "right",
+								"right": "us-ca:opt-out-sale"
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r2",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:06Z",
+							"requestId": "req-3",
+							"scope": "device",
+							"verification": "verified",
+							"action": "grant",
+							"expectedRevision": "r2",
+							"observedSignals": [],
+							"target": {
+								"kind": "purposes",
+								"purposes": ["marketing"]
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r3",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:08Z",
+							"requestId": "req-4",
+							"scope": "device",
+							"verification": "verified",
+							"action": "signal",
+							"expectedRevision": "r3",
+							"source": "signal",
+							"target": {
+								"bindings": [
+									{
+										"activity": "sale",
+										"right": "us-ca:opt-out-sale"
+									}
+								],
+								"kind": "signal",
+								"signal": "gpc"
+							}
+						}
+					}
+				]
+			},
+			"name": "gpc-signal"
+		},
+		{
+			"expected": {
+				"steps": [
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-1",
+									"revision": "r1"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "signal",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0"],
+							"seq": 1,
+							"signals": [
+								{
+									"activity": "sale",
+									"right": "us-ca:opt-out-sale",
+									"firstSeenAt": "2026-05-01T00:00:02Z",
+									"requestId": "req-1",
+									"scope": "device",
+									"seq": 1,
+									"signal": "gpc"
+								}
+							]
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-2",
+									"revision": "r2"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "signal",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "lift",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r2",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0"],
+							"seq": 2,
+							"signals": [
+								{
+									"activity": "sale",
+									"right": "us-ca:opt-out-sale",
+									"firstSeenAt": "2026-05-01T00:00:02Z",
+									"requestId": "req-1",
+									"scope": "device",
+									"seq": 1,
+									"signal": "gpc",
+									"absentAfterLift": false,
+									"liftedAt": "2026-05-01T00:00:04Z",
+									"liftedRevision": "r2"
+								}
+							]
+						}
+					},
+					{
+						"effective": false,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "receipt-gpc:req-3",
+									"revision": "r3"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "signal",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "lift",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								},
+								{
+									"action": "signal",
+									"effective": true,
+									"requestId": "receipt-gpc:req-3",
+									"resultingRevision": "r3"
+								},
+								{
+									"action": "grant",
+									"effective": false,
+									"reason": "revision-conflict",
+									"requestId": "req-3",
+									"resultingRevision": "r3"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r3",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0", "receipt-gpc:req-3", "req-3#0"],
+							"seq": 3,
+							"signals": [
+								{
+									"activity": "sale",
+									"right": "us-ca:opt-out-sale",
+									"firstSeenAt": "2026-05-01T00:00:06Z",
+									"requestId": "receipt-gpc:req-3",
+									"scope": "device",
+									"seq": 3,
+									"signal": "gpc"
+								}
+							]
+						},
+						"reason": "revision-conflict",
+						"receiptBindings": [
+							{
+								"activity": "sale",
+								"right": "us-ca:opt-out-sale"
+							}
+						]
+					}
+				]
+			},
+			"input": {
+				"policy": {
+					"age": {
+						"input": {
+							"atLeast": 16
+						},
+						"normalised": {
+							"atLeast": 16
+						}
+					},
+					"agentOptOutRequiresSignedPermission": false,
+					"artifact": "artifact:b5839056384b41878c67dd0c2b0564806601a6f71132e156b0885b5d67e8257d",
+					"block": false,
+					"close": false,
+					"constraints": [
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:experience",
+							"pack": "us-ca",
+							"purpose": "experience",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:functionality",
+							"pack": "us-ca",
+							"purpose": "functionality",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:marketing",
+							"pack": "us-ca",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:measurement",
+							"pack": "us-ca",
+							"purpose": "measurement",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:necessary",
+							"pack": "us-ca",
+							"purpose": "necessary",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "shop-ads",
+							"pack": "us-ca",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						}
+					],
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
+					"coverage": {
+						"entry": {
+							"from": "2026-01-01T00:00:00Z"
+						},
+						"status": "active",
+						"territory": "US-CA"
+					},
+					"duties": {
+						"noticeAtCollection": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
+					"edgeStyle": "inset",
+					"engine": "0.0.0+e1",
+					"notices": [
+						{
+							"id": "us-ca:gpc",
+							"operations": [
+								"purpose:experience",
+								"purpose:functionality",
+								"purpose:marketing",
+								"purpose:measurement",
+								"purpose:necessary",
+								"shop-ads"
+							],
+							"placement": "persistent-link",
+							"scope": "device",
+							"version": "notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155"
+						},
+						{
+							"id": "us-ca:gpc",
+							"operations": [
+								"purpose:experience",
+								"purpose:functionality",
+								"purpose:marketing",
+								"purpose:measurement",
+								"purpose:necessary",
+								"shop-ads"
+							],
+							"placement": "persistent-link",
+							"scope": "known-person",
+							"version": "notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
+						}
+					],
+					"operations": [
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:experience",
+							"purposes": ["experience"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:functionality",
+							"purposes": ["functionality"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:marketing",
+							"purposes": ["marketing"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:measurement",
+							"purposes": ["measurement"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:necessary",
+							"purposes": ["necessary"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "shop-ads",
+							"purposes": ["marketing"],
+							"service": "shop-ads",
+							"synthetic": false,
+							"vendor": "acme",
+							"requires": ["notice-at-collection"]
+						}
+					],
+					"preselected": [],
+					"rights": [
+						{
+							"activities": ["sale"],
+							"id": "us-ca:opt-out-sale",
+							"key": "opt-out-sale",
+							"placement": ["persistent-link"],
+							"scope": "both",
+							"sources": ["law"],
+							"titles": {
+								"en": "Do not sell"
+							},
+							"pack": "us-ca",
+							"targets": [
+								{
+									"activity": "sale",
+									"operation": "purpose:experience",
+									"purpose": "experience"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:functionality",
+									"purpose": "functionality"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:marketing",
+									"purpose": "marketing"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:measurement",
+									"purpose": "measurement"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:necessary",
+									"purpose": "necessary"
+								},
+								{
+									"activity": "sale",
+									"operation": "shop-ads",
+									"purpose": "marketing"
+								}
+							]
+						}
+					],
+					"signals": [
+						{
+							"activity": "sale",
+							"handling": "required",
+							"right": "us-ca:opt-out-sale",
+							"signal": "gpc"
+						}
+					],
+					"templateSet": "template-set:49369a0b4fdd7ff396d8f2e4d264d7d6eb00e4a18bedad1240f7c3b701ae7103",
+					"hash": "policy:2a56b90c2aa544bb8bb38a1c07c5d9da67751752cc69d9b474644c8d17725d15"
+				},
+				"steps": [
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "root",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:02Z",
+							"requestId": "req-1",
+							"scope": "device",
+							"verification": "verified",
+							"action": "signal",
+							"expectedRevision": "root",
+							"source": "signal",
+							"target": {
+								"bindings": [
+									{
+										"activity": "sale",
+										"right": "us-ca:opt-out-sale"
+									}
+								],
+								"kind": "signal",
+								"signal": "gpc"
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r1",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:04Z",
+							"requestId": "req-2",
+							"scope": "device",
+							"verification": "verified",
+							"action": "lift",
+							"expectedRevision": "r1",
+							"target": {
+								"kind": "right",
+								"right": "us-ca:opt-out-sale"
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r2",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:06Z",
+							"requestId": "req-3",
+							"scope": "device",
+							"verification": "verified",
+							"action": "grant",
+							"expectedRevision": "r2",
+							"observedSignals": [],
+							"target": {
+								"kind": "purposes",
+								"purposes": ["marketing"]
+							}
+						},
+						"receipt": {
+							"gpc": true
+						}
+					}
+				]
+			},
+			"name": "receipt-time-gpc"
+		},
+		{
+			"expected": {
+				"steps": [
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"by": "subject",
+									"requestId": "req-1",
+									"scope": "device",
+									"seq": 1,
+									"target": "purpose:marketing"
+								}
+							],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-1",
+									"revision": "r1"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0"],
+							"seq": 1,
+							"signals": []
+						}
+					},
+					{
+						"effective": false,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"by": "subject",
+									"requestId": "req-1",
+									"scope": "device",
+									"seq": 1,
+									"target": "purpose:marketing"
+								}
+							],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-1",
+									"revision": "r1"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "grant",
+									"effective": false,
+									"reason": "duplicate",
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0"],
+							"seq": 1,
+							"signals": []
+						},
+						"reason": "duplicate"
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-2",
+									"revision": "r2"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "grant",
+									"effective": false,
+									"reason": "duplicate",
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "refuse",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [
+								{
+									"at": "2026-05-01T00:00:04Z",
+									"requestId": "req-2",
+									"scope": "device",
+									"seq": 2,
+									"target": "purpose:marketing"
+								}
+							],
+							"revisions": {
+								"device": "r2",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0"],
+							"seq": 2,
+							"signals": []
+						}
+					},
+					{
+						"effective": false,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-2",
+									"revision": "r2"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "grant",
+									"effective": false,
+									"reason": "duplicate",
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "refuse",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								},
+								{
+									"action": "grant",
+									"effective": false,
+									"reason": "revision-conflict",
+									"requestId": "req-3",
+									"resultingRevision": "r2"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [
+								{
+									"at": "2026-05-01T00:00:04Z",
+									"requestId": "req-2",
+									"scope": "device",
+									"seq": 2,
+									"target": "purpose:marketing"
+								}
+							],
+							"revisions": {
+								"device": "r2",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0", "req-3#0"],
+							"seq": 2,
+							"signals": []
+						},
+						"reason": "revision-conflict"
+					}
+				]
+			},
+			"input": {
+				"policy": {
+					"age": {
+						"input": "unknown",
+						"normalised": "unknown"
+					},
+					"agentOptOutRequiresSignedPermission": false,
+					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"block": false,
+					"close": false,
+					"constraints": [
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "ads",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "ads",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:experience",
+							"pack": "xt",
+							"purpose": "experience",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:experience",
+							"pack": "xt",
+							"purpose": "experience",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:functionality",
+							"pack": "xt",
+							"purpose": "functionality",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:functionality",
+							"pack": "xt",
+							"purpose": "functionality",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:marketing",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:marketing",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:measurement",
+							"pack": "xt",
+							"purpose": "measurement",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:measurement",
+							"pack": "xt",
+							"purpose": "measurement",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:necessary",
+							"pack": "xt",
+							"purpose": "necessary",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:necessary",
+							"pack": "xt",
+							"purpose": "necessary",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						}
+					],
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
+					"coverage": {
+						"entry": {
+							"from": "2026-01-01T00:00:00Z"
+						},
+						"status": "active",
+						"territory": "XT"
+					},
+					"duties": {},
+					"edgeStyle": "inset",
+					"engine": "0.0.0+e1",
+					"notices": [],
+					"operations": [
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "ads",
+							"purposes": ["marketing"],
+							"service": "ads",
+							"synthetic": false,
+							"vendor": "acme"
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:experience",
+							"purposes": ["experience"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:functionality",
+							"purposes": ["functionality"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:marketing",
+							"purposes": ["marketing"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:measurement",
+							"purposes": ["measurement"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:necessary",
+							"purposes": ["necessary"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						}
+					],
+					"preselected": [],
+					"rights": [
+						{
+							"activities": ["sale"],
+							"id": "xt:opt-out-sale",
+							"key": "opt-out-sale",
+							"placement": ["persistent-link"],
+							"scope": "both",
+							"sources": ["law"],
+							"titles": {
+								"en": "Do not sell"
+							},
+							"pack": "xt",
+							"targets": [
+								{
+									"activity": "sale",
+									"operation": "ads",
+									"purpose": "marketing"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:experience",
+									"purpose": "experience"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:functionality",
+									"purpose": "functionality"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:marketing",
+									"purpose": "marketing"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:measurement",
+									"purpose": "measurement"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:necessary",
+									"purpose": "necessary"
+								}
+							]
+						}
+					],
+					"signals": [],
+					"templateSet": null,
+					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+				},
+				"steps": [
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "root",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:02Z",
+							"requestId": "req-1",
+							"scope": "device",
+							"verification": "verified",
+							"action": "grant",
+							"expectedRevision": "root",
+							"target": {
+								"kind": "purposes",
+								"purposes": ["marketing"]
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "root",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:02Z",
+							"requestId": "req-1",
+							"scope": "device",
+							"verification": "verified",
+							"action": "grant",
+							"expectedRevision": "root",
+							"target": {
+								"kind": "purposes",
+								"purposes": ["marketing"]
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r1",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:04Z",
+							"requestId": "req-2",
+							"scope": "device",
+							"verification": "verified",
+							"action": "refuse",
+							"expectedRevision": "r1",
+							"target": {
+								"kind": "purposes",
+								"purposes": ["marketing"]
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r1",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:06Z",
+							"requestId": "req-3",
+							"scope": "device",
+							"verification": "verified",
+							"action": "grant",
+							"expectedRevision": "r1",
+							"target": {
+								"kind": "purposes",
+								"purposes": ["marketing"]
+							}
+						}
+					}
+				]
+			},
+			"name": "duplicate-and-revision-conflict"
+		},
+		{
+			"expected": {
+				"steps": [
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-1",
+									"revision": "r1"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "object",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"requestId": "req-1",
+									"scope": "device",
+									"seq": 1,
+									"operation": "stats"
+								}
+							],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0"],
+							"seq": 1,
+							"signals": []
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [
+									{
+										"at": "2026-05-01T00:00:02Z",
+										"requestId": "req-1",
+										"scope": "device",
+										"seq": 1,
+										"operation": "stats"
+									}
+								],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-2",
+									"revision": "r2"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "object",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "lift",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r2",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0"],
+							"seq": 2,
+							"signals": []
+						}
+					}
+				]
+			},
+			"input": {
+				"policy": {
+					"age": {
+						"input": "unknown",
+						"normalised": "unknown"
+					},
+					"agentOptOutRequiresSignedPermission": false,
+					"artifact": "artifact:52ccdac1b5dbfe4295ae2ebf00804b85e72d327297cf844095b7a1e6d7ff1cc8",
+					"block": false,
+					"close": false,
+					"constraints": [
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:experience",
+							"pack": "fr",
+							"purpose": "experience",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:functionality",
+							"pack": "fr",
+							"purpose": "functionality",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:marketing",
+							"pack": "fr",
+							"purpose": "marketing",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:measurement",
+							"pack": "fr",
+							"purpose": "measurement",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:necessary",
+							"pack": "fr",
+							"purpose": "necessary",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "stats",
+							"pack": "fr",
+							"purpose": "measurement",
+							"requirement": "objectable",
+							"separate": false,
+							"sources": ["law"]
+						}
+					],
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
+					"coverage": {
+						"entry": {
+							"from": "2026-01-01T00:00:00Z"
+						},
+						"status": "active",
+						"territory": "FR"
+					},
+					"duties": {},
+					"edgeStyle": "inset",
+					"engine": "0.0.0+e1",
+					"notices": [
+						{
+							"id": "@settings-link",
+							"operations": ["stats"],
+							"placement": "persistent-link",
+							"scope": "device",
+							"version": "notice:94d8d792b38d55308c428f6acac87ccc5e9d76813b58e9dea9b66da2b9b67fe3"
+						},
+						{
+							"id": "@settings-link",
+							"operations": ["stats"],
+							"placement": "persistent-link",
+							"scope": "known-person",
+							"version": "notice:9e3c267cee929378bbe6dfe8f89675457d4bc52ab8de9479dc711f754a6140af"
+						}
+					],
+					"operations": [
+						{
+							"activitiesByPack": {
+								"fr": ["device-access"]
+							},
+							"key": "purpose:experience",
+							"purposes": ["experience"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"fr": ["device-access"]
+							},
+							"key": "purpose:functionality",
+							"purposes": ["functionality"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"fr": ["device-access"]
+							},
+							"key": "purpose:marketing",
+							"purposes": ["marketing"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"fr": ["device-access"]
+							},
+							"key": "purpose:measurement",
+							"purposes": ["measurement"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"fr": ["device-access"]
+							},
+							"key": "purpose:necessary",
+							"purposes": ["necessary"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"fr": ["device-access"]
+							},
+							"key": "stats",
+							"purposes": ["measurement"],
+							"service": "stats",
+							"synthetic": false,
+							"vendor": "acme",
+							"requires": ["objection-route"]
+						}
+					],
+					"preselected": [],
+					"rights": [],
+					"signals": [],
+					"templateSet": null,
+					"hash": "policy:9fd5676b1576d17314e1fdc7866cdd2d00773ce7c0bba8079b5b98cb6011923f"
+				},
+				"steps": [
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "root",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:02Z",
+							"requestId": "req-1",
+							"scope": "device",
+							"verification": "verified",
+							"action": "object",
+							"expectedRevision": "root",
+							"target": {
+								"kind": "operations",
+								"operations": ["stats"]
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r1",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:04Z",
+							"requestId": "req-2",
+							"scope": "device",
+							"verification": "verified",
+							"action": "lift",
+							"expectedRevision": "r1",
+							"target": {
+								"kind": "operations",
+								"operations": ["stats"]
+							}
+						}
+					}
+				]
+			},
+			"name": "object-and-lift"
+		},
+		{
+			"expected": {
+				"steps": [
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"notice": "us-ca:gpc",
+									"scope": "device",
+									"version": "notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155"
+								}
+							],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-1",
+									"revision": "r1"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "acknowledge",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0"],
+							"seq": 1,
+							"signals": []
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"notice": "us-ca:gpc",
+									"scope": "device",
+									"version": "notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155"
+								}
+							],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-2",
+									"revision": "r2"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "acknowledge",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "dismiss",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r2",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0"],
+							"seq": 2,
+							"signals": []
+						}
+					}
+				]
+			},
+			"input": {
+				"policy": {
+					"age": {
+						"input": {
+							"atLeast": 16
+						},
+						"normalised": {
+							"atLeast": 16
+						}
+					},
+					"agentOptOutRequiresSignedPermission": false,
+					"artifact": "artifact:b5839056384b41878c67dd0c2b0564806601a6f71132e156b0885b5d67e8257d",
+					"block": false,
+					"close": false,
+					"constraints": [
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:experience",
+							"pack": "us-ca",
+							"purpose": "experience",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:functionality",
+							"pack": "us-ca",
+							"purpose": "functionality",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:marketing",
+							"pack": "us-ca",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:measurement",
+							"pack": "us-ca",
+							"purpose": "measurement",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:necessary",
+							"pack": "us-ca",
+							"purpose": "necessary",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "shop-ads",
+							"pack": "us-ca",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						}
+					],
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
+					"coverage": {
+						"entry": {
+							"from": "2026-01-01T00:00:00Z"
+						},
+						"status": "active",
+						"territory": "US-CA"
+					},
+					"duties": {
+						"noticeAtCollection": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
+					"edgeStyle": "inset",
+					"engine": "0.0.0+e1",
+					"notices": [
+						{
+							"id": "us-ca:gpc",
+							"operations": [
+								"purpose:experience",
+								"purpose:functionality",
+								"purpose:marketing",
+								"purpose:measurement",
+								"purpose:necessary",
+								"shop-ads"
+							],
+							"placement": "persistent-link",
+							"scope": "device",
+							"version": "notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155"
+						},
+						{
+							"id": "us-ca:gpc",
+							"operations": [
+								"purpose:experience",
+								"purpose:functionality",
+								"purpose:marketing",
+								"purpose:measurement",
+								"purpose:necessary",
+								"shop-ads"
+							],
+							"placement": "persistent-link",
+							"scope": "known-person",
+							"version": "notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
+						}
+					],
+					"operations": [
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:experience",
+							"purposes": ["experience"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:functionality",
+							"purposes": ["functionality"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:marketing",
+							"purposes": ["marketing"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:measurement",
+							"purposes": ["measurement"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:necessary",
+							"purposes": ["necessary"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "shop-ads",
+							"purposes": ["marketing"],
+							"service": "shop-ads",
+							"synthetic": false,
+							"vendor": "acme",
+							"requires": ["notice-at-collection"]
+						}
+					],
+					"preselected": [],
+					"rights": [
+						{
+							"activities": ["sale"],
+							"id": "us-ca:opt-out-sale",
+							"key": "opt-out-sale",
+							"placement": ["persistent-link"],
+							"scope": "both",
+							"sources": ["law"],
+							"titles": {
+								"en": "Do not sell"
+							},
+							"pack": "us-ca",
+							"targets": [
+								{
+									"activity": "sale",
+									"operation": "purpose:experience",
+									"purpose": "experience"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:functionality",
+									"purpose": "functionality"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:marketing",
+									"purpose": "marketing"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:measurement",
+									"purpose": "measurement"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:necessary",
+									"purpose": "necessary"
+								},
+								{
+									"activity": "sale",
+									"operation": "shop-ads",
+									"purpose": "marketing"
+								}
+							]
+						}
+					],
+					"signals": [
+						{
+							"activity": "sale",
+							"handling": "required",
+							"right": "us-ca:opt-out-sale",
+							"signal": "gpc"
+						}
+					],
+					"templateSet": "template-set:49369a0b4fdd7ff396d8f2e4d264d7d6eb00e4a18bedad1240f7c3b701ae7103",
+					"hash": "policy:2a56b90c2aa544bb8bb38a1c07c5d9da67751752cc69d9b474644c8d17725d15"
+				},
+				"steps": [
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "root",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:02Z",
+							"requestId": "req-1",
+							"scope": "device",
+							"verification": "verified",
+							"action": "acknowledge",
+							"expectedRevision": "root",
+							"target": {
+								"kind": "notice",
+								"notice": "us-ca:gpc",
+								"version": "notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155"
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r1",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:04Z",
+							"requestId": "req-2",
+							"scope": "device",
+							"verification": "verified",
+							"action": "dismiss",
+							"expectedRevision": "r1",
+							"target": {
+								"kind": "prompt"
+							}
+						}
+					}
+				]
+			},
+			"name": "acknowledge-and-dismiss"
+		},
+		{
+			"expected": {
+				"steps": [
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-1",
+									"revision": "r1"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "limit",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"kind": "limit",
+									"requestId": "req-1",
+									"right": "xt-limit:limit-sensitive",
+									"scope": "device",
+									"seq": 1
+								}
+							],
+							"seen": ["req-1#0"],
+							"seq": 1,
+							"signals": []
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": [
+									{
+										"at": "2026-05-01T00:00:02Z",
+										"kind": "limit",
+										"requestId": "req-1",
+										"right": "xt-limit:limit-sensitive",
+										"scope": "device",
+										"seq": 1
+									}
+								]
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-2",
+									"revision": "r2"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "limit",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "lift",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r2",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0"],
+							"seq": 2,
+							"signals": []
+						}
+					}
+				]
+			},
+			"input": {
+				"policy": {
+					"age": {
+						"input": "unknown",
+						"normalised": "unknown"
+					},
+					"agentOptOutRequiresSignedPermission": false,
+					"artifact": "artifact:659223a7577a7f645d3316001ae6fa454861b476fff72c18bdf348572ccf0e9d",
+					"block": false,
+					"close": false,
+					"constraints": [
+						{
+							"activity": "sensitive-use",
+							"grantBy": "person",
+							"operation": "health-ads",
+							"pack": "xt-limit",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sensitive-use",
+							"grantBy": "person",
+							"operation": "purpose:experience",
+							"pack": "xt-limit",
+							"purpose": "experience",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sensitive-use",
+							"grantBy": "person",
+							"operation": "purpose:functionality",
+							"pack": "xt-limit",
+							"purpose": "functionality",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sensitive-use",
+							"grantBy": "person",
+							"operation": "purpose:marketing",
+							"pack": "xt-limit",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sensitive-use",
+							"grantBy": "person",
+							"operation": "purpose:measurement",
+							"pack": "xt-limit",
+							"purpose": "measurement",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sensitive-use",
+							"grantBy": "person",
+							"operation": "purpose:necessary",
+							"pack": "xt-limit",
+							"purpose": "necessary",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						}
+					],
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
+					"coverage": {
+						"entry": {
+							"from": "2026-01-01T00:00:00Z"
+						},
+						"status": "active",
+						"territory": "XT"
+					},
+					"duties": {},
+					"edgeStyle": "inset",
+					"engine": "0.0.0+e1",
+					"notices": [],
+					"operations": [
+						{
+							"activitiesByPack": {
+								"xt-limit": ["sensitive-use"]
+							},
+							"key": "health-ads",
+							"purposes": ["marketing"],
+							"service": "health-ads",
+							"synthetic": false,
+							"vendor": "acme"
+						},
+						{
+							"activitiesByPack": {
+								"xt-limit": ["sensitive-use"]
+							},
+							"key": "purpose:experience",
+							"purposes": ["experience"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt-limit": ["sensitive-use"]
+							},
+							"key": "purpose:functionality",
+							"purposes": ["functionality"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt-limit": ["sensitive-use"]
+							},
+							"key": "purpose:marketing",
+							"purposes": ["marketing"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt-limit": ["sensitive-use"]
+							},
+							"key": "purpose:measurement",
+							"purposes": ["measurement"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt-limit": ["sensitive-use"]
+							},
+							"key": "purpose:necessary",
+							"purposes": ["necessary"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						}
+					],
+					"preselected": [],
+					"rights": [
+						{
+							"activities": ["sensitive-use"],
+							"id": "xt-limit:limit-sensitive",
+							"key": "limit-sensitive",
+							"placement": ["persistent-link"],
+							"scope": "both",
+							"sources": ["law"],
+							"titles": {
+								"en": "Limit sensitive data"
+							},
+							"pack": "xt-limit",
+							"targets": [
+								{
+									"activity": "sensitive-use",
+									"operation": "health-ads",
+									"purpose": "marketing"
+								},
+								{
+									"activity": "sensitive-use",
+									"operation": "purpose:experience",
+									"purpose": "experience"
+								},
+								{
+									"activity": "sensitive-use",
+									"operation": "purpose:functionality",
+									"purpose": "functionality"
+								},
+								{
+									"activity": "sensitive-use",
+									"operation": "purpose:marketing",
+									"purpose": "marketing"
+								},
+								{
+									"activity": "sensitive-use",
+									"operation": "purpose:measurement",
+									"purpose": "measurement"
+								},
+								{
+									"activity": "sensitive-use",
+									"operation": "purpose:necessary",
+									"purpose": "necessary"
+								}
+							]
+						}
+					],
+					"signals": [],
+					"templateSet": null,
+					"hash": "policy:46caafd24feb9195ec20606d2d4f5deaa7c2ea6ffb200c5426a5b72f7abe9fc8"
+				},
+				"steps": [
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "root",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:02Z",
+							"requestId": "req-1",
+							"scope": "device",
+							"verification": "verified",
+							"action": "limit",
+							"expectedRevision": "root",
+							"target": {
+								"kind": "right",
+								"right": "xt-limit:limit-sensitive"
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r1",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:04Z",
+							"requestId": "req-2",
+							"scope": "device",
+							"verification": "verified",
+							"action": "lift",
+							"expectedRevision": "r1",
+							"target": {
+								"kind": "right",
+								"right": "xt-limit:limit-sensitive"
+							}
+						}
+					}
+				]
+			},
+			"name": "limit-and-lift"
+		},
+		{
+			"expected": {
+				"steps": [
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"by": "subject",
+									"requestId": "req-1",
+									"scope": "device",
+									"seq": 1,
+									"activity": "profiling",
+									"purpose": "marketing",
+									"target": "ads"
+								}
+							],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-1",
+									"revision": "r1"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0"],
+							"seq": 1,
+							"signals": []
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-2",
+									"revision": "r2"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "refuse",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [
+								{
+									"at": "2026-05-01T00:00:04Z",
+									"requestId": "req-2",
+									"scope": "device",
+									"seq": 2,
+									"activity": "profiling",
+									"purpose": "marketing",
+									"target": "ads"
+								}
+							],
+							"revisions": {
+								"device": "r2",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0"],
+							"seq": 2,
+							"signals": []
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [
+									{
+										"at": "2026-05-01T00:00:04Z",
+										"requestId": "req-2",
+										"scope": "device",
+										"seq": 2,
+										"activity": "profiling",
+										"purpose": "marketing",
+										"target": "ads"
+									}
+								],
+								"rights": []
+							},
+							"grants": [
+								{
+									"at": "2026-05-01T00:00:06Z",
+									"by": "subject",
+									"requestId": "req-3",
+									"scope": "device",
+									"seq": 3,
+									"activity": "profiling",
+									"purpose": "marketing",
+									"target": "ads"
+								}
+							],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-3",
+									"revision": "r3"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "refuse",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								},
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-3",
+									"resultingRevision": "r3"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r3",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0", "req-3#0"],
+							"seq": 3,
+							"signals": []
+						}
+					}
+				]
+			},
+			"input": {
+				"policy": {
+					"age": {
+						"input": "unknown",
+						"normalised": "unknown"
+					},
+					"agentOptOutRequiresSignedPermission": false,
+					"artifact": "artifact:26b5f17b8ffe8ecd1ed10be5bb7640c913d4bc1fffd3279fdb4b771b82c8f42a",
+					"block": false,
+					"close": false,
+					"constraints": [
+						{
+							"activity": "profiling",
+							"grantBy": "person",
+							"operation": "ads",
+							"pack": "xt-sep",
+							"purpose": "marketing",
+							"requirement": "consent",
+							"separate": true,
+							"sources": ["law"]
+						},
+						{
+							"activity": "profiling",
+							"grantBy": "person",
+							"operation": "purpose:marketing",
+							"pack": "xt-sep",
+							"purpose": "marketing",
+							"requirement": "consent",
+							"separate": true,
+							"sources": ["law"]
+						}
+					],
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
+					"coverage": {
+						"entry": {
+							"from": "2026-01-01T00:00:00Z"
+						},
+						"status": "active",
+						"territory": "XT"
+					},
+					"duties": {},
+					"edgeStyle": "inset",
+					"engine": "0.0.0+e1",
+					"notices": [],
+					"operations": [
+						{
+							"activitiesByPack": {
+								"xt-sep": ["profiling"]
+							},
+							"key": "ads",
+							"purposes": ["marketing"],
+							"service": "ads",
+							"synthetic": false,
+							"vendor": "acme",
+							"requires": ["separate-grants"]
+						},
+						{
+							"activitiesByPack": {},
+							"key": "purpose:experience",
+							"purposes": ["experience"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {},
+							"key": "purpose:functionality",
+							"purposes": ["functionality"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt-sep": ["profiling"]
+							},
+							"key": "purpose:marketing",
+							"purposes": ["marketing"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["separate-grants"]
+						},
+						{
+							"activitiesByPack": {},
+							"key": "purpose:measurement",
+							"purposes": ["measurement"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {},
+							"key": "purpose:necessary",
+							"purposes": ["necessary"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						}
+					],
+					"preselected": [],
+					"rights": [],
+					"signals": [],
+					"templateSet": null,
+					"hash": "policy:aeb00327e280bd448738451765c8ac08793758f0f35ba6d1c7c0214d106fb4ee"
+				},
+				"steps": [
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "root",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:02Z",
+							"requestId": "req-1",
+							"scope": "device",
+							"verification": "verified",
+							"action": "grant",
+							"expectedRevision": "root",
+							"target": {
+								"activity": "profiling",
+								"kind": "separate",
+								"operation": "ads",
+								"purpose": "marketing"
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r1",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:04Z",
+							"requestId": "req-2",
+							"scope": "device",
+							"verification": "verified",
+							"action": "refuse",
+							"expectedRevision": "r1",
+							"target": {
+								"activity": "profiling",
+								"kind": "separate",
+								"operation": "ads",
+								"purpose": "marketing"
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r2",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:06Z",
+							"requestId": "req-3",
+							"scope": "device",
+							"verification": "verified",
+							"action": "grant",
+							"expectedRevision": "r2",
+							"target": {
+								"activity": "profiling",
+								"kind": "separate",
+								"operation": "ads",
+								"purpose": "marketing"
+							}
+						}
+					}
+				]
+			},
+			"name": "separate-grant-and-refusal"
+		},
+		{
+			"expected": {
+				"steps": [
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-1",
+									"revision": "r1"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "opt-out",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"kind": "opt-out",
+									"requestId": "req-1",
+									"right": "us-ca:opt-out-sale",
+									"scope": "device",
+									"seq": 1
+								}
+							],
+							"seen": ["req-1#0"],
+							"seq": 1,
+							"signals": []
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-lift",
+									"revision": "r2"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "opt-out",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "lift",
+									"effective": true,
+									"requestId": "req-lift",
+									"resultingRevision": "r2"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [
+								{
+									"actor": "subject",
+									"at": "2026-05-01T00:01:00Z",
+									"authority": null,
+									"expectedSeq": 1,
+									"observedPending": [],
+									"observedSeq": {
+										"device": 1,
+										"known-person": 0
+									},
+									"requestId": "req-lift",
+									"resultingRevision": "r2",
+									"right": "us-ca:opt-out-sale",
+									"scope": "device"
+								}
+							],
+							"refusals": [],
+							"revisions": {
+								"device": "r2",
+								"known-person": "root"
+							},
+							"rights": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"kind": "opt-out",
+									"requestId": "req-1",
+									"right": "us-ca:opt-out-sale",
+									"scope": "device",
+									"seq": 1
+								}
+							],
+							"seen": ["req-1#0", "req-lift#1"],
+							"seq": 2,
+							"signals": []
+						}
+					},
+					{
+						"effective": false,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-lift",
+									"revision": "r2"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "opt-out",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "lift",
+									"effective": true,
+									"requestId": "req-lift",
+									"resultingRevision": "r2"
+								},
+								{
+									"action": "lift",
+									"effective": false,
+									"reason": "step-mismatch",
+									"requestId": "req-lift",
+									"resultingRevision": "r2"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [
+								{
+									"actor": "subject",
+									"at": "2026-05-01T00:01:00Z",
+									"authority": null,
+									"expectedSeq": 1,
+									"observedPending": [],
+									"observedSeq": {
+										"device": 1,
+										"known-person": 0
+									},
+									"requestId": "req-lift",
+									"resultingRevision": "r2",
+									"right": "us-ca:opt-out-sale",
+									"scope": "device"
+								}
+							],
+							"refusals": [],
+							"revisions": {
+								"device": "r2",
+								"known-person": "root"
+							},
+							"rights": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"kind": "opt-out",
+									"requestId": "req-1",
+									"right": "us-ca:opt-out-sale",
+									"scope": "device",
+									"seq": 1
+								}
+							],
+							"seen": ["req-1#0", "req-lift#1", "req-lift#2-mismatch"],
+							"seq": 2,
+							"signals": []
+						},
+						"reason": "step-mismatch"
+					},
+					{
+						"effective": false,
+						"state": {
+							"acknowledgements": [],
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-lift",
+									"revision": "r2"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "opt-out",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "lift",
+									"effective": true,
+									"requestId": "req-lift",
+									"resultingRevision": "r2"
+								},
+								{
+									"action": "lift",
+									"effective": false,
+									"reason": "step-mismatch",
+									"requestId": "req-lift",
+									"resultingRevision": "r2"
+								},
+								{
+									"action": "lift",
+									"effective": false,
+									"reason": "step-expired",
+									"requestId": "req-lift",
+									"resultingRevision": "r2"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [
+								{
+									"actor": "subject",
+									"at": "2026-05-01T00:01:00Z",
+									"authority": null,
+									"expectedSeq": 1,
+									"observedPending": [],
+									"observedSeq": {
+										"device": 1,
+										"known-person": 0
+									},
+									"requestId": "req-lift",
+									"resultingRevision": "r2",
+									"right": "us-ca:opt-out-sale",
+									"scope": "device"
+								}
+							],
+							"refusals": [],
+							"revisions": {
+								"device": "r2",
+								"known-person": "root"
+							},
+							"rights": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"kind": "opt-out",
+									"requestId": "req-1",
+									"right": "us-ca:opt-out-sale",
+									"scope": "device",
+									"seq": 1
+								}
+							],
+							"seen": [
+								"req-1#0",
+								"req-lift#1",
+								"req-lift#2-mismatch",
+								"req-lift#2-expired"
+							],
+							"seq": 2,
+							"signals": []
+						},
+						"reason": "step-expired"
+					}
+				]
+			},
+			"input": {
+				"policy": {
+					"age": {
+						"input": {
+							"atLeast": 16
+						},
+						"normalised": {
+							"atLeast": 16
+						}
+					},
+					"agentOptOutRequiresSignedPermission": false,
+					"artifact": "artifact:1057cd631390907efa13f0b891c1ec2528e0616d0e83948383c8a605731bc1b1",
+					"block": false,
+					"close": false,
+					"constraints": [
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:experience",
+							"pack": "us-ca",
+							"purpose": "experience",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:functionality",
+							"pack": "us-ca",
+							"purpose": "functionality",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:marketing",
+							"pack": "us-ca",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:measurement",
+							"pack": "us-ca",
+							"purpose": "measurement",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:necessary",
+							"pack": "us-ca",
+							"purpose": "necessary",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "shop-ads",
+							"pack": "us-ca",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						}
+					],
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
+					"coverage": {
+						"entry": {
+							"from": "2026-01-01T00:00:00Z"
+						},
+						"status": "active",
+						"territory": "US-CA"
+					},
+					"duties": {
+						"noticeAtCollection": true,
+						"signalStatus": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
+					"edgeStyle": "inset",
+					"engine": "0.0.0+e1",
+					"notices": [
+						{
+							"id": "us-ca:gpc",
+							"operations": [
+								"purpose:experience",
+								"purpose:functionality",
+								"purpose:marketing",
+								"purpose:measurement",
+								"purpose:necessary",
+								"shop-ads"
+							],
+							"placement": "persistent-link",
+							"scope": "device",
+							"version": "notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155"
+						},
+						{
+							"id": "us-ca:gpc",
+							"operations": [
+								"purpose:experience",
+								"purpose:functionality",
+								"purpose:marketing",
+								"purpose:measurement",
+								"purpose:necessary",
+								"shop-ads"
+							],
+							"placement": "persistent-link",
+							"scope": "known-person",
+							"version": "notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
+						}
+					],
+					"operations": [
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:experience",
+							"purposes": ["experience"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection", "two-step-lift"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:functionality",
+							"purposes": ["functionality"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection", "two-step-lift"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:marketing",
+							"purposes": ["marketing"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection", "two-step-lift"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:measurement",
+							"purposes": ["measurement"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection", "two-step-lift"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:necessary",
+							"purposes": ["necessary"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection", "two-step-lift"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "shop-ads",
+							"purposes": ["marketing"],
+							"service": "shop-ads",
+							"synthetic": false,
+							"vendor": "acme",
+							"requires": ["notice-at-collection", "two-step-lift"]
+						}
+					],
+					"preselected": [],
+					"rights": [
+						{
+							"activities": ["sale"],
+							"id": "us-ca:opt-out-sale",
+							"key": "opt-out-sale",
+							"placement": ["persistent-link"],
+							"scope": "both",
+							"sources": ["law"],
+							"titles": {
+								"en": "Do not sell"
+							},
+							"twoStepLift": true,
+							"pack": "us-ca",
+							"targets": [
+								{
+									"activity": "sale",
+									"operation": "purpose:experience",
+									"purpose": "experience"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:functionality",
+									"purpose": "functionality"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:marketing",
+									"purpose": "marketing"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:measurement",
+									"purpose": "measurement"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:necessary",
+									"purpose": "necessary"
+								},
+								{
+									"activity": "sale",
+									"operation": "shop-ads",
+									"purpose": "marketing"
+								}
+							]
+						}
+					],
+					"signals": [
+						{
+							"activity": "sale",
+							"handling": "required",
+							"right": "us-ca:opt-out-sale",
+							"signal": "gpc"
+						}
+					],
+					"templateSet": "template-set:49369a0b4fdd7ff396d8f2e4d264d7d6eb00e4a18bedad1240f7c3b701ae7103",
+					"hash": "policy:05039dddd796dee199a6efd5dfcda46b84e68c8c04bcd4a50f08e56a6940445c"
+				},
+				"steps": [
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "root",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:02Z",
+							"requestId": "req-1",
+							"scope": "device",
+							"verification": "verified",
+							"action": "opt-out",
+							"expectedRevision": "root",
+							"target": {
+								"kind": "right",
+								"right": "us-ca:opt-out-sale"
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r1",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:04Z",
+							"requestId": "req-lift",
+							"scope": "device",
+							"verification": "verified",
+							"action": "lift",
+							"expectedRevision": "r1",
+							"step": 1,
+							"target": {
+								"kind": "right",
+								"right": "us-ca:opt-out-sale"
+							}
+						},
+						"recordedAt": "2026-05-01T00:01:00Z"
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r1",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:06Z",
+							"requestId": "req-lift",
+							"scope": "device",
+							"verification": "verified",
+							"action": "lift",
+							"expectedRevision": "r1",
+							"idempotencyKey": "req-lift#2-mismatch",
+							"step": 2,
+							"target": {
+								"kind": "right",
+								"right": "us-ca:opt-out-sale"
+							}
+						},
+						"recordedAt": "2026-05-01T00:05:00Z"
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r1",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:08Z",
+							"requestId": "req-lift",
+							"scope": "device",
+							"verification": "verified",
+							"action": "lift",
+							"expectedRevision": "r2",
+							"idempotencyKey": "req-lift#2-expired",
+							"step": 2,
+							"target": {
+								"kind": "right",
+								"right": "us-ca:opt-out-sale"
+							}
+						},
+						"recordedAt": "2026-05-01T00:16:01Z"
+					}
+				]
+			},
+			"name": "two-step-lift-errors"
+		}
+	],
+	"engine": "0.0.0+e1",
+	"module": "state"
+}

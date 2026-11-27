@@ -12,6 +12,7 @@
 			],
 			"screen": {
 				"envelope": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -102,9 +103,10 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:e230ddc468abcbbe2166e4058e34d4d20da2ee040cd41b6f88a40949bf51b382"
+					"hash": "envelope:5868c5814e71bd6a3ca0dcbfda7f4bf808afac990199add5060bdaccd7775f45"
 				},
 				"layer": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -195,7 +197,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:e230ddc468abcbbe2166e4058e34d4d20da2ee040cd41b6f88a40949bf51b382"
+					"hash": "envelope:5868c5814e71bd6a3ca0dcbfda7f4bf808afac990199add5060bdaccd7775f45"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -329,6 +331,7 @@
 			],
 			"screen": {
 				"envelope": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -419,9 +422,10 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:e230ddc468abcbbe2166e4058e34d4d20da2ee040cd41b6f88a40949bf51b382"
+					"hash": "envelope:5868c5814e71bd6a3ca0dcbfda7f4bf808afac990199add5060bdaccd7775f45"
 				},
 				"layer": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -512,7 +516,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:e230ddc468abcbbe2166e4058e34d4d20da2ee040cd41b6f88a40949bf51b382"
+					"hash": "envelope:5868c5814e71bd6a3ca0dcbfda7f4bf808afac990199add5060bdaccd7775f45"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -649,6 +653,7 @@
 			],
 			"screen": {
 				"envelope": {
+					"blocking": false,
 					"container": {
 						"position": "center",
 						"type": "card"
@@ -739,9 +744,10 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:65ead26deef534381bbed050680699bff1c8fb98307369186d7a47c829cd1ea1"
+					"hash": "envelope:2b7a07fd2d2d4163e4367f2756cb5ef40cfcfc5686115f594313742900b7b46d"
 				},
 				"layer": {
+					"blocking": false,
 					"container": {
 						"position": "center",
 						"type": "card"
@@ -832,7 +838,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:65ead26deef534381bbed050680699bff1c8fb98307369186d7a47c829cd1ea1"
+					"hash": "envelope:2b7a07fd2d2d4163e4367f2756cb5ef40cfcfc5686115f594313742900b7b46d"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -966,6 +972,7 @@
 			],
 			"screen": {
 				"envelope": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -1094,9 +1101,10 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:f6401caec2348d7cfaddaa82df28710b919960cf9e86c36aee669a5e9af2de8b"
+					"hash": "envelope:4773f9bf087975b2c420e8670b69db01b85caddd266b4c89d03027848f8a2085"
 				},
 				"layer": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -1225,7 +1233,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:f6401caec2348d7cfaddaa82df28710b919960cf9e86c36aee669a5e9af2de8b"
+					"hash": "envelope:4773f9bf087975b2c420e8670b69db01b85caddd266b4c89d03027848f8a2085"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -1391,6 +1399,7 @@
 			],
 			"screen": {
 				"envelope": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -1491,9 +1500,10 @@
 					"onClose": "refuse",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:18c557dee1b2bc8911c450c676b09dcab923c0a25199cb9fe905ed05a3415324"
+					"hash": "envelope:717ce5a99e0361d22d7adf4cadbe9ba5f310c2f6912cb04ee7cb07c7d8b71723"
 				},
 				"layer": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -1594,7 +1604,7 @@
 					"onClose": "refuse",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:18c557dee1b2bc8911c450c676b09dcab923c0a25199cb9fe905ed05a3415324"
+					"hash": "envelope:717ce5a99e0361d22d7adf4cadbe9ba5f310c2f6912cb04ee7cb07c7d8b71723"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -1738,6 +1748,7 @@
 			],
 			"screen": {
 				"envelope": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -1835,9 +1846,10 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:b62611092359c72500a76407ae7c56a62423fc92d6ca41bff80cde81d419577d"
+					"hash": "envelope:f51686712f855948098fcf4119834287bc4171d99a8b7db18e768617fb57de33"
 				},
 				"layer": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -1935,7 +1947,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:b62611092359c72500a76407ae7c56a62423fc92d6ca41bff80cde81d419577d"
+					"hash": "envelope:f51686712f855948098fcf4119834287bc4171d99a8b7db18e768617fb57de33"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -2080,6 +2092,7 @@
 			],
 			"screen": {
 				"envelope": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -2328,9 +2341,10 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:96af2f624bb23a186354de5e8b279ff4277aeed7a932eb4f1add224211e52e22"
+					"hash": "envelope:71326157deca391d4c39d8a61a2b068342efe8b857dbdc347137d5755a18a5bd"
 				},
 				"layer": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -2579,7 +2593,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:96af2f624bb23a186354de5e8b279ff4277aeed7a932eb4f1add224211e52e22"
+					"hash": "envelope:71326157deca391d4c39d8a61a2b068342efe8b857dbdc347137d5755a18a5bd"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -2853,6 +2867,7 @@
 			],
 			"screen": {
 				"envelope": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -2963,9 +2978,10 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:7f242b6a95b89ce6d7dc64fe2a1a364033793f0be1d6a2b0063ff66b80236e13"
+					"hash": "envelope:419ab4d79ad6a9893ffc176d8251ed5a22996805ba78546b3fbd43b846b22889"
 				},
 				"layer": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -3076,7 +3092,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:7f242b6a95b89ce6d7dc64fe2a1a364033793f0be1d6a2b0063ff66b80236e13"
+					"hash": "envelope:419ab4d79ad6a9893ffc176d8251ed5a22996805ba78546b3fbd43b846b22889"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -3226,6 +3242,7 @@
 			],
 			"screen": {
 				"envelope": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -3273,7 +3290,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:42239158729d08608a7af8d8cfd6c04846ed7b9acaaebe829769394d68d64f2b"
+					"hash": "envelope:2c744c946fd758710505d179feb38cc25b424ea68a3a81a340f94a73e22a79ac"
 				},
 				"layer": null,
 				"lifts": [],
@@ -3371,6 +3388,7 @@
 			],
 			"screen": {
 				"envelope": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -3418,7 +3436,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:3569ebbfa8f1aa77d916d231dcd7fc5e1d975022a50562cb5e0820c2bdc83715"
+					"hash": "envelope:b69eb1e408c9463a459a3a280f803f12cc6dc8c578db925179172cdd29ed03f0"
 				},
 				"layer": null,
 				"lifts": [
@@ -3525,6 +3543,7 @@
 			],
 			"screen": {
 				"envelope": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -3582,7 +3601,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:a1547c3551e920ac60e95993fe5d43b2fa34d76cd29d360e58e195e90afac52f"
+					"hash": "envelope:6810b1bd331348711a43bd893fee07d0ec95113fd599f3577a195c428f4c46d2"
 				},
 				"layer": null,
 				"lifts": [],
@@ -3689,6 +3708,7 @@
 			],
 			"screen": {
 				"envelope": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -3759,9 +3779,10 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:555030449a92a5547206e92e7b01ea19838a9d94f312f20b829f03e25daf0245"
+					"hash": "envelope:3e58c8a8f09d230523ebedf7f0091284af7b9269effe27402d04b62f2d360996"
 				},
 				"layer": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -3847,7 +3868,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:37f6b3aa190ff1a133295197c404b67a28de25f4efba15658faa08f5e0844586"
+					"hash": "envelope:4fa253dd2554a341ef6ab9bd0be38b31588de0476f600a876f4a29d4438439fa"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",
@@ -3984,6 +4005,7 @@
 			],
 			"screen": {
 				"envelope": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -4031,7 +4053,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:61f5445305796531499e1ced4bd3dfe0b258c2a84afccad55332d8d93004fb23"
+					"hash": "envelope:432ff3442a2858c801c0d4a4071e27ed4202a648fa2f3565ee5738d98cdfa6f8"
 				},
 				"layer": null,
 				"lifts": [],
@@ -4135,6 +4157,7 @@
 			],
 			"screen": {
 				"envelope": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -4181,7 +4204,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:284297de1959cc002e577390e81d3dd1f07a978196757fdb37f46430df2c0ed2"
+					"hash": "envelope:3e34136942df036cc049cedef6ac1116451b8a0760f99f8df7dc52d04f411206"
 				},
 				"layer": null,
 				"lifts": [],
@@ -4279,6 +4302,7 @@
 			],
 			"screen": {
 				"envelope": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -4364,9 +4388,10 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:37f6b3aa190ff1a133295197c404b67a28de25f4efba15658faa08f5e0844586"
+					"hash": "envelope:4fa253dd2554a341ef6ab9bd0be38b31588de0476f600a876f4a29d4438439fa"
 				},
 				"layer": {
+					"blocking": false,
 					"container": {
 						"position": "start",
 						"type": "card"
@@ -4452,7 +4477,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:37f6b3aa190ff1a133295197c404b67a28de25f4efba15658faa08f5e0844586"
+					"hash": "envelope:4fa253dd2554a341ef6ab9bd0be38b31588de0476f600a876f4a29d4438439fa"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",

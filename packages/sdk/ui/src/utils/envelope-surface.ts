@@ -39,6 +39,7 @@ export interface SurfaceControl {
 	/** The revision of the view the envelope was built for. */
 	readonly viewRevision?: string;
 	readonly value?: boolean | 'unanswered';
+	readonly preselected?: boolean;
 	readonly disabled?: boolean;
 	readonly lockReason?: string;
 	readonly parent?: string;
@@ -401,13 +402,18 @@ export const surfaceActions = function surfaceActions(
 export interface SurfaceRow {
 	readonly control: SurfaceControl;
 	readonly checked: boolean;
-	/** Unanswered renders unchecked with `aria-checked="false"` (§4.6). */
+	/** True while the switch has no saved decision and no staged draft edit. */
 	readonly unanswered: boolean;
 	readonly disabled: boolean;
 	/** A guardian step in the person's own session cannot be pressed (§4.2). */
 	readonly needsGuardian: boolean;
 	readonly children: readonly SurfaceRow[];
 }
+
+/** Whether a switch renders checked before any staged draft edit. */
+export const controlInitiallyChecked = (control: SurfaceControl): boolean =>
+	control.value === true ||
+	(control.value === 'unanswered' && control.preselected === true);
 
 const SWITCH_KINDS = new Set([
 	'purpose-switch',
@@ -435,9 +441,23 @@ export const surfaceRows = function surfaceRows(
 		const staged = draft?.get(control.id);
 		const needsGuardian =
 			control.kind === 'consent-step' && control.actor === 'guardian';
+		const nested = (children.get(control.id) ?? []).map(row);
+		// A purpose with per-operation switches is preselected only because
+		// every operation under it is, so it shows on exactly while each of
+		// them still does: a staged edit below moves it too.
+		const operations = nested.filter(
+			(r) => r.control.kind === 'operation-switch'
+		);
+		const shown =
+			control.kind === 'purpose-switch' &&
+			control.value === 'unanswered' &&
+			control.preselected === true &&
+			operations.length > 0
+				? operations.every((r) => r.checked)
+				: controlInitiallyChecked(control);
 		return {
-			checked: staged ?? control.value === true,
-			children: (children.get(control.id) ?? []).map(row),
+			checked: staged ?? shown,
+			children: nested,
 			control,
 			disabled: control.disabled === true || needsGuardian,
 			needsGuardian,

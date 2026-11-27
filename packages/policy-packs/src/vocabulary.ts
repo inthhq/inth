@@ -14,6 +14,7 @@ import type {
 	EdgeStyle,
 	Id,
 	OperationKey,
+	OptionalPurpose,
 	Purpose,
 	Requirement,
 } from './types';
@@ -22,6 +23,13 @@ export const ENGINE_VERSION = '0.0.0+e1';
 
 export const PURPOSES: readonly Purpose[] = [
 	'necessary',
+	'functionality',
+	'experience',
+	'measurement',
+	'marketing',
+];
+
+export const OPTIONAL_PURPOSES: readonly OptionalPurpose[] = [
 	'functionality',
 	'experience',
 	'measurement',

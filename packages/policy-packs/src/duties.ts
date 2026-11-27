@@ -94,6 +94,7 @@ const RULES: Readonly<Record<keyof Duties, string>> = {
 	pageBlocking: 'forbidden wins',
 	preselected: 'forbidden wins',
 	recordFieldsForbidden: 'union',
+	recordLanguage: 'required wins',
 	recordRetentionMax: 'keep all; earliest deadline',
 	recordRetentionMin: 'keep all; latest deadline',
 	refusalMin: 'keep all; latest deadline',
@@ -184,6 +185,13 @@ const mergeScalars = function mergeScalars(acc: Accumulator, v: Duties): void {
 			['allowed', 'needs-person'],
 			out.agentsGrant as 'allowed' | undefined,
 			v.agentsGrant
+		);
+	}
+	if (v.recordLanguage !== undefined) {
+		out.recordLanguage = higher(
+			['optional', 'required'],
+			out.recordLanguage as 'optional' | undefined,
+			v.recordLanguage
 		);
 	}
 	if (v.unknownAgeAs !== undefined) {
