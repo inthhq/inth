@@ -212,8 +212,6 @@ const LEVELS: Readonly<Record<string, readonly string[]>> = {
 	objectionPlacement: ['settings', 'first-layer'],
 	onClose: ['nothing', 'refuse'],
 	onContinue: ['nothing', 'refuse'],
-	pageBlocking: ['allowed', 'forbidden'],
-	preselected: ['allowed', 'forbidden'],
 	recordLanguage: ['optional', 'required'],
 	vendors: ['none', 'named', 'choice'],
 };
@@ -244,6 +242,13 @@ const dutyAtoms = function dutyAtoms(d: ResolvedDuties): Set<string> {
 	// Absent agentsGrant means needs-person (D17).
 	if (d.agentsGrant !== 'allowed') {
 		out.add('agentsGrant=needs-person');
+	}
+	// Absent pageBlocking and preselected do not allow them; only explicit 'allowed' permits.
+	if (d.pageBlocking !== 'allowed') {
+		out.add('pageBlocking=forbidden');
+	}
+	if (d.preselected !== 'allowed') {
+		out.add('preselected=forbidden');
 	}
 	for (const field of d.recordFieldsForbidden ?? []) {
 		out.add(`recordFieldsForbidden:${field}`);

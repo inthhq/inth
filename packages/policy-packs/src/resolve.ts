@@ -1101,18 +1101,30 @@ const operationRequirements = function operationRequirements(
 };
 
 /**
- * A tighten may only set agentsGrant to needs-person (§4); every other
- * duty merges monotonically, so a looser tighten value has no effect.
+ * A tighten may only restrict (§4): drop `allowed` for `agentsGrant`,
+ * `pageBlocking` and `preselected`, since each takes effect only when
+ * allowed and a tighten cannot grant permission where the packs are silent.
+ * Every other duty merges monotonically, so a looser tighten value has no
+ * effect.
  */
 const tightenDuties = function tightenDuties(duties: Duties): Duties {
-	if (
-		duties.agentsGrant === undefined ||
-		duties.agentsGrant === 'needs-person'
-	) {
+	const dropAgents = duties.agentsGrant === 'allowed';
+	const dropBlocking = duties.pageBlocking === 'allowed';
+	const dropPreselected = duties.preselected === 'allowed';
+	if (!dropAgents && !dropBlocking && !dropPreselected) {
 		return duties;
 	}
-	const { agentsGrant: _ignored, ...rest } = duties;
-	return rest;
+	const out: Duties = { ...duties };
+	if (dropAgents) {
+		delete out.agentsGrant;
+	}
+	if (dropBlocking) {
+		delete out.pageBlocking;
+	}
+	if (dropPreselected) {
+		delete out.preselected;
+	}
+	return out;
 };
 
 /** resolve with the conflicts compile reports as build errors. */
