@@ -746,7 +746,8 @@ export const createMockV2Transport = function createMockV2Transport(
 					init.policy.notices.find((n) => n.version === command.notice)?.id ??
 					null;
 				let effective = false;
-				for (const [index, target] of targetsOf(command, noticeId).entries()) {
+				const targets = targetsOf(command, noticeId);
+				for (const [index, target] of targets.entries()) {
 					const act: Act = {
 						action: command.action,
 						actor: command.actor,
@@ -766,6 +767,13 @@ export const createMockV2Transport = function createMockV2Transport(
 					};
 					if (command.step !== undefined) {
 						act.step = command.step;
+					}
+					if (
+						index === targets.length - 1 &&
+						command.adapters !== undefined &&
+						command.adapters.length > 0
+					) {
+						act.adapters = command.adapters;
 					}
 					const result = applyCommand(state, act, { policy });
 					({ state } = result);
