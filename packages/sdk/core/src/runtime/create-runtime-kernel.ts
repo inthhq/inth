@@ -20,7 +20,6 @@ import type {
 import type { AllConsentNames } from '../consent/consent-types';
 import { createKernel } from '../kernel';
 import type { InternalKernel } from '../kernel/kernel-internals.model';
-import { CONTRACT_TWO_BUILD } from '../libs/contract-two-build';
 import { hostExperiment, seedExperiment } from '../libs/experiment';
 import { extractConsentNamesFromCondition } from '../libs/has';
 import { warnInDevelopment } from '../libs/is-production';
@@ -321,7 +320,7 @@ export const createRuntimeKernel = function createRuntimeKernel(
 	const resolvedExperiment = hostExperiment(options.experiment, {
 		experiment: serverExperiment,
 	});
-	const contractTwo = CONTRACT_TWO_BUILD && options.contract !== undefined;
+	const contractTwo = options.contract !== undefined;
 	// A prefetched or host-resolved arm is known before any render, so the
 	// server snapshot and the first paint already use it. Built-in
 	// assignment holds the prompt until the browser has picked the arm.

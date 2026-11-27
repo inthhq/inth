@@ -10,7 +10,6 @@
  *
  * @internal
  */
-import { CONTRACT_TWO_BUILD } from '../../libs/contract-two-build';
 import { extractConsentNamesFromCondition } from '../../libs/has';
 import { declareOwnedVendors, forgetOwnedVendors } from '../../libs/vendors';
 import { evaluateConsent } from '../has';
@@ -41,6 +40,5 @@ export const networkBlockerTools: NetworkBlockerTools = {
 	ruleMatches,
 	stashXhr,
 	xhrRequest: XHR_REQUEST,
-	// A script build has no contract-2 branch that reads it.
-	...(CONTRACT_TWO_BUILD ? contractTwoTools : ({} as typeof contractTwoTools)),
+	...contractTwoTools,
 };

@@ -4,7 +4,6 @@
  * `index.ts` is the public entry and passes the shared implementations.
  */
 import type { ConsentSnapshot } from '../../consent-kernel.model';
-import { CONTRACT_TWO_BUILD } from './contract-two-build';
 import { createDebugEmitter } from './create-debug-emitter';
 import { registerScriptDiagnostics } from './diagnostics';
 import type { ScriptDiagnostic, ScriptDiagnosticStatus } from './diagnostics';
@@ -114,11 +113,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	let replacingScript: Script | undefined;
 	const registerCategories = (scripts: Script[]) => {
 		kernel.set.registerConsentCategories(
-			scripts.flatMap((script) =>
-				categoriesOf(
-					CONTRACT_TWO_BUILD ? legacyCategoryOf(script) : script.category
-				)
-			)
+			scripts.flatMap((script) => categoriesOf(legacyCategoryOf(script)))
 		);
 		declareOwners(kernel, scripts, ownerSource);
 	};
@@ -189,8 +184,8 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	const resolveSources = (scripts: readonly Script[]): Script[] => {
 		const resolved = withSources(scripts);
 		// A copy pointed at its source keeps the catalogue's loader rule.
-		const contractTwo = CONTRACT_TWO_BUILD ? tools.contractTwo() : null;
-		if (CONTRACT_TWO_BUILD && contractTwo) {
+		const contractTwo = tools.contractTwo();
+		if (contractTwo) {
 			const byId = new Map(scripts.map((script) => [script.id, script]));
 			for (const copy of resolved.scripts) {
 				const from = byId.get(copy.id);
@@ -442,10 +437,9 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	const isConsentStateUnchanged = (snapshot: ConsentSnapshot): boolean => {
 		const effective = gateState(snapshot);
 		return (
-			(!CONTRACT_TWO_BUILD ||
-				(snapshot.contract === lastContract &&
-					gatesUnchanged(snapshot.gates) &&
-					snapshot.policy === lastPolicy)) &&
+			snapshot.contract === lastContract &&
+			gatesUnchanged(snapshot.gates) &&
+			snapshot.policy === lastPolicy &&
 			effective.effectivePermissions === lastConsents &&
 			snapshot.policyRule.scope === lastPolicyCategories &&
 			snapshot.policyRule.scopeMode === lastScopeMode &&
@@ -497,7 +491,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		}
 	};
 
-	// oxlint-disable-next-line complexity -- `CONTRACT_TWO_BUILD` branches, which the script-tag builds drop.
+	// oxlint-disable-next-line complexity -- Coordinates reconcile across consent, gates, and signatures.
 	const reconcile = function reconcile(force = false): void {
 		let snapshot: ConsentSnapshot = kernel.getSnapshot();
 		if (snapshot.vendors !== lastVendors) {
@@ -507,16 +501,14 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		const effective = gateState(snapshot);
 		const permissionsChanged =
 			effective.effectivePermissions !== lastConsents ||
-			(CONTRACT_TWO_BUILD && !gatesUnchanged(snapshot.gates));
+			!gatesUnchanged(snapshot.gates);
 
 		if (!force && isConsentStateUnchanged(snapshot)) {
 			return;
 		}
-		if (CONTRACT_TWO_BUILD) {
-			lastContract = snapshot.contract;
-			lastGates = snapshot.gates;
-			lastPolicy = snapshot.policy;
-		}
+		lastContract = snapshot.contract;
+		lastGates = snapshot.gates;
+		lastPolicy = snapshot.policy;
 		lastVendorChoice = snapshot.vendorChoice;
 		lastVendors = snapshot.vendors;
 		lastConsents = effective.effectivePermissions;
@@ -529,7 +521,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		lastConsentPending = isConsentPending(snapshot);
 
 		const pass = buildReconcilePass(snapshot, tools);
-		const contractTwo = CONTRACT_TWO_BUILD && snapshot.contract === 2;
+		const contractTwo = snapshot.contract === 2;
 		// A script resolved while its signature was current may first mount
 		// later, once consent arrives. Past the expiry the list is resolved
 		// again before anything mounts, and the verifier holds it back
@@ -621,9 +613,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 				return {
 					alwaysLoad: script.alwaysLoad ?? false,
 					callbackOnly: isCallbackOnly(script),
-					category: CONTRACT_TWO_BUILD
-						? legacyCategoryOf(script)
-						: script.category,
+					category: legacyCategoryOf(script),
 					elementId,
 					eligible,
 					hasConsent: hasScriptConsent(
