@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 /**
  * A matched policy rule's `surface`: where its consent prompt sits and whether it may block.
  *
- * `PolicySurface` in `packages/sdk/schema/src/shared/policy/policy-surface.ts`. [StrictPolicyReader]
+ * `PolicySurface` in `packages/sdk/schema/src/shared/policy/policy-surface.ts`. The server policy
  * keeps it in canonical form, as `canonicalizePolicySurface` does on the web: the container's
  * position, edge or side is filled in, an edge style beside a card is dropped, a blocking
  * constraint the rule already implies is dropped, and a surface with nothing left in it is no

@@ -28,9 +28,15 @@ import com.inth.consentui.*
 import com.inth.core.*
 import com.inth.core.iab.*
 import com.inth.core.model.*
+import com.inth.core.session.PolicyHttpTransport
+import com.inth.core.session.V3CommandBatch
+import com.inth.core.session.V3CommandResult
+import com.inth.core.session.V3CommandsResponse
+import com.inth.core.session.V3State
 import com.inth.core.spi.*
 import com.inth.core.store.*
-import com.inth.core.transport.*
+import com.inth.core.transport.InthProtocol
+import com.inth.core.policies.ScopeRevisions
 import com.inth.prototype.BuildConfig
 import com.inth.prototype.R
 import kotlinx.coroutines.*
@@ -180,8 +186,8 @@ class DemoModel(application: Application) : AndroidViewModel(application) {
                         val prefs = context.getSharedPreferences("prototype-$scenario", 0)
                         if (intent?.getBooleanExtra("INTH_FIXTURE_RESET", false) == true) prefs.edit().clear().commit()
                         val store = FaultPreferences(prefs)
-                        val mode = if (scenario.contains("iab")) "iab" else if (scenario.contains("notice")) "notice" else "category"
-                        val peer = FixtureHttp(context.assets.open("$mode-init.json").bufferedReader().use { it.readText() }, context.filesDir,
+                        val mode = if (scenario.contains("notice")) "notice" else "choice"
+                        val peer = FixtureHttp(context.assets.open("v3-$mode-init.json").bufferedReader().use { it.readText() }, context.filesDir,
                             scenario == "fresh-offline-none" || intent?.getBooleanExtra("INTH_FIXTURE_OFFLINE", false) == true)
                         val backend = intent?.getStringExtra("INTH_FIXTURE_BACKEND")
                         if (backend != null) {
@@ -189,11 +195,24 @@ class DemoModel(application: Application) : AndroidViewModel(application) {
                             require(uri.host in listOf("localhost", "127.0.0.1"))
                             reportUrl = uri.resolve("/e2e/state").toString()
                         }
-                        val config = NativeConfig(backendUrl = backend ?: "https://fixture.invalid", consentCategories = ConsentCategory.entries, detectedGpc = scenario == "gpc-on",
-                            iab = if (mode == "iab") IabConfiguration(cmpId = 53, cmpVersion = 7, publisherCountryCode = "GB", publisherRestrictions = listOf(IabPublisherRestriction(7,0,listOf(2)))) else null)
+                        val config = NativeConfig(
+                            backendUrl = backend ?: "https://fixture.invalid",
+                            property = "app.example",
+                            consentCategories = ConsentCategory.entries,
+                            detectedGpc = scenario == "gpc-on",
+                            iab = if (scenario.contains("iab")) IabConfiguration(cmpId = 53, cmpVersion = 7, publisherCountryCode = "GB", publisherRestrictions = listOf(IabPublisherRestriction(7, 0, listOf(2)))) else null,
+                        )
                         val durableStore = InthStore(store)
                         fixtureStore = durableStore
-                        val kernel = ConsentCore(config, durableStore, transport = HostedTransport(if (backend == null) peer else InthHttpClient(),config), executor = TaskExecutor.DIRECT)
+                        val kernel = ConsentCore(
+                            config,
+                            durableStore,
+                            policyTransport = PolicyHttpTransport(
+                                httpClient = if (backend == null) peer else InthHttpClient(),
+                                backendUrl = config.backendUrl,
+                            ),
+                            executor = TaskExecutor.DIRECT,
+                        )
                         kernel.bootstrap()
                         fault = store; http = peer
                         policyUrl = "https://example.test/privacy"
@@ -238,7 +257,7 @@ class DemoModel(application: Application) : AndroidViewModel(application) {
                 runCatching { InthHttpClient().send(HttpRequest(method = HttpRequest.POST, url = url, headers = mapOf("Content-Type" to "application/json"), body = body)) }
             }
         }
-        viewModelScope.launch { pending = withContext(Dispatchers.IO) { fixtureStore?.readPending()?.size ?: 0 } }
+        viewModelScope.launch { pending = withContext(Dispatchers.IO) { engine.session.outbox.open().size } }
         iabSummary = engine.iabConsent?.let { "purposes=${it.choices.purposeConsents}; purposeLI=${it.choices.purposeLegitimateInterests}; purposeObjections=${it.choices.purposeObjections}; vendors=${it.choices.vendorConsents}; vendorObjections=${it.choices.vendorObjections}; ac=${it.addtlConsent}" } ?: "none"
     }
     fun connectReview(backend: String, privacy: String, cmpId: String, cmpVersion: String, country: String, vendors: String, inspectBeforeConsent: Boolean) {
@@ -440,11 +459,21 @@ class FaultPreferences(private val prefs: android.content.SharedPreferences) : K
     }
     override fun keys(): Set<String> = prefs.all.keys
 }
-/** Test-only HTTP peer. HostedTransport owns all parsing and exact decision body authoring. */
-class FixtureHttp(private val body: String, private val directory: java.io.File, @Volatile var offline: Boolean) : HttpClient {
+/** Test-only schema-3 HTTP peer for offline/local fixture runs. */
+class FixtureHttp(private val initBody: String, private val directory: java.io.File, @Volatile var offline: Boolean) : HttpClient {
     override fun send(request: HttpRequest): HttpResponse {
-        if (request.method == HttpRequest.GET) return if (offline) HttpResponse(503) else HttpResponse(200, emptyMap(), body)
-        request.body?.let { java.io.File(directory,"last-save.json").writeText(it) }
-        return HttpResponse(503)
+        if (offline) return HttpResponse(503)
+        return when {
+            request.url.contains("/v1/consent/init") -> HttpResponse(200, emptyMap(), initBody)
+            request.url.contains("/v1/consent/state") -> {
+                val emptyState = V3State(revision = "root", revisions = ScopeRevisions(device = "root", knownPerson = "root"))
+                HttpResponse(200, emptyMap(), emptyState.toJsonElement().toString())
+            }
+            request.url.contains("/v1/consent/commands") -> {
+                request.body?.let { java.io.File(directory, "last-save.json").writeText(it) }
+                HttpResponse(503)
+            }
+            else -> HttpResponse(404)
+        }
     }
 }
