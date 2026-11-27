@@ -128,6 +128,7 @@ public final class ConsentSession: @unchecked Sendable {
     var legacyDecisions: [String: StoredDecisionV4] = [:]
     var importRestrictions: [Policy.Act] = []
     var legacyImported: Bool = false
+    var resolvedLegacyInput: LegacyConsentImportInput?
     var clearGen: Int = 0
     var stateGen: Int = 0
     var personGen: Int = 0
@@ -334,7 +335,7 @@ public final class ConsentSession: @unchecked Sendable {
         let (shouldFetchState, transport): (Bool, (any SessionTransport)?) = lock.withLock {
             policiesUnconfigured = false
             let withoutMirror = record.server == nil
-            let hasLegacy = options.legacyInput != nil && !legacyImported
+            let hasLegacy = resolvedLegacyInput != nil && !legacyImported
             let knownWithoutMirror = withoutMirror && (
                 options.subjectId != nil || hasLegacy || (!minted && serverDiscarded)
             )
@@ -2347,6 +2348,7 @@ public final class ConsentSession: @unchecked Sendable {
     // MARK: - Record v4 Persistence & Legacy Import
 
     private func restoreRecordOnInit() {
+        var foundV4Record = false
         if let store = options.store,
            let data = store.data(for: recordKey),
            let decoded = StoredStateV4.decode(data)
@@ -2355,17 +2357,34 @@ public final class ConsentSession: @unchecked Sendable {
             let fitsProperty = stored.property == options.property
             let fitsSubject = options.subjectId == nil || stored.subject?.subjectId == options.subjectId
             if fitsProperty && fitsSubject {
+                foundV4Record = true
                 serverDiscarded = decoded.discardedServer
                 adoptRecordLocked(stored)
                 if let existingId = stored.subject?.subjectId, !existingId.isEmpty {
                     subjectId = existingId
                     minted = false
+                    if !legacyImported, let explicitLegacy = options.legacyInput {
+                        resolvedLegacyInput = explicitLegacy
+                    }
                     return
                 }
             }
         }
+
+        // One-time read of legacy pre-v4 storage only when no v4 record has migrated yet.
+        if !foundV4Record && !legacyImported {
+            if let explicitLegacy = options.legacyInput {
+                resolvedLegacyInput = explicitLegacy
+            } else if options.testContext == nil, let store = options.store {
+                resolvedLegacyInput = SessionLegacyImport.readLegacySwiftStore(store)
+            }
+        }
+
         if let explicit = options.subjectId, !explicit.isEmpty {
             subjectId = explicit
+            minted = false
+        } else if let legacySubjectId = resolvedLegacyInput?.subjectId, !legacySubjectId.isEmpty {
+            subjectId = legacySubjectId
             minted = false
         } else {
             subjectId = options.uuid()
@@ -2425,19 +2444,18 @@ public final class ConsentSession: @unchecked Sendable {
 
     private func applyLegacyImportIfNeeded() {
         lock.withLock {
-            guard !legacyImported,
-                  let input = options.legacyInput,
-                  let policy = view?.policy,
-                  record.server == nil
-            else { return }
-            let imported = SessionLegacyImport.importRecords(input, policy: policy)
-            let known = Set(importRestrictions.map(\.requestId))
-            if record.decisions.isEmpty {
-                legacyDecisions = imported.legacyDecisions
+            guard !legacyImported, let policy = view?.policy else { return }
+            if let input = resolvedLegacyInput, record.server == nil {
+                let imported = SessionLegacyImport.importRecords(input, policy: policy)
+                let known = Set(importRestrictions.map(\.requestId))
+                if record.decisions.isEmpty {
+                    legacyDecisions = imported.legacyDecisions
+                }
+                for act in imported.restrictions where !known.contains(act.requestId) {
+                    importRestrictions.append(act)
+                }
             }
-            for act in imported.restrictions where !known.contains(act.requestId) {
-                importRestrictions.append(act)
-            }
+            resolvedLegacyInput = nil
             legacyImported = true
         }
     }
