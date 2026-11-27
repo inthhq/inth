@@ -1274,6 +1274,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			status: announcementText(surfaceSession.getState().announcement),
 		});
 		if (root) {
+			ensurePageStatus(model, spot);
 			patchElement(root, tree);
 		} else {
 			root = build(tree);
@@ -1602,13 +1603,20 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			event.preventDefault();
 			return;
 		}
+		const wasOpen = surfaceSession.getState().expanded;
+		if (wasOpen) {
+			pendingExpandFocus = true;
+		}
 		const outcome = surfaceSession.escape({ blocking, focusInside });
 		if (outcome === 'ignore') {
+			if (wasOpen) {
+				pendingExpandFocus = false;
+			}
 			return;
 		}
 		event.preventDefault();
-		if (outcome === 'collapse') {
-			pendingExpandFocus = true;
+		if (outcome !== 'collapse' && wasOpen) {
+			pendingExpandFocus = false;
 		}
 	};
 	document.addEventListener('keydown', onKeyDown);
