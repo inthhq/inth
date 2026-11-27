@@ -32,7 +32,11 @@ import type {
 } from './create-state-manager';
 import { createTextField } from './create-text-field';
 import { policyFingerprintOf, readSelection } from './read-selection';
-import { renderIABPanel } from './render-iab-panel';
+import {
+	getSessionIABControls,
+	isIabPolicy,
+	renderIABPanel,
+} from './render-iab-panel';
 import type { IABPanelState } from './render-iab-panel';
 
 import devToolsStyles from '../styles/dev-tools.css?raw';
@@ -187,10 +191,7 @@ function renderConsents(
 
 	const displayed = new Set(getConsentCategories());
 	const defaults = getPresentation?.()?.preferences?.defaults;
-	const isIabControlled =
-		snapshot.contract === 2
-			? snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true
-			: snapshot.model === 'iab';
+	const isIabControlled = isIabPolicy(snapshot);
 	for (const name of CONSENT_CATEGORIES.filter((category) =>
 		displayed.has(category)
 	)) {
@@ -234,7 +235,7 @@ function renderConsents(
 		list.append(label);
 	}
 
-	if (snapshot.model === 'iab') {
+	if (isIabControlled) {
 		section.append(
 			list,
 			createElement(
@@ -1075,7 +1076,13 @@ export function createDevToolsView(options: ViewOptions): DevToolsView {
 	const viewState: ViewState = {
 		expandedEvents: new Set(),
 		expandedScripts: new Set(),
-		iab: { group: 'vendors', page: 0, rawOpen: false, search: '' },
+		iab: {
+			group: 'vendors',
+			lastState: null,
+			page: 0,
+			rawOpen: false,
+			search: '',
+		},
 		scriptSearch: '',
 	};
 	let destroyed = false;
@@ -1322,8 +1329,36 @@ export function createDevToolsView(options: ViewOptions): DevToolsView {
 		renderPanel(state);
 	}
 
+	let unsubscribeIABState: (() => void) | undefined;
+	const syncIABSubscription = (): void => {
+		unsubscribeIABState?.();
+		unsubscribeIABState = undefined;
+		const controls = getSessionIABControls(options.kernel);
+		if (!controls?.subscribe) {
+			return;
+		}
+		const remember = (): void => {
+			const { snapshot } = options.stateManager.getState();
+			const current = controls.getState?.();
+			if (isIabPolicy(snapshot) && current?.enabled && current.gvl) {
+				viewState.iab.lastState = {
+					policy: policyFingerprintOf(snapshot),
+					state: current,
+				};
+			}
+		};
+		remember();
+		unsubscribeIABState = controls.subscribe(() => {
+			remember();
+			render();
+		});
+	};
+	syncIABSubscription();
 	const unsubscribe = options.stateManager.subscribe(render);
-	const unsubscribeIAB = subscribeIABControls(options.kernel, render);
+	const unsubscribeIAB = subscribeIABControls(options.kernel, () => {
+		syncIABSubscription();
+		render();
+	});
 	const parent = options.container ?? document.body;
 	// A shadow root keeps the host page's `button {}` rules off the panel
 	// and the panel's rules off the page. The stylesheet travels with it,
@@ -1363,6 +1398,8 @@ export function createDevToolsView(options: ViewOptions): DevToolsView {
 	return {
 		destroy() {
 			destroyed = true;
+			unsubscribeIABState?.();
+			unsubscribeIABState = undefined;
 			unsubscribeIAB();
 			unsubscribe();
 			root.remove();
