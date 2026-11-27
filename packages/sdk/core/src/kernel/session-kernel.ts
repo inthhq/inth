@@ -493,19 +493,28 @@ export const createSessionKernel = function createSessionKernel(
 					type: 'permissions:changed',
 				});
 			}
+			let shownSurface: 'banner' | 'dialog' | null = null;
 			if (
 				!bannerShown &&
 				previous.activeUI !== 'banner' &&
 				next.activeUI === 'banner'
 			) {
+				shownSurface = 'banner';
 				bannerShown = true;
+			} else if (previous.activeUI !== 'dialog' && next.activeUI === 'dialog') {
+				shownSurface = 'dialog';
+			}
+			if (shownSurface !== null) {
 				const shownEvent: Extract<
 					Parameters<typeof eventBus.emit>[0],
 					{ type: 'surface:shown' }
 				> = {
-					shownAt: next.evaluatedAt,
+					shownAt:
+						config.now !== undefined && config.now > 0
+							? config.now
+							: Date.now(),
 					snapshot: next,
-					surface: 'banner',
+					surface: shownSurface,
 					type: 'surface:shown',
 				};
 				if (next.experiment) {

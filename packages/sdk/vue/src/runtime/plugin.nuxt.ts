@@ -78,6 +78,8 @@ export const serverScriptStartHead = async function serverScriptStartHead(
 			...config,
 			prefetch: {
 				initialFirstPaint: firstPaint.payload,
+				initialPolicyPending: false,
+				initialScriptRegistry: firstPaint.init.scriptRegistry,
 				now: firstPaint.now,
 			},
 		});
@@ -145,27 +147,10 @@ const markEnginePreload = function markEnginePreload(
 	});
 };
 
-const canDeferSessionEngine = function canDeferSessionEngine(
-	firstPaint: NuxtFirstPaint,
-	config: Partial<RuntimeConsentConfig>
-): boolean {
-	if (firstPaint.payload.firstLayer === 'none') {
-		return false;
-	}
-	if (
-		config.consentSource ||
-		config.networkBlocker ||
-		config.clearOnRevocation ||
-		config.gpp ||
-		config.experiment ||
-		(config.iab &&
-			(typeof config.iab !== 'object' || config.iab.enabled !== false)) ||
-		firstPaint.init.policy.adapters.some((a) => a.kind === 'iab-tcf')
-	) {
-		return false;
-	}
-	return true;
-};
+/**
+ * Server-side deferral helper is loaded lazily on the server alongside
+ * `DEFERRED_ENGINE_MANIFEST_KEY` so client bundles skip it.
+ */
 
 // oxlint-disable-next-line complexity -- One plugin: config, server first-paint resolution, and deferred or eager client start.
 export default defineNuxtPlugin(async (nuxtApp) => {
@@ -317,7 +302,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 		await renderTokens();
 		const { createNuxtEngineContext } = await import('./deferred/engine');
 		context = await createNuxtEngineContext(engineInput());
-		const { DEFERRED_ENGINE_MANIFEST_KEY } =
+		const { canDeferSessionEngine, DEFERRED_ENGINE_MANIFEST_KEY } =
 			await import('./deferred/deferred-boot.model');
 		if (
 			request &&
