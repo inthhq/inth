@@ -492,13 +492,240 @@ export const objectionActs = function objectionActs(
 };
 
 /**
+ * Whether a purpose switch defers to nested per-operation switches for
+ * untouched save decisions, so saving acts at the operation level without
+ * answering disabled operations or cancelling sibling operation grants.
+ */
+const defersToOperationSwitches = (
+	policy: ResolvedPolicy,
+	env: Envelope,
+	control: Control
+): boolean => {
+	const [q] = control.purposes ?? [];
+	return (
+		control.kind === 'purpose-switch' &&
+		q !== undefined &&
+		grantGranularity(policy, q) === 'operation' &&
+		hasOperationSwitches(env, control.id)
+	);
+};
+
+/**
+ * Whether `state.refusals` already holds a standing refusal in `control.scope`
+ * covering `control` (for instance recorded after a captured view was taken, or
+ * on a parent purpose before a new service was added to that purpose).
+ */
+const alreadyRefusedInState = function alreadyRefusedInState(
+	state: SessionState,
+	control: Control
+): boolean {
+	const { scope } = control;
+	switch (control.kind) {
+		case 'purpose-switch':
+			return state.refusals.some(
+				(r) =>
+					r.scope === scope &&
+					r.activity === undefined &&
+					r.target === control.id
+			);
+		case 'operation-switch': {
+			const { operation } = control;
+			if (operation === undefined) {
+				return false;
+			}
+			const purposeKeys = new Set(
+				(control.purposes ?? []).map((q) => `${PURPOSE_PREFIX}${q}`)
+			);
+			if (control.parent !== undefined) {
+				purposeKeys.add(control.parent);
+			}
+			return state.refusals.some(
+				(r) =>
+					r.scope === scope &&
+					r.activity === undefined &&
+					(r.target === operation || purposeKeys.has(r.target))
+			);
+		}
+		case 'separate-switch': {
+			const [purpose] = control.purposes ?? [];
+			const { activity, operation } = control;
+			if (
+				operation === undefined ||
+				purpose === undefined ||
+				activity === undefined
+			) {
+				return false;
+			}
+			const purposeKey = `${PURPOSE_PREFIX}${purpose}`;
+			return state.refusals.some(
+				(r) =>
+					r.scope === scope &&
+					((r.activity === activity &&
+						r.target === operation &&
+						r.purpose === purpose) ||
+						(r.activity === undefined &&
+							(r.target === operation || r.target === purposeKey)))
+			);
+		}
+		default:
+			return false;
+	}
+};
+
+/** Whether `key` is a synthetic operation in `policy` (not a site operation). */
+const isSyntheticOperation = (
+	policy: ResolvedPolicy,
+	key: OperationKey
+): boolean => policy.operations.find((o) => o.key === key)?.synthetic === true;
+
+/**
+ * Whether `policy` has any site operation with an ordinary (non-separate)
+ * consent constraint for `purpose`. Purposes shown only as containers for
+ * separate switches or synthetic operations have none.
+ */
+const hasOrdinaryConsentForPurpose = (
+	policy: ResolvedPolicy,
+	purpose: Purpose
+): boolean =>
+	policy.operations.some(
+		(op) =>
+			!op.synthetic &&
+			policy.constraints.some(
+				(c) =>
+					c.operation === op.key &&
+					c.purpose === purpose &&
+					c.requirement === 'consent' &&
+					!c.separate
+			)
+	);
+
+const isUntouchedSwitchKind = (kind: Control['kind']): boolean =>
+	kind === 'purpose-switch' ||
+	kind === 'operation-switch' ||
+	kind === 'separate-switch';
+
+const excludedOperationKeys = function excludedOperationKeys(
+	env: Envelope,
+	excluded: ReadonlyMap<string, boolean> | ReadonlySet<string>
+): Set<OperationKey> {
+	const out = new Set<OperationKey>();
+	for (const control of env.controls) {
+		if (
+			control.kind === 'operation-switch' &&
+			control.operation !== undefined &&
+			excluded.has(control.id)
+		) {
+			out.add(control.operation);
+		}
+	}
+	return out;
+};
+
+const isUntouchedOffSwitch = function isUntouchedOffSwitch(
+	policy: ResolvedPolicy,
+	state: SessionState,
+	env: Envelope,
+	control: Control,
+	excluded: ReadonlyMap<string, boolean> | ReadonlySet<string>,
+	excludedOperations: ReadonlySet<OperationKey>
+): boolean {
+	if (
+		!isUntouchedSwitchKind(control.kind) ||
+		excluded.has(control.id) ||
+		control.disabled === true ||
+		control.value !== 'unanswered' ||
+		control.preselected === true
+	) {
+		return false;
+	}
+	if (defersToOperationSwitches(policy, env, control)) {
+		return false;
+	}
+	if (
+		control.kind === 'operation-switch' &&
+		((control.parent !== undefined && excluded.has(control.parent)) ||
+			(control.operation !== undefined &&
+				excludedOperations.has(control.operation)))
+	) {
+		return false;
+	}
+	return !alreadyRefusedInState(state, control);
+};
+
+const refusalDecisionsForControl = function refusalDecisionsForControl(
+	policy: ResolvedPolicy,
+	control: Control
+): V3Decision[] {
+	if (control.kind === 'purpose-switch') {
+		const [q] = control.purposes ?? [];
+		return q !== undefined && hasOrdinaryConsentForPurpose(policy, q)
+			? [decision(policy, `${PURPOSE_PREFIX}${q}`, q, false)]
+			: [];
+	}
+	if (control.kind === 'operation-switch') {
+		const key = control.operation;
+		if (key === undefined || isSyntheticOperation(policy, key)) {
+			return [];
+		}
+		return consentPurposes(policy, key).map((q) =>
+			decision(policy, key, q, false)
+		);
+	}
+	const [q] = control.purposes ?? [];
+	if (
+		q === undefined ||
+		control.operation === undefined ||
+		control.activity === undefined ||
+		isSyntheticOperation(policy, control.operation)
+	) {
+		return [];
+	}
+	return [decision(policy, control.operation, q, false, control.activity)];
+};
+
+/**
+ * Refusal decisions for untouched enabled consent switches that are off and
+ * unanswered (`value === 'unanswered'` and not `preselected`). Each switch is
+ * refused at its own level: per-operation switches refuse the operation,
+ * per-purpose switches refuse the purpose, and separate switches refuse their
+ * separate constraint. Switches whose control, parent, or operation is already
+ * in `excluded`, switches that have no ordinary site consent constraint (or
+ * target synthetic operations), or switches already covered by a standing
+ * refusal in `state`, are left alone.
+ */
+const untouchedRefusalDecisions = function untouchedRefusalDecisions(
+	policy: ResolvedPolicy,
+	state: SessionState,
+	env: Envelope,
+	excluded: ReadonlyMap<string, boolean> | ReadonlySet<string>
+): V3Decision[] {
+	const excludedOperations = excludedOperationKeys(env, excluded);
+	const out: V3Decision[] = [];
+	for (const control of env.controls) {
+		if (
+			isUntouchedOffSwitch(
+				policy,
+				state,
+				env,
+				control,
+				excluded,
+				excludedOperations
+			)
+		) {
+			out.push(...refusalDecisionsForControl(policy, control));
+		}
+	}
+	return out;
+};
+
+/**
  * save: the draft's switches turned off become `refuse`/`withdraw`, those
- * turned on become one `grant`; restrictive acts first. When
- * `includePreselected` is true (default for settings save), untouched enabled
- * switches with `value === 'unanswered'` and `preselected === true` are also
- * saved as grants at their own level (operations under per-operation switches,
- * purposes otherwise), matching what the screen shows; untouched unanswered
- * switches without preselection stay unanswered.
+ * turned on become one `grant`; restrictive acts first. When `includeUntouched`
+ * is true (default for settings save), untouched enabled consent switches with
+ * `value === 'unanswered'` are also saved at their own level (operations under
+ * per-operation switches, purposes otherwise, and separate switches for
+ * separate constraints): preselected switches are granted, and off switches
+ * without a standing refusal are refused, matching what the screen shows.
  */
 export const saveActs = function saveActs(
 	policy: ResolvedPolicy,
@@ -506,8 +733,8 @@ export const saveActs = function saveActs(
 	env: Envelope,
 	draft: ReadonlyMap<string, boolean>,
 	controlId = 'save',
-	includePreselected = controlId === 'save',
-	excludedPreselected?: ReadonlyMap<string, boolean> | ReadonlySet<string>
+	includeUntouched = controlId === 'save',
+	excludedUntouched?: ReadonlyMap<string, boolean> | ReadonlySet<string>
 ): ActDraft[] {
 	const off: V3Decision[] = [];
 	const coveringOff: V3Decision[] = [];
@@ -540,16 +767,19 @@ export const saveActs = function saveActs(
 			coveringOff.push(...decisions);
 		}
 	}
-	const candidates = includePreselected
-		? [
-				...on,
-				...preselectedDecisions(
-					policy,
-					state,
-					env,
-					excludedPreselected ?? draft
-				),
-			]
+	const excluded = excludedUntouched ?? draft;
+	if (includeUntouched) {
+		const untouchedRefusals = untouchedRefusalDecisions(
+			policy,
+			state,
+			env,
+			excluded
+		);
+		off.push(...untouchedRefusals);
+		coveringOff.push(...untouchedRefusals);
+	}
+	const candidates = includeUntouched
+		? [...on, ...preselectedDecisions(policy, state, env, excluded)]
 		: on;
 	const keptOn = dropCoveredByRefusals(policy, candidates, coveringOff);
 	return [

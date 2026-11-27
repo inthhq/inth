@@ -1568,7 +1568,12 @@ const resolveRestoredSubject = (
 	rawSubjectId: string | undefined,
 	subjectId: string | undefined,
 	stored: StoredStateV4 | null
-): { effectiveStored: StoredStateV4 | null; minted: boolean; rotatedFrom: string | null; subjectId: string } => {
+): {
+	effectiveStored: StoredStateV4 | null;
+	minted: boolean;
+	rotatedFrom: string | null;
+	subjectId: string;
+} => {
 	const storedSubject = stored?.subject?.subjectId;
 	const replacedStored =
 		storedSubject === undefined
@@ -1608,7 +1613,12 @@ const restoreRecord = function restoreRecord(core: Core): boolean {
 		found !== null && !stale && recordFits(core, found, subjectId)
 			? found
 			: null;
-	const restored = resolveRestoredSubject(core, rawSubjectId, subjectId, stored);
+	const restored = resolveRestoredSubject(
+		core,
+		rawSubjectId,
+		subjectId,
+		stored
+	);
 	core.minted = restored.minted;
 	core.serverDiscarded =
 		restored.effectiveStored !== null &&
@@ -4010,7 +4020,9 @@ const handleStateCatch = async function handleStateCatch(
 		return false;
 	}
 	return (
-		handleStateError(core, error) && ctx.attempt < 3 && ctx.seq === core.stateSeq
+		handleStateError(core, error) &&
+		ctx.attempt < 3 &&
+		ctx.seq === core.stateSeq
 	);
 };
 
@@ -4480,6 +4492,12 @@ interface BuildContext {
 	expiresAt?: number;
 	/** Whether a step 2's step 1 is still the pending one, or was cancelled, replaced or completed. */
 	stepOnePending?: () => boolean;
+	/**
+	 * Explicit non-expanding drafts staged by the caller (excluding implicit
+	 * refusals of untouched switches). Used when the save itself is rejected
+	 * so untouched refusals never commit while the visitor must review again.
+	 */
+	explicitNotExpanding?: readonly SubmittedDraft[];
 	gpc: boolean;
 }
 
@@ -4989,10 +5007,10 @@ const submitWithoutAccount = async function submitWithoutAccount(
 	const restrictive = drafts.filter(
 		(d) => classifyAction(d.action) !== 'expanding'
 	);
-	const acts = await enqueue(core, restrictive, device);
 	if (restrictive.length === drafts.length) {
-		return { acts, ok: true };
+		return { acts: await enqueue(core, restrictive, device), ok: true };
 	}
+	await enqueue(core, ctx.explicitNotExpanding ?? restrictive, device);
 	return {
 		ok: false,
 		reason: ctx.actor.type === 'guardian' ? 'needs-guardian' : 'needs-person',
@@ -5083,58 +5101,24 @@ const submitImmediate = async function submitImmediate(
 	};
 };
 
-const submit = async function submit(
+const submitAfterFlush = async function submitAfterFlush(
 	core: Core,
 	drafts: readonly SubmittedDraft[],
-	ctx: Omit<BuildContext, 'gpc'>
+	remaining: readonly SubmittedDraft[],
+	ctx: Omit<BuildContext, 'gpc'>,
+	observed: Observed,
+	viewed: PressedView,
+	pressedIn: SessionCapture | null,
+	stale: () => boolean,
+	expired: () => boolean
 ): Promise<PressResult> {
-	if (core.view === null) {
-		return { ok: false, reason: 'policy-pending' };
-	}
-	joinSeenClears(core);
-	// Capture the view's observation once before any enqueue or flush; it is
-	// never recomputed afterwards.
-	const observed = observedFor(core, ctx);
-	const expanding = drafts.some(
-		(d) => classifyAction(d.action) === 'expanding'
-	);
-	const notExpanding = () =>
-		drafts.filter((d) => classifyAction(d.action) !== 'expanding');
-	if (ageHeld(core)) {
-		return refuseForAge(core, drafts, { ...ctx, observed });
-	}
-	if (ctx.scope === 'known-person' && core.identityToken === null) {
-		return submitWithoutAccount(core, drafts, { ...ctx, observed });
-	}
-	const viewed = viewAtPress(core);
-	const remaining = drafts.filter(
-		(d) => classifyAction(d.action) === 'expanding'
-	);
-	// The press is a view too: what it expands is checked again after every wait.
-	const pressedIn = captureOf(core, ctx.actor, ctx.scope, ctx.env);
-	const stale = staleCheck(core, remaining, pressedIn, ctx);
-	const waits =
-		expanding && core.transport !== null && openActs(core).length > 0;
-	const expired = () =>
-		(ctx.expiresAt !== undefined && core.clock.nowMs() > ctx.expiresAt) ||
-		ctx.stepOnePending?.() === false;
-	const refused = (): PressFailure | null => {
-		if (stale()) {
-			return 'stale-view';
-		}
-		return expired() ? 'step-expired' : null;
-	};
-	if (!waits) {
-		return submitImmediate(
-			core,
-			drafts,
-			notExpanding(),
-			ctx,
-			observed,
-			expanding ? refused() : null
-		);
-	}
-	const earlyDrafts = notExpanding();
+	const deferImplicit =
+		ctx.explicitNotExpanding !== undefined &&
+		ctx.explicitNotExpanding.length === 0;
+	const earlyDrafts = deferImplicit
+		? []
+		: drafts.filter((d) => classifyAction(d.action) !== 'expanding');
+	const deferredDrafts = deferImplicit ? drafts : remaining;
 	if (!draftsFitBatch(core, earlyDrafts, ctx, observed)) {
 		return flushStale(core);
 	}
@@ -5158,16 +5142,90 @@ const submit = async function submit(
 		return { ok: false, reason: 'step-expired' };
 	}
 	const nextCtx = { ...ctx, expectedRevision: expected };
-	if (!draftsFitBatch(core, remaining, nextCtx, observed)) {
+	if (!draftsFitBatch(core, deferredDrafts, nextCtx, observed)) {
 		return { ok: false, reason: 'stale-view' };
 	}
 	return {
 		acts: [
 			...early,
-			...(await enqueue(core, remaining, { ...nextCtx, observed })),
+			...(await enqueue(core, deferredDrafts, { ...nextCtx, observed })),
 		],
 		ok: true,
 	};
+};
+
+const submitRefusal = (
+	expanding: boolean,
+	stale: () => boolean,
+	expired: () => boolean
+): PressFailure | null => {
+	if (!expanding) {
+		return null;
+	}
+	if (stale()) {
+		return 'stale-view';
+	}
+	return expired() ? 'step-expired' : null;
+};
+
+const submit = function submit(
+	core: Core,
+	drafts: readonly SubmittedDraft[],
+	ctx: Omit<BuildContext, 'gpc'>
+): Promise<PressResult> {
+	if (core.view === null) {
+		return Promise.resolve({ ok: false, reason: 'policy-pending' });
+	}
+	joinSeenClears(core);
+	// Capture the view's observation once before any enqueue or flush; it is
+	// never recomputed afterwards.
+	const observed = observedFor(core, ctx);
+	const expanding = drafts.some(
+		(d) => classifyAction(d.action) === 'expanding'
+	);
+	const notExpanding = () =>
+		drafts.filter((d) => classifyAction(d.action) !== 'expanding');
+	const refusedNotExpanding = () => ctx.explicitNotExpanding ?? notExpanding();
+	if (ageHeld(core)) {
+		return refuseForAge(core, drafts, { ...ctx, observed });
+	}
+	if (ctx.scope === 'known-person' && core.identityToken === null) {
+		return submitWithoutAccount(core, drafts, { ...ctx, observed });
+	}
+	const viewed = viewAtPress(core);
+	const remaining = drafts.filter(
+		(d) => classifyAction(d.action) === 'expanding'
+	);
+	// The press is a view too: what it expands is checked again after every wait.
+	const pressedIn = captureOf(core, ctx.actor, ctx.scope, ctx.env);
+	const stale = staleCheck(core, remaining, pressedIn, ctx);
+	const waits =
+		expanding && core.transport !== null && openActs(core).length > 0;
+	const expired = () =>
+		(ctx.expiresAt !== undefined && core.clock.nowMs() > ctx.expiresAt) ||
+		ctx.stepOnePending?.() === false;
+	const preRefusal = submitRefusal(expanding, stale, expired);
+	if (!waits || preRefusal !== null) {
+		return submitImmediate(
+			core,
+			drafts,
+			preRefusal === null ? notExpanding() : refusedNotExpanding(),
+			ctx,
+			observed,
+			preRefusal
+		);
+	}
+	return submitAfterFlush(
+		core,
+		drafts,
+		remaining,
+		ctx,
+		observed,
+		viewed,
+		pressedIn,
+		stale,
+		expired
+	);
 };
 
 /**
@@ -5190,10 +5248,14 @@ const refuseForAge = async function refuseForAge(
 				? ('device' as const)
 				: ctx.scope,
 	};
-	const acts = await enqueue(core, restrictive, scoped);
-	return restrictive.length === drafts.length
-		? { acts, ok: true }
-		: { ok: false, reason: 'policy-pending' };
+	if (restrictive.length === drafts.length) {
+		return { acts: await enqueue(core, restrictive, scoped), ok: true };
+	}
+	const explicit = (ctx.explicitNotExpanding ?? restrictive).filter(
+		(d) => classifyAction(d.action) === 'restrictive'
+	);
+	await enqueue(core, explicit, scoped);
+	return { ok: false, reason: 'policy-pending' };
 };
 
 const actDurableLocally = (core: Core, act: QueuedAct): boolean =>
@@ -8522,6 +8584,7 @@ type SavePlan =
 	| {
 			ok: true;
 			drafts: SubmittedDraft[];
+			explicitNotExpanding: SubmittedDraft[];
 			env: Envelope;
 			expectedRevision?: string;
 			observed?: Observed;
@@ -8596,6 +8659,7 @@ const planMultiViewSave = function planMultiViewSave(
 	fallbackView?: SessionCapture
 ): SavePlan {
 	const restrictive: SubmittedDraft[] = [];
+	const explicitNotExpanding: SubmittedDraft[] = [];
 	const expanding: SubmittedDraft[] = [];
 	const offDecisions: V3Decision[] = [];
 	const entries: [SessionCapture | undefined, ReadonlyMap<string, boolean>][] =
@@ -8606,14 +8670,31 @@ const planMultiViewSave = function planMultiViewSave(
 	for (const [seen, groupDraft] of entries) {
 		const view = draftViewOf(core, seen);
 		const groupEnv = seen?.envelope ?? current;
-		const includePreselected = seen === fallbackView;
+		const includeUntouched =
+			seen === fallbackView && (seen === undefined || stillViewed(core, seen));
+		if (groupDraft.size > 0) {
+			for (const draft of saveActs(
+				policy,
+				core.mirror,
+				groupEnv,
+				groupDraft,
+				'save',
+				false
+			)) {
+				if (classifyAction(draft.action) !== 'expanding') {
+					explicitNotExpanding.push(
+						view === undefined ? draft : { ...draft, view }
+					);
+				}
+			}
+		}
 		for (const draft of saveActs(
 			policy,
 			core.mirror,
 			groupEnv,
 			groupDraft,
 			'save',
-			includePreselected,
+			includeUntouched,
 			submitted
 		)) {
 			const tagged = view === undefined ? draft : { ...draft, view };
@@ -8643,8 +8724,63 @@ const planMultiViewSave = function planMultiViewSave(
 	return {
 		drafts: [...restrictive, ...filtered],
 		env: current,
+		explicitNotExpanding,
 		ok: true,
 		views,
+	};
+};
+
+const planSingleViewSave = function planSingleViewSave(
+	core: Core,
+	policy: ClientPolicy,
+	current: Envelope,
+	submitted: ReadonlyMap<string, boolean>,
+	options: SaveOptions,
+	seen: SessionCapture | undefined
+): SavePlan {
+	if (submitted.size === 0 && seen !== undefined && !stillViewed(core, seen)) {
+		return { ok: false, reason: 'stale-view' };
+	}
+	const env = seen?.envelope ?? current;
+	const includeUntouched = seen === undefined || stillViewed(core, seen);
+	const explicitNotExpanding =
+		submitted.size === 0
+			? []
+			: saveActs(policy, core.mirror, env, submitted, 'save', false).filter(
+					(d) => classifyAction(d.action) !== 'expanding'
+				);
+	let drafts = saveActs(
+		policy,
+		core.mirror,
+		env,
+		submitted,
+		'save',
+		includeUntouched
+	);
+	if (
+		drafts.length === 0 &&
+		(options.adapters?.length ?? 0) > 0 &&
+		submitted.size > 0
+	) {
+		drafts = repeatSaveActs(policy, core.mirror, env, submitted);
+	}
+	const expanding = drafts.filter(
+		(d) => classifyAction(d.action) === 'expanding'
+	);
+	return {
+		drafts,
+		env,
+		expectedRevision: seen?.expected,
+		explicitNotExpanding,
+		observed:
+			seen === undefined
+				? undefined
+				: (observedOfCapture(core, seen) ?? undefined),
+		ok: true,
+		views:
+			seen !== undefined && expanding.length > 0
+				? [{ capture: seen, drafts: expanding }]
+				: [],
 	};
 };
 
@@ -8677,33 +8813,7 @@ const planSave = function planSave(
 	}
 	const [only] = groups.keys();
 	const seen = only ?? (submitted.size === 0 ? options.view : undefined);
-	const env = seen?.envelope ?? current;
-	let drafts = saveActs(policy, core.mirror, env, submitted);
-	if (
-		drafts.length === 0 &&
-		options.adapters !== undefined &&
-		options.adapters.length > 0 &&
-		submitted.size > 0
-	) {
-		drafts = repeatSaveActs(policy, core.mirror, env, submitted);
-	}
-	const expanding = drafts.filter(
-		(d) => classifyAction(d.action) === 'expanding'
-	);
-	return {
-		drafts,
-		env,
-		expectedRevision: seen?.expected,
-		observed:
-			seen === undefined
-				? undefined
-				: (observedOfCapture(core, seen) ?? undefined),
-		ok: true,
-		views:
-			seen !== undefined && expanding.length > 0
-				? [{ capture: seen, drafts: expanding }]
-				: [],
-	};
+	return planSingleViewSave(core, policy, current, submitted, options, seen);
 };
 
 const wrongSaveActor = function wrongSaveActor(
@@ -9069,6 +9179,7 @@ const facade = function facade(
 					actor,
 					env: planned.env,
 					expectedRevision: planned.expectedRevision,
+					explicitNotExpanding: planned.explicitNotExpanding,
 					observed: planned.observed,
 					scope,
 					source: options.source ?? 'custom-ui',

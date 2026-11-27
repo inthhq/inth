@@ -1395,6 +1395,22 @@ export const buildSessionParityCases = async function buildSessionParityCases():
 		cases.push(r.finish());
 	}
 
+	// 19. Save with nothing switched on refuses all untouched unanswered switches,
+	// closes the first layer across reload, and a returning no-op save sends nothing.
+	{
+		const r = createCaseRunner('custom-save-untouched-refuses', consentScenario, {
+			autoFlush: false,
+			place: 'XT',
+		});
+		await r.step({ type: 'start' });
+		await r.step({ source: 'banner', type: 'save' });
+		await r.step({ type: 'flush' });
+		await r.step({ autoFlush: false, type: 'reload' });
+		await r.step({ type: 'start' });
+		await r.step({ source: 'dialog', type: 'save' });
+		cases.push(r.finish());
+	}
+
 	return { cases, engine: '0.0.0+e1' };
 };
 
