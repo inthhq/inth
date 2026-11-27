@@ -55,6 +55,7 @@ import { registerSessionKernel } from '../session/session-kernel-bridge';
 import { readGpc } from '../session/signals/gpc';
 import { registerContractTwoTap } from '../surface-actions/contract-two-tap';
 import { contractTwoTapApplies } from '../surface-actions/contract-two-tap-applies';
+import { resolveLocalTranslations } from '../translations';
 import type { BrowserConsentRecords } from './account-layer';
 import { createDispatcher, createListenerSet } from './create-dispatcher';
 import { createEventBus } from './create-event-bus';
@@ -216,17 +217,47 @@ export const createSessionKernel = function createSessionKernel(
 		gpc: privacySignals.gpc.detected,
 		overrides: config.initialOverrides,
 	});
+	const initialTranslations =
+		(config.initialOverrides?.language
+			? resolveLocalTranslations(
+					config.initialOverrides.language,
+					config.translationOverrides
+				)
+			: undefined) ??
+		config.initialTranslations ??
+		null;
 	let snapshot: ConsentSnapshot = Object.freeze({
 		...nextSessionSnapshot(boot, input(), {
 			experiment: seededExperiment,
 			experimentPending:
 				config.session.experiment !== undefined && seededExperiment === null,
+			translations: initialTranslations,
 			user: config.initialUser ? { ...config.initialUser } : null,
 		}),
 		revision: 0,
 	});
 	const serverSnapshot = snapshot;
 	let bannerShown = false;
+	let dialogShown = false;
+
+	const emitSurfaceShown = function emitSurfaceShown(
+		surface: 'banner' | 'dialog',
+		next: ConsentSnapshot
+	): void {
+		const shownEvent: Extract<
+			Parameters<typeof eventBus.emit>[0],
+			{ type: 'surface:shown' }
+		> = {
+			shownAt: next.evaluatedAt,
+			snapshot: next,
+			surface,
+			type: 'surface:shown',
+		};
+		if (next.experiment) {
+			shownEvent.experiment = next.experiment;
+		}
+		eventBus.emit(shownEvent);
+	};
 
 	const commit = function commit(
 		patch: Parameters<typeof nextSessionSnapshot>[2] = {}
@@ -249,19 +280,15 @@ export const createSessionKernel = function createSessionKernel(
 				next.activeUI === 'banner'
 			) {
 				bannerShown = true;
-				const shownEvent: Extract<
-					Parameters<typeof eventBus.emit>[0],
-					{ type: 'surface:shown' }
-				> = {
-					shownAt: next.evaluatedAt,
-					snapshot: next,
-					surface: 'banner',
-					type: 'surface:shown',
-				};
-				if (next.experiment) {
-					shownEvent.experiment = next.experiment;
-				}
-				eventBus.emit(shownEvent);
+				emitSurfaceShown('banner', next);
+			}
+			if (
+				!dialogShown &&
+				previous.activeUI !== 'dialog' &&
+				next.activeUI === 'dialog'
+			) {
+				dialogShown = true;
+				emitSurfaceShown('dialog', next);
 			}
 		}
 	};
@@ -885,9 +912,12 @@ export const createSessionKernel = function createSessionKernel(
 	};
 
 	const unmetSaveIssues = (
-		current: ConsentSession,
+		current: ConsentSession | null,
 		planned: Extract<PlannedSave, { ok: true }>
 	): RecordIssue[] => {
+		if (!current) {
+			return [];
+		}
 		const issues: RecordIssue[] = [];
 		const { policy } = current;
 		const controls = current.envelope?.controls ?? [];
@@ -1102,7 +1132,7 @@ export const createSessionKernel = function createSessionKernel(
 					if (unmet.length > 0) {
 						return failSave(unmet.map((issue) => issue.path).join(', '), unmet);
 					}
-					return { ok: true, subjectId: session.subjectId };
+					return { ok: true, subjectId: session?.subjectId };
 				}
 				return pressResult(await session.save(options));
 			},
@@ -1234,19 +1264,36 @@ export const createSessionKernel = function createSessionKernel(
 				// TCF runs on contract 1 only (impl/sdk.md §3.11).
 			},
 			language(code) {
-				commit({ overrides: { ...snapshot.overrides, language: code } });
+				const nextTranslations = resolveLocalTranslations(
+					code,
+					config.translationOverrides
+				);
+				commit({
+					overrides: { ...snapshot.overrides, language: code },
+					...(nextTranslations ? { translations: nextTranslations } : {}),
+				});
 				void session?.setLanguage(code);
 			},
 			overrides(overrides) {
 				const languageChanged =
 					overrides.language !== undefined &&
 					overrides.language !== snapshot.overrides.language;
+				const nextTranslations =
+					languageChanged && overrides.language
+						? resolveLocalTranslations(
+								overrides.language,
+								config.translationOverrides
+							)
+						: undefined;
 				privacySignals = privacySignalsOf(
 					privacySignals.gpc.detected,
 					overrides.gpc
 				);
 				observeSignals();
-				commit({ overrides: { ...overrides } });
+				commit({
+					overrides: { ...overrides },
+					...(nextTranslations ? { translations: nextTranslations } : {}),
+				});
 				if (languageChanged && overrides.language) {
 					void session?.setLanguage(overrides.language);
 				}

@@ -1,68 +1,68 @@
 'use client';
 
+import { getKernelSession, onKernelSession } from '@inth/sdk/iab-support';
+import type { ConsentSession } from '@inth/sdk/session';
 import type { OptOutState } from '@inth/sdk/surface-state';
-import { useMemo } from 'react';
+import { useCallback, useRef, useSyncExternalStore } from 'react';
 
-import { useSessionSurface } from '~/context/session-surface-context';
-import { useKernelSelector } from '~/use-kernel-selector';
+import { useKernel } from '~/use-kernel';
+
+import {
+	EMPTY_OPT_OUT_STATE,
+	resolveSessionOptOut,
+	sameOptOutState,
+} from './session-opt-out.model';
+
+const getServerOptOutState = (): OptOutState => EMPTY_OPT_OUT_STATE;
 
 /**
- * Derive the opt-out display state from the policies session's envelope
- * rights and browser privacy signals.
+ * Derive the opt-out display state and receipt from the policies session's
+ * policy rights, exercised restrictions, signals, and local log.
  *
- * @returns Opt-out availability, exercised status, lock reason (such as GPC),
- * and exercised rights.
+ * Returns whether an opt-out is available, whether one is honored (`optedOut`),
+ * how it was recorded, why this browser cannot lift it right now, affected
+ * categories, the 12-month reprompt timestamp, covered scope (`browser` or
+ * `account`), source, recorded time, local reference and canonical rights.
+ *
+ * @returns The merged opt-out state and receipt (referentially stable when unchanged).
  * @public
  */
 export const useOptOutState = function useOptOutState(): OptOutState {
-	const surface = useSessionSurface();
-	const gpcActive = useKernelSelector((snap) => snap.signals?.gpc === true);
+	const kernel = useKernel();
+	const cachedRef = useRef<OptOutState>(EMPTY_OPT_OUT_STATE);
 
-	return useMemo<OptOutState>(() => {
-		const entries = surface?.rightEntries ?? [];
-		const available = entries.length > 0;
-		const exercised = entries.filter((entry) => entry.exercised);
-		const gpcLocked = entries.some(
-			(entry) => entry.control.lockReason === 'signal-active'
-		);
-		const accountLocked = entries.some(
-			(entry) => entry.control.lockReason === 'account-scope'
-		);
-		const optedOut = exercised.length > 0 || (available && gpcActive);
-		let lock: OptOutState['lock'] = null;
-		if (gpcLocked) {
-			lock = 'gpc-active';
-		} else if (accountLocked) {
-			lock = 'held-by-account';
+	const subscribe = useCallback(
+		(listener: () => void) => {
+			let unsubSession: (() => void) | undefined;
+			const attachSession = () => {
+				unsubSession?.();
+				const session = getKernelSession(kernel) as ConsentSession | null;
+				unsubSession = session?.subscribe(listener);
+			};
+			attachSession();
+			const unsubBridge = onKernelSession(kernel, () => {
+				attachSession();
+				listener();
+			});
+			const unsubKernel = kernel.subscribe(listener);
+			return () => {
+				unsubSession?.();
+				unsubBridge();
+				unsubKernel();
+			};
+		},
+		[kernel]
+	);
+
+	const getSnapshot = useCallback((): OptOutState => {
+		const session = getKernelSession(kernel) as ConsentSession | null;
+		const next = resolveSessionOptOut(session, kernel.getSnapshot());
+		if (sameOptOutState(cachedRef.current, next)) {
+			return cachedRef.current;
 		}
-		let via: OptOutState['via'] = null;
-		if (optedOut) {
-			via = gpcLocked || gpcActive ? 'signal' : 'request';
-		}
-		let scope: OptOutState['scope'] = null;
-		if (accountLocked) {
-			scope = 'account';
-		} else if (optedOut) {
-			scope = 'browser';
-		}
-		let source: OptOutState['source'] = null;
-		if (optedOut) {
-			source = gpcLocked || gpcActive ? 'gpc' : 'click';
-		}
-		return {
-			at: null,
-			available,
-			categories: [],
-			decidingCategory: null,
-			honored: optedOut,
-			lock,
-			optInPromptAllowedAt: null,
-			optedOut,
-			reference: null,
-			rights: exercised.map((entry) => entry.right) as OptOutState['rights'],
-			scope,
-			source,
-			via,
-		};
-	}, [surface, gpcActive]);
+		cachedRef.current = next;
+		return next;
+	}, [kernel]);
+
+	return useSyncExternalStore(subscribe, getSnapshot, getServerOptOutState);
 };

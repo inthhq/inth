@@ -1,19 +1,26 @@
 'use client';
 
 import type { OptOutResult, SaveUISource } from '@inth/sdk/engine';
+import { getKernelSession } from '@inth/sdk/iab-support';
+import type { ConsentSession } from '@inth/sdk/session';
 import {
 	claimOptInConfirmationHost,
+	closeOptOutConfirmation,
 	hasOptOutConfirmationHost,
 	isActiveOptInConfirmationHost,
 	isOptInConfirmationOpen,
 	isOptOutConfirmationOpen,
+	openOptOutConfirmation,
 	optOutConsentSurface,
+	readFocusedElement,
+	showConsentSurface,
 	subscribeOptInConfirmation,
 	subscribeOptOutConfirmation,
 } from '@inth/sdk/surface-actions';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 
 import { useKernel } from '../use-kernel';
+import { resolveSessionOptOut } from './session-opt-out.model';
 
 /**
  * Trigger an opt-out in one step and open the confirmation view under an
@@ -28,8 +35,39 @@ export const useOptOut = function useOptOut(): (context?: {
 }) => Promise<OptOutResult> {
 	const kernel = useKernel();
 	return useCallback(
-		(context?: { uiSource?: SaveUISource }) =>
-			optOutConsentSurface(kernel, context),
+		async (context?: { uiSource?: SaveUISource }): Promise<OptOutResult> => {
+			const before = kernel.getSnapshot();
+			if (before.contract !== 2) {
+				return optOutConsentSurface(kernel, context);
+			}
+			const opener = readFocusedElement();
+			if (before.externalPermissions !== undefined) {
+				showConsentSurface(kernel, 'dialog');
+				return { ok: false, reason: 'not-available' };
+			}
+			const session = getKernelSession(kernel) as ConsentSession | null;
+			const beforeState = resolveSessionOptOut(session, before);
+			const result = await kernel.commands.optOut({
+				uiSource: context?.uiSource ?? before.activeUI,
+			});
+			if (!beforeState.available || (!result.ok && result.reason === 'not-available')) {
+				closeOptOutConfirmation(kernel);
+				showConsentSurface(kernel, 'dialog');
+				return result;
+			}
+			if (before.activeUI === 'dialog') {
+				showConsentSurface(kernel, 'none');
+			}
+			const after = kernel.getSnapshot();
+			const afterState = resolveSessionOptOut(
+				getKernelSession(kernel) as ConsentSession | null,
+				after
+			);
+			if (afterState.honored && !isOptOutConfirmationOpen(kernel)) {
+				openOptOutConfirmation(kernel, opener);
+			}
+			return result;
+		},
 		[kernel]
 	);
 };

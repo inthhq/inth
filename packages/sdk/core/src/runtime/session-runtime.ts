@@ -8,11 +8,16 @@
  * visitors are never asked again.
  */
 
+import { deepMergeTranslations } from '@inth/sdk-translations';
+import type { I18nConfig } from '@inth/sdk-translations';
+
 import type {
 	ConsentState,
 	HydrationRecords,
 	KernelConfig,
+	KernelTranslations,
 	KernelUser,
+	TranslationsResponse,
 } from '../consent-kernel.model';
 import { displayedCategories } from '../consent/consent-types';
 import type { AllConsentNames } from '../consent/consent-types';
@@ -40,6 +45,7 @@ import {
 } from '../session/legacy-read/record-storage.store';
 import { policyPacks } from '../session/policy-packs';
 import { getKernelSession } from '../session/session-kernel-bridge';
+import { defaultTranslationConfig } from '../translations';
 import type {
 	ConsentRuntime,
 	ConsentRuntimeIABHandle,
@@ -87,6 +93,33 @@ const normalizeSessionUser = function normalizeSessionUser(
 	return {
 		externalId: user.id,
 		identityProvider: user.identityProvider,
+	};
+};
+
+const resolveSessionTranslations = function resolveSessionTranslations(
+	i18n: Partial<I18nConfig> | undefined
+): KernelTranslations | undefined {
+	if (!(i18n?.messages || i18n?.locale)) {
+		return undefined;
+	}
+	const language =
+		i18n.locale ?? defaultTranslationConfig.defaultLanguage ?? 'en';
+	const fallbackTranslations = defaultTranslationConfig.translations
+		.en as TranslationsResponse;
+	const base = (defaultTranslationConfig.translations[
+		language as keyof typeof defaultTranslationConfig.translations
+	] ?? fallbackTranslations) as TranslationsResponse;
+	if (!i18n.messages) {
+		return { language, translations: base };
+	}
+	const selected =
+		i18n.messages[language] ?? i18n.messages.en ?? fallbackTranslations;
+	return {
+		language,
+		translations: deepMergeTranslations(
+			base as never,
+			selected as never
+		) as TranslationsResponse,
 	};
 };
 
@@ -189,8 +222,10 @@ export const createSessionRuntimeWith = function createSessionRuntimeWith(
 		initialExternalPermissions,
 		initialFirstPaint: options.firstPaint,
 		initialOverrides: options.overrides,
+		initialTranslations: resolveSessionTranslations(options.i18n),
 		initialUser: normalizeSessionUser(options.user),
 		now: 0,
+		translationOverrides: options.i18n?.messages,
 	};
 	const kernel = contract.createKernel(kernelConfig, {
 		experiment: enabled && !consentSource ? options.experiment : undefined,

@@ -83,6 +83,10 @@ import {
 import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import { useIsHydrated } from '~/hooks/use-is-hydrated';
 import { useReducedMotion } from '~/hooks/use-reduced-motion';
+import {
+	matchesSessionModels,
+	toSessionSource,
+} from '~/hooks/session-model-match.model';
 import { useTextDirection } from '~/hooks/use-text-direction';
 import { useTheme } from '~/hooks/use-theme';
 import { useKernel } from '~/use-kernel';
@@ -297,7 +301,8 @@ const SurfaceContent = ({
 	const kernel = useKernel();
 	const snapshot = useSnapshot();
 	const hasConsentUI = useHasConsentUI();
-	const model = useModel() ?? 'opt-in';
+	const rawModel = useModel();
+	const model = rawModel ?? 'opt-in';
 	const translations = useTranslations();
 	const kernelTranslations = useKernelTranslations();
 	const textDirection = useTextDirection(
@@ -364,8 +369,9 @@ const SurfaceContent = ({
 	const activeUI = snapshot.activeUI ?? 'none';
 	// Under a session the banner shows from the first time a first layer is
 	// due until it is answered, and gives way to the dialog (§4.3).
+	const modelMatches = matchesSessionModels(models, snapshot, rawModel);
 	const wantsShow = envelope
-		? sheetsReady && liveBanner !== null && activeUI !== 'dialog'
+		? sheetsReady && liveBanner !== null && activeUI !== 'dialog' && modelMatches
 		: sheetsReady &&
 			hasConsentUI &&
 			activeUI === 'banner' &&
@@ -968,10 +974,11 @@ const SurfaceContent = ({
 		if (!envelope) {
 			return;
 		}
-		const actions =
+		const baseActions =
 			layer === 'first'
 				? (shownBanner?.actions ?? envelope.actions)
-				: envelope.actions.as('banner');
+				: envelope.actions;
+		const actions = baseActions.as(toSessionSource(uiSource, 'banner'));
 		if (action === 'customize') {
 			actions.act(action, inPlaceHost);
 			return;
