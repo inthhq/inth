@@ -712,12 +712,12 @@ class ConsentCore private constructor(
 			promptOwedSince = null
 			session.clear()
 			store.publishTcStorageBus(null)
-			publishProjectedSnapshotLocked()
 		}
+		publishProjectedSnapshot()
 		if (legacyTransport == null) {
 			effectiveExecutor.execute {
 				session.start()
-				synchronized(mutationLock) { publishProjectedSnapshotLocked() }
+				publishProjectedSnapshot()
 			}
 		}
 	}
@@ -952,12 +952,19 @@ class ConsentCore private constructor(
 
 			val firstLayer = session.firstLayer
 			val hasChoice = st.grants.isNotEmpty() || st.refusals.isNotEmpty()
+			val hasExpired = session.gates.values.any { g ->
+				g.reasons.any { it is SessionGateReason.Engine && it.reason is GateReason.GrantExpired }
+			}
 			val promptReq = when (firstLayer) {
 				FirstLayer.CHOICE -> PromptRequirement(
 					notice = true,
 					acknowledge = true,
 					purpose = if (hasChoice) PromptPurpose.UPDATE else PromptPurpose.INITIAL,
-					reason = if (hasChoice) PromptReason.POLICY_CHANGED else PromptReason.MISSING,
+					reason = when {
+						hasExpired -> PromptReason.EXPIRED
+						hasChoice -> PromptReason.POLICY_CHANGED
+						else -> PromptReason.MISSING
+					},
 				)
 				FirstLayer.NOTICE -> PromptRequirement(
 					notice = true,
@@ -1038,7 +1045,8 @@ class ConsentCore private constructor(
 			)
 			val gpp = GppResolver.resolve(candidate, policy, compatIabConsent?.tcString, config.gpp, st)
 			val withGpp = candidate.copy(gppString = gpp?.gppString)
-			val changed = withGpp.copy(evaluatedAt = previous.evaluatedAt) != previous.copy(promptOwedSince = null)
+			val forcedEpisode = isOwed && promptOwedSince == null
+			val changed = forcedEpisode || withGpp.copy(evaluatedAt = previous.evaluatedAt) != previous.copy(promptOwedSince = null)
 			val nextRev = if (changed) revisionCounter.incrementAndGet() else previous.revision
 			val owedSince = when {
 				!isOwed -> null
