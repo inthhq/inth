@@ -313,12 +313,19 @@ const StableSessionSurfaceProvider = ({
 		wasOpen.current = activeUI === 'dialog';
 	}, [activeUI, controller]);
 
-	// For an explicit `<ConsentSessionProvider session={...}>` overriding a host
-	// kernel, keep the kernel's activeUI in step with this session's banner.
+	// Keep kernel.activeUI in step when the session banner closes (e.g. after a
+	// partial save in the expanded banner), and also open it when an explicit
+	// `<ConsentSessionProvider session={...}>` overrides an outer kernel.
 	const kernel = useKernel();
 	const bannerOpen = (firstPaintSurface ?? state)?.banner !== null;
+	const wasBannerOpen = useRef(bannerOpen);
 	useBrowserLayoutEffect(() => {
+		const closedBanner = wasBannerOpen.current && !bannerOpen;
+		wasBannerOpen.current = bannerOpen;
 		if (!syncKernel) {
+			if (closedBanner && kernel.getSnapshot().activeUI === 'banner') {
+				setActiveUI('none');
+			}
 			return;
 		}
 		const follow = () => {
