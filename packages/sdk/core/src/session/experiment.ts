@@ -13,10 +13,13 @@
  * the experiment, arm and disallowed field.
  */
 
-import type { FirstLayer } from '@inth/policy-packs/envelope';
-import type { V1ConsentSessionReport } from '@inth/sdk-schema/types';
 import { V3_EXPERIMENT_MAX_CHARS } from '@inth/sdk-schema/v3';
-import type { V3CommandBatchExperiment } from '@inth/sdk-schema/v3';
+import type {
+	V3CommandBatchExperiment,
+	V3ImpressionJourney,
+	V3ImpressionRequest,
+	V3ImpressionShown,
+} from '@inth/sdk-schema/v3';
 
 import type { StorageConfig } from '../libs/cookie';
 import type {
@@ -35,7 +38,7 @@ import {
 	C15T_EXPERIMENT_STORAGE_KEY,
 	EXPERIMENT_STORAGE_KEY,
 } from '../libs/storage-keys';
-import type { PolicyView } from './client-policy.model';
+import { ConsentRequestError } from './consent-request-error';
 import type { KeyValueStore } from './outbox';
 import type { V2Transport } from './transport';
 
@@ -62,6 +65,27 @@ const ALLOWED_ACTION_KEYS: ReadonlySet<string> = new Set([
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Whether `value` contains a C0/DEL/C1 control character (including NUL) or an unpaired UTF-16 surrogate. */
+const hasControlOrLoneSurrogate = (value: string): boolean => {
+	for (let i = 0; i < value.length; i += 1) {
+		const code = value.charCodeAt(i);
+		if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) {
+			return true;
+		}
+		if (code >= 0xd800 && code <= 0xdbff) {
+			const next = value.charCodeAt(i + 1);
+			if (next >= 0xdc00 && next <= 0xdfff) {
+				i += 1;
+			} else {
+				return true;
+			}
+		} else if (code >= 0xdc00 && code <= 0xdfff) {
+			return true;
+		}
+	}
+	return false;
+};
 
 const armNamesOf = (experiment: ConsentExperiment): string[] => [
 	CONTROL_ARM,
@@ -112,6 +136,39 @@ const validateArmTheme = function validateArmTheme(
 	}
 };
 
+const validateArmEntry = function validateArmEntry(
+	label: string,
+	armName: string,
+	arm: unknown
+): void {
+	if (armName.length === 0 || armName.length > V3_EXPERIMENT_MAX_CHARS) {
+		throw new Error(
+			`${label}: arm name "${armName}" must be 1..${V3_EXPERIMENT_MAX_CHARS} characters.`
+		);
+	}
+	if (hasControlOrLoneSurrogate(armName)) {
+		throw new Error(
+			`${label}: arm name "${armName}" must not contain control characters or unpaired surrogates.`
+		);
+	}
+	if (!isPlainObject(arm)) {
+		throw new Error(`${label} arm "${armName}": arm must be a plain object.`);
+	}
+	const disallowed = Object.entries(arm)
+		.filter(([, value]) => value !== undefined)
+		.map(([key]) => key)
+		.filter((key) => key !== 'theme');
+	if (disallowed.length > 0) {
+		const listed = disallowed.map((k) => `\`${k}\``).join(', ');
+		throw new Error(
+			`${label} arm "${armName}": unsupported field ${listed}. Policies-session experiment arms may vary \`theme\` (theme tokens and action styles) only.`
+		);
+	}
+	if (arm.theme !== undefined) {
+		validateArmTheme(label, armName, arm.theme);
+	}
+};
+
 /**
  * Validate an experiment for a policies session.
  *
@@ -124,16 +181,22 @@ const validateArmTheme = function validateArmTheme(
 export const validateSessionExperiment = function validateSessionExperiment(
 	experiment: ConsentExperiment
 ): void {
-	if (
-		typeof experiment.id !== 'string' ||
-		experiment.id.length === 0 ||
-		experiment.id.length > V3_EXPERIMENT_MAX_CHARS
-	) {
+	if (typeof experiment.id !== 'string' || experiment.id.length === 0) {
 		throw new Error(
-			`inth experiment: \`id\` must be a non-empty string of at most ${V3_EXPERIMENT_MAX_CHARS} characters.`
+			`inth experiment: \`id\` must be a non-empty string of 1..${V3_EXPERIMENT_MAX_CHARS} characters.`
 		);
 	}
 	const label = `inth experiment "${experiment.id}"`;
+	if (experiment.id.length > V3_EXPERIMENT_MAX_CHARS) {
+		throw new Error(
+			`${label}: \`id\` must be 1..${V3_EXPERIMENT_MAX_CHARS} characters.`
+		);
+	}
+	if (hasControlOrLoneSurrogate(experiment.id)) {
+		throw new Error(
+			`${label}: \`id\` must not contain control characters or unpaired surrogates.`
+		);
+	}
 	if (!isPlainObject(experiment.arms)) {
 		throw new Error(`${label}: \`arms\` must be an object.`);
 	}
@@ -142,10 +205,7 @@ export const validateSessionExperiment = function validateSessionExperiment(
 			`${label}: \`control\` is your base theme; do not list it in \`arms\`.`
 		);
 	}
-	if (
-		experiment.arm !== undefined &&
-		!isArm(experiment, experiment.arm)
-	) {
+	if (experiment.arm !== undefined && !isArm(experiment, experiment.arm)) {
 		throw new Error(
 			`${label}: arm "${experiment.arm}" is not \`control\` or one of \`arms\`.`
 		);
@@ -170,27 +230,7 @@ export const validateSessionExperiment = function validateSessionExperiment(
 		}
 	}
 	for (const [armName, arm] of Object.entries(experiment.arms)) {
-		if (armName.length === 0 || armName.length > V3_EXPERIMENT_MAX_CHARS) {
-			throw new Error(
-				`${label}: arm name "${armName}" must be 1..${V3_EXPERIMENT_MAX_CHARS} characters.`
-			);
-		}
-		if (!isPlainObject(arm)) {
-			throw new Error(`${label} arm "${armName}": arm must be a plain object.`);
-		}
-		const disallowed = Object.entries(arm)
-			.filter(([, value]) => value !== undefined)
-			.map(([key]) => key)
-			.filter((key) => key !== 'theme');
-		if (disallowed.length > 0) {
-			const listed = disallowed.map((k) => `\`${k}\``).join(', ');
-			throw new Error(
-				`${label} arm "${armName}": unsupported field ${listed}. Policies-session experiment arms may vary \`theme\` (theme tokens and action styles) only.`
-			);
-		}
-		if (arm.theme !== undefined) {
-			validateArmTheme(label, armName, arm.theme);
-		}
+		validateArmEntry(label, armName, arm);
 	}
 };
 
@@ -386,100 +426,93 @@ export const commandBatchExperimentOf = (
 ): V3CommandBatchExperiment | undefined =>
 	assignment ? { arm: assignment.arm, id: assignment.id } : undefined;
 
-const splitTerritory = function splitTerritory(
-	territory: string | null
-): { country: string | null; region: string | null } {
-	if (!territory) {
-		return { country: null, region: null };
-	}
-	const dash = territory.indexOf('-');
-	if (dash > 0) {
-		return {
-			country: territory.slice(0, dash),
-			region: territory.slice(dash + 1) || null,
-		};
-	}
-	return { country: territory, region: null };
-};
+const WARNED_IMPRESSION_STATUSES: ReadonlySet<number> = new Set([
+	400, 404, 413,
+]);
 
 /**
- * Build the `POST /v1/consent/sessions` report body for a first-layer
- * impression of a contract-2 session running an experiment.
+ * Build the `POST /v1/consent/impressions` body for a first-layer impression
+ * from the session's own state (matching the `subjectId`, `property`, `shown`
+ * and `sdk` it sends on a command batch).
  */
-export const buildSessionExperimentReport =
-	function buildSessionExperimentReport(input: {
-		adapter?: string;
+export const buildSessionExperimentImpression =
+	function buildSessionExperimentImpression(input: {
 		assignment: Pick<ExperimentAssignment, 'id' | 'arm'>;
-		firstLayer: FirstLayer;
-		gpc: boolean;
-		view: PolicyView;
-	}): V1ConsentSessionReport {
-		const { country, region } = splitTerritory(
-			input.view.resolution.place.territory
-		);
-		const coverage = input.view.policy.coverage.status;
-		let matchedBy: 'region' | 'country' | 'default' | 'fallback';
-		if (coverage === 'fallback' || coverage === 'unknown') {
-			matchedBy = 'fallback';
-		} else if (region === null) {
-			matchedBy = country === null ? 'default' : 'country';
-		} else {
-			matchedBy = 'region';
-		}
-		let model: 'opt-in' | 'opt-out' | 'none';
-		if (input.firstLayer === 'choice') {
-			model = 'opt-in';
-		} else if (input.view.policy.rights.length > 0) {
-			model = 'opt-out';
-		} else {
-			model = 'none';
-		}
-		const report: V1ConsentSessionReport = {
-			country,
+		journey?: V3ImpressionJourney;
+		property: string | null;
+		sdk?: string;
+		shown: V3ImpressionShown;
+		subjectId: string;
+	}): V3ImpressionRequest {
+		const request: V3ImpressionRequest = {
 			experiment: {
 				arm: input.assignment.arm,
 				id: input.assignment.id,
 			},
-			gpc: input.gpc,
-			language: input.view.wording.language,
-			policy: {
-				fingerprint: input.view.hashes.policy,
-				id: input.view.hashes.policy,
-				matchedBy,
-				model,
+			property: input.property,
+			shown: {
+				age: input.shown.age,
+				artifact: input.shown.artifact,
+				language: input.shown.language,
+				policy: input.shown.policy,
+				territory: input.shown.territory,
 			},
-			region,
-			resolution: 'matched',
-			revision: input.view.hashes.artifact,
-			source: 'init',
+			subjectId: input.subjectId,
 		};
-		if (input.adapter) {
-			report.adapter = input.adapter;
+		if (input.sdk) {
+			request.sdk = input.sdk;
 		}
-		return report;
+		if (input.journey !== undefined) {
+			request.journey = {
+				id: input.journey.id,
+				scope: input.journey.scope,
+			};
+		}
+		return request;
 	};
 
 /**
- * Send a session report detached (fire-and-forget). Never blocks or delays
- * saves, and drops any failure silently without surfacing to the visitor.
+ * Send a first-layer experiment impression detached (fire-and-forget).
+ *
+ * - `404`, `400`, `413`: dropped without retry; reported through `onWarn`.
+ * - `422 stale-view` (and any other HTTP refusal): dropped without retry and
+ *   without refetching the policy.
+ * - Network failure: retried at most once (unless disposed), then dropped.
  */
-export const sendSessionExperimentReport = function sendSessionExperimentReport(
-	transport: V2Transport | null,
-	report: V1ConsentSessionReport
-): void {
-	const send = transport?.reportSession;
-	if (!send) {
-		return;
-	}
-	const run = async (): Promise<void> => {
-		try {
-			await send(report);
-		} catch {
-			// Best effort: never surface a failed report to the visitor.
+export const sendSessionExperimentImpression =
+	function sendSessionExperimentImpression(
+		transport: V2Transport | null,
+		impression: V3ImpressionRequest,
+		options: {
+			isDisposed?: () => boolean;
+			onWarn?: (error: ConsentRequestError) => void;
+		} = {}
+	): void {
+		const send = transport?.impressions;
+		if (!send) {
+			return;
 		}
+		const run = async (): Promise<void> => {
+			for (let attempt = 0; attempt < 2; attempt += 1) {
+				if (attempt > 0 && options.isDisposed?.()) {
+					return;
+				}
+				try {
+					// oxlint-disable-next-line no-await-in-loop -- One sequential retry on network failure only.
+					await send(impression);
+					return;
+				} catch (error) {
+					if (error instanceof ConsentRequestError) {
+						if (WARNED_IMPRESSION_STATUSES.has(error.status)) {
+							options.onWarn?.(error);
+						}
+						return;
+					}
+				}
+			}
+		};
+		void run();
 	};
-	void run();
-};
 
 /** Resolve and validate a session's experiment options in one step. */
 export const initSessionExperiment = function initSessionExperiment(
