@@ -102,6 +102,17 @@ export const hasRevokedPermission = function hasRevokedPermission(
 	) {
 		return true;
 	}
+	if (before.gates && after.gates) {
+		for (const [key, gate] of before.gates) {
+			if (
+				key !== 'purpose:necessary' &&
+				gate.open &&
+				after.gates.get(key)?.open !== true
+			) {
+				return true;
+			}
+		}
+	}
 	if (!vendorAxisActive(after) || after.vendorChoice === before.vendorChoice) {
 		return false;
 	}
@@ -345,6 +356,23 @@ export const watchRevocationReload = function watchRevocationReload({
 					internal.onOptOutRequestsChange((inFlight) => {
 						optOutRequestsInFlight = inFlight;
 						scheduleReload();
+					}),
+				]
+			: []),
+		...(internal.onSessionRevocation
+			? [
+					internal.onSessionRevocation((flushing) => {
+						markRevoked();
+						if (flushing) {
+							commandsInFlight += 1;
+							// oxlint-disable-next-line promise/prefer-await-to-then -- Synchronous event handler waiting for in-flight flush.
+							void flushing.finally(() => {
+								commandsInFlight = Math.max(0, commandsInFlight - 1);
+								scheduleReload();
+							});
+						} else {
+							scheduleReload();
+						}
 					}),
 				]
 			: []),

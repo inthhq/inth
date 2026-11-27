@@ -147,6 +147,7 @@ export const createSessionKernel = function createSessionKernel(
 	let pendingSubjectId: string | undefined;
 	let disposed = false;
 	let now = config.now ?? Date.now();
+	const revocationListeners = new Set<(flushing: Promise<void> | null) => void>();
 
 	const input = () => ({
 		activeUI,
@@ -303,6 +304,16 @@ export const createSessionKernel = function createSessionKernel(
 			age: pendingAge ?? config.session.age,
 			contract: 2,
 			language: config.session.language ?? config.initialOverrides?.language,
+			onRevocation: (flushing) => {
+				config.session.onRevocation?.(flushing);
+				if (disposed) {
+					return;
+				}
+				commit();
+				for (const listener of revocationListeners) {
+					listener(flushing);
+				}
+			},
 			readGpc: config.session.readGpc ?? (() => privacySignals.gpc.active),
 			subjectId: pendingSubjectId ?? config.session.subjectId,
 			v3: { ...config.session.v3, ...pendingV3 },
@@ -542,6 +553,7 @@ export const createSessionKernel = function createSessionKernel(
 		},
 		dispose() {
 			disposed = true;
+			revocationListeners.clear();
 			unsubscribeSession?.();
 			unsubscribeSession = null;
 			session?.dispose();
@@ -601,6 +613,12 @@ export const createSessionKernel = function createSessionKernel(
 		onOptOutGpcReportedChange: noopSubscribe,
 		onOptOutReceiptDataChange: noopSubscribe,
 		onOptOutRequestsChange: noopSubscribe,
+		onSessionRevocation(listener) {
+			revocationListeners.add(listener);
+			return () => {
+				revocationListeners.delete(listener);
+			};
+		},
 		refresh(at = Date.now()) {
 			now = at;
 			observeSignals();

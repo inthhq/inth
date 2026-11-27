@@ -482,6 +482,8 @@ export interface ConsentSessionOptions {
 	autoFlush?: boolean;
 	codeServices?: Readonly<Record<string, Purpose>>;
 	onDiagnostic?: (code: string, detail?: unknown) => void;
+	/** Fired after a visitor's act closes an open gate, once the act is queued and stored. @internal */
+	onRevocation?: (flushing: Promise<void> | null) => void;
 	/** Cross-tab locks (§3.7 rule 6); default `navigator.locks`, `null` uses the storage lease. */
 	locks?: LockManagerLike | null;
 	/** Without Web Locks, where the clear generation lives (§3.7 rule 6); default `indexedDB`. */
@@ -4574,7 +4576,19 @@ const enqueue = async function enqueue(
 	if (drafts.length === 0) {
 		return [];
 	}
+	const hasRestrictive = drafts.some(
+		(draft) => classifyAction(draft.action) === 'restrictive'
+	);
 	queueSignals(core);
+	const openBefore = hasRestrictive
+		? new Set(
+				[...core.gates.entries()]
+					.filter(
+						([key, entry]) => key !== 'purpose:necessary' && entry.open === true
+					)
+					.map(([key]) => key)
+			)
+		: null;
 	const gpc = (core.options.readGpc ?? readGpc)();
 	// Another age's envelope is not offered (§3.3): an act may name it, but nothing in it was delivered.
 	if (ctx.env && !ageHeld(core)) {
@@ -4599,6 +4613,9 @@ const enqueue = async function enqueue(
 		built.push(act);
 	}
 	recompute(core);
+	const revoked =
+		openBefore !== null &&
+		[...openBefore].some((key) => core.gates.get(key)?.open !== true);
 	const hosted = core.transport !== null;
 	const pressed = built.map((act) => ({
 		action: act.command.action,
@@ -4613,6 +4630,13 @@ const enqueue = async function enqueue(
 		await core.outbox.idle();
 	});
 	autoFlush(core);
+	if (revoked && !core.disposed) {
+		core.options.onRevocation?.(
+			core.transport !== null && core.options.autoFlush !== false
+				? core.flushing
+				: null
+		);
+	}
 	return pressed;
 };
 
