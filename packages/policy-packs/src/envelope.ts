@@ -340,8 +340,9 @@ const grantCurrent = function grantCurrent(
 
 /**
  * Saved value of a switch from the view scope's latest decision on that
- * target (§5): true for a grant that still counts, false for a refusal,
- * else unanswered (an expired or invalidated grant asks again).
+ * target (§5): true for a grant that still counts, false for a remembered
+ * refusal, else unanswered (an expired or invalidated grant, or a refusal
+ * past refusalMin and reaskAfter, asks again).
  */
 const switchValue = function switchValue(
 	input: GateInput,
@@ -383,7 +384,9 @@ const switchValue = function switchValue(
 		return 'unanswered';
 	}
 	if (!('by' in latest)) {
-		return false;
+		return canResolicit(latest.at, input.policy, input.at)
+			? 'unanswered'
+			: false;
 	}
 	let purposes: readonly Purpose[] = match.purpose ? [match.purpose] : [];
 	if (match.purpose === undefined) {

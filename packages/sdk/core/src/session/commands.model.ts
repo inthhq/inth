@@ -8,10 +8,11 @@
 
 import type { Control, Envelope } from '@inth/policy-packs/envelope';
 import { grantGranularity, migratedDenial } from '@inth/policy-packs/gate';
-import { restrictionCovers } from '@inth/policy-packs/state';
-import type { Action, SessionState } from '@inth/policy-packs/state';
+import { canResolicit, restrictionCovers } from '@inth/policy-packs/state';
+import type { Action, Refusal, SessionState } from '@inth/policy-packs/state';
 import type {
 	Activity,
+	Instant,
 	OperationKey,
 	Purpose,
 	ResolvedPolicy,
@@ -511,14 +512,19 @@ const defersToOperationSwitches = (
 };
 
 /**
- * Whether `state.refusals` already holds a standing refusal in `control.scope`
- * covering `control` (for instance recorded after a captured view was taken, or
- * on a parent purpose before a new service was added to that purpose).
+ * Whether `state.refusals` already holds a standing (not aged-out) refusal in
+ * `control.scope` covering `control` (for instance recorded after a captured
+ * view was taken, or on a parent purpose before a new service was added to
+ * that purpose).
  */
 const alreadyRefusedInState = function alreadyRefusedInState(
+	policy: ResolvedPolicy,
 	state: SessionState,
-	control: Control
+	control: Control,
+	at?: Instant
 ): boolean {
+	const standing = (r: Refusal): boolean =>
+		at === undefined || !canResolicit(r.at, policy, at);
 	const { scope } = control;
 	switch (control.kind) {
 		case 'purpose-switch':
@@ -526,7 +532,8 @@ const alreadyRefusedInState = function alreadyRefusedInState(
 				(r) =>
 					r.scope === scope &&
 					r.activity === undefined &&
-					r.target === control.id
+					r.target === control.id &&
+					standing(r)
 			);
 		case 'operation-switch': {
 			const { operation } = control;
@@ -543,7 +550,8 @@ const alreadyRefusedInState = function alreadyRefusedInState(
 				(r) =>
 					r.scope === scope &&
 					r.activity === undefined &&
-					(r.target === operation || purposeKeys.has(r.target))
+					(r.target === operation || purposeKeys.has(r.target)) &&
+					standing(r)
 			);
 		}
 		case 'separate-switch': {
@@ -564,7 +572,8 @@ const alreadyRefusedInState = function alreadyRefusedInState(
 						r.target === operation &&
 						r.purpose === purpose) ||
 						(r.activity === undefined &&
-							(r.target === operation || r.target === purposeKey)))
+							(r.target === operation || r.target === purposeKey))) &&
+					standing(r)
 			);
 		}
 		default:
@@ -627,7 +636,8 @@ const isUntouchedOffSwitch = function isUntouchedOffSwitch(
 	env: Envelope,
 	control: Control,
 	excluded: ReadonlyMap<string, boolean> | ReadonlySet<string>,
-	excludedOperations: ReadonlySet<OperationKey>
+	excludedOperations: ReadonlySet<OperationKey>,
+	at?: Instant
 ): boolean {
 	if (
 		!isUntouchedSwitchKind(control.kind) ||
@@ -649,7 +659,7 @@ const isUntouchedOffSwitch = function isUntouchedOffSwitch(
 	) {
 		return false;
 	}
-	return !alreadyRefusedInState(state, control);
+	return !alreadyRefusedInState(policy, state, control, at);
 };
 
 const refusalDecisionsForControl = function refusalDecisionsForControl(
@@ -697,7 +707,8 @@ const untouchedRefusalDecisions = function untouchedRefusalDecisions(
 	policy: ResolvedPolicy,
 	state: SessionState,
 	env: Envelope,
-	excluded: ReadonlyMap<string, boolean> | ReadonlySet<string>
+	excluded: ReadonlyMap<string, boolean> | ReadonlySet<string>,
+	at?: Instant
 ): V3Decision[] {
 	const excludedOperations = excludedOperationKeys(env, excluded);
 	const out: V3Decision[] = [];
@@ -709,7 +720,8 @@ const untouchedRefusalDecisions = function untouchedRefusalDecisions(
 				env,
 				control,
 				excluded,
-				excludedOperations
+				excludedOperations,
+				at
 			)
 		) {
 			out.push(...refusalDecisionsForControl(policy, control));
@@ -734,7 +746,8 @@ export const saveActs = function saveActs(
 	draft: ReadonlyMap<string, boolean>,
 	controlId = 'save',
 	includeUntouched = controlId === 'save',
-	excludedUntouched?: ReadonlyMap<string, boolean> | ReadonlySet<string>
+	excludedUntouched?: ReadonlyMap<string, boolean> | ReadonlySet<string>,
+	at?: Instant
 ): ActDraft[] {
 	const off: V3Decision[] = [];
 	const coveringOff: V3Decision[] = [];
@@ -773,7 +786,8 @@ export const saveActs = function saveActs(
 			policy,
 			state,
 			env,
-			excluded
+			excluded,
+			at
 		);
 		off.push(...untouchedRefusals);
 		coveringOff.push(...untouchedRefusals);
