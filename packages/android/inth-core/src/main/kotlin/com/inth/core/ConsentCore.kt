@@ -67,6 +67,7 @@ import com.inth.core.session.DismissOptions
 import com.inth.core.session.GateTarget
 import com.inth.core.session.PendingLiftRequest
 import com.inth.core.session.PolicyTransport
+import com.inth.core.session.PressFailure
 import com.inth.core.session.PressOptions
 import com.inth.core.session.PressResult
 import com.inth.core.session.SaveOptions
@@ -495,8 +496,9 @@ class ConsentCore private constructor(
 				delivered = !config.dryRun && session.outbox.open().isEmpty(),
 			)
 		} else {
-			val reason = (res as PressResult.Failed).reason.wire
-			val err = KernelError(reason, "Consent save refused: $reason")
+			val failure = (res as PressResult.Failed).reason
+			val code = commitRefusalCode(failure)
+			val err = KernelError(code, "Consent save refused: ${failure.wire}")
 			emitError(err)
 			CommitResult(
 				ok = false,
@@ -508,6 +510,18 @@ class ConsentCore private constructor(
 			)
 		}
 	}
+
+	private fun commitRefusalCode(failure: PressFailure): String =
+		when (failure) {
+			PressFailure.POLICY_PENDING -> "policy-pending"
+			PressFailure.STALE_VIEW, PressFailure.STEP_EXPIRED -> "concurrent-change"
+			PressFailure.LOCKED,
+			PressFailure.NOT_IN_ENVELOPE,
+			PressFailure.NEEDS_PERSON,
+			PressFailure.NEEDS_GUARDIAN,
+			PressFailure.NEEDS_SELF,
+			-> "invalid-intent"
+		}
 
 	/** Dismiss or acknowledge the current first-layer notice. Returns `true` when accepted. */
 	fun dismissNotice(): Boolean {
@@ -991,7 +1005,7 @@ class ConsentCore private constructor(
 						is SessionGateReason.Engine -> when (r.reason) {
 							is GateReason.SignalActive -> RestrictionReasons.GPC
 							is GateReason.RightExercised -> RestrictionReasons.OPT_OUT
-							is GateReason.Prohibited -> RestrictionReasons.PROHIBITED
+							is GateReason.Prohibited -> RestrictionReasons.EXPLICIT_DENIAL
 							else -> null
 						}
 						SessionGateReason.PolicyPending -> null
@@ -1257,8 +1271,8 @@ class ConsentCore private constructor(
 		intent: CommitIntent.Iab,
 		snapshot: ConsentSnapshot,
 	): IabBuildResult {
-		val iabCfg = config.iab ?: return IabBuildResult(null, KernelError("iab-unconfigured", "IAB configuration is required"))
-		val gvl = compatGvl ?: return IabBuildResult(null, KernelError("iab-list-missing", "Global Vendor List not loaded"))
+		val iabCfg = config.iab ?: return IabBuildResult(null, KernelError("iab-unavailable", "IAB configuration is required"))
+		val gvl = compatGvl ?: return IabBuildResult(null, KernelError("iab-unavailable", "Global Vendor List not loaded"))
 		val presentation = iabPresentation()
 		if (presentation != null && presentation.restrictionConflicts(intent.choices).isNotEmpty()) {
 			return IabBuildResult(null, KernelError("invalid-iab-choices", "Choices contradict publisher restrictions"))
