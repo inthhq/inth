@@ -77,9 +77,10 @@ export interface Observed {
 	 */
 	revisions: Readonly<Record<Scope, string>>;
 	/**
-	 * `requestId`s of the client's own acts that were queued and not yet
-	 * confirmed when the view was built, and were applied in that view. Never
-	 * an act of the same save.
+	 * `requestId`s of effective restrictive acts applied on top of `revisions`
+	 * in the mirror the view was built from. Includes open acts from any tab
+	 * sharing this browser's queue and acts already acknowledged whose server
+	 * state has not reached this tab yet; never an act of the same save.
 	 */
 	pending: readonly string[];
 }
@@ -96,8 +97,10 @@ export interface Act {
 	expectedRevision: string;
 	/**
 	 * What the act's view was built from: the last server-confirmed revision
-	 * per scope and the requestIds of the client's own queued acts already
-	 * applied in that view. Every act built from one view carries the same
+	 * per scope and the requestIds of effective restrictive acts applied on
+	 * top of it in that view (from any tab sharing this browser's queue, or
+	 * acknowledged acts whose state has not reached this tab yet; never an act
+	 * of the same save). Every act built from one view carries the same
 	 * `observed`.
 	 */
 	observed: Observed;
