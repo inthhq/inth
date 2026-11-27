@@ -26,6 +26,7 @@ import {
 	DEFAULT_CONSENT_ROUTE_PREFIX,
 	normalizeRoutePrefix,
 } from '@inth/sdk/server';
+import { assertRemovedOptionsAbsent as assertRemovedOptionsAbsentCore } from '@inth/sdk/session';
 import type { AstroIntegration } from 'astro';
 
 import type {
@@ -180,16 +181,7 @@ export const assertRemovedOptionsAbsent = function assertRemovedOptionsAbsent(
 	options: Record<string, unknown>,
 	pkg = '@inth/astro'
 ): void {
-	if (options.userConsent !== undefined) {
-		throw new Error(
-			`${pkg}: \`userConsent\` has been removed. Use \`readVerifiedState()\` + \`resolveFirstPaint()\` (\`firstPaintInput.state\`) from "@inth/sdk/session" on the server, and \`user: { externalId, identityToken }\` on the client.`
-		);
-	}
-	if (options.prefetch !== undefined) {
-		throw new Error(
-			`${pkg}: \`prefetch\` has been removed. The policies session reads \`/v1/consent/init\` directly, or use \`resolveFirstPaint()\` / \`firstPaintForRequest()\` from "@inth/sdk/session" for server first paint.`
-		);
-	}
+	assertRemovedOptionsAbsentCore(options, pkg);
 };
 
 const resolveMode = function resolveMode(

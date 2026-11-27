@@ -18,7 +18,7 @@ import {
 import type { V3Manifest, V3Wording } from '@inth/sdk/schema/v3';
 import { readWaitUntil } from '@inth/sdk/server';
 import type { ManifestFetch } from '@inth/sdk/server';
-import { TEST_CONTEXT_HEADER } from '@inth/sdk/session';
+import { TEST_CONTEXT_HEADER, trimTrailingSlash } from '@inth/sdk/session';
 import type { ConsentConfig } from '@inth/vue';
 import { readNuxtMode, readNuxtRoutePrefix } from '@inth/vue/nuxt';
 import type { NuxtConsentModeConfig } from '@inth/vue/nuxt';
@@ -53,7 +53,6 @@ export const waitUntilFromEvent = function waitUntilFromEvent(
 	readWaitUntil(event)?.(revalidation);
 };
 
-const trimTrailingSlash = (url: string): string => url.replace(/\/+$/u, '');
 const trimPathSlashes = (path: string): string =>
 	path.replace(/^\/+|\/+$/gu, '');
 

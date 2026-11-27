@@ -13,6 +13,7 @@ import {
 	createV2Transport,
 	firstPaintPayload,
 	resolveFirstPaint,
+	trimTrailingSlash,
 } from '@inth/sdk/session';
 import type {
 	FetchLike,
@@ -37,8 +38,6 @@ import type { RuntimeConsentConfig } from './vue-consent-kernel-context.model';
 /** Process-level caches for schema-3 manifests and wording on the server. */
 const serverManifestCache = new Map<string, V3Manifest>();
 const serverWordingCache = new Map<string, V3Wording>();
-
-const trimTrailingSlash = (url: string): string => url.replace(/\/+$/u, '');
 
 const headerValue = (
 	headers: Record<string, string | undefined>,

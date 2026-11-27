@@ -9,6 +9,7 @@ import type { ServerExperiment } from '@inth/sdk/engine';
 import { resolveRequestConsent } from '@inth/sdk/server';
 import type { FirstPaintInput, FirstPaintResolver } from '@inth/sdk/server';
 import {
+	assertRemovedOptionsAbsent,
 	firstPaintForRequest,
 	firstPaintPayload,
 	readCookie,
@@ -158,30 +159,10 @@ const reportPrefetchError = function reportPrefetchError(
 	);
 };
 
-const assertRemovedServerOptions = function assertRemovedServerOptions(
-	options: ResolveConsentOptions
-): void {
-	const raw = options as Record<string, unknown>;
-	if (raw.userConsent !== undefined) {
-		throw new Error(
-			'@inth/nextjs/server: `userConsent` has been removed. Use `readVerifiedState()` + `resolveFirstPaint()` (`firstPaintInput.state`) from "@inth/sdk/session" on the server, and `user: { externalId, identityToken }` on the client.'
-		);
-	}
-	if (raw.prefetch !== undefined) {
-		throw new Error(
-			'@inth/nextjs/server: `prefetch` has been removed. The policies session reads `/v1/consent/init` directly, or use `resolveFirstPaint()` / `firstPaintForRequest()` from "@inth/sdk/session" for server first paint.'
-		);
-	}
-};
-
-/**
- * Resolve the visitor's policies consent state for the current Next.js request
- * via `firstPaintForRequest()` so SSR and hydration agree with no banner flash.
- */
 export const resolveConsent = async function resolveConsent(
 	options: ResolveConsentOptions = {}
 ): Promise<ConsentState> {
-	assertRemovedServerOptions(options);
+	assertRemovedOptionsAbsent(options, '@inth/nextjs/server');
 	const source = resolveConsentSource(options);
 	const facts = options.request
 		? await readRequestContext(options.request)

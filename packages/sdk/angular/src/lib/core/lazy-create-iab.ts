@@ -9,6 +9,7 @@
  * @internal
  */
 
+import { isIABConfigured } from '@inth/sdk/runtime';
 import type {
 	ConsentRuntimeGPPFactory,
 	ConsentRuntimeIABFactory,
@@ -16,7 +17,7 @@ import type {
 } from '@inth/sdk/runtime';
 import { createLazyIABFactory } from '@inth/sdk/surface-state';
 
-import type { ProviderIABOptions } from './inth-options';
+export { isIABConfigured };
 
 const factory = createLazyIABFactory(async () => {
 	const mod = await import('@inth/sdk/iab');
@@ -42,16 +43,4 @@ export const whenIABReady = factory.whenReady;
 export const loadGPP: GPPModuleLoader = async () => {
 	const mod = await import('@inth/sdk/iab/gpp');
 	return { createGPP: mod.createSessionGPP as ConsentRuntimeGPPFactory };
-};
-
-/**
- * Whether IAB is configured.
- *
- * @returns `true` when the runtime would mount the TCF addon.
- * @internal
- */
-export const isIABConfigured = function isIABConfigured(
-	iab: ProviderIABOptions | undefined
-): boolean {
-	return Boolean(iab) && (iab as { enabled?: boolean }).enabled !== false;
 };

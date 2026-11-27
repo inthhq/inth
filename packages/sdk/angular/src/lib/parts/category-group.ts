@@ -31,6 +31,10 @@ import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import type { AllThemeKeys } from '@inth/sdk/ui/theme';
 import type { CarrierId } from '@inth/sdk/ui/utils/envelope-surface';
+import {
+	isToggleClick,
+	vendorOpenerKey,
+} from '@inth/sdk/ui/utils/surface-parts';
 
 import { ConsentTheme } from '../core/consent-theme';
 import { resolveNoStyle } from '../core/no-style-scope';
@@ -89,23 +93,7 @@ export interface OpenVendorsRequest {
 }
 
 
-/**
- * Whether a click on a row's text should toggle its switch (CAT-10): not
- * on a link or control, nor while the visitor selected text.
- */
-const isToggleClick = function isToggleClick(event: MouseEvent): boolean {
-	const target = event.target as Element | null;
-	if (target?.closest('a, button, input')) {
-		return false;
-	}
-	const current = event.currentTarget as Element | null;
-	const selection = current?.ownerDocument.getSelection();
-	return !selection || selection.isCollapsed;
-};
-
-/** The opener key for a category's vendor trigger, where focus returns (NEST-04). */
-export const vendorOpenerKey = (category: string): string =>
-	`vendors:${category}`;
+export { vendorOpenerKey };
 
 /** Text a row shows, with `lang` and `dir` when it is in another language than the surface (§5.4). */
 export interface RowText {

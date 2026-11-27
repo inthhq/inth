@@ -11,9 +11,13 @@
  */
 
 import type { ConsentSnapshot } from '@inth/sdk/engine';
-import { awaitsChoice } from '@inth/sdk/surface-actions/plain-scripts';
+import type { Script } from '@inth/sdk/modules/script-loader';
+import type { FirstPaintPayload } from '@inth/sdk/session';
+import { awaitsChoice, rootNeedsEngine } from '@inth/sdk/surface-actions/plain-scripts';
+import type { RootEngineInputs } from '@inth/sdk/surface-actions/plain-scripts';
 import { useLayoutEffect, useState } from 'react';
 
+import type { InthProviderOptions } from '../provider';
 import {
 	CONSENT_BOOT_ATTRIBUTE,
 	canDeferEngineAfterChoice,
@@ -22,6 +26,8 @@ import {
 	storedChoiceCurrent,
 } from './boot';
 import type { ConsentBoot } from './boot';
+import type { DeferredCommitConfig } from './deferred-committed.model';
+import { scriptsNeedEngine } from './runnable-script.model';
 
 /** Boot data elements a committed root has planned from. */
 const consumed = new WeakSet<Element>();
@@ -104,4 +110,159 @@ export const engineNeededAtLoad = function engineNeededAtLoad(
 	return Boolean(
 		snapshot && !awaitsChoice(snapshot) && !startsScriptsWithoutEngine(snapshot)
 	);
+};
+
+/** Minimal props shape shared by React SSR adapter roots. @internal */
+export interface FirstPaintRootShellProps extends RootEngineInputs {
+	options?: Pick<
+		InthProviderOptions,
+		| 'callbacks'
+		| 'consentSource'
+		| 'enabled'
+		| 'experiment'
+		| 'firstPaint'
+		| 'nonce'
+		| 'storageConfig'
+	>;
+	persistence?: InthProviderOptions['persistence'];
+	scriptLoader?: InthProviderOptions['scriptLoader'];
+	scripts?: Script[];
+	state?:
+		| { readonly initialFirstPaint?: FirstPaintPayload }
+		| PromiseLike<{ readonly initialFirstPaint?: FirstPaintPayload }>;
+}
+
+/** Browser render plan for a React SSR adapter root. @internal */
+export type FirstPaintRootPlan =
+	| { kind: 'eager' }
+	| {
+			kind: 'shell';
+			boot: ConsentBoot;
+			defer: boolean;
+			startScripts: boolean;
+	  };
+
+/**
+ * What a banner choice tapped before the engine loads is recorded with.
+ * Read on every render, never from the plan: the plan is made once, and a
+ * later render may pass different `scripts`.
+ * @internal
+ */
+export const commitConfigOf = (
+	props: Pick<
+		FirstPaintRootShellProps,
+		'options' | 'persistence' | 'scriptLoader' | 'scripts'
+	>
+): DeferredCommitConfig | undefined => {
+	const { options, persistence, scriptLoader, scripts } = props;
+	if (persistence === false || options?.consentSource) {
+		return undefined;
+	}
+	return {
+		callbacks: options?.callbacks,
+		nonce: options?.nonce,
+		onDebug: scriptLoader?.onDebug,
+		scripts,
+		storageConfig:
+			(typeof persistence === 'object'
+				? persistence.storageConfig
+				: undefined) ?? options?.storageConfig,
+	};
+};
+
+/** @internal */
+export const extractFirstPaint = (
+	props: Pick<FirstPaintRootShellProps, 'options' | 'state'>
+): FirstPaintPayload | undefined => {
+	const optionFirstPaint = props.options?.firstPaint;
+	if (optionFirstPaint && !('gates' in optionFirstPaint)) {
+		return optionFirstPaint;
+	}
+	if (
+		props.state &&
+		typeof (props.state as PromiseLike<unknown>).then !== 'function'
+	) {
+		return (props.state as { initialFirstPaint?: FirstPaintPayload })
+			.initialFirstPaint;
+	}
+	return undefined;
+};
+
+/** @internal */
+export const hydrateBootSnapshot = <Snapshot extends ConsentBoot['s']>(
+	snapshot: Snapshot,
+	firstPaint: FirstPaintPayload | undefined
+): Snapshot => {
+	if (snapshot.contract !== 2 || snapshot.gates instanceof Map) {
+		return snapshot;
+	}
+	const gates = new Map<
+		string,
+		{ nextChangeAt: string | null; open: boolean; reasons: readonly never[] }
+	>();
+	const open = new Set(firstPaint?.open);
+	const nextChangeAt = firstPaint?.nextChangeAt ?? null;
+	const put = (key: string, isOpen: boolean): void => {
+		gates.set(key, {
+			nextChangeAt: isOpen ? nextChangeAt : null,
+			open: isOpen,
+			reasons: [],
+		});
+	};
+	for (const key of new Set([...(firstPaint?.operations ?? []), ...open])) {
+		put(key, open.has(key));
+	}
+	for (const [purpose, allowed] of Object.entries(
+		snapshot.effectivePermissions ?? {}
+	)) {
+		const key = `purpose:${purpose}`;
+		if (!gates.has(key)) {
+			put(key, allowed === true);
+		}
+	}
+	return { ...snapshot, gates: gates as Snapshot['gates'] };
+};
+
+/** @internal */
+export const hydrateBoot = (
+	boot: ConsentBoot,
+	firstPaint: FirstPaintPayload | undefined
+): ConsentBoot => ({
+	...boot,
+	r: boot.r ? hydrateBootSnapshot(boot.r, firstPaint) : undefined,
+	s: hydrateBootSnapshot(boot.s, firstPaint),
+});
+
+/** @internal */
+export const planFirstPaintRoot = (
+	props: FirstPaintRootShellProps,
+	rawBoot: ConsentBoot | null,
+	firstPaint: FirstPaintPayload | undefined,
+	requireState = false
+): FirstPaintRootPlan => {
+	const boot = rawBoot ? hydrateBoot(rawBoot, firstPaint) : null;
+	const snapshot = boot && (boot.r ?? boot.s);
+	if (
+		!snapshot ||
+		(requireState && props.state === undefined) ||
+		rootNeedsEngine(props) ||
+		snapshot.model === 'iab' ||
+		iabProviderLoaded()
+	) {
+		return { kind: 'eager' };
+	}
+	const startScripts = startsScriptsWithoutEngine(snapshot);
+	return {
+		boot: boot as ConsentBoot,
+		defer:
+			(awaitsChoice(snapshot) || startScripts) &&
+			!scriptsNeedEngine(
+				props.scripts,
+				snapshot,
+				props.scriptLoader?.serverStart !== false,
+				startScripts && commitConfigOf(props) !== undefined
+			),
+		kind: 'shell',
+		startScripts,
+	};
 };

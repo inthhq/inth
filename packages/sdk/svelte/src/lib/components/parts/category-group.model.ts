@@ -81,9 +81,7 @@ export type CategoryGroupSurface = 'consent-banner' | 'consent-dialog';
  */
 export type VendorMode = 'accordion' | 'sheet' | 'inline' | 'none';
 
-/** The opener key for a category's vendor trigger, where focus returns (NEST-04). */
-export const vendorOpenerKey = (category: string): string =>
-	`vendors:${category}`;
+export { vendorOpenerKey } from '@inth/sdk/ui/utils/surface-parts';
 
 /**
  * `lang` and `dir` for text in another language than the surface, and

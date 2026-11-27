@@ -127,3 +127,37 @@ export {
 	manifestAgeCell,
 	offlinePolicyFromManifest,
 } from './manifest';
+export {
+	EMPTY_OPT_OUT_STATE,
+	assertRemovedOptionsAbsent,
+	displayedConsentTypes,
+	isRuntimeContract,
+	isSessionIABPolicy,
+	resolveManifestTerritory,
+	resolveSessionDeclaredVendors,
+	resolveSessionLocation,
+	resolveSessionOptOut,
+	resolveSessionVendorChoice,
+	sameOptOutState,
+	sameVendorChoice,
+	trimTrailingSlash,
+} from './client-state';
+export {
+	type CreateOwnedSessionRuntimeConfig,
+	type OwnedSessionRuntime,
+	type OwnedSessionRuntimeOptions,
+	createOwnedSessionRuntime,
+} from './owned-runtime';
+export {
+	type StaticManifestModuleOptions,
+	createStaticV3ManifestModule,
+	loadStaticV3Manifest,
+} from './static-manifest';
+export {
+	type SaveSessionIABSurfaceOptions,
+	type SessionIABSaveBefore,
+	type SessionIABSaveState,
+	iabSaveRecorded,
+	saveSessionIABSurface,
+	supersedePendingIABSave,
+} from './save-iab';

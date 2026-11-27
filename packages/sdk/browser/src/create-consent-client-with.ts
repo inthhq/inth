@@ -15,7 +15,6 @@ import type {
 	KernelOverrides,
 	KernelUser,
 	OptOutResult,
-	OptOutState,
 	ResolvedVendor,
 	SaveInput,
 	SaveResult,
@@ -27,8 +26,18 @@ import type {
 	RuntimeGPPOptions,
 } from '@inth/sdk-core/runtime';
 import {
+	assertRemovedOptionsAbsent,
 	createManifestTransport,
+	isRuntimeContract,
+	isSessionIABPolicy,
 	policyPacks,
+	resolveManifestTerritory,
+	resolveSessionDeclaredVendors,
+	resolveSessionOptOut,
+	resolveSessionVendorChoice,
+	sameOptOutState,
+	sameVendorChoice,
+	saveSessionIABSurface,
 } from '@inth/sdk-core/session';
 import type { FetchLike } from '@inth/sdk-core/session';
 import type { Theme } from '@inth/sdk-ui/theme';
@@ -47,12 +56,6 @@ import type { PublishDevToolsLauncher } from './create-browser-dev-tools';
 import { createDeferred } from './create-deferred';
 import { createBrowserRuntime } from './create-runtime';
 import { ACTION_ATTRIBUTE, PREFERENCES_HASH } from './page-actions.model';
-import {
-	resolveSessionDeclaredVendors,
-	resolveSessionOptOut,
-	resolveSessionVendorChoice,
-	sameVendorChoice,
-} from './session-client-state.model';
 import type { BrowserManifestMode } from './transports/manifest';
 import {
 	mountClientSessionUI,
@@ -162,31 +165,6 @@ const resolvePageAction = function resolvePageAction(
 	return href.endsWith(PREFERENCES_HASH) ? 'customize' : null;
 };
 
-const sameOptOutState = function sameOptOutState(
-	left: OptOutState,
-	right: OptOutState
-): boolean {
-	return (
-		left.at === right.at &&
-		left.available === right.available &&
-		left.decidingCategory === right.decidingCategory &&
-		left.honored === right.honored &&
-		left.lock === right.lock &&
-		left.optInPromptAllowedAt === right.optInPromptAllowedAt &&
-		left.optedOut === right.optedOut &&
-		left.reference === right.reference &&
-		left.scope === right.scope &&
-		left.source === right.source &&
-		left.via === right.via &&
-		left.categories.length === right.categories.length &&
-		left.categories.every(
-			(category, index) => category === right.categories[index]
-		) &&
-		left.rights.length === right.rights.length &&
-		left.rights.every((rightName, index) => rightName === right.rights[index])
-	);
-};
-
 const sameGates = function sameGates(
 	left: ConsentSnapshot['gates'],
 	right: ConsentSnapshot['gates']
@@ -231,28 +209,6 @@ const hasSessionConsented = function hasSessionConsented(
 	return hasSessionChoice(kernel) || session.state.acknowledgements.length > 0;
 };
 
-const isRuntimeContract = (value: unknown): value is RuntimeContract =>
-	typeof value === 'object' &&
-	value !== null &&
-	(value as { contract?: unknown }).contract === 2 &&
-	typeof (value as { createKernel?: unknown }).createKernel === 'function';
-
-const territoryFrom = (
-	manifestOptions: BrowserManifestMode,
-	overrides: KernelOverrides | undefined
-): string | null | undefined => {
-	if (manifestOptions.territory !== undefined) {
-		return manifestOptions.territory;
-	}
-	const country = overrides?.country ?? manifestOptions.inputs?.country;
-	const region = overrides?.region ?? manifestOptions.inputs?.region;
-	if (!country) {
-		return undefined;
-	}
-	const upper = country.toUpperCase();
-	return region ? `${upper}-${region.toUpperCase()}` : upper;
-};
-
 const resolveClientContract = function resolveClientContract(
 	options: Omit<ScriptTagClientOptions, 'mode'>,
 	mode: ResolvedMode,
@@ -272,7 +228,10 @@ const resolveClientContract = function resolveClientContract(
 		return mode.contract;
 	}
 	if (mode.manifest && resolvedProjectUrl) {
-		const territory = territoryFrom(mode.manifest, options.overrides);
+		const territory = resolveManifestTerritory(
+			mode.manifest,
+			options.overrides
+		);
 		const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
 			backendURL: resolvedProjectUrl,
 			fetch: mode.manifest.fetch as FetchLike | undefined,
@@ -291,23 +250,6 @@ const resolveClientContract = function resolveClientContract(
 	return policyPacks(
 		onIdentityTokenExpired ? { onIdentityTokenExpired } : undefined
 	);
-};
-
-const assertRemovedOptionsAbsent = function assertRemovedOptionsAbsent(
-	options: Omit<ScriptTagClientOptions, 'mode'>,
-	pkg: string
-): void {
-	const raw = options as Record<string, unknown>;
-	if (raw.userConsent !== undefined) {
-		throw new Error(
-			`${pkg}: \`userConsent\` has been removed. Use \`readVerifiedState()\` + \`resolveFirstPaint()\` (\`firstPaintInput.state\`) from "@inth/sdk/session" on the server, and \`user: { externalId, identityToken }\` on the client.`
-		);
-	}
-	if (raw.prefetch !== undefined) {
-		throw new Error(
-			`${pkg}: \`prefetch\` has been removed. The policies session reads \`/v1/consent/init\` directly, or use \`resolveFirstPaint()\` / \`firstPaintForRequest()\` from "@inth/sdk/session" for server first paint.`
-		);
-	}
 };
 
 /**
@@ -455,8 +397,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		completeReady(snapshot);
 	};
 
-	const isSnapshotIAB = (snapshot: ConsentSnapshot): boolean =>
-		snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true;
+	const isSnapshotIAB = isSessionIABPolicy;
 
 	// IAB is opt-in. When a policy resolves `iab-tcf` on a page without IAB
 	// configured, report `IABUnavailableError` on `'error'` and throw it outside
@@ -664,52 +605,33 @@ export const createConsentClientWith = function createConsentClientWith(
 		}
 	};
 
-	const iabSaveRecorded = (
-		afterState:
-			| { readonly authority?: unknown; readonly tcString?: string | null }
-			| null
-			| undefined,
-		beforeAuthority: unknown
-	): boolean =>
-		afterState?.authority !== beforeAuthority ||
-		(typeof afterState?.tcString === 'string' && afterState.tcString.length > 0);
-
-	const saveIAB = async (blanket?: 'acceptAll' | 'rejectAll') => {
+	const saveIAB = (blanket?: 'acceptAll' | 'rejectAll') => {
 		const handle = runtime.iab;
 		const snapshot = kernel.getSnapshot();
 		const beforeState = handle?.getState?.();
 		if (!(handle && beforeState?.gvl && isSnapshotIAB(snapshot))) {
 			emitError(new Error('IAB privacy settings are not ready.'));
-			return { ok: false };
+			return Promise.resolve({ ok: false });
 		}
-		const surface = snapshot.activeUI;
-		const wasOpen = surface === 'banner' || surface === 'dialog';
-		if (wasOpen) {
-			closeSurfaces();
-		}
-		const closeToken = surfaceActionToken;
-		let failed = false;
-		try {
-			if (blanket) {
-				handle[blanket]();
-			}
-			await handle.save();
-		} catch (error) {
-			failed = true;
-			emitError(error);
-		}
-		const recorded =
-			!failed && iabSaveRecorded(handle.getState?.(), beforeState.authority);
-		if (
-			wasOpen &&
-			!recorded &&
-			!disposed &&
-			surfaceActionToken === closeToken &&
-			kernel.getSnapshot().activeUI === 'none'
-		) {
-			restoreIABSurface(surface);
-		}
-		return { ok: recorded };
+		let closeToken = surfaceActionToken;
+		return saveSessionIABSurface({
+			closeSurface: () => {
+				closeSurfaces();
+				closeToken = surfaceActionToken;
+			},
+			getState: () => handle.getState?.(),
+			kernel,
+			onError: emitError,
+			restoreSurface: restoreIABSurface,
+			save: async () => {
+				if (blanket) {
+					handle[blanket]();
+				}
+				await handle.save();
+				return undefined;
+			},
+			shouldRestore: () => !disposed && surfaceActionToken === closeToken,
+		});
 	};
 
 	const acceptAll = (): Promise<SaveResult> =>

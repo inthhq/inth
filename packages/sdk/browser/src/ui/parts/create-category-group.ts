@@ -13,6 +13,7 @@ import {
 	revealDisclosure,
 	scheduleReveal,
 } from '@inth/sdk-ui/primitives/surface';
+import { vendorOpenerKey } from '@inth/sdk-ui/utils/surface-parts';
 
 import { classes as styles } from '../../generated/ui/dialog';
 import { classes as expandStyles } from '../../generated/ui/expand';
@@ -33,9 +34,7 @@ export type CategoryGroupSurface = 'consent-banner' | 'consent-dialog';
  */
 export type VendorMode = 'accordion' | 'sheet' | 'inline' | 'none';
 
-/** The opener key for a category's vendor trigger, where focus returns (NEST-04). */
-export const vendorOpenerKey = (category: string): string =>
-	`vendors:${category}`;
+export { vendorOpenerKey };
 
 /** Text a row shows, with `lang` and `dir` when it is in another language than the surface (§5.4). */
 export interface RowText {

@@ -22,25 +22,18 @@
 import userConfig from '@inth/nextjs/user-config';
 import {
 	DeferredConsentShell,
-	awaitsChoice,
 	engineNeededAtLoad,
-	iabProviderLoaded,
-	liveRootKey,
+	extractFirstPaint,
 	learnEngineChunks,
+	liveRootKey,
+	commitConfigOf,
+	planFirstPaintRoot,
 	read,
 	recordOnce,
-	rootNeedsEngine,
-	scriptsNeedEngine,
-	startsScriptsWithoutEngine,
 	useConsentBootPlan,
 	whenIABProviderLoads,
 } from '@inth/react/deferred';
-import type {
-	ConsentBoot,
-	DeferredCommitConfig,
-	Recorded,
-} from '@inth/react/deferred';
-import type { FirstPaintPayload } from '@inth/sdk/session';
+import type { Recorded } from '@inth/react/deferred';
 
 import { engineNow } from '#engine-now';
 
@@ -112,150 +105,6 @@ if (typeof document === 'undefined') {
 	});
 }
 
-/**
- * What a banner choice tapped before the engine loads is recorded with, so
- * it needs no engine (see `@inth/react/deferred`). None when the engine has
- * to record it: persistence off, or a consent source.
- */
-const commitConfig = function commitConfig(
-	merged: InthProviderProps
-): DeferredCommitConfig | undefined {
-	const { options, persistence, scriptLoader, scripts } = merged;
-	if (persistence === false || options?.consentSource) {
-		return undefined;
-	}
-	return {
-		callbacks: options?.callbacks,
-		nonce: options?.nonce,
-		onDebug: scriptLoader?.onDebug,
-		scripts,
-		storageConfig:
-			(typeof persistence === 'object'
-				? persistence.storageConfig
-				: undefined) ?? options?.storageConfig,
-	};
-};
-
-type Plan =
-	| { kind: 'eager' }
-	| {
-			kind: 'shell';
-			boot: ConsentBoot;
-			defer: boolean;
-			startScripts: boolean;
-	  };
-
-const extractFirstPaint = (
-	merged: InthProviderProps
-): FirstPaintPayload | undefined => {
-	const optionFirstPaint = merged.options?.firstPaint;
-	if (optionFirstPaint && !('gates' in optionFirstPaint)) {
-		return optionFirstPaint;
-	}
-	if (
-		merged.state &&
-		typeof (merged.state as PromiseLike<unknown>).then !== 'function'
-	) {
-		return (merged.state as { initialFirstPaint?: FirstPaintPayload })
-			.initialFirstPaint;
-	}
-	return undefined;
-};
-
-/**
- * Restores `snapshot.gates` to a `Map` after JSON round-tripping through
- * `script[data-inth-boot]`, so contract-2 gate checks and plain-script
- * starters never crash on a plain `{}` object.
- */
-const hydrateBootSnapshot = <Snapshot extends ConsentBoot['s']>(
-	snapshot: Snapshot,
-	firstPaint: FirstPaintPayload | undefined
-): Snapshot => {
-	if (snapshot.contract !== 2 || snapshot.gates instanceof Map) {
-		return snapshot;
-	}
-	const gates = new Map<
-		string,
-		{ nextChangeAt: string | null; open: boolean; reasons: readonly never[] }
-	>();
-	const open = new Set(firstPaint?.open);
-	const nextChangeAt = firstPaint?.nextChangeAt ?? null;
-	for (const key of new Set([...(firstPaint?.operations ?? []), ...open])) {
-		gates.set(key, {
-			nextChangeAt: open.has(key) ? nextChangeAt : null,
-			open: open.has(key),
-			reasons: [],
-		});
-	}
-	for (const [purpose, allowed] of Object.entries(
-		snapshot.effectivePermissions ?? {}
-	)) {
-		const key = `purpose:${purpose}`;
-		if (!gates.has(key)) {
-			gates.set(key, {
-				nextChangeAt: allowed ? nextChangeAt : null,
-				open: allowed === true,
-				reasons: [],
-			});
-		}
-	}
-	return { ...snapshot, gates: gates as Snapshot['gates'] };
-};
-
-const hydrateBoot = (
-	boot: ConsentBoot,
-	firstPaint: FirstPaintPayload | undefined
-): ConsentBoot => ({
-	...boot,
-	r: boot.r ? hydrateBootSnapshot(boot.r, firstPaint) : undefined,
-	s: hydrateBootSnapshot(boot.s, firstPaint),
-});
-
-/** How the browser renders this root, decided at its first render. */
-const planRoot = function planRoot(
-	merged: InthProviderProps & { options?: InthProviderProps['options'] },
-	// `useConsentBootPlan` gives the boot data only to the mount that
-	// hydrates the server's HTML: a remount after a client-side navigation
-	// gets `null` and takes the eager engine.
-	rawBoot: ConsentBoot | null,
-	firstPaint: FirstPaintPayload | undefined
-): Plan {
-	const { state } = merged;
-	const boot = rawBoot ? hydrateBoot(rawBoot, firstPaint) : null;
-	const snapshot = boot && (boot.r ?? boot.s);
-	if (
-		!snapshot ||
-		state === undefined ||
-		rootNeedsEngine(merged) ||
-		// IAB state lives in `IABProvider`'s handle on the engine's kernel,
-		// which a stand-in cannot serve.
-		snapshot.model === 'iab' ||
-		iabProviderLoaded()
-	) {
-		return { kind: 'eager' };
-	}
-	const serverStart = merged.scriptLoader?.serverStart !== false;
-	// A returning visitor who chose: the shell starts the plain scripts
-	// their choice allows, and the engine waits for the priority images.
-	const startScripts = startsScriptsWithoutEngine(snapshot);
-	return {
-		boot: boot as ConsentBoot,
-		// A script the loader may run now would wait for the trigger. The
-		// shell starts the root's plain `scripts` itself only with a commit
-		// path to read them from.
-		defer:
-			(awaitsChoice(snapshot) || startScripts) &&
-			!scriptsNeedEngine(
-				merged.scripts,
-				snapshot,
-				serverStart,
-				startScripts && commitConfig(merged) !== undefined
-			),
-		kind: 'shell',
-		startScripts,
-	};
-};
-
 const ClientRoot = (props: InthProviderProps) => {
 	const config = props.config ?? userConfig;
 	const merged = {
@@ -265,7 +114,7 @@ const ClientRoot = (props: InthProviderProps) => {
 	};
 	const resolvedFirstPaint = extractFirstPaint(merged);
 	const plan = useConsentBootPlan((boot) =>
-		planRoot(merged, boot, resolvedFirstPaint)
+		planFirstPaintRoot(merged, boot, resolvedFirstPaint, true)
 	);
 	if (plan.kind === 'eager') {
 		const { EagerRoot } = read(loadEngine());
@@ -274,7 +123,7 @@ const ClientRoot = (props: InthProviderProps) => {
 	return (
 		<DeferredConsentShell
 			boot={plan.boot}
-			commit={commitConfig(merged)}
+			commit={commitConfigOf(merged)}
 			defer={plan.defer}
 			live={liveRootKey(merged)}
 			loadEngine={loadEngine}

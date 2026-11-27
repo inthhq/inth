@@ -10,8 +10,7 @@
 
 import type { LegalLinks } from '@inth/sdk/engine';
 import type { LegalLinkEntry } from '@inth/sdk/ui/utils';
-import { resolveLegalLinkEntries } from '@inth/sdk/ui/utils';
-import type { SurfaceSlot } from '@inth/sdk/ui/utils/surface-slots';
+import { sessionLegalLinkEntries as resolveSessionLegalLinkEntries } from '@inth/sdk/ui/utils/surface-parts';
 import { createElement, Fragment, isValidElement } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
@@ -47,46 +46,17 @@ export const ignoreHostText = function ignoreHostText(
 	}
 };
 
-/** The pack slot each legal link the stock UI shows reads its label from. */
-const LEGAL_LINK_SLOTS: Partial<Record<keyof LegalLinks, SurfaceSlot>> = {
-	cookiePolicy: 'link.cookie-policy',
-	privacyPolicy: 'link.privacy-policy',
-};
-
-/**
- * The legal links `keys` names, labelled from the pack. Each opens the URL
- * the session's `/init` gives (`legalLinks`), else the host's. A link the
- * pack has no slot for, or with no URL, does not show, and a host `label`
- * is ignored.
- */
 export const sessionLegalLinkEntries = function sessionLegalLinkEntries(
 	surface: SessionSurface,
 	links: LegalLinks | undefined,
 	keys: readonly (keyof LegalLinks)[] | null | undefined
 ): LegalLinkEntry[] {
-	if (!keys) {
-		return [];
-	}
-	const urls: Readonly<Record<string, string>> =
-		surface.session.view?.legalLinks ?? {};
-	const shown = keys.filter((key) => LEGAL_LINK_SLOTS[key] !== undefined);
-	const unlabelled = Object.fromEntries(
-		shown.map((key) => [
-			key,
-			{
-				...links?.[key],
-				href: urls[key] ?? links?.[key]?.href,
-				label: undefined,
-			},
-		])
-	) as LegalLinks;
-	const labels = Object.fromEntries(
-		shown.map((key) => [
-			key,
-			surface.text.ui(LEGAL_LINK_SLOTS[key] as SurfaceSlot),
-		])
+	return resolveSessionLegalLinkEntries(
+		links,
+		keys,
+		surface.text,
+		surface.session.view?.legalLinks
 	);
-	return resolveLegalLinkEntries(unlabelled, shown, labels);
 };
 
 /**

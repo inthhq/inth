@@ -10,6 +10,8 @@
  */
 
 import type { Theme } from '@inth/sdk/ui/theme';
+import { rightsRowTestIds } from '@inth/sdk/ui/utils/surface-parts';
+import type { RightsRowTestIds } from '@inth/sdk/ui/utils/surface-parts';
 
 import { resolveSlotBinding } from '../banner/theme-slots.model';
 import { h, raw } from '../parts/vnode.model';
@@ -459,28 +461,8 @@ export const categoryGroupView = function categoryGroupView(
 	);
 };
 
-/** The rights row's test ids: the contract-1 sale row's, or one right's under contract 2. */
-export interface RightsRowTestIds {
-	row: string;
-	protect: string;
-	allow: string;
-	confirm: string;
-	confirmAllow: string;
-	confirmCancel: string;
-}
-
-/** The test ids of the row for `right` on `surface` (`sale` for contract 1's sale row). */
-export const rightsRowTestIds = (
-	surface: RowsSurface,
-	right: string
-): RightsRowTestIds => ({
-	allow: `${surface}-right-option-${right}-allow`,
-	confirm: `${surface}-confirm`,
-	confirmAllow: `${surface}-confirm-allow`,
-	confirmCancel: `${surface}-confirm-cancel`,
-	protect: `${surface}-right-option-${right}-protect`,
-	row: `${surface}-rights-row-${right}`,
-});
+export { rightsRowTestIds };
+export type { RightsRowTestIds };
 
 /** What {@link rightsRowView} draws. */
 export interface RightsRowViewParams {

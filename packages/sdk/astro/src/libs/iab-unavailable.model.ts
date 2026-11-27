@@ -12,30 +12,12 @@
 import { IABUnavailableError } from '@inth/sdk/engine';
 import type { ConsentSnapshot } from '@inth/sdk/engine';
 import { isIABConfigured } from '@inth/sdk/runtime';
+import { isSessionIABPolicy } from '@inth/sdk/session';
 
 import type { InthAstroOptions } from '../inth-options.model';
 
 /** Whether a snapshot or resolved policy carries the `iab-tcf` adapter. */
-export const isIabPolicy = function isIabPolicy(
-	source:
-		| Pick<ConsentSnapshot, 'policy'>
-		| { adapters?: readonly { kind: string }[] }
-		| null
-		| undefined
-): boolean {
-	if (!source) {
-		return false;
-	}
-	const adapters =
-		'policy' in source
-			? source.policy?.adapters
-			: (source as { adapters?: readonly { kind: string }[] }).adapters;
-	return (
-		adapters?.some(
-			(adapter: { kind: string }) => adapter.kind === 'iab-tcf'
-		) === true
-	);
-};
+export const isIabPolicy = isSessionIABPolicy;
 
 /**
  * Whether the site cannot answer for a resolved IAB policy.

@@ -11,7 +11,7 @@ import type {
 	ConsentClient,
 	ConsentClientOptions,
 } from './consent-client.model';
-import { mountIABConsentUI } from './iab/mount-iab-consent-ui';
+import { mountSessionIABUI } from './iab/mount-session-iab-ui';
 
 /**
  * Create an IAB-capable browser client without starting it.
@@ -22,7 +22,7 @@ export const createConsentClient = (
 ): ConsentClient =>
 	createClient(options, {
 		createIAB: createSessionIAB,
-		mountUI: mountIABConsentUI,
+		mountUI: mountSessionIABUI,
 		onStart: () => {
 			if (options.iab !== false && options.iab?.enabled !== false) {
 				initializeIABStub();
@@ -48,7 +48,7 @@ export { hosted } from '@inth/sdk-core/modes';
 export { policyPacks } from '@inth/sdk-core/session';
 export type { PolicyPacksOptions } from '@inth/sdk-core/session';
 export { manifest } from './transports/manifest';
-export { mountIABConsentUI } from './iab/mount-iab-consent-ui';
+export { mountSessionIABUI as mountIABConsentUI } from './iab/mount-session-iab-ui';
 export type {
 	ConsentClient,
 	ConsentClientOptions,

@@ -24,6 +24,7 @@ import type {
 import {
 	createManifestTransport,
 	TEST_CONTEXT_HEADER,
+	trimTrailingSlash,
 } from '@inth/sdk/session';
 import type { FetchLike } from '@inth/sdk/session';
 import { territoryOf } from '@inth/sdk/testing';
@@ -114,8 +115,6 @@ const isV3Manifest = (value: unknown): value is V3Manifest =>
 	value !== null &&
 	(value as { schema?: unknown }).schema === 3 &&
 	Array.isArray((value as { table?: unknown }).table);
-
-const trimTrailingSlash = (url: string): string => url.replace(/\/+$/u, '');
 
 const unconfiguredResponse = (message: string): Response =>
 	Response.json({ error: message }, { status: 502 });

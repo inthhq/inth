@@ -17,14 +17,16 @@ import type { V3InitOutput, V3Manifest } from '@inth/sdk/schema/v3';
 import {
 	createManifestTransport,
 	createV2Transport,
+	isRuntimeContract,
 	policyPacks,
+	resolveManifestTerritory,
+	trimTrailingSlash,
 } from '@inth/sdk/session';
 import type {
 	FetchLike,
 	PolicyPacksOptions,
 	V2Transport,
 } from '@inth/sdk/session';
-import { territoryOf } from '@inth/sdk/testing';
 
 import type { ConsentTesting, TestingContractContext } from '../testing';
 import { VITE_PROJECT_URL_ENV } from './env-names.model';
@@ -85,8 +87,6 @@ const missingProjectUrl = function missingProjectUrl(
 	);
 };
 
-const trimTrailingSlash = (url: string): string => url.replace(/\/+$/u, '');
-
 /**
  * Resolve the visitor's policy from `/v1/consent/manifest` and
  * `/v1/consent/wording` on the policies session, falling back to
@@ -130,26 +130,7 @@ export const manifest = function manifest(
 };
 
 /** Whether `value` is a valid policies session `RuntimeContract` (`policyPacks()`). */
-export const isRuntimeContract = (value: unknown): value is RuntimeContract =>
-	typeof value === 'object' &&
-	value !== null &&
-	(value as { contract?: unknown }).contract === 2 &&
-	typeof (value as { createKernel?: unknown }).createKernel === 'function';
-
-const territoryFromManifest = (
-	mode: ManifestModeOptions,
-	overrides?: { country?: string; region?: string }
-): string | null | undefined => {
-	if (mode.territory !== undefined) {
-		return mode.territory;
-	}
-	const country = overrides?.country ?? mode.inputs?.country;
-	const region = overrides?.region ?? mode.inputs?.region;
-	if (!country) {
-		return undefined;
-	}
-	return territoryOf(country, region);
-};
+export { isRuntimeContract };
 
 /** Options for {@link resolveSessionContract}. @internal */
 export interface ResolveSessionContractOptions {
@@ -199,7 +180,7 @@ const resolveManifestContract = (
 	if (!resolvedProjectUrl) {
 		throw missingProjectUrl('manifest', pkg);
 	}
-	const territory = territoryFromManifest(manifestOptions, options.overrides);
+	const territory = resolveManifestTerritory(manifestOptions, options.overrides);
 	const cache = manifestOptions.snapshot
 		? new Map<string, V3Manifest>([
 				[trimTrailingSlash(resolvedProjectUrl), manifestOptions.snapshot],

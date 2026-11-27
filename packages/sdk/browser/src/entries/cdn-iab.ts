@@ -11,7 +11,7 @@ import { publishDevToolsLauncher } from '@inth/sdk-ui/utils/devtools-launcher';
 import { createGlobalWith } from '../create-global-with';
 import { createScriptTagConsentClient } from '../create-script-tag-consent-client';
 import { autoInit, installGlobal } from '../global';
-import { mountIABConsentUI } from '../iab/mount-iab-consent-ui';
+import { mountSessionIABUI } from '../iab/mount-session-iab-ui';
 import { manifest } from '../transports/manifest';
 
 const api = installGlobal(
@@ -19,7 +19,7 @@ const api = installGlobal(
 		createGlobalWith(
 			{
 				createIAB: createSessionIAB,
-				mountUI: mountIABConsentUI,
+				mountUI: mountSessionIABUI,
 				onStart: (options) => {
 					if (options.iab !== false && options.iab?.enabled !== false) {
 						initializeIABStub();

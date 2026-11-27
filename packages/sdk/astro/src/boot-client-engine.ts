@@ -30,7 +30,14 @@ import type { RuntimeContract, RuntimeIABOptions } from '@inth/sdk/runtime';
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import { EARLY_TAP_ROOT, earlyTapQueue } from '@inth/sdk/runtime/page-globals';
 import { createSessionRuntimeWith } from '@inth/sdk/runtime/session';
-import { getKernelSession, onKernelSession } from '@inth/sdk/session';
+import {
+	assertRemovedOptionsAbsent,
+	getKernelSession,
+	isRuntimeContract,
+	onKernelSession,
+	resolveSessionDeclaredVendors,
+	resolveSessionVendorChoice,
+} from '@inth/sdk/session';
 import type { ConsentSession } from '@inth/sdk/session';
 import { SCRIPT_TAG_GATE_ATTRIBUTES } from '@inth/sdk/surface-actions/plain-scripts';
 import { THEME_STYLE_ELEMENT_ID } from '@inth/sdk/ui/theme';
@@ -67,10 +74,6 @@ import {
 import type * as IABPromptRenderer from './browser/render-iab-prompt-into-slot';
 import { reportUnhashedScripts } from './browser/report-unhashed-scripts';
 import { unhideEarlyTap } from './browser/schedule-deferred-engine';
-import {
-	resolveSessionDeclaredVendors,
-	resolveSessionVendorChoice,
-} from './browser/session-client-state.model';
 import type * as SessionSurfacesModule from './browser/session-surfaces';
 import type { SessionSurfaces } from './browser/session-surfaces';
 import { resetDialogWarming } from './browser/warm-dialog';
@@ -110,29 +113,6 @@ const NO_PAGE_SWAP_LISTENERS = (): void => {
 };
 
 let detachPageSwapListeners: () => void = NO_PAGE_SWAP_LISTENERS;
-
-const assertRemovedExtensionOptionsAbsent =
-	function assertRemovedExtensionOptionsAbsent(
-		extension: InthClientOptionsExtension
-	): void {
-		const raw = extension as Record<string, unknown>;
-		if (raw.userConsent !== undefined) {
-			throw new Error(
-				'@inth/astro: `userConsent` has been removed. Use `readVerifiedState()` + `resolveFirstPaint()` (`firstPaintInput.state`) from "@inth/sdk/session" on the server, and `user: { externalId, identityToken }` on the client.'
-			);
-		}
-		if (raw.prefetch !== undefined) {
-			throw new Error(
-				'@inth/astro: `prefetch` has been removed. The policies session reads `/v1/consent/init` directly, or use `resolveFirstPaint()` / `firstPaintForRequest()` from "@inth/sdk/session" for server first paint.'
-			);
-		}
-	};
-
-const isRuntimeContract = (value: unknown): value is RuntimeContract =>
-	typeof value === 'object' &&
-	value !== null &&
-	(value as { contract?: unknown }).contract === 2 &&
-	typeof (value as { createKernel?: unknown }).createKernel === 'function';
 
 const readInlinedConfig = function readInlinedConfig(): AstroServerConfig {
 	const assigned = getWindow()?.[CONFIG_KEY];
@@ -349,7 +329,7 @@ const createClient = function createClient(
 	options: InthResolvedOptions,
 	extension: InthClientOptionsExtension = {}
 ): AstroEngineClient {
-	assertRemovedExtensionOptionsAbsent(extension);
+	assertRemovedOptionsAbsent(extension, '@inth/astro');
 	pageNonce = readPageNonce();
 	const serverConfig = readInlinedConfig();
 	const scripts = [...(options.scripts ?? []), ...(extension.scripts ?? [])];

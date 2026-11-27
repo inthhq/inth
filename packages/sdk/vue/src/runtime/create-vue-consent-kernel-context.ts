@@ -32,7 +32,12 @@ import { onDemandRuntimeModules } from '@inth/sdk/runtime/on-demand';
 import { createSessionRuntimeWith } from '@inth/sdk/runtime/session';
 import type { SessionRuntimeModules } from '@inth/sdk/runtime/session';
 import type { ConsentActiveUI } from '@inth/sdk/schema/config';
-import { getKernelSession, onKernelSession } from '@inth/sdk/session';
+import {
+	assertRemovedOptionsAbsent,
+	getKernelSession,
+	isSessionIABPolicy,
+	onKernelSession,
+} from '@inth/sdk/session';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
 import { territoryOf } from '@inth/sdk/testing';
 import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
@@ -73,37 +78,12 @@ const NO_HOST: SurfaceHost = {
 	openSettings: () => undefined,
 };
 
-/**
- * Reject removed contract-1 options (`userConsent`, `prefetch`) with the same
- * guidance the browser client gives.
- */
-const assertRemovedOptionsAbsent = function assertRemovedOptionsAbsent(
-	config: RuntimeConsentConfig,
-	options: VueConsentContextOptions,
-	pkg: string
-): void {
-	const rawConfig = config as Record<string, unknown>;
-	const rawOptions = options as unknown as Record<string, unknown>;
-	if (rawConfig.userConsent !== undefined) {
-		throw new Error(
-			`${pkg}: \`userConsent\` has been removed. Use \`readVerifiedState()\` + \`resolveFirstPaint()\` (\`firstPaintInput.state\`) from "@inth/sdk/session" on the server, and \`user: { externalId, identityToken }\` on the client.`
-		);
-	}
-	if (rawConfig.prefetch !== undefined || rawOptions.prefetch !== undefined) {
-		throw new Error(
-			`${pkg}: \`prefetch\` has been removed. The policies session reads \`/v1/consent/init\` directly, or use \`resolveFirstPaint()\` / \`firstPaintForRequest()\` from "@inth/sdk/session" for server first paint.`
-		);
-	}
-};
-
 /** Whether a session snapshot's resolved policy enables the `iab-tcf` adapter. */
 export const sessionPolicyNeedsIAB = function sessionPolicyNeedsIAB(
 	snapshot: Pick<ConsentSnapshot, 'externalPermissions' | 'policy'>
 ): boolean {
 	return (
-		snapshot.externalPermissions === undefined &&
-		snapshot.policy?.adapters?.some((adapter) => adapter.kind === 'iab-tcf') ===
-			true
+		snapshot.externalPermissions === undefined && isSessionIABPolicy(snapshot)
 	);
 };
 
@@ -220,7 +200,8 @@ export const createVueConsentKernelContext =
 	): VueConsentKernelContext {
 		const { config } = options;
 		const pkg = options.host === 'nuxt' ? '@inth/nuxt' : '@inth/vue';
-		assertRemovedOptionsAbsent(config, options, pkg);
+		assertRemovedOptionsAbsent(config, pkg);
+		assertRemovedOptionsAbsent(options, pkg);
 
 		const borrowed = options.runtime;
 		let owned: ConsentRuntime | undefined;

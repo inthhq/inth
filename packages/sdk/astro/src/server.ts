@@ -46,6 +46,7 @@ import {
 	resolveFirstPaint,
 	TEST_RECORD_V4_KEY,
 	toPolicyView,
+	trimTrailingSlash,
 } from '@inth/sdk/session';
 import type {
 	FetchLike,
@@ -133,15 +134,12 @@ const isPath = (url: string): boolean =>
 	url.startsWith('/') && !url.startsWith('//');
 
 const isBelow = function isBelow(pathname: string, prefix: string): boolean {
-	const normalized = prefix.endsWith('/') ? prefix.slice(0, -1) : prefix;
+	const normalized = trimTrailingSlash(prefix);
 	return (
 		normalized !== '' &&
 		(pathname === normalized || pathname.startsWith(`${normalized}/`))
 	);
 };
-
-const trimTrailingSlash = (url: string): string =>
-	url.endsWith('/') ? url.slice(0, -1) : url;
 
 const evalFirstPaintHas = function evalFirstPaintHas(
 	paint: FirstPaint | null,

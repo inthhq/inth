@@ -22,12 +22,11 @@ import type {
 	PreferenceDraftSaveOptions,
 	PreferenceDraftState,
 } from '@inth/sdk/preference-draft';
-import type { ConsentSession } from '@inth/sdk/session';
-
 import {
 	resolveSessionDeclaredVendors,
 	resolveSessionVendorChoice,
-} from './hooks/session-opt-out.model';
+} from '@inth/sdk/session';
+import type { ConsentSession } from '@inth/sdk/session';
 
 type Grants = Record<string, boolean>;
 

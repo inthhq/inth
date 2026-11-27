@@ -25,6 +25,8 @@ import {
 } from '@inth/sdk/ui/primitives/surface';
 import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
+import { rightsRowTestIds } from '@inth/sdk/ui/utils/surface-parts';
+import type { RightsRowTestIds } from '@inth/sdk/ui/utils/surface-parts';
 import { useEffect, useRef } from 'react';
 import type { ReactNode, Ref } from 'react';
 
@@ -117,31 +119,8 @@ export interface RightsRowText {
 	dir?: 'ltr' | 'rtl';
 }
 
-/** The row's test ids: the contract-1 sale row's, or one right's under contract 2. */
-export interface RightsRowTestIds {
-	row: string;
-	protect: string;
-	allow: string;
-	confirm: string;
-	confirmAllow: string;
-	confirmCancel: string;
-}
-
-/** The test ids of the row for `right` on `surface` (`sale` for contract 1's sale row). */
-export const rightsRowTestIds = (
-	surface: RightsRowSurface,
-	right: string
-): RightsRowTestIds =>
-	right === 'sale'
-		? ROW_TEST_IDS[surface]
-		: {
-				allow: `${surface}-right-option-${right}-allow`,
-				confirm: `${surface}-confirm`,
-				confirmAllow: `${surface}-confirm-allow`,
-				confirmCancel: `${surface}-confirm-cancel`,
-				protect: `${surface}-right-option-${right}-protect`,
-				row: `${surface}-rights-row-${right}`,
-			};
+export { rightsRowTestIds };
+export type { RightsRowTestIds };
 
 /** Props for {@link RightsRowView}. */
 export interface RightsRowViewProps {

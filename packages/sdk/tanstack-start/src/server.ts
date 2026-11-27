@@ -31,6 +31,7 @@ import type {
 	ManifestCache,
 } from '@inth/sdk/server';
 import {
+	assertRemovedOptionsAbsent,
 	firstPaintForRequest,
 	firstPaintPayload,
 	readCookie,
@@ -184,26 +185,10 @@ const readRoutePrefix = function readRoutePrefix(
 		: normalizeRoutePrefix('@inth/tanstack-start', options.routePrefix);
 };
 
-const assertRemovedServerOptions = function assertRemovedServerOptions(
-	options: ResolveConsentOptions
-): void {
-	const raw = options as Record<string, unknown>;
-	if (raw.userConsent !== undefined) {
-		throw new Error(
-			'@inth/tanstack-start/server: `userConsent` has been removed. Use `readVerifiedState()` + `resolveFirstPaint()` (`firstPaintInput.state`) from "@inth/sdk/session" on the server, and `user: { externalId, identityToken }` on the client.'
-		);
-	}
-	if (raw.prefetch !== undefined) {
-		throw new Error(
-			'@inth/tanstack-start/server: `prefetch` has been removed. The policies session reads `/v1/consent/init` directly, or use `resolveFirstPaint()` / `firstPaintForRequest()` from "@inth/sdk/session" for server first paint.'
-		);
-	}
-};
-
 const resolveConsentState = async function resolveConsentState(
 	options: ResolveConsentOptions
 ): Promise<ConsentState> {
-	assertRemovedServerOptions(options);
+	assertRemovedOptionsAbsent(options, '@inth/tanstack-start/server');
 	const routePrefix = readRoutePrefix(options);
 	const server = resolveServerMode({
 		adapter: '@inth/tanstack-start',

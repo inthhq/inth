@@ -47,3 +47,12 @@ export type {
 	DeferredShellOptions,
 } from './deferred-consent-shell';
 export { DeferredConsentShell } from './deferred-consent-shell';
+export type {
+	FirstPaintRootPlan,
+	FirstPaintRootShellProps,
+} from './use-consent-boot-plan';
+export {
+	extractFirstPaint,
+	commitConfigOf,
+	planFirstPaintRoot,
+} from './use-consent-boot-plan';

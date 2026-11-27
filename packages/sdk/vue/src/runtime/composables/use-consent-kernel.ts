@@ -4,12 +4,15 @@ import type {
 	OptOutState,
 	SaveUISource,
 } from '@inth/sdk/engine';
-import { getKernelSession } from '@inth/sdk/session';
+import {
+	getKernelSession,
+	isSessionIABPolicy,
+	resolveSessionOptOut,
+} from '@inth/sdk/session';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
 import { computed, inject } from 'vue';
 import type { ComputedRef } from 'vue';
 
-import { resolveSessionOptOut } from '../session-state.model';
 import { useSessionSurface } from '../session-surface';
 import {
 	symbolKernel,
@@ -118,10 +121,7 @@ export const useHasConsentUi = () => {
 				return true;
 			}
 		}
-		return (
-			snapshot.value.policy?.adapters?.some((a) => a.kind === 'iab-tcf') ===
-			true
-		);
+		return isSessionIABPolicy(snapshot.value);
 	});
 };
 
@@ -134,8 +134,7 @@ export const useHasConsentPreferences = () => {
 			snapshot.value.externalPermissions !== undefined ||
 			Boolean(surface.value?.settings) ||
 			(surface.value?.rightEntries.length ?? 0) > 0 ||
-			snapshot.value.policy?.adapters?.some((a) => a.kind === 'iab-tcf') ===
-				true
+			isSessionIABPolicy(snapshot.value)
 	);
 };
 

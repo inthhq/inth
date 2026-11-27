@@ -1,114 +1,22 @@
 'use client';
 
-import type { ConsentKernel, ConsentSnapshot, KernelIABState } from '@inth/sdk/engine';
 import { resolveIABBannerSummary } from '@inth/sdk/iab/headless';
 import type {
 	HeadlessIABBannerAction,
 	HeadlessIABDialogAction,
 	HeadlessIABPreferenceTab,
 } from '@inth/sdk/iab/headless';
+import {
+	isSessionIABPolicy,
+	saveSessionIABSurface,
+	supersedePendingIABSave,
+} from '@inth/sdk/session';
 import { useCallback, useContext, useMemo } from 'react';
 
 import { IABContext } from '../context/iab-context';
 import { useKernel } from '../use-kernel';
 import { useKernelSelector } from '../use-kernel-selector';
 import { useIABConsentManager } from './use-iab-manager';
-
-const surfaceActions = new WeakMap<ConsentKernel, object>();
-
-const beginIABSurfaceAction = (kernel: ConsentKernel): object => {
-	const token = {};
-	surfaceActions.set(kernel, token);
-	return token;
-};
-
-const iabSaveRecorded = (
-	before: {
-		readonly authority: unknown;
-		readonly pending: number | undefined;
-		readonly revision: string | undefined;
-		readonly tcString: string | null | undefined;
-	},
-	afterSnapshot: ConsentSnapshot,
-	afterState: Readonly<KernelIABState> | null | undefined
-): boolean => {
-	if (afterState?.authority !== before.authority) {
-		return true;
-	}
-	if (
-		typeof afterState?.tcString === 'string' &&
-		afterState.tcString.length > 0 &&
-		(afterState.tcString !== before.tcString ||
-			afterSnapshot.session?.revision !== before.revision ||
-			afterSnapshot.session?.pending !== before.pending ||
-			afterSnapshot.firstLayer === 'none')
-	) {
-		return true;
-	}
-	return false;
-};
-
-const runIABSave = async (
-	iab: NonNullable<ReturnType<typeof useIABConsentManager>['iab']>,
-	selection?: 'accept' | 'reject'
-): Promise<boolean> => {
-	try {
-		if (selection === 'accept') {
-			iab.acceptAll();
-		} else if (selection === 'reject') {
-			iab.rejectAll();
-		}
-		await iab.save();
-		return true;
-	} catch (error) {
-		// oxlint-disable-next-line no-console -- Surface save diagnostic.
-		console.error('[inth] Saving the IAB choice failed.', error);
-		return false;
-	}
-};
-
-const saveSessionIABSurface = async (
-	kernel: ConsentKernel,
-	iab: NonNullable<ReturnType<typeof useIABConsentManager>['iab']>,
-	getHandle: () => { getState?: () => Readonly<KernelIABState> | null } | null,
-	selection?: 'accept' | 'reject'
-): Promise<void> => {
-	const token = beginIABSurfaceAction(kernel);
-	const beforeSnapshot = kernel.getSnapshot();
-	const surface = beforeSnapshot.activeUI;
-	const wasOpen = surface === 'banner' || surface === 'dialog';
-	const beforeHandle = getHandle();
-	const beforeState = beforeHandle?.getState?.();
-	const before = {
-		authority: beforeState?.authority ?? iab.authority,
-		pending: beforeSnapshot.session?.pending,
-		revision: beforeSnapshot.session?.revision,
-		tcString: beforeState?.tcString ?? iab.tcString,
-	};
-	if (wasOpen) {
-		kernel.set.activeUI('none');
-	}
-	let navigatedAway = false;
-	const unsubscribe = kernel.subscribe((nextSnapshot) => {
-		if (nextSnapshot.activeUI !== 'none') {
-			navigatedAway = true;
-		}
-	});
-	const ok = await runIABSave(iab, selection);
-	unsubscribe();
-	const afterSnapshot = kernel.getSnapshot();
-	const afterState = (getHandle() ?? beforeHandle)?.getState?.();
-	const recorded = ok && iabSaveRecorded(before, afterSnapshot, afterState);
-	if (
-		wasOpen &&
-		!recorded &&
-		!navigatedAway &&
-		surfaceActions.get(kernel) === token &&
-		afterSnapshot.activeUI === 'none'
-	) {
-		kernel.set.activeUI(surface);
-	}
-};
 
 export type {
 	HeadlessIABBannerAction,
@@ -169,20 +77,15 @@ export const useHeadlessIABConsentUI =
 
 		const kernel = useKernel();
 		const iabContext = useContext(IABContext);
-		const isTcfPolicy = useKernelSelector(
-			(snap) =>
-				snap.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true
-		);
+		const isTcfPolicy = useKernelSelector(isSessionIABPolicy);
 		const iabOwnsBanner = useKernelSelector(
-			(snap) =>
-				snap.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true &&
-				snap.firstLayer === 'choice'
+			(snap) => isSessionIABPolicy(snap) && snap.firstLayer === 'choice'
 		);
 		const bannerSummary = useMemo(() => resolveIABBannerSummary(iab), [iab]);
 
 		const openBanner = useCallback<UseHeadlessIABConsentUIResult['openBanner']>(
 			(options) => {
-				beginIABSurfaceAction(kernel);
+				supersedePendingIABSave(kernel);
 				setActiveUI('banner', options);
 			},
 			[kernel, setActiveUI]
@@ -190,7 +93,7 @@ export const useHeadlessIABConsentUI =
 
 		const openDialog = useCallback<UseHeadlessIABConsentUIResult['openDialog']>(
 			(options) => {
-				beginIABSurfaceAction(kernel);
+				supersedePendingIABSave(kernel);
 				if (options?.tab) {
 					iab?.setPreferenceCenterTab(options.tab);
 				}
@@ -208,7 +111,7 @@ export const useHeadlessIABConsentUI =
 		}, [openDialog]);
 
 		const closeUI = useCallback(() => {
-			beginIABSurfaceAction(kernel);
+			supersedePendingIABSave(kernel);
 			setActiveUI('none');
 		}, [kernel, setActiveUI]);
 
@@ -221,12 +124,25 @@ export const useHeadlessIABConsentUI =
 				if (!iab) {
 					return;
 				}
-				await saveSessionIABSurface(
+				const beforeHandle = iabContext?.handle ?? null;
+				await saveSessionIABSurface({
+					fallbackBefore: {
+						authority: iab.authority,
+						tcString: iab.tcString,
+					},
+					getState: () =>
+						(iabContext?.handle ?? beforeHandle)?.getState?.(),
 					kernel,
-					iab,
-					() => iabContext?.handle ?? null,
-					selection
-				);
+					save: async () => {
+						if (selection === 'accept') {
+							iab.acceptAll();
+						} else if (selection === 'reject') {
+							iab.rejectAll();
+						}
+						await iab.save();
+						return undefined;
+					},
+				});
 			},
 			[iab, iabContext, kernel]
 		);

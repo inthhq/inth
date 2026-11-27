@@ -20,6 +20,10 @@ import type {
 	KernelUser,
 	LocationResponse,
 } from '@inth/sdk/engine';
+import {
+	isSessionIABPolicy,
+	resolveSessionLocation,
+} from '@inth/sdk/session';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
 import {
 	useCallback,
@@ -44,9 +48,6 @@ const ALL_PURPOSES = new Set<string>([
 	'measurement',
 	'marketing',
 ]);
-
-const isSessionIAB = (snap: ConsentSnapshot): boolean =>
-	snap.policy?.adapters?.some((adapter) => adapter.kind === 'iab-tcf') === true;
 
 const getServerIAB = (): Readonly<KernelIABState> | null => null;
 
@@ -150,18 +151,7 @@ export const useLocation =
 				| null
 				| undefined
 		)?.resolution?.place?.territory;
-		return useMemo(() => {
-			if (!territory) {
-				return null;
-			}
-			const dash = territory.indexOf('-');
-			return dash > 0
-				? {
-						countryCode: territory.slice(0, dash),
-						regionCode: territory.slice(dash + 1),
-					}
-				: { countryCode: territory, regionCode: null };
-		}, [territory]);
+		return useMemo(() => resolveSessionLocation(territory), [territory]);
 	};
 
 /** Active translation bundle or null. */
@@ -237,7 +227,7 @@ export const useModel = function useModel(): KernelModel | null {
 		if (snap.policy === null) {
 			return null;
 		}
-		return isSessionIAB(snap) ? 'iab' : 'policy-packs';
+		return isSessionIABPolicy(snap) ? 'iab' : 'policy-packs';
 	});
 };
 

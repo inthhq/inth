@@ -1,23 +1,35 @@
 /**
- * Derives `OptOutState`, declared vendors and vendor choices from a policies
- * session so `ConsentClient` methods answer from the active session rather
- * than contract-1 snapshot stubs.
+ * Shared policies-session projections and option helpers used by the browser
+ * client and every framework package:
+ * - {@link resolveSessionOptOut} / {@link sameOptOutState}
+ * - {@link resolveSessionDeclaredVendors} / {@link resolveSessionVendorChoice} / {@link sameVendorChoice}
+ * - {@link resolveSessionLocation}
+ * - {@link isSessionIABPolicy}
+ * - {@link isRuntimeContract} / {@link assertRemovedOptionsAbsent}
+ * - {@link resolveManifestTerritory} / {@link trimTrailingSlash}
  *
- * @internal
+ * @packageDocumentation
  */
+
+import type { LocationResponse, OptOutRight } from '@inth/sdk-schema/types';
+
+import type { ConsentSnapshot, ResolvedVendor } from '../consent-kernel.model';
+import {
+	allConsentNames,
+	consentTypes as defaultConsentTypes,
+} from '../consent/consent-types';
+import type { AllConsentNames, ConsentType } from '../consent/consent-types';
+import type { OptionalConsentCategory } from '../consent-record/types';
 import type {
-	ConsentSnapshot,
-	OptionalConsentCategory,
 	OptOutLock,
 	OptOutReceiptScope,
 	OptOutReceiptSource,
-	OptOutRight,
 	OptOutState,
 	OptOutVia,
-	ResolvedVendor,
-	VendorChoice,
-} from '@inth/sdk-core';
-import type { ConsentSession } from '@inth/sdk-core/session';
+} from '../libs/opt-out-state.model';
+import type { RuntimeContract } from '../runtime/consent-runtime.model';
+import type { VendorChoice } from './legacy-read/types';
+import type { ConsentSession } from './session';
 
 /** Minimum wait before asking a visitor who opted out to opt back in (366 days). */
 const OPT_OUT_REPROMPT_WAIT_MS = 366 * 86_400_000;
@@ -43,7 +55,8 @@ const ACTIVITY_TO_OPT_OUT_RIGHT: Readonly<Record<string, OptOutRight>> = {
 	'targeted-ads': 'targeted_ads',
 };
 
-const EMPTY_OPT_OUT_STATE: OptOutState = Object.freeze({
+/** Default opt-out state when no policy is loaded or an external CMP owns consent. */
+export const EMPTY_OPT_OUT_STATE: OptOutState = Object.freeze({
 	at: null,
 	available: false,
 	categories: [],
@@ -93,7 +106,6 @@ export const resolveSessionOptOut = function resolveSessionOptOut(
 			targetedPurposes.add(constraint.purpose);
 		}
 	}
-	// Decision order matches contract 1's `policyOptOutCategories` (`marketing` first).
 	const categories = OPTIONAL_CATEGORIES.filter((category) =>
 		targetedPurposes.has(category)
 	).reverse();
@@ -245,6 +257,36 @@ export const resolveSessionOptOut = function resolveSessionOptOut(
 	};
 };
 
+const sameStringArray = (
+	left: readonly string[],
+	right: readonly string[]
+): boolean =>
+	left.length === right.length &&
+	left.every((item, index) => item === right[index]);
+
+/** Value equality for {@link OptOutState} so selectors stay referentially stable. */
+export const sameOptOutState = function sameOptOutState(
+	left: OptOutState,
+	right: OptOutState
+): boolean {
+	return (
+		left === right ||
+		(left.at === right.at &&
+			left.available === right.available &&
+			left.decidingCategory === right.decidingCategory &&
+			left.honored === right.honored &&
+			left.lock === right.lock &&
+			left.optInPromptAllowedAt === right.optInPromptAllowedAt &&
+			left.optedOut === right.optedOut &&
+			left.reference === right.reference &&
+			left.scope === right.scope &&
+			left.source === right.source &&
+			left.via === right.via &&
+			sameStringArray(left.categories, right.categories) &&
+			sameStringArray(left.rights, right.rights))
+	);
+};
+
 /**
  * Derive declared non-IAB vendors from the session's resolved services.
  */
@@ -350,6 +392,7 @@ export const resolveSessionVendorChoice = function resolveSessionVendorChoice(
 	});
 };
 
+/** Value equality for {@link VendorChoice}. */
 export const sameVendorChoice = function sameVendorChoice(
 	left: Readonly<VendorChoice> | null,
 	right: Readonly<VendorChoice> | null
@@ -362,7 +405,136 @@ export const sameVendorChoice = function sameVendorChoice(
 	}
 	return (
 		left.confirmedAt === right.confirmedAt &&
-		left.denied.length === right.denied.length &&
-		left.denied.every((id, index) => id === right.denied[index])
+		sameStringArray(left.denied, right.denied)
+	);
+};
+
+const locationByTerritory = new Map<string, Readonly<LocationResponse>>();
+
+/**
+ * Derive a {@link LocationResponse} from a resolved territory code (`'US-CA'`
+ * → `{ countryCode: 'US', regionCode: 'CA' }`, `'DE'` → `{ countryCode: 'DE',
+ * regionCode: null }`). Wildcard territories (`*`) fall back to `fallback`.
+ * Cached per territory so selectors keep reference identity across updates.
+ */
+export const resolveSessionLocation = function resolveSessionLocation(
+	territory: string | null | undefined,
+	fallback: Readonly<LocationResponse> | null = null
+): Readonly<LocationResponse> | null {
+	if (!territory || territory.startsWith('*')) {
+		return fallback;
+	}
+	let cached = locationByTerritory.get(territory);
+	if (!cached) {
+		const dash = territory.indexOf('-');
+		cached =
+			dash > 0
+				? Object.freeze({
+						countryCode: territory.slice(0, dash),
+						regionCode: territory.slice(dash + 1) || null,
+					})
+				: Object.freeze({
+						countryCode: territory,
+						regionCode: null,
+					});
+		locationByTerritory.set(territory, cached);
+	}
+	return cached;
+};
+
+/**
+ * Whether a snapshot or resolved policy carries the `iab-tcf` adapter.
+ */
+export const isSessionIABPolicy = function isSessionIABPolicy(
+	source:
+		| Pick<ConsentSnapshot, 'policy'>
+		| { adapters?: readonly { kind: string }[] }
+		| null
+		| undefined
+): boolean {
+	if (!source) {
+		return false;
+	}
+	const adapters =
+		'policy' in source
+			? source.policy?.adapters
+			: (source as { adapters?: readonly { kind: string }[] }).adapters;
+	return (
+		adapters?.some(
+			(adapter: { kind: string }) => adapter.kind === 'iab-tcf'
+		) === true
+	);
+};
+
+/** Whether `value` is a valid policies session {@link RuntimeContract}. */
+export const isRuntimeContract = (value: unknown): value is RuntimeContract =>
+	typeof value === 'object' &&
+	value !== null &&
+	(value as { contract?: unknown }).contract === 2 &&
+	typeof (value as { createKernel?: unknown }).createKernel === 'function';
+
+/**
+ * Throws an actionable error if removed options (`userConsent` or `prefetch`)
+ * are passed to a provider, client, or server helper.
+ */
+export const assertRemovedOptionsAbsent = function assertRemovedOptionsAbsent(
+	options: unknown,
+	pkg: string
+): void {
+	if (!options || typeof options !== 'object') {
+		return;
+	}
+	const raw = options as Record<string, unknown>;
+	if (raw.userConsent !== undefined) {
+		throw new Error(
+			`${pkg}: \`userConsent\` has been removed. Use \`readVerifiedState()\` + \`resolveFirstPaint()\` (\`firstPaintInput.state\`) from "@inth/sdk/session" on the server, and \`user: { externalId, identityToken }\` on the client.`
+		);
+	}
+	if (raw.prefetch !== undefined) {
+		throw new Error(
+			`${pkg}: \`prefetch\` has been removed. The policies session reads \`/v1/consent/init\` directly, or use \`resolveFirstPaint()\` / \`firstPaintForRequest()\` from "@inth/sdk/session" for server first paint.`
+		);
+	}
+};
+
+/**
+ * Resolve the territory code for a manifest transport from explicit
+ * `mode.territory`, `overrides`, or `mode.inputs`.
+ */
+export const resolveManifestTerritory = function resolveManifestTerritory(
+	mode: {
+		territory?: string | null;
+		inputs?: { country?: string; region?: string };
+	},
+	overrides?: { country?: string; region?: string }
+): string | null | undefined {
+	if (mode.territory !== undefined) {
+		return mode.territory;
+	}
+	const country = overrides?.country ?? mode.inputs?.country;
+	const region = overrides?.region ?? mode.inputs?.region;
+	if (!country) {
+		return undefined;
+	}
+	const upper = country.toUpperCase();
+	return region ? `${upper}-${region.toUpperCase()}` : upper;
+};
+
+/** Remove trailing slashes from a URL string. */
+export const trimTrailingSlash = (url: string): string =>
+	url.replace(/\/+$/u, '');
+
+/** Metadata for displayed consent categories, in the given order (or all categories when empty). */
+export const displayedConsentTypes = function displayedConsentTypes(
+	categories: readonly AllConsentNames[]
+): ConsentType[] {
+	const names =
+		categories.length > 0
+			? categories
+			: (allConsentNames as readonly AllConsentNames[]);
+	return names.flatMap((name) =>
+		defaultConsentTypes
+			.filter((type) => type.name === name)
+			.map((type) => ({ ...type, display: true }))
 	);
 };
