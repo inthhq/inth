@@ -31,6 +31,8 @@ import type {
 	SurfaceLayoutInput,
 } from '@inth/sdk/ui/utils/envelope-surface';
 
+import { resolveSessionLocation } from './session-state.model';
+
 /**
  * JSON-serializable server first paint passed from SSR to browser hydration.
  *
@@ -231,6 +233,11 @@ export const applyFirstPaintToSnapshot = function applyFirstPaintToSnapshot(
 			? ({ kind: 'none' } as const)
 			: ({ kind: firstLayer, reason: 'missing' } as const);
 
+	const location = resolveSessionLocation(
+		paint.init.resolution.place.territory,
+		base.location
+	);
+
 	return Object.freeze({
 		...base,
 		activeUI,
@@ -248,10 +255,12 @@ export const applyFirstPaintToSnapshot = function applyFirstPaintToSnapshot(
 		experimentPending: false,
 		firstLayer,
 		gates,
+		location,
 		model: 'policy-packs',
 		policy,
 		policyPending: false,
 		promptRequirement,
+		scriptRegistry: paint.init.scriptRegistry ?? base.scriptRegistry,
 		signals: Object.freeze({ gpc: paint.payload.gpc }),
 		wording: paint.init.wording,
 	});

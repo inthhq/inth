@@ -36,6 +36,7 @@ import {
 	toVueActiveUI,
 } from '../display-data.model';
 import type { VueConsentDisplayData } from '../display-data.model';
+import { supersedePendingIABSave } from '../save-session-iab';
 import {
 	applyFirstPaintToSnapshot,
 	createFirstPaintSurface,
@@ -165,7 +166,10 @@ export const createDeferredContext = function createDeferredContext(
 
 	const activeUI = computed<ConsentActiveUI>({
 		get: () => toVueActiveUI(snapshot.value.activeUI),
-		set: (value) => showConsentSurface(handle.kernel, toKernelActiveUI(value)),
+		set: (value) => {
+			supersedePendingIABSave(handle.kernel);
+			showConsentSurface(handle.kernel, toKernelActiveUI(value));
+		},
 	});
 	const iabState = computed<Readonly<KernelIABState> | null>(
 		() => engineRef.value?.iabState.value ?? null

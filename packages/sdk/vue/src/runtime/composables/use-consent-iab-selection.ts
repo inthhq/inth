@@ -112,7 +112,10 @@ export const useConsentIabSave = function useConsentIabSave() {
 	const preferenceTab = useIabPreferenceTab();
 	const context = useConsentKernelContext();
 
-	return async (input: IabConsentSaveInput, tab?: IabPreferenceTab) => {
+	return async (
+		input: IabConsentSaveInput,
+		tab?: IabPreferenceTab
+	): Promise<boolean> => {
 		const controls = context.iab ?? getIABControls(kernel);
 		await controls?.whenReady?.();
 		if (controls !== (context.iab ?? getIABControls(kernel))) {
@@ -122,7 +125,7 @@ export const useConsentIabSave = function useConsentIabSave() {
 		}
 
 		if (!controls) {
-			return;
+			return false;
 		}
 		if (input === 'all' || input === 'none') {
 			if (tab) {
@@ -134,16 +137,17 @@ export const useConsentIabSave = function useConsentIabSave() {
 				controls.rejectAll();
 			}
 			await controls.save();
-			return;
+			return true;
 		}
 
 		if (!init.value?.gvl) {
-			return;
+			return false;
 		}
 		setVueRefValue(selection, {
 			...input,
 			preferenceCenterTab: tab ?? input.preferenceCenterTab,
 		});
 		await controls.save();
+		return true;
 	};
 };

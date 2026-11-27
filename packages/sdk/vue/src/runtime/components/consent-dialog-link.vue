@@ -61,7 +61,11 @@ const onClick = function onClick() {
 		activeUI.value = 'dialog';
 		return;
 	}
-	if (!optOutLink.value || optOutLink.value.variant === 'privacy-choices') {
+	if (
+		!optOutLink.value ||
+		optOutLink.value.variant === 'privacy-choices' ||
+		current.rightEntries.length === 0
+	) {
 		current.openSettings();
 		return;
 	}

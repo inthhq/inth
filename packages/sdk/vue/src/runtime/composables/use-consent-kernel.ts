@@ -1,10 +1,15 @@
 import type {
 	ConsentSnapshot,
 	OptOutResult,
+	OptOutState,
 	SaveUISource,
 } from '@inth/sdk/engine';
+import { getKernelSession } from '@inth/sdk/session';
+import { showConsentSurface } from '@inth/sdk/surface-actions';
 import { computed, inject } from 'vue';
+import type { ComputedRef } from 'vue';
 
+import { resolveSessionOptOut } from '../session-state.model';
 import { useSessionSurface } from '../session-surface';
 import {
 	symbolKernel,
@@ -52,13 +57,30 @@ export const usePrivacySignals = () => useSnapshotField('privacySignals');
 export const usePolicy = () => useSnapshotField('policy');
 
 /**
+ * Read the merged opt-out display state and receipt derived from the live
+ * policies session and current snapshot.
+ */
+export const useOptOutState = function useOptOutState(): ComputedRef<OptOutState> {
+	const kernel = useConsentKernel();
+	const snapshot = useConsentSnapshot();
+	const surface = useSessionSurface();
+	return computed(() => {
+		// Touch surface so live session state transitions recompute.
+		void surface.value;
+		return resolveSessionOptOut(getKernelSession(kernel), snapshot.value);
+	});
+};
+
+/**
  * Whether a policy is resolved for this visitor.
  */
 export const useHasConsentPolicy = () => {
 	const snapshot = useConsentSnapshot();
 	const surface = useSessionSurface();
 	return computed(
-		() => snapshot.value.policy !== null || surface.value?.envelope !== null
+		() =>
+			snapshot.value.policy !== null ||
+			(surface.value?.envelope ?? null) !== null
 	);
 };
 
@@ -86,7 +108,7 @@ export const useHasConsentUi = () => {
 		}
 		return (
 			snapshot.value.policy?.adapters?.some((a) => a.kind === 'iab-tcf') ===
-				true && snapshot.value.firstLayer !== 'none'
+			true
 		);
 	});
 };
@@ -99,6 +121,7 @@ export const useHasConsentPreferences = () => {
 		() =>
 			snapshot.value.externalPermissions !== undefined ||
 			Boolean(surface.value?.settings) ||
+			(surface.value?.rightEntries.length ?? 0) > 0 ||
 			snapshot.value.policy?.adapters?.some((a) => a.kind === 'iab-tcf') ===
 				true
 	);
@@ -111,11 +134,21 @@ export const useConsentRestrictions = () => useSnapshotField('restrictions');
 export const useDismissNotice = () => useConsentKernel().commands.dismissNotice;
 
 /**
- * Exercise available opt-out rights through the policies session.
+ * Exercise available opt-out rights through the policies session, falling
+ * back to opening the preference dialog under policies that do not offer an
+ * opt-out right (or when an external CMP owns consent).
  */
 export const useOptOut = function useOptOut(): (context?: {
 	uiSource?: SaveUISource;
 }) => Promise<OptOutResult> {
 	const kernel = useConsentKernel();
-	return (context) => kernel.commands.optOut(context);
+	return (context) => {
+		const snap = kernel.getSnapshot();
+		const state = resolveSessionOptOut(getKernelSession(kernel), snap);
+		if (!state.available || snap.externalPermissions !== undefined) {
+			showConsentSurface(kernel, 'dialog');
+			return Promise.resolve({ ok: false });
+		}
+		return kernel.commands.optOut(context);
+	};
 };

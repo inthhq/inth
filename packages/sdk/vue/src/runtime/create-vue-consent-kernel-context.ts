@@ -51,6 +51,7 @@ import {
 import type { VueConsentDisplayData } from './display-data.model';
 import { pickAllowedInitHeaders } from './init-headers.model';
 import { resolveSessionContract } from './modes.model';
+import { supersedePendingIABSave } from './save-session-iab';
 import { createVueSurfaceAdapter } from './session-adapter';
 import {
 	applyFirstPaintToSnapshot,
@@ -344,12 +345,16 @@ export const createVueConsentKernelContext =
 			followIabStore();
 		});
 
-		const init = computed<VueConsentDisplayData | undefined>((previous) =>
-			reuseDisplayData(
-				snapshotToDisplayData(snapshot.value, iabState.value),
+		const init = computed<VueConsentDisplayData | undefined>((previous) => {
+			const liveSession = getKernelSession(kernel);
+			const territory =
+				liveSession?.view?.resolution?.place?.territory ??
+				options.firstPaint?.init.resolution?.place?.territory;
+			return reuseDisplayData(
+				snapshotToDisplayData(snapshot.value, iabState.value, territory),
 				previous
-			)
-		);
+			);
+		});
 
 		let activeController: SurfaceController | null = null;
 		let unsubscribeController: (() => void) | null = null;
@@ -357,6 +362,7 @@ export const createVueConsentKernelContext =
 		const activeUI = computed<ConsentActiveUI>({
 			get: () => toVueActiveUI(snapshot.value.activeUI),
 			set: (value) => {
+				supersedePendingIABSave(kernel);
 				showConsentSurface(kernel, toKernelActiveUI(value));
 			},
 		});

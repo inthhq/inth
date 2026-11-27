@@ -10,7 +10,6 @@ import type {
 	HeadlessIABDisplayStackRow,
 } from '@inth/sdk/iab/headless';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
-import { saveIABConsentSurface } from '@inth/sdk/surface-actions';
 import { isDialogDismissKey } from '@inth/sdk/ui/primitives/dialog';
 
 import '@inth/sdk/ui/styles/components/iab-consent-dialog.css';
@@ -41,6 +40,7 @@ import { useConsentScrollLock } from '../composables/use-consent-scroll-lock';
 import { useIabPreferenceTab } from '../composables/use-iab-preference-tab';
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from '../primitives';
 import { useFocusTrap } from '../primitives/use-focus-trap';
+import { saveSessionIABSurface } from '../save-session-iab';
 import { slotAttrs } from '../utils/slot-attrs';
 import ConsentActions from './actions.vue';
 import IabFeatureItem from './iab-feature-item.vue';
@@ -68,7 +68,11 @@ const preferenceTab = useIabPreferenceTab();
 const kernel = useConsentKernel();
 const saveIab = useConsentIabSave();
 const save = (...args: Parameters<typeof saveIab>) =>
-	saveIABConsentSurface(kernel, () => saveIab(...args));
+	saveSessionIABSurface(
+		kernel,
+		() => kernelContext.iabState.value?.tcString,
+		() => saveIab(...args)
+	);
 
 const initValue = computed(() => toValue(init));
 const textDirection = computed(() =>

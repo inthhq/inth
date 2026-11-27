@@ -13,9 +13,11 @@ export const useRequestRegion =
 		const context = useConsentKernelContext();
 		return computed(() => ({
 			country:
+				context.init.value?.location?.countryCode ??
 				context.snapshot.value.location?.countryCode ??
 				context.snapshot.value.overrides.country,
 			region:
+				context.init.value?.location?.regionCode ??
 				context.snapshot.value.location?.regionCode ??
 				context.snapshot.value.overrides.region,
 		}));

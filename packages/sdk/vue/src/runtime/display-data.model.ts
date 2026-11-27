@@ -10,6 +10,8 @@ import type { ConsentSnapshot, KernelActiveUI } from '@inth/sdk/engine';
 import type { ConsentActiveUI } from '@inth/sdk/schema/config';
 import type { InitOutput } from '@inth/sdk/schema/types';
 
+import { resolveSessionLocation } from './session-state.model';
+
 /** Translation, location, IAB and branding data derived from the policies session snapshot. */
 export type VueConsentDisplayData = Pick<
 	InitOutput,
@@ -105,21 +107,33 @@ const translationsFor = (
 /** @internal */
 export const snapshotToDisplayData = function snapshotToDisplayData(
 	snapshot: ConsentSnapshot,
-	iabState?: ConsentSnapshot['iab']
+	iabState?: ConsentSnapshot['iab'],
+	territory?: string | null
 ): VueConsentDisplayData | undefined {
 	const wording = snapshot.wording as { language?: string } | null;
-	const language = wording?.language ?? snapshot.overrides.language;
+	const language =
+		wording?.language ??
+		snapshot.overrides.language ??
+		snapshot.translations?.language;
 	const hasPolicy = snapshot.policy !== null;
-	if (!hasPolicy && !snapshot.location && !iabState?.gvl && !snapshot.wording) {
+	const location = resolveSessionLocation(territory, snapshot.location);
+	if (!hasPolicy && !location && !iabState?.gvl && !snapshot.wording) {
 		return undefined;
 	}
+	const translations = snapshot.translations?.translations
+		? {
+				language: language ?? snapshot.translations.language,
+				translations: snapshot.translations
+					.translations as VueConsentDisplayData['translations']['translations'],
+			}
+		: translationsFor(language);
 	return {
 		branding: snapshot.branding,
 		cmpId: iabState?.cmpId ?? undefined,
 		customVendors: iabState?.customVendors,
 		gvl: iabState?.gvl ?? undefined,
 		gvlReference: iabState?.gvlReference,
-		location: snapshot.location ?? EMPTY_LOCATION,
-		translations: translationsFor(language),
+		location: location ?? EMPTY_LOCATION,
+		translations,
 	};
 };

@@ -78,6 +78,8 @@ export const serverScriptStartHead = async function serverScriptStartHead(
 			...config,
 			prefetch: {
 				initialFirstPaint: firstPaint.payload,
+				initialPolicyPending: false,
+				initialScriptRegistry: firstPaint.init.scriptRegistry,
 				now: firstPaint.now,
 			},
 		});
@@ -145,16 +147,22 @@ const markEnginePreload = function markEnginePreload(
 	});
 };
 
-const canDeferSessionEngine = function canDeferSessionEngine(
+/**
+ * Whether a Nuxt server render can defer loading the policies session engine
+ * chunk until after hydration / first user interaction.
+ *
+ * @internal
+ */
+export const canDeferSessionEngine = function canDeferSessionEngine(
 	firstPaint: NuxtFirstPaint,
 	config: Partial<RuntimeConsentConfig>
 ): boolean {
-	if (firstPaint.payload.firstLayer === 'none') {
+	if (firstPaint.payload.firstLayer !== 'choice') {
 		return false;
 	}
 	if (
 		config.consentSource ||
-		config.networkBlocker ||
+		(config.networkBlocker && config.networkBlocker.enabled !== false) ||
 		config.clearOnRevocation ||
 		config.gpp ||
 		config.experiment ||
@@ -163,6 +171,26 @@ const canDeferSessionEngine = function canDeferSessionEngine(
 		firstPaint.init.policy.adapters.some((a) => a.kind === 'iab-tcf')
 	) {
 		return false;
+	}
+	if (config.scripts?.length) {
+		const openSet = new Set<string>(firstPaint.payload.open);
+		const serverStart = config.scriptLoader?.serverStart !== false;
+		const needsEngineForScript = config.scripts.some((script) => {
+			const purpose = script.purpose ?? script.category;
+			const key =
+				script.operation ??
+				(script.service
+					? `service:${script.service}`
+					: purpose
+						? `purpose:${purpose}`
+						: undefined);
+			const isOpen =
+				script.alwaysLoad === true || (key !== undefined && openSet.has(key));
+			return isOpen && !(serverStart && script.serverStart && script.src);
+		});
+		if (needsEngineForScript) {
+			return false;
+		}
 	}
 	return true;
 };
