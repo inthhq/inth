@@ -8,6 +8,7 @@
 
 import type { Control, Envelope } from '@inth/policy-packs/envelope';
 import { grantGranularity, migratedDenial } from '@inth/policy-packs/gate';
+import { restrictionCovers } from '@inth/policy-packs/state';
 import type { Action, SessionState } from '@inth/policy-packs/state';
 import type {
 	Activity,
@@ -425,35 +426,32 @@ const preselectedDecisions = function preselectedDecisions(
 	return out;
 };
 
-const filterPreselectedAgainstOff = function filterPreselectedAgainstOff(
-	preselected: readonly V3Decision[],
+/**
+ * The expanding decisions a save may send beside its own restrictive ones.
+ * The engine refuses a whole grant when a refusal recorded after the view
+ * covers any part of its target, and a save's refusals are recorded first.
+ * So a decision that one of them covers could never take effect, and would
+ * take the rest of its act down with it: it is left out, and the switch
+ * stays as the refusal leaves it. A separate refusal covers only the same
+ * separate constraint (D23).
+ */
+export const dropCoveredByRefusals = function dropCoveredByRefusals(
+	policy: ResolvedPolicy,
+	expanding: readonly V3Decision[],
 	off: readonly V3Decision[]
 ): V3Decision[] {
-	if (preselected.length === 0 || off.length === 0) {
-		return [...preselected];
+	if (expanding.length === 0 || off.length === 0) {
+		return [...expanding];
 	}
 	const offKeys = new Set(off.map(decisionKey));
-	const offOrdinaryOps = new Set<string>();
-	const offPurposes = new Set<Purpose>();
-	for (const d of off) {
-		if (d.activity !== undefined) {
-			continue;
-		}
-		if (d.operation.startsWith(PURPOSE_PREFIX)) {
-			offPurposes.add(d.purpose);
-		} else {
-			offOrdinaryOps.add(d.operation);
-		}
-	}
-	return preselected.filter((d) => {
-		if (offKeys.has(decisionKey(d))) {
-			return false;
-		}
-		if (d.activity === undefined && !d.operation.startsWith(PURPOSE_PREFIX)) {
-			return !offOrdinaryOps.has(d.operation) && !offPurposes.has(d.purpose);
-		}
-		return true;
-	});
+	const ordinaryOff = off.filter((d) => d.activity === undefined);
+	return expanding.filter(
+		(d) =>
+			!offKeys.has(decisionKey(d)) &&
+			!ordinaryOff.some((r) =>
+				restrictionCovers(policy, r.operation, d.operation)
+			)
+	);
 };
 
 /**
@@ -488,21 +486,18 @@ export const saveActs = function saveActs(
 			...switchDecisions(policy, state, env, control, value)
 		);
 	}
-	const offKeys = new Set(off.map(decisionKey));
-	const keptOn = on.filter((d) => !offKeys.has(decisionKey(d)));
-	if (includePreselected) {
-		keptOn.push(
-			...filterPreselectedAgainstOff(
-				preselectedDecisions(
+	const candidates = includePreselected
+		? [
+				...on,
+				...preselectedDecisions(
 					policy,
 					state,
 					env,
 					excludedPreselected ?? draft
 				),
-				off
-			)
-		);
-	}
+			]
+		: on;
+	const keptOn = dropCoveredByRefusals(policy, candidates, off);
 	return [
 		...restrictiveActs(state, env, off, controlId),
 		...grantAct(keptOn, controlId),

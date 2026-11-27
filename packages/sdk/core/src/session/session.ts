@@ -88,6 +88,7 @@ import {
 	acceptAllActs,
 	consentStepActs,
 	dismissActs,
+	dropCoveredByRefusals,
 	exerciseRightActs,
 	liftRightActs,
 	objectionActs,
@@ -7397,12 +7398,6 @@ const retryClearQuietly = async function retryClearQuietly(
 // ---------------------------------------------------------------------------
 // Facade
 
-const decisionKeyOf = (d: {
-	operation: string;
-	purpose: string;
-	activity?: string;
-}): string => `${d.operation}|${d.purpose}|${d.activity ?? ''}`;
-
 type SavePlan =
 	| { ok: false; reason: 'stale-view' }
 	| {
@@ -7451,38 +7446,22 @@ const groupSaveByCapture = function groupSaveByCapture(
 	return groups;
 };
 
+/** Drops, from each expanding draft, the decisions a refusal of the same save covers. */
 const filterOutOffDecisions = (
+	policy: ClientPolicy,
 	expanding: readonly SubmittedDraft[],
 	offDecisions: readonly V3Decision[]
 ): SubmittedDraft[] => {
-	const offKeys = new Set(offDecisions.map(decisionKeyOf));
-	const offOrdinaryOps = new Set<string>();
-	const offPurposes = new Set<string>();
-	for (const d of offDecisions) {
-		if (d.activity !== undefined) {
-			continue;
-		}
-		if (d.operation.startsWith('purpose:')) {
-			offPurposes.add(d.purpose);
-		} else {
-			offOrdinaryOps.add(d.operation);
-		}
-	}
 	const out: SubmittedDraft[] = [];
 	for (const draft of expanding) {
-		const kept = draft.decisions?.filter((d) => {
-			if (offKeys.has(decisionKeyOf(d))) {
-				return false;
-			}
-			if (d.activity === undefined && !d.operation.startsWith('purpose:')) {
-				return !offOrdinaryOps.has(d.operation) && !offPurposes.has(d.purpose);
-			}
-			return true;
-		});
-		if (kept !== undefined && kept.length === 0) {
+		if (draft.decisions === undefined) {
+			out.push(draft);
 			continue;
 		}
-		out.push(kept === undefined ? draft : { ...draft, decisions: kept });
+		const kept = dropCoveredByRefusals(policy, draft.decisions, offDecisions);
+		if (kept.length > 0) {
+			out.push({ ...draft, decisions: kept });
+		}
 	}
 	return out;
 };
@@ -7531,7 +7510,7 @@ const planMultiViewSave = function planMultiViewSave(
 			}
 		}
 	}
-	const filtered = filterOutOffDecisions(expanding, offDecisions);
+	const filtered = filterOutOffDecisions(policy, expanding, offDecisions);
 	const views: ViewCheck[] = [];
 	for (const [seen] of entries) {
 		if (seen === undefined) {
