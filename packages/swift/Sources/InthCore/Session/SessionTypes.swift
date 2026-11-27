@@ -101,7 +101,7 @@ public enum SessionHasTarget: Equatable, Hashable, Sendable {
 
 // MARK: - Press & Save Types
 
-public enum SessionPressFailure: String, Codable, Equatable, Hashable, Sendable {
+public enum SessionPressFailure: String, Error, Codable, Equatable, Hashable, Sendable {
     case staleView = "stale-view"
     case notInEnvelope = "not-in-envelope"
     case locked

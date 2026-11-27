@@ -140,6 +140,7 @@ public final class ConsentSession: @unchecked Sendable {
     var disposed: Bool = false
     var stateSeq: Int = 0
     var initSeq: Int = 0
+    var lastInitQuery: SessionInitQuery?
     var isFlushing: Bool = false
     var flushAgain: Bool = false
     var flushWaiters: [CheckedContinuation<Void, Never>] = []
@@ -1370,6 +1371,7 @@ public final class ConsentSession: @unchecked Sendable {
         let output = try await transport.fetchInit(query)
         lock.withLock {
             guard seq == initSeq else { return }
+            lastInitQuery = query
             clock.anchor(output.serverTime)
             view = SessionPolicyView.from(output)
             if let store = options.store, let data = try? JSONEncoder().encode(output) {
@@ -1379,12 +1381,10 @@ public final class ConsentSession: @unchecked Sendable {
     }
 
     func initForCurrentInputs() async throws {
-        while true {
+        for _ in 0 ..< 4 {
             let needsRefresh = lock.withLock { () -> Bool in
-                guard let currentView = view else { return false }
-                let ageMatches = viewMatchesCurrentAgeLocked(currentView)
-                let langMatches = language == nil || currentView.wording.language == language
-                return !ageMatches || !langMatches
+                guard let last = lastInitQuery else { return false }
+                return initQueryLocked() != last
             }
             if !needsRefresh { return }
             try await runInit()
