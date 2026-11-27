@@ -280,7 +280,9 @@ export class ConsentDialogTrigger {
 	/** @internal */
 	protected readonly visible = computed(() =>
 		isTriggerVisible({
-			dialogOpen: this.consent.activeUI() === 'dialog',
+			dialogOpen:
+				this.consent.activeUI() === 'dialog' ||
+				this.consent.optOutConfirmationOpen(),
 			hasConsentPreferences:
 				this.consent.hasConsentPreferences() ||
 				this.#session.state().settings !== null,

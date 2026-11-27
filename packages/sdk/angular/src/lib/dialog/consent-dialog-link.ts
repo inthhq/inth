@@ -197,7 +197,7 @@ export class ConsentDialogLink {
 		event.preventDefault();
 		const link = this.optOutLink();
 		if (link && link.variant !== 'privacy-choices') {
-			this.#session.optOut();
+			void this.consent.requestOptOut();
 		} else {
 			this.#session.openSettings();
 		}

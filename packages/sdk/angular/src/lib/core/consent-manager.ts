@@ -53,7 +53,13 @@ import type {
 	SessionGateResult,
 	SessionView,
 } from '@inth/sdk/session';
-import { showConsentSurface } from '@inth/sdk/surface-actions';
+import {
+	hasOptOutConfirmationHost,
+	isOptOutConfirmationOpen,
+	optOutConsentSurface,
+	showConsentSurface,
+	subscribeOptOutConfirmation,
+} from '@inth/sdk/surface-actions';
 import {
 	applyExperimentAssignment,
 	applyExperimentTheme,
@@ -205,7 +211,10 @@ export class ConsentManager {
 	readonly #stagedPolicyHash = signal<string | null>(null);
 	readonly #consentListeners = new Set<(state: ConsentState) => void>();
 	readonly #injector = inject(Injector);
+	readonly #optOutConfirmationOpen = signal(false);
+	readonly #hasStandaloneOptOutConfirmation = signal(false);
 	#unsubscribeKernel: () => void = noop;
+	#unsubscribeOptOutConfirmation: () => void = noop;
 	#saveToken: symbol | null = null;
 
 	/** The runtime this manager renders, owned or handed in. */
@@ -298,6 +307,12 @@ export class ConsentManager {
 	readonly noticeDismissal: Signal<ConsentSnapshot['noticeDismissal']>;
 	/** Merged opt-out display state and receipt derived from the policies session. */
 	readonly optOutState: Signal<OptOutState>;
+	/** Whether the post-opt-out confirmation view is currently open. */
+	readonly optOutConfirmationOpen: Signal<boolean> =
+		this.#optOutConfirmationOpen.asReadonly();
+	/** Whether a standalone `<inth-opt-out-confirmation>` host is mounted. @internal */
+	readonly ɵhasStandaloneOptOutConfirmation: Signal<boolean> =
+		this.#hasStandaloneOptOutConfirmation.asReadonly();
 	/** GPC and other privacy signals. */
 	readonly privacySignals: Signal<ConsentSnapshot['privacySignals']>;
 	/** Restrictions the policy applies. */
@@ -562,6 +577,7 @@ export class ConsentManager {
 			this.#unsubscribeIabStore = null;
 			unsubscribeRuntime();
 			this.#unsubscribeKernel();
+			this.#unsubscribeOptOutConfirmation();
 			owned?.dispose();
 		});
 	}
@@ -640,28 +656,8 @@ export class ConsentManager {
 	 * without opt-out rights (or an external CMP), opens the preference dialog
 	 * instead.
 	 */
-	async requestOptOut(context?: {
-		uiSource?: SaveUISource;
-	}): Promise<OptOutResult> {
-		const kernel = untracked(this.#kernel);
-		const before = kernel.getSnapshot();
-		if (before.externalPermissions !== undefined) {
-			showConsentSurface(kernel, 'dialog');
-			return { ok: false, reason: 'not-available' };
-		}
-		const { available } = untracked(this.optOutState);
-		const pending = kernel.commands.optOut({
-			uiSource: context?.uiSource ?? before.activeUI,
-		});
-		if (!available) {
-			showConsentSurface(kernel, 'dialog');
-			return await pending;
-		}
-		const result = await pending;
-		if (!result.ok && result.reason === 'not-available') {
-			showConsentSurface(kernel, 'dialog');
-		}
-		return result;
+	requestOptOut(context?: { uiSource?: SaveUISource }): Promise<OptOutResult> {
+		return optOutConsentSurface(untracked(this.#kernel), context);
 	}
 
 	/** Whether a save is currently in flight (keeps optimistic close). @internal */
@@ -836,7 +832,19 @@ export class ConsentManager {
 
 	#follow(kernel: ConsentKernel): void {
 		this.#unsubscribeKernel();
+		this.#unsubscribeOptOutConfirmation();
 		this.#kernel.set(kernel);
+		const syncConfirmation = () => {
+			this.#optOutConfirmationOpen.set(isOptOutConfirmationOpen(kernel));
+			this.#hasStandaloneOptOutConfirmation.set(
+				hasOptOutConfirmationHost(kernel)
+			);
+		};
+		syncConfirmation();
+		this.#unsubscribeOptOutConfirmation = subscribeOptOutConfirmation(
+			kernel,
+			syncConfirmation
+		);
 		const emit = (snapshot: ConsentSnapshot) => {
 			// On server before the engine runs, keep a first-paint snapshot set by `#prepareServerBoot`.
 			const fp = untracked(this.#firstPaint);
