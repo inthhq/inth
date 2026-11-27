@@ -276,14 +276,15 @@ export class IABConsentBanner {
 		resolveIABCopy(this.#consent.copy())
 	);
 	/** @internal */
-	protected readonly textDirection = computed(() =>
-		getTextDirection(
-			this.#consent.wording()?.language ??
+	protected readonly textDirection = computed(() => {
+		const wording = this.#consent.wording() as { language?: string } | null;
+		return getTextDirection(
+			wording?.language ??
 				this.#consent.overrides().language ??
 				this.#consent.options().i18n?.locale ??
 				this.#consent.translations()?.language
-		)
-	);
+		);
+	});
 	readonly #shouldShow = computed(
 		() =>
 			this.#consent.hasConsentUi() &&

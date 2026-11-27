@@ -87,6 +87,16 @@ import {
 	resolveSessionVendorChoice,
 } from './session-state.model';
 
+const wordingLanguageOf = (
+	wording: ConsentSnapshot['wording']
+): string | undefined => {
+	if (!wording || typeof wording !== 'object' || !('language' in wording)) {
+		return undefined;
+	}
+	const { language } = wording as { language?: unknown };
+	return typeof language === 'string' ? language : undefined;
+};
+
 const resolveOptionsCopy = function resolveOptionsCopy(
 	snapshot: ConsentSnapshot,
 	i18n: InthResolvedOptions['i18n']
@@ -96,12 +106,12 @@ const resolveOptionsCopy = function resolveOptionsCopy(
 		return resolveSurfaceTranslations(snapshot);
 	}
 	const lang =
-		snapshot.wording?.language ??
+		wordingLanguageOf(snapshot.wording) ??
 		snapshot.overrides.language ??
 		i18n.locale ??
 		snapshot.translations?.language ??
 		'en';
-	const base = lang.split('-')[0];
+	const [base] = lang.split('-');
 	const picked =
 		messages[lang] ??
 		(base ? messages[base] : undefined) ??
@@ -675,7 +685,7 @@ export class ConsentManager {
 			showConsentSurface(kernel, 'dialog');
 			return { ok: false, reason: 'not-available' };
 		}
-		const available = untracked(this.optOutState).available;
+		const { available } = untracked(this.optOutState);
 		const pending = kernel.commands.optOut({
 			uiSource: context?.uiSource ?? before.activeUI,
 		});
@@ -725,9 +735,8 @@ export class ConsentManager {
 				return;
 			}
 			const input = type === 'all' ? 'all' : 'none';
-			const result = await kernel.commands.save(input, {
-				...(wasOpen ? { uiSource: beforeUI } : {}),
-			});
+			const saveContext = wasOpen ? { uiSource: beforeUI } : undefined;
+			const result = await kernel.commands.save(input, saveContext);
 			if (!result.ok) {
 				throw new Error('Unable to save preferences.');
 			}
