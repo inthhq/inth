@@ -607,10 +607,10 @@ export const DecisionsSchema = v.array(
 	})
 );
 
-const AdapterRecordSchema = strictObject({
-	kind: v.string(),
-	nativeInput: v.nullable(HashSchema),
-	output: HashSchema,
+export const AdapterRecordSchema = strictObject({
+	kind: v.picklist(ADAPTER_KINDS),
+	nativeInput: v.nullable(v.string()),
+	output: v.string(),
 	version: v.string(),
 });
 

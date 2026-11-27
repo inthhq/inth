@@ -14,6 +14,7 @@ import { compareStrings } from './internal/order';
 import { compareInstants } from './period';
 import type {
 	Activity,
+	AdapterKind,
 	Hash,
 	Id,
 	Instant,
@@ -85,6 +86,23 @@ export interface Observed {
 	pending: readonly string[];
 }
 
+/** One adapter record carried on an act (plain strings, uncapped here). */
+export interface ActAdapterRecord {
+	kind: AdapterKind;
+	version: string;
+	nativeInput: string | null;
+	output: string;
+}
+
+/** One adapter record held in session state for a scope and kind. */
+export interface StoredAdapterRecord {
+	version: string;
+	nativeInput: string | null;
+	output: string;
+	requestId: string;
+	seq: number;
+}
+
 /** One act as recorded (spec §6 `EventBase`, the fields state reads). */
 export interface Act {
 	requestId: string;
@@ -122,6 +140,8 @@ export interface Act {
 	 * observation, counted against a lift only when the act was built after it.
 	 */
 	observedSignals?: readonly 'gpc'[];
+	/** Adapter records carried with the act (e.g. TC / AC strings). */
+	adapters?: readonly ActAdapterRecord[];
 }
 
 export type GrantBy = 'subject' | 'guardian' | 'agent';
@@ -259,6 +279,10 @@ export interface SessionState {
 		scope: Scope;
 		at: Instant;
 	}[];
+	/** Latest stored adapter record per scope and kind; never read by `gate` or `envelope`. */
+	adapters: Readonly<
+		Record<Scope, Readonly<Partial<Record<AdapterKind, StoredAdapterRecord>>>>
+	>;
 	log: readonly LogEntry[];
 }
 
@@ -285,6 +309,7 @@ const TWO_STEP_WINDOW: Period = 'PT15M';
 export const initialState = function initialState(): SessionState {
 	return {
 		acknowledgements: [],
+		adapters: { device: {}, 'known-person': {} },
 		cleared: { objections: [], refusals: [], rights: [] },
 		grants: [],
 		lastApplied: { device: null, 'known-person': null },
@@ -562,6 +587,30 @@ export interface Transition {
 const actKey = (act: Act): string =>
 	act.idempotencyKey ?? `${act.requestId}#${act.step ?? 0}`;
 
+const nextScopeAdapters = function nextScopeAdapters(
+	current: Readonly<Partial<Record<AdapterKind, StoredAdapterRecord>>>,
+	act: Act,
+	seq: number,
+	changedGrantOrRefusal: boolean
+): Readonly<Partial<Record<AdapterKind, StoredAdapterRecord>>> {
+	const carried = act.adapters ?? [];
+	if (!changedGrantOrRefusal && carried.length === 0) {
+		return current;
+	}
+	const next: Partial<Record<AdapterKind, StoredAdapterRecord>> =
+		changedGrantOrRefusal ? {} : { ...current };
+	for (const record of carried) {
+		next[record.kind] = {
+			nativeInput: record.nativeInput,
+			output: record.output,
+			requestId: act.requestId,
+			seq,
+			version: record.version,
+		};
+	}
+	return next;
+};
+
 const commit = function commit(
 	state: SessionState,
 	act: Act,
@@ -570,11 +619,30 @@ const commit = function commit(
 ): Transition {
 	const seq = state.seq + 1;
 	const revision = `r${seq}`;
+	const grantsChanged =
+		next.grants !== undefined &&
+		(next.grants.length !== state.grants.length ||
+			next.grants.some((g, i) => g !== state.grants[i]));
+	const refusalsChanged =
+		next.refusals !== undefined &&
+		(next.refusals.length !== state.refusals.length ||
+			next.refusals.some((r, i) => r !== state.refusals[i]));
+	const scopeAdapters = nextScopeAdapters(
+		state.adapters[scope],
+		act,
+		seq,
+		grantsChanged || refusalsChanged
+	);
+	const adapters =
+		scopeAdapters === state.adapters[scope]
+			? state.adapters
+			: { ...state.adapters, [scope]: scopeAdapters };
 	return {
 		effective: true,
 		state: {
 			...state,
 			...next,
+			adapters,
 			lastApplied: {
 				...state.lastApplied,
 				[scope]: { requestId: act.requestId, revision },

@@ -360,6 +360,10 @@
 				},
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -738,6 +742,10 @@
 				},
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -1019,6 +1027,10 @@
 				},
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -1302,6 +1314,10 @@
 				},
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -1596,6 +1612,10 @@
 				},
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -1890,6 +1910,10 @@
 				},
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -2173,6 +2197,10 @@
 				},
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -2472,6 +2500,10 @@
 				},
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -2752,6 +2784,10 @@
 				},
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -3078,6 +3114,10 @@
 				},
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -3402,6 +3442,10 @@
 				},
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -3783,6 +3827,10 @@
 				},
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -4078,6 +4126,10 @@
 				},
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -4414,6 +4466,10 @@
 				},
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
