@@ -39,7 +39,12 @@
 	// the panel alone does not. The provider renders the runtime it is
 	// handed and carries no code to create one, so the island downloads none
 	// of the consent engine.
-	import { ConsentDialog, OptOutConfirmation } from '@inth/svelte';
+	import {
+		ConsentDialog,
+		OptOutConfirmation,
+		setConsentSession,
+	} from '@inth/svelte';
+	import type { SvelteConsentSession } from '@inth/svelte';
 	import { ConsentRuntimeProvider } from '@inth/svelte/dialog-panel';
 	import type { Component } from 'svelte';
 
@@ -49,6 +54,7 @@
 		kind = 'preferences',
 		tab,
 		legalLinks,
+		session,
 	}: {
 		options: Record<string, unknown>;
 		runtime: ConsentRuntime;
@@ -57,7 +63,13 @@
 		tab?: 'purposes' | 'vendors';
 		/** Which legal links the preferences dialog shows. */
 		legalLinks?: (keyof LegalLinks)[] | null;
+		/** The page's consent session, for the preference dialog. */
+		session?: { session: SvelteConsentSession };
 	} = $props();
+
+	if (session?.session) {
+		setConsentSession(session.session);
+	}
 
 	// A page with `<OptOutConfirmation />` asks for the standalone
 	// confirmation, as React's `<OptOutConfirmation />` shows it. Mounting

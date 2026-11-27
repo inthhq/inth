@@ -11,18 +11,26 @@
 	`start()`/`dispose()` to the owner.
 -->
 <script setup lang="ts">
+import { provideConsentSession } from '@inth/vue';
+import type { VueConsentSession } from '@inth/vue';
 import ConsentDialog from '@inth/vue/runtime/components/consent-dialog.vue';
 import OptOutConfirmation from '@inth/vue/runtime/components/opt-out-confirmation.vue';
 import { defineAsyncComponent } from 'vue';
 
-withDefaults(
+const props = withDefaults(
 	defineProps<{
 		kind?: 'preferences' | 'iab';
 		/** Which IAB preference-centre tab to open on. */
 		tab?: 'purposes' | 'vendors';
+		/** The page's consent session, for the preference dialog. */
+		session?: VueConsentSession;
 	}>(),
-	{ kind: 'preferences', tab: undefined }
+	{ kind: 'preferences', session: undefined, tab: undefined }
 );
+
+if (props.session) {
+	provideConsentSession(() => props.session);
+}
 
 // A page with `<OptOutConfirmation />` asks for the standalone
 // confirmation, as React's `<OptOutConfirmation />` shows it. Mounting

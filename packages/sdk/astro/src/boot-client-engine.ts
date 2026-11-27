@@ -876,15 +876,9 @@ const createClient = function createClient(
 			}
 			const surfaces = pendingSurfaces && (await pendingSurfaces);
 			if (surfaces) {
-				// On contract 2 the envelope, not the contract-1 rule, says
-				// whether there is anything to show.
+				// On the policies session, the envelope says whether there is
+				// anything to show.
 				if (disposed || surfaces.controller.getState().envelope === null) {
-					return;
-				}
-				if (options.ui !== 'react') {
-					console.error(
-						`@inth/astro: the contract-2 preference dialog renders with ui: 'react'; the ${options.ui} dialog does not read a session yet.`
-					);
 					return;
 				}
 			} else {
