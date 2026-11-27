@@ -181,5 +181,5 @@ export const defaultRuntimeModules: ConsentRuntimeModules = {
 export const createConsentRuntime = function createConsentRuntime(
 	options: WithProjectUrl<ConsentRuntimeOptions>
 ): ConsentRuntime {
-	return assembleConsentRuntime(options, defaultRuntimeModules).runtime;
+	return assembleConsentRuntime(options, defaultRuntimeModules);
 };
