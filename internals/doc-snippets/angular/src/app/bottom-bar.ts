@@ -11,9 +11,7 @@ import { ConsentDialog } from '@inth/angular/consent-dialog';
 		<inth-consent-banner
 			[container]="{ type: 'banner', edge: 'bottom' }"
 			edgeStyle="flush"
-			heading="Your privacy"
-			rejectButtonText="Reject optional"
-			[layout]="[['reject', 'accept'], 'customize']"
+			[blockUntilChoice]="false"
 		/>
 		<inth-consent-dialog />
 	`,

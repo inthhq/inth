@@ -53,14 +53,8 @@ On phones, Preferences and each category's vendor list open as nested sheets
 over the dialog.
 
 While Global Privacy Control is active under a policy that maps it, the
-signal-restricted categories stay off and their switches are disabled with
-the GPC note. Read the same state and receipt from
-`ConsentManager.optOutState()`.
-
-After a one-click opt-out, from a "Do Not Sell" link or
-`ConsentManager.requestOptOut()`, the dialog opens on its receipt with focus
-there. A standalone `<inth-opt-out-confirmation>` you mounted still shows
-itself instead.
+signal-restricted categories stay off and their controls show the GPC note.
+Read the active signals from `ConsentManager.signals()`.
 
 ## Inputs
 
@@ -69,7 +63,6 @@ itself instead.
 | `open` | `boolean` | follows `activeUI()` | Controlled visibility. See [control the open state](#control-the-open-state). |
 | `showTrigger` | `boolean` or `ConsentDialogTriggerOptions` | `false` | Renders a floating `<inth-consent-dialog-trigger>` with the dialog. |
 | `legalLinks` | array of `LegalLinks` keys, or `null` | shown | The footer shows the Cookie Policy under a choice regime and the Privacy Policy under an opt-out regime. `null` hides it; an array shows it only when its key is listed. |
-| `models` | `Model[]` | `['opt-in', 'opt-out', 'none']` | Policy models handled. IAB uses `<inth-iab-consent-dialog>`. |
 | `noStyle` | `boolean` | provider `noStyle` | Drops `inth` classes. |
 | `disableAnimation` | `boolean` | provider value | Shows the backdrop, card and phone sheets without motion. |
 

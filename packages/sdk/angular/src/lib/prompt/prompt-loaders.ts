@@ -9,11 +9,10 @@ import { InjectionToken } from '@angular/core';
 import type { Type } from '@angular/core';
 import type {
 	ConsentContainer,
-	Model,
 	PresentationAction,
-	ResolvedConsentPresentation,
 } from '@inth/sdk/engine';
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
+import type { SurfaceLayout } from '@inth/sdk/ui/utils/envelope-surface';
 
 import type { SurfaceStyleSheet } from '../core/consent-styles';
 import type { LegalLinkSelection } from '../shared/inline-legal-links';
@@ -29,23 +28,12 @@ export interface ContainerModule {
 
 /** What the stock `<inth-consent-banner>` passes on to the prompt. */
 export interface PromptSurfaceOptions {
-	readonly container: NonNullable<ResolvedConsentPresentation['container']>;
-	/**
-	 * The first-layer actions the policy allows, in the host's order and
-	 * groups (`layout` on the stock banner).
-	 */
+	readonly container: SurfaceLayout;
 	readonly actionGroups: readonly (readonly PresentationAction[])[];
 	readonly noStyle: boolean;
 	readonly disableAnimation: boolean;
 	readonly legalLinks: LegalLinkSelection | undefined;
 	readonly hideBranding: boolean;
-	readonly models: readonly Model[];
-	readonly heading: string | undefined;
-	readonly description: string | undefined;
-	readonly rejectButtonText: string | undefined;
-	readonly acceptButtonText: string | undefined;
-	readonly customizeButtonText: string | undefined;
-	readonly dismissButtonText: string | undefined;
 }
 
 /** The prompt component the loaded chunk renders. */
@@ -66,9 +54,6 @@ export interface PromptLoaders {
  * Loads the consent prompt and the container it shows. One chunk per
  * container, each naming its own stylesheet, so a page downloads only the
  * container it shows; a page that never owes a choice downloads none.
- * Each call imports its chunk again, so the prompt's next try after a
- * failed download fetches it again (`importChunk`). Provide another to
- * test what a page loads.
  *
  * @internal
  */

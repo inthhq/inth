@@ -104,17 +104,16 @@ Render consent routes on the server, not as prerendered pages:
 | Option | Default | Behavior |
 | --- | --- | --- |
 | `route` | none | The route from `createConsentRoute()`. A relative URL below its prefix resolves in-process. |
-| `cookieName` | `'inth'` | The cookie holding stored consent. Set it only when `storageConfig` in `provideInth()` uses another key; they must match. |
+| `firstPaintInput` | none | Visitor age, build registration, or `VerifiedState` from `readVerifiedState()`, or a function reading them from the request. |
 | `country`, `region`, `language` | from the request | Replace what the request's geo headers and `Accept-Language` say. |
 | `forwardHeaders` | none | Extra request headers to forward upstream in hosted mode. `cookie` and forwarding headers cannot be named. |
 | `trustForwardedHeaders` | `false` | Resolve a relative URL against the request's forwarding headers and forward the visitor IP. Only behind a proxy that sets those headers. |
 | `fetch` | `globalThis.fetch` | Fetch for a backend on another origin. |
 | `timeoutMs` | `500` | Longest the render waits for the policy, in milliseconds. `false` waits for the upstream. |
-| `waitUntil` | none | Keeps session reports and late upstream work alive past the response. |
 | `shared` | `false` | The HTML is served to more than one visitor. Reads no cookie, geo header or clock. |
 
-`provideInthServer()` does nothing when `provideInth()` has a `prefetch` you
-set yourself or an external `runtime`.
+`provideInthServer()` does nothing when `provideInth()` has an external
+`runtime` or `enabled: false`.
 
 ## Mount the route in server.ts
 

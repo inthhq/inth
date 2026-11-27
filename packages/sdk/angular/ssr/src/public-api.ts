@@ -23,4 +23,7 @@ export type {
 	NodeResponse,
 } from './consent-route.api';
 export { provideInthServer } from './provide-inth-server';
-export type { InthServerOptions } from './provide-inth-server';
+export type {
+	InthServerOptions,
+	ServerFirstPaintInput,
+} from './provide-inth-server';

@@ -30,7 +30,7 @@ import {
 	ɵresolveNoStyle as resolveNoStyle,
 	ɵreturnFocusAfterDialog as returnFocusAfterDialog,
 } from '@inth/angular';
-import type { ActiveUI, Model } from '@inth/sdk/engine';
+import type { ActiveUI } from '@inth/sdk/engine';
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
 
 import type { IABConsentDialogBody } from './iab-dialog-body';
@@ -120,21 +120,13 @@ export class IABConsentDialog {
 	 * on the vendor list instead of the purposes.
 	 */
 	readonly initialTab = input<IABPreferenceTab | undefined>(undefined);
-	/** The policy models the dialog renders for. */
-	readonly models = input<readonly Model[]>(['iab']);
 	/** Extra class for the dialog card. */
 	readonly rootClass = input<string | undefined>(undefined);
 
-	/** Whether the dialog can show: an IAB policy it renders for. */
-	readonly #applies = computed(() => {
-		const snap = this.#consent.snapshot();
-		const modelMatches =
-			snap.contract === 2
-				? snap.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true &&
-					this.models().includes('iab')
-				: this.models().includes(this.#consent.model());
-		return modelMatches && this.#consent.iab()?.config.enabled === true;
-	});
+	/** Whether the dialog can show: an IAB policy with IAB configured. */
+	readonly #applies = computed(
+		() => this.#consent.isIabPolicy() && this.#consent.iab()?.config.enabled === true
+	);
 	/** Whether the dialog shows. @internal */
 	protected readonly isOpen = computed(
 		() =>

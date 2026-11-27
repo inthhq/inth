@@ -26,9 +26,10 @@ the second test saves a category without the dialog:
 
 Three setup details matter:
 
-- **A policy rule.** Without `policy`, `testing()` uses the recommended rule
-  pack. The explicit rule in the example requires opt-in for every visitor so
-  the banner always renders.
+- **A territory.** `testing({ territory: 'DE' })` compiles policies in memory
+  for the requested territory (`'DE'` by default, which requires opt-in so the
+  banner always renders). Pass `territory: 'US-CA'` for a California notice or
+  `territory: 'JP'` for an exempt policy with no banner.
 - **`await fixture.whenStable()` before querying.** The runtime starts after
   the first render; waiting once lets the banner mount.
 - **`disableAnimation: true`.** Removes entrance transitions so assertions

@@ -11,7 +11,6 @@ import {
 	PLATFORM_ID,
 } from '@angular/core';
 import type { PolicyRight } from '@inth/sdk/schema/types';
-import { activateOptOutLink } from '@inth/sdk/surface-actions';
 import { resolveOptOutLink } from '@inth/sdk/surface-state';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 import { CPPA_OPT_OUT_ICON } from '@inth/sdk/ui/utils';
@@ -24,11 +23,6 @@ import { OPT_OUT_ICON_SIZE } from '../shared/opt-out-icon';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-/**
- * The icon's class and size. It takes its own size, as
- * `<inth-privacy-choices-link>` gives it, except under `noStyle`, which
- * leaves sizing to the host.
- */
 const styleOptOutIcon = function styleOptOutIcon(
 	svg: SVGSVGElement,
 	noStyle: boolean
@@ -72,13 +66,8 @@ const createOptOutIconElement = function createOptOutIconElement(
 
 /**
  * Turns the host, typically a footer `<button>` or `<a>`, into the control
- * that opens the consent dialog or exercises the opt-out right.
- *
- * Set `right="opt-out"` for a "Do Not Sell or Share" / "Your Privacy Choices"
- * link that opts out in one click and opens `<inth-opt-out-confirmation>`
- * under an opt-out policy. When `presentation.optOutLink` is set to either
- * "Privacy Choices" form, the mandated CPPA opt-out icon is prepended inside
- * the host element.
+ * that opens the consent dialog or exercises the opt-out right through the
+ * policies session.
  *
  * @example
  * ```html
@@ -102,33 +91,31 @@ const createOptOutIconElement = function createOptOutIconElement(
 export class ConsentDialogLink {
 	/** @internal */
 	protected readonly consent = inject(ConsentManager);
-	readonly #session = inject(ConsentSession, { optional: true });
+	readonly #session = inject(ConsentSession);
 	readonly #element = inject<ElementRef<HTMLElement>>(ElementRef);
 	readonly #theme = inject(ConsentTheme);
 
 	/**
-	 * Persistent right this link exercises. Set to `'opt-out'` to record an
-	 * opt-out in one click and open `<inth-opt-out-confirmation>` under an
-	 * opt-out policy.
+	 * Persistent right this link exercises. Set to `'opt-out'` to exercise
+	 * the policy's opt-out right through the session.
 	 */
 	readonly right = input<Exclude<PolicyRight, 'disclosure'> | undefined>(
 		undefined
 	);
 
-	/**
-	 * Whether the policy offers a way back to preferences. While it does
-	 * not, the host is hidden and carries neither the test id nor the
-	 * rights, as if it were not rendered.
-	 */
+	/** @internal */
 	protected readonly offered = computed(
 		() =>
 			this.consent.hasConsentPreferences() ||
-			(this.#session?.state().settings ?? null) !== null
+			this.#session.state().settings !== null
 	);
 
-	/** The rights the policy grants, space-separated. */
+	/** @internal */
 	protected readonly rights = computed(() =>
-		this.consent.snapshot().policyRule.rights.join(' ')
+		this.#session
+			.rightControls()
+			.flatMap((c) => c.rights ?? [])
+			.join(' ')
 	);
 
 	/** @internal */
@@ -140,10 +127,10 @@ export class ConsentDialogLink {
 			this.consent.copy(),
 			this.consent.presentation()?.optOutLink
 		);
-		// Contract 2: the label is the pack's.
-		return this.#session
-			? { ...link, label: this.#session.privacyChoicesLabel(link.variant) }
-			: link;
+		return {
+			...link,
+			label: this.#session.privacyChoicesLabel(link.variant) || link.label,
+		};
 	});
 
 	#icon: SVGSVGElement | null = null;
@@ -176,7 +163,6 @@ export class ConsentDialogLink {
 				this.#icon.remove();
 				this.#icon = null;
 			}
-			// Provide the statutory label when the host has no custom text.
 			const customText = [...host.childNodes]
 				.filter((node) => node !== this.#icon && node !== this.#labelNode)
 				.map((node) => node.textContent ?? '')
@@ -203,32 +189,18 @@ export class ConsentDialogLink {
 		});
 	}
 
-	/**
-	 * Runs the link action, unless a handler before it called `preventDefault()`.
-	 *
-	 * @internal
-	 */
+	/** @internal */
 	protected open(event: Event): void {
 		if (event.defaultPrevented) {
 			return;
 		}
 		event.preventDefault();
 		const link = this.optOutLink();
-		const session = this.#session;
-		if (session) {
-			// Contract 2: the envelope's right links, through the session (§4.2).
-			if (link && link.variant !== 'privacy-choices') {
-				session.optOut();
-			} else {
-				session.openSettings();
-			}
-			return;
+		if (link && link.variant !== 'privacy-choices') {
+			this.#session.optOut();
+		} else {
+			this.#session.openSettings();
 		}
-		if (link) {
-			void activateOptOutLink(this.consent.kernel(), link.variant);
-			return;
-		}
-		this.consent.setActiveUI('dialog');
 	}
 
 	/** @internal */

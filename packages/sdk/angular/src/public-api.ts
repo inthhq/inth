@@ -1,9 +1,7 @@
 /**
  * `@inth/angular`: cookie banner, consent dialog, preference center and
- * headless consent state for Angular 20 and later.
- *
- * Each area owns one section below. Add exports only to your own section,
- * with an exact Edit, and keep the sections in this order.
+ * headless consent state for Angular 20 and later, running on the Inth
+ * policies session.
  *
  * @packageDocumentation
  */
@@ -11,12 +9,18 @@
 // core
 export { provideInth } from './lib/core/provide-inth';
 export { INTH_OPTIONS } from './lib/core/inth-options';
-// Private (`ɵ`): the TransferState key `@inth/angular/ssr` writes.
+// Private (`ɵ`): TransferState and first-paint handoff used by `@inth/angular/ssr`.
 export {
 	SERVER_STATE_KEY as ɵINTH_SERVER_STATE,
 	SERVER_STATE_GATE as ɵINTH_SERVER_STATE_GATE,
 	ServerStateGate as ɵServerStateGate,
 } from './lib/core/server-state-gate';
+export {
+	bootToFirstPaintPayload as ɵbootToFirstPaintPayload,
+	toFirstPaintBoot as ɵtoFirstPaintBoot,
+} from './lib/core/session-first-paint';
+export type { SessionFirstPaintBoot as ɵSessionFirstPaintBoot } from './lib/core/session-first-paint';
+export { resolveProjectUrl as ɵresolveProjectUrl } from './lib/core/session-contract';
 export type {
 	InthCallbacks,
 	InthOptions,
@@ -29,6 +33,13 @@ export type {
 	ProviderIABOptions,
 	ScriptLoaderOptions,
 } from './lib/core/inth-options';
+export type {
+	AngularManifestMode,
+	AngularTestingMode,
+	AngularTestingModeOptions,
+	InthMode,
+	ManifestModeOptions,
+} from './lib/core/session-contract';
 export { ConsentManager } from './lib/core/consent-manager';
 export type {
 	AngularIABState,
@@ -36,16 +47,16 @@ export type {
 	SaveType,
 } from './lib/core/consent-manager';
 export { HeadlessConsent } from './lib/core/headless-consent';
+export type {
+	HeadlessConsentAction,
+	HeadlessConsentSurfaceState,
+} from './lib/core/headless-consent';
 export {
 	CONSENT_SESSION,
 	ConsentSession,
 	provideConsentSession,
 } from './lib/shared';
 export type { AngularConsentSession, SessionControl } from './lib/shared';
-export type {
-	HeadlessConsentAction,
-	HeadlessConsentSurfaceState,
-} from './lib/core/headless-consent';
 export { ConsentTheme } from './lib/core/consent-theme';
 export {
 	PARTS_SHEETS,
@@ -65,8 +76,24 @@ export {
 export { whenPageIdle as ɵwhenPageIdle } from './lib/core/warm-dialog';
 export type { DialogPreload } from './lib/core/warm-dialog';
 export { manifest } from './lib/core/provide-mode-transports';
+export { createConsentRuntime } from './lib/core/create-owned-runtime';
 export { hosted, type HostedMode } from '@inth/sdk/modes';
-export type { ConsentTesting } from '@inth/sdk/testing';
+export {
+	firstPaintForRequest,
+	policyPacks,
+	readVerifiedState,
+	resolveFirstPaint,
+} from '@inth/sdk/session';
+export type {
+	ClientPolicy,
+	FirstPaint,
+	FirstPaintOptions,
+	PolicyPacksOptions,
+	ReadVerifiedStateOptions,
+	SessionGateResult,
+	SessionView,
+	VerifiedState,
+} from '@inth/sdk/session';
 export { defaultTranslationConfig } from '@inth/sdk/surface-state';
 export {
 	detectBrowserLanguage,
@@ -75,23 +102,8 @@ export {
 } from '@inth/sdk/translations';
 export {
 	resolveActionLabels,
-	resolveConsentPresentation,
-	resolveOptInConfirmationSentence,
-	resolveOptOut,
-	resolveOptOutBlockHeading,
-	resolveOptOutCopy,
 	resolveOptOutLink,
-	resolveOptOutReceipt,
-	resolveOptOutReceiptSentence,
-	resolveOptOutState,
 	resolvePreferenceControlLabels,
-	resolvePromptCopy,
-} from '@inth/sdk/surface-state';
-export type {
-	OptOutReceipt,
-	OptOutReceiptScope,
-	OptOutReceiptSource,
-	OptOutState,
 } from '@inth/sdk/surface-state';
 
 export type {
@@ -99,62 +111,38 @@ export type {
 	AllConsentNames,
 	ClearOnRevocationConfig,
 	ConsentKernel,
-	ConsentMode,
 	ConsentPresentation,
 	ConsentSnapshot,
 	ConsentState,
 	ConsentType,
 	GlobalVendorList,
 	HasCondition,
-	HostedModeFactory,
-	HostedModeOptions,
+	HasTarget,
 	I18nConfig,
-	InitResponse,
 	KernelActiveUI,
 	KernelBranding,
 	KernelConfig,
 	KernelEvent,
 	KernelIABState,
-	KernelModel,
 	KernelOverrides,
 	KernelTranslations,
-	KernelTransport,
 	KernelUser,
 	LegalLinks,
-	LocationResponse,
 	NonIABVendor,
 	OptOutLinkIcon,
 	OptOutLinkVariant,
-	OptOutLock,
 	OptOutResult,
-	OptOutVia,
-	PolicyRule,
-	PolicyScopeMode,
-	PreferenceControl,
 	PresentationAction,
-	PromptCopy,
-	ProviderTransportContext,
-	ProviderTransportFactory,
-	ProviderTransportKind,
-	ResolvedConsentPresentation,
 	ResolvedOptOutLink,
-	ResolvedOptOutState,
-	SavePayload,
 	SaveResult,
 	Translations,
-	TranslationsResponse,
 } from '@inth/sdk/engine';
-export { createConsentRuntime } from '@inth/sdk/runtime';
 export type {
 	ConsentRuntime,
 	ConsentRuntimeIABFactory,
 	ConsentRuntimeIABHandle,
 	ConsentRuntimeOptions,
 } from '@inth/sdk/runtime';
-export type {
-	BrowserManifestModeFactory,
-	BrowserManifestOptions as ManifestModeOptions,
-} from '@inth/sdk/transports/manifest-browser';
 export type {
 	ColorTokens,
 	ComponentSlots,
@@ -190,13 +178,10 @@ export type { ConsentBannerButton, ConsentBannerLayout } from './lib/prompt';
 // links
 export { PrivacyChoicesLink } from './lib/dialog/privacy-choices-link';
 
-// Private (`ɵ`): building blocks the package's other entry points share.
-// An entry point imports another only by its package name, so these are
-// exported here; they are not part of the public API.
+// Private (`ɵ`): building blocks shared across `@inth/angular/*` secondary entry points.
 export { bannerVisibility as ɵbannerVisibility } from './lib/shared/banner-visibility';
 export type { BannerVisibility as ɵBannerVisibility } from './lib/shared/banner-visibility';
 export { Overlay as ɵOverlay } from './lib/overlay/overlay';
-export { OptInConfirmation as ɵOptInConfirmation } from './lib/dialog/opt-in-confirmation';
 export {
 	focusInitially as ɵfocusInitially,
 	InitialFocus as ɵInitialFocus,
@@ -221,19 +206,14 @@ export {
 	shouldShowBranding as ɵshouldShowBranding,
 } from './lib/shared';
 export type { LegalLinkSelection as ɵLegalLinkSelection } from './lib/shared';
-// Private (`ɵ`): how the consent dialog reaches its body. The body stays
-// out of this entry's eager code: it loads only through this loader, so a
-// page loads it only when the dialog opens or warms.
 export { loadConsentDialogBody as ɵloadConsentDialogBody } from './lib/dialog/load-panel-body';
 export type { ConsentDialogBody as ɵConsentDialogBody } from './lib/dialog/dialog';
-export { requestReceiptFocus as ɵrequestReceiptFocus } from './lib/parts/request-receipt-focus';
 
 // Engine types the guides use; the helpers are in the `engine` entry.
 export type {
 	CategoryDecision,
 	ExperimentArmName,
 	ExperimentAssignment,
-	PrefetchOptions,
 	ResolvedVendor,
 	Script,
 	ScriptCallbackInfo,
