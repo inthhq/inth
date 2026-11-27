@@ -376,6 +376,7 @@ const unorderedEnvelopeInputs = (
 	artifact: Artifact
 ) => ({
 	adapters: artifact.config.adapters ?? null,
+	block: policy.block,
 	close: policy.close,
 	container: policy.container,
 	templateSet: policy.templateSet,

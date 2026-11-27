@@ -126,6 +126,8 @@ export interface Envelope {
 	 */
 	container: Container;
 	edgeStyle: EdgeStyle;
+	/** `true` when the site asked to block and `pageBlocking` is `allowed`. */
+	blocking: boolean;
 	rejectOnFirstLayer: boolean;
 	equalProminence: boolean;
 	onClose: 'nothing' | 'refuse';
@@ -820,6 +822,7 @@ export const envelope = function envelope(
 		});
 	}
 	const body: Omit<Envelope, 'hash'> = {
+		blocking: policy.block && duties.pageBlocking === 'allowed',
 		container: policy.container,
 		controls: b.controls,
 		edgeStyle: policy.edgeStyle,

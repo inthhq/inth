@@ -234,6 +234,7 @@ const toV3Policy = function toV3Policy(policy: ResolvedPolicy): V3Policy {
 		})),
 		operations,
 		presentation: {
+			block: policy.block,
 			close: policy.close,
 			container: policy.container,
 			edgeStyle: policy.edgeStyle,

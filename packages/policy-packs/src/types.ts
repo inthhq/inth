@@ -428,6 +428,13 @@ export interface PresentationEntry {
 	 * records is the pack's (`onClose`), never the site's.
 	 */
 	close?: boolean;
+	/**
+	 * `true` asks the prompt to block the page until the visitor answers.
+	 * Absent = `false`. Has effect only where the resolved `pageBlocking`
+	 * duty is `allowed`; where it is `forbidden` (or absent), the resolved
+	 * value is `false`.
+	 */
+	block?: boolean;
 }
 
 /** §10.9: an approved fallback mode. */
@@ -574,6 +581,8 @@ export interface ResolvedPolicy {
 	edgeStyle: EdgeStyle;
 	/** That entry's `close`, else `false`: the first layer offers a Close control. */
 	close: boolean;
+	/** That entry's `block` when `pageBlocking` is `allowed`, else `false`. */
+	block: boolean;
 	/** `terms` of the most specific authority by territory containment (D15). */
 	terms?: Pack['terms'];
 	/** Over everything above except `explain`; excludes `at`. */

@@ -982,6 +982,7 @@ const resolveContainer = function resolveContainer(
 	artifact: Artifact,
 	place: Territory | null
 ): {
+	block: boolean;
 	container: Container;
 	edgeStyle: EdgeStyle;
 	close: boolean;
@@ -989,7 +990,12 @@ const resolveContainer = function resolveContainer(
 } {
 	const candidates: {
 		territories: readonly Territory[];
-		value: { container: Container; edgeStyle: EdgeStyle; close: boolean };
+		value: {
+			block: boolean;
+			container: Container;
+			edgeStyle: EdgeStyle;
+			close: boolean;
+		};
 		id: string;
 	}[] = [];
 	(artifact.config.presentation ?? []).forEach((entry, index) => {
@@ -1003,6 +1009,7 @@ const resolveContainer = function resolveContainer(
 				id: `presentation/${index}`,
 				territories,
 				value: {
+					block: entry.block === true,
 					close: entry.close === true,
 					container: entry.container,
 					edgeStyle: entry.edgeStyle ?? DEFAULT_EDGE_STYLE,
@@ -1012,6 +1019,7 @@ const resolveContainer = function resolveContainer(
 	});
 	const picked = mostSpecific(artifact, candidates);
 	return {
+		block: picked.value?.block ?? false,
 		close: picked.value?.close ?? false,
 		conflict: picked.conflict,
 		container: picked.value?.container ?? DEFAULT_CONTAINER,
@@ -1245,6 +1253,7 @@ export const resolveDetailed = function resolveDetailed(
 		agentOptOutRequiresSignedPermission:
 			artifact.config.agentOptOutRequiresSignedPermission !== undefined,
 		artifact: artifact.digest,
+		block: container.block && merged.duties.pageBlocking === 'allowed',
 		close: container.close,
 		constraints,
 		container: container.container,

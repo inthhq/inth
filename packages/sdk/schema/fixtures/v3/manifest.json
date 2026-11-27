@@ -20,7 +20,7 @@
 	},
 	"issuedAt": "2026-06-01T00:00:00Z",
 	"policies": {
-		"policy:6855479f534cb44e110e2c96fd22cdbf764683cc6d3d2f9cb6e00fc854a591dc": {
+		"policy:5596f0fc649ef02ed220b991636bc7c8265f4e56f28f82a8106b4a88251adf52": {
 			"constraints": [
 				{
 					"activity": "device-access",
@@ -118,7 +118,7 @@
 				"territory": null
 			},
 			"duties": {},
-			"hash": "policy:6855479f534cb44e110e2c96fd22cdbf764683cc6d3d2f9cb6e00fc854a591dc",
+			"hash": "policy:5596f0fc649ef02ed220b991636bc7c8265f4e56f28f82a8106b4a88251adf52",
 			"notices": [],
 			"operations": [
 				{
@@ -158,6 +158,7 @@
 				}
 			],
 			"presentation": {
+				"block": false,
 				"close": false,
 				"container": {
 					"position": "start",
@@ -168,7 +169,7 @@
 			"rights": [],
 			"signals": []
 		},
-		"policy:f4ce923007d5b0af13ce8d6faee13bad857bda98884790b2de951ae063848afd": {
+		"policy:e653a66e44726f94cb65fa48a9f8163e97d90b545b275a4022cac2834aa33614": {
 			"constraints": [
 				{
 					"activity": "processing",
@@ -224,7 +225,7 @@
 				"languagesOffer": ["en"],
 				"languageDefault": "en"
 			},
-			"hash": "policy:f4ce923007d5b0af13ce8d6faee13bad857bda98884790b2de951ae063848afd",
+			"hash": "policy:e653a66e44726f94cb65fa48a9f8163e97d90b545b275a4022cac2834aa33614",
 			"notices": [],
 			"operations": [
 				{
@@ -264,6 +265,7 @@
 				}
 			],
 			"presentation": {
+				"block": false,
 				"close": false,
 				"container": {
 					"position": "start",
@@ -274,7 +276,7 @@
 			"rights": [],
 			"signals": []
 		},
-		"policy:35f4134ee2fc02e3cda5eb61c47a8f2ea7a190cd2799ef1d051413d74fa19794": {
+		"policy:f5935e36d1071f5cf689d679ff22396f92149605130bd8f3c3fbf5b30348cccd": {
 			"constraints": [
 				{
 					"activity": "sale",
@@ -320,7 +322,7 @@
 					}
 				]
 			},
-			"hash": "policy:35f4134ee2fc02e3cda5eb61c47a8f2ea7a190cd2799ef1d051413d74fa19794",
+			"hash": "policy:f5935e36d1071f5cf689d679ff22396f92149605130bd8f3c3fbf5b30348cccd",
 			"notices": [
 				{
 					"id": "us-ca:gpc",
@@ -392,6 +394,7 @@
 				}
 			],
 			"presentation": {
+				"block": false,
 				"close": true,
 				"container": {
 					"edge": "bottom",
@@ -447,17 +450,17 @@
 		[
 			"*fallback",
 			"unknown",
-			"policy:6855479f534cb44e110e2c96fd22cdbf764683cc6d3d2f9cb6e00fc854a591dc"
+			"policy:5596f0fc649ef02ed220b991636bc7c8265f4e56f28f82a8106b4a88251adf52"
 		],
 		[
 			"FR",
 			"unknown",
-			"policy:f4ce923007d5b0af13ce8d6faee13bad857bda98884790b2de951ae063848afd"
+			"policy:e653a66e44726f94cb65fa48a9f8163e97d90b545b275a4022cac2834aa33614"
 		],
 		[
 			"US-CA",
 			"unknown",
-			"policy:35f4134ee2fc02e3cda5eb61c47a8f2ea7a190cd2799ef1d051413d74fa19794"
+			"policy:f5935e36d1071f5cf689d679ff22396f92149605130bd8f3c3fbf5b30348cccd"
 		]
 	],
 	"territories": {

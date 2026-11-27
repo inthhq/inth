@@ -158,6 +158,7 @@ export const V3_DEFAULT_CONTAINER: Readonly<V3Container> = Object.freeze({
 
 /** Per-place layout resolved onto the policy (covered by `policy.hash`). */
 export const v3PresentationSchema = v.object({
+	block: v.boolean(),
 	close: v.boolean(),
 	container: v3ContainerSchema,
 	edgeStyle: v.picklist(CONSENT_EDGE_STYLES),
