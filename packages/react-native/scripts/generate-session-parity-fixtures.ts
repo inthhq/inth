@@ -22,14 +22,12 @@ import {
 } from '../../policy-packs/src/testing';
 import type { Scenario } from '../../policy-packs/src/testing';
 import type { Pack } from '../../policy-packs/src/types';
-import type {
-	V3CommandBatch,
-	V3CommandsResponse,
-	V3InitOutput,
-	V3InitQuery,
-	V3State,
-	V3StateRequest,
-} from '../../sdk/schema/src/api/v3';
+import {
+	createFixtureBackend,
+	fakeLocks,
+	memoryStore,
+	sequentialUuid,
+} from '../../sdk/core/src/session/__tests__/fixture-backend';
 import { createSessionClock } from '../../sdk/core/src/session/clock';
 import type {
 	ConsentSession,
@@ -39,12 +37,14 @@ import type {
 import { createConsentSession } from '../../sdk/core/src/session/session';
 import { ConsentRequestError } from '../../sdk/core/src/session/transport';
 import type { V2Transport } from '../../sdk/core/src/session/transport';
-import {
-	createFixtureBackend,
-	fakeLocks,
-	memoryStore,
-	sequentialUuid,
-} from '../../sdk/core/src/session/__tests__/fixture-backend';
+import type {
+	V3CommandBatch,
+	V3CommandsResponse,
+	V3InitOutput,
+	V3InitQuery,
+	V3State,
+	V3StateRequest,
+} from '../../sdk/schema/src/api/v3';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repository = resolve(here, '../../..');
@@ -323,7 +323,9 @@ const createRunner = function createRunner(
 	const refreshQueue = options.identityTokenRefreshQueue
 		? [...options.identityTokenRefreshQueue]
 		: undefined;
-	const randomQueue = options.randomQueue ? [...options.randomQueue] : undefined;
+	const randomQueue = options.randomQueue
+		? [...options.randomQueue]
+		: undefined;
 	let activeHttp: RecordedHttpExchange[] = [];
 	const pendingImpressions: Promise<void>[] = [];
 	const runner: Runner = {
@@ -333,7 +335,9 @@ const createRunner = function createRunner(
 		overrideCommands: null,
 		overrideState: null,
 		reload(extra = {}) {
-			runner.session = makeSession(extra.autoFlush ?? options.autoFlush ?? false);
+			runner.session = makeSession(
+				extra.autoFlush ?? options.autoFlush ?? false
+			);
 		},
 		session: null as unknown as ConsentSession,
 		async step(op, args, run) {
@@ -504,7 +508,8 @@ const createRunner = function createRunner(
 			language: options.language,
 			locks,
 			onIdentityTokenExpired: refreshQueue
-				? () => (refreshQueue.length > 0 ? (refreshQueue.shift() ?? null) : null)
+				? () =>
+						refreshQueue.length > 0 ? (refreshQueue.shift() ?? null) : null
 				: undefined,
 			property: TEST_PROPERTY,
 			random: randomQueue
@@ -571,10 +576,8 @@ export const buildSessionParityDocument =
 				subjectId,
 			});
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'banner' },
-				() => r.session.press('accept-all', { source: 'banner' })
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			cases.push(
@@ -595,10 +598,8 @@ export const buildSessionParityDocument =
 				subjectId,
 			});
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'reject-all', source: 'banner' },
-				() => r.session.press('reject-all', { source: 'banner' })
+			await r.step('press', { control: 'reject-all', source: 'banner' }, () =>
+				r.session.press('reject-all', { source: 'banner' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			cases.push(
@@ -619,9 +620,13 @@ export const buildSessionParityDocument =
 				subjectId,
 			});
 			await r.step('start', undefined, () => r.session.start());
-			await r.step('set', { control: 'op:stats@measurement', value: false }, () => {
-				r.session.set('op:stats@measurement', false);
-			});
+			await r.step(
+				'set',
+				{ control: 'op:stats@measurement', value: false },
+				() => {
+					r.session.set('op:stats@measurement', false);
+				}
+			);
 			await r.step('set', { control: 'op:ads@marketing', value: true }, () => {
 				r.session.set('op:ads@marketing', true);
 			});
@@ -683,10 +688,8 @@ export const buildSessionParityDocument =
 			if (!reqId) {
 				throw new Error('Expected confirmationRequired from step 1 lift');
 			}
-			await r.step(
-				'confirm',
-				{ requestId: reqId, source: 'dialog' },
-				() => r.session.confirm(reqId, { source: 'dialog' })
+			await r.step('confirm', { requestId: reqId, source: 'dialog' }, () =>
+				r.session.confirm(reqId, { source: 'dialog' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			cases.push(
@@ -709,10 +712,8 @@ export const buildSessionParityDocument =
 				subjectId,
 			});
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'reject-all', source: 'banner' },
-				() => r.session.press('reject-all', { source: 'banner' })
+			await r.step('press', { control: 'reject-all', source: 'banner' }, () =>
+				r.session.press('reject-all', { source: 'banner' })
 			);
 			let refusedOnce = false;
 			r.overrideCommands = async (batch) => {
@@ -736,10 +737,8 @@ export const buildSessionParityDocument =
 			await r.step('flush', undefined, () => r.session.flush());
 			// Restrictive refusal stays mirrored even after server refused it; now accept-all supersedes it.
 			r.overrideCommands = null;
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'dialog' },
-				() => r.session.press('accept-all', { source: 'dialog' })
+			await r.step('press', { control: 'accept-all', source: 'dialog' }, () =>
+				r.session.press('accept-all', { source: 'dialog' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			cases.push(
@@ -767,10 +766,8 @@ export const buildSessionParityDocument =
 					r.captures.set('initial', cap);
 				}
 			});
-			await r.step(
-				'press',
-				{ control: 'reject-all', source: 'banner' },
-				() => r.session.press('reject-all', { source: 'banner' })
+			await r.step('press', { control: 'reject-all', source: 'banner' }, () =>
+				r.session.press('reject-all', { source: 'banner' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			await r.step(
@@ -801,10 +798,8 @@ export const buildSessionParityDocument =
 				subjectId,
 			});
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'banner' },
-				() => r.session.press('accept-all', { source: 'banner' })
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
 			);
 			r.backend.failNext = 1;
 			await r.step('flush', undefined, () => r.session.flush());
@@ -832,10 +827,8 @@ export const buildSessionParityDocument =
 				subjectId,
 			});
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'banner' },
-				() => r.session.press('accept-all', { source: 'banner' })
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
 			);
 			// Simulate process kill before flush: new session over the same persistent store.
 			await r.step('reload', { autoFlush: false }, () => {
@@ -868,10 +861,8 @@ export const buildSessionParityDocument =
 				subjectId,
 			});
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'reject-all', source: 'banner' },
-				() => r.session.press('reject-all', { source: 'banner' })
+			await r.step('press', { control: 'reject-all', source: 'banner' }, () =>
+				r.session.press('reject-all', { source: 'banner' })
 			);
 			r.backend.publish(artifactFor(v2), { services: v2.services });
 			await r.step('flush', undefined, () => r.session.flush());
@@ -896,19 +887,15 @@ export const buildSessionParityDocument =
 				subjectId,
 			});
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'banner' },
-				() => r.session.press('accept-all', { source: 'banner' })
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			await r.step('identify', { identityToken: jwt }, () =>
 				r.session.identify(jwt)
 			);
-			await r.step(
-				'press',
-				{ control: 'reject-all', source: 'dialog' },
-				() => r.session.press('reject-all', { source: 'dialog' })
+			await r.step('press', { control: 'reject-all', source: 'dialog' }, () =>
+				r.session.press('reject-all', { source: 'dialog' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			// Sign out: reload session without identify -> anonymous device scope, no identityToken on batches
@@ -916,10 +903,8 @@ export const buildSessionParityDocument =
 				r.reload({ autoFlush: false });
 			});
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'dialog' },
-				() => r.session.press('accept-all', { source: 'dialog' })
+			await r.step('press', { control: 'accept-all', source: 'dialog' }, () =>
+				r.session.press('accept-all', { source: 'dialog' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			cases.push(
@@ -1187,10 +1172,8 @@ export const buildSessionParityDocument =
 			await r.step('identify', { identityToken: jwt }, () =>
 				r.session.identify(jwt)
 			);
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'banner' },
-				() => r.session.press('accept-all', { source: 'banner' })
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
 			);
 			r.overrideCommands = (batch) => {
 				if (batch.identityToken !== undefined) {
@@ -1230,17 +1213,13 @@ export const buildSessionParityDocument =
 				keepPrevious: true,
 				services: v2.services,
 			});
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'banner' },
-				() => r.session.press('accept-all', { source: 'banner' })
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			// Second save on the new release omits currentArtifact and does not refetch /init.
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'banner' },
-				() => r.session.press('accept-all', { source: 'banner' })
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			cases.push(
@@ -1286,10 +1265,8 @@ export const buildSessionParityDocument =
 			});
 			// Launch 1: picks 'warm' (0.5 * 4 = 2.0 -> past control(0) & cool(1), lands in warm), shows first layer, posts one impression, persists arm.
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'banner' },
-				() => r.session.press('accept-all', { source: 'banner' })
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			// Launch 2: reloads with random=0.0 (which would pick cool if unpersisted), keeps 'warm' from storage, no impression since first layer is none.
@@ -1318,6 +1295,35 @@ export const buildSessionParityDocument =
 						experiment,
 						randomQueue,
 					}
+				)
+			);
+		}
+
+		// 17. Save with nothing switched on refuses untouched switches and closes first layer
+		{
+			const subjectId = 'sub_parity_save_untouched';
+			const r = createRunner(consentScenario(), {
+				place: 'XT',
+				subjectId,
+			});
+			await r.step('start', undefined, () => r.session.start());
+			await r.step('save', { source: 'banner' }, () =>
+				r.session.save({ source: 'banner' })
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			await r.step('reload', { autoFlush: false }, () => {
+				r.reload({ autoFlush: false });
+			});
+			await r.step('start', undefined, () => r.session.start());
+			await r.step('save', { source: 'dialog' }, () =>
+				r.session.save({ source: 'dialog' })
+			);
+			cases.push(
+				makeCase(
+					'custom-save-untouched-refuses',
+					'Saving with nothing switched on refuses all untouched unanswered switches, closes the first layer across reload, and a returning no-op save sends nothing.',
+					subjectId,
+					r
 				)
 			);
 		}

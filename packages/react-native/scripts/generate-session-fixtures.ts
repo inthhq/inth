@@ -35,6 +35,7 @@ import {
 	type SessionCapture,
 	type V2Transport,
 } from '@inth/sdk/session';
+
 import {
 	createFixtureBackend,
 	fakeLocks,
@@ -117,7 +118,11 @@ export interface SessionParityStep {
 	exchanges: RecordedExchange[];
 	expected: {
 		pressResult?: PressResult;
-		experiment?: { id: string; arm: string; assignedBy: 'host' | 'inth' } | null;
+		experiment?: {
+			id: string;
+			arm: string;
+			assignedBy: 'host' | 'inth';
+		} | null;
 		status: string;
 		firstLayer: string;
 		envelopeHash: string | null;
@@ -338,11 +343,7 @@ const toRequestError = (error: unknown): ConsentRequestError | null => {
 			code?: string | null;
 			reason?: string | null;
 		};
-		return new ConsentRequestError(
-			e.status,
-			e.code ?? null,
-			e.reason ?? null
-		);
+		return new ConsentRequestError(e.status, e.code ?? null, e.reason ?? null);
 	}
 	return null;
 };
@@ -371,7 +372,8 @@ const createCaseRunner = function createCaseRunner(
 ): CaseRunner {
 	const clock = { ms: START_MS };
 	const now = () => clock.ms;
-	const property = options.property === undefined ? 'shop.example' : options.property;
+	const property =
+		options.property === undefined ? 'shop.example' : options.property;
 	const subjectId = options.subjectId;
 	const autoFlush = options.autoFlush ?? true;
 	const uuidPrefix = options.uuidPrefix ?? 'id';
@@ -799,548 +801,581 @@ const createCaseRunner = function createCaseRunner(
 
 // MARK: - Cases
 
-export const buildSessionParityCases = async function buildSessionParityCases(): Promise<{
-	engine: string;
-	cases: SessionParityCase[];
-}> {
-	const cases: SessionParityCase[] = [];
+export const buildSessionParityCases =
+	async function buildSessionParityCases(): Promise<{
+		engine: string;
+		cases: SessionParityCase[];
+	}> {
+		const cases: SessionParityCase[] = [];
 
-	// 1. First visit and accept
-	{
-		const r = createCaseRunner('first-visit-accept', consentScenario, {
-			autoFlush: false,
-			place: 'XT',
-		});
-		await r.step({ type: 'start' });
-		await r.step({
-			control: 'accept-all',
-			source: 'banner',
-			type: 'press',
-		});
-		await r.step({ type: 'flush' });
-		cases.push(r.finish());
-	}
-
-	// 2. First visit and reject
-	{
-		const r = createCaseRunner('first-visit-reject', consentScenario, {
-			autoFlush: false,
-			place: 'XT',
-		});
-		await r.step({ type: 'start' });
-		await r.step({
-			control: 'reject-all',
-			source: 'banner',
-			type: 'press',
-		});
-		await r.step({ type: 'flush' });
-		cases.push(r.finish());
-	}
-
-	// 3. Custom save with several parts (restrictive + expanding + separate switch)
-	{
-		const r = createCaseRunner('custom-save-multi-part', multiPartScenario, {
-			autoFlush: false,
-			place: 'XT',
-		});
-		await r.step({ type: 'start' });
-		await r.step({ control: 'op:stats@measurement', type: 'set', value: true });
-		await r.step({ control: 'op:ads@marketing', type: 'set', value: false });
-		await r.step({ source: 'dialog', type: 'save' });
-		await r.step({ type: 'flush' });
-		// Now turn ads on and grant its separate profiling switch while withdrawing stats
-		await r.step({ control: 'op:stats@measurement', type: 'set', value: false });
-		await r.step({ control: 'op:ads@marketing', type: 'set', value: true });
-		await r.step({
-			control: 'sep:ads#marketing#profiling',
-			type: 'set',
-			value: true,
-		});
-		await r.step({ source: 'dialog', type: 'save' });
-		await r.step({ type: 'flush' });
-		cases.push(r.finish());
-	}
-
-	// 4. Opt-out right and its two-step lift
-	{
-		const r = createCaseRunner(
-			'opt-out-and-two-step-lift',
-			optOutTwoStepScenario,
-			{
+		// 1. First visit and accept
+		{
+			const r = createCaseRunner('first-visit-accept', consentScenario, {
 				autoFlush: false,
-				place: 'US-CA',
-			}
-		);
-		await r.step({ type: 'start' });
-		await r.step({
-			control: 'right:us-ca:opt-out-sale',
-			right: 'us-ca:opt-out-sale',
-			source: 'banner',
-			type: 'press',
-		});
-		await r.step({ type: 'flush' });
-		await r.step({
-			control: 'right:us-ca:opt-out-sale',
-			lift: true,
-			right: 'us-ca:opt-out-sale',
-			source: 'dialog',
-			type: 'press',
-		});
-		await r.step({ type: 'flush' });
-		await r.step({
-			requestIdFrom: 'us-ca:opt-out-sale',
-			source: 'dialog',
-			type: 'confirm',
-		});
-		await r.step({ type: 'flush' });
-		cases.push(r.finish());
-	}
+				place: 'XT',
+			});
+			await r.step({ type: 'start' });
+			await r.step({
+				control: 'accept-all',
+				source: 'banner',
+				type: 'press',
+			});
+			await r.step({ type: 'flush' });
+			cases.push(r.finish());
+		}
 
-	// 5. Refused part (server refuses one command in a batch with `invalid_command`)
-	{
-		let refuseOnce = true;
-		const r = createCaseRunner('refused-part', consentScenario, {
-			autoFlush: false,
-			onCommands: async (batch, next) => {
-				if (refuseOnce) {
-					refuseOnce = false;
-					const [first, ...rest] = batch.commands;
-					if (first && rest.length > 0) {
-						// Apply rest normally, refuse first
-						const partial = await next({ ...batch, commands: rest });
-						return {
-							results: [
-								{
-									code: 'invalid_command',
-									idempotencyKey: first.idempotencyKey,
-									status: 'refused',
-								},
-								...partial.results,
-							],
-							state: partial.state,
-						};
-					}
+		// 2. First visit and reject
+		{
+			const r = createCaseRunner('first-visit-reject', consentScenario, {
+				autoFlush: false,
+				place: 'XT',
+			});
+			await r.step({ type: 'start' });
+			await r.step({
+				control: 'reject-all',
+				source: 'banner',
+				type: 'press',
+			});
+			await r.step({ type: 'flush' });
+			cases.push(r.finish());
+		}
+
+		// 3. Custom save with several parts (restrictive + expanding + separate switch)
+		{
+			const r = createCaseRunner('custom-save-multi-part', multiPartScenario, {
+				autoFlush: false,
+				place: 'XT',
+			});
+			await r.step({ type: 'start' });
+			await r.step({
+				control: 'op:stats@measurement',
+				type: 'set',
+				value: true,
+			});
+			await r.step({ control: 'op:ads@marketing', type: 'set', value: false });
+			await r.step({ source: 'dialog', type: 'save' });
+			await r.step({ type: 'flush' });
+			// Now turn ads on and grant its separate profiling switch while withdrawing stats
+			await r.step({
+				control: 'op:stats@measurement',
+				type: 'set',
+				value: false,
+			});
+			await r.step({ control: 'op:ads@marketing', type: 'set', value: true });
+			await r.step({
+				control: 'sep:ads#marketing#profiling',
+				type: 'set',
+				value: true,
+			});
+			await r.step({ source: 'dialog', type: 'save' });
+			await r.step({ type: 'flush' });
+			cases.push(r.finish());
+		}
+
+		// 4. Opt-out right and its two-step lift
+		{
+			const r = createCaseRunner(
+				'opt-out-and-two-step-lift',
+				optOutTwoStepScenario,
+				{
+					autoFlush: false,
+					place: 'US-CA',
 				}
-				return next(batch);
-			},
-			place: 'XT',
-		});
-		await r.step({ type: 'start' });
-		// Draft with a refusal (restrictive) + grant (expanding) -> 2 commands in one batch
-		await r.step({ control: 'purpose:measurement', type: 'set', value: false });
-		await r.step({ control: 'purpose:marketing', type: 'set', value: true });
-		await r.step({ source: 'dialog', type: 'save' });
-		// First command (restrictive refusal) is refused -> stays mirrored locally; second (grant) is recorded
-		await r.step({ type: 'flush' });
-		cases.push(r.finish());
-	}
+			);
+			await r.step({ type: 'start' });
+			await r.step({
+				control: 'right:us-ca:opt-out-sale',
+				right: 'us-ca:opt-out-sale',
+				source: 'banner',
+				type: 'press',
+			});
+			await r.step({ type: 'flush' });
+			await r.step({
+				control: 'right:us-ca:opt-out-sale',
+				lift: true,
+				right: 'us-ca:opt-out-sale',
+				source: 'dialog',
+				type: 'press',
+			});
+			await r.step({ type: 'flush' });
+			await r.step({
+				requestIdFrom: 'us-ca:opt-out-sale',
+				source: 'dialog',
+				type: 'confirm',
+			});
+			await r.step({ type: 'flush' });
+			cases.push(r.finish());
+		}
 
-	// 6. Stale view (overtaken capture & viewRevision mismatch)
-	{
-		const r = createCaseRunner('stale-view', consentScenario, {
-			autoFlush: false,
-			place: 'XT',
-		});
-		await r.step({ type: 'start' });
-		await r.step({ name: 'initial', type: 'capture' });
-		await r.step({
-			control: 'purpose:measurement',
-			source: 'dialog',
-			type: 'press',
-			value: false,
-		});
-		await r.step({ type: 'flush' });
-		// Expanding press from the old capture before the refusal -> stale-view
-		await r.step({
-			control: 'accept-all',
-			source: 'banner',
-			type: 'press',
-			useCapture: 'initial',
-		});
-		// Explicit stale viewRevision -> stale-view
-		await r.step({
-			control: 'purpose:marketing',
-			source: 'dialog',
-			type: 'press',
-			value: true,
-			viewRevision: 'root',
-		});
-		cases.push(r.finish());
-	}
-
-	// 7. Offline then online (network failure -> backoff -> resend)
-	{
-		const r = createCaseRunner('offline-then-online', consentScenario, {
-			autoFlush: false,
-			place: 'XT',
-		});
-		await r.step({ type: 'start' });
-		await r.step(
-			{ control: 'accept-all', source: 'banner', type: 'press' },
-			() => {
-				r.backend.failNext = 1;
-			}
-		);
-		await r.step({ type: 'flush' });
-		// Advance past 1s backoff and flush again
-		await r.step({ ms: 1000, type: 'advance' });
-		await r.step({ type: 'flush' });
-		cases.push(r.finish());
-	}
-
-	// 8. Kill between press and send (reload from storage, resend once with same idempotencyKey)
-	{
-		const r = createCaseRunner(
-			'kill-between-press-and-send',
-			consentScenario,
-			{
-				autoFlush: false,
-				place: 'XT',
-			}
-		);
-		await r.step({ type: 'start' });
-		await r.step({
-			control: 'accept-all',
-			source: 'banner',
-			type: 'press',
-		});
-		// Process killed before flush: reload fresh session over same storage
-		await r.step({ autoFlush: false, type: 'reload' });
-		await r.step({ type: 'start' });
-		await r.step({ type: 'flush' });
-		cases.push(r.finish());
-	}
-
-	// 9. Moved release (422 stale-view -> refresh -> rebuild restrictive act)
-	{
-		const r = createCaseRunner('moved-release', consentScenario, {
-			autoFlush: false,
-			place: 'XT',
-		});
-		await r.step({ type: 'start' });
-		// Server publishes a new release before the visitor's batch arrives
-		await r.step(
-			{ control: 'reject-all', source: 'banner', type: 'press' },
-			() => {
-				r.backend.publish(artifactFor(consentScenarioV2));
-			}
-		);
-		await r.step({ type: 'flush' });
-		cases.push(r.finish());
-	}
-
-	// 9b. Moved release on expanding press (422 stale-view -> refresh -> increments staleRejections, does not rebuild)
-	{
-		const r = createCaseRunner('moved-release-expanding', consentScenario, {
-			autoFlush: false,
-			place: 'XT',
-		});
-		await r.step({ type: 'start' });
-		await r.step(
-			{ control: 'accept-all', source: 'banner', type: 'press' },
-			() => {
-				r.backend.publish(artifactFor(consentScenarioV2));
-			}
-		);
-		await r.step({ type: 'flush' });
-		cases.push(r.finish());
-	}
-
-	// 10. Identify and sign out (known-person restore + token on batch + reload anonymous)
-	{
-		const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
-			'base64url'
-		);
-		const payload = Buffer.from(
-			JSON.stringify({ iss: 'https://auth.example', sub: 'user-42' })
-		).toString('base64url');
-		const jwt = `${header}.${payload}.sig`;
-
-		const r = createCaseRunner('identify-and-sign-out', consentScenario, {
-			autoFlush: false,
-			place: 'XT',
-		});
-		await r.step({ type: 'start' });
-		await r.step({
-			control: 'purpose:measurement',
-			source: 'dialog',
-			type: 'press',
-			value: true,
-		});
-		await r.step({ type: 'flush' });
-		await r.step({ identityToken: jwt, type: 'identify' });
-		await r.step({
-			control: 'purpose:marketing',
-			source: 'dialog',
-			type: 'press',
-			value: true,
-		});
-		await r.step({ type: 'flush' });
-		// Sign out (reloaded anonymous session: device state stays, identityToken is not sent)
-		await r.step({ autoFlush: false, type: 'reload' });
-		await r.step({ type: 'start' });
-		await r.step({
-			control: 'purpose:marketing',
-			source: 'dialog',
-			type: 'press',
-			value: false,
-		});
-		await r.step({ type: 'flush' });
-		cases.push(r.finish());
-	}
-
-	// 11. Signed-in opt-outs follow the person: opt-out records at known-person scope,
-	// lift targets known-person first while leaving the device opt-out alone, and
-	// a second lift falls back to the device opt-out; confirm handles both scopes.
-	{
-		const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
-			'base64url'
-		);
-		const payload = Buffer.from(
-			JSON.stringify({ iss: 'https://auth.example', sub: 'user-42' })
-		).toString('base64url');
-		const jwt = `${header}.${payload}.sig`;
-
-		const r = createCaseRunner(
-			'signed-in-opt-out-follows-person',
-			optOutTwoStepScenario,
-			{
-				autoFlush: false,
-				place: 'US-CA',
-			}
-		);
-		await r.step({ type: 'start' });
-		// Anonymous opt-out records at device scope
-		await r.step({
-			control: 'right:us-ca:opt-out-sale',
-			right: 'us-ca:opt-out-sale',
-			source: 'banner',
-			type: 'press',
-		});
-		await r.step({ type: 'flush' });
-		// Sign in and exercise the same right -> records at known-person scope
-		await r.step({ identityToken: jwt, type: 'identify' });
-		await r.step({
-			control: 'right:us-ca:opt-out-sale',
-			right: 'us-ca:opt-out-sale',
-			source: 'banner',
-			type: 'press',
-		});
-		await r.step({ type: 'flush' });
-		// Lift while signed in targets known-person first and leaves device alone
-		await r.step({
-			control: 'right:us-ca:opt-out-sale',
-			lift: true,
-			right: 'us-ca:opt-out-sale',
-			source: 'dialog',
-			type: 'press',
-		});
-		await r.step({ type: 'flush' });
-		await r.step({
-			requestIdFrom: 'us-ca:opt-out-sale',
-			source: 'dialog',
-			type: 'confirm',
-		});
-		await r.step({ type: 'flush' });
-		// Next lift while still signed in falls back to the device opt-out
-		await r.step({
-			control: 'right:us-ca:opt-out-sale',
-			lift: true,
-			right: 'us-ca:opt-out-sale',
-			source: 'dialog',
-			type: 'press',
-		});
-		await r.step({ type: 'flush' });
-		await r.step({
-			requestIdFrom: 'us-ca:opt-out-sale',
-			source: 'dialog',
-			type: 'confirm',
-		});
-		await r.step({ type: 'flush' });
-		cases.push(r.finish());
-	}
-
-	// 12. Expired identity token: 401 identity_token_invalid on /state and /commands
-	// calls onIdentityTokenExpired once and retries once with the fresh token.
-	{
-		const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
-			'base64url'
-		);
-		const payload = Buffer.from(
-			JSON.stringify({ iss: 'https://auth.example', sub: 'user-42' })
-		).toString('base64url');
-		const expiredJwt = `${header}.${payload}.expired`;
-		const freshStateJwt = `${header}.${payload}.fresh-1`;
-		const freshCmdJwt = `${header}.${payload}.fresh-2`;
-
-		let failStateOnce = true;
-		let failCmdOnce = true;
-		const r = createCaseRunner(
-			'expired-identity-token-refresh',
-			consentScenario,
-			{
-				autoFlush: false,
-				identityTokenRefreshes: [freshStateJwt, freshCmdJwt],
-				onCommands: async (batch, next) => {
-					if (failCmdOnce) {
-						failCmdOnce = false;
-						throw new ConsentRequestError(401, 'identity_token_invalid');
-					}
-					return next(batch);
-				},
-				onState: async (body, next) => {
-					if (failStateOnce) {
-						failStateOnce = false;
-						throw new ConsentRequestError(401, 'identity_token_invalid');
-					}
-					return next(body);
-				},
-				place: 'XT',
-			}
-		);
-		await r.step({ type: 'start' });
-		await r.step({ identityToken: expiredJwt, type: 'identify' });
-		await r.step({
-			control: 'purpose:marketing',
-			source: 'dialog',
-			type: 'press',
-			value: true,
-		});
-		await r.step({ type: 'flush' });
-		cases.push(r.finish());
-	}
-
-	// 13. Expired identity token without recovery on device-scope batch:
-	// drops signed-in state and requeues the device-scope act without the token.
-	{
-		const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
-			'base64url'
-		);
-		const payload = Buffer.from(
-			JSON.stringify({ iss: 'https://auth.example', sub: 'user-42' })
-		).toString('base64url');
-		const expiredJwt = `${header}.${payload}.expired`;
-
-		const r = createCaseRunner(
-			'expired-identity-token-device-requeue',
-			consentScenario,
-			{
+		// 5. Refused part (server refuses one command in a batch with `invalid_command`)
+		{
+			let refuseOnce = true;
+			const r = createCaseRunner('refused-part', consentScenario, {
 				autoFlush: false,
 				onCommands: async (batch, next) => {
-					if (batch.identityToken !== undefined) {
-						throw new ConsentRequestError(401, 'identity_token_invalid');
+					if (refuseOnce) {
+						refuseOnce = false;
+						const [first, ...rest] = batch.commands;
+						if (first && rest.length > 0) {
+							// Apply rest normally, refuse first
+							const partial = await next({ ...batch, commands: rest });
+							return {
+								results: [
+									{
+										code: 'invalid_command',
+										idempotencyKey: first.idempotencyKey,
+										status: 'refused',
+									},
+									...partial.results,
+								],
+								state: partial.state,
+							};
+						}
 					}
 					return next(batch);
 				},
 				place: 'XT',
-			}
-		);
-		await r.step({ type: 'start' });
-		await r.step({ identityToken: expiredJwt, type: 'identify' });
-		await r.step({
-			control: 'purpose:measurement',
-			source: 'dialog',
-			type: 'press',
-			value: true,
-		});
-		await r.step({ type: 'flush' });
-		cases.push(r.finish());
-	}
+			});
+			await r.step({ type: 'start' });
+			// Draft with a refusal (restrictive) + grant (expanding) -> 2 commands in one batch
+			await r.step({
+				control: 'purpose:measurement',
+				type: 'set',
+				value: false,
+			});
+			await r.step({ control: 'purpose:marketing', type: 'set', value: true });
+			await r.step({ source: 'dialog', type: 'save' });
+			// First command (restrictive refusal) is refused -> stays mirrored locally; second (grant) is recorded
+			await r.step({ type: 'flush' });
+			cases.push(r.finish());
+		}
 
-	// 14. Expired identity token without recovery on known-person act:
-	// drops signed-in state, rejects known-person act, and does not loop.
-	{
-		const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
-			'base64url'
-		);
-		const payload = Buffer.from(
-			JSON.stringify({ iss: 'https://auth.example', sub: 'user-42' })
-		).toString('base64url');
-		const expiredJwt = `${header}.${payload}.expired`;
-
-		const r = createCaseRunner(
-			'expired-identity-token-known-person-reject',
-			optOutTwoStepScenario,
-			{
+		// 6. Stale view (overtaken capture & viewRevision mismatch)
+		{
+			const r = createCaseRunner('stale-view', consentScenario, {
 				autoFlush: false,
-				onCommands: async (batch, next) => {
-					if (batch.identityToken !== undefined) {
-						throw new ConsentRequestError(401, 'identity_token_invalid');
-					}
-					return next(batch);
-				},
-				place: 'US-CA',
-			}
-		);
-		await r.step({ type: 'start' });
-		await r.step({ identityToken: expiredJwt, type: 'identify' });
-		await r.step({
-			control: 'right:us-ca:opt-out-sale',
-			right: 'us-ca:opt-out-sale',
-			source: 'banner',
-			type: 'press',
-		});
-		await r.step({ type: 'flush' });
-		cases.push(r.finish());
-	}
+				place: 'XT',
+			});
+			await r.step({ type: 'start' });
+			await r.step({ name: 'initial', type: 'capture' });
+			await r.step({
+				control: 'purpose:measurement',
+				source: 'dialog',
+				type: 'press',
+				value: false,
+			});
+			await r.step({ type: 'flush' });
+			// Expanding press from the old capture before the refusal -> stale-view
+			await r.step({
+				control: 'accept-all',
+				source: 'banner',
+				type: 'press',
+				useCapture: 'initial',
+			});
+			// Explicit stale viewRevision -> stale-view
+			await r.step({
+				control: 'purpose:marketing',
+				source: 'dialog',
+				type: 'press',
+				value: true,
+				viewRevision: 'root',
+			});
+			cases.push(r.finish());
+		}
 
-	// 15. Late save reports a newer release (currentArtifact != held artifact):
-	// server keeps the late save and advertises currentArtifact; session refetches /init
-	// for the newer release while keeping the saved choice.
-	{
-		const r = createCaseRunner('late-save-moved-release', consentScenario, {
-			autoFlush: false,
-			place: 'XT',
-		});
-		await r.step({ type: 'start' });
-		await r.step(
-			{ control: 'accept-all', source: 'banner', type: 'press' },
-			() => {
-				r.backend.publish(artifactFor(consentScenarioV2), {
-					keepPrevious: true,
-				});
-			}
-		);
-		await r.step({ type: 'flush' });
-		cases.push(r.finish());
-	}
-
-	// 16. Experiment: assigns arm, persists across reload, posts one first-layer
-	// impression, and sends experiment: { id, arm } on each command batch.
-	{
-		const r = createCaseRunner(
-			'experiment-first-layer-and-batch',
-			consentScenario,
-			{
+		// 7. Offline then online (network failure -> backoff -> resend)
+		{
+			const r = createCaseRunner('offline-then-online', consentScenario, {
 				autoFlush: false,
-				experiment: {
-					arms: {
-						cool: { theme: { colors: { primary: '#2563eb' } } },
-						warm: { theme: { colors: { primary: '#e11d48' } } },
+				place: 'XT',
+			});
+			await r.step({ type: 'start' });
+			await r.step(
+				{ control: 'accept-all', source: 'banner', type: 'press' },
+				() => {
+					r.backend.failNext = 1;
+				}
+			);
+			await r.step({ type: 'flush' });
+			// Advance past 1s backoff and flush again
+			await r.step({ ms: 1000, type: 'advance' });
+			await r.step({ type: 'flush' });
+			cases.push(r.finish());
+		}
+
+		// 8. Kill between press and send (reload from storage, resend once with same idempotencyKey)
+		{
+			const r = createCaseRunner(
+				'kill-between-press-and-send',
+				consentScenario,
+				{
+					autoFlush: false,
+					place: 'XT',
+				}
+			);
+			await r.step({ type: 'start' });
+			await r.step({
+				control: 'accept-all',
+				source: 'banner',
+				type: 'press',
+			});
+			// Process killed before flush: reload fresh session over same storage
+			await r.step({ autoFlush: false, type: 'reload' });
+			await r.step({ type: 'start' });
+			await r.step({ type: 'flush' });
+			cases.push(r.finish());
+		}
+
+		// 9. Moved release (422 stale-view -> refresh -> rebuild restrictive act)
+		{
+			const r = createCaseRunner('moved-release', consentScenario, {
+				autoFlush: false,
+				place: 'XT',
+			});
+			await r.step({ type: 'start' });
+			// Server publishes a new release before the visitor's batch arrives
+			await r.step(
+				{ control: 'reject-all', source: 'banner', type: 'press' },
+				() => {
+					r.backend.publish(artifactFor(consentScenarioV2));
+				}
+			);
+			await r.step({ type: 'flush' });
+			cases.push(r.finish());
+		}
+
+		// 9b. Moved release on expanding press (422 stale-view -> refresh -> increments staleRejections, does not rebuild)
+		{
+			const r = createCaseRunner('moved-release-expanding', consentScenario, {
+				autoFlush: false,
+				place: 'XT',
+			});
+			await r.step({ type: 'start' });
+			await r.step(
+				{ control: 'accept-all', source: 'banner', type: 'press' },
+				() => {
+					r.backend.publish(artifactFor(consentScenarioV2));
+				}
+			);
+			await r.step({ type: 'flush' });
+			cases.push(r.finish());
+		}
+
+		// 10. Identify and sign out (known-person restore + token on batch + reload anonymous)
+		{
+			const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
+				'base64url'
+			);
+			const payload = Buffer.from(
+				JSON.stringify({ iss: 'https://auth.example', sub: 'user-42' })
+			).toString('base64url');
+			const jwt = `${header}.${payload}.sig`;
+
+			const r = createCaseRunner('identify-and-sign-out', consentScenario, {
+				autoFlush: false,
+				place: 'XT',
+			});
+			await r.step({ type: 'start' });
+			await r.step({
+				control: 'purpose:measurement',
+				source: 'dialog',
+				type: 'press',
+				value: true,
+			});
+			await r.step({ type: 'flush' });
+			await r.step({ identityToken: jwt, type: 'identify' });
+			await r.step({
+				control: 'purpose:marketing',
+				source: 'dialog',
+				type: 'press',
+				value: true,
+			});
+			await r.step({ type: 'flush' });
+			// Sign out (reloaded anonymous session: device state stays, identityToken is not sent)
+			await r.step({ autoFlush: false, type: 'reload' });
+			await r.step({ type: 'start' });
+			await r.step({
+				control: 'purpose:marketing',
+				source: 'dialog',
+				type: 'press',
+				value: false,
+			});
+			await r.step({ type: 'flush' });
+			cases.push(r.finish());
+		}
+
+		// 11. Signed-in opt-outs follow the person: opt-out records at known-person scope,
+		// lift targets known-person first while leaving the device opt-out alone, and
+		// a second lift falls back to the device opt-out; confirm handles both scopes.
+		{
+			const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
+				'base64url'
+			);
+			const payload = Buffer.from(
+				JSON.stringify({ iss: 'https://auth.example', sub: 'user-42' })
+			).toString('base64url');
+			const jwt = `${header}.${payload}.sig`;
+
+			const r = createCaseRunner(
+				'signed-in-opt-out-follows-person',
+				optOutTwoStepScenario,
+				{
+					autoFlush: false,
+					place: 'US-CA',
+				}
+			);
+			await r.step({ type: 'start' });
+			// Anonymous opt-out records at device scope
+			await r.step({
+				control: 'right:us-ca:opt-out-sale',
+				right: 'us-ca:opt-out-sale',
+				source: 'banner',
+				type: 'press',
+			});
+			await r.step({ type: 'flush' });
+			// Sign in and exercise the same right -> records at known-person scope
+			await r.step({ identityToken: jwt, type: 'identify' });
+			await r.step({
+				control: 'right:us-ca:opt-out-sale',
+				right: 'us-ca:opt-out-sale',
+				source: 'banner',
+				type: 'press',
+			});
+			await r.step({ type: 'flush' });
+			// Lift while signed in targets known-person first and leaves device alone
+			await r.step({
+				control: 'right:us-ca:opt-out-sale',
+				lift: true,
+				right: 'us-ca:opt-out-sale',
+				source: 'dialog',
+				type: 'press',
+			});
+			await r.step({ type: 'flush' });
+			await r.step({
+				requestIdFrom: 'us-ca:opt-out-sale',
+				source: 'dialog',
+				type: 'confirm',
+			});
+			await r.step({ type: 'flush' });
+			// Next lift while still signed in falls back to the device opt-out
+			await r.step({
+				control: 'right:us-ca:opt-out-sale',
+				lift: true,
+				right: 'us-ca:opt-out-sale',
+				source: 'dialog',
+				type: 'press',
+			});
+			await r.step({ type: 'flush' });
+			await r.step({
+				requestIdFrom: 'us-ca:opt-out-sale',
+				source: 'dialog',
+				type: 'confirm',
+			});
+			await r.step({ type: 'flush' });
+			cases.push(r.finish());
+		}
+
+		// 12. Expired identity token: 401 identity_token_invalid on /state and /commands
+		// calls onIdentityTokenExpired once and retries once with the fresh token.
+		{
+			const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
+				'base64url'
+			);
+			const payload = Buffer.from(
+				JSON.stringify({ iss: 'https://auth.example', sub: 'user-42' })
+			).toString('base64url');
+			const expiredJwt = `${header}.${payload}.expired`;
+			const freshStateJwt = `${header}.${payload}.fresh-1`;
+			const freshCmdJwt = `${header}.${payload}.fresh-2`;
+
+			let failStateOnce = true;
+			let failCmdOnce = true;
+			const r = createCaseRunner(
+				'expired-identity-token-refresh',
+				consentScenario,
+				{
+					autoFlush: false,
+					identityTokenRefreshes: [freshStateJwt, freshCmdJwt],
+					onCommands: async (batch, next) => {
+						if (failCmdOnce) {
+							failCmdOnce = false;
+							throw new ConsentRequestError(401, 'identity_token_invalid');
+						}
+						return next(batch);
 					},
-					id: 'banner-theme',
-					split: { control: 0, cool: 0, warm: 1 },
-				},
-				place: 'XT',
-				randomValue: 0.25,
-			}
-		);
-		await r.step({ type: 'start' });
-		await r.step({
-			control: 'accept-all',
-			source: 'banner',
-			type: 'press',
-		});
-		await r.step({ type: 'flush' });
-		// Reload over the same store: keeps the assigned arm and sends no second impression
-		// because the first layer is no longer owed after accepting.
-		await r.step({ autoFlush: false, type: 'reload' });
-		await r.step({ type: 'start' });
-		cases.push(r.finish());
-	}
+					onState: async (body, next) => {
+						if (failStateOnce) {
+							failStateOnce = false;
+							throw new ConsentRequestError(401, 'identity_token_invalid');
+						}
+						return next(body);
+					},
+					place: 'XT',
+				}
+			);
+			await r.step({ type: 'start' });
+			await r.step({ identityToken: expiredJwt, type: 'identify' });
+			await r.step({
+				control: 'purpose:marketing',
+				source: 'dialog',
+				type: 'press',
+				value: true,
+			});
+			await r.step({ type: 'flush' });
+			cases.push(r.finish());
+		}
 
-	return { cases, engine: '0.0.0+e1' };
-};
+		// 13. Expired identity token without recovery on device-scope batch:
+		// drops signed-in state and requeues the device-scope act without the token.
+		{
+			const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
+				'base64url'
+			);
+			const payload = Buffer.from(
+				JSON.stringify({ iss: 'https://auth.example', sub: 'user-42' })
+			).toString('base64url');
+			const expiredJwt = `${header}.${payload}.expired`;
+
+			const r = createCaseRunner(
+				'expired-identity-token-device-requeue',
+				consentScenario,
+				{
+					autoFlush: false,
+					onCommands: async (batch, next) => {
+						if (batch.identityToken !== undefined) {
+							throw new ConsentRequestError(401, 'identity_token_invalid');
+						}
+						return next(batch);
+					},
+					place: 'XT',
+				}
+			);
+			await r.step({ type: 'start' });
+			await r.step({ identityToken: expiredJwt, type: 'identify' });
+			await r.step({
+				control: 'purpose:measurement',
+				source: 'dialog',
+				type: 'press',
+				value: true,
+			});
+			await r.step({ type: 'flush' });
+			cases.push(r.finish());
+		}
+
+		// 14. Expired identity token without recovery on known-person act:
+		// drops signed-in state, rejects known-person act, and does not loop.
+		{
+			const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
+				'base64url'
+			);
+			const payload = Buffer.from(
+				JSON.stringify({ iss: 'https://auth.example', sub: 'user-42' })
+			).toString('base64url');
+			const expiredJwt = `${header}.${payload}.expired`;
+
+			const r = createCaseRunner(
+				'expired-identity-token-known-person-reject',
+				optOutTwoStepScenario,
+				{
+					autoFlush: false,
+					onCommands: async (batch, next) => {
+						if (batch.identityToken !== undefined) {
+							throw new ConsentRequestError(401, 'identity_token_invalid');
+						}
+						return next(batch);
+					},
+					place: 'US-CA',
+				}
+			);
+			await r.step({ type: 'start' });
+			await r.step({ identityToken: expiredJwt, type: 'identify' });
+			await r.step({
+				control: 'right:us-ca:opt-out-sale',
+				right: 'us-ca:opt-out-sale',
+				source: 'banner',
+				type: 'press',
+			});
+			await r.step({ type: 'flush' });
+			cases.push(r.finish());
+		}
+
+		// 15. Late save reports a newer release (currentArtifact != held artifact):
+		// server keeps the late save and advertises currentArtifact; session refetches /init
+		// for the newer release while keeping the saved choice.
+		{
+			const r = createCaseRunner('late-save-moved-release', consentScenario, {
+				autoFlush: false,
+				place: 'XT',
+			});
+			await r.step({ type: 'start' });
+			await r.step(
+				{ control: 'accept-all', source: 'banner', type: 'press' },
+				() => {
+					r.backend.publish(artifactFor(consentScenarioV2), {
+						keepPrevious: true,
+					});
+				}
+			);
+			await r.step({ type: 'flush' });
+			cases.push(r.finish());
+		}
+
+		// 16. Experiment: assigns arm, persists across reload, posts one first-layer
+		// impression, and sends experiment: { id, arm } on each command batch.
+		{
+			const r = createCaseRunner(
+				'experiment-first-layer-and-batch',
+				consentScenario,
+				{
+					autoFlush: false,
+					experiment: {
+						arms: {
+							cool: { theme: { colors: { primary: '#2563eb' } } },
+							warm: { theme: { colors: { primary: '#e11d48' } } },
+						},
+						id: 'banner-theme',
+						split: { control: 0, cool: 0, warm: 1 },
+					},
+					place: 'XT',
+					randomValue: 0.25,
+				}
+			);
+			await r.step({ type: 'start' });
+			await r.step({
+				control: 'accept-all',
+				source: 'banner',
+				type: 'press',
+			});
+			await r.step({ type: 'flush' });
+			// Reload over the same store: keeps the assigned arm and sends no second impression
+			// because the first layer is no longer owed after accepting.
+			await r.step({ autoFlush: false, type: 'reload' });
+			await r.step({ type: 'start' });
+			cases.push(r.finish());
+		}
+
+		// 17. Save with nothing switched on refuses all untouched unanswered switches,
+		// closes the first layer across reload, and a returning no-op save sends nothing.
+		{
+			const r = createCaseRunner(
+				'custom-save-untouched-refuses',
+				consentScenario,
+				{
+					autoFlush: false,
+					place: 'XT',
+				}
+			);
+			await r.step({ type: 'start' });
+			await r.step({ source: 'banner', type: 'save' });
+			await r.step({ type: 'flush' });
+			await r.step({ autoFlush: false, type: 'reload' });
+			await r.step({ type: 'start' });
+			await r.step({ source: 'dialog', type: 'save' });
+			cases.push(r.finish());
+		}
+
+		return { cases, engine: '0.0.0+e1' };
+	};
 
 export const serializeSessionParityCases = (
 	value: Awaited<ReturnType<typeof buildSessionParityCases>>
