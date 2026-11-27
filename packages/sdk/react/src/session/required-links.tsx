@@ -14,7 +14,11 @@ import type {
 import { useMemo } from 'react';
 
 import { composeRefs } from '~/components/shared/libs/compose-refs';
-import { SurfaceStyles } from '~/components/shared/surface-styles';
+import {
+	SurfaceStyles,
+	useSurfaceSheetsReady,
+} from '~/components/shared/surface-styles';
+import type { SurfaceStyleSheet } from '~/components/shared/surface-styles';
 import type { SessionSurface } from '~/context/session-surface-context';
 import { useTheme } from '~/hooks/use-theme';
 
@@ -105,32 +109,29 @@ const SignalStatus = ({
 	);
 };
 
-/**
- * The links the envelope requires on every page (§4.2): the settings link
- * carrying an objectable notice, rights placed as persistent links with
- * their status, the notice at collection and the signal line.
- * `ConsentSessionProvider` renders it, so no banner, dialog or trigger
- * setting can remove it.
- */
-export const ConsentRequiredLinks = ({
+const RequiredLinksRegion = ({
+	noStyle,
+	sheets,
 	surface,
 }: {
+	noStyle: boolean;
+	sheets: readonly SurfaceStyleSheet[];
 	surface: SessionSurface;
 }) => {
-	const noStyle = useTheme().noStyle === true;
+	const sheetsReady = useSurfaceSheetsReady(sheets, noStyle);
+	if (!sheetsReady) {
+		return null;
+	}
 	const { persistent, text } = surface;
 	const {
 		settings,
 		noticeAtCollection: nac,
 		signalStatus: signal,
 	} = persistent;
-	if (!(settings || nac || signal || persistent.rights.length > 0)) {
-		return null;
-	}
 	return (
 		<>
 			<SurfaceStyles
-				sheets={REQUIRED_LINKS_SHEETS}
+				sheets={sheets}
 				noStyle={noStyle}
 			/>
 			<nav
@@ -190,5 +191,38 @@ export const ConsentRequiredLinks = ({
 				) : null}
 			</nav>
 		</>
+	);
+};
+
+/**
+ * The links the envelope requires on every page (§4.2): the settings link
+ * carrying an objectable notice, rights placed as persistent links with
+ * their status, the notice at collection and the signal line.
+ * `ConsentSessionProvider` renders it, so no banner, dialog or trigger
+ * setting can remove it.
+ */
+export const ConsentRequiredLinks = ({
+	sheets = REQUIRED_LINKS_SHEETS,
+	surface,
+}: {
+	sheets?: readonly SurfaceStyleSheet[];
+	surface: SessionSurface;
+}) => {
+	const noStyle = useTheme().noStyle === true;
+	const { persistent } = surface;
+	const {
+		settings,
+		noticeAtCollection: nac,
+		signalStatus: signal,
+	} = persistent;
+	if (!(settings || nac || signal || persistent.rights.length > 0)) {
+		return null;
+	}
+	return (
+		<RequiredLinksRegion
+			noStyle={noStyle}
+			sheets={sheets}
+			surface={surface}
+		/>
 	);
 };
