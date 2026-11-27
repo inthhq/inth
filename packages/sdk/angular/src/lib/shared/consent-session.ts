@@ -21,6 +21,8 @@ import type {
 	ConsentLayoutOptions,
 	PresentationAction,
 } from '@inth/sdk/engine';
+import { getKernelSession, onKernelSession } from '@inth/sdk/session';
+import type { ConsentSession as CoreConsentSession } from '@inth/sdk/session';
 import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
 import type {
 	ControllerSession,
@@ -52,20 +54,21 @@ import {
 } from '../core/consent-styles';
 import type { SurfaceStyleSheet } from '../core/consent-styles';
 import { ConsentTheme } from '../core/consent-theme';
+import { createFirstPaintSession } from '../core/session-first-paint';
 import { createRequiredLinks } from './required-links';
 import { angularSurfaceAdapter, SESSION_BINDER } from './session-binding';
 
-/** The contract-2 rules' `<style>`, which the server render carries too. */
+/** The session rules' `<style>`, which the server render carries too. */
 const SESSION_SHEET = 'session';
 
-/** The contract-2 session members the stock components use. */
+/** The session members the stock components use. */
 export interface AngularConsentSession extends ControllerSession {
 	// A method, so a session whose `has` takes the narrower `HasTarget` still fits.
 	// oxlint-disable-next-line typescript/method-signature-style
 	has(target: unknown): boolean;
 }
 
-/** The started contract-2 session `provideConsentSession()` was given. */
+/** Optional explicit session provided via `provideConsentSession()`. */
 export const CONSENT_SESSION = new InjectionToken<AngularConsentSession>(
 	'INTH_CONSENT_SESSION'
 );
@@ -84,7 +87,7 @@ export const SESSION_LAYER = new InjectionToken<'first' | 'settings'>(
 /** One envelope control with its text and the action a custom part needs. */
 export interface SessionControl {
 	readonly control: SurfaceControl;
-	/** The pack's text; `null` for a locked control the pack sent none for. */
+	/** The policy's text; `null` for a locked control with no text. */
 	readonly label: SurfaceLabel | null;
 	/** For a switch: on, counting an edit staged in settings. */
 	readonly checked: boolean | undefined;
@@ -126,11 +129,6 @@ const NO_HOST: SurfaceHost = {
 	openSettings: () => undefined,
 };
 
-/**
- * The one layout option a host still sets under contract 2: the envelope's
- * container and edge style decide the layout (the site's project config),
- * so a host `container` or `edgeStyle` is never forwarded.
- */
 const layoutOptionsOf = function layoutOptionsOf(
 	options: ConsentLayoutOptions | undefined
 ): ConsentLayoutOptions {
@@ -154,20 +152,16 @@ const warnHostLayout = function warnHostLayout(
 	}
 	warnedHostLayout = true;
 	console.warn(
-		'[inth] A contract-2 session takes its container and edge style from the project config (the envelope); the `container` and `edgeStyle` you passed are ignored.'
+		'[inth] The policies session takes its container and edge style from the project config (the envelope); the `container` and `edgeStyle` you passed are ignored.'
 	);
 };
 
 /**
- * Level 0 and 1 (impl/sdk.md §4.4): the live contract-2 session as
- * signals. The stock components render from it when
- * `provideConsentSession()` is in the injector, and as today (contract 1)
- * without it. It also draws the links the envelope requires on every page,
- * whatever surfaces the page mounts.
+ * The live policies session as signals.
  *
- * Its behaviour is the shared `createSurfaceController`, the same one the
- * browser and React surfaces wrap. Every action goes through the bound
- * action sets of the state last rendered (§3.4 rule 3).
+ * Provided automatically by `provideInth()`. The stock components render from
+ * its envelope, and it draws any links the resolved policy requires on every
+ * page, whatever surfaces the page mounts.
  *
  * @example
  * ```ts
@@ -182,21 +176,27 @@ const warnHostLayout = function warnHostLayout(
  */
 @Injectable()
 export class ConsentSession {
-	/** The started session from `createConsentSession({ contract: 2, … })`. */
-	readonly session: AngularConsentSession = inject(CONSENT_SESSION);
+	readonly #explicit = inject(CONSENT_SESSION, { optional: true });
 	readonly #consent = inject(ConsentManager);
-	readonly #controller: SurfaceController;
+	readonly #pendingTasks = inject(PendingTasks);
+	readonly #adapter = angularSurfaceAdapter();
 	readonly #host: SurfaceHost = {
 		closeSettings: () => this.#consent.setActiveUI('none'),
 		openSettings: () => this.#consent.setActiveUI('dialog'),
 	};
 	readonly #controls = new Map<string, Signal<SessionControl | undefined>>();
-	/** The stock banner's own presentation inputs; only `blockUntilChoice` is read. */
 	readonly #bannerPresentation = signal<ConsentLayoutOptions | undefined>(
 		undefined
 	);
-	/** The state the page last rendered: what the person saw when they act. */
+	readonly #liveSession = signal<CoreConsentSession | null>(null);
+	readonly #liveReady = signal(false);
+
+	#activeSession: AngularConsentSession;
+	#controller: SurfaceController;
+	#unsubscribeController: () => void = () => undefined;
 	#shown: SurfaceState;
+	readonly #state: ReturnType<typeof signal<SurfaceState>>;
+	readonly #earlyTapHosts = new Map<SurfaceHost, () => void>();
 
 	/** The shared controller's state: banner, footers, rows, links, carriers. */
 	readonly state: Signal<SurfaceState>;
@@ -206,6 +206,11 @@ export class ConsentSession {
 	readonly firstLayer: Signal<SurfaceEnvelope['firstLayer']>;
 	/** The surface's wording. @internal */
 	readonly surfaceText: Signal<SurfaceText>;
+
+	/** The active policies session backing this service. */
+	get session(): AngularConsentSession {
+		return this.#activeSession;
+	}
 
 	constructor() {
 		const hostPresentation = computed(
@@ -221,53 +226,126 @@ export class ConsentSession {
 			},
 			{ equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
 		);
-		const controller = createSurfaceController(this.session, {
-			adapter: angularSurfaceAdapter(),
+
+		const initialSession = this.#pickSession(
+			this.#explicit,
+			null,
+			false,
+			untracked(this.#consent.ɵfirstPaint),
+			untracked(this.#consent.options).enabled !== false
+		);
+		this.#activeSession = initialSession;
+		this.#controller = createSurfaceController(initialSession, {
+			adapter: this.#adapter,
 			presentation: untracked(hostPresentation),
 		});
-		this.#controller = controller;
-		const state = signal(controller.getState());
+		const state = signal(this.#controller.getState());
+		this.#state = state;
 		this.#shown = state();
 		this.state = state.asReadonly();
 		this.envelope = computed(() => state().envelope);
 		this.firstLayer = computed(() => state().envelope?.firstLayer ?? 'none');
 		this.surfaceText = computed(() => state().text);
-		const unsubscribe = controller.subscribe(() => {
-			state.set(controller.getState());
+		this.#unsubscribeController = this.#controller.subscribe(() => {
+			state.set(this.#controller.getState());
 		});
+
 		const rendered = afterEveryRender(() => {
 			this.#shown = untracked(state);
 		});
 
-		// Opening settings loads the wording formatter (§2.5); leaving them by
-		// any way but Save drops the draft (§3.4: nothing is recorded).
+		// Follow the live CoreConsentSession on ConsentManager's kernel when no
+		// explicit session was supplied through `provideConsentSession()`.
+		if (!this.#explicit) {
+			effect((onCleanup) => {
+				const kernel = this.#consent.kernel();
+				// Also react when the kernel finishes init and attaches its session.
+				this.#consent.snapshot();
+				let unsubscribeLive: (() => void) | undefined;
+				const attach = (live: CoreConsentSession) => {
+					this.#liveSession.set(live);
+					this.#liveReady.set(live.envelope !== null || live.status !== 'pending');
+					unsubscribeLive?.();
+					unsubscribeLive = live.subscribe(() => {
+						if (live.envelope !== null || live.status !== 'pending') {
+							this.#liveReady.set(true);
+						}
+					});
+				};
+				const existing = getKernelSession(kernel);
+				if (existing) {
+					untracked(() => attach(existing));
+				} else {
+					untracked(() => {
+						this.#liveSession.set(null);
+						this.#liveReady.set(false);
+					});
+				}
+				const stopWait = onKernelSession(kernel, (created) => {
+					attach(created);
+				});
+				onCleanup(() => {
+					stopWait();
+					unsubscribeLive?.();
+				});
+			});
+
+			// Swap the SurfaceController whenever the backing session source changes
+			// (first-paint -> live session, server first-paint arriving, enabled toggle).
+			effect(() => {
+				const next = this.#pickSession(
+					null,
+					this.#liveSession(),
+					this.#liveReady(),
+					this.#consent.ɵfirstPaint(),
+					this.#consent.options().enabled !== false
+				);
+				if (next === this.#activeSession) {
+					return;
+				}
+				untracked(() => {
+					this.#swapController(next, untracked(hostPresentation));
+				});
+			});
+		}
+
+		// Opening settings loads the wording formatter; leaving them by
+		// any way but Save drops the draft.
 		let settingsOpen = false;
 		effect(() => {
 			const open = this.#consent.activeUI() === 'dialog';
 			if (open) {
-				controller.settingsOpened();
+				this.#controller.settingsOpened();
 			} else if (settingsOpen) {
-				controller.closeSettings(NO_HOST);
+				this.#controller.closeSettings(NO_HOST);
 			}
 			settingsOpen = open;
 		});
 
-		// The kernel's surface follows the envelope's banner: open while a
-		// first layer waits for an answer, none once it is answered. The
-		// prompt's in-place options and Escape run on the kernel's surface
-		// session, which only expands a banner the kernel shows; a contract-1
-		// rule (an opt-out region's, say) must not decide that. It follows
-		// before the page renders, so a press as soon as the banner shows
-		// already expands, and again whenever the kernel settles its own
-		// surface (its rule resolving later). The browser's only: the server
-		// renders from the envelope.
+		// Keep kernel activeUI aligned with the envelope's banner unless IAB TCF
+		// owns the first layer.
 		if (isPlatformBrowser(inject(PLATFORM_ID))) {
 			effect((onCleanup) => {
 				const kernel = this.#consent.kernel();
-				// Re-run when the banner opens or ends.
+				const iabActive = this.#consent.isIabActive();
 				state();
+				if (iabActive) {
+					return;
+				}
 				const follow = () => {
-					const bannerOpen = controller.getState().banner !== null;
+					if (untracked(this.#consent.isIabActive)) {
+						return;
+					}
+					const current = this.#controller.getState();
+					if (
+						current.banner !== null &&
+						this.#activeSession.envelope?.firstLayer === 'none' &&
+						current.banner.view.envelope.firstLayer !== 'notice'
+					) {
+						this.#controller.hideBanner();
+						return;
+					}
+					const bannerOpen = current.banner !== null;
 					const shown = kernel.getSnapshot().activeUI ?? 'none';
 					if (bannerOpen && shown === 'none') {
 						this.#consent.setActiveUI('banner');
@@ -280,35 +358,106 @@ export class ConsentSession {
 			});
 		}
 
-		// The envelope decides the Card, Banner or Drawer (§4.3); the host may
-		// still ask to block: the provider's `presentation.prompt`, then the
-		// stock banner's input.
 		effect(() => {
-			controller.setPresentation(hostPresentation());
+			this.#controller.setPresentation(hostPresentation());
 		});
 
 		const links = this.#drawRequiredLinks();
 		inject(DestroyRef).onDestroy(() => {
-			unsubscribe();
+			this.#unsubscribeController();
 			rendered.destroy();
 			links();
-			controller.dispose();
+			this.#controller.dispose();
 		});
 	}
 
-	/**
-	 * The session's one `has()` (impl/sdk.md §3.5): a purpose, `{ service }`
-	 * or `{ service, operation }`. Reads the state signal, so templates and
-	 * `computed()`s that call it update.
-	 */
-	has(target: unknown): boolean {
-		this.state();
-		return this.session.has(target);
+	#firstPaintCache: {
+		boot: unknown;
+		session: AngularConsentSession;
+	} | null = null;
+	readonly #emptySession: AngularConsentSession = createFirstPaintSession(null);
+
+	#pickSession(
+		explicit: AngularConsentSession | null,
+		live: CoreConsentSession | null,
+		liveReady: boolean,
+		firstPaint: ReturnType<ConsentManager['ɵfirstPaint']>,
+		enabled: boolean
+	): AngularConsentSession {
+		if (explicit) {
+			return explicit;
+		}
+		if (!enabled) {
+			return this.#emptySession;
+		}
+		// While the live session is still fetching `/init` and we have a server
+		// first paint, hold the first-paint view so the banner does not flicker.
+		// Also skip minimal test stubs that omit the full `ControllerSession` surface.
+		if (
+			live &&
+			typeof (live as { capture?: unknown }).capture === 'function' &&
+			(live.view === null ||
+				(live.view as { policy?: unknown }).policy !== undefined) &&
+			(liveReady || !firstPaint)
+		) {
+			return live as unknown as AngularConsentSession;
+		}
+		if (firstPaint) {
+			if (this.#firstPaintCache?.boot !== firstPaint) {
+				this.#firstPaintCache = {
+					boot: firstPaint,
+					session: createFirstPaintSession(firstPaint),
+				};
+			}
+			return this.#firstPaintCache.session;
+		}
+		return this.#emptySession;
+	}
+
+	#swapController(
+		nextSession: AngularConsentSession,
+		presentation: ConsentLayoutOptions
+	): void {
+		this.#unsubscribeController();
+		this.#controller.dispose();
+		this.#activeSession = nextSession;
+		const next = createSurfaceController(nextSession, {
+			adapter: this.#adapter,
+			presentation,
+		});
+		this.#controller = next;
+		const nextState = next.getState();
+		this.#shown = nextState;
+		this.#state.set(nextState);
+		this.#unsubscribeController = next.subscribe(() => {
+			this.#state.set(next.getState());
+		});
+		// Replay any pre-hydration taps waiting for the live session controller.
+		if (this.#isLiveSession()) {
+			for (const [host, stop] of [...this.#earlyTapHosts]) {
+				stop();
+				this.#earlyTapHosts.set(host, replayEarlyTaps(next, host));
+			}
+		}
+	}
+
+	#isLiveSession(): boolean {
+		return this.#explicit !== null || this.#liveReady();
 	}
 
 	/**
-	 * Level 1: one envelope control by id, as a signal, with an action bound
-	 * to the view last rendered and the same draft the stock settings use;
+	 * The session's one `has()`: a purpose, `{ service }` or
+	 * `{ service, operation }`. Reads the state signal so templates and
+	 * `computed()`s update.
+	 */
+	has(target: unknown): boolean {
+		this.state();
+		return this.#activeSession.has(target);
+	}
+
+	/**
+	 * One envelope control by id, as a signal, with an action bound to the
+	 * view last rendered and the same draft the stock settings use;
 	 * `undefined` while the envelope does not offer it.
 	 */
 	control(id: string): Signal<SessionControl | undefined> {
@@ -354,38 +503,31 @@ export class ConsentSession {
 		source?: SurfaceSource,
 		host: SurfaceHost = this.#host
 	): void {
-		this.#actions(layer === 'first' ? 'banner' : 'dialog', source).act(
-			action,
-			host
-		);
+		const done = this.#pendingTasks.add();
+		const run = async (): Promise<void> => {
+			try {
+				await this.#actions(layer === 'first' ? 'banner' : 'dialog', source).acted(
+					action,
+					host
+				);
+			} finally {
+				done();
+			}
+		};
+		void run();
 	}
 
-	/**
-	 * The stock banner's own presentation inputs, over the provider's
-	 * `presentation.prompt`; `undefined` when the banner leaves.
-	 *
-	 * @internal
-	 */
+	/** @internal */
 	setBannerPresentation(presentation: ConsentLayoutOptions | undefined): void {
 		this.#bannerPresentation.set(presentation);
 	}
 
-	/**
-	 * Choices opened in place on the banner: loads the wording formatter,
-	 * as settings opening does (§2.5).
-	 *
-	 * @internal
-	 */
+	/** @internal */
 	settingsOpened(): void {
 		this.#controller.settingsOpened();
 	}
 
-	/**
-	 * Choices folded on the banner without Save: drops the draft, nothing
-	 * is recorded (§3.4).
-	 *
-	 * @internal
-	 */
+	/** @internal */
 	dropDraft(): void {
 		this.#controller.closeSettings(NO_HOST);
 	}
@@ -413,9 +555,7 @@ export class ConsentSession {
 	});
 
 	/**
-	 * Presses a control through the rendered state's set for `source`: the
-	 * banner's, settings', the required links' (`widget`), or settings' as
-	 * `custom-ui`.
+	 * Presses a control through the rendered state's set for `source`.
 	 *
 	 * @internal
 	 */
@@ -448,9 +588,7 @@ export class ConsentSession {
 
 	/**
 	 * Reports, once per component and input, host text passed to a stock
-	 * component: a warning in development, ignored either way. Every word
-	 * comes from the policy pack; a site changes it with the project's
-	 * wording.
+	 * component: a warning in development, ignored either way.
 	 *
 	 * @internal
 	 */
@@ -468,15 +606,13 @@ export class ConsentSession {
 			}
 			this.#ignoredText.add(key);
 			console.warn(
-				`[inth] ${component}'s \`${name}\` is ignored under a contract-2 session: every word comes from the policy pack. Change it with the project's wording instead.`
+				`[inth] ${component}'s \`${name}\` is ignored: every word comes from the policy wording. Change it in your project's wording instead.`
 			);
 		}
 	}
 
 	/**
-	 * Contract 2: the Privacy Choices link's text, from the pack: the
-	 * opt-out right's own title for an opt-out variant (`do-not-sell`,
-	 * `california-privacy-choices`), else `link.privacy-choices`.
+	 * The Privacy Choices link's text, from the policy wording.
 	 *
 	 * @internal
 	 */
@@ -495,10 +631,8 @@ export class ConsentSession {
 	}
 
 	/**
-	 * A one-click opt-out link under contract 2: presses each right link the
-	 * envelope places on every page that is not exercised yet, as the
-	 * required links do (source `widget`). The session's restrictions are
-	 * the record; nothing reads `snapshot.optOut`.
+	 * A one-click opt-out link: presses each right link the envelope places
+	 * on every page that is not exercised yet (source `widget`).
 	 *
 	 * @internal
 	 */
@@ -520,12 +654,7 @@ export class ConsentSession {
 		this.#shown.actions.lift(control, right);
 	}
 
-	/**
-	 * Confirms the open lift (step 2), recorded under `source`; resolves
-	 * with core's answer.
-	 *
-	 * @internal
-	 */
+	/** Confirms the open lift (step 2), recorded under `source`. @internal */
 	confirmLift(source?: SurfaceSource): Promise<SurfacePressResult> {
 		return this.#controller.confirmLift(source);
 	}
@@ -545,11 +674,7 @@ export class ConsentSession {
 		this.#actions('banner').continue();
 	}
 
-	/**
-	 * A switch row: objection and step switches press at once, others stage
-	 * in settings' draft, recorded under `source` when given (the banner's
-	 * choices in place record as `banner`). @internal
-	 */
+	/** @internal */
 	toggle(control: string, value: boolean, source?: SurfaceSource): void {
 		const { actions } = this.#shown;
 		(source === undefined || source === actions.source
@@ -573,11 +698,7 @@ export class ConsentSession {
 		return this.#controller.bind(control, element);
 	}
 
-	/**
-	 * Delivers `carrier`'s notices once `element` is visible for a frame;
-	 * `code` marks text code put in place of the pack's, which delivers
-	 * nothing. @internal
-	 */
+	/** Delivers `carrier`'s notices once `element` is visible for a frame. @internal */
 	observe(
 		carrier: CarrierId,
 		element: Element,
@@ -588,18 +709,23 @@ export class ConsentSession {
 
 	/**
 	 * Records a tap the early-tap script kept on the server-rendered banner
-	 * before hydration, on the envelope it was made on (§2.5 rule 2).
+	 * before hydration, on the envelope it was made on.
 	 *
 	 * @internal
 	 */
 	replayEarlyTaps(host: SurfaceHost = this.#host): () => void {
-		return replayEarlyTaps(this.#controller, host);
+		const stop = this.#isLiveSession()
+			? replayEarlyTaps(this.#controller, host)
+			: () => undefined;
+		this.#earlyTapHosts.set(host, stop);
+		return () => {
+			this.#earlyTapHosts.get(host)?.();
+			this.#earlyTapHosts.delete(host);
+		};
 	}
 
 	/**
-	 * The footer a legacy bulk save stands for: `all` presses accept-all,
-	 * `necessary` reject-all and `custom` saves the settings draft, each
-	 * recorded as `custom-ui`.
+	 * Bulk save adapter for explicit `provideConsentSession()` usage.
 	 *
 	 * @internal
 	 */
@@ -619,11 +745,6 @@ export class ConsentSession {
 		return this.press(id, { source: 'custom-ui' }).then(() => undefined);
 	}
 
-	/**
-	 * The rendered state's bound actions for `layer`: the banner's (settings'
-	 * once it closed), settings', or the required links'; a headless source
-	 * records under settings' set unless it acts on the open banner.
-	 */
 	#actions(layer: SurfaceSource, source?: SurfaceSource): SurfaceBoundActions {
 		const { actions: settings, banner, persistent } = this.#shown;
 		let actions = settings;
@@ -644,7 +765,6 @@ export class ConsentSession {
 		checked: boolean | undefined,
 		options: { value?: boolean; source?: SurfaceSource }
 	): void {
-		// The banner's set while the banner shows this control, else settings'.
 		const actions = this.#actions(
 			control.layer === 'first' && this.#shown.banner ? 'banner' : 'dialog',
 			options.source ?? 'custom-ui'
@@ -669,7 +789,7 @@ export class ConsentSession {
 		}
 	}
 
-	/** The required links and the contract-2 rules, in `<body>` after the page's sheets. */
+	/** The required links and session CSS, in `<body>` after the page's sheets. */
 	#drawRequiredLinks(): () => void {
 		const document = inject(DOCUMENT);
 		const theme = inject(ConsentTheme);
@@ -698,38 +818,51 @@ export class ConsentSession {
 			pressRight: (control) =>
 				this.#shown.persistent.actions.pressRight(control, this.#host),
 		});
-		// The links take the surface's right-link look, as React's do. Its
-		// class and rules load on demand, so a contract-1 page never reaches
-		// them; the server render waits for them, so its HTML carries both.
 		const look = signal<{
 			linkClass: string | undefined;
 			sheet: SurfaceStyleSheet;
 		} | null>(null);
-		void inject(PendingTasks).run(async () => {
-			try {
-				const [classes, sheet] = await Promise.all([
-					import('@inth/sdk/ui/styles/components/consent-surface'),
-					import('@inth/sdk/ui/styles/sheets/links-deferred'),
-				]);
-				look.set({ linkClass: classes.default.rightLink, sheet });
-			} catch {
-				// Unstyled links beat none; the next page load fetches it again.
+		let lookLoaded = false;
+		const pendingTasks = inject(PendingTasks);
+		const ensureLook = () => {
+			if (lookLoaded) {
+				return;
 			}
-		});
+			lookLoaded = true;
+			void pendingTasks.run(async () => {
+				try {
+					const [classes, sheet] = await Promise.all([
+						import('@inth/sdk/ui/styles/components/consent-surface'),
+						import('@inth/sdk/ui/styles/sheets/links-deferred'),
+					]);
+					look.set({ linkClass: classes.default.rightLink, sheet });
+				} catch {
+					// Unstyled links beat none; the next page load fetches it again.
+				}
+			});
+		};
 		const order = afterEveryRender(() => links.keepInOrder());
 		const draw = effect(() => {
+			const state = this.state();
+			const hasPersistent = Boolean(
+				state.persistent.settings ||
+					state.persistent.noticeAtCollection ||
+					state.persistent.signalStatus ||
+					state.persistent.rights.length > 0
+			);
 			const noStyle = theme.noStyle();
-			const loaded = look();
-			styles.ensure(
-				loaded ? [...PARTS_SHEETS, loaded.sheet] : PARTS_SHEETS,
-				noStyle,
-				SURFACE_SCOPES.banner
-			);
-			links.update(
-				this.state(),
-				noStyle,
-				noStyle ? undefined : loaded?.linkClass
-			);
+			if (hasPersistent) {
+				untracked(ensureLook);
+				const loaded = look();
+				styles.ensure(
+					loaded ? [...PARTS_SHEETS, loaded.sheet] : PARTS_SHEETS,
+					noStyle,
+					SURFACE_SCOPES.banner
+				);
+				links.update(state, noStyle, noStyle ? undefined : loaded?.linkClass);
+			} else {
+				links.update(state, noStyle, undefined);
+			}
 		});
 		return () => {
 			order.destroy();
@@ -741,19 +874,12 @@ export class ConsentSession {
 }
 
 /**
- * Renders the stock components from a contract-2 session's envelope
- * (impl/sdk.md §4.2), draws the links it requires on every page and
- * provides {@link ConsentSession}. Add it next to `provideInth()`. Without
- * it the components render as before.
+ * Provides an explicit pre-created policies session to override the one
+ * `provideInth()` creates automatically.
  *
- * @example
- * ```ts
- * const session = createConsentSession({ contract: 2, backendURL });
- * await session.start();
- * bootstrapApplication(App, {
- *   providers: [provideInth(options), provideConsentSession(session)],
- * });
- * ```
+ * Most apps do not need this: `provideInth()` runs the policies session and
+ * provides {@link ConsentSession} by default. Keep this only when sharing an
+ * externally created `createConsentSession()` instance directly.
  */
 export const provideConsentSession = function provideConsentSession(
 	session: AngularConsentSession
@@ -763,7 +889,6 @@ export const provideConsentSession = function provideConsentSession(
 		ConsentSession,
 		{ provide: LEGACY_SESSION_SAVE, useExisting: ConsentSession },
 		{ provide: SESSION_BINDER, useExisting: ConsentSession },
-		// The required links render whether or not a component asks for the session.
 		provideEnvironmentInitializer(() => {
 			inject(ConsentSession);
 		}),

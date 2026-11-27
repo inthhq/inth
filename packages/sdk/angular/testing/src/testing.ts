@@ -1,28 +1,37 @@
-import { createTestingMode } from '@inth/sdk/testing';
-import type { ConsentTesting, TestingModeOptions } from '@inth/sdk/testing';
+import type {
+	AngularTestingMode,
+	AngularTestingModeOptions,
+} from '@inth/angular';
+import { policyPacks } from '@inth/sdk/session';
+import {
+	assertNotProduction,
+	createSessionTestingTransport,
+	territoryOf,
+} from '@inth/sdk/testing';
+
+export type {
+	AngularTestingMode as ConsentTesting,
+	AngularTestingModeOptions as TestingModeOptions,
+};
 
 /**
  * A `mode` for `provideInth()` in tests. It needs no `projectUrl`. It
- * resolves `policy`, or the recommended policy pack, in the browser, and
- * on the server with `provideInthServer()`, and makes no network
- * requests. Set `overrides.country` (and `overrides.region`) to pick the
- * policy:
+ * resolves default policies in memory using the policies session engine
+ * (`createSessionTestingTransport`) and makes no network requests. Pick a
+ * place via `territory`, `country`/`region`, or `overrides`:
  *
  * - `DE`, any other EEA country, `GB`, or no country: the opt-in banner.
- * - `DE` with `iab` configured, or `testing({ iab: true })`: the
- *   IAB TCF banner.
- * - `US` with region `CA`: opt-out, with no automatic banner.
- * - `JP`: no banner.
- *
- * `testing({ policy })` resolves your own `PolicyRule`s instead, such as
- * a rule with a `notice` prompt for the opt-out notice banner.
+ * - `DE` with `iab` configured, or `testing({ iab: true })`: the IAB TCF banner.
+ * - `US-CA` (or `country: 'US', region: 'CA'`): opt-out, with a persistent
+ *   "Your Privacy Choices" link and no automatic choice banner.
+ * - `JP`: exempt, no banner.
  *
  * It throws in production builds. To keep consent out of the way in an
  * app's own tests instead, set `enabled: false`.
  *
- * @param options - `policy` replaces the recommended pack; `iab: true` picks its IAB TCF variant.
+ * @param options - `territory`, `country`/`region`, `iab`, `purposes`, `now`.
  * @returns The value for `provideInth()`'s `mode`.
- * @throws {Error} When the transport is built in a production build.
+ * @throws {Error} When built in a production build.
  * @example
  * ```ts
  * import { provideInth } from '@inth/angular';
@@ -30,15 +39,48 @@ import type { ConsentTesting, TestingModeOptions } from '@inth/sdk/testing';
  *
  * TestBed.configureTestingModule({
  *   providers: [
- *     provideInth({ overrides: { country: 'DE' }, mode: testing() }),
+ *     provideInth({ mode: testing({ territory: 'DE' }) }),
  *   ],
  * });
  * ```
  */
 export const testing = function testing(
-	options: TestingModeOptions = {}
-): ConsentTesting {
-	return createTestingMode('@inth/angular/testing', options);
+	options: AngularTestingModeOptions = {}
+): AngularTestingMode {
+	const explicitTerritory =
+		options.territory !== undefined
+			? options.territory
+			: territoryOf(options.country, options.region);
+	return {
+		...options,
+		sessionContract: (context = {}) => {
+			if (typeof window !== 'undefined') {
+				assertNotProduction('@inth/angular/testing');
+			}
+			const territory =
+				explicitTerritory !== null
+					? explicitTerritory
+					: territoryOf(
+							context.overrides?.country,
+							context.overrides?.region
+						);
+			const iab = options.iab ?? context.iab ?? false;
+			return policyPacks({
+				...(context.persistence === false
+					? { cookie: null, indexedDB: null, locks: null, storage: null }
+					: {}),
+				...(context.v3StorageKey
+					? { v3StorageKey: context.v3StorageKey }
+					: {}),
+				transport: createSessionTestingTransport({
+					iab,
+					now: options.now,
+					purposes: options.purposes,
+					territory,
+				}),
+			});
+		},
+		...(explicitTerritory !== null ? { territory: explicitTerritory } : {}),
+		type: 'testing',
+	};
 };
-
-export type { ConsentTesting, TestingModeOptions };

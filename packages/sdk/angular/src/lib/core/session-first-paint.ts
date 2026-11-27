@@ -92,10 +92,11 @@ export const toFirstPaintBoot = function toFirstPaintBoot(
 export const bootToFirstPaintPayload = function bootToFirstPaintPayload(
 	boot: SessionFirstPaintBoot
 ): FirstPaintPayload {
-	return {
+	const payload: {
+		-readonly [Key in keyof FirstPaintPayload]: FirstPaintPayload[Key];
+	} = {
 		contract: 2,
 		cookie: boot.cookie,
-		...(boot.experiment ? { experiment: boot.experiment } : {}),
 		firstLayer: boot.firstLayer,
 		gpc: boot.gpc,
 		instantOutcomes: {
@@ -106,6 +107,10 @@ export const bootToFirstPaintPayload = function bootToFirstPaintPayload(
 		open: [...boot.open],
 		operations: [...boot.operations],
 	};
+	if (boot.experiment) {
+		payload.experiment = boot.experiment;
+	}
+	return payload;
 };
 
 const PURPOSES = [
@@ -273,13 +278,18 @@ export const createFirstPaintSession = function createFirstPaintSession(
 		wording: boot.init.wording,
 	};
 
+	const envelope: SurfaceEnvelope =
+		boot.envelope.firstLayer === boot.firstLayer
+			? boot.envelope
+			: { ...boot.envelope, firstLayer: boot.firstLayer };
+
 	return {
 		acknowledge: refused,
 		cancel: noop,
 		capture: () => null,
 		confirm: refused,
 		dismiss: refused,
-		envelope: boot.envelope,
+		envelope,
 		has: (target) =>
 			hasInFirstPaint(boot, target as HasTarget | HasCondition<AllConsentNames>),
 		markDelivered: noop,

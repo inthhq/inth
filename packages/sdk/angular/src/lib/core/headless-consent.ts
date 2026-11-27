@@ -1,21 +1,24 @@
-import { computed, inject, Injectable, isDevMode } from '@angular/core';
+import { computed, inject, Injectable } from '@angular/core';
 import type { Signal } from '@angular/core';
 import type {
 	ActiveUI,
 	OptOutResult,
-	ResolvedConsentPresentation,
+	PresentationAction,
 	SaveUISource,
 } from '@inth/sdk/engine';
-import { resolveConsentPresentation } from '@inth/sdk/surface-state';
+import type { SurfaceLayout } from '@inth/sdk/ui/utils/envelope-surface';
 
 import { ConsentSession } from '../shared/consent-session';
 import { ConsentManager } from './consent-manager';
 
-let warnedPerformAction = false;
-
-/** A surface's resolved presentation, and whether it is open. */
-export interface HeadlessConsentSurfaceState extends ResolvedConsentPresentation {
-	isVisible: boolean;
+/** A surface's resolved presentation from the policies session, and whether it is open. */
+export interface HeadlessConsentSurfaceState {
+	readonly isVisible: boolean;
+	readonly actionGroups: readonly (readonly PresentationAction[])[];
+	readonly orderedActions: readonly PresentationAction[];
+	readonly primaryActions: readonly PresentationAction[];
+	readonly blocking?: boolean;
+	readonly container?: SurfaceLayout | null;
 }
 
 /** An action a headless surface performs. */
@@ -27,8 +30,8 @@ export type HeadlessConsentAction =
 	| 'save';
 
 /**
- * The state and actions a custom banner or dialog needs, with the policy's
- * presentation already resolved.
+ * The state and actions a custom banner or dialog needs, resolved from the
+ * policies session's envelope.
  *
  * Provided by `provideInth()`. Build your own consent UI on it when the
  * stock surfaces don't fit; the policy still decides which actions show.
@@ -40,7 +43,7 @@ export type HeadlessConsentAction =
  *   changeDetection: ChangeDetectionStrategy.OnPush,
  *   template: `
  *     @if (headless.banner().isVisible) {
- *       @for (action of headless.banner().actions; track action) {
+ *       @for (action of headless.banner().orderedActions; track action) {
  *         <button type="button" (click)="headless.performAction(action)">{{ action }}</button>
  *       }
  *     }
@@ -54,7 +57,7 @@ export type HeadlessConsentAction =
 @Injectable()
 export class HeadlessConsent {
 	readonly #consent = inject(ConsentManager);
-	readonly #session = inject(ConsentSession, { optional: true });
+	readonly #session = inject(ConsentSession);
 
 	/** Which consent surface is open. */
 	readonly activeUI: Signal<ActiveUI> = this.#consent.activeUI;
@@ -84,93 +87,50 @@ export class HeadlessConsent {
 	}
 
 	/**
-	 * Record an opt-out in one click and open the confirmation view under an
-	 * opt-out policy. Under other policy models, open the preference dialog.
+	 * Exercise the policy's opt-out rights through the session.
 	 */
 	optOut(context?: { uiSource?: SaveUISource }): Promise<OptOutResult> {
 		return this.#consent.requestOptOut(context);
 	}
 
 	/**
-	 * Perform one consent action: `accept` and `reject` record a bulk choice,
-	 * `save` records the draft, `dismiss` dismisses a notice, and `customize`
-	 * opens the dialog.
-	 *
-	 * @throws {Error} When the save fails.
+	 * Perform one consent action through the policies session: `accept` and
+	 * `reject` record a bulk choice, `save` records the draft, `dismiss`
+	 * acknowledges a notice, and `customize` opens the dialog.
 	 */
-	async performAction(action: HeadlessConsentAction): Promise<void> {
-		if (this.#session) {
-			if (isDevMode() && !warnedPerformAction) {
-				warnedPerformAction = true;
-				console.warn(
-					'@inth/angular: HeadlessConsent.performAction is deprecated under a contract-2 session; use ConsentSession.press() or the inthControl directive.'
-				);
-			}
-			this.#session.act(
-				action,
-				this.#consent.activeUI() === 'dialog' ? 'settings' : 'first',
-				'custom-ui'
-			);
-			return;
-		}
-		switch (action) {
-			case 'dismiss':
-				await this.#consent.dismissNotice();
-				return;
-			case 'save':
-				await this.#consent.saveConsents('custom');
-				return;
-			case 'accept':
-				await this.#consent.saveConsents('all');
-				return;
-			case 'reject':
-				await this.#consent.saveConsents('necessary');
-				return;
-			default:
-				this.#consent.setActiveUI('dialog');
-		}
+	performAction(action: HeadlessConsentAction): Promise<void> {
+		this.#session.act(
+			action,
+			this.#consent.activeUI() === 'dialog' ? 'settings' : 'first',
+			'custom-ui'
+		);
+		return Promise.resolve();
 	}
 
-	/**
-	 * Record the draft. Same as `performAction('save')`.
-	 *
-	 * @throws {Error} When the save fails or the draft is stale.
-	 */
-	async saveCustomPreferences(): Promise<void> {
-		await this.#consent.saveConsents('custom');
+	/** Record the staged settings draft. Same as `performAction('save')`. */
+	saveCustomPreferences(): Promise<void> {
+		return this.performAction('save');
 	}
 
 	#resolve(surface: 'banner' | 'dialog'): HeadlessConsentSurfaceState {
-		const session = this.#session;
-		const state = session?.state();
+		const state = this.#session.state();
 		const banner = surface === 'banner';
-		const resolved = resolveConsentPresentation({
-			policy: this.#consent.policyRule(),
-			presentation: this.#consent.presentation(),
-			surface: banner ? 'prompt' : 'preferences',
-		});
 		const activeUI = this.#consent.activeUI();
-		if (!state) {
-			return { ...resolved, isVisible: activeUI === surface };
-		}
-		// Contract 2: the envelope decides the actions and when they show
-		// (§4.2), and the controller resolves the prompt's Card, Banner or
-		// Drawer and its blocking from the envelope and the host (§4.3).
 		const actions = banner ? state.banner?.footer : state.settings;
 		return {
-			...resolved,
+			actionGroups: actions?.actionGroups ?? [],
 			...(banner
 				? { blocking: state.blocking, container: state.layout }
 				: undefined),
-			actionGroups:
-				actions?.actionGroups ?? (banner ? [] : resolved.actionGroups),
 			isVisible: banner
-				? state.banner !== null && activeUI !== 'dialog'
-				: activeUI === 'dialog',
-			orderedActions:
-				actions?.orderedActions ?? (banner ? [] : resolved.orderedActions),
-			primaryActions:
-				actions?.primaryActions ?? (banner ? [] : resolved.primaryActions),
+				? state.banner !== null &&
+					activeUI !== 'dialog' &&
+					!this.#consent.isIabActive()
+				: activeUI === 'dialog' &&
+					state.settings !== null &&
+					!this.#consent.isIabActive(),
+			orderedActions: actions?.orderedActions ?? [],
+			primaryActions: actions?.primaryActions ?? [],
 		};
 	}
 }

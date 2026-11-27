@@ -25,6 +25,8 @@ import type { SessionTestingTransportOptions } from '@inth/sdk/testing';
 export interface ManifestModeOptions {
 	/** Project URL serving `/v1/consent/manifest` and `/v1/consent/wording`. */
 	projectUrl?: string;
+	/** Full schema-3 manifest URL (used by `createConsentRoute` and `provideInthServer`). */
+	manifestUrl?: string;
 	/** Known visitor territory (`country` / `region`) for table lookups. */
 	inputs?: {
 		country?: string;
@@ -144,12 +146,16 @@ export const resolveSessionContract = function resolveSessionContract(options: {
 	const pkg = options.pkg ?? '@inth/angular';
 	const projectUrl = resolveProjectUrl(options);
 	const persistenceOff = options.persistence === false;
-	const baseSessionOptions: PolicyPacksOptions = {
-		...(persistenceOff
-			? { cookie: null, indexedDB: null, locks: null, storage: null }
-			: {}),
-		...(options.storageKey ? { v3StorageKey: options.storageKey } : {}),
-	};
+	const baseSessionOptions: PolicyPacksOptions = {};
+	if (persistenceOff) {
+		baseSessionOptions.cookie = null;
+		baseSessionOptions.indexedDB = null;
+		baseSessionOptions.locks = null;
+		baseSessionOptions.storage = null;
+	}
+	if (options.storageKey) {
+		baseSessionOptions.v3StorageKey = options.storageKey;
+	}
 
 	if (options.contract !== undefined) {
 		if (!isRuntimeContract(options.contract)) {
@@ -175,12 +181,15 @@ export const resolveSessionContract = function resolveSessionContract(options: {
 
 	if (mode?.type === 'manifest' && projectUrl) {
 		const territory = manifestTerritory(mode, options.overrides);
-		const transport = createManifestTransport({
+		const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
 			backendURL: projectUrl,
 			fetch: mode.fetch as FetchLike | undefined,
 			headers: mode.headers,
-			...(territory !== undefined ? { territory } : {}),
-		});
+		};
+		if (territory !== undefined) {
+			manifestOptions.territory = territory;
+		}
+		const transport = createManifestTransport(manifestOptions);
 		return {
 			contract: policyPacks({ ...baseSessionOptions, transport }),
 			projectUrl,

@@ -13,10 +13,7 @@ import type {
 	OptOutLinkVariant,
 	PrivacyChoicesLinkState,
 } from '@inth/sdk/surface-state';
-import {
-	resolveOptOutLink,
-	resolvePrivacyChoicesLink,
-} from '@inth/sdk/surface-state';
+import { resolveOptOutLink } from '@inth/sdk/surface-state';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 
@@ -28,19 +25,7 @@ import { OPT_OUT_ICON_SIZE, OptOutIcon } from '../shared/opt-out-icon';
 
 /**
  * The "Your Privacy Choices" footer link: an unstyled button that opens
- * the preference dialog. It never records an opt-out on its own.
- *
- * Under an opt-out policy with the opt-out right it reads the title
- * resolved from `presentation.optOutLink` (or `variant`), with the
- * California Privacy Protection Agency opt-out icon beside both Privacy
- * Choices titles. It is also the way back into the dialog under an opt-in
- * policy, in the US or the EU: it reads "Your Privacy Choices" there, with
- * no opt-out icon, since no opt-out right is offered. The dialog returns
- * focus to it when its opener is gone.
- *
- * Renders nothing when no policy has resolved yet, under IAB, or when an
- * external consent source owns consent. Content between the tags replaces
- * the label.
+ * the preference dialog. Driven by the policies session's envelope.
  *
  * @example
  * ```html
@@ -80,8 +65,7 @@ import { OPT_OUT_ICON_SIZE, OptOutIcon } from '../shared/opt-out-icon';
 export class PrivacyChoicesLink {
 	readonly #consent = inject(ConsentManager);
 	readonly #theme = inject(ConsentTheme);
-	/** Contract 2: the rights come from the session's envelope (§4.2). */
-	readonly #session = inject(ConsentSession, { optional: true });
+	readonly #session = inject(ConsentSession);
 
 	/**
 	 * Override `presentation.optOutLink` for this link: `'privacy-choices'`,
@@ -93,59 +77,42 @@ export class PrivacyChoicesLink {
 
 	/** @internal */
 	protected readonly link = computed((): PrivacyChoicesLinkState | null => {
-		const presentation = this.#consent.presentation();
-		const session = this.#session;
-		if (session) {
-			return this.#sessionLink(session, presentation?.optOutLink);
+		if (this.#consent.isIabActive()) {
+			return null;
 		}
-		return resolvePrivacyChoicesLink(
-			this.#consent.snapshot(),
-			this.#consent.copy(),
-			{ variant: this.variant() ?? presentation?.optOutLink }
-		);
-	});
-
-	/**
-	 * Contract 2: shown while the envelope has settings or a right. A right
-	 * that asks for the CPPA icon (§4.6) makes it the opt-out link, with the
-	 * variant's title; it still only opens the dialog, which lists the
-	 * rights and exercises them through the envelope's right links.
-	 */
-	#sessionLink(
-		session: ConsentSession,
-		hostVariant: OptOutLinkVariant | undefined
-	): PrivacyChoicesLinkState | null {
-		const state = session.state();
-		const rights = session.rightControls();
+		const state = this.#session.state();
+		const rights = this.#session.rightControls();
 		if (state.settings === null && rights.length === 0) {
 			return null;
 		}
-		// Every word is the pack's (`link.privacy-choices`, or the opt-out
-		// right's title); the translations only pick the variant and icon.
+		const hostVariant = this.#consent.presentation()?.optOutLink;
 		if (rights.some((control) => control.icon === OPT_OUT_ICON_KIND)) {
-			const link = resolveOptOutLink(
+			const resolved = resolveOptOutLink(
 				this.#consent.copy(),
 				this.variant() ?? hostVariant
 			);
 			return {
-				icon: link.variant === 'privacy-choices' ? link.icon : null,
-				label: session.privacyChoicesLabel(link.variant),
-				variant: link.variant,
+				icon: resolved.variant === 'privacy-choices' ? resolved.icon : null,
+				label: this.#session.privacyChoicesLabel(resolved.variant),
+				variant: resolved.variant,
 			};
 		}
 		return {
 			icon: null,
-			label: session.privacyChoicesLabel('choices'),
+			label: this.#session.privacyChoicesLabel('choices'),
 			variant: 'choices',
 		};
-	}
+	});
 
 	/** @internal */
 	protected readonly rights = computed(() =>
-		this.#consent.snapshot().policyRule.rights.join(' ')
+		this.#session
+			.rightControls()
+			.flatMap((c) => c.rights ?? [])
+			.join(' ')
 	);
 
-	/** Unset under `noStyle`, which leaves sizing to the host. @internal */
+	/** @internal */
 	protected readonly iconSize = computed(() =>
 		this.#theme.noStyle() ? null : OPT_OUT_ICON_SIZE
 	);
@@ -165,20 +132,12 @@ export class PrivacyChoicesLink {
 		});
 	}
 
-	/**
-	 * Opens the dialog, unless a handler before it called `preventDefault()`.
-	 *
-	 * @internal
-	 */
+	/** @internal */
 	protected open(event: Event): void {
 		if (event.defaultPrevented) {
 			return;
 		}
-		if (this.#session) {
-			this.#session.openSettings();
-			return;
-		}
-		this.#consent.setActiveUI('dialog');
+		this.#session.openSettings();
 	}
 
 	/** @internal */
