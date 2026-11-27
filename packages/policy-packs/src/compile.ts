@@ -62,6 +62,7 @@ import type {
 	Tighten,
 } from './types';
 import {
+	ADAPTER_KINDS,
 	ENGINE_VERSION,
 	isLocalId,
 	PURPOSES,
@@ -1624,12 +1625,32 @@ const adapterMergeKey = (adapter: AdapterConfig): string | null => {
 	}
 };
 
+/** `where` as written: a list of `'world'` or places of the territory table. */
+const isAdapterWhere = (where: unknown, table: TerritoryTable): boolean =>
+	Array.isArray(where) &&
+	where.every(
+		(place, index) =>
+			index in where &&
+			typeof place === 'string' &&
+			(place === 'world' || Object.hasOwn(table.parents, place))
+	);
+
 const checkAdapterEntry = function checkAdapterEntry(
 	adapter: AdapterConfig,
 	pathPrefix: string,
+	table: TerritoryTable,
 	issues: Issues,
 	overridden?: ReadonlySet<string>
 ): boolean {
+	if (adapter.where !== undefined && !isAdapterWhere(adapter.where, table)) {
+		issues.error('invalid-adapter-options', `${pathPrefix}.where`, [
+			{
+				field: 'where',
+				reason: "must be a list of 'world' or places of the territory table",
+			},
+		]);
+		return true;
+	}
 	const key = adapterMergeKey(adapter);
 	const isOverridden =
 		overridden !== undefined && key !== null && overridden.has(key);
@@ -1644,6 +1665,10 @@ const checkAdapterEntry = function checkAdapterEntry(
 			return true;
 		}
 		return false;
+	}
+	if (!ADAPTER_KINDS.includes(adapter.kind)) {
+		issues.error('adapter-unrepresentable', pathPrefix, [adapter.kind]);
+		return true;
 	}
 	if (adapter.version !== '1') {
 		issues.error('adapter-unrepresentable', pathPrefix, [adapter.version]);
@@ -1679,11 +1704,18 @@ const checkAdapterEntry = function checkAdapterEntry(
 const checkAdapterList = function checkAdapterList(
 	adapters: readonly AdapterConfig[] | undefined,
 	prefix: string,
+	table: TerritoryTable,
 	issues: Issues,
 	overridden?: ReadonlySet<string>
 ): boolean {
 	if (adapters === undefined) {
 		return false;
+	}
+	if (!Array.isArray(adapters)) {
+		issues.error('invalid-adapter-options', prefix, [
+			{ field: 'adapters', reason: 'must be a list' },
+		]);
+		return true;
 	}
 	let failed = false;
 	for (let index = 0; index < adapters.length; index += 1) {
@@ -1700,7 +1732,7 @@ const checkAdapterList = function checkAdapterList(
 			failed = true;
 			continue;
 		}
-		if (checkAdapterEntry(adapter, pathPrefix, issues, overridden)) {
+		if (checkAdapterEntry(adapter, pathPrefix, table, issues, overridden)) {
 			failed = true;
 		}
 	}
@@ -1713,10 +1745,11 @@ const checkRawAdapters = function checkRawAdapters(
 	issues: Issues
 ): boolean {
 	const overridden = new Set<string>();
-	const dashboard = input.config.adapters ?? [];
-	for (let i = 0; i < dashboard.length; i += 1) {
-		if (i in dashboard && dashboard[i] !== undefined) {
-			const key = adapterMergeKey(dashboard[i] as AdapterConfig);
+	const written: unknown = input.config.adapters;
+	const dashboard: readonly unknown[] = Array.isArray(written) ? written : [];
+	for (const entry of dashboard) {
+		if (entry !== null && typeof entry === 'object') {
+			const key = adapterMergeKey(entry as AdapterConfig);
 			if (key !== null) {
 				overridden.add(key);
 			}
@@ -1725,11 +1758,13 @@ const checkRawAdapters = function checkRawAdapters(
 	const configFailed = checkAdapterList(
 		input.config.adapters,
 		'adapters',
+		input.territories,
 		issues
 	);
 	const codeFailed = checkAdapterList(
 		input.codeConfig?.adapters,
 		'codeConfig.adapters',
+		input.territories,
 		issues,
 		overridden
 	);

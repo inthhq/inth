@@ -59,6 +59,8 @@ const isPositiveSafeInt = (value: unknown): value is number =>
 	Number.isSafeInteger(value) &&
 	value >= 1;
 
+const CONTROL_CHARACTER_PATTERN = /\p{Cc}/u;
+
 const isAbsoluteHttpsUrl = (value: unknown): boolean => {
 	if (
 		typeof value !== 'string' ||
@@ -68,9 +70,24 @@ const isAbsoluteHttpsUrl = (value: unknown): boolean => {
 	) {
 		return false;
 	}
+	// Written out in full: `https:host/path` has no authority, so a browser
+	// resolves it against the page it is on. Control characters are dropped
+	// by the URL parser, so the text and the parsed URL would differ
+	if (!/^https:\/\//iu.test(value) || CONTROL_CHARACTER_PATTERN.test(value)) {
+		return false;
+	}
 	try {
 		const parsed = new URL(value);
-		return parsed.protocol === 'https:' && parsed.hostname.length > 0;
+		return (
+			parsed.protocol === 'https:' &&
+			parsed.hostname.length > 0 &&
+			// fetch refuses credentials, and a query appended to the URL would
+			// land behind a fragment
+			parsed.username === '' &&
+			parsed.password === '' &&
+			parsed.hash === '' &&
+			!value.includes('#')
+		);
 	} catch {
 		return false;
 	}
@@ -79,7 +96,8 @@ const isAbsoluteHttpsUrl = (value: unknown): boolean => {
 const validatePositiveIntList = function validatePositiveIntList(
 	value: unknown,
 	field: string,
-	issues: TcfOptionIssue[]
+	issues: TcfOptionIssue[],
+	max = Number.MAX_SAFE_INTEGER
 ): Set<number> | null {
 	if (!Array.isArray(value)) {
 		issues.push({ field, reason: 'must be an array of positive integers' });
@@ -100,6 +118,10 @@ const validatePositiveIntList = function validatePositiveIntList(
 				field,
 				reason: 'entries must be positive integers',
 			});
+			return null;
+		}
+		if (item > max) {
+			issues.push({ field, reason: `entries must be at most ${max}` });
 			return null;
 		}
 		if (seen.has(item)) {
@@ -249,12 +271,13 @@ const checkRestrictions = function checkRestrictions(
 	let valid = true;
 	for (let index = 0; index < value.length; index += 1) {
 		if (!(index in value)) {
+			// A hole ends the check: a sparse list could otherwise cost one
+			// diagnostic per missing position
 			issues.push({
 				field: `publisherRestrictions.${index}`,
 				reason: 'must be an object',
 			});
-			valid = false;
-			continue;
+			return null;
 		}
 		const checked = checkRestrictionEntry(
 			value[index],
@@ -378,7 +401,8 @@ export const validateIabTcfOptions = function validateIabTcfOptions(
 		allowedVendors = validatePositiveIntList(
 			options.vendors,
 			'vendors',
-			issues
+			issues,
+			MAX_VENDOR_ID
 		);
 	}
 	if (options.publisherRestrictions !== undefined) {
