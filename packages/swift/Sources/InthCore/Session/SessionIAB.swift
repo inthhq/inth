@@ -181,7 +181,7 @@ enum SessionIAB {
     /// matching `buildSessionDraftFromPurposes` (with operation-switch fallback).
     static func buildSessionDraft(
         envelope: Policy.Envelope?,
-        categories: [OptionalConsentCategory: Bool]
+        categories: [Policy.Purpose: Bool]
     ) -> [(id: String, value: Bool)] {
         guard let envelope else { return [] }
         var draft: [(id: String, value: Bool)] = []
@@ -191,8 +191,7 @@ enum SessionIAB {
             if case let .purposeSwitch(purposes, _, _) = control.payload,
                !SessionCommands.isDisabled(control),
                let purpose = purposes.first,
-               let opt = OptionalConsentCategory(rawValue: purpose.rawValue),
-               let value = categories[opt]
+               let value = categories[purpose]
             {
                 draft.append((control.id, value))
                 handledPurposes.insert(purpose)
@@ -204,10 +203,7 @@ enum SessionIAB {
                !disabled
             {
                 let unhandled = purposes.filter { !handledPurposes.contains($0) }
-                let matchedValues = unhandled.compactMap { p -> Bool? in
-                    guard let opt = OptionalConsentCategory(rawValue: p.rawValue) else { return nil }
-                    return categories[opt]
-                }
+                let matchedValues = unhandled.compactMap { categories[$0] }
                 if !matchedValues.isEmpty {
                     draft.append((control.id, matchedValues.allSatisfy { $0 }))
                 }
@@ -237,7 +233,11 @@ enum SessionIAB {
         guard let category = categoryForTcfPurpose(purposeId) else {
             return false
         }
-        if gates["purpose:\(category.rawValue)"]?.open == true {
+        if let direct = gates["purpose:\(category.rawValue)"] {
+            if direct.open { return true }
+        } else if category == .necessary {
+            // Strictly necessary is exempt and commonly omitted from `policy.operations`;
+            // it stays open unless the policy explicitly puts a closed gate on it.
             return true
         }
         if let policy,

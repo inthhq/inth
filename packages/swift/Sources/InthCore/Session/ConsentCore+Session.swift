@@ -685,6 +685,7 @@ extension ConsentCore {
             let blanket: SessionIAB.Blanket?
             let rawChoices: IABChoices
             let resolvedCategories: [OptionalConsentCategory: Bool]
+            let resolvedPurposeCategories: [Policy.Purpose: Bool]
 
             switch intent {
             case .all:
@@ -696,11 +697,19 @@ extension ConsentCore {
                     customVendors: sessionCustomVendors
                 )
                 resolvedCategories = Dictionary(uniqueKeysWithValues: OptionalConsentCategory.ordered.map { ($0, true) })
+                resolvedPurposeCategories = Dictionary(uniqueKeysWithValues: Policy.Purpose.allCases.map { ($0, true) })
 
             case .necessary:
                 blanket = .reject
                 rawChoices = IABChoices()
                 resolvedCategories = Dictionary(uniqueKeysWithValues: OptionalConsentCategory.ordered.map { ($0, false) })
+                resolvedPurposeCategories = [
+                    .necessary: true,
+                    .functionality: false,
+                    .experience: false,
+                    .measurement: false,
+                    .marketing: false,
+                ]
 
             case let .iab(choices, explicitCategories):
                 blanket = nil
@@ -713,15 +722,17 @@ extension ConsentCore {
                     ))
                 }
                 rawChoices = choices
-                let mapped = SessionIAB.tcfPurposesToCategories(Set(choices.purposeConsents))
+                var mapped = SessionIAB.tcfPurposesToCategories(Set(choices.purposeConsents))
                 var cats: [OptionalConsentCategory: Bool] = [:]
                 for cat in OptionalConsentCategory.ordered {
                     cats[cat] = mapped[cat.policyPurpose] ?? false
                 }
                 for (cat, val) in explicitCategories {
                     cats[cat] = val
+                    mapped[cat.policyPurpose] = val
                 }
                 resolvedCategories = cats
+                resolvedPurposeCategories = mapped
 
             case .custom:
                 return .nonIAB(session)
@@ -729,7 +740,7 @@ extension ConsentCore {
 
             let sessionDraft = SessionIAB.buildSessionDraft(
                 envelope: session.currentEnvelope,
-                categories: resolvedCategories
+                categories: resolvedPurposeCategories
             )
             let predictedGates = SessionIAB.predictPostSaveGates(
                 session: session,
