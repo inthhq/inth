@@ -616,35 +616,44 @@ public class ConsentSession(
 		}
 
 		// 2. Fetch /init
+		var notifyView: SessionView? = null
 		try {
 			runInit()
 		} catch (error: Exception) {
 			synchronized(stateLock) {
-				statusValue = SessionStatus.FAILED
-				reportInitFailureLocked(error)
-				recomputeLocked(persist = true)
+				if (isPoliciesUnconfiguredError(error)) {
+					markPoliciesUnconfiguredLocked("init", error as ConsentRequestError)
+				} else {
+					diagnostic("init-failed", error)
+					// Preserve a hydrated cached policy when relaunching offline.
+					statusValue = if (viewValue == null) SessionStatus.FAILED else SessionStatus.READY
+				}
+				notifyView = recomputeLocked(persist = true)
 			}
+			notifyListeners(notifyView)
 			return
 		}
 
 		// 3. One-time legacy import & recompute
 		synchronized(stateLock) {
 			applyPendingLegacyImportLocked()
-			recomputeLocked(persist = true)
+			notifyView = recomputeLocked(persist = true)
 		}
+		notifyListeners(notifyView)
 
 		var unconfigured: Boolean
 		synchronized(stateLock) {
 			unconfigured = policiesUnconfigured
 			if (unconfigured) {
 				statusValue = SessionStatus.FAILED
-				recomputeLocked(persist = true)
+				notifyView = recomputeLocked(persist = true)
 			} else {
 				queueSignalsLocked()
 				statusValue = SessionStatus.READY
-				recomputeLocked(persist = true)
+				notifyView = recomputeLocked(persist = true)
 			}
 		}
+		notifyListeners(notifyView)
 		if (unconfigured) return
 
 		// 4. Auto-flush any queued acts (including startup signal observations)
@@ -655,12 +664,13 @@ public class ConsentSession(
 
 	/** Refreshes `/v1/consent/init` for the current age and language. */
 	public fun refresh() {
-		synchronized(stateLock) {
+		val v1 = synchronized(stateLock) {
 			if (viewValue == null && statusValue != SessionStatus.FAILED) return
 			statusValue = SessionStatus.REFRESHING
 			recomputeLocked(persist = false)
 		}
-		try {
+		notifyListeners(v1)
+		val v2 = try {
 			runInit()
 			synchronized(stateLock) {
 				policiesUnconfigured = false
@@ -681,6 +691,7 @@ public class ConsentSession(
 				recomputeLocked(persist = true)
 			}
 		}
+		notifyListeners(v2)
 	}
 
 	// -----------------------------------------------------------------------
@@ -1456,9 +1467,13 @@ public class ConsentSession(
 				runFlushQuietly()
 				return PressResult.Failed(PressFailure.STALE_VIEW)
 			}
-			val acts = synchronized(stateLock) { enqueueLocked(drafts, ctx.copy(observed = observed)) }
-			autoFlush()
-			return PressResult.Ok(acts)
+		val viewAfter = synchronized(stateLock) {
+			val acts = enqueueLocked(drafts, ctx.copy(observed = observed))
+			acts to currentSessionViewLocked()
+		}
+		notifyListeners(viewAfter.second)
+		autoFlush()
+		return PressResult.Ok(viewAfter.first)
 		}
 
 		// Wait path: enqueue restrictive part immediately, flush open acts, then re-verify and enqueue expanding part
@@ -1467,7 +1482,12 @@ public class ConsentSession(
 			runFlushQuietly()
 			return PressResult.Failed(PressFailure.STALE_VIEW)
 		}
-		val early = synchronized(stateLock) { enqueueLocked(notExpanding, ctx.copy(observed = observed)) }
+		val earlyPair = synchronized(stateLock) {
+			val acts = enqueueLocked(notExpanding, ctx.copy(observed = observed))
+			acts to currentSessionViewLocked()
+		}
+		val early = earlyPair.first
+		notifyListeners(earlyPair.second)
 		val expected = ctx.expectedRevision ?: early.lastOrNull()?.let { "pending:${it.requestId}" } ?: pressedIn?.expected
 		runFlushQuietly()
 
@@ -1484,9 +1504,13 @@ public class ConsentSession(
 		val remFits = synchronized(stateLock) { draftsFitBatchLocked(remaining, nextCtx, observed) }
 		if (!remFits) return PressResult.Failed(PressFailure.STALE_VIEW)
 
-		val late = synchronized(stateLock) { enqueueLocked(remaining, nextCtx) }
+		val latePair = synchronized(stateLock) {
+			val acts = enqueueLocked(remaining, nextCtx)
+			acts to currentSessionViewLocked()
+		}
+		notifyListeners(latePair.second)
 		autoFlush()
-		return PressResult.Ok(early + late)
+		return PressResult.Ok(early + latePair.first)
 	}
 
 	private fun refuseForAgeLocked(drafts: List<SubmittedDraft>, ctx: BuildContext): PressResult {
@@ -1713,7 +1737,7 @@ public class ConsentSession(
 					}
 				}
 
-				synchronized(stateLock) {
+				val viewAfterSettle = synchronized(stateLock) {
 					if (resets != sentResets) {
 						diagnostic("response-dropped", null)
 						return
@@ -1721,6 +1745,7 @@ public class ConsentSession(
 					settleBatchLocked(batch, bodyHash, sentIdentity, response, bodyRetries)
 					recomputeLocked(persist = true)
 				}
+				notifyListeners(viewAfterSettle)
 			}
 		}
 	}
@@ -2209,13 +2234,15 @@ public class ConsentSession(
 	// -----------------------------------------------------------------------
 	// Mirror recompute, gates, envelope, signals
 
-	private fun recomputeLocked(persist: Boolean) {
+	private fun recomputeLocked(persist: Boolean): SessionView? {
 		val p = viewValue?.policy
 		if (p == null) {
 			gatesMap = emptyMap()
 			envelopes.clear()
-			notifyLocked()
-			return
+			if (persist) {
+				persistRecordLocked()
+			}
+			return currentSessionViewLocked()
 		}
 
 		val stepOnes = lifts.values.associate { m ->
@@ -2266,7 +2293,7 @@ public class ConsentSession(
 		if (persist) {
 			persistRecordLocked()
 		}
-		notifyLocked()
+		return currentSessionViewLocked()
 	}
 
 	private fun overlayLocked(): List<QueuedAct> =
@@ -3258,9 +3285,9 @@ public class ConsentSession(
 	private fun isRetryableStateError(e: Exception): Boolean =
 		e !is ConsentRequestError || e.status >= 500 || e.status == 408 || e.status == 429
 
-	private fun notifyLocked() {
-		if (disposed) return
-		val view = SessionView(
+	private fun currentSessionViewLocked(): SessionView? {
+		if (disposed) return null
+		return SessionView(
 			status = statusValue,
 			contract = 2,
 			revision = serverState?.revision ?: ROOT_REVISION,
@@ -3269,9 +3296,17 @@ public class ConsentSession(
 			policy = viewValue?.hashes?.policy,
 			held = ageHeldLocked(),
 		)
+	}
+
+	private fun notifyListeners(view: SessionView?) {
+		if (view == null || disposed) return
 		for (listener in listeners) {
 			listener(view)
 		}
+	}
+
+	private fun notifyLocked() {
+		notifyListeners(currentSessionViewLocked())
 	}
 
 	private fun diagnostic(code: String, detail: Any?) {

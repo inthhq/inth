@@ -72,7 +72,7 @@ internal object TcStorageBusProjection {
 		val values = detection(configuration).toMutableMap()
 		envelope.gvl?.let { values[TcStorageBusKeys.POLICY_VERSION] = TcBusValue.NumberValue(it.tcfPolicyVersion.toInt()) }
 		if (envelope.snapshot.policyPending || envelope.snapshot.resolution.status != PolicyResolution.STATUS_MATCHED) return values
-		val isIab = envelope.evaluationPolicy?.model == ConsentModel.IAB
+		val isIab = envelope.snapshot.model == ConsentModel.IAB
 		values[TcStorageBusKeys.GDPR_APPLIES] = TcBusValue.NumberValue(if (isIab) 1 else 0)
 		if (isIab) envelope.iabConsent?.let { values.putAll(decisionValues(it)) }
 		return values
