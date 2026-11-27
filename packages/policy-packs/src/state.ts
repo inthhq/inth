@@ -644,10 +644,11 @@ const scopeDecisionChanged = function scopeDecisionChanged(
 const nextScopeAdapters = function nextScopeAdapters(
 	current: Readonly<Partial<Record<AdapterKind, StoredAdapterRecord>>>,
 	act: Act,
+	appliedScope: Scope,
 	seq: number,
 	changed: boolean
 ): Readonly<Partial<Record<AdapterKind, StoredAdapterRecord>>> {
-	const carried = act.adapters ?? [];
+	const carried = appliedScope === act.scope ? (act.adapters ?? []) : [];
 	if (!changed && carried.length === 0) {
 		return current;
 	}
@@ -679,6 +680,7 @@ const commit = function commit(
 	const scopeAdapters = nextScopeAdapters(
 		state.adapters[scope],
 		act,
+		scope,
 		seq,
 		changed
 	);

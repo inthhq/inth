@@ -10930,6 +10930,617 @@
 				]
 			},
 			"name": "adapter-record-keep-non-decision-acts"
+		},
+		{
+			"expected": {
+				"steps": [
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {
+									"iab-tcf": {
+										"nativeInput": null,
+										"output": "CP-DEV-BEFORE",
+										"requestId": "req-1",
+										"seq": 1,
+										"version": "1"
+									}
+								},
+								"known-person": {}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"by": "subject",
+									"requestId": "req-1",
+									"scope": "device",
+									"seq": 1,
+									"target": "purpose:measurement"
+								}
+							],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-1",
+									"revision": "r1"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0"],
+							"seq": 1,
+							"signals": []
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {
+									"iab-tcf": {
+										"nativeInput": null,
+										"output": "CP-DEV-BEFORE",
+										"requestId": "req-1",
+										"seq": 1,
+										"version": "1"
+									}
+								},
+								"known-person": {
+									"iab-tcf": {
+										"nativeInput": null,
+										"output": "CP-KP-BEFORE",
+										"requestId": "req-2",
+										"seq": 2,
+										"version": "1"
+									}
+								}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"by": "subject",
+									"requestId": "req-1",
+									"scope": "device",
+									"seq": 1,
+									"target": "purpose:measurement"
+								},
+								{
+									"at": "2026-05-01T00:00:04Z",
+									"by": "subject",
+									"requestId": "req-2",
+									"scope": "known-person",
+									"seq": 2,
+									"target": "purpose:measurement"
+								}
+							],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-1",
+									"revision": "r1"
+								},
+								"known-person": {
+									"requestId": "req-2",
+									"revision": "r2"
+								}
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "r2"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0"],
+							"seq": 2,
+							"signals": []
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {},
+								"known-person": {
+									"iab-tcf": {
+										"nativeInput": null,
+										"output": "CP-KP-BEFORE",
+										"requestId": "req-2",
+										"seq": 2,
+										"version": "1"
+									}
+								}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"by": "subject",
+									"requestId": "req-1",
+									"scope": "device",
+									"seq": 1,
+									"target": "purpose:measurement"
+								},
+								{
+									"at": "2026-05-01T00:00:04Z",
+									"by": "subject",
+									"requestId": "req-2",
+									"scope": "known-person",
+									"seq": 2,
+									"target": "purpose:measurement"
+								}
+							],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-3",
+									"revision": "r3"
+								},
+								"known-person": {
+									"requestId": "req-2",
+									"revision": "r2"
+								}
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								},
+								{
+									"action": "opt-out",
+									"effective": true,
+									"requestId": "req-3",
+									"resultingRevision": "r3",
+									"reason": "needs-signed-permission"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r3",
+								"known-person": "r2"
+							},
+							"rights": [
+								{
+									"at": "2026-05-01T00:00:06Z",
+									"kind": "opt-out",
+									"requestId": "req-3",
+									"right": "us-ca:opt-out-sale",
+									"scope": "device",
+									"seq": 3
+								}
+							],
+							"seen": ["req-1#0", "req-2#0", "req-3#0"],
+							"seq": 3,
+							"signals": []
+						},
+						"reason": "needs-signed-permission"
+					}
+				]
+			},
+			"input": {
+				"policy": {
+					"age": {
+						"input": {
+							"atLeast": 16
+						},
+						"normalised": {
+							"atLeast": 16
+						}
+					},
+					"agentOptOutRequiresSignedPermission": true,
+					"artifact": "artifact:b9ae96de4957d40b97dd45210a899131bf4a316127e3be53f9e72c208f8c0db9",
+					"block": false,
+					"close": false,
+					"constraints": [
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:experience",
+							"pack": "us-ca",
+							"purpose": "experience",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:functionality",
+							"pack": "us-ca",
+							"purpose": "functionality",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:marketing",
+							"pack": "us-ca",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:measurement",
+							"pack": "us-ca",
+							"purpose": "measurement",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:necessary",
+							"pack": "us-ca",
+							"purpose": "necessary",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "shop-ads",
+							"pack": "us-ca",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						}
+					],
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
+					"coverage": {
+						"entry": {
+							"from": "2026-01-01T00:00:00Z"
+						},
+						"status": "active",
+						"territory": "US-CA"
+					},
+					"duties": {
+						"noticeAtCollection": true,
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							}
+						]
+					},
+					"edgeStyle": "inset",
+					"engine": "0.0.0+e1",
+					"notices": [
+						{
+							"id": "us-ca:gpc",
+							"operations": [
+								"purpose:experience",
+								"purpose:functionality",
+								"purpose:marketing",
+								"purpose:measurement",
+								"purpose:necessary",
+								"shop-ads"
+							],
+							"placement": "persistent-link",
+							"scope": "device",
+							"version": "notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155"
+						},
+						{
+							"id": "us-ca:gpc",
+							"operations": [
+								"purpose:experience",
+								"purpose:functionality",
+								"purpose:marketing",
+								"purpose:measurement",
+								"purpose:necessary",
+								"shop-ads"
+							],
+							"placement": "persistent-link",
+							"scope": "known-person",
+							"version": "notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
+						}
+					],
+					"operations": [
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:experience",
+							"purposes": ["experience"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:functionality",
+							"purposes": ["functionality"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:marketing",
+							"purposes": ["marketing"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:measurement",
+							"purposes": ["measurement"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "purpose:necessary",
+							"purposes": ["necessary"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null,
+							"requires": ["notice-at-collection"]
+						},
+						{
+							"activitiesByPack": {
+								"us-ca": ["sale"]
+							},
+							"key": "shop-ads",
+							"purposes": ["marketing"],
+							"service": "shop-ads",
+							"synthetic": false,
+							"vendor": "acme",
+							"requires": ["notice-at-collection"]
+						}
+					],
+					"preselected": [],
+					"rights": [
+						{
+							"activities": ["sale"],
+							"id": "us-ca:opt-out-sale",
+							"key": "opt-out-sale",
+							"placement": ["persistent-link"],
+							"scope": "both",
+							"sources": ["law"],
+							"titles": {
+								"en": "Do not sell"
+							},
+							"agentPermissionMayBeRequired": true,
+							"pack": "us-ca",
+							"targets": [
+								{
+									"activity": "sale",
+									"operation": "purpose:experience",
+									"purpose": "experience"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:functionality",
+									"purpose": "functionality"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:marketing",
+									"purpose": "marketing"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:measurement",
+									"purpose": "measurement"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:necessary",
+									"purpose": "necessary"
+								},
+								{
+									"activity": "sale",
+									"operation": "shop-ads",
+									"purpose": "marketing"
+								}
+							]
+						}
+					],
+					"signals": [
+						{
+							"activity": "sale",
+							"handling": "required",
+							"right": "us-ca:opt-out-sale",
+							"signal": "gpc"
+						}
+					],
+					"templateSet": "template-set:49369a0b4fdd7ff396d8f2e4d264d7d6eb00e4a18bedad1240f7c3b701ae7103",
+					"adapters": [
+						{
+							"kind": "iab-gpp",
+							"version": "1"
+						}
+					],
+					"hash": "policy:0bc154c0bfa4da99c193cb441c68b1b7f9bf785c123d3b79e555e0c601ab4a06"
+				},
+				"steps": [
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "root",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:02Z",
+							"requestId": "req-1",
+							"scope": "device",
+							"verification": "verified",
+							"action": "grant",
+							"adapters": [
+								{
+									"kind": "iab-tcf",
+									"nativeInput": null,
+									"output": "CP-DEV-BEFORE",
+									"version": "1"
+								}
+							],
+							"expectedRevision": "root",
+							"target": {
+								"kind": "purposes",
+								"purposes": ["measurement"]
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"authorization": {
+									"kind": "account",
+									"ref": "acct-1"
+								},
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r1",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:04Z",
+							"requestId": "req-2",
+							"scope": "known-person",
+							"verification": "verified",
+							"action": "grant",
+							"adapters": [
+								{
+									"kind": "iab-tcf",
+									"nativeInput": null,
+									"output": "CP-KP-BEFORE",
+									"version": "1"
+								}
+							],
+							"expectedRevision": "root",
+							"target": {
+								"kind": "purposes",
+								"purposes": ["measurement"]
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"authorization": {
+									"kind": "account",
+									"ref": "acct-1"
+								},
+								"type": "agent"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "root",
+									"known-person": "r2"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:06Z",
+							"requestId": "req-3",
+							"scope": "known-person",
+							"verification": "verified",
+							"action": "opt-out",
+							"adapters": [
+								{
+									"kind": "iab-tcf",
+									"nativeInput": null,
+									"output": "CP-KP-AGENT-DISCARDED",
+									"version": "1"
+								}
+							],
+							"expectedRevision": "r2",
+							"target": {
+								"kind": "right",
+								"right": "us-ca:opt-out-sale"
+							}
+						}
+					}
+				]
+			},
+			"name": "adapter-record-scope-fallback-discards"
 		}
 	],
 	"engine": "0.0.0+e1",

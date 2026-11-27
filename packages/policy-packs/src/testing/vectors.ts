@@ -650,6 +650,28 @@ export const vectorInputs = function vectorInputs(): Record<
 		place: 'US-CA',
 		templateSet,
 	});
+	const caSignedPermissionPolicy = resolveFrom({
+		age: { atLeast: 16 },
+		at: AT,
+		compile: scenarioInput({
+			...ca,
+			config: {
+				agentOptOutRequiresSignedPermission: {
+					approvedAt: T0,
+					approvedBy: 'counsel',
+				},
+			},
+			packs: ca.packs.map((p) => ({
+				...p,
+				rights: p.rights.map((r) => ({
+					...r,
+					agentPermissionMayBeRequired: true,
+				})),
+			})),
+		}),
+		place: 'US-CA',
+		templateSet,
+	});
 	const caTwoStepPolicy = resolveFrom({
 		age: { atLeast: 16 },
 		at: AT,
@@ -2414,6 +2436,74 @@ export const vectorInputs = function vectorInputs(): Record<
 					],
 				},
 				name: 'adapter-record-keep-non-decision-acts',
+			},
+			{
+				input: {
+					policy: caSignedPermissionPolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'grant',
+								adapters: [
+									{
+										kind: 'iab-tcf',
+										nativeInput: null,
+										output: 'CP-DEV-BEFORE',
+										version: '1',
+									},
+								],
+								expectedRevision: 'root',
+								scope: 'device',
+								target: { kind: 'purposes', purposes: ['measurement'] },
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'grant',
+								actor: {
+									authorization: { kind: 'account', ref: 'acct-1' },
+									type: 'subject',
+								},
+								adapters: [
+									{
+										kind: 'iab-tcf',
+										nativeInput: null,
+										output: 'CP-KP-BEFORE',
+										version: '1',
+									},
+								],
+								expectedRevision: 'root',
+								observed: {
+									pending: [],
+									revisions: { device: 'r1', 'known-person': 'root' },
+								},
+								scope: 'known-person',
+								target: { kind: 'purposes', purposes: ['measurement'] },
+							}),
+						},
+						{
+							act: vact(3, {
+								action: 'opt-out',
+								actor: {
+									authorization: { kind: 'account', ref: 'acct-1' },
+									type: 'agent',
+								},
+								adapters: [
+									{
+										kind: 'iab-tcf',
+										nativeInput: null,
+										output: 'CP-KP-AGENT-DISCARDED',
+										version: '1',
+									},
+								],
+								expectedRevision: 'r2',
+								scope: 'known-person',
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+						},
+					],
+				},
+				name: 'adapter-record-scope-fallback-discards',
 			},
 		],
 	};
