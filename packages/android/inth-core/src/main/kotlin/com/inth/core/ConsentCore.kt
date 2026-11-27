@@ -733,7 +733,7 @@ class ConsentCore private constructor(
 		return FlushResult(delivered = maxOf(0, before - after), remaining = after)
 	}
 
-	/** Clear consent choices and outbox while keeping the subject id, then re-fetch `/init`. */
+	/** Clear consent choices and outbox, rotating away from any used subject id, then re-fetch `/init`. */
 	fun reset() {
 		synchronized(mutationLock) {
 			compatLocalChoice = null

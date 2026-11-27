@@ -892,6 +892,8 @@ public class ConsentSession(
 	/** Identifies the visitor with [identityToken], fetches known-person `/v1/consent/state`, and attaches the token to batches. */
 	public fun identify(identityToken: String, externalId: String? = null, identityProvider: String? = null) {
 		val currentSubjectId: String
+		val sentResets: Int
+		val beforeView: SessionView?
 		synchronized(stateLock) {
 			if (policiesUnconfigured) return
 			if (knownPersonUnavailable) {
@@ -908,13 +910,17 @@ public class ConsentSession(
 			if (externalId != null) this.externalId = externalId
 			if (identityProvider != null) this.identityProvider = identityProvider
 			awaiting.add(Scope.KNOWN_PERSON)
-			recomputeLocked(persist = true)
+			beforeView = recomputeLocked(persist = true)
 			currentSubjectId = subjectIdValue
+			sentResets = resets
 		}
+		notifyListeners(beforeView)
 		fetchState(Scope.KNOWN_PERSON, currentSubjectId, identityToken)
-		synchronized(stateLock) {
+		val afterView = synchronized(stateLock) {
+			if (resets != sentResets) return
 			recomputeLocked(persist = true)
 		}
+		notifyListeners(afterView)
 		dispatchPendingImpressions()
 	}
 
@@ -960,15 +966,25 @@ public class ConsentSession(
 		runFlush(async = false)
 	}
 
-	/** Drops queued acts and local stored state, resetting the session cleanly. */
+	/**
+	 * Drops queued acts and local stored state, rotating to a new provisional subject id
+	 * when the app did not supply a fixed [ConsentSessionConfig.subjectId] and the current
+	 * subject had any stored, synced, or acted state.
+	 */
 	public fun clear() {
-		synchronized(stateLock) {
+		val notifyView = synchronized(stateLock) {
+			val hadUsedSubject = hasUsedSubjectLocked()
 			resets += 1
 			stateSeq += 1
+			if (config.subjectId == null && hadUsedSubject) {
+				subjectIdValue = config.uuid()
+				mintedSubject = true
+			}
 			outbox.clear()
 			deviceState = null
 			personState = null
 			serverState = null
+			serverDiscarded = false
 			stateConfirmed = true
 			awaiting.clear()
 			importRestrictions.clear()
@@ -990,15 +1006,39 @@ public class ConsentSession(
 			dismissedValue = null
 			staleRejectionsValue = 0
 			recordValue = StoredStateV4.empty().copy(
-				subject = StoredSubject(subjectId = subjectIdValue, externalId = externalId, identityProvider = identityProvider),
 				property = config.property,
 				legacyImported = true,
 			)
 			writeStore(SessionStoreKeys.RECORD, null)
+			writeStore(InthStoreKeys.SUBJECT, null)
+			writeStore(InthStoreKeys.SNAPSHOT, null)
 			recomputeLocked(persist = false)
 		}
+		notifyListeners(notifyView)
 		dispatchPendingImpressions()
 	}
+
+	private fun hasUsedSubjectLocked(): Boolean =
+		!mintedSubject ||
+			serverState != null ||
+			deviceState != null ||
+			personState != null ||
+			outbox.all().isNotEmpty() ||
+			identityToken != null ||
+			importRestrictions.isNotEmpty() ||
+			legacyDecisions.isNotEmpty() ||
+			deliveredNotices.isNotEmpty() ||
+			deliveredRoutes.isNotEmpty() ||
+			lifts.isNotEmpty() ||
+			cancelledLifts.isNotEmpty() ||
+			actReceipts.isNotEmpty() ||
+			receipts.isNotEmpty() ||
+			mirrorState.grants.isNotEmpty() ||
+			mirrorState.refusals.isNotEmpty() ||
+			mirrorState.objections.isNotEmpty() ||
+			mirrorState.rights.isNotEmpty() ||
+			mirrorState.signals.isNotEmpty() ||
+			mirrorState.pendingLifts.isNotEmpty()
 
 	public fun subscribe(listener: (SessionView) -> Unit): Subscription {
 		listeners.add(listener)
@@ -1852,7 +1892,7 @@ public class ConsentSession(
 				}
 
 				val viewAfterSettle = synchronized(stateLock) {
-					if (resets != sentResets) {
+					if (resets != sentResets || request.subjectId != subjectIdValue) {
 						diagnostic("response-dropped", null)
 						return
 					}
@@ -2068,10 +2108,11 @@ public class ConsentSession(
 			refresh()
 			var shouldContinue = false
 			synchronized(stateLock) {
+				if (resets != sentResets) return SendErrorOutcome.DONE
 				val v = viewValue
 				val refreshed = v != null && !policiesUnconfigured &&
 					(v.hashes.artifact != staleShown!!.artifact || v.hashes.policy != staleShown!!.policy)
-				if (refreshed && staleRetries < MAX_STALE_VIEW_RETRIES && resets == sentResets && !disposed) {
+				if (refreshed && staleRetries < MAX_STALE_VIEW_RETRIES && !disposed) {
 					if (restrictive.isNotEmpty()) {
 						rebuildRestrictiveActsLocked(restrictive, freshSubject = false)
 					}
@@ -2217,7 +2258,11 @@ public class ConsentSession(
 		}
 		if (needStateRefetch) {
 			fetchState(if (currentToken == null) Scope.DEVICE else Scope.KNOWN_PERSON, currentSubjectId, currentToken)
-			synchronized(stateLock) { recomputeLocked(persist = true) }
+			synchronized(stateLock) {
+				if (resets == sentResets) {
+					recomputeLocked(persist = true)
+				}
+			}
 		}
 		return if (terminal) SendErrorOutcome.CONTINUE else SendErrorOutcome.DONE
 	}
@@ -2236,10 +2281,9 @@ public class ConsentSession(
 			val fresh = tryRefreshIdentityToken(sentIdentity)
 			if (fresh != null && !disposed) {
 				val notifyView = synchronized(stateLock) {
-					if (resets == sentResets) {
-						for (act in batch) {
-							outbox.update(act.command.idempotencyKey) { it.copy(status = QueuedActStatus.QUEUED) }
-						}
+					if (resets != sentResets) return SendErrorOutcome.DONE
+					for (act in batch) {
+						outbox.update(act.command.idempotencyKey) { it.copy(status = QueuedActStatus.QUEUED) }
 					}
 					recomputeLocked(persist = true)
 				}
@@ -2250,23 +2294,22 @@ public class ConsentSession(
 
 		var requeued = false
 		val notifyView = synchronized(stateLock) {
-			if (resets == sentResets) {
-				if (sentIdentity != null && sentIdentity == identityToken) {
-					failIdentityTokenLocked(error)
+			if (resets != sentResets) return SendErrorOutcome.DONE
+			if (sentIdentity != null && sentIdentity == identityToken) {
+				failIdentityTokenLocked(error)
+			}
+			for (act in batch) {
+				val key = act.command.idempotencyKey
+				if (act.command.scope == Scope.DEVICE && sentIdentity != null) {
+					outbox.update(key) { it.copy(status = QueuedActStatus.QUEUED) }
+					requeued = true
+				} else {
+					rejectActLocked(act, error.code ?: "identity_token_invalid")
+					alone.remove(key)
 				}
-				for (act in batch) {
-					val key = act.command.idempotencyKey
-					if (act.command.scope == Scope.DEVICE && sentIdentity != null) {
-						outbox.update(key) { it.copy(status = QueuedActStatus.QUEUED) }
-						requeued = true
-					} else {
-						rejectActLocked(act, error.code ?: "identity_token_invalid")
-						alone.remove(key)
-					}
-				}
-				if (!requeued) {
-					outbox.releaseUnusedBodies(batch.map { it.envelopeHash })
-				}
+			}
+			if (!requeued) {
+				outbox.releaseUnusedBodies(batch.map { it.envelopeHash })
 			}
 			recomputeLocked(persist = true)
 		}
@@ -2370,9 +2413,9 @@ public class ConsentSession(
 			synchronized(stateLock) { awaiting.remove(scope) }
 			return
 		}
-		val seq = synchronized(stateLock) {
+		val (seq, sentResets) = synchronized(stateLock) {
 			stateSeq += 1
-			stateSeq
+			stateSeq to resets
 		}
 		var body = V3StateRequest(
 			subjectId = subjectId,
@@ -2386,7 +2429,7 @@ public class ConsentSession(
 			try {
 				val state = t.state(body)
 				synchronized(stateLock) {
-					if (seq != stateSeq || body.subjectId != subjectIdValue) {
+					if (seq != stateSeq || resets != sentResets || body.subjectId != subjectIdValue) {
 						diagnostic("state-superseded", null)
 						return
 					}
@@ -2402,17 +2445,21 @@ public class ConsentSession(
 				if (isIdentityTokenError(error)) {
 					val failedIdentity = body.identityToken
 					val canRefresh = synchronized(stateLock) {
-						!tokenRefreshed && failedIdentity != null && seq == stateSeq && !disposed
+						!tokenRefreshed && failedIdentity != null && seq == stateSeq && resets == sentResets && !disposed
 					}
 					if (canRefresh) {
 						val fresh = tryRefreshIdentityToken(failedIdentity)
-						if (fresh != null && synchronized(stateLock) { seq == stateSeq && !disposed }) {
+						if (fresh != null && synchronized(stateLock) { seq == stateSeq && resets == sentResets && !disposed }) {
 							body = body.copy(identityToken = fresh)
 							tokenRefreshed = true
 							continue
 						}
 					}
 					val notifyView = synchronized(stateLock) {
+						if (seq != stateSeq || resets != sentResets || body.subjectId != subjectIdValue) {
+							diagnostic("state-superseded", null)
+							return
+						}
 						if (failedIdentity != null && failedIdentity == identityToken) {
 							failIdentityTokenLocked(error as ConsentRequestError)
 						} else {
@@ -2424,6 +2471,10 @@ public class ConsentSession(
 					return
 				}
 				val retryable = synchronized(stateLock) {
+					if (seq != stateSeq || resets != sentResets || body.subjectId != subjectIdValue) {
+						diagnostic("state-superseded", null)
+						return
+					}
 					when {
 						isPoliciesUnconfiguredError(error) -> {
 							markPoliciesUnconfiguredLocked("state", error as ConsentRequestError)
@@ -2450,7 +2501,7 @@ public class ConsentSession(
 						}
 					}
 				}
-				if (!retryable || attempt >= 3 || synchronized(stateLock) { seq != stateSeq }) return
+				if (!retryable || attempt >= 3 || synchronized(stateLock) { seq != stateSeq || resets != sentResets }) return
 				attempt += 1
 			}
 		}
@@ -2991,20 +3042,22 @@ public class ConsentSession(
 			lifts = liftsOut,
 			events = events.toMap(),
 		)
-		writeStore(SessionStoreKeys.RECORD, recordValue.encode())
+		if (writeStore(SessionStoreKeys.RECORD, recordValue.encode())) {
+			mintedSubject = false
+			persistSubjectSlotLocked()
+		}
 	}
 
 	private fun persistSubjectSlotLocked() {
 		if (store == null || subjectIdValue.isBlank()) return
 		// Keep com.inth.subject populated so SubjectPreservingStore preserves identity across keystore resets
-		val existing = readStore(InthStoreKeys.SUBJECT)
-		if (existing.isNullOrBlank()) {
-			val raw = canonicalize(
-				kotlinx.serialization.json.buildJsonObject {
-					put("id", kotlinx.serialization.json.JsonPrimitive(subjectIdValue))
-					externalId?.let { put("externalId", kotlinx.serialization.json.JsonPrimitive(it)) }
-				},
-			)
+		val raw = canonicalize(
+			kotlinx.serialization.json.buildJsonObject {
+				put("id", kotlinx.serialization.json.JsonPrimitive(subjectIdValue))
+				externalId?.let { put("externalId", kotlinx.serialization.json.JsonPrimitive(it)) }
+			},
+		)
+		if (readStore(InthStoreKeys.SUBJECT) != raw) {
 			writeStore(InthStoreKeys.SUBJECT, raw)
 		}
 	}
