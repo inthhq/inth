@@ -64,7 +64,7 @@ extension ConsentSession {
                     env: env,
                     draft: [(control.id, val)],
                     controlId: control.id,
-                    includePreselected: false
+                    includeUntouched: false
                 )
             case .acknowledge:
                 guard case let .acknowledge(notice) = control.payload else {
@@ -98,12 +98,28 @@ extension ConsentSession {
             guard let policy = view?.policy, let current = envelopeForLocked(scope: scope) else {
                 return .failure(.policyPending)
             }
-            let submitted = saveOptions.draft ?? draft
-            var rawDrafts = SessionCommands.saveActs(policy, state: mirror, env: current, draft: submitted)
-            if rawDrafts.isEmpty, let adapters = saveOptions.adapters, !adapters.isEmpty, !submitted.isEmpty {
-                rawDrafts = SessionCommands.repeatSaveActs(policy, state: mirror, env: current, draft: submitted)
+            let revision = server?.revision ?? SessionWire.rootRevision
+            if let viewRev = saveOptions.viewRevision, viewRev != revision {
+                return .failure(.staleView)
             }
-            var drafts = rawDrafts.map { SubmittedDraft(draft: $0, view: nil) }
+            let submitted = saveOptions.draft ?? draft
+            if let wrong = wrongSaveActorLocked(
+                draft: submitted,
+                current: current,
+                actor: actor,
+                options: saveOptions
+            ) {
+                return .failure(wrong)
+            }
+            guard let plan = planSaveLocked(
+                policy: policy,
+                current: current,
+                submitted: submitted,
+                options: saveOptions
+            ) else {
+                return .failure(.staleView)
+            }
+            var drafts = plan.drafts
             if let adapters = saveOptions.adapters, !adapters.isEmpty, !drafts.isEmpty {
                 drafts[drafts.count - 1].draft.adapters = adapters
             }
@@ -111,17 +127,18 @@ extension ConsentSession {
                 actor: actor,
                 scope: scope,
                 source: saveOptions.source,
-                env: current,
+                env: plan.env,
                 pressed: nil,
                 surface: .settings,
                 notice: nil,
                 actionAtMs: saveOptions.actionAtMs,
-                expectedRevision: nil,
-                observed: nil,
+                expectedRevision: plan.expectedRevision,
+                observed: plan.observed,
                 requestId: nil,
                 expiresAt: nil,
                 stepOnePending: nil,
-                views: []
+                explicitNotExpanding: plan.explicitNotExpanding,
+                views: plan.views
             )
             return .success((submitted, drafts, ctx))
         }
@@ -218,21 +235,58 @@ extension ConsentSession {
     }
 
     private func submitImmediateSync(drafts: [SubmittedDraft], ctx: BuildContext) -> SessionPressResult {
-        let check: Result<(Policy.Observed, BuildContext), SessionPressFailure> = lock.withLock {
-            guard view != nil else { return .failure(.policyPending) }
+        enum SyncCheck {
+            case fail(SessionPressFailure)
+            case refused(SessionPressFailure, explicit: [SubmittedDraft], ctx: BuildContext)
+            case ok(BuildContext)
+        }
+        let check: SyncCheck = lock.withLock {
+            guard view != nil else { return .fail(.policyPending) }
             let observed = observedForLocked(ctx: ctx)
-            if ageHeldLocked() { return .failure(.policyPending) }
             var withObs = ctx
             withObs.observed = observed
-            if !draftsFitBatchLocked(drafts: drafts, ctx: withObs, observed: observed) {
-                return .failure(.staleView)
+            if ageHeldLocked() {
+                let restrictive = drafts.filter { PolicyStateEngine.classifyAction($0.draft.action) == .restrictive }
+                if restrictive.count == drafts.count {
+                    return .ok(withObs)
+                }
+                let explicit = (ctx.explicitNotExpanding ?? restrictive).filter {
+                    PolicyStateEngine.classifyAction($0.draft.action) == .restrictive
+                }
+                return .refused(.policyPending, explicit: explicit, ctx: withObs)
             }
-            return .success((observed, withObs))
+            let expandingDrafts = drafts.filter { PolicyStateEngine.classifyAction($0.draft.action) == .expanding }
+            if !expandingDrafts.isEmpty {
+                let pressedIn = captureLocked(actor: ctx.actor, scope: ctx.scope, env: ctx.env)
+                let refusal: SessionPressFailure?
+                if isStaleLocked(expanding: expandingDrafts.map(\.draft), pressedIn: pressedIn, ctx: ctx) {
+                    refusal = .staleView
+                } else if isExpiredLocked(ctx: ctx) {
+                    refusal = .stepExpired
+                } else {
+                    refusal = nil
+                }
+                if let refusal {
+                    let notExpanding = ctx.explicitNotExpanding
+                        ?? drafts.filter { PolicyStateEngine.classifyAction($0.draft.action) != .expanding }
+                    let fit = draftsFitBatchLocked(drafts: notExpanding, ctx: withObs, observed: observed)
+                    return .refused(refusal, explicit: fit ? notExpanding : [], ctx: withObs)
+                }
+            }
+            if !draftsFitBatchLocked(drafts: drafts, ctx: withObs, observed: observed) {
+                return .fail(.staleView)
+            }
+            return .ok(withObs)
         }
         switch check {
-        case let .failure(reason):
+        case let .fail(reason):
             return .failed(reason)
-        case let .success((_, withObs)):
+        case let .refused(reason, explicit, withObs):
+            if !explicit.isEmpty {
+                _ = enqueue(drafts: explicit, ctx: withObs)
+            }
+            return .failed(reason)
+        case let .ok(withObs):
             let acts = enqueue(drafts: drafts, ctx: withObs)
             return .ok(acts: acts)
         }

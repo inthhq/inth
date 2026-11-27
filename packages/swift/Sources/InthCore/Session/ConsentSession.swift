@@ -64,6 +64,7 @@ public final class ConsentSession: @unchecked Sendable {
         var requestId: String?
         var expiresAt: Int64?
         var stepOnePending: (@Sendable () -> Bool)?
+        var explicitNotExpanding: [SubmittedDraft]? = nil
         var views: [ViewCheck] = []
     }
 
@@ -803,6 +804,7 @@ public final class ConsentSession: @unchecked Sendable {
                 requestId: nil,
                 expiresAt: nil,
                 stepOnePending: nil,
+                explicitNotExpanding: plan.explicitNotExpanding,
                 views: plan.views
             )
             var drafts = plan.drafts
@@ -1140,7 +1142,7 @@ public final class ConsentSession: @unchecked Sendable {
                 env: env,
                 draft: [(control.id, value)],
                 controlId: control.id,
-                includePreselected: false
+                includeUntouched: false
             )
             return await submit(drafts: attachAdapters(drafts), ctx: base)
 
@@ -1344,6 +1346,7 @@ public final class ConsentSession: @unchecked Sendable {
                 observed: Policy.Observed,
                 earlyDrafts: [SubmittedDraft],
                 remaining: [SubmittedDraft],
+                deferredDrafts: [SubmittedDraft],
                 viewed: PressedView,
                 pressedIn: SessionCapture?
             )
@@ -1377,14 +1380,19 @@ public final class ConsentSession: @unchecked Sendable {
                 refusal = nil
             }
 
-            if !waits {
+            if !waits || refusal != nil {
                 return .immediate(observed: observed, refusal: refusal)
             }
-            let earlyDrafts = drafts.filter { PolicyStateEngine.classifyAction($0.draft.action) != .expanding }
+            let deferImplicit = ctx.explicitNotExpanding != nil && ctx.explicitNotExpanding!.isEmpty
+            let earlyDrafts = deferImplicit
+                ? []
+                : drafts.filter { PolicyStateEngine.classifyAction($0.draft.action) != .expanding }
+            let deferredDrafts = deferImplicit ? drafts : expandingDrafts
             return .waitThenExpand(
                 observed: observed,
                 earlyDrafts: earlyDrafts,
                 remaining: expandingDrafts,
+                deferredDrafts: deferredDrafts,
                 viewed: viewed,
                 pressedIn: pressedIn
             )
@@ -1400,24 +1408,34 @@ public final class ConsentSession: @unchecked Sendable {
             if scoped.scope == .knownPerson, lock.withLock({ identityToken == nil }) {
                 scoped.scope = .device
             }
-            let acts = enqueue(drafts: restrictive, ctx: scoped)
-            return restrictive.count == drafts.count ? .ok(acts: acts) : .failed(.policyPending)
+            if restrictive.count == drafts.count {
+                let acts = enqueue(drafts: restrictive, ctx: scoped)
+                return .ok(acts: acts)
+            }
+            let explicit = (ctx.explicitNotExpanding ?? restrictive).filter {
+                PolicyStateEngine.classifyAction($0.draft.action) == .restrictive
+            }
+            _ = enqueue(drafts: explicit, ctx: scoped)
+            return .failed(.policyPending)
 
         case .withoutAccount:
             var deviceCtx = ctx
             deviceCtx.scope = .device
             let restrictive = drafts.filter { PolicyStateEngine.classifyAction($0.draft.action) != .expanding }
-            let acts = enqueue(drafts: restrictive, ctx: deviceCtx)
             if restrictive.count == drafts.count {
+                let acts = enqueue(drafts: restrictive, ctx: deviceCtx)
                 return .ok(acts: acts)
             }
+            let explicit = ctx.explicitNotExpanding ?? restrictive
+            _ = enqueue(drafts: explicit, ctx: deviceCtx)
             return .failed(ctx.actor.type == .guardian ? .needsGuardian : .needsPerson)
 
         case let .immediate(observed, refusal):
             var withObs = ctx
             withObs.observed = observed
             if let refusal {
-                let notExpanding = drafts.filter { PolicyStateEngine.classifyAction($0.draft.action) != .expanding }
+                let notExpanding = ctx.explicitNotExpanding
+                    ?? drafts.filter { PolicyStateEngine.classifyAction($0.draft.action) != .expanding }
                 if lock.withLock({ draftsFitBatchLocked(drafts: notExpanding, ctx: withObs, observed: observed) }) {
                     _ = enqueue(drafts: notExpanding, ctx: withObs)
                 }
@@ -1430,7 +1448,7 @@ public final class ConsentSession: @unchecked Sendable {
             let acts = enqueue(drafts: drafts, ctx: withObs)
             return .ok(acts: acts)
 
-        case let .waitThenExpand(observed, earlyDrafts, remaining, viewed, pressedIn):
+        case let .waitThenExpand(observed, earlyDrafts, remaining, deferredDrafts, viewed, pressedIn):
             var withObs = ctx
             withObs.observed = observed
             if !lock.withLock({ draftsFitBatchLocked(drafts: earlyDrafts, ctx: withObs, observed: observed) }) {
@@ -1451,7 +1469,7 @@ public final class ConsentSession: @unchecked Sendable {
                 if isExpiredLocked(ctx: ctx) { return .stepExpired }
                 var nextCtx = ctx
                 nextCtx.expectedRevision = expected
-                if !draftsFitBatchLocked(drafts: remaining, ctx: nextCtx, observed: observed) {
+                if !draftsFitBatchLocked(drafts: deferredDrafts, ctx: nextCtx, observed: observed) {
                     return .staleView
                 }
                 return nil
@@ -1461,7 +1479,7 @@ public final class ConsentSession: @unchecked Sendable {
             }
             var nextCtx = withObs
             nextCtx.expectedRevision = expected
-            let expanded = enqueue(drafts: remaining, ctx: nextCtx)
+            let expanded = enqueue(drafts: deferredDrafts, ctx: nextCtx)
             return .ok(acts: early + expanded)
         }
     }
@@ -2409,6 +2427,17 @@ public final class ConsentSession: @unchecked Sendable {
             && resets == viewed.resets
     }
 
+    func stillViewedLocked(_ seen: SessionCapture) -> Bool {
+        stillViewedLocked(PressedView(
+            policy: seen.policy,
+            templateSet: seen.templateSet,
+            language: seen.language,
+            account: seen.account,
+            resets: seen.resets,
+            subjectId: seen.subjectId
+        ))
+    }
+
     func captureLocked(
         actor: Policy.ActorInfo,
         scope: Policy.Scope,
@@ -2522,104 +2551,213 @@ public final class ConsentSession: @unchecked Sendable {
 
     // MARK: - Save Planning
 
-    private struct SavePlan {
+    struct SavePlan {
         let drafts: [SubmittedDraft]
+        let explicitNotExpanding: [SubmittedDraft]
         let env: Policy.Envelope
         let expectedRevision: String?
         let observed: Policy.Observed?
         let views: [ViewCheck]
     }
 
-    private func planSaveLocked(
+    private func groupSaveByCaptureLocked(
+        submitted: [(id: String, value: Bool)],
+        options saveOptions: SessionSaveOptions
+    ) -> [(capture: SessionCapture?, switches: [(id: String, value: Bool)])]? {
+        if let fallback = saveOptions.view, observedOfCaptureLocked(fallback) == nil {
+            return nil
+        }
+        var groups: [(capture: SessionCapture?, switches: [(id: String, value: Bool)])] = []
+        for item in submitted {
+            let seen = saveOptions.views?[item.id] ?? saveOptions.view
+            if let seen, observedOfCaptureLocked(seen) == nil {
+                return nil
+            }
+            if let idx = groups.firstIndex(where: { $0.capture == seen }) {
+                groups[idx].switches.append(item)
+            } else {
+                groups.append((capture: seen, switches: [item]))
+            }
+        }
+        return groups
+    }
+
+    private func filterOutOffDecisions(
+        policy: Policy.ResolvedPolicy,
+        expanding: [(entryIndex: Int, item: SubmittedDraft)],
+        offDecisions: [SessionDecision]
+    ) -> [(entryIndex: Int, item: SubmittedDraft)] {
+        var out: [(entryIndex: Int, item: SubmittedDraft)] = []
+        for entry in expanding {
+            guard let decisions = entry.item.draft.decisions else {
+                out.append(entry)
+                continue
+            }
+            let kept = SessionCommands.dropCoveredByRefusals(policy, expanding: decisions, off: offDecisions)
+            if !kept.isEmpty {
+                var updated = entry.item
+                updated.draft.decisions = kept
+                out.append((entryIndex: entry.entryIndex, item: updated))
+            }
+        }
+        return out
+    }
+
+    private func planSingleViewSaveLocked(
+        policy: Policy.ResolvedPolicy,
+        current: Policy.Envelope,
+        submitted: [(id: String, value: Bool)],
+        options saveOptions: SessionSaveOptions,
+        seen: SessionCapture?
+    ) -> SavePlan? {
+        if submitted.isEmpty, let seen, !stillViewedLocked(seen) {
+            return nil
+        }
+        let env = seen?.envelope ?? current
+        let includeUntouched = seen == nil || stillViewedLocked(seen!)
+        let explicitNotExpanding: [SubmittedDraft] = submitted.isEmpty
+            ? []
+            : SessionCommands.saveActs(
+                policy,
+                state: mirror,
+                env: env,
+                draft: submitted,
+                controlId: "save",
+                includeUntouched: false
+            )
+            .filter { PolicyStateEngine.classifyAction($0.action) != .expanding }
+            .map { SubmittedDraft(draft: $0, view: nil) }
+        var rawDrafts = SessionCommands.saveActs(
+            policy,
+            state: mirror,
+            env: env,
+            draft: submitted,
+            controlId: "save",
+            includeUntouched: includeUntouched
+        )
+        if rawDrafts.isEmpty, let adapters = saveOptions.adapters, !adapters.isEmpty, !submitted.isEmpty {
+            rawDrafts = SessionCommands.repeatSaveActs(policy, state: mirror, env: env, draft: submitted)
+        }
+        let expanding = rawDrafts.filter { PolicyStateEngine.classifyAction($0.action) == .expanding }
+        let checks: [ViewCheck] = (seen != nil && !expanding.isEmpty)
+            ? [ViewCheck(capture: seen!, drafts: expanding)]
+            : []
+        return SavePlan(
+            drafts: rawDrafts.map { SubmittedDraft(draft: $0, view: nil) },
+            explicitNotExpanding: explicitNotExpanding,
+            env: env,
+            expectedRevision: seen?.expected,
+            observed: seen.flatMap { observedOfCaptureLocked($0) },
+            views: checks
+        )
+    }
+
+    private func planMultiViewSaveLocked(
+        policy: Policy.ResolvedPolicy,
+        current: Policy.Envelope,
+        groups: [(capture: SessionCapture?, switches: [(id: String, value: Bool)])],
+        submitted: [(id: String, value: Bool)],
+        fallbackView: SessionCapture?
+    ) -> SavePlan {
+        var entries = groups
+        if !entries.contains(where: { $0.capture == fallbackView }) {
+            entries.append((capture: fallbackView, switches: []))
+        }
+        let excluded = Set(submitted.map(\.id))
+        var restrictive: [SubmittedDraft] = []
+        var explicitNotExpanding: [SubmittedDraft] = []
+        var expanding: [(entryIndex: Int, item: SubmittedDraft)] = []
+        var offDecisions: [SessionDecision] = []
+        for (entryIndex, entry) in entries.enumerated() {
+            let cap = entry.capture
+            let groupDraft = entry.switches
+            let draftView: DraftView? = cap.flatMap { c in
+                observedOfCaptureLocked(c).map {
+                    DraftView(env: c.envelope, expectedRevision: c.expected, observed: $0)
+                }
+            }
+            let groupEnv = cap?.envelope ?? current
+            let includeUntouched = cap == fallbackView && (cap == nil || stillViewedLocked(cap!))
+            if !groupDraft.isEmpty {
+                for d in SessionCommands.saveActs(
+                    policy,
+                    state: mirror,
+                    env: groupEnv,
+                    draft: groupDraft,
+                    controlId: "save",
+                    includeUntouched: false
+                ) where PolicyStateEngine.classifyAction(d.action) != .expanding {
+                    explicitNotExpanding.append(SubmittedDraft(draft: d, view: draftView))
+                }
+            }
+            for d in SessionCommands.saveActs(
+                policy,
+                state: mirror,
+                env: groupEnv,
+                draft: groupDraft,
+                controlId: "save",
+                includeUntouched: includeUntouched,
+                excludedUntouched: excluded
+            ) {
+                let tagged = SubmittedDraft(draft: d, view: draftView)
+                if PolicyStateEngine.classifyAction(d.action) == .expanding {
+                    expanding.append((entryIndex: entryIndex, item: tagged))
+                } else {
+                    offDecisions.append(contentsOf: d.decisions ?? [])
+                    restrictive.append(tagged)
+                }
+            }
+        }
+        let filtered = filterOutOffDecisions(policy: policy, expanding: expanding, offDecisions: offDecisions)
+        var checks: [ViewCheck] = []
+        for (entryIndex, entry) in entries.enumerated() {
+            guard let cap = entry.capture else { continue }
+            let groupExpanding = filtered
+                .filter { $0.entryIndex == entryIndex }
+                .map(\.item.draft)
+            if !groupExpanding.isEmpty {
+                checks.append(ViewCheck(capture: cap, drafts: groupExpanding))
+            }
+        }
+        return SavePlan(
+            drafts: restrictive + filtered.map(\.item),
+            explicitNotExpanding: explicitNotExpanding,
+            env: current,
+            expectedRevision: nil,
+            observed: nil,
+            views: checks
+        )
+    }
+
+    func planSaveLocked(
         policy: Policy.ResolvedPolicy,
         current: Policy.Envelope,
         submitted: [(id: String, value: Bool)],
         options saveOptions: SessionSaveOptions
     ) -> SavePlan? {
-        // Simple single-view path when no per-switch views are specified
-        if saveOptions.views == nil || saveOptions.views?.isEmpty == true {
-            let seen = saveOptions.view
-            var observed: Policy.Observed?
-            if let seen {
-                guard let obs = observedOfCaptureLocked(seen) else { return nil }
-                observed = obs
-            }
-            let env = seen?.envelope ?? current
-            var rawDrafts = SessionCommands.saveActs(policy, state: mirror, env: env, draft: submitted)
-            if rawDrafts.isEmpty, let adapters = saveOptions.adapters, !adapters.isEmpty, !submitted.isEmpty {
-                rawDrafts = SessionCommands.repeatSaveActs(policy, state: mirror, env: env, draft: submitted)
-            }
-            let expanding = rawDrafts.filter { PolicyStateEngine.classifyAction($0.action) == .expanding }
-            let checks: [ViewCheck] = (seen != nil && !expanding.isEmpty)
-                ? [ViewCheck(capture: seen!, drafts: expanding)]
-                : []
-            return SavePlan(
-                drafts: rawDrafts.map { SubmittedDraft(draft: $0, view: nil) },
-                env: env,
-                expectedRevision: seen?.expected,
-                observed: observed,
-                views: checks
+        guard let groups = groupSaveByCaptureLocked(submitted: submitted, options: saveOptions) else {
+            return nil
+        }
+        if groups.count > 1 || (groups.count == 1 && groups[0].capture != saveOptions.view) {
+            return planMultiViewSaveLocked(
+                policy: policy,
+                current: current,
+                groups: groups,
+                submitted: submitted,
+                fallbackView: saveOptions.view
             )
         }
-
-        // Multi-view grouping path
-        var groupOrder: [String] = []
-        var groupedCaptures: [String: SessionCapture?] = [:]
-        var groupedSwitches: [String: [(id: String, value: Bool)]] = [:]
-        for item in submitted {
-            let cap = saveOptions.views?[item.id] ?? saveOptions.view
-            if let cap, observedOfCaptureLocked(cap) == nil { return nil }
-            let key = cap?.envelope.hash ?? "__current__"
-            if groupedSwitches[key] == nil {
-                groupOrder.append(key)
-                groupedCaptures[key] = cap
-                groupedSwitches[key] = []
-            }
-            groupedSwitches[key]?.append(item)
-        }
-        let excluded = Set(submitted.map(\.id))
-        var restrictive: [SubmittedDraft] = []
-        var expanding: [SubmittedDraft] = []
-        var checks: [ViewCheck] = []
-        for key in groupOrder {
-            let cap = groupedCaptures[key] ?? nil
-            let env = cap?.envelope ?? current
-            let switches = groupedSwitches[key] ?? []
-            let raw = SessionCommands.saveActs(
-                policy,
-                state: mirror,
-                env: env,
-                draft: switches,
-                controlId: "save",
-                includePreselected: false,
-                excludedPreselected: excluded
-            )
-            let draftView: DraftView? = cap.flatMap { c in
-                observedOfCaptureLocked(c).map { DraftView(env: c.envelope, expectedRevision: c.expected, observed: $0) }
-            }
-            var groupExpanding: [SessionActDraft] = []
-            for d in raw {
-                if PolicyStateEngine.classifyAction(d.action) == .expanding {
-                    expanding.append(SubmittedDraft(draft: d, view: draftView))
-                    groupExpanding.append(d)
-                } else {
-                    restrictive.append(SubmittedDraft(draft: d, view: draftView))
-                }
-            }
-            if let cap, !groupExpanding.isEmpty {
-                checks.append(ViewCheck(capture: cap, drafts: groupExpanding))
-            }
-        }
-        return SavePlan(
-            drafts: restrictive + expanding,
-            env: saveOptions.view?.envelope ?? current,
-            expectedRevision: saveOptions.view?.expected,
-            observed: saveOptions.view.flatMap { observedOfCaptureLocked($0) },
-            views: checks
+        let seen = groups.first?.capture ?? (submitted.isEmpty ? saveOptions.view : nil)
+        return planSingleViewSaveLocked(
+            policy: policy,
+            current: current,
+            submitted: submitted,
+            options: saveOptions,
+            seen: seen
         )
     }
 
-    private func wrongSaveActorLocked(
+    func wrongSaveActorLocked(
         draft submitted: [(id: String, value: Bool)],
         current: Policy.Envelope,
         actor: Policy.ActorInfo,
