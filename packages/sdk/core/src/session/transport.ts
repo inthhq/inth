@@ -13,6 +13,7 @@ import type {
 	V3StateRequest,
 } from '@inth/sdk-schema/v3';
 import {
+	isV3InitBody,
 	parseV3CommandsResponse,
 	parseV3InitOutput,
 	parseV3StateResponse,
@@ -23,6 +24,14 @@ import { trimTrailingSlash } from '../libs/trim-slash';
 import { readRequestError } from './consent-request-error';
 
 export { ConsentRequestError } from './consent-request-error';
+
+/** `/v1/consent/init` answered a body that is not wire schema 3. */
+export class UnsupportedInitSchemaError extends Error {
+	constructor() {
+		super('/v1/consent/init answered a body that is not schema 3');
+		this.name = 'UnsupportedInitSchemaError';
+	}
+}
 
 export const TEST_CONTEXT_HEADER = 'x-inth-test-context';
 
@@ -121,7 +130,11 @@ export const createV2Transport = function createV2Transport(
 			if (!response.ok) {
 				throw await readRequestError(response);
 			}
-			return parseV3InitOutput(await response.json());
+			const body = await response.json();
+			if (!isV3InitBody(body)) {
+				throw new UnsupportedInitSchemaError();
+			}
+			return parseV3InitOutput(body);
 		},
 		async state(body) {
 			const response = await doFetch(`${base}${V3_ROUTES.state}`, {

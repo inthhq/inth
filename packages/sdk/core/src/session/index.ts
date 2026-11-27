@@ -80,6 +80,7 @@ export {
 	type V2View,
 	ConsentRequestError,
 	TEST_CONTEXT_HEADER,
+	UnsupportedInitSchemaError,
 	V2_ROUTES,
 	createV2Transport,
 } from './transport';
