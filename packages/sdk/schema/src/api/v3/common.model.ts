@@ -83,6 +83,12 @@ export const v3PeriodSchema = v.pipe(
 /** Opaque revision string; `root` for a subject with no events. */
 export const v3RevisionSchema = v.pipe(v.string(), v.minLength(1));
 
+/** Server-confirmed revision: `'root'` or `'r<digits>'` (never `'pending:'`). */
+export const v3ConfirmedRevisionSchema = v.pipe(
+	v.string(),
+	v.regex(/^(?:root|r\d+)$/u, 'Not a confirmed revision')
+);
+
 /**
  * A widened range in a response; `{}` is every age, which only the query
  * parameter cannot carry.

@@ -2,8 +2,7 @@
  * Manifest mode for schema 3: `GET /v1/consent/manifest` is a pre-resolved
  * table, rows `[territory, ageCell, policyHash]` that hold from `issuedAt`
  * to `validUntil` (or without expiry when `validUntil` is `null`), with the
- * policies by hash and a wording reference (no wording text). Schema 3 has
- * no context token and no `/v1/consent/context` route.
+ * policies by hash and a wording reference (no wording text).
  */
 
 import * as v from 'valibot';

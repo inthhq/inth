@@ -352,7 +352,9 @@ const toV3State = function toV3State(
 				legacy: g.legacy === true,
 				operation: g.target,
 				purpose: g.purpose ?? purposeOf(policy, g.target),
+				requestId: g.requestId,
 				scope: g.scope,
+				seq: g.seq,
 			};
 			if (g.activity !== undefined) {
 				entry.activity = g.activity;
@@ -368,7 +370,9 @@ const toV3State = function toV3State(
 		objections: state.objections.map((o) => ({
 			at: o.at,
 			eventId: `evt-${o.requestId}`,
+			requestId: o.requestId,
 			scope: o.scope,
+			seq: o.seq,
 			target: o.operation.startsWith('purpose:')
 				? o.operation
 				: `operation:${o.operation}`,
@@ -386,7 +390,9 @@ const toV3State = function toV3State(
 				migratedVendorDenial: r.migrated === true,
 				operation: r.target,
 				purpose: r.purpose ?? purposeOf(policy, r.target),
+				requestId: r.requestId,
 				scope: r.scope,
+				seq: r.seq,
 			};
 			if (r.activity !== undefined) {
 				entry.activity = r.activity;
@@ -401,16 +407,20 @@ const toV3State = function toV3State(
 		rights: state.rights.map((r) => ({
 			eventId: `evt-${r.requestId}`,
 			exercisedAt: r.at,
+			requestId: r.requestId,
 			right: r.right,
 			scope: r.scope,
+			seq: r.seq,
 		})),
 		signals: state.signals.map((s) => ({
 			activity: s.activity,
 			firstSeenAt: s.firstSeenAt,
 			liftedAt: s.liftedAt ?? null,
 			liftedRevision: s.liftedRevision ?? null,
+			requestId: s.requestId,
 			right: s.right,
 			scope: s.scope,
+			seq: s.seq,
 			signal: 'gpc' as const,
 			status: signalStatus(s),
 		})),

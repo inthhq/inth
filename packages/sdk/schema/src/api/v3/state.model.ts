@@ -16,6 +16,9 @@ import {
 	v3ScopeSchema,
 } from './common.model';
 
+const v3SeqSchema = v.pipe(v.number(), v.integer(), v.minValue(0));
+const v3RequestIdSchema = v.pipe(v.string(), v.minLength(1));
+
 /** Last server-confirmed revision per scope (`known-person` is `'root'` without proven identity). */
 export const v3StateRevisionsSchema = v.object({
 	device: v3RevisionSchema,
@@ -33,7 +36,9 @@ export const v3StateSchema = v.object({
 			legacy: v.boolean(),
 			operation: v.string(),
 			purpose: v3PurposeSchema,
+			requestId: v3RequestIdSchema,
 			scope: v3ScopeSchema,
+			seq: v3SeqSchema,
 		})
 	),
 	notices: v.array(
@@ -48,7 +53,9 @@ export const v3StateSchema = v.object({
 		v.object({
 			at: v3InstantSchema,
 			eventId: v.string(),
+			requestId: v3RequestIdSchema,
 			scope: v3ScopeSchema,
+			seq: v3SeqSchema,
 			target: v.string(),
 		})
 	),
@@ -68,7 +75,9 @@ export const v3StateSchema = v.object({
 			migratedVendorDenial: v.boolean(),
 			operation: v.string(),
 			purpose: v3PurposeSchema,
+			requestId: v3RequestIdSchema,
 			scope: v3ScopeSchema,
+			seq: v3SeqSchema,
 		})
 	),
 	revision: v3RevisionSchema,
@@ -77,8 +86,10 @@ export const v3StateSchema = v.object({
 		v.object({
 			eventId: v.string(),
 			exercisedAt: v3InstantSchema,
+			requestId: v3RequestIdSchema,
 			right: v.string(),
 			scope: v3ScopeSchema,
+			seq: v3SeqSchema,
 		})
 	),
 	signals: v.array(
@@ -87,8 +98,10 @@ export const v3StateSchema = v.object({
 			firstSeenAt: v3InstantSchema,
 			liftedAt: v.nullable(v3InstantSchema),
 			liftedRevision: v.nullable(v3RevisionSchema),
+			requestId: v3RequestIdSchema,
 			right: v.string(),
 			scope: v3ScopeSchema,
+			seq: v3SeqSchema,
 			signal: v.literal('gpc'),
 			status: v.picklist(['active', 'lifted', 'clear']),
 		})

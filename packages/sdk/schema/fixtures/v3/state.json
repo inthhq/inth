@@ -8,7 +8,9 @@
 				"legacy": false,
 				"operation": "purpose:experience",
 				"purpose": "experience",
-				"scope": "device"
+				"requestId": "req-accept-all",
+				"scope": "device",
+				"seq": 1
 			},
 			{
 				"actor": "subject",
@@ -17,7 +19,9 @@
 				"legacy": false,
 				"operation": "purpose:functionality",
 				"purpose": "functionality",
-				"scope": "device"
+				"requestId": "req-accept-all",
+				"scope": "device",
+				"seq": 1
 			},
 			{
 				"actor": "subject",
@@ -26,7 +30,9 @@
 				"legacy": false,
 				"operation": "purpose:marketing",
 				"purpose": "marketing",
-				"scope": "device"
+				"requestId": "req-accept-all",
+				"scope": "device",
+				"seq": 1
 			},
 			{
 				"actor": "subject",
@@ -35,7 +41,9 @@
 				"legacy": false,
 				"operation": "purpose:measurement",
 				"purpose": "measurement",
-				"scope": "device"
+				"requestId": "req-accept-all",
+				"scope": "device",
+				"seq": 1
 			}
 		],
 		"notices": [],

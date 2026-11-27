@@ -13,6 +13,7 @@ import * as v from 'valibot';
 import {
 	v3ActivitySchema,
 	v3AgeParamSchema,
+	v3ConfirmedRevisionSchema,
 	v3HashSchema,
 	v3InstantSchema,
 	v3PurposeSchema,
@@ -210,10 +211,13 @@ export interface V3WireCommand {
 	adapters?: V3AdapterRecord[];
 }
 
+/** Maximum number of request ids in `shown.pending` (matches the outbox act limit). */
+export const V3_SHOWN_MAX_PENDING = 500;
+
 /** Revisions per scope in the state the batch's view was built from. */
 export const v3ShownRevisionsSchema = v.strictObject({
-	device: v3RevisionSchema,
-	'known-person': v3RevisionSchema,
+	device: v3ConfirmedRevisionSchema,
+	'known-person': v3ConfirmedRevisionSchema,
 });
 export type V3ShownRevisions = v.InferOutput<typeof v3ShownRevisionsSchema>;
 
@@ -222,7 +226,10 @@ export const v3ShownSchema = v.strictObject({
 	age: v3AgeParamSchema,
 	artifact: v3HashSchema,
 	language: v.pipe(v.string(), v.minLength(1)),
-	pending: v.array(v.pipe(v.string(), v.minLength(1))),
+	pending: v.pipe(
+		v.array(v.pipe(v.string(), v.minLength(1))),
+		v.maxLength(V3_SHOWN_MAX_PENDING)
+	),
 	policy: v3HashSchema,
 	revisions: v3ShownRevisionsSchema,
 	territory: v.nullable(v.string()),
