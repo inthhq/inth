@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, inject, onMounted, provide, ref, toValue, watch } from 'vue';
+import { computed, inject, onMounted, ref, toValue, watch } from 'vue';
 
 import { applyRootOverrides } from '../apply-root-overrides';
 import {
@@ -7,56 +7,37 @@ import {
 	useConsentInit,
 	useConsentKernelContext,
 } from '../composables';
-import {
-	useConsentKernel,
-	useHasOptOutConfirmationHost,
-	useOptOutConfirmationOpen,
-} from '../composables/use-consent-kernel';
 import { useMounted } from '../composables/use-mounted';
-import {
-	consentConfigKey,
-	symbolConfirmationHosted,
-} from '../utils/consent-symbols.model';
+import { consentConfigKey } from '../utils/consent-symbols.model';
 import { LazyIabConsentDialog } from './lazy-iab-panel';
 import { LazyIabConsentBanner } from './lazy-iab-prompt';
 import { LazyConsentDialog } from './lazy-manager';
 import { LazyConsentDialogTrigger } from './lazy-panel-trigger';
-import { useAdoptOptOutConfirmation } from './parts/use-adopt-opt-out-confirmation';
 import { prefetchIabConsentDialog } from './prefetch-iab-panel';
 import { ConsentBannerHost as ConsentBanner } from './prompt-host';
 
 // The default slot renders after the surfaces, so a root that wraps the
-// app the way a React provider does keeps the app.
+// app keeps the app.
 const props = defineProps<{
 	region?: string;
 	country?: string;
 	language?: string;
 }>();
 
-// The root reads one option. `useConsentConfig()` also resolves the theme
-// and experiment, code the first load can do without (`showTrigger`
-// defaults to `false`).
+// Read only `showTrigger` directly so the first-load chunk avoids the
+// theme/experiment merge when not needed.
 const configSource = inject(consentConfigKey, undefined);
 const showTrigger = computed(() => Boolean(toValue(configSource)?.showTrigger));
 const init = useConsentInit();
 const activeUI = useConsentActiveUI();
 const context = useConsentKernelContext();
-const confirmationOpen = useOptOutConfirmationOpen();
-const hasStandaloneConfirmation = useHasOptOutConfirmationHost();
-provide(symbolConfirmationHosted, true);
-// An `iab` policy without `iab` has no surface to show; the context reports
-// the error instead.
 const { iabUnavailable } = context;
-// The trigger shows only after mount, so its chunk loads after mount too.
 const mounted = useMounted();
-// The dialog confirms an opt-out on its receipt, unless a standalone
-// `OptOutConfirmation` shows it.
-useAdoptOptOutConfirmation(
-	useConsentKernel(),
-	() =>
-		!(init.value?.gvl || init.value?.gvlReference) &&
-		confirmationOpen.value &&
-		!hasStandaloneConfirmation.value
+
+const isIab = computed(() =>
+	Boolean(
+		init.value?.gvl || init.value?.gvlReference || context.iabState.value?.gvl
+	)
 );
 
 watch(
@@ -69,16 +50,14 @@ watch(
 	{ immediate: true }
 );
 
-// Mount dialog surfaces once first needed, then keep them mounted (close
-// animations, repeat opens). Chunks are prefetched on idle so the first
-// open never pays network+parse.
+// Mount dialog surfaces once first needed, then keep them mounted.
 const managerNeeded = ref(false);
 const iabDialogNeeded = ref(false);
 watch(
 	activeUI,
 	(ui) => {
 		if (ui === 'dialog') {
-			if (init.value?.gvl || init.value?.gvlReference) {
+			if (isIab.value) {
 				iabDialogNeeded.value = true;
 			} else {
 				managerNeeded.value = true;
@@ -88,8 +67,7 @@ watch(
 	{ immediate: true }
 );
 onMounted(() => {
-	// The consent dialog warms on intent, from the banner.
-	if (init.value?.gvl || init.value?.gvlReference) {
+	if (isIab.value) {
 		prefetchIabConsentDialog();
 	}
 });
@@ -97,14 +75,10 @@ onMounted(() => {
 
 <template>
 	<template v-if="!iabUnavailable">
-		<LazyIabConsentBanner v-if="init?.gvl || init?.gvlReference" />
+		<LazyIabConsentBanner v-if="isIab" />
 		<ConsentBanner v-else />
-		<LazyIabConsentDialog
-			v-if="(init?.gvl || init?.gvlReference) && iabDialogNeeded"
-		/>
-		<LazyConsentDialog
-			v-else-if="!(init?.gvl || init?.gvlReference) && managerNeeded"
-		/>
+		<LazyIabConsentDialog v-if="isIab && iabDialogNeeded" />
+		<LazyConsentDialog v-else-if="!isIab && managerNeeded" />
 		<LazyConsentDialogTrigger v-if="showTrigger && mounted" />
 	</template>
 	<slot />

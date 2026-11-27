@@ -1,22 +1,11 @@
 /** The Nitro virtuals the module registers for its server routes and plugins. */
 
-/** A Nitro virtual the module registers for its server plugin. */
-declare module '#@inth/sdk/server-app-config' {
-	/**
-	 * The app's merged `app.config.ts`, or `undefined` when Nitro cannot load
-	 * it because server auto-imports are off.
-	 */
-	export const useServerAppConfig: (
-		event?: unknown
-	) => Record<string, unknown> | undefined;
-}
-
 /** A Nitro virtual the module registers for its consent route. */
 declare module '#inth/manifest-snapshot' {
-	import type { ConsentManifest } from '@inth/sdk/schema/types';
+	import type { V3Manifest } from '@inth/sdk/schema/v3';
 
-	/** The server snapshot, or `undefined` without one. */
-	const manifest: ConsentManifest | undefined;
+	/** The server schema-3 manifest snapshot, or `undefined` without one. */
+	const manifest: V3Manifest | undefined;
 	export default manifest;
 }
 

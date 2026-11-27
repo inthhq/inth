@@ -1,25 +1,19 @@
 /**
- * The Nuxt plugin's consent engine: the runtime the app renders once it
- * has loaded. The plugin loads it at once for a visitor it cannot defer,
- * and otherwise when `deferred/create-deferred-context.ts` asks for it, with the stock
- * banner's chunk in parallel.
+ * The Nuxt plugin's consent engine: builds the policies session runtime once
+ * loaded. Loaded eagerly on SSR or when a visitor cannot defer, and lazily
+ * when `deferred/create-deferred-context.ts` asks for it.
  *
  * @packageDocumentation
  * @internal
  */
-import type {
-	HydrationRecords,
-	IABUnavailableError,
-	KernelConfig,
-} from '@inth/sdk/engine';
-import { readStoredRecordsFromCookieHeader } from '@inth/sdk/modules/persistence';
-import { clientMode, lazyHosted } from '@inth/sdk/runtime/client-mode';
-import type { DeferredCommitted } from '@inth/sdk/surface-actions/early-commit';
+import type { IABUnavailableError } from '@inth/sdk/engine';
+import { isIABConfigured } from '@inth/sdk/runtime';
+import { territoryOf } from '@inth/sdk/testing';
 
-import type { ConsentConfig } from '../config';
 import { createVueConsentKernelContext } from '../create-vue-consent-kernel-context';
-import { NUXT_PROJECT_URL_ENV } from '../env-names.model';
+import type { VueConsentMode } from '../modes.model';
 import type { NuxtMode } from '../nuxt-mode';
+import type { NuxtFirstPaint } from '../session-first-paint.model';
 import type {
 	RuntimeConsentConfig,
 	VueConsentKernelContext,
@@ -34,126 +28,98 @@ export interface NuxtEngineInput {
 	/** The mode from `nuxt.config.ts`. */
 	mode: NuxtMode;
 	routePrefix: string | undefined;
-	/** The state the server resolved, from the payload. */
-	prefetchState: KernelConfig | undefined;
-	/** The records the server read, from the payload. */
-	initialRecords: HydrationRecords | undefined;
-	/** Whether the browser reads stored records (no `consentSource`, not shared HTML). */
-	readsRecords: boolean;
+	/** Server-resolved first paint from the Nuxt payload. */
+	firstPaint: NuxtFirstPaint | undefined;
 	onIABUnavailable: (error: IABUnavailableError) => void;
-	/** A choice the deferred context recorded before the engine loaded. */
-	committed?: DeferredCommitted;
 }
 
-type Permissions = DeferredCommitted['permissions'];
-
-const samePermissions = (left: Permissions, right: Permissions): boolean =>
-	Object.keys({ ...left, ...right }).every(
-		(category) =>
-			left[category as keyof Permissions] ===
-			right[category as keyof Permissions]
-	);
-
 /**
- * The config after a commit. The app heard the commit's
- * `onPermissionsChanged`; a change reaches it again only when it differs
- * from what it last heard, with that as its `previous`.
+ * Turns a serialized Nuxt mode into a Vue session mode or contract.
+ * `testing()` dynamically imports `@inth/vue/testing` so production bundles
+ * never include `createSessionTestingTransport`.
  */
-const committedConfig = function committedConfig(
-	config: RuntimeConsentConfig,
-	committed: DeferredCommitted
-): RuntimeConsentConfig {
-	const onPermissionsChanged = config.callbacks?.onPermissionsChanged;
-	if (!onPermissionsChanged) {
-		return config;
-	}
-	let heard = committed.permissions;
-	return {
-		...config,
-		callbacks: {
-			...config.callbacks,
-			onPermissionsChanged: (event) => {
-				const next = event.snapshot.effectivePermissions;
-				if (samePermissions(next, heard)) {
-					return;
-				}
-				const previous = heard;
-				heard = next;
-				onPermissionsChanged({ ...event, previous });
+const resolveNuxtClientMode = async function resolveNuxtClientMode(
+	input: NuxtEngineInput
+): Promise<{
+	config: RuntimeConsentConfig;
+	mode: VueConsentMode | undefined;
+	projectUrl: string | undefined;
+}> {
+	const rawMode = withClientData(input.mode, input.headers);
+	if (rawMode.type === 'testing') {
+		const { createTestingSessionContract } = await import('../../testing');
+		const contract = createTestingSessionContract(
+			{
+				iab: rawMode.iab,
+				purposes: rawMode.purposes,
+				territory: rawMode.territory,
 			},
-		},
+			{
+				getTerritory: () =>
+					territoryOf(
+						input.config.overrides?.country,
+						input.config.overrides?.region
+					),
+				iab: isIABConfigured(input.config.iab),
+				onIdentityTokenExpired: input.config.onIdentityTokenExpired,
+			}
+		);
+		return {
+			config: { ...input.config, contract },
+			mode: undefined,
+			projectUrl: undefined,
+		};
+	}
+
+	const configuredProjectUrl =
+		(input.config as { projectUrl?: string }).projectUrl ??
+		(rawMode.type === 'hosted'
+			? (rawMode as { projectUrl?: string }).projectUrl
+			: undefined);
+
+	if (rawMode.type === 'manifest') {
+		const backendURL = input.routePrefix ?? configuredProjectUrl;
+		return {
+			config: input.config,
+			mode: {
+				headers: rawMode.headers,
+				inputs: rawMode.inputs,
+				projectUrl: backendURL,
+				snapshot: rawMode.snapshot,
+				source: rawMode.source,
+				territory: rawMode.territory,
+				type: 'manifest',
+			},
+			projectUrl: backendURL,
+		};
+	}
+
+	return {
+		config: input.config,
+		mode: rawMode,
+		projectUrl: configuredProjectUrl,
 	};
 };
 
-/** Bundlers replace `process.env.NODE_ENV` at build time. */
-declare const process: { env: { NODE_ENV?: string } };
-
 /**
- * The transport for the mode the browser runs. Hosted mode takes the
- * consent headers the server read, which its init sends in the query; the
- * rest go through `clientMode()`.
- */
-const nuxtClientMode = function nuxtClientMode(
-	mode: NuxtMode,
-	projectUrl: string | undefined,
-	routePrefix: string | undefined
-) {
-	if (mode.type !== 'hosted') {
-		return clientMode(mode, { projectUrl, routePrefix }, '@inth/vue/testing');
-	}
-	if (projectUrl === undefined) {
-		throw new Error(
-			`@inth/vue: \`projectUrl\` is required.${
-				process.env.NODE_ENV === 'production'
-					? ''
-					: ` Set ${NUXT_PROJECT_URL_ENV}, or \`inth.projectUrl\` in nuxt.config.ts.`
-			}`
-		);
-	}
-	return lazyHosted({ headers: mode.headers, projectUrl });
-};
-
-/**
- * Builds the app's consent runtime in the browser, starting from the
- * server's state and, after a deferred commit, from the committed records.
+ * Builds the app's policies session runtime for Nuxt, starting from the
+ * server's first paint when present.
  *
- * @throws {IABUnavailableError} When the state needs IAB and `iab` is not set.
+ * @throws {IABUnavailableError} When the policy enables `iab-tcf` and `iab` is not set.
  * @internal
  */
-export const createNuxtEngineContext = function createNuxtEngineContext(
+export const createNuxtEngineContext = async function createNuxtEngineContext(
 	input: NuxtEngineInput
-): VueConsentKernelContext {
-	const { committed, headers, mode } = input;
-	let records =
-		input.initialRecords ??
-		(input.readsRecords
-			? readStoredRecordsFromCookieHeader(
-					document.cookie,
-					input.config.storageConfig,
-					Date.now()
-				)
-			: undefined);
-	let { config } = input;
-	let now: number | undefined;
-	if (committed) {
-		records = { ...records, ...committed.records };
-		// The records were made after the server's clock; the kernel takes a
-		// record newer than its clock for an invalid one.
-		now = Date.now();
-		config = committedConfig(config, committed);
-	}
+): Promise<VueConsentKernelContext> {
+	const resolved = await resolveNuxtClientMode(input);
 	return createVueConsentKernelContext({
-		config: config as ConsentConfig,
-		headers,
+		config: resolved.config,
+		firstPaint: input.firstPaint,
+		headers: input.headers,
 		host: 'nuxt',
-		initialRecords: records,
-		mode: nuxtClientMode(
-			withClientData(mode, headers),
-			config.projectUrl,
-			input.routePrefix
-		),
-		now,
+		mode: resolved.mode,
 		onIABUnavailable: input.onIABUnavailable,
-		prefetchState: input.prefetchState,
+		projectUrl: resolved.projectUrl,
+		useGeneratedProjectUrl: false,
 	});
 };

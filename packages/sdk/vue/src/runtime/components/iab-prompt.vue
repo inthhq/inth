@@ -22,6 +22,7 @@ import {
 
 import {
 	useConsentKernel,
+	useConsentKernelContext,
 	useConsentSnapshot,
 	useHasConsentUi,
 } from '../composables/use-consent-kernel';
@@ -42,7 +43,6 @@ const IAB_BANNER_LAYOUT: (PresentationAction | PresentationAction[])[] = [
 	'customize',
 ];
 
-/** Canonical contract test-ids (parity with the React/Svelte IAB banners). */
 const IAB_BANNER_ACTION_TEST_IDS: Partial<Record<PresentationAction, string>> =
 	{
 		accept: 'iab-consent-banner-accept-button',
@@ -53,17 +53,8 @@ const IAB_BANNER_ACTION_TEST_IDS: Partial<Record<PresentationAction, string>> =
 const props = withDefaults(
 	defineProps<{
 		primaryButton?: 'reject' | 'accept' | 'customize';
-		/** Skip the enter and exit animations. Defaults to the config's. */
 		disableAnimation?: boolean;
-		/**
-		 * Locks page scroll while the banner is open. With `trapFocus`, it
-		 * sets one blocking mode (backdrop, scroll lock and focus trap), and
-		 * `false` in either turns blocking off. Defaults to the config's
-		 * `scrollLock` and `trapFocus`, then the presentation's. An explicit
-		 * `presentation.prompt.blockUntilChoice` wins over both.
-		 */
 		scrollLock?: boolean;
-		/** Traps keyboard focus in the banner. See `scrollLock`. */
 		trapFocus?: boolean;
 	}>(),
 	{
@@ -78,10 +69,10 @@ const activeUI = useConsentActiveUI();
 const config = useConsentConfig();
 const init = useConsentInit();
 const snapshot = useConsentSnapshot();
+const kernelContext = useConsentKernelContext();
 const preferenceTab = useIabPreferenceTab();
 const kernel = useConsentKernel();
 const saveIab = useConsentIabSave();
-// The banner closes in the click task; see `saveIABConsentSurface`.
 const save = (...args: Parameters<typeof saveIab>) =>
 	saveIABConsentSurface(kernel, () => saveIab(...args));
 
@@ -89,24 +80,20 @@ const initValue = computed(() => toValue(init));
 const textDirection = computed(() =>
 	getTextDirection(initValue.value?.translations?.language)
 );
-const gvl = computed(() => initValue.value?.gvl ?? null);
-const customVendors = computed(() => initValue.value?.customVendors ?? []);
+const iabState = computed(() => kernelContext.iabState.value);
+const gvl = computed(() => iabState.value?.gvl ?? initValue.value?.gvl ?? null);
+const customVendors = computed(
+	() => iabState.value?.customVendors ?? initValue.value?.customVendors ?? []
+);
 
 const hasConsentUi = useHasConsentUi();
 const isIabBannerPolicy = () => {
 	const current = snapshot.value;
 	const models = config.value.iabBannerModels;
-	if (current.contract === 2) {
-		return (
-			current.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true &&
-			current.firstLayer === 'choice' &&
-			(!models?.length || models.includes('iab'))
-		);
-	}
-	const { model } = current.policyRule;
 	return (
-		model === 'iab' &&
-		(!models?.length || models.includes(model))
+		current.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true &&
+		current.firstLayer === 'choice' &&
+		(!models?.length || models.includes('iab'))
 	);
 };
 
@@ -129,12 +116,9 @@ const labels = computed(() => ({
 	reject: iabT.value.common.rejectAll,
 }));
 
-// The summary — which purposes, stacks and special features the banner
-// names, and how many it leaves out — comes from the shared model in
-// `@inth/sdk/iab/headless`, so the four banners list the same things.
 const bannerSummary = computed(() =>
 	resolveIABBannerSummary({
-		adTechProviders: snapshot.value.iab?.adTechProviders,
+		adTechProviders: iabState.value?.adTechProviders,
 		customVendors: customVendors.value,
 		gvl: gvl.value,
 		gvlReference: initValue.value?.gvlReference,
@@ -147,7 +131,6 @@ const showBanner = computed(
 		Boolean(gvl.value || initValue.value?.gvlReference) &&
 		bannerSummary.value.isReady
 );
-// A banner that opens after the page painted fades in.
 const lateEntry = useLateEntry(showBanner);
 const entryAttribute = computed(() =>
 	lateEntry.value && !disableAnimation.value ? 'late' : undefined
@@ -177,8 +160,6 @@ const openVendors = function openVendors() {
 	activeUI.value = 'dialog';
 };
 
-// The footer *is* the action root, the way it is in React: one element
-// carrying both class sets, not a wrapper around another one.
 const footerAttrs = computed(() => ({
 	...((config.value.components?.['iab-banner']?.footer as object | undefined) ??
 		{}),

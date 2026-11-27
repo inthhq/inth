@@ -58,7 +58,7 @@ factory rather than the plugin:
 | --- | --- |
 | `hosted()` | `projectUrl` (defaults to what `consentManifest()` read from `VITE_INTH_PROJECT_URL` or `VITE_C15T_BACKEND_URL`), `headers`, `fetch`, `domain`. |
 | `manifest()` | `projectUrl` and build snapshot from `consentManifest()`, plus `source: 'runtime'`, `manifestUrl`, `snapshot`, `geoUrl`, `inputs`, `initFallback`, `headers`, `credentials`, `fetch`, `domain`. |
-| `testing()` | From `@inth/vue/testing` for tests only. `policy` overrides Inth's recommended rules. Throws in production builds. |
+| `testing()` | From `@inth/vue/testing` for tests only. Accepts `territory` (or `country`/`region`), `iab`, and `purposes` to run default policies locally in memory. Throws in production builds. |
 
 `hosted()` and `manifest()` throw without a project URL. Add
 `consentManifest()` to `vite.config.ts` and set `VITE_INTH_PROJECT_URL` (or
@@ -101,8 +101,9 @@ factory rather than the plugin:
 
 | Option | What it does |
 | --- | --- |
-| `runtime` | Uses an existing runtime from `createConsentRuntime()` instead of `mode`. The plugin renders it without starting or stopping it and ignores `callbacks`, blockers, `scripts`, and `tokens`. |
-| `prefetch`, `initialRecords` | Pre-resolved policy and stored records for the first render. Plain Vue provides no server helper to generate these. |
+| `contract` | Pass `policyPacks({ ... })` from `@inth/vue` to configure custom session options (such as a custom transport or identity-token refresh handler). The plugin runs the policies session by default without `contract`. |
+| `runtime` | Uses an existing runtime instead of `mode`. The plugin renders it without starting or stopping it and ignores `callbacks`, blockers, `scripts`, and `tokens`. |
+| `user` | Signed-in user `{ externalId, identityToken }` for cross-domain consent sync through the session. |
 
 ## Verify
 

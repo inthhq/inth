@@ -1,8 +1,7 @@
 /**
  * What `@inth/nuxt` shares with the Vue runtime its Nuxt plugins run on:
  * how the module's `mode` and `routePrefix` options read, the runtime
- * config the plugins merge, and the names both sides agree on. The Nuxt
- * module and its server routes import it; apps use `@inth/nuxt`.
+ * config the plugins merge, and the names both sides agree on.
  *
  * @packageDocumentation
  */
@@ -18,6 +17,8 @@ export type { RuntimeConsentConfig } from './runtime/vue-consent-kernel-context.
 export { readNuxtMode, readNuxtRoutePrefix } from './runtime/nuxt-mode';
 export type {
 	NuxtConsentModeConfig,
+	NuxtHostedMode,
+	NuxtManifestMode,
 	NuxtMode,
 	NuxtResolvedModeConfig,
 } from './runtime/nuxt-mode';

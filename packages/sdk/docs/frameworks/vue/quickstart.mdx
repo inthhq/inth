@@ -56,9 +56,9 @@ Add `consentManifest()` from `@inth/vue/vite` next to `vue()` in
 <include src="../../shared/examples/vue/vite-config.mdx" />
 
 `consentManifest()` passes your project URL to the plugin, excludes Inth's
-`.vue` files from dependency pre-bundling, and injects an early `/v1/consent/init`
-prefetch into `index.html`. See
-[send `/init` before the app loads](/docs/frameworks/vue/rendering#send-init-before-the-app-loads).
+`.vue` files from dependency pre-bundling, and downloads the manifest at build
+time when you use `manifest()`. See
+[rendering and deployment](/docs/frameworks/vue/rendering).
 
 ## Install the Vue plugin
 

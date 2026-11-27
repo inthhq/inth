@@ -1,95 +1,146 @@
-import type { ConsentState, SaveResult } from '@inth/sdk/engine';
-import { createPreferenceDraft } from '@inth/sdk/preference-draft';
-import type { PreferenceDraftSaveOptions } from '@inth/sdk/preference-draft';
-import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
+import type {
+	AllConsentNames,
+	ConsentState,
+	SaveResult,
+} from '@inth/sdk/engine';
+import type { SurfaceControl } from '@inth/sdk/ui/utils/envelope-surface';
+import { computed } from 'vue';
 
-import { useConsentKernelContext } from './use-consent-kernel';
-import { useResolvedPresentation } from './use-experiment';
+import { useSessionSurface } from '../session-surface';
+import { useConsentKernel } from './use-consent-kernel';
+
+const purposeOf = (control: SurfaceControl): AllConsentNames | null =>
+	control.kind === 'purpose-switch' && control.purposes?.length === 1
+		? (control.purposes[0] as AllConsentNames)
+		: null;
 
 /**
- * Editable, unmasked choices scoped to the categories the visitor reviewed,
- * over `@inth/sdk/preference-draft`. The draft follows the record on its
- * own: values the record changes move unless the visitor staged them, and a
- * policy or vendor-list change under a staged edit makes it stale.
+ * Editable choices staged on the policies session's shared settings draft.
  *
- * The draft is part of first load in Nuxt. Moving it behind the preference
- * surfaces saved 675 B gzip but made Rolldown split `libs/has` into a file
- * of its own, and on mobile one more first-load request cost more than the
- * bytes saved.
- *
- * @returns Refs for the draft's state and its actions.
+ * Writes to `values` stage on the session controller's draft; `save()`
+ * commits staged changes (or `'all'` / `'none'`), and `reset()` discards
+ * unsaved edits.
  */
 export const useConsentDraft = function useConsentDraft() {
-	const { kernel } = useConsentKernelContext();
-	const presentation = useResolvedPresentation();
-	const draft = createPreferenceDraft(kernel, {
-		defaults: presentation.value?.preferences?.defaults,
+	const surface = useSessionSurface();
+	const kernel = useConsentKernel();
+
+	const purposeSwitches = computed(() =>
+		(surface.value?.envelope?.controls ?? []).filter(
+			(control) => purposeOf(control) !== null
+		)
+	);
+
+	const displayedCategories = computed<AllConsentNames[]>(() => {
+		const purposes: AllConsentNames[] = ['necessary'];
+		for (const control of purposeSwitches.value) {
+			const purpose = purposeOf(control);
+			if (purpose && !purposes.includes(purpose)) {
+				purposes.push(purpose);
+			}
+		}
+		return purposes;
 	});
-	const state = shallowRef(draft.getState());
-	/** The form's values. A write, `v-model` included, stages through the draft. */
-	const values = ref<Partial<ConsentState>>({ ...state.value.values });
-	const follow = () => {
-		state.value = draft.getState();
-		values.value = { ...state.value.values };
+
+	const rowChecked = (id: string, fallback: boolean): boolean => {
+		const rows = surface.value?.rowViews ?? [];
+		for (const row of rows) {
+			if (row.id === id) {
+				return row.checked;
+			}
+			for (const child of row.children) {
+				if (child.id === id) {
+					return child.checked;
+				}
+			}
+		}
+		return fallback;
 	};
-	// The server renders the seed; only the browser follows the kernel.
-	if (typeof window !== 'undefined') {
-		onScopeDispose(draft.subscribe(follow));
-	}
-	watch(
-		values,
-		(next) => {
-			draft.update(next);
-			state.value = draft.getState();
-			// A write the draft refused (necessary, an undisplayed category)
-			// snaps back to what the draft holds.
-			const held = state.value.values;
-			if (
-				Object.entries(next).some(
-					([category, value]) => value !== held[category as keyof ConsentState]
-				)
-			) {
-				values.value = { ...held };
+
+	const values = computed<Partial<ConsentState>>({
+		get: () => {
+			const result: Partial<ConsentState> = { necessary: true };
+			for (const control of purposeSwitches.value) {
+				const purpose = purposeOf(control);
+				if (purpose) {
+					result[purpose] = rowChecked(control.id, control.value === true);
+				}
+			}
+			return result;
+		},
+		set: (next) => {
+			const current = surface.value;
+			if (!current) {
+				return;
+			}
+			for (const control of purposeSwitches.value) {
+				const purpose = purposeOf(control);
+				if (
+					purpose &&
+					purpose !== 'necessary' &&
+					!control.disabled &&
+					typeof next[purpose] === 'boolean'
+				) {
+					const held = rowChecked(control.id, control.value === true);
+					if (next[purpose] !== held) {
+						current.actions.toggle(control.id, next[purpose] as boolean);
+					}
+				}
 			}
 		},
-		{ deep: true, flush: 'sync' }
-	);
-	watch(
-		() => presentation.value?.preferences?.defaults,
-		(defaults) => {
-			draft.setDefaults(defaults);
-			follow();
+	});
+
+	const vendors = computed<Record<string, boolean>>(() => {
+		const out: Record<string, boolean> = {};
+		for (const control of surface.value?.envelope?.controls ?? []) {
+			if (control.kind === 'operation-switch' && control.operation) {
+				out[control.operation] = rowChecked(control.id, control.value === true);
+			}
 		}
-	);
+		return out;
+	});
+
 	return {
-		displayedCategories: computed(() => state.value.displayedCategories),
-		/** Whether any staged value differs from the record. */
-		isDirty: computed(() => state.value.isDirty),
-		isStale: computed(() => state.value.isStale),
+		displayedCategories,
+		isDirty: computed(() => surface.value?.dirty ?? false),
+		isStale: computed(() => Boolean(surface.value?.staleNote)),
 		reset() {
-			draft.reset();
-			follow();
+			const current = surface.value;
+			if (!current) {
+				return;
+			}
+			current.controller.closeSettings({
+				closeSettings: () => undefined,
+				openSettings: () => undefined,
+			});
 		},
-		/**
-		 * Record `values` and the vendors the visitor moved, or a bulk choice.
-		 * Resolves `{ ok: false }` without recording while `isStale` is `true`.
-		 */
-		async save(options?: PreferenceDraftSaveOptions): Promise<SaveResult> {
-			const pending = draft.save(options);
-			follow();
-			return await pending;
+		async save(options?: { input?: 'all' | 'none' }): Promise<SaveResult> {
+			const current = surface.value;
+			if (options?.input === 'all' || options?.input === 'none') {
+				return await kernel.commands.save(options.input);
+			}
+			if (!current) {
+				return { ok: false };
+			}
+			const recorded = await current.actions.acted('save', current.host);
+			return { ok: recorded };
 		},
-		/**
-		 * Stage one vendor's grant for the next save. Ignored for a vendor that
-		 * is not declared or is declared `disabled`, since the kernel would
-		 * drop the grant on save.
-		 */
 		setVendor(vendorId: string, granted: boolean) {
-			draft.setVendor(vendorId, granted);
-			follow();
+			const current = surface.value;
+			if (!current) {
+				return;
+			}
+			const control = current.envelope?.controls.find(
+				(c) =>
+					(c.kind === 'operation-switch' || c.kind === 'objection-switch') &&
+					(c.operation === vendorId || c.vendor === vendorId)
+			);
+			if (control && !control.disabled) {
+				current.actions.toggle(control.id, granted);
+			}
 		},
 		values,
-		vendors: computed(() => state.value.vendors),
+		vendors,
 	};
 };
 

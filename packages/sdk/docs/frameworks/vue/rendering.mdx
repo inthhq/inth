@@ -49,10 +49,6 @@ iframes wait. Deploy the static files to any static host and add your site's
 origin to your Inth project's trusted origins. See
 [data fetching](/docs/concepts/data-fetching) for the tradeoffs.
 
-### Send `/init` before the app loads
-
-<include src="../../shared/vite-init-prefetch.mdx" />
-
 ## Bundle the manifest during builds
 
 `manifest()` resolves the policy in the browser from a build-time snapshot. It
@@ -124,14 +120,17 @@ import { inth } from '@inth/vue/vue-plugin';
 app.use(inth, { mode: testing(), scripts });
 ```
 
-Without options, `testing()` uses Inth's recommended policy pack. Pass
-`testing({ policy })` to supply custom rules.
+Without options, `testing()` uses Inth's default policies in memory. Pass
+`testing({ territory: 'DE' })` (or `country` and `region`, `iab: true`, or
+`purposes`) to pick a territory and test its banner and rights flow.
 
 ## Server rendering without Nuxt
 
-Inth does not ship a server helper for custom Vue SSR. Although `inth`
-accepts `prefetch` and `initialRecords`, plain Vue pages render without the
-banner and mount it after hydration.
+Plain Vue pages render without the banner on the server and resolve the
+visitor's policy after hydration. For server-rendered first paint in the
+first HTML response, use `@inth/nuxt`, or resolve first paint on your server
+with `resolveFirstPaint()` / `firstPaintForRequest()` from
+`@inth/vue/engine`.
 
 You can still inline theme tokens in your first HTML response using
 `generateTokensCSS()` from `@inth/vue/vue-plugin`. Place it in a
