@@ -39,7 +39,6 @@ import type { MouseEvent, ReactNode, Ref } from 'react';
 
 import { useTranslations } from '~/component-hooks/use-translations';
 import { useConsentDraftSlice, useConsentDraftStore } from '~/draft';
-import { useVendorChoice } from '~/hooks';
 import { useTheme } from '~/hooks/use-theme';
 import { useKernel } from '~/use-kernel';
 import { useKernelSelector } from '~/use-kernel-selector';
@@ -726,7 +725,7 @@ export const CategoryGroup = ({
 	const grants = useConsentDraftSlice(draft, (state) => state.vendors);
 	const model = useKernelSelector((snapshot) => snapshot.model);
 	const declared = useKernelSelector((snapshot) => snapshot.vendors);
-	const vendorChoice = useVendorChoice();
+	const vendorChoice = useKernelSelector((snapshot) => snapshot.vendorChoice);
 	const names = displayed.filter(
 		(name) => !exclude.includes(name) && (only === undefined || name === only)
 	);

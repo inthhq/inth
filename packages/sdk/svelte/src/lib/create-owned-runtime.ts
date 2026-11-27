@@ -30,6 +30,7 @@ import {
 import { createSessionRuntimeWith } from '@inth/sdk/runtime/session';
 import type { SessionRuntimeModules } from '@inth/sdk/runtime/session';
 
+import type { SerializedFirstPaint } from './first-paint.model';
 import type { ConsentManagerOptions } from './manager-options.model';
 import {
 	assertRemovedOptionsAbsent,
@@ -48,9 +49,12 @@ const SESSION_MODULES: SessionRuntimeModules = {
 /** Options accepted by {@link createOwnedRuntime}. @internal */
 export type OwnedRuntimeOptions = Omit<
 	ConsentRuntimeOptions,
-	'mode' | 'prefetch' | 'userConsent'
+	'firstPaint' | 'mode' | 'prefetch' | 'userConsent'
 > &
-	ResolveSessionModeInput;
+	ResolveSessionModeInput & {
+		/** The server-resolved first paint; its compact payload seeds the kernel. */
+		firstPaint?: SerializedFirstPaint;
+	};
 
 const overridesKey = (overrides: ConsentRuntimeUpdate['overrides']): string =>
 	JSON.stringify(Object.entries(overrides ?? {}).sort());
@@ -122,6 +126,8 @@ export const createOwnedRuntime = function createOwnedRuntime(
 				callbacks,
 				contract: resolved.contract,
 				enabled: isEnabled,
+				// The core runtime takes the compact payload, not the SvelteKit wrapper
+				firstPaint: options.firstPaint?.payload,
 				mode: undefined,
 				pkg,
 				projectUrl: resolved.projectUrl,

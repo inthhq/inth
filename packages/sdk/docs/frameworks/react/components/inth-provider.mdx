@@ -16,13 +16,14 @@ Passing `projectUrl` (or `mode: hosted()`) resolves each visitor's policy from `
 
 ## Provider options
 
-Keep `InthProvider` mounted across route navigation. It reads `mode`, `prefetch`, `persistence`, `storageConfig`, `clearOnRevocation`, `i18n`, and `experiment` once on mount and logs a development warning if those options change; remount the provider to update them. `scripts`, `vendors`, `networkBlocker`, `iframeBlocker`, `consentCategories`, `overrides`, `user`, `callbacks`, and `enabled` update live when changed.
+Keep `InthProvider` mounted across route navigation. It reads `mode`, `firstPaint`, `contract`, `persistence`, `storageConfig`, `clearOnRevocation`, `i18n`, and `experiment` once on mount and logs a development warning if those options change; remount the provider to update them. `scripts`, `vendors`, `networkBlocker`, `iframeBlocker`, `consentCategories`, `overrides`, `user`, `callbacks`, and `enabled` update live when changed.
 
 | Option | Purpose |
 | --- | --- |
 | `projectUrl` | Your Inth project URL. Uses `hosted()` mode when `mode` is omitted |
 | `mode` | Optional. Omitted or `hosted()` calls `/v1/consent/init` on your Inth project; `manifest()` resolves a build-time snapshot; `testing()` from `@inth/react/testing` runs offline for tests. See [Consent modes](/docs/concepts/modes) |
-| `prefetch` | Server-resolved state, or a promise of it, from a framework adapter's server helper |
+| `firstPaint` | Server-resolved first-paint payload from `resolveFirstPaint()` or `firstPaintForRequest()` |
+| `contract` | Optional policies session options via `policyPacks({...})` |
 | `scripts` | Consent-gated vendor scripts. See [Scripts](/docs/frameworks/react/scripts) |
 | `vendors` | Vendors listed under their category with individual switches. See [Vendor consent](/docs/frameworks/react/vendor-consent) |
 | `scriptLoader` | Options for the script loader module |

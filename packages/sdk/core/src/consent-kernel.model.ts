@@ -144,6 +144,34 @@ export interface SnapshotGate {
 	readonly nextChangeAt: string | null;
 }
 
+/** JSON-serializable value safe across RSC and TanStack Start server-function boundaries. */
+export type FirstPaintJson =
+	| string
+	| number
+	| boolean
+	| null
+	| readonly FirstPaintJson[]
+	| { readonly [key: string]: FirstPaintJson | undefined };
+
+/**
+ * Serializable surface data a server first paint carries so a framework
+ * can project the envelope without waiting for the browser's `/init`.
+ */
+export interface FirstPaintSurfaceData {
+	readonly envelope: FirstPaintJson;
+	readonly view: {
+		readonly policy: {
+			readonly hash?: string;
+			readonly notices: readonly FirstPaintJson[];
+			readonly duties?: Readonly<Record<string, FirstPaintJson | undefined>>;
+			readonly rights?: readonly FirstPaintJson[];
+		};
+		readonly wording: FirstPaintJson;
+		readonly legalLinks: Readonly<Record<string, string>>;
+		readonly services?: readonly FirstPaintJson[];
+	} | null;
+}
+
 /**
  * A server render's contract-2 first paint as the page payload carries it
  * (impl/sdk.md §2.2, §2.5 rule 2); structural, like {@link SnapshotGate}.
@@ -167,6 +195,8 @@ export interface FirstPaintPayload {
 	readonly gpc: boolean;
 	/** Experiment arm resolved on the server for first paint, when any. */
 	readonly experiment?: { readonly id: string; readonly arm: string };
+	/** Serializable envelope and view for server/hydration surface rendering. */
+	readonly surface?: FirstPaintSurfaceData;
 }
 
 declare const VERIFIED_STATE: unique symbol;

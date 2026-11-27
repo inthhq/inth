@@ -1,51 +1,48 @@
-import { projectUrl as builtProjectUrl, snapshot } from '@inth/sdk/generated';
-import {
-	manifest as browserManifest,
-	withBuildDefaults,
-	withEarlyInit,
-} from '@inth/sdk/transports/manifest-browser';
-import type {
-	BrowserManifestModeFactory,
-	BrowserManifestOptions,
-} from '@inth/sdk/transports/manifest-browser';
+/**
+ * Manifest mode for `@inth/react`: resolves `/v1/consent/manifest` and
+ * `/v1/consent/wording` on the policies session (`createManifestTransport`),
+ * falling back to `/v1/consent/init` when a territory or wording cannot be
+ * answered from the manifest table.
+ */
+import { projectUrl as builtProjectUrl } from '@inth/sdk/generated';
+
+/** Options for {@link manifest}. */
+export interface ManifestModeOptions {
+	/** Project URL serving `/v1/consent/manifest` and `/v1/consent/wording`. */
+	projectUrl?: string;
+	/** Known visitor territory (`country` / `region`) for table lookups. */
+	inputs?: {
+		country?: string;
+		region?: string;
+	};
+	/** Explicit territory code such as `'DE'` or `'US-CA'`. */
+	territory?: string | null;
+	/** Custom fetch implementation. */
+	fetch?: typeof globalThis.fetch;
+	/** Extra headers sent with manifest and init requests. */
+	headers?: Record<string, string>;
+}
+
+/** Serializable manifest mode descriptor consumed by `InthProvider`. */
+export interface ReactManifestMode extends ManifestModeOptions {
+	readonly type: 'manifest';
+}
+
+/** Alias kept for consumers typing the return value of `manifest()`. */
+export type BrowserManifestModeFactory = ReactManifestMode;
 
 /**
- * Resolve the policy in the browser from the backend's consent manifest.
+ * Resolve the visitor's policy from `/v1/consent/manifest` and
+ * `/v1/consent/wording` with fallback to `/v1/consent/init`.
  *
- * Without options it uses what `consentManifest()` from `@inth/sdk/build`
- * downloaded: the snapshot and the backend URL from
- * `VITE_INTH_PROJECT_URL`, both served as
- * `@inth/sdk/generated`. Without a
- * snapshot, such as in dev after a failed fetch, it fetches
- * `${projectUrl}/manifest` at runtime. Saves go to the backend either way.
- * With `manifestUrl` or `source: 'runtime'`, also pass `source: 'runtime'`
- * to `consentManifest()`, so the build downloads no snapshot.
- *
- * @param options - Overrides: your own `snapshot`, `source: 'runtime'`, a
- * `manifestUrl`, a `projectUrl`, or the visitor's location as `inputs`.
- * @returns A transport factory for the provider's `mode`, carrying its
- * options.
- * @throws {Error} When no snapshot, manifest URL or backend URL is known.
- * @example
- * ```tsx
- * import { InthProvider, manifest } from '@inth/react';
- *
- * <InthProvider options={{ mode: manifest() }}>{children}</InthProvider>;
- * ```
+ * Defaults `projectUrl` to the URL `@inth/sdk/generated` carries from the
+ * build plugin when omitted.
  */
 export const manifest = function manifest(
-	options: BrowserManifestOptions = {}
-): BrowserManifestModeFactory {
-	// `InthProvider` may send the first `/v1/consent/init` during its first render
-	// when the snapshot can't answer for an unknown location.
-	return withEarlyInit(
-		browserManifest(
-			withBuildDefaults(options, { projectUrl: builtProjectUrl, snapshot })
-		)
-	);
+	options: ManifestModeOptions = {}
+): ReactManifestMode {
+	const projectUrl = options.projectUrl ?? builtProjectUrl;
+	return projectUrl === undefined
+		? { ...options, type: 'manifest' }
+		: { ...options, projectUrl, type: 'manifest' };
 };
-
-export type {
-	BrowserManifestModeFactory,
-	BrowserManifestOptions as ManifestModeOptions,
-} from '@inth/sdk/transports/manifest-browser';

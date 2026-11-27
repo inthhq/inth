@@ -33,6 +33,10 @@ import { trimPathSlashes } from './server-adapter.model';
 const CONSENT_PROXY_DEFAULT_PATHS: readonly string[] = [
 	'v1/consent/init',
 	'v1/consent/manifest',
+	'v1/consent/wording',
+	'v1/consent/state',
+	'v1/consent/commands',
+	'v1/consent/impressions',
 	'v1/consent/records',
 	'v1/subjects/*/link',
 	'v1/documents/*/current',

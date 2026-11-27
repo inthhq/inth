@@ -1,7 +1,18 @@
 'use client';
 
-import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
+import type { ConsentKernel } from '@inth/sdk/engine';
+import { getKernelSession, onKernelSession } from '@inth/sdk/iab-support';
 import type {
+	FirstPaintPayload,
+	FirstPaintSurfaceData,
+} from '@inth/sdk/session';
+import {
+	createSurfaceController,
+	projectFirstPaint,
+} from '@inth/sdk/ui/utils/envelope-controller';
+import type {
+	ControllerSession,
+	FirstPaintInput,
 	SurfaceController,
 	SurfaceHost,
 } from '@inth/sdk/ui/utils/envelope-controller';
@@ -9,6 +20,7 @@ import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
 import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
 import type { CarrierId } from '@inth/sdk/ui/utils/envelope-surface';
 import {
+	useCallback,
 	useEffect,
 	useMemo,
 	useRef,
@@ -17,7 +29,10 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 
-import { SessionSurfaceContext } from '~/context/session-surface-context';
+import {
+	SessionSurfaceContext,
+	useSessionSurface,
+} from '~/context/session-surface-context';
 import type {
 	ElementRef,
 	ReactConsentSession,
@@ -32,8 +47,11 @@ import { sessionParts } from './links';
 import { ConsentRequiredLinks } from './required-links';
 
 export interface ConsentSessionProviderProps {
-	/** A started contract-2 session from `createConsentSession({ contract: 2, … })`. */
-	session: ReactConsentSession;
+	/**
+	 * Explicit policies session. Optional when rendered inside `InthProvider`,
+	 * which mounts the policies session surface automatically.
+	 */
+	session?: ReactConsentSession;
 	/**
 	 * The surface controller over `session`, when the page already has one:
 	 * surfaces outside this tree (an Astro banner beside a dialog island)
@@ -53,19 +71,121 @@ const elementRef = (attach: (element: Element) => () => void): ElementRef => {
 	};
 };
 
+const NOOP_ELEMENT_REF: ElementRef = () => undefined;
+const NOOP_UNSUB = () => undefined;
+const SUBSCRIBE_NOTHING = () => NOOP_UNSUB;
+const GET_NULL_STATE = () => null;
+
 /**
- * One controller per session. Each effect disposes its own controller once
- * no effect holds it: Strict Mode's unmount and remount in one commit keeps
- * it, and a new session disposes the old one. A shared controller belongs
- * to the page and is never disposed here.
+ * Builds a read-only `SessionSurface` from a server `FirstPaintSurfaceData`
+ * projection so SSR and first client render before `/init` match byte-for-byte.
  */
-const useController = function useController(
-	session: ReactConsentSession,
+const buildFirstPaintSurface = function buildFirstPaintSurface(
+	data: FirstPaintSurfaceData,
+	firstPaint: FirstPaintPayload,
+	blockUntilChoice: boolean | undefined,
+	setActiveUI: (ui: 'none' | 'banner' | 'dialog') => void,
+	onEarlyAct?: (
+		action: Parameters<SessionSurface['actions']['acted']>[0],
+		host: SurfaceHost
+	) => Promise<boolean>
+): SessionSurface {
+	const rawEnvelope = data.envelope as FirstPaintInput['envelope'];
+	const input: FirstPaintInput = {
+		envelope: rawEnvelope
+			? { ...rawEnvelope, firstLayer: firstPaint.firstLayer }
+			: null,
+		presentation:
+			blockUntilChoice === undefined ? undefined : { blockUntilChoice },
+		view: data.view as FirstPaintInput['view'],
+	};
+	const state = projectFirstPaint(input);
+	const open = new Set(firstPaint.open);
+	const host: SurfaceHost = {
+		closeSettings: () => setActiveUI('none'),
+		openSettings: () => setActiveUI('dialog'),
+	};
+	const inertSession: ReactConsentSession = {
+		acknowledge: () => Promise.resolve({ ok: false, reason: 'first-paint' }),
+		cancel: () => undefined,
+		capture: () => null,
+		confirm: () => Promise.resolve({ ok: false, reason: 'first-paint' }),
+		dismiss: () => Promise.resolve({ ok: false, reason: 'first-paint' }),
+		envelope: input.envelope,
+		has(target: unknown): boolean {
+			if (typeof target === 'string') {
+				return open.has(`purpose:${target}`) || open.has(target);
+			}
+			if (target && typeof target === 'object' && 'service' in target) {
+				const { operation, service } = target as {
+					service: string;
+					operation?: string;
+				};
+				return operation
+					? open.has(`${service}/${operation}`)
+					: open.has(service);
+			}
+			return false;
+		},
+		markDelivered: () => undefined,
+		pendingLifts: [],
+		press: () => Promise.resolve({ ok: false, reason: 'first-paint' }),
+		save: () => Promise.resolve({ ok: false, reason: 'first-paint' }),
+		slotText: (slot) => state.text.slot(slot),
+		subscribe: () => NOOP_UNSUB,
+		view: input.view,
+	};
+	const inertController = createSurfaceController(inertSession, {
+		adapter: {
+			observeVisible: () => NOOP_UNSUB,
+			schedule: () => NOOP_UNSUB,
+			viewportWidth: () => undefined,
+			watchViewport: () => NOOP_UNSUB,
+		},
+		presentation: input.presentation,
+	});
+	inertController.dispose();
+	const wrapEarly = (
+		actions: SessionSurface['actions']
+	): SessionSurface['actions'] =>
+		onEarlyAct
+			? {
+					...actions,
+					act: (action, targetHost) => {
+						void onEarlyAct(action, targetHost);
+					},
+					acted: (action, targetHost) => onEarlyAct(action, targetHost),
+					as: (source) => wrapEarly(actions.as(source)),
+				}
+			: actions;
+	const wrappedBanner = state.banner
+		? { ...state.banner, actions: wrapEarly(state.banner.actions) }
+		: null;
+	return {
+		...state,
+		actions: wrapEarly(state.actions),
+		banner: wrappedBanner,
+		bindRef: () => NOOP_ELEMENT_REF,
+		carrierRef: () => NOOP_ELEMENT_REF,
+		controller: inertController,
+		host,
+		openSettings: host.openSettings,
+		parts: sessionParts,
+		replayTaps: () => NOOP_UNSUB,
+		session: inertSession,
+	};
+};
+
+/**
+ * One controller per session (or `null` before a session exists). Each effect
+ * disposes its own controller once no effect holds it: Strict Mode's unmount
+ * and remount in one commit keeps it, and a new session disposes the old one.
+ * A shared controller belongs to the page and is never disposed here.
+ */
+const useOptionalController = function useOptionalController(
+	session: ReactConsentSession | null,
 	shared: SurfaceController | undefined
-): SurfaceController {
-	// The envelope lays the banner out from the project config; the
-	// provider's `presentation.prompt` only asks to block, from the first
-	// render, server included. `ConsentBanner` sets its own on top (§4.3).
+): SurfaceController | null {
 	const prompt = useResolvedPresentation()?.prompt;
 	// oxlint-disable-next-line react/hook-use-state -- Read once, at mount.
 	const [presentation] = useState(() =>
@@ -74,12 +194,13 @@ const useController = function useController(
 			: { blockUntilChoice: prompt.blockUntilChoice }
 	);
 	const controller = useMemo(
-		() => shared ?? createSurfaceController(session, { presentation }),
+		() =>
+			session ? (shared ?? createSurfaceController(session, { presentation })) : null,
 		[session, shared, presentation]
 	);
 	const held = useRef<SurfaceController | null>(null);
 	useEffect(() => {
-		if (controller === shared) {
+		if (!controller || controller === shared) {
 			return;
 		}
 		held.current = controller;
@@ -96,41 +217,91 @@ const useController = function useController(
 };
 
 /**
- * Renders the stock components inside it from a contract-2 session's
- * envelope (impl/sdk.md §4.2), and the links the envelope requires on
- * every page whatever else the page mounts. The behaviour is the shared
- * `createSurfaceController`; this provider exposes its state to React and
- * turns its bindings into ref callbacks. Server and first client render
- * use the same snapshot. Place it inside `InthProvider`.
- *
- * @example
- * ```tsx
- * <InthProvider options={options}>
- *   <ConsentSessionProvider session={session}>
- *     <ConsentBanner />
- *     <ConsentDialog />
- *   </ConsentSessionProvider>
- * </InthProvider>
- * ```
+ * Stable surface provider that NEVER changes the React tree shape around
+ * `children` when `session` transitions between `null` and a live session
+ * (or between server `firstPaint` and the live session).
  */
-export const ConsentSessionProvider = ({
+const StableSessionSurfaceProvider = ({
 	session,
 	controller: shared,
+	firstPaint,
+	syncKernel = false,
 	children,
-}: ConsentSessionProviderProps) => {
-	const controller = useController(session, shared);
+}: {
+	session: ReactConsentSession | null;
+	controller?: SurfaceController;
+	firstPaint?: FirstPaintPayload;
+	/** Follow the session's banner into `kernel.activeUI` when overriding an outer kernel. */
+	syncKernel?: boolean;
+	children?: ReactNode;
+}) => {
+	const controller = useOptionalController(session, shared);
 	const state = useSyncExternalStore(
-		controller.subscribe,
-		controller.getState,
-		controller.getState
+		controller ? controller.subscribe : SUBSCRIBE_NOTHING,
+		controller ? controller.getState : GET_NULL_STATE,
+		controller ? controller.getState : GET_NULL_STATE
 	);
 	const setActiveUI = useSetActiveUI();
 	const activeUI = useActiveUI();
 	const { nonce } = useUIConfig();
+	const prompt = useResolvedPresentation()?.prompt;
+
+	// oxlint-disable-next-line react/hook-use-state -- Mutable queue shared between early-action callback and drain effect.
+	const [pendingEarlyAct] = useState<
+		{
+			action: Parameters<SessionSurface['actions']['acted']>[0];
+			host: SurfaceHost;
+			resolve: (ok: boolean) => void;
+		}[]
+	>(() => []);
+	const queueEarlyAct = useCallback(
+		(
+			action: Parameters<SessionSurface['actions']['acted']>[0],
+			targetHost: SurfaceHost
+		): Promise<boolean> =>
+			new Promise<boolean>((resolve) => {
+				pendingEarlyAct.push({ action, host: targetHost, resolve });
+			}),
+		[pendingEarlyAct]
+	);
+
+	const firstPaintSurface = useMemo(() => {
+		if ((state !== null && state.envelope !== null) || !firstPaint?.surface) {
+			return null;
+		}
+		return buildFirstPaintSurface(
+			firstPaint.surface,
+			firstPaint,
+			prompt?.blockUntilChoice,
+			setActiveUI,
+			queueEarlyAct
+		);
+	}, [
+		state,
+		firstPaint,
+		prompt?.blockUntilChoice,
+		setActiveUI,
+		queueEarlyAct,
+	]);
+
+	useEffect(() => {
+		if (!(state?.envelope && controller) || pendingEarlyAct.length === 0) {
+			return;
+		}
+		const actions = state.banner?.actions ?? state.actions;
+		for (const item of pendingEarlyAct.splice(0)) {
+			void (async () => {
+				item.resolve(await actions.acted(item.action, item.host));
+			})();
+		}
+	}, [state, controller, pendingEarlyAct]);
 
 	// Leaving settings by any way but Save drops the draft (§3.4: nothing is recorded).
 	const wasOpen = useRef(false);
 	useEffect(() => {
+		if (!controller) {
+			return;
+		}
 		if (activeUI === 'dialog') {
 			controller.settingsOpened();
 		} else if (wasOpen.current) {
@@ -142,16 +313,14 @@ export const ConsentSessionProvider = ({
 		wasOpen.current = activeUI === 'dialog';
 	}, [activeUI, controller]);
 
-	// The kernel's surface follows the envelope's banner: open while a first
-	// layer waits for an answer, none once it is answered. The prompt's
-	// in-place options and Escape run on the kernel's surface session, which
-	// only expands a banner the kernel shows; a contract-1 rule (an opt-out
-	// region's, say) must not decide that. It follows before paint, so a
-	// press as soon as the banner shows already expands, and again whenever
-	// the kernel settles its own surface (its rule resolving after mount).
+	// For an explicit `<ConsentSessionProvider session={...}>` overriding a host
+	// kernel, keep the kernel's activeUI in step with this session's banner.
 	const kernel = useKernel();
-	const bannerOpen = state.banner !== null;
+	const bannerOpen = (firstPaintSurface ?? state)?.banner !== null;
 	useBrowserLayoutEffect(() => {
+		if (!syncKernel) {
+			return;
+		}
 		const follow = () => {
 			const shown = kernel.getSnapshot().activeUI ?? 'none';
 			if (bannerOpen && shown === 'none') {
@@ -162,9 +331,12 @@ export const ConsentSessionProvider = ({
 		};
 		follow();
 		return kernel.subscribe(follow);
-	}, [bannerOpen, kernel, setActiveUI]);
+	}, [bannerOpen, kernel, setActiveUI, syncKernel]);
 
 	const fixed = useMemo(() => {
+		if (!(controller && session)) {
+			return null;
+		}
 		const host: SurfaceHost = {
 			closeSettings: () => setActiveUI('none'),
 			openSettings: () => setActiveUI('dialog'),
@@ -186,16 +358,89 @@ export const ConsentSessionProvider = ({
 		};
 	}, [controller, session, setActiveUI]);
 
-	const surface = useMemo<SessionSurface>(
-		() => ({ ...state, ...fixed }),
+	const liveSurface = useMemo<SessionSurface | null>(
+		() => (state && fixed ? { ...state, ...fixed } : null),
 		[state, fixed]
 	);
+	const surface = firstPaintSurface ?? liveSurface;
 
 	return (
 		<SessionSurfaceContext.Provider value={surface}>
-			<style nonce={nonce}>{SESSION_CSS}</style>
+			{surface === null ? null : <style nonce={nonce}>{SESSION_CSS}</style>}
 			{children}
-			{shared ? null : <ConsentRequiredLinks surface={surface} />}
+			{surface !== null && !shared ? (
+				<ConsentRequiredLinks surface={surface} />
+			) : null}
 		</SessionSurfaceContext.Provider>
+	);
+};
+
+/**
+ * Automatic session surface bridge mounted inside `InthProvider`. Connects to
+ * the kernel's live `ConsentSession` as soon as `init()` creates it, and
+ * projects server `firstPaint` surface data before `/init` settles so SSR and
+ * hydration match without a flash or tree remount.
+ *
+ * @internal
+ */
+export const SessionSurfaceBridge = ({
+	kernel,
+	firstPaint,
+	children,
+}: {
+	kernel: ConsentKernel;
+	firstPaint?: FirstPaintPayload;
+	children?: ReactNode;
+}) => {
+	const subscribeSession = useCallback(
+		(listener: () => void) => onKernelSession(kernel, () => listener()),
+		[kernel]
+	);
+	const readSession = useCallback(
+		() => getKernelSession(kernel) as ReactConsentSession | null,
+		[kernel]
+	);
+	const currentSession = useSyncExternalStore(
+		subscribeSession,
+		readSession,
+		readSession
+	);
+
+	return (
+		<StableSessionSurfaceProvider
+			firstPaint={firstPaint}
+			session={currentSession}
+		>
+			{children}
+		</StableSessionSurfaceProvider>
+	);
+};
+
+/**
+ * Provides a policies session's surface controller to stock components.
+ *
+ * `InthProvider` now mounts this automatically for its own policies session,
+ * so most apps do not need to render `ConsentSessionProvider`. Kept exported
+ * for apps or islands that supply an explicit `session` or shared `controller`,
+ * and as a pass-through alias when rendered without `session` inside
+ * `InthProvider`.
+ */
+export const ConsentSessionProvider = ({
+	session,
+	controller: shared,
+	children,
+}: ConsentSessionProviderProps) => {
+	useSessionSurface();
+	if (!session) {
+		return children;
+	}
+	return (
+		<StableSessionSurfaceProvider
+			controller={shared}
+			session={session as ControllerSession & ReactConsentSession}
+			syncKernel
+		>
+			{children}
+		</StableSessionSurfaceProvider>
 	);
 };

@@ -9,7 +9,7 @@
  * browser.
  */
 
-import type { ConsentJourneyOption } from '@inth/sdk/engine';
+import type { InthProviderMode } from '@inth/react/provider';
 import type { ConsentMode } from '@inth/sdk/modes';
 import { normalizeRoutePrefix, resolveServerMode } from '@inth/sdk/server';
 
@@ -88,19 +88,11 @@ export interface ConsentConfig extends ConsentClientOptions {
 	 *
 	 * @default manifest()
 	 */
-	mode?: ConsentMode;
+	mode?: InthProviderMode;
 
 	/**
 	 * Where the app's catch-all consent route from `createConsentRoute` or
-	 * `createPagesConsentRoute` is mounted, such as `/api/inth` for
-	 * `pages/api/inth/[...inth].ts`. With it, a browser that resolves
-	 * consent itself asks `${routePrefix}/v1/consent/init`, which resolves the cached
-	 * manifest with the request's geo, instead of the backend's `/v1/consent/init`.
-	 * The server never fetches its own route.
-	 *
-	 * No default: without it there is no route to serve. Leave it unset
-	 * when every page resolves consent on the server. `/` is rejected: a
-	 * catch-all route at the site root would catch every page.
+	 * `createPagesConsentRoute` is mounted, such as `/api/inth`.
 	 */
 	routePrefix?: string;
 
@@ -108,19 +100,11 @@ export interface ConsentConfig extends ConsentClientOptions {
 	 * The route at {@link routePrefix} was created with
 	 * `createConsentRoute({ proxy: true })` (or `createPagesConsentRoute`),
 	 * so the browser sends saves through it instead of straight to
-	 * `projectUrl`. The server helpers
-	 * keep using those URLs, so keep them absolute. Needs `routePrefix`.
-	 * Same option as TanStack Start's `createConsentStateHandler({ proxy })`.
+	 * `projectUrl`. Needs `routePrefix`.
 	 *
 	 * @default false
 	 */
 	proxy?: boolean;
-
-	/**
-	 * The consent journey scope, read by both `resolveConsent` and
-	 * `InthProvider` so they agree.
-	 */
-	journey?: ConsentJourneyOption;
 }
 
 /**
@@ -190,7 +174,7 @@ const assertConsentConfig = function assertConsentConfig(
 		adapter: '@inth/nextjs',
 		backendHint: `Set ${BACKEND_URL_ENV} at build time, or \`projectUrl\` in inth.config.ts.`,
 		checkBackend: true,
-		mode: config.mode,
+		mode: config.mode as ConsentMode | undefined,
 		projectUrl,
 		proxy: config.proxy,
 		routePrefix:
@@ -202,16 +186,6 @@ const assertConsentConfig = function assertConsentConfig(
 	if (mode?.type === 'manifest') {
 		assertConsentURL('mode.manifestUrl', mode.manifestUrl);
 		assertConsentURL('mode.geoUrl', mode.geoUrl);
-	}
-	if (
-		config.journey !== undefined &&
-		config.journey !== false &&
-		config.journey !== 'page' &&
-		config.journey !== 'tab'
-	) {
-		throw new TypeError(
-			"@inth/nextjs: defineConsentConfig `journey` must be 'page', 'tab' or false."
-		);
 	}
 };
 

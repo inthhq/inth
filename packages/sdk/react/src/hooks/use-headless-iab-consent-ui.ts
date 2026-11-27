@@ -72,12 +72,8 @@ export const useHeadlessIABConsentUI =
 		const kernel = useKernel();
 		const snapshot = kernel.getSnapshot();
 		const isTcfPolicy =
-			snapshot.contract === 2
-				? snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true
-				: model === 'iab';
-		const iabOwnsBanner =
-			isTcfPolicy &&
-			(snapshot.contract !== 2 || snapshot.firstLayer === 'choice');
+			snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true;
+		const iabOwnsBanner = isTcfPolicy && snapshot.firstLayer === 'choice';
 		const bannerSummary = useMemo(() => resolveIABBannerSummary(iab), [iab]);
 
 		const openBanner = useCallback<UseHeadlessIABConsentUIResult['openBanner']>(

@@ -125,6 +125,11 @@ export interface SessionInternalKernel extends InternalKernel {
 	getSession: () => ConsentSession | null;
 }
 
+/** Whether the page starts with a Global Privacy Control signal, from the browser or the server's first paint. */
+const initialGpc = (config: SessionKernelConfig): boolean =>
+	config.initialPrivacySignals?.gpc === true ||
+	config.initialFirstPaint?.gpc === true;
+
 /**
  * Create a contract-2 kernel. Pure: no I/O until `commands.init()`.
  */
@@ -152,7 +157,7 @@ export const createSessionKernel = function createSessionKernel(
 	const codeServices = config.session.codeServices ?? null;
 
 	let privacySignals = privacySignalsOf(
-		config.initialPrivacySignals?.gpc === true,
+		initialGpc(config),
 		config.initialOverrides?.gpc
 	);
 	let externalPermissions: Readonly<ConsentState> | undefined =
@@ -196,6 +201,7 @@ export const createSessionKernel = function createSessionKernel(
 		activeUI,
 		codeServices,
 		externalPermissions,
+		firstPaint: config.initialFirstPaint,
 		hasPolicyBackend,
 		now,
 		privacySignals,

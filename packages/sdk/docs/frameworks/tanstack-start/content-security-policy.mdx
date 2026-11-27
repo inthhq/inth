@@ -17,7 +17,6 @@ A TanStack Start app using Inth adds these elements and requests, each needing a
 | `<style id="inth-theme">`, when rendering `ConsentTheme` | `style-src` with the request nonce |
 | `<script>` elements created by the script loader for `scripts` entries | `script-src` with the request nonce or each vendor host |
 | Inline `<script>` emitted by `InthProvider` to start already-allowed `scripts` before hydration | `script-src` with the request nonce |
-| Inline `consentPrefetchHead` script on prerendered pages | `script-src` with its hash |
 | Browser requests to `/api/inth/*` when mounting the same-origin route | `connect-src 'self'` |
 | Browser requests to `/v1/consent/init` and `/v1/consent/records` on your Inth project | `connect-src` with your Inth project origin |
 | Iframes inside `ConsentGate`, plus frames, images, and requests loaded by vendors | `frame-src`, `img-src`, and `connect-src` per vendor |
@@ -111,7 +110,7 @@ Under an IAB TCF policy, the browser also fetches the Global Vendor List. With `
 Prerendered pages are shared across all visitors and cannot use per-request nonces. Use host allowlists and hashes instead:
 
 - List `'self'` and each vendor script host in `script-src`.
-- Allow `consentPrefetchHead` and `ConsentTheme` by copying their `sha256-...` hashes from the browser console when CSP is enforced, updating the hashes whenever their options or theme change.
+- Allow `ConsentTheme` by copying its `sha256-...` hash from the browser console when CSP is enforced, updating the hash whenever the theme changes.
 
 Consult TanStack Start's docs for allowing TanStack Start's own inline scripts on prerendered pages.
 

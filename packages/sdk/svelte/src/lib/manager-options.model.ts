@@ -61,6 +61,7 @@ export interface ConsentManagerOptions
 			ConsentRuntimeOptions,
 			| 'projectUrl'
 			| 'createIAB'
+			| 'firstPaint'
 			| 'gpp'
 			| 'iab'
 			| 'loadGPP'

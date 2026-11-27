@@ -15,24 +15,14 @@ import { useHeadlessConsentUI } from '~/component-hooks/use-headless-consent-ui'
 import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links/inline-legal-links';
 import { useSessionSurface } from '~/context/session-surface-context';
 import { ignoreHostText } from '~/context/session-text';
-import { useActiveUI, useResolvedPresentation } from '~/hooks';
+import { useResolvedPresentation } from '~/hooks';
 import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import { useComponentConfig } from '~/hooks/use-component-config';
 import { useIABPolicyGuard } from '~/hooks/use-iab-policy-guard';
-import { useOptInConfirmationHost } from '~/hooks/use-opt-out';
 import { createDeferredModule } from '~/utils/create-deferred-module';
 
-import { StreamedConsentSurface } from '../shared/streamed-consent-surface';
 import { ErrorBoundary } from './error-boundary';
 import type { PromptSurfaceOptions } from './prompt-surface';
-
-const LazyOptInConfirmation = createDeferredModule(() =>
-	importChunk(
-		() => import('~/components/opt-in-confirmation'),
-		(module) =>
-			typeof module.OptInConfirmation === 'function' ? module : undefined
-	)
-).component((module) => module.OptInConfirmation);
 
 /** Loads of a container's chunk in the browser before its failure stays. */
 const CONTAINER_LOADS = 3;
@@ -419,10 +409,8 @@ type ContainerOptions = PromptSurfaceOptions & {
  */
 const PromptContainer = (props: ContainerOptions) => {
 	const containers = useContext(PromptContainersContext);
-	const activeUI = useActiveUI();
-	// Contract 2: the session's banner lifecycle decides (§4.3).
 	const session = useSessionSurface();
-	const due = session ? session.banner !== null : activeUI === 'banner';
+	const due = session !== null && session.banner !== null;
 	const [owed, setOwed] = useState(due);
 	if (due && !owed) {
 		setOwed(true);
@@ -454,65 +442,47 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 }) => {
 	// Outside the banner's own error boundary, which would swallow it.
 	useIABPolicyGuard();
-	const optInConfirmationActive = useOptInConfirmationHost();
 	const { banner } = useHeadlessConsentUI({
 		prompt: { blockUntilChoice, container, edgeStyle, layout },
 	});
 	useSessionPresentation({ blockUntilChoice });
-	const contract2 = useSessionSurface() !== null;
-	if (contract2) {
+	if (useSessionSurface() !== null) {
 		ignoreHostText('ConsentBanner', { container, edgeStyle });
 	}
 	const config = useComponentConfig({
 		disableAnimation: localDisableAnimation,
 		noStyle: localNoStyle,
 	});
-	// The banner hosts the opt-in confirmation: it claimed the host above, so
-	// no other surface renders it.
-	const optInConfirmation = optInConfirmationActive ? (
-		<LazyOptInConfirmation
-			disableAnimation={config.disableAnimation}
-			noStyle={config.noStyle}
-		/>
+	return banner.container ? (
+		<ErrorBoundary
+			fallback={<div>Something went wrong with the Consent Banner.</div>}
+		>
+			<PromptContainer
+				container={banner.container}
+				actionGroups={banner.actionGroups}
+				noStyle={config.noStyle}
+				disableAnimation={config.disableAnimation}
+				legalLinks={legalLinks}
+				hideBranding={hideBranding}
+				models={models}
+				uiSource={uiSource}
+				title={title}
+				description={description}
+				rejectButtonText={rejectButtonText}
+				acceptButtonText={acceptButtonText}
+				customizeButtonText={customizeButtonText}
+				dismissButtonText={dismissButtonText}
+			/>
+		</ErrorBoundary>
 	) : null;
-	return (
-		<>
-			{optInConfirmation}
-			{banner.container ? (
-				<ErrorBoundary
-					fallback={<div>Something went wrong with the Consent Banner.</div>}
-				>
-					<PromptContainer
-						container={banner.container}
-						actionGroups={banner.actionGroups}
-						noStyle={config.noStyle}
-						disableAnimation={config.disableAnimation}
-						legalLinks={legalLinks}
-						hideBranding={hideBranding}
-						models={models}
-						uiSource={uiSource}
-						title={title}
-						description={description}
-						rejectButtonText={rejectButtonText}
-						acceptButtonText={acceptButtonText}
-						customizeButtonText={customizeButtonText}
-						dismissButtonText={dismissButtonText}
-					/>
-				</ErrorBoundary>
-			) : null}
-		</>
-	);
 };
 
 /**
- * The stock consent banner: a Card, Banner or Drawer. It reads the policy
- * to choose its buttons, so all of it renders where the server can stream
- * it: see `StreamedConsentSurface`.
+ * The stock consent banner: a Card, Banner or Drawer, driven by the policies
+ * session envelope.
  *
  * @public
  */
 export const ConsentBanner: FC<ConsentBannerProps> = (props) => (
-	<StreamedConsentSurface>
-		<ConsentBannerContent {...props} />
-	</StreamedConsentSurface>
+	<ConsentBannerContent {...props} />
 );

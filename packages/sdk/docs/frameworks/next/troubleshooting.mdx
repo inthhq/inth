@@ -8,7 +8,7 @@ Fix Next.js-specific errors in `@inth/nextjs`. For cross-framework issues such
 as a missing banner, CORS errors or choices disappearing on reload, see
 [Troubleshooting](/docs/guides/troubleshooting).
 
-## Page renders without a banner when server prefetch fails
+## Page renders without a banner when server resolution fails
 
 **Cause.** When a manifest or `/v1/consent/init` request fails or exceeds `timeoutMs`,
 `resolveConsent` returns a baseline state so the page still renders with

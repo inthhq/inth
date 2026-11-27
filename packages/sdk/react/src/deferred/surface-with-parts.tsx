@@ -54,15 +54,20 @@ const deferredSurface = function deferredSurface<Module>(
 		loadDirect();
 	}
 	const fromEngine = async (engine: unknown): Promise<AnyComponent> => {
-		const surfaces = engine as EngineSurfaces;
-		// The banner hydrates over the server's markup: its container must be
-		// in before it renders, or the container suspends inside a boundary
-		// that is still hydrating, and an update there makes React replace
-		// the server's banner with a client render.
-		if (engineKey === 'ConsentBanner') {
-			await surfaces.preloadServerContainer?.();
+		const surfaces = engine as Partial<EngineSurfaces>;
+		if (surfaces[engineKey]) {
+			// The banner hydrates over the server's markup: its container must be
+			// in before it renders, or the container suspends inside a boundary
+			// that is still hydrating, and an update there makes React replace
+			// the server's banner with a client render.
+			if (engineKey === 'ConsentBanner') {
+				await surfaces.preloadServerContainer?.();
+			}
+			return pick(surfaces[engineKey] as unknown as Record<string, AnyComponent>);
 		}
-		return pick(surfaces[engineKey] as unknown as Record<string, AnyComponent>);
+		return pick(
+			root(await loadDirect()) as unknown as Record<string, AnyComponent>
+		);
 	};
 	const Gate = (props: SurfaceProps): ReactNode => {
 		const session = useContext(DeferredSessionContext);

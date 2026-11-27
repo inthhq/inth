@@ -187,6 +187,7 @@ export const createSessionRuntimeWith = function createSessionRuntimeWith(
 		consentCategories: options.consentCategories,
 		inferredConsentCategories: inferSessionCategories(options),
 		initialExternalPermissions,
+		initialFirstPaint: options.firstPaint,
 		initialOverrides: options.overrides,
 		initialUser: normalizeSessionUser(options.user),
 		now: 0,

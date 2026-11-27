@@ -101,22 +101,6 @@ import { EarlyTapScript } from './early-tap-script';
 import { PromptCloseButton } from './prompt-close-button';
 import { removeStaticBanner } from './static-banner-shell';
 
-/**
- * The options, loaded when Customize first opens them, or at once in a
- * side Drawer, which shows them from the start.
- */
-const panelModule = createDeferredModule(() =>
-	importChunk(
-		() => import('./prompt-options-panel'),
-		(module) =>
-			typeof module.PromptOptionsPanel === 'function' ? module : undefined
-	)
-);
-const LazyPanel = panelModule.component((module) => module.PromptOptionsPanel);
-/**
- * A contract-2 session's options: the envelope's rows with the same
- * stylesheets, loaded the same way.
- */
 const sessionPanelModule = createDeferredModule(() =>
 	importChunk(
 		() => import('./prompt-session-panel'),
@@ -351,8 +335,7 @@ const SurfaceContent = ({
 			? choice.envelope
 			: held;
 	const shownBanner = envelope?.banner ?? null;
-	// The options chunk this prompt shows: the envelope's rows under contract 2.
-	const optionsModule = envelope ? sessionPanelModule : panelModule;
+	const optionsModule = sessionPanelModule;
 	const receiptData = useOptOutReceiptData();
 	const dismissNotice = useDismissNotice();
 	const draft = useConsentDraftStore();
@@ -746,9 +729,9 @@ const SurfaceContent = ({
 			return;
 		}
 		return registerDialogChunkWarmer(() => {
-			void optionsModule.preload();
+			void sessionPanelModule.preload();
 		});
-	}, [phase, allInOne, optionsModule]);
+	}, [phase, allInOne]);
 
 	// The first control of the options takes focus once they render.
 	useEffect(() => {
@@ -1365,8 +1348,6 @@ const SurfaceContent = ({
 	);
 	let panel: ReactNode = null;
 	if (envelope && wantPanel) {
-		// Contract 1's options, from the envelope: the rights rows, then the
-		// category group with its vendor tables.
 		panel = (
 			<LazySessionPanel
 				noStyle={noStyle}
@@ -1387,16 +1368,6 @@ const SurfaceContent = ({
 					stale
 				/>
 			</LazySessionPanel>
-		);
-	} else if (wantPanel) {
-		panel = (
-			<LazyPanel
-				variant={variant}
-				idPrefix={`inth-pc-${id}`}
-				uiSource={saveSource}
-				noStyle={noStyle}
-				onReady={onPanelReady}
-			/>
 		);
 	}
 	const scroll = (

@@ -53,6 +53,8 @@ import {
 } from '../context';
 import { useColorScheme } from '../hooks/use-color-scheme';
 import type { InthProviderOptions } from '../provider';
+import { SessionSurfaceContext } from '../context/session-surface-context';
+import type { SessionSurface } from '../context/session-surface-context';
 import { V3ThemeProvider } from '../theme-provider';
 import type { V3UIConfigValue } from '../use-ui-config';
 import {
@@ -106,13 +108,13 @@ export type DeferredShellOptions = Pick<
 	| 'components'
 	| 'consentCategories'
 	| 'disableAnimation'
+	| 'firstPaint'
 	| 'legalLinks'
 	| 'noStyle'
 	| 'nonce'
 	| 'preloadDialog'
 	| 'presentation'
 	| 'scrollLock'
-	| 'streamBanner'
 	| 'styles'
 	| 'theme'
 	| 'trapFocus'
@@ -320,10 +322,7 @@ const createSession = function createSession<EngineModule>(
 		presentation: options.presentation,
 		requestEngine: () => requestEngine(),
 		serverSnapshot: boot.s,
-		settled:
-			isPromiseLike(prefetch) && options.streamBanner !== false
-				? record(settle(prefetch))
-				: undefined,
+		settled: isPromiseLike(prefetch) ? record(settle(prefetch)) : undefined,
 		snapshot: boot.r ?? boot.s,
 	});
 	const scriptNonce = commitConfig?.nonce ?? options.nonce;
@@ -1150,6 +1149,13 @@ export const DeferredConsentShell = <EngineModule,>(
 		]
 	);
 
+	const [attachedSurface, setAttachedSurface] = useState<SessionSurface | null>(
+		null
+	);
+	const deferredSession = useMemo(
+		() => ({ ...session, setSurface: setAttachedSurface }),
+		[session]
+	);
 	const slot = (
 		<Suspense fallback={null}>
 			<EngineSlot
@@ -1160,7 +1166,7 @@ export const DeferredConsentShell = <EngineModule,>(
 	);
 
 	return (
-		<DeferredSessionContext.Provider value={session}>
+		<DeferredSessionContext.Provider value={deferredSession}>
 			<KernelContext.Provider value={session.handle.kernel}>
 				<ProviderServicesContext.Provider value={session.handle.services}>
 					<V3ThemeProvider
@@ -1168,7 +1174,9 @@ export const DeferredConsentShell = <EngineModule,>(
 						uiConfig={uiConfig}
 					>
 						<StreamedPrefetchContext.Provider value={session.handle.streamed}>
-							{children}
+							<SessionSurfaceContext.Provider value={attachedSurface}>
+								{children}
+							</SessionSurfaceContext.Provider>
 						</StreamedPrefetchContext.Provider>
 						{/* Where the server rendered the boot data and script starts.
 						It stays server HTML until the engine loads. */}

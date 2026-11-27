@@ -69,24 +69,21 @@ React Router framework mode, Remix, and similar frameworks use `@inth/react` dir
 
 Your Vite config needs no changes, and components render their own `<style>` elements without an extra stylesheet import.
 
-Because these frameworks render their own HTML document, the Vite plugin cannot inject the early `/v1/consent/init` script into `index.html`. Render `buildPrefetchScript({ projectUrl })` from `@inth/react/engine` inside a `<script>` in your root `<head>` instead, unless your server loader passes `initialData` as shown below.
+Because these frameworks render their own HTML document, resolve first paint in your server loader with `firstPaintForRequest` from `@inth/react/server` and pass `firstPaintPayload(paint)` as `options.firstPaint`.
 
-### Skip the browser's first init request
+### Resolve first paint on the server
 
-Optionally, call `fetchSSRData` from `@inth/react/server` in your server loader to run `/v1/consent/init` server-side with the visitor's location and language headers. Pass the returned value to the browser, wrap it in a promise, and hand it to `hosted({ projectUrl, initialData })` from `@inth/react/transports` as the provider `mode`. The provider then consumes that response instead of issuing a browser `/v1/consent/init`.
+Optionally, call `firstPaintForRequest` (or `resolveFirstPaint`) from `@inth/react/server` in your server loader to resolve `/v1/consent/init` server-side with the visitor's location, language, and cookie headers. Pass the returned `firstPaintPayload(paint)` object as `options.firstPaint` on `InthProvider`. The provider seeds the policies session from that first-paint data immediately on hydration without a banner flash.
 
 Keep these limits in mind:
 
-- It removes the browser round trip to Inth, but does not render the banner in server HTML; the banner still mounts after hydration.
-- Every request calls `/v1/consent/init` server-to-server. Never cache the loader response across visitors.
-- It returns `undefined` when the request lacks location and language headers, falling back to browser `/v1/consent/init`.
-- The provider reads `mode` once on mount, so create the `hosted()` mode once rather than on every render.
-- A relative `projectUrl` resolves against the request `Host` header (`https` for domain names, `http` for `localhost`, IP addresses, or single-label hosts). `fetchSSRData` ignores `x-forwarded-host`, `x-forwarded-proto`, and `forwarded` unless you pass `trustForwardedHeaders: true` behind a trusted proxy.
-- If your server accepts arbitrary `Host` headers, pass an absolute `projectUrl` to `fetchSSRData`.
+- Every request resolves `/v1/consent/init` for that visitor. Never cache the response across visitors.
+- To restore verified prior grants on the server, pass `state` from `readVerifiedState()` alongside `user: { externalId, identityToken }` on `InthProvider`.
+- The provider reads `mode` and `firstPaint` once on mount, so create the `hosted()` mode once rather than on every render.
 
 ### Render the banner in the server HTML
 
-Inth does not ship a framework-neutral helper for server-rendered banners. While `InthProvider` accepts a server-resolved `prefetch` payload, building it manually from cookies, headers, and a cached manifest ties your app to internal shapes. If the banner must appear in the first server HTML, use `@inth/nextjs` or `@inth/tanstack-start`.
+If the banner must appear in the first server HTML with automatic deferred hydration, use `@inth/nextjs` or `@inth/tanstack-start`.
 
 ## Custom server rendering
 

@@ -1,6 +1,5 @@
 'use client';
 
-import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import styles from '@inth/sdk/ui/styles/components/consent-manager';
 import { useMemo } from 'react';
 import type { FC, ReactNode } from 'react';
@@ -20,18 +19,8 @@ import { LocalThemeContext } from '~/context/theme-context';
 import type { ThemeContextValue } from '~/context/theme-context';
 import { ConsentDraftProvider } from '~/draft';
 import { useHasConsentUI } from '~/hooks';
-import { useOptInConfirmationHost } from '~/hooks/use-opt-out';
 import { useTextDirection } from '~/hooks/use-text-direction';
 import { useTranslationLanguage } from '~/hooks/use-translation-language';
-import { createDeferredModule } from '~/utils/create-deferred-module';
-
-const LazyOptInConfirmation = createDeferredModule(() =>
-	importChunk(
-		() => import('~/components/opt-in-confirmation'),
-		(module) =>
-			typeof module.OptInConfirmation === 'function' ? module : undefined
-	)
-).component((module) => module.OptInConfirmation);
 
 /**
  * Props for the ConsentWidgetRoot component.
@@ -108,14 +97,10 @@ const ConsentWidgetRoot: FC<ConsentWidgetRootProps> = ({
 	);
 	const hasConsentUI = useHasConsentUI();
 	const sheetsReady = useSurfaceSheetsReady(WIDGET_SHEETS, noStyle);
-	const optInConfirmationActive = useOptInConfirmationHost();
-	// Contract 2: the settings root binds as the surface (impl/sdk.md §4.6).
 	const session = useSessionSurface();
 	const bindRef = session?.bindRef;
 	const surfaceRef = useMemo(() => bindRef?.('surface'), [bindRef]);
 	if (!((hasConsentUI || session?.settings) && sheetsReady)) {
-		// No resolved policy, or a `none` rule with no right to exercise: there
-		// is nothing to manage, so render nothing.
 		return null;
 	}
 
@@ -125,12 +110,6 @@ const ConsentWidgetRoot: FC<ConsentWidgetRootProps> = ({
 				sheets={WIDGET_SHEETS}
 				noStyle={noStyle}
 			/>
-			{optInConfirmationActive && (
-				<LazyOptInConfirmation
-					disableAnimation={disableAnimation}
-					noStyle={noStyle}
-				/>
-			)}
 			<Box
 				ref={surfaceRef}
 				baseClassName={styles.manager}

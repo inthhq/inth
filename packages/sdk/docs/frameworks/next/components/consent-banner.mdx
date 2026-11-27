@@ -51,26 +51,26 @@ To change the container or the button order per policy rule, read the active rul
 ```tsx title="components/regional-banner.tsx"
 'use client';
 
-import { ConsentBanner, usePolicyRule } from '@inth/nextjs';
+import { ConsentBanner, useModel } from '@inth/nextjs';
 import type { ConsentBannerProps } from '@inth/nextjs';
 
 const banners: Record<
 	string,
 	Pick<ConsentBannerProps, 'container' | 'layout'>
 > = {
-	europe_opt_in: {
+	'opt-in': {
 		container: { position: 'center', type: 'card' },
 		layout: [['reject', 'accept'], 'customize'],
 	},
-	us_privacy_states: {
+	'opt-out': {
 		container: { edge: 'bottom', type: 'banner' },
 		layout: ['dismiss'],
 	},
 };
 
 export function RegionalBanner() {
-	const policy = usePolicyRule();
-	return <ConsentBanner {...(policy ? banners[policy.id] : undefined)} />;
+	const model = useModel();
+	return <ConsentBanner {...(model ? banners[model] : undefined)} />;
 }
 ```
 

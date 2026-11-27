@@ -8,6 +8,7 @@
 
 import { createContext } from 'react';
 
+import type { SessionSurface } from '../context/session-surface-context';
 import type { DeferredKernelHandle } from './create-deferred-kernel';
 import type { Recorded } from './recorded-promise.model';
 
@@ -16,6 +17,8 @@ export interface DeferredSession {
 	handle: DeferredKernelHandle;
 	/** Starts loading the engine and the banner. Idempotent. */
 	start: () => void;
+	/** Publishes the engine's live `SessionSurface` up to the shell. */
+	setSurface?: (surface: SessionSurface | null) => void;
 	/** The engine's module, once started and loaded. */
 	engine: () => Recorded<unknown>;
 	/**

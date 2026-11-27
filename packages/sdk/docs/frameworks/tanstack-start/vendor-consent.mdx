@@ -75,7 +75,7 @@ const xPixelAllowed = useVendorAllowed('x-pixel');
 <button type="button" onClick={() => save()}>Save</button>
 ```
 
-`save()` resolves `{ ok: false }` without recording anything if the policy or vendor list changed during editing; call `reset()` to reseed. `useDeclaredVendors()` returns the declared list, and `useVendorChoice()` returns the recorded vendor denials or `null` before a choice is recorded. To list vendors under each category in a custom preference center, call `useVendorsListedUnder(category)` from `@inth/tanstack-start/headless`. A vendor known only from a script slug stays listed after being turned off so the visitor can turn it back on.
+`save()` resolves `{ ok: false }` without recording anything if the policy or vendor list changed during editing; call `reset()` to reseed. Use `useVendorAllowed(id)` to check whether one vendor is allowed, and `useVendorDraft()` to inspect and toggle vendors in a custom preference center. A vendor known only from a script slug stays listed after being turned off so the visitor can turn it back on.
 
 <import src="../../shared/scripts/vendor-consent.mdx#undeclared" />
 

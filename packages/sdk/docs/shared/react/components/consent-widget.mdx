@@ -56,7 +56,7 @@ group: reference
 
   Without a resolved policy rule, the widget renders nothing and appears automatically once a rule resolves. A rule with `model: 'none'` and an empty `rights` list renders nothing; a `none` rule listing any right such as `['disclosure']` renders the widget and Save finishes without writing a consent record.
 
-  For a custom preference center, `useConsentDraft()` returns the same draft: `values`, `displayedCategories`, `vendors`, `isDirty`, `isStale`, `set`, `update`, `setVendor`, `acceptAll`, `rejectAll`, `save`, and `reset`. For custom vendor controls alone, `useVendorDraft()` exposes the vendor slice: `vendors`, `setVendor`, `isDirty`, `isStale`, `save`, and `reset`. `useDeclaredVendors()`, `useVendorChoice()`, and `useVendorAllowed(id)` read the declared list, recorded denials, and per-vendor effective state.
+  For a custom preference center, `useConsentDraft()` returns the same draft: `values`, `displayedCategories`, `vendors`, `isDirty`, `isStale`, `set`, `update`, `setVendor`, `acceptAll`, `rejectAll`, `save`, and `reset`. For custom vendor controls alone, `useVendorDraft()` exposes the vendor slice: `vendors`, `setVendor`, `isDirty`, `isStale`, `save`, and `reset`. Use `useVendorAllowed(id)` to check whether one vendor is currently permitted.
 </section>
 
 <section id="accessibility">
