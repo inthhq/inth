@@ -9,7 +9,7 @@ import Foundation
 public final class ConsentSession: @unchecked Sendable {
     static let maxBodyRetries = 1
     static let maxStaleViewRetries = 2
-    static let terminalBatchStatuses: Set<Int> = [400, 404, 409, 413, 422]
+    static let terminalBatchStatuses: Set<Int> = [400, 401, 404, 409, 413, 422]
     static let settingsLinkNotice = "core:settings-link"
     static let previewUUID = "00000000-0000-0000-0000-000000000000"
 
@@ -79,6 +79,7 @@ public final class ConsentSession: @unchecked Sendable {
     struct SendErrorLoop {
         var staleRetries: Int = 0
         var subjectRotations: Int = 0
+        var tokenRefreshes: Int = 0
     }
 
     let lock = Lock()
@@ -89,6 +90,9 @@ public final class ConsentSession: @unchecked Sendable {
     let cachedInitKey: String
     let envelopePrefix: String
     let receiptPrefix: String
+    let experimentKey: String
+    let experimentAssignment: SessionExperimentAssignment?
+    let experimentTheme: SessionExperimentArmTheme?
 
     // Core mutable state (guarded by `lock` for sync reads/writes)
     var status: SessionStatus = .pending
@@ -137,6 +141,7 @@ public final class ConsentSession: @unchecked Sendable {
     var dismissed: SessionDismissal?
     var policiesUnconfigured: Bool = false
     var knownPersonUnavailable: Bool = false
+    var started: Bool = false
     var disposed: Bool = false
     var stateSeq: Int = 0
     var initSeq: Int = 0
@@ -145,6 +150,11 @@ public final class ConsentSession: @unchecked Sendable {
     var flushAgain: Bool = false
     var flushWaiters: [CheckedContinuation<Void, Never>] = []
     var listeners: [UUID: @Sendable (SessionView) -> Void] = [:]
+    var identityTokenExpiredHandler: (@Sendable () async throws -> String?)?
+    var experimentReported: Set<String> = []
+    var experimentStored: Bool = false
+    var experimentImpressionWarned: Bool = false
+    var pendingImpressionTasks: [Task<Void, Never>] = []
 
     // MARK: - Init
 
@@ -153,14 +163,41 @@ public final class ConsentSession: @unchecked Sendable {
         self.clock = options.clock
         self.age = options.initialAge
         self.language = options.initialLanguage
+        self.identityTokenExpiredHandler = options.onIdentityTokenExpired
+        if let initialToken = options.identityToken, !initialToken.isEmpty {
+            self.identityToken = initialToken
+            self.account = SessionIdentity.accountOf(initialToken)
+        }
         let isTest = options.testContext != nil
         self.recordKey = isTest ? SessionStorageKey.testRecordV4 : SessionStorageKey.recordV4
         self.cachedInitKey = isTest ? SessionStorageKey.testCachedInit : SessionStorageKey.cachedInit
         self.envelopePrefix = isTest ? SessionStorageKey.testEnvelopePrefix : SessionStorageKey.envelopePrefix
         self.receiptPrefix = isTest ? SessionStorageKey.testReceiptPrefix : SessionStorageKey.receiptPrefix
+        self.experimentKey = isTest ? SessionStorageKey.testExperiment : SessionStorageKey.experiment
         let outboxKey = isTest ? SessionStorageKey.testOutboxV2 : SessionStorageKey.outboxV2
         self.outbox = SessionOutbox(store: options.store, key: outboxKey)
         self.clearGen = outbox.clearGen
+
+        if let experiment = options.experiment {
+            do {
+                try experiment.validate()
+                let assignment = SessionExperimentEngine.assign(
+                    experiment,
+                    store: options.store,
+                    storageKey: self.experimentKey,
+                    random: options.random
+                )
+                self.experimentAssignment = assignment
+                self.experimentTheme = SessionExperimentEngine.themeFor(experiment, assignment: assignment)
+            } catch {
+                self.experimentAssignment = nil
+                self.experimentTheme = nil
+                options.onDiagnostic?("experiment-invalid", String(describing: error))
+            }
+        } else {
+            self.experimentAssignment = nil
+            self.experimentTheme = nil
+        }
 
         restoreRecordOnInit()
         if options.hydrateCachedInit {
@@ -181,6 +218,10 @@ public final class ConsentSession: @unchecked Sendable {
     public var currentAdapters: [Policy.ResolvedAdapter] { lock.withLock { view?.adapters ?? [] } }
     public var currentStaleRejections: Int { lock.withLock { staleRejections } }
     public var currentOutbox: SessionOutbox { outbox }
+    /// The assigned experiment arm for this session, or `nil` when no experiment is running.
+    public var currentExperiment: SessionExperimentAssignment? { experimentAssignment }
+    /// Theme overrides of the assigned experiment arm, or `nil` for `"control"` or no experiment.
+    public var currentExperimentTheme: SessionExperimentArmTheme? { experimentTheme }
 
     public func currentAdapterRecords(scope: Policy.Scope = .device) -> [Policy.AdapterKind: Policy.StoredAdapterRecord] {
         lock.withLock { mirror.adapters[scope] }
@@ -212,7 +253,11 @@ public final class ConsentSession: @unchecked Sendable {
     }
 
     public var currentPendingLifts: [SessionPendingLift] {
-        lock.withLock { pendingLiftsLocked(scope: .device) }
+        lock.withLock {
+            let device = pendingLiftsLocked(scope: .device)
+            guard identityToken != nil else { return device }
+            return device + pendingLiftsLocked(scope: .knownPerson)
+        }
     }
 
     public func pendingLifts(for scope: Policy.Scope = .device) -> [SessionPendingLift] {
@@ -338,23 +383,30 @@ public final class ConsentSession: @unchecked Sendable {
     // MARK: - Lifecycle: Start, Refresh, Age, Language, Identify, Clear
 
     public func start() async {
-        let (withoutMirror, shouldFetchState, transport): (Bool, Bool, (any SessionTransport)?) = lock.withLock {
+        let (withoutMirror, shouldFetchState, initialScope, transport): (Bool, Bool, Policy.Scope, (any SessionTransport)?) = lock.withLock {
+            started = true
             policiesUnconfigured = false
             let noMirror = record.server == nil
             let hasLegacy = resolvedLegacyInput != nil && !legacyImported
             let knownWithoutMirror = noMirror && (
                 options.subjectId != nil || hasLegacy || (!minted && serverDiscarded)
             )
-            if knownWithoutMirror, options.transport != nil {
+            let initialDeviceFetch = knownWithoutMirror && options.transport != nil
+            let initialPersonFetch = options.transport != nil && identityToken != nil && !knownPersonUnavailable
+            if initialDeviceFetch {
                 awaiting.insert(.device)
                 stateConfirmed = false
             }
-            return (noMirror, knownWithoutMirror && options.transport != nil, options.transport)
+            if initialPersonFetch {
+                awaiting.insert(.knownPerson)
+            }
+            let scope: Policy.Scope = initialPersonFetch ? .knownPerson : .device
+            return (noMirror, initialDeviceFetch || initialPersonFetch, scope, options.transport)
         }
 
         async let stateTask: Void = {
             if shouldFetchState, transport != nil {
-                await self.fetchState(scope: .device)
+                await self.fetchState(scope: initialScope)
             }
         }()
 
@@ -377,6 +429,15 @@ public final class ConsentSession: @unchecked Sendable {
 
         if shouldFetchState {
             await stateTask
+            let needsDeviceFallback: Bool = lock.withLock {
+                awaiting.contains(.device)
+                    && !policiesUnconfigured
+                    && !disposed
+                    && identityToken == nil
+            }
+            if needsDeviceFallback {
+                await fetchState(scope: .device)
+            }
             let unconfigured = lock.withLock { policiesUnconfigured }
             if !unconfigured {
                 do {
@@ -444,7 +505,27 @@ public final class ConsentSession: @unchecked Sendable {
     }
 
     public func identify(_ token: String) async {
-        let shouldContinue = lock.withLock { () -> Bool in
+        if token.isEmpty {
+            let hadIdentity: Bool = lock.withLock {
+                guard identityToken != nil || personState != nil else { return false }
+                clearIdentityStateLocked()
+                return true
+            }
+            if hadIdentity { recompute() }
+            return
+        }
+        let needsFetch = prepareIdentifySync(token)
+        guard needsFetch else { return }
+        recompute()
+        await fetchState(scope: .knownPerson)
+        recompute()
+    }
+
+    /// Synchronously records `token` on the session. Returns `true` when the session
+    /// has already started and the caller should follow up with `/v1/consent/state`;
+    /// returns `false` when called before `start()` (remembered and applied at start).
+    func prepareIdentifySync(_ token: String) -> Bool {
+        lock.withLock { () -> Bool in
             if policiesUnconfigured { return false }
             if knownPersonUnavailable {
                 diagnostic("known-person-not-available", nil)
@@ -457,24 +538,95 @@ public final class ConsentSession: @unchecked Sendable {
             }
             identityToken = token
             account = nextAccount
+            guard started else {
+                return false
+            }
             awaiting.insert(.knownPerson)
             return true
         }
-        guard shouldContinue else { return }
+    }
+
+    func fetchStateAfterIdentify() async {
         recompute()
         await fetchState(scope: .knownPerson)
         recompute()
     }
 
     public func signOut() {
-        lock.withLock {
-            identityToken = nil
-            account = nil
-            personState = nil
-            awaiting.remove(.knownPerson)
-            refreshServerLocked()
+        let hadIdentity: Bool = lock.withLock {
+            guard identityToken != nil || personState != nil else { return false }
+            clearIdentityStateLocked()
+            return true
         }
-        recompute()
+        if hadIdentity { recompute() }
+    }
+
+    /// Updates the handler called once when `/v1/consent/state` or `/v1/consent/commands`
+    /// returns HTTP 401 (`identity_token_invalid`).
+    public func setOnIdentityTokenExpired(_ handler: (@Sendable () async throws -> String?)?) {
+        lock.withLock {
+            identityTokenExpiredHandler = handler
+        }
+    }
+
+    func isIdentityTokenError(_ error: Error) -> SessionRequestError? {
+        guard let reqErr = error as? SessionRequestError,
+              reqErr.status == 401,
+              reqErr.code == "identity_token_invalid"
+                  || reqErr.code == "identity_token_required"
+                  || reqErr.code == nil
+        else { return nil }
+        return reqErr
+    }
+
+    func tryRefreshIdentityToken(failedToken: String?) async -> String? {
+        let handler: (@Sendable () async throws -> String?)? = lock.withLock {
+            guard let failedToken, !disposed, identityToken == failedToken else { return nil }
+            return identityTokenExpiredHandler
+        }
+        guard let handler else { return nil }
+        let refreshed: String?
+        do {
+            refreshed = try await handler()
+        } catch {
+            diagnostic("identity-token-refresh-failed", String(describing: error))
+            return nil
+        }
+        return lock.withLock { () -> String? in
+            guard !disposed,
+                  identityToken == failedToken,
+                  let next = refreshed,
+                  !next.isEmpty
+            else {
+                return nil
+            }
+            let nextAccount = SessionIdentity.accountOf(next)
+            if nextAccount != account, let existingPerson = personState {
+                personState = SessionWireState(revision: existingPerson.revision)
+                refreshServerLocked()
+            }
+            identityToken = next
+            account = nextAccount
+            return next
+        }
+    }
+
+    func failIdentityTokenLocked(_ error: SessionRequestError) {
+        clearIdentityStateLocked()
+        diagnostic("identity-token-invalid", error.description)
+    }
+
+    func clearIdentityStateLocked() {
+        stateSeq += 1
+        identityToken = nil
+        account = nil
+        personState = nil
+        personGen = 0
+        awaiting.remove(.knownPerson)
+        for (key, memory) in lifts where memory.scope == .knownPerson {
+            lifts.removeValue(forKey: key)
+        }
+        refreshServerLocked()
     }
 
     public func clear() async {
@@ -672,6 +824,7 @@ public final class ConsentSession: @unchecked Sendable {
         enum ConfirmPrep {
             case fail(SessionPressFailure)
             case ready(
+                effectiveScope: Policy.Scope,
                 env: Policy.Envelope,
                 control: Policy.Control,
                 right: String,
@@ -681,15 +834,25 @@ public final class ConsentSession: @unchecked Sendable {
         }
 
         let prep: ConfirmPrep = lock.withLock {
-            guard view != nil, let env = envelopeForLocked(scope: scope) else {
+            let effectiveScope: Policy.Scope
+            if scope == .device,
+               identityToken != nil,
+               !pendingLiftsLocked(scope: .device).contains(where: { $0.requestId == requestId }),
+               pendingLiftsLocked(scope: .knownPerson).contains(where: { $0.requestId == requestId })
+            {
+                effectiveScope = .knownPerson
+            } else {
+                effectiveScope = scope
+            }
+            guard view != nil, let env = envelopeForLocked(scope: effectiveScope) else {
                 return .fail(.policyPending)
             }
-            guard let pending = pendingLiftsLocked(scope: scope).first(where: { $0.requestId == requestId }),
-                  let memory = stepOneLocked(right: pending.right, scope: scope)
+            guard let pending = pendingLiftsLocked(scope: effectiveScope).first(where: { $0.requestId == requestId }),
+                  let memory = stepOneLocked(right: pending.right, scope: effectiveScope)
             else {
                 return .fail(.stepExpired)
             }
-            if memory.actor != actor.type || memory.authority != authorityLocked(actor: actor, scope: scope) {
+            if memory.actor != actor.type || memory.authority != authorityLocked(actor: actor, scope: effectiveScope) {
                 return .fail(.staleView)
             }
             guard let controlId = pending.control,
@@ -697,17 +860,24 @@ public final class ConsentSession: @unchecked Sendable {
             else {
                 return .fail(.notInEnvelope)
             }
-            return .ready(env: env, control: control, right: pending.right, memory: memory, viewed: viewAtPressLocked())
+            return .ready(
+                effectiveScope: effectiveScope,
+                env: env,
+                control: control,
+                right: pending.right,
+                memory: memory,
+                viewed: viewAtPressLocked()
+            )
         }
 
         switch prep {
         case let .fail(reason):
             return .failed(reason)
-        case let .ready(env, control, right, memory, viewed):
+        case let .ready(effectiveScope, env, control, right, memory, viewed):
             let expectedRevision = await stepTwoRevision(memory: memory)
             let checkFailure: SessionPressFailure? = lock.withLock {
                 if !stillViewedLocked(viewed) { return .staleView }
-                if stepOneLocked(right: right, scope: scope)?.requestId != requestId {
+                if stepOneLocked(right: right, scope: effectiveScope)?.requestId != requestId {
                     return .stepExpired
                 }
                 return nil
@@ -719,7 +889,7 @@ public final class ConsentSession: @unchecked Sendable {
                 .map { SubmittedDraft(draft: $0, view: nil) }
             let ctx = BuildContext(
                 actor: actor,
-                scope: scope,
+                scope: effectiveScope,
                 source: source,
                 env: env,
                 pressed: control,
@@ -731,14 +901,14 @@ public final class ConsentSession: @unchecked Sendable {
                 requestId: requestId,
                 expiresAt: memory.at + SessionStateModel.twoStepWindowMs,
                 stepOnePending: { [weak self] in
-                    self?.stepOneLocked(right: right, scope: scope)?.requestId == requestId
+                    self?.stepOneLocked(right: right, scope: effectiveScope)?.requestId == requestId
                 },
                 views: []
             )
             let result = await submit(drafts: drafts, ctx: ctx)
             if result.isOK {
                 lock.withLock {
-                    _ = lifts.removeValue(forKey: Self.liftKey(right: right, scope: scope))
+                    _ = lifts.removeValue(forKey: Self.liftKey(right: right, scope: effectiveScope))
                 }
                 recompute()
             }
@@ -1000,6 +1170,43 @@ public final class ConsentSession: @unchecked Sendable {
         }
     }
 
+    /// Chooses the scope for a right opt-out, limit, or lift press:
+    /// - explicit `.knownPerson` stays `.knownPerson`;
+    /// - anonymous sessions and device-only rights stay `.device`;
+    /// - signed-in sessions exercise `.both`/`.knownPerson` rights at `.knownPerson`;
+    /// - signed-in lifts target `.knownPerson` when exercised or pending there, and
+    ///   fall back to `.device` when only a device right/signal/pending-lift is active.
+    private func rightActionScopeLocked(
+        policy: Policy.ResolvedPolicy,
+        baseScope: Policy.Scope,
+        right: String,
+        lift: Bool
+    ) -> Policy.Scope {
+        if baseScope == .knownPerson {
+            return .knownPerson
+        }
+        guard identityToken != nil else {
+            return .device
+        }
+        guard let def = policy.rights.first(where: { $0.id == right }), def.scope != .device else {
+            return .device
+        }
+        if lift {
+            let hasKnownPerson = mirror.rights.contains(where: { $0.right == right && $0.scope == .knownPerson })
+                || mirror.pendingLifts.contains(where: { $0.right == right && $0.scope == .knownPerson })
+            if hasKnownPerson {
+                return .knownPerson
+            }
+            let hasDevice = mirror.rights.contains(where: { $0.right == right && $0.scope == .device })
+                || mirror.signals.contains(where: { $0.right == right && $0.scope == .device && $0.liftedAt == nil })
+                || mirror.pendingLifts.contains(where: { $0.right == right && $0.scope == .device })
+            if hasDevice {
+                return .device
+            }
+        }
+        return .knownPerson
+    }
+
     private func pressRight(
         policy: Policy.ResolvedPolicy,
         env: Policy.Envelope,
@@ -1011,13 +1218,23 @@ public final class ConsentSession: @unchecked Sendable {
         guard let right = rightOf(control: control, requested: pressOptions.right) else {
             return .failed(.notInEnvelope)
         }
+        let targetScope = lock.withLock {
+            rightActionScopeLocked(
+                policy: policy,
+                baseScope: base.scope,
+                right: right,
+                lift: pressOptions.lift
+            )
+        }
+        var scopedBase = base
+        scopedBase.scope = targetScope
         if !pressOptions.lift {
             lock.withLock {
-                lifts.removeValue(forKey: Self.liftKey(right: right, scope: base.scope))
+                lifts.removeValue(forKey: Self.liftKey(right: right, scope: targetScope))
             }
             let drafts = SessionCommands.exerciseRightActs(policy, control: control, right: right)
                 .map { SubmittedDraft(draft: $0, view: nil) }
-            return await submit(drafts: drafts, ctx: base)
+            return await submit(drafts: drafts, ctx: scopedBase)
         }
 
         // Lift right
@@ -1028,7 +1245,7 @@ public final class ConsentSession: @unchecked Sendable {
         }
 
         let prep: LiftPrep = lock.withLock {
-            if let waiting = stepOneLocked(right: right, scope: base.scope),
+            if let waiting = stepOneLocked(right: right, scope: targetScope),
                clock.nowMs() - waiting.at <= SessionStateModel.twoStepWindowMs
             {
                 return .alreadyPending(Self.confirmation(for: control, memory: waiting))
@@ -1039,7 +1256,7 @@ public final class ConsentSession: @unchecked Sendable {
             }
             let reqId = options.uuid()
             let nowMs = clock.nowMs()
-            let obs = base.observed ?? envelopeObserved[env.hash] ?? currentObservedLocked()
+            let obs = scopedBase.observed ?? envelopeObserved[env.hash] ?? currentObservedLocked()
             return .twoStep(requestId: reqId, nowMs: nowMs, observed: obs, viewed: viewAtPressLocked())
         }
 
@@ -1048,13 +1265,13 @@ public final class ConsentSession: @unchecked Sendable {
             return .ok(acts: [], confirmationRequired: confirmReq)
 
         case let .singleStep(drafts):
-            return await submit(drafts: drafts.map { SubmittedDraft(draft: $0, view: nil) }, ctx: base)
+            return await submit(drafts: drafts.map { SubmittedDraft(draft: $0, view: nil) }, ctx: scopedBase)
 
         case let .twoStep(requestId, nowMs, observed, viewed):
             let stillSame = lock.withLock { stillViewedLocked(viewed) }
             guard stillSame else { return .failed(.staleView) }
 
-            var ctx = base
+            var ctx = scopedBase
             ctx.requestId = requestId
             let drafts = SessionCommands.liftRightActs(control: control, right: right, step: .one)
                 .map { SubmittedDraft(draft: $0, view: nil) }
@@ -1068,13 +1285,13 @@ public final class ConsentSession: @unchecked Sendable {
                 let memory = LiftMemory(
                     requestId: requestId,
                     at: nowMs,
-                    scope: base.scope,
+                    scope: targetScope,
                     actor: actor.type,
-                    authority: authorityLocked(actor: actor, scope: base.scope),
+                    authority: authorityLocked(actor: actor, scope: targetScope),
                     observed: queuedStepOne?.observed ?? observed,
                     resultingRevision: nil
                 )
-                lifts[Self.liftKey(right: right, scope: base.scope)] = memory
+                lifts[Self.liftKey(right: right, scope: targetScope)] = memory
                 return Self.confirmation(for: control, memory: memory)
             }
             recompute()
@@ -1345,6 +1562,7 @@ public final class ConsentSession: @unchecked Sendable {
             digestValue = (try? Policy.digest(type: "command", value: command)) ?? "command:error"
         }
         let backendFree = options.transport == nil || options.dryRun
+        let experimentRef = experimentAssignment.map { SessionExperimentRef(id: $0.id, arm: $0.arm) }
         return QueuedAct(
             command: command,
             digest: digestValue,
@@ -1361,7 +1579,8 @@ public final class ConsentSession: @unchecked Sendable {
             createdAt: clock.nowMs(),
             attempts: 0,
             nextAt: 0,
-            status: .queued
+            status: .queued,
+            experiment: experimentRef
         )
     }
 
@@ -1396,7 +1615,12 @@ public final class ConsentSession: @unchecked Sendable {
         }
     }
 
-    func fetchState(scope: Policy.Scope, attempt: Int = 1, seq: Int? = nil) async {
+    func fetchState(
+        scope: Policy.Scope,
+        attempt: Int = 1,
+        seq: Int? = nil,
+        tokenRefreshed: Bool = false
+    ) async {
         guard let transport = options.transport else { return }
         let (request, activeSeq, currentClearGen, unconfigured): (SessionStateRequest, Int, Int, Bool) = lock.withLock {
             if policiesUnconfigured {
@@ -1430,15 +1654,54 @@ public final class ConsentSession: @unchecked Sendable {
             }
             recompute()
         } catch {
+            if let tokenErr = isIdentityTokenError(error) {
+                await handleStateTokenError(
+                    scope: scope,
+                    attempt: attempt,
+                    seq: activeSeq,
+                    tokenRefreshed: tokenRefreshed,
+                    identity: request.identityToken,
+                    error: tokenErr
+                )
+                return
+            }
             let retryable = handleStateError(error)
             if retryable && attempt < 3 && lock.withLock({ activeSeq == stateSeq && !disposed }) {
                 let delayMs = SessionOutbox.backoffMs(attempts: attempt)
                 try? await Task.sleep(nanoseconds: UInt64(delayMs) * 1_000_000)
                 if lock.withLock({ activeSeq == stateSeq && !disposed }) {
-                    await fetchState(scope: scope, attempt: attempt + 1, seq: activeSeq)
+                    await fetchState(scope: scope, attempt: attempt + 1, seq: activeSeq, tokenRefreshed: tokenRefreshed)
                 }
             }
         }
+    }
+
+    private func handleStateTokenError(
+        scope: Policy.Scope,
+        attempt: Int,
+        seq: Int,
+        tokenRefreshed: Bool,
+        identity: String?,
+        error: SessionRequestError
+    ) async {
+        let canTryRefresh: Bool = lock.withLock {
+            !tokenRefreshed && identity != nil && seq == stateSeq && !disposed
+        }
+        if canTryRefresh {
+            let fresh = await tryRefreshIdentityToken(failedToken: identity)
+            if fresh != nil && lock.withLock({ seq == stateSeq && !disposed }) {
+                await fetchState(scope: scope, attempt: attempt, seq: seq, tokenRefreshed: true)
+                return
+            }
+        }
+        lock.withLock {
+            if let identity, identity == identityToken {
+                failIdentityTokenLocked(error)
+            } else {
+                awaiting.remove(.knownPerson)
+            }
+        }
+        recompute()
     }
 
     private func handleStateError(_ error: Error) -> Bool {
@@ -1479,13 +1742,13 @@ public final class ConsentSession: @unchecked Sendable {
     // MARK: - Mirror Recomputation, Gates & Persistence
 
     func recompute(persist: Bool = true) {
-        let shouldNotify: Bool = lock.withLock {
+        let (shouldNotify, pendingImpression): (Bool, SessionImpressionRequest?) = lock.withLock {
             guard let policy = view?.policy else {
                 gates = [:]
                 gateInput = nil
                 envelopes.removeAll()
                 envelopeObserved.removeAll()
-                return true
+                return (true, nil)
             }
 
             let stepOnes: [String: SessionStateModel.StepOneSeed] = Dictionary(
@@ -1561,10 +1824,98 @@ public final class ConsentSession: @unchecked Sendable {
             if persist {
                 persistRecordLocked()
             }
-            return true
+            let impression = reportExperimentFirstLayerLocked()
+            return (true, impression)
+        }
+        if let pendingImpression {
+            dispatchExperimentImpression(pendingImpression)
         }
         if shouldNotify {
             notifyListeners()
+        }
+    }
+
+    private func reportExperimentFirstLayerLocked() -> SessionImpressionRequest? {
+        guard let assignment = experimentAssignment,
+              status == .ready,
+              view != nil
+        else { return nil }
+        let key = "\(assignment.id)\u{0000}\(assignment.arm)"
+        guard !experimentReported.contains(key),
+              computeFirstLayerLocked() != .none
+        else { return nil }
+        experimentReported.insert(key)
+        if !experimentStored && options.testContext == nil {
+            experimentStored = true
+            SessionExperimentEngine.persist(
+                assignment,
+                store: options.store,
+                storageKey: experimentKey
+            )
+        }
+        guard !options.dryRun, options.transport != nil else { return nil }
+        let shown = shownForLocked()
+        return SessionImpressionRequest(
+            subjectId: subjectId,
+            property: options.property,
+            experiment: SessionExperimentRef(id: assignment.id, arm: assignment.arm),
+            shown: SessionImpressionShown(
+                age: shown.age,
+                artifact: shown.artifact,
+                language: shown.language,
+                policy: shown.policy,
+                territory: shown.territory
+            ),
+            sdk: options.sdk.isEmpty ? nil : options.sdk
+        )
+    }
+
+    private func dispatchExperimentImpression(_ impression: SessionImpressionRequest) {
+        guard let transport = options.transport else { return }
+        let task = Task { [weak self] in
+            for attempt in 0 ..< 2 {
+                if attempt > 0, self?.lock.withLock({ self?.disposed ?? true }) == true {
+                    return
+                }
+                do {
+                    try await transport.sendImpression(impression)
+                    return
+                } catch let reqErr as SessionRequestError {
+                    if SessionExperimentEngine.warnedImpressionStatuses.contains(reqErr.status),
+                       let self
+                    {
+                        let shouldWarn: Bool = self.lock.withLock {
+                            guard !self.disposed, !self.experimentImpressionWarned else { return false }
+                            self.experimentImpressionWarned = true
+                            return true
+                        }
+                        if shouldWarn {
+                            self.diagnostic("impression-rejected", reqErr.description)
+                        }
+                    }
+                    return
+                } catch {
+                    // Best-effort network failure: retry once, then drop.
+                }
+            }
+        }
+        lock.withLock {
+            pendingImpressionTasks.append(task)
+        }
+    }
+
+    /// Waits for any detached first-layer experiment impression tasks to finish (testing helper).
+    func waitForPendingImpressions() async {
+        while true {
+            let tasks: [Task<Void, Never>] = lock.withLock {
+                let current = pendingImpressionTasks
+                pendingImpressionTasks.removeAll()
+                return current
+            }
+            if tasks.isEmpty { return }
+            for task in tasks {
+                await task.value
+            }
         }
     }
 
@@ -1592,7 +1943,7 @@ public final class ConsentSession: @unchecked Sendable {
         if act.command.scope == .knownPerson {
             return account != nil && act.account == account
         }
-        return act.account == nil || act.account == account
+        return true
     }
 
     func openActsForOwnStream() -> [QueuedAct] {

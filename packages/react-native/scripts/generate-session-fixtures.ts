@@ -54,7 +54,7 @@ const START_MS = Date.parse('2026-06-01T00:00:00Z');
 const FIXTURE_SDK = '@inth/sdk@test+e1';
 
 export interface RecordedExchange {
-	route: 'init' | 'state' | 'commands';
+	route: 'init' | 'state' | 'commands' | 'impressions';
 	request: unknown;
 	clockDeltaBeforeMs: number;
 	clockDeltaAfterMs: number;
@@ -117,6 +117,7 @@ export interface SessionParityStep {
 	exchanges: RecordedExchange[];
 	expected: {
 		pressResult?: PressResult;
+		experiment?: { id: string; arm: string; assignedBy: 'host' | 'inth' } | null;
 		status: string;
 		firstLayer: string;
 		envelopeHash: string | null;
@@ -130,6 +131,13 @@ export interface SessionParityStep {
 	};
 }
 
+export interface SessionParityExperimentConfig {
+	id: string;
+	arms: Record<string, { theme?: Record<string, unknown> }>;
+	arm?: string;
+	split?: Record<string, number>;
+}
+
 export interface SessionParityCase {
 	name: string;
 	property: string | null;
@@ -138,6 +146,9 @@ export interface SessionParityCase {
 	sdk: string;
 	autoFlush: boolean;
 	uuidPrefix: string;
+	identityTokenRefreshes?: (string | null)[];
+	experiment?: SessionParityExperimentConfig;
+	randomValue?: number;
 	steps: SessionParityStep[];
 }
 
@@ -345,6 +356,13 @@ const createCaseRunner = function createCaseRunner(
 		subjectId?: string;
 		property?: string | null;
 		uuidPrefix?: string;
+		identityTokenRefreshes?: (string | null)[];
+		experiment?: SessionParityExperimentConfig;
+		randomValue?: number;
+		onState?: (
+			body: Parameters<V2Transport['state']>[0],
+			next: V2Transport['state']
+		) => ReturnType<V2Transport['state']>;
 		onCommands?: (
 			batch: Parameters<V2Transport['commands']>[0],
 			next: V2Transport['commands']
@@ -420,6 +438,45 @@ const createCaseRunner = function createCaseRunner(
 				throw error;
 			}
 		},
+		async impressions(body) {
+			const request = clone(body);
+			try {
+				await backend.impressions?.(body);
+				currentExchanges.push({
+					clockDeltaAfterMs: 0,
+					clockDeltaBeforeMs: 0,
+					request,
+					response: { body: null, ok: true },
+					route: 'impressions',
+				});
+			} catch (error) {
+				const reqErr = toRequestError(error);
+				if (reqErr !== null) {
+					currentExchanges.push({
+						clockDeltaAfterMs: 0,
+						clockDeltaBeforeMs: 0,
+						request,
+						response: {
+							code: reqErr.code,
+							kind: 'http',
+							ok: false,
+							reason: reqErr.reason,
+							status: reqErr.status,
+						},
+						route: 'impressions',
+					});
+					throw reqErr;
+				}
+				currentExchanges.push({
+					clockDeltaAfterMs: 0,
+					clockDeltaBeforeMs: 0,
+					request,
+					response: { kind: 'network', ok: false },
+					route: 'impressions',
+				});
+				throw error;
+			}
+		},
 		async init(query) {
 			const request = clone(query);
 			try {
@@ -463,7 +520,10 @@ const createCaseRunner = function createCaseRunner(
 		async state(body) {
 			const request = clone(body);
 			try {
-				const state = await backend.state(body);
+				const run = backend.state.bind(backend);
+				const state = options.onState
+					? await options.onState(body, run)
+					: await run(body);
 				currentExchanges.push({
 					clockDeltaAfterMs: 0,
 					clockDeltaBeforeMs: 0,
@@ -502,6 +562,10 @@ const createCaseRunner = function createCaseRunner(
 		},
 	};
 
+	const refreshQueue = options.identityTokenRefreshes
+		? [...options.identityTokenRefreshes]
+		: undefined;
+
 	const makeSession = (extra: Partial<ConsentSessionOptions> = {}) => {
 		// `session.ts` consumes one uuid() at construction for its browser tab lock owner,
 		// which never appears on the wire or in storage records. Keep that separate so
@@ -519,9 +583,21 @@ const createCaseRunner = function createCaseRunner(
 			clock: createSessionClock({ monotonic: now, wallClock: now }),
 			contract: 2,
 			cookie: null,
+			...(options.experiment !== undefined
+				? { experiment: options.experiment }
+				: {}),
 			indexedDB: null,
 			locks,
+			...(refreshQueue !== undefined
+				? {
+						onIdentityTokenExpired: async () =>
+							refreshQueue.length > 0 ? (refreshQueue.shift() ?? null) : null,
+					}
+				: {}),
 			property,
+			...(options.randomValue !== undefined
+				? { random: () => options.randomValue as number }
+				: {}),
 			readGpc: () => false,
 			sdk: FIXTURE_SDK,
 			setTimer: null,
@@ -565,6 +641,15 @@ const createCaseRunner = function createCaseRunner(
 		if (pressResult !== undefined) {
 			expected.pressResult = clone(pressResult);
 		}
+		if (options.experiment !== undefined) {
+			expected.experiment = session.experiment
+				? {
+						arm: session.experiment.arm,
+						assignedBy: session.experiment.assignedBy,
+						id: session.experiment.id,
+					}
+				: null;
+		}
 		return expected;
 	};
 
@@ -583,6 +668,15 @@ const createCaseRunner = function createCaseRunner(
 			if (subjectId !== undefined) {
 				out.subjectId = subjectId;
 			}
+			if (options.identityTokenRefreshes !== undefined) {
+				out.identityTokenRefreshes = [...options.identityTokenRefreshes];
+			}
+			if (options.experiment !== undefined) {
+				out.experiment = clone(options.experiment);
+			}
+			if (options.randomValue !== undefined) {
+				out.randomValue = options.randomValue;
+			}
 			return out;
 		},
 		get session() {
@@ -595,6 +689,11 @@ const createCaseRunner = function createCaseRunner(
 			switch (action.type) {
 				case 'start':
 					await session.start();
+					if (options.experiment !== undefined) {
+						await new Promise<void>((resolveTick) => {
+							setTimeout(resolveTick, 0);
+						});
+					}
 					break;
 				case 'capture': {
 					const cap = session.capture();
@@ -987,6 +1086,256 @@ export const buildSessionParityCases = async function buildSessionParityCases():
 			value: false,
 		});
 		await r.step({ type: 'flush' });
+		cases.push(r.finish());
+	}
+
+	// 11. Signed-in opt-outs follow the person: opt-out records at known-person scope,
+	// lift targets known-person first while leaving the device opt-out alone, and
+	// a second lift falls back to the device opt-out; confirm handles both scopes.
+	{
+		const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
+			'base64url'
+		);
+		const payload = Buffer.from(
+			JSON.stringify({ iss: 'https://auth.example', sub: 'user-42' })
+		).toString('base64url');
+		const jwt = `${header}.${payload}.sig`;
+
+		const r = createCaseRunner(
+			'signed-in-opt-out-follows-person',
+			optOutTwoStepScenario,
+			{
+				autoFlush: false,
+				place: 'US-CA',
+			}
+		);
+		await r.step({ type: 'start' });
+		// Anonymous opt-out records at device scope
+		await r.step({
+			control: 'right:us-ca:opt-out-sale',
+			right: 'us-ca:opt-out-sale',
+			source: 'banner',
+			type: 'press',
+		});
+		await r.step({ type: 'flush' });
+		// Sign in and exercise the same right -> records at known-person scope
+		await r.step({ identityToken: jwt, type: 'identify' });
+		await r.step({
+			control: 'right:us-ca:opt-out-sale',
+			right: 'us-ca:opt-out-sale',
+			source: 'banner',
+			type: 'press',
+		});
+		await r.step({ type: 'flush' });
+		// Lift while signed in targets known-person first and leaves device alone
+		await r.step({
+			control: 'right:us-ca:opt-out-sale',
+			lift: true,
+			right: 'us-ca:opt-out-sale',
+			source: 'dialog',
+			type: 'press',
+		});
+		await r.step({ type: 'flush' });
+		await r.step({
+			requestIdFrom: 'us-ca:opt-out-sale',
+			source: 'dialog',
+			type: 'confirm',
+		});
+		await r.step({ type: 'flush' });
+		// Next lift while still signed in falls back to the device opt-out
+		await r.step({
+			control: 'right:us-ca:opt-out-sale',
+			lift: true,
+			right: 'us-ca:opt-out-sale',
+			source: 'dialog',
+			type: 'press',
+		});
+		await r.step({ type: 'flush' });
+		await r.step({
+			requestIdFrom: 'us-ca:opt-out-sale',
+			source: 'dialog',
+			type: 'confirm',
+		});
+		await r.step({ type: 'flush' });
+		cases.push(r.finish());
+	}
+
+	// 12. Expired identity token: 401 identity_token_invalid on /state and /commands
+	// calls onIdentityTokenExpired once and retries once with the fresh token.
+	{
+		const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
+			'base64url'
+		);
+		const payload = Buffer.from(
+			JSON.stringify({ iss: 'https://auth.example', sub: 'user-42' })
+		).toString('base64url');
+		const expiredJwt = `${header}.${payload}.expired`;
+		const freshStateJwt = `${header}.${payload}.fresh-1`;
+		const freshCmdJwt = `${header}.${payload}.fresh-2`;
+
+		let failStateOnce = true;
+		let failCmdOnce = true;
+		const r = createCaseRunner(
+			'expired-identity-token-refresh',
+			consentScenario,
+			{
+				autoFlush: false,
+				identityTokenRefreshes: [freshStateJwt, freshCmdJwt],
+				onCommands: async (batch, next) => {
+					if (failCmdOnce) {
+						failCmdOnce = false;
+						throw new ConsentRequestError(401, 'identity_token_invalid');
+					}
+					return next(batch);
+				},
+				onState: async (body, next) => {
+					if (failStateOnce) {
+						failStateOnce = false;
+						throw new ConsentRequestError(401, 'identity_token_invalid');
+					}
+					return next(body);
+				},
+				place: 'XT',
+			}
+		);
+		await r.step({ type: 'start' });
+		await r.step({ identityToken: expiredJwt, type: 'identify' });
+		await r.step({
+			control: 'purpose:marketing',
+			source: 'dialog',
+			type: 'press',
+			value: true,
+		});
+		await r.step({ type: 'flush' });
+		cases.push(r.finish());
+	}
+
+	// 13. Expired identity token without recovery on device-scope batch:
+	// drops signed-in state and requeues the device-scope act without the token.
+	{
+		const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
+			'base64url'
+		);
+		const payload = Buffer.from(
+			JSON.stringify({ iss: 'https://auth.example', sub: 'user-42' })
+		).toString('base64url');
+		const expiredJwt = `${header}.${payload}.expired`;
+
+		const r = createCaseRunner(
+			'expired-identity-token-device-requeue',
+			consentScenario,
+			{
+				autoFlush: false,
+				onCommands: async (batch, next) => {
+					if (batch.identityToken !== undefined) {
+						throw new ConsentRequestError(401, 'identity_token_invalid');
+					}
+					return next(batch);
+				},
+				place: 'XT',
+			}
+		);
+		await r.step({ type: 'start' });
+		await r.step({ identityToken: expiredJwt, type: 'identify' });
+		await r.step({
+			control: 'purpose:measurement',
+			source: 'dialog',
+			type: 'press',
+			value: true,
+		});
+		await r.step({ type: 'flush' });
+		cases.push(r.finish());
+	}
+
+	// 14. Expired identity token without recovery on known-person act:
+	// drops signed-in state, rejects known-person act, and does not loop.
+	{
+		const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
+			'base64url'
+		);
+		const payload = Buffer.from(
+			JSON.stringify({ iss: 'https://auth.example', sub: 'user-42' })
+		).toString('base64url');
+		const expiredJwt = `${header}.${payload}.expired`;
+
+		const r = createCaseRunner(
+			'expired-identity-token-known-person-reject',
+			optOutTwoStepScenario,
+			{
+				autoFlush: false,
+				onCommands: async (batch, next) => {
+					if (batch.identityToken !== undefined) {
+						throw new ConsentRequestError(401, 'identity_token_invalid');
+					}
+					return next(batch);
+				},
+				place: 'US-CA',
+			}
+		);
+		await r.step({ type: 'start' });
+		await r.step({ identityToken: expiredJwt, type: 'identify' });
+		await r.step({
+			control: 'right:us-ca:opt-out-sale',
+			right: 'us-ca:opt-out-sale',
+			source: 'banner',
+			type: 'press',
+		});
+		await r.step({ type: 'flush' });
+		cases.push(r.finish());
+	}
+
+	// 15. Late save reports a newer release (currentArtifact != held artifact):
+	// server keeps the late save and advertises currentArtifact; session refetches /init
+	// for the newer release while keeping the saved choice.
+	{
+		const r = createCaseRunner('late-save-moved-release', consentScenario, {
+			autoFlush: false,
+			place: 'XT',
+		});
+		await r.step({ type: 'start' });
+		await r.step(
+			{ control: 'accept-all', source: 'banner', type: 'press' },
+			() => {
+				r.backend.publish(artifactFor(consentScenarioV2), {
+					keepPrevious: true,
+				});
+			}
+		);
+		await r.step({ type: 'flush' });
+		cases.push(r.finish());
+	}
+
+	// 16. Experiment: assigns arm, persists across reload, posts one first-layer
+	// impression, and sends experiment: { id, arm } on each command batch.
+	{
+		const r = createCaseRunner(
+			'experiment-first-layer-and-batch',
+			consentScenario,
+			{
+				autoFlush: false,
+				experiment: {
+					arms: {
+						cool: { theme: { colors: { primary: '#2563eb' } } },
+						warm: { theme: { colors: { primary: '#e11d48' } } },
+					},
+					id: 'banner-theme',
+					split: { control: 0, cool: 0, warm: 1 },
+				},
+				place: 'XT',
+				randomValue: 0.25,
+			}
+		);
+		await r.step({ type: 'start' });
+		await r.step({
+			control: 'accept-all',
+			source: 'banner',
+			type: 'press',
+		});
+		await r.step({ type: 'flush' });
+		// Reload over the same store: keeps the assigned arm and sends no second impression
+		// because the first layer is no longer owed after accepting.
+		await r.step({ autoFlush: false, type: 'reload' });
+		await r.step({ type: 'start' });
 		cases.push(r.finish());
 	}
 

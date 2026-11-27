@@ -29,6 +29,16 @@ extension ConsentCore {
         lock.withLock { activeSession }?.currentPendingLifts ?? []
     }
 
+    /// The assigned experiment arm for this core's policies session, or `nil` when none is running.
+    public var experiment: SessionExperimentAssignment? {
+        lock.withLock { activeSession }?.currentExperiment
+    }
+
+    /// Theme overrides of the assigned experiment arm, or `nil` for `"control"` or no experiment.
+    public var experimentTheme: SessionExperimentArmTheme? {
+        lock.withLock { activeSession }?.currentExperimentTheme
+    }
+
     /// Evaluates the policy gate for a purpose, service, or operation synchronously.
     public func policyGate(_ target: SessionHasTarget) -> SessionGateResult {
         guard let session = lock.withLock({ activeSession }) else {
@@ -109,6 +119,13 @@ extension ConsentCore {
         await session.setLanguage(tag)
     }
 
+    /// Sets the handler invoked once when `/v1/consent/state` or `/v1/consent/commands`
+    /// returns HTTP 401 (`identity_token_invalid`). Return a fresh token to retry once,
+    /// or `nil` to drop signed-in state while keeping device-scope consent.
+    public func setOnIdentityTokenExpired(_ handler: (@Sendable () async throws -> String?)?) {
+        lock.withLock { activeSession }?.setOnIdentityTokenExpired(handler)
+    }
+
     // MARK: - Internal Session Wiring
 
     func attachSession(_ session: ConsentSession, emitInitialized: Bool = true) {
@@ -165,7 +182,10 @@ extension ConsentCore {
                     self.lock.withLock { self.sessionDiagnosticError = info }
                     self.events.emit(.error(info))
                 }
-            }
+            },
+            onIdentityTokenExpired: config.onIdentityTokenExpired,
+            experiment: config.experiment,
+            identityToken: config.identityToken
         ))
 
         let (initialSnapshot, busPub, fetchPlan): (
@@ -983,12 +1003,17 @@ extension ConsentCore {
         lock.withLock {
             self.user = user
         }
-        handleSessionDidChange()
         if let identityToken, !identityToken.isEmpty {
-            scheduleSessionWork { [weak self] in
-                await session.identify(identityToken)
-                self?.handleSessionDidChange()
+            let needsFetch = session.prepareIdentifySync(identityToken)
+            handleSessionDidChange()
+            if needsFetch {
+                scheduleSessionWork { [weak self] in
+                    await session.fetchStateAfterIdentify()
+                    self?.handleSessionDidChange()
+                }
             }
+        } else {
+            handleSessionDidChange()
         }
     }
 

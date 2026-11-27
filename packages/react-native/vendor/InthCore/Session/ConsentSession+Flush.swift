@@ -77,7 +77,8 @@ extension ConsentSession {
                     identityToken: request.identityToken,
                     observedSignals: request.observedSignals,
                     envelopeBody: env,
-                    commands: request.commands
+                    commands: request.commands,
+                    experiment: request.experiment
                 )
             }
             if SessionOutbox.jsonBytes(request) > SessionWire.batchMaxBytes {
@@ -97,12 +98,9 @@ extension ConsentSession {
 
     func sendableLocked(_ act: QueuedAct) -> Bool {
         guard act.localOnly != true else { return false }
-        guard belongsLocked(act) else { return false }
+        guard mirrorableLocked(act) else { return false }
         if act.command.scope == .knownPerson {
-            return identityToken != nil && act.account == account
-        }
-        if let actAccount = act.account {
-            return account == nil || actAccount == account
+            return identityToken != nil
         }
         return true
     }
@@ -131,7 +129,8 @@ extension ConsentSession {
             identityToken: token,
             observedSignals: first.observedSignals,
             envelopeBody: body,
-            commands: batch.map(\.command)
+            commands: batch.map(\.command),
+            experiment: first.experiment
         )
         return (request, bodyHash)
     }
@@ -147,6 +146,7 @@ extension ConsentSession {
         guard let transport = options.transport else { return }
         var bodyRetries: [String: Int] = [:]
         var loop = SendErrorLoop()
+        var refreshedArtifacts = Set<String>()
 
         while !lock.withLock({ disposed }) {
             let next: InFlightBatch? = lock.withLock {
@@ -159,11 +159,34 @@ extension ConsentSession {
                 let response = try await transport.sendCommands(sent.request)
                 let continued = settleBatch(sent: sent, response: response, bodyRetries: &bodyRetries)
                 if !continued { return }
+                await refreshMovedRelease(
+                    currentArtifact: response.currentArtifact,
+                    refreshedArtifacts: &refreshedArtifacts
+                )
             } catch {
                 let outcome = await handleSendError(sent: sent, error: error, loop: &loop)
                 if outcome != .continueLoop { return }
             }
         }
+    }
+
+    private func refreshMovedRelease(
+        currentArtifact: String?,
+        refreshedArtifacts: inout Set<String>
+    ) async {
+        guard let currentArtifact else { return }
+        let shouldRefresh: Bool = lock.withLock {
+            guard !disposed,
+                  let view,
+                  currentArtifact != view.hashes.artifact,
+                  !refreshedArtifacts.contains(currentArtifact)
+            else { return false }
+            return true
+        }
+        guard shouldRefresh else { return }
+        refreshedArtifacts.insert(currentArtifact)
+        options.transport?.invalidate()
+        await refresh()
     }
 
     private func takeBatchLocked() -> InFlightBatch? {
@@ -461,6 +484,10 @@ extension ConsentSession {
             if reqErr.status == 422 && reqErr.reason == "stale-view" {
                 return await handleStaleViewBatch(sent: sent, error: reqErr, loop: &loop)
             }
+            // 401 identity_token_invalid -> refresh once and retry, else drop identity and requeue device acts
+            if let tokenErr = isIdentityTokenError(reqErr) {
+                return await handleIdentityTokenBatch(sent: sent, error: tokenErr, loop: &loop)
+            }
             // 404 policies unconfigured
             if reqErr.status == 404 {
                 lock.withLock {
@@ -610,6 +637,58 @@ extension ConsentSession {
             return .continueLoop
         }
         return .done
+    }
+
+    private func handleIdentityTokenBatch(
+        sent: InFlightBatch,
+        error: SessionRequestError,
+        loop: inout SendErrorLoop
+    ) async -> SendOutcome {
+        let canTryRefresh: Bool = lock.withLock {
+            sent.identity != nil
+                && loop.tokenRefreshes < 1
+                && clearGen == sent.clearGen
+                && resets == sent.resets
+                && !disposed
+        }
+        if canTryRefresh {
+            let fresh = await tryRefreshIdentityToken(failedToken: sent.identity)
+            if fresh != nil && !lock.withLock({ disposed }) {
+                loop.tokenRefreshes += 1
+                lock.withLock {
+                    guard clearGen == sent.clearGen, resets == sent.resets else { return }
+                    for act in sent.batch {
+                        outbox.update(act.command.idempotencyKey) { $0.status = .queued }
+                    }
+                }
+                recompute(persist: false)
+                return .continueLoop
+            }
+        }
+
+        let requeued: Bool = lock.withLock {
+            guard clearGen == sent.clearGen, resets == sent.resets else { return false }
+            if let id = sent.identity, id == identityToken {
+                failIdentityTokenLocked(error)
+            }
+            var didRequeue = false
+            for act in sent.batch {
+                let key = act.command.idempotencyKey
+                if act.command.scope == .device && sent.identity != nil {
+                    outbox.update(key) { $0.status = .queued }
+                    didRequeue = true
+                } else {
+                    rejectActLocked(act, code: error.code ?? "identity_token_invalid")
+                    alone.remove(key)
+                }
+            }
+            if !didRequeue {
+                releaseBodiesLocked(sent.batch.map(\.envelopeHash))
+            }
+            return didRequeue
+        }
+        recompute(persist: false)
+        return requeued ? .continueLoop : .done
     }
 
     private func handleKnownPersonBatch(

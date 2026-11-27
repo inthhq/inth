@@ -31,6 +31,10 @@ public enum SessionStorageKey {
     public static let iabAtp = "com.inth.v4.iab.atp"
     /// Test-namespace cached Google Additional Consent provider list.
     public static let testIabAtp = "com.inth.v4.test.iab.atp"
+    /// Persisted experiment arm (`{"id", "arm"}`) written once the first layer is shown.
+    public static let experiment = "com.inth.v4.experiment"
+    /// Test-namespace experiment arm storage key.
+    public static let testExperiment = "com.inth.v4.test.experiment"
 }
 
 // MARK: - Record v4 Types (Port of record-v4.model.ts)
@@ -415,6 +419,36 @@ public struct StoredStateV4: Codable, Equatable, Sendable {
                       let seq = row["seq"] as? Int, seq >= 0
                 else {
                     return false
+                }
+            }
+        }
+        if let rawAdapters = s["adapters"], !(rawAdapters is NSNull) {
+            guard isValidStoredAdapters(rawAdapters) else { return false }
+        }
+        return true
+    }
+
+    private static func isValidStoredAdapters(_ raw: Any) -> Bool {
+        guard let buckets = raw as? [String: Any] else { return false }
+        for scopeKey in ["device", "known-person"] {
+            guard let entry = buckets[scopeKey] else { continue }
+            guard let rows = entry as? [[String: Any]] else { return false }
+            for row in rows {
+                guard let kindStr = row["kind"] as? String,
+                      Policy.AdapterKind(rawValue: kindStr) != nil,
+                      let version = row["version"] as? String,
+                      SessionWire.isValidAdapterVersion(version),
+                      let output = row["output"] as? String,
+                      output.utf16.count <= SessionWire.adapterRecordMaxChars
+                else {
+                    return false
+                }
+                if let nativeInput = row["nativeInput"], !(nativeInput is NSNull) {
+                    guard let nativeStr = nativeInput as? String,
+                          nativeStr.utf16.count <= SessionWire.adapterRecordMaxChars
+                    else {
+                        return false
+                    }
                 }
             }
         }

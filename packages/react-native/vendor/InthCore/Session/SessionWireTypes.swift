@@ -7,12 +7,15 @@ public enum SessionWire {
     public static let initPath = "/v1/consent/init"
     public static let statePath = "/v1/consent/state"
     public static let commandsPath = "/v1/consent/commands"
+    public static let impressionsPath = "/v1/consent/impressions"
     public static let manifestPath = "/v1/consent/manifest"
     public static let wordingPath = "/v1/consent/wording"
 
     public static let batchMaxCommands = 20
     public static let batchMaxBytes = 32 * 1024
     public static let envelopeBodyMaxBytes = 16 * 1024
+    public static let impressionMaxBytes = 4 * 1024
+    public static let experimentMaxChars = 128
     public static let shownMaxPending = 500
     public static let adapterRecordMaxChars = 16_384
     public static let commandMaxAdapters = 8
@@ -30,6 +33,20 @@ public enum SessionWire {
         "separate-grants",
         "two-step-lift",
     ]
+
+    /// Whether `version` is a valid short adapter version token (`^[A-Za-z0-9._-]{1,32}$`).
+    public static func isValidAdapterVersion(_ version: String) -> Bool {
+        let bytes = Array(version.utf8)
+        guard (1 ... 32).contains(bytes.count) else { return false }
+        return bytes.allSatisfy { b in
+            (b >= 0x41 && b <= 0x5A)
+                || (b >= 0x61 && b <= 0x7A)
+                || (b >= 0x30 && b <= 0x39)
+                || b == 0x2E
+                || b == 0x5F
+                || b == 0x2D
+        }
+    }
 }
 
 // MARK: - Age Parameter Encoding / Widening
@@ -744,6 +761,22 @@ public struct SessionWireStateAdapter: Codable, Equatable, Hashable, Sendable {
         self.version = version
     }
 
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try c.decode(Policy.AdapterKind.self, forKey: .kind)
+        nativeInput = try c.decodeIfPresent(String.self, forKey: .nativeInput)
+        output = try c.decode(String.self, forKey: .output)
+        let decodedVersion = try c.decode(String.self, forKey: .version)
+        guard SessionWire.isValidAdapterVersion(decodedVersion) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .version,
+                in: c,
+                debugDescription: "Expected a short adapter version token (^[A-Za-z0-9._-]{1,32}$), got '\(decodedVersion)'"
+            )
+        }
+        version = decodedVersion
+    }
+
     public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(kind, forKey: .kind)
@@ -1382,6 +1415,7 @@ public struct SessionShown: Codable, Equatable, Hashable, Sendable {
 public struct SessionCommandBatch: Codable, Equatable, Sendable {
     public let commands: [SessionWireCommand]
     public var envelopeBody: Policy.Envelope?
+    public var experiment: SessionExperimentRef?
     public var identityToken: String?
     public let observedSignals: [Policy.SignalKind]
     public let property: String?
@@ -1397,7 +1431,8 @@ public struct SessionCommandBatch: Codable, Equatable, Sendable {
         identityToken: String? = nil,
         observedSignals: [Policy.SignalKind] = [],
         envelopeBody: Policy.Envelope? = nil,
-        commands: [SessionWireCommand]
+        commands: [SessionWireCommand],
+        experiment: SessionExperimentRef? = nil
     ) {
         self.subjectId = subjectId
         self.property = property
@@ -1407,12 +1442,14 @@ public struct SessionCommandBatch: Codable, Equatable, Sendable {
         self.observedSignals = observedSignals
         self.envelopeBody = envelopeBody
         self.commands = commands
+        self.experiment = experiment
     }
 
     public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(commands, forKey: .commands)
         try c.encodeIfPresent(envelopeBody, forKey: .envelopeBody)
+        try c.encodeIfPresent(experiment, forKey: .experiment)
         try c.encodeIfPresent(identityToken, forKey: .identityToken)
         try c.encode(observedSignals, forKey: .observedSignals)
         try c.encode(property, forKey: .property)
@@ -1422,7 +1459,7 @@ public struct SessionCommandBatch: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case commands, envelopeBody, identityToken, observedSignals, property, sdk, shown, subjectId
+        case commands, envelopeBody, experiment, identityToken, observedSignals, property, sdk, shown, subjectId
     }
 }
 
@@ -1503,10 +1540,16 @@ extension SessionCommandResult: Codable {
 }
 
 public struct SessionCommandsResponse: Codable, Equatable, Sendable {
+    public let currentArtifact: String?
     public let results: [SessionCommandResult]
     public let state: SessionWireState
 
-    public init(results: [SessionCommandResult], state: SessionWireState) {
+    public init(
+        results: [SessionCommandResult],
+        state: SessionWireState,
+        currentArtifact: String? = nil
+    ) {
+        self.currentArtifact = currentArtifact
         self.results = results
         self.state = state
     }

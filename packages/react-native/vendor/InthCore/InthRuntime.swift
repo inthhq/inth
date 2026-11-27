@@ -143,6 +143,16 @@ public final class Inth: @unchecked Sendable {
         current?.pendingLifts ?? []
     }
 
+    /// The assigned experiment arm on the running core, or `nil` when none is running.
+    public static var experiment: SessionExperimentAssignment? {
+        current?.experiment
+    }
+
+    /// Theme overrides of the assigned experiment arm on the running core, or `nil`.
+    public static var experimentTheme: SessionExperimentArmTheme? {
+        current?.experimentTheme
+    }
+
     /// Whether the policy gate for `target` is open on the running core.
     public static func has(_ target: SessionHasTarget) -> Bool {
         current?.has(target) ?? false
@@ -157,6 +167,12 @@ public final class Inth: @unchecked Sendable {
     /// Whether `activity` is permitted by the running core's policy.
     public static func allows(_ activity: Policy.Activity) -> Bool {
         current?.allows(activity) ?? false
+    }
+
+    /// Sets the handler invoked once when the backend rejects the current identity
+    /// token with HTTP 401 (`identity_token_invalid`) on the running core.
+    public static func setOnIdentityTokenExpired(_ handler: (@Sendable () async throws -> String?)?) {
+        current?.setOnIdentityTokenExpired(handler)
     }
 
     /// Drop the installed core.

@@ -131,6 +131,14 @@ public struct CoreConfig: @unchecked Sendable {
     public let adTechProviders: [AdTechProvider]?
     /// Optional non-IAB custom vendors for policies session IAB TCF mode.
     public let customVendors: [IABCustomVendor]
+    /// Called once when the backend answers HTTP 401 (`identity_token_invalid`) on
+    /// `/v1/consent/state` or `/v1/consent/commands`. Return a fresh token to retry
+    /// once, or `nil` to drop signed-in state and keep device scope.
+    public let onIdentityTokenExpired: (@Sendable () async throws -> String?)?
+    /// Optional A/B experiment on consent UI look (`theme` tokens and action styles).
+    public let experiment: SessionExperiment?
+    /// Optional identity token known at launch so the policies session starts signed in.
+    public let identityToken: String?
 
     /// Internal API for tests and first-party fixtures. Apps install through
     /// `InthApple.install(InthAppleConfiguration(backendURL:))`.
@@ -162,7 +170,10 @@ public struct CoreConfig: @unchecked Sendable {
         hydrateCachedInit: Bool = true,
         gvl: GlobalVendorList? = nil,
         adTechProviders: [AdTechProvider]? = nil,
-        customVendors: [IABCustomVendor] = []
+        customVendors: [IABCustomVendor] = [],
+        onIdentityTokenExpired: (@Sendable () async throws -> String?)? = nil,
+        experiment: SessionExperiment? = nil,
+        identityToken: String? = nil
     ) {
         self.store = store
         precondition(
@@ -195,6 +206,9 @@ public struct CoreConfig: @unchecked Sendable {
         self.gvl = gvl
         self.adTechProviders = adTechProviders
         self.customVendors = customVendors
+        self.onIdentityTokenExpired = onIdentityTokenExpired
+        self.experiment = experiment
+        self.identityToken = identityToken
     }
 }
 
