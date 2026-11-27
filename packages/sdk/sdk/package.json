@@ -288,11 +288,6 @@
 			"import": "./lib/core/dist/runtime/script-server-start.js",
 			"default": "./lib/core/dist/runtime/script-server-start.js"
 		},
-		"./runtime/streamed-init": {
-			"types": "./lib/core/dist-types/runtime/streamed-init.d.ts",
-			"import": "./lib/core/dist/runtime/streamed-init.js",
-			"default": "./lib/core/dist/runtime/streamed-init.js"
-		},
 		"./build": {
 			"types": "./lib/core/dist-types/build.d.ts",
 			"import": "./lib/core/dist/build.js",

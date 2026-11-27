@@ -55,8 +55,6 @@ import { connectConsentSource } from './controls';
 import { lazyRuntimeModule } from './lazy-runtime-module';
 import { mountRuntimeIAB } from './mount-runtime-iab';
 
-export { createConsentProviderRuntime } from './provider-runtime';
-export { streamPrefetch } from './stream-prefetch';
 export { connectConsentSource } from './controls';
 export type { ConsentControlOptions } from './controls';
 export { inferConsentCategories } from './create-runtime-kernel';
