@@ -451,7 +451,7 @@
 							"vendor": null
 						}
 					],
-					"preselected": false,
+					"preselected": [],
 					"rights": [
 						{
 							"activities": ["sale"],
@@ -500,7 +500,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:5a06c60e20deee9ca273e38c2d50fb583f598749383ed2af660bfeac75265a51"
+					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
 				},
 				"steps": [
 					{
@@ -917,7 +917,7 @@
 							"vendor": null
 						}
 					],
-					"preselected": false,
+					"preselected": [],
 					"rights": [
 						{
 							"activities": ["sale"],
@@ -966,7 +966,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:5a06c60e20deee9ca273e38c2d50fb583f598749383ed2af660bfeac75265a51"
+					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
 				},
 				"steps": [
 					{
@@ -1398,7 +1398,7 @@
 							"requires": ["notice-at-collection", "two-step-lift"]
 						}
 					],
-					"preselected": false,
+					"preselected": [],
 					"rights": [
 						{
 							"activities": ["sale"],
@@ -1455,7 +1455,7 @@
 						}
 					],
 					"templateSet": "template-set:49369a0b4fdd7ff396d8f2e4d264d7d6eb00e4a18bedad1240f7c3b701ae7103",
-					"hash": "policy:6c364e4617cc877b0871978ea3b220f7730a4195f17601161dab1920f0a063d8"
+					"hash": "policy:05039dddd796dee199a6efd5dfcda46b84e68c8c04bcd4a50f08e56a6940445c"
 				},
 				"steps": [
 					{
@@ -1991,7 +1991,7 @@
 							"requires": ["notice-at-collection"]
 						}
 					],
-					"preselected": false,
+					"preselected": [],
 					"rights": [
 						{
 							"activities": ["sale"],
@@ -2047,7 +2047,7 @@
 						}
 					],
 					"templateSet": "template-set:49369a0b4fdd7ff396d8f2e4d264d7d6eb00e4a18bedad1240f7c3b701ae7103",
-					"hash": "policy:49328226192e742cbb7446f551899436ede608ce1b71cb062217f71803fde967"
+					"hash": "policy:2a56b90c2aa544bb8bb38a1c07c5d9da67751752cc69d9b474644c8d17725d15"
 				},
 				"steps": [
 					{
@@ -2545,7 +2545,7 @@
 							"requires": ["notice-at-collection"]
 						}
 					],
-					"preselected": false,
+					"preselected": [],
 					"rights": [
 						{
 							"activities": ["sale"],
@@ -2601,7 +2601,7 @@
 						}
 					],
 					"templateSet": "template-set:49369a0b4fdd7ff396d8f2e4d264d7d6eb00e4a18bedad1240f7c3b701ae7103",
-					"hash": "policy:49328226192e742cbb7446f551899436ede608ce1b71cb062217f71803fde967"
+					"hash": "policy:2a56b90c2aa544bb8bb38a1c07c5d9da67751752cc69d9b474644c8d17725d15"
 				},
 				"steps": [
 					{
@@ -3133,7 +3133,7 @@
 							"vendor": null
 						}
 					],
-					"preselected": false,
+					"preselected": [],
 					"rights": [
 						{
 							"activities": ["sale"],
@@ -3182,7 +3182,7 @@
 					],
 					"signals": [],
 					"templateSet": null,
-					"hash": "policy:5a06c60e20deee9ca273e38c2d50fb583f598749383ed2af660bfeac75265a51"
+					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
 				},
 				"steps": [
 					{

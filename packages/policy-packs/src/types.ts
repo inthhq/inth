@@ -32,6 +32,7 @@ export type Purpose =
 	| 'experience'
 	| 'measurement'
 	| 'marketing';
+export type OptionalPurpose = Exclude<Purpose, 'necessary'>;
 export type Activity =
 	| 'device-access'
 	| 'processing'
@@ -437,12 +438,13 @@ export interface PresentationEntry {
 	 */
 	block?: boolean;
 	/**
-	 * `true` asks for unanswered purpose switches to start on as a display
-	 * default. Absent = `false`. Has effect only where the resolved
-	 * `preselected` duty is `allowed`; where it is `forbidden` or absent,
-	 * the resolved value is `false`. Never grants consent or opens a gate.
+	 * Optional purposes whose unanswered switches start on as a display default.
+	 * `necessary` is not allowed and duplicates are refused; stored sorted.
+	 * Absent or empty = none. Has effect only where the resolved `preselected`
+	 * duty is `allowed`; where it is `forbidden` or absent, the resolved value
+	 * is `[]`. Never grants consent or opens a gate.
 	 */
-	preselected?: boolean;
+	preselected?: readonly OptionalPurpose[];
 }
 
 /** §10.9: an approved fallback mode. */
@@ -591,8 +593,8 @@ export interface ResolvedPolicy {
 	close: boolean;
 	/** That entry's `block` when `pageBlocking` is `allowed`, else `false`. */
 	block: boolean;
-	/** That entry's `preselected` when `preselected` duty is `allowed`, else `false`. */
-	preselected: boolean;
+	/** That entry's sorted `preselected` purposes when `preselected` duty is `allowed`, else `[]`. */
+	preselected: readonly OptionalPurpose[];
 	/** `terms` of the most specific authority by territory containment (D15). */
 	terms?: Pack['terms'];
 	/** Over everything above except `explain`; excludes `at`. */

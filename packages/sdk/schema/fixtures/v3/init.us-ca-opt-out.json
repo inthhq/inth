@@ -64,7 +64,7 @@
 				}
 			]
 		},
-		"hash": "policy:028ae7d8a2dfa812f9bda7d6f59b3eb6c926323f2312e5e5668bab9e81acbc13",
+		"hash": "policy:c8c9bebca0f24fbeb4718ff44b6fd831377aacec0d75c8128522703ad79a954a",
 		"notices": [
 			{
 				"id": "us-ca:gpc",
@@ -143,7 +143,7 @@
 				"type": "card"
 			},
 			"edgeStyle": "inset",
-			"preselected": false
+			"preselected": []
 		},
 		"rights": [
 			{

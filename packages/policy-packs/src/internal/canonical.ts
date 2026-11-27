@@ -136,6 +136,7 @@ const canonicalAttestation = (a: Attestation): Attestation =>
 
 const canonicalPresentation = (p: PresentationEntry): PresentationEntry => ({
 	...p,
+	preselected: optionalSet(p.preselected),
 	where: optionalSet(p.where),
 });
 

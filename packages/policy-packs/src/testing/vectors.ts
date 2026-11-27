@@ -712,11 +712,40 @@ export const vectorInputs = function vectorInputs(): Record<
 	);
 	const preselectedAllowedPolicy = withPresentationPolicy(
 		{ preselected: 'allowed' },
-		[{ container: { position: 'start', type: 'card' }, preselected: true }]
+		[
+			{
+				container: { position: 'start', type: 'card' },
+				preselected: [
+					'experience',
+					'functionality',
+					'marketing',
+					'measurement',
+				],
+			},
+		]
+	);
+	const preselectedPartialPolicy = withPresentationPolicy(
+		{ preselected: 'allowed' },
+		[
+			{
+				container: { position: 'start', type: 'card' },
+				preselected: ['measurement'],
+			},
+		]
 	);
 	const preselectedForbiddenPolicy = withPresentationPolicy(
 		{ preselected: 'forbidden' },
-		[{ container: { position: 'start', type: 'card' }, preselected: true }]
+		[
+			{
+				container: { position: 'start', type: 'card' },
+				preselected: [
+					'experience',
+					'functionality',
+					'marketing',
+					'measurement',
+				],
+			},
+		]
 	);
 	const caGpcState = reduceState(
 		[
@@ -841,6 +870,16 @@ export const vectorInputs = function vectorInputs(): Record<
 					view: { scope: 'device' },
 				},
 				name: 'preselected-allowed',
+			},
+			{
+				input: {
+					at: AT,
+					delivered: nothingDelivered,
+					policy: preselectedPartialPolicy,
+					state: initialState(),
+					view: { scope: 'device' },
+				},
+				name: 'preselected-partial',
 			},
 			{
 				input: {

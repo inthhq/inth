@@ -20,7 +20,7 @@
 	},
 	"issuedAt": "2026-06-01T00:00:00Z",
 	"policies": {
-		"policy:6a542fcd396f2a1d0adda8109b120ac17395f67ffbd9924a5186744fd7b5960c": {
+		"policy:05358211bb10ef432097d895bbfadfb320987cd89463c50afe19af10b91b119d": {
 			"constraints": [
 				{
 					"activity": "device-access",
@@ -118,7 +118,7 @@
 				"territory": null
 			},
 			"duties": {},
-			"hash": "policy:6a542fcd396f2a1d0adda8109b120ac17395f67ffbd9924a5186744fd7b5960c",
+			"hash": "policy:05358211bb10ef432097d895bbfadfb320987cd89463c50afe19af10b91b119d",
 			"notices": [],
 			"operations": [
 				{
@@ -165,12 +165,12 @@
 					"type": "card"
 				},
 				"edgeStyle": "inset",
-				"preselected": false
+				"preselected": []
 			},
 			"rights": [],
 			"signals": []
 		},
-		"policy:5156cd951e43cfe72f915cf0698687f474c048a7951c2dec6c2c9c594643527e": {
+		"policy:e66a3aa57252f94ff41ea9b3fd9172bc7a929c01d69c905c5760c5852a54e559": {
 			"constraints": [
 				{
 					"activity": "processing",
@@ -226,7 +226,7 @@
 				"languagesOffer": ["en"],
 				"languageDefault": "en"
 			},
-			"hash": "policy:5156cd951e43cfe72f915cf0698687f474c048a7951c2dec6c2c9c594643527e",
+			"hash": "policy:e66a3aa57252f94ff41ea9b3fd9172bc7a929c01d69c905c5760c5852a54e559",
 			"notices": [],
 			"operations": [
 				{
@@ -273,12 +273,12 @@
 					"type": "card"
 				},
 				"edgeStyle": "inset",
-				"preselected": false
+				"preselected": []
 			},
 			"rights": [],
 			"signals": []
 		},
-		"policy:f03fcdca793a9cc46154dbbea67b95284c2270f7a2f049b33007156048e505c7": {
+		"policy:db5c9cda12570abd7b3492674bfc3edbd1253b1b547585a740bdc9f9cacf1225": {
 			"constraints": [
 				{
 					"activity": "sale",
@@ -324,7 +324,7 @@
 					}
 				]
 			},
-			"hash": "policy:f03fcdca793a9cc46154dbbea67b95284c2270f7a2f049b33007156048e505c7",
+			"hash": "policy:db5c9cda12570abd7b3492674bfc3edbd1253b1b547585a740bdc9f9cacf1225",
 			"notices": [
 				{
 					"id": "us-ca:gpc",
@@ -403,7 +403,7 @@
 					"type": "banner"
 				},
 				"edgeStyle": "flush",
-				"preselected": false
+				"preselected": []
 			},
 			"rights": [
 				{
@@ -453,17 +453,17 @@
 		[
 			"*fallback",
 			"unknown",
-			"policy:6a542fcd396f2a1d0adda8109b120ac17395f67ffbd9924a5186744fd7b5960c"
+			"policy:05358211bb10ef432097d895bbfadfb320987cd89463c50afe19af10b91b119d"
 		],
 		[
 			"FR",
 			"unknown",
-			"policy:5156cd951e43cfe72f915cf0698687f474c048a7951c2dec6c2c9c594643527e"
+			"policy:e66a3aa57252f94ff41ea9b3fd9172bc7a929c01d69c905c5760c5852a54e559"
 		],
 		[
 			"US-CA",
 			"unknown",
-			"policy:f03fcdca793a9cc46154dbbea67b95284c2270f7a2f049b33007156048e505c7"
+			"policy:db5c9cda12570abd7b3492674bfc3edbd1253b1b547585a740bdc9f9cacf1225"
 		]
 	],
 	"territories": {

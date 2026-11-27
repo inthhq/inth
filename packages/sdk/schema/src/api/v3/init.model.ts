@@ -19,6 +19,7 @@ import {
 	v3AgeInputSchema,
 	v3HashSchema,
 	v3InstantSchema,
+	v3OptionalPurposeSchema,
 	v3PeriodSchema,
 	v3PurposeSchema,
 	v3RequirementSchema,
@@ -163,7 +164,13 @@ export const v3PresentationSchema = v.object({
 	close: v.boolean(),
 	container: v3ContainerSchema,
 	edgeStyle: v.picklist(CONSENT_EDGE_STYLES),
-	preselected: v.boolean(),
+	preselected: v.pipe(
+		v.array(v3OptionalPurposeSchema),
+		v.check(
+			(list) => new Set(list).size === list.length,
+			'preselected must not contain duplicates'
+		)
+	),
 });
 
 /** The resolved policy without `explain`. */

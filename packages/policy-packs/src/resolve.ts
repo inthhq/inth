@@ -47,6 +47,7 @@ import type {
 	Instant,
 	NoticeVersion,
 	OperationKey,
+	OptionalPurpose,
 	Purpose,
 	Raise,
 	ResolvedDuties,
@@ -986,7 +987,7 @@ const resolveContainer = function resolveContainer(
 	container: Container;
 	edgeStyle: EdgeStyle;
 	close: boolean;
-	preselected: boolean;
+	preselected: readonly OptionalPurpose[];
 	conflict: string[] | null;
 } {
 	const candidates: {
@@ -996,7 +997,7 @@ const resolveContainer = function resolveContainer(
 			container: Container;
 			edgeStyle: EdgeStyle;
 			close: boolean;
-			preselected: boolean;
+			preselected: readonly OptionalPurpose[];
 		};
 		id: string;
 	}[] = [];
@@ -1015,7 +1016,7 @@ const resolveContainer = function resolveContainer(
 					close: entry.close === true,
 					container: entry.container,
 					edgeStyle: entry.edgeStyle ?? DEFAULT_EDGE_STYLE,
-					preselected: entry.preselected === true,
+					preselected: uniqueSorted(entry.preselected ?? []),
 				},
 			});
 		}
@@ -1027,7 +1028,7 @@ const resolveContainer = function resolveContainer(
 		conflict: picked.conflict,
 		container: picked.value?.container ?? DEFAULT_CONTAINER,
 		edgeStyle: picked.value?.edgeStyle ?? DEFAULT_EDGE_STYLE,
-		preselected: picked.value?.preselected ?? false,
+		preselected: picked.value?.preselected ?? [],
 	};
 };
 
@@ -1268,7 +1269,7 @@ export const resolveDetailed = function resolveDetailed(
 		notices,
 		operations: withRequires,
 		preselected:
-			container.preselected && merged.duties.preselected === 'allowed',
+			merged.duties.preselected === 'allowed' ? container.preselected : [],
 		reaskAfter: artifact.config.reaskAfter,
 		rights,
 		signals,

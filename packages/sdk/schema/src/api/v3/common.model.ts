@@ -7,6 +7,7 @@
 import {
 	ACTIVITIES,
 	ACTORS,
+	OPTIONAL_PURPOSES,
 	PURPOSES,
 	REQUIREMENTS,
 } from '@inth/policy-packs/vocabulary';
@@ -24,6 +25,7 @@ export const V3_ROUTES = {
 } as const;
 
 export const v3PurposeSchema = v.picklist(PURPOSES);
+export const v3OptionalPurposeSchema = v.picklist(OPTIONAL_PURPOSES);
 export const v3ActivitySchema = v.picklist(ACTIVITIES);
 export const v3RequirementSchema = v.picklist(REQUIREMENTS);
 export const v3ActorSchema = v.picklist(ACTORS);
