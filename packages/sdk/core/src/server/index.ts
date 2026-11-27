@@ -128,8 +128,3 @@ export {
 	resolveRequestProjectUrl,
 	resolveRequestOrigin,
 } from './request-origin.model';
-export {
-	canDeferEngine,
-	engineNeededNow,
-} from '../surface-actions/can-defer-engine';
-export type { DeferEngineOptions } from '../surface-actions/can-defer-engine';

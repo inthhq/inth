@@ -814,8 +814,8 @@ export const firstPaintPayload = function firstPaintPayload(
 		};
 	}
 	if (paint.init.scriptRegistry) {
-		payload.scriptRegistry =
-			paint.init.scriptRegistry as FirstPaintPayload['scriptRegistry'];
+		payload.scriptRegistry = paint.init
+			.scriptRegistry as FirstPaintPayload['scriptRegistry'];
 	}
 	return payload;
 };

@@ -406,8 +406,13 @@ const findTranslationOverride = (
 	if (!overrides) {
 		return undefined;
 	}
-	if (Object.hasOwn(overrides, language) && isPlainObject(overrides[language])) {
-		return migrateLegacyFrameKey(overrides[language] as Record<string, unknown>);
+	if (
+		Object.hasOwn(overrides, language) &&
+		isPlainObject(overrides[language])
+	) {
+		return migrateLegacyFrameKey(
+			overrides[language] as Record<string, unknown>
+		);
 	}
 	const lower = language.trim().toLowerCase();
 	if (Object.hasOwn(overrides, lower) && isPlainObject(overrides[lower])) {
@@ -494,9 +499,11 @@ const currentWordingOf = (
 		externalPermissions === undefined &&
 		config.initialFirstPaint !== undefined &&
 		(session === null || session.status === 'pending');
-	return (usingFirstPaint
-		? (config.initialFirstPaint?.surface?.view?.wording ?? null)
-		: null) as WordingLike;
+	return (
+		usingFirstPaint
+			? (config.initialFirstPaint?.surface?.view?.wording ?? null)
+			: null
+	) as WordingLike;
 };
 
 const createSessionTranslationTracker = (
@@ -1233,10 +1240,7 @@ export const createSessionKernel = function createSessionKernel(
 				activeUI === 'dialog' &&
 				(view === null ||
 					(view.firstLayer === 'notice' && next.firstLayer === 'none'));
-			if (
-				next.firstLayer !== view?.firstLayer &&
-				!keepsDialog
-			) {
+			if (next.firstLayer !== view?.firstLayer && !keepsDialog) {
 				activeUI = undefined;
 			}
 			view = next;

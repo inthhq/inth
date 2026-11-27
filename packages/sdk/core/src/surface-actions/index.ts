@@ -32,15 +32,12 @@
  */
 
 // oxlint-disable-next-line oxc/no-barrel-file -- The subpath's public interface; each module stays separately placeable.
-export { saveConsentBlanket } from './save-consent-blanket';
 export { EARLY_TAP_ROOT } from '../libs/page-globals';
 export {
 	EARLY_CONSENT_TAP_SCRIPT,
 	EARLY_TAP_OPT_OUT,
 } from './early-consent-tap-script';
 export { replayEarlyConsentTaps } from './replay-early-consent-taps';
-export type { ConsentSurfaceIAB } from './save-consent-blanket';
-export { saveIABConsentSurface } from './save-iab-consent-surface';
 export {
 	claimOptInConfirmationHost,
 	closeOptInConfirmation,

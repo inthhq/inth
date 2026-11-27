@@ -105,11 +105,6 @@
 			"import": "./dist/surface-actions/instant-commit.js",
 			"default": "./dist/surface-actions/instant-commit.js"
 		},
-		"./surface-actions/stored-records": {
-			"types": "./dist-types/surface-actions/stored-records.d.ts",
-			"import": "./dist/surface-actions/stored-records.js",
-			"default": "./dist/surface-actions/stored-records.js"
-		},
 		"./surface-actions/plain-scripts": {
 			"types": "./dist-types/surface-actions/plain-scripts.d.ts",
 			"import": "./dist/surface-actions/plain-scripts.js",
@@ -135,11 +130,6 @@
 			"import": "./dist/transports.js",
 			"default": "./dist/transports.js"
 		},
-		"./transports/hosted-factory": {
-			"types": "./dist-types/transports/hosted-factory.d.ts",
-			"import": "./dist/transports/hosted-factory.js",
-			"default": "./dist/transports/hosted-factory.js"
-		},
 		"./transports/manifest": {
 			"types": "./dist-types/transports/v1/manifest.d.ts",
 			"import": "./dist/transport-manifest.js",
@@ -150,25 +140,10 @@
 			"import": "./dist/transports/manifest-browser.js",
 			"default": "./dist/transports/manifest-browser.js"
 		},
-		"./transports/manifest-location": {
-			"types": "./dist-types/transports/manifest-browser-location.d.ts",
-			"import": "./dist/transports/manifest-browser-location.js",
-			"default": "./dist/transports/manifest-browser-location.js"
-		},
-		"./transports/manifest-cache": {
-			"types": "./dist-types/transports/manifest-cache.d.ts",
-			"import": "./dist/transport-manifest-cache.js",
-			"default": "./dist/transport-manifest-cache.js"
-		},
 		"./modules/clear-on-revocation": {
 			"types": "./dist-types/modules/clear-on-revocation/index.d.ts",
 			"import": "./dist/clear-on-revocation.js",
 			"default": "./dist/clear-on-revocation.js"
-		},
-		"./internal/catalogue-rule": {
-			"types": "./dist-types/modules/catalogue-rule.d.ts",
-			"import": "./dist/modules/catalogue-rule.js",
-			"default": "./dist/modules/catalogue-rule.js"
 		},
 		"./modules/script-loader": {
 			"types": "./dist-types/modules/script-loader/index.d.ts",
@@ -215,11 +190,6 @@
 			"import": "./dist/message.js",
 			"default": "./dist/message.js"
 		},
-		"./static": {
-			"types": "./dist-types/static.d.ts",
-			"import": "./dist/static.js",
-			"default": "./dist/static.js"
-		},
 		"./modules/window-debug": {
 			"types": "./dist-types/modules/window-debug/index.d.ts",
 			"import": "./dist/window-debug.js",
@@ -230,20 +200,10 @@
 			"import": "./dist/runtime.js",
 			"default": "./dist/runtime.js"
 		},
-		"./runtime/client-mode": {
-			"types": "./dist-types/runtime/client-mode.d.ts",
-			"import": "./dist/runtime/client-mode.js",
-			"default": "./dist/runtime/client-mode.js"
-		},
 		"./runtime/deferred-boot": {
 			"types": "./dist-types/runtime/deferred-boot.d.ts",
 			"import": "./dist/runtime/deferred-boot.js",
 			"default": "./dist/runtime/deferred-boot.js"
-		},
-		"./runtime/deferred-snapshot": {
-			"types": "./dist-types/runtime/deferred-snapshot.d.ts",
-			"import": "./dist/runtime/deferred-snapshot.js",
-			"default": "./dist/runtime/deferred-snapshot.js"
 		},
 		"./runtime/import-chunk": {
 			"types": "./dist-types/runtime/import-chunk.d.ts",
@@ -259,16 +219,6 @@
 			"types": "./dist-types/runtime/stand-in-kernel.d.ts",
 			"import": "./dist/runtime/stand-in-kernel.js",
 			"default": "./dist/runtime/stand-in-kernel.js"
-		},
-		"./runtime/storage-for": {
-			"types": "./dist-types/libs/storage-for.d.ts",
-			"import": "./dist/libs/storage-for.js",
-			"default": "./dist/libs/storage-for.js"
-		},
-		"./runtime/save-preload": {
-			"types": "./dist-types/runtime/save-preload.d.ts",
-			"import": "./dist/runtime/save-preload.js",
-			"default": "./dist/runtime/save-preload.js"
 		},
 		"./runtime/controls": {
 			"types": "./dist-types/runtime/controls.d.ts",
@@ -294,11 +244,6 @@
 			"types": "./dist-types/runtime/provider.d.ts",
 			"import": "./dist/runtime/provider.js",
 			"default": "./dist/runtime/provider.js"
-		},
-		"./runtime/script-loader-preload": {
-			"types": "./dist-types/runtime/script-loader-preload.d.ts",
-			"import": "./dist/runtime/script-loader-preload.js",
-			"default": "./dist/runtime/script-loader-preload.js"
 		},
 		"./runtime/script-server-start": {
 			"types": "./dist-types/runtime/script-server-start.d.ts",

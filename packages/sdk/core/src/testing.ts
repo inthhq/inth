@@ -48,10 +48,7 @@ export type { ConsentTesting } from './transports/testing';
  * @internal
  */
 export { assertNotProduction, createTestingMode } from './transports/testing';
-export {
-	createSessionTestingTransport,
-	territoryOf,
-} from './session-testing';
+export { createSessionTestingTransport, territoryOf } from './session-testing';
 export type { SessionTestingTransportOptions } from './session-testing';
 
 /**
