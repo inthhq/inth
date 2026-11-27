@@ -522,6 +522,13 @@ const switchControls = function switchControls(b: Builder): void {
 		if (siteOps.length === 0 && !hasSeparateOnSynthetic) {
 			continue;
 		}
+		const raw = switchValue(input, syntheticKey(q), {});
+		const value =
+			raw === 'unanswered' &&
+			input.policy.preselected &&
+			input.policy.duties.preselected === 'allowed'
+				? true
+				: raw;
 		push(b, {
 			group: `purpose:${q}`,
 			id: `purpose:${q}`,
@@ -530,7 +537,7 @@ const switchControls = function switchControls(b: Builder): void {
 			locked: false,
 			purposes: [q],
 			required: true,
-			value: switchValue(input, syntheticKey(q), {}),
+			value,
 		});
 		for (const op of ops) {
 			const consent = constraintsOf(input, op.key).filter(

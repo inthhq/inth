@@ -162,6 +162,7 @@ export const v3PresentationSchema = v.object({
 	close: v.boolean(),
 	container: v3ContainerSchema,
 	edgeStyle: v.picklist(CONSENT_EDGE_STYLES),
+	preselected: v.boolean(),
 });
 
 /** The resolved policy without `explain`. */

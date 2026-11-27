@@ -144,6 +144,7 @@ export const toClientPolicy = function toClientPolicy(
 		// Notice ids are qualified row ids (`${packId}:${rowId}`, §10.12).
 		notices: wire.notices.map((n) => ({ ...n })),
 		operations,
+		preselected: wire.presentation.preselected,
 		reaskAfter: init.envelopeInputs.reaskAfter,
 		rights: wire.rights.map((r) => ({
 			...r,

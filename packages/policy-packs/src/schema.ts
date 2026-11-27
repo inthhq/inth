@@ -527,6 +527,7 @@ export const ProjectConfigSchema = strictObject({
 				close: v.optional(v.boolean()),
 				container: ContainerSchema,
 				edgeStyle: v.optional(v.picklist(EDGE_STYLES)),
+				preselected: v.optional(v.boolean()),
 				where: v.optional(where),
 			})
 		)

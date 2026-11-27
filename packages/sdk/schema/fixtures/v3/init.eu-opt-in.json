@@ -69,7 +69,7 @@
 			"languagesOffer": ["en"],
 			"languageDefault": "en"
 		},
-		"hash": "policy:738e0a4bb7cd52a41b7753d7287f2f9d1eaf9c33eab1f34fc2803464884070e7",
+		"hash": "policy:608eaa9f331db912121214111645aa09ee42108c81cc541b7fc7e9442e9d0c6c",
 		"notices": [],
 		"operations": [
 			{
@@ -115,7 +115,8 @@
 				"position": "start",
 				"type": "card"
 			},
-			"edgeStyle": "inset"
+			"edgeStyle": "inset",
+			"preselected": false
 		},
 		"rights": [],
 		"signals": []

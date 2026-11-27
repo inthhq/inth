@@ -238,6 +238,7 @@ const toV3Policy = function toV3Policy(policy: ResolvedPolicy): V3Policy {
 			close: policy.close,
 			container: policy.container,
 			edgeStyle: policy.edgeStyle,
+			preselected: policy.preselected,
 		},
 		rights,
 		signals: policy.signals.map((s) => ({ ...s })),

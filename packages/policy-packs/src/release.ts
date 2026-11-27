@@ -379,6 +379,7 @@ const unorderedEnvelopeInputs = (
 	block: policy.block,
 	close: policy.close,
 	container: policy.container,
+	preselected: policy.preselected,
 	templateSet: policy.templateSet,
 	wording: artifact.config.wording ?? null,
 });

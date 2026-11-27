@@ -986,6 +986,7 @@ const resolveContainer = function resolveContainer(
 	container: Container;
 	edgeStyle: EdgeStyle;
 	close: boolean;
+	preselected: boolean;
 	conflict: string[] | null;
 } {
 	const candidates: {
@@ -995,6 +996,7 @@ const resolveContainer = function resolveContainer(
 			container: Container;
 			edgeStyle: EdgeStyle;
 			close: boolean;
+			preselected: boolean;
 		};
 		id: string;
 	}[] = [];
@@ -1013,6 +1015,7 @@ const resolveContainer = function resolveContainer(
 					close: entry.close === true,
 					container: entry.container,
 					edgeStyle: entry.edgeStyle ?? DEFAULT_EDGE_STYLE,
+					preselected: entry.preselected === true,
 				},
 			});
 		}
@@ -1024,6 +1027,7 @@ const resolveContainer = function resolveContainer(
 		conflict: picked.conflict,
 		container: picked.value?.container ?? DEFAULT_CONTAINER,
 		edgeStyle: picked.value?.edgeStyle ?? DEFAULT_EDGE_STYLE,
+		preselected: picked.value?.preselected ?? false,
 	};
 };
 
@@ -1263,6 +1267,8 @@ export const resolveDetailed = function resolveDetailed(
 		engine: artifact.engine,
 		notices,
 		operations: withRequires,
+		preselected:
+			container.preselected && merged.duties.preselected === 'allowed',
 		reaskAfter: artifact.config.reaskAfter,
 		rights,
 		signals,
