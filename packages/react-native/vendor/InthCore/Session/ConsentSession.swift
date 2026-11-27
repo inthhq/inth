@@ -333,18 +333,18 @@ public final class ConsentSession: @unchecked Sendable {
     // MARK: - Lifecycle: Start, Refresh, Age, Language, Identify, Clear
 
     public func start() async {
-        let (shouldFetchState, transport): (Bool, (any SessionTransport)?) = lock.withLock {
+        let (withoutMirror, shouldFetchState, transport): (Bool, Bool, (any SessionTransport)?) = lock.withLock {
             policiesUnconfigured = false
-            let withoutMirror = record.server == nil
+            let noMirror = record.server == nil
             let hasLegacy = resolvedLegacyInput != nil && !legacyImported
-            let knownWithoutMirror = withoutMirror && (
+            let knownWithoutMirror = noMirror && (
                 options.subjectId != nil || hasLegacy || (!minted && serverDiscarded)
             )
             if knownWithoutMirror, options.transport != nil {
                 awaiting.insert(.device)
                 stateConfirmed = false
             }
-            return (knownWithoutMirror && options.transport != nil, options.transport)
+            return (noMirror, knownWithoutMirror && options.transport != nil, options.transport)
         }
 
         async let stateTask: Void = {
@@ -367,7 +367,7 @@ public final class ConsentSession: @unchecked Sendable {
         }
 
         // One-time legacy import from pre-v4 storage (runs once per subject).
-        applyLegacyImportIfNeeded()
+        applyLegacyImportIfNeeded(withoutMirror: withoutMirror)
         recompute()
 
         if shouldFetchState {
@@ -2442,10 +2442,10 @@ public final class ConsentSession: @unchecked Sendable {
         if let g = stored.stateGen { stateGen = g }
     }
 
-    private func applyLegacyImportIfNeeded() {
+    private func applyLegacyImportIfNeeded(withoutMirror: Bool) {
         lock.withLock {
             guard !legacyImported, let policy = view?.policy else { return }
-            if let input = resolvedLegacyInput, record.server == nil {
+            if let input = resolvedLegacyInput, withoutMirror {
                 let imported = SessionLegacyImport.importRecords(input, policy: policy)
                 let known = Set(importRestrictions.map(\.requestId))
                 if record.decisions.isEmpty {
