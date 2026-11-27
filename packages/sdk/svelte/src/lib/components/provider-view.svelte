@@ -99,6 +99,8 @@
 				...(options as unknown as Parameters<typeof startOnServer>[0]),
 				prefetch: {
 					initialFirstPaint: fp.payload,
+					initialPolicyPending: false,
+					initialScriptRegistry: fp.init.scriptRegistry ?? null,
 					now: fp.now,
 				},
 			});

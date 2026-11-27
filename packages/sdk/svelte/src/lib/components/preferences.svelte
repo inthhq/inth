@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { allConsentNames } from '@inth/sdk/engine';
+	import type { AllConsentNames } from '@inth/sdk/engine';
 	import accordionStyles from '@inth/sdk/ui/styles/components/accordion';
 	import managerStyles from '@inth/sdk/ui/styles/components/consent-manager';
 	import switchStyles from '@inth/sdk/ui/styles/components/switch';
@@ -6,6 +8,7 @@
 	import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';
 	import type { SurfaceRowView } from '@inth/sdk/ui/utils/envelope-controller';
 
+	import { getConsentContext } from '../get-consent-context.svelte';
 	import { getThemeContext } from '../get-theme-context';
 	import { PreferenceItem, Switch } from '../primitives';
 	import {
@@ -29,12 +32,74 @@
 		class?: string;
 	} = $props();
 
+	const consent = getConsentContext();
 	const theme = getThemeContext();
 	setSessionSource('widget');
 	const surface = getSessionSurface();
 	const session = $derived(surface?.state ?? null);
+	const uid = $props.id();
 	const langOf = (lang: string | undefined) =>
 		lang === undefined || lang === session?.text.language ? undefined : lang;
+
+	const purposeKeyOf = (row: SurfaceRowView): AllConsentNames | null => {
+		if (row.kind !== 'purpose-switch') {
+			return null;
+		}
+		const name = row.id.startsWith('purpose:') ? row.id.slice(8) : row.id;
+		return (allConsentNames as readonly string[]).includes(name)
+			? (name as AllConsentNames)
+			: null;
+	};
+
+	const orderedRows = $derived.by((): readonly SurfaceRowView[] => {
+		const raw = session?.rowViews ?? [];
+		if (raw.length === 0) {
+			return raw;
+		}
+		const purposeRows: { order: number; row: SurfaceRowView }[] = [];
+		const otherRows: SurfaceRowView[] = [];
+		for (const row of raw) {
+			const purpose = purposeKeyOf(row);
+			if (purpose !== null) {
+				purposeRows.push({
+					order: allConsentNames.indexOf(purpose),
+					row,
+				});
+			} else {
+				otherRows.push(row);
+			}
+		}
+		purposeRows.sort((a, b) => a.order - b.order);
+		const sortedPurposes = purposeRows.map((entry) => entry.row);
+		const hasNecessary = sortedPurposes.some(
+			(row) => purposeKeyOf(row) === 'necessary'
+		);
+		const withNecessary: SurfaceRowView[] =
+			sortedPurposes.length > 0 && !hasNecessary
+				? [
+						{
+							checked: true,
+							children: [],
+							description:
+								session?.text.panelOf('necessary.description')?.text ||
+								consent.state.copy.consentTypes?.necessary?.description,
+							descriptionLang: session?.text.language,
+							disabled: true,
+							id: 'necessary',
+							kind: 'necessary-static',
+							lang: session?.text.language ?? 'en',
+							note: undefined,
+							noteLang: undefined,
+							title:
+								session?.text.panelOf('necessary.title')?.text ||
+								consent.state.copy.consentTypes?.necessary?.title ||
+								'Strictly Necessary',
+						},
+						...sortedPurposes,
+					]
+				: sortedPurposes;
+		return [...withNecessary, ...otherRows];
+	});
 
 	const noStyle = $derived(localNoStyle ?? theme.noStyle ?? false);
 
@@ -93,6 +158,8 @@
 </script>
 
 {#snippet sessionRow(row: SurfaceRowView)}
+	{@const noteId = row.note ? `${uid}-note-${row.id}` : undefined}
+	{@const isStatic = row.kind === 'necessary-static'}
 	<PreferenceItem.Root
 		class={noStyle ? '' : accordionStyles.item || ''}
 		noStyle
@@ -112,16 +179,22 @@
 			>
 				<Switch.Root
 					aria-label={row.title}
+					aria-describedby={noteId}
 					checked={row.checked}
-					onclick={() =>
-						surface?.actions('widget').toggle(row.id, !row.checked)}
+					onclick={() => {
+						if (!isStatic) {
+							surface?.actions('widget').toggle(row.id, !row.checked);
+						}
+					}}
 					disabled={row.disabled}
 					class={toggleStyle.className || ''}
 					style={toStyleAttributeValue(toggleStyle.style)}
 					data-size={noStyle ? undefined : 'small'}
-					data-inth-control={row.id}
+					data-inth-control={isStatic ? undefined : row.id}
 					data-testid={`consent-widget-switch-${row.id}`}
-					action={[sessionControl, { control: row.id, surface }]}
+					action={isStatic
+						? undefined
+						: [sessionControl, { control: row.id, surface }]}
 				>
 					<Switch.Control class={noStyle ? '' : switchStyles.track}>
 						<Switch.Thumb class={noStyle ? '' : switchStyles.thumb} />
@@ -144,6 +217,7 @@
 				{/if}
 				{#if row.note}
 					<p
+						id={noteId}
 						lang={langOf(row.noteLang)}
 						data-testid={`consent-widget-note-${row.id}`}
 					>
@@ -183,7 +257,7 @@
 			style={toStyleAttributeValue(accordionStyle.style)}
 			data-testid="consent-widget-accordion"
 		>
-			{#each session.rowViews as row (row.id)}
+			{#each orderedRows as row (row.id)}
 				{@render sessionRow(row)}
 			{/each}
 		</div>
