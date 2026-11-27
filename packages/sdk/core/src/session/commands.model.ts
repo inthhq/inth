@@ -387,12 +387,82 @@ const switchDecisions = function switchDecisions(
 /** Saved value of a switch in the envelope; `unanswered` counts as off. */
 const savedValue = (control: Control): boolean => control.value === true;
 
+const hasOperationSwitches = (env: Envelope, purposeId: string): boolean =>
+	env.controls.some(
+		(c) => c.kind === 'operation-switch' && c.parent === purposeId
+	);
+
+/**
+ * Decisions for untouched preselected switches, kept apart from explicit draft
+ * edits: under per-operation switches, grants only operation switches (never
+ * expanding a purpose switch); under per-purpose switches, grants the purpose
+ * switch.
+ */
+const preselectedDecisions = function preselectedDecisions(
+	policy: ResolvedPolicy,
+	state: SessionState,
+	env: Envelope,
+	excluded: ReadonlyMap<string, boolean> | ReadonlySet<string>
+): V3Decision[] {
+	const out: V3Decision[] = [];
+	for (const control of env.controls) {
+		if (
+			excluded.has(control.id) ||
+			control.disabled === true ||
+			control.value !== 'unanswered' ||
+			control.preselected !== true
+		) {
+			continue;
+		}
+		if (
+			control.kind === 'purpose-switch' &&
+			hasOperationSwitches(env, control.id)
+		) {
+			continue;
+		}
+		out.push(...switchDecisions(policy, state, env, control, true));
+	}
+	return out;
+};
+
+const filterPreselectedAgainstOff = function filterPreselectedAgainstOff(
+	preselected: readonly V3Decision[],
+	off: readonly V3Decision[]
+): V3Decision[] {
+	if (preselected.length === 0 || off.length === 0) {
+		return [...preselected];
+	}
+	const offKeys = new Set(off.map(decisionKey));
+	const offOrdinaryOps = new Set<string>();
+	const offPurposes = new Set<Purpose>();
+	for (const d of off) {
+		if (d.activity !== undefined) {
+			continue;
+		}
+		if (d.operation.startsWith(PURPOSE_PREFIX)) {
+			offPurposes.add(d.purpose);
+		} else {
+			offOrdinaryOps.add(d.operation);
+		}
+	}
+	return preselected.filter((d) => {
+		if (offKeys.has(decisionKey(d))) {
+			return false;
+		}
+		if (d.activity === undefined && !d.operation.startsWith(PURPOSE_PREFIX)) {
+			return !offOrdinaryOps.has(d.operation) && !offPurposes.has(d.purpose);
+		}
+		return true;
+	});
+};
+
 /**
  * save: the draft's switches turned off become `refuse`/`withdraw`, those
  * turned on become one `grant`; restrictive acts first. When
  * `includePreselected` is true (default for settings save), untouched enabled
  * switches with `value === 'unanswered'` and `preselected === true` are also
- * saved as grants, matching what the screen shows; untouched unanswered
+ * saved as grants at their own level (operations under per-operation switches,
+ * purposes otherwise), matching what the screen shows; untouched unanswered
  * switches without preselection stay unanswered.
  */
 export const saveActs = function saveActs(
@@ -401,7 +471,8 @@ export const saveActs = function saveActs(
 	env: Envelope,
 	draft: ReadonlyMap<string, boolean>,
 	controlId = 'save',
-	includePreselected = controlId === 'save'
+	includePreselected = controlId === 'save',
+	excludedPreselected?: ReadonlyMap<string, boolean> | ReadonlySet<string>
 ): ActDraft[] {
 	const off: V3Decision[] = [];
 	const on: V3Decision[] = [];
@@ -417,26 +488,24 @@ export const saveActs = function saveActs(
 			...switchDecisions(policy, state, env, control, value)
 		);
 	}
-	if (includePreselected) {
-		for (const control of env.controls) {
-			if (
-				draft.has(control.id) ||
-				control.disabled === true ||
-				control.value !== 'unanswered' ||
-				control.preselected !== true
-			) {
-				continue;
-			}
-			on.push(...switchDecisions(policy, state, env, control, true));
-		}
-	}
 	const offKeys = new Set(off.map(decisionKey));
+	const keptOn = on.filter((d) => !offKeys.has(decisionKey(d)));
+	if (includePreselected) {
+		keptOn.push(
+			...filterPreselectedAgainstOff(
+				preselectedDecisions(
+					policy,
+					state,
+					env,
+					excludedPreselected ?? draft
+				),
+				off
+			)
+		);
+	}
 	return [
 		...restrictiveActs(state, env, off, controlId),
-		...grantAct(
-			on.filter((d) => !offKeys.has(decisionKey(d))),
-			controlId
-		),
+		...grantAct(keptOn, controlId),
 	];
 };
 

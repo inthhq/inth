@@ -57,6 +57,7 @@ import type {
 	V3CommandBatch,
 	V3CommandsResponse,
 	V3CommandTarget,
+	V3Decision,
 	V3InitQuery,
 	V3State,
 	V3WireCommand,
@@ -7452,11 +7453,32 @@ const groupSaveByCapture = function groupSaveByCapture(
 
 const filterOutOffDecisions = (
 	expanding: readonly SubmittedDraft[],
-	offKeys: ReadonlySet<string>
+	offDecisions: readonly V3Decision[]
 ): SubmittedDraft[] => {
+	const offKeys = new Set(offDecisions.map(decisionKeyOf));
+	const offOrdinaryOps = new Set<string>();
+	const offPurposes = new Set<string>();
+	for (const d of offDecisions) {
+		if (d.activity !== undefined) {
+			continue;
+		}
+		if (d.operation.startsWith('purpose:')) {
+			offPurposes.add(d.purpose);
+		} else {
+			offOrdinaryOps.add(d.operation);
+		}
+	}
 	const out: SubmittedDraft[] = [];
 	for (const draft of expanding) {
-		const kept = draft.decisions?.filter((d) => !offKeys.has(decisionKeyOf(d)));
+		const kept = draft.decisions?.filter((d) => {
+			if (offKeys.has(decisionKeyOf(d))) {
+				return false;
+			}
+			if (d.activity === undefined && !d.operation.startsWith('purpose:')) {
+				return !offOrdinaryOps.has(d.operation) && !offPurposes.has(d.purpose);
+			}
+			return true;
+		});
 		if (kept !== undefined && kept.length === 0) {
 			continue;
 		}
@@ -7465,32 +7487,7 @@ const filterOutOffDecisions = (
 	return out;
 };
 
-const mergePreselectedIntoGroups = function mergePreselectedIntoGroups(
-	current: Envelope,
-	groups: ReadonlyMap<SessionCapture | undefined, Map<string, boolean>>,
-	submitted: ReadonlyMap<string, boolean>,
-	fallbackView?: SessionCapture
-): Map<SessionCapture | undefined, Map<string, boolean>> {
-	const merged = new Map<SessionCapture | undefined, Map<string, boolean>>();
-	for (const [seen, groupDraft] of groups) {
-		merged.set(seen, new Map(groupDraft));
-	}
-	const baseEnv = fallbackView?.envelope ?? current;
-	for (const control of baseEnv.controls) {
-		if (
-			submitted.has(control.id) ||
-			control.disabled === true ||
-			control.value !== 'unanswered' ||
-			control.preselected !== true
-		) {
-			continue;
-		}
-		const targetGroup = merged.get(fallbackView) ?? new Map<string, boolean>();
-		targetGroup.set(control.id, true);
-		merged.set(fallbackView, targetGroup);
-	}
-	return merged;
-};
+const EMPTY_DRAFT: ReadonlyMap<string, boolean> = new Map();
 
 const planMultiViewSave = function planMultiViewSave(
 	core: Core,
@@ -7502,38 +7499,41 @@ const planMultiViewSave = function planMultiViewSave(
 ): SavePlan {
 	const restrictive: SubmittedDraft[] = [];
 	const expanding: SubmittedDraft[] = [];
-	const offKeys = new Set<string>();
-	const merged = mergePreselectedIntoGroups(
-		current,
-		groups,
-		submitted,
-		fallbackView
-	);
-	for (const [seen, groupDraft] of merged) {
+	const offDecisions: V3Decision[] = [];
+	const entries: [
+		SessionCapture | undefined,
+		ReadonlyMap<string, boolean>,
+	][] = [...groups.entries()];
+	if (!groups.has(fallbackView)) {
+		entries.push([fallbackView, EMPTY_DRAFT]);
+	}
+	for (const [seen, groupDraft] of entries) {
 		const view = draftViewOf(core, seen);
 		const groupEnv = seen?.envelope ?? current;
+		const includePreselected = seen === fallbackView;
 		for (const draft of saveActs(
 			policy,
 			core.mirror,
 			groupEnv,
 			groupDraft,
 			'save',
-			false
+			includePreselected,
+			submitted
 		)) {
 			const tagged = view === undefined ? draft : { ...draft, view };
 			if (classifyAction(draft.action) === 'expanding') {
 				expanding.push(tagged);
 			} else {
 				for (const d of draft.decisions ?? []) {
-					offKeys.add(decisionKeyOf(d));
+					offDecisions.push(d);
 				}
 				restrictive.push(tagged);
 			}
 		}
 	}
-	const filtered = filterOutOffDecisions(expanding, offKeys);
+	const filtered = filterOutOffDecisions(expanding, offDecisions);
 	const views: ViewCheck[] = [];
-	for (const seen of merged.keys()) {
+	for (const [seen] of entries) {
 		if (seen === undefined) {
 			continue;
 		}
@@ -7569,7 +7569,7 @@ const planSave = function planSave(
 	if (groups === null) {
 		return { ok: false, reason: 'stale-view' };
 	}
-	if (groups.size > 1) {
+	if (groups.size > 1 || (groups.size === 1 && !groups.has(options.view))) {
 		return planMultiViewSave(
 			core,
 			policy,
