@@ -16,7 +16,7 @@
  * @internal
  */
 
-import { contractTwoHas } from '@inth/sdk/engine';
+import { applyExperimentTheme, contractTwoHas } from '@inth/sdk/engine';
 import type {
 	ConsentSnapshot,
 	KernelIABState,
@@ -527,6 +527,12 @@ const createClient = function createClient(
 								sessionView.firstLayer === 'choice')
 						);
 					},
+					theme: () =>
+						applyExperimentTheme(
+							options.theme,
+							options.experiment,
+							runtime.kernel.getSnapshot().experiment
+						),
 				});
 				for (const action of pendingSurfaceActions.splice(0)) {
 					if (action === 'accept') {
@@ -668,8 +674,34 @@ const createClient = function createClient(
 		}
 	};
 
+	const closeOptimistically = (): ConsentSnapshot['activeUI'] => {
+		const snap = runtime.kernel.getSnapshot();
+		const prior = snap.activeUI;
+		if (
+			!disposed &&
+			!snap.policyPending &&
+			!isIabPolicy(snap) &&
+			prior !== 'none'
+		) {
+			runtime.kernel.set.activeUI('none');
+			return prior;
+		}
+		return 'none';
+	};
+
+	const restoreIfClosed = (prior: ConsentSnapshot['activeUI']): void => {
+		if (
+			!disposed &&
+			prior !== 'none' &&
+			runtime.kernel.getSnapshot().activeUI === 'none'
+		) {
+			runtime.kernel.set.activeUI(prior);
+		}
+	};
+
 	const client: AstroEngineClient = {
 		async acceptAll() {
+			const prior = closeOptimistically();
 			if (!externalSession) {
 				await waitForPolicy();
 			}
@@ -684,15 +716,23 @@ const createClient = function createClient(
 					.getState()
 					.envelope?.controls.some((c) => c.kind === 'accept-all')
 			) {
-				await surfaces.legacy.press('accept-all');
+				const ok = await surfaces.legacy.press('accept-all');
 				if (!disposed) {
-					runtime.kernel.set.activeUI('none');
+					if (ok) {
+						runtime.kernel.set.activeUI('none');
+					} else {
+						restoreIfClosed(prior);
+					}
 				}
 				return;
 			}
 			const result = await runtime.kernel.commands.save('all');
-			if (result.ok && !disposed) {
-				runtime.kernel.set.activeUI('none');
+			if (!disposed) {
+				if (result.ok) {
+					runtime.kernel.set.activeUI('none');
+				} else {
+					restoreIfClosed(prior);
+				}
 			}
 		},
 		closeDialog() {
@@ -787,12 +827,22 @@ const createClient = function createClient(
 			if (!externalSession) {
 				await waitForPolicy();
 			}
-			const surfaces = await getSurfaces();
 			if (
 				disposed ||
 				(kind === 'preferences' &&
-					surfaces !== null &&
-					surfaces.controller.getState().envelope === null)
+					!externalSession &&
+					runtime.kernel.getSnapshot().policy === null)
+			) {
+				return;
+			}
+			const surfaces = await getSurfaces();
+			const envelope = surfaces?.controller.getState().envelope ?? null;
+			const hasConsentUi =
+				envelope !== null &&
+				(envelope.firstLayer !== 'none' || envelope.controls.length > 0);
+			if (
+				disposed ||
+				(kind === 'preferences' && surfaces !== null && !hasConsentUi)
 			) {
 				return;
 			}
@@ -826,6 +876,7 @@ const createClient = function createClient(
 		options,
 		ready: Promise.resolve(),
 		async rejectAll() {
+			const prior = closeOptimistically();
 			if (!externalSession) {
 				await waitForPolicy();
 			}
@@ -840,19 +891,28 @@ const createClient = function createClient(
 					.getState()
 					.envelope?.controls.some((c) => c.kind === 'reject-all')
 			) {
-				await surfaces.legacy.press('reject-all');
+				const ok = await surfaces.legacy.press('reject-all');
 				if (!disposed) {
-					runtime.kernel.set.activeUI('none');
+					if (ok) {
+						runtime.kernel.set.activeUI('none');
+					} else {
+						restoreIfClosed(prior);
+					}
 				}
 				return;
 			}
 			const result = await runtime.kernel.commands.save('none');
-			if (result.ok && !disposed) {
-				runtime.kernel.set.activeUI('none');
+			if (!disposed) {
+				if (result.ok) {
+					runtime.kernel.set.activeUI('none');
+				} else {
+					restoreIfClosed(prior);
+				}
 			}
 		},
 		runtime,
 		async save(consents: AstroConsentSaveInput) {
+			const prior = closeOptimistically();
 			if (externalSession) {
 				const surfaces = await getSurfaces();
 				if (surfaces) {
@@ -862,8 +922,12 @@ const createClient = function createClient(
 			}
 			await waitForPolicy();
 			const result = await runtime.kernel.commands.save(consents);
-			if (result.ok && !disposed) {
-				runtime.kernel.set.activeUI('none');
+			if (!disposed) {
+				if (result.ok) {
+					runtime.kernel.set.activeUI('none');
+				} else {
+					restoreIfClosed(prior);
+				}
 			}
 		},
 		get session() {
