@@ -56,6 +56,9 @@ import type { Theme } from '@inth/sdk-ui/theme';
  */
 export type ConsentModeName = 'hosted' | 'manifest';
 
+/** Named policy contract a script tag can opt into via `data-contract` or `inth.init({ contract })`. */
+export type ConsentContractName = 'policies';
+
 /** A built-in policy pack, by the name `policyRulePresets` exports it under. */
 export type PolicyPresetName = keyof typeof policyRulePresets;
 
@@ -395,7 +398,15 @@ export interface ConsentClientOptions extends ConsentClientBaseOptions {
  * serializable options, transport factories, callbacks, and DOM
  * containers that way.
  */
-export interface ScriptTagClientOptions extends ConsentClientBaseOptions {
+export interface ScriptTagClientOptions extends Omit<
+	ConsentClientBaseOptions,
+	'contract'
+> {
+	/**
+	 * Opt into the policies session contract. Script tags can pass `'policies'`
+	 * (or `data-contract="policies"` on the tag).
+	 */
+	contract?: ConsentClientBaseOptions['contract'] | ConsentContractName;
 	/**
 	 * Transport. A name picks one of the built-in modes; a factory from
 	 * `inth.manifest()` is used as is. Defaults to `manifest` when a
@@ -419,8 +430,10 @@ export interface ScriptTagClientOptions extends ConsentClientBaseOptions {
 /** Options for `@inth/sdk/hosted` and the default `inth.js` bundle. */
 export interface HostedConsentClientOptions extends Omit<
 	ScriptTagClientOptions,
-	'mode' | 'manifest' | 'manifestUrl'
+	'contract' | 'mode' | 'manifest' | 'manifestUrl'
 > {
+	/** `policyPacks()` from `@inth/sdk/hosted` or `@inth/sdk/session`. */
+	contract?: ConsentClientBaseOptions['contract'];
 	/** Defaults to hosted. Factories must have `kind: 'hosted'`. */
 	mode?: 'hosted' | HostedMode | ProviderTransportFactory;
 	/** Hosted bundles do not resolve manifests in the browser. */

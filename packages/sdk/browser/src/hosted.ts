@@ -20,6 +20,7 @@ export const createConsentClient = function createConsentClient(
 	options: WithProjectUrl<HostedConsentClientOptions>
 ): ConsentClient {
 	return createHostedConsentClient(options, {
+		loadSessionUI: () => import('./ui/session-ui'),
 		mountUI: mountConsentUI,
 		pkg: '@inth/sdk/hosted',
 	});

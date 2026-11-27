@@ -168,6 +168,8 @@ export interface SessionUIHandle {
 	controller: SurfaceController;
 	/** Opens the "Your Privacy Choices" dialog. */
 	openSettings: () => void;
+	/** Closes the "Your Privacy Choices" dialog and drops its draft. */
+	closeSettings: () => void;
 	destroy: () => void;
 }
 
@@ -1379,6 +1381,7 @@ export const mountSessionUI = function mountSessionUI(
 	render();
 
 	return {
+		closeSettings: () => controller.closeSettings(dialogHost),
 		controller,
 		destroy() {
 			destroyed = true;

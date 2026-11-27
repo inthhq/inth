@@ -31,6 +31,7 @@ import { isIABConfigured } from '@inth/sdk-core/runtime';
 import type {
 	ConsentRuntimeIABFactory,
 	GPPModuleLoader,
+	RuntimeContract,
 	RuntimeGPPOptions,
 } from '@inth/sdk-core/runtime';
 import {
@@ -53,7 +54,6 @@ import type {
 	ScriptTagClientOptions,
 	ConsentModeName,
 	ConsentSaveInput,
-	ConsentUIHandle,
 	ConsentUIMounter,
 	ConsentUIOptions,
 } from './consent-client.model';
@@ -62,6 +62,14 @@ import { createDeferred } from './create-deferred';
 import { createBrowserRuntime } from './create-runtime';
 import { hasDecided } from './has-decided';
 import { ACTION_ATTRIBUTE, PREFERENCES_HASH } from './page-actions.model';
+import {
+	mountClientSessionUI,
+	sessionOf,
+} from './ui/mount-client-session-ui';
+import type {
+	ClientSessionUIHandle,
+	SessionUILoader,
+} from './ui/mount-client-session-ui';
 import {
 	closeOptInConfirmation,
 	closeOptOutConfirmation,
@@ -97,10 +105,20 @@ export interface CreateConsentClientContext {
 	createIAB?: ConsentRuntimeIABFactory;
 	/** Loads `@inth/sdk/iab/gpp`. Only the script-tag global supplies it. */
 	loadGPP?: GPPModuleLoader;
+	/** Whether `inth.gpp.js` has already provided a GPP module. */
+	gppProvided?: () => boolean;
 	/** The `gpp` option when the page sets none. Off unless an entry sets it. */
 	defaultGPP?: RuntimeGPPOptions | boolean;
 	/** Mounts the prebuilt UI. Absent in the headless build. */
 	mountUI?: ConsentUIMounter;
+	/** Loads the session UI (`mountSessionUI`). Absent in headless builds. */
+	loadSessionUI?: SessionUILoader;
+	/**
+	 * Resolves `contract: 'policies'` into a `RuntimeContract`. Only the
+	 * hosted script-tag build supplies it so ESM contract-1 entries keep
+	 * the session kernel out of their graph.
+	 */
+	resolvePoliciesContract?: () => RuntimeContract;
 	/**
 	 * The launcher slot the prebuilt UI's trigger reads. Only the
 	 * script-tag global uses it; see `GlobalApiBase.publishDevToolsLauncher`.
@@ -228,13 +246,111 @@ const sameOptOutState = function sameOptOutState(
 	);
 };
 
+const sameGates = function sameGates(
+	left: ConsentSnapshot['gates'],
+	right: ConsentSnapshot['gates']
+): boolean {
+	if (left === right) {
+		return true;
+	}
+	if (!(left && right) || left.size !== right.size) {
+		return false;
+	}
+	for (const [key, gate] of left) {
+		if (right.get(key)?.open !== gate.open) {
+			return false;
+		}
+	}
+	return true;
+};
+
+const hasSessionDecision = function hasSessionDecision(
+	kernel: ConsentClient['kernel']
+): boolean {
+	const session = sessionOf(kernel);
+	if (!session) {
+		return false;
+	}
+	const { state } = session;
+	return (
+		state.grants.length > 0 ||
+		state.refusals.length > 0 ||
+		state.objections.length > 0 ||
+		state.rights.length > 0 ||
+		state.acknowledgements.length > 0
+	);
+};
+
+const resolveClientContract = function resolveClientContract(
+	contract: ScriptTagClientOptions['contract'],
+	context: CreateConsentClientContext,
+	pkg: string
+): RuntimeContract | undefined {
+	if (contract === undefined) {
+		return undefined;
+	}
+	if (contract === 'policies') {
+		if (!context.resolvePoliciesContract) {
+			throw new Error(
+				`${pkg}: \`contract: 'policies'\` is only supported in the hosted script-tag build (inth.js / inth.hosted.js). Pass \`policyPacks()\` in ES modules.`
+			);
+		}
+		return context.resolvePoliciesContract();
+	}
+	return contract;
+};
+
+/**
+ * Refuse options that do not run on the policies session yet so an opted-in
+ * page fails plainly at `init` instead of running half of a feature.
+ */
+// oxlint-disable-next-line complexity -- One explicit check per unsupported option.
+const assertSessionOptionsSupported = function assertSessionOptionsSupported(
+	options: Omit<ScriptTagClientOptions, 'mode'>,
+	context: CreateConsentClientContext,
+	pkg: string
+): void {
+	const unsupported = (option: string): never => {
+		throw new Error(
+			`${pkg}: \`${option}\` is not supported with the policies contract yet.`
+		);
+	};
+	if (options.experiment !== undefined) {
+		unsupported('experiment');
+	}
+	if (options.consentSource !== undefined) {
+		unsupported('consentSource');
+	}
+	if (
+		(options.iab && options.iab.enabled !== false) ||
+		(context.createIAB !== undefined &&
+			options.iab !== false &&
+			options.iab?.enabled !== false)
+	) {
+		unsupported('iab');
+	}
+	if (
+		(options.gpp !== undefined && options.gpp !== false) ||
+		(context.gppProvided?.() === true && options.gpp !== false)
+	) {
+		unsupported('gpp');
+	}
+	if (options.user !== undefined) {
+		unsupported('user');
+	}
+	if (options.userConsent !== undefined) {
+		unsupported('userConsent');
+	}
+};
+
 /**
  * Create the page's consent client without starting it.
  *
  * Construction has no DOM or storage effects. Call {@link ConsentClient.start}
  * to hydrate stored records, resolve the policy and mount the UI.
  *
- * @throws {Error} When `options.iab` is on in an entry without IAB.
+ * @throws {Error} When `options.iab` is on in an entry without IAB, or when
+ * an option unsupported by the policies contract is configured.
  */
 // oxlint-disable-next-line max-lines-per-function -- One cohesive lifecycle: construct, start, dispose.
 export const createConsentClientWith = function createConsentClientWith(
@@ -242,6 +358,11 @@ export const createConsentClientWith = function createConsentClientWith(
 	mode: ResolvedMode,
 	context: CreateConsentClientContext = {}
 ): ConsentClient {
+	const pkg = options.pkg ?? context.pkg ?? '@inth/sdk';
+	const resolvedContract = resolveClientContract(options.contract, context, pkg);
+	if (resolvedContract) {
+		assertSessionOptionsSupported(options, context, pkg);
+	}
 	if (options.iab && options.iab.enabled !== false && !context.createIAB) {
 		throw new Error('@inth/sdk: IAB requires the @inth/sdk/iab-client entry.');
 	}
@@ -255,17 +376,17 @@ export const createConsentClientWith = function createConsentClientWith(
 			enabled: options.enabled,
 			experiment: options.experiment,
 			experimentalScriptRegistry: options.experimentalScriptRegistry,
-			gpp: options.gpp ?? context.defaultGPP,
+			gpp: resolvedContract ? undefined : (options.gpp ?? context.defaultGPP),
 			i18n: options.i18n,
 			iab: context.createIAB ? (options.iab ?? { enabled: true }) : undefined,
 			iframeBlocker: options.iframeBlocker,
-			loadGPP: context.loadGPP,
+			loadGPP: resolvedContract ? undefined : context.loadGPP,
 			mode: mode.factory,
 			networkBlocker: options.networkBlocker,
 			nonce: options.nonce,
 			overrides: options.overrides,
 			persistence: options.persistence,
-			pkg: options.pkg ?? context.pkg ?? '@inth/sdk',
+			pkg,
 			prefetch: options.prefetch,
 			presentation: options.presentation,
 			reloadOnConsentRevoked: options.reloadOnConsentRevoked,
@@ -277,7 +398,7 @@ export const createConsentClientWith = function createConsentClientWith(
 			userConsent: options.userConsent,
 			vendors: options.vendors,
 		},
-		options
+		{ contract: resolvedContract, projectUrl: options.projectUrl }
 	);
 	const { kernel } = runtime;
 	// Inert tags own the vendor slugs they name, the way scripts, rules and
@@ -345,7 +466,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		completeReady(snapshot);
 	};
 
-	let ui: ConsentUIHandle | null = null;
+	let ui: ClientSessionUIHandle | null = null;
 	let started = false;
 	let disposed = false;
 	let detachPageActions: (() => void) | null = null;
@@ -390,7 +511,12 @@ export const createConsentClientWith = function createConsentClientWith(
 	const initial = kernel.getSnapshot();
 	let lastActiveUI: KernelActiveUI = initial.activeUI;
 	let lastConsents = initial.effectivePermissions;
+	let lastGates = initial.gates;
 	let lastHasConsented = initial.explicitChoice;
+	let lastSessionDecided =
+		CONTRACT_TWO_BUILD && initial.contract === 2
+			? hasSessionDecision(kernel)
+			: false;
 	let lastOptOutState = resolveOptOut(initial, getOptOutReceiptData(kernel));
 	let lastVendorChoice = initial.vendorChoice;
 	let lastVendors = initial.vendors;
@@ -398,9 +524,15 @@ export const createConsentClientWith = function createConsentClientWith(
 		snapshot: ConsentSnapshot
 	): void {
 		const optOutState = resolveOptOut(snapshot, getOptOutReceiptData(kernel));
+		const sessionDecided =
+			CONTRACT_TWO_BUILD && snapshot.contract === 2
+				? hasSessionDecision(kernel)
+				: false;
 		if (
 			snapshot.effectivePermissions === lastConsents &&
+			sameGates(snapshot.gates, lastGates) &&
 			snapshot.explicitChoice === lastHasConsented &&
+			sessionDecided === lastSessionDecided &&
 			sameOptOutState(optOutState, lastOptOutState) &&
 			snapshot.vendorChoice === lastVendorChoice &&
 			snapshot.vendors === lastVendors
@@ -408,7 +540,9 @@ export const createConsentClientWith = function createConsentClientWith(
 			return;
 		}
 		lastConsents = snapshot.effectivePermissions;
+		lastGates = snapshot.gates;
 		lastHasConsented = snapshot.explicitChoice;
+		lastSessionDecided = sessionDecided;
 		lastOptOutState = optOutState;
 		lastVendorChoice = snapshot.vendorChoice;
 		lastVendors = snapshot.vendors;
@@ -454,19 +588,33 @@ export const createConsentClientWith = function createConsentClientWith(
 	const closeSurfaces = (): void => {
 		closeOptInConfirmation(kernel);
 		closeOptOutConfirmation(kernel);
+		ui?.closeSettings?.();
 		showConsentSurface(kernel, 'none');
 	};
 	const openDialog = (): void => {
 		closeOptInConfirmation(kernel);
 		closeOptOutConfirmation(kernel);
 		showConsentSurface(kernel, 'dialog');
+		ui?.openSettings?.();
 	};
 	const showBanner = (): void => {
 		closeOptInConfirmation(kernel);
 		closeOptOutConfirmation(kernel);
 		showConsentSurface(kernel, 'banner');
 	};
-	const optOut = (): Promise<OptOutResult> => optOutConsentSurface(kernel);
+	const optOut = async (): Promise<OptOutResult> => {
+		const snapshot = kernel.getSnapshot();
+		if (CONTRACT_TWO_BUILD && snapshot.contract === 2) {
+			const result = await kernel.commands.optOut({
+				uiSource: snapshot.activeUI,
+			});
+			if (!result.ok && result.reason === 'not-available') {
+				openDialog();
+			}
+			return result;
+		}
+		return optOutConsentSurface(kernel);
+	};
 	const saveSelection = (input: SaveInput): Promise<SaveResult> => {
 		closeOptOutConfirmation(kernel);
 		return saveConsentSurface(kernel, () =>
@@ -529,7 +677,10 @@ export const createConsentClientWith = function createConsentClientWith(
 		event.preventDefault();
 		switch (action) {
 			case 'accept': {
-				if (kernel.getSnapshot().policyRule.model === 'iab') {
+				const snapshot = kernel.getSnapshot();
+				if (CONTRACT_TWO_BUILD && snapshot.contract === 2) {
+					void acceptAll();
+				} else if (snapshot.policyRule.model === 'iab') {
 					void saveIAB('acceptAll');
 				} else {
 					void saveConsentSurfaceWithOptInCheck(
@@ -554,7 +705,15 @@ export const createConsentClientWith = function createConsentClientWith(
 					undefined,
 					resolvedPresentation()?.optOutLink
 				);
-				void activateOptOutLink(kernel, variant);
+				if (CONTRACT_TWO_BUILD && kernel.getSnapshot().contract === 2) {
+					if (variant === 'privacy-choices') {
+						openDialog();
+					} else {
+						void optOut();
+					}
+				} else {
+					void activateOptOutLink(kernel, variant);
+				}
 				break;
 			}
 			case 'dismiss': {
@@ -632,9 +791,17 @@ export const createConsentClientWith = function createConsentClientWith(
 			);
 		},
 		hasConsented() {
-			return hasDecided(kernel.getSnapshot());
+			const snapshot = kernel.getSnapshot();
+			return CONTRACT_TWO_BUILD && snapshot.contract === 2
+				? hasSessionDecision(kernel)
+				: hasDecided(snapshot);
 		},
 		async identify(user: KernelUser) {
+			if (resolvedContract) {
+				throw new Error(
+					`${pkg}: \`identify\` is not supported with the policies contract yet.`
+				);
+			}
 			await runtime.identify(user);
 		},
 		isVendorAllowed(vendorId: string) {
@@ -646,16 +813,29 @@ export const createConsentClientWith = function createConsentClientWith(
 		kernel,
 		mode: mode.name,
 		mountUI(uiOptions?: ConsentUIOptions) {
+			const resolvedUIOptions =
+				uiOptions ?? (options.ui === false ? undefined : options.ui);
+			if (resolvedContract) {
+				if (!context.loadSessionUI) {
+					throw new Error(
+						'@inth/sdk: this build is headless. Load inth.js, or import `mountSessionUI` from "@inth/sdk".'
+					);
+				}
+				ui?.destroy();
+				ui = mountClientSessionUI(
+					client,
+					resolvedUIOptions,
+					context.loadSessionUI
+				);
+				return ui;
+			}
 			if (!context.mountUI) {
 				throw new Error(
 					'@inth/sdk: this build is headless. Load inth.js, or import `mountConsentUI` from "@inth/sdk".'
 				);
 			}
 			ui?.destroy();
-			ui = context.mountUI(
-				client,
-				uiOptions ?? (options.ui === false ? undefined : options.ui)
-			);
+			ui = context.mountUI(client, resolvedUIOptions);
 			return ui;
 		},
 		on(event, listener) {
@@ -698,15 +878,21 @@ export const createConsentClientWith = function createConsentClientWith(
 		rejectAll,
 		runtime,
 		save(consents: ConsentSaveInput) {
-			if (kernel.getSnapshot().policyRule.model === 'iab') {
+			const snapshot = kernel.getSnapshot();
+			if (snapshot.policyRule.model === 'iab') {
 				emit('error', new Error('Use saveIAB() to confirm IAB preferences.'));
 				return Promise.resolve({ ok: false });
 			}
 			const { vendors, ...rest } = consents;
-			const allowed = new Set<string>(categories());
-			const selection: Exclude<SaveInput, string> = Object.fromEntries(
-				Object.entries(rest).filter(([name]) => allowed.has(name))
-			);
+			const selection: Exclude<SaveInput, string> =
+				CONTRACT_TWO_BUILD && snapshot.contract === 2
+					? { ...rest }
+					: (() => {
+							const allowed = new Set<string>(categories());
+							return Object.fromEntries(
+								Object.entries(rest).filter(([name]) => allowed.has(name))
+							);
+						})();
 			if (vendors) {
 				selection.vendors = { ...vendors };
 			}
@@ -776,7 +962,10 @@ export const createConsentClientWith = function createConsentClientWith(
 			detachPageActions = () => {
 				document.removeEventListener('click', onPageClick);
 			};
-			if (options.ui === false || !context.mountUI) {
+			if (
+				options.ui === false ||
+				(resolvedContract ? !context.loadSessionUI : !context.mountUI)
+			) {
 				return;
 			}
 			// A script in `<head>` runs before `<body>` exists; the runtime can
@@ -802,6 +991,11 @@ export const createConsentClientWith = function createConsentClientWith(
 			return kernel.subscribe(listener);
 		},
 		async syncUserConsent(value) {
+			if (resolvedContract) {
+				throw new Error(
+					`${pkg}: \`userConsent\` is not supported with the policies contract yet.`
+				);
+			}
 			runtime.syncUserConsent(value);
 			if (
 				value !== null &&
