@@ -246,9 +246,11 @@ enum PolicyDigest {
                 normalized.append((nfc(key), entry))
             }
             normalized.sort { compareUTF16($0.key, $1.key) }
-            for index in 1 ..< normalized.count {
-                if normalized[index - 1].key.utf8.elementsEqual(normalized[index].key.utf8) {
-                    throw Policy.Error.duplicateKey(normalized[index].key)
+            if normalized.count > 1 {
+                for index in 1 ..< normalized.count {
+                    if normalized[index - 1].key.utf8.elementsEqual(normalized[index].key.utf8) {
+                        throw Policy.Error.duplicateKey(normalized[index].key)
+                    }
                 }
             }
             out.append("{")
@@ -295,9 +297,11 @@ enum PolicyDigest {
                 normalized.append((nfc(key), entry))
             }
             normalized.sort { compareUTF16($0.key, $1.key) }
-            for index in 1 ..< normalized.count {
-                if normalized[index - 1].key.utf8.elementsEqual(normalized[index].key.utf8) {
-                    throw Policy.Error.duplicateKey(normalized[index].key)
+            if normalized.count > 1 {
+                for index in 1 ..< normalized.count {
+                    if normalized[index - 1].key.utf8.elementsEqual(normalized[index].key.utf8) {
+                        throw Policy.Error.duplicateKey(normalized[index].key)
+                    }
                 }
             }
             out.append("{")
