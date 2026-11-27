@@ -3239,7 +3239,7 @@ const reportExperimentFirstLayer = function reportExperimentFirstLayer(
 		core.transport,
 		buildSessionExperimentImpression({
 			assignment,
-			property: core.options.property ?? null,
+			property: core.property,
 			sdk: sdkName(core),
 			shown: shownFor(core),
 			subjectId: core.subjectId,
