@@ -620,6 +620,8 @@ interface OtherDoc {
 
 /** Storage as one transaction reads it. */
 interface World {
+	/** The raw JSON read from `ownKey`, or `null` when absent. */
+	raw: string | null;
 	/** The document this tab writes: the shared one, or its own. */
 	doc: OutboxDoc;
 	others: OtherDoc[];
@@ -1047,6 +1049,7 @@ export const createOutbox = function createOutbox(
 			others,
 			pending: [],
 			pendingKeys: [],
+			raw,
 			stalePending: new Set(),
 			stored,
 		};
@@ -1422,7 +1425,17 @@ export const createOutbox = function createOutbox(
 			}
 		}
 		const clearing = pendingClear;
-		const stored = write(JSON.stringify(doc));
+		const emptyUnwritten =
+			w.raw === null &&
+			writable &&
+			clearing === null &&
+			doc.acts.length === 0 &&
+			doc.clearGen === 0 &&
+			Object.keys(doc.streams).length === 0 &&
+			Object.keys(doc.origins ?? {}).length === 0 &&
+			doc.fromPending === undefined &&
+			doc.listedStored === undefined;
+		const stored = emptyUnwritten ? true : write(JSON.stringify(doc));
 		writable = stored;
 		// A gone tab's key, unchanged since read, whose acts storage recorded before this write.
 		for (const { key: k, raw } of stored && layout === 'shared'

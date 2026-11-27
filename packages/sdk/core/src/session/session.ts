@@ -1925,9 +1925,13 @@ const syncStored = function syncStored(
 		if (core.minted && storedSubject !== undefined && !ownActs) {
 			core.subjectId = storedSubject;
 			core.minted = false;
-			adoptRecord(core, found);
-			core.stateConfirmed = true;
-			core.awaiting.delete('device');
+			if (core.outbox.layout === 'tab') {
+				adoptShared(core, found);
+			} else {
+				adoptRecord(core, found);
+				core.stateConfirmed = true;
+				core.awaiting.delete('device');
+			}
 		}
 		return reset;
 	}
@@ -2017,7 +2021,15 @@ const resetSession = function resetSession(core: Core, clearGen: number): void {
 	core.localAhead = false;
 	core.personAhead = false;
 	core.aheadOf = null;
-	if (core.options.subjectId === undefined && !core.outbox.detached) {
+	if (
+		core.options.subjectId === undefined &&
+		!core.outbox.detached &&
+		(!core.minted ||
+			core.server !== null ||
+			core.deviceState !== null ||
+			core.stateGen > 0 ||
+			actsOf(core).length > 0)
+	) {
 		core.subjectId = core.uuid();
 		core.minted = true;
 	}
@@ -3180,16 +3192,48 @@ const refetch = async function refetch(
 };
 
 /**
+ * Whether this session holds anything to persist in record v4: a prior stored
+ * or explicit subject, signed-in state, confirmed server state, queued or
+ * mirrored acts, imported/legacy restrictions, delivered notices, pending or
+ * cancelled two-step lifts, or receipts. A fresh visitor who has made no
+ * choice and sent no signal leaves no identifier in storage or cookies.
+ */
+const hasStateToPersist = (core: Core): boolean =>
+	!core.minted ||
+	core.identityToken !== null ||
+	core.personState !== null ||
+	core.deviceState !== null ||
+	core.stateGen > 0 ||
+	core.importRestrictions.length > 0 ||
+	Object.keys(core.legacyDecisions).length > 0 ||
+	Object.keys(core.deliveredNotices).length > 0 ||
+	core.lifts.size > 0 ||
+	core.cancelledLifts.size > 0 ||
+	core.actReceipts.size > 0 ||
+	core.receiptKeys.size > 0 ||
+	core.mirror.grants.length > 0 ||
+	core.mirror.refusals.length > 0 ||
+	core.mirror.objections.length > 0 ||
+	core.mirror.rights.length > 0 ||
+	core.mirror.signals.length > 0 ||
+	core.mirror.pendingLifts.length > 0 ||
+	actsOf(core).some((a) => isMirrored(a) && belongs(core, a));
+
+/**
  * Whether a recompute writes the stored record: never when the caller asked
- * not to, after a reset from another tab, or while an external platform owns
- * consent (its permissions are never stored).
+ * not to, after a reset from another tab, while an external platform owns
+ * consent (its permissions are never stored), or before there is any state to
+ * remember.
  */
 const shouldPersistAfterRecompute = (
 	core: Core,
 	options: { persist?: boolean },
 	reset: boolean
 ): boolean =>
-	options.persist !== false && !reset && core.externalPermissions === null;
+	options.persist !== false &&
+	!reset &&
+	core.externalPermissions === null &&
+	hasStateToPersist(core);
 
 const recompute = function recompute(
 	core: Core,
@@ -4575,6 +4619,24 @@ const joinSeenClears = function joinSeenClears(core: Core): void {
 			(core.outbox.clearPending && seen === core.clearGen))
 	) {
 		recompute(core, { persist: false });
+		return;
+	}
+	if (core.minted && core.store !== null && !core.epochPending) {
+		const found = core.outbox.detached ? null : readRecord(core);
+		const storedSubject =
+			found !== null &&
+			(found.clearGen ?? 0) >= core.clearGen &&
+			recordOfProperty(core, found)
+				? found.subject?.subjectId
+				: undefined;
+		if (
+			storedSubject !== undefined &&
+			storedSubject !== core.subjectId &&
+			!actsOf(core).some((a) => a.subjectId === core.subjectId)
+		) {
+			core.subjectId = storedSubject;
+			core.minted = false;
+		}
 	}
 };
 
@@ -4933,6 +4995,7 @@ const submit = async function submit(
 	if (core.view === null) {
 		return { ok: false, reason: 'policy-pending' };
 	}
+	joinSeenClears(core);
 	// Capture the view's observation once before any enqueue or flush; it is
 	// never recomputed afterwards.
 	const observed = observedFor(core, ctx);
