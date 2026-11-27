@@ -20,10 +20,10 @@ const val OPT_OUT_REPROMPT_WAIT_MS: Long = 366L * 86_400_000L
 
 /** Restriction reason labels carried on [ConsentSnapshot.restrictions]. */
 object RestrictionReasons {
+	const val EXPLICIT_DENIAL: String = "explicit-denial"
 	const val GPC: String = "gpc"
 	const val OPT_OUT: String = "opt-out"
 	const val STRICT_SCOPE: String = "strict-scope"
-	const val PROHIBITED: String = "prohibited"
 }
 
 /** How an honored opt-out was recorded or is currently enforced. */

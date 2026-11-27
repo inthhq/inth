@@ -26,7 +26,10 @@ export type {
 	WireCommand,
 	WireDecision,
 } from './commit-payload.model';
-export { COMMIT_FAILURE_REASONS } from './commit-payload.model';
+export {
+	COMMIT_FAILURE_REASONS,
+	PRESS_FAILURE_REASONS,
+} from './commit-payload.model';
 export type {
 	GlobalVendorList,
 	GVLDataCategory,
