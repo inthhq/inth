@@ -234,8 +234,9 @@ export interface ResolveRequestConsentOptions {
 	 * paint on `initialFirstPaint`:
 	 * gates from the visitor's restrictions alone, the first layer and the
 	 * tap outcomes, or grants too with a verified `firstPaintInput.state`.
-	 * A resolver that throws falls back to the request this mode makes
-	 * without it.
+	 * If `/v1/consent/init` answers a non-schema-3 body or the resolver throws,
+	 * `onError` is called and the request-only state is returned with closed
+	 * gates and no contract-1 fallback.
 	 */
 	firstPaint?: FirstPaintResolver;
 	/**

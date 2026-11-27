@@ -9,8 +9,9 @@ import type { ConsentSessionOptions } from './session';
 export type PolicyPacksOptions = Omit<ConsentSessionOptions, 'contract'>;
 
 /**
- * Run the policy-packs session: `/init` is asked for contract 2, and the
- * contract-1 kernel loads only when the backend answers contract 1.
+ * Run the policy-packs session: `/v1/consent/init` is asked for wire schema 3,
+ * and a non-schema-3 answer fails start with closed gates instead of falling
+ * back to contract 1.
  *
  * @example
  * ```ts
