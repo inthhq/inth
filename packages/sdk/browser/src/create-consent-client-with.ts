@@ -626,7 +626,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		kernel.events.on('command:error', ({ command, error }) => {
 			emit('error', error);
 			if (command === 'init' && resolvedContract) {
-				failReady(error);
+				failReady(error instanceof Error ? error : new Error(String(error)));
 			}
 		}),
 		kernel.events.on('surface:shown', ({ type: _type, ...impression }) => {
