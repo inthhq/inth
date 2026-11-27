@@ -9,9 +9,9 @@ import type { ConsentKernel } from '@inth/sdk-core';
 import { onKernelSession } from '@inth/sdk-core/iab-support';
 import type { ConsentSession } from '@inth/sdk-core/session';
 
+import type { GPPHandle, GPPRuntimeDependencies } from '../gpp/create-gpp';
 import { createGPPCmpApi } from '../gpp/create-gpp-cmp-api';
 import type { GPPSectionState, GPPState } from '../gpp/create-gpp-cmp-api';
-import type { GPPHandle, GPPRuntimeDependencies } from '../gpp/create-gpp';
 import type { GPPPingData } from '../gpp/gpp-api.model';
 import { encodeUSSection } from '../gpp/gpp-encoder.model';
 import type { USSectionValues } from '../gpp/gpp-encoder.model';

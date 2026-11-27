@@ -19,7 +19,9 @@ export interface ConfirmedTcfSignals {
 	readonly publisherRestrictions?: readonly PublisherRestriction[];
 }
 
-const registeredVendorId = (vendorId: number | string | undefined): number | null => {
+const registeredVendorId = (
+	vendorId: number | string | undefined
+): number | null => {
 	if (vendorId === undefined) {
 		return null;
 	}
