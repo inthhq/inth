@@ -1,0 +1,338 @@
+/**
+ * Plain-data validation and canonicalization for `iab-tcf` v1 adapter options.
+ * Mirrors the TCF 2.2+ shapes (`CreateIABOptions`, `PublisherRestriction`,
+ * `AdditionalConsentConfig`) with no import from `@inth/sdk/iab`.
+ */
+
+const MIN_CMP_ID = 2;
+const MAX_CMP_ID = 4095;
+const MIN_CMP_VERSION = 0;
+const MAX_CMP_VERSION = 4095;
+const MIN_PURPOSE_ID = 1;
+const MAX_PURPOSE_ID = 63;
+const MIN_VENDOR_ID = 1;
+const MAX_VENDOR_ID = 65_535;
+const CONSENT_ONLY_PURPOSES = new Set([1, 3, 4, 5, 6]);
+const COUNTRY_CODE_PATTERN = /^[A-Za-z]{2}$/u;
+
+const ALLOWED_TOP_KEYS = new Set([
+	'cmpId',
+	'cmpVersion',
+	'publisherCountryCode',
+	'vendors',
+	'publisherRestrictions',
+	'additionalConsent',
+]);
+
+const ALLOWED_RESTRICTION_KEYS = new Set([
+	'purposeId',
+	'restrictionType',
+	'vendorIds',
+]);
+
+const ALLOWED_ADDITIONAL_CONSENT_KEYS = new Set(['providers', 'url']);
+
+export interface TcfOptionIssue {
+	field: string;
+	reason: string;
+}
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+	value !== null && typeof value === 'object' && !Array.isArray(value);
+
+const isIntInRange = (value: unknown, min: number, max: number): boolean =>
+	typeof value === 'number' &&
+	Number.isInteger(value) &&
+	value >= min &&
+	value <= max;
+
+const isPositiveSafeInt = (value: unknown): value is number =>
+	typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
+
+const validatePositiveIntList = function validatePositiveIntList(
+	value: unknown,
+	field: string,
+	issues: TcfOptionIssue[]
+): void {
+	if (!Array.isArray(value)) {
+		issues.push({ field, reason: 'must be an array of positive integers' });
+		return;
+	}
+	const seen = new Set<number>();
+	for (const item of value) {
+		if (!isPositiveSafeInt(item)) {
+			issues.push({
+				field,
+				reason: 'entries must be positive integers',
+			});
+			return;
+		}
+		if (seen.has(item)) {
+			issues.push({ field, reason: `duplicate id ${item}` });
+			return;
+		}
+		seen.add(item);
+	}
+};
+
+interface ValidRestriction {
+	purposeId: number;
+	restrictionType: 0 | 1 | 2;
+	vendorIds: number[];
+}
+
+const checkRestrictionEntry = function checkRestrictionEntry(
+	entry: unknown,
+	index: number,
+	issues: TcfOptionIssue[]
+): ValidRestriction | null {
+	const prefix = `publisherRestrictions.${index}`;
+	if (!isPlainObject(entry)) {
+		issues.push({ field: prefix, reason: 'must be an object' });
+		return null;
+	}
+	let valid = true;
+	for (const key of Object.keys(entry)) {
+		if (!ALLOWED_RESTRICTION_KEYS.has(key)) {
+			issues.push({
+				field: `${prefix}.${key}`,
+				reason: 'unknown restriction field',
+			});
+			valid = false;
+		}
+	}
+	const { purposeId, restrictionType, vendorIds } = entry;
+	if (!isIntInRange(purposeId, MIN_PURPOSE_ID, MAX_PURPOSE_ID)) {
+		issues.push({
+			field: `${prefix}.purposeId`,
+			reason: `must be an integer from ${MIN_PURPOSE_ID} to ${MAX_PURPOSE_ID}`,
+		});
+		valid = false;
+	}
+	const validType =
+		restrictionType === 0 || restrictionType === 1 || restrictionType === 2;
+	if (!validType) {
+		issues.push({
+			field: `${prefix}.restrictionType`,
+			reason:
+				restrictionType === 3
+					? 'restrictionType 3 is reserved'
+					: 'must be 0, 1 or 2',
+		});
+		valid = false;
+	} else if (
+		restrictionType === 2 &&
+		typeof purposeId === 'number' &&
+		CONSENT_ONLY_PURPOSES.has(purposeId)
+	) {
+		issues.push({
+			field: `${prefix}.restrictionType`,
+			reason: `purpose ${purposeId} cannot require legitimate interest`,
+		});
+		valid = false;
+	}
+	if (!Array.isArray(vendorIds) || vendorIds.length === 0) {
+		issues.push({
+			field: `${prefix}.vendorIds`,
+			reason: 'must be a non-empty array of vendor IDs',
+		});
+		return null;
+	}
+	if (
+		!vendorIds.every((id) => isIntInRange(id, MIN_VENDOR_ID, MAX_VENDOR_ID))
+	) {
+		issues.push({
+			field: `${prefix}.vendorIds`,
+			reason: `vendor IDs must be integers from ${MIN_VENDOR_ID} to ${MAX_VENDOR_ID}`,
+		});
+		return null;
+	}
+	if (!valid) {
+		return null;
+	}
+	return {
+		purposeId: purposeId as number,
+		restrictionType: restrictionType as 0 | 1 | 2,
+		vendorIds: vendorIds as number[],
+	};
+};
+
+const checkRestrictions = function checkRestrictions(
+	value: unknown,
+	issues: TcfOptionIssue[]
+): ValidRestriction[] | null {
+	if (!Array.isArray(value)) {
+		issues.push({
+			field: 'publisherRestrictions',
+			reason: 'must be an array',
+		});
+		return null;
+	}
+	const byVendorPurpose = new Map<string, number>();
+	const groups = new Map<string, ValidRestriction>();
+	let valid = true;
+	value.forEach((entry, index) => {
+		const checked = checkRestrictionEntry(entry, index, issues);
+		if (checked === null) {
+			valid = false;
+			return;
+		}
+		const { purposeId, restrictionType, vendorIds } = checked;
+		const groupKey = `${purposeId}-${restrictionType}`;
+		const group = groups.get(groupKey) ?? {
+			purposeId,
+			restrictionType,
+			vendorIds: [],
+		};
+		groups.set(groupKey, group);
+		for (const vendorId of vendorIds) {
+			const vpKey = `${vendorId}-${purposeId}`;
+			const existing = byVendorPurpose.get(vpKey);
+			if (existing !== undefined && existing !== restrictionType) {
+				issues.push({
+					field: `publisherRestrictions.${index}.vendorIds`,
+					reason: `conflicting restriction types for vendor ${vendorId} and purpose ${purposeId}`,
+				});
+				valid = false;
+			} else if (existing === undefined) {
+				byVendorPurpose.set(vpKey, restrictionType);
+				group.vendorIds.push(vendorId);
+			}
+		}
+	});
+	if (!valid) {
+		return null;
+	}
+	return [...groups.values()]
+		.map((group) => ({
+			...group,
+			vendorIds: [...group.vendorIds].sort((a, b) => a - b),
+		}))
+		.sort(
+			(a, b) =>
+				a.purposeId - b.purposeId || a.restrictionType - b.restrictionType
+		);
+};
+
+const validateAdditionalConsent = function validateAdditionalConsent(
+	value: unknown,
+	issues: TcfOptionIssue[]
+): void {
+	if (!isPlainObject(value)) {
+		issues.push({
+			field: 'additionalConsent',
+			reason: 'must be an object',
+		});
+		return;
+	}
+	for (const key of Object.keys(value)) {
+		if (!ALLOWED_ADDITIONAL_CONSENT_KEYS.has(key)) {
+			issues.push({
+				field: `additionalConsent.${key}`,
+				reason: 'unknown additionalConsent option',
+			});
+		}
+	}
+	validatePositiveIntList(
+		value.providers,
+		'additionalConsent.providers',
+		issues
+	);
+	if (
+		value.url !== undefined &&
+		(typeof value.url !== 'string' || value.url.trim().length === 0)
+	) {
+		issues.push({
+			field: 'additionalConsent.url',
+			reason: 'must be a non-empty string',
+		});
+	}
+};
+
+/** Validates `iab-tcf` v1 adapter options; returns every issue found. */
+export const validateIabTcfOptions = function validateIabTcfOptions(
+	options: unknown
+): TcfOptionIssue[] {
+	if (!isPlainObject(options)) {
+		return [{ field: '', reason: 'iab-tcf requires options with cmpId' }];
+	}
+	const issues: TcfOptionIssue[] = [];
+	for (const key of Object.keys(options)) {
+		if (!ALLOWED_TOP_KEYS.has(key)) {
+			issues.push({ field: key, reason: 'unknown iab-tcf option' });
+		}
+	}
+	if (!isIntInRange(options.cmpId, MIN_CMP_ID, MAX_CMP_ID)) {
+		issues.push({
+			field: 'cmpId',
+			reason: `must be an integer from ${MIN_CMP_ID} to ${MAX_CMP_ID}`,
+		});
+	}
+	if (
+		options.cmpVersion !== undefined &&
+		!isIntInRange(options.cmpVersion, MIN_CMP_VERSION, MAX_CMP_VERSION)
+	) {
+		issues.push({
+			field: 'cmpVersion',
+			reason: `must be an integer from ${MIN_CMP_VERSION} to ${MAX_CMP_VERSION}`,
+		});
+	}
+	if (
+		options.publisherCountryCode !== undefined &&
+		(typeof options.publisherCountryCode !== 'string' ||
+			!COUNTRY_CODE_PATTERN.test(options.publisherCountryCode))
+	) {
+		issues.push({
+			field: 'publisherCountryCode',
+			reason: 'must be two ASCII letters',
+		});
+	}
+	if (options.vendors !== undefined) {
+		validatePositiveIntList(options.vendors, 'vendors', issues);
+	}
+	if (options.publisherRestrictions !== undefined) {
+		checkRestrictions(options.publisherRestrictions, issues);
+	}
+	if (options.additionalConsent !== undefined) {
+		validateAdditionalConsent(options.additionalConsent, issues);
+	}
+	return issues;
+};
+
+const sortNumbers = (items: unknown): unknown =>
+	Array.isArray(items) && items.every((x) => typeof x === 'number')
+		? [...items].sort((a, b) => a - b)
+		: items;
+
+/**
+ * Canonicalizes valid fields of `iab-tcf` options without discarding invalid
+ * fields or duplicates so `checkAdapters` still reports every error.
+ */
+export const canonicalIabTcfOptions = function canonicalIabTcfOptions(
+	options: Record<string, unknown>
+): Record<string, unknown> {
+	const out: Record<string, unknown> = { ...options };
+	if (
+		typeof out.publisherCountryCode === 'string' &&
+		COUNTRY_CODE_PATTERN.test(out.publisherCountryCode)
+	) {
+		out.publisherCountryCode = out.publisherCountryCode.toUpperCase();
+	}
+	if (out.vendors !== undefined) {
+		out.vendors = sortNumbers(out.vendors);
+	}
+	if (out.publisherRestrictions !== undefined) {
+		const normalized = checkRestrictions(out.publisherRestrictions, []);
+		if (normalized !== null) {
+			out.publisherRestrictions = normalized;
+		}
+	}
+	if (isPlainObject(out.additionalConsent)) {
+		const ac: Record<string, unknown> = { ...out.additionalConsent };
+		if (ac.providers !== undefined) {
+			ac.providers = sortNumbers(ac.providers);
+		}
+		out.additionalConsent = ac;
+	}
+	return out;
+};

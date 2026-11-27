@@ -35,6 +35,7 @@ import {
 } from './internal/canonical';
 import { intervalsOverlap } from './internal/interval';
 import { compareStrings, sortBy, uniqueSorted } from './internal/order';
+import { validateIabTcfOptions } from './internal/tcf-options';
 import { atMostViolation, compareInstants } from './period';
 import { attestationBasis, resolveDetailed } from './resolve';
 import type {
@@ -134,6 +135,7 @@ export const COMPILE_ERROR_CODES = [
 	'gpc-without-right',
 	'invalid-id',
 	'adapter-unrepresentable',
+	'invalid-adapter-options',
 	'unmapped-operation',
 	'service-conflict',
 	'purpose-conflict',
@@ -147,6 +149,7 @@ export const COMPILE_WARNING_CODES = [
 	'untrusted-loosening-ignored',
 	'unattested-necessary',
 	'attestation-suspended',
+	'adapter-no-consent-purpose',
 ] as const;
 
 export type CompileErrorCode = (typeof COMPILE_ERROR_CODES)[number];
@@ -1600,14 +1603,25 @@ const checkAdapters = function checkAdapters(
 	config: ProjectConfig,
 	issues: Issues
 ): void {
-	for (const adapter of config.adapters ?? []) {
-		// TCF stays on today's IAB path (D19); v2.0 adapters are version '1' (§10.13).
-		if (adapter.kind === 'iab-tcf' || adapter.version !== '1') {
+	(config.adapters ?? []).forEach((adapter, index) => {
+		if (adapter.version !== '1') {
 			issues.error('adapter-unrepresentable', `adapters.${adapter.kind}`, [
 				adapter.version,
 			]);
+			return;
 		}
-	}
+		if (adapter.kind === 'iab-tcf') {
+			for (const issue of validateIabTcfOptions(adapter.options)) {
+				const path =
+					issue.field === ''
+						? `adapters.${index}.options`
+						: `adapters.${index}.options.${issue.field}`;
+				issues.error('invalid-adapter-options', path, [
+					{ field: issue.field || 'options', reason: issue.reason },
+				]);
+			}
+		}
+	});
 };
 
 // ---------------------------------------------------------------------------
@@ -2031,6 +2045,8 @@ const preResolve = function preResolve(
 	];
 	const cells = ageCells(artifact.ageBounds);
 	const failures: PreResolveFailure[] = [];
+	const tcfPlaces = new Set<Territory | null>();
+	const tcfWithConsent = new Set<Territory | null>();
 	const instants = artifactBoundaries(artifact, [release.publishedAt]);
 	for (const [atIndex, at] of instants.entries()) {
 		for (const place of places) {
@@ -2056,6 +2072,16 @@ const preResolve = function preResolve(
 							rows: conflict.rows,
 						});
 					}
+					if (policy.adapters?.some((a) => a.kind === 'iab-tcf')) {
+						tcfPlaces.add(place);
+						if (
+							policy.constraints.some(
+								(c) => c.requirement === 'consent' && c.purpose !== 'necessary'
+							)
+						) {
+							tcfWithConsent.add(place);
+						}
+					}
 					const { recordRetentionMax: max, recordRetentionMin: min } =
 						policy.duties;
 					for (const t of max && min ? DEADLINE_FIXTURES : []) {
@@ -2080,6 +2106,27 @@ const preResolve = function preResolve(
 		}
 	}
 	reportFailures(artifact, failures, issues);
+	const noConsent = [...tcfPlaces]
+		.filter((place) => !tcfWithConsent.has(place))
+		.sort((a, b) => {
+			if (a === b) {
+				return 0;
+			}
+			if (a === null) {
+				return -1;
+			}
+			if (b === null) {
+				return 1;
+			}
+			return compareStrings(a, b);
+		});
+	if (noConsent.length > 0) {
+		issues.warn(
+			'adapter-no-consent-purpose',
+			'adapters.iab-tcf',
+			noConsent.map((place) => ({ place }))
+		);
+	}
 };
 
 // ---------------------------------------------------------------------------

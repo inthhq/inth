@@ -29,6 +29,7 @@ import type {
 	When,
 } from '../types';
 import { compareStrings, uniqueSorted } from './order';
+import { canonicalIabTcfOptions } from './tcf-options';
 
 /** A sorted, de-duplicated copy of a set, ordered by canonical element. */
 export const canonicalOrder = function canonicalOrder<T>(
@@ -160,7 +161,8 @@ const canonicalAdapter = (a: AdapterConfig): AdapterConfig => {
 		out.where = uniqueSorted(where);
 	}
 	if (options !== undefined && Object.keys(options).length > 0) {
-		out.options = options;
+		out.options =
+			a.kind === 'iab-tcf' ? canonicalIabTcfOptions(options) : options;
 	}
 	return out;
 };
