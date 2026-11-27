@@ -451,6 +451,7 @@ internal fun decodeResolvedPolicy(json: JsonObject): ResolvedPolicy {
 		close = json.reqBoolean("close", ctx),
 		block = json.reqBoolean("block", ctx),
 		preselected = json.reqStrings("preselected", ctx).map(Purpose::optionalFromWire),
+		appearance = json.optObject("appearance", ctx),
 		terms = terms,
 		adapters = adapters,
 		hash = json.reqString("hash", ctx),
@@ -544,6 +545,7 @@ internal fun encodeResolvedPolicy(policy: ResolvedPolicy): JsonObject =
 			},
 		)
 		put("agentOptOutRequiresSignedPermission", policy.agentOptOutRequiresSignedPermission)
+		policy.appearance?.let { put("appearance", it) }
 		put("artifact", policy.artifact)
 		put("block", policy.block)
 		put("close", policy.close)

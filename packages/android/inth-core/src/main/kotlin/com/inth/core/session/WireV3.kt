@@ -290,6 +290,7 @@ public data class V3Presentation(
 	val container: Container,
 	val edgeStyle: EdgeStyle,
 	val preselected: List<Purpose> = emptyList(),
+	val appearance: JsonObject? = null,
 )
 
 public data class V3Policy(
@@ -303,6 +304,7 @@ public data class V3Policy(
 	val presentation: V3Presentation,
 	val rights: List<ResolvedRight>,
 	val signals: List<SignalBinding>,
+	val templateSet: String? = null,
 )
 
 public data class V3InitOutput(
@@ -411,7 +413,7 @@ public fun toClientPolicy(init: V3InitOutput): ResolvedPolicy {
 		signals = wire.signals,
 		duties = wire.duties,
 		notices = wire.notices,
-		templateSet = init.wording.templateSet,
+		templateSet = wire.templateSet ?: init.wording.templateSet,
 		reaskAfter = init.envelopeInputs.reaskAfter,
 		agentOptOutRequiresSignedPermission = init.envelopeInputs.agentOptOutRequiresSignedPermission,
 		container = wire.presentation.container,
@@ -419,6 +421,7 @@ public fun toClientPolicy(init: V3InitOutput): ResolvedPolicy {
 		close = wire.presentation.close,
 		block = wire.presentation.block,
 		preselected = wire.presentation.preselected.toList(),
+		appearance = wire.presentation.appearance,
 		terms = null,
 		adapters = adapters,
 		hash = wire.hash,
@@ -1140,6 +1143,7 @@ internal fun decodeV3InitOutput(json: JsonObject): V3InitOutput {
 		container = decodeContainer(presObj.reqObject("container", "$pCtx.presentation"), "$pCtx.presentation.container"),
 		edgeStyle = EdgeStyle.fromWire(presObj.reqString("edgeStyle", "$pCtx.presentation")),
 		preselected = presObj.optStrings("preselected", "$pCtx.presentation")?.map(Purpose::optionalFromWire).orEmpty(),
+		appearance = presObj.optObject("appearance", "$pCtx.presentation"),
 	)
 	val operations = pObj.reqArray("operations", pCtx).mapIndexed { i, el ->
 		val oCtx = "$pCtx.operations[$i]"
@@ -1224,6 +1228,7 @@ internal fun decodeV3InitOutput(json: JsonObject): V3InitOutput {
 		presentation = presentation,
 		rights = rights,
 		signals = signals,
+		templateSet = pObj.optString("templateSet", pCtx),
 	)
 
 	val resObj = json.reqObject("resolution", ctx)
@@ -1377,6 +1382,7 @@ internal fun encodeV3InitOutput(init: V3InitOutput): JsonObject =
 				put(
 					"presentation",
 					buildJsonObject {
+						init.policy.presentation.appearance?.let { put("appearance", it) }
 						put("block", init.policy.presentation.block)
 						put("close", init.policy.presentation.close)
 						put("container", encodeContainer(init.policy.presentation.container))
@@ -1428,6 +1434,7 @@ internal fun encodeV3InitOutput(init: V3InitOutput): JsonObject =
 						},
 					),
 				)
+				init.policy.templateSet?.let { put("templateSet", it) }
 			},
 		)
 		put(

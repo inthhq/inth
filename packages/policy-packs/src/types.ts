@@ -414,6 +414,42 @@ export type DrawerSide = 'top' | 'bottom' | 'start' | 'end';
  * with rounded corners; `flush` runs it edge to edge. A Card is always inset.
  */
 export type EdgeStyle = 'inset' | 'flush';
+/** Lowercase `#rrggbb` hex colour. */
+export type HexColor = `#${string}`;
+/** Complete colour palette for one colour scheme; all five tokens are required. */
+export interface Palette {
+	/** The banner's background. */
+	surface: HexColor;
+	/** Titles and body text. */
+	text: HexColor;
+	/** Secondary text. */
+	textMuted: HexColor;
+	/** The banner's edge and dividers. */
+	border: HexColor;
+	/** Filled buttons and switches that are on. */
+	button: HexColor;
+}
+/** Visual treatment for consent buttons. */
+export type ButtonStyle = 'filled' | 'outlined' | 'ghost';
+/** Whether Accept stands out over Reject or carries equal visual weight. */
+export type ButtonEmphasis = 'equal' | 'accept';
+/**
+ * Fallback visual tokens for a place: the SDK applies a field only where the
+ * site's own code sets nothing. Every field is optional; absent means the
+ * policy says nothing and the SDK's stock look applies. `emphasis: 'accept'`
+ * is overruled to `'equal'` wherever the resolved `equalProminence` duty is
+ * `true`.
+ */
+export interface Appearance {
+	light?: Palette;
+	dark?: Palette;
+	/** Banner corners, px (`0..9999`; `9999` means fully round). */
+	radius?: number;
+	/** Button corners, px (`0..9999`; `9999` means a pill). */
+	buttonRadius?: number;
+	buttonStyle?: ButtonStyle;
+	emphasis?: ButtonEmphasis;
+}
 /**
  * The consent prompt's container: the stock UI's Card, Banner or Drawer,
  * every field set. It is exactly the `container` the SDK's layout resolver
@@ -457,6 +493,13 @@ export interface PresentationEntry {
 	 * is `[]`. Never grants consent or opens a gate.
 	 */
 	preselected?: readonly OptionalPurpose[];
+	/**
+	 * Fallback visual tokens for the place; absent means the policy says
+	 * nothing and the SDK's stock look applies. `emphasis: 'accept'` is
+	 * overruled to `'equal'` where the resolved `equalProminence` duty is
+	 * `true`.
+	 */
+	appearance?: Appearance;
 }
 
 /** §10.9: an approved fallback mode. */
@@ -469,6 +512,22 @@ export type FallbackConfig =
 			approvedBy: string;
 			approvedAt: Instant;
 	  };
+
+/** Per-language wording slot overrides (`[language][slot] -> text`). */
+export type WordingMap = Readonly<
+	Record<Bcp47, Readonly<Record<string, string>>>
+>;
+
+/**
+ * Per-place wording overrides for the places `where` names (none = every
+ * place). The most specific entry for a place wins (D15); any slot it does
+ * not set falls back to `ProjectConfig.wording`, then the stock template.
+ * Locked slots stay locked.
+ */
+export interface WordingEntry {
+	where?: readonly (Territory | 'world')[];
+	wording: WordingMap;
+}
 
 export interface ProjectConfig {
 	schema: 2;
@@ -484,7 +543,9 @@ export interface ProjectConfig {
 	reaskAfter?: Period;
 	/** Absent = withhold (D6). */
 	fallback?: FallbackConfig;
-	wording?: Readonly<Record<Bcp47, Readonly<Record<string, string>>>>;
+	wording?: WordingMap;
+	/** Per-place wording overrides layered over `wording` (most specific `where` wins). */
+	wordingOverrides?: readonly WordingEntry[];
 	adapters?: readonly AdapterConfig[];
 	/** Only rights with `agentPermissionMayBeRequired`. */
 	agentOptOutRequiresSignedPermission?: {
@@ -607,6 +668,8 @@ export interface ResolvedPolicy {
 	block: boolean;
 	/** That entry's sorted `preselected` purposes when `preselected` duty is `allowed`, else `[]`. */
 	preselected: readonly OptionalPurpose[];
+	/** That entry's fallback visual tokens (with `emphasis` overruled to `'equal'` under `equalProminence`), absent when none. */
+	appearance?: Appearance;
 	/** `terms` of the most specific authority by territory containment (D15). */
 	terms?: Pack['terms'];
 	/** Resolved adapter entries for the place, sorted by kind; absent when none apply. */

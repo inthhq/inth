@@ -30,6 +30,7 @@ export {
 
 export {
 	type V3Adapter,
+	type V3Appearance,
 	type V3Constraint,
 	type V3Container,
 	type V3Duties,
@@ -38,6 +39,7 @@ export {
 	type V3InitQuery,
 	type V3Notice,
 	type V3Operation,
+	type V3Palette,
 	type V3Policy,
 	type V3Presentation,
 	type V3Resolution,
@@ -49,8 +51,11 @@ export {
 	parseV3InitOutput,
 	safeParseV3InitOutput,
 	v3AdapterSchema,
+	v3AppearanceSchema,
 	v3ContainerSchema,
+	v3HexColorSchema,
 	v3InitOutputSchema,
+	v3PaletteSchema,
 	v3PolicySchema,
 	v3PresentationSchema,
 } from './init.model';

@@ -30,6 +30,15 @@ import type { Deliveries, GateInput } from '../../policy-packs/src/gate';
 import { resolve as resolvePolicy } from '../../policy-packs/src/resolve';
 import { initialState, reduceState } from '../../policy-packs/src/state';
 import type { SessionState } from '../../policy-packs/src/state';
+import { policyTemplateSet } from '../../policy-packs/src/templates';
+import {
+	accessesDevice,
+	artifactFor,
+	AT,
+	pack,
+	rule,
+	T0,
+} from '../../policy-packs/src/testing';
 import type { GateVectorInput } from '../../policy-packs/src/testing/vectors';
 import type {
 	Activity,
@@ -603,6 +612,183 @@ const supplementary = function supplementary(
 				return input;
 			}),
 		],
+		...(() => {
+			const appearanceArtifact = artifactFor({
+				config: {
+					presentation: [
+						{
+							appearance: {
+								buttonRadius: 9999,
+								buttonStyle: 'outlined',
+								emphasis: 'equal',
+								light: {
+									border: '#e5e7eb',
+									button: '#111827',
+									surface: '#ffffff',
+									text: '#111827',
+									textMuted: '#6b7280',
+								},
+								radius: 12,
+							},
+							container: { position: 'start', type: 'card' },
+							where: ['XT'],
+						},
+					],
+				},
+				coverage: { XT: [{ effective: { from: T0 }, packs: ['xt'] }] },
+				packs: [
+					pack({
+						activities: {
+							'device-access': rule('device-access', { default: 'consent' }),
+						},
+						appliesTo: ['XT'],
+						id: 'xt',
+						interpretations: [accessesDevice()],
+					}),
+				],
+				services: [
+					{
+						facts: { accessesDevice: true },
+						id: 'ads',
+						purpose: 'marketing',
+						vendor: 'acme',
+					},
+				],
+			});
+			const { explain: _explainApp, ...appearancePolicy } = resolvePolicy(
+				appearanceArtifact,
+				{ age: 'unknown', at: AT, place: 'XT' }
+			);
+
+			const wordingArtifact = artifactFor({
+				config: {
+					wording: { en: { 'firstLayer.body': 'Shared project body' } },
+					wordingOverrides: [
+						{
+							where: ['DE'],
+							wording: { en: { 'firstLayer.title': 'Germany privacy banner' } },
+						},
+						{
+							where: ['US-CA'],
+							wording: {
+								en: { 'firstLayer.title': 'California privacy notice' },
+							},
+						},
+					],
+				},
+				coverage: {
+					DE: [{ effective: { from: T0 }, packs: ['de'] }],
+					'US-CA': [{ effective: { from: T0 }, packs: ['us-ca'] }],
+				},
+				packs: [
+					pack({
+						activities: {
+							'device-access': rule('device-access', { default: 'notice' }),
+						},
+						appliesTo: ['DE'],
+						id: 'de',
+						interpretations: [accessesDevice()],
+					}),
+					pack({
+						activities: {
+							'device-access': rule('device-access', { default: 'notice' }),
+						},
+						appliesTo: ['US-CA'],
+						id: 'us-ca',
+						interpretations: [accessesDevice()],
+					}),
+				],
+				services: [
+					{
+						facts: { accessesDevice: true },
+						id: 'stats',
+						purpose: 'measurement',
+						vendor: 'acme',
+					},
+				],
+			});
+			const deFirst = resolvePolicy(wordingArtifact, {
+				age: 'unknown',
+				at: AT,
+				place: 'DE',
+			});
+			const caFirst = resolvePolicy(wordingArtifact, {
+				age: 'unknown',
+				at: AT,
+				place: 'US-CA',
+			});
+			const combined = {
+				...deFirst,
+				constraints: [...deFirst.constraints, ...caFirst.constraints],
+				rights: [...deFirst.rights, ...caFirst.rights],
+			};
+			const deSet = policyTemplateSet({
+				artifact: wordingArtifact,
+				languageDefault: 'en',
+				languages: ['en'],
+				place: 'DE',
+				policy: combined,
+			});
+			const caSet = policyTemplateSet({
+				artifact: wordingArtifact,
+				languageDefault: 'en',
+				languages: ['en'],
+				place: 'US-CA',
+				policy: combined,
+			});
+			const { explain: _explainDe, ...dePolicy } = resolvePolicy(
+				wordingArtifact,
+				{ age: 'unknown', at: AT, place: 'DE', templateSet: deSet }
+			);
+			const { explain: _explainCa, ...caPolicy } = resolvePolicy(
+				wordingArtifact,
+				{ age: 'unknown', at: AT, place: 'US-CA', templateSet: caSet }
+			);
+			const deNotice = dePolicy.notices.find(
+				(n) => n.scope === 'device' && noticeKind(n) === 'first-layer'
+			);
+			const caNotice = caPolicy.notices.find(
+				(n) => n.scope === 'device' && noticeKind(n) === 'first-layer'
+			);
+			return [
+				[
+					'policy-with-appearance',
+					{
+						at: AT,
+						delivered: { notices: {}, objectionRoutes: [] },
+						operations: ['ads'],
+						policy: appearancePolicy,
+						state: emptyState(),
+					},
+				],
+				[
+					'per-place-wording-de',
+					{
+						at: AT,
+						delivered: {
+							notices: deNotice ? { [deNotice.version]: AT } : {},
+							objectionRoutes: [],
+						},
+						operations: ['stats'],
+						policy: dePolicy,
+						state: emptyState(),
+					},
+				],
+				[
+					'per-place-wording-us-ca',
+					{
+						at: AT,
+						delivered: {
+							notices: caNotice ? { [caNotice.version]: AT } : {},
+							objectionRoutes: [],
+						},
+						operations: ['stats'],
+						policy: caPolicy,
+						state: emptyState(),
+					},
+				],
+			] as [string, NativeGateInput][];
+		})(),
 	];
 };
 

@@ -19,7 +19,7 @@ import {
 	observeSignals,
 } from '@inth/policy-packs/state';
 import type { Observed, SessionState } from '@inth/policy-packs/state';
-import { stockTemplateSet } from '@inth/policy-packs/templates';
+import { policyTemplateSet } from '@inth/policy-packs/templates';
 import type {
 	ActivityRule,
 	AgeInput,
@@ -396,11 +396,13 @@ export const createSessionTestingTransport =
 				? (parseAgeParam(query.age) ?? 'unknown')
 				: 'unknown';
 			const place = options.territory ?? 'DE';
-			const resolved = resolve(artifact, { age, at, place });
-			const templates = stockTemplateSet({
+			const first = resolve(artifact, { age, at, place });
+			const templates = policyTemplateSet({
+				artifact,
 				languageDefault: 'en',
 				languages: ['en'],
-				policy: resolved,
+				place,
+				policy: first,
 				vendors: [
 					{
 						id: 'site',
@@ -410,6 +412,13 @@ export const createSessionTestingTransport =
 					},
 				],
 			});
+			const resolved = resolve(artifact, {
+				age,
+				at,
+				place,
+				templateSet: templates,
+			});
+			const templateSet = resolved.templateSet ?? templateSetHash(templates);
 			const language = query.lang ?? 'en';
 			const slots = (
 				templates.languages[language] ??
@@ -420,6 +429,16 @@ export const createSessionTestingTransport =
 					[slot, text, locked, lang] as [string, string, boolean, string]
 			);
 			const adapters = toV3Adapters(resolved.adapters);
+			const presentation: V3InitOutput['policy']['presentation'] = {
+				block: resolved.block,
+				close: resolved.close,
+				container: resolved.container ?? V3_DEFAULT_CONTAINER,
+				edgeStyle: resolved.edgeStyle,
+				preselected: [...resolved.preselected],
+			};
+			if (resolved.appearance !== undefined) {
+				presentation.appearance = resolved.appearance;
+			}
 			const init: V3InitOutput = {
 				ageBounds: [],
 				artifact: {
@@ -461,13 +480,7 @@ export const createSessionTestingTransport =
 						synthetic: op.synthetic,
 						vendor: op.vendor,
 					})),
-					presentation: {
-						block: false,
-						close: false,
-						container: V3_DEFAULT_CONTAINER,
-						edgeStyle: 'inset',
-						preselected: [],
-					},
+					presentation,
 					rights: resolved.rights.map((r) => ({
 						...r,
 						activities: [...r.activities],
@@ -476,6 +489,7 @@ export const createSessionTestingTransport =
 						titles: { ...r.titles },
 					})),
 					signals: resolved.signals.map((s) => ({ ...s })),
+					templateSet,
 				},
 				resolution: {
 					age: {
@@ -498,7 +512,7 @@ export const createSessionTestingTransport =
 					offer: ['en'],
 					placeholders: {},
 					slots,
-					templateSet: templateSetHash(templates),
+					templateSet,
 				},
 			};
 			lastInit = init;

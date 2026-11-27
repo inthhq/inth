@@ -22,14 +22,12 @@ import {
 } from '../../policy-packs/src/testing';
 import type { Scenario } from '../../policy-packs/src/testing';
 import type { Pack, Period } from '../../policy-packs/src/types';
-import type {
-	V3CommandBatch,
-	V3CommandsResponse,
-	V3InitOutput,
-	V3InitQuery,
-	V3State,
-	V3StateRequest,
-} from '../../sdk/schema/src/api/v3';
+import {
+	createFixtureBackend,
+	fakeLocks,
+	memoryStore,
+	sequentialUuid,
+} from '../../sdk/core/src/session/__tests__/fixture-backend';
 import { createSessionClock } from '../../sdk/core/src/session/clock';
 import type {
 	ConsentSession,
@@ -39,12 +37,14 @@ import type {
 import { createConsentSession } from '../../sdk/core/src/session/session';
 import { ConsentRequestError } from '../../sdk/core/src/session/transport';
 import type { V2Transport } from '../../sdk/core/src/session/transport';
-import {
-	createFixtureBackend,
-	fakeLocks,
-	memoryStore,
-	sequentialUuid,
-} from '../../sdk/core/src/session/__tests__/fixture-backend';
+import type {
+	V3CommandBatch,
+	V3CommandsResponse,
+	V3InitOutput,
+	V3InitQuery,
+	V3State,
+	V3StateRequest,
+} from '../../sdk/schema/src/api/v3';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repository = resolve(here, '../../..');
@@ -337,7 +337,9 @@ const createRunner = function createRunner(
 	const refreshQueue = options.identityTokenRefreshQueue
 		? [...options.identityTokenRefreshQueue]
 		: undefined;
-	const randomQueue = options.randomQueue ? [...options.randomQueue] : undefined;
+	const randomQueue = options.randomQueue
+		? [...options.randomQueue]
+		: undefined;
 	let activeHttp: RecordedHttpExchange[] = [];
 	const pendingImpressions: Promise<void>[] = [];
 	const runner: Runner = {
@@ -347,7 +349,9 @@ const createRunner = function createRunner(
 		overrideCommands: null,
 		overrideState: null,
 		reload(extra = {}) {
-			runner.session = makeSession(extra.autoFlush ?? options.autoFlush ?? false);
+			runner.session = makeSession(
+				extra.autoFlush ?? options.autoFlush ?? false
+			);
 		},
 		session: null as unknown as ConsentSession,
 		async step(op, args, run) {
@@ -518,7 +522,8 @@ const createRunner = function createRunner(
 			language: options.language,
 			locks,
 			onIdentityTokenExpired: refreshQueue
-				? () => (refreshQueue.length > 0 ? (refreshQueue.shift() ?? null) : null)
+				? () =>
+						refreshQueue.length > 0 ? (refreshQueue.shift() ?? null) : null
 				: undefined,
 			property: TEST_PROPERTY,
 			random: randomQueue
@@ -585,10 +590,8 @@ export const buildSessionParityDocument =
 				subjectId,
 			});
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'banner' },
-				() => r.session.press('accept-all', { source: 'banner' })
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			cases.push(
@@ -609,10 +612,8 @@ export const buildSessionParityDocument =
 				subjectId,
 			});
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'reject-all', source: 'banner' },
-				() => r.session.press('reject-all', { source: 'banner' })
+			await r.step('press', { control: 'reject-all', source: 'banner' }, () =>
+				r.session.press('reject-all', { source: 'banner' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			cases.push(
@@ -633,9 +634,13 @@ export const buildSessionParityDocument =
 				subjectId,
 			});
 			await r.step('start', undefined, () => r.session.start());
-			await r.step('set', { control: 'op:stats@measurement', value: false }, () => {
-				r.session.set('op:stats@measurement', false);
-			});
+			await r.step(
+				'set',
+				{ control: 'op:stats@measurement', value: false },
+				() => {
+					r.session.set('op:stats@measurement', false);
+				}
+			);
 			await r.step('set', { control: 'op:ads@marketing', value: true }, () => {
 				r.session.set('op:ads@marketing', true);
 			});
@@ -697,10 +702,8 @@ export const buildSessionParityDocument =
 			if (!reqId) {
 				throw new Error('Expected confirmationRequired from step 1 lift');
 			}
-			await r.step(
-				'confirm',
-				{ requestId: reqId, source: 'dialog' },
-				() => r.session.confirm(reqId, { source: 'dialog' })
+			await r.step('confirm', { requestId: reqId, source: 'dialog' }, () =>
+				r.session.confirm(reqId, { source: 'dialog' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			cases.push(
@@ -723,10 +726,8 @@ export const buildSessionParityDocument =
 				subjectId,
 			});
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'reject-all', source: 'banner' },
-				() => r.session.press('reject-all', { source: 'banner' })
+			await r.step('press', { control: 'reject-all', source: 'banner' }, () =>
+				r.session.press('reject-all', { source: 'banner' })
 			);
 			let refusedOnce = false;
 			r.overrideCommands = async (batch) => {
@@ -750,10 +751,8 @@ export const buildSessionParityDocument =
 			await r.step('flush', undefined, () => r.session.flush());
 			// Restrictive refusal stays mirrored even after server refused it; now accept-all supersedes it.
 			r.overrideCommands = null;
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'dialog' },
-				() => r.session.press('accept-all', { source: 'dialog' })
+			await r.step('press', { control: 'accept-all', source: 'dialog' }, () =>
+				r.session.press('accept-all', { source: 'dialog' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			cases.push(
@@ -781,10 +780,8 @@ export const buildSessionParityDocument =
 					r.captures.set('initial', cap);
 				}
 			});
-			await r.step(
-				'press',
-				{ control: 'reject-all', source: 'banner' },
-				() => r.session.press('reject-all', { source: 'banner' })
+			await r.step('press', { control: 'reject-all', source: 'banner' }, () =>
+				r.session.press('reject-all', { source: 'banner' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			await r.step(
@@ -815,10 +812,8 @@ export const buildSessionParityDocument =
 				subjectId,
 			});
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'banner' },
-				() => r.session.press('accept-all', { source: 'banner' })
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
 			);
 			r.backend.failNext = 1;
 			await r.step('flush', undefined, () => r.session.flush());
@@ -846,10 +841,8 @@ export const buildSessionParityDocument =
 				subjectId,
 			});
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'banner' },
-				() => r.session.press('accept-all', { source: 'banner' })
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
 			);
 			// Simulate process kill before flush: new session over the same persistent store.
 			await r.step('reload', { autoFlush: false }, () => {
@@ -882,10 +875,8 @@ export const buildSessionParityDocument =
 				subjectId,
 			});
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'reject-all', source: 'banner' },
-				() => r.session.press('reject-all', { source: 'banner' })
+			await r.step('press', { control: 'reject-all', source: 'banner' }, () =>
+				r.session.press('reject-all', { source: 'banner' })
 			);
 			r.backend.publish(artifactFor(v2), { services: v2.services });
 			await r.step('flush', undefined, () => r.session.flush());
@@ -910,19 +901,15 @@ export const buildSessionParityDocument =
 				subjectId,
 			});
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'banner' },
-				() => r.session.press('accept-all', { source: 'banner' })
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			await r.step('identify', { identityToken: jwt }, () =>
 				r.session.identify(jwt)
 			);
-			await r.step(
-				'press',
-				{ control: 'reject-all', source: 'dialog' },
-				() => r.session.press('reject-all', { source: 'dialog' })
+			await r.step('press', { control: 'reject-all', source: 'dialog' }, () =>
+				r.session.press('reject-all', { source: 'dialog' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			// Sign out: reload session without identify -> anonymous device scope, no identityToken on batches
@@ -930,10 +917,8 @@ export const buildSessionParityDocument =
 				r.reload({ autoFlush: false });
 			});
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'dialog' },
-				() => r.session.press('accept-all', { source: 'dialog' })
+			await r.step('press', { control: 'accept-all', source: 'dialog' }, () =>
+				r.session.press('accept-all', { source: 'dialog' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			cases.push(
@@ -1201,10 +1186,8 @@ export const buildSessionParityDocument =
 			await r.step('identify', { identityToken: jwt }, () =>
 				r.session.identify(jwt)
 			);
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'banner' },
-				() => r.session.press('accept-all', { source: 'banner' })
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
 			);
 			r.overrideCommands = (batch) => {
 				if (batch.identityToken !== undefined) {
@@ -1244,17 +1227,13 @@ export const buildSessionParityDocument =
 				keepPrevious: true,
 				services: v2.services,
 			});
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'banner' },
-				() => r.session.press('accept-all', { source: 'banner' })
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			// Second save on the new release omits currentArtifact and does not refetch /init.
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'banner' },
-				() => r.session.press('accept-all', { source: 'banner' })
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			cases.push(
@@ -1300,10 +1279,8 @@ export const buildSessionParityDocument =
 			});
 			// Launch 1: picks 'warm' (0.5 * 4 = 2.0 -> past control(0) & cool(1), lands in warm), shows first layer, posts one impression, persists arm.
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'banner' },
-				() => r.session.press('accept-all', { source: 'banner' })
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			// Launch 2: reloads with random=0.0 (which would pick cool if unpersisted), keeps 'warm' from storage, no impression since first layer is none.
@@ -1343,10 +1320,8 @@ export const buildSessionParityDocument =
 				place: 'XT',
 			});
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'banner' },
-				() => r.session.press('accept-all', { source: 'banner' })
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			await r.step('clear', undefined, () => r.session.clear());
@@ -1385,10 +1360,8 @@ export const buildSessionParityDocument =
 				r.reload({ autoFlush: false });
 			});
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'banner' },
-				() => r.session.press('accept-all', { source: 'banner' })
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			// Relaunch after acting: the acted subject id and grants survive.
@@ -1453,10 +1426,8 @@ export const buildSessionParityDocument =
 				}
 			);
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'reject-all', source: 'banner' },
-				() => r.session.press('reject-all', { source: 'banner' })
+			await r.step('press', { control: 'reject-all', source: 'banner' }, () =>
+				r.session.press('reject-all', { source: 'banner' })
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			await r.step('advance', { ms: sixMonthsMs }, () => {
@@ -1485,6 +1456,168 @@ export const buildSessionParityDocument =
 				makeCase(
 					'reask-after-refusal-save-refuses',
 					'After refusalMin and reaskAfter pass, relaunch asks again with unanswered switches; saving with nothing switched on queues and sends a fresh refusal, closes the first layer across relaunch, and a save before the next period sends nothing.',
+					subjectId,
+					r
+				)
+			);
+		}
+
+		// Policy carrying fallback appearance tokens: Android parses and ignores appearance.
+		{
+			const subjectId = 'sub_parity_appearance';
+			const base = consentScenario({ rejectOnFirstLayer: true });
+			const r = createRunner(
+				{
+					...base,
+					config: {
+						presentation: [
+							{
+								appearance: {
+									buttonRadius: 9999,
+									buttonStyle: 'outlined',
+									emphasis: 'equal',
+									light: {
+										border: '#e5e7eb',
+										button: '#111827',
+										surface: '#ffffff',
+										text: '#111827',
+										textMuted: '#6b7280',
+									},
+									radius: 12,
+								},
+								container: { position: 'start', type: 'card' },
+								where: ['XT'],
+							},
+						],
+					},
+				},
+				{
+					place: 'XT',
+					subjectId,
+				}
+			);
+			await r.step('start', undefined, () => r.session.start());
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			cases.push(
+				makeCase(
+					'policy-with-appearance',
+					'Policy with fallback appearance tokens parses cleanly, ignores visual tokens, and saves accept-all with identical envelope and command parity.',
+					subjectId,
+					r
+				)
+			);
+		}
+
+		// Two places with different wording: distinct template sets and stale-view on move.
+		{
+			const subjectId = 'sub_parity_per_place_wording';
+			const r = createRunner(
+				{
+					config: {
+						wording: {
+							en: { 'firstLayer.body': 'Shared project body' },
+						},
+						wordingOverrides: [
+							{
+								where: ['DE'],
+								wording: {
+									en: { 'firstLayer.title': 'Germany privacy banner' },
+								},
+							},
+							{
+								where: ['US-CA'],
+								wording: {
+									en: { 'firstLayer.title': 'California privacy notice' },
+								},
+							},
+						],
+					},
+					coverage: {
+						DE: [{ effective: { from: T0 }, packs: ['de'] }],
+						'US-CA': [{ effective: { from: T0 }, packs: ['us-ca'] }],
+					},
+					packs: [
+						pack({
+							activities: {
+								'device-access': rule('device-access', { default: 'consent' }),
+							},
+							appliesTo: ['DE'],
+							duties: [
+								{
+									id: 'reject-first',
+									sources: ['law'],
+									value: { rejectOnFirstLayer: true },
+								},
+							],
+							id: 'de',
+							interpretations: [accessesDevice()],
+						}),
+						pack({
+							activities: {
+								'device-access': rule('device-access', { default: 'notice' }),
+							},
+							appliesTo: ['US-CA'],
+							id: 'us-ca',
+							interpretations: [accessesDevice()],
+						}),
+					],
+					services: [
+						{
+							facts: { accessesDevice: true },
+							id: 'stats',
+							purpose: 'measurement',
+							vendor: 'acme',
+						},
+						{
+							facts: { accessesDevice: true },
+							id: 'ads',
+							purpose: 'marketing',
+							vendor: 'acme',
+						},
+					],
+				},
+				{
+					place: 'DE',
+					subjectId,
+				}
+			);
+			await r.step('start', undefined, () => r.session.start());
+			await r.step('capture', { name: 'de-view' }, () => {
+				const cap = r.session.capture();
+				if (cap) {
+					r.captures.set('de-view', cap);
+				}
+			});
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			r.backend.setPlace('US-CA');
+			await r.step('start', undefined, () => r.session.start());
+			await r.step(
+				'press',
+				{
+					captureName: 'de-view',
+					control: 'accept-all',
+					source: 'banner',
+				},
+				() =>
+					r.session.press('accept-all', {
+						source: 'banner',
+						view: r.captures.get('de-view'),
+					})
+			);
+			await r.step('acknowledge', { source: 'banner' }, () =>
+				r.session.acknowledge({ source: 'banner' })
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			cases.push(
+				makeCase(
+					'per-place-wording-differs',
+					'Two places with different wording carry distinct template sets, reject presses against the earlier place view as stale-view, and record each place template set on commands.',
 					subjectId,
 					r
 				)

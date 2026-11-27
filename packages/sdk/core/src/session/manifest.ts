@@ -219,33 +219,77 @@ const localResolution = function localResolution(
 	};
 };
 
+/** The template set hash for a resolved policy in `manifest`: its own, else the manifest's default. */
+const templateSetForPolicy = (
+	manifest: V3Manifest,
+	policyHash: string
+): string =>
+	manifest.policies[policyHash]?.templateSet ?? manifest.wording.templateSet;
+
+const wordingRefForPolicy = (
+	manifest: V3Manifest,
+	policyHash: string
+): V3Manifest['wording'] => {
+	const templateSet = templateSetForPolicy(manifest, policyHash);
+	return templateSet === manifest.wording.templateSet
+		? manifest.wording
+		: { ...manifest.wording, templateSet };
+};
+
 export interface OfflineManifestOptions {
 	/** The visitor's territory, as the site knows it; `null` reads the fallback row. */
 	territory: string | null;
-	/** Bundled wording for the manifest: one wording object, or a map keyed by BCP 47 tag. */
-	wording: V3Wording | Readonly<Record<string, V3Wording>>;
+	/**
+	 * Bundled wording for the manifest: one wording object, a map keyed by
+	 * BCP 47 tag, or a map keyed by templateSet hash (holding a wording object
+	 * or a map keyed by BCP 47 tag).
+	 */
+	wording:
+		| V3Wording
+		| Readonly<Record<string, V3Wording>>
+		| Readonly<Record<string, Readonly<Record<string, V3Wording>>>>;
 	/** Wall clock for the table's validity (default `Date.now`). */
 	now?: () => number;
 }
 
-const isSingleWording = (
-	value: V3Wording | Readonly<Record<string, V3Wording>>
-): value is V3Wording =>
+const isSingleWording = (value: unknown): value is V3Wording =>
 	typeof value === 'object' &&
 	value !== null &&
 	'slots' in value &&
-	Array.isArray(value.slots);
+	Array.isArray((value as { slots?: unknown }).slots);
 
 const pickOfflineWording = function pickOfflineWording(
 	manifest: V3Manifest,
+	policyHash: string,
 	source: OfflineManifestOptions['wording'],
 	requested: string | undefined
 ): V3Wording {
 	if (isSingleWording(source)) {
 		return parseV3Wording(source);
 	}
-	const lang = resolveWordingLanguage(manifest.wording, requested);
-	const raw = source[lang] ?? source[manifest.wording.default];
+	const ref = wordingRefForPolicy(manifest, policyHash);
+	const bySet = Object.hasOwn(source, ref.templateSet)
+		? (source as Record<string, unknown>)[ref.templateSet]
+		: undefined;
+	if (bySet !== undefined) {
+		if (isSingleWording(bySet)) {
+			return parseV3Wording(bySet);
+		}
+		if (typeof bySet === 'object' && bySet !== null) {
+			const langMap = bySet as Readonly<Record<string, V3Wording>>;
+			const lang = resolveWordingLanguage(ref, requested);
+			const raw = langMap[lang] ?? langMap[ref.default];
+			if (raw === undefined) {
+				throw new RangeError(
+					`No bundled wording for set ${ref.templateSet} language ${lang}`
+				);
+			}
+			return parseV3Wording(raw);
+		}
+	}
+	const langMap = source as Readonly<Record<string, V3Wording>>;
+	const lang = resolveWordingLanguage(ref, requested);
+	const raw = langMap[lang] ?? langMap[ref.default];
 	if (raw === undefined) {
 		throw new RangeError(`No bundled wording for language ${lang}`);
 	}
@@ -280,7 +324,12 @@ export const offlinePolicyFromManifest = function offlinePolicyFromManifest(
 			throw new RangeError('The bundled manifest has no row for this visitor');
 		}
 		const instant = new Date(at).toISOString();
-		const wording = pickOfflineWording(manifest, options.wording, query.lang);
+		const wording = pickOfflineWording(
+			manifest,
+			policyHash,
+			options.wording,
+			query.lang
+		);
 		return {
 			...initFromManifest(manifest, {
 				policyHash,
@@ -451,16 +500,17 @@ export const createManifestTransport = function createManifestTransport(
 			return null;
 		}
 		let wording: V3Wording;
+		const initialRef = wordingRefForPolicy(manifest, row.policyHash);
 		try {
-			wording = await wordingFor(manifest.wording, query.lang);
+			wording = await wordingFor(initialRef, query.lang);
 		} catch (error) {
 			// A 404 on /wording means the manifest named a wording set the server no
 			// longer has: drop the cached manifest, refetch it, then fetch its wording.
 			if (!(error instanceof ConsentRequestError) || error.status !== 404) {
 				return null;
 			}
-			const prevSet = manifest.wording.templateSet;
-			const prevLang = resolveWordingLanguage(manifest.wording, query.lang);
+			const prevSet = initialRef.templateSet;
+			const prevLang = resolveWordingLanguage(initialRef, query.lang);
 			cache.delete(base);
 			try {
 				manifest = await manifestFor(true);
@@ -477,12 +527,13 @@ export const createManifestTransport = function createManifestTransport(
 			if (row === null) {
 				return null;
 			}
-			const nextLang = resolveWordingLanguage(manifest.wording, query.lang);
-			if (manifest.wording.templateSet === prevSet && nextLang === prevLang) {
+			const nextRef = wordingRefForPolicy(manifest, row.policyHash);
+			const nextLang = resolveWordingLanguage(nextRef, query.lang);
+			if (nextRef.templateSet === prevSet && nextLang === prevLang) {
 				return null;
 			}
 			try {
-				wording = await wordingFor(manifest.wording, query.lang);
+				wording = await wordingFor(nextRef, query.lang);
 			} catch {
 				return null;
 			}

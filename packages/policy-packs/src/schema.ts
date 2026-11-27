@@ -18,6 +18,7 @@ import { compareInstants, isPeriod } from './period';
 import type {
 	Activity,
 	Attestation,
+	HexColor,
 	Pack,
 	ProjectConfig,
 	Release,
@@ -28,11 +29,16 @@ import {
 	ACTORS,
 	ADAPTER_KINDS,
 	ADAPTER_VERSION_PATTERN,
+	APPEARANCE_RADIUS_MAX,
+	APPEARANCE_RADIUS_MIN,
 	BANNER_EDGES,
+	BUTTON_EMPHASES,
+	BUTTON_STYLES,
 	CARD_POSITIONS,
 	DATA_CATEGORIES,
 	DRAWER_SIDES,
 	EDGE_STYLES,
+	HEX_COLOR_PATTERN,
 	ID_PATTERN,
 	OPTIONAL_PURPOSES,
 	PURPOSES,
@@ -484,6 +490,38 @@ export const ContainerSchema = v.variant('type', [
 	strictObject({ side: v.picklist(DRAWER_SIDES), type: v.literal('drawer') }),
 ]);
 
+/** Lowercase `#rrggbb` hex colour. */
+export const HexColorSchema = v.pipe(
+	v.string(),
+	v.regex(HEX_COLOR_PATTERN, 'Expected a lowercase #rrggbb hex colour')
+) as v.GenericSchema<string, HexColor>;
+
+/** Complete colour palette for one colour scheme. */
+export const PaletteSchema = strictObject({
+	border: HexColorSchema,
+	button: HexColorSchema,
+	surface: HexColorSchema,
+	text: HexColorSchema,
+	textMuted: HexColorSchema,
+});
+
+const AppearanceRadiusSchema = v.pipe(
+	v.number(),
+	v.integer(),
+	v.minValue(APPEARANCE_RADIUS_MIN),
+	v.maxValue(APPEARANCE_RADIUS_MAX)
+);
+
+/** Fallback visual tokens for a place; every field is optional. */
+export const AppearanceSchema = strictObject({
+	buttonRadius: v.optional(AppearanceRadiusSchema),
+	buttonStyle: v.optional(v.picklist(BUTTON_STYLES)),
+	dark: v.optional(PaletteSchema),
+	emphasis: v.optional(v.picklist(BUTTON_EMPHASES)),
+	light: v.optional(PaletteSchema),
+	radius: v.optional(AppearanceRadiusSchema),
+});
+
 export const TightenSchema = strictObject({
 	activity: v.optional(ActivitySchema),
 	disableExceptions: v.optional(v.array(IdSchema)),
@@ -507,6 +545,13 @@ export const AdapterConfigSchema = v.pipe(
 		'A disabled adapter entry carries no options'
 	)
 );
+
+const WordingMapSchema = record(Bcp47Schema, record(v.string(), v.string()));
+
+export const WordingEntrySchema = strictObject({
+	where: v.optional(where),
+	wording: WordingMapSchema,
+});
 
 export const ProjectConfigSchema = strictObject({
 	adapters: v.optional(v.array(AdapterConfigSchema)),
@@ -536,6 +581,7 @@ export const ProjectConfigSchema = strictObject({
 	presentation: v.optional(
 		v.array(
 			strictObject({
+				appearance: v.optional(AppearanceSchema),
 				block: v.optional(v.boolean()),
 				close: v.optional(v.boolean()),
 				container: ContainerSchema,
@@ -562,7 +608,8 @@ export const ProjectConfigSchema = strictObject({
 	services: v.array(ServiceSchema),
 	tighten: v.array(TightenSchema),
 	vendors: v.optional(v.array(VendorSchema)),
-	wording: v.optional(record(Bcp47Schema, record(v.string(), v.string()))),
+	wording: v.optional(WordingMapSchema),
+	wordingOverrides: v.optional(v.array(WordingEntrySchema)),
 });
 
 // ---------------------------------------------------------------------------

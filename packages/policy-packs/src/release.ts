@@ -31,7 +31,7 @@ import { activePacks } from './internal/packs';
 import { activityWitnesses, isPeriodValue } from './internal/witness';
 import type { WitnessRow } from './internal/witness';
 import { atMostHolds, compareInstants } from './period';
-import { lookupCoverage, resolve } from './resolve';
+import { effectiveWordingForPlace, lookupCoverage, resolve } from './resolve';
 import { initialState } from './state';
 import type { Grant, Refusal, SessionState, SignalRestriction } from './state';
 import type {
@@ -379,20 +379,32 @@ const classifyDuties = function classifyDuties(
 /** Envelope inputs with no strictness order: any change is unproven. */
 const unorderedEnvelopeInputs = (
 	policy: ResolvedPolicy,
-	artifact: Artifact
-) => ({
-	adapters: policy.adapters ?? [],
-	block: policy.block,
-	close: policy.close,
-	container: policy.container,
-	preselected: policy.preselected,
-	templateSet: policy.templateSet,
-	wording: artifact.config.wording ?? null,
-});
+	artifact: Artifact,
+	place: Territory | null
+) => {
+	const out: Record<string, unknown> = {
+		adapters: policy.adapters ?? [],
+		block: policy.block,
+		close: policy.close,
+		container: policy.container,
+		edgeStyle: policy.edgeStyle,
+		preselected: policy.preselected,
+		templateSet: policy.templateSet,
+		wording: effectiveWordingForPlace(artifact, place) ?? null,
+	};
+	if (policy.appearance !== undefined) {
+		out.appearance = policy.appearance;
+	}
+	return out;
+};
 
 /** Every envelope input, for the case's before and after hashes. */
-const envelopeInputs = (policy: ResolvedPolicy, artifact: Artifact) => ({
-	...unorderedEnvelopeInputs(policy, artifact),
+const envelopeInputs = (
+	policy: ResolvedPolicy,
+	artifact: Artifact,
+	place: Territory | null
+) => ({
+	...unorderedEnvelopeInputs(policy, artifact, place),
 	notices: policy.notices,
 	reaskAfter: policy.reaskAfter ?? null,
 	signedPermission: policy.agentOptOutRequiresSignedPermission,
@@ -456,7 +468,8 @@ const classifyEnvelope = function classifyEnvelope(
 	a: ResolvedPolicy,
 	b: ResolvedPolicy,
 	previous: Artifact,
-	next: Artifact
+	next: Artifact,
+	place: Territory | null
 ): ReleaseClass {
 	const out: Strictness = { looser: false, tighter: false, unordered: false };
 	compareReask(a.reaskAfter, b.reaskAfter, out);
@@ -466,8 +479,8 @@ const classifyEnvelope = function classifyEnvelope(
 	out.looser ||= !before && after;
 	out.tighter ||= before && !after;
 	out.unordered ||=
-		canonicalize(unorderedEnvelopeInputs(a, previous)) !==
-		canonicalize(unorderedEnvelopeInputs(b, next));
+		canonicalize(unorderedEnvelopeInputs(a, previous, place)) !==
+		canonicalize(unorderedEnvelopeInputs(b, next, place));
 	return combine(out.looser, out.tighter, out.unordered);
 };
 
@@ -1227,6 +1240,12 @@ const universeOf = function universeOf(
 			...(art.config.adapters ?? [])
 				.flatMap((a) => a.where ?? [])
 				.filter((t): t is Territory => t !== 'world'),
+			...(art.config.presentation ?? [])
+				.flatMap((p) => p.where ?? [])
+				.filter((t): t is Territory => t !== 'world'),
+			...(art.config.wordingOverrides ?? [])
+				.flatMap((w) => w.where ?? [])
+				.filter((t): t is Territory => t !== 'world'),
 		])
 	);
 	const extraPlaces = (extra.places ?? []).filter(
@@ -1302,9 +1321,9 @@ const compareAt = function compareAt(
 		);
 		push(
 			'envelope',
-			classifyEnvelope(a, b, variant.previous, variant.next),
-			digest('policy', envelopeInputs(a, variant.previous)),
-			digest('policy', envelopeInputs(b, variant.next))
+			classifyEnvelope(a, b, variant.previous, variant.next, territory),
+			digest('policy', envelopeInputs(a, variant.previous, territory)),
+			digest('policy', envelopeInputs(b, variant.next, territory))
 		);
 		for (const lang of changedTerms(a, b)) {
 			push(

@@ -573,6 +573,7 @@ public data class ResolvedPolicy(
 	val close: Boolean,
 	val block: Boolean,
 	val preselected: List<Purpose>,
+	val appearance: JsonObject? = null,
 	val terms: Map<String, Map<String, String>>? = null,
 	val adapters: List<ResolvedAdapter>? = null,
 	val hash: String,
