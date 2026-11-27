@@ -48,7 +48,7 @@ const first = function first(
 ): string | undefined {
 	for (const name of names) {
 		const value = element.getAttribute(name);
-		if (value) {
+		if (value !== null) {
 			return value;
 		}
 	}
