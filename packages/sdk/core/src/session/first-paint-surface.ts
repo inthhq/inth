@@ -1,0 +1,95 @@
+/**
+ * Serializable surface projection data carried on `FirstPaintPayload` so
+ * server-rendered frameworks can paint the exact envelope and hydrate
+ * without a flash before the browser session finishes `/init`.
+ */
+
+import type { OperationKey } from '@inth/policy-packs/types';
+import { PURPOSES, syntheticKey } from '@inth/policy-packs/vocabulary';
+
+import type {
+	FirstPaintPayload,
+	FirstPaintSurfaceData,
+	SnapshotPolicy,
+} from '../consent-kernel.model';
+import type { SessionGateResult } from './session';
+import type { FirstPaint } from './server';
+
+/** Extract the JSON-serializable surface view `projectFirstPaint` needs from a resolved first paint. */
+export const firstPaintSurfaceOf = function firstPaintSurfaceOf(
+	paint: FirstPaint
+): FirstPaintSurfaceData {
+	return {
+		envelope: paint.envelope,
+		view: {
+			legalLinks: paint.init.envelopeInputs.legalLinks,
+			policy: {
+				duties: paint.init.policy.duties,
+				hash: paint.init.policy.hash,
+				notices: paint.init.policy.notices,
+				rights: paint.init.policy.rights,
+			},
+			services: paint.init.envelopeInputs.services,
+			wording: paint.init.wording,
+		},
+	};
+};
+
+const OPEN_GATE: SessionGateResult = Object.freeze({
+	nextChangeAt: null,
+	open: true,
+	reasons: Object.freeze([]),
+});
+
+const CLOSED_GATE: SessionGateResult = Object.freeze({
+	nextChangeAt: null,
+	open: false,
+	reasons: Object.freeze([]),
+});
+
+/** Build the session kernel's initial gate map from a server `FirstPaintPayload`. */
+export const firstPaintGates = function firstPaintGates(
+	paint: FirstPaintPayload
+): ReadonlyMap<OperationKey, SessionGateResult> {
+	const open = new Set(paint.open);
+	const gates = new Map<OperationKey, SessionGateResult>();
+	const keys = new Set<string>([
+		...paint.operations,
+		...paint.open,
+		...PURPOSES.map((purpose) => syntheticKey(purpose)),
+	]);
+	for (const key of keys) {
+		gates.set(
+			key as OperationKey,
+			open.has(key)
+				? paint.nextChangeAt === null
+					? OPEN_GATE
+					: Object.freeze({
+							nextChangeAt: paint.nextChangeAt,
+							open: true,
+							reasons: Object.freeze([]),
+						})
+				: CLOSED_GATE
+		);
+	}
+	return gates;
+};
+
+/** Minimal `SnapshotPolicy` derived from `FirstPaintPayload` so `hasIn()` resolves operations before `/init`. */
+export const firstPaintPolicy = function firstPaintPolicy(
+	paint: FirstPaintPayload
+): SnapshotPolicy {
+	return Object.freeze({
+		engine: 'e1',
+		operations: Object.freeze(
+			paint.operations.map((key) => {
+				const isSynth = key.startsWith('purpose:');
+				return Object.freeze({
+					key,
+					purposes: isSynth ? [key.slice('purpose:'.length)] : [],
+					service: isSynth ? null : key.split('/')[0] ?? null,
+				});
+			})
+		),
+	});
+};

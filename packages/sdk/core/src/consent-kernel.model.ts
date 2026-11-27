@@ -145,6 +145,25 @@ export interface SnapshotGate {
 }
 
 /**
+ * Serializable surface data a server first paint carries so a framework
+ * can project the envelope without waiting for the browser's `/init`.
+ */
+export interface FirstPaintSurfaceData {
+	readonly envelope: unknown;
+	readonly view: {
+		readonly policy: {
+			readonly hash?: string;
+			readonly notices: readonly unknown[];
+			readonly duties?: Readonly<Record<string, unknown>>;
+			readonly rights?: readonly unknown[];
+		};
+		readonly wording: unknown;
+		readonly legalLinks: Readonly<Record<string, string>>;
+		readonly services?: readonly unknown[];
+	} | null;
+}
+
+/**
  * A server render's contract-2 first paint as the page payload carries it
  * (impl/sdk.md §2.2, §2.5 rule 2); structural, like {@link SnapshotGate}.
  */
@@ -167,6 +186,8 @@ export interface FirstPaintPayload {
 	readonly gpc: boolean;
 	/** Experiment arm resolved on the server for first paint, when any. */
 	readonly experiment?: { readonly id: string; readonly arm: string };
+	/** Serializable envelope and view for server/hydration surface rendering. */
+	readonly surface?: FirstPaintSurfaceData;
 }
 
 declare const VERIFIED_STATE: unique symbol;

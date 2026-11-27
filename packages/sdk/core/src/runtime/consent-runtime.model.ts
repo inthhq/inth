@@ -14,6 +14,7 @@ import type {
 	ConsentKernel,
 	ConsentSnapshot,
 	ConsentState,
+	FirstPaintPayload,
 	GlobalVendorList,
 	KernelConfig,
 	KernelIABState,
@@ -565,6 +566,12 @@ export interface ConsentRuntimeOptions {
 	 * the `/v1/consent/init` request. The provider runtime also accepts a promise.
 	 */
 	prefetch?: RuntimePrefetch;
+	/**
+	 * Server-resolved first paint from `resolveFirstPaint()` /
+	 * `firstPaintForRequest()` so SSR and first client render agree before
+	 * `/v1/consent/init` completes.
+	 */
+	firstPaint?: FirstPaintPayload;
 	/** Host presentation, separate from policy semantics. */
 	presentation?: ConsentPresentation;
 	/**

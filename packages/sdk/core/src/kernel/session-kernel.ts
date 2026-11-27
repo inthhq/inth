@@ -152,7 +152,8 @@ export const createSessionKernel = function createSessionKernel(
 	const codeServices = config.session.codeServices ?? null;
 
 	let privacySignals = privacySignalsOf(
-		config.initialPrivacySignals?.gpc === true,
+		config.initialPrivacySignals?.gpc === true ||
+			config.initialFirstPaint?.gpc === true,
 		config.initialOverrides?.gpc
 	);
 	let externalPermissions: Readonly<ConsentState> | undefined =
@@ -196,6 +197,7 @@ export const createSessionKernel = function createSessionKernel(
 		activeUI,
 		codeServices,
 		externalPermissions,
+		firstPaint: config.initialFirstPaint,
 		hasPolicyBackend,
 		now,
 		privacySignals,

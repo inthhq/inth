@@ -17,6 +17,7 @@ import type { V3InitOutput } from '@inth/sdk-schema/v3';
 import type {
 	ConsentSnapshot,
 	ConsentState,
+	FirstPaintPayload,
 	KernelActiveUI,
 	KernelPrivacySignals,
 	SignalObservations,
@@ -28,6 +29,10 @@ import type {
 } from '../consent-record/types';
 import type { ClientPolicy } from '../session/client-policy.model';
 import { externalPurposeGates } from '../session/external';
+import {
+	firstPaintGates,
+	firstPaintPolicy,
+} from '../session/first-paint-surface';
 import type { ConsentSession, SessionGateResult } from '../session/session';
 import type { SessionView } from '../session/view';
 
@@ -67,6 +72,8 @@ export interface SessionSnapshotInput {
 	activeUI: KernelActiveUI | undefined;
 	/** External CMP permissions when an external source owns consent. */
 	externalPermissions?: Readonly<ConsentState>;
+	/** Server-resolved first paint, held until the browser session is ready. */
+	firstPaint?: FirstPaintPayload;
 	/** Whether the session has a backend or offline policy to load. */
 	hasPolicyBackend?: boolean;
 	now: number;
@@ -242,11 +249,17 @@ const activeUIOf = (
 const resolveSessionGates = (
 	input: SessionSnapshotInput
 ): ReadonlyMap<OperationKey, SessionGateResult> => {
-	if (input.session !== null) {
+	if (input.session !== null && input.session.status !== 'pending') {
 		return input.session.gates;
 	}
 	if (input.externalPermissions !== undefined && !input.hasPolicyBackend) {
 		return externalPurposeGates(input.externalPermissions);
+	}
+	if (input.firstPaint !== undefined && input.externalPermissions === undefined) {
+		return firstPaintGates(input.firstPaint);
+	}
+	if (input.session !== null) {
+		return input.session.gates;
 	}
 	return NO_GATES;
 };
@@ -261,19 +274,29 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 	input: SessionSnapshotInput,
 	patch: Patch = {}
 ): ConsentSnapshot {
-	const { externalPermissions, session } = input;
+	const { externalPermissions, firstPaint, session } = input;
 	const external = externalPermissions !== undefined;
 	const status = session?.status ?? 'pending';
+	const usingFirstPaint =
+		!external && firstPaint !== undefined && (session === null || status === 'pending');
 	const gates = resolveSessionGates(input);
-	const firstLayer: FirstLayer =
-		!external && status === 'ready' && session ? session.firstLayer : 'none';
+	let firstLayer: FirstLayer = 'none';
+	if (!external) {
+		if (status === 'ready' && session) {
+			firstLayer = session.firstLayer;
+		} else if (usingFirstPaint) {
+			firstLayer = firstPaint.firstLayer;
+		}
+	}
 	const view = session?.view ?? null;
 	const sessionView = sessionViewOf(input, firstLayer);
 	const gpc = input.privacySignals.gpc.active;
 	const experimentPending =
 		patch.experimentPending ?? current.experimentPending;
 	const policyPending =
-		external && !input.hasPolicyBackend ? false : status === 'pending';
+		(external && !input.hasPolicyBackend) || usingFirstPaint
+			? false
+			: status === 'pending';
 	const next: ConsentSnapshot = {
 		...current,
 		...patch,
@@ -296,7 +319,8 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 		iabVendorCheck: session?.iabVendorCheck ?? null,
 		model: 'policy-packs',
 		nextDeadline: nextDeadlineOf(gates),
-		policy: session?.policy ?? null,
+		policy:
+			session?.policy ?? (usingFirstPaint ? firstPaintPolicy(firstPaint) : null),
 		policyPending,
 		privacySignals: input.privacySignals,
 		promptRequirement: PROMPTS[firstLayer],
@@ -306,7 +330,10 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 		session: sessionView && stable(current.session, sessionView),
 		signals: stable(current.signals, { gpc }),
 		subject: subjectOf(current.subject, session?.subjectId),
-		wording: view?.wording ?? null,
+		wording:
+			view?.wording ??
+			((usingFirstPaint ? firstPaint.surface?.view?.wording : null) as ConsentSnapshot['wording']) ??
+			null,
 	};
 	return Object.freeze(next);
 };

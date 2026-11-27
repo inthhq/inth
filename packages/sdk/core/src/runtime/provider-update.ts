@@ -131,6 +131,7 @@ const READ_ONCE_OPTIONS = [
 	'createIAB',
 	'experiment',
 	'experimentalScriptRegistry',
+	'firstPaint',
 	'gpp',
 	'i18n',
 	'iab',

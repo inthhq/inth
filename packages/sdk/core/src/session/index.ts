@@ -94,6 +94,11 @@ export {
 } from './transport';
 export { type V3Records, importV3 } from './legacy-import.model';
 export {
+	firstPaintGates,
+	firstPaintPolicy,
+	firstPaintSurfaceOf,
+} from './first-paint-surface';
+export {
 	type FirstPaint,
 	type FirstPaintOptions,
 	type FirstPaintResult,

@@ -73,6 +73,7 @@ import {
 	seedSessionExperiment,
 	validateSessionExperiment,
 } from './experiment';
+import { firstPaintSurfaceOf } from './first-paint-surface';
 import { createManifestTransport } from './manifest';
 import {
 	decisionDeltaKey,
@@ -804,6 +805,7 @@ export const firstPaintPayload = function firstPaintPayload(
 		nextChangeAt,
 		open,
 		operations: paint.policy.operations.map((op) => op.key),
+		surface: firstPaintSurfaceOf(paint),
 	};
 	if (paint.experiment) {
 		payload.experiment = {
