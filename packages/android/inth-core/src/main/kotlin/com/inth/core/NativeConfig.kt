@@ -39,6 +39,8 @@ data class NativeConfig(
 	 * token to retry once, or `null`/empty to drop signed-in state and keep device scope.
 	 */
 	val onIdentityTokenExpired: (() -> String?)? = null,
+	/** Optional A/B experiment on look (`theme`); invalid configurations throw at init. */
+	val experiment: com.inth.core.session.ConsentExperiment? = null,
 ) {
 	init {
 		require(iabListMaxAgeMs > 0)

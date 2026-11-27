@@ -216,6 +216,8 @@ class ConsentCore private constructor(
 			dryRun = config.dryRun,
 			onDiagnostic = { code, detail -> handleSessionDiagnostic(code, detail) },
 			onIdentityTokenExpired = config.onIdentityTokenExpired,
+			experiment = config.experiment,
+			testContext = config.testContext,
 		),
 	)
 
@@ -296,6 +298,12 @@ class ConsentCore private constructor(
 
 	/** Pending two-step lifts awaiting [confirmLift]. */
 	fun pendingLifts(): List<PendingLiftRequest> = session.pendingLifts
+
+	/** Assigned experiment arm for this session, or `null` when no experiment is configured. */
+	fun experiment(): com.inth.core.session.ExperimentAssignment? = session.experiment
+
+	/** Theme overrides of the assigned experiment arm, or `null` for `control` or unset. */
+	fun experimentTheme(): Map<String, Any?>? = session.experimentTheme
 
 	/** Whether [category] may run right now; `false` for optional categories until ready. */
 	fun isAllowed(category: ConsentCategory): Boolean = snapshotRef.get().isAllowed(category)
@@ -1214,6 +1222,7 @@ class ConsentCore private constructor(
 			"send-failed" -> "transport-unavailable"
 			"identity-token-invalid" -> "identity-token-invalid"
 			"identity-token-refresh-failed" -> "identity-token-refresh-failed"
+			"impression-rejected" -> "impression-rejected"
 			else -> return
 		}
 		val err = KernelError(errCode, detail?.toString() ?: code)

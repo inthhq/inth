@@ -278,6 +278,12 @@ public data class ConsentSessionConfig(
 	 * token to retry once, or `null`/empty to drop signed-in state and keep device scope.
 	 */
 	val onIdentityTokenExpired: (() -> String?)? = null,
+	/** Optional A/B experiment on look (`theme`); invalid configurations throw at init. */
+	val experiment: ConsentExperiment? = null,
+	/** Injectable random source in `[0.0, 1.0)` for deterministic experiment arm assignment. */
+	val random: () -> Double = { Math.random() },
+	/** Signed test context header (`x-inth-test-context`); when non-empty, skips experiment persistence. */
+	val testContext: String? = null,
 )
 
 private data class LiftMemory(
@@ -359,6 +365,14 @@ public class ConsentSession(
 	private val transport: PolicyTransport? = if (config.dryRun) null else config.transport
 	private val clock: SessionClock = config.clock
 	private val store: KeyValueStore? = config.storage
+	private val isTestSession: Boolean = !config.testContext.isNullOrEmpty()
+	private val experimentAssignmentValue: ExperimentAssignment?
+	private val experimentThemeValue: Map<String, Any?>?
+	private val experimentReported = LinkedHashSet<String>()
+	private var experimentImpressionWarned: Boolean = false
+	private var experimentStored: Boolean = false
+	private val pendingImpressions = ArrayDeque<V3ImpressionRequest>()
+
 	public val outbox: SessionOutbox = SessionOutbox(store).also { ob ->
 		ob.onDrop = { act, reason -> diagnostic(reason, act.command.idempotencyKey) }
 	}
@@ -424,6 +438,14 @@ public class ConsentSession(
 	private var onIdentityTokenExpiredHandler: (() -> String?)? = config.onIdentityTokenExpired
 
 	init {
+		if (config.experiment != null) {
+			validateSessionExperiment(config.experiment)
+			experimentAssignmentValue = assignSessionExperiment(config.experiment, store, config.random)
+			experimentThemeValue = experimentThemeFor(config.experiment, experimentAssignmentValue)
+		} else {
+			experimentAssignmentValue = null
+			experimentThemeValue = null
+		}
 		restoreFromStorage()
 	}
 
@@ -438,6 +460,10 @@ public class ConsentSession(
 	public val subjectId: String get() = synchronized(stateLock) { subjectIdValue }
 	public val record: StoredStateV4 get() = synchronized(stateLock) { recordValue }
 	public val staleRejections: Int get() = synchronized(stateLock) { staleRejectionsValue }
+	/** Assigned experiment arm for this session, or `null` when no experiment is configured. */
+	public val experiment: ExperimentAssignment? get() = experimentAssignmentValue
+	/** Theme overrides of the assigned experiment arm, or `null` for `control` or unset. */
+	public val experimentTheme: Map<String, Any?>? get() = experimentThemeValue
 
 	public val firstLayer: FirstLayer
 		get() = synchronized(stateLock) { currentFirstLayerLocked() }
@@ -669,6 +695,7 @@ public class ConsentSession(
 			}
 		}
 		notifyListeners(notifyView)
+		dispatchPendingImpressions()
 		if (unconfigured) return
 
 		// 4. Auto-flush any queued acts (including startup signal observations)
@@ -707,6 +734,7 @@ public class ConsentSession(
 			}
 		}
 		notifyListeners(v2)
+		dispatchPendingImpressions()
 	}
 
 	// -----------------------------------------------------------------------
@@ -884,6 +912,7 @@ public class ConsentSession(
 		synchronized(stateLock) {
 			recomputeLocked(persist = true)
 		}
+		dispatchPendingImpressions()
 	}
 
 	/** Detaches the signed-in identity locally and returns to device scope. */
@@ -894,6 +923,7 @@ public class ConsentSession(
 			clearIdentityStateLocked()
 			recomputeLocked(persist = true)
 		}
+		dispatchPendingImpressions()
 	}
 
 	/**
@@ -964,6 +994,7 @@ public class ConsentSession(
 			writeStore(SessionStoreKeys.RECORD, null)
 			recomputeLocked(persist = false)
 		}
+		dispatchPendingImpressions()
 	}
 
 	public fun subscribe(listener: (SessionView) -> Unit): Subscription {
@@ -1705,6 +1736,7 @@ public class ConsentSession(
 			subjectId = subjectIdValue,
 			property = config.property,
 			account = account,
+			experiment = experimentAssignmentValue?.let { V3CommandBatchExperiment(id = it.id, arm = it.arm) },
 			createdAt = clock.nowMs(),
 			attempts = 0,
 			nextAt = 0L,
@@ -1825,6 +1857,7 @@ public class ConsentSession(
 					recomputeLocked(persist = true)
 				}
 				notifyListeners(viewAfterSettle)
+				dispatchPendingImpressions()
 				refreshMovedRelease(response.currentArtifact, refreshedArtifacts)
 			}
 		}
@@ -1905,6 +1938,7 @@ public class ConsentSession(
 			),
 			sdk = config.sdk,
 			identityToken = token,
+			experiment = first.experiment,
 			observedSignals = first.observedSignals.toList(),
 			envelopeBody = envBody,
 			commands = batch.map { it.command },
@@ -2481,7 +2515,92 @@ public class ConsentSession(
 		if (persist) {
 			persistRecordLocked()
 		}
+		prepareExperimentFirstLayerLocked()
 		return currentSessionViewLocked()
+	}
+
+	private fun prepareExperimentFirstLayerLocked() {
+		val assignment = experimentAssignmentValue ?: return
+		val view = viewValue ?: return
+		if (statusValue != SessionStatus.READY) return
+		val key = "${assignment.id}\u0000${assignment.arm}"
+		if (key in experimentReported || currentFirstLayerLocked() == FirstLayer.NONE) return
+		experimentReported.add(key)
+		if (!experimentStored && !isTestSession && !config.dryRun) {
+			experimentStored = true
+			persistSessionExperimentArm(assignment, store)
+		}
+		pendingImpressions.addLast(
+			V3ImpressionRequest(
+				subjectId = subjectIdValue,
+				property = config.property,
+				experiment = V3CommandBatchExperiment(id = assignment.id, arm = assignment.arm),
+				shown = V3ImpressionShown(
+					age = shownAgeParam(view),
+					artifact = view.hashes.artifact,
+					language = view.wording.language,
+					policy = view.hashes.policy,
+					territory = view.resolution.place.territory,
+				),
+				sdk = config.sdk.takeIf { it.isNotEmpty() },
+			),
+		)
+	}
+
+	private fun dispatchPendingImpressions() {
+		val t = transport ?: run {
+			synchronized(stateLock) { pendingImpressions.clear() }
+			return
+		}
+		val toSend = synchronized(stateLock) {
+			if (pendingImpressions.isEmpty()) return
+			val copy = ArrayList<V3ImpressionRequest>(pendingImpressions.size)
+			while (pendingImpressions.isNotEmpty()) copy.add(pendingImpressions.removeFirst())
+			copy
+		}
+		for (impression in toSend) {
+			val exec = config.executor
+			if (exec != null) {
+				exec.execute { sendExperimentImpression(t, impression) }
+			} else {
+				sendExperimentImpression(t, impression)
+			}
+		}
+	}
+
+	private fun sendExperimentImpression(transport: PolicyTransport, impression: V3ImpressionRequest) {
+		for (attempt in 0 until 2) {
+			if (attempt > 0 && disposed) return
+			try {
+				transport.impressions(impression)
+				return
+			} catch (error: Exception) {
+				if (error is ConsentRequestError) {
+					if (error.status in WARNED_IMPRESSION_STATUSES) {
+						val shouldWarn = synchronized(stateLock) {
+							if (disposed || experimentImpressionWarned) {
+								false
+							} else {
+								experimentImpressionWarned = true
+								true
+							}
+						}
+						if (shouldWarn) {
+							diagnostic(
+								"impression-rejected",
+								mapOf(
+									"code" to error.code,
+									"experiment" to mapOf("arm" to impression.experiment.arm, "id" to impression.experiment.id),
+									"reason" to error.reason,
+									"status" to error.status,
+								),
+							)
+						}
+					}
+					return
+				}
+			}
+		}
 	}
 
 	private fun overlayLocked(): List<QueuedAct> =

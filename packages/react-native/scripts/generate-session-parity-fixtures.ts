@@ -60,7 +60,7 @@ const TEST_PROPERTY = 'app.example';
 
 /** Recorded HTTP exchange for one call in a scripted step. */
 export interface RecordedHttpExchange {
-	route: 'init' | 'state' | 'commands';
+	route: 'init' | 'state' | 'commands' | 'impressions';
 	request: unknown;
 	response?: unknown;
 	error?: {
@@ -80,6 +80,7 @@ export interface StepSnapshot {
 	mirror: unknown;
 	gates: Record<string, unknown>;
 	pendingLifts: unknown[];
+	experiment?: { id: string; arm: string; assignedBy: string };
 }
 
 export interface RecordedStep {
@@ -88,6 +89,13 @@ export interface RecordedStep {
 	pressResult?: PressResult;
 	http: RecordedHttpExchange[];
 	after: StepSnapshot;
+}
+
+export interface ParityExperimentConfig {
+	id: string;
+	arms: Record<string, { theme?: Record<string, unknown> }>;
+	arm?: string;
+	split?: Record<string, number>;
 }
 
 export interface ParityCase {
@@ -102,6 +110,8 @@ export interface ParityCase {
 		age?: unknown;
 		language?: string;
 		identityTokenRefreshQueue?: (string | null)[];
+		experiment?: ParityExperimentConfig;
+		randomQueue?: number[];
 	};
 	steps: RecordedStep[];
 }
@@ -246,6 +256,15 @@ const jsonClone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 const snapshotOf = (session: ConsentSession): StepSnapshot => ({
 	envelopeHash: session.envelope?.hash ?? null,
+	...(session.experiment === null
+		? {}
+		: {
+				experiment: {
+					arm: session.experiment.arm,
+					assignedBy: session.experiment.assignedBy,
+					id: session.experiment.id,
+				},
+			}),
 	firstLayer: session.firstLayer,
 	gates: Object.fromEntries(
 		[...session.gates.entries()]
@@ -285,6 +304,8 @@ const createRunner = function createRunner(
 		age?: { atLeast?: number; below?: number } | 'unknown';
 		language?: string;
 		identityTokenRefreshQueue?: (string | null)[];
+		experiment?: ParityExperimentConfig;
+		randomQueue?: number[];
 	}
 ): Runner {
 	const clock = { ms: START_MS };
@@ -302,7 +323,9 @@ const createRunner = function createRunner(
 	const refreshQueue = options.identityTokenRefreshQueue
 		? [...options.identityTokenRefreshQueue]
 		: undefined;
+	const randomQueue = options.randomQueue ? [...options.randomQueue] : undefined;
 	let activeHttp: RecordedHttpExchange[] = [];
+	const pendingImpressions: Promise<void>[] = [];
 	const runner: Runner = {
 		backend,
 		captures: new Map(),
@@ -316,6 +339,9 @@ const createRunner = function createRunner(
 		async step(op, args, run) {
 			activeHttp = [];
 			const pressResult = await run();
+			while (pendingImpressions.length > 0) {
+				await Promise.allSettled(pendingImpressions.splice(0));
+			}
 			const record: RecordedStep = {
 				after: snapshotOf(runner.session),
 				http: activeHttp,
@@ -366,6 +392,39 @@ const createRunner = function createRunner(
 				}
 				throw err;
 			}
+		},
+		impressions(body) {
+			const req = jsonClone(body);
+			const task = (async () => {
+				try {
+					await backend.impressions?.(body);
+					activeHttp.push({
+						request: req,
+						route: 'impressions',
+					});
+				} catch (err) {
+					if (err instanceof ConsentRequestError) {
+						activeHttp.push({
+							error: {
+								code: err.code,
+								reason: err.reason,
+								status: err.status,
+							},
+							request: req,
+							route: 'impressions',
+						});
+					} else {
+						activeHttp.push({
+							error: { network: true },
+							request: req,
+							route: 'impressions',
+						});
+					}
+					throw err;
+				}
+			})();
+			pendingImpressions.push(task);
+			return task;
 		},
 		async init(query: V3InitQuery): Promise<V3InitOutput> {
 			const req = jsonClone(query);
@@ -440,6 +499,7 @@ const createRunner = function createRunner(
 			clock: createSessionClock({ monotonic: now, wallClock: now }),
 			contract: 2,
 			cookie: null,
+			experiment: options.experiment as never,
 			indexedDB: null,
 			language: options.language,
 			locks,
@@ -447,6 +507,9 @@ const createRunner = function createRunner(
 				? () => (refreshQueue.length > 0 ? (refreshQueue.shift() ?? null) : null)
 				: undefined,
 			property: TEST_PROPERTY,
+			random: randomQueue
+				? () => (randomQueue.length > 0 ? (randomQueue.shift() ?? 0) : 0)
+				: undefined,
 			readGpc: () => false,
 			sdk: TEST_SDK,
 			setTimer: null,
@@ -471,16 +534,22 @@ const makeCase = (
 		age?: unknown;
 		language?: string;
 		identityTokenRefreshQueue?: (string | null)[];
+		experiment?: ParityExperimentConfig;
+		randomQueue?: number[];
 	} = {}
 ): ParityCase => ({
 	config: {
 		...(extra.age === undefined ? {} : { age: extra.age }),
 		autoFlush: extra.autoFlush ?? false,
+		...(extra.experiment === undefined ? {} : { experiment: extra.experiment }),
 		...(extra.identityTokenRefreshQueue === undefined
 			? {}
 			: { identityTokenRefreshQueue: extra.identityTokenRefreshQueue }),
 		...(extra.language === undefined ? {} : { language: extra.language }),
 		property: TEST_PROPERTY,
+		...(extra.randomQueue === undefined
+			? {}
+			: { randomQueue: extra.randomQueue }),
 		sdk: TEST_SDK,
 		startMs: START_MS,
 		subjectId,
@@ -1181,6 +1250,74 @@ export const buildSessionParityDocument =
 					subjectId,
 					r,
 					{ autoFlush: false }
+				)
+			);
+		}
+
+		// 16. Experiments: assign arm, persist across relaunch, attach to batches, send one impression on first layer
+		{
+			const subjectId = 'sub_parity_experiment';
+			const experiment: ParityExperimentConfig = {
+				arms: {
+					cool: {
+						theme: {
+							colors: { primary: '#2563eb' },
+						},
+					},
+					warm: {
+						theme: {
+							colors: { primary: '#e11d48' },
+							consentActions: {
+								default: { mode: 'filled', variant: 'primary' },
+							},
+						},
+					},
+				},
+				id: 'banner-theme',
+				split: { control: 0, cool: 1, warm: 3 },
+			};
+			const randomQueue = [0.5, 0.0];
+			const r = createRunner(consentScenario({ rejectOnFirstLayer: true }), {
+				autoFlush: false,
+				experiment,
+				place: 'XT',
+				randomQueue,
+				subjectId,
+			});
+			// Launch 1: picks 'warm' (0.5 * 4 = 2.0 -> past control(0) & cool(1), lands in warm), shows first layer, posts one impression, persists arm.
+			await r.step('start', undefined, () => r.session.start());
+			await r.step(
+				'press',
+				{ control: 'accept-all', source: 'banner' },
+				() => r.session.press('accept-all', { source: 'banner' })
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			// Launch 2: reloads with random=0.0 (which would pick cool if unpersisted), keeps 'warm' from storage, no impression since first layer is none.
+			await r.step('reload', { autoFlush: false }, () => {
+				r.reload({ autoFlush: false });
+			});
+			await r.step('start', undefined, () => r.session.start());
+			await r.step(
+				'press',
+				{ control: 'purpose:marketing', source: 'dialog', value: false },
+				() =>
+					r.session.press('purpose:marketing', {
+						source: 'dialog',
+						value: false,
+					})
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			cases.push(
+				makeCase(
+					'experiment-assignment-impression-and-batch',
+					'Assigns an experiment arm from split, posts one first-layer impression, keeps the assigned arm across launches, and sends experiment: { id, arm } on each command batch.',
+					subjectId,
+					r,
+					{
+						autoFlush: false,
+						experiment,
+						randomQueue,
+					}
 				)
 			);
 		}

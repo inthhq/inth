@@ -106,6 +106,7 @@ public object V3Routes {
 	public const val INIT: String = "/v1/consent/init"
 	public const val STATE: String = "/v1/consent/state"
 	public const val COMMANDS: String = "/v1/consent/commands"
+	public const val IMPRESSIONS: String = "/v1/consent/impressions"
 	public const val MANIFEST: String = "/v1/consent/manifest"
 	public const val WORDING: String = "/v1/consent/wording"
 }
@@ -116,6 +117,7 @@ public const val V3_ENVELOPE_BODY_MAX_BYTES: Int = 16 * 1024
 public const val V3_SHOWN_MAX_PENDING: Int = 500
 public const val V3_ADAPTER_RECORD_MAX_CHARS: Int = 16_384
 public const val V3_COMMAND_MAX_ADAPTERS: Int = 8
+public const val V3_EXPERIMENT_MAX_CHARS: Int = 128
 
 /** Semantics flags supported by this SDK (matching `SEMANTICS_BY_VERSION['2.0']`). */
 public val SUPPORTED_SEMANTICS: List<String> = listOf(
@@ -860,17 +862,52 @@ public data class V3Shown(
 	val territory: String?,
 )
 
+public data class V3CommandBatchExperiment(
+	val id: String,
+	val arm: String,
+) {
+	public fun toJsonElement(): JsonObject = buildJsonObject {
+		put("arm", arm)
+		put("id", id)
+	}
+}
+
 public data class V3CommandBatch(
 	val subjectId: String,
 	val property: String?,
 	val shown: V3Shown,
 	val sdk: String,
 	val identityToken: String? = null,
+	val experiment: V3CommandBatchExperiment? = null,
 	val observedSignals: List<SignalKind>,
 	val envelopeBody: JsonObject? = null,
 	val commands: List<V3WireCommand>,
 ) {
 	public fun toJsonElement(): JsonObject = encodeV3CommandBatch(this)
+}
+
+public data class V3ImpressionShown(
+	val age: String,
+	val artifact: String,
+	val language: String,
+	val policy: String,
+	val territory: String?,
+)
+
+public data class V3ImpressionJourney(
+	val id: String,
+	val scope: String,
+)
+
+public data class V3ImpressionRequest(
+	val subjectId: String,
+	val property: String?,
+	val experiment: V3CommandBatchExperiment,
+	val shown: V3ImpressionShown,
+	val sdk: String? = null,
+	val journey: V3ImpressionJourney? = null,
+) {
+	public fun toJsonElement(): JsonObject = encodeV3ImpressionRequest(this)
 }
 
 public sealed class V3CommandResult {
@@ -1955,6 +1992,7 @@ internal fun encodeV3CommandBatch(batch: V3CommandBatch): JsonObject =
 	buildJsonObject {
 		put("commands", JsonArray(batch.commands.map(::encodeV3WireCommand)))
 		batch.envelopeBody?.let { put("envelopeBody", it) }
+		batch.experiment?.let { put("experiment", it.toJsonElement()) }
 		batch.identityToken?.let { put("identityToken", it) }
 		put("observedSignals", JsonArray(batch.observedSignals.map { JsonPrimitive(it.wire) }))
 		put("property", batch.property?.let(::JsonPrimitive) ?: JsonNull)
@@ -1978,6 +2016,33 @@ internal fun encodeV3CommandBatch(batch: V3CommandBatch): JsonObject =
 			},
 		)
 		put("subjectId", batch.subjectId)
+	}
+
+internal fun encodeV3ImpressionRequest(request: V3ImpressionRequest): JsonObject =
+	buildJsonObject {
+		put("experiment", request.experiment.toJsonElement())
+		request.journey?.let { j ->
+			put(
+				"journey",
+				buildJsonObject {
+					put("id", j.id)
+					put("scope", j.scope)
+				},
+			)
+		}
+		put("property", request.property?.let(::JsonPrimitive) ?: JsonNull)
+		request.sdk?.takeIf { it.isNotEmpty() }?.let { put("sdk", it) }
+		put(
+			"shown",
+			buildJsonObject {
+				put("age", request.shown.age)
+				put("artifact", request.shown.artifact)
+				put("language", request.shown.language)
+				put("policy", request.shown.policy)
+				put("territory", request.shown.territory?.let(::JsonPrimitive) ?: JsonNull)
+			},
+		)
+		put("subjectId", request.subjectId)
 	}
 
 internal fun decodeV3CommandsResponse(json: JsonObject): V3CommandsResponse {

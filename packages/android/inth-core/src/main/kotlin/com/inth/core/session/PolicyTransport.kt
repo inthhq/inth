@@ -28,11 +28,13 @@ public class ConsentRequestError(
 public class UnsupportedInitSchemaError :
 	RuntimeException("/v1/consent/init answered a body that is not schema 3")
 
-/** Schema-3 transport: `GET /v1/consent/init`, `POST /v1/consent/state`, `POST /v1/consent/commands`. */
+/** Schema-3 transport: `GET /v1/consent/init`, `POST /v1/consent/state`, `POST /v1/consent/commands`, `POST /v1/consent/impressions`. */
 public interface PolicyTransport {
 	public fun init(query: V3InitQuery): V3InitOutput
 	public fun state(body: V3StateRequest): V3State
 	public fun commands(batch: V3CommandBatch): V3CommandsResponse
+	/** Best-effort first-layer experiment impression (`POST /v1/consent/impressions`). */
+	public fun impressions(body: V3ImpressionRequest) {}
 	public fun invalidate() {}
 
 	public companion object {
@@ -43,6 +45,7 @@ public interface PolicyTransport {
 			override fun init(query: V3InitQuery): V3InitOutput = throw IOException("No policy transport configured")
 			override fun state(body: V3StateRequest): V3State = throw IOException("No policy transport configured")
 			override fun commands(batch: V3CommandBatch): V3CommandsResponse = throw IOException("No policy transport configured")
+			override fun impressions(body: V3ImpressionRequest) = throw IOException("No policy transport configured")
 		}
 	}
 }
@@ -137,6 +140,25 @@ public class PolicyHttpTransport(
 			throw ConsentRequestError(response.status, code, reason)
 		}
 		return V3CommandsResponse.decode(response.body.orEmpty())
+	}
+
+	override fun impressions(body: V3ImpressionRequest) {
+		val reqHeaders = buildMap {
+			putAll(headers)
+			put("content-type", "application/json")
+		}
+		val response = httpClient.send(
+			HttpRequest(
+				method = HttpRequest.POST,
+				url = "$baseUrl${V3Routes.IMPRESSIONS}",
+				headers = reqHeaders,
+				body = canonicalize(body.toJsonElement()),
+			),
+		)
+		if (!response.ok) {
+			val (code, reason) = parseV1ErrorBody(response.body)
+			throw ConsentRequestError(response.status, code, reason)
+		}
 	}
 
 	private fun buildInitQuery(query: V3InitQuery): String {

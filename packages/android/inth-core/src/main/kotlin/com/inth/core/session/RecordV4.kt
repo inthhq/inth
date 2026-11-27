@@ -45,6 +45,7 @@ public object SessionStoreKeys {
 	public const val OUTBOX: String = "com.inth.session.outbox"
 	public const val BODIES: String = "com.inth.session.bodies"
 	public const val CACHED_INIT: String = "com.inth.session.init"
+	public const val EXPERIMENT: String = "com.inth.session.experiment"
 }
 
 public enum class StoredDecisionStatus(public val wire: String) {

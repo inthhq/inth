@@ -151,6 +151,12 @@ object Inth {
 	/** Pending two-step lifts awaiting confirmation. */
 	fun pendingLifts(): List<PendingLiftRequest> = kernel.get()?.pendingLifts().orEmpty()
 
+	/** Assigned experiment arm for the active session, or `null` before [bootstrap] or when none is configured. */
+	fun experiment(): com.inth.core.session.ExperimentAssignment? = kernel.get()?.experiment()
+
+	/** Theme overrides of the assigned experiment arm, or `null` for `control` or unset. */
+	fun experimentTheme(): Map<String, Any?>? = kernel.get()?.experimentTheme()
+
 	/** Mark a notice version or objection route as delivered. */
 	fun markDelivered(target: String) {
 		kernel.get()?.markDelivered(target)
