@@ -658,7 +658,6 @@ export const resolveSessionPromptModel = function resolveSessionPromptModel(
 			requiredLabel: state.persistent.label,
 			titleLang: langOf(title, text.language),
 		},
-		summaryGroups: [],
 		tag: tagOf(input, classNames, presentation, theme),
 		textDirection: text.dir,
 		variant,

@@ -91,11 +91,15 @@ import {
 	sessionPresentation,
 } from '../prompt/session-prompt.model';
 import type { SessionPromptModel } from '../prompt/session-prompt.model';
-import {
-	DEFAULT_LABEL_ATTRIBUTE,
-	ICON_CLASS_ATTRIBUTE,
-	PRIVACY_CHOICES_LINK_ATTRIBUTE,
-} from './sync-privacy-choices-links';
+
+/** Marks a stock `<PrivacyChoicesLink />`. */
+export const PRIVACY_CHOICES_LINK_ATTRIBUTE = 'data-inth-privacy-choices-link';
+
+/** Marks a link that shows the resolved label, not slotted content. */
+export const DEFAULT_LABEL_ATTRIBUTE = 'data-inth-default-label';
+
+/** The opt-out icon's classes, or none under `noStyle`. */
+export const ICON_CLASS_ATTRIBUTE = 'data-inth-icon-class';
 
 const CONTROL = 'data-inth-control';
 const CARRIER = 'data-inth-carrier';
@@ -141,6 +145,8 @@ export interface SessionSurfacesOptions {
 	host: SurfaceHost;
 	/** Whether the preference dialog is open; the banner steps aside. */
 	dialogOpen: () => boolean;
+	/** Suppress the ordinary session banner when another surface (such as IAB TCF) owns the first layer. */
+	suppressBanner?: () => boolean;
 	branding: () => ConsentSnapshot['branding'];
 	nonce?: string;
 }
@@ -1366,6 +1372,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			props.noStyle !== true &&
 			Object.keys(classNames.surface).length > 0;
 		const dialog = surfaceOptions.dialogOpen();
+		const suppressed = surfaceOptions.suppressBanner?.() === true;
 		// Under a session the banner shows from the first time a first layer
 		// is due until it is answered, and gives way to the dialog (§4.3).
 		// It waits for its container's sheets, unless it is already on
@@ -1374,6 +1381,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			model?.session.banner === true &&
 			spot !== null &&
 			!dialog &&
+			!suppressed &&
 			(!injectStyles ||
 				root !== null ||
 				ensureSheets(
@@ -1490,11 +1498,14 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	 * region's, say) must not decide that (React's `ConsentSessionProvider`).
 	 */
 	const followBanner = function followBanner(): void {
-		if (disposed) {
+		if (disposed || surfaceOptions.suppressBanner?.() === true) {
 			return;
 		}
-		const open = controller.getState().banner !== null;
-		const surface = kernel.getSnapshot().activeUI ?? 'none';
+		const snap = kernel.getSnapshot();
+		const open =
+			controller.getState().banner !== null &&
+			(snap.policyPending || snap.firstLayer !== 'none');
+		const surface = snap.activeUI ?? 'none';
 		if (open && surface === 'none') {
 			showConsentSurface(kernel, 'banner');
 		} else if (!open && surface === 'banner') {
@@ -1520,6 +1531,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			const key = [
 				state,
 				surfaceOptions.dialogOpen(),
+				surfaceOptions.suppressBanner?.() === true,
 				phone,
 				sheetsReady.size,
 				surfaceSession.getState(),
@@ -1604,9 +1616,26 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	// A kernel that settles its own surface later is followed too.
 	const unsubscribeKernel = kernel.subscribe(followBanner);
 	sync();
-	// A tap on the server-rendered banner before this ran replays on the
-	// envelope it was made on; Customize opens the choices in place.
-	const stopTaps = replayEarlyTaps(controller, inPlaceHost);
+	// A tap on the server-rendered banner before this ran replays once the
+	// session's envelope has arrived, on the envelope it was made on.
+	let stopTaps: () => void = () => undefined;
+	let tapsReplayed = false;
+	const tryReplayTaps = (): void => {
+		if (tapsReplayed || disposed || controller.getState().envelope === null) {
+			return;
+		}
+		tapsReplayed = true;
+		stopTaps = replayEarlyTaps(controller, inPlaceHost);
+	};
+	tryReplayTaps();
+	const unsubscribeTaps = tapsReplayed
+		? () => undefined
+		: controller.subscribe(() => {
+				tryReplayTaps();
+				if (tapsReplayed) {
+					unsubscribeTaps();
+				}
+			});
 
 	const legacy: SessionSurfaces['legacy'] = {
 		async press(kind) {
@@ -1649,6 +1678,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		controller,
 		dispose() {
 			disposed = true;
+			unsubscribeTaps();
 			stopTaps();
 			unsubscribe();
 			unsubscribeSurface();

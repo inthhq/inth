@@ -19,7 +19,7 @@ export const readConsentBoot = function readConsentBoot(
 	}
 	try {
 		const boot = JSON.parse(text) as ConsentBoot;
-		return boot?.s ? boot : null;
+		return typeof boot?.d === 'boolean' && 'fp' in boot ? boot : null;
 	} catch {
 		return null;
 	}
