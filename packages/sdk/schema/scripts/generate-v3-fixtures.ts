@@ -40,6 +40,7 @@ import {
 	V3_FALLBACK_TERRITORY,
 	type V3CommandBatch,
 	type V3CommandsResponse,
+	type V3ImpressionRequest,
 	type V3InitOutput,
 	type V3Manifest,
 	type V3Policy,
@@ -468,6 +469,7 @@ const toV3State = function toV3State(
 export interface V3FixtureSet {
 	'commands.accept-all.json': V3CommandBatch;
 	'commands.response.json': V3CommandsResponse;
+	'impressions.first-layer.json': V3ImpressionRequest;
 	'init.eu-opt-in.json': V3InitOutput;
 	'init.us-ca-opt-out.json': V3InitOutput;
 	'manifest.json': V3Manifest;
@@ -717,11 +719,32 @@ export const buildV3Fixtures = function buildV3Fixtures(): V3FixtureSet {
 		state: wireState,
 	};
 	const stateResponse: V3StateResponse = { state: wireState };
+	const impressionRequest: V3ImpressionRequest = {
+		experiment: {
+			arm: 'warm',
+			id: 'banner-theme',
+		},
+		journey: {
+			id: '0193e5a8-7c1e-4b7a-9d7e-2f0c9a3b4d5e',
+			scope: 'page',
+		},
+		property: acceptBatch.property,
+		sdk: acceptBatch.sdk,
+		shown: {
+			age: acceptBatch.shown.age,
+			artifact: acceptBatch.shown.artifact,
+			language: acceptBatch.shown.language,
+			policy: acceptBatch.shown.policy,
+			territory: acceptBatch.shown.territory,
+		},
+		subjectId: acceptBatch.subjectId,
+	};
 	const { manifest, wording } = buildManifestAndWording();
 
 	return {
 		'commands.accept-all.json': acceptBatch,
 		'commands.response.json': commandsResponse,
+		'impressions.first-layer.json': impressionRequest,
 		'init.eu-opt-in.json': euInit,
 		'init.us-ca-opt-out.json': caInit,
 		'manifest.json': manifest,

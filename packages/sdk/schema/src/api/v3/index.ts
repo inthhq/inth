@@ -1,7 +1,7 @@
 /**
  * Schemas for schema 3 of the consent routes: `/v1/consent/init`,
- * `/v1/consent/manifest`, `/v1/consent/wording`, `/v1/consent/state` and
- * `/v1/consent/commands`.
+ * `/v1/consent/manifest`, `/v1/consent/wording`, `/v1/consent/state`,
+ * `/v1/consent/commands` and `/v1/consent/impressions`.
  *
  * @packageDocumentation
  */
@@ -128,3 +128,15 @@ export {
 	v3ShownSchema,
 	v3WireCommandSchema,
 } from './commands.model';
+
+export {
+	type V3ImpressionJourney,
+	type V3ImpressionRequest,
+	type V3ImpressionShown,
+	V3_IMPRESSION_MAX_BYTES,
+	parseV3ImpressionRequest,
+	safeParseV3ImpressionRequest,
+	v3ImpressionJourneySchema,
+	v3ImpressionRequestSchema,
+	v3ImpressionShownSchema,
+} from './impressions.model';

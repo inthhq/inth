@@ -19,6 +19,7 @@ import { isV3AgeRange, parseAgeParam } from './age.model';
 /** Route paths below the project URL for schema 3. */
 export const V3_ROUTES = {
 	commands: '/v1/consent/commands',
+	impressions: '/v1/consent/impressions',
 	init: '/v1/consent/init',
 	manifest: '/v1/consent/manifest',
 	state: '/v1/consent/state',
