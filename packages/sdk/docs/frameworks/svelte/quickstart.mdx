@@ -47,7 +47,7 @@ Add `consentManifest()` to `plugins` in `vite.config.ts`:
 
 <include src="../../shared/examples/svelte/vite-config.mdx" />
 
-`consentManifest` passes the project URL to `InthProvider` and adds a small script to `index.html` that starts `/v1/consent/init` while your JavaScript downloads. Without the plugin, pass `projectUrl` directly to `InthProvider`.
+`consentManifest` passes the project URL (and schema-3 manifest snapshot for `manifest()` mode) to `InthProvider`. Without the plugin, pass `projectUrl` directly to `InthProvider`.
 
 ## Mount the provider
 
@@ -75,8 +75,8 @@ Inspect requests in the Network panel to confirm blocking; a visible banner alon
 | Your setup | Option |
 | --- | --- |
 | Tests without a backend | Pass `mode={testing()}` from `@inth/svelte/testing`; see [testing mode](/docs/concepts/modes#testing) |
-| Bundled policy at build time | Pass `mode={manifest()}` when location rules do not vary or your page supplies `inputs`; see [consent modes](/docs/concepts/modes) |
-| Custom `fetch`, `headers`, or `projectUrl` on `hosted()` | Pass `initPrefetch: false` to `consentManifest()` to prevent a duplicate `/v1/consent/init` |
+| Bundled schema-3 manifest at build time | Pass `mode={manifest()}` when location rules do not vary or your page supplies `inputs` / `territory`; see [consent modes](/docs/concepts/modes) |
+| Custom session options (`onIdentityTokenExpired`, custom `transport`) | Pass `contract={policyPacks({ ... })}` from `@inth/svelte` |
 | Banner in server HTML | Use SvelteKit; see [choose your setup](/docs/concepts/choose-your-setup) |
 
 ## Next steps

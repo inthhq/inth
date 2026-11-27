@@ -52,42 +52,39 @@ category, with its own switch.
 
 ## Build your own vendor switch
 
-`getConsentManager()` stages vendor switches on the same draft as the category
-switches. `selectedVendors` has one value per declared vendor,
-`setSelectedVendor(id, granted)` changes one, and `saveConsents('custom')`
-records the draft:
+Use `getConsentSession()` (or the `<Control>` primitive) to read and toggle any
+service or operation control offered by the active policy envelope:
 
 {/* example: fragment */}
 
 ```svelte title="src/lib/x-pixel-switch.svelte (partial)"
 <script lang="ts">
-	import { getConsentManager } from '@inth/svelte';
+	import { getConsentSession } from '@inth/svelte';
 
-	const consent = getConsentManager();
+	const session = getConsentSession();
+	const xPixel = $derived(session?.control('op:x-pixel@marketing'));
 </script>
 
-<input
-	type="checkbox"
-	checked={consent.selectedVendors['x-pixel'] ?? true}
-	onchange={(event) =>
-		consent.setSelectedVendor('x-pixel', event.currentTarget.checked)}
-/>
-<button type="button" onclick={() => consent.saveConsents('custom')}
-	>Save</button
->
+{#if xPixel}
+	<button
+		type="button"
+		role="switch"
+		aria-checked={xPixel.checked}
+		onclick={() => xPixel.press()}
+	>
+		{xPixel.label?.text}
+	</button>
+{/if}
 ```
 
-`saveConsents('custom')` throws when the policy changed since the draft
-started. `vendorChoice.denied` lists the vendors the visitor recorded as off,
-and `getDisplayedVendors(category)` returns the vendors to list under one
-category. [Context getters](/docs/frameworks/sveltekit/getters) covers the draft.
+[Context getters](/docs/frameworks/sveltekit/getters) covers `getConsentSession()`.
 
 ## Check whether a vendor may run
 
-`consent.isVendorAllowed(id)` on the object from `getConsentManager()` returns
-`true` while the vendor may run: it is declared, its category is allowed and
-the visitor has not switched it off. Read it in markup or a `$derived` so it
-updates when consent changes.
+`consent.isVendorAllowed(id)` (equivalent to `consent.has({ service: id })`) on
+the object from `getConsentManager()` returns `true` while the service's gate is
+open under the active policy and the visitor's choices. Read it in markup or a
+`$derived` so it updates when consent changes.
 
 <import src="../../shared/scripts/vendor-consent.mdx#undeclared" />
 

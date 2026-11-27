@@ -30,7 +30,7 @@ const SAVE_ACTIONS = {
 	necessary: 'reject',
 } as const satisfies Record<SaveType, PresentationAction>;
 
-/** A legacy action on the banner while it offers it, else in settings; recorded as `custom-ui`. */
+/** Routes a legacy action through the session envelope, recorded as `custom-ui`. */
 const sessionAct = function sessionAct(
 	surface: SessionSurface,
 	action: PresentationAction
@@ -49,11 +49,9 @@ const sessionAct = function sessionAct(
 /**
  * Returns the reactive consent manager controller for the current component.
  *
- * Exposes both readable state (`consents`, `activeUI`, `model`, …) and
- * mutators (`setConsent`, `saveConsents`, `setActiveUI`, `setLanguage`, …).
- * This is the primary API for reading and writing consent from inside your
- * own components. React has no single equivalent; it reads each field
- * through its own hook, such as `useConsent()` or `useActiveUI()`.
+ * Exposes readable session state (`effectivePermissions`, `firstLayer`,
+ * `gates`, `activeUI`, `has`, `isVendorAllowed`, …) and mutators
+ * (`saveConsents`, `setActiveUI`, `setLanguage`, …).
  *
  * Must be called inside a component tree wrapped in `<InthProvider>`.
  */
@@ -64,16 +62,18 @@ export const getConsentManager =
 		if (!surface) {
 			return state;
 		}
-		// Contract 2: a bulk or custom save presses the envelope's controls (§4.5).
 		return Object.create(state, {
 			saveConsents: {
 				value(type: SaveType) {
-					warnSessionDeprecation(
-						'getConsentManager().saveConsents',
-						'getConsentSession().control(id).press'
-					);
-					sessionAct(surface, SAVE_ACTIONS[type]);
-					return Promise.resolve();
+					if (surface.state.envelope) {
+						warnSessionDeprecation(
+							'getConsentManager().saveConsents',
+							'getConsentSession().control(id).press'
+						);
+						sessionAct(surface, SAVE_ACTIONS[type]);
+						return Promise.resolve();
+					}
+					return state.saveConsents(type);
 				},
 			},
 		}) as ConsentManagerState;
@@ -88,18 +88,18 @@ const NO_ACTIONS = {
 
 const resolveHeadlessSurface = (
 	consent: ConsentManagerState,
+	policy: ConsentSnapshot['policyRule'],
 	surface: 'banner' | 'dialog',
 	session: SessionSurface | null
 ): HeadlessConsentSurfaceState => {
 	const resolved = resolveConsentPresentation({
-		policy: consent.policyRule,
+		policy,
 		presentation: consent.presentation,
 		surface: surface === 'banner' ? 'prompt' : 'preferences',
 	});
 	if (!session) {
 		return { ...resolved, isVisible: consent.activeUI === surface };
 	}
-	// Contract 2: the envelope decides the actions and the container (§4.2).
 	const { state } = session;
 	if (surface === 'banner') {
 		return {
@@ -112,33 +112,47 @@ const resolveHeadlessSurface = (
 	}
 	return {
 		...resolved,
-		...state.settings,
+		...(state.settings ?? NO_ACTIONS),
 		isVisible: consent.activeUI === 'dialog',
 	};
 };
 
 export const getHeadlessConsent = function getHeadlessConsent() {
-	const consent = getConsentContext().state;
+	const context = getConsentContext();
+	const consent = context.state;
 	const session = getSessionSurface();
 	const performSession = (action: PresentationAction) => {
+		if (!session) {
+			return;
+		}
 		warnSessionDeprecation(
 			'getHeadlessConsent().performAction',
 			'getConsentSession().control(id).press'
 		);
-		sessionAct(session as SessionSurface, action);
+		sessionAct(session, action);
 	};
 	return {
 		get activeUI() {
 			return consent.activeUI;
 		},
 		get banner() {
-			return resolveHeadlessSurface(consent, 'banner', session);
+			return resolveHeadlessSurface(
+				consent,
+				context.snapshot.policyRule,
+				'banner',
+				session
+			);
 		},
 		closeUI() {
 			consent.setActiveUI('none');
 		},
 		get dialog() {
-			return resolveHeadlessSurface(consent, 'dialog', session);
+			return resolveHeadlessSurface(
+				consent,
+				context.snapshot.policyRule,
+				'dialog',
+				session
+			);
 		},
 		openBanner() {
 			consent.setActiveUI('banner');
@@ -146,14 +160,13 @@ export const getHeadlessConsent = function getHeadlessConsent() {
 		openDialog() {
 			consent.setActiveUI('dialog');
 		},
-		// Contract 2: the kernel's `optOut()` presses the envelope's right links.
-		optOut(context?: { uiSource?: SaveUISource }) {
-			return consent.requestOptOut(context);
+		optOut(optOutContext?: { uiSource?: SaveUISource }) {
+			return consent.requestOptOut(optOutContext);
 		},
 		async performAction(
 			action: 'accept' | 'reject' | 'customize' | 'dismiss' | 'save'
 		) {
-			if (session) {
+			if (session?.state.envelope) {
 				performSession(action);
 				return;
 			}
@@ -176,7 +189,7 @@ export const getHeadlessConsent = function getHeadlessConsent() {
 			consent.setActiveUI('dialog');
 		},
 		async saveCustomPreferences() {
-			if (session) {
+			if (session?.state.envelope) {
 				performSession('save');
 				return;
 			}

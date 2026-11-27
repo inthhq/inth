@@ -44,40 +44,24 @@ renders the provider.
 | `activeUI` | `'banner'`, `'dialog'` or `'none'`. |
 | `performAction(action)` | `accept`, `reject`, `dismiss`, `save` or `customize`. Customize opens the dialog. |
 | `openBanner()`, `openDialog()`, `closeUI()` | Show or hide a surface. |
-| `optOut()` | Record an opt-out in one click and open `OptOutConfirmation` under an opt-out policy, or open the preference dialog under other models. |
-| `saveCustomPreferences()` | Record the dialog's draft. |
+| `optOut()` | Exercise the policy's opt-out right or open the preference dialog when no direct opt-out is available. |
+| `saveCustomPreferences()` | Commit the staged session preferences. |
 
-Render from `actionGroups` or `orderedActions` rather than a fixed list. A
-policy can require a reject button next to accept, or offer only a dismiss
+Render from `actionGroups` or `orderedActions` rather than a fixed list, or
+bind directly to envelope controls with `getConsentSession()` and `<Control>`.
+A policy can require a reject button next to accept, or offer only a dismiss
 button for a notice, and a hard-coded pair of buttons breaks those rules.
-
-The example takes its text from `resolvePromptCopy` and `resolveActionLabels`,
-which `@inth/svelte` exports. Pass them
-`getConsentManager().translations?.translations` and they return the banner's
-title, description and button labels in the active language, with English for
-any missing key. Under a notice, `resolvePromptCopy` reads the
-notice copy and `banner.primaryActions` contains `dismiss`.
-`resolvePreferenceControlLabels` labels a preferences button,
-`resolveOptOutLink` resolves the statutory opt-out link title and icon marker
-for `presentation.optOutLink`, and `resolveOptOutReceiptSentence` formats the
-receipt sentence from `getConsentManager().optOutState`.
 
 ## Build your own preferences
 
-For a custom dialog or settings page, read the category list and the unsaved
-draft from `getConsentManager()`:
+For a custom dialog or settings page, use `getConsentSession()` (or the
+`<Control>` primitive) to read the policy envelope's controls, labels, and
+staged switch states, and press them through the session.
 
-<include src="../examples/storybook-svelte/own-preferences.mdx" />
-
-`setConsent` changes the draft only. `saveConsents('custom')` records it. If
-the policy changes while the draft is open, `consent.draft.isStale` becomes
-`true` and saving throws, so the example disables Save and shows a message.
-Translated titles and descriptions are in `consent.translationConfig`.
-[Context getters](./getters#work-with-the-draft) covers the draft.
-
-`@inth/svelte` exports `Dialog`, `Switch`, `Accordion`, `PreferenceItem` and
-the `focusTrap`, `scrollLock` and `portal` actions if you want accessible
-building blocks for the dialog itself; see [primitives](./components/primitives).
+`@inth/svelte` exports `Control`, `Dialog`, `Switch`, `Accordion`,
+`PreferenceItem` and the `focusTrap`, `scrollLock` and `portal` actions if you
+want accessible building blocks for the dialog itself; see
+[primitives](./components/primitives).
 
 ## Verify a custom UI
 

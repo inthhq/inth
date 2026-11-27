@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { AllConsentNames } from '@inth/sdk/engine';
+	import type { AllConsentNames, HasTarget } from '@inth/sdk/engine';
 	import styles from '@inth/sdk/ui/styles/components/consent-gate';
 	import { resolveStyles, toStyleAttributeValue } from '@inth/sdk/ui/utils';
 	import type { Snippet } from 'svelte';
@@ -14,12 +14,16 @@
 
 	let {
 		category,
+		target,
 		children,
 		placeholder,
 		noStyle: localNoStyle,
 		class: className,
 	}: {
-		category: AllConsentNames;
+		/** Purpose name to gate on (e.g. `'measurement'`, `'marketing'`). */
+		category?: AllConsentNames;
+		/** Explicit session gate target (`{ purpose }`, `{ service }`, `{ operation }`). */
+		target?: HasTarget;
 		children?: Snippet;
 		placeholder?: Snippet;
 		noStyle?: boolean;
@@ -31,51 +35,36 @@
 
 	const noStyle = $derived(localNoStyle ?? theme.noStyle ?? false);
 	const surface = getSessionSurface();
-	// Contract 2: the session's gate, so the gate and the banner agree (§3.5).
-	const hasConsent = $derived(
-		surface
-			? surface.has(category)
-			: (consent.state.effectivePermissions[category] ?? false)
-	);
-	// Under a strict policy that leaves the category out, no choice can
-	// allow the content, so the placeholder says so and offers no button.
-	const policyBlocked = $derived.by(() => {
-		const { scope, scopeMode } = consent.snapshot.policyRule;
-		return (
-			scopeMode === 'strict' &&
-			category !== 'necessary' &&
-			// A normalized scope lists categories; a raw wildcard covers them all.
-			!(scope as readonly string[]).includes('*') &&
-			!scope.includes(category)
-		);
+	const gateTarget = $derived(target ?? category);
+	const hasConsent = $derived.by(() => {
+		if (gateTarget === undefined) {
+			return false;
+		}
+		return surface ? surface.has(gateTarget) : consent.state.has(gateTarget);
 	});
 
-	// The preferences the button opens list this category.
 	$effect(() => {
-		consent.kernel.set.registerConsentCategories([category]);
+		if (category) {
+			consent.kernel.set.registerConsentCategories([category]);
+		}
 	});
 
 	const translations = $derived(consent.state.copy);
+	const categoryLabel = $derived(
+		category
+			? (translations.consentTypes?.[category]?.title ?? (category as string))
+			: 'required'
+	);
 	const gateTitle = $derived(
 		(
 			translations.consentGate?.title ??
 			'Accept {category} consent to view this content.'
-		).replace(
-			'{category}',
-			translations.consentTypes?.[category]?.title ?? (category as string)
-		)
-	);
-	const policyBlockedMessage = $derived(
-		translations.consentGate?.policyBlocked ??
-			"This content is unavailable under your region's consent policy."
+		).replace('{category}', categoryLabel)
 	);
 	const gateActionButton = $derived(
 		(
 			translations.consentGate?.actionButton ?? 'Enable {category} consent'
-		).replace(
-			'{category}',
-			translations.consentTypes?.[category]?.title ?? (category as string)
-		)
+		).replace('{category}', categoryLabel)
 	);
 
 	const placeholderStyle = $derived(
@@ -94,9 +83,6 @@
 			noStyle
 		)
 	);
-	// Goes on top of `buttonPrimary`. The button applies that slot's class
-	// itself, but a `style` passed here replaces its style attribute, so the
-	// two slot styles are merged first.
 	const buttonStyle = $derived(
 		resolveStyles('consentGateButton', theme.theme, { noStyle }, noStyle)
 	);
@@ -143,22 +129,20 @@
 				style={toStyleAttributeValue(titleStyle.style)}
 				data-testid="consent-gate-title"
 			>
-				{policyBlocked ? policyBlockedMessage : gateTitle}
+				{gateTitle}
 			</div>
-			{#if !policyBlocked}
-				<ConsentButton
-					action="open-consent-dialog"
-					variant="primary"
-					mode="stroke"
-					size="small"
-					{noStyle}
-					class={buttonStyle.className}
-					style={buttonStyleAttribute}
-					data-testid="consent-gate-button"
-				>
-					{gateActionButton}
-				</ConsentButton>
-			{/if}
+			<ConsentButton
+				action="open-consent-dialog"
+				variant="primary"
+				mode="stroke"
+				size="small"
+				{noStyle}
+				class={buttonStyle.className}
+				style={buttonStyleAttribute}
+				data-testid="consent-gate-button"
+			>
+				{gateActionButton}
+			</ConsentButton>
 		</div>
 	{/if}
 </div>

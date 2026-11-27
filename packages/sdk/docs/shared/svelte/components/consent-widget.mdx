@@ -72,7 +72,7 @@ model, no block renders and the layout stays unchanged.
   `measurement` without lifting the opt-out and skips confirmation. Under an
   `opt-in` policy, Accept still lifts a held opt-out in one step.
 
-Read the same derived state and receipt from `getConsentManager().optOutState`.
+Read the active policy's rights and controls from `getConsentSession()`.
 
 A category with declared vendors lists them under its description, each with
 its own switch, so a visitor can allow a category and still turn one vendor

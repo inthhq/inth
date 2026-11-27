@@ -23,7 +23,10 @@
 	import { untrack } from 'svelte';
 
 	import { portal } from '../actions/portal';
-	import { getConsentContext } from '../get-consent-context.svelte';
+	import {
+		getConsentContext,
+		isSessionIAB,
+	} from '../get-consent-context.svelte';
 	import { getThemeContext } from '../get-theme-context';
 	import { sessionControl, sessionSurface } from '../session-binding';
 	import type { SessionStore } from '../session-binding';
@@ -74,11 +77,15 @@
 		const open = bannerOpen;
 		const { kernel } = consent;
 		const follow = () => {
-			const shown = kernel.getSnapshot().activeUI ?? 'none';
+			const snap = kernel.getSnapshot();
+			if (isSessionIAB(snap)) {
+				return;
+			}
+			const shown = snap.activeUI ?? 'none';
 			if (open && shown === 'none') {
-				consent.state.setActiveUI('banner');
+				kernel.set.activeUI('banner');
 			} else if (!open && shown === 'banner') {
-				consent.state.setActiveUI('none');
+				kernel.set.activeUI('none');
 			}
 		};
 		untrack(follow);
