@@ -27,7 +27,7 @@ import {
 	KERNEL_EVENT_TYPES,
 	kernelEventToDevToolsEvent,
 } from './kernel-events.model';
-import { readSelection } from './read-selection';
+import { policyFingerprintOf, readSelection } from './read-selection';
 
 /** Options for a kernel-bound DevTools instance. */
 export interface DevToolsOptions {
@@ -142,7 +142,17 @@ export function createDevTools(options: DevToolsOptions): DevToolsInstance {
 		? Math.max(1, Math.trunc(maxEvents))
 		: 100;
 	const getConsentCategories = () => {
-		const { scope } = kernel.getSnapshot().policyRule;
+		const snapshot = kernel.getSnapshot();
+		if (snapshot.contract === 2) {
+			const offered =
+				options.getConsentCategories?.() ??
+				snapshot.consentCategories ??
+				CONSENT_CATEGORIES;
+			return CONSENT_CATEGORIES.filter(
+				(category) => category === 'necessary' || offered.includes(category)
+			);
+		}
+		const { scope } = snapshot.policyRule;
 		const displayed = options.getConsentCategories?.() ?? [
 			'necessary',
 			...scope,
@@ -218,8 +228,7 @@ export function createDevTools(options: DevToolsOptions): DevToolsInstance {
 				input !== 'all' &&
 				input !== 'none' &&
 				captured.draftFingerprint !== null &&
-				captured.draftFingerprint !==
-					snapshot.evaluationPolicy.choice.fingerprint
+				captured.draftFingerprint !== policyFingerprintOf(snapshot)
 			) {
 				throw new Error(
 					'Policy changed. Discard the draft and review the current choices before saving.'
@@ -237,7 +246,8 @@ export function createDevTools(options: DevToolsOptions): DevToolsInstance {
 			);
 			if (
 				(input === 'all' || input === 'none') &&
-				categories.length === snapshot.policyRule.scope.length
+				(snapshot.contract === 2 ||
+					categories.length === snapshot.policyRule.scope.length)
 			) {
 				return await commit(input);
 			}
