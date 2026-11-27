@@ -113,6 +113,18 @@ public struct CoreConfig: @unchecked Sendable {
     /// Makes each save's idempotency key: a UUIDv7 from the same generator as the
     /// subject id. Internal API, so a fixture can pin the key it expects.
     @_spi(InthInternal) public let makeIdempotencyKey: @Sendable () -> String
+    /// Schema-3 policies session transport. When set, `ConsentCore` runs on `ConsentSession`.
+    @_spi(InthInternal) public let sessionTransport: (any SessionTransport)?
+    /// Property identifier sent on schema-3 state and command payloads.
+    public let property: String?
+    /// Optional test-context header value (also isolates storage keys when non-nil).
+    public let testContext: String?
+    /// Initial visitor age input for `/v1/consent/init`.
+    public let initialAge: Policy.AgeInput
+    /// Initial preferred wording language for `/v1/consent/init`.
+    public let initialLanguage: String?
+    /// Whether to hydrate the cached `/v1/consent/init` view synchronously on cold launch.
+    public let hydrateCachedInit: Bool
 
     /// Internal API for tests and first-party fixtures. Apps install through
     /// `InthApple.install(InthAppleConfiguration(backendURL:))`.
@@ -135,7 +147,13 @@ public struct CoreConfig: @unchecked Sendable {
         flushPendingOnBootstrap: Bool = true,
         storageBus: (any TcStorageBusWriting)? = nil,
         gpp: GPPOptions? = nil,
-        makeIdempotencyKey: (@Sendable () -> String)? = nil
+        makeIdempotencyKey: (@Sendable () -> String)? = nil,
+        sessionTransport: (any SessionTransport)? = nil,
+        property: String? = nil,
+        testContext: String? = nil,
+        initialAge: Policy.AgeInput = .unknown,
+        initialLanguage: String? = nil,
+        hydrateCachedInit: Bool = true
     ) {
         self.store = store
         precondition(
@@ -159,6 +177,12 @@ public struct CoreConfig: @unchecked Sendable {
         self.storageBus = storageBus
         self.gpp = gpp
         self.makeIdempotencyKey = makeIdempotencyKey ?? { SubjectId.generate() }
+        self.sessionTransport = sessionTransport
+        self.property = property
+        self.testContext = testContext
+        self.initialAge = initialAge
+        self.initialLanguage = initialLanguage
+        self.hydrateCachedInit = hydrateCachedInit
     }
 }
 
@@ -178,10 +202,10 @@ public struct CoreConfig: @unchecked Sendable {
 public final class ConsentCore: @unchecked Sendable {
     // MARK: - Mutable state, guarded by `lock`
 
-    private let lock = Lock()
+    let lock = Lock()
     private let mutationGate = MutationGate()
     private var needsGrantCleanup = false
-    private var currentSnapshot = ConsentSnapshot.coldStart {
+    var currentSnapshot = ConsentSnapshot.coldStart {
         // Every installed state passes here, in order and under `lock`, so this is where the
         // owed prompt is named. Assigning inside `didSet` does not run it again.
         didSet {
@@ -189,8 +213,11 @@ public final class ConsentCore: @unchecked Sendable {
             if currentSnapshot.promptOwedSince != since { currentSnapshot.promptOwedSince = since }
         }
     }
-    private var bootstrapped = false
-    private var config: CoreConfig?
+    var bootstrapped = false
+    var config: CoreConfig?
+    var activeSession: ConsentSession?
+    var sessionUnsubscribe: (@Sendable () -> Void)?
+    var sessionDiagnosticError: CoreErrorInfo?
     private var queue: PendingSaveQueue?
     private var identity: SubjectIdentity?
     /// Ids this subject had before a response named its canonical id. A queued body or
@@ -412,8 +439,8 @@ public final class ConsentCore: @unchecked Sendable {
         save(.iab(draft.choices, categories: categories), expectedRevision: draft.revision)
     }
 
-    private var user: KernelUser?
-    private var overrides = ConsentOverrides.default()
+    var user: KernelUser?
+    var overrides = ConsentOverrides.default()
     /// The overrides the host configured, as opposed to the ones the snapshot carries.
     ///
     /// They stop being the same value the moment an init lands: ``applyInit(_:)`` folds the
@@ -422,14 +449,14 @@ public final class ConsentCore: @unchecked Sendable {
     /// and the host's own pin only survives on its own here. ``reset()`` needs the
     /// distinction: a wipe deletes the policy resolution, and a location that came out of
     /// it goes with it, while a country pinned for QA has to stay.
-    private var configuredOverrides = ConsentOverrides.default()
+    var configuredOverrides = ConsentOverrides.default()
     private var detectedGPC = false
     /// Highest revision already written to the store, so a slow write of an older
     /// envelope cannot land on top of a newer one.
-    private var persistedRevision = 0
+    var persistedRevision = 0
     /// Whether the last ``hydrate()`` found an envelope on disk. Backs
     /// ``hasStoredSnapshot``, which a binding layer reports in its handshake.
-    private var restoredFromStore = false
+    var restoredFromStore = false
     private var inFlightWork = 0
     private var idleWaiters: [CheckedContinuation<Void, Never>] = []
     /// Whether a delivery pass currently holds this core, and whether another has
@@ -442,8 +469,8 @@ public final class ConsentCore: @unchecked Sendable {
 
     // MARK: - Collaborators
 
-    private let events = EventHub()
-    private let observers = ObserverSet()
+    let events = EventHub()
+    let observers = ObserverSet()
 
     public init() {}
 
@@ -482,6 +509,11 @@ public final class ConsentCore: @unchecked Sendable {
         // A second call is a no-op, not an error: re-adopting a store mid-session
         // would silently orphan the subject id.
         guard adopted else { return }
+
+        if config.sessionTransport != nil {
+            bootstrapSession(config)
+            return
+        }
 
         hydrate(mutation: mutation)
         if let selection = config.bundledPolicy?.resolve(overrides: config.overrides, now: config.now()),
@@ -845,6 +877,9 @@ public final class ConsentCore: @unchecked Sendable {
     /// `concurrent-change`, and changes nothing.
     @discardableResult
     public func save(_ intent: CommitIntent, expectedRevision: Int? = nil) -> CommitResult {
+        if lock.withLock({ activeSession }) != nil {
+            return saveOnSession(intent, expectedRevision: expectedRevision)
+        }
         // Captured first: a save that took 40 ms to build a body must still report
         // the instant the subject acted.
         let wallActionAt = (lock.withLock { config }?.now ?? Self.wallClock)()
@@ -1297,6 +1332,9 @@ public final class ConsentCore: @unchecked Sendable {
     /// - Returns: True only after durable local storage accepts the acknowledgement.
     @discardableResult
     public func dismissNotice() -> Bool {
+        if let session = lock.withLock({ activeSession }) {
+            return dismissNoticeOnSession(session)
+        }
         let mutation = mutationGate.acquire()
         defer { mutation.release() }
         let at = (lock.withLock { config }?.now ?? Self.wallClock)()
@@ -1339,6 +1377,13 @@ public final class ConsentCore: @unchecked Sendable {
     /// Re-run init. The contract's refresh, called on foreground or after a reachability
     /// change, and it is also what re-resolves policy after an override change.
     public func refresh() {
+        if let session = lock.withLock({ activeSession }) {
+            scheduleSessionWork { [weak self] in
+                await session.refresh()
+                self?.handleSessionDidChange(emitRefreshEvent: true)
+            }
+            return
+        }
         scheduleInit(attempt: 1)
     }
 
@@ -1348,6 +1393,14 @@ public final class ConsentCore: @unchecked Sendable {
     /// pass to finish its requested replay before starting init. An unreachable replay
     /// still permits the refresh to try fetching policy and disclosure.
     public func replayThenRefresh() {
+        if let session = lock.withLock({ activeSession }) {
+            scheduleSessionWork { [weak self] in
+                await session.flush()
+                await session.refresh()
+                self?.handleSessionDidChange(emitRefreshEvent: true)
+            }
+            return
+        }
         schedule {
             await self.requestDeliveryPass(ownSend: nil)
             await self.runInit(attempt: 1)
@@ -1365,6 +1418,10 @@ public final class ConsentCore: @unchecked Sendable {
     /// identity; the host calls `identify` again with a fresh token. Under `dryRun`
     /// nothing is sent.
     public func identify(_ user: KernelUser, identityToken: String? = nil) {
+        if let session = lock.withLock({ activeSession }) {
+            identifyOnSession(session, user: user, identityToken: identityToken)
+            return
+        }
         let mutation = mutationGate.acquire()
         defer { mutation.release() }
         let transition = transitionIAB(user: user, reset: false)
@@ -1463,6 +1520,10 @@ public final class ConsentCore: @unchecked Sendable {
     /// subject's decisions belong to the device's subject, not to the account that
     /// happened to be signed in when they were made.
     public func logout() {
+        if let session = lock.withLock({ activeSession }) {
+            logoutOnSession(session)
+            return
+        }
         let mutation = mutationGate.acquire()
         defer { mutation.release() }
         if let changed = transitionIAB(user: nil, reset: false) {
@@ -1493,6 +1554,10 @@ public final class ConsentCore: @unchecked Sendable {
     /// local re-evaluation happens immediately so a caller sees the override on the
     /// next read; the re-resolve refines it.
     public func setOverrides(_ overrides: ConsentOverrides) {
+        if let session = lock.withLock({ activeSession }) {
+            setOverridesOnSession(session, overrides: overrides)
+            return
+        }
         let mutation = mutationGate.acquire()
         defer { mutation.release() }
         let changed = lock.withLock { () -> Bool in
@@ -1517,6 +1582,13 @@ public final class ConsentCore: @unchecked Sendable {
     /// an entry waiting on the running pass is still owed, still counted by
     /// ``pendingSaveCount()``, and still announced by exactly one delivered event.
     public func flushPending() {
+        if let session = lock.withLock({ activeSession }) {
+            scheduleSessionWork { [weak self] in
+                await session.flush()
+                self?.handleSessionDidChange()
+            }
+            return
+        }
         schedule { await self.requestDeliveryPass(ownSend: nil) }
     }
 
@@ -1556,6 +1628,10 @@ public final class ConsentCore: @unchecked Sendable {
     /// queued grants are dropped. Nothing here waits for it. Frozen withdrawals remain
     /// owed under their original owner; reset creates no new consent decision.
     public func reset() {
+        if let session = lock.withLock({ activeSession }) {
+            resetOnSession(session)
+            return
+        }
         let mutation = mutationGate.acquire()
         defer { mutation.release() }
         if let changed = transitionIAB(user: lock.withLock { user }, reset: true) {
@@ -1643,7 +1719,10 @@ public final class ConsentCore: @unchecked Sendable {
 
     /// Everything waiting to reach the backend.
     public func pendingSaveCount() -> Int {
-        lock.withLock { queue }.map { $0.count() } ?? 0
+        if let session = lock.withLock({ activeSession }) {
+            return session.currentOutbox.open().count
+        }
+        return lock.withLock { queue }.map { $0.count() } ?? 0
     }
 
     /// The queued bodies, oldest action first. A replay must resend these bytes
@@ -1666,6 +1745,9 @@ public final class ConsentCore: @unchecked Sendable {
     /// morning just because the network is not available yet.
     @discardableResult
     public func hydrate() -> ConsentSnapshot {
+        if lock.withLock({ activeSession }) != nil {
+            return snapshot()
+        }
         let mutation = mutationGate.acquire()
         defer { mutation.release() }
         return hydrate(mutation: mutation)
@@ -2276,6 +2358,10 @@ public final class ConsentCore: @unchecked Sendable {
     }
 
     // MARK: - Async work
+
+    func scheduleSessionWork(_ work: @escaping @Sendable () async -> Void) {
+        schedule(work)
+    }
 
     private func schedule(_ work: @escaping @Sendable () async -> Void) {
         beginWork()

@@ -123,6 +123,42 @@ public final class Inth: @unchecked Sendable {
         current?.hasStoredSnapshot ?? false
     }
 
+    /// The running core's underlying policies session, or `nil` when none is running.
+    public static var session: ConsentSession? {
+        current?.session
+    }
+
+    /// The running core's current policy envelope, or `nil` while pending or with no core.
+    public static var envelope: Policy.Envelope? {
+        current?.envelope
+    }
+
+    /// The first layer currently owed by the running core's policy, or `.none`.
+    public static var firstLayer: Policy.FirstLayer {
+        current?.firstLayer ?? .none
+    }
+
+    /// Pending step-1 two-step opt-out lifts waiting for confirmation.
+    public static var pendingLifts: [SessionPendingLift] {
+        current?.pendingLifts ?? []
+    }
+
+    /// Whether the policy gate for `target` is open on the running core.
+    public static func has(_ target: SessionHasTarget) -> Bool {
+        current?.has(target) ?? false
+    }
+
+    /// Evaluates the policy gate for `target` on the running core.
+    public static func policyGate(_ target: SessionHasTarget) -> SessionGateResult {
+        current?.policyGate(target)
+            ?? SessionGateResult(open: false, reasons: [.policyPending], nextChangeAt: nil)
+    }
+
+    /// Whether `activity` is permitted by the running core's policy.
+    public static func allows(_ activity: Policy.Activity) -> Bool {
+        current?.allows(activity) ?? false
+    }
+
     /// Drop the installed core.
     ///
     /// Tests only. A production app installs once at launch and never needs this,

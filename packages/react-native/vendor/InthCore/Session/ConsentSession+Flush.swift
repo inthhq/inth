@@ -1,0 +1,757 @@
+import Foundation
+
+// MARK: - Outbox Flush, Batching, Settlement & Error Recovery
+
+extension ConsentSession {
+    public func flush() async {
+        guard options.transport != nil, !options.dryRun else { return }
+        let shouldStart: Bool = lock.withLock {
+            if isFlushing {
+                flushAgain = true
+                return false
+            }
+            isFlushing = true
+            flushAgain = false
+            return true
+        }
+        if !shouldStart {
+            await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+                let alreadyDone: Bool = lock.withLock {
+                    if !isFlushing { return true }
+                    flushWaiters.append(cont)
+                    return false
+                }
+                if alreadyDone { cont.resume() }
+            }
+            return
+        }
+
+        while true {
+            await sendAll()
+            let repeatFlush: Bool = lock.withLock {
+                if flushAgain && !disposed {
+                    flushAgain = false
+                    return true
+                }
+                isFlushing = false
+                return false
+            }
+            if !repeatFlush {
+                let waiters = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+                    let w = flushWaiters
+                    flushWaiters.removeAll()
+                    return w
+                }
+                for w in waiters { w.resume() }
+                return
+            }
+        }
+    }
+
+    // MARK: - Batch Validation & Construction
+
+    func draftsFitBatchLocked(
+        drafts: [SubmittedDraft],
+        ctx: BuildContext,
+        observed: Policy.Observed
+    ) -> Bool {
+        guard options.transport != nil, !drafts.isEmpty else { return true }
+        var withObs = ctx
+        withObs.observed = observed
+        for item in drafts {
+            let act = buildActLocked(draft: item, ctx: withObs, preview: true)
+            if act.observed.pending.count > SessionWire.shownMaxPending {
+                return false
+            }
+            var (request, _) = batchRequestLocked(batch: [act], first: act)
+            let env = item.view?.env ?? ctx.env
+            if request.envelopeBody == nil,
+               let env,
+               needsBodyLocked(env.hash) || !act.observed.pending.isEmpty
+            {
+                request = SessionCommandBatch(
+                    subjectId: request.subjectId,
+                    property: request.property,
+                    shown: request.shown,
+                    sdk: request.sdk,
+                    identityToken: request.identityToken,
+                    observedSignals: request.observedSignals,
+                    envelopeBody: env,
+                    commands: request.commands
+                )
+            }
+            if SessionOutbox.jsonBytes(request) > SessionWire.batchMaxBytes {
+                return false
+            }
+        }
+        return true
+    }
+
+    func sendAsLocked(_ act: QueuedAct) -> String? {
+        guard let token = identityToken, !token.isEmpty else { return nil }
+        if act.account == nil || act.account == account {
+            return account
+        }
+        return nil
+    }
+
+    func sendableLocked(_ act: QueuedAct) -> Bool {
+        guard act.localOnly != true else { return false }
+        guard belongsLocked(act) else { return false }
+        if act.command.scope == .knownPerson {
+            return identityToken != nil && act.account == account
+        }
+        if let actAccount = act.account {
+            return account == nil || actAccount == account
+        }
+        return true
+    }
+
+    func batchRequestLocked(
+        batch: [QueuedAct],
+        first: QueuedAct
+    ) -> (request: SessionCommandBatch, bodyHash: String?) {
+        let bodyHash = batch.compactMap(\.envelopeHash).first { needsBodyLocked($0) }
+        let shown = SessionShown(
+            age: first.shown.age,
+            artifact: first.shown.artifact,
+            language: first.shown.language,
+            pending: first.observed.pending,
+            policy: first.shown.policy,
+            revisions: first.observed.revisions,
+            territory: first.shown.territory
+        )
+        let token: String? = (identityToken != nil && sendAsLocked(first) != nil) ? identityToken : nil
+        let body: Policy.Envelope? = bodyHash.flatMap { bodyOfLocked($0) }
+        let request = SessionCommandBatch(
+            subjectId: first.subjectId,
+            property: first.property,
+            shown: shown,
+            sdk: options.sdk,
+            identityToken: token,
+            observedSignals: first.observedSignals,
+            envelopeBody: body,
+            commands: batch.map(\.command)
+        )
+        return (request, bodyHash)
+    }
+
+    private func requestBytesLocked(_ batch: [QueuedAct]) -> Int {
+        guard let first = batch.first else { return 0 }
+        return SessionOutbox.jsonBytes(batchRequestLocked(batch: batch, first: first).request)
+    }
+
+    // MARK: - Send Loop
+
+    private func sendAll() async {
+        guard let transport = options.transport else { return }
+        var bodyRetries: [String: Int] = [:]
+        var loop = SendErrorLoop()
+
+        while !lock.withLock({ disposed }) {
+            let next: InFlightBatch? = lock.withLock {
+                guard !policiesUnconfigured else { return nil }
+                return takeBatchLocked()
+            }
+            guard let sent = next else { return }
+
+            do {
+                let response = try await transport.sendCommands(sent.request)
+                let continued = settleBatch(sent: sent, response: response, bodyRetries: &bodyRetries)
+                if !continued { return }
+            } catch {
+                let outcome = await handleSendError(sent: sent, error: error, loop: &loop)
+                if outcome != .continueLoop { return }
+            }
+        }
+    }
+
+    private func takeBatchLocked() -> InFlightBatch? {
+        while true {
+            let planned = SessionOutbox.planBatch(
+                acts: outbox.all(),
+                nowMs: clock.nowMs(),
+                needsBody: { [self] hash in needsBodyLocked(hash) },
+                sendable: { [self] act in sendableLocked(act) },
+                queued: { [self] act in belongsLocked(act) },
+                sendAs: { [self] act in sendAsLocked(act) },
+                requested: { _ in false },
+                alone: { [self] act in alone.contains(act.command.idempotencyKey) },
+                requestBytes: { [self] acts in requestBytesLocked(acts) }
+            )
+            guard let first = planned.acts.first else { return nil }
+            let batch = planned.acts
+
+            if first.observed.pending.count > SessionWire.shownMaxPending
+                || requestBytesLocked(batch) > SessionWire.batchMaxBytes
+            {
+                rejectActLocked(first, code: "too_large")
+                releaseBodiesLocked([first.envelopeHash])
+                continue
+            }
+
+            let (request, bodyHash) = batchRequestLocked(batch: batch, first: first)
+            outbox.mutate { doc, unsaved in
+                let keys = Set(batch.map(\.command.idempotencyKey))
+                for i in doc.acts.indices where keys.contains(doc.acts[i].command.idempotencyKey) {
+                    doc.acts[i].status = .sent
+                }
+                for i in unsaved.indices where keys.contains(unsaved[i].command.idempotencyKey) {
+                    unsaved[i].status = .sent
+                }
+            }
+            return InFlightBatch(
+                batch: batch,
+                bodyHash: bodyHash,
+                clearGen: clearGen,
+                identity: request.identityToken,
+                request: request,
+                resets: resets
+            )
+        }
+    }
+
+    // MARK: - Batch Settlement
+
+    private func settleBatch(
+        sent: InFlightBatch,
+        response: SessionCommandsResponse,
+        bodyRetries: inout [String: Int]
+    ) -> Bool {
+        let shouldContinue: Bool = lock.withLock {
+            if clearGen > sent.clearGen || resets != sent.resets {
+                diagnostic("response-dropped", nil)
+                return false
+            }
+            if let bodyHash = sent.bodyHash {
+                sentBodies.insert(bodyHash)
+            }
+            let retryHashes = computeBodyRetryHashesLocked(
+                batch: sent.batch,
+                response: response,
+                bodyRetries: &bodyRetries
+            )
+            for hash in retryHashes {
+                sentBodies.remove(hash)
+            }
+            let nextGen = max(stateGen, personGen) + 1
+            for result in response.results {
+                settleResultLocked(
+                    batch: sent.batch,
+                    result: result,
+                    retryHashes: retryHashes,
+                    gen: nextGen
+                )
+            }
+            commitStateLocked(response.state, gen: nextGen, identity: sent.identity)
+            stateConfirmed = true
+            awaiting.remove(.device)
+            if let identity = sent.identity, identity == identityToken {
+                awaiting.remove(.knownPerson)
+            }
+            dropSupersededRejectionsLocked()
+            pruneOutboxLocked()
+            releaseBodiesLocked(sent.batch.map(\.envelopeHash))
+            return true
+        }
+        if shouldContinue {
+            recompute()
+        }
+        return shouldContinue
+    }
+
+    private func computeBodyRetryHashesLocked(
+        batch: [QueuedAct],
+        response: SessionCommandsResponse,
+        bodyRetries: inout [String: Int]
+    ) -> Set<String> {
+        var hashes = Set<String>()
+        for result in response.results {
+            guard case let .refused(key, code) = result,
+                  code == "envelope_required",
+                  let act = batch.first(where: { $0.command.idempotencyKey == key }),
+                  let hash = act.envelopeHash,
+                  bodyOfLocked(hash) != nil,
+                  (bodyRetries[hash] ?? 0) < Self.maxBodyRetries
+            else { continue }
+            hashes.insert(hash)
+        }
+        for hash in hashes {
+            bodyRetries[hash, default: 0] += 1
+        }
+        return hashes
+    }
+
+    private func settleResultLocked(
+        batch: [QueuedAct],
+        result: SessionCommandResult,
+        retryHashes: Set<String>,
+        gen: Int
+    ) {
+        guard let act = batch.first(where: { $0.command.idempotencyKey == result.idempotencyKey }) else {
+            return
+        }
+        switch result {
+        case let .refused(key, code):
+            if code == "envelope_required", let hash = act.envelopeHash, retryHashes.contains(hash) {
+                outbox.update(key) { $0.status = .queued }
+            } else {
+                rejectActLocked(act, code: code)
+            }
+        case let .acknowledged(_, key, eventId, effective, resultingRevision, receipt, _, _):
+            outbox.update(key) { item in
+                item.status = .acknowledged
+                item.ackGen = gen
+                item.effective = effective
+                item.eventId = eventId
+                item.receipt = receipt
+                item.resultingRevision = resultingRevision
+            }
+            resulting[act.command.requestId] = resultingRevision
+            events[eventId] = act.command.requestId
+            rememberStepOneLocked(act: act, resultingRevision: resultingRevision)
+            if let receipt {
+                receipts[act.command.requestId] = receipt
+                receipts[eventId] = receipt
+                actReceipts[key] = receipt
+                if let store = options.store, let data = receipt.data(using: .utf8) {
+                    _ = store.set(data, for: "\(receiptPrefix)\(subjectId).\(key)")
+                }
+            }
+        }
+    }
+
+    private func rememberStepOneLocked(act: QueuedAct, resultingRevision: String) {
+        let cmd = act.command
+        guard cmd.action == .lift,
+              cmd.step == .one,
+              let right = cmd.right,
+              cancelledLifts[cmd.requestId] == nil
+        else { return }
+        let key = Self.liftKey(right: right, scope: cmd.scope)
+        if var existing = lifts[key], existing.requestId == cmd.requestId {
+            existing.resultingRevision = resultingRevision
+            lifts[key] = existing
+        }
+    }
+
+    private func rejectActLocked(_ act: QueuedAct, code: String) {
+        outbox.update(act.command.idempotencyKey) { item in
+            item.status = .rejected
+            item.code = code
+        }
+        diagnostic("act-rejected", "\(code): \(act.command.idempotencyKey)")
+    }
+
+    private static func decisionIds(_ cmd: SessionWireCommand) -> [String] {
+        if let decisions = cmd.decisions, !decisions.isEmpty {
+            return decisions.map { d in
+                let act = d.activity?.rawValue ?? ""
+                let purp = d.activity == nil ? "" : d.purpose.rawValue
+                return "decision|\(d.operation)|\(act)|\(purp)|\(cmd.scope.rawValue)"
+            }
+        }
+        let key = SessionCommands.targetKey(cmd.target) ?? cmd.target
+        return ["decision|\(key)|||\(cmd.scope.rawValue)"]
+    }
+
+    private static func restrictionKeys(_ cmd: SessionWireCommand) -> [String] {
+        switch cmd.action {
+        case .refuse, .withdraw:
+            return decisionIds(cmd)
+        case .object:
+            return ["object|\(cmd.target)|\(cmd.scope.rawValue)"]
+        case .optOut, .limit, .signal:
+            return ["right|\(cmd.target)|\(cmd.scope.rawValue)"]
+        default:
+            return []
+        }
+    }
+
+    private static func answeredKeys(_ cmd: SessionWireCommand) -> [String] {
+        switch cmd.action {
+        case .grant, .refuse, .withdraw:
+            return decisionIds(cmd)
+        case .object:
+            return ["object|\(cmd.target)|\(cmd.scope.rawValue)"]
+        case .optOut, .limit, .signal:
+            return ["right|\(cmd.target)|\(cmd.scope.rawValue)"]
+        case .lift:
+            if !cmd.target.hasPrefix("right:") {
+                return ["object|\(cmd.target)|\(cmd.scope.rawValue)"]
+            }
+            return cmd.step == .one ? [] : ["right|\(cmd.target)|\(cmd.scope.rawValue)"]
+        default:
+            return []
+        }
+    }
+
+    private static func scopedAccountKeys(_ act: QueuedAct, _ keys: [String]) -> [String] {
+        if act.command.scope == .knownPerson {
+            return keys.map { "\($0)|\(act.account ?? "")" }
+        }
+        return keys
+    }
+
+    private func dropSupersededRejectionsLocked() {
+        let all = outbox.all().filter { belongsLocked($0) }
+        var supersededKeys = Set<String>()
+        var updatedAnswers: [String: [String]] = [:]
+
+        for (index, rejected) in all.enumerated() {
+            guard rejected.status == .rejected, rejected.isRestrictive else { continue }
+            let later = all[(index + 1)...].filter { $0.status == .acknowledged && $0.effective == true }
+            let answers = Set(later.flatMap { Self.scopedAccountKeys($0, Self.answeredKeys($0.command)) })
+            let stored = rejected.answered ?? []
+            let keys = Self.scopedAccountKeys(rejected, Self.restrictionKeys(rejected.command))
+            let heard = keys.filter { stored.contains($0) || answers.contains($0) }
+            if !keys.isEmpty && heard.count == keys.count {
+                supersededKeys.insert(rejected.command.idempotencyKey)
+            } else if heard.count > stored.count {
+                updatedAnswers[rejected.command.idempotencyKey] = heard
+            }
+        }
+
+        if supersededKeys.isEmpty && updatedAnswers.isEmpty { return }
+        outbox.mutate { doc, unsaved in
+            doc.acts.removeAll { supersededKeys.contains($0.command.idempotencyKey) }
+            unsaved.removeAll { supersededKeys.contains($0.command.idempotencyKey) }
+            for i in doc.acts.indices {
+                if let ans = updatedAnswers[doc.acts[i].command.idempotencyKey] {
+                    doc.acts[i].answered = ans
+                }
+            }
+            for i in unsaved.indices {
+                if let ans = updatedAnswers[unsaved[i].command.idempotencyKey] {
+                    unsaved[i].answered = ans
+                }
+            }
+        }
+    }
+
+    private func pruneOutboxLocked() {
+        outbox.mutate { doc, unsaved in
+            doc.acts.removeAll { act in
+                act.status == .acknowledged
+                    || act.status == .undelivered
+                    || (act.status == .rejected && !act.isRestrictive)
+            }
+            unsaved.removeAll { act in
+                act.status == .acknowledged
+                    || act.status == .undelivered
+                    || (act.status == .rejected && !act.isRestrictive)
+            }
+        }
+    }
+
+    // MARK: - Error Recovery
+
+    private enum SendOutcome {
+        case continueLoop
+        case done
+    }
+
+    private func handleSendError(
+        sent: InFlightBatch,
+        error: Error,
+        loop: inout SendErrorLoop
+    ) async -> SendOutcome {
+        if let reqErr = error as? SessionRequestError {
+            // 422 stale-view -> refresh init, rebuild restrictive acts, count expanding staleRejections
+            if reqErr.status == 422 && reqErr.reason == "stale-view" {
+                return await handleStaleViewBatch(sent: sent, error: reqErr, loop: &loop)
+            }
+            // 404 policies unconfigured
+            if reqErr.status == 404 {
+                lock.withLock {
+                    guard clearGen == sent.clearGen, resets == sent.resets else { return }
+                    policiesUnconfigured = true
+                    diagnostic("policies-unconfigured", reqErr.description)
+                    rejectWholeWithoutSplitLocked(sent: sent, code: reqErr.code ?? "not_found")
+                }
+                recompute()
+                return .done
+            }
+            // 422 known-person-not-available
+            if reqErr.status == 422 && reqErr.reason == "known-person-not-available" {
+                return handleKnownPersonBatch(sent: sent, error: reqErr)
+            }
+            // 409 subject_conflict
+            if reqErr.status == 409 && reqErr.code == "subject_conflict" {
+                return await handleSubjectConflictBatch(sent: sent, error: reqErr, loop: &loop)
+            }
+            // 409 identity_conflict
+            if reqErr.status == 409 && reqErr.code == "identity_conflict" {
+                lock.withLock {
+                    guard clearGen == sent.clearGen, resets == sent.resets else { return }
+                    diagnostic("identity-conflict", reqErr.description)
+                    rejectWholeWithoutSplitLocked(sent: sent, code: "identity_conflict")
+                }
+                recompute(persist: false)
+                return .done
+            }
+            // Terminal 4xx -> reject or split batch
+            if Self.terminalBatchStatuses.contains(reqErr.status) {
+                lock.withLock {
+                    guard clearGen == sent.clearGen, resets == sent.resets else { return }
+                    rejectBatchLocked(sent: sent, error: reqErr)
+                }
+                recompute(persist: false)
+                if reqErr.status == 409 && reqErr.code == "conflict" && sent.batch.count == 1 {
+                    let scope: Policy.Scope = lock.withLock { identityToken == nil ? .device : .knownPerson }
+                    await fetchState(scope: scope)
+                    recompute()
+                }
+                return .continueLoop
+            }
+        }
+
+        // Retryable network / 5xx / 429 error -> exponential backoff
+        lock.withLock {
+            guard clearGen == sent.clearGen, resets == sent.resets else { return }
+            retryLaterLocked(batch: sent.batch, error: error)
+        }
+        recompute(persist: false)
+        return .done
+    }
+
+    private func handleStaleViewBatch(
+        sent: InFlightBatch,
+        error: SessionRequestError,
+        loop: inout SendErrorLoop
+    ) async -> SendOutcome {
+        let (restrictive, rejectedNonRestrictive, staleShown): ([QueuedAct], Int, QueuedActView?) = lock.withLock {
+            guard clearGen == sent.clearGen, resets == sent.resets else {
+                return ([], 0, nil)
+            }
+            diagnostic("batch-stale-view", error.description)
+            var rest: [QueuedAct] = []
+            var nonRest = 0
+            for act in sent.batch {
+                let key = act.command.idempotencyKey
+                rejectActLocked(act, code: "stale-view")
+                alone.remove(key)
+                if act.isRestrictive {
+                    rest.append(act)
+                } else {
+                    nonRest += 1
+                }
+            }
+            releaseBodiesLocked(sent.batch.map(\.envelopeHash))
+            return (rest, nonRest, sent.batch.first?.shown)
+        }
+        recompute(persist: false)
+
+        guard let staleShown, !lock.withLock({ disposed }) else {
+            if rejectedNonRestrictive > 0 {
+                lock.withLock { staleRejections += rejectedNonRestrictive }
+                if !lock.withLock({ disposed }) { notifyListeners() }
+            }
+            return .done
+        }
+
+        options.transport?.invalidate()
+        await refresh()
+
+        let canRetry: Bool = lock.withLock {
+            guard let currentView = view,
+                  !policiesUnconfigured,
+                  clearGen == sent.clearGen,
+                  resets == sent.resets,
+                  !disposed
+            else { return false }
+            let moved = currentView.hashes.artifact != staleShown.artifact
+                || currentView.hashes.policy != staleShown.policy
+            return moved && loop.staleRetries < Self.maxStaleViewRetries
+        }
+
+        var next: SendOutcome = .done
+        if canRetry {
+            loop.staleRetries += 1
+            if !restrictive.isEmpty {
+                rebuildRestrictiveActs(restrictive, freshSubject: false)
+            }
+            next = .continueLoop
+        }
+        if rejectedNonRestrictive > 0 {
+            lock.withLock { staleRejections += rejectedNonRestrictive }
+            if !lock.withLock({ disposed }) { notifyListeners() }
+        }
+        return next
+    }
+
+    private func handleSubjectConflictBatch(
+        sent: InFlightBatch,
+        error: SessionRequestError,
+        loop: inout SendErrorLoop
+    ) async -> SendOutcome {
+        let (applied, restrictive): (Bool, [QueuedAct]) = lock.withLock {
+            guard clearGen == sent.clearGen, resets == sent.resets else { return (false, []) }
+            diagnostic("subject-conflict", error.description)
+            rejectWholeWithoutSplitLocked(sent: sent, code: "subject_conflict")
+            let rest = sent.batch.filter(\.isRestrictive)
+            if loop.subjectRotations < 1 {
+                subjectId = options.uuid()
+                minted = true
+                deviceState = nil
+                personState = nil
+                server = nil
+                stateConfirmed = true
+            }
+            return (true, rest)
+        }
+        recompute(persist: false)
+        guard applied, loop.subjectRotations < 1, !lock.withLock({ disposed }) else {
+            return .done
+        }
+        loop.subjectRotations += 1
+        if !restrictive.isEmpty {
+            rebuildRestrictiveActs(restrictive, freshSubject: true)
+            return .continueLoop
+        }
+        return .done
+    }
+
+    private func handleKnownPersonBatch(
+        sent: InFlightBatch,
+        error: SessionRequestError
+    ) -> SendOutcome {
+        let requeued: Bool = lock.withLock {
+            guard clearGen == sent.clearGen, resets == sent.resets else { return false }
+            knownPersonUnavailable = true
+            awaiting.remove(.knownPerson)
+            diagnostic("known-person-not-available", error.description)
+            var didRequeue = false
+            for act in sent.batch {
+                let key = act.command.idempotencyKey
+                if act.command.scope == .device && sent.identity != nil {
+                    outbox.update(key) { $0.status = .queued }
+                    didRequeue = true
+                } else {
+                    rejectActLocked(act, code: "known-person-not-available")
+                    alone.remove(key)
+                }
+            }
+            if !didRequeue {
+                releaseBodiesLocked(sent.batch.map(\.envelopeHash))
+            }
+            return didRequeue
+        }
+        recompute(persist: false)
+        return requeued ? .continueLoop : .done
+    }
+
+    private func rebuildRestrictiveActs(_ acts: [QueuedAct], freshSubject: Bool) {
+        lock.withLock {
+            guard view != nil, !acts.isEmpty else { return }
+            let revisions = freshSubject
+                ? Policy.Scoped(device: SessionWire.rootRevision, knownPerson: SessionWire.rootRevision)
+                : confirmedRevisionsLocked()
+            for act in acts {
+                let isSignal = act.command.source == .signal
+                let env = isSignal ? nil : envelopeForLocked(scope: act.command.scope)
+                let control = controlForRebuilt(act: act, env: env)
+                let draft = SessionActDraft(
+                    action: act.command.action,
+                    target: act.command.target,
+                    control: control,
+                    decisions: act.command.decisions,
+                    right: act.command.right,
+                    step: nil,
+                    bindings: act.command.bindings,
+                    adapters: act.command.adapters
+                )
+                let ctx = BuildContext(
+                    actor: act.command.actor,
+                    scope: act.command.scope,
+                    source: act.command.source ?? .customUI,
+                    env: env,
+                    pressed: nil,
+                    surface: nil,
+                    notice: nil,
+                    actionAtMs: SessionClock.parseISO(act.command.occurredAt),
+                    expectedRevision: freshSubject ? SessionWire.rootRevision : (server?.revision ?? SessionWire.rootRevision),
+                    observed: Policy.Observed(revisions: revisions, pending: []),
+                    requestId: nil,
+                    expiresAt: nil,
+                    stepOnePending: nil,
+                    views: []
+                )
+                let rebuilt = buildActLocked(draft: SubmittedDraft(draft: draft, view: nil), ctx: ctx, preview: false)
+                outbox.append(rebuilt) { [self] in
+                    persistBodiesLocked([rebuilt.envelopeHash])
+                }
+            }
+        }
+        recompute()
+    }
+
+    private func controlForRebuilt(act: QueuedAct, env: Policy.Envelope?) -> String {
+        let original = act.command.control
+        guard let env else { return original ?? "signal" }
+        if let original, env.controls.contains(where: { $0.id == original }) {
+            return original
+        }
+        if let right = act.command.right,
+           let rightLink = env.controls.first(where: { c in
+               if case let .rightLink(rights, _, _, _, _) = c.payload { return rights.contains(right) }
+               return false
+           })
+        {
+            return rightLink.id
+        }
+        return "save"
+    }
+
+    private func rejectWholeWithoutSplitLocked(sent: InFlightBatch, code: String) {
+        for act in sent.batch {
+            let key = act.command.idempotencyKey
+            rejectActLocked(act, code: code)
+            alone.remove(key)
+        }
+        releaseBodiesLocked(sent.batch.map(\.envelopeHash))
+    }
+
+    private func rejectBatchLocked(sent: InFlightBatch, error: SessionRequestError) {
+        let code = error.reason ?? error.code ?? "http_\(error.status)"
+        diagnostic("batch-rejected", "\(code): \(error.status)")
+        let body = sent.bodyHash.flatMap { bodyOfLocked($0) }
+        let oversized = error.reason == "envelope-body-too-large"
+            || (body != nil && SessionOutbox.jsonBytes(body!) > SessionWire.envelopeBodyMaxBytes)
+        for act in sent.batch {
+            let key = act.command.idempotencyKey
+            if sent.batch.count == 1 || (oversized && act.envelopeHash == sent.bodyHash) {
+                rejectActLocked(act, code: code)
+                alone.remove(key)
+                continue
+            }
+            if !oversized {
+                alone.insert(key)
+            }
+            outbox.update(key) { $0.status = .queued }
+        }
+        releaseBodiesLocked(sent.batch.map(\.envelopeHash))
+    }
+
+    private func retryLaterLocked(batch: [QueuedAct], error: Error) {
+        diagnostic("send-failed", String(describing: error))
+        let now = clock.nowMs()
+        for act in batch {
+            let attempts = act.attempts + 1
+            if !act.isRestrictive && now - act.createdAt > SessionOutbox.expandingRetryWindowMs {
+                outbox.update(act.command.idempotencyKey) { item in
+                    item.attempts = attempts
+                    item.status = .undelivered
+                }
+                releaseBodiesLocked([act.envelopeHash])
+                continue
+            }
+            let nextAt = now + SessionOutbox.backoffMs(attempts: attempts)
+            outbox.update(act.command.idempotencyKey) { item in
+                item.attempts = attempts
+                item.nextAt = nextAt
+                item.status = .queued
+            }
+        }
+    }
+}
