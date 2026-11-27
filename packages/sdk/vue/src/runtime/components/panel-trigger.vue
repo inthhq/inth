@@ -30,6 +30,7 @@ import {
 import {
 	useConsentKernel,
 	useHasConsentPreferences,
+	useOptOutConfirmationOpen,
 	usePromptRequirement,
 } from '../composables/use-consent-kernel';
 import { useDevToolsLauncher } from '../composables/use-devtools-launcher';
@@ -65,12 +66,13 @@ const triggerLabel = computed(() => {
 });
 
 const hasConsentPreferences = useHasConsentPreferences();
+const confirmationOpen = useOptOutConfirmationOpen();
 const promptRequirement = usePromptRequirement();
 const isVisible = computed(
 	() =>
 		mounted.value &&
 		isTriggerVisible({
-			dialogOpen: activeUI.value === 'dialog',
+			dialogOpen: activeUI.value === 'dialog' || confirmationOpen.value,
 			hasConsentPreferences: hasConsentPreferences.value,
 			promptOwed: promptRequirement.value.kind !== 'none',
 			showWhen: config.value.triggerShowWhen ?? 'after-consent',

@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import type { PolicyRight } from '@inth/sdk/schema/types';
+import { optOutConsentSurface } from '@inth/sdk/surface-actions';
 import { resolveOptOutLink } from '@inth/sdk/surface-state';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 
 import '@inth/sdk/ui/styles/components/legal-links.css';
 import { computed, useSlots, watchEffect } from 'vue';
 
-import { useConsentActiveUI, useHasConsentPreferences } from '../composables';
+import {
+	useConsentActiveUI,
+	useConsentKernel,
+	useHasConsentPreferences,
+} from '../composables';
 import { useResolvedPresentation } from '../composables/use-experiment';
 import { ignoreHostText, useSessionSurface } from '../session-surface';
 import OptOutIcon from './opt-out-icon.vue';
@@ -19,6 +24,7 @@ const props = defineProps<{
 	right?: Exclude<PolicyRight, 'disclosure'>;
 }>();
 
+const kernel = useConsentKernel();
 const activeUI = useConsentActiveUI();
 const hasConsentPreferences = useHasConsentPreferences();
 const session = useSessionSurface();
@@ -69,15 +75,7 @@ const onClick = function onClick() {
 		current.openSettings();
 		return;
 	}
-	for (const entry of current.rightEntries) {
-		if (!entry.exercised) {
-			current.persistent.actions.pressRight(
-				entry.control.id,
-				current.host,
-				entry.right
-			);
-		}
-	}
+	void optOutConsentSurface(kernel);
 };
 
 const slots = useSlots();
