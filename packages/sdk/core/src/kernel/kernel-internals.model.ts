@@ -19,6 +19,7 @@ import type {
 	KernelUser,
 } from '../consent-kernel.model';
 import type { OptOutReceiptData } from '../libs/opt-out-state.model';
+import type { ConsentSession } from '../session/session';
 import type {
 	AccountConsentLayer,
 	AccountLayerSource,
@@ -27,6 +28,11 @@ import type {
 
 /** @internal */
 export interface InternalKernel extends ConsentKernel {
+	/**
+	 * The contract-2 consent session, or `null` before `init()` creates it.
+	 * Absent on contract-1 kernels.
+	 */
+	getSession?: () => ConsentSession | null;
 	/**
 	 * Apply validated stored records without creating a choice. Emits
 	 * `permissions:changed` when permissions changed and nothing else. Marks

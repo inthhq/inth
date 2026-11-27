@@ -260,6 +260,20 @@ export const createSessionKernel = function createSessionKernel(
 						starting = null;
 					}
 				}
+				if (disposed) {
+					return;
+				}
+				now = Date.now();
+				commit();
+				if (current.status === 'failed') {
+					eventBus.emit({
+						command: 'init',
+						error: new Error('Consent init failed'),
+						type: 'command:error',
+					});
+				} else {
+					eventBus.emit({ snapshot, type: 'init:applied' });
+				}
 			})();
 			starting = attempt;
 			run = attempt;
@@ -451,6 +465,7 @@ export const createSessionKernel = function createSessionKernel(
 		getSavesHold: () => undefined,
 		getServerOptOutReceiptData: () => EMPTY_OPT_OUT_RECEIPT_DATA,
 		getServerSnapshot: () => serverSnapshot,
+		getSession: () => session,
 		getSnapshot: () => snapshot,
 		holdSaves() {
 			// Contract-1 save hold has no session equivalent.
