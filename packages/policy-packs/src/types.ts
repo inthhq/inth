@@ -285,12 +285,15 @@ export interface Pack {
 
 /**
  * `packs: []` = covered, no duties. `partial`: sub-territory rules unknown,
- * so fallback joins (a country without its state).
+ * so fallback joins (a country without its state). `projectOwned`: the
+ * project takes responsibility for this territory in this window, so the
+ * entry may omit other authority packs that claim it.
  */
 export interface CoverageEntry {
 	packs: readonly Id[];
 	effective: Interval;
 	partial?: true;
+	projectOwned?: true;
 }
 export interface Release {
 	id: string;

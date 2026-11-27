@@ -379,6 +379,7 @@ export const CoverageEntrySchema = strictObject({
 	effective: IntervalSchema,
 	packs: v.array(IdSchema),
 	partial: v.optional(v.literal(true)),
+	projectOwned: v.optional(v.literal(true)),
 });
 
 export const ReleaseSchema = strictObject({
