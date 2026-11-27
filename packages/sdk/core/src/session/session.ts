@@ -181,6 +181,7 @@ import type { Fence, LockManagerLike, TabLock } from './sender-lock';
 import {
 	createTabLock,
 	defaultLocks,
+	SENDER_CONTENTION_MS,
 	SENDER_LEASE_MS,
 	STORE_LEASE_MS,
 } from './sender-lock';
@@ -814,6 +815,8 @@ interface Core {
 	unconfirmed: Map<string, Scope>;
 	record: StoredStateV4;
 	subjectId: string;
+	/** The dead subject id this session rotated from on 409 `subject_conflict`, if any (used to converge without Web Locks). */
+	rotatedFrom: string | null;
 	/** The subject id was minted by this tab (no site, v3 or stored id). */
 	minted: boolean;
 	/** The stored record's `server` state was discarded as incompatible on restore. */
@@ -1449,6 +1452,7 @@ export const createConsentSession = function createConsentSession(
 		resets: 0,
 		resulting: new Map(),
 		retained: new Map(),
+		rotatedFrom: null,
 		routes: new Set(),
 		sentBodies: new Set(),
 		server: null,
@@ -1559,8 +1563,42 @@ const warnOtherProperty = function warnOtherProperty(
  * this mirror, nor one from before the last clear (§3.7 rule 7). Returns
  * true when storage holds such a stale record.
  */
+const resolveRestoredSubject = (
+	core: Core,
+	rawSubjectId: string | undefined,
+	subjectId: string | undefined,
+	stored: StoredStateV4 | null
+): { effectiveStored: StoredStateV4 | null; minted: boolean; rotatedFrom: string | null; subjectId: string } => {
+	const storedSubject = stored?.subject?.subjectId;
+	const replacedStored =
+		storedSubject === undefined
+			? undefined
+			: core.outbox.replacement(storedSubject);
+	const storedRotated =
+		replacedStored !== undefined && replacedStored !== storedSubject;
+	let rotatedFrom: string | null = null;
+	if (rawSubjectId !== undefined && subjectId !== rawSubjectId) {
+		rotatedFrom = rawSubjectId;
+	} else if (storedRotated) {
+		rotatedFrom = storedSubject ?? null;
+	}
+	return {
+		effectiveStored: storedRotated ? null : stored,
+		minted:
+			subjectId === undefined &&
+			storedSubject === undefined &&
+			replacedStored === undefined,
+		rotatedFrom,
+		subjectId: subjectId ?? replacedStored ?? storedSubject ?? core.uuid(),
+	};
+};
+
 const restoreRecord = function restoreRecord(core: Core): boolean {
-	const subjectId = knownSubjectId(core.options);
+	const rawSubjectId = knownSubjectId(core.options);
+	const subjectId =
+		rawSubjectId === undefined
+			? undefined
+			: (core.outbox.replacement(rawSubjectId) ?? rawSubjectId);
 	const found = readRecord(core);
 	if (found !== null) {
 		warnOtherProperty(core, found);
@@ -1570,11 +1608,16 @@ const restoreRecord = function restoreRecord(core: Core): boolean {
 		found !== null && !stale && recordFits(core, found, subjectId)
 			? found
 			: null;
-	const storedSubject = stored?.subject?.subjectId;
-	core.minted = subjectId === undefined && storedSubject === undefined;
-	core.serverDiscarded = stored !== null && hadDiscardedServer(stored);
-	core.subjectId = subjectId ?? storedSubject ?? core.uuid();
-	adoptRecord(core, stored ?? emptyRecordV4(), { fenced: stale });
+	const restored = resolveRestoredSubject(core, rawSubjectId, subjectId, stored);
+	core.minted = restored.minted;
+	core.serverDiscarded =
+		restored.effectiveStored !== null &&
+		hadDiscardedServer(restored.effectiveStored);
+	core.subjectId = restored.subjectId;
+	core.rotatedFrom = restored.rotatedFrom;
+	adoptRecord(core, restored.effectiveStored ?? emptyRecordV4(), {
+		fenced: stale,
+	});
 	return stale;
 };
 
@@ -1876,6 +1919,46 @@ const latestClear = function latestClear(
  * the record first, so a settled act never leaves the view before the state
  * that holds it arrives. Returns true when a clear reset the session.
  */
+const syncRotatedSubject = function syncRotatedSubject(core: Core): void {
+	if (core.outbox.detached) {
+		return;
+	}
+	const outbox = core.tx ?? core.outbox;
+	const replaced =
+		outbox.replacement(core.subjectId) ??
+		(core.rotatedFrom === null
+			? undefined
+			: outbox.replacement(core.rotatedFrom));
+	if (replaced !== undefined && replaced !== core.subjectId) {
+		const origin = core.rotatedFrom ?? core.subjectId;
+		applyRotatedSubject(core, core.subjectId, replaced);
+		core.rotatedFrom = origin;
+	}
+};
+
+const adoptSubjectFromOutbox = function adoptSubjectFromOutbox(
+	core: Core
+): void {
+	if (!core.minted) {
+		return;
+	}
+	const acts = actsOf(core);
+	if (acts.some((a) => a.subjectId === core.subjectId)) {
+		return;
+	}
+	const sharedAct = acts.find(
+		(a) =>
+			(a.clearGen ?? 0) >= core.clearGen &&
+			a.property === core.property &&
+			(a.localOnly === true) === (core.transport === null) &&
+			a.subjectId !== core.subjectId
+	);
+	if (sharedAct !== undefined) {
+		core.subjectId = sharedAct.subjectId;
+		core.minted = false;
+	}
+};
+
 const syncStored = function syncStored(
 	core: Core,
 	clearGen: number,
@@ -1891,6 +1974,7 @@ const syncStored = function syncStored(
 		}
 		resetSession(core, latest);
 	}
+	syncRotatedSubject(core);
 	if (found !== null && (found.clearGen ?? 0) < clearGen && core.tx !== null) {
 		removeStale(core, found);
 		return reset;
@@ -1900,23 +1984,7 @@ const syncStored = function syncStored(
 		(found.clearGen ?? 0) < core.clearGen ||
 		!recordOfProperty(core, found)
 	) {
-		if (core.minted) {
-			const acts = actsOf(core);
-			const ownActs = acts.some((a) => a.subjectId === core.subjectId);
-			if (!ownActs) {
-				const sharedAct = acts.find(
-					(a) =>
-						(a.clearGen ?? 0) >= core.clearGen &&
-						a.property === core.property &&
-						(a.localOnly === true) === (core.transport === null) &&
-						a.subjectId !== core.subjectId
-				);
-				if (sharedAct !== undefined) {
-					core.subjectId = sharedAct.subjectId;
-					core.minted = false;
-				}
-			}
-		}
+		adoptSubjectFromOutbox(core);
 		return reset;
 	}
 	const storedSubject = found.subject?.subjectId;
@@ -2021,6 +2089,7 @@ const resetSession = function resetSession(core: Core, clearGen: number): void {
 	core.localAhead = false;
 	core.personAhead = false;
 	core.aheadOf = null;
+	core.rotatedFrom = null;
 	if (
 		core.options.subjectId === undefined &&
 		!core.outbox.detached &&
@@ -2792,7 +2861,8 @@ const writeV3Projection = function writeV3Projection(
 		) {
 			let hasStored = false;
 			try {
-				hasStored = core.store?.getItem(v3Key) != null;
+				const existing = core.store?.getItem(v3Key);
+				hasStored = existing !== null && existing !== undefined;
 			} catch {
 				hasStored = false;
 			}
@@ -3858,11 +3928,6 @@ const handleStateError = function handleStateError(
 		recompute(core);
 		return false;
 	}
-	if (isSubjectConflictError(error)) {
-		rotateDeadSubject(core, error);
-		recompute(core);
-		return false;
-	}
 	if (isIdentityConflictError(error)) {
 		diagnostic(core, 'identity-conflict', {
 			code: error.code,
@@ -3911,6 +3976,44 @@ const handleStateTokenError = async function handleStateTokenError(
 	recompute(core);
 };
 
+const handleStateCatch = async function handleStateCatch(
+	core: Core,
+	scope: Scope,
+	body: { subjectId: string; property: string | null; identityToken?: string },
+	ctx: {
+		attempt: number;
+		clearGen: number;
+		identity: string | null;
+		seq: number;
+		stale: number;
+		tokenRefreshed: boolean;
+	},
+	error: unknown
+): Promise<boolean> {
+	if (isIdentityTokenError(error)) {
+		await handleStateTokenError(
+			core,
+			scope,
+			body,
+			ctx.attempt,
+			ctx.seq,
+			ctx.stale,
+			ctx.tokenRefreshed,
+			ctx.identity,
+			error
+		);
+		return false;
+	}
+	if (isSubjectConflictError(error)) {
+		await rotateDeadSubject(core, body.subjectId, ctx.clearGen, error);
+		recompute(core);
+		return false;
+	}
+	return (
+		handleStateError(core, error) && ctx.attempt < 3 && ctx.seq === core.stateSeq
+	);
+};
+
 const requestState = async function requestState(
 	core: Core,
 	scope: Scope,
@@ -3936,21 +4039,14 @@ const requestState = async function requestState(
 	try {
 		state = await core.transport.state(body);
 	} catch (error) {
-		if (isIdentityTokenError(error)) {
-			await handleStateTokenError(
-				core,
-				scope,
-				body,
-				attempt,
-				seq,
-				stale,
-				tokenRefreshed,
-				identity,
-				error
-			);
-			return;
-		}
-		if (handleStateError(core, error) && attempt < 3 && seq === core.stateSeq) {
+		const retry = await handleStateCatch(
+			core,
+			scope,
+			body,
+			{ attempt, clearGen, identity, seq, stale, tokenRefreshed },
+			error
+		);
+		if (retry) {
 			await wait(core, backoffMs(attempt));
 			if (seq === core.stateSeq && !core.disposed) {
 				await requestState(
@@ -6775,14 +6871,32 @@ const markKnownPersonUnavailable = function markKnownPersonUnavailable(
 	);
 };
 
-const rotateDeadSubject = function rotateDeadSubject(
+const reportSubjectConflict = function reportSubjectConflict(
 	core: Core,
+	previous: string,
+	next: string,
 	error: ConsentRequestError
-): string {
-	const previous = core.subjectId;
-	const next = core.uuid();
+): void {
+	diagnostic(core, 'subject-conflict', {
+		code: error.code,
+		previousSubjectId: previous,
+		status: error.status,
+		subjectId: next,
+	});
+	warnInDevelopment(
+		`Inth: subject ID ${previous} can no longer record consent; minted new subject ID ${next}.`
+	);
+};
+
+const applyRotatedSubject = function applyRotatedSubject(
+	core: Core,
+	previous: string,
+	next: string,
+	error?: ConsentRequestError
+): void {
 	core.subjectId = next;
 	core.minted = false;
+	core.rotatedFrom = previous;
 	core.server = null;
 	core.deviceState = null;
 	core.personState = null;
@@ -6807,19 +6921,92 @@ const rotateDeadSubject = function rotateDeadSubject(
 	core.events.clear();
 	core.retained.clear();
 	core.unconfirmed.clear();
+	core.unrecorded.clear();
+	core.superseded.clear();
+	core.answered.clear();
+	core.receiptKeys.clear();
 	core.record = emptyRecordV4();
 	core.record.subject = { subjectId: next };
-	removeKey(core, core.recordKey, true);
-	diagnostic(core, 'subject-conflict', {
-		code: error.code,
-		previousSubjectId: previous,
-		status: error.status,
-		subjectId: next,
+	const stored = readRecord(core);
+	if (stored === null || stored.subject?.subjectId === previous) {
+		removeKey(core, core.recordKey, true);
+		const v3Key = v3KeyOf(core);
+		if (v3Key !== null) {
+			removeKey(core, v3Key, true);
+		}
+	}
+	if (error !== undefined) {
+		reportSubjectConflict(core, previous, next, error);
+	}
+};
+
+/**
+ * Claims or adopts the replacement subject id for `deadSubject` across tabs.
+ * With Web Locks the shared outbox store lock serialises the claim; without
+ * Web Locks each tab writes its own outbox document, waits out a contention
+ * window, and merges claims with a deterministic winner.
+ */
+const settleReplacementClaim = async function settleReplacementClaim(
+	core: Core,
+	deadSubject: string,
+	claim: { claimed: boolean; to: string }
+): Promise<string> {
+	if (
+		core.outbox.layout !== 'tab' ||
+		!claim.claimed ||
+		core.store === null ||
+		core.outbox.detached
+	) {
+		return claim.to;
+	}
+	await wait(core, SENDER_CONTENTION_MS);
+	return transact(core, (tx) => {
+		syncStored(core, tx.clearGen, readRecord(core));
+		return tx.replacement(deadSubject) ?? claim.to;
 	});
-	warnInDevelopment(
-		`Inth: subject ID ${previous} can no longer record consent; minted new subject ID ${next}.`
-	);
-	return next;
+};
+
+const rotateDeadSubject = async function rotateDeadSubject(
+	core: Core,
+	deadSubject: string,
+	expectedClearGen: number,
+	error: ConsentRequestError
+): Promise<string | null> {
+	if (core.store === null || core.outbox.detached) {
+		if (core.clearGen !== expectedClearGen || core.subjectId !== deadSubject) {
+			return null;
+		}
+		const next = core.uuid();
+		applyRotatedSubject(core, deadSubject, next, error);
+		return next;
+	}
+	const claim = await transact(core, (tx) => {
+		syncStored(core, tx.clearGen, readRecord(core));
+		if (core.clearGen !== expectedClearGen) {
+			return null;
+		}
+		const existing = tx.replacement(deadSubject);
+		if (existing !== undefined) {
+			return { claimed: false, to: existing };
+		}
+		if (core.subjectId !== deadSubject) {
+			return null;
+		}
+		return tx.claimReplacement(deadSubject, core.uuid());
+	});
+	if (claim === null) {
+		return null;
+	}
+	const winner = await settleReplacementClaim(core, deadSubject, claim);
+	if (core.clearGen !== expectedClearGen) {
+		return null;
+	}
+	if (core.subjectId === winner) {
+		reportSubjectConflict(core, deadSubject, winner, error);
+	} else {
+		applyRotatedSubject(core, deadSubject, winner, error);
+	}
+	return winner;
 };
 
 const controlForRebuilt = function controlForRebuilt(
@@ -7036,24 +7223,62 @@ const handleSubjectConflictBatch = async function handleSubjectConflictBatch(
 	error: ConsentRequestError,
 	loop: SendErrorLoop
 ): Promise<'continue' | 'done' | 'lost'> {
+	const deadSubject = sent.batch[0]?.subjectId ?? core.subjectId;
 	let restrictive: QueuedAct[] = [];
 	let applied = false;
+	let claim: { claimed: boolean; to: string } | null = null;
 	const held = await transact(core, (tx) => {
 		syncStored(core, tx.clearGen, readRecord(core));
 		const stillHeld = fence.held();
 		if (stillHeld && !clearedSince(core, sent)) {
 			applied = true;
 			restrictive = sent.batch.filter(isRestrictive);
+			const batchKeys = new Set(
+				sent.batch.map((a) => a.command.idempotencyKey)
+			);
 			rejectWholeWithoutSplit(core, tx, sent, 'subject_conflict');
+			const extraBodies: (string | null)[] = [];
+			for (const act of tx.acts()) {
+				const key = act.command.idempotencyKey;
+				if (
+					batchKeys.has(key) ||
+					!isOpen(act) ||
+					!tx.claimable(act) ||
+					act.subjectId !== deadSubject ||
+					act.property !== core.property ||
+					(act.clearGen ?? 0) < core.clearGen ||
+					(act.localOnly === true) !== (core.transport === null)
+				) {
+					continue;
+				}
+				rejectAct(core, tx, act, 'subject_conflict');
+				core.alone.delete(key);
+				extraBodies.push(act.envelopeHash);
+				if (isRestrictive(act)) {
+					restrictive.push(act);
+				}
+			}
+			if (extraBodies.length > 0) {
+				releaseBodies(core, extraBodies);
+			}
 			settleFailedBatchTx(core, tx, sent);
+			claim = tx.claimReplacement(deadSubject, core.uuid());
 		}
 		return stillHeld;
 	});
 	if (!held) {
 		return 'lost';
 	}
-	if (applied) {
-		rotateDeadSubject(core, error);
+	if (applied && claim !== null) {
+		const winner = await settleReplacementClaim(core, deadSubject, claim);
+		if (clearedSince(core, sent)) {
+			return 'done';
+		}
+		if (core.subjectId === winner) {
+			reportSubjectConflict(core, deadSubject, winner, error);
+		} else {
+			applyRotatedSubject(core, deadSubject, winner, error);
+		}
 		recompute(core);
 		if (
 			loop.subjectRotations < 1 &&
