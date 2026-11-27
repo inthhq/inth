@@ -772,6 +772,229 @@ export const vectorInputs = function vectorInputs(): Record<
 		],
 		{ policy: preselectedAllowedPolicy }
 	);
+	const perOpPreselectedPolicy = (options: {
+		preselected: (
+			| 'functionality'
+			| 'experience'
+			| 'measurement'
+			| 'marketing'
+		)[];
+		services: Scenario['services'];
+		rights?: Pack['rights'];
+	}): ResolvedPolicy =>
+		resolveFrom({
+			age: 'unknown',
+			at: AT,
+			compile: scenarioInput({
+				config: {
+					presentation: [
+						{
+							container: { position: 'start', type: 'card' },
+							preselected: options.preselected,
+						},
+					],
+				},
+				coverage: { XT: [{ effective: { from: T0 }, packs: ['xt'] }] },
+				packs: [
+					pack({
+						activities: {
+							'device-access': rule('device-access', { default: 'consent' }),
+						},
+						appliesTo: ['XT'],
+						duties: [
+							{
+								id: 'duties',
+								sources: ['law'],
+								value: { preselected: 'allowed', vendors: 'choice' },
+							},
+						],
+						id: 'xt',
+						interpretations: [accessesDevice()],
+						rights: options.rights ?? [],
+					}),
+				],
+				services: options.services,
+			}),
+			place: 'XT',
+		});
+	const perOpTwoMarketingPolicy = perOpPreselectedPolicy({
+		preselected: ['marketing'],
+		services: [
+			{
+				facts: { accessesDevice: true },
+				id: 'ads',
+				purpose: 'marketing',
+				vendor: 'acme',
+			},
+			{
+				facts: { accessesDevice: true },
+				id: 'pixel',
+				purpose: 'marketing',
+				vendor: 'beta',
+			},
+		],
+	});
+	const perOpOneAnsweredState = reduceState(
+		[
+			vact(1, {
+				action: 'refuse',
+				expectedRevision: 'root',
+				target: { kind: 'operations', operations: ['ads'] },
+			}),
+		],
+		{ policy: perOpTwoMarketingPolicy }
+	);
+	const perOpPurposeRefusedState = reduceState(
+		[
+			vact(1, {
+				action: 'refuse',
+				expectedRevision: 'root',
+				target: { kind: 'purposes', purposes: ['marketing'] },
+			}),
+		],
+		{ policy: perOpTwoMarketingPolicy }
+	);
+	const perOpMultiPurposePolicy = perOpPreselectedPolicy({
+		preselected: ['measurement'],
+		services: [
+			{
+				facts: { accessesDevice: true },
+				id: 'stats',
+				purpose: 'measurement',
+				vendor: 'acme',
+			},
+			{
+				alsoServes: ['marketing'],
+				facts: { accessesDevice: true },
+				id: 'combo',
+				purpose: 'measurement',
+				vendor: 'beta',
+			},
+		],
+	});
+	const perOpLockedPolicy = perOpPreselectedPolicy({
+		preselected: ['marketing'],
+		rights: [
+			{
+				activities: ['device-access'],
+				id: 'opt-out-device',
+				key: 'opt-out-device',
+				placement: ['persistent-link'],
+				scope: 'both',
+				sources: ['law'],
+				titles: { en: 'Opt out of device access' },
+			},
+		],
+		services: [
+			{
+				facts: { accessesDevice: true },
+				id: 'ads',
+				purpose: 'marketing',
+				vendor: 'acme',
+			},
+		],
+	});
+	const perOpLockedState = reduceState(
+		[
+			vact(1, {
+				action: 'opt-out',
+				expectedRevision: 'root',
+				target: { kind: 'right', right: 'xt:opt-out-device' },
+			}),
+		],
+		{ policy: perOpLockedPolicy }
+	);
+	const francePolicy = resolveFrom({
+		age: 'unknown',
+		at: AT,
+		compile: scenarioInput(france),
+		place: 'FR',
+	});
+	const caDeviceNotice = caPolicy.notices.find(
+		(n) => n.scope === 'device' && n.placement === 'persistent-link'
+	);
+	if (caDeviceNotice === undefined) {
+		throw new Error('expected CA notice at collection');
+	}
+	const limitPolicy = resolveFrom({
+		age: 'unknown',
+		at: AT,
+		compile: scenarioInput({
+			coverage: { XT: [{ effective: { from: T0 }, packs: ['xt-limit'] }] },
+			packs: [
+				pack({
+					activities: {
+						'sensitive-use': rule('sensitive-use', { default: 'opt-out' }),
+					},
+					appliesTo: ['XT'],
+					id: 'xt-limit',
+					interpretations: [
+						{
+							activity: 'sensitive-use',
+							id: 'sensitive',
+							sources: ['law'],
+							when: [{ fact: 'dataCategories', intersects: ['health'] }],
+						},
+					],
+					rights: [
+						{
+							activities: ['sensitive-use'],
+							id: 'limit-sensitive',
+							key: 'limit-sensitive',
+							placement: ['persistent-link'],
+							scope: 'both',
+							sources: ['law'],
+							titles: { en: 'Limit sensitive data' },
+						},
+					],
+				}),
+			],
+			services: [
+				{
+					facts: { dataCategories: ['health'] },
+					id: 'health-ads',
+					purpose: 'marketing',
+					vendor: 'acme',
+				},
+			],
+		}),
+		place: 'XT',
+	});
+	const separatePolicy = resolveFrom({
+		age: 'unknown',
+		at: AT,
+		compile: scenarioInput({
+			coverage: { XT: [{ effective: { from: T0 }, packs: ['xt-sep'] }] },
+			packs: [
+				pack({
+					activities: {
+						profiling: rule('profiling', {
+							default: 'consent',
+							separate: true,
+						}),
+					},
+					appliesTo: ['XT'],
+					id: 'xt-sep',
+					interpretations: [
+						{
+							activity: 'profiling',
+							id: 'profiles',
+							sources: ['law'],
+							when: [{ fact: 'purpose', in: ['marketing'] }],
+						},
+					],
+				}),
+			],
+			services: [
+				{
+					id: 'ads',
+					purpose: 'marketing',
+					vendor: 'acme',
+				},
+			],
+		}),
+		place: 'XT',
+	});
 
 	return {
 		digest: [
@@ -890,6 +1113,56 @@ export const vectorInputs = function vectorInputs(): Record<
 					view: { scope: 'device' },
 				},
 				name: 'preselected-forbidden',
+			},
+			{
+				input: {
+					at: AT,
+					delivered: nothingDelivered,
+					policy: perOpTwoMarketingPolicy,
+					state: initialState(),
+					view: { scope: 'device' },
+				},
+				name: 'preselected-per-op-all',
+			},
+			{
+				input: {
+					at: AT,
+					delivered: nothingDelivered,
+					policy: perOpTwoMarketingPolicy,
+					state: perOpOneAnsweredState,
+					view: { scope: 'device' },
+				},
+				name: 'preselected-per-op-one-answered',
+			},
+			{
+				input: {
+					at: AT,
+					delivered: nothingDelivered,
+					policy: perOpMultiPurposePolicy,
+					state: initialState(),
+					view: { scope: 'device' },
+				},
+				name: 'preselected-per-op-multi-purpose-partial',
+			},
+			{
+				input: {
+					at: AT,
+					delivered: nothingDelivered,
+					policy: perOpTwoMarketingPolicy,
+					state: perOpPurposeRefusedState,
+					view: { scope: 'device' },
+				},
+				name: 'preselected-per-op-refused-purpose',
+			},
+			{
+				input: {
+					at: AT,
+					delivered: nothingDelivered,
+					policy: perOpLockedPolicy,
+					state: perOpLockedState,
+					view: { scope: 'device' },
+				},
+				name: 'preselected-per-op-locked',
 			},
 		],
 		gate: [
@@ -1469,6 +1742,175 @@ export const vectorInputs = function vectorInputs(): Record<
 					],
 				},
 				name: 'duplicate-and-revision-conflict',
+			},
+			{
+				input: {
+					policy: francePolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'object',
+								expectedRevision: 'root',
+								target: { kind: 'operations', operations: ['stats'] },
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'lift',
+								expectedRevision: 'r1',
+								target: { kind: 'operations', operations: ['stats'] },
+							}),
+						},
+					],
+				},
+				name: 'object-and-lift',
+			},
+			{
+				input: {
+					policy: caPolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'acknowledge',
+								expectedRevision: 'root',
+								target: {
+									kind: 'notice',
+									notice: caDeviceNotice.id,
+									version: caDeviceNotice.version,
+								},
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'dismiss',
+								expectedRevision: 'r1',
+								target: { kind: 'prompt' },
+							}),
+						},
+					],
+				},
+				name: 'acknowledge-and-dismiss',
+			},
+			{
+				input: {
+					policy: limitPolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'limit',
+								expectedRevision: 'root',
+								target: { kind: 'right', right: 'xt-limit:limit-sensitive' },
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'lift',
+								expectedRevision: 'r1',
+								target: { kind: 'right', right: 'xt-limit:limit-sensitive' },
+							}),
+						},
+					],
+				},
+				name: 'limit-and-lift',
+			},
+			{
+				input: {
+					policy: separatePolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'grant',
+								expectedRevision: 'root',
+								target: {
+									activity: 'profiling',
+									kind: 'separate',
+									operation: 'ads',
+									purpose: 'marketing',
+								},
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'refuse',
+								expectedRevision: 'r1',
+								target: {
+									activity: 'profiling',
+									kind: 'separate',
+									operation: 'ads',
+									purpose: 'marketing',
+								},
+							}),
+						},
+						{
+							act: vact(3, {
+								action: 'grant',
+								expectedRevision: 'r2',
+								target: {
+									activity: 'profiling',
+									kind: 'separate',
+									operation: 'ads',
+									purpose: 'marketing',
+								},
+							}),
+						},
+					],
+				},
+				name: 'separate-grant-and-refusal',
+			},
+			{
+				input: {
+					policy: caTwoStepPolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'opt-out',
+								expectedRevision: 'root',
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'lift',
+								expectedRevision: 'r1',
+								requestId: 'req-lift',
+								step: 1,
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+							recordedAt: '2026-05-01T00:01:00Z',
+						},
+						{
+							act: vact(3, {
+								action: 'lift',
+								expectedRevision: 'r1',
+								idempotencyKey: 'req-lift#2-mismatch',
+								observed: {
+									pending: [],
+									revisions: { device: 'r1', 'known-person': 'root' },
+								},
+								requestId: 'req-lift',
+								step: 2,
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+							recordedAt: '2026-05-01T00:05:00Z',
+						},
+						{
+							act: vact(4, {
+								action: 'lift',
+								expectedRevision: 'r2',
+								idempotencyKey: 'req-lift#2-expired',
+								observed: {
+									pending: [],
+									revisions: { device: 'r1', 'known-person': 'root' },
+								},
+								requestId: 'req-lift',
+								step: 2,
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+							recordedAt: '2026-05-01T00:16:01Z',
+						},
+					],
+				},
+				name: 'two-step-lift-errors',
 			},
 		],
 	};
