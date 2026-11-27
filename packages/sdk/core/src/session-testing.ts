@@ -19,7 +19,7 @@ import {
 	observeSignals,
 } from '@inth/policy-packs/state';
 import type { Observed, SessionState } from '@inth/policy-packs/state';
-import { stockTemplateSet } from '@inth/policy-packs/templates';
+import { policyTemplateSet } from '@inth/policy-packs/templates';
 import type {
 	ActivityRule,
 	AgeInput,
@@ -396,11 +396,13 @@ export const createSessionTestingTransport =
 				? (parseAgeParam(query.age) ?? 'unknown')
 				: 'unknown';
 			const place = options.territory ?? 'DE';
-			const resolved = resolve(artifact, { age, at, place });
-			const templates = stockTemplateSet({
+			const first = resolve(artifact, { age, at, place });
+			const templates = policyTemplateSet({
+				artifact,
 				languageDefault: 'en',
 				languages: ['en'],
-				policy: resolved,
+				place,
+				policy: first,
 				vendors: [
 					{
 						id: 'site',
@@ -410,6 +412,13 @@ export const createSessionTestingTransport =
 					},
 				],
 			});
+			const resolved = resolve(artifact, {
+				age,
+				at,
+				place,
+				templateSet: templates,
+			});
+			const templateSet = resolved.templateSet ?? templateSetHash(templates);
 			const language = query.lang ?? 'en';
 			const slots = (
 				templates.languages[language] ??
@@ -480,6 +489,7 @@ export const createSessionTestingTransport =
 						titles: { ...r.titles },
 					})),
 					signals: resolved.signals.map((s) => ({ ...s })),
+					templateSet,
 				},
 				resolution: {
 					age: {
@@ -502,7 +512,7 @@ export const createSessionTestingTransport =
 					offer: ['en'],
 					placeholders: {},
 					slots,
-					templateSet: templateSetHash(templates),
+					templateSet,
 				},
 			};
 			lastInit = init;

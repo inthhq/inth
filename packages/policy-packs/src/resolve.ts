@@ -24,7 +24,11 @@ import {
 } from './facts';
 import type { Truth } from './facts';
 import { purposeGranularity } from './gate';
-import { canonicalAppearance, canonicalFacts } from './internal/canonical';
+import {
+	canonicalAppearance,
+	canonicalFacts,
+	canonicalWordingMap,
+} from './internal/canonical';
 import { activeAt } from './internal/interval';
 import { compareStrings, sortBy, uniqueSorted } from './internal/order';
 import { activePacks } from './internal/packs';
@@ -60,6 +64,7 @@ import type {
 	SignalBinding,
 	Territory,
 	Tighten,
+	WordingMap,
 } from './types';
 import {
 	ACTIVITIES,
@@ -783,7 +788,11 @@ export interface ResolveDetail {
 	policy: ResolvedPolicy;
 	/** Equally specific conflicts (build errors at compile time). */
 	conflicts: readonly {
-		code: 'term-conflict' | 'presentation-conflict' | 'adapter-conflict';
+		code:
+			| 'term-conflict'
+			| 'presentation-conflict'
+			| 'adapter-conflict'
+			| 'wording-conflict';
 		rows: readonly string[];
 	}[];
 }
@@ -1051,6 +1060,79 @@ const resolveContainer = function resolveContainer(
 };
 
 /**
+ * Picks the most specific per-place wording override covering `place`
+ * (D15, §10.10); equally specific or incomparable entries with distinct
+ * wording maps fail `wording-conflict`.
+ */
+const resolveWordingOverrides = function resolveWordingOverrides(
+	artifact: Artifact,
+	place: Territory | null
+): {
+	wording: WordingMap | undefined;
+	conflict: string[] | null;
+} {
+	const candidates: {
+		territories: readonly Territory[];
+		value: WordingMap;
+		id: string;
+	}[] = [];
+	(artifact.config.wordingOverrides ?? []).forEach((entry, index) => {
+		const territories = containingTerritories(
+			artifact,
+			entry.where ?? ['world'],
+			place
+		);
+		if (territories !== null) {
+			candidates.push({
+				id: `wordingOverrides/${index}`,
+				territories,
+				value: canonicalWordingMap(entry.wording),
+			});
+		}
+	});
+	const picked = mostSpecific(artifact, candidates);
+	return {
+		conflict: picked.conflict,
+		wording: picked.value,
+	};
+};
+
+/**
+ * The merged project wording for `place`: `artifact.config.wording`, then the
+ * most specific matching entry in `artifact.config.wordingOverrides`. Any slot
+ * the place override omits falls back to project wording. Returns
+ * `artifact.config.wording` unchanged when no place override matches.
+ */
+export const effectiveWordingForPlace = function effectiveWordingForPlace(
+	artifact: Artifact,
+	place: Territory | null
+): WordingMap | undefined {
+	const { wording: override } = resolveWordingOverrides(artifact, place);
+	if (override === undefined || Object.keys(override).length === 0) {
+		return artifact.config.wording;
+	}
+	const merged: Record<string, Record<string, string>> = {};
+	for (const source of [artifact.config.wording, override]) {
+		if (source === undefined) {
+			continue;
+		}
+		for (const [lang, slots] of Object.entries(source)) {
+			if (!Object.hasOwn(source, lang)) {
+				continue;
+			}
+			const next: Record<string, string> = { ...merged[lang] };
+			for (const [slot, text] of Object.entries(slots)) {
+				if (Object.hasOwn(slots, slot)) {
+					next[slot] = text;
+				}
+			}
+			merged[lang] = next;
+		}
+	}
+	return Object.keys(merged).length > 0 ? merged : undefined;
+};
+
+/**
  * Picks, for each adapter kind, the most specific entry covering `place`
  * (D15, §10.10), sorted by kind; equally specific or incomparable entries
  * with distinct version or options fail `adapter-conflict`.
@@ -1225,6 +1307,16 @@ const applyEqualProminence = (
 		? { ...appearance, emphasis: 'equal' }
 		: appearance;
 
+const pushConflict = (
+	conflicts: ResolveDetail['conflicts'][number][],
+	code: ResolveDetail['conflicts'][number]['code'],
+	rows: string[] | null
+): void => {
+	if (rows !== null) {
+		conflicts.push({ code, rows });
+	}
+};
+
 /** resolve with the conflicts compile reports as build errors. */
 export const resolveDetailed = function resolveDetailed(
 	artifact: Artifact,
@@ -1347,13 +1439,11 @@ export const resolveDetailed = function resolveDetailed(
 				value: p.terms,
 			}))
 	);
-	if (terms.conflict) {
-		conflicts.push({ code: 'term-conflict', rows: terms.conflict });
-	}
+	pushConflict(conflicts, 'term-conflict', terms.conflict);
 	const container = resolveContainer(artifact, place);
-	if (container.conflict) {
-		conflicts.push({ code: 'presentation-conflict', rows: container.conflict });
-	}
+	pushConflict(conflicts, 'presentation-conflict', container.conflict);
+	const wordingOverride = resolveWordingOverrides(artifact, place);
+	pushConflict(conflicts, 'wording-conflict', wordingOverride.conflict);
 	const resolvedAdapters = resolveAdapters(artifact, place);
 	for (const conflict of resolvedAdapters.conflicts) {
 		conflicts.push({ code: 'adapter-conflict', rows: conflict });

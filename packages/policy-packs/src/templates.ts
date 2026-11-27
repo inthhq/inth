@@ -16,6 +16,7 @@
  * English row, tagged `en`, which the SDK marks with `lang`.
  */
 
+import type { Artifact } from './artifact';
 import type { Control } from './envelope';
 import { compareStrings, uniqueSorted } from './internal/order';
 import {
@@ -32,6 +33,7 @@ import {
 	STOCK_TRANSLATION_ORIGIN,
 	STOCK_TRANSLATIONS,
 } from './internal/stock-translations';
+import { effectiveWordingForPlace } from './resolve';
 import type {
 	Activity,
 	Bcp47,
@@ -39,6 +41,7 @@ import type {
 	ProjectConfig,
 	Purpose,
 	ResolvedPolicy,
+	Territory,
 	Vendor,
 } from './types';
 import { isSyntheticKey, PURPOSES } from './vocabulary';
@@ -170,7 +173,7 @@ const FIXED_CONTROLS: readonly Pick<Control, 'id' | 'kind'>[] = [
 	{ id: 'signal-status', kind: 'signal-status' },
 ];
 
-type PolicyWording = Pick<
+export type PolicyWording = Pick<
 	ResolvedPolicy,
 	'operations' | 'constraints' | 'rights' | 'duties' | 'terms'
 >;
@@ -559,6 +562,43 @@ export const stockTemplateSet = function stockTemplateSet(
 	input: StockWordingInput
 ): WordingTemplateSet {
 	return buildTemplateSet(stockTemplateInput(input));
+};
+
+/** Input for {@link policyTemplateSet}. */
+export interface PolicyTemplateSetInput {
+	/** Compiled artifact supplying project wording, per-place wording overrides, and vendors. */
+	artifact: Artifact;
+	/** Resolved policy (from pass 1) or a combined policy whose slots cover a group of places. */
+	policy: PolicyWording;
+	/** Place the policy was resolved for (`null` for unknown or fallback). */
+	place: Territory | null;
+	/** Default: the policy's `languagesOffer`, `languageDefault` and the merged project languages. */
+	languages?: readonly Bcp47[];
+	/** Default: the policy's `languageDefault`, else `en`. */
+	languageDefault?: Bcp47;
+	/** Overrides `artifact.config.vendors` when provided. */
+	vendors?: readonly Vendor[];
+	/** Display names of operations, the same in every language. */
+	operationNames?: Readonly<Record<OperationKey, string>>;
+}
+
+/**
+ * Builds the wording template set for a resolved policy from `artifact` and
+ * `place`: stock templates, locked policy text, project wording
+ * (`artifact.config.wording`), and the most specific per-place override
+ * (`artifact.config.wordingOverrides`) for `place`. Locked slots stay locked.
+ */
+export const policyTemplateSet = function policyTemplateSet(
+	input: PolicyTemplateSetInput
+): WordingTemplateSet {
+	return stockTemplateSet({
+		languageDefault: input.languageDefault,
+		languages: input.languages,
+		operationNames: input.operationNames,
+		policy: input.policy,
+		project: effectiveWordingForPlace(input.artifact, input.place),
+		vendors: input.vendors ?? input.artifact.config.vendors,
+	});
 };
 
 /**

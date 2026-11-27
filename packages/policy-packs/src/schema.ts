@@ -546,6 +546,13 @@ export const AdapterConfigSchema = v.pipe(
 	)
 );
 
+const WordingMapSchema = record(Bcp47Schema, record(v.string(), v.string()));
+
+export const WordingEntrySchema = strictObject({
+	where: v.optional(where),
+	wording: WordingMapSchema,
+});
+
 export const ProjectConfigSchema = strictObject({
 	adapters: v.optional(v.array(AdapterConfigSchema)),
 	agentOptOutRequiresSignedPermission: v.optional(
@@ -601,7 +608,8 @@ export const ProjectConfigSchema = strictObject({
 	services: v.array(ServiceSchema),
 	tighten: v.array(TightenSchema),
 	vendors: v.optional(v.array(VendorSchema)),
-	wording: v.optional(record(Bcp47Schema, record(v.string(), v.string()))),
+	wording: v.optional(WordingMapSchema),
+	wordingOverrides: v.optional(v.array(WordingEntrySchema)),
 });
 
 // ---------------------------------------------------------------------------

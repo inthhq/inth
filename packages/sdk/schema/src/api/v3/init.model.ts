@@ -246,6 +246,8 @@ export const v3PolicySchema = v.object({
 	presentation: v3PresentationSchema,
 	rights: v.array(v3RightSchema),
 	signals: v.array(v3SignalBindingSchema),
+	/** Template set hash for this policy's wording (`template-set:…`); falls back to `manifest.wording.templateSet` / `init.wording.templateSet` when absent. */
+	templateSet: v.optional(v3HashSchema),
 });
 
 export const v3ServiceInputSchema = v.object({

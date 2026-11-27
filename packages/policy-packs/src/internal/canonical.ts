@@ -29,6 +29,8 @@ import type {
 	Service,
 	Tighten,
 	When,
+	WordingEntry,
+	WordingMap,
 } from '../types';
 import { compareStrings, uniqueSorted } from './order';
 import { canonicalIabTcfOptions } from './tcf-options';
@@ -213,6 +215,44 @@ const canonicalAdapter = (a: AdapterConfig): AdapterConfig => {
 	return out;
 };
 
+/** Drops empty language maps so `{ en: {} }` and `{}` canonicalize identically. */
+export const canonicalWordingMap = (wording: WordingMap): WordingMap => {
+	const out: Record<string, Record<string, string>> = {};
+	for (const lang of Object.keys(wording).sort(compareStrings)) {
+		if (!Object.hasOwn(wording, lang)) {
+			continue;
+		}
+		const slots = wording[lang];
+		if (slots === undefined) {
+			continue;
+		}
+		const clean: Record<string, string> = {};
+		for (const slot of Object.keys(slots).sort(compareStrings)) {
+			if (Object.hasOwn(slots, slot)) {
+				const text = slots[slot];
+				if (text !== undefined) {
+					clean[slot] = text;
+				}
+			}
+		}
+		if (Object.keys(clean).length > 0) {
+			out[lang] = clean;
+		}
+	}
+	return out;
+};
+
+const canonicalWordingEntry = (entry: WordingEntry): WordingEntry => {
+	const out: WordingEntry = {
+		wording: canonicalWordingMap(entry.wording),
+	};
+	const where = optionalSet(entry.where);
+	if (where !== undefined) {
+		out.where = where;
+	}
+	return out;
+};
+
 /** The config's sets: services, tighten, presentation, adapters, holds, attestations. */
 export const canonicalConfig = (config: ProjectConfig): ProjectConfig => ({
 	...config,
@@ -234,6 +274,10 @@ export const canonicalConfig = (config: ProjectConfig): ProjectConfig => ({
 		config.vendors === undefined
 			? undefined
 			: [...config.vendors].sort((a, b) => compareStrings(a.id, b.id)),
+	wordingOverrides:
+		config.wordingOverrides === undefined
+			? undefined
+			: canonicalOrder(config.wordingOverrides.map(canonicalWordingEntry)),
 });
 
 export const canonicalTerritories = (
@@ -324,4 +368,8 @@ export const canonicalCodeConfig = (
 		code.vendors === undefined
 			? undefined
 			: [...code.vendors].sort((a, b) => compareStrings(a.id, b.id)),
+	wordingOverrides:
+		code.wordingOverrides === undefined
+			? undefined
+			: canonicalOrder(code.wordingOverrides.map(canonicalWordingEntry)),
 });

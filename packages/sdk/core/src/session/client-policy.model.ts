@@ -154,7 +154,7 @@ export const toClientPolicy = function toClientPolicy(
 			sources: [],
 		})),
 		signals: wire.signals.map((s) => ({ ...s })),
-		templateSet: init.wording.templateSet,
+		templateSet: wire.templateSet ?? init.wording.templateSet,
 	};
 	if (wire.presentation.appearance !== undefined) {
 		base.appearance = wire.presentation.appearance;

@@ -19,7 +19,7 @@ import { envelope } from '@inth/policy-packs/envelope';
 import { resolve } from '@inth/policy-packs/resolve';
 import { applyCommand, initialState } from '@inth/policy-packs/state';
 import type { Act, SessionState } from '@inth/policy-packs/state';
-import { stockTemplateSet } from '@inth/policy-packs/templates';
+import { policyTemplateSet } from '@inth/policy-packs/templates';
 import {
 	artifactFor,
 	AT,
@@ -156,10 +156,10 @@ const resolveWithStockWording = function resolveWithStockWording(
 	place: Territory
 ): { policy: ResolvedPolicy; templates: WordingTemplateSet } {
 	const first = resolve(artifact, { age: 'unknown', at: AT, place });
-	const templates = stockTemplateSet({
+	const templates = policyTemplateSet({
+		artifact,
+		place,
 		policy: first,
-		project: artifact.config.wording,
-		vendors: artifact.config.vendors,
 	});
 	const policy = resolve(artifact, {
 		age: 'unknown',
@@ -230,7 +230,17 @@ const toV3Policy = function toV3Policy(policy: ResolvedPolicy): V3Policy {
 		return right;
 	});
 
-	return {
+	const presentation: V3Policy['presentation'] = {
+		block: policy.block,
+		close: policy.close,
+		container: policy.container,
+		edgeStyle: policy.edgeStyle,
+		preselected: [...policy.preselected],
+	};
+	if (policy.appearance !== undefined) {
+		presentation.appearance = policy.appearance;
+	}
+	const out: V3Policy = {
 		adapters: toV3Adapters(policy.adapters),
 		constraints: policy.constraints.map((c) => ({
 			...c,
@@ -244,16 +254,14 @@ const toV3Policy = function toV3Policy(policy: ResolvedPolicy): V3Policy {
 			operations: [...n.operations],
 		})),
 		operations,
-		presentation: {
-			block: policy.block,
-			close: policy.close,
-			container: policy.container,
-			edgeStyle: policy.edgeStyle,
-			preselected: [...policy.preselected],
-		},
+		presentation,
 		rights,
 		signals: policy.signals.map((s) => ({ ...s })),
 	};
+	if (policy.templateSet !== null) {
+		out.templateSet = policy.templateSet;
+	}
+	return out;
 };
 
 const toV3Wording = function toV3Wording(
@@ -507,9 +515,11 @@ const buildManifestAndWording = function buildManifestAndWording(): {
 	const frFirst = resolve(artifact, { age: 'unknown', at: AT, place: 'FR' });
 	const caFirst = resolve(artifact, { age: 'unknown', at: AT, place: 'US-CA' });
 	const fbFirst = resolve(artifact, { age: 'unknown', at: AT, place: 'GB' });
-	const templates = stockTemplateSet({
+	const templates = policyTemplateSet({
+		artifact,
 		languageDefault: 'en',
 		languages: ['en'],
+		place: 'FR',
 		policy: {
 			...frFirst,
 			constraints: [
@@ -519,8 +529,6 @@ const buildManifestAndWording = function buildManifestAndWording(): {
 			],
 			rights: [...frFirst.rights, ...caFirst.rights, ...fbFirst.rights],
 		},
-		project: artifact.config.wording,
-		vendors: artifact.config.vendors,
 	});
 	const templateSet = templateSetHash(templates);
 	const frPolicy = resolve(artifact, {

@@ -513,6 +513,22 @@ export type FallbackConfig =
 			approvedAt: Instant;
 	  };
 
+/** Per-language wording slot overrides (`[language][slot] -> text`). */
+export type WordingMap = Readonly<
+	Record<Bcp47, Readonly<Record<string, string>>>
+>;
+
+/**
+ * Per-place wording overrides for the places `where` names (none = every
+ * place). The most specific entry for a place wins (D15); any slot it does
+ * not set falls back to `ProjectConfig.wording`, then the stock template.
+ * Locked slots stay locked.
+ */
+export interface WordingEntry {
+	where?: readonly (Territory | 'world')[];
+	wording: WordingMap;
+}
+
 export interface ProjectConfig {
 	schema: 2;
 	release: { channel: 'stable' | 'preview' } | { pin: Hash };
@@ -527,7 +543,9 @@ export interface ProjectConfig {
 	reaskAfter?: Period;
 	/** Absent = withhold (D6). */
 	fallback?: FallbackConfig;
-	wording?: Readonly<Record<Bcp47, Readonly<Record<string, string>>>>;
+	wording?: WordingMap;
+	/** Per-place wording overrides layered over `wording` (most specific `where` wins). */
+	wordingOverrides?: readonly WordingEntry[];
 	adapters?: readonly AdapterConfig[];
 	/** Only rights with `agentPermissionMayBeRequired`. */
 	agentOptOutRequiresSignedPermission?: {

@@ -129,6 +129,7 @@ export const COMPILE_ERROR_CODES = [
 	'site-attestation-facts',
 	'attestation-conflict',
 	'presentation-conflict',
+	'wording-conflict',
 	'not-coverable',
 	'hold-overlap',
 	'reask-before-refusal-min',
@@ -708,6 +709,9 @@ const mergeConfig = function mergeConfig(
 	}
 	const hasAdapters =
 		code.adapters !== undefined || config.adapters !== undefined;
+	const hasWordingOverrides =
+		code.wordingOverrides !== undefined ||
+		config.wordingOverrides !== undefined;
 	const merged: ProjectConfig = {
 		...config,
 		adapters: hasAdapters
@@ -740,6 +744,11 @@ const mergeConfig = function mergeConfig(
 			issues
 		),
 		wording,
+		wordingOverrides: hasWordingOverrides
+			? byKey(code.wordingOverrides ?? [], config.wordingOverrides ?? [], (w) =>
+					canonicalize(uniqueSorted(w.where ?? ['world']))
+				)
+			: undefined,
 	};
 	return canonicalConfig(merged);
 };
@@ -2288,6 +2297,9 @@ const preResolve = function preResolve(
 	const presentationPlaces = (artifact.config.presentation ?? [])
 		.flatMap((p) => p.where ?? [])
 		.filter((t): t is Territory => t !== 'world');
+	const wordingPlaces = (artifact.config.wordingOverrides ?? [])
+		.flatMap((w) => w.where ?? [])
+		.filter((t): t is Territory => t !== 'world');
 	const places: (Territory | null)[] = [
 		null,
 		...uniqueSorted([
@@ -2295,6 +2307,7 @@ const preResolve = function preResolve(
 			...Object.keys(artifact.territories.parents),
 			...adapterPlaces,
 			...presentationPlaces,
+			...wordingPlaces,
 		]),
 	];
 	const pureGroups = pureGroupTerritories(artifact);

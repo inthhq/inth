@@ -169,7 +169,8 @@
 				"preselected": []
 			},
 			"rights": [],
-			"signals": []
+			"signals": [],
+			"templateSet": "template-set:b6198f21a889dc663fdd623ab93e85825bf75c9171744cd6e8a4a468a210eeca"
 		},
 		"policy:0551da0a6067e4914a74da2ba5cabc882c16e535f576670d6c711cfabc198ffa": {
 			"adapters": [
@@ -283,7 +284,8 @@
 				"preselected": []
 			},
 			"rights": [],
-			"signals": []
+			"signals": [],
+			"templateSet": "template-set:b6198f21a889dc663fdd623ab93e85825bf75c9171744cd6e8a4a468a210eeca"
 		},
 		"policy:c8bd16b1c0a8f7bdb166436b3adc9dc6d09a32e526450b1e9a1a319bc946cfaf": {
 			"adapters": [
@@ -458,7 +460,8 @@
 					"right": "us-ca:opt-out-sale-share",
 					"signal": "gpc"
 				}
-			]
+			],
+			"templateSet": "template-set:b6198f21a889dc663fdd623ab93e85825bf75c9171744cd6e8a4a468a210eeca"
 		}
 	},
 	"schema": 3,

@@ -191,7 +191,8 @@
 				"right": "us-ca:opt-out-sale-share",
 				"signal": "gpc"
 			}
-		]
+		],
+		"templateSet": "template-set:b6198f21a889dc663fdd623ab93e85825bf75c9171744cd6e8a4a468a210eeca"
 	},
 	"resolution": {
 		"age": {

@@ -75,6 +75,7 @@ export interface RegisteredCodeConfig {
 	vendors?: readonly Vendor[];
 	tighten?: readonly Tighten[];
 	wording?: ProjectConfig['wording'];
+	wordingOverrides?: ProjectConfig['wordingOverrides'];
 	adapters?: ProjectConfig['adapters'];
 	presentation?: ProjectConfig['presentation'];
 	/** Helper version per helper-built service id; decides `enforced` options. */
