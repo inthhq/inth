@@ -520,7 +520,7 @@ export interface Outbox {
 	 * storage holds, since the clear never got one (rule 7): the next clear
 	 * any tab stores is above it. Holds still need their `release`.
 	 */
-	detach: () => number;
+	detach: (subjectId?: string) => number;
 	/**
 	 * Whether a clear this tab asked for is not yet stored and has no
 	 * authority's generation: it takes one above whatever storage holds then.
@@ -1661,7 +1661,7 @@ export const createOutbox = function createOutbox(
 			return pendingClear !== null && pendingClear.target === 0;
 		},
 		clearedGen: (stream) => view.doc.streams[stream]?.clearedGen ?? 0,
-		detach() {
+		detach(subjectId) {
 			if (!detached) {
 				const gen = load().stored;
 				// No other tab can tell whether a clear dropped its acts (rule 6): they stay in this page's memory.
@@ -1690,7 +1690,11 @@ export const createOutbox = function createOutbox(
 				}
 				highestClear = gen;
 				memory = JSON.stringify({ ...emptyDoc(), clearGen: gen, tab });
-				unsaved = kept.map((a) => ({ ...a, clearGen: gen }));
+				unsaved = kept.map((a) => ({
+					...a,
+					clearGen: gen,
+					...(subjectId === undefined ? {} : { subjectId }),
+				}));
 				for (const act of unsaved) {
 					if (!reported.has(keyOf(act))) {
 						reported.add(keyOf(act));

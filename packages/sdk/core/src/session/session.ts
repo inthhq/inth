@@ -788,6 +788,8 @@ interface Core {
 	epochPending: boolean;
 	/** Holds this tab's writes until IndexedDB stores the latest clear's generation. */
 	clearHold: OutboxHold | null;
+	/** Pre-clear subject id kept while an IndexedDB clear commit is still pending (restored if IndexedDB is given up). */
+	clearPendingSubject: string | null;
 	/** Without timers: the failed clear commit the next press or flush retries. */
 	clearRetry: (() => void) | null;
 	/** Presses and flushes waiting on writes, which the clear's hold may keep back. */
@@ -1355,6 +1357,7 @@ export const createConsentSession = function createConsentSession(
 		cancelledLifts: new Map(),
 		clearGen: 0,
 		clearHold: null,
+		clearPendingSubject: null,
 		clearRetry: null,
 		clearSeq: 0,
 		clock,
@@ -1897,6 +1900,23 @@ const syncStored = function syncStored(
 		(found.clearGen ?? 0) < core.clearGen ||
 		!recordOfProperty(core, found)
 	) {
+		if (core.minted) {
+			const acts = actsOf(core);
+			const ownActs = acts.some((a) => a.subjectId === core.subjectId);
+			if (!ownActs) {
+				const sharedAct = acts.find(
+					(a) =>
+						(a.clearGen ?? 0) >= core.clearGen &&
+						a.property === core.property &&
+						(a.localOnly === true) === (core.transport === null) &&
+						a.subjectId !== core.subjectId
+				);
+				if (sharedAct !== undefined) {
+					core.subjectId = sharedAct.subjectId;
+					core.minted = false;
+				}
+			}
+		}
 		return reset;
 	}
 	const storedSubject = found.subject?.subjectId;
@@ -1997,6 +2017,10 @@ const resetSession = function resetSession(core: Core, clearGen: number): void {
 	core.localAhead = false;
 	core.personAhead = false;
 	core.aheadOf = null;
+	if (core.options.subjectId === undefined && !core.outbox.detached) {
+		core.subjectId = core.uuid();
+		core.minted = true;
+	}
 	core.bodies.clear();
 	core.server = null;
 	core.deviceState = null;
@@ -2476,6 +2500,7 @@ const writeRecordTx = function writeRecordTx(
 		diagnostic(core, 'record-write-failed');
 		return kept();
 	}
+	core.minted = false;
 	core.record = withReceipts(core, record);
 	try {
 		core.cookie?.write(
@@ -2742,9 +2767,27 @@ const writeV3Projection = function writeV3Projection(
 		core.test ||
 		core.options.writeV3Projection === false ||
 		!core.stateConfirmed ||
-		core.awaiting.size > 0 ||
-		answered.size === 0
+		core.awaiting.size > 0
 	) {
+		return;
+	}
+	const v3Key = core.options.v3StorageKey ?? STORAGE_KEY_V2;
+	if (answered.size === 0) {
+		if (
+			core.importRestrictions.length === 0 &&
+			Object.keys(core.legacyDecisions).length === 0 &&
+			openActs(core).length === 0
+		) {
+			let hasStored = false;
+			try {
+				hasStored = core.store?.getItem(v3Key) != null;
+			} catch {
+				hasStored = false;
+			}
+			if (hasStored) {
+				removeKey(core, v3Key, true);
+			}
+		}
 		return;
 	}
 	const open = (key: OperationKey) => core.gates.get(key)?.open === true;
@@ -2775,10 +2818,9 @@ const writeV3Projection = function writeV3Projection(
 		subject: { subjectId: core.subjectId },
 		version: 3,
 	};
-	const key = core.options.v3StorageKey ?? STORAGE_KEY_V2;
 	try {
-		core.store?.setItem(key, encodeStoredConsentEnvelopeJson(envelope));
-		core.cookie?.write(key, encodeStoredConsentEnvelopeCompact(envelope));
+		core.store?.setItem(v3Key, encodeStoredConsentEnvelopeJson(envelope));
+		core.cookie?.write(v3Key, encodeStoredConsentEnvelopeCompact(envelope));
 	} catch {
 		diagnostic(core, 'v3-projection-write-failed');
 	}
@@ -3886,9 +3928,10 @@ const requestState = async function requestState(
 		diagnostic(core, 'state-superseded');
 		return;
 	}
+	let reset = false;
 	const outcome = await transact(core, (tx) => {
 		const stored = readRecord(core);
-		syncStored(core, tx.clearGen, stored);
+		reset = syncStored(core, tx.clearGen, stored);
 		if (
 			tx.clearGen > clearGen ||
 			core.clearGen !== clearGen ||
@@ -3946,6 +3989,9 @@ const requestState = async function requestState(
 	});
 	if (outcome === 'dropped') {
 		diagnostic(core, 'state-superseded');
+		if (reset) {
+			recompute(core, { persist: false });
+		}
 	} else if (outcome === 'stale') {
 		diagnostic(core, 'state-stale');
 		if (stale < STALE_STATE_RETRIES && seq === core.stateSeq) {
@@ -8002,6 +8048,9 @@ const clearSession = async function clearSession(core: Core): Promise<void> {
 		throw new Error('epoch-failed');
 	}
 	const floor = Math.max(core.clearGen, core.outbox.clearGen());
+	if (core.epoch !== null && core.clearPendingSubject === null) {
+		core.clearPendingSubject = core.subjectId;
+	}
 	// Before any await, so an act pressed after `clear()` was called is not taken for an older one.
 	startCleared(core, floor + 1);
 	if (core.epoch !== null) {
@@ -8059,6 +8108,7 @@ const commitClear = async function commitClear(
 			throw new Error('epoch-failed');
 		}
 		core.epochFailures = 0;
+		core.clearPendingSubject = null;
 		from = target;
 		if (current()) {
 			// Acts built since this clear was asked for were built under it, whatever generation it took.
@@ -8143,7 +8193,13 @@ const withoutIndexedDB = function withoutIndexedDB(core: Core): void {
 		setTimer: null,
 		store: null,
 	});
-	core.clearGen = core.outbox.detach();
+	const restoredSubject = core.clearPendingSubject;
+	core.clearPendingSubject = null;
+	if (restoredSubject !== null) {
+		core.subjectId = restoredSubject;
+		core.minted = false;
+	}
+	core.clearGen = core.outbox.detach(restoredSubject ?? undefined);
 	core.clearHold?.release();
 	core.clearHold = null;
 	diagnostic(core, 'indexeddb-unavailable');
