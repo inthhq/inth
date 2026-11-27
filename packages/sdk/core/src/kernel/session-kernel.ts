@@ -249,8 +249,16 @@ export const createSessionKernel = function createSessionKernel(
 			return { error: new Error('The kernel was disposed'), ok: false };
 		}
 		const current = ensureSession();
-		starting ??= current.start();
-		await starting;
+		let run = starting;
+		if (run === null) {
+			run = current.start().finally(() => {
+				if (starting === run && current.status === 'failed') {
+					starting = null;
+				}
+			});
+			starting = run;
+		}
+		await run;
 		now = Date.now();
 		commit();
 		return current.status === 'failed'

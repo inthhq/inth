@@ -231,7 +231,14 @@ export const createNativeConsentSession = function createNativeConsentSession(
 	const begin = session.start;
 	let started: Promise<void> | null = null;
 	session.start = () => {
-		started ??= begin();
+		if (started === null) {
+			const run = begin().finally(() => {
+				if (started === run && session.status === 'failed') {
+					started = null;
+				}
+			});
+			started = run;
+		}
 		return started;
 	};
 	// One draft for `set`, `useControl().set` and the stock surfaces' hooks,
