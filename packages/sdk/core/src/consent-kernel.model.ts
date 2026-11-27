@@ -867,7 +867,7 @@ export interface KernelJourney {
  */
 export interface InitResponse {
 	/**
-	 * `1` only on a contract-1 body that `/init?sem=2.0` returned. A
+	 * `1` only on a contract-1 body that contract-2 `/init` returned. A
 	 * contract-2 kernel hands over to the contract-1 kernel for no other
 	 * answer: a v1 prefetch says nothing about the contract.
 	 */

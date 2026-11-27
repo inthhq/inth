@@ -1210,7 +1210,7 @@ const resolveRequest = async function resolveRequest(
 	};
 
 	/**
-	 * Contract 2: the render relays `/v1/consent/init?sem=2.0` under the
+	 * Contract 2: the render relays `/v1/consent/init` under the
 	 * same target, forwarding and budget rules, with no cookie and no
 	 * signal upstream, and reads the visitor's restrictions itself.
 	 */

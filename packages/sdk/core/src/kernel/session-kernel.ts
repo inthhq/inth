@@ -506,7 +506,7 @@ export const createSessionKernel = function createSessionKernel(
 				delegate.adoptInit(response, afterStart);
 				return;
 			}
-			// Only the answer to `sem=2.0` decides the contract; a plain v1 prefetch does not.
+			// Only a contract-2 `/init` answer decides the contract; a plain v1 prefetch does not.
 			if (response.contract === 1 && !contractTwo()) {
 				handingOver ??= handOver({ response });
 			}
@@ -679,8 +679,8 @@ export const createSessionKernel = function createSessionKernel(
 			}
 			carry((kernel) => kernel.markLive(at));
 			// The runtime marks a kernel live in place of `init()` when a server
-			// prefetch answered it. That is a contract-1 answer, not the one
-			// `sem=2.0` gets: ask `/init`.
+			// prefetch answered it. That is a contract-1 answer, not a contract-2
+			// `/init` answer: ask `/init`.
 			void init();
 		},
 		markProvisionalSubject(id) {

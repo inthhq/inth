@@ -1,7 +1,7 @@
 /**
  * The contract-2 consent session (impl/sdk.md §3): opt in with
  * `createConsentSession({ contract: 2, … })`. It reads the policy from
- * `/v1/consent/init?sem=2.0`, mirrors subject state with the policy-packs
+ * `/v1/consent/init`, mirrors subject state with the policy-packs
  * engine, sends every act through the append-only outbox to
  * `/v1/consent/commands`, stores record v4 and answers `has()` from its
  * gates. Contract 1 (today's runtime) is untouched.

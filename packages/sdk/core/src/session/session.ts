@@ -136,6 +136,7 @@ import {
 	decodeRecordV4,
 	emptyRecordV4,
 	encodeRecordV4Cookie,
+	hadDiscardedServer,
 	isValidObserved,
 	RECORD_V4_KEY,
 	TEST_RECORD_V4_KEY,
@@ -687,6 +688,8 @@ interface Core {
 	subjectId: string;
 	/** The subject id was minted by this tab (no site, v3 or stored id). */
 	minted: boolean;
+	/** The stored record's `server` state was discarded as incompatible on restore. */
+	serverDiscarded: boolean;
 	importRestrictions: Act[];
 	/** The v3 records the site supplied predate a clear (one whose cleanup never finished, or one made since): never imported. */
 	v3Void: boolean;
@@ -1241,6 +1244,7 @@ export const createConsentSession = function createConsentSession(
 		routes: new Set(),
 		sentBodies: new Set(),
 		server: null,
+		serverDiscarded: false,
 		stateConfirmed: true,
 		stateGen: 0,
 		statePending: 0,
@@ -1352,6 +1356,7 @@ const restoreRecord = function restoreRecord(core: Core): boolean {
 			: null;
 	const storedSubject = stored?.subject?.subjectId;
 	core.minted = subjectId === undefined && storedSubject === undefined;
+	core.serverDiscarded = stored !== null && hadDiscardedServer(stored);
 	core.subjectId = subjectId ?? storedSubject ?? core.uuid();
 	adoptRecord(core, stored ?? emptyRecordV4(), { fenced: stale });
 	return stale;
@@ -3560,7 +3565,9 @@ const start = async function start(core: Core): Promise<void> {
 	const withoutMirror = core.record.server === null;
 	const knownWithoutMirror =
 		withoutMirror &&
-		(core.options.subjectId !== undefined || hasV3(core.options.v3));
+		(core.options.subjectId !== undefined ||
+			hasV3(core.options.v3) ||
+			(!core.minted && core.serverDiscarded));
 	let statePromise: Promise<void> | null = null;
 	if (knownWithoutMirror && core.transport !== null) {
 		core.awaiting.add('device');

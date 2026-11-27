@@ -520,7 +520,7 @@ export const createConsentProviderRuntime =
 			modules.streamPrefetch &&
 			enabled &&
 			!initial.consentSource &&
-			// A streamed state is a contract-1 answer, not the one `sem=2.0` gets.
+			// A streamed state is a contract-1 answer, not a contract-2 `/init` answer.
 			!initial.contract &&
 			initial.prefetch !== knownPrefetch
 				? {

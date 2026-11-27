@@ -137,7 +137,10 @@ const locationFreeLookup = function locationFreeLookup(
 		: null;
 };
 
-/** Picks the offered language for `requested`, falling back to `ref.default`. */
+/**
+ * Picks the offered language for `requested`: full tag without case, then
+ * base language (`fr-CA` reads `fr`), then `ref.default`.
+ */
 export const resolveWordingLanguage = function resolveWordingLanguage(
 	ref: V3Manifest['wording'],
 	requested: string | undefined
@@ -151,7 +154,18 @@ export const resolveWordingLanguage = function resolveWordingLanguage(
 	}
 	const lower = requested.toLowerCase();
 	const matched = ref.offer.find((tag) => tag.toLowerCase() === lower);
-	return matched ?? ref.default;
+	if (matched !== undefined) {
+		return matched;
+	}
+	const dash = lower.indexOf('-');
+	if (dash > 0) {
+		const base = lower.slice(0, dash);
+		const byBase = ref.offer.find((tag) => tag.toLowerCase() === base);
+		if (byBase !== undefined) {
+			return byBase;
+		}
+	}
+	return ref.default;
 };
 
 /** The parts of an init body the manifest lacks. */
