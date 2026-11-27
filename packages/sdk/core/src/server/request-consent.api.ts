@@ -1270,7 +1270,7 @@ const resolveRequest = async function resolveRequest(
 					throw error;
 				}
 				options.onError?.(error, target.url);
-				return resolveWithoutFirstPaint();
+				return base;
 			}
 		};
 
