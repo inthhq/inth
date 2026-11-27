@@ -239,10 +239,11 @@ export const createIframeBlocker = function createIframeBlocker(
 		}
 	});
 
-	const observed = (): MutationObserverInit => ({
-		attributeFilter: CONTRACT_TWO_BUILD
-			? [...IFRAME_GATE_ATTRIBUTES, ...SOURCE_ATTRIBUTES]
-			: ['data-category', 'data-vendor'],
+	const observed = (contractTwo: boolean): MutationObserverInit => ({
+		attributeFilter:
+			CONTRACT_TWO_BUILD && contractTwo
+				? [...IFRAME_GATE_ATTRIBUTES, ...SOURCE_ATTRIBUTES]
+				: ['data-category', 'data-vendor'],
 		attributes: true,
 		childList: true,
 		subtree: true,
@@ -260,10 +261,14 @@ export const createIframeBlocker = function createIframeBlocker(
 		) {
 			return;
 		}
+		const root = document.documentElement ?? document.body;
+		if (root) {
+			observer.observe(root, observed(true));
+		}
 		frames =
 			frameGates()?.watchFrames(
 				kernel,
-				(root) => observer.observe(root, observed()),
+				(shadowRoot) => observer.observe(shadowRoot, observed(true)),
 				registerIframes
 			) ?? null;
 	};
@@ -280,8 +285,9 @@ export const createIframeBlocker = function createIframeBlocker(
 		}
 	};
 
+	const initialSnapshot = kernel.getSnapshot();
 	if (CONTRACT_TWO_BUILD) {
-		guardOnContractTwo(kernel.getSnapshot());
+		guardOnContractTwo(initialSnapshot);
 	}
 	if (!disableAuto) {
 		processAll();
@@ -292,7 +298,7 @@ export const createIframeBlocker = function createIframeBlocker(
 		// a script in `<head>`.
 		const root = document.documentElement ?? document.body;
 		if (root) {
-			observer.observe(root, observed());
+			observer.observe(root, observed(initialSnapshot.contract === 2));
 		}
 	}
 
