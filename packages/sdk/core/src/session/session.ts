@@ -6809,7 +6809,12 @@ const pressStep = function pressStep(p: PressContext): Promise<PressResult> {
 const pressSwitch = function pressSwitch(
 	p: PressContext
 ): Promise<PressResult> {
-	const value = p.options.value ?? p.control.value !== true;
+	const value =
+		p.options.value ??
+		!(
+			p.control.value === true ||
+			(p.control.value === 'unanswered' && p.control.preselected === true)
+		);
 	// A separate step for a guardian (or the person only) grants only in that actor's session.
 	const wrong =
 		p.control.kind === 'separate-switch' && value
@@ -6821,7 +6826,7 @@ const pressSwitch = function pressSwitch(
 	const draft = new Map([[p.control.id, value]]);
 	return submit(
 		p.core,
-		saveActs(p.policy, p.core.mirror, p.env, draft, p.control.id),
+		saveActs(p.policy, p.core.mirror, p.env, draft, p.control.id, false),
 		p.base
 	);
 };
@@ -7460,19 +7465,61 @@ const filterOutOffDecisions = (
 	return out;
 };
 
+const mergePreselectedIntoGroups = function mergePreselectedIntoGroups(
+	current: Envelope,
+	groups: ReadonlyMap<SessionCapture | undefined, Map<string, boolean>>,
+	submitted: ReadonlyMap<string, boolean>,
+	fallbackView?: SessionCapture
+): Map<SessionCapture | undefined, Map<string, boolean>> {
+	const merged = new Map<SessionCapture | undefined, Map<string, boolean>>();
+	for (const [seen, groupDraft] of groups) {
+		merged.set(seen, new Map(groupDraft));
+	}
+	const baseEnv = fallbackView?.envelope ?? current;
+	for (const control of baseEnv.controls) {
+		if (
+			submitted.has(control.id) ||
+			control.disabled === true ||
+			control.value !== 'unanswered' ||
+			control.preselected !== true
+		) {
+			continue;
+		}
+		const targetGroup = merged.get(fallbackView) ?? new Map<string, boolean>();
+		targetGroup.set(control.id, true);
+		merged.set(fallbackView, targetGroup);
+	}
+	return merged;
+};
+
 const planMultiViewSave = function planMultiViewSave(
 	core: Core,
 	policy: ClientPolicy,
 	current: Envelope,
-	groups: ReadonlyMap<SessionCapture | undefined, Map<string, boolean>>
+	groups: ReadonlyMap<SessionCapture | undefined, Map<string, boolean>>,
+	submitted: ReadonlyMap<string, boolean>,
+	fallbackView?: SessionCapture
 ): SavePlan {
 	const restrictive: SubmittedDraft[] = [];
 	const expanding: SubmittedDraft[] = [];
 	const offKeys = new Set<string>();
-	for (const [seen, groupDraft] of groups) {
+	const merged = mergePreselectedIntoGroups(
+		current,
+		groups,
+		submitted,
+		fallbackView
+	);
+	for (const [seen, groupDraft] of merged) {
 		const view = draftViewOf(core, seen);
 		const groupEnv = seen?.envelope ?? current;
-		for (const draft of saveActs(policy, core.mirror, groupEnv, groupDraft)) {
+		for (const draft of saveActs(
+			policy,
+			core.mirror,
+			groupEnv,
+			groupDraft,
+			'save',
+			false
+		)) {
 			const tagged = view === undefined ? draft : { ...draft, view };
 			if (classifyAction(draft.action) === 'expanding') {
 				expanding.push(tagged);
@@ -7486,7 +7533,7 @@ const planMultiViewSave = function planMultiViewSave(
 	}
 	const filtered = filterOutOffDecisions(expanding, offKeys);
 	const views: ViewCheck[] = [];
-	for (const seen of groups.keys()) {
+	for (const seen of merged.keys()) {
 		if (seen === undefined) {
 			continue;
 		}
@@ -7523,7 +7570,14 @@ const planSave = function planSave(
 		return { ok: false, reason: 'stale-view' };
 	}
 	if (groups.size > 1) {
-		return planMultiViewSave(core, policy, current, groups);
+		return planMultiViewSave(
+			core,
+			policy,
+			current,
+			groups,
+			submitted,
+			options.view
+		);
 	}
 	const [only] = groups.keys();
 	const seen = only ?? (submitted.size === 0 ? options.view : undefined);

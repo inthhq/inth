@@ -82,8 +82,10 @@ export interface Control {
 	locked: boolean;
 	scope: Scope;
 	viewRevision: string;
-	/** Initial value; unanswered renders unchecked and leaves the gate closed. */
+	/** Initial value; unanswered leaves the gate closed and renders unchecked unless `preselected` is true. */
 	value?: boolean | 'unanswered';
+	/** Display default only: `true` when an unanswered purpose switch starts on in UI. */
+	preselected?: boolean;
 	disabled?: boolean;
 	lockReason?: LockReason;
 	parent?: string;
@@ -522,14 +524,8 @@ const switchControls = function switchControls(b: Builder): void {
 		if (siteOps.length === 0 && !hasSeparateOnSynthetic) {
 			continue;
 		}
-		const raw = switchValue(input, syntheticKey(q), {});
-		const value =
-			raw === 'unanswered' &&
-			input.policy.preselected &&
-			input.policy.duties.preselected === 'allowed'
-				? true
-				: raw;
-		push(b, {
+		const value = switchValue(input, syntheticKey(q), {});
+		const control: Omit<Control, 'scope' | 'viewRevision'> = {
 			group: `purpose:${q}`,
 			id: `purpose:${q}`,
 			kind: 'purpose-switch',
@@ -538,7 +534,15 @@ const switchControls = function switchControls(b: Builder): void {
 			purposes: [q],
 			required: true,
 			value,
-		});
+		};
+		if (
+			value === 'unanswered' &&
+			input.policy.preselected &&
+			input.policy.duties.preselected === 'allowed'
+		) {
+			control.preselected = true;
+		}
+		push(b, control);
 		for (const op of ops) {
 			const consent = constraintsOf(input, op.key).filter(
 				(c) => c.requirement === 'consent' && c.purpose === q

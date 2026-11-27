@@ -1962,7 +1962,8 @@
 						"locked": false,
 						"purposes": ["functionality"],
 						"required": true,
-						"value": true,
+						"value": "unanswered",
+						"preselected": true,
 						"scope": "device",
 						"viewRevision": "r1"
 					},
@@ -1974,7 +1975,8 @@
 						"locked": false,
 						"purposes": ["experience"],
 						"required": true,
-						"value": true,
+						"value": "unanswered",
+						"preselected": true,
 						"scope": "device",
 						"viewRevision": "r1"
 					},
@@ -1986,7 +1988,8 @@
 						"locked": false,
 						"purposes": ["measurement"],
 						"required": true,
-						"value": true,
+						"value": "unanswered",
+						"preselected": true,
 						"scope": "device",
 						"viewRevision": "r1"
 					},
@@ -2025,7 +2028,7 @@
 				"onClose": "nothing",
 				"onContinue": "nothing",
 				"rejectOnFirstLayer": false,
-				"hash": "envelope:61e2095e676a4c51386a9eddf1ac8396f2a5ed57d7e3f686e6f1a6090b34cde2"
+				"hash": "envelope:bed2c3f4b7c6c42603c1845f087e8e9b49bc89df4c37446a0e434210d612e1ed"
 			},
 			"input": {
 				"at": "2026-06-01T00:00:00Z",

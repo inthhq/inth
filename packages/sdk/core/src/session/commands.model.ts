@@ -389,14 +389,19 @@ const savedValue = (control: Control): boolean => control.value === true;
 
 /**
  * save: the draft's switches turned off become `refuse`/`withdraw`, those
- * turned on become one `grant`; restrictive acts first.
+ * turned on become one `grant`; restrictive acts first. When
+ * `includePreselected` is true (default for settings save), untouched enabled
+ * switches with `value === 'unanswered'` and `preselected === true` are also
+ * saved as grants, matching what the screen shows; untouched unanswered
+ * switches without preselection stay unanswered.
  */
 export const saveActs = function saveActs(
 	policy: ResolvedPolicy,
 	state: SessionState,
 	env: Envelope,
 	draft: ReadonlyMap<string, boolean>,
-	controlId = 'save'
+	controlId = 'save',
+	includePreselected = controlId === 'save'
 ): ActDraft[] {
 	const off: V3Decision[] = [];
 	const on: V3Decision[] = [];
@@ -411,6 +416,19 @@ export const saveActs = function saveActs(
 		(value ? on : off).push(
 			...switchDecisions(policy, state, env, control, value)
 		);
+	}
+	if (includePreselected) {
+		for (const control of env.controls) {
+			if (
+				draft.has(control.id) ||
+				control.disabled === true ||
+				control.value !== 'unanswered' ||
+				control.preselected !== true
+			) {
+				continue;
+			}
+			on.push(...switchDecisions(policy, state, env, control, true));
+		}
 	}
 	const offKeys = new Set(off.map(decisionKey));
 	return [

@@ -13,6 +13,7 @@ import { bindControl, createDomAdapter } from './envelope-binding';
 import type { BindingSession, SurfaceAdapter } from './envelope-binding';
 import {
 	carrierTargets,
+	controlInitiallyChecked,
 	createSurfaceText,
 	isPhoneWidth,
 	NOTICE_SLOTS,
@@ -401,7 +402,7 @@ export interface SurfaceState {
 	readonly confirm: SurfaceConfirm | null;
 	/** `note.stale-view`, shown after core refused a choice made in a view that has since changed. */
 	readonly staleNote: string | undefined;
-	/** Whether the settings draft changes a control, so Save has something to record. */
+	/** Whether Save has something to record: a draft edit changing a control, or an unanswered preselected switch. */
 	readonly dirty: boolean;
 	/**
 	 * Each operation's vendor privacy policy, by operation key, where the
@@ -530,6 +531,7 @@ const changedSince = function changedSince(
 	return (
 		after === undefined ||
 		before?.value !== after.value ||
+		before?.preselected !== after.preselected ||
 		before?.disabled !== after.disabled ||
 		before?.lockReason !== after.lockReason
 	);
@@ -1058,10 +1060,20 @@ export const createSurfaceController = function createSurfaceController(
 			confirmYesText: slots['confirm.lift.yes'],
 			container: layoutEnv?.container ?? null,
 			description: shown?.body?.text,
-			dirty: [...draft].some(([id, value]) => {
-				const control = env?.controls.find((c) => c.id === id);
-				return control !== undefined && value !== (control.value === true);
-			}),
+			dirty:
+				(env?.controls.some(
+					(c) =>
+						c.disabled !== true &&
+						c.value === 'unanswered' &&
+						c.preselected === true
+				) ??
+					false) ||
+				[...draft].some(([id, value]) => {
+					const control = env?.controls.find((c) => c.id === id);
+					return (
+						control !== undefined && value !== controlInitiallyChecked(control)
+					);
+				}),
 			envelope: env,
 			errors,
 			exercisedText: slots['status.exercised'],
