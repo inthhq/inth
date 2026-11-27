@@ -7,8 +7,7 @@
  * gates. Contract 1 (today's runtime) is untouched.
  *
  * `createSessionKernel` puts the session behind the `ConsentKernel` shape
- * framework adapters read, and loads the contract-1 kernel only when
- * `/init` answers contract 1.
+ * framework adapters read.
  *
  * @packageDocumentation
  */
@@ -79,9 +78,9 @@ export {
 	type V2Transport,
 	type V2TransportOptions,
 	type V2View,
-	ContractOneAnswer,
 	ConsentRequestError,
 	TEST_CONTEXT_HEADER,
+	UnsupportedInitSchemaError,
 	V2_ROUTES,
 	createV2Transport,
 } from './transport';

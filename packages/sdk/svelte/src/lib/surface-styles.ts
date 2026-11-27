@@ -1,5 +1,6 @@
 import * as button from '@inth/sdk/ui/styles/sheets/button-deferred';
 import * as consentGate from '@inth/sdk/ui/styles/sheets/consent-gate-deferred';
+import * as links from '@inth/sdk/ui/styles/sheets/links-deferred';
 /**
  * The stylesheets the stock Svelte surfaces render themselves.
  *
@@ -36,6 +37,12 @@ export interface SurfaceStyleSheet {
 
 /** What the dialog trigger renders. */
 export const TRIGGER_SHEETS: readonly SurfaceStyleSheet[] = [tokens, trigger];
+
+/** What the required persistent links render without a banner. */
+export const REQUIRED_LINKS_SHEETS: readonly SurfaceStyleSheet[] = [
+	tokens,
+	links,
+];
 
 /** What the ConsentGate placeholder renders, with its button. */
 export const CONSENT_GATE_SHEETS: readonly SurfaceStyleSheet[] = [

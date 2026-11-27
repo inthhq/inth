@@ -24,7 +24,7 @@ import type {
 	ExplicitChoice,
 } from '../../../consent-record/types';
 import type { StoredRecords } from '../persistence-hydrate.store';
-import type { StoredIabMetadata } from '../record-codec.model';
+import type { StoredIabMetadata } from '../../../session/legacy-read/record-codec.model';
 import { createWriteScheduler } from './create-write-scheduler';
 import {
 	writeAccountLayerToStorage,

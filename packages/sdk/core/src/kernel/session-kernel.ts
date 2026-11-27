@@ -4,14 +4,9 @@
  * carries the session's policy, view and gates; the contract-1 fields are
  * derived from them (`session-snapshot.model.ts`).
  *
- * Its static graph holds none of the rule evaluator. When `/init`
- * answers contract 1 (a TCF project, a c15t backend), it loads the
- * contract-1 kernel (`./contract-one`), which adopts that answer, takes
- * every input set while `/init` was in flight, and answers every call
- * from then on.
- *
- * Like `createConsentKernel`, construction has no side effects: the
- * session, which reads storage and listens to other tabs, is created by
+ * Its static graph holds none of the rule evaluator. Like
+ * `createConsentKernel`, construction has no side effects: the session,
+ * which reads storage and listens to other tabs, is created by
  * `commands.init()`.
  */
 import { isPurpose } from '@inth/policy-packs/vocabulary';
@@ -21,13 +16,10 @@ import type {
 	ConsentSnapshot,
 	ConsentState,
 	HydrationRecords,
-	InitResponse,
 	InitResult,
 	KernelActiveUI,
 	KernelConfig,
-	KernelEvent,
 	KernelPrivacySignals,
-	Listener,
 	OptInResult,
 	OptOutRecord,
 	OptOutResult,
@@ -52,7 +44,6 @@ import { readGpc } from '../session/signals/gpc';
 import { registerContractTwoTap } from '../surface-actions/contract-two-tap';
 import { contractTwoTapApplies } from '../surface-actions/contract-two-tap-applies';
 import type { BrowserConsentRecords } from './account-layer';
-import type * as ContractOne from './contract-one';
 import { createDispatcher, createListenerSet } from './create-dispatcher';
 import { createEventBus } from './create-event-bus';
 import type { InternalKernel } from './kernel-internals.model';
@@ -62,20 +53,13 @@ import {
 } from './session-snapshot.model';
 
 export interface SessionKernelConfig extends KernelConfig {
-	/**
-	 * The session's options (`contract: 2` is implied). `transport` above
-	 * is the contract-1 transport, used only when `/init` answers contract
-	 * 1; without it the contract-1 kernel uses the `/v1` routes at
-	 * `session.backendURL`.
-	 */
+	/** The session's options (`contract: 2` is implied). */
 	session: Omit<ConsentSessionOptions, 'contract'>;
 }
 
 /** @internal */
 export interface SessionKernelSeams {
 	createSession?: (options: ConsentSessionOptions) => ConsentSession;
-	/** Loads the contract-1 chunk. Defaults to a dynamic import of `./contract-one`. */
-	loadContractOne?: () => Promise<typeof ContractOne>;
 }
 
 /** A session keeps no contract-1 browser records apart from an account layer. */
@@ -84,6 +68,8 @@ const EMPTY_BROWSER_RECORDS: BrowserConsentRecords = Object.freeze({
 	optOut: null,
 	vendorChoice: null,
 });
+
+const noopSubscribe = (): (() => void) => () => undefined;
 
 const privacySignalsOf = function privacySignalsOf(
 	detected: boolean,
@@ -107,19 +93,10 @@ const sortedCategories = (
 ): AllConsentNames[] | null =>
 	categories.length > 0 ? [...new Set(categories)].sort() : null;
 
-type CarriedCall = (kernel: InternalKernel) => void;
-
 /** The records a contract-2 kernel hydrates may also hold a v3 opt-out record (§3.8). */
 type SessionHydrationRecords = HydrationRecords & {
 	optOut?: V3OptOutRecord | null;
 };
-
-interface ForwardedListener {
-	readonly type: KernelEvent['type'];
-	readonly listener: Listener<KernelEvent>;
-	/** Removes it from the contract-1 kernel, once there is one. */
-	off: (() => void) | null;
-}
 
 /**
  * Create a contract-2 kernel. Pure: no I/O until `commands.init()`.
@@ -132,15 +109,10 @@ export const createSessionKernel = function createSessionKernel(
 	registerContractTwoHas(gateHas);
 	registerContractTwoTap(contractTwoTapApplies);
 	const createSession = seams.createSession ?? createConsentSession;
-	const loadContractOne =
-		seams.loadContractOne ?? (() => import('./contract-one'));
 	const dispatcher = createDispatcher();
 	const listeners = createListenerSet<ConsentSnapshot>();
 	const eventBus = createEventBus(dispatcher);
-	const forwarded = new Set<ForwardedListener>();
 	const codeServices = config.session.codeServices ?? null;
-	/** Calls made before the contract is known, replayed in order on the contract-1 kernel. */
-	const carried: CarriedCall[] = [];
 
 	let privacySignals = privacySignalsOf(
 		config.initialPrivacySignals?.gpc === true,
@@ -150,8 +122,6 @@ export const createSessionKernel = function createSessionKernel(
 	let view: SessionView | null = null;
 	let activeUI: KernelActiveUI | undefined;
 	let starting: Promise<void> | null = null;
-	let delegate: InternalKernel | null = null;
-	let handingOver: Promise<InitResult> | null = null;
 	let unsubscribeSession: (() => void) | null = null;
 	let provisionalSubject: string | null = null;
 	/** An age set before `init()` created the session. */
@@ -190,9 +160,6 @@ export const createSessionKernel = function createSessionKernel(
 	const commit = function commit(
 		patch: Parameters<typeof nextSessionSnapshot>[2] = {}
 	): void {
-		if (delegate) {
-			return;
-		}
 		const next = nextSessionSnapshot(snapshot, input(), patch);
 		if (sessionSnapshotChanged(snapshot, next)) {
 			snapshot = next;
@@ -200,59 +167,7 @@ export const createSessionKernel = function createSessionKernel(
 		}
 	};
 
-	/** Contract 2 is settled once the session holds a contract-2 view. */
-	const contractTwo = (): boolean => session !== null && session.view !== null;
-
-	/** Keeps a call for the contract-1 kernel while the contract is not known. */
-	const carry = function carry(call: CarriedCall): void {
-		if (!contractTwo()) {
-			carried.push(call);
-		}
-	};
-
 	/** Gates read the signal again before the flag is published, so both change in one snapshot. */
-	/**
-	 * Listeners for contract-1 state the session has no equivalent of (the
-	 * opt-out receipt, GPC report and opt-out requests): held until a
-	 * contract-1 kernel takes over, then attached to it.
-	 */
-	const relays: ((kernel: InternalKernel) => void)[] = [];
-	const createRelay = function createRelay<L>(
-		attach: (kernel: InternalKernel, listener: L) => () => void
-	): (listener: L) => () => void {
-		const entries = new Set<{ listener: L; off: (() => void) | null }>();
-		relays.push((kernel) => {
-			for (const entry of entries) {
-				entry.off = attach(kernel, entry.listener);
-			}
-		});
-		return (listener) => {
-			const entry = {
-				listener,
-				off: delegate ? attach(delegate, listener) : null,
-			};
-			entries.add(entry);
-			return () => {
-				entries.delete(entry);
-				entry.off?.();
-			};
-		};
-	};
-	const onOptOutGpcReportedChange = createRelay<(reported: boolean) => void>(
-		(kernel, listener) => kernel.onOptOutGpcReportedChange(listener)
-	);
-	const onOptOutReceiptDataChange = createRelay<
-		Parameters<InternalKernel['onOptOutReceiptDataChange']>[0]
-	>((kernel, listener) => kernel.onOptOutReceiptDataChange(listener));
-	const onOptOutRequestsChange = createRelay<(inFlight: number) => void>(
-		(kernel, listener) => kernel.onOptOutRequestsChange(listener)
-	);
-	// A signed-in user's account consent layer (`userConsent`) is contract-1
-	// state: the session has none, so these follow the contract-1 kernel.
-	const onAccountLayerChange = createRelay<
-		Parameters<InternalKernel['onAccountLayerChange']>[0]
-	>((kernel, listener) => kernel.onAccountLayerChange(listener));
-
 	const observeSignals = function observeSignals(): void {
 		if (session) {
 			session.observeSignals();
@@ -300,49 +215,6 @@ export const createSessionKernel = function createSessionKernel(
 		return current.save(options);
 	};
 
-	const handOver = async function handOver(
-		answer: { body: unknown } | { response: InitResponse }
-	): Promise<InitResult> {
-		const contractOne = await loadContractOne();
-		if (disposed) {
-			return { error: new Error('The kernel was disposed'), ok: false };
-		}
-		if (contractTwo()) {
-			handingOver = null;
-			// oxlint-disable-next-line no-use-before-define -- Runs only after the kernel is assembled.
-			return init();
-		}
-		const { backendURL, fetch } = config.session;
-		const kernel = contractOne.createKernel({
-			...config,
-			transport: contractOne.contractOneTransport(
-				answer,
-				config.transport,
-				backendURL ? { fetch, projectUrl: backendURL } : null
-			),
-		});
-		delegate = kernel;
-		unsubscribeSession?.();
-		unsubscribeSession = null;
-		// A contract-1 answer adopted while the session's `/init` was in flight.
-		session?.dispose();
-		for (const entry of forwarded) {
-			entry.off = kernel.events.on(entry.type, entry.listener);
-		}
-		for (const attach of relays) {
-			attach(kernel);
-		}
-		kernel.subscribe((next) => {
-			dispatcher.deliver(listeners, next);
-		});
-		for (const call of carried.splice(0)) {
-			call(kernel);
-		}
-		dispatcher.deliver(listeners, kernel.getSnapshot());
-		// Served from `answer`: no second `/init`.
-		return kernel.commands.init();
-	};
-
 	const ensureSession = function ensureSession(): ConsentSession {
 		if (session) {
 			return session;
@@ -373,28 +245,26 @@ export const createSessionKernel = function createSessionKernel(
 	};
 
 	const init = async function init(): Promise<InitResult> {
-		if (delegate) {
-			return delegate.commands.init();
-		}
-		if (handingOver) {
-			return handingOver;
-		}
 		if (disposed) {
 			return { error: new Error('The kernel was disposed'), ok: false };
 		}
 		const current = ensureSession();
-		starting ??= current.start();
-		await starting;
-		if (handingOver) {
-			return handingOver;
+		let run = starting;
+		if (run === null) {
+			let attempt: Promise<void> | null = null;
+			attempt = (async () => {
+				try {
+					await current.start();
+				} finally {
+					if (starting === attempt && current.status === 'failed') {
+						starting = null;
+					}
+				}
+			})();
+			starting = attempt;
+			run = attempt;
 		}
-		if (current.contract === 1) {
-			handingOver ??= handOver({ body: current.contractOneAnswer });
-			return handingOver;
-		}
-		if (contractTwo()) {
-			carried.length = 0;
-		}
+		await run;
 		now = Date.now();
 		commit();
 		return current.status === 'failed'
@@ -501,38 +371,17 @@ export const createSessionKernel = function createSessionKernel(
 	};
 
 	return {
-		adoptInit(response, afterStart) {
-			if (delegate) {
-				delegate.adoptInit(response, afterStart);
-				return;
-			}
-			// Only a contract-2 `/init` answer decides the contract; a plain v1 prefetch does not.
-			if (response.contract === 1 && !contractTwo()) {
-				handingOver ??= handOver({ response });
-			}
+		adoptInit() {
+			// Contract 2 ignores contract-1 prefetches and reads `/v1/consent/init` itself.
 		},
-		bumpAccountSyncGeneration() {
-			if (delegate) {
-				return delegate.bumpAccountSyncGeneration();
-			}
-			carry((kernel) => kernel.bumpAccountSyncGeneration());
-			return 0;
-		},
+		bumpAccountSyncGeneration: () => 0,
 		clearIdentity() {
-			if (delegate) {
-				delegate.clearIdentity();
-				return;
-			}
-			carry((kernel) => kernel.clearIdentity());
 			if (snapshot.user) {
 				commit({ user: null });
 			}
 		},
 		commands: {
 			async dismissNotice(context = {}) {
-				if (delegate) {
-					return delegate.commands.dismissNotice(context);
-				}
 				if (!session || snapshot.firstLayer !== 'notice') {
 					return { ok: false, reason: 'not-required' };
 				}
@@ -553,12 +402,6 @@ export const createSessionKernel = function createSessionKernel(
 					: { ok: false, reason: 'not-required' };
 			},
 			async identify(user) {
-				if (delegate) {
-					return delegate.commands.identify(user);
-				}
-				carry((kernel) => {
-					void kernel.commands.identify(user);
-				});
 				commit({ user: { ...user } });
 				if (session && user.identityToken) {
 					await session.identify(user.identityToken);
@@ -566,18 +409,9 @@ export const createSessionKernel = function createSessionKernel(
 				}
 			},
 			init,
-			optIn(context = {}) {
-				return delegate ? delegate.commands.optIn(context) : optInAll(context);
-			},
-			optOut(context = {}) {
-				return delegate
-					? delegate.commands.optOut(context)
-					: optOutAll(context);
-			},
+			optIn: (context = {}) => optInAll(context),
+			optOut: (context = {}) => optOutAll(context),
 			async save(saveInput, context = {}) {
-				if (delegate) {
-					return delegate.commands.save(saveInput, context);
-				}
 				if (!session) {
 					return { ok: false };
 				}
@@ -601,56 +435,27 @@ export const createSessionKernel = function createSessionKernel(
 			unsubscribeSession?.();
 			unsubscribeSession = null;
 			session?.dispose();
-			delegate?.dispose();
 		},
 		events: {
-			emit(event) {
-				(delegate?.events ?? eventBus).emit(event);
-			},
-			on(type, listener) {
-				const entry: ForwardedListener = {
-					listener: listener as Listener<KernelEvent>,
-					off: delegate?.events.on(type, listener) ?? null,
-					type,
-				};
-				forwarded.add(entry);
-				const off = eventBus.on(type, listener);
-				return () => {
-					forwarded.delete(entry);
-					off();
-					entry.off?.();
-				};
-			},
+			emit: (event) => eventBus.emit(event),
+			on: (type, listener) => eventBus.on(type, listener),
 		},
-		getAccountLayer: () => delegate?.getAccountLayer() ?? null,
-		getAccountLayerSource: () =>
-			delegate?.getAccountLayerSource() ?? 'incoming',
-		getAccountSyncGeneration: () => delegate?.getAccountSyncGeneration() ?? 0,
-		getBrowserRecords: () =>
-			delegate?.getBrowserRecords() ?? EMPTY_BROWSER_RECORDS,
-		getOptOutReceiptData: () =>
-			delegate?.getOptOutReceiptData() ?? EMPTY_OPT_OUT_RECEIPT_DATA,
-		getOptOutRequestsInFlight: () => delegate?.getOptOutRequestsInFlight() ?? 0,
-		getProvisionalSubject: () =>
-			delegate ? delegate.getProvisionalSubject() : provisionalSubject,
-		getRecordsGeneration: () => delegate?.getRecordsGeneration() ?? 0,
-		getSavesHold: () => delegate?.getSavesHold(),
-		getServerOptOutReceiptData: () =>
-			delegate?.getServerOptOutReceiptData() ?? EMPTY_OPT_OUT_RECEIPT_DATA,
-		getServerSnapshot: () => delegate?.getServerSnapshot() ?? serverSnapshot,
-		getSnapshot: () => (delegate ? delegate.getSnapshot() : snapshot),
-		holdSaves(until) {
-			if (delegate) {
-				delegate.holdSaves(until);
-				return;
-			}
-			carry((kernel) => kernel.holdSaves(until));
+		getAccountLayer: () => null,
+		getAccountLayerSource: () => 'incoming',
+		getAccountSyncGeneration: () => 0,
+		getBrowserRecords: () => EMPTY_BROWSER_RECORDS,
+		getOptOutReceiptData: () => EMPTY_OPT_OUT_RECEIPT_DATA,
+		getOptOutRequestsInFlight: () => 0,
+		getProvisionalSubject: () => provisionalSubject,
+		getRecordsGeneration: () => 0,
+		getSavesHold: () => undefined,
+		getServerOptOutReceiptData: () => EMPTY_OPT_OUT_RECEIPT_DATA,
+		getServerSnapshot: () => serverSnapshot,
+		getSnapshot: () => snapshot,
+		holdSaves() {
+			// Contract-1 save hold has no session equivalent.
 		},
 		hydrate(records: SessionHydrationRecords) {
-			if (delegate) {
-				return delegate.hydrate(records);
-			}
-			carry((kernel) => kernel.hydrate(records));
 			// The session imports v3 records once, when it is created; later reads also see the v3 projection it writes.
 			if (session) {
 				return { changed: false, ok: true };
@@ -671,51 +476,30 @@ export const createSessionKernel = function createSessionKernel(
 			}
 			return { changed: false, ok: true };
 		},
-		isOptOutGpcReported: () => delegate?.isOptOutGpcReported() ?? false,
-		markLive(at) {
-			if (delegate) {
-				delegate.markLive(at);
-				return;
-			}
-			carry((kernel) => kernel.markLive(at));
+		isOptOutGpcReported: () => false,
+		markLive() {
 			// The runtime marks a kernel live in place of `init()` when a server
 			// prefetch answered it. That is a contract-1 answer, not a contract-2
 			// `/init` answer: ask `/init`.
 			void init();
 		},
 		markProvisionalSubject(id) {
-			if (delegate) {
-				delegate.markProvisionalSubject(id);
-				return;
-			}
 			provisionalSubject = id;
-			carry((kernel) => kernel.markProvisionalSubject(id));
 		},
-		onAccountLayerChange,
-		onOptOutGpcReportedChange,
-		onOptOutReceiptDataChange,
-		onOptOutRequestsChange,
+		onAccountLayerChange: noopSubscribe,
+		onOptOutGpcReportedChange: noopSubscribe,
+		onOptOutReceiptDataChange: noopSubscribe,
+		onOptOutRequestsChange: noopSubscribe,
 		refresh(at = Date.now()) {
-			if (delegate) {
-				return delegate.refresh(at);
-			}
 			now = at;
 			observeSignals();
 			return snapshot;
 		},
 		replaySaves() {
-			if (delegate) {
-				delegate.replaySaves();
-				return;
-			}
 			void flushQuietly();
 		},
 		set: {
 			activeUI(ui) {
-				if (delegate) {
-					return delegate.set.activeUI(ui);
-				}
-				carry((kernel) => kernel.set.activeUI(ui));
 				activeUI = ui ?? undefined;
 				commit();
 			},
@@ -723,67 +507,34 @@ export const createSessionKernel = function createSessionKernel(
 				if (age !== 'unknown' && !isV3AgeRange(age)) {
 					throw new RangeError('Age must be whole years with a bound');
 				}
-				if (delegate) {
-					return;
-				}
 				pendingAge = age;
 				void session?.setAge(age);
 			},
 			consentCategories(categories) {
-				if (delegate) {
-					return delegate.set.consentCategories(categories);
-				}
-				carry((kernel) => kernel.set.consentCategories(categories));
 				commit({ consentCategories: sortedCategories(categories ?? []) });
 			},
 			draft(values) {
-				if (delegate) {
-					return delegate.set.draft(values);
-				}
-				carry((kernel) => kernel.set.draft(values));
 				stage(values);
 			},
-			experiment(assignment, gate) {
-				if (delegate) {
-					return delegate.set.experiment(assignment, gate);
-				}
-				carry((kernel) => kernel.set.experiment(assignment, gate));
+			experiment(assignment) {
 				commit({
 					experiment: assignment ? { ...assignment } : null,
 					experimentPending: false,
 				});
 			},
-			externalPermissions(permissions) {
-				if (delegate) {
-					return delegate.set.externalPermissions(permissions);
-				}
-				if (contractTwo()) {
-					throw new TypeError(
-						'External CMP permissions are not available under contract 2.'
-					);
-				}
-				carry((kernel) => kernel.set.externalPermissions(permissions));
+			externalPermissions() {
+				throw new TypeError(
+					'External CMP permissions are not available under contract 2.'
+				);
 			},
-			iab(patch) {
-				if (delegate) {
-					return delegate.set.iab(patch);
-				}
+			iab() {
 				// TCF runs on contract 1 only (impl/sdk.md §3.11).
-				carry((kernel) => kernel.set.iab(patch));
 			},
 			language(code) {
-				if (delegate) {
-					return delegate.set.language(code);
-				}
-				carry((kernel) => kernel.set.language(code));
 				commit({ overrides: { ...snapshot.overrides, language: code } });
 				void session?.setLanguage(code);
 			},
 			overrides(overrides) {
-				if (delegate) {
-					return delegate.set.overrides(overrides);
-				}
-				carry((kernel) => kernel.set.overrides(overrides));
 				const languageChanged =
 					overrides.language !== undefined &&
 					overrides.language !== snapshot.overrides.language;
@@ -798,10 +549,6 @@ export const createSessionKernel = function createSessionKernel(
 				}
 			},
 			privacySignals(signals) {
-				if (delegate) {
-					return delegate.set.privacySignals(signals);
-				}
-				carry((kernel) => kernel.set.privacySignals(signals));
 				privacySignals = privacySignalsOf(
 					signals.gpc === true,
 					privacySignals.gpc.override
@@ -809,10 +556,6 @@ export const createSessionKernel = function createSessionKernel(
 				observeSignals();
 			},
 			registerConsentCategories(categories) {
-				if (delegate) {
-					return delegate.set.registerConsentCategories(categories);
-				}
-				carry((kernel) => kernel.set.registerConsentCategories(categories));
 				commit({
 					consentCategories: sortedCategories([
 						...(snapshot.consentCategories ?? []),
@@ -821,63 +564,30 @@ export const createSessionKernel = function createSessionKernel(
 				});
 			},
 			subjectId(id) {
-				if (delegate) {
-					return delegate.set.subjectId(id);
-				}
-				carry((kernel) => kernel.set.subjectId(id));
 				// The session owns the subject id once it is created.
 				if (!session) {
 					pendingSubjectId = id ?? undefined;
 				}
 			},
 			user(user) {
-				if (delegate) {
-					return delegate.set.user(user);
-				}
-				carry((kernel) => kernel.set.user(user));
 				if (user !== snapshot.user) {
 					commit({ user: user ? { ...user } : null });
 				}
 			},
-			vendors(patch, options) {
-				if (delegate) {
-					return delegate.set.vendors(patch, options);
-				}
+			vendors() {
 				// Services come from the policy under contract 2.
-				carry((kernel) => kernel.set.vendors(patch, options));
 			},
 		},
-		setUserConsentPending(pending) {
-			if (delegate) {
-				delegate.setUserConsentPending(pending);
-				return;
-			}
-			carry((kernel) => kernel.setUserConsentPending(pending));
+		setUserConsentPending() {
+			// Contract-1 account sync has no session equivalent.
 		},
-		setUserWithPending(user, options) {
-			if (delegate) {
-				delegate.setUserWithPending(user, options);
-				return;
-			}
-			carry((kernel) => kernel.setUserWithPending(user, options));
+		setUserWithPending(user) {
 			if (user !== snapshot.user) {
 				commit({ user: user ? { ...user } : null });
 			}
 		},
-		settleUserConsent(value, options) {
-			if (delegate) {
-				return delegate.settleUserConsent(value, options);
-			}
-			carry((kernel) => kernel.settleUserConsent(value, options));
-			return false;
-		},
+		settleUserConsent: () => false,
 		subscribe: (listener) => listeners.add(listener),
-		syncUserConsent(value) {
-			if (delegate) {
-				return delegate.syncUserConsent(value);
-			}
-			carry((kernel) => kernel.syncUserConsent(value));
-			return false;
-		},
+		syncUserConsent: () => false,
 	};
 };

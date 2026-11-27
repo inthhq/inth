@@ -20,8 +20,8 @@ import {
 	isPlainRecord,
 	ownKeys,
 	ownValue,
-} from './consent-record-validation.model';
-import type { RecordIssue } from './consent-record-validation.model';
+} from './record-validation.model';
+import type { RecordIssue } from './record-validation.model';
 import { OPTIONAL_CONSENT_CATEGORIES } from './types';
 import type {
 	CategoryDecision,

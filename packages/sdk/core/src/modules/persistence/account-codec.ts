@@ -29,7 +29,7 @@ import {
 	isNonEmptyString,
 	isPlainRecord,
 	ownValue,
-} from '../../consent-record/consent-record-validation.model';
+} from '../../session/legacy-read/record-validation.model';
 import type {
 	ChoiceBasis,
 	OptionalConsentCategory,
@@ -56,7 +56,7 @@ import {
 	CATEGORY_CODES,
 	decodeComponent,
 	DIGITS_ONLY,
-} from './record-codec.model';
+} from '../../session/legacy-read/record-codec.model';
 
 const FIELD_SEPARATOR = '&';
 const KEY_VALUE_SEPARATOR = '=';

@@ -23,8 +23,8 @@ import {
 	validateExplicitChoice,
 	validateNoticeDismissal,
 	validateOptOutAnswer,
-} from '../consent-record/consent-record-validation.model';
-import type { RecordIssue } from '../consent-record/consent-record-validation.model';
+} from '../session/legacy-read/record-validation.model';
+import type { RecordIssue } from '../session/legacy-read/record-validation.model';
 import {
 	answersHeldOptOut,
 	carryOptOutCategories,

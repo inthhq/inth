@@ -1,6 +1,8 @@
 'use client';
 
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
+import * as linksSheet from '@inth/sdk/ui/styles/sheets/links';
+import * as tokensSheet from '@inth/sdk/ui/styles/sheets/tokens';
 import {
 	BANNER_OPEN_ATTRIBUTE,
 	SESSION_CLASSES,
@@ -12,10 +14,17 @@ import type {
 import { useMemo } from 'react';
 
 import { composeRefs } from '~/components/shared/libs/compose-refs';
+import {
+	SurfaceStyles,
+	useSurfaceSheetsReady,
+} from '~/components/shared/surface-styles';
+import type { SurfaceStyleSheet } from '~/components/shared/surface-styles';
 import type { SessionSurface } from '~/context/session-surface-context';
 import { useTheme } from '~/hooks/use-theme';
 
 import { ControlLabel, OptOutIcon } from './parts';
+
+const REQUIRED_LINKS_SHEETS = [tokensSheet, linksSheet] as const;
 
 /** One link of the region, with refs of its own (§4.6 binding and delivery). */
 const SessionLink = ({
@@ -100,6 +109,91 @@ const SignalStatus = ({
 	);
 };
 
+const RequiredLinksRegion = ({
+	noStyle,
+	sheets,
+	surface,
+}: {
+	noStyle: boolean;
+	sheets: readonly SurfaceStyleSheet[];
+	surface: SessionSurface;
+}) => {
+	const sheetsReady = useSurfaceSheetsReady(sheets, noStyle);
+	if (!sheetsReady) {
+		return null;
+	}
+	const { persistent, text } = surface;
+	const {
+		settings,
+		noticeAtCollection: nac,
+		signalStatus: signal,
+	} = persistent;
+	return (
+		<>
+			<SurfaceStyles
+				sheets={sheets}
+				noStyle={noStyle}
+			/>
+			<nav
+				aria-label={persistent.label}
+				{...{
+					[BANNER_OPEN_ATTRIBUTE]: surface.banner === null ? undefined : '',
+				}}
+				className={noStyle ? undefined : SESSION_CLASSES.persistentLinks}
+				data-testid="consent-persistent-links"
+				dir={text.dir}
+				lang={text.language}
+			>
+				{settings ? (
+					<SessionLink
+						surface={surface}
+						control={settings}
+						carrier="settingsLink"
+						noStyle={noStyle}
+						onClick={() => surface.openSettings()}
+					/>
+				) : null}
+				{persistent.rights.map((right) => (
+					<span key={right.id}>
+						<SessionLink
+							surface={surface}
+							control={right}
+							noStyle={noStyle}
+							onClick={() =>
+								surface.persistent.actions.pressRight(right.id, surface.host)
+							}
+						/>
+						{(right.exercised?.length ?? 0) > 0 ? (
+							<output data-testid={`consent-control-status-${right.id}`}>
+								{' '}
+								{surface.exercisedText}
+							</output>
+						) : null}
+					</span>
+				))}
+				{nac ? (
+					<SessionLink
+						surface={surface}
+						control={nac}
+						carrier="noticeAtCollection"
+						href={surface.noticeHref}
+						noStyle={noStyle}
+						onClick={() => {
+							void surface.persistent.actions.press(nac.id);
+						}}
+					/>
+				) : null}
+				{signal ? (
+					<SignalStatus
+						surface={surface}
+						control={signal}
+					/>
+				) : null}
+			</nav>
+		</>
+	);
+};
+
 /**
  * The links the envelope requires on every page (§4.2): the settings link
  * carrying an objectable notice, rights placed as persistent links with
@@ -108,12 +202,14 @@ const SignalStatus = ({
  * setting can remove it.
  */
 export const ConsentRequiredLinks = ({
+	sheets = REQUIRED_LINKS_SHEETS,
 	surface,
 }: {
+	sheets?: readonly SurfaceStyleSheet[];
 	surface: SessionSurface;
 }) => {
 	const noStyle = useTheme().noStyle === true;
-	const { persistent, text } = surface;
+	const { persistent } = surface;
 	const {
 		settings,
 		noticeAtCollection: nac,
@@ -123,61 +219,10 @@ export const ConsentRequiredLinks = ({
 		return null;
 	}
 	return (
-		<nav
-			aria-label={persistent.label}
-			{...{
-				[BANNER_OPEN_ATTRIBUTE]: surface.banner === null ? undefined : '',
-			}}
-			className={noStyle ? undefined : SESSION_CLASSES.persistentLinks}
-			data-testid="consent-persistent-links"
-			dir={text.dir}
-			lang={text.language}
-		>
-			{settings ? (
-				<SessionLink
-					surface={surface}
-					control={settings}
-					carrier="settingsLink"
-					noStyle={noStyle}
-					onClick={() => surface.openSettings()}
-				/>
-			) : null}
-			{persistent.rights.map((right) => (
-				<span key={right.id}>
-					<SessionLink
-						surface={surface}
-						control={right}
-						noStyle={noStyle}
-						onClick={() =>
-							surface.persistent.actions.pressRight(right.id, surface.host)
-						}
-					/>
-					{(right.exercised?.length ?? 0) > 0 ? (
-						<output data-testid={`consent-control-status-${right.id}`}>
-							{' '}
-							{surface.exercisedText}
-						</output>
-					) : null}
-				</span>
-			))}
-			{nac ? (
-				<SessionLink
-					surface={surface}
-					control={nac}
-					carrier="noticeAtCollection"
-					href={surface.noticeHref}
-					noStyle={noStyle}
-					onClick={() => {
-						void surface.persistent.actions.press(nac.id);
-					}}
-				/>
-			) : null}
-			{signal ? (
-				<SignalStatus
-					surface={surface}
-					control={signal}
-				/>
-			) : null}
-		</nav>
+		<RequiredLinksRegion
+			noStyle={noStyle}
+			sheets={sheets}
+			surface={surface}
+		/>
 	);
 };

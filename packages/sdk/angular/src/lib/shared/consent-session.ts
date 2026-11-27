@@ -709,7 +709,7 @@ export class ConsentSession {
 			try {
 				const [classes, sheet] = await Promise.all([
 					import('@inth/sdk/ui/styles/components/consent-surface'),
-					import('@inth/sdk/ui/styles/sheets/surface-deferred'),
+					import('@inth/sdk/ui/styles/sheets/links-deferred'),
 				]);
 				look.set({ linkClass: classes.default.rightLink, sheet });
 			} catch {

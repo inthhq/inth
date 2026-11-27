@@ -149,7 +149,9 @@ export interface ResolveConsentOptions
 	 * Contract 2: `firstPaintForRequest` from `@inth/sdk-core/session`. The
 	 * page then resolves with the backend's contract-2 `/v1/consent/init`
 	 * and the state's `initialFirstPaint`, which the server start gates on.
-	 * A project that answers contract 1 resolves as without it.
+	 * If `/v1/consent/init` answers a non-schema-3 body or the resolver throws,
+	 * `onError` is called and the request-only state is returned with closed
+	 * gates.
 	 */
 	firstPaint?: FirstPaintResolver;
 

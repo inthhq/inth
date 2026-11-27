@@ -23,7 +23,7 @@ import {
 	isPlainRecord,
 	ownKeys,
 	ownValue,
-} from '../consent-record/consent-record-validation.model';
+} from '../session/legacy-read/record-validation.model';
 import { isChoiceBasisCompatible } from '../consent-record/evaluate';
 import { unionOptOutCategories } from '../consent-record/opt-out-rules.model';
 import { OPTIONAL_CONSENT_CATEGORIES } from '../consent-record/types';

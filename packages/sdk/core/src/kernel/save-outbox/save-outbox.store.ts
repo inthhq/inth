@@ -30,7 +30,7 @@ import {
 	resolveStorageKeys,
 	SUBJECT_REASSIGNMENTS_STORAGE_KEY,
 } from '../../libs/storage-keys';
-import { decodeClearEpoch } from '../../modules/persistence/record-codec.model';
+import { decodeClearEpoch } from '../../session/legacy-read/record-codec.model';
 import { toStoredPayload, withoutStoredTokens } from './stored-payload.model';
 import type { PendingSaveEntry } from './supersession.model';
 

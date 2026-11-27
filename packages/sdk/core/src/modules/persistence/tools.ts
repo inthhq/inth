@@ -31,14 +31,14 @@ import {
 	noticeSinceEpoch,
 	optOutSinceEpoch,
 	vendorChoiceSinceEpoch,
-} from './persistence-epoch.model';
+} from '../../session/legacy-read/epoch.model';
 import { readStoredRecordsForReconcile } from './persistence-hydrate.store';
 import {
 	decodeNoticeDismissal,
 	decodeOptOutRecord,
 	decodeVendorChoice,
 	validateStoredConsentEnvelope,
-} from './record-codec.model';
+} from '../../session/legacy-read/record-codec.model';
 import type { PersistenceTools } from './writer/persistence-writer.model';
 
 /** @internal */

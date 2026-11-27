@@ -74,11 +74,7 @@ import {
 } from './record-v4.model';
 import type { DecodedRecordV4Cookie } from './record-v4.model';
 import { seedFromServer } from './session-state.model';
-import {
-	ContractOneAnswer,
-	createV2Transport,
-	TEST_CONTEXT_HEADER,
-} from './transport';
+import { createV2Transport, TEST_CONTEXT_HEADER } from './transport';
 import type { FetchLike, V2Transport, V2View } from './transport';
 import { commandKind, localActs } from './wire-command.model';
 
@@ -177,10 +173,7 @@ export interface FirstPaint {
 	gpc: boolean;
 }
 
-export type FirstPaintResult =
-	| FirstPaint
-	/** `/init` answered contract 1: render with today's server path. */
-	| { contract: 1; body: unknown };
+export type FirstPaintResult = FirstPaint;
 
 const headerOf = function headerOf(
 	headers: HeaderSource,
@@ -698,15 +691,7 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 			headers: relayHeaders(options.headers),
 			testContext,
 		});
-	let init: V2View;
-	try {
-		init = await transport.init(initQuery(options));
-	} catch (error) {
-		if (error instanceof ContractOneAnswer) {
-			return { body: error.body, contract: 1 };
-		}
-		throw error;
-	}
+	const init = await transport.init(initQuery(options));
 	const policy = toClientPolicy(init);
 	const at = iso(options.now ?? Date.now());
 	const cookieName = testContext ? TEST_RECORD_V4_KEY : RECORD_V4_KEY;
@@ -789,8 +774,7 @@ const serverWording = new Map<string, V3Wording>();
 /**
  * {@link resolveFirstPaint} for a server render's adapter: relays `/init`
  * (or reads the manifest table in manifest mode) through the render's own
- * fetch and headers and answers the page payload, or the `/init` body when
- * the project answers contract 1.
+ * fetch and headers and answers the page payload.
  */
 export const firstPaintForRequest: FirstPaintResolver =
 	async function firstPaintForRequest(request: FirstPaintRequest) {
@@ -828,6 +812,5 @@ export const firstPaintForRequest: FirstPaintResolver =
 		if (request.state) {
 			options.state = request.state as VerifiedState;
 		}
-		const paint = await resolveFirstPaint(options);
-		return paint.contract === 2 ? firstPaintPayload(paint) : paint;
+		return firstPaintPayload(await resolveFirstPaint(options));
 	};

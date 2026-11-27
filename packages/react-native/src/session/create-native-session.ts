@@ -48,7 +48,7 @@ export interface NativeConsentSessionOptions extends Omit<
 	 * Where the gate state goes after every change. Default: the native
 	 * module's `setSessionGateState`, with its `clearSessionGateState`. A
 	 * binary without both cannot gate contract 2 before JavaScript starts,
-	 * nor clear that gate when the session falls back, so the session stays
+	 * nor clear that gate on contract 1, so the session stays
 	 * on contract 1 there; one with only `setSessionGateState` is handed a
 	 * closed state (`policy: null`) once, so no contract-2 state an earlier
 	 * build stored holds a gate open. `null` sends nothing and runs
@@ -231,7 +231,19 @@ export const createNativeConsentSession = function createNativeConsentSession(
 	const begin = session.start;
 	let started: Promise<void> | null = null;
 	session.start = () => {
-		started ??= begin();
+		if (started === null) {
+			let attempt: Promise<void> | null = null;
+			attempt = (async () => {
+				try {
+					await begin();
+				} finally {
+					if (started === attempt && session.status === 'failed') {
+						started = null;
+					}
+				}
+			})();
+			started = attempt;
+		}
 		return started;
 	};
 	// One draft for `set`, `useControl().set` and the stock surfaces' hooks,

@@ -8,6 +8,7 @@ import * as drawer from '@inth/sdk/ui/styles/sheets/drawer';
 import * as expand from '@inth/sdk/ui/styles/sheets/expand';
 import * as iabDialog from '@inth/sdk/ui/styles/sheets/iab-dialog';
 import * as iabFirstPaint from '@inth/sdk/ui/styles/sheets/iab-first-paint';
+import * as links from '@inth/sdk/ui/styles/sheets/links';
 /**
  * Writes the stylesheets a server-rendered surface named into the page.
  *
@@ -39,6 +40,7 @@ const SHEETS: readonly SurfaceStyleSheet[] = [
 	parts,
 	consentGate,
 	trigger,
+	links,
 	surface,
 	card,
 	banner,

@@ -27,7 +27,9 @@
 	import { getThemeContext } from '../get-theme-context';
 	import { sessionControl, sessionSurface } from '../session-binding';
 	import type { SessionStore } from '../session-binding';
+	import { REQUIRED_LINKS_SHEETS } from '../surface-styles';
 	import { controlLabel, optOutIcon } from './session-links.svelte';
+	import SurfaceStyles from './surface-styles.svelte';
 
 	let { store }: { store: SessionStore } = $props();
 
@@ -130,6 +132,7 @@
 
 {@html styleMarkup}
 {#if persistent.settings || persistent.noticeAtCollection || persistent.signalStatus || persistent.rights.length > 0}
+	<SurfaceStyles sheets={REQUIRED_LINKS_SHEETS} />
 	<nav
 		use:portal
 		aria-label={persistent.label}

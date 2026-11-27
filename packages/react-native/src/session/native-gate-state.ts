@@ -87,7 +87,7 @@ const MAX_RETRY_MS = 60_000;
 export interface NativeGateWriter {
 	/** Told when the native side rejects a write; the write is retried. */
 	readonly report?: (failure: unknown) => void;
-	/** Told once when a contract-1 downgrade finds no `clear` to call. */
+	/** Told once when a session on contract 1 finds no `clear` to call. */
 	readonly reportUnclearable?: () => void;
 	/** Schedules a retry. Default: `setTimeout`. */
 	readonly setTimer?: (run: () => void, ms: number) => () => void;
@@ -278,8 +278,8 @@ export const writeNativeGateOnce = function writeNativeGateOnce(
  * write is retried with backoff, and a state is skipped only when native
  * already acknowledged that same state. A state that closes a gate the last
  * acknowledged one left open does not wait for a retry's backoff: it goes
- * as soon as the write in flight settles. When the session falls back to
- * contract 1, native's contract-2 state is cleared.
+ * as soon as the write in flight settles. When a session is on contract 1,
+ * native's contract-2 state is cleared.
  *
  * @param session - The session.
  * @param sink - The native module's `setSessionGateState`.

@@ -19,11 +19,11 @@ import type {
 } from '@inth/policy-packs/types';
 import type { OptOutRecord } from '@inth/sdk-schema/types';
 
-import type { ConsentSubject } from '../consent-record/types';
 import type {
 	StoredConsentEnvelope,
 	StoredVendorChoice,
-} from '../modules/persistence/record-codec.model';
+} from './legacy-read/record-codec.model';
+import type { ConsentSubject } from './legacy-read/types';
 import type { StoredDecision } from './record-v4.model';
 import { decisionKey } from './record-v4.model';
 

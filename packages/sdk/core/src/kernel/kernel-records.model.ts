@@ -27,7 +27,7 @@ import type {
 	KernelUser,
 	OptOutAnswer,
 } from '../consent-kernel.model';
-import { stripOptOutDevice } from '../consent-record/consent-record-validation.model';
+import { stripOptOutDevice } from '../session/legacy-read/record-validation.model';
 import {
 	answersHeldOptOut,
 	carryOptOutCategories,

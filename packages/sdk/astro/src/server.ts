@@ -75,8 +75,9 @@ export interface ResolveConsentContextOptions {
 	/**
 	 * Contract 2: `firstPaintForRequest` from `@inth/sdk-core/session`. The
 	 * page then resolves with the backend's contract-2 `/v1/consent/init`
-	 * and `config.initialFirstPaint`. A project that answers contract 1
-	 * resolves as without it.
+	 * and `config.initialFirstPaint`. If `/v1/consent/init` answers a
+	 * non-schema-3 body or the resolver throws, the
+	 * request-only state is returned with closed gates.
 	 */
 	firstPaint?: FirstPaintResolver;
 	/**
@@ -633,6 +634,7 @@ export {
 	promptFirstPaintSheets,
 	renderPromptHTML,
 	renderSessionPromptHTML,
+	sessionLinksSheets,
 } from './prompt/render-prompt-html';
 // Contract 2: the same prompt, from a session's envelope.
 export {

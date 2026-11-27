@@ -448,8 +448,8 @@ export interface ExperimentalScriptRegistryOptions {
  */
 /**
  * The kernel a runtime runs instead of the contract-1 one: `policyPacks()`
- * from `@inth/sdk-core/session`. It asks `/init` for contract 2 and loads
- * the contract-1 kernel only when the backend answers contract 1.
+ * from `@inth/sdk-core/session`. It asks `/v1/consent/init` for wire schema 3
+ * and fails start with closed gates if the backend answers anything else.
  */
 export interface RuntimeContract {
 	readonly contract: 2;
