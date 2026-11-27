@@ -424,8 +424,8 @@ const SessionDialogActions = ({
 									: { mode: 'stroke', variant: 'neutral' })
 							}
 							slotKey={action === 'save' ? 'dialog.saveButton' : undefined}
-							// Enabled only once the draft changes a choice (EU-03).
-							disabled={action === 'save' ? !surface.dirty : undefined}
+							// Enabled whenever pressing Save would record at least one act.
+							disabled={action === 'save' ? !surface.canSave : undefined}
 							data-testid={SESSION_ACTION_TEST_IDS[action]}
 							onClick={() => actions.act(action, surface.host)}
 						/>

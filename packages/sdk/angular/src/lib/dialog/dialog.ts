@@ -316,7 +316,7 @@ interface ShownSheet {
 				[variant]="sessionNeutral(action) ? 'neutral' : undefined"
 				[mode]="sessionNeutral(action) ? 'stroke' : undefined"
 				[slot]="action === 'save' ? 'consentDialogSaveButton' : undefined"
-				[disabled]="action === 'save' && !sessionDirty()"
+				[disabled]="action === 'save' && !sessionCanSave()"
 				[attr.data-inth-control]="sessionControl(action) ?? null"
 				[attr.data-testid]="sessionTestId(action)"
 				[inthSessionBind]="sessionControl(action)"
@@ -391,8 +391,8 @@ export class ConsentDialogBody {
 		() => sessionCategories(this.#sessionState(), 'consent-dialog').length > 0
 	);
 	/** @internal */
-	protected readonly sessionDirty = computed(
-		() => this.#sessionState().dirty === true
+	protected readonly sessionCanSave = computed(
+		() => this.#sessionState().canSave === true
 	);
 	/** @internal */
 	protected readonly sessionStale = computed(
@@ -434,7 +434,8 @@ export class ConsentDialogBody {
 
 	/** @internal */
 	protected readonly eu = computed(
-		() => this.#sessionState().settings?.orderedActions.includes('save') === true
+		() =>
+			this.#sessionState().settings?.orderedActions.includes('save') === true
 	);
 	/** @internal */
 	protected readonly isOpen = computed(

@@ -93,6 +93,12 @@ const draftBound = function draftBound(draft: SessionDraft): ConsentSession {
 	if (session === undefined) {
 		const { session: base } = draft;
 		session = Object.create(base, {
+			canSave: {
+				value: (options: SaveOptions = {}) =>
+					options.draft === undefined
+						? draft.canSave(options)
+						: (base.canSave?.(options) ?? false),
+			},
 			save: {
 				value: (options: SaveOptions = {}) =>
 					options.draft === undefined

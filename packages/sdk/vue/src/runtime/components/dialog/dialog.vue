@@ -518,7 +518,7 @@ const SessionFooter = () => {
 				consentAction: action,
 				'data-inth-control': bound,
 				'data-testid': SESSION_TEST_IDS[action],
-				disabled: action === 'save' ? !current.dirty : undefined,
+				disabled: action === 'save' ? !current.canSave : undefined,
 				isPrimary: action === 'save',
 				key: action,
 				mode: look?.mode,

@@ -438,6 +438,10 @@ export interface ConsentSession {
 	gate: (target: HasTarget) => SessionGateResult;
 	press: (control: string, options?: PressOptions) => Promise<PressResult>;
 	set: (control: string, value: boolean) => void;
+	/** Whether `save(options)` would record at least one act. */
+	canSave: (
+		options?: Pick<SaveOptions, 'adapters' | 'draft' | 'view' | 'views'>
+	) => boolean;
 	save: (options?: SaveOptions) => Promise<PressResult>;
 	dismiss: (
 		how: 'close' | 'continue',
@@ -8695,7 +8699,8 @@ const planMultiViewSave = function planMultiViewSave(
 			groupDraft,
 			'save',
 			includeUntouched,
-			submitted
+			submitted,
+			core.clock.now()
 		)) {
 			const tagged = view === undefined ? draft : { ...draft, view };
 			if (classifyAction(draft.action) === 'expanding') {
@@ -8755,7 +8760,9 @@ const planSingleViewSave = function planSingleViewSave(
 		env,
 		submitted,
 		'save',
-		includeUntouched
+		includeUntouched,
+		undefined,
+		core.clock.now()
 	);
 	if (
 		drafts.length === 0 &&
@@ -8944,6 +8951,20 @@ const facade = function facade(
 		},
 		as(next) {
 			return facade(core, next, 'known-person');
+		},
+		canSave(options = {}) {
+			const policy = policyOf();
+			const current = envelopeFor(core, scope);
+			if (policy === null || current === null) {
+				return false;
+			}
+			const draft = options.draft ?? core.draft;
+			if (wrongSaveActor(draft, current, actor, options) !== null) {
+				return false;
+			}
+			const submitted = new Map(draft);
+			const planned = planSave(core, policy, current, submitted, options);
+			return planned.ok && planned.drafts.length > 0;
 		},
 		cancel: (requestId) => cancelLift(core, requestId),
 		capture: () => captureOf(core, actor, scope),

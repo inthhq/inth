@@ -47,6 +47,8 @@ export interface SessionDraft {
 	) => void;
 	/** Drop every staged value. */
 	readonly reset: () => void;
+	/** Whether `save(options)` would record at least one act. */
+	readonly canSave: (options?: PressOptions) => boolean;
 	/**
 	 * Commit the staged values in one save. What it committed clears once
 	 * it is recorded. A save refused as `stale-view` still queued its
@@ -153,6 +155,18 @@ export const createSessionDraft = function createSessionDraft(
 		publish(next);
 	};
 	return {
+		canSave(options = {}) {
+			const submitted = new Map(values);
+			const views = new Map<string, SessionCapture>();
+			for (const id of submitted.keys()) {
+				const was = seen.get(id);
+				if (was !== undefined) {
+					views.set(id, was.view);
+				}
+			}
+			const saving: SaveOptions = { ...options, draft: submitted, views };
+			return session.canSave?.(saving) ?? false;
+		},
 		getValues: () => values,
 		reset() {
 			if (values.size > 0) {
