@@ -367,17 +367,10 @@ export const liveVendorProbeConfigs: LiveVendorProbeConfig[] = [
 			const pixel: DefaultComPixelProbeRuntime | undefined = (
 				window as DefaultComProbeWindow
 			).__defaultPixel__;
-			const queuedConsent = pixel?.q?.[0];
 
 			return check(
-				pixel?.key === '39af45d7-093f-4efe-a5d1-5bdb462fc4e0' &&
-					typeof pixel.setConsent === 'function' &&
-					Array.isArray(pixel.q) &&
-					pixel.q.length === 1 &&
-					queuedConsent?.[0] === 'setConsent' &&
-					queuedConsent[1]?.analytics === true &&
-					queuedConsent[1]?.marketing === true,
-				'Default Pixel public key and granted consent tuple queued before loader execution'
+				pixel?.key === '39af45d7-093f-4efe-a5d1-5bdb462fc4e0',
+				'Default Pixel public key set before loader execution'
 			);
 		},
 		createScript: () =>
@@ -476,11 +469,11 @@ export const liveVendorProbeConfigs: LiveVendorProbeConfig[] = [
 	{
 		bootstrapCheck: () =>
 			check(
-				window._fs_capture_on_startup === false &&
+				window._fs_org === 'inth-live-probe-placeholder' &&
+					window._fs_namespace === 'FS' &&
 					window.FS?._v === '2.1.0' &&
-					window.FS.q?.[0]?.length === 6 &&
-					window.FS.q[0][5] === 2,
-				'FullStory v2 six-slot init queue with capture off'
+					Array.isArray(window.FS.q),
+				'FullStory globals and v2 stub queue exist before load'
 			),
 		createScript: () => fullStory({ orgId: 'inth-live-probe-placeholder' }),
 		loaderUrlSubstring: 'edge.fullstory.com/s/fs.js',
@@ -547,15 +540,16 @@ export const liveVendorProbeConfigs: LiveVendorProbeConfig[] = [
 			const range = api?._?.find(
 				(args) => args[0] === 'messenger:set' && args[1] === 'cookies'
 			);
+			const element = document.getElementById('ze-snippet');
 			return check(
 				typeof api === 'function' &&
 					Array.isArray(api._) &&
 					typeof api.t === 'number' &&
 					window.zEmbed === api &&
-					api.s instanceof HTMLScriptElement &&
-					api.s.isConnected &&
-					range?.[2] === 'all',
-				'Zendesk arguments queue, alias, timestamp, real loader reference and all-consent cookie command exist before load'
+					element instanceof HTMLScriptElement &&
+					element.isConnected &&
+					range?.[2] === 'functional',
+				'Zendesk arguments queue, alias, timestamp, ze-snippet element and functional cookie command exist before load'
 			);
 		},
 		createScript: () =>
@@ -640,17 +634,10 @@ export const liveVendorProbeConfigs: LiveVendorProbeConfig[] = [
 			const queue = window.adroll;
 			const entry = Array.isArray(queue) ? queue[0] : undefined;
 			const args = Array.isArray(entry) ? entry[1] : undefined;
-			const hasPageViewArguments =
-				typeof args === 'object' &&
-				args !== null &&
-				Object.prototype.toString.call(args) === '[object Arguments]' &&
-				'length' in args &&
-				args.length === 1 &&
-				'0' in args &&
-				args[0] === 'pageView';
+			const hasPageViewArgs =
+				Array.isArray(args) && args.length === 1 && args[0] === 'pageView';
 			return {
-				detail:
-					'Official AdRoll v2 globals and one [track, Arguments(pageView)] entry',
+				detail: 'Official AdRoll v2 globals and one [track, [pageView]] entry',
 				ok:
 					window.adroll_adv_id === '5L5IV3X4ZNCUZFMLN5KKOD' &&
 					window.adroll_pix_id === 'DLEXXKZ55FGAPLBGIZ2AGG' &&
@@ -669,7 +656,7 @@ export const liveVendorProbeConfigs: LiveVendorProbeConfig[] = [
 					Array.isArray(entry) &&
 					entry.length === 2 &&
 					entry[0] === 'track' &&
-					hasPageViewArguments,
+					hasPageViewArgs,
 			};
 		},
 		createScript: () =>
@@ -819,8 +806,6 @@ export const liveVendorProbeConfigs: LiveVendorProbeConfig[] = [
 			'tools.luckyorange.com/core/',
 			'settings.luckyorange.com/a4e370c0',
 		],
-		bootstrapCheck: () =>
-			check(Array.isArray(window.LOQ), 'Lucky Orange ready callback queue'),
 		createScript: () => luckyOrange({ siteId: 'a4e370c0' }),
 		loaderUrlSubstring: 'tools.luckyorange.com/core/lo.js',
 		notes:

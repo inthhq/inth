@@ -223,6 +223,7 @@ export const compileManifest = function compileManifest(
 					) as ResolvedManifest['persistAfterConsentRevoked']),
 		schemaVersion: manifest.schemaVersion,
 		setupSteps,
+		target: manifest.target,
 		vendor: manifest.vendor,
 		vendorDetails: manifest.vendorDetails,
 	};

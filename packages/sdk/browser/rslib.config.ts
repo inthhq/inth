@@ -140,7 +140,12 @@ const choicesDialogChunk = function choicesDialogChunk(
 };
 
 /** Script builds that run hosted or manifest mode: no testing transport. */
-const PRODUCTION_BUNDLES = new Set(['inth.headless', 'inth.iab', 'inth.gpp']);
+const PRODUCTION_BUNDLES = new Set([
+	'inth.headless',
+	'inth.iab',
+	'inth.gpp',
+	'inth.manifests',
+]);
 
 /**
  * `inth.choices.js` takes the engine modules from the `inth.hosted.js`
@@ -279,6 +284,7 @@ export default defineConfig({
 		scriptTagLib('inth.hosted', './src/entries/cdn.ts'),
 		scriptTagLib('inth.records', './src/entries/cdn-records.ts'),
 		scriptTagLib('inth.choices', './src/entries/cdn-choices.ts'),
+		scriptTagLib('inth.manifests', './src/entries/cdn-manifests.ts'),
 		scriptTagLib('inth.testing', './src/entries/cdn-testing.ts'),
 		scriptTagLib('inth.headless', './src/entries/cdn-headless.ts'),
 		scriptTagLib('inth.iab', './src/entries/cdn-iab.ts'),

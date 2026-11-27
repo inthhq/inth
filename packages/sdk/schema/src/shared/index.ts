@@ -7,12 +7,15 @@ export {
 export { parseConsentManifest } from './parse-consent-manifest';
 export { type Hosting, hostingSchema, hostingValues } from './hosting.model';
 export {
+	type RemoteScriptWire,
 	type ScriptFileWire,
 	type ScriptFilesWire,
 	type ScriptRegistryWire,
 	type ScriptSignatureWire,
 	type ScriptSourceWire,
 	type ScriptSourcesWire,
+	registryForManifestLevel,
+	runsAtManifestLevel,
 	scriptRegistrySchema,
 } from './script-sources.model';
 export {
@@ -64,9 +67,11 @@ export {
 	INIT_COUNTRY_PARAM,
 	INIT_EXPERIMENT_PARAM,
 	INIT_GPC_PARAM,
+	INIT_MANIFEST_LEVEL_PARAM,
 	INIT_PARAM_HEADERS,
 	INIT_REGION_PARAM,
 	type InitRequestParams,
+	readManifestLevelParam,
 } from './init-request-params.model';
 export { DEFAULT_GVL_ENDPOINT } from './schema-constants.model';
 export {

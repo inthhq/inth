@@ -20,6 +20,7 @@ import { PREFETCH_WINDOW_KEY } from '../libs/page-globals';
 import { primeInitRequest } from '../libs/prefetch/prefetch';
 import type { PrefetchOptions } from '../libs/prefetch/prefetch.model';
 import { hasGlobalPrivacyControlSignal } from '../libs/read-global-privacy-control';
+import { matchesManifestLevel } from '../libs/request-context';
 import { DEFAULT_INIT_CREDENTIALS } from '../libs/request-context-headers.model';
 import { resolveAccountStorageKeys } from '../modules/persistence/account-keys';
 import type { SSRInitialData } from '../options/ssr-options.model';
@@ -80,6 +81,7 @@ export const findPrefetchedInitFor = function findPrefetchedInitFor(
 		Boolean(
 			requestContext &&
 			requestContext.projectUrl === projectUrl &&
+			matchesManifestLevel(requestContext) &&
 			(requestContext.credentials ?? DEFAULT_INIT_CREDENTIALS) ===
 				DEFAULT_INIT_CREDENTIALS &&
 			requestContext.gpc === gpc &&

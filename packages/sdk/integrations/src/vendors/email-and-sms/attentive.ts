@@ -1,22 +1,32 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve-manifest';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
 import { vendorManifestContract } from '../../vendor-manifest.model';
-import type { VendorManifest } from '../../vendor-manifest.model';
-import { createScriptReuse } from '../_shared/create-script-reuse';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
 import {
 	readId,
 	skipMissingId,
 	skipScript,
 } from '../_shared/required-id.model';
-import { resolveScriptUrl } from '../_shared/script-url.model';
+import { withScriptUrl } from '../_shared/script-url.model';
 
-/** Attentive's tag, loaded only after marketing consent. */
 export const attentiveTagManifest = {
 	...vendorManifestContract,
-	category: 'marketing',
-	install: [{ async: true, src: '{{scriptUrl}}', type: 'loadScript' }],
+	category: '{{category}}',
+	install: [
+		{
+			async: true,
+			src: 'https://cdn.attn.tv/{{sitePath}}/dtag.js',
+			type: 'loadScript',
+		},
+	],
 	persistAfterConsentRevoked: true,
+	target: 'body',
 	vendor: 'attentive',
 	vendorDetails: {
 		homepageUrl: 'https://www.attentive.com/',
@@ -35,31 +45,36 @@ export interface AttentiveTagOptions {
 	scriptUrl?: string;
 }
 
-const reuseAttentiveTag = createScriptReuse<AttentiveTagOptions>();
-
-const createAttentiveTag = function createAttentiveTag(
-	options: AttentiveTagOptions
-): Script {
-	const category = options.category ?? 'marketing';
-	const siteSlug = String(options.siteSlug).trim();
-	return {
-		...resolveManifest(attentiveTagManifest, {
-			scriptUrl: resolveScriptUrl(
-				options.scriptUrl,
-				`https://cdn.attn.tv/${encodeURIComponent(siteSlug)}/dtag.js`
-			),
-		}),
-		category,
-		target: 'body',
+export const resolveAttentiveTagManifest =
+	function resolveAttentiveTagManifest({
+		category = 'marketing',
+		siteSlug,
+	}: Pick<AttentiveTagOptions, 'category' | 'siteSlug'>): ResolvedManifest {
+		return getCompiledManifest(attentiveTagManifest, {
+			category,
+			sitePath: encodeURIComponent(siteSlug),
+		});
 	};
-};
+
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'attentiveTag',
+		{
+			siteSlug: {
+				example: 'acmestore',
+				kind: 'id',
+				label: 'Site slug',
+				pattern: '^[A-Za-z0-9_-]+$',
+				required: true,
+			},
+		},
+		resolveAttentiveTagManifest
+	);
 
 /**
  * Loads Attentive's tag at the end of body after consent.
  * Keep reloadOnConsentRevoked enabled. Removing the tag does not stop the SDK.
- * The first permitted tag stays on this page to avoid duplicate installation.
- * Withdrawal reloads into a page where the stored denial blocks the whole tag.
- * @returns A gated script, or an inactive script for a missing or invalid slug.
  * @example attentiveTag({ siteSlug: 'YOUR_SITE' });
  * @see https://help.attentive.com/hc/en-us/articles/10905920909460-The-Attentive-tag
  */
@@ -80,5 +95,13 @@ export const attentiveTag = function attentiveTag(
 			skipped
 		);
 	}
-	return reuseAttentiveTag(options, createAttentiveTag);
+	return withScriptUrl(
+		resolvedManifestToScript(
+			resolveAttentiveTagManifest({
+				category: options.category,
+				siteSlug,
+			})
+		),
+		options.scriptUrl
+	);
 };

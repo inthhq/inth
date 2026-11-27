@@ -54,7 +54,15 @@ export interface InitBoot {
 		projectUrl: string;
 		overrides: KernelOverrides | undefined;
 		config: KernelConfig;
+		/** The manifest runtime level the request sent as `manifestLevel`. */
+		manifestLevel: number;
 	} | null;
+	/**
+	 * The script registry the policy cache holds for this page's backend,
+	 * read when called. The engine starts from it when its own
+	 * `/v1/consent/init` says the registry is unavailable and it holds none.
+	 */
+	cachedRegistry?: () => unknown;
 	/**
 	 * The page called `dispose()` on the stand-in before the engine
 	 * attached. The init script stops its listeners and timers, and an

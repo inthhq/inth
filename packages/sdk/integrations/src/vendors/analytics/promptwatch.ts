@@ -1,10 +1,15 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve-manifest';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
 import { vendorManifestContract } from '../../vendor-manifest.model';
-import type { VendorManifest } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
 import { readId, skipMissingId } from '../_shared/required-id.model';
-import { resolveScriptUrl } from '../_shared/script-url.model';
+import { withScriptUrl } from '../_shared/script-url.model';
 
 /**
  * Promptwatch vendor manifest.
@@ -21,7 +26,7 @@ export const promptwatchManifest = {
 				'data-project-id': '{{projectId}}',
 			},
 
-			src: '{{scriptUrl}}',
+			src: 'https://ingest.promptwatch.com/js/client.min.js',
 			type: 'loadScript',
 		},
 	],
@@ -42,6 +47,36 @@ export interface PromptwatchOptions {
 }
 
 /**
+ * Builds the serializable manifest behind {@link promptwatch}.
+ */
+export const resolvePromptwatchManifest = function resolvePromptwatchManifest({
+	projectId,
+}: Omit<PromptwatchOptions, 'scriptUrl'>): ResolvedManifest {
+	return getCompiledManifest(promptwatchManifest, { projectId });
+};
+
+/**
+ * What the Inth server may set for this vendor. The npm helper calls the same
+ * resolver; its other options stay npm-only. Marked pure so a bundler drops
+ * it from an npm bundle that never reads it.
+ */
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'promptwatch',
+		{
+			projectId: {
+				example: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+				kind: 'id',
+				label: 'Project ID',
+				pattern: '^[A-Za-z0-9_-]+$',
+				required: true,
+			},
+		},
+		resolvePromptwatchManifest
+	);
+
+/**
  * Promptwatch analytics script for AI traffic and usage insights.
  *
  * @remarks When `projectId` is missing or blank, the helper logs
@@ -60,11 +95,10 @@ export const promptwatch = function promptwatch({
 		});
 	}
 
-	const defaultScriptUrl = 'https://ingest.promptwatch.com/js/client.min.js';
-	const normalizedScriptUrl = resolveScriptUrl(scriptUrl, defaultScriptUrl);
-
-	return resolveManifest(promptwatchManifest, {
-		projectId: normalizedProjectId,
-		scriptUrl: normalizedScriptUrl,
-	});
+	return withScriptUrl(
+		resolvedManifestToScript(
+			resolvePromptwatchManifest({ projectId: normalizedProjectId })
+		),
+		scriptUrl
+	);
 };

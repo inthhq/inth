@@ -32,6 +32,7 @@ manifest). Load files not served per project, such as `inth.devtools.js` or
 | `inth.choices.js` | The consent banner in each container and its options. Loaded by `inth.hosted.js` the first time the page shows one of them; `inth.js` starts fetching it beside the engine when a banner is due. A returning visitor who sees no banner never loads it. |
 | `inth.choices-dialog.js` | The "Your Privacy Choices" dialog and the opt-in confirmation. Loaded by `inth.choices.js` the first time the dialog opens, or in idle time while only the trigger can open it. A visitor who only answers the banner never loads it. |
 | `inth.records.js` | Reads stored consent for returning visitors to start permitted scripts immediately. Loaded automatically by `inth.js`. |
+| `inth.manifests.js` | Runs the integrations your project added on the Inth server. Loaded automatically when there are any. |
 | `inth.testing.js` | Test pages only. Stock UI with `testing()` and built-in policy presets, with no network requests. |
 | `inth.headless.js` | Runtime and `window.inth` API without stock UI or CSS; see [headless](/docs/frameworks/html/headless). |
 | `inth.iab.js` | Replaces `inth.js` for IAB TCF policies; see [IAB TCF](/docs/frameworks/html/iab). |
@@ -69,13 +70,15 @@ it (`experiment`, `storageConfig`, `persistence`, `consentSource`, `vendors`,
 `inth.client` is `null` and `inth.isVendorAllowed()` throws; use
 `inth.onInit((client) => ...)` to access the full client.
 
-`inth.js` resolves `inth.hosted.js` and `inth.records.js` beside its own URL
-with `?v=<version>`, and `inth.hosted.js` resolves `inth.choices.js` beside
-its own. `inth.choices-dialog.js` sits beside `inth.choices.js`: when that
-file has its standard name, the dialog's URL keeps its query. If copying
-files to your own server, copy all five together, or point to custom URLs
-with `data-hosted-src`, `data-records-src`, `data-choices-src` and
-`data-choices-dialog-src`. Allow all of them in `script-src` under CSP.
+`inth.js` resolves `inth.hosted.js`, `inth.records.js` and
+`inth.manifests.js` beside its own URL with `?v=<version>`, and
+`inth.hosted.js` resolves `inth.choices.js` beside its own.
+`inth.choices-dialog.js` sits beside `inth.choices.js`: when that file has
+its standard name, the dialog's URL keeps its query. If copying files to
+your own server, copy all six together, or point to custom URLs with
+`data-hosted-src`, `data-records-src`, `data-manifests-src`,
+`data-choices-src` and `data-choices-dialog-src`. Allow all of them in
+`script-src` under CSP.
 
 A file that fails to load is tried again at a URL of its own, with
 `inth-retry=<n>` added to its query, so a failure the browser cached does
@@ -113,7 +116,8 @@ Attributes are read once on startup. `inth.js` uses hosted mode and requires
 | `data-opt-out-link` | `do-not-sell` (default), `privacy-choices` ("Your Privacy Choices") or `california-privacy-choices` ("Your California Privacy Choices"). With `do-not-sell`, clicking the opt-out link records an opt-out in one click. With either "Privacy Choices" form, the California Privacy Protection Agency opt-out icon renders beside the label and clicking opens the preference dialog without recording an opt-out; see [Choose the opt-out link title](/docs/frameworks/html/components/banner#choose-the-opt-out-link-title). |
 | `data-shadow="false"` | Render into the page DOM so page CSS applies; see [style it with your own stylesheet](/docs/frameworks/html/customize#style-it-with-your-own-stylesheet). |
 | `data-no-ui` | Run without stock UI (load `inth.headless.js` instead to omit UI bytes). |
-| `data-hosted-src`, `data-records-src`, `data-choices-src`, `data-choices-dialog-src` | Custom URLs for the companion files `inth.js`, `inth.hosted.js` and `inth.choices.js` load. |
+| `data-hosted-src`, `data-records-src`, `data-manifests-src`, `data-choices-src`, `data-choices-dialog-src` | Custom URLs for the companion files `inth.js`, `inth.hosted.js` and `inth.choices.js` load. |
+| `data-remote-scripts="false"` | Load none of the integrations your project added on the Inth server. They load by default; a script your page declares for the same integration always wins. |
 | `data-manual` | Wait for `inth.init()` instead of starting automatically; see [start Inth yourself](/docs/frameworks/html/api#start-inth-yourself). |
 | `data-nonce` | CSP nonce for stock UI `<style>` and loaded scripts (overrides tag's `nonce`); see [Content Security Policy](/docs/frameworks/html/content-security-policy). |
 

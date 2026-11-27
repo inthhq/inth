@@ -1,8 +1,13 @@
-import type { Script, ScriptCallbackInfo } from '@inth/sdk/engine';
+import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve-manifest';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
 import { vendorManifestContract } from '../../vendor-manifest.model';
-import type { VendorManifest } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
 import { readId, skipMissingId } from '../_shared/required-id.model';
 
 interface GorgiasChatApi {
@@ -16,17 +21,18 @@ declare global {
 	}
 }
 
-/** Gorgias Chat loader, gated on functionality consent. */
 export const gorgiasChatManifest = {
 	...vendorManifestContract,
 	category: 'functionality',
 	install: [
 		{
 			async: true,
-			src: '{{scriptSrc}}',
+			attributes: { id: 'gorgias-chat-widget-install-v3' },
+			src: 'https://config.gorgias.chat/bundle-loader/{{appKey}}',
 			type: 'loadScript',
 		},
 	],
+	target: 'body',
 	vendor: 'gorgias',
 	vendorDetails: {
 		homepageUrl: 'https://www.gorgias.com/',
@@ -36,35 +42,62 @@ export const gorgiasChatManifest = {
 	},
 } as const satisfies VendorManifest;
 
+const gorgiasV2Manifest = {
+	...gorgiasChatManifest,
+	install: [
+		{
+			async: true,
+			attributes: { id: 'gorgias-chat-widget-install-v2' },
+			src: 'https://config.gorgias.chat/gorgias-chat-bundle-loader.js?applicationId={{appKey}}',
+			type: 'loadScript',
+		},
+	],
+} as const satisfies VendorManifest;
+
 export interface GorgiasChatOptions {
 	/** Public v3 app key, or the legacy v2 application ID from your snippet. */
 	appKey: string;
 	/** Installation snippet version. @default 3 */
-	version?: 2 | 3;
+	version?: 2 | 3 | '2' | '3';
 }
 
-interface GorgiasLoad {
-	element: HTMLScriptElement;
-	measurement: boolean;
-	api?: GorgiasChatApi;
-	initializing: boolean;
-	segmentDisabled: boolean;
-	removeListener: () => void;
-}
+export const resolveGorgiasChatManifest = function resolveGorgiasChatManifest({
+	appKey,
+	version = 3,
+}: GorgiasChatOptions): ResolvedManifest {
+	return getCompiledManifest(
+		String(version) === '2' ? gorgiasV2Manifest : gorgiasChatManifest,
+		{ appKey: encodeURIComponent(appKey) }
+	);
+};
+
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'gorgiasChat',
+		{
+			appKey: {
+				example: '01J00000000000000000000000',
+				kind: 'id',
+				label: 'App key',
+				pattern: '^[A-Za-z0-9_-]{1,64}$',
+				required: true,
+			},
+			version: {
+				default: '3',
+				kind: 'enum',
+				label: 'Snippet version',
+				values: ['3', '2'],
+			},
+		},
+		resolveGorgiasChatManifest
+	);
 
 /**
- * Loads Gorgias Chat after its mapped consent gate allows it.
+ * Loads Gorgias Chat only after functionality consent.
+ * Keep reloadOnConsentRevoked enabled to unload the widget on revocation.
  *
- * Disables Segment when measurement is denied, using Gorgias's documented
- * readiness wrapper. Gorgias has no documented analytics re-enable or full
- * shutdown API. Keep Inth's default reload on consent revocation enabled.
- *
- * @remarks Missing or blank `appKey` values log an error and return a script
- *   that never loads. Remove existing Gorgias installation snippets before
- *   registering this helper. Once disabled, Segment stays disabled until a
- *   page reload, even if measurement consent is granted again.
- * @example
- * gorgiasChat({ appKey: 'YOUR_GORGIAS_APP_KEY' });
+ * @example gorgiasChat({ appKey: 'YOUR_GORGIAS_APP_KEY' });
  * @see https://docs.gorgias.com/en-US/customize-the-chat-widget-with-HTML-and-JavaScript-286032
  */
 export const gorgiasChat = function gorgiasChat(
@@ -77,120 +110,10 @@ export const gorgiasChat = function gorgiasChat(
 			manifest: gorgiasChatManifest,
 		});
 	}
-
-	const version = options.version ?? 3;
-	const encodedKey = encodeURIComponent(appKey);
-	const script = resolveManifest(gorgiasChatManifest, {
-		scriptSrc:
-			version === 2
-				? `https://config.gorgias.chat/gorgias-chat-bundle-loader.js?applicationId=${encodedKey}`
-				: `https://config.gorgias.chat/bundle-loader/${encodedKey}`,
-	});
-	let current: GorgiasLoad | undefined;
-
-	const isCurrent = (load: GorgiasLoad): boolean =>
-		current === load && load.element.isConnected;
-	const disableSegment = (load: GorgiasLoad): void => {
-		if (load.api && !load.segmentDisabled) {
-			load.api.disableSegment();
-			load.segmentDisabled = true;
-		}
-	};
-	const cancel = (): void => {
-		current?.removeListener();
-		current = undefined;
-	};
-	const ready = (load: GorgiasLoad): void => {
-		if (!isCurrent(load) || load.api) {
-			return;
-		}
-		load.api = window.GorgiasChat;
-		if (!load.api) {
-			return;
-		}
-		load.removeListener();
-		if (!load.measurement) {
-			disableSegment(load);
-		}
-	};
-	const waitForInit = async (load: GorgiasLoad): Promise<void> => {
-		if (!isCurrent(load) || load.api || load.initializing) {
-			return;
-		}
-		const api = window.GorgiasChat;
-		if (!api) {
-			return;
-		}
-		load.initializing = true;
-		// The vendor's pre-init Proxy throws on reads of every method except
-		// init. Do not inspect disableSegment until its promise resolves.
-		try {
-			await api.init();
-		} catch (error) {
-			if (isCurrent(load)) {
-				cancel();
-				console.error('gorgiasChat: chat initialization failed.', error);
-			}
-			return;
-		}
-		ready(load);
-	};
-	const update = (info: ScriptCallbackInfo): GorgiasLoad | undefined => {
-		if (!info.hasConsent) {
-			if (current) {
-				disableSegment(current);
-			}
-			cancel();
-			return;
-		}
-		if (!info.element) {
-			return;
-		}
-		if (current?.element !== info.element) {
-			cancel();
-			const onReady = (): void => {
-				if (current && current.element === info.element) {
-					ready(current);
-				}
-			};
-			const load: GorgiasLoad = {
-				element: info.element,
-				initializing: false,
-				measurement: info.consents.measurement === true,
-				removeListener: () =>
-					window.removeEventListener('gorgias-widget-loaded', onReady),
-				segmentDisabled: false,
-			};
-			current = load;
-			window.addEventListener('gorgias-widget-loaded', onReady);
-		}
-		const load = current;
-		if (load) {
-			load.measurement = info.consents.measurement === true;
-			if (isCurrent(load) && !load.measurement) {
-				disableSegment(load);
-			}
-		}
-		return load;
-	};
-
-	return {
-		...script,
-		onBeforeLoad: update,
-		onConsentChange(info) {
-			const load = update(info);
-			if (load) {
-				void waitForInit(load);
-			}
-		},
-		onDispose: cancel,
-		onError: cancel,
-		onLoad(info) {
-			const load = update(info);
-			if (load) {
-				void waitForInit(load);
-			}
-		},
-		target: 'body',
-	};
+	return resolvedManifestToScript(
+		resolveGorgiasChatManifest({
+			appKey,
+			version: options.version,
+		})
+	);
 };

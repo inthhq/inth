@@ -87,8 +87,12 @@ const readOverrides = function readOverrides(
  * The CSP nonce the tag names: `data-nonce`, else the tag's own nonce.
  * Browsers hide a connected element's `nonce` content attribute, so the
  * property is read, not the attribute.
+ *
+ * @internal
  */
-const readNonce = function readNonce(element: Element): string | undefined {
+export const readNonce = function readNonce(
+	element: Element
+): string | undefined {
 	const explicit = element.getAttribute('data-nonce');
 	if (explicit) {
 		return explicit;
@@ -155,6 +159,10 @@ export const readScriptOptions = function readScriptOptions(
 	const optOutLink = element.getAttribute('data-opt-out-link');
 	if (optOutLink && OPT_OUT_LINKS.has(optOutLink)) {
 		options.presentation = { optOutLink: optOutLink as OptOutLinkVariant };
+	}
+	// On by default for a tag (see `createGlobalWith`); this turns it off.
+	if (element.getAttribute('data-remote-scripts') === 'false') {
+		options.remoteScripts = false;
 	}
 	if (readFlag(element, 'data-no-ui')) {
 		options.ui = false;

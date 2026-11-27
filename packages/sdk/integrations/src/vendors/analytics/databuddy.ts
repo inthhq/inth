@@ -1,15 +1,18 @@
 import type { Script, ScriptCallbackInfo } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve-manifest';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
 import { vendorManifestContract } from '../../vendor-manifest.model';
 import type {
+	ResolvedManifest,
 	SetGlobalPathStep,
 	VendorManifest,
 } from '../../vendor-manifest.model';
 import { createScriptReuse } from '../_shared/create-script-reuse';
 import { booleanDataAttribute } from '../_shared/data-attribute.model';
 import { readId, skipMissingId } from '../_shared/required-id.model';
-import { trimToUndefined } from '../_shared/script-url.model';
+import { trimToUndefined, withScriptUrl } from '../_shared/script-url.model';
 
 declare global {
 	interface Window {
@@ -36,7 +39,6 @@ declare global {
 			apiUrl?: string;
 			[key: string]: unknown;
 		};
-		/** Set by `replay.js` once it runs. */
 		databuddyReplay?: {
 			stop: () => void;
 		};
@@ -44,14 +46,11 @@ declare global {
 }
 
 const cdnBaseUrl = 'https://cdn.databuddy.cc';
+const defaultApiUrl = 'https://basket.databuddy.cc';
 
 type DatabuddyFile = 'databuddy' | 'replay';
 
-/**
- * SRI hashes of the Databuddy releases whose files are known, by version.
- * Databuddy publishes no hashes, so a pinned release not listed here loads
- * without one.
- */
+// Databuddy publishes no hashes, so known pinned releases carry SRI here.
 const releaseIntegrity: Readonly<
 	Record<string, Readonly<Record<DatabuddyFile, string>>>
 > = {
@@ -63,29 +62,18 @@ const releaseIntegrity: Readonly<
 	},
 };
 
-/**
- * The URL and integrity of a Databuddy CDN file. Without `version` it is
- * Databuddy's unversioned file, which changes with each release, so it
- * loads without integrity. An `override` URL wins and loads without
- * integrity too, since Inth cannot know its bytes.
- */
-const resolveCdnScript = function resolveCdnScript(
+const resolveCdnFile = function resolveCdnFile(
 	file: DatabuddyFile,
-	version: string | undefined,
-	override: string | undefined
-): { integrity: string | undefined; src: string } {
-	const src = trimToUndefined(override);
-	if (src !== undefined) {
-		return { integrity: undefined, src };
-	}
-	if (version === undefined) {
-		return { integrity: undefined, src: `${cdnBaseUrl}/${file}.js` };
-	}
+	version: string | undefined
+): { integrity: string | undefined; name: string; src: string } {
+	const name = version === undefined ? `${file}.js` : `${file}.${version}.js`;
 	return {
-		integrity: Object.hasOwn(releaseIntegrity, version)
-			? releaseIntegrity[version]?.[file]
-			: undefined,
-		src: `${cdnBaseUrl}/${file}.${version}.js`,
+		integrity:
+			version !== undefined && Object.hasOwn(releaseIntegrity, version)
+				? releaseIntegrity[version]?.[file]
+				: undefined,
+		name,
+		src: `${cdnBaseUrl}/${name}`,
 	};
 };
 
@@ -100,13 +88,8 @@ const enableTracker = {
 	value: false,
 } satisfies SetGlobalPathStep;
 
-/**
- * Removing the `<script>` on a refusal does not cancel a download that has
- * started, and `databuddy.js` reads `window.databuddyConfig` when it runs.
- * Disabling the config makes a script that finishes after the refusal start
- * disabled. Every granted load enables it again, so a later grant on the same
- * page does not start from the refused state.
- */
+// Removing `<script>` does not cancel an in-flight download, and databuddy.js
+// reads window.databuddyConfig on execution.
 const disableConfig = {
 	path: ['databuddyConfig', 'disabled'],
 	type: 'setGlobalPath',
@@ -118,15 +101,6 @@ const enableConfig = {
 	value: false,
 } satisfies SetGlobalPathStep;
 
-/**
- * Databuddy vendor manifest.
- *
- * Databuddy loads only with measurement consent. On revocation the manifest
- * sets `options.disabled`, which stops the main tracker, and disables the
- * config a script still downloading will read. `replay.js` ignores that flag,
- * so the helper's `replay` option stops it separately.
- * Config is seeded via `window.databuddyConfig` before the script loads.
- */
 export const databuddyManifest = {
 	...vendorManifestContract,
 	category: 'measurement',
@@ -136,22 +110,20 @@ export const databuddyManifest = {
 			attributes: {
 				crossorigin: 'anonymous',
 				'data-api-url': '{{apiUrl}}',
-
 				'data-client-id': '{{clientId}}',
 				'data-track-errors': '{{trackErrors}}',
 				'data-track-interactions': '{{trackInteractions}}',
 				'data-track-outgoing-links': '{{trackOutgoingLinks}}',
 				'data-track-web-vitals': '{{trackWebVitals}}',
+				integrity: '{{integrity}}',
 			},
-
-			src: '{{scriptUrl}}',
+			src: 'https://cdn.databuddy.cc/{{scriptFile}}',
 			type: 'loadScript',
 		},
 	],
 	onBeforeLoadGranted: [
 		{
 			ifUndefined: true,
-
 			name: 'databuddyConfig',
 			type: 'setGlobal',
 			value: '{{configWhenGranted}}',
@@ -162,7 +134,6 @@ export const databuddyManifest = {
 	onConsentGranted: [
 		{
 			ifUndefined: false,
-
 			name: 'databuddyConfig',
 			type: 'setGlobal',
 			value: '{{configWhenGranted}}',
@@ -181,24 +152,12 @@ export const databuddyManifest = {
 	},
 } as const satisfies VendorManifest;
 
-/**
- * Databuddy manifest for `loadMode: 'always'`.
- *
- * The script loads before consent and stays after a refusal, so the denied
- * steps above keep it from collecting, and `configWhenDenied` seeds the
- * config it starts with.
- *
- * The default manifest leaves `configWhenDenied` out: that script never
- * starts without consent, and swapping the config on a refusal would leave
- * the denied config in place for the script a later grant loads again.
- */
 const databuddyAlwaysLoadManifest = {
 	...databuddyManifest,
 	alwaysLoad: true,
 	onBeforeLoadDenied: [
 		{
 			ifUndefined: true,
-
 			name: 'databuddyConfig',
 			type: 'setGlobal',
 			value: '{{configWhenDenied}}',
@@ -208,7 +167,6 @@ const databuddyAlwaysLoadManifest = {
 	onConsentDenied: [
 		{
 			ifUndefined: false,
-
 			name: 'databuddyConfig',
 			type: 'setGlobal',
 			value: '{{configWhenDenied}}',
@@ -221,158 +179,94 @@ const databuddyAlwaysLoadManifest = {
 export type DatabuddyLoadMode = 'after-consent' | 'always';
 
 export interface DatabuddyConsentOptions {
-	/**
-	 * Your Databuddy client ID.
-	 */
 	clientId: string;
-
-	/**
-	 * Your Databuddy API URL.
-	 * @default 'https://basket.databuddy.cc'
-	 */
 	apiUrl?: string;
-
-	/**
-	 * Pins a Databuddy release, such as `'2026-10-30.1'`, for both
-	 * `databuddy.js` and `replay.js`: they load from
-	 * `https://cdn.databuddy.cc/databuddy.<version>.js` and
-	 * `https://cdn.databuddy.cc/replay.<version>.js`. A release this
-	 * package knows the hashes of loads with subresource integrity; another
-	 * loads without it. Unset loads Databuddy's unversioned files. The Inth
-	 * script registry can pin `databuddy.js` for you, but not `replay.js`.
-	 * When the registry lists Databuddy, a pin without integrity yields to
-	 * the registry's `databuddy.js`.
-	 * @default undefined
-	 */
 	version?: string;
-
-	/**
-	 * The Databuddy script URL. Overrides `version` and loads without
-	 * subresource integrity.
-	 * @default 'https://cdn.databuddy.cc/databuddy.js'
-	 */
 	scriptUrl?: string;
-
-	/**
-	 * When Inth should load the Databuddy script.
-	 *
-	 * - `after-consent`: wait for measurement consent before loading Databuddy.
-	 * - `always`: load immediately and switch Databuddy's disabled flag from
-	 *   consent. Databuddy starts before the visitor chooses and stores a
-	 *   visitor ID even while disabled.
-	 *
-	 * @default 'after-consent'
-	 */
 	loadMode?: DatabuddyLoadMode;
-
-	/**
-	 * Turns Databuddy tracking features on or off. Each switch sets a
-	 * `data-track-*` attribute on the script. An unset switch leaves
-	 * Databuddy's own default.
-	 *
-	 * Databuddy reads `data-*` attributes after `window.databuddyConfig`, so a
-	 * switch wins over the same key in `configWhenGranted` or
-	 * `configWhenDenied`.
-	 *
-	 * @default {}
-	 */
 	features?: DatabuddyFeatures;
-
-	/**
-	 * Loads Databuddy's session replay recorder, `replay.js`, while
-	 * measurement is granted. `true` keeps Databuddy's replay defaults. On
-	 * revocation the helper stops the recorder and removes its script.
-	 *
-	 * @default false
-	 */
 	replay?: boolean | DatabuddyReplayOptions;
-
-	/**
-	 * Databuddy config object to seed when consent is granted at load time.
-	 * Inth sets its `disabled` key from consent. The default carries the
-	 * client ID and API URL, for when Databuddy cannot read them from its
-	 * script tag.
-	 * @default { apiUrl, clientId, disabled: false }
-	 */
 	configWhenGranted?: Record<string, unknown>;
-
-	/**
-	 * Databuddy config object to seed when consent is denied at load time,
-	 * and to set on a refusal. Used only with `loadMode: 'always'`. Inth sets
-	 * its `disabled` key from consent.
-	 * @default { apiUrl, clientId, disabled: true }
-	 */
 	configWhenDenied?: Record<string, unknown>;
 }
 
-/**
- * Databuddy tracking features. `false` turns the feature off, `true` turns it
- * on, and unset keeps Databuddy's default.
- */
 export interface DatabuddyFeatures {
-	/**
-	 * Rage clicks, dead clicks and abandoned forms. Sets
-	 * `data-track-interactions`. Databuddy turns this on by default.
-	 *
-	 * @default undefined
-	 */
 	interactions?: boolean;
-
-	/**
-	 * FCP, LCP, INP, CLS, TTFB and FPS. Sets `data-track-web-vitals`.
-	 * Databuddy turns this off by default.
-	 *
-	 * @default undefined
-	 */
 	webVitals?: boolean;
-
-	/**
-	 * JavaScript errors, with message and stack. Sets `data-track-errors`.
-	 * Databuddy turns this off by default.
-	 *
-	 * @default undefined
-	 */
 	errors?: boolean;
-
-	/**
-	 * Clicks on links to other sites. Sets `data-track-outgoing-links`.
-	 * Databuddy turns this off by default.
-	 *
-	 * @default undefined
-	 */
 	outgoingLinks?: boolean;
 }
 
-/**
- * Databuddy session replay settings. Each one sets a `data-*` attribute on
- * `replay.js`. An unset setting leaves Databuddy's own default.
- */
 export interface DatabuddyReplayOptions {
-	/**
-	 * Masks page text in recordings. Set `false` to record it, only on pages
-	 * that show no personal data. Typed input stays masked either way. Sets `data-mask-text`. Databuddy masks text by
-	 * default.
-	 *
-	 * @default undefined
-	 */
 	maskText?: boolean;
-
-	/**
-	 * Records your own embedded pages into the parent page's recording. Set it
-	 * on the framed page too. Sets `data-record-iframes`. Databuddy turns this
-	 * off by default.
-	 *
-	 * @default undefined
-	 */
 	recordIframes?: boolean;
-
-	/**
-	 * The Databuddy replay script URL. Overrides `version` and loads without
-	 * subresource integrity.
-	 * @default 'https://cdn.databuddy.cc/replay.js'
-	 */
 	scriptUrl?: string;
 }
+
+export const resolveDatabuddyManifest = function resolveDatabuddyManifest({
+	apiUrl = defaultApiUrl,
+	clientId,
+	configWhenDenied,
+	configWhenGranted,
+	features = {},
+	loadMode = 'after-consent',
+	version,
+}: Omit<DatabuddyConsentOptions, 'replay' | 'scriptUrl'>): ResolvedManifest {
+	const trimmedVersion = trimToUndefined(version);
+	const file = resolveCdnFile('databuddy', trimmedVersion);
+	const manifest =
+		loadMode === 'always' ? databuddyAlwaysLoadManifest : databuddyManifest;
+
+	return getCompiledManifest(manifest, {
+		apiUrl,
+		clientId,
+		configWhenDenied: configWhenDenied ?? {
+			apiUrl,
+			clientId,
+			disabled: true,
+		},
+		configWhenGranted: configWhenGranted ?? {
+			apiUrl,
+			clientId,
+			disabled: false,
+		},
+		integrity: file.integrity,
+		scriptFile: file.name,
+		trackErrors: booleanDataAttribute(features.errors),
+		trackInteractions: booleanDataAttribute(features.interactions),
+		trackOutgoingLinks: booleanDataAttribute(features.outgoingLinks),
+		trackWebVitals: booleanDataAttribute(features.webVitals),
+	});
+};
+
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'databuddy',
+		{
+			clientId: {
+				example: 'db_1234567890abcdef',
+				kind: 'id',
+				label: 'Client ID',
+				pattern: '^[A-Za-z0-9_-]{1,128}$',
+				required: true,
+			},
+			loadMode: {
+				default: 'after-consent',
+				kind: 'enum',
+				label: 'When to load the script',
+				values: ['after-consent', 'always'],
+			},
+			version: {
+				example: '2026-10-30.1',
+				kind: 'id',
+				label: 'Pinned release version',
+				pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}[.][0-9]{1,6}$',
+				required: false,
+			},
+		},
+		resolveDatabuddyManifest
+	);
 
 interface ReplaySettings {
 	apiUrl: string;
@@ -383,12 +277,6 @@ interface ReplaySettings {
 	scriptUrl: string;
 }
 
-/**
- * Starts and stops `replay.js` from consent. The recorder is a separate
- * script that ignores `options.disabled`, so revocation calls its own
- * `stop()`. A removed `<script>` that finishes downloading does not start,
- * because `replay.js` checks that it is still in the document.
- */
 const createReplayLoader = function createReplayLoader(
 	settings: ReplaySettings
 ) {
@@ -424,7 +312,6 @@ const createReplayLoader = function createReplayLoader(
 		stop() {
 			element?.remove();
 			element = undefined;
-			// Core may dispose a loader created during server rendering.
 			if (typeof window !== 'undefined') {
 				window.databuddyReplay?.stop();
 			}
@@ -435,64 +322,44 @@ const createReplayLoader = function createReplayLoader(
 const createDatabuddyScript = function createDatabuddyScript(
 	options: DatabuddyConsentOptions
 ): Script {
-	const { clientId } = options;
-	const apiUrl = options.apiUrl ?? 'https://basket.databuddy.cc';
-	const features = options.features ?? {};
-	const manifest =
-		options.loadMode === 'always'
-			? databuddyAlwaysLoadManifest
-			: databuddyManifest;
+	const apiUrl = options.apiUrl ?? defaultApiUrl;
 	const version = trimToUndefined(options.version);
-	const loader = resolveCdnScript('databuddy', version, options.scriptUrl);
-
-	const resolved = resolveManifest(manifest, {
-		apiUrl,
-		clientId,
-		configWhenDenied: options.configWhenDenied ?? {
+	const customSrc = trimToUndefined(options.scriptUrl);
+	const base = resolvedManifestToScript(
+		resolveDatabuddyManifest({
 			apiUrl,
-			clientId,
-			disabled: true,
-		},
-		configWhenGranted: options.configWhenGranted ?? {
-			apiUrl,
-			clientId,
-			disabled: false,
-		},
-		scriptUrl: loader.src,
-		trackErrors: booleanDataAttribute(features.errors),
-		trackInteractions: booleanDataAttribute(features.interactions),
-		trackOutgoingLinks: booleanDataAttribute(features.outgoingLinks),
-		trackWebVitals: booleanDataAttribute(features.webVitals),
-	});
-	// The hash goes on here, not through the manifest, so the exported
-	// manifest resolves with the same config as before `version` existed.
-	const script: Script = loader.integrity
-		? {
-				...resolved,
-				attributes: { ...resolved.attributes, integrity: loader.integrity },
-			}
-		: resolved;
+			clientId: options.clientId,
+			configWhenDenied: options.configWhenDenied,
+			configWhenGranted: options.configWhenGranted,
+			features: options.features,
+			loadMode: options.loadMode,
+			version,
+		})
+	);
+	let script = withScriptUrl(base, customSrc);
+	if (customSrc && script.attributes?.integrity) {
+		const { integrity: _removed, ...restAttributes } = script.attributes;
+		script = { ...script, attributes: restAttributes };
+	}
 	if (!options.replay) {
 		return script;
 	}
 
 	const replayOptions = options.replay === true ? {} : options.replay;
-	const replayScript = resolveCdnScript(
-		'replay',
-		version,
-		replayOptions.scriptUrl
-	);
+	const replayOverride = trimToUndefined(replayOptions.scriptUrl);
+	const replayFile = resolveCdnFile('replay', version);
 	const replay = createReplayLoader({
 		apiUrl,
-		clientId,
-		integrity: replayScript.integrity,
+		clientId: options.clientId,
+		integrity: replayOverride ? undefined : replayFile.integrity,
 		maskText: replayOptions.maskText,
 		recordIframes: replayOptions.recordIframes,
-		scriptUrl: replayScript.src,
+		scriptUrl: replayOverride ?? replayFile.src,
 	});
 
 	return {
 		...script,
+		// oxlint-disable-next-line integrations/no-vendor-callbacks -- npm-only: session replay loads a second script
 		onConsentChange(info) {
 			script.onConsentChange?.(info);
 			if (info.hasConsent) {
@@ -514,48 +381,8 @@ const createDatabuddyScript = function createDatabuddyScript(
 	};
 };
 
-/**
- * With `replay`, equal options share one script across rerenders, so the
- * `onDispose` that stops the recorder does not remount `databuddy.js` on each
- * render.
- */
 const reuseDatabuddyReplay = createScriptReuse<DatabuddyConsentOptions>();
 
-/**
- * Loads the Databuddy script once measurement consent is granted and manages
- * consent state declaratively via the manifest runtime.
- *
- * On revocation, the helper sets `window.databuddy.options.disabled` to
- * `true`, which stops the main tracker. With `replay`, it also loads
- * `replay.js` while measurement is granted and calls its `stop()` on
- * revocation, when the configuration is removed and when its loader is
- * disposed. With `loadMode: 'always'`, the script loads before consent
- * and the same flag keeps the tracker from sending until measurement is
- * granted. `replay.js` still waits for consent.
- *
- * @remarks When `clientId` is missing or blank, the
- *   helper logs `databuddy: missing or invalid clientId` with
- *   `console.error` and returns a script that never loads.
- *
- * @example
- * ```ts
- * import { createConsentKernel } from '@inth/sdk/engine';
- * import { createScriptLoader } from '@inth/sdk/modules/script-loader';
- * import { databuddy } from '@inth/integrations/databuddy';
- *
- * const kernel = createConsentKernel();
- * const loader = createScriptLoader({
- *   kernel,
- *   scripts: [
- *     databuddy({
- *       clientId: 'db_1234567890abcdef',
- *       features: { interactions: false, webVitals: true },
- *       replay: true,
- *     }),
- *   ],
- * });
- * ```
- */
 export const databuddy = function databuddy(
 	options: DatabuddyConsentOptions
 ): Script {

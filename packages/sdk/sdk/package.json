@@ -50,6 +50,7 @@
 		"./lib/browser/dist/inth.iab.js",
 		"./lib/browser/dist/inth.js",
 		"./lib/browser/dist/inth.local.js",
+		"./lib/browser/dist/inth.manifests.js",
 		"./lib/browser/dist/inth.offline.js",
 		"./lib/browser/dist/inth.records.js",
 		"./lib/browser/dist/inth.session.js",
@@ -89,6 +90,7 @@
 		"./inth.records.js": "./lib/browser/dist/inth.records.js",
 		"./inth.choices.js": "./lib/browser/dist/inth.choices.js",
 		"./inth.choices-dialog.js": "./lib/browser/dist/inth.choices-dialog.js",
+		"./inth.manifests.js": "./lib/browser/dist/inth.manifests.js",
 		"./inth.testing.js": "./lib/browser/dist/inth.testing.js",
 		"./inth.headless.js": "./lib/browser/dist/inth.headless.js",
 		"./inth.devtools.js": "./lib/browser/dist/inth.devtools.js",
@@ -195,6 +197,11 @@
 			"types": "./lib/core/dist-types/transports/v1/manifest.d.ts",
 			"import": "./lib/core/dist/transport-manifest.js",
 			"default": "./lib/core/dist/transport-manifest.js"
+		},
+		"./manifest-runtime": {
+			"types": "./lib/core/dist-types/manifest-runtime/index.d.ts",
+			"import": "./lib/core/dist/manifest-runtime/index.js",
+			"default": "./lib/core/dist/manifest-runtime/index.js"
 		},
 		"./transports/manifest-browser": {
 			"types": "./lib/core/dist-types/transports/manifest-browser.d.ts",

@@ -1,10 +1,15 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve-manifest';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
 import { vendorManifestContract } from '../../vendor-manifest.model';
-import type { VendorManifest } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
 import { readId, skipMissingId } from '../_shared/required-id.model';
-import { resolveScriptUrl } from '../_shared/script-url.model';
+import { withScriptUrl } from '../_shared/script-url.model';
 
 declare global {
 	interface Window {
@@ -32,7 +37,7 @@ export const cloudflareWebAnalyticsManifest = {
 			},
 
 			defer: true,
-			src: '{{scriptUrl}}',
+			src: 'https://static.cloudflareinsights.com/beacon.min.js',
 			type: 'loadScript',
 		},
 	],
@@ -65,6 +70,45 @@ export interface CloudflareWebAnalyticsOptions {
 }
 
 /**
+ * Builds the serializable manifest behind {@link cloudflareWebAnalytics}.
+ */
+export const resolveCloudflareWebAnalyticsManifest =
+	function resolveCloudflareWebAnalyticsManifest({
+		token,
+		spa = true,
+	}: Omit<CloudflareWebAnalyticsOptions, 'scriptUrl'>): ResolvedManifest {
+		return getCompiledManifest(cloudflareWebAnalyticsManifest, {
+			beaconConfig: JSON.stringify({ spa, token }),
+		});
+	};
+
+/**
+ * What the Inth server may set for this vendor. The npm helper calls the same
+ * resolver; its other options stay npm-only. Marked pure so a bundler drops
+ * it from an npm bundle that never reads it.
+ */
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'cloudflareWebAnalytics',
+		{
+			spa: {
+				default: true,
+				kind: 'boolean',
+				label: 'Track single-page app navigation',
+			},
+			token: {
+				example: '0123456789abcdef0123456789abcdef',
+				kind: 'id',
+				label: 'Site token',
+				pattern: '^[0-9a-f]{32}$',
+				required: true,
+			},
+		},
+		resolveCloudflareWebAnalyticsManifest
+	);
+
+/**
  * Creates a Cloudflare Web Analytics script.
  *
  * @see https://developers.cloudflare.com/analytics/web-analytics/get-started/
@@ -94,17 +138,10 @@ export const cloudflareWebAnalytics = function cloudflareWebAnalytics(
 		});
 	}
 
-	const resolved = resolveManifest(cloudflareWebAnalyticsManifest, {
-		beaconConfig: JSON.stringify({
-			spa: options.spa ?? true,
-
-			token,
-		}),
-		scriptUrl: resolveScriptUrl(
-			options.scriptUrl,
-			'https://static.cloudflareinsights.com/beacon.min.js'
+	return withScriptUrl(
+		resolvedManifestToScript(
+			resolveCloudflareWebAnalyticsManifest({ spa: options.spa, token })
 		),
-	});
-
-	return resolved;
+		options.scriptUrl
+	);
 };

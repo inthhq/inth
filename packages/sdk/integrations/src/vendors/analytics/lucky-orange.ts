@@ -1,13 +1,16 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve-manifest';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
 import { vendorManifestContract } from '../../vendor-manifest.model';
-import type { VendorManifest } from '../../vendor-manifest.model';
-import { createScriptReuse } from '../_shared/create-script-reuse';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
 import { readId, skipMissingId } from '../_shared/required-id.model';
-import { resolveScriptUrl } from '../_shared/script-url.model';
+import { withScriptUrl } from '../_shared/script-url.model';
 
-/** Privacy API provided to Lucky Orange's ready callback. */
 export interface LuckyOrangeApi {
 	$internal: { ready: (module: string) => Promise<unknown> };
 	privacy: {
@@ -15,10 +18,11 @@ export interface LuckyOrangeApi {
 		getConsentStatus?: () => boolean;
 	};
 }
-/** Lucky Orange's queue accepts ready callbacks before and after installation. */
+
 export interface LuckyOrangeQueue {
 	push: (entry: ['ready', (api: LuckyOrangeApi) => void]) => unknown;
 }
+
 declare global {
 	interface Window {
 		LOQ?: LuckyOrangeQueue;
@@ -26,12 +30,16 @@ declare global {
 	}
 }
 
-/** Lucky Orange loader, gated even when dashboard consent is enabled. */
 export const luckyOrangeManifest = {
 	...vendorManifestContract,
-	category: 'measurement',
+	category: '{{category}}',
 	install: [
-		{ async: true, defer: true, src: '{{scriptUrl}}', type: 'loadScript' },
+		{
+			async: true,
+			defer: true,
+			src: 'https://tools.luckyorange.com/core/lo.js?site-id={{siteId}}',
+			type: 'loadScript',
+		},
 	],
 	persistAfterConsentRevoked: true,
 	vendor: 'lucky-orange',
@@ -48,13 +56,44 @@ export interface LuckyOrangeOptions {
 	siteId: string;
 	/** Consent condition required before loading. @default 'measurement' */
 	category?: Script['category'];
-	/** Exact loader URL. Proxies must preserve Lucky Orange's site-ID discovery. */
+	/** Custom or proxied loader URL. */
 	scriptUrl?: string;
 }
 
-const reuseLuckyOrange = createScriptReuse<LuckyOrangeOptions>();
+export const resolveLuckyOrangeManifest = function resolveLuckyOrangeManifest({
+	category = 'measurement',
+	siteId,
+}: Omit<LuckyOrangeOptions, 'scriptUrl'>): ResolvedManifest {
+	return getCompiledManifest(luckyOrangeManifest, {
+		category,
+		siteId: encodeURIComponent(siteId),
+	});
+};
 
-const createLuckyOrange = function createLuckyOrange(
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'luckyOrange',
+		{
+			siteId: {
+				example: '12345678',
+				kind: 'id',
+				label: 'Site ID',
+				pattern: '^[A-Za-z0-9_-]{1,64}$',
+				required: true,
+			},
+		},
+		resolveLuckyOrangeManifest
+	);
+
+/**
+ * Loads Lucky Orange only after measurement consent.
+ * Keep reloadOnConsentRevoked enabled to stop running recording code on revocation.
+ *
+ * @example luckyOrange({ siteId: 'YOUR_SITE_ID' });
+ * @see https://www.luckyorange.com/
+ */
+export const luckyOrange = function luckyOrange(
 	options: LuckyOrangeOptions
 ): Script {
 	const category = options?.category ?? 'measurement';
@@ -65,84 +104,8 @@ const createLuckyOrange = function createLuckyOrange(
 			manifest: luckyOrangeManifest,
 		});
 	}
-	const script = resolveManifest(luckyOrangeManifest, {
-		scriptUrl: resolveScriptUrl(
-			options.scriptUrl,
-			`https://tools.luckyorange.com/core/lo.js?site-id=${encodeURIComponent(siteId)}`
-		),
-	});
-	let hasConsent = false;
-	let api: LuckyOrangeApi | undefined;
-	let subscribed = false;
-	let disposed = false;
-	let appliedConsent: boolean | undefined;
-	const applyConsent = (): void => {
-		if (!api || appliedConsent === hasConsent) {
-			return;
-		}
-		api.privacy.setConsentStatus(hasConsent);
-		appliedConsent = hasConsent;
-	};
-	const ready = async (loaded: LuckyOrangeApi): Promise<void> => {
-		try {
-			await loaded.$internal.ready('privacy');
-			if (disposed) {
-				return;
-			}
-			api = loaded;
-			applyConsent();
-		} catch (error) {
-			console.error('luckyOrange: privacy initialization failed.', error);
-		}
-	};
-	return {
-		...script,
-		category,
-		onBeforeLoad({ hasConsent: consent }) {
-			hasConsent = consent;
-			if (!hasConsent || subscribed) {
-				return;
-			}
-			subscribed = true;
-			const queue: ['ready', (loaded: LuckyOrangeApi) => void][] = [];
-			window.LOQ ??= queue;
-			window.LOQ.push([
-				'ready',
-				(loaded) => {
-					void ready(loaded);
-				},
-			]);
-		},
-		onConsentChange({ hasConsent: consent }) {
-			hasConsent = consent;
-			applyConsent();
-		},
-		onDispose() {
-			disposed = true;
-			hasConsent = false;
-			applyConsent();
-		},
-	};
-};
-
-/**
- * Enables Lucky Orange privacy consent only after its privacy module is ready.
- * Reports privacy initialization failures with `console.error`.
- * Enable Require Consent in the Lucky Orange dashboard. Keep Inth's reload on
- * revocation enabled; false consent is not verified to stop every recording path.
- * @param options - Lucky Orange site and loader configuration.
- * @returns A gated script, or an inactive script for a missing site ID.
- * @example luckyOrange({ siteId: 'YOUR_SITE_ID' });
- * @see https://developers.luckyorange.com/libraries/browser/privacy-tools
- */
-export const luckyOrange = function luckyOrange(
-	options: LuckyOrangeOptions
-): Script {
-	if (!readId(options?.siteId)) {
-		return skipMissingId('luckyOrange', 'siteId', {
-			category: options?.category ?? 'measurement',
-			manifest: luckyOrangeManifest,
-		});
-	}
-	return reuseLuckyOrange(options, createLuckyOrange);
+	return withScriptUrl(
+		resolvedManifestToScript(resolveLuckyOrangeManifest({ category, siteId })),
+		options.scriptUrl
+	);
 };
