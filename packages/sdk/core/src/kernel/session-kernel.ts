@@ -176,6 +176,15 @@ export const createSessionKernel = function createSessionKernel(
 	const pendingV3: V3Records = {};
 	/** A recorded subject id hydrated or set before `init()` created the session. */
 	let pendingSubjectId: string | undefined;
+	/**
+	 * Identity token queued before `init()` created the session: `undefined`
+	 * keeps `config.session.identityToken`, `null` stays on device scope, and a
+	 * non-empty string starts the session signed in.
+	 */
+	let pendingIdentityToken: string | null | undefined =
+		config.initialUser === undefined
+			? undefined
+			: config.initialUser.identityToken || null;
 	let disposed = false;
 	let commandsUnconfigured = false;
 	let now = config.now ?? Date.now();
@@ -587,6 +596,10 @@ export const createSessionKernel = function createSessionKernel(
 			...config.session,
 			age: pendingAge ?? config.session.age,
 			contract: 2,
+			identityToken:
+				pendingIdentityToken === undefined
+					? config.session.identityToken
+					: pendingIdentityToken,
 			initialExperiment:
 				config.session.initialExperiment ??
 				config.initialExperiment ??
@@ -958,9 +971,12 @@ export const createSessionKernel = function createSessionKernel(
 		},
 		bumpAccountSyncGeneration: () => 0,
 		clearIdentity() {
+			pendingIdentityToken = null;
 			session?.clearIdentity();
 			if (snapshot.user) {
 				commit({ user: null });
+			} else if (session) {
+				commit();
 			}
 		},
 		commands: {
@@ -996,6 +1012,8 @@ export const createSessionKernel = function createSessionKernel(
 						session.clearIdentity();
 					}
 					commit();
+				} else {
+					pendingIdentityToken = user.identityToken || null;
 				}
 			},
 			init,
@@ -1247,6 +1265,11 @@ export const createSessionKernel = function createSessionKernel(
 				}
 			},
 			user(user) {
+				if (!session) {
+					pendingIdentityToken = user?.identityToken || null;
+				} else if (!user) {
+					session.clearIdentity();
+				}
 				if (user !== snapshot.user) {
 					commit({ user: user ? { ...user } : null });
 				}
@@ -1259,6 +1282,11 @@ export const createSessionKernel = function createSessionKernel(
 			// Contract-1 account sync has no session equivalent.
 		},
 		setUserWithPending(user) {
+			if (!session) {
+				pendingIdentityToken = user?.identityToken || null;
+			} else if (!user) {
+				session.clearIdentity();
+			}
 			if (user !== snapshot.user) {
 				commit({ user: user ? { ...user } : null });
 			}

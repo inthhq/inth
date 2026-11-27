@@ -506,9 +506,10 @@ export interface ConsentRuntimeOptions {
 	 */
 	mode?: ProviderTransportFactory | HostedMode | ConsentTesting;
 	/**
-	 * `policyPacks()` from `@inth/sdk-core/session`: negotiate the policy
-	 * contract with `/init` (impl/sdk.md §3.2). Omitted, the runtime runs
-	 * contract 1. Initial-only.
+	 * `policyPacks()` from `@inth/sdk-core/session`: negotiate the policies
+	 * contract with `/init` (impl/sdk.md §3.2). Session options such as
+	 * `onIdentityTokenExpired` pass through `policyPacks({ ... })`. Omitted,
+	 * the runtime runs contract 1. Initial-only.
 	 */
 	contract?: RuntimeContract;
 	/** Cookie/localStorage naming and lifetime for stored consent. */
