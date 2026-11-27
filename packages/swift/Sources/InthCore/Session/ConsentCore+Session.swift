@@ -109,6 +109,13 @@ extension ConsentCore {
         await session.setLanguage(tag)
     }
 
+    /// Sets the handler invoked once when `/v1/consent/state` or `/v1/consent/commands`
+    /// returns HTTP 401 (`identity_token_invalid`). Return a fresh token to retry once,
+    /// or `nil` to drop signed-in state while keeping device-scope consent.
+    public func setOnIdentityTokenExpired(_ handler: (@Sendable () async throws -> String?)?) {
+        lock.withLock { activeSession }?.setOnIdentityTokenExpired(handler)
+    }
+
     // MARK: - Internal Session Wiring
 
     func attachSession(_ session: ConsentSession, emitInitialized: Bool = true) {
@@ -165,7 +172,8 @@ extension ConsentCore {
                     self.lock.withLock { self.sessionDiagnosticError = info }
                     self.events.emit(.error(info))
                 }
-            }
+            },
+            onIdentityTokenExpired: config.onIdentityTokenExpired
         ))
 
         let (initialSnapshot, busPub, fetchPlan): (

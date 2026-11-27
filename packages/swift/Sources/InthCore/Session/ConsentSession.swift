@@ -9,7 +9,7 @@ import Foundation
 public final class ConsentSession: @unchecked Sendable {
     static let maxBodyRetries = 1
     static let maxStaleViewRetries = 2
-    static let terminalBatchStatuses: Set<Int> = [400, 404, 409, 413, 422]
+    static let terminalBatchStatuses: Set<Int> = [400, 401, 404, 409, 413, 422]
     static let settingsLinkNotice = "core:settings-link"
     static let previewUUID = "00000000-0000-0000-0000-000000000000"
 
@@ -79,6 +79,7 @@ public final class ConsentSession: @unchecked Sendable {
     struct SendErrorLoop {
         var staleRetries: Int = 0
         var subjectRotations: Int = 0
+        var tokenRefreshes: Int = 0
     }
 
     let lock = Lock()
@@ -145,6 +146,7 @@ public final class ConsentSession: @unchecked Sendable {
     var flushAgain: Bool = false
     var flushWaiters: [CheckedContinuation<Void, Never>] = []
     var listeners: [UUID: @Sendable (SessionView) -> Void] = [:]
+    var identityTokenExpiredHandler: (@Sendable () async throws -> String?)?
 
     // MARK: - Init
 
@@ -153,6 +155,7 @@ public final class ConsentSession: @unchecked Sendable {
         self.clock = options.clock
         self.age = options.initialAge
         self.language = options.initialLanguage
+        self.identityTokenExpiredHandler = options.onIdentityTokenExpired
         let isTest = options.testContext != nil
         self.recordKey = isTest ? SessionStorageKey.testRecordV4 : SessionStorageKey.recordV4
         self.cachedInitKey = isTest ? SessionStorageKey.testCachedInit : SessionStorageKey.cachedInit
@@ -486,6 +489,61 @@ public final class ConsentSession: @unchecked Sendable {
             return true
         }
         if hadIdentity { recompute() }
+    }
+
+    /// Updates the handler called once when `/v1/consent/state` or `/v1/consent/commands`
+    /// returns HTTP 401 (`identity_token_invalid`).
+    public func setOnIdentityTokenExpired(_ handler: (@Sendable () async throws -> String?)?) {
+        lock.withLock {
+            identityTokenExpiredHandler = handler
+        }
+    }
+
+    func isIdentityTokenError(_ error: Error) -> SessionRequestError? {
+        guard let reqErr = error as? SessionRequestError,
+              reqErr.status == 401,
+              reqErr.code == "identity_token_invalid"
+                  || reqErr.code == "identity_token_required"
+                  || reqErr.code == nil
+        else { return nil }
+        return reqErr
+    }
+
+    func tryRefreshIdentityToken(failedToken: String?) async -> String? {
+        let handler: (@Sendable () async throws -> String?)? = lock.withLock {
+            guard let failedToken, !disposed, identityToken == failedToken else { return nil }
+            return identityTokenExpiredHandler
+        }
+        guard let handler else { return nil }
+        let refreshed: String?
+        do {
+            refreshed = try await handler()
+        } catch {
+            diagnostic("identity-token-refresh-failed", String(describing: error))
+            return nil
+        }
+        return lock.withLock { () -> String? in
+            guard !disposed,
+                  identityToken == failedToken,
+                  let next = refreshed,
+                  !next.isEmpty
+            else {
+                return nil
+            }
+            let nextAccount = SessionIdentity.accountOf(next)
+            if nextAccount != account, let existingPerson = personState {
+                personState = SessionWireState(revision: existingPerson.revision)
+                refreshServerLocked()
+            }
+            identityToken = next
+            account = nextAccount
+            return next
+        }
+    }
+
+    func failIdentityTokenLocked(_ error: SessionRequestError) {
+        clearIdentityStateLocked()
+        diagnostic("identity-token-invalid", error.description)
     }
 
     func clearIdentityStateLocked() {
@@ -1485,7 +1543,12 @@ public final class ConsentSession: @unchecked Sendable {
         }
     }
 
-    func fetchState(scope: Policy.Scope, attempt: Int = 1, seq: Int? = nil) async {
+    func fetchState(
+        scope: Policy.Scope,
+        attempt: Int = 1,
+        seq: Int? = nil,
+        tokenRefreshed: Bool = false
+    ) async {
         guard let transport = options.transport else { return }
         let (request, activeSeq, currentClearGen, unconfigured): (SessionStateRequest, Int, Int, Bool) = lock.withLock {
             if policiesUnconfigured {
@@ -1519,15 +1582,54 @@ public final class ConsentSession: @unchecked Sendable {
             }
             recompute()
         } catch {
+            if let tokenErr = isIdentityTokenError(error) {
+                await handleStateTokenError(
+                    scope: scope,
+                    attempt: attempt,
+                    seq: activeSeq,
+                    tokenRefreshed: tokenRefreshed,
+                    identity: request.identityToken,
+                    error: tokenErr
+                )
+                return
+            }
             let retryable = handleStateError(error)
             if retryable && attempt < 3 && lock.withLock({ activeSeq == stateSeq && !disposed }) {
                 let delayMs = SessionOutbox.backoffMs(attempts: attempt)
                 try? await Task.sleep(nanoseconds: UInt64(delayMs) * 1_000_000)
                 if lock.withLock({ activeSeq == stateSeq && !disposed }) {
-                    await fetchState(scope: scope, attempt: attempt + 1, seq: activeSeq)
+                    await fetchState(scope: scope, attempt: attempt + 1, seq: activeSeq, tokenRefreshed: tokenRefreshed)
                 }
             }
         }
+    }
+
+    private func handleStateTokenError(
+        scope: Policy.Scope,
+        attempt: Int,
+        seq: Int,
+        tokenRefreshed: Bool,
+        identity: String?,
+        error: SessionRequestError
+    ) async {
+        let canTryRefresh: Bool = lock.withLock {
+            !tokenRefreshed && identity != nil && seq == stateSeq && !disposed
+        }
+        if canTryRefresh {
+            let fresh = await tryRefreshIdentityToken(failedToken: identity)
+            if fresh != nil && lock.withLock({ seq == stateSeq && !disposed }) {
+                await fetchState(scope: scope, attempt: attempt, seq: seq, tokenRefreshed: true)
+                return
+            }
+        }
+        lock.withLock {
+            if let identity, identity == identityToken {
+                failIdentityTokenLocked(error)
+            } else {
+                awaiting.remove(.knownPerson)
+            }
+        }
+        recompute()
     }
 
     private func handleStateError(_ error: Error) -> Bool {

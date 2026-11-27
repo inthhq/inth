@@ -159,6 +159,12 @@ public final class Inth: @unchecked Sendable {
         current?.allows(activity) ?? false
     }
 
+    /// Sets the handler invoked once when the backend rejects the current identity
+    /// token with HTTP 401 (`identity_token_invalid`) on the running core.
+    public static func setOnIdentityTokenExpired(_ handler: (@Sendable () async throws -> String?)?) {
+        current?.setOnIdentityTokenExpired(handler)
+    }
+
     /// Drop the installed core.
     ///
     /// Tests only. A production app installs once at launch and never needs this,

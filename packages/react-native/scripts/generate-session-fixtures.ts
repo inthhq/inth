@@ -138,6 +138,7 @@ export interface SessionParityCase {
 	sdk: string;
 	autoFlush: boolean;
 	uuidPrefix: string;
+	identityTokenRefreshes?: (string | null)[];
 	steps: SessionParityStep[];
 }
 
@@ -345,6 +346,11 @@ const createCaseRunner = function createCaseRunner(
 		subjectId?: string;
 		property?: string | null;
 		uuidPrefix?: string;
+		identityTokenRefreshes?: (string | null)[];
+		onState?: (
+			body: Parameters<V2Transport['state']>[0],
+			next: V2Transport['state']
+		) => ReturnType<V2Transport['state']>;
 		onCommands?: (
 			batch: Parameters<V2Transport['commands']>[0],
 			next: V2Transport['commands']
@@ -463,7 +469,10 @@ const createCaseRunner = function createCaseRunner(
 		async state(body) {
 			const request = clone(body);
 			try {
-				const state = await backend.state(body);
+				const run = backend.state.bind(backend);
+				const state = options.onState
+					? await options.onState(body, run)
+					: await run(body);
 				currentExchanges.push({
 					clockDeltaAfterMs: 0,
 					clockDeltaBeforeMs: 0,
@@ -502,6 +511,10 @@ const createCaseRunner = function createCaseRunner(
 		},
 	};
 
+	const refreshQueue = options.identityTokenRefreshes
+		? [...options.identityTokenRefreshes]
+		: undefined;
+
 	const makeSession = (extra: Partial<ConsentSessionOptions> = {}) => {
 		// `session.ts` consumes one uuid() at construction for its browser tab lock owner,
 		// which never appears on the wire or in storage records. Keep that separate so
@@ -521,6 +534,12 @@ const createCaseRunner = function createCaseRunner(
 			cookie: null,
 			indexedDB: null,
 			locks,
+			...(refreshQueue !== undefined
+				? {
+						onIdentityTokenExpired: async () =>
+							refreshQueue.length > 0 ? (refreshQueue.shift() ?? null) : null,
+					}
+				: {}),
 			property,
 			readGpc: () => false,
 			sdk: FIXTURE_SDK,
@@ -582,6 +601,9 @@ const createCaseRunner = function createCaseRunner(
 			};
 			if (subjectId !== undefined) {
 				out.subjectId = subjectId;
+			}
+			if (options.identityTokenRefreshes !== undefined) {
+				out.identityTokenRefreshes = [...options.identityTokenRefreshes];
 			}
 			return out;
 		},
@@ -1056,6 +1078,130 @@ export const buildSessionParityCases = async function buildSessionParityCases():
 			requestIdFrom: 'us-ca:opt-out-sale',
 			source: 'dialog',
 			type: 'confirm',
+		});
+		await r.step({ type: 'flush' });
+		cases.push(r.finish());
+	}
+
+	// 12. Expired identity token: 401 identity_token_invalid on /state and /commands
+	// calls onIdentityTokenExpired once and retries once with the fresh token.
+	{
+		const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
+			'base64url'
+		);
+		const payload = Buffer.from(
+			JSON.stringify({ iss: 'https://auth.example', sub: 'user-42' })
+		).toString('base64url');
+		const expiredJwt = `${header}.${payload}.expired`;
+		const freshStateJwt = `${header}.${payload}.fresh-1`;
+		const freshCmdJwt = `${header}.${payload}.fresh-2`;
+
+		let failStateOnce = true;
+		let failCmdOnce = true;
+		const r = createCaseRunner(
+			'expired-identity-token-refresh',
+			consentScenario,
+			{
+				autoFlush: false,
+				identityTokenRefreshes: [freshStateJwt, freshCmdJwt],
+				onCommands: async (batch, next) => {
+					if (failCmdOnce) {
+						failCmdOnce = false;
+						throw new ConsentRequestError(401, 'identity_token_invalid');
+					}
+					return next(batch);
+				},
+				onState: async (body, next) => {
+					if (failStateOnce) {
+						failStateOnce = false;
+						throw new ConsentRequestError(401, 'identity_token_invalid');
+					}
+					return next(body);
+				},
+				place: 'XT',
+			}
+		);
+		await r.step({ type: 'start' });
+		await r.step({ identityToken: expiredJwt, type: 'identify' });
+		await r.step({
+			control: 'purpose:marketing',
+			source: 'dialog',
+			type: 'press',
+			value: true,
+		});
+		await r.step({ type: 'flush' });
+		cases.push(r.finish());
+	}
+
+	// 13. Expired identity token without recovery on device-scope batch:
+	// drops signed-in state and requeues the device-scope act without the token.
+	{
+		const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
+			'base64url'
+		);
+		const payload = Buffer.from(
+			JSON.stringify({ iss: 'https://auth.example', sub: 'user-42' })
+		).toString('base64url');
+		const expiredJwt = `${header}.${payload}.expired`;
+
+		const r = createCaseRunner(
+			'expired-identity-token-device-requeue',
+			consentScenario,
+			{
+				autoFlush: false,
+				onCommands: async (batch, next) => {
+					if (batch.identityToken !== undefined) {
+						throw new ConsentRequestError(401, 'identity_token_invalid');
+					}
+					return next(batch);
+				},
+				place: 'XT',
+			}
+		);
+		await r.step({ type: 'start' });
+		await r.step({ identityToken: expiredJwt, type: 'identify' });
+		await r.step({
+			control: 'purpose:measurement',
+			source: 'dialog',
+			type: 'press',
+			value: true,
+		});
+		await r.step({ type: 'flush' });
+		cases.push(r.finish());
+	}
+
+	// 14. Expired identity token without recovery on known-person act:
+	// drops signed-in state, rejects known-person act, and does not loop.
+	{
+		const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
+			'base64url'
+		);
+		const payload = Buffer.from(
+			JSON.stringify({ iss: 'https://auth.example', sub: 'user-42' })
+		).toString('base64url');
+		const expiredJwt = `${header}.${payload}.expired`;
+
+		const r = createCaseRunner(
+			'expired-identity-token-known-person-reject',
+			optOutTwoStepScenario,
+			{
+				autoFlush: false,
+				onCommands: async (batch, next) => {
+					if (batch.identityToken !== undefined) {
+						throw new ConsentRequestError(401, 'identity_token_invalid');
+					}
+					return next(batch);
+				},
+				place: 'US-CA',
+			}
+		);
+		await r.step({ type: 'start' });
+		await r.step({ identityToken: expiredJwt, type: 'identify' });
+		await r.step({
+			control: 'right:us-ca:opt-out-sale',
+			right: 'us-ca:opt-out-sale',
+			source: 'banner',
+			type: 'press',
 		});
 		await r.step({ type: 'flush' });
 		cases.push(r.finish());

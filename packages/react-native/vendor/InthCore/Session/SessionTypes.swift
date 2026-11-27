@@ -336,6 +336,10 @@ public struct SessionOptions: Sendable {
     public var hydrateCachedInit: Bool
     public var legacyInput: LegacyConsentImportInput?
     public var onDiagnostic: (@Sendable (String, String?) -> Void)?
+    /// Called once when the backend answers HTTP 401 (`identity_token_invalid`) on
+    /// `/v1/consent/state` or `/v1/consent/commands`. Return a fresh token to retry once,
+    /// or `nil` / empty string to drop signed-in state and keep device scope.
+    public var onIdentityTokenExpired: (@Sendable () async throws -> String?)?
 
     public init(
         property: String? = nil,
@@ -352,7 +356,8 @@ public struct SessionOptions: Sendable {
         initialLanguage: String? = nil,
         hydrateCachedInit: Bool = false,
         legacyInput: LegacyConsentImportInput? = nil,
-        onDiagnostic: (@Sendable (String, String?) -> Void)? = nil
+        onDiagnostic: (@Sendable (String, String?) -> Void)? = nil,
+        onIdentityTokenExpired: (@Sendable () async throws -> String?)? = nil
     ) {
         self.property = property
         self.subjectId = subjectId
@@ -369,5 +374,6 @@ public struct SessionOptions: Sendable {
         self.hydrateCachedInit = hydrateCachedInit
         self.legacyInput = legacyInput
         self.onDiagnostic = onDiagnostic
+        self.onIdentityTokenExpired = onIdentityTokenExpired
     }
 }

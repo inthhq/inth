@@ -90,6 +90,10 @@ public struct InthAppleConfiguration: Sendable {
     /// Turns on the IAB GPP string and the `IABGPP_*` keys in standard `UserDefaults`.
     /// `nil`, the default, writes no GPP signal.
     public var gpp: GPPOptions?
+    /// Called once when the backend rejects the current identity token with HTTP 401
+    /// (`identity_token_invalid`). Return a fresh token to retry once, or `nil` to
+    /// drop signed-in state and keep device scope.
+    public var onIdentityTokenExpired: (@Sendable () async throws -> String?)?
 
     /// The host reported as `x-inth-platform: <platform>-><version>` on hosted
     /// requests. `apple` for a Swift app; the React Native bridge sets `rn`, so the
@@ -110,7 +114,8 @@ public struct InthAppleConfiguration: Sendable {
         policy: ConsentPolicy? = nil,
         policyError: String? = nil,
         iab: IABConfiguration? = nil,
-        gpp: GPPOptions? = nil
+        gpp: GPPOptions? = nil,
+        onIdentityTokenExpired: (@Sendable () async throws -> String?)? = nil
     ) {
         self.backendURL = backendURL
         self.dryRun = dryRun
@@ -125,6 +130,7 @@ public struct InthAppleConfiguration: Sendable {
         self.policyError = policyError
         self.iab = iab
         self.gpp = gpp
+        self.onIdentityTokenExpired = onIdentityTokenExpired
     }
 
     /// The checked project URL in its normal form: `https://<host>`, no trailing slash.
@@ -204,7 +210,8 @@ public struct InthAppleConfiguration: Sendable {
             sessionTransport: sessionTransport,
             property: resolvedPropertyName(),
             initialLanguage: overrides.language,
-            hydrateCachedInit: true
+            hydrateCachedInit: true,
+            onIdentityTokenExpired: onIdentityTokenExpired
         )
     }
 

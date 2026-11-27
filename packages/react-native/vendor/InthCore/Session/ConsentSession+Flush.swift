@@ -458,6 +458,10 @@ extension ConsentSession {
             if reqErr.status == 422 && reqErr.reason == "stale-view" {
                 return await handleStaleViewBatch(sent: sent, error: reqErr, loop: &loop)
             }
+            // 401 identity_token_invalid -> refresh once and retry, else drop identity and requeue device acts
+            if let tokenErr = isIdentityTokenError(reqErr) {
+                return await handleIdentityTokenBatch(sent: sent, error: tokenErr, loop: &loop)
+            }
             // 404 policies unconfigured
             if reqErr.status == 404 {
                 lock.withLock {
@@ -607,6 +611,58 @@ extension ConsentSession {
             return .continueLoop
         }
         return .done
+    }
+
+    private func handleIdentityTokenBatch(
+        sent: InFlightBatch,
+        error: SessionRequestError,
+        loop: inout SendErrorLoop
+    ) async -> SendOutcome {
+        let canTryRefresh: Bool = lock.withLock {
+            sent.identity != nil
+                && loop.tokenRefreshes < 1
+                && clearGen == sent.clearGen
+                && resets == sent.resets
+                && !disposed
+        }
+        if canTryRefresh {
+            let fresh = await tryRefreshIdentityToken(failedToken: sent.identity)
+            if fresh != nil && !lock.withLock({ disposed }) {
+                loop.tokenRefreshes += 1
+                lock.withLock {
+                    guard clearGen == sent.clearGen, resets == sent.resets else { return }
+                    for act in sent.batch {
+                        outbox.update(act.command.idempotencyKey) { $0.status = .queued }
+                    }
+                }
+                recompute(persist: false)
+                return .continueLoop
+            }
+        }
+
+        let requeued: Bool = lock.withLock {
+            guard clearGen == sent.clearGen, resets == sent.resets else { return false }
+            if let id = sent.identity, id == identityToken {
+                failIdentityTokenLocked(error)
+            }
+            var didRequeue = false
+            for act in sent.batch {
+                let key = act.command.idempotencyKey
+                if act.command.scope == .device && sent.identity != nil {
+                    outbox.update(key) { $0.status = .queued }
+                    didRequeue = true
+                } else {
+                    rejectActLocked(act, code: error.code ?? "identity_token_invalid")
+                    alone.remove(key)
+                }
+            }
+            if !didRequeue {
+                releaseBodiesLocked(sent.batch.map(\.envelopeHash))
+            }
+            return didRequeue
+        }
+        recompute(persist: false)
+        return requeued ? .continueLoop : .done
     }
 
     private func handleKnownPersonBatch(
