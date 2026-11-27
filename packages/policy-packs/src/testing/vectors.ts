@@ -1,12 +1,15 @@
 /**
  * Golden vectors (impl/sdk.md §1.8): JSON inputs with expected outputs for
- * digest, period, resolve and gate, replayed by the package tests and by
- * the backend and other kernels. Each runner reads only its JSON input.
+ * digest, period, resolve, state, gate and envelope, replayed by the
+ * package tests and by the backend and other kernels. Each runner reads
+ * only its JSON input.
  */
 
 import { compile } from '../compile';
 import type { CompileInput } from '../compile';
 import { canonicalize, digest } from '../digest';
+import { envelope } from '../envelope';
+import type { Envelope, ViewContext } from '../envelope';
 import { gate, noticeKind } from '../gate';
 import type { Deliveries } from '../gate';
 import {
@@ -16,10 +19,17 @@ import {
 	latestDeadline,
 } from '../period';
 import { resolve } from '../resolve';
-import { initialState, reduceState } from '../state';
-import type { Act } from '../state';
+import { applyCommand, initialState, reduceState } from '../state';
 import type {
+	Act,
+	IneffectiveReason,
+	SessionState,
+	TransitionContext,
+} from '../state';
+import type {
+	Activity,
 	AgeInput,
+	Id,
 	Instant,
 	OperationKey,
 	Pack,
@@ -32,7 +42,9 @@ import { buildTemplateSet } from '../wording';
 import type { NoticeKind, WordingTemplateSet } from '../wording';
 import {
 	accessesDevice,
+	deliveredAll,
 	fallbackNone,
+	nothingDelivered,
 	pack,
 	rule,
 	scenarioInput,
@@ -40,7 +52,13 @@ import {
 } from './index';
 import type { Scenario } from './index';
 
-export type VectorModule = 'digest' | 'period' | 'resolve' | 'gate';
+export type VectorModule =
+	| 'digest'
+	| 'envelope'
+	| 'gate'
+	| 'period'
+	| 'resolve'
+	| 'state';
 
 export interface VectorCase<I = unknown, O = unknown> {
 	name: string;
@@ -180,13 +198,81 @@ export const runGate = function runGate(input: GateVectorInput) {
 	};
 };
 
+export interface StateVectorStep {
+	act: Act;
+	receipt?: { gpc: boolean };
+	recordedAt?: Instant;
+}
+
+export interface StateVectorInput {
+	policy: ResolvedPolicy;
+	steps: readonly StateVectorStep[];
+}
+
+export interface StateVectorStepOutput {
+	effective: boolean;
+	reason?: IneffectiveReason;
+	receiptBindings?: readonly { activity: Activity; right: Id }[];
+	state: SessionState;
+}
+
+export interface StateVectorOutput {
+	steps: readonly StateVectorStepOutput[];
+}
+
+export const runState = function runState(
+	input: StateVectorInput
+): StateVectorOutput {
+	let state = initialState();
+	const steps: StateVectorStepOutput[] = [];
+	for (const step of input.steps) {
+		const ctx: TransitionContext = { policy: input.policy };
+		if (step.receipt !== undefined) {
+			ctx.receipt = step.receipt;
+		}
+		if (step.recordedAt !== undefined) {
+			ctx.recordedAt = step.recordedAt;
+		}
+		const transition = applyCommand(state, step.act, ctx);
+		({ state } = transition);
+		const out: StateVectorStepOutput = {
+			effective: transition.effective,
+			state,
+		};
+		if (transition.reason !== undefined) {
+			out.reason = transition.reason;
+		}
+		if (transition.receiptBindings !== undefined) {
+			out.receiptBindings = transition.receiptBindings;
+		}
+		steps.push(out);
+	}
+	return { steps };
+};
+
+export interface EnvelopeVectorInput {
+	policy: ResolvedPolicy;
+	state: SessionState;
+	delivered: Deliveries;
+	at: Instant;
+	view: ViewContext;
+}
+
+export const runEnvelope = function runEnvelope(
+	input: EnvelopeVectorInput
+): Envelope {
+	return envelope(input);
+};
+
 export const RUNNERS: Readonly<
 	Record<VectorModule, (input: never) => unknown>
 > = {
 	digest: runDigest,
+	envelope: runEnvelope,
 	gate: runGate,
 	period: runPeriod,
 	resolve: runResolve,
+	state: runState,
 };
 
 // ---------------------------------------------------------------------------
@@ -510,6 +596,154 @@ export const vectorInputs = function vectorInputs(): Record<
 	VectorModule,
 	{ name: string; input: unknown }[]
 > {
+	const xtPolicy = resolveFrom({
+		age: 'unknown',
+		at: AT,
+		compile: scenarioInput(xt),
+		place: 'XT',
+	});
+	const caPolicy = resolveFrom({
+		age: { atLeast: 16 },
+		at: AT,
+		compile: scenarioInput(ca),
+		place: 'US-CA',
+		templateSet,
+	});
+	const caTwoStepPolicy = resolveFrom({
+		age: { atLeast: 16 },
+		at: AT,
+		compile: scenarioInput({
+			...ca,
+			packs: ca.packs.map((p) => ({
+				...p,
+				duties: [
+					{
+						id: 'gpc',
+						sources: ['law'],
+						value: {
+							gpc: [{ activity: 'sale', handling: 'required' }],
+							noticeAtCollection: true,
+							signalStatus: true,
+						},
+					},
+				],
+				rights: p.rights.map((r) => ({ ...r, twoStepLift: true })),
+			})),
+		}),
+		place: 'US-CA',
+		templateSet,
+	});
+	const optInPolicy = resolveFrom({
+		age: 'unknown',
+		at: AT,
+		compile: scenarioInput({
+			...xt,
+			packs: xt.packs.map((p) => ({
+				...p,
+				duties: [
+					{
+						id: 'choice',
+						sources: ['law'],
+						value: { equalProminence: true, rejectOnFirstLayer: true },
+					},
+				],
+			})),
+		}),
+		place: 'XT',
+	});
+	const nothingOwedPolicy = resolveFrom({
+		age: 'unknown',
+		at: AT,
+		compile: scenarioInput({ ...xt, config: { fallback: fallbackNone() } }),
+		place: 'GB',
+	});
+	const noServicesPolicy = resolveFrom({
+		age: 'unknown',
+		at: AT,
+		compile: scenarioInput(noServicesEuOptIn),
+		place: 'FR',
+	});
+	const withPresentationPolicy = (
+		duties: Pack['duties'][number]['value'],
+		presentation: NonNullable<Scenario['config']>['presentation']
+	): ResolvedPolicy =>
+		resolveFrom({
+			age: 'unknown',
+			at: AT,
+			compile: scenarioInput({
+				...noServicesEuOptIn,
+				config: { presentation },
+				packs: noServicesEuOptIn.packs.map((p) => ({
+					...p,
+					duties: [{ id: 'duties', sources: ['law'], value: duties }],
+				})),
+			}),
+			place: 'FR',
+		});
+	const blockingAllowedPolicy = withPresentationPolicy(
+		{
+			equalProminence: true,
+			pageBlocking: 'allowed',
+			rejectOnFirstLayer: true,
+		},
+		[
+			{
+				block: true,
+				close: true,
+				container: { edge: 'bottom', type: 'banner' },
+				edgeStyle: 'flush',
+			},
+		]
+	);
+	const blockingForbiddenPolicy = withPresentationPolicy(
+		{
+			equalProminence: true,
+			pageBlocking: 'forbidden',
+			rejectOnFirstLayer: true,
+		},
+		[
+			{
+				block: true,
+				close: true,
+				container: { edge: 'bottom', type: 'banner' },
+				edgeStyle: 'flush',
+			},
+		]
+	);
+	const preselectedAllowedPolicy = withPresentationPolicy(
+		{ preselected: 'allowed' },
+		[{ container: { position: 'start', type: 'card' }, preselected: true }]
+	);
+	const preselectedForbiddenPolicy = withPresentationPolicy(
+		{ preselected: 'forbidden' },
+		[{ container: { position: 'start', type: 'card' }, preselected: true }]
+	);
+	const caGpcState = reduceState(
+		[
+			vact(1, {
+				action: 'signal',
+				expectedRevision: 'root',
+				source: 'signal',
+				target: {
+					bindings: [{ activity: 'sale', right: 'us-ca:opt-out-sale' }],
+					kind: 'signal',
+					signal: 'gpc',
+				},
+			}),
+		],
+		{ policy: caTwoStepPolicy }
+	);
+	const preselectedPartialRefusalState = reduceState(
+		[
+			vact(1, {
+				action: 'refuse',
+				expectedRevision: 'root',
+				target: { kind: 'purposes', purposes: ['marketing'] },
+			}),
+		],
+		{ policy: preselectedAllowedPolicy }
+	);
+
 	return {
 		digest: [
 			{
@@ -536,6 +770,88 @@ export const vectorInputs = function vectorInputs(): Record<
 				name: 'escapes',
 			},
 			{ input: { type: 'policy', value: [] }, name: 'typed-prefix' },
+		],
+		envelope: [
+			{
+				input: {
+					at: AT,
+					delivered: nothingDelivered,
+					policy: optInPolicy,
+					state: initialState(),
+					view: { scope: 'device' },
+				},
+				name: 'opt-in-first-layer',
+			},
+			{
+				input: {
+					at: AT,
+					delivered: deliveredAll(caTwoStepPolicy),
+					policy: caTwoStepPolicy,
+					state: caGpcState,
+					view: { scope: 'device', signalsPresent: true },
+				},
+				name: 'opt-out-right-link',
+			},
+			{
+				input: {
+					at: AT,
+					delivered: nothingDelivered,
+					policy: nothingOwedPolicy,
+					state: initialState(),
+					view: { scope: 'device' },
+				},
+				name: 'nothing-owed',
+			},
+			{
+				input: {
+					at: AT,
+					delivered: nothingDelivered,
+					policy: noServicesPolicy,
+					state: initialState(),
+					view: { scope: 'device' },
+				},
+				name: 'no-services-eu-opt-in',
+			},
+			{
+				input: {
+					at: AT,
+					delivered: nothingDelivered,
+					policy: blockingAllowedPolicy,
+					state: initialState(),
+					view: { scope: 'device' },
+				},
+				name: 'blocking-allowed',
+			},
+			{
+				input: {
+					at: AT,
+					delivered: nothingDelivered,
+					policy: blockingForbiddenPolicy,
+					state: initialState(),
+					view: { scope: 'device' },
+				},
+				name: 'blocking-forbidden',
+			},
+			{
+				input: {
+					at: AT,
+					delivered: nothingDelivered,
+					policy: preselectedAllowedPolicy,
+					state: preselectedPartialRefusalState,
+					view: { scope: 'device' },
+				},
+				name: 'preselected-allowed',
+			},
+			{
+				input: {
+					at: AT,
+					delivered: nothingDelivered,
+					policy: preselectedForbiddenPolicy,
+					state: initialState(),
+					view: { scope: 'device' },
+				},
+				name: 'preselected-forbidden',
+			},
 		],
 		gate: [
 			{
@@ -892,6 +1208,228 @@ export const vectorInputs = function vectorInputs(): Record<
 					place: 'XT',
 				},
 				name: 'no-services-notice',
+			},
+		],
+		state: [
+			{
+				input: {
+					policy: xtPolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'grant',
+								expectedRevision: 'root',
+								target: { kind: 'purposes', purposes: ['marketing'] },
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'withdraw',
+								expectedRevision: 'r1',
+								target: { kind: 'purposes', purposes: ['marketing'] },
+							}),
+						},
+						{
+							act: vact(3, {
+								action: 'grant',
+								expectedRevision: 'r2',
+								target: { kind: 'operations', operations: ['ads'] },
+							}),
+						},
+						{
+							act: vact(4, {
+								action: 'refuse',
+								expectedRevision: 'r3',
+								target: { kind: 'operations', operations: ['ads'] },
+							}),
+						},
+					],
+				},
+				name: 'grant-refuse-withdraw',
+			},
+			{
+				input: {
+					policy: xtPolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'opt-out',
+								expectedRevision: 'root',
+								target: { kind: 'right', right: 'xt:opt-out-sale' },
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'lift',
+								expectedRevision: 'r1',
+								target: { kind: 'right', right: 'xt:opt-out-sale' },
+							}),
+						},
+					],
+				},
+				name: 'opt-out-and-lift',
+			},
+			{
+				input: {
+					policy: caTwoStepPolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'opt-out',
+								expectedRevision: 'root',
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'lift',
+								expectedRevision: 'r1',
+								requestId: 'req-lift',
+								step: 1,
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+							recordedAt: '2026-05-01T00:01:00Z',
+						},
+						{
+							act: vact(3, {
+								action: 'lift',
+								expectedRevision: 'r2',
+								observed: {
+									pending: [],
+									revisions: { device: 'r1', 'known-person': 'root' },
+								},
+								requestId: 'req-lift',
+								step: 2,
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+							recordedAt: '2026-05-01T00:05:00Z',
+						},
+					],
+				},
+				name: 'two-step-lift',
+			},
+			{
+				input: {
+					policy: caPolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'signal',
+								expectedRevision: 'root',
+								source: 'signal',
+								target: {
+									bindings: [{ activity: 'sale', right: 'us-ca:opt-out-sale' }],
+									kind: 'signal',
+									signal: 'gpc',
+								},
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'lift',
+								expectedRevision: 'r1',
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+						},
+						{
+							act: vact(3, {
+								action: 'grant',
+								expectedRevision: 'r2',
+								observedSignals: [],
+								target: { kind: 'purposes', purposes: ['marketing'] },
+							}),
+						},
+						{
+							act: vact(4, {
+								action: 'signal',
+								expectedRevision: 'r3',
+								source: 'signal',
+								target: {
+									bindings: [{ activity: 'sale', right: 'us-ca:opt-out-sale' }],
+									kind: 'signal',
+									signal: 'gpc',
+								},
+							}),
+						},
+					],
+				},
+				name: 'gpc-signal',
+			},
+			{
+				input: {
+					policy: caPolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'signal',
+								expectedRevision: 'root',
+								source: 'signal',
+								target: {
+									bindings: [{ activity: 'sale', right: 'us-ca:opt-out-sale' }],
+									kind: 'signal',
+									signal: 'gpc',
+								},
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'lift',
+								expectedRevision: 'r1',
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+						},
+						{
+							act: vact(3, {
+								action: 'grant',
+								expectedRevision: 'r2',
+								observedSignals: [],
+								target: { kind: 'purposes', purposes: ['marketing'] },
+							}),
+							receipt: { gpc: true },
+						},
+					],
+				},
+				name: 'receipt-time-gpc',
+			},
+			{
+				input: {
+					policy: xtPolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'grant',
+								expectedRevision: 'root',
+								target: { kind: 'purposes', purposes: ['marketing'] },
+							}),
+						},
+						{
+							act: vact(1, {
+								action: 'grant',
+								expectedRevision: 'root',
+								target: { kind: 'purposes', purposes: ['marketing'] },
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'refuse',
+								expectedRevision: 'r1',
+								target: { kind: 'purposes', purposes: ['marketing'] },
+							}),
+						},
+						{
+							act: vact(3, {
+								action: 'grant',
+								expectedRevision: 'r1',
+								observed: {
+									pending: [],
+									revisions: { device: 'r1', 'known-person': 'root' },
+								},
+								target: { kind: 'purposes', purposes: ['marketing'] },
+							}),
+						},
+					],
+				},
+				name: 'duplicate-and-revision-conflict',
 			},
 		],
 	};
