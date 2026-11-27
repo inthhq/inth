@@ -490,6 +490,7 @@ export const saveActs = function saveActs(
 	excludedPreselected?: ReadonlyMap<string, boolean> | ReadonlySet<string>
 ): ActDraft[] {
 	const off: V3Decision[] = [];
+	const coveringOff: V3Decision[] = [];
 	const on: V3Decision[] = [];
 	const objectOff: ActDraft[] = [];
 	const objectOn: ActDraft[] = [];
@@ -499,15 +500,25 @@ export const saveActs = function saveActs(
 			continue;
 		}
 		if (control.value !== 'unanswered' && value === savedValue(control)) {
+			// A refusal already on record still covers expanding grants in this save.
+			if (!value && control.kind !== 'objection-switch') {
+				coveringOff.push(
+					...switchDecisions(policy, state, env, control, false)
+				);
+			}
 			continue;
 		}
 		if (control.kind === 'objection-switch') {
 			(value ? objectOn : objectOff).push(...objectionActs(control, value));
 			continue;
 		}
-		(value ? on : off).push(
-			...switchDecisions(policy, state, env, control, value)
-		);
+		const decisions = switchDecisions(policy, state, env, control, value);
+		if (value) {
+			on.push(...decisions);
+		} else {
+			off.push(...decisions);
+			coveringOff.push(...decisions);
+		}
 	}
 	const candidates = includePreselected
 		? [
@@ -520,7 +531,7 @@ export const saveActs = function saveActs(
 				),
 			]
 		: on;
-	const keptOn = dropCoveredByRefusals(policy, candidates, off);
+	const keptOn = dropCoveredByRefusals(policy, candidates, coveringOff);
 	return [
 		...restrictiveActs(state, env, off, controlId),
 		...objectOff,

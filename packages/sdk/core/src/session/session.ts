@@ -37,6 +37,7 @@ import type {
 	Act,
 	Action,
 	ActorInfo,
+	IneffectiveReason,
 	Observed,
 	Scope,
 	SessionState,
@@ -202,6 +203,8 @@ export interface PressedAct {
 	requestId: string;
 	action: Action;
 	effective: boolean | 'pending';
+	/** Reason the local engine refused this act during mirror replay, if any. */
+	localReason?: IneffectiveReason;
 }
 
 /**
@@ -706,6 +709,7 @@ interface Core {
 	/** RequestIds of unconfirmed outbox acts applied in `mirror`. */
 	mirrorPending: readonly string[];
 	localEffective: Map<string, boolean>;
+	localReasons: Map<string, IneffectiveReason>;
 	gates: Map<OperationKey, SessionGateResult>;
 	gateInput: SessionGateInput | null;
 	envelopes: Map<string, Envelope>;
@@ -1215,6 +1219,7 @@ export const createConsentSession = function createConsentSession(
 		localAhead: false,
 		localEffective: new Map(),
 		localGen: 0,
+		localReasons: new Map(),
 		lock: createTabLock({
 			...lockOptions,
 			leaseMs: SENDER_LEASE_MS,
@@ -1834,6 +1839,7 @@ const resetSession = function resetSession(core: Core, clearGen: number): void {
 	core.importRestrictions = [];
 	core.legacyDecisions = {};
 	core.localEffective.clear();
+	core.localReasons.clear();
 	core.mirrorPending = [];
 };
 
@@ -2981,29 +2987,35 @@ const recompute = function recompute(
 	const pendingApplied: string[] = [];
 	const pendingSeen = new Set<string>();
 	core.localEffective.clear();
+	core.localReasons.clear();
 	// Replay unacknowledged acts against the server-seeded mirror. Because the
 	// server's state answer does not list cleared restrictions, the mirror's
 	// covering-restriction check is best effort; the server decides when the
 	// batch arrives.
 	for (const queued of overlay(core)) {
 		let effective = false;
+		let reason: IneffectiveReason | undefined;
 		for (const act of overlayActs(core, state, queued, applied)) {
 			const result = applyCommand(state, act, { policy });
 			({ state } = result);
 			effective ||= result.effective;
+			reason ??= result.effective ? undefined : result.reason;
 		}
-		const { requestId } = queued.command;
+		const { idempotencyKey, requestId } = queued.command;
 		applied.add(requestId);
 		if (
 			effective &&
 			isRestrictive(queued) &&
-			(isOpen(queued) || core.retained.has(queued.command.idempotencyKey)) &&
+			(isOpen(queued) || core.retained.has(idempotencyKey)) &&
 			!pendingSeen.has(requestId)
 		) {
 			pendingSeen.add(requestId);
 			pendingApplied.push(requestId);
 		}
-		core.localEffective.set(queued.command.idempotencyKey, effective);
+		core.localEffective.set(idempotencyKey, effective);
+		if (!effective && reason !== undefined) {
+			core.localReasons.set(idempotencyKey, reason);
+		}
 	}
 	core.mirror = state;
 	core.mirrorPending = pendingApplied;
@@ -4628,13 +4640,22 @@ const enqueue = async function enqueue(
 		openBefore !== null &&
 		[...openBefore].some((key) => core.gates.get(key)?.open !== true);
 	const hosted = core.transport !== null;
-	const pressed = built.map((act) => ({
-		action: act.command.action,
-		effective: hosted
-			? ('pending' as const)
-			: (core.localEffective.get(act.command.idempotencyKey) ?? false),
-		requestId: act.command.requestId,
-	}));
+	const pressed = built.map((act) => {
+		const locallyEffective =
+			core.localEffective.get(act.command.idempotencyKey) ?? false;
+		const localReason = locallyEffective
+			? undefined
+			: core.localReasons.get(act.command.idempotencyKey);
+		const entry: PressedAct = {
+			action: act.command.action,
+			effective: hosted ? ('pending' as const) : locallyEffective,
+			requestId: act.command.requestId,
+		};
+		if (localReason !== undefined) {
+			entry.localReason = localReason;
+		}
+		return entry;
+	});
 	// The press resolves once its acts are queued in storage (or kept in memory if it is full).
 	await whileWaiting(core, async () => {
 		await Promise.all(appends);
