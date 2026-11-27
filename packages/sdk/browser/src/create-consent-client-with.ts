@@ -264,7 +264,7 @@ const sameGates = function sameGates(
 	return true;
 };
 
-const hasSessionDecision = function hasSessionDecision(
+const hasSessionChoice = function hasSessionChoice(
 	kernel: ConsentClient['kernel']
 ): boolean {
 	const session = sessionOf(kernel);
@@ -276,9 +276,18 @@ const hasSessionDecision = function hasSessionDecision(
 		state.grants.length > 0 ||
 		state.refusals.length > 0 ||
 		state.objections.length > 0 ||
-		state.rights.length > 0 ||
-		state.acknowledgements.length > 0
+		state.rights.length > 0
 	);
+};
+
+const hasSessionConsented = function hasSessionConsented(
+	kernel: ConsentClient['kernel']
+): boolean {
+	const session = sessionOf(kernel);
+	if (!session) {
+		return false;
+	}
+	return hasSessionChoice(kernel) || session.state.acknowledgements.length > 0;
 };
 
 const resolveClientContract = function resolveClientContract(
@@ -558,7 +567,7 @@ export const createConsentClientWith = function createConsentClientWith(
 	let lastHasConsented = initial.explicitChoice;
 	let lastSessionDecided =
 		CONTRACT_TWO_BUILD && initial.contract === 2
-			? hasSessionDecision(kernel)
+			? hasSessionChoice(kernel)
 			: false;
 	let lastOptOutState = resolveOptOut(initial, getOptOutReceiptData(kernel));
 	let lastVendorChoice = initial.vendorChoice;
@@ -569,7 +578,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		const optOutState = resolveOptOut(snapshot, getOptOutReceiptData(kernel));
 		const sessionDecided =
 			CONTRACT_TWO_BUILD && snapshot.contract === 2
-				? hasSessionDecision(kernel)
+				? hasSessionChoice(kernel)
 				: false;
 		if (
 			snapshot.effectivePermissions === lastConsents &&
@@ -888,7 +897,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		hasConsented() {
 			const snapshot = kernel.getSnapshot();
 			return CONTRACT_TWO_BUILD && snapshot.contract === 2
-				? hasSessionDecision(kernel)
+				? hasSessionConsented(kernel)
 				: hasDecided(snapshot);
 		},
 		async identify(user: KernelUser) {

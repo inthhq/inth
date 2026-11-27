@@ -6560,6 +6560,10 @@ const retryLater = function retryLater(
 				attempts,
 				status: 'undelivered',
 			});
+			diagnostic(core, 'act-undelivered', {
+				idempotencyKey: act.command.idempotencyKey,
+				reason: error instanceof Error ? error.message : String(error),
+			});
 			releaseBodies(core, [act.envelopeHash]);
 			continue;
 		}

@@ -304,6 +304,48 @@ export const createSessionKernel = function createSessionKernel(
 			age: pendingAge ?? config.session.age,
 			contract: 2,
 			language: config.session.language ?? config.initialOverrides?.language,
+			onDiagnostic: (code, detail) => {
+				config.session.onDiagnostic?.(code, detail);
+				if (disposed) {
+					return;
+				}
+				if (code === 'act-rejected') {
+					const reason =
+						typeof (detail as { code?: unknown } | undefined)?.code === 'string'
+							? (detail as { code: string }).code
+							: 'rejected';
+					eventBus.emit({
+						command: 'save',
+						error: new Error(`Consent command rejected: ${reason}`),
+						type: 'command:error',
+					});
+				} else if (code === 'act-undelivered') {
+					const reason =
+						typeof (detail as { reason?: unknown } | undefined)?.reason ===
+						'string'
+							? (detail as { reason: string }).reason
+							: 'undelivered';
+					eventBus.emit({
+						command: 'save',
+						error: new Error(`Consent command undelivered: ${reason}`),
+						type: 'command:error',
+					});
+				} else if (
+					code === 'policies-not-configured' &&
+					(detail as { route?: unknown } | undefined)?.route === 'commands'
+				) {
+					const message =
+						typeof (detail as { message?: unknown } | undefined)?.message ===
+						'string'
+							? (detail as { message: string }).message
+							: 'policies-not-configured';
+					eventBus.emit({
+						command: 'save',
+						error: new Error(message),
+						type: 'command:error',
+					});
+				}
+			},
 			onRevocation: (flushing) => {
 				config.session.onRevocation?.(flushing);
 				if (disposed) {
@@ -478,9 +520,14 @@ export const createSessionKernel = function createSessionKernel(
 
 	const pressResult = function pressResult(result: PressResult) {
 		commit();
-		return result.ok
-			? { ok: true, subjectId: session?.subjectId }
-			: { ok: false, subjectId: session?.subjectId };
+		if (result.ok) {
+			return { ok: true, subjectId: session?.subjectId };
+		}
+		const error = new Error(
+			`Consent save rejected: ${result.reason ?? 'unknown'}`
+		);
+		eventBus.emit({ command: 'save', error, type: 'command:error' });
+		return { error, ok: false, subjectId: session?.subjectId };
 	};
 
 	return {
@@ -526,7 +573,9 @@ export const createSessionKernel = function createSessionKernel(
 			optOut: (context = {}) => optOutAll(context),
 			async save(saveInput, context = {}) {
 				if (!session) {
-					return { ok: false };
+					const error = new Error('Consent save rejected: policy-pending');
+					eventBus.emit({ command: 'save', error, type: 'command:error' });
+					return { error, ok: false };
 				}
 				const options: PressOptions = {
 					actionAt: context.actionAt,
