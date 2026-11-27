@@ -3,19 +3,18 @@
 import accordionStyles from '@inth/sdk/ui/styles/components/accordion';
 import dialogStyles from '@inth/sdk/ui/styles/components/consent-dialog';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
-import { resolveActionAppearance } from '@inth/sdk/ui/theme';
-import type { ConsentActionKey, Theme } from '@inth/sdk/ui/theme';
+import type { Theme } from '@inth/sdk/ui/theme';
 import type { SurfaceRowView } from '@inth/sdk/ui/utils/envelope-controller';
 import {
 	panelClose,
 	panelNoticeAction,
 	panelVendorSheet,
 } from '@inth/sdk/ui/utils/envelope-primitives';
-import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
 import type {
 	SurfaceControl,
 	SurfaceLabel,
 } from '@inth/sdk/ui/utils/envelope-surface';
+import { equalWeight as equalWeightBase } from '@inth/sdk/ui/utils/surface-parts';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 import { forwardRef as createForwardRef, useMemo } from 'react';
 import type { MouseEvent, Ref } from 'react';
@@ -27,7 +26,6 @@ import {
 import { Slot } from '~/components/shared/libs/slot';
 import { Box } from '~/components/shared/primitives/box';
 import type { BoxProps } from '~/components/shared/primitives/box';
-import type { ConsentButtonProps } from '~/components/shared/primitives/consent-button.model';
 import * as PreferenceItem from '~/components/shared/ui/preference-item';
 import * as RadixSwitch from '~/components/shared/ui/switch';
 import { useConsentTracking } from '~/context/consent-tracking-context';
@@ -433,27 +431,10 @@ const equalWeight = function equalWeight(
 	state: { equal?: readonly string[]; primaryActions: readonly string[] },
 	theme: Theme | undefined
 ): EqualWeight {
-	const equal = state.equal ?? [];
-	const [lead] = equal;
-	if (lead === undefined) {
-		return { groupClass: () => undefined, shared: () => undefined };
-	}
-	const appearance = resolveActionAppearance(
-		theme,
-		lead as ConsentActionKey,
-		state.primaryActions.includes(lead)
-	);
-	const look: Pick<ConsentButtonProps, 'mode' | 'variant'> = {
-		mode: appearance.mode as ConsentButtonProps['mode'],
-		variant: appearance.variant === 'primary' ? 'primary' : 'neutral',
-	};
-	return {
-		groupClass: (group) =>
-			group.some((a) => equal.includes(a))
-				? SESSION_CLASSES.equalWeight
-				: undefined,
-		shared: (action) => (equal.includes(action) ? look : undefined),
-	};
+	return equalWeightBase(
+		state as Parameters<typeof equalWeightBase>[0],
+		theme
+	) as EqualWeight;
 };
 
 /**

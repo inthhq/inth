@@ -1,5 +1,3 @@
-import { resolveActionAppearance } from '@inth/sdk/ui/theme';
-import type { ConsentActionKey } from '@inth/sdk/ui/theme';
 import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
 import type {
 	SurfaceController,
@@ -14,12 +12,15 @@ import {
 	panelNoticeAction,
 	panelVendorSheet,
 } from '@inth/sdk/ui/utils/envelope-primitives';
-import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
 import type {
 	SurfaceControl,
 	SurfaceEnvelope,
 	SurfaceLabel,
 } from '@inth/sdk/ui/utils/envelope-surface';
+import {
+	equalWeight,
+	NO_SURFACE_HOST,
+} from '@inth/sdk/ui/utils/surface-parts';
 import { onDestroy } from 'svelte';
 import { createSubscriber } from 'svelte/reactivity';
 
@@ -98,47 +99,23 @@ const findRow = function findRow(
 	return undefined;
 };
 
-/** A `weight: 'equal'` group's one look (§4.6): the lead action's appearance for every action in it. */
-const equalWeight: SessionParts['equalWeight'] = (actions, theme) => {
-	const equal = actions.equal ?? [];
-	const [lead] = equal;
-	if (lead === undefined) {
-		return { groupClass: () => undefined, shared: () => undefined };
-	}
-	const appearance = resolveActionAppearance(
-		theme,
-		lead as ConsentActionKey,
-		actions.primaryActions.includes(lead)
-	);
-	const look = {
-		mode: appearance.mode,
-		variant: appearance.variant === 'primary' ? 'primary' : 'neutral',
-	} as const;
-	return {
-		groupClass: (group) =>
-			group.some((a) => equal.includes(a))
-				? SESSION_CLASSES.equalWeight
-				: undefined,
-		shared: (action) => (equal.includes(action) ? look : undefined),
-	};
-};
-
 const PARTS: SessionParts = {
 	CategoryGroup: SessionCategoryGroup,
 	Links: SessionLinks,
 	RequiredLinks: SessionRequiredLinks,
 	RightsRows: SessionRightsRows,
 	close: panelClose,
-	equalWeight,
+	equalWeight: (actions, theme) =>
+		equalWeight(
+			actions as Parameters<typeof equalWeight>[0],
+			theme
+		),
 	legalLinks: panelLegalLinks,
 	noticeAction: panelNoticeAction,
 	vendorSheet: panelVendorSheet,
 };
 
-const NO_HOST: SurfaceHost = {
-	closeSettings: () => undefined,
-	openSettings: () => undefined,
-};
+const NO_HOST: SurfaceHost = NO_SURFACE_HOST;
 
 const PENDING_PRESS: Promise<SurfacePressResult> = Promise.resolve({
 	ok: false,

@@ -17,7 +17,10 @@ import {
 	trimPathSlashes,
 } from '@inth/sdk/server';
 import type { ManifestFetch } from '@inth/sdk/server';
-import { createManifestTransport } from '@inth/sdk/session';
+import {
+	createManifestTransport,
+	trimTrailingSlash,
+} from '@inth/sdk/session';
 import type { FetchLike } from '@inth/sdk/session';
 
 import type { InthResolvedOptions } from '../inth-options.model';
@@ -96,9 +99,6 @@ const combineTerritory = (
 	const upper = country.toUpperCase();
 	return region ? `${upper}-${region.toUpperCase()}` : upper;
 };
-
-const trimTrailingSlash = (url: string): string =>
-	url.endsWith('/') ? url.slice(0, -1) : url;
 
 const notFound = () => Response.json({ error: 'Not found' }, { status: 404 });
 

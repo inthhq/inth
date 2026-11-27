@@ -27,6 +27,10 @@ import {
 	resolveSwitchAnnouncement,
 	resolveVendorTableCopy,
 } from '@inth/sdk/surface-state';
+import {
+	isToggleClick as isToggleClickBase,
+	vendorOpenerKey,
+} from '@inth/sdk/ui/utils/surface-parts';
 import type { VendorTableCopy } from '@inth/sdk/surface-state';
 import {
 	revealDisclosure,
@@ -127,20 +131,8 @@ const NO_CATEGORIES: readonly AllConsentNames[] = [];
 const cx = (noStyle: boolean | undefined, ...names: (string | undefined)[]) =>
 	noStyle ? undefined : names.filter(Boolean).join(' ') || undefined;
 
-/**
- * Whether a click on a row's text should toggle its switch (CAT-10): not
- * on a link or control, nor while the visitor selected text.
- */
-const isToggleClick = function isToggleClick(
-	event: MouseEvent<HTMLElement>
-): boolean {
-	const target = event.target as Element | null;
-	if (target?.closest('a, button, input')) {
-		return false;
-	}
-	const selection = event.currentTarget.ownerDocument.getSelection();
-	return !selection || selection.isCollapsed;
-};
+const isToggleClick = (event: MouseEvent<HTMLElement>): boolean =>
+	isToggleClickBase(event.nativeEvent, event.currentTarget);
 
 const Chevron = ({ direction }: { direction: 'down' | 'end' }) => (
 	<svg
@@ -174,9 +166,7 @@ const ExternalIcon = () => (
 	</svg>
 );
 
-/** The opener key for a category's vendor trigger, where focus returns (NEST-04). */
-export const vendorOpenerKey = (category: string): string =>
-	`vendors:${category}`;
+export { vendorOpenerKey };
 
 /** Text a row shows, with `lang` and `dir` when it is in another language than the surface (§5.4). */
 export interface RowText {
