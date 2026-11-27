@@ -1308,12 +1308,14 @@ export const PolicyPlayground = () => {
 
 	const providerOptions = React.useMemo(
 		() => ({
-			mode: testing({ policy: [rule] }),
+			mode: testing({
+				iab: rule.model === 'iab',
+			}),
 			overrides,
 			presentation,
 			storageConfig: STORAGE_CONFIG,
 		}),
-		[rule, overrides, presentation]
+		[rule.model, overrides, presentation]
 	);
 
 	return (

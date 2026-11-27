@@ -660,15 +660,6 @@ const PolicyActionsDemoContent = ({
 	);
 };
 
-const spainSplitStackPolicy = getScenarioById('custom-es-split-stack').policy;
-
-const offlinePolicies = [
-	spainSplitStackPolicy,
-	policyRulePresets.europeOptIn(),
-	policyRulePresets.californiaOptIn(),
-	policyRulePresets.worldOptOutNoPrompt(),
-] satisfies PolicyRule[];
-
 export const PolicyActionsDemo = () => {
 	const router = useRouter();
 	const pathname = usePathname();
@@ -706,7 +697,7 @@ export const PolicyActionsDemo = () => {
 						href: '/legal/terms-of-service',
 					},
 				},
-				mode: testing({ policy: offlinePolicies }),
+				mode: testing(),
 				overrides: {
 					country,
 					region,

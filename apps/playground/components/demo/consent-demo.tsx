@@ -30,7 +30,6 @@ import {
 	demoI18nMessages,
 	demoScenarios,
 	getScenarioById,
-	getScenarioPolicyRules,
 } from '../../lib/scenarios';
 import { cn } from '../../lib/utils';
 import {
@@ -335,7 +334,7 @@ export const ConsentDemo = () => {
 				}
 			: {
 					mode: testing({
-						policy: getScenarioPolicyRules(params.scenarioId),
+						iab: scenario.policy.model === 'iab',
 					}),
 					...sharedOptions,
 				};
