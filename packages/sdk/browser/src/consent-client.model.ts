@@ -233,6 +233,11 @@ export interface ConsentUIOptions {
 	banner?: boolean | ConsentBannerOptions;
 	/** Render the preference centre. Defaults to `true`. */
 	dialog?: boolean | ConsentDialogOptions;
+	/**
+	 * Handler called when settings are opened while `dialog: false` on a
+	 * policies session.
+	 */
+	onOpenSettings?: () => void;
 	/** Render the floating reopen button. Defaults to `false`. */
 	trigger?: boolean | ConsentTriggerOptions;
 }

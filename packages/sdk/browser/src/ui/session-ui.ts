@@ -1454,26 +1454,31 @@ export const mountSessionUI = function mountSessionUI(
 		render();
 	};
 	const showBannerSurface = (): boolean => {
-		if (destroyed || !showBanner) {
+		if (destroyed) {
 			return false;
 		}
-		batching = true;
-		let opened = false;
-		try {
-			opened = controller.showBanner();
-			if (opened) {
-				dialogOpen = false;
-				sheet = null;
-				bannerPhase = 'shown';
+		if (showBanner) {
+			batching = true;
+			let opened = false;
+			try {
+				opened = controller.showBanner();
+				if (opened) {
+					dialogOpen = false;
+					sheet = null;
+					bannerPhase = 'shown';
+				}
+			} finally {
+				batching = false;
 			}
-		} finally {
-			batching = false;
+			if (opened) {
+				render();
+				return true;
+			}
 		}
-		if (!opened) {
-			return false;
-		}
-		render();
-		return true;
+		// No first layer is owed (or banner: false): open settings so sites'
+		// "Manage cookies" links still let the visitor change their choice.
+		dialogHost.openSettings();
+		return false;
 	};
 
 	return {

@@ -704,6 +704,10 @@ export const createConsentClientWith = function createConsentClientWith(
 			ui.showBanner();
 			return;
 		}
+		if (resolvedContract && kernel.getSnapshot().firstLayer === 'none') {
+			showConsentSurface(kernel, 'dialog');
+			return;
+		}
 		showConsentSurface(kernel, 'banner');
 	};
 	const optOut = async (): Promise<OptOutResult> => {

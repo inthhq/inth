@@ -169,10 +169,14 @@ export const toSessionUIOptions = function toSessionUIOptions(
 		}
 	}
 	if (options.dialog === false) {
-		return {
+		const noDialog: SessionUIOptions = {
 			...base,
 			dialog: false,
 		};
+		if (options.onOpenSettings !== undefined) {
+			noDialog.onOpenSettings = options.onOpenSettings;
+		}
+		return noDialog;
 	}
 	return {
 		...base,
