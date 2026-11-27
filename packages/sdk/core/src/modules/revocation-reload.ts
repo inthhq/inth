@@ -294,6 +294,7 @@ export const watchRevocationReload = function watchRevocationReload({
 
 	const scheduleReload = () => {
 		if (
+			disposed ||
 			commandsInFlight > 0 ||
 			optOutRequestsInFlight > 0 ||
 			!revoked ||
@@ -365,11 +366,16 @@ export const watchRevocationReload = function watchRevocationReload({
 						markRevoked();
 						if (flushing) {
 							commandsInFlight += 1;
-							// oxlint-disable-next-line promise/prefer-await-to-then -- Synchronous event handler waiting for in-flight flush.
-							void flushing.finally(() => {
-								commandsInFlight = Math.max(0, commandsInFlight - 1);
-								scheduleReload();
-							});
+							void (async () => {
+								try {
+									await flushing;
+								} catch {
+									// A failed send still reloads once the refusal is stored.
+								} finally {
+									commandsInFlight = Math.max(0, commandsInFlight - 1);
+									scheduleReload();
+								}
+							})();
 						} else {
 							scheduleReload();
 						}

@@ -553,6 +553,14 @@ export const createSessionKernel = function createSessionKernel(
 						error: new Error(`Consent command undelivered: ${reason}`),
 						type: 'command:error',
 					});
+				} else if (code === 'revocation-not-durable') {
+					eventBus.emit({
+						command: 'save',
+						error: new Error(
+							'Consent revocation could not be stored locally or delivered to the server.'
+						),
+						type: 'command:error',
+					});
 				} else if (
 					code === 'policies-not-configured' &&
 					(detail as { route?: unknown } | undefined)?.route === 'commands'

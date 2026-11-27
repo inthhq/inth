@@ -4591,6 +4591,68 @@ const refuseForAge = async function refuseForAge(
 		: { ok: false, reason: 'policy-pending' };
 };
 
+const actDurableLocally = (core: Core, act: QueuedAct): boolean =>
+	core.store !== null &&
+	!core.outbox.detached &&
+	!core.outbox
+		.unsaved()
+		.some((u) => u.command.idempotencyKey === act.command.idempotencyKey);
+
+const actSurvived = (core: Core, act: QueuedAct): boolean =>
+	actDurableLocally(core, act) || core.resulting.has(act.command.requestId);
+
+const notifyRevocationIfDurable = function notifyRevocationIfDurable(
+	core: Core,
+	restrictiveBuilt: readonly QueuedAct[]
+): void {
+	const flushing =
+		core.transport !== null && core.options.autoFlush !== false
+			? core.flushing
+			: null;
+	if (restrictiveBuilt.every((act) => actDurableLocally(core, act))) {
+		core.options.onRevocation?.(flushing);
+		return;
+	}
+	if (flushing === null) {
+		diagnostic(core, 'revocation-not-durable', {
+			idempotencyKeys: restrictiveBuilt.map(
+				(act) => act.command.idempotencyKey
+			),
+		});
+		return;
+	}
+	// Storage did not keep the refusal; reload only if the server accepts it.
+	void (async () => {
+		try {
+			await flushing;
+		} catch {
+			// Flush failures leave the refusal unconfirmed below.
+		}
+		if (core.disposed) {
+			return;
+		}
+		if (restrictiveBuilt.every((act) => actSurvived(core, act))) {
+			core.options.onRevocation?.(null);
+			return;
+		}
+		const alreadyRejected = restrictiveBuilt.some(
+			(act) =>
+				core.outbox
+					.all()
+					.find(
+						(a) => a.command.idempotencyKey === act.command.idempotencyKey
+					)?.status === 'rejected'
+		);
+		if (!alreadyRejected) {
+			diagnostic(core, 'revocation-not-durable', {
+				idempotencyKeys: restrictiveBuilt.map(
+					(act) => act.command.idempotencyKey
+				),
+			});
+		}
+	})();
+};
+
 const enqueue = async function enqueue(
 	core: Core,
 	drafts: readonly SubmittedDraft[],
@@ -4662,12 +4724,9 @@ const enqueue = async function enqueue(
 		await core.outbox.idle();
 	});
 	autoFlush(core);
-	if (revoked && !core.disposed) {
-		core.options.onRevocation?.(
-			core.transport !== null && core.options.autoFlush !== false
-				? core.flushing
-				: null
-		);
+	const restrictiveBuilt = built.filter(isRestrictive);
+	if (revoked && !core.disposed && restrictiveBuilt.length > 0) {
+		notifyRevocationIfDurable(core, restrictiveBuilt);
 	}
 	return pressed;
 };
