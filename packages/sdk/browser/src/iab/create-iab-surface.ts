@@ -263,7 +263,10 @@ export const createIABSurface = (
 		}
 		headerCopy.append(
 			...renderLegalLinks({
-				keys: surfaceOptions.legalLinks,
+				keys:
+					dialog && surfaceOptions.legalLinks === undefined
+						? bannerOptions.legalLinks
+						: surfaceOptions.legalLinks,
 				labels: all.legalLinks,
 				legalLinks: ctx.legalLinks,
 				noStyle,
@@ -435,6 +438,8 @@ export const createIABSurface = (
 			rendered.loadFailed === loadFailed &&
 			rendered.gvl === iabState?.gvl &&
 			rendered.snapshot.translations === snapshot.translations &&
+			rendered.snapshot.wording === snapshot.wording &&
+			rendered.snapshot.policy === snapshot.policy &&
 			rendered.snapshot.policyRule === snapshot.policyRule &&
 			rendered.snapshot.branding === snapshot.branding &&
 			rendered.snapshot.experiment === snapshot.experiment

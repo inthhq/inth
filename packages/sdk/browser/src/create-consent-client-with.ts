@@ -2,7 +2,7 @@ import {
 	applyExperimentAssignment,
 	applyExperimentTheme,
 	contractTwoHas,
-	resolveOptOut,
+	IABUnavailableError,
 	resolveOptOutLink,
 } from '@inth/sdk-core';
 import type {
@@ -31,7 +31,6 @@ import {
 	policyPacks,
 } from '@inth/sdk-core/session';
 import type { FetchLike } from '@inth/sdk-core/session';
-import { saveIABConsentSurface } from '@inth/sdk-core/surface-actions';
 import type { Theme } from '@inth/sdk-ui/theme';
 
 import { createGatedScriptActivator } from './activate-gated-scripts';
@@ -48,6 +47,12 @@ import type { PublishDevToolsLauncher } from './create-browser-dev-tools';
 import { createDeferred } from './create-deferred';
 import { createBrowserRuntime } from './create-runtime';
 import { ACTION_ATTRIBUTE, PREFERENCES_HASH } from './page-actions.model';
+import {
+	resolveSessionDeclaredVendors,
+	resolveSessionOptOut,
+	resolveSessionVendorChoice,
+	sameVendorChoice,
+} from './session-client-state.model';
 import type { BrowserManifestMode } from './transports/manifest';
 import {
 	mountClientSessionUI,
@@ -450,26 +455,66 @@ export const createConsentClientWith = function createConsentClientWith(
 		completeReady(snapshot);
 	};
 
+	const isSnapshotIAB = (snapshot: ConsentSnapshot): boolean =>
+		snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true;
+
+	// IAB is opt-in. When a policy resolves `iab-tcf` on a page without IAB
+	// configured, report `IABUnavailableError` on `'error'` and throw it outside
+	// the kernel's listener loop once per client.
+	const iabOn =
+		context.createIAB !== undefined &&
+		options.iab !== false &&
+		options.iab?.enabled !== false;
+	let iabReported = false;
+	const reportIABUnavailable = function reportIABUnavailable(
+		snapshot: ConsentSnapshot
+	): void {
+		if (
+			iabOn ||
+			iabReported ||
+			!isSnapshotIAB(snapshot) ||
+			snapshot.externalPermissions !== undefined
+		) {
+			return;
+		}
+		iabReported = true;
+		const error = context.createIAB
+			? new IABUnavailableError(
+					'IAB is turned off',
+					'Remove `iab: false` or `iab.enabled: false`'
+				)
+			: new IABUnavailableError(
+					'this page loads the build without IAB',
+					'Load inth.iab.js instead of inth.js, or import from @inth/sdk/iab-client'
+				);
+		emit('error', error);
+		queueMicrotask(() => {
+			throw error;
+		});
+	};
+
 	const initial = kernel.getSnapshot();
 	let lastActiveUI: KernelActiveUI = initial.activeUI;
 	let lastConsents = initial.effectivePermissions;
 	let lastGates = initial.gates;
 	let lastSessionDecided = hasSessionChoice(kernel);
-	let lastOptOutState = resolveOptOut(initial);
-	let lastVendorChoice = initial.vendorChoice;
+	let lastOptOutState = resolveSessionOptOut(sessionOf(kernel), initial);
+	let lastVendorChoice = resolveSessionVendorChoice(sessionOf(kernel), initial);
 	let lastVendors = initial.vendors;
 
 	const notifyConsentIfChanged = function notifyConsentIfChanged(
 		snapshot: ConsentSnapshot
 	): void {
-		const optOutState = resolveOptOut(snapshot);
+		const session = sessionOf(kernel);
+		const optOutState = resolveSessionOptOut(session, snapshot);
+		const vendorChoice = resolveSessionVendorChoice(session, snapshot);
 		const sessionDecided = hasSessionChoice(kernel);
 		if (
 			snapshot.effectivePermissions === lastConsents &&
 			sameGates(snapshot.gates, lastGates) &&
 			sessionDecided === lastSessionDecided &&
 			sameOptOutState(optOutState, lastOptOutState) &&
-			snapshot.vendorChoice === lastVendorChoice &&
+			sameVendorChoice(vendorChoice, lastVendorChoice) &&
 			snapshot.vendors === lastVendors
 		) {
 			return;
@@ -478,7 +523,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		lastGates = snapshot.gates;
 		lastSessionDecided = sessionDecided;
 		lastOptOutState = optOutState;
-		lastVendorChoice = snapshot.vendorChoice;
+		lastVendorChoice = vendorChoice;
 		lastVendors = snapshot.vendors;
 		if (started && !startingRuntime) {
 			gatedScripts.scan();
@@ -501,6 +546,7 @@ export const createConsentClientWith = function createConsentClientWith(
 			emit('surfaceShown', impression);
 		}),
 		kernel.subscribe((snapshot) => {
+			reportIABUnavailable(snapshot);
 			notifyConsentIfChanged(snapshot);
 			const nextUI = ui?.getActiveUI?.() ?? snapshot.activeUI;
 			if (nextUI !== lastActiveUI) {
@@ -543,6 +589,10 @@ export const createConsentClientWith = function createConsentClientWith(
 
 	const openDialog = (): void => {
 		if (disposed) {
+			return;
+		}
+		if (kernel.getSnapshot().externalPermissions !== undefined) {
+			kernel.set.activeUI('dialog');
 			return;
 		}
 		surfaceActionToken += 1;
@@ -606,31 +656,60 @@ export const createConsentClientWith = function createConsentClientWith(
 		emit('error', error instanceof Error ? error : new Error(String(error)));
 	};
 
-	const isSnapshotIAB = (snapshot: ConsentSnapshot): boolean =>
-		snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true;
+	const restoreIABSurface = (surface: KernelActiveUI): void => {
+		if (surface === 'dialog') {
+			openDialog();
+		} else {
+			showBanner();
+		}
+	};
+
+	const iabSaveRecorded = (
+		afterState:
+			| { readonly authority?: unknown; readonly tcString?: string | null }
+			| null
+			| undefined,
+		beforeAuthority: unknown
+	): boolean =>
+		afterState?.authority !== beforeAuthority ||
+		(typeof afterState?.tcString === 'string' && afterState.tcString.length > 0);
 
 	const saveIAB = async (blanket?: 'acceptAll' | 'rejectAll') => {
 		const handle = runtime.iab;
 		const snapshot = kernel.getSnapshot();
-		const iabGvl = handle?.getState?.()?.gvl;
-		try {
-			if (!(handle && iabGvl && isSnapshotIAB(snapshot))) {
-				throw new Error('IAB privacy settings are not ready.');
-			}
-			return await saveIABConsentSurface(
-				kernel,
-				() => {
-					if (blanket) {
-						handle[blanket]();
-					}
-					return handle.save();
-				},
-				emitError
-			);
-		} catch (error) {
-			emitError(error);
+		const beforeState = handle?.getState?.();
+		if (!(handle && beforeState?.gvl && isSnapshotIAB(snapshot))) {
+			emitError(new Error('IAB privacy settings are not ready.'));
 			return { ok: false };
 		}
+		const surface = snapshot.activeUI;
+		const wasOpen = surface === 'banner' || surface === 'dialog';
+		if (wasOpen) {
+			closeSurfaces();
+		}
+		const closeToken = surfaceActionToken;
+		let failed = false;
+		try {
+			if (blanket) {
+				handle[blanket]();
+			}
+			await handle.save();
+		} catch (error) {
+			failed = true;
+			emitError(error);
+		}
+		const recorded =
+			!failed && iabSaveRecorded(handle.getState?.(), beforeState.authority);
+		if (
+			wasOpen &&
+			!recorded &&
+			!disposed &&
+			surfaceActionToken === closeToken &&
+			kernel.getSnapshot().activeUI === 'none'
+		) {
+			restoreIABSurface(surface);
+		}
+		return { ok: recorded };
 	};
 
 	const acceptAll = (): Promise<SaveResult> =>
@@ -741,16 +820,16 @@ export const createConsentClientWith = function createConsentClientWith(
 			const snapshot = kernel.getSnapshot();
 			return isSnapshotIAB(snapshot)
 				? NO_VENDORS
-				: (snapshot.vendors?.declared ?? NO_VENDORS);
+				: resolveSessionDeclaredVendors(sessionOf(kernel), snapshot);
 		},
 		getOptOutState() {
-			return resolveOptOut(kernel.getSnapshot());
+			return resolveSessionOptOut(sessionOf(kernel), kernel.getSnapshot());
 		},
 		getSnapshot() {
 			return kernel.getSnapshot();
 		},
 		getVendorChoice() {
-			return kernel.getSnapshot().vendorChoice;
+			return resolveSessionVendorChoice(sessionOf(kernel), kernel.getSnapshot());
 		},
 		has(target: HasTarget | HasCondition<AllConsentNames>) {
 			return contractTwoHas(kernel.getSnapshot(), target);
@@ -892,6 +971,7 @@ export const createConsentClientWith = function createConsentClientWith(
 			} finally {
 				startingRuntime = false;
 			}
+			reportIABUnavailable(kernel.getSnapshot());
 			drainingRuntimeEvents = true;
 			try {
 				for (const notify of pendingRuntimeEvents) {
