@@ -1,20 +1,16 @@
 // Promise chains, not async functions, as in `./prompt/prompt.ts`.
 /* oxlint-disable promise/prefer-await-to-then, promise/prefer-await-to-callbacks, promise/prefer-catch */
 /**
- * The contract-2 stock UI (impl/sdk.md §4.2) on the Privacy Choices
- * surfaces: the banner in the container the session's layout resolves
- * (Card, Banner or Drawer) with its choices in place on Customize, the
- * "Your Privacy Choices" dialog, and the links required on every page.
- * The banner and the dialog are drawn with contract 1's parts from the
- * envelope (`envelopePanel`): the rights rows, the category group with
- * its vendor tables, the notice's action, the inline legal links and the
+ * The stock UI on the Privacy Choices surfaces: the banner in the container
+ * the session's layout resolves (Card, Banner or Drawer) with its choices in
+ * place on Customize, the "Your Privacy Choices" dialog, and the links
+ * required on every page. The banner and the dialog are drawn from the
+ * envelope (`envelopePanel`): the rights rows, the category group with its
+ * vendor tables, the notice's action, the inline legal links and the
  * optional Close.
  *
- * The container's class names and stylesheets load with its prompt module
- * (`./parts/load.ts`), the choices' parts with the options module, and the
- * dialog's with the dialog: on a script tag, from `inth.choices.js` and
- * its chunk `inth.choices-dialog.js`, which `inth.session.js` loads as
- * `inth.hosted.js` does, so neither carries any contract-2 code.
+ * On a script tag, `inth.session.js` bundles the session UI and is loaded on
+ * demand by `inth.hosted.js` (or `inth.iab.js`) when a surface needs to render.
  *
  * @packageDocumentation
  */
@@ -131,13 +127,13 @@ interface SessionUIBaseOptions {
 	 */
 	banner?: boolean | SessionBannerOptions;
 	/**
-	 * @deprecated Ignored. Every word comes from the policy pack; the
+	 * @deprecated Ignored. Every word comes from the resolved policy; the
 	 * site's own text goes in the project config's wording.
 	 */
 	text?: Readonly<Record<string, string>>;
 	/**
 	 * The site's legal links' URLs, when `/init` sends none. Their labels
-	 * are the pack's (`link.*`). The banner shows the Privacy and Cookie
+	 * come from the resolved policy (`link.*`). The banner shows the Privacy and Cookie
 	 * Policy in its description (`banner.legalLinks` picks), the dialog
 	 * its regime's one in its footer.
 	 */
@@ -298,10 +294,10 @@ const reportLoadError = (what: string) => (error: unknown) => {
 
 /**
  * Renders the stock banner, the Privacy Choices dialog and the required
- * links from a contract-2 session (impl/sdk.md §4.2). The required links
+ * links from a policies session. The required links
  * (rights, the notice at collection, the signal line and the settings
  * link carrying an objectable notice) mount whatever `banner` and
- * `dialog` say. Contract 1 keeps `mountConsentUI`.
+ * `dialog` say.
  *
  * @example
  * ```ts
@@ -322,7 +318,7 @@ export const mountSessionUI = function mountSessionUI(
 	if (options.text !== undefined) {
 		warnIgnored(
 			'text',
-			"[inth] A contract-2 session takes every word from the policy pack; the `text` you passed is ignored. Put the site's own wording in the project config."
+			"[inth] A policies session takes every word from the resolved policy; the `text` you passed is ignored. Put the site's own wording in the project config."
 		);
 	}
 	const bannerOptions =
@@ -333,7 +329,7 @@ export const mountSessionUI = function mountSessionUI(
 	) {
 		warnIgnored(
 			'container',
-			'[inth] A contract-2 session takes its container and edge style from the project config (the envelope); the `container` and `edgeStyle` you passed are ignored.'
+			'[inth] A policies session takes its container and edge style from the project config (the envelope); the `container` and `edgeStyle` you passed are ignored.'
 		);
 	}
 	const legalKeys =

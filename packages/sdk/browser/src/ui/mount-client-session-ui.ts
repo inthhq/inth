@@ -2,8 +2,8 @@
 /* oxlint-disable promise/prefer-await-to-then, promise/prefer-await-to-callbacks, promise/prefer-catch */
 /**
  * Adapts `mountSessionUI` (from `./session-ui` in ESM, or `inth.session.js`
- * on a script tag) to {@link ConsentUIHandle} without importing `session-ui`
- * statically, so contract-1 builds never bundle the session UI.
+ * on a script tag) to {@link ConsentUIHandle} lazily so the UI chunk only
+ * downloads when a consent surface needs to render.
  *
  * @packageDocumentation
  * @internal

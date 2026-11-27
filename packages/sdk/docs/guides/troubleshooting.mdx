@@ -128,7 +128,7 @@ Whether that retry can succeed on the same page depends on how the chunk loads:
 
 | How the chunk loads | Retry on the same page |
 | --- | --- |
-| Script tag (`inth.hosted.js`, `inth.choices.js`, `inth.choices-dialog.js`) | Always sends a new request. These are classic scripts, and each retry has its own URL (`inth-retry=<n>`), so an error response the browser cached does not answer it. |
+| Script tag (`inth.hosted.js`, `inth.session.js`) | Always sends a new request. These are classic scripts, and each retry has its own URL (`inth-retry=<n>`), so an error response the browser cached does not answer it. |
 | webpack and rspack builds, including Next.js with webpack | Always sends a new request. The bundler's runtime forgets a failed chunk. |
 | Native `import()`: Vite, Rollup, the Angular CLI, Astro, SvelteKit, Nuxt, TanStack Start, in Firefox 155 or later, Chrome 156 or later, or Safari | Sends a new request for the chunk. |
 | Native `import()` in earlier Chromium or Firefox | These browsers keep a failed module for the life of the page. Inth loads the chunk again from its URL with `inth-retry=<n>` added. That works when nothing else imports the chunk by its plain URL, such as Astro's banner chunk. It does not work when another chunk imports it by its plain URL, such as Astro's engine chunk, or when the bundler renamed the chunk's exports. |
