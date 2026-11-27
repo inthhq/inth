@@ -159,9 +159,9 @@ export type SessionUIOptions = SessionUIBaseOptions &
 				 * Opens the page's own settings, which must render every
 				 * objection switch (§4.6). The settings link and the banner's
 				 * settings button call it; without it the settings link
-				 * delivers nothing.
+				 * delivers nothing and attempting to open preferences warns once.
 				 */
-				onOpenSettings: () => void;
+				onOpenSettings?: () => void;
 		  }
 	);
 
@@ -335,11 +335,17 @@ export const mountSessionUI = function mountSessionUI(
 		viewportWidth: window.innerWidth,
 	});
 	const openOwn = ownSettings ? undefined : options.onOpenSettings;
-	if (!(ownSettings || openOwn)) {
-		console.error(
-			'@inth/sdk: mountSessionUI with dialog: false needs onOpenSettings; the settings link delivers nothing without it.'
+	let warnedNoSettings = false;
+	const warnNoSettings = (): void => {
+		if (warnedNoSettings) {
+			return;
+		}
+		warnedNoSettings = true;
+		// oxlint-disable-next-line no-console -- Authoring-time diagnostic.
+		console.warn(
+			'@inth/sdk: `dialog: false` has no `onOpenSettings` handler; preferences cannot be opened.'
 		);
-	}
+	};
 	const styleText = [
 		stylesOn ? `${stylesheet}\n${SESSION_CSS}` : '',
 		options.theme ? generateThemeCSS(options.theme) : '',
@@ -532,7 +538,11 @@ export const mountSessionUI = function mountSessionUI(
 		},
 		openSettings() {
 			if (!ownSettings) {
-				openOwn?.();
+				if (openOwn) {
+					openOwn();
+				} else {
+					warnNoSettings();
+				}
 				return;
 			}
 			if (dialogOpen) {
@@ -579,7 +589,11 @@ export const mountSessionUI = function mountSessionUI(
 		},
 		openSettings() {
 			if (!ownSettings) {
-				openOwn?.();
+				if (openOwn) {
+					openOwn();
+				} else {
+					warnNoSettings();
+				}
 				return;
 			}
 			const state = controller.getState();

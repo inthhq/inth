@@ -292,6 +292,12 @@ const hasSessionConsented = function hasSessionConsented(
 	return hasSessionChoice(kernel) || session.state.acknowledgements.length > 0;
 };
 
+const isRuntimeContract = (value: unknown): value is RuntimeContract =>
+	typeof value === 'object' &&
+	value !== null &&
+	(value as { contract?: unknown }).contract === 2 &&
+	typeof (value as { createKernel?: unknown }).createKernel === 'function';
+
 const resolveClientContract = function resolveClientContract(
 	contract: ScriptTagClientOptions['contract'],
 	context: CreateConsentClientContext,
@@ -308,7 +314,12 @@ const resolveClientContract = function resolveClientContract(
 		}
 		return context.resolvePoliciesContract();
 	}
-	return contract;
+	if (isRuntimeContract(contract)) {
+		return contract;
+	}
+	throw new Error(
+		`${pkg}: invalid \`contract\` option ${JSON.stringify(contract)}. Pass 'policies' on a script tag or policyPacks() in ES modules.`
+	);
 };
 
 /**

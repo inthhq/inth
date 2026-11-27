@@ -53,6 +53,65 @@ const blockUntilChoiceOf = (
 	(typeof banner === 'object' ? banner.blockUntilChoice : undefined) ??
 	client.options.presentation?.prompt?.blockUntilChoice;
 
+const BANNER_TEXT_OVERRIDES = [
+	'title',
+	'description',
+	'acceptButtonText',
+	'rejectButtonText',
+	'customizeButtonText',
+] as const;
+
+/**
+ * Log one warning per UI option the session UI ignores. `scrollLock` and
+ * `trapFocus` stay silent (they were IAB-only under contract 1).
+ */
+const warnIgnoredUIOptions = function warnIgnoredUIOptions(
+	options: ConsentUIOptions | undefined
+): void {
+	if (!options) {
+		return;
+	}
+	const warn = (name: string): void => {
+		// oxlint-disable-next-line no-console -- Authoring-time diagnostic.
+		console.warn(
+			`@inth/sdk: UI option \`${name}\` is ignored with the policies contract.`
+		);
+	};
+	if (options.stylesheetUrls !== undefined) {
+		warn('stylesheetUrls');
+	}
+	if (options.trigger !== undefined && options.trigger !== false) {
+		warn('trigger');
+	}
+	if (options.disableAnimation !== undefined) {
+		warn('disableAnimation');
+	}
+	if (typeof options.banner === 'object') {
+		if (options.banner.disableAnimation !== undefined) {
+			warn('banner.disableAnimation');
+		}
+		if (options.banner.hideBranding !== undefined) {
+			warn('banner.hideBranding');
+		}
+		for (const key of BANNER_TEXT_OVERRIDES) {
+			if (options.banner[key] !== undefined) {
+				warn(`banner.${key}`);
+			}
+		}
+	}
+	if (typeof options.dialog === 'object') {
+		if (options.dialog.disableAnimation !== undefined) {
+			warn('dialog.disableAnimation');
+		}
+		if (options.dialog.hideBranding !== undefined) {
+			warn('dialog.hideBranding');
+		}
+		if (options.dialog.legalLinks !== undefined) {
+			warn('dialog.legalLinks');
+		}
+	}
+};
+
 /**
  * Map `ConsentUIOptions` and client options onto the equivalent
  * `SessionUIOptions` supported by `mountSessionUI`.
@@ -113,7 +172,6 @@ export const toSessionUIOptions = function toSessionUIOptions(
 		return {
 			...base,
 			dialog: false,
-			onOpenSettings: undefined as unknown as () => void,
 		};
 	}
 	return {
@@ -225,6 +283,8 @@ export const mountClientSessionUI = function mountClientSessionUI(
 			}
 		);
 	};
+
+	warnIgnoredUIOptions(uiOptions);
 
 	const unsubscribe = client.subscribe(() => {
 		if (!destroyed && !mounted && !failedMount && retryTimer === null) {

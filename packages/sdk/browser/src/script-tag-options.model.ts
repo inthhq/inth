@@ -20,6 +20,7 @@ export const MANUAL_ATTRIBUTE = 'data-manual';
 const CONTRACTS: ReadonlySet<string> = new Set<ConsentContractName>([
 	'policies',
 ]);
+const warnedContractElements = new WeakSet<Element>();
 const MODES: ReadonlySet<string> = new Set<ConsentModeName>([
 	'hosted',
 	'manifest',
@@ -137,8 +138,16 @@ export const readScriptOptions = function readScriptOptions(
 		options.mode = mode as ConsentModeName;
 	}
 	const contract = element.getAttribute('data-contract');
-	if (contract && CONTRACTS.has(contract)) {
-		options.contract = contract as ConsentContractName;
+	if (contract !== null) {
+		if (CONTRACTS.has(contract)) {
+			options.contract = contract as ConsentContractName;
+		} else if (!warnedContractElements.has(element)) {
+			warnedContractElements.add(element);
+			// oxlint-disable-next-line no-console -- Authoring-time diagnostic.
+			console.warn(
+				`@inth/sdk: unknown data-contract=${JSON.stringify(contract)}; expected "policies". Running the default engine.`
+			);
+		}
 	}
 	const manifestUrl = element.getAttribute('data-manifest-url');
 	if (manifestUrl) {
@@ -194,7 +203,11 @@ export const readScriptOptions = function readScriptOptions(
 	}
 	if (Object.keys(surfaceOptions).length > 0) {
 		ui.banner = { ...surfaceOptions };
-		ui.dialog = { ...surfaceOptions };
+		if (!options.contract) {
+			ui.dialog = { ...surfaceOptions };
+		} else if (surfaceOptions.hideBranding !== undefined) {
+			ui.dialog = { hideBranding: surfaceOptions.hideBranding };
+		}
 	}
 	if (Object.keys(ui).length > 0) {
 		options.ui = ui;
