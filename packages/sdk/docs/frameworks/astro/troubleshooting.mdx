@@ -8,7 +8,7 @@ group: frameworks
 
 **Check.** The error reads `manifest() resolves each visitor on the server and injects an on-demand route at /api/inth/[...path]`. `manifest()` is the default mode, and `astro build` stops when no adapter can serve its route.
 
-**Fix.** Add your host's adapter and set `output: 'server'`. For a static site, set `inth({ mode: hosted() })` or `inth({ mode: manifest({ resolve: 'browser' }) })`. See [Rendering and deployment](/docs/frameworks/astro/rendering).
+**Fix.** Add your host's adapter and set `output: 'server'`. For a static site, set `inth({ mode: hosted() })`. See [Rendering and deployment](/docs/frameworks/astro/rendering).
 
 ## The config fails with "is a function"
 
@@ -64,7 +64,7 @@ Find `@inth/astro` in the `Integrations` section and check `astro:config:setup`.
 
 ## Why is there no banner?
 
-**Check.** In DevTools Network, inspect `/v1/consent/init` (or `Astro.locals.inth.snapshot.policyRule`) to see which policy matched.
+**Check.** In DevTools Network, inspect `/v1/consent/init` (or `Astro.locals.inth.firstPaint`) to see which policy matched.
 
 **Fix.** Work through these causes in order:
 
@@ -188,11 +188,11 @@ On server output, location comes from host headers (`cf-ipcountry`, `x-vercel-ip
 
 ## The banner comes back after a tap, and the choice is not saved
 
-**Check.** Open the console. A warning that starts with `@inth/astro: the consent engine failed to load` or `@inth/astro: the consent banner failed to load` means the browser could not download one of Inth's script chunks, for example during a dropped connection or a failed deploy. The banner loads its chunks on the first tap, or earlier when the page is idle.
+**Check.** Open the console. A warning that starts with `@inth/astro: the consent engine failed to load` means the browser could not download one of Inth's script chunks, for example during a dropped connection or a failed deploy.
 
-After a failed download, the banner shows again and the visitor can tap again. Each tap tries the download again. Firefox 155 or later, Chrome 156 or later, and Safari send a new request for the chunk. Earlier Chromium and Firefox remember a failed chunk for the life of the page, so Inth loads it again from its URL with `inth-retry=<n>` added. That recovers the banner's chunk (`mount-prompt`), whose download now succeeds on the first tap. It cannot recover the engine chunk in those browsers: the banner's chunk imports the engine by its plain URL, which stays failed. A chunk whose own dependency failed stays failed in every browser. Until a retry succeeds, the choice is not recorded, and every consent gate stays closed. Inth does not reload the page to recover, because a reload would discard anything the visitor typed into your page. The banner shows no message about the failure.
+After a failed download, the banner stays open and the visitor can tap again once the connection recovers. Until the engine loads, the choice is not recorded, and every consent gate stays closed. Inth does not reload the page to recover, because a reload would discard anything the visitor typed into your page.
 
-**Fix.** None in the page. The next page load downloads the chunk again, and the visitor's choice is recorded when they choose on that page. If the warnings come from a deploy, keep the previous build's `/_astro/` files available until cached pages that link to them expire. A server or CDN that rejects unknown query parameters must accept `inth-retry`. See [a consent chunk fails to load](/docs/guides/troubleshooting#a-consent-chunk-fails-to-load) for how React, Vue, Svelte, Angular and the script tag retry.
+**Fix.** None in the page. The next page load downloads the chunk again, and the visitor's choice is recorded when they choose on that page. If the warnings come from a deploy, keep the previous build's `/_astro/` files available until cached pages that link to them expire.
 
 ## More help
 

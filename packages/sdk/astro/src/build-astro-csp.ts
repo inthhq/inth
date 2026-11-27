@@ -29,6 +29,7 @@
 
 import { applyExperimentTheme } from '@inth/sdk/engine';
 import { isIABConfigured } from '@inth/sdk/runtime';
+import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
 
 import {
 	INLINE_IAB_STYLES_CSS,
@@ -109,6 +110,7 @@ export const buildInlineCodeHashes = async function buildInlineCodeHashes(
 				];
 	const styles = [
 		...new Set([
+			SESSION_CSS,
 			...firstPaint,
 			iab ? INLINE_PARTS_STYLES_CSS : '',
 			iab ? INLINE_IAB_STYLES_CSS : '',

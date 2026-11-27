@@ -1,5 +1,6 @@
 ---
 import { isIABConfigured } from '@inth/sdk/runtime';
+import { projectFirstPaint } from '@inth/sdk/ui/utils/envelope-controller';
 import {
 	INLINE_IAB_STYLES_CSS,
 	INLINE_IAB_STYLES_ID,
@@ -8,9 +9,9 @@ import {
 	INLINE_PARTS_STYLES_CSS,
 	INLINE_PARTS_STYLES_ID,
 	markStylesEmitted,
-	promptContainerType,
 	promptFirstPaintSheets,
 	sessionLinksSheets,
+	sessionPresentation,
 } from '@inth/astro/server';
 import type { PromptContainerType } from '@inth/astro/server';
 
@@ -22,74 +23,64 @@ interface Props {
 	 * rendered with `force` or a cached page that renders it later.
 	 */
 	force?: boolean;
-	/**
-	 * The prompt's container, when the prompt resolved it: a contract-2
-	 * prompt lays out from its envelope, not the snapshot's policy.
-	 */
-	container?: PromptContainerType;
-	/**
-	 * Contract 2: the page's session decides. Its banner's container comes
-	 * from the envelope (`container`), and without a server-painted banner
-	 * the page carries no prompt sheets: the browser loads the one
-	 * container the envelope names when its banner opens. Unset, a page
-	 * whose `/init` answered contract 2 counts as a session page.
-	 */
-	session?: boolean;
-	/**
-	 * Contract 2: the server rendered required links with no banner, so inline
-	 * only the theme tokens and the links/hidden sheet.
-	 */
+	/** The prompt's container resolved from the session envelope, or `null` when no banner renders. */
+	container?: PromptContainerType | null;
+	/** The server rendered required links with no banner. */
 	sessionLinks?: boolean;
 }
 
 const { inth } = Astro.locals;
-const session =
-	Astro.props.session ?? inth?.config.initialFirstPaint !== undefined;
-const sessionLinks = session && Astro.props.sessionLinks === true;
-// A visitor the server shows no banner, such as one with a stored choice,
-// gets no first-paint rules: the dialog, which builds on them, adds them
-// when it opens. A page shared by every visitor (prerendered, or no policy
-// yet) may still show one, and IAB sites keep both sheets.
-// A session page carries prompt sheets with its banner, or only the small
-// links sheet when it paints required links without a banner.
-const needed = session
-	? (Astro.props.force === true && Astro.props.container !== undefined) ||
-		sessionLinks
-	: Astro.props.force === true ||
-		inth === undefined ||
-		inth.shouldShowBanner ||
-		inth.prerendered ||
-		!inth.hasPolicy ||
-		isIABConfigured(inth.options.iab);
+const iabConfigured = isIABConfigured(inth?.options.iab);
+
+// When rendered from `<ConsentScript />` in `<head>` (no `container` prop),
+// derive the container from `inth.firstPaint` so the exact container sheets
+// land in `<head>` before first paint. An explicit `container={null}` from
+// `<ConsentBanner />` means no banner is painted on the server.
+let derivedContainer: PromptContainerType | null = Astro.props.container ?? null;
+let derivedLinks = Astro.props.sessionLinks === true;
+if (
+	Astro.props.container === undefined &&
+	!derivedLinks &&
+	inth?.firstPaint
+) {
+	const state = projectFirstPaint({
+		...inth.firstPaint,
+		presentation: sessionPresentation(inth.options.presentation),
+	});
+	if (state.banner && state.layout) {
+		derivedContainer = state.layout.desktop.type;
+	} else if (
+		state.persistent.settings !== undefined ||
+		state.persistent.rights.length > 0 ||
+		state.persistent.noticeAtCollection !== undefined ||
+		state.persistent.signalStatus !== undefined
+	) {
+		derivedLinks = true;
+	}
+}
+
+const needed =
+	Astro.props.force === true ||
+	derivedContainer !== null ||
+	derivedLinks ||
+	iabConfigured;
 const emit =
 	inth?.options.inlineStyles === true &&
 	needed &&
 	markStylesEmitted(Astro.locals);
 const nonce = Astro.props.nonce ?? inth?.nonce;
-// A page that knows its policy carries the prompt's shell and the one
-// container it shows (Card, Banner or Drawer), as React's banner does. One
-// that does not yet, which the browser renders the prompt into later,
-// carries `first-paint`, which holds every container. A session page only
-// ever carries its envelope's container, or the links sheet without one.
-const container = emit
-	? (Astro.props.container ??
-		(!session && inth?.hasPolicy
-			? promptContainerType(inth.snapshot, inth.options)
-			: null))
-	: null;
+const container = emit ? derivedContainer : null;
 let containerSheets: ReturnType<typeof promptFirstPaintSheets> = [];
 if (container) {
 	containerSheets = promptFirstPaintSheets(container);
-} else if (emit && sessionLinks) {
+} else if (emit && derivedLinks) {
 	containerSheets = sessionLinksSheets();
 }
-// The IAB banner renders the shared parts (branding, actions, legal links)
-// beside its own rules, which `first-paint` already carries.
-const iab = emit && isIABConfigured(inth?.options.iab);
+const iab = emit && iabConfigured;
 ---
 
 {
-	emit && !container && !sessionLinks && (
+	emit && !container && !derivedLinks && (
 		<style
 			is:inline
 			data-inth-styles={INLINE_STYLES_ID}

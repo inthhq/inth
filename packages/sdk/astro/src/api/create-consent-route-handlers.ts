@@ -1,38 +1,34 @@
 /**
- * Route handlers for `${routePrefix}/v1/consent/init` and `${routePrefix}/v1/consent/manifest`.
- *
- * The routes themselves live in `@inth/sdk/server`
- * (`createConsentRouteHandler`), shared with the Next.js, Nuxt, SvelteKit
- * and TanStack Start adapters. This module mounts them for Astro: it maps
- * the integration's resolved options onto the handler, applies the
- * configured locale, and registers detached work with the adapter's
- * `waitUntil` from `locals`.
+ * Schema-3 route handlers for `${routePrefix}/v1/consent/manifest`,
+ * `${routePrefix}/v1/consent/wording`, and `${routePrefix}/v1/consent/init`.
  */
 
 import { extractConsentRequestInputs } from '@inth/sdk/schema/types';
 import {
-	createConsentRouteHandler,
+	parseV3Manifest,
+	parseV3Wording,
+	V3_ROUTES,
+} from '@inth/sdk/schema/v3';
+import type { V3InitQuery, V3Manifest, V3Wording } from '@inth/sdk/schema/v3';
+import {
+	MANIFEST_PASSTHROUGH_HEADERS,
 	readWaitUntil,
-	resolveServerMode,
+	resolveRequestProjectUrl,
+	trimPathSlashes,
 } from '@inth/sdk/server';
-import type { ConsentRouteFetchGvl, ManifestFetch } from '@inth/sdk/server';
+import type { ManifestFetch } from '@inth/sdk/server';
+import { createManifestTransport } from '@inth/sdk/session';
+import type { FetchLike } from '@inth/sdk/session';
 
 import type { InthResolvedOptions } from '../inth-options.model';
-import { absoluteManifestUrl } from '../libs/absolute-manifest-url';
 
 /**
- * The per-request context a route or the middleware can pass so a
- * background refresh is registered with the platform. Astro adapters that
- * cancel detached work after the response expose `waitUntil` on it
- * (Cloudflare); anything else is left alone.
+ * The per-request context a route or the middleware can pass so detached work
+ * is registered with the platform's `waitUntil`.
  */
 export interface RequestLifetime {
 	locals?: unknown;
-	/**
-	 * The path below the route, from its rest parameter (`params.path` for
-	 * `[...path]`). Without it the route is a fixed mount: a `GET` that
-	 * does not end in `/manifest` is init.
-	 */
+	/** Path below the route, from its rest parameter (`params.path` for `[...path]`). */
 	path?: string;
 }
 
@@ -42,160 +38,309 @@ interface AdapterLocals {
 }
 
 /**
- * Hands a promise to the `waitUntil` an Astro adapter exposes, so a
- * background refresh outlives the response on runtimes that would cancel
- * it. The Cloudflare adapter puts the execution context on
- * `locals.cfContext` from Astro 6, and on `locals.runtime.ctx` before that.
- * A no-op where there is neither.
+ * Hands a promise to the `waitUntil` an Astro adapter exposes (Cloudflare
+ * `locals.cfContext` on Astro 6+, `locals.runtime.ctx` on Astro 5).
  */
 export const waitUntilFromLocals = function waitUntilFromLocals(
 	revalidation: Promise<void>,
 	locals: unknown
 ): void {
 	const adapterLocals = locals as AdapterLocals | undefined;
-	// `cfContext` first: the Astro 6 adapter keeps a `runtime.ctx` getter that
-	// throws, so it is only read when there is no `cfContext`.
 	const waitUntil =
 		readWaitUntil(adapterLocals?.cfContext) ??
 		readWaitUntil(adapterLocals?.runtime?.ctx);
 	waitUntil?.(revalidation);
 };
 
-/** Options accepted by the route handler factory. */
+/** Options accepted by {@link createConsentRouteHandlers}. */
 export interface ConsentRouteHandlerOptions {
 	options: InthResolvedOptions;
 	/** Override fetch, mainly for tests. */
 	fetch?: ManifestFetch;
-	/**
-	 * Fetches the Global Vendor List when the resolved policy is IAB.
-	 * Defaults to the shared server cache, with a deadline on the upstream
-	 * request.
-	 */
-	fetchGvl?: ConsentRouteFetchGvl;
-	/**
-	 * Receives the promise of detached work started by this request (a
-	 * background manifest revalidation, a session report), so the host can
-	 * keep it alive past the response on runtimes that stop detached work
-	 * once a response is sent (a platform `waitUntil`, for example). The
-	 * promise never rejects. Defaults to the adapter's `waitUntil` on
-	 * `locals` when the route passes them.
-	 */
+	/** Keeps detached work alive past the response. */
 	onBackgroundRevalidate?: (revalidation: Promise<void>) => void;
 }
 
+const INIT_PATH = trimPathSlashes(V3_ROUTES.init);
+const MANIFEST_PATH = trimPathSlashes(V3_ROUTES.manifest);
+const WORDING_PATH = trimPathSlashes(V3_ROUTES.wording);
+const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);
+
+interface CachedManifestEntry {
+	manifest: V3Manifest;
+	headers: Record<string, string>;
+}
+
+const routeManifestCache = new Map<string, CachedManifestEntry>();
+const routeWordingCache = new Map<string, V3Wording>();
+
+/** Clear the process-level schema-3 route manifest and wording caches (tests). @internal */
+export const clearAstroRouteCaches = function clearAstroRouteCaches(): void {
+	routeManifestCache.clear();
+	routeWordingCache.clear();
+};
+
+const isOnRoute = function isOnRoute(url: string, prefix: string): boolean {
+	const normalized = prefix.endsWith('/') ? prefix.slice(0, -1) : prefix;
+	const [path = ''] = url.split(/[?#]/u);
+	return path === normalized || path.startsWith(`${normalized}/`);
+};
+
+const combineTerritory = (
+	country?: string,
+	region?: string
+): string | undefined => {
+	if (!country) {
+		return undefined;
+	}
+	const upper = country.toUpperCase();
+	return region ? `${upper}-${region.toUpperCase()}` : upper;
+};
+
+const trimTrailingSlash = (url: string): string =>
+	url.endsWith('/') ? url.slice(0, -1) : url;
+
+const notFound = () => Response.json({ error: 'Not found' }, { status: 404 });
+
 /**
- * Build the `init` and `manifest` route handlers, the ones behind the
- * injected route.
- *
- * With `routePrefix: false` the browser never calls a route you build from
- * these: a page the server resolved inits again through the backend's
- * `/v1/consent/init`. Mount them for other clients, or let browser resolution fetch
- * the manifest from them with
- * `manifest({ resolve: 'browser', manifestUrl: '/api/inth/v1/consent/manifest' })`.
- * To have the browser use the route for init, keep the injected route
- * and change its path with `routePrefix`.
- *
- * @param handlerOptions - Integration options plus test seams.
- * @returns `init`, `manifest`, and a `GET` that dispatches between them by
- * the path below the route, and answers 404 for any other path.
- * @example
- * ```ts
- * // src/pages/api/inth/[...path].ts, with routePrefix: false and
- * // mode: manifest({ resolve: 'browser', manifestUrl: '/api/inth/v1/consent/manifest' })
- * import options from 'virtual:inth/options';
- * import { createConsentRouteHandlers } from '@inth/astro/server';
- *
- * const handlers = createConsentRouteHandlers({ options });
- * export const GET = ({ locals, params, request }) =>
- *   handlers.GET(request, { locals, path: params.path });
- * ```
+ * Build the schema-3 `manifest`, `wording`, and `init` route handlers behind
+ * the injected `${routePrefix}/[...path]` route.
  */
 export const createConsentRouteHandlers = function createConsentRouteHandlers(
 	handlerOptions: ConsentRouteHandlerOptions
 ) {
 	const { i18n, mode, projectUrl, routePrefix } = handlerOptions.options;
-	const { route } = resolveServerMode({
-		adapter: '@inth/astro',
-		mode,
-		projectUrl,
-		routePrefix,
-	});
-	const handle = createConsentRouteHandler({
-		...route,
-		adapter: '@inth/astro',
-		fetch: handlerOptions.fetch,
-		fetchGvl: handlerOptions.fetchGvl,
-		manifestUrl: route.manifestUrl ?? absoluteManifestUrl(mode),
-		routePrefix,
-	});
-	const locale = i18n?.locale;
-	// The same override the SSR path applies, so both resolve one language,
-	// and one set of vendor-list translations.
-	const inputsFor = (request: Request) =>
-		locale
-			? extractConsentRequestInputs(request.headers, { language: locale })
-			: undefined;
-
-	const waitUntilFor = function waitUntilFor(
-		lifetime: RequestLifetime | undefined
-	): ((task: Promise<void>) => void) | undefined {
-		if (handlerOptions.onBackgroundRevalidate) {
-			return handlerOptions.onBackgroundRevalidate;
+	const manifestMode = mode.type === 'manifest' ? mode : undefined;
+	const configuredBackend = manifestMode?.projectUrl ?? projectUrl;
+	const configuredManifestUrl = manifestMode?.manifestUrl;
+	if (routePrefix !== undefined) {
+		for (const candidate of [configuredBackend, configuredManifestUrl]) {
+			if (
+				candidate &&
+				candidate.startsWith('/') &&
+				!candidate.startsWith('//') &&
+				isOnRoute(candidate, routePrefix)
+			) {
+				throw new TypeError(
+					`@inth/astro: ${candidate} points inside routePrefix ${routePrefix}, which would loop.`
+				);
+			}
 		}
-		return lifetime
-			? (task) => waitUntilFromLocals(task, lifetime.locals)
-			: undefined;
+	}
+
+	const fetchImpl = (handlerOptions.fetch ??
+		globalThis.fetch.bind(globalThis)) as typeof globalThis.fetch;
+
+	const resolveBackend = (request: Request): string => {
+		if (!configuredBackend) {
+			throw new Error('@inth/astro: pass projectUrl or manifestUrl.');
+		}
+		const resolved = resolveRequestProjectUrl(configuredBackend, {
+			headers: request.headers,
+			requestUrl: request.url,
+		});
+		if (!resolved) {
+			throw new Error('@inth/astro: invalid projectUrl.');
+		}
+		return trimTrailingSlash(resolved);
 	};
 
-	/**
-	 * `GET ${routePrefix}/v1/consent/init` — a resolved `InitOutput`, never cached.
-	 *
-	 * @param lifetime - The route's `{ locals }`, so detached work can be
-	 * registered with the adapter's `waitUntil`.
-	 */
-	const init = function init(
+	const resolveManifestUrl = (request: Request): string => {
+		if (configuredManifestUrl) {
+			const resolved = resolveRequestProjectUrl(configuredManifestUrl, {
+				headers: request.headers,
+				requestUrl: request.url,
+			});
+			if (!resolved) {
+				throw new Error('@inth/astro: invalid manifestUrl.');
+			}
+			return resolved;
+		}
+		return `${resolveBackend(request)}${V3_ROUTES.manifest}`;
+	};
+
+	const loadManifestEntry = async (
+		request: Request
+	): Promise<CachedManifestEntry> => {
+		if (manifestMode?.snapshot) {
+			return { headers: {}, manifest: manifestMode.snapshot };
+		}
+		const targetUrl = resolveManifestUrl(request);
+		const cached = routeManifestCache.get(targetUrl);
+		if (
+			cached &&
+			(cached.manifest.validUntil === null ||
+				Date.now() <= Date.parse(cached.manifest.validUntil))
+		) {
+			return cached;
+		}
+		const response = await fetchImpl(targetUrl, {
+			headers: { accept: 'application/json', ...manifestMode?.headers },
+			method: 'GET',
+		});
+		if (!response.ok) {
+			throw new Error(
+				`@inth/astro: failed to fetch manifest from ${targetUrl} (${response.status}).`
+			);
+		}
+		const parsed = parseV3Manifest(await response.json());
+		const headers: Record<string, string> = {};
+		for (const name of MANIFEST_PASSTHROUGH_HEADERS) {
+			const value = response.headers.get(name);
+			if (value) {
+				headers[name] = value;
+			}
+		}
+		const entry = { headers, manifest: parsed };
+		routeManifestCache.set(targetUrl, entry);
+		return entry;
+	};
+
+	const manifest = async function manifest(
 		request: Request,
-		lifetime?: RequestLifetime
+		_lifetime?: RequestLifetime
 	): Promise<Response> {
-		return handle(request, {
-			inputs: inputsFor(request),
-			route: 'init',
-			waitUntil: waitUntilFor(lifetime),
+		const entry = await loadManifestEntry(request);
+		const headers = new Headers({
+			'content-type': 'application/json',
+			...entry.headers,
+		});
+		const { etag } = entry.headers;
+		if (etag && request.headers.get('if-none-match') === etag) {
+			return new Response(null, { headers, status: 304 });
+		}
+		return new Response(JSON.stringify(entry.manifest), { headers });
+	};
+
+	const wording = async function wording(
+		request: Request,
+		_lifetime?: RequestLifetime
+	): Promise<Response> {
+		const url = new URL(request.url);
+		const lang = url.searchParams.get('lang') ?? '';
+		const set = url.searchParams.get('set') ?? '';
+		const backend = resolveBackend(request);
+		const cacheKey = `${backend}\u0000${set}\u0000${lang}`;
+		let body = routeWordingCache.get(cacheKey);
+		if (!body) {
+			const qs = new URLSearchParams();
+			if (lang) {
+				qs.set('lang', lang);
+			}
+			if (set) {
+				qs.set('set', set);
+			}
+			const targetUrl = `${backend}${V3_ROUTES.wording}${qs.size > 0 ? `?${qs.toString()}` : ''}`;
+			const response = await fetchImpl(targetUrl, {
+				headers: { accept: 'application/json', ...manifestMode?.headers },
+				method: 'GET',
+			});
+			if (!response.ok) {
+				return new Response(null, { status: response.status });
+			}
+			body = parseV3Wording(await response.json());
+			routeWordingCache.set(cacheKey, body);
+		}
+		return Response.json(body, {
+			headers: { 'cache-control': 'public, max-age=31536000, immutable' },
 		});
 	};
 
-	/**
-	 * `GET ${routePrefix}/v1/consent/manifest` — the manifest, with its own cache headers.
-	 *
-	 * @param lifetime - The route's `{ locals }`, so a background manifest
-	 * refresh can be registered with the adapter's `waitUntil`.
-	 */
-	const manifest = function manifest(
+	const buildInitQuery = (
+		url: URL,
+		fallbackLanguage: string | undefined
+	): V3InitQuery => {
+		const query: V3InitQuery = {};
+		const age = url.searchParams.get('age');
+		const b = url.searchParams.get('b');
+		const lang =
+			url.searchParams.get('lang') ?? i18n?.locale ?? fallbackLanguage;
+		if (age) {
+			query.age = age;
+		}
+		if (b) {
+			query.b = b;
+		}
+		if (lang) {
+			query.lang = lang;
+		}
+		return query;
+	};
+
+	const seedManifestCache = (backend: string): Map<string, V3Manifest> => {
+		const manifestCache = new Map<string, V3Manifest>();
+		if (manifestMode?.snapshot) {
+			manifestCache.set(backend, manifestMode.snapshot);
+		} else {
+			const cached = routeManifestCache.get(`${backend}${V3_ROUTES.manifest}`);
+			if (cached) {
+				manifestCache.set(backend, cached.manifest);
+			}
+		}
+		return manifestCache;
+	};
+
+	const init = async function init(
 		request: Request,
-		lifetime?: RequestLifetime
+		_lifetime?: RequestLifetime
 	): Promise<Response> {
-		return handle(request, {
-			route: 'manifest',
-			waitUntil: waitUntilFor(lifetime),
+		const url = new URL(request.url);
+		const backend = resolveBackend(request);
+		const inputs = extractConsentRequestInputs(
+			request.headers,
+			i18n?.locale ? { language: i18n.locale } : undefined
+		);
+		const territory =
+			manifestMode?.territory === undefined
+				? (combineTerritory(
+						manifestMode?.inputs?.country,
+						manifestMode?.inputs?.region
+					) ?? combineTerritory(inputs.country, inputs.region))
+				: manifestMode.territory;
+		const transportOptions: Parameters<typeof createManifestTransport>[0] = {
+			backendURL: backend,
+			cache: seedManifestCache(backend),
+			fetch: fetchImpl as unknown as FetchLike,
+			headers: manifestMode?.headers,
+			wordingCache: routeWordingCache,
+		};
+		if (territory !== undefined) {
+			transportOptions.territory = territory;
+		}
+		const transport = createManifestTransport(transportOptions);
+		const output = await transport.init(buildInitQuery(url, inputs.language));
+		return Response.json(output, {
+			headers: { 'cache-control': 'private, no-store' },
 		});
 	};
 
-	/**
-	 * The catch-all route: `init` or `manifest` by the path below the
-	 * route, and 404 for anything else under the prefix.
-	 *
-	 * @param lifetime - The route's `{ locals, path }`.
-	 */
 	const GET = function GET(
 		request: Request,
 		lifetime?: RequestLifetime
 	): Promise<Response> {
-		return handle(request, {
-			inputs: inputsFor(request),
-			path: lifetime?.path,
-			waitUntil: waitUntilFor(lifetime),
-		});
+		if (!READ_METHODS.has(request.method.toUpperCase())) {
+			return Promise.resolve(
+				new Response(null, {
+					headers: { allow: 'GET, HEAD' },
+					status: 405,
+				})
+			);
+		}
+		const path =
+			lifetime?.path === undefined
+				? trimPathSlashes(new URL(request.url).pathname)
+				: trimPathSlashes(lifetime.path);
+		if (path === MANIFEST_PATH || path.endsWith('/manifest')) {
+			return manifest(request, lifetime);
+		}
+		if (path === WORDING_PATH || path.endsWith('/wording')) {
+			return wording(request, lifetime);
+		}
+		if (path === '' || path === INIT_PATH || path.endsWith('/init')) {
+			return init(request, lifetime);
+		}
+		return Promise.resolve(notFound());
 	};
 
-	return { GET, init, manifest };
+	return { GET, init, manifest, wording };
 };

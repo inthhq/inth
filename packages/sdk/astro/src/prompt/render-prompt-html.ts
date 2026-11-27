@@ -1,6 +1,6 @@
 /**
- * The server half of the consent prompt: its first-paint
- * stylesheets and its markup as HTML. Only the server render imports it.
+ * The server half of the consent prompt: its first-paint stylesheets and its
+ * session markup as HTML. Only the server render imports it.
  *
  * @internal
  */
@@ -18,7 +18,7 @@ import * as triggerSheet from '@inth/sdk/ui/styles/sheets/trigger';
 import type { StyleSheet } from '../parts/insert-sheets';
 import { toHTML } from '../parts/vnode.model';
 import type { VElement } from '../parts/vnode.model';
-import type { PromptContainerType, PromptModel } from './prompt.model';
+import type { PromptContainerType } from './prompt.model';
 import {
 	PROMPT_ID_PREFIX,
 	promptIds,
@@ -35,8 +35,8 @@ const CONTAINERS: Record<PromptContainerType, StyleSheet> = {
 };
 
 /**
- * Lets the `hidden` attribute hide a prerendered prompt, whose own
- * `display` would otherwise beat the user-agent rule.
+ * Lets the `hidden` attribute hide a prerendered prompt, whose own `display`
+ * would otherwise beat the user-agent rule.
  */
 const HIDDEN_SHEET: StyleSheet = {
 	css: '[data-testid=consent-banner-root][hidden]{display:none!important}',
@@ -44,12 +44,7 @@ const HIDDEN_SHEET: StyleSheet = {
 };
 
 /**
- * The sheets a page inlines once it knows the prompt's container, in
- * cascade order: the tokens, the buttons, the dialog trigger and the
- * ConsentGate placeholder (which a page may also render), the prompt's
- * shell, and the one container it shows. Never another container's.
- *
- * @param container - The desktop layout's container.
+ * The sheets a page inlines once it knows the prompt's container.
  */
 export const promptFirstPaintSheets = function promptFirstPaintSheets(
 	container: PromptContainerType
@@ -66,54 +61,27 @@ export const promptFirstPaintSheets = function promptFirstPaintSheets(
 };
 
 /**
- * The sheets a session page with no banner inlines for its required links
- * and page status region: only the theme tokens and the link/hidden rules.
+ * The sheets a session page with no banner inlines for its required links and
+ * page status region: only the theme tokens and the link/hidden rules.
  */
 export const sessionLinksSheets = function sessionLinksSheets(): StyleSheet[] {
 	return [tokensSheet, linksSheet];
 };
 
 /**
- * The page status region and the collapsed prompt on its desktop layout,
- * as HTML.
- *
- * @param model - From `resolvePromptModel`.
- * @param hidden - Ship it hidden, for a page every visitor shares.
- */
-export const renderPromptHTML = function renderPromptHTML(
-	model: PromptModel,
-	hidden: boolean
-): string {
-	const tree = renderPrompt(model, {
-		expanded: false,
-		ids: promptIds(PROMPT_ID_PREFIX),
-		layout: model.container.desktop,
-		panel: null,
-		phase: 'shown',
-		status: '',
-	});
-	const root: VElement = hidden
-		? {
-				...tree,
-				attrs: { ...tree.attrs, 'data-inth-visible': 'false', hidden: '' },
-			}
-		: tree;
-	return toHTML([renderPageStatus(model), root]);
-};
-
-/**
- * A contract-2 session's first paint as HTML: the page status region, the
- * banner on its desktop layout while a first layer is open, and the links
- * the envelope requires on every page.
+ * A policies session's first paint as HTML: the page status region, the banner
+ * on its desktop layout while a first layer is open, and the links the
+ * envelope requires on every page.
  *
  * @param model - From `resolveSessionPromptModel`.
+ * @param hidden - Ship the banner hidden on prerendered pages so returning
+ *   visitors never see a flash before the reveal script / client runs.
  */
 export const renderSessionPromptHTML = function renderSessionPromptHTML(
-	model: SessionPromptModel
+	model: SessionPromptModel,
+	hidden = false
 ): string {
-	// The options render in the browser, with their sheets, as contract
-	// 1's do: all-in-one shows them once they load.
-	const banner = model.session.banner
+	let banner: VElement | null = model.session.banner
 		? renderPrompt(model, {
 				expanded: false,
 				ids: promptIds(PROMPT_ID_PREFIX),
@@ -123,6 +91,12 @@ export const renderSessionPromptHTML = function renderSessionPromptHTML(
 				status: '',
 			})
 		: null;
+	if (banner && hidden) {
+		banner = {
+			...banner,
+			attrs: { ...banner.attrs, 'data-inth-visible': 'false', hidden: '' },
+		};
+	}
 	const required = renderRequiredLinks(model);
 	return toHTML([
 		renderPageStatus(model),

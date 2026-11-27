@@ -81,11 +81,9 @@ produces the same actions on every framework:
   (by default "Do not sell or share my data"). **OK** records that the
   visitor saw the notice. It records no consent and changes no permission.
 
-Under an opt-out rule, the prompt's opt-out link opens the sale-and-sharing
-rights row inside the prompt, where the visitor can opt out. The link never
-records an opt-out on its own and does not open the dialog. Programmatic calls
-to `client.optOut()` still opt out in one step and open the opt-out
-confirmation view (`OptOutConfirmation`) with its receipt.
+Under an opt-out policy, the prompt's opt-out link opens the sale-and-sharing
+rights row inside the prompt, where the visitor can opt out. Programmatic calls
+to `client.optOut()` press the policy envelope's opt-out right links directly.
 
 Under an opt-out rule while an opt-out is held, clicking **Accept All** on a
 choice banner opens the separate two-step opt-in confirmation dialog instead of

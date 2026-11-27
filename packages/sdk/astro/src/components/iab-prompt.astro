@@ -1,34 +1,7 @@
 ---
 /**
- * Server-rendered IAB TCF banner.
- *
- * The same deal as `<ConsentBanner />`: markup, copy and the purposes
- * summary are produced on the server with no framework JavaScript, and the
- * only client code is the delegated `data-inth-action` handler every banner
- * on the site already shares. `customize` opens the TCF preference centre
- * through `<IABConsentDialog />`'s island, so the TCF surface downloads
- * only when someone asks for it.
- *
- * The summary — which purposes, stacks and special features the banner
- * names, how many it leaves out, how many vendors there are — comes from
- * the shared model in `@inth/sdk/engine`, the same one the React, Svelte and Vue
- * banners read. Same DOM shape and the same `data-testid`s, so the
- * cross-framework parity gate compares like with like.
- *
- * The server renders it when it already has a policy and a vendor list.
- * Offline mode needs `iab.gvl` or `iab.gvlUrl` on the integration options.
- * Otherwise — a prerendered page in hosted or manifest mode, or a vendor
- * list that arrives later — it leaves a spot, and the browser renders the
- * banner there from the same model once it has both.
- *
- * ```astro
- * ---
- * import IABConsentBanner from '@inth/astro/components/iab-consent-banner.astro';
- * import IABConsentDialog from '@inth/astro/components/iab-consent-dialog.astro';
- * ---
- * <IABConsentBanner />
- * <IABConsentDialog />
- * ```
+ * Server-rendered IAB TCF banner for policies sessions with the `iab-tcf`
+ * adapter.
  */
 import { THEME_STYLE_ELEMENT_ID } from '@inth/sdk/ui/theme';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
@@ -66,41 +39,33 @@ if (!inth) {
 	);
 }
 
-const { snapshot } = inth;
-// An arm's theme overrides ride on the host theme: its tokens, its
-// `consentActions` and its `slots` all follow the assignment.
 const theme = applyExperimentTheme(
 	inth.options.theme,
 	inth.options.experiment,
-	snapshot.experiment
+	inth.experiment
 );
 const model = resolveIABPromptModel({
 	classNames: iabPromptClassNames,
 	disableAnimation: inth.options.disableAnimation,
-	// The arm is the host-resolved `variant`, already on the server snapshot.
+	iabState: inth.iabState,
+	isIabPolicy: inth.isIab,
+	language: inth.firstPaint?.view?.wording?.language ?? inth.inputs.language,
 	presentation: applyExperimentAssignment(
 		inth.options.presentation,
 		inth.options.experiment,
-		snapshot.experiment
+		inth.experiment
 	),
 	props,
-	snapshot,
 	theme,
 });
 const emitConfig = markConfigEmitted(Astro.locals);
 const colorSchemeScript = emitConfig
 	? buildColorSchemeScript(inth.options.colorScheme)
 	: '';
-const themeCSS = emitConfig
-	? buildThemeCSS(theme)
-	: '';
+const themeCSS = emitConfig ? buildThemeCSS(theme) : '';
 
-// No vendor list, no banner: every line of copy interpolates a count the
-// summary derives from it.
 const shouldRender =
 	inth.hasConsentUi && (force || inth.shouldShowBanner) && model.canRender;
-// A prerendered page is shared by every visitor, so it ships hidden and the
-// browser shows it after reading the visitor's own cookie.
 const hidden = inth.prerendered && !force;
 ---
 
@@ -148,11 +113,6 @@ const hidden = inth.prerendered && !force;
 }
 
 {
-	/*
-	 * No policy or no vendor list yet, but the browser may still owe a
-	 * banner once its own init and the vendor list arrive. It renders it
-	 * into this spot from the same model, props and class names.
-	 */
 	!shouldRender && (!inth.hasPolicy || !model.vendorListReady) && (
 		<div
 			hidden
@@ -195,7 +155,7 @@ const hidden = inth.prerendered && !force;
 		>
 			<div class={model.classes.cardShell}>
 				<Branding
-					branding={snapshot.branding}
+					branding="inth"
 					hide={props.hideBranding}
 					hostname={Astro.url.hostname}
 					noStyle={props.noStyle}
@@ -289,10 +249,6 @@ const hidden = inth.prerendered && !force;
 }
 
 {
-	/*
-	 * Right after the hidden banner, so a visitor with nothing stored sees it
-	 * in the first paint instead of after the module scripts load.
-	 */
 	shouldRender && hidden && (
 		<script
 			is:inline
@@ -307,8 +263,6 @@ const hidden = inth.prerendered && !force;
 }
 
 <script>
-	// One delegated listener, shared with `<ConsentBanner />` and every
-	// dialog trigger on the site. Astro bundles and dedupes it across pages.
 	import { attachBannerActions } from '@inth/astro/client';
 
 	attachBannerActions();
