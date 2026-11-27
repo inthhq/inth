@@ -101,6 +101,9 @@ const resolveOptionsCopy = function resolveOptionsCopy(
 	snapshot: ConsentSnapshot,
 	i18n: InthResolvedOptions['i18n']
 ): CompleteTranslations {
+	if (snapshot.translations) {
+		return resolveSurfaceTranslations(snapshot);
+	}
 	const messages = i18n?.messages;
 	if (!messages) {
 		return resolveSurfaceTranslations(snapshot);
@@ -109,14 +112,13 @@ const resolveOptionsCopy = function resolveOptionsCopy(
 		wordingLanguageOf(snapshot.wording) ??
 		snapshot.overrides.language ??
 		i18n.locale ??
-		snapshot.translations?.language ??
 		'en';
-	const [base] = lang.split('-');
+	const lower = lang.trim().toLowerCase();
+	const [base] = lower.split('-');
 	const picked =
-		messages[lang] ??
-		(base ? messages[base] : undefined) ??
-		(i18n.locale ? messages[i18n.locale] : undefined) ??
-		messages.en;
+		(Object.hasOwn(messages, lang) ? messages[lang] : undefined) ??
+		(Object.hasOwn(messages, lower) ? messages[lower] : undefined) ??
+		(base && Object.hasOwn(messages, base) ? messages[base] : undefined);
 	if (!picked) {
 		return resolveSurfaceTranslations(snapshot);
 	}

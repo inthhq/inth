@@ -1,7 +1,6 @@
 /**
- * Derives `OptOutState` and initial first-paint translations from a policies
- * session so `@inth/svelte` context getters answer from the active session
- * rather than contract-1 snapshot stubs.
+ * Derives `OptOutState` from a policies session so `@inth/svelte` context
+ * getters answer from the active session rather than contract-1 snapshot stubs.
  *
  * Mirrors `packages/sdk/browser/src/session-client-state.model.ts`.
  *
@@ -9,7 +8,6 @@
  */
 import type {
 	ConsentSnapshot,
-	KernelTranslations,
 	OptionalConsentCategory,
 	OptOutLock,
 	OptOutReceiptScope,
@@ -17,9 +15,7 @@ import type {
 	OptOutRight,
 	OptOutState,
 	OptOutVia,
-	TranslationsResponse,
 } from '@inth/sdk/engine';
-import type { V3InitOutput } from '@inth/sdk/schema/v3';
 import type { ConsentSession } from '@inth/sdk/session';
 
 /** Minimum wait before asking a visitor who opted out to opt back in (366 days). */
@@ -244,80 +240,3 @@ export const resolveSessionOptOut = function resolveSessionOptOut(
 		via,
 	};
 };
-
-const readSlot = (slots: unknown, key: string): string | undefined => {
-	if (Array.isArray(slots)) {
-		for (const entry of slots) {
-			if (
-				Array.isArray(entry) &&
-				entry[0] === key &&
-				typeof entry[1] === 'string'
-			) {
-				return entry[1];
-			}
-		}
-		return undefined;
-	}
-	if (typeof slots === 'object' && slots !== null) {
-		const value = (slots as Readonly<Record<string, unknown>>)[key];
-		if (typeof value === 'string') {
-			return value;
-		}
-		if (
-			typeof value === 'object' &&
-			value !== null &&
-			typeof (value as { text?: unknown }).text === 'string'
-		) {
-			return (value as { text: string }).text;
-		}
-	}
-	return undefined;
-};
-
-/**
- * Projects first-paint `V3Wording` into {@link KernelTranslations} so
- * synchronous SSR / first render exposes first-paint copy under `state.copy`
- * before `start()` completes.
- */
-export const firstPaintWordingTranslations =
-	function firstPaintWordingTranslations(
-		wording: V3InitOutput['wording'] | undefined
-	): KernelTranslations | undefined {
-		if (!wording) {
-			return undefined;
-		}
-		const { slots } = wording;
-		const out: Record<string, Record<string, unknown>> = {};
-		const put = (section: string, field: string, value: string | undefined) => {
-			if (value === undefined) {
-				return;
-			}
-			out[section] ??= {};
-			out[section][field] = value;
-		};
-		put('cookieBanner', 'title', readSlot(slots, 'firstLayer.title'));
-		put('cookieBanner', 'description', readSlot(slots, 'firstLayer.body'));
-		put('consentManagerDialog', 'title', readSlot(slots, 'dialog.title'));
-		put('consentManagerDialog', 'description', readSlot(slots, 'dialog.intro'));
-		put('common', 'acceptAll', readSlot(slots, 'control.accept-all'));
-		put('common', 'rejectAll', readSlot(slots, 'control.reject-all'));
-		put('common', 'customize', readSlot(slots, 'control.settings-link'));
-		put('common', 'save', readSlot(slots, 'control.save'));
-		put('common', 'close', readSlot(slots, 'control.close'));
-		const necessaryTitle = readSlot(slots, 'necessary.title');
-		const necessaryDesc = readSlot(slots, 'necessary.description');
-		if (necessaryTitle !== undefined || necessaryDesc !== undefined) {
-			const necessary: Record<string, string> = {};
-			if (necessaryTitle !== undefined) {
-				necessary.title = necessaryTitle;
-			}
-			if (necessaryDesc !== undefined) {
-				necessary.description = necessaryDesc;
-			}
-			out.consentTypes = { necessary };
-		}
-		return {
-			language: wording.language,
-			translations: out as unknown as TranslationsResponse,
-		};
-	};

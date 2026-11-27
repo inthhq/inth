@@ -19,8 +19,8 @@ export const useTranslationLanguage =
 		const kernelLang = useKernelSelector(
 			(snap) =>
 				(snap.wording as { language?: string } | null | undefined)?.language ??
-				snap.translations?.language ??
 				snap.overrides.language ??
+				snap.translations?.language ??
 				DEFAULT_LANGUAGE
 		);
 		return sessionLang ?? kernelLang;

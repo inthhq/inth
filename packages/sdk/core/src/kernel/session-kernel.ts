@@ -117,8 +117,13 @@ const sameCategories = (
 		left.length === right.length &&
 		left.every((category, index) => category === right[index]));
 
+const STOCK_TRANSLATIONS_KEY = Symbol.for('inth.stockTranslations');
+
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const normalizeLanguageKey = (language: string): string =>
+	language.trim().toLowerCase().split('-')[0] ?? language.trim().toLowerCase();
 
 const mergeTranslationObjects = (
 	base: Record<string, unknown>,
@@ -138,35 +143,43 @@ const mergeTranslationObjects = (
 	return merged;
 };
 
-const readSlotText = (
-	slots: unknown,
-	key: string
-): string | undefined => {
-	if (Array.isArray(slots)) {
-		for (const entry of slots) {
-			if (
-				Array.isArray(entry) &&
-				entry[0] === key &&
-				typeof entry[1] === 'string'
-			) {
-				return entry[1];
-			}
-		}
-		return undefined;
+const sameTranslationValue = (left: unknown, right: unknown): boolean => {
+	if (left === right) {
+		return true;
 	}
-	if (isPlainObject(slots)) {
-		const entry = slots[key];
-		if (typeof entry === 'string') {
-			return entry;
+	if (isPlainObject(left) && isPlainObject(right)) {
+		const leftKeys = Object.keys(left);
+		if (leftKeys.length !== Object.keys(right).length) {
+			return false;
 		}
-		if (
-			isPlainObject(entry) &&
-			typeof (entry as { text?: unknown }).text === 'string'
-		) {
-			return (entry as { text: string }).text;
+		return leftKeys.every(
+			(key) =>
+				Object.hasOwn(right, key) && sameTranslationValue(left[key], right[key])
+		);
+	}
+	return false;
+};
+
+const freezeTranslationTree = (value: Record<string, unknown>): void => {
+	for (const entry of Object.values(value)) {
+		if (isPlainObject(entry)) {
+			freezeTranslationTree(entry);
 		}
 	}
-	return undefined;
+	Object.freeze(value);
+};
+
+const migrateLegacyFrameKey = (
+	source: Record<string, unknown>
+): Record<string, unknown> => {
+	if (!isPlainObject(source.frame)) {
+		return source;
+	}
+	const { frame, ...rest } = source;
+	rest.consentGate = isPlainObject(rest.consentGate)
+		? { ...frame, ...rest.consentGate }
+		: { ...frame };
+	return rest;
 };
 
 type WordingLike = {
@@ -174,60 +187,217 @@ type WordingLike = {
 	readonly slots?: unknown;
 } | null;
 
-const wordingToTranslations = (
-	wording: WordingLike
-): Record<string, unknown> => {
-	const slots = wording?.slots;
-	if (!slots) {
-		return {};
+/**
+ * Policy wording slot → `@inth/sdk-translations` target paths.
+ *
+ * Mirrors `STOCK_ENGLISH`, `STOCK_PANEL_ENGLISH`, and `STOCK_PURPOSES` in
+ * `@inth/policy-packs`. Only slots whose language matches the active language
+ * are folded into `snapshot.translations`.
+ */
+const WORDING_SLOT_TARGETS: ReadonlyMap<
+	string,
+	readonly (readonly string[])[]
+> = new Map([
+	['announce.expanded', [['privacyChoices', 'panelExpanded']]],
+	['confirm.lift.description', [['optOut', 'optInDescription']]],
+	[
+		'control.accept-all',
+		[
+			['common', 'acceptAll'],
+			['privacyChoices', 'acceptAll'],
+		],
+	],
+	['control.acknowledge', [['common', 'acknowledge']]],
+	['control.cancel', [['privacyChoices', 'confirmKeepOptedOut']]],
+	[
+		'control.close',
+		[
+			['common', 'close'],
+			['privacyChoices', 'close'],
+		],
+	],
+	['control.purpose:experience', [['consentTypes', 'experience', 'title']]],
+	[
+		'control.purpose:experience.description',
+		[['consentTypes', 'experience', 'description']],
+	],
+	[
+		'control.purpose:functionality',
+		[['consentTypes', 'functionality', 'title']],
+	],
+	[
+		'control.purpose:functionality.description',
+		[['consentTypes', 'functionality', 'description']],
+	],
+	['control.purpose:marketing', [['consentTypes', 'marketing', 'title']]],
+	[
+		'control.purpose:marketing.description',
+		[['consentTypes', 'marketing', 'description']],
+	],
+	['control.purpose:measurement', [['consentTypes', 'measurement', 'title']]],
+	[
+		'control.purpose:measurement.description',
+		[['consentTypes', 'measurement', 'description']],
+	],
+	['control.purpose:necessary', [['consentTypes', 'necessary', 'title']]],
+	[
+		'control.purpose:necessary.description',
+		[['consentTypes', 'necessary', 'description']],
+	],
+	[
+		'control.reject-all',
+		[
+			['common', 'rejectAll'],
+			['privacyChoices', 'rejectAll'],
+		],
+	],
+	[
+		'control.save',
+		[
+			['common', 'save'],
+			['privacyChoices', 'saveChoices'],
+		],
+	],
+	['control.settings-link', [['common', 'customize']]],
+	['dialog.close', [['privacyChoices', 'close']]],
+	['dialog.done', [['privacyChoices', 'done']]],
+	['dialog.intro', [['consentManagerDialog', 'description']]],
+	['dialog.saved-cue', [['privacyChoices', 'savedCue']]],
+	['dialog.sheet-note', [['privacyChoices', 'saveInSettings']]],
+	[
+		'dialog.title',
+		[
+			['consentManagerDialog', 'title'],
+			['privacyChoices', 'euDialogTitle'],
+		],
+	],
+	['firstLayer.body', [['cookieBanner', 'description']]],
+	[
+		'firstLayer.title',
+		[
+			['cookieBanner', 'title'],
+			['privacyChoices', 'optInTitle'],
+		],
+	],
+	['link.cookie-policy', [['legalLinks', 'cookiePolicy']]],
+	['link.privacy-choices', [['rights', 'privacyChoices']]],
+	['link.privacy-policy', [['legalLinks', 'privacyPolicy']]],
+	['necessary.description', [['consentTypes', 'necessary', 'description']]],
+	['necessary.title', [['consentTypes', 'necessary', 'title']]],
+	['note.signal-active', [['optOut', 'lockedByGpc']]],
+	['right.option.allow', [['privacyChoices', 'allow']]],
+	['right.option.protect', [['privacyChoices', 'optOutOption']]],
+	['status.always-on', [['privacyChoices', 'alwaysOn']]],
+	['trigger.label', [['trigger', 'label']]],
+	['vendors.close', [['privacyChoices', 'vendorsClose']]],
+	['vendors.column.policy', [['privacyChoices', 'policyColumn']]],
+	['vendors.column.purpose', [['privacyChoices', 'purposeColumn']]],
+	['vendors.column.switch', [['privacyChoices', 'switchColumn']]],
+	['vendors.column.vendor', [['privacyChoices', 'vendorColumn']]],
+	['vendors.for', [['privacyChoices', 'vendorsFor']]],
+	['vendors.hide', [['privacyChoices', 'vendorsHide']]],
+	['vendors.hide-one', [['privacyChoices', 'vendorsHideOne']]],
+	['vendors.on-count', [['privacyChoices', 'vendorsOnCount']]],
+	['vendors.policy', [['privacyChoices', 'vendorPolicy']]],
+	['vendors.sheet-intro', [['privacyChoices', 'nestedSheetNote']]],
+	['vendors.table', [['privacyChoices', 'vendorsTable']]],
+	['vendors.view', [['privacyChoices', 'vendorsView']]],
+	['vendors.view-one', [['privacyChoices', 'vendorsViewOne']]],
+]);
+
+const setNestedTranslation = (
+	out: Record<string, unknown>,
+	path: readonly string[],
+	value: string
+): void => {
+	let cursor = out;
+	for (let i = 0; i < path.length - 1; i += 1) {
+		const segment = path[i] as string;
+		const existing = cursor[segment];
+		if (isPlainObject(existing)) {
+			cursor = existing;
+		} else {
+			const next: Record<string, unknown> = {};
+			cursor[segment] = next;
+			cursor = next;
+		}
 	}
-	const out: Record<string, unknown> = {};
-	const setPath = (
-		section: string,
-		field: string,
-		value: string | undefined
-	) => {
-		if (value === undefined) {
-			return;
-		}
-		const bucket = (out[section] as Record<string, unknown> | undefined) ?? {};
-		bucket[field] = value;
-		out[section] = bucket;
-	};
-	setPath('cookieBanner', 'title', readSlotText(slots, 'firstLayer.title'));
-	setPath(
-		'cookieBanner',
-		'description',
-		readSlotText(slots, 'firstLayer.body')
-	);
-	setPath('consentManagerDialog', 'title', readSlotText(slots, 'dialog.title'));
-	setPath(
-		'consentManagerDialog',
-		'description',
-		readSlotText(slots, 'dialog.intro')
-	);
-	setPath('common', 'acceptAll', readSlotText(slots, 'control.accept-all'));
-	setPath('common', 'rejectAll', readSlotText(slots, 'control.reject-all'));
-	setPath('common', 'customize', readSlotText(slots, 'control.settings-link'));
-	setPath('common', 'save', readSlotText(slots, 'control.save'));
-	setPath('common', 'close', readSlotText(slots, 'control.close'));
-	const necessaryTitle = readSlotText(slots, 'necessary.title');
-	const necessaryDesc = readSlotText(slots, 'necessary.description');
-	if (necessaryTitle !== undefined || necessaryDesc !== undefined) {
-		const necessary: Record<string, unknown> = {};
-		if (necessaryTitle !== undefined) {
-			necessary.title = necessaryTitle;
-		}
-		if (necessaryDesc !== undefined) {
-			necessary.description = necessaryDesc;
-		}
-		out.consentTypes = { necessary };
+	const leaf = path.at(-1);
+	if (leaf !== undefined) {
+		cursor[leaf] = value;
 	}
-	return out;
 };
 
-const normalizeLanguageKey = (language: string): string =>
-	language.trim().toLowerCase().split('-')[0] ?? language;
+/**
+ * Fold server policy wording slots into a partial `Translations` object for
+ * `activeLanguage`. Tuple rows `[slot, text, locked, slotLang]` are included
+ * only when `slotLang` matches `activeLanguage` (so English fallback rows on a
+ * non-English request never overwrite local or stock copy for that language).
+ */
+// oxlint-disable-next-line complexity -- Handles tuple-form wire slots and plain-record fixtures in one pass.
+const wordingToTranslations = (
+	wording: WordingLike,
+	activeLanguage: string
+): Record<string, unknown> | undefined => {
+	const slots = wording?.slots;
+	if (!slots) {
+		return undefined;
+	}
+	const targetLang = normalizeLanguageKey(activeLanguage);
+	const out: Record<string, unknown> = {};
+	let matched = false;
+	const applySlot = (key: string, text: string) => {
+		const paths = WORDING_SLOT_TARGETS.get(key);
+		if (!paths) {
+			return;
+		}
+		for (const path of paths) {
+			setNestedTranslation(out, path, text);
+		}
+		matched = true;
+	};
+	if (Array.isArray(slots)) {
+		const fallbackMatches =
+			typeof wording?.language === 'string' &&
+			normalizeLanguageKey(wording.language) === targetLang;
+		for (const entry of slots) {
+			if (
+				!Array.isArray(entry) ||
+				typeof entry[0] !== 'string' ||
+				typeof entry[1] !== 'string'
+			) {
+				continue;
+			}
+			const slotLang = typeof entry[3] === 'string' ? entry[3] : undefined;
+			const langMatches =
+				slotLang === undefined
+					? fallbackMatches
+					: normalizeLanguageKey(slotLang) === targetLang;
+			if (langMatches) {
+				applySlot(entry[0], entry[1]);
+			}
+		}
+		return matched ? out : undefined;
+	}
+	if (
+		isPlainObject(slots) &&
+		typeof wording?.language === 'string' &&
+		normalizeLanguageKey(wording.language) === targetLang
+	) {
+		for (const [key, entry] of Object.entries(slots)) {
+			if (typeof entry === 'string') {
+				applySlot(key, entry);
+			} else if (
+				isPlainObject(entry) &&
+				typeof (entry as { text?: unknown }).text === 'string'
+			) {
+				applySlot(key, (entry as { text: string }).text);
+			}
+		}
+		return matched ? out : undefined;
+	}
+	return undefined;
+};
 
 const findTranslationOverride = (
 	overrides: KernelConfig['translationOverrides'],
@@ -236,103 +406,211 @@ const findTranslationOverride = (
 	if (!overrides) {
 		return undefined;
 	}
-	const exact = overrides[language];
-	if (isPlainObject(exact)) {
-		return exact;
+	if (Object.hasOwn(overrides, language) && isPlainObject(overrides[language])) {
+		return migrateLegacyFrameKey(overrides[language] as Record<string, unknown>);
+	}
+	const lower = language.trim().toLowerCase();
+	if (Object.hasOwn(overrides, lower) && isPlainObject(overrides[lower])) {
+		return migrateLegacyFrameKey(overrides[lower] as Record<string, unknown>);
 	}
 	const base = normalizeLanguageKey(language);
-	const byBase = overrides[base];
-	return isPlainObject(byBase) ? byBase : undefined;
-};
-
-const buildSessionTranslations = (input: {
-	baseInitial?: KernelTranslations;
-	explicitInitialLanguage: string | undefined;
-	overrideLanguage: string | undefined;
-	translationOverrides: KernelConfig['translationOverrides'];
-	wording: WordingLike;
-}): KernelTranslations | null => {
-	const {
-		baseInitial,
-		explicitInitialLanguage,
-		overrideLanguage,
-		translationOverrides,
-		wording,
-	} = input;
-	const language =
-		overrideLanguage ??
-		explicitInitialLanguage ??
-		wording?.language ??
-		baseInitial?.language;
-	if (!language) {
-		return null;
+	if (Object.hasOwn(overrides, base) && isPlainObject(overrides[base])) {
+		return migrateLegacyFrameKey(overrides[base] as Record<string, unknown>);
 	}
-	const baseFromInitial =
-		baseInitial &&
-		normalizeLanguageKey(baseInitial.language) ===
-			normalizeLanguageKey(language) &&
-		isPlainObject(baseInitial.translations)
-			? (baseInitial.translations as unknown as Record<string, unknown>)
-			: {};
-	const baseFromWording =
-		wording?.language &&
-		normalizeLanguageKey(wording.language) === normalizeLanguageKey(language)
-			? wordingToTranslations(wording)
-			: {};
-	const appOverride = findTranslationOverride(translationOverrides, language);
-	const combined = mergeTranslationObjects(
-		mergeTranslationObjects(baseFromInitial, baseFromWording),
-		appOverride ?? {}
-	);
-	return Object.freeze({
-		language,
-		translations: combined as unknown as TranslationsResponse,
-	});
+	return undefined;
 };
 
-const createSessionTranslationTracker = (config: SessionKernelConfig) => {
+const findRegisteredStockTranslations = (
+	language: string
+): Record<string, unknown> | undefined => {
+	const registry = (
+		globalThis as Record<symbol, Map<string, unknown> | undefined>
+	)[STOCK_TRANSLATIONS_KEY];
+	if (!(registry instanceof Map)) {
+		return undefined;
+	}
+	const lower = language.trim().toLowerCase();
+	const base = normalizeLanguageKey(language);
+	const found =
+		registry.get(language) ?? registry.get(lower) ?? registry.get(base);
+	return isPlainObject(found) ? found : undefined;
+};
+
+const hasOwnKeys = (value: Record<string, unknown>): boolean =>
+	Object.keys(value).length > 0;
+
+const resolveActiveLanguage = (
+	wording: WordingLike,
+	overrideLanguage: string | undefined,
+	i18nLocale: string | undefined
+): string => wording?.language ?? overrideLanguage ?? i18nLocale ?? 'en';
+
+const extractPrefetchCopy = (
+	initialTranslations: KernelTranslations | undefined,
+	language: string
+): Record<string, unknown> | undefined => {
+	if (
+		!initialTranslations ||
+		normalizeLanguageKey(initialTranslations.language) !==
+			normalizeLanguageKey(language) ||
+		!isPlainObject(initialTranslations.translations)
+	) {
+		return undefined;
+	}
+	const raw = initialTranslations.translations as unknown as Record<
+		string,
+		unknown
+	>;
+	return hasOwnKeys(raw) ? migrateLegacyFrameKey(raw) : undefined;
+};
+
+const combineServerCopy = (
+	wordingCopy: Record<string, unknown> | undefined,
+	prefetchCopy: Record<string, unknown> | undefined
+): Record<string, unknown> | undefined => {
+	if (prefetchCopy && wordingCopy) {
+		return mergeTranslationObjects(prefetchCopy, wordingCopy);
+	}
+	return wordingCopy ?? prefetchCopy;
+};
+
+const firstPaintWordingOf = (
+	config: SessionKernelConfig,
+	externalPermissions: Readonly<ConsentState> | undefined
+): WordingLike =>
+	(externalPermissions === undefined
+		? (config.initialFirstPaint?.surface?.view?.wording ?? null)
+		: null) as WordingLike;
+
+const currentWordingOf = (
+	session: ConsentSession | null,
+	config: SessionKernelConfig,
+	externalPermissions: Readonly<ConsentState> | undefined
+): WordingLike => {
+	if (session?.view?.wording) {
+		return session.view.wording as WordingLike;
+	}
+	const usingFirstPaint =
+		externalPermissions === undefined &&
+		config.initialFirstPaint !== undefined &&
+		(session === null || session.status === 'pending');
+	return (usingFirstPaint
+		? (config.initialFirstPaint?.surface?.view?.wording ?? null)
+		: null) as WordingLike;
+};
+
+const createSessionTranslationTracker = (
+	config: SessionKernelConfig,
+	initialWording: WordingLike
+) => {
 	const { initialTranslations, translationOverrides } = config;
-	const explicitInitialLanguage = initialTranslations?.language;
-	let lastWording: WordingLike = null;
-	let lastTranslationLanguage: string | undefined = explicitInitialLanguage;
+	const i18nLocale = config.i18nLocale ?? initialTranslations?.language;
+	const resolve = (input: {
+		current: KernelTranslations | null;
+		overrideLanguage: string | undefined;
+		usePrefetchInitial: boolean;
+		wording: WordingLike;
+	}): KernelTranslations | null => {
+		const { current, overrideLanguage, usePrefetchInitial, wording } = input;
+		const language = resolveActiveLanguage(
+			wording,
+			overrideLanguage,
+			i18nLocale
+		);
+		const appOverride = findTranslationOverride(translationOverrides, language);
+		const serverCopy = combineServerCopy(
+			wordingToTranslations(wording, language),
+			usePrefetchInitial
+				? extractPrefetchCopy(initialTranslations, language)
+				: undefined
+		);
+		const stockCopy = findRegisteredStockTranslations(language);
+		const hasCopy =
+			appOverride !== undefined ||
+			serverCopy !== undefined ||
+			stockCopy !== undefined ||
+			normalizeLanguageKey(language) === 'en';
+		if (!hasCopy) {
+			// Setting a language with no copy keeps the current copy (and identity).
+			return current;
+		}
+		let combined: Record<string, unknown> = stockCopy ? { ...stockCopy } : {};
+		if (serverCopy) {
+			combined = mergeTranslationObjects(combined, serverCopy);
+		}
+		if (appOverride) {
+			combined = mergeTranslationObjects(combined, appOverride);
+		}
+		if (
+			current !== null &&
+			current.language === language &&
+			sameTranslationValue(current.translations, combined)
+		) {
+			return current;
+		}
+		freezeTranslationTree(combined);
+		return Object.freeze({
+			language,
+			translations: combined as unknown as TranslationsResponse,
+		});
+	};
+
+	let lastWording: WordingLike = initialWording;
+	let lastLanguage: string | undefined = resolveActiveLanguage(
+		initialWording,
+		config.initialOverrides?.language,
+		i18nLocale
+	);
+	let lastStock = findRegisteredStockTranslations(lastLanguage);
+	let currentTranslations: KernelTranslations | null = resolve({
+		current: null,
+		overrideLanguage: config.initialOverrides?.language,
+		usePrefetchInitial: true,
+		wording: initialWording,
+	});
+
 	return {
-		initial: buildSessionTranslations({
-			baseInitial: initialTranslations,
-			explicitInitialLanguage,
-			overrideLanguage: config.initialOverrides?.language,
-			translationOverrides,
-			wording: null,
-		}),
+		initial: currentTranslations,
 		patch(
 			currentPatch: NonNullable<Parameters<typeof nextSessionSnapshot>[2]>,
 			currentWording: WordingLike,
-			snapshotLanguage: string | undefined
+			nextOverrideLanguage: string | undefined,
+			hasLiveSession: boolean
 		): NonNullable<Parameters<typeof nextSessionSnapshot>[2]> {
+			const nextLanguage = resolveActiveLanguage(
+				currentWording,
+				nextOverrideLanguage,
+				i18nLocale
+			);
+			const nextStock = findRegisteredStockTranslations(nextLanguage);
 			if (currentPatch.translations !== undefined) {
+				currentTranslations = currentPatch.translations;
+				lastWording = currentWording;
+				lastLanguage = nextLanguage;
+				lastStock = nextStock;
 				return currentPatch;
 			}
-			const overrideLanguage =
-				currentPatch.overrides?.language ?? snapshotLanguage;
-			const nextLanguage =
-				overrideLanguage ?? explicitInitialLanguage ?? currentWording?.language;
 			if (
 				currentWording === lastWording &&
-				nextLanguage === lastTranslationLanguage
+				nextLanguage === lastLanguage &&
+				nextStock === lastStock
 			) {
 				return currentPatch;
 			}
 			lastWording = currentWording;
-			lastTranslationLanguage = nextLanguage;
-			const nextTranslations = buildSessionTranslations({
-				baseInitial: currentWording ? undefined : initialTranslations,
-				explicitInitialLanguage,
-				overrideLanguage,
-				translationOverrides,
+			lastLanguage = nextLanguage;
+			lastStock = nextStock;
+			const nextTranslations = resolve({
+				current: currentTranslations,
+				overrideLanguage: nextOverrideLanguage,
+				usePrefetchInitial: !hasLiveSession,
 				wording: currentWording,
 			});
-			return nextTranslations === null
-				? currentPatch
-				: { ...currentPatch, translations: nextTranslations };
+			if (nextTranslations === currentTranslations) {
+				return currentPatch;
+			}
+			currentTranslations = nextTranslations;
+			return { ...currentPatch, translations: nextTranslations };
 		},
 	};
 };
@@ -415,7 +693,10 @@ export const createSessionKernel = function createSessionKernel(
 	let disposed = false;
 	let commandsUnconfigured = false;
 	let now = config.now ?? Date.now();
-	const translationTracker = createSessionTranslationTracker(config);
+	const translationTracker = createSessionTranslationTracker(
+		config,
+		firstPaintWordingOf(config, externalPermissions)
+	);
 	const revocationListeners = new Set<
 		(flushing: Promise<void> | null) => void
 	>();
@@ -449,37 +730,24 @@ export const createSessionKernel = function createSessionKernel(
 		}),
 		revision: 0,
 	});
-	const translationsForLanguage = (
-		code: string
-	): ConsentSnapshot['translations'] => {
-		const overrides = config.translationOverrides;
-		if (!overrides) {
-			return snapshot.translations
-				? { ...snapshot.translations, language: code }
-				: null;
-		}
-		const primary = code.split('-')[0] ?? code;
-		const selected = overrides[code] ?? overrides[primary] ?? overrides.en;
-		return {
-			language: code,
-			translations: (selected ?? {}) as NonNullable<
-				ConsentSnapshot['translations']
-			>['translations'],
-		};
-	};
 	const serverSnapshot = snapshot;
 	let bannerShown = false;
 	const commit = function commit(
 		patch: Parameters<typeof nextSessionSnapshot>[2] = {}
 	): void {
 		const previous = snapshot;
+		const nextOverrideLanguage =
+			patch.overrides === undefined
+				? snapshot.overrides.language
+				: patch.overrides.language;
 		const next = nextSessionSnapshot(
 			snapshot,
 			input(),
 			translationTracker.patch(
 				patch,
-				(session?.view?.wording ?? null) as WordingLike,
-				snapshot.overrides.language
+				currentWordingOf(session, config, externalPermissions),
+				nextOverrideLanguage,
+				session !== null
 			)
 		);
 		if (sessionSnapshotChanged(snapshot, next)) {
@@ -880,7 +1148,10 @@ export const createSessionKernel = function createSessionKernel(
 				config.session.initialExperiment ??
 				config.initialExperiment ??
 				seededExperiment,
-			language: config.session.language ?? config.initialOverrides?.language,
+			language:
+				config.session.language ??
+				config.initialOverrides?.language ??
+				config.i18nLocale,
 			onDiagnostic: (code, detail) => {
 				config.session.onDiagnostic?.(code, detail);
 				if (disposed) {
@@ -1509,7 +1780,6 @@ export const createSessionKernel = function createSessionKernel(
 			language(code) {
 				commit({
 					overrides: { ...snapshot.overrides, language: code },
-					translations: translationsForLanguage(code),
 				});
 				void session?.setLanguage(code);
 			},
@@ -1522,13 +1792,7 @@ export const createSessionKernel = function createSessionKernel(
 					overrides.gpc
 				);
 				observeSignals();
-				const patch: Parameters<typeof nextSessionSnapshot>[2] = {
-					overrides: { ...overrides },
-				};
-				if (languageChanged && overrides.language) {
-					patch.translations = translationsForLanguage(overrides.language);
-				}
-				commit(patch);
+				commit({ overrides: { ...overrides } });
 				if (languageChanged && overrides.language) {
 					void session?.setLanguage(overrides.language);
 				}

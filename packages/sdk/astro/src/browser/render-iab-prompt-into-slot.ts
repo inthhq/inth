@@ -164,7 +164,9 @@ export const buildIABPrompt = function buildIABPrompt(
 		isIabPolicy: isIabPolicy(snapshot),
 		language:
 			(snapshot.wording as { language?: string } | null | undefined)
-				?.language ?? snapshot.overrides.language,
+				?.language ??
+			snapshot.overrides.language ??
+			snapshot.translations?.language,
 		presentation: applyExperimentAssignment(
 			options.presentation,
 			options.experiment,
