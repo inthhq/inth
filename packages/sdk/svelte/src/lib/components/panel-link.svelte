@@ -1,5 +1,7 @@
 <script lang="ts">
 	import type { PolicyRight } from '@inth/sdk/schema/types';
+	import { optOutConsentSurface } from '@inth/sdk/surface-actions';
+	import { resolveOptOutLink } from '@inth/sdk/surface-state';
 	import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 	import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 	import type { Snippet } from 'svelte';
@@ -31,6 +33,14 @@
 	} = $props();
 
 	const isOptOut = $derived(right === 'opt-out');
+	const optOutLink = $derived(
+		isOptOut
+			? resolveOptOutLink(
+					consent.state.copy,
+					consent.state.presentation?.optOutLink
+				)
+			: null
+	);
 	const sessionRight = $derived(
 		surface && isOptOut
 			? (surface.state.persistent.rights[0] ??
@@ -60,7 +70,11 @@
 		onclick?.(e);
 		if (surface && sessionRight && !e.defaultPrevented) {
 			e.preventDefault();
-			surface.actions('persistent').pressRight(sessionRight.id, surface.host);
+			if (optOutLink?.variant === 'privacy-choices') {
+				consent.state.setActiveUI('dialog');
+			} else {
+				void optOutConsentSurface(consent.kernel);
+			}
 		}
 	};
 </script>

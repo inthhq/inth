@@ -38,6 +38,7 @@
 	import { getSessionSurface, ignoreHostProp } from '../session-binding';
 	import { TRIGGER_SHEETS } from '../surface-styles';
 	import { holdIdleDialogWarming, warmDialog } from '../warm-dialog';
+	import { useOptOutConfirmationState } from './confirmation/use-opt-out-confirmation-state.svelte';
 	import BrandMark from './icons/brand-mark.svelte';
 	import DevToolsIcon from './icons/dev-tools-icon.svelte';
 	import SurfaceStyles from './surface-styles.svelte';
@@ -69,6 +70,7 @@
 	const consent = getConsentContext();
 	const theme = getThemeContext();
 	const session = getSessionSurface();
+	const confirmation = useOptOutConfirmationState(() => consent.kernel);
 
 	let corner: CornerPosition = $state(untrack(() => defaultPosition));
 
@@ -87,7 +89,7 @@
 	const brandMark = $derived(resolveBrandMark(consent.state.branding));
 	const visible = $derived(
 		isTriggerVisible({
-			dialogOpen: consent.snapshot.activeUI === 'dialog',
+			dialogOpen: consent.snapshot.activeUI === 'dialog' || confirmation.open,
 			hasConsentPreferences: consent.state.hasConsentPreferences,
 			promptOwed:
 				session?.state.banner !== null ||
