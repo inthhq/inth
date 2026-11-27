@@ -208,7 +208,10 @@ export type RuntimeConsentConfig = ConsentConfig & {
 	 * ```
 	 */
 	gpp?: RuntimeGPPOptions | boolean;
-	/** `policyPacks()`: negotiate the policy contract with `/init`. */
+	/**
+	 * `policyPacks()`: negotiate the policies contract with `/init`. Pass
+	 * session options such as `onIdentityTokenExpired` through `policyPacks({ ... })`.
+	 */
 	contract?: ConsentRuntimeUpdate['contract'];
 };
 

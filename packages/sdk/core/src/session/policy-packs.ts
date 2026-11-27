@@ -5,7 +5,11 @@ import { createSessionKernel } from '../kernel/session-kernel';
 import type { RuntimeContract } from '../runtime/consent-runtime.model';
 import type { ConsentSessionOptions } from './session';
 
-/** Session options a runtime passes through; `backendURL` defaults to its `projectUrl`. */
+/**
+ * Session options a runtime passes through to the policies session;
+ * `backendURL` defaults to the runtime's `projectUrl`. Includes
+ * `onIdentityTokenExpired` for refreshing an expired signed-in `identityToken`.
+ */
 export type PolicyPacksOptions = Omit<ConsentSessionOptions, 'contract'>;
 
 /** Session options that supply their own backend, transport, or inline policy. */
@@ -17,22 +21,29 @@ export type OwnBackendPolicyPacksOptions = PolicyPacksOptions &
 	);
 
 /**
- * Run the policy-packs session: `/v1/consent/init` is asked for wire schema 3,
+ * Run the policies session: `/v1/consent/init` is asked for wire schema 3,
  * and a non-schema-3 answer fails start with closed gates instead of falling
  * back to contract 1.
  *
+ * Pass session options such as `onIdentityTokenExpired` here to refresh an
+ * expired `identityToken` on signed-in requests.
+ *
  * @example
  * ```ts
- * init({ contract: policyPacks(), projectUrl: 'https://your-project.inth.app' });
+ * init({
+ *   contract: policyPacks({
+ *     onIdentityTokenExpired: () => fetchFreshIdentityToken(),
+ *   }),
+ *   projectUrl: 'https://your-project.inth.app',
+ *   user: { externalId: 'usr_1', identityToken },
+ * });
  * ```
  */
 export function policyPacks(
 	options: OwnBackendPolicyPacksOptions
 ): RuntimeContract & { readonly hasOwnBackend: true };
 export function policyPacks(options?: PolicyPacksOptions): RuntimeContract;
-export function policyPacks(
-	options: PolicyPacksOptions = {}
-): RuntimeContract {
+export function policyPacks(options: PolicyPacksOptions = {}): RuntimeContract {
 	return {
 		contract: 2,
 		createKernel: (config, { experiment, projectUrl, storageConfig }) => {

@@ -467,7 +467,10 @@ export interface InthClientOptionsExtension {
 	callbacks?: ConsentRuntimeOptions['callbacks'];
 	/** External CMP owns consent decisions and preferences. */
 	consentSource?: ConsentRuntimeOptions['consentSource'];
-	/** `policyPacks()`: negotiate the policy contract with `/init`. */
+	/**
+	 * `policyPacks()`: negotiate the policies contract with `/init`. Pass
+	 * session options such as `onIdentityTokenExpired` through `policyPacks({ ... })`.
+	 */
 	contract?: ConsentRuntimeOptions['contract'];
 	/** Subject identity forwarded to the backend on `identify`. */
 	user?: ConsentRuntimeOptions['user'];

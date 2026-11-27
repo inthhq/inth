@@ -854,8 +854,8 @@ const createClient = function createClient(
 				? !('operation' in target) && isVendorAllowed(snapshot, target.service)
 				: evaluateConsent({ category: target }, snapshot);
 		},
-		async identify(user: KernelUser) {
-			await runtime.identify(user);
+		async identify(user?: KernelUser | null) {
+			await runtime.identify(user ?? undefined);
 		},
 		isVendorAllowed(vendorId: string) {
 			const snapshot = runtime.kernel.getSnapshot();

@@ -586,6 +586,11 @@ export interface ConsentSessionOptions {
 	/** Initial external permissions when external updates arrive via `setExternalPermissions`. */
 	externalPermissions?: Partial<ConsentState>;
 	/**
+	 * Backend-signed identity token to start the session signed in with.
+	 * When set, the first `/v1/consent/state` read carries the token.
+	 */
+	identityToken?: string | null;
+	/**
 	 * Called at most once per request when `/state` or `/commands` rejects
 	 * `identityToken` with HTTP 401 (`identity_token_invalid`). Return a fresh
 	 * token to retry once, or `null`/`undefined` to fail cleanly and keep
@@ -1276,6 +1281,13 @@ const transportFor = function transportFor(
 	});
 };
 
+const initialIdentity = (
+	token: string | null | undefined
+): { account: string | null; identityToken: string | null } =>
+	typeof token === 'string' && token.length > 0
+		? { account: accountOf(token), identityToken: token }
+		: { account: null, identityToken: null };
+
 export const createConsentSession = function createConsentSession(
 	options: ConsentSessionOptions
 ): ConsentSession {
@@ -1329,8 +1341,9 @@ export const createConsentSession = function createConsentSession(
 	const { defaultedFromHost, property } = resolveSessionProperty(
 		sessionOptions.property
 	);
+	const initial = initialIdentity(options.identityToken);
 	const core: Core = {
-		account: null,
+		account: initial.account,
 		actReceipts: new Map(),
 		age: options.age ?? 'unknown',
 		aheadOf: null,
@@ -1372,7 +1385,7 @@ export const createConsentSession = function createConsentSession(
 		gateInput: null,
 		gates: new Map(),
 		iabVendorCheck: null,
-		identityToken: null,
+		identityToken: initial.identityToken,
 		importRestrictions: [],
 		initAge: null,
 		initLanguage: undefined,
@@ -3985,18 +3998,47 @@ const needsInitialStateFetch = (
 		hasV3(core.options.v3) ||
 		(!core.minted && core.serverDiscarded));
 
+const startInitialStateFetch = (
+	core: Core,
+	external: boolean,
+	withoutMirror: boolean
+): Promise<void> | null => {
+	const initialDeviceFetch = needsInitialStateFetch(
+		core,
+		external,
+		withoutMirror
+	);
+	const initialPersonFetch =
+		!external &&
+		core.transport !== null &&
+		core.identityToken !== null &&
+		!core.knownPersonUnavailable;
+	if (!initialDeviceFetch && !initialPersonFetch) {
+		return null;
+	}
+	if (initialDeviceFetch) {
+		core.awaiting.add('device');
+		core.stateConfirmed = false;
+	}
+	if (initialPersonFetch) {
+		core.awaiting.add('known-person');
+	}
+	return fetchState(core, initialPersonFetch ? 'known-person' : 'device');
+};
+
+const needsDeviceStateFallback = (core: Core): boolean =>
+	core.awaiting.has('device') &&
+	!core.policiesUnconfigured &&
+	!core.disposed &&
+	core.identityToken === null;
+
 const start = async function start(core: Core): Promise<void> {
 	// A retry starts clean: a 404 from an earlier attempt must not fail this one. A 404 now sets it again.
 	core.policiesUnconfigured = false;
 	const external = connectExternalIfConfigured(core);
 	// Read before `/state` answers: its commit stores the record.
 	const withoutMirror = core.record.server === null;
-	let statePromise: Promise<void> | null = null;
-	if (needsInitialStateFetch(core, external, withoutMirror)) {
-		core.awaiting.add('device');
-		core.stateConfirmed = false;
-		statePromise = fetchState(core, 'device');
-	}
+	const statePromise = startInitialStateFetch(core, external, withoutMirror);
 	// Without Web Locks a clear may be in IndexedDB that storage does not show (its tab died before writing it).
 	const epochRead = external ? Promise.resolve() : observeEpoch(core);
 	try {
@@ -4027,6 +4069,9 @@ const start = async function start(core: Core): Promise<void> {
 	recompute(core);
 	if (statePromise) {
 		await statePromise;
+		if (needsDeviceStateFallback(core)) {
+			await fetchState(core, 'device');
+		}
 		if (!core.policiesUnconfigured) {
 			try {
 				// An input the site changed while `/state` was pending: no refresh ran for it.
