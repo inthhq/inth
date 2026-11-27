@@ -47,7 +47,11 @@ import { useSessionSurface } from '~/context/session-surface-context';
 import type { SessionSurface } from '~/context/session-surface-context';
 import { sessionLegalLinkEntries } from '~/context/session-text';
 import { LocalThemeContext } from '~/context/theme-context';
-import { useSnapshot } from '~/hooks';
+import { useModel, useSnapshot } from '~/hooks';
+import {
+	matchesSessionModels,
+	toSessionSource,
+} from '~/hooks/session-model-match.model';
 import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import { useReducedMotion } from '~/hooks/use-reduced-motion';
 import { useTheme } from '~/hooks/use-theme';
@@ -388,9 +392,11 @@ const SESSION_ACTION_TEST_IDS: Partial<Record<SurfaceAction, string>> = {
 const SessionDialogActions = ({
 	surface,
 	noStyle,
+	uiSource,
 }: {
 	surface: SessionSurface;
 	noStyle?: boolean;
+	uiSource?: string;
 }) => {
 	const { theme } = useTheme();
 	const footer = surface.settings;
@@ -399,6 +405,7 @@ const SessionDialogActions = ({
 	}
 	const { ActionButton } = surface.parts;
 	const weight = surface.parts.equalWeight(footer, theme);
+	const actions = surface.actions.as(toSessionSource(uiSource, 'dialog'));
 	return (
 		<div className={cx(noStyle, styles.footerActions)}>
 			{footer.actionGroups.map((group) => {
@@ -420,7 +427,7 @@ const SessionDialogActions = ({
 							// Enabled only once the draft changes a choice (EU-03).
 							disabled={action === 'save' ? !surface.dirty : undefined}
 							data-testid={SESSION_ACTION_TEST_IDS[action]}
-							onClick={() => surface.actions.act(action, surface.host)}
+							onClick={() => actions.act(action, surface.host)}
 						/>
 					));
 				const groupClass = weight.groupClass(group);
@@ -503,10 +510,13 @@ const DialogContent = ({
 	noStyle,
 	disableAnimation,
 	open: openProp,
+	models,
+	uiSource,
 	legalLinks: allowedLegalLinks,
 }: ConsentDialogBodyProps) => {
 	const kernel = useKernel();
 	const snapshot = useSnapshot();
+	const model = useModel();
 	const { components } = useUIConfig();
 	const { session, state } = useSurfaceSession();
 	const envelope = useSessionSurface();
@@ -534,7 +544,10 @@ const DialogContent = ({
 
 	const eu = envelope?.settings?.orderedActions.includes('save') === true;
 	const activeUI = snapshot.activeUI ?? 'none';
-	const manages = envelope !== null;
+	const manages =
+		envelope?.envelope !== null &&
+		envelope !== null &&
+		matchesSessionModels(models, snapshot, model);
 	const openRequested = useRef(false);
 	const claimed = useRef(false);
 	useBrowserLayoutEffect(() => {
@@ -858,6 +871,7 @@ const DialogContent = ({
 		<SessionDialogActions
 			surface={envelope}
 			noStyle={noStyle}
+			uiSource={uiSource}
 		/>
 	) : (
 		usActions

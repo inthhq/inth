@@ -21,8 +21,9 @@ import type {
 import { PARTS_SHEETS } from './components/shared/parts-sheets';
 import { preloadSurfaceSheets } from './components/shared/surface-styles';
 import { importDialog } from './deferred/schedule-deferred-engine';
-import { useActiveUI, useModel } from './hooks';
+import { useActiveUI, useModel, useSnapshot } from './hooks';
 import { useIABPolicyGuard } from './hooks/use-iab-policy-guard';
+import { matchesSessionModels } from './hooks/session-model-match.model';
 import {
 	useHasOptOutConfirmationHost,
 	useOptOutConfirmationOpen,
@@ -127,13 +128,14 @@ const LazyOptOutConfirmationComponent = optOutConfirmationModule.component(
 
 const canDialogShow = (
 	{ models, open }: ConsentDialogProps,
+	snapshot: ReturnType<typeof useSnapshot>,
 	model: ReturnType<typeof useModel>
-): boolean =>
-	(!models || model === null || models.includes(model)) && open !== false;
+): boolean => matchesSessionModels(models, snapshot, model) && open !== false;
 
 const LazyConsentDialog = (props: ConsentDialogProps) => {
 	useIABPolicyGuard();
 	const kernel = useKernel();
+	const snapshot = useSnapshot();
 	const activeUI = useActiveUI();
 	const confirmationOpen = useOptOutConfirmationOpen();
 	const hasStandaloneConfirmation = useHasOptOutConfirmationHost();
@@ -141,7 +143,7 @@ const LazyConsentDialog = (props: ConsentDialogProps) => {
 	useIdleDialogWarming(activeUI === 'banner');
 	const model = useModel();
 	const embeddedConfirmation = confirmationOpen && !hasStandaloneConfirmation;
-	const dialogCanShow = canDialogShow(props, model);
+	const dialogCanShow = canDialogShow(props, snapshot, model);
 	const adoptConfirmation = embeddedConfirmation && dialogCanShow;
 	useEffect(() => {
 		if (!adoptConfirmation) {

@@ -469,7 +469,6 @@ export const createSessionKernel = function createSessionKernel(
 	};
 	const serverSnapshot = snapshot;
 	let bannerShown = false;
-
 	const commit = function commit(
 		patch: Parameters<typeof nextSessionSnapshot>[2] = {}
 	): void {
@@ -1154,9 +1153,12 @@ export const createSessionKernel = function createSessionKernel(
 	};
 
 	const unmetSaveIssues = (
-		current: ConsentSession,
+		current: ConsentSession | null,
 		planned: Extract<PlannedSave, { ok: true }>
 	): RecordIssue[] => {
+		if (!current) {
+			return [];
+		}
 		const issues: RecordIssue[] = [];
 		const { policy } = current;
 		const controls = current.envelope?.controls ?? [];
@@ -1227,6 +1229,8 @@ export const createSessionKernel = function createSessionKernel(
 		}
 		return issues;
 	};
+
+	const currentSubjectId = (): string | undefined => session?.subjectId;
 
 	const failSave = (reason: string, issues?: RecordIssue[]): SaveResult => {
 		commit();
@@ -1371,7 +1375,7 @@ export const createSessionKernel = function createSessionKernel(
 					if (unmet.length > 0) {
 						return failSave(unmet.map((issue) => issue.path).join(', '), unmet);
 					}
-					return { ok: true, subjectId: session.subjectId };
+					return { ok: true, subjectId: currentSubjectId() };
 				}
 				return pressResult(await session.save(options));
 			},
