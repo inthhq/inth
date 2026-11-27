@@ -1,10 +1,8 @@
 /**
- * Whether this build can run contract 2 (`contract: policyPacks()`).
+ * Whether this build can run contract 2 (`contract: policyPacks()` or
+ * `data-contract="policies"`).
  *
- * The script-tag builds replace this module with one that says `false`
- * (`browser/rslib.config.ts`): a script tag cannot opt into contract 2, so
- * every branch on it is dead code there and the contract-1 first load
- * carries none of it. Bundlers inline the constant everywhere else.
+ * Kept as a compile-time constant (`true`) so bundlers can inline it.
  *
  * @internal
  */

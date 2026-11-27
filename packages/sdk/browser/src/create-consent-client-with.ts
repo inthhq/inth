@@ -854,7 +854,8 @@ export const createConsentClientWith = function createConsentClientWith(
 			if (CONTRACT_TWO_BUILD && snapshot.contract === 2) {
 				return contractTwoHas(snapshot, target);
 			}
-			// The script-tag builds answer categories only, as before contract 2.
+			// On contract-1 pages, both ESM and script-tag builds answer `{ service }`
+			// from the vendor rule (`isVendorAllowed`).
 			if (
 				CONTRACT_TWO_BUILD &&
 				typeof target === 'object' &&
