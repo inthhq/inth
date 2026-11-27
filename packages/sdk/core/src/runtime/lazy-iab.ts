@@ -85,6 +85,8 @@ export const createLazyIABFactory = function createLazyIABFactory(
 		let inner: ConsentRuntimeIABHandle | null = null;
 		let disposed = false;
 		let failed = false;
+		const pendingSubscribers = new Set<() => void>();
+		const innerUnsubscribes = new Map<() => void, () => void>();
 
 		const pending = (async () => {
 			try {
@@ -93,6 +95,13 @@ export const createLazyIABFactory = function createLazyIABFactory(
 					return;
 				}
 				inner = createIAB(options);
+				for (const listener of pendingSubscribers) {
+					const unsub = inner.subscribe?.(listener);
+					if (unsub) {
+						innerUnsubscribes.set(listener, unsub);
+					}
+					listener();
+				}
 			} catch {
 				// A failed load leaves IAB unmounted; the rest of the page works.
 				failed = true;
@@ -109,8 +118,31 @@ export const createLazyIABFactory = function createLazyIABFactory(
 				if (property === 'dispose') {
 					return () => {
 						disposed = true;
+						for (const unsub of innerUnsubscribes.values()) {
+							unsub();
+						}
+						innerUnsubscribes.clear();
+						pendingSubscribers.clear();
 						inner?.dispose();
 						inner = null;
+					};
+				}
+				if (property === 'getState') {
+					return function readLazyState() {
+						return inner?.getState?.() ?? null;
+					};
+				}
+				if (property === 'subscribe') {
+					return (listener: () => void) => {
+						if (inner) {
+							return inner.subscribe?.(listener) ?? (() => undefined);
+						}
+						pendingSubscribers.add(listener);
+						return () => {
+							pendingSubscribers.delete(listener);
+							innerUnsubscribes.get(listener)?.();
+							innerUnsubscribes.delete(listener);
+						};
 					};
 				}
 				// Readiness travels with the handle, not with the factory: a

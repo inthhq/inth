@@ -303,7 +303,7 @@ export const afterPriorityImages = function afterPriorityImages(
 /** The snapshot fields a declaration's gate is read from. */
 export type DeclarationSnapshot = Pick<
 	ConsentSnapshot,
-	'codeServices' | 'gates' | 'policy' | 'registration'
+	'codeServices' | 'gates' | 'iabVendorCheck' | 'policy' | 'registration'
 > &
 	Partial<Pick<ConsentSnapshot, 'session'>>;
 

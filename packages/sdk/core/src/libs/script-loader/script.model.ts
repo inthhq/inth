@@ -2,6 +2,7 @@ import type { Vendor } from '@inth/sdk-schema/types';
 
 import type { ConsentState, SnapshotGate } from '../../consent-kernel.model';
 import type { AllConsentNames } from '../../consent/consent-types';
+import type { IABGateNeeds } from '../../modules/gate-key';
 import type { HasCondition } from '../has';
 
 /**
@@ -496,6 +497,12 @@ export interface ScriptFields {
 	 * };
 	 * ```
 	 */
+	/**
+	 * Contract 2: IAB TCF needs evaluated alongside the purpose/service gate
+	 * when the visitor's policy carries the `iab-tcf` adapter.
+	 */
+	iab?: IABGateNeeds;
+
 	vendorId?: number | string;
 
 	/**

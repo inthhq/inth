@@ -1,6 +1,7 @@
 import type { ConsentState } from '../../consent-kernel.model';
 import type { AllConsentNames } from '../../consent/consent-types';
 import type { HasCondition } from '../../libs/has';
+import type { IABGateNeeds } from '../gate-key';
 
 /**
  * Represents a single domain rule for the network blocker.
@@ -30,6 +31,8 @@ export interface NetworkBlockerRule {
 	 * @deprecated Under contract 2 the slug is the `service`.
 	 */
 	vendor?: string;
+	/** Contract 2: IAB TCF needs checked when `iab-tcf` applies. */
+	iab?: IABGateNeeds;
 	/** IAB TCF vendor id. Only evaluated in IAB mode. */
 	vendorId?: number | string;
 	iabPurposes?: number[];

@@ -35,3 +35,7 @@ export {
 	subscribeIABControls,
 } from './modules/iab-controls';
 export type { KernelIABControls } from './modules/iab-controls';
+export {
+	getKernelSession,
+	onKernelSession,
+} from './session/session-kernel-bridge';

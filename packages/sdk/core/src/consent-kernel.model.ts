@@ -20,8 +20,6 @@ import type {
 } from '@inth/sdk-schema/types';
 import type { Translations } from '@inth/sdk-translations';
 
-import type { RecordIssue } from './session/legacy-read/record-validation.model';
-import type { VendorChoice } from './session/legacy-read/types';
 import type {
 	ConsentSubject,
 	EvaluationPolicy,
@@ -50,7 +48,10 @@ import type { AccountConsentLayer } from './kernel/account-layer';
 import type { ExperimentAssignment, ExperimentGate } from './libs/experiment';
 import type { HasCondition } from './libs/has';
 import type { VendorDetails } from './libs/script-loader/script.model';
+import type { IABVendorGateCheck } from './modules/gate-key';
 import type { PublisherRestriction } from './options/iab-tcf-options.model';
+import type { RecordIssue } from './session/legacy-read/record-validation.model';
+import type { VendorChoice } from './session/legacy-read/types';
 import type { SessionView } from './session/view';
 
 // Re-export schema types that consumers need so they don't have to
@@ -230,10 +231,18 @@ export type FirstPaintResolver = (
 	request: FirstPaintRequest
 ) => Promise<FirstPaintPayload>;
 
+/** One resolved adapter entry on a contract-2 policy. */
+export interface SnapshotAdapter {
+	readonly kind: string;
+	readonly version: string;
+	readonly options?: Readonly<Record<string, unknown>>;
+}
+
 /** The contract-2 policy as every snapshot types it; see {@link SnapshotGate}. */
 export interface SnapshotPolicy {
 	/** The engine semantics the policy was resolved with (`e<n>`). */
 	readonly engine: string;
+	readonly adapters?: readonly SnapshotAdapter[];
 	readonly operations: readonly {
 		readonly key: string;
 		readonly service: string | null;
@@ -568,6 +577,8 @@ export interface ConsentSnapshot {
 	readonly registration?: 'known' | 'unknown' | 'none' | null;
 	/** Contract 2: services declared in code, with their resolved purpose. */
 	readonly codeServices?: Readonly<Record<string, AllConsentNames>> | null;
+	/** Contract 2: TCF vendor check registered by the IAB module, or `null`. */
+	readonly iabVendorCheck?: IABVendorGateCheck | null;
 
 	/** Volatile external CMP authority, when configured. Never persisted as a receipt. */
 	readonly externalPermissions?: Readonly<ConsentState>;

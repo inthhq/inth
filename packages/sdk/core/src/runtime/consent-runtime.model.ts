@@ -16,6 +16,7 @@ import type {
 	ConsentState,
 	GlobalVendorList,
 	KernelConfig,
+	KernelIABState,
 	KernelOverrides,
 	KernelUser,
 	Unsubscribe,
@@ -209,6 +210,13 @@ export interface ConsentRuntimeIABHandle {
 	generateTCString: () => Promise<string>;
 	/** Generate the TC string, commit it, and run the kernel save flow. */
 	save: () => Promise<void>;
+	/**
+	 * Current TCF store state on a contract-2 policies session (or `null` when
+	 * not applicable). Avoids reading or writing `kernel.getSnapshot().iab`.
+	 */
+	getState?: () => Readonly<KernelIABState> | null;
+	/** Subscribe to TCF store state changes on a contract-2 policies session. */
+	subscribe?: (listener: () => void) => () => void;
 	/**
 	 * Resolves once this handle's methods are real.
 	 *

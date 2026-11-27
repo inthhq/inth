@@ -40,6 +40,7 @@ import type {
 	SessionView,
 } from '../session/session';
 import { createConsentSession } from '../session/session';
+import { registerSessionKernel } from '../session/session-kernel-bridge';
 import { readGpc } from '../session/signals/gpc';
 import { registerContractTwoTap } from '../surface-actions/contract-two-tap';
 import { contractTwoTapApplies } from '../surface-actions/contract-two-tap-applies';
@@ -215,6 +216,7 @@ export const createSessionKernel = function createSessionKernel(
 		return current.save(options);
 	};
 
+	let notifySessionCreated: ((created: ConsentSession) => void) | null = null;
 	const ensureSession = function ensureSession(): ConsentSession {
 		if (session) {
 			return session;
@@ -241,6 +243,7 @@ export const createSessionKernel = function createSessionKernel(
 			commit();
 		});
 		commit();
+		notifySessionCreated?.(created);
 		return created;
 	};
 
@@ -370,7 +373,7 @@ export const createSessionKernel = function createSessionKernel(
 			: { ok: false, subjectId: session?.subjectId };
 	};
 
-	return {
+	const kernel: InternalKernel = {
 		adoptInit() {
 			// Contract 2 ignores contract-1 prefetches and reads `/v1/consent/init` itself.
 		},
@@ -590,4 +593,6 @@ export const createSessionKernel = function createSessionKernel(
 		subscribe: (listener) => listeners.add(listener),
 		syncUserConsent: () => false,
 	};
+	notifySessionCreated = registerSessionKernel(kernel, () => session);
+	return kernel;
 };

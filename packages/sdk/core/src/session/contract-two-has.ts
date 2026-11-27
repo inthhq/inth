@@ -8,7 +8,7 @@
 import { registerContractTwoGates } from '../libs/page-globals';
 import type { DeclarationSnapshot } from '../libs/page-globals';
 import { inheritCatalogueLoaderRule } from '../modules/catalogue-rule';
-import { declarationGate } from '../modules/gate-key';
+import { declarationGate, iabNeedsFrom } from '../modules/gate-key';
 import type { GateDeclaration } from '../modules/gate-key';
 import {
 	frameOpen,
@@ -53,6 +53,7 @@ export const registerContractTwoHas = function registerContractTwoHas(
 		declaration(
 			{
 				category: rule.category,
+				iab: iabNeedsFrom(rule),
 				operation: rule.operation,
 				purpose: rule.purpose,
 				service: rule.service,

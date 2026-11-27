@@ -40,9 +40,11 @@ import type {
 	Observed,
 	Scope,
 	SessionState,
+	StoredAdapterRecord,
 } from '@inth/policy-packs/state';
 import type {
 	Activity,
+	AdapterKind,
 	AgeInput,
 	OperationKey,
 	Purpose,
@@ -54,6 +56,8 @@ import {
 	syntheticKey,
 } from '@inth/policy-packs/vocabulary';
 import type {
+	V3Adapter,
+	V3AdapterRecord,
 	V3CommandBatch,
 	V3CommandsResponse,
 	V3CommandTarget,
@@ -73,6 +77,7 @@ import {
 
 import { warnInDevelopment } from '../libs/is-production';
 import { STORAGE_KEY_V2 } from '../libs/storage-keys';
+import type { IABVendorGateCheck } from '../modules/gate-key';
 import { version as sdkVersion } from '../version';
 import type { ClientPolicy, PolicyView } from './client-policy.model';
 import { SUPPORTED_SEMANTICS, toPolicyView } from './client-policy.model';
@@ -81,6 +86,7 @@ import { createSessionClock } from './clock';
 import type { ActDraft } from './commands.model';
 import {
 	acceptAllActs,
+	attachAdapters,
 	consentStepActs,
 	dismissActs,
 	dropCoveredByRefusals,
@@ -88,6 +94,7 @@ import {
 	liftRightActs,
 	objectionActs,
 	rejectAllActs,
+	repeatSaveActs,
 	saveActs,
 } from './commands.model';
 import { registerContractTwoHas } from './contract-two-has';
@@ -251,6 +258,8 @@ export interface PressOptions {
 	 * after the view is never overridden by it (§3.4 rule 3).
 	 */
 	view?: SessionCapture;
+	/** Adapter records (e.g. TCF TC/AC strings) carried on the final command. */
+	adapters?: readonly V3AdapterRecord[];
 }
 
 /**
@@ -379,6 +388,19 @@ export interface ConsentSession {
 	capture: () => SessionCapture | null;
 	/** The mirror (server state plus unacknowledged acts). */
 	readonly state: SessionState;
+	/** Resolved adapters for the visitor's place (`view?.adapters ?? []`). */
+	readonly adapters: readonly V3Adapter[];
+	/** Latest stored adapter records for this session's scope. */
+	readonly adapterRecords: Readonly<
+		Partial<Record<AdapterKind, StoredAdapterRecord>>
+	>;
+	/** Vendor check registered by the IAB TCF module, or `null`. */
+	readonly iabVendorCheck: IABVendorGateCheck | null;
+	/**
+	 * Registers (or replaces) the TCF vendor check and notifies subscribers
+	 * so gates re-evaluate. Returns an unregister callback.
+	 */
+	registerIABVendorCheck: (check: IABVendorGateCheck | null) => () => void;
 	readonly subjectId: string;
 	start: () => Promise<void>;
 	has: (target: HasTarget | LegacyCondition) => boolean;
@@ -640,6 +662,7 @@ interface Core {
 	events: Map<string, string>;
 	/** Formats wording slots; `null` for plain `{name}` substitution. */
 	formatWording: WordingFormatter | null;
+	iabVendorCheck: IABVendorGateCheck | null;
 	bodies: Map<string, Envelope>;
 	bodiesKey: string;
 	sentBodies: Set<string>;
@@ -1200,6 +1223,7 @@ export const createConsentSession = function createConsentSession(
 		formatWording: options.formatWording ?? null,
 		gateInput: null,
 		gates: new Map(),
+		iabVendorCheck: null,
 		identityToken: null,
 		importRestrictions: [],
 		initAge: null,
@@ -3995,6 +4019,9 @@ const addDraftFields = function addDraftFields(
 	if (draft.bindings !== undefined) {
 		command.signal = 'gpc';
 		command.bindings = draft.bindings;
+	}
+	if (draft.adapters !== undefined && draft.adapters.length > 0) {
+		command.adapters = draft.adapters.map((record) => ({ ...record }));
 	}
 };
 
@@ -6827,7 +6854,10 @@ const pressSwitch = function pressSwitch(
 	const draft = new Map([[p.control.id, value]]);
 	return submit(
 		p.core,
-		saveActs(p.policy, p.core.mirror, p.env, draft, p.control.id, false),
+		attachAdapters(
+			saveActs(p.policy, p.core.mirror, p.env, draft, p.control.id, false),
+			p.options.adapters
+		),
 		p.base
 	);
 };
@@ -6987,11 +7017,18 @@ const pressControl = function pressControl(
 	const { core, policy, env, control } = p;
 	switch (control.kind) {
 		case 'accept-all':
-			return submit(core, acceptAllActs(policy, control), p.base);
+			return submit(
+				core,
+				attachAdapters(acceptAllActs(policy, control), p.options.adapters),
+				p.base
+			);
 		case 'reject-all':
 			return submit(
 				core,
-				rejectAllActs(policy, core.mirror, env, control),
+				attachAdapters(
+					rejectAllActs(policy, core.mirror, env, control),
+					p.options.adapters
+				),
 				p.base
 			);
 		case 'objection-switch':
@@ -7478,10 +7515,8 @@ const planMultiViewSave = function planMultiViewSave(
 	const restrictive: SubmittedDraft[] = [];
 	const expanding: SubmittedDraft[] = [];
 	const offDecisions: V3Decision[] = [];
-	const entries: [
-		SessionCapture | undefined,
-		ReadonlyMap<string, boolean>,
-	][] = [...groups.entries()];
+	const entries: [SessionCapture | undefined, ReadonlyMap<string, boolean>][] =
+		[...groups.entries()];
 	if (!groups.has(fallbackView)) {
 		entries.push([fallbackView, EMPTY_DRAFT]);
 	}
@@ -7560,7 +7595,15 @@ const planSave = function planSave(
 	const [only] = groups.keys();
 	const seen = only ?? (submitted.size === 0 ? options.view : undefined);
 	const env = seen?.envelope ?? current;
-	const drafts = saveActs(policy, core.mirror, env, submitted);
+	let drafts = saveActs(policy, core.mirror, env, submitted);
+	if (
+		drafts.length === 0 &&
+		options.adapters !== undefined &&
+		options.adapters.length > 0 &&
+		submitted.size > 0
+	) {
+		drafts = repeatSaveActs(policy, core.mirror, env, submitted);
+	}
 	const expanding = drafts.filter(
 		(d) => classifyAction(d.action) === 'expanding'
 	);
@@ -7691,6 +7734,12 @@ const facade = function facade(
 				}
 			);
 		},
+		get adapterRecords() {
+			return core.mirror.adapters[scope];
+		},
+		get adapters() {
+			return core.view?.adapters ?? [];
+		},
 		allows(activity) {
 			const policy = policyOf();
 			return (
@@ -7788,6 +7837,9 @@ const facade = function facade(
 				target
 			);
 		},
+		get iabVendorCheck() {
+			return core.iabVendorCheck;
+		},
 		async identify(identityToken) {
 			if (core.policiesUnconfigured) {
 				return;
@@ -7838,6 +7890,16 @@ const facade = function facade(
 		get record() {
 			return core.record;
 		},
+		registerIABVendorCheck(check) {
+			core.iabVendorCheck = check;
+			notify(core);
+			return () => {
+				if (core.iabVendorCheck === check) {
+					core.iabVendorCheck = null;
+					notify(core);
+				}
+			};
+		},
 		async save(options = {}) {
 			const policy = policyOf();
 			const current = envelopeFor(core, scope);
@@ -7861,17 +7923,21 @@ const facade = function facade(
 			if (!planned.ok) {
 				return planned;
 			}
-			const result = await submit(core, planned.drafts, {
-				actionAt: options.actionAt,
-				actor,
-				env: planned.env,
-				expectedRevision: planned.expectedRevision,
-				observed: planned.observed,
-				scope,
-				source: options.source ?? 'custom-ui',
-				surface: 'settings',
-				views: planned.views,
-			});
+			const result = await submit(
+				core,
+				attachAdapters(planned.drafts, options.adapters),
+				{
+					actionAt: options.actionAt,
+					actor,
+					env: planned.env,
+					expectedRevision: planned.expectedRevision,
+					observed: planned.observed,
+					scope,
+					source: options.source ?? 'custom-ui',
+					surface: 'settings',
+					views: planned.views,
+				}
+			);
 			// The staged draft survives a save that did not go through, so the person
 			// can retry; an edit made while this save waited stays for the next one.
 			if (result.ok && options.draft === undefined) {
