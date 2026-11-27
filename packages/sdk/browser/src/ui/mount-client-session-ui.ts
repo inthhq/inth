@@ -122,6 +122,15 @@ export const toSessionUIOptions = function toSessionUIOptions(
 	};
 };
 
+/** Wait before each retry when loading the session UI file fails, matching `inth.hosted.js`. */
+const UI_LOAD_RETRY_MS = [1000, 2000];
+
+/** Hooks for {@link mountClientSessionUI}. @internal */
+export interface MountClientSessionUIHooks {
+	onActiveUIChange?: (ui: 'none' | 'banner' | 'dialog') => void;
+	onError?: (error: unknown) => void;
+}
+
 /**
  * Mount the contract-2 session UI for `client`, loading its implementation
  * through `loadSessionUI` once the session exists.
@@ -132,11 +141,14 @@ export const mountClientSessionUI = function mountClientSessionUI(
 	client: ConsentClient,
 	uiOptions: ConsentUIOptions | undefined,
 	loadSessionUI: SessionUILoader,
-	onActiveUIChange?: (ui: 'none' | 'banner' | 'dialog') => void
+	hooks: MountClientSessionUIHooks = {}
 ): ClientSessionUIHandle {
 	let mounted: SessionUIHandle | null = null;
 	let loading = false;
 	let destroyed = false;
+	let failedMount = false;
+	let loadFailures = 0;
+	let retryTimer: ReturnType<typeof setTimeout> | null = null;
 	let pendingAction: 'open' | 'close' | 'closeSurfaces' | 'showBanner' | null =
 		null;
 	let fallbackHost: HTMLElement | null = null;
@@ -146,14 +158,22 @@ export const mountClientSessionUI = function mountClientSessionUI(
 		return fallbackHost;
 	};
 
+	const clearRetryTimer = (): void => {
+		if (retryTimer !== null) {
+			clearTimeout(retryTimer);
+			retryTimer = null;
+		}
+	};
+
 	const ensureMounted = function ensureMounted(): void {
-		if (destroyed || mounted || loading) {
+		if (destroyed || mounted || loading || failedMount) {
 			return;
 		}
 		const session = sessionOf(client.kernel);
 		if (!session) {
 			return;
 		}
+		clearRetryTimer();
 		loading = true;
 		loadSessionUI({ nonce: client.options.nonce }).then(
 			(mod) => {
@@ -161,10 +181,18 @@ export const mountClientSessionUI = function mountClientSessionUI(
 				if (destroyed) {
 					return;
 				}
-				const handle = mod.mountSessionUI(session as unknown as SurfaceSession, {
-					...toSessionUIOptions(client, uiOptions),
-					onActiveUIChange,
-				});
+				loadFailures = 0;
+				let handle: SessionUIHandle;
+				try {
+					handle = mod.mountSessionUI(session as unknown as SurfaceSession, {
+						...toSessionUIOptions(client, uiOptions),
+						onActiveUIChange: hooks.onActiveUIChange,
+					});
+				} catch (error) {
+					failedMount = true;
+					hooks.onError?.(error);
+					return;
+				}
 				mounted = handle;
 				const queued = pendingAction;
 				pendingAction = null;
@@ -180,14 +208,26 @@ export const mountClientSessionUI = function mountClientSessionUI(
 			},
 			(error: unknown) => {
 				loading = false;
+				if (destroyed) {
+					return;
+				}
 				// oxlint-disable-next-line no-console -- Surface load failure so retries can follow.
 				console.error('@inth/sdk: failed to load the consent UI.', error);
+				hooks.onError?.(error);
+				const wait = UI_LOAD_RETRY_MS[loadFailures];
+				loadFailures += 1;
+				if (wait !== undefined) {
+					retryTimer = setTimeout(() => {
+						retryTimer = null;
+						ensureMounted();
+					}, wait);
+				}
 			}
 		);
 	};
 
 	const unsubscribe = client.subscribe(() => {
-		if (!destroyed && !mounted) {
+		if (!destroyed && !mounted && !failedMount && retryTimer === null) {
 			ensureMounted();
 		}
 	});
@@ -219,6 +259,7 @@ export const mountClientSessionUI = function mountClientSessionUI(
 				return;
 			}
 			destroyed = true;
+			clearRetryTimer();
 			unsubscribe();
 			mounted?.destroy();
 			mounted = null;

@@ -917,6 +917,11 @@ export const createConsentClientWith = function createConsentClientWith(
 		kernel,
 		mode: mode.name,
 		mountUI(uiOptions?: ConsentUIOptions) {
+			if (disposed) {
+				throw new Error(
+					`${pkg}: cannot mount UI after the client has been disposed.`
+				);
+			}
 			const resolvedUIOptions =
 				uiOptions ?? (options.ui === false ? undefined : options.ui);
 			if (resolvedContract) {
@@ -930,7 +935,10 @@ export const createConsentClientWith = function createConsentClientWith(
 					client,
 					resolvedUIOptions,
 					context.loadSessionUI,
-					syncSessionActiveUI
+					{
+						onActiveUIChange: syncSessionActiveUI,
+						onError: emitError,
+					}
 				);
 				return ui;
 			}

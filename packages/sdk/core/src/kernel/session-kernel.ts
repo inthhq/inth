@@ -618,6 +618,7 @@ export const createSessionKernel = function createSessionKernel(
 			unsubscribeSession?.();
 			unsubscribeSession = null;
 			session?.dispose();
+			session = null;
 		},
 		events: {
 			emit: (event) => eventBus.emit(event),
