@@ -1,5 +1,6 @@
 import type * as Core from '@inth/sdk/engine';
 import type { RevocationReloadOptions } from '@inth/sdk/engine';
+import { installBrowserTestIsolation } from '@inth/vitest-config/browser-isolation';
 import { vi } from 'vite-plus/test';
 
 import { mockGVL } from './components/iab/__tests__/fixtures/mock-consent-state';
@@ -16,22 +17,13 @@ vi.mock('@inth/sdk/engine', async (importOriginal) => {
 	};
 });
 
-// Every test file starts with the storage a fresh browser has. Files run
-// in one browser context, so what one leaves behind is there for the next:
-// `persistence.clear()` and a revoke store a clear epoch in a cookie as
-// well as localStorage, and a file that clears only localStorage then
-// starts under that epoch, where the deferred commit path refuses to
-// record a choice and the engine has to.
-if (typeof document !== 'undefined') {
-	for (const pair of document.cookie.split(';')) {
-		const name = pair.split('=')[0]?.trim();
-		if (name) {
-			document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
-		}
-	}
-	localStorage.clear();
-	sessionStorage.clear();
-}
+// Every test file and test starts with the storage, cookies, IndexedDB,
+// globals, channels, and DOM a fresh browser has. Files run in one browser
+// context, so what one leaves behind would otherwise be visible to the next.
+await installBrowserTestIsolation({
+	preserveGlobals: ['__inth_mock_gvl'],
+	resetBody: false,
+});
 
 // Core's fetchGVL reads this mock, so it is set before any other code runs.
 if (typeof window !== 'undefined') {

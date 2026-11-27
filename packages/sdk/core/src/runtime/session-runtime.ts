@@ -199,6 +199,7 @@ export const createSessionRuntimeWith = function createSessionRuntimeWith(
 	};
 	const kernel = contract.createKernel(kernelConfig, {
 		experiment: enabled && !consentSource ? options.experiment : undefined,
+		persistence: enabled && !consentSource ? options.persistence : false,
 		projectUrl: enabled ? options.projectUrl : undefined,
 		storageConfig: options.storageConfig,
 	}) as InternalKernel;
