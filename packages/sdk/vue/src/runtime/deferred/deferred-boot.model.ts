@@ -24,6 +24,19 @@ export interface NuxtConsentBoot {
 	firstPaint: NuxtFirstPaint;
 }
 
+const scriptGateKey = (
+	script: NonNullable<RuntimeConsentConfig['scripts']>[number]
+): string | undefined => {
+	if (script.operation) {
+		return script.operation;
+	}
+	if (script.service) {
+		return `service:${script.service}`;
+	}
+	const purpose = script.purpose ?? script.category;
+	return purpose ? `purpose:${purpose}` : undefined;
+};
+
 /**
  * Whether a Nuxt server render can defer loading the policies session engine
  * chunk until after hydration / first user interaction.
@@ -53,14 +66,7 @@ export const canDeferSessionEngine = function canDeferSessionEngine(
 		const openSet = new Set<string>(firstPaint.payload.open);
 		const serverStart = config.scriptLoader?.serverStart !== false;
 		const needsEngineForScript = config.scripts.some((script) => {
-			const purpose = script.purpose ?? script.category;
-			const key =
-				script.operation ??
-				(script.service
-					? `service:${script.service}`
-					: purpose
-						? `purpose:${purpose}`
-						: undefined);
+			const key = scriptGateKey(script);
 			const isOpen =
 				script.alwaysLoad === true || (key !== undefined && openSet.has(key));
 			return isOpen && !(serverStart && script.serverStart && script.src);

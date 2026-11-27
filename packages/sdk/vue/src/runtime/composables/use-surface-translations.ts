@@ -55,7 +55,6 @@ export const useSurfaceTranslations =
 			const base = resolveSurfaceTranslations(current);
 			return resolveSurfaceTranslations({
 				translations: {
-					language: current?.translations?.language ?? 'en',
 					translations: {
 						...base,
 						...override,

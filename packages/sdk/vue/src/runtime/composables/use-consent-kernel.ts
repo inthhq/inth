@@ -147,7 +147,7 @@ export const useOptOut = function useOptOut(): (context?: {
 		const state = resolveSessionOptOut(getKernelSession(kernel), snap);
 		if (!state.available || snap.externalPermissions !== undefined) {
 			showConsentSurface(kernel, 'dialog');
-			return Promise.resolve({ ok: false });
+			return Promise.resolve({ ok: false, reason: 'not-available' });
 		}
 		return kernel.commands.optOut(context);
 	};

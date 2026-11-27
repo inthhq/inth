@@ -81,7 +81,7 @@ export const useConsentDraft = function useConsentDraft() {
 	};
 
 	const values = ref<Partial<ConsentState>>(readValues());
-	let syncing = false;
+	const syncGuard = { active: false };
 
 	const syncFromSurface = () => {
 		const held = readValues();
@@ -95,9 +95,9 @@ export const useConsentDraft = function useConsentDraft() {
 		) {
 			return;
 		}
-		syncing = true;
+		syncGuard.active = true;
 		values.value = held;
-		syncing = false;
+		syncGuard.active = false;
 	};
 
 	watch(
@@ -111,7 +111,7 @@ export const useConsentDraft = function useConsentDraft() {
 	watch(
 		values,
 		(next) => {
-			if (syncing) {
+			if (syncGuard.active) {
 				return;
 			}
 			const current = surface.value;

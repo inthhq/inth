@@ -66,6 +66,7 @@ const snapshot = useConsentSnapshot();
 const iabSelection = useConsentIabSelection();
 const preferenceTab = useIabPreferenceTab();
 const kernel = useConsentKernel();
+const kernelContext = useConsentKernelContext();
 const saveIab = useConsentIabSave();
 const save = (...args: Parameters<typeof saveIab>) =>
 	saveSessionIABSurface(
@@ -87,7 +88,6 @@ const coreCommon = computed(
 				| undefined
 		)?.common
 );
-const kernelContext = useConsentKernelContext();
 const iabState = computed(() => kernelContext.iabState.value);
 const gvl = computed(() => iabState.value?.gvl ?? initValue.value?.gvl ?? null);
 const customVendors = computed(
