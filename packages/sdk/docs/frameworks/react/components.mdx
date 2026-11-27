@@ -45,7 +45,7 @@ Import `IABProvider`, `IABConsentBanner`, and `IABConsentDialog` from `@inth/rea
 | --- | --- | --- |
 | `@inth/react/consent-banner`, `@inth/react/consent-dialog`, `@inth/react/consent-widget`, `@inth/react/consent-dialog-link`, `@inth/react/privacy-choices-link`, `@inth/react/consent-dialog-trigger`, `@inth/react/consent-gate` | One component each | Import a single component without pulling in the rest of the UI |
 | `@inth/react/headless` | Headless hooks | Build custom banner and dialog markup. See [Headless](/docs/frameworks/react/headless) |
-| `@inth/react/server` | `fetchSSRData` and helpers | Resolve `/v1/consent/init` in a server loader. See [Rendering](/docs/frameworks/react/rendering#skip-the-browsers-first-init-request) |
+| `@inth/react/server` | `resolveFirstPaint`, `firstPaintForRequest`, `firstPaintPayload`, `readVerifiedState`, `readCookie` | Resolve first paint and verified state in a server loader. See [Rendering](/docs/frameworks/react/rendering#resolve-first-paint-on-the-server) |
 | `@inth/react/devtools` | `DevTools` | Development debugging only |
 
 ## Check the components

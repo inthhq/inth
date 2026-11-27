@@ -70,10 +70,9 @@ const xPixelAllowed = useVendorAllowed('x-pixel');
 ```
 
 `save()` resolves `{ ok: false }` if the policy or vendor list changed mid-edit
-(call `reset()` to retry). Use `useDeclaredVendors()` and `useVendorChoice()`
-to inspect declared vendors and saved decisions, and
-`useVendorsListedUnder(category)` from `@inth/nextjs/headless` to list a
-category's vendors in a custom preference center.
+(call `reset()` to retry). Use `useVendorAllowed(id)` to check whether one
+vendor is allowed, and `useVendorDraft()` to inspect and toggle vendors in a
+custom preference center.
 
 <import src="../../shared/scripts/vendor-consent.mdx#undeclared" />
 

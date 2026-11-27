@@ -103,14 +103,14 @@ The provider `theme` option reads only `consentActions` and slot styles. Token f
 {/* example: fragment */}
 
 ```tsx title="src/regional-banner.tsx"
-import { ConsentBanner, usePolicyRule } from '@inth/react';
+import { ConsentBanner, useFirstLayer } from '@inth/react';
 
 export function RegionalBanner() {
-	const policy = usePolicyRule();
+	const firstLayer = useFirstLayer();
 	return (
 		<ConsentBanner
 			container={
-				policy?.prompt === 'notice'
+				firstLayer === 'notice'
 					? { edge: 'bottom', type: 'banner' }
 					: { position: 'start', type: 'card' }
 			}

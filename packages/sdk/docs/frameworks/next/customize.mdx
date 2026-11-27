@@ -87,14 +87,14 @@ Read the active policy in a Client Component to switch containers per region (se
 ```tsx title="components/regional-banner.tsx"
 'use client';
 
-import { ConsentBanner, usePolicyRule } from '@inth/nextjs';
+import { ConsentBanner, useFirstLayer } from '@inth/nextjs';
 
 export function RegionalBanner() {
-	const policy = usePolicyRule();
+	const firstLayer = useFirstLayer();
 	return (
 		<ConsentBanner
 			container={
-				policy?.prompt === 'notice'
+				firstLayer === 'notice'
 					? { edge: 'bottom', type: 'banner' }
 					: { position: 'start', type: 'card' }
 			}

@@ -40,9 +40,7 @@ Render all consent components inside a single `InthProvider` from `@inth/tanstac
 
 `state` carries the project URL, mode, and route prefix from `createConsentStateHandler`. With `state={{}}`, `InthProvider` reads the URL from `consentManifest()` and uses `manifest()`, throwing if neither supplies a URL unless `mode` is `testing()`. `options.mode` overrides the state's mode.
 
-`InthProvider` initializes its runtime once on mount and ignores later `state` prop changes. Keep it in the root route so navigation never remounts it.
-
-The root entry also exports `consentPrefetchHead` and `buildPrefetchScript` for prerendered or SPA pages.
+`InthProvider` initializes its policies session once on mount and ignores later `state` prop changes. Keep it in the root route so navigation never remounts it.
 
 ## Server and other entry points
 
@@ -54,7 +52,7 @@ The root entry also exports `consentPrefetchHead` and `buildPrefetchScript` for 
 | `@inth/tanstack-start/api` | `createConsentRoute` | Serve `/api/inth/*` from `src/routes/api/inth/$.ts` |
 | `@inth/tanstack-start/build` | `consentManifest` | Vite plugin bundling the policy manifest at build time. See [Quickstart](/docs/frameworks/tanstack-start/quickstart#bundle-your-policy-at-build-time) |
 | `@inth/tanstack-start/generated` | `snapshot`, `projectUrl` | Build-time manifest and project URL (`snapshot` is `undefined` in browser builds) |
-| `@inth/tanstack-start/static` | `createStaticConsentResolver`, `loadStaticManifest`, `createStaticManifestModule`, `resolveUnknownLocationInit` | Lower-level build-time manifest helpers. See [Rendering](/docs/frameworks/tanstack-start/rendering#spa-mode-prerendered-pages-and-static-hosts) |
+| `@inth/tanstack-start/static` | `loadStaticManifest`, `createStaticManifestModule` | Lower-level schema-3 manifest helpers. See [Rendering](/docs/frameworks/tanstack-start/rendering#spa-mode-prerendered-pages-and-static-hosts) |
 | `@inth/tanstack-start/headless` | Headless hooks | [Custom markup](/docs/frameworks/tanstack-start/headless) |
 | `@inth/tanstack-start/components/consent-dialog-link` | `ConsentDialogLink` only | Import the link without pulling in the full adapter |
 
