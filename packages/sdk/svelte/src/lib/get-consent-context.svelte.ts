@@ -267,6 +267,9 @@ const createConsentState = function createConsentState(
 					surfaceActionTokens.get(kernel) === token &&
 					kernel.getSnapshot().activeUI === 'none'
 				) {
+					if (beforeUI === 'banner') {
+						options.getSessionStore()?.controller.showBanner();
+					}
 					showConsentSurface(kernel, beforeUI);
 				}
 			};
@@ -277,6 +280,7 @@ const createConsentState = function createConsentState(
 				input = 'none';
 			}
 			if (wasOpen) {
+				options.getSessionStore()?.controller.hideBanner();
 				showConsentSurface(kernel, 'none');
 			}
 			if (input) {
