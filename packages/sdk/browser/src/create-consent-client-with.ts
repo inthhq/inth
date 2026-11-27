@@ -48,7 +48,6 @@ import type {
 	ConsentClientEventMap,
 	ConsentModeName,
 	ConsentSaveInput,
-	ConsentUIMounter,
 	ConsentUIOptions,
 	ScriptTagClientOptions,
 } from './consent-client.model';
@@ -57,12 +56,10 @@ import { createDeferred } from './create-deferred';
 import { createBrowserRuntime } from './create-runtime';
 import { ACTION_ATTRIBUTE, PREFERENCES_HASH } from './page-actions.model';
 import type { BrowserManifestMode } from './transports/manifest';
-import {
-	mountClientSessionUI,
-	sessionOf,
-} from './ui/mount-client-session-ui';
+import { mountClientSessionUI, sessionOf } from './ui/mount-client-session-ui';
 import type {
 	ClientSessionUIHandle,
+	MountClientSessionUIHooks,
 	SessionUILoader,
 } from './ui/mount-client-session-ui';
 
@@ -99,7 +96,11 @@ export interface CreateConsentClientContext {
 	/** The `gpp` option when the page sets none. Off unless an entry sets it. */
 	defaultGPP?: RuntimeGPPOptions | boolean;
 	/** Mounts the prebuilt IAB UI. Absent in ordinary and headless builds. */
-	mountUI?: ConsentUIMounter;
+	mountUI?: (
+		client: ConsentClient,
+		options?: ConsentUIOptions,
+		hooks?: MountClientSessionUIHooks
+	) => ClientSessionUIHandle;
 	/** Loads the session UI (`mountSessionUI`). Absent in headless builds. */
 	loadSessionUI?: SessionUILoader;
 	/** DevTools launcher slot published on the script-tag global. */
@@ -751,7 +752,10 @@ export const createConsentClientWith = function createConsentClientWith(
 			return kernel.getSnapshot();
 		},
 		getVendorChoice() {
-			return resolveSessionVendorChoice(sessionOf(kernel), kernel.getSnapshot());
+			return resolveSessionVendorChoice(
+				sessionOf(kernel),
+				kernel.getSnapshot()
+			);
 		},
 		has(target: HasTarget | HasCondition<AllConsentNames>) {
 			return contractTwoHas(kernel.getSnapshot(), target);
@@ -775,9 +779,24 @@ export const createConsentClientWith = function createConsentClientWith(
 			}
 			const resolvedUIOptions =
 				uiOptions ?? (options.ui === false ? undefined : options.ui);
+			let createdUI: ClientSessionUIHandle | null = null;
+			const uiHooks: MountClientSessionUIHooks = {
+				onActiveUIChange: syncSessionActiveUI,
+				onDestroy: () => {
+					if (ui === createdUI) {
+						ui = null;
+					}
+					syncSessionActiveUI('none');
+				},
+				onError: emitError,
+				onSettingsOpen: () => {
+					surfaceActionToken += 1;
+				},
+			};
 			if (iabMountsSessionUI && context.mountUI) {
 				ui?.destroy();
-				ui = context.mountUI(client, resolvedUIOptions);
+				createdUI = context.mountUI(client, resolvedUIOptions, uiHooks);
+				ui = createdUI;
 				return ui;
 			}
 			if (!context.loadSessionUI) {
@@ -786,23 +805,11 @@ export const createConsentClientWith = function createConsentClientWith(
 				);
 			}
 			ui?.destroy();
-			const createdUI = mountClientSessionUI(
+			createdUI = mountClientSessionUI(
 				client,
 				resolvedUIOptions,
 				context.loadSessionUI,
-				{
-					onActiveUIChange: syncSessionActiveUI,
-					onDestroy: () => {
-						if (ui === createdUI) {
-							ui = null;
-						}
-						syncSessionActiveUI('none');
-					},
-					onError: emitError,
-					onSettingsOpen: () => {
-						surfaceActionToken += 1;
-					},
-				}
+				uiHooks
 			);
 			ui = createdUI;
 			return ui;

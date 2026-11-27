@@ -4,29 +4,28 @@
  * - Where the resolved policy carries `iab-tcf` and the first layer is
  *   `choice`, the IAB UI owns the first layer and preference center.
  * - Where the policy carries no `iab-tcf` adapter (or the first layer is a
- *   notice), the ordinary session UI runs.
+ *   notice), the ordinary session UI runs through `mountClientSessionUI`.
  */
 
-import { onKernelSession } from '@inth/sdk-core/iab-support';
-import type { ConsentSession } from '@inth/sdk-core/session';
+import type { ConsentSnapshot } from '@inth/sdk-core';
 import { generateThemeCSS } from '@inth/sdk-ui/theme';
 import { prefersReducedMotion } from '@inth/sdk-ui/utils/reduced-motion';
 
-import type {
-	ConsentClient,
-	ConsentUIHandle,
-	ConsentUIOptions,
-} from '../consent-client.model';
+import type { ConsentClient, ConsentUIOptions } from '../consent-client.model';
 import { stylesheet as iabStylesheet } from '../generated/iab-styles';
 import { stylesheet as baseStylesheet } from '../generated/styles';
 import { createSlotApplier } from '../ui/create-slot-applier';
 import { appendStylesheetLinks, createUIRoot } from '../ui/create-ui-root';
-import { toSessionUIOptions } from '../ui/mount-client-session-ui';
-import type { SessionUIHandle, SurfaceSession } from '../ui/session-ui';
+import { mountClientSessionUI } from '../ui/mount-client-session-ui';
+import type {
+	ClientSessionUIHandle,
+	MountClientSessionUIHooks,
+	SessionUILoader,
+} from '../ui/mount-client-session-ui';
 import type { SurfaceContext } from '../ui/surface.model';
 import { createIABSurface } from './create-iab-surface';
 import { adapterStyles } from './iab-adapter-styles.model';
-import { iabOwnsFirstLayer } from './iab-state-source';
+import { iabOwnsFirstLayer, isIabActive } from './iab-state-source';
 import { loadSessionUI } from './load-session-ui';
 
 const resolveContainer = (
@@ -44,11 +43,22 @@ const resolveContainer = (
 	return container ?? document.body;
 };
 
+type PendingAction = 'open' | 'close' | 'closeSurfaces' | 'showBanner';
+
+const iabOwnsActiveSurface = (snapshot: ConsentSnapshot): boolean =>
+	isIabActive(snapshot) &&
+	(snapshot.activeUI === 'dialog' || iabOwnsFirstLayer(snapshot));
+
+const loadOrdinaryUI: SessionUILoader = async (loadOptions) => ({
+	mountSessionUI: await loadSessionUI(loadOptions?.nonce),
+});
+
 /** Mount IAB + ordinary session UI for a contract-2 policies client. */
 export const mountSessionIABUI = function mountSessionIABUI(
 	client: ConsentClient,
-	options: ConsentUIOptions = {}
-): ConsentUIHandle {
+	options: ConsentUIOptions = {},
+	hooks: MountClientSessionUIHooks = {}
+): ClientSessionUIHandle {
 	const styleText = [
 		options.styles !== false && !options.noStyle
 			? `${baseStylesheet}\n${iabStylesheet}\n${adapterStyles}`
@@ -65,7 +75,11 @@ export const mountSessionIABUI = function mountSessionIABUI(
 		styleText,
 		client.options.nonce,
 		(created) => {
-			appendStylesheetLinks(created, options.stylesheetUrls, client.options.nonce);
+			appendStylesheetLinks(
+				created,
+				options.stylesheetUrls,
+				client.options.nonce
+			);
 		}
 	);
 	const slotApplier = createSlotApplier(options.theme?.slots);
@@ -83,49 +97,171 @@ export const mountSessionIABUI = function mountSessionIABUI(
 	};
 
 	const iabSurface = createIABSurface(ctx, options);
-	let destroyed = false;
-	let sessionUI: SessionUIHandle | null = null;
-
-	const mountOrdinary = (session: ConsentSession): void => {
-		void (async () => {
-			try {
-				const mountSessionUI = await loadSessionUI(client.options.nonce);
-				if (destroyed || sessionUI) {
-					return;
-				}
-				sessionUI = mountSessionUI(session as unknown as SurfaceSession, {
-					...toSessionUIOptions(client, options),
-					suppressBanner: () => iabOwnsFirstLayer(client.getSnapshot()),
-				});
-			} catch (error) {
-				// oxlint-disable-next-line no-console -- Session UI load diagnostic.
-				console.error('@inth/sdk: failed to load session UI.', error);
+	const ordinaryUI = mountClientSessionUI(client, options, loadOrdinaryUI, {
+		onActiveUIChange: (next) => {
+			if (!iabOwnsActiveSurface(client.getSnapshot())) {
+				hooks.onActiveUIChange?.(next);
 			}
-		})();
+		},
+		onError: hooks.onError,
+		onSettingsOpen: hooks.onSettingsOpen,
+		suppressBanner: () => iabOwnsFirstLayer(client.getSnapshot()),
+	});
+
+	let destroyed = false;
+	let pendingAction: PendingAction | null = null;
+
+	const runOpenSettings = (snapshot: ConsentSnapshot): void => {
+		if (isIabActive(snapshot)) {
+			if (ordinaryUI.getActiveUI?.() !== 'none') {
+				ordinaryUI.closeSurfaces?.();
+			}
+			hooks.onSettingsOpen?.();
+			client.kernel.set.activeUI('dialog');
+			return;
+		}
+		ordinaryUI.openSettings?.();
 	};
 
-	const unsubKernelSession = onKernelSession(client.kernel, mountOrdinary);
-	const update = (): void => {
-		if (!destroyed) {
-			iabSurface.sync(client.getSnapshot());
+	const runCloseSettings = (snapshot: ConsentSnapshot): void => {
+		if (isIabActive(snapshot)) {
+			ordinaryUI.closeSettings?.();
+			if (snapshot.activeUI === 'dialog') {
+				client.kernel.set.activeUI('none');
+			}
+			return;
 		}
+		ordinaryUI.closeSettings?.();
+	};
+
+	const runCloseSurfaces = (snapshot: ConsentSnapshot): void => {
+		ordinaryUI.closeSurfaces?.();
+		if (isIabActive(snapshot)) {
+			client.kernel.set.activeUI('none');
+		}
+	};
+
+	const runShowBanner = (snapshot: ConsentSnapshot): boolean => {
+		if (isIabActive(snapshot)) {
+			if (iabOwnsFirstLayer(snapshot)) {
+				if (options.banner === false) {
+					return false;
+				}
+				client.kernel.set.activeUI('banner');
+				return true;
+			}
+			if (snapshot.firstLayer === 'none') {
+				hooks.onSettingsOpen?.();
+				client.kernel.set.activeUI('dialog');
+				return true;
+			}
+		}
+		return ordinaryUI.showBanner?.() ?? false;
+	};
+
+	const flushPending = (snapshot: ConsentSnapshot): void => {
+		if (pendingAction === null || snapshot.policyPending) {
+			return;
+		}
+		const action = pendingAction;
+		pendingAction = null;
+		if (action === 'open') {
+			runOpenSettings(snapshot);
+		} else if (action === 'close') {
+			runCloseSettings(snapshot);
+		} else if (action === 'closeSurfaces') {
+			runCloseSurfaces(snapshot);
+		} else {
+			runShowBanner(snapshot);
+		}
+	};
+
+	const update = (): void => {
+		if (destroyed) {
+			return;
+		}
+		const snapshot = client.getSnapshot();
+		flushPending(snapshot);
+		iabSurface.sync(client.getSnapshot());
+		ordinaryUI.update();
 	};
 	const unsubClient = client.subscribe(update);
 	update();
 
 	return {
+		closeSettings() {
+			if (destroyed) {
+				return;
+			}
+			const snapshot = client.getSnapshot();
+			if (snapshot.policyPending) {
+				pendingAction = 'close';
+				return;
+			}
+			runCloseSettings(snapshot);
+		},
+		closeSurfaces() {
+			if (destroyed) {
+				return;
+			}
+			const snapshot = client.getSnapshot();
+			if (snapshot.policyPending) {
+				pendingAction = 'closeSurfaces';
+				return;
+			}
+			runCloseSurfaces(snapshot);
+		},
 		destroy() {
+			if (destroyed) {
+				return;
+			}
 			destroyed = true;
+			pendingAction = null;
 			unsubClient();
-			unsubKernelSession();
 			iabSurface.destroy();
-			sessionUI?.destroy();
-			sessionUI = null;
+			ordinaryUI.destroy();
 			ui.releaseScheme();
 			ui.host.remove();
+			hooks.onDestroy?.();
 		},
-		host: ui.host,
-		root: ui.root,
+		getActiveUI() {
+			if (destroyed) {
+				return null;
+			}
+			const snapshot = client.getSnapshot();
+			if (iabOwnsActiveSurface(snapshot)) {
+				return null;
+			}
+			return ordinaryUI.getActiveUI?.() ?? null;
+		},
+		get host() {
+			return isIabActive(client.getSnapshot()) ? ui.host : ordinaryUI.host;
+		},
+		openSettings() {
+			if (destroyed) {
+				return;
+			}
+			const snapshot = client.getSnapshot();
+			if (snapshot.policyPending) {
+				pendingAction = 'open';
+				return;
+			}
+			runOpenSettings(snapshot);
+		},
+		get root() {
+			return isIabActive(client.getSnapshot()) ? ui.root : ordinaryUI.root;
+		},
+		showBanner() {
+			if (destroyed) {
+				return false;
+			}
+			const snapshot = client.getSnapshot();
+			if (snapshot.policyPending) {
+				pendingAction = 'showBanner';
+				return false;
+			}
+			return runShowBanner(snapshot);
+		},
 		update,
 	};
 };

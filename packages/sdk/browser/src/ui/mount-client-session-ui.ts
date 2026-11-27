@@ -223,6 +223,7 @@ export interface MountClientSessionUIHooks {
 	onDestroy?: () => void;
 	onError?: (error: unknown) => void;
 	onSettingsOpen?: () => void;
+	suppressBanner?: () => boolean;
 }
 
 /**
@@ -282,6 +283,7 @@ export const mountClientSessionUI = function mountClientSessionUI(
 				...toSessionUIOptions(client, uiOptions),
 				onActiveUIChange: forwardActiveUI,
 				onSettingsOpen: hooks.onSettingsOpen,
+				suppressBanner: hooks.suppressBanner,
 			});
 		} catch (error) {
 			buffering = false;
@@ -424,7 +426,9 @@ export const mountClientSessionUI = function mountClientSessionUI(
 			}
 		},
 		get root() {
-			return mounted ? (mounted.host.shadowRoot ?? mounted.host) : getFallbackHost();
+			return mounted
+				? (mounted.host.shadowRoot ?? mounted.host)
+				: getFallbackHost();
 		},
 		showBanner() {
 			if (destroyed) {
