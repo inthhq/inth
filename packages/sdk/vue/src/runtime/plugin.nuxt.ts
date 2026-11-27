@@ -148,52 +148,9 @@ const markEnginePreload = function markEnginePreload(
 };
 
 /**
- * Whether a Nuxt server render can defer loading the policies session engine
- * chunk until after hydration / first user interaction.
- *
- * @internal
+ * Server-side deferral helper is loaded lazily on the server alongside
+ * `DEFERRED_ENGINE_MANIFEST_KEY` so client bundles skip it.
  */
-export const canDeferSessionEngine = function canDeferSessionEngine(
-	firstPaint: NuxtFirstPaint,
-	config: Partial<RuntimeConsentConfig>
-): boolean {
-	if (firstPaint.payload.firstLayer !== 'choice') {
-		return false;
-	}
-	if (
-		config.consentSource ||
-		(config.networkBlocker && config.networkBlocker.enabled !== false) ||
-		config.clearOnRevocation ||
-		config.gpp ||
-		config.experiment ||
-		(config.iab &&
-			(typeof config.iab !== 'object' || config.iab.enabled !== false)) ||
-		firstPaint.init.policy.adapters.some((a) => a.kind === 'iab-tcf')
-	) {
-		return false;
-	}
-	if (config.scripts?.length) {
-		const openSet = new Set<string>(firstPaint.payload.open);
-		const serverStart = config.scriptLoader?.serverStart !== false;
-		const needsEngineForScript = config.scripts.some((script) => {
-			const purpose = script.purpose ?? script.category;
-			const key =
-				script.operation ??
-				(script.service
-					? `service:${script.service}`
-					: purpose
-						? `purpose:${purpose}`
-						: undefined);
-			const isOpen =
-				script.alwaysLoad === true || (key !== undefined && openSet.has(key));
-			return isOpen && !(serverStart && script.serverStart && script.src);
-		});
-		if (needsEngineForScript) {
-			return false;
-		}
-	}
-	return true;
-};
 
 // oxlint-disable-next-line complexity -- One plugin: config, server first-paint resolution, and deferred or eager client start.
 export default defineNuxtPlugin(async (nuxtApp) => {
@@ -345,7 +302,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 		await renderTokens();
 		const { createNuxtEngineContext } = await import('./deferred/engine');
 		context = await createNuxtEngineContext(engineInput());
-		const { DEFERRED_ENGINE_MANIFEST_KEY } =
+		const { canDeferSessionEngine, DEFERRED_ENGINE_MANIFEST_KEY } =
 			await import('./deferred/deferred-boot.model');
 		if (
 			request &&
