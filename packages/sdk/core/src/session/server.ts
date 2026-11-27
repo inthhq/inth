@@ -58,6 +58,7 @@ import type {
 	FirstPaintResolver,
 	VerifiedState as VerifiedStateBrand,
 } from '../consent-kernel.model';
+import { readCookieValueFromHeader } from '../libs/cookie/read-cookie-value-from-header';
 import type {
 	ConsentExperiment,
 	ExperimentArmTheme,
@@ -219,18 +220,8 @@ const headerOf = function headerOf(
 };
 
 /** One cookie's raw value from a `Cookie` header. */
-const cookieValue = function cookieValue(
-	header: string | undefined,
-	name: string
-): string | null {
-	for (const part of (header ?? '').split(';')) {
-		const index = part.indexOf('=');
-		if (index > 0 && part.slice(0, index).trim() === name) {
-			return part.slice(index + 1).trim();
-		}
-	}
-	return null;
-};
+const cookieValue = (header: string | undefined, name: string): string | null =>
+	readCookieValueFromHeader(header, name)?.trim() ?? null;
 
 /** The headers `/init` is relayed with: language and the CDN's place. */
 const relayHeaders = function relayHeaders(

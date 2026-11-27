@@ -18,15 +18,9 @@ import {
 	initialState,
 	observeSignals,
 } from '@inth/policy-packs/state';
-import type {
-	Act,
-	CommandTarget,
-	Observed,
-	SessionState,
-} from '@inth/policy-packs/state';
+import type { Observed, SessionState } from '@inth/policy-packs/state';
 import { stockTemplateSet } from '@inth/policy-packs/templates';
 import type {
-	Activity,
 	ActivityRule,
 	AgeInput,
 	Pack,
@@ -44,13 +38,14 @@ import type {
 	V3InitQuery,
 	V3State,
 	V3StateRequest,
-	V3WireCommand,
 } from '@inth/sdk-schema/v3';
 import { parseAgeParam, V3_DEFAULT_CONTAINER } from '@inth/sdk-schema/v3';
 
 import { toClientPolicy } from './session/client-policy.model';
 import type { ClientPolicy } from './session/client-policy.model';
 import type { V2Transport } from './session/transport';
+import { localActs } from './session/wire-command.model';
+import { sessionStateToWire } from './session/wire-state.model';
 
 const T0 = '2026-01-01T00:00:00Z';
 const CONFIG_HASH =
@@ -364,181 +359,6 @@ export const territoryOf = (
 	return region ? `${upper}-${region.toUpperCase()}` : upper;
 };
 
-const targetsOf = function targetsOf(
-	command: V3WireCommand,
-	noticeId: string | null
-): CommandTarget[] {
-	const decisions = command.decisions ?? [];
-	if (decisions.length > 0) {
-		const plain = decisions.filter((d) => d.activity === undefined);
-		const purposes = plain
-			.filter((d) => d.operation.startsWith('purpose:'))
-			.map((d) => d.operation.slice('purpose:'.length) as Purpose);
-		const ops = plain
-			.filter((d) => !d.operation.startsWith('purpose:'))
-			.map((d) => d.operation);
-		return [
-			...(purposes.length > 0 ? [{ kind: 'purposes' as const, purposes }] : []),
-			...(ops.length > 0
-				? [{ kind: 'operations' as const, operations: ops }]
-				: []),
-			...decisions
-				.filter((d) => d.activity !== undefined)
-				.map((d) => ({
-					activity: d.activity as Activity,
-					kind: 'separate' as const,
-					operation: d.operation,
-					purpose: d.purpose,
-				})),
-		];
-	}
-	const [prefix, ...rest] = command.target.split(':');
-	const id = rest.join(':');
-	if (command.action === 'signal') {
-		return [
-			{ bindings: command.bindings ?? [], kind: 'signal', signal: 'gpc' },
-		];
-	}
-	switch (prefix) {
-		case 'right': {
-			return [{ kind: 'right', right: id }];
-		}
-		case 'notice': {
-			return command.notice === undefined
-				? [{ kind: 'prompt' }]
-				: [
-						{
-							kind: 'notice',
-							notice: noticeId ?? command.notice,
-							version: command.notice,
-						},
-					];
-		}
-		case 'purpose': {
-			return [{ kind: 'purposes', purposes: [id as Purpose] }];
-		}
-		case 'operation': {
-			return [{ kind: 'operations', operations: [id] }];
-		}
-		default: {
-			return [{ kind: 'prompt' }];
-		}
-	}
-};
-
-const toWireState = function toWireState(
-	state: SessionState,
-	policy: V3InitOutput['policy'],
-	identified: boolean
-): V3State {
-	const purposeFor = (opKey: string): Purpose => {
-		const op = policy.operations.find((item) => item.id === opKey);
-		return op?.purpose ?? 'necessary';
-	};
-	return {
-		adapters: {
-			device: Object.entries(state.adapters.device).flatMap(([kind, rec]) =>
-				rec
-					? [
-							{
-								kind: kind as V3State['adapters']['device'][number]['kind'],
-								nativeInput: rec.nativeInput,
-								output: rec.output,
-								version: rec.version,
-							},
-						]
-					: []
-			),
-			'known-person': identified
-				? Object.entries(state.adapters['known-person']).flatMap(
-						([kind, rec]) =>
-							rec
-								? [
-										{
-											kind: kind as V3State['adapters']['known-person'][number]['kind'],
-											nativeInput: rec.nativeInput,
-											output: rec.output,
-											version: rec.version,
-										},
-									]
-								: []
-					)
-				: [],
-		},
-		grants: state.grants.map((g) => ({
-			activity: g.activity,
-			actor: g.by,
-			at: g.at,
-			eventId: g.requestId,
-			legacy: g.legacy === true,
-			operation: g.target,
-			purpose: g.purpose ?? purposeFor(g.target),
-			requestId: g.requestId,
-			scope: g.scope,
-			seq: g.seq,
-		})),
-		notices: state.acknowledgements.map((a) => ({
-			deliveredAt: a.at,
-			scope: a.scope,
-			version: a.version,
-			via: 'acknowledged' as const,
-		})),
-		objections: state.objections.map((o) => ({
-			at: o.at,
-			eventId: o.requestId,
-			requestId: o.requestId,
-			scope: o.scope,
-			seq: o.seq,
-			target: o.operation.startsWith('purpose:')
-				? o.operation
-				: `operation:${o.operation}`,
-		})),
-		pendingLifts: state.pendingLifts.map((p) => ({
-			expiresAt: new Date(Date.parse(p.at) + 15 * 60 * 1000).toISOString(),
-			requestId: p.requestId,
-			right: p.right,
-			scope: p.scope,
-		})),
-		refusals: state.refusals.map((r) => ({
-			activity: r.activity,
-			at: r.at,
-			eventId: r.requestId,
-			migratedVendorDenial: r.migrated === true,
-			operation: r.target,
-			purpose: r.purpose ?? purposeFor(r.target),
-			requestId: r.requestId,
-			scope: r.scope,
-			seq: r.seq,
-		})),
-		revision: state.seq === 0 ? 'root' : `r${state.seq}`,
-		revisions: {
-			device: state.revisions.device,
-			'known-person': identified ? state.revisions['known-person'] : 'root',
-		},
-		rights: state.rights.map((r) => ({
-			eventId: r.requestId,
-			exercisedAt: r.at,
-			requestId: r.requestId,
-			right: r.right,
-			scope: r.scope,
-			seq: r.seq,
-		})),
-		signals: state.signals.map((s) => ({
-			activity: s.activity,
-			firstSeenAt: s.firstSeenAt,
-			liftedAt: s.liftedAt ?? null,
-			liftedRevision: s.liftedRevision ?? null,
-			requestId: s.requestId,
-			right: s.right,
-			scope: s.scope,
-			seq: s.seq,
-			signal: 'gpc' as const,
-			status:
-				s.liftedAt === undefined ? ('active' as const) : ('lifted' as const),
-		})),
-	};
-};
-
 const toV3Adapters = (adapters: ResolvedPolicy['adapters']): V3Adapter[] =>
 	(adapters ?? []).map((a) => {
 		const entry: V3Adapter = { kind: a.kind, version: a.version };
@@ -707,35 +527,16 @@ export const createSessionTestingTransport =
 						init.policy.notices.find((n) => n.version === command.notice)?.id ??
 						null;
 					let effective = false;
-					const targets = targetsOf(command, noticeId);
-					for (const [index, target] of targets.entries()) {
-						const act: Act = {
-							action: command.action,
-							actor: command.actor,
-							expectedRevision:
-								index === 0
-									? command.expectedRevision
-									: `pending:${command.requestId}`,
-							idempotencyKey: `${command.idempotencyKey}#${index}`,
+					const acts = localActs(
+						command,
+						{
+							noticeId,
 							observed,
-							observedSignals: batch.observedSignals,
-							occurredAt: command.occurredAt,
-							requestId: command.requestId,
-							scope: command.scope,
-							source: command.source,
-							target,
-							verification: 'verified',
-						};
-						if (command.step !== undefined) {
-							act.step = command.step;
-						}
-						if (
-							index === targets.length - 1 &&
-							command.adapters !== undefined &&
-							command.adapters.length > 0
-						) {
-							act.adapters = command.adapters;
-						}
+							observedSignals: batch.observedSignals ?? [],
+						},
+						command.expectedRevision
+					);
+					for (const act of acts) {
 						const result = applyCommand(state, act, { policy });
 						({ state } = result);
 						effective ||= result.effective;
@@ -754,9 +555,9 @@ export const createSessionTestingTransport =
 				states.set(batch.subjectId, state);
 				return Promise.resolve({
 					results,
-					state: toWireState(
+					state: sessionStateToWire(
 						state,
-						init.policy,
+						policy,
 						batch.identityToken !== undefined
 					),
 				});
@@ -766,9 +567,10 @@ export const createSessionTestingTransport =
 			},
 			state(request: V3StateRequest): Promise<V3State> {
 				const init = lastInit ?? buildInit({});
+				const policy = lastClientPolicy ?? toClientPolicy(init);
 				const state = states.get(request.subjectId) ?? initialState();
 				return Promise.resolve(
-					toWireState(state, init.policy, request.identityToken !== undefined)
+					sessionStateToWire(state, policy, request.identityToken !== undefined)
 				);
 			},
 		};
