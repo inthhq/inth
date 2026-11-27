@@ -412,6 +412,7 @@ const serverStartCandidates = function serverStartCandidates(
 	// Without required signatures, an unsigned entry starts here, before
 	// the browser's loader reports it to `onDebug`.
 	const { prefetch } = options;
+	const firstPaint = prefetch?.initialFirstPaint;
 	const signatures = scriptRegistrySignatures(
 		options.experimentalScriptRegistry
 	);
@@ -426,11 +427,15 @@ const serverStartCandidates = function serverStartCandidates(
 		signatures
 			? () =>
 					readScriptRegistry({
-						policyPending:
-							prefetch?.initialPolicyPending ??
-							!prefetch?.initialPolicyResolution,
+						policyPending: firstPaint
+							? false
+							: (prefetch?.initialPolicyPending ??
+								!prefetch?.initialPolicyResolution),
 						resolution: prefetch?.initialPolicyResolution,
-						scriptRegistry: prefetch?.initialScriptRegistry ?? null,
+						scriptRegistry:
+							firstPaint?.scriptRegistry ??
+							prefetch?.initialScriptRegistry ??
+							null,
 					})
 			: undefined,
 		verifier && ((script, entry) => verifier(script.src ?? '', entry))

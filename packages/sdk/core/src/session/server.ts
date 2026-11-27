@@ -42,7 +42,7 @@ import type {
 	Purpose,
 } from '@inth/policy-packs/types';
 import { COUNTRY_HEADERS, REGION_HEADERS } from '@inth/sdk-schema/types';
-import { encodeAgeParam } from '@inth/sdk-schema/v3';
+import { encodeAgeParam, parseV3Manifest } from '@inth/sdk-schema/v3';
 import type {
 	V3InitQuery,
 	V3Manifest,
@@ -813,12 +813,27 @@ export const firstPaintPayload = function firstPaintPayload(
 			id: paint.experiment.id,
 		};
 	}
+	if (paint.init.scriptRegistry) {
+		payload.scriptRegistry =
+			paint.init.scriptRegistry as FirstPaintPayload['scriptRegistry'];
+	}
 	return payload;
 };
 
 /** The schema-3 manifests and wording responses this server process read. */
 const serverManifests = new Map<string, V3Manifest>();
 const serverWording = new Map<string, V3Wording>();
+
+const parseInlineSnapshot = (input: unknown): V3Manifest | undefined => {
+	if (input === undefined) {
+		return undefined;
+	}
+	try {
+		return parseV3Manifest(input);
+	} catch {
+		return undefined;
+	}
+};
 
 /**
  * {@link resolveFirstPaint} for a server render's adapter: relays `/init`
@@ -847,6 +862,9 @@ export const firstPaintForRequest: FirstPaintResolver =
 							request.now === undefined
 								? undefined
 								: () => request.now as number,
+						snapshot: testContext
+							? undefined
+							: parseInlineSnapshot(request.manifest.snapshot),
 						territory: request.manifest.territory,
 						wordingCache: testContext ? undefined : serverWording,
 					})

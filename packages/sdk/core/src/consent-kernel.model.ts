@@ -198,6 +198,8 @@ export interface FirstPaintPayload {
 	readonly experiment?: { readonly id: string; readonly arm: string };
 	/** Serializable envelope and view for server/hydration surface rendering. */
 	readonly surface?: FirstPaintSurfaceData;
+	/** Script registry sources carried by `/init` or the manifest, when present. */
+	readonly scriptRegistry?: Readonly<ScriptRegistryWire> | null;
 }
 
 declare const VERIFIED_STATE: unique symbol;
@@ -251,9 +253,13 @@ export interface FirstPaintRequest extends FirstPaintInput {
 	 * Manifest mode: read the visitor's row from the contract-2 manifest
 	 * table (impl/sdk.md §3.10) before relaying `/init`. `territory` is the
 	 * CDN's place; without it the table answers only when every territory
-	 * gets the same row.
+	 * gets the same row. `snapshot` supplies a build-time manifest so the
+	 * server does not fetch `/v1/consent/manifest`.
 	 */
-	readonly manifest?: { readonly territory?: string };
+	readonly manifest?: {
+		readonly snapshot?: unknown;
+		readonly territory?: string;
+	};
 }
 
 /**
