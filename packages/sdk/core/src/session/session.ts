@@ -71,6 +71,12 @@ import {
 	V3_SHOWN_MAX_PENDING,
 } from '@inth/sdk-schema/v3';
 
+import type { StorageConfig } from '../libs/cookie';
+import type {
+	ConsentExperiment,
+	ExperimentArmTheme,
+	ExperimentAssignment,
+} from '../libs/experiment';
 import { warnInDevelopment } from '../libs/is-production';
 import { STORAGE_KEY_V2 } from '../libs/storage-keys';
 import { version as sdkVersion } from '../version';
@@ -98,6 +104,13 @@ import {
 	EPOCH_STORE,
 	TEST_EPOCH_STORE,
 } from './epoch';
+import {
+	buildSessionExperimentReport,
+	commandBatchExperimentOf,
+	initSessionExperiment,
+	persistSessionExperimentArm,
+	sendSessionExperimentReport,
+} from './experiment';
 import { gateHas } from './gate-has';
 import type { HasTarget, LegacyCondition } from './has';
 import { accountOf } from './identity';
@@ -424,6 +437,10 @@ export interface ConsentSession {
 	as: (actor: GuardianActor) => ConsentSession;
 	readonly outbox: Outbox;
 	readonly record: StoredStateV4;
+	/** Assigned experiment arm, or `null` when no experiment is configured. */
+	readonly experiment: Readonly<ExperimentAssignment> | null;
+	/** Theme overrides of the assigned experiment arm, or `undefined` for control / none. */
+	readonly experimentTheme: ExperimentArmTheme | undefined;
 }
 
 export interface CookieWriter {
@@ -497,6 +514,14 @@ export interface ConsentSessionOptions {
 	writeV3Projection?: boolean;
 	/** The v3 consent key the projection writes (the site's `storageKey`). */
 	v3StorageKey?: string;
+	/** A/B experiment on theme and action style; invalid arms are refused at init. */
+	experiment?: ConsentExperiment;
+	/** Server-resolved experiment arm carried into browser hydration. */
+	initialExperiment?: ExperimentAssignment | null;
+	/** Cookie domain/path options for experiment arm storage fallback. */
+	storageConfig?: StorageConfig;
+	/** Injectable random source in `[0, 1)` for deterministic experiment tests. */
+	random?: () => number;
 }
 
 const defaultStorage = (): KeyValueStore | null => {
@@ -651,6 +676,14 @@ interface Core {
 	knownPersonUnavailable: boolean;
 	/** Backend returned 404 on init, manifest, state or commands: project has no Inth policies enabled. */
 	policiesUnconfigured: boolean;
+	/** Assigned experiment arm for this session, or `null` when none. */
+	experimentAssignment: Readonly<ExperimentAssignment> | null;
+	/** Theme overrides of the assigned experiment arm, or `undefined`. */
+	experimentTheme: ExperimentArmTheme | undefined;
+	/** Whether the first-layer experiment session report has been sent once. */
+	experimentReported: boolean;
+	/** Whether an Inth-assigned arm has been persisted once on first-layer display. */
+	experimentStored: boolean;
 	status: SessionStatus;
 	contract: 2;
 	view: PolicyView | null;
@@ -1133,6 +1166,13 @@ export const createConsentSession = function createConsentSession(
 	if (options.contract !== 2) {
 		throw new TypeError('createConsentSession needs contract: 2');
 	}
+	const { assignment: experimentAssignment, theme: experimentTheme } =
+		initSessionExperiment(options.experiment, {
+			initialExperiment: options.initialExperiment,
+			random: options.random,
+			storage: options.storage,
+			storageConfig: options.storageConfig,
+		});
 	registerContractTwoHas(gateHas);
 	const test = isTestSession(options);
 	// A test session reads no production record, v3 keys included (§3.4 rule 10, §3.8).
@@ -1196,6 +1236,10 @@ export const createConsentSession = function createConsentSession(
 		epochFailures: 0,
 		epochPending: false,
 		events: new Map(),
+		experimentAssignment,
+		experimentReported: false,
+		experimentStored: false,
+		experimentTheme,
 		flushing: null,
 		formatWording: options.formatWording ?? null,
 		gateInput: null,
@@ -3012,7 +3056,45 @@ const recompute = function recompute(
 	}
 	scheduleDeadline(core);
 	watchOpenActs(core);
+	reportExperimentFirstLayer(core);
 	notify(core);
+};
+
+/** Persist an Inth-picked arm and send one detached session report on first-layer display. */
+const reportExperimentFirstLayer = function reportExperimentFirstLayer(
+	core: Core
+): void {
+	const assignment = core.experimentAssignment;
+	if (
+		assignment === null ||
+		core.experimentReported ||
+		core.status !== 'ready' ||
+		core.view === null
+	) {
+		return;
+	}
+	const layer = currentFirstLayer(core);
+	if (layer === 'none') {
+		return;
+	}
+	core.experimentReported = true;
+	if (!core.experimentStored && !core.test) {
+		core.experimentStored = true;
+		persistSessionExperimentArm(assignment, {
+			storage: core.options.storage,
+			storageConfig: core.options.storageConfig,
+		});
+	}
+	sendSessionExperimentReport(
+		core.transport,
+		buildSessionExperimentReport({
+			adapter: sdkName(core),
+			assignment,
+			firstLayer: layer,
+			gpc: (core.options.readGpc ?? readGpc)(),
+			view: core.view,
+		})
+	);
 };
 
 /** Device-local delivery (§4.6): what this device showed, and what the server counted from its events. */
@@ -4092,6 +4174,10 @@ const buildAct = function buildAct(
 		subjectId: core.subjectId,
 		v: 2,
 	};
+	const experimentRef = commandBatchExperimentOf(core.experimentAssignment);
+	if (experimentRef !== undefined) {
+		act.experiment = experimentRef;
+	}
 	if (draft.action === 'acknowledge' && actCtx.notice !== undefined) {
 		act.noticeId = actCtx.notice.id;
 	}
@@ -4859,6 +4945,12 @@ const batchRequest = function batchRequest(
 	};
 	if (core.identityToken && sendAs(core, first) !== null) {
 		request.identityToken = core.identityToken;
+	}
+	if (first.experiment !== undefined) {
+		request.experiment = {
+			arm: first.experiment.arm,
+			id: first.experiment.id,
+		};
 	}
 	if (bodyHash !== undefined) {
 		request.envelopeBody = bodyOf(core, bodyHash);
@@ -7763,6 +7855,12 @@ const facade = function facade(
 		get envelope() {
 			// None for another age's view (§3.3); restrictive presses still build from it.
 			return ageHeld(core) ? null : envelopeFor(core, scope);
+		},
+		get experiment() {
+			return core.experimentAssignment;
+		},
+		get experimentTheme() {
+			return core.experimentTheme;
 		},
 		get firstLayer() {
 			return currentFirstLayer(core);

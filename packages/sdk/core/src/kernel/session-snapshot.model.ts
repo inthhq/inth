@@ -219,6 +219,17 @@ const subjectOf = function subjectOf(
 	return Object.freeze({ ...current, subjectId });
 };
 
+const activeUIOf = (
+	activeUI: KernelActiveUI | undefined,
+	firstLayer: FirstLayer,
+	experimentPending: boolean
+): KernelActiveUI => {
+	if (activeUI !== undefined) {
+		return activeUI;
+	}
+	return experimentPending || firstLayer === 'none' ? 'none' : 'banner';
+};
+
 /**
  * The next contract-2 snapshot. Fields whose value did not change keep
  * their reference, so `===` stays a valid change check.
@@ -236,10 +247,12 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 	const view = session?.view ?? null;
 	const sessionView = sessionViewOf(input, firstLayer);
 	const gpc = input.privacySignals.gpc.active;
+	const experimentPending =
+		patch.experimentPending ?? current.experimentPending;
 	const next: ConsentSnapshot = {
 		...current,
 		...patch,
-		activeUI: input.activeUI ?? (firstLayer === 'none' ? 'none' : 'banner'),
+		activeUI: activeUIOf(input.activeUI, firstLayer, experimentPending),
 		codeServices: input.codeServices,
 		contract: 2,
 		effectivePermissions: stable(

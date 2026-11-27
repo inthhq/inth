@@ -23,10 +23,18 @@ export const policyPacks = function policyPacks(
 ): RuntimeContract {
 	return {
 		contract: 2,
-		createKernel: (config, { projectUrl }) =>
-			createSessionKernel({
+		createKernel: (config, { experiment, projectUrl, storageConfig }) => {
+			const session: PolicyPacksOptions = { backendURL: projectUrl };
+			if (experiment !== undefined) {
+				session.experiment = experiment;
+			}
+			if (storageConfig !== undefined) {
+				session.storageConfig = storageConfig;
+			}
+			return createSessionKernel({
 				...config,
-				session: { backendURL: projectUrl, ...options },
-			}),
+				session: { ...session, ...options },
+			});
+		},
 	};
 };

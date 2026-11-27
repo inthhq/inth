@@ -164,6 +164,8 @@ export interface FirstPaintPayload {
 	readonly cookie: { readonly name: string; readonly value: string | null };
 	/** Whether the page request carried `Sec-GPC`. */
 	readonly gpc: boolean;
+	/** Experiment arm resolved on the server for first paint, when any. */
+	readonly experiment?: { readonly id: string; readonly arm: string };
 }
 
 declare const VERIFIED_STATE: unique symbol;

@@ -489,6 +489,7 @@ export const createManifestTransport = function createManifestTransport(
 		invalidate() {
 			cache.delete(base);
 		},
+		reportSession: hosted.reportSession,
 		state: hosted.state,
 	};
 };

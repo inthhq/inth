@@ -430,7 +430,13 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 			}
 			// After hydration, so a returning visitor's subject id seeds the
 			// arm. The controller loads as its own chunk; a held prompt waits.
-			if (enabled && experiment && !consentSource) {
+			// Contract 2 validates, assigns and reports experiments inside the session.
+			if (
+				enabled &&
+				experiment &&
+				!consentSource &&
+				options.contract?.contract !== 2
+			) {
 				disposers.push(
 					startExperiment({
 						experiment,

@@ -30,6 +30,10 @@ import type { AllConsentNames } from '../consent/consent-types';
 import { EMPTY_OPT_OUT_RECEIPT_DATA } from '../libs/opt-out-state.model';
 import { pendingBootSnapshot } from '../runtime/pending-snapshot';
 import { registerContractTwoHas } from '../session/contract-two-has';
+import {
+	seedSessionExperiment,
+	validateSessionExperiment,
+} from '../session/experiment';
 import { gateHas } from '../session/gate-has';
 import type { V3OptOutRecord, V3Records } from '../session/legacy-import.model';
 import type {
@@ -108,6 +112,16 @@ export const createSessionKernel = function createSessionKernel(
 ): InternalKernel {
 	registerContractTwoHas(gateHas);
 	registerContractTwoTap(contractTwoTapApplies);
+	if (config.session.experiment !== undefined) {
+		validateSessionExperiment(config.session.experiment);
+	}
+	const seededExperiment =
+		config.session.experiment === undefined
+			? null
+			: seedSessionExperiment(
+					config.session.experiment,
+					config.session.initialExperiment ?? config.initialExperiment
+				);
 	const createSession = seams.createSession ?? createConsentSession;
 	const dispatcher = createDispatcher();
 	const listeners = createListenerSet<ConsentSnapshot>();
@@ -151,19 +165,44 @@ export const createSessionKernel = function createSessionKernel(
 	});
 	let snapshot: ConsentSnapshot = Object.freeze({
 		...nextSessionSnapshot(boot, input(), {
+			experiment: seededExperiment,
+			experimentPending:
+				config.session.experiment !== undefined && seededExperiment === null,
 			user: config.initialUser ? { ...config.initialUser } : null,
 		}),
 		revision: 0,
 	});
 	const serverSnapshot = snapshot;
+	let bannerShown = false;
 
 	const commit = function commit(
 		patch: Parameters<typeof nextSessionSnapshot>[2] = {}
 	): void {
+		const previous = snapshot;
 		const next = nextSessionSnapshot(snapshot, input(), patch);
 		if (sessionSnapshotChanged(snapshot, next)) {
 			snapshot = next;
 			dispatcher.deliver(listeners, snapshot);
+			if (
+				!bannerShown &&
+				previous.activeUI !== 'banner' &&
+				next.activeUI === 'banner'
+			) {
+				bannerShown = true;
+				const shownEvent: Extract<
+					Parameters<typeof eventBus.emit>[0],
+					{ type: 'surface:shown' }
+				> = {
+					shownAt: next.evaluatedAt,
+					snapshot: next,
+					surface: 'banner',
+					type: 'surface:shown',
+				};
+				if (next.experiment) {
+					shownEvent.experiment = next.experiment;
+				}
+				eventBus.emit(shownEvent);
+			}
 		}
 	};
 
@@ -226,6 +265,10 @@ export const createSessionKernel = function createSessionKernel(
 			...config.session,
 			age: pendingAge ?? config.session.age,
 			contract: 2,
+			initialExperiment:
+				config.session.initialExperiment ??
+				config.initialExperiment ??
+				seededExperiment,
 			language: config.session.language ?? config.initialOverrides?.language,
 			readGpc: config.session.readGpc ?? (() => privacySignals.gpc.active),
 			subjectId: pendingSubjectId ?? config.session.subjectId,
@@ -240,7 +283,10 @@ export const createSessionKernel = function createSessionKernel(
 			now = Date.now();
 			commit();
 		});
-		commit();
+		commit({
+			experiment: created.experiment,
+			experimentPending: false,
+		});
 		return created;
 	};
 
@@ -267,6 +313,7 @@ export const createSessionKernel = function createSessionKernel(
 		await run;
 		now = Date.now();
 		commit();
+		eventBus.emit({ snapshot, type: 'init:applied' });
 		return current.status === 'failed'
 			? { error: new Error('Consent init failed'), ok: false }
 			: { ok: true };
