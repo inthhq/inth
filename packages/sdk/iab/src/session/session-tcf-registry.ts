@@ -27,7 +27,7 @@ export const registerSessionTCFReader = function registerSessionTCFReader(
 	host[READER_SYMBOL] = reader;
 	return () => {
 		if (host[READER_SYMBOL] === reader) {
-			delete host[READER_SYMBOL];
+			Reflect.deleteProperty(host, READER_SYMBOL);
 		}
 	};
 };
