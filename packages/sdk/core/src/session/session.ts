@@ -49,6 +49,7 @@ import type {
 	AgeInput,
 	OperationKey,
 	Purpose,
+	ResolvedPolicy,
 } from '@inth/policy-packs/types';
 import {
 	ageCell,
@@ -458,7 +459,14 @@ export interface ConsentSession {
 	markDelivered: (target: string) => void;
 	setAge: (age: AgeInput) => Promise<void>;
 	setLanguage: (tag: string) => Promise<void>;
-	identify: (identityToken: string) => Promise<void>;
+	/**
+	 * Identifies the signed-in account with a backend-signed `identityToken`,
+	 * or clears signed-in state (keeping device scope) when called with no
+	 * token (`null` / `undefined` / `''`).
+	 */
+	identify: (identityToken?: string | null) => Promise<void>;
+	/** Signs out: drops known-person state from this session while keeping device state. */
+	clearIdentity: () => void;
 	/**
 	 * Reads `readGpc` again: gates close at once for a signal now present,
 	 * and once the mirror holds the server's bindings its `signal.applied`
@@ -577,6 +585,17 @@ export interface ConsentSessionOptions {
 	consentSource?: ExternalConsentSource;
 	/** Initial external permissions when external updates arrive via `setExternalPermissions`. */
 	externalPermissions?: Partial<ConsentState>;
+	/**
+	 * Called at most once per request when `/state` or `/commands` rejects
+	 * `identityToken` with HTTP 401 (`identity_token_invalid`). Return a fresh
+	 * token to retry once, or `null`/`undefined` to fail cleanly and keep
+	 * device scope.
+	 */
+	onIdentityTokenExpired?: () =>
+		| Promise<string | null | undefined>
+		| string
+		| null
+		| undefined;
 }
 
 const defaultStorage = (): KeyValueStore | null => {
@@ -3743,13 +3762,48 @@ const handleStateError = function handleStateError(
 	return isRetryableStateError(error);
 };
 
+const handleStateTokenError = async function handleStateTokenError(
+	core: Core,
+	scope: Scope,
+	body: { subjectId: string; property: string | null; identityToken?: string },
+	attempt: number,
+	seq: number,
+	stale: number,
+	tokenRefreshed: boolean,
+	identity: string | null,
+	error: ConsentRequestError
+): Promise<void> {
+	if (!tokenRefreshed && identity !== null && seq === core.stateSeq) {
+		const fresh = await tryRefreshIdentityToken(core, identity);
+		if (fresh !== null && seq === core.stateSeq && !core.disposed) {
+			await requestState(
+				core,
+				scope,
+				{ ...body, identityToken: fresh },
+				attempt,
+				seq,
+				stale,
+				true
+			);
+			return;
+		}
+	}
+	if (identity !== null && identity === core.identityToken) {
+		failIdentityToken(core, error);
+	} else {
+		core.awaiting.delete('known-person');
+	}
+	recompute(core);
+};
+
 const requestState = async function requestState(
 	core: Core,
 	scope: Scope,
 	body: { subjectId: string; property: string | null; identityToken?: string },
 	attempt: number,
 	seq = core.stateSeq + 1,
-	stale = 0
+	stale = 0,
+	tokenRefreshed = false
 ): Promise<void> {
 	if (core.transport === null || core.policiesUnconfigured) {
 		return;
@@ -3767,10 +3821,32 @@ const requestState = async function requestState(
 	try {
 		state = await core.transport.state(body);
 	} catch (error) {
+		if (isIdentityTokenError(error)) {
+			await handleStateTokenError(
+				core,
+				scope,
+				body,
+				attempt,
+				seq,
+				stale,
+				tokenRefreshed,
+				identity,
+				error
+			);
+			return;
+		}
 		if (handleStateError(core, error) && attempt < 3 && seq === core.stateSeq) {
 			await wait(core, backoffMs(attempt));
 			if (seq === core.stateSeq && !core.disposed) {
-				await requestState(core, scope, body, attempt + 1, seq, stale);
+				await requestState(
+					core,
+					scope,
+					body,
+					attempt + 1,
+					seq,
+					stale,
+					tokenRefreshed
+				);
 			}
 		}
 		return;
@@ -6041,7 +6117,11 @@ const sendAll = async function sendAll(
 		return true;
 	}
 	const bodyRetries = new Map<string, number>();
-	const loop: SendErrorLoop = { staleRetries: 0, subjectRotations: 0 };
+	const loop: SendErrorLoop = {
+		staleRetries: 0,
+		subjectRotations: 0,
+		tokenRefreshes: 0,
+	};
 	const refreshedArtifacts = new Set<string>();
 	let first = true;
 	for (;;) {
@@ -6357,10 +6437,17 @@ const recordAgain = function recordAgain(core: Core, tx: OutboxTx): boolean {
 
 /** Statuses with which the server refuses a batch whole and would refuse it again unchanged (api.md §3.9, §4.8). */
 const TERMINAL_BATCH_STATUSES: ReadonlySet<number> = new Set([
-	400, 404, 409, 413, 422,
+	400, 401, 404, 409, 413, 422,
 ]);
 
 const MAX_STALE_VIEW_RETRIES = 2;
+
+const isIdentityTokenError = (error: unknown): error is ConsentRequestError =>
+	error instanceof ConsentRequestError &&
+	error.status === 401 &&
+	(error.code === 'identity_token_invalid' ||
+		error.code === 'identity_token_required' ||
+		error.code === null);
 
 const isStaleViewError = (error: unknown): error is ConsentRequestError =>
 	error instanceof ConsentRequestError &&
@@ -6429,16 +6516,83 @@ const markPoliciesUnconfigured = function markPoliciesUnconfigured(
 	}
 };
 
+const clearIdentityState = function clearIdentityState(core: Core): void {
+	core.stateSeq += 1;
+	core.identityToken = null;
+	core.account = null;
+	core.personState = null;
+	core.personGen = 0;
+	core.personAhead = false;
+	core.awaiting.delete('known-person');
+	for (const [key, memory] of core.lifts) {
+		if (memory.scope === 'known-person') {
+			core.lifts.delete(key);
+		}
+	}
+	refreshServer(core);
+};
+
+const tryRefreshIdentityToken = async function tryRefreshIdentityToken(
+	core: Core,
+	failedToken: string | null
+): Promise<string | null> {
+	const refreshToken = core.options.onIdentityTokenExpired;
+	if (
+		refreshToken === undefined ||
+		failedToken === null ||
+		core.disposed ||
+		core.identityToken !== failedToken
+	) {
+		return null;
+	}
+	let next: string | null | undefined;
+	try {
+		next = await refreshToken();
+	} catch (error) {
+		diagnostic(core, 'identity-token-refresh-failed', error);
+		return null;
+	}
+	if (
+		core.disposed ||
+		core.identityToken !== failedToken ||
+		typeof next !== 'string' ||
+		next.length === 0
+	) {
+		return null;
+	}
+	const nextAccount = accountOf(next);
+	if (nextAccount !== core.account && core.personState !== null) {
+		core.personState = {
+			...emptyV3State(),
+			revision: core.personState.revision,
+		};
+		refreshServer(core);
+	}
+	core.identityToken = next;
+	core.account = nextAccount;
+	return next;
+};
+
+const failIdentityToken = function failIdentityToken(
+	core: Core,
+	error: ConsentRequestError
+): void {
+	clearIdentityState(core);
+	diagnostic(core, 'identity-token-invalid', {
+		code: error.code,
+		status: error.status,
+	});
+	warnInDevelopment(
+		'Inth: identityToken was rejected by the backend (HTTP 401); dropped signed-in state and kept device scope.'
+	);
+};
+
 const markKnownPersonUnavailable = function markKnownPersonUnavailable(
 	core: Core,
 	error?: ConsentRequestError
 ): void {
 	core.knownPersonUnavailable = true;
-	core.identityToken = null;
-	core.account = null;
-	core.personState = null;
-	refreshServer(core);
-	core.awaiting.delete('known-person');
+	clearIdentityState(core);
 	diagnostic(
 		core,
 		'known-person-not-available',
@@ -6617,6 +6771,7 @@ const rejectWholeWithoutSplit = function rejectWholeWithoutSplit(
 interface SendErrorLoop {
 	staleRetries: number;
 	subjectRotations: number;
+	tokenRefreshes: number;
 }
 
 const handleStaleViewBatch = async function handleStaleViewBatch(
@@ -6784,6 +6939,74 @@ const handleKnownPersonBatch = async function handleKnownPersonBatch(
 	return requeued ? 'continue' : 'done';
 };
 
+const handleIdentityTokenBatch = async function handleIdentityTokenBatch(
+	core: Core,
+	fence: Fence,
+	sent: InFlight,
+	error: ConsentRequestError,
+	loop: SendErrorLoop
+): Promise<'continue' | 'done' | 'lost'> {
+	if (
+		sent.identity !== null &&
+		loop.tokenRefreshes < 1 &&
+		!clearedSince(core, sent) &&
+		!core.disposed &&
+		fence.held()
+	) {
+		const fresh = await tryRefreshIdentityToken(core, sent.identity);
+		if (fresh !== null && !core.disposed) {
+			loop.tokenRefreshes += 1;
+			const held = await transact(core, (tx) => {
+				syncStored(core, tx.clearGen, readRecord(core));
+				const stillHeld = fence.held();
+				if (stillHeld && !clearedSince(core, sent)) {
+					for (const act of sent.batch) {
+						tx.update(act.command.idempotencyKey, { status: 'queued' });
+					}
+					settleFailedBatchTx(core, tx, sent);
+				}
+				return stillHeld;
+			});
+			recompute(core, { persist: false });
+			return held ? 'continue' : 'lost';
+		}
+	}
+
+	let requeued = false;
+	const held = await transact(core, (tx) => {
+		syncStored(core, tx.clearGen, readRecord(core));
+		const stillHeld = fence.held();
+		if (stillHeld && !clearedSince(core, sent)) {
+			if (sent.identity !== null && sent.identity === core.identityToken) {
+				failIdentityToken(core, error);
+			}
+			for (const act of sent.batch) {
+				const key = act.command.idempotencyKey;
+				if (act.command.scope === 'device' && sent.identity !== null) {
+					tx.update(key, { status: 'queued' });
+					requeued = true;
+				} else {
+					rejectAct(core, tx, act, error.code ?? 'identity_token_invalid');
+					core.alone.delete(key);
+				}
+			}
+			if (!requeued) {
+				releaseBodies(
+					core,
+					sent.batch.map((a) => a.envelopeHash)
+				);
+			}
+			settleFailedBatchTx(core, tx, sent);
+		}
+		return stillHeld;
+	});
+	recompute(core, { persist: false });
+	if (!held) {
+		return 'lost';
+	}
+	return requeued ? 'continue' : 'done';
+};
+
 const handleSendError = async function handleSendError(
 	core: Core,
 	fence: Fence,
@@ -6793,6 +7016,9 @@ const handleSendError = async function handleSendError(
 ): Promise<'continue' | 'done' | 'lost'> {
 	if (isStaleViewError(error)) {
 		return handleStaleViewBatch(core, fence, sent, error, loop);
+	}
+	if (isIdentityTokenError(error)) {
+		return handleIdentityTokenBatch(core, fence, sent, error, loop);
 	}
 	if (isPoliciesUnconfiguredError(error)) {
 		const held = await transact(core, (tx) => {
@@ -7250,6 +7476,61 @@ const pressSwitch = function pressSwitch(
 	);
 };
 
+/**
+ * Chooses the scope for a right opt-out/limit/lift press:
+ * - explicit `known-person` facade stays `known-person`;
+ * - anonymous sessions and `device`-only rights stay `device`;
+ * - signed-in sessions exercise `both`/`known-person` rights at `known-person`
+ *   scope so opt-outs follow the account across domains;
+ * - signed-in lifts target `known-person` when exercised or pending there, and
+ *   fall back to `device` when only the device right/signal is active.
+ */
+const rightActionScope = function rightActionScope(
+	core: Core,
+	policy: ResolvedPolicy,
+	baseScope: Scope,
+	right: string,
+	lift: boolean
+): Scope {
+	if (baseScope === 'known-person') {
+		return 'known-person';
+	}
+	if (core.identityToken === null) {
+		return 'device';
+	}
+	const def = policy.rights.find((r) => r.id === right);
+	if (def === undefined || def.scope === 'device') {
+		return 'device';
+	}
+	if (lift) {
+		const hasKnownPerson =
+			core.mirror.rights.some(
+				(r) => r.right === right && r.scope === 'known-person'
+			) ||
+			core.mirror.pendingLifts.some(
+				(pl) => pl.right === right && pl.scope === 'known-person'
+			);
+		if (hasKnownPerson) {
+			return 'known-person';
+		}
+		const hasDevice =
+			core.mirror.rights.some(
+				(r) => r.right === right && r.scope === 'device'
+			) ||
+			core.mirror.signals.some(
+				(s) =>
+					s.right === right && s.scope === 'device' && s.liftedAt === undefined
+			) ||
+			core.mirror.pendingLifts.some(
+				(pl) => pl.right === right && pl.scope === 'device'
+			);
+		if (hasDevice) {
+			return 'device';
+		}
+	}
+	return 'known-person';
+};
+
 const pressRight = async function pressRight(
 	p: PressContext
 ): Promise<PressResult> {
@@ -7257,16 +7538,25 @@ const pressRight = async function pressRight(
 	if (right === undefined) {
 		return { ok: false, reason: 'not-in-envelope' };
 	}
+	const targetScope = rightActionScope(
+		p.core,
+		p.policy,
+		p.base.scope,
+		right,
+		p.options.lift === true
+	);
+	const scopedBase =
+		targetScope === p.base.scope ? p.base : { ...p.base, scope: targetScope };
 	if (p.options.lift !== true) {
 		// A restrictive act on the right between the steps cancels step 1.
-		p.core.lifts.delete(liftKey(right, p.base.scope));
+		p.core.lifts.delete(liftKey(right, targetScope));
 		return submit(
 			p.core,
 			exerciseRightActs(p.policy, p.control, right),
-			p.base
+			scopedBase
 		);
 	}
-	const waiting = stepOneOf(p.core, right, p.base.scope);
+	const waiting = stepOneOf(p.core, right, targetScope);
 	if (
 		waiting !== undefined &&
 		p.core.clock.nowMs() - waiting.at <= TWO_STEP_WINDOW_MS
@@ -7280,14 +7570,14 @@ const pressRight = async function pressRight(
 	}
 	const viewed = viewAtPress(p.core);
 	const observed =
-		p.base.observed ??
+		scopedBase.observed ??
 		p.core.envelopeObserved.get(p.env) ??
 		currentObserved(p.core);
 	const lift = await liftDrafts(
 		p.core,
 		p.control,
 		right,
-		p.base.scope,
+		targetScope,
 		p.actor,
 		observed
 	);
@@ -7297,7 +7587,7 @@ const pressRight = async function pressRight(
 		return { ok: false, reason: 'stale-view' };
 	}
 	const result = await submit(p.core, lift.drafts, {
-		...p.base,
+		...scopedBase,
 		requestId: lift.requestId,
 	});
 	if (!result.ok || lift.commit === undefined) {
@@ -8143,8 +8433,28 @@ const facade = function facade(
 		cancel: (requestId) => cancelLift(core, requestId),
 		capture: () => captureOf(core, actor, scope),
 		clear: () => clearSession(core),
-		confirm: (requestId, options = {}) =>
-			confirmLift(core, actor, scope, requestId, options),
+		clearIdentity() {
+			if (core.identityToken === null && core.personState === null) {
+				return;
+			}
+			clearIdentityState(core);
+			recompute(core);
+		},
+		confirm: (requestId, options = {}) => {
+			if (
+				scope === 'device' &&
+				core.identityToken !== null &&
+				!pendingLiftsOf(core, 'device').some(
+					(p) => p.requestId === requestId
+				) &&
+				pendingLiftsOf(core, 'known-person').some(
+					(p) => p.requestId === requestId
+				)
+			) {
+				return confirmLift(core, actor, 'known-person', requestId, options);
+			}
+			return confirmLift(core, actor, scope, requestId, options);
+		},
 		get contract() {
 			return core.contract;
 		},
@@ -8240,6 +8550,17 @@ const facade = function facade(
 			return core.iabVendorCheck;
 		},
 		async identify(identityToken) {
+			if (
+				identityToken === undefined ||
+				identityToken === null ||
+				identityToken === ''
+			) {
+				if (core.identityToken !== null || core.personState !== null) {
+					clearIdentityState(core);
+					recompute(core);
+				}
+				return;
+			}
 			if (core.policiesUnconfigured) {
 				return;
 			}
@@ -8284,7 +8605,12 @@ const facade = function facade(
 			return core.outbox;
 		},
 		get pendingLifts() {
-			return pendingLiftsOf(core, scope);
+			return scope === 'device' && core.identityToken !== null
+				? [
+						...pendingLiftsOf(core, 'device'),
+						...pendingLiftsOf(core, 'known-person'),
+					]
+				: pendingLiftsOf(core, scope);
 		},
 		get policy() {
 			return policyOf();

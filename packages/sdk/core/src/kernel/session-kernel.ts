@@ -958,6 +958,7 @@ export const createSessionKernel = function createSessionKernel(
 		},
 		bumpAccountSyncGeneration: () => 0,
 		clearIdentity() {
+			session?.clearIdentity();
 			if (snapshot.user) {
 				commit({ user: null });
 			}
@@ -988,8 +989,12 @@ export const createSessionKernel = function createSessionKernel(
 					return;
 				}
 				commit({ user: { ...user } });
-				if (session && user.identityToken) {
-					await session.identify(user.identityToken);
+				if (session) {
+					if (user.identityToken) {
+						await session.identify(user.identityToken);
+					} else {
+						session.clearIdentity();
+					}
 					commit();
 				}
 			},
