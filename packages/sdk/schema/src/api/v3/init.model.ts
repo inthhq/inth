@@ -170,7 +170,7 @@ export const V3_DEFAULT_CONTAINER: Readonly<V3Container> = Object.freeze({
 /** Lowercase `#rrggbb` hex colour on the wire. */
 export const v3HexColorSchema = v.pipe(
 	v.string(),
-	v.regex(HEX_COLOR_PATTERN, 'Expected a lowercase #rrggbb hex colour')
+	v.regex(HEX_COLOR_PATTERN)
 ) as v.GenericSchema<string, HexColor>;
 
 /** Complete five-token colour palette for one colour scheme. */
@@ -185,8 +185,7 @@ export const v3PaletteSchema = v.object({
 const v3AppearanceRadiusSchema = v.pipe(
 	v.number(),
 	v.integer(),
-	v.minValue(APPEARANCE_RADIUS_MIN),
-	v.maxValue(APPEARANCE_RADIUS_MAX)
+	v.check((n) => n >= APPEARANCE_RADIUS_MIN && n <= APPEARANCE_RADIUS_MAX)
 );
 
 /** Fallback visual tokens resolved onto a policy (covered by `policy.hash`). */
