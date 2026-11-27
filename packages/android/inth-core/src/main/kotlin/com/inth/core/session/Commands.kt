@@ -382,36 +382,230 @@ internal fun dropCoveredByRefusals(
 	}
 }
 
-/** `save`: switches turned off become `refuse`/`withdraw`, turned on become `grant`; restrictive first. */
+private fun defersToOperationSwitches(
+	policy: ResolvedPolicy,
+	env: Envelope,
+	control: Control,
+): Boolean {
+	if (control !is Control.PurposeSwitch) return false
+	val q = control.purposes.firstOrNull() ?: return false
+	return grantGranularity(policy, q) == GrantGranularity.OPERATION &&
+		hasOperationSwitches(env, control.id)
+}
+
+/**
+ * Whether [SessionState.refusals] already holds a standing refusal in `control.scope`
+ * covering `control` (for instance recorded after a captured view was taken, or on a
+ * parent purpose before a new service was added to that purpose).
+ */
+private fun alreadyRefusedInState(
+	state: SessionState,
+	control: Control,
+): Boolean {
+	val scope = control.scope
+	return when (control) {
+		is Control.PurposeSwitch ->
+			state.refusals.any { r ->
+				r.scope == scope && r.activity == null && r.target == control.id
+			}
+		is Control.OperationSwitch -> {
+			val purposeKeys = HashSet<String>(control.purposes.size + 1)
+			for (q in control.purposes) {
+				purposeKeys.add(syntheticKey(q))
+			}
+			purposeKeys.add(control.parent)
+			state.refusals.any { r ->
+				r.scope == scope &&
+					r.activity == null &&
+					(r.target == control.operation || r.target in purposeKeys)
+			}
+		}
+		is Control.SeparateSwitch -> {
+			val purpose = control.purposes.firstOrNull() ?: return false
+			val purposeKey = syntheticKey(purpose)
+			state.refusals.any { r ->
+				r.scope == scope &&
+					((r.activity == control.activity &&
+						r.target == control.operation &&
+						r.purpose == purpose) ||
+						(r.activity == null &&
+							(r.target == control.operation || r.target == purposeKey)))
+			}
+		}
+		else -> false
+	}
+}
+
+private fun isSyntheticOperation(policy: ResolvedPolicy, key: String): Boolean =
+	policy.index.operations[key]?.synthetic == true
+
+/**
+ * Whether [policy] has any site operation with an ordinary (non-separate)
+ * consent constraint for [purpose]. Purposes shown only as containers for
+ * separate switches or synthetic operations have none.
+ */
+private fun hasOrdinaryConsentForPurpose(policy: ResolvedPolicy, purpose: Purpose): Boolean =
+	policy.operations.any { op ->
+		!op.synthetic &&
+			policy.index.constraints[op.key].orEmpty().any { c ->
+				c.purpose == purpose && c.requirement == Requirement.CONSENT && !c.separate
+			}
+	}
+
+private fun isUntouchedSwitchKind(control: Control): Boolean =
+	control is Control.PurposeSwitch ||
+		control is Control.OperationSwitch ||
+		control is Control.SeparateSwitch
+
+private fun excludedOperationKeys(env: Envelope, excluded: Set<String>): Set<String> {
+	val out = HashSet<String>()
+	for (control in env.controls) {
+		if (control is Control.OperationSwitch && control.id in excluded) {
+			out.add(control.operation)
+		}
+	}
+	return out
+}
+
+private fun isUntouchedOffSwitch(
+	policy: ResolvedPolicy,
+	state: SessionState,
+	env: Envelope,
+	control: Control,
+	excluded: Set<String>,
+	excludedOperations: Set<String>,
+): Boolean {
+	if (!isUntouchedSwitchKind(control) ||
+		control.id in excluded ||
+		isDisabled(control) ||
+		controlSwitchValue(control) != SwitchValue.Unanswered ||
+		isPreselected(control)
+	) {
+		return false
+	}
+	if (defersToOperationSwitches(policy, env, control)) {
+		return false
+	}
+	if (control is Control.OperationSwitch &&
+		(control.parent in excluded || control.operation in excludedOperations)
+	) {
+		return false
+	}
+	return !alreadyRefusedInState(state, control)
+}
+
+private fun refusalDecisionsForControl(
+	policy: ResolvedPolicy,
+	control: Control,
+): List<V3Decision> =
+	when (control) {
+		is Control.PurposeSwitch -> {
+			val q = control.purposes.firstOrNull()
+			if (q != null && hasOrdinaryConsentForPurpose(policy, q)) {
+				listOf(makeDecision(policy, syntheticKey(q), q, false))
+			} else {
+				emptyList()
+			}
+		}
+		is Control.OperationSwitch -> {
+			if (isSyntheticOperation(policy, control.operation)) {
+				emptyList()
+			} else {
+				consentPurposes(policy, control.operation).map { q ->
+					makeDecision(policy, control.operation, q, false)
+				}
+			}
+		}
+		is Control.SeparateSwitch -> {
+			val q = control.purposes.firstOrNull()
+			if (q == null || isSyntheticOperation(policy, control.operation)) {
+				emptyList()
+			} else {
+				listOf(makeDecision(policy, control.operation, q, false, control.activity))
+			}
+		}
+		else -> emptyList()
+	}
+
+/**
+ * Refusal decisions for untouched enabled consent switches that are off and
+ * unanswered (`value == SwitchValue.Unanswered` and not `preselected`). Each switch
+ * is refused at its own level: per-operation switches refuse the operation,
+ * per-purpose switches refuse the purpose, and separate switches refuse their
+ * separate constraint.
+ */
+private fun untouchedRefusalDecisions(
+	policy: ResolvedPolicy,
+	state: SessionState,
+	env: Envelope,
+	excluded: Set<String>,
+): List<V3Decision> {
+	val excludedOperations = excludedOperationKeys(env, excluded)
+	val out = ArrayList<V3Decision>()
+	for (control in env.controls) {
+		if (isUntouchedOffSwitch(policy, state, env, control, excluded, excludedOperations)) {
+			out.addAll(refusalDecisionsForControl(policy, control))
+		}
+	}
+	return out
+}
+
+/**
+ * `save`: switches turned off become `refuse`/`withdraw`, turned on become `grant`; restrictive first.
+ * When [includeUntouched] is true (default for settings save), untouched enabled consent switches with
+ * `value == SwitchValue.Unanswered` are also saved at their own level: preselected switches are granted,
+ * and off switches without a standing refusal are refused, matching what the screen shows.
+ */
 internal fun saveActs(
 	policy: ResolvedPolicy,
 	state: SessionState,
 	env: Envelope,
 	draft: Map<String, Boolean>,
 	controlId: String = "save",
-	includePreselected: Boolean = controlId == "save",
-	excludedPreselected: Set<String> = draft.keys,
+	includeUntouched: Boolean = controlId == "save",
+	excludedUntouched: Set<String> = draft.keys,
 ): List<ActDraft> {
 	val off = ArrayList<V3Decision>()
+	val coveringOff = ArrayList<V3Decision>()
 	val on = ArrayList<V3Decision>()
+	val objectOff = ArrayList<ActDraft>()
+	val objectOn = ArrayList<ActDraft>()
 	for ((id, value) in draft) {
 		val control = env.controls.firstOrNull { it.id == id } ?: continue
 		if (isDisabled(control)) continue
-		val current = controlSwitchValue(control)
-		if (current != null && current != SwitchValue.Unanswered && value == (current == SwitchValue.On)) {
+		if (control is Control.ObjectionSwitch) {
+			if (value == control.value) continue
+			(if (value) objectOn else objectOff).addAll(objectionActs(control, value))
 			continue
 		}
-		val targetList = if (value) on else off
-		targetList.addAll(switchDecisions(policy, state, env, control, value))
+		val current = controlSwitchValue(control)
+		if (current != null && current != SwitchValue.Unanswered && value == (current == SwitchValue.On)) {
+			if (!value) {
+				coveringOff.addAll(switchDecisions(policy, state, env, control, false))
+			}
+			continue
+		}
+		val decisions = switchDecisions(policy, state, env, control, value)
+		if (value) {
+			on.addAll(decisions)
+		} else {
+			off.addAll(decisions)
+			coveringOff.addAll(decisions)
+		}
+	}
+	if (includeUntouched) {
+		val untouchedRefusals = untouchedRefusalDecisions(policy, state, env, excludedUntouched)
+		off.addAll(untouchedRefusals)
+		coveringOff.addAll(untouchedRefusals)
 	}
 	val candidates =
-		if (includePreselected) {
-			on + preselectedDecisions(policy, state, env, excludedPreselected)
+		if (includeUntouched) {
+			on + preselectedDecisions(policy, state, env, excludedUntouched)
 		} else {
 			on
 		}
-	val keptOn = dropCoveredByRefusals(policy, candidates, off)
-	return restrictiveActs(state, env, off, controlId) + grantAct(keptOn, controlId)
+	val keptOn = dropCoveredByRefusals(policy, candidates, coveringOff)
+	return restrictiveActs(state, env, off, controlId) + objectOff + grantAct(keptOn, controlId) + objectOn
 }
 
 /** An objection switch: off sends `object`, on sends `lift`. */

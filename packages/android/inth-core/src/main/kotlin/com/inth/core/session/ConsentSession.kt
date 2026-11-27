@@ -337,6 +337,7 @@ private data class BuildContext(
 	val expiresAt: Long? = null,
 	val stepOnePending: (() -> Boolean)? = null,
 	val adapters: List<ActAdapterRecord>? = null,
+	val explicitNotExpanding: List<SubmittedDraft>? = null,
 	val gpc: Boolean = false,
 )
 
@@ -1144,7 +1145,7 @@ public class ConsentSession(
 					if (wrong != null) return PressResult.Failed(wrong)
 				}
 				val drafts = synchronized(stateLock) {
-					saveActs(p, mirrorState, env, mapOf(control.id to nextVal), controlId = control.id, includePreselected = false)
+					saveActs(p, mirrorState, env, mapOf(control.id to nextVal), controlId = control.id, includeUntouched = false)
 				}
 				submit(drafts.map { SubmittedDraft(it) }, base)
 			}
@@ -1365,6 +1366,7 @@ public class ConsentSession(
 		}
 
 		val plannedDrafts: List<SubmittedDraft>
+		val plannedExplicitNotExpanding: List<SubmittedDraft>
 		val env: Envelope
 		val expectedRevision: String?
 		val observed: Observed?
@@ -1373,6 +1375,7 @@ public class ConsentSession(
 		synchronized(stateLock) {
 			if (groups.size > 1 || (groups.size == 1 && !groups.containsKey(options.view))) {
 				val restrictive = ArrayList<SubmittedDraft>()
+				val explicitNotExpanding = ArrayList<SubmittedDraft>()
 				val expanding = ArrayList<SubmittedDraft>()
 				val offDecisions = ArrayList<V3Decision>()
 				val entries = ArrayList<Pair<SessionCapture?, Map<String, Boolean>>>()
@@ -1389,8 +1392,15 @@ public class ConsentSession(
 						)
 					}
 					val groupEnv = seen?.envelope ?: current
-					val includePreselected = seen == options.view
-					for (d in saveActs(p, mirrorState, groupEnv, groupDraft, "save", includePreselected, submitted.keys)) {
+					val includeUntouched = seen == options.view && (seen == null || stillViewedLocked(seen))
+					if (groupDraft.isNotEmpty()) {
+						for (d in saveActs(p, mirrorState, groupEnv, groupDraft, "save", includeUntouched = false)) {
+							if (!isExpandingAction(d.action)) {
+								explicitNotExpanding.add(SubmittedDraft(d, dv))
+							}
+						}
+					}
+					for (d in saveActs(p, mirrorState, groupEnv, groupDraft, "save", includeUntouched, submitted.keys)) {
 						val tagged = SubmittedDraft(d, dv)
 						if (isExpandingAction(d.action)) {
 							expanding.add(tagged)
@@ -1412,6 +1422,7 @@ public class ConsentSession(
 					if (groupExp.isNotEmpty()) viewChecks.add(ViewCheck(seen, groupExp))
 				}
 				plannedDrafts = restrictive + filtered
+				plannedExplicitNotExpanding = explicitNotExpanding
 				env = current
 				expectedRevision = null
 				observed = null
@@ -1419,8 +1430,20 @@ public class ConsentSession(
 			} else {
 				val only = groups.keys.firstOrNull()
 				val seen = only ?: if (submitted.isEmpty()) options.view else null
+				if (submitted.isEmpty() && seen != null && !stillViewedLocked(seen)) {
+					return PressResult.Failed(PressFailure.STALE_VIEW)
+				}
 				env = seen?.envelope ?: current
-				val drafts = saveActs(p, mirrorState, env, submitted)
+				val includeUntouched = seen == null || stillViewedLocked(seen)
+				plannedExplicitNotExpanding =
+					if (submitted.isEmpty()) {
+						emptyList()
+					} else {
+						saveActs(p, mirrorState, env, submitted, "save", includeUntouched = false)
+							.filter { !isExpandingAction(it.action) }
+							.map { SubmittedDraft(it) }
+					}
+				val drafts = saveActs(p, mirrorState, env, submitted, "save", includeUntouched)
 				val exp = drafts.filter { isExpandingAction(it.action) }
 				plannedDrafts = drafts.map { SubmittedDraft(it) }
 				expectedRevision = seen?.expected
@@ -1442,6 +1465,7 @@ public class ConsentSession(
 				surface = ControlLayer.SETTINGS,
 				views = views,
 				adapters = options.adapters,
+				explicitNotExpanding = plannedExplicitNotExpanding,
 			),
 		)
 
@@ -1570,10 +1594,10 @@ public class ConsentSession(
 			}
 			if (ctx.scope == Scope.KNOWN_PERSON && identityToken == null) {
 				val deviceCtx = ctx.copy(scope = Scope.DEVICE, observed = observed)
-				val acts = enqueueLocked(notExpanding, deviceCtx)
 				if (notExpanding.size == drafts.size) {
-					return PressResult.Ok(acts)
+					return PressResult.Ok(enqueueLocked(notExpanding, deviceCtx))
 				}
+				enqueueLocked(ctx.explicitNotExpanding ?: notExpanding, deviceCtx)
 				return PressResult.Failed(
 					if (ctx.actor.type == ActorType.GUARDIAN) PressFailure.NEEDS_GUARDIAN else PressFailure.NEEDS_PERSON,
 				)
@@ -1597,53 +1621,59 @@ public class ConsentSession(
 			return ctx.stepOnePending?.invoke() == false
 		}
 
-		if (!waits) {
-			val refusal = if (expanding) {
-				when {
-					checkStale() -> PressFailure.STALE_VIEW
-					checkExpired() -> PressFailure.STEP_EXPIRED
-					else -> null
-				}
-			} else {
-				null
+		val preRefusal = if (expanding) {
+			when {
+				checkStale() -> PressFailure.STALE_VIEW
+				checkExpired() -> PressFailure.STEP_EXPIRED
+				else -> null
 			}
-			if (refusal != null) {
+		} else {
+			null
+		}
+
+		if (!waits || preRefusal != null) {
+			if (preRefusal != null) {
+				val refused = ctx.explicitNotExpanding ?: notExpanding
 				val shouldFlush = synchronized(stateLock) {
-					if (draftsFitBatchLocked(notExpanding, ctx, observed)) {
-						enqueueLocked(notExpanding, ctx.copy(observed = observed)).isNotEmpty()
+					if (draftsFitBatchLocked(refused, ctx, observed)) {
+						enqueueLocked(refused, ctx.copy(observed = observed)).isNotEmpty()
 					} else {
 						false
 					}
 				}
 				if (shouldFlush) autoFlush()
-				return PressResult.Failed(refusal)
+				return PressResult.Failed(preRefusal)
 			}
 			val fits = synchronized(stateLock) { draftsFitBatchLocked(drafts, ctx, observed) }
 			if (!fits) {
 				runFlushQuietly()
 				return PressResult.Failed(PressFailure.STALE_VIEW)
 			}
-		val viewAfter = synchronized(stateLock) {
-			val acts = enqueueLocked(drafts, ctx.copy(observed = observed))
-			acts to currentSessionViewLocked()
-		}
-		notifyListeners(viewAfter.second)
-		autoFlush()
-		return PressResult.Ok(viewAfter.first)
+			val viewAfter = synchronized(stateLock) {
+				val acts = enqueueLocked(drafts, ctx.copy(observed = observed))
+				acts to currentSessionViewLocked()
+			}
+			notifyListeners(viewAfter.second)
+			autoFlush()
+			return PressResult.Ok(viewAfter.first)
 		}
 
-		// Wait path: enqueue restrictive part immediately, flush open acts, then re-verify and enqueue expanding part
-		val earlyFits = synchronized(stateLock) { draftsFitBatchLocked(notExpanding, ctx, observed) }
+		// Wait path: enqueue explicit restrictive part immediately (deferring implicit refusals when
+		// no explicit non-expanding edits exist), flush open acts, then re-verify and enqueue remaining acts.
+		val deferImplicit = ctx.explicitNotExpanding != null && ctx.explicitNotExpanding.isEmpty()
+		val earlyDrafts = if (deferImplicit) emptyList() else notExpanding
+		val deferredDrafts = if (deferImplicit) drafts else remaining
+		val earlyFits = synchronized(stateLock) { draftsFitBatchLocked(earlyDrafts, ctx, observed) }
 		if (!earlyFits) {
 			runFlushQuietly()
 			return PressResult.Failed(PressFailure.STALE_VIEW)
 		}
 		val earlyPair = synchronized(stateLock) {
-			val acts = enqueueLocked(notExpanding, ctx.copy(observed = observed))
+			val acts = enqueueLocked(earlyDrafts, ctx.copy(observed = observed))
 			acts to currentSessionViewLocked()
 		}
 		val early = earlyPair.first
-		notifyListeners(earlyPair.second)
+		if (early.isNotEmpty()) notifyListeners(earlyPair.second)
 		val expected = ctx.expectedRevision ?: early.lastOrNull()?.let { "pending:${it.requestId}" } ?: pressedIn?.expected
 		runFlushQuietly()
 
@@ -1657,11 +1687,11 @@ public class ConsentSession(
 		if (checkExpired()) return PressResult.Failed(PressFailure.STEP_EXPIRED)
 
 		val nextCtx = ctx.copy(expectedRevision = expected, observed = observed)
-		val remFits = synchronized(stateLock) { draftsFitBatchLocked(remaining, nextCtx, observed) }
+		val remFits = synchronized(stateLock) { draftsFitBatchLocked(deferredDrafts, nextCtx, observed) }
 		if (!remFits) return PressResult.Failed(PressFailure.STALE_VIEW)
 
 		val latePair = synchronized(stateLock) {
-			val acts = enqueueLocked(remaining, nextCtx)
+			val acts = enqueueLocked(deferredDrafts, nextCtx)
 			acts to currentSessionViewLocked()
 		}
 		notifyListeners(latePair.second)
@@ -1674,12 +1704,12 @@ public class ConsentSession(
 		val scoped = ctx.copy(
 			scope = if (ctx.scope == Scope.KNOWN_PERSON && identityToken == null) Scope.DEVICE else ctx.scope,
 		)
-		val acts = enqueueLocked(restrictive, scoped)
-		return if (restrictive.size == drafts.size) {
-			PressResult.Ok(acts)
-		} else {
-			PressResult.Failed(PressFailure.POLICY_PENDING)
+		if (restrictive.size == drafts.size) {
+			return PressResult.Ok(enqueueLocked(restrictive, scoped))
 		}
+		val explicit = (ctx.explicitNotExpanding ?: restrictive).filter { isRestrictiveAction(it.draft.action) }
+		enqueueLocked(explicit, scoped)
+		return PressResult.Failed(PressFailure.POLICY_PENDING)
 	}
 
 	private fun enqueueLocked(drafts: List<SubmittedDraft>, ctx: BuildContext): List<PressedAct> {
@@ -3316,6 +3346,18 @@ public class ConsentSession(
 			account == viewed.account &&
 			subjectIdValue == viewed.subjectId &&
 			resets == viewed.resets
+
+	private fun stillViewedLocked(seen: SessionCapture): Boolean =
+		stillViewedLocked(
+			PressedView(
+				policy = seen.policy,
+				templateSet = seen.templateSet,
+				language = seen.language,
+				account = seen.account,
+				resets = seen.resets,
+				subjectId = seen.subjectId,
+			),
+		)
 
 	private fun captureLocked(
 		actor: ActorInfo,
