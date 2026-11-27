@@ -817,7 +817,7 @@ class ConsentCore private constructor(
 				vendors = vendors,
 				adTechProviders = compatAdditionalConsentList?.providers,
 				canEdit = true,
-				language = iabCfg.consentLanguage.lowercase(),
+				language = iabCfg.consentLanguage,
 				consentStorageMaxDays = compatIabMaxDays,
 				customVendors = compatCustomVendors,
 			)
