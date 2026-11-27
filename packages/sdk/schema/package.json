@@ -62,11 +62,6 @@
 			"import": "./dist/api/v1/index.js",
 			"default": "./dist/api/v1/index.js"
 		},
-		"./v2": {
-			"types": "./dist-types/api/v2/index.d.ts",
-			"import": "./dist/api/v2/index.js",
-			"default": "./dist/api/v2/index.js"
-		},
 		"./v3": {
 			"types": "./dist-types/api/v3/index.d.ts",
 			"import": "./dist/api/v3/index.js",

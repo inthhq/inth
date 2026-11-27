@@ -411,10 +411,10 @@
 			"import": "./lib/schema/dist/api/v1/index.js",
 			"default": "./lib/schema/dist/api/v1/index.js"
 		},
-		"./schema/v2": {
-			"types": "./lib/schema/dist-types/api/v2/index.d.ts",
-			"import": "./lib/schema/dist/api/v2/index.js",
-			"default": "./lib/schema/dist/api/v2/index.js"
+		"./schema/v3": {
+			"types": "./lib/schema/dist-types/api/v3/index.d.ts",
+			"import": "./lib/schema/dist/api/v3/index.js",
+			"default": "./lib/schema/dist/api/v3/index.js"
 		},
 		"./translations": {
 			"types": "./lib/translations/dist-types/index.d.ts",
