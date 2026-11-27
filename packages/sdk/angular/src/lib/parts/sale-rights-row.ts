@@ -27,6 +27,12 @@ import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import type { AllThemeKeys } from '@inth/sdk/ui/theme';
 
+import { rightsRowTestIds } from '@inth/sdk/ui/utils/surface-parts';
+import type {
+	RightsRowSurface,
+	RightsRowTestIds,
+} from '@inth/sdk/ui/utils/surface-parts';
+
 import { ConsentTheme } from '../core/consent-theme';
 import { resolveNoStyle } from '../core/no-style-scope';
 import type { RowText } from './category-group';
@@ -35,33 +41,10 @@ import { ChoiceButton } from './choice-button';
 import { injectSurfaceSession } from './inject-surface-session';
 import { bool, cx, slotPart } from './part-class-names.model';
 
-/** Surfaces that render the rights row, by their test-id prefix. */
-export type RightsRowSurface = 'consent-banner' | 'consent-dialog';
+export { rightsRowTestIds };
+export type { RightsRowSurface, RightsRowTestIds };
 
 const OPTIONS: readonly RightOption[] = ['protect', 'allow'];
-
-/** The row's test ids. */
-export interface RightsRowTestIds {
-	readonly row: string;
-	readonly protect: string;
-	readonly allow: string;
-	readonly confirm: string;
-	readonly confirmAllow: string;
-	readonly confirmCancel: string;
-}
-
-/** The test ids of the row for `right` on `surface`. */
-export const rightsRowTestIds = (
-	surface: RightsRowSurface,
-	right: string
-): RightsRowTestIds => ({
-	allow: `${surface}-right-option-${right}-allow`,
-	confirm: `${surface}-confirm`,
-	confirmAllow: `${surface}-confirm-allow`,
-	confirmCancel: `${surface}-confirm-cancel`,
-	protect: `${surface}-right-option-${right}-protect`,
-	row: `${surface}-rights-row-${right}`,
-});
 
 /** What the rights row shows. */
 export interface RightsRowModel {

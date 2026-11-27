@@ -15,9 +15,6 @@
  */
 import type { LegalLinks } from '@inth/sdk/engine';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
-import { resolveActionAppearance } from '@inth/sdk/ui/theme';
-import type { ConsentActionKey, Theme } from '@inth/sdk/ui/theme';
-import { resolveLegalLinkEntries } from '@inth/sdk/ui/utils';
 import type { LegalLinkEntry } from '@inth/sdk/ui/utils';
 import {
 	envelopePanel,
@@ -33,14 +30,17 @@ import {
 } from '@inth/sdk/ui/utils/envelope-styles';
 import type {
 	CarrierId,
-	SurfaceActions,
 	SurfaceControl,
 } from '@inth/sdk/ui/utils/envelope-surface';
 import {
 	OPT_OUT_ICON,
 	OPT_OUT_ICON_KIND,
 } from '@inth/sdk/ui/utils/opt-out-icon';
-import type { SurfaceSlot } from '@inth/sdk/ui/utils/surface-slots';
+import {
+	equalWeight,
+	sessionLegalLinkEntries,
+} from '@inth/sdk/ui/utils/surface-parts';
+import type { EqualWeight } from '@inth/sdk/ui/utils/surface-parts';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 import {
 	defineComponent,
@@ -125,49 +125,8 @@ export const lockedContent = (
 	control: SurfaceControl
 ): VNodeChild[] => [controlLabel(surface, control), optOutIcon(control)];
 
-/** One look and one size for a `weight: 'equal'` group (§4.6). */
-export interface EqualWeight {
-	/** The class that sizes a group holding equal actions alike. */
-	groupClass: (group: readonly string[]) => string | undefined;
-	/** The variant and mode every equal action renders with. */
-	shared: (action: string) =>
-		| {
-				mode: ReturnType<typeof resolveActionAppearance>['mode'];
-				variant: 'primary' | 'neutral';
-		  }
-		| undefined;
-}
-
-/** The lead action's appearance for every action of a `weight: 'equal'` group (§4.6). */
-export const equalWeight = function equalWeight(
-	actions: Pick<SurfaceActions, 'equal' | 'primaryActions'> | null | undefined,
-	theme: Theme | undefined
-): EqualWeight {
-	const equal: readonly string[] = actions?.equal ?? [];
-	const [lead] = equal;
-	if (lead === undefined) {
-		return { groupClass: () => undefined, shared: () => undefined };
-	}
-	const appearance = resolveActionAppearance(
-		theme,
-		lead as ConsentActionKey,
-		actions?.primaryActions.includes(lead as never) ?? false
-	);
-	const look = {
-		mode: appearance.mode,
-		variant:
-			appearance.variant === 'primary'
-				? ('primary' as const)
-				: ('neutral' as const),
-	};
-	return {
-		groupClass: (group) =>
-			group.some((a) => equal.includes(a))
-				? SESSION_CLASSES.equalWeight
-				: undefined,
-		shared: (action) => (equal.includes(action) ? look : undefined),
-	};
-};
+export { equalWeight };
+export type { EqualWeight };
 
 /** Template refs for the calling component, as `useSessionRefs()` returns them. */
 interface PartsRefs {
@@ -579,46 +538,17 @@ export const SessionRequiredLinks = defineComponent({
 	},
 });
 
-/** The pack slot each legal link the stock UI shows reads its label from. */
-const LEGAL_LINK_SLOTS: Partial<Record<keyof LegalLinks, SurfaceSlot>> = {
-	cookiePolicy: 'link.cookie-policy',
-	privacyPolicy: 'link.privacy-policy',
-};
-
-/**
- * The legal links `keys` names, labelled from the pack (`link.*`). Each
- * opens the URL the session's `/init` gives (`legalLinks`), else the
- * host's. A link the pack has no slot for, or with no URL, does not show,
- * and a host `label` is ignored.
- */
 export const sessionLegalLinks = function sessionLegalLinks(
 	surface: SessionSurface,
 	links: LegalLinks | undefined,
 	keys: readonly (keyof LegalLinks)[] | null | undefined
 ): LegalLinkEntry[] {
-	if (!keys) {
-		return [];
-	}
-	const urls: Readonly<Record<string, string>> =
-		surface.session.view?.legalLinks ?? {};
-	const shown = keys.filter((key) => LEGAL_LINK_SLOTS[key] !== undefined);
-	const unlabelled = Object.fromEntries(
-		shown.map((key) => [
-			key,
-			{
-				...links?.[key],
-				href: urls[key] ?? links?.[key]?.href,
-				label: undefined,
-			},
-		])
-	) as LegalLinks;
-	const labels = Object.fromEntries(
-		shown.map((key) => [
-			key,
-			surface.text.ui(LEGAL_LINK_SLOTS[key] as SurfaceSlot),
-		])
+	return sessionLegalLinkEntries(
+		links,
+		keys,
+		surface.text,
+		surface.session.view?.legalLinks
 	);
-	return resolveLegalLinkEntries(unlabelled, shown, labels);
 };
 
 /**

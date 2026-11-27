@@ -13,6 +13,11 @@ import {
 	revealInScrollBody,
 	scheduleReveal,
 } from '@inth/sdk-ui/primitives/surface';
+import { rightsRowTestIds } from '@inth/sdk-ui/utils/surface-parts';
+import type {
+	RightsRowSurface,
+	RightsRowTestIds,
+} from '@inth/sdk-ui/utils/surface-parts';
 
 import { classes as styles } from '../../generated/ui/dialog';
 import { classes as expandStyles } from '../../generated/ui/expand';
@@ -24,8 +29,8 @@ import type { PartProps, PartRef } from './el';
 import { activeElementOf } from './focus-first-in';
 import type { ViewEnv } from './view-env.model';
 
-/** Surfaces that render the rights row, by their test-id prefix. */
-export type RightsRowSurface = 'consent-banner' | 'consent-dialog';
+export { rightsRowTestIds };
+export type { RightsRowSurface, RightsRowTestIds };
 
 const OPTIONS: readonly RightOption[] = ['protect', 'allow'];
 
@@ -35,29 +40,6 @@ export interface RightsRowText {
 	lang?: string;
 	dir?: string;
 }
-
-/** The row's test ids: the contract-1 sale row's, or one right's under contract 2. */
-export interface RightsRowTestIds {
-	row: string;
-	protect: string;
-	allow: string;
-	confirm: string;
-	confirmAllow: string;
-	confirmCancel: string;
-}
-
-/** The test ids of the row for `right` on `surface` (`sale` for contract 1's sale row). */
-export const rightsRowTestIds = (
-	surface: RightsRowSurface,
-	right: string
-): RightsRowTestIds => ({
-	allow: `${surface}-right-option-${right}-allow`,
-	confirm: `${surface}-confirm`,
-	confirmAllow: `${surface}-confirm-allow`,
-	confirmCancel: `${surface}-confirm-cancel`,
-	protect: `${surface}-right-option-${right}-protect`,
-	row: `${surface}-rights-row-${right}`,
-});
 
 /** What {@link createRightsRowView} renders each time. */
 export interface RightsRowViewProps {

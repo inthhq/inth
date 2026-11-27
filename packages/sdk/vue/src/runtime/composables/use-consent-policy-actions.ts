@@ -3,6 +3,8 @@ import type {
 	PresentationAction,
 	PromptPresentation,
 } from '@inth/sdk/engine';
+import { resolveFocusBlocking } from '@inth/sdk/ui/utils/surface-parts';
+import type { FocusBlockingOptions } from '@inth/sdk/ui/utils/surface-parts';
 import { computed, toValue } from 'vue';
 import type { ComputedRef, MaybeRefOrGetter } from 'vue';
 
@@ -158,16 +160,7 @@ export const useConsentPolicyActions = function useConsentPolicyActions(
 };
 
 /** The scroll and focus options a surface or the config can set. */
-export interface FocusOptions {
-	readonly scrollLock?: boolean;
-	readonly trapFocus?: boolean;
-}
-
-/** One blocking mode from the scroll and focus options, as one value. */
-const fromFocusOptions = (options: FocusOptions): boolean | undefined =>
-	options.scrollLock === false || options.trapFocus === false
-		? false
-		: (options.scrollLock ?? options.trapFocus);
+export type FocusOptions = FocusBlockingOptions;
 
 /**
  * The blocking the IAB banner and dialog ask for through their
@@ -181,20 +174,10 @@ export const useFocusBlocking = function useFocusBlocking(
 ): ComputedRef<boolean | undefined> {
 	const config = useConsentConfig();
 	const hostPresentation = useResolvedPresentation();
-	return computed(() => {
-		const explicit =
-			surface === 'prompt'
-				? hostPresentation.value?.prompt?.blockUntilChoice
-				: hostPresentation.value?.preferences?.blocking;
-		if (explicit !== undefined) {
-			return undefined;
-		}
-		return (
-			fromFocusOptions(toValue(local)) ??
-			fromFocusOptions({
-				scrollLock: config.value.scrollLock,
-				trapFocus: config.value.trapFocus,
-			})
-		);
-	});
+	return computed(() =>
+		resolveFocusBlocking(surface, hostPresentation.value, toValue(local), {
+			scrollLock: config.value.scrollLock,
+			trapFocus: config.value.trapFocus,
+		})
+	);
 };

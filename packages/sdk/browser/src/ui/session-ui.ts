@@ -27,6 +27,7 @@ import {
 	attachPageBlock,
 	attachScrollFades,
 	attachTopLayerTrap,
+	deepActiveElement,
 } from '@inth/sdk-ui/primitives/surface';
 import type { LiveRegion, ScrollFades } from '@inth/sdk-ui/primitives/surface';
 import * as linksSheet from '@inth/sdk-ui/styles/sheets/links';
@@ -34,6 +35,7 @@ import { generateThemeCSS } from '@inth/sdk-ui/theme';
 import type { Theme } from '@inth/sdk-ui/theme';
 import { tabbableElements } from '@inth/sdk-ui/utils';
 import { CONTROL_ATTRIBUTE } from '@inth/sdk-ui/utils/envelope-binding';
+import { RETURN_TARGETS } from '@inth/sdk-ui/utils/surface-parts';
 import { createSurfaceController } from '@inth/sdk-ui/utils/envelope-controller';
 import type {
 	ControllerSession,
@@ -225,22 +227,6 @@ const resolveContainer = (container: SessionUIOptions['container']) => {
 		return found;
 	}
 	return container ?? document.body;
-};
-
-/** Where focus goes when the dialog's opener is gone (FOC-03). */
-const RETURN_TARGETS = [
-	'[data-testid="privacy-choices-link"]:not([hidden])',
-	'[data-testid="consent-dialog-trigger"]',
-	`[${CONTROL_ATTRIBUTE}="links:settings"]`,
-];
-
-/** The focused element, inside any shadow root on the way. */
-const deepActiveElement = function deepActiveElement(): Element | null {
-	let active = document.activeElement;
-	while (active?.shadowRoot?.activeElement) {
-		active = active.shadowRoot.activeElement;
-	}
-	return active;
 };
 
 /** A selector for `element` by its test id or control, or `null`. */
@@ -593,7 +579,7 @@ export const mountSessionUI = function mountSessionUI(
 			if (dialogOpen) {
 				return;
 			}
-			opener = deepActiveElement();
+			opener = deepActiveElement(document);
 			openerKey = keyOf(opener);
 			// Opening the dialog sends the banner away (PERM-05).
 			expanded = false;
@@ -887,7 +873,7 @@ export const mountSessionUI = function mountSessionUI(
 		}
 		cancelPendingOpen();
 		const started: Hold = {
-			pressed: deepActiveElement(),
+			pressed: deepActiveElement(document),
 			shown: lastShown,
 			timer: setTimeout(() => {
 				if (hold === started) {
