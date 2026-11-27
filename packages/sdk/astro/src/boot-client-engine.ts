@@ -31,6 +31,7 @@ import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import { EARLY_TAP_ROOT, earlyTapQueue } from '@inth/sdk/runtime/page-globals';
 import { createSessionRuntimeWith } from '@inth/sdk/runtime/session';
 import { getKernelSession, onKernelSession } from '@inth/sdk/session';
+import type { ConsentSession } from '@inth/sdk/session';
 import { SCRIPT_TAG_GATE_ATTRIBUTES } from '@inth/sdk/surface-actions/plain-scripts';
 import { THEME_STYLE_ELEMENT_ID } from '@inth/sdk/ui/theme';
 import { setupColorScheme } from '@inth/sdk/ui/utils/color-scheme';
@@ -66,6 +67,10 @@ import {
 import type * as IABPromptRenderer from './browser/render-iab-prompt-into-slot';
 import { reportUnhashedScripts } from './browser/report-unhashed-scripts';
 import { unhideEarlyTap } from './browser/schedule-deferred-engine';
+import {
+	resolveSessionDeclaredVendors,
+	resolveSessionVendorChoice,
+} from './browser/session-client-state.model';
 import type * as SessionSurfacesModule from './browser/session-surfaces';
 import type { SessionSurfaces } from './browser/session-surfaces';
 import { resetDialogWarming } from './browser/warm-dialog';
@@ -741,12 +746,21 @@ const createClient = function createClient(
 		},
 		getDeclaredVendors() {
 			const snapshot = runtime.kernel.getSnapshot();
-			return isIabPolicy(snapshot)
-				? NO_VENDORS
-				: (snapshot.vendors?.declared ?? NO_VENDORS);
+			if (isIabPolicy(snapshot)) {
+				return NO_VENDORS;
+			}
+			const session = (getKernelSession(runtime.kernel) ??
+				activeSession) as ConsentSession | null;
+			return resolveSessionDeclaredVendors(session, snapshot);
 		},
 		getVendorChoice() {
-			return runtime.kernel.getSnapshot().vendorChoice;
+			const snapshot = runtime.kernel.getSnapshot();
+			if (isIabPolicy(snapshot)) {
+				return null;
+			}
+			const session = (getKernelSession(runtime.kernel) ??
+				activeSession) as ConsentSession | null;
+			return resolveSessionVendorChoice(session, snapshot);
 		},
 		has(target) {
 			return contractTwoHas(runtime.kernel.getSnapshot(), target);
