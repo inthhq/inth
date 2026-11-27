@@ -494,6 +494,10 @@ class ConsentEnvelopeSession(
         onChange?.invoke()
     }
 
+    internal fun resetSettings() {
+        if (settings) settings = false
+    }
+
     /** A surface's body, or the link or objection row [control], was at least half inside its window and scroll container. Sent once per element and view. */
     fun visible(surface: ConsentEnvelopeSurface, control: String? = null) {
         if (delivered.add("${surface.wire}|${control.orEmpty()}|${screen.view}")) intent(ConsentEnvelopeIntent.Delivered(surface, control))

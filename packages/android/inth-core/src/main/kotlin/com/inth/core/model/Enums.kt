@@ -39,8 +39,7 @@ enum class ConsentModel(val wireName: String) {
 	 * does the `model` of a save built from it. The resolution still names the
 	 * matched IAB policy, so nothing about which rule matched is hidden.
 	 *
-	 * A report, not a permission. Every category decision still reads the real rule on
-	 * [com.inth.core.policy.EvaluationPolicy.model].
+	 * A report, not a permission. Every decision is evaluated by the policies session.
 	 */
 	val runtimeModel: ConsentModel
 		get() = if (this == IAB) OPT_IN else this
