@@ -5774,6 +5774,30 @@ const takeBatch = function takeBatch(
 };
 
 /**
+ * When a kept late save answers with `currentArtifact` different from the
+ * view's artifact, invalidates any cached manifest and refetches `/init` once
+ * per advertised digest while keeping the saved state.
+ */
+const refreshMovedRelease = async function refreshMovedRelease(
+	core: Core,
+	currentArtifact: string | undefined,
+	refreshedArtifacts: Set<string>
+): Promise<void> {
+	if (
+		currentArtifact === undefined ||
+		core.disposed ||
+		core.view === null ||
+		currentArtifact === core.view.hashes.artifact ||
+		refreshedArtifacts.has(currentArtifact)
+	) {
+		return;
+	}
+	refreshedArtifacts.add(currentArtifact);
+	core.transport?.invalidate?.();
+	await refresh(core);
+};
+
+/**
  * Sends this session's due batches one at a time, in queue order (FIFO per
  * stream, §3.7 rule 2). Acts of another subject, property or mode wait for
  * that session: a batch never carries this session's identity token or
@@ -5792,6 +5816,7 @@ const sendAll = async function sendAll(
 	}
 	const bodyRetries = new Map<string, number>();
 	const loop: SendErrorLoop = { staleRetries: 0, subjectRotations: 0 };
+	const refreshedArtifacts = new Set<string>();
 	let first = true;
 	for (;;) {
 		if (core.policiesUnconfigured) {
@@ -5854,6 +5879,12 @@ const sendAll = async function sendAll(
 		if (!outcome.settled) {
 			return outcome.held;
 		}
+		// oxlint-disable-next-line no-await-in-loop -- Wait for the moved release before sending any next batch.
+		await refreshMovedRelease(
+			core,
+			response.currentArtifact,
+			refreshedArtifacts
+		);
 	}
 };
 

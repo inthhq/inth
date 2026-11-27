@@ -314,6 +314,8 @@ export const v3CommandResultSchema = v.variant('status', [
 ]);
 
 export const v3CommandsResponseSchema = v.object({
+	/** Digest of the release now in force, present only when it differs from `shown.artifact`. */
+	currentArtifact: v.optional(v3HashSchema),
 	results: v.array(v3CommandResultSchema),
 	state: v3StateSchema,
 });
