@@ -8,10 +8,10 @@ import type {
 
 import type {
 	ConsentContractName,
-	ScriptTagClientOptions,
 	ConsentDialogOptions,
 	ConsentModeName,
 	ConsentUIOptions,
+	ScriptTagClientOptions,
 } from './consent-client.model';
 
 /** Attribute that turns auto-init off so the page calls `inth.init()`. */
@@ -111,11 +111,6 @@ const readOverrides = function readOverrides(
 	return Object.keys(overrides).length > 0 ? overrides : undefined;
 };
 
-/**
- * The CSP nonce the tag names: `data-nonce`, else the tag's own nonce.
- * Browsers hide a connected element's `nonce` content attribute, so the
- * property is read, not the attribute.
- */
 const readNonce = function readNonce(element: Element): string | undefined {
 	const explicit = element.getAttribute('data-nonce');
 	if (explicit) {
@@ -131,18 +126,12 @@ const readNonce = function readNonce(element: Element): string | undefined {
  * ```html
  * <script src="https://cdn.jsdelivr.net/npm/@inth/sdk/lib/browser/dist/inth.js"
  *   data-project-url="https://your-project.inth.app"
- *   data-categories="measurement,marketing"
  *   data-color-scheme="dark"
  *   data-privacy-policy-url="/privacy"
  *   defer></script>
  * ```
- *
- * A `nonce` on the tag (or `data-nonce`) becomes the `nonce` option, so the
- * UI's `<style>` element passes a nonce-based CSP.
- *
- * @param element - The script element, or `null` outside a classic script.
  */
-// oxlint-disable-next-line complexity -- One attribute per branch; a table would hide the shape.
+// oxlint-disable-next-line complexity -- One attribute per branch.
 export const readScriptOptions = function readScriptOptions(
 	element: Element | null
 ): ScriptTagClientOptions {
@@ -168,13 +157,9 @@ export const readScriptOptions = function readScriptOptions(
 			markNonEnumerable(element, WARNED_CONTRACT);
 			// oxlint-disable-next-line no-console -- Authoring-time diagnostic.
 			console.warn(
-				`@inth/sdk: unknown data-contract=${JSON.stringify(contract)}; expected "policies". Running the default engine.`
+				`@inth/sdk: unknown data-contract=${JSON.stringify(contract)}; expected "policies". Running the policies session.`
 			);
 		}
-	}
-	const manifestUrl = element.getAttribute('data-manifest-url');
-	if (manifestUrl) {
-		options.manifestUrl = manifestUrl;
 	}
 	const categories = readList(element.getAttribute('data-categories'));
 	if (categories) {
@@ -207,7 +192,6 @@ export const readScriptOptions = function readScriptOptions(
 	}
 	const scheme = element.getAttribute('data-color-scheme');
 	if (scheme === 'none') {
-		// An attribute cannot hold `null`; `none` is Astro's spelling of it.
 		ui.colorScheme = null;
 	} else if (scheme && SCHEMES.has(scheme)) {
 		ui.colorScheme = scheme as ConsentUIOptions['colorScheme'];
@@ -226,16 +210,7 @@ export const readScriptOptions = function readScriptOptions(
 	}
 	if (Object.keys(surfaceOptions).length > 0) {
 		ui.banner = { ...surfaceOptions };
-		if (!options.contract) {
-			const dialog: ConsentDialogOptions = { ...surfaceOptions };
-			if (surfaceOptions.legalLinks !== undefined) {
-				markNonEnumerable(dialog, SCRIPT_DIALOG_LEGAL_LINKS);
-			}
-			if (surfaceOptions.hideBranding !== undefined) {
-				markNonEnumerable(dialog, SCRIPT_DIALOG_HIDE_BRANDING);
-			}
-			ui.dialog = dialog;
-		} else if (surfaceOptions.hideBranding !== undefined) {
+		if (surfaceOptions.hideBranding !== undefined) {
 			const dialog: ConsentDialogOptions = {
 				hideBranding: surfaceOptions.hideBranding,
 			};
@@ -299,15 +274,6 @@ const mergePresentation = function mergePresentation(
 	return merged;
 };
 
-/**
- * Layer one options object over another. `ui`, `presentation` and their
- * nested surface option objects merge, so a queued `config` can change the
- * branding without discarding the script tag's legal links or opt-out link
- * variant. Booleans replace the corresponding UI or surface configuration.
- *
- * @param base - The options underneath.
- * @param override - The options on top.
- */
 export const mergeClientOptions = function mergeClientOptions(
 	base: ScriptTagClientOptions,
 	override: ScriptTagClientOptions
@@ -327,13 +293,6 @@ export const mergeClientOptions = function mergeClientOptions(
 	return merged;
 };
 
-/**
- * Resolve the page's options: the script tag's attributes first, then each
- * queued `config` call on top, in order.
- *
- * @param configs - Options queued as `['config', options]` before load.
- * @returns Options and whether the page asked to init itself.
- */
 export const readPageOptions = function readPageOptions(
 	script: Element | null,
 	configs: ScriptTagClientOptions[] = []

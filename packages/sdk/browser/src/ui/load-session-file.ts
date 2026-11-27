@@ -1,18 +1,14 @@
-// A promise chain, not an async function: see `./load-choices-file.ts`.
+// A promise chain, not an async function.
 /* oxlint-disable promise/prefer-await-to-then */
 /**
- * `inth.session.js`, the contract-2 stock UI as a file of its own.
- *
- * The hosted engine (`inth.hosted.js`) loads it beside itself only when a
- * page opts into the policies contract, so contract-1 pages never download
- * it. Retries use a fresh query parameter (`retrySrc`), matching
- * `loadChoicesFile`.
+ * `inth.session.js`, the policies session stock UI loaded on demand by
+ * `inth.js` and `inth.hosted.js` so returning visitors who need no UI never
+ * download it. Retries use a fresh query parameter (`retrySrc`).
  *
  * @packageDocumentation
  * @internal
  */
 
-import { adoptedBoot } from '../init/adopt-boot';
 import { partSrc, retrySrc } from '../init/part-src';
 import { version as packageVersion } from '../version';
 import type { SessionUILoader } from './mount-client-session-ui';
@@ -46,9 +42,6 @@ let failures = 0;
 /**
  * Load `inth.session.js` from `src`, once.
  *
- * @returns What the file published. Rejects when the file fails to load,
- * does not publish, or is from another release; the next call tries again
- * at a URL of its own (`retrySrc`).
  * @internal
  */
 export const loadSessionFile = function loadSessionFile(params: {
@@ -89,21 +82,6 @@ export const loadSessionFile = function loadSessionFile(params: {
 	return pending;
 };
 
-const publishSiblingSrc = (
-	tag: Element | null | undefined,
-	attribute: string,
-	globalKey: string
-): void => {
-	const globals = window as unknown as Globals;
-	if (typeof globals[globalKey] === 'string' && globals[globalKey]) {
-		return;
-	}
-	const value = tag?.getAttribute(attribute);
-	if (value) {
-		globals[globalKey] = value;
-	}
-};
-
 /**
  * Build a {@link SessionUILoader} for a hosted script tag, resolving
  * `inth.session.js` from `__inthSessionSrc`, `data-session-src`, or next to
@@ -115,12 +93,7 @@ export const createSessionFileLoader = function createSessionFileLoader(
 	own: HTMLScriptElement | null
 ): SessionUILoader {
 	return (loadOptions) => {
-		const tag = adoptedBoot()?.script ?? own;
-		// `inth.session.js` is its own bundle and cannot read the boot object;
-		// publish any sibling-file URL attributes where `partSrc` reads them.
-		publishSiblingSrc(tag, 'data-choices-src', '__inthChoicesSrc');
-		publishSiblingSrc(tag, 'data-choices-dialog-src', '__inthChoicesDialogSrc');
-		const src = partSrc('session', tag, own?.src);
+		const src = partSrc('session', own, own?.src);
 		if (!src) {
 			return Promise.reject(
 				new Error('@inth/sdk: no URL for inth.session.js is known.')
@@ -128,9 +101,8 @@ export const createSessionFileLoader = function createSessionFileLoader(
 		}
 		const nonce =
 			loadOptions?.nonce ||
-			tag?.getAttribute('data-nonce') ||
-			(tag as Partial<HTMLOrSVGElement> | null)?.nonce ||
-			own?.nonce ||
+			own?.getAttribute('data-nonce') ||
+			(own as Partial<HTMLOrSVGElement> | null)?.nonce ||
 			undefined;
 		return loadSessionFile({ nonce, src, version: packageVersion });
 	};

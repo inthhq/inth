@@ -53,11 +53,6 @@
 	"sideEffects": [
 		"./dist/inth.js",
 		"./dist/inth.hosted.js",
-		"./dist/inth.records.js",
-		"./dist/inth.choices.js",
-		"./dist/inth.choices-dialog.js",
-		"./dist/inth.local.js",
-		"./dist/inth.offline.js",
 		"./dist/inth.iab.js",
 		"./dist/inth.headless.js",
 		"./dist/inth.devtools.js",
@@ -103,9 +98,6 @@
 		"./styles.css": "./dist/inth.css",
 		"./inth.js": "./dist/inth.js",
 		"./inth.hosted.js": "./dist/inth.hosted.js",
-		"./inth.records.js": "./dist/inth.records.js",
-		"./inth.choices.js": "./dist/inth.choices.js",
-		"./inth.choices-dialog.js": "./dist/inth.choices-dialog.js",
 		"./inth.testing.js": "./dist/inth.testing.js",
 		"./inth.headless.js": "./dist/inth.headless.js",
 		"./inth.devtools.js": "./dist/inth.devtools.js",
@@ -122,11 +114,6 @@
 			"types": "./dist-types/postcss-tailwind3.d.ts",
 			"import": "./dist/postcss-tailwind3.js",
 			"default": "./dist/postcss-tailwind3.js"
-		},
-		"./prefetch": {
-			"types": "./dist-types/prefetch.d.ts",
-			"import": "./dist/prefetch.js",
-			"default": "./dist/prefetch.js"
 		}
 	},
 	"scripts": {

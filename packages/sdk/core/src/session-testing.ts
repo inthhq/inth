@@ -140,6 +140,7 @@ const basePack = (partial: Partial<Pack> & Pick<Pack, 'id'>): Pack => ({
 });
 
 const DEFAULT_SERVICES: Service[] = [
+	{ id: 'necessary', purpose: 'necessary', vendor: 'site' },
 	{ id: 'functionality', purpose: 'functionality', vendor: 'site' },
 	{ id: 'experience', purpose: 'experience', vendor: 'site' },
 	{ id: 'measurement', purpose: 'measurement', vendor: 'site' },
@@ -170,7 +171,24 @@ const EU_PACK: Pack = basePack({
 			activity: 'device-access',
 			id: 'device',
 			sources: ['law'],
-			when: [{ fact: 'accessesDevice', is: true }],
+			when: [
+				{ fact: 'accessesDevice', is: true },
+				{
+					fact: 'purpose',
+					in: ['functionality', 'experience', 'measurement', 'marketing'],
+				},
+			],
+		},
+		{
+			activity: 'processing',
+			id: 'optional',
+			sources: ['law'],
+			when: [
+				{
+					fact: 'purpose',
+					in: ['functionality', 'experience', 'measurement', 'marketing'],
+				},
+			],
 		},
 	],
 });
@@ -232,13 +250,22 @@ const UNKNOWN_PACK: Pack = basePack({
 });
 
 const compileTestingArtifact = function compileTestingArtifact(
-	iab: boolean
+	iab: boolean,
+	purposes?: readonly Purpose[]
 ): Artifact {
+	const services =
+		purposes && purposes.length > 0
+			? DEFAULT_SERVICES.filter(
+					(service) =>
+						service.purpose === 'necessary' ||
+						purposes.includes(service.purpose)
+				)
+			: DEFAULT_SERVICES;
 	const config: Parameters<typeof compile>[0]['config'] = {
 		attestations: [],
 		release: { channel: 'stable' },
 		schema: 2,
-		services: DEFAULT_SERVICES,
+		services,
 		tighten: [],
 	};
 	if (iab) {
@@ -298,7 +325,13 @@ const compileTestingArtifact = function compileTestingArtifact(
 let cachedDefaultArtifact: Artifact | undefined;
 let cachedIabArtifact: Artifact | undefined;
 
-const testingArtifact = (iab: boolean): Artifact => {
+const testingArtifact = (
+	iab: boolean,
+	purposes?: readonly Purpose[]
+): Artifact => {
+	if (purposes && purposes.length > 0) {
+		return compileTestingArtifact(iab, purposes);
+	}
 	if (iab) {
 		cachedIabArtifact ??= compileTestingArtifact(true);
 		return cachedIabArtifact;
@@ -313,6 +346,8 @@ export interface SessionTestingTransportOptions {
 	territory?: string | null;
 	/** Enable the IAB TCF adapter for EU/GB territories. */
 	iab?: boolean;
+	/** Limit offered services to these purposes. */
+	purposes?: readonly Purpose[];
 	/** Clock for test responses. Defaults to `Date.now`. */
 	now?: () => number;
 }
@@ -521,7 +556,15 @@ export const createSessionTestingTransport =
 	function createSessionTestingTransport(
 		options: SessionTestingTransportOptions = {}
 	): V2Transport {
-		const artifact = testingArtifact(options.iab === true);
+		const artifact = testingArtifact(options.iab === true, options.purposes);
+		const offeredServices =
+			options.purposes && options.purposes.length > 0
+				? DEFAULT_SERVICES.filter(
+						(service) =>
+							service.purpose === 'necessary' ||
+							options.purposes?.includes(service.purpose)
+					)
+				: DEFAULT_SERVICES;
 		const now = options.now ?? Date.now;
 		const states = new Map<string, SessionState>();
 		let lastInit: V3InitOutput | null = null;
@@ -570,7 +613,7 @@ export const createSessionTestingTransport =
 					adapters,
 					agentOptOutRequiresSignedPermission: false,
 					legalLinks: {},
-					services: DEFAULT_SERVICES.map((service) => ({
+					services: offeredServices.map((service) => ({
 						id: service.id,
 						operations: [service.id],
 						purpose: service.purpose,

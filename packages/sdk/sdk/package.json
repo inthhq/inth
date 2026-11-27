@@ -41,17 +41,12 @@
 	"type": "module",
 	"sideEffects": [
 		"**/*.css",
-		"./lib/browser/dist/inth.choices-dialog.js",
-		"./lib/browser/dist/inth.choices.js",
 		"./lib/browser/dist/inth.devtools.js",
 		"./lib/browser/dist/inth.gpp.js",
 		"./lib/browser/dist/inth.headless.js",
 		"./lib/browser/dist/inth.hosted.js",
 		"./lib/browser/dist/inth.iab.js",
 		"./lib/browser/dist/inth.js",
-		"./lib/browser/dist/inth.local.js",
-		"./lib/browser/dist/inth.offline.js",
-		"./lib/browser/dist/inth.records.js",
 		"./lib/browser/dist/inth.session.js",
 		"./lib/dev-tools/**",
 		"./lib/iab/**",
@@ -86,9 +81,6 @@
 		"./styles.css": "./lib/browser/dist/inth.css",
 		"./inth.js": "./lib/browser/dist/inth.js",
 		"./inth.hosted.js": "./lib/browser/dist/inth.hosted.js",
-		"./inth.records.js": "./lib/browser/dist/inth.records.js",
-		"./inth.choices.js": "./lib/browser/dist/inth.choices.js",
-		"./inth.choices-dialog.js": "./lib/browser/dist/inth.choices-dialog.js",
 		"./inth.testing.js": "./lib/browser/dist/inth.testing.js",
 		"./inth.headless.js": "./lib/browser/dist/inth.headless.js",
 		"./inth.devtools.js": "./lib/browser/dist/inth.devtools.js",
@@ -105,11 +97,6 @@
 			"types": "./lib/browser/dist-types/postcss-tailwind3.d.ts",
 			"import": "./lib/browser/dist/postcss-tailwind3.js",
 			"default": "./lib/browser/dist/postcss-tailwind3.js"
-		},
-		"./prefetch": {
-			"types": "./lib/browser/dist-types/prefetch.d.ts",
-			"import": "./lib/browser/dist/prefetch.js",
-			"default": "./lib/browser/dist/prefetch.js"
 		},
 		"./engine": {
 			"types": "./lib/core/dist-types/index.d.ts",
