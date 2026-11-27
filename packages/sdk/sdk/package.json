@@ -331,6 +331,11 @@
 			"import": "./lib/core/dist/runtime/on-demand.js",
 			"default": "./lib/core/dist/runtime/on-demand.js"
 		},
+		"./runtime/session": {
+			"types": "./lib/core/dist-types/runtime/session-runtime.d.ts",
+			"import": "./lib/core/dist/runtime/session-runtime.js",
+			"default": "./lib/core/dist/runtime/session-runtime.js"
+		},
 		"./runtime/on-demand-factories": {
 			"types": "./lib/core/dist-types/runtime/on-demand-factories.d.ts",
 			"import": "./lib/core/dist/runtime/on-demand-factories.js",

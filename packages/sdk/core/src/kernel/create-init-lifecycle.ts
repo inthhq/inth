@@ -39,11 +39,11 @@ import type {
 	KernelTransport,
 	OptOutAnswer,
 } from '../consent-kernel.model';
-import type { RecordIssue } from '../session/legacy-read/record-validation.model';
 import { ownScriptRegistry } from '../libs/freeze-data.model';
 import { isProductionBuild } from '../libs/is-production';
 import { hasGlobalPrivacyControlSignal } from '../libs/read-global-privacy-control';
 import { resolveVendors, withoutManifestVendors } from '../libs/vendors';
+import type { RecordIssue } from '../session/legacy-read/record-validation.model';
 import { applyTranslationOverrides } from '../translations';
 import type { TranslationOverrides } from '../translations';
 import type {

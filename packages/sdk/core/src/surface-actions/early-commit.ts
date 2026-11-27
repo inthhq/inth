@@ -53,18 +53,18 @@ import { storageFor } from '../libs/storage-for';
 import { resolveStorageKeys } from '../libs/storage-keys';
 import { generateUuidV7 } from '../libs/subject-uuid.model';
 import type { StorageConfig } from '../modules/persistence/persistence.model';
-import {
-	decodeNoticeDismissal,
-	decodeOptOutRecord,
-	decodeVendorChoice,
-	validateStoredConsentEnvelope,
-} from '../session/legacy-read/record-codec.model';
 import { buildStoredEnvelope } from '../modules/persistence/writer/persistence-write.store';
 import type { RecordStoreTools } from '../modules/persistence/writer/persistence-writer.model';
 import { createRecordStore } from '../modules/persistence/writer/persistence-writer.store';
 import type { Callbacks } from '../options/callback-options.model';
 import type { ConsentRuntimeOptions } from '../runtime/consent-runtime.model';
 import type { StandInKernelHandle } from '../runtime/stand-in-kernel';
+import {
+	decodeNoticeDismissal,
+	decodeOptOutRecord,
+	decodeVendorChoice,
+	validateStoredConsentEnvelope,
+} from '../session/legacy-read/record-codec.model';
 import {
 	hasStoredClearEpoch,
 	kernelOnly,
