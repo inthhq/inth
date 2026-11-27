@@ -8,22 +8,16 @@
  * they work in App Router route handlers, Pages API routes, and plain Node
  * servers alike.
  */
-import type { StaticConsentResolverOptions } from '@inth/nextjs/static';
+import type { ConsentManifest } from '@inth/sdk/schema/types';
 import {
 	resolvePolicyRules,
 	writePolicyResolutionWire,
 } from '@inth/sdk/engine';
 
 /**
- * The manifest type `@inth/nextjs/static` resolves from, reached through the
- * package so the fixture needs no direct `@inth/sdk/schema` dependency. Typing
- * the payload keeps the stub honest: `createStaticManifestModule` emits the
- * fetched JSON with `satisfies ConsentManifest`, so any field the schema
- * does not know fails the static export cell's type check.
+ * The manifest payload returned by the compat fixture backend.
  */
-export type CompatManifest = NonNullable<
-	StaticConsentResolverOptions['manifest']
->;
+export type CompatManifest = ConsentManifest;
 
 const COUNTRY_HEADERS = [
 	'x-inth-country',

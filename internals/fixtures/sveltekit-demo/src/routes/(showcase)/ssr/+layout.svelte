@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { policyRulePresets, resolvePolicyRules } from '@inth/sdk/engine';
 	import { baseTranslations } from '@inth/sdk/translations/all';
 	import {
 		ConsentBanner,
@@ -12,18 +11,14 @@
 	import { testing } from '@inth/svelte/testing';
 
 	let { children } = $props();
-	const rules = [policyRulePresets.europeOptIn()];
-	const resolution = resolvePolicyRules({
-		countryCode: 'GB',
-		regionCode: null,
-		rules,
-	});
 </script>
 
 <InthProvider
 	options={{
-		mode: testing({ policy: rules }),
-		prefetch: { initialPolicyResolution: resolution },
+		mode: testing({
+			purposes: ['necessary', 'marketing', 'measurement'],
+			territory: 'GB',
+		}),
 		consentCategories: ['necessary', 'marketing', 'measurement'],
 		iab: {
 			enabled: false,
