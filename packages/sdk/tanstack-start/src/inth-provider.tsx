@@ -41,6 +41,7 @@ import type {
 	DeferredCommitConfig,
 	Recorded,
 } from '@inth/react/deferred';
+import type { FirstPaintPayload } from '@inth/sdk/session';
 
 import { engineNow } from '#engine-now';
 
@@ -172,21 +173,39 @@ const planRoot = function planRoot(
 	};
 };
 
+const extractFirstPaint = (
+	props: InthProviderProps
+): FirstPaintPayload | undefined => {
+	const optionFirstPaint = props.options?.firstPaint;
+	if (optionFirstPaint && !('gates' in optionFirstPaint)) {
+		return optionFirstPaint;
+	}
+	if (
+		props.state &&
+		typeof (props.state as PromiseLike<unknown>).then !== 'function'
+	) {
+		return (props.state as { initialFirstPaint?: FirstPaintPayload })
+			.initialFirstPaint;
+	}
+	return undefined;
+};
+
 const ClientRoot = (props: InthProviderProps) => {
 	const plan = useConsentBootPlan((boot) => planRoot(props, boot));
 	if (plan.kind === 'eager') {
 		const { EagerRoot } = read(loadEngine());
 		return <EagerRoot {...props} />;
 	}
+	const resolvedFirstPaint = extractFirstPaint(props);
 	return (
 		<DeferredConsentShell
 			boot={plan.boot}
 			commit={commitConfig(props)}
-			defer={plan.defer}
+			defer={resolvedFirstPaint ? false : plan.defer}
 			live={liveRootKey(props)}
 			loadEngine={loadEngine}
 			startScripts={plan.startScripts}
-			options={props.options ?? {}}
+			options={{ ...(props.options ?? {}), firstPaint: resolvedFirstPaint }}
 			prefetch={props.state}
 			renderEngine={(engine: EngineModule, attach, committed) => (
 				<engine.DeferredEngineRoot

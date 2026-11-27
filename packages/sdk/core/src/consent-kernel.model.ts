@@ -144,22 +144,31 @@ export interface SnapshotGate {
 	readonly nextChangeAt: string | null;
 }
 
+/** JSON-serializable value safe across RSC and TanStack Start server-function boundaries. */
+export type FirstPaintJson =
+	| string
+	| number
+	| boolean
+	| null
+	| readonly FirstPaintJson[]
+	| { readonly [key: string]: FirstPaintJson | undefined };
+
 /**
  * Serializable surface data a server first paint carries so a framework
  * can project the envelope without waiting for the browser's `/init`.
  */
 export interface FirstPaintSurfaceData {
-	readonly envelope: unknown;
+	readonly envelope: FirstPaintJson;
 	readonly view: {
 		readonly policy: {
 			readonly hash?: string;
-			readonly notices: readonly unknown[];
-			readonly duties?: Readonly<Record<string, unknown>>;
-			readonly rights?: readonly unknown[];
+			readonly notices: readonly FirstPaintJson[];
+			readonly duties?: Readonly<Record<string, FirstPaintJson | undefined>>;
+			readonly rights?: readonly FirstPaintJson[];
 		};
-		readonly wording: unknown;
+		readonly wording: FirstPaintJson;
 		readonly legalLinks: Readonly<Record<string, string>>;
-		readonly services?: readonly unknown[];
+		readonly services?: readonly FirstPaintJson[];
 	} | null;
 }
 

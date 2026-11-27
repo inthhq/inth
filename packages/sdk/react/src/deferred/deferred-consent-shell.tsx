@@ -16,7 +16,7 @@
  * @internal
  */
 
-import type { ConsentKernel, SaveResult, SaveUISource } from '@inth/sdk/engine';
+import type { SaveResult, SaveUISource } from '@inth/sdk/engine';
 import type { Script } from '@inth/sdk/modules/script-loader';
 import type { RuntimePrefetch } from '@inth/sdk/runtime';
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
@@ -35,8 +35,6 @@ import {
 	releasePlainScripts,
 	releaseServerStartedScripts,
 } from '@inth/sdk/surface-actions/plain-scripts';
-import { firstPaintPayload } from '@inth/sdk/session';
-import type { FirstPaint, FirstPaintPayload } from '@inth/sdk/session';
 import { applyThemeSlots } from '@inth/sdk/ui/utils/theme-slots';
 import type { ReactNode } from 'react';
 import {
@@ -55,7 +53,8 @@ import {
 } from '../context';
 import { useColorScheme } from '../hooks/use-color-scheme';
 import type { InthProviderOptions } from '../provider';
-import { SessionSurfaceBridge } from '../session/consent-session-provider';
+import { SessionSurfaceContext } from '../context/session-surface-context';
+import type { SessionSurface } from '../context/session-surface-context';
 import { V3ThemeProvider } from '../theme-provider';
 import type { V3UIConfigValue } from '../use-ui-config';
 import {
@@ -981,20 +980,15 @@ const scheduleOnTrigger: NonNullable<
 	scheduleDeferredEngine(start, onTap, renderId);
 
 const EngineSlot = function EngineSlot<EngineModule>({
-	onAttach,
 	render,
 	session,
 }: {
-	onAttach: (kernel: ConsentKernel) => void;
 	render: DeferredConsentShellProps<EngineModule>['renderEngine'];
 	session: ShellSession;
 }): ReactNode {
 	return render(
 		read(session.engine()) as EngineModule,
-		(engine) => {
-			session.handle.attach(engine);
-			onAttach(engine.kernel);
-		},
+		session.handle.attach,
 		session.committed()
 	);
 };
@@ -1155,31 +1149,24 @@ export const DeferredConsentShell = <EngineModule,>(
 		]
 	);
 
-	const [attachedKernel, setAttachedKernel] = useState<ConsentKernel | null>(
+	const [attachedSurface, setAttachedSurface] = useState<SessionSurface | null>(
 		null
+	);
+	const deferredSession = useMemo(
+		() => ({ ...session, setSurface: setAttachedSurface }),
+		[session]
 	);
 	const slot = (
 		<Suspense fallback={null}>
 			<EngineSlot
-				onAttach={setAttachedKernel}
 				render={renderEngine}
 				session={session}
 			/>
 		</Suspense>
 	);
 
-	const resolvedFirstPaint: FirstPaintPayload | undefined = useMemo(() => {
-		const fp = options.firstPaint;
-		if (!fp) {
-			return undefined;
-		}
-		return 'gates' in fp && 'init' in fp
-			? firstPaintPayload(fp as FirstPaint)
-			: (fp as FirstPaintPayload);
-	}, [options.firstPaint]);
-
 	return (
-		<DeferredSessionContext.Provider value={session}>
+		<DeferredSessionContext.Provider value={deferredSession}>
 			<KernelContext.Provider value={session.handle.kernel}>
 				<ProviderServicesContext.Provider value={session.handle.services}>
 					<V3ThemeProvider
@@ -1187,12 +1174,9 @@ export const DeferredConsentShell = <EngineModule,>(
 						uiConfig={uiConfig}
 					>
 						<StreamedPrefetchContext.Provider value={session.handle.streamed}>
-							<SessionSurfaceBridge
-								firstPaint={resolvedFirstPaint}
-								kernel={attachedKernel ?? session.handle.kernel}
-							>
+							<SessionSurfaceContext.Provider value={attachedSurface}>
 								{children}
-							</SessionSurfaceBridge>
+							</SessionSurfaceContext.Provider>
 						</StreamedPrefetchContext.Provider>
 						{/* Where the server rendered the boot data and script starts.
 						It stays server HTML until the engine loads. */}

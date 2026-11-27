@@ -8,6 +8,7 @@ import type { OperationKey } from '@inth/policy-packs/types';
 import { PURPOSES, syntheticKey } from '@inth/policy-packs/vocabulary';
 
 import type {
+	FirstPaintJson,
 	FirstPaintPayload,
 	FirstPaintSurfaceData,
 	SnapshotPolicy,
@@ -23,17 +24,20 @@ export const firstPaintSurfaceOf = function firstPaintSurfaceOf(
 		envelope: {
 			...paint.envelope,
 			firstLayer: paint.firstLayer,
-		},
+		} as unknown as FirstPaintJson,
 		view: {
 			legalLinks: paint.init.envelopeInputs.legalLinks,
 			policy: {
-				duties: paint.init.policy.duties,
+				duties: paint.init.policy.duties as unknown as Readonly<
+					Record<string, FirstPaintJson | undefined>
+				>,
 				hash: paint.init.policy.hash,
-				notices: paint.init.policy.notices,
-				rights: paint.init.policy.rights,
+				notices: paint.init.policy.notices as unknown as readonly FirstPaintJson[],
+				rights: paint.init.policy.rights as unknown as readonly FirstPaintJson[],
 			},
-			services: paint.init.envelopeInputs.services,
-			wording: paint.init.wording,
+			services: paint.init.envelopeInputs
+				.services as unknown as readonly FirstPaintJson[],
+			wording: paint.init.wording as unknown as FirstPaintJson,
 		},
 	};
 };

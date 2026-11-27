@@ -18,6 +18,7 @@ import {
 	ProviderServicesContext,
 	StreamedPrefetchContext,
 } from '../context';
+import { useSessionSurface } from '../context/session-surface-context';
 import { InthProvider } from '../provider';
 import type {
 	InthProviderOptions,
@@ -27,6 +28,7 @@ import type { DeferredEngine } from './create-deferred-kernel';
 import type { DeferredCommitted } from './deferred-committed.model';
 import { loadDeferredScriptLoader } from './deferred-registry.model';
 import type { DeferredModules } from './deferred-registry.model';
+import { DeferredSessionContext } from './deferred-session-context';
 
 const modules: DeferredModules = {
 	loadScriptLoader: loadDeferredScriptLoader,
@@ -82,6 +84,12 @@ const Publisher = ({
 	const kernel = useContext(KernelContext);
 	const services = useContext(ProviderServicesContext);
 	const streamed = useContext(StreamedPrefetchContext);
+	const deferredSession = useContext(DeferredSessionContext);
+	const surface = useSessionSurface();
+	const setSurface = deferredSession?.setSurface;
+	useEffect(() => {
+		setSurface?.(surface);
+	}, [setSurface, surface]);
 	useEffect(() => {
 		if (!(kernel && services)) {
 			return;

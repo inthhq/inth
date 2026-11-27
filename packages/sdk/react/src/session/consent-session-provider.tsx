@@ -1,7 +1,7 @@
 'use client';
 
 import type { ConsentKernel } from '@inth/sdk/engine';
-import { getKernelSession, onKernelSession } from '@inth/sdk/session';
+import { getKernelSession, onKernelSession } from '@inth/sdk/iab-support';
 import type {
 	FirstPaintPayload,
 	FirstPaintSurfaceData,
