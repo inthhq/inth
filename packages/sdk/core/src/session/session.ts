@@ -97,15 +97,15 @@ import {
 	TEST_EPOCH_STORE,
 } from './epoch';
 import { gateHas } from './gate-has';
+import type { HasTarget, LegacyCondition } from './has';
+import { accountOf } from './identity';
+import type { V3Records } from './legacy-import.model';
+import { importV3 } from './legacy-import.model';
 import {
 	encodeStoredConsentEnvelopeCompact,
 	encodeStoredConsentEnvelopeJson,
 } from './legacy-read/envelope-encode.model';
 import type { StoredConsentEnvelope } from './legacy-read/record-codec.model';
-import type { HasTarget, LegacyCondition } from './has';
-import { accountOf } from './identity';
-import type { V3Records } from './legacy-import.model';
-import { importV3 } from './legacy-import.model';
 import type {
 	KeyValueStore,
 	Outbox,
@@ -3610,6 +3610,8 @@ const reportInitFailure = function reportInitFailure(
 };
 
 const start = async function start(core: Core): Promise<void> {
+	// A retry starts clean: a 404 from an earlier attempt must not fail this one. A 404 now sets it again.
+	core.policiesUnconfigured = false;
 	// Read before `/state` answers: its commit stores the record.
 	const withoutMirror = core.record.server === null;
 	const knownWithoutMirror =
