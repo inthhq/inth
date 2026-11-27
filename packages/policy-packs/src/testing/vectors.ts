@@ -556,6 +556,43 @@ const noServicesNotice: Scenario = {
 	services: [],
 };
 
+const adapterWhereScenario: Scenario = {
+	config: {
+		adapters: [
+			{
+				kind: 'iab-tcf',
+				options: {
+					cmpId: 28,
+					publisherCountryCode: 'de',
+					vendors: [755, 1],
+				},
+				version: '1',
+				where: ['EU'],
+			},
+			{
+				kind: 'iab-tcf',
+				options: {
+					cmpId: 29,
+					publisherCountryCode: 'fr',
+					vendors: [2, 1],
+				},
+				version: '1',
+				where: ['FR'],
+			},
+			{
+				kind: 'google-consent-mode',
+				version: '1',
+			},
+		],
+	},
+	coverage: {
+		DE: [{ effective: { from: T0 }, packs: ['eu-opt-in'] }],
+		FR: [{ effective: { from: T0 }, packs: ['eu-opt-in'] }],
+	},
+	packs: noServicesEuOptIn.packs,
+	services: [],
+};
+
 const templateSet = buildTemplateSet({
 	base: {
 		en: {
@@ -1525,6 +1562,22 @@ export const vectorInputs = function vectorInputs(): Record<
 				},
 				name: 'no-services-notice',
 			},
+			...(
+				[
+					['adapter-where-inside', 'DE'],
+					['adapter-where-outside', 'GB'],
+					['adapter-where-specific-wins', 'FR'],
+					['adapter-where-unknown-place', null],
+				] as const
+			).map(([name, place]) => ({
+				input: {
+					age: 'unknown' as const,
+					at: AT,
+					compile: scenarioInput(adapterWhereScenario),
+					place,
+				},
+				name,
+			})),
 		],
 		state: [
 			{
@@ -1915,6 +1968,118 @@ export const vectorInputs = function vectorInputs(): Record<
 					],
 				},
 				name: 'two-step-lift-errors',
+			},
+			{
+				input: {
+					policy: xtPolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'grant',
+								adapters: [
+									{
+										kind: 'iab-tcf',
+										nativeInput: '2~89~dv.2577',
+										output: 'CP-INITIAL-TC-STRING',
+										version: '1',
+									},
+									{
+										kind: 'google-consent-mode',
+										nativeInput: null,
+										output: 'ad_storage=granted',
+										version: '1',
+									},
+								],
+								expectedRevision: 'root',
+								target: { kind: 'purposes', purposes: ['marketing'] },
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'grant',
+								adapters: [
+									{
+										kind: 'iab-tcf',
+										nativeInput: null,
+										output: 'CP-REPLACED-TC-STRING',
+										version: '1',
+									},
+								],
+								expectedRevision: 'r1',
+								target: { kind: 'purposes', purposes: ['measurement'] },
+							}),
+						},
+						{
+							act: vact(3, {
+								action: 'refuse',
+								expectedRevision: 'r2',
+								target: { kind: 'purposes', purposes: ['marketing'] },
+							}),
+						},
+					],
+				},
+				name: 'adapter-record-store-replace-drop',
+			},
+			{
+				input: {
+					policy: xtPolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'grant',
+								adapters: [
+									{
+										kind: 'iab-tcf',
+										nativeInput: '2~89~dv.2577',
+										output: 'CP-KEPT-TC-STRING',
+										version: '1',
+									},
+								],
+								expectedRevision: 'root',
+								target: { kind: 'purposes', purposes: ['marketing'] },
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'dismiss',
+								expectedRevision: 'r1',
+								target: { kind: 'prompt' },
+							}),
+						},
+						{
+							act: vact(3, {
+								action: 'grant',
+								adapters: [
+									{
+										kind: 'iab-tcf',
+										nativeInput: null,
+										output: 'CP-REFUSED-TC-STRING',
+										version: '1',
+									},
+								],
+								expectedRevision: 'r2',
+								target: { kind: 'purposes', purposes: ['measurement'] },
+								verification: 'mismatch',
+							}),
+						},
+						{
+							act: vact(1, {
+								action: 'grant',
+								adapters: [
+									{
+										kind: 'iab-tcf',
+										nativeInput: null,
+										output: 'CP-DUPLICATE-TC-STRING',
+										version: '1',
+									},
+								],
+								expectedRevision: 'root',
+								target: { kind: 'purposes', purposes: ['marketing'] },
+							}),
+						},
+					],
+				},
+				name: 'adapter-record-keep-and-refused',
 			},
 		],
 	};

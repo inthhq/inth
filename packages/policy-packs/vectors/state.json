@@ -5562,6 +5562,1246 @@
 				]
 			},
 			"name": "two-step-lift-errors"
+		},
+		{
+			"expected": {
+				"steps": [
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {
+									"iab-tcf": {
+										"nativeInput": "2~89~dv.2577",
+										"output": "CP-INITIAL-TC-STRING",
+										"requestId": "req-1",
+										"seq": 1,
+										"version": "1"
+									},
+									"google-consent-mode": {
+										"nativeInput": null,
+										"output": "ad_storage=granted",
+										"requestId": "req-1",
+										"seq": 1,
+										"version": "1"
+									}
+								},
+								"known-person": {}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"by": "subject",
+									"requestId": "req-1",
+									"scope": "device",
+									"seq": 1,
+									"target": "purpose:marketing"
+								}
+							],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-1",
+									"revision": "r1"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0"],
+							"seq": 1,
+							"signals": []
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {
+									"iab-tcf": {
+										"nativeInput": null,
+										"output": "CP-REPLACED-TC-STRING",
+										"requestId": "req-2",
+										"seq": 2,
+										"version": "1"
+									}
+								},
+								"known-person": {}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"by": "subject",
+									"requestId": "req-1",
+									"scope": "device",
+									"seq": 1,
+									"target": "purpose:marketing"
+								},
+								{
+									"at": "2026-05-01T00:00:04Z",
+									"by": "subject",
+									"requestId": "req-2",
+									"scope": "device",
+									"seq": 2,
+									"target": "purpose:measurement"
+								}
+							],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-2",
+									"revision": "r2"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r2",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0"],
+							"seq": 2,
+							"signals": []
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {},
+								"known-person": {}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [
+								{
+									"at": "2026-05-01T00:00:04Z",
+									"by": "subject",
+									"requestId": "req-2",
+									"scope": "device",
+									"seq": 2,
+									"target": "purpose:measurement"
+								}
+							],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-3",
+									"revision": "r3"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								},
+								{
+									"action": "refuse",
+									"effective": true,
+									"requestId": "req-3",
+									"resultingRevision": "r3"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [
+								{
+									"at": "2026-05-01T00:00:06Z",
+									"requestId": "req-3",
+									"scope": "device",
+									"seq": 3,
+									"target": "purpose:marketing"
+								}
+							],
+							"revisions": {
+								"device": "r3",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0", "req-3#0"],
+							"seq": 3,
+							"signals": []
+						}
+					}
+				]
+			},
+			"input": {
+				"policy": {
+					"age": {
+						"input": "unknown",
+						"normalised": "unknown"
+					},
+					"agentOptOutRequiresSignedPermission": false,
+					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"block": false,
+					"close": false,
+					"constraints": [
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "ads",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "ads",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:experience",
+							"pack": "xt",
+							"purpose": "experience",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:experience",
+							"pack": "xt",
+							"purpose": "experience",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:functionality",
+							"pack": "xt",
+							"purpose": "functionality",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:functionality",
+							"pack": "xt",
+							"purpose": "functionality",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:marketing",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:marketing",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:measurement",
+							"pack": "xt",
+							"purpose": "measurement",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:measurement",
+							"pack": "xt",
+							"purpose": "measurement",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:necessary",
+							"pack": "xt",
+							"purpose": "necessary",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:necessary",
+							"pack": "xt",
+							"purpose": "necessary",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						}
+					],
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
+					"coverage": {
+						"entry": {
+							"from": "2026-01-01T00:00:00Z"
+						},
+						"status": "active",
+						"territory": "XT"
+					},
+					"duties": {},
+					"edgeStyle": "inset",
+					"engine": "0.0.0+e1",
+					"notices": [],
+					"operations": [
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "ads",
+							"purposes": ["marketing"],
+							"service": "ads",
+							"synthetic": false,
+							"vendor": "acme"
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:experience",
+							"purposes": ["experience"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:functionality",
+							"purposes": ["functionality"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:marketing",
+							"purposes": ["marketing"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:measurement",
+							"purposes": ["measurement"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:necessary",
+							"purposes": ["necessary"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						}
+					],
+					"preselected": [],
+					"rights": [
+						{
+							"activities": ["sale"],
+							"id": "xt:opt-out-sale",
+							"key": "opt-out-sale",
+							"placement": ["persistent-link"],
+							"scope": "both",
+							"sources": ["law"],
+							"titles": {
+								"en": "Do not sell"
+							},
+							"pack": "xt",
+							"targets": [
+								{
+									"activity": "sale",
+									"operation": "ads",
+									"purpose": "marketing"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:experience",
+									"purpose": "experience"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:functionality",
+									"purpose": "functionality"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:marketing",
+									"purpose": "marketing"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:measurement",
+									"purpose": "measurement"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:necessary",
+									"purpose": "necessary"
+								}
+							]
+						}
+					],
+					"signals": [],
+					"templateSet": null,
+					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+				},
+				"steps": [
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "root",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:02Z",
+							"requestId": "req-1",
+							"scope": "device",
+							"verification": "verified",
+							"action": "grant",
+							"adapters": [
+								{
+									"kind": "iab-tcf",
+									"nativeInput": "2~89~dv.2577",
+									"output": "CP-INITIAL-TC-STRING",
+									"version": "1"
+								},
+								{
+									"kind": "google-consent-mode",
+									"nativeInput": null,
+									"output": "ad_storage=granted",
+									"version": "1"
+								}
+							],
+							"expectedRevision": "root",
+							"target": {
+								"kind": "purposes",
+								"purposes": ["marketing"]
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r1",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:04Z",
+							"requestId": "req-2",
+							"scope": "device",
+							"verification": "verified",
+							"action": "grant",
+							"adapters": [
+								{
+									"kind": "iab-tcf",
+									"nativeInput": null,
+									"output": "CP-REPLACED-TC-STRING",
+									"version": "1"
+								}
+							],
+							"expectedRevision": "r1",
+							"target": {
+								"kind": "purposes",
+								"purposes": ["measurement"]
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r2",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:06Z",
+							"requestId": "req-3",
+							"scope": "device",
+							"verification": "verified",
+							"action": "refuse",
+							"expectedRevision": "r2",
+							"target": {
+								"kind": "purposes",
+								"purposes": ["marketing"]
+							}
+						}
+					}
+				]
+			},
+			"name": "adapter-record-store-replace-drop"
+		},
+		{
+			"expected": {
+				"steps": [
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {
+									"iab-tcf": {
+										"nativeInput": "2~89~dv.2577",
+										"output": "CP-KEPT-TC-STRING",
+										"requestId": "req-1",
+										"seq": 1,
+										"version": "1"
+									}
+								},
+								"known-person": {}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"by": "subject",
+									"requestId": "req-1",
+									"scope": "device",
+									"seq": 1,
+									"target": "purpose:marketing"
+								}
+							],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-1",
+									"revision": "r1"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0"],
+							"seq": 1,
+							"signals": []
+						}
+					},
+					{
+						"effective": true,
+						"state": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {
+									"iab-tcf": {
+										"nativeInput": "2~89~dv.2577",
+										"output": "CP-KEPT-TC-STRING",
+										"requestId": "req-1",
+										"seq": 1,
+										"version": "1"
+									}
+								},
+								"known-person": {}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"by": "subject",
+									"requestId": "req-1",
+									"scope": "device",
+									"seq": 1,
+									"target": "purpose:marketing"
+								}
+							],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-2",
+									"revision": "r2"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "dismiss",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r2",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0"],
+							"seq": 2,
+							"signals": []
+						}
+					},
+					{
+						"effective": false,
+						"state": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {
+									"iab-tcf": {
+										"nativeInput": "2~89~dv.2577",
+										"output": "CP-KEPT-TC-STRING",
+										"requestId": "req-1",
+										"seq": 1,
+										"version": "1"
+									}
+								},
+								"known-person": {}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"by": "subject",
+									"requestId": "req-1",
+									"scope": "device",
+									"seq": 1,
+									"target": "purpose:marketing"
+								}
+							],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-2",
+									"revision": "r2"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "dismiss",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								},
+								{
+									"action": "grant",
+									"effective": false,
+									"reason": "unverified",
+									"requestId": "req-3",
+									"resultingRevision": "r2"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r2",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0", "req-3#0"],
+							"seq": 2,
+							"signals": []
+						},
+						"reason": "unverified"
+					},
+					{
+						"effective": false,
+						"state": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {
+									"iab-tcf": {
+										"nativeInput": "2~89~dv.2577",
+										"output": "CP-KEPT-TC-STRING",
+										"requestId": "req-1",
+										"seq": 1,
+										"version": "1"
+									}
+								},
+								"known-person": {}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [
+								{
+									"at": "2026-05-01T00:00:02Z",
+									"by": "subject",
+									"requestId": "req-1",
+									"scope": "device",
+									"seq": 1,
+									"target": "purpose:marketing"
+								}
+							],
+							"lastApplied": {
+								"device": {
+									"requestId": "req-2",
+									"revision": "r2"
+								},
+								"known-person": null
+							},
+							"log": [
+								{
+									"action": "grant",
+									"effective": true,
+									"requestId": "req-1",
+									"resultingRevision": "r1"
+								},
+								{
+									"action": "dismiss",
+									"effective": true,
+									"requestId": "req-2",
+									"resultingRevision": "r2"
+								},
+								{
+									"action": "grant",
+									"effective": false,
+									"reason": "unverified",
+									"requestId": "req-3",
+									"resultingRevision": "r2"
+								},
+								{
+									"action": "grant",
+									"effective": false,
+									"reason": "duplicate",
+									"requestId": "req-1",
+									"resultingRevision": "r2"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r2",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": ["req-1#0", "req-2#0", "req-3#0"],
+							"seq": 2,
+							"signals": []
+						},
+						"reason": "duplicate"
+					}
+				]
+			},
+			"input": {
+				"policy": {
+					"age": {
+						"input": "unknown",
+						"normalised": "unknown"
+					},
+					"agentOptOutRequiresSignedPermission": false,
+					"artifact": "artifact:1cd65c491cd7c9a0d2fcb654c6d5231844db170fd7511a80cbad9f32c9e4c0a7",
+					"block": false,
+					"close": false,
+					"constraints": [
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "ads",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "ads",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:experience",
+							"pack": "xt",
+							"purpose": "experience",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:experience",
+							"pack": "xt",
+							"purpose": "experience",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:functionality",
+							"pack": "xt",
+							"purpose": "functionality",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:functionality",
+							"pack": "xt",
+							"purpose": "functionality",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:marketing",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:marketing",
+							"pack": "xt",
+							"purpose": "marketing",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:measurement",
+							"pack": "xt",
+							"purpose": "measurement",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:measurement",
+							"pack": "xt",
+							"purpose": "measurement",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "device-access",
+							"grantBy": "person",
+							"operation": "purpose:necessary",
+							"pack": "xt",
+							"purpose": "necessary",
+							"requirement": "consent",
+							"separate": false,
+							"sources": ["law"]
+						},
+						{
+							"activity": "sale",
+							"grantBy": "person",
+							"operation": "purpose:necessary",
+							"pack": "xt",
+							"purpose": "necessary",
+							"requirement": "opt-out",
+							"separate": false,
+							"sources": ["law"]
+						}
+					],
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
+					"coverage": {
+						"entry": {
+							"from": "2026-01-01T00:00:00Z"
+						},
+						"status": "active",
+						"territory": "XT"
+					},
+					"duties": {},
+					"edgeStyle": "inset",
+					"engine": "0.0.0+e1",
+					"notices": [],
+					"operations": [
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "ads",
+							"purposes": ["marketing"],
+							"service": "ads",
+							"synthetic": false,
+							"vendor": "acme"
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:experience",
+							"purposes": ["experience"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:functionality",
+							"purposes": ["functionality"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:marketing",
+							"purposes": ["marketing"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:measurement",
+							"purposes": ["measurement"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						},
+						{
+							"activitiesByPack": {
+								"xt": ["device-access", "sale"]
+							},
+							"key": "purpose:necessary",
+							"purposes": ["necessary"],
+							"service": null,
+							"synthetic": true,
+							"vendor": null
+						}
+					],
+					"preselected": [],
+					"rights": [
+						{
+							"activities": ["sale"],
+							"id": "xt:opt-out-sale",
+							"key": "opt-out-sale",
+							"placement": ["persistent-link"],
+							"scope": "both",
+							"sources": ["law"],
+							"titles": {
+								"en": "Do not sell"
+							},
+							"pack": "xt",
+							"targets": [
+								{
+									"activity": "sale",
+									"operation": "ads",
+									"purpose": "marketing"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:experience",
+									"purpose": "experience"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:functionality",
+									"purpose": "functionality"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:marketing",
+									"purpose": "marketing"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:measurement",
+									"purpose": "measurement"
+								},
+								{
+									"activity": "sale",
+									"operation": "purpose:necessary",
+									"purpose": "necessary"
+								}
+							]
+						}
+					],
+					"signals": [],
+					"templateSet": null,
+					"hash": "policy:7c58f8878b9a1b747349d9058f14d643bb5ec8a4c087e844130fc4d27c0ca537"
+				},
+				"steps": [
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "root",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:02Z",
+							"requestId": "req-1",
+							"scope": "device",
+							"verification": "verified",
+							"action": "grant",
+							"adapters": [
+								{
+									"kind": "iab-tcf",
+									"nativeInput": "2~89~dv.2577",
+									"output": "CP-KEPT-TC-STRING",
+									"version": "1"
+								}
+							],
+							"expectedRevision": "root",
+							"target": {
+								"kind": "purposes",
+								"purposes": ["marketing"]
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r1",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:04Z",
+							"requestId": "req-2",
+							"scope": "device",
+							"verification": "verified",
+							"action": "dismiss",
+							"expectedRevision": "r1",
+							"target": {
+								"kind": "prompt"
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "r2",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:06Z",
+							"requestId": "req-3",
+							"scope": "device",
+							"verification": "mismatch",
+							"action": "grant",
+							"adapters": [
+								{
+									"kind": "iab-tcf",
+									"nativeInput": null,
+									"output": "CP-REFUSED-TC-STRING",
+									"version": "1"
+								}
+							],
+							"expectedRevision": "r2",
+							"target": {
+								"kind": "purposes",
+								"purposes": ["measurement"]
+							}
+						}
+					},
+					{
+						"act": {
+							"actor": {
+								"type": "subject"
+							},
+							"observed": {
+								"pending": [],
+								"revisions": {
+									"device": "root",
+									"known-person": "root"
+								}
+							},
+							"occurredAt": "2026-05-01T00:00:02Z",
+							"requestId": "req-1",
+							"scope": "device",
+							"verification": "verified",
+							"action": "grant",
+							"adapters": [
+								{
+									"kind": "iab-tcf",
+									"nativeInput": null,
+									"output": "CP-DUPLICATE-TC-STRING",
+									"version": "1"
+								}
+							],
+							"expectedRevision": "root",
+							"target": {
+								"kind": "purposes",
+								"purposes": ["marketing"]
+							}
+						}
+					}
+				]
+			},
+			"name": "adapter-record-keep-and-refused"
 		}
 	],
 	"engine": "0.0.0+e1",
