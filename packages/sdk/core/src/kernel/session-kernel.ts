@@ -152,6 +152,7 @@ export const createSessionKernel = function createSessionKernel(
 	/** A recorded subject id hydrated or set before `init()` created the session. */
 	let pendingSubjectId: string | undefined;
 	let disposed = false;
+	let commandsUnconfigured = false;
 	let now = config.now ?? Date.now();
 	const revocationListeners = new Set<(flushing: Promise<void> | null) => void>();
 
@@ -533,6 +534,9 @@ export const createSessionKernel = function createSessionKernel(
 					return;
 				}
 				if (code === 'act-rejected') {
+					if (commandsUnconfigured) {
+						return;
+					}
 					const reason =
 						typeof (detail as { code?: unknown } | undefined)?.code === 'string'
 							? (detail as { code: string }).code
@@ -565,6 +569,7 @@ export const createSessionKernel = function createSessionKernel(
 					code === 'policies-not-configured' &&
 					(detail as { route?: unknown } | undefined)?.route === 'commands'
 				) {
+					commandsUnconfigured = true;
 					const message =
 						typeof (detail as { message?: unknown } | undefined)?.message ===
 						'string'

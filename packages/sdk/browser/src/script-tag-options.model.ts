@@ -20,7 +20,30 @@ export const MANUAL_ATTRIBUTE = 'data-manual';
 const CONTRACTS: ReadonlySet<string> = new Set<ConsentContractName>([
 	'policies',
 ]);
-const warnedContractElements = new WeakSet<Element>();
+const WARNED_CONTRACT = Symbol.for('@inth/sdk/warned-contract');
+/** Marks `ui.dialog.legalLinks` copied from script-tag `data-*-url` attributes. @internal */
+export const SCRIPT_DIALOG_LEGAL_LINKS = Symbol.for(
+	'@inth/sdk/script-tag-dialog-legal-links'
+);
+/** Marks `ui.dialog.hideBranding` copied from `data-hide-branding`. @internal */
+export const SCRIPT_DIALOG_HIDE_BRANDING = Symbol.for(
+	'@inth/sdk/script-tag-dialog-hide-branding'
+);
+const markNonEnumerable = (
+	target: Element | ConsentDialogOptions,
+	key: symbol
+): void => {
+	Object.defineProperty(target, key, {
+		configurable: true,
+		enumerable: false,
+		value: true,
+	});
+};
+const hasMarker = (
+	target: Element | ConsentDialogOptions | undefined,
+	key: symbol
+): boolean =>
+	target !== undefined && (target as Record<symbol, unknown>)[key] === true;
 const MODES: ReadonlySet<string> = new Set<ConsentModeName>([
 	'hosted',
 	'manifest',
@@ -141,8 +164,8 @@ export const readScriptOptions = function readScriptOptions(
 	if (contract !== null) {
 		if (CONTRACTS.has(contract)) {
 			options.contract = contract as ConsentContractName;
-		} else if (!warnedContractElements.has(element)) {
-			warnedContractElements.add(element);
+		} else if (!hasMarker(element, WARNED_CONTRACT)) {
+			markNonEnumerable(element, WARNED_CONTRACT);
 			// oxlint-disable-next-line no-console -- Authoring-time diagnostic.
 			console.warn(
 				`@inth/sdk: unknown data-contract=${JSON.stringify(contract)}; expected "policies". Running the default engine.`
@@ -204,9 +227,20 @@ export const readScriptOptions = function readScriptOptions(
 	if (Object.keys(surfaceOptions).length > 0) {
 		ui.banner = { ...surfaceOptions };
 		if (!options.contract) {
-			ui.dialog = { ...surfaceOptions };
+			const dialog: ConsentDialogOptions = { ...surfaceOptions };
+			if (surfaceOptions.legalLinks !== undefined) {
+				markNonEnumerable(dialog, SCRIPT_DIALOG_LEGAL_LINKS);
+			}
+			if (surfaceOptions.hideBranding !== undefined) {
+				markNonEnumerable(dialog, SCRIPT_DIALOG_HIDE_BRANDING);
+			}
+			ui.dialog = dialog;
 		} else if (surfaceOptions.hideBranding !== undefined) {
-			ui.dialog = { hideBranding: surfaceOptions.hideBranding };
+			const dialog: ConsentDialogOptions = {
+				hideBranding: surfaceOptions.hideBranding,
+			};
+			markNonEnumerable(dialog, SCRIPT_DIALOG_HIDE_BRANDING);
+			ui.dialog = dialog;
 		}
 	}
 	if (Object.keys(ui).length > 0) {
@@ -230,7 +264,20 @@ const mergeUI = function mergeUI(
 		merged.banner = { ...base.banner, ...override.banner };
 	}
 	if (typeof base.dialog === 'object' && typeof override.dialog === 'object') {
-		merged.dialog = { ...base.dialog, ...override.dialog };
+		const dialog: ConsentDialogOptions = { ...base.dialog, ...override.dialog };
+		if (
+			override.dialog.legalLinks === undefined &&
+			hasMarker(base.dialog, SCRIPT_DIALOG_LEGAL_LINKS)
+		) {
+			markNonEnumerable(dialog, SCRIPT_DIALOG_LEGAL_LINKS);
+		}
+		if (
+			override.dialog.hideBranding === undefined &&
+			hasMarker(base.dialog, SCRIPT_DIALOG_HIDE_BRANDING)
+		) {
+			markNonEnumerable(dialog, SCRIPT_DIALOG_HIDE_BRANDING);
+		}
+		merged.dialog = dialog;
 	}
 	return merged;
 };

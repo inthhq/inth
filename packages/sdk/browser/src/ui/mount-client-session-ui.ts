@@ -14,6 +14,7 @@ import type { ConsentSession } from '@inth/sdk-core/session';
 
 import type {
 	ConsentClient,
+	ConsentDialogOptions,
 	ConsentUIHandle,
 	ConsentUIOptions,
 } from '../consent-client.model';
@@ -61,17 +62,40 @@ const BANNER_TEXT_OVERRIDES = [
 	'customizeButtonText',
 ] as const;
 
+const warnedClientOptions = new WeakMap<ConsentClient, Set<string>>();
+
+const SCRIPT_DIALOG_LEGAL_LINKS = Symbol.for(
+	'@inth/sdk/script-tag-dialog-legal-links'
+);
+const SCRIPT_DIALOG_HIDE_BRANDING = Symbol.for(
+	'@inth/sdk/script-tag-dialog-hide-branding'
+);
+const hasDialogMarker = (
+	dialog: ConsentDialogOptions,
+	marker: symbol
+): boolean => (dialog as Record<symbol, unknown>)[marker] === true;
+
 /**
- * Log one warning per UI option the session UI ignores. `scrollLock` and
- * `trapFocus` stay silent (they were IAB-only under contract 1).
+ * Log one warning per UI option the session UI ignores, once per client.
+ * `scrollLock` and `trapFocus` stay silent (they were IAB-only under contract 1).
  */
 const warnIgnoredUIOptions = function warnIgnoredUIOptions(
+	client: ConsentClient,
 	options: ConsentUIOptions | undefined
 ): void {
 	if (!options) {
 		return;
 	}
+	let warned = warnedClientOptions.get(client);
+	if (!warned) {
+		warned = new Set();
+		warnedClientOptions.set(client, warned);
+	}
 	const warn = (name: string): void => {
+		if (warned.has(name)) {
+			return;
+		}
+		warned.add(name);
 		// oxlint-disable-next-line no-console -- Authoring-time diagnostic.
 		console.warn(
 			`@inth/sdk: UI option \`${name}\` is ignored with the policies contract.`
@@ -103,10 +127,16 @@ const warnIgnoredUIOptions = function warnIgnoredUIOptions(
 		if (options.dialog.disableAnimation !== undefined) {
 			warn('dialog.disableAnimation');
 		}
-		if (options.dialog.hideBranding !== undefined) {
+		if (
+			options.dialog.hideBranding !== undefined &&
+			!hasDialogMarker(options.dialog, SCRIPT_DIALOG_HIDE_BRANDING)
+		) {
 			warn('dialog.hideBranding');
 		}
-		if (options.dialog.legalLinks !== undefined) {
+		if (
+			options.dialog.legalLinks !== undefined &&
+			!hasDialogMarker(options.dialog, SCRIPT_DIALOG_LEGAL_LINKS)
+		) {
 			warn('dialog.legalLinks');
 		}
 	}
@@ -331,7 +361,7 @@ export const mountClientSessionUI = function mountClientSessionUI(
 		);
 	};
 
-	warnIgnoredUIOptions(uiOptions);
+	warnIgnoredUIOptions(client, uiOptions);
 
 	const unsubscribe = client.subscribe(() => {
 		if (!destroyed && !mounted && !failedMount && retryTimer === null) {
