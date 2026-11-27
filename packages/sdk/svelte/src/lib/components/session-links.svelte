@@ -86,7 +86,11 @@
 	const confirmDeadline = $derived(
 		state.confirm ? new Date(state.confirm.deadline) : null
 	);
-	const rightsOfPolicy = $derived(consent.snapshot.policyRule.rights.join(' '));
+	const rightsOfPolicy = $derived(
+		(surface.session.view?.policy.rights ?? [])
+			.map((right) => right.id)
+			.join(' ')
+	);
 	// The banner keeps showing what it opened with after delivery ends the first layer.
 	const current = (id: string) =>
 		state.envelope?.controls.find((c) => c.id === id) ??

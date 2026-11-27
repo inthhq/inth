@@ -13,6 +13,7 @@ import type {
 	KernelIABState,
 	Model,
 	OptOutResult,
+	OptOutState,
 	ResolvedConsentPresentation,
 	SaveUISource,
 } from '@inth/sdk/engine';
@@ -92,6 +93,8 @@ export interface ConsentManagerState extends Pick<
 	hasConsentUi: boolean;
 	/** Whether Inth or an external CMP offers a preferences control. */
 	hasConsentPreferences: boolean;
+	/** Merged opt-out display state and receipt derived from the policies session. */
+	readonly optOutState: OptOutState;
 	legalLinks: ConsentManagerOptions['legalLinks'];
 	/**
 	 * Stock fallback translations for auxiliary chrome (e.g. IAB UI, DevTools).

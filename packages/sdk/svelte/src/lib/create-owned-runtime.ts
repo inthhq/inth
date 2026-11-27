@@ -37,6 +37,7 @@ import {
 	resolveSessionMode,
 } from './selected-mode';
 import type { ResolveSessionModeInput } from './selected-mode';
+import { firstPaintWordingTranslations } from './session-opt-out.model';
 
 const SESSION_MODULES: SessionRuntimeModules = {
 	...onDemandRuntimeModules,
@@ -119,6 +120,10 @@ export const createOwnedRuntime = function createOwnedRuntime(
 		}
 	);
 
+	const initialTranslations = firstPaintWordingTranslations(
+		(options as { firstPaint?: { init?: { wording?: Parameters<typeof firstPaintWordingTranslations>[0] } } })
+			.firstPaint?.init?.wording
+	);
 	const buildRuntime = (isEnabled: boolean): ConsentRuntime =>
 		createSessionRuntimeWith(
 			{
@@ -130,6 +135,7 @@ export const createOwnedRuntime = function createOwnedRuntime(
 				firstPaint: options.firstPaint?.payload,
 				mode: undefined,
 				pkg,
+				prefetch: initialTranslations ? { initialTranslations } : undefined,
 				projectUrl: resolved.projectUrl,
 			},
 			SESSION_MODULES

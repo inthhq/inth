@@ -24,6 +24,7 @@ import type {
 	KernelActiveUI,
 	KernelConfig,
 	KernelPrivacySignals,
+	KernelTranslations,
 	OptInResult,
 	OptOutRecord,
 	OptOutResult,
@@ -31,6 +32,7 @@ import type {
 	SaveResult,
 	SaveUISource,
 	SiteAge,
+	TranslationsResponse,
 } from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
 import { EMPTY_OPT_OUT_RECEIPT_DATA } from '../libs/opt-out-state.model';
@@ -115,6 +117,226 @@ const sameCategories = (
 		left.length === right.length &&
 		left.every((category, index) => category === right[index]));
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+	typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const mergeTranslationObjects = (
+	base: Record<string, unknown>,
+	override: Record<string, unknown>
+): Record<string, unknown> => {
+	const merged: Record<string, unknown> = { ...base };
+	for (const [key, value] of Object.entries(override)) {
+		if (value === undefined) {
+			continue;
+		}
+		const current = merged[key];
+		merged[key] =
+			isPlainObject(current) && isPlainObject(value)
+				? mergeTranslationObjects(current, value)
+				: value;
+	}
+	return merged;
+};
+
+const readSlotText = (
+	slots: unknown,
+	key: string
+): string | undefined => {
+	if (Array.isArray(slots)) {
+		for (const entry of slots) {
+			if (
+				Array.isArray(entry) &&
+				entry[0] === key &&
+				typeof entry[1] === 'string'
+			) {
+				return entry[1];
+			}
+		}
+		return undefined;
+	}
+	if (isPlainObject(slots)) {
+		const entry = slots[key];
+		if (typeof entry === 'string') {
+			return entry;
+		}
+		if (
+			isPlainObject(entry) &&
+			typeof (entry as { text?: unknown }).text === 'string'
+		) {
+			return (entry as { text: string }).text;
+		}
+	}
+	return undefined;
+};
+
+type WordingLike = {
+	readonly language?: string;
+	readonly slots?: unknown;
+} | null;
+
+const wordingToTranslations = (
+	wording: WordingLike
+): Record<string, unknown> => {
+	const slots = wording?.slots;
+	if (!slots) {
+		return {};
+	}
+	const out: Record<string, unknown> = {};
+	const setPath = (
+		section: string,
+		field: string,
+		value: string | undefined
+	) => {
+		if (value === undefined) {
+			return;
+		}
+		const bucket = (out[section] as Record<string, unknown> | undefined) ?? {};
+		bucket[field] = value;
+		out[section] = bucket;
+	};
+	setPath('cookieBanner', 'title', readSlotText(slots, 'firstLayer.title'));
+	setPath(
+		'cookieBanner',
+		'description',
+		readSlotText(slots, 'firstLayer.body')
+	);
+	setPath('consentManagerDialog', 'title', readSlotText(slots, 'dialog.title'));
+	setPath(
+		'consentManagerDialog',
+		'description',
+		readSlotText(slots, 'dialog.intro')
+	);
+	setPath('common', 'acceptAll', readSlotText(slots, 'control.accept-all'));
+	setPath('common', 'rejectAll', readSlotText(slots, 'control.reject-all'));
+	setPath('common', 'customize', readSlotText(slots, 'control.settings-link'));
+	setPath('common', 'save', readSlotText(slots, 'control.save'));
+	setPath('common', 'close', readSlotText(slots, 'control.close'));
+	const necessaryTitle = readSlotText(slots, 'necessary.title');
+	const necessaryDesc = readSlotText(slots, 'necessary.description');
+	if (necessaryTitle !== undefined || necessaryDesc !== undefined) {
+		const necessary: Record<string, unknown> = {};
+		if (necessaryTitle !== undefined) {
+			necessary.title = necessaryTitle;
+		}
+		if (necessaryDesc !== undefined) {
+			necessary.description = necessaryDesc;
+		}
+		out.consentTypes = { necessary };
+	}
+	return out;
+};
+
+const normalizeLanguageKey = (language: string): string =>
+	language.trim().toLowerCase().split('-')[0] ?? language;
+
+const findTranslationOverride = (
+	overrides: KernelConfig['translationOverrides'],
+	language: string
+): Record<string, unknown> | undefined => {
+	if (!overrides) {
+		return undefined;
+	}
+	const exact = overrides[language];
+	if (isPlainObject(exact)) {
+		return exact;
+	}
+	const base = normalizeLanguageKey(language);
+	const byBase = overrides[base];
+	return isPlainObject(byBase) ? byBase : undefined;
+};
+
+const buildSessionTranslations = (input: {
+	baseInitial?: KernelTranslations;
+	explicitInitialLanguage: string | undefined;
+	overrideLanguage: string | undefined;
+	translationOverrides: KernelConfig['translationOverrides'];
+	wording: WordingLike;
+}): KernelTranslations | null => {
+	const {
+		baseInitial,
+		explicitInitialLanguage,
+		overrideLanguage,
+		translationOverrides,
+		wording,
+	} = input;
+	const language =
+		overrideLanguage ??
+		explicitInitialLanguage ??
+		wording?.language ??
+		baseInitial?.language;
+	if (!language) {
+		return null;
+	}
+	const baseFromInitial =
+		baseInitial &&
+		normalizeLanguageKey(baseInitial.language) ===
+			normalizeLanguageKey(language) &&
+		isPlainObject(baseInitial.translations)
+			? (baseInitial.translations as unknown as Record<string, unknown>)
+			: {};
+	const baseFromWording =
+		wording?.language &&
+		normalizeLanguageKey(wording.language) === normalizeLanguageKey(language)
+			? wordingToTranslations(wording)
+			: {};
+	const appOverride = findTranslationOverride(translationOverrides, language);
+	const combined = mergeTranslationObjects(
+		mergeTranslationObjects(baseFromInitial, baseFromWording),
+		appOverride ?? {}
+	);
+	return Object.freeze({
+		language,
+		translations: combined as unknown as TranslationsResponse,
+	});
+};
+
+const createSessionTranslationTracker = (config: SessionKernelConfig) => {
+	const { initialTranslations, translationOverrides } = config;
+	const explicitInitialLanguage = initialTranslations?.language;
+	let lastWording: WordingLike = null;
+	let lastTranslationLanguage: string | undefined = explicitInitialLanguage;
+	return {
+		initial: buildSessionTranslations({
+			baseInitial: initialTranslations,
+			explicitInitialLanguage,
+			overrideLanguage: config.initialOverrides?.language,
+			translationOverrides,
+			wording: null,
+		}),
+		patch(
+			currentPatch: NonNullable<Parameters<typeof nextSessionSnapshot>[2]>,
+			currentWording: WordingLike,
+			snapshotLanguage: string | undefined
+		): NonNullable<Parameters<typeof nextSessionSnapshot>[2]> {
+			if (currentPatch.translations !== undefined) {
+				return currentPatch;
+			}
+			const overrideLanguage =
+				currentPatch.overrides?.language ?? snapshotLanguage;
+			const nextLanguage =
+				overrideLanguage ?? explicitInitialLanguage ?? currentWording?.language;
+			if (
+				currentWording === lastWording &&
+				nextLanguage === lastTranslationLanguage
+			) {
+				return currentPatch;
+			}
+			lastWording = currentWording;
+			lastTranslationLanguage = nextLanguage;
+			const nextTranslations = buildSessionTranslations({
+				baseInitial: currentWording ? undefined : initialTranslations,
+				explicitInitialLanguage,
+				overrideLanguage,
+				translationOverrides,
+				wording: currentWording,
+			});
+			return nextTranslations === null
+				? currentPatch
+				: { ...currentPatch, translations: nextTranslations };
+		},
+	};
+};
+
 /** The records a contract-2 kernel hydrates may also hold a v3 opt-out record (§3.8). */
 type SessionHydrationRecords = HydrationRecords & {
 	optOut?: V3OptOutRecord | null;
@@ -193,6 +415,7 @@ export const createSessionKernel = function createSessionKernel(
 	let disposed = false;
 	let commandsUnconfigured = false;
 	let now = config.now ?? Date.now();
+	const translationTracker = createSessionTranslationTracker(config);
 	const revocationListeners = new Set<
 		(flushing: Promise<void> | null) => void
 	>();
@@ -221,6 +444,7 @@ export const createSessionKernel = function createSessionKernel(
 			experiment: seededExperiment,
 			experimentPending:
 				config.session.experiment !== undefined && seededExperiment === null,
+			translations: translationTracker.initial,
 			user: config.initialUser ? { ...config.initialUser } : null,
 		}),
 		revision: 0,
@@ -232,7 +456,15 @@ export const createSessionKernel = function createSessionKernel(
 		patch: Parameters<typeof nextSessionSnapshot>[2] = {}
 	): void {
 		const previous = snapshot;
-		const next = nextSessionSnapshot(snapshot, input(), patch);
+		const next = nextSessionSnapshot(
+			snapshot,
+			input(),
+			translationTracker.patch(
+				patch,
+				(session?.view?.wording ?? null) as WordingLike,
+				snapshot.overrides.language
+			)
+		);
 		if (sessionSnapshotChanged(snapshot, next)) {
 			snapshot = next;
 			dispatcher.deliver(listeners, snapshot);
@@ -699,7 +931,11 @@ export const createSessionKernel = function createSessionKernel(
 		unsubscribeSession = created.subscribe((next) => {
 			if (
 				next.firstLayer !== view?.firstLayer &&
-				!(activeUI === 'dialog' && view?.firstLayer === 'notice')
+				!(
+					activeUI === 'dialog' &&
+					view?.firstLayer === 'notice' &&
+					next.firstLayer === 'none'
+				)
 			) {
 				activeUI = undefined;
 			}

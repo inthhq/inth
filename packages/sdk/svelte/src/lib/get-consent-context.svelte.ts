@@ -17,11 +17,10 @@ import type {
 	Model,
 	SaveUISource,
 } from '@inth/sdk/engine';
-import {
-	optOutConsentSurface,
-	showConsentSurface,
-} from '@inth/sdk/surface-actions';
+import { getKernelSession } from '@inth/sdk/session';
+import { showConsentSurface } from '@inth/sdk/surface-actions';
 import { resolveSurfaceTranslations } from '@inth/sdk/surface-state';
+import { BROWSER } from 'esm-env';
 import { getContext, setContext } from 'svelte';
 
 import type {
@@ -31,8 +30,16 @@ import type {
 	SaveType,
 } from './consent-context.model';
 import { sessionSurface } from './session-binding';
+import { resolveSessionOptOut } from './session-opt-out.model';
 
 const CONSENT_CONTEXT_KEY = Symbol('inth-v3-consent');
+const surfaceActionTokens = new WeakMap<ConsentKernel, number>();
+
+const bumpSurfaceToken = (kernel: ConsentKernel): number => {
+	const next = (surfaceActionTokens.get(kernel) ?? 0) + 1;
+	surfaceActionTokens.set(kernel, next);
+	return next;
+};
 
 /** Whether the resolved policies session carries the `iab-tcf` adapter. */
 export const isSessionIAB = function isSessionIAB(
@@ -74,7 +81,16 @@ const createConsentState = function createConsentState(
 	// oxlint-disable-next-line sort-keys -- Preserve declaration order, interface shape, and public API.
 	const controller: ConsentManagerState = {
 		get activeUI() {
-			return toActiveUI(getSnapshotLocal().activeUI);
+			const current = toActiveUI(getSnapshotLocal().activeUI);
+			if (
+				!BROWSER &&
+				current === 'none' &&
+				options.getIAB()?.config.enabled === true &&
+				sessionState()?.envelope?.firstLayer === 'choice'
+			) {
+				return 'banner';
+			}
+			return current;
 		},
 		get branding() {
 			return getSnapshotLocal().branding;
@@ -119,8 +135,33 @@ const createConsentState = function createConsentState(
 		dismissNotice() {
 			return getKernel().commands.dismissNotice();
 		},
-		requestOptOut(context?: { uiSource?: SaveUISource }) {
-			return optOutConsentSurface(getKernel(), context);
+		async requestOptOut(context?: { uiSource?: SaveUISource }) {
+			const kernel = getKernel();
+			const before = kernel.getSnapshot();
+			if (before.externalPermissions !== undefined) {
+				showConsentSurface(kernel, 'dialog');
+				return { ok: false, reason: 'not-available' };
+			}
+			const session = getKernelSession(kernel);
+			const available =
+				session?.policy !== null &&
+				session?.policy !== undefined &&
+				session.policy.rights.length > 0;
+			if (!available) {
+				showConsentSurface(kernel, 'dialog');
+				return kernel.commands.optOut(context);
+			}
+			const result = await kernel.commands.optOut(context);
+			if (!result.ok && result.reason === 'not-available') {
+				showConsentSurface(kernel, 'dialog');
+			} else if (result.ok && before.activeUI === 'dialog') {
+				showConsentSurface(kernel, 'none');
+			}
+			return result;
+		},
+		get optOutState() {
+			const snapshot = getSnapshotLocal();
+			return resolveSessionOptOut(getKernelSession(getKernel()), snapshot);
 		},
 		get iab() {
 			return options.getIAB();
@@ -133,7 +174,7 @@ const createConsentState = function createConsentState(
 		},
 		get model(): Model {
 			const snapshot = getSnapshotLocal();
-			if (isSessionIAB(snapshot)) {
+			if (isSessionIAB(snapshot) || options.getIAB()?.config.enabled === true) {
 				return 'iab';
 			}
 			return snapshot.model;
@@ -148,7 +189,7 @@ const createConsentState = function createConsentState(
 			if (snapshot.externalPermissions) {
 				return false;
 			}
-			if (isSessionIAB(snapshot)) {
+			if (isSessionIAB(snapshot) || options.getIAB()?.config.enabled === true) {
 				return true;
 			}
 			const env = sessionState();
@@ -219,16 +260,42 @@ const createConsentState = function createConsentState(
 		},
 		async saveConsents(type: SaveType) {
 			const kernel = getKernel();
+			const beforeUI = kernel.getSnapshot().activeUI;
+			const wasOpen = beforeUI === 'banner' || beforeUI === 'dialog';
+			const token = bumpSurfaceToken(kernel);
+			const restoreIfStillClosed = () => {
+				if (
+					wasOpen &&
+					surfaceActionTokens.get(kernel) === token &&
+					kernel.getSnapshot().activeUI === 'none'
+				) {
+					if (beforeUI === 'banner') {
+						options.getSessionStore()?.controller.showBanner();
+					}
+					showConsentSurface(kernel, beforeUI);
+				}
+			};
 			let input: 'all' | 'none' | undefined;
 			if (type === 'all') {
 				input = 'all';
 			} else if (type === 'necessary') {
 				input = 'none';
 			}
+			if (wasOpen) {
+				options.getSessionStore()?.controller.hideBanner();
+				showConsentSurface(kernel, 'none');
+			}
 			if (input) {
-				const result = await kernel.commands.save(input);
-				if (!result.ok) {
-					throw new Error('Unable to save preferences.');
+				try {
+					const result = await kernel.commands.save(input);
+					if (!result.ok) {
+						restoreIfStillClosed();
+						throw new Error('Unable to save preferences.');
+					}
+					options.getSessionStore()?.controller.hideBanner();
+				} catch (error) {
+					restoreIfStillClosed();
+					throw error;
 				}
 				return;
 			}
@@ -238,14 +305,24 @@ const createConsentState = function createConsentState(
 				const ok = await surface
 					.actions('dialog')
 					.as('custom-ui')
-					.acted('save', surface.host);
+					.acted('save', {
+						closeSettings: () => {
+							if (surfaceActionTokens.get(kernel) === token) {
+								showConsentSurface(kernel, 'none');
+							}
+						},
+						openSettings: () => surface.host.openSettings(),
+					});
 				if (!ok) {
+					restoreIfStillClosed();
 					throw new Error('Unable to save preferences.');
 				}
 			}
 		},
 		setActiveUI(ui: ActiveUI) {
-			showConsentSurface(getKernel(), ui as KernelActiveUI);
+			const kernel = getKernel();
+			bumpSurfaceToken(kernel);
+			showConsentSurface(kernel, ui as KernelActiveUI);
 		},
 		setLanguage(code: string) {
 			options.setLanguage(code);

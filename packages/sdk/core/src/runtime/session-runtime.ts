@@ -183,14 +183,35 @@ export const createSessionRuntimeWith = function createSessionRuntimeWith(
 	} else if (consentSource) {
 		initialExternalPermissions = {};
 	}
+	const i18nLocale = options.i18n?.locale;
+	const i18nMessages = options.i18n?.messages;
+	const prefetchTranslations = options.prefetch?.initialTranslations;
+	let initialTranslations = prefetchTranslations;
+	if (i18nLocale) {
+		initialTranslations = {
+			language: i18nLocale,
+			translations: (i18nMessages?.[i18nLocale] ?? {}) as NonNullable<
+				KernelConfig['initialTranslations']
+			>['translations'],
+		};
+	} else if (!initialTranslations && i18nMessages) {
+		initialTranslations = {
+			language: 'en',
+			translations: (i18nMessages.en ?? {}) as NonNullable<
+				KernelConfig['initialTranslations']
+			>['translations'],
+		};
+	}
 	const kernelConfig: KernelConfig = {
 		consentCategories: options.consentCategories,
 		inferredConsentCategories: inferSessionCategories(options),
 		initialExternalPermissions,
 		initialFirstPaint: options.firstPaint,
 		initialOverrides: options.overrides,
+		initialTranslations,
 		initialUser: normalizeSessionUser(options.user),
 		now: 0,
+		translationOverrides: i18nMessages,
 	};
 	const kernel = contract.createKernel(kernelConfig, {
 		experiment: enabled && !consentSource ? options.experiment : undefined,

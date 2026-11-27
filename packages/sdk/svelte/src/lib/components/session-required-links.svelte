@@ -74,13 +74,14 @@
 	// after mount).
 	const bannerOpen = $derived(surface.state.banner !== null);
 	$effect.pre(() => {
-		const open = bannerOpen;
+		void bannerOpen;
 		const { kernel } = consent;
 		const follow = () => {
 			const snap = kernel.getSnapshot();
 			if (isSessionIAB(snap)) {
 				return;
 			}
+			const open = store.controller.getState().banner !== null;
 			const shown = snap.activeUI ?? 'none';
 			if (open && shown === 'none') {
 				kernel.set.activeUI('banner');

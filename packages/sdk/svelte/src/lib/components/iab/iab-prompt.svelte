@@ -5,29 +5,29 @@
 	} from '@inth/sdk/engine';
 	import type { Model } from '@inth/sdk/engine';
 	import { resolveIABBannerCopy } from '@inth/sdk/iab/headless';
-	import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
-	import { saveIABConsentSurface } from '@inth/sdk/surface-actions';
-	import { resolveIABCopy } from '@inth/sdk/surface-state';
-	import buttonStyles from '@inth/sdk/ui/styles/components/button';
-	import actionStyles from '@inth/sdk/ui/styles/components/consent-actions';
-	import styles from '@inth/sdk/ui/styles/components/iab-consent-banner';
-	import {
-		getTextDirection,
-		resolveStyles,
-		toStyleAttributeValue,
-	} from '@inth/sdk/ui/utils';
+import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
+import { resolveIABCopy } from '@inth/sdk/surface-state';
+import buttonStyles from '@inth/sdk/ui/styles/components/button';
+import actionStyles from '@inth/sdk/ui/styles/components/consent-actions';
+import styles from '@inth/sdk/ui/styles/components/iab-consent-banner';
+import {
+	getTextDirection,
+	resolveStyles,
+	toStyleAttributeValue,
+} from '@inth/sdk/ui/utils';
 
-	import { focusTrap } from '../../actions/focus-trap';
-	import { portal } from '../../actions/portal';
-	import { scrollLock } from '../../actions/scroll-lock';
-	import { focusBlocking } from '../../focus-blocking';
-	import { getConsentContext } from '../../get-consent-context.svelte';
-	import { getThemeContext } from '../../get-theme-context';
-	import { useBannerVisibility } from '../../use-banner-visibility.svelte';
-	import Branding from '../branding.svelte';
-	import Overlay from '../overlay.svelte';
-	import SurfaceStyles from '../surface-styles.svelte';
-	import { IAB_FIRST_PAINT_SHEETS } from './iab-first-paint-sheets';
+import { focusTrap } from '../../actions/focus-trap';
+import { portal } from '../../actions/portal';
+import { scrollLock } from '../../actions/scroll-lock';
+import { focusBlocking } from '../../focus-blocking';
+import { getConsentContext } from '../../get-consent-context.svelte';
+import { getThemeContext } from '../../get-theme-context';
+import { useBannerVisibility } from '../../use-banner-visibility.svelte';
+import Branding from '../branding.svelte';
+import Overlay from '../overlay.svelte';
+import SurfaceStyles from '../surface-styles.svelte';
+import { IAB_FIRST_PAINT_SHEETS } from './iab-first-paint-sheets';
+import { saveSessionIABSurface } from './save-session-iab';
 
 	let {
 		noStyle: localNoStyle,
@@ -77,14 +77,18 @@
 	const iabState = $derived(consent.state.iab);
 
 	const iabT = $derived(resolveIABCopy(consent.state.copy));
-	const textDirection = $derived(
-		getTextDirection(consent.state.translations?.language)
+	const activeLanguage = $derived(
+		(consent.snapshot.wording as { readonly language?: string } | null)
+			?.language ??
+			consent.snapshot.overrides?.language ??
+			consent.state.translations?.language
 	);
+	const textDirection = $derived(getTextDirection(activeLanguage));
 
 	const iabMatches = $derived(
-		consent.snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') ===
-			true &&
-			consent.snapshot.firstLayer === 'choice' &&
+		consent.state.model === 'iab' &&
+			(consent.snapshot.firstLayer === 'choice' ||
+				consent.state.activeUI === 'banner') &&
 			models.includes('iab')
 	);
 	const shouldShowBanner = $derived(
@@ -111,7 +115,9 @@
 			return;
 		}
 		const state = iabState;
-		await saveIABConsentSurface(consent.kernel, () => state.save());
+		await saveSessionIABSurface(consent.kernel, consent.runtime.iab, () =>
+			state.save()
+		);
 	};
 
 	const handleAcceptAll = function handleAcceptAll() {
