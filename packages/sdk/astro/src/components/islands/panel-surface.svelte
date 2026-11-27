@@ -15,7 +15,11 @@
 <script lang="ts">
 	import type { LegalLinks } from '@inth/sdk/engine';
 	import type { ConsentRuntime } from '@inth/sdk/runtime';
-	import { ConsentDialog, setConsentSession } from '@inth/svelte';
+	import {
+		ConsentDialog,
+		OptOutConfirmation,
+		setConsentSession,
+	} from '@inth/svelte';
 	import type { SvelteConsentSession } from '@inth/svelte';
 	import { ConsentRuntimeProvider } from '@inth/svelte/dialog-panel';
 	import type { Component } from 'svelte';
@@ -40,6 +44,10 @@
 		setConsentSession(session.session);
 	}
 
+	const standaloneOptOut =
+		typeof document !== 'undefined' &&
+		document.querySelector('[data-inth-opt-out-confirmation-host]') !== null;
+
 	let IABDialog = $state<Component | null>(null);
 
 	$effect(() => {
@@ -62,6 +70,9 @@
 			<IABDialog {tab} />
 		{/if}
 	{:else}
+		{#if standaloneOptOut}
+			<OptOutConfirmation />
+		{/if}
 		<ConsentDialog {legalLinks} />
 	{/if}
 </ConsentRuntimeProvider>
