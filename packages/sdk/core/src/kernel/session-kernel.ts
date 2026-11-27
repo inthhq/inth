@@ -93,6 +93,16 @@ const sortedCategories = (
 ): AllConsentNames[] | null =>
 	categories.length > 0 ? [...new Set(categories)].sort() : null;
 
+const sameCategories = (
+	left: readonly AllConsentNames[] | null,
+	right: readonly AllConsentNames[] | null
+): boolean =>
+	left === right ||
+	(left !== null &&
+		right !== null &&
+		left.length === right.length &&
+		left.every((category, index) => category === right[index]));
+
 /** The records a contract-2 kernel hydrates may also hold a v3 opt-out record (§3.8). */
 type SessionHydrationRecords = HydrationRecords & {
 	optOut?: V3OptOutRecord | null;
@@ -526,7 +536,10 @@ export const createSessionKernel = function createSessionKernel(
 				void session?.setAge(age);
 			},
 			consentCategories(categories) {
-				commit({ consentCategories: sortedCategories(categories ?? []) });
+				const next = sortedCategories(categories ?? []);
+				if (!sameCategories(snapshot.consentCategories, next)) {
+					commit({ consentCategories: next });
+				}
 			},
 			draft(values) {
 				stage(values);
@@ -571,12 +584,16 @@ export const createSessionKernel = function createSessionKernel(
 				observeSignals();
 			},
 			registerConsentCategories(categories) {
-				commit({
-					consentCategories: sortedCategories([
-						...(snapshot.consentCategories ?? []),
-						...categories,
-					]),
-				});
+				if (categories.length === 0) {
+					return;
+				}
+				const next = sortedCategories([
+					...(snapshot.consentCategories ?? []),
+					...categories,
+				]);
+				if (!sameCategories(snapshot.consentCategories, next)) {
+					commit({ consentCategories: next });
+				}
 			},
 			subjectId(id) {
 				// The session owns the subject id once it is created.
