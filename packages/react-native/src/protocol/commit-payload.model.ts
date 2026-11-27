@@ -388,15 +388,19 @@ export interface WireCommand {
 }
 
 /** Why the session refused a press; nothing was recorded. */
-export type PressFailureReason =
-	| 'stale-view'
-	| 'not-in-envelope'
-	| 'locked'
-	| 'needs-person'
-	| 'needs-guardian'
-	| 'needs-self'
-	| 'policy-pending'
-	| 'step-expired';
+export const PRESS_FAILURE_REASONS = [
+	'stale-view',
+	'not-in-envelope',
+	'locked',
+	'needs-person',
+	'needs-guardian',
+	'needs-self',
+	'policy-pending',
+	'step-expired',
+] as const;
+
+/** One of {@link PRESS_FAILURE_REASONS}. */
+export type PressFailureReason = (typeof PRESS_FAILURE_REASONS)[number];
 
 /** The outcome of a contract-2 press, save, dismissal or acknowledgement. */
 export type PressResult =
