@@ -82,10 +82,26 @@ import {
 	clearStoredTCString,
 	syncStoredAdditionalConsent,
 } from './tcf/tc-string-storage.store';
+import { createSessionIAB } from './session/create-session-iab';
 import {
 	generateTCString,
 	resolveIsServiceSpecific,
 } from './tcf/tc-string.model';
+
+export {
+	createSessionIAB,
+	type CreateSessionIABOptions,
+} from './session/create-session-iab';
+export {
+	TCF_PURPOSE_CATEGORIES,
+	categoryForTcfPurpose,
+	tcfPurposesToCategories,
+} from './session/category-mapping.model';
+export {
+	findTcfAdapter,
+	hasGppAdapter,
+	type PolicyTcfAdapterOptions,
+} from './session/tcf-adapter-options.model';
 
 export interface CreateIABOptions {
 	kernel: ConsentKernel;
@@ -275,6 +291,13 @@ export interface IABHandle {
 	 * round-trip (if a transport is configured).
 	 */
 	save: () => Promise<void>;
+	/**
+	 * Current TCF store state on a contract-2 policies session (or `null` when
+	 * not applicable). Absent on contract 1 handles, which write `kernel.set.iab`.
+	 */
+	getState?: () => Readonly<KernelIABState> | null;
+	/** Subscribe to TCF store state changes on a contract-2 policies session. */
+	subscribe?: (listener: () => void) => () => void;
 }
 
 /** Collisions already reported, so each logs once per page. */
@@ -862,6 +885,9 @@ const resolvePreloadedGvl = function resolvePreloadedGvl(
 export const createIAB = function createIAB(
 	options: CreateIABOptions
 ): IABHandle {
+	if (options.kernel.getSnapshot().contract === 2) {
+		return createSessionIAB(options);
+	}
 	const { kernel, cmpVersion = CMP_VERSION_NUMBER, vendors, gvlUrl } = options;
 	const cmpId = assertValidCmpId(options.cmpId);
 	const isServiceSpecific = resolveIsServiceSpecific(options.isServiceSpecific);
