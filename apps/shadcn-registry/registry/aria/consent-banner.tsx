@@ -3,7 +3,6 @@
 import * as React from "react"
 import { useModel } from "@inth/react"
 import {
-  StreamedConsentSurface,
   useBannerCopy,
   useConsentLabels,
   useConsentTextDirection,
@@ -158,11 +157,5 @@ function ConsentBannerContent({ className }: { className?: string }) {
 }
 
 export function ConsentBanner({ className }: { className?: string }) {
-  // On a streamed server render, the banner is sent with the consent state
-  // instead of waiting for hydration.
-  return (
-    <StreamedConsentSurface>
-      <ConsentBannerContent className={className} />
-    </StreamedConsentSurface>
-  )
+  return <ConsentBannerContent className={className} />
 }

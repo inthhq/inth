@@ -1,6 +1,6 @@
 import { metaPixel } from '@inth/integrations/meta-pixel';
 import { posthog } from '@inth/integrations/posthog';
-import type { InthProviderOptions, Script, Vendor } from '@inth/nextjs';
+import type { InthProviderOptions, Script } from '@inth/nextjs';
 
 // Replace the placeholder IDs with your own. Each helper waits for its
 // category: PostHog for measurement, Meta Pixel for marketing.
@@ -11,26 +11,6 @@ export const scripts: Script[] = [
 		loadMode: 'after-consent',
 	}),
 	metaPixel({ pixelId: 'YOUR_PIXEL_ID' }),
-];
-
-// The privacy page lists these under their category. Each `id` matches the
-// `vendor` slug the helper above puts on its script.
-export const vendors: Vendor[] = [
-	{
-		category: 'measurement',
-		description: 'Page views, searches and where checkout gets stuck.',
-		id: 'posthog',
-		name: 'PostHog',
-		privacyPolicyUrl: 'https://posthog.com/privacy',
-	},
-	{
-		category: 'marketing',
-		description:
-			'Counts visits from our Instagram and Facebook ads, and builds the audiences those ads go to.',
-		id: 'meta-pixel',
-		name: 'Meta Pixel',
-		privacyPolicyUrl: 'https://www.facebook.com/privacy/policy/',
-	},
 ];
 
 // Category names and descriptions in Northwind's words. The banner, the
