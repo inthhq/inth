@@ -590,6 +590,19 @@ const supplementary = function supplementary(
 				return input;
 			}),
 		],
+		[
+			'refusal-aged-out-reads-unanswered',
+			derive(xt, (input) => {
+				input.policy.reaskAfter = 'P6M';
+				input.policy.duties.refusalMin = ['P6M'];
+				input.at = '2026-12-01T00:00:00Z';
+				input.state = {
+					...emptyState(),
+					refusals: [refusal(1, 'purpose:marketing', '2026-06-01T00:00:00Z')],
+				};
+				return input;
+			}),
+		],
 	];
 };
 
