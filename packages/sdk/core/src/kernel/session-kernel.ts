@@ -923,7 +923,14 @@ export const createSessionKernel = function createSessionKernel(
 		const created = createSession(sessionConfig);
 		session = created;
 		unsubscribeSession = created.subscribe((next) => {
-			if (next.firstLayer !== view?.firstLayer && activeUI !== 'dialog') {
+			if (
+				next.firstLayer !== view?.firstLayer &&
+				!(
+					activeUI === 'dialog' &&
+					view?.firstLayer === 'notice' &&
+					next.firstLayer === 'none'
+				)
+			) {
 				activeUI = undefined;
 			}
 			view = next;

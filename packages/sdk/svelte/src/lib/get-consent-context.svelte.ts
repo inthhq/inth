@@ -20,6 +20,7 @@ import type {
 import { getKernelSession } from '@inth/sdk/session';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
 import { resolveSurfaceTranslations } from '@inth/sdk/surface-state';
+import { BROWSER } from 'esm-env';
 import { getContext, setContext } from 'svelte';
 
 import type {
@@ -82,6 +83,7 @@ const createConsentState = function createConsentState(
 		get activeUI() {
 			const current = toActiveUI(getSnapshotLocal().activeUI);
 			if (
+				!BROWSER &&
 				current === 'none' &&
 				options.getIAB()?.config.enabled === true &&
 				sessionState()?.envelope?.firstLayer === 'choice'
