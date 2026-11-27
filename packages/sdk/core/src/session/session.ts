@@ -355,6 +355,12 @@ export interface ConsentSession {
 	 * dismissal leaves it as it was.
 	 */
 	readonly dismissed: SessionDismissal | null;
+	/**
+	 * Non-restrictive acts the server refused as `stale-view` on this page
+	 * load. Starts at 0 and rises by one for each refused act; subscribers
+	 * hear of it when it rises.
+	 */
+	readonly staleRejections: number;
 	readonly gates: ReadonlyMap<OperationKey, SessionGateResult>;
 	/** The input `gates` were evaluated from, `null` before a policy. */
 	readonly gateInput: SessionGateInput | null;
@@ -649,8 +655,6 @@ interface Core {
 	knownPersonUnavailable: boolean;
 	/** Backend returned 404 on init, manifest, state or commands: project has no Inth policies enabled. */
 	policiesUnconfigured: boolean;
-	/** Idempotency keys of non-restrictive acts rejected with 422 `stale-view`, read by their awaiting press. */
-	staleKeys: Set<string>;
 	status: SessionStatus;
 	contract: 1 | 2;
 	/** The `/init` body that answered contract 1, for the contract-1 kernel to adopt. */
@@ -740,6 +744,8 @@ interface Core {
 	disposed: boolean;
 	/** The last dismissal core accepted on this page load (`ConsentSession.dismissed`). */
 	dismissed: SessionDismissal | null;
+	/** Non-restrictive acts the server refused as `stale-view` on this page load. */
+	staleRejections: number;
 	/** Stops listening to other tabs. */
 	unlisten: (() => void) | null;
 }
@@ -1253,7 +1259,7 @@ export const createConsentSession = function createConsentSession(
 		sentBodies: new Set(),
 		server: null,
 		serverDiscarded: false,
-		staleKeys: new Set(),
+		staleRejections: 0,
 		stateConfirmed: true,
 		stateGen: 0,
 		statePending: 0,
@@ -4364,7 +4370,7 @@ const submitWithoutAccount = async function submitWithoutAccount(
 	const restrictive = drafts.filter(
 		(d) => classifyAction(d.action) !== 'expanding'
 	);
-	const { acts } = await enqueue(core, restrictive, device, false);
+	const acts = await enqueue(core, restrictive, device);
 	if (restrictive.length === drafts.length) {
 		return { acts, ok: true };
 	}
@@ -4445,15 +4451,17 @@ const submitImmediate = async function submitImmediate(
 ): Promise<PressResult> {
 	if (refusal !== null) {
 		if (draftsFitBatch(core, notExpanding, ctx, observed)) {
-			await enqueue(core, notExpanding, { ...ctx, observed }, false);
+			await enqueue(core, notExpanding, { ...ctx, observed });
 		}
 		return { ok: false, reason: refusal };
 	}
 	if (!draftsFitBatch(core, drafts, ctx, observed)) {
 		return flushStale(core);
 	}
-	const { acts, stale } = await enqueue(core, drafts, { ...ctx, observed });
-	return stale ? { ok: false, reason: 'stale-view' } : { acts, ok: true };
+	return {
+		acts: await enqueue(core, drafts, { ...ctx, observed }),
+		ok: true,
+	};
 };
 
 const submit = async function submit(
@@ -4511,12 +4519,7 @@ const submit = async function submit(
 		return flushStale(core);
 	}
 	// The restrictive part goes now, under the view and account pressed (§3.4 rule 2); only the expansion waits.
-	const { acts: early } = await enqueue(
-		core,
-		earlyDrafts,
-		{ ...ctx, observed },
-		false
-	);
+	const early = await enqueue(core, earlyDrafts, { ...ctx, observed });
 	// The expansion keeps the revision it was chosen at, so the server sees what was recorded since (§3.4 rule 1).
 	const last = early.at(-1);
 	const expected =
@@ -4538,15 +4541,11 @@ const submit = async function submit(
 	if (!draftsFitBatch(core, remaining, nextCtx, observed)) {
 		return { ok: false, reason: 'stale-view' };
 	}
-	const { acts: rest, stale: restStale } = await enqueue(core, remaining, {
-		...nextCtx,
-		observed,
-	});
-	if (restStale) {
-		return { ok: false, reason: 'stale-view' };
-	}
 	return {
-		acts: [...early, ...rest],
+		acts: [
+			...early,
+			...(await enqueue(core, remaining, { ...nextCtx, observed })),
+		],
 		ok: true,
 	};
 };
@@ -4571,33 +4570,19 @@ const refuseForAge = async function refuseForAge(
 				? ('device' as const)
 				: ctx.scope,
 	};
-	const { acts } = await enqueue(core, restrictive, scoped, false);
+	const acts = await enqueue(core, restrictive, scoped);
 	return restrictive.length === drafts.length
 		? { acts, ok: true }
 		: { ok: false, reason: 'policy-pending' };
 };
 
-/**
- * Waits for a non-restrictive press's flush attempt so a `422 stale-view`
- * response reports `stale-view` directly to the press caller, bounded when
- * timers are enabled so a stalled socket never freezes the UI.
- */
-const settlePress = function settlePress(core: Core): Promise<void> {
-	const flushing = flushQuietly(core);
-	if (setTimerOf(core) === null) {
-		return flushing;
-	}
-	return Promise.race([flushing, wait(core, START_SETTLE_MS)]);
-};
-
 const enqueue = async function enqueue(
 	core: Core,
 	drafts: readonly SubmittedDraft[],
-	ctx: Omit<BuildContext, 'gpc'>,
-	settle = true
-): Promise<{ acts: PressedAct[]; stale: boolean }> {
+	ctx: Omit<BuildContext, 'gpc'>
+): Promise<PressedAct[]> {
 	if (drafts.length === 0) {
-		return { acts: [], stale: false };
+		return [];
 	}
 	queueSignals(core);
 	const gpc = (core.options.readGpc ?? readGpc)();
@@ -4629,26 +4614,8 @@ const enqueue = async function enqueue(
 		await Promise.all(appends);
 		await core.outbox.idle();
 	});
-	const nonRestrictiveKeys = built
-		.filter((a) => !isRestrictive(a))
-		.map((a) => a.command.idempotencyKey);
-	if (
-		settle &&
-		hosted &&
-		core.options.autoFlush !== false &&
-		nonRestrictiveKeys.length > 0
-	) {
-		await settlePress(core);
-		let stale = false;
-		for (const key of nonRestrictiveKeys) {
-			if (core.staleKeys.delete(key)) {
-				stale = true;
-			}
-		}
-		return { acts: pressed, stale };
-	}
 	autoFlush(core);
-	return { acts: pressed, stale: false };
+	return pressed;
 };
 
 /**
@@ -6249,7 +6216,11 @@ const handleStaleViewBatch = async function handleStaleViewBatch(
 ): Promise<'continue' | 'done' | 'lost'> {
 	const restrictive: QueuedAct[] = [];
 	let staleShown: QueuedActView | null = null;
+	let rejectedNonRestrictive = 0;
 	const held = await transact(core, (tx) => {
+		restrictive.length = 0;
+		staleShown = null;
+		rejectedNonRestrictive = 0;
 		syncStored(core, tx.clearGen, readRecord(core));
 		const stillHeld = fence.held();
 		if (stillHeld && !clearedSince(core, sent)) {
@@ -6266,7 +6237,7 @@ const handleStaleViewBatch = async function handleStaleViewBatch(
 				if (isRestrictive(act)) {
 					restrictive.push(act);
 				} else {
-					core.staleKeys.add(key);
+					rejectedNonRestrictive += 1;
 				}
 			}
 			releaseBodies(
@@ -6283,6 +6254,12 @@ const handleStaleViewBatch = async function handleStaleViewBatch(
 		return 'lost';
 	}
 	if (staleShown === null || core.disposed) {
+		if (rejectedNonRestrictive > 0) {
+			core.staleRejections += rejectedNonRestrictive;
+			if (!core.disposed) {
+				notify(core);
+			}
+		}
 		return 'done';
 	}
 	core.transport?.invalidate?.();
@@ -6292,6 +6269,7 @@ const handleStaleViewBatch = async function handleStaleViewBatch(
 		!core.policiesUnconfigured &&
 		(core.view.hashes.artifact !== (staleShown as QueuedActView).artifact ||
 			core.view.hashes.policy !== (staleShown as QueuedActView).policy);
+	let next: 'continue' | 'done' = 'done';
 	if (
 		refreshed &&
 		loop.staleRetries < MAX_STALE_VIEW_RETRIES &&
@@ -6303,9 +6281,15 @@ const handleStaleViewBatch = async function handleStaleViewBatch(
 		if (restrictive.length > 0) {
 			await rebuildRestrictiveActs(core, restrictive);
 		}
-		return 'continue';
+		next = 'continue';
 	}
-	return 'done';
+	if (rejectedNonRestrictive > 0) {
+		core.staleRejections += rejectedNonRestrictive;
+		if (!core.disposed) {
+			notify(core);
+		}
+	}
+	return next;
 };
 
 const handleSubjectConflictBatch = async function handleSubjectConflictBatch(
@@ -7896,6 +7880,9 @@ const facade = function facade(
 			notify(core);
 		},
 		slotText: (slot) => slotText(core, slot),
+		get staleRejections() {
+			return core.staleRejections;
+		},
 		start: () => start(core),
 		get state() {
 			return core.mirror;

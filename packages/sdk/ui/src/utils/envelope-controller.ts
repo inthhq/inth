@@ -149,6 +149,12 @@ export interface ControllerSession extends BindingSession {
 	 * make (a host's own `session.dismiss`) ends the banner as its × does.
 	 */
 	readonly dismissed?: { readonly policy: string } | null;
+	/**
+	 * Non-restrictive acts the server refused as `stale-view` on this page
+	 * load. When it rises, the controller rebases and reopens a banner it
+	 * ended with an answer while a first layer is still due.
+	 */
+	readonly staleRejections?: number;
 	/** What the person sees now, to pass with the choice they make in it. */
 	capture: () => SurfaceCapture | null;
 	/**
@@ -612,12 +618,14 @@ export const createSurfaceController = function createSurfaceController(
 		phase: 'unseen' | 'open' | 'done';
 		policy: string | undefined;
 		shown: Shown | null;
+		by?: 'answered' | 'dismissed';
 	} = { phase: 'unseen', policy: undefined, shown: null };
 	let local = 0;
 	let cached: SurfaceState | null = null;
 	let cachedFrom: {
 		envelope: unknown;
 		dismissed: unknown;
+		staleRejections: number;
 		view: unknown;
 		local: number;
 		lifts: string;
@@ -627,6 +635,7 @@ export const createSurfaceController = function createSurfaceController(
 	/** Dismissals this controller has in flight, and core's last one it has followed. */
 	let dismissing = 0;
 	let seenDismissal: unknown = null;
+	let seenStaleRejections = session.staleRejections ?? 0;
 
 	interface Watch {
 		readonly carrier: CarrierId;
@@ -792,6 +801,26 @@ export const createSurfaceController = function createSurfaceController(
 		}
 	};
 
+	const rebaseDraft = function rebaseDraft(env: SurfaceEnvelope | null): void {
+		if (!draftView || !env) {
+			return;
+		}
+		for (const id of [...draft.keys()]) {
+			// Against the view the switch itself was staged in: one made
+			// after the change it is refused for has seen it.
+			const seen = stagedAt.get(id)?.view ?? draftView;
+			if (changedSince(seen.envelope, env, id)) {
+				draft.delete(id);
+				stagedAt.delete(id);
+			}
+		}
+		draftView = draft.size > 0 ? viewOf(env, textNow()) : null;
+		// What is left was shown again in this view.
+		for (const edit of stagedAt.values()) {
+			edit.view = draftView;
+		}
+	};
+
 	/**
 	 * Follows a Close or Continue core accepted that this controller did not
 	 * make (a host's own `session.dismiss`): it ends this policy's banner as
@@ -808,11 +837,13 @@ export const createSurfaceController = function createSurfaceController(
 			return;
 		}
 		seenDismissal = dismissal;
-		if (
-			dismissal === null ||
-			dismissal.policy !== policy ||
-			banner.phase === 'done'
-		) {
+		if (dismissal === null || dismissal.policy !== policy) {
+			return;
+		}
+		if (banner.phase === 'done') {
+			if (banner.by !== 'dismissed') {
+				banner = { ...banner, by: 'dismissed' };
+			}
 			return;
 		}
 		if (banner.phase === 'open') {
@@ -822,7 +853,41 @@ export const createSurfaceController = function createSurfaceController(
 			draftView = null;
 			staleNote = false;
 		}
-		banner = { phase: 'done', policy, shown: null };
+		banner = { by: 'dismissed', phase: 'done', policy, shown: null };
+	};
+
+	/**
+	 * Follows a server `422 stale-view` rejection of a non-restrictive act:
+	 * rebases as a locally refused press does, and opens a banner this
+	 * controller ended with an answer (not a dismissal) while a first layer
+	 * is still due.
+	 */
+	const followStaleRejections = function followStaleRejections(
+		env: SurfaceEnvelope | null,
+		policy: string | undefined
+	): void {
+		const count = session.staleRejections ?? 0;
+		if (count <= seenStaleRejections) {
+			return;
+		}
+		seenStaleRejections = count;
+		if (banner.phase === 'open') {
+			if (env === null || env.firstLayer === 'none') {
+				endBannerInRead();
+				banner = { ...banner, phase: 'done', shown: null };
+			} else {
+				banner = { ...banner, shown: snapshotBanner(env) };
+			}
+		} else if (
+			banner.phase === 'done' &&
+			banner.by === 'answered' &&
+			env !== null &&
+			env.firstLayer !== 'none'
+		) {
+			banner = { phase: 'open', policy, shown: snapshotBanner(env) };
+		}
+		rebaseDraft(env);
+		staleNote = true;
 	};
 
 	/** Opens the banner the first time a first layer is due, once per page and policy. */
@@ -836,6 +901,7 @@ export const createSurfaceController = function createSurfaceController(
 			banner = { phase: 'unseen', policy, shown: null };
 		}
 		followDismissal(policy);
+		followStaleRejections(env, policy);
 		if (
 			env === null ||
 			env.firstLayer === 'none' ||
@@ -1052,10 +1118,12 @@ export const createSurfaceController = function createSurfaceController(
 	const getState = (): SurfaceState => {
 		const { envelope, view } = session;
 		const dismissed = session.dismissed ?? null;
+		const staleRejections = session.staleRejections ?? 0;
 		if (
 			cached === null ||
 			cachedFrom?.envelope !== envelope ||
 			cachedFrom.dismissed !== dismissed ||
+			cachedFrom.staleRejections !== staleRejections ||
 			cachedFrom.view !== view ||
 			cachedFrom.local !== local ||
 			cachedFrom.lifts !== (confirm ? liftsKey() : '')
@@ -1066,7 +1134,7 @@ export const createSurfaceController = function createSurfaceController(
 			// built leaves a key that is behind, so the next read builds again.
 			const lifts = confirm ? liftsKey() : '';
 			cached = compute();
-			cachedFrom = { dismissed, envelope, lifts, local, view };
+			cachedFrom = { dismissed, envelope, lifts, local, staleRejections, view };
 			for (const error of cached.errors) {
 				if (!reported.has(error)) {
 					reported.add(error);
@@ -1128,15 +1196,20 @@ export const createSurfaceController = function createSurfaceController(
 		}
 	};
 
-	const answered = function answered(): void {
+	const answered = function answered(
+		by: 'answered' | 'dismissed' = 'answered'
+	): void {
 		if (banner.phase !== 'done') {
 			prompts += 1;
 			banner = {
+				by,
 				phase: 'done',
 				policy: session.view?.policy.hash,
 				shown: null,
 			};
 			notify();
+		} else if (by === 'dismissed' && banner.by !== 'dismissed') {
+			banner = { ...banner, by: 'dismissed' };
 		}
 	};
 
@@ -1170,22 +1243,7 @@ export const createSurfaceController = function createSurfaceController(
 				banner = { ...banner, shown: snapshotBanner(env) };
 			}
 		}
-		if (draftView && env) {
-			for (const id of [...draft.keys()]) {
-				// Against the view the switch itself was staged in: one made
-				// after the change it is refused for has seen it.
-				const seen = stagedAt.get(id)?.view ?? draftView;
-				if (changedSince(seen.envelope, env, id)) {
-					draft.delete(id);
-					stagedAt.delete(id);
-				}
-			}
-			draftView = draft.size > 0 ? viewOf(env, textNow()) : null;
-			// What is left was shown again in this view.
-			for (const edit of stagedAt.values()) {
-				edit.view = draftView;
-			}
-		}
+		rebaseDraft(env);
 		staleNote = true;
 		notify();
 	};
@@ -1327,7 +1385,8 @@ export const createSurfaceController = function createSurfaceController(
 	// Acknowledge and close only end the prompt (§4.6): once delivery has
 	// answered the first layer they have nothing to record, and still close it.
 	const after = async function after(
-		result: Promise<SurfacePressResult>
+		result: Promise<SurfacePressResult>,
+		by: 'answered' | 'dismissed' = 'answered'
 	): Promise<boolean> {
 		const pressedAt = edits;
 		const out = await settled(result);
@@ -1359,7 +1418,7 @@ export const createSurfaceController = function createSurfaceController(
 			const [first] = [...stagedAt.values()].sort((a, b) => a.at - b.at);
 			draftView = first?.view ?? null;
 		}
-		answered();
+		answered(by);
 		if (asked || dropped) {
 			notify();
 		}
@@ -1507,7 +1566,8 @@ export const createSurfaceController = function createSurfaceController(
 		dismissing += 1;
 		try {
 			return await after(
-				session.dismiss(how, { source, ...stamp(bannerView(view)) })
+				session.dismiss(how, { source, ...stamp(bannerView(view)) }),
+				'dismissed'
 			);
 		} catch {
 			return false;
