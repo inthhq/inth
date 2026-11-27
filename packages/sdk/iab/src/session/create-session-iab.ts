@@ -29,6 +29,7 @@ import {
 	onKernelSession,
 	registerIABControls,
 } from '@inth/sdk-core/iab-support';
+import type { KernelIABControls } from '@inth/sdk-core/iab-support';
 import type { ConsentSession } from '@inth/sdk-core/session';
 import {
 	AD_TECH_PROVIDER_PURPOSES,
@@ -978,14 +979,29 @@ export const createSessionIAB = function createSessionIAB(
 
 			saving += 1;
 			syncSeq += 1;
+			const previousConfirmed = confirmed;
 			try {
-				const result = await commitSessionAction(
-					session,
-					blanket,
-					customDraft,
-					record
-				);
+				// Publish the candidate confirmed signals before committing so
+				// session subscribers (such as the script loader) evaluate the
+				// updated vendor check when gates change during the commit.
+				confirmed = toConfirmedSignals(saveConsentData);
+				updateVendorCheck();
+				let result: Awaited<ReturnType<typeof commitSessionAction>>;
+				try {
+					result = await commitSessionAction(
+						session,
+						blanket,
+						customDraft,
+						record
+					);
+				} catch (error) {
+					confirmed = previousConfirmed;
+					updateVendorCheck();
+					throw error;
+				}
 				if (!result.ok) {
+					confirmed = previousConfirmed;
+					updateVendorCheck();
 					throw new Error('Unable to save IAB preferences.');
 				}
 				if (disposed) {
@@ -1139,8 +1155,12 @@ export const createSessionIAB = function createSessionIAB(
 	};
 
 	if (options.kernel) {
-		unregisterControls = registerIABControls(options.kernel, {
+		const controls: KernelIABControls & {
+			getState: () => Readonly<KernelIABState>;
+			subscribe: (listener: () => void) => () => void;
+		} = {
 			acceptAll: () => handle.acceptAll(),
+			getState: () => ({ ...store }),
 			rejectAll: () => handle.rejectAll(),
 			save: () => handle.save(),
 			setAdTechProviderConsent: (id, value) =>
@@ -1153,8 +1173,15 @@ export const createSessionIAB = function createSessionIAB(
 			setVendorConsent: (id, value) => handle.setVendorConsent(id, value),
 			setVendorLegitimateInterest: (id, value) =>
 				handle.setVendorLegitimateInterest(id, value),
+			subscribe: (listener) => {
+				listeners.add(listener);
+				return () => {
+					listeners.delete(listener);
+				};
+			},
 			whenReady: () => handle.whenReady(),
-		});
+		};
+		unregisterControls = registerIABControls(options.kernel, controls);
 	}
 
 	return handle;

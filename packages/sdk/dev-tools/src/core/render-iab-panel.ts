@@ -1,6 +1,14 @@
 import { getIABControls } from '@inth/sdk-core';
-import type { ConsentKernel, KernelIABControls } from '@inth/sdk-core';
-import { isLegitimateInterestAllowed } from '@inth/sdk-core/iab-support';
+import type {
+	ConsentKernel,
+	ConsentSnapshot,
+	KernelIABControls,
+	KernelIABState,
+} from '@inth/sdk-core';
+import {
+	applyPublisherRestrictionsToGVL,
+	isLegitimateInterestAllowed,
+} from '@inth/sdk-core/iab-support';
 import { permittedLegitimateInterestPurposes } from '@inth/sdk-schema/types';
 
 import type { RunAction } from './append-action-feedback';
@@ -9,12 +17,36 @@ import { createCodeBlock } from './create-code-block';
 import { createElement } from './create-element';
 import { createSection } from './create-section';
 import { createTextField } from './create-text-field';
+import { policyFingerprintOf } from './read-selection';
+
+/** Controls registered by the session IAB store, with live state accessors. */
+export interface SessionIABControls extends KernelIABControls {
+	getState?: () => Readonly<KernelIABState> | null;
+	subscribe?: (listener: () => void) => () => void;
+}
+
+/** Whether the active policy delegates choices to IAB TCF. */
+export const isIabPolicy = (snapshot: ConsentSnapshot): boolean =>
+	snapshot.contract === 2
+		? snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true
+		: snapshot.model === 'iab';
+
+/** Reads the IAB controls attached to `kernel`, including session store readers when present. */
+export const getSessionIABControls = (
+	kernel: ConsentKernel
+): SessionIABControls | undefined =>
+	getIABControls(kernel) as SessionIABControls | undefined;
 
 export interface IABPanelState {
 	search: string;
 	group: 'vendors' | 'purposes' | 'features';
 	page: number;
 	rawOpen: boolean;
+	/** Last populated IAB state for the active policy, retained for read-only display after disposal. */
+	lastState: {
+		policy: string | null;
+		state: Readonly<KernelIABState>;
+	} | null;
 }
 
 interface Choice {
@@ -53,6 +85,28 @@ const createSwitch = (
 	return row;
 };
 
+const resolveIABState = (
+	snapshot: ConsentSnapshot,
+	controls: SessionIABControls | undefined,
+	state: IABPanelState
+): Readonly<KernelIABState> | null => {
+	const policyActive = isIabPolicy(snapshot);
+	if (!policyActive) {
+		state.lastState = null;
+		return null;
+	}
+	const live = controls?.getState?.() ?? snapshot.iab;
+	const fingerprint = policyFingerprintOf(snapshot);
+	if (live?.enabled && live.gvl) {
+		state.lastState = { policy: fingerprint, state: live };
+		return live;
+	}
+	if (live) {
+		return live;
+	}
+	return state.lastState?.policy === fingerprint ? state.lastState.state : null;
+};
+
 export const renderIABPanel = (
 	document: Document,
 	container: HTMLElement,
@@ -61,8 +115,9 @@ export const renderIABPanel = (
 	run: RunAction
 ): void => {
 	const snapshot = kernel.getSnapshot();
-	const { iab } = snapshot;
-	if (!iab?.enabled || !iab.gvl || snapshot.model !== 'iab') {
+	const controls = getSessionIABControls(kernel);
+	const iab = resolveIABState(snapshot, controls, state);
+	if (!iab?.enabled || !iab.gvl) {
 		container.append(
 			createSection(
 				document,
@@ -74,7 +129,6 @@ export const renderIABPanel = (
 		);
 		return;
 	}
-	const controls = getIABControls(kernel);
 	const summary = createSection(
 		document,
 		'IAB consent',
@@ -142,8 +196,12 @@ export const renderIABPanel = (
 	selections.append(groupField, filter.field, list);
 	container.append(selections);
 
+	const effectiveGvl = applyPublisherRestrictionsToGVL(
+		iab.gvl,
+		iab.publisherRestrictions
+	);
 	const vendors = [
-		...Object.values(iab.gvl.vendors).map((vendor) => ({
+		...Object.values(effectiveGvl.vendors).map((vendor) => ({
 			...vendor,
 			custom: false,
 		})),
@@ -169,15 +227,17 @@ export const renderIABPanel = (
 			}));
 		}
 		if (state.group === 'features') {
-			return Object.values(iab.gvl?.specialFeatures ?? {}).map((feature) => ({
-				consent: iab.specialFeatureOptIns[feature.id] ?? false,
-				id: feature.id,
-				name: feature.name,
-				setConsent: (api, value) =>
-					api.setSpecialFeatureOptIn(feature.id, value),
-			}));
+			return Object.values(effectiveGvl.specialFeatures ?? {}).map(
+				(feature) => ({
+					consent: iab.specialFeatureOptIns[feature.id] ?? false,
+					id: feature.id,
+					name: feature.name,
+					setConsent: (api, value) =>
+						api.setSpecialFeatureOptIn(feature.id, value),
+				})
+			);
 		}
-		return Object.values(iab.gvl?.purposes ?? {}).map((purpose) => ({
+		return Object.values(effectiveGvl.purposes ?? {}).map((purpose) => ({
 			consent: iab.purposeConsents[purpose.id] ?? false,
 			id: purpose.id,
 			legitimateInterest: vendors.some((vendor) =>

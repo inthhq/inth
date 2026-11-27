@@ -418,6 +418,9 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	let lastContract: unknown = null;
 	let lastGates: ConsentSnapshot['gates'] | null = null;
 	let lastPolicy: unknown = null;
+	// Under a TCF policy a vendor-gated script also reads the vendor check,
+	// which a save can replace while every gate stays as it was.
+	let lastVendorCheck: unknown = null;
 	// The kernel may build a new gate map with every snapshot; only a gate
 	// that opened or closed is a consent change for `onConsentChange`.
 	const gatesUnchanged = (gates: ConsentSnapshot['gates']): boolean =>
@@ -440,6 +443,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			snapshot.contract === lastContract &&
 			gatesUnchanged(snapshot.gates) &&
 			snapshot.policy === lastPolicy &&
+			(snapshot.iabVendorCheck ?? null) === lastVendorCheck &&
 			effective.effectivePermissions === lastConsents &&
 			snapshot.policyRule.scope === lastPolicyCategories &&
 			snapshot.policyRule.scopeMode === lastScopeMode &&
@@ -509,6 +513,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		lastContract = snapshot.contract;
 		lastGates = snapshot.gates;
 		lastPolicy = snapshot.policy;
+		lastVendorCheck = snapshot.iabVendorCheck ?? null;
 		lastVendorChoice = snapshot.vendorChoice;
 		lastVendors = snapshot.vendors;
 		lastConsents = effective.effectivePermissions;
