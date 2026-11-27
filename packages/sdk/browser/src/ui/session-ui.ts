@@ -1331,9 +1331,7 @@ export const mountSessionUI = function mountSessionUI(
 		if (
 			showBanner &&
 			!dialogOpen &&
-			bannerPhase === 'shown' &&
-			state.banner !== null &&
-			state.layout !== null &&
+			(bannerPhase === 'shown' || bannerPhase === 'leaving') &&
 			bannerEl?.isConnected === true
 		) {
 			return 'banner';
