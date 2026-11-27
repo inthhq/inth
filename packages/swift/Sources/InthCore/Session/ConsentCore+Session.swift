@@ -112,19 +112,32 @@ extension ConsentCore {
     // MARK: - Internal Session Wiring
 
     func attachSession(_ session: ConsentSession, emitInitialized: Bool = true) {
-        let initialSnapshot: ConsentSnapshot = lock.withLock {
+        let (initialSnapshot, busPub, fetchPlan): (
+            ConsentSnapshot,
+            (bus: any TcStorageBusWriting, values: [String: TcBusValue])?,
+            SessionIABAssetFetchPlan?
+        ) = lock.withLock {
             bootstrapped = true
             activeSession = session
             restoredFromStore = session.currentRecord.server != nil || session.currentView != nil
+            hydrateSessionIABAssetsLocked(session: session)
+            let plan = syncSessionIABLocked(session)
             let projected = projectSessionSnapshotLocked(session, bumpRevision: session.currentView != nil)
             currentSnapshot = projected
-            return projected
+            let bus = sessionStorageBusPublicationLocked(session)
+            return (projected, bus, plan)
+        }
+        if let busPub {
+            busPub.bus.write(busPub.values)
         }
         let unsubscribe = session.subscribe { [weak self] _ in
             self?.handleSessionDidChange()
         }
         lock.withLock {
             sessionUnsubscribe = unsubscribe
+        }
+        if let fetchPlan {
+            scheduleSessionIABAssetFetch(plan: fetchPlan)
         }
         if emitInitialized {
             events.emit(.initialized)
@@ -155,12 +168,23 @@ extension ConsentCore {
             }
         ))
 
-        let initialSnapshot: ConsentSnapshot = lock.withLock {
+        let (initialSnapshot, busPub, fetchPlan): (
+            ConsentSnapshot,
+            (bus: any TcStorageBusWriting, values: [String: TcBusValue])?,
+            SessionIABAssetFetchPlan?
+        ) = lock.withLock {
             activeSession = session
             restoredFromStore = session.currentRecord.server != nil || session.currentView != nil
+            hydrateSessionIABAssetsLocked(session: session)
+            let plan = syncSessionIABLocked(session)
             let projected = projectSessionSnapshotLocked(session, bumpRevision: restoredFromStore)
             currentSnapshot = projected
-            return projected
+            let bus = sessionStorageBusPublicationLocked(session)
+            return (projected, bus, plan)
+        }
+
+        if let busPub {
+            busPub.bus.write(busPub.values)
         }
 
         let unsubscribe = session.subscribe { [weak self] _ in
@@ -168,6 +192,10 @@ extension ConsentCore {
         }
         lock.withLock {
             sessionUnsubscribe = unsubscribe
+        }
+
+        if let fetchPlan {
+            scheduleSessionIABAssetFetch(plan: fetchPlan)
         }
 
         events.emit(.initialized)
@@ -184,9 +212,16 @@ extension ConsentCore {
     }
 
     func handleSessionDidChange(emitRefreshEvent: Bool = false) {
-        let result: (snapshot: ConsentSnapshot, changed: Bool, error: CoreErrorInfo?)? = lock.withLock {
+        let result: (
+            snapshot: ConsentSnapshot,
+            changed: Bool,
+            error: CoreErrorInfo?,
+            busPub: (bus: any TcStorageBusWriting, values: [String: TcBusValue])?,
+            fetchPlan: SessionIABAssetFetchPlan?
+        )? = lock.withLock {
             guard let session = activeSession else { return nil }
             let previous = currentSnapshot
+            let fetchPlan = syncSessionIABLocked(session)
             let projected = projectSessionSnapshotLocked(session, bumpRevision: true)
             let changed = snapshotDiffers(previous, projected)
             if changed {
@@ -196,9 +231,16 @@ extension ConsentCore {
                 }
             }
             let err = session.currentStatus == .failed ? sessionDiagnosticError : nil
-            return (currentSnapshot, changed, err)
+            let busPub = sessionStorageBusPublicationLocked(session)
+            return (currentSnapshot, changed, err, busPub, fetchPlan)
         }
         guard let result else { return }
+        if let busPub = result.busPub {
+            busPub.bus.write(busPub.values)
+        }
+        if let fetchPlan = result.fetchPlan {
+            scheduleSessionIABAssetFetch(plan: fetchPlan)
+        }
         if result.changed {
             observers.notify(result.snapshot)
             events.emit(.snapshot(revision: result.snapshot.revision))
@@ -208,10 +250,385 @@ extension ConsentCore {
         }
     }
 
+    // MARK: - Session-Backed IAB Reads (Caller Holds `lock`)
+
+    func sessionIABConsentLocked(_ session: ConsentSession) -> IABCommittedConsent? {
+        guard session.currentView != nil, session.currentStatus != .failed,
+              sessionIabAdapter != nil
+        else { return nil }
+        return sessionCommittedIAB
+    }
+
+    func sessionIsIABAllowedLocked(
+        _ session: ConsentSession,
+        vendorId: Int,
+        purposeId: Int,
+        basis: IABLegalBasis
+    ) -> Bool {
+        guard session.currentView != nil, session.currentStatus != .failed,
+              sessionIabAdapter != nil,
+              let consent = sessionCommittedIAB,
+              let gvl = sessionGvl
+        else { return false }
+        return SessionIAB.evaluateVendorAllowed(
+            vendorId: vendorId,
+            purposeId: purposeId,
+            basis: basis,
+            consent: consent,
+            gvl: gvl,
+            gates: session.currentGates,
+            policy: session.currentPolicy
+        )
+    }
+
+    func sessionIABStatusLocked(_ session: ConsentSession) -> IABLifecycleStatus {
+        guard session.currentView != nil, session.currentStatus != .failed else {
+            return IABLifecycleStatus(
+                availability: config?.iab == nil ? .unavailable : .missing,
+                requiresConsent: false,
+                revision: currentSnapshot.revision,
+                vendorListVersion: nil,
+                policyVersion: nil
+            )
+        }
+        guard sessionIabAdapter != nil else {
+            return IABLifecycleStatus(
+                availability: .unavailable,
+                requiresConsent: false,
+                revision: currentSnapshot.revision,
+                vendorListVersion: nil,
+                policyVersion: nil
+            )
+        }
+        let availability: IABListAvailability
+        if sessionIabConfig == nil {
+            availability = .unavailable
+        } else if sessionGvl == nil {
+            availability = .missing
+        } else {
+            availability = sessionGvlFromCache ? .cached : .fresh
+        }
+        return IABLifecycleStatus(
+            availability: availability,
+            requiresConsent: sessionCommittedIAB == nil || sessionGvl == nil,
+            revision: currentSnapshot.revision,
+            vendorListVersion: sessionGvl?.vendorListVersion,
+            policyVersion: sessionGvl?.tcfPolicyVersion
+        )
+    }
+
+    func sessionAdditionalConsentStatusLocked() -> IABListAvailability {
+        guard let adapter = sessionIabAdapter, sessionIabConfig != nil else {
+            return .unavailable
+        }
+        if sessionAdTechProvidersList != nil {
+            return sessionGvlFromCache ? .cached : .fresh
+        }
+        if adapter.additionalConsent?.providers.isEmpty == false {
+            return .missing
+        }
+        return .unavailable
+    }
+
+    func sessionOpenIABDraftLocked(_ session: ConsentSession) -> IABDraft? {
+        guard session.currentView != nil, session.currentStatus != .failed,
+              sessionIabAdapter != nil, sessionIabConfig != nil, sessionGvl != nil
+        else { return nil }
+        return IABDraft(
+            revision: currentSnapshot.revision,
+            choices: sessionCommittedIAB?.choices ?? IABChoices()
+        )
+    }
+
+    func sessionIABAcceptAllChoicesLocked(_ session: ConsentSession) -> IABChoices? {
+        guard session.currentView != nil, session.currentStatus != .failed,
+              sessionIabAdapter != nil,
+              let configuration = sessionIabConfig,
+              let gvl = sessionGvl
+        else { return nil }
+        return IABAuthority.accepting(
+            gvl,
+            configuration: configuration,
+            adTechProviders: sessionAdTechProvidersList?.providers.map(\.id),
+            customVendors: sessionCustomVendors
+        )
+    }
+
+    func sessionIABPresentationLocked(_ session: ConsentSession) -> IABPresentation? {
+        guard sessionIabAdapter != nil,
+              let configuration = sessionIabConfig,
+              let list = sessionGvl
+        else { return nil }
+        let canEdit = session.currentView != nil && session.currentStatus != .failed
+        let draft = IABDraft(
+            revision: currentSnapshot.revision,
+            choices: sessionCommittedIAB?.choices ?? IABChoices()
+        )
+        let active = list.activeVendors
+        return IABPresentation(
+            canEdit: canEdit,
+            draft: draft,
+            list: list,
+            vendors: Dictionary(uniqueKeysWithValues: active.map { ($0.id, configuration.disclosure(for: $0)) }),
+            adTechProviders: sessionAdTechProvidersList?.providers,
+            customVendors: sessionCustomVendors,
+            consentStorageMaxDays: SessionIAB.consentMaxDays(from: session.currentPolicy, nowMs: session.clock.nowMs()),
+            language: configuration.consentLanguage
+        )
+    }
+
+    func rebuildSessionTcStorageBus(_ session: ConsentSession) {
+        let busPub: (bus: any TcStorageBusWriting, values: [String: TcBusValue])? = lock.withLock {
+            _ = syncSessionIABLocked(session, forceRestore: true)
+            return sessionStorageBusPublicationLocked(session)
+        }
+        if let busPub {
+            busPub.bus.write(busPub.values)
+        }
+    }
+
+    // MARK: - Session IAB Sync, Asset Cache & Storage Bus
+
+    struct SessionIABAssetFetchPlan: Sendable {
+        let key: String
+        let transport: any SessionTransport
+        let store: (any ConsentStore)?
+        let testContext: String?
+        let needGvl: Bool
+        let vendors: [Int]?
+        let gvlUrl: URL?
+        let needAtp: Bool
+        let atpProviders: [Int]
+        let atpUrl: URL?
+        let nowMs: Int64
+    }
+
+    private func sessionGvlCacheKeyLocked(session: ConsentSession) -> String {
+        let isTest = (config?.testContext ?? session.options.testContext) != nil
+        return isTest ? SessionStorageKey.testIabGvl : SessionStorageKey.iabGvl
+    }
+
+    private func sessionAtpCacheKeyLocked(session: ConsentSession) -> String {
+        let isTest = (config?.testContext ?? session.options.testContext) != nil
+        return isTest ? SessionStorageKey.testIabAtp : SessionStorageKey.iabAtp
+    }
+
+    private func hydrateSessionIABAssetsLocked(session: ConsentSession) {
+        if let configuredGvl = config?.gvl {
+            sessionBaseGvl = configuredGvl
+            sessionGvlFromCache = false
+            persistSessionGvl(configuredGvl, store: config?.store ?? session.options.store, key: sessionGvlCacheKeyLocked(session: session))
+        } else if sessionBaseGvl == nil,
+                  let store = config?.store ?? session.options.store,
+                  let raw = store.data(for: sessionGvlCacheKeyLocked(session: session)),
+                  let cached = try? InthJSON.decode(GlobalVendorList.self, from: raw)
+        {
+            sessionBaseGvl = cached
+            sessionGvlFromCache = true
+        }
+
+        if let configuredAtp = config?.adTechProviders {
+            let list = AdditionalConsentList(providers: configuredAtp, fetchedAt: session.clock.nowMs())
+            sessionAdTechProvidersList = list
+            persistSessionAtp(list, store: config?.store ?? session.options.store, key: sessionAtpCacheKeyLocked(session: session))
+        } else if sessionAdTechProvidersList == nil,
+                  let store = config?.store ?? session.options.store,
+                  let raw = store.data(for: sessionAtpCacheKeyLocked(session: session)),
+                  let cached = try? InthJSON.decode(AdditionalConsentList.self, from: raw)
+        {
+            sessionAdTechProvidersList = cached
+        }
+
+        if let custom = config?.customVendors, !custom.isEmpty {
+            sessionCustomVendors = custom
+        }
+    }
+
+    private func persistSessionGvl(_ gvl: GlobalVendorList, store: (any ConsentStore)?, key: String) {
+        guard let store, let data = try? InthJSON.encode(gvl) else { return }
+        _ = store.set(data, for: key)
+    }
+
+    private func persistSessionAtp(_ list: AdditionalConsentList, store: (any ConsentStore)?, key: String) {
+        guard let store, let data = try? InthJSON.encode(list) else { return }
+        _ = store.set(data, for: key)
+    }
+
+    /// Synchronizes session IAB adapter config, narrowed GVL, and restored/narrowed TCF consent.
+    /// Caller holds `lock`. Returns an async fetch plan when GVL or ATP needs to be fetched.
+    @discardableResult
+    private func syncSessionIABLocked(
+        _ session: ConsentSession,
+        forceRestore: Bool = false
+    ) -> SessionIABAssetFetchPlan? {
+        guard let view = session.currentView, session.currentStatus != .failed else {
+            return nil
+        }
+        guard let adapter = SessionTCFAdapter.find(in: view.adapters) else {
+            sessionIabAdapter = nil
+            sessionIabConfig = nil
+            sessionGvl = nil
+            sessionCommittedIAB = nil
+            sessionIabLastRestoreKey = nil
+            return nil
+        }
+
+        sessionIabAdapter = adapter
+        let resolvedConfig = adapter.resolveConfiguration(
+            fallback: config?.iab,
+            wordingLanguage: view.wording.language
+        )
+        sessionIabConfig = resolvedConfig
+        let activeVendors = adapter.resolveVendors(fallback: config?.vendors)
+
+        if let base = sessionBaseGvl {
+            sessionGvl = base.narrowed(toVendorIds: activeVendors)
+        } else {
+            sessionGvl = nil
+        }
+
+        // Restore and narrow stored adapter record from session state.
+        let stored = session.currentAdapterRecords(scope: .device)[.iabTCF]
+        if let stored, let effectiveConfig = resolvedConfig, let gvl = sessionGvl {
+            let gatesSig = session.currentGates
+                .sorted { $0.key < $1.key }
+                .map { "\($0.key):\($0.value.open ? 1 : 0)" }
+                .joined(separator: "|")
+            let restoreKey = "\(stored.output)|\(stored.nativeInput ?? "")|\(gatesSig)|\(effectiveConfig.cmpId)|\(effectiveConfig.cmpVersion)|\(effectiveConfig.publisherCountryCode)|\(gvl.vendorListVersion)"
+            if forceRestore || restoreKey != sessionIabLastRestoreKey {
+                let previous = sessionPendingCommittedIAB ?? sessionCommittedIAB
+                sessionCommittedIAB = SessionIAB.restoreAndNarrow(
+                    record: stored,
+                    configuration: effectiveConfig,
+                    gvl: gvl,
+                    gates: session.currentGates,
+                    policy: view.policy,
+                    subjectId: session.currentSubjectId,
+                    externalId: user?.externalId,
+                    fingerprint: view.hashes.policy,
+                    additionalConsentList: sessionAdTechProvidersList,
+                    customVendors: sessionCustomVendors,
+                    previous: previous
+                )
+                sessionIabLastRestoreKey = restoreKey
+            }
+        } else {
+            sessionCommittedIAB = nil
+            sessionIabLastRestoreKey = nil
+        }
+
+        // Plan async asset fetch if GVL or configured ATP list is still missing.
+        let needGvl = sessionBaseGvl == nil
+        let configuredAtpIds = adapter.additionalConsent?.providers ?? []
+        let needAtp = !configuredAtpIds.isEmpty && sessionAdTechProvidersList == nil
+        guard (needGvl || needAtp), let transport = config?.sessionTransport ?? session.options.transport else {
+            return nil
+        }
+        let loadKey = "\(needGvl ? 1 : 0)|\(activeVendors?.map(String.init).joined(separator: ",") ?? "")|\(adapter.gvlUrl ?? "")|\(needAtp ? 1 : 0)|\(configuredAtpIds.map(String.init).joined(separator: ","))|\(adapter.additionalConsent?.url ?? "")"
+        guard sessionGvlLoadingKey != loadKey else { return nil }
+        sessionGvlLoadingKey = loadKey
+        return SessionIABAssetFetchPlan(
+            key: loadKey,
+            transport: transport,
+            store: config?.store ?? session.options.store,
+            testContext: config?.testContext ?? session.options.testContext,
+            needGvl: needGvl,
+            vendors: activeVendors,
+            gvlUrl: adapter.gvlUrl.flatMap(URL.init(string:)),
+            needAtp: needAtp,
+            atpProviders: configuredAtpIds,
+            atpUrl: adapter.additionalConsent?.url.flatMap(URL.init(string:)),
+            nowMs: session.clock.nowMs()
+        )
+    }
+
+    private func scheduleSessionIABAssetFetch(plan: SessionIABAssetFetchPlan) {
+        scheduleSessionWork { [weak self] in
+            var fetchedGvl: GlobalVendorList?
+            var fetchedAtp: [AdTechProvider]?
+            if plan.needGvl {
+                fetchedGvl = try? await plan.transport.fetchGVL(vendorIds: plan.vendors, url: plan.gvlUrl)
+            }
+            if plan.needAtp {
+                fetchedAtp = try? await plan.transport.fetchAdTechProviders(
+                    providerIds: plan.atpProviders,
+                    url: plan.atpUrl
+                )
+            }
+            guard let self else { return }
+            let didUpdate: Bool = self.lock.withLock {
+                if self.sessionGvlLoadingKey == plan.key {
+                    self.sessionGvlLoadingKey = nil
+                }
+                var updated = false
+                if let gvl = fetchedGvl {
+                    self.sessionBaseGvl = gvl
+                    self.sessionGvlFromCache = false
+                    let gvlKey = plan.testContext != nil ? SessionStorageKey.testIabGvl : SessionStorageKey.iabGvl
+                    self.persistSessionGvl(gvl, store: plan.store, key: gvlKey)
+                    updated = true
+                }
+                if let atp = fetchedAtp {
+                    let list = AdditionalConsentList(providers: atp, fetchedAt: plan.nowMs)
+                    self.sessionAdTechProvidersList = list
+                    let atpKey = plan.testContext != nil ? SessionStorageKey.testIabAtp : SessionStorageKey.iabAtp
+                    self.persistSessionAtp(list, store: plan.store, key: atpKey)
+                    updated = true
+                }
+                return updated
+            }
+            if didUpdate {
+                self.handleSessionDidChange()
+            }
+        }
+    }
+
+    private func sessionStorageBusPublicationLocked(
+        _ session: ConsentSession
+    ) -> (bus: any TcStorageBusWriting, values: [String: TcBusValue])? {
+        guard let bus = config?.storageBus else { return nil }
+        let policyReady = session.currentView != nil && session.currentStatus != .failed
+        let isIAB = policyReady && sessionIabAdapter != nil
+        let effectiveConfig = isIAB ? sessionIabConfig : config?.iab
+        let saved = isIAB ? sessionCommittedIAB : nil
+
+        var values = TcStorageBus.sessionValues(
+            isIAB: isIAB,
+            configuration: effectiveConfig,
+            gvl: isIAB ? sessionGvl : nil,
+            iabConsent: saved,
+            policyReady: policyReady
+        )
+        let gpcActive = GpcSignal.derive(override: overrides.gpc, detected: config?.gpc ?? false).active
+        let gppSignal = SessionGPPResolver.resolve(
+            session: session,
+            tcString: saved?.tcString,
+            options: config?.gpp,
+            gpcActive: gpcActive,
+            overrides: overrides
+        )
+        let gppValues = GPPStorageBus.values(gppSignal, iabConsent: saved)
+        values.merge(gppValues) { _, new in new }
+        return (bus, values)
+    }
+
     // MARK: - Session-Backed Implementations of Existing ConsentCore Methods
 
     func saveOnSession(_ intent: CommitIntent, expectedRevision: Int?) -> CommitResult {
-        let check: Result<(ConsentSession, ConsentSnapshot), CoreErrorInfo> = lock.withLock {
+        enum SavePrep {
+            case failure(CoreErrorInfo)
+            case nonIAB(ConsentSession)
+            case iab(
+                session: ConsentSession,
+                blanket: SessionIAB.Blanket?,
+                draft: [(id: String, value: Bool)],
+                built: IABCommittedConsent,
+                record: Policy.ActAdapterRecord,
+                confirmed: [OptionalConsentCategory: Bool]
+            )
+        }
+
+        let prep: SavePrep = lock.withLock {
             guard let session = activeSession else {
                 return .failure(CoreErrorInfo(code: "not-bootstrapped", message: "ConsentCore has not been bootstrapped."))
             }
@@ -221,16 +638,159 @@ extension ConsentCore {
                     message: "The draft was based on an older consent snapshot."
                 ))
             }
-            guard session.currentView != nil, session.currentStatus != .failed else {
+            guard let view = session.currentView, session.currentStatus != .failed else {
                 return .failure(CoreErrorInfo(
                     code: "policy-pending",
                     message: "Policy has not resolved yet."
                 ))
             }
-            return .success((session, currentSnapshot))
+
+            let isIABPolicy = SessionTCFAdapter.find(in: view.adapters) != nil
+            if case .iab = intent {
+                guard isIABPolicy else {
+                    return .failure(CoreErrorInfo(
+                        code: "iab-unavailable",
+                        message: "The resolved policy does not use IAB."
+                    ))
+                }
+                guard expectedRevision != nil else {
+                    return .failure(CoreErrorInfo(
+                        code: "iab-draft-required",
+                        message: "Open a native IAB draft and save its disclosure revision."
+                    ))
+                }
+            }
+
+            guard isIABPolicy else {
+                return .nonIAB(session)
+            }
+
+            // Custom category save under TCF drops the TCF adapter record (matches web session behavior).
+            if case .custom = intent {
+                return .nonIAB(session)
+            }
+
+            // Reject-all without a loaded GVL still allows refusing optional categories.
+            if case .necessary = intent, (sessionIabConfig == nil || sessionGvl == nil) {
+                return .nonIAB(session)
+            }
+
+            guard let iabConfig = sessionIabConfig, let gvl = sessionGvl else {
+                return .failure(CoreErrorInfo(
+                    code: "iab-unavailable",
+                    message: "IAB saves require CMP configuration and a disclosed vendor list."
+                ))
+            }
+
+            let blanket: SessionIAB.Blanket?
+            let rawChoices: IABChoices
+            let resolvedCategories: [OptionalConsentCategory: Bool]
+
+            switch intent {
+            case .all:
+                blanket = .accept
+                rawChoices = IABAuthority.accepting(
+                    gvl,
+                    configuration: iabConfig,
+                    adTechProviders: sessionAdTechProvidersList?.providers.map(\.id),
+                    customVendors: sessionCustomVendors
+                )
+                resolvedCategories = Dictionary(uniqueKeysWithValues: OptionalConsentCategory.ordered.map { ($0, true) })
+
+            case .necessary:
+                blanket = .reject
+                rawChoices = IABChoices()
+                resolvedCategories = Dictionary(uniqueKeysWithValues: OptionalConsentCategory.ordered.map { ($0, false) })
+
+            case let .iab(choices, explicitCategories):
+                blanket = nil
+                if let presentation = sessionIABPresentationLocked(session),
+                   !presentation.restrictionConflicts(choices).isEmpty
+                {
+                    return .failure(CoreErrorInfo(
+                        code: "invalid-iab-choices",
+                        message: "Choices contradict publisher restrictions."
+                    ))
+                }
+                rawChoices = choices
+                let mapped = SessionIAB.tcfPurposesToCategories(Set(choices.purposeConsents))
+                var cats: [OptionalConsentCategory: Bool] = [:]
+                for cat in OptionalConsentCategory.ordered {
+                    cats[cat] = mapped[cat.policyPurpose] ?? false
+                }
+                for (cat, val) in explicitCategories {
+                    cats[cat] = val
+                }
+                resolvedCategories = cats
+
+            case .custom:
+                return .nonIAB(session)
+            }
+
+            let sessionDraft = SessionIAB.buildSessionDraft(
+                envelope: session.currentEnvelope,
+                categories: resolvedCategories
+            )
+            let predictedGates = SessionIAB.predictPostSaveGates(
+                session: session,
+                blanket: blanket,
+                customDraft: sessionDraft
+            )
+            let narrowed = SessionIAB.narrowChoices(
+                rawChoices,
+                gates: predictedGates,
+                policy: view.policy
+            )
+
+            let actionAt = session.clock.nowMs()
+            let previousForBuild: IABCommittedConsent?
+            if let prev = sessionCommittedIAB, actionAt >= prev.createdAt {
+                previousForBuild = prev
+            } else {
+                previousForBuild = nil
+            }
+
+            let built: IABCommittedConsent
+            do {
+                built = try IABAuthority.build(
+                    configuration: iabConfig,
+                    choices: narrowed.choices,
+                    gvl: gvl,
+                    subjectId: session.currentSubjectId,
+                    externalId: user?.externalId,
+                    fingerprint: view.hashes.policy,
+                    actionAt: actionAt,
+                    previous: previousForBuild,
+                    additionalConsentList: sessionAdTechProvidersList,
+                    customVendors: sessionCustomVendors
+                )
+            } catch let info as CoreErrorInfo {
+                return .failure(info)
+            } catch {
+                return .failure(CoreErrorInfo(
+                    code: "invalid-iab-choices",
+                    message: "Native IAB validation failed."
+                ))
+            }
+
+            let record = Policy.ActAdapterRecord(
+                kind: .iabTCF,
+                version: "1",
+                nativeInput: built.addtlConsent,
+                output: built.tcString
+            )
+
+            return .iab(
+                session: session,
+                blanket: blanket,
+                draft: sessionDraft,
+                built: built,
+                record: record,
+                confirmed: resolvedCategories
+            )
         }
 
-        switch check {
+        switch prep {
         case let .failure(error):
             let snap = snapshot()
             return CommitResult(
@@ -243,7 +803,70 @@ extension ConsentCore {
                 queued: false
             )
 
-        case let .success((session, _)):
+        case let .iab(session, blanket, draft, built, record, confirmed):
+            lock.withLock {
+                sessionPendingCommittedIAB = built
+            }
+            let pressResult: SessionPressResult
+            let env = session.currentEnvelope
+            if blanket == .accept, env?.controls.contains(where: { $0.kind == .acceptAll }) == true {
+                pressResult = session.pressSync(
+                    "accept-all",
+                    options: SessionPressOptions(source: .banner, adapters: [record])
+                )
+            } else if blanket == .reject, env?.controls.contains(where: { $0.kind == .rejectAll }) == true {
+                pressResult = session.pressSync(
+                    "reject-all",
+                    options: SessionPressOptions(source: .banner, adapters: [record])
+                )
+            } else {
+                pressResult = session.saveSync(
+                    SessionSaveOptions(source: .dialog, draft: draft, adapters: [record])
+                )
+            }
+
+            lock.withLock {
+                sessionPendingCommittedIAB = nil
+            }
+            if pressResult.isOK {
+                handleSessionDidChange()
+            }
+
+            let updated = snapshot()
+            switch pressResult {
+            case let .ok(acts, _):
+                let dryRun = lock.withLock { config?.dryRun ?? false }
+                let finalConfirmed: [OptionalConsentCategory: Bool]
+                if blanket == .accept {
+                    finalConfirmed = Dictionary(uniqueKeysWithValues: OptionalConsentCategory.ordered.map {
+                        ($0, session.has(.purpose($0.policyPurpose)))
+                    })
+                } else {
+                    finalConfirmed = confirmed
+                }
+                return CommitResult(
+                    status: acts.isEmpty ? .noop : .committed,
+                    revision: updated.revision,
+                    permissions: updated.effectivePermissions,
+                    consentAction: intentAction(intent),
+                    confirmed: finalConfirmed,
+                    error: nil,
+                    queued: !dryRun && !acts.isEmpty
+                )
+
+            case let .failed(reason):
+                return CommitResult(
+                    status: .rejected,
+                    revision: updated.revision,
+                    permissions: updated.effectivePermissions,
+                    consentAction: intentAction(intent),
+                    confirmed: [:],
+                    error: CoreErrorInfo(code: reason.rawValue, message: "Session refused save: \(reason.rawValue)"),
+                    queued: false
+                )
+            }
+
+        case let .nonIAB(session):
             let pressResult: SessionPressResult
             let confirmed: [OptionalConsentCategory: Bool]
             switch intent {
@@ -266,7 +889,6 @@ extension ConsentCore {
                         if env.controls.contains(where: { $0.id == purposeId }) {
                             return (purposeId, val)
                         }
-                        // If policy uses per-operation switches instead of purpose switches, toggle matching operations.
                         let opControls = env.controls.filter { c in
                             if case let .operationSwitch(_, _, _, purposes, _, _, _, _, _) = c.payload {
                                 return purposes.contains(cat.policyPurpose)
@@ -274,7 +896,6 @@ extension ConsentCore {
                             return false
                         }
                         if !opControls.isEmpty {
-                            // Handled below via flatMap
                             return nil
                         }
                     }
@@ -308,7 +929,7 @@ extension ConsentCore {
                     confirmed: [:],
                     error: CoreErrorInfo(
                         code: "iab-unavailable",
-                        message: "IAB TCF commits are not supported in the policies session yet."
+                        message: "The resolved policy does not use IAB."
                     ),
                     queued: false
                 )
@@ -386,10 +1007,15 @@ extension ConsentCore {
     }
 
     func resetOnSession(_ session: ConsentSession) {
-        lock.withLock {
+        let bus: (any TcStorageBusWriting)? = lock.withLock {
             persistedRevision = 0
             restoredFromStore = false
+            sessionCommittedIAB = nil
+            sessionPendingCommittedIAB = nil
+            sessionIabLastRestoreKey = nil
+            return config?.storageBus
         }
+        bus?.clear()
         scheduleSessionWork { [weak self] in
             await session.clear()
             await session.refresh()
@@ -443,8 +1069,11 @@ extension ConsentCore {
             activeUI = .none
         }
 
+        let isIABPolicy = !policyPending && sessionIabAdapter != nil
         let model: ConsentModel
-        if let policy = view?.policy {
+        if isIABPolicy {
+            model = .iab
+        } else if let policy = view?.policy {
             if policy.constraints.contains(where: { $0.requirement == .consent }) {
                 model = .optIn
             } else if policy.constraints.contains(where: { $0.requirement == .optOut }) {
@@ -488,9 +1117,20 @@ extension ConsentCore {
             location = nil
         }
 
+        let privacySignals = PrivacySignals(detected: config?.gpc ?? false, override: overrides.gpc)
+
         let nextDeadline: Int64? = session.currentGates.values
             .compactMap { $0.nextChangeAt.flatMap(SessionClock.parseISO) }
             .min()
+
+        let iabState: KernelIABState? = isIABPolicy ? sessionGvl.map(KernelIABState.init) : nil
+        let gppString: String? = SessionGPPResolver.resolve(
+            session: session,
+            tcString: isIABPolicy ? sessionCommittedIAB?.tcString : nil,
+            options: config?.gpp,
+            gpcActive: privacySignals.gpc.active,
+            overrides: overrides
+        )?.gppString
 
         let nextRev = bumpRevision ? (currentSnapshot.revision + 1) : currentSnapshot.revision
         return ConsentSnapshot(
@@ -509,13 +1149,13 @@ extension ConsentCore {
             subject: SubjectSnapshot(id: session.currentSubjectId, externalId: user?.externalId),
             location: location,
             overrides: overrides,
-            privacySignals: .none,
+            privacySignals: privacySignals,
             translations: nil,
             nextDeadline: nextDeadline,
             evaluatedAt: session.clock.nowMs(),
             error: status == .failed ? sessionDiagnosticError : nil,
-            iab: nil,
-            gppString: nil
+            iab: iabState,
+            gppString: gppString
         )
     }
 
@@ -587,8 +1227,11 @@ extension ConsentCore {
             || a.subject != b.subject
             || a.location != b.location
             || a.overrides != b.overrides
+            || a.privacySignals != b.privacySignals
             || a.nextDeadline != b.nextDeadline
             || a.error != b.error
+            || a.iab != b.iab
+            || a.gppString != b.gppString
     }
 
     private func intentAction(_ intent: CommitIntent) -> ConsentAction {

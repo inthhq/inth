@@ -23,6 +23,14 @@ public enum SessionStorageKey {
     public static let receiptPrefix = "com.inth.v4.receipt."
     /// Test-namespace receipts.
     public static let testReceiptPrefix = "com.inth.v4.test.receipt."
+    /// Cached IAB Global Vendor List for synchronous relaunch under TCF policies.
+    public static let iabGvl = "com.inth.v4.iab.gvl"
+    /// Test-namespace cached IAB Global Vendor List.
+    public static let testIabGvl = "com.inth.v4.test.iab.gvl"
+    /// Cached Google Additional Consent provider list for synchronous relaunch.
+    public static let iabAtp = "com.inth.v4.iab.atp"
+    /// Test-namespace cached Google Additional Consent provider list.
+    public static let testIabAtp = "com.inth.v4.test.iab.atp"
 }
 
 // MARK: - Record v4 Types (Port of record-v4.model.ts)
