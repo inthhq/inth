@@ -8,7 +8,7 @@ import type { CSSProperties, FC, HTMLAttributes, ReactNode } from 'react';
 
 import { ConsentTrackingContext } from '~/context/consent-tracking-context';
 import { LocalThemeContext } from '~/context/theme-context';
-import { useActiveUI, useModel, useTranslations } from '~/hooks';
+import { useActiveUI, useTranslations } from '~/hooks';
 import { useFocusBlocking } from '~/hooks/use-focus-blocking';
 import { useIABConsentManager } from '~/hooks/use-iab-manager';
 import { useLateEntry } from '~/hooks/use-late-entry';
@@ -29,18 +29,11 @@ const DEFAULT_MODELS: CoreTypes.Model[] = ['iab'];
 
 const matchesBannerModel = (
 	snapshot: CoreTypes.ConsentSnapshot,
-	model: CoreTypes.Model | null,
 	models: readonly CoreTypes.Model[]
-): boolean => {
-	if (snapshot.contract === 2) {
-		return (
-			snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true &&
-			snapshot.firstLayer === 'choice' &&
-			models.includes('iab')
-		);
-	}
-	return model !== null && models.includes(model);
-};
+): boolean =>
+	snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true &&
+	snapshot.firstLayer === 'choice' &&
+	models.includes('iab');
 
 interface IABConsentBannerRootProps extends HTMLAttributes<HTMLDivElement> {
 	children: ReactNode;
@@ -82,7 +75,6 @@ const IABConsentBannerRootChildren = createForwardRef<
 	) => {
 		const activeUI = useActiveUI();
 		const { components } = useUIConfig();
-		const model = useModel();
 		const kernel = useKernel();
 		const snapshot = kernel.getSnapshot();
 		const translations = useTranslations();
@@ -91,7 +83,7 @@ const IABConsentBannerRootChildren = createForwardRef<
 		const shouldShowBanner =
 			sheetsReady &&
 			activeUI === 'banner' &&
-			matchesBannerModel(snapshot, model, models);
+			matchesBannerModel(snapshot, models);
 		// A banner that arrives after the page painted fades in.
 		const lateEntry = useLateEntry(shouldShowBanner) && !disableAnimation;
 		const contentStyle = mergeSlotProps(components?.['iab-banner']?.root, {

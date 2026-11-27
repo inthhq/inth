@@ -4,7 +4,6 @@ import type { AllConsentNames, ResolvedVendor } from '@inth/sdk/engine';
 import { vendorsListedUnder } from '@inth/sdk/engine';
 import { useMemo } from 'react';
 
-import { useVendorChoice } from '~/hooks';
 import { useKernelSelector } from '~/use-kernel-selector';
 
 /**
@@ -39,7 +38,7 @@ export const useVendorsListedUnder = function useVendorsListedUnder(
 ): ResolvedVendor[] {
 	const model = useKernelSelector((snapshot) => snapshot.model);
 	const vendors = useKernelSelector((snapshot) => snapshot.vendors);
-	const vendorChoice = useVendorChoice();
+	const vendorChoice = useKernelSelector((snapshot) => snapshot.vendorChoice);
 	return useMemo(
 		() => vendorsListedUnder({ model, vendorChoice, vendors }, category),
 		[model, vendors, vendorChoice, category]

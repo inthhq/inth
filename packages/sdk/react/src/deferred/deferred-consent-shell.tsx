@@ -35,6 +35,8 @@ import {
 	releasePlainScripts,
 	releaseServerStartedScripts,
 } from '@inth/sdk/surface-actions/plain-scripts';
+import { firstPaintPayload } from '@inth/sdk/session';
+import type { FirstPaint, FirstPaintPayload } from '@inth/sdk/session';
 import { applyThemeSlots } from '@inth/sdk/ui/utils/theme-slots';
 import type { ReactNode } from 'react';
 import {
@@ -53,6 +55,7 @@ import {
 } from '../context';
 import { useColorScheme } from '../hooks/use-color-scheme';
 import type { InthProviderOptions } from '../provider';
+import { SessionSurfaceBridge } from '../session/consent-session-provider';
 import { V3ThemeProvider } from '../theme-provider';
 import type { V3UIConfigValue } from '../use-ui-config';
 import {
@@ -106,13 +109,13 @@ export type DeferredShellOptions = Pick<
 	| 'components'
 	| 'consentCategories'
 	| 'disableAnimation'
+	| 'firstPaint'
 	| 'legalLinks'
 	| 'noStyle'
 	| 'nonce'
 	| 'preloadDialog'
 	| 'presentation'
 	| 'scrollLock'
-	| 'streamBanner'
 	| 'styles'
 	| 'theme'
 	| 'trapFocus'
@@ -320,10 +323,7 @@ const createSession = function createSession<EngineModule>(
 		presentation: options.presentation,
 		requestEngine: () => requestEngine(),
 		serverSnapshot: boot.s,
-		settled:
-			isPromiseLike(prefetch) && options.streamBanner !== false
-				? record(settle(prefetch))
-				: undefined,
+		settled: isPromiseLike(prefetch) ? record(settle(prefetch)) : undefined,
 		snapshot: boot.r ?? boot.s,
 	});
 	const scriptNonce = commitConfig?.nonce ?? options.nonce;
@@ -1159,6 +1159,16 @@ export const DeferredConsentShell = <EngineModule,>(
 		</Suspense>
 	);
 
+	const resolvedFirstPaint: FirstPaintPayload | undefined = useMemo(() => {
+		const fp = options.firstPaint;
+		if (!fp) {
+			return undefined;
+		}
+		return 'gates' in fp && 'init' in fp
+			? firstPaintPayload(fp as FirstPaint)
+			: (fp as FirstPaintPayload);
+	}, [options.firstPaint]);
+
 	return (
 		<DeferredSessionContext.Provider value={session}>
 			<KernelContext.Provider value={session.handle.kernel}>
@@ -1168,7 +1178,12 @@ export const DeferredConsentShell = <EngineModule,>(
 						uiConfig={uiConfig}
 					>
 						<StreamedPrefetchContext.Provider value={session.handle.streamed}>
-							{children}
+							<SessionSurfaceBridge
+								firstPaint={resolvedFirstPaint}
+								kernel={session.handle.kernel}
+							>
+								{children}
+							</SessionSurfaceBridge>
 						</StreamedPrefetchContext.Provider>
 						{/* Where the server rendered the boot data and script starts.
 						It stays server HTML until the engine loads. */}

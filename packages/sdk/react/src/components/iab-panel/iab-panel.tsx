@@ -158,7 +158,6 @@ export const IABConsentDialog: FC<IABConsentDialogProps> = ({
 		activeUI,
 		policyDialog,
 		language,
-		model,
 	} = useIABConsentManager({
 		preferences: {
 			blocking: useFocusBlocking(
@@ -190,10 +189,8 @@ export const IABConsentDialog: FC<IABConsentDialogProps> = ({
 	const snapshot = kernel.getSnapshot();
 	const sheetsReady = useSurfaceSheetsReady(IAB_DIALOG_SHEETS, localNoStyle);
 	const modelMatches =
-		snapshot.contract === 2
-			? snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true &&
-				models.includes('iab')
-			: model !== null && models.includes(model);
+		snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true &&
+		models.includes('iab');
 	const isOpen =
 		sheetsReady && modelMatches && (open ?? activeUI === 'dialog');
 

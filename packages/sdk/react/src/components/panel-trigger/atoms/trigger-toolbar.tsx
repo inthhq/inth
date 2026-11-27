@@ -1,7 +1,6 @@
 'use client';
 
 import type { PolicyRight } from '@inth/sdk/schema/types';
-import { resolveOptOutLink } from '@inth/sdk/surface-state';
 import styles from '@inth/sdk/ui/styles/components/consent-dialog-trigger';
 import { followDevToolsDock } from '@inth/sdk/ui/utils/devtools-launcher';
 import {
@@ -12,11 +11,9 @@ import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { useConsentLabels } from '~/component-hooks/use-consent-labels';
-import { useTranslations } from '~/component-hooks/use-translations';
 import { useTriggerLabels } from '~/component-hooks/use-trigger-labels';
 import { useSessionSurface } from '~/context/session-surface-context';
 import { ignoreHostText } from '~/context/session-text';
-import { usePolicyRule, useResolvedPresentation } from '~/hooks';
 import { useTheme } from '~/hooks/use-theme';
 import type { ClassNameStyle } from '~/types/theme';
 import { useDevToolsLauncher } from '~/use-dev-tools-launcher';
@@ -100,17 +97,6 @@ type ToolbarItem =
 	| ToolbarCustomItem
 	| ToolbarDevToolsItem;
 
-/**
- * The built-in action reflects the strongest persistent right the active
- * rule guarantees: the opt-out label under an opt-out rule, otherwise the
- * preferences label. A host label overrides both.
- */
-const resolvePreferencesRight = function resolvePreferencesRight(
-	rights: readonly PolicyRight[]
-): ToolbarPreferencesRight {
-	return rights.includes('opt-out') ? 'opt-out' : 'preferences';
-};
-
 interface PreferencesActionDefaults {
 	/** Right the built-in action stands for. */
 	right: ToolbarPreferencesRight;
@@ -123,30 +109,17 @@ interface PreferencesActionDefaults {
 /** Default label and right for the built-in action, from the active rule. */
 const usePreferencesActionDefaults =
 	function usePreferencesActionDefaults(): PreferencesActionDefaults {
-		const policy = usePolicyRule();
-		const translations = useTranslations();
-		const presentation = useResolvedPresentation();
 		const { preferenceControls } = useConsentLabels();
-		// Contract 2: the pack's `trigger.label`.
-		const packLabel = useSessionSurface()?.slots['trigger.label'];
+		const session = useSessionSurface();
+		const packLabel = session?.slots['trigger.label'];
+		const hasOptOut = (session?.rightEntries.length ?? 0) > 0;
 		return useMemo(() => {
-			const right = resolvePreferencesRight(policy.rights);
-			let label =
-				right === 'opt-out' && policy.i18n?.messageProfile !== 'preferences'
-					? resolveOptOutLink(translations, presentation?.optOutLink).label
-					: preferenceControls.preferences;
-			if (packLabel !== undefined) {
-				label = packLabel;
-			}
-			return { label, right, rights: policy.rights.join(' ') };
-		}, [
-			packLabel,
-			policy.rights,
-			policy.i18n?.messageProfile,
-			preferenceControls,
-			presentation?.optOutLink,
-			translations,
-		]);
+			const right: ToolbarPreferencesRight = hasOptOut
+				? 'opt-out'
+				: 'preferences';
+			const label = packLabel ?? preferenceControls.preferences;
+			return { label, right, rights: hasOptOut ? 'opt-out' : 'preferences' };
+		}, [hasOptOut, packLabel, preferenceControls.preferences]);
 	};
 
 const createToolbarItems = function createToolbarItems(

@@ -20,7 +20,10 @@ export const firstPaintSurfaceOf = function firstPaintSurfaceOf(
 	paint: FirstPaint
 ): FirstPaintSurfaceData {
 	return {
-		envelope: paint.envelope,
+		envelope: {
+			...paint.envelope,
+			firstLayer: paint.firstLayer,
+		},
 		view: {
 			legalLinks: paint.init.envelopeInputs.legalLinks,
 			policy: {

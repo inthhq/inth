@@ -4,9 +4,9 @@
  * (esbuild) does not treat every module the index names as part of an app
  * that imports one hook: only the groups it uses are live.
  */
-// Browser builds get `deferred/client-provider.tsx`: a client-rendered page
-// renders before the consent engine loads. Server builds get the provider
-// itself, so a server render is unchanged. `@inth/react/provider` always
-// keeps the engine in the page's first-load JavaScript. See `imports` in
-// package.json.
 export { InthProvider } from '#consent-provider';
+export {
+	ConsentSessionProvider,
+	type ConsentSessionProviderProps,
+} from '../session/consent-session-provider';
+export { policyPacks, type PolicyPacksOptions } from '@inth/sdk/session';

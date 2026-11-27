@@ -39,7 +39,6 @@ import type {
 	SessionRowProps,
 	SessionSurface,
 } from '~/context/session-surface-context';
-import { usePolicyRule } from '~/hooks';
 import { useTheme } from '~/hooks/use-theme';
 import { useUIConfig } from '~/use-ui-config';
 import { getSlotProps, mergeSlotProps } from '~/utils/merge-slot-props';
@@ -77,7 +76,6 @@ const SessionRightLink = createForwardRef<
 		ref
 	) => {
 		const session = useSessionSurface();
-		const policy = usePolicyRule();
 		const { components } = useUIConfig();
 		const { noStyle: contextNoStyle } = useTheme();
 		const { uiSource } = useConsentTracking();
@@ -143,7 +141,11 @@ const SessionRightLink = createForwardRef<
 				data-action="right"
 				data-right={right}
 				data-inth-control={entry.id}
-				data-inth-rights={policy.rights.join(' ')}
+				data-inth-rights={
+					entry.rights && entry.rights.length > 0
+						? entry.rights.join(' ')
+						: undefined
+				}
 				data-testid={`consent-banner-right-link-${entry.id}`}
 				onClick={handleClick}
 				{...domProps}

@@ -20,7 +20,6 @@ import {
 	announcementText,
 	defaultTranslationConfig,
 	resolveCategoryTitle,
-	resolveConsentPresentation,
 	resolvePreferencesRowCopy,
 	resolvePrivacyChoicesDialogCopy,
 	resolvePrivacyChoicesRegime,
@@ -83,13 +82,11 @@ import {
 import {
 	useHasConsentUI,
 	useModel,
-	usePolicyRule,
 	useSnapshot,
 	useTranslations as useKernelTranslations,
 } from '~/hooks';
 import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import { useReducedMotion } from '~/hooks/use-reduced-motion';
-import { useResolvedPresentation } from '~/hooks/use-resolved-presentation';
 import { useTextDirection } from '~/hooks/use-text-direction';
 import { useTheme } from '~/hooks/use-theme';
 import type { ReactSlotProps } from '~/types/react-slots.model';
@@ -573,8 +570,6 @@ const DialogContent = ({
 	const model = useModel();
 	const translations = useTranslations();
 	const { components } = useUIConfig();
-	const presentation = useResolvedPresentation();
-	const policy = usePolicyRule();
 	const kernelTranslations = useKernelTranslations();
 	const textDirection = useTextDirection(
 		kernelTranslations?.language ?? defaultTranslationConfig.defaultLanguage
@@ -677,22 +672,7 @@ const DialogContent = ({
 			focusReturningBanner();
 		}
 	}, [open, openProp, activeUI, kernel]);
-	// Phone sheets take the prompt's resolved phone edge style, which the
-	// policy and a Card's own rule (always inset) have already settled.
-	const container = useMemo(
-		() =>
-			resolveConsentPresentation({
-				policy,
-				presentation,
-				surface: 'prompt',
-			}).container,
-		[policy, presentation]
-	);
-	// Contract 2: the envelope's layout, from the project config.
-	const edgeStyle =
-		(envelope
-			? envelope.layout?.phone.edgeStyle
-			: container?.phone.edgeStyle) ?? 'inset';
+	const edgeStyle = envelope?.layout?.phone.edgeStyle ?? 'inset';
 	const saveSource = toSaveUISource(uiSource ?? 'dialog');
 	const copy = resolvePrivacyChoicesDialogCopy(translations, { eu });
 	const sale = resolveSaleRight(snapshot);
