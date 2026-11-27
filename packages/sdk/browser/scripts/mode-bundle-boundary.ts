@@ -9,8 +9,8 @@ interface BundledModule {
 /**
  * The contract-2 stock UI (`ui/session-ui.ts`, `ui/session/`) and the
  * envelope controller it renders from: only `inth.session.js` carries
- * them, so no contract-1 file does (a script tag runs contract 1:
- * `contract-two-build-script.ts`).
+ * them, so no other script build does (`inth.hosted.js` loads
+ * `inth.session.js` on demand when a page opts into the policies contract).
  */
 const CONTRACT_TWO_UI = [
 	/\/(?:packages\/(?:sdk\/)?browser|@inth\/sdk-browser)\/(?:src|dist)\/ui\/session(?:-ui\.[jt]s(?:$|[?|])|\/)/u,

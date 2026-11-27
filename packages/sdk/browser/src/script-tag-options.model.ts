@@ -7,6 +7,7 @@ import type {
 } from '@inth/sdk-core';
 
 import type {
+	ConsentContractName,
 	ScriptTagClientOptions,
 	ConsentDialogOptions,
 	ConsentModeName,
@@ -16,6 +17,9 @@ import type {
 /** Attribute that turns auto-init off so the page calls `inth.init()`. */
 export const MANUAL_ATTRIBUTE = 'data-manual';
 
+const CONTRACTS: ReadonlySet<string> = new Set<ConsentContractName>([
+	'policies',
+]);
 const MODES: ReadonlySet<string> = new Set<ConsentModeName>([
 	'hosted',
 	'manifest',
@@ -131,6 +135,10 @@ export const readScriptOptions = function readScriptOptions(
 	const mode = element.getAttribute('data-mode');
 	if (mode && MODES.has(mode)) {
 		options.mode = mode as ConsentModeName;
+	}
+	const contract = element.getAttribute('data-contract');
+	if (contract && CONTRACTS.has(contract)) {
+		options.contract = contract as ConsentContractName;
 	}
 	const manifestUrl = element.getAttribute('data-manifest-url');
 	if (manifestUrl) {

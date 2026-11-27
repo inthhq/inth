@@ -1,3 +1,4 @@
+import { policyPacks } from '@inth/sdk-core/session';
 import { hosted } from '@inth/sdk-core/transports';
 
 import type { CreateConsentClientContext } from './create-consent-client-with';
@@ -24,7 +25,12 @@ export const createHostedGlobal = function createHostedGlobal(
 ): HostedGlobalApi {
 	return Object.assign(
 		createGlobalWith(
-			{ ...context, pkg: context.pkg ?? '@inth/sdk/hosted' },
+			{
+				...context,
+				pkg: context.pkg ?? '@inth/sdk/hosted',
+				resolvePoliciesContract:
+					context.resolvePoliciesContract ?? (() => policyPacks()),
+			},
 			createHostedConsentClient,
 			'hosted'
 		),

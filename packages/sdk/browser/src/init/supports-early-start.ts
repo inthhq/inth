@@ -42,6 +42,7 @@ export const supportsEarlyStart = function supportsEarlyStart(
 		options.enabled !== false &&
 		isPlainHostedMode(options.mode) &&
 		!(
+			options.contract ||
 			options.prefetch ||
 			options.experiment ||
 			// The init script installs no blocker: requests the page sends

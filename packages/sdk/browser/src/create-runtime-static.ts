@@ -30,9 +30,13 @@ import {
  * @internal
  */
 export const createBrowserRuntime = function createBrowserRuntime(
-	options: ConsentRuntimeOptions
+	options: ConsentRuntimeOptions,
+	client: Pick<ConsentRuntimeOptions, 'contract' | 'projectUrl'> = {}
 ): ConsentRuntime {
-	return createConsentRuntimeWith(options, {
+	const runtimeOptions = client.contract
+		? { ...options, contract: client.contract, projectUrl: client.projectUrl }
+		: options;
+	return createConsentRuntimeWith(runtimeOptions, {
 		connectConsentSource,
 		createClearOnRevocation,
 		createIframeBlocker,
