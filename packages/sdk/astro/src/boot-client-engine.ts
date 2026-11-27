@@ -494,7 +494,8 @@ const createClient = function createClient(
 			return;
 		}
 		disarmSurfaceTapRetry?.();
-		const attempt = (async (): Promise<SessionSurfaces | null> => {
+		let attempt: Promise<SessionSurfaces | null> | null = null;
+		attempt = (async (): Promise<SessionSurfaces | null> => {
 			try {
 				const { attachSessionSurfaces } = await importSessionSurfaces();
 				if (disposed) {
