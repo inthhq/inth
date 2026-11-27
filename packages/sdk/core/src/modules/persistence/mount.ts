@@ -185,6 +185,23 @@ export const mountPersistence = function mountPersistence(
 	options: PersistenceOptions,
 	loader: WriterLoader = pageWriterLoader
 ): PersistenceHandle {
+	if (options.kernel.getSnapshot().contract === 2) {
+		return {
+			clear() {
+				const session = (
+					options.kernel as {
+						getSession?: () => { clear?: () => Promise<void> } | null;
+					}
+				).getSession?.();
+				void session?.clear?.();
+			},
+			dispose() {
+				// Policies sessions own their own persistence lifecycle.
+			},
+			hydrate: () => false,
+			reconcile: () => false,
+		};
+	}
 	const { storageConfig } = options;
 	const kernel = options.kernel as InternalKernel;
 	const now = options.now ?? (() => Date.now());
