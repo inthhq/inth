@@ -77,7 +77,8 @@ extension ConsentSession {
                     identityToken: request.identityToken,
                     observedSignals: request.observedSignals,
                     envelopeBody: env,
-                    commands: request.commands
+                    commands: request.commands,
+                    experiment: request.experiment
                 )
             }
             if SessionOutbox.jsonBytes(request) > SessionWire.batchMaxBytes {
@@ -128,7 +129,8 @@ extension ConsentSession {
             identityToken: token,
             observedSignals: first.observedSignals,
             envelopeBody: body,
-            commands: batch.map(\.command)
+            commands: batch.map(\.command),
+            experiment: first.experiment
         )
         return (request, bodyHash)
     }

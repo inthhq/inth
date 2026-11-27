@@ -31,6 +31,10 @@ public enum SessionStorageKey {
     public static let iabAtp = "com.inth.v4.iab.atp"
     /// Test-namespace cached Google Additional Consent provider list.
     public static let testIabAtp = "com.inth.v4.test.iab.atp"
+    /// Persisted experiment arm (`{"id", "arm"}`) written once the first layer is shown.
+    public static let experiment = "com.inth.v4.experiment"
+    /// Test-namespace experiment arm storage key.
+    public static let testExperiment = "com.inth.v4.test.experiment"
 }
 
 // MARK: - Record v4 Types (Port of record-v4.model.ts)

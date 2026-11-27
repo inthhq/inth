@@ -143,6 +143,16 @@ public final class Inth: @unchecked Sendable {
         current?.pendingLifts ?? []
     }
 
+    /// The assigned experiment arm on the running core, or `nil` when none is running.
+    public static var experiment: SessionExperimentAssignment? {
+        current?.experiment
+    }
+
+    /// Theme overrides of the assigned experiment arm on the running core, or `nil`.
+    public static var experimentTheme: SessionExperimentArmTheme? {
+        current?.experimentTheme
+    }
+
     /// Whether the policy gate for `target` is open on the running core.
     public static func has(_ target: SessionHasTarget) -> Bool {
         current?.has(target) ?? false

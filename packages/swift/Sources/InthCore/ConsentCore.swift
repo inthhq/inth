@@ -135,6 +135,8 @@ public struct CoreConfig: @unchecked Sendable {
     /// `/v1/consent/state` or `/v1/consent/commands`. Return a fresh token to retry
     /// once, or `nil` to drop signed-in state and keep device scope.
     public let onIdentityTokenExpired: (@Sendable () async throws -> String?)?
+    /// Optional A/B experiment on consent UI look (`theme` tokens and action styles).
+    public let experiment: SessionExperiment?
 
     /// Internal API for tests and first-party fixtures. Apps install through
     /// `InthApple.install(InthAppleConfiguration(backendURL:))`.
@@ -167,7 +169,8 @@ public struct CoreConfig: @unchecked Sendable {
         gvl: GlobalVendorList? = nil,
         adTechProviders: [AdTechProvider]? = nil,
         customVendors: [IABCustomVendor] = [],
-        onIdentityTokenExpired: (@Sendable () async throws -> String?)? = nil
+        onIdentityTokenExpired: (@Sendable () async throws -> String?)? = nil,
+        experiment: SessionExperiment? = nil
     ) {
         self.store = store
         precondition(
@@ -201,6 +204,7 @@ public struct CoreConfig: @unchecked Sendable {
         self.adTechProviders = adTechProviders
         self.customVendors = customVendors
         self.onIdentityTokenExpired = onIdentityTokenExpired
+        self.experiment = experiment
     }
 }
 

@@ -45,17 +45,20 @@ public struct UnsupportedInitSchemaError: Error, Equatable, Sendable, CustomStri
 // MARK: - Transport Protocol (Schema 3 Only)
 
 /// Schema-3 consent transport: `GET /v1/consent/init`, `POST /v1/consent/state`,
-/// and `POST /v1/consent/commands`, plus optional IAB GVL / Additional Consent fetches.
+/// `POST /v1/consent/commands`, and `POST /v1/consent/impressions`, plus optional
+/// IAB GVL / Additional Consent fetches.
 public protocol SessionTransport: Sendable {
     func fetchInit(_ query: SessionInitQuery) async throws -> SessionInitOutput
     func fetchState(_ request: SessionStateRequest) async throws -> SessionWireState
     func sendCommands(_ batch: SessionCommandBatch) async throws -> SessionCommandsResponse
+    func sendImpression(_ impression: SessionImpressionRequest) async throws
     func fetchGVL(vendorIds: [Int]?, url: URL?) async throws -> GlobalVendorList?
     func fetchAdTechProviders(providerIds: [Int], url: URL?) async throws -> [AdTechProvider]?
     func invalidate()
 }
 
 public extension SessionTransport {
+    func sendImpression(_ impression: SessionImpressionRequest) async throws {}
     func fetchGVL(vendorIds: [Int]?, url: URL?) async throws -> GlobalVendorList? { nil }
     func fetchAdTechProviders(providerIds: [Int], url: URL?) async throws -> [AdTechProvider]? { nil }
     func invalidate() {}
@@ -132,6 +135,16 @@ public struct HostedSessionTransport: SessionTransport, Sendable {
             throw SessionRequestError.from(response: response)
         }
         return try JSONDecoder().decode(SessionCommandsResponse.self, from: response.body)
+    }
+
+    public func sendImpression(_ impression: SessionImpressionRequest) async throws {
+        let url = baseURL.appendingPathComponent("v1/consent/impressions")
+        let body = try JSONEncoder().encode(impression)
+        let headers = baseHeaders(withBody: true, includeTestContext: false)
+        let response = try await client.send(HTTPRequest(method: .post, url: url, headers: headers, body: body))
+        guard (200 ..< 300).contains(response.status) else {
+            throw SessionRequestError.from(response: response)
+        }
     }
 
     public func fetchGVL(vendorIds: [Int]?, url: URL?) async throws -> GlobalVendorList? {

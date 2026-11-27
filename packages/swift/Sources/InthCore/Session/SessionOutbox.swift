@@ -47,6 +47,7 @@ public struct QueuedAct: Codable, Equatable, Sendable {
     public var shown: QueuedActView
     public var observedSignals: [Policy.SignalKind]
     public var envelopeHash: String?
+    public var experiment: SessionExperimentRef?
     public var noticeId: String?
     public var localOnly: Bool?
     public var subjectId: String
@@ -83,7 +84,8 @@ public struct QueuedAct: Codable, Equatable, Sendable {
         attempts: Int = 0,
         nextAt: Int64 = 0,
         status: QueuedActStatus = .queued,
-        seq: Int? = nil
+        seq: Int? = nil,
+        experiment: SessionExperimentRef? = nil
     ) {
         self.v = 2
         self.command = command
@@ -92,6 +94,7 @@ public struct QueuedAct: Codable, Equatable, Sendable {
         self.shown = shown
         self.observedSignals = observedSignals
         self.envelopeHash = envelopeHash
+        self.experiment = experiment
         self.noticeId = noticeId
         self.localOnly = localOnly
         self.subjectId = subjectId
@@ -413,6 +416,7 @@ public final class SessionOutbox: @unchecked Sendable {
                 .string(act.subjectId),
                 act.property.map { .string($0) } ?? .null,
                 sendAs(act).map { .string($0) } ?? .null,
+                act.experiment.map { .array([.string($0.id), .string($0.arm)]) } ?? .null,
             ]
             return (try? PolicyDigest.canonicalize(.array(parts))) ?? ""
         }
@@ -495,6 +499,11 @@ public final class SessionOutbox: @unchecked Sendable {
                   !act.command.idempotencyKey.isEmpty,
                   seen.insert(act.command.idempotencyKey).inserted
             else { return false }
+            if let exp = act.experiment {
+                guard !exp.id.isEmpty, exp.id.utf16.count <= SessionWire.experimentMaxChars,
+                      !exp.arm.isEmpty, exp.arm.utf16.count <= SessionWire.experimentMaxChars
+                else { return false }
+            }
             if let seq = act.seq {
                 let stream = streamKey(subjectId: act.subjectId, property: act.property)
                 if let ledger = decoded.streams[stream], seq <= ledger.settled {

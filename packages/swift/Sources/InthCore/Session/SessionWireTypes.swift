@@ -7,12 +7,15 @@ public enum SessionWire {
     public static let initPath = "/v1/consent/init"
     public static let statePath = "/v1/consent/state"
     public static let commandsPath = "/v1/consent/commands"
+    public static let impressionsPath = "/v1/consent/impressions"
     public static let manifestPath = "/v1/consent/manifest"
     public static let wordingPath = "/v1/consent/wording"
 
     public static let batchMaxCommands = 20
     public static let batchMaxBytes = 32 * 1024
     public static let envelopeBodyMaxBytes = 16 * 1024
+    public static let impressionMaxBytes = 4 * 1024
+    public static let experimentMaxChars = 128
     public static let shownMaxPending = 500
     public static let adapterRecordMaxChars = 16_384
     public static let commandMaxAdapters = 8
@@ -1382,6 +1385,7 @@ public struct SessionShown: Codable, Equatable, Hashable, Sendable {
 public struct SessionCommandBatch: Codable, Equatable, Sendable {
     public let commands: [SessionWireCommand]
     public var envelopeBody: Policy.Envelope?
+    public var experiment: SessionExperimentRef?
     public var identityToken: String?
     public let observedSignals: [Policy.SignalKind]
     public let property: String?
@@ -1397,7 +1401,8 @@ public struct SessionCommandBatch: Codable, Equatable, Sendable {
         identityToken: String? = nil,
         observedSignals: [Policy.SignalKind] = [],
         envelopeBody: Policy.Envelope? = nil,
-        commands: [SessionWireCommand]
+        commands: [SessionWireCommand],
+        experiment: SessionExperimentRef? = nil
     ) {
         self.subjectId = subjectId
         self.property = property
@@ -1407,12 +1412,14 @@ public struct SessionCommandBatch: Codable, Equatable, Sendable {
         self.observedSignals = observedSignals
         self.envelopeBody = envelopeBody
         self.commands = commands
+        self.experiment = experiment
     }
 
     public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(commands, forKey: .commands)
         try c.encodeIfPresent(envelopeBody, forKey: .envelopeBody)
+        try c.encodeIfPresent(experiment, forKey: .experiment)
         try c.encodeIfPresent(identityToken, forKey: .identityToken)
         try c.encode(observedSignals, forKey: .observedSignals)
         try c.encode(property, forKey: .property)
@@ -1422,7 +1429,7 @@ public struct SessionCommandBatch: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case commands, envelopeBody, identityToken, observedSignals, property, sdk, shown, subjectId
+        case commands, envelopeBody, experiment, identityToken, observedSignals, property, sdk, shown, subjectId
     }
 }
 

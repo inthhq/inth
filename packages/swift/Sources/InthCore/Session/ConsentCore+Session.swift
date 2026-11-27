@@ -29,6 +29,16 @@ extension ConsentCore {
         lock.withLock { activeSession }?.currentPendingLifts ?? []
     }
 
+    /// The assigned experiment arm for this core's policies session, or `nil` when none is running.
+    public var experiment: SessionExperimentAssignment? {
+        lock.withLock { activeSession }?.currentExperiment
+    }
+
+    /// Theme overrides of the assigned experiment arm, or `nil` for `"control"` or no experiment.
+    public var experimentTheme: SessionExperimentArmTheme? {
+        lock.withLock { activeSession }?.currentExperimentTheme
+    }
+
     /// Evaluates the policy gate for a purpose, service, or operation synchronously.
     public func policyGate(_ target: SessionHasTarget) -> SessionGateResult {
         guard let session = lock.withLock({ activeSession }) else {
@@ -173,7 +183,8 @@ extension ConsentCore {
                     self.events.emit(.error(info))
                 }
             },
-            onIdentityTokenExpired: config.onIdentityTokenExpired
+            onIdentityTokenExpired: config.onIdentityTokenExpired,
+            experiment: config.experiment
         ))
 
         let (initialSnapshot, busPub, fetchPlan): (

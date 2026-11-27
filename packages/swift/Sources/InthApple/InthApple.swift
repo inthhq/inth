@@ -14,6 +14,8 @@ public enum InthAppleInstallationError: Error, Equatable, Sendable, LocalizedErr
     case dryRunInReleaseBuild
     /// The IAB settings are outside the TCF ranges. No CMP ID is written for them.
     case invalidIABConfiguration
+    /// The experiment definition is invalid or attempts to vary fields beyond look (`theme`).
+    case invalidExperiment(SessionExperimentError)
     case protectedStorageUnavailable
     case unbootstrappedCore
 
@@ -23,6 +25,7 @@ public enum InthAppleInstallationError: Error, Equatable, Sendable, LocalizedErr
         case .dryRunInReleaseBuild: return InthBuild.dryRunRefusal()
         case .invalidIABConfiguration:
             return "The IAB settings are outside the TCF ranges. InthApple.iabIssue(_:) names the field."
+        case let .invalidExperiment(error): return error.message
         case .protectedStorageUnavailable:
             return "Consent storage is not available yet. Retry after protected data is available."
         case .unbootstrappedCore:
@@ -94,6 +97,8 @@ public struct InthAppleConfiguration: Sendable {
     /// (`identity_token_invalid`). Return a fresh token to retry once, or `nil` to
     /// drop signed-in state and keep device scope.
     public var onIdentityTokenExpired: (@Sendable () async throws -> String?)?
+    /// Optional A/B experiment on consent UI look (`theme` tokens and action styles).
+    public var experiment: SessionExperiment?
 
     /// The host reported as `x-inth-platform: <platform>-><version>` on hosted
     /// requests. `apple` for a Swift app; the React Native bridge sets `rn`, so the
@@ -115,7 +120,8 @@ public struct InthAppleConfiguration: Sendable {
         policyError: String? = nil,
         iab: IABConfiguration? = nil,
         gpp: GPPOptions? = nil,
-        onIdentityTokenExpired: (@Sendable () async throws -> String?)? = nil
+        onIdentityTokenExpired: (@Sendable () async throws -> String?)? = nil,
+        experiment: SessionExperiment? = nil
     ) {
         self.backendURL = backendURL
         self.dryRun = dryRun
@@ -131,6 +137,7 @@ public struct InthAppleConfiguration: Sendable {
         self.iab = iab
         self.gpp = gpp
         self.onIdentityTokenExpired = onIdentityTokenExpired
+        self.experiment = experiment
     }
 
     /// The checked project URL in its normal form: `https://<host>`, no trailing slash.
@@ -196,6 +203,13 @@ public struct InthAppleConfiguration: Sendable {
         if let iab, InthApple.iabIssue(iab) != nil {
             throw InthAppleInstallationError.invalidIABConfiguration
         }
+        if let experiment {
+            do {
+                try experiment.validate()
+            } catch let error as SessionExperimentError {
+                throw InthAppleInstallationError.invalidExperiment(error)
+            }
+        }
         _ = try normalizedBackendURL()
         return CoreConfig(
             store: try storage.makeStore(),
@@ -211,7 +225,8 @@ public struct InthAppleConfiguration: Sendable {
             property: resolvedPropertyName(),
             initialLanguage: overrides.language,
             hydrateCachedInit: true,
-            onIdentityTokenExpired: onIdentityTokenExpired
+            onIdentityTokenExpired: onIdentityTokenExpired,
+            experiment: experiment
         )
     }
 

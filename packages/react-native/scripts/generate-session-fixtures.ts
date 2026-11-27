@@ -54,7 +54,7 @@ const START_MS = Date.parse('2026-06-01T00:00:00Z');
 const FIXTURE_SDK = '@inth/sdk@test+e1';
 
 export interface RecordedExchange {
-	route: 'init' | 'state' | 'commands';
+	route: 'init' | 'state' | 'commands' | 'impressions';
 	request: unknown;
 	clockDeltaBeforeMs: number;
 	clockDeltaAfterMs: number;
@@ -117,6 +117,7 @@ export interface SessionParityStep {
 	exchanges: RecordedExchange[];
 	expected: {
 		pressResult?: PressResult;
+		experiment?: { id: string; arm: string; assignedBy: 'host' | 'inth' } | null;
 		status: string;
 		firstLayer: string;
 		envelopeHash: string | null;
@@ -130,6 +131,13 @@ export interface SessionParityStep {
 	};
 }
 
+export interface SessionParityExperimentConfig {
+	id: string;
+	arms: Record<string, { theme?: Record<string, unknown> }>;
+	arm?: string;
+	split?: Record<string, number>;
+}
+
 export interface SessionParityCase {
 	name: string;
 	property: string | null;
@@ -139,6 +147,8 @@ export interface SessionParityCase {
 	autoFlush: boolean;
 	uuidPrefix: string;
 	identityTokenRefreshes?: (string | null)[];
+	experiment?: SessionParityExperimentConfig;
+	randomValue?: number;
 	steps: SessionParityStep[];
 }
 
@@ -347,6 +357,8 @@ const createCaseRunner = function createCaseRunner(
 		property?: string | null;
 		uuidPrefix?: string;
 		identityTokenRefreshes?: (string | null)[];
+		experiment?: SessionParityExperimentConfig;
+		randomValue?: number;
 		onState?: (
 			body: Parameters<V2Transport['state']>[0],
 			next: V2Transport['state']
@@ -422,6 +434,45 @@ const createCaseRunner = function createCaseRunner(
 					request,
 					response: { kind: 'network', ok: false },
 					route: 'commands',
+				});
+				throw error;
+			}
+		},
+		async impressions(body) {
+			const request = clone(body);
+			try {
+				await backend.impressions?.(body);
+				currentExchanges.push({
+					clockDeltaAfterMs: 0,
+					clockDeltaBeforeMs: 0,
+					request,
+					response: { body: null, ok: true },
+					route: 'impressions',
+				});
+			} catch (error) {
+				const reqErr = toRequestError(error);
+				if (reqErr !== null) {
+					currentExchanges.push({
+						clockDeltaAfterMs: 0,
+						clockDeltaBeforeMs: 0,
+						request,
+						response: {
+							code: reqErr.code,
+							kind: 'http',
+							ok: false,
+							reason: reqErr.reason,
+							status: reqErr.status,
+						},
+						route: 'impressions',
+					});
+					throw reqErr;
+				}
+				currentExchanges.push({
+					clockDeltaAfterMs: 0,
+					clockDeltaBeforeMs: 0,
+					request,
+					response: { kind: 'network', ok: false },
+					route: 'impressions',
 				});
 				throw error;
 			}
@@ -532,6 +583,9 @@ const createCaseRunner = function createCaseRunner(
 			clock: createSessionClock({ monotonic: now, wallClock: now }),
 			contract: 2,
 			cookie: null,
+			...(options.experiment !== undefined
+				? { experiment: options.experiment }
+				: {}),
 			indexedDB: null,
 			locks,
 			...(refreshQueue !== undefined
@@ -541,6 +595,9 @@ const createCaseRunner = function createCaseRunner(
 					}
 				: {}),
 			property,
+			...(options.randomValue !== undefined
+				? { random: () => options.randomValue as number }
+				: {}),
 			readGpc: () => false,
 			sdk: FIXTURE_SDK,
 			setTimer: null,
@@ -584,6 +641,15 @@ const createCaseRunner = function createCaseRunner(
 		if (pressResult !== undefined) {
 			expected.pressResult = clone(pressResult);
 		}
+		if (options.experiment !== undefined) {
+			expected.experiment = session.experiment
+				? {
+						arm: session.experiment.arm,
+						assignedBy: session.experiment.assignedBy,
+						id: session.experiment.id,
+					}
+				: null;
+		}
 		return expected;
 	};
 
@@ -605,6 +671,12 @@ const createCaseRunner = function createCaseRunner(
 			if (options.identityTokenRefreshes !== undefined) {
 				out.identityTokenRefreshes = [...options.identityTokenRefreshes];
 			}
+			if (options.experiment !== undefined) {
+				out.experiment = clone(options.experiment);
+			}
+			if (options.randomValue !== undefined) {
+				out.randomValue = options.randomValue;
+			}
 			return out;
 		},
 		get session() {
@@ -617,6 +689,11 @@ const createCaseRunner = function createCaseRunner(
 			switch (action.type) {
 				case 'start':
 					await session.start();
+					if (options.experiment !== undefined) {
+						await new Promise<void>((resolveTick) => {
+							setTimeout(resolveTick, 0);
+						});
+					}
 					break;
 				case 'capture': {
 					const cap = session.capture();
@@ -1225,6 +1302,40 @@ export const buildSessionParityCases = async function buildSessionParityCases():
 			}
 		);
 		await r.step({ type: 'flush' });
+		cases.push(r.finish());
+	}
+
+	// 16. Experiment: assigns arm, persists across reload, posts one first-layer
+	// impression, and sends experiment: { id, arm } on each command batch.
+	{
+		const r = createCaseRunner(
+			'experiment-first-layer-and-batch',
+			consentScenario,
+			{
+				autoFlush: false,
+				experiment: {
+					arms: {
+						cool: { theme: { colors: { primary: '#2563eb' } } },
+						warm: { theme: { colors: { primary: '#e11d48' } } },
+					},
+					id: 'banner-theme',
+					split: { control: 0, cool: 0, warm: 1 },
+				},
+				place: 'XT',
+				randomValue: 0.25,
+			}
+		);
+		await r.step({ type: 'start' });
+		await r.step({
+			control: 'accept-all',
+			source: 'banner',
+			type: 'press',
+		});
+		await r.step({ type: 'flush' });
+		// Reload over the same store: keeps the assigned arm and sends no second impression
+		// because the first layer is no longer owed after accepting.
+		await r.step({ autoFlush: false, type: 'reload' });
+		await r.step({ type: 'start' });
 		cases.push(r.finish());
 	}
 

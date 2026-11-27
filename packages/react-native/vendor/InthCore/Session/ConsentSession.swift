@@ -90,6 +90,9 @@ public final class ConsentSession: @unchecked Sendable {
     let cachedInitKey: String
     let envelopePrefix: String
     let receiptPrefix: String
+    let experimentKey: String
+    let experimentAssignment: SessionExperimentAssignment?
+    let experimentTheme: SessionExperimentArmTheme?
 
     // Core mutable state (guarded by `lock` for sync reads/writes)
     var status: SessionStatus = .pending
@@ -147,6 +150,10 @@ public final class ConsentSession: @unchecked Sendable {
     var flushWaiters: [CheckedContinuation<Void, Never>] = []
     var listeners: [UUID: @Sendable (SessionView) -> Void] = [:]
     var identityTokenExpiredHandler: (@Sendable () async throws -> String?)?
+    var experimentReported: Set<String> = []
+    var experimentStored: Bool = false
+    var experimentImpressionWarned: Bool = false
+    var pendingImpressionTasks: [Task<Void, Never>] = []
 
     // MARK: - Init
 
@@ -161,9 +168,31 @@ public final class ConsentSession: @unchecked Sendable {
         self.cachedInitKey = isTest ? SessionStorageKey.testCachedInit : SessionStorageKey.cachedInit
         self.envelopePrefix = isTest ? SessionStorageKey.testEnvelopePrefix : SessionStorageKey.envelopePrefix
         self.receiptPrefix = isTest ? SessionStorageKey.testReceiptPrefix : SessionStorageKey.receiptPrefix
+        self.experimentKey = isTest ? SessionStorageKey.testExperiment : SessionStorageKey.experiment
         let outboxKey = isTest ? SessionStorageKey.testOutboxV2 : SessionStorageKey.outboxV2
         self.outbox = SessionOutbox(store: options.store, key: outboxKey)
         self.clearGen = outbox.clearGen
+
+        if let experiment = options.experiment {
+            do {
+                try experiment.validate()
+                let assignment = SessionExperimentEngine.assign(
+                    experiment,
+                    store: options.store,
+                    storageKey: self.experimentKey,
+                    random: options.random
+                )
+                self.experimentAssignment = assignment
+                self.experimentTheme = SessionExperimentEngine.themeFor(experiment, assignment: assignment)
+            } catch {
+                self.experimentAssignment = nil
+                self.experimentTheme = nil
+                options.onDiagnostic?("experiment-invalid", String(describing: error))
+            }
+        } else {
+            self.experimentAssignment = nil
+            self.experimentTheme = nil
+        }
 
         restoreRecordOnInit()
         if options.hydrateCachedInit {
@@ -184,6 +213,10 @@ public final class ConsentSession: @unchecked Sendable {
     public var currentAdapters: [Policy.ResolvedAdapter] { lock.withLock { view?.adapters ?? [] } }
     public var currentStaleRejections: Int { lock.withLock { staleRejections } }
     public var currentOutbox: SessionOutbox { outbox }
+    /// The assigned experiment arm for this session, or `nil` when no experiment is running.
+    public var currentExperiment: SessionExperimentAssignment? { experimentAssignment }
+    /// Theme overrides of the assigned experiment arm, or `nil` for `"control"` or no experiment.
+    public var currentExperimentTheme: SessionExperimentArmTheme? { experimentTheme }
 
     public func currentAdapterRecords(scope: Policy.Scope = .device) -> [Policy.AdapterKind: Policy.StoredAdapterRecord] {
         lock.withLock { mirror.adapters[scope] }
@@ -1492,6 +1525,7 @@ public final class ConsentSession: @unchecked Sendable {
             digestValue = (try? Policy.digest(type: "command", value: command)) ?? "command:error"
         }
         let backendFree = options.transport == nil || options.dryRun
+        let experimentRef = experimentAssignment.map { SessionExperimentRef(id: $0.id, arm: $0.arm) }
         return QueuedAct(
             command: command,
             digest: digestValue,
@@ -1508,7 +1542,8 @@ public final class ConsentSession: @unchecked Sendable {
             createdAt: clock.nowMs(),
             attempts: 0,
             nextAt: 0,
-            status: .queued
+            status: .queued,
+            experiment: experimentRef
         )
     }
 
@@ -1670,13 +1705,13 @@ public final class ConsentSession: @unchecked Sendable {
     // MARK: - Mirror Recomputation, Gates & Persistence
 
     func recompute(persist: Bool = true) {
-        let shouldNotify: Bool = lock.withLock {
+        let (shouldNotify, pendingImpression): (Bool, SessionImpressionRequest?) = lock.withLock {
             guard let policy = view?.policy else {
                 gates = [:]
                 gateInput = nil
                 envelopes.removeAll()
                 envelopeObserved.removeAll()
-                return true
+                return (true, nil)
             }
 
             let stepOnes: [String: SessionStateModel.StepOneSeed] = Dictionary(
@@ -1752,10 +1787,98 @@ public final class ConsentSession: @unchecked Sendable {
             if persist {
                 persistRecordLocked()
             }
-            return true
+            let impression = reportExperimentFirstLayerLocked()
+            return (true, impression)
+        }
+        if let pendingImpression {
+            dispatchExperimentImpression(pendingImpression)
         }
         if shouldNotify {
             notifyListeners()
+        }
+    }
+
+    private func reportExperimentFirstLayerLocked() -> SessionImpressionRequest? {
+        guard let assignment = experimentAssignment,
+              status == .ready,
+              view != nil
+        else { return nil }
+        let key = "\(assignment.id)\u{0000}\(assignment.arm)"
+        guard !experimentReported.contains(key),
+              computeFirstLayerLocked() != .none
+        else { return nil }
+        experimentReported.insert(key)
+        if !experimentStored && options.testContext == nil {
+            experimentStored = true
+            SessionExperimentEngine.persist(
+                assignment,
+                store: options.store,
+                storageKey: experimentKey
+            )
+        }
+        guard !options.dryRun, options.transport != nil else { return nil }
+        let shown = shownForLocked()
+        return SessionImpressionRequest(
+            subjectId: subjectId,
+            property: options.property,
+            experiment: SessionExperimentRef(id: assignment.id, arm: assignment.arm),
+            shown: SessionImpressionShown(
+                age: shown.age,
+                artifact: shown.artifact,
+                language: shown.language,
+                policy: shown.policy,
+                territory: shown.territory
+            ),
+            sdk: options.sdk.isEmpty ? nil : options.sdk
+        )
+    }
+
+    private func dispatchExperimentImpression(_ impression: SessionImpressionRequest) {
+        guard let transport = options.transport else { return }
+        let task = Task { [weak self] in
+            for attempt in 0 ..< 2 {
+                if attempt > 0, self?.lock.withLock({ self?.disposed ?? true }) == true {
+                    return
+                }
+                do {
+                    try await transport.sendImpression(impression)
+                    return
+                } catch let reqErr as SessionRequestError {
+                    if SessionExperimentEngine.warnedImpressionStatuses.contains(reqErr.status),
+                       let self
+                    {
+                        let shouldWarn: Bool = self.lock.withLock {
+                            guard !self.disposed, !self.experimentImpressionWarned else { return false }
+                            self.experimentImpressionWarned = true
+                            return true
+                        }
+                        if shouldWarn {
+                            self.diagnostic("impression-rejected", reqErr.description)
+                        }
+                    }
+                    return
+                } catch {
+                    // Best-effort network failure: retry once, then drop.
+                }
+            }
+        }
+        lock.withLock {
+            pendingImpressionTasks.append(task)
+        }
+    }
+
+    /// Waits for any detached first-layer experiment impression tasks to finish (testing helper).
+    func waitForPendingImpressions() async {
+        while true {
+            let tasks: [Task<Void, Never>] = lock.withLock {
+                let current = pendingImpressionTasks
+                pendingImpressionTasks.removeAll()
+                return current
+            }
+            if tasks.isEmpty { return }
+            for task in tasks {
+                await task.value
+            }
         }
     }
 
