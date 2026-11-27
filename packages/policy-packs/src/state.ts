@@ -641,14 +641,31 @@ const scopeDecisionChanged = function scopeDecisionChanged(
 	);
 };
 
+/**
+ * Whether an earlier part of this act's command was refused. The parts of one
+ * command share its request id; a resent part is a duplicate, not a refusal.
+ */
+const earlierPartRefused = (state: SessionState, act: Act): boolean =>
+	state.log.some(
+		(entry) =>
+			entry.requestId === act.requestId &&
+			!entry.effective &&
+			entry.reason !== 'duplicate'
+	);
+
 const nextScopeAdapters = function nextScopeAdapters(
 	current: Readonly<Partial<Record<AdapterKind, StoredAdapterRecord>>>,
 	act: Act,
 	appliedScope: Scope,
 	seq: number,
-	changed: boolean
+	changed: boolean,
+	wholeCommand: boolean
 ): Readonly<Partial<Record<AdapterKind, StoredAdapterRecord>>> {
-	const carried = appliedScope === act.scope ? (act.adapters ?? []) : [];
+	// Records describe the whole command in the scope it declared: they are
+	// discarded when the act landed in another scope, or when an earlier part
+	// of the command was refused
+	const carried =
+		appliedScope === act.scope && wholeCommand ? (act.adapters ?? []) : [];
 	if (!changed && carried.length === 0) {
 		return current;
 	}
@@ -682,7 +699,8 @@ const commit = function commit(
 		act,
 		scope,
 		seq,
-		changed
+		changed,
+		!earlierPartRefused(state, act)
 	);
 	const adapters =
 		scopeAdapters === state.adapters[scope]

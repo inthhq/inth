@@ -2505,6 +2505,84 @@ export const vectorInputs = function vectorInputs(): Record<
 				},
 				name: 'adapter-record-scope-fallback-discards',
 			},
+			{
+				// One save in three chained parts, built before another tab's
+				// refusal was seen: the middle part is refused, the last takes
+				// effect on its own targets, and the record it carries is not
+				// stored.
+				input: {
+					policy: separatePolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'grant',
+								adapters: [
+									{
+										kind: 'iab-tcf',
+										nativeInput: null,
+										output: 'CP-PARTIAL-OLD',
+										version: '1',
+									},
+								],
+								expectedRevision: 'root',
+								target: { kind: 'purposes', purposes: ['measurement'] },
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'refuse',
+								expectedRevision: 'r1',
+								target: {
+									activity: 'profiling',
+									kind: 'separate',
+									operation: 'ads',
+									purpose: 'marketing',
+								},
+							}),
+						},
+						...(
+							[
+								{ kind: 'purposes', purposes: ['measurement'] },
+								{
+									activity: 'profiling',
+									kind: 'separate',
+									operation: 'ads',
+									purpose: 'marketing',
+								},
+								{
+									activity: 'profiling',
+									kind: 'separate',
+									operation: 'purpose:marketing',
+									purpose: 'marketing',
+								},
+							] satisfies Act['target'][]
+						).map((target, index) => ({
+							act: vact(3 + index, {
+								action: 'grant',
+								...(index === 2 && {
+									adapters: [
+										{
+											kind: 'iab-tcf' as const,
+											nativeInput: null,
+											output: 'CP-PARTIAL-NEW',
+											version: '1',
+										},
+									],
+								}),
+								expectedRevision: index === 0 ? 'r1' : 'pending:save',
+								idempotencyKey: `save#${index}`,
+								observed: {
+									pending: [],
+									revisions: { device: 'r1', 'known-person': 'root' },
+								},
+								requestId: 'save',
+								target,
+							}),
+						})),
+					],
+				},
+				name: 'adapter-record-partial-save-discards',
+			},
 		],
 	};
 };
