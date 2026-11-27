@@ -19,7 +19,7 @@ import {
 	V3_ROUTES,
 } from '@inth/sdk-schema/v3';
 
-import { trimTrailingSlash } from '../transports/v1/v1-routes';
+import { trimTrailingSlash } from '../libs/trim-slash';
 import { readRequestError } from './consent-request-error';
 
 export { ConsentRequestError } from './consent-request-error';

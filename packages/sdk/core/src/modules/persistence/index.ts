@@ -116,7 +116,7 @@ export type {
 	StoredConsentEnvelope,
 	StoredOptOutRecord,
 	StoredVendorChoice,
-} from './record-codec.model';
+} from '../../session/legacy-read/record-codec.model';
 export { resolveStorageKeys } from '../../libs/storage-keys';
 export { STORED_NAMES_CHECK, storedChoiceNames } from '../../libs/storage-keys';
 

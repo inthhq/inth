@@ -34,7 +34,7 @@ import type {
 import type {
 	isPlainRecord,
 	validateExplicitChoice,
-} from '../../consent-record/consent-record-validation.model';
+} from '../../session/legacy-read/record-validation.model';
 import type { OPTIONAL_CONSENT_CATEGORIES } from '../../consent-record/types';
 import { isExperimentAssignment } from '../../libs/experiment-record';
 import type { warnInDevelopment } from '../../libs/is-production';

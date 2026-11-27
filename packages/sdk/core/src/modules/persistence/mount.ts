@@ -32,7 +32,7 @@ import {
 	noticeSinceEpoch,
 	optOutSinceEpoch,
 	vendorChoiceSinceEpoch,
-} from './persistence-epoch.model';
+} from '../../session/legacy-read/epoch.model';
 import {
 	hydrateFromStorage,
 	readStoredRecordsForReconcile,
@@ -53,7 +53,7 @@ import {
 	readStoredOptOutRecordFromCookieHeader,
 	readStoredVendorChoice,
 	readStoredVendorChoiceFromCookieHeader,
-} from './record-storage.store';
+} from '../../session/legacy-read/record-storage.store';
 import { persistenceTools } from './tools';
 import { pageWriterLoader, preloadWriter } from './writer-loader';
 import type { WriterLoader, WriterModule } from './writer-loader';

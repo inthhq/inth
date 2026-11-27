@@ -26,8 +26,4 @@ export const V1_ROUTES = {
 	wording: '/v1/consent/wording',
 } as const;
 
-export const trimTrailingSlash = function trimTrailingSlash(
-	url: string
-): string {
-	return url.replace(/\/+$/u, '');
-};
+export { trimTrailingSlash } from '../../libs/trim-slash';

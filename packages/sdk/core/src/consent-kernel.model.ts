@@ -20,7 +20,8 @@ import type {
 } from '@inth/sdk-schema/types';
 import type { Translations } from '@inth/sdk-translations';
 
-import type { RecordIssue } from './consent-record/consent-record-validation.model';
+import type { RecordIssue } from './session/legacy-read/record-validation.model';
+import type { VendorChoice } from './session/legacy-read/types';
 import type {
 	ConsentSubject,
 	EvaluationPolicy,
@@ -460,24 +461,7 @@ export interface KernelVendorsState {
 	readonly listVersion: string | null;
 }
 
-/**
- * Vendors the subject turned off. A denial list keeps storage empty in the
- * common case and decodes without the vendor list. It has no policy basis
- * and does not expire with the category choice: a denial is protective and
- * stays until the subject changes it or a bulk action clears it.
- */
-export interface VendorChoice {
-	readonly version: 1;
-	/** Epoch milliseconds when the vendor grants were last confirmed. */
-	readonly confirmedAt: number;
-	/**
-	 * Sorted, de-duplicated ids of denied vendors. Empty once every denial
-	 * was lifted; the record keeps its time so a newer "nothing denied"
-	 * decision still wins a merge against an older denial. `null` on the
-	 * snapshot means no vendor decision was ever made.
-	 */
-	readonly denied: readonly string[];
-}
+export type { VendorChoice } from './session/legacy-read/types';
 
 /**
  * Records a hydration boundary can apply without creating a choice.

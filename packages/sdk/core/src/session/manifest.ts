@@ -35,7 +35,7 @@ import type {
 	V3Wording,
 } from '@inth/sdk-schema/v3';
 
-import { trimTrailingSlash } from '../transports/v1/v1-routes';
+import { trimTrailingSlash } from '../libs/trim-slash';
 import { ConsentRequestError, readRequestError } from './consent-request-error';
 import type { FetchLike, V2Transport, V2View } from './transport';
 import { createV2Transport, TEST_CONTEXT_HEADER } from './transport';

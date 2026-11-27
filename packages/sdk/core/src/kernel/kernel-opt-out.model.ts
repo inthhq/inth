@@ -17,7 +17,7 @@ import { consentPending } from '../consent-pending';
 import {
 	stripOptOutDevice,
 	validateOptOutAnswer,
-} from '../consent-record/consent-record-validation.model';
+} from '../session/legacy-read/record-validation.model';
 import {
 	answersHeldOptOut,
 	carryOptOutCategories,

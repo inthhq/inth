@@ -20,7 +20,7 @@ import type {
 	StoredNoticeDismissal,
 	StoredOptOutRecord,
 	StoredVendorChoice,
-} from '../record-codec.model';
+} from '../../../session/legacy-read/record-codec.model';
 import type { RecordStoreTools } from './persistence-writer.model';
 import {
 	encodeNoticeDismissal,

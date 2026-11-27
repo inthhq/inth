@@ -27,7 +27,7 @@ import type {
 	noticeSinceEpoch,
 	optOutSinceEpoch,
 	vendorChoiceSinceEpoch,
-} from '../persistence-epoch.model';
+} from '../../../session/legacy-read/epoch.model';
 import type { StoredRecords } from '../persistence-hydrate.store';
 import type { StorageConfig } from '../persistence.model';
 import type {
@@ -35,7 +35,7 @@ import type {
 	decodeOptOutRecord,
 	decodeVendorChoice,
 	validateStoredConsentEnvelope,
-} from '../record-codec.model';
+} from '../../../session/legacy-read/record-codec.model';
 
 /**
  * First-load functions the write code calls: the storage reads and record

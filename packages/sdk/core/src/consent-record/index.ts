@@ -32,12 +32,12 @@ export {
 	createEvaluationPolicy,
 } from './evaluation-policy.model';
 export type { EvaluationPolicyInput } from './evaluation-policy.model';
-export { normalizeLegacyConsentRecord } from './normalize-legacy-consent-record';
+export { normalizeLegacyConsentRecord } from '../session/legacy-read/normalize-legacy-consent-record';
 export type {
 	LegacyRecordEncoding,
 	NormalizeLegacyOptions,
 	NormalizeLegacyResult,
-} from './normalize-legacy-consent-record';
+} from '../session/legacy-read/normalize-legacy-consent-record';
 export { recordCategoryPatch } from './consent-record.model';
 export type {
 	RecordPatchOptions,
@@ -76,8 +76,8 @@ export {
 	validateExplicitChoice,
 	validateNoticeDismissal,
 	validateOptOutRecord,
-} from './consent-record-validation.model';
+} from '../session/legacy-read/record-validation.model';
 export type {
 	RecordIssue,
 	ValidationResult,
-} from './consent-record-validation.model';
+} from '../session/legacy-read/record-validation.model';

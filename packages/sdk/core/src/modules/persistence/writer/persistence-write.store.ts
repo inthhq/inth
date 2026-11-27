@@ -19,7 +19,7 @@ import type {
 	StoredNoticeDismissal,
 	StoredOptOutRecord,
 	StoredVendorChoice,
-} from '../record-codec.model';
+} from '../../../session/legacy-read/record-codec.model';
 import type { RecordStore } from './persistence-writer.store';
 
 /** Envelope a snapshot's explicit choice serializes to, or `null`. */

@@ -36,18 +36,6 @@
 import { OPT_OUT_RIGHTS } from '@inth/sdk-schema/types';
 
 import {
-	isPlainRecord,
-	ownValue,
-} from '../../consent-record/consent-record-validation.model';
-import { normalizeLegacyConsentRecord } from '../../consent-record/normalize-legacy-consent-record';
-import type { LegacyRecordEncoding } from '../../consent-record/normalize-legacy-consent-record';
-import { unionOptOutCategories } from '../../consent-record/opt-out-rules.model';
-import type {
-	CategoryDecision,
-	ConsentSubject,
-	ExplicitChoice,
-} from '../../consent-record/types';
-import {
 	expandFlatKeys,
 	getRawCookieValue,
 	readCookieValueFromHeader,
@@ -64,7 +52,10 @@ import {
 	noticeSinceEpoch,
 	optOutSinceEpoch,
 	vendorChoiceSinceEpoch,
-} from './persistence-epoch.model';
+} from './epoch.model';
+import { normalizeLegacyConsentRecord } from './normalize-legacy-consent-record';
+import type { LegacyRecordEncoding } from './normalize-legacy-consent-record';
+import { unionOptOutCategories } from './opt-out-categories.model';
 import {
 	decodeClearEpoch,
 	decodeComponent,
@@ -90,6 +81,8 @@ import type {
 	StoredOptOutRecord,
 	StoredVendorChoice,
 } from './record-codec.model';
+import { isPlainRecord, ownValue } from './record-validation.model';
+import type { CategoryDecision, ConsentSubject, ExplicitChoice } from './types';
 
 export type { LegacyRecordEncoding as StoredRecordEncoding };
 

@@ -58,7 +58,7 @@ import {
 	decodeOptOutRecord,
 	decodeVendorChoice,
 	validateStoredConsentEnvelope,
-} from '../modules/persistence/record-codec.model';
+} from '../session/legacy-read/record-codec.model';
 import { buildStoredEnvelope } from '../modules/persistence/writer/persistence-write.store';
 import type { RecordStoreTools } from '../modules/persistence/writer/persistence-writer.model';
 import { createRecordStore } from '../modules/persistence/writer/persistence-writer.store';

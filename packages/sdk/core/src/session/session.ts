@@ -72,11 +72,6 @@ import {
 
 import { warnInDevelopment } from '../libs/is-production';
 import { STORAGE_KEY_V2 } from '../libs/storage-keys';
-import type { StoredConsentEnvelope } from '../modules/persistence/record-codec.model';
-import {
-	encodeStoredConsentEnvelopeCompact,
-	encodeStoredConsentEnvelopeJson,
-} from '../modules/persistence/writer/record-encode.model';
 import { version as sdkVersion } from '../version';
 import type { ClientPolicy, PolicyView } from './client-policy.model';
 import { SUPPORTED_SEMANTICS, toPolicyView } from './client-policy.model';
@@ -102,6 +97,11 @@ import {
 	TEST_EPOCH_STORE,
 } from './epoch';
 import { gateHas } from './gate-has';
+import {
+	encodeStoredConsentEnvelopeCompact,
+	encodeStoredConsentEnvelopeJson,
+} from './legacy-read/envelope-encode.model';
+import type { StoredConsentEnvelope } from './legacy-read/record-codec.model';
 import type { HasTarget, LegacyCondition } from './has';
 import { accountOf } from './identity';
 import type { V3Records } from './legacy-import.model';
