@@ -20,9 +20,8 @@ import {
 /** Input events that end the browser's search for a larger contentful paint. */
 const PAGE_WAKE_EVENTS = ['pointerdown', 'keydown', 'scroll'] as const;
 
-/** Stock surfaces where focus wakes the engine. */
-const SURFACES = `${EARLY_TAP_ROOT},[data-testid="consent-banner-overlay"]`;
-const OVERLAY_SELECTOR = '[data-testid="consent-banner-overlay"]';
+const OVERLAY = '[data-testid="consent-banner-overlay"]';
+const SURFACES = `${EARLY_TAP_ROOT},${OVERLAY}`;
 
 /** Options customizing {@link scheduleDeferredEngine} per framework adapter. */
 export interface ScheduleDeferredEngineOptions {
@@ -99,16 +98,15 @@ export const scheduleDeferredEngine = function scheduleDeferredEngine(
 
 	const queue = earlyTapQueue();
 	if (onTap && queue?.taps) {
-		const notify = () => onTap();
-		queue[EARLY_TAP_NOTIFY_KEY] = notify;
+		queue[EARLY_TAP_NOTIFY_KEY] = onTap;
 		routes.push(() => {
-			if (queue[EARLY_TAP_NOTIFY_KEY] === notify) {
+			if (queue[EARLY_TAP_NOTIFY_KEY] === onTap) {
 				Reflect.deleteProperty(queue, EARLY_TAP_NOTIFY_KEY);
 			}
 		});
-	}
-	if (onTap && queue?.taps?.length) {
-		onTap();
+		if (queue.taps.length) {
+			onTap();
+		}
 	}
 
 	if (listenServerStartFailed) {
@@ -148,21 +146,10 @@ export const scheduleDeferredEngine = function scheduleDeferredEngine(
 		'focusin',
 		(event) => {
 			const target = event.target as Element | null;
-			if (!target) {
-				return;
-			}
-			if (ignoreBannerInput) {
-				if (onBannerPointerDown) {
-					if (target.closest?.(OVERLAY_SELECTOR)) {
-						fire();
-					}
-				} else if (
-					target.closest?.(SURFACES) &&
-					!target.closest?.(EARLY_TAP_ROOT)
-				) {
-					fire();
-				}
-			} else if (target.closest?.(SURFACES)) {
+			if (
+				target?.closest?.(ignoreBannerInput ? OVERLAY : SURFACES) &&
+				(!ignoreBannerInput || !target.closest?.(EARLY_TAP_ROOT))
+			) {
 				fire();
 			}
 		},

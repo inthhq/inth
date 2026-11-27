@@ -72,9 +72,6 @@ export const afterPageLoadIdle = function afterPageLoadIdle(
 		}
 	};
 	const afterLoad = (): void => {
-		if (cancelled) {
-			return;
-		}
 		if (options.waitForPriorityImages) {
 			cancelImages = afterPriorityImages(scheduleIdle);
 		} else {

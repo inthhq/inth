@@ -21,7 +21,6 @@
  */
 import userConfig from '@inth/nextjs/user-config';
 import {
-	commitConfigOf,
 	DeferredConsentShell,
 	engineNeededAtLoad,
 	extractFirstPaint,
@@ -114,9 +113,7 @@ const ClientRoot = (props: InthProviderProps) => {
 	};
 	const resolvedFirstPaint = extractFirstPaint(merged);
 	const plan = useConsentBootPlan((boot) =>
-		planFirstPaintRoot(merged, boot, resolvedFirstPaint, {
-			requireState: true,
-		})
+		planFirstPaintRoot(merged, boot, resolvedFirstPaint, true)
 	);
 	if (plan.kind === 'eager') {
 		const { EagerRoot } = read(loadEngine());
@@ -125,7 +122,7 @@ const ClientRoot = (props: InthProviderProps) => {
 	return (
 		<DeferredConsentShell
 			boot={plan.boot}
-			commit={commitConfigOf(merged)}
+			commit={plan.commit}
 			defer={plan.defer}
 			live={liveRootKey(merged)}
 			loadEngine={loadEngine}

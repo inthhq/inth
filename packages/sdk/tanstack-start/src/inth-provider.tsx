@@ -23,7 +23,6 @@
  *   a statically imported root would.
  */
 import {
-	commitConfigOf,
 	DeferredConsentShell,
 	engineNeededAtLoad,
 	extractFirstPaint,
@@ -105,7 +104,7 @@ const ClientRoot = (props: InthProviderProps) => {
 	return (
 		<DeferredConsentShell
 			boot={plan.boot}
-			commit={commitConfigOf(props)}
+			commit={plan.commit}
 			defer={plan.defer}
 			live={liveRootKey(props)}
 			loadEngine={loadEngine}
