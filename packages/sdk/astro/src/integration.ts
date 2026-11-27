@@ -44,6 +44,7 @@ const RESOLVED_ENGINE_ID = `\0${ENGINE_ID}`;
 
 /** The variable the top-level `projectUrl` defaults to. */
 const PROJECT_URL_ENV = 'PUBLIC_INTH_PROJECT_URL';
+const LEGACY_PROJECT_URL_ENV = 'PUBLIC_C15T_BACKEND_URL';
 const BUILD_ERROR_ENV = 'INTH_ON_BUILD_ERROR';
 const BUILD_MANIFEST_TIMEOUT_MS = 10_000;
 
@@ -762,7 +763,8 @@ const resolveSiteOptions = async function resolveSiteOptions(
 ): Promise<InthResolvedOptions> {
 	const root = config?.root;
 	const projectUrl =
-		options.projectUrl ?? readBuildEnv([PROJECT_URL_ENV], envSource);
+		options.projectUrl ??
+		readBuildEnv([PROJECT_URL_ENV, LEGACY_PROJECT_URL_ENV], envSource);
 	const site = resolveOptions(
 		projectUrl === undefined ? options : { ...options, projectUrl }
 	);

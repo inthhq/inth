@@ -1260,11 +1260,17 @@ const resolveRequest = async function resolveRequest(
 				},
 			};
 			try {
-				const answer = await resolver(
-					mode === 'manifest'
-						? { ...request, manifest: manifestPlace() }
-						: request
-				);
+				let firstPaintRequest: FirstPaintRequest = request;
+				if (mode === 'manifest') {
+					const manifest: { snapshot?: unknown; territory?: string } = {
+						...manifestPlace(),
+					};
+					if (options.manifest !== undefined) {
+						manifest.snapshot = options.manifest;
+					}
+					firstPaintRequest = { ...request, manifest };
+				}
+				const answer = await resolver(firstPaintRequest);
 				return { ...base, initialFirstPaint: answer };
 			} catch (error) {
 				if (remaining() === 0) {

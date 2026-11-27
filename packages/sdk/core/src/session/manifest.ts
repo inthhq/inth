@@ -307,6 +307,12 @@ export interface ManifestTransportOptions {
 	 */
 	territory?: string | null;
 	/**
+	 * A pre-loaded schema-3 manifest (such as a build-time snapshot). Used
+	 * without fetching `/v1/consent/manifest` while it is valid and has not
+	 * been invalidated (for example, on a wording 404).
+	 */
+	snapshot?: V3Manifest;
+	/**
 	 * Manifests shared across transports, such as one per server process;
 	 * each is read again once its `validUntil` passes (when non-null).
 	 */
@@ -345,6 +351,10 @@ export const createManifestTransport = function createManifestTransport(
 	}
 	const cache = options.cache ?? new Map<string, V3Manifest>();
 	const wordingCache = options.wordingCache ?? new Map<string, V3Wording>();
+	let inlineSnapshot: V3Manifest | undefined =
+		options.snapshot === undefined
+			? undefined
+			: parseV3Manifest(options.snapshot);
 
 	const getJson = async function getJson(path: string): Promise<unknown> {
 		const response = await fetchImpl(`${base}${path}`, {
@@ -363,10 +373,24 @@ export const createManifestTransport = function createManifestTransport(
 	): Promise<V3Manifest> {
 		if (!fresh) {
 			const cached = cache.get(base);
-			if (
-				cached &&
-				(cached.validUntil === null || now() <= Date.parse(cached.validUntil))
-			) {
+			const cachedValid =
+				cached !== undefined &&
+				(cached.validUntil === null || now() <= Date.parse(cached.validUntil));
+			const inlineValid =
+				inlineSnapshot !== undefined &&
+				(inlineSnapshot.validUntil === null ||
+					now() <= Date.parse(inlineSnapshot.validUntil));
+			if (inlineValid && inlineSnapshot !== undefined) {
+				if (
+					cachedValid &&
+					cached !== undefined &&
+					Date.parse(cached.issuedAt) > Date.parse(inlineSnapshot.issuedAt)
+				) {
+					return cached;
+				}
+				return inlineSnapshot;
+			}
+			if (cachedValid && cached !== undefined) {
 				return cached;
 			}
 		}
@@ -488,6 +512,7 @@ export const createManifestTransport = function createManifestTransport(
 			return local ?? hosted.init(query);
 		},
 		invalidate() {
+			inlineSnapshot = undefined;
 			cache.delete(base);
 		},
 		state: hosted.state,

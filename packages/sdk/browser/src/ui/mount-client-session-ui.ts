@@ -101,9 +101,6 @@ const warnIgnoredUIOptions = function warnIgnoredUIOptions(
 			`@inth/sdk: UI option \`${name}\` is ignored with the policies contract.`
 		);
 	};
-	if (options.stylesheetUrls !== undefined) {
-		warn('stylesheetUrls');
-	}
 	if (options.trigger !== undefined && options.trigger !== false) {
 		warn('trigger');
 	}
@@ -168,6 +165,9 @@ export const toSessionUIOptions = function toSessionUIOptions(
 	}
 	if (options.css !== undefined) {
 		base.css = options.css;
+	}
+	if (options.stylesheetUrls !== undefined) {
+		base.stylesheetUrls = options.stylesheetUrls;
 	}
 	if (options.styles !== undefined) {
 		base.styles = options.styles;
