@@ -587,18 +587,73 @@ export interface Transition {
 const actKey = (act: Act): string =>
 	act.idempotencyKey ?? `${act.requestId}#${act.step ?? 0}`;
 
+const sameRow = function sameRow(
+	a: Readonly<Record<string, unknown>>,
+	b: Readonly<Record<string, unknown>>
+): boolean {
+	const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+	for (const key of keys) {
+		if (a[key] !== b[key]) {
+			return false;
+		}
+	}
+	return true;
+};
+
+const sameScopeRows = function sameScopeRows<T extends { scope: Scope }>(
+	before: readonly T[],
+	after: readonly T[],
+	scope: Scope
+): boolean {
+	const prev = before.filter((row) => row.scope === scope);
+	const next = after.filter((row) => row.scope === scope);
+	if (prev.length !== next.length) {
+		return false;
+	}
+	for (let i = 0; i < prev.length; i += 1) {
+		if (
+			!sameRow(
+				prev[i] as Readonly<Record<string, unknown>>,
+				next[i] as Readonly<Record<string, unknown>>
+			)
+		) {
+			return false;
+		}
+	}
+	return true;
+};
+
+/**
+ * Whether `after` differs from `before` in any of `scope`'s grants,
+ * refusals, objections, rights or signals, compared by row content.
+ */
+const scopeDecisionChanged = function scopeDecisionChanged(
+	before: SessionState,
+	after: SessionState,
+	scope: Scope
+): boolean {
+	return (
+		!sameScopeRows(before.grants, after.grants, scope) ||
+		!sameScopeRows(before.refusals, after.refusals, scope) ||
+		!sameScopeRows(before.objections, after.objections, scope) ||
+		!sameScopeRows(before.rights, after.rights, scope) ||
+		!sameScopeRows(before.signals, after.signals, scope)
+	);
+};
+
 const nextScopeAdapters = function nextScopeAdapters(
 	current: Readonly<Partial<Record<AdapterKind, StoredAdapterRecord>>>,
 	act: Act,
 	seq: number,
-	changedGrantOrRefusal: boolean
+	changed: boolean
 ): Readonly<Partial<Record<AdapterKind, StoredAdapterRecord>>> {
 	const carried = act.adapters ?? [];
-	if (!changedGrantOrRefusal && carried.length === 0) {
+	if (!changed && carried.length === 0) {
 		return current;
 	}
-	const next: Partial<Record<AdapterKind, StoredAdapterRecord>> =
-		changedGrantOrRefusal ? {} : { ...current };
+	const next: Partial<Record<AdapterKind, StoredAdapterRecord>> = changed
+		? {}
+		: { ...current };
 	for (const record of carried) {
 		next[record.kind] = {
 			nativeInput: record.nativeInput,
@@ -619,19 +674,13 @@ const commit = function commit(
 ): Transition {
 	const seq = state.seq + 1;
 	const revision = `r${seq}`;
-	const grantsChanged =
-		next.grants !== undefined &&
-		(next.grants.length !== state.grants.length ||
-			next.grants.some((g, i) => g !== state.grants[i]));
-	const refusalsChanged =
-		next.refusals !== undefined &&
-		(next.refusals.length !== state.refusals.length ||
-			next.refusals.some((r, i) => r !== state.refusals[i]));
+	const candidate: SessionState = { ...state, ...next };
+	const changed = scopeDecisionChanged(state, candidate, scope);
 	const scopeAdapters = nextScopeAdapters(
 		state.adapters[scope],
 		act,
 		seq,
-		grantsChanged || refusalsChanged
+		changed
 	);
 	const adapters =
 		scopeAdapters === state.adapters[scope]
@@ -640,8 +689,7 @@ const commit = function commit(
 	return {
 		effective: true,
 		state: {
-			...state,
-			...next,
+			...candidate,
 			adapters,
 			lastApplied: {
 				...state.lastApplied,

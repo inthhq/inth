@@ -2081,6 +2081,340 @@ export const vectorInputs = function vectorInputs(): Record<
 				},
 				name: 'adapter-record-keep-and-refused',
 			},
+			{
+				input: {
+					policy: francePolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'grant',
+								adapters: [
+									{
+										kind: 'iab-tcf',
+										nativeInput: '2~89~dv.2577',
+										output: 'CP-OBJ-TC-1',
+										version: '1',
+									},
+								],
+								expectedRevision: 'root',
+								target: { kind: 'purposes', purposes: ['measurement'] },
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'object',
+								expectedRevision: 'r1',
+								target: { kind: 'operations', operations: ['stats'] },
+							}),
+						},
+						{
+							act: vact(3, {
+								action: 'object',
+								adapters: [
+									{
+										kind: 'iab-tcf',
+										nativeInput: null,
+										output: 'CP-OBJ-TC-2',
+										version: '1',
+									},
+								],
+								expectedRevision: 'r2',
+								target: { kind: 'operations', operations: ['stats'] },
+							}),
+						},
+						{
+							act: vact(4, {
+								action: 'lift',
+								expectedRevision: 'r3',
+								target: { kind: 'operations', operations: ['stats'] },
+							}),
+						},
+					],
+				},
+				name: 'adapter-record-drop-on-object-and-lift',
+			},
+			{
+				input: {
+					policy: caTwoStepPolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'grant',
+								adapters: [
+									{
+										kind: 'iab-tcf',
+										nativeInput: null,
+										output: 'CP-RIGHT-TC-1',
+										version: '1',
+									},
+								],
+								expectedRevision: 'root',
+								target: { kind: 'purposes', purposes: ['measurement'] },
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'grant',
+								expectedRevision: 'r1',
+								target: { kind: 'purposes', purposes: ['measurement'] },
+							}),
+						},
+						{
+							act: vact(3, {
+								action: 'opt-out',
+								adapters: [
+									{
+										kind: 'iab-tcf',
+										nativeInput: null,
+										output: 'CP-RIGHT-TC-2',
+										version: '1',
+									},
+								],
+								expectedRevision: 'r2',
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+						},
+						{
+							act: vact(4, {
+								action: 'lift',
+								expectedRevision: 'r3',
+								requestId: 'req-two-step',
+								step: 1,
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+							recordedAt: '2026-05-01T00:01:00Z',
+						},
+						{
+							act: vact(5, {
+								action: 'lift',
+								expectedRevision: 'r4',
+								observed: {
+									pending: [],
+									revisions: { device: 'r3', 'known-person': 'root' },
+								},
+								requestId: 'req-two-step',
+								step: 2,
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+							recordedAt: '2026-05-01T00:02:00Z',
+						},
+						{
+							act: vact(6, {
+								action: 'grant',
+								adapters: [
+									{
+										kind: 'iab-tcf',
+										nativeInput: null,
+										output: 'CP-RIGHT-TC-3',
+										version: '1',
+									},
+								],
+								expectedRevision: 'r5',
+								target: { kind: 'purposes', purposes: ['measurement'] },
+							}),
+						},
+						{
+							act: vact(7, {
+								action: 'opt-out',
+								expectedRevision: 'r6',
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+						},
+					],
+				},
+				name: 'adapter-record-repeat-opt-out-and-two-step-lift',
+			},
+			{
+				input: {
+					policy: limitPolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'grant',
+								adapters: [
+									{
+										kind: 'iab-tcf',
+										nativeInput: null,
+										output: 'CP-LIMIT-TC-1',
+										version: '1',
+									},
+								],
+								expectedRevision: 'root',
+								target: { kind: 'purposes', purposes: ['measurement'] },
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'limit',
+								expectedRevision: 'r1',
+								target: { kind: 'right', right: 'xt-limit:limit-sensitive' },
+							}),
+						},
+						{
+							act: vact(3, {
+								action: 'limit',
+								adapters: [
+									{
+										kind: 'iab-tcf',
+										nativeInput: null,
+										output: 'CP-LIMIT-TC-2',
+										version: '1',
+									},
+								],
+								expectedRevision: 'r2',
+								target: { kind: 'right', right: 'xt-limit:limit-sensitive' },
+							}),
+						},
+						{
+							act: vact(4, {
+								action: 'lift',
+								expectedRevision: 'r3',
+								target: { kind: 'right', right: 'xt-limit:limit-sensitive' },
+							}),
+						},
+					],
+				},
+				name: 'adapter-record-drop-on-limit-and-lift',
+			},
+			{
+				input: {
+					policy: caPolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'grant',
+								adapters: [
+									{
+										kind: 'iab-tcf',
+										nativeInput: null,
+										output: 'CP-SIG-TC-1',
+										version: '1',
+									},
+								],
+								expectedRevision: 'root',
+								target: { kind: 'purposes', purposes: ['measurement'] },
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'signal',
+								expectedRevision: 'r1',
+								source: 'signal',
+								target: {
+									bindings: [{ activity: 'sale', right: 'us-ca:opt-out-sale' }],
+									kind: 'signal',
+									signal: 'gpc',
+								},
+							}),
+						},
+						{
+							act: vact(3, {
+								action: 'grant',
+								adapters: [
+									{
+										kind: 'iab-tcf',
+										nativeInput: null,
+										output: 'CP-SIG-TC-2',
+										version: '1',
+									},
+								],
+								expectedRevision: 'r2',
+								target: { kind: 'purposes', purposes: ['measurement'] },
+							}),
+						},
+						{
+							act: vact(4, {
+								action: 'signal',
+								expectedRevision: 'r3',
+								source: 'signal',
+								target: {
+									bindings: [{ activity: 'sale', right: 'us-ca:opt-out-sale' }],
+									kind: 'signal',
+									signal: 'gpc',
+								},
+							}),
+						},
+						{
+							act: vact(5, {
+								action: 'lift',
+								expectedRevision: 'r3',
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+						},
+					],
+				},
+				name: 'adapter-record-drop-on-signal-and-lift',
+			},
+			{
+				input: {
+					policy: caPolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'grant',
+								adapters: [
+									{
+										kind: 'iab-tcf',
+										nativeInput: '2~89~dv.2577',
+										output: 'CP-KEEP-ALL-TC',
+										version: '1',
+									},
+								],
+								expectedRevision: 'root',
+								target: { kind: 'purposes', purposes: ['measurement'] },
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'acknowledge',
+								expectedRevision: 'r1',
+								target: {
+									kind: 'notice',
+									notice: caDeviceNotice.id,
+									version: caDeviceNotice.version,
+								},
+							}),
+						},
+						{
+							act: vact(3, {
+								action: 'dismiss',
+								expectedRevision: 'r2',
+								target: { kind: 'prompt' },
+							}),
+						},
+						{
+							act: vact(4, {
+								action: 'respond',
+								actor: { type: 'business' },
+								expectedRevision: 'r3',
+								target: { kind: 'prompt' },
+							}),
+						},
+						{
+							act: vact(5, {
+								action: 'grant',
+								expectedRevision: 'r4',
+								target: { kind: 'purposes', purposes: [] },
+							}),
+						},
+						{
+							act: vact(6, {
+								action: 'refuse',
+								expectedRevision: 'r5',
+								target: { kind: 'operations', operations: [] },
+							}),
+						},
+						{
+							act: vact(7, {
+								action: 'object',
+								expectedRevision: 'r6',
+								target: { kind: 'operations', operations: [] },
+							}),
+						},
+					],
+				},
+				name: 'adapter-record-keep-non-decision-acts',
+			},
 		],
 	};
 };
