@@ -15,8 +15,14 @@ import { adapterStyles } from './iab-adapter-styles.model';
 export const mountIABConsentUI = (
 	client: ConsentClient,
 	options: ConsentUIOptions = {}
-): ConsentUIHandle =>
-	mountConsentUI(client, options, {
+): ConsentUIHandle => {
+	if (client.kernel.getSnapshot().contract === 2) {
+		throw new Error(
+			'@inth/sdk/iab-client: `iab` is not supported with the policies contract yet.'
+		);
+	}
+	return mountConsentUI(client, options, {
 		createSurfaces: (ctx) => [createIABSurface(ctx, options)],
 		stylesheet: `${stylesheet}\n${adapterStyles}`,
 	});
+};

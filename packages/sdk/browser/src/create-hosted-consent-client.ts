@@ -13,6 +13,12 @@ import {
 import type { CreateConsentClientContext } from './create-consent-client-with';
 import { readHostedMarker } from './init/hosted-marker';
 
+const hasOwnSessionBackend = (contract: unknown): boolean =>
+	typeof contract === 'object' &&
+	contract !== null &&
+	(contract as { contract?: unknown }).contract === 2 &&
+	(contract as { hasOwnBackend?: unknown }).hasOwnBackend === true;
+
 /**
  * Create a hosted client with no manifest mode selection.
  *
@@ -50,6 +56,19 @@ export const createHostedConsentClient = function createHostedConsentClient(
 		factory = hosted(marked);
 	} else if (typeof mode === 'function') {
 		factory = mode;
+	} else if (
+		options.projectUrl === undefined &&
+		(options.enabled === false || hasOwnSessionBackend(options.contract))
+	) {
+		factory = Object.assign(
+			() => ({
+				init: () =>
+					Promise.reject(
+						new Error('@inth/sdk/hosted: `projectUrl` is required.')
+					),
+			}),
+			{ kind: 'hosted' as const }
+		);
 	} else {
 		({ factory } = hostedMode(options.projectUrl, '@inth/sdk/hosted'));
 	}

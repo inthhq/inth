@@ -457,6 +457,8 @@ export interface RuntimeContract {
 		config: KernelConfig,
 		context: { readonly projectUrl?: string }
 	) => ConsentKernel;
+	/** Whether the contract already carries its own backend URL, transport or offline policy. */
+	readonly hasOwnBackend?: boolean;
 }
 
 export interface ConsentRuntimeOptions {
@@ -698,6 +700,7 @@ export type WithProjectUrl<T, TTesting = ConsentTesting> = T &
 		| { projectUrl: string }
 		| { mode: TTesting | ProviderTransportFactory }
 		| { enabled: false }
+		| { contract: RuntimeContract & { readonly hasOwnBackend: true } }
 	);
 
 /**

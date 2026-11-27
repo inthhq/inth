@@ -37,6 +37,7 @@ import type {
 	Act,
 	Action,
 	ActorInfo,
+	IneffectiveReason,
 	Observed,
 	Scope,
 	SessionState,
@@ -202,6 +203,8 @@ export interface PressedAct {
 	requestId: string;
 	action: Action;
 	effective: boolean | 'pending';
+	/** Reason the local engine refused this act during mirror replay, if any. */
+	localReason?: IneffectiveReason;
 }
 
 /**
@@ -482,6 +485,8 @@ export interface ConsentSessionOptions {
 	autoFlush?: boolean;
 	codeServices?: Readonly<Record<string, Purpose>>;
 	onDiagnostic?: (code: string, detail?: unknown) => void;
+	/** Fired after a visitor's act closes an open gate, once the act is queued and stored. @internal */
+	onRevocation?: (flushing: Promise<void> | null) => void;
 	/** Cross-tab locks (§3.7 rule 6); default `navigator.locks`, `null` uses the storage lease. */
 	locks?: LockManagerLike | null;
 	/** Without Web Locks, where the clear generation lives (§3.7 rule 6); default `indexedDB`. */
@@ -704,6 +709,7 @@ interface Core {
 	/** RequestIds of unconfirmed outbox acts applied in `mirror`. */
 	mirrorPending: readonly string[];
 	localEffective: Map<string, boolean>;
+	localReasons: Map<string, IneffectiveReason>;
 	gates: Map<OperationKey, SessionGateResult>;
 	gateInput: SessionGateInput | null;
 	envelopes: Map<string, Envelope>;
@@ -1213,6 +1219,7 @@ export const createConsentSession = function createConsentSession(
 		localAhead: false,
 		localEffective: new Map(),
 		localGen: 0,
+		localReasons: new Map(),
 		lock: createTabLock({
 			...lockOptions,
 			leaseMs: SENDER_LEASE_MS,
@@ -1832,6 +1839,7 @@ const resetSession = function resetSession(core: Core, clearGen: number): void {
 	core.importRestrictions = [];
 	core.legacyDecisions = {};
 	core.localEffective.clear();
+	core.localReasons.clear();
 	core.mirrorPending = [];
 };
 
@@ -2979,29 +2987,35 @@ const recompute = function recompute(
 	const pendingApplied: string[] = [];
 	const pendingSeen = new Set<string>();
 	core.localEffective.clear();
+	core.localReasons.clear();
 	// Replay unacknowledged acts against the server-seeded mirror. Because the
 	// server's state answer does not list cleared restrictions, the mirror's
 	// covering-restriction check is best effort; the server decides when the
 	// batch arrives.
 	for (const queued of overlay(core)) {
 		let effective = false;
+		let reason: IneffectiveReason | undefined;
 		for (const act of overlayActs(core, state, queued, applied)) {
 			const result = applyCommand(state, act, { policy });
 			({ state } = result);
 			effective ||= result.effective;
+			reason ??= result.effective ? undefined : result.reason;
 		}
-		const { requestId } = queued.command;
+		const { idempotencyKey, requestId } = queued.command;
 		applied.add(requestId);
 		if (
 			effective &&
 			isRestrictive(queued) &&
-			(isOpen(queued) || core.retained.has(queued.command.idempotencyKey)) &&
+			(isOpen(queued) || core.retained.has(idempotencyKey)) &&
 			!pendingSeen.has(requestId)
 		) {
 			pendingSeen.add(requestId);
 			pendingApplied.push(requestId);
 		}
-		core.localEffective.set(queued.command.idempotencyKey, effective);
+		core.localEffective.set(idempotencyKey, effective);
+		if (!effective && reason !== undefined) {
+			core.localReasons.set(idempotencyKey, reason);
+		}
 	}
 	core.mirror = state;
 	core.mirrorPending = pendingApplied;
@@ -4577,6 +4591,68 @@ const refuseForAge = async function refuseForAge(
 		: { ok: false, reason: 'policy-pending' };
 };
 
+const actDurableLocally = (core: Core, act: QueuedAct): boolean =>
+	core.store !== null &&
+	!core.outbox.detached &&
+	!core.outbox
+		.unsaved()
+		.some((u) => u.command.idempotencyKey === act.command.idempotencyKey);
+
+const actSurvived = (core: Core, act: QueuedAct): boolean =>
+	actDurableLocally(core, act) || core.resulting.has(act.command.requestId);
+
+const notifyRevocationIfDurable = function notifyRevocationIfDurable(
+	core: Core,
+	restrictiveBuilt: readonly QueuedAct[]
+): void {
+	const flushing =
+		core.transport !== null && core.options.autoFlush !== false
+			? core.flushing
+			: null;
+	if (restrictiveBuilt.every((act) => actDurableLocally(core, act))) {
+		core.options.onRevocation?.(flushing);
+		return;
+	}
+	if (flushing === null) {
+		diagnostic(core, 'revocation-not-durable', {
+			idempotencyKeys: restrictiveBuilt.map(
+				(act) => act.command.idempotencyKey
+			),
+		});
+		return;
+	}
+	// Storage did not keep the refusal; reload only if the server accepts it.
+	void (async () => {
+		try {
+			await flushing;
+		} catch {
+			// Flush failures leave the refusal unconfirmed below.
+		}
+		if (core.disposed) {
+			return;
+		}
+		if (restrictiveBuilt.every((act) => actSurvived(core, act))) {
+			core.options.onRevocation?.(null);
+			return;
+		}
+		const alreadyRejected = restrictiveBuilt.some(
+			(act) =>
+				core.outbox
+					.all()
+					.find(
+						(a) => a.command.idempotencyKey === act.command.idempotencyKey
+					)?.status === 'rejected'
+		);
+		if (!alreadyRejected) {
+			diagnostic(core, 'revocation-not-durable', {
+				idempotencyKeys: restrictiveBuilt.map(
+					(act) => act.command.idempotencyKey
+				),
+			});
+		}
+	})();
+};
+
 const enqueue = async function enqueue(
 	core: Core,
 	drafts: readonly SubmittedDraft[],
@@ -4585,11 +4661,31 @@ const enqueue = async function enqueue(
 	if (drafts.length === 0) {
 		return [];
 	}
+	const hasRestrictive = drafts.some(
+		(draft) => classifyAction(draft.action) === 'restrictive'
+	);
 	queueSignals(core);
+	const openBefore = hasRestrictive
+		? new Set(
+				[...core.gates.entries()]
+					.filter(
+						([key, entry]) => key !== 'purpose:necessary' && entry.open === true
+					)
+					.map(([key]) => key)
+			)
+		: null;
 	const gpc = (core.options.readGpc ?? readGpc)();
 	// Another age's envelope is not offered (§3.3): an act may name it, but nothing in it was delivered.
 	if (ctx.env && !ageHeld(core)) {
 		noteDelivered(core, ctx.env, ctx.pressed, ctx.surface);
+		for (const draft of drafts) {
+			if (draft.action === 'object' || draft.action === 'lift') {
+				const control = findControl(ctx.env, draft.control);
+				if (control?.kind === 'objection-switch' && control !== ctx.pressed) {
+					noteDelivered(core, ctx.env, control, ctx.surface);
+				}
+			}
+		}
 	}
 	const built: QueuedAct[] = [];
 	const appends: Promise<void>[] = [];
@@ -4602,20 +4698,36 @@ const enqueue = async function enqueue(
 		built.push(act);
 	}
 	recompute(core);
+	const revoked =
+		openBefore !== null &&
+		[...openBefore].some((key) => core.gates.get(key)?.open !== true);
 	const hosted = core.transport !== null;
-	const pressed = built.map((act) => ({
-		action: act.command.action,
-		effective: hosted
-			? ('pending' as const)
-			: (core.localEffective.get(act.command.idempotencyKey) ?? false),
-		requestId: act.command.requestId,
-	}));
+	const pressed = built.map((act) => {
+		const locallyEffective =
+			core.localEffective.get(act.command.idempotencyKey) ?? false;
+		const localReason = locallyEffective
+			? undefined
+			: core.localReasons.get(act.command.idempotencyKey);
+		const entry: PressedAct = {
+			action: act.command.action,
+			effective: hosted ? ('pending' as const) : locallyEffective,
+			requestId: act.command.requestId,
+		};
+		if (localReason !== undefined) {
+			entry.localReason = localReason;
+		}
+		return entry;
+	});
 	// The press resolves once its acts are queued in storage (or kept in memory if it is full).
 	await whileWaiting(core, async () => {
 		await Promise.all(appends);
 		await core.outbox.idle();
 	});
 	autoFlush(core);
+	const restrictiveBuilt = built.filter(isRestrictive);
+	if (revoked && !core.disposed && restrictiveBuilt.length > 0) {
+		notifyRevocationIfDurable(core, restrictiveBuilt);
+	}
 	return pressed;
 };
 
@@ -6538,6 +6650,10 @@ const retryLater = function retryLater(
 			tx.update(act.command.idempotencyKey, {
 				attempts,
 				status: 'undelivered',
+			});
+			diagnostic(core, 'act-undelivered', {
+				idempotencyKey: act.command.idempotencyKey,
+				reason: error instanceof Error ? error.message : String(error),
 			});
 			releaseBodies(core, [act.envelopeHash]);
 			continue;

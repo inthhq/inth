@@ -18,8 +18,13 @@ import { chevron } from '../parts/chevron';
 import {
 	advertisingRow,
 	createCategoryGroup,
+	createCategoryGroupView as createCategoryGroupViewPart,
 } from '../parts/create-category-group';
-import { createSaleRightsRow } from '../parts/create-sale-rights-row';
+import {
+	createRightsRowView as createRightsRowViewPart,
+	createSaleRightsRow,
+	rightsRowTestIds as rightsRowTestIdsPart,
+} from '../parts/create-sale-rights-row';
 import { cx, el } from '../parts/el';
 import type { PartChild } from '../parts/el';
 import type { PartEnv } from '../parts/part-env.model';
@@ -31,11 +36,11 @@ import type { PresentationEntry } from './create-prompt-surface';
  */
 // The presentational parts the contract-2 session UI draws its choices
 // with, from this module, so a contract-2 banner has contract 1's DOM.
-export { createCategoryGroupView } from '../parts/create-category-group';
-export {
-	createRightsRowView,
-	rightsRowTestIds,
-} from '../parts/create-sale-rights-row';
+// Local bindings (not bare `export ... from`) keep Rspack's ESM namespace
+// chunk from omitting their imports from `./0~132.js`.
+export const createCategoryGroupView = createCategoryGroupViewPart;
+export const createRightsRowView = createRightsRowViewPart;
+export const rightsRowTestIds = rightsRowTestIdsPart;
 
 export const presentation: PresentationEntry = {
 	classes: styles,

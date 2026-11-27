@@ -8,6 +8,14 @@ import type { ConsentSessionOptions } from './session';
 /** Session options a runtime passes through; `backendURL` defaults to its `projectUrl`. */
 export type PolicyPacksOptions = Omit<ConsentSessionOptions, 'contract'>;
 
+/** Session options that supply their own backend, transport, or inline policy. */
+export type OwnBackendPolicyPacksOptions = PolicyPacksOptions &
+	(
+		| { backendURL: string }
+		| { transport: NonNullable<PolicyPacksOptions['transport']> }
+		| { policy: NonNullable<PolicyPacksOptions['policy']> }
+	);
+
 /**
  * Run the policy-packs session: `/v1/consent/init` is asked for wire schema 3,
  * and a non-schema-3 answer fails start with closed gates instead of falling
@@ -18,7 +26,11 @@ export type PolicyPacksOptions = Omit<ConsentSessionOptions, 'contract'>;
  * init({ contract: policyPacks(), projectUrl: 'https://your-project.inth.app' });
  * ```
  */
-export const policyPacks = function policyPacks(
+export function policyPacks(
+	options: OwnBackendPolicyPacksOptions
+): RuntimeContract & { readonly hasOwnBackend: true };
+export function policyPacks(options?: PolicyPacksOptions): RuntimeContract;
+export function policyPacks(
 	options: PolicyPacksOptions = {}
 ): RuntimeContract {
 	return {
@@ -28,5 +40,8 @@ export const policyPacks = function policyPacks(
 				...config,
 				session: { backendURL: projectUrl, ...options },
 			}),
+		hasOwnBackend: Boolean(
+			options.backendURL || options.transport || options.policy
+		),
 	};
-};
+}

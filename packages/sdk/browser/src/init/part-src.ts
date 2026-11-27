@@ -8,7 +8,12 @@
 import { version } from '../version';
 
 /** A file the init script or the engine loads next to `inth.js`. */
-export type InitFile = 'hosted' | 'records' | 'choices' | 'choices-dialog';
+export type InitFile =
+	| 'hosted'
+	| 'records'
+	| 'choices'
+	| 'choices-dialog'
+	| 'session';
 
 /** The globals the backend's `/inth.js` sets to each file's URL. */
 const BACKEND_SRC_GLOBALS: Record<InitFile, string> = {
@@ -16,6 +21,7 @@ const BACKEND_SRC_GLOBALS: Record<InitFile, string> = {
 	'choices-dialog': '__inthChoicesDialogSrc',
 	hosted: '__inthHostedSrc',
 	records: '__inthRecordsSrc',
+	session: '__inthSessionSrc',
 };
 
 const CHOICES_FILE = /(?:^|\/)inth\.choices\.js$/u;

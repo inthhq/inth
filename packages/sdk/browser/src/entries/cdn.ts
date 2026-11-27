@@ -15,10 +15,17 @@ import { publishDevToolsLauncher } from '@inth/sdk-ui/utils/devtools-launcher';
 
 import { autoInit, installGlobal } from '../create-global-with';
 import { createHostedGlobal } from '../create-hosted-global';
+import { createSessionFileLoader } from '../ui/load-session-file';
 import { mountConsentUI } from '../ui/mount-consent-ui';
+
+const own =
+	typeof document === 'undefined'
+		? null
+		: (document.currentScript as HTMLScriptElement | null);
 
 const api = installGlobal(
 	createHostedGlobal({
+		loadSessionUI: createSessionFileLoader(own),
 		mountUI: mountConsentUI,
 		pkg: '@inth/sdk',
 		publishDevToolsLauncher,

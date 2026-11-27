@@ -28,6 +28,19 @@ import type {
 /** @internal */
 export interface InternalKernel extends ConsentKernel {
 	/**
+	 * The contract-2 consent session, or `null` before `init()` creates it.
+	 * Absent on contract-1 kernels.
+	 */
+	getSession?: () => unknown;
+	/**
+	 * Subscribe to visitor acts that close an open gate on a contract-2
+	 * session, fired once the refusal is queued and stored. Receives the
+	 * in-flight flush promise when a send was started, else `null`.
+	 */
+	onSessionRevocation?: (
+		listener: (flushing: Promise<void> | null) => void
+	) => () => void;
+	/**
 	 * Apply validated stored records without creating a choice. Emits
 	 * `permissions:changed` when permissions changed and nothing else. Marks
 	 * the lifecycle as started and installs the deadline timer. Hydration

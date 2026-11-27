@@ -344,11 +344,17 @@ export const createRuntimeKernel = function createRuntimeKernel(
 			? Boolean(userConsentIsPromise && initialUser?.externalId)
 			: false;
 
+	const rawModeProjectUrl = (mode as { projectUrl?: unknown }).projectUrl;
+	const modeProjectUrl =
+		typeof rawModeProjectUrl === 'string' && rawModeProjectUrl
+			? rawModeProjectUrl
+			: undefined;
+	const resolvedProjectUrl = options.projectUrl || modeProjectUrl;
 	const create =
 		CONTRACT_TWO_BUILD && options.contract
 			? (config: KernelConfig) =>
 					options.contract?.createKernel(config, {
-						projectUrl: options.projectUrl,
+						projectUrl: resolvedProjectUrl,
 					}) as InternalKernel
 			: createKernel;
 	return create({

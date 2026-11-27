@@ -56,6 +56,9 @@ import type { Theme } from '@inth/sdk-ui/theme';
  */
 export type ConsentModeName = 'hosted' | 'manifest';
 
+/** Named policy contract a script tag can opt into via `data-contract` or `inth.init({ contract })`. */
+export type ConsentContractName = 'policies';
+
 /** A built-in policy pack, by the name `policyRulePresets` exports it under. */
 export type PolicyPresetName = keyof typeof policyRulePresets;
 
@@ -230,6 +233,11 @@ export interface ConsentUIOptions {
 	banner?: boolean | ConsentBannerOptions;
 	/** Render the preference centre. Defaults to `true`. */
 	dialog?: boolean | ConsentDialogOptions;
+	/**
+	 * Handler called when settings are opened while `dialog: false` on a
+	 * policies session.
+	 */
+	onOpenSettings?: () => void;
 	/** Render the floating reopen button. Defaults to `false`. */
 	trigger?: boolean | ConsentTriggerOptions;
 }
@@ -395,7 +403,15 @@ export interface ConsentClientOptions extends ConsentClientBaseOptions {
  * serializable options, transport factories, callbacks, and DOM
  * containers that way.
  */
-export interface ScriptTagClientOptions extends ConsentClientBaseOptions {
+export interface ScriptTagClientOptions extends Omit<
+	ConsentClientBaseOptions,
+	'contract'
+> {
+	/**
+	 * Opt into the policies session contract. Script tags can pass `'policies'`
+	 * (or `data-contract="policies"` on the tag).
+	 */
+	contract?: ConsentClientBaseOptions['contract'] | ConsentContractName;
 	/**
 	 * Transport. A name picks one of the built-in modes; a factory from
 	 * `inth.manifest()` is used as is. Defaults to `manifest` when a
@@ -419,8 +435,10 @@ export interface ScriptTagClientOptions extends ConsentClientBaseOptions {
 /** Options for `@inth/sdk/hosted` and the default `inth.js` bundle. */
 export interface HostedConsentClientOptions extends Omit<
 	ScriptTagClientOptions,
-	'mode' | 'manifest' | 'manifestUrl'
+	'contract' | 'mode' | 'manifest' | 'manifestUrl'
 > {
+	/** `policyPacks()` from `@inth/sdk/hosted` or `@inth/sdk/session`. */
+	contract?: ConsentClientBaseOptions['contract'];
 	/** Defaults to hosted. Factories must have `kind: 'hosted'`. */
 	mode?: 'hosted' | HostedMode | ProviderTransportFactory;
 	/** Hosted bundles do not resolve manifests in the browser. */
@@ -530,9 +548,9 @@ export interface ConsentClient {
 	 *
 	 * @param target - A purpose (`'measurement'`), `{ service }` or
 	 * `{ service, operation }`. A category name or `has()` condition still
-	 * works and is deprecated. The script-tag files (`inth.js` and the
-	 * rest) take a category or condition only; read a vendor there with
-	 * `isVendorAllowed`.
+	 * works and is deprecated. On contract-1 pages, `{ service }` answers
+	 * from the vendor rule (`isVendorAllowed`) in both ESM and script-tag
+	 * builds.
 	 */
 	has: (target: HasTarget | HasCondition<AllConsentNames>) => boolean;
 	/**

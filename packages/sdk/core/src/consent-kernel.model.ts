@@ -1279,6 +1279,8 @@ export interface SaveResult {
 	/** Authoritative effective opt-out returned by the backend, when valid. */
 	optOut?: OptOutAnswer;
 	issues?: RecordIssue[];
+	/** Failure detail when a save is rejected before or during submission. */
+	error?: Error;
 }
 
 /** Result returned by `commands.dismissNotice()`. */

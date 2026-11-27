@@ -26,7 +26,8 @@ export type PresentationModule = typeof card;
 
 /** Load the prompt for a container type. */
 export const importPresentation = (
-	type: ConsentContainer['type']
+	type: ConsentContainer['type'],
+	_nonce?: string
 ): Promise<PresentationModule> => {
 	if (type === 'banner') {
 		return import('../prompt/strip');
@@ -38,16 +39,17 @@ export const importPresentation = (
 };
 
 /** Load the options the prompt shows in place. */
-export const importPanel = (): Promise<typeof panel> =>
+export const importPanel = (_nonce?: string): Promise<typeof panel> =>
 	import('../prompt/panel');
 
 /** Load the "Your Privacy Choices" dialog. */
-export const importDialog = (): Promise<typeof dialog> =>
+export const importDialog = (_nonce?: string): Promise<typeof dialog> =>
 	import('../dialog/dialog');
 
 /** Load the opt-in confirmation, which the dialog host shows. */
-export const importOptInConfirmation = (): Promise<typeof optInConfirmation> =>
-	import('../opt-in-confirmation');
+export const importOptInConfirmation = (
+	_nonce?: string
+): Promise<typeof optInConfirmation> => import('../opt-in-confirmation');
 
 /**
  * Whether the dialog host warms the dialog in idle time while a banner is

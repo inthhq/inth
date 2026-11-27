@@ -16,17 +16,17 @@ import type {
 import {
 	isSyntheticKey,
 	PURPOSES,
-	SEMANTICS_BY_VERSION,
+	SEMANTICS,
 } from '@inth/policy-packs/vocabulary';
 import type { V3InitOutput } from '@inth/sdk-schema/v3';
 
 /**
  * Semantics flags this SDK implements (api.md §3.6). The engine's gate keeps
  * an operation that requires another flag closed (`unsupported-semantics`,
- * D11, §10.12).
+ * D11, §10.12). Import `SEMANTICS` directly (not `SEMANTICS_BY_VERSION['2.0']`)
+ * so IIFE bundlers do not constant-fold the bracket lookup to `undefined`.
  */
-export const SUPPORTED_SEMANTICS: readonly string[] =
-	SEMANTICS_BY_VERSION['2.0'] ?? [];
+export const SUPPORTED_SEMANTICS: readonly string[] = SEMANTICS;
 
 /** `ResolvedPolicy` without `explain`, plus the grant granularity (§2.2). */
 export interface ClientPolicy extends ResolvedPolicy {

@@ -36,7 +36,11 @@ const PKG = '@inth/sdk';
 export const createConsentClient = function createConsentClient(
 	options: WithProjectUrl<ConsentClientOptions>
 ): ConsentClient {
-	return createClient(options, { mountUI: mountConsentUI, pkg: PKG });
+	return createClient(options, {
+		loadSessionUI: () => import('./ui/session-ui'),
+		mountUI: mountConsentUI,
+		pkg: PKG,
+	});
 };
 
 /** Create and start the page's client, mounting the UI unless `ui: false`. */
@@ -58,6 +62,8 @@ export type {
 } from '@inth/sdk-core/events';
 export { hosted } from '@inth/sdk-core/modes';
 export type { HostedMode } from '@inth/sdk-core/modes';
+export { policyPacks } from '@inth/sdk-core/session';
+export type { PolicyPacksOptions } from '@inth/sdk-core/session';
 export {
 	ACTIVATED_ATTRIBUTE,
 	activateGatedScripts,

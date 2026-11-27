@@ -98,7 +98,10 @@ export interface GlobalApiBase {
 	 * @param module - The `createGPP` export of `@inth/sdk/iab/gpp`.
 	 * @internal
 	 */
-	provideGPP: (module: { createGPP: ConsentRuntimeGPPFactory }) => void;
+	provideGPP: (module: {
+		createGPP: ConsentRuntimeGPPFactory;
+		destroyGPPStub?: () => void;
+	}) => void;
 	/**
 	 * Run `[method, ...args]` calls the same way as calls queued before the
 	 * tag loaded, so `window.inth = window.inth || []; inth.push([...])`
@@ -530,15 +533,25 @@ export const createGlobalWith = function createGlobalWith(
 	// Resolved by `inth.gpp.js`. Until then a client's GPP waits; pages
 	// without the add-on never load it.
 	const gppModule = createDeferred<{ createGPP: ConsentRuntimeGPPFactory }>();
+	let gppProvided = false;
+	let cleanupGPPStub: (() => void) | undefined;
 	const clientContext: CreateConsentClientContext = {
 		...context,
 		defaultGPP: true,
+		gppProvided: () => gppProvided,
 		loadGPP: () => gppModule.promise,
+		onGPPRefused: () => {
+			cleanupGPPStub?.();
+		},
 		scriptTag: true,
 	};
-	// Replaced on dispose, so `ready()` and `on()` after a re-init wait for
-	// the new client instead of answering from the disposed one.
-	let clientReady = createDeferred<ConsentClient>();
+	// Created lazily only when `ready()` waits before `init()`, so a throwing
+	// `init()` or `dispose()` never creates an unhandled rejection when nobody
+	// is waiting.
+	let readyClientDeferred: ReturnType<
+		typeof createDeferred<ConsentClient>
+	> | null = null;
+	const pendingInitListeners = new Set<(created: ConsentClient) => void>();
 	const pendingListeners = new Set<(created: ConsentClient) => void>();
 	const queuedConfig: ScriptTagClientOptions[] = [];
 
@@ -580,7 +593,16 @@ export const createGlobalWith = function createGlobalWith(
 			// Keep queued defaults for re-init, including backend-injected
 			// manifests and URLs that are not present on the script tag.
 			client = null;
-			clientReady = createDeferred<ConsentClient>();
+			if (readyClientDeferred) {
+				const cancelled = readyClientDeferred;
+				readyClientDeferred = null;
+				const disposedError = new Error(
+					`${context.pkg ?? '@inth/sdk'}: client was disposed before ready.`
+				);
+				disposedError.name = 'ClientDisposedError';
+				cancelled.reject(disposedError);
+			}
+			pendingInitListeners.clear();
 			pendingListeners.clear();
 		},
 		getDeclaredVendors: () => require().getDeclaredVendors(),
@@ -601,16 +623,32 @@ export const createGlobalWith = function createGlobalWith(
 			const resolved = withInitPrefetch(
 				configs.reduce(mergeClientOptions, scriptOptions)
 			);
-			const created = createClient(resolved, clientContext);
+			let created: ConsentClient;
+			try {
+				created = createClient(resolved, clientContext);
+			} catch (error) {
+				if (readyClientDeferred) {
+					const failed = readyClientDeferred;
+					readyClientDeferred = null;
+					failed.reject(error);
+				}
+				throw error;
+			}
 			// A synchronous ready listener can dispose and replace the deferred.
-			const initializingClientReady = clientReady;
+			const initializingReady = readyClientDeferred;
+			readyClientDeferred = null;
+			const initListeners = [...pendingInitListeners];
+			pendingInitListeners.clear();
 			client = created;
 			for (const attach of pendingListeners) {
 				attach(created);
 			}
 			pendingListeners.clear();
 			created.start();
-			initializingClientReady.resolve(created);
+			initializingReady?.resolve(created);
+			for (const notify of initListeners) {
+				notify(created);
+			}
 			return created;
 		},
 		isVendorAllowed: (vendorId) => require().isVendorAllowed(vendorId),
@@ -633,16 +671,30 @@ export const createGlobalWith = function createGlobalWith(
 			};
 		},
 		onInit(listener) {
+			if (client) {
+				const current = client;
+				let cancelled = false;
+				queueMicrotask(() => {
+					if (!cancelled) {
+						listener(current);
+					}
+				});
+				return function off() {
+					cancelled = true;
+				};
+			}
 			let cancelled = false;
-			const attach = async function attach(): Promise<void> {
-				const resolvedClient = await clientReady.promise;
-				if (!cancelled) {
-					listener(resolvedClient);
-				}
+			const notify = (created: ConsentClient): void => {
+				queueMicrotask(() => {
+					if (!cancelled) {
+						listener(created);
+					}
+				});
 			};
-			void attach();
+			pendingInitListeners.add(notify);
 			return function off() {
 				cancelled = true;
+				pendingInitListeners.delete(notify);
 			};
 		},
 		openDialog: () => {
@@ -654,6 +706,18 @@ export const createGlobalWith = function createGlobalWith(
 			require().processIframes();
 		},
 		provideGPP(module) {
+			gppProvided = true;
+			cleanupGPPStub = module.destroyGPPStub;
+			if (
+				client &&
+				client.getSnapshot().contract === 2 &&
+				client.options.gpp !== false
+			) {
+				cleanupGPPStub?.();
+				throw new Error(
+					`${context.pkg ?? '@inth/sdk'}: \`gpp\` is not supported with the policies contract yet.`
+				);
+			}
 			gppModule.resolve(module);
 		},
 		publishDevToolsLauncher: context.publishDevToolsLauncher,
@@ -662,7 +726,11 @@ export const createGlobalWith = function createGlobalWith(
 			return calls.length;
 		},
 		async ready() {
-			const resolvedClient = await clientReady.promise;
+			if (client) {
+				return client.ready();
+			}
+			readyClientDeferred ??= createDeferred<ConsentClient>();
+			const resolvedClient = await readyClientDeferred.promise;
 			return resolvedClient.ready();
 		},
 		rejectAll: () => require().rejectAll(),

@@ -21,6 +21,12 @@ export type {
 	PageAction,
 } from './create-consent-client-with';
 
+const hasOwnSessionBackend = (contract: unknown): boolean =>
+	typeof contract === 'object' &&
+	contract !== null &&
+	(contract as { contract?: unknown }).contract === 2 &&
+	(contract as { hasOwnBackend?: unknown }).hasOwnBackend === true;
+
 /**
  * Read the transport from the options: a factory such as `manifest()`, a
  * `testing()` value, or the hosted backend at `projectUrl` for `hosted()`
@@ -43,8 +49,11 @@ const resolveMode = function resolveMode(
 			`${pkg}: \`mode\` must be hosted() or manifest() from ${pkg}, or testing() from @inth/sdk/testing. Mode names like ${JSON.stringify(mode)} work only in the script-tag builds.`
 		);
 	}
-	if (options.projectUrl === undefined && options.enabled === false) {
-		// Disabled: nothing inits until the page enables it.
+	if (
+		options.projectUrl === undefined &&
+		(options.enabled === false || hasOwnSessionBackend(options.contract))
+	) {
+		// Disabled or self-backed session: contract-1 transport is never used.
 		return {
 			factory: Object.assign(
 				() => ({

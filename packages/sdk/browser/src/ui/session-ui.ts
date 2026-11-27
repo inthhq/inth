@@ -141,6 +141,10 @@ interface SessionUIBaseOptions {
 	 * its regime's one in its footer.
 	 */
 	legalLinks?: LegalLinks;
+	/** Called whenever the active rendered surface changes (`'none' | 'banner' | 'dialog'`). */
+	onActiveUIChange?: (ui: 'none' | 'banner' | 'dialog') => void;
+	/** Called when the settings surface is opened, before its dialog chunk finishes loading. @internal */
+	onSettingsOpen?: () => void;
 }
 
 export type SessionUIOptions = SessionUIBaseOptions &
@@ -157,17 +161,25 @@ export type SessionUIOptions = SessionUIBaseOptions &
 				 * Opens the page's own settings, which must render every
 				 * objection switch (§4.6). The settings link and the banner's
 				 * settings button call it; without it the settings link
-				 * delivers nothing.
+				 * delivers nothing and attempting to open preferences warns once.
 				 */
-				onOpenSettings: () => void;
+				onOpenSettings?: () => void;
 		  }
 	);
 
 export interface SessionUIHandle {
 	host: HTMLElement;
 	controller: SurfaceController;
+	/** Current active surface rendered by this UI (`'none' | 'banner' | 'dialog'`). */
+	getActiveUI: () => 'none' | 'banner' | 'dialog';
 	/** Opens the "Your Privacy Choices" dialog. */
 	openSettings: () => void;
+	/** Closes the "Your Privacy Choices" dialog and drops its draft. */
+	closeSettings: () => void;
+	/** Closes both the dialog and any open banner immediately. */
+	closeSurfaces: () => void;
+	/** Reopens the banner when the envelope owes a first layer; returns whether it opened. */
+	showBanner: () => boolean;
 	destroy: () => void;
 }
 
@@ -325,11 +337,17 @@ export const mountSessionUI = function mountSessionUI(
 		viewportWidth: window.innerWidth,
 	});
 	const openOwn = ownSettings ? undefined : options.onOpenSettings;
-	if (!(ownSettings || openOwn)) {
-		console.error(
-			'@inth/sdk: mountSessionUI with dialog: false needs onOpenSettings; the settings link delivers nothing without it.'
+	let warnedNoSettings = false;
+	const warnNoSettings = (): void => {
+		if (warnedNoSettings) {
+			return;
+		}
+		warnedNoSettings = true;
+		// oxlint-disable-next-line no-console -- Authoring-time diagnostic.
+		console.warn(
+			'@inth/sdk: `dialog: false` has no `onOpenSettings` handler; preferences cannot be opened.'
 		);
-	}
+	};
 	const styleText = [
 		stylesOn ? `${stylesheet}\n${SESSION_CSS}` : '',
 		options.theme ? generateThemeCSS(options.theme) : '',
@@ -431,7 +449,7 @@ export const mountSessionUI = function mountSessionUI(
 		}
 		load(
 			`container:${type}`,
-			() => importPresentation(type),
+			() => importPresentation(type, options.nonce),
 			(part) => containers.set(type, part.presentation.classes),
 			'consent banner'
 		);
@@ -442,7 +460,7 @@ export const mountSessionUI = function mountSessionUI(
 		}
 		load(
 			'choices',
-			importPanel,
+			() => importPanel(options.nonce),
 			(part) => {
 				panelModule = part;
 			},
@@ -455,7 +473,7 @@ export const mountSessionUI = function mountSessionUI(
 		}
 		load(
 			'dialog',
-			importDialog,
+			() => importDialog(options.nonce),
 			(part) => {
 				dialogModule = part;
 			},
@@ -522,7 +540,11 @@ export const mountSessionUI = function mountSessionUI(
 		},
 		openSettings() {
 			if (!ownSettings) {
-				openOwn?.();
+				if (openOwn) {
+					openOwn();
+				} else {
+					warnNoSettings();
+				}
 				return;
 			}
 			if (dialogOpen) {
@@ -534,6 +556,7 @@ export const mountSessionUI = function mountSessionUI(
 			expanded = false;
 			cancelPendingOpen();
 			dialogOpen = true;
+			options.onSettingsOpen?.();
 			controller.settingsOpened();
 			loadDialog();
 			repaint.render();
@@ -569,7 +592,11 @@ export const mountSessionUI = function mountSessionUI(
 		},
 		openSettings() {
 			if (!ownSettings) {
-				openOwn?.();
+				if (openOwn) {
+					openOwn();
+				} else {
+					warnNoSettings();
+				}
 				return;
 			}
 			const state = controller.getState();
@@ -1290,8 +1317,35 @@ export const mountSessionUI = function mountSessionUI(
 
 	let rendering = false;
 	let renderAgain = false;
+	let batching = false;
+	let lastActiveUI: 'none' | 'banner' | 'dialog' | null = null;
+	const activeUIOf = (state: SurfaceState): 'none' | 'banner' | 'dialog' => {
+		if (
+			ownSettings &&
+			dialogOpen &&
+			state.envelope !== null &&
+			dialogEl?.isConnected === true
+		) {
+			return 'dialog';
+		}
+		if (
+			showBanner &&
+			!dialogOpen &&
+			(bannerPhase === 'shown' || bannerPhase === 'leaving') &&
+			bannerEl?.isConnected === true
+		) {
+			return 'banner';
+		}
+		return 'none';
+	};
+	const notifyActiveUI = (next: 'none' | 'banner' | 'dialog'): void => {
+		if (next !== lastActiveUI) {
+			lastActiveUI = next;
+			options.onActiveUIChange?.(next);
+		}
+	};
 	const render = function render(): void {
-		if (destroyed) {
+		if (destroyed || batching) {
 			return;
 		}
 		if (rendering) {
@@ -1299,6 +1353,7 @@ export const mountSessionUI = function mountSessionUI(
 			return;
 		}
 		rendering = true;
+		let renderedUI: 'none' | 'banner' | 'dialog' = 'none';
 		try {
 			const state = controller.getState();
 			views.reset();
@@ -1328,13 +1383,16 @@ export const mountSessionUI = function mountSessionUI(
 			}
 			sync();
 			effects(state, banner, dialog);
+			renderedUI = activeUIOf(state);
 		} finally {
 			rendering = false;
 		}
 		if (renderAgain) {
 			renderAgain = false;
 			render();
+			return;
 		}
+		notifyActiveUI(renderedUI);
 	};
 
 	// Escape closes a rights row's open question first; then it folds the
@@ -1378,9 +1436,60 @@ export const mountSessionUI = function mountSessionUI(
 	const unsubscribe = controller.subscribe(render);
 	render();
 
+	const closeSurfaces = (): void => {
+		if (destroyed) {
+			return;
+		}
+		batching = true;
+		try {
+			dialogOpen = false;
+			sheet = null;
+			bannerPhase = 'hidden';
+			lastShown = null;
+			controller.hideBanner();
+			releaseHold(false);
+			controller.closeSettings(dialogHost);
+		} finally {
+			batching = false;
+		}
+		render();
+	};
+	const showBannerSurface = (): boolean => {
+		if (destroyed) {
+			return false;
+		}
+		if (showBanner) {
+			batching = true;
+			let opened = false;
+			try {
+				opened = controller.showBanner();
+				if (opened) {
+					dialogOpen = false;
+					sheet = null;
+					bannerPhase = 'shown';
+				}
+			} finally {
+				batching = false;
+			}
+			if (opened) {
+				render();
+				return true;
+			}
+		}
+		// No first layer is owed (or banner: false): open settings so sites'
+		// "Manage cookies" links still let the visitor change their choice.
+		dialogHost.openSettings();
+		return false;
+	};
+
 	return {
+		closeSettings: () => controller.closeSettings(dialogHost),
+		closeSurfaces,
 		controller,
 		destroy() {
+			if (destroyed) {
+				return;
+			}
 			destroyed = true;
 			document.removeEventListener('keydown', onKeyDown);
 			unsubscribe();
@@ -1408,8 +1517,13 @@ export const mountSessionUI = function mountSessionUI(
 			controller.dispose();
 			ui.releaseScheme();
 			ui.host.remove();
+			bannerEl = null;
+			dialogEl = null;
+			notifyActiveUI('none');
 		},
+		getActiveUI: () => (destroyed ? 'none' : activeUIOf(controller.getState())),
 		host: ui.host,
 		openSettings: () => dialogHost.openSettings(),
+		showBanner: showBannerSurface,
 	};
 };

@@ -19,7 +19,8 @@ import * as banner from '../prompt/strip';
 import type { PresentationModule } from './load';
 
 export const importPresentation = (
-	type: ConsentContainer['type']
+	type: ConsentContainer['type'],
+	_nonce?: string
 ): Promise<PresentationModule> => {
 	if (type === 'banner') {
 		return Promise.resolve(banner);
@@ -27,13 +28,15 @@ export const importPresentation = (
 	return Promise.resolve(type === 'drawer' ? drawer : card);
 };
 
-export const importPanel = (): Promise<typeof panel> => Promise.resolve(panel);
+export const importPanel = (_nonce?: string): Promise<typeof panel> =>
+	Promise.resolve(panel);
 
-export const importDialog = (): Promise<typeof dialog> =>
+export const importDialog = (_nonce?: string): Promise<typeof dialog> =>
 	Promise.resolve(dialog);
 
-export const importOptInConfirmation = (): Promise<typeof optInConfirmation> =>
-	Promise.resolve(optInConfirmation);
+export const importOptInConfirmation = (
+	_nonce?: string
+): Promise<typeof optInConfirmation> => Promise.resolve(optInConfirmation);
 
 /** One file: the dialog is here already, and warming it costs nothing. */
 export const warmsDialogWithBanner = true;

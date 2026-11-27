@@ -34,31 +34,38 @@ const own =
 		? null
 		: (document.currentScript as HTMLScriptElement | null);
 
-const nonce = (): string | undefined => own?.nonce || undefined;
+const resolveNonce = (explicit?: string): string | undefined =>
+	explicit || own?.nonce || undefined;
 
 const choicesSrc = (): string | null =>
 	partSrc('choices', adoptedBoot()?.script, own?.src);
 
-const load = (): Promise<ChoicesFile> => {
+const load = (explicitNonce?: string): Promise<ChoicesFile> => {
 	const src = choicesSrc();
 	if (!src) {
 		return Promise.reject(
 			new Error('@inth/sdk: no URL for inth.choices.js is known.')
 		);
 	}
-	return loadChoicesFile({ engine, nonce: nonce(), src, version });
+	return loadChoicesFile({
+		engine,
+		nonce: resolveNonce(explicitNonce),
+		src,
+		version,
+	});
 };
 
 /** URLs a preload hint was added for, so each gets one. */
 const preloaded = new Set<string>();
 
-const loadDialog = (): Promise<DialogFile> => {
+const loadDialog = (explicitNonce?: string): Promise<DialogFile> => {
 	const src = choicesDialogSrc(adoptedBoot()?.script, choicesSrc());
 	if (!src) {
 		return Promise.reject(
 			new Error('@inth/sdk: no URL for inth.choices-dialog.js is known.')
 		);
 	}
+	const nonce = resolveNonce(explicitNonce);
 	if (!(hasChoicesFile(version) || preloaded.has(src))) {
 		// The dialog is the first part the page needs (a link opened it, or
 		// a confirmation is owed): fetch it beside the choices file rather
@@ -68,34 +75,35 @@ const loadDialog = (): Promise<DialogFile> => {
 		link.rel = 'preload';
 		link.as = 'script';
 		link.href = src;
-		const value = nonce();
-		if (value) {
-			link.nonce = value;
+		if (nonce) {
+			link.nonce = nonce;
 		}
 		document.head.append(link);
 	}
-	return load().then((file) => file.loadDialog({ nonce: nonce(), src }));
+	return load(nonce).then((file) => file.loadDialog({ nonce, src }));
 };
 
 export const importPresentation = (
-	type: ConsentContainer['type']
+	type: ConsentContainer['type'],
+	nonce?: string
 ): Promise<PresentationModule> =>
-	load().then((file) => {
+	load(nonce).then((file) => {
 		if (type === 'banner') {
 			return file.banner;
 		}
 		return type === 'drawer' ? file.drawer : file.card;
 	});
 
-export const importPanel = (): Promise<ChoicesFile['panel']> =>
-	load().then((file) => file.panel);
+export const importPanel = (nonce?: string): Promise<ChoicesFile['panel']> =>
+	load(nonce).then((file) => file.panel);
 
-export const importDialog = (): Promise<DialogFile['dialog']> =>
-	loadDialog().then((file) => file.dialog);
+export const importDialog = (nonce?: string): Promise<DialogFile['dialog']> =>
+	loadDialog(nonce).then((file) => file.dialog);
 
-export const importOptInConfirmation = (): Promise<
-	DialogFile['optInConfirmation']
-> => loadDialog().then((file) => file.optInConfirmation);
+export const importOptInConfirmation = (
+	nonce?: string
+): Promise<DialogFile['optInConfirmation']> =>
+	loadDialog(nonce).then((file) => file.optInConfirmation);
 
 /**
  * The dialog is a file of its own here: a banner shown on a first visit

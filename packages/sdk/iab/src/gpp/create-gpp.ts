@@ -353,5 +353,10 @@ export const createGPPRuntime = function createGPPRuntime(
 export const createGPP = function createGPP(
 	options: CreateGPPOptions
 ): GPPHandle {
+	if (options.kernel.getSnapshot().contract === 2) {
+		throw new Error(
+			'@inth/sdk/iab/gpp: `gpp` is not supported with the policies contract yet.'
+		);
+	}
 	return createGPPRuntime(options, { parseTCFEUSection });
 };

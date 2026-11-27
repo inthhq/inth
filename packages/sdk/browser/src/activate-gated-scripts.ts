@@ -95,11 +95,12 @@ const createReplacement = function createReplacement(
 };
 
 /**
- * Inert tags with a gate attribute, v2 names or aliases, not yet handled.
- * A script build runs contract 1 only.
+ * Inert tags with a gate attribute not yet handled. Contract 2 pages match
+ * every policy gate attribute; contract 1 pages match `data-inth-category`
+ * only, so tags carrying only contract-2 or vendor attributes stay untouched.
  */
-const inertSelector = (): string =>
-	CONTRACT_TWO_BUILD
+const inertSelector = (contract: ConsentSnapshot['contract']): string =>
+	CONTRACT_TWO_BUILD && contract === 2
 		? SCRIPT_TAG_GATE_ATTRIBUTES.map(
 				(name) =>
 					`script[type="text/plain"][${name}]:not([${ACTIVATED_ATTRIBUTE}])`
@@ -245,7 +246,7 @@ export const createGatedScriptActivator = function createGatedScriptActivator(
 		};
 		let activated = 0;
 		try {
-			const selector = inertSelector();
+			const selector = inertSelector(getSnapshot().contract);
 			// Untrusted tags are marked, so each is refused (and reported) once
 			// and cannot add a category to the UI.
 			const scope = root ?? document;

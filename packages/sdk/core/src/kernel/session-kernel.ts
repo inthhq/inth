@@ -9,7 +9,11 @@
  * which reads storage and listens to other tabs, is created by
  * `commands.init()`.
  */
-import { isPurpose } from '@inth/policy-packs/vocabulary';
+import type { Control } from '@inth/policy-packs/envelope';
+import { migratedDenial } from '@inth/policy-packs/gate';
+import { restrictionCovers } from '@inth/policy-packs/state';
+import type { OperationKey, Purpose } from '@inth/policy-packs/types';
+import { isPurpose, syntheticKey } from '@inth/policy-packs/vocabulary';
 import { isV3AgeRange } from '@inth/sdk-schema/v3';
 
 import type {
@@ -23,6 +27,8 @@ import type {
 	OptInResult,
 	OptOutRecord,
 	OptOutResult,
+	RecordIssue,
+	SaveResult,
 	SaveUISource,
 	SiteAge,
 } from '../consent-kernel.model';
@@ -93,10 +99,25 @@ const sortedCategories = (
 ): AllConsentNames[] | null =>
 	categories.length > 0 ? [...new Set(categories)].sort() : null;
 
+const sameCategories = (
+	left: readonly AllConsentNames[] | null,
+	right: readonly AllConsentNames[] | null
+): boolean =>
+	left === right ||
+	(left !== null &&
+		right !== null &&
+		left.length === right.length &&
+		left.every((category, index) => category === right[index]));
+
 /** The records a contract-2 kernel hydrates may also hold a v3 opt-out record (§3.8). */
 type SessionHydrationRecords = HydrationRecords & {
 	optOut?: V3OptOutRecord | null;
 };
+
+/** Internal kernel returned by {@link createSessionKernel}. @internal */
+export interface SessionInternalKernel extends InternalKernel {
+	getSession: () => ConsentSession | null;
+}
 
 /**
  * Create a contract-2 kernel. Pure: no I/O until `commands.init()`.
@@ -105,7 +126,7 @@ type SessionHydrationRecords = HydrationRecords & {
 export const createSessionKernel = function createSessionKernel(
 	config: SessionKernelConfig,
 	seams: SessionKernelSeams = {}
-): InternalKernel {
+): SessionInternalKernel {
 	registerContractTwoHas(gateHas);
 	registerContractTwoTap(contractTwoTapApplies);
 	const createSession = seams.createSession ?? createConsentSession;
@@ -131,7 +152,9 @@ export const createSessionKernel = function createSessionKernel(
 	/** A recorded subject id hydrated or set before `init()` created the session. */
 	let pendingSubjectId: string | undefined;
 	let disposed = false;
+	let commandsUnconfigured = false;
 	let now = config.now ?? Date.now();
+	const revocationListeners = new Set<(flushing: Promise<void> | null) => void>();
 
 	const input = () => ({
 		activeUI,
@@ -176,10 +199,73 @@ export const createSessionKernel = function createSessionKernel(
 		}
 	};
 
-	const purposeSwitches = () =>
-		(session?.envelope?.controls ?? []).filter(
-			(c) => c.kind === 'purpose-switch' && c.purposes?.length === 1
+	const purposeSwitches = (current: ConsentSession | null = session) =>
+		(current?.envelope?.controls ?? []).filter(
+			(c) =>
+				c.kind === 'purpose-switch' &&
+				c.purposes?.length === 1 &&
+				c.disabled !== true
 		);
+
+	const hasOperation = (current: ConsentSession, op: OperationKey): boolean => {
+		const slash = op.indexOf('/');
+		if (slash !== -1) {
+			return current.has({
+				operation: op.slice(slash + 1),
+				service: op.slice(0, slash),
+			});
+		}
+		return current.has({ service: op });
+	};
+
+	/** Resolve a vendor key against offered enabled switches by operation key or vendor id. */
+	const resolveVendorControls = (
+		current: ConsentSession,
+		vendorKey: string
+	):
+		| { ok: true; controls: Control[]; operation: OperationKey }
+		| { ok: false; code: RecordIssue['code']; message: string } => {
+		const enabled = (current.envelope?.controls ?? []).filter(
+			(c) =>
+				(c.kind === 'operation-switch' || c.kind === 'objection-switch') &&
+				c.disabled !== true &&
+				c.operation !== undefined
+		);
+		const seen = new Set<string>();
+		const matched: Control[] = [];
+		for (const control of enabled) {
+			if (
+				(control.operation === vendorKey || control.vendor === vendorKey) &&
+				!seen.has(control.id)
+			) {
+				seen.add(control.id);
+				matched.push(control);
+			}
+		}
+		if (matched.length === 0) {
+			return {
+				code: 'out-of-scope',
+				message: `Cannot save decision for vendor "${vendorKey}": the active policy has no individual control for it.`,
+				ok: false,
+			};
+		}
+		const operations = [
+			...new Set(
+				matched
+					.map((c) => c.operation)
+					.filter((op): op is OperationKey => op !== undefined)
+			),
+		];
+		const [onlyOperation] = operations;
+		if (!onlyOperation || operations.length > 1) {
+			return {
+				code: 'invalid-value',
+				message: `Cannot save decision for vendor "${vendorKey}": ambiguous across multiple controls (${operations.join(', ')}).`,
+				ok: false,
+			};
+		}
+		return { controls: matched, ok: true, operation: onlyOperation };
+	};
 
 	/** Stages purpose values on the envelope's purpose switches. */
 	const stage = function stage(values: Partial<ConsentState>): void {
@@ -195,24 +281,239 @@ export const createSessionKernel = function createSessionKernel(
 		}
 	};
 
+	type PlannedSave =
+		| {
+				ok: true;
+				draft: Map<string, boolean>;
+				overlappingObjectOff: Control[];
+				expectedPurposes: Map<Purpose, boolean>;
+				expectedVendors: Map<
+					string,
+					{ operation: OperationKey; value: boolean }
+				>;
+				deniedOperations: Set<OperationKey>;
+		  }
+		| { ok: false; error: Error; issues: RecordIssue[] };
+
+	/**
+	 * Validate and translate purpose and vendor decisions into a save plan
+	 * before anything is staged. Fails atomically with issues naming every key
+	 * that cannot take effect.
+	 */
+	// oxlint-disable-next-line complexity, max-lines-per-function -- Validates purposes, vendors, conflicts and objection ordering atomically.
+	const planSaveDraft = function planSaveDraft(
+		current: ConsentSession,
+		values: Partial<ConsentState> | undefined,
+		vendors: Readonly<Record<string, boolean>> | undefined
+	): PlannedSave {
+		const issues: RecordIssue[] = [];
+		const messages: string[] = [];
+		const draft = new Map<string, boolean>();
+		const expectedPurposes = new Map<Purpose, boolean>();
+		const expectedVendors = new Map<
+			string,
+			{ operation: OperationKey; value: boolean }
+		>();
+		const deniedOperations = new Set<OperationKey>();
+		const refusedPurposes = new Set<Purpose>();
+		const grantedPurposes = new Set<Purpose>();
+		const { policy } = current;
+
+		if (values) {
+			const switches = purposeSwitches(current);
+			for (const [key, value] of Object.entries(values)) {
+				if (key === 'vendors' || value === undefined) {
+					continue;
+				}
+				if (typeof value !== 'boolean') {
+					issues.push({ code: 'invalid-boolean', path: key });
+					messages.push(`Invalid boolean for purpose "${key}".`);
+					continue;
+				}
+				if (!isPurpose(key)) {
+					issues.push({ code: 'unknown-key', path: key });
+					messages.push(`Unknown purpose "${key}".`);
+					continue;
+				}
+				if (key === 'necessary') {
+					if (value && current.has('necessary')) {
+						expectedPurposes.set('necessary', true);
+						continue;
+					}
+					issues.push({ code: 'out-of-scope', path: 'necessary' });
+					messages.push('Cannot turn off strictly necessary purpose.');
+					continue;
+				}
+				const control = switches.find((c) => c.purposes?.[0] === key);
+				if (!control) {
+					issues.push({ code: 'out-of-scope', path: key });
+					messages.push(
+						`Cannot save decision for purpose "${key}": the active policy has no enabled switch for it.`
+					);
+					continue;
+				}
+				draft.set(control.id, value);
+				expectedPurposes.set(key, value);
+				if (value) {
+					grantedPurposes.add(key);
+				} else {
+					refusedPurposes.add(key);
+				}
+			}
+		}
+
+		const vendorControlTargets = new Map<
+			string,
+			{ control: Control; value: boolean; vendorKey: string }
+		>();
+		const objectionOffControls: Control[] = [];
+		const expandingVendorOps: OperationKey[] = [];
+
+		if (vendors) {
+			for (const [vendorKey, value] of Object.entries(vendors)) {
+				if (value === undefined) {
+					continue;
+				}
+				if (typeof value !== 'boolean') {
+					issues.push({ code: 'invalid-boolean', path: `vendors.${vendorKey}` });
+					messages.push(`Invalid boolean for vendor "${vendorKey}".`);
+					continue;
+				}
+				const resolved = resolveVendorControls(current, vendorKey);
+				if (!resolved.ok) {
+					issues.push({ code: resolved.code, path: `vendors.${vendorKey}` });
+					messages.push(resolved.message);
+					continue;
+				}
+				let blockedByPurpose = false;
+				if (value) {
+					for (const control of resolved.controls) {
+						const { operation } = control;
+						if (control.kind !== 'operation-switch' || !operation) {
+							continue;
+						}
+						const covered = [...refusedPurposes].some((p) =>
+							policy
+								? restrictionCovers(policy, syntheticKey(p), operation)
+								: control.purposes?.includes(p) === true
+						);
+						if (covered) {
+							blockedByPurpose = true;
+							break;
+						}
+					}
+				}
+				if (blockedByPurpose) {
+					issues.push({ code: 'invalid-value', path: `vendors.${vendorKey}` });
+					messages.push(
+						`Cannot grant vendor "${vendorKey}" while its purpose is refused in the same save.`
+					);
+					continue;
+				}
+				let conflict = false;
+				for (const control of resolved.controls) {
+					const existing = vendorControlTargets.get(control.id);
+					if (existing && existing.value !== value) {
+						conflict = true;
+						break;
+					}
+				}
+				if (conflict) {
+					issues.push({ code: 'invalid-value', path: `vendors.${vendorKey}` });
+					messages.push(`Conflicting decisions for vendor "${vendorKey}".`);
+					continue;
+				}
+				expectedVendors.set(vendorKey, { operation: resolved.operation, value });
+				if (!value) {
+					deniedOperations.add(resolved.operation);
+				}
+				for (const control of resolved.controls) {
+					vendorControlTargets.set(control.id, { control, value, vendorKey });
+					draft.set(control.id, value);
+					if (control.kind === 'objection-switch' && !value) {
+						objectionOffControls.push(control);
+					}
+					if (control.kind === 'operation-switch' && value && control.operation) {
+						expandingVendorOps.push(control.operation);
+					}
+				}
+			}
+		}
+
+		if (issues.length > 0) {
+			return {
+				error: new Error(messages.join(' ')),
+				issues,
+				ok: false,
+			};
+		}
+
+		// Order an objection before an overlapping grant of the same purpose so
+		// the grant sees the objection in `observed.pending` / revision instead
+		// of failing locally with `revision-conflict`. Keep non-overlapping work
+		// in one request.
+		const overlappingObjectOff: Control[] = [];
+		if (policy && objectionOffControls.length > 0) {
+			const expandingTargets: OperationKey[] = [
+				...[...grantedPurposes].map((p) => syntheticKey(p)),
+				...expandingVendorOps,
+			];
+			for (const control of objectionOffControls) {
+				const { operation } = control;
+				if (
+					operation === undefined ||
+					control.value === false ||
+					expandingTargets.length === 0
+				) {
+					continue;
+				}
+				const overlaps = expandingTargets.some((target) =>
+					restrictionCovers(policy, operation, target)
+				);
+				if (overlaps) {
+					overlappingObjectOff.push(control);
+					draft.delete(control.id);
+				}
+			}
+		}
+
+		return {
+			deniedOperations,
+			draft,
+			expectedPurposes,
+			expectedVendors,
+			ok: true,
+			overlappingObjectOff,
+		};
+	};
+
 	/**
 	 * `save('all' | 'none')`: the first layer's accept-all or reject-all
-	 * while it shows, else every purpose switch on or off, as the settings
-	 * layer saves them.
+	 * while it shows, else every enabled purpose switch on or off using its
+	 * own draft (never the session's shared draft). Fails when there are no
+	 * switches at all.
 	 */
 	const saveAll = function saveAll(
 		current: ConsentSession,
 		value: boolean,
 		options: PressOptions
 	): Promise<PressResult> {
-		const control = value ? 'accept-all' : 'reject-all';
-		if (current.envelope?.controls.some((c) => c.kind === control)) {
-			return current.press(control, options);
+		const kind = value ? 'accept-all' : 'reject-all';
+		const control = current.envelope?.controls.find(
+			(c) => c.kind === kind && c.disabled !== true
+		);
+		if (control) {
+			return current.press(control.id, options);
 		}
-		for (const c of purposeSwitches()) {
-			current.set(c.id, value);
+		const switches = purposeSwitches(current);
+		if (switches.length === 0) {
+			return Promise.resolve({ ok: false, reason: 'not-in-envelope' });
 		}
-		return current.save(options);
+		const draft = new Map<string, boolean>();
+		for (const c of switches) {
+			draft.set(c.id, value);
+		}
+		return current.save({ ...options, draft });
 	};
 
 	const ensureSession = function ensureSession(): ConsentSession {
@@ -227,6 +528,70 @@ export const createSessionKernel = function createSessionKernel(
 			age: pendingAge ?? config.session.age,
 			contract: 2,
 			language: config.session.language ?? config.initialOverrides?.language,
+			onDiagnostic: (code, detail) => {
+				config.session.onDiagnostic?.(code, detail);
+				if (disposed) {
+					return;
+				}
+				if (code === 'act-rejected') {
+					if (commandsUnconfigured) {
+						return;
+					}
+					const reason =
+						typeof (detail as { code?: unknown } | undefined)?.code === 'string'
+							? (detail as { code: string }).code
+							: 'rejected';
+					eventBus.emit({
+						command: 'save',
+						error: new Error(`Consent command rejected: ${reason}`),
+						type: 'command:error',
+					});
+				} else if (code === 'act-undelivered') {
+					const reason =
+						typeof (detail as { reason?: unknown } | undefined)?.reason ===
+						'string'
+							? (detail as { reason: string }).reason
+							: 'undelivered';
+					eventBus.emit({
+						command: 'save',
+						error: new Error(`Consent command undelivered: ${reason}`),
+						type: 'command:error',
+					});
+				} else if (code === 'revocation-not-durable') {
+					eventBus.emit({
+						command: 'save',
+						error: new Error(
+							'Consent revocation could not be stored locally or delivered to the server.'
+						),
+						type: 'command:error',
+					});
+				} else if (
+					code === 'policies-not-configured' &&
+					(detail as { route?: unknown } | undefined)?.route === 'commands'
+				) {
+					commandsUnconfigured = true;
+					const message =
+						typeof (detail as { message?: unknown } | undefined)?.message ===
+						'string'
+							? (detail as { message: string }).message
+							: 'policies-not-configured';
+					eventBus.emit({
+						command: 'save',
+						error: new Error(message),
+						type: 'command:error',
+					});
+				}
+			},
+			onRevocation: (flushing) => {
+				config.session.onRevocation?.(flushing);
+				if (disposed) {
+					return;
+				}
+				commit();
+				for (const listener of revocationListeners) {
+					listener(flushing);
+				}
+			},
 			readGpc: config.session.readGpc ?? (() => privacySignals.gpc.active),
 			subjectId: pendingSubjectId ?? config.session.subjectId,
 			v3: { ...config.session.v3, ...pendingV3 },
@@ -248,6 +613,18 @@ export const createSessionKernel = function createSessionKernel(
 		if (disposed) {
 			return { error: new Error('The kernel was disposed'), ok: false };
 		}
+		if (
+			!seams.createSession &&
+			!config.session.backendURL &&
+			!config.session.transport &&
+			!config.session.policy
+		) {
+			const error = new Error(
+				'Inth: `projectUrl` is required for a policies session.'
+			);
+			eventBus.emit({ command: 'init', error, type: 'command:error' });
+			return { error, ok: false };
+		}
 		const current = ensureSession();
 		let run = starting;
 		if (run === null) {
@@ -259,6 +636,20 @@ export const createSessionKernel = function createSessionKernel(
 					if (starting === attempt && current.status === 'failed') {
 						starting = null;
 					}
+				}
+				if (disposed) {
+					return;
+				}
+				now = Date.now();
+				commit();
+				if (current.status === 'failed') {
+					eventBus.emit({
+						command: 'init',
+						error: new Error('Consent init failed'),
+						type: 'command:error',
+					});
+				} else {
+					eventBus.emit({ snapshot, type: 'init:applied' });
 				}
 			})();
 			starting = attempt;
@@ -363,11 +754,115 @@ export const createSessionKernel = function createSessionKernel(
 			: { ok: true, optOut: null };
 	};
 
-	const pressResult = function pressResult(result: PressResult) {
+	const localRefusalReason = (result: PressResult): string | null => {
+		if (!result.ok) {
+			return result.reason ?? 'unknown';
+		}
+		for (const act of result.acts) {
+			if (act.effective === false || act.localReason !== undefined) {
+				return act.localReason ?? 'rejected';
+			}
+		}
+		return null;
+	};
+
+	const unmetSaveIssues = (
+		current: ConsentSession,
+		planned: Extract<PlannedSave, { ok: true }>
+	): RecordIssue[] => {
+		const issues: RecordIssue[] = [];
+		const { policy } = current;
+		const controls = current.envelope?.controls ?? [];
+		for (const [vendorKey, { operation, value }] of planned.expectedVendors) {
+			if (hasOperation(current, operation) !== value) {
+				issues.push({ code: 'invalid-value', path: `vendors.${vendorKey}` });
+			}
+		}
+		for (const [purpose, value] of planned.expectedPurposes) {
+			if (purpose === 'necessary') {
+				if (current.has('necessary') !== value) {
+					issues.push({ code: 'invalid-value', path: 'necessary' });
+				}
+				continue;
+			}
+			const parentId = syntheticKey(purpose);
+			const nestedOps = controls.filter(
+				(c) =>
+					c.kind === 'operation-switch' &&
+					c.parent === parentId &&
+					c.disabled !== true &&
+					c.operation !== undefined
+			);
+			if (!value) {
+				const openNested = nestedOps.some(
+					(c) => c.operation !== undefined && hasOperation(current, c.operation)
+				);
+				if (current.has(purpose) || openNested) {
+					issues.push({ code: 'invalid-value', path: purpose });
+				}
+				continue;
+			}
+			if (nestedOps.length > 0) {
+				const missed = nestedOps.some((c) => {
+					const op = c.operation;
+					if (op === undefined || planned.deniedOperations.has(op)) {
+						return false;
+					}
+					if (policy) {
+						const resolved = policy.operations.find((o) => o.key === op);
+						if (
+							resolved &&
+							migratedDenial(
+								current.state,
+								resolved,
+								policy.constraints.filter((x) => x.operation === op)
+							)
+						) {
+							return false;
+						}
+					}
+					if (hasOperation(current, op)) {
+						return false;
+					}
+					const reasons = current.gates.get(op)?.reasons;
+					return !(
+						reasons !== undefined &&
+						reasons.length > 0 &&
+						reasons.every((r) => r.kind === 'objected')
+					);
+				});
+				if (missed) {
+					issues.push({ code: 'invalid-value', path: purpose });
+				}
+			} else if (!current.has(purpose)) {
+				issues.push({ code: 'invalid-value', path: purpose });
+			}
+		}
+		return issues;
+	};
+
+	const failSave = (
+		reason: string,
+		issues?: RecordIssue[]
+	): SaveResult => {
 		commit();
-		return result.ok
-			? { ok: true, subjectId: session?.subjectId }
-			: { ok: false, subjectId: session?.subjectId };
+		const error = new Error(`Consent save rejected: ${reason}`);
+		eventBus.emit({ command: 'save', error, type: 'command:error' });
+		return issues && issues.length > 0
+			? { error, issues, ok: false, subjectId: session?.subjectId }
+			: { error, ok: false, subjectId: session?.subjectId };
+	};
+
+	const pressResult = function pressResult(
+		result: PressResult,
+		issues?: RecordIssue[]
+	): SaveResult {
+		const refused = localRefusalReason(result);
+		if (refused !== null) {
+			return failSave(refused, issues);
+		}
+		commit();
+		return { ok: true, subjectId: session?.subjectId };
 	};
 
 	return {
@@ -413,7 +908,9 @@ export const createSessionKernel = function createSessionKernel(
 			optOut: (context = {}) => optOutAll(context),
 			async save(saveInput, context = {}) {
 				if (!session) {
-					return { ok: false };
+					const error = new Error('Consent save rejected: policy-pending');
+					eventBus.emit({ command: 'save', error, type: 'command:error' });
+					return { error, ok: false };
 				}
 				const options: PressOptions = {
 					actionAt: context.actionAt,
@@ -424,17 +921,69 @@ export const createSessionKernel = function createSessionKernel(
 						await saveAll(session, saveInput === 'all', options)
 					);
 				}
-				if (saveInput) {
-					stage(saveInput);
+				const vendors =
+					saveInput?.vendors || context.vendors
+						? { ...saveInput?.vendors, ...context.vendors }
+						: undefined;
+				if (saveInput || vendors) {
+					const planned = planSaveDraft(session, saveInput, vendors);
+					if (!planned.ok) {
+						eventBus.emit({
+							command: 'save',
+							error: planned.error,
+							type: 'command:error',
+						});
+						return {
+							error: planned.error,
+							issues: planned.issues,
+							ok: false,
+							subjectId: session.subjectId,
+						};
+					}
+					for (const control of planned.overlappingObjectOff) {
+						// oxlint-disable-next-line no-await-in-loop -- Objections land before overlapping grants.
+						const step = await session.press(control.id, {
+							...options,
+							value: false,
+						});
+						const refused = localRefusalReason(step);
+						if (refused !== null) {
+							return failSave(refused, unmetSaveIssues(session, planned));
+						}
+					}
+					if (planned.overlappingObjectOff.length > 0) {
+						await flushQuietly();
+					}
+					if (planned.draft.size > 0) {
+						const main = await session.save({
+							...options,
+							draft: planned.draft,
+						});
+						const refused = localRefusalReason(main);
+						if (refused !== null) {
+							return failSave(refused, unmetSaveIssues(session, planned));
+						}
+					}
+					commit();
+					const unmet = unmetSaveIssues(session, planned);
+					if (unmet.length > 0) {
+						return failSave(
+							unmet.map((issue) => issue.path).join(', '),
+							unmet
+						);
+					}
+					return { ok: true, subjectId: session.subjectId };
 				}
 				return pressResult(await session.save(options));
 			},
 		},
 		dispose() {
 			disposed = true;
+			revocationListeners.clear();
 			unsubscribeSession?.();
 			unsubscribeSession = null;
 			session?.dispose();
+			session = null;
 		},
 		events: {
 			emit: (event) => eventBus.emit(event),
@@ -451,6 +1000,7 @@ export const createSessionKernel = function createSessionKernel(
 		getSavesHold: () => undefined,
 		getServerOptOutReceiptData: () => EMPTY_OPT_OUT_RECEIPT_DATA,
 		getServerSnapshot: () => serverSnapshot,
+		getSession: () => session,
 		getSnapshot: () => snapshot,
 		holdSaves() {
 			// Contract-1 save hold has no session equivalent.
@@ -490,6 +1040,12 @@ export const createSessionKernel = function createSessionKernel(
 		onOptOutGpcReportedChange: noopSubscribe,
 		onOptOutReceiptDataChange: noopSubscribe,
 		onOptOutRequestsChange: noopSubscribe,
+		onSessionRevocation(listener) {
+			revocationListeners.add(listener);
+			return () => {
+				revocationListeners.delete(listener);
+			};
+		},
 		refresh(at = Date.now()) {
 			now = at;
 			observeSignals();
@@ -511,7 +1067,10 @@ export const createSessionKernel = function createSessionKernel(
 				void session?.setAge(age);
 			},
 			consentCategories(categories) {
-				commit({ consentCategories: sortedCategories(categories ?? []) });
+				const next = sortedCategories(categories ?? []);
+				if (!sameCategories(snapshot.consentCategories, next)) {
+					commit({ consentCategories: next });
+				}
 			},
 			draft(values) {
 				stage(values);
@@ -556,12 +1115,16 @@ export const createSessionKernel = function createSessionKernel(
 				observeSignals();
 			},
 			registerConsentCategories(categories) {
-				commit({
-					consentCategories: sortedCategories([
-						...(snapshot.consentCategories ?? []),
-						...categories,
-					]),
-				});
+				if (categories.length === 0) {
+					return;
+				}
+				const next = sortedCategories([
+					...(snapshot.consentCategories ?? []),
+					...categories,
+				]);
+				if (!sameCategories(snapshot.consentCategories, next)) {
+					commit({ consentCategories: next });
+				}
 			},
 			subjectId(id) {
 				// The session owns the subject id once it is created.
