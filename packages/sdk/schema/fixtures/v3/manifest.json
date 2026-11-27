@@ -8,12 +8,7 @@
 		"release": "release:test"
 	},
 	"envelopeInputs": {
-		"adapters": [
-			{
-				"kind": "iab-gpp",
-				"version": "1"
-			}
-		],
+		"adapters": [],
 		"agentOptOutRequiresSignedPermission": false,
 		"legalLinks": {},
 		"services": []
@@ -21,6 +16,12 @@
 	"issuedAt": "2026-06-01T00:00:00Z",
 	"policies": {
 		"policy:9a95601d9ffad04ed4c162251927fb457fac036b4b0b188a179feb4bc0473a00": {
+			"adapters": [
+				{
+					"kind": "iab-gpp",
+					"version": "1"
+				}
+			],
 			"constraints": [
 				{
 					"activity": "device-access",
@@ -168,15 +169,15 @@
 				"preselected": []
 			},
 			"rights": [],
-			"signals": [],
+			"signals": []
+		},
+		"policy:0551da0a6067e4914a74da2ba5cabc882c16e535f576670d6c711cfabc198ffa": {
 			"adapters": [
 				{
 					"kind": "iab-gpp",
 					"version": "1"
 				}
-			]
-		},
-		"policy:0551da0a6067e4914a74da2ba5cabc882c16e535f576670d6c711cfabc198ffa": {
+			],
 			"constraints": [
 				{
 					"activity": "processing",
@@ -282,15 +283,15 @@
 				"preselected": []
 			},
 			"rights": [],
-			"signals": [],
+			"signals": []
+		},
+		"policy:c8bd16b1c0a8f7bdb166436b3adc9dc6d09a32e526450b1e9a1a319bc946cfaf": {
 			"adapters": [
 				{
 					"kind": "iab-gpp",
 					"version": "1"
 				}
-			]
-		},
-		"policy:c8bd16b1c0a8f7bdb166436b3adc9dc6d09a32e526450b1e9a1a319bc946cfaf": {
+			],
 			"constraints": [
 				{
 					"activity": "sale",
@@ -456,12 +457,6 @@
 					"handling": "required",
 					"right": "us-ca:opt-out-sale-share",
 					"signal": "gpc"
-				}
-			],
-			"adapters": [
-				{
-					"kind": "iab-gpp",
-					"version": "1"
 				}
 			]
 		}

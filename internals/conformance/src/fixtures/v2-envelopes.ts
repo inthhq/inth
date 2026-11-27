@@ -231,7 +231,10 @@ const version = (
 
 const policies: Record<
 	V2Place,
-	Omit<V3InitOutput['policy'], 'hash' | 'coverage' | 'presentation'> & {
+	Omit<
+		V3InitOutput['policy'],
+		'adapters' | 'hash' | 'coverage' | 'presentation'
+	> & {
 		territory: string;
 	}
 > = {
@@ -455,6 +458,7 @@ export const v2InitFor = function v2InitFor(
 		},
 		policy: {
 			...policy,
+			adapters: [],
 			coverage: { status: 'active', territory },
 			hash: `policy:${place.toLowerCase()}`,
 			presentation: {

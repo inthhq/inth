@@ -14,6 +14,7 @@
 		"services": []
 	},
 	"policy": {
+		"adapters": [],
 		"constraints": [
 			{
 				"activity": "processing",

@@ -195,7 +195,7 @@ export const v3AdapterSchema = v.object({
 
 /** The resolved policy without `explain`. */
 export const v3PolicySchema = v.object({
-	adapters: v.optional(v.array(v3AdapterSchema)),
+	adapters: v.optional(v.array(v3AdapterSchema), () => []),
 	constraints: v.array(v3ConstraintSchema),
 	coverage: v3CoverageSchema,
 	duties: v3DutiesSchema,

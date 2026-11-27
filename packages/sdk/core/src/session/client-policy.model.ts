@@ -154,7 +154,7 @@ export const toClientPolicy = function toClientPolicy(
 		signals: wire.signals.map((s) => ({ ...s })),
 		templateSet: init.wording.templateSet,
 	};
-	const adapters = wire.adapters ?? init.envelopeInputs.adapters;
+	const adapters = wire.adapters ?? [];
 	if (adapters.length > 0) {
 		base.adapters = adapters.map((a) =>
 			a.options === undefined
@@ -173,7 +173,7 @@ export const toPolicyView = function toPolicyView(
 	init: V3InitOutput
 ): PolicyView {
 	return {
-		adapters: init.policy.adapters ?? init.envelopeInputs.adapters,
+		adapters: init.policy.adapters ?? [],
 		ageBounds: init.ageBounds,
 		hashes: {
 			artifact: init.artifact.digest,

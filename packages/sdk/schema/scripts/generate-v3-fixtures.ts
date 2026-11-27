@@ -229,7 +229,8 @@ const toV3Policy = function toV3Policy(policy: ResolvedPolicy): V3Policy {
 		return right;
 	});
 
-	const out: V3Policy = {
+	return {
+		adapters: toV3Adapters(policy.adapters),
 		constraints: policy.constraints.map((c) => ({
 			...c,
 			sources: [...c.sources],
@@ -252,10 +253,6 @@ const toV3Policy = function toV3Policy(policy: ResolvedPolicy): V3Policy {
 		rights,
 		signals: policy.signals.map((s) => ({ ...s })),
 	};
-	if (policy.adapters !== undefined && policy.adapters.length > 0) {
-		out.adapters = toV3Adapters(policy.adapters);
-	}
-	return out;
 };
 
 const toV3Wording = function toV3Wording(
@@ -547,11 +544,7 @@ const buildManifestAndWording = function buildManifestAndWording(): {
 		policies[p.hash] = toV3Policy(p);
 	}
 	const envelopeInputs: V3Manifest['envelopeInputs'] = {
-		adapters: (artifact.config.adapters ?? []).map((a) =>
-			a.options === undefined
-				? { kind: a.kind, version: a.version }
-				: { kind: a.kind, options: a.options, version: a.version }
-		),
+		adapters: [],
 		agentOptOutRequiresSignedPermission:
 			frPolicy.agentOptOutRequiresSignedPermission,
 		legalLinks: {},

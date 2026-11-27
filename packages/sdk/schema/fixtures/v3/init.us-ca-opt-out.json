@@ -19,6 +19,12 @@
 		"services": []
 	},
 	"policy": {
+		"adapters": [
+			{
+				"kind": "iab-gpp",
+				"version": "1"
+			}
+		],
 		"constraints": [
 			{
 				"activity": "sale",
@@ -184,12 +190,6 @@
 				"handling": "required",
 				"right": "us-ca:opt-out-sale-share",
 				"signal": "gpc"
-			}
-		],
-		"adapters": [
-			{
-				"kind": "iab-gpp",
-				"version": "1"
 			}
 		]
 	},
