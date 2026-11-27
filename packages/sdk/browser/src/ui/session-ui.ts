@@ -141,6 +141,14 @@ interface SessionUIBaseOptions {
 	 * its regime's one in its footer.
 	 */
 	legalLinks?: LegalLinks;
+	/**
+	 * When true, suppresses the ordinary session banner while keeping
+	 * required links and dialog active (used when an IAB surface owns the
+	 * first layer).
+	 *
+	 * @internal
+	 */
+	suppressBanner?: () => boolean;
 }
 
 export type SessionUIOptions = SessionUIBaseOptions &
@@ -500,7 +508,11 @@ export const mountSessionUI = function mountSessionUI(
 	const phoneLayout = watchPhoneLayout(() => repaint.render());
 
 	const bannerShown = (state: SurfaceState) =>
-		showBanner && state.banner !== null && state.layout !== null && !dialogOpen;
+		showBanner &&
+		!options.suppressBanner?.() &&
+		state.banner !== null &&
+		state.layout !== null &&
+		!dialogOpen;
 
 	const cancelPendingOpen = () => {
 		if (pendingOpen !== null) {

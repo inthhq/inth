@@ -435,6 +435,9 @@ export const createConsentClientWith = function createConsentClientWith(
 		// Saves and hydration can change permissions, opt-out state or receipts;
 		// one subscription observes every path.
 		kernel.subscribe((snapshot) => {
+			if (CONTRACT_TWO_BUILD && snapshot.contract === 2 && !snapshot.policyPending) {
+				markReady(snapshot);
+			}
 			reportIABUnavailable(snapshot);
 			notifyConsentIfChanged(snapshot);
 			if (snapshot.activeUI !== lastActiveUI) {
@@ -481,13 +484,19 @@ export const createConsentClientWith = function createConsentClientWith(
 	const emitError = (error: unknown): void => {
 		emit('error', error instanceof Error ? error : new Error(String(error)));
 	};
+	const isSnapshotIAB = (snapshot: ConsentSnapshot): boolean =>
+		CONTRACT_TWO_BUILD && snapshot.contract === 2
+			? snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true
+			: snapshot.policyRule.model === 'iab';
 	const saveIAB = async (blanket?: 'acceptAll' | 'rejectAll') => {
 		const handle = runtime.iab;
 		const snapshot = kernel.getSnapshot();
+		const iabGvl =
+			CONTRACT_TWO_BUILD && snapshot.contract === 2
+				? handle?.getState?.()?.gvl
+				: snapshot.iab?.gvl;
 		try {
-			if (
-				!(handle && snapshot.iab?.gvl && snapshot.policyRule.model === 'iab')
-			) {
+			if (!(handle && iabGvl && isSnapshotIAB(snapshot))) {
 				throw new Error('IAB privacy settings are not ready.');
 			}
 			return await saveIABConsentSurface(
@@ -506,11 +515,11 @@ export const createConsentClientWith = function createConsentClientWith(
 		}
 	};
 	const acceptAll = (): Promise<SaveResult> =>
-		kernel.getSnapshot().policyRule.model === 'iab'
+		isSnapshotIAB(kernel.getSnapshot())
 			? saveIAB('acceptAll')
 			: saveSelection('all');
 	const rejectAll = (): Promise<SaveResult> =>
-		kernel.getSnapshot().policyRule.model === 'iab'
+		isSnapshotIAB(kernel.getSnapshot())
 			? saveIAB('rejectAll')
 			: saveSelection('none');
 
@@ -529,7 +538,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		event.preventDefault();
 		switch (action) {
 			case 'accept': {
-				if (kernel.getSnapshot().policyRule.model === 'iab') {
+				if (isSnapshotIAB(kernel.getSnapshot())) {
 					void saveIAB('acceptAll');
 				} else {
 					void saveConsentSurfaceWithOptInCheck(
@@ -698,7 +707,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		rejectAll,
 		runtime,
 		save(consents: ConsentSaveInput) {
-			if (kernel.getSnapshot().policyRule.model === 'iab') {
+			if (isSnapshotIAB(kernel.getSnapshot())) {
 				emit('error', new Error('Use saveIAB() to confirm IAB preferences.'));
 				return Promise.resolve({ ok: false });
 			}

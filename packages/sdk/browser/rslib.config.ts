@@ -202,12 +202,22 @@ const scriptTagLib = function scriptTagLib(name: string, entry: string) {
 							'./create-runtime-static'
 						),
 						partsModule(name),
-						// A script tag cannot opt into contract 2 (`contract:
-						// policyPacks()`): its plumbing is dead code here.
-						new rspack.NormalModuleReplacementPlugin(
-							/[\\/]contract-two-build(?:\.js)?$/u,
-							CONTRACT_TWO_BUILD_SCRIPT
-						),
+						// A script tag cannot opt into contract 2 except `inth.iab.js`
+						// (which supports `data-contract="policies"` and loads
+						// `inth.session.js` beside itself for non-TCF regions).
+						...(name === 'inth.iab'
+							? [
+									new rspack.NormalModuleReplacementPlugin(
+										/^\.\/load-session-ui$/u,
+										'./load-session-ui-script'
+									),
+								]
+							: [
+									new rspack.NormalModuleReplacementPlugin(
+										/[\\/]contract-two-build(?:\.js)?$/u,
+										CONTRACT_TWO_BUILD_SCRIPT
+									),
+								]),
 						// The write code is in the file already: no loader, no preload.
 						new rspack.NormalModuleReplacementPlugin(
 							/^\.\/writer-loader(?:\.js)?$/u,
