@@ -137,11 +137,16 @@ export const snapshotSource = function snapshotSource(
 		ConsentSnapshot,
 		'codeServices' | 'gates' | 'policy' | 'registration'
 	> &
-		Partial<Pick<ConsentSnapshot, 'session'>>
+		Partial<Pick<ConsentSnapshot, 'externalPermissions' | 'session'>>
 ): GateSource {
 	const policy = snapshot.policy ?? null;
+	const externalOnly =
+		policy === null &&
+		snapshot.externalPermissions !== undefined &&
+		(snapshot.gates?.size ?? 0) > 0;
 	return {
-		available: policy !== null && snapshot.session?.held !== true,
+		available:
+			(policy !== null || externalOnly) && snapshot.session?.held !== true,
 		codeServices: snapshot.codeServices ?? undefined,
 		contract: 2,
 		gates: snapshot.gates ?? NO_GATES,

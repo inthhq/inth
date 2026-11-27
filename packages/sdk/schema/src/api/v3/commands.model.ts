@@ -259,6 +259,17 @@ export const V3_BATCH_MAX_COMMANDS = 20;
 export const V3_BATCH_MAX_BYTES = 32 * 1024;
 /** A larger `envelopeBody` fails the whole batch with `422 invalid_command`. */
 export const V3_ENVELOPE_BODY_MAX_BYTES = 16 * 1024;
+/** Longest experiment id or arm name carried on a command batch. */
+export const V3_EXPERIMENT_MAX_CHARS = 128;
+
+/** Experiment arm attribution on a command batch, outside the command digest. */
+export const v3CommandBatchExperimentSchema = v.strictObject({
+	arm: v.pipe(v.string(), v.minLength(1), v.maxLength(V3_EXPERIMENT_MAX_CHARS)),
+	id: v.pipe(v.string(), v.minLength(1), v.maxLength(V3_EXPERIMENT_MAX_CHARS)),
+});
+export type V3CommandBatchExperiment = v.InferOutput<
+	typeof v3CommandBatchExperimentSchema
+>;
 
 /** The request body. 1..20 commands, ≤ 32 KiB, applied in order. */
 export const v3CommandBatchSchema = v.strictObject({
@@ -268,6 +279,7 @@ export const v3CommandBatchSchema = v.strictObject({
 		v.maxLength(V3_BATCH_MAX_COMMANDS)
 	),
 	envelopeBody: v.optional(v.unknown()),
+	experiment: v.optional(v3CommandBatchExperimentSchema),
 	identityToken: v.optional(v.string()),
 	observedSignals: v.array(v.literal('gpc')),
 	property: v.nullable(v.string()),
@@ -282,6 +294,7 @@ export interface V3CommandBatch {
 	shown: V3Shown;
 	sdk: string;
 	identityToken?: string;
+	experiment?: V3CommandBatchExperiment;
 	observedSignals: 'gpc'[];
 	envelopeBody?: unknown;
 	commands: V3WireCommand[];

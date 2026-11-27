@@ -20,6 +20,12 @@ export {
 export type { SessionSnapshot } from '../kernel/session-snapshot.model';
 export { type PolicyPacksOptions, policyPacks } from './policy-packs';
 export {
+	assignSessionExperiment,
+	experimentThemeFor,
+	seedSessionExperiment,
+	validateSessionExperiment,
+} from './experiment';
+export {
 	type ConsentSession,
 	type ConsentSessionOptions,
 	type CookieWriter,

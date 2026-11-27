@@ -58,11 +58,21 @@ import type {
 	FirstPaintResolver,
 	VerifiedState as VerifiedStateBrand,
 } from '../consent-kernel.model';
+import type {
+	ConsentExperiment,
+	ExperimentArmTheme,
+	ExperimentAssignment,
+} from '../libs/experiment';
 import { v3RecordNames } from '../libs/storage-keys';
 import type { ClientPolicy } from './client-policy.model';
 import { SUPPORTED_SEMANTICS, toClientPolicy } from './client-policy.model';
 import { acceptAllActs, rejectAllActs } from './commands.model';
 import type { ActDraft } from './commands.model';
+import {
+	experimentThemeFor,
+	seedSessionExperiment,
+	validateSessionExperiment,
+} from './experiment';
 import { createManifestTransport } from './manifest';
 import {
 	decisionDeltaKey,
@@ -149,6 +159,11 @@ export interface FirstPaintOptions {
 	 * decides after hydration.
 	 */
 	state?: VerifiedState;
+	/**
+	 * Banner experiment resolved on the server (with `arm` set for first
+	 * paint). Invalid arms are refused before `/init`.
+	 */
+	experiment?: ConsentExperiment;
 }
 
 export interface InstantOutcomes {
@@ -171,6 +186,10 @@ export interface FirstPaint {
 	cookie: { name: string; value: string | null };
 	/** Whether the page request carried `Sec-GPC`. */
 	gpc: boolean;
+	/** Server-resolved experiment arm for first paint, or `null` when none. */
+	experiment?: ExperimentAssignment | null;
+	/** Theme overrides of the server-resolved arm, if any. */
+	experimentTheme?: ExperimentArmTheme;
 }
 
 export type FirstPaintResult = FirstPaint;
@@ -679,6 +698,13 @@ const initQuery = function initQuery(options: FirstPaintOptions): V3InitQuery {
 export const resolveFirstPaint = async function resolveFirstPaint(
 	options: FirstPaintOptions
 ): Promise<FirstPaintResult> {
+	let experiment: ExperimentAssignment | null | undefined;
+	let experimentTheme: ExperimentArmTheme | undefined;
+	if (options.experiment !== undefined) {
+		validateSessionExperiment(options.experiment);
+		experiment = seedSessionExperiment(options.experiment);
+		experimentTheme = experimentThemeFor(options.experiment, experiment);
+	}
 	const testContext = headerOf(options.headers, TEST_CONTEXT_HEADER) ?? null;
 	if (!options.transport && !options.backendURL) {
 		throw new TypeError('resolveFirstPaint needs a backendURL or transport');
@@ -724,7 +750,7 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 		...input,
 		view: { scope: 'device', signalsPresent: gpc },
 	});
-	return {
+	const paint: FirstPaint = {
 		contract: 2,
 		cookie: { name: cookieName, value: raw },
 		envelope: env,
@@ -738,6 +764,13 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 		isOpen: (key) => gates.get(key)?.open === true,
 		policy,
 	};
+	if (experiment !== undefined) {
+		paint.experiment = experiment;
+	}
+	if (experimentTheme !== undefined) {
+		paint.experimentTheme = experimentTheme;
+	}
+	return paint;
 };
 
 /** The first paint as the page payload carries it (`KernelConfig.initialFirstPaint`). */
@@ -755,7 +788,9 @@ export const firstPaintPayload = function firstPaintPayload(
 			nextChangeAt = at;
 		}
 	}
-	return {
+	const payload: {
+		-readonly [Key in keyof FirstPaintPayload]: FirstPaintPayload[Key];
+	} = {
 		contract: 2,
 		cookie: paint.cookie,
 		firstLayer: paint.firstLayer,
@@ -765,6 +800,13 @@ export const firstPaintPayload = function firstPaintPayload(
 		open,
 		operations: paint.policy.operations.map((op) => op.key),
 	};
+	if (paint.experiment) {
+		payload.experiment = {
+			arm: paint.experiment.arm,
+			id: paint.experiment.id,
+		};
+	}
+	return payload;
 };
 
 /** The schema-3 manifests and wording responses this server process read. */

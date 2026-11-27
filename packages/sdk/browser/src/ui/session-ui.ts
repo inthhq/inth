@@ -91,6 +91,7 @@ import type {
 	SessionPanelModule,
 } from './session/session-parts';
 import { buildSessionBanner } from './session/session-prompt';
+import { mergeSessionTheme } from './session/session-theme';
 
 /** The session members the stock surfaces use. */
 export type SurfaceSession = ControllerSession;
@@ -348,26 +349,47 @@ export const mountSessionUI = function mountSessionUI(
 			'@inth/sdk: `dialog: false` has no `onOpenSettings` handler; preferences cannot be opened.'
 		);
 	};
-	const styleText = [
-		stylesOn ? `${stylesheet}\n${SESSION_CSS}` : '',
-		options.theme ? generateThemeCSS(options.theme) : '',
-		options.css ?? '',
-	]
-		.filter(Boolean)
-		.join('\n');
+	const buildStyleText = (theme: Theme | undefined) =>
+		[
+			stylesOn ? `${stylesheet}\n${SESSION_CSS}` : '',
+			theme ? generateThemeCSS(theme) : '',
+			options.css ?? '',
+		]
+			.filter(Boolean)
+			.join('\n');
+	let renderedArmTheme = session.experimentTheme;
+	let activeTheme = mergeSessionTheme(options.theme, renderedArmTheme);
+	const styleText = buildStyleText(activeTheme);
 	const ui = createUIRoot(
 		resolveContainer(options.container),
 		{ colorScheme: options.colorScheme, shadow: options.shadow },
 		styleText,
 		options.nonce
 	);
+	let styleEl = ui.style;
 	// The parts contract 1 draws with take the page's `theme.slots` here too.
 	const viewEnv: ViewEnv = {
 		ctx: {
-			client: { theme: options.theme },
-			slot: createSlotApplier(options.theme?.slots),
+			client: { theme: activeTheme },
+			slot: createSlotApplier(activeTheme?.slots),
 		},
 		noStyle,
+	};
+	const syncTheme = function syncTheme(): void {
+		if (session.experimentTheme === renderedArmTheme) {
+			return;
+		}
+		renderedArmTheme = session.experimentTheme;
+		activeTheme = mergeSessionTheme(options.theme, renderedArmTheme);
+		viewEnv.ctx.client.theme = activeTheme;
+		viewEnv.ctx.slot = createSlotApplier(activeTheme?.slots);
+		const text = buildStyleText(activeTheme);
+		if (styleEl) {
+			styleEl.textContent = text;
+		} else if (text) {
+			styleEl = createStyle(text, options.nonce);
+			ui.root.prepend(styleEl);
+		}
 	};
 	const addedSheets = new Set<string>();
 	/** A part's own rules, once each, before the stock sheet's host rules. */
@@ -539,6 +561,10 @@ export const mountSessionUI = function mountSessionUI(
 			repaint.render();
 		},
 		openSettings() {
+			if (session.openPreferences) {
+				dropRejection(Promise.resolve(session.openPreferences()));
+				return;
+			}
 			if (!ownSettings) {
 				if (openOwn) {
 					openOwn();
@@ -591,6 +617,10 @@ export const mountSessionUI = function mountSessionUI(
 			repaint.render();
 		},
 		openSettings() {
+			if (session.openPreferences) {
+				dropRejection(Promise.resolve(session.openPreferences()));
+				return;
+			}
 			if (!ownSettings) {
 				if (openOwn) {
 					openOwn();
@@ -631,7 +661,7 @@ export const mountSessionUI = function mountSessionUI(
 		now,
 		session,
 		state,
-		theme: options.theme,
+		theme: activeTheme,
 		view: viewEnv,
 	});
 
@@ -1355,6 +1385,7 @@ export const mountSessionUI = function mountSessionUI(
 		rendering = true;
 		let renderedUI: 'none' | 'banner' | 'dialog' = 'none';
 		try {
+			syncTheme();
 			const state = controller.getState();
 			views.reset();
 			linksEl = patch(linksEl, renderLinks(state), linksRegion);

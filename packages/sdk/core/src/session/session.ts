@@ -72,8 +72,16 @@ import {
 	V3_SHOWN_MAX_PENDING,
 } from '@inth/sdk-schema/v3';
 
+import type { ConsentState } from '../consent-kernel.model';
+import type { StorageConfig } from '../libs/cookie';
+import type {
+	ConsentExperiment,
+	ExperimentArmTheme,
+	ExperimentAssignment,
+} from '../libs/experiment';
 import { warnInDevelopment } from '../libs/is-production';
 import { STORAGE_KEY_V2 } from '../libs/storage-keys';
+import type { ExternalConsentSource } from '../runtime/consent-runtime.model';
 import { version as sdkVersion } from '../version';
 import type { ClientPolicy, PolicyView } from './client-policy.model';
 import { SUPPORTED_SEMANTICS, toPolicyView } from './client-policy.model';
@@ -99,6 +107,22 @@ import {
 	EPOCH_STORE,
 	TEST_EPOCH_STORE,
 } from './epoch';
+import {
+	buildSessionExperimentReport,
+	commandBatchExperimentOf,
+	initSessionExperiment,
+	persistSessionExperimentArm,
+	sendSessionExperimentReport,
+} from './experiment';
+import {
+	applyExternalGateDenial,
+	connectSessionExternalSource,
+	externalDeliveries,
+	externalEnvelope,
+	initSessionExternalPermissions,
+	normalizeSessionExternalPermissions,
+	withExternalPermissions,
+} from './external';
 import { gateHas } from './gate-has';
 import type { HasTarget, LegacyCondition } from './has';
 import { accountOf } from './identity';
@@ -427,6 +451,16 @@ export interface ConsentSession {
 	as: (actor: GuardianActor) => ConsentSession;
 	readonly outbox: Outbox;
 	readonly record: StoredStateV4;
+	/** Assigned experiment arm, or `null` when no experiment is configured. */
+	readonly experiment: Readonly<ExperimentAssignment> | null;
+	/** Theme overrides of the assigned experiment arm, or `undefined` for control / none. */
+	readonly experimentTheme: ExperimentArmTheme | undefined;
+	/** Normalized permissions supplied by an external CMP, or `null` when Inth owns consent. */
+	readonly externalPermissions: Readonly<ConsentState> | null;
+	/** Update in-memory permissions from an external CMP; throws unless configured for external authority. */
+	setExternalPermissions: (permissions: Partial<ConsentState>) => void;
+	/** Open the external CMP's preferences UI, when configured with a `consentSource`. */
+	openPreferences?: () => void | Promise<void>;
 }
 
 export interface CookieWriter {
@@ -502,6 +536,18 @@ export interface ConsentSessionOptions {
 	writeV3Projection?: boolean;
 	/** The v3 consent key the projection writes (the site's `storageKey`). */
 	v3StorageKey?: string;
+	/** A/B experiment on theme and action style; invalid arms are refused at init. */
+	experiment?: ConsentExperiment;
+	/** Server-resolved experiment arm carried into browser hydration. */
+	initialExperiment?: ExperimentAssignment | null;
+	/** Cookie domain/path options for experiment arm storage fallback. */
+	storageConfig?: StorageConfig;
+	/** Injectable random source in `[0, 1)` for deterministic experiment tests. */
+	random?: () => number;
+	/** External consent authority (another CMP or `webViewConsentSource()`). */
+	consentSource?: ExternalConsentSource;
+	/** Initial external permissions when external updates arrive via `setExternalPermissions`. */
+	externalPermissions?: Partial<ConsentState>;
 }
 
 const defaultStorage = (): KeyValueStore | null => {
@@ -656,6 +702,18 @@ interface Core {
 	knownPersonUnavailable: boolean;
 	/** Backend returned 404 on init, manifest, state or commands: project has no Inth policies enabled. */
 	policiesUnconfigured: boolean;
+	/** Assigned experiment arm for this session, or `null` when none. */
+	experimentAssignment: Readonly<ExperimentAssignment> | null;
+	/** Theme overrides of the assigned experiment arm, or `undefined`. */
+	experimentTheme: ExperimentArmTheme | undefined;
+	/** Whether the first-layer experiment session report has been sent once. */
+	experimentReported: boolean;
+	/** Whether an Inth-assigned arm has been persisted once on first-layer display. */
+	experimentStored: boolean;
+	/** Current normalized external permissions, or `null` when Inth owns consent. */
+	externalPermissions: Readonly<ConsentState> | null;
+	/** Unsubscribe handle for `options.consentSource`, if connected. */
+	disconnectExternal: (() => void) | null;
 	status: SessionStatus;
 	contract: 2;
 	view: PolicyView | null;
@@ -1139,6 +1197,17 @@ export const createConsentSession = function createConsentSession(
 	if (options.contract !== 2) {
 		throw new TypeError('createConsentSession needs contract: 2');
 	}
+	const externalPermissions = initSessionExternalPermissions(options);
+	const { assignment: experimentAssignment, theme: experimentTheme } =
+		initSessionExperiment(
+			externalPermissions === null ? options.experiment : undefined,
+			{
+				initialExperiment: options.initialExperiment,
+				random: options.random,
+				storage: options.storage,
+				storageConfig: options.storageConfig,
+			}
+		);
 	registerContractTwoHas(gateHas);
 	const test = isTestSession(options);
 	// A test session reads no production record, v3 keys included (§3.4 rule 10, §3.8).
@@ -1193,6 +1262,7 @@ export const createConsentSession = function createConsentSession(
 		deadline: null,
 		deliveredNotices: {},
 		deviceState: null,
+		disconnectExternal: null,
 		dismissed: null,
 		disposed: false,
 		draft: new Map(),
@@ -1202,6 +1272,11 @@ export const createConsentSession = function createConsentSession(
 		epochFailures: 0,
 		epochPending: false,
 		events: new Map(),
+		experimentAssignment,
+		experimentReported: false,
+		experimentStored: false,
+		experimentTheme,
+		externalPermissions,
 		flushing: null,
 		formatWording: options.formatWording ?? null,
 		gateInput: null,
@@ -1299,12 +1374,21 @@ export const createConsentSession = function createConsentSession(
 	core.outbox.onUnsaved = (act) =>
 		diagnostic(core, 'act-not-durable', act.command.idempotencyKey);
 	core.clearGen = core.outbox.clearGen();
+	if (core.externalPermissions === null) {
+		initSessionStorage(core, outboxKey);
+	}
+	return facade(core, { type: 'subject' }, 'device');
+};
+
+const initSessionStorage = function initSessionStorage(
+	core: Core,
+	outboxKey: string
+): void {
 	if (restoreRecord(core)) {
 		core.v3Void = true;
 		finishClear(core);
 	}
 	listenForOtherTabs(core, outboxKey);
-	return facade(core, { type: 'subject' }, 'device');
 };
 
 /** A record from before the last clear: that clear's cleanup did not finish, so this page finishes it. */
@@ -2951,6 +3035,18 @@ const refetch = async function refetch(
 	}
 };
 
+/**
+ * Whether a recompute writes the stored record: never when the caller asked
+ * not to, after a reset from another tab, or while an external platform owns
+ * consent (its permissions are never stored).
+ */
+const shouldPersistAfterRecompute = (
+	core: Core,
+	options: { persist?: boolean },
+	reset: boolean
+): boolean =>
+	options.persist !== false && !reset && core.externalPermissions === null;
+
 const recompute = function recompute(
 	core: Core,
 	options: { persist?: boolean } = {}
@@ -3021,12 +3117,50 @@ const recompute = function recompute(
 	core.mirrorPending = pendingApplied;
 	computeGates(core, policy);
 	core.envelopes.clear();
-	if (options.persist !== false && !reset) {
+	if (shouldPersistAfterRecompute(core, options, reset)) {
 		persistRecord(core);
 	}
 	scheduleDeadline(core);
 	watchOpenActs(core);
+	reportExperimentFirstLayer(core);
 	notify(core);
+};
+
+/** Persist an Inth-picked arm and send one detached session report on first-layer display. */
+const reportExperimentFirstLayer = function reportExperimentFirstLayer(
+	core: Core
+): void {
+	const assignment = core.experimentAssignment;
+	if (
+		assignment === null ||
+		core.experimentReported ||
+		core.status !== 'ready' ||
+		core.view === null
+	) {
+		return;
+	}
+	const layer = currentFirstLayer(core);
+	if (layer === 'none') {
+		return;
+	}
+	core.experimentReported = true;
+	if (!core.experimentStored && !core.test) {
+		core.experimentStored = true;
+		persistSessionExperimentArm(assignment, {
+			storage: core.options.storage,
+			storageConfig: core.options.storageConfig,
+		});
+	}
+	sendSessionExperimentReport(
+		core.transport,
+		buildSessionExperimentReport({
+			adapter: sdkName(core),
+			assignment,
+			firstLayer: layer,
+			gpc: (core.options.readGpc ?? readGpc)(),
+			view: core.view,
+		})
+	);
 };
 
 /** Device-local delivery (§4.6): what this device showed, and what the server counted from its events. */
@@ -3060,14 +3194,26 @@ const gateInput = function gateInput(
 					...core.mirror,
 					grants: core.mirror.grants.filter((g) => !hidden(g.scope)),
 				};
+	const observed = withObservedSignals(core, policy, state, at);
 	return {
 		at,
-		delivered: deliveries(core),
+		delivered:
+			core.externalPermissions === null
+				? deliveries(core)
+				: externalDeliveries(policy, at),
 		policy,
 		scope,
 		// Operations requiring a flag this SDK lacks stay closed (D11, §10.12).
 		semantics: SUPPORTED_SEMANTICS,
-		state: withObservedSignals(core, policy, state, at),
+		state:
+			core.externalPermissions === null
+				? observed
+				: withExternalPermissions(
+						policy,
+						observed,
+						core.externalPermissions,
+						at
+					),
 	};
 };
 
@@ -3143,7 +3289,11 @@ const computeGates = function computeGates(
 	}
 	core.gateInput = { hold, input };
 	for (const op of policy.operations) {
-		const result: SessionGateResult = gate(op.key, input);
+		const rawResult = gate(op.key, input);
+		const result: SessionGateResult =
+			core.externalPermissions === null
+				? rawResult
+				: applyExternalGateDenial(op, rawResult, core.externalPermissions);
 		if (ageHold || (failed && !exemptOnly(policy, op.key))) {
 			gates.set(op.key, {
 				...result,
@@ -3249,8 +3399,13 @@ const sessionView = function sessionView(core: Core): SessionView {
 
 const currentFirstLayer = function currentFirstLayer(core: Core): FirstLayer {
 	const policy = core.view?.policy;
-	// No first layer is offered for another age's view (§3.3).
-	if (policy === undefined || core.status === 'failed' || ageHeld(core)) {
+	// No first layer is offered for another age's view (§3.3), or while an external source owns consent.
+	if (
+		policy === undefined ||
+		core.status === 'failed' ||
+		ageHeld(core) ||
+		core.externalPermissions !== null
+	) {
 		return 'none';
 	}
 	return engineFirstLayer(gateInput(core, policy));
@@ -3269,7 +3424,7 @@ const envelopeFor = function envelopeFor(
 		return cached;
 	}
 	const observed = currentObserved(core);
-	const env = buildEnvelope({
+	const built = buildEnvelope({
 		...gateInput(core, policy, scope),
 		view: {
 			scope,
@@ -3277,6 +3432,8 @@ const envelopeFor = function envelopeFor(
 			viewRevision: core.server?.revision ?? 'root',
 		},
 	});
+	const env =
+		core.externalPermissions === null ? built : externalEnvelope(built);
 	core.envelopes.set(scope, env);
 	core.envelopeObserved.set(env, observed);
 	return env;
@@ -3636,24 +3793,53 @@ const reportInitFailure = function reportInitFailure(
 	}
 };
 
+const connectExternalIfConfigured = function connectExternalIfConfigured(
+	core: Core
+): boolean {
+	if (
+		core.options.consentSource !== undefined &&
+		core.disconnectExternal === null
+	) {
+		core.disconnectExternal = connectSessionExternalSource(
+			core.options.consentSource,
+			{
+				onFailure: (error) => diagnostic(core, 'external-source-failed', error),
+				onPermissions: (permissions) => {
+					core.externalPermissions = permissions;
+					recompute(core, { persist: false });
+				},
+			}
+		);
+	}
+	return core.externalPermissions !== null;
+};
+
+const needsInitialStateFetch = (
+	core: Core,
+	external: boolean,
+	withoutMirror: boolean
+): boolean =>
+	!external &&
+	withoutMirror &&
+	core.transport !== null &&
+	(core.options.subjectId !== undefined ||
+		hasV3(core.options.v3) ||
+		(!core.minted && core.serverDiscarded));
+
 const start = async function start(core: Core): Promise<void> {
 	// A retry starts clean: a 404 from an earlier attempt must not fail this one. A 404 now sets it again.
 	core.policiesUnconfigured = false;
+	const external = connectExternalIfConfigured(core);
 	// Read before `/state` answers: its commit stores the record.
 	const withoutMirror = core.record.server === null;
-	const knownWithoutMirror =
-		withoutMirror &&
-		(core.options.subjectId !== undefined ||
-			hasV3(core.options.v3) ||
-			(!core.minted && core.serverDiscarded));
 	let statePromise: Promise<void> | null = null;
-	if (knownWithoutMirror && core.transport !== null) {
+	if (needsInitialStateFetch(core, external, withoutMirror)) {
 		core.awaiting.add('device');
 		core.stateConfirmed = false;
 		statePromise = fetchState(core, 'device');
 	}
 	// Without Web Locks a clear may be in IndexedDB that storage does not show (its tab died before writing it).
-	const epochRead = observeEpoch(core);
+	const epochRead = external ? Promise.resolve() : observeEpoch(core);
 	try {
 		await runInit(core);
 		await epochRead;
@@ -3699,9 +3885,12 @@ const start = async function start(core: Core): Promise<void> {
 		return;
 	}
 	// Writer rule (§3.9): decide on `signal.applied` only once the mirror holds the server's bindings.
-	const signals = queueSignals(core);
+	const signals = external ? new Set<string>() : queueSignals(core);
 	core.status = 'ready';
 	recompute(core);
+	if (external) {
+		return;
+	}
 	await core.outbox.idle();
 	const settling = settleStartUp(core, signals);
 	if (settling !== null) {
@@ -4106,6 +4295,10 @@ const buildAct = function buildAct(
 		subjectId: core.subjectId,
 		v: 2,
 	};
+	const experimentRef = commandBatchExperimentOf(core.experimentAssignment);
+	if (experimentRef !== undefined) {
+		act.experiment = experimentRef;
+	}
 	if (draft.action === 'acknowledge' && actCtx.notice !== undefined) {
 		act.noticeId = actCtx.notice.id;
 	}
@@ -4971,6 +5164,12 @@ const batchRequest = function batchRequest(
 	};
 	if (core.identityToken && sendAs(core, first) !== null) {
 		request.identityToken = core.identityToken;
+	}
+	if (first.experiment !== undefined) {
+		request.experiment = {
+			arm: first.experiment.arm,
+			id: first.experiment.id,
+		};
 	}
 	if (bodyHash !== undefined) {
 		request.envelopeBody = bodyOf(core, bodyHash);
@@ -7872,6 +8071,8 @@ const facade = function facade(
 		},
 		dispose() {
 			core.disposed = true;
+			core.disconnectExternal?.();
+			core.disconnectExternal = null;
 			core.unlisten?.();
 			core.unlisten = null;
 			core.listeners.clear();
@@ -7879,6 +8080,15 @@ const facade = function facade(
 		get envelope() {
 			// None for another age's view (§3.3); restrictive presses still build from it.
 			return ageHeld(core) ? null : envelopeFor(core, scope);
+		},
+		get experiment() {
+			return core.experimentAssignment;
+		},
+		get experimentTheme() {
+			return core.experimentTheme;
+		},
+		get externalPermissions() {
+			return core.externalPermissions;
 		},
 		get firstLayer() {
 			return currentFirstLayer(core);
@@ -7936,7 +8146,11 @@ const facade = function facade(
 		observeSignals() {
 			recompute(core);
 			// Writer rule (§3.9): no `signal.applied` before the mirror holds the server's bindings.
-			if (core.status === 'ready' && core.awaiting.size === 0) {
+			if (
+				core.externalPermissions === null &&
+				core.status === 'ready' &&
+				core.awaiting.size === 0
+			) {
 				queueSignals(core);
 				autoFlush(core);
 			}
@@ -8014,6 +8228,16 @@ const facade = function facade(
 				await refresh(core);
 			}
 		},
+		setExternalPermissions(permissions) {
+			if (core.externalPermissions === null) {
+				throw new Error(
+					'Configure external consent authority before updating its permissions.'
+				);
+			}
+			core.externalPermissions =
+				normalizeSessionExternalPermissions(permissions);
+			recompute(core, { persist: false });
+		},
 		async setLanguage(tag) {
 			core.language = tag;
 			if (core.status !== 'pending') {
@@ -8046,5 +8270,9 @@ const facade = function facade(
 			return core.view;
 		},
 	};
+	if (core.options.consentSource !== undefined) {
+		session.openPreferences = () =>
+			core.options.consentSource?.openPreferences();
+	}
 	return session;
 };

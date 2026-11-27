@@ -34,11 +34,16 @@
 import { utf8Encode } from '@inth/policy-packs/digest';
 import { classifyAction } from '@inth/policy-packs/state';
 import type { Observed } from '@inth/policy-packs/state';
-import type { V3Shown, V3WireCommand } from '@inth/sdk-schema/v3';
+import type {
+	V3CommandBatchExperiment,
+	V3Shown,
+	V3WireCommand,
+} from '@inth/sdk-schema/v3';
 import {
 	safeParseV3CommandAdapters,
 	V3_BATCH_MAX_BYTES,
 	V3_BATCH_MAX_COMMANDS,
+	V3_EXPERIMENT_MAX_CHARS,
 } from '@inth/sdk-schema/v3';
 
 import { isValidObserved } from './record-v4.model';
@@ -66,6 +71,8 @@ export interface QueuedAct {
 	observed: Observed;
 	/** What the visitor was shown (policy, artifact, territory, age, language). */
 	shown: QueuedActView;
+	/** Experiment arm active when this act was built, carried on the batch wrapper. */
+	experiment?: V3CommandBatchExperiment;
 	observedSignals: readonly 'gpc'[];
 	envelopeHash: string | null;
 	/**
@@ -286,6 +293,23 @@ const isValidShownView = (value: unknown): value is QueuedActView => {
 	);
 };
 
+const isValidExperimentRef = (
+	value: unknown
+): value is V3CommandBatchExperiment => {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+		return false;
+	}
+	const ref = value as Record<string, unknown>;
+	return (
+		typeof ref.id === 'string' &&
+		ref.id.length > 0 &&
+		ref.id.length <= V3_EXPERIMENT_MAX_CHARS &&
+		typeof ref.arm === 'string' &&
+		ref.arm.length > 0 &&
+		ref.arm.length <= V3_EXPERIMENT_MAX_CHARS
+	);
+};
+
 const isValidQueuedAct = (a: unknown): a is QueuedAct => {
 	if (typeof a !== 'object' || a === null) {
 		return false;
@@ -295,7 +319,8 @@ const isValidQueuedAct = (a: unknown): a is QueuedAct => {
 		act.v !== 2 ||
 		typeof act.command?.idempotencyKey !== 'string' ||
 		!isValidObserved(act.observed) ||
-		!isValidShownView(act.shown)
+		!isValidShownView(act.shown) ||
+		(act.experiment !== undefined && !isValidExperimentRef(act.experiment))
 	) {
 		return false;
 	}
@@ -1924,6 +1949,7 @@ const captureKey = (
 		[...act.observedSignals].sort(),
 		act.subjectId,
 		act.property,
+		act.experiment ? [act.experiment.id, act.experiment.arm] : null,
 		sendAs(act),
 	]);
 

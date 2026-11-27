@@ -339,12 +339,6 @@ const assertSessionOptionsSupported = function assertSessionOptionsSupported(
 			`${pkg}: \`${option}\` is not supported with the policies contract yet.`
 		);
 	};
-	if (options.experiment !== undefined) {
-		unsupported('experiment');
-	}
-	if (options.consentSource !== undefined) {
-		unsupported('consentSource');
-	}
 	if (
 		(options.iab && options.iab.enabled !== false) ||
 		(context.createIAB !== undefined &&

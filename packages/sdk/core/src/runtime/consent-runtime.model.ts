@@ -455,7 +455,11 @@ export interface RuntimeContract {
 	readonly contract: 2;
 	readonly createKernel: (
 		config: KernelConfig,
-		context: { readonly projectUrl?: string }
+		context: {
+			readonly experiment?: ConsentExperiment;
+			readonly projectUrl?: string;
+			readonly storageConfig?: StorageConfig;
+		}
 	) => ConsentKernel;
 	/** Whether the contract already carries its own backend URL, transport or offline policy. */
 	readonly hasOwnBackend?: boolean;

@@ -4,6 +4,7 @@
  * `/v1/consent/wording` in manifest mode).
  */
 
+import type { V1ConsentSessionReport } from '@inth/sdk-schema/types';
 import type {
 	V3CommandBatch,
 	V3CommandsResponse,
@@ -48,6 +49,8 @@ export interface V2Transport {
 	init: (query: V3InitQuery) => Promise<V2View>;
 	state: (body: V3StateRequest) => Promise<V3State>;
 	commands: (batch: V3CommandBatch) => Promise<V3CommandsResponse>;
+	/** Best-effort session report (`POST /v1/consent/sessions`) for experiment impressions. */
+	reportSession?: (report: V1ConsentSessionReport) => Promise<void>;
 	/** Drops any cached manifest so the next `init` reads the current release. */
 	invalidate?: () => void;
 }
@@ -60,6 +63,7 @@ export type FetchLike = (
 		body?: string;
 		keepalive?: boolean;
 		credentials?: 'omit' | 'include' | 'same-origin';
+		signal?: AbortSignal;
 	}
 ) => Promise<{
 	ok: boolean;
@@ -78,6 +82,9 @@ export interface V2TransportOptions {
 
 /** The schema-3 route paths. */
 export const V2_ROUTES = V3_ROUTES;
+
+const SESSION_REPORT_ROUTE = '/v1/consent/sessions';
+const SESSION_REPORT_TIMEOUT_MS = 3000;
 
 const query = function query(params: V3InitQuery): string {
 	const search = new URLSearchParams();
@@ -135,6 +142,24 @@ export const createV2Transport = function createV2Transport(
 				throw new UnsupportedInitSchemaError();
 			}
 			return parseV3InitOutput(body);
+		},
+		async reportSession(report) {
+			try {
+				await doFetch(`${base}${SESSION_REPORT_ROUTE}`, {
+					body: JSON.stringify(report),
+					credentials: 'omit',
+					headers: { ...options.headers, ...json },
+					keepalive: true,
+					method: 'POST',
+					signal:
+						typeof AbortSignal !== 'undefined' &&
+						typeof AbortSignal.timeout === 'function'
+							? AbortSignal.timeout(SESSION_REPORT_TIMEOUT_MS)
+							: undefined,
+				});
+			} catch {
+				// Best effort: never surface a failed report to the visitor.
+			}
 		},
 		async state(body) {
 			const response = await doFetch(`${base}${V3_ROUTES.state}`, {

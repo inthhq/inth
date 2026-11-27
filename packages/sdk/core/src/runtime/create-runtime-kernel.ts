@@ -318,16 +318,24 @@ export const createRuntimeKernel = function createRuntimeKernel(
 		owners: integrations,
 	});
 	const vendorListVersion = prefetch.initialVendors?.listVersion ?? null;
+	const resolvedExperiment = hostExperiment(options.experiment, {
+		experiment: serverExperiment,
+	});
+	const contractTwo = CONTRACT_TWO_BUILD && options.contract !== undefined;
 	// A prefetched or host-resolved arm is known before any render, so the
 	// server snapshot and the first paint already use it. Built-in
 	// assignment holds the prompt until the browser has picked the arm.
-	const experimentSeed = enabled
-		? seedExperiment(
-				hostExperiment(options.experiment, { experiment: serverExperiment }),
-				prefetch.initialExperiment,
-				hasResolvedPrefetch(options.prefetch)
-			)
-		: {};
+	// Contract 2 validates and seeds its own experiment inside the session kernel.
+	const experimentSeed =
+		enabled && !contractTwo
+			? seedExperiment(
+					resolvedExperiment,
+					prefetch.initialExperiment,
+					hasResolvedPrefetch(options.prefetch)
+				)
+			: {
+					initialExperiment: prefetch.initialExperiment,
+				};
 
 	const initialUser = normalizeKernelUser(options.user) ?? prefetch.initialUser;
 	const rawUserConsent = options.userConsent;
@@ -350,13 +358,15 @@ export const createRuntimeKernel = function createRuntimeKernel(
 			? rawModeProjectUrl
 			: undefined;
 	const resolvedProjectUrl = options.projectUrl || modeProjectUrl;
-	const create =
-		CONTRACT_TWO_BUILD && options.contract
-			? (config: KernelConfig) =>
-					options.contract?.createKernel(config, {
-						projectUrl: resolvedProjectUrl,
-					}) as InternalKernel
-			: createKernel;
+	const create = contractTwo
+		? (config: KernelConfig) =>
+				options.contract?.createKernel(config, {
+					experiment:
+						enabled && !options.consentSource ? resolvedExperiment : undefined,
+					projectUrl: resolvedProjectUrl,
+					storageConfig: options.storageConfig,
+				}) as InternalKernel
+		: createKernel;
 	return create({
 		...prefetch,
 		consentCategories: options.consentCategories,
