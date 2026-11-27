@@ -571,9 +571,10 @@ export const createConsentClientWith = function createConsentClientWith(
 		kernel.subscribe((snapshot) => {
 			reportIABUnavailable(snapshot);
 			notifyConsentIfChanged(snapshot);
-			if (snapshot.activeUI !== lastActiveUI) {
-				lastActiveUI = snapshot.activeUI;
-				emit('ui', snapshot.activeUI);
+			const nextUI = ui?.getActiveUI?.() ?? snapshot.activeUI;
+			if (nextUI !== lastActiveUI) {
+				lastActiveUI = nextUI;
+				emit('ui', nextUI);
 			}
 		}),
 	];
@@ -583,23 +584,48 @@ export const createConsentClientWith = function createConsentClientWith(
 	// framework.
 	const categories = (): AllConsentNames[] => runtime.consentCategories;
 
+	const syncSessionActiveUI = (next: KernelActiveUI): void => {
+		if (disposed) {
+			return;
+		}
+		if (kernel.getSnapshot().activeUI !== next) {
+			kernel.set.activeUI(next);
+		}
+		if (next !== lastActiveUI) {
+			lastActiveUI = next;
+			emit('ui', next);
+		}
+	};
+
 	// Surfaces close and follow through core's surface actions: a save
 	// closes on the local record, explicit navigation supersedes it.
+	// On a policies session with a mounted stock UI, the session UI controller
+	// owns what is on screen and drives `activeUI` and the `ui` event.
 	const closeSurfaces = (): void => {
 		closeOptInConfirmation(kernel);
 		closeOptOutConfirmation(kernel);
-		ui?.closeSettings?.();
+		if (resolvedContract && ui?.closeSurfaces) {
+			ui.closeSurfaces();
+			return;
+		}
 		showConsentSurface(kernel, 'none');
 	};
 	const openDialog = (): void => {
 		closeOptInConfirmation(kernel);
 		closeOptOutConfirmation(kernel);
+		if (resolvedContract && ui?.openSettings) {
+			ui.openSettings();
+			return;
+		}
 		showConsentSurface(kernel, 'dialog');
-		ui?.openSettings?.();
 	};
 	const showBanner = (): void => {
 		closeOptInConfirmation(kernel);
 		closeOptOutConfirmation(kernel);
+		if (resolvedContract && ui?.showBanner) {
+			ui.showBanner();
+			return;
+		}
 		showConsentSurface(kernel, 'banner');
 	};
 	const optOut = async (): Promise<OptOutResult> => {
@@ -617,6 +643,16 @@ export const createConsentClientWith = function createConsentClientWith(
 	};
 	const saveSelection = (input: SaveInput): Promise<SaveResult> => {
 		closeOptOutConfirmation(kernel);
+		if (CONTRACT_TWO_BUILD && kernel.getSnapshot().contract === 2) {
+			return kernel.commands
+				.save(input, { categories: categories() })
+				.then((result) => {
+					if (result.ok) {
+						closeSurfaces();
+					}
+					return result;
+				});
+		}
 		return saveConsentSurface(kernel, () =>
 			kernel.commands.save(input, { categories: categories() })
 		);
@@ -669,6 +705,18 @@ export const createConsentClientWith = function createConsentClientWith(
 			kernel.getSnapshot().experiment
 		);
 
+	const dismissNotice = async () => {
+		const result = await kernel.commands.dismissNotice();
+		if (
+			result.ok &&
+			CONTRACT_TWO_BUILD &&
+			kernel.getSnapshot().contract === 2
+		) {
+			closeSurfaces();
+		}
+		return result;
+	};
+
 	const onPageClick = function onPageClick(event: MouseEvent): void {
 		const action = resolvePageAction(event.target);
 		if (!action) {
@@ -717,7 +765,7 @@ export const createConsentClientWith = function createConsentClientWith(
 				break;
 			}
 			case 'dismiss': {
-				void kernel.commands.dismissNotice();
+				void dismissNotice();
 				break;
 			}
 			case 'banner': {
@@ -736,7 +784,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		get consentCategories() {
 			return categories();
 		},
-		dismissNotice: () => kernel.commands.dismissNotice(),
+		dismissNotice,
 		dispose() {
 			if (disposed) {
 				return;
@@ -825,7 +873,8 @@ export const createConsentClientWith = function createConsentClientWith(
 				ui = mountClientSessionUI(
 					client,
 					resolvedUIOptions,
-					context.loadSessionUI
+					context.loadSessionUI,
+					syncSessionActiveUI
 				);
 				return ui;
 			}
@@ -856,7 +905,7 @@ export const createConsentClientWith = function createConsentClientWith(
 				callListener(
 					event,
 					listener as (payload: KernelActiveUI) => void,
-					kernel.getSnapshot().activeUI
+					ui?.getActiveUI?.() ?? kernel.getSnapshot().activeUI
 				);
 			}
 			return function unsubscribe() {

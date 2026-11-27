@@ -480,6 +480,10 @@ export interface SurfaceController {
 	) => void;
 	/** Escape or Cancel on settings: closes them and drops the draft; nothing is recorded. */
 	closeSettings: (host: SurfaceHost) => void;
+	/** Hide the open banner locally without recording a dismissal. */
+	hideBanner: () => void;
+	/** Reopen the banner when the current envelope owes a first layer; returns whether it opened. */
+	showBanner: () => boolean;
 	/**
 	 * Call when the settings surface first opens: loads the ICU wording
 	 * formatter with the settings code and hands it to the session (§2.5).
@@ -1725,6 +1729,18 @@ export const createSurfaceController = function createSurfaceController(
 			listeners.clear();
 		},
 		getState,
+		hideBanner: live(() => {
+			if (banner.phase === 'open') {
+				endBannerInRead();
+				banner = {
+					by: 'dismissed',
+					phase: 'done',
+					policy: banner.policy,
+					shown: null,
+				};
+				notify();
+			}
+		}),
 		lift: live((control, right, view, source) =>
 			lift(control, right, view, source ?? 'dialog')
 		),
@@ -1812,6 +1828,22 @@ export const createSurfaceController = function createSurfaceController(
 			};
 			void load();
 		}),
+		showBanner() {
+			if (disposed) {
+				return false;
+			}
+			const env = session.envelope;
+			if (env === null || env.firstLayer === 'none') {
+				return false;
+			}
+			const policy = session.view?.policy.hash;
+			if (banner.phase === 'open' && banner.policy === policy) {
+				return true;
+			}
+			banner = { phase: 'open', policy, shown: snapshotBanner(env) };
+			notify();
+			return true;
+		},
 		subscribe(listener) {
 			if (disposed) {
 				return () => undefined;

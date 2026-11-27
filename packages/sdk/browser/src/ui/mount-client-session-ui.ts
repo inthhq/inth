@@ -29,10 +29,13 @@ export type SessionUILoader = () => Promise<{
 	mountSessionUI: typeof mountSessionUI;
 }>;
 
-/** Internal handle with settings open/close hooks for the browser client. @internal */
+/** Internal handle with surface navigation hooks for the browser client. @internal */
 export interface ClientSessionUIHandle extends ConsentUIHandle {
 	openSettings?: () => void;
 	closeSettings?: () => void;
+	closeSurfaces?: () => void;
+	showBanner?: () => boolean;
+	getActiveUI?: () => 'none' | 'banner' | 'dialog' | null;
 }
 
 interface SessionKernelLike {
@@ -128,12 +131,14 @@ export const toSessionUIOptions = function toSessionUIOptions(
 export const mountClientSessionUI = function mountClientSessionUI(
 	client: ConsentClient,
 	uiOptions: ConsentUIOptions | undefined,
-	loadSessionUI: SessionUILoader
+	loadSessionUI: SessionUILoader,
+	onActiveUIChange?: (ui: 'none' | 'banner' | 'dialog') => void
 ): ClientSessionUIHandle {
 	let mounted: SessionUIHandle | null = null;
 	let loading = false;
 	let destroyed = false;
-	let pendingSettings: 'open' | 'close' | null = null;
+	let pendingAction: 'open' | 'close' | 'closeSurfaces' | 'showBanner' | null =
+		null;
 	let fallbackHost: HTMLElement | null = null;
 
 	const getFallbackHost = (): HTMLElement => {
@@ -156,17 +161,21 @@ export const mountClientSessionUI = function mountClientSessionUI(
 				if (destroyed) {
 					return;
 				}
-				const handle = mod.mountSessionUI(
-					session as unknown as SurfaceSession,
-					toSessionUIOptions(client, uiOptions)
-				);
+				const handle = mod.mountSessionUI(session as unknown as SurfaceSession, {
+					...toSessionUIOptions(client, uiOptions),
+					onActiveUIChange,
+				});
 				mounted = handle;
-				if (pendingSettings === 'open') {
-					pendingSettings = null;
+				const queued = pendingAction;
+				pendingAction = null;
+				if (queued === 'open') {
 					handle.openSettings();
-				} else if (pendingSettings === 'close') {
-					pendingSettings = null;
+				} else if (queued === 'close') {
 					handle.closeSettings();
+				} else if (queued === 'closeSurfaces') {
+					handle.closeSurfaces();
+				} else if (queued === 'showBanner') {
+					handle.showBanner();
 				}
 			},
 			(error: unknown) => {
@@ -192,7 +201,17 @@ export const mountClientSessionUI = function mountClientSessionUI(
 			if (mounted) {
 				mounted.closeSettings();
 			} else {
-				pendingSettings = 'close';
+				pendingAction = 'close';
+			}
+		},
+		closeSurfaces() {
+			if (destroyed) {
+				return;
+			}
+			if (mounted) {
+				mounted.closeSurfaces();
+			} else {
+				pendingAction = 'closeSurfaces';
 			}
 		},
 		destroy() {
@@ -204,6 +223,9 @@ export const mountClientSessionUI = function mountClientSessionUI(
 			mounted?.destroy();
 			mounted = null;
 		},
+		getActiveUI() {
+			return destroyed || !mounted ? null : mounted.getActiveUI();
+		},
 		get host() {
 			return mounted?.host ?? getFallbackHost();
 		},
@@ -214,12 +236,23 @@ export const mountClientSessionUI = function mountClientSessionUI(
 			if (mounted) {
 				mounted.openSettings();
 			} else {
-				pendingSettings = 'open';
+				pendingAction = 'open';
 				ensureMounted();
 			}
 		},
 		get root() {
 			return mounted ? (mounted.host.shadowRoot ?? mounted.host) : getFallbackHost();
+		},
+		showBanner() {
+			if (destroyed) {
+				return false;
+			}
+			if (mounted) {
+				return mounted.showBanner();
+			}
+			pendingAction = 'showBanner';
+			ensureMounted();
+			return false;
 		},
 		update() {
 			if (!destroyed && !mounted) {

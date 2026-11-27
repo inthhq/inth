@@ -141,6 +141,8 @@ interface SessionUIBaseOptions {
 	 * its regime's one in its footer.
 	 */
 	legalLinks?: LegalLinks;
+	/** Called whenever the active rendered surface changes (`'none' | 'banner' | 'dialog'`). */
+	onActiveUIChange?: (ui: 'none' | 'banner' | 'dialog') => void;
 }
 
 export type SessionUIOptions = SessionUIBaseOptions &
@@ -166,10 +168,16 @@ export type SessionUIOptions = SessionUIBaseOptions &
 export interface SessionUIHandle {
 	host: HTMLElement;
 	controller: SurfaceController;
+	/** Current active surface rendered by this UI (`'none' | 'banner' | 'dialog'`). */
+	getActiveUI: () => 'none' | 'banner' | 'dialog';
 	/** Opens the "Your Privacy Choices" dialog. */
 	openSettings: () => void;
 	/** Closes the "Your Privacy Choices" dialog and drops its draft. */
 	closeSettings: () => void;
+	/** Closes both the dialog and any open banner immediately. */
+	closeSurfaces: () => void;
+	/** Reopens the banner when the envelope owes a first layer; returns whether it opened. */
+	showBanner: () => boolean;
 	destroy: () => void;
 }
 
@@ -1292,6 +1300,28 @@ export const mountSessionUI = function mountSessionUI(
 
 	let rendering = false;
 	let renderAgain = false;
+	let lastActiveUI: 'none' | 'banner' | 'dialog' | null = null;
+	const activeUIOf = (state: SurfaceState): 'none' | 'banner' | 'dialog' => {
+		if (ownSettings && dialogOpen && state.envelope !== null) {
+			return 'dialog';
+		}
+		if (
+			showBanner &&
+			!dialogOpen &&
+			bannerPhase === 'shown' &&
+			state.banner !== null &&
+			state.layout !== null
+		) {
+			return 'banner';
+		}
+		return 'none';
+	};
+	const notifyActiveUI = (next: 'none' | 'banner' | 'dialog'): void => {
+		if (next !== lastActiveUI) {
+			lastActiveUI = next;
+			options.onActiveUIChange?.(next);
+		}
+	};
 	const render = function render(): void {
 		if (destroyed) {
 			return;
@@ -1301,6 +1331,7 @@ export const mountSessionUI = function mountSessionUI(
 			return;
 		}
 		rendering = true;
+		let renderedUI: 'none' | 'banner' | 'dialog' = 'none';
 		try {
 			const state = controller.getState();
 			views.reset();
@@ -1330,13 +1361,16 @@ export const mountSessionUI = function mountSessionUI(
 			}
 			sync();
 			effects(state, banner, dialog);
+			renderedUI = activeUIOf(state);
 		} finally {
 			rendering = false;
 		}
 		if (renderAgain) {
 			renderAgain = false;
 			render();
+			return;
 		}
+		notifyActiveUI(renderedUI);
 	};
 
 	// Escape closes a rights row's open question first; then it folds the
@@ -1380,8 +1414,36 @@ export const mountSessionUI = function mountSessionUI(
 	const unsubscribe = controller.subscribe(render);
 	render();
 
+	const closeSurfaces = (): void => {
+		if (destroyed) {
+			return;
+		}
+		controller.closeSettings(dialogHost);
+		dialogOpen = false;
+		sheet = null;
+		bannerPhase = 'hidden';
+		lastShown = null;
+		releaseHold(false);
+		controller.hideBanner();
+		render();
+	};
+	const showBannerSurface = (): boolean => {
+		if (destroyed || !showBanner) {
+			return false;
+		}
+		if (!controller.showBanner()) {
+			return false;
+		}
+		dialogOpen = false;
+		sheet = null;
+		bannerPhase = 'shown';
+		render();
+		return true;
+	};
+
 	return {
 		closeSettings: () => controller.closeSettings(dialogHost),
+		closeSurfaces,
 		controller,
 		destroy() {
 			destroyed = true;
@@ -1412,7 +1474,9 @@ export const mountSessionUI = function mountSessionUI(
 			ui.releaseScheme();
 			ui.host.remove();
 		},
+		getActiveUI: () => (destroyed ? 'none' : activeUIOf(controller.getState())),
 		host: ui.host,
 		openSettings: () => dialogHost.openSettings(),
+		showBanner: showBannerSurface,
 	};
 };
