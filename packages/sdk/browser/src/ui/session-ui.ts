@@ -33,6 +33,7 @@ import {
 	attachTopLayerTrap,
 } from '@inth/sdk-ui/primitives/surface';
 import type { LiveRegion, ScrollFades } from '@inth/sdk-ui/primitives/surface';
+import * as linksSheet from '@inth/sdk-ui/styles/sheets/links';
 import { generateThemeCSS } from '@inth/sdk-ui/theme';
 import type { Theme } from '@inth/sdk-ui/theme';
 import { tabbableElements } from '@inth/sdk-ui/utils';
@@ -739,6 +740,7 @@ export const mountSessionUI = function mountSessionUI(
 		if (out.length === 0) {
 			return el('div');
 		}
+		addSheets([linksSheet]);
 		return el(
 			'nav',
 			{

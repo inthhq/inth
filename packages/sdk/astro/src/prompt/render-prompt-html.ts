@@ -10,6 +10,7 @@ import * as buttonSheet from '@inth/sdk/ui/styles/sheets/button';
 import * as cardSheet from '@inth/sdk/ui/styles/sheets/card';
 import * as gateSheet from '@inth/sdk/ui/styles/sheets/consent-gate';
 import * as drawerSheet from '@inth/sdk/ui/styles/sheets/drawer';
+import * as linksSheet from '@inth/sdk/ui/styles/sheets/links';
 import * as surfaceSheet from '@inth/sdk/ui/styles/sheets/surface';
 import * as tokensSheet from '@inth/sdk/ui/styles/sheets/tokens';
 import * as triggerSheet from '@inth/sdk/ui/styles/sheets/trigger';
@@ -62,6 +63,14 @@ export const promptFirstPaintSheets = function promptFirstPaintSheets(
 		CONTAINERS[container],
 		HIDDEN_SHEET,
 	];
+};
+
+/**
+ * The sheets a session page with no banner inlines for its required links
+ * and page status region: only the theme tokens and the link/hidden rules.
+ */
+export const sessionLinksSheets = function sessionLinksSheets(): StyleSheet[] {
+	return [tokensSheet, linksSheet];
 };
 
 /**

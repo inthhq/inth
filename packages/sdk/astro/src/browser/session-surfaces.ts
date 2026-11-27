@@ -56,7 +56,11 @@ import {
 	SESSION_CSS_ATTRIBUTE,
 	SESSION_PROMPT_SLOT_ATTRIBUTE,
 } from '../banner/prompt-slot.model';
-import { containerSheetsPresent, insertSheets } from '../parts/insert-sheets';
+import {
+	containerSheetsPresent,
+	insertSheets,
+	linksSheetsPresent,
+} from '../parts/insert-sheets';
 import type { StyleSheet } from '../parts/insert-sheets';
 import { patchElement } from '../parts/patch-element';
 import { privacyChoicesLinkIconSvg } from '../parts/privacy-choices-link-icon.model';
@@ -207,6 +211,13 @@ const loadPanelSheets = (): Promise<StyleSheet[]> =>
 	Promise.all([
 		import('@inth/sdk/ui/styles/sheets/expand'),
 		import('@inth/sdk/ui/styles/sheets/dialog'),
+	]);
+
+/** The required links' rules: the tokens and the link/hidden sheet. */
+const loadLinksSheets = (): Promise<StyleSheet[]> =>
+	Promise.all([
+		import('@inth/sdk/ui/styles/sheets/tokens'),
+		import('@inth/sdk/ui/styles/sheets/links'),
 	]);
 
 /** Which part a click landed in: the banner or the required links. */
@@ -1422,6 +1433,9 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		}
 		const links = model ? renderRequiredLinks(model) : null;
 		if (links) {
+			if (injectStyles) {
+				ensureSheets('links', linksSheetsPresent, loadLinksSheets);
+			}
 			showRequired(links, spot);
 		} else {
 			required = drop(required, onLinksClick);

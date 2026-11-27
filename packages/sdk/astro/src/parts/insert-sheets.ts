@@ -75,6 +75,19 @@ export const containerSheetsPresent = function containerSheetsPresent(
 };
 
 /**
+ * Whether the document already holds the theme tokens and the link/hidden
+ * rules (either in `inth-links` or in the full `inth-surface`).
+ */
+export const linksSheetsPresent = function linksSheetsPresent(
+	target: Document = document
+): boolean {
+	return (
+		holds(target, 'inth-tokens') &&
+		(holds(target, 'inth-links') || holds(target, 'inth-surface'))
+	);
+};
+
+/**
  * Add the sheets the document does not hold yet, in order, after the last
  * Inth sheet already on the page (else at the end of `<head>`). The
  * server inlines the first-paint sheets beside the prompt, so a later

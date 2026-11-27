@@ -633,6 +633,7 @@ export {
 	promptFirstPaintSheets,
 	renderPromptHTML,
 	renderSessionPromptHTML,
+	sessionLinksSheets,
 } from './prompt/render-prompt-html';
 // Contract 2: the same prompt, from a session's envelope.
 export {
