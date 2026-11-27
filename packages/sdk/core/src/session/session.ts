@@ -8651,16 +8651,20 @@ const facade = function facade(
 		},
 		markDelivered: (target) => markDelivered(core, target),
 		observeSignals() {
-			recompute(core);
 			// Writer rule (§3.9): no `signal.applied` before the mirror holds the server's bindings.
 			if (
 				core.externalPermissions === null &&
 				core.status === 'ready' &&
 				core.awaiting.size === 0
 			) {
-				queueSignals(core);
+				const queued = queueSignals(core);
+				if (queued.size === 0) {
+					recompute(core);
+				}
 				autoFlush(core);
+				return;
 			}
+			recompute(core);
 		},
 		get outbox() {
 			return core.outbox;

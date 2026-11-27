@@ -49,14 +49,26 @@ export const resolveCopy = function resolveCopy(
 	const bundle = snapshot.translations?.translations as
 		| Partial<Translations>
 		| undefined;
-	const language = snapshot.translations?.language;
+	const wordingLanguage =
+		typeof (snapshot.wording as { language?: unknown } | null | undefined)
+			?.language === 'string'
+			? (snapshot.wording as { language: string }).language
+			: undefined;
+	const language =
+		snapshot.translations?.language ??
+		wordingLanguage ??
+		snapshot.overrides?.language;
+	const promptKind =
+		snapshot.contract === 2
+			? (snapshot.firstLayer ?? snapshot.policyRule.prompt)
+			: snapshot.policyRule.prompt;
 	return {
 		actions: resolveActionLabels(bundle),
 		controls: resolvePreferenceControlLabels(bundle),
 		dir: getTextDirection(language),
 		language,
 		optOutLink: resolveOptOutLink(bundle, optOutLinkVariant),
-		prompt: resolvePromptCopy(bundle, snapshot.policyRule.prompt),
+		prompt: resolvePromptCopy(bundle, promptKind),
 		t: resolveSurfaceTranslations(snapshot),
 	};
 };

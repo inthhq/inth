@@ -18,6 +18,7 @@ import {
 	PURPOSES,
 	SEMANTICS,
 } from '@inth/policy-packs/vocabulary';
+import type { ScriptRegistryWire } from '@inth/sdk-schema/types';
 import type { V3InitOutput } from '@inth/sdk-schema/v3';
 
 /**
@@ -42,6 +43,7 @@ export interface PolicyView {
 	readonly wording: V3InitOutput['wording'];
 	readonly adapters: V3InitOutput['envelopeInputs']['adapters'];
 	readonly legalLinks: Readonly<Record<string, string>>;
+	readonly scriptRegistry: Readonly<ScriptRegistryWire> | null;
 	readonly hashes: {
 		readonly artifact: string;
 		readonly release: string;
@@ -187,6 +189,8 @@ export const toPolicyView = function toPolicyView(
 		policy: toClientPolicy(init),
 		registration: init.resolution.registration,
 		resolution: init.resolution,
+		scriptRegistry:
+			(init.scriptRegistry as Readonly<ScriptRegistryWire> | undefined) ?? null,
 		services: init.envelopeInputs.services,
 		wording: init.wording,
 	};
