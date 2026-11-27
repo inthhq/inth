@@ -108,6 +108,11 @@ type SessionHydrationRecords = HydrationRecords & {
 	optOut?: V3OptOutRecord | null;
 };
 
+/** Internal kernel returned by {@link createSessionKernel}. @internal */
+export interface SessionInternalKernel extends InternalKernel {
+	getSession: () => ConsentSession | null;
+}
+
 /**
  * Create a contract-2 kernel. Pure: no I/O until `commands.init()`.
  */
@@ -115,7 +120,7 @@ type SessionHydrationRecords = HydrationRecords & {
 export const createSessionKernel = function createSessionKernel(
 	config: SessionKernelConfig,
 	seams: SessionKernelSeams = {}
-): InternalKernel {
+): SessionInternalKernel {
 	registerContractTwoHas(gateHas);
 	registerContractTwoTap(contractTwoTapApplies);
 	const createSession = seams.createSession ?? createConsentSession;
