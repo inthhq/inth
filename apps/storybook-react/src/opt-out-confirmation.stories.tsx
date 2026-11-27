@@ -6,12 +6,10 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
 import {
-	ConsentDialog,
-	ConsentDialogLink,
+	PrivacyChoicesLink,
 	OptOutConfirmation,
 } from '../../../packages/sdk/react/src/index';
 import {
-	storybookMode,
 	storybookOptOutConfirmationRecords,
 	storybookOptOutPolicy,
 	storybookOptOutPolicyResolution,
@@ -19,6 +17,7 @@ import {
 import {
 	editableConsentOptions,
 	StorybookConsentProvider,
+	storybookMode,
 } from './storybook-consent-fixtures';
 
 const expectRequestHonored = async () => {
@@ -131,8 +130,7 @@ export const SignalHonored: Story = {
 				reloadOnConsentRevoked: false,
 			}}
 		>
-			<ConsentDialogLink right="opt-out" />
-			<ConsentDialog disableAnimation />
+			<PrivacyChoicesLink />
 		</StorybookConsentProvider>
 	),
 };
@@ -153,8 +151,7 @@ export const AccountAdopted: Story = {
 				reloadOnConsentRevoked: false,
 			}}
 		>
-			<ConsentDialogLink right="opt-out" />
-			<ConsentDialog disableAnimation />
+			<PrivacyChoicesLink />
 		</StorybookConsentProvider>
 	),
 };

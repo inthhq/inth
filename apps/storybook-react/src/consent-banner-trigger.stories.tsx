@@ -1,12 +1,11 @@
-import { dialogFocusManagement } from '@inth/conformance/play/consent-dialog';
-import { triggerOpensDialog } from '@inth/conformance/play/consent-dialog-trigger';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useState } from 'react';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import {
-	ConsentDialog,
-	ConsentDialogTrigger,
-	ConsentDialogTriggerToolbar,
+	ConsentBanner,
+	ConsentBannerTrigger,
+	ConsentBannerTriggerToolbar,
 } from '../../../packages/sdk/react/src/index';
 import type { TriggerOrientation } from '../../../packages/sdk/react/src/index';
 import {
@@ -97,8 +96,8 @@ const ToolbarPreview = ({
 			options={editableConsentOptions}
 			storedConsent={editableStoredConsent}
 		>
-			<ConsentDialog />
-			<ConsentDialogTriggerToolbar
+			<ConsentBanner />
+			<ConsentBannerTriggerToolbar
 				actions={[
 					{
 						icon: isDark ? <SunIcon /> : <MoonIcon />,
@@ -208,8 +207,8 @@ const CustomStyledToolbarPreview = () => {
 					action styles for the active theme and preferences controls.
 				</p>
 			</div>
-			<ConsentDialog />
-			<ConsentDialogTriggerToolbar
+			<ConsentBanner />
+			<ConsentBannerTriggerToolbar
 				actions={[
 					{
 						icon: isDark ? <SunIcon /> : <MoonIcon />,
@@ -246,20 +245,46 @@ const CustomStyledToolbarPreview = () => {
 	);
 };
 
+/** The trigger reopens the banner with its settings. */
+const triggerReopensBanner: Story['play'] = async () => {
+	const body = within(document.body);
+	await userEvent.click(
+		await body.findByRole('button', { name: /open privacy settings/iu })
+	);
+	const root = await body.findByTestId('consent-banner-root');
+	await waitFor(() => expect(root).toHaveAttribute('data-reopened', 'true'));
+};
+
+/** Focus moves into the reopened banner, and Escape gives it back to the trigger. */
+const settingsFocusManagement: Story['play'] = async () => {
+	const body = within(document.body);
+	const trigger = await body.findByTestId('consent-dialog-trigger');
+	(trigger as HTMLElement).focus();
+	await userEvent.click(trigger);
+	const root = await body.findByTestId('consent-banner-root');
+	await waitFor(() => expect(root.contains(document.activeElement)).toBe(true));
+	await userEvent.keyboard('{Escape}');
+	await waitFor(() =>
+		expect(
+			document.activeElement?.closest('[data-testid="consent-dialog-trigger"]')
+		).not.toBeNull()
+	);
+};
+
 const meta = {
-	component: ConsentDialogTrigger,
+	component: ConsentBannerTrigger,
 	parameters: {
 		layout: 'fullscreen',
 	},
-	title: 'COMPONENTS - REACT/Core/Consent Dialog Trigger',
-} satisfies Meta<typeof ConsentDialogTrigger>;
+	title: 'COMPONENTS - REACT/Core/Consent Banner Trigger',
+} satisfies Meta<typeof ConsentBannerTrigger>;
 
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
-	play: triggerOpensDialog,
+	play: triggerReopensBanner,
 	render: () => (
 		<StorybookConsentProvider
 			options={editableConsentOptions}
@@ -271,8 +296,8 @@ export const Default: Story = {
 				necessary: true,
 			}}
 		>
-			<ConsentDialog />
-			<ConsentDialogTrigger showWhen="always" />
+			<ConsentBanner />
+			<ConsentBannerTrigger showWhen="always" />
 		</StorybookConsentProvider>
 	),
 };
@@ -289,8 +314,8 @@ export const Small: Story = {
 				necessary: true,
 			}}
 		>
-			<ConsentDialog />
-			<ConsentDialogTrigger
+			<ConsentBanner />
+			<ConsentBannerTrigger
 				defaultPosition="bottom-left"
 				showWhen="always"
 				size="sm"
@@ -299,9 +324,9 @@ export const Small: Story = {
 	),
 };
 
-export const DialogFocusManagement: Story = {
+export const SettingsFocusManagement: Story = {
 	...Default,
-	play: dialogFocusManagement,
+	play: settingsFocusManagement,
 };
 
 export const Toolbar: Story = {

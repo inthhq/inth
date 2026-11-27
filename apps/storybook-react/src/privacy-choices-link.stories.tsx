@@ -2,17 +2,17 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import {
-	ConsentDialog,
+	ConsentBanner,
 	PrivacyChoicesLink,
 } from '../../../packages/sdk/react/src/index';
 import {
-	storybookMode,
 	storybookOptOutPolicy,
 	storybookPolicy,
 } from '../../storybook-consent-policy';
 import {
 	editableConsentOptions,
 	StorybookConsentProvider,
+	storybookMode,
 } from './storybook-consent-fixtures';
 
 const FooterLayout = ({ children }: { children: React.ReactNode }) => (
@@ -49,10 +49,11 @@ export const YourPrivacyChoices: Story = {
 		);
 		expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
 		await userEvent.click(link);
+		// The banner reopens with its settings: there is no separate dialog.
 		await waitFor(() =>
 			expect(
-				within(document.body).queryByTestId('consent-dialog-root')
-			).not.toBeNull()
+				within(document.body).queryByTestId('consent-banner-root')
+			).toHaveAttribute('data-reopened', 'true')
 		);
 		expect(
 			within(document.body).queryByTestId('opt-out-confirmation-root')
@@ -70,7 +71,7 @@ export const YourPrivacyChoices: Story = {
 			<FooterLayout>
 				<PrivacyChoicesLink />
 			</FooterLayout>
-			<ConsentDialog disableAnimation />
+			<ConsentBanner disableAnimation />
 		</StorybookConsentProvider>
 	),
 };
@@ -82,10 +83,11 @@ export const YourCaliforniaPrivacyChoices: Story = {
 		);
 		expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
 		await userEvent.click(link);
+		// The banner reopens with its settings: there is no separate dialog.
 		await waitFor(() =>
 			expect(
-				within(document.body).queryByTestId('consent-dialog-root')
-			).not.toBeNull()
+				within(document.body).queryByTestId('consent-banner-root')
+			).toHaveAttribute('data-reopened', 'true')
 		);
 		expect(
 			within(document.body).queryByTestId('opt-out-confirmation-root')
@@ -103,7 +105,7 @@ export const YourCaliforniaPrivacyChoices: Story = {
 			<FooterLayout>
 				<PrivacyChoicesLink />
 			</FooterLayout>
-			<ConsentDialog disableAnimation />
+			<ConsentBanner disableAnimation />
 		</StorybookConsentProvider>
 	),
 };
@@ -115,10 +117,11 @@ export const DoNotSell: Story = {
 		);
 		expect(link.querySelector('svg')).toBeNull();
 		await userEvent.click(link);
+		// The banner reopens with its settings: there is no separate dialog.
 		await waitFor(() =>
 			expect(
-				within(document.body).queryByTestId('consent-dialog-root')
-			).not.toBeNull()
+				within(document.body).queryByTestId('consent-banner-root')
+			).toHaveAttribute('data-reopened', 'true')
 		);
 		expect(
 			within(document.body).queryByTestId('opt-out-confirmation-root')
@@ -136,7 +139,7 @@ export const DoNotSell: Story = {
 			<FooterLayout>
 				<PrivacyChoicesLink />
 			</FooterLayout>
-			<ConsentDialog disableAnimation />
+			<ConsentBanner disableAnimation />
 		</StorybookConsentProvider>
 	),
 };
@@ -161,7 +164,7 @@ export const HiddenUnderOptInPolicy: Story = {
 			<FooterLayout>
 				<PrivacyChoicesLink />
 			</FooterLayout>
-			<ConsentDialog disableAnimation />
+			<ConsentBanner disableAnimation />
 		</StorybookConsentProvider>
 	),
 };

@@ -8,7 +8,6 @@ import { expect, within } from 'storybook/test';
 import { ConsentWidget } from '../../../packages/sdk/react/src/index';
 import {
 	STORYBOOK_OPT_OUT_REFERENCE,
-	storybookMode,
 	storybookOptOutPolicy,
 	storybookOptOutPolicyResolution,
 	storybookOptOutRecords,
@@ -18,6 +17,7 @@ import {
 import {
 	editableConsentOptions,
 	StorybookConsentProvider,
+	storybookMode,
 } from './storybook-consent-fixtures';
 
 const meta = {

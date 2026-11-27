@@ -12,14 +12,14 @@ import type {
 } from '../../../packages/sdk/core/src/libs/consent-layout.model';
 import {
 	ConsentBanner,
-	ConsentDialog,
 	PrivacyChoicesLink as PrivacyChoicesFooterLink,
 } from '../../../packages/sdk/react/src/index';
 import type { PolicyRule } from '../../../packages/sdk/schema/src/types';
-import { storybookMode, storybookPolicy } from '../../storybook-consent-policy';
+import { storybookPolicy } from '../../storybook-consent-policy';
 import {
 	editableConsentOptions,
 	StorybookConsentProvider,
+	storybookMode,
 } from './storybook-consent-fixtures';
 
 type Region = 'eu' | 'us-opt-in' | 'us-notice';
@@ -126,7 +126,6 @@ export const BannerToDialogFlow: Story = {
 	render: () => (
 		<StorybookConsentProvider options={editableConsentOptions}>
 			<ConsentBanner />
-			<ConsentDialog />
 		</StorybookConsentProvider>
 	),
 };
@@ -175,7 +174,6 @@ export const Notice: Story = {
 			}}
 		>
 			<ConsentBanner />
-			<ConsentDialog />
 		</StorybookConsentProvider>
 	),
 };
@@ -199,7 +197,6 @@ export const OptOutLink: Story = {
 			}}
 		>
 			<ConsentBanner disableAnimation />
-			<ConsentDialog disableAnimation />
 		</StorybookConsentProvider>
 	),
 };
@@ -223,7 +220,6 @@ export const PrivacyChoicesLink: Story = {
 			}}
 		>
 			<ConsentBanner disableAnimation />
-			<ConsentDialog disableAnimation />
 		</StorybookConsentProvider>
 	),
 };
