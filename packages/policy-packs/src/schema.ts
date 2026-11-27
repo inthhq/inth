@@ -322,6 +322,7 @@ export const DutiesSchema = strictObject({
 	recordFieldsForbidden: v.optional(
 		v.array(v.picklist(['ipAddress', 'userAgent']))
 	),
+	recordLanguage: v.optional(v.picklist(['required', 'optional'])),
 	recordRetentionMax: v.optional(PeriodSchema),
 	recordRetentionMin: v.optional(PeriodSchema),
 	refusalMin: v.optional(PeriodSchema),

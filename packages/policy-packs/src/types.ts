@@ -227,6 +227,7 @@ export interface Duties {
 	recordRetentionMin?: Period;
 	recordRetentionMax?: Period;
 	recordFieldsForbidden?: readonly ('ipAddress' | 'userAgent')[];
+	recordLanguage?: 'required' | 'optional';
 	gpc?: readonly {
 		activity: Activity;
 		handling: 'ignored' | 'honored' | 'required';

@@ -214,6 +214,7 @@ const LEVELS: Readonly<Record<string, readonly string[]>> = {
 	onContinue: ['nothing', 'refuse'],
 	pageBlocking: ['allowed', 'forbidden'],
 	preselected: ['allowed', 'forbidden'],
+	recordLanguage: ['optional', 'required'],
 	vendors: ['none', 'named', 'choice'],
 };
 const FLAGS = [

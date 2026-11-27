@@ -55,6 +55,7 @@ export const v3DutiesSchema = v.object({
 	recordFieldsForbidden: v.optional(
 		v.array(v.picklist(['ipAddress', 'userAgent']))
 	),
+	recordLanguage: v.optional(v.picklist(['required', 'optional'])),
 	recordRetentionMax: periods,
 	recordRetentionMin: periods,
 	refusalMin: periods,
