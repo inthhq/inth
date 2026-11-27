@@ -20,7 +20,7 @@ import type {
 import { stylesheet as iabStylesheet } from '../generated/iab-styles';
 import { stylesheet as baseStylesheet } from '../generated/styles';
 import { createSlotApplier } from '../ui/create-slot-applier';
-import { createUIRoot } from '../ui/create-ui-root';
+import { appendStylesheetLinks, createUIRoot } from '../ui/create-ui-root';
 import type {
 	SessionUIHandle,
 	SessionUIOptions,
@@ -68,6 +68,7 @@ const toSessionUIOptions = (
 		nonce: client.options.nonce,
 		shadow: options.shadow,
 		styles: options.styles,
+		stylesheetUrls: options.stylesheetUrls,
 		suppressBanner: () => iabOwnsFirstLayer(client.getSnapshot()),
 		theme: options.theme,
 	};
@@ -92,7 +93,10 @@ export const mountSessionIABUI = function mountSessionIABUI(
 		resolveContainer(options.container),
 		options,
 		styleText,
-		client.options.nonce
+		client.options.nonce,
+		(created) => {
+			appendStylesheetLinks(created, options.stylesheetUrls, client.options.nonce);
+		}
 	);
 	const slotApplier = createSlotApplier(options.theme?.slots);
 

@@ -57,7 +57,11 @@ import { dropRejection } from '../drop-rejection';
 import { stylesheet } from '../generated/styles';
 import { classes as surfaceStyles } from '../generated/ui/surface';
 import { createSlotApplier } from './create-slot-applier';
-import { createStyle, createUIRoot } from './create-ui-root';
+import {
+	appendStylesheetLinks,
+	createStyle,
+	createUIRoot,
+} from './create-ui-root';
 import type { PartSheet } from './dialog/options-sheets';
 import { cx, el } from './parts/el';
 import type { PartRef } from './parts/el';
@@ -116,6 +120,8 @@ interface SessionUIBaseOptions {
 	theme?: Theme;
 	/** Extra CSS for the UI root. */
 	css?: string;
+	/** Stylesheet URLs linked into the UI root after the stock stylesheet. */
+	stylesheetUrls?: string[];
 	/** Add the stock stylesheet. Defaults to `true`; class names stay either way. */
 	styles?: boolean;
 	noStyle?: boolean;
@@ -368,7 +374,10 @@ export const mountSessionUI = function mountSessionUI(
 		resolveContainer(options.container),
 		{ colorScheme: options.colorScheme, shadow: options.shadow },
 		styleText,
-		options.nonce
+		options.nonce,
+		(created) => {
+			appendStylesheetLinks(created, options.stylesheetUrls, options.nonce);
+		}
 	);
 	let styleEl = ui.style;
 	// The parts contract 1 draws with take the page's `theme.slots` here too.
