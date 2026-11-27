@@ -25,7 +25,7 @@ import type {
 } from './session-ui';
 
 /** Loads the module that exports `mountSessionUI`. @internal */
-export type SessionUILoader = () => Promise<{
+export type SessionUILoader = (options?: { nonce?: string }) => Promise<{
 	mountSessionUI: typeof mountSessionUI;
 }>;
 
@@ -155,7 +155,7 @@ export const mountClientSessionUI = function mountClientSessionUI(
 			return;
 		}
 		loading = true;
-		loadSessionUI().then(
+		loadSessionUI({ nonce: client.options.nonce }).then(
 			(mod) => {
 				loading = false;
 				if (destroyed) {

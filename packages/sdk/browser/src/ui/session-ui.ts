@@ -441,7 +441,7 @@ export const mountSessionUI = function mountSessionUI(
 		}
 		load(
 			`container:${type}`,
-			() => importPresentation(type),
+			() => importPresentation(type, options.nonce),
 			(part) => containers.set(type, part.presentation.classes),
 			'consent banner'
 		);
@@ -452,7 +452,7 @@ export const mountSessionUI = function mountSessionUI(
 		}
 		load(
 			'choices',
-			importPanel,
+			() => importPanel(options.nonce),
 			(part) => {
 				panelModule = part;
 			},
@@ -465,7 +465,7 @@ export const mountSessionUI = function mountSessionUI(
 		}
 		load(
 			'dialog',
-			importDialog,
+			() => importDialog(options.nonce),
 			(part) => {
 				dialogModule = part;
 			},

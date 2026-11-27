@@ -89,6 +89,21 @@ export const loadSessionFile = function loadSessionFile(params: {
 	return pending;
 };
 
+const publishSiblingSrc = (
+	tag: Element | null | undefined,
+	attribute: string,
+	globalKey: string
+): void => {
+	const globals = window as unknown as Globals;
+	if (typeof globals[globalKey] === 'string' && globals[globalKey]) {
+		return;
+	}
+	const value = tag?.getAttribute(attribute);
+	if (value) {
+		globals[globalKey] = value;
+	}
+};
+
 /**
  * Build a {@link SessionUILoader} for a hosted script tag, resolving
  * `inth.session.js` from `__inthSessionSrc`, `data-session-src`, or next to
@@ -99,8 +114,12 @@ export const loadSessionFile = function loadSessionFile(params: {
 export const createSessionFileLoader = function createSessionFileLoader(
 	own: HTMLScriptElement | null
 ): SessionUILoader {
-	return () => {
+	return (loadOptions) => {
 		const tag = adoptedBoot()?.script ?? own;
+		// `inth.session.js` is its own bundle and cannot read the boot object;
+		// publish any sibling-file URL attributes where `partSrc` reads them.
+		publishSiblingSrc(tag, 'data-choices-src', '__inthChoicesSrc');
+		publishSiblingSrc(tag, 'data-choices-dialog-src', '__inthChoicesDialogSrc');
 		const src = partSrc('session', tag, own?.src);
 		if (!src) {
 			return Promise.reject(
@@ -108,6 +127,7 @@ export const createSessionFileLoader = function createSessionFileLoader(
 			);
 		}
 		const nonce =
+			loadOptions?.nonce ||
 			tag?.getAttribute('data-nonce') ||
 			(tag as Partial<HTMLOrSVGElement> | null)?.nonce ||
 			own?.nonce ||
