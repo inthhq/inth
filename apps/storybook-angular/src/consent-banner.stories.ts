@@ -1,10 +1,5 @@
 /**
- * The stock `<inth-consent-banner>`: the core stories the conformance
- * plays drive, then every Card, Banner and Drawer placement for the EU
- * choice, the US opt-in request and the US notice, plus the blocking and
- * flush variants. The story names match React's, so the parity runner
- * pairs them. Each story resolves its policy offline, so the static build
- * works without a backend.
+ * The stock `<inth-consent-banner>` on the policies session.
  */
 import type { Meta, StoryObj } from '@analogjs/storybook-angular';
 import {
@@ -22,11 +17,10 @@ import type {
 	ConsentContainer,
 	ConsentEdgeStyle,
 	OptOutLinkVariant,
-	PolicyRule,
 } from '@inth/sdk/engine';
 
-import { storybookMode, storybookPolicy } from '../../storybook-consent-policy';
-import { demoPage, US_GPC } from './story-page';
+import { storybookPlaceForRegion } from '../../storybook-session-policy';
+import { demoPage } from './story-page';
 import {
 	consentApplication,
 	editableConsentOptions,
@@ -40,45 +34,7 @@ interface BannerStoryArgs {
 	disableAnimation?: boolean;
 }
 
-/** The notice rule, with the opt-out right when a link variant is shown. */
-const noticePolicy = (optOutLink?: OptOutLinkVariant): PolicyRule => {
-	const policy: PolicyRule = {
-		...storybookPolicy,
-		id: 'storybook-notice',
-		model: 'opt-out',
-		prompt: 'notice',
-	};
-	if (optOutLink) {
-		policy.id = `storybook-${optOutLink === 'do-not-sell' ? 'opt-out' : optOutLink}-link`;
-		policy.rights = ['opt-out', 'preferences'];
-	}
-	return policy;
-};
-
-const noticeOptionsFor = (optOutLink?: OptOutLinkVariant) => ({
-	mode: storybookMode([noticePolicy(optOutLink)]),
-	presentation: optOutLink ? { optOutLink } : undefined,
-});
-
 type Region = 'eu' | 'us-opt-in' | 'us-notice';
-
-/** One offline rule per first layer (§2). */
-const POLICIES: Record<Region, PolicyRule> = {
-	eu: { ...storybookPolicy, id: 'storybook-privacy-choices-eu' },
-	'us-notice': {
-		...storybookPolicy,
-		id: 'storybook-privacy-choices-us-notice',
-		model: 'opt-out',
-		privacySignals: US_GPC,
-		prompt: 'notice',
-		rights: ['disclosure', 'preferences', 'opt-out'],
-	},
-	'us-opt-in': {
-		...storybookPolicy,
-		id: 'storybook-privacy-choices-us-opt-in',
-		privacySignals: US_GPC,
-	},
-};
 
 const meta = {
 	parameters: {
@@ -86,16 +42,24 @@ const meta = {
 	},
 	render: (args) => ({
 		applicationConfig: consentApplication({
-			options: args.notice
-				? {
-						...editableConsentOptions,
-						disableAnimation: args.disableAnimation,
-						...noticeOptionsFor(args.optOutLink),
-					}
-				: {
-						...editableConsentOptions,
-						disableAnimation: args.disableAnimation,
-					},
+			options: {
+				...editableConsentOptions,
+				disableAnimation: args.disableAnimation,
+				...(args.optOutLink
+					? { presentation: { optOutLink: args.optOutLink } }
+					: {}),
+			},
+			sessionOptions: {
+				place: args.notice ? 'US-CA' : 'DE',
+				presentation: args.blockUntilChoice
+					? {
+							block: true,
+							close: false,
+							container: { position: 'start', type: 'card' },
+							edgeStyle: 'inset',
+						}
+					: undefined,
+			},
 		}),
 		moduleMetadata: {
 			imports: [ConsentBanner, ConsentDialog],
@@ -132,13 +96,14 @@ const containerStory = function containerStory(
 						cookiePolicy: { href: '#cookies' },
 						privacyPolicy: { href: '#privacy' },
 					},
-					mode: storybookMode([POLICIES[region]]),
+				},
+				sessionOptions: {
+					place: storybookPlaceForRegion(region),
 					presentation: {
-						prompt: {
-							blockUntilChoice: options.blockUntilChoice,
-							container,
-							edgeStyle: options.edgeStyle,
-						},
+						block: options.blockUntilChoice ?? false,
+						close: false,
+						container,
+						edgeStyle: options.edgeStyle ?? 'inset',
 					},
 				},
 			}),
@@ -176,18 +141,12 @@ export const BannerFocusManagement: Story = {
 	play: bannerFocusManagement,
 };
 
-/**
- * A notice prompt under an opt-out model: a primary "Accept All" that
- * records a dismissal, beside "Your Privacy Choices", which opens the
- * options in place.
- */
 export const Notice: Story = {
 	args: {
 		notice: true,
 	},
 };
 
-/** Notice banner with the statutory opt-out link. */
 export const OptOutLink: Story = {
 	args: {
 		disableAnimation: true,
@@ -196,7 +155,6 @@ export const OptOutLink: Story = {
 	},
 };
 
-/** Notice banner with the Privacy Choices link and CPPA opt-out icon. */
 export const PrivacyChoicesLink: Story = {
 	args: {
 		disableAnimation: true,

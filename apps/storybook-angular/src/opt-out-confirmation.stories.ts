@@ -11,12 +11,6 @@ import {
 import { expect, waitFor, within } from 'storybook/test';
 
 import {
-	storybookMode,
-	storybookOptOutConfirmationRecords,
-	storybookOptOutPolicy,
-	storybookOptOutPolicyResolution,
-} from '../../storybook-consent-policy';
-import {
 	consentApplication,
 	editableConsentOptions,
 } from './storybook-consent-fixtures';
@@ -34,8 +28,9 @@ const openConfirmationTemplate = `
 	<inth-opt-out-confirmation [disableAnimation]="true" [open]="true" />
 `;
 
-const linkDialogTemplate = `
+const linkConfirmationTemplate = `
 	<button inthConsentDialogLink [right]="'opt-out'" type="button"></button>
+	<inth-opt-out-confirmation [disableAnimation]="true" />
 	<inth-consent-dialog [disableAnimation]="true" />
 `;
 
@@ -54,18 +49,14 @@ export const RequestHonored: Story = {
 	play: expectRequestHonored,
 	render: () => ({
 		applicationConfig: consentApplication({
+			optOut: 'request',
 			options: {
 				...editableConsentOptions,
 				disableAnimation: true,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialRecords: storybookOptOutConfirmationRecords('request'),
-				},
 				presentation: { optOutLink: 'do-not-sell' },
 				reloadOnConsentRevoked: false,
 			},
+			sessionOptions: { place: 'US-CA' },
 		}),
 		moduleMetadata: {
 			imports: [OptOutConfirmation],
@@ -78,18 +69,14 @@ export const RequestConfirmed: Story = {
 	play: expectRequestHonored,
 	render: () => ({
 		applicationConfig: consentApplication({
+			optOut: 'confirmed',
 			options: {
 				...editableConsentOptions,
 				disableAnimation: true,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialRecords: storybookOptOutConfirmationRecords('confirmed'),
-				},
 				presentation: { optOutLink: 'do-not-sell' },
 				reloadOnConsentRevoked: false,
 			},
+			sessionOptions: { place: 'US-CA' },
 		}),
 		moduleMetadata: {
 			imports: [OptOutConfirmation],
@@ -102,18 +89,14 @@ export const AccountCovered: Story = {
 	play: expectRequestHonored,
 	render: () => ({
 		applicationConfig: consentApplication({
+			optOut: 'account-covered',
 			options: {
 				...editableConsentOptions,
 				disableAnimation: true,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialRecords: storybookOptOutConfirmationRecords('account-covered'),
-				},
 				presentation: { optOutLink: 'do-not-sell' },
 				reloadOnConsentRevoked: false,
 			},
+			sessionOptions: { place: 'US-CA' },
 		}),
 		moduleMetadata: {
 			imports: [OptOutConfirmation],
@@ -126,24 +109,19 @@ export const SignalHonored: Story = {
 	play: signalHonored,
 	render: () => ({
 		applicationConfig: consentApplication({
+			optOut: 'signal',
 			options: {
 				...editableConsentOptions,
 				disableAnimation: true,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: true, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialPrivacySignals: { gpc: true },
-					initialRecords: storybookOptOutConfirmationRecords('signal'),
-				},
 				presentation: { optOutLink: 'do-not-sell' },
 				reloadOnConsentRevoked: false,
 			},
+			sessionOptions: { gpc: true, place: 'US-CA' },
 		}),
 		moduleMetadata: {
-			imports: [ConsentDialog, ConsentDialogLink],
+			imports: [ConsentDialog, ConsentDialogLink, OptOutConfirmation],
 		},
-		template: linkDialogTemplate,
+		template: linkConfirmationTemplate,
 	}),
 };
 
@@ -151,22 +129,18 @@ export const AccountAdopted: Story = {
 	play: accountAdopted,
 	render: () => ({
 		applicationConfig: consentApplication({
+			optOut: 'account-adopted',
 			options: {
 				...editableConsentOptions,
 				disableAnimation: true,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialRecords: storybookOptOutConfirmationRecords('account-adopted'),
-				},
 				presentation: { optOutLink: 'do-not-sell' },
 				reloadOnConsentRevoked: false,
 			},
+			sessionOptions: { place: 'US-CA' },
 		}),
 		moduleMetadata: {
-			imports: [ConsentDialog, ConsentDialogLink],
+			imports: [ConsentDialog, ConsentDialogLink, OptOutConfirmation],
 		},
-		template: linkDialogTemplate,
+		template: linkConfirmationTemplate,
 	}),
 };

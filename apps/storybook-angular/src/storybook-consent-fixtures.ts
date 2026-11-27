@@ -1,16 +1,27 @@
+import { effect, inject, provideEnvironmentInitializer } from '@angular/core';
 import type { ApplicationConfig } from '@angular/core';
-import { provideInth } from '@inth/angular';
+import { ConsentManager, policyPacks, provideInth } from '@inth/angular';
 import type { InthOptions, InthProviderOptions } from '@inth/angular';
+import { createSessionTestingTransport } from '@inth/sdk/testing';
 
+import { storybookPresentation } from '../../storybook-consent-policy';
 import {
-	seedStorybookChoice,
-	storybookMode,
-	storybookPolicy,
-	storybookPolicyResolution,
-	storybookPresentation,
-} from '../../storybook-consent-policy';
+	createStorybookSessionFactory,
+	isAccountOptOutSeed,
+	seedStorybookSessionKernel,
+	STORYBOOK_ACCOUNT_USER,
+	type StorybookOptOutSeedKind,
+	type StorybookSessionOptions,
+} from '../../storybook-session-policy';
 
 type ConsentRecord = Record<string, boolean>;
+
+const sessionFactory = createStorybookSessionFactory({
+	createSessionTestingTransport,
+	policyPacks,
+});
+
+export const createStorybookSessionContract = sessionFactory.createContract;
 
 const clearCookies = function clearCookies() {
 	for (const cookie of document.cookie.split(';')) {
@@ -31,8 +42,6 @@ export const resetStorybookConsentState =
 		clearCookies();
 	};
 
-export const seedStoredConsent = seedStorybookChoice;
-
 export const seedTCString = function seedTCString(tcString: string | null) {
 	if (!tcString) {
 		window.localStorage.removeItem('euconsent-v2');
@@ -40,21 +49,6 @@ export const seedTCString = function seedTCString(tcString: string | null) {
 	}
 
 	window.localStorage.setItem('euconsent-v2', tcString);
-};
-
-export const defaultConsentOptions: InthOptions = {
-	mode: storybookMode([storybookPolicy]),
-	presentation: storybookPresentation,
-};
-
-/**
- * The default policy, already resolved, for stories that keep the default
- * `mode`, as the React fixture passes it. Stories that bring their own
- * `mode` (a notice rule) must not receive it: it would override their rule
- * with the default choice policy.
- */
-const defaultPrefetch: InthOptions['prefetch'] = {
-	initialPolicyResolution: storybookPolicyResolution,
 };
 
 export const editableConsentOptions: Partial<InthOptions> = {
@@ -78,37 +72,77 @@ export const editableStoredConsent: ConsentRecord = {
 /** What a story's application is created with. */
 export interface StorybookConsentSetup {
 	options?: Partial<InthOptions>;
+	sessionOptions?: StorybookSessionOptions;
 	storedConsent?: ConsentRecord;
+	optOut?: StorybookOptOutSeedKind;
 	tcString?: string | null;
 }
 
 /**
- * The application config a story renders under: `provideInth()` with the
- * shared Storybook options, created after the stored state is reset and
- * seeded. Angular's provider is application-wide, so this is the
- * counterpart of the other Storybooks' `StorybookConsentProvider`.
- *
- * @param setup - Options merged over the defaults, and the state to seed.
- * @returns The story's `applicationConfig`.
+ * The application config a story renders under: `provideInth()` on the
+ * policies session, with optional initial consents/opt-out seeded once init
+ * completes.
  */
 export const consentApplication = function consentApplication({
 	options,
+	sessionOptions,
 	storedConsent,
+	optOut,
 	tcString = null,
 }: StorybookConsentSetup = {}): ApplicationConfig {
 	resetStorybookConsentState();
-	if (storedConsent) {
-		seedStoredConsent(storedConsent);
-	}
 	seedTCString(tcString);
 
-	const merged = { ...defaultConsentOptions, ...options } as InthOptions;
-	const prefetch =
-		merged.prefetch ??
-		(merged.mode === defaultConsentOptions.mode ? defaultPrefetch : undefined);
+	const effectiveSessionOptions: StorybookSessionOptions = {
+		consents: storedConsent,
+		optOut,
+		...sessionOptions,
+	};
+	const gpc =
+		effectiveSessionOptions.gpc ??
+		(effectiveSessionOptions.optOut === 'gpc' ||
+			effectiveSessionOptions.optOut === 'signal');
+	const isAccount = isAccountOptOutSeed(effectiveSessionOptions.optOut);
+
+	const merged = {
+		contract: createStorybookSessionContract(effectiveSessionOptions),
+		iframeBlocker: false,
+		persistence: false,
+		presentation: storybookPresentation,
+		reloadOnConsentRevoked: false,
+		...(gpc ? { overrides: { gpc: true } } : {}),
+		...(isAccount ? { user: STORYBOOK_ACCOUNT_USER } : {}),
+		...options,
+	} as InthProviderOptions;
+
+	const needsSeed =
+		(storedConsent !== undefined && Object.keys(storedConsent).length > 0) ||
+		optOut === 'request' ||
+		optOut === 'confirmed';
 
 	return {
-		providers: [provideInth({ ...merged, prefetch } as InthProviderOptions)],
+		providers: [
+			provideInth(merged),
+			...(needsSeed
+				? [
+						provideEnvironmentInitializer(() => {
+							const consent = inject(ConsentManager);
+							let seeded = false;
+							effect(() => {
+								if (seeded || consent.policyPending() || !consent.hasPolicy()) {
+									return;
+								}
+								seeded = true;
+								void seedStorybookSessionKernel(consent.kernel(), {
+									consents: storedConsent,
+									optOut,
+									withServices: effectiveSessionOptions.withServices,
+								});
+							});
+						}),
+					]
+				: []),
+		],
 	};
 };
 
