@@ -154,7 +154,7 @@ export interface GlobalApiBase {
 	openDialog: () => void;
 	closeDialog: () => void;
 	setLanguage: (code: string) => void;
-	identify: (user: KernelUser) => Promise<void>;
+	identify: (user?: KernelUser | null) => Promise<void>;
 	/** See {@link ConsentClient.syncUserConsent}. */
 	syncUserConsent: ConsentClient['syncUserConsent'];
 	mountUI: (options?: ConsentUIOptions) => ConsentUIHandle;

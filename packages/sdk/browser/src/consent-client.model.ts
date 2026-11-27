@@ -413,6 +413,17 @@ export interface ScriptTagClientOptions extends Omit<
 	 */
 	contract?: ConsentClientBaseOptions['contract'] | ConsentContractName;
 	/**
+	 * Called at most once per request when a policies session's `/state` or
+	 * `/commands` rejects `identityToken` with HTTP 401. Return a fresh token
+	 * to retry once, or `null`/`undefined` to fail cleanly and keep device
+	 * scope. In ES modules, pass this to `policyPacks({ onIdentityTokenExpired })`.
+	 */
+	onIdentityTokenExpired?: () =>
+		| Promise<string | null | undefined>
+		| string
+		| null
+		| undefined;
+	/**
 	 * Transport. A name picks one of the built-in modes; a factory from
 	 * `inth.manifest()` is used as is. Defaults to `manifest` when a
 	 * manifest is given, otherwise `hosted`.
@@ -435,9 +446,13 @@ export interface ScriptTagClientOptions extends Omit<
 /** Options for `@inth/sdk/hosted` and the default `inth.js` bundle. */
 export interface HostedConsentClientOptions extends Omit<
 	ScriptTagClientOptions,
-	'contract' | 'mode' | 'manifest' | 'manifestUrl'
+	'contract' | 'mode' | 'manifest' | 'manifestUrl' | 'onIdentityTokenExpired'
 > {
-	/** `policyPacks()` from `@inth/sdk/hosted` or `@inth/sdk/session`. */
+	/**
+	 * `policyPacks()` from `@inth/sdk/hosted` or `@inth/sdk/session`. Pass
+	 * policies session options such as `onIdentityTokenExpired` through
+	 * `policyPacks({ ... })`.
+	 */
 	contract?: ConsentClientBaseOptions['contract'];
 	/** Defaults to hosted. Factories must have `kind: 'hosted'`. */
 	mode?: 'hosted' | HostedMode | ProviderTransportFactory;
@@ -624,8 +639,11 @@ export interface ConsentClient {
 	 * its value, `undefined` clears it, and a key you leave out stays.
 	 */
 	setOverrides: (overrides: KernelOverrides) => void;
-	/** Associate the consent record with an external identity. */
-	identify: (user: KernelUser) => Promise<void>;
+	/**
+	 * Associate the consent record with an external identity, or sign out by
+	 * passing `null` or `undefined` (drops account state and keeps device state).
+	 */
+	identify: (user?: KernelUser | null) => Promise<void>;
 	/**
 	 * Apply a cross-domain `userConsent` document, `null`, or `Promise` for the
 	 * signed-in `user`. `undefined` is a no-op.

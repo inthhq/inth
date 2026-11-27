@@ -116,7 +116,9 @@ export interface CreateConsentClientContext {
 	 * hosted script-tag build supplies it so ESM contract-1 entries keep
 	 * the session kernel out of their graph.
 	 */
-	resolvePoliciesContract?: () => RuntimeContract;
+	resolvePoliciesContract?: (options?: {
+		onIdentityTokenExpired?: ScriptTagClientOptions['onIdentityTokenExpired'];
+	}) => RuntimeContract;
 	/**
 	 * The launcher slot the prebuilt UI's trigger reads. Only the
 	 * script-tag global uses it; see `GlobalApiBase.publishDevToolsLauncher`.
@@ -297,7 +299,8 @@ const isRuntimeContract = (value: unknown): value is RuntimeContract =>
 const resolveClientContract = function resolveClientContract(
 	contract: ScriptTagClientOptions['contract'],
 	context: CreateConsentClientContext,
-	pkg: string
+	pkg: string,
+	onIdentityTokenExpired?: ScriptTagClientOptions['onIdentityTokenExpired']
 ): RuntimeContract | undefined {
 	if (contract === undefined) {
 		return undefined;
@@ -308,7 +311,9 @@ const resolveClientContract = function resolveClientContract(
 				`${pkg}: \`contract: 'policies'\` is only supported in the hosted script-tag build (inth.js / inth.hosted.js). Pass \`policyPacks()\` in ES modules.`
 			);
 		}
-		return context.resolvePoliciesContract();
+		return context.resolvePoliciesContract(
+			onIdentityTokenExpired ? { onIdentityTokenExpired } : undefined
+		);
 	}
 	if (isRuntimeContract(contract)) {
 		return contract;
@@ -335,9 +340,6 @@ const assertSessionOptionsSupported = function assertSessionOptionsSupported(
 			`${pkg}: \`${option}\` is not supported with the policies contract yet.`
 		);
 	};
-	if (options.user !== undefined) {
-		unsupported('user');
-	}
 	if (options.userConsent !== undefined) {
 		unsupported('userConsent');
 	}
@@ -384,7 +386,12 @@ export const createConsentClientWith = function createConsentClientWith(
 	context: CreateConsentClientContext = {}
 ): ConsentClient {
 	const pkg = options.pkg ?? context.pkg ?? '@inth/sdk';
-	const resolvedContract = resolveClientContract(options.contract, context, pkg);
+	const resolvedContract = resolveClientContract(
+		options.contract,
+		context,
+		pkg,
+		options.onIdentityTokenExpired
+	);
 	const resolvedProjectUrl = resolveSessionProjectUrl(options, mode);
 	if (resolvedContract) {
 		assertSessionOptionsSupported(
@@ -946,13 +953,8 @@ export const createConsentClientWith = function createConsentClientWith(
 				? hasSessionConsented(kernel)
 				: hasDecided(snapshot);
 		},
-		async identify(user: KernelUser) {
-			if (resolvedContract) {
-				throw new Error(
-					`${pkg}: \`identify\` is not supported with the policies contract yet.`
-				);
-			}
-			await runtime.identify(user);
+		async identify(user?: KernelUser | null) {
+			await runtime.identify(user ?? undefined);
 		},
 		isVendorAllowed(vendorId: string) {
 			const snapshot = kernel.getSnapshot();

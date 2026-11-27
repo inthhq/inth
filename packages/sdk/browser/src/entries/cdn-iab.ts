@@ -26,7 +26,14 @@ const createIABScriptTagClient: typeof createScriptTagConsentClient = (
 	const resolved: ScriptTagClientOptions | undefined =
 		contractValue === 'policies' ||
 		(contractValue === undefined && wantsPoliciesFromTag())
-			? { ...options, contract: policyPacks() }
+			? {
+					...options,
+					contract: policyPacks(
+						options?.onIdentityTokenExpired
+							? { onIdentityTokenExpired: options.onIdentityTokenExpired }
+							: undefined
+					),
+				}
 			: options;
 	return createScriptTagConsentClient(resolved, context);
 };

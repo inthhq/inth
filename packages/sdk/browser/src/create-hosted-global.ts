@@ -29,7 +29,8 @@ export const createHostedGlobal = function createHostedGlobal(
 				...context,
 				pkg: context.pkg ?? '@inth/sdk/hosted',
 				resolvePoliciesContract:
-					context.resolvePoliciesContract ?? (() => policyPacks()),
+					context.resolvePoliciesContract ??
+					((sessionOptions) => policyPacks(sessionOptions)),
 			},
 			createHostedConsentClient,
 			'hosted'
