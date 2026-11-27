@@ -1,5 +1,46 @@
 package com.inth.reactnative
 
+import com.inth.core.policies.Activity
+import com.inth.core.policies.Actor
+import com.inth.core.policies.AgeInput
+import com.inth.core.policies.CardPosition
+import com.inth.core.policies.ClearedRestrictions
+import com.inth.core.policies.Constraint as CoreConstraint
+import com.inth.core.policies.Container
+import com.inth.core.policies.CoverageKind
+import com.inth.core.policies.CoverageStatus
+import com.inth.core.policies.Deliveries
+import com.inth.core.policies.EdgeStyle
+import com.inth.core.policies.GateInput
+import com.inth.core.policies.GateReason as CoreGateReason
+import com.inth.core.policies.GpcHandling
+import com.inth.core.policies.Grant as CoreGrant
+import com.inth.core.policies.GrantBy
+import com.inth.core.policies.NoticePlacement
+import com.inth.core.policies.NoticeVersion
+import com.inth.core.policies.Objection as CoreObjection
+import com.inth.core.policies.Purpose
+import com.inth.core.policies.Refusal as CoreRefusal
+import com.inth.core.policies.Requirement
+import com.inth.core.policies.ResolvedAge
+import com.inth.core.policies.ResolvedDuties
+import com.inth.core.policies.ResolvedOperation
+import com.inth.core.policies.ResolvedPolicy
+import com.inth.core.policies.ResolvedRight
+import com.inth.core.policies.RightRestriction as CoreRightRestriction
+import com.inth.core.policies.RightRestrictionKind
+import com.inth.core.policies.RightScope
+import com.inth.core.policies.RightTarget as CoreRightTarget
+import com.inth.core.policies.Scope
+import com.inth.core.policies.ScopeAdapters
+import com.inth.core.policies.ScopeLastApplied
+import com.inth.core.policies.ScopeRevisions
+import com.inth.core.policies.SessionState
+import com.inth.core.policies.SignalBinding as CoreSignalBinding
+import com.inth.core.policies.SignalKind
+import com.inth.core.policies.SignalRestriction as CoreSignalRestriction
+import com.inth.core.policies.VendorsMode
+import com.inth.core.policies.gate as coreGate
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -51,6 +92,24 @@ private fun JsonObject.booleanField(key: String): Boolean? =
 
 private fun JsonObject.int(key: String): Int =
 	(field(key) as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull ?: throw IllegalArgumentException("$key is not an integer")
+
+private inline fun <reified E : Enum<E>> parseWire(
+	entries: List<E>,
+	wire: (E) -> String,
+	value: String,
+	label: String,
+): E = entries.firstOrNull { wire(it) == value } ?: throw IllegalArgumentException("unknown $label: $value")
+
+private fun parsePurpose(value: String): Purpose = parseWire(Purpose.entries, { it.wire }, value, "purpose")
+private fun parseActivity(value: String): Activity = parseWire(Activity.entries, { it.wire }, value, "activity")
+private fun parseRequirement(value: String): Requirement = parseWire(Requirement.entries, { it.wire }, value, "requirement")
+private fun parseActor(value: String): Actor = parseWire(Actor.entries, { it.wire }, value, "actor")
+private fun parseScope(value: String): Scope = parseWire(Scope.entries, { it.wire }, value, "scope")
+private fun parseGrantBy(value: String): GrantBy = parseWire(GrantBy.entries, { it.wire }, value, "grantBy")
+private fun parseNoticePlacement(value: String): NoticePlacement =
+	parseWire(NoticePlacement.entries, { it.wire }, value, "notice placement")
+private fun parseVendorsMode(value: String): VendorsMode =
+	parseWire(VendorsMode.entries, { it.wire }, value, "vendors mode")
 
 /**
  * The part of a contract-2 `ClientPolicy` (`ResolvedPolicy` without `explain`) that
@@ -128,6 +187,89 @@ class InthGatePolicy(
 				}
 			}
 		}
+
+	internal val corePolicy: ResolvedPolicy by lazy(LazyThreadSafetyMode.PUBLICATION) {
+		ResolvedPolicy(
+			engine = "",
+			artifact = "",
+			coverage = CoverageStatus(territory = null, status = CoverageKind.UNKNOWN),
+			age = ResolvedAge(input = AgeInput.Unknown, normalised = AgeInput.Unknown),
+			operations = operations.map { op ->
+				ResolvedOperation(
+					key = op.key,
+					service = null,
+					vendor = null,
+					purposes = op.purposes.map(::parsePurpose),
+					synthetic = op.synthetic,
+					activitiesByPack = emptyMap(),
+					requires = op.requires,
+				)
+			},
+			constraints = constraints.map { c ->
+				CoreConstraint(
+					operation = c.operation,
+					purpose = parsePurpose(c.purpose),
+					activity = parseActivity(c.activity),
+					requirement = parseRequirement(c.requirement),
+					grantBy = parseActor(c.grantBy),
+					separate = c.separate,
+					pack = c.pack,
+					sources = c.sources,
+				)
+			},
+			rights = rights.map { r ->
+				ResolvedRight(
+					id = r.id,
+					key = r.id,
+					pack = "",
+					sources = emptyList(),
+					activities = r.activities.map(::parseActivity),
+					titles = emptyMap(),
+					placement = emptyList(),
+					scope = RightScope.BOTH,
+					targets = r.targets.map { t ->
+						CoreRightTarget(
+							operation = t.operation,
+							purpose = parsePurpose(t.purpose),
+							activity = parseActivity(t.activity),
+						)
+					},
+				)
+			},
+			signals = signals.map { s ->
+				CoreSignalBinding(
+					signal = SignalKind.GPC,
+					activity = parseActivity(s.activity),
+					handling = GpcHandling.REQUIRED,
+					right = s.right,
+				)
+			},
+			duties = ResolvedDuties(
+				vendors = duties.vendors?.let(::parseVendorsMode),
+				consentMax = duties.consentMax,
+				noticeRepeat = duties.noticeRepeat,
+				invalidateGrantsBefore = duties.invalidateGrantsBefore?.entries?.associate { (k, v) -> parsePurpose(k) to v },
+				noticeAtCollection = duties.noticeAtCollection,
+			),
+			notices = notices.map { n ->
+				NoticeVersion(
+					id = n.id,
+					version = n.version,
+					placement = parseNoticePlacement(n.placement),
+					scope = parseScope(n.scope),
+					operations = n.operations,
+				)
+			},
+			templateSet = null,
+			agentOptOutRequiresSignedPermission = false,
+			container = Container.Card(CardPosition.START),
+			edgeStyle = EdgeStyle.INSET,
+			close = false,
+			block = false,
+			preselected = emptyList(),
+			hash = hash,
+		)
+	}
 
 	/**
 	 * Consent per operation when vendors = choice or the purpose mixes requirements
@@ -238,6 +380,75 @@ class InthGateState(
 		val right: String,
 		val liftedAt: String?,
 	)
+
+	internal val coreState: SessionState by lazy(LazyThreadSafetyMode.PUBLICATION) {
+		SessionState(
+			seq = 0,
+			revisions = ScopeRevisions(),
+			lastApplied = ScopeLastApplied(),
+			seen = emptyList(),
+			grants = grants.map { g ->
+				CoreGrant(
+					target = g.target,
+					purpose = g.purpose?.let(::parsePurpose),
+					activity = g.activity?.let(::parseActivity),
+					by = parseGrantBy(g.by),
+					scope = Scope.DEVICE,
+					at = g.at,
+					seq = g.seq,
+					requestId = "",
+				)
+			},
+			refusals = refusals.map { r ->
+				CoreRefusal(
+					target = r.target,
+					purpose = r.purpose?.let(::parsePurpose),
+					activity = r.activity?.let(::parseActivity),
+					scope = Scope.DEVICE,
+					at = "",
+					seq = r.seq,
+					requestId = "",
+					migrated = r.migrated,
+				)
+			},
+			rights = rights.map { r ->
+				CoreRightRestriction(
+					kind = RightRestrictionKind.OPT_OUT,
+					right = r.right,
+					scope = parseScope(r.scope),
+					at = "",
+					seq = 0,
+					requestId = "",
+				)
+			},
+			objections = objections.map { o ->
+				CoreObjection(
+					operation = o.operation,
+					scope = Scope.DEVICE,
+					at = "",
+					seq = 0,
+					requestId = "",
+				)
+			},
+			signals = signals.map { s ->
+				CoreSignalRestriction(
+					signal = SignalKind.GPC,
+					activity = parseActivity(s.activity),
+					right = s.right,
+					scope = Scope.DEVICE,
+					firstSeenAt = "",
+					seq = 0,
+					requestId = "",
+					liftedAt = s.liftedAt,
+				)
+			},
+			pendingLifts = emptyList(),
+			cleared = ClearedRestrictions(),
+			acknowledgements = emptyList(),
+			adapters = ScopeAdapters(),
+			log = emptyList(),
+		)
+	}
 
 	companion object {
 		fun fromJson(json: JsonObject) =
@@ -363,12 +574,37 @@ data class InthGateResult(
 	val nextChangeAt: String?,
 )
 
+private fun CoreGateReason.toBridgeReason(): InthGateReason =
+	when (this) {
+		is CoreGateReason.RightExercised -> InthGateReason.RightExercised(right = right, scope = scope.wire)
+		is CoreGateReason.SignalActive -> InthGateReason.SignalActive(activity = activity.wire, right = right)
+		is CoreGateReason.NoticeUndelivered -> InthGateReason.NoticeUndelivered(notice = notice)
+		is CoreGateReason.ObjectionRouteUndelivered -> InthGateReason.ObjectionRouteUndelivered(operation = operation)
+		is CoreGateReason.Objected -> InthGateReason.Objected(operation = operation)
+		is CoreGateReason.MigratedDenial -> InthGateReason.MigratedDenial(operation = operation)
+		is CoreGateReason.NoGrant -> InthGateReason.NoGrant(purpose = purpose.wire, grantBy = grantBy.wire, activity = activity?.wire)
+		is CoreGateReason.GrantExpired -> InthGateReason.GrantExpired(purpose = purpose.wire, deadline = deadline)
+		is CoreGateReason.GrantInvalidated -> InthGateReason.GrantInvalidated(purpose = purpose.wire, before = before)
+		is CoreGateReason.Prohibited -> InthGateReason.Prohibited(
+			constraint = InthGatePolicy.Constraint(
+				operation = constraint.operation,
+				purpose = constraint.purpose.wire,
+				activity = constraint.activity.wire,
+				requirement = constraint.requirement.wire,
+				grantBy = constraint.grantBy.wire,
+				separate = constraint.separate,
+				pack = constraint.pack,
+				sources = constraint.sources,
+			),
+		)
+		is CoreGateReason.UnknownOperation -> InthGateReason.UnknownOperation(operation = operation)
+		is CoreGateReason.UnsupportedSemantics -> InthGateReason.UnsupportedSemantics(semantics = semantics)
+	}
+
 /**
- * `gate(o, input)` from `@inth/policy-packs/gate`, ported line for line so a native SDK
- * can read a permission before JavaScript starts (impl/sdk.md §4.7). Same inputs, same
- * reasons in the same order; `packages/native-protocol/policy-gate/cases.json` holds it
- * to the engine and to `packages/policy-packs/vectors/gate.json`. The twin of
- * `InthPolicyGate` in Swift.
+ * Bridge adapter delegating to `com.inth.core.policies.gate` in `inth-core` so a native SDK
+ * can read a permission before JavaScript starts (impl/sdk.md §4.7). Keeps the bridge's
+ * public API and existing conformance tests intact.
  *
  * Throws [InthGateCalendarException] only for an instant or period the engine would also
  * reject.
@@ -383,232 +619,31 @@ class InthPolicyGate(
 	/** Semantics flags the client supports; null means every flag. */
 	val semantics: List<String>? = null,
 ) {
-	private enum class NoticeKind { FIRST_LAYER, SETTINGS_LINK, NOTICE_AT_COLLECTION }
-
-	private fun syntheticKey(purpose: String) = "purpose:$purpose"
-
-	private fun noticeKind(notice: InthGatePolicy.Notice): NoticeKind =
-		when {
-			notice.id == SETTINGS_LINK_NOTICE -> NoticeKind.SETTINGS_LINK
-			notice.placement == "first-layer" -> NoticeKind.FIRST_LAYER
-			else -> NoticeKind.NOTICE_AT_COLLECTION
-		}
-
-	/** D16: who may meet a constraint naming `actor`. */
-	private fun actorMeets(
-		by: String,
-		actor: String,
-	): Boolean =
-		when (actor) {
-			"guardian" -> by == "guardian"
-			"self" -> by == "subject"
-			else -> true
-		}
-
-	private fun settingsLinkShown(notice: InthGatePolicy.Notice): Boolean =
-		notice.operations.any { policy.operationsByKey[it]?.synthetic == false }
-
-	private fun currentNotice(
-		kind: NoticeKind,
-		key: String,
-	): InthGatePolicy.Notice? = policy.notices.firstOrNull { noticeKind(it) == kind && it.scope == scope && key in it.operations }
-
-	private fun settingsLinkDelivered(key: String): Boolean {
-		val link = currentNotice(NoticeKind.SETTINGS_LINK, key) ?: return false
-		return settingsLinkShown(link) && link.version in delivered.notices
+	private val coreInput: GateInput by lazy(LazyThreadSafetyMode.PUBLICATION) {
+		GateInput(
+			policy = policy.corePolicy,
+			state = state.coreState,
+			delivered = Deliveries(notices = delivered.notices, objectionRoutes = delivered.objectionRoutes),
+			at = at,
+			scope = parseScope(scope),
+			semantics = semantics,
+		)
 	}
 
-	private class NoticeStatus(
-		val current: Boolean,
-		val until: InthGateInstant?,
-		val id: String,
-	)
-
-	private fun noticeStatus(key: String): NoticeStatus {
-		val notice = currentNotice(NoticeKind.FIRST_LAYER, key)
-		if (notice == null) {
-			val link = currentNotice(NoticeKind.SETTINGS_LINK, key)
-			if (link != null) return NoticeStatus(settingsLinkDelivered(key), null, link.id)
+	fun gate(key: String): InthGateResult =
+		try {
+			val result = coreGate(key, coreInput)
+			InthGateResult(
+				open = result.open,
+				reasons = result.reasons.map { it.toBridgeReason() },
+				nextChangeAt = result.nextChangeAt,
+			)
+		} catch (error: IllegalArgumentException) {
+			throw InthGateCalendarException(error.message ?: "Invalid gate input")
 		}
-		val id = notice?.id ?: "first-layer"
-		val deliveredAt = notice?.let { delivered.notices[it.version] } ?: return NoticeStatus(false, null, id)
-		val until = InthGateCalendar.earliest(deliveredAt, policy.duties.noticeRepeat ?: emptyList())
-		return NoticeStatus(until == null || InthGateCalendar.parseInstant(at) < until, until, id)
-	}
-
-	private fun collectionNoticeDelivered(key: String): Boolean {
-		if (policy.duties.noticeAtCollection != true) return true
-		val notice = currentNotice(NoticeKind.NOTICE_AT_COLLECTION, key) ?: return false
-		return notice.version in delivered.notices
-	}
-
-	private fun siteRouteDelivered(key: String): Boolean = key in delivered.objectionRoutes || settingsLinkDelivered(key)
-
-	private fun routeDelivered(op: InthGatePolicy.Operation): Boolean {
-		if (!op.synthetic) return siteRouteDelivered(op.key)
-		// A synthetic operation's route counts when every site operation of its purpose has one (§10.7).
-		val purpose = op.purposes.firstOrNull()
-		val site = policy.operations.filter { !it.synthetic && purpose != null && purpose in it.purposes }
-		val every = site.isNotEmpty() && site.all { siteRouteDelivered(it.key) }
-		val link = currentNotice(NoticeKind.SETTINGS_LINK, op.key)
-		if (link != null) return every && site.any { it.key in link.operations }
-		return op.key in delivered.objectionRoutes || every
-	}
-
-	private fun objected(op: InthGatePolicy.Operation): Boolean =
-		state.objections.any { o -> o.operation == op.key || op.purposes.any { o.operation == syntheticKey(it) } }
-
-	/**
-	 * A later refusal answers a constraint: an ordinary refusal of the operation or of the
-	 * constraint's purpose answers every constraint on it; a separate refusal only the
-	 * separate constraint naming the same operation, purpose and activity (D23).
-	 */
-	private fun refusedAfter(
-		grant: InthGateState.Grant,
-		key: String,
-		c: InthGatePolicy.Constraint,
-	): Boolean =
-		state.refusals.any { r ->
-			when {
-				r.seq <= grant.seq -> false
-				r.activity != null -> c.separate && r.target == key && r.purpose == c.purpose && r.activity == c.activity
-				else -> r.target == key || r.target == syntheticKey(c.purpose)
-			}
-		}
-
-	private fun grantCovers(
-		grant: InthGateState.Grant,
-		op: InthGatePolicy.Operation,
-		c: InthGatePolicy.Constraint,
-	): Boolean {
-		if (!actorMeets(grant.by, c.grantBy)) return false
-		if (c.separate) return grant.target == op.key && grant.purpose == c.purpose && grant.activity == c.activity
-		if (grant.activity != null) return false
-		if (op.synthetic || policy.granularity[c.purpose] == InthGatePolicy.Granularity.OPERATION) {
-			return grant.target == op.key
-		}
-		return grant.target == op.key || grant.target == syntheticKey(c.purpose)
-	}
-
-	private class Outcome(
-		val reasons: List<InthGateReason>,
-		val expiresAt: InthGateInstant?,
-	)
-
-	private fun consentReason(
-		op: InthGatePolicy.Operation,
-		c: InthGatePolicy.Constraint,
-	): Outcome {
-		val candidates = state.grants.filter { grantCovers(it, op, c) && !refusedAfter(it, op.key, c) }
-		var failure: InthGateReason? = null
-		for (grant in candidates) {
-			val deadline = InthGateCalendar.earliest(grant.at, policy.duties.consentMax ?: emptyList())
-			if (deadline != null && InthGateCalendar.parseInstant(at) >= deadline) {
-				// At or before `at`, so within year 9999.
-				failure = InthGateReason.GrantExpired(c.purpose, InthGateCalendar.toInstant(deadline) ?: "")
-				continue
-			}
-			val before = policy.duties.invalidateGrantsBefore?.get(c.purpose)
-			if (before != null && InthGateCalendar.parseInstant(grant.at) <= InthGateCalendar.parseInstant(before)) {
-				failure = InthGateReason.GrantInvalidated(c.purpose, before)
-				continue
-			}
-			return Outcome(emptyList(), deadline)
-		}
-		if (failure != null) return Outcome(listOf(failure), null)
-		return Outcome(listOf(InthGateReason.NoGrant(c.purpose, c.grantBy, if (c.separate) c.activity else null)), null)
-	}
-
-	/**
-	 * A migrated vendor denial (D11) closes the operation under any non-exempt
-	 * requirement until a later effective grant naming that operation.
-	 */
-	private fun migratedDenial(
-		op: InthGatePolicy.Operation,
-		constraints: List<InthGatePolicy.Constraint>,
-	): Boolean {
-		if (constraints.all { it.requirement == "exempt" }) return false
-		return state.refusals.any { r ->
-			r.migrated == true && r.target == op.key &&
-				state.grants.none { it.seq > r.seq && it.activity == null && it.target == op.key }
-		}
-	}
-
-	/** Exercised rights and active signal bindings that target the operation (D1). */
-	private fun blockedByRestrictions(key: String): MutableList<InthGateReason> {
-		val reasons = mutableListOf<InthGateReason>()
-		for (right in policy.rights) {
-			if (right.targets.none { it.operation == key }) continue
-			for (exercised in state.rights) {
-				if (exercised.right == right.id) reasons += InthGateReason.RightExercised(right.id, exercised.scope)
-			}
-		}
-		for (signal in state.signals) {
-			if (signal.liftedAt != null) continue
-			val bound = policy.signals.any { it.activity == signal.activity && it.right == signal.right }
-			val right = policy.rights.firstOrNull { it.id == signal.right }
-			if (bound && right?.targets?.any { it.operation == key && it.activity == signal.activity } == true) {
-				reasons += InthGateReason.SignalActive(signal.activity, signal.right)
-			}
-		}
-		return reasons
-	}
-
-	private fun constraintReasons(
-		op: InthGatePolicy.Operation,
-		c: InthGatePolicy.Constraint,
-	): Outcome =
-		when (c.requirement) {
-			// Opt-out is enforced through rights and signal targets above (D1).
-			"exempt", "opt-out" -> Outcome(emptyList(), null)
-			"notice" -> {
-				val notice = noticeStatus(op.key)
-				Outcome(
-					if (notice.current) emptyList() else listOf(InthGateReason.NoticeUndelivered(notice.id)),
-					if (notice.current) notice.until else null,
-				)
-			}
-			"objectable" -> {
-				val reasons = mutableListOf<InthGateReason>()
-				val notice = noticeStatus(op.key)
-				if (!notice.current) reasons += InthGateReason.NoticeUndelivered(notice.id)
-				if (!routeDelivered(op)) reasons += InthGateReason.ObjectionRouteUndelivered(op.key)
-				if (objected(op)) reasons += InthGateReason.Objected(op.key)
-				Outcome(reasons, if (notice.current) notice.until else null)
-			}
-			"consent" -> consentReason(op, c)
-			else -> Outcome(listOf(InthGateReason.Prohibited(c)), null)
-		}
-
-	fun gate(key: String): InthGateResult {
-		val op = policy.operationsByKey[key]
-			?: return InthGateResult(false, listOf(InthGateReason.UnknownOperation(key)), null)
-		val constraints = policy.constraintsByOperation[key] ?: emptyList()
-		val reasons = blockedByRestrictions(key)
-		semantics?.let { flags ->
-			val supported = flags.toSet()
-			for (flag in op.requires ?: emptyList()) {
-				if (flag !in supported) reasons += InthGateReason.UnsupportedSemantics(flag)
-			}
-		}
-		if (!collectionNoticeDelivered(key)) {
-			reasons += InthGateReason.NoticeUndelivered(currentNotice(NoticeKind.NOTICE_AT_COLLECTION, key)?.id ?: NOTICE_AT_COLLECTION)
-		}
-		if (migratedDenial(op, constraints)) reasons += InthGateReason.MigratedDenial(key)
-		var next: InthGateInstant? = null
-		for (c in constraints) {
-			val result = constraintReasons(op, c)
-			reasons += result.reasons
-			val expiresAt = result.expiresAt
-			if (expiresAt != null && (next == null || expiresAt < next)) next = expiresAt
-		}
-		val unique = reasons.distinct()
-		// A deadline past year 9999 is later than every instant the gate can be asked about.
-		return InthGateResult(unique.isEmpty(), unique, next?.let(InthGateCalendar::toInstant))
-	}
 
 	/** D12: `has(purpose)` gates the synthetic operation. */
-	fun hasPurpose(purpose: String): Boolean = gate(syntheticKey(purpose)).open
+	fun hasPurpose(purpose: String): Boolean = gate("purpose:$purpose").open
 
 	/** D12: a service gates its base operation, or `service/operation`. */
 	fun hasService(
