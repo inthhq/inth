@@ -58,7 +58,7 @@ public sealed class SwitchValue {
 	/** Switch is currently off (refused or objected). */
 	public data object Off : SwitchValue()
 
-	/** Switch has no current decision (unanswered or expired/invalidated grant). */
+	/** Switch has no current decision (unanswered, expired/invalidated grant, or aged-out refusal). */
 	public data object Unanswered : SwitchValue()
 }
 
@@ -437,6 +437,7 @@ private fun switchValue(
 	val separate = activity != null
 
 	var bestGrant: Grant? = null
+	var bestRefusal: Refusal? = null
 	var bestSeq = Int.MIN_VALUE
 	var bestIsGrant = false
 
@@ -451,6 +452,7 @@ private fun switchValue(
 		if (g.seq > bestSeq) {
 			bestSeq = g.seq
 			bestGrant = g
+			bestRefusal = null
 			bestIsGrant = true
 		}
 	}
@@ -468,12 +470,20 @@ private fun switchValue(
 		if (r.seq > bestSeq) {
 			bestSeq = r.seq
 			bestGrant = null
+			bestRefusal = r
 			bestIsGrant = false
 		}
 	}
 
 	if (bestSeq == Int.MIN_VALUE) return SwitchValue.Unanswered
-	if (!bestIsGrant) return SwitchValue.Off
+	if (!bestIsGrant) {
+		val latestRefusal = bestRefusal ?: return SwitchValue.Unanswered
+		return if (canResolicit(latestRefusal.at, input.policy, input.at)) {
+			SwitchValue.Unanswered
+		} else {
+			SwitchValue.Off
+		}
+	}
 	val latest = bestGrant ?: return SwitchValue.Unanswered
 	val purposes =
 		when {
