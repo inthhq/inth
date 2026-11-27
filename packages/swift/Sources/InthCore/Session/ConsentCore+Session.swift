@@ -1052,8 +1052,8 @@ extension ConsentCore {
             return config?.storageBus
         }
         bus?.clear()
+        session.clearSync()
         scheduleSessionWork { [weak self] in
-            await session.clear()
             await session.refresh()
             self?.handleSessionDidChange(emitRefreshEvent: true)
         }

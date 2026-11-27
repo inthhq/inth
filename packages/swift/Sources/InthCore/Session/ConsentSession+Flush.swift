@@ -242,7 +242,7 @@ extension ConsentSession {
         bodyRetries: inout [String: Int]
     ) -> Bool {
         let shouldContinue: Bool = lock.withLock {
-            if clearGen > sent.clearGen || resets != sent.resets {
+            if clearGen > sent.clearGen || resets != sent.resets || sent.request.subjectId != subjectId {
                 diagnostic("response-dropped", nil)
                 return false
             }
@@ -490,13 +490,18 @@ extension ConsentSession {
             }
             // 404 policies unconfigured
             if reqErr.status == 404 {
-                lock.withLock {
-                    guard clearGen == sent.clearGen, resets == sent.resets else { return }
+                let applied: Bool = lock.withLock {
+                    guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+                        return false
+                    }
                     policiesUnconfigured = true
                     diagnostic("policies-unconfigured", reqErr.description)
                     rejectWholeWithoutSplitLocked(sent: sent, code: reqErr.code ?? "not_found")
+                    return true
                 }
-                recompute()
+                if applied {
+                    recompute()
+                }
                 return .done
             }
             // 422 known-person-not-available
@@ -509,36 +514,49 @@ extension ConsentSession {
             }
             // 409 identity_conflict
             if reqErr.status == 409 && reqErr.code == "identity_conflict" {
-                lock.withLock {
-                    guard clearGen == sent.clearGen, resets == sent.resets else { return }
+                let applied: Bool = lock.withLock {
+                    guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+                        return false
+                    }
                     diagnostic("identity-conflict", reqErr.description)
                     rejectWholeWithoutSplitLocked(sent: sent, code: "identity_conflict")
+                    return true
                 }
-                recompute(persist: false)
+                if applied {
+                    recompute(persist: false)
+                }
                 return .done
             }
             // Terminal 4xx -> reject or split batch
             if Self.terminalBatchStatuses.contains(reqErr.status) {
-                lock.withLock {
-                    guard clearGen == sent.clearGen, resets == sent.resets else { return }
+                let applied: Bool = lock.withLock {
+                    guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+                        return false
+                    }
                     rejectBatchLocked(sent: sent, error: reqErr)
+                    return true
                 }
+                guard applied else { return .done }
                 recompute(persist: false)
                 if reqErr.status == 409 && reqErr.code == "conflict" && sent.batch.count == 1 {
                     let scope: Policy.Scope = lock.withLock { identityToken == nil ? .device : .knownPerson }
                     await fetchState(scope: scope)
-                    recompute()
                 }
                 return .continueLoop
             }
         }
 
         // Retryable network / 5xx / 429 error -> exponential backoff
-        lock.withLock {
-            guard clearGen == sent.clearGen, resets == sent.resets else { return }
+        let applied: Bool = lock.withLock {
+            guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+                return false
+            }
             retryLaterLocked(batch: sent.batch, error: error)
+            return true
         }
-        recompute(persist: false)
+        if applied {
+            recompute(persist: false)
+        }
         return .done
     }
 
@@ -547,9 +565,9 @@ extension ConsentSession {
         error: SessionRequestError,
         loop: inout SendErrorLoop
     ) async -> SendOutcome {
-        let (restrictive, rejectedNonRestrictive, staleShown): ([QueuedAct], Int, QueuedActView?) = lock.withLock {
-            guard clearGen == sent.clearGen, resets == sent.resets else {
-                return ([], 0, nil)
+        let (applied, restrictive, rejectedNonRestrictive, staleShown): (Bool, [QueuedAct], Int, QueuedActView?) = lock.withLock {
+            guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+                return (false, [], 0, nil)
             }
             diagnostic("batch-stale-view", error.description)
             var rest: [QueuedAct] = []
@@ -565,8 +583,9 @@ extension ConsentSession {
                 }
             }
             releaseBodiesLocked(sent.batch.map(\.envelopeHash))
-            return (rest, nonRest, sent.batch.first?.shown)
+            return (true, rest, nonRest, sent.batch.first?.shown)
         }
+        guard applied else { return .done }
         recompute(persist: false)
 
         guard let staleShown, !lock.withLock({ disposed }) else {
@@ -613,7 +632,9 @@ extension ConsentSession {
         loop: inout SendErrorLoop
     ) async -> SendOutcome {
         let (applied, restrictive): (Bool, [QueuedAct]) = lock.withLock {
-            guard clearGen == sent.clearGen, resets == sent.resets else { return (false, []) }
+            guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+                return (false, [])
+            }
             diagnostic("subject-conflict", error.description)
             rejectWholeWithoutSplitLocked(sent: sent, code: "subject_conflict")
             let rest = sent.batch.filter(\.isRestrictive)
@@ -627,8 +648,9 @@ extension ConsentSession {
             }
             return (true, rest)
         }
+        guard applied else { return .done }
         recompute(persist: false)
-        guard applied, loop.subjectRotations < 1, !lock.withLock({ disposed }) else {
+        guard loop.subjectRotations < 1, !lock.withLock({ disposed }) else {
             return .done
         }
         loop.subjectRotations += 1
@@ -649,25 +671,32 @@ extension ConsentSession {
                 && loop.tokenRefreshes < 1
                 && clearGen == sent.clearGen
                 && resets == sent.resets
+                && sent.request.subjectId == subjectId
                 && !disposed
         }
         if canTryRefresh {
             let fresh = await tryRefreshIdentityToken(failedToken: sent.identity)
             if fresh != nil && !lock.withLock({ disposed }) {
                 loop.tokenRefreshes += 1
-                lock.withLock {
-                    guard clearGen == sent.clearGen, resets == sent.resets else { return }
+                let requeuedForRetry: Bool = lock.withLock {
+                    guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+                        return false
+                    }
                     for act in sent.batch {
                         outbox.update(act.command.idempotencyKey) { $0.status = .queued }
                     }
+                    return true
                 }
+                guard requeuedForRetry else { return .done }
                 recompute(persist: false)
                 return .continueLoop
             }
         }
 
-        let requeued: Bool = lock.withLock {
-            guard clearGen == sent.clearGen, resets == sent.resets else { return false }
+        let (applied, requeued): (Bool, Bool) = lock.withLock {
+            guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+                return (false, false)
+            }
             if let id = sent.identity, id == identityToken {
                 failIdentityTokenLocked(error)
             }
@@ -685,8 +714,9 @@ extension ConsentSession {
             if !didRequeue {
                 releaseBodiesLocked(sent.batch.map(\.envelopeHash))
             }
-            return didRequeue
+            return (true, didRequeue)
         }
+        guard applied else { return .done }
         recompute(persist: false)
         return requeued ? .continueLoop : .done
     }
@@ -695,8 +725,10 @@ extension ConsentSession {
         sent: InFlightBatch,
         error: SessionRequestError
     ) -> SendOutcome {
-        let requeued: Bool = lock.withLock {
-            guard clearGen == sent.clearGen, resets == sent.resets else { return false }
+        let (applied, requeued): (Bool, Bool) = lock.withLock {
+            guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
+                return (false, false)
+            }
             knownPersonUnavailable = true
             awaiting.remove(.knownPerson)
             diagnostic("known-person-not-available", error.description)
@@ -714,8 +746,9 @@ extension ConsentSession {
             if !didRequeue {
                 releaseBodiesLocked(sent.batch.map(\.envelopeHash))
             }
-            return didRequeue
+            return (true, didRequeue)
         }
+        guard applied else { return .done }
         recompute(persist: false)
         return requeued ? .continueLoop : .done
     }

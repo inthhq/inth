@@ -29,6 +29,7 @@ import {
 	ConsentRequestError,
 	createConsentSession,
 	createSessionClock,
+	RECORD_V4_KEY,
 	type ConsentSession,
 	type ConsentSessionOptions,
 	type PressResult,
@@ -118,6 +119,8 @@ export interface SessionParityStep {
 	expected: {
 		pressResult?: PressResult;
 		experiment?: { id: string; arm: string; assignedBy: 'host' | 'inth' } | null;
+		subjectId: string;
+		hasStoredRecord: boolean;
 		status: string;
 		firstLayer: string;
 		envelopeHash: string | null;
@@ -633,10 +636,12 @@ const createCaseRunner = function createCaseRunner(
 			envelopeHash: session.envelope?.hash ?? null,
 			firstLayer: session.firstLayer,
 			gates,
+			hasStoredRecord: store.getItem(RECORD_V4_KEY) !== null,
 			mirror: clone(session.state),
 			openOutboxCount: session.outbox.open().length,
 			staleRejections: session.staleRejections,
 			status: session.status,
+			subjectId: session.subjectId,
 		};
 		if (pressResult !== undefined) {
 			expected.pressResult = clone(pressResult);
@@ -1336,6 +1341,57 @@ export const buildSessionParityCases = async function buildSessionParityCases():
 		// because the first layer is no longer owed after accepting.
 		await r.step({ autoFlush: false, type: 'reload' });
 		await r.step({ type: 'start' });
+		cases.push(r.finish());
+	}
+
+	// 17. Clear then partial save: accept-all -> flush -> clear rotates subject ->
+	// partial save (marketing off) sends under the new subject and does not resurrect measurement.
+	{
+		const r = createCaseRunner('clear-then-partial-save', consentScenario, {
+			autoFlush: false,
+			place: 'XT',
+		});
+		await r.step({ type: 'start' });
+		await r.step({
+			control: 'accept-all',
+			source: 'banner',
+			type: 'press',
+		});
+		await r.step({ type: 'flush' });
+		await r.step({ type: 'clear' });
+		await r.step({
+			control: 'purpose:marketing',
+			source: 'dialog',
+			type: 'press',
+			value: false,
+		});
+		await r.step({ type: 'flush' });
+		cases.push(r.finish());
+	}
+
+	// 18. Fresh start then relaunch with no action: writes no stored record on start,
+	// relaunch mints a new subject id without fetching /state, clear on the unused
+	// provisional subject keeps its id, and a later save uses the relaunched subject id.
+	{
+		const r = createCaseRunner(
+			'fresh-start-relaunch-no-action',
+			consentScenario,
+			{
+				autoFlush: false,
+				place: 'XT',
+			}
+		);
+		await r.step({ type: 'start' });
+		await r.step({ autoFlush: false, type: 'reload' });
+		await r.step({ type: 'start' });
+		await r.step({ type: 'clear' });
+		await r.step({
+			control: 'purpose:marketing',
+			source: 'dialog',
+			type: 'press',
+			value: false,
+		});
+		await r.step({ type: 'flush' });
 		cases.push(r.finish());
 	}
 

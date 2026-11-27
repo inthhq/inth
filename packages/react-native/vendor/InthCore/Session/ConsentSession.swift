@@ -518,7 +518,6 @@ public final class ConsentSession: @unchecked Sendable {
         guard needsFetch else { return }
         recompute()
         await fetchState(scope: .knownPerson)
-        recompute()
     }
 
     /// Synchronously records `token` on the session. Returns `true` when the session
@@ -549,7 +548,6 @@ public final class ConsentSession: @unchecked Sendable {
     func fetchStateAfterIdentify() async {
         recompute()
         await fetchState(scope: .knownPerson)
-        recompute()
     }
 
     public func signOut() {
@@ -630,21 +628,39 @@ public final class ConsentSession: @unchecked Sendable {
     }
 
     public func clear() async {
-        let newGen = outbox.clear()
-        let oldKeys: (subjectId: String, receiptKeys: [String]) = lock.withLock {
+        clearSync()
+    }
+
+    func clearSync() {
+        let cleanup: (subjectId: String, receiptKeys: [String], envelopeHashes: [String]) = lock.withLock {
             let prevSubject = subjectId
-            let prevReceiptKeys = record.receiptKeys ?? []
-            resetSessionLocked(newClearGen: newGen)
+            var receiptKeySet = Set(record.receiptKeys ?? [])
+            for key in actReceipts.keys {
+                receiptKeySet.insert(key)
+            }
+            let existingActs = outbox.all()
+            let hadActs = !existingActs.isEmpty
+            var bodyHashes = Set(bodies.keys)
+            for act in existingActs {
+                if let hash = act.envelopeHash {
+                    bodyHashes.insert(hash)
+                }
+            }
+            let newGen = outbox.clear()
+            resetSessionLocked(newClearGen: newGen, hadActs: hadActs)
             let stream = ownStreamLocked()
             stateGen = max(stateGen, outbox.gen(stream: stream), outbox.clearedGen(stream: stream))
             personGen = max(personGen, stateGen)
-            return (prevSubject, prevReceiptKeys)
+            return (prevSubject, Array(receiptKeySet), Array(bodyHashes))
         }
         if let store = options.store {
             _ = store.set(nil, for: recordKey)
             _ = store.set(nil, for: cachedInitKey)
-            for key in oldKeys.receiptKeys {
-                _ = store.set(nil, for: "\(receiptPrefix)\(oldKeys.subjectId).\(key)")
+            for key in cleanup.receiptKeys {
+                _ = store.set(nil, for: "\(receiptPrefix)\(cleanup.subjectId).\(key)")
+            }
+            for hash in cleanup.envelopeHashes {
+                _ = store.set(nil, for: "\(envelopePrefix)\(hash)")
             }
         }
         recompute(persist: false)
@@ -1622,27 +1638,29 @@ public final class ConsentSession: @unchecked Sendable {
         tokenRefreshed: Bool = false
     ) async {
         guard let transport = options.transport else { return }
-        let (request, activeSeq, currentClearGen, unconfigured): (SessionStateRequest, Int, Int, Bool) = lock.withLock {
+        let (request, activeSeq, currentClearGen, currentResets, unconfigured): (SessionStateRequest, Int, Int, Int, Bool) = lock.withLock {
             if policiesUnconfigured {
-                return (SessionStateRequest(subjectId: subjectId, property: options.property, identityToken: nil), 0, clearGen, true)
+                return (SessionStateRequest(subjectId: subjectId, property: options.property, identityToken: nil), 0, clearGen, resets, true)
             }
             let nextSeq = seq ?? (stateSeq + 1)
             stateSeq = nextSeq
             let token = scope == .knownPerson ? identityToken : nil
             let req = SessionStateRequest(subjectId: subjectId, property: options.property, identityToken: token)
-            return (req, nextSeq, clearGen, false)
+            return (req, nextSeq, clearGen, resets, false)
         }
         if unconfigured { return }
 
         do {
             let wireState = try await transport.fetchState(request)
-            lock.withLock {
+            let applied: Bool = lock.withLock {
                 guard activeSeq == stateSeq,
                       clearGen == currentClearGen,
-                      request.subjectId == subjectId
+                      resets == currentResets,
+                      request.subjectId == subjectId,
+                      !disposed
                 else {
                     diagnostic("state-superseded", nil)
-                    return
+                    return false
                 }
                 let nextGen = max(stateGen, personGen) + 1
                 commitStateLocked(wireState, gen: nextGen, identity: request.identityToken)
@@ -1651,25 +1669,48 @@ public final class ConsentSession: @unchecked Sendable {
                 if scope == .knownPerson {
                     awaiting.remove(.device)
                 }
+                return true
             }
-            recompute()
+            if applied {
+                recompute()
+            }
         } catch {
+            let stillCurrent: Bool = lock.withLock {
+                activeSeq == stateSeq
+                    && clearGen == currentClearGen
+                    && resets == currentResets
+                    && request.subjectId == subjectId
+                    && !disposed
+            }
+            if !stillCurrent {
+                diagnostic("state-superseded", nil)
+                return
+            }
             if let tokenErr = isIdentityTokenError(error) {
                 await handleStateTokenError(
                     scope: scope,
                     attempt: attempt,
                     seq: activeSeq,
+                    clearGen: currentClearGen,
+                    resets: currentResets,
                     tokenRefreshed: tokenRefreshed,
                     identity: request.identityToken,
                     error: tokenErr
                 )
                 return
             }
-            let retryable = handleStateError(error)
-            if retryable && attempt < 3 && lock.withLock({ activeSeq == stateSeq && !disposed }) {
+            let outcome = handleStateError(error)
+            if outcome.needsRecompute {
+                recompute()
+            }
+            if outcome.retryable && attempt < 3 && lock.withLock({
+                activeSeq == stateSeq && clearGen == currentClearGen && resets == currentResets && !disposed
+            }) {
                 let delayMs = SessionOutbox.backoffMs(attempts: attempt)
                 try? await Task.sleep(nanoseconds: UInt64(delayMs) * 1_000_000)
-                if lock.withLock({ activeSeq == stateSeq && !disposed }) {
+                if lock.withLock({
+                    activeSeq == stateSeq && clearGen == currentClearGen && resets == currentResets && !disposed
+                }) {
                     await fetchState(scope: scope, attempt: attempt + 1, seq: activeSeq, tokenRefreshed: tokenRefreshed)
                 }
             }
@@ -1680,36 +1721,51 @@ public final class ConsentSession: @unchecked Sendable {
         scope: Policy.Scope,
         attempt: Int,
         seq: Int,
+        clearGen expectedClearGen: Int,
+        resets expectedResets: Int,
         tokenRefreshed: Bool,
         identity: String?,
         error: SessionRequestError
     ) async {
         let canTryRefresh: Bool = lock.withLock {
-            !tokenRefreshed && identity != nil && seq == stateSeq && !disposed
+            !tokenRefreshed
+                && identity != nil
+                && seq == stateSeq
+                && clearGen == expectedClearGen
+                && resets == expectedResets
+                && !disposed
         }
         if canTryRefresh {
             let fresh = await tryRefreshIdentityToken(failedToken: identity)
-            if fresh != nil && lock.withLock({ seq == stateSeq && !disposed }) {
+            if fresh != nil && lock.withLock({
+                seq == stateSeq && clearGen == expectedClearGen && resets == expectedResets && !disposed
+            }) {
                 await fetchState(scope: scope, attempt: attempt, seq: seq, tokenRefreshed: true)
                 return
             }
         }
-        lock.withLock {
+        let applied: Bool = lock.withLock {
+            guard seq == stateSeq, clearGen == expectedClearGen, resets == expectedResets, !disposed else {
+                return false
+            }
             if let identity, identity == identityToken {
                 failIdentityTokenLocked(error)
             } else {
                 awaiting.remove(.knownPerson)
             }
+            return true
         }
-        recompute()
+        if applied {
+            recompute()
+        }
     }
 
-    private func handleStateError(_ error: Error) -> Bool {
+    private func handleStateError(_ error: Error) -> (retryable: Bool, needsRecompute: Bool) {
         if let reqErr = error as? SessionRequestError {
             if reqErr.status == 404 {
                 lock.withLock { policiesUnconfigured = true }
                 diagnostic("policies-unconfigured", reqErr.description)
-                return false
+                return (false, true)
             }
             if reqErr.status == 422 && reqErr.reason == "known-person-not-available" {
                 lock.withLock {
@@ -1717,17 +1773,17 @@ public final class ConsentSession: @unchecked Sendable {
                     awaiting.remove(.knownPerson)
                 }
                 diagnostic("known-person-not-available", reqErr.description)
-                return false
+                return (false, true)
             }
             if reqErr.status == 409 && reqErr.code == "identity_conflict" {
                 diagnostic("identity-conflict", reqErr.description)
-                return false
+                return (false, false)
             }
             diagnostic("state-failed", reqErr.description)
-            return reqErr.status >= 500 || reqErr.status == 408 || reqErr.status == 429
+            return (reqErr.status >= 500 || reqErr.status == 408 || reqErr.status == 429, false)
         }
         diagnostic("state-failed", String(describing: error))
-        return true
+        return (true, false)
     }
 
     func reportInitFailure(_ error: Error) {
@@ -1737,6 +1793,33 @@ public final class ConsentSession: @unchecked Sendable {
         } else {
             diagnostic("init-failed", String(describing: error))
         }
+    }
+
+    /// Whether this session holds anything to persist in record v4: a prior stored
+    /// or explicit subject, signed-in state, confirmed server state, queued or
+    /// mirrored acts, imported/legacy choices, delivered notices, pending or
+    /// cancelled two-step lifts, or receipts. A fresh visitor who has made no
+    /// choice and sent no signal leaves no identifier in storage.
+    func hasStateToPersistLocked() -> Bool {
+        !minted
+            || identityToken != nil
+            || personState != nil
+            || deviceState != nil
+            || stateGen > 0
+            || !importRestrictions.isEmpty
+            || !legacyDecisions.isEmpty
+            || !deliveredNotices.isEmpty
+            || !lifts.isEmpty
+            || !cancelledLifts.isEmpty
+            || !actReceipts.isEmpty
+            || !receipts.isEmpty
+            || !mirror.grants.isEmpty
+            || !mirror.refusals.isEmpty
+            || !mirror.objections.isEmpty
+            || !mirror.rights.isEmpty
+            || !mirror.signals.isEmpty
+            || !mirror.pendingLifts.isEmpty
+            || outbox.all().contains { $0.isMirrored && belongsLocked($0) }
     }
 
     // MARK: - Mirror Recomputation, Gates & Persistence
@@ -1821,7 +1904,7 @@ public final class ConsentSession: @unchecked Sendable {
             computeGatesLocked(policy: policy)
             envelopes.removeAll()
             envelopeObserved.removeAll()
-            if persist {
+            if persist && hasStateToPersistLocked() {
                 persistRecordLocked()
             }
             let impression = reportExperimentFirstLayerLocked()
@@ -2876,7 +2959,9 @@ public final class ConsentSession: @unchecked Sendable {
         let next = buildRecordLocked()
         record = next
         guard let store = options.store, let data = try? JSONEncoder().encode(next) else { return }
-        _ = store.set(data, for: recordKey)
+        if store.set(data, for: recordKey) {
+            minted = false
+        }
     }
 
     func buildRecordLocked() -> StoredStateV4 {
@@ -2980,14 +3065,22 @@ public final class ConsentSession: @unchecked Sendable {
         !sentBodies.contains(hash) && bodyOfLocked(hash) != nil
     }
 
-    func resetSessionLocked(newClearGen: Int) {
+    func resetSessionLocked(newClearGen: Int, hadActs: Bool) {
         clearGen = newClearGen
         resets += 1
-        subjectId = options.uuid()
-        minted = true
+        stateSeq += 1
+        if options.subjectId == nil
+            && (!minted || server != nil || deviceState != nil || stateGen > 0 || hadActs)
+        {
+            subjectId = options.uuid()
+            minted = true
+        }
         deviceState = nil
         personState = nil
         server = nil
+        let stream = ownStreamLocked()
+        stateGen = outbox.clearedGen(stream: stream)
+        personGen = stateGen
         stateConfirmed = true
         awaiting.removeAll()
         mirror = Policy.initialState()
@@ -3007,6 +3100,8 @@ public final class ConsentSession: @unchecked Sendable {
         draft.removeAll()
         legacyDecisions.removeAll()
         importRestrictions.removeAll()
+        resolvedLegacyInput = nil
+        legacyImported = true
         dismissed = nil
         record = .empty()
     }
