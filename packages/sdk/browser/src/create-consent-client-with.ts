@@ -343,6 +343,9 @@ const assertSessionOptionsSupported = function assertSessionOptionsSupported(
 	if (options.userConsent !== undefined) {
 		unsupported('userConsent');
 	}
+	if (options.prefetch !== undefined) {
+		unsupported('prefetch');
+	}
 	if (
 		options.enabled !== false &&
 		!resolvedProjectUrl &&
@@ -475,17 +478,26 @@ export const createConsentClientWith = function createConsentClientWith(
 		dispatch(event, payload);
 	};
 
-	const ready = createDeferred<ConsentSnapshot>();
+	let readyDeferred: ReturnType<typeof createDeferred<ConsentSnapshot>> | null =
+		null;
 	let readySnapshot: ConsentSnapshot | null = null;
+	let readyError: Error | null = null;
 	const completeReady = function completeReady(
 		snapshot: ConsentSnapshot
 	): void {
-		if (readySnapshot) {
+		if (readySnapshot || readyError) {
 			return;
 		}
 		readySnapshot = snapshot;
-		ready.resolve(snapshot);
+		readyDeferred?.resolve(snapshot);
 		dispatch('ready', snapshot);
+	};
+	const failReady = function failReady(error: Error): void {
+		if (readySnapshot || readyError) {
+			return;
+		}
+		readyError = error;
+		readyDeferred?.reject(error);
 	};
 	const markReady = function markReady(snapshot: ConsentSnapshot): void {
 		if (startingRuntime || drainingRuntimeEvents) {
@@ -588,8 +600,11 @@ export const createConsentClientWith = function createConsentClientWith(
 		kernel.events.on('init:applied', ({ snapshot }) => {
 			markReady(snapshot);
 		}),
-		kernel.events.on('command:error', ({ error }) => {
+		kernel.events.on('command:error', ({ command, error }) => {
 			emit('error', error);
+			if (command === 'init' && resolvedContract) {
+				failReady(error);
+			}
 		}),
 		kernel.events.on('surface:shown', ({ type: _type, ...impression }) => {
 			emit('surfaceShown', impression);
@@ -954,7 +969,14 @@ export const createConsentClientWith = function createConsentClientWith(
 			runtime.processIframes();
 		},
 		ready() {
-			return ready.promise;
+			if (readySnapshot) {
+				return Promise.resolve(readySnapshot);
+			}
+			if (readyError) {
+				return Promise.reject(readyError);
+			}
+			readyDeferred ??= createDeferred<ConsentSnapshot>();
+			return readyDeferred.promise;
 		},
 		rejectAll,
 		runtime,

@@ -444,8 +444,14 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 
 			// A server-resolved prefetch already holds the init answer; asking
 			// for it again is one request per page load on every SSR route.
+			// Contract-2 sessions do not adopt contract-1 prefetches: they ask
+			// `/v1/consent/init` themselves and emit `init:applied` only once
+			// their own init has settled.
 			if (enabled && !consentSource) {
-				if (hasResolvedPrefetch(options.prefetch)) {
+				if (
+					kernel.getSnapshot().contract !== 2 &&
+					hasResolvedPrefetch(options.prefetch)
+				) {
 					// What the server rendered is the visitor's first impression,
 					// so evaluate at its clock; a restart evaluates now.
 					// A streamed config adopted after construction carries its
