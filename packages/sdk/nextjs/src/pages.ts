@@ -36,7 +36,6 @@ import {
 } from './node-bridge.model';
 import type {
 	ConsentState,
-	KernelConfig,
 	NextRequestContext,
 	ResolveConsentOptions,
 } from './server';
@@ -51,10 +50,15 @@ export type {
 export type {
 	ConsentConfig,
 	ConsentState,
-	KernelConfig,
 	NextConsentRouteOptions,
 	NextRequestContext,
 };
+export {
+	firstPaintForRequest,
+	firstPaintPayload,
+	readVerifiedState,
+	resolveFirstPaint,
+} from '@inth/sdk/session';
 export { defineConsentConfig } from './config';
 
 /**

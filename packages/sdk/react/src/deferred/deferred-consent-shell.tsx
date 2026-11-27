@@ -16,7 +16,7 @@
  * @internal
  */
 
-import type { SaveResult, SaveUISource } from '@inth/sdk/engine';
+import type { ConsentKernel, SaveResult, SaveUISource } from '@inth/sdk/engine';
 import type { Script } from '@inth/sdk/modules/script-loader';
 import type { RuntimePrefetch } from '@inth/sdk/runtime';
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
@@ -981,15 +981,20 @@ const scheduleOnTrigger: NonNullable<
 	scheduleDeferredEngine(start, onTap, renderId);
 
 const EngineSlot = function EngineSlot<EngineModule>({
+	onAttach,
 	render,
 	session,
 }: {
+	onAttach: (kernel: ConsentKernel) => void;
 	render: DeferredConsentShellProps<EngineModule>['renderEngine'];
 	session: ShellSession;
 }): ReactNode {
 	return render(
 		read(session.engine()) as EngineModule,
-		session.handle.attach,
+		(engine) => {
+			session.handle.attach(engine);
+			onAttach(engine.kernel);
+		},
 		session.committed()
 	);
 };
@@ -1150,9 +1155,13 @@ export const DeferredConsentShell = <EngineModule,>(
 		]
 	);
 
+	const [attachedKernel, setAttachedKernel] = useState<ConsentKernel | null>(
+		null
+	);
 	const slot = (
 		<Suspense fallback={null}>
 			<EngineSlot
+				onAttach={setAttachedKernel}
 				render={renderEngine}
 				session={session}
 			/>
@@ -1180,7 +1189,7 @@ export const DeferredConsentShell = <EngineModule,>(
 						<StreamedPrefetchContext.Provider value={session.handle.streamed}>
 							<SessionSurfaceBridge
 								firstPaint={resolvedFirstPaint}
-								kernel={session.handle.kernel}
+								kernel={attachedKernel ?? session.handle.kernel}
 							>
 								{children}
 							</SessionSurfaceBridge>

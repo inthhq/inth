@@ -1,71 +1,60 @@
-import type { ProviderTransportFactory } from '@inth/react';
+import type {
+	InthProviderMode,
+	InthProviderOptions as ReactProviderOptions,
+} from '@inth/react/provider';
 import type {
 	UseNetworkBlockerOptions,
 	UsePersistenceOptions,
 	UseScriptLoaderOptions,
 } from '@inth/react/module-hooks';
 import type {
-	InthProviderOptions as ReactProviderOptions,
-	InthProviderPrefetch,
-} from '@inth/react/provider';
-import type { Vendor } from '@inth/sdk/engine';
-import type { ConsentMode } from '@inth/sdk/modes';
+	KernelOverrides,
+	KernelUser,
+	ServerExperiment,
+} from '@inth/sdk/engine';
 import type { Script } from '@inth/sdk/modules/script-loader';
+import type { FirstPaintPayload } from '@inth/sdk/session';
 
 /**
- * The visitor's resolved consent state: serializable policy, records, and
- * request clock. Produced server-side by `resolveConsent()` and consumed by
- * `InthProvider`, which hands it to the React provider.
+ * The visitor's resolved policies consent state: serializable first paint,
+ * request overrides, and clock. Produced server-side by `resolveConsent()`
+ * and consumed by `InthProvider`.
  */
-export type ConsentState = InthProviderPrefetch;
+export interface ConsentState {
+	/** Server-resolved first paint from `firstPaintForRequest()` / `resolveFirstPaint()`. */
+	initialFirstPaint?: FirstPaintPayload;
+	/** Request geo/language overrides resolved on the server. */
+	initialOverrides?: KernelOverrides;
+	/** Request clock (ms), used by server script start. */
+	now?: number;
+	/** Signed-in user identity (no secrets/tokens in HTML). */
+	initialUser?: KernelUser;
+	/** Server-resolved experiment arm, if any. */
+	experiment?: ServerExperiment;
+}
 
 /**
  * Browser options `InthProvider` reads. Set them in `inth.config.ts`, or as
  * `InthProvider` props, which win over the config's.
  */
 export interface ConsentClientOptions {
-	/**
-	 * Script tags to manage with the script-loader module.
-	 */
+	/** Script tags to manage with the script-loader module. */
 	scripts?: Script[];
-
-	/**
-	 * Vendors the preference center lists under their category, each with
-	 * its own switch, so a visitor can grant a category and still turn one
-	 * vendor off. Scripts, network rules and iframes naming a vendor's
-	 * `id` follow that choice. Merged with vendors the backend declares.
-	 * Optional: most sites need only categories. See the vendor consent guide.
-	 */
-	vendors?: Vendor[];
-
 	/**
 	 * Remove configured browser data for initially denied categories after
 	 * policy resolution and when consent is later revoked.
-	 * Initial-only: remount InthProvider to replace the cleanup configuration.
 	 */
 	clearOnRevocation?: ReactProviderOptions['clearOnRevocation'];
-
 	scriptLoader?: UseScriptLoaderOptions;
-
 	networkBlocker?: UseNetworkBlockerOptions | false;
-
-	/**
-	 * Enable client-side persistence. Defaults to true.
-	 */
+	/** Enable client-side persistence. Defaults to true. */
 	persistence?: boolean | UsePersistenceOptions;
-
-	/**
-	 * Additional React provider options. `options.mode` replaces the
-	 * config's `mode`: `manifest()`, `hosted()` or `testing()`, or a
-	 * transport factory.
-	 */
+	/** Additional React provider options. */
 	options?: InthProviderOptions;
 }
 
 /**
- * The `options` of `InthProvider` and `defineConsentConfig`: the options of
- * the `InthProvider` from `@inth/nextjs/react`, less the ones the root and
- * the config take on their own.
+ * The `options` of `InthProvider` and `defineConsentConfig`.
  */
 export type InthProviderOptions = Omit<
 	ReactProviderOptions,
@@ -74,13 +63,9 @@ export type InthProviderOptions = Omit<
 	| 'clearOnRevocation'
 	| 'networkBlocker'
 	| 'persistence'
-	| 'prefetch'
 	| 'scriptLoader'
 	| 'scripts'
-	| 'vendors'
 	| '__debugPkg'
-	| '__preloadScriptLoader'
-	| '__resolveStreamedInit'
 > & {
-	mode?: ConsentMode | ProviderTransportFactory;
+	mode?: InthProviderMode;
 };

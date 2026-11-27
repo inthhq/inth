@@ -40,6 +40,7 @@ import type {
 	DeferredCommitConfig,
 	Recorded,
 } from '@inth/react/deferred';
+import type { FirstPaintPayload } from '@inth/sdk/session';
 
 import { engineNow } from '#engine-now';
 
@@ -187,6 +188,23 @@ const planRoot = function planRoot(
 	};
 };
 
+const extractFirstPaint = (
+	merged: InthProviderProps
+): FirstPaintPayload | undefined => {
+	const optionFirstPaint = merged.options?.firstPaint;
+	if (optionFirstPaint && !('gates' in optionFirstPaint)) {
+		return optionFirstPaint;
+	}
+	if (
+		merged.state &&
+		typeof (merged.state as PromiseLike<unknown>).then !== 'function'
+	) {
+		return (merged.state as { initialFirstPaint?: FirstPaintPayload })
+			.initialFirstPaint;
+	}
+	return undefined;
+};
+
 const ClientRoot = (props: InthProviderProps) => {
 	const config = props.config ?? userConfig;
 	const merged = {
@@ -199,15 +217,16 @@ const ClientRoot = (props: InthProviderProps) => {
 		const { EagerRoot } = read(loadEngine());
 		return <EagerRoot {...props} />;
 	}
+	const resolvedFirstPaint = extractFirstPaint(merged);
 	return (
 		<DeferredConsentShell
 			boot={plan.boot}
 			commit={commitConfig(merged)}
-			defer={plan.defer}
+			defer={resolvedFirstPaint ? false : plan.defer}
 			live={liveRootKey(merged)}
 			loadEngine={loadEngine}
 			startScripts={plan.startScripts}
-			options={merged.options ?? {}}
+			options={{ ...(merged.options ?? {}), firstPaint: resolvedFirstPaint }}
 			prefetch={merged.state}
 			renderEngine={(engine: EngineModule, attach, committed) => (
 				<engine.DeferredEngineRoot

@@ -84,7 +84,11 @@ const buildFirstPaintSurface = function buildFirstPaintSurface(
 	data: FirstPaintSurfaceData,
 	firstPaint: FirstPaintPayload,
 	blockUntilChoice: boolean | undefined,
-	setActiveUI: (ui: 'none' | 'banner' | 'dialog') => void
+	setActiveUI: (ui: 'none' | 'banner' | 'dialog') => void,
+	onEarlyAct?: (
+		action: Parameters<SessionSurface['actions']['acted']>[0],
+		host: SurfaceHost
+	) => Promise<boolean>
 ): SessionSurface {
 	const rawEnvelope = data.envelope as FirstPaintInput['envelope'];
 	const input: FirstPaintInput = {
@@ -141,8 +145,26 @@ const buildFirstPaintSurface = function buildFirstPaintSurface(
 		presentation: input.presentation,
 	});
 	inertController.dispose();
+	const wrapEarly = (
+		actions: SessionSurface['actions']
+	): SessionSurface['actions'] =>
+		onEarlyAct
+			? {
+					...actions,
+					act: (action, targetHost) => {
+						void onEarlyAct(action, targetHost);
+					},
+					acted: (action, targetHost) => onEarlyAct(action, targetHost),
+					as: (source) => wrapEarly(actions.as(source)),
+				}
+			: actions;
+	const wrappedBanner = state.banner
+		? { ...state.banner, actions: wrapEarly(state.banner.actions) }
+		: null;
 	return {
 		...state,
+		actions: wrapEarly(state.actions),
+		banner: wrappedBanner,
 		bindRef: () => NOOP_ELEMENT_REF,
 		carrierRef: () => NOOP_ELEMENT_REF,
 		controller: inertController,
@@ -224,6 +246,25 @@ const StableSessionSurfaceProvider = ({
 	const { nonce } = useUIConfig();
 	const prompt = useResolvedPresentation()?.prompt;
 
+	// oxlint-disable-next-line react/hook-use-state -- Mutable queue shared between early-action callback and drain effect.
+	const [pendingEarlyAct] = useState<
+		{
+			action: Parameters<SessionSurface['actions']['acted']>[0];
+			host: SurfaceHost;
+			resolve: (ok: boolean) => void;
+		}[]
+	>(() => []);
+	const queueEarlyAct = useCallback(
+		(
+			action: Parameters<SessionSurface['actions']['acted']>[0],
+			targetHost: SurfaceHost
+		): Promise<boolean> =>
+			new Promise<boolean>((resolve) => {
+				pendingEarlyAct.push({ action, host: targetHost, resolve });
+			}),
+		[pendingEarlyAct]
+	);
+
 	const firstPaintSurface = useMemo(() => {
 		if ((state !== null && state.envelope !== null) || !firstPaint?.surface) {
 			return null;
@@ -232,9 +273,28 @@ const StableSessionSurfaceProvider = ({
 			firstPaint.surface,
 			firstPaint,
 			prompt?.blockUntilChoice,
-			setActiveUI
+			setActiveUI,
+			queueEarlyAct
 		);
-	}, [state, firstPaint, prompt?.blockUntilChoice, setActiveUI]);
+	}, [
+		state,
+		firstPaint,
+		prompt?.blockUntilChoice,
+		setActiveUI,
+		queueEarlyAct,
+	]);
+
+	useEffect(() => {
+		if (!(state?.envelope && controller) || pendingEarlyAct.length === 0) {
+			return;
+		}
+		const actions = state.banner?.actions ?? state.actions;
+		for (const item of pendingEarlyAct.splice(0)) {
+			void (async () => {
+				item.resolve(await actions.acted(item.action, item.host));
+			})();
+		}
+	}, [state, controller, pendingEarlyAct]);
 
 	// Leaving settings by any way but Save drops the draft (§3.4: nothing is recorded).
 	const wasOpen = useRef(false);
