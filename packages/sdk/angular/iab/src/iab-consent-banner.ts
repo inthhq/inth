@@ -274,7 +274,12 @@ export class IABConsentBanner {
 	);
 	/** @internal */
 	protected readonly textDirection = computed(() =>
-		getTextDirection(this.#consent.translations()?.language)
+		getTextDirection(
+			this.#consent.wording()?.language ??
+				this.#consent.overrides().language ??
+				this.#consent.options().i18n?.locale ??
+				this.#consent.translations()?.language
+		)
 	);
 	readonly #shouldShow = computed(
 		() =>

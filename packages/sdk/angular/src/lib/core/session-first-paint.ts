@@ -212,6 +212,8 @@ export const firstPaintToSnapshot = function firstPaintToSnapshot(
 				? { kind: 'none' as const }
 				: { kind: boot.firstLayer, reason: 'missing' as const },
 		registration: boot.init.resolution.registration,
+		scriptRegistry:
+			(boot.init.scriptRegistry as ConsentSnapshot['scriptRegistry']) ?? null,
 		session: Object.freeze({
 			contract: 2 as const,
 			firstLayer: boot.firstLayer,

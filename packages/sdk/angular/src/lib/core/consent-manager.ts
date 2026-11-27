@@ -30,8 +30,12 @@ import type {
 	HasTarget,
 	KernelActiveUI,
 	KernelIABState,
+	LocationResponse,
 	OptOutResult,
+	OptOutState,
+	ResolvedVendor,
 	SaveUISource,
+	VendorChoice,
 } from '@inth/sdk/engine';
 import { hasIn } from '@inth/sdk/engine';
 import type { IABHandle } from '@inth/sdk/iab';
@@ -42,10 +46,7 @@ import type {
 	SessionGateResult,
 	SessionView,
 } from '@inth/sdk/session';
-import {
-	optOutConsentSurface,
-	showConsentSurface,
-} from '@inth/sdk/surface-actions';
+import { showConsentSurface } from '@inth/sdk/surface-actions';
 import {
 	allConsentNames,
 	applyExperimentAssignment,
@@ -79,6 +80,40 @@ import {
 	hasInFirstPaint,
 } from './session-first-paint';
 import type { SessionFirstPaintBoot } from './session-first-paint';
+import {
+	resolveSessionDeclaredVendors,
+	resolveSessionLocation,
+	resolveSessionOptOut,
+	resolveSessionVendorChoice,
+} from './session-state.model';
+
+const resolveOptionsCopy = function resolveOptionsCopy(
+	snapshot: ConsentSnapshot,
+	i18n: InthResolvedOptions['i18n']
+): CompleteTranslations {
+	const messages = i18n?.messages;
+	if (!messages) {
+		return resolveSurfaceTranslations(snapshot);
+	}
+	const lang =
+		snapshot.wording?.language ??
+		snapshot.overrides.language ??
+		i18n.locale ??
+		snapshot.translations?.language ??
+		'en';
+	const base = lang.split('-')[0];
+	const picked =
+		messages[lang] ??
+		(base ? messages[base] : undefined) ??
+		(i18n.locale ? messages[i18n.locale] : undefined) ??
+		messages.en;
+	if (!picked) {
+		return resolveSurfaceTranslations(snapshot);
+	}
+	return resolveSurfaceTranslations({
+		translations: { translations: picked },
+	});
+};
 
 /** Explicit session save hook used when `provideConsentSession()` overrides the session. */
 interface LegacySessionSave {
@@ -217,6 +252,7 @@ export class ConsentManager {
 	readonly #consentListeners = new Set<(state: ConsentState) => void>();
 	readonly #injector = inject(Injector);
 	#unsubscribeKernel: () => void = noop;
+	#saveToken: symbol | null = null;
 
 	/** The runtime this manager renders, owned or handed in. */
 	readonly runtime: ConsentRuntime;
@@ -293,6 +329,8 @@ export class ConsentManager {
 
 	/** What each purpose is allowed to do now (`effectivePermissions[p]`). */
 	readonly effectivePermissions: Signal<ConsentSnapshot['effectivePermissions']>;
+	/** Merged opt-out display state and receipt derived from the policies session. */
+	readonly optOutState: Signal<OptOutState>;
 	/** GPC and other privacy signals. */
 	readonly privacySignals: Signal<ConsentSnapshot['privacySignals']>;
 	/** Restrictions the policy applies. */
@@ -304,11 +342,17 @@ export class ConsentManager {
 	readonly evaluatedAt: Signal<ConsentSnapshot['evaluatedAt']>;
 	/** Whether a policy is still being resolved. */
 	readonly policyPending: Signal<ConsentSnapshot['policyPending']>;
+	/** The visitor's resolved location (`{ countryCode, regionCode }`), or `null`. */
+	readonly location: Signal<Readonly<LocationResponse> | null>;
 	/** Overrides in effect. */
 	readonly overrides: Signal<ConsentSnapshot['overrides']>;
 	readonly revision: Signal<ConsentSnapshot['revision']>;
 	readonly translations: Signal<ConsentSnapshot['translations']>;
 	readonly user: Signal<ConsentSnapshot['user']>;
+	/** Declared non-IAB vendors derived from the policies session's services. */
+	readonly vendors: Signal<ConsentSnapshot['vendors']>;
+	/** Explicit per-service vendor denials derived from the policies session, or `null`. */
+	readonly vendorChoice: Signal<Readonly<VendorChoice> | null>;
 
 	/** The consent engine's own kernel, once attached. @internal */
 	readonly ɵengine: Signal<ConsentKernel | null>;
@@ -437,7 +481,9 @@ export class ConsentManager {
 			return this.hasConsentUi();
 		});
 		this.legalLinks = computed(() => this.#options().legalLinks);
-		this.copy = computed(() => resolveSurfaceTranslations(snapshot()));
+		this.copy = computed(() =>
+			resolveOptionsCopy(snapshot(), this.#options().i18n)
+		);
 		this.iab = computed(() => this.#projectIAB());
 		this.iabUnavailable = computed(
 			() =>
@@ -452,16 +498,46 @@ export class ConsentManager {
 		this.selectedVendors = this.draft.vendors;
 
 		this.effectivePermissions = field('effectivePermissions');
+		this.optOutState = computed(() => {
+			const s = snapshot();
+			const liveSession = getKernelSession(this.#kernel());
+			return resolveSessionOptOut(liveSession, s);
+		});
 		this.privacySignals = field('privacySignals');
 		this.restrictions = field('restrictions');
 		this.nextDeadline = field('nextDeadline');
 		this.subject = field('subject');
 		this.evaluatedAt = field('evaluatedAt');
 		this.policyPending = field('policyPending');
+		this.location = computed(() => {
+			const s = snapshot();
+			const liveSession = getKernelSession(this.#kernel());
+			const territory =
+				liveSession?.view?.resolution.place.territory ??
+				this.#firstPaint()?.init.resolution.place.territory;
+			return resolveSessionLocation(territory, s.location);
+		});
 		this.overrides = field('overrides');
 		this.revision = field('revision');
 		this.translations = field('translations');
 		this.user = field('user');
+		this.vendors = computed(() => {
+			const s = snapshot();
+			const liveSession = getKernelSession(this.#kernel());
+			const declared = resolveSessionDeclaredVendors(liveSession, s);
+			if (declared.length === 0 && !s.vendors) {
+				return null;
+			}
+			return Object.freeze({
+				...(s.vendors ?? {}),
+				declared,
+			}) as ConsentSnapshot['vendors'];
+		});
+		this.vendorChoice = computed(() => {
+			const s = snapshot();
+			const liveSession = getKernelSession(this.#kernel());
+			return resolveSessionVendorChoice(liveSession, s);
+		});
 
 		this.#follow(runtime.kernel);
 
@@ -538,6 +614,19 @@ export class ConsentManager {
 	}
 
 	/**
+	 * Presentable vendors listed under one category. Empty under an IAB policy.
+	 */
+	getDisplayedVendors(category: AllConsentNames): ResolvedVendor[] {
+		if (this.isIabPolicy()) {
+			return [];
+		}
+		const declared = this.vendors()?.declared ?? [];
+		return declared.filter(
+			(vendor) => vendor.presentable && vendor.category === category
+		);
+	}
+
+	/**
 	 * Whether a purpose, a service or one of a service's operations may
 	 * run now. Reads the snapshot signal, so templates and `computed()`s update.
 	 */
@@ -573,14 +662,43 @@ export class ConsentManager {
 	}
 
 	/**
-	 * Exercise the policy's opt-out rights through the session.
+	 * Exercise the policy's opt-out rights through the session. Under a policy
+	 * without opt-out rights (or an external CMP), opens the preference dialog
+	 * instead.
 	 */
-	requestOptOut(context?: { uiSource?: SaveUISource }): Promise<OptOutResult> {
-		return optOutConsentSurface(untracked(this.#kernel), context);
+	async requestOptOut(context?: {
+		uiSource?: SaveUISource;
+	}): Promise<OptOutResult> {
+		const kernel = untracked(this.#kernel);
+		const before = kernel.getSnapshot();
+		if (before.externalPermissions !== undefined) {
+			showConsentSurface(kernel, 'dialog');
+			return { ok: false, reason: 'not-available' };
+		}
+		const available = untracked(this.optOutState).available;
+		const pending = kernel.commands.optOut({
+			uiSource: context?.uiSource ?? before.activeUI,
+		});
+		if (!available) {
+			showConsentSurface(kernel, 'dialog');
+			return await pending;
+		}
+		const result = await pending;
+		if (!result.ok && result.reason === 'not-available') {
+			showConsentSurface(kernel, 'dialog');
+		}
+		return result;
+	}
+
+	/** Whether a save is currently in flight (keeps optimistic close). @internal */
+	ɵisSaving(): boolean {
+		return this.#saveToken !== null;
 	}
 
 	/**
-	 * Record a choice through the policies session and close the surface.
+	 * Record a choice through the policies session. Closes an open banner or
+	 * dialog optimistically and restores it if the save is refused and no newer
+	 * surface navigation occurred.
 	 */
 	async saveConsents(type: SaveType): Promise<void> {
 		const legacySession = this.#injector.get(LEGACY_SESSION_SAVE, null);
@@ -589,18 +707,49 @@ export class ConsentManager {
 			return;
 		}
 		const kernel = untracked(this.#kernel);
-		if (type === 'custom') {
-			await this.draft.save(untracked(this.consentCategories));
+		const beforeUI = kernel.getSnapshot().activeUI;
+		const wasOpen = beforeUI === 'banner' || beforeUI === 'dialog';
+		const token = Symbol('save');
+		this.#saveToken = token;
+		const unsubscribe = kernel.subscribe((snap) => {
+			if (snap.activeUI !== 'none' && this.#saveToken === token) {
+				this.#saveToken = null;
+			}
+		});
+		if (wasOpen) {
 			kernel.set.activeUI('none');
-			return;
 		}
-		const input = type === 'all' ? 'all' : 'none';
-		const result = await kernel.commands.save(input);
-		if (!result.ok) {
-			throw new Error('Unable to save preferences.');
+		try {
+			if (type === 'custom') {
+				await this.draft.save(untracked(this.consentCategories));
+				return;
+			}
+			const input = type === 'all' ? 'all' : 'none';
+			const result = await kernel.commands.save(input, {
+				...(wasOpen ? { uiSource: beforeUI } : {}),
+			});
+			if (!result.ok) {
+				throw new Error('Unable to save preferences.');
+			}
+			this.draft.reset();
+		} catch (error) {
+			const shouldRestore =
+				wasOpen &&
+				this.#saveToken === token &&
+				kernel.getSnapshot().activeUI === 'none';
+			if (this.#saveToken === token) {
+				this.#saveToken = null;
+			}
+			if (shouldRestore) {
+				kernel.set.activeUI(beforeUI);
+			}
+			throw error;
+		} finally {
+			unsubscribe();
+			if (this.#saveToken === token) {
+				this.#saveToken = null;
+			}
 		}
-		this.draft.reset();
-		kernel.set.activeUI('none');
 	}
 
 	/** Open or close a consent surface. */

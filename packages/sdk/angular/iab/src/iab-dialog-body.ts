@@ -543,12 +543,16 @@ export class IABConsentDialogBody {
 	/** @internal */
 	protected readonly coreTranslations = this.#consent.copy;
 	/** @internal */
-	protected readonly textDirection = computed(() =>
-		getTextDirection(this.#consent.translations()?.language)
+	protected readonly language = computed(
+		() =>
+			this.#consent.wording()?.language ??
+			this.#consent.overrides().language ??
+			this.#consent.options().i18n?.locale ??
+			this.#consent.translations()?.language
 	);
 	/** @internal */
-	protected readonly language = computed(
-		() => this.#consent.translations()?.language
+	protected readonly textDirection = computed(() =>
+		getTextDirection(this.language())
 	);
 	/** @internal */
 	protected readonly showBranding = computed(() =>
