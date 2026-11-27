@@ -476,7 +476,7 @@
 				{...sessionLook(action)}
 				themeKey={action === 'save' ? 'consentDialogSaveButton' : undefined}
 				{noStyle}
-				disabled={action === 'save' ? !env?.dirty : undefined}
+				disabled={action === 'save' ? !env?.canSave : undefined}
 				data-action={action}
 				data-early-tap="off"
 				data-testid={action === 'save'

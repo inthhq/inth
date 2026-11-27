@@ -188,6 +188,10 @@ export interface ConsentSession {
 	press: (control: string, options?: PressOptions) => Promise<PressResult>;
 	/** Stage a switch; nothing is recorded until `save`. */
 	set: (control: string, value: boolean) => void;
+	/** Whether `save(options)` would record at least one act. */
+	// Method, so `@inth/sdk/session`'s narrower `SaveOptions` fits.
+	// oxlint-disable-next-line typescript/method-signature-style
+	canSave?(options?: SaveOptions): boolean;
 	save: (options?: SaveOptions) => Promise<PressResult>;
 	dismiss: (
 		how: 'close' | 'continue',

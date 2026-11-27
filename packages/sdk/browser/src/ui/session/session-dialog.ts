@@ -189,8 +189,8 @@ export const buildSessionDialog = function buildSessionDialog(
 								: { mode: 'stroke', variant: 'neutral' },
 						onAction: (action) => settings().act(action, host),
 						primary: (action) => action === 'save',
-						// Enabled only once the draft changes a choice (EU-03).
-						saveDisabled: !state.dirty,
+						// Enabled whenever pressing Save would record at least one act.
+						saveDisabled: !state.canSave,
 						saveSlot: 'consentDialogSaveButton',
 						shows: (action) =>
 							action === 'accept' || action === 'reject' || action === 'save',

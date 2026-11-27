@@ -249,10 +249,15 @@ export const createNativeConsentSession = function createNativeConsentSession(
 	};
 	// One draft for `set`, `useControl().set` and the stock surfaces' hooks,
 	// so `session.save()` commits what any of them staged, and only that.
+	const canSaveExplicit = session.canSave;
 	const saveExplicit = session.save;
 	session.set = (control, value) => {
 		rootSessionDraft(session).set(control, value);
 	};
+	session.canSave = (saveOptions = {}) =>
+		saveOptions.draft === undefined
+			? rootSessionDraft(session).canSave(saveOptions)
+			: canSaveExplicit(saveOptions);
 	session.save = (saveOptions = {}) =>
 		saveOptions.draft === undefined
 			? rootSessionDraft(session).save(saveOptions)

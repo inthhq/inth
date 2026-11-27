@@ -184,6 +184,8 @@ export interface ControllerSession extends BindingSession {
 	setWordingFormatter?: (format: SurfaceWordingFormatter) => void;
 	// Methods, so core's session fits: the `view` sent is always an envelope it published.
 	// oxlint-disable-next-line typescript/method-signature-style
+	canSave?(options?: SurfaceSaveOptions): boolean;
+	// oxlint-disable-next-line typescript/method-signature-style
 	press(
 		control: string,
 		options?: SurfacePressOptions
@@ -411,8 +413,10 @@ export interface SurfaceState {
 	readonly confirm: SurfaceConfirm | null;
 	/** `note.stale-view`, shown after core refused a choice made in a view that has since changed. */
 	readonly staleNote: string | undefined;
-	/** Whether Save has something to record: a draft edit changing a control, or an unanswered preselected switch. */
+	/** Whether the draft has a staged edit changing a control, or an unanswered preselected switch. */
 	readonly dirty: boolean;
+	/** Whether pressing Save would record at least one act (staged edits, preselected switches, or untouched unanswered consent switches). */
+	readonly canSave: boolean;
 	/**
 	 * Each operation's vendor privacy policy, by operation key, where the
 	 * session's services give one: the link in a vendor table's row.
@@ -1060,11 +1064,33 @@ export const createSurfaceController = function createSurfaceController(
 					),
 				}
 			: null;
+		const dirty =
+			(env?.controls.some(
+				(c) =>
+					c.disabled !== true &&
+					c.value === 'unanswered' &&
+					c.preselected === true
+			) ??
+				false) ||
+			[...draft].some(([id, value]) => {
+				const control = env?.controls.find((c) => c.id === id);
+				return (
+					control !== undefined && value !== controlInitiallyChecked(control)
+				);
+			});
+		const canSave =
+			session.canSave === undefined
+				? dirty
+				: session.canSave({
+						draft,
+						view: (draftView ?? view)?.capture ?? undefined,
+					});
 		return {
 			// oxlint-disable-next-line no-use-before-define -- As above.
 			actions: makeActions('settings', () => view, 'dialog'),
 			banner: shownBanner,
 			blocking: layout?.desktop.blocking ?? false,
+			canSave,
 			cancelText: slots['control.cancel'],
 			carriers,
 			closeText: slots['control.close'],
@@ -1073,20 +1099,7 @@ export const createSurfaceController = function createSurfaceController(
 			confirmYesText: slots['confirm.lift.yes'],
 			container: layoutEnv?.container ?? null,
 			description: shown?.body?.text,
-			dirty:
-				(env?.controls.some(
-					(c) =>
-						c.disabled !== true &&
-						c.value === 'unanswered' &&
-						c.preselected === true
-				) ??
-					false) ||
-				[...draft].some(([id, value]) => {
-					const control = env?.controls.find((c) => c.id === id);
-					return (
-						control !== undefined && value !== controlInitiallyChecked(control)
-					);
-				}),
+			dirty,
 			envelope: env,
 			errors,
 			exercisedText: slots['status.exercised'],
@@ -1377,15 +1390,34 @@ export const createSurfaceController = function createSurfaceController(
 		}
 	};
 
+	const dropStagedUpTo = function dropStagedUpTo(pressedAt: number): void {
+		let dropped = false;
+		for (const [id, edit] of stagedAt) {
+			if (edit.at <= pressedAt) {
+				draft.delete(id);
+				stagedAt.delete(id);
+				dropped = true;
+			}
+		}
+		if (draft.size === 0) {
+			discardDraft();
+		} else if (dropped) {
+			const [first] = [...stagedAt.values()].sort((a, b) => a.at - b.at);
+			draftView = first?.view ?? null;
+			notify();
+		}
+	};
+
 	const settle = async function settle(
 		result: Promise<SurfacePressResult>,
 		host: SurfaceHost
 	): Promise<boolean> {
+		const pressedAt = edits;
 		const { ok } = await result;
 		if (!ok || disposed) {
 			return false;
 		}
-		discardDraft();
+		dropStagedUpTo(pressedAt);
 		host.closeSettings();
 		answered();
 		// The host may end the session as it closes its settings.
@@ -1589,6 +1621,22 @@ export const createSurfaceController = function createSurfaceController(
 						)
 						.map((c) => c.id)
 				: [control];
+		const initial = toggled ? controlInitiallyChecked(toggled) : undefined;
+		if (
+			initial !== undefined &&
+			value === initial &&
+			rows.every((id) => draft.has(id))
+		) {
+			for (const id of rows) {
+				draft.delete(id);
+				stagedAt.delete(id);
+			}
+			if (draft.size === 0) {
+				draftView = null;
+			}
+			notify();
+			return;
+		}
 		draftView ??= shownIn;
 		edits += 1;
 		for (const id of rows) {
