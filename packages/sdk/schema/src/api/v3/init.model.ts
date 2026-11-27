@@ -16,6 +16,7 @@ import {
 import {
 	v3ActivitySchema,
 	v3ActorSchema,
+	v3AdapterKindSchema,
 	v3AgeInputSchema,
 	v3HashSchema,
 	v3InstantSchema,
@@ -176,8 +177,25 @@ export const v3PresentationSchema = v.object({
 	),
 });
 
+const v3PlainRecordSchema = v.pipe(
+	v.custom<Record<string, unknown>>(
+		(input) =>
+			typeof input === 'object' && input !== null && !Array.isArray(input),
+		'Expected an options object'
+	),
+	v.record(v.string(), v.unknown())
+);
+
+/** One adapter entry resolved for a territory, with optional checked options. */
+export const v3AdapterSchema = v.object({
+	kind: v3AdapterKindSchema,
+	options: v.optional(v3PlainRecordSchema),
+	version: v.string(),
+});
+
 /** The resolved policy without `explain`. */
 export const v3PolicySchema = v.object({
+	adapters: v.optional(v.array(v3AdapterSchema)),
 	constraints: v.array(v3ConstraintSchema),
 	coverage: v3CoverageSchema,
 	duties: v3DutiesSchema,
@@ -202,15 +220,7 @@ export const v3ServiceInputSchema = v.object({
 });
 
 export const v3EnvelopeInputsSchema = v.object({
-	adapters: v.optional(
-		v.array(
-			v.object({
-				kind: v.picklist(['google-consent-mode', 'iab-gpp', 'iab-tcf']),
-				version: v.string(),
-			})
-		),
-		[]
-	),
+	adapters: v.optional(v.array(v3AdapterSchema), () => []),
 	agentOptOutRequiresSignedPermission: v.optional(v.boolean(), false),
 	legalLinks: v.optional(v.record(v.string(), v.string()), {}),
 	reaskAfter: v.optional(v3PeriodSchema),
@@ -268,6 +278,7 @@ export const v3InitOutputSchema = v.object({
 	wording: v3WordingSchema,
 });
 
+export type V3Adapter = v.InferOutput<typeof v3AdapterSchema>;
 export type V3Duties = v.InferOutput<typeof v3DutiesSchema>;
 export type V3Operation = v.InferOutput<typeof v3OperationSchema>;
 export type V3Constraint = v.InferOutput<typeof v3ConstraintSchema>;

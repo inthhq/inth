@@ -64,7 +64,7 @@
 				}
 			]
 		},
-		"hash": "policy:c8c9bebca0f24fbeb4718ff44b6fd831377aacec0d75c8128522703ad79a954a",
+		"hash": "policy:fa6cebc6c315c9d441cf7b17b5b0f04d22d81a96706c26473f211ed3d67c19db",
 		"notices": [
 			{
 				"id": "us-ca:gpc",
@@ -184,6 +184,12 @@
 				"handling": "required",
 				"right": "us-ca:opt-out-sale-share",
 				"signal": "gpc"
+			}
+		],
+		"adapters": [
+			{
+				"kind": "iab-gpp",
+				"version": "1"
 			}
 		]
 	},

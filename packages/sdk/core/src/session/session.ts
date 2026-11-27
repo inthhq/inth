@@ -761,6 +761,13 @@ const ownStream = (core: Core): string =>
 	streamOf(core.subjectId, core.options.property ?? null);
 
 const ofScope = (state: V3State, scope: Scope): V3State => ({
+	adapters: {
+		device: scope === 'device' ? [...(state.adapters?.device ?? [])] : [],
+		'known-person':
+			scope === 'known-person'
+				? [...(state.adapters?.['known-person'] ?? [])]
+				: [],
+	},
 	grants: state.grants.filter((g) => g.scope === scope),
 	notices: state.notices.filter((n) => n.scope === scope),
 	objections: state.objections.filter((o) => o.scope === scope),
@@ -791,6 +798,10 @@ const refreshServer = function refreshServer(core: Core): void {
 			? p.revision
 			: d.revision;
 	core.server = {
+		adapters: {
+			device: [...(d.adapters?.device ?? [])],
+			'known-person': [...(p.adapters?.['known-person'] ?? [])],
+		},
 		grants: [...d.grants, ...p.grants],
 		notices: [...d.notices, ...p.notices],
 		objections: [...d.objections, ...p.objections],

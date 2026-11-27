@@ -154,6 +154,14 @@ export const toClientPolicy = function toClientPolicy(
 		signals: wire.signals.map((s) => ({ ...s })),
 		templateSet: init.wording.templateSet,
 	};
+	const adapters = wire.adapters ?? init.envelopeInputs.adapters;
+	if (adapters.length > 0) {
+		base.adapters = adapters.map((a) =>
+			a.options === undefined
+				? { kind: a.kind, version: a.version }
+				: { kind: a.kind, options: a.options, version: a.version }
+		);
+	}
 	const granularity = Object.fromEntries(
 		PURPOSES.map((q) => [q, grantGranularity(base, q)])
 	) as Record<Purpose, 'purpose' | 'operation'>;
@@ -165,7 +173,7 @@ export const toPolicyView = function toPolicyView(
 	init: V3InitOutput
 ): PolicyView {
 	return {
-		adapters: init.envelopeInputs.adapters,
+		adapters: init.policy.adapters ?? init.envelopeInputs.adapters,
 		ageBounds: init.ageBounds,
 		hashes: {
 			artifact: init.artifact.digest,

@@ -482,12 +482,43 @@ const purposeOf = (policy: V3InitOutput['policy'], key: string): Purpose =>
 		? (key.slice('purpose:'.length) as Purpose)
 		: (policy.operations.find((o) => o.id === key)?.purpose ?? 'functionality');
 
+const compareKeys = (a: string, b: string): number => {
+	if (a < b) {
+		return -1;
+	}
+	return a > b ? 1 : 0;
+};
+
+const toWireScopeAdapters = (
+	records: SessionState['adapters']['device']
+): V3State['adapters']['device'] =>
+	Object.entries(records)
+		.sort(([a], [b]) => compareKeys(a, b))
+		.flatMap(([kind, record]) =>
+			record === undefined
+				? []
+				: [
+						{
+							kind: kind as V3State['adapters']['device'][number]['kind'],
+							nativeInput: record.nativeInput,
+							output: record.output,
+							version: record.version,
+						},
+					]
+		);
+
 /** Engine state → schema-3 wire `State`; anonymous requests get `revisions['known-person'] = 'root'`. */
 const toWireState = (
 	state: SessionState,
 	policy: V3InitOutput['policy'],
 	identified = true
 ): V3State => ({
+	adapters: {
+		device: toWireScopeAdapters(state.adapters.device),
+		'known-person': identified
+			? toWireScopeAdapters(state.adapters['known-person'])
+			: [],
+	},
 	grants: state.grants.map((g) => ({
 		activity: g.activity,
 		actor: g.by,

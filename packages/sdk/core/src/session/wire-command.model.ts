@@ -216,6 +216,9 @@ export const localActs = function localActs(
 		if (command.step !== undefined) {
 			act.step = command.step;
 		}
+		if (command.adapters !== undefined && command.adapters.length > 0) {
+			act.adapters = command.adapters;
+		}
 		return act;
 	});
 };

@@ -7,6 +7,7 @@
 import {
 	ACTIVITIES,
 	ACTORS,
+	ADAPTER_KINDS,
 	OPTIONAL_PURPOSES,
 	PURPOSES,
 	REQUIREMENTS,
@@ -29,6 +30,7 @@ export const v3OptionalPurposeSchema = v.picklist(OPTIONAL_PURPOSES);
 export const v3ActivitySchema = v.picklist(ACTIVITIES);
 export const v3RequirementSchema = v.picklist(REQUIREMENTS);
 export const v3ActorSchema = v.picklist(ACTORS);
+export const v3AdapterKindSchema = v.picklist(ADAPTER_KINDS);
 export const v3ScopeSchema = v.picklist(['device', 'known-person']);
 
 /** `${artifactType}:${digest}`. */

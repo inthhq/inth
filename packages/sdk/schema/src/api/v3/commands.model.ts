@@ -12,6 +12,7 @@ import * as v from 'valibot';
 
 import {
 	v3ActivitySchema,
+	v3AdapterKindSchema,
 	v3AgeParamSchema,
 	v3ConfirmedRevisionSchema,
 	v3HashSchema,
@@ -127,10 +128,20 @@ export const v3CommandWordingSchema = v.strictObject({
 });
 export type V3CommandWording = v.InferOutput<typeof v3CommandWordingSchema>;
 
+/** Maximum character length of `nativeInput` and `output` on a wire adapter record. */
+export const V3_ADAPTER_RECORD_MAX_CHARS = 16_384;
+/** Maximum number of adapter records on a single wire command. */
+export const V3_COMMAND_MAX_ADAPTERS = 8;
+
+const v3AdapterStringSchema = v.pipe(
+	v.string(),
+	v.maxLength(V3_ADAPTER_RECORD_MAX_CHARS)
+);
+
 export const v3AdapterRecordSchema = v.strictObject({
-	kind: v.string(),
-	nativeInput: v.nullable(v.string()),
-	output: v.string(),
+	kind: v3AdapterKindSchema,
+	nativeInput: v.nullable(v3AdapterStringSchema),
+	output: v3AdapterStringSchema,
 	version: v.string(),
 });
 export type V3AdapterRecord = v.InferOutput<typeof v3AdapterRecordSchema>;
@@ -140,7 +151,12 @@ export const v3WireCommandSchema = v.pipe(
 	v.strictObject({
 		action: v3ActionSchema,
 		actor: v3ActorInfoSchema,
-		adapters: v.optional(v.array(v3AdapterRecordSchema)),
+		adapters: v.optional(
+			v.pipe(
+				v.array(v3AdapterRecordSchema),
+				v.maxLength(V3_COMMAND_MAX_ADAPTERS)
+			)
+		),
 		bindings: v.optional(
 			v.array(v.strictObject({ activity: v3ActivitySchema, right: v.string() }))
 		),

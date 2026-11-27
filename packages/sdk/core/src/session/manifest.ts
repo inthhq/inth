@@ -191,7 +191,10 @@ export const initFromManifest = function initFromManifest(
 	return {
 		ageBounds: manifest.ageBounds,
 		artifact: manifest.artifact,
-		envelopeInputs: manifest.envelopeInputs,
+		envelopeInputs:
+			policy.adapters === undefined
+				? manifest.envelopeInputs
+				: { ...manifest.envelopeInputs, adapters: policy.adapters },
 		policy,
 		resolution: view.resolution,
 		schema: 3,

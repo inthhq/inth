@@ -19,6 +19,7 @@ export {
 
 export {
 	V3_ROUTES,
+	v3AdapterKindSchema,
 	v3AgeInputSchema,
 	v3AgeParamSchema,
 	v3ConfirmedRevisionSchema,
@@ -28,6 +29,7 @@ export {
 } from './common.model';
 
 export {
+	type V3Adapter,
 	type V3Constraint,
 	type V3Container,
 	type V3Duties,
@@ -46,6 +48,7 @@ export {
 	isV3InitBody,
 	parseV3InitOutput,
 	safeParseV3InitOutput,
+	v3AdapterSchema,
 	v3ContainerSchema,
 	v3InitOutputSchema,
 	v3PolicySchema,
@@ -72,11 +75,15 @@ export {
 
 export {
 	type V3State,
+	type V3StateAdapterRecord,
+	type V3StateAdapters,
 	type V3StateRequest,
 	type V3StateResponse,
 	type V3StateRevisions,
 	emptyV3State,
 	parseV3StateResponse,
+	v3StateAdapterRecordSchema,
+	v3StateAdaptersSchema,
 	v3StateResponseSchema,
 	v3StateRevisionsSchema,
 	v3StateSchema,
@@ -99,12 +106,15 @@ export {
 	type V3ShownRevisions,
 	type V3WireCommand,
 	type V3WordingVariable,
+	V3_ADAPTER_RECORD_MAX_CHARS,
 	V3_BATCH_MAX_BYTES,
 	V3_BATCH_MAX_COMMANDS,
+	V3_COMMAND_MAX_ADAPTERS,
 	V3_ENVELOPE_BODY_MAX_BYTES,
 	V3_SHOWN_MAX_PENDING,
 	parseV3CommandBatch,
 	parseV3CommandsResponse,
+	v3AdapterRecordSchema,
 	v3CommandBatchSchema,
 	v3CommandResultSchema,
 	v3CommandsResponseSchema,
