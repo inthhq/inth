@@ -67,7 +67,7 @@ server-side changes.
 
 ## Manifest
 
-`manifest()` from `@inth/sdk` resolves policies in the browser from your project's public manifest. With no options, it uses the build snapshot and project URL from `consentManifest()`. Without a snapshot, it fetches `${projectUrl}/v1/consent/manifest` once and falls back to `/v1/consent/init` with a warning if unavailable:
+`manifest()` from `@inth/sdk` resolves policies in the browser from your project's public schema-3 manifest (`/v1/consent/manifest` and `/v1/consent/wording`), falling back to `/v1/consent/init` when a territory or wording cannot be answered from the manifest table. Pass `projectUrl` alongside `mode: manifest()`:
 
 <include src="../../shared/examples/javascript/transport-manifest.mdx" />
 
