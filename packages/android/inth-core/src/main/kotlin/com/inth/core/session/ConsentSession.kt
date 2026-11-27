@@ -272,6 +272,12 @@ public data class ConsentSessionConfig(
 	val dryRun: Boolean = false,
 	/** Hydrate the cached `/init` synchronously on construction so gates answer before first frame. */
 	val hydrateCachedInit: Boolean = true,
+	/**
+	 * Called at most once per request when `/v1/consent/state` or `/v1/consent/commands`
+	 * rejects `identityToken` with HTTP 401 (`identity_token_invalid`). Return a fresh
+	 * token to retry once, or `null`/empty to drop signed-in state and keep device scope.
+	 */
+	val onIdentityTokenExpired: (() -> String?)? = null,
 )
 
 private data class LiftMemory(
@@ -328,7 +334,7 @@ private data class BuildContext(
 	val gpc: Boolean = false,
 )
 
-private val TERMINAL_BATCH_STATUSES = setOf(400, 404, 409, 413, 422)
+private val TERMINAL_BATCH_STATUSES = setOf(400, 401, 404, 409, 413, 422)
 private const val MAX_STALE_VIEW_RETRIES = 2
 private const val MAX_BODY_RETRIES = 1
 private const val PREVIEW_UUID = "00000000-0000-0000-0000-000000000000"
@@ -413,7 +419,9 @@ public class ConsentSession(
 	private var dismissedValue: SessionDismissal? = null
 	private var staleRejectionsValue: Int = 0
 	private var resets: Int = 0
+	private var stateSeq: Int = 0
 	private var formatWording: ((String, Map<String, V3WordingVariable>, String) -> String)? = config.formatWording
+	private var onIdentityTokenExpiredHandler: (() -> String?)? = config.onIdentityTokenExpired
 
 	init {
 		restoreFromStorage()
@@ -888,6 +896,16 @@ public class ConsentSession(
 		}
 	}
 
+	/**
+	 * Registers or replaces the callback invoked when `/v1/consent/state` or
+	 * `/v1/consent/commands` rejects `identityToken` with HTTP 401.
+	 */
+	public fun setOnIdentityTokenExpired(handler: (() -> String?)?) {
+		synchronized(stateLock) {
+			onIdentityTokenExpiredHandler = handler
+		}
+	}
+
 	/** Re-reads GPC signal; closes gates immediately and queues `signal.applied` if ready. */
 	public fun observeSignals() {
 		val shouldFlush: Boolean
@@ -913,6 +931,7 @@ public class ConsentSession(
 	public fun clear() {
 		synchronized(stateLock) {
 			resets += 1
+			stateSeq += 1
 			outbox.clear()
 			deviceState = null
 			personState = null
@@ -1742,6 +1761,7 @@ public class ConsentSession(
 			val bodyRetries = LinkedHashMap<String, Int>()
 			var staleRetries = 0
 			var subjectRotations = 0
+			var tokenRefreshes = 0
 			var first = true
 
 			while (true) {
@@ -1775,6 +1795,7 @@ public class ConsentSession(
 						error = error,
 						staleRetries = staleRetries,
 						subjectRotations = subjectRotations,
+						tokenRefreshes = tokenRefreshes,
 					)
 					when (outcome) {
 						SendErrorOutcome.CONTINUE -> continue
@@ -1784,6 +1805,10 @@ public class ConsentSession(
 						}
 						SendErrorOutcome.CONTINUE_SUBJECT -> {
 							subjectRotations += 1
+							continue
+						}
+						SendErrorOutcome.CONTINUE_TOKEN_REFRESH -> {
+							tokenRefreshes += 1
 							continue
 						}
 						SendErrorOutcome.DONE -> return
@@ -1803,7 +1828,7 @@ public class ConsentSession(
 		}
 	}
 
-	private enum class SendErrorOutcome { CONTINUE, CONTINUE_STALE, CONTINUE_SUBJECT, DONE }
+	private enum class SendErrorOutcome { CONTINUE, CONTINUE_STALE, CONTINUE_SUBJECT, CONTINUE_TOKEN_REFRESH, DONE }
 
 	private fun takeBatchLocked(): Pair<List<QueuedAct>, Pair<V3CommandBatch, String?>>? {
 		while (true) {
@@ -1951,6 +1976,7 @@ public class ConsentSession(
 		error: Exception,
 		staleRetries: Int,
 		subjectRotations: Int,
+		tokenRefreshes: Int,
 	): SendErrorOutcome {
 		// 1. 422 stale-view (e.g. moved release)
 		if (isStaleViewError(error)) {
@@ -1997,6 +2023,11 @@ public class ConsentSession(
 				}
 			}
 			return if (shouldContinue) SendErrorOutcome.CONTINUE_STALE else SendErrorOutcome.DONE
+		}
+
+		// 1b. 401 identity_token_invalid: refresh once via callback and retry once; else drop signed-in state
+		if (isIdentityTokenError(error)) {
+			return handleIdentityTokenBatch(batch, sentIdentity, sentResets, error as ConsentRequestError, tokenRefreshes)
 		}
 
 		// 2. 404 policies not configured
@@ -2131,6 +2162,58 @@ public class ConsentSession(
 		return if (terminal) SendErrorOutcome.CONTINUE else SendErrorOutcome.DONE
 	}
 
+	private fun handleIdentityTokenBatch(
+		batch: List<QueuedAct>,
+		sentIdentity: String?,
+		sentResets: Int,
+		error: ConsentRequestError,
+		tokenRefreshes: Int,
+	): SendErrorOutcome {
+		val canRefresh = synchronized(stateLock) {
+			sentIdentity != null && tokenRefreshes < 1 && resets == sentResets && !disposed
+		}
+		if (canRefresh) {
+			val fresh = tryRefreshIdentityToken(sentIdentity)
+			if (fresh != null && !disposed) {
+				val notifyView = synchronized(stateLock) {
+					if (resets == sentResets) {
+						for (act in batch) {
+							outbox.update(act.command.idempotencyKey) { it.copy(status = QueuedActStatus.QUEUED) }
+						}
+					}
+					recomputeLocked(persist = true)
+				}
+				notifyListeners(notifyView)
+				return SendErrorOutcome.CONTINUE_TOKEN_REFRESH
+			}
+		}
+
+		var requeued = false
+		val notifyView = synchronized(stateLock) {
+			if (resets == sentResets) {
+				if (sentIdentity != null && sentIdentity == identityToken) {
+					failIdentityTokenLocked(error)
+				}
+				for (act in batch) {
+					val key = act.command.idempotencyKey
+					if (act.command.scope == Scope.DEVICE && sentIdentity != null) {
+						outbox.update(key) { it.copy(status = QueuedActStatus.QUEUED) }
+						requeued = true
+					} else {
+						rejectActLocked(act, error.code ?: "identity_token_invalid")
+						alone.remove(key)
+					}
+				}
+				if (!requeued) {
+					outbox.releaseUnusedBodies(batch.map { it.envelopeHash })
+				}
+			}
+			recomputeLocked(persist = true)
+		}
+		notifyListeners(notifyView)
+		return if (requeued) SendErrorOutcome.CONTINUE else SendErrorOutcome.DONE
+	}
+
 	private fun rebuildRestrictiveActsLocked(acts: List<QueuedAct>, freshSubject: Boolean) {
 		if (viewValue == null || acts.isEmpty()) return
 		val revisions = if (freshSubject) ScopeRevisions() else confirmedRevisionsLocked()
@@ -2227,18 +2310,23 @@ public class ConsentSession(
 			synchronized(stateLock) { awaiting.remove(scope) }
 			return
 		}
-		val body = V3StateRequest(
+		val seq = synchronized(stateLock) {
+			stateSeq += 1
+			stateSeq
+		}
+		var body = V3StateRequest(
 			subjectId = subjectId,
 			property = config.property,
 			identityToken = if (scope == Scope.KNOWN_PERSON) token else null,
 		)
 		var attempt = 1
+		var tokenRefreshed = false
 		while (attempt <= 3) {
 			if (disposed || policiesUnconfigured) return
 			try {
 				val state = t.state(body)
 				synchronized(stateLock) {
-					if (body.subjectId != subjectIdValue) {
+					if (seq != stateSeq || body.subjectId != subjectIdValue) {
 						diagnostic("state-superseded", null)
 						return
 					}
@@ -2251,6 +2339,30 @@ public class ConsentSession(
 				}
 				return
 			} catch (error: Exception) {
+				if (isIdentityTokenError(error)) {
+					val failedIdentity = body.identityToken
+					val canRefresh = synchronized(stateLock) {
+						!tokenRefreshed && failedIdentity != null && seq == stateSeq && !disposed
+					}
+					if (canRefresh) {
+						val fresh = tryRefreshIdentityToken(failedIdentity)
+						if (fresh != null && synchronized(stateLock) { seq == stateSeq && !disposed }) {
+							body = body.copy(identityToken = fresh)
+							tokenRefreshed = true
+							continue
+						}
+					}
+					val notifyView = synchronized(stateLock) {
+						if (failedIdentity != null && failedIdentity == identityToken) {
+							failIdentityTokenLocked(error as ConsentRequestError)
+						} else {
+							awaiting.remove(Scope.KNOWN_PERSON)
+						}
+						recomputeLocked(persist = true)
+					}
+					notifyListeners(notifyView)
+					return
+				}
 				val retryable = synchronized(stateLock) {
 					when {
 						isPoliciesUnconfiguredError(error) -> {
@@ -2278,7 +2390,7 @@ public class ConsentSession(
 						}
 					}
 				}
-				if (!retryable || attempt >= 3) return
+				if (!retryable || attempt >= 3 || synchronized(stateLock) { seq != stateSeq }) return
 				attempt += 1
 			}
 		}
@@ -3267,12 +3379,53 @@ public class ConsentSession(
 	}
 
 	private fun clearIdentityStateLocked() {
+		stateSeq += 1
 		identityToken = null
 		account = null
 		personState = null
 		awaiting.remove(Scope.KNOWN_PERSON)
 		lifts.entries.removeAll { it.value.scope == Scope.KNOWN_PERSON }
 		refreshServerLocked()
+	}
+
+	private fun tryRefreshIdentityToken(failedToken: String?): String? {
+		val handler = synchronized(stateLock) {
+			val h = onIdentityTokenExpiredHandler
+			if (h == null || failedToken == null || disposed || identityToken != failedToken) {
+				null
+			} else {
+				h
+			}
+		} ?: return null
+
+		val next = try {
+			handler()
+		} catch (error: Exception) {
+			diagnostic("identity-token-refresh-failed", error)
+			return null
+		}
+
+		return synchronized(stateLock) {
+			if (disposed || identityToken != failedToken || next.isNullOrEmpty()) {
+				return@synchronized null
+			}
+			val nextAccount = accountOf(next)
+			if (nextAccount != account && personState != null) {
+				personState = V3State.empty().copy(revision = personState!!.revision)
+				refreshServerLocked()
+			}
+			identityToken = next
+			account = nextAccount
+			next
+		}
+	}
+
+	private fun failIdentityTokenLocked(error: ConsentRequestError) {
+		clearIdentityStateLocked()
+		diagnostic(
+			"identity-token-invalid",
+			mapOf("code" to error.code, "status" to error.status),
+		)
 	}
 
 	private fun markKnownPersonUnavailableLocked(error: ConsentRequestError) {
@@ -3321,6 +3474,11 @@ public class ConsentSession(
 			diagnostic("init-failed", error)
 		}
 	}
+
+	private fun isIdentityTokenError(e: Exception): Boolean =
+		e is ConsentRequestError &&
+			e.status == 401 &&
+			(e.code == "identity_token_invalid" || e.code == "identity_token_required" || e.code == null)
 
 	private fun isStaleViewError(e: Exception): Boolean =
 		e is ConsentRequestError && e.status == 422 && e.reason == "stale-view"

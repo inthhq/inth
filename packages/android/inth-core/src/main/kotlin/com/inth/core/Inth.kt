@@ -272,6 +272,15 @@ object Inth {
 		kernel.get()?.logout()
 	}
 
+	/**
+	 * Register or replace the callback invoked when `/v1/consent/state` or
+	 * `/v1/consent/commands` rejects `identityToken` with HTTP 401 (`identity_token_invalid`).
+	 * Return a fresh token to retry once, or `null`/empty to drop signed-in state cleanly.
+	 */
+	fun setOnIdentityTokenExpired(handler: (() -> String?)?) {
+		kernel.get()?.setOnIdentityTokenExpired(handler)
+	}
+
 	/** Apply developer overrides (`language`, `gpc`). */
 	fun setOverrides(overrides: KernelOverrides, merge: Boolean = true) {
 		kernel.get()?.setOverrides(overrides, merge)

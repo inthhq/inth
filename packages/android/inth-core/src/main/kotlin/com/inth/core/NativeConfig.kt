@@ -33,6 +33,12 @@ data class NativeConfig(
 	val registration: String? = null,
 	/** Signed test context header (`x-inth-test-context`) for test environments. */
 	val testContext: String? = null,
+	/**
+	 * Called at most once per request when `/v1/consent/state` or `/v1/consent/commands`
+	 * rejects `identityToken` with HTTP 401 (`identity_token_invalid`). Return a fresh
+	 * token to retry once, or `null`/empty to drop signed-in state and keep device scope.
+	 */
+	val onIdentityTokenExpired: (() -> String?)? = null,
 ) {
 	init {
 		require(iabListMaxAgeMs > 0)

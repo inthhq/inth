@@ -101,6 +101,7 @@ export interface ParityCase {
 		autoFlush: boolean;
 		age?: unknown;
 		language?: string;
+		identityTokenRefreshQueue?: (string | null)[];
 	};
 	steps: RecordedStep[];
 }
@@ -263,6 +264,7 @@ interface Runner {
 	clock: { ms: number };
 	captures: Map<string, SessionCapture>;
 	steps: RecordedStep[];
+	overrideState: ((body: V3StateRequest) => Promise<V3State>) | null;
 	overrideCommands:
 		| ((batch: V3CommandBatch) => Promise<V3CommandsResponse>)
 		| null;
@@ -282,6 +284,7 @@ const createRunner = function createRunner(
 		autoFlush?: boolean;
 		age?: { atLeast?: number; below?: number } | 'unknown';
 		language?: string;
+		identityTokenRefreshQueue?: (string | null)[];
 	}
 ): Runner {
 	const clock = { ms: START_MS };
@@ -296,12 +299,16 @@ const createRunner = function createRunner(
 	const store = memoryStore();
 	const uuid = sequentialUuid('id');
 	const locks = fakeLocks();
+	const refreshQueue = options.identityTokenRefreshQueue
+		? [...options.identityTokenRefreshQueue]
+		: undefined;
 	let activeHttp: RecordedHttpExchange[] = [];
 	const runner: Runner = {
 		backend,
 		captures: new Map(),
 		clock,
 		overrideCommands: null,
+		overrideState: null,
 		reload(extra = {}) {
 			runner.session = makeSession(extra.autoFlush ?? options.autoFlush ?? false);
 		},
@@ -394,7 +401,9 @@ const createRunner = function createRunner(
 		async state(body: V3StateRequest): Promise<V3State> {
 			const req = jsonClone(body);
 			try {
-				const res = await backend.state(body);
+				const res = await (runner.overrideState
+					? runner.overrideState(body)
+					: backend.state(body));
 				activeHttp.push({
 					request: req,
 					response: jsonClone(res),
@@ -434,6 +443,9 @@ const createRunner = function createRunner(
 			indexedDB: null,
 			language: options.language,
 			locks,
+			onIdentityTokenExpired: refreshQueue
+				? () => (refreshQueue.length > 0 ? (refreshQueue.shift() ?? null) : null)
+				: undefined,
 			property: TEST_PROPERTY,
 			readGpc: () => false,
 			sdk: TEST_SDK,
@@ -458,11 +470,15 @@ const makeCase = (
 		autoFlush?: boolean;
 		age?: unknown;
 		language?: string;
+		identityTokenRefreshQueue?: (string | null)[];
 	} = {}
 ): ParityCase => ({
 	config: {
 		...(extra.age === undefined ? {} : { age: extra.age }),
 		autoFlush: extra.autoFlush ?? false,
+		...(extra.identityTokenRefreshQueue === undefined
+			? {}
+			: { identityTokenRefreshQueue: extra.identityTokenRefreshQueue }),
 		...(extra.language === undefined ? {} : { language: extra.language }),
 		property: TEST_PROPERTY,
 		sdk: TEST_SDK,
@@ -995,6 +1011,133 @@ export const buildSessionParityDocument =
 					subjectId,
 					r,
 					{ age: { atLeast: 16 } }
+				)
+			);
+		}
+
+		// 13. Expired identity token refresh on /state and /commands, then second 401 drops signed-in state and rejects known-person act
+		{
+			const subjectId = 'sub_parity_token_refresh';
+			const makeJwt = (jti: number) =>
+				`eyJhbGciOiJub25lIn0.${Buffer.from(JSON.stringify({ iss: 'https://auth.example', jti, sub: 'user-77' })).toString('base64url')}.sig`;
+			const expiredTok = makeJwt(1);
+			const freshTok1 = makeJwt(2);
+			const freshTok2 = makeJwt(3);
+			const refreshQueue: (string | null)[] = [freshTok1, freshTok2, freshTok2];
+			const r = createRunner(caScenario(), {
+				age: { atLeast: 16 },
+				identityTokenRefreshQueue: refreshQueue,
+				place: 'US-CA',
+				subjectId,
+			});
+			await r.step('start', undefined, () => r.session.start());
+			// /state returns 401 for expiredTok -> refreshes once to freshTok1 and retries once.
+			r.overrideState = (body) => {
+				if (body.identityToken === expiredTok) {
+					return Promise.reject(
+						new ConsentRequestError(401, 'identity_token_invalid')
+					);
+				}
+				return r.backend.state(body);
+			};
+			await r.step('identify', { identityToken: expiredTok }, () =>
+				r.session.identify(expiredTok)
+			);
+			r.overrideState = null;
+
+			// /commands returns 401 once for freshTok1 -> refreshes once to freshTok2 and retries once.
+			await r.step(
+				'press',
+				{
+					control: 'right:us-ca:opt-out-sale',
+					right: 'us-ca:opt-out-sale',
+					source: 'widget',
+				},
+				() =>
+					r.session.press('right:us-ca:opt-out-sale', {
+						right: 'us-ca:opt-out-sale',
+						source: 'widget',
+					})
+			);
+			let rejectOnce = true;
+			r.overrideCommands = (batch) => {
+				if (rejectOnce && batch.identityToken === freshTok1) {
+					rejectOnce = false;
+					return Promise.reject(
+						new ConsentRequestError(401, 'identity_token_invalid')
+					);
+				}
+				return r.backend.commands(batch);
+			};
+			await r.step('flush', undefined, () => r.session.flush());
+
+			// Second 401 on /commands for a known-person act -> refreshes once, still 401 -> drops signed-in state, rejects known-person act, no loop.
+			await r.step(
+				'press',
+				{
+					control: 'right:us-ca:opt-out-sale',
+					lift: true,
+					right: 'us-ca:opt-out-sale',
+					source: 'dialog',
+				},
+				() =>
+					r.session.press('right:us-ca:opt-out-sale', {
+						lift: true,
+						right: 'us-ca:opt-out-sale',
+						source: 'dialog',
+					})
+			);
+			r.overrideCommands = () =>
+				Promise.reject(new ConsentRequestError(401, 'identity_token_invalid'));
+			await r.step('flush', undefined, () => r.session.flush());
+
+			cases.push(
+				makeCase(
+					'expired-identity-token-refresh-and-fallback',
+					'On 401 identity_token_invalid from /state or /commands, onIdentityTokenExpired refreshes once and retries once; a second 401 drops signed-in state and rejects known-person acts without looping.',
+					subjectId,
+					r,
+					{
+						age: { atLeast: 16 },
+						identityTokenRefreshQueue: refreshQueue,
+					}
+				)
+			);
+		}
+
+		// 14. Expired identity token with no callback requeues device-scope acts without the token
+		{
+			const subjectId = 'sub_parity_token_requeue_device';
+			const jwt =
+				'eyJhbGciOiJub25lIn0.eyJpc3MiOiJodHRwczovL2F1dGguZXhhbXBsZSIsInN1YiI6InVzZXItODgifQ.sig';
+			const r = createRunner(consentScenario({ rejectOnFirstLayer: true }), {
+				place: 'XT',
+				subjectId,
+			});
+			await r.step('start', undefined, () => r.session.start());
+			await r.step('identify', { identityToken: jwt }, () =>
+				r.session.identify(jwt)
+			);
+			await r.step(
+				'press',
+				{ control: 'accept-all', source: 'banner' },
+				() => r.session.press('accept-all', { source: 'banner' })
+			);
+			r.overrideCommands = (batch) => {
+				if (batch.identityToken !== undefined) {
+					return Promise.reject(
+						new ConsentRequestError(401, 'identity_token_invalid')
+					);
+				}
+				return r.backend.commands(batch);
+			};
+			await r.step('flush', undefined, () => r.session.flush());
+			cases.push(
+				makeCase(
+					'expired-identity-token-device-requeue',
+					'On 401 identity_token_invalid with no refresh callback, signed-in state is dropped and device-scope acts are requeued and delivered without identityToken.',
+					subjectId,
+					r
 				)
 			);
 		}
