@@ -1432,12 +1432,14 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			removeRoot();
 		}
 		const links = model ? renderRequiredLinks(model) : null;
-		if (links) {
-			if (injectStyles) {
-				ensureSheets('links', linksSheetsPresent, loadLinksSheets);
-			}
+		const wantsLinks =
+			links !== null &&
+			(!injectStyles ||
+				required !== null ||
+				ensureSheets('links', linksSheetsPresent, loadLinksSheets));
+		if (wantsLinks && links) {
 			showRequired(links, spot);
-		} else {
+		} else if (!links) {
 			required = drop(required, onLinksClick);
 		}
 	};
