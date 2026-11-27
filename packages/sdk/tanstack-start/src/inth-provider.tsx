@@ -133,14 +133,82 @@ type Plan =
 			startScripts: boolean;
 	  };
 
+const extractFirstPaint = (
+	props: InthProviderProps
+): FirstPaintPayload | undefined => {
+	const optionFirstPaint = props.options?.firstPaint;
+	if (optionFirstPaint && !('gates' in optionFirstPaint)) {
+		return optionFirstPaint;
+	}
+	if (
+		props.state &&
+		typeof (props.state as PromiseLike<unknown>).then !== 'function'
+	) {
+		return (props.state as { initialFirstPaint?: FirstPaintPayload })
+			.initialFirstPaint;
+	}
+	return undefined;
+};
+
+/**
+ * Restores `snapshot.gates` to a `Map` after JSON round-tripping through
+ * `script[data-inth-boot]`, so contract-2 gate checks and plain-script
+ * starters never crash on a plain `{}` object.
+ */
+const hydrateBootSnapshot = <Snapshot extends ConsentBoot['s']>(
+	snapshot: Snapshot,
+	firstPaint: FirstPaintPayload | undefined
+): Snapshot => {
+	if (snapshot.contract !== 2 || snapshot.gates instanceof Map) {
+		return snapshot;
+	}
+	const gates = new Map<
+		string,
+		{ nextChangeAt: string | null; open: boolean; reasons: readonly never[] }
+	>();
+	const open = new Set(firstPaint?.open);
+	const nextChangeAt = firstPaint?.nextChangeAt ?? null;
+	for (const key of new Set([...(firstPaint?.operations ?? []), ...open])) {
+		gates.set(key, {
+			nextChangeAt: open.has(key) ? nextChangeAt : null,
+			open: open.has(key),
+			reasons: [],
+		});
+	}
+	for (const [purpose, allowed] of Object.entries(
+		snapshot.effectivePermissions ?? {}
+	)) {
+		const key = `purpose:${purpose}`;
+		if (!gates.has(key)) {
+			gates.set(key, {
+				nextChangeAt: allowed ? nextChangeAt : null,
+				open: allowed === true,
+				reasons: [],
+			});
+		}
+	}
+	return { ...snapshot, gates: gates as Snapshot['gates'] };
+};
+
+const hydrateBoot = (
+	boot: ConsentBoot,
+	firstPaint: FirstPaintPayload | undefined
+): ConsentBoot => ({
+	...boot,
+	r: boot.r ? hydrateBootSnapshot(boot.r, firstPaint) : undefined,
+	s: hydrateBootSnapshot(boot.s, firstPaint),
+});
+
 /** How the browser renders this root, decided at its first render. */
 const planRoot = function planRoot(
 	props: InthProviderProps,
 	// `useConsentBootPlan` gives the boot data only to the mount that
 	// hydrates the server's HTML: a remount after a client-side navigation
 	// gets `null` and takes the eager engine.
-	boot: ConsentBoot | null
+	rawBoot: ConsentBoot | null,
+	firstPaint: FirstPaintPayload | undefined
 ): Plan {
+	const boot = rawBoot ? hydrateBoot(rawBoot, firstPaint) : null;
 	const snapshot = boot && (boot.r ?? boot.s);
 	if (
 		!snapshot ||
@@ -173,35 +241,20 @@ const planRoot = function planRoot(
 	};
 };
 
-const extractFirstPaint = (
-	props: InthProviderProps
-): FirstPaintPayload | undefined => {
-	const optionFirstPaint = props.options?.firstPaint;
-	if (optionFirstPaint && !('gates' in optionFirstPaint)) {
-		return optionFirstPaint;
-	}
-	if (
-		props.state &&
-		typeof (props.state as PromiseLike<unknown>).then !== 'function'
-	) {
-		return (props.state as { initialFirstPaint?: FirstPaintPayload })
-			.initialFirstPaint;
-	}
-	return undefined;
-};
-
 const ClientRoot = (props: InthProviderProps) => {
-	const plan = useConsentBootPlan((boot) => planRoot(props, boot));
+	const resolvedFirstPaint = extractFirstPaint(props);
+	const plan = useConsentBootPlan((boot) =>
+		planRoot(props, boot, resolvedFirstPaint)
+	);
 	if (plan.kind === 'eager') {
 		const { EagerRoot } = read(loadEngine());
 		return <EagerRoot {...props} />;
 	}
-	const resolvedFirstPaint = extractFirstPaint(props);
 	return (
 		<DeferredConsentShell
 			boot={plan.boot}
 			commit={commitConfig(props)}
-			defer={resolvedFirstPaint ? false : plan.defer}
+			defer={plan.defer}
 			live={liveRootKey(props)}
 			loadEngine={loadEngine}
 			startScripts={plan.startScripts}

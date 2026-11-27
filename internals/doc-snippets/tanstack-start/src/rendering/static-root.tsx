@@ -4,7 +4,6 @@ import {
 	ConsentDialog,
 	ConsentDialogLink,
 	InthProvider,
-	consentPrefetchHead,
 } from '@inth/tanstack-start';
 import {
 	createRootRoute,
@@ -14,9 +13,6 @@ import {
 } from '@tanstack/react-router';
 
 import { scripts } from '../scripts';
-
-const projectUrl =
-	import.meta.env.VITE_INTH_PROJECT_URL ?? 'https://your-project.inth.app';
 
 // No loader: the HTML is built ahead of time, so the browser resolves
 // consent after it loads, from the backend URL consentManifest() read.
@@ -49,8 +45,6 @@ export const Route = createRootRoute({
 			{ charSet: 'utf-8' },
 			{ content: 'width=device-width, initial-scale=1', name: 'viewport' },
 		],
-		// Optional: start the /init request while the browser parses <head>.
-		...consentPrefetchHead({ projectUrl }),
 	}),
 });
 // #endregion docs:static-root

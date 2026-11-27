@@ -12,12 +12,14 @@ import {
 	renderPlan,
 	settledState,
 } from '@inth/react/deferred/engine';
+import type { ScriptServerStartModule } from '@inth/react/deferred/engine';
 import { InthProvider as ReactProvider } from '@inth/react/provider';
 import type {
 	InthProviderMode,
 	InthProviderOptions as ReactProviderOptions,
 } from '@inth/react/provider';
-import { Suspense } from 'react';
+import type { FirstPaintPayload } from '@inth/sdk/session';
+import { Suspense, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import type { ConsentConfig } from './config';
@@ -26,6 +28,11 @@ import type {
 	ConsentClientOptions,
 	ConsentState,
 } from './consent-client-options.model';
+import {
+	createStreamedStateContract,
+	firstPaintStoredChoiceCheck,
+	shouldPreloadScriptLoader,
+} from './first-paint-root.model';
 import { mergeOptions } from './inth-provider-options.model';
 import type { InthProviderProps } from './inth-provider-options.model';
 import { NEXT_CHUNKS } from './next-chunks';
@@ -51,10 +58,28 @@ const warnMissingConfig = function warnMissingConfig(): void {
 	);
 };
 
-const isPromiseLike = (
-	value: unknown
-): value is Promise<ConsentState> =>
+const isPromiseLike = (value: unknown): value is Promise<ConsentState> =>
 	typeof (value as PromiseLike<unknown> | undefined)?.then === 'function';
+
+const readFulfilled = (
+	state: ConsentState | Promise<ConsentState> | undefined
+): ConsentState | undefined => {
+	if (!state) {
+		return undefined;
+	}
+	if (!isPromiseLike(state)) {
+		return state;
+	}
+	const recorded = state as Promise<ConsentState> & {
+		status?: string;
+		value?: ConsentState;
+	};
+	if (recorded.status === 'fulfilled') {
+		return recorded.value;
+	}
+	const settled = settledState(state);
+	return settled.status === 'fulfilled' ? settled.value : undefined;
+};
 
 const resolveProjectUrl = function resolveProjectUrl(
 	config: ConsentConfig | undefined,
@@ -90,6 +115,21 @@ const assertNoRemovedProps = function assertNoRemovedProps(
 			'@inth/nextjs: `prefetch` has been removed. The policies session reads `/v1/consent/init` directly, or use `resolveFirstPaint()` / `firstPaintForRequest()` from "@inth/sdk/session" for server first paint.'
 		);
 	}
+};
+
+const firstPaintOf = (
+	optionFirstPaint: ReactProviderOptions['firstPaint'],
+	state: ConsentState | undefined
+): FirstPaintPayload | undefined => {
+	if (optionFirstPaint && !('gates' in optionFirstPaint)) {
+		return optionFirstPaint;
+	}
+	return state?.initialFirstPaint;
+};
+
+const loadedScriptServerStart = (): ScriptServerStartModule | undefined => {
+	const loaded = importScriptServerStart();
+	return loaded.status === 'fulfilled' ? loaded.value : undefined;
 };
 
 /**
@@ -132,9 +172,11 @@ if (typeof document === 'undefined') {
 
 const CheckedBootData = ({
 	options,
+	serverStart,
 	state: rawState,
 }: {
 	options: ReactProviderOptions;
+	serverStart: boolean;
 	state: ConsentState | Promise<ConsentState> | undefined;
 }): ReactNode => {
 	const preload = rootNeedsEngine({
@@ -155,14 +197,50 @@ const CheckedBootData = ({
 		? read(settledState(rawState))
 		: rawState;
 	const render = renderFor(options, state);
+	const module = loadedScriptServerStart();
+	const startedKeys =
+		serverStart && module
+			? renderPlan(module, options, state).started
+			: undefined;
+	const storedChoiceCheck =
+		serverStart && !module
+			? undefined
+			: firstPaintStoredChoiceCheck({
+					clearOnRevocation: options.clearOnRevocation,
+					consentSource: options.consentSource,
+					enabled: options.enabled,
+					experiment: options.experiment,
+					firstPaint: firstPaintOf(options.firstPaint, state),
+					networkBlocker: options.networkBlocker,
+					now: state?.now,
+					persistence: options.persistence,
+					renderId: render.id,
+					scriptLoader: options.scriptLoader,
+					scripts: options.scripts,
+					startedKeys,
+					storageConfig: options.storageConfig,
+				});
 	return (
 		<ConsentBootData
 			chunks={NEXT_CHUNKS}
 			preload={preload}
 			renderId={render.id}
 			storedChoice
+			storedChoiceCheck={storedChoiceCheck}
 		/>
 	);
+};
+
+const preloadedStreamStates = new WeakSet<Promise<ConsentState>>();
+
+const preloadScriptLoader = (): void => {
+	void (async () => {
+		try {
+			await import('@inth/sdk/modules/script-loader');
+		} catch {
+			// A failed preload is left to the runtime's own loader import.
+		}
+	})();
 };
 
 // oxlint-disable-next-line complexity -- Merges config, props, and server state into ReactProviderOptions.
@@ -192,9 +270,30 @@ const useRootOptions = function useRootOptions(props: InthProviderProps) {
 	};
 	assertNoRemovedProps(options);
 
-	const resolvedState = isPromiseLike(state)
-		? (read(settledState(state)) as ConsentState | undefined)
-		: state;
+	const pending = isPromiseLike(state);
+	const initialFulfilled = readFulfilled(state);
+	const [streamedState, setStreamedState] = useState<ConsentState | undefined>(
+		() => initialFulfilled
+	);
+	useEffect(() => {
+		if (!pending || !isPromiseLike(state)) {
+			return;
+		}
+		let active = true;
+		void (async () => {
+			const resolved = await settledState(state);
+			if (active) {
+				setStreamedState(resolved);
+			}
+		})();
+		return () => {
+			active = false;
+		};
+	}, [pending, state]);
+
+	const resolvedState = pending
+		? (initialFulfilled ?? streamedState)
+		: (state as ConsentState | undefined);
 
 	const mode: InthProviderMode | undefined = options?.mode ?? config?.mode;
 	const projectUrl = resolveProjectUrl(config, options);
@@ -203,10 +302,76 @@ const useRootOptions = function useRootOptions(props: InthProviderProps) {
 			? { ...resolvedState?.initialOverrides, ...options?.overrides }
 			: undefined;
 
+	// oxlint-disable-next-line react/hook-use-state -- Created once, at mount.
+	const [streamedContract] = useState(() => {
+		if (
+			!pending ||
+			initialFulfilled !== undefined ||
+			options?.contract !== undefined ||
+			(mode && typeof mode === 'object' && mode.type === 'testing') ||
+			!isPromiseLike(state)
+		) {
+			return undefined;
+		}
+		return createStreamedStateContract(
+			settledState(state),
+			(resolved) => ({
+				mode,
+				overrides:
+					resolved?.initialOverrides || options?.overrides
+						? { ...resolved?.initialOverrides, ...options?.overrides }
+						: undefined,
+				projectUrl,
+			}),
+			{
+				onIdentityTokenExpired: options?.onIdentityTokenExpired,
+				pkg: '@inth/nextjs',
+			}
+		);
+	});
+
+	// Preload `@inth/sdk/modules/script-loader` during render (before commit /
+	// hydration) when first paint or `enabled: false` already allows a script.
+	if (typeof document !== 'undefined' && scripts?.length) {
+		const checkOptions = {
+			consentSource: options?.consentSource,
+			enabled: options?.enabled,
+			persistence,
+			scripts,
+			storageConfig: options?.storageConfig,
+		};
+		if (options?.enabled === false) {
+			preloadScriptLoader();
+		} else if (!pending || resolvedState) {
+			if (
+				shouldPreloadScriptLoader({
+					...checkOptions,
+					firstPaint: firstPaintOf(options?.firstPaint, resolvedState),
+				})
+			) {
+				preloadScriptLoader();
+			}
+		} else if (isPromiseLike(state) && !preloadedStreamStates.has(state)) {
+			preloadedStreamStates.add(state);
+			void (async () => {
+				const resolved = await settledState(state);
+				if (
+					shouldPreloadScriptLoader({
+						...checkOptions,
+						firstPaint: firstPaintOf(options?.firstPaint, resolved),
+					})
+				) {
+					preloadScriptLoader();
+				}
+			})();
+		}
+	}
+
 	const providerOptions: ReactProviderOptions = {
 		...options,
 		__debugPkg: '@inth/nextjs',
 		clearOnRevocation,
+		contract: options?.contract ?? streamedContract,
 		firstPaint: options?.firstPaint ?? resolvedState?.initialFirstPaint,
 		mode,
 		networkBlocker,
@@ -238,6 +403,7 @@ const AfterPage = ({
 		{state === undefined ? null : (
 			<CheckedBootData
 				options={options}
+				serverStart={serverStart}
 				state={state}
 			/>
 		)}
