@@ -370,6 +370,8 @@ export const createSessionIAB = function createSessionIAB(
 	let pendingBlanket: 'accept' | 'reject' | null = null;
 	let lastSyncKey = '';
 	let syncSeq = 0;
+	let saving = 0;
+	let deferredSync = false;
 	let activeSync: Promise<void> = Promise.resolve();
 	let unregisterVendorCheck: (() => void) | null = null;
 	let unregisterReader: (() => void) | null = null;
@@ -666,15 +668,27 @@ export const createSessionIAB = function createSessionIAB(
 		return disposed || seq !== syncSeq ? null : gvl;
 	};
 
+	const syncSignature = (
+		current: ConsentSession,
+		adapter: PolicyTcfAdapterOptions | null
+	): string => {
+		const stored = current.adapterRecords['iab-tcf'];
+		return `${adapter ? JSON.stringify(adapter) : 'none'}|${stored?.output ?? ''}|${stored?.nativeInput ?? ''}|${gatesSignature(current)}`;
+	};
+
 	const syncFromSession = async (current: ConsentSession): Promise<void> => {
 		if (disposed || current.status === 'pending') {
+			return;
+		}
+		if (saving > 0) {
+			deferredSync = true;
 			return;
 		}
 		syncSeq += 1;
 		const seq = syncSeq;
 		const adapter = findTcfAdapter(current.adapters);
 		const stored = current.adapterRecords['iab-tcf'];
-		const sig = `${adapter ? JSON.stringify(adapter) : 'none'}|${stored?.output ?? ''}|${stored?.nativeInput ?? ''}|${gatesSignature(current)}`;
+		const sig = syncSignature(current, adapter);
 		if (sig === lastSyncKey && readySettled) {
 			cmpApi?.setDisplayStatus(currentDisplayStatus());
 			return;
@@ -950,45 +964,61 @@ export const createSessionIAB = function createSessionIAB(
 				version: '1',
 			};
 
-			const result = await commitSessionAction(
-				session,
-				blanket,
-				customDraft,
-				record
-			);
-			if (!result.ok) {
-				throw new Error('Unable to save IAB preferences.');
+			saving += 1;
+			syncSeq += 1;
+			try {
+				const result = await commitSessionAction(
+					session,
+					blanket,
+					customDraft,
+					record
+				);
+				if (!result.ok) {
+					throw new Error('Unable to save IAB preferences.');
+				}
+				if (disposed) {
+					return;
+				}
+
+				const postNarrowed = narrowTCFConsentData(
+					saveConsentData,
+					session.gates,
+					session.policy
+				);
+				const finalTcString = postNarrowed.narrowed
+					? await generateTCString(
+							postNarrowed.consentData,
+							narrowedGvl,
+							tcConfig
+						)
+					: tcString;
+				if (disposed) {
+					return;
+				}
+				const finalAddtl = narrowAdditionalConsent(
+					addtlConsent,
+					postNarrowed.consentData.purposeConsents
+				);
+				confirmed = toConfirmedSignals(postNarrowed.consentData);
+				confirmedTcString = finalTcString;
+				confirmedAddtlConsent = finalAddtl;
+
+				patchStore({
+					purposeConsents: { ...postNarrowed.consentData.purposeConsents },
+					tcString: finalTcString,
+				});
+				updateVendorCheck();
+				lastSyncKey = syncSignature(session, tcfAdapter);
+				ensureCmpApi(true, narrowedGvl);
+				cmpApi?.setDisplayStatus(currentDisplayStatus());
+				cmpApi?.updateConsent(finalTcString, postNarrowed.consentData, true);
+			} finally {
+				saving -= 1;
+				if (saving === 0 && deferredSync && !disposed && session) {
+					deferredSync = false;
+					scheduleSync(session);
+				}
 			}
-
-			const postNarrowed = narrowTCFConsentData(
-				saveConsentData,
-				session.gates,
-				session.policy
-			);
-			const finalTcString = postNarrowed.narrowed
-				? await generateTCString(
-						postNarrowed.consentData,
-						narrowedGvl,
-						tcConfig
-					)
-				: tcString;
-			const finalAddtl = narrowAdditionalConsent(
-				addtlConsent,
-				postNarrowed.consentData.purposeConsents
-			);
-			confirmed = toConfirmedSignals(postNarrowed.consentData);
-			confirmedTcString = finalTcString;
-			confirmedAddtlConsent = finalAddtl;
-			lastSyncKey = `${JSON.stringify(tcfAdapter)}|${record.output}|${record.nativeInput ?? ''}|${gatesSignature(session)}`;
-
-			patchStore({
-				purposeConsents: { ...postNarrowed.consentData.purposeConsents },
-				tcString: finalTcString,
-			});
-			updateVendorCheck();
-			ensureCmpApi(true, narrowedGvl);
-			cmpApi?.setDisplayStatus(currentDisplayStatus());
-			cmpApi?.updateConsent(finalTcString, postNarrowed.consentData, true);
 		},
 		setAdTechProviderConsent(id, value) {
 			pendingBlanket = null;
