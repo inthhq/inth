@@ -15,7 +15,7 @@ import type {
 } from '@inth/sdk/engine';
 import type { V3InitOutput } from '@inth/sdk/schema/v3';
 import type { FirstPaintPayload } from '@inth/sdk/server';
-import { toClientPolicy } from '@inth/sdk/session';
+import { resolveSessionLocation, toClientPolicy } from '@inth/sdk/session';
 import type { FirstPaint, V2Transport } from '@inth/sdk/session';
 import {
 	createSurfaceController,
@@ -30,8 +30,6 @@ import type {
 	SurfaceEnvelope,
 	SurfaceLayoutInput,
 } from '@inth/sdk/ui/utils/envelope-surface';
-
-import { resolveSessionLocation } from './session-state.model';
 
 /**
  * JSON-serializable server first paint passed from SSR to browser hydration.

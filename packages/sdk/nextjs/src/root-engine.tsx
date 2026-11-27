@@ -18,6 +18,7 @@ import type {
 	InthProviderMode,
 	InthProviderOptions as ReactProviderOptions,
 } from '@inth/react/provider';
+import { assertRemovedOptionsAbsent } from '@inth/sdk/session';
 import type { FirstPaintPayload } from '@inth/sdk/session';
 import { Suspense, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -99,22 +100,6 @@ const resolveProjectUrl = function resolveProjectUrl(
 		return mode.projectUrl;
 	}
 	return config?.projectUrl ?? readProjectUrlFromEnv();
-};
-
-const assertNoRemovedProps = function assertNoRemovedProps(
-	options: ConsentClientOptions['options']
-): void {
-	const raw = (options ?? {}) as Record<string, unknown>;
-	if (raw.userConsent !== undefined) {
-		throw new Error(
-			'@inth/nextjs: `userConsent` has been removed. Use `readVerifiedState()` + `resolveFirstPaint()` (`firstPaintInput.state`) from "@inth/sdk/session" on the server, and `user: { externalId, identityToken }` on the client.'
-		);
-	}
-	if (raw.prefetch !== undefined) {
-		throw new Error(
-			'@inth/nextjs: `prefetch` has been removed. The policies session reads `/v1/consent/init` directly, or use `resolveFirstPaint()` / `firstPaintForRequest()` from "@inth/sdk/session" for server first paint.'
-		);
-	}
 };
 
 const firstPaintOf = (
@@ -268,7 +253,7 @@ const useRootOptions = function useRootOptions(props: InthProviderProps) {
 		...props,
 		options: mergeOptions(config?.options, props.options),
 	};
-	assertNoRemovedProps(options);
+	assertRemovedOptionsAbsent(options, '@inth/nextjs');
 
 	const pending = isPromiseLike(state);
 	const initialFulfilled = readFulfilled(state);

@@ -17,6 +17,7 @@ import type {
 	InthProviderOptions as ReactProviderOptions,
 } from '@inth/react/provider';
 import { projectUrl as generatedProjectUrl } from '@inth/sdk/generated';
+import { assertRemovedOptionsAbsent } from '@inth/sdk/session';
 import type { FirstPaintPayload } from '@inth/sdk/session';
 import { Suspense, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -36,22 +37,6 @@ export {
 	OptOutConfirmation,
 	preloadServerContainer,
 } from '@inth/react/deferred/engine';
-
-const assertNoRemovedProps = function assertNoRemovedProps(
-	options: InthProviderProps['options']
-): void {
-	const raw = (options ?? {}) as Record<string, unknown>;
-	if (raw.userConsent !== undefined) {
-		throw new Error(
-			'@inth/tanstack-start: `userConsent` has been removed. Use `readVerifiedState()` + `resolveFirstPaint()` (`firstPaintInput.state`) from "@inth/sdk/session" on the server, and `user: { externalId, identityToken }` on the client.'
-		);
-	}
-	if (raw.prefetch !== undefined) {
-		throw new Error(
-			'@inth/tanstack-start: `prefetch` has been removed. The policies session reads `/v1/consent/init` directly, or use `resolveFirstPaint()` / `firstPaintForRequest()` from "@inth/sdk/session" for server first paint.'
-		);
-	}
-};
 
 const readFulfilled = (
 	state: ConsentState | Promise<ConsentState>
@@ -193,7 +178,7 @@ const useRootOptions = function useRootOptions({
 	persistence,
 	options,
 }: InthProviderProps) {
-	assertNoRemovedProps(options);
+	assertRemovedOptionsAbsent(options, '@inth/tanstack-start');
 	const pending = isPending(state);
 	const initialFulfilled = readFulfilled(state);
 	const [streamedState, setStreamedState] = useState<ConsentState | undefined>(

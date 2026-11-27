@@ -9,8 +9,7 @@
 import type { ConsentSnapshot, KernelActiveUI } from '@inth/sdk/engine';
 import type { ConsentActiveUI } from '@inth/sdk/schema/config';
 import type { InitOutput } from '@inth/sdk/schema/types';
-
-import { resolveSessionLocation } from './session-state.model';
+import { resolveSessionLocation } from '@inth/sdk/session';
 
 /** Translation, location, IAB and branding data derived from the policies session snapshot. */
 export type VueConsentDisplayData = Pick<

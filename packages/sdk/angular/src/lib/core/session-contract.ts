@@ -14,11 +14,13 @@ import type { KernelOverrides } from '@inth/sdk/engine';
 import type { HostedMode } from '@inth/sdk/modes';
 import type { RuntimeContract } from '@inth/sdk/runtime';
 import {
+	assertRemovedOptionsAbsent as assertRemovedOptionsAbsentCore,
 	createManifestTransport,
+	isRuntimeContract,
 	policyPacks,
+	resolveManifestTerritory,
 } from '@inth/sdk/session';
 import type { FetchLike, PolicyPacksOptions } from '@inth/sdk/session';
-import { territoryOf } from '@inth/sdk/testing';
 import type { SessionTestingTransportOptions } from '@inth/sdk/testing';
 
 /** Options for {@link manifest}. */
@@ -67,14 +69,8 @@ export interface AngularTestingMode extends AngularTestingModeOptions {
 /** Modes `provideInth()` accepts. */
 export type InthMode = HostedMode | AngularManifestMode | AngularTestingMode;
 
-const isRuntimeContract = (value: unknown): value is RuntimeContract =>
-	typeof value === 'object' &&
-	value !== null &&
-	(value as { contract?: unknown }).contract === 2 &&
-	typeof (value as { createKernel?: unknown }).createKernel === 'function';
-
 /**
- * Throws with the standard migration message if removed contract-1 options
+ * Throws with the standard migration message if removed options
  * (`prefetch` or `userConsent`) are passed.
  *
  * @internal
@@ -83,20 +79,7 @@ export const assertRemovedOptionsAbsent = function assertRemovedOptionsAbsent(
 	options: unknown,
 	pkg = '@inth/angular'
 ): void {
-	if (!options || typeof options !== 'object') {
-		return;
-	}
-	const raw = options as Record<string, unknown>;
-	if (raw.userConsent !== undefined) {
-		throw new Error(
-			`${pkg}: \`userConsent\` has been removed. Use \`readVerifiedState()\` + \`resolveFirstPaint()\` (\`firstPaintInput.state\`) from "@inth/sdk/session" on the server, and \`user: { externalId, identityToken }\` on the client.`
-		);
-	}
-	if (raw.prefetch !== undefined) {
-		throw new Error(
-			`${pkg}: \`prefetch\` has been removed. The policies session reads \`/v1/consent/init\` directly, or use \`resolveFirstPaint()\` / \`firstPaintForRequest()\` from "@inth/sdk/session" for server first paint.`
-		);
-	}
+	assertRemovedOptionsAbsentCore(options, pkg);
 };
 
 /** Resolves the effective `projectUrl` from top-level options and `mode`. @internal */
@@ -112,18 +95,6 @@ export const resolveProjectUrl = function resolveProjectUrl(options: {
 		return mode.projectUrl;
 	}
 	return undefined;
-};
-
-const manifestTerritory = function manifestTerritory(
-	mode: AngularManifestMode,
-	overrides: KernelOverrides | undefined
-): string | null | undefined {
-	if (mode.territory !== undefined) {
-		return mode.territory;
-	}
-	const country = overrides?.country ?? mode.inputs?.country;
-	const region = overrides?.region ?? mode.inputs?.region;
-	return territoryOf(country, region) ?? undefined;
 };
 
 /**
@@ -180,7 +151,7 @@ export const resolveSessionContract = function resolveSessionContract(options: {
 	}
 
 	if (mode?.type === 'manifest' && projectUrl) {
-		const territory = manifestTerritory(mode, options.overrides);
+		const territory = resolveManifestTerritory(mode, options.overrides);
 		const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
 			backendURL: projectUrl,
 			fetch: mode.fetch as FetchLike | undefined,

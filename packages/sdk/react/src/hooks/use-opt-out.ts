@@ -2,6 +2,7 @@
 
 import type { OptOutResult, SaveUISource } from '@inth/sdk/engine';
 import { getKernelSession } from '@inth/sdk/iab-support';
+import { resolveSessionOptOut } from '@inth/sdk/session';
 import type { ConsentSession } from '@inth/sdk/session';
 import {
 	claimOptInConfirmationHost,
@@ -20,7 +21,6 @@ import {
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 
 import { useKernel } from '../use-kernel';
-import { resolveSessionOptOut } from './session-opt-out.model';
 
 /**
  * Trigger an opt-out in one step and open the confirmation view under an

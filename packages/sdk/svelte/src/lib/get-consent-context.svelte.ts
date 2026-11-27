@@ -17,7 +17,11 @@ import type {
 	Model,
 	SaveUISource,
 } from '@inth/sdk/engine';
-import { getKernelSession } from '@inth/sdk/session';
+import {
+	getKernelSession,
+	isSessionIABPolicy,
+	resolveSessionOptOut,
+} from '@inth/sdk/session';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
 import { resolveSurfaceTranslations } from '@inth/sdk/surface-state';
 import { BROWSER } from 'esm-env';
@@ -30,7 +34,6 @@ import type {
 	SaveType,
 } from './consent-context.model';
 import { sessionSurface } from './session-binding';
-import { resolveSessionOptOut } from './session-opt-out.model';
 
 const CONSENT_CONTEXT_KEY = Symbol('inth-v3-consent');
 const surfaceActionTokens = new WeakMap<ConsentKernel, number>();
@@ -42,14 +45,7 @@ const bumpSurfaceToken = (kernel: ConsentKernel): number => {
 };
 
 /** Whether the resolved policies session carries the `iab-tcf` adapter. */
-export const isSessionIAB = function isSessionIAB(
-	snapshot: ConsentSnapshot
-): boolean {
-	return (
-		snapshot.policy?.adapters?.some((adapter) => adapter.kind === 'iab-tcf') ===
-		true
-	);
-};
+export const isSessionIAB = isSessionIABPolicy;
 
 const toActiveUI = function toActiveUI(ui: KernelActiveUI): ActiveUI {
 	return (ui ?? 'none') as ActiveUI;

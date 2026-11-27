@@ -34,9 +34,12 @@ import { lazyRuntimeModule } from '@inth/sdk/runtime/provider';
 import { createSessionRuntimeWith } from '@inth/sdk/runtime/session';
 import type { SessionRuntimeModules } from '@inth/sdk/runtime/session';
 import {
+	assertRemovedOptionsAbsent,
 	createManifestTransport,
 	firstPaintPayload,
+	isRuntimeContract,
 	policyPacks,
+	resolveManifestTerritory,
 } from '@inth/sdk/session';
 import type {
 	FetchLike,
@@ -44,7 +47,6 @@ import type {
 	FirstPaintPayload,
 	PolicyPacksOptions,
 } from '@inth/sdk/session';
-import { territoryOf } from '@inth/sdk/testing';
 import { warnOnUnappliedThemeTokens } from '@inth/sdk/ui/theme';
 import { applyThemeSlots } from '@inth/sdk/ui/utils';
 import type { ReactNode } from 'react';
@@ -285,29 +287,6 @@ const reactSessionRuntimeModules = (): SessionRuntimeModules => ({
 	watchRevocationReload,
 });
 
-const assertRemovedOptionsAbsent = function assertRemovedOptionsAbsent(
-	options: InthProviderOptions,
-	pkg: string
-): void {
-	const raw = options as Record<string, unknown>;
-	if (raw.userConsent !== undefined) {
-		throw new Error(
-			`${pkg}: \`userConsent\` has been removed. Use \`readVerifiedState()\` + \`resolveFirstPaint()\` (\`firstPaintInput.state\`) from "@inth/sdk/session" on the server, and \`user: { externalId, identityToken }\` on the client.`
-		);
-	}
-	if (raw.prefetch !== undefined) {
-		throw new Error(
-			`${pkg}: \`prefetch\` has been removed. The policies session reads \`/v1/consent/init\` directly, or use \`resolveFirstPaint()\` / \`firstPaintForRequest()\` from "@inth/sdk/session" for server first paint.`
-		);
-	}
-};
-
-const isRuntimeContract = (value: unknown): value is RuntimeContract =>
-	typeof value === 'object' &&
-	value !== null &&
-	(value as { contract?: unknown }).contract === 2 &&
-	typeof (value as { createKernel?: unknown }).createKernel === 'function';
-
 const isFullFirstPaint = (
 	value: FirstPaint | FirstPaintPayload
 ): value is FirstPaint => 'gates' in value && 'init' in value;
@@ -319,21 +298,6 @@ const normalizeFirstPaint = (
 		return undefined;
 	}
 	return isFullFirstPaint(value) ? firstPaintPayload(value) : value;
-};
-
-const manifestTerritoryOf = (
-	mode: ManifestMode | ReactManifestMode,
-	overrides: KernelOverrides | undefined
-): string | null | undefined => {
-	if ('territory' in mode && mode.territory !== undefined) {
-		return mode.territory;
-	}
-	const country = overrides?.country ?? mode.inputs?.country;
-	const region = overrides?.region ?? mode.inputs?.region;
-	if (!country) {
-		return undefined;
-	}
-	return territoryOf(country, region);
 };
 
 const resolveProviderProjectUrl = (
@@ -384,7 +348,7 @@ const resolveProviderContract = function resolveProviderContract(
 			);
 		}
 		if (mode.type === 'manifest' && resolvedProjectUrl) {
-			const territory = manifestTerritoryOf(mode, overrides);
+			const territory = resolveManifestTerritory(mode, overrides);
 			const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
 				backendURL: resolvedProjectUrl,
 				fetch:

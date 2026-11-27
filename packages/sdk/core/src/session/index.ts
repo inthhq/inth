@@ -127,3 +127,17 @@ export {
 	manifestAgeCell,
 	offlinePolicyFromManifest,
 } from './manifest';
+export {
+	EMPTY_OPT_OUT_STATE,
+	assertRemovedOptionsAbsent,
+	isRuntimeContract,
+	isSessionIABPolicy,
+	resolveManifestTerritory,
+	resolveSessionDeclaredVendors,
+	resolveSessionLocation,
+	resolveSessionOptOut,
+	resolveSessionVendorChoice,
+	sameOptOutState,
+	sameVendorChoice,
+	trimTrailingSlash,
+} from './client-state';

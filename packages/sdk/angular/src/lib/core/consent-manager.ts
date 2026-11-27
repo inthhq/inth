@@ -40,7 +40,13 @@ import type {
 import { hasIn } from '@inth/sdk/engine';
 import type { IABHandle } from '@inth/sdk/iab';
 import type { ConsentRuntime } from '@inth/sdk/runtime';
-import { getKernelSession } from '@inth/sdk/session';
+import {
+	getKernelSession,
+	resolveSessionDeclaredVendors,
+	resolveSessionLocation,
+	resolveSessionOptOut,
+	resolveSessionVendorChoice,
+} from '@inth/sdk/session';
 import type {
 	ClientPolicy,
 	SessionGateResult,
@@ -77,12 +83,6 @@ import { SERVER_STATE_GATE, SERVER_STATE_KEY } from './server-state-gate';
 import { assertRemovedOptionsAbsent } from './session-contract';
 import { firstPaintToSnapshot, hasInFirstPaint } from './session-first-paint';
 import type { SessionFirstPaintBoot } from './session-first-paint';
-import {
-	resolveSessionDeclaredVendors,
-	resolveSessionLocation,
-	resolveSessionOptOut,
-	resolveSessionVendorChoice,
-} from './session-state.model';
 
 const wordingLanguageOf = (
 	wording: ConsentSnapshot['wording']

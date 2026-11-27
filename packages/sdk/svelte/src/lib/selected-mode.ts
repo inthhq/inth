@@ -18,36 +18,19 @@ import type { KernelOverrides } from '@inth/sdk/engine';
 import { projectUrl as builtProjectUrl } from '@inth/sdk/generated';
 import type { RuntimeContract } from '@inth/sdk/runtime';
 import type { V3Manifest } from '@inth/sdk/schema/v3';
-import { createManifestTransport, policyPacks } from '@inth/sdk/session';
+import {
+	assertRemovedOptionsAbsent as assertRemovedOptionsAbsentCore,
+	createManifestTransport,
+	isRuntimeContract,
+	policyPacks,
+	resolveManifestTerritory,
+	trimTrailingSlash,
+} from '@inth/sdk/session';
 import type { FetchLike, PolicyPacksOptions } from '@inth/sdk/session';
-import { territoryOf } from '@inth/sdk/testing';
 
 import type { SvelteConsentMode } from './manager-options.model';
 import type { SvelteManifestMode, SvelteTestingMode } from './mode-types';
 import { sessionContractForTesting } from './testing';
-
-const isRuntimeContract = (value: unknown): value is RuntimeContract =>
-	typeof value === 'object' &&
-	value !== null &&
-	(value as { contract?: unknown }).contract === 2 &&
-	typeof (value as { createKernel?: unknown }).createKernel === 'function';
-
-const trimTrailingSlash = (url: string): string => url.replace(/\/+$/u, '');
-
-const territoryFromManifest = (
-	mode: SvelteManifestMode,
-	overrides: KernelOverrides | undefined
-): string | null | undefined => {
-	if (mode.territory !== undefined) {
-		return mode.territory;
-	}
-	const country = overrides?.country ?? mode.inputs?.country;
-	const region = overrides?.region ?? mode.inputs?.region;
-	if (!country) {
-		return undefined;
-	}
-	return territoryOf(country, region);
-};
 
 /**
  * Throws an actionable error when a caller passes the removed `prefetch` or
@@ -59,16 +42,7 @@ export const assertRemovedOptionsAbsent = function assertRemovedOptionsAbsent(
 	options: Record<string, unknown>,
 	pkg = '@inth/svelte'
 ): void {
-	if (options.userConsent !== undefined) {
-		throw new Error(
-			`${pkg}: \`userConsent\` has been removed. Use \`readVerifiedState()\` + \`resolveFirstPaint()\` (\`firstPaintInput.state\`) from "@inth/sdk/session" on the server, and \`user: { externalId, identityToken }\` on the client.`
-		);
-	}
-	if (options.prefetch !== undefined) {
-		throw new Error(
-			`${pkg}: \`prefetch\` has been removed. The policies session reads \`/v1/consent/init\` directly, or use \`resolveFirstPaint()\` / \`firstPaintForRequest()\` from "@inth/sdk/session" for server first paint.`
-		);
-	}
+	assertRemovedOptionsAbsentCore(options, pkg);
 };
 
 /** Options accepted by {@link resolveSessionMode}. @internal */
@@ -100,7 +74,7 @@ const buildManifestContract = function buildManifestContract(
 			`${pkg}: \`projectUrl\` is required for manifest() mode. Set \`projectUrl\` on <InthProvider> or configure VITE_INTH_PROJECT_URL.`
 		);
 	}
-	const territory = territoryFromManifest(manifestMode, overrides);
+	const territory = resolveManifestTerritory(manifestMode, overrides);
 	const cache = new Map<string, V3Manifest>();
 	if (manifestMode.snapshot && manifestMode.source !== 'runtime') {
 		cache.set(trimTrailingSlash(projectUrl), manifestMode.snapshot);

@@ -1,17 +1,16 @@
 'use client';
 
 import { getKernelSession, onKernelSession } from '@inth/sdk/iab-support';
+import {
+	EMPTY_OPT_OUT_STATE,
+	resolveSessionOptOut,
+	sameOptOutState,
+} from '@inth/sdk/session';
 import type { ConsentSession } from '@inth/sdk/session';
 import type { OptOutState } from '@inth/sdk/surface-state';
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 
 import { useKernel } from '~/use-kernel';
-
-import {
-	EMPTY_OPT_OUT_STATE,
-	resolveSessionOptOut,
-	sameOptOutState,
-} from './session-opt-out.model';
 
 const getServerOptOutState = (): OptOutState => EMPTY_OPT_OUT_STATE;
 
