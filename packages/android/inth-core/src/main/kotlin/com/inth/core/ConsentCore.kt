@@ -202,7 +202,7 @@ class ConsentCore private constructor(
 	public val session: ConsentSession = ConsentSession(
 		ConsentSessionConfig(
 			transport = policyTransport,
-			property = config.resolvedProperty.takeIf { it.isNotEmpty() },
+			property = config.resolvedProperty,
 			age = config.age,
 			language = config.overrides.language,
 			registration = config.registration,

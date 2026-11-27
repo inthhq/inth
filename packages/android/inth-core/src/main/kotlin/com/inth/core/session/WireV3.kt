@@ -86,6 +86,7 @@ import com.inth.core.policies.optString
 import com.inth.core.policies.optStrings
 import com.inth.core.policies.parseJsonObject
 import com.inth.core.policies.reqArray
+import com.inth.core.policies.reqAdapterVersion
 import com.inth.core.policies.reqBoolean
 import com.inth.core.policies.reqField
 import com.inth.core.policies.reqInt
@@ -1492,7 +1493,7 @@ private fun decodeStateAdapterList(arr: JsonArray?, ctx: String): List<V3StateAd
 		val obj = el.asReqObject(aCtx)
 		V3StateAdapterRecord(
 			kind = AdapterKind.fromWire(obj.reqString("kind", aCtx)),
-			version = obj.reqString("version", aCtx),
+			version = reqAdapterVersion(obj, aCtx),
 			nativeInput = obj.nullableString("nativeInput", aCtx),
 			output = obj.reqString("output", aCtx),
 		)
@@ -1919,7 +1920,7 @@ internal fun decodeV3WireCommand(obj: JsonObject): V3WireCommand {
 		val a = el.asReqObject(aCtx)
 		ActAdapterRecord(
 			kind = AdapterKind.fromWire(a.reqString("kind", aCtx)),
-			version = a.reqString("version", aCtx),
+			version = reqAdapterVersion(a, aCtx),
 			nativeInput = a.nullableString("nativeInput", aCtx),
 			output = a.reqString("output", aCtx),
 		)

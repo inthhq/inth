@@ -143,6 +143,9 @@ public data class StoredStateV4(
 	val lifts: Map<String, StoredLiftEntry> = emptyMap(),
 	val events: Map<String, String> = emptyMap(),
 ) {
+	@Transient
+	internal var serverDiscardedOnDecode: Boolean = false
+
 	public fun encode(): String = canonicalize(encodeRecordV4(this))
 
 	public companion object {
@@ -319,7 +322,7 @@ internal fun encodeRecordV4(record: StoredStateV4): JsonObject =
 				},
 			)
 		}
-		record.property?.let { put("property", it) }
+		put("property", record.property?.let(::JsonPrimitive) ?: JsonNull)
 		put("revision", record.revision)
 		put(
 			"context",
@@ -484,10 +487,12 @@ internal fun decodeRecordV4(raw: String?): StoredStateV4? {
 				ageBounds = c.optArray("ageBounds", "record.context")?.mapIndexed { i, e -> e.asReqInt("record.context.ageBounds[$i]") }.orEmpty(),
 			)
 		}
+		var serverDiscarded = false
 		val server = obj.optObject("server", "record")?.let {
 			try {
 				decodeV3State(it)
 			} catch (_: Exception) {
+				serverDiscarded = true
 				null
 			}
 		}
@@ -586,7 +591,7 @@ internal fun decodeRecordV4(raw: String?): StoredStateV4? {
 			legacyImported = obj.optBoolean("legacyImported", "record") == true,
 			lifts = lifts,
 			events = events,
-		)
+		).also { it.serverDiscardedOnDecode = serverDiscarded }
 	} catch (_: Exception) {
 		null
 	}

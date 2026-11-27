@@ -561,6 +561,9 @@ public class ConsentSession(
 
 			if (stored != null && (stored.property == null || stored.property == config.property)) {
 				recordValue = stored
+				if (stored.serverDiscardedOnDecode) {
+					serverDiscarded = true
+				}
 				legacyImported = stored.legacyImported
 				deviceState = stored.server
 				refreshServerLocked()
