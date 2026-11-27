@@ -13,7 +13,6 @@ browser finishes the job. A page rendered per request can.
 | Your site | Astro setup | Inth mode | Banner in the first HTML |
 | --- | --- | --- | --- |
 | Static pages on any static host | `output: 'static'`, no adapter | `hosted()` | No. The browser renders it after `/v1/consent/init` |
-| Static pages, with the policy resolved in the browser | `output: 'static'`, no adapter | `manifest({ resolve: 'browser' })` | No. The browser renders it after reading the manifest |
 | Pages rendered on each request | `output: 'server'` and an adapter | `manifest()`, the default | Yes |
 | A server build with some prerendered pages | `output: 'server'`, `prerender = true` on those pages | `manifest()` | Only on the request-rendered pages |
 | Cached pages that still need a per-visitor banner | An adapter, and `ConsentBannerDeferred` in the layout | `manifest()` | Yes, from a server island |
@@ -40,32 +39,6 @@ in the Inth project's trusted origins.
 
 The default `manifest()` does not work here. It injects an on-demand route,
 and without an adapter `astro build` stops with an error that names it.
-
-## Static output with browser resolution
-
-`manifest({ resolve: 'browser' })` resolves the policy in the browser from
-your project's manifest, with no request to the backend's `/v1/consent/init`:
-
-{/* example: fragment */}
-
-```js title="astro.config.mjs"
-import svelte from '@astrojs/svelte';
-import inth, { manifest } from '@inth/astro';
-import { defineConfig } from 'astro/config';
-
-export default defineConfig({
-	integrations: [svelte(), inth({ mode: manifest({ resolve: 'browser' }) })],
-});
-```
-
-The build downloads the manifest and the integration prerenders it as a
-static file at `/api/inth/v1/consent/manifest`, so no adapter is needed. The browser
-fetches that file from your own origin, loads the resolver, and resolves the
-policy. It has no request location, so without `inputs` or `geoUrl` every
-visitor gets the policy your project assigns when the location is unknown.
-Use `hosted()` when your policy differs by region and you have no location
-source. Consent saves go to the backend, so your site's origin must be in
-the Inth project's trusted origins.
 
 ## Server output with `manifest()`
 
@@ -196,7 +169,7 @@ inth({ mode: testing() });
 
 Import `testing` from `@inth/astro/testing`. Choices persist in the visitor's cookie and
 localStorage only. There are no consent records, no hosted policies and no
-visitor counts. Pass `policy` to `testing()` to test a specific policy.
+visitor counts. Pass `{ territory, country, region, iab, purposes }` to `testing()` to test a specific location or policy.
 
 On a prerendered page, `testing()` resolves the policy at build time because
 it needs no request. The banner is in the HTML but hidden, and a small inline
@@ -235,8 +208,7 @@ page adds the stylesheets it needs first.
   page.
 - **Static output or a prerendered page:** the page source has no banner
   markup. In DevTools Network, the browser requests `/v1/consent/init` from your backend
-  with `hosted()`, `/api/inth/v1/consent/manifest` with
-  `manifest({ resolve: 'browser' })`, or `/api/inth/v1/consent/init` in a server build,
+  with `hosted()`, or `/api/inth/v1/consent/init` in a server build,
   and the banner appears after it returns.
 - **Server island:** the page source has no banner markup. In DevTools
   Network, a request to `/_server-islands/ConsentBanner` returns it.

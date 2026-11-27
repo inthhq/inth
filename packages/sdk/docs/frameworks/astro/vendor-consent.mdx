@@ -6,36 +6,21 @@ group: frameworks
 
 <import src="../../shared/scripts/vendor-consent.mdx#how" />
 
-## Declare the vendors
+## Declare services in your policy
 
-Declaring a vendor turns on vendor switches. Built-in `@inth/integrations`
-helpers then list their own vendor by name, so you only declare a vendor for a
-script of your own, or to replace a helper's name and privacy policy.
+Define services and their operations in your Inth project's policies. The
+resolved policy tells the banner, preference dialog, and client which services
+have switches and which gates are open for each visitor.
 
-Add `vendors` to the `inth()` integration in `astro.config.mjs`. Each entry
-uses the `vendor` slug its script already carries:
+On an Astro site, two targets check a service gate:
 
-<include src="../../shared/examples/astro/vendors-option.mdx" />
-
-Vendor entries are plain data, so they survive the JSON serialization the
-integration options go through and can sit in `astro.config.mjs` next to
-`mode`. The server also asks about the categories these vendors sit in, so a
-vendor in `marketing` puts marketing in the banner decision and the
-preference dialog.
-
-<import src="../../shared/scripts/vendor-consent.mdx#fields" />
-
-<import src="../../shared/scripts/vendor-consent.mdx#targets" />
-
-On an Astro site, two more targets take a vendor slug:
-
-| Target | Field |
+| Target | Attribute or call |
 | --- | --- |
-| Inert inline script | `data-inth-vendor="x-pixel"` next to `data-inth-category` |
-| Your own custom element | `client.isVendorAllowed('youtube')` in its render function |
+| Inert inline script | `data-inth-service="x-pixel"` (and optionally `data-inth-operation="events"`) |
+| Your own custom element | `client.has({ service: 'youtube' })` or `client.isVendorAllowed('youtube')` |
 
-An inert tag with `data-inth-vendor` runs once its category is allowed and the
-visitor has not switched the vendor off:
+An inert tag with `data-inth-service` runs once the policy opens that service's
+gate:
 
 {/* example: fragment */}
 
@@ -43,43 +28,42 @@ visitor has not switched the vendor off:
 <script
   is:inline
   type="text/plain"
-  data-inth-category="marketing"
-  data-inth-vendor="x-pixel"
+  data-inth-service="x-pixel"
 >
   // X Pixel's base code
 </script>
 ```
 
-`data-inth-vendor` does nothing without `data-inth-category`. Under a
-nonce-based Content Security Policy, the tag still needs the page's nonce. See
+Under a nonce-based Content Security Policy, the tag still needs the page's
+nonce. See
 [gate an inline script](/docs/frameworks/astro/scripts#gate-an-inline-script).
 [Embeds](/docs/frameworks/astro/embeds) covers the iframe blocker's
 `data-vendor` attribute and the custom element pattern.
 
 ## What the preference dialog shows
 
-The preference dialog lists each declared vendor under its category, with its
+The preference dialog lists each declared service under its purpose, with its
 own switch, whichever `ui` framework renders the dialog island: React, Vue or
 Svelte.
 
 <import src="../../shared/scripts/vendor-consent.mdx#dialog" />
 
-## Read and record vendor choices in your own script
+## Read and record service choices in your own script
 
 The page client from `getConsentClient()` in `@inth/astro/client` reads and
-records vendor consent:
+records service consent:
 
 | Member | Returns or does |
 | --- | --- |
-| `client.getDeclaredVendors()` | The vendors from `vendors`, the backend manifest and the slugs on scripts and iframes. Empty under an IAB policy. |
-| `client.getVendorChoice()` | The recorded vendor decision, whose `denied` lists the vendors the visitor switched off, or `null` before any vendor decision. |
-| `client.isVendorAllowed(id)` | `true` when the vendor is declared, its category is allowed and the visitor has not switched it off. |
-| `client.save({ ...categories, vendors })` | Saves the categories you pass and the vendor grants in `vendors`. Vendors you leave out keep their recorded state. |
-
-<import src="../../shared/scripts/vendor-consent.mdx#undeclared" />
+| `client.has({ service })` | `true` when the service's gate is open in the active policy session. |
+| `client.isVendorAllowed(id)` | Shorthand for `client.has({ service: id })`. |
+| `client.getDeclaredVendors()` | The services declared by the active policy. Empty under an IAB policy. |
+| `client.getVendorChoice()` | The recorded vendor decision, whose `denied` lists the services the visitor switched off, or `null` before any decision. |
+| `client.save({ ...categories, vendors })` | Saves the categories you pass and the service grants in `vendors`. |
 
 The [video component](/docs/frameworks/astro/embeds#gate-an-embed-with-a-custom-element)
-reads `client.isVendorAllowed('youtube')`, so it needs `youtube` in `vendors`.
+reads `client.isVendorAllowed('youtube')` (equivalent to
+`client.has({ service: 'youtube' })`).
 
 Call `save()` only from a visitor's action, such as a switch in your own
 form. This records marketing as allowed and X Pixel as off:
