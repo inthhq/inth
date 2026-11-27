@@ -37,6 +37,7 @@ import type {
 	Act,
 	Action,
 	ActorInfo,
+	Observed,
 	Scope,
 	SessionState,
 } from '@inth/policy-packs/state';
@@ -53,23 +54,20 @@ import {
 	syntheticKey,
 } from '@inth/policy-packs/vocabulary';
 import type {
-	V2CommandBatch,
-	V2CommandsResponse,
-	V2CommandTarget,
-	V2Context,
-	V2InitOutput,
-	V2InitQuery,
-	V2State,
-	V2WireCommand,
-} from '@inth/sdk-schema/v2';
+	V3CommandBatch,
+	V3CommandsResponse,
+	V3CommandTarget,
+	V3InitQuery,
+	V3State,
+	V3WireCommand,
+} from '@inth/sdk-schema/v3';
 import {
-	emptyV2State,
+	emptyV3State,
 	encodeAgeParam,
-	isV2AgeRange,
-	V2_BATCH_MAX_BYTES,
-	V2_ENVELOPE_BODY_MAX_BYTES,
-	V2_SEMANTICS,
-} from '@inth/sdk-schema/v2';
+	isV3AgeRange,
+	V3_BATCH_MAX_BYTES,
+	V3_ENVELOPE_BODY_MAX_BYTES,
+} from '@inth/sdk-schema/v3';
 
 import { warnInDevelopment } from '../libs/is-production';
 import { STORAGE_KEY_V2 } from '../libs/storage-keys';
@@ -113,6 +111,7 @@ import type {
 	OutboxHold,
 	OutboxTx,
 	QueuedAct,
+	QueuedActView,
 } from './outbox';
 import {
 	backoffMs,
@@ -149,6 +148,7 @@ import {
 import {
 	IDENTITY_TOKEN_REF,
 	localRevision,
+	localScopeRevision,
 	seedFromServer,
 	serverDeliveries,
 } from './session-state.model';
@@ -196,7 +196,6 @@ export type PressFailure =
 	| 'needs-guardian'
 	| 'needs-self'
 	| 'policy-pending'
-	| 'context-expired'
 	| 'step-expired';
 
 export interface PressedAct {
@@ -449,9 +448,9 @@ export interface ConsentSessionOptions {
 	 * Offline and testing modes: the policy to use (no backend, nothing
 	 * sent). A function is asked again for each `/init` query, after
 	 * `setAge()` and `setLanguage()` too, and its view stops counting once its
-	 * context expires.
+	 * `validUntil` passes (when non-null).
 	 */
-	policy?: V2InitOutput | ((query: V2InitQuery) => V2InitOutput);
+	policy?: V2View | ((query: V3InitQuery) => V2View);
 	property?: string | null;
 	subjectId?: string;
 	/** Hex part of the build's `code-registration:` digest. */
@@ -545,8 +544,8 @@ interface LiftMemory {
 	/** Step 1's actor and authority (`kind:ref`); step 2 must carry the same (api.md §4.6). */
 	actor: ActorInfo['type'];
 	authority: string | null;
-	/** Revisions observed by step 1's view; step 2 carries the same. */
-	observed?: Readonly<Record<Scope, string>>;
+	/** What step 1's view observed (server-confirmed revisions plus pending requestIds); step 2 carries the same. */
+	observed: Observed;
 	/** Step 1's resulting revision once acknowledged; step 2 expects it (§10.12). */
 	resultingRevision?: string;
 }
@@ -644,11 +643,8 @@ interface Core {
 	/** The `/init` body that answered contract 1, for the contract-1 kernel to adopt. */
 	contractOneBody: unknown;
 	view: PolicyView | null;
-	context: V2Context | null;
-	/** A manifest table's view: when the table stops holding (§3.10). */
+	/** A manifest table's view: when the table stops holding (§3.10), or `null` when unbounded. */
 	viewValidUntil: string | null;
-	/** Tokens minted for the view's resolution: its `/init` and answers to batches sent with one of them (api.md §4.5). */
-	resolutionTokens: Set<string>;
 	/** Bumped per `clear()`: a retry of an earlier clear's generation commit stops once a later clear runs. */
 	clearSeq: number;
 	/** Bumped each time a clear, this tab's or another's, resets the session. */
@@ -666,12 +662,12 @@ interface Core {
 	/** Clear-generation commits to IndexedDB that failed in a row. */
 	epochFailures: number;
 	/** The confirmed state: the device part with this session's known-person part. */
-	server: V2State | null;
+	server: V3State | null;
 	/** Device-scope state, shared by every tab of this subject, and its stream generation. */
-	deviceState: V2State | null;
+	deviceState: V3State | null;
 	stateGen: number;
 	/** Known-person state this session's identity read, and its generation; never shared. */
-	personState: V2State | null;
+	personState: V3State | null;
 	personGen: number;
 	/** Acknowledged acts a confirmed state of an older generation does not hold yet. */
 	retained: Map<string, QueuedAct>;
@@ -692,11 +688,13 @@ interface Core {
 	stateConfirmed: boolean;
 	awaiting: Set<Scope>;
 	mirror: SessionState;
+	/** RequestIds of unconfirmed outbox acts applied in `mirror`. */
+	mirrorPending: readonly string[];
 	localEffective: Map<string, boolean>;
 	gates: Map<OperationKey, SessionGateResult>;
 	gateInput: SessionGateInput | null;
 	envelopes: Map<string, Envelope>;
-	envelopeRevisions: WeakMap<Envelope, Readonly<Record<Scope, string>>>;
+	envelopeObserved: WeakMap<Envelope, Observed>;
 	deliveredNotices: Record<string, string>;
 	routes: Set<OperationKey>;
 	draft: Map<string, boolean>;
@@ -747,13 +745,18 @@ export interface StorageEventTarget {
 const ownStream = (core: Core): string =>
 	streamOf(core.subjectId, core.options.property ?? null);
 
-const ofScope = (state: V2State, scope: Scope): V2State => ({
+const ofScope = (state: V3State, scope: Scope): V3State => ({
 	grants: state.grants.filter((g) => g.scope === scope),
 	notices: state.notices.filter((n) => n.scope === scope),
 	objections: state.objections.filter((o) => o.scope === scope),
 	pendingLifts: state.pendingLifts.filter((p) => p.scope === scope),
 	refusals: state.refusals.filter((r) => r.scope === scope),
 	revision: state.revision,
+	revisions: {
+		device: scope === 'device' ? state.revisions.device : 'root',
+		'known-person':
+			scope === 'known-person' ? state.revisions['known-person'] : 'root',
+	},
 	rights: state.rights.filter((r) => r.scope === scope),
 	signals: state.signals.filter((s) => s.scope === scope),
 });
@@ -766,8 +769,8 @@ const refreshServer = function refreshServer(core: Core): void {
 		core.server = null;
 		return;
 	}
-	const d = device ?? emptyV2State();
-	const p = person ?? emptyV2State();
+	const d = device ?? emptyV3State();
+	const p = person ?? emptyV3State();
 	const revision =
 		person !== null && (device === null || core.personGen > core.stateGen)
 			? p.revision
@@ -779,10 +782,26 @@ const refreshServer = function refreshServer(core: Core): void {
 		pendingLifts: [...d.pendingLifts, ...p.pendingLifts],
 		refusals: [...d.refusals, ...p.refusals],
 		revision,
+		revisions: {
+			device: d.revisions.device,
+			'known-person': p.revisions['known-person'],
+		},
 		rights: [...d.rights, ...p.rights],
 		signals: [...d.signals, ...p.signals],
 	};
 };
+
+/** Last revision the server confirmed per scope (`'root'` before any, including `known-person` when anonymous). */
+const confirmedRevisions = (core: Core): Readonly<Record<Scope, string>> => ({
+	device: core.deviceState?.revisions.device ?? 'root',
+	'known-person': core.personState?.revisions['known-person'] ?? 'root',
+});
+
+/** Current observation of the session: server-confirmed per-scope revisions plus unconfirmed outbox requestIds. */
+const currentObserved = (core: Core): Observed => ({
+	pending: [...core.mirrorPending],
+	revisions: confirmedRevisions(core),
+});
 
 /**
  * Takes a server state committed at stream generation `gen`: its device
@@ -791,7 +810,7 @@ const refreshServer = function refreshServer(core: Core): void {
  */
 const commitState = function commitState(
 	core: Core,
-	state: V2State,
+	state: V3State,
 	gen: number,
 	identity: string | null
 ): void {
@@ -1047,7 +1066,7 @@ const transact = function transact<T>(
 	});
 };
 
-const EMPTY_STATE = seedFromServer(emptyV2State());
+const EMPTY_STATE = seedFromServer(emptyV3State());
 
 /** A signed test context selects the test namespace (§3.4 rule 10). */
 const isTestSession = (options: ConsentSessionOptions): boolean =>
@@ -1137,7 +1156,6 @@ export const createConsentSession = function createConsentSession(
 		clearRetry: null,
 		clearSeq: 0,
 		clock,
-		context: null,
 		contract: 2,
 		contractOneBody: null,
 		cookie: options.cookie === undefined ? defaultCookie() : options.cookie,
@@ -1147,7 +1165,7 @@ export const createConsentSession = function createConsentSession(
 		dismissed: null,
 		disposed: false,
 		draft: new Map(),
-		envelopeRevisions: new WeakMap(),
+		envelopeObserved: new WeakMap(),
 		envelopes: new Map(),
 		epoch,
 		epochFailures: 0,
@@ -1176,6 +1194,7 @@ export const createConsentSession = function createConsentSession(
 		}),
 		minted: false,
 		mirror: EMPTY_STATE,
+		mirrorPending: [],
 		options: sessionOptions,
 		// Without Web Locks no store lock exists: each tab writes only its own document (§3.7 rule 6).
 		outbox: createOutbox({
@@ -1211,7 +1230,6 @@ export const createConsentSession = function createConsentSession(
 		refetchScheduled: false,
 		requested: new Set(),
 		resets: 0,
-		resolutionTokens: new Set(),
 		resulting: new Map(),
 		retained: new Map(),
 		routes: new Set(),
@@ -1784,6 +1802,7 @@ const resetSession = function resetSession(core: Core, clearGen: number): void {
 	core.importRestrictions = [];
 	core.legacyDecisions = {};
 	core.localEffective.clear();
+	core.mirrorPending = [];
 };
 
 /** Another tab's outbox or record writes join this tab's mirror (§3.7 rule 6). */
@@ -2309,17 +2328,16 @@ const buildRecord = function buildRecord(
 	}
 	return {
 		clearGen: core.clearGen,
-		context:
-			core.view && core.context
-				? {
-						ageBounds: core.view.ageBounds,
-						artifact: core.view.hashes.artifact,
-						config: core.view.hashes.config,
-						issuedAt: core.context.issuedAt,
-						policy: core.view.hashes.policy,
-						release: core.view.hashes.release,
-					}
-				: core.record.context,
+		context: core.view
+			? {
+					ageBounds: core.view.ageBounds,
+					artifact: core.view.hashes.artifact,
+					config: core.view.hashes.config,
+					issuedAt: core.view.resolution.at,
+					policy: core.view.hashes.policy,
+					release: core.view.hashes.release,
+				}
+			: core.record.context,
 		decisions,
 		deliveries: Object.fromEntries(
 			Object.entries(core.deliveredNotices).map(([notice, at]) => [
@@ -2455,7 +2473,7 @@ const answeredPurposes = function answeredPurposes(
  * is the latest decision's.
  */
 const projectionInstant = function projectionInstant(
-	server: V2State | null,
+	server: V3State | null,
 	q: Purpose,
 	value: boolean,
 	latest: number,
@@ -2556,7 +2574,7 @@ const diagnostic = function diagnostic(
 const capture = (
 	act: QueuedAct,
 	identified: boolean,
-	observed: Readonly<Record<Scope, string>>
+	observed: Observed
 ) => ({
 	identified,
 	noticeId: act.noticeId ?? null,
@@ -2577,7 +2595,7 @@ const builtAt = function builtAt(
 	revision: string,
 	open: Set<string>
 ): string {
-	const server = core.server ?? emptyV2State();
+	const server = core.server ?? emptyV3State();
 	if (!revision.startsWith('pending:')) {
 		return localRevision(server, seed, revision);
 	}
@@ -2592,6 +2610,30 @@ const builtAt = function builtAt(
 };
 
 /**
+ * Expands `observed.pending` with any server `eventId` this tab knows came
+ * from one of those `requestId`s, so a restriction already seeded from
+ * `core.server` between two batches still matches the pending act its view
+ * applied. Mirror-only: never mutates the wire `shown.pending`.
+ */
+const mirrorPendingIds = function mirrorPendingIds(
+	core: Core,
+	pending: readonly string[]
+): readonly string[] {
+	if (pending.length === 0 || core.events.size === 0) {
+		return pending;
+	}
+	const seen = new Set(pending);
+	const out = [...pending];
+	for (const [eventId, requestId] of core.events) {
+		if (seen.has(requestId) && !seen.has(eventId)) {
+			seen.add(eventId);
+			out.push(eventId);
+		}
+	}
+	return out;
+};
+
+/**
  * Whether a step 2 names step 1's resulting revision (api.md §4.6): as
  * `pending:` while step 1 is unanswered, else the revision step 1's answer
  * gave. Without that answer (step 1 from another device) the server's
@@ -2599,7 +2641,7 @@ const builtAt = function builtAt(
  */
 const expectsStepOne = function expectsStepOne(
 	core: Core,
-	command: V2WireCommand
+	command: V3WireCommand
 ): boolean {
 	const expected = command.expectedRevision;
 	if (expected === `pending:${command.requestId}`) {
@@ -2611,7 +2653,7 @@ const expectsStepOne = function expectsStepOne(
 	return expected === (known ?? core.server?.revision ?? 'root');
 };
 
-/** Engine acts for a queued act, expecting the revision it was built at. */
+/** Engine acts for a queued act, expecting the revision and observation it was built at. */
 const overlayActs = function overlayActs(
 	core: Core,
 	seed: SessionState,
@@ -2620,6 +2662,7 @@ const overlayActs = function overlayActs(
 	open: Set<string>
 ): Act[] {
 	const { command } = act;
+	const server = core.server ?? emptyV3State();
 	let expected = builtAt(core, seed, command.expectedRevision, open);
 	if (command.step === 2 && expectsStepOne(core, command)) {
 		// Step 2 expects step 1's resulting revision (§10.12).
@@ -2631,24 +2674,26 @@ const overlayActs = function overlayActs(
 		);
 		expected = pendingLift?.resultingRevision ?? expected;
 	}
-	const fallbackObserved = (): Readonly<Record<Scope, string>> => {
-		const rev =
-			command.viewRevision === undefined
-				? 'root'
-				: localRevision(
-						core.server ?? emptyV2State(),
-						seed,
-						command.viewRevision
-					);
-		return { device: rev, 'known-person': rev };
+	const observed: Observed = {
+		pending: mirrorPendingIds(core, act.observed.pending),
+		revisions: {
+			device: localScopeRevision(
+				server,
+				seed,
+				act.observed.revisions.device,
+				'device'
+			),
+			'known-person': localScopeRevision(
+				server,
+				seed,
+				act.observed.revisions['known-person'],
+				'known-person'
+			),
+		},
 	};
 	const acts = localActs(
 		command,
-		capture(
-			act,
-			core.identityToken !== null,
-			act.observed ?? fallbackObserved()
-		),
+		capture(act, core.identityToken !== null, observed),
 		expected
 	);
 	return acts.map((a) =>
@@ -2692,7 +2737,7 @@ const namedKeys = function namedKeys(act: Act): string[] {
  * answered (`projectionInstant`).
  */
 const importAnswered = function importAnswered(
-	server: V2State | null,
+	server: V3State | null,
 	act: Act
 ): boolean {
 	if (server === null) {
@@ -2722,7 +2767,7 @@ const importAnswered = function importAnswered(
  */
 const narrowImport = function narrowImport(
 	policy: ClientPolicy,
-	server: V2State | null,
+	server: V3State | null,
 	act: Act
 ): Act {
 	const { target } = act;
@@ -2755,15 +2800,6 @@ const narrowImport = function narrowImport(
 		},
 	};
 };
-
-/** Whether an unacknowledged expanding act's captured token has expired (§3.7 rule 4). */
-const expansionExpired = (core: Core, act: QueuedAct): boolean =>
-	core.transport !== null &&
-	act.status !== 'rejected' &&
-	!isRestrictive(act) &&
-	act.contextExpiresAt !== undefined &&
-	act.contextExpiresAt !== null &&
-	core.clock.nowMs() >= Date.parse(act.contextExpiresAt);
 
 /**
  * Whether the device state is older than a settlement or commit of this
@@ -2929,7 +2965,7 @@ const recompute = function recompute(
 		return;
 	}
 	const seed = seedFromServer(
-		core.server ?? emptyV2State(),
+		core.server ?? emptyV3State(),
 		new Map([...core.lifts.values()].map((m) => [m.requestId, m]))
 	);
 	let state = seed;
@@ -2942,27 +2978,35 @@ const recompute = function recompute(
 			{
 				...narrowImport(policy, core.server, act),
 				expectedRevision: state.revisions.device,
-				observed: { ...state.revisions },
+				observed: { pending: [], revisions: { ...state.revisions } },
 			},
 			{ policy }
 		));
 	}
 	const applied = new Set<string>();
+	const pendingApplied: string[] = [];
+	const pendingSeen = new Set<string>();
 	core.localEffective.clear();
 	for (const queued of overlay(core)) {
-		if (expansionExpired(core, queued)) {
-			continue;
-		}
 		let effective = false;
 		for (const act of overlayActs(core, seed, state, queued, applied)) {
 			const result = applyCommand(state, act, { policy });
 			({ state } = result);
 			effective ||= result.effective;
 		}
-		applied.add(queued.command.requestId);
+		const { requestId } = queued.command;
+		applied.add(requestId);
+		if (
+			(isOpen(queued) || core.retained.has(queued.command.idempotencyKey)) &&
+			!pendingSeen.has(requestId)
+		) {
+			pendingSeen.add(requestId);
+			pendingApplied.push(requestId);
+		}
 		core.localEffective.set(queued.command.idempotencyKey, effective);
 	}
 	core.mirror = state;
+	core.mirrorPending = pendingApplied;
 	computeGates(core, policy);
 	core.envelopes.clear();
 	if (options.persist !== false && !reset) {
@@ -3040,7 +3084,7 @@ const withObservedSignals = function withObservedSignals(
 				action: 'signal',
 				actor: { type: 'subject' },
 				expectedRevision: next.revisions.device,
-				observed: { ...next.revisions },
+				observed: { pending: [], revisions: { ...next.revisions } },
 				occurredAt: at,
 				requestId: `observed:${app.right}`,
 				scope: 'device',
@@ -3059,18 +3103,10 @@ const exemptOnly = (policy: ClientPolicy, key: OperationKey): boolean =>
 		.filter((c) => c.operation === key)
 		.every((c) => c.requirement === 'exempt');
 
-/** A manifest table's view past its `validUntil` (§3.10). */
-const manifestViewExpired = (core: Core): boolean =>
+/** A manifest or offline table's view past its `validUntil` (§3.10). */
+const tableExpired = (core: Core): boolean =>
 	core.viewValidUntil !== null &&
 	core.clock.nowMs() > Date.parse(core.viewValidUntil);
-
-/** An offline or manifest table's view past its validity (§3.10). */
-const tableExpired = (core: Core): boolean =>
-	manifestViewExpired(core) ||
-	(core.transport === null &&
-		typeof core.options.policy === 'function' &&
-		core.context !== null &&
-		core.clock.nowMs() > Date.parse(core.context.expiresAt));
 
 /**
  * The view is for another age cell than the site's current input, or is an
@@ -3109,21 +3145,13 @@ const computeGates = function computeGates(
 	core.gates = gates;
 };
 
-/** When an offline context or a manifest view stops holding. */
+/** When an offline or manifest table view stops holding. */
 const tableDeadlines = function tableDeadlines(core: Core): string[] {
-	const deadlines: string[] = [];
-	if (
-		typeof core.options.policy === 'function' &&
-		core.context !== null &&
-		!tableExpired(core)
-	) {
-		deadlines.push(core.context.expiresAt);
-	}
-	if (core.viewValidUntil !== null && !manifestViewExpired(core)) {
+	if (core.viewValidUntil !== null && !tableExpired(core)) {
 		// Just past it: the table holds through `validUntil` itself.
-		deadlines.push(new Date(Date.parse(core.viewValidUntil) + 1).toISOString());
+		return [new Date(Date.parse(core.viewValidUntil) + 1).toISOString()];
 	}
-	return deadlines;
+	return [];
 };
 
 const scheduleDeadline = function scheduleDeadline(core: Core): void {
@@ -3145,12 +3173,6 @@ const scheduleDeadline = function scheduleDeadline(core: Core): void {
 		}
 	}
 	candidates.push(...tableDeadlines(core));
-	// A pending expansion stops counting when its captured token expires.
-	for (const act of openActs(core)) {
-		if (!isRestrictive(act) && !expansionExpired(core, act)) {
-			candidates.push(act.contextExpiresAt ?? null);
-		}
-	}
 	// A deadline already passed was recomputed when its timer fired; scheduling it again would spin.
 	// One at this instant still holds (a step 1 is listed through its last instant), so it stays.
 	const now = core.clock.nowMs();
@@ -3181,7 +3203,11 @@ const scheduleDeadline = function scheduleDeadline(core: Core): void {
 			if (core.deadline?.token === token) {
 				core.deadline = null;
 				recompute(core);
-				if (manifestViewExpired(core) && core.status === 'ready') {
+				if (
+					core.transport !== null &&
+					tableExpired(core) &&
+					core.status === 'ready'
+				) {
 					void refresh(core);
 				}
 			}
@@ -3230,9 +3256,7 @@ const envelopeFor = function envelopeFor(
 	if (cached) {
 		return cached;
 	}
-	const observed: Readonly<Record<Scope, string>> = {
-		...core.mirror.revisions,
-	};
+	const observed = currentObserved(core);
 	const env = buildEnvelope({
 		...gateInput(core, policy, scope),
 		view: {
@@ -3242,7 +3266,7 @@ const envelopeFor = function envelopeFor(
 		},
 	});
 	core.envelopes.set(scope, env);
-	core.envelopeRevisions.set(env, observed);
+	core.envelopeObserved.set(env, observed);
 	return env;
 };
 
@@ -3271,17 +3295,11 @@ const wireAge = function wireAge(
 		: cell;
 };
 
-const initQuery = function initQuery(core: Core) {
+const initQuery = function initQuery(core: Core): V3InitQuery {
 	const ageBounds =
 		core.view?.ageBounds ?? core.record.context?.ageBounds ?? null;
-	const query: {
-		sem: typeof V2_SEMANTICS;
-		b?: string;
-		age?: string;
-		lang?: string;
-	} = {
+	const query: V3InitQuery = {
 		age: encodeAgeParam(wireAge(core.age, ageBounds)),
-		sem: V2_SEMANTICS,
 	};
 	if (core.options.registration) {
 		query.b = core.options.registration;
@@ -3304,10 +3322,7 @@ const applyInit = function applyInit(
 	}
 	core.view = toPolicyView(init);
 	core.contract = 2;
-	// A view without a token sends its acts with `contextToken: null` and refreshes before an expansion.
-	core.context = init.context;
 	core.viewValidUntil = init.validUntil ?? null;
-	core.resolutionTokens = new Set(init.context ? [init.context.token] : []);
 	const { coverage } = core.view.policy;
 	if (coverage.status === 'fallback' || coverage.status === 'unknown') {
 		diagnostic(core, 'coverage-gap', coverage);
@@ -3478,7 +3493,7 @@ const requestState = async function requestState(
 	const gen = sharedGen(core);
 	const base = storedRevisionAt(core, readRecord(core), gen);
 	const identity = body.identityToken ?? null;
-	let state: V2State;
+	let state: V3State;
 	core.statePending += 1;
 	try {
 		state = await core.transport.state(body);
@@ -3708,11 +3723,6 @@ const refresh = async function refresh(core: Core): Promise<void> {
 // ---------------------------------------------------------------------------
 // Acts
 
-const contextExpired = (core: Core): boolean =>
-	core.transport !== null &&
-	(core.context === null ||
-		core.clock.nowMs() >= Date.parse(core.context.expiresAt));
-
 /**
  * The variables wording is formatted with, on screen and in an act's
  * wording inputs alike (api.md §4.1), so what is shown is what is recorded.
@@ -3811,7 +3821,7 @@ interface BuildContext {
 	actionAt?: number;
 	requestId?: string;
 	expectedRevision?: string;
-	observed?: Readonly<Record<Scope, string>>;
+	observed?: Observed;
 	/** `acknowledge`: the notice it names (§10.4, §10.12). */
 	notice?: { id: string; version: string };
 	/** The control pressed, when there was one: where the press was made shows what was visible (§4.6). */
@@ -3873,7 +3883,7 @@ const resolveExpected = function resolveExpected(
 /** Interactive fields (api.md §4.1): source, control, envelope, view revision, wording. */
 const addInteractive = function addInteractive(
 	core: Core,
-	command: V2WireCommand,
+	command: V3WireCommand,
 	control: string,
 	ctx: BuildContext
 ): void {
@@ -3897,7 +3907,7 @@ const addInteractive = function addInteractive(
 };
 
 const addDraftFields = function addDraftFields(
-	command: V2WireCommand,
+	command: V3WireCommand,
 	draft: ActDraft
 ): void {
 	if (draft.decisions !== undefined) {
@@ -3918,11 +3928,34 @@ const addDraftFields = function addDraftFields(
 const observedFor = (
 	core: Core,
 	ctx: Pick<BuildContext, 'env' | 'observed'>
-): Readonly<Record<Scope, string>> =>
+): Observed =>
 	ctx.observed ??
-	(ctx.env ? core.envelopeRevisions.get(ctx.env) : undefined) ?? {
-		...core.mirror.revisions,
+	(ctx.env ? core.envelopeObserved.get(ctx.env) : undefined) ??
+	currentObserved(core);
+
+const shownAgeParam = (view: PolicyView): string => {
+	const { input } = view.resolution.age;
+	if (input === 'unknown') {
+		return 'unknown';
+	}
+	return input.atLeast === undefined && input.below === undefined
+		? '0-'
+		: encodeAgeParam(input);
+};
+
+const shownFor = (core: Core): QueuedActView => {
+	const { view } = core;
+	if (view === null) {
+		throw new Error('Cannot build an act without a policy view');
+	}
+	return {
+		age: shownAgeParam(view),
+		artifact: view.hashes.artifact,
+		language: view.wording.language,
+		policy: view.hashes.policy,
+		territory: view.resolution.place.territory,
 	};
+};
 
 /** Builds one act; its digest is computed once here and never again (§3.6 rule 1). */
 const buildAct = function buildAct(
@@ -3935,7 +3968,7 @@ const buildAct = function buildAct(
 		ctx.actionAt === undefined
 			? core.clock.now()
 			: new Date(ctx.actionAt).toISOString();
-	const command: V2WireCommand = {
+	const command: V3WireCommand = {
 		action: draft.action,
 		actor: ctx.actor,
 		expectedRevision: resolveExpected(
@@ -3960,12 +3993,6 @@ const buildAct = function buildAct(
 		attempts: 0,
 		clearGen: core.clearGen,
 		command,
-		contextExpiresAt: backendFree ? null : (core.context?.expiresAt ?? null),
-		// Backend-free modes check covering restrictions against the act's own time (§3.4 rule 3).
-		contextIssuedAt: backendFree
-			? new Date(Date.parse(occurredAt) - 1).toISOString()
-			: (core.context?.issuedAt ?? null),
-		contextToken: backendFree ? null : (core.context?.token ?? null),
 		createdAt: core.clock.nowMs(),
 		digest: digest('command', command),
 		envelopeHash: command.envelope ?? null,
@@ -3973,9 +4000,10 @@ const buildAct = function buildAct(
 		observed: observedFor(core, ctx),
 		observedSignals: observedSignalsOf(ctx.gpc),
 		property: core.options.property ?? null,
+		shown: shownFor(core),
 		status: 'queued',
 		subjectId: core.subjectId,
-		v: 1,
+		v: 2,
 	};
 	if (draft.action === 'acknowledge' && ctx.notice !== undefined) {
 		act.noticeId = ctx.notice.id;
@@ -4214,7 +4242,7 @@ const overtaken = function overtaken(
 		if (classifyAction(draft.action) !== 'expanding' || draft.step === 2) {
 			return false;
 		}
-		const command: V2WireCommand = {
+		const command: V3WireCommand = {
 			action: draft.action,
 			actor: ctx.actor,
 			expectedRevision: revision,
@@ -4228,7 +4256,7 @@ const overtaken = function overtaken(
 		addDraftFields(command, draft);
 		return localActs(
 			command,
-			{ observed: { ...core.mirror.revisions }, observedSignals: [] },
+			{ observed: currentObserved(core), observedSignals: [] },
 			revision
 		).some((act) =>
 			coveringRestrictions(core.mirror, act, policy).some((r) => unseen(r.id))
@@ -4279,31 +4307,6 @@ const staleCheck = function staleCheck(
 	};
 };
 
-/**
- * Waits for a fresh context and for this tab's earlier acts to be answered
- * before an expansion is built; the failure when it may not be.
- */
-const waitToExpand = async function waitToExpand(
-	core: Core,
-	viewed: PressedView
-): Promise<'stale-view' | 'context-expired' | null> {
-	if (contextExpired(core)) {
-		await refresh(core);
-		if (!stillViewed(core, viewed)) {
-			// Fresh context or wording never joins an act built under the old view (§3.10).
-			return 'stale-view';
-		}
-		if (contextExpired(core)) {
-			return 'context-expired';
-		}
-	}
-	if (core.transport !== null && openActs(core).length > 0) {
-		// A fresh token after our own restrictive acts keeps a re-grant from reading stale (api.md §4.5).
-		await flush(core).catch(() => undefined);
-	}
-	return null;
-};
-
 const submit = async function submit(
 	core: Core,
 	drafts: readonly ActDraft[],
@@ -4332,9 +4335,7 @@ const submit = async function submit(
 	const pressedIn = captureOf(core, ctx.actor, ctx.scope, ctx.env);
 	const stale = staleCheck(core, remaining, pressedIn, ctx);
 	const waits =
-		expanding &&
-		(contextExpired(core) ||
-			(core.transport !== null && openActs(core).length > 0));
+		expanding && core.transport !== null && openActs(core).length > 0;
 	const expired = () =>
 		(ctx.expiresAt !== undefined && core.clock.nowMs() > ctx.expiresAt) ||
 		ctx.stepOnePending?.() === false;
@@ -4352,7 +4353,7 @@ const submit = async function submit(
 		}
 		return { acts: await enqueue(core, drafts, ctx), ok: true };
 	}
-	// The restrictive part goes now, under the view, context and account pressed (§3.4 rule 2); only the expansion waits.
+	// The restrictive part goes now, under the view and account pressed (§3.4 rule 2); only the expansion waits.
 	const early = await enqueue(core, notExpanding(), ctx);
 	// The expansion keeps the revision it was chosen at, so the server sees what was recorded since (§3.4 rule 1).
 	const last = early.at(-1);
@@ -4360,10 +4361,7 @@ const submit = async function submit(
 		last === undefined
 			? (ctx.expectedRevision ?? pressedIn?.expected)
 			: `pending:${last.requestId}`;
-	const failed = await waitToExpand(core, viewed);
-	if (failed !== null) {
-		return { ok: false, reason: failed };
-	}
+	await flush(core).catch(() => undefined);
 	if (ageHeld(core)) {
 		// setAge() while this press waited: nothing expanding is built under the old age's view.
 		return refuseForAge(core, remaining, ctx);
@@ -4372,19 +4370,21 @@ const submit = async function submit(
 		// A refresh, another language or account, or a restriction recorded while this press waited.
 		return { ok: false, reason: 'stale-view' };
 	}
-	if (contextExpired(core)) {
-		// The token ran out while the flush ran, and the flush brought no new one.
-		return { ok: false, reason: 'context-expired' };
-	}
 	if (expired()) {
 		return { ok: false, reason: 'step-expired' };
 	}
+	const earlyIds = new Set(early.map((a) => a.requestId));
+	const postFlushObserved: Observed = {
+		pending: core.mirrorPending.filter((id) => !earlyIds.has(id)),
+		revisions: confirmedRevisions(core),
+	};
 	return {
 		acts: [
 			...early,
 			...(await enqueue(core, remaining, {
 				...ctx,
 				expectedRevision: expected,
+				observed: ctx.observed ?? postFlushObserved,
 			})),
 		],
 		ok: true,
@@ -4674,16 +4674,27 @@ const batchRequest = function batchRequest(
 	core: Core,
 	batch: readonly QueuedAct[],
 	first: QueuedAct
-): { request: V2CommandBatch; bodyHash: string | undefined } {
+): { request: V3CommandBatch; bodyHash: string | undefined } {
 	const bodyHash = batch
 		.map((a) => a.envelopeHash)
 		.find((h): h is string => h !== null && needsBody(core, h));
-	const request: V2CommandBatch = {
+	const request: V3CommandBatch = {
 		commands: batch.map((a) => a.command),
-		contextToken: first.contextToken,
 		observedSignals: [...first.observedSignals],
 		property: first.property,
 		sdk: sdkName(core),
+		shown: {
+			age: first.shown.age,
+			artifact: first.shown.artifact,
+			language: first.shown.language,
+			pending: [...first.observed.pending],
+			policy: first.shown.policy,
+			revisions: {
+				device: first.observed.revisions.device,
+				'known-person': first.observed.revisions['known-person'],
+			},
+			territory: first.shown.territory,
+		},
 		subjectId: first.subjectId,
 	};
 	if (core.identityToken && sendAs(core, first) !== null) {
@@ -4717,7 +4728,7 @@ const rejectAct = function rejectAct(
 const bodyRetryHashes = function bodyRetryHashes(
 	core: Core,
 	batch: readonly QueuedAct[],
-	response: V2CommandsResponse,
+	response: V3CommandsResponse,
 	bodyRetries: Map<string, number>
 ): Set<string> {
 	const hashes = new Set<string>();
@@ -4763,6 +4774,7 @@ const rememberStepOne = function rememberStepOne(
 		actor: command.actor.type,
 		at: act.createdAt,
 		authority: authorityFor(core, command.actor, command.scope),
+		observed: act.observed,
 		requestId: command.requestId,
 		scope: command.scope,
 	};
@@ -4773,7 +4785,7 @@ const rememberStepOne = function rememberStepOne(
 };
 
 /** A decision's identity: operation, and activity with its purpose for a separate one (D23). */
-const decisionIds = (command: V2WireCommand): string[] =>
+const decisionIds = (command: V3WireCommand): string[] =>
 	command.decisions && command.decisions.length > 0
 		? command.decisions.map(
 				(d) =>
@@ -4785,7 +4797,7 @@ const decisionIds = (command: V2WireCommand): string[] =>
 
 /** What a refused restrictive act restricts, one key per restriction. */
 const restrictionKeys = function restrictionKeys(
-	command: V2WireCommand
+	command: V3WireCommand
 ): string[] {
 	switch (command.action) {
 		case 'refuse':
@@ -4808,7 +4820,7 @@ const restrictionKeys = function restrictionKeys(
  * objection of that target, and a right only by an opt-out, limit, signal
  * or completed lift of that right (step 1 of a two-step lift lifts nothing).
  */
-const answeredKeys = function answeredKeys(command: V2WireCommand): string[] {
+const answeredKeys = function answeredKeys(command: V3WireCommand): string[] {
 	switch (command.action) {
 		case 'grant':
 		case 'refuse':
@@ -4982,7 +4994,7 @@ const dropSupersededRejections = function dropSupersededRejections(
 /** A batch on the wire, with what storage held when it went out. */
 interface InFlight {
 	batch: QueuedAct[];
-	request: V2CommandBatch;
+	request: V3CommandBatch;
 	bodyHash: string | undefined;
 	identity: string | null;
 	clearGen: number;
@@ -5010,7 +5022,7 @@ const clearedSince = (core: Core, sent: InFlight): boolean =>
 
 /** What starting a batch's request came to. */
 type Posted =
-	| { kind: 'sent'; response: Promise<V2CommandsResponse> }
+	| { kind: 'sent'; response: Promise<V3CommandsResponse> }
 	/** A clear ran first: nothing was sent. */
 	| { kind: 'dropped' }
 	/** The lease is no longer this tab's: nothing was sent. */
@@ -5025,7 +5037,7 @@ const storeGen = function storeGen(
 	core: Core,
 	tx: OutboxTx,
 	batch: readonly QueuedAct[],
-	response: V2CommandsResponse,
+	response: V3CommandsResponse,
 	gen: number
 ): void {
 	tx.setGen(ownStream(core), gen);
@@ -5037,7 +5049,7 @@ const storeGen = function storeGen(
 /** Whether a response acknowledged a known-person act of the batch. */
 const settlesPerson = (
 	batch: readonly QueuedAct[],
-	response: V2CommandsResponse
+	response: V3CommandsResponse
 ): boolean =>
 	response.results.some(
 		(r) =>
@@ -5048,27 +5060,6 @@ const settlesPerson = (
 					a.command.scope === 'known-person'
 			)
 	);
-
-/**
- * A command response's token has the resolution claims of the token the
- * batch was sent with (api.md §4.5): it becomes the context only when that
- * one was minted for the view's resolution, and only if it is newer.
- */
-const adoptContext = function adoptContext(
-	core: Core,
-	sentWith: string | null,
-	context: V2CommandsResponse['context']
-): void {
-	if (
-		sentWith !== null &&
-		core.resolutionTokens.has(sentWith) &&
-		(core.context === null ||
-			compareInstants(context.issuedAt, core.context.issuedAt) >= 0)
-	) {
-		core.context = context;
-		core.resolutionTokens.add(context.token);
-	}
-};
 
 /**
  * Settles a batch from its response, inside a transaction. Nothing is
@@ -5101,7 +5092,7 @@ const settleBatch = function settleBatch(
 	tx: OutboxTx,
 	fence: Fence,
 	sent: InFlight,
-	response: V2CommandsResponse,
+	response: V3CommandsResponse,
 	bodyRetries: Map<string, number>
 ): boolean {
 	const stored = readRecord(core);
@@ -5143,7 +5134,6 @@ const settleBatch = function settleBatch(
 		}
 	}
 	settleResults(core, tx, batch, response, retryHashes, { alone, fresh, gen });
-	adoptContext(core, sent.request.contextToken, response.context);
 	if (fresh) {
 		if (shared) {
 			shareCommit(core, tx, current, sent.base);
@@ -5190,7 +5180,7 @@ const settleResults = function settleResults(
 	core: Core,
 	tx: OutboxTx,
 	batch: readonly QueuedAct[],
-	response: V2CommandsResponse,
+	response: V3CommandsResponse,
 	retryHashes: ReadonlySet<string>,
 	settlement: { alone: boolean; fresh: boolean; gen: number }
 ): void {
@@ -5333,7 +5323,7 @@ const settleResult = function settleResult(
 	core: Core,
 	tx: OutboxTx,
 	batch: readonly QueuedAct[],
-	result: V2CommandsResponse['results'][number],
+	result: V3CommandsResponse['results'][number],
 	retryHashes: ReadonlySet<string>,
 	gen: number
 ): void {
@@ -5438,7 +5428,7 @@ const takeBatch = function takeBatch(
 		if (first === undefined) {
 			return null;
 		}
-		if (requestBytes(core, batch) > V2_BATCH_MAX_BYTES) {
+		if (requestBytes(core, batch) > V3_BATCH_MAX_BYTES) {
 			rejectAct(core, tx, first, 'too_large');
 			releaseBodies(core, [first.envelopeHash]);
 			continue;
@@ -5522,7 +5512,7 @@ const sendAll = async function sendAll(
 			recompute(core, { persist: false });
 			continue;
 		}
-		let response: V2CommandsResponse;
+		let response: V3CommandsResponse;
 		try {
 			// oxlint-disable-next-line no-await-in-loop -- One batch in flight (§3.7 rule 2).
 			response = await posted.response;
@@ -5603,7 +5593,7 @@ const post = function post(
 		for (const act of sent.batch) {
 			core.requested.add(act.command.idempotencyKey);
 		}
-		let response: Promise<V2CommandsResponse>;
+		let response: Promise<V3CommandsResponse>;
 		try {
 			response = transport.commands(sent.request);
 		} catch (error) {
@@ -5818,7 +5808,7 @@ const rejectBatch = function rejectBatch(
 	const body =
 		sent.bodyHash === undefined ? undefined : bodyOf(core, sent.bodyHash);
 	const oversized =
-		body !== undefined && jsonBytes(body) > V2_ENVELOPE_BODY_MAX_BYTES;
+		body !== undefined && jsonBytes(body) > V3_ENVELOPE_BODY_MAX_BYTES;
 	for (const act of sent.batch) {
 		const key = act.command.idempotencyKey;
 		if (
@@ -5992,16 +5982,27 @@ const stepOneOf = function stepOneOf(
 			p.scope === scope &&
 			!core.cancelledLifts.has(p.requestId)
 	);
-	return pending === undefined
-		? undefined
-		: {
-				actor: pending.actor,
-				at: Date.parse(pending.at),
-				authority: pending.authority,
-				requestId: pending.requestId,
-				resultingRevision: core.resulting.get(pending.requestId),
-				scope,
-			};
+	if (pending === undefined) {
+		return undefined;
+	}
+	const queued = viewActs(core).find(
+		(a) =>
+			a.command.requestId === pending.requestId &&
+			a.command.action === 'lift' &&
+			a.command.step === 1
+	);
+	return {
+		actor: pending.actor,
+		at: Date.parse(pending.at),
+		authority: pending.authority,
+		observed: queued?.observed ?? {
+			pending: [...pending.observedPending],
+			revisions: confirmedRevisions(core),
+		},
+		requestId: pending.requestId,
+		resultingRevision: core.resulting.get(pending.requestId),
+		scope,
+	};
 };
 
 /** The authority an act of this actor carries, as the mirror reads it (`kind:ref`). */
@@ -6073,13 +6074,13 @@ const liftDrafts = async function liftDrafts(
 	right: string,
 	scope: Scope,
 	actor: ActorInfo,
-	observed: Readonly<Record<Scope, string>>
+	observed: Observed
 ): Promise<{
 	drafts: ActDraft[];
 	requestId?: string;
 	step?: 1;
 	/** Records the step in the session's memory once it was submitted. */
-	commit?: () => LiftMemory;
+	commit?: (actualObserved?: Observed) => LiftMemory;
 }> {
 	const definition = core.view?.policy.rights.find((r) => r.id === right);
 	if (definition?.twoStepLift !== true) {
@@ -6088,12 +6089,12 @@ const liftDrafts = async function liftDrafts(
 	const requestId = core.uuid();
 	const now = core.clock.nowMs();
 	return {
-		commit: () => {
+		commit: (actualObserved) => {
 			const memory: LiftMemory = {
 				actor: actor.type,
 				at: now,
 				authority: authorityFor(core, actor, scope),
-				observed,
+				observed: actualObserved ?? observed,
 				requestId,
 				scope,
 			};
@@ -6198,9 +6199,8 @@ const pressRight = async function pressRight(
 		};
 	}
 	const viewed = viewAtPress(p.core);
-	const observed = p.core.envelopeRevisions.get(p.env) ?? {
-		...p.core.mirror.revisions,
-	};
+	const observed =
+		p.core.envelopeObserved.get(p.env) ?? currentObserved(p.core);
 	const lift = await liftDrafts(
 		p.core,
 		p.control,
@@ -6221,7 +6221,13 @@ const pressRight = async function pressRight(
 	if (!result.ok || lift.commit === undefined) {
 		return result;
 	}
-	const memory = lift.commit();
+	const queuedStepOne = viewActs(p.core).find(
+		(a) =>
+			a.command.requestId === lift.requestId &&
+			a.command.action === 'lift' &&
+			a.command.step === 1
+	);
+	const memory = lift.commit(queuedStepOne?.observed);
 	recompute(p.core);
 	return {
 		...result,
@@ -6355,7 +6361,7 @@ const pressControl = function pressControl(
 							{
 								action: 'acknowledge',
 								control: control.id,
-								target: `notice:${p.base.scope}` as V2CommandTarget,
+								target: `notice:${p.base.scope}` as V3CommandTarget,
 							},
 						],
 						{ ...p.base, notice: { ...control.notice } }
@@ -6804,7 +6810,7 @@ const facade = function facade(
 					{
 						action: 'acknowledge',
 						control: control.id,
-						target: `notice:${scope}` as V2CommandTarget,
+						target: `notice:${scope}` as V3CommandTarget,
 					},
 				],
 				{
@@ -6908,7 +6914,7 @@ const facade = function facade(
 			if (account !== core.account && core.personState !== null) {
 				// Another account's known-person state is never this one's; its revision still stands.
 				core.personState = {
-					...emptyV2State(),
+					...emptyV3State(),
 					revision: core.personState.revision,
 				};
 				refreshServer(core);
@@ -6994,7 +7000,7 @@ const facade = function facade(
 			core.draft.set(control, value);
 		},
 		async setAge(age) {
-			if (age !== 'unknown' && !isV2AgeRange(age)) {
+			if (age !== 'unknown' && !isV3AgeRange(age)) {
 				throw new RangeError('Age must be whole years with a bound');
 			}
 			core.age = age;

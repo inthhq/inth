@@ -18,12 +18,12 @@ import {
 	PURPOSES,
 	SEMANTICS_BY_VERSION,
 } from '@inth/policy-packs/vocabulary';
-import type { V2InitOutput } from '@inth/sdk-schema/v2';
+import type { V3InitOutput } from '@inth/sdk-schema/v3';
 
 /**
- * Semantics flags this SDK implements (api.md §3.6): every flag of the `sem`
- * level it sends. The engine's gate keeps an operation that requires another
- * flag closed (`unsupported-semantics`, D11, §10.12).
+ * Semantics flags this SDK implements (api.md §3.6). The engine's gate keeps
+ * an operation that requires another flag closed (`unsupported-semantics`,
+ * D11, §10.12).
  */
 export const SUPPORTED_SEMANTICS: readonly string[] =
 	SEMANTICS_BY_VERSION['2.0'] ?? [];
@@ -38,9 +38,9 @@ export interface PolicyView {
 	readonly policy: ClientPolicy;
 	readonly ageBounds: readonly number[];
 	readonly registration: 'known' | 'unknown' | 'none';
-	readonly services: V2InitOutput['envelopeInputs']['services'];
-	readonly wording: V2InitOutput['wording'];
-	readonly adapters: V2InitOutput['envelopeInputs']['adapters'];
+	readonly services: V3InitOutput['envelopeInputs']['services'];
+	readonly wording: V3InitOutput['wording'];
+	readonly adapters: V3InitOutput['envelopeInputs']['adapters'];
 	readonly legalLinks: Readonly<Record<string, string>>;
 	readonly hashes: {
 		readonly artifact: string;
@@ -50,11 +50,11 @@ export interface PolicyView {
 		readonly policy: string;
 		readonly templateSet: string;
 	};
-	readonly resolution: V2InitOutput['resolution'];
+	readonly resolution: V3InitOutput['resolution'];
 }
 
 const toAgeInput = function toAgeInput(
-	input: V2InitOutput['resolution']['age']['input']
+	input: V3InitOutput['resolution']['age']['input']
 ): AgeInput {
 	if (input === 'unknown') {
 		return 'unknown';
@@ -70,7 +70,7 @@ const toAgeInput = function toAgeInput(
 };
 
 const vendorOf = function vendorOf(
-	init: Omit<V2InitOutput, 'context'>,
+	init: V3InitOutput,
 	key: OperationKey,
 	service: string | null
 ): string | null {
@@ -80,9 +80,9 @@ const vendorOf = function vendorOf(
 	return entry?.vendor.id ?? null;
 };
 
-/** Decodes the `/init` v2 policy into the engine's resolved policy. */
+/** Decodes the `/init` schema-3 policy into the engine's resolved policy. */
 export const toClientPolicy = function toClientPolicy(
-	init: Omit<V2InitOutput, 'context'>
+	init: V3InitOutput
 ): ClientPolicy {
 	const wire = init.policy;
 	const activitiesByOperation = new Map<
@@ -132,12 +132,12 @@ export const toClientPolicy = function toClientPolicy(
 		agentOptOutRequiresSignedPermission:
 			init.envelopeInputs.agentOptOutRequiresSignedPermission,
 		artifact: init.artifact.digest,
-		close: init.envelopeInputs.presentation.close,
+		close: wire.presentation.close,
 		constraints: wire.constraints.map((c) => ({ ...c })),
-		container: init.envelopeInputs.presentation.container,
+		container: wire.presentation.container,
 		coverage: { ...wire.coverage },
 		duties: wire.duties,
-		edgeStyle: init.envelopeInputs.presentation.edgeStyle,
+		edgeStyle: wire.presentation.edgeStyle,
 		engine: init.artifact.engine,
 		hash: wire.hash,
 		// Notice ids are qualified row ids (`${packId}:${rowId}`, §10.12).
@@ -158,9 +158,9 @@ export const toClientPolicy = function toClientPolicy(
 	return { ...base, grantGranularity: granularity };
 };
 
-/** The whole `/init` v2 response as the session reads it. */
+/** The whole `/init` schema-3 response as the session reads it. */
 export const toPolicyView = function toPolicyView(
-	init: Omit<V2InitOutput, 'context'>
+	init: V3InitOutput
 ): PolicyView {
 	return {
 		adapters: init.envelopeInputs.adapters,

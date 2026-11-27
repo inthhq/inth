@@ -12,7 +12,7 @@
 import type { FirstLayer } from '@inth/policy-packs/envelope';
 import type { OperationKey, Purpose } from '@inth/policy-packs/types';
 import { PURPOSES, syntheticKey } from '@inth/policy-packs/vocabulary';
-import type { V2InitOutput } from '@inth/sdk-schema/v2';
+import type { V3InitOutput } from '@inth/sdk-schema/v3';
 
 import type {
 	ConsentSnapshot,
@@ -49,7 +49,7 @@ export interface SessionSnapshot extends Omit<
 	readonly firstLayer: FirstLayer;
 	readonly gates: ReadonlyMap<OperationKey, SessionGateResult>;
 	readonly signals: Readonly<SignalObservations>;
-	readonly wording: Readonly<V2InitOutput['wording']> | null;
+	readonly wording: Readonly<V3InitOutput['wording']> | null;
 	readonly registration: 'known' | 'unknown' | 'none' | null;
 	readonly codeServices: Readonly<Record<string, Purpose>> | null;
 }

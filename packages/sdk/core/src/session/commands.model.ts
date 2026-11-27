@@ -15,16 +15,16 @@ import type {
 	Purpose,
 	ResolvedPolicy,
 } from '@inth/policy-packs/types';
-import type { V2CommandTarget, V2Decision } from '@inth/sdk-schema/v2';
+import type { V3CommandTarget, V3Decision } from '@inth/sdk-schema/v3';
 
 import { decisionsTarget, operationTarget } from './wire-command.model';
 
 /** An act before the session gives it ids, revisions and captures. */
 export interface ActDraft {
 	action: Action;
-	target: V2CommandTarget;
+	target: V3CommandTarget;
 	control: string;
-	decisions?: V2Decision[];
+	decisions?: V3Decision[];
 	right?: string;
 	step?: 1 | 2;
 	/** `signal.applied`: the right's activity/right pairs. */
@@ -64,8 +64,8 @@ const decision = function decision(
 	purpose: Purpose,
 	value: boolean,
 	activity?: Activity
-): V2Decision {
-	const d: V2Decision = {
+): V3Decision {
+	const d: V3Decision = {
 		constraintSources: sourcesOf(policy, operation, purpose, activity),
 		operation,
 		purpose,
@@ -91,11 +91,11 @@ const consentPurposes = function consentPurposes(
 	return [...purposes].sort();
 };
 
-const decisionKey = (d: V2Decision): string =>
+const decisionKey = (d: V3Decision): string =>
 	`${d.operation}|${d.purpose}|${d.activity ?? ''}`;
 
-const unique = function unique(decisions: V2Decision[]): V2Decision[] {
-	const seen = new Map<string, V2Decision>();
+const unique = function unique(decisions: V3Decision[]): V3Decision[] {
+	const seen = new Map<string, V3Decision>();
 	for (const d of decisions) {
 		seen.set(decisionKey(d), d);
 	}
@@ -104,7 +104,7 @@ const unique = function unique(decisions: V2Decision[]): V2Decision[] {
 	);
 };
 
-type DecisionTarget = Pick<V2Decision, 'operation' | 'purpose' | 'activity'>;
+type DecisionTarget = Pick<V3Decision, 'operation' | 'purpose' | 'activity'>;
 
 /** The envelope switch that shows this decision's current value. */
 const switchFor = function switchFor(
@@ -168,11 +168,11 @@ const currentValue = function currentValue(
 const restrictiveActs = function restrictiveActs(
 	state: SessionState,
 	env: Envelope,
-	decisions: V2Decision[],
+	decisions: V3Decision[],
 	control: string
 ): ActDraft[] {
 	const off = unique(decisions.map((d) => ({ ...d, value: false })));
-	const isGranted = (d: V2Decision) => currentValue(state, env, d) === true;
+	const isGranted = (d: V3Decision) => currentValue(state, env, d) === true;
 	const granted = off.filter(isGranted);
 	const unanswered = off.filter((d) => !isGranted(d));
 	const acts: ActDraft[] = [];
@@ -196,7 +196,7 @@ const restrictiveActs = function restrictiveActs(
 };
 
 const grantAct = function grantAct(
-	decisions: V2Decision[],
+	decisions: V3Decision[],
 	control: string
 ): ActDraft[] {
 	if (decisions.length === 0) {
@@ -213,7 +213,7 @@ const separateUnder = function separateUnder(
 	policy: ResolvedPolicy,
 	env: Envelope,
 	parent: string
-): V2Decision[] {
+): V3Decision[] {
 	return env.controls
 		.filter(
 			(c) =>
@@ -238,7 +238,7 @@ export const acceptAllActs = function acceptAllActs(
 	policy: ResolvedPolicy,
 	control: Control
 ): ActDraft[] {
-	const decisions: V2Decision[] = [];
+	const decisions: V3Decision[] = [];
 	for (const q of control.grants?.purposes ?? []) {
 		decisions.push(decision(policy, `${PURPOSE_PREFIX}${q}`, q, true));
 	}
@@ -257,7 +257,7 @@ export const rejectAllActs = function rejectAllActs(
 	env: Envelope,
 	control: Control
 ): ActDraft[] {
-	const decisions: V2Decision[] = [];
+	const decisions: V3Decision[] = [];
 	for (const q of control.refuses?.purposes ?? []) {
 		decisions.push(decision(policy, `${PURPOSE_PREFIX}${q}`, q, false));
 		decisions.push(...separateUnder(policy, env, `purpose:${q}`));
@@ -328,7 +328,7 @@ const switchDecisions = function switchDecisions(
 	env: Envelope,
 	control: Control,
 	value: boolean
-): V2Decision[] {
+): V3Decision[] {
 	switch (control.kind) {
 		case 'purpose-switch': {
 			const [q] = control.purposes ?? [];
@@ -398,8 +398,8 @@ export const saveActs = function saveActs(
 	draft: ReadonlyMap<string, boolean>,
 	controlId = 'save'
 ): ActDraft[] {
-	const off: V2Decision[] = [];
-	const on: V2Decision[] = [];
+	const off: V3Decision[] = [];
+	const on: V3Decision[] = [];
 	for (const [id, value] of draft) {
 		const control = env.controls.find((c) => c.id === id);
 		if (control === undefined || control.disabled === true) {

@@ -6,7 +6,12 @@
  */
 
 import { sha256Hex, utf8Encode } from '@inth/policy-packs/digest';
-import type { Act, ActorInfo, SessionState } from '@inth/policy-packs/state';
+import type {
+	Act,
+	ActorInfo,
+	Observed,
+	SessionState,
+} from '@inth/policy-packs/state';
 import type {
 	Activity,
 	OperationKey,
@@ -14,7 +19,7 @@ import type {
 	ResolvedPolicy,
 } from '@inth/policy-packs/types';
 import { PURPOSES } from '@inth/policy-packs/vocabulary';
-import type { V2State } from '@inth/sdk-schema/v2';
+import type { V3State } from '@inth/sdk-schema/v3';
 
 export { RECORD_V4_KEY, TEST_RECORD_V4_KEY } from '../libs/storage-keys';
 export const RECORD_V4_COOKIE_MAX_BYTES = 1024;
@@ -60,7 +65,7 @@ export interface StoredStateV4 {
 		ageBounds: readonly number[];
 	} | null;
 	decisions: Record<DecisionKey, StoredDecision>;
-	server: V2State | null;
+	server: V3State | null;
 	deliveries: Record<string, { version: string; at: string }>;
 	signals: Record<string, StoredSignal>;
 	hashes: { envelope: string | null; templateSet: string | null };
@@ -103,6 +108,7 @@ export interface StoredLift {
 	scope: DecisionScope;
 	actor: ActorInfo['type'];
 	authority: string | null;
+	observed: Observed;
 	resultingRevision?: string;
 	cancelled?: never;
 }
@@ -222,7 +228,46 @@ export const emptyRecordV4 = function emptyRecordV4(): StoredStateV4 {
 	};
 };
 
-/** Reads the localStorage JSON; `null` when absent or not a v4 record. */
+/** Whether `value` is a schema-3 `Observed` `{ revisions: { device, 'known-person' }, pending: string[] }`. */
+export const isValidObserved = function isValidObserved(
+	value: unknown
+): value is Observed {
+	if (typeof value !== 'object' || value === null) {
+		return false;
+	}
+	const { revisions, pending } = value as Partial<Observed>;
+	if (
+		typeof revisions !== 'object' ||
+		revisions === null ||
+		typeof revisions.device !== 'string' ||
+		typeof revisions['known-person'] !== 'string' ||
+		!Array.isArray(pending)
+	) {
+		return false;
+	}
+	return pending.every((id) => typeof id === 'string' && id.length > 0);
+};
+
+const hasValidStateRevisions = (server: unknown): server is V3State => {
+	if (typeof server !== 'object' || server === null) {
+		return false;
+	}
+	const { revisions } = server as Partial<V3State>;
+	return (
+		typeof revisions === 'object' &&
+		revisions !== null &&
+		typeof revisions.device === 'string' &&
+		typeof revisions['known-person'] === 'string'
+	);
+};
+
+/**
+ * Reads the localStorage JSON; `null` when absent or not a v4 record.
+ * Safely migrates or discards pre-schema-3 nested shapes: a stored `server`
+ * lacking per-scope `revisions` is discarded (the session fetches fresh state),
+ * non-cancelled stored lifts lacking `observed` are dropped, and imported
+ * migration acts with an older `observed` shape are normalized to root.
+ */
 export const decodeRecordV4 = function decodeRecordV4(
 	raw: string | null
 ): StoredStateV4 | null {
@@ -242,7 +287,34 @@ export const decodeRecordV4 = function decodeRecordV4(
 		) {
 			return null;
 		}
-		return { ...emptyRecordV4(), ...value } as StoredStateV4;
+		const merged = { ...emptyRecordV4(), ...value } as StoredStateV4;
+		if (merged.server !== null && !hasValidStateRevisions(merged.server)) {
+			merged.server = null;
+			merged.stateGen = 0;
+		}
+		if (merged.lifts !== undefined) {
+			const cleanLifts: Record<string, StoredLift | CancelledLift> = {};
+			for (const [k, entry] of Object.entries(merged.lifts)) {
+				if (entry.cancelled === true || isValidObserved(entry.observed)) {
+					cleanLifts[k] = entry;
+				}
+			}
+			merged.lifts = cleanLifts;
+		}
+		if (Array.isArray(merged.imported)) {
+			merged.imported = merged.imported.map((act) =>
+				isValidObserved(act.observed)
+					? act
+					: {
+							...act,
+							observed: {
+								pending: [],
+								revisions: { device: 'root', 'known-person': 'root' },
+							},
+						}
+			);
+		}
+		return merged;
 	} catch {
 		return null;
 	}

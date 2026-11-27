@@ -42,14 +42,15 @@ import type {
 	Purpose,
 } from '@inth/policy-packs/types';
 import { COUNTRY_HEADERS, REGION_HEADERS } from '@inth/sdk-schema/types';
-import { encodeAgeParam, V2_SEMANTICS } from '@inth/sdk-schema/v2';
+import { encodeAgeParam } from '@inth/sdk-schema/v3';
 import type {
-	V2InitQuery,
-	V2Manifest,
-	V2State,
-	V2StateRequest,
-	V2WireCommand,
-} from '@inth/sdk-schema/v2';
+	V3InitQuery,
+	V3Manifest,
+	V3State,
+	V3StateRequest,
+	V3WireCommand,
+	V3Wording,
+} from '@inth/sdk-schema/v3';
 
 import type {
 	FirstPaintPayload,
@@ -86,7 +87,7 @@ type HeaderSource =
 	| Readonly<Record<string, string | readonly string[] | undefined>>;
 
 /** A `State` read from `/v1/consent/state` by {@link readVerifiedState}. */
-export type VerifiedState = V2State & VerifiedStateBrand;
+export type VerifiedState = V3State & VerifiedStateBrand;
 
 export interface ReadVerifiedStateOptions {
 	/** The project URL; ignored when `transport` is given. */
@@ -123,7 +124,7 @@ export const readVerifiedState = async function readVerifiedState(
 			fetch: options.fetch,
 			testContext: options.testContext,
 		});
-	const body: V2StateRequest = {
+	const body: V3StateRequest = {
 		property: options.property,
 		subjectId: options.subjectId,
 	};
@@ -325,6 +326,7 @@ const restrictionCodes = function restrictionCodes(
 						{
 							activity: binding.activity,
 							firstSeenAt: at,
+							requestId: 'cookie',
 							right: binding.right,
 							scope,
 							seq: nextSeq(state),
@@ -601,9 +603,9 @@ const afterTap = function afterTap(
 	capture: { observedSignals: 'gpc'[] }
 ): SessionState {
 	let { state } = input;
-	const observed = { ...state.revisions };
+	const observed = { pending: [] as readonly string[], revisions: { ...state.revisions } };
 	drafts.forEach((draft, index) => {
-		const command: V2WireCommand = {
+		const command: V3WireCommand = {
 			action: draft.action,
 			actor: { type: 'subject' },
 			control: draft.control,
@@ -660,10 +662,9 @@ const instantOutcomesOf = function instantOutcomesOf(
 	};
 };
 
-const initQuery = function initQuery(options: FirstPaintOptions): V2InitQuery {
-	const query: V2InitQuery = {
+const initQuery = function initQuery(options: FirstPaintOptions): V3InitQuery {
+	const query: V3InitQuery = {
 		age: encodeAgeParam(options.age ?? 'unknown'),
-		sem: V2_SEMANTICS,
 	};
 	if (options.registration) {
 		query.b = options.registration;
@@ -778,8 +779,9 @@ export const firstPaintPayload = function firstPaintPayload(
 	};
 };
 
-/** The contract-2 manifests this server process read, until each one's `validUntil`. */
-const serverManifests = new Map<string, V2Manifest>();
+/** The schema-3 manifests and wording responses this server process read. */
+const serverManifests = new Map<string, V3Manifest>();
+const serverWording = new Map<string, V3Wording>();
 
 /**
  * {@link resolveFirstPaint} for a server render's adapter: relays `/init`
@@ -810,6 +812,7 @@ export const firstPaintForRequest: FirstPaintResolver =
 								? undefined
 								: () => request.now as number,
 						territory: request.manifest.territory,
+						wordingCache: testContext ? undefined : serverWording,
 					})
 				: createV2Transport(relay),
 		};

@@ -13,6 +13,7 @@ import type {
 	PendingLift,
 	Refusal,
 	RightRestriction,
+	Scope,
 	SessionState,
 	SignalRestriction,
 } from '@inth/policy-packs/state';
@@ -22,7 +23,7 @@ import type {
 	Purpose,
 	ResolvedPolicy,
 } from '@inth/policy-packs/types';
-import type { V2State } from '@inth/sdk-schema/v2';
+import type { V3State } from '@inth/sdk-schema/v3';
 
 /** The window between the two steps of a lift (§10.7). */
 const TWO_STEP_WINDOW_MS = 15 * 60 * 1000;
@@ -48,7 +49,7 @@ type Seeded = { at: Instant; commit?: number } & (
 const objectionKey = (target: string): string =>
 	target.startsWith('operation:') ? target.slice('operation:'.length) : target;
 
-type StateItem = V2State[
+type StateItem = V3State[
 	| 'grants'
 	| 'refusals'
 	| 'rights'
@@ -184,7 +185,7 @@ const order = function order(items: Seeded[]): Seeded[] {
 	return out;
 };
 
-const collect = function collect(server: V2State): Seeded[] {
+const collect = function collect(server: V3State): Seeded[] {
 	const items: Seeded[] = [];
 	const push = (source: StateItem, item: Seeded) => {
 		const commit = commitOf(source);
@@ -253,6 +254,7 @@ const collect = function collect(server: V2State): Seeded[] {
 		const signal: Omit<SignalRestriction, 'seq'> = {
 			activity: s.activity,
 			firstSeenAt,
+			requestId: `signal:${s.activity}|${s.right}|${s.scope}|${firstSeenAt}`,
 			right: s.right,
 			scope: s.scope,
 			signal: 'gpc',
@@ -292,11 +294,31 @@ export const seedRevision = (seed: SessionState): string =>
  * revision, and the mirror never treats an older act as built after it.
  */
 export const localRevision = function localRevision(
-	server: V2State,
+	server: V3State,
 	seed: SessionState,
 	revision: string
 ): string {
 	return revision === server.revision ? seedRevision(seed) : 'root';
+};
+
+/**
+ * Per-scope variant of {@link localRevision}: maps an act's observed base
+ * revision for `scope` onto the seeded mirror. `'root'` always maps to
+ * `'root'` (nothing confirmed in that scope); a revision matching the server's
+ * confirmed revision for `scope` maps to the seed's revision; any older or
+ * unrecognized revision maps to `'root'` so seeded items in that scope count
+ * as unseen.
+ */
+export const localScopeRevision = function localScopeRevision(
+	server: V3State,
+	seed: SessionState,
+	revision: string,
+	scope: Scope
+): string {
+	if (revision === 'root') {
+		return 'root';
+	}
+	return revision === server.revisions[scope] ? seedRevision(seed) : 'root';
 };
 
 /**
@@ -308,7 +330,7 @@ export const localRevision = function localRevision(
  * revision that recorded it and a stale check never misses a restriction.
  */
 export const seedFromServer = function seedFromServer(
-	server: V2State,
+	server: V3State,
 	stepOnes: ReadonlyMap<
 		string,
 		{ actor: PendingLift['actor']; authority: string | null }
@@ -359,7 +381,11 @@ export const seedFromServer = function seedFromServer(
 			authority:
 				stepOne === undefined ? browserAuthority(p.scope) : stepOne.authority,
 			expectedSeq: seq,
-			observedSeq: { device: seq, 'known-person': seq },
+			observedPending: [],
+			observedSeq: {
+				device: server.revisions.device === 'root' ? 0 : seq,
+				'known-person': server.revisions['known-person'] === 'root' ? 0 : seq,
+			},
 			requestId: p.requestId,
 			resultingRevision: revision,
 			right: p.right,
@@ -397,7 +423,11 @@ export const seedFromServer = function seedFromServer(
 		objections,
 		pendingLifts,
 		refusals,
-		revisions: { device: revision, 'known-person': revision },
+		revisions: {
+			device: server.revisions.device === 'root' ? 'root' : revision,
+			'known-person':
+				server.revisions['known-person'] === 'root' ? 'root' : revision,
+		},
 		rights,
 		seen: [],
 		seq,
@@ -419,7 +449,7 @@ export const mirrorState = function mirrorState(
 
 /** Delivery instants per notice version recorded in server state. */
 export const serverDeliveries = function serverDeliveries(
-	server: V2State | null
+	server: V3State | null
 ): Record<string, Instant> {
 	const out: Record<string, Instant> = {};
 	for (const n of server?.notices ?? []) {

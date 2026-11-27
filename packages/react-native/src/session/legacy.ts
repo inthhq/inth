@@ -19,7 +19,6 @@ import type {
 import type { ConsentSession } from './types';
 
 const FAILURES: Readonly<Record<PressFailureReason, CommitFailureReason>> = {
-	'context-expired': 'policy-pending',
 	locked: 'invalid-intent',
 	'needs-guardian': 'invalid-intent',
 	'needs-person': 'invalid-intent',

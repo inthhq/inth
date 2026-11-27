@@ -33,10 +33,11 @@
 
 import { utf8Encode } from '@inth/policy-packs/digest';
 import { classifyAction } from '@inth/policy-packs/state';
-import type { Scope } from '@inth/policy-packs/state';
-import type { V2WireCommand } from '@inth/sdk-schema/v2';
-import { V2_BATCH_MAX_BYTES, V2_BATCH_MAX_COMMANDS } from '@inth/sdk-schema/v2';
+import type { Observed } from '@inth/policy-packs/state';
+import type { V3Shown, V3WireCommand } from '@inth/sdk-schema/v3';
+import { V3_BATCH_MAX_BYTES, V3_BATCH_MAX_COMMANDS } from '@inth/sdk-schema/v3';
 
+import { isValidObserved } from './record-v4.model';
 import type { TabLock } from './sender-lock';
 
 export type QueuedActStatus =
@@ -46,19 +47,21 @@ export type QueuedActStatus =
 	| 'rejected'
 	| 'undelivered';
 
+/** Policy and presentation coordinates of the view an act was built from. */
+export type QueuedActView = Omit<V3Shown, 'pending' | 'revisions'>;
+
 export interface QueuedAct {
-	v: 1;
-	command: V2WireCommand;
+	v: 2;
+	command: V3WireCommand;
 	/** `command:` digest, computed once when the act is built (§3.6 rule 1). */
 	digest: string;
-	/** Captured when the act was built; sent unchanged, even after expiry. */
-	contextToken: string | null;
-	/** `issuedAt` of that token, for the mirror's freshness check. */
-	contextIssuedAt: string | null;
-	/** `expiresAt` of that token: an expanding act stops counting after it (§3.7 rule 4). */
-	contextExpiresAt?: string | null;
-	/** Revisions of each scope in the state the act's view was built from. */
-	observed?: Readonly<Record<Scope, string>>;
+	/**
+	 * Server-confirmed revisions per scope and queued unconfirmed requestIds
+	 * in the view the act was built from.
+	 */
+	observed: Observed;
+	/** What the visitor was shown (policy, artifact, territory, age, language). */
+	shown: QueuedActView;
 	observedSignals: readonly 'gpc'[];
 	envelopeHash: string | null;
 	/**
@@ -264,9 +267,41 @@ const marksOf = (value: unknown): Record<string, OriginMarks> => {
 	return out;
 };
 
+const isValidShownView = (value: unknown): value is QueuedActView => {
+	if (typeof value !== 'object' || value === null) {
+		return false;
+	}
+	const s = value as Partial<QueuedActView>;
+	return (
+		typeof s.artifact === 'string' &&
+		typeof s.policy === 'string' &&
+		(s.territory === null || typeof s.territory === 'string') &&
+		typeof s.age === 'string' &&
+		typeof s.language === 'string' &&
+		s.language.length > 0
+	);
+};
+
+const isValidQueuedAct = (a: unknown): a is QueuedAct => {
+	if (typeof a !== 'object' || a === null) {
+		return false;
+	}
+	const act = a as Partial<QueuedAct>;
+	return (
+		act.v === 2 &&
+		typeof act.command?.idempotencyKey === 'string' &&
+		isValidObserved(act.observed) &&
+		isValidShownView(act.shown)
+	);
+};
+
 const keyOf = (act: QueuedAct): string => act.command.idempotencyKey;
 
-/** A stored document; empty when absent or unreadable. Settled or repeated acts are never read in. */
+/**
+ * A stored document; empty when absent or unreadable. Settled, repeated, or
+ * pre-schema-3 acts (v: 1, token-based, or lacking valid `observed`/`shown`)
+ * are safely discarded on read.
+ */
 const parse = function parse(raw: string | null): OutboxDoc {
 	if (raw === null) {
 		return emptyDoc();
@@ -287,11 +322,11 @@ const parse = function parse(raw: string | null): OutboxDoc {
 		const seen = new Set<string>();
 		const acts = (Array.isArray(value.acts) ? value.acts : [])
 			.filter((a): a is QueuedAct => {
-				if (typeof a !== 'object' || a === null || a.v !== 1) {
+				if (!isValidQueuedAct(a)) {
 					return false;
 				}
-				const k = a.command?.idempotencyKey;
-				if (typeof k !== 'string' || seen.has(k)) {
+				const k = a.command.idempotencyKey;
+				if (seen.has(k)) {
 					return false;
 				}
 				seen.add(k);
@@ -575,13 +610,7 @@ const parsePending = function parsePending(raw: string): PendingDoc {
 		const value = JSON.parse(raw) as Partial<PendingDoc> | null;
 		const acts = Array.isArray(value?.acts) ? value.acts : [];
 		return {
-			acts: acts.filter(
-				(a): a is QueuedAct =>
-					typeof a === 'object' &&
-					a !== null &&
-					a.v === 1 &&
-					typeof a.command?.idempotencyKey === 'string'
-			),
+			acts: acts.filter(isValidQueuedAct),
 			at: num(value?.at),
 		};
 	} catch {
@@ -1874,7 +1903,14 @@ const captureKey = (
 	sendAs: (act: QueuedAct) => string | null
 ): string =>
 	JSON.stringify([
-		act.contextToken,
+		act.shown.artifact,
+		act.shown.policy,
+		act.shown.territory,
+		act.shown.age,
+		act.shown.language,
+		act.observed.revisions.device,
+		act.observed.revisions['known-person'],
+		act.observed.pending,
 		[...act.observedSignals].sort(),
 		act.subjectId,
 		act.property,
@@ -2006,7 +2042,7 @@ export const planBatch = function planBatch(
 	const joins = (act: QueuedAct): boolean => {
 		const needs = bodyOf(act);
 		return (
-			batch.length < V2_BATCH_MAX_COMMANDS &&
+			batch.length < V3_BATCH_MAX_COMMANDS &&
 			!alone(first) &&
 			!alone(act) &&
 			act.nextAt <= now &&
@@ -2015,7 +2051,7 @@ export const planBatch = function planBatch(
 			!dependsOn(act, head.passed) &&
 			captureKey(act, sendAs) === capture &&
 			(needs === null || bodyHash === null || needs === bodyHash) &&
-			size([...batch, act]) <= V2_BATCH_MAX_BYTES
+			size([...batch, act]) <= V3_BATCH_MAX_BYTES
 		);
 	};
 	for (const act of queue.slice(head.index + 1)) {

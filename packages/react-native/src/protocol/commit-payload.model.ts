@@ -396,7 +396,6 @@ export type PressFailureReason =
 	| 'needs-guardian'
 	| 'needs-self'
 	| 'policy-pending'
-	| 'context-expired'
 	| 'step-expired';
 
 /** The outcome of a contract-2 press, save, dismissal or acknowledgement. */

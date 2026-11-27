@@ -76,7 +76,10 @@ const migrationAct = function migrationAct(
 	return {
 		actor: { type: 'system' },
 		expectedRevision: 'pending:none',
-		observed: { device: 'root', 'known-person': 'root' },
+		observed: {
+			pending: [],
+			revisions: { device: 'root', 'known-person': 'root' },
+		},
 		scope: 'device',
 		source: 'migration',
 		verification: 'legacy',

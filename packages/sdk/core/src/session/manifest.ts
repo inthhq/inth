@@ -1,21 +1,20 @@
 /**
- * Manifest and offline modes for contract 2 (impl/sdk.md §3.10).
+ * Manifest and offline modes for schema 3 (impl/sdk.md §3.10).
  *
- * The manifest is a pre-resolved table (api.md §3.4): the client looks up
- * the nearest territory containing the visitor's and the row for its age
- * cell; it runs no resolver. A site age range that widens to several cells
- * has no row, and that visitor uses hosted `/init`.
+ * The manifest is a pre-resolved table of `[territory, ageCell, policyHash]`
+ * rows holding from `issuedAt` to `validUntil` (or unbounded when `validUntil`
+ * is `null`), plus a wording reference `{ default, offer, templateSet }` with
+ * no text. A site age range that widens to several cells has no row, and that
+ * visitor uses hosted `/init`.
  *
  * - Manifest mode (`createManifestTransport`): the view is built from the
- *   manifest, cached until `validUntil`, with no context token. When the
- *   session asks for the same view again (before its first write, or once
- *   the token expires) `/v1/consent/context` gives the token, the bound
- *   resolution and the server's policy hash; when the table gives the same
- *   hash the view is rebuilt from the manifest, else from hosted `/init`
- *   with the same parameters. A manifest or context answer that isn't
- *   contract 2 goes to hosted `/init`, which negotiates the contract.
- * - Offline mode (`offlinePolicyFromManifest`): a bundled table in the
- *   same format, kept by the session and asked again for each age.
+ *   manifest plus wording fetched from `/v1/consent/wording` (cached by
+ *   `(templateSet, language)`, falling back to `wording.default` when the
+ *   requested tag is not offered). When the table or wording cannot answer,
+ *   hosted `/init` runs.
+ * - Offline mode (`offlinePolicyFromManifest`): a bundled table plus bundled
+ *   wording in the same format, kept by the session and asked again for each
+ *   age or language.
  */
 
 import type { AgeInput } from '@inth/policy-packs/types';
@@ -23,18 +22,20 @@ import { ageCell } from '@inth/policy-packs/vocabulary';
 import {
 	encodeAgeParam,
 	parseAgeParam,
-	parseV2ContextResponse,
-	parseV2Manifest,
-	V2_FALLBACK_TERRITORY,
-} from '@inth/sdk-schema/v2';
+	parseV3Manifest,
+	parseV3Wording,
+	V3_FALLBACK_TERRITORY,
+	V3_ROUTES,
+} from '@inth/sdk-schema/v3';
 import type {
-	V2InitOutput,
-	V2InitQuery,
-	V2Manifest,
-	V2Resolution,
-} from '@inth/sdk-schema/v2';
+	V3InitOutput,
+	V3InitQuery,
+	V3Manifest,
+	V3Resolution,
+	V3Wording,
+} from '@inth/sdk-schema/v3';
 
-import { trimTrailingSlash, V1_ROUTES } from '../transports/v1/v1-routes';
+import { trimTrailingSlash } from '../transports/v1/v1-routes';
 import type { FetchLike, V2Transport, V2View } from './transport';
 import { createV2Transport, TEST_CONTEXT_HEADER } from './transport';
 import { V2RequestError } from './v2-request-error';
@@ -75,7 +76,7 @@ const isoParent = (territory: string): string | undefined => {
  * subdivision the manifest names no parent for is still in its country.
  */
 const containing = function containing(
-	manifest: V2Manifest,
+	manifest: V3Manifest,
 	territory: string | null
 ): string[] {
 	const chain: string[] = [];
@@ -84,19 +85,20 @@ const containing = function containing(
 		chain.push(current);
 		current = manifest.territories[current]?.parent ?? isoParent(current);
 	}
-	return [...chain, V2_FALLBACK_TERRITORY];
+	return [...chain, V3_FALLBACK_TERRITORY];
 };
 
-/** Whether the table holds at `at` (api.md §3.4: from `issuedAt` until `validUntil`). */
-const tableValidAt = (manifest: V2Manifest, at: number): boolean =>
-	Date.parse(manifest.issuedAt) <= at && at <= Date.parse(manifest.validUntil);
+/** Whether the table holds at `at` (from `issuedAt` until `validUntil`, or forever when `null`). */
+const tableValidAt = (manifest: V3Manifest, at: number): boolean =>
+	Date.parse(manifest.issuedAt) <= at &&
+	(manifest.validUntil === null || at <= Date.parse(manifest.validUntil));
 
 /**
  * The policy hash the table gives a territory and age, or `null` when the
  * age spans several cells or no row holds.
  */
 export const lookupManifest = function lookupManifest(
-	manifest: V2Manifest,
+	manifest: V3Manifest,
 	territory: string | null,
 	age: AgeInput
 ): string | null {
@@ -121,32 +123,53 @@ export const lookupManifest = function lookupManifest(
  * same one and the fallback row holds it; else `null`.
  */
 const locationFreeLookup = function locationFreeLookup(
-	manifest: V2Manifest,
+	manifest: V3Manifest,
 	age: AgeInput
 ): string | null {
 	const cell = manifestAgeCell(age, manifest.ageBounds);
 	const rows = manifest.table.filter(([, rowCell]) => rowCell === cell);
 	const hashes = new Set(rows.map(([, , hash]) => hash));
 	const fallback = rows.some(
-		([territory]) => territory === V2_FALLBACK_TERRITORY
+		([territory]) => territory === V3_FALLBACK_TERRITORY
 	);
 	return cell !== null && fallback && hashes.size === 1
 		? ([...hashes][0] ?? null)
 		: null;
 };
 
+/** Picks the offered language for `requested`, falling back to `ref.default`. */
+export const resolveWordingLanguage = function resolveWordingLanguage(
+	ref: V3Manifest['wording'],
+	requested: string | undefined
+): string {
+	if (!requested) {
+		return ref.default;
+	}
+	const exact = ref.offer.find((tag) => tag === requested);
+	if (exact !== undefined) {
+		return exact;
+	}
+	const lower = requested.toLowerCase();
+	const matched = ref.offer.find((tag) => tag.toLowerCase() === lower);
+	return matched ?? ref.default;
+};
+
 /** The parts of an init body the manifest lacks. */
 export interface ManifestView {
 	policyHash: string;
-	resolution: V2Resolution;
-	context: V2InitOutput['context'];
+	resolution: V3Resolution;
 	serverTime: string;
+	wording: V3Wording;
 }
 
-const bodyFromManifest = function bodyFromManifest(
-	manifest: V2Manifest,
-	view: Omit<ManifestView, 'context'>
-): Omit<V2InitOutput, 'context'> {
+/**
+ * An init body from a manifest row and its wording. Throws when the manifest
+ * holds no such policy.
+ */
+export const initFromManifest = function initFromManifest(
+	manifest: V3Manifest,
+	view: ManifestView
+): V3InitOutput {
 	const policy = manifest.policies[view.policyHash];
 	if (policy === undefined) {
 		throw new RangeError(`The manifest has no policy ${view.policyHash}`);
@@ -157,31 +180,20 @@ const bodyFromManifest = function bodyFromManifest(
 		envelopeInputs: manifest.envelopeInputs,
 		policy,
 		resolution: view.resolution,
-		schema: 2,
+		schema: 3,
 		scriptRegistry: manifest.scriptRegistry,
 		serverTime: view.serverTime,
-		wording: manifest.wording,
+		wording: view.wording,
 	};
-};
-
-/**
- * An init body from a manifest row. Throws when the manifest holds no such
- * policy.
- */
-export const initFromManifest = function initFromManifest(
-	manifest: V2Manifest,
-	view: ManifestView
-): V2InitOutput {
-	return { ...bodyFromManifest(manifest, view), context: view.context };
 };
 
 /** The resolution a client binds locally: the row's age cell, no place source. */
 const localResolution = function localResolution(
 	cell: string,
 	territory: string | null,
-	registration: V2Resolution['registration'],
+	registration: V3Resolution['registration'],
 	at: string
-): V2Resolution {
+): V3Resolution {
 	const input = parseAgeParam(cell) ?? 'unknown';
 	return {
 		age: { input, source: input === 'unknown' ? 'none' : 'site' },
@@ -195,16 +207,41 @@ const localResolution = function localResolution(
 export interface OfflineManifestOptions {
 	/** The visitor's territory, as the site knows it; `null` reads the fallback row. */
 	territory: string | null;
+	/** Bundled wording for the manifest: one wording object, or a map keyed by BCP 47 tag. */
+	wording: V3Wording | Readonly<Record<string, V3Wording>>;
 	/** Wall clock for the table's validity (default `Date.now`). */
 	now?: () => number;
 }
 
+const isSingleWording = (
+	value: V3Wording | Readonly<Record<string, V3Wording>>
+): value is V3Wording =>
+	typeof value === 'object' &&
+	value !== null &&
+	'slots' in value &&
+	Array.isArray(value.slots);
+
+const pickOfflineWording = function pickOfflineWording(
+	manifest: V3Manifest,
+	source: OfflineManifestOptions['wording'],
+	requested: string | undefined
+): V3Wording {
+	if (isSingleWording(source)) {
+		return parseV3Wording(source);
+	}
+	const lang = resolveWordingLanguage(manifest.wording, requested);
+	const raw = source[lang] ?? source[manifest.wording.default];
+	if (raw === undefined) {
+		throw new RangeError(`No bundled wording for language ${lang}`);
+	}
+	return parseV3Wording(raw);
+};
+
 /**
  * Offline mode: the policy a bundled table gives each `/init` query, for
- * `createConsentSession({ policy })`. The session asks again when the age
- * changes and holds every gate closed once the table's `validUntil`
- * passes. Offline sessions send nothing, so each view's context is a local
- * stand-in valid until `validUntil`.
+ * `createConsentSession({ policy })`. The session asks again when the age or
+ * language changes and holds every gate closed once the table's `validUntil`
+ * passes (when non-null).
  *
  * @throws {RangeError} From the returned function, when the table is not
  * valid at the time, the age spans several cells, or no row holds.
@@ -212,8 +249,8 @@ export interface OfflineManifestOptions {
 export const offlinePolicyFromManifest = function offlinePolicyFromManifest(
 	input: unknown,
 	options: OfflineManifestOptions
-): (query: V2InitQuery) => V2InitOutput {
-	const manifest = parseV2Manifest(input);
+): (query: V3InitQuery) => V2View {
+	const manifest = parseV3Manifest(input);
 	const now = options.now ?? Date.now;
 	return (query) => {
 		const at = now();
@@ -228,16 +265,16 @@ export const offlinePolicyFromManifest = function offlinePolicyFromManifest(
 			throw new RangeError('The bundled manifest has no row for this visitor');
 		}
 		const instant = new Date(at).toISOString();
-		return initFromManifest(manifest, {
-			context: {
-				expiresAt: manifest.validUntil,
-				issuedAt: instant,
-				token: 'offline',
-			},
-			policyHash,
-			resolution: localResolution(cell, options.territory, 'none', instant),
-			serverTime: instant,
-		});
+		const wording = pickOfflineWording(manifest, options.wording, query.lang);
+		return {
+			...initFromManifest(manifest, {
+				policyHash,
+				resolution: localResolution(cell, options.territory, 'none', instant),
+				serverTime: instant,
+				wording,
+			}),
+			validUntil: manifest.validUntil,
+		};
 	};
 };
 
@@ -255,10 +292,15 @@ export interface ManifestTransportOptions {
 	 */
 	territory?: string | null;
 	/**
-	 * Manifests shared across transports by language, such as one per
-	 * server process; each is read again once its `validUntil` passes.
+	 * Manifests shared across transports, such as one per server process;
+	 * each is read again once its `validUntil` passes (when non-null).
 	 */
-	cache?: Map<string, V2Manifest>;
+	cache?: Map<string, V3Manifest>;
+	/**
+	 * Wording responses cached by `(templateSet, language)` across
+	 * transports. Immutable per templateSet hash.
+	 */
+	wordingCache?: Map<string, V3Wording>;
 }
 
 const queryString = (query: Record<string, string | undefined>): string =>
@@ -269,11 +311,11 @@ const queryString = (query: Record<string, string | undefined>): string =>
 	).toString();
 
 /**
- * Manifest mode: `/init` answered from the shared manifest, with
- * `/v1/consent/context` only when the session asks for the same view again,
- * and hosted `/init` when the table can't answer, the server resolves
- * another policy, or either answer isn't contract 2. `/state` and
- * `/commands` go to the backend as in hosted mode.
+ * Manifest mode: `/init` answered from the shared manifest plus
+ * `/v1/consent/wording` cached by `(templateSet, language)` (falling back to
+ * `wording.default` when the tag is not offered), with hosted `/init` when
+ * the table or wording cannot answer. `/state` and `/commands` go to the
+ * backend as in hosted mode.
  */
 export const createManifestTransport = function createManifestTransport(
 	options: ManifestTransportOptions
@@ -286,9 +328,8 @@ export const createManifestTransport = function createManifestTransport(
 	if (options.testContext) {
 		headers[TEST_CONTEXT_HEADER] = options.testContext;
 	}
-	const cache = options.cache ?? new Map<string, V2Manifest>();
-	/** The parameters of the last view, and whether the table built it. */
-	let last: { key: string; table: boolean } | null = null;
+	const cache = options.cache ?? new Map<string, V3Manifest>();
+	const wordingCache = options.wordingCache ?? new Map<string, V3Wording>();
 
 	const getJson = async function getJson(path: string): Promise<unknown> {
 		const response = await fetchImpl(`${base}${path}`, {
@@ -302,29 +343,42 @@ export const createManifestTransport = function createManifestTransport(
 		return response.json();
 	};
 
-	const manifestFor = async function manifestFor(
-		language: string | undefined
-	): Promise<V2Manifest> {
-		const key = `${base} ${language ?? ''}`;
-		const cached = cache.get(key);
-		if (cached && now() <= Date.parse(cached.validUntil)) {
+	const manifestFor = async function manifestFor(): Promise<V3Manifest> {
+		const cached = cache.get(base);
+		if (
+			cached &&
+			(cached.validUntil === null || now() <= Date.parse(cached.validUntil))
+		) {
 			return cached;
 		}
-		const lang = queryString({ lang: language });
-		const manifest = parseV2Manifest(
-			await getJson(`${V1_ROUTES.manifest}${lang ? `?${lang}` : ''}`)
-		);
-		cache.set(key, manifest);
+		const manifest = parseV3Manifest(await getJson(V3_ROUTES.manifest));
+		cache.set(base, manifest);
 		return manifest;
 	};
 
-	/** The view the table gives, with no context token; `null` when it can't answer. */
+	const wordingFor = async function wordingFor(
+		ref: V3Manifest['wording'],
+		requestedLang: string | undefined
+	): Promise<V3Wording> {
+		const lang = resolveWordingLanguage(ref, requestedLang);
+		const key = `${ref.templateSet}\u0000${lang}`;
+		const cached = wordingCache.get(key);
+		if (cached !== undefined) {
+			return cached;
+		}
+		const qs = queryString({ lang, set: ref.templateSet });
+		const wording = parseV3Wording(await getJson(`${V3_ROUTES.wording}?${qs}`));
+		wordingCache.set(key, wording);
+		return wording;
+	};
+
+	/** The view the table gives; `null` when the table or wording can't answer. */
 	const fromTable = async function fromTable(
-		query: V2InitQuery
+		query: V3InitQuery
 	): Promise<V2View | null> {
-		let manifest: V2Manifest;
+		let manifest: V3Manifest;
 		try {
-			manifest = await manifestFor(query.lang);
+			manifest = await manifestFor();
 		} catch {
 			return null;
 		}
@@ -341,9 +395,15 @@ export const createManifestTransport = function createManifestTransport(
 		if (policyHash === null || !(policyHash in manifest.policies)) {
 			return null;
 		}
+		let wording: V3Wording;
+		try {
+			wording = await wordingFor(manifest.wording, query.lang);
+		} catch {
+			return null;
+		}
 		const at = new Date(now()).toISOString();
 		return {
-			...bodyFromManifest(manifest, {
+			...initFromManifest(manifest, {
 				policyHash,
 				resolution: localResolution(
 					cell,
@@ -352,51 +412,16 @@ export const createManifestTransport = function createManifestTransport(
 					at
 				),
 				serverTime: at,
+				wording,
 			}),
-			context: null,
 			validUntil: manifest.validUntil,
 		};
 	};
 
-	/** `/context`, then the manifest's view when it agrees, else hosted `/init`. */
-	const withContext = async function withContext(
-		query: V2InitQuery
-	): Promise<V2View> {
-		let manifest: V2Manifest;
-		let context: ReturnType<typeof parseV2ContextResponse>;
-		try {
-			context = parseV2ContextResponse(
-				await getJson(`${V1_ROUTES.context}?${queryString({ ...query })}`)
-			);
-			manifest = await manifestFor(query.lang);
-		} catch {
-			return hosted.init(query);
-		}
-		const age = parseAgeParam(query.age ?? 'unknown');
-		const local =
-			age === null
-				? null
-				: lookupManifest(manifest, context.resolution.place.territory, age);
-		if (local === null || local !== context.policyHash) {
-			return hosted.init(query);
-		}
-		return initFromManifest(manifest, {
-			context: context.context,
-			policyHash: local,
-			resolution: context.resolution,
-			serverTime: context.serverTime,
-		});
-	};
-
 	return {
 		commands: hosted.commands,
-		async init(query: V2InitQuery) {
-			const key = queryString({ ...query });
-			if (last?.key === key && last.table) {
-				return withContext(query);
-			}
-			const local = last?.key === key ? null : await fromTable(query);
-			last = { key, table: local !== null };
+		async init(query: V3InitQuery) {
+			const local = await fromTable(query);
 			return local ?? hosted.init(query);
 		},
 		state: hosted.state,

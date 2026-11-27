@@ -10,15 +10,15 @@ import type {
 	Act,
 	Action,
 	CommandTarget,
-	Scope,
+	Observed,
 } from '@inth/policy-packs/state';
 import type { Activity, OperationKey, Purpose } from '@inth/policy-packs/types';
 import type {
-	V2CommandKind,
-	V2CommandTarget,
-	V2Decision,
-	V2WireCommand,
-} from '@inth/sdk-schema/v2';
+	V3CommandKind,
+	V3CommandTarget,
+	V3Decision,
+	V3WireCommand,
+} from '@inth/sdk-schema/v3';
 
 const PURPOSE_PREFIX = 'purpose:';
 const OPERATION_PREFIX = 'operation:';
@@ -31,9 +31,9 @@ const RIGHT_PREFIX = 'right:';
  */
 export const commandKind = function commandKind(
 	action: Action,
-	target: V2CommandTarget,
+	target: V3CommandTarget,
 	control?: string
-): V2CommandKind {
+): V3CommandKind {
 	switch (action) {
 		case 'acknowledge':
 			return 'notice.acknowledged';
@@ -61,9 +61,9 @@ export const commandKind = function commandKind(
 /** `purpose:<p>` or `operation:<key>` for one operation key (synthetic keys name their purpose). */
 export const operationTarget = function operationTarget(
 	key: OperationKey
-): V2CommandTarget {
+): V3CommandTarget {
 	return key.startsWith(PURPOSE_PREFIX)
-		? (key as V2CommandTarget)
+		? (key as V3CommandTarget)
 		: `operation:${key}`;
 };
 
@@ -72,8 +72,8 @@ export const operationTarget = function operationTarget(
  * it, else `prompt` (§3.4 "Mapping controls to acts").
  */
 export const decisionsTarget = function decisionsTarget(
-	decisions: readonly V2Decision[]
-): V2CommandTarget {
+	decisions: readonly V3Decision[]
+): V3CommandTarget {
 	const operations = new Set(decisions.map((d) => d.operation));
 	const [only] = [...operations];
 	if (operations.size === 1 && only !== undefined) {
@@ -96,7 +96,7 @@ export const targetKey = function targetKey(
 };
 
 export interface ActCapture {
-	observed: Readonly<Record<Scope, string>>;
+	observed: Observed;
 	observedSignals: readonly 'gpc'[];
 	/** Qualified id of the notice an `acknowledge` names (§10.12). */
 	noticeId?: string | null;
@@ -104,7 +104,7 @@ export interface ActCapture {
 
 /** Engine targets for a command's decisions, grouped as the engine applies them. */
 const decisionTargets = function decisionTargets(
-	decisions: readonly V2Decision[]
+	decisions: readonly V3Decision[]
 ): CommandTarget[] {
 	const purposes: Purpose[] = [];
 	const operations: OperationKey[] = [];
@@ -134,7 +134,7 @@ const decisionTargets = function decisionTargets(
 };
 
 const plainTarget = function plainTarget(
-	command: V2WireCommand,
+	command: V3WireCommand,
 	capture: ActCapture
 ): CommandTarget[] {
 	const { target } = command;
@@ -186,7 +186,7 @@ const plainTarget = function plainTarget(
  * the local revision (or `pending:<requestId>`) the first act expects.
  */
 export const localActs = function localActs(
-	command: V2WireCommand,
+	command: V3WireCommand,
 	capture: ActCapture,
 	expected: string
 ): Act[] {

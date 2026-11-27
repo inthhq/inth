@@ -637,7 +637,7 @@
 						"ageBounds": [],
 						"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
 						"config": "config:c0",
-						"issuedAt": "2026-06-01T00:00:01.000Z",
+						"issuedAt": "2026-06-01T00:00:00.000Z",
 						"policy": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
 						"release": "release:e0"
 					},
@@ -696,6 +696,10 @@
 						"pendingLifts": [],
 						"refusals": [],
 						"revision": "r1",
+						"revisions": {
+							"device": "r1",
+							"known-person": "root"
+						},
 						"rights": [],
 						"signals": []
 					},
@@ -754,7 +758,7 @@
 					"refusals": [],
 					"revisions": {
 						"device": "r2",
-						"known-person": "r2"
+						"known-person": "root"
 					},
 					"rights": [],
 					"seen": [],
@@ -1056,7 +1060,7 @@
 						"ageBounds": [],
 						"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
 						"config": "config:c0",
-						"issuedAt": "2026-06-01T00:00:01.000Z",
+						"issuedAt": "2026-06-01T00:00:00.000Z",
 						"policy": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
 						"release": "release:e0"
 					},
@@ -1113,6 +1117,10 @@
 							}
 						],
 						"revision": "r1",
+						"revisions": {
+							"device": "r1",
+							"known-person": "root"
+						},
 						"rights": [],
 						"signals": []
 					},
@@ -1169,7 +1177,7 @@
 					],
 					"revisions": {
 						"device": "r2",
-						"known-person": "r2"
+						"known-person": "root"
 					},
 					"rights": [],
 					"seen": [],
@@ -2223,7 +2231,7 @@
 						"ageBounds": [],
 						"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
 						"config": "config:c0",
-						"issuedAt": "2026-06-01T00:00:01.000Z",
+						"issuedAt": "2026-06-01T00:00:00.000Z",
 						"policy": "policy:4083170197e286cff5b15271ab062ad7d753b22af29ff8a6796015239ab61f35",
 						"release": "release:e0"
 					},
@@ -2264,6 +2272,10 @@
 						"pendingLifts": [],
 						"refusals": [],
 						"revision": "r1",
+						"revisions": {
+							"device": "r1",
+							"known-person": "root"
+						},
 						"rights": [],
 						"signals": []
 					},
@@ -2313,7 +2325,7 @@
 					"refusals": [],
 					"revisions": {
 						"device": "r1",
-						"known-person": "r1"
+						"known-person": "root"
 					},
 					"rights": [],
 					"seen": [],
@@ -2645,6 +2657,10 @@
 						"pendingLifts": [],
 						"refusals": [],
 						"revision": "root",
+						"revisions": {
+							"device": "root",
+							"known-person": "root"
+						},
 						"rights": [],
 						"signals": []
 					},
@@ -2683,8 +2699,8 @@
 					"pendingLifts": [],
 					"refusals": [],
 					"revisions": {
-						"device": "r1",
-						"known-person": "r1"
+						"device": "root",
+						"known-person": "root"
 					},
 					"rights": [],
 					"seen": [],
@@ -2964,7 +2980,7 @@
 						],
 						"artifact": "artifact:0fa02abab1d65e69b562240fba94c1f51fd8fc903f8380aceedea689f29ee26a",
 						"config": "config:c0",
-						"issuedAt": "2026-06-01T00:00:01.000Z",
+						"issuedAt": "2026-06-01T00:00:00.000Z",
 						"policy": "policy:eedbd9508ae195c7461b4a42a8afcbbf75541358f7c5adbb785b62e9e43bef35",
 						"release": "release:e0"
 					},
@@ -3007,6 +3023,10 @@
 						"pendingLifts": [],
 						"refusals": [],
 						"revision": "r1",
+						"revisions": {
+							"device": "r1",
+							"known-person": "root"
+						},
 						"rights": [],
 						"signals": []
 					},
@@ -3057,7 +3077,7 @@
 					"refusals": [],
 					"revisions": {
 						"device": "r1",
-						"known-person": "r1"
+						"known-person": "root"
 					},
 					"rights": [],
 					"seen": [],
@@ -3351,7 +3371,7 @@
 						"ageBounds": [],
 						"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
 						"config": "config:c0",
-						"issuedAt": "2026-06-01T00:00:01.000Z",
+						"issuedAt": "2026-06-01T00:00:00.000Z",
 						"policy": "policy:6b97dcec9afa116d18f7594906e293d9a4d99e0e74a90fcdabcb12165a81d2ce",
 						"release": "release:e0"
 					},
@@ -3410,6 +3430,10 @@
 						"pendingLifts": [],
 						"refusals": [],
 						"revision": "r1",
+						"revisions": {
+							"device": "r1",
+							"known-person": "root"
+						},
 						"rights": [],
 						"signals": []
 					},
@@ -3468,7 +3492,7 @@
 					"refusals": [],
 					"revisions": {
 						"device": "r2",
-						"known-person": "r2"
+						"known-person": "root"
 					},
 					"rights": [],
 					"seen": [],
@@ -4118,6 +4142,7 @@
 							"activity": "share",
 							"right": "xt:opt-out-share",
 							"firstSeenAt": "2026-06-01T00:00:00.000Z",
+							"requestId": "id-0003",
 							"scope": "device",
 							"seq": 1,
 							"signal": "gpc"
@@ -4620,7 +4645,7 @@
 						"ageBounds": [],
 						"artifact": "artifact:3b2d4033eb465dc47b781efdc07fd44e946d7adcd5f66e4f45b0141494c70c9a",
 						"config": "config:c0",
-						"issuedAt": "2026-06-01T00:00:01.000Z",
+						"issuedAt": "2026-06-01T00:00:00.000Z",
 						"policy": "policy:4083170197e286cff5b15271ab062ad7d753b22af29ff8a6796015239ab61f35",
 						"release": "release:e0"
 					},
@@ -4654,6 +4679,10 @@
 						"pendingLifts": [],
 						"refusals": [],
 						"revision": "r1",
+						"revisions": {
+							"device": "r1",
+							"known-person": "root"
+						},
 						"rights": [],
 						"signals": [
 							{
@@ -4710,7 +4739,7 @@
 					"refusals": [],
 					"revisions": {
 						"device": "r1",
-						"known-person": "r1"
+						"known-person": "root"
 					},
 					"rights": [],
 					"seen": [],
@@ -4719,6 +4748,7 @@
 						{
 							"activity": "share",
 							"firstSeenAt": "2026-06-01T00:00:00.000Z",
+							"requestId": "signal:share|xt:opt-out-share|device|2026-06-01T00:00:00.000Z",
 							"right": "xt:opt-out-share",
 							"scope": "device",
 							"signal": "gpc",

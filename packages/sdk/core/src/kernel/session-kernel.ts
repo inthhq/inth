@@ -15,7 +15,7 @@
  * `commands.init()`.
  */
 import { isPurpose } from '@inth/policy-packs/vocabulary';
-import { isV2AgeRange } from '@inth/sdk-schema/v2';
+import { isV3AgeRange } from '@inth/sdk-schema/v3';
 
 import type {
 	ConsentSnapshot,
@@ -720,7 +720,7 @@ export const createSessionKernel = function createSessionKernel(
 				commit();
 			},
 			age(age) {
-				if (age !== 'unknown' && !isV2AgeRange(age)) {
+				if (age !== 'unknown' && !isV3AgeRange(age)) {
 					throw new RangeError('Age must be whole years with a bound');
 				}
 				if (delegate) {
