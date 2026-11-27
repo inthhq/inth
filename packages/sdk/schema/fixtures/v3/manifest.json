@@ -1,8 +1,8 @@
 {
 	"ageBounds": [],
 	"artifact": {
-		"config": "config:cfc5628c57c4d126ea78b19cfc170c1d2a9e78da671c65b1eb64bfa472a7bc6e",
-		"digest": "artifact:835df6c54554a217636802b38125d2b135f776feb63288fc2e6fd1a32386cfeb",
+		"config": "config:4606dc7c6ee5f1d315178f4a2d24502b33f473cddbada7b951990d5431dc2507",
+		"digest": "artifact:71b00a345ca85871266f9c72149756d2dfbb0454194d1ed6ec553d110e61cefc",
 		"engine": "0.0.0+e1",
 		"registration": null,
 		"release": "release:test"
@@ -20,7 +20,7 @@
 	},
 	"issuedAt": "2026-06-01T00:00:00Z",
 	"policies": {
-		"policy:05358211bb10ef432097d895bbfadfb320987cd89463c50afe19af10b91b119d": {
+		"policy:8efc7e8707dcd60015b7a78fbe16f553ffe1e7c5ed28d00e59ad3ff2658f456e": {
 			"constraints": [
 				{
 					"activity": "device-access",
@@ -118,7 +118,7 @@
 				"territory": null
 			},
 			"duties": {},
-			"hash": "policy:05358211bb10ef432097d895bbfadfb320987cd89463c50afe19af10b91b119d",
+			"hash": "policy:8efc7e8707dcd60015b7a78fbe16f553ffe1e7c5ed28d00e59ad3ff2658f456e",
 			"notices": [],
 			"operations": [
 				{
@@ -170,7 +170,7 @@
 			"rights": [],
 			"signals": []
 		},
-		"policy:e66a3aa57252f94ff41ea9b3fd9172bc7a929c01d69c905c5760c5852a54e559": {
+		"policy:8d1b1051ffc15dfa9ffeba4bc5eb30581d27ebd5418ca9194273ccaceffe0fc0": {
 			"constraints": [
 				{
 					"activity": "processing",
@@ -226,7 +226,7 @@
 				"languagesOffer": ["en"],
 				"languageDefault": "en"
 			},
-			"hash": "policy:e66a3aa57252f94ff41ea9b3fd9172bc7a929c01d69c905c5760c5852a54e559",
+			"hash": "policy:8d1b1051ffc15dfa9ffeba4bc5eb30581d27ebd5418ca9194273ccaceffe0fc0",
 			"notices": [],
 			"operations": [
 				{
@@ -278,7 +278,7 @@
 			"rights": [],
 			"signals": []
 		},
-		"policy:db5c9cda12570abd7b3492674bfc3edbd1253b1b547585a740bdc9f9cacf1225": {
+		"policy:b3f2a0893f5b3d757f704c7572808578a5492fc808beb0a01bca45662bfe6de2": {
 			"constraints": [
 				{
 					"activity": "sale",
@@ -324,7 +324,7 @@
 					}
 				]
 			},
-			"hash": "policy:db5c9cda12570abd7b3492674bfc3edbd1253b1b547585a740bdc9f9cacf1225",
+			"hash": "policy:b3f2a0893f5b3d757f704c7572808578a5492fc808beb0a01bca45662bfe6de2",
 			"notices": [
 				{
 					"id": "us-ca:gpc",
@@ -453,17 +453,17 @@
 		[
 			"*fallback",
 			"unknown",
-			"policy:05358211bb10ef432097d895bbfadfb320987cd89463c50afe19af10b91b119d"
+			"policy:8efc7e8707dcd60015b7a78fbe16f553ffe1e7c5ed28d00e59ad3ff2658f456e"
 		],
 		[
 			"FR",
 			"unknown",
-			"policy:e66a3aa57252f94ff41ea9b3fd9172bc7a929c01d69c905c5760c5852a54e559"
+			"policy:8d1b1051ffc15dfa9ffeba4bc5eb30581d27ebd5418ca9194273ccaceffe0fc0"
 		],
 		[
 			"US-CA",
 			"unknown",
-			"policy:db5c9cda12570abd7b3492674bfc3edbd1253b1b547585a740bdc9f9cacf1225"
+			"policy:b3f2a0893f5b3d757f704c7572808578a5492fc808beb0a01bca45662bfe6de2"
 		]
 	],
 	"territories": {
