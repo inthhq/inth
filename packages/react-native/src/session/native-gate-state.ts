@@ -49,8 +49,22 @@ export const buildNativeGateState = function buildNativeGateState(
 	session: ConsentSession,
 	context: NativeGateContext
 ): NativeSessionGateState {
-	const { policy, record } = session;
+	const { policy } = session;
 	const input = session.gateInput?.input;
+	// Adapter records (a TC string, say) are no gate input: native keeps
+	// this state on disk for the pre-JS gate, which never reads them, so
+	// they are left out. The buckets stay, empty, so the shape does not move.
+	const state = {
+		...(input?.state ?? session.state),
+		adapters: { device: {}, 'known-person': {} },
+	};
+	const record = {
+		...session.record,
+		server: session.record.server && {
+			...session.record.server,
+			adapters: { device: [], 'known-person': [] },
+		},
+	};
 	const gates: Record<string, NativeSessionGate> = {};
 	for (const [key, result] of session.gates) {
 		gates[key] = {
@@ -72,7 +86,7 @@ export const buildNativeGateState = function buildNativeGateState(
 		record,
 		scope: 'device',
 		semantics: input?.semantics ?? context.semantics,
-		state: input?.state ?? session.state,
+		state,
 		status: session.status,
 		subjectId: session.subjectId,
 		v: 1,

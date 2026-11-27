@@ -311,7 +311,7 @@ export const hadDiscardedServer = (record: StoredStateV4): boolean =>
  * lacking per-scope `revisions` or row `seq`/`requestId` is discarded (so
  * `start()` fetches fresh state for a stored subject), non-cancelled stored
  * lifts lacking `observed` are dropped, and imported migration acts with an
- * older `observed` shape are normalized to root.
+ * older `observed` shape are normalized to root and lose any adapter data.
  */
 export const decodeRecordV4 = function decodeRecordV4(
 	raw: string | null
@@ -348,8 +348,12 @@ export const decodeRecordV4 = function decodeRecordV4(
 			merged.lifts = cleanLifts;
 		}
 		if (Array.isArray(merged.imported)) {
-			merged.imported = merged.imported.map((act) =>
-				isValidObserved(act.observed)
+			// A migration act never carries an adapter record: whatever is
+			// stored under that name is not the session's.
+			merged.imported = merged.imported.map((stored) => {
+				const act = { ...stored };
+				delete act.adapters;
+				return isValidObserved(act.observed)
 					? act
 					: {
 							...act,
@@ -357,8 +361,8 @@ export const decodeRecordV4 = function decodeRecordV4(
 								pending: [],
 								revisions: { device: 'root', 'known-person': 'root' },
 							},
-						}
-			);
+						};
+			});
 		}
 		return merged;
 	} catch {
