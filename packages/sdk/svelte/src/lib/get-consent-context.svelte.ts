@@ -210,6 +210,9 @@ const createConsentState = function createConsentState(
 			return controller.hasConsentUi;
 		},
 
+		get explicitChoice() {
+			return getSnapshotLocal().explicitChoice;
+		},
 		get effectivePermissions() {
 			return getSnapshotLocal().effectivePermissions;
 		},
@@ -233,6 +236,9 @@ const createConsentState = function createConsentState(
 		},
 		get promptRequirement() {
 			return getSnapshotLocal().promptRequirement;
+		},
+		get noticeDismissal() {
+			return getSnapshotLocal().noticeDismissal;
 		},
 		get privacySignals() {
 			return getSnapshotLocal().privacySignals;

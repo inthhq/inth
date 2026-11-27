@@ -119,7 +119,8 @@ export const useConsent = function useConsent(
 
 /**
  * Effective permissions for all categories/purposes from the session's gates.
- * Re-renders when permissions change.
+ * Use `useExplicitChoice` for recorded choices. Re-renders when permissions
+ * change.
  */
 export const useConsents = function useConsents(): Readonly<ConsentState> {
 	return useKernelSelector((snap) => snap.effectivePermissions);
@@ -401,6 +402,16 @@ export const useInit = function useInit(): ConsentKernel['commands']['init'] {
 	return kernel.commands.init;
 };
 
+/**
+ * The visitor's recorded choice from the policies session, or `null` until
+ * the visitor acts (defaults and browser signals such as Global Privacy
+ * Control leave this `null`).
+ */
+export const useExplicitChoice =
+	function useExplicitChoice(): ConsentSnapshot['explicitChoice'] {
+		return useKernelSelector((snapshot) => snapshot.explicitChoice);
+	};
+
 /** Read effectivePermissions from the session kernel. */
 export const useEffectivePermissions =
 	function useEffectivePermissions(): ConsentSnapshot['effectivePermissions'] {
@@ -411,6 +422,15 @@ export const useEffectivePermissions =
 export const usePromptRequirement =
 	function usePromptRequirement(): ConsentSnapshot['promptRequirement'] {
 		return useKernelSelector((snapshot) => snapshot.promptRequirement);
+	};
+
+/**
+ * The stored record that the visitor dismissed a notice (`dismissedAt` and
+ * notice version fingerprint), or `null` until a notice is dismissed.
+ */
+export const useNoticeDismissal =
+	function useNoticeDismissal(): ConsentSnapshot['noticeDismissal'] {
+		return useKernelSelector((snapshot) => snapshot.noticeDismissal);
 	};
 
 /** Read privacySignals from the session kernel. */

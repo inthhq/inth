@@ -11,7 +11,11 @@
 
 import type { FirstLayer } from '@inth/policy-packs/envelope';
 import type { OperationKey, Purpose } from '@inth/policy-packs/types';
-import { PURPOSES, syntheticKey } from '@inth/policy-packs/vocabulary';
+import {
+	OPTIONAL_PURPOSES,
+	PURPOSES,
+	syntheticKey,
+} from '@inth/policy-packs/vocabulary';
 import type { V3InitOutput } from '@inth/sdk-schema/v3';
 
 import type {
@@ -23,6 +27,10 @@ import type {
 	SignalObservations,
 } from '../consent-kernel.model';
 import type {
+	CategoryDecision,
+	ChoiceBasis,
+	ExplicitChoice,
+	NoticeDismissal,
 	OptionalConsentCategory,
 	PromptRequirement,
 	RestrictionReason,
@@ -255,7 +263,10 @@ const resolveSessionGates = (
 	if (input.externalPermissions !== undefined && !input.hasPolicyBackend) {
 		return externalPurposeGates(input.externalPermissions);
 	}
-	if (input.firstPaint !== undefined && input.externalPermissions === undefined) {
+	if (
+		input.firstPaint !== undefined &&
+		input.externalPermissions === undefined
+	) {
 		return firstPaintGates(input.firstPaint);
 	}
 	if (input.session !== null) {
@@ -263,6 +274,481 @@ const resolveSessionGates = (
 	}
 	return NO_GATES;
 };
+
+const OPTIONAL_PURPOSE_SET: ReadonlySet<string> = new Set(OPTIONAL_PURPOSES);
+
+const isOptionalCategory = (value: string): value is OptionalConsentCategory =>
+	OPTIONAL_PURPOSE_SET.has(value);
+
+const parseInstantMs = (value: string | undefined): number | null => {
+	if (!value) {
+		return null;
+	}
+	const parsed = Date.parse(value);
+	return Number.isFinite(parsed) ? parsed : null;
+};
+
+const revisionSeq = (
+	revision: string | undefined,
+	fallback: number
+): number => {
+	if (revision?.startsWith('r')) {
+		const digits = revision.slice(1);
+		if (/^\d+$/u.test(digits)) {
+			return Number(digits);
+		}
+	}
+	return fallback;
+};
+
+const directCategoryOf = (
+	target: OperationKey
+): OptionalConsentCategory | null => {
+	if (!target.startsWith('purpose:')) {
+		return null;
+	}
+	const purpose = target.slice('purpose:'.length);
+	return isOptionalCategory(purpose) ? purpose : null;
+};
+
+const decisionBasis = (legacy: boolean, fingerprint: string): ChoiceBasis =>
+	legacy
+		? Object.freeze({ kind: 'legacy-v2' as const })
+		: Object.freeze({ fingerprint, kind: 'choice-v1' as const });
+
+interface CategoryCandidate {
+	value: boolean;
+	at: number;
+	seq: number;
+	legacy: boolean;
+}
+
+interface RightCandidate {
+	at: number;
+	seq: number;
+}
+
+interface OpGrantCandidate {
+	at: number;
+	allLegacy: boolean;
+}
+
+interface CategoryEvidence {
+	direct: CategoryCandidate | null;
+	activeRight: RightCandidate | null;
+	opGrant: OpGrantCandidate | null;
+	opDenialAt: number | null;
+	liftedSignal: RightCandidate | null;
+}
+
+const isNewer = (
+	seq: number,
+	at: number,
+	prev: { seq: number; at: number } | null
+): boolean =>
+	prev === null || seq > prev.seq || (seq === prev.seq && at > prev.at);
+
+const emptyEvidence = (): Record<OptionalConsentCategory, CategoryEvidence> => {
+	const map = {} as Record<OptionalConsentCategory, CategoryEvidence>;
+	for (const category of OPTIONAL_PURPOSES) {
+		map[category] = {
+			activeRight: null,
+			direct: null,
+			liftedSignal: null,
+			opDenialAt: null,
+			opGrant: null,
+		};
+	}
+	return map;
+};
+
+const operationPurposeMap = (
+	policy: ClientPolicy | null
+): Map<OperationKey, readonly OptionalConsentCategory[]> => {
+	const map = new Map<OperationKey, readonly OptionalConsentCategory[]>();
+	for (const op of policy?.operations ?? []) {
+		const optional = op.purposes.filter(isOptionalCategory);
+		if (optional.length > 0) {
+			map.set(op.key, optional);
+		}
+	}
+	return map;
+};
+
+const rightPurposeMap = (
+	policy: ClientPolicy | null
+): Map<string, readonly OptionalConsentCategory[]> => {
+	const map = new Map<string, readonly OptionalConsentCategory[]>();
+	for (const right of policy?.rights ?? []) {
+		const optional = [
+			...new Set(
+				right.targets.map((target) => target.purpose).filter(isOptionalCategory)
+			),
+		];
+		if (optional.length > 0) {
+			map.set(right.id, optional);
+		}
+	}
+	return map;
+};
+
+const resolveCategoryDecision = (
+	evidence: CategoryEvidence,
+	policyHash: string
+): CategoryDecision | null => {
+	if (evidence.activeRight !== null) {
+		const { activeRight, direct } = evidence;
+		if (
+			direct !== null &&
+			!direct.value &&
+			isNewer(direct.seq, direct.at, activeRight)
+		) {
+			return Object.freeze({
+				basis: decisionBasis(false, policyHash),
+				confirmedAt: direct.at,
+				value: false,
+			});
+		}
+		return Object.freeze({
+			basis: decisionBasis(false, policyHash),
+			confirmedAt: activeRight.at,
+			value: false,
+		});
+	}
+	if (evidence.direct !== null) {
+		return Object.freeze({
+			basis: decisionBasis(evidence.direct.legacy, policyHash),
+			confirmedAt: evidence.direct.at,
+			value: evidence.direct.value,
+		});
+	}
+	if (evidence.opGrant !== null) {
+		return Object.freeze({
+			basis: decisionBasis(evidence.opGrant.allLegacy, policyHash),
+			confirmedAt: evidence.opGrant.at,
+			value: true,
+		});
+	}
+	if (evidence.opDenialAt !== null) {
+		return Object.freeze({
+			basis: decisionBasis(false, policyHash),
+			confirmedAt: evidence.opDenialAt,
+			value: false,
+		});
+	}
+	if (evidence.liftedSignal !== null) {
+		return Object.freeze({
+			basis: decisionBasis(false, policyHash),
+			confirmedAt: evidence.liftedSignal.at,
+			value: true,
+		});
+	}
+	return null;
+};
+
+const recordDirectDecision = (
+	slot: CategoryEvidence,
+	candidate: CategoryCandidate
+): void => {
+	if (isNewer(candidate.seq, candidate.at, slot.direct)) {
+		slot.direct = candidate;
+	}
+};
+
+const targetCategoriesFor = (
+	target: OperationKey,
+	purpose: Purpose | undefined,
+	opPurposes: Map<OperationKey, readonly OptionalConsentCategory[]>
+): readonly OptionalConsentCategory[] =>
+	purpose !== undefined && isOptionalCategory(purpose)
+		? [purpose]
+		: (opPurposes.get(target) ?? []);
+
+const collectGrantEvidence = (
+	grants: ConsentSession['state']['grants'],
+	evidence: Record<OptionalConsentCategory, CategoryEvidence>,
+	opPurposes: Map<OperationKey, readonly OptionalConsentCategory[]>
+): void => {
+	for (const grant of grants) {
+		const at = parseInstantMs(grant.at);
+		if (at === null) {
+			continue;
+		}
+		const legacy = grant.legacy === true;
+		const direct = directCategoryOf(grant.target);
+		if (direct !== null) {
+			recordDirectDecision(evidence[direct], {
+				at,
+				legacy,
+				seq: grant.seq,
+				value: true,
+			});
+			continue;
+		}
+		for (const category of targetCategoriesFor(
+			grant.target,
+			grant.purpose,
+			opPurposes
+		)) {
+			const slot = evidence[category];
+			slot.opGrant =
+				slot.opGrant === null
+					? { allLegacy: legacy, at }
+					: {
+							allLegacy: slot.opGrant.allLegacy && legacy,
+							at: Math.max(slot.opGrant.at, at),
+						};
+		}
+	}
+};
+
+const collectRefusalEvidence = (
+	refusals: ConsentSession['state']['refusals'],
+	evidence: Record<OptionalConsentCategory, CategoryEvidence>,
+	opPurposes: Map<OperationKey, readonly OptionalConsentCategory[]>
+): void => {
+	for (const refusal of refusals) {
+		const at = parseInstantMs(refusal.at);
+		if (at === null) {
+			continue;
+		}
+		const direct = directCategoryOf(refusal.target);
+		if (direct !== null) {
+			recordDirectDecision(evidence[direct], {
+				at,
+				legacy: false,
+				seq: refusal.seq,
+				value: false,
+			});
+			continue;
+		}
+		for (const category of targetCategoriesFor(
+			refusal.target,
+			refusal.purpose,
+			opPurposes
+		)) {
+			const slot = evidence[category];
+			slot.opDenialAt =
+				slot.opDenialAt === null ? at : Math.max(slot.opDenialAt, at);
+		}
+	}
+};
+
+const collectObjectionEvidence = (
+	objections: ConsentSession['state']['objections'],
+	evidence: Record<OptionalConsentCategory, CategoryEvidence>,
+	opPurposes: Map<OperationKey, readonly OptionalConsentCategory[]>
+): void => {
+	for (const objection of objections) {
+		const at = parseInstantMs(objection.at);
+		if (at === null) {
+			continue;
+		}
+		const direct = directCategoryOf(objection.operation);
+		if (direct !== null) {
+			recordDirectDecision(evidence[direct], {
+				at,
+				legacy: false,
+				seq: objection.seq,
+				value: false,
+			});
+			continue;
+		}
+		for (const category of opPurposes.get(objection.operation) ?? []) {
+			const slot = evidence[category];
+			slot.opDenialAt =
+				slot.opDenialAt === null ? at : Math.max(slot.opDenialAt, at);
+		}
+	}
+};
+
+const collectRightEvidence = (
+	rights: ConsentSession['state']['rights'],
+	evidence: Record<OptionalConsentCategory, CategoryEvidence>,
+	rightPurposes: Map<string, readonly OptionalConsentCategory[]>
+): void => {
+	for (const right of rights) {
+		const at = parseInstantMs(right.at);
+		if (at === null) {
+			continue;
+		}
+		for (const category of rightPurposes.get(right.right) ?? []) {
+			const slot = evidence[category];
+			if (isNewer(right.seq, at, slot.activeRight)) {
+				slot.activeRight = { at, seq: right.seq };
+			}
+		}
+	}
+};
+
+const collectSignalEvidence = (
+	signals: ConsentSession['state']['signals'],
+	evidence: Record<OptionalConsentCategory, CategoryEvidence>,
+	rightPurposes: Map<string, readonly OptionalConsentCategory[]>
+): void => {
+	for (const signal of signals) {
+		if (signal.liftedAt === undefined) {
+			continue;
+		}
+		const at = parseInstantMs(signal.liftedAt);
+		if (at === null) {
+			continue;
+		}
+		const seq = revisionSeq(signal.liftedRevision, signal.seq);
+		for (const category of rightPurposes.get(signal.right) ?? []) {
+			const slot = evidence[category];
+			if (isNewer(seq, at, slot.liftedSignal)) {
+				slot.liftedSignal = { at, seq };
+			}
+		}
+	}
+};
+
+const collectChoiceEvidence = (
+	session: ConsentSession
+): Record<OptionalConsentCategory, CategoryEvidence> => {
+	const { policy, state } = session;
+	const evidence = emptyEvidence();
+	const opPurposes = operationPurposeMap(policy);
+	const rightPurposes = rightPurposeMap(policy);
+	collectGrantEvidence(state.grants, evidence, opPurposes);
+	collectRefusalEvidence(state.refusals, evidence, opPurposes);
+	collectObjectionEvidence(state.objections, evidence, opPurposes);
+	collectRightEvidence(state.rights, evidence, rightPurposes);
+	collectSignalEvidence(state.signals, evidence, rightPurposes);
+	return evidence;
+};
+
+const explicitChoiceOf = function explicitChoiceOf(
+	session: ConsentSession | null,
+	external: boolean
+): Readonly<ExplicitChoice> | null {
+	if (session?.state === undefined || external) {
+		return null;
+	}
+	const { state } = session;
+	const hasVisitorAct =
+		state.grants.length > 0 ||
+		state.refusals.length > 0 ||
+		state.objections.length > 0 ||
+		state.rights.length > 0 ||
+		// A lifted opt-out is not counted: the server keeps no record of the
+		// lift, so it would be a choice here and none after the next sync.
+		state.cleared.refusals.length > 0 ||
+		state.cleared.objections.length > 0 ||
+		state.signals.some((signal) => signal.liftedAt !== undefined);
+	if (!hasVisitorAct) {
+		return null;
+	}
+	const policyHash = session.policy?.hash ?? session.view?.hashes.policy ?? '';
+	const evidence = collectChoiceEvidence(session);
+	const categories: Partial<Record<OptionalConsentCategory, CategoryDecision>> =
+		{};
+	for (const category of OPTIONAL_PURPOSES) {
+		const decision = resolveCategoryDecision(evidence[category], policyHash);
+		if (decision !== null) {
+			categories[category] = decision;
+		}
+	}
+	return Object.freeze({
+		categories: Object.freeze(categories),
+		version: 3 as const,
+	});
+};
+
+const noticeDismissalOf = function noticeDismissalOf(
+	session: ConsentSession | null,
+	external: boolean
+): Readonly<NoticeDismissal> | null {
+	if (session?.state === undefined || external) {
+		return null;
+	}
+	let bestAt: number | null = null;
+	let bestFingerprint = '';
+	for (const ack of session.state.acknowledgements) {
+		const at = parseInstantMs(ack.at);
+		if (at !== null && (bestAt === null || at >= bestAt)) {
+			bestAt = at;
+			bestFingerprint = ack.version;
+		}
+	}
+	if (bestAt === null) {
+		return null;
+	}
+	return Object.freeze({
+		dismissedAt: bestAt,
+		fingerprint: bestFingerprint,
+		version: 1 as const,
+	});
+};
+
+const sameChoiceBasis = (a: ChoiceBasis, b: ChoiceBasis): boolean => {
+	if (a.kind !== b.kind) {
+		return false;
+	}
+	if (a.kind === 'choice-v1' && b.kind === 'choice-v1') {
+		return a.fingerprint === b.fingerprint;
+	}
+	if (a.kind === 'legacy-v2' && b.kind === 'legacy-v2') {
+		return a.materialFingerprint === b.materialFingerprint;
+	}
+	return false;
+};
+
+const sameCategoryDecision = (
+	a: CategoryDecision | undefined,
+	b: CategoryDecision | undefined
+): boolean =>
+	a === b ||
+	(a !== undefined &&
+		b !== undefined &&
+		a.value === b.value &&
+		a.confirmedAt === b.confirmedAt &&
+		a.expiresAt === b.expiresAt &&
+		sameChoiceBasis(a.basis, b.basis));
+
+const sameExplicitChoice = (
+	a: Readonly<ExplicitChoice> | null,
+	b: Readonly<ExplicitChoice> | null
+): boolean => {
+	if (a === b) {
+		return true;
+	}
+	if (a === null || b === null || a.version !== b.version) {
+		return false;
+	}
+	const aKeys = Object.keys(a.categories) as OptionalConsentCategory[];
+	const bKeys = Object.keys(b.categories) as OptionalConsentCategory[];
+	return (
+		aKeys.length === bKeys.length &&
+		aKeys.every((key) =>
+			sameCategoryDecision(a.categories[key], b.categories[key])
+		)
+	);
+};
+
+const stableExplicitChoice = (
+	previous: Readonly<ExplicitChoice> | null,
+	fresh: Readonly<ExplicitChoice> | null
+): Readonly<ExplicitChoice> | null =>
+	sameExplicitChoice(previous, fresh) ? previous : fresh;
+
+const sameNoticeDismissal = (
+	a: Readonly<NoticeDismissal> | null,
+	b: Readonly<NoticeDismissal> | null
+): boolean =>
+	a === b ||
+	(a !== null &&
+		b !== null &&
+		a.version === b.version &&
+		a.dismissedAt === b.dismissedAt &&
+		a.fingerprint === b.fingerprint);
+
+const stableNoticeDismissal = (
+	previous: Readonly<NoticeDismissal> | null,
+	fresh: Readonly<NoticeDismissal> | null
+): Readonly<NoticeDismissal> | null =>
+	sameNoticeDismissal(previous, fresh) ? previous : fresh;
 
 /**
  * The next contract-2 snapshot. Fields whose value did not change keep
@@ -278,7 +764,9 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 	const external = externalPermissions !== undefined;
 	const status = session?.status ?? 'pending';
 	const usingFirstPaint =
-		!external && firstPaint !== undefined && (session === null || status === 'pending');
+		!external &&
+		firstPaint !== undefined &&
+		(session === null || status === 'pending');
 	const gates = resolveSessionGates(input);
 	let firstLayer: FirstLayer = 'none';
 	if (!external) {
@@ -313,14 +801,23 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 			permissionsOf(gates)
 		),
 		evaluatedAt: input.now,
+		explicitChoice: stableExplicitChoice(
+			current.explicitChoice,
+			explicitChoiceOf(session, external)
+		),
 		externalPermissions,
 		firstLayer,
 		gates,
 		iabVendorCheck: session?.iabVendorCheck ?? null,
 		model: 'policy-packs',
 		nextDeadline: nextDeadlineOf(gates),
+		noticeDismissal: stableNoticeDismissal(
+			current.noticeDismissal,
+			noticeDismissalOf(session, external)
+		),
 		policy:
-			session?.policy ?? (usingFirstPaint ? firstPaintPolicy(firstPaint) : null),
+			session?.policy ??
+			(usingFirstPaint ? firstPaintPolicy(firstPaint) : null),
 		policyPending,
 		privacySignals: input.privacySignals,
 		promptRequirement: PROMPTS[firstLayer],
@@ -333,7 +830,9 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 		subject: subjectOf(current.subject, session?.subjectId),
 		wording:
 			view?.wording ??
-			((usingFirstPaint ? firstPaint.surface?.view?.wording : null) as ConsentSnapshot['wording']) ??
+			((usingFirstPaint
+				? firstPaint.surface?.view?.wording
+				: null) as ConsentSnapshot['wording']) ??
 			null,
 	};
 	return Object.freeze(next);

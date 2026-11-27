@@ -46,11 +46,22 @@ const useSnapshotField = <Key extends keyof ConsentSnapshot>(key: Key) => {
 	return computed(() => snapshot.value[key]);
 };
 
+/**
+ * Read the visitor's recorded choice from the policies session, or `null`
+ * until the visitor acts (defaults and browser signals such as Global Privacy
+ * Control leave this `null`).
+ */
+export const useExplicitChoice = () => useSnapshotField('explicitChoice');
 /** Read the permissions currently available to consent gates. */
 export const useEffectivePermissions = () =>
 	useSnapshotField('effectivePermissions');
 /** Read whether the policy currently requires choice, notice or no prompt. */
 export const usePromptRequirement = () => useSnapshotField('promptRequirement');
+/**
+ * Read the stored notice dismissal record (`dismissedAt` and notice version
+ * fingerprint), or `null` until the visitor dismisses a notice.
+ */
+export const useNoticeDismissal = () => useSnapshotField('noticeDismissal');
 /** Read detected and active user-agent privacy signals. */
 export const usePrivacySignals = () => useSnapshotField('privacySignals');
 /** Read the resolved policies session policy, or `null` before init completes. */
@@ -60,16 +71,17 @@ export const usePolicy = () => useSnapshotField('policy');
  * Read the merged opt-out display state and receipt derived from the live
  * policies session and current snapshot.
  */
-export const useOptOutState = function useOptOutState(): ComputedRef<OptOutState> {
-	const kernel = useConsentKernel();
-	const snapshot = useConsentSnapshot();
-	const surface = useSessionSurface();
-	return computed(() => {
-		// Touch surface so live session state transitions recompute.
-		void surface.value;
-		return resolveSessionOptOut(getKernelSession(kernel), snapshot.value);
-	});
-};
+export const useOptOutState =
+	function useOptOutState(): ComputedRef<OptOutState> {
+		const kernel = useConsentKernel();
+		const snapshot = useConsentSnapshot();
+		const surface = useSessionSurface();
+		return computed(() => {
+			// Touch surface so live session state transitions recompute.
+			void surface.value;
+			return resolveSessionOptOut(getKernelSession(kernel), snapshot.value);
+		});
+	};
 
 /**
  * Whether a policy is resolved for this visitor.
