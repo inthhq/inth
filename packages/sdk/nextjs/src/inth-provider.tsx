@@ -164,7 +164,7 @@ const ClientRoot = (props: InthProviderProps) => {
  * @example
  * ```tsx
  * // app/layout.tsx (Server Component)
- * import { ConsentBanner, ConsentDialog, InthProvider } from '@inth/nextjs';
+ * import { ConsentBanner, InthProvider } from '@inth/nextjs';
  * import { resolveConsent } from '@inth/nextjs/server';
  *
  * export default function RootLayout({ children }) {
@@ -174,7 +174,6 @@ const ClientRoot = (props: InthProviderProps) => {
  *         <InthProvider state={resolveConsent()}>
  *           {children}
  *           <ConsentBanner />
- *           <ConsentDialog />
  *         </InthProvider>
  *       </body>
  *     </html>

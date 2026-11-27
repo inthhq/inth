@@ -16,7 +16,6 @@ export { hosted, manifest } from '@inth/sdk/modes';
 export * from '@inth/react';
 export {
 	DeferredConsentBanner as ConsentBanner,
-	DeferredConsentDialog as ConsentDialog,
 	DeferredOptOutConfirmation as OptOutConfirmation,
 } from '@inth/react/deferred';
 export type { InthProviderOptions, InthProviderProps } from './inth-provider';

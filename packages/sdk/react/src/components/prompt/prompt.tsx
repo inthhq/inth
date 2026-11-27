@@ -8,17 +8,30 @@ import type {
 import type * as CoreTypes from '@inth/sdk/engine';
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import { EARLY_TAP_STYLE_ID } from '@inth/sdk/runtime/page-globals';
-import { Suspense, createContext, useContext, useRef, useState } from 'react';
+import { showConsentSurface } from '@inth/sdk/surface-actions';
+import {
+	Suspense,
+	createContext,
+	useContext,
+	useEffect,
+	useRef,
+	useState,
+} from 'react';
 import type { ComponentType, FC, ReactNode } from 'react';
 
 import { useHeadlessConsentUI } from '~/component-hooks/use-headless-consent-ui';
 import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links/inline-legal-links';
 import { useSessionSurface } from '~/context/session-surface-context';
 import { ignoreHostText } from '~/context/session-text';
-import { useResolvedPresentation } from '~/hooks';
+import { useActiveUI, useResolvedPresentation } from '~/hooks';
 import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import { useComponentConfig } from '~/hooks/use-component-config';
 import { useIABPolicyGuard } from '~/hooks/use-iab-policy-guard';
+import {
+	useHasOptOutConfirmationHost,
+	useOptOutConfirmationOpen,
+} from '~/hooks/use-opt-out';
+import { useKernel } from '~/use-kernel';
 import { createDeferredModule } from '~/utils/create-deferred-module';
 
 import { ErrorBoundary } from './error-boundary';
@@ -338,6 +351,14 @@ export interface ConsentBannerProps {
 	uiSource?: string;
 
 	/**
+	 * Show the first layer when the policy owes a choice. Set `false` when
+	 * your own headless prompt asks first: the banner then shows only when a
+	 * link, the trigger, a ConsentGate or `openDialog()` reopens it.
+	 * @default true
+	 */
+	showPrompt?: boolean;
+
+	/**
 	 * A Card, Banner or Drawer, and where it sits. Overrides
 	 * `presentation.prompt.container` and the policy's `surface.container`.
 	 * Positions are logical: `start` and `end` follow the writing direction.
@@ -410,7 +431,11 @@ type ContainerOptions = PromptSurfaceOptions & {
 const PromptContainer = (props: ContainerOptions) => {
 	const containers = useContext(PromptContainersContext);
 	const session = useSessionSurface();
-	const due = session !== null && session.banner !== null;
+	// A first layer is owed, or an opener asked for settings, which a
+	// returning visitor who owes nothing can do too.
+	const activeUI = useActiveUI();
+	const due =
+		session !== null && (session.banner !== null || activeUI === 'dialog');
 	const [owed, setOwed] = useState(due);
 	if (due && !owed) {
 		setOwed(true);
@@ -439,9 +464,23 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 	container,
 	edgeStyle,
 	blockUntilChoice,
+	showPrompt,
 }) => {
 	// Outside the banner's own error boundary, which would swallow it.
 	useIABPolicyGuard();
+	// The banner confirms an opt-out in its settings, as the dialog did: the
+	// opt-out confirmation (after a revocation reload, or from a one-click
+	// opt-out link) reopens the banner. A standalone `OptOutConfirmation` the
+	// host mounted still shows it itself.
+	const kernel = useKernel();
+	const confirmationOpen = useOptOutConfirmationOpen();
+	const hasStandaloneConfirmation = useHasOptOutConfirmationHost();
+	const adoptConfirmation = confirmationOpen && !hasStandaloneConfirmation;
+	useEffect(() => {
+		if (adoptConfirmation) {
+			showConsentSurface(kernel, 'dialog');
+		}
+	}, [adoptConfirmation, kernel]);
 	const { banner } = useHeadlessConsentUI({
 		prompt: { blockUntilChoice, container, edgeStyle, layout },
 	});
@@ -472,6 +511,7 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 				acceptButtonText={acceptButtonText}
 				customizeButtonText={customizeButtonText}
 				dismissButtonText={dismissButtonText}
+				showPrompt={showPrompt}
 			/>
 		</ErrorBoundary>
 	) : null;

@@ -10,8 +10,6 @@
  */
 export {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
 	InthProvider,
 	OptOutConfirmation,
 } from './client-components';
@@ -34,8 +32,8 @@ export { hosted, manifest } from '@inth/sdk/modes';
 // More components, each its own client module, and the theme helpers,
 // which render on the server.
 export {
-	ConsentDialogTrigger,
-	ConsentDialogTriggerToolbar,
+	ConsentDialogTrigger as ConsentBannerTrigger,
+	ConsentDialogTriggerToolbar as ConsentBannerTriggerToolbar,
 } from '@inth/react/components/consent-dialog-trigger';
 export { ConsentGate } from '@inth/react/components/consent-gate';
 export { PrivacyChoicesLink } from '@inth/react/components/privacy-choices-link';

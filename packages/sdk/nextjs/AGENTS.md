@@ -30,7 +30,7 @@ These docs describe the Inth SDK (`@inth/*` packages). Find your app's row in Ch
 - [App Router](./docs/frameworks/next/app-router.md): Set up Inth in the Next.js App Router with a build-time policy manifest, consent-gated scripts and a streamed or awaited layout.
 - [Callbacks](./docs/frameworks/next/callbacks.md): Run callbacks in a Next.js app when visitors record consent, permissions change, requests fail or before revocation reloads.
 - [Clear on revocation](./docs/frameworks/next/clear-on-revocation.md): Delete first-party cookies and Web Storage keys in Next.js when a consent category is denied using clearOnRevocation.
-- [Client-side initialization](./docs/frameworks/next/client-side.md): Initialize Inth in the browser in Next.js using hosted() mode, without server prefetch or consent API routes.
+- [Client-side initialization](./docs/frameworks/next/client-side.md): Initialize Inth in the browser in Next.js using hosted() mode, without server first-paint resolution or consent API routes.
 - [Components](./docs/frameworks/next/components.md): Reference for every Inth component exported by @inth/nextjs, whether it runs on the client or server, and where to mount it.
 - [ConsentBanner](./docs/frameworks/next/components/consent-banner.md): Render ConsentBanner inside a Next.js InthProvider and choose its container, edge style, blocking, and per-policy button layouts.
 - [ConsentDialog](./docs/frameworks/next/components/consent-dialog.md): Mount ConsentDialog, the Your Privacy Choices dialog, inside a Next.js InthProvider and open it from links, triggers, or your own code.

@@ -4,8 +4,5 @@
  * (esbuild) does not treat every module the index names as part of an app
  * that imports one hook: only the groups it uses are live.
  */
-export {
-	ConsentDialog,
-	ConsentWidget,
-	OptOutConfirmation,
-} from '../aggregate-components';
+// `ConsentDialog` is gone: the banner reopens with the choices open.
+export { ConsentWidget, OptOutConfirmation } from '../aggregate-components';
