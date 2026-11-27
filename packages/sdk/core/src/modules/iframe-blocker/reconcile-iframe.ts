@@ -22,6 +22,9 @@ import { vendorAxisActive } from '../../libs/vendors';
 import { getEffectiveGateState, has } from '../has';
 import { deniedVendorIds } from '../vendor-denial';
 import { frameGates } from './gates';
+import { PAUSED_ATTRIBUTE, restoreSource } from './iframe-dom';
+
+export { PAUSED_ATTRIBUTE, restoreSource } from './iframe-dom';
 
 /**
  * Per-pass eligibility context. Built once per kernel tick / DOM scan
@@ -113,36 +116,6 @@ export const determineCategory = function determineCategory(
 		return null;
 	}
 	return raw as AllConsentNames;
-};
-
-/**
- * Marks an iframe the blocker paused, as opposed to one whose author uses
- * `data-src` for their own lazy loading. Only a marked iframe is restored
- * when its last gate attribute is removed.
- */
-export const PAUSED_ATTRIBUTE = 'data-inth-paused';
-
-/** Move a paused `data-src` back to `src` when it is a web URL. */
-export const restoreSource = function restoreSource(
-	iframe: HTMLIFrameElement
-): void {
-	const dataSrc = iframe.getAttribute('data-src');
-	if (!dataSrc) {
-		return;
-	}
-	let source: URL;
-	try {
-		source = new URL(dataSrc, iframe.ownerDocument.baseURI);
-	} catch {
-		return;
-	}
-	// Parse before checking the scheme: browsers normalize control characters.
-	if (source.protocol !== 'http:' && source.protocol !== 'https:') {
-		return;
-	}
-	iframe.setAttribute('src', source.href);
-	iframe.removeAttribute('data-src');
-	iframe.removeAttribute(PAUSED_ATTRIBUTE);
 };
 
 /**

@@ -34,12 +34,9 @@ export { claimEarlyJourney } from '../libs/journey.store';
 export { watchRevocationReload } from '../modules/revocation-reload';
 export { defaultTranslationConfig } from '../translations';
 export { lazyRuntimeModule } from './lazy-runtime-module';
-export { createConsentProviderRuntime } from './provider-runtime';
-export { lazyStreamPrefetch, streamPrefetchWith } from './create-streamed-mode';
 export { readHostedMode } from '../transports/hosted-modes.model';
 export { earlyInitModes } from '../transports/early-init-modes';
 export type { EarlyInitMode } from '../transports/early-init-modes';
-export type { ResolveStreamedInit } from './create-streamed-mode';
 export type {
 	ConsentProviderRuntime,
 	ConsentProviderRuntimeOptions,

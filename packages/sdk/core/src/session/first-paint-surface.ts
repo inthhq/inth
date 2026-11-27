@@ -14,8 +14,8 @@ import type {
 	SnapshotAdapter,
 	SnapshotPolicy,
 } from '../consent-kernel.model';
-import type { SessionGateResult } from './session';
 import type { FirstPaint } from './server';
+import type { SessionGateResult } from './session';
 
 /** Extract the JSON-serializable surface view `projectFirstPaint` needs from a resolved first paint. */
 export const firstPaintSurfaceOf = function firstPaintSurfaceOf(
@@ -104,7 +104,7 @@ export const firstPaintPolicy = function firstPaintPolicy(
 			return Object.freeze({
 				key,
 				purposes: isSynth ? [key.slice('purpose:'.length)] : [],
-				service: isSynth ? null : key.split('/')[0] ?? null,
+				service: isSynth ? null : (key.split('/')[0] ?? null),
 			});
 		})
 	);

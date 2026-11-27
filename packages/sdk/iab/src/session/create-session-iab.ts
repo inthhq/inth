@@ -139,11 +139,15 @@ const defaultDraftFromGvl = function defaultDraftFromGvl(
 	| 'vendorLegitimateInterests'
 > {
 	const vendors = [
-		...Object.values(applyPublisherRestrictionsToGVL(gvl, restrictions).vendors),
+		...Object.values(
+			applyPublisherRestrictionsToGVL(gvl, restrictions).vendors
+		),
 		...customVendors,
 	];
 	const liPurposes = new Set(
-		vendors.flatMap((v) => permittedLegitimateInterestPurposes(v.legIntPurposes))
+		vendors.flatMap((v) =>
+			permittedLegitimateInterestPurposes(v.legIntPurposes)
+		)
 	);
 	const purposeConsents: Record<number, boolean> = {};
 	const purposeLegitimateInterests: Record<number, boolean> = {};
@@ -192,7 +196,9 @@ const buildBlanketDraft = function buildBlanketDraft(
 	| 'vendorLegitimateInterests'
 > {
 	const vendors = [
-		...Object.values(applyPublisherRestrictionsToGVL(gvl, restrictions).vendors),
+		...Object.values(
+			applyPublisherRestrictionsToGVL(gvl, restrictions).vendors
+		),
 		...customVendors,
 	];
 	const consentPurposes = new Set([
@@ -200,7 +206,9 @@ const buildBlanketDraft = function buildBlanketDraft(
 		...adTechProviderPurposes(adTechProviders),
 	]);
 	const liPurposes = new Set(
-		vendors.flatMap((v) => permittedLegitimateInterestPurposes(v.legIntPurposes))
+		vendors.flatMap((v) =>
+			permittedLegitimateInterestPurposes(v.legIntPurposes)
+		)
 	);
 	const declaredFeatures = new Set(
 		vendors.flatMap((v) => v.specialFeatures ?? [])
@@ -221,8 +229,7 @@ const buildBlanketDraft = function buildBlanketDraft(
 	const vendorLegitimateInterests: Record<string, boolean> = Object.fromEntries(
 		vendors.map((v) => [
 			String(v.id),
-			value &&
-				permittedLegitimateInterestPurposes(v.legIntPurposes).length > 0,
+			value && permittedLegitimateInterestPurposes(v.legIntPurposes).length > 0,
 		])
 	);
 	const adTechProviderConsents: Record<string, boolean> = Object.fromEntries(
@@ -248,7 +255,9 @@ const gatesSignature = (session: ConsentSession): string => {
 
 const applyControlTargets = (
 	mark: (key: string, open: boolean) => void,
-	targets: { purposes?: readonly string[]; operations?: readonly string[] } | undefined,
+	targets:
+		| { purposes?: readonly string[]; operations?: readonly string[] }
+		| undefined,
 	open: boolean
 ): void => {
 	for (const q of targets?.purposes ?? []) {
@@ -269,7 +278,9 @@ const applyDraftToPredicted = (
 		if (!id.startsWith('purpose:') || !policy) {
 			continue;
 		}
-		const purpose = id.slice('purpose:'.length) as keyof typeof policy.grantGranularity;
+		const purpose = id.slice(
+			'purpose:'.length
+		) as keyof typeof policy.grantGranularity;
 		if (policy.grantGranularity[purpose] !== 'operation') {
 			continue;
 		}
@@ -353,12 +364,11 @@ export const createSessionIAB = function createSessionIAB(
 	let activeCmpVersion = options.cmpVersion ?? CMP_VERSION_NUMBER;
 	let activePublisherCountryCode = options.publisherCountryCode ?? 'US';
 	let activeVendors = options.vendors ? [...options.vendors] : undefined;
-	let activeRestrictions: PublisherRestriction[] =
-		options.publisherRestrictions
-			? (copyPublisherRestrictionInput(
-					options.publisherRestrictions
-				) as PublisherRestriction[])
-			: [];
+	let activeRestrictions: PublisherRestriction[] = options.publisherRestrictions
+		? (copyPublisherRestrictionInput(
+				options.publisherRestrictions
+			) as PublisherRestriction[])
+		: [];
 	let activeAdditionalConsent = options.additionalConsent;
 
 	let baseGvl: GlobalVendorList | null = options.gvl ?? null;
@@ -651,7 +661,9 @@ export const createSessionIAB = function createSessionIAB(
 		settleReady();
 	};
 
-	const loadSyncAssets = async (seq: number): Promise<GlobalVendorList | null> => {
+	const loadSyncAssets = async (
+		seq: number
+	): Promise<GlobalVendorList | null> => {
 		const gvl = await loadVendorList();
 		if (disposed || seq !== syncSeq) {
 			return null;
@@ -731,7 +743,7 @@ export const createSessionIAB = function createSessionIAB(
 	};
 
 	const attachSession = (attached: ConsentSession): void => {
-		if (disposed || session === attached && unsubscribeSession !== null) {
+		if (disposed || (session === attached && unsubscribeSession !== null)) {
 			return;
 		}
 		session = attached;

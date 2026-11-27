@@ -22,7 +22,7 @@
  * first and removed with the last.
  */
 
-import { PAUSED_ATTRIBUTE } from './reconcile-iframe';
+import { PAUSED_ATTRIBUTE } from './iframe-dom';
 
 /** Where a paused `srcdoc` waits, as a paused source waits in `data-src`. */
 export const PAUSED_SRCDOC_ATTRIBUTE = 'data-srcdoc';

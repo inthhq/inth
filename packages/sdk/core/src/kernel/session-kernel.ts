@@ -35,7 +35,6 @@ import type {
 	TranslationsResponse,
 } from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
-import { EMPTY_OPT_OUT_RECEIPT_DATA } from '../libs/opt-out-state.model';
 import { pendingBootSnapshot } from '../runtime/pending-snapshot';
 import { registerContractTwoHas } from '../session/contract-two-has';
 import {
@@ -57,10 +56,9 @@ import { registerSessionKernel } from '../session/session-kernel-bridge';
 import { readGpc } from '../session/signals/gpc';
 import { registerContractTwoTap } from '../surface-actions/contract-two-tap';
 import { contractTwoTapApplies } from '../surface-actions/contract-two-tap-applies';
-import type { BrowserConsentRecords } from './account-layer';
 import { createDispatcher, createListenerSet } from './create-dispatcher';
 import { createEventBus } from './create-event-bus';
-import type { InternalKernel } from './kernel-internals.model';
+import type { SharedInternalKernel } from './kernel-internals.model';
 import {
 	nextSessionSnapshot,
 	sessionSnapshotChanged,
@@ -75,15 +73,6 @@ export interface SessionKernelConfig extends KernelConfig {
 export interface SessionKernelSeams {
 	createSession?: (options: ConsentSessionOptions) => ConsentSession;
 }
-
-/** A session keeps no contract-1 browser records apart from an account layer. */
-const EMPTY_BROWSER_RECORDS: BrowserConsentRecords = Object.freeze({
-	choice: null,
-	optOut: null,
-	vendorChoice: null,
-});
-
-const noopSubscribe = (): (() => void) => () => undefined;
 
 const privacySignalsOf = function privacySignalsOf(
 	detected: boolean,
@@ -406,8 +395,13 @@ const findTranslationOverride = (
 	if (!overrides) {
 		return undefined;
 	}
-	if (Object.hasOwn(overrides, language) && isPlainObject(overrides[language])) {
-		return migrateLegacyFrameKey(overrides[language] as Record<string, unknown>);
+	if (
+		Object.hasOwn(overrides, language) &&
+		isPlainObject(overrides[language])
+	) {
+		return migrateLegacyFrameKey(
+			overrides[language] as Record<string, unknown>
+		);
 	}
 	const lower = language.trim().toLowerCase();
 	if (Object.hasOwn(overrides, lower) && isPlainObject(overrides[lower])) {
@@ -494,9 +488,11 @@ const currentWordingOf = (
 		externalPermissions === undefined &&
 		config.initialFirstPaint !== undefined &&
 		(session === null || session.status === 'pending');
-	return (usingFirstPaint
-		? (config.initialFirstPaint?.surface?.view?.wording ?? null)
-		: null) as WordingLike;
+	return (
+		usingFirstPaint
+			? (config.initialFirstPaint?.surface?.view?.wording ?? null)
+			: null
+	) as WordingLike;
 };
 
 const createSessionTranslationTracker = (
@@ -621,7 +617,7 @@ type SessionHydrationRecords = HydrationRecords & {
 };
 
 /** Internal kernel returned by {@link createSessionKernel}. @internal */
-export interface SessionInternalKernel extends InternalKernel {
+export interface SessionInternalKernel extends SharedInternalKernel {
 	getSession: () => ConsentSession | null;
 }
 
@@ -674,7 +670,6 @@ export const createSessionKernel = function createSessionKernel(
 	let activeUI: KernelActiveUI | undefined;
 	let starting: Promise<void> | null = null;
 	let unsubscribeSession: (() => void) | null = null;
-	let provisionalSubject: string | null = null;
 	/** An age set before `init()` created the session. */
 	let pendingAge: SiteAge | undefined;
 	/** v3 records hydrated before `init()` created the session, which imports them (§3.8). */
@@ -1233,10 +1228,7 @@ export const createSessionKernel = function createSessionKernel(
 				activeUI === 'dialog' &&
 				(view === null ||
 					(view.firstLayer === 'notice' && next.firstLayer === 'none'));
-			if (
-				next.firstLayer !== view?.firstLayer &&
-				!keepsDialog
-			) {
+			if (next.firstLayer !== view?.firstLayer && !keepsDialog) {
 				activeUI = undefined;
 			}
 			view = next;
@@ -1525,10 +1517,6 @@ export const createSessionKernel = function createSessionKernel(
 	};
 
 	const kernel: SessionInternalKernel = {
-		adoptInit() {
-			// Contract 2 ignores contract-1 prefetches and reads `/v1/consent/init` itself.
-		},
-		bumpAccountSyncGeneration: () => 0,
 		clearIdentity() {
 			pendingIdentityToken = null;
 			session?.clearIdentity();
@@ -1663,22 +1651,10 @@ export const createSessionKernel = function createSessionKernel(
 			emit: (event) => eventBus.emit(event),
 			on: (type, listener) => eventBus.on(type, listener),
 		},
-		getAccountLayer: () => null,
-		getAccountLayerSource: () => 'incoming',
-		getAccountSyncGeneration: () => 0,
-		getBrowserRecords: () => EMPTY_BROWSER_RECORDS,
-		getOptOutReceiptData: () => EMPTY_OPT_OUT_RECEIPT_DATA,
-		getOptOutRequestsInFlight: () => 0,
-		getProvisionalSubject: () => provisionalSubject,
 		getRecordsGeneration: () => 0,
-		getSavesHold: () => undefined,
-		getServerOptOutReceiptData: () => EMPTY_OPT_OUT_RECEIPT_DATA,
 		getServerSnapshot: () => serverSnapshot,
 		getSession: () => session,
 		getSnapshot: () => snapshot,
-		holdSaves() {
-			// Contract-1 save hold has no session equivalent.
-		},
 		hydrate(records: SessionHydrationRecords) {
 			// The session imports v3 records once, when it is created; later reads also see the v3 projection it writes.
 			if (session) {
@@ -1694,26 +1670,11 @@ export const createSessionKernel = function createSessionKernel(
 				pendingV3.optOut = records.optOut;
 			}
 			const id = records.subject?.subjectId;
-			// A provisional id is not recorded: a new device asks no `/state` (§2.3 case 1).
-			if (records.subject !== undefined && id !== provisionalSubject) {
+			if (records.subject !== undefined && id !== undefined) {
 				pendingSubjectId = id;
 			}
 			return { changed: false, ok: true };
 		},
-		isOptOutGpcReported: () => false,
-		markLive() {
-			// The runtime marks a kernel live in place of `init()` when a server
-			// prefetch answered it. That is a contract-1 answer, not a contract-2
-			// `/init` answer: ask `/init`.
-			void init();
-		},
-		markProvisionalSubject(id) {
-			provisionalSubject = id;
-		},
-		onAccountLayerChange: noopSubscribe,
-		onOptOutGpcReportedChange: noopSubscribe,
-		onOptOutReceiptDataChange: noopSubscribe,
-		onOptOutRequestsChange: noopSubscribe,
 		onSessionRevocation(listener) {
 			revocationListeners.add(listener);
 			return () => {
@@ -1775,7 +1736,7 @@ export const createSessionKernel = function createSessionKernel(
 				}
 			},
 			iab() {
-				// TCF runs on contract 1 only (impl/sdk.md §3.11).
+				// TCF is owned by `@inth/sdk/iab`'s session store, not the kernel.
 			},
 			language(code) {
 				commit({
@@ -1833,23 +1794,9 @@ export const createSessionKernel = function createSessionKernel(
 				}
 			},
 			vendors() {
-				// Services come from the policy under contract 2.
+				// Services come from the policy under the policies session.
 			},
 		},
-		setUserConsentPending() {
-			// Contract-1 account sync has no session equivalent.
-		},
-		setUserWithPending(user) {
-			if (!session) {
-				pendingIdentityToken = user?.identityToken || null;
-			} else if (!user) {
-				session.clearIdentity();
-			}
-			if (user !== snapshot.user) {
-				commit({ user: user ? { ...user } : null });
-			}
-		},
-		settleUserConsent: () => false,
 		subscribe: (listener) => listeners.add(listener),
 		syncUserConsent: () => false,
 	};

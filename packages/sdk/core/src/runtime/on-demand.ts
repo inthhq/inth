@@ -22,9 +22,7 @@
  */
 // Star exports, so a bundle that never reads a module leaves it, and the
 // tools it imports, out.
-// oxlint-disable-next-line oxc/no-barrel-file -- The entry: three small modules.
+// oxlint-disable-next-line oxc/no-barrel-file -- The entry: two small modules.
 export * from './on-demand-runtime-modules';
-// oxlint-disable-next-line oxc/no-barrel-file -- The entry.
-export * from './create-consent-runtime-with';
 // oxlint-disable-next-line oxc/no-barrel-file -- The entry.
 export * from './mount-runtime-iab';
