@@ -493,12 +493,19 @@ export const TightenSchema = strictObject({
 	where,
 });
 
-export const AdapterConfigSchema = strictObject({
-	kind: v.picklist(ADAPTER_KINDS),
-	options: v.optional(record(v.string(), v.unknown())),
-	version: v.string(),
-	where: v.optional(where),
-});
+export const AdapterConfigSchema = v.pipe(
+	strictObject({
+		disabled: v.optional(v.literal(true)),
+		kind: v.picklist(ADAPTER_KINDS),
+		options: v.optional(record(v.string(), v.unknown())),
+		version: v.string(),
+		where: v.optional(where),
+	}),
+	v.check(
+		(a) => a.disabled !== true || a.options === undefined,
+		'A disabled adapter entry carries no options'
+	)
+);
 
 export const ProjectConfigSchema = strictObject({
 	adapters: v.optional(v.array(AdapterConfigSchema)),

@@ -155,8 +155,11 @@ const canonicalPresentation = (p: PresentationEntry): PresentationEntry => {
 };
 
 const canonicalAdapter = (a: AdapterConfig): AdapterConfig => {
-	const { options, where, ...rest } = a;
+	const { disabled, options, where, ...rest } = a;
 	const out: AdapterConfig = { ...rest };
+	if (disabled === true) {
+		out.disabled = true;
+	}
 	if (where !== undefined) {
 		out.where = uniqueSorted(where);
 	}

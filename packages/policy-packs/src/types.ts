@@ -390,6 +390,8 @@ export interface AdapterConfig {
 	version: string;
 	where?: readonly (Territory | 'world')[];
 	options?: Record<string, unknown>;
+	/** Disables this adapter kind for the places `where` covers; carries no `options`. */
+	disabled?: true;
 }
 
 /** One adapter entry resolved for a place (without `where`). */

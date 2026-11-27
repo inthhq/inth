@@ -1635,6 +1635,38 @@ const isAdapterWhere = (where: unknown, table: TerritoryTable): boolean =>
 			(place === 'world' || Object.hasOwn(table.parents, place))
 	);
 
+const checkAdapterOptions = function checkAdapterOptions(
+	adapter: AdapterConfig,
+	pathPrefix: string,
+	issues: Issues
+): boolean {
+	if (adapter.kind === 'iab-tcf') {
+		const optionIssues = validateIabTcfOptions(adapter.options);
+		if (optionIssues.length > 0) {
+			for (const issue of optionIssues) {
+				const path =
+					issue.field === ''
+						? `${pathPrefix}.options`
+						: `${pathPrefix}.options.${issue.field}`;
+				issues.error('invalid-adapter-options', path, [
+					{ field: issue.field || 'options', reason: issue.reason },
+				]);
+			}
+			return true;
+		}
+	}
+	if (
+		adapter.options !== undefined &&
+		!canCanonicalizeOptions(adapter.options)
+	) {
+		issues.error('invalid-adapter-options', `${pathPrefix}.options`, [
+			{ field: 'options', reason: 'options must be valid JSON' },
+		]);
+		return true;
+	}
+	return false;
+};
+
 const checkAdapterEntry = function checkAdapterEntry(
 	adapter: AdapterConfig,
 	pathPrefix: string,
@@ -1674,31 +1706,25 @@ const checkAdapterEntry = function checkAdapterEntry(
 		issues.error('adapter-unrepresentable', pathPrefix, [adapter.version]);
 		return true;
 	}
-	if (adapter.kind === 'iab-tcf') {
-		const optionIssues = validateIabTcfOptions(adapter.options);
-		if (optionIssues.length > 0) {
-			for (const issue of optionIssues) {
-				const path =
-					issue.field === ''
-						? `${pathPrefix}.options`
-						: `${pathPrefix}.options.${issue.field}`;
-				issues.error('invalid-adapter-options', path, [
-					{ field: issue.field || 'options', reason: issue.reason },
-				]);
-			}
-			return true;
-		}
-	}
-	if (
-		adapter.options !== undefined &&
-		!canCanonicalizeOptions(adapter.options)
-	) {
-		issues.error('invalid-adapter-options', `${pathPrefix}.options`, [
-			{ field: 'options', reason: 'options must be valid JSON' },
+	if (adapter.disabled !== undefined && adapter.disabled !== true) {
+		issues.error('invalid-adapter-options', `${pathPrefix}.disabled`, [
+			{ field: 'disabled', reason: 'must be true when set' },
 		]);
 		return true;
 	}
-	return false;
+	if (adapter.disabled === true) {
+		if (adapter.options !== undefined) {
+			issues.error('invalid-adapter-options', `${pathPrefix}.options`, [
+				{
+					field: 'options',
+					reason: 'disabled adapter entry must not carry options',
+				},
+			]);
+			return true;
+		}
+		return false;
+	}
+	return checkAdapterOptions(adapter, pathPrefix, issues);
 };
 
 const checkAdapterList = function checkAdapterList(

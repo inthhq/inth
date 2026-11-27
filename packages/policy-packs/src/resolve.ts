@@ -1052,7 +1052,7 @@ const resolveAdapters = function resolveAdapters(
 	for (const kind of ADAPTER_KINDS) {
 		const candidates: {
 			territories: readonly Territory[];
-			value: ResolvedAdapter;
+			value: ResolvedAdapter | null;
 			id: string;
 		}[] = [];
 		entries.forEach((entry, index) => {
@@ -1065,6 +1065,14 @@ const resolveAdapters = function resolveAdapters(
 				place
 			);
 			if (territories !== null) {
+				if (entry.disabled === true) {
+					candidates.push({
+						id: `adapters/${index}`,
+						territories,
+						value: null,
+					});
+					return;
+				}
 				const value: ResolvedAdapter = {
 					kind: entry.kind,
 					version: entry.version,
@@ -1089,7 +1097,7 @@ const resolveAdapters = function resolveAdapters(
 		if (picked.conflict) {
 			conflicts.push(picked.conflict);
 		}
-		if (picked.value !== undefined) {
+		if (picked.value !== undefined && picked.value !== null) {
 			adapters.push(picked.value);
 		}
 	}

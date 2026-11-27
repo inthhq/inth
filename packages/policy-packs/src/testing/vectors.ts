@@ -593,6 +593,43 @@ const adapterWhereScenario: Scenario = {
 	services: [],
 };
 
+const adapterDisabledScenario: Scenario = {
+	config: {
+		adapters: [
+			{
+				kind: 'iab-tcf',
+				options: {
+					cmpId: 28,
+					vendors: [755, 1],
+				},
+				version: '1',
+				where: ['world'],
+			},
+			{
+				disabled: true,
+				kind: 'iab-tcf',
+				version: '1',
+				where: ['FR'],
+			},
+			{
+				kind: 'iab-tcf',
+				options: {
+					cmpId: 29,
+					vendors: [2, 1],
+				},
+				version: '1',
+				where: ['FR-IDF'],
+			},
+		],
+	},
+	coverage: {
+		DE: [{ effective: { from: T0 }, packs: ['eu-opt-in'] }],
+		FR: [{ effective: { from: T0 }, packs: ['eu-opt-in'] }],
+	},
+	packs: noServicesEuOptIn.packs,
+	services: [],
+};
+
 const templateSet = buildTemplateSet({
 	base: {
 		en: {
@@ -1596,6 +1633,22 @@ export const vectorInputs = function vectorInputs(): Record<
 					age: 'unknown' as const,
 					at: AT,
 					compile: scenarioInput(adapterWhereScenario),
+					place,
+				},
+				name,
+			})),
+			...(
+				[
+					['adapter-disabled-world-keeps-unknown', null],
+					['adapter-disabled-world-keeps-other', 'DE'],
+					['adapter-disabled-country-off', 'FR'],
+					['adapter-disabled-subdivision-re-enabled', 'FR-IDF'],
+				] as const
+			).map(([name, place]) => ({
+				input: {
+					age: 'unknown' as const,
+					at: AT,
+					compile: scenarioInput(adapterDisabledScenario),
 					place,
 				},
 				name,
