@@ -380,15 +380,21 @@ const classifyDuties = function classifyDuties(
 const unorderedEnvelopeInputs = (
 	policy: ResolvedPolicy,
 	artifact: Artifact
-) => ({
-	adapters: policy.adapters ?? [],
-	block: policy.block,
-	close: policy.close,
-	container: policy.container,
-	preselected: policy.preselected,
-	templateSet: policy.templateSet,
-	wording: artifact.config.wording ?? null,
-});
+) => {
+	const out: Record<string, unknown> = {
+		adapters: policy.adapters ?? [],
+		block: policy.block,
+		close: policy.close,
+		container: policy.container,
+		preselected: policy.preselected,
+		templateSet: policy.templateSet,
+		wording: artifact.config.wording ?? null,
+	};
+	if (policy.appearance !== undefined) {
+		out.appearance = policy.appearance;
+	}
+	return out;
+};
 
 /** Every envelope input, for the case's before and after hashes. */
 const envelopeInputs = (policy: ResolvedPolicy, artifact: Artifact) => ({

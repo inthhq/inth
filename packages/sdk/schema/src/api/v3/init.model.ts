@@ -5,6 +5,14 @@
  * with no context token.
  */
 
+import type { HexColor } from '@inth/policy-packs/types';
+import {
+	APPEARANCE_RADIUS_MAX,
+	APPEARANCE_RADIUS_MIN,
+	BUTTON_EMPHASES,
+	BUTTON_STYLES,
+	HEX_COLOR_PATTERN,
+} from '@inth/policy-packs/vocabulary';
 import * as v from 'valibot';
 
 import {
@@ -159,8 +167,41 @@ export const V3_DEFAULT_CONTAINER: Readonly<V3Container> = Object.freeze({
 	type: 'card',
 });
 
+/** Lowercase `#rrggbb` hex colour on the wire. */
+export const v3HexColorSchema = v.pipe(
+	v.string(),
+	v.regex(HEX_COLOR_PATTERN, 'Expected a lowercase #rrggbb hex colour')
+) as v.GenericSchema<string, HexColor>;
+
+/** Complete five-token colour palette for one colour scheme. */
+export const v3PaletteSchema = v.object({
+	border: v3HexColorSchema,
+	button: v3HexColorSchema,
+	surface: v3HexColorSchema,
+	text: v3HexColorSchema,
+	textMuted: v3HexColorSchema,
+});
+
+const v3AppearanceRadiusSchema = v.pipe(
+	v.number(),
+	v.integer(),
+	v.minValue(APPEARANCE_RADIUS_MIN),
+	v.maxValue(APPEARANCE_RADIUS_MAX)
+);
+
+/** Fallback visual tokens resolved onto a policy (covered by `policy.hash`). */
+export const v3AppearanceSchema = v.object({
+	buttonRadius: v.optional(v3AppearanceRadiusSchema),
+	buttonStyle: v.optional(v.picklist(BUTTON_STYLES)),
+	dark: v.optional(v3PaletteSchema),
+	emphasis: v.optional(v.picklist(BUTTON_EMPHASES)),
+	light: v.optional(v3PaletteSchema),
+	radius: v.optional(v3AppearanceRadiusSchema),
+});
+
 /** Per-place layout resolved onto the policy (covered by `policy.hash`). */
 export const v3PresentationSchema = v.object({
+	appearance: v.optional(v3AppearanceSchema),
 	block: v.optional(v.boolean(), false),
 	close: v.boolean(),
 	container: v3ContainerSchema,
@@ -279,6 +320,8 @@ export const v3InitOutputSchema = v.object({
 });
 
 export type V3Adapter = v.InferOutput<typeof v3AdapterSchema>;
+export type V3Appearance = v.InferOutput<typeof v3AppearanceSchema>;
+export type V3Palette = v.InferOutput<typeof v3PaletteSchema>;
 export type V3Duties = v.InferOutput<typeof v3DutiesSchema>;
 export type V3Operation = v.InferOutput<typeof v3OperationSchema>;
 export type V3Constraint = v.InferOutput<typeof v3ConstraintSchema>;

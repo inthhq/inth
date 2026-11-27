@@ -2285,12 +2285,16 @@ const preResolve = function preResolve(
 	const adapterPlaces = (artifact.config.adapters ?? [])
 		.flatMap((a) => a.where ?? [])
 		.filter((t): t is Territory => t !== 'world');
+	const presentationPlaces = (artifact.config.presentation ?? [])
+		.flatMap((p) => p.where ?? [])
+		.filter((t): t is Territory => t !== 'world');
 	const places: (Territory | null)[] = [
 		null,
 		...uniqueSorted([
 			...Object.keys(artifact.coverage),
 			...Object.keys(artifact.territories.parents),
 			...adapterPlaces,
+			...presentationPlaces,
 		]),
 	];
 	const pureGroups = pureGroupTerritories(artifact);

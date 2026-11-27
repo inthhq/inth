@@ -420,6 +420,16 @@ export const createSessionTestingTransport =
 					[slot, text, locked, lang] as [string, string, boolean, string]
 			);
 			const adapters = toV3Adapters(resolved.adapters);
+			const presentation: V3InitOutput['policy']['presentation'] = {
+				block: resolved.block,
+				close: resolved.close,
+				container: resolved.container ?? V3_DEFAULT_CONTAINER,
+				edgeStyle: resolved.edgeStyle,
+				preselected: [...resolved.preselected],
+			};
+			if (resolved.appearance !== undefined) {
+				presentation.appearance = resolved.appearance;
+			}
 			const init: V3InitOutput = {
 				ageBounds: [],
 				artifact: {
@@ -461,13 +471,7 @@ export const createSessionTestingTransport =
 						synthetic: op.synthetic,
 						vendor: op.vendor,
 					})),
-					presentation: {
-						block: false,
-						close: false,
-						container: V3_DEFAULT_CONTAINER,
-						edgeStyle: 'inset',
-						preselected: [],
-					},
+					presentation,
 					rights: resolved.rights.map((r) => ({
 						...r,
 						activities: [...r.activities],

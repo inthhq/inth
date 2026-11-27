@@ -156,6 +156,9 @@ export const toClientPolicy = function toClientPolicy(
 		signals: wire.signals.map((s) => ({ ...s })),
 		templateSet: init.wording.templateSet,
 	};
+	if (wire.presentation.appearance !== undefined) {
+		base.appearance = wire.presentation.appearance;
+	}
 	const adapters = wire.adapters ?? [];
 	if (adapters.length > 0) {
 		base.adapters = adapters.map((a) =>

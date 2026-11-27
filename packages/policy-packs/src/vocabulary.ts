@@ -8,6 +8,8 @@ import type {
 	AdapterKind,
 	AgeInput,
 	BannerEdge,
+	ButtonEmphasis,
+	ButtonStyle,
 	CardPosition,
 	Container,
 	DataCategory,
@@ -94,6 +96,18 @@ export const DRAWER_SIDES: readonly DrawerSide[] = [
 	'end',
 ];
 export const EDGE_STYLES: readonly EdgeStyle[] = ['inset', 'flush'];
+/** Lowercase `#rrggbb` hex colour pattern for policy appearance tokens. */
+export const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/u;
+/** Minimum corner radius in px for policy appearance tokens. */
+export const APPEARANCE_RADIUS_MIN = 0;
+/** Maximum corner radius in px for policy appearance tokens (`9999` means fully round / pill). */
+export const APPEARANCE_RADIUS_MAX = 9999;
+export const BUTTON_STYLES: readonly ButtonStyle[] = [
+	'filled',
+	'outlined',
+	'ghost',
+];
+export const BUTTON_EMPHASES: readonly ButtonEmphasis[] = ['equal', 'accept'];
 
 /**
  * The container when no presentation entry matches the place: a Card in the

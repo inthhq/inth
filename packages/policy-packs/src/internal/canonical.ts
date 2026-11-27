@@ -15,11 +15,13 @@ import type {
 import { canonicalize } from '../digest';
 import type {
 	AdapterConfig,
+	Appearance,
 	Attestation,
 	Clause,
 	Duties,
 	Facts,
 	Operation,
+	Palette,
 	PresentationEntry,
 	ProjectConfig,
 	Right,
@@ -136,12 +138,53 @@ const canonicalTighten = (t: Tighten): Tighten => ({
 const canonicalAttestation = (a: Attestation): Attestation =>
 	a.kind === 'facts' ? { ...a, facts: canonicalFacts(a.facts) } : a;
 
+const canonicalPalette = (palette: Palette): Palette => ({
+	border: palette.border,
+	button: palette.button,
+	surface: palette.surface,
+	text: palette.text,
+	textMuted: palette.textMuted,
+});
+
+/** Normalizes an appearance object, dropping absent fields and turning an empty object into `undefined`. */
+export const canonicalAppearance = (
+	appearance: Appearance | undefined
+): Appearance | undefined => {
+	if (appearance === undefined) {
+		return undefined;
+	}
+	const out: Appearance = {};
+	if (appearance.light !== undefined) {
+		out.light = canonicalPalette(appearance.light);
+	}
+	if (appearance.dark !== undefined) {
+		out.dark = canonicalPalette(appearance.dark);
+	}
+	if (appearance.radius !== undefined) {
+		out.radius = appearance.radius;
+	}
+	if (appearance.buttonRadius !== undefined) {
+		out.buttonRadius = appearance.buttonRadius;
+	}
+	if (appearance.buttonStyle !== undefined) {
+		out.buttonStyle = appearance.buttonStyle;
+	}
+	if (appearance.emphasis !== undefined) {
+		out.emphasis = appearance.emphasis;
+	}
+	return Object.keys(out).length > 0 ? out : undefined;
+};
+
 const canonicalPresentation = (p: PresentationEntry): PresentationEntry => {
-	const { block, close, preselected, ...rest } = p;
+	const { appearance, block, close, preselected, ...rest } = p;
 	const out: PresentationEntry = {
 		...rest,
 		where: optionalSet(p.where),
 	};
+	const cleanAppearance = canonicalAppearance(appearance);
+	if (cleanAppearance !== undefined) {
+		out.appearance = cleanAppearance;
+	}
 	if (close === true) {
 		out.close = true;
 	}

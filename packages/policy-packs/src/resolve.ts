@@ -24,7 +24,7 @@ import {
 } from './facts';
 import type { Truth } from './facts';
 import { purposeGranularity } from './gate';
-import { canonicalFacts } from './internal/canonical';
+import { canonicalAppearance, canonicalFacts } from './internal/canonical';
 import { activeAt } from './internal/interval';
 import { compareStrings, sortBy, uniqueSorted } from './internal/order';
 import { activePacks } from './internal/packs';
@@ -33,6 +33,7 @@ import type {
 	Activity,
 	AgeInput,
 	AgeRange,
+	Appearance,
 	Constraint,
 	Container,
 	CoverageStatus,
@@ -985,6 +986,7 @@ const resolveContainer = function resolveContainer(
 	artifact: Artifact,
 	place: Territory | null
 ): {
+	appearance?: Appearance;
 	block: boolean;
 	container: Container;
 	edgeStyle: EdgeStyle;
@@ -995,6 +997,7 @@ const resolveContainer = function resolveContainer(
 	const candidates: {
 		territories: readonly Territory[];
 		value: {
+			appearance?: Appearance;
 			block: boolean;
 			container: Container;
 			edgeStyle: EdgeStyle;
@@ -1010,21 +1013,34 @@ const resolveContainer = function resolveContainer(
 			place
 		);
 		if (territories !== null) {
+			const appearance = canonicalAppearance(entry.appearance);
+			const value: {
+				appearance?: Appearance;
+				block: boolean;
+				container: Container;
+				edgeStyle: EdgeStyle;
+				close: boolean;
+				preselected: readonly OptionalPurpose[];
+			} = {
+				block: entry.block === true,
+				close: entry.close === true,
+				container: entry.container,
+				edgeStyle: entry.edgeStyle ?? DEFAULT_EDGE_STYLE,
+				preselected: uniqueSorted(entry.preselected ?? []),
+			};
+			if (appearance !== undefined) {
+				value.appearance = appearance;
+			}
 			candidates.push({
 				id: `presentation/${index}`,
 				territories,
-				value: {
-					block: entry.block === true,
-					close: entry.close === true,
-					container: entry.container,
-					edgeStyle: entry.edgeStyle ?? DEFAULT_EDGE_STYLE,
-					preselected: uniqueSorted(entry.preselected ?? []),
-				},
+				value,
 			});
 		}
 	});
 	const picked = mostSpecific(artifact, candidates);
 	return {
+		appearance: picked.value?.appearance,
 		block: picked.value?.block ?? false,
 		close: picked.value?.close ?? false,
 		conflict: picked.conflict,
@@ -1199,6 +1215,16 @@ const tightenDuties = function tightenDuties(duties: Duties): Duties {
 	return out;
 };
 
+const applyEqualProminence = (
+	appearance: Appearance | undefined,
+	equalProminence: boolean | undefined
+): Appearance | undefined =>
+	appearance !== undefined &&
+	equalProminence === true &&
+	appearance.emphasis === 'accept'
+		? { ...appearance, emphasis: 'equal' }
+		: appearance;
+
 /** resolve with the conflicts compile reports as build errors. */
 export const resolveDetailed = function resolveDetailed(
 	artifact: Artifact,
@@ -1366,6 +1392,13 @@ export const resolveDetailed = function resolveDetailed(
 	};
 	if (resolvedAdapters.adapters.length > 0) {
 		body.adapters = resolvedAdapters.adapters;
+	}
+	const resolvedAppearance = applyEqualProminence(
+		container.appearance,
+		merged.duties.equalProminence
+	);
+	if (resolvedAppearance !== undefined) {
+		body.appearance = resolvedAppearance;
 	}
 	const policy: ResolvedPolicy = { ...body, hash: digest('policy', body) };
 	if (input.explain === true) {
