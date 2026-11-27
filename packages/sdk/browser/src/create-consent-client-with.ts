@@ -308,7 +308,9 @@ const resolveClientContract = function resolveClientContract(
 const assertSessionOptionsSupported = function assertSessionOptionsSupported(
 	options: Omit<ScriptTagClientOptions, 'mode'>,
 	context: CreateConsentClientContext,
-	pkg: string
+	pkg: string,
+	resolvedContract: RuntimeContract,
+	resolvedProjectUrl: string | undefined
 ): void {
 	const unsupported = (option: string): never => {
 		throw new Error(
@@ -341,6 +343,28 @@ const assertSessionOptionsSupported = function assertSessionOptionsSupported(
 	if (options.userConsent !== undefined) {
 		unsupported('userConsent');
 	}
+	if (
+		options.enabled !== false &&
+		!resolvedProjectUrl &&
+		!resolvedContract.hasOwnBackend
+	) {
+		throw new Error(
+			`${pkg}: \`projectUrl\` is required for the policies contract.`
+		);
+	}
+};
+
+const resolveSessionProjectUrl = function resolveSessionProjectUrl(
+	options: Omit<ScriptTagClientOptions, 'mode'>,
+	mode: ResolvedMode
+): string | undefined {
+	if (options.projectUrl) {
+		return options.projectUrl;
+	}
+	const fromFactory = (mode.factory as { projectUrl?: unknown }).projectUrl;
+	return typeof fromFactory === 'string' && fromFactory
+		? fromFactory
+		: undefined;
 };
 
 /**
@@ -360,8 +384,15 @@ export const createConsentClientWith = function createConsentClientWith(
 ): ConsentClient {
 	const pkg = options.pkg ?? context.pkg ?? '@inth/sdk';
 	const resolvedContract = resolveClientContract(options.contract, context, pkg);
+	const resolvedProjectUrl = resolveSessionProjectUrl(options, mode);
 	if (resolvedContract) {
-		assertSessionOptionsSupported(options, context, pkg);
+		assertSessionOptionsSupported(
+			options,
+			context,
+			pkg,
+			resolvedContract,
+			resolvedProjectUrl
+		);
 	}
 	if (options.iab && options.iab.enabled !== false && !context.createIAB) {
 		throw new Error('@inth/sdk: IAB requires the @inth/sdk/iab-client entry.');
@@ -398,7 +429,7 @@ export const createConsentClientWith = function createConsentClientWith(
 			userConsent: options.userConsent,
 			vendors: options.vendors,
 		},
-		{ contract: resolvedContract, projectUrl: options.projectUrl }
+		{ contract: resolvedContract, projectUrl: resolvedProjectUrl }
 	);
 	const { kernel } = runtime;
 	// Inert tags own the vendor slugs they name, the way scripts, rules and

@@ -335,6 +335,18 @@ export const createSessionKernel = function createSessionKernel(
 		if (disposed) {
 			return { error: new Error('The kernel was disposed'), ok: false };
 		}
+		if (
+			!seams.createSession &&
+			!config.session.backendURL &&
+			!config.session.transport &&
+			!config.session.policy
+		) {
+			const error = new Error(
+				'Inth: `projectUrl` is required for a policies session.'
+			);
+			eventBus.emit({ command: 'init', error, type: 'command:error' });
+			return { error, ok: false };
+		}
 		const current = ensureSession();
 		let run = starting;
 		if (run === null) {

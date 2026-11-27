@@ -28,5 +28,8 @@ export const policyPacks = function policyPacks(
 				...config,
 				session: { backendURL: projectUrl, ...options },
 			}),
+		hasOwnBackend: Boolean(
+			options.backendURL || options.transport || options.policy
+		),
 	};
 };
