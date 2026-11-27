@@ -126,6 +126,7 @@ export { activateGatedScripts } from './browser/activate-gated-scripts';
 export {
 	boot,
 	setIABPromptRendererLoaderForTest,
+	setSessionSurfacesLoaderForTest,
 	syncBannerVisibility,
 } from './boot-client-engine';
 export { registerIAB } from './register-iab';

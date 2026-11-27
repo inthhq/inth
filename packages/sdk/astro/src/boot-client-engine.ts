@@ -27,6 +27,8 @@ import { getEventDispatcher as getRuntimeEventDispatcher } from '@inth/sdk/event
 import type { RuntimeEventDispatcherOptions } from '@inth/sdk/events';
 import { isIABConfigured } from '@inth/sdk/runtime';
 import type { RuntimeContract, RuntimeIABOptions } from '@inth/sdk/runtime';
+import { importChunk } from '@inth/sdk/runtime/import-chunk';
+import { EARLY_TAP_ROOT, earlyTapQueue } from '@inth/sdk/runtime/page-globals';
 import { createSessionRuntimeWith } from '@inth/sdk/runtime/session';
 import { getKernelSession, onKernelSession } from '@inth/sdk/session';
 import { SCRIPT_TAG_GATE_ATTRIBUTES } from '@inth/sdk/surface-actions/plain-scripts';
@@ -63,6 +65,8 @@ import {
 } from './browser/read-page-nonce';
 import type * as IABPromptRenderer from './browser/render-iab-prompt-into-slot';
 import { reportUnhashedScripts } from './browser/report-unhashed-scripts';
+import { unhideEarlyTap } from './browser/schedule-deferred-engine';
+import type * as SessionSurfacesModule from './browser/session-surfaces';
 import type { SessionSurfaces } from './browser/session-surfaces';
 import { resetDialogWarming } from './browser/warm-dialog';
 import type {
@@ -315,6 +319,26 @@ const buildRuntimeOverrides = function buildRuntimeOverrides(
 	return Object.keys(overrides).length > 0 ? overrides : undefined;
 };
 
+const loadDefaultSessionSurfaces = (): Promise<typeof SessionSurfacesModule> =>
+	import('./browser/session-surfaces');
+
+let loadSessionSurfaces = loadDefaultSessionSurfaces;
+
+/**
+ * Replaces how the session-surfaces chunk is loaded, so a test can hold or
+ * fail it. Call with no argument to restore the real one.
+ *
+ * Tests only.
+ *
+ * @internal
+ */
+export const setSessionSurfacesLoaderForTest =
+	function setSessionSurfacesLoaderForTest(
+		loader?: () => Promise<typeof SessionSurfacesModule>
+	): void {
+		loadSessionSurfaces = loader ?? loadDefaultSessionSurfaces;
+	};
+
 // oxlint-disable-next-line max-lines-per-function, complexity -- One cohesive lifecycle for the page client.
 const createClient = function createClient(
 	options: InthResolvedOptions,
@@ -424,47 +448,114 @@ const createClient = function createClient(
 	const externalSession = extension.session ?? null;
 	let activeSession: AstroConsentSession | null = externalSession;
 	let pendingSurfaces: Promise<SessionSurfaces | null> | null = null;
+	let disarmSurfaceTapRetry: (() => void) | null = null;
+	const pendingSurfaceActions: string[] = [];
+
+	const importSessionSurfaces = (): Promise<typeof SessionSurfacesModule> =>
+		importChunk(loadSessionSurfaces, (module) =>
+			typeof module.attachSessionSurfaces === 'function' ? module : undefined
+		);
+
+	const armSurfaceTapRetry = (retry: () => void): void => {
+		if (disarmSurfaceTapRetry || disposed) {
+			return;
+		}
+		const onClick = (event: Event): void => {
+			const button = (event.target as Element | null)?.closest?.(
+				`${EARLY_TAP_ROOT} [data-action]`
+			);
+			if (!button || disposed) {
+				return;
+			}
+			disarmSurfaceTapRetry?.();
+			if (!earlyTapQueue()?.taps) {
+				const action = button.getAttribute('data-action');
+				if (action) {
+					pendingSurfaceActions.push(action);
+				}
+			}
+			retry();
+		};
+		document.addEventListener('click', onClick, true);
+		disarmSurfaceTapRetry = (): void => {
+			document.removeEventListener('click', onClick, true);
+			disarmSurfaceTapRetry = null;
+		};
+	};
 
 	const startSurfaces = (session: AstroConsentSession): void => {
+		activeSession = session;
 		if (disposed || pendingSurfaces) {
 			return;
 		}
-		activeSession = session;
-		pendingSurfaces = (async () => {
-			const { attachSessionSurfaces } =
-				await import('./browser/session-surfaces');
-			if (disposed) {
+		disarmSurfaceTapRetry?.();
+		const attempt = (async (): Promise<SessionSurfaces | null> => {
+			try {
+				const { attachSessionSurfaces } = await importSessionSurfaces();
+				if (disposed) {
+					return null;
+				}
+				const attached = attachSessionSurfaces(session, {
+					branding: () => runtime.kernel.getSnapshot().branding,
+					dialogOpen: () => runtime.kernel.getSnapshot().activeUI === 'dialog',
+					host: {
+						closeSettings: () => {
+							// oxlint-disable-next-line no-use-before-define -- `client` is initialized before any user click.
+							client.closeDialog();
+						},
+						openSettings: () => {
+							// oxlint-disable-next-line no-use-before-define -- `client` is initialized before any user click.
+							void client.openDialog('preferences');
+						},
+					},
+					kernel: runtime.kernel,
+					nonce: pageNonce ?? readPageNonce(),
+					options,
+					suppressBanner: () => {
+						const sessionView = session as unknown as {
+							policy?: { adapters?: readonly { kind: string }[] } | null;
+							firstLayer?: string;
+						};
+						return (
+							iabOwnsFirstLayer(runtime.kernel.getSnapshot()) ||
+							(isIabPolicy(sessionView.policy) &&
+								sessionView.firstLayer === 'choice')
+						);
+					},
+				});
+				for (const action of pendingSurfaceActions.splice(0)) {
+					if (action === 'accept') {
+						void attached.legacy.press('accept-all');
+					} else if (action === 'reject') {
+						void attached.legacy.press('reject-all');
+					} else if (action === 'customize') {
+						document
+							.querySelector<HTMLElement>(
+								'[data-testid="consent-banner-customize-button"]'
+							)
+							?.click();
+					} else if (action === 'dismiss') {
+						document
+							.querySelector<HTMLElement>(
+								'[data-testid="consent-banner-dismiss-button"]'
+							)
+							?.click();
+					}
+				}
+				return attached;
+			} catch (error) {
+				if (pendingSurfaces === attempt) {
+					pendingSurfaces = null;
+				}
+				if (!disposed) {
+					unhideEarlyTap();
+					armSurfaceTapRetry(() => startSurfaces(session));
+					console.warn('@inth/astro: the consent banner failed to load.', error);
+				}
 				return null;
 			}
-			return attachSessionSurfaces(session, {
-				branding: () => runtime.kernel.getSnapshot().branding,
-				dialogOpen: () => runtime.kernel.getSnapshot().activeUI === 'dialog',
-				host: {
-					closeSettings: () => {
-						// oxlint-disable-next-line no-use-before-define -- `client` is initialized before any user click.
-						client.closeDialog();
-					},
-					openSettings: () => {
-						// oxlint-disable-next-line no-use-before-define -- `client` is initialized before any user click.
-						void client.openDialog('preferences');
-					},
-				},
-				kernel: runtime.kernel,
-				nonce: pageNonce ?? readPageNonce(),
-				options,
-				suppressBanner: () => {
-					const sessionView = session as unknown as {
-						policy?: { adapters?: readonly { kind: string }[] } | null;
-						firstLayer?: string;
-					};
-					return (
-						iabOwnsFirstLayer(runtime.kernel.getSnapshot()) ||
-						(isIabPolicy(sessionView.policy) &&
-							sessionView.firstLayer === 'choice')
-					);
-				},
-			});
 		})();
+		pendingSurfaces = attempt;
 	};
 
 	let stopKernelSession: (() => void) | null = null;
@@ -477,10 +568,12 @@ const createClient = function createClient(
 	}
 
 	const getSurfaces = async (): Promise<SessionSurfaces | null> => {
-		if (!pendingSurfaces) {
-			const existing = getKernelSession(runtime.kernel);
+		if (!pendingSurfaces && !disposed) {
+			const existing =
+				activeSession ??
+				(getKernelSession(runtime.kernel) as AstroConsentSession | null);
 			if (existing) {
-				startSurfaces(existing as unknown as AstroConsentSession);
+				startSurfaces(existing);
 			}
 		}
 		return pendingSurfaces ? await pendingSurfaces : null;
@@ -618,7 +711,19 @@ const createClient = function createClient(
 			detachPageSwapListeners();
 			stopKernelSession?.();
 			stopKernelSession = null;
-			void (async () => (await pendingSurfaces)?.dispose())();
+			disarmSurfaceTapRetry?.();
+			pendingSurfaceActions.length = 0;
+			const inflightSurfaces = pendingSurfaces;
+			pendingSurfaces = null;
+			if (inflightSurfaces) {
+				void (async () => {
+					try {
+						(await inflightSurfaces)?.dispose();
+					} catch {
+						// Load failure already reported by startSurfaces.
+					}
+				})();
+			}
 			releaseBlocking?.();
 			void dialog?.destroy();
 			dialog = null;
