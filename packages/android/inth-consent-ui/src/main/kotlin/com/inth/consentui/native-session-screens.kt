@@ -572,9 +572,17 @@ internal class NativeEnvelopeController(
             "save" -> {
                 val draftCopy = staged.toMap()
                 val viewsCopy = stagedViews.toMap()
+                val shownCapture = shown?.capture
                 scope.launch {
                     val result = withContext(io) {
-                        session.save(SaveOptions(source = ActSource.DIALOG, draft = draftCopy, views = viewsCopy))
+                        session.save(
+                            SaveOptions(
+                                source = ActSource.DIALOG,
+                                view = shownCapture,
+                                draft = draftCopy,
+                                views = viewsCopy,
+                            ),
+                        )
                     }
                     answer(id, result, result.ok)
                     if (result.ok) {
