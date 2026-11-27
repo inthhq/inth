@@ -535,39 +535,231 @@ enum SessionCommands {
         }
     }
 
+    private static func defersToOperationSwitches(
+        _ policy: Policy.ResolvedPolicy,
+        env: Policy.Envelope,
+        control: Policy.Control
+    ) -> Bool {
+        guard case let .purposeSwitch(purposes, _, _) = control.payload,
+              let q = purposes.first
+        else { return false }
+        return PolicyGateEngine.grantGranularity(policy, purpose: q) == .operation
+            && hasOperationSwitches(env, purposeId: control.id)
+    }
+
+    private static func alreadyRefusedInState(
+        _ state: Policy.SessionState,
+        control: Policy.Control
+    ) -> Bool {
+        let scope = control.scope
+        switch control.payload {
+        case .purposeSwitch:
+            return state.refusals.contains {
+                $0.scope == scope && $0.activity == nil && $0.target == control.id
+            }
+        case let .operationSwitch(parent, operation, _, purposes, _, _, _, _, _):
+            var purposeKeys = Set(purposes.map { "\(purposePrefix)\($0.rawValue)" })
+            purposeKeys.insert(parent)
+            return state.refusals.contains {
+                $0.scope == scope
+                    && $0.activity == nil
+                    && ($0.target == operation || purposeKeys.contains($0.target))
+            }
+        case let .separateSwitch(_, operation, purposes, _, activity, _, _, _, _):
+            guard let purpose = purposes.first else { return false }
+            let purposeKey = "\(purposePrefix)\(purpose.rawValue)"
+            return state.refusals.contains { r in
+                r.scope == scope && (
+                    (r.activity == activity && r.target == operation && r.purpose == purpose)
+                        || (r.activity == nil && (r.target == operation || r.target == purposeKey))
+                )
+            }
+        default:
+            return false
+        }
+    }
+
+    private static func isSyntheticOperation(_ policy: Policy.ResolvedPolicy, key: String) -> Bool {
+        policy.operations.first(where: { $0.key == key })?.synthetic == true
+    }
+
+    private static func hasOrdinaryConsentForPurpose(
+        _ policy: Policy.ResolvedPolicy,
+        purpose: Policy.Purpose
+    ) -> Bool {
+        policy.operations.contains { op in
+            !op.synthetic && policy.constraints.contains { c in
+                c.operation == op.key
+                    && c.purpose == purpose
+                    && c.requirement == .consent
+                    && !c.separate
+            }
+        }
+    }
+
+    private static func isUntouchedSwitchKind(_ kind: Policy.ControlKind) -> Bool {
+        kind == .purposeSwitch || kind == .operationSwitch || kind == .separateSwitch
+    }
+
+    private static func isPreselected(_ control: Policy.Control) -> Bool {
+        switch control.payload {
+        case let .purposeSwitch(_, _, preselected):
+            return preselected == true
+        case let .operationSwitch(_, _, _, _, _, _, preselected, _, _):
+            return preselected == true
+        default:
+            return false
+        }
+    }
+
+    private static func excludedOperationKeys(
+        _ env: Policy.Envelope,
+        excluded: Set<String>
+    ) -> Set<String> {
+        var out = Set<String>()
+        for control in env.controls {
+            if case let .operationSwitch(_, operation, _, _, _, _, _, _, _) = control.payload,
+               excluded.contains(control.id)
+            {
+                out.insert(operation)
+            }
+        }
+        return out
+    }
+
+    private static func isUntouchedOffSwitch(
+        _ policy: Policy.ResolvedPolicy,
+        state: Policy.SessionState,
+        env: Policy.Envelope,
+        control: Policy.Control,
+        excluded: Set<String>,
+        excludedOperations: Set<String>
+    ) -> Bool {
+        guard isUntouchedSwitchKind(control.kind),
+              !excluded.contains(control.id),
+              !isDisabled(control),
+              controlValue(control) == .unanswered,
+              !isPreselected(control)
+        else { return false }
+        if defersToOperationSwitches(policy, env: env, control: control) {
+            return false
+        }
+        if case let .operationSwitch(parent, operation, _, _, _, _, _, _, _) = control.payload,
+           excluded.contains(parent) || excludedOperations.contains(operation)
+        {
+            return false
+        }
+        return !alreadyRefusedInState(state, control: control)
+    }
+
+    private static func refusalDecisionsForControl(
+        _ policy: Policy.ResolvedPolicy,
+        control: Policy.Control
+    ) -> [SessionDecision] {
+        switch control.payload {
+        case let .purposeSwitch(purposes, _, _):
+            guard let q = purposes.first, hasOrdinaryConsentForPurpose(policy, purpose: q) else {
+                return []
+            }
+            return [makeDecision(policy, operation: "\(purposePrefix)\(q.rawValue)", purpose: q, value: false)]
+        case let .operationSwitch(_, key, _, _, _, _, _, _, _):
+            guard !isSyntheticOperation(policy, key: key) else { return [] }
+            return consentPurposes(policy, key: key).map {
+                makeDecision(policy, operation: key, purpose: $0, value: false)
+            }
+        case let .separateSwitch(_, op, purposes, _, activity, _, _, _, _):
+            guard let q = purposes.first, !isSyntheticOperation(policy, key: op) else { return [] }
+            return [makeDecision(policy, operation: op, purpose: q, value: false, activity: activity)]
+        default:
+            return []
+        }
+    }
+
+    private static func untouchedRefusalDecisions(
+        _ policy: Policy.ResolvedPolicy,
+        state: Policy.SessionState,
+        env: Policy.Envelope,
+        excluded: Set<String>
+    ) -> [SessionDecision] {
+        let excludedOperations = excludedOperationKeys(env, excluded: excluded)
+        var out: [SessionDecision] = []
+        for control in env.controls {
+            if isUntouchedOffSwitch(
+                policy,
+                state: state,
+                env: env,
+                control: control,
+                excluded: excluded,
+                excludedOperations: excludedOperations
+            ) {
+                out.append(contentsOf: refusalDecisionsForControl(policy, control: control))
+            }
+        }
+        return out
+    }
+
     static func saveActs(
         _ policy: Policy.ResolvedPolicy,
         state: Policy.SessionState,
         env: Policy.Envelope,
         draft: [(id: String, value: Bool)],
         controlId: String = "save",
-        includePreselected: Bool? = nil,
-        excludedPreselected: Set<String>? = nil
+        includeUntouched: Bool? = nil,
+        excludedUntouched: Set<String>? = nil
     ) -> [SessionActDraft] {
-        let shouldIncludePreselected = includePreselected ?? (controlId == "save")
+        let shouldIncludeUntouched = includeUntouched ?? (controlId == "save")
         var off: [SessionDecision] = []
+        var coveringOff: [SessionDecision] = []
         var on: [SessionDecision] = []
+        var objectOff: [SessionActDraft] = []
+        var objectOn: [SessionActDraft] = []
         for (id, value) in draft {
             guard let control = env.controls.first(where: { $0.id == id }) else { continue }
             if isDisabled(control) { continue }
             if let current = controlValue(control), current != .unanswered {
                 let saved = (current == .bool(true))
-                if value == saved { continue }
+                if value == saved {
+                    if !value, control.kind != .objectionSwitch {
+                        coveringOff.append(contentsOf: switchDecisions(policy, state: state, env: env, control: control, value: false))
+                    }
+                    continue
+                }
+            }
+            if control.kind == .objectionSwitch {
+                if value {
+                    objectOn.append(contentsOf: objectionActs(control: control, value: true))
+                } else {
+                    objectOff.append(contentsOf: objectionActs(control: control, value: false))
+                }
+                continue
             }
             let decisions = switchDecisions(policy, state: state, env: env, control: control, value: value)
             if value {
                 on.append(contentsOf: decisions)
             } else {
                 off.append(contentsOf: decisions)
+                coveringOff.append(contentsOf: decisions)
             }
         }
-        let excluded = excludedPreselected ?? Set(draft.map(\.id))
-        let candidates = shouldIncludePreselected
+        let excluded = excludedUntouched ?? Set(draft.map(\.id))
+        if shouldIncludeUntouched {
+            let untouchedRefusals = untouchedRefusalDecisions(
+                policy,
+                state: state,
+                env: env,
+                excluded: excluded
+            )
+            off.append(contentsOf: untouchedRefusals)
+            coveringOff.append(contentsOf: untouchedRefusals)
+        }
+        let candidates = shouldIncludeUntouched
             ? on + preselectedDecisions(policy, state: state, env: env, excluded: excluded)
             : on
-        let keptOn = dropCoveredByRefusals(policy, expanding: candidates, off: off)
+        let keptOn = dropCoveredByRefusals(policy, expanding: candidates, off: coveringOff)
         return restrictiveActs(state: state, env: env, decisions: off, control: controlId)
+            + objectOff
             + grantAct(keptOn, control: controlId)
+            + objectOn
     }
 
     /// Repeat save for adapter-only changes (e.g. TCF vendor toggles when no mapped
