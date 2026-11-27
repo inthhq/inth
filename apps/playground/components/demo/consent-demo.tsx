@@ -2,8 +2,7 @@
 
 import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogTriggerToolbar,
+	ConsentBannerTriggerToolbar,
 	InthProvider,
 	hosted,
 } from '@inth/react';
@@ -500,12 +499,11 @@ export const ConsentDemo = () => {
 					</div>
 
 					<ConsentBanner />
-					<ConsentDialog />
 					<DevelopmentDevTools />
 					{/* The IAB banner carries its own resurface control, and a none
 					    rule with no added rights owes no control at all. */}
 					{scenario.showsTriggerToolbar ? (
-						<ConsentDialogTriggerToolbar
+						<ConsentBannerTriggerToolbar
 							ariaLabel="Privacy controls"
 							defaultPosition="bottom-right"
 							persistPosition={false}

@@ -2,7 +2,6 @@
 
 import {
 	ConsentBanner,
-	ConsentDialog,
 	InthProvider,
 	ConsentWidget,
 	useConsentDraft,
@@ -286,10 +285,7 @@ const HeadlessPreferences = ({ variant }: { variant: DemoVariant }) => {
 
 const DemoSurface = ({ variant }: { variant: DemoVariant }) =>
 	variant === 'default' ? (
-		<>
-			<ConsentBanner legalLinks={['privacyPolicy', 'termsOfService']} />
-			<ConsentDialog />
-		</>
+		<ConsentBanner legalLinks={['privacyPolicy', 'termsOfService']} />
 	) : (
 		<>
 			<HeadlessBanner variant={variant} />

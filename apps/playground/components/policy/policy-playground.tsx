@@ -2,8 +2,7 @@
 
 import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogTriggerToolbar,
+	ConsentBannerTriggerToolbar,
 	InthProvider,
 	useSnapshot,
 } from '@inth/react';
@@ -1607,7 +1606,7 @@ export const PolicyPlayground = () => {
 											/>
 										) : null}
 										{showToolbar && form.model !== 'iab' ? (
-											<ConsentDialogTriggerToolbar
+											<ConsentBannerTriggerToolbar
 												ariaLabel="Playground privacy controls"
 												defaultPosition="bottom-right"
 												persistPosition={false}
@@ -1636,10 +1635,7 @@ export const PolicyPlayground = () => {
 												<IABConsentDialog />
 											</IABProvider>
 										) : (
-											<>
-												<ConsentBanner />
-												<ConsentDialog />
-											</>
+											<ConsentBanner />
 										)}
 									</InthProvider>
 								) : (

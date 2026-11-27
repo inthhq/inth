@@ -2,8 +2,7 @@
 
 import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogTrigger,
+	ConsentBannerTrigger,
 	InthProvider,
 	hosted,
 } from '@inth/react';
@@ -236,8 +235,7 @@ export const ConsentManager = ({ children }: ConsentManagerProps) => {
 						<IABConsentBanner />
 						<IABConsentDialog />
 					</IABProvider>
-					<ConsentDialogTrigger />
-					<ConsentDialog />
+					<ConsentBannerTrigger />
 				</>
 			) : null}
 			{children}

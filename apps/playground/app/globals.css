@@ -159,3 +159,67 @@
 		line-height: 1.1;
 	}
 }
+
+/* Code panels on /showcase. Token classes come from showcase/highlight.ts. */
+.showcase-code pre {
+	margin: 0;
+	padding: 1rem;
+	min-width: max-content;
+	font-family: var(--font-geist-mono), ui-monospace, monospace;
+	tab-size: 2;
+	color: #24292f;
+}
+
+.showcase-code .tok-comment {
+	color: #6e7781;
+	font-style: italic;
+}
+.showcase-code .tok-string {
+	color: #0a3069;
+}
+.showcase-code .tok-keyword {
+	color: #cf222e;
+}
+.showcase-code .tok-tag {
+	color: #116329;
+}
+.showcase-code .tok-attr {
+	color: #0550ae;
+}
+.showcase-code .tok-prop {
+	color: #953800;
+}
+.showcase-code .tok-fn {
+	color: #8250df;
+}
+.showcase-code .tok-number {
+	color: #0550ae;
+}
+
+.dark .showcase-code pre {
+	color: #e6edf3;
+}
+.dark .showcase-code .tok-comment {
+	color: #8b949e;
+}
+.dark .showcase-code .tok-string {
+	color: #a5d6ff;
+}
+.dark .showcase-code .tok-keyword {
+	color: #ff7b72;
+}
+.dark .showcase-code .tok-tag {
+	color: #7ee787;
+}
+.dark .showcase-code .tok-attr {
+	color: #79c0ff;
+}
+.dark .showcase-code .tok-prop {
+	color: #ffa657;
+}
+.dark .showcase-code .tok-fn {
+	color: #d2a8ff;
+}
+.dark .showcase-code .tok-number {
+	color: #79c0ff;
+}

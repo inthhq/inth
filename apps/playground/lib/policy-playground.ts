@@ -897,10 +897,10 @@ export const buildProviderSnippet = function buildProviderSnippet(
 		? `, presentation: ${JSON.stringify(presentation)}`
 		: '';
 	const componentImports = options.toolbar
-		? 'ConsentBanner, ConsentDialog, ConsentDialogTriggerToolbar, InthProvider'
-		: 'ConsentBanner, ConsentDialog, InthProvider';
+		? 'ConsentBanner, ConsentBannerTriggerToolbar, InthProvider'
+		: 'ConsentBanner, InthProvider';
 	const toolbarLine = options.toolbar
-		? '\n    <ConsentDialogTriggerToolbar showWhen="after-consent" />'
+		? '\n    <ConsentBannerTriggerToolbar showWhen="after-consent" />'
 		: '';
 	const rulesBlock = recommended
 		? `${RECOMMENDED_PACK_COMMENT}\n`
@@ -917,8 +917,7 @@ ${rulesBlock}
 export const Providers = ({ children }) => (
   <InthProvider options={{ mode: ${mode}${presentationOption} }}>
     {children}
-    <ConsentBanner />
-    <ConsentDialog />${toolbarLine}
+    <ConsentBanner />${toolbarLine}
   </InthProvider>
 );`;
 };

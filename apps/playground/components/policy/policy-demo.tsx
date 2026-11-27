@@ -2,7 +2,6 @@
 
 import {
 	ConsentBanner,
-	ConsentDialog,
 	InthProvider,
 	hosted,
 	useInit,
@@ -900,7 +899,6 @@ export const PolicyDemo = () => {
 						<IABConsentBanner />
 						<IABConsentDialog />
 					</IABProvider>
-					<ConsentDialog />
 				</InthProvider>
 			</div>
 		</main>
