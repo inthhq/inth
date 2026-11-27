@@ -110,7 +110,7 @@ export const createConsentProvider = function createConsentProvider(
 		return (
 			<DeferredConsentShell<EngineModule>
 				boot={{ s: deferPlan.pending }}
-				defer={deferPlan.firstPaint.firstLayer !== 'none'}
+				defer={deferPlan.hydrating && deferPlan.firstPaint.firstLayer !== 'none'}
 				live={liveRootKey({ options })}
 				loadEngine={loadEngine}
 				options={{ ...options, firstPaint: deferPlan.firstPaint }}

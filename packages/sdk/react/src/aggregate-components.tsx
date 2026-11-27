@@ -9,13 +9,11 @@ import { useEffect } from 'react';
 import type { ComponentType } from 'react';
 
 import type { ConsentDialogProps } from './components/dialog/panel.model';
-import type { OptInConfirmationProps } from './components/opt-in-confirmation';
 import type {
 	OptOutConfirmationCompoundComponent,
 	OptOutConfirmationProps,
 } from './components/opt-out-confirmation';
 import type { ConsentDialogTriggerProps } from './components/panel-trigger';
-import { requestReceiptFocus } from './components/parts/receipt-focus.model';
 import type {
 	ConsentWidgetCompoundComponent,
 	ConsentWidgetProps,
@@ -27,8 +25,6 @@ import { useActiveUI, useModel } from './hooks';
 import { useIABPolicyGuard } from './hooks/use-iab-policy-guard';
 import {
 	useHasOptOutConfirmationHost,
-	useOptInConfirmationHost,
-	useOptInConfirmationOpen,
 	useOptOutConfirmationOpen,
 } from './hooks/use-opt-out';
 import { useIdleDialogWarming } from './use-idle-dialog-warming';
@@ -65,14 +61,6 @@ const optOutConfirmationModule = createDeferredModule(async () => {
 		() => import('./components/opt-out-confirmation'),
 		(module) =>
 			typeof module.OptOutConfirmation === 'function' ? module : undefined
-	);
-});
-const optInConfirmationModule = createDeferredModule(async () => {
-	void preloadSurfaceSheets(PARTS_SHEETS);
-	return await importChunk(
-		() => import('./components/opt-in-confirmation'),
-		(module) =>
-			typeof module.OptInConfirmation === 'function' ? module : undefined
 	);
 });
 const lazyWidgetExport = (name: string) =>
@@ -136,23 +124,7 @@ const LazyConsentWidgetComponent = widgetModule.component(
 const LazyOptOutConfirmationComponent = optOutConfirmationModule.component(
 	(module) => module.OptOutConfirmation
 );
-const LazyOptInConfirmationComponent = optInConfirmationModule.component(
-	(module) => module.OptInConfirmation
-);
 
-const LazyOptInConfirmationHost = (props: OptInConfirmationProps) => {
-	const active = useOptInConfirmationHost();
-	if (!active) {
-		return null;
-	}
-	return <LazyOptInConfirmationComponent {...props} />;
-};
-
-/**
- * Whether the dialog can render now: its `models` allow the policy's model,
- * and a controlled `open={false}` does not keep it hidden. Only then can it
- * take the opt-out confirmation over.
- */
 const canDialogShow = (
 	{ models, open }: ConsentDialogProps,
 	model: ReturnType<typeof useModel>
@@ -160,21 +132,13 @@ const canDialogShow = (
 	(!models || model === null || models.includes(model)) && open !== false;
 
 const LazyConsentDialog = (props: ConsentDialogProps) => {
-	// A policy that needs <IABProvider> fails loudly wherever the dialog is
-	// mounted, open or not, as the banner does.
 	useIABPolicyGuard();
 	const kernel = useKernel();
 	const activeUI = useActiveUI();
 	const confirmationOpen = useOptOutConfirmationOpen();
 	const hasStandaloneConfirmation = useHasOptOutConfirmationHost();
-	const optInConfirmationOpen = useOptInConfirmationOpen();
 	useWarmableDialog();
-	// A shown banner can open the dialog at any moment, whatever renders it.
 	useIdleDialogWarming(activeUI === 'banner');
-	// The dialog confirms an opt-out on its receipt: the opt-out confirmation
-	// (after a revocation reload, or from a one-click opt-out link) opens the
-	// dialog there instead. A standalone `OptOutConfirmation` the host
-	// mounted still shows it itself.
 	const model = useModel();
 	const embeddedConfirmation = confirmationOpen && !hasStandaloneConfirmation;
 	const dialogCanShow = canDialogShow(props, model);
@@ -183,8 +147,6 @@ const LazyConsentDialog = (props: ConsentDialogProps) => {
 		if (!adoptConfirmation) {
 			return;
 		}
-		requestReceiptFocus(kernel);
-		// Opening the dialog closes the confirmation.
 		showConsentSurface(kernel, 'dialog');
 	}, [adoptConfirmation, kernel]);
 	const triggerProps = resolveTriggerProps(props.showTrigger);
@@ -199,14 +161,6 @@ const LazyConsentDialog = (props: ConsentDialogProps) => {
 				// closed, so the confirmation shows on its own.
 				<LazyOptOutConfirmationComponent
 					embedded
-					noStyle={props.noStyle}
-					disableAnimation={props.disableAnimation}
-					scrollLock={props.scrollLock}
-					trapFocus={props.trapFocus}
-				/>
-			) : null}
-			{optInConfirmationOpen ? (
-				<LazyOptInConfirmationHost
 					noStyle={props.noStyle}
 					disableAnimation={props.disableAnimation}
 					scrollLock={props.scrollLock}

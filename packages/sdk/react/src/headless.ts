@@ -1,6 +1,6 @@
 /**
  * `@inth/react/headless` — hooks for building your own consent UI on the
- * kernel, without the prebuilt components or their CSS.
+ * policies session, without the prebuilt components or their CSS.
  *
  * Pair with `InthProvider` from `@inth/react` (or `@inth/react/provider`).
  */
@@ -10,15 +10,6 @@ export {
 	detectBrowserLanguage,
 	mergeTranslationConfigs,
 	prepareTranslationConfig,
-	resolveActionLabels,
-	resolveOptOut,
-	resolveOptOutCopy,
-	resolveOptOutLink,
-	resolveOptOutReceipt,
-	resolveOptOutReceiptSentence,
-	resolveOptOutState,
-	resolvePreferenceControlLabels,
-	resolvePromptCopy,
 } from '@inth/sdk/engine';
 export type {
 	OptOutLinkIcon,
@@ -37,7 +28,6 @@ export type {
 	PromptCopy,
 	ResolvedOptOutLink,
 	ResolvedOptOutState,
-	ResolvedVendor,
 } from '@inth/sdk/engine';
 export {
 	type ConsentLabels,
@@ -67,12 +57,7 @@ export {
 	useHeadlessConsentUI,
 } from './component-hooks/use-headless-consent-ui';
 export { useTranslations } from './component-hooks/use-translations';
-export { useVendorsListedUnder } from './component-hooks/use-vendors-listed-under';
 export { useBannerCopy } from './components/prompt/use-banner-copy';
-export {
-	StreamedConsentSurface,
-	type StreamedConsentSurfaceProps,
-} from './components/shared/streamed-consent-surface';
 export { useColorScheme } from './hooks/use-color-scheme';
 export { useFocusTrap } from './hooks/use-focus-trap';
 export { useIABPolicyGuard } from './hooks/use-iab-policy-guard';
@@ -89,6 +74,7 @@ export {
 	type ConsentSessionProviderProps,
 } from './session/consent-session-provider';
 export {
+	type SessionControl,
 	useConsentSession,
 	useControl,
 	useEnvelope,
@@ -96,5 +82,4 @@ export {
 	useHas,
 	useText,
 } from './session/hooks';
-// IAB headless hook lives on the `@inth/react/iab` subpath.
 export type { ReactUIOptions } from './types/react-ui-options.model';

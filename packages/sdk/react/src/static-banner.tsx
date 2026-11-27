@@ -6,7 +6,6 @@
  * @internal
  */
 
-import { pendingBootSnapshot } from '@inth/sdk/runtime/deferred-boot';
 import { firstPaintPayload } from '@inth/sdk/session';
 import type { FirstPaint, FirstPaintPayload } from '@inth/sdk/session';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -20,7 +19,8 @@ import { ConsentBanner } from './components/prompt/index';
 import { PromptContainersContext } from './components/prompt/prompt';
 import type { PromptContainers } from './components/prompt/prompt';
 import { BANNER_SHEETS, BannerSurface } from './components/prompt/strip';
-import { DeferredConsentShell } from './deferred/deferred-consent-shell';
+import { InthProvider } from './provider';
+import { testing } from './testing';
 
 interface StaticSheet {
 	id: string;
@@ -73,11 +73,6 @@ const EAGER_CONTAINERS: PromptContainers = {
 	drawer: DrawerSurface,
 };
 
-const never = (): Promise<never> =>
-	new Promise(() => {
-		// The engine never loads at build time.
-	});
-
 /**
  * The stock banner's HTML for a visitor with a resolved policies first paint.
  *
@@ -94,21 +89,18 @@ export const renderStaticBanner = function renderStaticBanner(
 	if (fp.firstLayer !== 'choice' || !fp.surface) {
 		return undefined;
 	}
-	const snapshot = pendingBootSnapshot({ gpc: fp.gpc });
 	const html = renderToStaticMarkup(
-		<DeferredConsentShell<never>
-			boot={{ s: snapshot }}
-			defer
-			loadEngine={never}
-			options={{ firstPaint: fp, styles: false }}
-			prefetch={undefined}
-			renderEngine={() => null}
-			slotAfterMount
+		<InthProvider
+			options={{
+				firstPaint: fp,
+				mode: testing(),
+				styles: false,
+			}}
 		>
 			<PromptContainersContext.Provider value={EAGER_CONTAINERS}>
 				<ConsentBanner />
 			</PromptContainersContext.Provider>
-		</DeferredConsentShell>
+		</InthProvider>
 	);
 	return html.includes('data-testid="consent-banner-root"') &&
 		!html.includes('data-flow="all-in-one"')

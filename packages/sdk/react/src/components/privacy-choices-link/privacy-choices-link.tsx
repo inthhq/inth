@@ -33,7 +33,11 @@ export interface PrivacyChoicesLinkProps extends Omit<
 const sessionPrivacyChoicesLink = function sessionPrivacyChoicesLink(
 	session: SessionSurface
 ): { icon: boolean; label: string } | null {
-	if (!session.settings) {
+	const hasControls =
+		session.rightEntries.length > 0 ||
+		session.rowViews.length > 0 ||
+		(session.settings?.orderedActions.length ?? 0) > 0;
+	if (!hasControls) {
 		return null;
 	}
 	const rights = [
