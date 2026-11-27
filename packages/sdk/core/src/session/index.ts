@@ -141,3 +141,8 @@ export {
 	sameVendorChoice,
 	trimTrailingSlash,
 } from './client-state';
+export {
+	type StaticManifestModuleOptions,
+	createStaticV3ManifestModule,
+	loadStaticV3Manifest,
+} from './static-manifest';

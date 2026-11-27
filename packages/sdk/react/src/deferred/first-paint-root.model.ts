@@ -9,7 +9,7 @@
  *
  * @internal
  */
-import type { InthProviderMode } from '@inth/react/provider';
+import type { InthProviderMode } from '../provider';
 import type {
 	AllConsentNames,
 	HasCondition,
