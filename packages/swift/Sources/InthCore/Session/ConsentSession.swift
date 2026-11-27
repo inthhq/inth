@@ -212,7 +212,11 @@ public final class ConsentSession: @unchecked Sendable {
     }
 
     public var currentPendingLifts: [SessionPendingLift] {
-        lock.withLock { pendingLiftsLocked(scope: .device) }
+        lock.withLock {
+            let device = pendingLiftsLocked(scope: .device)
+            guard identityToken != nil else { return device }
+            return device + pendingLiftsLocked(scope: .knownPerson)
+        }
     }
 
     public func pendingLifts(for scope: Policy.Scope = .device) -> [SessionPendingLift] {
@@ -444,6 +448,15 @@ public final class ConsentSession: @unchecked Sendable {
     }
 
     public func identify(_ token: String) async {
+        if token.isEmpty {
+            let hadIdentity: Bool = lock.withLock {
+                guard identityToken != nil || personState != nil else { return false }
+                clearIdentityStateLocked()
+                return true
+            }
+            if hadIdentity { recompute() }
+            return
+        }
         let shouldContinue = lock.withLock { () -> Bool in
             if policiesUnconfigured { return false }
             if knownPersonUnavailable {
@@ -467,14 +480,25 @@ public final class ConsentSession: @unchecked Sendable {
     }
 
     public func signOut() {
-        lock.withLock {
-            identityToken = nil
-            account = nil
-            personState = nil
-            awaiting.remove(.knownPerson)
-            refreshServerLocked()
+        let hadIdentity: Bool = lock.withLock {
+            guard identityToken != nil || personState != nil else { return false }
+            clearIdentityStateLocked()
+            return true
         }
-        recompute()
+        if hadIdentity { recompute() }
+    }
+
+    func clearIdentityStateLocked() {
+        stateSeq += 1
+        identityToken = nil
+        account = nil
+        personState = nil
+        personGen = 0
+        awaiting.remove(.knownPerson)
+        for (key, memory) in lifts where memory.scope == .knownPerson {
+            lifts.removeValue(forKey: key)
+        }
+        refreshServerLocked()
     }
 
     public func clear() async {
@@ -672,6 +696,7 @@ public final class ConsentSession: @unchecked Sendable {
         enum ConfirmPrep {
             case fail(SessionPressFailure)
             case ready(
+                effectiveScope: Policy.Scope,
                 env: Policy.Envelope,
                 control: Policy.Control,
                 right: String,
@@ -681,15 +706,25 @@ public final class ConsentSession: @unchecked Sendable {
         }
 
         let prep: ConfirmPrep = lock.withLock {
-            guard view != nil, let env = envelopeForLocked(scope: scope) else {
+            let effectiveScope: Policy.Scope
+            if scope == .device,
+               identityToken != nil,
+               !pendingLiftsLocked(scope: .device).contains(where: { $0.requestId == requestId }),
+               pendingLiftsLocked(scope: .knownPerson).contains(where: { $0.requestId == requestId })
+            {
+                effectiveScope = .knownPerson
+            } else {
+                effectiveScope = scope
+            }
+            guard view != nil, let env = envelopeForLocked(scope: effectiveScope) else {
                 return .fail(.policyPending)
             }
-            guard let pending = pendingLiftsLocked(scope: scope).first(where: { $0.requestId == requestId }),
-                  let memory = stepOneLocked(right: pending.right, scope: scope)
+            guard let pending = pendingLiftsLocked(scope: effectiveScope).first(where: { $0.requestId == requestId }),
+                  let memory = stepOneLocked(right: pending.right, scope: effectiveScope)
             else {
                 return .fail(.stepExpired)
             }
-            if memory.actor != actor.type || memory.authority != authorityLocked(actor: actor, scope: scope) {
+            if memory.actor != actor.type || memory.authority != authorityLocked(actor: actor, scope: effectiveScope) {
                 return .fail(.staleView)
             }
             guard let controlId = pending.control,
@@ -697,17 +732,24 @@ public final class ConsentSession: @unchecked Sendable {
             else {
                 return .fail(.notInEnvelope)
             }
-            return .ready(env: env, control: control, right: pending.right, memory: memory, viewed: viewAtPressLocked())
+            return .ready(
+                effectiveScope: effectiveScope,
+                env: env,
+                control: control,
+                right: pending.right,
+                memory: memory,
+                viewed: viewAtPressLocked()
+            )
         }
 
         switch prep {
         case let .fail(reason):
             return .failed(reason)
-        case let .ready(env, control, right, memory, viewed):
+        case let .ready(effectiveScope, env, control, right, memory, viewed):
             let expectedRevision = await stepTwoRevision(memory: memory)
             let checkFailure: SessionPressFailure? = lock.withLock {
                 if !stillViewedLocked(viewed) { return .staleView }
-                if stepOneLocked(right: right, scope: scope)?.requestId != requestId {
+                if stepOneLocked(right: right, scope: effectiveScope)?.requestId != requestId {
                     return .stepExpired
                 }
                 return nil
@@ -719,7 +761,7 @@ public final class ConsentSession: @unchecked Sendable {
                 .map { SubmittedDraft(draft: $0, view: nil) }
             let ctx = BuildContext(
                 actor: actor,
-                scope: scope,
+                scope: effectiveScope,
                 source: source,
                 env: env,
                 pressed: control,
@@ -731,14 +773,14 @@ public final class ConsentSession: @unchecked Sendable {
                 requestId: requestId,
                 expiresAt: memory.at + SessionStateModel.twoStepWindowMs,
                 stepOnePending: { [weak self] in
-                    self?.stepOneLocked(right: right, scope: scope)?.requestId == requestId
+                    self?.stepOneLocked(right: right, scope: effectiveScope)?.requestId == requestId
                 },
                 views: []
             )
             let result = await submit(drafts: drafts, ctx: ctx)
             if result.isOK {
                 lock.withLock {
-                    _ = lifts.removeValue(forKey: Self.liftKey(right: right, scope: scope))
+                    _ = lifts.removeValue(forKey: Self.liftKey(right: right, scope: effectiveScope))
                 }
                 recompute()
             }
@@ -1000,6 +1042,43 @@ public final class ConsentSession: @unchecked Sendable {
         }
     }
 
+    /// Chooses the scope for a right opt-out, limit, or lift press:
+    /// - explicit `.knownPerson` stays `.knownPerson`;
+    /// - anonymous sessions and device-only rights stay `.device`;
+    /// - signed-in sessions exercise `.both`/`.knownPerson` rights at `.knownPerson`;
+    /// - signed-in lifts target `.knownPerson` when exercised or pending there, and
+    ///   fall back to `.device` when only a device right/signal/pending-lift is active.
+    private func rightActionScopeLocked(
+        policy: Policy.ResolvedPolicy,
+        baseScope: Policy.Scope,
+        right: String,
+        lift: Bool
+    ) -> Policy.Scope {
+        if baseScope == .knownPerson {
+            return .knownPerson
+        }
+        guard identityToken != nil else {
+            return .device
+        }
+        guard let def = policy.rights.first(where: { $0.id == right }), def.scope != .device else {
+            return .device
+        }
+        if lift {
+            let hasKnownPerson = mirror.rights.contains(where: { $0.right == right && $0.scope == .knownPerson })
+                || mirror.pendingLifts.contains(where: { $0.right == right && $0.scope == .knownPerson })
+            if hasKnownPerson {
+                return .knownPerson
+            }
+            let hasDevice = mirror.rights.contains(where: { $0.right == right && $0.scope == .device })
+                || mirror.signals.contains(where: { $0.right == right && $0.scope == .device && $0.liftedAt == nil })
+                || mirror.pendingLifts.contains(where: { $0.right == right && $0.scope == .device })
+            if hasDevice {
+                return .device
+            }
+        }
+        return .knownPerson
+    }
+
     private func pressRight(
         policy: Policy.ResolvedPolicy,
         env: Policy.Envelope,
@@ -1011,13 +1090,23 @@ public final class ConsentSession: @unchecked Sendable {
         guard let right = rightOf(control: control, requested: pressOptions.right) else {
             return .failed(.notInEnvelope)
         }
+        let targetScope = lock.withLock {
+            rightActionScopeLocked(
+                policy: policy,
+                baseScope: base.scope,
+                right: right,
+                lift: pressOptions.lift
+            )
+        }
+        var scopedBase = base
+        scopedBase.scope = targetScope
         if !pressOptions.lift {
             lock.withLock {
-                lifts.removeValue(forKey: Self.liftKey(right: right, scope: base.scope))
+                lifts.removeValue(forKey: Self.liftKey(right: right, scope: targetScope))
             }
             let drafts = SessionCommands.exerciseRightActs(policy, control: control, right: right)
                 .map { SubmittedDraft(draft: $0, view: nil) }
-            return await submit(drafts: drafts, ctx: base)
+            return await submit(drafts: drafts, ctx: scopedBase)
         }
 
         // Lift right
@@ -1028,7 +1117,7 @@ public final class ConsentSession: @unchecked Sendable {
         }
 
         let prep: LiftPrep = lock.withLock {
-            if let waiting = stepOneLocked(right: right, scope: base.scope),
+            if let waiting = stepOneLocked(right: right, scope: targetScope),
                clock.nowMs() - waiting.at <= SessionStateModel.twoStepWindowMs
             {
                 return .alreadyPending(Self.confirmation(for: control, memory: waiting))
@@ -1039,7 +1128,7 @@ public final class ConsentSession: @unchecked Sendable {
             }
             let reqId = options.uuid()
             let nowMs = clock.nowMs()
-            let obs = base.observed ?? envelopeObserved[env.hash] ?? currentObservedLocked()
+            let obs = scopedBase.observed ?? envelopeObserved[env.hash] ?? currentObservedLocked()
             return .twoStep(requestId: reqId, nowMs: nowMs, observed: obs, viewed: viewAtPressLocked())
         }
 
@@ -1048,13 +1137,13 @@ public final class ConsentSession: @unchecked Sendable {
             return .ok(acts: [], confirmationRequired: confirmReq)
 
         case let .singleStep(drafts):
-            return await submit(drafts: drafts.map { SubmittedDraft(draft: $0, view: nil) }, ctx: base)
+            return await submit(drafts: drafts.map { SubmittedDraft(draft: $0, view: nil) }, ctx: scopedBase)
 
         case let .twoStep(requestId, nowMs, observed, viewed):
             let stillSame = lock.withLock { stillViewedLocked(viewed) }
             guard stillSame else { return .failed(.staleView) }
 
-            var ctx = base
+            var ctx = scopedBase
             ctx.requestId = requestId
             let drafts = SessionCommands.liftRightActs(control: control, right: right, step: .one)
                 .map { SubmittedDraft(draft: $0, view: nil) }
@@ -1068,13 +1157,13 @@ public final class ConsentSession: @unchecked Sendable {
                 let memory = LiftMemory(
                     requestId: requestId,
                     at: nowMs,
-                    scope: base.scope,
+                    scope: targetScope,
                     actor: actor.type,
-                    authority: authorityLocked(actor: actor, scope: base.scope),
+                    authority: authorityLocked(actor: actor, scope: targetScope),
                     observed: queuedStepOne?.observed ?? observed,
                     resultingRevision: nil
                 )
-                lifts[Self.liftKey(right: right, scope: base.scope)] = memory
+                lifts[Self.liftKey(right: right, scope: targetScope)] = memory
                 return Self.confirmation(for: control, memory: memory)
             }
             recompute()
@@ -1592,7 +1681,7 @@ public final class ConsentSession: @unchecked Sendable {
         if act.command.scope == .knownPerson {
             return account != nil && act.account == account
         }
-        return act.account == nil || act.account == account
+        return true
     }
 
     func openActsForOwnStream() -> [QueuedAct] {

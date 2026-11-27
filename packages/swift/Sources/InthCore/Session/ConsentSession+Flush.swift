@@ -97,12 +97,9 @@ extension ConsentSession {
 
     func sendableLocked(_ act: QueuedAct) -> Bool {
         guard act.localOnly != true else { return false }
-        guard belongsLocked(act) else { return false }
+        guard mirrorableLocked(act) else { return false }
         if act.command.scope == .knownPerson {
-            return identityToken != nil && act.account == account
-        }
-        if let actAccount = act.account {
-            return account == nil || actAccount == account
+            return identityToken != nil
         }
         return true
     }

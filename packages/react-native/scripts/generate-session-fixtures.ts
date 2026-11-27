@@ -990,6 +990,77 @@ export const buildSessionParityCases = async function buildSessionParityCases():
 		cases.push(r.finish());
 	}
 
+	// 11. Signed-in opt-outs follow the person: opt-out records at known-person scope,
+	// lift targets known-person first while leaving the device opt-out alone, and
+	// a second lift falls back to the device opt-out; confirm handles both scopes.
+	{
+		const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
+			'base64url'
+		);
+		const payload = Buffer.from(
+			JSON.stringify({ iss: 'https://auth.example', sub: 'user-42' })
+		).toString('base64url');
+		const jwt = `${header}.${payload}.sig`;
+
+		const r = createCaseRunner(
+			'signed-in-opt-out-follows-person',
+			optOutTwoStepScenario,
+			{
+				autoFlush: false,
+				place: 'US-CA',
+			}
+		);
+		await r.step({ type: 'start' });
+		// Anonymous opt-out records at device scope
+		await r.step({
+			control: 'right:us-ca:opt-out-sale',
+			right: 'us-ca:opt-out-sale',
+			source: 'banner',
+			type: 'press',
+		});
+		await r.step({ type: 'flush' });
+		// Sign in and exercise the same right -> records at known-person scope
+		await r.step({ identityToken: jwt, type: 'identify' });
+		await r.step({
+			control: 'right:us-ca:opt-out-sale',
+			right: 'us-ca:opt-out-sale',
+			source: 'banner',
+			type: 'press',
+		});
+		await r.step({ type: 'flush' });
+		// Lift while signed in targets known-person first and leaves device alone
+		await r.step({
+			control: 'right:us-ca:opt-out-sale',
+			lift: true,
+			right: 'us-ca:opt-out-sale',
+			source: 'dialog',
+			type: 'press',
+		});
+		await r.step({ type: 'flush' });
+		await r.step({
+			requestIdFrom: 'us-ca:opt-out-sale',
+			source: 'dialog',
+			type: 'confirm',
+		});
+		await r.step({ type: 'flush' });
+		// Next lift while still signed in falls back to the device opt-out
+		await r.step({
+			control: 'right:us-ca:opt-out-sale',
+			lift: true,
+			right: 'us-ca:opt-out-sale',
+			source: 'dialog',
+			type: 'press',
+		});
+		await r.step({ type: 'flush' });
+		await r.step({
+			requestIdFrom: 'us-ca:opt-out-sale',
+			source: 'dialog',
+			type: 'confirm',
+		});
+		await r.step({ type: 'flush' });
+		cases.push(r.finish());
+	}
+
 	return { cases, engine: '0.0.0+e1' };
 };
 
