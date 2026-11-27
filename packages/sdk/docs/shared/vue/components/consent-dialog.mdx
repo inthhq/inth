@@ -29,12 +29,6 @@ group: reference
     Preferences row for the category switches, and Done. Allowing again
     after an opt-out asks to confirm first (11 CCR §7028(a)).
 
-  An opt-out recorded in one click, such as from a "Do Not Sell" link or
-  after a `reloadOnConsentRevoked` reload, opens the dialog with focus on its
-  receipt. A standalone `<OptOutConfirmation />` you mounted shows the
-  confirmation instead. The dialog hosts the opt-in confirmation while it is
-  mounted.
-
   The dialog's code and stylesheets load in a chunk of their own when it
   first opens, or earlier when the visitor reaches for a banner button that
   can open it.
@@ -45,9 +39,9 @@ group: reference
   does not close it. Closing discards unsaved switches, so the next open
   starts from the recorded choice.
 
-  While Global Privacy Control is active under a policy that maps it, the
-  signal-restricted categories stay off and their switches are disabled with
-  the GPC note. Read the same state and receipt with `useOptOutState()`.
+  While Global Privacy Control is active under a policy that honors it, the
+  signal-restricted categories stay off and their controls show the honored
+  status from the policy wording.
 
   Copy comes from the `privacyChoices` translation section and
   `consentTypes.<category>.title` and `.description` for each category.

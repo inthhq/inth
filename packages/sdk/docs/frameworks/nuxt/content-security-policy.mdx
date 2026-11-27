@@ -14,11 +14,10 @@ permitted vendor scripts.
 | --- | --- |
 | `<style id="inth-css-vars">` theme token tag in `<head>` | `style-src` |
 | Component CSS (Nuxt inline `<style>` tags for SSR banners plus bundled stylesheets) | `style-src` |
-| Inline `<script>` in `<head>` prefetching `/v1/consent/init` on `ssr: false` pages in `hosted()` mode | `script-src` |
 | Inline `<script>` before SSR banner buttons capturing pre-hydration taps | `script-src` |
 | Inline `<script>` at the end of `<body>` starting already-permitted vendor helpers before hydration | `script-src` |
-| Browser calls to `/api/inth/v1/consent/init` and `/api/inth/v1/consent/manifest` in default `manifest()` mode | `connect-src 'self'` |
-| Consent saves to Inth's `/v1/consent/records` (plus `/v1/consent/init` in `hosted()` mode) | `connect-src` |
+| Browser calls to `/api/inth/v1/consent/init`, `/api/inth/v1/consent/manifest`, `/api/inth/v1/consent/wording`, `/api/inth/v1/consent/state`, `/api/inth/v1/consent/commands`, and `/api/inth/v1/consent/impressions` in default `manifest()` mode | `connect-src 'self'` |
+| Consent saves to Inth's `/v1/consent/commands` and `/v1/consent/state` (plus `/v1/consent/init` in `hosted()` mode) | `connect-src` |
 | Code-split chunks such as the browser resolver and non-English copy | `script-src 'self'` |
 | `<script>` elements created by the script loader | `script-src` |
 | Vendor scripts, frames, images, and API calls | `script-src`, `frame-src`, `img-src`, `connect-src` per vendor |
@@ -40,21 +39,9 @@ Without `'unsafe-inline'` in `style-src`:
 When `inth.nonce` is set, `<style id="inth-css-vars">` carries that nonce as
 well.
 
-## Allow the early init script
+## Allow pre-hydration banner taps
 
-On `ssr: false` pages in `hosted()` mode, the module injects an inline
-`<script>` in `<head>` to start `/v1/consent/init` before app JavaScript loads.
-
-- **With `nuxt-security`:** the script receives a per-request nonce
-  automatically.
-- **With `inth.nonce`:** the script carries your configured nonce.
-- **With hashes:** copy the `sha256-...` hash from `Refused to execute inline
-  script` into `script-src` (update it if you change `projectUrl` or upgrade).
-
-Disable the script with `initPrefetch: false` under `inth`. If blocked, the
-app still sends `/v1/consent/init` after loading.
-
-A server-rendered banner also writes a static inline `<script>` before its
+A server-rendered banner writes a static inline `<script>` before its
 buttons to capture pre-hydration taps. It supports `inth.nonce` and hashes; if
 blocked, taps start working once hydration completes.
 

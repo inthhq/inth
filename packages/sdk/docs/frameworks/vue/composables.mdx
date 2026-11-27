@@ -30,8 +30,8 @@ and for vendor scripts use `scripts` in `inth`. See
 `inth` starts with every optional category denied and no recorded choice
 loaded. Composables update once the browser reads stored choices and resolves
 the policy. Until then, `useConsentSnapshot().value.policyPending` is `true`
-and `usePolicyResolution().value.status` is not `'matched'`, so you can wait
-before showing state-dependent UI.
+and `useHasConsentPolicy().value` is `false`, so you can wait before showing
+state-dependent UI.
 
 <import src="../../shared/vue/composables.mdx#act" />
 

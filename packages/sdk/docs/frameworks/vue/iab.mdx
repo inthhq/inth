@@ -23,13 +23,11 @@ Leaving `iab` unset, `false`, or `{ enabled: false }` keeps IAB disabled:
 `__tcfapi` is not installed and `@inth/sdk/iab` is never loaded. The plugin
 reads `iab` once on install.
 
-If a visitor matches an `iab` policy that returns a vendor list while `iab` is
+If a visitor matches a policy with an `iab-tcf` adapter while `iab` is
 disabled, Inth throws `IABUnavailableError` (`INTH_IAB_UNAVAILABLE`) because
-the standard banner cannot satisfy IAB TCF. When the policy arrives via
-`prefetch`, `app.use()` throws; during browser resolution, the plugin throws
-an uncaught error and `InthProvider` renders nothing. Either enable `iab` or
-remove the `iab` model from that policy. If the policy response returns
-`gvl: null`, IAB stays off and the policy runs as opt-in. See
+the standard banner cannot satisfy IAB TCF. During browser resolution, the
+plugin reports an uncaught error and `InthProvider` renders nothing. Either
+enable `iab` or remove the IAB TCF adapter from that policy. See
 [IABUnavailableError troubleshooting](/docs/frameworks/vue/troubleshooting#the-app-throws-iabunavailableerror).
 
 To compose surfaces yourself instead of using `InthProvider`, import
