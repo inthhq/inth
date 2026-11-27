@@ -135,7 +135,8 @@
 	const iabT = $derived(resolveIABCopy(consent.state.copy));
 	const coreTranslations = $derived(consent.state.copy);
 	const activeLanguage = $derived(
-		consent.snapshot.wording?.language ??
+		(consent.snapshot.wording as { readonly language?: string } | null)
+			?.language ??
 			consent.snapshot.overrides?.language ??
 			consent.state.translations?.language
 	);

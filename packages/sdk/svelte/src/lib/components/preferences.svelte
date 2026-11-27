@@ -51,6 +51,25 @@
 			: null;
 	};
 
+	const makeNecessaryRow = (): SurfaceRowView => ({
+		checked: true,
+		children: [],
+		description:
+			session?.text.panelOf('necessary.description')?.text ||
+			consent.state.copy.consentTypes?.necessary?.description,
+		descriptionLang: session?.text.language,
+		disabled: true,
+		id: 'necessary',
+		kind: 'necessary-static',
+		lang: session?.text.language ?? 'en',
+		note: undefined,
+		noteLang: undefined,
+		title:
+			session?.text.panelOf('necessary.title')?.text ||
+			consent.state.copy.consentTypes?.necessary?.title ||
+			'Strictly Necessary',
+	});
+
 	const orderedRows = $derived.by((): readonly SurfaceRowView[] => {
 		const raw = session?.rowViews ?? [];
 		if (raw.length === 0) {
@@ -60,13 +79,13 @@
 		const otherRows: SurfaceRowView[] = [];
 		for (const row of raw) {
 			const purpose = purposeKeyOf(row);
-			if (purpose !== null) {
+			if (purpose === null) {
+				otherRows.push(row);
+			} else {
 				purposeRows.push({
 					order: allConsentNames.indexOf(purpose),
 					row,
 				});
-			} else {
-				otherRows.push(row);
 			}
 		}
 		purposeRows.sort((a, b) => a.order - b.order);
@@ -76,27 +95,7 @@
 		);
 		const withNecessary: SurfaceRowView[] =
 			sortedPurposes.length > 0 && !hasNecessary
-				? [
-						{
-							checked: true,
-							children: [],
-							description:
-								session?.text.panelOf('necessary.description')?.text ||
-								consent.state.copy.consentTypes?.necessary?.description,
-							descriptionLang: session?.text.language,
-							disabled: true,
-							id: 'necessary',
-							kind: 'necessary-static',
-							lang: session?.text.language ?? 'en',
-							note: undefined,
-							noteLang: undefined,
-							title:
-								session?.text.panelOf('necessary.title')?.text ||
-								consent.state.copy.consentTypes?.necessary?.title ||
-								'Strictly Necessary',
-						},
-						...sortedPurposes,
-					]
+				? [makeNecessaryRow(), ...sortedPurposes]
 				: sortedPurposes;
 		return [...withNecessary, ...otherRows];
 	});

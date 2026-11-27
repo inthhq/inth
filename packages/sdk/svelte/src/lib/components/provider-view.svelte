@@ -100,7 +100,10 @@
 				prefetch: {
 					initialFirstPaint: fp.payload,
 					initialPolicyPending: false,
-					initialScriptRegistry: fp.init.scriptRegistry ?? null,
+					initialScriptRegistry:
+						(fp.init.scriptRegistry as
+							| NonNullable<ConsentSnapshot['scriptRegistry']>
+							| undefined) ?? undefined,
 					now: fp.now,
 				},
 			});
@@ -162,6 +165,7 @@
 			const noop = () => undefined;
 			const gvl = iabOpts.gvl ?? null;
 			return {
+				acceptAll: noop,
 				adTechProviderConsents: {},
 				adTechProviders: [],
 				authority: null,
@@ -173,18 +177,12 @@
 				customVendors: iabOpts.customVendors ?? [],
 				enabled: true,
 				gvl,
-				gvlError: null,
 				isLoadingGVL: !gvl,
 				nonIABVendors: iabOpts.customVendors ?? [],
 				preferenceCenterTab: iabTab,
 				publisherRestrictions: iabOpts.publisherRestrictions ?? [],
 				purposeConsents: {},
 				purposeLegitimateInterests: {},
-				specialFeatureOptIns: {},
-				tcString: null,
-				vendorConsents: {},
-				vendorLegitimateInterests: {},
-				acceptAll: noop,
 				rejectAll: noop,
 				save: () => Promise.resolve(),
 				setAdTechProviderConsent: noop,
@@ -197,6 +195,10 @@
 				setSpecialFeatureOptIn: noop,
 				setVendorConsent: noop,
 				setVendorLegitimateInterest: noop,
+				specialFeatureOptIns: {},
+				tcString: null,
+				vendorConsents: {},
+				vendorLegitimateInterests: {},
 			};
 		}
 		return null;

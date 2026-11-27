@@ -169,8 +169,13 @@ const readSlotText = (
 	return undefined;
 };
 
+type WordingLike = {
+	readonly language?: string;
+	readonly slots?: unknown;
+} | null;
+
 const wordingToTranslations = (
-	wording: ConsentSnapshot['wording']
+	wording: WordingLike
 ): Record<string, unknown> => {
 	const slots = wording?.slots;
 	if (!slots) {
@@ -238,6 +243,98 @@ const findTranslationOverride = (
 	const base = normalizeLanguageKey(language);
 	const byBase = overrides[base];
 	return isPlainObject(byBase) ? byBase : undefined;
+};
+
+const buildSessionTranslations = (input: {
+	baseInitial?: KernelTranslations;
+	explicitInitialLanguage: string | undefined;
+	overrideLanguage: string | undefined;
+	translationOverrides: KernelConfig['translationOverrides'];
+	wording: WordingLike;
+}): KernelTranslations | null => {
+	const {
+		baseInitial,
+		explicitInitialLanguage,
+		overrideLanguage,
+		translationOverrides,
+		wording,
+	} = input;
+	const language =
+		overrideLanguage ??
+		explicitInitialLanguage ??
+		wording?.language ??
+		baseInitial?.language;
+	if (!language) {
+		return null;
+	}
+	const baseFromInitial =
+		baseInitial &&
+		normalizeLanguageKey(baseInitial.language) ===
+			normalizeLanguageKey(language) &&
+		isPlainObject(baseInitial.translations)
+			? (baseInitial.translations as unknown as Record<string, unknown>)
+			: {};
+	const baseFromWording =
+		wording?.language &&
+		normalizeLanguageKey(wording.language) === normalizeLanguageKey(language)
+			? wordingToTranslations(wording)
+			: {};
+	const appOverride = findTranslationOverride(translationOverrides, language);
+	const combined = mergeTranslationObjects(
+		mergeTranslationObjects(baseFromInitial, baseFromWording),
+		appOverride ?? {}
+	);
+	return Object.freeze({
+		language,
+		translations: combined as unknown as TranslationsResponse,
+	});
+};
+
+const createSessionTranslationTracker = (config: SessionKernelConfig) => {
+	const { initialTranslations, translationOverrides } = config;
+	const explicitInitialLanguage = initialTranslations?.language;
+	let lastWording: WordingLike = null;
+	let lastTranslationLanguage: string | undefined = explicitInitialLanguage;
+	return {
+		initial: buildSessionTranslations({
+			baseInitial: initialTranslations,
+			explicitInitialLanguage,
+			overrideLanguage: config.initialOverrides?.language,
+			translationOverrides,
+			wording: null,
+		}),
+		patch(
+			currentPatch: NonNullable<Parameters<typeof nextSessionSnapshot>[2]>,
+			currentWording: WordingLike,
+			snapshotLanguage: string | undefined
+		): NonNullable<Parameters<typeof nextSessionSnapshot>[2]> {
+			if (currentPatch.translations !== undefined) {
+				return currentPatch;
+			}
+			const overrideLanguage =
+				currentPatch.overrides?.language ?? snapshotLanguage;
+			const nextLanguage =
+				overrideLanguage ?? explicitInitialLanguage ?? currentWording?.language;
+			if (
+				currentWording === lastWording &&
+				nextLanguage === lastTranslationLanguage
+			) {
+				return currentPatch;
+			}
+			lastWording = currentWording;
+			lastTranslationLanguage = nextLanguage;
+			const nextTranslations = buildSessionTranslations({
+				baseInitial: currentWording ? undefined : initialTranslations,
+				explicitInitialLanguage,
+				overrideLanguage,
+				translationOverrides,
+				wording: currentWording,
+			});
+			return nextTranslations === null
+				? currentPatch
+				: { ...currentPatch, translations: nextTranslations };
+		},
+	};
 };
 
 /** The records a contract-2 kernel hydrates may also hold a v3 opt-out record (§3.8). */
@@ -313,50 +410,7 @@ export const createSessionKernel = function createSessionKernel(
 	let disposed = false;
 	let commandsUnconfigured = false;
 	let now = config.now ?? Date.now();
-	const translationOverrides = config.translationOverrides;
-	const explicitInitialLanguage = config.initialTranslations?.language;
-	let lastWording: ConsentSnapshot['wording'] = null;
-	let lastTranslationLanguage: string | undefined = explicitInitialLanguage;
-	const buildTranslations = (
-		wording: ConsentSnapshot['wording'],
-		overrideLanguage: string | undefined,
-		baseInitial?: KernelTranslations
-	): KernelTranslations | null => {
-		const language =
-			overrideLanguage ??
-			explicitInitialLanguage ??
-			wording?.language ??
-			baseInitial?.language;
-		if (!language) {
-			return null;
-		}
-		const baseFromInitial =
-			baseInitial &&
-			normalizeLanguageKey(baseInitial.language) ===
-				normalizeLanguageKey(language) &&
-			isPlainObject(baseInitial.translations)
-				? (baseInitial.translations as unknown as Record<string, unknown>)
-				: {};
-		const baseFromWording =
-			wording &&
-			normalizeLanguageKey(wording.language) === normalizeLanguageKey(language)
-				? wordingToTranslations(wording)
-				: {};
-		const appOverride = findTranslationOverride(translationOverrides, language);
-		const combined = mergeTranslationObjects(
-			mergeTranslationObjects(baseFromInitial, baseFromWording),
-			appOverride ?? {}
-		);
-		return Object.freeze({
-			language,
-			translations: combined as unknown as TranslationsResponse,
-		});
-	};
-	const initialResolvedTranslations = buildTranslations(
-		null,
-		config.initialOverrides?.language,
-		config.initialTranslations
-	);
+	const translationTracker = createSessionTranslationTracker(config);
 	const revocationListeners = new Set<
 		(flushing: Promise<void> | null) => void
 	>();
@@ -384,7 +438,7 @@ export const createSessionKernel = function createSessionKernel(
 			experiment: seededExperiment,
 			experimentPending:
 				config.session.experiment !== undefined && seededExperiment === null,
-			translations: initialResolvedTranslations,
+			translations: translationTracker.initial,
 			user: config.initialUser ? { ...config.initialUser } : null,
 		}),
 		revision: 0,
@@ -396,29 +450,15 @@ export const createSessionKernel = function createSessionKernel(
 		patch: Parameters<typeof nextSessionSnapshot>[2] = {}
 	): void {
 		const previous = snapshot;
-		const currentWording = session?.view?.wording ?? null;
-		const overrideLanguage =
-			patch.overrides?.language ?? snapshot.overrides.language;
-		const nextLanguage =
-			overrideLanguage ?? explicitInitialLanguage ?? currentWording?.language;
-		let finalPatch = patch;
-		if (
-			patch.translations === undefined &&
-			(currentWording !== lastWording ||
-				nextLanguage !== lastTranslationLanguage)
-		) {
-			lastWording = currentWording;
-			lastTranslationLanguage = nextLanguage;
-			const nextTranslations = buildTranslations(
-				currentWording,
-				overrideLanguage,
-				currentWording ? undefined : config.initialTranslations
-			);
-			if (nextTranslations !== null) {
-				finalPatch = { ...patch, translations: nextTranslations };
-			}
-		}
-		const next = nextSessionSnapshot(snapshot, input(), finalPatch);
+		const next = nextSessionSnapshot(
+			snapshot,
+			input(),
+			translationTracker.patch(
+				patch,
+				(session?.view?.wording ?? null) as WordingLike,
+				snapshot.overrides.language
+			)
+		);
 		if (sessionSnapshotChanged(snapshot, next)) {
 			snapshot = next;
 			dispatcher.deliver(listeners, snapshot);

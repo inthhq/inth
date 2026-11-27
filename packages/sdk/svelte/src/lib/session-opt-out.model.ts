@@ -307,14 +307,14 @@ export const firstPaintWordingTranslations =
 		const necessaryTitle = readSlot(slots, 'necessary.title');
 		const necessaryDesc = readSlot(slots, 'necessary.description');
 		if (necessaryTitle !== undefined || necessaryDesc !== undefined) {
-			out.consentTypes = {
-				necessary: {
-					...(necessaryTitle === undefined ? {} : { title: necessaryTitle }),
-					...(necessaryDesc === undefined
-						? {}
-						: { description: necessaryDesc }),
-				},
-			};
+			const necessary: Record<string, string> = {};
+			if (necessaryTitle !== undefined) {
+				necessary.title = necessaryTitle;
+			}
+			if (necessaryDesc !== undefined) {
+				necessary.description = necessaryDesc;
+			}
+			out.consentTypes = { necessary };
 		}
 		return {
 			language: wording.language,
