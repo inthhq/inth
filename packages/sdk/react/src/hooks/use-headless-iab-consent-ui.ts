@@ -1,16 +1,52 @@
 'use client';
 
+import type { ConsentKernel, ConsentSnapshot, KernelIABState } from '@inth/sdk/engine';
 import { resolveIABBannerSummary } from '@inth/sdk/iab/headless';
 import type {
 	HeadlessIABBannerAction,
 	HeadlessIABDialogAction,
 	HeadlessIABPreferenceTab,
 } from '@inth/sdk/iab/headless';
-import { saveIABConsentSurface } from '@inth/sdk/surface-actions';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useContext, useMemo } from 'react';
 
+import { IABContext } from '../context/iab-context';
 import { useKernel } from '../use-kernel';
+import { useKernelSelector } from '../use-kernel-selector';
 import { useIABConsentManager } from './use-iab-manager';
+
+const surfaceActions = new WeakMap<ConsentKernel, object>();
+
+const beginIABSurfaceAction = (kernel: ConsentKernel): object => {
+	const token = {};
+	surfaceActions.set(kernel, token);
+	return token;
+};
+
+const iabSaveRecorded = (
+	before: {
+		readonly authority: unknown;
+		readonly pending: number | undefined;
+		readonly revision: string | undefined;
+		readonly tcString: string | null | undefined;
+	},
+	afterSnapshot: ConsentSnapshot,
+	afterState: Readonly<KernelIABState> | null | undefined
+): boolean => {
+	if (afterState?.authority !== before.authority) {
+		return true;
+	}
+	if (
+		typeof afterState?.tcString === 'string' &&
+		afterState.tcString.length > 0 &&
+		(afterState.tcString !== before.tcString ||
+			afterSnapshot.session?.revision !== before.revision ||
+			afterSnapshot.session?.pending !== before.pending ||
+			afterSnapshot.firstLayer === 'none')
+	) {
+		return true;
+	}
+	return false;
+};
 
 export type {
 	HeadlessIABBannerAction,
@@ -70,27 +106,35 @@ export const useHeadlessIABConsentUI =
 		const isIABEnabled = Boolean(iab?.config.enabled);
 
 		const kernel = useKernel();
-		const snapshot = kernel.getSnapshot();
-		const isTcfPolicy =
-			snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true;
-		const iabOwnsBanner = isTcfPolicy && snapshot.firstLayer === 'choice';
+		const iabContext = useContext(IABContext);
+		const isTcfPolicy = useKernelSelector(
+			(snap) =>
+				snap.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true
+		);
+		const iabOwnsBanner = useKernelSelector(
+			(snap) =>
+				snap.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true &&
+				snap.firstLayer === 'choice'
+		);
 		const bannerSummary = useMemo(() => resolveIABBannerSummary(iab), [iab]);
 
 		const openBanner = useCallback<UseHeadlessIABConsentUIResult['openBanner']>(
 			(options) => {
+				beginIABSurfaceAction(kernel);
 				setActiveUI('banner', options);
 			},
-			[setActiveUI]
+			[kernel, setActiveUI]
 		);
 
 		const openDialog = useCallback<UseHeadlessIABConsentUIResult['openDialog']>(
 			(options) => {
+				beginIABSurfaceAction(kernel);
 				if (options?.tab) {
 					iab?.setPreferenceCenterTab(options.tab);
 				}
 				setActiveUI('dialog');
 			},
-			[iab, setActiveUI]
+			[iab, kernel, setActiveUI]
 		);
 
 		const openPurposesDialog = useCallback(() => {
@@ -102,26 +146,70 @@ export const useHeadlessIABConsentUI =
 		}, [openDialog]);
 
 		const closeUI = useCallback(() => {
+			beginIABSurfaceAction(kernel);
 			setActiveUI('none');
-		}, [setActiveUI]);
+		}, [kernel, setActiveUI]);
 
 		// The surface closes in the click task and comes back if the CMP
-		// recorded nothing; see `saveIABConsentSurface`. Closing it with
-		// `setActiveUI('none')` instead would bring the banner back from the
-		// dialog while the TC string is still encoding.
+		// recorded nothing (e.g., GVL unavailable or session rejected the save).
+		// Closing via `kernel.set.activeUI('none')` rather than `showConsentSurface`
+		// avoids flashing the banner while the TC string is encoding from the dialog.
 		const saveChoice = useCallback(
 			async (selection?: 'accept' | 'reject'): Promise<void> => {
 				if (!iab) {
 					return;
 				}
-				if (selection === 'accept') {
-					iab.acceptAll();
-				} else if (selection === 'reject') {
-					iab.rejectAll();
+				const token = beginIABSurfaceAction(kernel);
+				const beforeSnapshot = kernel.getSnapshot();
+				const surface = beforeSnapshot.activeUI;
+				const wasOpen = surface === 'banner' || surface === 'dialog';
+				const handle = iabContext?.handle ?? null;
+				const beforeState = handle?.getState?.();
+				const before = {
+					authority: beforeState?.authority ?? iab.authority,
+					pending: beforeSnapshot.session?.pending,
+					revision: beforeSnapshot.session?.revision,
+					tcString: beforeState?.tcString ?? iab.tcString,
+				};
+				if (wasOpen) {
+					kernel.set.activeUI('none');
 				}
-				await saveIABConsentSurface(kernel, iab.save);
+				let navigatedAway = false;
+				const unsubscribe = kernel.subscribe((nextSnapshot) => {
+					if (nextSnapshot.activeUI !== 'none') {
+						navigatedAway = true;
+					}
+				});
+				let failed = false;
+				try {
+					if (selection === 'accept') {
+						iab.acceptAll();
+					} else if (selection === 'reject') {
+						iab.rejectAll();
+					}
+					await iab.save();
+				} catch (error) {
+					failed = true;
+					// oxlint-disable-next-line no-console -- Surface save diagnostic.
+					console.error('[inth] Saving the IAB choice failed.', error);
+				} finally {
+					unsubscribe();
+					const afterSnapshot = kernel.getSnapshot();
+					const afterState = (iabContext?.handle ?? handle)?.getState?.();
+					const recorded =
+						!failed && iabSaveRecorded(before, afterSnapshot, afterState);
+					if (
+						wasOpen &&
+						!recorded &&
+						!navigatedAway &&
+						surfaceActions.get(kernel) === token &&
+						afterSnapshot.activeUI === 'none'
+					) {
+						kernel.set.activeUI(surface);
+					}
+				}
 			},
-			[iab, kernel]
+			[iab, iabContext, kernel]
 		);
 
 		const acceptAll = useCallback<UseHeadlessIABConsentUIResult['acceptAll']>(

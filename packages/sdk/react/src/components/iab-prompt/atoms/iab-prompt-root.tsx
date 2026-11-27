@@ -8,13 +8,13 @@ import type { CSSProperties, FC, HTMLAttributes, ReactNode } from 'react';
 
 import { ConsentTrackingContext } from '~/context/consent-tracking-context';
 import { LocalThemeContext } from '~/context/theme-context';
-import { useActiveUI, useTranslations } from '~/hooks';
+import { useActiveUI } from '~/hooks';
 import { useFocusBlocking } from '~/hooks/use-focus-blocking';
 import { useIABConsentManager } from '~/hooks/use-iab-manager';
 import { useLateEntry } from '~/hooks/use-late-entry';
 import { useTextDirection } from '~/hooks/use-text-direction';
 import type { CSSPropertiesWithVars } from '~/types/theme';
-import { useKernel } from '~/use-kernel';
+import { useKernelSelector } from '~/use-kernel-selector';
 import { useUIConfig } from '~/use-ui-config';
 import { mergeSlotProps } from '~/utils/merge-slot-props';
 
@@ -75,15 +75,20 @@ const IABConsentBannerRootChildren = createForwardRef<
 	) => {
 		const activeUI = useActiveUI();
 		const { components } = useUIConfig();
-		const kernel = useKernel();
-		const snapshot = kernel.getSnapshot();
-		const translations = useTranslations();
-		const textDirection = useTextDirection(translations?.language ?? 'en');
+		const matchesModel = useKernelSelector((snapshot) =>
+			matchesBannerModel(snapshot, models)
+		);
+		const language = useKernelSelector(
+			(snapshot) =>
+				snapshot.wording?.language ??
+				snapshot.overrides.language ??
+				snapshot.translations?.language ??
+				'en'
+		);
+		const textDirection = useTextDirection(language);
 		const sheetsReady = useSurfaceSheetsReady(IAB_FIRST_PAINT_SHEETS, noStyle);
 		const shouldShowBanner =
-			sheetsReady &&
-			activeUI === 'banner' &&
-			matchesBannerModel(snapshot, models);
+			sheetsReady && activeUI === 'banner' && matchesModel;
 		// A banner that arrives after the page painted fades in.
 		const lateEntry = useLateEntry(shouldShowBanner) && !disableAnimation;
 		const contentStyle = mergeSlotProps(components?.['iab-banner']?.root, {

@@ -216,11 +216,31 @@ export const createSessionKernel = function createSessionKernel(
 		gpc: privacySignals.gpc.detected,
 		overrides: config.initialOverrides,
 	});
+	const translationsForLanguage = (
+		code: string
+	): ConsentSnapshot['translations'] => {
+		const overrides = config.translationOverrides;
+		if (!overrides) {
+			return snapshot.translations
+				? { ...snapshot.translations, language: code }
+				: null;
+		}
+		const primary = code.split('-')[0] ?? code;
+		const selected = overrides[code] ?? overrides[primary] ?? overrides.en;
+		return {
+			language: code,
+			translations: (selected ?? {}) as NonNullable<
+				ConsentSnapshot['translations']
+			>['translations'],
+		};
+	};
+
 	let snapshot: ConsentSnapshot = Object.freeze({
 		...nextSessionSnapshot(boot, input(), {
 			experiment: seededExperiment,
 			experimentPending:
 				config.session.experiment !== undefined && seededExperiment === null,
+			translations: config.initialTranslations ?? null,
 			user: config.initialUser ? { ...config.initialUser } : null,
 		}),
 		revision: 0,
@@ -697,7 +717,7 @@ export const createSessionKernel = function createSessionKernel(
 		const created = createSession(sessionConfig);
 		session = created;
 		unsubscribeSession = created.subscribe((next) => {
-			if (next.firstLayer !== view?.firstLayer) {
+			if (next.firstLayer !== view?.firstLayer && activeUI !== 'dialog') {
 				activeUI = undefined;
 			}
 			view = next;
@@ -1234,7 +1254,10 @@ export const createSessionKernel = function createSessionKernel(
 				// TCF runs on contract 1 only (impl/sdk.md §3.11).
 			},
 			language(code) {
-				commit({ overrides: { ...snapshot.overrides, language: code } });
+				commit({
+					overrides: { ...snapshot.overrides, language: code },
+					translations: translationsForLanguage(code),
+				});
 				void session?.setLanguage(code);
 			},
 			overrides(overrides) {
@@ -1246,7 +1269,12 @@ export const createSessionKernel = function createSessionKernel(
 					overrides.gpc
 				);
 				observeSignals();
-				commit({ overrides: { ...overrides } });
+				commit({
+					overrides: { ...overrides },
+					...(languageChanged && overrides.language
+						? { translations: translationsForLanguage(overrides.language) }
+						: {}),
+				});
 				if (languageChanged && overrides.language) {
 					void session?.setLanguage(overrides.language);
 				}

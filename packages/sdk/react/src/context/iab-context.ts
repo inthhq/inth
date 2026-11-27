@@ -1,3 +1,4 @@
+import type { GlobalVendorList } from '@inth/sdk/engine';
 import type { IABHandle, CreateIABOptions } from '@inth/sdk/iab';
 import { createContext } from 'react';
 
@@ -14,6 +15,14 @@ export interface IABContextValue {
 	filtered?: boolean;
 	/** Publisher vendors used by the summary before the CMP mounts. */
 	customVendors?: CreateIABOptions['customVendors'];
+	/** Configured CMP ID, used before the CMP mounts and during SSR. */
+	initialCmpId?: number;
+	/** Configured GVL (`null` explicitly disables IAB), used before mount and during SSR. */
+	initialGvl?: GlobalVendorList | null;
+	/** Configured publisher restrictions, used before mount and during SSR. */
+	publisherRestrictions?: CreateIABOptions['publisherRestrictions'];
+	/** Configured vendor allowlist, used to narrow `initialGvl` before mount and during SSR. */
+	vendors?: number[];
 	/**
 	 * Run an action against the CMP: at once when the handle exists,
 	 * otherwise once it mounts. A server-rendered banner is clickable before

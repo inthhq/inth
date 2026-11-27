@@ -1,26 +1,29 @@
 'use client';
 
 import type { ActiveUI, ConsentPresentation } from '@inth/sdk/engine';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { useHeadlessConsentUI } from '../component-hooks/use-headless-consent-ui';
-import {
-	useActiveUI,
-	useModel,
-	useSetActiveUI,
-	useTranslations,
-} from '../hooks';
+import { useActiveUI, useModel, useSetActiveUI } from '../hooks';
 import { useIAB } from '../iab-provider';
+import { useKernelSelector } from '../use-kernel-selector';
+import { useResolvedPresentation } from './use-resolved-presentation';
 
 export const useIABConsentManager = function useIABConsentManager(
 	overrides?: ConsentPresentation
 ) {
 	const activeUI = useActiveUI();
 	const model = useModel();
-	const { banner: policyBanner, dialog: policyDialog } =
+	const presentation = useResolvedPresentation();
+	const { banner: baseBanner, dialog: baseDialog } =
 		useHeadlessConsentUI(overrides);
 	const setKernelActiveUI = useSetActiveUI();
-	const translations = useTranslations();
+	const language = useKernelSelector(
+		(snap) =>
+			snap.wording?.language ??
+			snap.overrides.language ??
+			snap.translations?.language
+	);
 	const iab = useIAB();
 	const setActiveUI = useCallback(
 		(ui: ActiveUI, _options?: { force?: boolean }) => {
@@ -29,11 +32,35 @@ export const useIABConsentManager = function useIABConsentManager(
 		[setKernelActiveUI]
 	);
 
+	const bannerBlocking =
+		presentation?.prompt?.blockUntilChoice ??
+		overrides?.prompt?.blockUntilChoice ??
+		baseBanner.blocking;
+	const dialogBlocking =
+		presentation?.preferences?.blocking ??
+		overrides?.preferences?.blocking ??
+		true;
+
+	const policyBanner = useMemo(
+		() =>
+			bannerBlocking === baseBanner.blocking
+				? baseBanner
+				: { ...baseBanner, blocking: bannerBlocking },
+		[bannerBlocking, baseBanner]
+	);
+	const policyDialog = useMemo(
+		() =>
+			dialogBlocking === baseDialog.blocking
+				? baseDialog
+				: { ...baseDialog, blocking: dialogBlocking },
+		[dialogBlocking, baseDialog]
+	);
+
 	return {
 		activeUI: (activeUI ?? 'none') as ActiveUI,
 		iab,
 		/** The active language, for text direction. */
-		language: translations?.language,
+		language,
 		model,
 		policyBanner,
 		policyDialog,

@@ -28,6 +28,9 @@ export const firstPaintSurfaceOf = function firstPaintSurfaceOf(
 		view: {
 			legalLinks: paint.init.envelopeInputs.legalLinks,
 			policy: {
+				...(paint.init.policy.adapters
+					? { adapters: paint.init.policy.adapters }
+					: {}),
 				duties: paint.init.policy.duties as unknown as Readonly<
 					Record<string, FirstPaintJson | undefined>
 				>,
@@ -83,7 +86,9 @@ export const firstPaintGates = function firstPaintGates(
 export const firstPaintPolicy = function firstPaintPolicy(
 	paint: FirstPaintPayload
 ): SnapshotPolicy {
+	const adapters = paint.surface?.view?.policy?.adapters;
 	return Object.freeze({
+		...(adapters ? { adapters } : {}),
 		engine: 'e1',
 		operations: Object.freeze(
 			paint.operations.map((key) => {

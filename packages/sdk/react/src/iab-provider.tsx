@@ -214,22 +214,120 @@ export const IABProvider = ({ children, ...options }: IABProviderProps) => {
 		[committedSelectionRef, selection]
 	);
 
+	const initialGvl = useMemo(() => {
+		if (options.gvl === undefined || options.gvl === null) {
+			return options.gvl;
+		}
+		return narrowInitialGvl(options.gvl, options.vendors);
+	}, [options.gvl, options.vendors]);
+
 	const value = useMemo<IABContextValue>(
 		() => ({
 			customVendors: options.customVendors,
 			filtered: Boolean(options.vendors?.length),
 			handle,
+			initialCmpId: options.cmpId,
+			initialGvl,
+			publisherRestrictions: options.publisherRestrictions,
 			run,
 			setTab,
 			tab,
+			vendors: options.vendors,
 		}),
-		[handle, run, tab, options.vendors?.length, options.customVendors]
+		[
+			handle,
+			run,
+			tab,
+			options.vendors,
+			options.customVendors,
+			options.cmpId,
+			initialGvl,
+			options.publisherRestrictions,
+		]
 	);
 
 	return <IABContext.Provider value={value}>{children}</IABContext.Provider>;
 };
 
-const getServerIABSnapshot = (): Readonly<KernelIABState> | null => null;
+const EMPTY_RECORD = Object.freeze({});
+const EMPTY_LIST = Object.freeze([]);
+
+const narrowInitialGvl = (
+	gvl: GlobalVendorList,
+	vendors: readonly number[] | undefined
+): GlobalVendorList => {
+	if (!vendors?.length) {
+		return gvl;
+	}
+	const allowed = new Set(vendors.map(String));
+	const filtered: GlobalVendorList['vendors'] = {};
+	for (const [id, vendor] of Object.entries(gvl.vendors ?? {})) {
+		if (allowed.has(id)) {
+			filtered[id as unknown as number] = vendor;
+		}
+	}
+	return { ...gvl, vendors: filtered };
+};
+
+const buildFallbackIABState = (
+	snapshot: ReturnType<ConsentKernel['getSnapshot']>,
+	iabContext: IABContextValue | null
+): Readonly<KernelIABState> | null => {
+	if (!iabContext) {
+		return null;
+	}
+	const tcfAdapter = snapshot.policy?.adapters?.find(
+		(adapter) => adapter.kind === 'iab-tcf'
+	);
+	if (!tcfAdapter) {
+		return null;
+	}
+	const adapterCmpId =
+		typeof tcfAdapter.options?.cmpId === 'number'
+			? tcfAdapter.options.cmpId
+			: null;
+	const cmpId = iabContext.initialCmpId ?? adapterCmpId;
+	const disabled = iabContext.initialGvl === null;
+	const gvl = disabled ? null : (iabContext.initialGvl ?? null);
+	return Object.freeze({
+		adTechProviderConsents: EMPTY_RECORD,
+		adTechProviders: undefined,
+		authority: null,
+		cmpId,
+		customVendors: iabContext.customVendors ?? (EMPTY_LIST as NonIABVendor[]),
+		enabled: !disabled,
+		gvl,
+		publisherRestrictions:
+			iabContext.publisherRestrictions ??
+			(EMPTY_LIST as KernelIABState['publisherRestrictions']),
+		purposeConsents: EMPTY_RECORD,
+		purposeLegitimateInterests: EMPTY_RECORD,
+		specialFeatureOptIns: EMPTY_RECORD,
+		tcString: null,
+		vendorConsents: EMPTY_RECORD,
+		vendorLegitimateInterests: EMPTY_RECORD,
+	});
+};
+
+const sameIABState = (
+	prev: Readonly<KernelIABState>,
+	next: Readonly<KernelIABState>
+): boolean =>
+	prev.enabled === next.enabled &&
+	prev.cmpId === next.cmpId &&
+	prev.gvl === next.gvl &&
+	prev.gvlReference === next.gvlReference &&
+	prev.tcString === next.tcString &&
+	prev.authority === next.authority &&
+	prev.customVendors === next.customVendors &&
+	prev.publisherRestrictions === next.publisherRestrictions &&
+	prev.purposeConsents === next.purposeConsents &&
+	prev.purposeLegitimateInterests === next.purposeLegitimateInterests &&
+	prev.vendorConsents === next.vendorConsents &&
+	prev.vendorLegitimateInterests === next.vendorLegitimateInterests &&
+	prev.specialFeatureOptIns === next.specialFeatureOptIns &&
+	prev.adTechProviders === next.adTechProviders &&
+	prev.adTechProviderConsents === next.adTechProviderConsents;
 
 export const useIAB = function useIAB(): ReactIABState | null {
 	const kernel = useContext(KernelContext);
@@ -254,28 +352,25 @@ export const useIAB = function useIAB(): ReactIABState | null {
 	);
 	const cachedStateRef = useRef<Readonly<KernelIABState> | null>(null);
 	const getIABSnapshot = useCallback((): Readonly<KernelIABState> | null => {
-		const next = handle?.getState?.() ?? null;
+		const next =
+			handle?.getState?.() ??
+			buildFallbackIABState(kernel.getSnapshot(), iabContext);
 		const prev = cachedStateRef.current;
-		if (
-			prev &&
-			next &&
-			prev.enabled === next.enabled &&
-			prev.cmpId === next.cmpId &&
-			prev.gvl === next.gvl &&
-			prev.tcString === next.tcString &&
-			prev.purposeConsents === next.purposeConsents &&
-			prev.purposeLegitimateInterests === next.purposeLegitimateInterests &&
-			prev.vendorConsents === next.vendorConsents &&
-			prev.vendorLegitimateInterests === next.vendorLegitimateInterests &&
-			prev.specialFeatureOptIns === next.specialFeatureOptIns &&
-			prev.adTechProviders === next.adTechProviders &&
-			prev.adTechProviderConsents === next.adTechProviderConsents
-		) {
+		if (prev && next && sameIABState(prev, next)) {
 			return prev;
 		}
 		cachedStateRef.current = next;
 		return next;
-	}, [handle]);
+	}, [handle, iabContext, kernel]);
+
+	const serverState = useMemo(
+		() => buildFallbackIABState(kernel.getServerSnapshot(), iabContext),
+		[iabContext, kernel]
+	);
+	const getServerIABSnapshot = useCallback(
+		(): Readonly<KernelIABState> | null => serverState,
+		[serverState]
+	);
 
 	const iab = useSyncExternalStore(
 		subscribeIAB,
