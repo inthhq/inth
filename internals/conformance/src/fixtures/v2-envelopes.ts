@@ -15,7 +15,7 @@ import type {
 import { stockTemplateSet } from '@inth/policy-packs/templates';
 import type { Activity, Purpose, Vendor } from '@inth/policy-packs/types';
 import { noticeVersion, templateSetHash } from '@inth/policy-packs/wording';
-import { toClientPolicy } from '@inth/sdk-core/session';
+import { ConsentRequestError, toClientPolicy } from '@inth/sdk-core/session';
 import type { V2Transport } from '@inth/sdk-core/session';
 import type {
 	V3CommandResult,
@@ -612,8 +612,28 @@ const targetsOf = (
 	}
 };
 
+/** Formats a `/v1` backend error body. */
+export const v1ErrorBody = (
+	code: string,
+	message: string,
+	details?: Record<string, unknown>,
+	requestId = 'req-conformance'
+) => {
+	const error: {
+		code: string;
+		details?: Record<string, unknown>;
+		message: string;
+	} = { code, message };
+	if (details !== undefined) {
+		error.details = details;
+	}
+	return { error, requestId };
+};
+
 export interface MockV2Transport extends V2Transport {
 	calls: { route: 'init' | 'state' | 'commands'; body?: unknown }[];
+	/** Advances the active release so batches naming the older artifact or policy hash get `422 stale-view`. */
+	rotateRelease: () => void;
 }
 
 export interface MockV2Options {
@@ -631,18 +651,46 @@ export const createMockV2Transport = function createMockV2Transport(
 	options: MockV2Options = {}
 ): MockV2Transport {
 	const { presentation } = options;
-	let init = v2InitFor(
-		place,
-		new Date(now()).toISOString(),
-		'en',
-		presentation
-	);
-	const policy = toClientPolicy(init);
+	let release = 0;
+	const buildInit = (language: V2Language) => {
+		const base = v2InitFor(
+			place,
+			new Date(now()).toISOString(),
+			language,
+			presentation
+		);
+		if (release === 0) {
+			return base;
+		}
+		return {
+			...base,
+			artifact: {
+				...base.artifact,
+				digest: `${base.artifact.digest}-r${release}`,
+				release: `${base.artifact.release}-r${release}`,
+			},
+			policy: {
+				...base.policy,
+				hash: `${base.policy.hash}-r${release}`,
+			},
+		};
+	};
+	let init = buildInit('en');
+	let policy = toClientPolicy(init);
 	let state = initialState();
 	const transport: MockV2Transport = {
 		calls: [],
 		async commands(batch) {
 			transport.calls.push({ body: batch, route: 'commands' });
+			if (batch.commands.length === 0 || batch.commands.length > 20) {
+				throw new ConsentRequestError(400, 'invalid_request');
+			}
+			if (
+				batch.shown.artifact !== init.artifact.digest ||
+				batch.shown.policy !== init.policy.hash
+			) {
+				throw new ConsentRequestError(422, 'invalid_request', 'stale-view');
+			}
 			const results: V3CommandResult[] = [];
 			const observed: Observed = {
 				pending: [...batch.shown.pending],
@@ -704,14 +752,15 @@ export const createMockV2Transport = function createMockV2Transport(
 		},
 		async init(query) {
 			transport.calls.push({ body: query, route: 'init' });
-			init = v2InitFor(
-				place,
-				new Date(now()).toISOString(),
-				query.lang === 'es' ? 'es' : 'en',
-				presentation
-			);
+			init = buildInit(query.lang === 'es' ? 'es' : 'en');
+			policy = toClientPolicy(init);
 			await Promise.resolve();
 			return structuredClone(init);
+		},
+		rotateRelease() {
+			release += 1;
+			init = buildInit(init.wording.language === 'es' ? 'es' : 'en');
+			policy = toClientPolicy(init);
 		},
 		async state(body) {
 			transport.calls.push({ body, route: 'state' });

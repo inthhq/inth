@@ -80,8 +80,8 @@ export {
 	type V2TransportOptions,
 	type V2View,
 	ContractOneAnswer,
+	ConsentRequestError,
 	TEST_CONTEXT_HEADER,
-	V2RequestError,
 	V2_ROUTES,
 	createV2Transport,
 } from './transport';

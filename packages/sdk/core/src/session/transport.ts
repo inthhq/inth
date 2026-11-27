@@ -21,11 +21,11 @@ import {
 } from '@inth/sdk-schema/v3';
 
 import { trimTrailingSlash } from '../transports/v1/v1-routes';
+import { readRequestError } from './consent-request-error';
 import { ContractOneAnswer } from './contract-one-answer';
-import { V2RequestError } from './v2-request-error';
 
+export { ConsentRequestError } from './consent-request-error';
 export { ContractOneAnswer } from './contract-one-answer';
-export { V2RequestError } from './v2-request-error';
 
 export const TEST_CONTEXT_HEADER = 'x-inth-test-context';
 
@@ -42,6 +42,8 @@ export interface V2Transport {
 	init: (query: V3InitQuery) => Promise<V2View>;
 	state: (body: V3StateRequest) => Promise<V3State>;
 	commands: (batch: V3CommandBatch) => Promise<V3CommandsResponse>;
+	/** Drops any cached manifest so the next `init` reads the current release. */
+	invalidate?: () => void;
 }
 
 export type FetchLike = (
@@ -85,17 +87,6 @@ const query = function query(params: V3InitQuery): string {
 	return search.toString();
 };
 
-const errorCode = async function errorCode(response: {
-	json: () => Promise<unknown>;
-}): Promise<string | null> {
-	try {
-		const body = (await response.json()) as { code?: unknown };
-		return typeof body?.code === 'string' ? body.code : null;
-	} catch {
-		return null;
-	}
-};
-
 export const createV2Transport = function createV2Transport(
 	options: V2TransportOptions
 ): V2Transport {
@@ -116,7 +107,7 @@ export const createV2Transport = function createV2Transport(
 				method: 'POST',
 			});
 			if (!response.ok) {
-				throw new V2RequestError(response.status, await errorCode(response));
+				throw await readRequestError(response);
 			}
 			return parseV3CommandsResponse(await response.json());
 		},
@@ -131,7 +122,7 @@ export const createV2Transport = function createV2Transport(
 				}
 			);
 			if (!response.ok) {
-				throw new V2RequestError(response.status, await errorCode(response));
+				throw await readRequestError(response);
 			}
 			const body = await response.json();
 			if (!isV3InitBody(body)) {
@@ -147,7 +138,7 @@ export const createV2Transport = function createV2Transport(
 				method: 'POST',
 			});
 			if (!response.ok) {
-				throw new V2RequestError(response.status, await errorCode(response));
+				throw await readRequestError(response);
 			}
 			return parseV3StateResponse(await response.json()).state;
 		},

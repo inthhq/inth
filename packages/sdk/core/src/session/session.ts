@@ -162,9 +162,9 @@ import {
 } from './signals/gpc';
 import type { V2Transport, V2View, FetchLike } from './transport';
 import {
+	ConsentRequestError,
 	ContractOneAnswer,
 	createV2Transport,
-	V2RequestError,
 } from './transport';
 import type { SessionStatus, SessionView } from './view';
 import { commandKind, localActs, targetKey } from './wire-command.model';
@@ -645,6 +645,12 @@ interface Core {
 	requested: Set<string>;
 	/** Acts of a batch the server rejected whole: each goes in a batch of its own. */
 	alone: Set<string>;
+	/** Backend returned 422 `known-person-not-available`: signed-in consent is not supported yet. */
+	knownPersonUnavailable: boolean;
+	/** Backend returned 404 on init, manifest, state or commands: project has no Inth policies enabled. */
+	policiesUnconfigured: boolean;
+	/** Idempotency keys of non-restrictive acts rejected with 422 `stale-view`, read by their awaiting press. */
+	staleKeys: Set<string>;
 	status: SessionStatus;
 	contract: 1 | 2;
 	/** The `/init` body that answered contract 1, for the contract-1 kernel to adopt. */
@@ -1189,6 +1195,7 @@ export const createConsentSession = function createConsentSession(
 		initAge: null,
 		initLanguage: undefined,
 		initSeq: 0,
+		knownPersonUnavailable: false,
 		language: options.language,
 		legacyDecisions: {},
 		lifts: new Map(),
@@ -1229,6 +1236,7 @@ export const createConsentSession = function createConsentSession(
 		personAhead: false,
 		personGen: 0,
 		personState: null,
+		policiesUnconfigured: false,
 		receiptKeys: new Set(),
 		receipts: new Map(),
 		record: emptyRecordV4(),
@@ -1245,6 +1253,7 @@ export const createConsentSession = function createConsentSession(
 		sentBodies: new Set(),
 		server: null,
 		serverDiscarded: false,
+		staleKeys: new Set(),
 		stateConfirmed: true,
 		stateGen: 0,
 		statePending: 0,
@@ -3453,6 +3462,40 @@ const STALE_STATE_RETRIES = 4;
  * is still current); otherwise it may predate that change, so it is
  * dropped and read again.
  */
+/** Handles a `/state` failure and returns whether the caller may retry it. */
+const handleStateError = function handleStateError(
+	core: Core,
+	error: unknown
+): boolean {
+	if (isPoliciesUnconfiguredError(error)) {
+		markPoliciesUnconfigured(core, 'state', error);
+		recompute(core);
+		return false;
+	}
+	if (isKnownPersonUnavailableError(error)) {
+		markKnownPersonUnavailable(core, error);
+		recompute(core);
+		return false;
+	}
+	if (isSubjectConflictError(error)) {
+		rotateDeadSubject(core, error);
+		recompute(core);
+		return false;
+	}
+	if (isIdentityConflictError(error)) {
+		diagnostic(core, 'identity-conflict', {
+			code: error.code,
+			status: error.status,
+		});
+		warnInDevelopment(
+			'Inth: this person was erased and can no longer read or record consent.'
+		);
+		return false;
+	}
+	diagnostic(core, 'state-failed', error);
+	return isRetryableStateError(error);
+};
+
 const requestState = async function requestState(
 	core: Core,
 	scope: Scope,
@@ -3461,7 +3504,7 @@ const requestState = async function requestState(
 	seq = core.stateSeq + 1,
 	stale = 0
 ): Promise<void> {
-	if (core.transport === null) {
+	if (core.transport === null || core.policiesUnconfigured) {
 		return;
 	}
 	core.stateSeq = seq;
@@ -3477,8 +3520,7 @@ const requestState = async function requestState(
 	try {
 		state = await core.transport.state(body);
 	} catch (error) {
-		diagnostic(core, 'state-failed', error);
-		if (attempt < 3 && seq === core.stateSeq) {
+		if (handleStateError(core, error) && attempt < 3 && seq === core.stateSeq) {
 			await wait(core, backoffMs(attempt));
 			if (seq === core.stateSeq && !core.disposed) {
 				await requestState(core, scope, body, attempt + 1, seq, stale);
@@ -3560,6 +3602,17 @@ const requestState = async function requestState(
 	}
 };
 
+const reportInitFailure = function reportInitFailure(
+	core: Core,
+	error: unknown
+): void {
+	if (isPoliciesUnconfiguredError(error)) {
+		markPoliciesUnconfigured(core, 'init', error);
+	} else {
+		diagnostic(core, 'init-failed', error);
+	}
+};
+
 const start = async function start(core: Core): Promise<void> {
 	// Read before `/state` answers: its commit stores the record.
 	const withoutMirror = core.record.server === null;
@@ -3587,7 +3640,7 @@ const start = async function start(core: Core): Promise<void> {
 			core.contract = 1;
 			core.contractOneBody = error.body;
 		}
-		diagnostic(core, 'init-failed', error);
+		reportInitFailure(core, error);
 		recompute(core);
 		return;
 	}
@@ -3608,14 +3661,21 @@ const start = async function start(core: Core): Promise<void> {
 	recompute(core);
 	if (statePromise) {
 		await statePromise;
-		try {
-			// An input the site changed while `/state` was pending: no refresh ran for it.
-			await initForCurrentInputs(core);
-		} catch (error) {
-			// As after a failed refresh: the view stays, and gates stay closed if it is another age's.
-			diagnostic(core, 'init-failed', error);
+		if (!core.policiesUnconfigured) {
+			try {
+				// An input the site changed while `/state` was pending: no refresh ran for it.
+				await initForCurrentInputs(core);
+			} catch (error) {
+				// As after a failed refresh: the view stays, and gates stay closed if it is another age's.
+				reportInitFailure(core, error);
+			}
 		}
 		recompute(core);
+	}
+	if (core.policiesUnconfigured) {
+		core.status = 'failed';
+		recompute(core);
+		return;
 	}
 	// Writer rule (§3.9): decide on `signal.applied` only once the mirror holds the server's bindings.
 	const signals = queueSignals(core);
@@ -3689,14 +3749,19 @@ const refresh = async function refresh(core: Core): Promise<void> {
 			// A later refresh owns the status.
 			return;
 		}
+		core.policiesUnconfigured = false;
 		if (core.awaiting.size === 0) {
 			// A binding the new policy requires applies before the view is published (§3.9).
 			queueSignals(core);
 		}
 		core.status = 'ready';
 	} catch (error) {
-		diagnostic(core, 'init-failed', error);
-		core.status = core.view === null ? 'failed' : 'ready';
+		if (isPoliciesUnconfiguredError(error)) {
+			markPoliciesUnconfigured(core, 'init', error);
+		} else {
+			diagnostic(core, 'init-failed', error);
+			core.status = core.view === null ? 'failed' : 'ready';
+		}
 	}
 	recompute(core);
 };
@@ -4299,7 +4364,7 @@ const submitWithoutAccount = async function submitWithoutAccount(
 	const restrictive = drafts.filter(
 		(d) => classifyAction(d.action) !== 'expanding'
 	);
-	const acts = await enqueue(core, restrictive, device);
+	const { acts } = await enqueue(core, restrictive, device, false);
 	if (restrictive.length === drafts.length) {
 		return { acts, ok: true };
 	}
@@ -4380,17 +4445,15 @@ const submitImmediate = async function submitImmediate(
 ): Promise<PressResult> {
 	if (refusal !== null) {
 		if (draftsFitBatch(core, notExpanding, ctx, observed)) {
-			await enqueue(core, notExpanding, { ...ctx, observed });
+			await enqueue(core, notExpanding, { ...ctx, observed }, false);
 		}
 		return { ok: false, reason: refusal };
 	}
 	if (!draftsFitBatch(core, drafts, ctx, observed)) {
 		return flushStale(core);
 	}
-	return {
-		acts: await enqueue(core, drafts, { ...ctx, observed }),
-		ok: true,
-	};
+	const { acts, stale } = await enqueue(core, drafts, { ...ctx, observed });
+	return stale ? { ok: false, reason: 'stale-view' } : { acts, ok: true };
 };
 
 const submit = async function submit(
@@ -4448,7 +4511,12 @@ const submit = async function submit(
 		return flushStale(core);
 	}
 	// The restrictive part goes now, under the view and account pressed (§3.4 rule 2); only the expansion waits.
-	const early = await enqueue(core, earlyDrafts, { ...ctx, observed });
+	const { acts: early } = await enqueue(
+		core,
+		earlyDrafts,
+		{ ...ctx, observed },
+		false
+	);
 	// The expansion keeps the revision it was chosen at, so the server sees what was recorded since (§3.4 rule 1).
 	const last = early.at(-1);
 	const expected =
@@ -4470,11 +4538,15 @@ const submit = async function submit(
 	if (!draftsFitBatch(core, remaining, nextCtx, observed)) {
 		return { ok: false, reason: 'stale-view' };
 	}
+	const { acts: rest, stale: restStale } = await enqueue(core, remaining, {
+		...nextCtx,
+		observed,
+	});
+	if (restStale) {
+		return { ok: false, reason: 'stale-view' };
+	}
 	return {
-		acts: [
-			...early,
-			...(await enqueue(core, remaining, { ...nextCtx, observed })),
-		],
+		acts: [...early, ...rest],
 		ok: true,
 	};
 };
@@ -4499,19 +4571,33 @@ const refuseForAge = async function refuseForAge(
 				? ('device' as const)
 				: ctx.scope,
 	};
-	const acts = await enqueue(core, restrictive, scoped);
+	const { acts } = await enqueue(core, restrictive, scoped, false);
 	return restrictive.length === drafts.length
 		? { acts, ok: true }
 		: { ok: false, reason: 'policy-pending' };
 };
 
+/**
+ * Waits for a non-restrictive press's flush attempt so a `422 stale-view`
+ * response reports `stale-view` directly to the press caller, bounded when
+ * timers are enabled so a stalled socket never freezes the UI.
+ */
+const settlePress = function settlePress(core: Core): Promise<void> {
+	const flushing = flushQuietly(core);
+	if (setTimerOf(core) === null) {
+		return flushing;
+	}
+	return Promise.race([flushing, wait(core, START_SETTLE_MS)]);
+};
+
 const enqueue = async function enqueue(
 	core: Core,
 	drafts: readonly SubmittedDraft[],
-	ctx: Omit<BuildContext, 'gpc'>
-): Promise<PressedAct[]> {
+	ctx: Omit<BuildContext, 'gpc'>,
+	settle = true
+): Promise<{ acts: PressedAct[]; stale: boolean }> {
 	if (drafts.length === 0) {
-		return [];
+		return { acts: [], stale: false };
 	}
 	queueSignals(core);
 	const gpc = (core.options.readGpc ?? readGpc)();
@@ -4543,8 +4629,26 @@ const enqueue = async function enqueue(
 		await Promise.all(appends);
 		await core.outbox.idle();
 	});
+	const nonRestrictiveKeys = built
+		.filter((a) => !isRestrictive(a))
+		.map((a) => a.command.idempotencyKey);
+	if (
+		settle &&
+		hosted &&
+		core.options.autoFlush !== false &&
+		nonRestrictiveKeys.length > 0
+	) {
+		await settlePress(core);
+		let stale = false;
+		for (const key of nonRestrictiveKeys) {
+			if (core.staleKeys.delete(key)) {
+				stale = true;
+			}
+		}
+		return { acts: pressed, stale };
+	}
 	autoFlush(core);
-	return pressed;
+	return { acts: pressed, stale: false };
 };
 
 /**
@@ -5561,12 +5665,16 @@ const sendAll = async function sendAll(
 	fence: Fence
 ): Promise<boolean> {
 	const { transport } = core;
-	if (transport === null) {
+	if (transport === null || core.policiesUnconfigured) {
 		return true;
 	}
 	const bodyRetries = new Map<string, number>();
+	const loop: SendErrorLoop = { staleRetries: 0, subjectRotations: 0 };
 	let first = true;
 	for (;;) {
+		if (core.policiesUnconfigured) {
+			return true;
+		}
 		const reclaim = first;
 		first = false;
 		// oxlint-disable-next-line no-await-in-loop -- One batch in flight (§3.7 rule 2).
@@ -5608,15 +5716,12 @@ const sendAll = async function sendAll(
 			// oxlint-disable-next-line no-await-in-loop -- One batch in flight (§3.7 rule 2).
 			response = await posted.response;
 		} catch (error) {
-			// oxlint-disable-next-line no-await-in-loop -- The failure is stored before the next try.
-			const held = await transact(core, (tx) =>
-				failBatch(core, tx, fence, sent, error)
-			);
-			recompute(core, { persist: false });
-			if (!held || !rejectsWhole(error)) {
-				return held;
+			// oxlint-disable-next-line no-await-in-loop -- Each failure is stored and recovered before the next try.
+			const next = await handleSendError(core, fence, sent, error, loop);
+			if (next === 'continue') {
+				continue;
 			}
-			continue;
+			return next === 'done';
 		}
 		// oxlint-disable-next-line no-await-in-loop -- One batch in flight (§3.7 rule 2).
 		const outcome = await transact(core, (tx) => ({
@@ -5872,10 +5977,484 @@ const recordAgain = function recordAgain(core: Core, tx: OutboxTx): boolean {
 };
 
 /** Statuses with which the server refuses a batch whole and would refuse it again unchanged (api.md §3.9, §4.8). */
-const TERMINAL_BATCH_STATUSES: ReadonlySet<number> = new Set([400, 413, 422]);
+const TERMINAL_BATCH_STATUSES: ReadonlySet<number> = new Set([
+	400, 404, 409, 413, 422,
+]);
 
-const rejectsWhole = (error: unknown): error is V2RequestError =>
-	error instanceof V2RequestError && TERMINAL_BATCH_STATUSES.has(error.status);
+const MAX_STALE_VIEW_RETRIES = 2;
+
+const isStaleViewError = (error: unknown): error is ConsentRequestError =>
+	error instanceof ConsentRequestError &&
+	error.status === 422 &&
+	error.reason === 'stale-view';
+
+const isKnownPersonUnavailableError = (
+	error: unknown
+): error is ConsentRequestError =>
+	error instanceof ConsentRequestError &&
+	error.status === 422 &&
+	error.reason === 'known-person-not-available';
+
+const isPoliciesUnconfiguredError = (
+	error: unknown
+): error is ConsentRequestError =>
+	error instanceof ConsentRequestError && error.status === 404;
+
+const isSubjectConflictError = (error: unknown): error is ConsentRequestError =>
+	error instanceof ConsentRequestError &&
+	error.status === 409 &&
+	error.code === 'subject_conflict';
+
+const isIdentityConflictError = (
+	error: unknown
+): error is ConsentRequestError =>
+	error instanceof ConsentRequestError &&
+	error.status === 409 &&
+	error.code === 'identity_conflict';
+
+const isKeyConflictError = (error: unknown): error is ConsentRequestError =>
+	error instanceof ConsentRequestError &&
+	error.status === 409 &&
+	error.code === 'conflict';
+
+/** Errors on `/state` that may succeed on a retry (network, 5xx, 408, 429). */
+const isRetryableStateError = (error: unknown): boolean =>
+	!(error instanceof ConsentRequestError) ||
+	error.status >= 500 ||
+	error.status === 408 ||
+	error.status === 429;
+
+const rejectsWhole = (error: unknown): error is ConsentRequestError =>
+	error instanceof ConsentRequestError &&
+	TERMINAL_BATCH_STATUSES.has(error.status);
+
+const markPoliciesUnconfigured = function markPoliciesUnconfigured(
+	core: Core,
+	route: 'init' | 'state' | 'commands',
+	error: ConsentRequestError
+): void {
+	const first = !core.policiesUnconfigured;
+	core.policiesUnconfigured = true;
+	core.status = 'failed';
+	if (first) {
+		diagnostic(core, 'policies-not-configured', {
+			code: error.code,
+			message:
+				'This project has no Inth policies enabled (HTTP 404); optional operations stay closed.',
+			route,
+			status: error.status,
+		});
+		warnInDevelopment(
+			'Inth: this project has no Inth policies enabled (HTTP 404); optional operations stay closed.'
+		);
+	}
+};
+
+const markKnownPersonUnavailable = function markKnownPersonUnavailable(
+	core: Core,
+	error?: ConsentRequestError
+): void {
+	core.knownPersonUnavailable = true;
+	core.identityToken = null;
+	core.account = null;
+	core.personState = null;
+	refreshServer(core);
+	core.awaiting.delete('known-person');
+	diagnostic(
+		core,
+		'known-person-not-available',
+		error
+			? { code: error.code, reason: error.reason, status: error.status }
+			: undefined
+	);
+	warnInDevelopment(
+		'Inth: signed-in (known-person) consent is not available on this backend yet; only device-scope consent is supported.'
+	);
+};
+
+const rotateDeadSubject = function rotateDeadSubject(
+	core: Core,
+	error: ConsentRequestError
+): string {
+	const previous = core.subjectId;
+	const next = core.uuid();
+	core.subjectId = next;
+	core.minted = false;
+	core.server = null;
+	core.deviceState = null;
+	core.personState = null;
+	core.stateConfirmed = true;
+	core.awaiting.delete('device');
+	core.awaiting.delete('known-person');
+	core.stateGen = 0;
+	core.personGen = 0;
+	core.localGen += 1;
+	core.localAhead = false;
+	core.personAhead = false;
+	core.aheadOf = null;
+	core.importRestrictions = [];
+	core.legacyDecisions = {};
+	core.deliveredNotices = {};
+	core.routes.clear();
+	core.lifts.clear();
+	core.cancelledLifts.clear();
+	core.receipts.clear();
+	core.actReceipts.clear();
+	core.resulting.clear();
+	core.events.clear();
+	core.retained.clear();
+	core.unconfirmed.clear();
+	core.record = emptyRecordV4();
+	core.record.subject = { subjectId: next };
+	removeKey(core, core.recordKey, true);
+	diagnostic(core, 'subject-conflict', {
+		code: error.code,
+		previousSubjectId: previous,
+		status: error.status,
+		subjectId: next,
+	});
+	warnInDevelopment(
+		`Inth: subject ID ${previous} can no longer record consent; minted new subject ID ${next}.`
+	);
+	return next;
+};
+
+const controlForRebuilt = function controlForRebuilt(
+	act: QueuedAct,
+	env: Envelope | null
+): string {
+	const original = act.command.control;
+	if (env === null) {
+		return original ?? 'signal';
+	}
+	if (original !== undefined && findControl(env, original) !== undefined) {
+		return original;
+	}
+	if (act.command.right !== undefined) {
+		const rightLink = env.controls.find(
+			(c) =>
+				c.kind === 'right-link' &&
+				(c.rights ?? []).includes(act.command.right as string)
+		);
+		if (rightLink !== undefined) {
+			return rightLink.id;
+		}
+	}
+	return 'save';
+};
+
+/**
+ * Rebuilds restrictive acts from a rejected batch against the session's
+ * current policy view (or freshly minted subject) and appends them to the
+ * outbox with fresh keys so the restriction is still recorded.
+ */
+const rebuildRestrictiveActs = async function rebuildRestrictiveActs(
+	core: Core,
+	acts: readonly QueuedAct[],
+	options: { freshSubject?: boolean } = {}
+): Promise<void> {
+	if (core.view === null || acts.length === 0) {
+		return;
+	}
+	const appends: Promise<void>[] = [];
+	const revisions = options.freshSubject
+		? { device: 'root', 'known-person': 'root' }
+		: confirmedRevisions(core);
+	for (const act of acts) {
+		const isSignal = act.command.source === 'signal';
+		const env = isSignal ? null : envelopeFor(core, act.command.scope);
+		const control = controlForRebuilt(act, env);
+		const draft: SubmittedDraft = {
+			action: act.command.action,
+			bindings: act.command.bindings,
+			control,
+			decisions: act.command.decisions,
+			right: act.command.right,
+			target: act.command.target,
+		};
+		const source: BuildContext['source'] =
+			act.command.source === 'banner' ||
+			act.command.source === 'dialog' ||
+			act.command.source === 'widget' ||
+			act.command.source === 'custom-ui' ||
+			act.command.source === 'signal'
+				? act.command.source
+				: 'custom-ui';
+		const rebuilt = buildAct(core, draft, {
+			actionAt: Date.parse(act.command.occurredAt),
+			actor: act.command.actor,
+			env,
+			expectedRevision: options.freshSubject
+				? 'root'
+				: (core.server?.revision ?? 'root'),
+			gpc: act.observedSignals.includes('gpc'),
+			observed: { pending: [], revisions: { ...revisions } },
+			scope: act.command.scope,
+			source,
+		});
+		appends.push(
+			core.outbox.append(rebuilt, () =>
+				persistBodies(core, [rebuilt.envelopeHash])
+			)
+		);
+	}
+	recompute(core);
+	await Promise.all(appends);
+	await core.outbox.idle();
+};
+
+const settleFailedBatchTx = function settleFailedBatchTx(
+	core: Core,
+	tx: OutboxTx,
+	sent: InFlight
+): void {
+	const waiting = sent.batch
+		.filter((a) => inStorage(tx, a))
+		.map((a) => tx.find(a.command.idempotencyKey))
+		.filter((a): a is QueuedAct => a !== undefined);
+	tx.afterAbort(() => unrecord(core, waiting, true));
+	for (const act of sent.batch) {
+		releaseAfter(core, tx, act.command.idempotencyKey, { wrote: true });
+	}
+};
+
+const rejectWholeWithoutSplit = function rejectWholeWithoutSplit(
+	core: Core,
+	tx: OutboxTx,
+	sent: InFlight,
+	code: string
+): void {
+	for (const act of sent.batch) {
+		const key = act.command.idempotencyKey;
+		rejectAct(core, tx, act, code);
+		core.alone.delete(key);
+	}
+	releaseBodies(
+		core,
+		sent.batch.map((a) => a.envelopeHash)
+	);
+};
+
+interface SendErrorLoop {
+	staleRetries: number;
+	subjectRotations: number;
+}
+
+const handleStaleViewBatch = async function handleStaleViewBatch(
+	core: Core,
+	fence: Fence,
+	sent: InFlight,
+	error: ConsentRequestError,
+	loop: SendErrorLoop
+): Promise<'continue' | 'done' | 'lost'> {
+	const restrictive: QueuedAct[] = [];
+	let staleShown: QueuedActView | null = null;
+	const held = await transact(core, (tx) => {
+		syncStored(core, tx.clearGen, readRecord(core));
+		const stillHeld = fence.held();
+		if (stillHeld && !clearedSince(core, sent)) {
+			diagnostic(core, 'batch-stale-view', {
+				code: error.code,
+				idempotencyKeys: sent.batch.map((a) => a.command.idempotencyKey),
+				reason: error.reason,
+				status: error.status,
+			});
+			for (const act of sent.batch) {
+				const key = act.command.idempotencyKey;
+				rejectAct(core, tx, act, 'stale-view');
+				core.alone.delete(key);
+				if (isRestrictive(act)) {
+					restrictive.push(act);
+				} else {
+					core.staleKeys.add(key);
+				}
+			}
+			releaseBodies(
+				core,
+				sent.batch.map((a) => a.envelopeHash)
+			);
+			settleFailedBatchTx(core, tx, sent);
+			staleShown = sent.batch[0]?.shown ?? null;
+		}
+		return stillHeld;
+	});
+	recompute(core, { persist: false });
+	if (!held) {
+		return 'lost';
+	}
+	if (staleShown === null || core.disposed) {
+		return 'done';
+	}
+	core.transport?.invalidate?.();
+	await refresh(core);
+	const refreshed =
+		core.view !== null &&
+		!core.policiesUnconfigured &&
+		(core.view.hashes.artifact !== (staleShown as QueuedActView).artifact ||
+			core.view.hashes.policy !== (staleShown as QueuedActView).policy);
+	if (
+		refreshed &&
+		loop.staleRetries < MAX_STALE_VIEW_RETRIES &&
+		!clearedSince(core, sent) &&
+		!core.disposed &&
+		fence.held()
+	) {
+		loop.staleRetries += 1;
+		if (restrictive.length > 0) {
+			await rebuildRestrictiveActs(core, restrictive);
+		}
+		return 'continue';
+	}
+	return 'done';
+};
+
+const handleSubjectConflictBatch = async function handleSubjectConflictBatch(
+	core: Core,
+	fence: Fence,
+	sent: InFlight,
+	error: ConsentRequestError,
+	loop: SendErrorLoop
+): Promise<'continue' | 'done' | 'lost'> {
+	let restrictive: QueuedAct[] = [];
+	let applied = false;
+	const held = await transact(core, (tx) => {
+		syncStored(core, tx.clearGen, readRecord(core));
+		const stillHeld = fence.held();
+		if (stillHeld && !clearedSince(core, sent)) {
+			applied = true;
+			restrictive = sent.batch.filter(isRestrictive);
+			rejectWholeWithoutSplit(core, tx, sent, 'subject_conflict');
+			settleFailedBatchTx(core, tx, sent);
+		}
+		return stillHeld;
+	});
+	if (!held) {
+		return 'lost';
+	}
+	if (applied) {
+		rotateDeadSubject(core, error);
+		recompute(core);
+		if (
+			loop.subjectRotations < 1 &&
+			restrictive.length > 0 &&
+			!core.disposed &&
+			core.view !== null &&
+			fence.held()
+		) {
+			loop.subjectRotations += 1;
+			await rebuildRestrictiveActs(core, restrictive, { freshSubject: true });
+			return 'continue';
+		}
+	}
+	return 'done';
+};
+
+const handleKnownPersonBatch = async function handleKnownPersonBatch(
+	core: Core,
+	fence: Fence,
+	sent: InFlight,
+	error: ConsentRequestError
+): Promise<'continue' | 'done' | 'lost'> {
+	let requeued = false;
+	const held = await transact(core, (tx) => {
+		syncStored(core, tx.clearGen, readRecord(core));
+		const stillHeld = fence.held();
+		if (stillHeld && !clearedSince(core, sent)) {
+			markKnownPersonUnavailable(core, error);
+			for (const act of sent.batch) {
+				const key = act.command.idempotencyKey;
+				if (act.command.scope === 'device' && sent.identity !== null) {
+					tx.update(key, { status: 'queued' });
+					requeued = true;
+				} else {
+					rejectAct(core, tx, act, 'known-person-not-available');
+					core.alone.delete(key);
+				}
+			}
+			if (!requeued) {
+				releaseBodies(
+					core,
+					sent.batch.map((a) => a.envelopeHash)
+				);
+			}
+			settleFailedBatchTx(core, tx, sent);
+		}
+		return stillHeld;
+	});
+	recompute(core, { persist: false });
+	if (!held) {
+		return 'lost';
+	}
+	return requeued ? 'continue' : 'done';
+};
+
+const handleSendError = async function handleSendError(
+	core: Core,
+	fence: Fence,
+	sent: InFlight,
+	error: unknown,
+	loop: SendErrorLoop
+): Promise<'continue' | 'done' | 'lost'> {
+	if (isStaleViewError(error)) {
+		return handleStaleViewBatch(core, fence, sent, error, loop);
+	}
+	if (isPoliciesUnconfiguredError(error)) {
+		const held = await transact(core, (tx) => {
+			syncStored(core, tx.clearGen, readRecord(core));
+			const stillHeld = fence.held();
+			if (stillHeld && !clearedSince(core, sent)) {
+				markPoliciesUnconfigured(core, 'commands', error);
+				rejectWholeWithoutSplit(core, tx, sent, error.code ?? 'not_found');
+				settleFailedBatchTx(core, tx, sent);
+			}
+			return stillHeld;
+		});
+		recompute(core);
+		return held ? 'done' : 'lost';
+	}
+	if (isKnownPersonUnavailableError(error)) {
+		return handleKnownPersonBatch(core, fence, sent, error);
+	}
+	if (isSubjectConflictError(error)) {
+		return handleSubjectConflictBatch(core, fence, sent, error, loop);
+	}
+	if (isIdentityConflictError(error)) {
+		const held = await transact(core, (tx) => {
+			syncStored(core, tx.clearGen, readRecord(core));
+			const stillHeld = fence.held();
+			if (stillHeld && !clearedSince(core, sent)) {
+				diagnostic(core, 'identity-conflict', {
+					code: error.code,
+					idempotencyKeys: sent.batch.map((a) => a.command.idempotencyKey),
+					status: error.status,
+				});
+				warnInDevelopment(
+					'Inth: this person was erased and can no longer record consent.'
+				);
+				rejectWholeWithoutSplit(core, tx, sent, 'identity_conflict');
+				settleFailedBatchTx(core, tx, sent);
+			}
+			return stillHeld;
+		});
+		recompute(core, { persist: false });
+		return held ? 'done' : 'lost';
+	}
+	const held = await transact(core, (tx) =>
+		failBatch(core, tx, fence, sent, error)
+	);
+	recompute(core, { persist: false });
+	if (held && isKeyConflictError(error) && sent.batch.length === 1) {
+		await fetchState(
+			core,
+			core.identityToken === null ? 'device' : 'known-person'
+		);
+		recompute(core);
+	}
+	if (!held) {
+		return 'lost';
+	}
+	return rejectsWhole(error) ? 'continue' : 'done';
+};
 
 /**
  * Inside a transaction: a batch the server refused whole is never sent
@@ -5888,18 +6467,28 @@ const rejectBatch = function rejectBatch(
 	core: Core,
 	tx: OutboxTx,
 	sent: InFlight,
-	error: V2RequestError
+	error: ConsentRequestError
 ): void {
-	const code = error.code ?? `http_${error.status}`;
-	diagnostic(core, 'batch-rejected', {
-		code,
+	const code = error.reason ?? error.code ?? `http_${error.status}`;
+	const detail: {
+		code: string;
+		idempotencyKeys: string[];
+		reason?: string;
+		status: number;
+	} = {
+		code: error.code ?? `http_${error.status}`,
 		idempotencyKeys: sent.batch.map((a) => a.command.idempotencyKey),
 		status: error.status,
-	});
+	};
+	if (error.reason !== null) {
+		detail.reason = error.reason;
+	}
+	diagnostic(core, 'batch-rejected', detail);
 	const body =
 		sent.bodyHash === undefined ? undefined : bodyOf(core, sent.bodyHash);
 	const oversized =
-		body !== undefined && jsonBytes(body) > V3_ENVELOPE_BODY_MAX_BYTES;
+		error.reason === 'envelope-body-too-large' ||
+		(body !== undefined && jsonBytes(body) > V3_ENVELOPE_BODY_MAX_BYTES);
 	for (const act of sent.batch) {
 		const key = act.command.idempotencyKey;
 		if (
@@ -5941,15 +6530,7 @@ const failBatch = function failBatch(
 		} else {
 			retryLater(core, tx, sent.batch, error);
 		}
-		// Each act keeps its backoff in this tab while storage does not take it (§3.7 rule 4).
-		const waiting = sent.batch
-			.filter((a) => inStorage(tx, a))
-			.map((a) => tx.find(a.command.idempotencyKey))
-			.filter((a): a is QueuedAct => a !== undefined);
-		tx.afterAbort(() => unrecord(core, waiting, true));
-		for (const act of sent.batch) {
-			releaseAfter(core, tx, act.command.idempotencyKey, { wrote: true });
-		}
+		settleFailedBatchTx(core, tx, sent);
 	}
 	return held;
 };
@@ -7099,6 +7680,7 @@ const facade = function facade(
 			return (
 				policy !== null &&
 				!ageHeld(core) &&
+				!core.policiesUnconfigured &&
 				engineAllows(activity, gateInput(core, policy, scope))
 			);
 		},
@@ -7194,6 +7776,16 @@ const facade = function facade(
 			);
 		},
 		async identify(identityToken) {
+			if (core.policiesUnconfigured) {
+				return;
+			}
+			if (core.knownPersonUnavailable) {
+				diagnostic(core, 'known-person-not-available');
+				warnInDevelopment(
+					'Inth: signed-in (known-person) consent is not available on this backend yet; only device-scope consent is supported.'
+				);
+				return;
+			}
 			const account = accountOf(identityToken);
 			if (account !== core.account && core.personState !== null) {
 				// Another account's known-person state is never this one's; its revision still stands.

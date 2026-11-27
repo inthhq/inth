@@ -36,9 +36,9 @@ import type {
 } from '@inth/sdk-schema/v3';
 
 import { trimTrailingSlash } from '../transports/v1/v1-routes';
+import { ConsentRequestError, readRequestError } from './consent-request-error';
 import type { FetchLike, V2Transport, V2View } from './transport';
 import { createV2Transport, TEST_CONTEXT_HEADER } from './transport';
-import { V2RequestError } from './v2-request-error';
 
 /**
  * The single age cell `input` widens to in `ageBounds`, in the `age`
@@ -352,18 +352,22 @@ export const createManifestTransport = function createManifestTransport(
 			method: 'GET',
 		});
 		if (!response.ok) {
-			throw new V2RequestError(response.status, 'request_failed');
+			throw await readRequestError(response);
 		}
 		return response.json();
 	};
 
-	const manifestFor = async function manifestFor(): Promise<V3Manifest> {
-		const cached = cache.get(base);
-		if (
-			cached &&
-			(cached.validUntil === null || now() <= Date.parse(cached.validUntil))
-		) {
-			return cached;
+	const manifestFor = async function manifestFor(
+		fresh = false
+	): Promise<V3Manifest> {
+		if (!fresh) {
+			const cached = cache.get(base);
+			if (
+				cached &&
+				(cached.validUntil === null || now() <= Date.parse(cached.validUntil))
+			) {
+				return cached;
+			}
 		}
 		const manifest = parseV3Manifest(await getJson(V3_ROUTES.manifest));
 		cache.set(base, manifest);
@@ -386,16 +390,7 @@ export const createManifestTransport = function createManifestTransport(
 		return wording;
 	};
 
-	/** The view the table gives; `null` when the table or wording can't answer. */
-	const fromTable = async function fromTable(
-		query: V3InitQuery
-	): Promise<V2View | null> {
-		let manifest: V3Manifest;
-		try {
-			manifest = await manifestFor();
-		} catch {
-			return null;
-		}
+	const resolveRow = (manifest: V3Manifest, query: V3InitQuery) => {
 		const age = parseAgeParam(query.age ?? 'unknown');
 		const cell = age === null ? null : manifestAgeCell(age, manifest.ageBounds);
 		if (age === null || cell === null || !tableValidAt(manifest, now())) {
@@ -409,19 +404,71 @@ export const createManifestTransport = function createManifestTransport(
 		if (policyHash === null || !(policyHash in manifest.policies)) {
 			return null;
 		}
+		return { cell, policyHash, territory };
+	};
+
+	/** The view the table gives; `null` when the table or wording can't answer. */
+	const fromTable = async function fromTable(
+		query: V3InitQuery
+	): Promise<V2View | null> {
+		let manifest: V3Manifest;
+		try {
+			manifest = await manifestFor();
+		} catch (error) {
+			// A 404 on /manifest means the project has no Inth policies switched on.
+			if (error instanceof ConsentRequestError && error.status === 404) {
+				throw error;
+			}
+			return null;
+		}
+		let row = resolveRow(manifest, query);
+		if (row === null) {
+			return null;
+		}
 		let wording: V3Wording;
 		try {
 			wording = await wordingFor(manifest.wording, query.lang);
-		} catch {
-			return null;
+		} catch (error) {
+			// A 404 on /wording means the manifest named a wording set the server no
+			// longer has: drop the cached manifest, refetch it, then fetch its wording.
+			if (!(error instanceof ConsentRequestError) || error.status !== 404) {
+				return null;
+			}
+			const prevSet = manifest.wording.templateSet;
+			const prevLang = resolveWordingLanguage(manifest.wording, query.lang);
+			cache.delete(base);
+			try {
+				manifest = await manifestFor(true);
+			} catch (manifestError) {
+				if (
+					manifestError instanceof ConsentRequestError &&
+					manifestError.status === 404
+				) {
+					throw manifestError;
+				}
+				return null;
+			}
+			row = resolveRow(manifest, query);
+			if (row === null) {
+				return null;
+			}
+			const nextLang = resolveWordingLanguage(manifest.wording, query.lang);
+			if (manifest.wording.templateSet === prevSet && nextLang === prevLang) {
+				return null;
+			}
+			try {
+				wording = await wordingFor(manifest.wording, query.lang);
+			} catch {
+				return null;
+			}
 		}
 		const at = new Date(now()).toISOString();
 		return {
 			...initFromManifest(manifest, {
-				policyHash,
+				policyHash: row.policyHash,
 				resolution: localResolution(
-					cell,
-					territory,
+					row.cell,
+					row.territory,
 					query.b ? 'unknown' : 'none',
 					at
 				),
@@ -437,6 +484,9 @@ export const createManifestTransport = function createManifestTransport(
 		async init(query: V3InitQuery) {
 			const local = await fromTable(query);
 			return local ?? hosted.init(query);
+		},
+		invalidate() {
+			cache.delete(base);
 		},
 		state: hosted.state,
 	};

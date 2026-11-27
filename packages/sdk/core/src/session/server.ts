@@ -109,7 +109,7 @@ export interface ReadVerifiedStateOptions {
  * record v4 cookie is unsigned and never grants; this is the only way to
  * make a {@link VerifiedState}.
  *
- * @throws {V2RequestError} When `/state` answers an error.
+ * @throws {ConsentRequestError} When `/state` answers an error.
  */
 export const readVerifiedState = async function readVerifiedState(
 	options: ReadVerifiedStateOptions
