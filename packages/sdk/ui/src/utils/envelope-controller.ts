@@ -1557,15 +1557,31 @@ export const createSurfaceController = function createSurfaceController(
 		source: SurfaceSource
 	): void {
 		const shownIn = view ?? getState().view;
-		const kind = shownIn?.envelope.controls.find((c) => c.id === control)?.kind;
-		if (kind !== undefined && PRESSES_AT_ONCE.has(kind)) {
+		const controls = shownIn?.envelope.controls ?? [];
+		const toggled = controls.find((c) => c.id === control);
+		if (toggled !== undefined && PRESSES_AT_ONCE.has(toggled.kind)) {
 			void press(control, { source, value }, shownIn);
 			return;
 		}
+		// A site operation that serves two purposes has a row under each, and
+		// a save records it for all of them at once. So its rows move together.
+		const rows =
+			toggled?.kind === 'operation-switch' && toggled.operation !== undefined
+				? controls
+						.filter(
+							(c) =>
+								c.kind === 'operation-switch' &&
+								c.operation === toggled.operation &&
+								(c.id === control || c.disabled !== true)
+						)
+						.map((c) => c.id)
+				: [control];
 		draftView ??= shownIn;
-		draft.set(control, value);
 		edits += 1;
-		stagedAt.set(control, { at: edits, view: shownIn });
+		for (const id of rows) {
+			draft.set(id, value);
+			stagedAt.set(id, { at: edits, view: shownIn });
+		}
 		notify();
 	};
 

@@ -441,9 +441,23 @@ export const surfaceRows = function surfaceRows(
 		const staged = draft?.get(control.id);
 		const needsGuardian =
 			control.kind === 'consent-step' && control.actor === 'guardian';
+		const nested = (children.get(control.id) ?? []).map(row);
+		// A purpose with per-operation switches is preselected only because
+		// every operation under it is, so it shows on exactly while each of
+		// them still does: a staged edit below moves it too.
+		const operations = nested.filter(
+			(r) => r.control.kind === 'operation-switch'
+		);
+		const shown =
+			control.kind === 'purpose-switch' &&
+			control.value === 'unanswered' &&
+			control.preselected === true &&
+			operations.length > 0
+				? operations.every((r) => r.checked)
+				: controlInitiallyChecked(control);
 		return {
-			checked: staged ?? controlInitiallyChecked(control),
-			children: (children.get(control.id) ?? []).map(row),
+			checked: staged ?? shown,
+			children: nested,
 			control,
 			disabled: control.disabled === true || needsGuardian,
 			needsGuardian,
