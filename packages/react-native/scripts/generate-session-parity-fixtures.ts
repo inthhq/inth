@@ -77,6 +77,7 @@ export interface StepSnapshot {
 	firstLayer: string;
 	envelopeHash: string | null;
 	staleRejections: number;
+	subjectId: string;
 	mirror: unknown;
 	gates: Record<string, unknown>;
 	pendingLifts: unknown[];
@@ -104,7 +105,7 @@ export interface ParityCase {
 	config: {
 		property: string;
 		sdk: string;
-		subjectId: string;
+		subjectId?: string;
 		startMs: number;
 		autoFlush: boolean;
 		age?: unknown;
@@ -275,6 +276,7 @@ const snapshotOf = (session: ConsentSession): StepSnapshot => ({
 	pendingLifts: jsonClone([...session.pendingLifts]),
 	staleRejections: session.staleRejections,
 	status: session.status,
+	subjectId: session.subjectId,
 });
 
 interface Runner {
@@ -299,7 +301,7 @@ const createRunner = function createRunner(
 	scenario: Scenario,
 	options: {
 		place: string | null;
-		subjectId: string;
+		subjectId?: string;
 		autoFlush?: boolean;
 		age?: { atLeast?: number; below?: number } | 'unknown';
 		language?: string;
@@ -527,7 +529,7 @@ const createRunner = function createRunner(
 const makeCase = (
 	id: string,
 	description: string,
-	subjectId: string,
+	subjectId: string | undefined,
 	runner: Runner,
 	extra: {
 		autoFlush?: boolean;
@@ -552,7 +554,7 @@ const makeCase = (
 			: { randomQueue: extra.randomQueue }),
 		sdk: TEST_SDK,
 		startMs: START_MS,
-		subjectId,
+		...(subjectId === undefined ? {} : { subjectId }),
 	},
 	description,
 	id,
@@ -1318,6 +1320,77 @@ export const buildSessionParityDocument =
 						experiment,
 						randomQueue,
 					}
+				)
+			);
+		}
+
+		// 17. Clear rotates a used subject id so a subsequent partial save never resurrects cleared grants
+		{
+			const r = createRunner(consentScenario({ rejectOnFirstLayer: true }), {
+				autoFlush: false,
+				place: 'XT',
+			});
+			await r.step('start', undefined, () => r.session.start());
+			await r.step(
+				'press',
+				{ control: 'accept-all', source: 'banner' },
+				() => r.session.press('accept-all', { source: 'banner' })
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			await r.step('clear', undefined, () => r.session.clear());
+			// Second clear on the never-used provisional subject keeps its rotated id.
+			await r.step('clear', undefined, () => r.session.clear());
+			await r.step(
+				'press',
+				{ control: 'purpose:marketing', source: 'dialog', value: false },
+				() =>
+					r.session.press('purpose:marketing', {
+						source: 'dialog',
+						value: false,
+					})
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			cases.push(
+				makeCase(
+					'clear-rotates-subject-no-resurrection',
+					'clear() rotates a used subject to a fresh id, keeps an unused provisional subject id on a repeat clear, and prevents a later partial save from resurrecting cleared grants.',
+					undefined,
+					r,
+					{ autoFlush: false }
+				)
+			);
+		}
+
+		// 18. Fresh start with no visitor action stores no subject id; relaunch mints a new one until the visitor acts
+		{
+			const r = createRunner(consentScenario({ rejectOnFirstLayer: true }), {
+				autoFlush: false,
+				place: 'XT',
+			});
+			await r.step('start', undefined, () => r.session.start());
+			// Relaunch after doing nothing: no stored record/subject, so a fresh subject id is minted.
+			await r.step('reload', { autoFlush: false }, () => {
+				r.reload({ autoFlush: false });
+			});
+			await r.step('start', undefined, () => r.session.start());
+			await r.step(
+				'press',
+				{ control: 'accept-all', source: 'banner' },
+				() => r.session.press('accept-all', { source: 'banner' })
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			// Relaunch after acting: the acted subject id and grants survive.
+			await r.step('reload', { autoFlush: false }, () => {
+				r.reload({ autoFlush: false });
+			});
+			await r.step('start', undefined, () => r.session.start());
+			cases.push(
+				makeCase(
+					'fresh-start-relaunch-no-stored-subject',
+					'A fresh visitor who starts and reloads without acting stores no subject id and starts the next launch with a new one; once they act, the subject id and grants survive relaunch.',
+					undefined,
+					r,
+					{ autoFlush: false }
 				)
 			);
 		}
