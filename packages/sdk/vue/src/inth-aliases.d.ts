@@ -27,19 +27,19 @@ declare module '#inth/composables' {
 
 /** A Nuxt template the server render reads without a consent route. */
 declare module '#@inth/sdk/server-manifest-snapshot' {
-	import type { ConsentManifest } from '@inth/sdk/schema/types';
+	import type { V3Manifest } from '@inth/sdk/schema/v3';
 
-	/** The server snapshot, or `undefined` without one. */
-	const manifest: ConsentManifest | undefined;
+	/** The server schema-3 manifest snapshot, or `undefined` without one. */
+	const manifest: V3Manifest | undefined;
 	export default manifest;
 }
 
 /** A Nuxt template the browser reads in `manifest({ resolve: 'browser' })`. */
 declare module '#inth/client-manifest-snapshot' {
-	import type { ConsentManifest } from '@inth/sdk/schema/types';
+	import type { V3Manifest } from '@inth/sdk/schema/v3';
 
-	/** The snapshot for browser resolution; `undefined` in every other mode. */
-	const manifest: ConsentManifest | undefined;
+	/** The schema-3 manifest snapshot for browser resolution; `undefined` in every other mode. */
+	const manifest: V3Manifest | undefined;
 	export default manifest;
 }
 

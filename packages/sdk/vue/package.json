@@ -132,11 +132,6 @@
 			"import": "./dist/runtime/components/dialog/manager.vue",
 			"default": "./dist/runtime/components/dialog/manager.vue"
 		},
-		"./runtime/components/consent-widget-manager-context.js": {
-			"types": "./dist/runtime/components/preferences-manager-context.d.ts",
-			"import": "./dist/runtime/components/preferences-manager-context.js",
-			"default": "./dist/runtime/components/preferences-manager-context.js"
-		},
 		"./runtime/components/consent-widget.vue": {
 			"types": "./dist/runtime/components/preferences.d.vue.ts",
 			"import": "./dist/runtime/components/preferences.vue",

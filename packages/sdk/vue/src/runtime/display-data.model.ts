@@ -1,8 +1,7 @@
 /**
  * Snapshot-to-ref mappings shared by the consent runtime
  * (`create-vue-consent-kernel-context.ts`) and the Nuxt plugin's deferred
- * context (`deferred/create-deferred-context.ts`). Kept apart from the
- * runtime, which imports all of it, so the first-load chunk can use them.
+ * context (`deferred/create-deferred-context.ts`).
  *
  * @packageDocumentation
  * @internal
@@ -11,7 +10,7 @@ import type { ConsentSnapshot, KernelActiveUI } from '@inth/sdk/engine';
 import type { ConsentActiveUI } from '@inth/sdk/schema/config';
 import type { InitOutput } from '@inth/sdk/schema/types';
 
-/** Translation, location and branding data for Vue components. Policy lives in the kernel snapshot. */
+/** Translation, location, IAB and branding data derived from the policies session snapshot. */
 export type VueConsentDisplayData = Pick<
 	InitOutput,
 	| 'branding'
@@ -56,7 +55,7 @@ const DISPLAY_DATA_KEYS = [
 /**
  * Keep the previous display data when every field is the same reference, so
  * components reading `useConsentInit()` don't re-render on kernel changes
- * that leave it alone (opening the dialog, a save, a privacy signal).
+ * that leave it alone.
  *
  * @internal
  */
@@ -84,14 +83,34 @@ const EMPTY_TRANSLATIONS: VueConsentDisplayData['translations'] = {
 	translations: {} as VueConsentDisplayData['translations']['translations'],
 };
 
+const translationsByLanguage = new Map<
+	string,
+	VueConsentDisplayData['translations']
+>([['en', EMPTY_TRANSLATIONS]]);
+
+const translationsFor = (
+	language: string | undefined
+): VueConsentDisplayData['translations'] => {
+	if (!language) {
+		return EMPTY_TRANSLATIONS;
+	}
+	let cached = translationsByLanguage.get(language);
+	if (!cached) {
+		cached = { ...EMPTY_TRANSLATIONS, language };
+		translationsByLanguage.set(language, cached);
+	}
+	return cached;
+};
+
 /** @internal */
 export const snapshotToDisplayData = function snapshotToDisplayData(
 	snapshot: ConsentSnapshot,
-	iabStateOverride?: ConsentSnapshot['iab']
+	iabState?: ConsentSnapshot['iab']
 ): VueConsentDisplayData | undefined {
-	const iabState =
-		snapshot.contract === 2 ? (iabStateOverride ?? null) : snapshot.iab;
-	if (!snapshot.location && !snapshot.translations && !iabState?.gvl) {
+	const wording = snapshot.wording as { language?: string } | null;
+	const language = wording?.language ?? snapshot.overrides.language;
+	const hasPolicy = snapshot.policy !== null;
+	if (!hasPolicy && !snapshot.location && !iabState?.gvl && !snapshot.wording) {
 		return undefined;
 	}
 	return {
@@ -101,6 +120,6 @@ export const snapshotToDisplayData = function snapshotToDisplayData(
 		gvl: iabState?.gvl ?? undefined,
 		gvlReference: iabState?.gvlReference,
 		location: snapshot.location ?? EMPTY_LOCATION,
-		translations: snapshot.translations ?? EMPTY_TRANSLATIONS,
+		translations: translationsFor(language),
 	};
 };

@@ -3,8 +3,48 @@
  * server and in the browser. Both come from `nuxt.config.ts` only, so the
  * build and every runtime agree on them.
  */
-import type { ConsentMode, HostedMode } from '@inth/sdk/modes';
+import type { HostedMode } from '@inth/sdk/modes';
+import type { V3Manifest } from '@inth/sdk/schema/v3';
 import { DEFAULT_CONSENT_ROUTE_PREFIX } from '@inth/sdk/server';
+
+import type { ConsentTesting } from '../testing';
+
+/** Nuxt manifest mode descriptor (plain JSON). */
+export interface NuxtManifestMode {
+	readonly type: 'manifest';
+	/** `'server'` (default) resolves first paint on the server; `'browser'` resolves in the browser. */
+	resolve?: 'server' | 'browser';
+	/** `'runtime'` skips build-time snapshot download. */
+	source?: 'build' | 'runtime';
+	/** Inline schema-3 manifest snapshot. */
+	snapshot?: V3Manifest;
+	/** Custom manifest URL. */
+	manifestUrl?: string;
+	/** Explicit territory override for manifest table lookups. */
+	territory?: string | null;
+	/** Known visitor country/region shorthand. */
+	inputs?: {
+		country?: string;
+		region?: string;
+	};
+	/** Extra headers sent with manifest and init requests. */
+	headers?: Record<string, string>;
+}
+
+/** The hosted backend, with headers the server forwards. @internal */
+export interface NuxtHostedMode {
+	readonly type: 'hosted';
+	/** Consent headers forwarded to `/v1/consent/init`. */
+	headers?: Record<string, string>;
+	projectUrl?: string;
+}
+
+/** What a Nuxt config resolves to: `manifest()`, `hosted()` or `testing()`. */
+export type NuxtMode =
+	| NuxtManifestMode
+	| NuxtHostedMode
+	| HostedMode
+	| ConsentTesting;
 
 /** The Nuxt module options that choose where the policy comes from. */
 export interface NuxtConsentModeConfig {
@@ -14,28 +54,25 @@ export interface NuxtConsentModeConfig {
 	 */
 	projectUrl?: string;
 	/**
-	 * How the visitor's policy is resolved. Plain data, read from
-	 * `nuxt.config.ts` only.
+	 * How the visitor's policy is resolved on the policies session. Plain
+	 * data, read from `nuxt.config.ts` only.
 	 *
-	 * - Omitted, or `manifest()` from `@inth/vue`: resolve from the
-	 *   backend's consent manifest, which the build downloads. When it is
-	 *   unavailable, the server and the consent route ask the backend's
-	 *   `/v1/consent/init` and log a warning.
-	 * - `hosted()` from `@inth/vue`: ask the backend's `/v1/consent/init` for every
-	 *   visitor.
-	 * - `testing()` from `@inth/vue/testing`: the browser resolves a policy
-	 *   with no network, for tests. Needs no `projectUrl`, and throws in
-	 *   production builds.
+	 * - Omitted, or `manifest()` from `@inth/nuxt`: resolve from the schema-3
+	 *   consent manifest and `/v1/consent/wording`, falling back to
+	 *   `/v1/consent/init`.
+	 * - `hosted()` from `@inth/nuxt`: ask the backend's `/v1/consent/init`
+	 *   directly for every visitor.
+	 * - `testing()` from `@inth/nuxt/testing`: resolve default policies in
+	 *   memory with no network, for tests. Throws in production builds.
 	 *
 	 * @default manifest()
 	 */
-	mode?: ConsentMode;
+	mode?: NuxtMode;
 	/**
-	 * Path of the one consent route the module adds in `manifest()` mode. It
-	 * answers `${routePrefix}/v1/consent/init` and `${routePrefix}/v1/consent/manifest`. `false`
-	 * adds no route: the server render resolves from the manifest itself,
-	 * and the browser asks the backend. `/` is rejected when the module
-	 * sets up: a catch-all route at the site root would catch every page.
+	 * Path of the consent route the module adds in `manifest()` mode. It
+	 * answers `${routePrefix}/v1/consent/manifest`,
+	 * `${routePrefix}/v1/consent/wording` and `${routePrefix}/v1/consent/init`.
+	 * `false` adds no route. `/` is rejected at setup.
 	 *
 	 * @default '/api/inth'
 	 */
@@ -45,16 +82,6 @@ export interface NuxtConsentModeConfig {
 const trimTrailingSlashes = function trimTrailingSlashes(path: string): string {
 	return path.replace(/\/+$/u, '');
 };
-
-/** The hosted backend, with the headers the server forwards. @internal */
-export interface NuxtHostedMode {
-	type: 'hosted';
-	/** Consent headers forwarded to `/v1/consent/init`. */
-	headers?: Record<string, string>;
-}
-
-/** What a config resolves to: `manifest()`, `hosted()` or `testing()`. @internal */
-export type NuxtMode = Exclude<ConsentMode, HostedMode> | NuxtHostedMode;
 
 /** A mode config holding the mode the build resolved. @internal */
 export type NuxtResolvedModeConfig = Omit<NuxtConsentModeConfig, 'mode'> & {
@@ -75,8 +102,6 @@ export const readNuxtMode = function readNuxtMode(
 /**
  * The consent route's path prefix, or `undefined` when the app has no
  * consent route: `routePrefix: false`, or a mode other than `manifest()`.
- * The module checked the prefix at setup (it rejects `/`), so this runs in
- * the browser without the check.
  *
  * @internal
  */
@@ -95,12 +120,9 @@ export const readNuxtRoutePrefix = function readNuxtRoutePrefix(
 };
 
 /**
- * Whether the server render resolves the visitor's policy: `hosted()` and
- * `manifest()`. `manifest({ resolve: 'browser' })` is for pages the server
- * does not render per visitor, and `local()` resolves in the browser,
- * where its rules and copy load on demand.
+ * Whether the server render resolves the visitor's first paint: `hosted()`,
+ * `manifest()` (unless `resolve: 'browser'`), and `testing()`.
  *
- * @returns `true` when the browser receives a resolved policy.
  * @internal
  */
 export const resolvesOnServer = function resolvesOnServer(
@@ -109,5 +131,5 @@ export const resolvesOnServer = function resolvesOnServer(
 	if (mode.type === 'manifest') {
 		return mode.resolve !== 'browser';
 	}
-	return mode.type === 'hosted';
+	return mode.type === 'hosted' || mode.type === 'testing';
 };

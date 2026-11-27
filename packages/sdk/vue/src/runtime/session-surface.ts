@@ -11,7 +11,7 @@ import type { Ref } from 'vue';
 import type { SessionParts } from './session-parts';
 import { symbolSessionSurface } from './utils/consent-symbols.model';
 
-/** The contract-2 session members the stock components use. */
+/** The policies session members the stock components use. */
 export interface VueConsentSession extends ControllerSession {
 	// A method, so a session whose `has` takes the narrower `HasTarget` still fits.
 	// oxlint-disable-next-line typescript/method-signature-style
@@ -24,12 +24,11 @@ export type SessionSource = SurfaceSource;
 export type SessionRef = (element: unknown) => void;
 
 /**
- * What `provideConsentSession` gives the stock components: the shared
- * controller's state (impl/sdk.md §4.2). Act through the bound action sets
+ * What the main `inth` plugin (or `provideConsentSession`) gives the stock
+ * components: the shared controller's state. Act through the bound action sets
  * it carries: `banner.actions` (source `banner`), `actions` (settings,
- * `dialog`) and `persistent.actions` (`widget`), each with `.as(source)`
- * for another source. Each is bound to the view its state rendered
- * (§3.4 rule 3).
+ * `dialog`) and `persistent.actions` (`widget`), each with `.as(source)` for
+ * another source.
  */
 export interface SessionSurface extends SurfaceState {
 	readonly session: VueConsentSession;
@@ -42,7 +41,7 @@ export interface SessionSurface extends SurfaceState {
 
 const NO_SESSION: Readonly<Ref<SessionSurface | null>> = shallowRef(null);
 
-/** The session surface; its value is `null` without a provided session (contract 1). */
+/** The session surface, or `null` before the policy arrives. */
 export const useSessionSurface = (): Readonly<Ref<SessionSurface | null>> =>
 	inject(symbolSessionSurface, NO_SESSION);
 
@@ -52,9 +51,8 @@ const warnedHostText = new Set<string>();
 
 /**
  * Reports, once per component and prop, host text given to a stock
- * component under a contract-2 session: a warning in development, ignored
- * either way. Every word comes from the policy pack; the project's
- * `wording` is where a site changes it (impl/sdk.md §5).
+ * component: a warning in development, ignored either way. Every word comes
+ * from the active policy; the project's `wording` is where a site changes it.
  */
 export const ignoreHostText = function ignoreHostText(
 	component: string,
@@ -70,7 +68,7 @@ export const ignoreHostText = function ignoreHostText(
 		}
 		warnedHostText.add(key);
 		console.warn(
-			`[inth] ${component}'s \`${prop}\` is ignored under a contract-2 session: every word comes from the policy pack. Change it with the project's wording instead.`
+			`[inth] ${component}'s \`${prop}\` is ignored: every word comes from the active policy. Change it with the project's wording instead.`
 		);
 	}
 };

@@ -56,12 +56,6 @@ const IAB_DIALOG_LAYOUT: (PresentationAction | PresentationAction[])[] = [
 	'save',
 ];
 
-/**
- * The React and Svelte IAB dialog footers carry `data-action` and no
- * test-id, so an empty map keeps Vue's buttons on the same contract —
- * `ConsentActions` only falls back to its own ids when a surface names
- * none at all.
- */
 const IAB_DIALOG_ACTION_TEST_IDS: Partial<Record<PresentationAction, string>> =
 	{};
 
@@ -73,7 +67,6 @@ const iabSelection = useConsentIabSelection();
 const preferenceTab = useIabPreferenceTab();
 const kernel = useConsentKernel();
 const saveIab = useConsentIabSave();
-// The dialog closes in the click task; see `saveIABConsentSurface`.
 const save = (...args: Parameters<typeof saveIab>) =>
 	saveIABConsentSurface(kernel, () => saveIab(...args));
 
@@ -82,8 +75,6 @@ const textDirection = computed(() =>
 	getTextDirection(initValue.value?.translations?.language)
 );
 
-// "Close" is core copy, not IAB copy — reading it off `iab.common` left the
-// button with no accessible name.
 const coreCommon = computed(
 	() =>
 		(
@@ -92,24 +83,20 @@ const coreCommon = computed(
 				| undefined
 		)?.common
 );
-const gvl = computed(() => initValue.value?.gvl ?? null);
-const customVendors = computed(() => initValue.value?.customVendors ?? []);
 const kernelContext = useConsentKernelContext();
+const iabState = computed(() => kernelContext.iabState.value);
+const gvl = computed(() => iabState.value?.gvl ?? initValue.value?.gvl ?? null);
+const customVendors = computed(
+	() => iabState.value?.customVendors ?? initValue.value?.customVendors ?? []
+);
 
 const hasConsentUi = useHasConsentUi();
 const isIabDialogPolicy = () => {
 	const current = snapshot.value;
 	const models = config.value.iabDialogModels;
-	if (current.contract === 2) {
-		return (
-			current.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true &&
-			(!models?.length || models.includes('iab'))
-		);
-	}
-	const { model } = current.policyRule;
 	return (
-		model === 'iab' &&
-		(!models?.length || models.includes(model))
+		current.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true &&
+		(!models?.length || models.includes('iab'))
 	);
 };
 
@@ -125,22 +112,9 @@ const showDialog = isOpen;
 
 const props = withDefaults(
 	defineProps<{
-		/**
-		 * Which tab the preference centre opens on. Lets a "N partners"
-		 * link land on the vendor list instead of purposes.
-		 */
 		initialTab?: 'purposes' | 'vendors';
-		/** Skip the enter and exit animations. Defaults to the config's. */
 		disableAnimation?: boolean;
-		/**
-		 * Locks page scroll while the dialog is open. With `trapFocus`, it
-		 * sets one blocking mode (backdrop, scroll lock and focus trap), and
-		 * `false` in either turns blocking off. Defaults to the config's
-		 * `scrollLock` and `trapFocus`, then the presentation's. An explicit
-		 * `presentation.preferences.blocking` wins over both.
-		 */
 		scrollLock?: boolean;
-		/** Traps keyboard focus in the dialog. See `scrollLock`. */
 		trapFocus?: boolean;
 	}>(),
 	{
@@ -167,15 +141,12 @@ const labels = computed(() => ({
 	save: iabT.value.common.saveSettings,
 }));
 
-// Which rows this surface renders, and in what order, comes from the
-// shared display model in `@inth/sdk/iab/headless` — the same one React,
-// Svelte and the Astro server render read.
 const publisherRestrictions = computed(
-	() => snapshot.value.iab?.publisherRestrictions
+	() => iabState.value?.publisherRestrictions
 );
-const adTechProviders = computed(() => snapshot.value.iab?.adTechProviders);
+const adTechProviders = computed(() => iabState.value?.adTechProviders);
 const adTechProviderConsents = computed(
-	() => snapshot.value.iab?.adTechProviderConsents
+	() => iabState.value?.adTechProviderConsents
 );
 const display = computed(() =>
 	resolveIABDialogDisplayModel(
@@ -189,8 +160,6 @@ const display = computed(() =>
 			: null
 	)
 );
-// The vendor tab reads declarations directly, so give it the ones
-// publisher restrictions leave.
 const vendorData = computed(() =>
 	gvl.value
 		? applyPublisherRestrictionsToGVL(gvl.value, publisherRestrictions.value)
@@ -213,7 +182,6 @@ const bannerSummary = computed(() =>
 	})
 );
 
-// The footer *is* the action root, the way it is in React.
 const footerAttrs = computed(() => ({
 	...((config.value.components?.['iab-dialog']?.footer as object | undefined) ??
 		{}),
@@ -223,19 +191,11 @@ const footerAttrs = computed(() => ({
 }));
 
 const totalVendors = computed(() => display.value.vendorTabCount);
-
 const purposeTabCount = computed(() => display.value.purposeTabCount);
-
 const essentialPartnerCount = computed(
 	() => display.value.essentialPartnerCount
 );
 
-/**
- * Each switch writes the CMP handle's selection at once, as React and
- * Svelte do. The handle's selection is the IAB draft: it stays in kernel
- * state until a save encodes it, and the handle keeps unsaved selections
- * when another tab's receipt reloads.
- */
 const setPurposeConsent = function setPurposeConsent(
 	purposeId: number,
 	value: boolean
@@ -284,9 +244,6 @@ watch(
 		if (!open) {
 			return;
 		}
-
-		// A caller-supplied tab outranks the remembered one, so a "N
-		// partners" deep link lands on the vendor list.
 		activeTab.value =
 			props.initialTab ?? iabSelection.value.preferenceCenterTab;
 	},
@@ -302,8 +259,6 @@ watch(
 	}
 );
 
-// The tabs primitive owns `activeTab`; this mirrors it back into the
-// shared tab so a reopened dialog lands where the visitor left it.
 watch(activeTab, (tab) => {
 	preferenceTab.value = tab;
 });
@@ -321,7 +276,6 @@ const onDialogKeydown = function onDialogKeydown(event: KeyboardEvent) {
 
 const onAction = async function onAction(action: PresentationAction) {
 	if (action === 'save') {
-		// The switches already wrote the selection; this encodes it.
 		await save(
 			{ ...iabSelection.value, preferenceCenterTab: activeTab.value },
 			activeTab.value
@@ -564,7 +518,7 @@ useFocusTrap(card, () => shouldTrapFocus.value, {
 												:stack="row"
 												:consents="iabSelection.purposeConsents"
 												:vendor-consents="iabSelection.vendorConsents"
-												:legitimate-interests="snapshot.iab"
+												:legitimate-interests="iabState"
 												@toggle="
 													(purposeId, value) =>
 														setPurposeConsent(purposeId, value)
@@ -590,7 +544,7 @@ useFocusTrap(card, () => shouldTrapFocus.value, {
 													iabSelection.specialFeatureOptIns[row.id] ?? false
 												"
 												:vendor-consents="iabSelection.vendorConsents"
-												:legitimate-interests="snapshot.iab"
+												:legitimate-interests="iabState"
 												@toggle="
 													(value) => setSpecialFeatureOptIn(row.id, value)
 												"
@@ -611,7 +565,7 @@ useFocusTrap(card, () => shouldTrapFocus.value, {
 													iabSelection.purposeConsents[row.id] ?? false
 												"
 												:vendor-consents="iabSelection.vendorConsents"
-												:legitimate-interests="snapshot.iab"
+												:legitimate-interests="iabState"
 												@toggle="(value) => setPurposeConsent(row.id, value)"
 												@vendor-toggle="
 													(vendorId, value) => setVendorConsent(vendorId, value)
@@ -752,7 +706,6 @@ useFocusTrap(card, () => shouldTrapFocus.value, {
 											</div>
 										</div>
 
-										<!-- Features: informational, no controls (TCF Policies v5.0.b) -->
 										<section
 											v-if="display.featureRows.length > 0"
 											:aria-label="iabT?.preferenceCenter?.features?.title"
@@ -802,7 +755,7 @@ useFocusTrap(card, () => shouldTrapFocus.value, {
 											:vendor-consents="iabSelection.vendorConsents"
 											:selected-vendor-id="selectedVendorId"
 											:custom-vendors="customVendors"
-											:legitimate-interests="snapshot.iab"
+											:legitimate-interests="iabState"
 											@vendor-toggle="
 												(vendorId, value) => setVendorConsent(vendorId, value)
 											"

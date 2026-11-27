@@ -1,6 +1,6 @@
 import type { CONSENT_CATEGORY } from '@inth/sdk/consent-record';
+import { contractTwoHas } from '@inth/sdk/engine';
 import type { HasTarget, LegacyCondition } from '@inth/sdk/engine';
-import { contractTwoHas, hasIn, isVendorAllowed } from '@inth/sdk/engine';
 import { computed, inject, toValue } from 'vue';
 import type { ComputedRef, MaybeRefOrGetter } from 'vue';
 
@@ -42,15 +42,10 @@ const useHasConsent = function useHasConsent() {
 
 /**
  * Whether a purpose, a service or one of a service's operations may run:
- * the one `has()` every framework shares. Inside a contract 2 consent
- * session (`provideConsentSession`) it is the session's `has()`
- * (impl/sdk.md §3.5), so it agrees with the banner. Otherwise it reads the
- * kernel snapshot at the snapshot's own clock, and is `false` with no
- * kernel either.
+ * the one `has()` every framework shares, backed by the policies session.
  *
  * @param target - A purpose (`'measurement'`), `{ service }` or
- * `{ service, operation }`, or a ref or getter of one. A category
- * condition still works and is deprecated.
+ * `{ service, operation }`, or a ref or getter of one.
  * @returns A computed `true` while the target's gate is open.
  * @example
  * ```ts
@@ -70,35 +65,21 @@ const useHas = function useHas(
 		if (!context) {
 			return false;
 		}
-		const snapshot = context.snapshot.value;
-		return hasIn(snapshot, value, snapshot.evaluatedAt);
+		return contractTwoHas(context.snapshot.value, value);
 	});
 };
 
 /**
- * Whether one vendor may load: it is declared, its category condition
- * passes, and outside IAB the visitor has not turned it off. Under
- * contract 2 the vendor id is a service id: `useHas({ service: vendorId })`.
+ * Whether one service / vendor may load: shorthand for
+ * `useHas({ service: vendorId })`.
  *
- * @param vendorId - Vendor id as declared in `vendors`, on a script or by
- * the backend.
- * @returns A computed `true` while the vendor may load. An id nothing
- * declares, such as a typo, stays `false` and logs a development warning.
- * @example
- * ```ts
- * const youtubeAllowed = useVendorAllowed('youtube');
- * ```
+ * @param vendorId - Service or vendor id declared in the active policy.
+ * @returns A computed `true` while the service's gate is open.
  */
 const useVendorAllowed = function useVendorAllowed(
 	vendorId: string
 ): ComputedRef<boolean> {
-	const context = useConsentKernelContext();
-	return computed(() => {
-		const snapshot = context.snapshot.value;
-		return snapshot.contract === 2
-			? contractTwoHas(snapshot, { service: vendorId })
-			: isVendorAllowed(snapshot, vendorId, snapshot.evaluatedAt);
-	});
+	return useHas(() => ({ service: vendorId }));
 };
 
 export type ConsentSaveInput = CONSENT_CATEGORY[] | 'all' | 'none';
@@ -109,9 +90,9 @@ declare const process: { env: { NODE_ENV?: string } };
 let warnedSave = false;
 
 /**
- * `useConsentSave()` under a contract-2 session (impl/sdk.md §4.5): all or
- * none presses the first layer's accept-all or reject-all; otherwise every
- * purpose switch is saved on or off, with the view on screen.
+ * `useConsentSave()` on the policies session: all or none presses the first
+ * layer's accept-all or reject-all; otherwise every purpose switch is saved
+ * on or off, with the view on screen.
  */
 const saveThroughSession = function saveThroughSession(
 	surface: SessionSurface,
@@ -120,7 +101,7 @@ const saveThroughSession = function saveThroughSession(
 	if (process.env.NODE_ENV !== 'production' && !warnedSave) {
 		warnedSave = true;
 		console.warn(
-			'[inth] useConsentSave() is deprecated under a contract-2 session. Press the envelope controls with useControl() or the Control primitive instead.'
+			'[inth] useConsentSave() is deprecated on the policies session. Press envelope controls with useControl() or the Control primitive instead.'
 		);
 	}
 	const controls = surface.envelope?.controls ?? [];
@@ -160,32 +141,27 @@ const useConsentSave = function useConsentSave() {
 	const surface = useSessionSurface();
 
 	return (categories: ConsentSaveInput) => {
-		if (surface.value) {
+		if (surface.value?.envelope) {
 			return saveThroughSession(surface.value, categories);
 		}
-		const snapshot = kernel.getSnapshot();
-		const available = [
-			'necessary' as const,
-			...(snapshot.evaluationPolicy.choiceScope ?? snapshot.policyRule.scope),
-		];
 		if (categories === 'all' || categories === 'none') {
-			return kernel.commands.save(categories, { categories: available });
+			return kernel.commands.save(categories);
 		}
-
 		const selected = new Set(categories);
-
-		const next = {} as Record<CONSENT_CATEGORY, boolean>;
-		for (const category of available) {
-			next[category] = category === 'necessary' || selected.has(category);
+		const next: Partial<Record<CONSENT_CATEGORY, boolean>> = {};
+		for (const category of [
+			'functionality',
+			'experience',
+			'measurement',
+			'marketing',
+		] as const) {
+			next[category] = selected.has(category);
 		}
 		return kernel.commands.save(next);
 	};
 };
 
-// Single grouped export: unimport/mlly's export scanner skipped ALTERNATING
-// inline `export function` declarations in the built output (kept #2/#4,
-// dropped #1/#3 -> useHasConsent/useStoredConsent undefined at runtime in
-// consumers). One export statement sidesteps the parser bug.
+// Single grouped export: keeps unimport/mlly's export scanner consistent.
 export {
 	useConsent,
 	useConsentSave,
