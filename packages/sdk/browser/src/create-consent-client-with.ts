@@ -665,7 +665,10 @@ export const createConsentClientWith = function createConsentClientWith(
 	};
 
 	const iabSaveRecorded = (
-		afterState: ReturnType<NonNullable<typeof runtime.iab>['getState']> | undefined,
+		afterState:
+			| { readonly authority?: unknown; readonly tcString?: string | null }
+			| null
+			| undefined,
 		beforeAuthority: unknown
 	): boolean =>
 		afterState?.authority !== beforeAuthority ||
