@@ -27,6 +27,7 @@ import type {
 	RestrictionReason,
 } from '../consent-record/types';
 import type { ClientPolicy } from '../session/client-policy.model';
+import { externalPurposeGates } from '../session/external';
 import type { ConsentSession, SessionGateResult } from '../session/session';
 import type { SessionView } from '../session/view';
 
@@ -64,6 +65,10 @@ export interface SessionSnapshotInput {
 	privacySignals: KernelPrivacySignals;
 	/** A surface an adapter opened; `undefined` derives it from the first layer. */
 	activeUI: KernelActiveUI | undefined;
+	/** External CMP permissions when an external source owns consent. */
+	externalPermissions?: Readonly<ConsentState>;
+	/** Whether the session has a backend or offline policy to load. */
+	hasPolicyBackend?: boolean;
 	now: number;
 }
 
@@ -222,12 +227,28 @@ const subjectOf = function subjectOf(
 const activeUIOf = (
 	activeUI: KernelActiveUI | undefined,
 	firstLayer: FirstLayer,
-	experimentPending: boolean
+	experimentPending: boolean,
+	external: boolean
 ): KernelActiveUI => {
+	if (external) {
+		return 'none';
+	}
 	if (activeUI !== undefined) {
 		return activeUI;
 	}
 	return experimentPending || firstLayer === 'none' ? 'none' : 'banner';
+};
+
+const resolveSessionGates = (
+	input: SessionSnapshotInput
+): ReadonlyMap<OperationKey, SessionGateResult> => {
+	if (input.session !== null) {
+		return input.session.gates;
+	}
+	if (input.externalPermissions !== undefined && !input.hasPolicyBackend) {
+		return externalPurposeGates(input.externalPermissions);
+	}
+	return NO_GATES;
 };
 
 /**
@@ -239,20 +260,28 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 	input: SessionSnapshotInput,
 	patch: Patch = {}
 ): ConsentSnapshot {
-	const { session } = input;
+	const { externalPermissions, session } = input;
+	const external = externalPermissions !== undefined;
 	const status = session?.status ?? 'pending';
-	const gates = session?.gates ?? NO_GATES;
+	const gates = resolveSessionGates(input);
 	const firstLayer: FirstLayer =
-		status === 'ready' && session ? session.firstLayer : 'none';
+		!external && status === 'ready' && session ? session.firstLayer : 'none';
 	const view = session?.view ?? null;
 	const sessionView = sessionViewOf(input, firstLayer);
 	const gpc = input.privacySignals.gpc.active;
 	const experimentPending =
 		patch.experimentPending ?? current.experimentPending;
+	const policyPending =
+		external && !input.hasPolicyBackend ? false : status === 'pending';
 	const next: ConsentSnapshot = {
 		...current,
 		...patch,
-		activeUI: activeUIOf(input.activeUI, firstLayer, experimentPending),
+		activeUI: activeUIOf(
+			input.activeUI,
+			firstLayer,
+			experimentPending,
+			external
+		),
 		codeServices: input.codeServices,
 		contract: 2,
 		effectivePermissions: stable(
@@ -260,12 +289,13 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 			permissionsOf(gates)
 		),
 		evaluatedAt: input.now,
+		externalPermissions,
 		firstLayer,
 		gates,
 		model: 'policy-packs',
 		nextDeadline: nextDeadlineOf(gates),
 		policy: session?.policy ?? null,
-		policyPending: status === 'pending',
+		policyPending,
 		privacySignals: input.privacySignals,
 		promptRequirement: PROMPTS[firstLayer],
 		registration: view?.registration ?? null,

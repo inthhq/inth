@@ -34,6 +34,7 @@ import {
 	seedSessionExperiment,
 	validateSessionExperiment,
 } from '../session/experiment';
+import { normalizeSessionExternalPermissions } from '../session/external';
 import { gateHas } from '../session/gate-has';
 import type { V3OptOutRecord, V3Records } from '../session/legacy-import.model';
 import type {
@@ -132,6 +133,15 @@ export const createSessionKernel = function createSessionKernel(
 		config.initialPrivacySignals?.gpc === true,
 		config.initialOverrides?.gpc
 	);
+	let externalPermissions: Readonly<ConsentState> | undefined =
+		config.initialExternalPermissions === undefined
+			? undefined
+			: normalizeSessionExternalPermissions(config.initialExternalPermissions);
+	const hasPolicyBackend = Boolean(
+		config.session.backendURL ||
+			config.session.transport ||
+			config.session.policy
+	);
 	let session: ConsentSession | null = null;
 	let view: SessionView | null = null;
 	let activeUI: KernelActiveUI | undefined;
@@ -150,6 +160,8 @@ export const createSessionKernel = function createSessionKernel(
 	const input = () => ({
 		activeUI,
 		codeServices,
+		externalPermissions,
+		hasPolicyBackend,
 		now,
 		privacySignals,
 		session,
@@ -183,6 +195,13 @@ export const createSessionKernel = function createSessionKernel(
 		if (sessionSnapshotChanged(snapshot, next)) {
 			snapshot = next;
 			dispatcher.deliver(listeners, snapshot);
+			if (previous.effectivePermissions !== next.effectivePermissions) {
+				eventBus.emit({
+					previous: previous.effectivePermissions,
+					snapshot: next,
+					type: 'permissions:changed',
+				});
+			}
 			if (
 				!bannerShown &&
 				previous.activeUI !== 'banner' &&
@@ -261,7 +280,7 @@ export const createSessionKernel = function createSessionKernel(
 		if (config.initialPrivacySignals?.gpc === undefined && readGpc()) {
 			privacySignals = privacySignalsOf(true, privacySignals.gpc.override);
 		}
-		const created = createSession({
+		const sessionConfig: ConsentSessionOptions = {
 			...config.session,
 			age: pendingAge ?? config.session.age,
 			contract: 2,
@@ -273,7 +292,11 @@ export const createSessionKernel = function createSessionKernel(
 			readGpc: config.session.readGpc ?? (() => privacySignals.gpc.active),
 			subjectId: pendingSubjectId ?? config.session.subjectId,
 			v3: { ...config.session.v3, ...pendingV3 },
-		});
+		};
+		if (externalPermissions !== undefined) {
+			sessionConfig.externalPermissions = externalPermissions;
+		}
+		const created = createSession(sessionConfig);
 		session = created;
 		unsubscribeSession = created.subscribe((next) => {
 			if (next.firstLayer !== view?.firstLayer) {
@@ -293,6 +316,11 @@ export const createSessionKernel = function createSessionKernel(
 	const init = async function init(): Promise<InitResult> {
 		if (disposed) {
 			return { error: new Error('The kernel was disposed'), ok: false };
+		}
+		if (externalPermissions !== undefined && !hasPolicyBackend) {
+			commit();
+			eventBus.emit({ snapshot, type: 'init:applied' });
+			return { ok: true };
 		}
 		const current = ensureSession();
 		let run = starting;
@@ -341,6 +369,11 @@ export const createSessionKernel = function createSessionKernel(
 		uiSource?: SaveUISource;
 		actionAt?: number;
 	}): Promise<OptOutResult> {
+		if (externalPermissions !== undefined) {
+			throw new Error(
+				'Consent is owned by an external CMP. Save through that provider.'
+			);
+		}
 		const links = rightLinks();
 		if (!session || links.length === 0) {
 			return { ok: false, reason: 'not-available' };
@@ -379,6 +412,11 @@ export const createSessionKernel = function createSessionKernel(
 		uiSource?: SaveUISource;
 		actionAt?: number;
 	}): Promise<OptInResult> {
+		if (externalPermissions !== undefined) {
+			throw new Error(
+				'Consent is owned by an external CMP. Save through that provider.'
+			);
+		}
 		const held = rightLinks().filter((c) => (c.exercised?.length ?? 0) > 0);
 		if (!session || held.length === 0) {
 			return { ok: false, reason: 'not-opted-out' };
@@ -449,6 +487,9 @@ export const createSessionKernel = function createSessionKernel(
 					: { ok: false, reason: 'not-required' };
 			},
 			async identify(user) {
+				if (externalPermissions !== undefined) {
+					return;
+				}
 				commit({ user: { ...user } });
 				if (session && user.identityToken) {
 					await session.identify(user.identityToken);
@@ -459,6 +500,11 @@ export const createSessionKernel = function createSessionKernel(
 			optIn: (context = {}) => optInAll(context),
 			optOut: (context = {}) => optOutAll(context),
 			async save(saveInput, context = {}) {
+				if (externalPermissions !== undefined) {
+					throw new Error(
+						'Consent is owned by an external CMP. Save through that provider.'
+					);
+				}
 				if (!session) {
 					return { ok: false };
 				}
@@ -547,6 +593,12 @@ export const createSessionKernel = function createSessionKernel(
 		},
 		set: {
 			activeUI(ui) {
+				if (externalPermissions !== undefined) {
+					if (ui === 'dialog') {
+						eventBus.emit({ type: 'preferences:requested' });
+					}
+					return;
+				}
 				activeUI = ui ?? undefined;
 				commit();
 			},
@@ -569,10 +621,18 @@ export const createSessionKernel = function createSessionKernel(
 					experimentPending: false,
 				});
 			},
-			externalPermissions() {
-				throw new TypeError(
-					'External CMP permissions are not available under contract 2.'
-				);
+			externalPermissions(permissions) {
+				if (config.initialExternalPermissions === undefined) {
+					throw new Error(
+						'Configure external consent authority before updating its permissions.'
+					);
+				}
+				externalPermissions = normalizeSessionExternalPermissions(permissions);
+				if (session) {
+					session.setExternalPermissions(permissions);
+				} else {
+					commit();
+				}
 			},
 			iab() {
 				// TCF runs on contract 1 only (impl/sdk.md §3.11).

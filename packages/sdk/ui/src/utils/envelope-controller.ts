@@ -151,6 +151,8 @@ export interface ControllerSession extends BindingSession {
 	} | null;
 	/** Theme overrides of the assigned experiment arm, if any. */
 	readonly experimentTheme?: Readonly<Record<string, unknown>>;
+	/** Opens an external CMP's preferences UI when external authority owns consent. */
+	openPreferences?: () => void | Promise<void>;
 	/**
 	 * The last Close or Continue core accepted on this page load, for the
 	 * current policy: a new object for each. One the controller did not

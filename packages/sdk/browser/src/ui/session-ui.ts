@@ -543,6 +543,10 @@ export const mountSessionUI = function mountSessionUI(
 			repaint.render();
 		},
 		openSettings() {
+			if (session.openPreferences) {
+				dropRejection(Promise.resolve(session.openPreferences()));
+				return;
+			}
 			if (!ownSettings) {
 				openOwn?.();
 				return;
@@ -590,6 +594,10 @@ export const mountSessionUI = function mountSessionUI(
 			repaint.render();
 		},
 		openSettings() {
+			if (session.openPreferences) {
+				dropRejection(Promise.resolve(session.openPreferences()));
+				return;
+			}
 			if (!ownSettings) {
 				openOwn?.();
 				return;

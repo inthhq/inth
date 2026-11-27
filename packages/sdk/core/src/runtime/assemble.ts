@@ -423,10 +423,14 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 			}
 			if (enabled && consentSource) {
 				disposers.push(modules.connectConsentSource(kernel, consentSource));
-				kernel.events.emit({
-					snapshot: kernel.getSnapshot(),
-					type: 'init:applied',
-				});
+				if (options.contract?.contract === 2) {
+					void kernel.commands.init();
+				} else {
+					kernel.events.emit({
+						snapshot: kernel.getSnapshot(),
+						type: 'init:applied',
+					});
+				}
 			}
 			// After hydration, so a returning visitor's subject id seeds the
 			// arm. The controller loads as its own chunk; a held prompt waits.
