@@ -287,33 +287,16 @@
 					}
 				},
 				"record": {
-					"clearGen": 0,
-					"context": {
-						"ageBounds": [],
-						"artifact": "artifact:ac179f3273f57b9df811205b48499a25667d1f40dfc0efbe2e616d461843298d",
-						"config": "config:c0",
-						"issuedAt": "2026-06-01T00:00:00.000Z",
-						"policy": "policy:423e72300aedc9b85d2a5664d9d21d87fa7e60e79de9fe6e24f76b043aea0c5d",
-						"release": "release:e0"
-					},
+					"context": null,
 					"decisions": {},
 					"deliveries": {},
-					"events": {},
 					"hashes": {
 						"envelope": null,
-						"templateSet": "template-set:704d23be5a05d967a04bb2266cb5702ca28a51c2f93fadd4ca7b0f4f3b211299"
+						"templateSet": null
 					},
-					"imported": [],
-					"lifts": {},
-					"property": "app.example",
-					"receiptKeys": [],
 					"revision": "root",
 					"server": null,
 					"signals": {},
-					"stateGen": 0,
-					"subject": {
-						"subjectId": "id-0002"
-					},
 					"v": 4,
 					"receipts": {}
 				},
