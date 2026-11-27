@@ -19,6 +19,7 @@ import type {
 	ResolvedPolicy,
 } from '@inth/policy-packs/types';
 import { PURPOSES } from '@inth/policy-packs/vocabulary';
+import { safeParseV3StateAdapters } from '@inth/sdk-schema/v3';
 import type { V3State } from '@inth/sdk-schema/v3';
 
 export { RECORD_V4_KEY, TEST_RECORD_V4_KEY } from '../libs/storage-keys';
@@ -287,6 +288,12 @@ const hasValidStoredState = (server: unknown): server is V3State => {
 		if (!Array.isArray(rows) || !rows.every(isValidStateRow)) {
 			return false;
 		}
+	}
+	if (
+		s.adapters !== undefined &&
+		!safeParseV3StateAdapters(s.adapters).success
+	) {
+		return false;
 	}
 	return true;
 };

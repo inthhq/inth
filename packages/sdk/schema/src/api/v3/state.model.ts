@@ -32,10 +32,17 @@ export type V3StateAdapterRecord = v.InferOutput<
 >;
 
 /** Stored adapter records per scope, defaulting to empty arrays. */
-export const v3StateAdaptersSchema = v.object({
-	device: v.optional(v.array(v3StateAdapterRecordSchema), () => []),
-	'known-person': v.optional(v.array(v3StateAdapterRecordSchema), () => []),
-});
+export const v3StateAdaptersSchema = v.pipe(
+	v.custom<Record<string, unknown>>(
+		(input) =>
+			typeof input === 'object' && input !== null && !Array.isArray(input),
+		'Expected an adapter buckets object'
+	),
+	v.object({
+		device: v.optional(v.array(v3StateAdapterRecordSchema), () => []),
+		'known-person': v.optional(v.array(v3StateAdapterRecordSchema), () => []),
+	})
+);
 export type V3StateAdapters = v.InferOutput<typeof v3StateAdaptersSchema>;
 
 /** Last server-confirmed revision per scope (`known-person` is `'root'` without proven identity). */
@@ -162,3 +169,6 @@ export const emptyV3State = function emptyV3State(): V3State {
 
 export const parseV3StateResponse = (input: unknown): V3StateResponse =>
 	v.parse(v3StateResponseSchema, input);
+
+export const safeParseV3StateAdapters = (input: unknown) =>
+	v.safeParse(v3StateAdaptersSchema, input);

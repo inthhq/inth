@@ -35,7 +35,11 @@ import { utf8Encode } from '@inth/policy-packs/digest';
 import { classifyAction } from '@inth/policy-packs/state';
 import type { Observed } from '@inth/policy-packs/state';
 import type { V3Shown, V3WireCommand } from '@inth/sdk-schema/v3';
-import { V3_BATCH_MAX_BYTES, V3_BATCH_MAX_COMMANDS } from '@inth/sdk-schema/v3';
+import {
+	safeParseV3CommandAdapters,
+	V3_BATCH_MAX_BYTES,
+	V3_BATCH_MAX_COMMANDS,
+} from '@inth/sdk-schema/v3';
 
 import { isValidObserved } from './record-v4.model';
 import type { TabLock } from './sender-lock';
@@ -287,11 +291,17 @@ const isValidQueuedAct = (a: unknown): a is QueuedAct => {
 		return false;
 	}
 	const act = a as Partial<QueuedAct>;
+	if (
+		act.v !== 2 ||
+		typeof act.command?.idempotencyKey !== 'string' ||
+		!isValidObserved(act.observed) ||
+		!isValidShownView(act.shown)
+	) {
+		return false;
+	}
 	return (
-		act.v === 2 &&
-		typeof act.command?.idempotencyKey === 'string' &&
-		isValidObserved(act.observed) &&
-		isValidShownView(act.shown)
+		act.command.adapters === undefined ||
+		safeParseV3CommandAdapters(act.command.adapters).success
 	);
 };
 

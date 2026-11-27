@@ -146,17 +146,20 @@ export const v3AdapterRecordSchema = v.strictObject({
 });
 export type V3AdapterRecord = v.InferOutput<typeof v3AdapterRecordSchema>;
 
+export const v3CommandAdaptersSchema = v.pipe(
+	v.array(v3AdapterRecordSchema),
+	v.maxLength(V3_COMMAND_MAX_ADAPTERS)
+);
+
+export const safeParseV3CommandAdapters = (input: unknown) =>
+	v.safeParse(v3CommandAdaptersSchema, input);
+
 /** One command as the SDK sends it. */
 export const v3WireCommandSchema = v.pipe(
 	v.strictObject({
 		action: v3ActionSchema,
 		actor: v3ActorInfoSchema,
-		adapters: v.optional(
-			v.pipe(
-				v.array(v3AdapterRecordSchema),
-				v.maxLength(V3_COMMAND_MAX_ADAPTERS)
-			)
-		),
+		adapters: v.optional(v3CommandAdaptersSchema),
 		bindings: v.optional(
 			v.array(v.strictObject({ activity: v3ActivitySchema, right: v.string() }))
 		),
