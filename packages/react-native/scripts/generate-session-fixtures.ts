@@ -313,6 +313,42 @@ const consentScenarioV2: Scenario = {
 	],
 };
 
+const reaskScenario: Scenario = {
+	config: { reaskAfter: 'P6M' },
+	coverage: { XT: [{ effective: { from: T0 }, packs: ['xt'] }] },
+	packs: [
+		pack({
+			activities: {
+				'device-access': rule('device-access', { default: 'consent' }),
+			},
+			appliesTo: ['XT'],
+			duties: [
+				{
+					id: 'reject-first',
+					sources: ['law'],
+					value: { refusalMin: 'P6M', rejectOnFirstLayer: true },
+				},
+			],
+			id: 'xt',
+			interpretations: [accessesDevice()],
+		}),
+	],
+	services: [
+		{
+			facts: { accessesDevice: true },
+			id: 'stats',
+			purpose: 'measurement',
+			vendor: 'acme',
+		},
+		{
+			facts: { accessesDevice: true },
+			id: 'ads',
+			purpose: 'marketing',
+			vendor: 'acme',
+		},
+	],
+};
+
 // MARK: - Recorder
 
 interface CaseRunner {
@@ -1404,6 +1440,34 @@ export const buildSessionParityCases = async function buildSessionParityCases():
 		});
 		await r.step({ type: 'start' });
 		await r.step({ source: 'banner', type: 'save' });
+		await r.step({ type: 'flush' });
+		await r.step({ autoFlush: false, type: 'reload' });
+		await r.step({ type: 'start' });
+		await r.step({ source: 'dialog', type: 'save' });
+		cases.push(r.finish());
+	}
+
+	// 20. After refusalMin and reaskAfter pass, the first layer asks again with
+	// unanswered switches, saving with nothing switched on queues and sends a fresh
+	// refusal that closes the first layer, and a no-op save before the next period
+	// sends nothing.
+	{
+		const sixMonthsMs = 185 * 24 * 60 * 60 * 1000;
+		const r = createCaseRunner('reask-after-refusal-save', reaskScenario, {
+			autoFlush: false,
+			place: 'XT',
+		});
+		await r.step({ type: 'start' });
+		await r.step({
+			control: 'reject-all',
+			source: 'banner',
+			type: 'press',
+		});
+		await r.step({ type: 'flush' });
+		await r.step({ ms: sixMonthsMs, type: 'advance' });
+		await r.step({ autoFlush: false, type: 'reload' });
+		await r.step({ type: 'start' });
+		await r.step({ source: 'dialog', type: 'save' });
 		await r.step({ type: 'flush' });
 		await r.step({ autoFlush: false, type: 'reload' });
 		await r.step({ type: 'start' });

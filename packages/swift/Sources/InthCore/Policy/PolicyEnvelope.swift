@@ -465,6 +465,11 @@ enum PolicyEnvelopeEngine {
         }
     }
 
+    static func firstLayer(_ input: Policy.GateInput) throws -> Policy.FirstLayer {
+        var atExact: PolicyCalendar.ExactInstant?
+        return try firstLayer(input, atExact: &atExact)
+    }
+
     private static func firstLayer(
         _ input: Policy.GateInput,
         atExact: inout PolicyCalendar.ExactInstant?
@@ -610,10 +615,16 @@ enum PolicyEnvelopeEngine {
         switch (latestGrant, latestRefusal) {
         case (nil, nil):
             return .unanswered
-        case (nil, .some):
-            return .bool(false)
+        case let (nil, .some(refusal)):
+            let now = try resolveAt(input.at, cache: &atExact)
+            return try PolicyStateEngine.canResolicit(refusedAt: refusal.at, policy: input.policy, at: now)
+                ? .unanswered
+                : .bool(false)
         case let (.some(grant), .some(refusal)) where refusal.seq > grant.seq:
-            return .bool(false)
+            let now = try resolveAt(input.at, cache: &atExact)
+            return try PolicyStateEngine.canResolicit(refusedAt: refusal.at, policy: input.policy, at: now)
+                ? .unanswered
+                : .bool(false)
         case let (.some(grant), _):
             let purposes: [Policy.Purpose]
             if let purpose {
