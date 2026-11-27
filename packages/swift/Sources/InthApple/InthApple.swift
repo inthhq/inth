@@ -142,6 +142,24 @@ public struct InthAppleConfiguration: Sendable {
         }
     }
 
+    /// Build the hosted schema-3 policies session transport for the checked project URL.
+    @_spi(InthInternal) public func makeSessionTransport(
+        client: any HTTPTransport = URLSession.shared
+    ) throws -> any SessionTransport {
+        HostedSessionTransport(
+            baseURL: try normalizedBackendURL(),
+            property: resolvedPropertyName(),
+            extraHeaders: ["x-inth-platform": "\(platform)->\(InthApple.version)"],
+            client: client
+        )
+    }
+
+    private func resolvedPropertyName() -> String? {
+        let trimmed = property?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let trimmed, !trimmed.isEmpty { return trimmed.lowercased() }
+        return Bundle.main.bundleIdentifier?.lowercased()
+    }
+
     /// Build the hosted transport for the checked project URL. Internal API.
     @_spi(InthInternal) public func makeTransport(
         client: any HTTPTransport = URLSession.shared
@@ -154,12 +172,40 @@ public struct InthAppleConfiguration: Sendable {
         )
     }
 
-    /// Configure one core with protected storage and the native platform key projection.
+    /// Configure one core with protected storage and the schema-3 policies session transport.
     /// Internal API: `InthApple.install(InthAppleConfiguration)` calls it.
     /// - Throws: ``InthAppleInstallationError/invalidIABConfiguration`` when ``iab`` is out of range,
     ///   and the errors of ``normalizedBackendURL()``, before any store is built.
     @_spi(InthInternal) public func makeCoreConfiguration() throws -> CoreConfig {
-        try makeCoreConfiguration(transport: try makeTransport())
+        if bundledPolicy != nil || policy != nil || policyError != nil {
+            return try makeCoreConfiguration(transport: try makeTransport())
+        }
+        return try makeCoreConfiguration(sessionTransport: try makeSessionTransport())
+    }
+
+    /// Configure one core on the schema-3 policies session with a custom `sessionTransport`.
+    @_spi(InthInternal) public func makeCoreConfiguration(
+        sessionTransport: (any SessionTransport)?
+    ) throws -> CoreConfig {
+        if let iab, InthApple.iabIssue(iab) != nil {
+            throw InthAppleInstallationError.invalidIABConfiguration
+        }
+        _ = try normalizedBackendURL()
+        return CoreConfig(
+            store: try storage.makeStore(),
+            dryRun: dryRun,
+            consentCategories: consentCategories,
+            vendors: vendors,
+            iab: iab,
+            overrides: overrides,
+            gpc: gpc,
+            storageBus: UserDefaultsStorageBus(),
+            gpp: gpp,
+            sessionTransport: sessionTransport,
+            property: resolvedPropertyName(),
+            initialLanguage: overrides.language,
+            hydrateCachedInit: true
+        )
     }
 
     /// ``makeCoreConfiguration()`` with `transport` in place of the hosted one. Every

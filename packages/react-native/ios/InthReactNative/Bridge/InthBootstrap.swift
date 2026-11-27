@@ -506,7 +506,8 @@ public struct InthBridgeConfiguration: Sendable, Equatable {
     ///   names a problem. Starting with an unencrypted store because the intended one
     ///   is unavailable is not a fallback this makes quietly.
     public func makeCoreConfiguration(fileStoreDirectory: URL? = nil) -> CoreConfig? {
-        try? appleConfiguration(fileStoreDirectory: fileStoreDirectory)?.makeCoreConfiguration()
+        guard let apple = appleConfiguration(fileStoreDirectory: fileStoreDirectory) else { return nil }
+        return try? apple.makeCoreConfiguration(transport: try apple.makeTransport())
     }
 
     /// The store for this configuration, or `nil` when the requested one is

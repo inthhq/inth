@@ -1,0 +1,2670 @@
+import Foundation
+
+// MARK: - Consent Session (Port of packages/sdk/core/src/session/session.ts)
+
+/// Native consent session: fetches resolved policies (`/v1/consent/init`),
+/// restores subject state (`/v1/consent/state`), builds the mirror (server
+/// state + unacknowledged acts), evaluates gates synchronously, and delivers
+/// commands durably via `SessionOutbox` to `/v1/consent/commands`.
+public final class ConsentSession: @unchecked Sendable {
+    static let maxBodyRetries = 1
+    static let maxStaleViewRetries = 2
+    static let terminalBatchStatuses: Set<Int> = [400, 404, 409, 413, 422]
+    static let settingsLinkNotice = "core:settings-link"
+    static let previewUUID = "00000000-0000-0000-0000-000000000000"
+
+    // MARK: - Internal State
+
+    struct LiftMemory: Sendable {
+        var requestId: String
+        var at: Int64
+        var scope: Policy.Scope
+        var actor: Policy.ActorInfo.ActorType
+        var authority: String?
+        var observed: Policy.Observed
+        var resultingRevision: String?
+    }
+
+    struct PressedView: Equatable, Sendable {
+        let policy: String?
+        let templateSet: String?
+        let language: String?
+        let account: String?
+        let resets: Int
+        let subjectId: String
+    }
+
+    struct DraftView: Sendable {
+        let env: Policy.Envelope
+        let expectedRevision: String
+        let observed: Policy.Observed
+    }
+
+    struct SubmittedDraft: Sendable {
+        var draft: SessionActDraft
+        var view: DraftView?
+    }
+
+    struct ViewCheck: Sendable {
+        let capture: SessionCapture
+        let drafts: [SessionActDraft]?
+    }
+
+    struct BuildContext: Sendable {
+        var actor: Policy.ActorInfo
+        var scope: Policy.Scope
+        var source: Policy.ActSource
+        var env: Policy.Envelope?
+        var pressed: Policy.Control?
+        var surface: Policy.ControlLayer?
+        var notice: Policy.ControlNotice?
+        var actionAtMs: Int64?
+        var expectedRevision: String?
+        var observed: Policy.Observed?
+        var requestId: String?
+        var expiresAt: Int64?
+        var stepOnePending: (@Sendable () -> Bool)?
+        var views: [ViewCheck] = []
+    }
+
+    struct InFlightBatch: Sendable {
+        let batch: [QueuedAct]
+        let bodyHash: String?
+        let clearGen: Int
+        let identity: String?
+        let request: SessionCommandBatch
+        let resets: Int
+    }
+
+    struct SendErrorLoop {
+        var staleRetries: Int = 0
+        var subjectRotations: Int = 0
+    }
+
+    let lock = Lock()
+    let options: SessionOptions
+    let clock: SessionClock
+    let outbox: SessionOutbox
+    let recordKey: String
+    let cachedInitKey: String
+    let envelopePrefix: String
+    let receiptPrefix: String
+
+    // Core mutable state (guarded by `lock` for sync reads/writes)
+    var status: SessionStatus = .pending
+    var subjectId: String = ""
+    var minted: Bool = false
+    var serverDiscarded: Bool = false
+    var identityToken: String?
+    var account: String?
+    var age: Policy.AgeInput
+    var language: String?
+    var view: SessionPolicyView?
+    var deviceState: SessionWireState?
+    var personState: SessionWireState?
+    var server: SessionWireState?
+    var stateConfirmed: Bool = true
+    var awaiting: Set<Policy.Scope> = []
+    var mirror: Policy.SessionState = Policy.initialState()
+    var mirrorPending: [String] = []
+    var gates: [String: SessionGateResult] = [:]
+    var gateInput: SessionGateInput?
+    var envelopes: [Policy.Scope: Policy.Envelope] = [:]
+    var envelopeObserved: [String: Policy.Observed] = [:]
+    var deliveredNotices: [String: String] = [:]
+    var routes: Set<String> = []
+    var bodies: [String: Policy.Envelope] = [:]
+    var sentBodies: Set<String> = []
+    var alone: Set<String> = []
+    var resulting: [String: String] = [:]
+    var events: [String: String] = [:]
+    var receipts: [String: String] = [:]
+    var actReceipts: [String: String] = [:]
+    var lifts: [String: LiftMemory] = [:]
+    var cancelledLifts: [String: Int64] = [:]
+    var localEffective: [String: Bool] = [:]
+    var draft: [(id: String, value: Bool)] = []
+    var record: StoredStateV4 = .empty()
+    var legacyDecisions: [String: StoredDecisionV4] = [:]
+    var importRestrictions: [Policy.Act] = []
+    var legacyImported: Bool = false
+    var resolvedLegacyInput: LegacyConsentImportInput?
+    var clearGen: Int = 0
+    var stateGen: Int = 0
+    var personGen: Int = 0
+    var resets: Int = 0
+    var staleRejections: Int = 0
+    var dismissed: SessionDismissal?
+    var policiesUnconfigured: Bool = false
+    var knownPersonUnavailable: Bool = false
+    var disposed: Bool = false
+    var stateSeq: Int = 0
+    var initSeq: Int = 0
+    var lastInitQuery: SessionInitQuery?
+    var isFlushing: Bool = false
+    var flushAgain: Bool = false
+    var flushWaiters: [CheckedContinuation<Void, Never>] = []
+    var listeners: [UUID: @Sendable (SessionView) -> Void] = [:]
+
+    // MARK: - Init
+
+    public init(_ options: SessionOptions = SessionOptions()) {
+        self.options = options
+        self.clock = options.clock
+        self.age = options.initialAge
+        self.language = options.initialLanguage
+        let isTest = options.testContext != nil
+        self.recordKey = isTest ? SessionStorageKey.testRecordV4 : SessionStorageKey.recordV4
+        self.cachedInitKey = isTest ? SessionStorageKey.testCachedInit : SessionStorageKey.cachedInit
+        self.envelopePrefix = isTest ? SessionStorageKey.testEnvelopePrefix : SessionStorageKey.envelopePrefix
+        self.receiptPrefix = isTest ? SessionStorageKey.testReceiptPrefix : SessionStorageKey.receiptPrefix
+        let outboxKey = isTest ? SessionStorageKey.testOutboxV2 : SessionStorageKey.outboxV2
+        self.outbox = SessionOutbox(store: options.store, key: outboxKey)
+        self.clearGen = outbox.clearGen
+
+        restoreRecordOnInit()
+        if options.hydrateCachedInit {
+            restoreCachedInitOnInit()
+        }
+    }
+
+    // MARK: - Public Read Properties
+
+    public var currentStatus: SessionStatus { lock.withLock { status } }
+    public var currentSubjectId: String { lock.withLock { subjectId } }
+    public var currentPolicy: Policy.ResolvedPolicy? { lock.withLock { view?.policy } }
+    public var currentView: SessionPolicyView? { lock.withLock { view } }
+    public var currentState: Policy.SessionState { lock.withLock { mirror } }
+    public var currentRecord: StoredStateV4 { lock.withLock { record } }
+    public var currentGates: [String: SessionGateResult] { lock.withLock { gates } }
+    public var currentGateInput: SessionGateInput? { lock.withLock { gateInput } }
+    public var currentStaleRejections: Int { lock.withLock { staleRejections } }
+    public var currentOutbox: SessionOutbox { outbox }
+
+    public var currentFirstLayer: Policy.FirstLayer {
+        lock.withLock { computeFirstLayerLocked() }
+    }
+
+    public var currentEnvelope: Policy.Envelope? {
+        lock.withLock {
+            guard !ageHeldLocked() else { return nil }
+            return envelopeForLocked(scope: .device)
+        }
+    }
+
+    public func envelope(for scope: Policy.Scope = .device) -> Policy.Envelope? {
+        lock.withLock {
+            guard !ageHeldLocked() else { return nil }
+            return envelopeForLocked(scope: scope)
+        }
+    }
+
+    public var currentDismissed: SessionDismissal? {
+        lock.withLock {
+            guard let dismissed, dismissed.policy == view?.policy.hash else { return nil }
+            return dismissed
+        }
+    }
+
+    public var currentPendingLifts: [SessionPendingLift] {
+        lock.withLock { pendingLiftsLocked(scope: .device) }
+    }
+
+    public func pendingLifts(for scope: Policy.Scope = .device) -> [SessionPendingLift] {
+        lock.withLock { pendingLiftsLocked(scope: scope) }
+    }
+
+    public var currentSessionView: SessionView {
+        lock.withLock { sessionViewLocked() }
+    }
+
+    // MARK: - Subscriptions
+
+    @discardableResult
+    public func subscribe(_ listener: @escaping @Sendable (SessionView) -> Void) -> @Sendable () -> Void {
+        let token = UUID()
+        lock.withLock {
+            listeners[token] = listener
+        }
+        return { [weak self] in
+            self?.lock.withLock {
+                _ = self?.listeners.removeValue(forKey: token)
+            }
+        }
+    }
+
+    public func dispose() {
+        lock.withLock {
+            disposed = true
+            listeners.removeAll()
+        }
+    }
+
+    // MARK: - Synchronous Gate Reads
+
+    public func gate(_ target: SessionHasTarget) -> SessionGateResult {
+        gate(key: target.operationKey)
+    }
+
+    public func gate(key: String) -> SessionGateResult {
+        lock.withLock {
+            if let existing = gates[key] {
+                return existing
+            }
+            return SessionGateResult(
+                open: false,
+                reasons: [.engine(.unknownOperation(operation: key))],
+                nextChangeAt: nil
+            )
+        }
+    }
+
+    public func has(_ target: SessionHasTarget) -> Bool {
+        lock.withLock {
+            guard view != nil, !ageHeldLocked() else { return false }
+            let key = target.operationKey
+            return gates[key]?.open ?? false
+        }
+    }
+
+    public func allows(_ activity: Policy.Activity, scope: Policy.Scope = .device) -> Bool {
+        lock.withLock {
+            guard let policy = view?.policy, !ageHeldLocked(), !policiesUnconfigured else {
+                return false
+            }
+            return PolicyGateEngine.allows(activity, input: gateInputLocked(policy: policy, scope: scope))
+        }
+    }
+
+    // MARK: - Wording Slots
+
+    public func slotText(_ slot: String) -> SessionSlotText? {
+        lock.withLock { () -> SessionSlotText? in
+            guard let row = view?.wording.slots.first(where: { $0.slot == slot }) else {
+                return nil
+            }
+            return SessionSlotText(text: row.text, locked: row.locked, lang: row.lang)
+        }
+    }
+
+    // MARK: - Draft & Delivery
+
+    public func set(_ controlId: String, value: Bool) {
+        lock.withLock {
+            if let idx = draft.firstIndex(where: { $0.id == controlId }) {
+                draft[idx] = (controlId, value)
+            } else {
+                draft.append((controlId, value))
+            }
+        }
+    }
+
+    public func clearDraft() {
+        lock.withLock { draft.removeAll() }
+    }
+
+    public func markDelivered(_ target: String) {
+        lock.withLock {
+            let at = clock.now()
+            if target.hasPrefix("notice:") {
+                if deliveredNotices[target] == nil { deliveredNotices[target] = at }
+            } else if target.hasPrefix("operation:") {
+                routes.insert(String(target.dropFirst("operation:".count)))
+            } else if let policy = view?.policy {
+                for notice in policy.notices where notice.id == target {
+                    if deliveredNotices[notice.version] == nil {
+                        deliveredNotices[notice.version] = at
+                    }
+                }
+            }
+        }
+        recompute()
+    }
+
+    // MARK: - Capture
+
+    public func capture(
+        actor: Policy.ActorInfo = Policy.ActorInfo(type: .subject),
+        scope: Policy.Scope = .device
+    ) -> SessionCapture? {
+        lock.withLock { captureLocked(actor: actor, scope: scope) }
+    }
+
+    // MARK: - Lifecycle: Start, Refresh, Age, Language, Identify, Clear
+
+    public func start() async {
+        let (withoutMirror, shouldFetchState, transport): (Bool, Bool, (any SessionTransport)?) = lock.withLock {
+            policiesUnconfigured = false
+            let noMirror = record.server == nil
+            let hasLegacy = resolvedLegacyInput != nil && !legacyImported
+            let knownWithoutMirror = noMirror && (
+                options.subjectId != nil || hasLegacy || (!minted && serverDiscarded)
+            )
+            if knownWithoutMirror, options.transport != nil {
+                awaiting.insert(.device)
+                stateConfirmed = false
+            }
+            return (noMirror, knownWithoutMirror && options.transport != nil, options.transport)
+        }
+
+        async let stateTask: Void = {
+            if shouldFetchState, transport != nil {
+                await self.fetchState(scope: .device)
+            }
+        }()
+
+        do {
+            try await runInit()
+            try await initForCurrentInputs()
+        } catch {
+            _ = await stateTask
+            lock.withLock {
+                status = .failed
+            }
+            reportInitFailure(error)
+            recompute()
+            return
+        }
+
+        // One-time legacy import from pre-v4 storage (runs once per subject).
+        applyLegacyImportIfNeeded(withoutMirror: withoutMirror)
+        recompute()
+
+        if shouldFetchState {
+            await stateTask
+            let unconfigured = lock.withLock { policiesUnconfigured }
+            if !unconfigured {
+                do {
+                    try await initForCurrentInputs()
+                } catch {
+                    reportInitFailure(error)
+                }
+            }
+            recompute()
+        }
+
+        let isUnconfigured = lock.withLock { policiesUnconfigured }
+        if isUnconfigured {
+            lock.withLock { status = .failed }
+            recompute()
+            return
+        }
+
+        lock.withLock { status = .ready }
+        recompute()
+
+        if options.autoFlush {
+            let hasOpen = !openActsForOwnStream().isEmpty
+            if hasOpen {
+                await flush()
+            }
+        }
+    }
+
+    public func refresh() async {
+        do {
+            try await runInit()
+            try await initForCurrentInputs()
+        } catch {
+            reportInitFailure(error)
+            recompute()
+            return
+        }
+        recompute()
+    }
+
+    public func setAge(_ newAge: Policy.AgeInput) async throws {
+        if case let .range(range) = newAge, !SessionAge.isValidRange(range) {
+            throw SessionInvalidAgeError()
+        }
+        let isPending = lock.withLock { () -> Bool in
+            age = newAge
+            return status == .pending
+        }
+        if isPending {
+            recompute()
+        } else {
+            await refresh()
+        }
+    }
+
+    public func setLanguage(_ tag: String?) async {
+        let isPending = lock.withLock { () -> Bool in
+            language = tag
+            return status == .pending
+        }
+        if !isPending {
+            await refresh()
+        }
+    }
+
+    public func identify(_ token: String) async {
+        let shouldContinue = lock.withLock { () -> Bool in
+            if policiesUnconfigured { return false }
+            if knownPersonUnavailable {
+                diagnostic("known-person-not-available", nil)
+                return false
+            }
+            let nextAccount = SessionIdentity.accountOf(token)
+            if nextAccount != account, let existingPerson = personState {
+                personState = SessionWireState(revision: existingPerson.revision)
+                refreshServerLocked()
+            }
+            identityToken = token
+            account = nextAccount
+            awaiting.insert(.knownPerson)
+            return true
+        }
+        guard shouldContinue else { return }
+        recompute()
+        await fetchState(scope: .knownPerson)
+        recompute()
+    }
+
+    public func signOut() {
+        lock.withLock {
+            identityToken = nil
+            account = nil
+            personState = nil
+            awaiting.remove(.knownPerson)
+            refreshServerLocked()
+        }
+        recompute()
+    }
+
+    public func clear() async {
+        let newGen = outbox.clear()
+        let oldKeys: (subjectId: String, receiptKeys: [String]) = lock.withLock {
+            let prevSubject = subjectId
+            let prevReceiptKeys = record.receiptKeys ?? []
+            resetSessionLocked(newClearGen: newGen)
+            let stream = ownStreamLocked()
+            stateGen = max(stateGen, outbox.gen(stream: stream), outbox.clearedGen(stream: stream))
+            personGen = max(personGen, stateGen)
+            return (prevSubject, prevReceiptKeys)
+        }
+        if let store = options.store {
+            _ = store.set(nil, for: recordKey)
+            _ = store.set(nil, for: cachedInitKey)
+            for key in oldKeys.receiptKeys {
+                _ = store.set(nil, for: "\(receiptPrefix)\(oldKeys.subjectId).\(key)")
+            }
+        }
+        recompute(persist: false)
+    }
+
+    // MARK: - Interactive Actions: Press, Save, Confirm, Cancel, Dismiss, Acknowledge
+
+    public func press(
+        _ controlId: String,
+        options pressOptions: SessionPressOptions = SessionPressOptions(),
+        actor: Policy.ActorInfo = Policy.ActorInfo(type: .subject),
+        scope: Policy.Scope = .device
+    ) async -> SessionPressResult {
+        enum Prep {
+            case fail(SessionPressFailure)
+            case ready(
+                policy: Policy.ResolvedPolicy,
+                env: Policy.Envelope,
+                control: Policy.Control,
+                base: BuildContext
+            )
+        }
+
+        let prep: Prep = lock.withLock {
+            guard let policy = view?.policy, let current = envelopeForLocked(scope: scope) else {
+                return .fail(.policyPending)
+            }
+            let revision = server?.revision ?? SessionWire.rootRevision
+            if let viewRev = pressOptions.viewRevision, viewRev != revision {
+                return .fail(.staleView)
+            }
+            var capturedObserved: Policy.Observed?
+            if let captured = pressOptions.view {
+                guard let resolved = observedOfCaptureLocked(captured) else {
+                    return .fail(.staleView)
+                }
+                capturedObserved = resolved
+            }
+            let env = pressOptions.view?.envelope ?? current
+            guard let control = env.controls.first(where: { $0.id == controlId }) else {
+                return .fail(.notInEnvelope)
+            }
+            if SessionCommands.isDisabled(control) {
+                return .fail(.locked)
+            }
+            var base = BuildContext(
+                actor: actor,
+                scope: scope,
+                source: pressOptions.source,
+                env: env,
+                pressed: control,
+                surface: nil,
+                notice: nil,
+                actionAtMs: pressOptions.actionAtMs,
+                expectedRevision: pressOptions.view?.expected,
+                observed: capturedObserved,
+                requestId: nil,
+                expiresAt: nil,
+                stepOnePending: nil,
+                views: []
+            )
+            if let captured = pressOptions.view {
+                if control.kind == .acceptAll {
+                    base.views = [ViewCheck(
+                        capture: captured,
+                        drafts: SessionCommands.acceptAllActs(policy, control: control)
+                    )]
+                } else {
+                    base.views = [ViewCheck(capture: captured, drafts: nil)]
+                }
+            }
+            return .ready(policy: policy, env: env, control: control, base: base)
+        }
+
+        switch prep {
+        case let .fail(reason):
+            return .failed(reason)
+        case let .ready(policy, env, control, base):
+            return await pressControl(
+                policy: policy,
+                env: env,
+                control: control,
+                pressOptions: pressOptions,
+                actor: actor,
+                base: base
+            )
+        }
+    }
+
+    public func save(
+        _ saveOptions: SessionSaveOptions = SessionSaveOptions(),
+        actor: Policy.ActorInfo = Policy.ActorInfo(type: .subject),
+        scope: Policy.Scope = .device
+    ) async -> SessionPressResult {
+        enum PlanResult {
+            case fail(SessionPressFailure)
+            case ready(
+                submitted: [(id: String, value: Bool)],
+                drafts: [SubmittedDraft],
+                ctx: BuildContext
+            )
+        }
+
+        let planned: PlanResult = lock.withLock {
+            guard let policy = view?.policy, let current = envelopeForLocked(scope: scope) else {
+                return .fail(.policyPending)
+            }
+            let revision = server?.revision ?? SessionWire.rootRevision
+            if let viewRev = saveOptions.viewRevision, viewRev != revision {
+                return .fail(.staleView)
+            }
+            let submitted = saveOptions.draft ?? draft
+            if let wrong = wrongSaveActorLocked(
+                draft: submitted,
+                current: current,
+                actor: actor,
+                options: saveOptions
+            ) {
+                return .fail(wrong)
+            }
+            guard let plan = planSaveLocked(
+                policy: policy,
+                current: current,
+                submitted: submitted,
+                options: saveOptions
+            ) else {
+                return .fail(.staleView)
+            }
+            let ctx = BuildContext(
+                actor: actor,
+                scope: scope,
+                source: saveOptions.source,
+                env: plan.env,
+                pressed: nil,
+                surface: .settings,
+                notice: nil,
+                actionAtMs: saveOptions.actionAtMs,
+                expectedRevision: plan.expectedRevision,
+                observed: plan.observed,
+                requestId: nil,
+                expiresAt: nil,
+                stepOnePending: nil,
+                views: plan.views
+            )
+            var drafts = plan.drafts
+            if let adapters = saveOptions.adapters, !adapters.isEmpty, !drafts.isEmpty {
+                drafts[drafts.count - 1].draft.adapters = adapters
+            }
+            return .ready(submitted: submitted, drafts: drafts, ctx: ctx)
+        }
+
+        switch planned {
+        case let .fail(reason):
+            return .failed(reason)
+        case let .ready(submitted, drafts, ctx):
+            let result = await submit(drafts: drafts, ctx: ctx)
+            if result.isOK, saveOptions.draft == nil {
+                lock.withLock {
+                    for (id, value) in submitted {
+                        if let idx = draft.firstIndex(where: { $0.id == id && $0.value == value }) {
+                            draft.remove(at: idx)
+                        }
+                    }
+                }
+            }
+            return result
+        }
+    }
+
+    public func confirm(
+        _ requestId: String,
+        source: Policy.ActSource = .customUI,
+        actionAtMs: Int64? = nil,
+        actor: Policy.ActorInfo = Policy.ActorInfo(type: .subject),
+        scope: Policy.Scope = .device
+    ) async -> SessionPressResult {
+        enum ConfirmPrep {
+            case fail(SessionPressFailure)
+            case ready(
+                env: Policy.Envelope,
+                control: Policy.Control,
+                right: String,
+                memory: LiftMemory,
+                viewed: PressedView
+            )
+        }
+
+        let prep: ConfirmPrep = lock.withLock {
+            guard view != nil, let env = envelopeForLocked(scope: scope) else {
+                return .fail(.policyPending)
+            }
+            guard let pending = pendingLiftsLocked(scope: scope).first(where: { $0.requestId == requestId }),
+                  let memory = stepOneLocked(right: pending.right, scope: scope)
+            else {
+                return .fail(.stepExpired)
+            }
+            if memory.actor != actor.type || memory.authority != authorityLocked(actor: actor, scope: scope) {
+                return .fail(.staleView)
+            }
+            guard let controlId = pending.control,
+                  let control = env.controls.first(where: { $0.id == controlId })
+            else {
+                return .fail(.notInEnvelope)
+            }
+            return .ready(env: env, control: control, right: pending.right, memory: memory, viewed: viewAtPressLocked())
+        }
+
+        switch prep {
+        case let .fail(reason):
+            return .failed(reason)
+        case let .ready(env, control, right, memory, viewed):
+            let expectedRevision = await stepTwoRevision(memory: memory)
+            let checkFailure: SessionPressFailure? = lock.withLock {
+                if !stillViewedLocked(viewed) { return .staleView }
+                if stepOneLocked(right: right, scope: scope)?.requestId != requestId {
+                    return .stepExpired
+                }
+                return nil
+            }
+            if let fail = checkFailure {
+                return .failed(fail)
+            }
+            let drafts = SessionCommands.liftRightActs(control: control, right: right, step: .two)
+                .map { SubmittedDraft(draft: $0, view: nil) }
+            let ctx = BuildContext(
+                actor: actor,
+                scope: scope,
+                source: source,
+                env: env,
+                pressed: control,
+                surface: nil,
+                notice: nil,
+                actionAtMs: actionAtMs,
+                expectedRevision: expectedRevision,
+                observed: memory.observed,
+                requestId: requestId,
+                expiresAt: memory.at + SessionStateModel.twoStepWindowMs,
+                stepOnePending: { [weak self] in
+                    self?.stepOneLocked(right: right, scope: scope)?.requestId == requestId
+                },
+                views: []
+            )
+            let result = await submit(drafts: drafts, ctx: ctx)
+            if result.isOK {
+                lock.withLock {
+                    _ = lifts.removeValue(forKey: Self.liftKey(right: right, scope: scope))
+                }
+                recompute()
+            }
+            return result
+        }
+    }
+
+    public func cancel(_ requestId: String) {
+        lock.withLock {
+            let pending = mirror.pendingLifts.first { $0.requestId == requestId }
+            var at = pending.flatMap { SessionClock.parseISO($0.at) } ?? clock.nowMs()
+            for (key, memory) in lifts where memory.requestId == requestId {
+                at = memory.at
+                lifts.removeValue(forKey: key)
+            }
+            cancelledLifts[requestId] = at
+        }
+        recompute()
+    }
+
+    public func dismiss(
+        _ how: SessionDismissal.How,
+        source: Policy.ActSource = .customUI,
+        actionAtMs: Int64? = nil,
+        view captured: SessionCapture? = nil,
+        actor: Policy.ActorInfo = Policy.ActorInfo(type: .subject),
+        scope: Policy.Scope = .device
+    ) async -> SessionPressResult {
+        enum DismissPrep {
+            case fail(SessionPressFailure)
+            case ready(env: Policy.Envelope, drafts: [SubmittedDraft], ctx: BuildContext)
+        }
+        let prep: DismissPrep = lock.withLock {
+            guard let policy = view?.policy, let current = envelopeForLocked(scope: scope) else {
+                return .fail(.policyPending)
+            }
+            var capturedObserved: Policy.Observed?
+            if let captured {
+                guard let resolved = observedOfCaptureLocked(captured) else {
+                    return .fail(.staleView)
+                }
+                capturedObserved = resolved
+            }
+            let env = captured?.envelope ?? current
+            let drafts = SessionCommands.dismissActs(policy, state: mirror, env: env, how: how)
+                .map { SubmittedDraft(draft: $0, view: nil) }
+            let ctx = BuildContext(
+                actor: actor,
+                scope: scope,
+                source: source,
+                env: env,
+                pressed: nil,
+                surface: source == .dialog ? .settings : .first,
+                notice: nil,
+                actionAtMs: actionAtMs,
+                expectedRevision: captured?.expected,
+                observed: capturedObserved,
+                requestId: nil,
+                expiresAt: nil,
+                stepOnePending: nil,
+                views: []
+            )
+            return .ready(env: env, drafts: drafts, ctx: ctx)
+        }
+        switch prep {
+        case let .fail(reason): return .failed(reason)
+        case let .ready(env, drafts, ctx):
+            let res = await submit(drafts: drafts, ctx: ctx)
+            return applyDismissal(env: env, how: how, result: res)
+        }
+    }
+
+    public func acknowledge(
+        _ ackOptions: SessionAcknowledgeOptions = SessionAcknowledgeOptions(),
+        actor: Policy.ActorInfo = Policy.ActorInfo(type: .subject),
+        scope: Policy.Scope = .device
+    ) async -> SessionPressResult {
+        enum AckPrep {
+            case fail(SessionPressFailure)
+            case ready(drafts: [SubmittedDraft], ctx: BuildContext)
+        }
+        let prep: AckPrep = lock.withLock {
+            guard let policy = view?.policy, let current = envelopeForLocked(scope: scope) else {
+                return .fail(.policyPending)
+            }
+            let revision = server?.revision ?? SessionWire.rootRevision
+            if let viewRev = ackOptions.viewRevision, viewRev != revision {
+                return .fail(.staleView)
+            }
+            var capturedObserved: Policy.Observed?
+            if let captured = ackOptions.view {
+                guard let resolved = observedOfCaptureLocked(captured) else {
+                    return .fail(.staleView)
+                }
+                capturedObserved = resolved
+            }
+            let env = ackOptions.view?.envelope ?? current
+            let control = env.controls.first { $0.kind == .acknowledge }
+            let controlNotice: Policy.ControlNotice?
+            if let control, case let .acknowledge(n) = control.payload {
+                controlNotice = n
+            } else {
+                controlNotice = nil
+            }
+            let notice = noticeForLocked(env: env, scope: scope, requested: ackOptions.notice)
+            guard let control, let controlNotice, let notice, notice.version == controlNotice.version else {
+                return .fail(.notInEnvelope)
+            }
+            guard policy.notices.contains(where: {
+                $0.scope == scope && $0.id == notice.id && $0.version == notice.version
+            }) else {
+                return .fail(.staleView)
+            }
+            let draft = SessionActDraft(
+                action: .acknowledge,
+                target: "notice:\(scope.rawValue)",
+                control: control.id
+            )
+            let ctx = BuildContext(
+                actor: actor,
+                scope: scope,
+                source: ackOptions.source,
+                env: env,
+                pressed: control,
+                surface: nil,
+                notice: notice,
+                actionAtMs: ackOptions.actionAtMs,
+                expectedRevision: ackOptions.view?.expected,
+                observed: capturedObserved,
+                requestId: nil,
+                expiresAt: nil,
+                stepOnePending: nil,
+                views: []
+            )
+            return .ready(drafts: [SubmittedDraft(draft: draft, view: nil)], ctx: ctx)
+        }
+        switch prep {
+        case let .fail(reason): return .failed(reason)
+        case let .ready(drafts, ctx): return await submit(drafts: drafts, ctx: ctx)
+        }
+    }
+
+    // MARK: - Press Control Helpers
+
+    private func pressControl(
+        policy: Policy.ResolvedPolicy,
+        env: Policy.Envelope,
+        control: Policy.Control,
+        pressOptions: SessionPressOptions,
+        actor: Policy.ActorInfo,
+        base: BuildContext
+    ) async -> SessionPressResult {
+        func attachAdapters(_ drafts: [SessionActDraft]) -> [SubmittedDraft] {
+            var out = drafts.map { SubmittedDraft(draft: $0, view: nil) }
+            if let adapters = pressOptions.adapters, !adapters.isEmpty, !out.isEmpty {
+                out[out.count - 1].draft.adapters = adapters
+            }
+            return out
+        }
+
+        switch control.kind {
+        case .acceptAll:
+            let drafts = SessionCommands.acceptAllActs(policy, control: control)
+            return await submit(drafts: attachAdapters(drafts), ctx: base)
+
+        case .rejectAll:
+            let mirrorSnapshot = lock.withLock { mirror }
+            let drafts = SessionCommands.rejectAllActs(policy, state: mirrorSnapshot, env: env, control: control)
+            return await submit(drafts: attachAdapters(drafts), ctx: base)
+
+        case .objectionSwitch:
+            let currentVal: Bool
+            if case let .objectionSwitch(_, _, value) = control.payload {
+                currentVal = (value == .bool(true))
+            } else {
+                currentVal = false
+            }
+            let drafts = SessionCommands.objectionActs(control: control, value: pressOptions.value ?? !currentVal)
+            return await submit(drafts: attachAdapters(drafts), ctx: base)
+
+        case .consentStep:
+            if let wrong = wrongActor(control: control, actor: actor) {
+                return .failed(wrong)
+            }
+            let drafts = SessionCommands.consentStepActs(policy, control: control, value: pressOptions.value ?? true)
+            return await submit(drafts: attachAdapters(drafts), ctx: base)
+
+        case .purposeSwitch, .operationSwitch, .separateSwitch:
+            let value: Bool
+            if let explicit = pressOptions.value {
+                value = explicit
+            } else {
+                let isOn: Bool
+                switch control.payload {
+                case let .purposeSwitch(_, val, preselected):
+                    isOn = val == .bool(true) || (val == .unanswered && preselected == true)
+                case let .operationSwitch(_, _, _, _, _, val, preselected, _, _):
+                    isOn = val == .bool(true) || (val == .unanswered && preselected == true)
+                case let .separateSwitch(_, _, _, _, _, _, val, _, _):
+                    isOn = val == .bool(true)
+                default:
+                    isOn = false
+                }
+                value = !isOn
+            }
+            if control.kind == .separateSwitch, value, let wrong = wrongActor(control: control, actor: actor) {
+                return .failed(wrong)
+            }
+            let mirrorSnapshot = lock.withLock { mirror }
+            let drafts = SessionCommands.saveActs(
+                policy,
+                state: mirrorSnapshot,
+                env: env,
+                draft: [(control.id, value)],
+                controlId: control.id,
+                includePreselected: false
+            )
+            return await submit(drafts: attachAdapters(drafts), ctx: base)
+
+        case .rightLink:
+            return await pressRight(
+                policy: policy,
+                env: env,
+                control: control,
+                pressOptions: pressOptions,
+                actor: actor,
+                base: base
+            )
+
+        case .close:
+            let mirrorSnapshot = lock.withLock { mirror }
+            let drafts = SessionCommands.dismissActs(policy, state: mirrorSnapshot, env: env, how: .close)
+            let res = await submit(drafts: attachAdapters(drafts), ctx: base)
+            return applyDismissal(env: env, how: .close, result: res)
+
+        case .acknowledge:
+            guard case let .acknowledge(notice) = control.payload else {
+                return .failed(.notInEnvelope)
+            }
+            var ctx = base
+            ctx.notice = notice
+            let draft = SessionActDraft(
+                action: .acknowledge,
+                target: "notice:\(base.scope.rawValue)",
+                control: control.id
+            )
+            return await submit(drafts: [SubmittedDraft(draft: draft, view: nil)], ctx: ctx)
+
+        default:
+            let held = lock.withLock { ageHeldLocked() }
+            if held {
+                return .failed(.policyPending)
+            }
+            lock.withLock {
+                noteDeliveredLocked(env: env, pressed: control, surface: control.layer)
+            }
+            recompute()
+            return .ok(acts: [])
+        }
+    }
+
+    private func pressRight(
+        policy: Policy.ResolvedPolicy,
+        env: Policy.Envelope,
+        control: Policy.Control,
+        pressOptions: SessionPressOptions,
+        actor: Policy.ActorInfo,
+        base: BuildContext
+    ) async -> SessionPressResult {
+        guard let right = rightOf(control: control, requested: pressOptions.right) else {
+            return .failed(.notInEnvelope)
+        }
+        if !pressOptions.lift {
+            lock.withLock {
+                lifts.removeValue(forKey: Self.liftKey(right: right, scope: base.scope))
+            }
+            let drafts = SessionCommands.exerciseRightActs(policy, control: control, right: right)
+                .map { SubmittedDraft(draft: $0, view: nil) }
+            return await submit(drafts: drafts, ctx: base)
+        }
+
+        // Lift right
+        enum LiftPrep {
+            case alreadyPending(SessionConfirmationRequired)
+            case singleStep([SessionActDraft])
+            case twoStep(requestId: String, nowMs: Int64, observed: Policy.Observed, viewed: PressedView)
+        }
+
+        let prep: LiftPrep = lock.withLock {
+            if let waiting = stepOneLocked(right: right, scope: base.scope),
+               clock.nowMs() - waiting.at <= SessionStateModel.twoStepWindowMs
+            {
+                return .alreadyPending(Self.confirmation(for: control, memory: waiting))
+            }
+            let definition = view?.policy.rights.first { $0.id == right }
+            if definition?.twoStepLift != true {
+                return .singleStep(SessionCommands.liftRightActs(control: control, right: right))
+            }
+            let reqId = options.uuid()
+            let nowMs = clock.nowMs()
+            let obs = base.observed ?? envelopeObserved[env.hash] ?? currentObservedLocked()
+            return .twoStep(requestId: reqId, nowMs: nowMs, observed: obs, viewed: viewAtPressLocked())
+        }
+
+        switch prep {
+        case let .alreadyPending(confirmReq):
+            return .ok(acts: [], confirmationRequired: confirmReq)
+
+        case let .singleStep(drafts):
+            return await submit(drafts: drafts.map { SubmittedDraft(draft: $0, view: nil) }, ctx: base)
+
+        case let .twoStep(requestId, nowMs, observed, viewed):
+            let stillSame = lock.withLock { stillViewedLocked(viewed) }
+            guard stillSame else { return .failed(.staleView) }
+
+            var ctx = base
+            ctx.requestId = requestId
+            let drafts = SessionCommands.liftRightActs(control: control, right: right, step: .one)
+                .map { SubmittedDraft(draft: $0, view: nil) }
+            let result = await submit(drafts: drafts, ctx: ctx)
+            guard case let .ok(acts, _) = result else { return result }
+
+            let confirmation: SessionConfirmationRequired = lock.withLock {
+                let queuedStepOne = outbox.all().first {
+                    $0.command.requestId == requestId && $0.command.action == .lift && $0.command.step == .one
+                }
+                let memory = LiftMemory(
+                    requestId: requestId,
+                    at: nowMs,
+                    scope: base.scope,
+                    actor: actor.type,
+                    authority: authorityLocked(actor: actor, scope: base.scope),
+                    observed: queuedStepOne?.observed ?? observed,
+                    resultingRevision: nil
+                )
+                lifts[Self.liftKey(right: right, scope: base.scope)] = memory
+                return Self.confirmation(for: control, memory: memory)
+            }
+            recompute()
+            return .ok(acts: acts, confirmationRequired: confirmation)
+        }
+    }
+
+    private func applyDismissal(
+        env: Policy.Envelope,
+        how: SessionDismissal.How,
+        result: SessionPressResult
+    ) -> SessionPressResult {
+        guard result.isOK else { return result }
+        let shouldNotify = lock.withLock { () -> Bool in
+            guard let hash = view?.policy.hash, !disposed else { return false }
+            dismissed = SessionDismissal(policy: hash, firstLayer: env.firstLayer, how: how)
+            return true
+        }
+        if shouldNotify {
+            notifyListeners()
+        }
+        return result
+    }
+
+    // MARK: - Submission & Enqueue
+
+    func submit(drafts: [SubmittedDraft], ctx: BuildContext) async -> SessionPressResult {
+        enum ImmediateCheck {
+            case fail(SessionPressFailure)
+            case refuseForAge
+            case withoutAccount
+            case immediate(observed: Policy.Observed, refusal: SessionPressFailure?)
+            case waitThenExpand(
+                observed: Policy.Observed,
+                earlyDrafts: [SubmittedDraft],
+                remaining: [SubmittedDraft],
+                viewed: PressedView,
+                pressedIn: SessionCapture?
+            )
+        }
+
+        let check: ImmediateCheck = lock.withLock {
+            guard view != nil else { return .fail(.policyPending) }
+            let observed = observedForLocked(ctx: ctx)
+            if ageHeldLocked() {
+                return .refuseForAge
+            }
+            if ctx.scope == .knownPerson && identityToken == nil {
+                return .withoutAccount
+            }
+            let expandingDrafts = drafts.filter { PolicyStateEngine.classifyAction($0.draft.action) == .expanding }
+            let hasExpanding = !expandingDrafts.isEmpty
+            let viewed = viewAtPressLocked()
+            let pressedIn = captureLocked(actor: ctx.actor, scope: ctx.scope, env: ctx.env)
+            let waits = hasExpanding && options.transport != nil && !openActsForOwnStreamLocked().isEmpty
+
+            let refusal: SessionPressFailure?
+            if hasExpanding {
+                if isStaleLocked(expanding: expandingDrafts.map(\.draft), pressedIn: pressedIn, ctx: ctx) {
+                    refusal = .staleView
+                } else if isExpiredLocked(ctx: ctx) {
+                    refusal = .stepExpired
+                } else {
+                    refusal = nil
+                }
+            } else {
+                refusal = nil
+            }
+
+            if !waits {
+                return .immediate(observed: observed, refusal: refusal)
+            }
+            let earlyDrafts = drafts.filter { PolicyStateEngine.classifyAction($0.draft.action) != .expanding }
+            return .waitThenExpand(
+                observed: observed,
+                earlyDrafts: earlyDrafts,
+                remaining: expandingDrafts,
+                viewed: viewed,
+                pressedIn: pressedIn
+            )
+        }
+
+        switch check {
+        case let .fail(reason):
+            return .failed(reason)
+
+        case .refuseForAge:
+            let restrictive = drafts.filter { PolicyStateEngine.classifyAction($0.draft.action) == .restrictive }
+            var scoped = ctx
+            if scoped.scope == .knownPerson, lock.withLock({ identityToken == nil }) {
+                scoped.scope = .device
+            }
+            let acts = enqueue(drafts: restrictive, ctx: scoped)
+            return restrictive.count == drafts.count ? .ok(acts: acts) : .failed(.policyPending)
+
+        case .withoutAccount:
+            var deviceCtx = ctx
+            deviceCtx.scope = .device
+            let restrictive = drafts.filter { PolicyStateEngine.classifyAction($0.draft.action) != .expanding }
+            let acts = enqueue(drafts: restrictive, ctx: deviceCtx)
+            if restrictive.count == drafts.count {
+                return .ok(acts: acts)
+            }
+            return .failed(ctx.actor.type == .guardian ? .needsGuardian : .needsPerson)
+
+        case let .immediate(observed, refusal):
+            var withObs = ctx
+            withObs.observed = observed
+            if let refusal {
+                let notExpanding = drafts.filter { PolicyStateEngine.classifyAction($0.draft.action) != .expanding }
+                if lock.withLock({ draftsFitBatchLocked(drafts: notExpanding, ctx: withObs, observed: observed) }) {
+                    _ = enqueue(drafts: notExpanding, ctx: withObs)
+                }
+                return .failed(refusal)
+            }
+            if !lock.withLock({ draftsFitBatchLocked(drafts: drafts, ctx: withObs, observed: observed) }) {
+                await flush()
+                return .failed(.staleView)
+            }
+            let acts = enqueue(drafts: drafts, ctx: withObs)
+            return .ok(acts: acts)
+
+        case let .waitThenExpand(observed, earlyDrafts, remaining, viewed, pressedIn):
+            var withObs = ctx
+            withObs.observed = observed
+            if !lock.withLock({ draftsFitBatchLocked(drafts: earlyDrafts, ctx: withObs, observed: observed) }) {
+                await flush()
+                return .failed(.staleView)
+            }
+            let early = enqueue(drafts: earlyDrafts, ctx: withObs)
+            let expected = ctx.expectedRevision ?? (early.last.map { "pending:\($0.requestId)" } ?? pressedIn?.expected)
+            await flush()
+
+            let afterWait: SessionPressFailure? = lock.withLock {
+                if ageHeldLocked() { return .policyPending }
+                if !stillViewedLocked(viewed)
+                    || isStaleLocked(expanding: remaining.map(\.draft), pressedIn: pressedIn, ctx: ctx)
+                {
+                    return .staleView
+                }
+                if isExpiredLocked(ctx: ctx) { return .stepExpired }
+                var nextCtx = ctx
+                nextCtx.expectedRevision = expected
+                if !draftsFitBatchLocked(drafts: remaining, ctx: nextCtx, observed: observed) {
+                    return .staleView
+                }
+                return nil
+            }
+            if let fail = afterWait {
+                return .failed(fail)
+            }
+            var nextCtx = withObs
+            nextCtx.expectedRevision = expected
+            let expanded = enqueue(drafts: remaining, ctx: nextCtx)
+            return .ok(acts: early + expanded)
+        }
+    }
+
+    func enqueue(drafts: [SubmittedDraft], ctx: BuildContext) -> [SessionPressedAct] {
+        guard !drafts.isEmpty else { return [] }
+        let built: [QueuedAct] = lock.withLock {
+            if let env = ctx.env, !ageHeldLocked() {
+                noteDeliveredLocked(env: env, pressed: ctx.pressed, surface: ctx.surface ?? ctx.pressed?.layer ?? .first)
+            }
+            var created: [QueuedAct] = []
+            for item in drafts {
+                let act = buildActLocked(draft: item, ctx: ctx, preview: false)
+                outbox.append(act) { [self] in
+                    persistBodiesLocked([act.envelopeHash])
+                }
+                created.append(act)
+            }
+            return created
+        }
+        recompute()
+        let hosted = options.transport != nil && !options.dryRun
+        let pressed: [SessionPressedAct] = lock.withLock {
+            built.map { act in
+                let eff: SessionPressedAct.Effective = hosted
+                    ? .pending
+                    : .bool(localEffective[act.command.idempotencyKey] ?? false)
+                return SessionPressedAct(
+                    requestId: act.command.requestId,
+                    action: act.command.action,
+                    effective: eff
+                )
+            }
+        }
+        if options.autoFlush, hosted {
+            Task { [weak self] in
+                await self?.flush()
+            }
+        }
+        return pressed
+    }
+
+    // MARK: - Act Building
+
+    func buildActLocked(draft item: SubmittedDraft, ctx: BuildContext, preview: Bool) -> QueuedAct {
+        var actCtx = ctx
+        if let v = item.view {
+            actCtx.env = v.env
+            actCtx.expectedRevision = v.expectedRevision
+            actCtx.observed = v.observed
+        }
+        let reqId = actCtx.requestId ?? (preview ? Self.previewUUID : options.uuid())
+        let occurredAt = actCtx.actionAtMs.map { SessionClock.formatISO($0) } ?? clock.now()
+        let actObserved = observedForLocked(ctx: actCtx)
+        let rawExpected = actCtx.expectedRevision ?? expectedRevisionLocked(for: item.draft.action)
+        let resolvedExpected = resolveExpectedLocked(
+            expected: rawExpected,
+            fallback: actObserved.revisions[actCtx.scope]
+        )
+
+        var command = SessionWireCommand(
+            kind: SessionCommands.commandKind(
+                action: item.draft.action,
+                target: item.draft.target,
+                control: item.draft.control
+            ),
+            action: item.draft.action,
+            target: item.draft.target,
+            scope: actCtx.scope,
+            idempotencyKey: preview ? Self.previewUUID : options.uuid(),
+            requestId: reqId,
+            expectedRevision: resolvedExpected,
+            occurredAt: occurredAt,
+            actor: actCtx.actor
+        )
+
+        // Interactive fields
+        if actCtx.source == .signal || actCtx.env == nil {
+            command.source = Policy.ActSource.signal
+        } else if let env = actCtx.env {
+            command.source = actCtx.source
+            command.control = item.draft.control
+            command.envelope = env.hash
+            command.viewRevision = (env.controls.first { $0.id == item.draft.control } ?? env.controls.first)?.viewRevision
+                ?? server?.revision
+                ?? SessionWire.rootRevision
+            if let wording = wordingForLocked(control: item.draft.control, env: env) {
+                command.wording = wording
+            }
+            if !preview {
+                bodies[env.hash] = env
+            }
+        }
+
+        // Draft fields
+        if let decisions = item.draft.decisions { command.decisions = decisions }
+        if let right = item.draft.right { command.right = right }
+        if let step = item.draft.step { command.step = step }
+        if let bindings = item.draft.bindings {
+            command.signal = Policy.SignalKind.gpc
+            command.bindings = bindings
+        }
+        if let adapters = item.draft.adapters, !adapters.isEmpty {
+            command.adapters = adapters
+        }
+        if item.draft.action == .acknowledge, let notice = actCtx.notice {
+            command.notice = notice.version
+        }
+
+        let digestValue: String
+        if preview {
+            digestValue = "command:preview"
+        } else {
+            digestValue = (try? Policy.digest(type: "command", value: command)) ?? "command:error"
+        }
+        let backendFree = options.transport == nil || options.dryRun
+        return QueuedAct(
+            command: command,
+            digest: digestValue,
+            observed: actObserved,
+            shown: shownForLocked(),
+            observedSignals: [],
+            envelopeHash: command.envelope,
+            noticeId: item.draft.action == .acknowledge ? actCtx.notice?.id : nil,
+            localOnly: backendFree ? true : nil,
+            subjectId: subjectId,
+            property: options.property,
+            account: account,
+            clearGen: clearGen,
+            createdAt: clock.nowMs(),
+            attempts: 0,
+            nextAt: 0,
+            status: .queued
+        )
+    }
+
+    // MARK: - Init & State Transport
+
+    func runInit() async throws {
+        guard let transport = options.transport else { return }
+        let (query, seq): (SessionInitQuery, Int) = lock.withLock {
+            initSeq += 1
+            return (initQueryLocked(), initSeq)
+        }
+        let output = try await transport.fetchInit(query)
+        lock.withLock {
+            guard seq == initSeq else { return }
+            lastInitQuery = query
+            clock.anchor(output.serverTime)
+            view = SessionPolicyView.from(output)
+            if let store = options.store, let data = try? JSONEncoder().encode(output) {
+                _ = store.set(data, for: cachedInitKey)
+            }
+        }
+    }
+
+    func initForCurrentInputs() async throws {
+        for _ in 0 ..< 4 {
+            let needsRefresh = lock.withLock { () -> Bool in
+                guard let last = lastInitQuery else { return false }
+                return initQueryLocked() != last
+            }
+            if !needsRefresh { return }
+            try await runInit()
+        }
+    }
+
+    func fetchState(scope: Policy.Scope, attempt: Int = 1, seq: Int? = nil) async {
+        guard let transport = options.transport else { return }
+        let (request, activeSeq, currentClearGen, unconfigured): (SessionStateRequest, Int, Int, Bool) = lock.withLock {
+            if policiesUnconfigured {
+                return (SessionStateRequest(subjectId: subjectId, property: options.property, identityToken: nil), 0, clearGen, true)
+            }
+            let nextSeq = seq ?? (stateSeq + 1)
+            stateSeq = nextSeq
+            let token = scope == .knownPerson ? identityToken : nil
+            let req = SessionStateRequest(subjectId: subjectId, property: options.property, identityToken: token)
+            return (req, nextSeq, clearGen, false)
+        }
+        if unconfigured { return }
+
+        do {
+            let wireState = try await transport.fetchState(request)
+            lock.withLock {
+                guard activeSeq == stateSeq,
+                      clearGen == currentClearGen,
+                      request.subjectId == subjectId
+                else {
+                    diagnostic("state-superseded", nil)
+                    return
+                }
+                let nextGen = max(stateGen, personGen) + 1
+                commitStateLocked(wireState, gen: nextGen, identity: request.identityToken)
+                stateConfirmed = true
+                awaiting.remove(scope)
+                if scope == .knownPerson {
+                    awaiting.remove(.device)
+                }
+            }
+            recompute()
+        } catch {
+            let retryable = handleStateError(error)
+            if retryable && attempt < 3 && lock.withLock({ activeSeq == stateSeq && !disposed }) {
+                let delayMs = SessionOutbox.backoffMs(attempts: attempt)
+                try? await Task.sleep(nanoseconds: UInt64(delayMs) * 1_000_000)
+                if lock.withLock({ activeSeq == stateSeq && !disposed }) {
+                    await fetchState(scope: scope, attempt: attempt + 1, seq: activeSeq)
+                }
+            }
+        }
+    }
+
+    private func handleStateError(_ error: Error) -> Bool {
+        if let reqErr = error as? SessionRequestError {
+            if reqErr.status == 404 {
+                lock.withLock { policiesUnconfigured = true }
+                diagnostic("policies-unconfigured", reqErr.description)
+                return false
+            }
+            if reqErr.status == 422 && reqErr.reason == "known-person-not-available" {
+                lock.withLock {
+                    knownPersonUnavailable = true
+                    awaiting.remove(.knownPerson)
+                }
+                diagnostic("known-person-not-available", reqErr.description)
+                return false
+            }
+            if reqErr.status == 409 && reqErr.code == "identity_conflict" {
+                diagnostic("identity-conflict", reqErr.description)
+                return false
+            }
+            diagnostic("state-failed", reqErr.description)
+            return reqErr.status >= 500 || reqErr.status == 408 || reqErr.status == 429
+        }
+        diagnostic("state-failed", String(describing: error))
+        return true
+    }
+
+    func reportInitFailure(_ error: Error) {
+        if let reqErr = error as? SessionRequestError, reqErr.status == 404 {
+            lock.withLock { policiesUnconfigured = true }
+            diagnostic("policies-unconfigured", reqErr.description)
+        } else {
+            diagnostic("init-failed", String(describing: error))
+        }
+    }
+
+    // MARK: - Mirror Recomputation, Gates & Persistence
+
+    func recompute(persist: Bool = true) {
+        let shouldNotify: Bool = lock.withLock {
+            guard let policy = view?.policy else {
+                gates = [:]
+                gateInput = nil
+                envelopes.removeAll()
+                envelopeObserved.removeAll()
+                return true
+            }
+
+            let stepOnes: [String: SessionStateModel.StepOneSeed] = Dictionary(
+                uniqueKeysWithValues: lifts.values.map { mem in
+                    (
+                        mem.requestId,
+                        SessionStateModel.StepOneSeed(
+                            actor: mem.actor,
+                            authority: mem.authority,
+                            observed: mem.observed,
+                            resultingRevision: mem.resultingRevision
+                        )
+                    )
+                }
+            )
+            var state = SessionStateModel.seedFromServer(server ?? .empty(), stepOnes: stepOnes)
+
+            // Apply imported legacy restrictions until confirmed on server
+            importRestrictions = importRestrictions.filter { act in
+                !(stateConfirmed && importAnsweredLocked(act))
+            }
+            for act in importRestrictions {
+                var narrowed = narrowImportLocked(policy: policy, act: act)
+                narrowed = Policy.Act(
+                    requestId: narrowed.requestId,
+                    idempotencyKey: narrowed.idempotencyKey,
+                    action: narrowed.action,
+                    target: narrowed.target,
+                    scope: narrowed.scope,
+                    expectedRevision: state.revisions.device,
+                    observed: Policy.Observed(revisions: state.revisions, pending: []),
+                    actor: narrowed.actor,
+                    verification: narrowed.verification,
+                    source: narrowed.source,
+                    step: narrowed.step,
+                    occurredAt: narrowed.occurredAt,
+                    observedSignals: narrowed.observedSignals,
+                    adapters: narrowed.adapters
+                )
+                if let transition = try? Policy.applyCommand(state, act: narrowed, context: Policy.TransitionContext(policy: policy)) {
+                    state = transition.state
+                }
+            }
+
+            // Replay mirrored outbox acts in queue order
+            var applied = Set<String>()
+            var pendingApplied: [String] = []
+            var pendingSeen = Set<String>()
+            localEffective.removeAll()
+
+            for queued in overlayLocked() {
+                var effective = false
+                for act in overlayActsLocked(state: state, queued: queued, open: applied) {
+                    if let transition = try? Policy.applyCommand(state, act: act, context: Policy.TransitionContext(policy: policy)) {
+                        state = transition.state
+                        effective = effective || transition.effective
+                    }
+                }
+                let reqId = queued.command.requestId
+                applied.insert(reqId)
+                if effective && queued.isRestrictive && queued.isOpen && !pendingSeen.contains(reqId) {
+                    pendingSeen.insert(reqId)
+                    pendingApplied.append(reqId)
+                }
+                localEffective[queued.command.idempotencyKey] = effective
+            }
+
+            mirror = state
+            mirrorPending = pendingApplied
+            computeGatesLocked(policy: policy)
+            envelopes.removeAll()
+            envelopeObserved.removeAll()
+            if persist {
+                persistRecordLocked()
+            }
+            return true
+        }
+        if shouldNotify {
+            notifyListeners()
+        }
+    }
+
+    func notifyListeners() {
+        let (viewSnapshot, callbacks) = lock.withLock {
+            (sessionViewLocked(), Array(listeners.values))
+        }
+        for cb in callbacks {
+            cb(viewSnapshot)
+        }
+    }
+
+    // MARK: - Internal Locked Helpers
+
+    func ownStreamLocked() -> String {
+        SessionOutbox.streamKey(subjectId: subjectId, property: options.property)
+    }
+
+    func belongsLocked(_ act: QueuedAct) -> Bool {
+        act.subjectId == subjectId && act.property == options.property && act.clearGen >= clearGen
+    }
+
+    func mirrorableLocked(_ act: QueuedAct) -> Bool {
+        guard belongsLocked(act) else { return false }
+        if act.command.scope == .knownPerson {
+            return account != nil && act.account == account
+        }
+        return act.account == nil || act.account == account
+    }
+
+    func openActsForOwnStream() -> [QueuedAct] {
+        lock.withLock { openActsForOwnStreamLocked() }
+    }
+
+    func openActsForOwnStreamLocked() -> [QueuedAct] {
+        outbox.open().filter { belongsLocked($0) }
+    }
+
+    func overlayLocked() -> [QueuedAct] {
+        var out: [QueuedAct] = []
+        for act in outbox.all() {
+            if let eventId = act.eventId {
+                events[eventId] = act.command.requestId
+            }
+            guard mirrorableLocked(act) else { continue }
+            if act.isMirrored {
+                out.append(act)
+            }
+        }
+        return out.sorted { ($0.seq ?? Int.max) < ($1.seq ?? Int.max) }
+    }
+
+    func overlayActsLocked(
+        state: Policy.SessionState,
+        queued: QueuedAct,
+        open: Set<String>
+    ) -> [Policy.Act] {
+        let cmd = queued.command
+        var expected = builtAtLocked(cmd.expectedRevision, open: open)
+        if cmd.step == .two, expectsStepOneLocked(cmd) {
+            if let pendingLift = state.pendingLifts.first(where: {
+                $0.right == cmd.right && $0.scope == cmd.scope && $0.requestId == cmd.requestId
+            }) {
+                expected = pendingLift.resultingRevision
+            }
+        }
+        let capture = SessionActCapture(
+            observed: queued.observed,
+            observedSignals: queued.observedSignals,
+            noticeId: queued.noticeId
+        )
+        let acts = SessionCommands.localActs(cmd, capture: capture, expected: expected)
+        return acts.map { act in
+            if act.scope == .knownPerson && identityToken != nil && act.actor.authorization == nil {
+                let actor = Policy.ActorInfo(
+                    type: act.actor.type,
+                    preparedBy: act.actor.preparedBy,
+                    confirmedBy: act.actor.confirmedBy,
+                    authorization: Policy.ActorInfo.Authorization(
+                        kind: .account,
+                        ref: SessionStateModel.identityTokenRef
+                    )
+                )
+                return Policy.Act(
+                    requestId: act.requestId,
+                    idempotencyKey: act.idempotencyKey,
+                    action: act.action,
+                    target: act.target,
+                    scope: act.scope,
+                    expectedRevision: act.expectedRevision,
+                    observed: act.observed,
+                    actor: actor,
+                    verification: act.verification,
+                    source: act.source,
+                    step: act.step,
+                    occurredAt: act.occurredAt,
+                    observedSignals: act.observedSignals,
+                    adapters: act.adapters
+                )
+            }
+            return act
+        }
+    }
+
+    private func builtAtLocked(_ expected: String, open: Set<String>) -> String {
+        guard expected.hasPrefix("pending:") else { return expected }
+        let ref = String(expected.dropFirst("pending:".count))
+        if open.contains(ref) { return expected }
+        if let res = resulting[ref] { return res }
+        if let seq = SessionStateModel.serverSeqOf(server, requestId: ref) {
+            return "r\(seq)"
+        }
+        return expected
+    }
+
+    private func expectsStepOneLocked(_ cmd: SessionWireCommand) -> Bool {
+        if cmd.expectedRevision == "pending:\(cmd.requestId)" { return true }
+        if let res = resulting[cmd.requestId], cmd.expectedRevision == res { return true }
+        return false
+    }
+
+    func deliveriesLocked() -> Policy.Deliveries {
+        var notices = SessionStateModel.serverDeliveries(server)
+        for (k, v) in deliveredNotices {
+            notices[k] = v
+        }
+        return Policy.Deliveries(notices: notices, objectionRoutes: Array(routes))
+    }
+
+    func gateInputLocked(policy: Policy.ResolvedPolicy, scope: Policy.Scope = .device) -> Policy.GateInput {
+        let at = clock.now()
+        let filteredState: Policy.SessionState
+        if awaiting.isEmpty {
+            filteredState = mirror
+        } else {
+            filteredState = Policy.SessionState(
+                seq: mirror.seq,
+                revisions: mirror.revisions,
+                lastApplied: mirror.lastApplied,
+                seen: mirror.seen,
+                grants: mirror.grants.filter { !awaiting.contains($0.scope) },
+                refusals: mirror.refusals,
+                rights: mirror.rights,
+                objections: mirror.objections,
+                signals: mirror.signals,
+                pendingLifts: mirror.pendingLifts,
+                cleared: mirror.cleared,
+                acknowledgements: mirror.acknowledgements,
+                adapters: mirror.adapters,
+                log: mirror.log
+            )
+        }
+        return Policy.GateInput(
+            policy: policy,
+            state: filteredState,
+            delivered: deliveriesLocked(),
+            at: at,
+            scope: scope,
+            semantics: SessionWire.supportedSemantics
+        )
+    }
+
+    func computeGatesLocked(policy: Policy.ResolvedPolicy) {
+        let input = gateInputLocked(policy: policy, scope: .device)
+        let failed = (status == .failed)
+        let ageHold = ageHeldLocked()
+        let hold: SessionGateInput.Hold? = ageHold ? .age : (failed ? .failed : nil)
+        gateInput = SessionGateInput(input: input, hold: hold)
+
+        var nextGates: [String: SessionGateResult] = [:]
+        for op in policy.operations {
+            let base = (try? Policy.gate(op.key, input: input))
+                ?? Policy.GateResult(open: false, reasons: [], nextChangeAt: nil)
+            let isExemptOnly = policy.constraints
+                .filter { $0.operation == op.key }
+                .allSatisfy { $0.requirement == .exempt }
+            if ageHold || (failed && !isExemptOnly) {
+                nextGates[op.key] = SessionGateResult(
+                    open: false,
+                    reasons: base.reasons.map { .engine($0) } + [.policyPending],
+                    nextChangeAt: base.nextChangeAt
+                )
+            } else {
+                nextGates[op.key] = SessionGateResult(engineResult: base)
+            }
+        }
+        gates = nextGates
+    }
+
+    func computeFirstLayerLocked() -> Policy.FirstLayer {
+        guard view?.policy != nil, status != .failed, !ageHeldLocked() else {
+            return .none
+        }
+        return envelopeForLocked(scope: .device)?.firstLayer ?? .none
+    }
+
+    func envelopeForLocked(scope: Policy.Scope) -> Policy.Envelope? {
+        guard let policy = view?.policy else { return nil }
+        if let cached = envelopes[scope] { return cached }
+        let observed = currentObservedLocked()
+        let input = gateInputLocked(policy: policy, scope: scope)
+        let envInput = Policy.EnvelopeInput(
+            policy: input.policy,
+            state: input.state,
+            delivered: input.delivered,
+            at: input.at,
+            view: Policy.ViewContext(
+                scope: scope,
+                viewRevision: server?.revision ?? SessionWire.rootRevision,
+                signalsPresent: false
+            ),
+            semantics: input.semantics
+        )
+        guard let env = try? Policy.envelope(envInput) else { return nil }
+        envelopes[scope] = env
+        envelopeObserved[env.hash] = observed
+        return env
+    }
+
+    func confirmedRevisionsLocked() -> Policy.Scoped<String> {
+        Policy.Scoped(
+            device: deviceState?.revisions.device ?? SessionWire.rootRevision,
+            knownPerson: personState?.revisions.knownPerson ?? SessionWire.rootRevision
+        )
+    }
+
+    func currentObservedLocked() -> Policy.Observed {
+        Policy.Observed(revisions: confirmedRevisionsLocked(), pending: mirrorPending)
+    }
+
+    func observedForLocked(ctx: BuildContext) -> Policy.Observed {
+        if let obs = ctx.observed { return obs }
+        if let env = ctx.env, let obs = envelopeObserved[env.hash] { return obs }
+        return currentObservedLocked()
+    }
+
+    func expectedRevisionLocked(for action: Policy.Action) -> String {
+        let last = openActsForOwnStreamLocked().last { mirrorableLocked($0) }
+        if let last,
+           PolicyStateEngine.classifyAction(action) != .restrictive || last.isRestrictive
+        {
+            return "pending:\(last.command.requestId)"
+        }
+        return server?.revision ?? SessionWire.rootRevision
+    }
+
+    func resolveExpectedLocked(expected: String, fallback: String) -> String {
+        guard expected.hasPrefix("pending:") else { return expected }
+        let ref = String(expected.dropFirst("pending:".count))
+        if openActsForOwnStreamLocked().contains(where: { $0.command.requestId == ref }) {
+            return expected
+        }
+        if let res = resulting[ref] { return res }
+        if let seq = SessionStateModel.serverSeqOf(server, requestId: ref) {
+            return "r\(seq)"
+        }
+        return fallback
+    }
+
+    func commitStateLocked(_ state: SessionWireState, gen: Int, identity: String?) {
+        deviceState = state.ofScope(.device)
+        stateGen = gen
+        if let identity, identity == identityToken {
+            personState = state.ofScope(.knownPerson)
+            personGen = gen
+        }
+        refreshServerLocked()
+    }
+
+    func refreshServerLocked() {
+        if deviceState == nil && personState == nil {
+            server = nil
+            return
+        }
+        let d = deviceState ?? .empty()
+        let p = personState ?? .empty()
+        let revision = (personState != nil && (deviceState == nil || personGen > stateGen))
+            ? p.revision
+            : d.revision
+        server = SessionWireState(
+            adapters: SessionWireStateAdapters(
+                device: d.adapters.device,
+                knownPerson: p.adapters.knownPerson
+            ),
+            grants: d.grants + p.grants,
+            notices: d.notices + p.notices,
+            objections: d.objections + p.objections,
+            pendingLifts: d.pendingLifts + p.pendingLifts,
+            refusals: d.refusals + p.refusals,
+            revision: revision,
+            revisions: Policy.Scoped(
+                device: d.revisions.device,
+                knownPerson: p.revisions.knownPerson
+            ),
+            rights: d.rights + p.rights,
+            signals: d.signals + p.signals
+        )
+    }
+
+    func viewMatchesCurrentAgeLocked(_ currentView: SessionPolicyView) -> Bool {
+        let widened = SessionAge.widen(age, bounds: currentView.ageBounds)
+        return widened == currentView.resolution.age.input
+    }
+
+    func ageHeldLocked() -> Bool {
+        guard let currentView = view else { return false }
+        return !viewMatchesCurrentAgeLocked(currentView)
+    }
+
+    func initQueryLocked() -> SessionInitQuery {
+        let wired = SessionAge.wireAge(age, bounds: view?.ageBounds)
+        return SessionInitQuery(b: nil, age: SessionAge.encodeParam(wired), lang: language)
+    }
+
+    func shownAgeParamLocked(_ currentView: SessionPolicyView) -> String {
+        switch currentView.resolution.age.input {
+        case .unknown:
+            return "unknown"
+        case let .range(r):
+            if r.atLeast == nil && r.below == nil { return "0-" }
+            return SessionAge.encodeParam(.range(r))
+        }
+    }
+
+    func shownForLocked() -> QueuedActView {
+        guard let currentView = view else {
+            return QueuedActView(age: "unknown", artifact: "", language: "en", policy: "", territory: nil)
+        }
+        return QueuedActView(
+            age: shownAgeParamLocked(currentView),
+            artifact: currentView.hashes.artifact,
+            language: currentView.wording.language,
+            policy: currentView.hashes.policy,
+            territory: currentView.resolution.place.territory
+        )
+    }
+
+    func wordingForLocked(control: String, env: Policy.Envelope) -> SessionCommandWording? {
+        guard let wording = view?.wording else { return nil }
+        let matchedControl = env.controls.first { $0.id == control }
+        let own: String
+        if matchedControl?.kind == .noticeAtCollectionLink {
+            own = "noticeAtCollection.title"
+        } else if control == "links:settings" {
+            own = "settingsLink.label"
+        } else {
+            own = "control.\(control)"
+        }
+        let slots = wording.slots.map(\.slot).filter {
+            $0.hasPrefix("firstLayer.") || $0 == own
+        }
+        return SessionCommandWording(
+            codeLabels: [],
+            language: wording.language,
+            slots: slots,
+            templateSet: wording.templateSet,
+            variables: [:]
+        )
+    }
+
+    func noteDeliveredLocked(env: Policy.Envelope, pressed: Policy.Control?, surface: Policy.ControlLayer) {
+        let at = clock.now()
+        if let pressed, case let .objectionSwitch(op, _, _) = pressed.payload {
+            routes.insert(op)
+        }
+        let notices = view?.policy.notices ?? []
+        let linked = Set(notices.filter { $0.placement == .persistentLink }.map(\.version))
+        let settingsLink = Set(notices.filter { $0.id == Self.settingsLinkNotice }.map(\.version))
+        let shownNotice: Policy.ControlNotice? = env.controls.compactMap { c in
+            if case let .acknowledge(n) = c.payload { return n }
+            return nil
+        }.first
+
+        let shouldDeliver: (String) -> Bool
+        if pressed?.kind == .noticeAtCollectionLink {
+            shouldDeliver = { linked.contains($0) && !settingsLink.contains($0) }
+        } else if surface == .first && pressed?.group != "links" {
+            shouldDeliver = { $0 == shownNotice?.version || !linked.contains($0) }
+        } else {
+            return
+        }
+        for notice in env.notices where shouldDeliver(notice) {
+            if deliveredNotices[notice] == nil {
+                deliveredNotices[notice] = at
+            }
+        }
+    }
+
+    // MARK: - View Capture & Stale Checking
+
+    func viewAtPressLocked() -> PressedView {
+        PressedView(
+            policy: view?.hashes.policy,
+            templateSet: view?.hashes.templateSet,
+            language: view?.wording.language,
+            account: account,
+            resets: resets,
+            subjectId: subjectId
+        )
+    }
+
+    func stillViewedLocked(_ viewed: PressedView) -> Bool {
+        view?.hashes.policy == viewed.policy
+            && view?.hashes.templateSet == viewed.templateSet
+            && view?.wording.language == viewed.language
+            && account == viewed.account
+            && subjectId == viewed.subjectId
+            && resets == viewed.resets
+    }
+
+    func captureLocked(
+        actor: Policy.ActorInfo,
+        scope: Policy.Scope,
+        env explicitEnv: Policy.Envelope? = nil
+    ) -> SessionCapture? {
+        guard let env = explicitEnv ?? envelopeForLocked(scope: scope) else { return nil }
+        var restrictions = Set<String>()
+        for id in SessionStateModel.restrictionIds(of: mirror) {
+            restrictions.insert(id)
+            if let req = events[id] {
+                restrictions.insert(req)
+            }
+        }
+        let viewed = viewAtPressLocked()
+        return SessionCapture(
+            envelope: env,
+            expected: expectedRevisionLocked(for: .grant),
+            observed: envelopeObserved[env.hash] ?? currentObservedLocked(),
+            restrictions: Array(restrictions),
+            policy: viewed.policy,
+            templateSet: viewed.templateSet,
+            language: viewed.language,
+            account: viewed.account,
+            authority: authorityLocked(actor: actor, scope: scope),
+            subjectId: viewed.subjectId,
+            resets: viewed.resets
+        )
+    }
+
+    func observedOfCaptureLocked(_ captured: SessionCapture) -> Policy.Observed? {
+        if let obs = envelopeObserved[captured.envelope.hash] {
+            return obs
+        }
+        // Validate revisions are well-formed
+        let d = captured.observed.revisions.device
+        let p = captured.observed.revisions.knownPerson
+        guard PolicyStateEngine.revisionSeq(d) != nil, PolicyStateEngine.revisionSeq(p) != nil else {
+            return nil
+        }
+        return captured.observed
+    }
+
+    func isStaleLocked(expanding: [SessionActDraft], pressedIn: SessionCapture?, ctx: BuildContext) -> Bool {
+        var checks = ctx.views
+        if let pressedIn {
+            checks.append(ViewCheck(capture: pressedIn, drafts: nil))
+        }
+        return checks.contains { check in
+            overtakenLocked(drafts: check.drafts ?? expanding, seen: check.capture, ctx: ctx)
+        }
+    }
+
+    func overtakenLocked(drafts: [SessionActDraft], seen: SessionCapture, ctx: BuildContext) -> Bool {
+        guard let policy = view?.policy else { return true }
+        let viewed = PressedView(
+            policy: seen.policy,
+            templateSet: seen.templateSet,
+            language: seen.language,
+            account: seen.account,
+            resets: seen.resets,
+            subjectId: seen.subjectId
+        )
+        if !stillViewedLocked(viewed) || seen.authority != authorityLocked(actor: ctx.actor, scope: ctx.scope) {
+            return true
+        }
+        let shown = Set(seen.restrictions)
+        func isUnseen(_ id: String) -> Bool {
+            if shown.contains(id) { return false }
+            if let req = events[id], shown.contains(req) { return false }
+            return true
+        }
+        let revision = mirror.revisions[ctx.scope]
+        for draft in drafts {
+            if PolicyStateEngine.classifyAction(draft.action) != .expanding || draft.step == .two {
+                continue
+            }
+            var cmd = SessionWireCommand(
+                kind: SessionCommands.commandKind(action: draft.action, target: draft.target, control: draft.control),
+                action: draft.action,
+                target: draft.target,
+                scope: ctx.scope,
+                idempotencyKey: "view-check",
+                requestId: "view-check",
+                expectedRevision: revision,
+                occurredAt: clock.now(),
+                actor: ctx.actor
+            )
+            cmd.decisions = draft.decisions
+            cmd.right = draft.right
+            cmd.step = draft.step
+            let capture = SessionActCapture(observed: currentObservedLocked(), observedSignals: [], noticeId: nil)
+            for act in SessionCommands.localActs(cmd, capture: capture, expected: revision) {
+                let covering = PolicyStateEngine.coveringRestrictions(mirror, act, policy)
+                if covering.contains(where: { isUnseen($0.id) }) {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    func isExpiredLocked(ctx: BuildContext) -> Bool {
+        if let expiresAt = ctx.expiresAt, clock.nowMs() > expiresAt {
+            return true
+        }
+        if let pending = ctx.stepOnePending, !pending() {
+            return true
+        }
+        return false
+    }
+
+    // MARK: - Save Planning
+
+    private struct SavePlan {
+        let drafts: [SubmittedDraft]
+        let env: Policy.Envelope
+        let expectedRevision: String?
+        let observed: Policy.Observed?
+        let views: [ViewCheck]
+    }
+
+    private func planSaveLocked(
+        policy: Policy.ResolvedPolicy,
+        current: Policy.Envelope,
+        submitted: [(id: String, value: Bool)],
+        options saveOptions: SessionSaveOptions
+    ) -> SavePlan? {
+        // Simple single-view path when no per-switch views are specified
+        if saveOptions.views == nil || saveOptions.views?.isEmpty == true {
+            let seen = saveOptions.view
+            var observed: Policy.Observed?
+            if let seen {
+                guard let obs = observedOfCaptureLocked(seen) else { return nil }
+                observed = obs
+            }
+            let env = seen?.envelope ?? current
+            let rawDrafts = SessionCommands.saveActs(policy, state: mirror, env: env, draft: submitted)
+            let expanding = rawDrafts.filter { PolicyStateEngine.classifyAction($0.action) == .expanding }
+            let checks: [ViewCheck] = (seen != nil && !expanding.isEmpty)
+                ? [ViewCheck(capture: seen!, drafts: expanding)]
+                : []
+            return SavePlan(
+                drafts: rawDrafts.map { SubmittedDraft(draft: $0, view: nil) },
+                env: env,
+                expectedRevision: seen?.expected,
+                observed: observed,
+                views: checks
+            )
+        }
+
+        // Multi-view grouping path
+        var groupOrder: [String] = []
+        var groupedCaptures: [String: SessionCapture?] = [:]
+        var groupedSwitches: [String: [(id: String, value: Bool)]] = [:]
+        for item in submitted {
+            let cap = saveOptions.views?[item.id] ?? saveOptions.view
+            if let cap, observedOfCaptureLocked(cap) == nil { return nil }
+            let key = cap?.envelope.hash ?? "__current__"
+            if groupedSwitches[key] == nil {
+                groupOrder.append(key)
+                groupedCaptures[key] = cap
+                groupedSwitches[key] = []
+            }
+            groupedSwitches[key]?.append(item)
+        }
+        let excluded = Set(submitted.map(\.id))
+        var restrictive: [SubmittedDraft] = []
+        var expanding: [SubmittedDraft] = []
+        var checks: [ViewCheck] = []
+        for key in groupOrder {
+            let cap = groupedCaptures[key] ?? nil
+            let env = cap?.envelope ?? current
+            let switches = groupedSwitches[key] ?? []
+            let raw = SessionCommands.saveActs(
+                policy,
+                state: mirror,
+                env: env,
+                draft: switches,
+                controlId: "save",
+                includePreselected: false,
+                excludedPreselected: excluded
+            )
+            let draftView: DraftView? = cap.flatMap { c in
+                observedOfCaptureLocked(c).map { DraftView(env: c.envelope, expectedRevision: c.expected, observed: $0) }
+            }
+            var groupExpanding: [SessionActDraft] = []
+            for d in raw {
+                if PolicyStateEngine.classifyAction(d.action) == .expanding {
+                    expanding.append(SubmittedDraft(draft: d, view: draftView))
+                    groupExpanding.append(d)
+                } else {
+                    restrictive.append(SubmittedDraft(draft: d, view: draftView))
+                }
+            }
+            if let cap, !groupExpanding.isEmpty {
+                checks.append(ViewCheck(capture: cap, drafts: groupExpanding))
+            }
+        }
+        return SavePlan(
+            drafts: restrictive + expanding,
+            env: saveOptions.view?.envelope ?? current,
+            expectedRevision: saveOptions.view?.expected,
+            observed: saveOptions.view.flatMap { observedOfCaptureLocked($0) },
+            views: checks
+        )
+    }
+
+    private func wrongSaveActorLocked(
+        draft submitted: [(id: String, value: Bool)],
+        current: Policy.Envelope,
+        actor: Policy.ActorInfo,
+        options saveOptions: SessionSaveOptions
+    ) -> SessionPressFailure? {
+        for (id, value) in submitted where value {
+            let seenEnv = (saveOptions.views?[id] ?? saveOptions.view)?.envelope ?? current
+            if let control = seenEnv.controls.first(where: { $0.id == id }),
+               control.kind == .separateSwitch,
+               let wrong = wrongActor(control: control, actor: actor)
+            {
+                return wrong
+            }
+        }
+        return nil
+    }
+
+    // MARK: - Lift & Actor Helpers
+
+    static func liftKey(right: String, scope: Policy.Scope) -> String {
+        "\(right)|\(scope.rawValue)"
+    }
+
+    static func confirmation(for control: Policy.Control, memory: LiftMemory) -> SessionConfirmationRequired {
+        SessionConfirmationRequired(
+            control: control.id,
+            step: 2,
+            requestId: memory.requestId,
+            expiresAt: SessionClock.formatISO(memory.at + SessionStateModel.twoStepWindowMs)
+        )
+    }
+
+    func authorityLocked(actor: Policy.ActorInfo, scope: Policy.Scope) -> String? {
+        if let auth = actor.authorization {
+            return "\(auth.kind.rawValue):\(auth.ref)"
+        }
+        if scope == .knownPerson && identityToken != nil {
+            return "account:\(SessionStateModel.identityTokenRef)"
+        }
+        return nil
+    }
+
+    func wrongActor(control: Policy.Control, actor: Policy.ActorInfo) -> SessionPressFailure? {
+        let requiredActor: Policy.Actor?
+        switch control.payload {
+        case let .consentStep(_, _, _, _, a, _, _, _): requiredActor = a
+        case let .separateSwitch(_, _, _, _, _, a, _, _, _): requiredActor = a
+        default: requiredActor = nil
+        }
+        if requiredActor == .guardian && actor.type != .guardian { return .needsGuardian }
+        if requiredActor == .self && actor.type != .subject { return .needsSelf }
+        return nil
+    }
+
+    func rightOf(control: Policy.Control, requested: String?) -> String? {
+        guard case let .rightLink(rights, _, _, _, _) = control.payload else { return nil }
+        if let requested {
+            return rights.contains(requested) ? requested : nil
+        }
+        return rights.count == 1 ? rights[0] : nil
+    }
+
+    func stepOneLocked(right: String, scope: Policy.Scope) -> LiftMemory? {
+        let key = Self.liftKey(right: right, scope: scope)
+        if let mem = lifts[key],
+           cancelledLifts[mem.requestId] == nil,
+           mirror.pendingLifts.contains(where: { $0.requestId == mem.requestId })
+        {
+            return mem
+        }
+        lifts.removeValue(forKey: key)
+        guard let pending = mirror.pendingLifts.first(where: {
+            $0.right == right && $0.scope == scope && cancelledLifts[$0.requestId] == nil
+        }) else {
+            return nil
+        }
+        let queued = outbox.all().first {
+            $0.command.requestId == pending.requestId && $0.command.action == .lift && $0.command.step == .one
+        }
+        return LiftMemory(
+            requestId: pending.requestId,
+            at: SessionClock.parseISO(pending.at) ?? clock.nowMs(),
+            scope: scope,
+            actor: pending.actor,
+            authority: pending.authority,
+            observed: queued?.observed ?? Policy.Observed(
+                revisions: confirmedRevisionsLocked(),
+                pending: pending.observedPending
+            ),
+            resultingRevision: resulting[pending.requestId]
+        )
+    }
+
+    func stepTwoRevision(memory: LiftMemory) async -> String? {
+        let stepOneOpen = { [self] () -> Bool in
+            lock.withLock {
+                openActsForOwnStreamLocked().contains {
+                    $0.command.requestId == memory.requestId && $0.command.step == .one
+                }
+            }
+        }
+        if stepOneOpen() {
+            let isLast = lock.withLock {
+                openActsForOwnStreamLocked().last?.command.requestId == memory.requestId
+            }
+            if isLast {
+                return "pending:\(memory.requestId)"
+            }
+            if options.transport != nil {
+                await flush()
+            }
+        }
+        return lock.withLock {
+            if let known = memory.resultingRevision ?? resulting[memory.requestId] {
+                return known
+            }
+            if openActsForOwnStreamLocked().contains(where: {
+                $0.command.requestId == memory.requestId && $0.command.step == .one
+            }) {
+                return mirror.pendingLifts.first { $0.requestId == memory.requestId }?.resultingRevision
+            }
+            return nil
+        }
+    }
+
+    func pendingLiftsLocked(scope: Policy.Scope) -> [SessionPendingLift] {
+        guard let policy = view?.policy else { return [] }
+        let env = envelopeForLocked(scope: scope)
+        let now = clock.nowMs()
+        var out: [SessionPendingLift] = []
+        for definition in policy.rights {
+            guard let memory = stepOneLocked(right: definition.id, scope: scope),
+                  now - memory.at <= SessionStateModel.twoStepWindowMs
+            else { continue }
+            let control = env?.controls.first { c in
+                if case let .rightLink(rights, _, _, _, _) = c.payload {
+                    return rights.contains(definition.id)
+                }
+                return false
+            }
+            out.append(SessionPendingLift(
+                requestId: memory.requestId,
+                control: control?.id,
+                right: definition.id,
+                scope: scope,
+                expiresAt: SessionClock.formatISO(memory.at + SessionStateModel.twoStepWindowMs)
+            ))
+        }
+        return out
+    }
+
+    func noticeForLocked(env: Policy.Envelope?, scope: Policy.Scope, requested: String?) -> Policy.ControlNotice? {
+        let notices = view?.policy.notices.filter { $0.scope == scope } ?? []
+        if let requested, let match = notices.first(where: { $0.id == requested }) {
+            return Policy.ControlNotice(id: match.id, version: match.version)
+        }
+        if let ack = env?.controls.first(where: { $0.kind == .acknowledge }),
+           case let .acknowledge(n) = ack.payload
+        {
+            return n
+        }
+        if let shown = notices.first(where: { $0.placement == .firstLayer }) ?? notices.first {
+            return Policy.ControlNotice(id: shown.id, version: shown.version)
+        }
+        return nil
+    }
+
+    // MARK: - Record v4 Persistence & Legacy Import
+
+    private func restoreRecordOnInit() {
+        var foundV4Record = false
+        if let store = options.store,
+           let data = store.data(for: recordKey),
+           let decoded = StoredStateV4.decode(data)
+        {
+            let stored = decoded.record
+            let fitsProperty = stored.property == options.property
+            let fitsSubject = options.subjectId == nil || stored.subject?.subjectId == options.subjectId
+            if fitsProperty && fitsSubject {
+                foundV4Record = true
+                serverDiscarded = decoded.discardedServer
+                adoptRecordLocked(stored)
+                if let existingId = stored.subject?.subjectId, !existingId.isEmpty {
+                    subjectId = existingId
+                    minted = false
+                    if !legacyImported, let explicitLegacy = options.legacyInput {
+                        resolvedLegacyInput = explicitLegacy
+                    }
+                    return
+                }
+            }
+        }
+
+        // One-time read of legacy pre-v4 storage only when no v4 record has migrated yet.
+        if !foundV4Record && !legacyImported {
+            if let explicitLegacy = options.legacyInput {
+                resolvedLegacyInput = explicitLegacy
+            } else if options.testContext == nil, let store = options.store {
+                resolvedLegacyInput = SessionLegacyImport.readLegacySwiftStore(store)
+            }
+        }
+
+        if let explicit = options.subjectId, !explicit.isEmpty {
+            subjectId = explicit
+            minted = false
+        } else if let legacySubjectId = resolvedLegacyInput?.subjectId, !legacySubjectId.isEmpty {
+            subjectId = legacySubjectId
+            minted = false
+        } else {
+            subjectId = options.uuid()
+            minted = true
+        }
+    }
+
+    private func restoreCachedInitOnInit() {
+        guard let store = options.store,
+              let data = store.data(for: cachedInitKey),
+              let output = try? JSONDecoder().decode(SessionInitOutput.self, from: data)
+        else { return }
+        view = SessionPolicyView.from(output)
+        recompute(persist: false)
+    }
+
+    private func adoptRecordLocked(_ stored: StoredStateV4) {
+        record = stored
+        if let srv = stored.server {
+            deviceState = srv.ofScope(.device)
+            refreshServerLocked()
+            stateConfirmed = true
+        }
+        for (version, delivery) in stored.deliveries {
+            deliveredNotices[version] = delivery.at
+        }
+        if let imported = stored.imported {
+            importRestrictions = imported
+        }
+        legacyImported = stored.legacyMigrated == true
+        if let evs = stored.events {
+            for (k, v) in evs { events[k] = v }
+        }
+        if let storedLifts = stored.lifts {
+            for (key, entry) in storedLifts {
+                switch entry {
+                case let .active(lift):
+                    lifts[key] = LiftMemory(
+                        requestId: lift.requestId,
+                        at: lift.at,
+                        scope: lift.scope,
+                        actor: lift.actor,
+                        authority: lift.authority,
+                        observed: lift.observed,
+                        resultingRevision: lift.resultingRevision
+                    )
+                case let .cancelled(c):
+                    cancelledLifts[c.requestId] = c.at
+                }
+            }
+        }
+        if let recs = stored.receipts {
+            for (k, v) in recs { receipts[k] = v }
+        }
+        if let g = stored.stateGen { stateGen = g }
+    }
+
+    private func applyLegacyImportIfNeeded(withoutMirror: Bool) {
+        lock.withLock {
+            guard !legacyImported, let policy = view?.policy else { return }
+            if let input = resolvedLegacyInput, withoutMirror {
+                let imported = SessionLegacyImport.importRecords(input, policy: policy)
+                let known = Set(importRestrictions.map(\.requestId))
+                if record.decisions.isEmpty {
+                    legacyDecisions = imported.legacyDecisions
+                }
+                for act in imported.restrictions where !known.contains(act.requestId) {
+                    importRestrictions.append(act)
+                }
+            }
+            resolvedLegacyInput = nil
+            legacyImported = true
+        }
+    }
+
+    private func importAnsweredLocked(_ act: Policy.Act) -> Bool {
+        guard let server else { return false }
+        let keys = namedKeys(act)
+        guard !keys.isEmpty else { return false }
+        for key in keys {
+            let hasAnswer = server.grants.contains(where: { $0.operation == key })
+                || server.refusals.contains(where: { $0.operation == key })
+                || server.objections.contains(where: { $0.target == key || $0.target == "operation:\(key)" })
+                || server.rights.contains(where: { "right:\($0.right)" == key })
+            if !hasAnswer { return false }
+        }
+        return true
+    }
+
+    private func narrowImportLocked(policy: Policy.ResolvedPolicy, act: Policy.Act) -> Policy.Act {
+        guard let server else { return act }
+        switch act.target {
+        case let .operations(ops):
+            let remaining = ops.filter { key in
+                !server.grants.contains(where: { $0.operation == key })
+                    && !server.refusals.contains(where: { $0.operation == key })
+            }
+            guard remaining.count != ops.count, !remaining.isEmpty else { return act }
+            return Policy.Act(
+                requestId: act.requestId,
+                idempotencyKey: act.idempotencyKey,
+                action: act.action,
+                target: .operations(remaining),
+                scope: act.scope,
+                expectedRevision: act.expectedRevision,
+                observed: act.observed,
+                actor: act.actor,
+                verification: act.verification,
+                source: act.source,
+                step: act.step,
+                occurredAt: act.occurredAt,
+                observedSignals: act.observedSignals,
+                adapters: act.adapters
+            )
+        default:
+            return act
+        }
+    }
+
+    private func namedKeys(_ act: Policy.Act) -> [String] {
+        switch act.target {
+        case let .operations(ops): return ops
+        case let .purposes(purposes): return purposes.map { "purpose:\($0.rawValue)" }
+        case let .right(r): return ["right:\(r)"]
+        default: return []
+        }
+    }
+
+    func persistRecordLocked() {
+        let next = buildRecordLocked()
+        record = next
+        guard let store = options.store, let data = try? JSONEncoder().encode(next) else { return }
+        _ = store.set(data, for: recordKey)
+    }
+
+    func buildRecordLocked() -> StoredStateV4 {
+        let openIds = Set(openActsForOwnStreamLocked().map(\.command.requestId))
+        let decisions: [String: StoredDecisionV4]
+        if let policy = view?.policy {
+            let derived = StoredStateV4.decisionsFromState(
+                mirror,
+                policy: policy,
+                pending: openIds,
+                previous: record.decisions
+            )
+            decisions = derived.isEmpty ? legacyDecisions : derived
+        } else {
+            decisions = record.decisions
+        }
+        let context: StoredStateV4.Context? = view.map { v in
+            StoredStateV4.Context(
+                artifact: v.hashes.artifact,
+                policy: v.hashes.policy,
+                release: v.hashes.release,
+                config: v.hashes.config,
+                issuedAt: clock.now(),
+                ageBounds: v.ageBounds
+            )
+        }
+        var storedDeliveries: [String: StoredStateV4.Delivery] = [:]
+        for (version, at) in deliveredNotices {
+            storedDeliveries[version] = StoredStateV4.Delivery(version: version, at: at)
+        }
+        var storedLifts: [String: StoredLiftEntryV4] = [:]
+        for (key, mem) in lifts {
+            storedLifts[key] = .active(StoredLiftV4(
+                requestId: mem.requestId,
+                at: mem.at,
+                scope: mem.scope,
+                actor: mem.actor,
+                authority: mem.authority,
+                observed: mem.observed,
+                resultingRevision: mem.resultingRevision
+            ))
+        }
+        for (reqId, at) in cancelledLifts {
+            storedLifts["cancelled:\(reqId)"] = .cancelled(CancelledLiftV4(requestId: reqId, at: at))
+        }
+        let hashes = StoredStateV4.Hashes(
+            envelope: envelopes[.device]?.hash ?? record.hashes.envelope,
+            templateSet: view?.hashes.templateSet ?? record.hashes.templateSet
+        )
+        return StoredStateV4(
+            v: 4,
+            subject: StoredStateV4.Subject(subjectId: subjectId),
+            property: options.property,
+            revision: deviceState?.revision ?? SessionWire.rootRevision,
+            context: context,
+            decisions: decisions,
+            server: deviceState,
+            deliveries: storedDeliveries,
+            signals: SessionStateModel.signalMemory(state: mirror, previous: record.signals),
+            hashes: hashes,
+            receipts: receipts.isEmpty ? nil : receipts,
+            receiptKeys: actReceipts.isEmpty ? nil : Array(actReceipts.keys).sorted(),
+            imported: importRestrictions.isEmpty ? nil : importRestrictions,
+            clearGen: clearGen,
+            stateGen: stateGen,
+            lifts: storedLifts.isEmpty ? nil : storedLifts,
+            events: events.isEmpty ? nil : events,
+            legacyMigrated: legacyImported ? true : nil
+        )
+    }
+
+    func bodyOfLocked(_ hash: String) -> Policy.Envelope? {
+        if let inMem = bodies[hash] { return inMem }
+        if let store = options.store,
+           let data = store.data(for: "\(envelopePrefix)\(hash)"),
+           let env = try? JSONDecoder().decode(Policy.Envelope.self, from: data)
+        {
+            bodies[hash] = env
+            return env
+        }
+        return nil
+    }
+
+    func persistBodiesLocked(_ hashes: [String?]) {
+        guard let store = options.store else { return }
+        for case let hash? in hashes {
+            guard let env = bodies[hash], let data = try? JSONEncoder().encode(env) else { continue }
+            _ = store.set(data, for: "\(envelopePrefix)\(hash)")
+        }
+    }
+
+    func releaseBodiesLocked(_ hashes: [String?]) {
+        let openHashes = Set(outbox.open().compactMap(\.envelopeHash))
+        for case let hash? in hashes where !openHashes.contains(hash) {
+            bodies.removeValue(forKey: hash)
+            _ = options.store?.set(nil, for: "\(envelopePrefix)\(hash)")
+        }
+    }
+
+    func needsBodyLocked(_ hash: String) -> Bool {
+        !sentBodies.contains(hash) && bodyOfLocked(hash) != nil
+    }
+
+    func resetSessionLocked(newClearGen: Int) {
+        clearGen = newClearGen
+        resets += 1
+        subjectId = options.uuid()
+        minted = true
+        deviceState = nil
+        personState = nil
+        server = nil
+        stateConfirmed = true
+        awaiting.removeAll()
+        mirror = Policy.initialState()
+        mirrorPending = []
+        deliveredNotices.removeAll()
+        routes.removeAll()
+        bodies.removeAll()
+        sentBodies.removeAll()
+        alone.removeAll()
+        resulting.removeAll()
+        events.removeAll()
+        receipts.removeAll()
+        actReceipts.removeAll()
+        lifts.removeAll()
+        cancelledLifts.removeAll()
+        localEffective.removeAll()
+        draft.removeAll()
+        legacyDecisions.removeAll()
+        importRestrictions.removeAll()
+        dismissed = nil
+        record = .empty()
+    }
+
+    func sessionViewLocked() -> SessionView {
+        SessionView(
+            status: status,
+            firstLayer: computeFirstLayerLocked(),
+            held: ageHeldLocked(),
+            pending: openActsForOwnStreamLocked().count,
+            policy: view?.hashes.policy,
+            revision: server?.revision ?? SessionWire.rootRevision,
+            contract: 2
+        )
+    }
+
+    func diagnostic(_ code: String, _ detail: String?) {
+        options.onDiagnostic?(code, detail)
+    }
+}
