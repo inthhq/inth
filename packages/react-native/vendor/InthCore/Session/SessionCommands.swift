@@ -548,14 +548,20 @@ enum SessionCommands {
     }
 
     private static func alreadyRefusedInState(
-        _ state: Policy.SessionState,
-        control: Policy.Control
+        _ policy: Policy.ResolvedPolicy,
+        state: Policy.SessionState,
+        control: Policy.Control,
+        atExact: PolicyCalendar.ExactInstant?
     ) -> Bool {
+        func standing(_ r: Policy.Refusal) -> Bool {
+            guard let atExact else { return true }
+            return !((try? PolicyStateEngine.canResolicit(refusedAt: r.at, policy: policy, at: atExact)) ?? false)
+        }
         let scope = control.scope
         switch control.payload {
         case .purposeSwitch:
             return state.refusals.contains {
-                $0.scope == scope && $0.activity == nil && $0.target == control.id
+                $0.scope == scope && $0.activity == nil && $0.target == control.id && standing($0)
             }
         case let .operationSwitch(parent, operation, _, purposes, _, _, _, _, _):
             var purposeKeys = Set(purposes.map { "\(purposePrefix)\($0.rawValue)" })
@@ -564,6 +570,7 @@ enum SessionCommands {
                 $0.scope == scope
                     && $0.activity == nil
                     && ($0.target == operation || purposeKeys.contains($0.target))
+                    && standing($0)
             }
         case let .separateSwitch(_, operation, purposes, _, activity, _, _, _, _):
             guard let purpose = purposes.first else { return false }
@@ -572,7 +579,7 @@ enum SessionCommands {
                 r.scope == scope && (
                     (r.activity == activity && r.target == operation && r.purpose == purpose)
                         || (r.activity == nil && (r.target == operation || r.target == purposeKey))
-                )
+                ) && standing(r)
             }
         default:
             return false
@@ -633,7 +640,8 @@ enum SessionCommands {
         env: Policy.Envelope,
         control: Policy.Control,
         excluded: Set<String>,
-        excludedOperations: Set<String>
+        excludedOperations: Set<String>,
+        atExact: PolicyCalendar.ExactInstant?
     ) -> Bool {
         guard isUntouchedSwitchKind(control.kind),
               !excluded.contains(control.id),
@@ -649,7 +657,7 @@ enum SessionCommands {
         {
             return false
         }
-        return !alreadyRefusedInState(state, control: control)
+        return !alreadyRefusedInState(policy, state: state, control: control, atExact: atExact)
     }
 
     private static func refusalDecisionsForControl(
@@ -679,9 +687,11 @@ enum SessionCommands {
         _ policy: Policy.ResolvedPolicy,
         state: Policy.SessionState,
         env: Policy.Envelope,
-        excluded: Set<String>
+        excluded: Set<String>,
+        at: String? = nil
     ) -> [SessionDecision] {
         let excludedOperations = excludedOperationKeys(env, excluded: excluded)
+        let atExact = at.flatMap { try? PolicyCalendar.parseInstant($0) }
         var out: [SessionDecision] = []
         for control in env.controls {
             if isUntouchedOffSwitch(
@@ -690,7 +700,8 @@ enum SessionCommands {
                 env: env,
                 control: control,
                 excluded: excluded,
-                excludedOperations: excludedOperations
+                excludedOperations: excludedOperations,
+                atExact: atExact
             ) {
                 out.append(contentsOf: refusalDecisionsForControl(policy, control: control))
             }
@@ -705,7 +716,8 @@ enum SessionCommands {
         draft: [(id: String, value: Bool)],
         controlId: String = "save",
         includeUntouched: Bool? = nil,
-        excludedUntouched: Set<String>? = nil
+        excludedUntouched: Set<String>? = nil,
+        at: String? = nil
     ) -> [SessionActDraft] {
         let shouldIncludeUntouched = includeUntouched ?? (controlId == "save")
         var off: [SessionDecision] = []
@@ -747,7 +759,8 @@ enum SessionCommands {
                 policy,
                 state: state,
                 env: env,
-                excluded: excluded
+                excluded: excluded,
+                at: at
             )
             off.append(contentsOf: untouchedRefusals)
             coveringOff.append(contentsOf: untouchedRefusals)

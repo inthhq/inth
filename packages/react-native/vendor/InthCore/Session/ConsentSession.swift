@@ -2207,10 +2207,10 @@ public final class ConsentSession: @unchecked Sendable {
     }
 
     func computeFirstLayerLocked() -> Policy.FirstLayer {
-        guard view?.policy != nil, status != .failed, !ageHeldLocked() else {
+        guard let policy = view?.policy, status != .failed, !ageHeldLocked() else {
             return .none
         }
-        return envelopeForLocked(scope: .device)?.firstLayer ?? .none
+        return (try? PolicyEnvelopeEngine.firstLayer(gateInputLocked(policy: policy, scope: .device))) ?? .none
     }
 
     func envelopeForLocked(scope: Policy.Scope) -> Policy.Envelope? {
@@ -2633,7 +2633,8 @@ public final class ConsentSession: @unchecked Sendable {
             env: env,
             draft: submitted,
             controlId: "save",
-            includeUntouched: includeUntouched
+            includeUntouched: includeUntouched,
+            at: clock.now()
         )
         if rawDrafts.isEmpty, let adapters = saveOptions.adapters, !adapters.isEmpty, !submitted.isEmpty {
             rawDrafts = SessionCommands.repeatSaveActs(policy, state: mirror, env: env, draft: submitted)
@@ -2697,7 +2698,8 @@ public final class ConsentSession: @unchecked Sendable {
                 draft: groupDraft,
                 controlId: "save",
                 includeUntouched: includeUntouched,
-                excludedUntouched: excluded
+                excludedUntouched: excluded,
+                at: clock.now()
             ) {
                 let tagged = SubmittedDraft(draft: d, view: draftView)
                 if PolicyStateEngine.classifyAction(d.action) == .expanding {
