@@ -80,7 +80,8 @@ const IABConsentBannerRootChildren = createForwardRef<
 		);
 		const language = useKernelSelector(
 			(snapshot) =>
-				snapshot.wording?.language ??
+				(snapshot.wording as { language?: string } | null | undefined)
+					?.language ??
 				snapshot.overrides.language ??
 				snapshot.translations?.language ??
 				'en'

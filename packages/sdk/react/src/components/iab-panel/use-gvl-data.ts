@@ -25,7 +25,7 @@ export const useGVLData = function useGVLData(): GVLData {
 	const iabState = useIAB();
 	const language = useKernelSelector(
 		(snap) =>
-			snap.wording?.language ??
+			(snap.wording as { language?: string } | null | undefined)?.language ??
 			snap.overrides.language ??
 			snap.translations?.language
 	);

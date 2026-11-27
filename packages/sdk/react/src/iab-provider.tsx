@@ -79,6 +79,23 @@ const useKernelSelection = function useKernelSelection(
 	return next;
 };
 
+const narrowInitialGvl = (
+	gvl: GlobalVendorList,
+	vendors: readonly number[] | undefined
+): GlobalVendorList => {
+	if (!vendors?.length) {
+		return gvl;
+	}
+	const allowed = new Set(vendors.map(String));
+	const filtered: GlobalVendorList['vendors'] = {};
+	for (const [id, vendor] of Object.entries(gvl.vendors ?? {})) {
+		if (allowed.has(id)) {
+			filtered[id as unknown as number] = vendor;
+		}
+	}
+	return { ...gvl, vendors: filtered };
+};
+
 export interface IABProviderProps extends Omit<
 	CreateSessionIABOptions,
 	'kernel' | 'session' | 'gvl'
@@ -250,24 +267,9 @@ export const IABProvider = ({ children, ...options }: IABProviderProps) => {
 };
 
 const EMPTY_RECORD = Object.freeze({});
-const EMPTY_LIST = Object.freeze([]);
-
-const narrowInitialGvl = (
-	gvl: GlobalVendorList,
-	vendors: readonly number[] | undefined
-): GlobalVendorList => {
-	if (!vendors?.length) {
-		return gvl;
-	}
-	const allowed = new Set(vendors.map(String));
-	const filtered: GlobalVendorList['vendors'] = {};
-	for (const [id, vendor] of Object.entries(gvl.vendors ?? {})) {
-		if (allowed.has(id)) {
-			filtered[id as unknown as number] = vendor;
-		}
-	}
-	return { ...gvl, vendors: filtered };
-};
+const EMPTY_CUSTOM_VENDORS: NonIABVendor[] = [];
+const EMPTY_RESTRICTIONS: NonNullable<KernelIABState['publisherRestrictions']> =
+	[];
 
 const buildFallbackIABState = (
 	snapshot: ReturnType<ConsentKernel['getSnapshot']>,
@@ -294,12 +296,11 @@ const buildFallbackIABState = (
 		adTechProviders: undefined,
 		authority: null,
 		cmpId,
-		customVendors: iabContext.customVendors ?? (EMPTY_LIST as NonIABVendor[]),
+		customVendors: iabContext.customVendors ?? EMPTY_CUSTOM_VENDORS,
 		enabled: !disabled,
 		gvl,
 		publisherRestrictions:
-			iabContext.publisherRestrictions ??
-			(EMPTY_LIST as KernelIABState['publisherRestrictions']),
+			iabContext.publisherRestrictions ?? EMPTY_RESTRICTIONS,
 		purposeConsents: EMPTY_RECORD,
 		purposeLegitimateInterests: EMPTY_RECORD,
 		specialFeatureOptIns: EMPTY_RECORD,

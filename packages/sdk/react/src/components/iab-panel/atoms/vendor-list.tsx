@@ -166,7 +166,7 @@ export const VendorList: FC<VendorListProps> = ({
 	const iab = useIABTranslations();
 	const language = useKernelSelector(
 		(snap) =>
-			snap.wording?.language ??
+			(snap.wording as { language?: string } | null | undefined)?.language ??
 			snap.overrides.language ??
 			snap.translations?.language
 	);

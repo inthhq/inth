@@ -216,6 +216,16 @@ export const createSessionKernel = function createSessionKernel(
 		gpc: privacySignals.gpc.detected,
 		overrides: config.initialOverrides,
 	});
+	let snapshot: ConsentSnapshot = Object.freeze({
+		...nextSessionSnapshot(boot, input(), {
+			experiment: seededExperiment,
+			experimentPending:
+				config.session.experiment !== undefined && seededExperiment === null,
+			translations: config.initialTranslations ?? null,
+			user: config.initialUser ? { ...config.initialUser } : null,
+		}),
+		revision: 0,
+	});
 	const translationsForLanguage = (
 		code: string
 	): ConsentSnapshot['translations'] => {
@@ -234,17 +244,6 @@ export const createSessionKernel = function createSessionKernel(
 			>['translations'],
 		};
 	};
-
-	let snapshot: ConsentSnapshot = Object.freeze({
-		...nextSessionSnapshot(boot, input(), {
-			experiment: seededExperiment,
-			experimentPending:
-				config.session.experiment !== undefined && seededExperiment === null,
-			translations: config.initialTranslations ?? null,
-			user: config.initialUser ? { ...config.initialUser } : null,
-		}),
-		revision: 0,
-	});
 	const serverSnapshot = snapshot;
 	let bannerShown = false;
 
@@ -1269,12 +1268,13 @@ export const createSessionKernel = function createSessionKernel(
 					overrides.gpc
 				);
 				observeSignals();
-				commit({
+				const patch: Parameters<typeof nextSessionSnapshot>[2] = {
 					overrides: { ...overrides },
-					...(languageChanged && overrides.language
-						? { translations: translationsForLanguage(overrides.language) }
-						: {}),
-				});
+				};
+				if (languageChanged && overrides.language) {
+					patch.translations = translationsForLanguage(overrides.language);
+				}
+				commit(patch);
 				if (languageChanged && overrides.language) {
 					void session?.setLanguage(overrides.language);
 				}

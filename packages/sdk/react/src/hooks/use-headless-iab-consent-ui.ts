@@ -48,6 +48,68 @@ const iabSaveRecorded = (
 	return false;
 };
 
+const runIABSave = async (
+	iab: NonNullable<ReturnType<typeof useIABConsentManager>['iab']>,
+	selection?: 'accept' | 'reject'
+): Promise<boolean> => {
+	try {
+		if (selection === 'accept') {
+			iab.acceptAll();
+		} else if (selection === 'reject') {
+			iab.rejectAll();
+		}
+		await iab.save();
+		return true;
+	} catch (error) {
+		// oxlint-disable-next-line no-console -- Surface save diagnostic.
+		console.error('[inth] Saving the IAB choice failed.', error);
+		return false;
+	}
+};
+
+const saveSessionIABSurface = async (
+	kernel: ConsentKernel,
+	iab: NonNullable<ReturnType<typeof useIABConsentManager>['iab']>,
+	getHandle: () => { getState?: () => Readonly<KernelIABState> | null } | null,
+	selection?: 'accept' | 'reject'
+): Promise<void> => {
+	const token = beginIABSurfaceAction(kernel);
+	const beforeSnapshot = kernel.getSnapshot();
+	const surface = beforeSnapshot.activeUI;
+	const wasOpen = surface === 'banner' || surface === 'dialog';
+	const beforeHandle = getHandle();
+	const beforeState = beforeHandle?.getState?.();
+	const before = {
+		authority: beforeState?.authority ?? iab.authority,
+		pending: beforeSnapshot.session?.pending,
+		revision: beforeSnapshot.session?.revision,
+		tcString: beforeState?.tcString ?? iab.tcString,
+	};
+	if (wasOpen) {
+		kernel.set.activeUI('none');
+	}
+	let navigatedAway = false;
+	const unsubscribe = kernel.subscribe((nextSnapshot) => {
+		if (nextSnapshot.activeUI !== 'none') {
+			navigatedAway = true;
+		}
+	});
+	const ok = await runIABSave(iab, selection);
+	unsubscribe();
+	const afterSnapshot = kernel.getSnapshot();
+	const afterState = (getHandle() ?? beforeHandle)?.getState?.();
+	const recorded = ok && iabSaveRecorded(before, afterSnapshot, afterState);
+	if (
+		wasOpen &&
+		!recorded &&
+		!navigatedAway &&
+		surfaceActions.get(kernel) === token &&
+		afterSnapshot.activeUI === 'none'
+	) {
+		kernel.set.activeUI(surface);
+	}
+};
+
 export type {
 	HeadlessIABBannerAction,
 	HeadlessIABDialogAction,
@@ -159,55 +221,12 @@ export const useHeadlessIABConsentUI =
 				if (!iab) {
 					return;
 				}
-				const token = beginIABSurfaceAction(kernel);
-				const beforeSnapshot = kernel.getSnapshot();
-				const surface = beforeSnapshot.activeUI;
-				const wasOpen = surface === 'banner' || surface === 'dialog';
-				const handle = iabContext?.handle ?? null;
-				const beforeState = handle?.getState?.();
-				const before = {
-					authority: beforeState?.authority ?? iab.authority,
-					pending: beforeSnapshot.session?.pending,
-					revision: beforeSnapshot.session?.revision,
-					tcString: beforeState?.tcString ?? iab.tcString,
-				};
-				if (wasOpen) {
-					kernel.set.activeUI('none');
-				}
-				let navigatedAway = false;
-				const unsubscribe = kernel.subscribe((nextSnapshot) => {
-					if (nextSnapshot.activeUI !== 'none') {
-						navigatedAway = true;
-					}
-				});
-				let failed = false;
-				try {
-					if (selection === 'accept') {
-						iab.acceptAll();
-					} else if (selection === 'reject') {
-						iab.rejectAll();
-					}
-					await iab.save();
-				} catch (error) {
-					failed = true;
-					// oxlint-disable-next-line no-console -- Surface save diagnostic.
-					console.error('[inth] Saving the IAB choice failed.', error);
-				} finally {
-					unsubscribe();
-					const afterSnapshot = kernel.getSnapshot();
-					const afterState = (iabContext?.handle ?? handle)?.getState?.();
-					const recorded =
-						!failed && iabSaveRecorded(before, afterSnapshot, afterState);
-					if (
-						wasOpen &&
-						!recorded &&
-						!navigatedAway &&
-						surfaceActions.get(kernel) === token &&
-						afterSnapshot.activeUI === 'none'
-					) {
-						kernel.set.activeUI(surface);
-					}
-				}
+				await saveSessionIABSurface(
+					kernel,
+					iab,
+					() => iabContext?.handle ?? null,
+					selection
+				);
 			},
 			[iab, iabContext, kernel]
 		);

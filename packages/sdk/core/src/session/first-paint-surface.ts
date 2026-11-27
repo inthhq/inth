@@ -11,6 +11,7 @@ import type {
 	FirstPaintJson,
 	FirstPaintPayload,
 	FirstPaintSurfaceData,
+	SnapshotAdapter,
 	SnapshotPolicy,
 } from '../consent-kernel.model';
 import type { SessionGateResult } from './session';
@@ -20,6 +21,24 @@ import type { FirstPaint } from './server';
 export const firstPaintSurfaceOf = function firstPaintSurfaceOf(
 	paint: FirstPaint
 ): FirstPaintSurfaceData {
+	const policy: {
+		adapters?: readonly FirstPaintJson[];
+		duties: Readonly<Record<string, FirstPaintJson | undefined>>;
+		hash: string;
+		notices: readonly FirstPaintJson[];
+		rights: readonly FirstPaintJson[];
+	} = {
+		duties: paint.init.policy.duties as unknown as Readonly<
+			Record<string, FirstPaintJson | undefined>
+		>,
+		hash: paint.init.policy.hash,
+		notices: paint.init.policy.notices as unknown as readonly FirstPaintJson[],
+		rights: paint.init.policy.rights as unknown as readonly FirstPaintJson[],
+	};
+	if (paint.init.policy.adapters) {
+		policy.adapters = paint.init.policy
+			.adapters as unknown as readonly FirstPaintJson[];
+	}
 	return {
 		envelope: {
 			...paint.envelope,
@@ -27,17 +46,7 @@ export const firstPaintSurfaceOf = function firstPaintSurfaceOf(
 		} as unknown as FirstPaintJson,
 		view: {
 			legalLinks: paint.init.envelopeInputs.legalLinks,
-			policy: {
-				...(paint.init.policy.adapters
-					? { adapters: paint.init.policy.adapters }
-					: {}),
-				duties: paint.init.policy.duties as unknown as Readonly<
-					Record<string, FirstPaintJson | undefined>
-				>,
-				hash: paint.init.policy.hash,
-				notices: paint.init.policy.notices as unknown as readonly FirstPaintJson[],
-				rights: paint.init.policy.rights as unknown as readonly FirstPaintJson[],
-			},
+			policy,
 			services: paint.init.envelopeInputs
 				.services as unknown as readonly FirstPaintJson[],
 			wording: paint.init.wording as unknown as FirstPaintJson,
@@ -86,19 +95,29 @@ export const firstPaintGates = function firstPaintGates(
 export const firstPaintPolicy = function firstPaintPolicy(
 	paint: FirstPaintPayload
 ): SnapshotPolicy {
-	const adapters = paint.surface?.view?.policy?.adapters;
-	return Object.freeze({
-		...(adapters ? { adapters } : {}),
+	const adapters = paint.surface?.view?.policy?.adapters as
+		| readonly SnapshotAdapter[]
+		| undefined;
+	const operations = Object.freeze(
+		paint.operations.map((key) => {
+			const isSynth = key.startsWith('purpose:');
+			return Object.freeze({
+				key,
+				purposes: isSynth ? [key.slice('purpose:'.length)] : [],
+				service: isSynth ? null : key.split('/')[0] ?? null,
+			});
+		})
+	);
+	const policy: {
+		adapters?: readonly SnapshotAdapter[];
+		engine: string;
+		operations: typeof operations;
+	} = {
 		engine: 'e1',
-		operations: Object.freeze(
-			paint.operations.map((key) => {
-				const isSynth = key.startsWith('purpose:');
-				return Object.freeze({
-					key,
-					purposes: isSynth ? [key.slice('purpose:'.length)] : [],
-					service: isSynth ? null : key.split('/')[0] ?? null,
-				});
-			})
-		),
-	});
+		operations,
+	};
+	if (adapters) {
+		policy.adapters = adapters;
+	}
+	return Object.freeze(policy);
 };
