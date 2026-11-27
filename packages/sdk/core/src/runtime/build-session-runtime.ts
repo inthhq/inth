@@ -15,7 +15,7 @@ import type {
 } from '../consent-kernel.model';
 import { displayedCategories } from '../consent/consent-types';
 import type { AllConsentNames } from '../consent/consent-types';
-import type { InternalKernel } from '../kernel/kernel-internals.model';
+import type { SharedInternalKernel } from '../kernel/kernel-internals.model';
 import type { StorageConfig } from '../libs/cookie';
 import { removeLegacySubjectId } from '../libs/legacy-subject-id.store';
 import { storageFor } from '../libs/storage-for';
@@ -185,7 +185,7 @@ export const buildSessionRuntime = function buildSessionRuntime(
 		persistence: enabled && !consentSource ? options.persistence : false,
 		projectUrl: enabled ? resolveSessionProjectUrl(options) : undefined,
 		storageConfig: options.storageConfig,
-	}) as InternalKernel;
+	}) as SharedInternalKernel;
 
 	const holdRequests = (): NetworkHold | null =>
 		enabled &&

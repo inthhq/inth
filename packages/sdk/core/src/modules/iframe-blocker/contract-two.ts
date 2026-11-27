@@ -14,12 +14,7 @@ import {
 import type { TagVerdict } from '../tag-gate';
 import type { FrameWatch } from './gates';
 import { guardFrames, PAUSED_SRCDOC_ATTRIBUTE, passThrough } from './guard';
-import {
-	buildReconcilePass,
-	PAUSED_ATTRIBUTE,
-	reconcileIframeSafely,
-	restoreSource,
-} from './reconcile-iframe';
+import { PAUSED_ATTRIBUTE, restoreSource } from './iframe-dom';
 
 /** Whether an iframe carries no gate attribute or its gate is open. */
 export const frameOpen = function frameOpen(
@@ -28,53 +23,6 @@ export const frameOpen = function frameOpen(
 ): boolean {
 	const attributes = readTagAttributes(iframe, IFRAME_ALIASES);
 	return attributes === null || tagVerdict(attributes, snapshot) === 'open';
-};
-
-/**
- * Holds a gated frame's source before it loads while the snapshot is
- * contract 2, and keeps the shadow roots the page attaches meanwhile, which
- * the blocker's observer and document queries don't reach.
- */
-export const watchFrames = function watchFrames(
-	kernel: Pick<ConsentKernel, 'getSnapshot'>,
-	observe: (root: ShadowRoot) => void,
-	register: (iframes: Iterable<HTMLIFrameElement>) => void
-): FrameWatch {
-	const shadowRoots = new Set<ShadowRoot>();
-	const stop = guardFrames(
-		(iframe) => {
-			const current = kernel.getSnapshot();
-			return current.contract === 2 && !frameOpen(iframe, current);
-		},
-		(root) => {
-			shadowRoots.add(root);
-			observe(root);
-		}
-	);
-	return {
-		processShadowRoots() {
-			const iframes: HTMLIFrameElement[] = [];
-			for (const root of shadowRoots) {
-				if (root.host.isConnected) {
-					iframes.push(...root.querySelectorAll('iframe'));
-				} else {
-					shadowRoots.delete(root);
-				}
-			}
-			if (iframes.length === 0) {
-				return;
-			}
-			register(iframes);
-			const pass = buildReconcilePass(kernel.getSnapshot());
-			for (const iframe of iframes) {
-				reconcileIframeSafely(iframe, pass);
-			}
-		},
-		stop() {
-			stop();
-			shadowRoots.clear();
-		},
-	};
 };
 
 /**
@@ -190,4 +138,55 @@ export const reconcileFrame = function reconcileFrame(
 	reportVerdict(iframe, verdict);
 	applyDocumentGate(iframe, verdict === 'open');
 	applySourceGate(iframe, verdict === 'open');
+};
+
+/**
+ * Holds a gated frame's source before it loads while the snapshot is
+ * contract 2, and keeps the shadow roots the page attaches meanwhile, which
+ * the blocker's observer and document queries don't reach.
+ */
+export const watchFrames = function watchFrames(
+	kernel: Pick<ConsentKernel, 'getSnapshot'>,
+	observe: (root: ShadowRoot) => void,
+	register: (iframes: Iterable<HTMLIFrameElement>) => void
+): FrameWatch {
+	const shadowRoots = new Set<ShadowRoot>();
+	const stop = guardFrames(
+		(iframe) => {
+			const current = kernel.getSnapshot();
+			return current.contract === 2 && !frameOpen(iframe, current);
+		},
+		(root) => {
+			shadowRoots.add(root);
+			observe(root);
+		}
+	);
+	return {
+		processShadowRoots() {
+			const iframes: HTMLIFrameElement[] = [];
+			for (const root of shadowRoots) {
+				if (root.host.isConnected) {
+					iframes.push(...root.querySelectorAll('iframe'));
+				} else {
+					shadowRoots.delete(root);
+				}
+			}
+			if (iframes.length === 0) {
+				return;
+			}
+			register(iframes);
+			const snapshot = kernel.getSnapshot();
+			for (const iframe of iframes) {
+				try {
+					reconcileFrame(iframe, snapshot);
+				} catch {
+					// Unreadable iframe: page script can't gate it either.
+				}
+			}
+		},
+		stop() {
+			stop();
+			shadowRoots.clear();
+		},
+	};
 };
