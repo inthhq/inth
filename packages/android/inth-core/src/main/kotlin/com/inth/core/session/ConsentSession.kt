@@ -29,6 +29,7 @@ import com.inth.core.policies.Purpose
 import com.inth.core.policies.ROOT_REVISION
 import com.inth.core.policies.Requirement
 import com.inth.core.policies.ResolvedPolicy
+import com.inth.core.policies.RightScope
 import com.inth.core.policies.SETTINGS_LINK_NOTICE
 import com.inth.core.policies.Scope
 import com.inth.core.policies.ScopeRevisions
@@ -446,7 +447,13 @@ public class ConsentSession(
 		get() = synchronized(stateLock) { gatesMap }
 
 	public val pendingLifts: List<PendingLiftRequest>
-		get() = synchronized(stateLock) { pendingLiftsLocked(Scope.DEVICE) }
+		get() = synchronized(stateLock) {
+			if (identityToken != null) {
+				pendingLiftsLocked(Scope.DEVICE) + pendingLiftsLocked(Scope.KNOWN_PERSON)
+			} else {
+				pendingLiftsLocked(Scope.DEVICE)
+			}
+		}
 
 	/** True when a stored record v4 (or imported legacy record) was hydrated on startup. */
 	public val hasStoredState: Boolean
@@ -770,8 +777,20 @@ public class ConsentSession(
 	public fun acknowledge(options: AcknowledgeOptions = AcknowledgeOptions()): PressResult =
 		acknowledgeFor(ActorInfo(type = ActorType.SUBJECT), Scope.DEVICE, options)
 
-	public fun confirm(requestId: String, options: ConfirmOptions = ConfirmOptions()): PressResult =
-		confirmFor(ActorInfo(type = ActorType.SUBJECT), Scope.DEVICE, requestId, options)
+	public fun confirm(requestId: String, options: ConfirmOptions = ConfirmOptions()): PressResult {
+		val targetScope = synchronized(stateLock) {
+			if (
+				identityToken != null &&
+				pendingLiftsLocked(Scope.DEVICE).none { it.requestId == requestId } &&
+				pendingLiftsLocked(Scope.KNOWN_PERSON).any { it.requestId == requestId }
+			) {
+				Scope.KNOWN_PERSON
+			} else {
+				Scope.DEVICE
+			}
+		}
+		return confirmFor(ActorInfo(type = ActorType.SUBJECT), targetScope, requestId, options)
+	}
 
 	public fun cancel(requestId: String) {
 		synchronized(stateLock) {
@@ -862,13 +881,9 @@ public class ConsentSession(
 	/** Detaches the signed-in identity locally and returns to device scope. */
 	public fun signOut() {
 		synchronized(stateLock) {
-			identityToken = null
-			account = null
 			externalId = null
 			identityProvider = null
-			personState = null
-			awaiting.remove(Scope.KNOWN_PERSON)
-			refreshServerLocked()
+			clearIdentityStateLocked()
 			recomputeLocked(persist = true)
 		}
 	}
@@ -1050,6 +1065,39 @@ public class ConsentSession(
 		}
 	}
 
+	/**
+	 * Chooses the scope for a right opt-out/limit/lift press:
+	 * - explicit `known-person` facade stays `known-person`;
+	 * - anonymous sessions and `device`-only rights stay `device`;
+	 * - signed-in sessions exercise `both`/`known-person` rights at `known-person` scope
+	 *   so opt-outs follow the person;
+	 * - signed-in lifts target `known-person` when exercised or pending there, and fall
+	 *   back to `device` when only the device right/signal/pending lift is active.
+	 */
+	private fun rightActionScopeLocked(
+		policy: ResolvedPolicy,
+		baseScope: Scope,
+		right: String,
+		lift: Boolean,
+	): Scope {
+		if (baseScope == Scope.KNOWN_PERSON) return Scope.KNOWN_PERSON
+		if (identityToken == null) return Scope.DEVICE
+		val def = policy.rights.firstOrNull { it.id == right }
+		if (def == null || def.scope == RightScope.DEVICE) return Scope.DEVICE
+		if (lift) {
+			val hasKnownPerson =
+				mirrorState.rights.any { it.right == right && it.scope == Scope.KNOWN_PERSON } ||
+					mirrorState.pendingLifts.any { it.right == right && it.scope == Scope.KNOWN_PERSON }
+			if (hasKnownPerson) return Scope.KNOWN_PERSON
+			val hasDevice =
+				mirrorState.rights.any { it.right == right && it.scope == Scope.DEVICE } ||
+					mirrorState.signals.any { it.right == right && it.scope == Scope.DEVICE && it.liftedAt == null } ||
+					mirrorState.pendingLifts.any { it.right == right && it.scope == Scope.DEVICE }
+			if (hasDevice) return Scope.DEVICE
+		}
+		return Scope.KNOWN_PERSON
+	}
+
 	private fun pressRight(
 		policy: ResolvedPolicy,
 		env: Envelope,
@@ -1063,14 +1111,19 @@ public class ConsentSession(
 			control.rights.firstOrNull()
 		} ?: return PressResult.Failed(PressFailure.NOT_IN_ENVELOPE)
 
+		val targetScope = synchronized(stateLock) {
+			rightActionScopeLocked(policy, base.scope, right, options.lift)
+		}
+		val scopedBase = if (targetScope == base.scope) base else base.copy(scope = targetScope)
+
 		if (!options.lift) {
 			synchronized(stateLock) {
-				lifts.remove(liftKey(right, base.scope))
+				lifts.remove(liftKey(right, targetScope))
 			}
-			return submit(exerciseRightActs(policy, control, right).map { SubmittedDraft(it) }, base)
+			return submit(exerciseRightActs(policy, control, right).map { SubmittedDraft(it) }, scopedBase)
 		}
 
-		val waiting = synchronized(stateLock) { stepOneOfLocked(right, base.scope) }
+		val waiting = synchronized(stateLock) { stepOneOfLocked(right, targetScope) }
 		if (waiting != null && clock.nowMs() - waiting.at <= TWO_STEP_WINDOW_MS) {
 			return PressResult.Ok(
 				acts = emptyList(),
@@ -1080,17 +1133,17 @@ public class ConsentSession(
 
 		val definition = policy.rights.firstOrNull { it.id == right }
 		if (definition?.twoStepLift != true) {
-			return submit(liftRightActs(control, right).map { SubmittedDraft(it) }, base)
+			return submit(liftRightActs(control, right).map { SubmittedDraft(it) }, scopedBase)
 		}
 
 		val requestId = config.uuid()
 		val now = clock.nowMs()
 		val fallbackObserved = synchronized(stateLock) {
-			base.observed ?: envelopeObserved[env] ?: currentObservedLocked()
+			scopedBase.observed ?: envelopeObserved[env] ?: currentObservedLocked()
 		}
 		val result = submit(
 			liftRightActs(control, right, step = 1).map { SubmittedDraft(it) },
-			base.copy(requestId = requestId),
+			scopedBase.copy(requestId = requestId),
 		)
 		if (result !is PressResult.Ok) return result
 
@@ -1101,12 +1154,12 @@ public class ConsentSession(
 			val mem = LiftMemory(
 				requestId = requestId,
 				at = now,
-				scope = base.scope,
-				actor = base.actor.type,
-				authority = authorityForLocked(base.actor, base.scope),
+				scope = targetScope,
+				actor = scopedBase.actor.type,
+				authority = authorityForLocked(scopedBase.actor, targetScope),
 				observed = queuedStepOne?.observed ?: fallbackObserved,
 			)
-			lifts[liftKey(right, base.scope)] = mem
+			lifts[liftKey(right, targetScope)] = mem
 			recomputeLocked(persist = true)
 			mem
 		}
@@ -3213,13 +3266,18 @@ public class ConsentSession(
 		}
 	}
 
-	private fun markKnownPersonUnavailableLocked(error: ConsentRequestError) {
-		knownPersonUnavailable = true
+	private fun clearIdentityStateLocked() {
 		identityToken = null
 		account = null
 		personState = null
-		refreshServerLocked()
 		awaiting.remove(Scope.KNOWN_PERSON)
+		lifts.entries.removeAll { it.value.scope == Scope.KNOWN_PERSON }
+		refreshServerLocked()
+	}
+
+	private fun markKnownPersonUnavailableLocked(error: ConsentRequestError) {
+		knownPersonUnavailable = true
+		clearIdentityStateLocked()
 		diagnostic("known-person-not-available", error)
 	}
 
