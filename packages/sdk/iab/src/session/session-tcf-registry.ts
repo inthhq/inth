@@ -1,6 +1,7 @@
 /**
  * Shares the live narrowed TC string from `createSessionIAB` with
- * `createSessionGPP` when both run on the same `ConsentSession`.
+ * `createSessionGPP` when both run on the same `ConsentSession`, including
+ * across separate script-tag IIFE bundles (`inth.iab.js` + `inth.gpp.js`).
  */
 
 import type { ConsentSession } from '@inth/sdk-core/session';
@@ -11,17 +12,22 @@ interface SessionTCFReader {
 	subscribe: (listener: () => void) => () => void;
 }
 
-const readers = new WeakMap<ConsentSession, SessionTCFReader>();
+const READER_SYMBOL = Symbol.for('inth.sessionTcfReader');
+
+type SessionWithReader = ConsentSession & {
+	[READER_SYMBOL]?: SessionTCFReader;
+};
 
 /** @internal */
 export const registerSessionTCFReader = function registerSessionTCFReader(
 	session: ConsentSession,
 	reader: SessionTCFReader
 ): () => void {
-	readers.set(session, reader);
+	const host = session as SessionWithReader;
+	host[READER_SYMBOL] = reader;
 	return () => {
-		if (readers.get(session) === reader) {
-			readers.delete(session);
+		if (host[READER_SYMBOL] === reader) {
+			delete host[READER_SYMBOL];
 		}
 	};
 };
@@ -30,5 +36,5 @@ export const registerSessionTCFReader = function registerSessionTCFReader(
 export const getSessionTCFReader = function getSessionTCFReader(
 	session: ConsentSession
 ): SessionTCFReader | null {
-	return readers.get(session) ?? null;
+	return (session as SessionWithReader)[READER_SYMBOL] ?? null;
 };

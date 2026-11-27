@@ -6,6 +6,7 @@
  * this.
  */
 import type { ConsentKernel } from '../consent-kernel.model';
+import { CONTRACT_TWO_BUILD } from '../libs/contract-two-build';
 import type {
 	ConsentRuntimeIABFactory,
 	ConsentRuntimeIABFactoryOptions,
@@ -77,7 +78,7 @@ const normalizeIABOptions = function normalizeIABOptions(
 		return null;
 	}
 	const snapshot = kernel.getSnapshot();
-	if (snapshot.contract === 2) {
+	if (CONTRACT_TWO_BUILD && snapshot.contract === 2) {
 		return normalizeContractTwoIABOptions(snapshot, iab);
 	}
 	const currentIab = snapshot.iab;

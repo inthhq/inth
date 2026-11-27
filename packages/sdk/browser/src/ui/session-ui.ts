@@ -507,9 +507,9 @@ export const mountSessionUI = function mountSessionUI(
 	let surfaceToken = 0;
 	const phoneLayout = watchPhoneLayout(() => repaint.render());
 
+	const bannerAllowed = () => showBanner && options.suppressBanner?.() !== true;
 	const bannerShown = (state: SurfaceState) =>
-		showBanner &&
-		!options.suppressBanner?.() &&
+		bannerAllowed() &&
 		state.banner !== null &&
 		state.layout !== null &&
 		!dialogOpen;
@@ -890,9 +890,10 @@ export const mountSessionUI = function mountSessionUI(
 	// oxlint-disable-next-line complexity -- The phase follows contract 1's prompt.
 	const renderBanner = function renderBanner(state: SurfaceState): boolean {
 		const live = state.banner;
+		const allowed = bannerAllowed();
 		if (
 			hold &&
-			(!showBanner ||
+			(!allowed ||
 				dialogOpen ||
 				(live !== null && live.policy !== hold.shown.banner.policy))
 		) {
@@ -900,7 +901,7 @@ export const mountSessionUI = function mountSessionUI(
 			// one the choice was made on: that is another prompt.
 			releaseHold(false);
 		}
-		if (!showBanner || dialogOpen) {
+		if (!allowed || dialogOpen) {
 			bannerPhase = 'hidden';
 		} else if (live && state.layout && !hold) {
 			bannerPhase = 'shown';

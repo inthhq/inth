@@ -1,7 +1,8 @@
 /**
- * Internal bridge letting optional modules (such as `@inth/sdk/iab`) access
- * the live `ConsentSession` behind a contract-2 `ConsentKernel` without
- * coupling core to those modules.
+ * Internal bridge letting optional modules (such as `@inth/sdk/iab` and
+ * `@inth/sdk/iab/gpp`, including separate script-tag IIFE bundles like
+ * `inth.gpp.js`) access the live `ConsentSession` behind a contract-2
+ * `ConsentKernel` without coupling core to those modules.
  */
 
 import type { ConsentKernel } from '../consent-kernel.model';
@@ -12,7 +13,13 @@ interface SessionKernelEntry {
 	listeners: Set<(session: ConsentSession) => void>;
 }
 
-const entries = new WeakMap<ConsentKernel, SessionKernelEntry>();
+/** Shared across separately bundled IIFEs (e.g. `inth.iab.js` + `inth.gpp.js`). */
+const BRIDGE_SYMBOL = Symbol.for('inth.sessionKernelBridge');
+
+const readEntry = (kernel: ConsentKernel): SessionKernelEntry | undefined =>
+	(kernel as unknown as Record<symbol, SessionKernelEntry | undefined>)[
+		BRIDGE_SYMBOL
+	];
 
 /**
  * Registers a contract-2 kernel so modules can locate its session once
@@ -25,7 +32,12 @@ export const registerSessionKernel = function registerSessionKernel(
 	getSession: () => ConsentSession | null
 ): (session: ConsentSession) => void {
 	const entry: SessionKernelEntry = { getSession, listeners: new Set() };
-	entries.set(kernel, entry);
+	Object.defineProperty(kernel, BRIDGE_SYMBOL, {
+		configurable: false,
+		enumerable: false,
+		value: entry,
+		writable: false,
+	});
 	return (session) => {
 		for (const listener of [...entry.listeners]) {
 			listener(session);
@@ -40,7 +52,7 @@ export const registerSessionKernel = function registerSessionKernel(
 export const getKernelSession = function getKernelSession(
 	kernel: ConsentKernel
 ): ConsentSession | null {
-	return entries.get(kernel)?.getSession() ?? null;
+	return readEntry(kernel)?.getSession() ?? null;
 };
 
 /**
@@ -52,7 +64,7 @@ export const onKernelSession = function onKernelSession(
 	kernel: ConsentKernel,
 	listener: (session: ConsentSession) => void
 ): () => void {
-	const entry = entries.get(kernel);
+	const entry = readEntry(kernel);
 	if (!entry) {
 		return () => undefined;
 	}
