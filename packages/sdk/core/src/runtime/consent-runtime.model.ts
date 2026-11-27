@@ -700,6 +700,7 @@ export type WithProjectUrl<T, TTesting = ConsentTesting> = T &
 		| { projectUrl: string }
 		| { mode: TTesting | ProviderTransportFactory }
 		| { enabled: false }
+		| { contract: RuntimeContract & { readonly hasOwnBackend: true } }
 	);
 
 /**
