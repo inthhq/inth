@@ -108,11 +108,11 @@ import {
 	TEST_EPOCH_STORE,
 } from './epoch';
 import {
-	buildSessionExperimentReport,
+	buildSessionExperimentImpression,
 	commandBatchExperimentOf,
 	initSessionExperiment,
 	persistSessionExperimentArm,
-	sendSessionExperimentReport,
+	sendSessionExperimentImpression,
 } from './experiment';
 import {
 	applyExternalGateDenial,
@@ -706,8 +706,10 @@ interface Core {
 	experimentAssignment: Readonly<ExperimentAssignment> | null;
 	/** Theme overrides of the assigned experiment arm, or `undefined`. */
 	experimentTheme: ExperimentArmTheme | undefined;
-	/** Whether the first-layer experiment session report has been sent once. */
-	experimentReported: boolean;
+	/** `(experimentId, arm)` pairs whose first-layer impression was sent on this page load. */
+	experimentReported: Set<string>;
+	/** Whether a rejected experiment impression warning has been reported once. */
+	experimentImpressionWarned: boolean;
 	/** Whether an Inth-assigned arm has been persisted once on first-layer display. */
 	experimentStored: boolean;
 	/** Current normalized external permissions, or `null` when Inth owns consent. */
@@ -1273,7 +1275,8 @@ export const createConsentSession = function createConsentSession(
 		epochPending: false,
 		events: new Map(),
 		experimentAssignment,
-		experimentReported: false,
+		experimentImpressionWarned: false,
+		experimentReported: new Set(),
 		experimentStored: false,
 		experimentTheme,
 		externalPermissions,
@@ -3126,24 +3129,19 @@ const recompute = function recompute(
 	notify(core);
 };
 
-/** Persist an Inth-picked arm and send one detached session report on first-layer display. */
+/** Persist an Inth-picked arm and send one detached impression per (experiment, arm) on first-layer display. */
 const reportExperimentFirstLayer = function reportExperimentFirstLayer(
 	core: Core
 ): void {
 	const assignment = core.experimentAssignment;
-	if (
-		assignment === null ||
-		core.experimentReported ||
-		core.status !== 'ready' ||
-		core.view === null
-	) {
+	if (assignment === null || core.status !== 'ready' || core.view === null) {
 		return;
 	}
-	const layer = currentFirstLayer(core);
-	if (layer === 'none') {
+	const key = `${assignment.id}\u0000${assignment.arm}`;
+	if (core.experimentReported.has(key) || currentFirstLayer(core) === 'none') {
 		return;
 	}
-	core.experimentReported = true;
+	core.experimentReported.add(key);
 	if (!core.experimentStored && !core.test) {
 		core.experimentStored = true;
 		persistSessionExperimentArm(assignment, {
@@ -3151,15 +3149,33 @@ const reportExperimentFirstLayer = function reportExperimentFirstLayer(
 			storageConfig: core.options.storageConfig,
 		});
 	}
-	sendSessionExperimentReport(
+	sendSessionExperimentImpression(
 		core.transport,
-		buildSessionExperimentReport({
-			adapter: sdkName(core),
+		buildSessionExperimentImpression({
 			assignment,
-			firstLayer: layer,
-			gpc: (core.options.readGpc ?? readGpc)(),
-			view: core.view,
-		})
+			property: core.options.property ?? null,
+			sdk: sdkName(core),
+			shown: shownFor(core),
+			subjectId: core.subjectId,
+		}),
+		{
+			isDisposed: () => core.disposed,
+			onWarn: (error) => {
+				if (core.disposed || core.experimentImpressionWarned) {
+					return;
+				}
+				core.experimentImpressionWarned = true;
+				diagnostic(core, 'impression-rejected', {
+					code: error.code,
+					experiment: { arm: assignment.arm, id: assignment.id },
+					reason: error.reason,
+					status: error.status,
+				});
+				warnInDevelopment(
+					`[inth] Experiment impression for "${assignment.id}" (${assignment.arm}) was rejected (HTTP ${error.status}${error.code ? ` ${error.code}` : ''}).`
+				);
+			},
+		}
 	);
 };
 

@@ -482,6 +482,7 @@ export const createManifestTransport = function createManifestTransport(
 
 	return {
 		commands: hosted.commands,
+		impressions: hosted.impressions,
 		async init(query: V3InitQuery) {
 			const local = await fromTable(query);
 			return local ?? hosted.init(query);
@@ -489,7 +490,6 @@ export const createManifestTransport = function createManifestTransport(
 		invalidate() {
 			cache.delete(base);
 		},
-		reportSession: hosted.reportSession,
 		state: hosted.state,
 	};
 };
