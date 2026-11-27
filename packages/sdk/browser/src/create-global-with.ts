@@ -545,9 +545,13 @@ export const createGlobalWith = function createGlobalWith(
 		},
 		scriptTag: true,
 	};
-	// Replaced on dispose, so `ready()` and `on()` after a re-init wait for
-	// the new client instead of answering from the disposed one.
-	let clientReady = createDeferred<ConsentClient>();
+	// Created lazily only when `ready()` waits before `init()`, so a throwing
+	// `init()` or `dispose()` never creates an unhandled rejection when nobody
+	// is waiting.
+	let readyClientDeferred: ReturnType<
+		typeof createDeferred<ConsentClient>
+	> | null = null;
+	const pendingInitListeners = new Set<(created: ConsentClient) => void>();
 	const pendingListeners = new Set<(created: ConsentClient) => void>();
 	const queuedConfig: ScriptTagClientOptions[] = [];
 
@@ -589,7 +593,16 @@ export const createGlobalWith = function createGlobalWith(
 			// Keep queued defaults for re-init, including backend-injected
 			// manifests and URLs that are not present on the script tag.
 			client = null;
-			clientReady = createDeferred<ConsentClient>();
+			if (readyClientDeferred) {
+				const cancelled = readyClientDeferred;
+				readyClientDeferred = null;
+				const disposedError = new Error(
+					`${context.pkg ?? '@inth/sdk'}: client was disposed before ready.`
+				);
+				disposedError.name = 'ClientDisposedError';
+				cancelled.reject(disposedError);
+			}
+			pendingInitListeners.clear();
 			pendingListeners.clear();
 		},
 		getDeclaredVendors: () => require().getDeclaredVendors(),
@@ -610,16 +623,32 @@ export const createGlobalWith = function createGlobalWith(
 			const resolved = withInitPrefetch(
 				configs.reduce(mergeClientOptions, scriptOptions)
 			);
-			const created = createClient(resolved, clientContext);
+			let created: ConsentClient;
+			try {
+				created = createClient(resolved, clientContext);
+			} catch (error) {
+				if (readyClientDeferred) {
+					const failed = readyClientDeferred;
+					readyClientDeferred = null;
+					failed.reject(error);
+				}
+				throw error;
+			}
 			// A synchronous ready listener can dispose and replace the deferred.
-			const initializingClientReady = clientReady;
+			const initializingReady = readyClientDeferred;
+			readyClientDeferred = null;
+			const initListeners = [...pendingInitListeners];
+			pendingInitListeners.clear();
 			client = created;
 			for (const attach of pendingListeners) {
 				attach(created);
 			}
 			pendingListeners.clear();
 			created.start();
-			initializingClientReady.resolve(created);
+			initializingReady?.resolve(created);
+			for (const notify of initListeners) {
+				notify(created);
+			}
 			return created;
 		},
 		isVendorAllowed: (vendorId) => require().isVendorAllowed(vendorId),
@@ -642,16 +671,30 @@ export const createGlobalWith = function createGlobalWith(
 			};
 		},
 		onInit(listener) {
+			if (client) {
+				const current = client;
+				let cancelled = false;
+				queueMicrotask(() => {
+					if (!cancelled) {
+						listener(current);
+					}
+				});
+				return function off() {
+					cancelled = true;
+				};
+			}
 			let cancelled = false;
-			const attach = async function attach(): Promise<void> {
-				const resolvedClient = await clientReady.promise;
-				if (!cancelled) {
-					listener(resolvedClient);
-				}
+			const notify = (created: ConsentClient): void => {
+				queueMicrotask(() => {
+					if (!cancelled) {
+						listener(created);
+					}
+				});
 			};
-			void attach();
+			pendingInitListeners.add(notify);
 			return function off() {
 				cancelled = true;
+				pendingInitListeners.delete(notify);
 			};
 		},
 		openDialog: () => {
@@ -683,7 +726,11 @@ export const createGlobalWith = function createGlobalWith(
 			return calls.length;
 		},
 		async ready() {
-			const resolvedClient = await clientReady.promise;
+			if (client) {
+				return client.ready();
+			}
+			readyClientDeferred ??= createDeferred<ConsentClient>();
+			const resolvedClient = await readyClientDeferred.promise;
 			return resolvedClient.ready();
 		},
 		rejectAll: () => require().rejectAll(),

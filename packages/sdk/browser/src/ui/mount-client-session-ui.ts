@@ -192,6 +192,7 @@ export interface MountClientSessionUIHooks {
 	onActiveUIChange?: (ui: 'none' | 'banner' | 'dialog') => void;
 	onDestroy?: () => void;
 	onError?: (error: unknown) => void;
+	onSettingsOpen?: () => void;
 }
 
 /**
@@ -250,6 +251,7 @@ export const mountClientSessionUI = function mountClientSessionUI(
 			handle = mod.mountSessionUI(session as unknown as SurfaceSession, {
 				...toSessionUIOptions(client, uiOptions),
 				onActiveUIChange: forwardActiveUI,
+				onSettingsOpen: hooks.onSettingsOpen,
 			});
 		} catch (error) {
 			buffering = false;

@@ -143,6 +143,8 @@ interface SessionUIBaseOptions {
 	legalLinks?: LegalLinks;
 	/** Called whenever the active rendered surface changes (`'none' | 'banner' | 'dialog'`). */
 	onActiveUIChange?: (ui: 'none' | 'banner' | 'dialog') => void;
+	/** Called when the settings surface is opened, before its dialog chunk finishes loading. @internal */
+	onSettingsOpen?: () => void;
 }
 
 export type SessionUIOptions = SessionUIBaseOptions &
@@ -554,6 +556,7 @@ export const mountSessionUI = function mountSessionUI(
 			expanded = false;
 			cancelPendingOpen();
 			dialogOpen = true;
+			options.onSettingsOpen?.();
 			controller.settingsOpened();
 			loadDialog();
 			repaint.render();

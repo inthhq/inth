@@ -501,6 +501,11 @@ export const createConsentClientWith = function createConsentClientWith(
 		dispatch(event, payload);
 	};
 
+	let ui: ClientSessionUIHandle | null = null;
+	let started = false;
+	let disposed = false;
+	let detachPageActions: (() => void) | null = null;
+
 	let readyDeferred: ReturnType<typeof createDeferred<ConsentSnapshot>> | null =
 		null;
 	let readySnapshot: ConsentSnapshot | null = null;
@@ -508,19 +513,24 @@ export const createConsentClientWith = function createConsentClientWith(
 	const completeReady = function completeReady(
 		snapshot: ConsentSnapshot
 	): void {
-		if (readySnapshot || readyError) {
+		if (readySnapshot || disposed) {
 			return;
 		}
+		readyError = null;
 		readySnapshot = snapshot;
-		readyDeferred?.resolve(snapshot);
+		const pending = readyDeferred;
+		readyDeferred = null;
+		pending?.resolve(snapshot);
 		dispatch('ready', snapshot);
 	};
 	const failReady = function failReady(error: Error): void {
-		if (readySnapshot || readyError) {
+		if (readySnapshot) {
 			return;
 		}
 		readyError = error;
-		readyDeferred?.reject(error);
+		const pending = readyDeferred;
+		readyDeferred = null;
+		pending?.reject(error);
 	};
 	const markReady = function markReady(snapshot: ConsentSnapshot): void {
 		if (startingRuntime || drainingRuntimeEvents) {
@@ -531,11 +541,6 @@ export const createConsentClientWith = function createConsentClientWith(
 		}
 		completeReady(snapshot);
 	};
-
-	let ui: ClientSessionUIHandle | null = null;
-	let started = false;
-	let disposed = false;
-	let detachPageActions: (() => void) | null = null;
 
 	// IAB is opt-in. The stock banner and dialog stand aside for an `iab`
 	// policy, so a page without the IAB UI would leave the visitor with no
@@ -653,9 +658,14 @@ export const createConsentClientWith = function createConsentClientWith(
 	// framework.
 	const categories = (): AllConsentNames[] => runtime.consentCategories;
 
+	let surfaceActionToken = 0;
+
 	const syncSessionActiveUI = (next: KernelActiveUI): void => {
 		if (disposed) {
 			return;
+		}
+		if (next !== 'none' && next !== lastActiveUI) {
+			surfaceActionToken += 1;
 		}
 		if (kernel.getSnapshot().activeUI !== next) {
 			kernel.set.activeUI(next);
@@ -674,6 +684,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		if (disposed) {
 			return;
 		}
+		surfaceActionToken += 1;
 		closeOptInConfirmation(kernel);
 		closeOptOutConfirmation(kernel);
 		if (resolvedContract && ui?.closeSurfaces) {
@@ -686,6 +697,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		if (disposed) {
 			return;
 		}
+		surfaceActionToken += 1;
 		closeOptInConfirmation(kernel);
 		closeOptOutConfirmation(kernel);
 		if (resolvedContract && ui?.openSettings) {
@@ -698,6 +710,7 @@ export const createConsentClientWith = function createConsentClientWith(
 		if (disposed) {
 			return;
 		}
+		surfaceActionToken += 1;
 		closeOptInConfirmation(kernel);
 		closeOptOutConfirmation(kernel);
 		if (resolvedContract && ui?.showBanner) {
@@ -732,10 +745,11 @@ export const createConsentClientWith = function createConsentClientWith(
 		}
 		closeOptOutConfirmation(kernel);
 		if (CONTRACT_TWO_BUILD && kernel.getSnapshot().contract === 2) {
+			const token = surfaceActionToken;
 			return kernel.commands
 				.save(input, { categories: categories() })
 				.then((result) => {
-					if (result.ok) {
+					if (result.ok && !disposed && surfaceActionToken === token) {
 						closeSurfaces();
 					}
 					return result;
@@ -797,9 +811,12 @@ export const createConsentClientWith = function createConsentClientWith(
 		if (disposed) {
 			return { ok: false as const, reason: 'not-required' as const };
 		}
+		const token = surfaceActionToken;
 		const result = await kernel.commands.dismissNotice();
 		if (
 			result.ok &&
+			!disposed &&
+			surfaceActionToken === token &&
 			CONTRACT_TWO_BUILD &&
 			kernel.getSnapshot().contract === 2
 		) {
@@ -882,6 +899,13 @@ export const createConsentClientWith = function createConsentClientWith(
 			}
 			disposed = true;
 			started = false;
+			if (!readySnapshot && !readyError) {
+				const disposedError = new Error(
+					`${pkg}: client was disposed before ready.`
+				);
+				disposedError.name = 'ClientDisposedError';
+				failReady(disposedError);
+			}
 			closeOptInConfirmation(kernel);
 			closeOptOutConfirmation(kernel);
 			detachPageActions?.();
@@ -980,6 +1004,9 @@ export const createConsentClientWith = function createConsentClientWith(
 							syncSessionActiveUI('none');
 						},
 						onError: emitError,
+						onSettingsOpen: () => {
+							surfaceActionToken += 1;
+						},
 					}
 				);
 				ui = createdUI;
