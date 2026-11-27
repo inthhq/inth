@@ -466,6 +466,7 @@ export interface RuntimeContract {
 		config: KernelConfig,
 		context: {
 			readonly experiment?: ConsentExperiment;
+			readonly persistence?: boolean | { readonly sync?: boolean };
 			readonly projectUrl?: string;
 			readonly storageConfig?: StorageConfig;
 		}

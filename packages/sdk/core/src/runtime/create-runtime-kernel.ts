@@ -362,6 +362,8 @@ export const createRuntimeKernel = function createRuntimeKernel(
 				options.contract?.createKernel(config, {
 					experiment:
 						enabled && !options.consentSource ? resolvedExperiment : undefined,
+					persistence:
+						enabled && !options.consentSource ? options.persistence : false,
 					projectUrl: resolvedProjectUrl,
 					storageConfig: options.storageConfig,
 				}) as InternalKernel

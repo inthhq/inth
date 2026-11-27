@@ -46,10 +46,25 @@ export function policyPacks(options?: PolicyPacksOptions): RuntimeContract;
 export function policyPacks(options: PolicyPacksOptions = {}): RuntimeContract {
 	return {
 		contract: 2,
-		createKernel: (config, { experiment, projectUrl, storageConfig }) => {
+		createKernel: (
+			config,
+			{ experiment, persistence, projectUrl, storageConfig }
+		) => {
 			const session: PolicyPacksOptions = { backendURL: projectUrl };
 			if (experiment !== undefined) {
 				session.experiment = experiment;
+			}
+			if (persistence === false) {
+				session.cookie = null;
+				session.indexedDB = null;
+				session.locks = null;
+				session.storage = null;
+				session.storageEvents = null;
+			} else if (
+				typeof persistence === 'object' &&
+				persistence.sync === false
+			) {
+				session.storageEvents = null;
 			}
 			if (storageConfig !== undefined) {
 				session.storageConfig = storageConfig;
