@@ -492,6 +492,7 @@ export class ConsentManager {
 		this.#kernel = signal(runtime.kernel);
 		this.#snapshot = signal(runtime.kernel.getSnapshot());
 		this.#iabHandle.set(runtime.iab as IABHandle | null);
+		this.#followIabStore(runtime.iab as IABHandle | null);
 		this.kernel = this.#kernel.asReadonly();
 		this.snapshot = this.#snapshot.asReadonly();
 
@@ -604,6 +605,7 @@ export class ConsentManager {
 			// The lazy handle queues calls until `@inth/sdk/iab` lands and replays
 			// them, so the surfaces render against it as soon as it exists.
 			this.#iabHandle.set(runtime.iab as IABHandle | null);
+		this.#followIabStore(runtime.iab as IABHandle | null);
 			// Turning `enabled` off swaps in a permissive kernel, in an owned
 			// runtime or one its owner passed in; follow it.
 			const { kernel } = runtime;
@@ -652,6 +654,8 @@ export class ConsentManager {
 		destroyRef.onDestroy(() => {
 			// Drop the runtime listener first: disposing the runtime emits a
 			// final `null` IAB handle and this service is already tearing down.
+			this.#unsubscribeIabStore?.();
+			this.#unsubscribeIabStore = null;
 			unsubscribeRuntime();
 			this.#unsubscribeKernel();
 			this.#unsubscribeOptOutConfirmation();
@@ -1171,8 +1175,24 @@ export class ConsentManager {
 		};
 	}
 
+	readonly #iabStoreRevision = signal(0);
+	#unsubscribeIabStore: (() => void) | null = null;
+	#followIabStore(handle: IABHandle | null): void {
+		this.#unsubscribeIabStore?.();
+		this.#unsubscribeIabStore =
+			handle?.subscribe?.(() => {
+				this.#iabStoreRevision.update((v) => v + 1);
+			}) ?? null;
+		this.#iabStoreRevision.update((v) => v + 1);
+	}
+
 	#projectIAB(): AngularIABState | null {
-		const { iab } = this.#snapshot();
+		this.#iabStoreRevision();
+		const snap = this.#snapshot();
+		const iab =
+			snap.contract === 2
+				? (this.#iabHandle()?.getState?.() ?? null)
+				: snap.iab;
 		if (!iab) {
 			return null;
 		}

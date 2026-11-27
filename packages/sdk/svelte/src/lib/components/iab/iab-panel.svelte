@@ -138,9 +138,15 @@
 		getTextDirection(consent.state.translations?.language)
 	);
 
+	const iabMatches = $derived(
+		consent.snapshot.contract === 2
+			? consent.snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') ===
+					true && models.includes('iab')
+			: models.includes(consent.state.model)
+	);
 	const isOpen = $derived(
 		consent.state.hasConsentUi &&
-			models.includes(consent.state.model) &&
+			iabMatches &&
 			(openProp ?? consent.state.activeUI === 'dialog') &&
 			iabState?.config.enabled === true
 	);

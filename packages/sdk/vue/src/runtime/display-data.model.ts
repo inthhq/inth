@@ -74,20 +74,33 @@ export const reuseDisplayData = function reuseDisplayData(
 	return next;
 };
 
+const EMPTY_LOCATION: VueConsentDisplayData['location'] = {
+	countryCode: null,
+	regionCode: null,
+};
+
+const EMPTY_TRANSLATIONS: VueConsentDisplayData['translations'] = {
+	language: 'en',
+	translations: {} as VueConsentDisplayData['translations']['translations'],
+};
+
 /** @internal */
 export const snapshotToDisplayData = function snapshotToDisplayData(
-	snapshot: ConsentSnapshot
+	snapshot: ConsentSnapshot,
+	iabStateOverride?: ConsentSnapshot['iab']
 ): VueConsentDisplayData | undefined {
-	if (!snapshot.location || !snapshot.translations) {
+	const iabState =
+		snapshot.contract === 2 ? (iabStateOverride ?? null) : snapshot.iab;
+	if (!snapshot.location && !snapshot.translations && !iabState?.gvl) {
 		return undefined;
 	}
 	return {
 		branding: snapshot.branding,
-		cmpId: snapshot.iab?.cmpId ?? undefined,
-		customVendors: snapshot.iab?.customVendors,
-		gvl: snapshot.iab?.gvl ?? undefined,
-		gvlReference: snapshot.iab?.gvlReference,
-		location: snapshot.location,
-		translations: snapshot.translations,
+		cmpId: iabState?.cmpId ?? undefined,
+		customVendors: iabState?.customVendors,
+		gvl: iabState?.gvl ?? undefined,
+		gvlReference: iabState?.gvlReference,
+		location: snapshot.location ?? EMPTY_LOCATION,
+		translations: snapshot.translations ?? EMPTY_TRANSLATIONS,
 	};
 };

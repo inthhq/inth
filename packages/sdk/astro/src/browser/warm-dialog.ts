@@ -13,8 +13,13 @@ import { readDeferredClientHooks } from './register-deferred-client';
 export const warmDialogTarget = function warmDialogTarget(
 	client: AstroConsentClient
 ): { kind: ConsentDialogKind } {
+	const snapshot = client.getConsent();
+	const isIab =
+		snapshot.contract === 2
+			? snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true
+			: snapshot.model === 'iab';
 	return {
-		kind: client.getConsent().model === 'iab' ? 'iab' : 'preferences',
+		kind: isIab ? 'iab' : 'preferences',
 	};
 };
 

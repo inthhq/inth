@@ -283,8 +283,21 @@
 		},
 	};
 
+	let iabStoreRevision = $state(0);
+	let unsubscribeIABStore: (() => void) | null = null;
+	const followIABStore = (next: IABHandle | null) => {
+		unsubscribeIABStore?.();
+		unsubscribeIABStore =
+			next?.subscribe?.(() => {
+				iabStoreRevision += 1;
+			}) ?? null;
+		iabStoreRevision += 1;
+	};
+
 	const getIABState = function getIABState(): SvelteIABState | null {
-		const { iab } = snapshot;
+		void iabStoreRevision;
+		const iab =
+			snapshot.contract === 2 ? (iabHandle?.getState?.() ?? null) : snapshot.iab;
 		if (!iab) {
 			return null;
 		}
@@ -369,8 +382,10 @@
 
 	// The lazy handle queues calls until `@inth/sdk/iab` lands and replays them,
 	// so the surfaces render against it as soon as it exists.
+	followIABStore(iabHandle);
 	const unsubscribeIAB = runtime.subscribe(() => {
 		iabHandle = runtime.iab as IABHandle | null;
+		followIABStore(iabHandle);
 	});
 	// Turning `enabled` off renders a permissive kernel; follow it.
 	const unsubscribeRuntime = ownedRuntime?.subscribe(() => {
@@ -401,6 +416,8 @@
 		return () => {
 			// Drop the IAB listener first: disposing the runtime emits a
 			// final `null` and this component is already tearing down.
+			unsubscribeIABStore?.();
+			unsubscribeIABStore = null;
 			unsubscribeIAB();
 			runtime.dispose();
 		};

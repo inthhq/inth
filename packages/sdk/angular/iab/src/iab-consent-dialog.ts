@@ -126,11 +126,15 @@ export class IABConsentDialog {
 	readonly rootClass = input<string | undefined>(undefined);
 
 	/** Whether the dialog can show: an IAB policy it renders for. */
-	readonly #applies = computed(
-		() =>
-			this.models().includes(this.#consent.model()) &&
-			this.#consent.iab()?.config.enabled === true
-	);
+	readonly #applies = computed(() => {
+		const snap = this.#consent.snapshot();
+		const modelMatches =
+			snap.contract === 2
+				? snap.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true &&
+					this.models().includes('iab')
+				: this.models().includes(this.#consent.model());
+		return modelMatches && this.#consent.iab()?.config.enabled === true;
+	});
 	/** Whether the dialog shows. @internal */
 	protected readonly isOpen = computed(
 		() =>

@@ -32,6 +32,7 @@ import { useHeadlessIABConsentUI } from '~/hooks/use-headless-iab-consent-ui';
 import { useIABConsentManager } from '~/hooks/use-iab-manager';
 import { useScrollLock } from '~/hooks/use-scroll-lock';
 import { useTextDirection } from '~/hooks/use-text-direction';
+import { useKernel } from '~/use-kernel';
 import { useUIConfig } from '~/use-ui-config';
 import { mergeSlotProps } from '~/utils/merge-slot-props';
 
@@ -185,12 +186,16 @@ export const IABConsentDialog: FC<IABConsentDialogProps> = ({
 	const [specialPurposesExpanded, setSpecialPurposesExpanded] = useState(false);
 	const [isMounted, setIsMounted] = useState(false);
 
+	const kernel = useKernel();
+	const snapshot = kernel.getSnapshot();
 	const sheetsReady = useSurfaceSheetsReady(IAB_DIALOG_SHEETS, localNoStyle);
+	const modelMatches =
+		snapshot.contract === 2
+			? snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true &&
+				models.includes('iab')
+			: model !== null && models.includes(model);
 	const isOpen =
-		sheetsReady &&
-		model !== null &&
-		models.includes(model) &&
-		(open ?? activeUI === 'dialog');
+		sheetsReady && modelMatches && (open ?? activeUI === 'dialog');
 
 	const config = useComponentConfig({
 		disableAnimation: localDisableAnimation,
