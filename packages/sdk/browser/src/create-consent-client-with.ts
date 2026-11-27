@@ -31,7 +31,6 @@ import {
 	policyPacks,
 } from '@inth/sdk-core/session';
 import type { FetchLike } from '@inth/sdk-core/session';
-import { saveIABConsentSurface } from '@inth/sdk-core/surface-actions';
 import type { Theme } from '@inth/sdk-ui/theme';
 
 import { createGatedScriptActivator } from './activate-gated-scripts';
@@ -653,28 +652,57 @@ export const createConsentClientWith = function createConsentClientWith(
 		emit('error', error instanceof Error ? error : new Error(String(error)));
 	};
 
+	const restoreIABSurface = (surface: KernelActiveUI): void => {
+		if (surface === 'dialog') {
+			openDialog();
+		} else {
+			showBanner();
+		}
+	};
+
+	const iabSaveRecorded = (
+		afterState: ReturnType<NonNullable<typeof runtime.iab>['getState']> | undefined,
+		beforeAuthority: unknown
+	): boolean =>
+		afterState?.authority !== beforeAuthority ||
+		(typeof afterState?.tcString === 'string' && afterState.tcString.length > 0);
+
 	const saveIAB = async (blanket?: 'acceptAll' | 'rejectAll') => {
 		const handle = runtime.iab;
 		const snapshot = kernel.getSnapshot();
-		const iabGvl = handle?.getState?.()?.gvl;
-		try {
-			if (!(handle && iabGvl && isSnapshotIAB(snapshot))) {
-				throw new Error('IAB privacy settings are not ready.');
-			}
-			return await saveIABConsentSurface(
-				kernel,
-				() => {
-					if (blanket) {
-						handle[blanket]();
-					}
-					return handle.save();
-				},
-				emitError
-			);
-		} catch (error) {
-			emitError(error);
+		const beforeState = handle?.getState?.();
+		if (!(handle && beforeState?.gvl && isSnapshotIAB(snapshot))) {
+			emitError(new Error('IAB privacy settings are not ready.'));
 			return { ok: false };
 		}
+		const surface = snapshot.activeUI;
+		const wasOpen = surface === 'banner' || surface === 'dialog';
+		if (wasOpen) {
+			closeSurfaces();
+		}
+		const closeToken = surfaceActionToken;
+		let failed = false;
+		try {
+			if (blanket) {
+				handle[blanket]();
+			}
+			await handle.save();
+		} catch (error) {
+			failed = true;
+			emitError(error);
+		}
+		const recorded =
+			!failed && iabSaveRecorded(handle.getState?.(), beforeState.authority);
+		if (
+			wasOpen &&
+			!recorded &&
+			!disposed &&
+			surfaceActionToken === closeToken &&
+			kernel.getSnapshot().activeUI === 'none'
+		) {
+			restoreIABSurface(surface);
+		}
+		return { ok: recorded };
 	};
 
 	const acceptAll = (): Promise<SaveResult> =>
