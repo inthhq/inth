@@ -14,7 +14,7 @@ import { ConsentManager } from '@inth/angular';
 	template: `
 		@if (consent.hasPolicy()) {
 			<p>Analytics: {{ measurement() ? 'on' : 'off' }}</p>
-			@if (!consent.explicitChoice()) {
+			@if (consent.firstLayer() !== 'none') {
 				<p>You have not chosen yet.</p>
 			}
 			<button

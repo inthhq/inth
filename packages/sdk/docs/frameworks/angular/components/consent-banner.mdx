@@ -99,22 +99,14 @@ does not ask for:
 
 ## Per-policy layouts
 
-`layout` controls action grouping. Any required action that `layout` leaves
-out is restored, and Accept and Reject keep equal prominence. To change the
-container or the button order by region, read the active rule from
-`ConsentManager.policyRule()` and bind the inputs to it. Here `consent` is the
-`ConsentManager` your component injects:
+The resolved policy drives the banner's container, edge style, action order,
+and equal prominence. Inspect `ConsentManager.firstLayer()` or `ConsentSession`
+when your surrounding layout adapts to whether a choice or notice is owed:
 
 {/* example: fragment */}
 
 ```html
-<inth-consent-banner
-	[container]="
-		consent.policyRule().prompt === 'notice'
-			? { type: 'banner', edge: 'bottom' }
-			: { type: 'card', position: 'start' }
-	"
-/>
+<inth-consent-banner [blockUntilChoice]="consent.firstLayer() === 'choice'" />
 ```
 
 Style the primary action with `theme.consentActions`; see
