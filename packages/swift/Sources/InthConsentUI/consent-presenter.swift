@@ -47,10 +47,12 @@ public final class ConsentPresenter: ObservableObject {
     /// alert, such as App Tracking Transparency, over a presentation that is still leaving.
     public var onCoverDismissed: (() -> Void)?
     private var draftChanges: AnyCancellable?
-    /// A contract-2 screen another runtime's session drives (React Native). While set, the stock
-    /// screens render its envelope instead of the core's prompt, and record nothing themselves.
+    /// A contract-2 screen another runtime's session drives (React Native), or driven by the
+    /// native policies session when `core.session != nil`. While set, the stock screens render
+    /// its envelope instead of the legacy prompt.
     @Published public private(set) var envelope: ConsentEnvelopeSession?
     private var envelopeChanges: AnyCancellable?
+    private var nativeEnvelopeController: NativeConsentEnvelopeController?
     private var fromFirstLayer = false
     /// The owed prompt the person saw and closed, by its key. The key carries the core's
     /// `promptOwedSince`, so a prompt owed again never matches it: nothing has to clear it.
@@ -109,6 +111,12 @@ public final class ConsentPresenter: ObservableObject {
         }
         draft.onReceived = { [weak self] in self?.presentIfOwed() }
         receive(core.snapshot())
+        if let nativeSession = core.session {
+            self.nativeEnvelopeController = NativeConsentEnvelopeController(
+                session: nativeSession,
+                presenter: self
+            )
+        }
     }
 
     /// Names the owed prompt. `promptOwedSince` moves whenever a prompt becomes owed again, so the
@@ -233,6 +241,7 @@ public final class ConsentPresenter: ObservableObject {
     /// Open standing privacy settings. A pending action keeps its original presentation.
     public func presentPreferences() {
         if let envelope { envelope.openSettings(); return }
+        if let nativeEnvelopeController { nativeEnvelopeController.openSettings(); return }
         guard !pending, presentationID == nil else { return }
         presentationID = UUID()
         preferences = true
