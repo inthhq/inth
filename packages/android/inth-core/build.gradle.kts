@@ -36,6 +36,15 @@ tasks.withType<Test>().configureEach {
 		showExceptions = true
 		showStandardStreams = true
 	}
+	val packagesRoot = rootProject.projectDir.parentFile
+	val policyPackVectors = File(packagesRoot, "policy-packs/vectors")
+	if (policyPackVectors.isDirectory) {
+		inputs.dir(policyPackVectors).withPropertyName("policyPackVectors").withPathSensitivity(PathSensitivity.RELATIVE)
+	}
+	val nativeProtocol = File(packagesRoot, "native-protocol")
+	if (nativeProtocol.isDirectory) {
+		inputs.dir(nativeProtocol).withPropertyName("nativeProtocolFixtures").withPathSensitivity(PathSensitivity.RELATIVE)
+	}
 }
 
 // The benchmark lives in its own source set so it never ships in the library
