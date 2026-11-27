@@ -255,16 +255,19 @@ export class IABConsentBanner {
 	);
 	/** @internal */
 	protected readonly presentation = computed(() => {
+		const pres = this.#consent.presentation();
 		const blocking =
+			pres?.prompt?.blockUntilChoice ??
 			focusBlocking(
 				'prompt',
-				this.#consent.presentation(),
+				pres,
 				{ scrollLock: this.scrollLock(), trapFocus: this.trapFocus() },
 				{
 					scrollLock: this.#theme.scrollLock(),
 					trapFocus: this.#theme.trapFocus(),
 				}
-			) ?? false;
+			) ??
+			false;
 		return { blocking };
 	});
 	readonly #iab = this.#consent.iab;
@@ -273,9 +276,15 @@ export class IABConsentBanner {
 		resolveIABCopy(this.#consent.copy())
 	);
 	/** @internal */
-	protected readonly textDirection = computed(() =>
-		getTextDirection(this.#consent.translations()?.language)
-	);
+	protected readonly textDirection = computed(() => {
+		const wording = this.#consent.wording() as { language?: string } | null;
+		return getTextDirection(
+			wording?.language ??
+				this.#consent.overrides().language ??
+				this.#consent.options().i18n?.locale ??
+				this.#consent.translations()?.language
+		);
+	});
 	readonly #shouldShow = computed(
 		() =>
 			this.#consent.hasConsentUi() &&

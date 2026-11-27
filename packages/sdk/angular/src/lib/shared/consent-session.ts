@@ -333,7 +333,10 @@ export class ConsentSession {
 					return;
 				}
 				const follow = () => {
-					if (untracked(this.#consent.isIabActive)) {
+					if (
+						untracked(this.#consent.isIabActive) ||
+						this.#consent.ɵisSaving()
+					) {
 						return;
 					}
 					const current = this.#controller.getState();

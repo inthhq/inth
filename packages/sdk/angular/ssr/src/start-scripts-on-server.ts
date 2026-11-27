@@ -29,6 +29,10 @@ export const startScriptsOnServer = async function startScriptsOnServer(
 			...(options as Parameters<typeof loaded.serverScriptStart>[0]),
 			prefetch: {
 				initialFirstPaint: bootToFirstPaintPayload(boot),
+				initialPolicyPending: false,
+				initialScriptRegistry: boot.init.scriptRegistry as NonNullable<
+					Parameters<typeof loaded.serverScriptStart>[0]['prefetch']
+				>['initialScriptRegistry'],
 				now: boot.now,
 			},
 		});

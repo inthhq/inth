@@ -543,12 +543,18 @@ export class IABConsentDialogBody {
 	/** @internal */
 	protected readonly coreTranslations = this.#consent.copy;
 	/** @internal */
-	protected readonly textDirection = computed(() =>
-		getTextDirection(this.#consent.translations()?.language)
-	);
+	protected readonly language = computed(() => {
+		const wording = this.#consent.wording() as { language?: string } | null;
+		return (
+			wording?.language ??
+			this.#consent.overrides().language ??
+			this.#consent.options().i18n?.locale ??
+			this.#consent.translations()?.language
+		);
+	});
 	/** @internal */
-	protected readonly language = computed(
-		() => this.#consent.translations()?.language
+	protected readonly textDirection = computed(() =>
+		getTextDirection(this.language())
 	);
 	/** @internal */
 	protected readonly showBranding = computed(() =>
@@ -556,18 +562,23 @@ export class IABConsentDialogBody {
 	);
 
 	/** @internal */
-	protected readonly preferences = computed(() => ({
-		blocking:
-			focusBlocking(
-				'preferences',
-				this.#consent.presentation(),
-				{},
-				{
-					scrollLock: this.#theme.scrollLock(),
-					trapFocus: this.#theme.trapFocus(),
-				}
-			) ?? true,
-	}));
+	protected readonly preferences = computed(() => {
+		const pres = this.#consent.presentation();
+		return {
+			blocking:
+				pres?.preferences?.blocking ??
+				focusBlocking(
+					'preferences',
+					pres,
+					{},
+					{
+						scrollLock: this.#theme.scrollLock(),
+						trapFocus: this.#theme.trapFocus(),
+					}
+				) ??
+				true,
+		};
+	});
 
 	/** @internal */
 	protected readonly rootStyle = computed(() =>
