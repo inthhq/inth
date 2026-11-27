@@ -31,7 +31,7 @@ import type {
 	StateManager,
 } from './create-state-manager';
 import { createTextField } from './create-text-field';
-import { readSelection } from './read-selection';
+import { policyFingerprintOf, readSelection } from './read-selection';
 import { renderIABPanel } from './render-iab-panel';
 import type { IABPanelState } from './render-iab-panel';
 
@@ -172,7 +172,7 @@ function renderConsents(
 	const { snapshot, draft } = state;
 	if (
 		state.draftFingerprint !== null &&
-		state.draftFingerprint !== snapshot.evaluationPolicy.choice.fingerprint
+		state.draftFingerprint !== policyFingerprintOf(snapshot)
 	) {
 		const stale = createElement(
 			document,
@@ -187,6 +187,10 @@ function renderConsents(
 
 	const displayed = new Set(getConsentCategories());
 	const defaults = getPresentation?.()?.preferences?.defaults;
+	const isIabControlled =
+		snapshot.contract === 2
+			? snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') === true
+			: snapshot.model === 'iab';
 	for (const name of CONSENT_CATEGORIES.filter((category) =>
 		displayed.has(category)
 	)) {
@@ -197,7 +201,7 @@ function renderConsents(
 		input.setAttribute('role', 'switch');
 		input.checked = enabled;
 		input.disabled = name === 'necessary';
-		input.disabled ||= snapshot.model === 'iab';
+		input.disabled ||= isIabControlled;
 		input.dataset.focusKey = `consent:${name}`;
 		input.addEventListener('change', () => {
 			const patch: Partial<ConsentState> = {};
@@ -652,12 +656,65 @@ const createExperimentSection = function createExperimentSection(
 };
 
 // oxlint-disable-next-line func-style -- Hoisted render functions keep tab dispatch compact.
+function renderSessionPolicy(
+	document: Document,
+	container: HTMLElement,
+	snapshot: ConsentSnapshot
+): void {
+	const summary = createSection(document, 'Policy and interaction');
+	const stats = createElement(document, 'dl', 'inth-dev-tools__stats');
+	const session = snapshot.session ?? null;
+	let territory = 'Unknown';
+	if (snapshot.location?.countryCode) {
+		territory = snapshot.location.regionCode
+			? `${snapshot.location.countryCode}-${snapshot.location.regionCode}`
+			: snapshot.location.countryCode;
+	}
+	stats.append(
+		createStat(document, 'Status', session?.status ?? 'pending'),
+		createStat(document, 'Policy', session?.policy ?? 'Unresolved'),
+		createStat(document, 'Territory', territory),
+		createStat(document, 'First layer', snapshot.firstLayer ?? 'none'),
+		createStat(document, 'Active UI', snapshot.activeUI ?? 'None'),
+		createStat(document, 'Revision', String(snapshot.revision))
+	);
+	summary.append(stats);
+	container.append(summary);
+	container.append(createExperimentSection(document, snapshot));
+	const gates = snapshot.gates ? Object.fromEntries(snapshot.gates) : {};
+	for (const [title, value] of [
+		['Effective permissions', snapshot.effectivePermissions],
+		['Gates', gates],
+		['Restrictions', snapshot.restrictions],
+		['Privacy signals', snapshot.signals ?? snapshot.privacySignals],
+		['Active policy', snapshot.policy ?? null],
+		['Session view', session],
+		[
+			'Evaluation clock',
+			{
+				evaluatedAt: snapshot.evaluatedAt,
+				nextDeadline: snapshot.nextDeadline,
+			},
+		],
+		['Subject', snapshot.subject],
+	] as const) {
+		const section = asColumn(createSection(document, title));
+		section.append(createCodeBlock(document, value));
+		container.append(section);
+	}
+}
+
+// oxlint-disable-next-line func-style -- Hoisted render functions keep tab dispatch compact.
 function renderPolicy(
 	document: Document,
 	container: HTMLElement,
 	snapshot: ConsentSnapshot,
 	getPresentation?: () => ConsentPresentation | undefined
 ): void {
+	if (snapshot.contract === 2) {
+		renderSessionPolicy(document, container, snapshot);
+		return;
+	}
 	const summary = createSection(document, 'Policy and interaction');
 	const stats = createElement(document, 'dl', 'inth-dev-tools__stats');
 	stats.append(

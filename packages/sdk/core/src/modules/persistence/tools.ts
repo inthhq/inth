@@ -16,6 +16,18 @@ import {
 import { removeLocalStorageKey } from '../../libs/local-storage.store';
 import { resolveStorageKeys } from '../../libs/storage-keys';
 import {
+	choiceSinceEpoch,
+	noticeSinceEpoch,
+	optOutSinceEpoch,
+	vendorChoiceSinceEpoch,
+} from '../../session/legacy-read/epoch.model';
+import {
+	decodeNoticeDismissal,
+	decodeOptOutRecord,
+	decodeVendorChoice,
+	validateStoredConsentEnvelope,
+} from '../../session/legacy-read/record-codec.model';
+import {
 	createAccountRevision,
 	encodeAccountChoicesCookie,
 	encodeAccountLocalJson,
@@ -26,19 +38,7 @@ import {
 	clearStoredAccountLayer,
 	clearStoredRecords,
 } from './persistence-clear.store';
-import {
-	choiceSinceEpoch,
-	noticeSinceEpoch,
-	optOutSinceEpoch,
-	vendorChoiceSinceEpoch,
-} from '../../session/legacy-read/epoch.model';
 import { readStoredRecordsForReconcile } from './persistence-hydrate.store';
-import {
-	decodeNoticeDismissal,
-	decodeOptOutRecord,
-	decodeVendorChoice,
-	validateStoredConsentEnvelope,
-} from '../../session/legacy-read/record-codec.model';
 import type { PersistenceTools } from './writer/persistence-writer.model';
 
 /** @internal */

@@ -1,6 +1,10 @@
 import type { WithProjectUrl } from '@inth/sdk-core/runtime';
-/** Optional browser entry with the CMP, TC codec, and IAB preference UI. */
-import { createIAB, initializeIABStub, destroyIABStub } from '@inth/sdk-iab';
+/** Optional browser entry with the IAB TCF session CMP and preference UI. */
+import {
+	createSessionIAB,
+	destroyIABStub,
+	initializeIABStub,
+} from '@inth/sdk-iab';
 
 import { createConsentClient as createClient } from './client';
 import type {
@@ -11,13 +15,13 @@ import { mountIABConsentUI } from './iab/mount-iab-consent-ui';
 
 /**
  * Create an IAB-capable browser client without starting it.
- * @returns The client, with one runtime shared by ordinary and IAB UI.
+ * @returns The client, with one policies runtime shared by ordinary and IAB UI.
  */
 export const createConsentClient = (
 	options: WithProjectUrl<ConsentClientOptions>
 ): ConsentClient =>
 	createClient(options, {
-		createIAB,
+		createIAB: createSessionIAB,
 		mountUI: mountIABConsentUI,
 		onStart: () => {
 			if (options.iab !== false && options.iab?.enabled !== false) {

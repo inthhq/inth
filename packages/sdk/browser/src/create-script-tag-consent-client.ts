@@ -1,62 +1,57 @@
 /**
- * The client behind `inth.headless.js` and `inth.iab.js`, which carry the
- * hosted and manifest transports so a script tag can pick one by name with
- * `data-mode`. ES module entries take `hosted()` or a factory instead
- * (`./client`).
+ * Client factory behind `inth.headless.js` and `inth.iab.js`, supporting
+ * `hosted` (default) and `manifest` modes on the policies session.
  */
-import { manifest } from '@inth/sdk-core/transports/manifest-browser';
-
 import type {
 	ConsentClient,
-	ConsentModeName,
 	ScriptTagClientOptions,
 } from './consent-client.model';
-import {
-	createConsentClientWith,
-	factoryMode,
-	hostedMode,
-} from './create-consent-client-with';
+import { createConsentClientWith } from './create-consent-client-with';
 import type {
 	CreateConsentClientContext,
 	ResolvedMode,
 } from './create-consent-client-with';
-
-const defaultModeName = function defaultModeName(
-	options: ScriptTagClientOptions
-): ConsentModeName {
-	return options.manifest || options.manifestUrl ? 'manifest' : 'hosted';
-};
+import type { BrowserManifestMode } from './transports/manifest';
 
 const resolveMode = function resolveMode(
 	options: ScriptTagClientOptions
 ): ResolvedMode {
-	if (typeof options.mode === 'function') {
-		return factoryMode(options.mode);
+	const { mode } = options;
+	if (mode === undefined || mode === 'hosted') {
+		return { name: 'hosted' };
 	}
-	const name = options.mode ?? defaultModeName(options);
-	if (name === 'hosted') {
-		return hostedMode(options.projectUrl, '@inth/sdk');
-	}
-	return {
-		factory: manifest({
-			inputs: {
-				country: options.overrides?.country,
-				region: options.overrides?.region,
+	if (mode === 'manifest') {
+		return {
+			manifest: {
+				inputs: {
+					country: options.overrides?.country,
+					region: options.overrides?.region,
+				},
+				projectUrl: options.projectUrl,
+				type: 'manifest',
 			},
-			manifestUrl: options.manifestUrl,
-			projectUrl: options.projectUrl,
-			snapshot: options.manifest,
-		}),
-		name,
-	};
+			name: 'manifest',
+		};
+	}
+	if (typeof mode === 'object' && mode !== null) {
+		if (mode.type === 'hosted') {
+			return { name: 'hosted' };
+		}
+		if (mode.type === 'manifest') {
+			const manifestMode = mode as BrowserManifestMode;
+			return {
+				manifest: manifestMode,
+				name: 'manifest',
+				projectUrl: manifestMode.projectUrl,
+			};
+		}
+	}
+	return { name: 'hosted' };
 };
 
 /**
- * Create a script-tag client without starting it. `mode` may be a name.
+ * Create a script-tag policies client without starting it.
  *
- * @param options - Client options from the tag and queued `config` calls.
- * @returns The client. Call `start()` to resolve the policy and mount.
- * @throws {Error} When the selected mode or policy presets are invalid.
  * @internal
  */
 export const createScriptTagConsentClient =

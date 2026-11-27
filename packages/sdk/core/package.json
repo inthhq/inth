@@ -280,6 +280,11 @@
 			"import": "./dist/runtime/on-demand.js",
 			"default": "./dist/runtime/on-demand.js"
 		},
+		"./runtime/session": {
+			"types": "./dist-types/runtime/session-runtime.d.ts",
+			"import": "./dist/runtime/session-runtime.js",
+			"default": "./dist/runtime/session-runtime.js"
+		},
 		"./runtime/on-demand-factories": {
 			"types": "./dist-types/runtime/on-demand-factories.d.ts",
 			"import": "./dist/runtime/on-demand-factories.js",

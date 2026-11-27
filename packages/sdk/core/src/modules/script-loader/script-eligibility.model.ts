@@ -9,9 +9,6 @@
  */
 
 import type { ConsentSnapshot } from '../../consent-kernel.model';
-import type { AllConsentNames } from '../../consent/consent-types';
-import type { HasCondition } from '../../libs/has';
-import { CONTRACT_TWO_BUILD } from './contract-two-build';
 import { legacyCategoryOf } from './legacy-category';
 import type {
 	NormalizedScript,
@@ -77,7 +74,7 @@ export const hasScriptConsent = function hasScriptConsent(
 ): boolean {
 	const { script } = entry;
 
-	if (CONTRACT_TWO_BUILD && pass.snapshot.contract === 2) {
+	if (pass.snapshot.contract === 2) {
 		return (
 			pass.tools.contractTwo()?.script(script, pass.snapshot).open === true
 		);
@@ -112,19 +109,11 @@ export const hasScriptConsent = function hasScriptConsent(
 		return false;
 	}
 
-	if (CONTRACT_TWO_BUILD) {
-		const category = legacyCategoryOf(script);
-		return (
-			category !== undefined &&
-			pass.tools.has(category, pass.consents) &&
-			vendorAllowed(entry, pass)
-		);
-	}
+	const category = legacyCategoryOf(script);
 	return (
-		pass.tools.has(
-			script.category as HasCondition<AllConsentNames>,
-			pass.consents
-		) && vendorAllowed(entry, pass)
+		category !== undefined &&
+		pass.tools.has(category, pass.consents) &&
+		vendorAllowed(entry, pass)
 	);
 };
 
@@ -151,8 +140,7 @@ export const isEligible = function isEligible(
 	hasConsent: boolean = hasScriptConsent(entry, pass)
 ): boolean {
 	return (
-		(entry.script.alwaysLoad === true &&
-			!(CONTRACT_TWO_BUILD && pass.snapshot.contract === 2)) ||
+		(entry.script.alwaysLoad === true && pass.snapshot.contract !== 2) ||
 		hasConsent
 	);
 };

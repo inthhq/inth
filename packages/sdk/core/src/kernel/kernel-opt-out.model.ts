@@ -15,10 +15,6 @@ import type {
 } from '../consent-kernel.model';
 import { consentPending } from '../consent-pending';
 import {
-	stripOptOutDevice,
-	validateOptOutAnswer,
-} from '../session/legacy-read/record-validation.model';
-import {
 	answersHeldOptOut,
 	carryOptOutCategories,
 	optOutLiftBlocker,
@@ -31,6 +27,10 @@ import type { OptionalConsentCategory } from '../consent-record/types';
 import { EMPTY_OPT_OUT_RECEIPT_DATA } from '../libs/opt-out-state.model';
 import type { OptOutReceiptData } from '../libs/opt-out-state.model';
 import { createIdempotencyKey } from '../libs/subject-uuid.model';
+import {
+	stripOptOutDevice,
+	validateOptOutAnswer,
+} from '../session/legacy-read/record-validation.model';
 import type { KernelRuntime } from './create-runtime';
 
 const inCanonicalOrder = function inCanonicalOrder(

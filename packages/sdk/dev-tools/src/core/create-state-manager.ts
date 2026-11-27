@@ -8,6 +8,8 @@ import type {
 	ScriptLoaderDebugEvent,
 } from '@inth/sdk-core/modules/script-loader';
 
+import { policyFingerprintOf } from './read-selection';
+
 /** Placement of the floating DevTools launcher and panel. */
 export type DevToolsPosition =
 	| 'bottom-right'
@@ -164,8 +166,7 @@ export function createStateManager(options: {
 				draft: Object.freeze({ ...draft }),
 				draftFingerprint:
 					Object.keys(draft).length > 0
-						? (state.draftFingerprint ??
-							state.snapshot.evaluationPolicy.choice.fingerprint)
+						? (state.draftFingerprint ?? policyFingerprintOf(state.snapshot))
 						: null,
 			}),
 		setOpen: (isOpen) => {

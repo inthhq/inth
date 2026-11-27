@@ -161,8 +161,8 @@ export const createSessionKernel = function createSessionKernel(
 			: normalizeSessionExternalPermissions(config.initialExternalPermissions);
 	const hasPolicyBackend = Boolean(
 		config.session.backendURL ||
-			config.session.transport ||
-			config.session.policy
+		config.session.transport ||
+		config.session.policy
 	);
 	let session: ConsentSession | null = null;
 	let view: SessionView | null = null;
@@ -188,7 +188,9 @@ export const createSessionKernel = function createSessionKernel(
 	let disposed = false;
 	let commandsUnconfigured = false;
 	let now = config.now ?? Date.now();
-	const revocationListeners = new Set<(flushing: Promise<void> | null) => void>();
+	const revocationListeners = new Set<
+		(flushing: Promise<void> | null) => void
+	>();
 
 	const input = () => ({
 		activeUI,
@@ -443,7 +445,10 @@ export const createSessionKernel = function createSessionKernel(
 					continue;
 				}
 				if (typeof value !== 'boolean') {
-					issues.push({ code: 'invalid-boolean', path: `vendors.${vendorKey}` });
+					issues.push({
+						code: 'invalid-boolean',
+						path: `vendors.${vendorKey}`,
+					});
 					messages.push(`Invalid boolean for vendor "${vendorKey}".`);
 					continue;
 				}
@@ -491,7 +496,10 @@ export const createSessionKernel = function createSessionKernel(
 					messages.push(`Conflicting decisions for vendor "${vendorKey}".`);
 					continue;
 				}
-				expectedVendors.set(vendorKey, { operation: resolved.operation, value });
+				expectedVendors.set(vendorKey, {
+					operation: resolved.operation,
+					value,
+				});
 				if (!value) {
 					deniedOperations.add(resolved.operation);
 				}
@@ -501,7 +509,11 @@ export const createSessionKernel = function createSessionKernel(
 					if (control.kind === 'objection-switch' && !value) {
 						objectionOffControls.push(control);
 					}
-					if (control.kind === 'operation-switch' && value && control.operation) {
+					if (
+						control.kind === 'operation-switch' &&
+						value &&
+						control.operation
+					) {
 						expandingVendorOps.push(control.operation);
 					}
 				}
@@ -941,10 +953,7 @@ export const createSessionKernel = function createSessionKernel(
 		return issues;
 	};
 
-	const failSave = (
-		reason: string,
-		issues?: RecordIssue[]
-	): SaveResult => {
+	const failSave = (reason: string, issues?: RecordIssue[]): SaveResult => {
 		commit();
 		const error = new Error(`Consent save rejected: ${reason}`);
 		eventBus.emit({ command: 'save', error, type: 'command:error' });
@@ -1085,10 +1094,7 @@ export const createSessionKernel = function createSessionKernel(
 					commit();
 					const unmet = unmetSaveIssues(session, planned);
 					if (unmet.length > 0) {
-						return failSave(
-							unmet.map((issue) => issue.path).join(', '),
-							unmet
-						);
+						return failSave(unmet.map((issue) => issue.path).join(', '), unmet);
 					}
 					return { ok: true, subjectId: session.subjectId };
 				}

@@ -13,15 +13,10 @@ import type { HydrationRecords } from '../../consent-kernel.model';
 import type { ConsentSubject } from '../../consent-record/types';
 import type { InternalKernel } from '../../kernel/kernel-internals.model';
 import {
-	readStoredAccountLayerDetailed,
-	readStoredAccountLayerFromCookieHeader,
-} from './account-codec';
-import {
 	noticeSinceEpoch,
 	optOutSinceEpoch,
 	vendorChoiceSinceEpoch,
 } from '../../session/legacy-read/epoch.model';
-import type { StorageConfig } from './persistence.model';
 import type {
 	StoredIabMetadata,
 	StoredNoticeDismissal,
@@ -42,6 +37,11 @@ import {
 	readStoredVendorChoiceFromCookieHeader,
 } from '../../session/legacy-read/record-storage.store';
 import type { StoredConsentSelection } from '../../session/legacy-read/record-storage.store';
+import {
+	readStoredAccountLayerDetailed,
+	readStoredAccountLayerFromCookieHeader,
+} from './account-codec';
+import type { StorageConfig } from './persistence.model';
 
 /** Stored records plus the IAB transport metadata the next save preserves. */
 export interface StoredRecords {

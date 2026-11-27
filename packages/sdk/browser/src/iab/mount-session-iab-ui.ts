@@ -1,6 +1,6 @@
 /**
- * Mounts the IAB UI alongside the contract-2 ordinary session UI for a
- * policies session client:
+ * Mounts the IAB UI alongside the ordinary session UI for a policies
+ * session client:
  * - Where the resolved policy carries `iab-tcf` and the first layer is
  *   `choice`, the IAB UI owns the first layer and preference center.
  * - Where the policy carries no `iab-tcf` adapter (or the first layer is a

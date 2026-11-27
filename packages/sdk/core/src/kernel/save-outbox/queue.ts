@@ -31,14 +31,14 @@ import type {
 	OptOutPayload,
 	SavePayload,
 } from '../../consent-kernel.model';
-import type {
-	isPlainRecord,
-	validateExplicitChoice,
-} from '../../session/legacy-read/record-validation.model';
 import type { OPTIONAL_CONSENT_CATEGORIES } from '../../consent-record/types';
 import { isExperimentAssignment } from '../../libs/experiment-record';
 import type { warnInDevelopment } from '../../libs/is-production';
 import type { generateUuidV7 } from '../../libs/subject-uuid.model';
+import type {
+	isPlainRecord,
+	validateExplicitChoice,
+} from '../../session/legacy-read/record-validation.model';
 import type {
 	isConsentSaveRejection,
 	isSubjectConflict,

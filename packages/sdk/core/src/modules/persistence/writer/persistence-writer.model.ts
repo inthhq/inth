@@ -12,6 +12,18 @@ import type { deleteCookie, writeCookie } from '../../../libs/cookie';
 import type { removeLocalStorageKey } from '../../../libs/local-storage.store';
 import type { ResolvedStorageKeys } from '../../../libs/storage-keys';
 import type {
+	choiceSinceEpoch,
+	noticeSinceEpoch,
+	optOutSinceEpoch,
+	vendorChoiceSinceEpoch,
+} from '../../../session/legacy-read/epoch.model';
+import type {
+	decodeNoticeDismissal,
+	decodeOptOutRecord,
+	decodeVendorChoice,
+	validateStoredConsentEnvelope,
+} from '../../../session/legacy-read/record-codec.model';
+import type {
 	createAccountRevision,
 	encodeAccountChoicesCookie,
 	encodeAccountLocalJson,
@@ -22,20 +34,8 @@ import type {
 	clearStoredAccountLayer,
 	clearStoredRecords,
 } from '../persistence-clear.store';
-import type {
-	choiceSinceEpoch,
-	noticeSinceEpoch,
-	optOutSinceEpoch,
-	vendorChoiceSinceEpoch,
-} from '../../../session/legacy-read/epoch.model';
 import type { StoredRecords } from '../persistence-hydrate.store';
 import type { StorageConfig } from '../persistence.model';
-import type {
-	decodeNoticeDismissal,
-	decodeOptOutRecord,
-	decodeVendorChoice,
-	validateStoredConsentEnvelope,
-} from '../../../session/legacy-read/record-codec.model';
 
 /**
  * First-load functions the write code calls: the storage reads and record

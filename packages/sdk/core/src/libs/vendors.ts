@@ -22,7 +22,6 @@ import type {
 	VendorSource,
 } from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
-import { CONTRACT_TWO_BUILD } from './contract-two-build';
 import type { HasCondition } from './has';
 import { extractConsentNamesFromCondition } from './has';
 import type { VendorDetails } from './script-loader/script.model';
@@ -439,7 +438,7 @@ export const mergeDeclaredVendors = function mergeDeclaredVendors(
  * @param input - Declarations from config, manifest and owning integrations.
  * @returns Resolved vendors. Empty when nothing is declared.
  */
-// oxlint-disable-next-line complexity -- `CONTRACT_TWO_BUILD` branches, which the script-tag builds drop.
+// oxlint-disable-next-line complexity -- Handles config, manifest, and owner vendor declarations together.
 export const resolveVendors = function resolveVendors(
 	input: ResolveVendorsInput
 ): readonly ResolvedVendor[] {
@@ -477,10 +476,7 @@ export const resolveVendors = function resolveVendors(
 	// gate it, and the first owner's details so it is listed by name.
 	const ownerCategories = new Map<string, HasCondition<AllConsentNames>[]>();
 	const ownerDetails = new Map<string, VendorDetails>();
-	// Without contract 2, every owner is a script or rule that names a category.
-	for (const owner of CONTRACT_TWO_BUILD
-		? categorisedOwners(input.owners)
-		: ((input.owners ?? []) as CategorisedOwner[])) {
+	for (const owner of categorisedOwners(input.owners)) {
 		if (!owner.vendor) {
 			continue;
 		}
@@ -631,9 +627,7 @@ export const declareOwnedVendors = function declareOwnedVendors(
 		registries.set(kernel, registry);
 	}
 	const own = owners.filter(
-		CONTRACT_TWO_BUILD
-			? (owner) => owner.vendor && ownerCategoryOf(owner) !== undefined
-			: (owner) => owner.vendor
+		(owner) => owner.vendor && ownerCategoryOf(owner) !== undefined
 	);
 	const before = source === undefined ? [] : (registry.get(source) ?? []);
 	if (source !== undefined) {
@@ -646,7 +640,7 @@ export const declareOwnedVendors = function declareOwnedVendors(
 	const seen = new Set<string>();
 	const union: VendorOwner[] = [];
 	for (const owner of [...[...registry.values()].flat(), ...own]) {
-		const key = `${owner.vendor}\u0000${JSON.stringify(CONTRACT_TWO_BUILD ? ownerCategoryOf(owner) : owner.category)}\u0000${JSON.stringify(owner.vendorDetails ?? null)}`;
+		const key = `${owner.vendor}\u0000${JSON.stringify(ownerCategoryOf(owner))}\u0000${JSON.stringify(owner.vendorDetails ?? null)}`;
 		if (!seen.has(key)) {
 			seen.add(key);
 			union.push(owner);

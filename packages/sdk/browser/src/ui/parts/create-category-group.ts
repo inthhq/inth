@@ -8,24 +8,7 @@
  * @internal
  */
 
-import {
-	consentTypes,
-	planCategorySwitch,
-	planVendorSwitch,
-	resolveAdvertisingRowCopy,
-	resolveCategoryTitle,
-	resolvePrivacyChoicesCopy,
-	resolveSwitchAnnouncement,
-	resolveVendorTableCopy,
-	vendorsListedUnder,
-} from '@inth/sdk-core';
-import type {
-	AllConsentNames,
-	CategorySwitchPlan,
-	ResolvedVendor,
-	SaveUISource,
-	VendorTableCopy,
-} from '@inth/sdk-core';
+import type { VendorTableCopy } from '@inth/sdk-core';
 import {
 	revealDisclosure,
 	scheduleReveal,
@@ -38,9 +21,7 @@ import { chevron } from './chevron';
 import { choiceSwitch } from './choice-switch';
 import { cx, el, icon } from './el';
 import type { PartProps } from './el';
-import { applyDialogCategories } from './engine';
 import { isToggleClick } from './is-toggle-click';
-import type { PartEnv } from './part-env.model';
 import type { ViewEnv } from './view-env.model';
 
 /** Surfaces that render the category group, by their test-id prefix. */
@@ -51,36 +32,6 @@ export type CategoryGroupSurface = 'consent-banner' | 'consent-dialog';
  * table inline (inside that sheet), or none.
  */
 export type VendorMode = 'accordion' | 'sheet' | 'inline' | 'none';
-
-/** What {@link createCategoryGroup} renders each time. */
-export interface CategoryGroupProps {
-	/** Prefix for the rows' element ids, one per layer (SR-05). */
-	idPrefix: string;
-	testIdPrefix: CategoryGroupSurface;
-	/** Categories to leave out, such as the one that decides sale (LAW-05). */
-	exclude?: readonly AllConsentNames[];
-	/** Show only this category, as a vendor sheet does (NEST-07). */
-	only?: AllConsentNames;
-	/** A row after the categories, such as the read-only advertising row. */
-	footer?: HTMLElement | null;
-	/** `'draft'` stages each switch; `'immediate'` applies it (LAW-04). */
-	apply?: 'draft' | 'immediate';
-	uiSource?: SaveUISource;
-	vendors?: VendorMode;
-	/** Opens a category's vendor sheet, for `vendors: 'sheet'`. */
-	onOpenVendors?: (category: AllConsentNames, opener: string) => void;
-	/** Called after an immediate change applied, for the "Saved" cue. */
-	onApplied?: () => void;
-	slotKey?: BrowserSlotKey;
-	vendorTableSlotKey?: BrowserSlotKey;
-}
-
-/** One mounted category group: render, then run its effects. */
-export interface CategoryGroup {
-	render: (env: PartEnv, props: CategoryGroupProps) => HTMLElement;
-	after: (env: PartEnv) => void;
-	dispose: () => void;
-}
 
 /** The opener key for a category's vendor trigger, where focus returns (NEST-04). */
 export const vendorOpenerKey = (category: string): string =>
@@ -614,221 +565,6 @@ export const createCategoryGroupView =
 			dispose() {
 				cancelReveal?.();
 			},
-			render,
-		};
-	};
-
-/** The read-only US advertising row: it follows the sale choice (LAW-05, CAT-08). */
-export const advertisingRow = function advertisingRow(
-	env: PartEnv,
-	params: {
-		on: boolean;
-		idPrefix: string;
-		testId?: 'consent-dialog-advertising-row';
-	}
-): HTMLElement {
-	const { noStyle } = env;
-	const copy = resolveAdvertisingRowCopy(env.t, params.on);
-	return el(
-		'div',
-		{
-			class: cx(noStyle, styles.category),
-			'data-category': 'advertising',
-			'data-testid': params.testId,
-		},
-		el(
-			'div',
-			{ class: cx(noStyle, styles.categoryRow) },
-			el(
-				'div',
-				{ class: cx(noStyle, styles.categoryText) },
-				el(
-					'span',
-					{
-						class: cx(noStyle, styles.categoryName),
-						id: `${params.idPrefix}-advertising`,
-					},
-					copy.title
-				),
-				el(
-					'span',
-					{
-						class: cx(noStyle, styles.categoryDescription),
-						id: `${params.idPrefix}-advertising-description`,
-					},
-					copy.description
-				)
-			),
-			el(
-				'span',
-				{
-					'aria-describedby': `${params.idPrefix}-advertising-description`,
-					class: cx(noStyle, styles.categoryState),
-				},
-				copy.state
-			)
-		)
-	);
-};
-
-/**
- * One row per displayed category: its name and description inline, and a
- * switch named by both (SR-06). `necessary` shows "Always on". The
- * switches stage into the surface's draft, or apply at once in the US
- * dialog.
- *
- * A category's switch gates its vendors (CAT-02), a vendor switch is never
- * disabled (CAT-03), and changes the visitor did not press are announced
- * (CAT-04).
- */
-// oxlint-disable-next-line max-lines-per-function -- The rows and their shared toggle rules stay together.
-export const createCategoryGroup =
-	function createCategoryGroup(): CategoryGroup {
-		const view = createCategoryGroupView();
-
-		const render = function render(
-			env: PartEnv,
-			props: CategoryGroupProps
-		): HTMLElement {
-			const { kernel, t, session, draft, snapshot } = env;
-			const {
-				exclude = [],
-				only,
-				apply = 'draft',
-				vendors: vendorMode = 'accordion',
-			} = props;
-			const draftState = draft.getState();
-			const displayed = draftState.displayedCategories;
-			const { values } = draftState;
-			const grants = draftState.vendors;
-			const rows = displayed.filter(
-				(name) =>
-					!exclude.includes(name) && (only === undefined || name === only)
-			);
-			const { alwaysOn } = resolvePrivacyChoicesCopy(t);
-			const vendorsOf = (category: AllConsentNames): ResolvedVendor[] =>
-				vendorMode === 'none'
-					? []
-					: vendorsListedUnder(
-							{
-								model: snapshot.model,
-								vendorChoice: snapshot.vendorChoice,
-								vendors: snapshot.vendors,
-							},
-							category
-						);
-			const titleOf = (category: AllConsentNames) =>
-				resolveCategoryTitle(t, category);
-			const granted = (vendor: ResolvedVendor) => grants[vendor.id] ?? true;
-
-			/** Stage a plan, apply it in the US dialog, and announce it. */
-			const commit = (
-				category: AllConsentNames,
-				plan: CategorySwitchPlan,
-				changes: { name: string; on: boolean }[]
-			) => {
-				draft.set(category, plan.on);
-				for (const [id, value] of Object.entries(plan.vendors)) {
-					draft.setVendor(id, value);
-				}
-				const applied = apply === 'immediate';
-				if (applied) {
-					void applyDialogCategories(kernel, draft, [category], {
-						uiSource: props.uiSource,
-					});
-					props.onApplied?.();
-				}
-				if (applied || changes.length > 1) {
-					session.announce(resolveSwitchAnnouncement(t, { applied, changes }));
-				}
-			};
-			const stateOf = (
-				category: AllConsentNames,
-				listed: ResolvedVendor[]
-			) => ({
-				on: values[category] === true,
-				vendors: Object.fromEntries(
-					listed
-						.filter((vendor) => vendor.disabled !== true)
-						.map((vendor) => [vendor.id, granted(vendor)])
-				),
-			});
-			const toggleCategory = (
-				category: AllConsentNames,
-				listed: ResolvedVendor[],
-				on: boolean
-			) => {
-				const plan = planCategorySwitch(stateOf(category, listed), on);
-				commit(category, plan, [{ name: titleOf(category), on }]);
-			};
-			const toggleVendor = (
-				category: AllConsentNames,
-				listed: ResolvedVendor[],
-				vendor: ResolvedVendor,
-				on: boolean
-			) => {
-				const plan = planVendorSwitch(stateOf(category, listed), vendor.id, on);
-				const changes = [{ name: vendor.name ?? vendor.id, on }];
-				if (plan.categoryChanged) {
-					changes.push({ name: titleOf(category), on: plan.on });
-				}
-				commit(category, plan, changes);
-			};
-
-			return view.render(env, {
-				copy: {
-					alwaysOn,
-					vendors: (input) => resolveVendorTableCopy(t, input),
-				},
-				footer: props.footer,
-				idPrefix: props.idPrefix,
-				onOpenVendors: props.onOpenVendors as
-					| ((category: string, opener: string) => void)
-					| undefined,
-				rerender: env.rerender,
-				rows: rows.map((name): CategoryRowModel => {
-					const required = name === 'necessary';
-					const checked = required || values[name] === true;
-					const description =
-						t.consentTypes?.[name]?.description ??
-						consentTypes.find((type) => type.name === name)?.description;
-					const listed = vendorsOf(name);
-					return {
-						alwaysOn: required,
-						checked,
-						description: description ? { text: description } : null,
-						key: name,
-						onToggle: (next) => toggleCategory(name, listed, next),
-						title: { text: titleOf(name) },
-						titleText: titleOf(name),
-						vendors: listed.map((vendor) => ({
-							checked: checked && granted(vendor),
-							description: vendor.description,
-							id: vendor.id,
-							name: { text: vendor.name ?? vendor.id },
-							onToggle: (on: boolean) => toggleVendor(name, listed, vendor, on),
-							privacyPolicyUrl: vendor.privacyPolicyUrl,
-							toggleable: vendor.disabled !== true,
-						})),
-					};
-				}),
-				slotKey: props.slotKey,
-				testIdPrefix: props.testIdPrefix,
-				vendorTableSlotKey: props.vendorTableSlotKey,
-				vendors: vendorMode,
-			});
-		};
-
-		return {
-			after(env) {
-				const { session } = env;
-				const { token } = session.getState();
-				view.after({
-					isCurrent: () => session.isCurrent(token),
-					root: env.ctx.root.getRootNode() as Document | ShadowRoot,
-				});
-			},
-			dispose: view.dispose,
 			render,
 		};
 	};

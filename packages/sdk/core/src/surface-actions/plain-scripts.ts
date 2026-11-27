@@ -16,7 +16,6 @@
  */
 
 import type { ConsentSnapshot } from '../consent-kernel.model';
-import { CONTRACT_TWO_BUILD } from '../libs/contract-two-build';
 import type { HasCondition } from '../libs/has';
 import {
 	readDeclarationGate,
@@ -139,11 +138,7 @@ export const isRunnableNow = function isRunnableNow(
 	script: GatedScript,
 	snapshot: RunnableSnapshot
 ): boolean {
-	if (
-		CONTRACT_TWO_BUILD &&
-		snapshot.contract === 2 &&
-		snapshot.gates !== undefined
-	) {
+	if (snapshot.contract === 2 && snapshot.gates !== undefined) {
 		return gateOpen(script, snapshot, snapshot.gates);
 	}
 	if (script.alwaysLoad === true) {
@@ -195,8 +190,9 @@ export const LOADER_FIELDS = [
 	'vendor',
 	'vendorDetails',
 	'vendorId',
-	// Contract-2 gates need the engine's policy.
-	...(CONTRACT_TWO_BUILD ? (['operation', 'purpose', 'service'] as const) : []),
+	'operation',
+	'purpose',
+	'service',
 ] as const;
 
 /**

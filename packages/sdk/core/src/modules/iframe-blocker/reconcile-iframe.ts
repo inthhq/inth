@@ -18,7 +18,6 @@ import type { ConsentSnapshot, ConsentState } from '../../consent-kernel.model';
 import { consentPending } from '../../consent-pending';
 import type { AllConsentNames } from '../../consent/consent-types';
 import { allConsentNames } from '../../consent/consent-types';
-import { CONTRACT_TWO_BUILD } from '../../libs/contract-two-build';
 import { vendorAxisActive } from '../../libs/vendors';
 import { getEffectiveGateState, has } from '../has';
 import { deniedVendorIds } from '../vendor-denial';
@@ -77,7 +76,7 @@ export const buildReconcilePass = function buildReconcilePass(
 		storedDenied: stored && stored.length > 0 ? new Set(stored) : null,
 		vendorDenied: deniedVendorIds(snapshot),
 	};
-	if (CONTRACT_TWO_BUILD && snapshot.contract === 2) {
+	if (snapshot.contract === 2) {
 		pass.contractTwo = snapshot;
 	}
 	return pass;
@@ -157,12 +156,12 @@ export const restoreSource = function restoreSource(
  * blocked, as the on-demand hook in `@inth/react` holds it. Under
  * contract 2 the iframe's tag gate decides instead.
  */
-// oxlint-disable-next-line complexity -- `CONTRACT_TWO_BUILD` branches, which the script-tag builds drop.
+// oxlint-disable-next-line complexity -- Handles both contract-2 gate reconciliation and legacy iframe categories.
 export const reconcileIframe = function reconcileIframe(
 	iframe: HTMLIFrameElement,
 	pass: ReconcilePass
 ): void {
-	if (CONTRACT_TWO_BUILD && pass.contractTwo) {
+	if (pass.contractTwo) {
 		frameGates()?.reconcileFrame(iframe, pass.contractTwo);
 		return;
 	}

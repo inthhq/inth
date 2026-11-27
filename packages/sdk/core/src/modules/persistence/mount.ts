@@ -22,27 +22,12 @@ import {
 	resolveStorageKeys,
 } from '../../libs/storage-keys';
 import { generateUuidV7 } from '../../libs/subject-uuid.model';
-import { accountStorageKeysFor } from './account-keys';
-import {
-	clearStoredAccountLayer,
-	clearStoredRecords,
-} from './persistence-clear.store';
 import {
 	choiceSinceEpoch,
 	noticeSinceEpoch,
 	optOutSinceEpoch,
 	vendorChoiceSinceEpoch,
 } from '../../session/legacy-read/epoch.model';
-import {
-	hydrateFromStorage,
-	readStoredRecordsForReconcile,
-	readStoredRecordsFromCookieHeader,
-} from './persistence-hydrate.store';
-import type { StoredRecords } from './persistence-hydrate.store';
-import type {
-	PersistenceHandle,
-	PersistenceOptions,
-} from './persistence.model';
 import {
 	isNewerDenial,
 	readLegacyClearEpoch,
@@ -54,6 +39,21 @@ import {
 	readStoredVendorChoice,
 	readStoredVendorChoiceFromCookieHeader,
 } from '../../session/legacy-read/record-storage.store';
+import { accountStorageKeysFor } from './account-keys';
+import {
+	clearStoredAccountLayer,
+	clearStoredRecords,
+} from './persistence-clear.store';
+import {
+	hydrateFromStorage,
+	readStoredRecordsForReconcile,
+	readStoredRecordsFromCookieHeader,
+} from './persistence-hydrate.store';
+import type { StoredRecords } from './persistence-hydrate.store';
+import type {
+	PersistenceHandle,
+	PersistenceOptions,
+} from './persistence.model';
 import { persistenceTools } from './tools';
 import { pageWriterLoader, preloadWriter } from './writer-loader';
 import type { WriterLoader, WriterModule } from './writer-loader';

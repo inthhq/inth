@@ -41,7 +41,6 @@ export {
 } from './consent-record';
 export { consentPending } from './consent-pending';
 export { createConsentKernel } from './kernel';
-export { CONTRACT_TWO_BUILD } from './libs/contract-two-build';
 export { hasIn } from './session/has';
 export { contractTwoHas } from './session/contract-two-gates';
 export type { HasTarget, LegacyCondition } from './session/has';

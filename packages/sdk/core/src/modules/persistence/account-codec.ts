@@ -25,11 +25,6 @@
 import { OPT_OUT_RIGHTS } from '@inth/sdk-schema/types';
 import type { OptOutMethod, OptOutRight } from '@inth/sdk-schema/types';
 
-import {
-	isNonEmptyString,
-	isPlainRecord,
-	ownValue,
-} from '../../session/legacy-read/record-validation.model';
 import type {
 	ChoiceBasis,
 	OptionalConsentCategory,
@@ -51,12 +46,17 @@ import {
 } from '../../libs/cookie';
 import type { StorageConfig } from '../../libs/cookie';
 import { isValidVendorId } from '../../libs/vendors';
-import { resolveAccountStorageKeys } from './account-keys';
 import {
 	CATEGORY_CODES,
 	decodeComponent,
 	DIGITS_ONLY,
 } from '../../session/legacy-read/record-codec.model';
+import {
+	isNonEmptyString,
+	isPlainRecord,
+	ownValue,
+} from '../../session/legacy-read/record-validation.model';
+import { resolveAccountStorageKeys } from './account-keys';
 
 const FIELD_SEPARATOR = '&';
 const KEY_VALUE_SEPARATOR = '=';

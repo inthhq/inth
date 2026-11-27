@@ -21,7 +21,6 @@ import type { ConsentSnapshot } from '../../consent-kernel.model';
  * so multiple instances produce the same result.
  */
 import type { AllConsentNames } from '../../consent/consent-types';
-import { CONTRACT_TWO_BUILD } from '../../libs/contract-two-build';
 import { declareOwnedVendors, forgetOwnedVendors } from '../../libs/vendors';
 import type { VendorOwner } from '../../libs/vendors';
 import { IFRAME_GATE_ATTRIBUTES } from '../tag-attributes';
@@ -211,8 +210,7 @@ export const createIframeBlocker = function createIframeBlocker(
 			if (
 				mutation.type === 'attributes' &&
 				isIframe(mutation.target) &&
-				(!CONTRACT_TWO_BUILD ||
-					!SOURCE_ATTRIBUTES.includes(mutation.attributeName ?? '') ||
+				(!SOURCE_ATTRIBUTES.includes(mutation.attributeName ?? '') ||
 					kernel.getSnapshot().contract === 2)
 			) {
 				iframes.add(mutation.target);
@@ -240,10 +238,9 @@ export const createIframeBlocker = function createIframeBlocker(
 	});
 
 	const observed = (contractTwo: boolean): MutationObserverInit => ({
-		attributeFilter:
-			CONTRACT_TWO_BUILD && contractTwo
-				? [...IFRAME_GATE_ATTRIBUTES, ...SOURCE_ATTRIBUTES]
-				: ['data-category', 'data-vendor'],
+		attributeFilter: contractTwo
+			? [...IFRAME_GATE_ATTRIBUTES, ...SOURCE_ATTRIBUTES]
+			: ['data-category', 'data-vendor'],
 		attributes: true,
 		childList: true,
 		subtree: true,
@@ -253,12 +250,7 @@ export const createIframeBlocker = function createIframeBlocker(
 	// contract-2 snapshot, so a contract-1 page keeps its DOM unpatched.
 	let frames: FrameWatch | null = null;
 	const guardOnContractTwo = (snapshot: ConsentSnapshot): void => {
-		if (
-			!CONTRACT_TWO_BUILD ||
-			disableAuto ||
-			frames !== null ||
-			snapshot.contract !== 2
-		) {
+		if (disableAuto || frames !== null || snapshot.contract !== 2) {
 			return;
 		}
 		const root = document.documentElement ?? document.body;
@@ -280,15 +272,11 @@ export const createIframeBlocker = function createIframeBlocker(
 			)
 		);
 		reconcileAllIframes(kernel.getSnapshot());
-		if (CONTRACT_TWO_BUILD) {
-			frames?.processShadowRoots();
-		}
+		frames?.processShadowRoots();
 	};
 
 	const initialSnapshot = kernel.getSnapshot();
-	if (CONTRACT_TWO_BUILD) {
-		guardOnContractTwo(initialSnapshot);
-	}
+	guardOnContractTwo(initialSnapshot);
 	if (!disableAuto) {
 		processAll();
 		// The root element rather than `<body>`: client routers such as
@@ -315,9 +303,7 @@ export const createIframeBlocker = function createIframeBlocker(
 		if (disableAuto) {
 			return;
 		}
-		if (CONTRACT_TWO_BUILD) {
-			guardOnContractTwo(snapshot);
-		}
+		guardOnContractTwo(snapshot);
 		const pending = framesPending(snapshot);
 		if (
 			snapshot.effectivePermissions === lastConsents &&
@@ -327,7 +313,7 @@ export const createIframeBlocker = function createIframeBlocker(
 			snapshot.vendors === lastVendors &&
 			snapshot.model === lastModel &&
 			pending === lastConsentPending &&
-			(!CONTRACT_TWO_BUILD || snapshot.gates === lastGates)
+			snapshot.gates === lastGates
 		) {
 			return;
 		}
@@ -337,9 +323,7 @@ export const createIframeBlocker = function createIframeBlocker(
 		lastVendorChoice = snapshot.vendorChoice;
 		lastVendors = snapshot.vendors;
 		lastModel = snapshot.model;
-		if (CONTRACT_TWO_BUILD) {
-			lastGates = snapshot.gates;
-		}
+		lastGates = snapshot.gates;
 		lastConsentPending = pending;
 		processAll();
 	});
@@ -347,9 +331,7 @@ export const createIframeBlocker = function createIframeBlocker(
 	return {
 		dispose() {
 			observer.disconnect();
-			if (CONTRACT_TWO_BUILD) {
-				frames?.stop();
-			}
+			frames?.stop();
 			unsubscribe();
 			forgetOwnedVendors(kernel, ownerSource);
 		},

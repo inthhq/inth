@@ -11,7 +11,6 @@
 
 import type { ConsentSnapshot } from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
-import { CONTRACT_TWO_BUILD } from '../libs/contract-two-build';
 import type { HasCondition } from '../libs/has';
 import { contractOneHas } from '../modules/contract-one-has';
 import { contractTwoHas } from './contract-two-gates';
@@ -58,7 +57,7 @@ export const hasIn = function hasIn(
 	target: HasTarget | LegacyCondition,
 	now?: number
 ): boolean {
-	return CONTRACT_TWO_BUILD && input.contract === 2
+	return input.contract === 2
 		? contractTwoHas(input, target)
 		: contractOneHas(input as ConsentSnapshot, target, now);
 };
