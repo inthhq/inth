@@ -1446,6 +1446,186 @@ export const vectorInputs = function vectorInputs(): Record<
 				},
 				name: 'no-services-notice-delivered',
 			},
+			{
+				input: {
+					acts: [
+						vact(1, {
+							action: 'grant',
+							expectedRevision: 'root',
+							target: { kind: 'purposes', purposes: ['marketing'] },
+						}),
+						vact(2, {
+							action: 'opt-out',
+							actor: {
+								authorization: { kind: 'account', ref: 'acct-1' },
+								type: 'subject',
+							},
+							expectedRevision: 'r1',
+							observed: {
+								pending: [],
+								revisions: { device: 'r1', 'known-person': 'root' },
+							},
+							scope: 'known-person',
+							target: { kind: 'right', right: 'xt:opt-out-sale' },
+						}),
+					],
+					age: 'unknown',
+					at: AT,
+					compile: scenarioInput(xt),
+					delivered: { notices: [], objectionRoutes: [] },
+					operations: ['ads', 'purpose:marketing'],
+					place: 'XT',
+				},
+				name: 'account-opt-out-with-device-grant',
+			},
+			{
+				input: {
+					acts: [
+						vact(1, {
+							action: 'opt-out',
+							expectedRevision: 'root',
+							target: { kind: 'right', right: 'xt:opt-out-sale' },
+						}),
+						vact(2, {
+							action: 'grant',
+							actor: {
+								authorization: { kind: 'account', ref: 'acct-1' },
+								type: 'subject',
+							},
+							expectedRevision: 'r1',
+							observed: {
+								pending: [],
+								revisions: { device: 'r1', 'known-person': 'root' },
+							},
+							scope: 'known-person',
+							target: { kind: 'purposes', purposes: ['marketing'] },
+						}),
+					],
+					age: 'unknown',
+					at: AT,
+					compile: scenarioInput(xt),
+					delivered: { notices: [], objectionRoutes: [] },
+					operations: ['ads', 'purpose:marketing'],
+					place: 'XT',
+				},
+				name: 'device-opt-out-with-account-grant',
+			},
+			{
+				input: {
+					acts: [
+						vact(1, {
+							action: 'refuse',
+							expectedRevision: 'root',
+							target: { kind: 'purposes', purposes: ['marketing'] },
+						}),
+						vact(2, {
+							action: 'grant',
+							actor: {
+								authorization: { kind: 'account', ref: 'acct-1' },
+								type: 'subject',
+							},
+							expectedRevision: 'r1',
+							observed: {
+								pending: [],
+								revisions: { device: 'r1', 'known-person': 'root' },
+							},
+							scope: 'known-person',
+							target: { kind: 'purposes', purposes: ['marketing'] },
+						}),
+					],
+					age: 'unknown',
+					at: AT,
+					compile: scenarioInput(xt),
+					delivered: { notices: [], objectionRoutes: [] },
+					operations: ['ads', 'purpose:marketing'],
+					place: 'XT',
+				},
+				name: 'account-grant-over-older-device-refusal',
+			},
+			{
+				input: {
+					acts: [
+						vact(1, {
+							action: 'refuse',
+							actor: {
+								authorization: { kind: 'account', ref: 'acct-1' },
+								type: 'subject',
+							},
+							expectedRevision: 'root',
+							scope: 'known-person',
+							target: { kind: 'purposes', purposes: ['marketing'] },
+						}),
+						vact(2, {
+							action: 'grant',
+							expectedRevision: 'r1',
+							observed: {
+								pending: [],
+								revisions: { device: 'root', 'known-person': 'r1' },
+							},
+							scope: 'device',
+							target: { kind: 'purposes', purposes: ['marketing'] },
+						}),
+					],
+					age: 'unknown',
+					at: AT,
+					compile: scenarioInput(xt),
+					delivered: { notices: [], objectionRoutes: [] },
+					operations: ['ads', 'purpose:marketing'],
+					place: 'XT',
+				},
+				name: 'device-grant-over-older-account-refusal',
+			},
+			{
+				input: {
+					acts: [
+						vact(1, {
+							action: 'grant',
+							expectedRevision: 'root',
+							target: { kind: 'purposes', purposes: ['marketing'] },
+						}),
+						vact(2, {
+							action: 'opt-out',
+							expectedRevision: 'r1',
+							target: { kind: 'right', right: 'xt:opt-out-sale' },
+						}),
+						vact(3, {
+							action: 'opt-out',
+							actor: {
+								authorization: { kind: 'account', ref: 'acct-1' },
+								type: 'subject',
+							},
+							expectedRevision: 'r2',
+							observed: {
+								pending: [],
+								revisions: { device: 'r2', 'known-person': 'root' },
+							},
+							scope: 'known-person',
+							target: { kind: 'right', right: 'xt:opt-out-sale' },
+						}),
+						vact(4, {
+							action: 'lift',
+							actor: {
+								authorization: { kind: 'account', ref: 'acct-1' },
+								type: 'subject',
+							},
+							expectedRevision: 'r3',
+							observed: {
+								pending: [],
+								revisions: { device: 'r2', 'known-person': 'r3' },
+							},
+							scope: 'known-person',
+							target: { kind: 'right', right: 'xt:opt-out-sale' },
+						}),
+					],
+					age: 'unknown',
+					at: AT,
+					compile: scenarioInput(xt),
+					delivered: { notices: [], objectionRoutes: [] },
+					operations: ['ads', 'purpose:marketing'],
+					place: 'XT',
+				},
+				name: 'lifted-account-right-with-device-right-active',
+			},
 		],
 		period: [
 			{
