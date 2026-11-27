@@ -50,6 +50,7 @@ import type {
 	OptionalPurpose,
 	Purpose,
 	Raise,
+	ResolvedAdapter,
 	ResolvedDuties,
 	ResolvedOperation,
 	ResolvedPolicy,
@@ -61,6 +62,7 @@ import type {
 } from './types';
 import {
 	ACTIVITIES,
+	ADAPTER_KINDS,
 	DEFAULT_CONTAINER,
 	DEFAULT_EDGE_STYLE,
 	isSyntheticKey,
@@ -1033,6 +1035,68 @@ const resolveContainer = function resolveContainer(
 };
 
 /**
+ * Picks, for each adapter kind, the most specific entry covering `place`
+ * (D15, §10.10), sorted by kind; equally specific or incomparable entries
+ * with distinct version or options fail `presentation-conflict`.
+ */
+const resolveAdapters = function resolveAdapters(
+	artifact: Artifact,
+	place: Territory | null
+): {
+	adapters: ResolvedAdapter[];
+	conflicts: string[][];
+} {
+	const entries = artifact.config.adapters ?? [];
+	const adapters: ResolvedAdapter[] = [];
+	const conflicts: string[][] = [];
+	for (const kind of ADAPTER_KINDS) {
+		const candidates: {
+			territories: readonly Territory[];
+			value: ResolvedAdapter;
+			id: string;
+		}[] = [];
+		entries.forEach((entry, index) => {
+			if (entry.kind !== kind) {
+				return;
+			}
+			const territories = containingTerritories(
+				artifact,
+				entry.where ?? ['world'],
+				place
+			);
+			if (territories !== null) {
+				const value: ResolvedAdapter = {
+					kind: entry.kind,
+					version: entry.version,
+				};
+				if (
+					entry.options !== undefined &&
+					Object.keys(entry.options).length > 0
+				) {
+					value.options = entry.options;
+				}
+				candidates.push({
+					id: `adapters/${index}`,
+					territories,
+					value,
+				});
+			}
+		});
+		if (candidates.length === 0) {
+			continue;
+		}
+		const picked = mostSpecific(artifact, candidates);
+		if (picked.conflict) {
+			conflicts.push(picked.conflict);
+		}
+		if (picked.value !== undefined) {
+			adapters.push(picked.value);
+		}
+	}
+	return { adapters, conflicts };
+};
+
+/**
  * The semantics flags each operation needs (D11, §10.12): separate grants,
  * joint (guardian or self) consent, an objection route, the notice at
  * collection, a two-step lift on a right targeting it, and per-operation
@@ -1256,6 +1320,10 @@ export const resolveDetailed = function resolveDetailed(
 	if (container.conflict) {
 		conflicts.push({ code: 'presentation-conflict', rows: container.conflict });
 	}
+	const resolvedAdapters = resolveAdapters(artifact, place);
+	for (const conflict of resolvedAdapters.conflicts) {
+		conflicts.push({ code: 'presentation-conflict', rows: conflict });
+	}
 
 	const templateSet = input.templateSet ?? null;
 	const notices = resolveNotices(
@@ -1265,7 +1333,7 @@ export const resolveDetailed = function resolveDetailed(
 		contributions,
 		templateSet
 	);
-	const body = {
+	const body: Omit<ResolvedPolicy, 'explain' | 'hash'> = {
 		age: { input: input.age, normalised: normalised.age },
 		agentOptOutRequiresSignedPermission:
 			artifact.config.agentOptOutRequiresSignedPermission !== undefined,
@@ -1288,6 +1356,9 @@ export const resolveDetailed = function resolveDetailed(
 		templateSet: templateSet === null ? null : templateSetHash(templateSet),
 		terms: terms.value,
 	};
+	if (resolvedAdapters.adapters.length > 0) {
+		body.adapters = resolvedAdapters.adapters;
+	}
 	const policy: ResolvedPolicy = { ...body, hash: digest('policy', body) };
 	if (input.explain === true) {
 		const syntheticOps = new Set(

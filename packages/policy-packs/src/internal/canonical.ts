@@ -14,6 +14,7 @@ import type {
 } from '../artifact';
 import { canonicalize } from '../digest';
 import type {
+	AdapterConfig,
 	Attestation,
 	Clause,
 	Duties,
@@ -152,11 +153,25 @@ const canonicalPresentation = (p: PresentationEntry): PresentationEntry => {
 	return out;
 };
 
+const canonicalAdapter = (a: AdapterConfig): AdapterConfig => {
+	const { options, where, ...rest } = a;
+	const out: AdapterConfig = { ...rest };
+	if (where !== undefined) {
+		out.where = uniqueSorted(where);
+	}
+	if (options !== undefined && Object.keys(options).length > 0) {
+		out.options = options;
+	}
+	return out;
+};
+
 /** The config's sets: services, tighten, presentation, adapters, holds, attestations. */
 export const canonicalConfig = (config: ProjectConfig): ProjectConfig => ({
 	...config,
 	adapters:
-		config.adapters === undefined ? undefined : canonicalOrder(config.adapters),
+		config.adapters === undefined
+			? undefined
+			: canonicalOrder(config.adapters.map(canonicalAdapter)),
 	attestations: canonicalOrder(config.attestations.map(canonicalAttestation)),
 	holds: config.holds === undefined ? undefined : canonicalOrder(config.holds),
 	presentation:
@@ -240,7 +255,9 @@ export const canonicalCodeConfig = (
 ): RegisteredCodeConfig => ({
 	...code,
 	adapters:
-		code.adapters === undefined ? undefined : canonicalOrder(code.adapters),
+		code.adapters === undefined
+			? undefined
+			: canonicalOrder(code.adapters.map(canonicalAdapter)),
 	presentation:
 		code.presentation === undefined
 			? undefined

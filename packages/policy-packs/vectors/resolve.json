@@ -1088,7 +1088,7 @@
 					"us-ca:gpc device notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155",
 					"us-ca:gpc known-person notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
 				],
-				"policy": "policy:458f779a09da13c438c93022f22d3d02407e3648c767904f74b0ccd02eb00802",
+				"policy": "policy:864a4d75d20b28fcda2335333dae5c82ec04b1ceb3b497fe63f0050b7044af29",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale",
@@ -1100,6 +1100,12 @@
 							"purpose:necessary necessary sale",
 							"shop-ads marketing sale"
 						]
+					}
+				],
+				"adapters": [
+					{
+						"kind": "iab-gpp",
+						"version": "1"
 					}
 				]
 			},
@@ -1529,7 +1535,7 @@
 					"us-ca:gpc device notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155",
 					"us-ca:gpc known-person notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
 				],
-				"policy": "policy:ed991ea4b2c74cce56384850b3ef0b3910e13f42d530ffc93ccb4d51b8e0b287",
+				"policy": "policy:da58655810f8350f55ec24b94cab7fd6e47f167a7398d4b0cc0a9801164992bc",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale",
@@ -1541,6 +1547,12 @@
 							"purpose:necessary necessary sale",
 							"shop-ads marketing sale"
 						]
+					}
+				],
+				"adapters": [
+					{
+						"kind": "iab-gpp",
+						"version": "1"
 					}
 				]
 			},
@@ -1966,7 +1978,7 @@
 					"us-ca:gpc device notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155",
 					"us-ca:gpc known-person notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
 				],
-				"policy": "policy:e7537960b52e568d20007d28b3be09c6d204f1785171dbe075c2b25a6b29c340",
+				"policy": "policy:dc00091af4a9e8b93765afad1d826febaabf9ffa040c5cbf5c918939bc2bba58",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale",
@@ -1978,6 +1990,12 @@
 							"purpose:necessary necessary sale",
 							"shop-ads marketing sale"
 						]
+					}
+				],
+				"adapters": [
+					{
+						"kind": "iab-gpp",
+						"version": "1"
 					}
 				]
 			},
@@ -2398,7 +2416,7 @@
 					"us-ca:gpc device notice:f6fcb7b263796ca614cd11ce0ef08a1b71fdb4024e7672b8172a5fc6575e5155",
 					"us-ca:gpc known-person notice:a18162cf609160c4eb1780846de1c5c02d1f65b3a718b23b4636cb59b47ed2e5"
 				],
-				"policy": "policy:2a56b90c2aa544bb8bb38a1c07c5d9da67751752cc69d9b474644c8d17725d15",
+				"policy": "policy:c658b8032d3244c7b6d643e25937bd2dc7415feec054cd95aacec04168883e49",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale",
@@ -2410,6 +2428,12 @@
 							"purpose:necessary necessary sale",
 							"shop-ads marketing sale"
 						]
+					}
+				],
+				"adapters": [
+					{
+						"kind": "iab-gpp",
+						"version": "1"
 					}
 				]
 			},
@@ -4620,7 +4644,7 @@
 					"territory": "US-CA"
 				},
 				"notices": [],
-				"policy": "policy:9cc6eafd6261fb428335cb2cd9d2c3a9accdb98e71ad1db1a2846d0cc8c6620c",
+				"policy": "policy:2a011f6d784c5fbd7757c3d8bd35a22db08bf89de70b3062506a54447a57c570",
 				"rights": [
 					{
 						"id": "us-ca:opt-out-sale-share",
@@ -4628,6 +4652,12 @@
 							"purpose:marketing marketing sale",
 							"purpose:marketing marketing share"
 						]
+					}
+				],
+				"adapters": [
+					{
+						"kind": "iab-gpp",
+						"version": "1"
 					}
 				]
 			},

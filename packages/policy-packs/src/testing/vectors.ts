@@ -128,7 +128,7 @@ const resolveFrom = function resolveFrom(
 
 export const runResolve = function runResolve(input: ResolveVectorInput) {
 	const policy = resolveFrom(input);
-	return {
+	const out: Record<string, unknown> = {
 		artifact: policy.artifact,
 		constraints: policy.constraints.map((c) =>
 			[
@@ -151,6 +151,10 @@ export const runResolve = function runResolve(input: ResolveVectorInput) {
 			),
 		})),
 	};
+	if (policy.adapters !== undefined) {
+		out.adapters = policy.adapters;
+	}
+	return out;
 };
 
 export interface GateVectorInput extends ResolveVectorInput {

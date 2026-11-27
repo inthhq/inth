@@ -728,7 +728,13 @@
 						}
 					],
 					"templateSet": "template-set:49369a0b4fdd7ff396d8f2e4d264d7d6eb00e4a18bedad1240f7c3b701ae7103",
-					"hash": "policy:05039dddd796dee199a6efd5dfcda46b84e68c8c04bcd4a50f08e56a6940445c"
+					"adapters": [
+						{
+							"kind": "iab-gpp",
+							"version": "1"
+						}
+					],
+					"hash": "policy:2e08022c3984da32d89a2a8198bb7d834767c98c71cf2996ae01c4f55af318d3"
 				},
 				"state": {
 					"acknowledgements": [],

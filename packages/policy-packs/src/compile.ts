@@ -706,7 +706,12 @@ const mergeConfig = function mergeConfig(
 	const merged: ProjectConfig = {
 		...config,
 		adapters: hasAdapters
-			? byKey(code.adapters ?? [], config.adapters ?? [], (a) => a.kind)
+			? byKey(
+					code.adapters ?? [],
+					config.adapters ?? [],
+					(a) =>
+						`${a.kind}\u0000${canonicalize(uniqueSorted(a.where ?? ['world']))}`
+				)
 			: undefined,
 		attestations: [...config.attestations].sort((a, b) =>
 			compareStrings(canonicalize(a), canonicalize(b))
@@ -2013,11 +2018,15 @@ const preResolve = function preResolve(
 	release: Release,
 	issues: Issues
 ): void {
+	const adapterPlaces = (artifact.config.adapters ?? [])
+		.flatMap((a) => a.where ?? [])
+		.filter((t): t is Territory => t !== 'world');
 	const places: (Territory | null)[] = [
 		null,
 		...uniqueSorted([
 			...Object.keys(artifact.coverage),
 			...Object.keys(artifact.territories.parents),
+			...adapterPlaces,
 		]),
 	];
 	const cells = ageCells(artifact.ageBounds);

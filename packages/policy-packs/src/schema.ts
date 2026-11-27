@@ -26,6 +26,7 @@ import type {
 import {
 	ACTIVITIES,
 	ACTORS,
+	ADAPTER_KINDS,
 	BANNER_EDGES,
 	CARD_POSITIONS,
 	DATA_CATEGORIES,
@@ -493,9 +494,10 @@ export const TightenSchema = strictObject({
 });
 
 export const AdapterConfigSchema = strictObject({
-	kind: v.picklist(['google-consent-mode', 'iab-gpp', 'iab-tcf']),
+	kind: v.picklist(ADAPTER_KINDS),
 	options: v.optional(record(v.string(), v.unknown())),
 	version: v.string(),
+	where: v.optional(where),
 });
 
 export const ProjectConfigSchema = strictObject({
