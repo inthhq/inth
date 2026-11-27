@@ -267,20 +267,11 @@ export const createDynamicSessionStore = function createDynamicSessionStore(
 	let rendered = controller.getState();
 
 	const wrapController = (inner: SurfaceController): SurfaceController => ({
-		bind: (control, element) => inner.bind(control, element),
-		cancelLift: () => inner.cancelLift(),
-		closeSettings: (host) => inner.closeSettings(host),
-		confirmLift: (source) => inner.confirmLift(source),
-		dispose: () => inner.dispose(),
-		getState: () => inner.getState(),
-		observe: (carrier, element, options) =>
-			inner.observe(carrier, element, options),
+		...inner,
 		setPresentation: (next) => {
 			lastPresentation = next;
 			inner.setPresentation(next);
 		},
-		settingsOpened: () => inner.settingsOpened(),
-		subscribe: (listener) => inner.subscribe(listener),
 	});
 
 	let proxyController = wrapController(controller);
