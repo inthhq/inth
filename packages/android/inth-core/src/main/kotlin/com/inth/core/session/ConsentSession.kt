@@ -1400,7 +1400,7 @@ public class ConsentSession(
 							}
 						}
 					}
-					for (d in saveActs(p, mirrorState, groupEnv, groupDraft, "save", includeUntouched, submitted.keys)) {
+					for (d in saveActs(p, mirrorState, groupEnv, groupDraft, "save", includeUntouched, submitted.keys, at = clock.now())) {
 						val tagged = SubmittedDraft(d, dv)
 						if (isExpandingAction(d.action)) {
 							expanding.add(tagged)
@@ -1443,7 +1443,7 @@ public class ConsentSession(
 							.filter { !isExpandingAction(it.action) }
 							.map { SubmittedDraft(it) }
 					}
-				val drafts = saveActs(p, mirrorState, env, submitted, "save", includeUntouched)
+				val drafts = saveActs(p, mirrorState, env, submitted, "save", includeUntouched, at = clock.now())
 				val exp = drafts.filter { isExpandingAction(it.action) }
 				plannedDrafts = drafts.map { SubmittedDraft(it) }
 				expectedRevision = seen?.expected

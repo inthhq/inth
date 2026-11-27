@@ -6,12 +6,14 @@ import com.inth.core.policies.Control
 import com.inth.core.policies.Envelope
 import com.inth.core.policies.GrantGranularity
 import com.inth.core.policies.Purpose
+import com.inth.core.policies.Refusal
 import com.inth.core.policies.Requirement
 import com.inth.core.policies.ResolvedPolicy
 import com.inth.core.policies.Scope
 import com.inth.core.policies.SessionState
 import com.inth.core.policies.SignalTargetBinding
 import com.inth.core.policies.SwitchValue
+import com.inth.core.policies.canResolicit
 import com.inth.core.policies.compareCodeUnits
 import com.inth.core.policies.grantGranularity
 import com.inth.core.policies.migratedDenial
@@ -394,19 +396,22 @@ private fun defersToOperationSwitches(
 }
 
 /**
- * Whether [SessionState.refusals] already holds a standing refusal in `control.scope`
- * covering `control` (for instance recorded after a captured view was taken, or on a
- * parent purpose before a new service was added to that purpose).
+ * Whether [SessionState.refusals] already holds a standing (not aged-out) refusal in
+ * `control.scope` covering `control` (for instance recorded after a captured view was
+ * taken, or on a parent purpose before a new service was added to that purpose).
  */
 private fun alreadyRefusedInState(
+	policy: ResolvedPolicy,
 	state: SessionState,
 	control: Control,
+	at: String? = null,
 ): Boolean {
+	fun standing(r: Refusal): Boolean = at == null || !canResolicit(r.at, policy, at)
 	val scope = control.scope
 	return when (control) {
 		is Control.PurposeSwitch ->
 			state.refusals.any { r ->
-				r.scope == scope && r.activity == null && r.target == control.id
+				r.scope == scope && r.activity == null && r.target == control.id && standing(r)
 			}
 		is Control.OperationSwitch -> {
 			val purposeKeys = HashSet<String>(control.purposes.size + 1)
@@ -417,7 +422,8 @@ private fun alreadyRefusedInState(
 			state.refusals.any { r ->
 				r.scope == scope &&
 					r.activity == null &&
-					(r.target == control.operation || r.target in purposeKeys)
+					(r.target == control.operation || r.target in purposeKeys) &&
+					standing(r)
 			}
 		}
 		is Control.SeparateSwitch -> {
@@ -429,7 +435,8 @@ private fun alreadyRefusedInState(
 						r.target == control.operation &&
 						r.purpose == purpose) ||
 						(r.activity == null &&
-							(r.target == control.operation || r.target == purposeKey)))
+							(r.target == control.operation || r.target == purposeKey))) &&
+					standing(r)
 			}
 		}
 		else -> false
@@ -474,6 +481,7 @@ private fun isUntouchedOffSwitch(
 	control: Control,
 	excluded: Set<String>,
 	excludedOperations: Set<String>,
+	at: String? = null,
 ): Boolean {
 	if (!isUntouchedSwitchKind(control) ||
 		control.id in excluded ||
@@ -491,7 +499,7 @@ private fun isUntouchedOffSwitch(
 	) {
 		return false
 	}
-	return !alreadyRefusedInState(state, control)
+	return !alreadyRefusedInState(policy, state, control, at)
 }
 
 private fun refusalDecisionsForControl(
@@ -539,11 +547,12 @@ private fun untouchedRefusalDecisions(
 	state: SessionState,
 	env: Envelope,
 	excluded: Set<String>,
+	at: String? = null,
 ): List<V3Decision> {
 	val excludedOperations = excludedOperationKeys(env, excluded)
 	val out = ArrayList<V3Decision>()
 	for (control in env.controls) {
-		if (isUntouchedOffSwitch(policy, state, env, control, excluded, excludedOperations)) {
+		if (isUntouchedOffSwitch(policy, state, env, control, excluded, excludedOperations, at)) {
 			out.addAll(refusalDecisionsForControl(policy, control))
 		}
 	}
@@ -564,6 +573,7 @@ internal fun saveActs(
 	controlId: String = "save",
 	includeUntouched: Boolean = controlId == "save",
 	excludedUntouched: Set<String> = draft.keys,
+	at: String? = null,
 ): List<ActDraft> {
 	val off = ArrayList<V3Decision>()
 	val coveringOff = ArrayList<V3Decision>()
@@ -594,7 +604,7 @@ internal fun saveActs(
 		}
 	}
 	if (includeUntouched) {
-		val untouchedRefusals = untouchedRefusalDecisions(policy, state, env, excludedUntouched)
+		val untouchedRefusals = untouchedRefusalDecisions(policy, state, env, excludedUntouched, at)
 		off.addAll(untouchedRefusals)
 		coveringOff.addAll(untouchedRefusals)
 	}
