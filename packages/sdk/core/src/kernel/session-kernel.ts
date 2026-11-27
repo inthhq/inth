@@ -251,12 +251,18 @@ export const createSessionKernel = function createSessionKernel(
 		const current = ensureSession();
 		let run = starting;
 		if (run === null) {
-			run = current.start().finally(() => {
-				if (starting === run && current.status === 'failed') {
-					starting = null;
+			let attempt: Promise<void> | null = null;
+			attempt = (async () => {
+				try {
+					await current.start();
+				} finally {
+					if (starting === attempt && current.status === 'failed') {
+						starting = null;
+					}
 				}
-			});
-			starting = run;
+			})();
+			starting = attempt;
+			run = attempt;
 		}
 		await run;
 		now = Date.now();

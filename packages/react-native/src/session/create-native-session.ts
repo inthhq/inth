@@ -232,12 +232,17 @@ export const createNativeConsentSession = function createNativeConsentSession(
 	let started: Promise<void> | null = null;
 	session.start = () => {
 		if (started === null) {
-			const run = begin().finally(() => {
-				if (started === run && session.status === 'failed') {
-					started = null;
+			let attempt: Promise<void> | null = null;
+			attempt = (async () => {
+				try {
+					await begin();
+				} finally {
+					if (started === attempt && session.status === 'failed') {
+						started = null;
+					}
 				}
-			});
-			started = run;
+			})();
+			started = attempt;
 		}
 		return started;
 	};
