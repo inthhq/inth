@@ -591,6 +591,10 @@ export const createConsentClientWith = function createConsentClientWith(
 		if (disposed) {
 			return;
 		}
+		if (kernel.getSnapshot().externalPermissions !== undefined) {
+			kernel.set.activeUI('dialog');
+			return;
+		}
 		surfaceActionToken += 1;
 		if (ui?.openSettings) {
 			ui.openSettings();
