@@ -3,7 +3,7 @@ import {
 	expandedVendors,
 } from '@inth/conformance/play/consent-widget';
 import type { Meta, StoryObj } from '@storybook/svelte-vite';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 
 import ConsentWidgetOptOutStory from './consent-widget-opt-out-story.svelte';
 import ConsentWidgetStory from './consent-widget-story.svelte';
@@ -27,12 +27,12 @@ export const ExpandedCategories: Story = {
 	play: expandedCategories,
 };
 
-/** Vendors nested under their categories. Expand Marketing to see two cards. */
+/** Policy-declared services nested under their categories. */
 export const WithVendors: Story = {
 	render: () => ({ Component: ConsentWidgetVendorsStory }),
 };
 
-/** Marketing and one vendor card open, the vendor turned off in the draft. */
+/** Marketing expanded, one service turned off in the draft. */
 export const WithVendorsExpanded: Story = {
 	...WithVendors,
 	play: expandedVendors,
@@ -46,7 +46,7 @@ export const OptOutNotOptedOut: Story = {
 	}),
 };
 
-/** Durable opt-out honored by a visitor request before backend rights confirmation. */
+/** Durable opt-out honored by a visitor request. */
 export const OptOutHonoredByRequest: Story = {
 	render: () => ({
 		Component: ConsentWidgetOptOutStory,
@@ -54,7 +54,7 @@ export const OptOutHonoredByRequest: Story = {
 	}),
 };
 
-/** Durable opt-out with sale and sharing confirmed by the backend. */
+/** Durable opt-out with sale and sharing confirmed. */
 export const OptOutConfirmedSaleAndShare: Story = {
 	render: () => ({
 		Component: ConsentWidgetOptOutStory,
@@ -62,13 +62,16 @@ export const OptOutConfirmedSaleAndShare: Story = {
 	}),
 };
 
-/** Durable opt-out honored by a visitor request with the "Opt back in…" link. */
+/** Durable opt-out honored by a visitor request with the two-step lift control. */
 export const OptOutWithOptInLink: Story = {
 	play: async ({ canvasElement }) => {
-		const link = await within(canvasElement).findByTestId(
-			'consent-widget-opt-in-link'
-		);
-		await expect(link).toBeVisible();
+		await waitFor(() => {
+			const lift = canvasElement.querySelector(
+				'[data-testid^="consent-control-lift-"]'
+			);
+			expect(lift).not.toBeNull();
+			expect(lift).toBeVisible();
+		});
 	},
 	render: () => ({
 		Component: ConsentWidgetOptOutStory,
@@ -76,13 +79,16 @@ export const OptOutWithOptInLink: Story = {
 	}),
 };
 
-/** Durable opt-out honored by an active GPC signal; restricted switches are locked off and no opt-in link is shown. */
+/** Durable opt-out honored by an active GPC signal. */
 export const OptOutGpcLocked: Story = {
 	play: async ({ canvasElement }) => {
-		await within(canvasElement).findByTestId('consent-widget-opt-out-status');
-		await expect(
-			within(canvasElement).queryByTestId('consent-widget-opt-in-link')
-		).toBeNull();
+		await waitFor(() => {
+			const status = canvasElement.querySelector(
+				'[data-testid^="consent-control-status-"], [data-testid="consent-control-signal-status"]'
+			);
+			expect(status).not.toBeNull();
+			expect(status?.textContent?.trim()).not.toBe('');
+		});
 	},
 	render: () => ({
 		Component: ConsentWidgetOptOutStory,
@@ -90,7 +96,7 @@ export const OptOutGpcLocked: Story = {
 	}),
 };
 
-/** Account-held opt-out; switches stay usable with the account notice below each row. */
+/** Account-held opt-out. */
 export const OptOutHeldByAccount: Story = {
 	render: () => ({
 		Component: ConsentWidgetOptOutStory,

@@ -4,11 +4,9 @@
 	import type { Snippet } from 'svelte';
 
 	import type { ConsentManagerOptions } from '../../../packages/sdk/svelte/src/lib/manager-options.model';
-	import { storybookIABPolicy } from '../../storybook-consent-policy';
 	import {
-		defaultIABOptions,
+		buildIABOptions,
 		resetStorybookConsentState,
-		seedStoredConsent,
 		seedTCString,
 	} from './storybook-consent-fixtures';
 	import type { ConsentRecord } from './storybook-consent-fixtures';
@@ -20,20 +18,13 @@
 		tcString?: string | null;
 	}>();
 
-	const initialStoredConsent = untrack(() => props.storedConsent);
 	const initialTcString = untrack(
 		() => props.tcString ?? 'COtybn4Otybn4AcABBENAPCgAAAAAAAAAAwAA4AuAAA'
 	);
-	const mergedOptions = {
-		...defaultIABOptions,
-		...(untrack(() => props.options) ?? {}),
-	};
+	const mergedOptions = buildIABOptions(untrack(() => props.options) ?? {});
 
 	if (typeof window !== 'undefined') {
 		resetStorybookConsentState();
-		if (initialStoredConsent) {
-			seedStoredConsent(initialStoredConsent, storybookIABPolicy);
-		}
 		seedTCString(initialTcString);
 	}
 </script>

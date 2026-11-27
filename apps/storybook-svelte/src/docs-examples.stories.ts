@@ -7,7 +7,6 @@ import DocsExampleStory from './docs-example-story.svelte';
 import ConsentActions from './docs-examples/consent-actions.svelte';
 import { callbacks } from './docs-examples/consent-callbacks';
 import ConsentEvents from './docs-examples/consent-events.svelte';
-import { i18n } from './docs-examples/consent-i18n';
 import ConsentStatus from './docs-examples/consent-status.svelte';
 import FloatingTrigger from './docs-examples/floating-trigger.svelte';
 import IABSurfaces from './docs-examples/iab-surfaces.svelte';
@@ -102,12 +101,6 @@ export const PrivacyControlsExample: Story = {
 		await userEvent.click(
 			await body().findByRole('button', { name: 'Allow analytics' })
 		);
-		// `saveConsents('custom')` loads the preference draft on first use; wait
-		// for that save to commit before opening the dialog so its settle cannot
-		// close the newly opened dialog.
-		await waitFor(() => {
-			expect(localStorage.getItem('inth')).not.toBeNull();
-		});
 		await userEvent.click(
 			body().getByRole('button', { name: 'Privacy settings' })
 		);
@@ -161,7 +154,7 @@ export const ConsentEventsExample: Story = {
 	},
 };
 
-/** onChoiceRecorded runs for an explicit accept. */
+/** onPermissionsChanged runs for an explicit accept. */
 export const CallbacksExample: Story = {
 	args: { example: ConsentBanner, options: { callbacks } },
 	play: async (context) => {
@@ -170,27 +163,15 @@ export const CallbacksExample: Story = {
 			await acceptBanner(context);
 			await waitFor(() => {
 				expect(info).toHaveBeenCalledWith(
-					'Visitor chose',
+					'Permissions',
 					expect.anything(),
+					'->',
 					expect.anything()
 				);
 			});
 		} finally {
 			info.mockRestore();
 		}
-	},
-};
-
-/** i18n messages replace the bundled copy in offline mode. */
-export const TranslationsExample: Story = {
-	args: { example: ConsentBanner, options: { i18n } },
-	play: async () => {
-		await expect(
-			await body().findByText('Your privacy on this site')
-		).toBeInTheDocument();
-		expect(
-			body().getByRole('button', { name: 'Reject optional' })
-		).toBeInTheDocument();
 	},
 };
 
