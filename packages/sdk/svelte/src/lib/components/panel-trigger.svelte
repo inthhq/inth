@@ -1,13 +1,6 @@
 <script lang="ts">
 	import type { ConsentDialogTriggerVisibility } from '@inth/sdk/schema/config';
-	import {
-		activateOptOutLink,
-		isOptOutTrigger,
-	} from '@inth/sdk/surface-actions';
-	import {
-		resolveOptOutLink,
-		resolveTriggerLabels,
-	} from '@inth/sdk/surface-state';
+	import { resolveTriggerLabels } from '@inth/sdk/surface-state';
 	import styles from '@inth/sdk/ui/styles/components/consent-dialog-trigger';
 	import {
 		createInitialDragState,
@@ -45,7 +38,6 @@
 	import { getSessionSurface, ignoreHostProp } from '../session-binding';
 	import { TRIGGER_SHEETS } from '../surface-styles';
 	import { holdIdleDialogWarming, warmDialog } from '../warm-dialog';
-	import { useOptOutConfirmationState } from './confirmation/use-opt-out-confirmation-state.svelte';
 	import BrandMark from './icons/brand-mark.svelte';
 	import DevToolsIcon from './icons/dev-tools-icon.svelte';
 	import SurfaceStyles from './surface-styles.svelte';
@@ -63,12 +55,10 @@
 	}: {
 		defaultPosition?: CornerPosition;
 		persistPosition?: boolean;
-		/**
-		 * `always`, `after-consent` (once no prompt is owed) or `never`.
-		 */
+		/** `always`, `after-consent` (once no prompt is owed) or `never`. */
 		showWhen?: ConsentDialogTriggerVisibility;
 		size?: 'sm' | 'md' | 'lg';
-		/** Defaults to the `trigger.label` translation. */
+		/** @deprecated Ignored: label comes from the policy's `trigger.label`. */
 		ariaLabel?: string;
 		noStyle?: boolean;
 		class?: string;
@@ -78,7 +68,7 @@
 
 	const consent = getConsentContext();
 	const theme = getThemeContext();
-	const confirmation = useOptOutConfirmationState(() => consent.kernel);
+	const session = getSessionSurface();
 
 	let corner: CornerPosition = $state(untrack(() => defaultPosition));
 
@@ -95,55 +85,37 @@
 	});
 
 	const brandMark = $derived(resolveBrandMark(consent.state.branding));
-	const isOptOut = $derived(isOptOutTrigger(consent.snapshot));
 	const visible = $derived(
 		isTriggerVisible({
-			dialogOpen: consent.snapshot.activeUI === 'dialog' || confirmation.open,
+			dialogOpen: consent.snapshot.activeUI === 'dialog',
 			hasConsentPreferences: consent.state.hasConsentPreferences,
-			promptOwed: consent.snapshot.promptRequirement.kind !== 'none',
+			promptOwed:
+				session?.state.banner !== null ||
+				consent.snapshot.firstLayer !== 'none',
 			showWhen,
 		})
 	);
-	// Contract 2: the trigger and its toolbar take the pack's `trigger.label`;
-	// the DevTools item, a development tool, keeps the SDK's.
-	const session = getSessionSurface();
 	const labels = $derived.by(() => {
 		const stock = resolveTriggerLabels(consent.state.copy);
 		if (!session) {
 			return stock;
 		}
 		const pack = session.state.slots['trigger.label'];
-		return { ...stock, label: pack, toolbarLabel: pack };
+		return pack ? { ...stock, label: pack, toolbarLabel: pack } : stock;
 	});
-	const optOutLink = $derived(
-		resolveOptOutLink(
-			consent.state.copy,
-			consent.state.presentation?.optOutLink
-		)
-	);
-	// Contract 2: a host `ariaLabel` is ignored.
 	$effect(() => {
 		if (session && ariaLabel !== undefined) {
 			ignoreHostProp('ConsentDialogTrigger', 'ariaLabel', 'text');
 		}
 	});
-	const preferencesLabel = $derived(
-		session
-			? labels.label
-			: (ariaLabel ?? (isOptOut ? optOutLink.label : labels.label))
-	);
+	const preferencesLabel = $derived(labels.label);
 
-	// Load the deferred dialog before the first click, but only while the
-	// button is shown: a hidden trigger can't open the dialog.
 	$effect(() => {
 		if (visible) {
 			return holdIdleDialogWarming(theme.preloadDialog);
 		}
 	});
 
-	// With ConsentDevTools mounted for this kernel, the trigger becomes a
-	// two-item toolbar that carries the DevTools launcher, so one control
-	// occupies the corner.
 	const launcherClaim = Symbol('ConsentDialogTrigger');
 	let launcher: DevToolsLauncherSnapshot = $state.raw(
 		EMPTY_DEVTOOLS_LAUNCHER_SNAPSHOT
@@ -160,15 +132,12 @@
 
 	const showToolbar = $derived(visible && launcher.instance !== null);
 
-	// Claim the launcher only while the toolbar is on screen. Releasing it,
-	// for example when the trigger hides, gives DevTools its launcher back.
 	$effect(() => {
 		if (showToolbar) {
 			return claimDevToolsLauncher(consent.kernel, launcherClaim);
 		}
 	});
 
-	// The first visible trigger owns the launcher; others render without it.
 	const devTools: DevToolsLauncherTarget | null = $derived(
 		launcher.owner === launcherClaim ? launcher.instance : null
 	);
@@ -176,8 +145,6 @@
 	let toolbarElement: HTMLDivElement | undefined = $state();
 	let buttonElement: HTMLButtonElement | undefined = $state();
 
-	// Keep the docked panel beside the toolbar as it changes corner or size.
-	// Skip mid-drag; the drop re-runs this.
 	$effect(() => {
 		const target = devTools;
 		const element = toolbarElement;
@@ -247,8 +214,6 @@
 		devTools?.toggle();
 	};
 
-	// The snap ends with the trigger's own transition, once the snapping
-	// class and the new corner have rendered.
 	$effect(() => {
 		const element = showToolbar ? toolbarElement : buttonElement;
 		if (!(isSnapping && element)) {
@@ -277,11 +242,7 @@
 		}
 		onclick?.(e);
 		if (!e.defaultPrevented) {
-			if (isOptOut) {
-				void activateOptOutLink(consent.kernel, optOutLink.variant);
-			} else {
-				consent.state.setActiveUI('dialog');
-			}
+			consent.state.setActiveUI('dialog');
 		}
 	};
 
@@ -373,8 +334,6 @@
 
 {#if visible}
 	<div use:portal>
-		<!-- Inside the portal: the block must stay one node, or removing it
-		     would walk from where it was to where the portal moved it. -->
 		<SurfaceStyles sheets={TRIGGER_SHEETS} />
 		{#if showToolbar}
 			<div
@@ -432,7 +391,6 @@
 							style={toStyleAttributeValue(preferencesItemStyle.style)}
 							tabindex={tabStopItem === item ? 0 : -1}
 							aria-label={preferencesLabel}
-							data-inth-rights={consent.snapshot.policyRule.rights.join(' ')}
 							data-inth-trigger-action="preferences"
 							data-inth-trigger-item="preferences"
 							onclick={handleClick}
@@ -466,7 +424,6 @@
 				class={triggerStyle.className || ''}
 				style={buttonStyle}
 				data-inth-trigger="true"
-				data-inth-rights={consent.snapshot.policyRule.rights.join(' ')}
 				data-disable-animation={theme.disableAnimation ? '' : undefined}
 				aria-label={preferencesLabel}
 				onclick={handleClick}

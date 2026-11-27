@@ -82,12 +82,10 @@
 	);
 
 	const iabMatches = $derived(
-		consent.snapshot.contract === 2
-			? consent.snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') ===
-					true &&
-				consent.snapshot.firstLayer === 'choice' &&
-				models.includes('iab')
-			: models.includes(consent.state.model)
+		consent.snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') ===
+			true &&
+			consent.snapshot.firstLayer === 'choice' &&
+			models.includes('iab')
 	);
 	const shouldShowBanner = $derived(
 		consent.state.hasConsentUi &&

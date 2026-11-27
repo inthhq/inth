@@ -1,43 +1,10 @@
 /**
- * `@inth/svelte/kit` — the SvelteKit layer.
+ * `@inth/svelte/kit` — the SvelteKit layer for the policies session.
  *
  * `InthProvider` is the root for `+layout.svelte`. Everything else is
- * server-only: keep it to `hooks.server.ts`, `+*.server.ts` and
- * `+server.ts`. A browser build resolves this path to `./browser`, which
- * has only `InthProvider`, so no server module reaches the client. The
- * modes here are plain data; `InthProvider` turns them into a transport in
- * the browser.
- *
- * ```ts
- * // src/hooks.server.ts
- * import { inthHandle } from '@inth/svelte/kit';
- *
- * export const handle = inthHandle();
- *
- * // src/routes/+layout.server.ts
- * export { loadConsent as load } from '@inth/svelte/kit';
- * ```
- *
- * ```svelte
- * <!-- src/routes/+layout.svelte -->
- * <script lang="ts">
- *   import { InthProvider } from '@inth/svelte/kit';
- *   let { children, data } = $props();
- * </script>
- *
- * <InthProvider state={data.consent}>
- * ```
- *
- * Prerendered pages also need the consent route, and its prefix on the
- * handle:
- *
- * ```ts
- * // src/routes/api/inth/[...path]/+server.ts
- * export const { GET } = createConsentRoute();
- *
- * // src/hooks.server.ts
- * export const handle = inthHandle({ routePrefix: '/api/inth' });
- * ```
+ * server-only: keep it to `hooks.server.ts`, `+*.server.ts` and `+server.ts`.
+ * A browser build resolves this path to `./browser`, which has only
+ * `InthProvider`, so no server module reaches the client.
  */
 export type { InthHandle, InthHandleOptions } from './inth-handle';
 export { inthHandle } from './inth-handle';
@@ -50,19 +17,30 @@ export type {
 } from './create-consent-route';
 export { createConsentRoute } from './create-consent-route';
 export type {
-	InthLocals,
 	ConsentRequestInputs,
 	ConsentRequestOptions,
-	ConsentState,
+	InthLocals,
 } from './kit-locals.model';
 export type { InthProviderState } from '../manager-options.model';
-
+export type { SerializedFirstPaint } from '../first-paint.model';
+export type { HostedMode } from '@inth/sdk/modes';
+export { hosted } from '@inth/sdk/modes';
 export type {
-	ConsentMode,
-	HostedMode,
-	ManifestMode,
 	ManifestModeOptions,
-	TestingMode,
-} from '@inth/sdk/modes';
-export { hosted, manifest } from '@inth/sdk/modes';
+	SvelteManifestMode,
+	SvelteManifestMode as ManifestMode,
+} from '../transports/manifest';
+export { manifest } from '../transports/manifest';
+export {
+	firstPaintForRequest,
+	readVerifiedState,
+	resolveFirstPaint,
+} from '@inth/sdk/session';
+export type {
+	FirstPaint,
+	FirstPaintOptions,
+	FirstPaintResult,
+	ReadVerifiedStateOptions,
+	VerifiedState,
+} from '@inth/sdk/session';
 export { default as InthProvider } from './inth-provider.svelte';

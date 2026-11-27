@@ -139,10 +139,8 @@
 	);
 
 	const iabMatches = $derived(
-		consent.snapshot.contract === 2
-			? consent.snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') ===
-					true && models.includes('iab')
-			: models.includes(consent.state.model)
+		consent.snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') ===
+			true && models.includes('iab')
 	);
 	const isOpen = $derived(
 		consent.state.hasConsentUi &&
