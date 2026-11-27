@@ -45,15 +45,19 @@ public struct UnsupportedInitSchemaError: Error, Equatable, Sendable, CustomStri
 // MARK: - Transport Protocol (Schema 3 Only)
 
 /// Schema-3 consent transport: `GET /v1/consent/init`, `POST /v1/consent/state`,
-/// and `POST /v1/consent/commands`.
+/// and `POST /v1/consent/commands`, plus optional IAB GVL / Additional Consent fetches.
 public protocol SessionTransport: Sendable {
     func fetchInit(_ query: SessionInitQuery) async throws -> SessionInitOutput
     func fetchState(_ request: SessionStateRequest) async throws -> SessionWireState
     func sendCommands(_ batch: SessionCommandBatch) async throws -> SessionCommandsResponse
+    func fetchGVL(vendorIds: [Int]?, url: URL?) async throws -> GlobalVendorList?
+    func fetchAdTechProviders(providerIds: [Int], url: URL?) async throws -> [AdTechProvider]?
     func invalidate()
 }
 
 public extension SessionTransport {
+    func fetchGVL(vendorIds: [Int]?, url: URL?) async throws -> GlobalVendorList? { nil }
+    func fetchAdTechProviders(providerIds: [Int], url: URL?) async throws -> [AdTechProvider]? { nil }
     func invalidate() {}
 }
 
@@ -63,6 +67,9 @@ public extension SessionTransport {
 /// `GET /v1/consent/init`, `POST /v1/consent/state`, `POST /v1/consent/commands`.
 public struct HostedSessionTransport: SessionTransport, Sendable {
     public static let testContextHeader = "x-inth-test-context"
+    public static let defaultGVLEndpoint = URL(string: "https://gvl.inth.app")!
+    public static let defaultAdTechProvidersEndpoint = URL(string: "https://gvl.inth.app/additional-consent")!
+    private static let maxQueryIdCount = 500
 
     public let baseURL: URL
     public let property: String
@@ -125,6 +132,78 @@ public struct HostedSessionTransport: SessionTransport, Sendable {
             throw SessionRequestError.from(response: response)
         }
         return try JSONDecoder().decode(SessionCommandsResponse.self, from: response.body)
+    }
+
+    public func fetchGVL(vendorIds: [Int]?, url: URL?) async throws -> GlobalVendorList? {
+        let base = url ?? Self.defaultGVLEndpoint
+        let requestURL: URL
+        if let vendorIds {
+            let sorted = Array(Set(vendorIds.filter { $0 > 0 })).sorted()
+            if !sorted.isEmpty, sorted.count <= Self.maxQueryIdCount,
+               var components = URLComponents(url: base, resolvingAgainstBaseURL: false)
+            {
+                var items = components.queryItems ?? []
+                items.append(URLQueryItem(name: "vendorIds", value: sorted.map(String.init).joined(separator: ",")))
+                components.queryItems = items
+                requestURL = components.url ?? base
+            } else {
+                requestURL = base
+            }
+        } else {
+            requestURL = base
+        }
+        let response = try await client.send(HTTPRequest(
+            method: .get,
+            url: requestURL,
+            headers: ["accept": "application/json"],
+            body: nil
+        ))
+        if response.status == 204 { return nil }
+        guard (200 ..< 300).contains(response.status) else {
+            throw SessionRequestError.from(response: response)
+        }
+        guard let parsed = InthJSON.parse(response.body) else { return nil }
+        return GlobalVendorList.read(from: parsed)
+    }
+
+    public func fetchAdTechProviders(providerIds: [Int], url: URL?) async throws -> [AdTechProvider]? {
+        let sorted = Array(Set(providerIds.filter { $0 > 0 })).sorted()
+        if sorted.isEmpty { return [] }
+        let base = url ?? Self.defaultAdTechProvidersEndpoint
+        let requestURL: URL
+        if sorted.count <= Self.maxQueryIdCount,
+           var components = URLComponents(url: base, resolvingAgainstBaseURL: false)
+        {
+            var items = components.queryItems ?? []
+            items.append(URLQueryItem(name: "ids", value: sorted.map(String.init).joined(separator: ",")))
+            components.queryItems = items
+            requestURL = components.url ?? base
+        } else {
+            requestURL = base
+        }
+        let response = try await client.send(HTTPRequest(
+            method: .get,
+            url: requestURL,
+            headers: ["accept": "application/json"],
+            body: nil
+        ))
+        guard (200 ..< 300).contains(response.status) else {
+            throw SessionRequestError.from(response: response)
+        }
+        guard let parsed = InthJSON.parse(response.body) else { return nil }
+        if let list = AdditionalConsent.providers(parsed) {
+            let allowed = Set(sorted)
+            return list.filter { allowed.contains($0.id) }
+        }
+        if let providersObj = parsed["providers"]?.objectValue {
+            let allowed = Set(sorted)
+            let items: [JSONValue] = providersObj.values.filter { entry in
+                guard let id = entry["id"]?.intValue else { return false }
+                return allowed.contains(Int(id))
+            }
+            return AdditionalConsent.providers(.array(items))
+        }
+        return nil
     }
 
     private func baseHeaders(withBody: Bool, includeTestContext: Bool) -> [String: String] {

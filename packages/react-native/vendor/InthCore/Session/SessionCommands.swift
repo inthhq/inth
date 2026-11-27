@@ -570,6 +570,52 @@ enum SessionCommands {
             + grantAct(keptOn, control: controlId)
     }
 
+    /// Repeat save for adapter-only changes (e.g. TCF vendor toggles when no mapped
+    /// category changed): emits one act repeating the granted switches (or refused
+    /// switches when none are granted) so the command carries the new adapter record.
+    static func repeatSaveActs(
+        _ policy: Policy.ResolvedPolicy,
+        state: Policy.SessionState,
+        env: Policy.Envelope,
+        draft: [(id: String, value: Bool)],
+        controlId: String = "save"
+    ) -> [SessionActDraft] {
+        var on: [SessionDecision] = []
+        var off: [SessionDecision] = []
+        for (id, value) in draft {
+            guard let control = env.controls.first(where: { $0.id == id }), !isDisabled(control) else {
+                continue
+            }
+            let decisions = switchDecisions(policy, state: state, env: env, control: control, value: value)
+            if value {
+                on.append(contentsOf: decisions)
+            } else {
+                off.append(contentsOf: decisions)
+            }
+        }
+        if !on.isEmpty {
+            return grantAct(on, control: controlId)
+        }
+        if !off.isEmpty {
+            let refused = unique(off.map {
+                SessionDecision(
+                    operation: $0.operation,
+                    purpose: $0.purpose,
+                    value: false,
+                    constraintSources: $0.constraintSources,
+                    activity: $0.activity
+                )
+            })
+            return [SessionActDraft(
+                action: .refuse,
+                target: decisionsTarget(refused),
+                control: controlId,
+                decisions: refused
+            )]
+        }
+        return []
+    }
+
     static func objectionActs(control: Policy.Control, value: Bool) -> [SessionActDraft] {
         guard case let .objectionSwitch(op, _, _) = control.payload else { return [] }
         return [SessionActDraft(

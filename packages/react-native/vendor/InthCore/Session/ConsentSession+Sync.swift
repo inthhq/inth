@@ -79,7 +79,11 @@ extension ConsentSession {
             default:
                 return .failed(.notInEnvelope)
             }
-            return submitImmediateSync(drafts: rawDrafts.map { SubmittedDraft(draft: $0, view: nil) }, ctx: base)
+            var drafts = rawDrafts.map { SubmittedDraft(draft: $0, view: nil) }
+            if let adapters = pressOptions.adapters, !adapters.isEmpty, !drafts.isEmpty {
+                drafts[drafts.count - 1].draft.adapters = adapters
+            }
+            return submitImmediateSync(drafts: drafts, ctx: base)
         }
     }
 
@@ -95,7 +99,10 @@ extension ConsentSession {
                 return .failure(.policyPending)
             }
             let submitted = saveOptions.draft ?? draft
-            let rawDrafts = SessionCommands.saveActs(policy, state: mirror, env: current, draft: submitted)
+            var rawDrafts = SessionCommands.saveActs(policy, state: mirror, env: current, draft: submitted)
+            if rawDrafts.isEmpty, let adapters = saveOptions.adapters, !adapters.isEmpty, !submitted.isEmpty {
+                rawDrafts = SessionCommands.repeatSaveActs(policy, state: mirror, env: current, draft: submitted)
+            }
             var drafts = rawDrafts.map { SubmittedDraft(draft: $0, view: nil) }
             if let adapters = saveOptions.adapters, !adapters.isEmpty, !drafts.isEmpty {
                 drafts[drafts.count - 1].draft.adapters = adapters

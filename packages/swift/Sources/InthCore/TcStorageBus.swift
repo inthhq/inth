@@ -80,6 +80,26 @@ enum TcStorageBus {
         return values
     }
 
+    /// Derive the `IABTCF_*` storage bus table for a policies session.
+    static func sessionValues(
+        isIAB: Bool,
+        configuration: IABConfiguration?,
+        gvl: GlobalVendorList?,
+        iabConsent: IABCommittedConsent?,
+        policyReady: Bool
+    ) -> [String: TcBusValue] {
+        var values = detection(configuration)
+        if isIAB, let gvl {
+            values[TcStorageBusKeys.policyVersion] = .number(gvl.tcfPolicyVersion)
+        }
+        guard policyReady else { return values }
+        values[TcStorageBusKeys.gdprApplies] = .number(isIAB ? 1 : 0)
+        if isIAB, let saved = iabConsent {
+            values.merge(decisionValues(saved)) { _, new in new }
+        }
+        return values
+    }
+
     /// Derive every consent row from the exact TC bytes, including shaped vendor vectors.
     static func decisionValues(_ saved: IABCommittedConsent) -> [String: TcBusValue] {
         guard case let .decoded(tc) = TcStringWireReader.read(saved.tcString) else { return [:] }

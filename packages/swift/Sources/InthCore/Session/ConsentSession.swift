@@ -178,8 +178,13 @@ public final class ConsentSession: @unchecked Sendable {
     public var currentRecord: StoredStateV4 { lock.withLock { record } }
     public var currentGates: [String: SessionGateResult] { lock.withLock { gates } }
     public var currentGateInput: SessionGateInput? { lock.withLock { gateInput } }
+    public var currentAdapters: [Policy.ResolvedAdapter] { lock.withLock { view?.adapters ?? [] } }
     public var currentStaleRejections: Int { lock.withLock { staleRejections } }
     public var currentOutbox: SessionOutbox { outbox }
+
+    public func currentAdapterRecords(scope: Policy.Scope = .device) -> [Policy.AdapterKind: Policy.StoredAdapterRecord] {
+        lock.withLock { mirror.adapters[scope] }
+    }
 
     public var currentFirstLayer: Policy.FirstLayer {
         lock.withLock { computeFirstLayerLocked() }
@@ -2106,7 +2111,10 @@ public final class ConsentSession: @unchecked Sendable {
                 observed = obs
             }
             let env = seen?.envelope ?? current
-            let rawDrafts = SessionCommands.saveActs(policy, state: mirror, env: env, draft: submitted)
+            var rawDrafts = SessionCommands.saveActs(policy, state: mirror, env: env, draft: submitted)
+            if rawDrafts.isEmpty, let adapters = saveOptions.adapters, !adapters.isEmpty, !submitted.isEmpty {
+                rawDrafts = SessionCommands.repeatSaveActs(policy, state: mirror, env: env, draft: submitted)
+            }
             let expanding = rawDrafts.filter { PolicyStateEngine.classifyAction($0.action) == .expanding }
             let checks: [ViewCheck] = (seen != nil && !expanding.isEmpty)
                 ? [ViewCheck(capture: seen!, drafts: expanding)]

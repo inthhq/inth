@@ -57,4 +57,47 @@ public enum AdditionalConsent {
         return "2~" + grants.sorted().map(String.init).joined(separator: ".")
             + "~dv." + shown.subtracting(grants).sorted().map(String.init).joined(separator: ".")
     }
+
+    /// Decode an ACv2 string (`2~<consented>~dv.<disclosed>`). Returns `nil` for v1 or malformed input.
+    public static func decode(_ value: String) -> (consented: [Int], disclosed: [Int])? {
+        let parts = value.split(separator: "~", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts[0] == "2" else { return nil }
+        func parseIds(_ raw: Substring) -> [Int]? {
+            if raw.isEmpty { return [] }
+            var out: [Int] = []
+            for token in raw.split(separator: ".", omittingEmptySubsequences: false) {
+                guard !token.isEmpty,
+                      let id = Int(token),
+                      id > 0,
+                      id <= 9_007_199_254_740_991,
+                      String(id) == token
+                else { return nil }
+                out.append(id)
+            }
+            return out
+        }
+        guard let consented = parseIds(parts[1]) else { return nil }
+        let disclosedPart = parts[2]
+        let disclosedTail: Substring
+        if disclosedPart == "dv" {
+            disclosedTail = ""
+        } else if disclosedPart.hasPrefix("dv.") {
+            disclosedTail = disclosedPart.dropFirst(3)
+        } else {
+            return nil
+        }
+        guard let disclosedOnly = parseIds(disclosedTail) else { return nil }
+        let sortedConsented = Array(Set(consented)).sorted()
+        let sortedDisclosed = Array(Set(consented).union(disclosedOnly)).sorted()
+        return (consented: sortedConsented, disclosed: sortedDisclosed)
+    }
+
+    /// Narrow an ACv2 string against narrowed TCF purpose consents (Google requires purposes 1, 3, 4).
+    static func narrow(_ acString: String?, purposeConsents: Set<Int>) -> String? {
+        guard let acString, let decoded = decode(acString) else { return nil }
+        if GlobalVendorList.adTechProviderPurposeIds.isSubset(of: purposeConsents) {
+            return acString
+        }
+        return try? encode(consented: [], disclosed: decoded.disclosed, purposeConsents: [])
+    }
 }

@@ -124,10 +124,22 @@ public enum GPPEncoder {
     ///   - gpc: The Global Privacy Control flag.
     /// - Throws: ``FieldOverflow`` when a value does not fit its field.
     public static func encodeUSNational(core: [String: [Int]], gpc: Bool) throws -> String {
+        try encodeUSSection(GPPUSSectionDefinition.usNational, core: core, gpc: gpc)
+    }
+
+    /// Encodes any US section (national or state): the core subsection, plus the GPC subsection
+    /// when `definition.gpc` is `true`.
+    public static func encodeUSSection(
+        _ definition: GPPUSSectionDefinition,
+        core: [String: [Int]],
+        gpc: Bool
+    ) throws -> String {
+        let encodedCore = try encodeSubsection(definition.core, values: core)
+        guard definition.gpc else { return encodedCore }
         var gpcBits: [Bool] = []
         try fixedInteger(GPPUSNational.gpcSubsectionType, bits: 2, into: &gpcBits)
         gpcBits.append(gpc)
-        return try encodeSubsection(GPPUSNational.core, values: core) + "." + compressedBase64URL(gpcBits)
+        return encodedCore + "." + compressedBase64URL(gpcBits)
     }
 
     /// Joins sections into a GPP string behind a header listing their IDs, in
@@ -203,3 +215,137 @@ public enum GPPUSNational {
 
 /// Section ID of IAB TCF EU v2 inside a GPP string.
 public let gppTCFEUSectionID = 2
+
+/// One US GPP section definition (national or state), mirroring `USSectionDefinition`
+/// in `packages/sdk/iab/src/gpp/gpp-sections.model.ts`.
+public struct GPPUSSectionDefinition: Sendable, Equatable {
+    public let id: Int
+    public let prefix: String
+    public let version: Int
+    public let core: [GPPField]
+    public let gpc: Bool
+
+    public init(id: Int, prefix: String, version: Int, core: [GPPField], gpc: Bool) {
+        self.id = id
+        self.prefix = prefix
+        self.version = version
+        self.core = core
+        self.gpc = gpc
+    }
+
+    private static func int(_ name: String) -> GPPField { GPPField(name, bits: 2) }
+    private static func list(_ name: String, _ count: Int) -> GPPField { GPPField(name, bits: 2, count: count) }
+    private static let versionField = GPPField("Version", bits: 6)
+    private static let mspa: [GPPField] = [
+        int("MspaCoveredTransaction"),
+        int("MspaOptOutOptionMode"),
+        int("MspaServiceProviderMode"),
+    ]
+
+    private static func childConsents(_ count: Int) -> GPPField {
+        count == 1
+            ? int("KnownChildSensitiveDataConsents")
+            : list("KnownChildSensitiveDataConsents", count)
+    }
+
+    private static func sharingNoticeLayout(sensitive: Int, children: Int) -> [GPPField] {
+        [
+            versionField,
+            int("SharingNotice"),
+            int("SaleOptOutNotice"),
+            int("TargetedAdvertisingOptOutNotice"),
+            int("SaleOptOut"),
+            int("TargetedAdvertisingOptOut"),
+            list("SensitiveDataProcessing", sensitive),
+            childConsents(children),
+        ] + mspa
+    }
+
+    private static func processingNoticeLayout(
+        sensitive: Int,
+        children: Int,
+        firstNotice: String = "ProcessingNotice"
+    ) -> [GPPField] {
+        [
+            versionField,
+            int(firstNotice),
+            int("SaleOptOutNotice"),
+            int("TargetedAdvertisingOptOutNotice"),
+            int("SaleOptOut"),
+            int("TargetedAdvertisingOptOut"),
+            list("SensitiveDataProcessing", sensitive),
+            childConsents(children),
+            int("AdditionalDataProcessingConsent"),
+        ] + mspa
+    }
+
+    private static func state(
+        _ id: Int,
+        _ prefix: String,
+        _ core: [GPPField],
+        gpc: Bool = true
+    ) -> GPPUSSectionDefinition {
+        GPPUSSectionDefinition(id: id, prefix: prefix, version: 1, core: core, gpc: gpc)
+    }
+
+    public static let usNational = GPPUSSectionDefinition(
+        id: GPPUSNational.id,
+        prefix: GPPUSNational.prefix,
+        version: GPPUSNational.version,
+        core: GPPUSNational.core,
+        gpc: true
+    )
+
+    /// State sections keyed by ISO 3166-2 subdivision code (mirrors `US_STATE_SECTIONS`).
+    public static let states: [String: GPPUSSectionDefinition] = [
+        "CA": state(8, "usca", [
+            versionField,
+            int("SaleOptOutNotice"),
+            int("SharingOptOutNotice"),
+            int("SensitiveDataLimitUseNotice"),
+            int("SaleOptOut"),
+            int("SharingOptOut"),
+            list("SensitiveDataProcessing", 9),
+            list("KnownChildSensitiveDataConsents", 2),
+            int("PersonalDataConsents"),
+        ] + mspa),
+        "VA": state(9, "usva", sharingNoticeLayout(sensitive: 8, children: 1), gpc: false),
+        "CO": state(10, "usco", sharingNoticeLayout(sensitive: 7, children: 1)),
+        "UT": state(11, "usut", [
+            versionField,
+            int("SharingNotice"),
+            int("SaleOptOutNotice"),
+            int("TargetedAdvertisingOptOutNotice"),
+            int("SensitiveDataProcessingOptOutNotice"),
+            int("SaleOptOut"),
+            int("TargetedAdvertisingOptOut"),
+            list("SensitiveDataProcessing", 8),
+            int("KnownChildSensitiveDataConsents"),
+        ] + mspa, gpc: false),
+        "CT": state(12, "usct", sharingNoticeLayout(sensitive: 8, children: 3)),
+        "FL": state(13, "usfl", processingNoticeLayout(sensitive: 8, children: 3), gpc: false),
+        "MT": state(14, "usmt", processingNoticeLayout(sensitive: 8, children: 3, firstNotice: "SharingNotice")),
+        "OR": state(15, "usor", processingNoticeLayout(sensitive: 11, children: 3)),
+        "TX": state(16, "ustx", processingNoticeLayout(sensitive: 8, children: 1)),
+        "DE": state(17, "usde", processingNoticeLayout(sensitive: 9, children: 5)),
+        "IA": state(18, "usia", [
+            versionField,
+            int("ProcessingNotice"),
+            int("SaleOptOutNotice"),
+            int("TargetedAdvertisingOptOutNotice"),
+            int("SensitiveDataOptOutNotice"),
+            int("SaleOptOut"),
+            int("TargetedAdvertisingOptOut"),
+            list("SensitiveDataProcessing", 8),
+            int("KnownChildSensitiveDataConsents"),
+        ] + mspa),
+        "NE": state(19, "usne", processingNoticeLayout(sensitive: 8, children: 1)),
+        "NH": state(20, "usnh", processingNoticeLayout(sensitive: 8, children: 3)),
+        "NJ": state(21, "usnj", processingNoticeLayout(sensitive: 10, children: 5)),
+        "TN": state(22, "ustn", processingNoticeLayout(sensitive: 8, children: 1)),
+        "MN": state(23, "usmn", processingNoticeLayout(sensitive: 8, children: 1)),
+    ]
+
+    /// All US section IDs (national + all supported states), ascending.
+    public static let allSectionIDs: [Int] = ([usNational.id] + states.values.map(\.id)).sorted()
+}
