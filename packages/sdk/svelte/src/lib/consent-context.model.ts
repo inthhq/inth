@@ -55,6 +55,7 @@ export interface SvelteIABState extends KernelIABState {
 
 export interface ConsentManagerState extends Pick<
 	ConsentSnapshot,
+	| 'explicitChoice'
 	| 'effectivePermissions'
 	| 'firstLayer'
 	| 'gates'
@@ -63,6 +64,7 @@ export interface ConsentManagerState extends Pick<
 	| 'wording'
 	| 'signals'
 	| 'promptRequirement'
+	| 'noticeDismissal'
 	| 'privacySignals'
 	| 'restrictions'
 	| 'nextDeadline'

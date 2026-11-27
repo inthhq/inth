@@ -75,10 +75,7 @@ import type { InthResolvedOptions, InthSharedOptions } from './inth-options';
 import { isIABConfigured } from './lazy-create-iab';
 import { SERVER_STATE_GATE, SERVER_STATE_KEY } from './server-state-gate';
 import { assertRemovedOptionsAbsent } from './session-contract';
-import {
-	firstPaintToSnapshot,
-	hasInFirstPaint,
-} from './session-first-paint';
+import { firstPaintToSnapshot, hasInFirstPaint } from './session-first-paint';
 import type { SessionFirstPaintBoot } from './session-first-paint';
 import {
 	resolveSessionDeclaredVendors,
@@ -337,8 +334,21 @@ export class ConsentManager {
 	/** Staged vendor grants of the draft. Same as `draft.vendors`. */
 	readonly selectedVendors: Signal<Readonly<Record<string, boolean>>>;
 
+	/**
+	 * The visitor's recorded choice from the policies session, or `null` until
+	 * the visitor acts (defaults and browser signals such as Global Privacy
+	 * Control leave this `null`).
+	 */
+	readonly explicitChoice: Signal<ConsentSnapshot['explicitChoice']>;
 	/** What each purpose is allowed to do now (`effectivePermissions[p]`). */
-	readonly effectivePermissions: Signal<ConsentSnapshot['effectivePermissions']>;
+	readonly effectivePermissions: Signal<
+		ConsentSnapshot['effectivePermissions']
+	>;
+	/**
+	 * The stored record that the visitor dismissed a notice (`dismissedAt` and
+	 * notice version fingerprint), or `null` until a notice is dismissed.
+	 */
+	readonly noticeDismissal: Signal<ConsentSnapshot['noticeDismissal']>;
 	/** Merged opt-out display state and receipt derived from the policies session. */
 	readonly optOutState: Signal<OptOutState>;
 	/** GPC and other privacy signals. */
@@ -392,7 +402,12 @@ export class ConsentManager {
 
 		this.#owned =
 			external === undefined
-				? this.#createDeferred(options, transferState, storedBoot, initialFirstPaint)
+				? this.#createDeferred(
+						options,
+						transferState,
+						storedBoot,
+						initialFirstPaint
+					)
 				: undefined;
 		const runtime = (external ?? this.#owned) as ConsentRuntime;
 		this.runtime = runtime;
@@ -447,8 +462,9 @@ export class ConsentManager {
 		this.firstLayer = computed(() => snapshot().firstLayer ?? 'none');
 		this.gates = computed(
 			() =>
-				(snapshot().gates as ReadonlyMap<string, SessionGateResult> | undefined) ??
-				new Map<string, SessionGateResult>()
+				(snapshot().gates as
+					| ReadonlyMap<string, SessionGateResult>
+					| undefined) ?? new Map<string, SessionGateResult>()
 		);
 		this.signals = computed(() => snapshot().signals);
 		this.wording = computed(() => snapshot().wording);
@@ -480,7 +496,8 @@ export class ConsentManager {
 			}
 			return policy.operations.some(
 				(op) =>
-					!op.synthetic || op.purposes.some((purpose) => purpose !== 'necessary')
+					!op.synthetic ||
+					op.purposes.some((purpose) => purpose !== 'necessary')
 			);
 		});
 		this.hasConsentPreferences = computed(() => {
@@ -507,7 +524,9 @@ export class ConsentManager {
 		this.selectedConsentTypes = this.draft.values;
 		this.selectedVendors = this.draft.vendors;
 
+		this.explicitChoice = field('explicitChoice');
 		this.effectivePermissions = field('effectivePermissions');
+		this.noticeDismissal = field('noticeDismissal');
 		this.optOutState = computed(() => {
 			const s = snapshot();
 			const liveSession = getKernelSession(this.#kernel());
@@ -816,7 +835,8 @@ export class ConsentManager {
 			const engine = await importEngine();
 			return () => engine.createEngine(read());
 		};
-		const boot: ConsentBoot = storedBoot ?? (initialFirstPaint ? { fp: initialFirstPaint } : {});
+		const boot: ConsentBoot =
+			storedBoot ?? (initialFirstPaint ? { fp: initialFirstPaint } : {});
 		const deferred = createDeferredRuntime({ boot, loadEngine, options: read });
 
 		if (this.#browser && !storedBoot) {
@@ -847,7 +867,10 @@ export class ConsentManager {
 			});
 			this.#snapshot.set(nextSnapshot);
 			const { planServerBoot } = await import('./deferred/plan-server-boot');
-			transferState.set(BOOT_STATE_KEY, planServerBoot(fp, untracked(this.#options)));
+			transferState.set(
+				BOOT_STATE_KEY,
+				planServerBoot(fp, untracked(this.#options))
+			);
 		};
 		const immediate = transferState.get(SERVER_STATE_KEY, null);
 		if (immediate) {
@@ -872,7 +895,12 @@ export class ConsentManager {
 		const emit = (snapshot: ConsentSnapshot) => {
 			// On server before the engine runs, keep a first-paint snapshot set by `#prepareServerBoot`.
 			const fp = untracked(this.#firstPaint);
-			if (!this.#browser && fp && !snapshot.policy && snapshot.externalPermissions === undefined) {
+			if (
+				!this.#browser &&
+				fp &&
+				!snapshot.policy &&
+				snapshot.externalPermissions === undefined
+			) {
 				return;
 			}
 			this.#snapshot.set(snapshot);
