@@ -888,7 +888,7 @@ export const envelope = function envelope(
 		});
 	}
 	const body: Omit<Envelope, 'hash'> = {
-		blocking: policy.block && duties.pageBlocking === 'allowed',
+		blocking: policy.block === true && duties.pageBlocking === 'allowed',
 		container: policy.container,
 		controls: b.controls,
 		edgeStyle: policy.edgeStyle,

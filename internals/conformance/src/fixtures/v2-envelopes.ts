@@ -113,11 +113,16 @@ export type V2Language = 'en' | 'es';
 /**
  * The site's layout as `/init` carries it (project `presentation`).
  * `close: true` gives the first layer a Close control; absent, it has none.
+ * `block` and `preselected` default to `false` and `[]`.
  */
 export type V2Presentation = Omit<
 	V3InitOutput['policy']['presentation'],
-	'close'
-> & { close?: boolean };
+	'block' | 'close' | 'preselected'
+> & {
+	block?: boolean;
+	close?: boolean;
+	preselected?: V3InitOutput['policy']['presentation']['preselected'];
+};
 
 /** The rights and constraints every place below can show, for the template set. */
 const ccpaRight: V3InitOutput['policy']['rights'][number] = {
@@ -453,7 +458,9 @@ export const v2InitFor = function v2InitFor(
 			coverage: { status: 'active', territory },
 			hash: `policy:${place.toLowerCase()}`,
 			presentation: {
+				block: false,
 				close: false,
+				preselected: [],
 				...(presentation ?? PLACE_PRESENTATION[place]),
 			},
 		},

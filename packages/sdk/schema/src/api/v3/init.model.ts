@@ -160,16 +160,19 @@ export const V3_DEFAULT_CONTAINER: Readonly<V3Container> = Object.freeze({
 
 /** Per-place layout resolved onto the policy (covered by `policy.hash`). */
 export const v3PresentationSchema = v.object({
-	block: v.boolean(),
+	block: v.optional(v.boolean(), false),
 	close: v.boolean(),
 	container: v3ContainerSchema,
 	edgeStyle: v.picklist(CONSENT_EDGE_STYLES),
-	preselected: v.pipe(
-		v.array(v3OptionalPurposeSchema),
-		v.check(
-			(list) => new Set(list).size === list.length,
-			'preselected must not contain duplicates'
-		)
+	preselected: v.optional(
+		v.pipe(
+			v.array(v3OptionalPurposeSchema),
+			v.check(
+				(list) => new Set(list).size === list.length,
+				'preselected must not contain duplicates'
+			)
+		),
+		() => []
 	),
 });
 
