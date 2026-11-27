@@ -134,6 +134,7 @@ export const COMPILE_ERROR_CODES = [
 	'deadline-inverted',
 	'gpc-without-right',
 	'invalid-id',
+	'adapter-conflict',
 	'adapter-unrepresentable',
 	'invalid-adapter-options',
 	'unmapped-operation',

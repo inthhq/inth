@@ -782,7 +782,7 @@ export interface ResolveDetail {
 	policy: ResolvedPolicy;
 	/** Equally specific conflicts (build errors at compile time). */
 	conflicts: readonly {
-		code: 'term-conflict' | 'presentation-conflict';
+		code: 'term-conflict' | 'presentation-conflict' | 'adapter-conflict';
 		rows: readonly string[];
 	}[];
 }
@@ -1037,7 +1037,7 @@ const resolveContainer = function resolveContainer(
 /**
  * Picks, for each adapter kind, the most specific entry covering `place`
  * (D15, §10.10), sorted by kind; equally specific or incomparable entries
- * with distinct version or options fail `presentation-conflict`.
+ * with distinct version or options fail `adapter-conflict`.
  */
 const resolveAdapters = function resolveAdapters(
 	artifact: Artifact,
@@ -1322,7 +1322,7 @@ export const resolveDetailed = function resolveDetailed(
 	}
 	const resolvedAdapters = resolveAdapters(artifact, place);
 	for (const conflict of resolvedAdapters.conflicts) {
-		conflicts.push({ code: 'presentation-conflict', rows: conflict });
+		conflicts.push({ code: 'adapter-conflict', rows: conflict });
 	}
 
 	const templateSet = input.templateSet ?? null;
