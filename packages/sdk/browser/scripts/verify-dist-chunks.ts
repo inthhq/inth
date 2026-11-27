@@ -365,6 +365,8 @@ const parseChunk = (filePath: string, code: string): ChunkInfo => {
 const resolveRelative = (fromFile: string, specifier: string): string =>
 	resolve(dirname(fromFile), specifier);
 
+const IIFE_BUNDLE = /^inth(?:\.[^.]+)?\.js$/u;
+
 /**
  * Verify every ESM chunk in `distDir` so no relative import, re-export, or
  * namespace property read fails to resolve at runtime.
@@ -374,7 +376,7 @@ export const verifyDistChunks = function verifyDistChunks(
 ): string[] {
 	const absDir = resolve(distDir);
 	const files = readdirSync(absDir)
-		.filter((name) => name.endsWith('.js'))
+		.filter((name) => name.endsWith('.js') && !IIFE_BUNDLE.test(name))
 		.map((name) => join(absDir, name));
 
 	const chunks = new Map<string, ChunkInfo>();
