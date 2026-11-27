@@ -679,7 +679,9 @@
 								"legacy": false,
 								"operation": "purpose:marketing",
 								"purpose": "marketing",
-								"scope": "device"
+								"requestId": "id-0003",
+								"scope": "device",
+								"seq": 1
 							},
 							{
 								"actor": "subject",
@@ -688,7 +690,9 @@
 								"legacy": false,
 								"operation": "purpose:measurement",
 								"purpose": "measurement",
-								"scope": "device"
+								"requestId": "id-0003",
+								"scope": "device",
+								"seq": 1
 							}
 						],
 						"notices": [],
@@ -736,16 +740,16 @@
 							"by": "subject",
 							"requestId": "id-0003",
 							"scope": "device",
-							"target": "purpose:marketing",
-							"seq": 1
+							"seq": 1,
+							"target": "purpose:marketing"
 						},
 						{
 							"at": "2026-06-01T00:00:00.000Z",
 							"by": "subject",
 							"requestId": "id-0003",
 							"scope": "device",
-							"target": "purpose:measurement",
-							"seq": 2
+							"seq": 1,
+							"target": "purpose:measurement"
 						}
 					],
 					"lastApplied": {
@@ -757,12 +761,12 @@
 					"pendingLifts": [],
 					"refusals": [],
 					"revisions": {
-						"device": "r2",
+						"device": "r1",
 						"known-person": "root"
 					},
 					"rights": [],
 					"seen": [],
-					"seq": 2,
+					"seq": 1,
 					"signals": []
 				},
 				"status": "ready",
@@ -1105,7 +1109,9 @@
 								"migratedVendorDenial": false,
 								"operation": "purpose:marketing",
 								"purpose": "marketing",
-								"scope": "device"
+								"requestId": "id-0003",
+								"scope": "device",
+								"seq": 1
 							},
 							{
 								"at": "2026-06-01T00:00:00.000Z",
@@ -1113,7 +1119,9 @@
 								"migratedVendorDenial": false,
 								"operation": "purpose:measurement",
 								"purpose": "measurement",
-								"scope": "device"
+								"requestId": "id-0003",
+								"scope": "device",
+								"seq": 1
 							}
 						],
 						"revision": "r1",
@@ -1164,24 +1172,24 @@
 							"at": "2026-06-01T00:00:00.000Z",
 							"requestId": "id-0003",
 							"scope": "device",
-							"target": "purpose:marketing",
-							"seq": 1
+							"seq": 1,
+							"target": "purpose:marketing"
 						},
 						{
 							"at": "2026-06-01T00:00:00.000Z",
 							"requestId": "id-0003",
 							"scope": "device",
-							"target": "purpose:measurement",
-							"seq": 2
+							"seq": 1,
+							"target": "purpose:measurement"
 						}
 					],
 					"revisions": {
-						"device": "r2",
+						"device": "r1",
 						"known-person": "root"
 					},
 					"rights": [],
 					"seen": [],
-					"seq": 2,
+					"seq": 1,
 					"signals": []
 				},
 				"status": "ready",
@@ -2265,7 +2273,9 @@
 							{
 								"at": "2026-06-01T00:00:00.000Z",
 								"eventId": "id-0003",
+								"requestId": "id-0003",
 								"scope": "device",
+								"seq": 1,
 								"target": "operation:chat"
 							}
 						],
@@ -2649,14 +2659,14 @@
 					"lifts": {},
 					"property": "app.example",
 					"receiptKeys": [],
-					"revision": "root",
+					"revision": "r1",
 					"server": {
 						"grants": [],
 						"notices": [],
 						"objections": [],
 						"pendingLifts": [],
 						"refusals": [],
-						"revision": "root",
+						"revision": "r1",
 						"revisions": {
 							"device": "root",
 							"known-person": "root"
@@ -2665,7 +2675,7 @@
 						"signals": []
 					},
 					"signals": {},
-					"stateGen": 0,
+					"stateGen": 1,
 					"subject": {
 						"subjectId": "id-0002"
 					},
@@ -2700,7 +2710,7 @@
 					"refusals": [],
 					"revisions": {
 						"device": "root",
-						"known-person": "root"
+						"known-person": "r1"
 					},
 					"rights": [],
 					"seen": [],
@@ -3015,7 +3025,9 @@
 								"legacy": false,
 								"operation": "purpose:measurement",
 								"purpose": "measurement",
-								"scope": "device"
+								"requestId": "id-0003",
+								"scope": "device",
+								"seq": 1
 							}
 						],
 						"notices": [],
@@ -3063,8 +3075,8 @@
 							"by": "subject",
 							"requestId": "id-0003",
 							"scope": "device",
-							"target": "purpose:measurement",
-							"seq": 1
+							"seq": 1,
+							"target": "purpose:measurement"
 						}
 					],
 					"lastApplied": {
@@ -3413,7 +3425,9 @@
 								"legacy": false,
 								"operation": "purpose:marketing",
 								"purpose": "marketing",
-								"scope": "device"
+								"requestId": "id-0003",
+								"scope": "device",
+								"seq": 1
 							},
 							{
 								"actor": "subject",
@@ -3422,7 +3436,9 @@
 								"legacy": false,
 								"operation": "purpose:measurement",
 								"purpose": "measurement",
-								"scope": "device"
+								"requestId": "id-0003",
+								"scope": "device",
+								"seq": 1
 							}
 						],
 						"notices": [],
@@ -3470,16 +3486,16 @@
 							"by": "subject",
 							"requestId": "id-0003",
 							"scope": "device",
-							"target": "purpose:marketing",
-							"seq": 1
+							"seq": 1,
+							"target": "purpose:marketing"
 						},
 						{
 							"at": "2026-06-01T00:00:00.000Z",
 							"by": "subject",
 							"requestId": "id-0003",
 							"scope": "device",
-							"target": "purpose:measurement",
-							"seq": 2
+							"seq": 1,
+							"target": "purpose:measurement"
 						}
 					],
 					"lastApplied": {
@@ -3491,12 +3507,12 @@
 					"pendingLifts": [],
 					"refusals": [],
 					"revisions": {
-						"device": "r2",
+						"device": "r1",
 						"known-person": "root"
 					},
 					"rights": [],
 					"seen": [],
-					"seq": 2,
+					"seq": 1,
 					"signals": []
 				},
 				"status": "refreshing",
@@ -4690,8 +4706,10 @@
 								"firstSeenAt": "2026-06-01T00:00:00.000Z",
 								"liftedAt": null,
 								"liftedRevision": null,
+								"requestId": "id-0003",
 								"right": "xt:opt-out-share",
 								"scope": "device",
+								"seq": 1,
 								"signal": "gpc",
 								"status": "active"
 							}
@@ -4748,11 +4766,11 @@
 						{
 							"activity": "share",
 							"firstSeenAt": "2026-06-01T00:00:00.000Z",
-							"requestId": "signal:share|xt:opt-out-share|device|2026-06-01T00:00:00.000Z",
+							"requestId": "id-0003",
 							"right": "xt:opt-out-share",
 							"scope": "device",
-							"signal": "gpc",
-							"seq": 1
+							"seq": 1,
+							"signal": "gpc"
 						}
 					]
 				},

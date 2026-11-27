@@ -61,6 +61,10 @@ export interface PressOptions {
 export interface SessionCapture {
 	readonly envelope: Envelope;
 	readonly expected: string;
+	readonly observed: {
+		readonly revisions: Readonly<Record<SessionScope, string>>;
+		readonly pending: readonly string[];
+	};
 	/** The restrictions the view showed; only another one overtakes a choice made in it. */
 	readonly restrictions: readonly string[];
 	readonly policy: string | undefined;
@@ -187,7 +191,7 @@ export interface ConsentSession {
 	save: (options?: SaveOptions) => Promise<PressResult>;
 	dismiss: (
 		how: 'close' | 'continue',
-		options?: Pick<PressOptions, 'source' | 'actionAt'>
+		options?: Pick<PressOptions, 'source' | 'actionAt' | 'view'>
 	) => Promise<PressResult>;
 	acknowledge: (
 		options?: PressOptions & { notice?: string }

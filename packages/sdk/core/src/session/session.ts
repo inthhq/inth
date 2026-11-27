@@ -67,6 +67,7 @@ import {
 	isV3AgeRange,
 	V3_BATCH_MAX_BYTES,
 	V3_ENVELOPE_BODY_MAX_BYTES,
+	V3_SHOWN_MAX_PENDING,
 } from '@inth/sdk-schema/v3';
 
 import { warnInDevelopment } from '../libs/is-production';
@@ -135,6 +136,7 @@ import {
 	decodeRecordV4,
 	emptyRecordV4,
 	encodeRecordV4Cookie,
+	isValidObserved,
 	RECORD_V4_KEY,
 	TEST_RECORD_V4_KEY,
 } from './record-v4.model';
@@ -263,6 +265,11 @@ export interface SessionCapture {
 	/** The revision (or `pending:<requestId>`) an expansion from this view expects. */
 	readonly expected: string;
 	/**
+	 * Server-confirmed per-scope revisions and effective pending restrictive
+	 * requestIds the view was built from.
+	 */
+	readonly observed: Observed;
+	/**
 	 * Every restriction the mirror held: requestIds (and the server's
 	 * eventIds) of refusals, objections and rights, and signal bindings with
 	 * when they were first seen. Only a restriction outside these overtakes
@@ -379,7 +386,7 @@ export interface ConsentSession {
 	save: (options?: SaveOptions) => Promise<PressResult>;
 	dismiss: (
 		how: 'close' | 'continue',
-		options?: Pick<PressOptions, 'source' | 'actionAt'>
+		options?: Pick<PressOptions, 'source' | 'actionAt' | 'view'>
 	) => Promise<PressResult>;
 	acknowledge: (options?: AcknowledgeOptions) => Promise<PressResult>;
 	/** Two-step lifts of this scope waiting for `confirm`, inside their window. */
@@ -2962,6 +2969,8 @@ const recompute = function recompute(
 		const { requestId } = queued.command;
 		applied.add(requestId);
 		if (
+			effective &&
+			isRestrictive(queued) &&
 			(isOpen(queued) || core.retained.has(queued.command.idempotencyKey)) &&
 			!pendingSeen.has(requestId)
 		) {
@@ -3826,14 +3835,26 @@ const expectedRevisionFor = function expectedRevisionFor(
 		: (core.server?.revision ?? 'root');
 };
 
+/** Per-draft captured view override for saves spanning multiple views. */
+interface DraftView {
+	env: Envelope;
+	expectedRevision: string;
+	observed: Observed;
+}
+
+type SubmittedDraft = ActDraft & { view?: DraftView };
+
 /**
  * `pending:<requestId>` is valid only while that act is unacknowledged
  * (§10.6); once the server answered it, an act built now expects the
- * revision it produced (step 2 expects step 1's, api.md §4.6).
+ * revision it produced (from this tab's acknowledgement or from the row's
+ * server `seq`), else `fallback` (the view's own server-confirmed revision
+ * for its scope, never a newer revision).
  */
 const resolveExpected = function resolveExpected(
 	core: Core,
-	expected: string
+	expected: string,
+	fallback: string
 ): string {
 	if (!expected.startsWith('pending:')) {
 		return expected;
@@ -3842,7 +3863,12 @@ const resolveExpected = function resolveExpected(
 	if (openActs(core).some((a) => a.command.requestId === ref)) {
 		return expected;
 	}
-	return core.resulting.get(ref) ?? core.server?.revision ?? 'root';
+	const resulting = core.resulting.get(ref);
+	if (resulting !== undefined) {
+		return resulting;
+	}
+	const seq = serverSeqOf(core.server, ref);
+	return seq === null ? fallback : `r${seq}`;
 };
 
 /** Interactive fields (api.md §4.1): source, control, envelope, view revision, wording. */
@@ -3850,7 +3876,8 @@ const addInteractive = function addInteractive(
 	core: Core,
 	command: V3WireCommand,
 	control: string,
-	ctx: BuildContext
+	ctx: BuildContext,
+	storeBody = true
 ): void {
 	if (ctx.source === 'signal' || ctx.env === null) {
 		command.source = 'signal';
@@ -3868,7 +3895,9 @@ const addInteractive = function addInteractive(
 	if (wording) {
 		command.wording = wording;
 	}
-	core.bodies.set(ctx.env.hash, ctx.env);
+	if (storeBody) {
+		core.bodies.set(ctx.env.hash, ctx.env);
+	}
 };
 
 const addDraftFields = function addDraftFields(
@@ -3922,35 +3951,49 @@ const shownFor = (core: Core): QueuedActView => {
 	};
 };
 
+const PREVIEW_UUID = '00000000-0000-0000-0000-000000000000';
+
 /** Builds one act; its digest is computed once here and never again (§3.6 rule 1). */
 const buildAct = function buildAct(
 	core: Core,
-	draft: ActDraft,
-	ctx: BuildContext
+	draft: SubmittedDraft,
+	ctx: BuildContext,
+	preview = false
 ): QueuedAct {
-	const requestId = ctx.requestId ?? core.uuid();
+	const actCtx: BuildContext =
+		draft.view === undefined
+			? ctx
+			: {
+					...ctx,
+					env: draft.view.env,
+					expectedRevision: draft.view.expectedRevision,
+					observed: draft.view.observed,
+				};
+	const requestId = actCtx.requestId ?? (preview ? PREVIEW_UUID : core.uuid());
 	const occurredAt =
-		ctx.actionAt === undefined
+		actCtx.actionAt === undefined
 			? core.clock.now()
-			: new Date(ctx.actionAt).toISOString();
+			: new Date(actCtx.actionAt).toISOString();
+	const actObserved = observedFor(core, actCtx);
 	const command: V3WireCommand = {
 		action: draft.action,
-		actor: ctx.actor,
+		actor: actCtx.actor,
 		expectedRevision: resolveExpected(
 			core,
-			ctx.expectedRevision ?? expectedRevisionFor(core, draft.action)
+			actCtx.expectedRevision ?? expectedRevisionFor(core, draft.action),
+			actObserved.revisions[actCtx.scope]
 		),
-		idempotencyKey: core.uuid(),
+		idempotencyKey: preview ? PREVIEW_UUID : core.uuid(),
 		kind: commandKind(draft.action, draft.target, draft.control),
 		occurredAt,
 		requestId,
-		scope: ctx.scope,
+		scope: actCtx.scope,
 		target: draft.target,
 	};
-	addInteractive(core, command, draft.control, ctx);
+	addInteractive(core, command, draft.control, actCtx, !preview);
 	addDraftFields(command, draft);
-	if (draft.action === 'acknowledge' && ctx.notice !== undefined) {
-		command.notice = ctx.notice.version;
+	if (draft.action === 'acknowledge' && actCtx.notice !== undefined) {
+		command.notice = actCtx.notice.version;
 	}
 	const backendFree = core.transport === null;
 	const act: QueuedAct = {
@@ -3959,19 +4002,19 @@ const buildAct = function buildAct(
 		clearGen: core.clearGen,
 		command,
 		createdAt: core.clock.nowMs(),
-		digest: digest('command', command),
+		digest: preview ? 'command:preview' : digest('command', command),
 		envelopeHash: command.envelope ?? null,
 		nextAt: 0,
-		observed: observedFor(core, ctx),
-		observedSignals: observedSignalsOf(ctx.gpc),
+		observed: actObserved,
+		observedSignals: observedSignalsOf(actCtx.gpc),
 		property: core.options.property ?? null,
 		shown: shownFor(core),
 		status: 'queued',
 		subjectId: core.subjectId,
 		v: 2,
 	};
-	if (draft.action === 'acknowledge' && ctx.notice !== undefined) {
-		act.noticeId = ctx.notice.id;
+	if (draft.action === 'acknowledge' && actCtx.notice !== undefined) {
+		act.noticeId = actCtx.notice.id;
 	}
 	if (backendFree) {
 		// Offline and testing modes send nothing, now or on a later hosted visit (§3.10).
@@ -4023,6 +4066,8 @@ const queueSignals = function queueSignals(core: Core): Set<string> {
 				actor: { type: 'subject' },
 				env: null,
 				gpc,
+				// Restrictive system signal never needs shown.pending and must never be blocked by a full queue.
+				observed: { pending: [], revisions: confirmedRevisions(core) },
 				scope: 'device',
 				source: 'signal',
 			}
@@ -4172,16 +4217,21 @@ const captureOf = function captureOf(
 		authority: authorityFor(core, actor, scope),
 		envelope: env,
 		expected: expectedRevisionFor(core, 'grant'),
+		observed: core.envelopeObserved.get(env) ?? currentObserved(core),
 		restrictions: [...restrictions],
 	};
 };
+
+/** The observation a captured view carries, or `null` when it cannot be honoured. */
+const observedOfCapture = (core: Core, view: SessionCapture): Observed | null =>
+	core.envelopeObserved.get(view.envelope) ??
+	(isValidObserved(view.observed) ? view.observed : null);
 
 /**
  * §3.4 rule 3: whether an expansion chosen in `seen` no longer stands. It
  * does not when the session's policy, wording, account or authority moved
  * on since that view, or the mirror holds a restriction covering one of its
- * targets that the view did not show, whatever the switch shows now. A
- * restriction is the same one once acknowledged, under the server's eventId.
+ * targets that the view did not show, whatever the switch shows now.
  */
 const overtaken = function overtaken(
 	core: Core,
@@ -4272,27 +4322,93 @@ const staleCheck = function staleCheck(
 	};
 };
 
+/**
+ * Whether every draft can be serialized into a valid single-act wire batch
+ * without exceeding `V3_SHOWN_MAX_PENDING` or `V3_BATCH_MAX_BYTES`. Pure:
+ * never mutates `core.bodies` or consumes `core.uuid()`.
+ */
+const draftsFitBatch = function draftsFitBatch(
+	core: Core,
+	drafts: readonly SubmittedDraft[],
+	ctx: Omit<BuildContext, 'gpc'>,
+	observed: Observed
+): boolean {
+	if (core.transport === null || drafts.length === 0) {
+		return true;
+	}
+	const gpc = (core.options.readGpc ?? readGpc)();
+	for (const draft of drafts) {
+		const act = buildAct(core, draft, { ...ctx, gpc, observed }, true);
+		if (act.observed.pending.length > V3_SHOWN_MAX_PENDING) {
+			return false;
+		}
+		const { request } = batchRequest(core, [act], act);
+		const env = draft.view?.env ?? ctx.env;
+		if (
+			request.envelopeBody === undefined &&
+			env !== null &&
+			(needsBody(core, env.hash) || act.observed.pending.length > 0)
+		) {
+			request.envelopeBody = env;
+		}
+		if (jsonBytes(request) > V3_BATCH_MAX_BYTES) {
+			return false;
+		}
+	}
+	return true;
+};
+
+const flushStale = async function flushStale(core: Core): Promise<PressResult> {
+	await flush(core).catch(() => undefined);
+	return { ok: false, reason: 'stale-view' };
+};
+
+const submitImmediate = async function submitImmediate(
+	core: Core,
+	drafts: readonly SubmittedDraft[],
+	notExpanding: readonly SubmittedDraft[],
+	ctx: Omit<BuildContext, 'gpc'>,
+	observed: Observed,
+	refusal: PressFailure | null
+): Promise<PressResult> {
+	if (refusal !== null) {
+		if (draftsFitBatch(core, notExpanding, ctx, observed)) {
+			await enqueue(core, notExpanding, { ...ctx, observed });
+		}
+		return { ok: false, reason: refusal };
+	}
+	if (!draftsFitBatch(core, drafts, ctx, observed)) {
+		return flushStale(core);
+	}
+	return {
+		acts: await enqueue(core, drafts, { ...ctx, observed }),
+		ok: true,
+	};
+};
+
 const submit = async function submit(
 	core: Core,
-	drafts: readonly ActDraft[],
+	drafts: readonly SubmittedDraft[],
 	ctx: Omit<BuildContext, 'gpc'>
 ): Promise<PressResult> {
 	if (core.view === null) {
 		return { ok: false, reason: 'policy-pending' };
 	}
+	// Capture the view's observation once before any enqueue or flush; it is
+	// never recomputed afterwards.
+	const observed = observedFor(core, ctx);
 	const expanding = drafts.some(
 		(d) => classifyAction(d.action) === 'expanding'
 	);
 	const notExpanding = () =>
 		drafts.filter((d) => classifyAction(d.action) !== 'expanding');
 	if (ageHeld(core)) {
-		return refuseForAge(core, drafts, ctx);
+		return refuseForAge(core, drafts, { ...ctx, observed });
 	}
 	if (ctx.scope === 'known-person' && core.identityToken === null) {
-		return submitWithoutAccount(core, drafts, ctx);
+		return submitWithoutAccount(core, drafts, { ...ctx, observed });
 	}
 	const viewed = viewAtPress(core);
-	const sameView = () => stillViewed(core, viewed);
 	const remaining = drafts.filter(
 		(d) => classifyAction(d.action) === 'expanding'
 	);
@@ -4311,46 +4427,46 @@ const submit = async function submit(
 		return expired() ? 'step-expired' : null;
 	};
 	if (!waits) {
-		const refusal = expanding ? refused() : null;
-		if (refusal !== null) {
-			await enqueue(core, notExpanding(), ctx);
-			return { ok: false, reason: refusal };
-		}
-		return { acts: await enqueue(core, drafts, ctx), ok: true };
+		return submitImmediate(
+			core,
+			drafts,
+			notExpanding(),
+			ctx,
+			observed,
+			expanding ? refused() : null
+		);
+	}
+	const earlyDrafts = notExpanding();
+	if (!draftsFitBatch(core, earlyDrafts, ctx, observed)) {
+		return flushStale(core);
 	}
 	// The restrictive part goes now, under the view and account pressed (§3.4 rule 2); only the expansion waits.
-	const early = await enqueue(core, notExpanding(), ctx);
+	const early = await enqueue(core, earlyDrafts, { ...ctx, observed });
 	// The expansion keeps the revision it was chosen at, so the server sees what was recorded since (§3.4 rule 1).
 	const last = early.at(-1);
 	const expected =
-		last === undefined
-			? (ctx.expectedRevision ?? pressedIn?.expected)
-			: `pending:${last.requestId}`;
+		ctx.expectedRevision ??
+		(last === undefined ? pressedIn?.expected : `pending:${last.requestId}`);
 	await flush(core).catch(() => undefined);
 	if (ageHeld(core)) {
 		// setAge() while this press waited: nothing expanding is built under the old age's view.
-		return refuseForAge(core, remaining, ctx);
+		return refuseForAge(core, remaining, { ...ctx, observed });
 	}
-	if (!sameView() || stale()) {
+	if (!stillViewed(core, viewed) || stale()) {
 		// A refresh, another language or account, or a restriction recorded while this press waited.
 		return { ok: false, reason: 'stale-view' };
 	}
 	if (expired()) {
 		return { ok: false, reason: 'step-expired' };
 	}
-	const earlyIds = new Set(early.map((a) => a.requestId));
-	const postFlushObserved: Observed = {
-		pending: core.mirrorPending.filter((id) => !earlyIds.has(id)),
-		revisions: confirmedRevisions(core),
-	};
+	const nextCtx = { ...ctx, expectedRevision: expected };
+	if (!draftsFitBatch(core, remaining, nextCtx, observed)) {
+		return { ok: false, reason: 'stale-view' };
+	}
 	return {
 		acts: [
 			...early,
-			...(await enqueue(core, remaining, {
-				...ctx,
-				expectedRevision: expected,
-				observed: ctx.observed ?? postFlushObserved,
-			})),
+			...(await enqueue(core, remaining, { ...nextCtx, observed })),
 		],
 		ok: true,
 	};
@@ -4363,7 +4479,7 @@ const submit = async function submit(
  */
 const refuseForAge = async function refuseForAge(
 	core: Core,
-	drafts: readonly ActDraft[],
+	drafts: readonly SubmittedDraft[],
 	ctx: Omit<BuildContext, 'gpc'>
 ): Promise<PressResult> {
 	const restrictive = drafts.filter(
@@ -4384,7 +4500,7 @@ const refuseForAge = async function refuseForAge(
 
 const enqueue = async function enqueue(
 	core: Core,
-	drafts: readonly ActDraft[],
+	drafts: readonly SubmittedDraft[],
 	ctx: Omit<BuildContext, 'gpc'>
 ): Promise<PressedAct[]> {
 	if (drafts.length === 0) {
@@ -5393,7 +5509,10 @@ const takeBatch = function takeBatch(
 		if (first === undefined) {
 			return null;
 		}
-		if (requestBytes(core, batch) > V3_BATCH_MAX_BYTES) {
+		if (
+			first.observed.pending.length > V3_SHOWN_MAX_PENDING ||
+			requestBytes(core, batch) > V3_BATCH_MAX_BYTES
+		) {
 			rejectAct(core, tx, first, 'too_large');
 			releaseBodies(core, [first.envelopeHash]);
 			continue;
@@ -6165,7 +6284,9 @@ const pressRight = async function pressRight(
 	}
 	const viewed = viewAtPress(p.core);
 	const observed =
-		p.core.envelopeObserved.get(p.env) ?? currentObserved(p.core);
+		p.base.observed ??
+		p.core.envelopeObserved.get(p.env) ??
+		currentObserved(p.core);
 	const lift = await liftDrafts(
 		p.core,
 		p.control,
@@ -6350,14 +6471,24 @@ const press = function press(
 	options: PressOptions = {}
 ): Promise<PressResult> {
 	const policy = core.view?.policy;
-	const env = envelopeFor(core, scope);
-	if (policy === undefined || env === null) {
+	const current = envelopeFor(core, scope);
+	if (policy === undefined || current === null) {
 		return Promise.resolve({ ok: false, reason: 'policy-pending' });
 	}
 	const revision = core.server?.revision ?? 'root';
 	if (options.viewRevision !== undefined && options.viewRevision !== revision) {
 		return Promise.resolve({ ok: false, reason: 'stale-view' });
 	}
+	const { view } = options;
+	let capturedObserved: Observed | undefined;
+	if (view !== undefined) {
+		const resolved = observedOfCapture(core, view);
+		if (resolved === null) {
+			return Promise.resolve({ ok: false, reason: 'stale-view' });
+		}
+		capturedObserved = resolved;
+	}
+	const env = view?.envelope ?? current;
 	const control = findControl(env, controlId);
 	if (control === undefined) {
 		return Promise.resolve({ ok: false, reason: 'not-in-envelope' });
@@ -6369,17 +6500,18 @@ const press = function press(
 		actionAt: options.actionAt,
 		actor,
 		env,
+		expectedRevision: view?.expected,
+		observed: capturedObserved,
 		pressed: control,
 		scope,
 		source: options.source ?? 'custom-ui',
 	};
-	if (options.view !== undefined) {
+	if (view !== undefined) {
 		// Accept-all is checked for what the one the person saw grants.
-		const seen = findControl(options.view.envelope, control.id);
 		base.views = [
-			control.kind === 'accept-all' && seen !== undefined
-				? { capture: options.view, drafts: acceptAllActs(policy, seen) }
-				: { capture: options.view },
+			control.kind === 'accept-all'
+				? { capture: view, drafts: acceptAllActs(policy, control) }
+				: { capture: view },
 		];
 	}
 	return pressControl({ actor, base, control, core, env, options, policy });
@@ -6687,28 +6819,184 @@ const retryClearQuietly = async function retryClearQuietly(
 // ---------------------------------------------------------------------------
 // Facade
 
-/** Each switch turned on, checked against the view it was set in for what it grants alone. */
-const switchViews = function switchViews(
+const decisionKeyOf = (d: {
+	operation: string;
+	purpose: string;
+	activity?: string;
+}): string => `${d.operation}|${d.purpose}|${d.activity ?? ''}`;
+
+type SavePlan =
+	| { ok: false; reason: 'stale-view' }
+	| {
+			ok: true;
+			drafts: SubmittedDraft[];
+			env: Envelope;
+			expectedRevision?: string;
+			observed?: Observed;
+			views: ViewCheck[];
+	  };
+
+const draftViewOf = (
+	core: Core,
+	seen: SessionCapture | undefined
+): DraftView | undefined => {
+	if (seen === undefined) {
+		return undefined;
+	}
+	const observed = observedOfCapture(core, seen);
+	return observed === null
+		? undefined
+		: { env: seen.envelope, expectedRevision: seen.expected, observed };
+};
+
+const groupSaveByCapture = function groupSaveByCapture(
+	core: Core,
+	submitted: ReadonlyMap<string, boolean>,
+	options: SaveOptions
+): Map<SessionCapture | undefined, Map<string, boolean>> | null {
+	if (
+		options.view !== undefined &&
+		observedOfCapture(core, options.view) === null
+	) {
+		return null;
+	}
+	const groups = new Map<SessionCapture | undefined, Map<string, boolean>>();
+	for (const [id, value] of submitted) {
+		const seen = options.views?.get(id) ?? options.view;
+		if (seen !== undefined && observedOfCapture(core, seen) === null) {
+			return null;
+		}
+		const group = groups.get(seen) ?? new Map<string, boolean>();
+		group.set(id, value);
+		groups.set(seen, group);
+	}
+	return groups;
+};
+
+const filterOutOffDecisions = (
+	expanding: readonly SubmittedDraft[],
+	offKeys: ReadonlySet<string>
+): SubmittedDraft[] => {
+	const out: SubmittedDraft[] = [];
+	for (const draft of expanding) {
+		const kept = draft.decisions?.filter((d) => !offKeys.has(decisionKeyOf(d)));
+		if (kept !== undefined && kept.length === 0) {
+			continue;
+		}
+		out.push(kept === undefined ? draft : { ...draft, decisions: kept });
+	}
+	return out;
+};
+
+const planMultiViewSave = function planMultiViewSave(
 	core: Core,
 	policy: ClientPolicy,
-	env: Envelope,
-	draft: ReadonlyMap<string, boolean>,
-	options: SaveOptions
-): ViewCheck[] {
-	const views: ViewCheck[] = [];
-	for (const [id, value] of draft) {
-		const seen = options.views?.get(id) ?? options.view;
-		const grants = saveActs(
-			policy,
-			core.mirror,
-			env,
-			new Map([[id, value]])
-		).filter((d) => classifyAction(d.action) === 'expanding');
-		if (seen !== undefined && grants.length > 0) {
-			views.push({ capture: seen, drafts: grants });
+	current: Envelope,
+	groups: ReadonlyMap<SessionCapture | undefined, Map<string, boolean>>
+): SavePlan {
+	const restrictive: SubmittedDraft[] = [];
+	const expanding: SubmittedDraft[] = [];
+	const offKeys = new Set<string>();
+	for (const [seen, groupDraft] of groups) {
+		const view = draftViewOf(core, seen);
+		const groupEnv = seen?.envelope ?? current;
+		for (const draft of saveActs(policy, core.mirror, groupEnv, groupDraft)) {
+			const tagged = view === undefined ? draft : { ...draft, view };
+			if (classifyAction(draft.action) === 'expanding') {
+				expanding.push(tagged);
+			} else {
+				for (const d of draft.decisions ?? []) {
+					offKeys.add(decisionKeyOf(d));
+				}
+				restrictive.push(tagged);
+			}
 		}
 	}
-	return views;
+	const filtered = filterOutOffDecisions(expanding, offKeys);
+	const views: ViewCheck[] = [];
+	for (const seen of groups.keys()) {
+		if (seen === undefined) {
+			continue;
+		}
+		const groupExpanding = filtered.filter(
+			(d) => d.view?.env === seen.envelope
+		);
+		if (groupExpanding.length > 0) {
+			views.push({ capture: seen, drafts: groupExpanding });
+		}
+	}
+	return {
+		drafts: [...restrictive, ...filtered],
+		env: current,
+		ok: true,
+		views,
+	};
+};
+
+/**
+ * Plans the acts and view checks for a `save()`, honouring each switch's
+ * captured view (`views.get(id) ?? view`). Switches from distinct views emit
+ * separate acts stamped with their own view's envelope, observation and
+ * expected revision; an unhonourable capture fails with `stale-view`.
+ */
+const planSave = function planSave(
+	core: Core,
+	policy: ClientPolicy,
+	current: Envelope,
+	submitted: ReadonlyMap<string, boolean>,
+	options: SaveOptions
+): SavePlan {
+	const groups = groupSaveByCapture(core, submitted, options);
+	if (groups === null) {
+		return { ok: false, reason: 'stale-view' };
+	}
+	if (groups.size > 1) {
+		return planMultiViewSave(core, policy, current, groups);
+	}
+	const [only] = groups.keys();
+	const seen = only ?? (submitted.size === 0 ? options.view : undefined);
+	const env = seen?.envelope ?? current;
+	const drafts = saveActs(policy, core.mirror, env, submitted);
+	const expanding = drafts.filter(
+		(d) => classifyAction(d.action) === 'expanding'
+	);
+	return {
+		drafts,
+		env,
+		expectedRevision: seen?.expected,
+		observed:
+			seen === undefined
+				? undefined
+				: (observedOfCapture(core, seen) ?? undefined),
+		ok: true,
+		views:
+			seen !== undefined && expanding.length > 0
+				? [{ capture: seen, drafts: expanding }]
+				: [],
+	};
+};
+
+const wrongSaveActor = function wrongSaveActor(
+	draft: ReadonlyMap<string, boolean>,
+	current: Envelope,
+	actor: ActorInfo,
+	options: SaveOptions
+): 'needs-guardian' | 'needs-self' | null {
+	for (const [id, value] of draft) {
+		if (!value) {
+			continue;
+		}
+		const seenEnv =
+			(options.views?.get(id) ?? options.view)?.envelope ?? current;
+		const control = findControl(seenEnv, id);
+		if (control?.kind === 'separate-switch') {
+			const wrong = wrongActor(control, actor);
+			if (wrong !== null) {
+				return wrong;
+			}
+		}
+	}
+	return null;
 };
 
 const facade = function facade(
@@ -6747,6 +7035,14 @@ const facade = function facade(
 			) {
 				return Promise.resolve({ ok: false, reason: 'stale-view' });
 			}
+			let capturedObserved: Observed | undefined;
+			if (options.view !== undefined) {
+				const resolved = observedOfCapture(core, options.view);
+				if (resolved === null) {
+					return Promise.resolve({ ok: false, reason: 'stale-view' });
+				}
+				capturedObserved = resolved;
+			}
 			// A notice.acknowledged comes only from an acknowledge control (api.md §4.3 step 5): the
 			// envelope's, or the one the view showed, which stays on screen once delivered (§4.6).
 			const env = options.view?.envelope ?? current;
@@ -6782,7 +7078,9 @@ const facade = function facade(
 					actionAt: options.actionAt,
 					actor,
 					env,
+					expectedRevision: options.view?.expected,
 					notice,
+					observed: capturedObserved,
 					pressed: control,
 					scope,
 					source: options.source ?? 'custom-ui',
@@ -6813,13 +7111,25 @@ const facade = function facade(
 		},
 		dismiss: (how, options = {}) => {
 			const policy = policyOf();
-			const env = envelopeFor(core, scope);
-			if (policy === null || env === null) {
+			const current = envelopeFor(core, scope);
+			if (policy === null || current === null) {
 				return Promise.resolve({
 					ok: false,
 					reason: 'policy-pending',
 				} as const);
 			}
+			let capturedObserved: Observed | undefined;
+			if (options.view !== undefined) {
+				const resolved = observedOfCapture(core, options.view);
+				if (resolved === null) {
+					return Promise.resolve({
+						ok: false,
+						reason: 'stale-view',
+					} as const);
+				}
+				capturedObserved = resolved;
+			}
+			const env = options.view?.envelope ?? current;
 			return dismissing(
 				core,
 				env,
@@ -6828,6 +7138,8 @@ const facade = function facade(
 					actionAt: options.actionAt,
 					actor,
 					env,
+					expectedRevision: options.view?.expected,
+					observed: capturedObserved,
 					scope,
 					source: options.source ?? 'custom-ui',
 					surface: options.source === 'dialog' ? 'settings' : 'first',
@@ -6916,8 +7228,8 @@ const facade = function facade(
 		},
 		async save(options = {}) {
 			const policy = policyOf();
-			const env = envelopeFor(core, scope);
-			if (policy === null || env === null) {
+			const current = envelopeFor(core, scope);
+			if (policy === null || current === null) {
 				return { ok: false, reason: 'policy-pending' };
 			}
 			const revision = core.server?.revision ?? 'root';
@@ -6928,27 +7240,25 @@ const facade = function facade(
 				return { ok: false, reason: 'stale-view' };
 			}
 			const draft = options.draft ?? core.draft;
-			for (const [id, value] of draft) {
-				const control = findControl(env, id);
-				const wrong =
-					control?.kind === 'separate-switch' && value
-						? wrongActor(control, actor)
-						: null;
-				if (wrong !== null) {
-					return { ok: false, reason: wrong };
-				}
+			const wrong = wrongSaveActor(draft, current, actor, options);
+			if (wrong !== null) {
+				return { ok: false, reason: wrong };
 			}
 			const submitted = new Map(draft);
-			const views = switchViews(core, policy, env, submitted, options);
-			const drafts = saveActs(policy, core.mirror, env, submitted);
-			const result = await submit(core, drafts, {
+			const planned = planSave(core, policy, current, submitted, options);
+			if (!planned.ok) {
+				return planned;
+			}
+			const result = await submit(core, planned.drafts, {
 				actionAt: options.actionAt,
 				actor,
-				env,
+				env: planned.env,
+				expectedRevision: planned.expectedRevision,
+				observed: planned.observed,
 				scope,
 				source: options.source ?? 'custom-ui',
 				surface: 'settings',
-				views,
+				views: planned.views,
 			});
 			// The staged draft survives a save that did not go through, so the person
 			// can retry; an edit made while this save waited stays for the next one.
