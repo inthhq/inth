@@ -416,6 +416,7 @@ public class ConsentSession(
 	private var legacyRecordsPendingImport: LegacyRecords? = null
 	private var legacyImported: Boolean = false
 	private var serverDiscarded: Boolean = false
+	private var subjectOnlyFromLegacySlot: Boolean = false
 
 	private val deliveredNotices = LinkedHashMap<String, String>()
 	private val deliveredRoutes = LinkedHashSet<String>()
@@ -546,7 +547,8 @@ public class ConsentSession(
 			val stored = StoredStateV4.decode(rawRecord)
 			val legacy = if (stored?.legacyImported == true) null else store?.let(::readLegacyAndroidRecords)
 
-			// Subject id priority: explicit config -> stored record -> legacy subject/snapshot -> minted UUIDv7
+			// Subject id priority: explicit config -> stored record -> legacy subject/snapshot -> minted UUIDv7.
+			// Do not write the subject id to storage here: a fresh visitor who has not acted leaves no identifier behind.
 			val storedSubjectId = stored?.subject?.subjectId?.takeIf { it.isNotBlank() }
 			val legacySubjectId = legacy?.subjectId?.takeIf { it.isNotBlank() }
 			subjectIdValue = config.subjectId
@@ -555,9 +557,7 @@ public class ConsentSession(
 				?: config.uuid().also { mintedSubject = true }
 			externalId = stored?.subject?.externalId ?: legacy?.externalId
 			identityProvider = stored?.subject?.identityProvider
-
-			// Persist subject id to com.inth.subject for SubjectPreservingStore continuity
-			persistSubjectSlotLocked()
+			subjectOnlyFromLegacySlot = stored == null && legacySubjectId != null && legacy?.hasChoices != true
 
 			if (stored != null && (stored.property == null || stored.property == config.property)) {
 				recordValue = stored
@@ -644,6 +644,7 @@ public class ConsentSession(
 			val knownWithoutMirror = withoutMirror && (
 				config.subjectId != null ||
 					legacyRecordsPendingImport != null ||
+					subjectOnlyFromLegacySlot ||
 					(!mintedSubject && serverDiscarded)
 				)
 			needState = knownWithoutMirror && transport != null
@@ -926,12 +927,16 @@ public class ConsentSession(
 
 	/** Detaches the signed-in identity locally and returns to device scope. */
 	public fun signOut() {
-		synchronized(stateLock) {
+		val notifyView = synchronized(stateLock) {
+			if (identityToken == null && personState == null && externalId == null && identityProvider == null) {
+				return
+			}
 			externalId = null
 			identityProvider = null
 			clearIdentityStateLocked()
 			recomputeLocked(persist = true)
 		}
+		notifyListeners(notifyView)
 		dispatchPendingImpressions()
 	}
 
@@ -985,6 +990,7 @@ public class ConsentSession(
 			personState = null
 			serverState = null
 			serverDiscarded = false
+			subjectOnlyFromLegacySlot = false
 			stateConfirmed = true
 			awaiting.clear()
 			importRestrictions.clear()
@@ -1018,13 +1024,11 @@ public class ConsentSession(
 		dispatchPendingImpressions()
 	}
 
-	private fun hasUsedSubjectLocked(): Boolean =
+	private fun hasStateToPersistLocked(): Boolean =
 		!mintedSubject ||
-			serverState != null ||
-			deviceState != null ||
-			personState != null ||
-			outbox.all().isNotEmpty() ||
 			identityToken != null ||
+			personState != null ||
+			deviceState != null ||
 			importRestrictions.isNotEmpty() ||
 			legacyDecisions.isNotEmpty() ||
 			deliveredNotices.isNotEmpty() ||
@@ -1038,7 +1042,13 @@ public class ConsentSession(
 			mirrorState.objections.isNotEmpty() ||
 			mirrorState.rights.isNotEmpty() ||
 			mirrorState.signals.isNotEmpty() ||
-			mirrorState.pendingLifts.isNotEmpty()
+			mirrorState.pendingLifts.isNotEmpty() ||
+			outbox.all().any { isMirrored(it) && belongsLocked(it) }
+
+	private fun hasUsedSubjectLocked(): Boolean =
+		hasStateToPersistLocked() ||
+			serverState != null ||
+			outbox.all().isNotEmpty()
 
 	public fun subscribe(listener: (SessionView) -> Unit): Subscription {
 		listeners.add(listener)
@@ -2515,7 +2525,7 @@ public class ConsentSession(
 		if (p == null) {
 			gatesMap = emptyMap()
 			envelopes.clear()
-			if (persist) {
+			if (persist && hasStateToPersistLocked()) {
 				persistRecordLocked()
 			}
 			return currentSessionViewLocked()
@@ -2566,7 +2576,7 @@ public class ConsentSession(
 		mirrorPending = pendingApplied
 		computeGatesLocked(p)
 		envelopes.clear()
-		if (persist) {
+		if (persist && hasStateToPersistLocked()) {
 			persistRecordLocked()
 		}
 		prepareExperimentFirstLayerLocked()
@@ -2963,6 +2973,7 @@ public class ConsentSession(
 	}
 
 	private fun persistRecordLocked() {
+		if (!hasStateToPersistLocked()) return
 		val p = viewValue?.policy
 		val pendingIds = openActsLocked().map { it.command.requestId }.toHashSet()
 		val currentDecisions = if (p != null) {
