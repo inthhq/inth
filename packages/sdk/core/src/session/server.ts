@@ -94,6 +94,11 @@ export interface ReadVerifiedStateOptions {
 	testContext?: string | null;
 	/** The subject whose state to read: the device's own needs only its id. */
 	subjectId: string;
+	/**
+	 * The property to read state for. Must match the browser session's
+	 * `property`, which defaults to the page's normalised host name (lower-case,
+	 * without a trailing dot); pass `null` for project-wide state.
+	 */
 	property: string | null;
 	/** Reads known-person state too. */
 	identityToken?: string;
