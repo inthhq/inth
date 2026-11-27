@@ -383,8 +383,18 @@ export interface Tighten {
 	duties?: Duties;
 	disableExceptions?: readonly Id[];
 }
+export type AdapterKind = 'google-consent-mode' | 'iab-gpp' | 'iab-tcf';
+
 export interface AdapterConfig {
-	kind: 'google-consent-mode' | 'iab-gpp' | 'iab-tcf';
+	kind: AdapterKind;
+	version: string;
+	where?: readonly (Territory | 'world')[];
+	options?: Record<string, unknown>;
+}
+
+/** One adapter entry resolved for a place (without `where`). */
+export interface ResolvedAdapter {
+	kind: AdapterKind;
 	version: string;
 	options?: Record<string, unknown>;
 }
@@ -597,6 +607,8 @@ export interface ResolvedPolicy {
 	preselected: readonly OptionalPurpose[];
 	/** `terms` of the most specific authority by territory containment (D15). */
 	terms?: Pack['terms'];
+	/** Resolved adapter entries for the place, sorted by kind; absent when none apply. */
+	adapters?: readonly ResolvedAdapter[];
 	/** Over everything above except `explain`; excludes `at`. */
 	hash: Hash;
 	explain?: Explanation;

@@ -1,5 +1,9 @@
 {
 	"state": {
+		"adapters": {
+			"device": [],
+			"known-person": []
+		},
 		"grants": [
 			{
 				"actor": "subject",

@@ -35,6 +35,7 @@ import {
 } from './internal/canonical';
 import { intervalsOverlap } from './internal/interval';
 import { compareStrings, sortBy, uniqueSorted } from './internal/order';
+import { validateIabTcfOptions } from './internal/tcf-options';
 import { atMostViolation, compareInstants } from './period';
 import { attestationBasis, resolveDetailed } from './resolve';
 import type {
@@ -61,6 +62,7 @@ import type {
 	Tighten,
 } from './types';
 import {
+	ADAPTER_KINDS,
 	ENGINE_VERSION,
 	isLocalId,
 	PURPOSES,
@@ -133,7 +135,9 @@ export const COMPILE_ERROR_CODES = [
 	'deadline-inverted',
 	'gpc-without-right',
 	'invalid-id',
+	'adapter-conflict',
 	'adapter-unrepresentable',
+	'invalid-adapter-options',
 	'unmapped-operation',
 	'service-conflict',
 	'purpose-conflict',
@@ -147,6 +151,7 @@ export const COMPILE_WARNING_CODES = [
 	'untrusted-loosening-ignored',
 	'unattested-necessary',
 	'attestation-suspended',
+	'adapter-no-consent-purpose',
 ] as const;
 
 export type CompileErrorCode = (typeof COMPILE_ERROR_CODES)[number];
@@ -706,7 +711,12 @@ const mergeConfig = function mergeConfig(
 	const merged: ProjectConfig = {
 		...config,
 		adapters: hasAdapters
-			? byKey(code.adapters ?? [], config.adapters ?? [], (a) => a.kind)
+			? byKey(
+					code.adapters ?? [],
+					config.adapters ?? [],
+					(a) =>
+						`${a.kind}\u0000${canonicalize(uniqueSorted(a.where ?? ['world']))}`
+				)
 			: undefined,
 		attestations: [...config.attestations].sort((a, b) =>
 			compareStrings(canonicalize(a), canonicalize(b))
@@ -1591,18 +1601,174 @@ const checkTighten = function checkTighten(
 	});
 };
 
-const checkAdapters = function checkAdapters(
-	config: ProjectConfig,
-	issues: Issues
-): void {
-	for (const adapter of config.adapters ?? []) {
-		// TCF stays on today's IAB path (D19); v2.0 adapters are version '1' (§10.13).
-		if (adapter.kind === 'iab-tcf' || adapter.version !== '1') {
-			issues.error('adapter-unrepresentable', `adapters.${adapter.kind}`, [
-				adapter.version,
+const canCanonicalizeOptions = (options: unknown): boolean => {
+	if (
+		options === null ||
+		typeof options !== 'object' ||
+		Array.isArray(options)
+	) {
+		return false;
+	}
+	try {
+		canonicalize(options);
+		return true;
+	} catch {
+		return false;
+	}
+};
+
+const adapterMergeKey = (adapter: AdapterConfig): string | null => {
+	try {
+		return `${adapter.kind}\u0000${canonicalize(uniqueSorted(adapter.where ?? ['world']))}`;
+	} catch {
+		return null;
+	}
+};
+
+/** `where` as written: a list of `'world'` or places of the territory table. */
+const isAdapterWhere = (where: unknown, table: TerritoryTable): boolean =>
+	Array.isArray(where) &&
+	where.every(
+		(place, index) =>
+			index in where &&
+			typeof place === 'string' &&
+			(place === 'world' || Object.hasOwn(table.parents, place))
+	);
+
+const checkAdapterEntry = function checkAdapterEntry(
+	adapter: AdapterConfig,
+	pathPrefix: string,
+	table: TerritoryTable,
+	issues: Issues,
+	overridden?: ReadonlySet<string>
+): boolean {
+	if (adapter.where !== undefined && !isAdapterWhere(adapter.where, table)) {
+		issues.error('invalid-adapter-options', `${pathPrefix}.where`, [
+			{
+				field: 'where',
+				reason: "must be a list of 'world' or places of the territory table",
+			},
+		]);
+		return true;
+	}
+	const key = adapterMergeKey(adapter);
+	const isOverridden =
+		overridden !== undefined && key !== null && overridden.has(key);
+	if (isOverridden) {
+		if (
+			adapter.options !== undefined &&
+			!canCanonicalizeOptions(adapter.options)
+		) {
+			issues.error('invalid-adapter-options', `${pathPrefix}.options`, [
+				{ field: 'options', reason: 'options must be valid JSON' },
 			]);
+			return true;
+		}
+		return false;
+	}
+	if (!ADAPTER_KINDS.includes(adapter.kind)) {
+		issues.error('adapter-unrepresentable', pathPrefix, [adapter.kind]);
+		return true;
+	}
+	if (adapter.version !== '1') {
+		issues.error('adapter-unrepresentable', pathPrefix, [adapter.version]);
+		return true;
+	}
+	if (adapter.kind === 'iab-tcf') {
+		const optionIssues = validateIabTcfOptions(adapter.options);
+		if (optionIssues.length > 0) {
+			for (const issue of optionIssues) {
+				const path =
+					issue.field === ''
+						? `${pathPrefix}.options`
+						: `${pathPrefix}.options.${issue.field}`;
+				issues.error('invalid-adapter-options', path, [
+					{ field: issue.field || 'options', reason: issue.reason },
+				]);
+			}
+			return true;
 		}
 	}
+	if (
+		adapter.options !== undefined &&
+		!canCanonicalizeOptions(adapter.options)
+	) {
+		issues.error('invalid-adapter-options', `${pathPrefix}.options`, [
+			{ field: 'options', reason: 'options must be valid JSON' },
+		]);
+		return true;
+	}
+	return false;
+};
+
+const checkAdapterList = function checkAdapterList(
+	adapters: readonly AdapterConfig[] | undefined,
+	prefix: string,
+	table: TerritoryTable,
+	issues: Issues,
+	overridden?: ReadonlySet<string>
+): boolean {
+	if (adapters === undefined) {
+		return false;
+	}
+	if (!Array.isArray(adapters)) {
+		issues.error('invalid-adapter-options', prefix, [
+			{ field: 'adapters', reason: 'must be a list' },
+		]);
+		return true;
+	}
+	let failed = false;
+	for (let index = 0; index < adapters.length; index += 1) {
+		const pathPrefix = `${prefix}.${index}`;
+		const adapter = index in adapters ? adapters[index] : undefined;
+		if (
+			adapter === undefined ||
+			adapter === null ||
+			typeof adapter !== 'object'
+		) {
+			issues.error('invalid-adapter-options', pathPrefix, [
+				{ field: 'options', reason: 'adapter entry must be an object' },
+			]);
+			failed = true;
+			continue;
+		}
+		if (checkAdapterEntry(adapter, pathPrefix, table, issues, overridden)) {
+			failed = true;
+		}
+	}
+	return failed;
+};
+
+/** Validates raw adapter entries before canonicalization, using authored indices. */
+const checkRawAdapters = function checkRawAdapters(
+	input: CompileInput,
+	issues: Issues
+): boolean {
+	const overridden = new Set<string>();
+	const written: unknown = input.config.adapters;
+	const dashboard: readonly unknown[] = Array.isArray(written) ? written : [];
+	for (const entry of dashboard) {
+		if (entry !== null && typeof entry === 'object') {
+			const key = adapterMergeKey(entry as AdapterConfig);
+			if (key !== null) {
+				overridden.add(key);
+			}
+		}
+	}
+	const configFailed = checkAdapterList(
+		input.config.adapters,
+		'adapters',
+		input.territories,
+		issues
+	);
+	const codeFailed = checkAdapterList(
+		input.codeConfig?.adapters,
+		'codeConfig.adapters',
+		input.territories,
+		issues,
+		overridden
+	);
+	return configFailed || codeFailed;
 };
 
 // ---------------------------------------------------------------------------
@@ -2003,6 +2169,83 @@ const reportFailures = function reportFailures(
 	}
 };
 
+/** Pure group territories: territories that have members in the table and no coverage entry of their own. */
+const pureGroupTerritories = function pureGroupTerritories(
+	artifact: Artifact
+): Set<Territory> {
+	const groups = new Set<Territory>();
+	for (const [child, parents] of Object.entries(artifact.territories.parents)) {
+		for (const parent of parents) {
+			if (parent !== child && (artifact.coverage[parent]?.length ?? 0) === 0) {
+				groups.add(parent);
+			}
+		}
+	}
+	return groups;
+};
+
+/** Whether the policy has a consent requirement on an optional purpose of an operation the site runs. */
+const hasSiteConsentRequirement = function hasSiteConsentRequirement(
+	policy: ReturnType<typeof resolveDetailed>['policy']
+): boolean {
+	const siteOps = new Set(
+		policy.operations.filter((o) => !o.synthetic).map((o) => o.key)
+	);
+	return policy.constraints.some(
+		(c) =>
+			siteOps.has(c.operation) &&
+			c.requirement === 'consent' &&
+			c.purpose !== 'necessary'
+	);
+};
+
+const recordTcfPlace = function recordTcfPlace(
+	policy: ReturnType<typeof resolveDetailed>['policy'],
+	place: Territory | null,
+	pureGroups: ReadonlySet<Territory>,
+	tcfPlaces: Set<Territory | null>,
+	tcfWithConsent: Set<Territory | null>
+): void {
+	if (
+		!policy.adapters?.some((a) => a.kind === 'iab-tcf') ||
+		(place !== null && pureGroups.has(place))
+	) {
+		return;
+	}
+	tcfPlaces.add(place);
+	if (hasSiteConsentRequirement(policy)) {
+		tcfWithConsent.add(place);
+	}
+};
+
+const reportNoConsentTcf = function reportNoConsentTcf(
+	tcfPlaces: ReadonlySet<Territory | null>,
+	tcfWithConsent: ReadonlySet<Territory | null>,
+	issues: Issues
+): void {
+	const noConsent = [...tcfPlaces]
+		.filter((place) => !tcfWithConsent.has(place))
+		.sort((a, b) => {
+			if (a === b) {
+				return 0;
+			}
+			if (a === null) {
+				return -1;
+			}
+			if (b === null) {
+				return 1;
+			}
+			return compareStrings(a, b);
+		});
+	if (noConsent.length > 0) {
+		issues.warn(
+			'adapter-no-consent-purpose',
+			'adapters.iab-tcf',
+			noConsent.map((place) => ({ place }))
+		);
+	}
+};
+
 /**
  * Pre-resolves every coverage territory × date boundary × age cell ×
  * deadline fixture and reports each distinct failure once, shrunk to its
@@ -2013,15 +2256,22 @@ const preResolve = function preResolve(
 	release: Release,
 	issues: Issues
 ): void {
+	const adapterPlaces = (artifact.config.adapters ?? [])
+		.flatMap((a) => a.where ?? [])
+		.filter((t): t is Territory => t !== 'world');
 	const places: (Territory | null)[] = [
 		null,
 		...uniqueSorted([
 			...Object.keys(artifact.coverage),
 			...Object.keys(artifact.territories.parents),
+			...adapterPlaces,
 		]),
 	];
+	const pureGroups = pureGroupTerritories(artifact);
 	const cells = ageCells(artifact.ageBounds);
 	const failures: PreResolveFailure[] = [];
+	const tcfPlaces = new Set<Territory | null>();
+	const tcfWithConsent = new Set<Territory | null>();
 	const instants = artifactBoundaries(artifact, [release.publishedAt]);
 	for (const [atIndex, at] of instants.entries()) {
 		for (const place of places) {
@@ -2047,6 +2297,7 @@ const preResolve = function preResolve(
 							rows: conflict.rows,
 						});
 					}
+					recordTcfPlace(policy, place, pureGroups, tcfPlaces, tcfWithConsent);
 					const { recordRetentionMax: max, recordRetentionMin: min } =
 						policy.duties;
 					for (const t of max && min ? DEADLINE_FIXTURES : []) {
@@ -2071,6 +2322,7 @@ const preResolve = function preResolve(
 		}
 	}
 	reportFailures(artifact, failures, issues);
+	reportNoConsentTcf(tcfPlaces, tcfWithConsent, issues);
 };
 
 // ---------------------------------------------------------------------------
@@ -2131,6 +2383,7 @@ const defaultAdapters = function defaultAdapters(
 
 export const compile = function compile(input: CompileInput): CompileResult {
 	const issues = new Issues();
+	const adapterFailed = checkRawAdapters(input, issues);
 	const restored = restoreHolds(input, issues);
 	// Unordered sets in the catalogue and purpose defaults are sorted before
 	// anything reads or hashes them (§2 Hash).
@@ -2139,7 +2392,19 @@ export const compile = function compile(input: CompileInput): CompileResult {
 		catalogue: canonicalCatalogue(restored.catalogue),
 		purposeDefaults: canonicalPurposeDefaults(restored.purposeDefaults),
 	};
-	const config = mergeConfig(input, issues);
+	const config = mergeConfig(
+		adapterFailed
+			? {
+					...input,
+					codeConfig:
+						input.codeConfig === undefined
+							? undefined
+							: { ...input.codeConfig, adapters: undefined },
+					config: { ...input.config, adapters: undefined },
+				}
+			: input,
+		issues
+	);
 	checkServices(config, inputs.catalogue, issues);
 	const expansion = expandPacks(inputs.packs, issues);
 	const releasePacks = new Set(
@@ -2168,7 +2433,6 @@ export const compile = function compile(input: CompileInput): CompileResult {
 	checkAttestations(config, expansion.compiled, issues);
 	checkPeriods(config, expansion.compiled, issues);
 	checkTighten(config.tighten, issues);
-	checkAdapters(config, issues);
 
 	const operations = compileOperations(
 		config,
@@ -2184,6 +2448,10 @@ export const compile = function compile(input: CompileInput): CompileResult {
 		issues
 	);
 	warnSuspended(config, inputs.catalogue, issues);
+
+	if (issues.errors.length > 0) {
+		return { errors: issues.errors, ok: false, warnings: issues.warnings };
+	}
 
 	const packs: Record<Id, CompiledPack> = {};
 	for (const id of [...expansion.compiled.keys()].sort(compareStrings)) {

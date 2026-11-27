@@ -188,11 +188,12 @@ export const initFromManifest = function initFromManifest(
 	if (policy === undefined) {
 		throw new RangeError(`The manifest has no policy ${view.policyHash}`);
 	}
+	const adapters = policy.adapters ?? [];
 	return {
 		ageBounds: manifest.ageBounds,
 		artifact: manifest.artifact,
-		envelopeInputs: manifest.envelopeInputs,
-		policy,
+		envelopeInputs: { ...manifest.envelopeInputs, adapters },
+		policy: policy.adapters === undefined ? { ...policy, adapters } : policy,
 		resolution: view.resolution,
 		schema: 3,
 		scriptRegistry: manifest.scriptRegistry,

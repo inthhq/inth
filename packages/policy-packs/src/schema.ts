@@ -26,6 +26,7 @@ import type {
 import {
 	ACTIVITIES,
 	ACTORS,
+	ADAPTER_KINDS,
 	BANNER_EDGES,
 	CARD_POSITIONS,
 	DATA_CATEGORIES,
@@ -493,9 +494,10 @@ export const TightenSchema = strictObject({
 });
 
 export const AdapterConfigSchema = strictObject({
-	kind: v.picklist(['google-consent-mode', 'iab-gpp', 'iab-tcf']),
+	kind: v.picklist(ADAPTER_KINDS),
 	options: v.optional(record(v.string(), v.unknown())),
 	version: v.string(),
+	where: v.optional(where),
 });
 
 export const ProjectConfigSchema = strictObject({
@@ -605,10 +607,10 @@ export const DecisionsSchema = v.array(
 	})
 );
 
-const AdapterRecordSchema = strictObject({
-	kind: v.string(),
-	nativeInput: v.nullable(HashSchema),
-	output: HashSchema,
+export const AdapterRecordSchema = strictObject({
+	kind: v.picklist(ADAPTER_KINDS),
+	nativeInput: v.nullable(v.string()),
+	output: v.string(),
 	version: v.string(),
 });
 

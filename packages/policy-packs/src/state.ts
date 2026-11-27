@@ -14,6 +14,7 @@ import { compareStrings } from './internal/order';
 import { compareInstants } from './period';
 import type {
 	Activity,
+	AdapterKind,
 	Hash,
 	Id,
 	Instant,
@@ -85,6 +86,23 @@ export interface Observed {
 	pending: readonly string[];
 }
 
+/** One adapter record carried on an act (plain strings, uncapped here). */
+export interface ActAdapterRecord {
+	kind: AdapterKind;
+	version: string;
+	nativeInput: string | null;
+	output: string;
+}
+
+/** One adapter record held in session state for a scope and kind. */
+export interface StoredAdapterRecord {
+	version: string;
+	nativeInput: string | null;
+	output: string;
+	requestId: string;
+	seq: number;
+}
+
 /** One act as recorded (spec §6 `EventBase`, the fields state reads). */
 export interface Act {
 	requestId: string;
@@ -122,6 +140,8 @@ export interface Act {
 	 * observation, counted against a lift only when the act was built after it.
 	 */
 	observedSignals?: readonly 'gpc'[];
+	/** Adapter records carried with the act (e.g. TC / AC strings). */
+	adapters?: readonly ActAdapterRecord[];
 }
 
 export type GrantBy = 'subject' | 'guardian' | 'agent';
@@ -259,6 +279,10 @@ export interface SessionState {
 		scope: Scope;
 		at: Instant;
 	}[];
+	/** Latest stored adapter record per scope and kind; never read by `gate` or `envelope`. */
+	adapters: Readonly<
+		Record<Scope, Readonly<Partial<Record<AdapterKind, StoredAdapterRecord>>>>
+	>;
 	log: readonly LogEntry[];
 }
 
@@ -285,6 +309,7 @@ const TWO_STEP_WINDOW: Period = 'PT15M';
 export const initialState = function initialState(): SessionState {
 	return {
 		acknowledgements: [],
+		adapters: { device: {}, 'known-person': {} },
 		cleared: { objections: [], refusals: [], rights: [] },
 		grants: [],
 		lastApplied: { device: null, 'known-person': null },
@@ -562,6 +587,103 @@ export interface Transition {
 const actKey = (act: Act): string =>
 	act.idempotencyKey ?? `${act.requestId}#${act.step ?? 0}`;
 
+const sameRow = function sameRow(
+	a: Readonly<Record<string, unknown>>,
+	b: Readonly<Record<string, unknown>>
+): boolean {
+	const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+	for (const key of keys) {
+		if (a[key] !== b[key]) {
+			return false;
+		}
+	}
+	return true;
+};
+
+const sameScopeRows = function sameScopeRows<T extends { scope: Scope }>(
+	before: readonly T[],
+	after: readonly T[],
+	scope: Scope
+): boolean {
+	const prev = before.filter((row) => row.scope === scope);
+	const next = after.filter((row) => row.scope === scope);
+	if (prev.length !== next.length) {
+		return false;
+	}
+	for (let i = 0; i < prev.length; i += 1) {
+		if (
+			!sameRow(
+				prev[i] as Readonly<Record<string, unknown>>,
+				next[i] as Readonly<Record<string, unknown>>
+			)
+		) {
+			return false;
+		}
+	}
+	return true;
+};
+
+/**
+ * Whether `after` differs from `before` in any of `scope`'s grants,
+ * refusals, objections, rights or signals, compared by row content.
+ */
+const scopeDecisionChanged = function scopeDecisionChanged(
+	before: SessionState,
+	after: SessionState,
+	scope: Scope
+): boolean {
+	return (
+		!sameScopeRows(before.grants, after.grants, scope) ||
+		!sameScopeRows(before.refusals, after.refusals, scope) ||
+		!sameScopeRows(before.objections, after.objections, scope) ||
+		!sameScopeRows(before.rights, after.rights, scope) ||
+		!sameScopeRows(before.signals, after.signals, scope)
+	);
+};
+
+/**
+ * Whether an earlier part of this act's command was refused. The parts of one
+ * command share its request id; a resent part is a duplicate, not a refusal.
+ */
+const earlierPartRefused = (state: SessionState, act: Act): boolean =>
+	state.log.some(
+		(entry) =>
+			entry.requestId === act.requestId &&
+			!entry.effective &&
+			entry.reason !== 'duplicate'
+	);
+
+const nextScopeAdapters = function nextScopeAdapters(
+	current: Readonly<Partial<Record<AdapterKind, StoredAdapterRecord>>>,
+	act: Act,
+	appliedScope: Scope,
+	seq: number,
+	changed: boolean,
+	wholeCommand: boolean
+): Readonly<Partial<Record<AdapterKind, StoredAdapterRecord>>> {
+	// Records describe the whole command in the scope it declared: they are
+	// discarded when the act landed in another scope, or when an earlier part
+	// of the command was refused
+	const carried =
+		appliedScope === act.scope && wholeCommand ? (act.adapters ?? []) : [];
+	if (!changed && carried.length === 0) {
+		return current;
+	}
+	const next: Partial<Record<AdapterKind, StoredAdapterRecord>> = changed
+		? {}
+		: { ...current };
+	for (const record of carried) {
+		next[record.kind] = {
+			nativeInput: record.nativeInput,
+			output: record.output,
+			requestId: act.requestId,
+			seq,
+			version: record.version,
+		};
+	}
+	return next;
+};
+
 const commit = function commit(
 	state: SessionState,
 	act: Act,
@@ -570,11 +692,25 @@ const commit = function commit(
 ): Transition {
 	const seq = state.seq + 1;
 	const revision = `r${seq}`;
+	const candidate: SessionState = { ...state, ...next };
+	const changed = scopeDecisionChanged(state, candidate, scope);
+	const scopeAdapters = nextScopeAdapters(
+		state.adapters[scope],
+		act,
+		scope,
+		seq,
+		changed,
+		!earlierPartRefused(state, act)
+	);
+	const adapters =
+		scopeAdapters === state.adapters[scope]
+			? state.adapters
+			: { ...state.adapters, [scope]: scopeAdapters };
 	return {
 		effective: true,
 		state: {
-			...state,
-			...next,
+			...candidate,
+			adapters,
 			lastApplied: {
 				...state.lastApplied,
 				[scope]: { requestId: act.requestId, revision },

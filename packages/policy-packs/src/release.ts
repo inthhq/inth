@@ -381,7 +381,7 @@ const unorderedEnvelopeInputs = (
 	policy: ResolvedPolicy,
 	artifact: Artifact
 ) => ({
-	adapters: artifact.config.adapters ?? null,
+	adapters: policy.adapters ?? [],
 	block: policy.block,
 	close: policy.close,
 	container: policy.container,
@@ -1224,6 +1224,9 @@ const universeOf = function universeOf(
 		[previous, next].flatMap((art) => [
 			...Object.keys(art.coverage),
 			...Object.keys(art.territories.parents),
+			...(art.config.adapters ?? [])
+				.flatMap((a) => a.where ?? [])
+				.filter((t): t is Territory => t !== 'world'),
 		])
 	);
 	const extraPlaces = (extra.places ?? []).filter(

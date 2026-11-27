@@ -329,6 +329,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -675,6 +679,10 @@
 					],
 					"revision": "r1",
 					"server": {
+						"adapters": {
+							"device": [],
+							"known-person": []
+						},
 						"grants": [
 							{
 								"actor": "subject",
@@ -733,6 +741,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -1104,6 +1116,10 @@
 					],
 					"revision": "r1",
 					"server": {
+						"adapters": {
+							"device": [],
+							"known-person": []
+						},
 						"grants": [],
 						"notices": [],
 						"objections": [],
@@ -1160,6 +1176,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -1734,6 +1754,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -2277,6 +2301,10 @@
 					],
 					"revision": "r1",
 					"server": {
+						"adapters": {
+							"device": [],
+							"known-person": []
+						},
 						"grants": [],
 						"notices": [],
 						"objections": [
@@ -2321,6 +2349,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -2673,6 +2705,10 @@
 					"receiptKeys": [],
 					"revision": "r1",
 					"server": {
+						"adapters": {
+							"device": [],
+							"known-person": []
+						},
 						"grants": [],
 						"notices": [],
 						"objections": [],
@@ -2706,6 +2742,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -3031,6 +3071,10 @@
 					],
 					"revision": "r1",
 					"server": {
+						"adapters": {
+							"device": [],
+							"known-person": []
+						},
 						"grants": [
 							{
 								"actor": "subject",
@@ -3078,6 +3122,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -3433,6 +3481,10 @@
 					],
 					"revision": "r1",
 					"server": {
+						"adapters": {
+							"device": [],
+							"known-person": []
+						},
 						"grants": [
 							{
 								"actor": "subject",
@@ -3491,6 +3543,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -3576,6 +3632,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -4138,6 +4198,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],
@@ -4709,6 +4773,10 @@
 					],
 					"revision": "r1",
 					"server": {
+						"adapters": {
+							"device": [],
+							"known-person": []
+						},
 						"grants": [],
 						"notices": [],
 						"objections": [],
@@ -4761,6 +4829,10 @@
 				],
 				"state": {
 					"acknowledgements": [],
+					"adapters": {
+						"device": {},
+						"known-person": {}
+					},
 					"cleared": {
 						"objections": [],
 						"refusals": [],

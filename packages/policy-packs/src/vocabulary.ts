@@ -5,6 +5,7 @@
 import type {
 	Activity,
 	Actor,
+	AdapterKind,
 	AgeInput,
 	BannerEdge,
 	CardPosition,
@@ -56,6 +57,12 @@ export const REQUIREMENTS: readonly Requirement[] = [
 ];
 
 export const ACTORS: readonly Actor[] = ['person', 'guardian', 'self'];
+
+export const ADAPTER_KINDS: readonly AdapterKind[] = [
+	'google-consent-mode',
+	'iab-gpp',
+	'iab-tcf',
+];
 
 export const DATA_CATEGORIES: readonly DataCategory[] = [
 	'standard',

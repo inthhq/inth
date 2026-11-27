@@ -20,11 +20,14 @@ import type {
 	PendingLift,
 	Refusal,
 	RightRestriction,
+	Scope,
 	SessionState,
 	SignalRestriction,
+	StoredAdapterRecord,
 } from '@inth/policy-packs/state';
 import type {
 	Activity,
+	AdapterKind,
 	Instant,
 	Purpose,
 	ResolvedPolicy,
@@ -224,6 +227,22 @@ export const seedFromServer = function seedFromServer(
 			scope: p.scope,
 		};
 	});
+	const adapters: Record<
+		Scope,
+		Partial<Record<AdapterKind, StoredAdapterRecord>>
+	> = { device: {}, 'known-person': {} };
+	for (const scope of ['device', 'known-person'] as const) {
+		const scopeSeq = revisionNumber(server.revisions[scope]) ?? 0;
+		for (const record of server.adapters?.[scope] ?? []) {
+			adapters[scope][record.kind] = {
+				nativeInput: record.nativeInput,
+				output: record.output,
+				requestId: '',
+				seq: scopeSeq,
+				version: record.version,
+			};
+		}
+	}
 	return {
 		acknowledgements: server.notices.map((n) => ({
 			at: n.deliveredAt,
@@ -231,6 +250,7 @@ export const seedFromServer = function seedFromServer(
 			scope: n.scope,
 			version: n.version,
 		})),
+		adapters,
 		cleared: { objections: [], refusals: [], rights: [] },
 		grants,
 		lastApplied: { device: null, 'known-person': null },

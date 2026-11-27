@@ -169,6 +169,15 @@ const resolveWithStockWording = function resolveWithStockWording(
 	return { policy, templates };
 };
 
+const toV3Adapters = (
+	adapters: ResolvedPolicy['adapters']
+): V3InitOutput['envelopeInputs']['adapters'] =>
+	(adapters ?? []).map((a) =>
+		a.options === undefined
+			? { kind: a.kind, version: a.version }
+			: { kind: a.kind, options: a.options, version: a.version }
+	);
+
 const toV3Policy = function toV3Policy(policy: ResolvedPolicy): V3Policy {
 	const coverage: V3Policy['coverage'] = {
 		status: policy.coverage.status,
@@ -221,6 +230,7 @@ const toV3Policy = function toV3Policy(policy: ResolvedPolicy): V3Policy {
 	});
 
 	return {
+		adapters: toV3Adapters(policy.adapters),
 		constraints: policy.constraints.map((c) => ({
 			...c,
 			sources: [...c.sources],
@@ -280,10 +290,7 @@ const toV3InitOutput = function toV3InitOutput(
 	const languageDefault = policy.duties.languageDefault ?? 'en';
 	const offer = [...(policy.duties.languagesOffer ?? [languageDefault])];
 	const envelopeInputs: V3InitOutput['envelopeInputs'] = {
-		adapters: (artifact.config.adapters ?? []).map((a) => ({
-			kind: a.kind,
-			version: a.version,
-		})),
+		adapters: toV3Adapters(policy.adapters),
 		agentOptOutRequiresSignedPermission:
 			policy.agentOptOutRequiresSignedPermission,
 		legalLinks: {},
@@ -341,11 +348,40 @@ const signalStatus = (
 	return signal.absentAfterLift ? 'clear' : 'lifted';
 };
 
+const compareKeys = (a: string, b: string): number => {
+	if (a < b) {
+		return -1;
+	}
+	return a > b ? 1 : 0;
+};
+
+const toV3ScopeAdapters = (
+	records: SessionState['adapters']['device']
+): V3State['adapters']['device'] =>
+	Object.entries(records)
+		.sort(([a], [b]) => compareKeys(a, b))
+		.flatMap(([kind, record]) =>
+			record === undefined
+				? []
+				: [
+						{
+							kind: kind as V3State['adapters']['device'][number]['kind'],
+							nativeInput: record.nativeInput,
+							output: record.output,
+							version: record.version,
+						},
+					]
+		);
+
 const toV3State = function toV3State(
 	state: SessionState,
 	policy: ResolvedPolicy
 ): V3State {
 	return {
+		adapters: {
+			device: toV3ScopeAdapters(state.adapters.device),
+			'known-person': toV3ScopeAdapters(state.adapters['known-person']),
+		},
 		grants: state.grants.map((g) => {
 			const entry: V3State['grants'][number] = {
 				actor: g.by,
@@ -508,10 +544,7 @@ const buildManifestAndWording = function buildManifestAndWording(): {
 		policies[p.hash] = toV3Policy(p);
 	}
 	const envelopeInputs: V3Manifest['envelopeInputs'] = {
-		adapters: (artifact.config.adapters ?? []).map((a) => ({
-			kind: a.kind,
-			version: a.version,
-		})),
+		adapters: [],
 		agentOptOutRequiresSignedPermission:
 			frPolicy.agentOptOutRequiresSignedPermission,
 		legalLinks: {},

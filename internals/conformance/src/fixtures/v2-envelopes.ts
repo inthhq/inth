@@ -231,7 +231,10 @@ const version = (
 
 const policies: Record<
 	V2Place,
-	Omit<V3InitOutput['policy'], 'hash' | 'coverage' | 'presentation'> & {
+	Omit<
+		V3InitOutput['policy'],
+		'adapters' | 'hash' | 'coverage' | 'presentation'
+	> & {
 		territory: string;
 	}
 > = {
@@ -455,6 +458,7 @@ export const v2InitFor = function v2InitFor(
 		},
 		policy: {
 			...policy,
+			adapters: [],
 			coverage: { status: 'active', territory },
 			hash: `policy:${place.toLowerCase()}`,
 			presentation: {
@@ -482,12 +486,43 @@ const purposeOf = (policy: V3InitOutput['policy'], key: string): Purpose =>
 		? (key.slice('purpose:'.length) as Purpose)
 		: (policy.operations.find((o) => o.id === key)?.purpose ?? 'functionality');
 
+const compareKeys = (a: string, b: string): number => {
+	if (a < b) {
+		return -1;
+	}
+	return a > b ? 1 : 0;
+};
+
+const toWireScopeAdapters = (
+	records: SessionState['adapters']['device']
+): V3State['adapters']['device'] =>
+	Object.entries(records)
+		.sort(([a], [b]) => compareKeys(a, b))
+		.flatMap(([kind, record]) =>
+			record === undefined
+				? []
+				: [
+						{
+							kind: kind as V3State['adapters']['device'][number]['kind'],
+							nativeInput: record.nativeInput,
+							output: record.output,
+							version: record.version,
+						},
+					]
+		);
+
 /** Engine state → schema-3 wire `State`; anonymous requests get `revisions['known-person'] = 'root'`. */
 const toWireState = (
 	state: SessionState,
 	policy: V3InitOutput['policy'],
 	identified = true
 ): V3State => ({
+	adapters: {
+		device: toWireScopeAdapters(state.adapters.device),
+		'known-person': identified
+			? toWireScopeAdapters(state.adapters['known-person'])
+			: [],
+	},
 	grants: state.grants.map((g) => ({
 		activity: g.activity,
 		actor: g.by,
@@ -711,7 +746,8 @@ export const createMockV2Transport = function createMockV2Transport(
 					init.policy.notices.find((n) => n.version === command.notice)?.id ??
 					null;
 				let effective = false;
-				for (const [index, target] of targetsOf(command, noticeId).entries()) {
+				const targets = targetsOf(command, noticeId);
+				for (const [index, target] of targets.entries()) {
 					const act: Act = {
 						action: command.action,
 						actor: command.actor,
@@ -731,6 +767,13 @@ export const createMockV2Transport = function createMockV2Transport(
 					};
 					if (command.step !== undefined) {
 						act.step = command.step;
+					}
+					if (
+						index === targets.length - 1 &&
+						command.adapters !== undefined &&
+						command.adapters.length > 0
+					) {
+						act.adapters = command.adapters;
 					}
 					const result = applyCommand(state, act, { policy });
 					({ state } = result);
