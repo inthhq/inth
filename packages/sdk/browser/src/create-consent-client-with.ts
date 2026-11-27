@@ -37,6 +37,7 @@ import {
 	resolveSessionVendorChoice,
 	sameOptOutState,
 	sameVendorChoice,
+	saveSessionIABSurface,
 } from '@inth/sdk-core/session';
 import type { FetchLike } from '@inth/sdk-core/session';
 import type { Theme } from '@inth/sdk-ui/theme';
@@ -604,52 +605,33 @@ export const createConsentClientWith = function createConsentClientWith(
 		}
 	};
 
-	const iabSaveRecorded = (
-		afterState:
-			| { readonly authority?: unknown; readonly tcString?: string | null }
-			| null
-			| undefined,
-		beforeAuthority: unknown
-	): boolean =>
-		afterState?.authority !== beforeAuthority ||
-		(typeof afterState?.tcString === 'string' && afterState.tcString.length > 0);
-
-	const saveIAB = async (blanket?: 'acceptAll' | 'rejectAll') => {
+	const saveIAB = (blanket?: 'acceptAll' | 'rejectAll') => {
 		const handle = runtime.iab;
 		const snapshot = kernel.getSnapshot();
 		const beforeState = handle?.getState?.();
 		if (!(handle && beforeState?.gvl && isSnapshotIAB(snapshot))) {
 			emitError(new Error('IAB privacy settings are not ready.'));
-			return { ok: false };
+			return Promise.resolve({ ok: false });
 		}
-		const surface = snapshot.activeUI;
-		const wasOpen = surface === 'banner' || surface === 'dialog';
-		if (wasOpen) {
-			closeSurfaces();
-		}
-		const closeToken = surfaceActionToken;
-		let failed = false;
-		try {
-			if (blanket) {
-				handle[blanket]();
-			}
-			await handle.save();
-		} catch (error) {
-			failed = true;
-			emitError(error);
-		}
-		const recorded =
-			!failed && iabSaveRecorded(handle.getState?.(), beforeState.authority);
-		if (
-			wasOpen &&
-			!recorded &&
-			!disposed &&
-			surfaceActionToken === closeToken &&
-			kernel.getSnapshot().activeUI === 'none'
-		) {
-			restoreIABSurface(surface);
-		}
-		return { ok: recorded };
+		let closeToken = surfaceActionToken;
+		return saveSessionIABSurface({
+			closeSurface: () => {
+				closeSurfaces();
+				closeToken = surfaceActionToken;
+			},
+			getState: () => handle.getState?.(),
+			kernel,
+			onError: emitError,
+			restoreSurface: restoreIABSurface,
+			save: async () => {
+				if (blanket) {
+					handle[blanket]();
+				}
+				await handle.save();
+				return undefined;
+			},
+			shouldRestore: () => !disposed && surfaceActionToken === closeToken,
+		});
 	};
 
 	const acceptAll = (): Promise<SaveResult> =>

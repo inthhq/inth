@@ -7,10 +7,10 @@
  * resolves. {@link loadGPP} dynamically imports `createSessionGPP`.
  */
 
-import { createLazyIABFactory } from '@inth/sdk/runtime';
+import { createLazyIABFactory, isIABConfigured } from '@inth/sdk/runtime';
 import type { GPPModuleLoader } from '@inth/sdk/runtime';
 
-import type { ProviderIABOptions } from './manager-options.model';
+export { isIABConfigured };
 
 const factory = createLazyIABFactory(async () => {
 	const mod = await import('@inth/sdk/iab');
@@ -31,16 +31,4 @@ export const whenIABReady = factory.whenReady;
 export const loadGPP: GPPModuleLoader = async () => {
 	const mod = await import('@inth/sdk/iab/gpp');
 	return { createGPP: mod.createSessionGPP };
-};
-
-/**
- * Whether IAB is configured for this provider.
- *
- * @param iab - The provider's `iab` option.
- * @returns `true` when the runtime would mount the TCF addon.
- */
-export const isIABConfigured = function isIABConfigured(
-	iab: ProviderIABOptions | undefined
-): boolean {
-	return Boolean(iab) && (iab as { enabled?: boolean }).enabled !== false;
 };

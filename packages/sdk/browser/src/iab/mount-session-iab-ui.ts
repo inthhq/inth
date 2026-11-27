@@ -21,11 +21,8 @@ import { stylesheet as iabStylesheet } from '../generated/iab-styles';
 import { stylesheet as baseStylesheet } from '../generated/styles';
 import { createSlotApplier } from '../ui/create-slot-applier';
 import { appendStylesheetLinks, createUIRoot } from '../ui/create-ui-root';
-import type {
-	SessionUIHandle,
-	SessionUIOptions,
-	SurfaceSession,
-} from '../ui/session-ui';
+import { toSessionUIOptions } from '../ui/mount-client-session-ui';
+import type { SessionUIHandle, SurfaceSession } from '../ui/session-ui';
 import type { SurfaceContext } from '../ui/surface.model';
 import { createIABSurface } from './create-iab-surface';
 import { adapterStyles } from './iab-adapter-styles.model';
@@ -45,33 +42,6 @@ const resolveContainer = (
 		return found;
 	}
 	return container ?? document.body;
-};
-
-const toSessionUIOptions = (
-	client: ConsentClient,
-	options: ConsentUIOptions
-): SessionUIOptions => {
-	const bannerOpt =
-		typeof options.banner === 'object'
-			? {
-					blockUntilChoice: options.banner.blockUntilChoice,
-					legalLinks: options.banner.legalLinks,
-				}
-			: options.banner;
-	return {
-		banner: bannerOpt,
-		colorScheme: options.colorScheme,
-		container: options.container,
-		css: options.css,
-		legalLinks: client.options.legalLinks,
-		noStyle: options.noStyle,
-		nonce: client.options.nonce,
-		shadow: options.shadow,
-		styles: options.styles,
-		stylesheetUrls: options.stylesheetUrls,
-		suppressBanner: () => iabOwnsFirstLayer(client.getSnapshot()),
-		theme: options.theme,
-	};
 };
 
 /** Mount IAB + ordinary session UI for a contract-2 policies client. */
@@ -123,10 +93,10 @@ export const mountSessionIABUI = function mountSessionIABUI(
 				if (destroyed || sessionUI) {
 					return;
 				}
-				sessionUI = mountSessionUI(
-					session as unknown as SurfaceSession,
-					toSessionUIOptions(client, options)
-				);
+				sessionUI = mountSessionUI(session as unknown as SurfaceSession, {
+					...toSessionUIOptions(client, options),
+					suppressBanner: () => iabOwnsFirstLayer(client.getSnapshot()),
+				});
 			} catch (error) {
 				// oxlint-disable-next-line no-console -- Session UI load diagnostic.
 				console.error('@inth/sdk: failed to load session UI.', error);

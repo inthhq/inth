@@ -146,3 +146,11 @@ export {
 	createStaticV3ManifestModule,
 	loadStaticV3Manifest,
 } from './static-manifest';
+export {
+	type SaveSessionIABSurfaceOptions,
+	type SessionIABSaveBefore,
+	type SessionIABSaveState,
+	iabSaveRecorded,
+	saveSessionIABSurface,
+	supersedePendingIABSave,
+} from './save-iab';
