@@ -27,6 +27,8 @@ export const devToolsPrefetch = {
 	initialPolicyResolution: readPolicyResolutionWire(
 		writePolicyResolutionWire(
 			resolvePolicyRules({
+				countryCode: 'CA',
+				regionCode: 'QC',
 				rules: [
 					{
 						categories: ['measurement', 'marketing'],

@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 
 import { brandTheme } from '@/lib/consent-theme';
 import { rememberRevocation } from '@/lib/revocation-storage';
-import { scripts, vendors } from '@/lib/scripts';
+import { scripts } from '@/lib/scripts';
 
 import { ConsentDevTools } from './consent-dev-tools';
 
@@ -42,7 +42,6 @@ export const Consent = ({ children }: { children: ReactNode }) => (
 		config={config}
 		state={{}}
 		scripts={scripts}
-		vendors={vendors}
 		clearOnRevocation={clearOnRevocation}
 		options={options}
 	>

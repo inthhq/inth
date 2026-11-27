@@ -1,9 +1,12 @@
 {/* Generated from internals/doc-snippets/vue/src/cross-domain-main.ts (docs:cross-domain-main) by scripts/sync-example-docs.ts. Edit the source file. */}
 
 ```ts title="main.ts"
-import { inth } from '@inth/vue';
+import { inth, policyPacks } from '@inth/vue';
 
 app.use(inth, {
+	contract: policyPacks({
+		onIdentityTokenExpired: () => refreshIdentityToken(),
+	}),
 	projectUrl: import.meta.env.VITE_INTH_PROJECT_URL,
 	user: { externalId: user.id, identityToken },
 });

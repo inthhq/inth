@@ -31,7 +31,6 @@ import {
 } from '../../lib/policies';
 import {
 	getScenarioById,
-	getScenarioPolicyRules,
 	DEMO_CMP_ID,
 	DEMO_IAB_VENDOR_IDS,
 	HOSTED_DEMO_BACKEND_URL,
@@ -740,7 +739,8 @@ export const PolicyDemo = () => {
 											].translations,
 									},
 									mode: testing({
-										policy: getScenarioPolicyRules(resolvedExample),
+										iab:
+											getScenarioById(resolvedExample).policy.model === 'iab',
 									}),
 									overrides,
 									presentation: getScenarioById(resolvedExample).presentation,

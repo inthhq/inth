@@ -3,7 +3,6 @@ import {
 	ConsentDialog,
 	ConsentDialogLink,
 	InthProvider,
-	consentPrefetchHead,
 } from '@inth/tanstack-start';
 import {
 	createRootRoute,
@@ -48,10 +47,5 @@ export const Route = createRootRoute({
 			{ charSet: 'utf-8' },
 			{ content: 'width=device-width, initial-scale=1', name: 'viewport' },
 		],
-		// Optional: start the /init request while the browser parses <head>.
-		...consentPrefetchHead({
-			projectUrl,
-			...testBackend('projectUrl'),
-		}),
 	}),
 });

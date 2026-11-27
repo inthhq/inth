@@ -201,7 +201,8 @@ export interface ControllerSession extends BindingSession {
 		container?: SurfaceContainer;
 		actionAt?: number;
 	}): Promise<SurfacePressResult>;
-	dismiss: (
+	// oxlint-disable-next-line typescript/method-signature-style
+	dismiss(
 		how: 'close' | 'continue',
 		options?: {
 			source?: SurfaceSource;
@@ -209,7 +210,7 @@ export interface ControllerSession extends BindingSession {
 			container?: SurfaceContainer;
 			actionAt?: number;
 		}
-	) => Promise<SurfacePressResult>;
+	): Promise<SurfacePressResult>;
 	markDelivered: (target: string) => void;
 	subscribe: (listener: () => void) => () => void;
 	/** Step 2 of the two-step lift `requestId` names (§10.7). */

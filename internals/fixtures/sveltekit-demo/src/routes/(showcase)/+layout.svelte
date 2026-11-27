@@ -141,16 +141,9 @@
 	<!-- The IAB playground resolves in the browser and keeps saves in memory. -->
 	<BrowserProvider
 		mode={testing({
-			policy: [
-				{
-					id: 'devtools-iab-playground',
-					match: { fallback: true, isDefault: true },
-					model: 'iab',
-					prompt: 'choice',
-					categories: ['marketing', 'measurement'],
-					scopeMode: 'permissive',
-				},
-			],
+			iab: true,
+			purposes: ['marketing', 'measurement'],
+			territory: 'DE',
 		})}
 		options={{
 			...options,

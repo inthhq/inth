@@ -31,8 +31,12 @@ export interface BrowserManifestMode extends ManifestModeOptions {
  * Resolve the visitor's policy from `/v1/consent/manifest` and
  * `/v1/consent/wording` with fallback to `/v1/consent/init`.
  */
-export const manifest = function manifest(
-	options: ManifestModeOptions = {}
-): BrowserManifestMode {
+export const manifest = function manifest<
+	Options extends ManifestModeOptions = ManifestModeOptions,
+>(
+	// Generic so a `projectUrl` given here is known to the client's option
+	// types, which then need no second `projectUrl` beside `mode`.
+	options: Options = {} as Options
+): BrowserManifestMode & Options {
 	return { ...options, type: 'manifest' };
 };

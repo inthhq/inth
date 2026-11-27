@@ -6,7 +6,8 @@ import {
 	InthProvider,
 	hosted,
 } from '@inth/react';
-import type { InthProviderOptions, WithProjectUrl } from '@inth/react';
+import type { InthProviderOptions } from '@inth/react';
+import type { WithProjectUrl } from '@inth/sdk/runtime';
 import type { ReactNode } from 'react';
 
 import { ReactBenchmarkProbe } from './probe';

@@ -544,24 +544,13 @@
 	{#key key}
 		<InthProvider
 			options={{
-				mode: testing({
-					policy: [
-						{
-							id: 'demo-theme',
-							match: { fallback: true, isDefault: true },
-							model: 'opt-in',
-							prompt: 'choice',
-						},
-					],
-				}),
+				mode: testing({ territory: 'DE' }),
 				consentCategories: ['necessary', 'marketing', 'measurement'],
 				theme: activeTheme,
 			}}
 		>
 			<ForceBannerShow />
-			<ConsentBanner
-				layout={currentThemeData.layout ?? [['reject', 'accept'], 'customize']}
-			/>
+			<ConsentBanner />
 		</InthProvider>
 	{/key}
 

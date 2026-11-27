@@ -4,7 +4,7 @@ import { ConsentDialog, InthProvider } from '@inth/nextjs';
 import type { ReactNode } from 'react';
 
 import { northwindTheme } from '@/lib/theme';
-import { i18n, scripts, vendors } from '@/lib/vendors';
+import { i18n, scripts } from '@/lib/vendors';
 
 import { CookieBanner } from './cookie-banner';
 
@@ -20,7 +20,6 @@ export const Consent = ({ children }: { children: ReactNode }) => (
 		config={config}
 		state={{}}
 		scripts={scripts}
-		vendors={vendors}
 		options={{ i18n, theme: northwindTheme }}
 	>
 		{children}

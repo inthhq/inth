@@ -9,7 +9,8 @@ import {
 	useActiveUI,
 	useSetActiveUI,
 } from '@inth/react';
-import type { InthProviderOptions, WithProjectUrl } from '@inth/react';
+import type { InthProviderOptions } from '@inth/react';
+import type { WithProjectUrl } from '@inth/sdk/runtime';
 import { useEffect, useRef } from 'react';
 
 const Controls = () => {

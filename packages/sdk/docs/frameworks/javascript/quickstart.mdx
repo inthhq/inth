@@ -15,7 +15,7 @@ wait until consent allows them.
   2. Install `@inth/sdk` and `@inth/integrations`. Read `node_modules/@inth/sdk/AGENTS.md`, then follow the JavaScript quickstart it links to, in order. Do not guess the API from memory.
   3. Set `VITE_INTH_PROJECT_URL` in `.env`. Ask me for my Inth project URL. `VITE_INTH_PROJECT_URL` wins over any legacy `VITE_C15T_BACKEND_URL`.
   4. Add `consentManifest()` from `@inth/sdk/build` to `plugins` in `vite.config.ts`. Add nothing to `.gitignore`.
-  5. In the browser entry file (such as `src/main.ts`), call `init({ mode: manifest(), scripts })` from `@inth/sdk`, moving every analytics and marketing script into `scripts` using `@inth/integrations` helpers. Remove duplicate loaders from `index.html`.
+  5. In the browser entry file (such as `src/main.ts`), call `init({ mode: manifest(), projectUrl: import.meta.env.VITE_INTH_PROJECT_URL, scripts })` from `@inth/sdk`, moving every analytics and marketing script into `scripts` using `@inth/integrations` helpers. Remove duplicate loaders from `index.html`.
   6. Gate third-party iframes with `data-src` and `data-category`, and add `<a href="#inth-preferences">Privacy settings</a>` in the footer.
   7. Run a production build and preview it in a private browser window. Confirm no vendor request fires before consent, rejecting survives a reload, and granting analytics from Privacy settings loads the vendor.
 

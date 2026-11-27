@@ -1,4 +1,3 @@
-import type { WithProjectUrl } from '@inth/sdk-core/runtime';
 /** Optional browser entry with the IAB TCF session CMP and preference UI. */
 import {
 	createSessionIAB,
@@ -9,7 +8,7 @@ import {
 import { createConsentClient as createClient } from './client';
 import type {
 	ConsentClient,
-	ConsentClientOptions,
+	ConsentClientOptionsWithBackend,
 } from './consent-client.model';
 import { mountSessionIABUI } from './iab/mount-session-iab-ui';
 
@@ -18,7 +17,7 @@ import { mountSessionIABUI } from './iab/mount-session-iab-ui';
  * @returns The client, with one policies runtime shared by ordinary and IAB UI.
  */
 export const createConsentClient = (
-	options: WithProjectUrl<ConsentClientOptions>
+	options: ConsentClientOptionsWithBackend
 ): ConsentClient =>
 	createClient(options, {
 		createIAB: createSessionIAB,
@@ -37,7 +36,7 @@ export const createConsentClient = (
  * @returns The started client. CMP controls are on `client.runtime.iab`.
  */
 export const init = (
-	options: WithProjectUrl<ConsentClientOptions>
+	options: ConsentClientOptionsWithBackend
 ): ConsentClient => {
 	const client = createConsentClient(options);
 	client.start();

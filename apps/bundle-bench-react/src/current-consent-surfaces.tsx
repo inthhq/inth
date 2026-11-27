@@ -12,16 +12,7 @@ export const CurrentConsentSurfaces = () => (
 	<InthProvider
 		options={{
 			...benchmarkConsentOptions,
-			mode: testing({
-				policy: [
-					{
-						id: 'bench-opt-in',
-						match: { fallback: true, isDefault: true },
-						model: 'opt-in',
-						prompt: 'choice',
-					},
-				],
-			}),
+			mode: testing({ territory: 'DE' }),
 		}}
 	>
 		<ConsentBanner />

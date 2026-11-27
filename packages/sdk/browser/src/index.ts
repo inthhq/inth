@@ -16,12 +16,11 @@
  * ```
  */
 
-import type { WithProjectUrl } from '@inth/sdk-core/runtime';
 
 import { createConsentClient as createClient } from './client';
 import type {
 	ConsentClient,
-	ConsentClientOptions,
+	ConsentClientOptionsWithBackend,
 } from './consent-client.model';
 
 const PKG = '@inth/sdk';
@@ -31,7 +30,7 @@ const PKG = '@inth/sdk';
  * the policy and mount the UI.
  */
 export const createConsentClient = function createConsentClient(
-	options: WithProjectUrl<ConsentClientOptions>
+	options: ConsentClientOptionsWithBackend
 ): ConsentClient {
 	return createClient(options, {
 		loadSessionUI: () => import('./ui/session-ui'),
@@ -41,7 +40,7 @@ export const createConsentClient = function createConsentClient(
 
 /** Create and start the page's client, mounting the UI unless `ui: false`. */
 export const init = function init(
-	options: WithProjectUrl<ConsentClientOptions>
+	options: ConsentClientOptionsWithBackend
 ): ConsentClient {
 	const client = createConsentClient(options);
 	client.start();

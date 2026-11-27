@@ -14,26 +14,25 @@
  * ```
  */
 
-import type { WithProjectUrl } from '@inth/sdk-core/runtime';
 
 import { createConsentClient as createClient } from './client';
 import type {
 	ConsentClient,
-	ConsentClientOptions,
+	ConsentClientOptionsWithBackend,
 } from './consent-client.model';
 
 const PKG = '@inth/sdk/headless';
 
 /** Create the page's client without starting it. `mountUI()` throws. */
 export const createConsentClient = function createConsentClient(
-	options: WithProjectUrl<ConsentClientOptions>
+	options: ConsentClientOptionsWithBackend
 ): ConsentClient {
 	return createClient({ ...options, ui: false }, { pkg: PKG });
 };
 
 /** Create and start the page's client with no UI. */
 export const init = function init(
-	options: WithProjectUrl<ConsentClientOptions>
+	options: ConsentClientOptionsWithBackend
 ): ConsentClient {
 	const client = createConsentClient(options);
 	client.start();

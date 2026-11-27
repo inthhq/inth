@@ -87,9 +87,7 @@ export const createFirstPaintSession = function createFirstPaintSession(
 		dismiss: () => PENDING_PRESS,
 		envelope,
 		experiment: experiment ?? null,
-		experimentTheme: experimentTheme as
-			| Readonly<Record<string, unknown>>
-			| undefined,
+		experimentTheme,
 		has(target: unknown) {
 			return hasIn(
 				gateSource as unknown as Parameters<typeof hasIn>[0],

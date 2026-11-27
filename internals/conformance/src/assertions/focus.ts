@@ -209,7 +209,7 @@ export const assertFocusTrap = async function assertFocusTrap(
  * switch rings its `.track` child and the accordion rings the enclosing
  * `.item` via `:has()` — and would false-fail this assertion.
  */
-export const assertVisibleFocusIndicator = function assertVisibleFocusIndicator(
+export const assertVisibleFocusIndicator = async function assertVisibleFocusIndicator(
 	root: ParentNode,
 	testId: string
 ): Promise<void> {

@@ -1,46 +1,30 @@
-import { createStaticConsentResolver } from '@inth/nextjs/static';
-import type { StaticConsentResolverOptions } from '@inth/nextjs/static';
-import {
-	createV1RecordTransport,
-	mapInitOutputToInitResponse,
-} from '@inth/sdk/transports';
-import type { KernelTransport } from '@inth/sdk/transports';
+import type { V3Manifest } from '@inth/nextjs/static';
+import { createManifestTransport } from '@inth/sdk/session';
+import type { V2Transport } from '@inth/sdk/session';
 
 /**
- * The manifest shape `@inth/nextjs/static` resolves from. Taken from the
- * package so the fixture needs no direct `@inth/sdk/schema` dependency.
+ * The schema-3 manifest shape `@inth/nextjs/static` generates at build time.
  */
-export type CompatManifest = StaticConsentResolverOptions['manifest'];
+export type CompatManifest = V3Manifest;
 
 export interface StaticTransportOptions {
-	/** Absolute project URL used for `POST /v1/consent/records`. */
+	/** Absolute project URL used for `/v1/consent/commands` and `/v1/consent/state`. */
 	projectUrl: string;
-	/** Manifest generated at build time by `createStaticManifestModule`. */
+	/** Schema-3 manifest generated at build time by `createStaticManifestModule`. */
 	manifest: CompatManifest;
-	/**
-	 * Optional geo endpoint for `createStaticConsentResolver`. Without one,
-	 * init resolves to the manifest's unknown-location policy.
-	 */
-	geoUrl?: string;
 }
 
 /**
- * The `output: 'export'` path: init comes from the manifest bundled into the
- * app through `createStaticConsentResolver`, so the browser fetches nothing
- * to show the banner; only saves reach the backend.
+ * The `output: 'export'` path: init comes from the schema-3 manifest bundled
+ * into the app, so the browser resolves from the inline snapshot and posts
+ * saves to `projectUrl`.
  */
 export const createStaticTransport = function createStaticTransport({
 	projectUrl,
 	manifest,
-	geoUrl,
-}: StaticTransportOptions): KernelTransport {
-	const resolution = createStaticConsentResolver({ geoUrl, manifest });
-	const records = createV1RecordTransport({ projectUrl });
-
-	return {
-		async init() {
-			return mapInitOutputToInitResponse(await resolution.resolved, {});
-		},
-		save: records.save,
-	};
+}: StaticTransportOptions): V2Transport {
+	return createManifestTransport({
+		backendURL: projectUrl,
+		snapshot: manifest,
+	});
 };

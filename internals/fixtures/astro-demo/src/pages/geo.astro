@@ -30,9 +30,10 @@ const { inth } = Astro.locals;
 		<h2>Resolved decision</h2>
 		<pre data-testid="geo-decision">{JSON.stringify(
 			{
-				decision: inth.decision,
-				language: inth.snapshot.translations?.language ?? null,
-				policy: inth.snapshot.policyRule.id ?? null,
+				firstLayer: inth.firstPaint?.envelope?.firstLayer ?? null,
+				hasPolicy: inth.hasPolicy,
+				language: inth.firstPaint?.view?.wording?.language ?? null,
+				policy: inth.firstPaint?.view?.policy.hash ?? null,
 				shouldShowBanner: inth.shouldShowBanner,
 			},
 			null,

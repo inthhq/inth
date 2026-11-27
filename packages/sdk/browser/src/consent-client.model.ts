@@ -32,6 +32,7 @@ import type {
 	ConsentRuntime,
 	ConsentRuntimeOptions,
 	RuntimeNetworkBlockerOptions,
+	WithProjectUrl,
 } from '@inth/sdk-core/runtime';
 import type { ConsentTesting } from '@inth/sdk-core/testing';
 import type { ConsentDialogTriggerVisibility } from '@inth/sdk-schema/config';
@@ -345,3 +346,15 @@ export interface ConsentClient {
 	start: () => void;
 	dispose: () => void;
 }
+
+/**
+ * Client options that name the project's backend: a `projectUrl`, a mode
+ * that needs none, or a `manifest()` mode that carries its own.
+ */
+export type ConsentClientOptionsWithBackend<
+	Options extends { mode?: unknown } = ConsentClientOptions,
+> =
+	| WithProjectUrl<Options>
+	| (Options & {
+			mode: BrowserManifestMode & { readonly projectUrl: string };
+	  });

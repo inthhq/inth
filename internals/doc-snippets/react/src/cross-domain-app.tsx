@@ -1,28 +1,28 @@
-/* oxlint-disable func-style, react/function-component-definition, react/memo-dependencies, react-hooks/exhaustive-deps, promise/no-nesting, promise/prefer-await-to-then -- The cross-domain guide shows this code as written. */
+/* oxlint-disable func-style, react/function-component-definition -- The cross-domain guide shows this code as written. */
 // #region docs:cross-domain-app title="App.tsx"
-import { InthProvider } from '@inth/react';
-import { useMemo } from 'react';
+import { InthProvider, policyPacks } from '@inth/react';
+
+async function refreshIdentityToken(): Promise<string | undefined> {
+	const res = await fetch('/api/user');
+	if (!res.ok) {
+		return undefined;
+	}
+	const data = await res.json();
+	return data.user?.identityToken;
+}
 
 // @ts-expect-error The guide leaves the props untyped // docs:hide
 export function App({ user, children }) {
-	const userConsent = useMemo(
-		() =>
-			user
-				? fetch('/api/user').then((res) =>
-						res.ok ? res.json().then((data) => data.userConsent) : undefined
-					)
-				: null,
-		[user?.externalId]
-	);
-
 	return (
 		<InthProvider
 			options={{
+				contract: policyPacks({
+					onIdentityTokenExpired: refreshIdentityToken,
+				}),
 				projectUrl: import.meta.env.VITE_INTH_PROJECT_URL,
 				user: user
 					? { externalId: user.externalId, identityToken: user.identityToken }
 					: undefined,
-				userConsent,
 			}}
 		>
 			{children}
