@@ -13,7 +13,6 @@ import type {
 	V3StateRequest,
 } from '@inth/sdk-schema/v3';
 import {
-	isV3InitBody,
 	parseV3CommandsResponse,
 	parseV3InitOutput,
 	parseV3StateResponse,
@@ -22,10 +21,8 @@ import {
 
 import { trimTrailingSlash } from '../transports/v1/v1-routes';
 import { readRequestError } from './consent-request-error';
-import { ContractOneAnswer } from './contract-one-answer';
 
 export { ConsentRequestError } from './consent-request-error';
-export { ContractOneAnswer } from './contract-one-answer';
 
 export const TEST_CONTEXT_HEADER = 'x-inth-test-context';
 
@@ -124,11 +121,7 @@ export const createV2Transport = function createV2Transport(
 			if (!response.ok) {
 				throw await readRequestError(response);
 			}
-			const body = await response.json();
-			if (!isV3InitBody(body)) {
-				throw new ContractOneAnswer(body);
-			}
-			return parseV3InitOutput(body);
+			return parseV3InitOutput(await response.json());
 		},
 		async state(body) {
 			const response = await doFetch(`${base}${V3_ROUTES.state}`, {

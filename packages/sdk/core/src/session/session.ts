@@ -161,11 +161,7 @@ import {
 	signalMemory,
 } from './signals/gpc';
 import type { V2Transport, V2View, FetchLike } from './transport';
-import {
-	ConsentRequestError,
-	ContractOneAnswer,
-	createV2Transport,
-} from './transport';
+import { ConsentRequestError, createV2Transport } from './transport';
 import type { SessionStatus, SessionView } from './view';
 import { commandKind, localActs, targetKey } from './wire-command.model';
 
@@ -342,8 +338,6 @@ export interface SessionDismissal {
 export interface ConsentSession {
 	readonly status: SessionStatus;
 	readonly contract: 1 | 2;
-	/** The `/init` body when it answered contract 1, else `null`. */
-	readonly contractOneAnswer: unknown;
 	readonly policy: ClientPolicy | null;
 	readonly view: PolicyView | null;
 	readonly envelope: Envelope | null;
@@ -656,9 +650,7 @@ interface Core {
 	/** Backend returned 404 on init, manifest, state or commands: project has no Inth policies enabled. */
 	policiesUnconfigured: boolean;
 	status: SessionStatus;
-	contract: 1 | 2;
-	/** The `/init` body that answered contract 1, for the contract-1 kernel to adopt. */
-	contractOneBody: unknown;
+	contract: 2;
 	view: PolicyView | null;
 	/** A manifest table's view: when the table stops holding (§3.10), or `null` when unbounded. */
 	viewValidUntil: string | null;
@@ -1178,7 +1170,6 @@ export const createConsentSession = function createConsentSession(
 		clearSeq: 0,
 		clock,
 		contract: 2,
-		contractOneBody: null,
 		cookie: options.cookie === undefined ? defaultCookie() : options.cookie,
 		deadline: null,
 		deliveredNotices: {},
@@ -3315,7 +3306,6 @@ const applyInit = function applyInit(
 		core.deadline = null;
 	}
 	core.view = toPolicyView(init);
-	core.contract = 2;
 	core.viewValidUntil = init.validUntil ?? null;
 	const { coverage } = core.view.policy;
 	if (coverage.status === 'fallback' || coverage.status === 'unknown') {
@@ -3642,10 +3632,6 @@ const start = async function start(core: Core): Promise<void> {
 		await initForCurrentInputs(core);
 	} catch (error) {
 		core.status = 'failed';
-		if (error instanceof ContractOneAnswer) {
-			core.contract = 1;
-			core.contractOneBody = error.body;
-		}
 		reportInitFailure(core, error);
 		recompute(core);
 		return;
@@ -7678,9 +7664,6 @@ const facade = function facade(
 			confirmLift(core, actor, scope, requestId, options),
 		get contract() {
 			return core.contract;
-		},
-		get contractOneAnswer() {
-			return core.contractOneBody;
 		},
 		dismiss: (how, options = {}) => {
 			const policy = policyOf();

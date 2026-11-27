@@ -234,9 +234,8 @@ export interface ResolveRequestConsentOptions {
 	 * paint on `initialFirstPaint`:
 	 * gates from the visitor's restrictions alone, the first layer and the
 	 * tap outcomes, or grants too with a verified `firstPaintInput.state`.
-	 * A project that answers contract 1 resolves from that one answer as
-	 * without it; a resolver that throws falls back to the request this
-	 * mode makes without it.
+	 * A resolver that throws falls back to the request this mode makes
+	 * without it.
 	 */
 	firstPaint?: FirstPaintResolver;
 	/**
@@ -1259,13 +1258,13 @@ const resolveRequest = async function resolveRequest(
 							: readHeader(options.request.headers, name)) ?? null,
 				},
 			};
-			let answer: Awaited<ReturnType<FirstPaintResolver>>;
 			try {
-				answer = await resolver(
+				const answer = await resolver(
 					mode === 'manifest'
 						? { ...request, manifest: manifestPlace() }
 						: request
 				);
+				return { ...base, initialFirstPaint: answer };
 			} catch (error) {
 				if (remaining() === 0) {
 					throw error;
@@ -1273,20 +1272,6 @@ const resolveRequest = async function resolveRequest(
 				options.onError?.(error, target.url);
 				return resolveWithoutFirstPaint();
 			}
-			if (answer.contract === 2) {
-				return { ...base, initialFirstPaint: answer };
-			}
-			// The signal stays local: it decides the contract-1 mapping, never the request.
-			const mapped = { ...headers };
-			if (inputs.gpc !== undefined) {
-				mapped['sec-gpc'] = inputs.gpc ? '1' : '0';
-			}
-			return hostedState(
-				answer.body as InitOutput,
-				mapped,
-				target,
-				identifies(identity)
-			);
 		};
 
 	const run = (): Promise<RequestConsentState> => {

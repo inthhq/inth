@@ -222,16 +222,12 @@ export interface FirstPaintRequest extends FirstPaintInput {
 }
 
 /**
- * Relays a contract-2 `/init` and computes the first paint, or answers the
- * `/init` body when the project answers contract 1, so the render maps it
- * without asking again. `firstPaintForRequest` from `@inth/sdk-core/session`
- * is one.
+ * Relays a contract-2 `/init` and computes the first paint.
+ * `firstPaintForRequest` from `@inth/sdk-core/session` is one.
  */
 export type FirstPaintResolver = (
 	request: FirstPaintRequest
-) => Promise<
-	FirstPaintPayload | { readonly contract: 1; readonly body: unknown }
->;
+) => Promise<FirstPaintPayload>;
 
 /** The contract-2 policy as every snapshot types it; see {@link SnapshotGate}. */
 export interface SnapshotPolicy {
