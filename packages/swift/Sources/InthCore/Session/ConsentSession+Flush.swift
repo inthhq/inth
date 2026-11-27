@@ -144,6 +144,7 @@ extension ConsentSession {
         guard let transport = options.transport else { return }
         var bodyRetries: [String: Int] = [:]
         var loop = SendErrorLoop()
+        var refreshedArtifacts = Set<String>()
 
         while !lock.withLock({ disposed }) {
             let next: InFlightBatch? = lock.withLock {
@@ -156,11 +157,34 @@ extension ConsentSession {
                 let response = try await transport.sendCommands(sent.request)
                 let continued = settleBatch(sent: sent, response: response, bodyRetries: &bodyRetries)
                 if !continued { return }
+                await refreshMovedRelease(
+                    currentArtifact: response.currentArtifact,
+                    refreshedArtifacts: &refreshedArtifacts
+                )
             } catch {
                 let outcome = await handleSendError(sent: sent, error: error, loop: &loop)
                 if outcome != .continueLoop { return }
             }
         }
+    }
+
+    private func refreshMovedRelease(
+        currentArtifact: String?,
+        refreshedArtifacts: inout Set<String>
+    ) async {
+        guard let currentArtifact else { return }
+        let shouldRefresh: Bool = lock.withLock {
+            guard !disposed,
+                  let view,
+                  currentArtifact != view.hashes.artifact,
+                  !refreshedArtifacts.contains(currentArtifact)
+            else { return false }
+            return true
+        }
+        guard shouldRefresh else { return }
+        refreshedArtifacts.insert(currentArtifact)
+        options.transport?.invalidate()
+        await refresh()
     }
 
     private func takeBatchLocked() -> InFlightBatch? {

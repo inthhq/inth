@@ -1503,10 +1503,16 @@ extension SessionCommandResult: Codable {
 }
 
 public struct SessionCommandsResponse: Codable, Equatable, Sendable {
+    public let currentArtifact: String?
     public let results: [SessionCommandResult]
     public let state: SessionWireState
 
-    public init(results: [SessionCommandResult], state: SessionWireState) {
+    public init(
+        results: [SessionCommandResult],
+        state: SessionWireState,
+        currentArtifact: String? = nil
+    ) {
+        self.currentArtifact = currentArtifact
         self.results = results
         self.state = state
     }

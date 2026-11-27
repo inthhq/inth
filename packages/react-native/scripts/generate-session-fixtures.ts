@@ -1207,6 +1207,27 @@ export const buildSessionParityCases = async function buildSessionParityCases():
 		cases.push(r.finish());
 	}
 
+	// 15. Late save reports a newer release (currentArtifact != held artifact):
+	// server keeps the late save and advertises currentArtifact; session refetches /init
+	// for the newer release while keeping the saved choice.
+	{
+		const r = createCaseRunner('late-save-moved-release', consentScenario, {
+			autoFlush: false,
+			place: 'XT',
+		});
+		await r.step({ type: 'start' });
+		await r.step(
+			{ control: 'accept-all', source: 'banner', type: 'press' },
+			() => {
+				r.backend.publish(artifactFor(consentScenarioV2), {
+					keepPrevious: true,
+				});
+			}
+		);
+		await r.step({ type: 'flush' });
+		cases.push(r.finish());
+	}
+
 	return { cases, engine: '0.0.0+e1' };
 };
 
