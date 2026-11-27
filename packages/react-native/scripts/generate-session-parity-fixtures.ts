@@ -21,7 +21,7 @@ import {
 	T0,
 } from '../../policy-packs/src/testing';
 import type { Scenario } from '../../policy-packs/src/testing';
-import type { Pack } from '../../policy-packs/src/types';
+import type { Pack, Period } from '../../policy-packs/src/types';
 import type {
 	V3CommandBatch,
 	V3CommandsResponse,
@@ -131,8 +131,11 @@ const consentScenario = (
 		onClose?: 'nothing' | 'refuse';
 		noticeOnly?: boolean;
 		revisionTag?: string;
+		reaskAfter?: Period;
+		refusalMin?: Period;
 	} = {}
 ): Scenario => ({
+	...(extra.reaskAfter ? { config: { reaskAfter: extra.reaskAfter } } : {}),
 	coverage: { XT: [{ effective: { from: T0 }, packs: ['xt'] }] },
 	packs: [
 		pack({
@@ -167,6 +170,15 @@ const consentScenario = (
 								id: 'on-close',
 								sources: ['law'],
 								value: { onClose: extra.onClose },
+							},
+						]
+					: []),
+				...(extra.refusalMin
+					? [
+							{
+								id: 'refusal-min',
+								sources: ['law'],
+								value: { refusalMin: extra.refusalMin },
 							},
 						]
 					: []),
@@ -1418,6 +1430,61 @@ export const buildSessionParityDocument =
 				makeCase(
 					'custom-save-untouched-refuses',
 					'Saving with nothing switched on refuses all untouched unanswered switches, closes the first layer across reload, and a returning no-op save sends nothing.',
+					subjectId,
+					r
+				)
+			);
+		}
+
+		// 20. After reaskAfter and refusalMin pass, aged-out refusal reads unanswered and saving with nothing switched on records a fresh refusal
+		{
+			const subjectId = 'sub_parity_reask_save';
+			const sixMonthsMs = 185 * 24 * 60 * 60 * 1000;
+			const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+			const r = createRunner(
+				consentScenario({
+					reaskAfter: 'P6M',
+					refusalMin: 'P6M',
+					rejectOnFirstLayer: true,
+				}),
+				{
+					place: 'XT',
+					subjectId,
+				}
+			);
+			await r.step('start', undefined, () => r.session.start());
+			await r.step(
+				'press',
+				{ control: 'reject-all', source: 'banner' },
+				() => r.session.press('reject-all', { source: 'banner' })
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			await r.step('advance', { ms: sixMonthsMs }, () => {
+				r.clock.ms += sixMonthsMs;
+			});
+			await r.step('reload', { autoFlush: false }, () => {
+				r.reload({ autoFlush: false });
+			});
+			await r.step('start', undefined, () => r.session.start());
+			await r.step('save', { source: 'dialog' }, () =>
+				r.session.save({ source: 'dialog' })
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			await r.step('reload', { autoFlush: false }, () => {
+				r.reload({ autoFlush: false });
+			});
+			await r.step('start', undefined, () => r.session.start());
+			await r.step('advance', { ms: thirtyDaysMs }, () => {
+				r.clock.ms += thirtyDaysMs;
+			});
+			await r.step('save', { source: 'dialog' }, () =>
+				r.session.save({ source: 'dialog' })
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			cases.push(
+				makeCase(
+					'reask-after-refusal-save-refuses',
+					'After refusalMin and reaskAfter pass, relaunch asks again with unanswered switches; saving with nothing switched on queues and sends a fresh refusal, closes the first layer across relaunch, and a save before the next period sends nothing.',
 					subjectId,
 					r
 				)
