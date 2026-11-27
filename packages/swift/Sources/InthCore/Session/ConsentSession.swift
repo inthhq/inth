@@ -1795,6 +1795,33 @@ public final class ConsentSession: @unchecked Sendable {
         }
     }
 
+    /// Whether this session holds anything to persist in record v4: a prior stored
+    /// or explicit subject, signed-in state, confirmed server state, queued or
+    /// mirrored acts, imported/legacy choices, delivered notices, pending or
+    /// cancelled two-step lifts, or receipts. A fresh visitor who has made no
+    /// choice and sent no signal leaves no identifier in storage.
+    func hasStateToPersistLocked() -> Bool {
+        !minted
+            || identityToken != nil
+            || personState != nil
+            || deviceState != nil
+            || stateGen > 0
+            || !importRestrictions.isEmpty
+            || !legacyDecisions.isEmpty
+            || !deliveredNotices.isEmpty
+            || !lifts.isEmpty
+            || !cancelledLifts.isEmpty
+            || !actReceipts.isEmpty
+            || !receipts.isEmpty
+            || !mirror.grants.isEmpty
+            || !mirror.refusals.isEmpty
+            || !mirror.objections.isEmpty
+            || !mirror.rights.isEmpty
+            || !mirror.signals.isEmpty
+            || !mirror.pendingLifts.isEmpty
+            || outbox.all().contains { $0.isMirrored && belongsLocked($0) }
+    }
+
     // MARK: - Mirror Recomputation, Gates & Persistence
 
     func recompute(persist: Bool = true) {
@@ -1877,7 +1904,7 @@ public final class ConsentSession: @unchecked Sendable {
             computeGatesLocked(policy: policy)
             envelopes.removeAll()
             envelopeObserved.removeAll()
-            if persist {
+            if persist && hasStateToPersistLocked() {
                 persistRecordLocked()
             }
             let impression = reportExperimentFirstLayerLocked()
