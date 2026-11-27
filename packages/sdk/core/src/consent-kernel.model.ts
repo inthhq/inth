@@ -161,6 +161,7 @@ export interface FirstPaintSurfaceData {
 	readonly envelope: FirstPaintJson;
 	readonly view: {
 		readonly policy: {
+			readonly adapters?: readonly FirstPaintJson[];
 			readonly hash?: string;
 			readonly notices: readonly FirstPaintJson[];
 			readonly duties?: Readonly<Record<string, FirstPaintJson | undefined>>;
