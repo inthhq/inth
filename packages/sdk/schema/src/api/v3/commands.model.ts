@@ -13,6 +13,7 @@ import * as v from 'valibot';
 import {
 	v3ActivitySchema,
 	v3AdapterKindSchema,
+	v3AdapterVersionSchema,
 	v3AgeParamSchema,
 	v3ConfirmedRevisionSchema,
 	v3HashSchema,
@@ -142,7 +143,7 @@ export const v3AdapterRecordSchema = v.strictObject({
 	kind: v3AdapterKindSchema,
 	nativeInput: v.nullable(v3AdapterStringSchema),
 	output: v3AdapterStringSchema,
-	version: v.string(),
+	version: v3AdapterVersionSchema,
 });
 export type V3AdapterRecord = v.InferOutput<typeof v3AdapterRecordSchema>;
 
@@ -327,6 +328,8 @@ export const v3CommandResultSchema = v.variant('status', [
 ]);
 
 export const v3CommandsResponseSchema = v.object({
+	/** Digest of the release now in force, present only when it differs from `shown.artifact`. */
+	currentArtifact: v.optional(v3HashSchema),
 	results: v.array(v3CommandResultSchema),
 	state: v3StateSchema,
 });

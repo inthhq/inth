@@ -221,6 +221,7 @@ export const createNativeConsentSession = function createNativeConsentSession(
 		cookie: null,
 		indexedDB: null,
 		locks: createProcessLocks(),
+		property: rest.property ?? null,
 		storage: rest.storage ?? null,
 		storageEvents: null,
 		writeV3Projection: false,

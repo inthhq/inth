@@ -84,6 +84,7 @@ import type {
 	ExperimentAssignment,
 } from '../libs/experiment';
 import { warnInDevelopment } from '../libs/is-production';
+import { toProperty } from '../libs/property.model';
 import { STORAGE_KEY_V2 } from '../libs/storage-keys';
 import type { IABVendorGateCheck } from '../modules/gate-key';
 import type { ExternalConsentSource } from '../runtime/consent-runtime.model';
@@ -519,6 +520,12 @@ export interface ConsentSessionOptions {
 	 * `validUntil` passes (when non-null).
 	 */
 	policy?: V2View | ((query: V3InitQuery) => V2View);
+	/**
+	 * Site host name or app ID this session reads and records under. In a
+	 * browser, defaults to the page's host name normalised as a property
+	 * (lower-case, without a trailing dot); outside a browser, defaults to
+	 * `null`. Pass `null` explicitly to ask for project-wide state.
+	 */
 	property?: string | null;
 	subjectId?: string;
 	/** Hex part of the build's `code-registration:` digest. */
@@ -634,6 +641,9 @@ interface LiftMemory {
 
 interface Core {
 	options: ConsentSessionOptions;
+	property: string | null;
+	/** True when `property` defaulted from the browser's host name, so an older `null` record carries over. */
+	defaultedProperty: boolean;
 	test: boolean;
 	clock: SessionClock;
 	uuid: () => string;
@@ -843,9 +853,40 @@ export interface StorageEventTarget {
 		listener: StorageEventListener
 	) => void;
 }
+/**
+ * The property a session uses: an explicit `property` (including `null` for
+ * project-wide) wins; omitted in a browser, defaults to the page's host name
+ * normalised with `toProperty`; outside a browser, `null`.
+ */
+const resolveSessionProperty = function resolveSessionProperty(
+	explicit: string | null | undefined
+): { defaultedFromHost: boolean; property: string | null } {
+	if (explicit !== undefined) {
+		return { defaultedFromHost: false, property: explicit };
+	}
+	const hostname =
+		typeof window === 'undefined' ? undefined : window.location?.hostname;
+	if (!hostname) {
+		return { defaultedFromHost: false, property: null };
+	}
+	const normalized = toProperty(hostname);
+	return normalized === undefined
+		? { defaultedFromHost: false, property: null }
+		: { defaultedFromHost: true, property: normalized };
+};
+
+/** Whether a stored record's property matches this session (carrying over `null` when defaulted from host). */
+const matchesSessionProperty = (
+	core: Core,
+	stored: string | null | undefined
+): boolean =>
+	stored === undefined ||
+	stored === core.property ||
+	(stored === null && core.defaultedProperty);
+
 /** This session's stream: its subject on its property (§3.7 rule 2). */
 const ownStream = (core: Core): string =>
-	streamOf(core.subjectId, core.options.property ?? null);
+	streamOf(core.subjectId, core.property);
 
 const ofScope = (state: V3State, scope: Scope): V3State => ({
 	adapters: {
@@ -1264,6 +1305,9 @@ export const createConsentSession = function createConsentSession(
 		setTimer,
 		store,
 	};
+	const { defaultedFromHost, property } = resolveSessionProperty(
+		sessionOptions.property
+	);
 	const core: Core = {
 		account: null,
 		actReceipts: new Map(),
@@ -1283,6 +1327,7 @@ export const createConsentSession = function createConsentSession(
 		contract: 2,
 		cookie: options.cookie === undefined ? defaultCookie() : options.cookie,
 		deadline: null,
+		defaultedProperty: defaultedFromHost,
 		deliveredNotices: {},
 		deviceState: null,
 		disconnectExternal: null,
@@ -1353,6 +1398,7 @@ export const createConsentSession = function createConsentSession(
 		personGen: 0,
 		personState: null,
 		policiesUnconfigured: false,
+		property,
 		receiptKeys: new Set(),
 		receipts: new Map(),
 		record: emptyRecordV4(),
@@ -1441,13 +1487,13 @@ const knownSubjectId = function knownSubjectId(
 
 /** Whether a stored record is this subject's on this property. */
 const recordFits = function recordFits(
+	core: Core,
 	found: StoredStateV4,
-	subjectId: string | undefined,
-	property: string | null
+	subjectId: string | undefined
 ): boolean {
 	return (
 		(subjectId === undefined || found.subject?.subjectId === subjectId) &&
-		(found.property === undefined || found.property === property)
+		matchesSessionProperty(core, found.property)
 	);
 };
 
@@ -1460,8 +1506,8 @@ const warnOtherProperty = function warnOtherProperty(
 	core: Core,
 	found: StoredStateV4
 ): void {
-	const property = core.options.property ?? null;
-	if (found.property === undefined || found.property === property) {
+	const { property } = core;
+	if (matchesSessionProperty(core, found.property)) {
 		return;
 	}
 	diagnostic(core, 'property-mismatch', { property, stored: found.property });
@@ -1483,9 +1529,7 @@ const restoreRecord = function restoreRecord(core: Core): boolean {
 	}
 	const stale = found !== null && (found.clearGen ?? 0) < core.clearGen;
 	const stored =
-		found !== null &&
-		!stale &&
-		recordFits(found, subjectId, core.options.property ?? null)
+		found !== null && !stale && recordFits(core, found, subjectId)
 			? found
 			: null;
 	const storedSubject = stored?.subject?.subjectId;
@@ -1751,8 +1795,7 @@ const storedRevisionAt = (
 		: null;
 
 const recordOfProperty = (core: Core, stored: StoredStateV4): boolean =>
-	stored.property === undefined ||
-	stored.property === (core.options.property ?? null);
+	matchesSessionProperty(core, stored.property);
 
 /**
  * Joins what other tabs stored (§3.7 rule 6) before the mirror is computed:
@@ -2000,7 +2043,7 @@ const belongs = (core: Core, act: QueuedAct): boolean =>
 		? core.outbox.awaitsClear(act)
 		: (act.clearGen ?? 0) >= core.clearGen) &&
 	act.subjectId === core.subjectId &&
-	act.property === (core.options.property ?? null) &&
+	act.property === core.property &&
 	(act.localOnly === true) === (core.transport === null);
 
 /** Whether the mirror applies an act: this session's, and a known-person one only for its account. */
@@ -2499,7 +2542,7 @@ const buildRecord = function buildRecord(
 		},
 		imported: core.importRestrictions,
 		lifts: liftMemory(core),
-		property: core.options.property ?? null,
+		property: core.property,
 		receiptKeys,
 		revision: core.server?.revision ?? 'root',
 		server: core.deviceState,
@@ -3613,7 +3656,7 @@ const fetchState = async function fetchState(
 		property: string | null;
 		identityToken?: string;
 	} = {
-		property: core.options.property ?? null,
+		property: core.property,
 		subjectId: core.subjectId,
 	};
 	if (scope === 'known-person' && core.identityToken) {
@@ -4316,7 +4359,7 @@ const buildAct = function buildAct(
 		nextAt: 0,
 		observed: actObserved,
 		observedSignals: observedSignalsOf(actCtx.gpc),
-		property: core.options.property ?? null,
+		property: core.property,
 		shown: shownFor(core),
 		status: 'queued',
 		subjectId: core.subjectId,
@@ -4859,9 +4902,8 @@ const notifyRevocationIfDurable = function notifyRevocationIfDurable(
 			(act) =>
 				core.outbox
 					.all()
-					.find(
-						(a) => a.command.idempotencyKey === act.command.idempotencyKey
-					)?.status === 'rejected'
+					.find((a) => a.command.idempotencyKey === act.command.idempotencyKey)
+					?.status === 'rejected'
 		);
 		if (!alreadyRejected) {
 			diagnostic(core, 'revocation-not-durable', {
@@ -5958,6 +6000,30 @@ const takeBatch = function takeBatch(
 };
 
 /**
+ * When a kept late save answers with `currentArtifact` different from the
+ * view's artifact, invalidates any cached manifest and refetches `/init` once
+ * per advertised digest while keeping the saved state.
+ */
+const refreshMovedRelease = async function refreshMovedRelease(
+	core: Core,
+	currentArtifact: string | undefined,
+	refreshedArtifacts: Set<string>
+): Promise<void> {
+	if (
+		currentArtifact === undefined ||
+		core.disposed ||
+		core.view === null ||
+		currentArtifact === core.view.hashes.artifact ||
+		refreshedArtifacts.has(currentArtifact)
+	) {
+		return;
+	}
+	refreshedArtifacts.add(currentArtifact);
+	core.transport?.invalidate?.();
+	await refresh(core);
+};
+
+/**
  * Sends this session's due batches one at a time, in queue order (FIFO per
  * stream, §3.7 rule 2). Acts of another subject, property or mode wait for
  * that session: a batch never carries this session's identity token or
@@ -5976,6 +6042,7 @@ const sendAll = async function sendAll(
 	}
 	const bodyRetries = new Map<string, number>();
 	const loop: SendErrorLoop = { staleRetries: 0, subjectRotations: 0 };
+	const refreshedArtifacts = new Set<string>();
 	let first = true;
 	for (;;) {
 		if (core.policiesUnconfigured) {
@@ -6038,6 +6105,12 @@ const sendAll = async function sendAll(
 		if (!outcome.settled) {
 			return outcome.held;
 		}
+		// oxlint-disable-next-line no-await-in-loop -- Wait for the moved release before sending any next batch.
+		await refreshMovedRelease(
+			core,
+			response.currentArtifact,
+			refreshedArtifacts
+		);
 	}
 };
 

@@ -8,6 +8,7 @@ import {
 	ACTIVITIES,
 	ACTORS,
 	ADAPTER_KINDS,
+	ADAPTER_VERSION_PATTERN,
 	OPTIONAL_PURPOSES,
 	PURPOSES,
 	REQUIREMENTS,
@@ -31,6 +32,11 @@ export const v3ActivitySchema = v.picklist(ACTIVITIES);
 export const v3RequirementSchema = v.picklist(REQUIREMENTS);
 export const v3ActorSchema = v.picklist(ACTORS);
 export const v3AdapterKindSchema = v.picklist(ADAPTER_KINDS);
+/** Short version token on an adapter record (`1`, `2.2`). */
+export const v3AdapterVersionSchema = v.pipe(
+	v.string(),
+	v.regex(ADAPTER_VERSION_PATTERN, 'Expected a short version token')
+);
 export const v3ScopeSchema = v.picklist(['device', 'known-person']);
 
 /** `${artifactType}:${digest}`. */

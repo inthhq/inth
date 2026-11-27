@@ -10,6 +10,7 @@ import * as v from 'valibot';
 import {
 	v3ActivitySchema,
 	v3AdapterKindSchema,
+	v3AdapterVersionSchema,
 	v3HashSchema,
 	v3InstantSchema,
 	v3PurposeSchema,
@@ -25,7 +26,7 @@ export const v3StateAdapterRecordSchema = v.object({
 	kind: v3AdapterKindSchema,
 	nativeInput: v.nullable(v.string()),
 	output: v.string(),
-	version: v.string(),
+	version: v3AdapterVersionSchema,
 });
 export type V3StateAdapterRecord = v.InferOutput<
 	typeof v3StateAdapterRecordSchema
