@@ -29,6 +29,7 @@ import com.inth.core.policies.Purpose
 import com.inth.core.policies.ROOT_REVISION
 import com.inth.core.policies.Requirement
 import com.inth.core.policies.ResolvedPolicy
+import com.inth.core.policies.RightScope
 import com.inth.core.policies.SETTINGS_LINK_NOTICE
 import com.inth.core.policies.Scope
 import com.inth.core.policies.ScopeRevisions
@@ -271,6 +272,18 @@ public data class ConsentSessionConfig(
 	val dryRun: Boolean = false,
 	/** Hydrate the cached `/init` synchronously on construction so gates answer before first frame. */
 	val hydrateCachedInit: Boolean = true,
+	/**
+	 * Called at most once per request when `/v1/consent/state` or `/v1/consent/commands`
+	 * rejects `identityToken` with HTTP 401 (`identity_token_invalid`). Return a fresh
+	 * token to retry once, or `null`/empty to drop signed-in state and keep device scope.
+	 */
+	val onIdentityTokenExpired: (() -> String?)? = null,
+	/** Optional A/B experiment on look (`theme`); invalid configurations throw at init. */
+	val experiment: ConsentExperiment? = null,
+	/** Injectable random source in `[0.0, 1.0)` for deterministic experiment arm assignment. */
+	val random: () -> Double = { Math.random() },
+	/** Signed test context header (`x-inth-test-context`); when non-empty, skips experiment persistence. */
+	val testContext: String? = null,
 )
 
 private data class LiftMemory(
@@ -327,7 +340,7 @@ private data class BuildContext(
 	val gpc: Boolean = false,
 )
 
-private val TERMINAL_BATCH_STATUSES = setOf(400, 404, 409, 413, 422)
+private val TERMINAL_BATCH_STATUSES = setOf(400, 401, 404, 409, 413, 422)
 private const val MAX_STALE_VIEW_RETRIES = 2
 private const val MAX_BODY_RETRIES = 1
 private const val PREVIEW_UUID = "00000000-0000-0000-0000-000000000000"
@@ -352,6 +365,14 @@ public class ConsentSession(
 	private val transport: PolicyTransport? = if (config.dryRun) null else config.transport
 	private val clock: SessionClock = config.clock
 	private val store: KeyValueStore? = config.storage
+	private val isTestSession: Boolean = !config.testContext.isNullOrEmpty()
+	private val experimentAssignmentValue: ExperimentAssignment?
+	private val experimentThemeValue: Map<String, Any?>?
+	private val experimentReported = LinkedHashSet<String>()
+	private var experimentImpressionWarned: Boolean = false
+	private var experimentStored: Boolean = false
+	private val pendingImpressions = ArrayDeque<V3ImpressionRequest>()
+
 	public val outbox: SessionOutbox = SessionOutbox(store).also { ob ->
 		ob.onDrop = { act, reason -> diagnostic(reason, act.command.idempotencyKey) }
 	}
@@ -412,9 +433,19 @@ public class ConsentSession(
 	private var dismissedValue: SessionDismissal? = null
 	private var staleRejectionsValue: Int = 0
 	private var resets: Int = 0
+	private var stateSeq: Int = 0
 	private var formatWording: ((String, Map<String, V3WordingVariable>, String) -> String)? = config.formatWording
+	private var onIdentityTokenExpiredHandler: (() -> String?)? = config.onIdentityTokenExpired
 
 	init {
+		if (config.experiment != null) {
+			validateSessionExperiment(config.experiment)
+			experimentAssignmentValue = assignSessionExperiment(config.experiment, store, config.random)
+			experimentThemeValue = experimentThemeFor(config.experiment, experimentAssignmentValue)
+		} else {
+			experimentAssignmentValue = null
+			experimentThemeValue = null
+		}
 		restoreFromStorage()
 	}
 
@@ -429,6 +460,10 @@ public class ConsentSession(
 	public val subjectId: String get() = synchronized(stateLock) { subjectIdValue }
 	public val record: StoredStateV4 get() = synchronized(stateLock) { recordValue }
 	public val staleRejections: Int get() = synchronized(stateLock) { staleRejectionsValue }
+	/** Assigned experiment arm for this session, or `null` when no experiment is configured. */
+	public val experiment: ExperimentAssignment? get() = experimentAssignmentValue
+	/** Theme overrides of the assigned experiment arm, or `null` for `control` or unset. */
+	public val experimentTheme: Map<String, Any?>? get() = experimentThemeValue
 
 	public val firstLayer: FirstLayer
 		get() = synchronized(stateLock) { currentFirstLayerLocked() }
@@ -446,7 +481,13 @@ public class ConsentSession(
 		get() = synchronized(stateLock) { gatesMap }
 
 	public val pendingLifts: List<PendingLiftRequest>
-		get() = synchronized(stateLock) { pendingLiftsLocked(Scope.DEVICE) }
+		get() = synchronized(stateLock) {
+			if (identityToken != null) {
+				pendingLiftsLocked(Scope.DEVICE) + pendingLiftsLocked(Scope.KNOWN_PERSON)
+			} else {
+				pendingLiftsLocked(Scope.DEVICE)
+			}
+		}
 
 	/** True when a stored record v4 (or imported legacy record) was hydrated on startup. */
 	public val hasStoredState: Boolean
@@ -520,6 +561,9 @@ public class ConsentSession(
 
 			if (stored != null && (stored.property == null || stored.property == config.property)) {
 				recordValue = stored
+				if (stored.serverDiscardedOnDecode) {
+					serverDiscarded = true
+				}
 				legacyImported = stored.legacyImported
 				deviceState = stored.server
 				refreshServerLocked()
@@ -654,6 +698,7 @@ public class ConsentSession(
 			}
 		}
 		notifyListeners(notifyView)
+		dispatchPendingImpressions()
 		if (unconfigured) return
 
 		// 4. Auto-flush any queued acts (including startup signal observations)
@@ -692,6 +737,7 @@ public class ConsentSession(
 			}
 		}
 		notifyListeners(v2)
+		dispatchPendingImpressions()
 	}
 
 	// -----------------------------------------------------------------------
@@ -770,8 +816,20 @@ public class ConsentSession(
 	public fun acknowledge(options: AcknowledgeOptions = AcknowledgeOptions()): PressResult =
 		acknowledgeFor(ActorInfo(type = ActorType.SUBJECT), Scope.DEVICE, options)
 
-	public fun confirm(requestId: String, options: ConfirmOptions = ConfirmOptions()): PressResult =
-		confirmFor(ActorInfo(type = ActorType.SUBJECT), Scope.DEVICE, requestId, options)
+	public fun confirm(requestId: String, options: ConfirmOptions = ConfirmOptions()): PressResult {
+		val targetScope = synchronized(stateLock) {
+			if (
+				identityToken != null &&
+				pendingLiftsLocked(Scope.DEVICE).none { it.requestId == requestId } &&
+				pendingLiftsLocked(Scope.KNOWN_PERSON).any { it.requestId == requestId }
+			) {
+				Scope.KNOWN_PERSON
+			} else {
+				Scope.DEVICE
+			}
+		}
+		return confirmFor(ActorInfo(type = ActorType.SUBJECT), targetScope, requestId, options)
+	}
 
 	public fun cancel(requestId: String) {
 		synchronized(stateLock) {
@@ -857,19 +915,27 @@ public class ConsentSession(
 		synchronized(stateLock) {
 			recomputeLocked(persist = true)
 		}
+		dispatchPendingImpressions()
 	}
 
 	/** Detaches the signed-in identity locally and returns to device scope. */
 	public fun signOut() {
 		synchronized(stateLock) {
-			identityToken = null
-			account = null
 			externalId = null
 			identityProvider = null
-			personState = null
-			awaiting.remove(Scope.KNOWN_PERSON)
-			refreshServerLocked()
+			clearIdentityStateLocked()
 			recomputeLocked(persist = true)
+		}
+		dispatchPendingImpressions()
+	}
+
+	/**
+	 * Registers or replaces the callback invoked when `/v1/consent/state` or
+	 * `/v1/consent/commands` rejects `identityToken` with HTTP 401.
+	 */
+	public fun setOnIdentityTokenExpired(handler: (() -> String?)?) {
+		synchronized(stateLock) {
+			onIdentityTokenExpiredHandler = handler
 		}
 	}
 
@@ -898,6 +964,7 @@ public class ConsentSession(
 	public fun clear() {
 		synchronized(stateLock) {
 			resets += 1
+			stateSeq += 1
 			outbox.clear()
 			deviceState = null
 			personState = null
@@ -930,6 +997,7 @@ public class ConsentSession(
 			writeStore(SessionStoreKeys.RECORD, null)
 			recomputeLocked(persist = false)
 		}
+		dispatchPendingImpressions()
 	}
 
 	public fun subscribe(listener: (SessionView) -> Unit): Subscription {
@@ -1050,6 +1118,39 @@ public class ConsentSession(
 		}
 	}
 
+	/**
+	 * Chooses the scope for a right opt-out/limit/lift press:
+	 * - explicit `known-person` facade stays `known-person`;
+	 * - anonymous sessions and `device`-only rights stay `device`;
+	 * - signed-in sessions exercise `both`/`known-person` rights at `known-person` scope
+	 *   so opt-outs follow the person;
+	 * - signed-in lifts target `known-person` when exercised or pending there, and fall
+	 *   back to `device` when only the device right/signal/pending lift is active.
+	 */
+	private fun rightActionScopeLocked(
+		policy: ResolvedPolicy,
+		baseScope: Scope,
+		right: String,
+		lift: Boolean,
+	): Scope {
+		if (baseScope == Scope.KNOWN_PERSON) return Scope.KNOWN_PERSON
+		if (identityToken == null) return Scope.DEVICE
+		val def = policy.rights.firstOrNull { it.id == right }
+		if (def == null || def.scope == RightScope.DEVICE) return Scope.DEVICE
+		if (lift) {
+			val hasKnownPerson =
+				mirrorState.rights.any { it.right == right && it.scope == Scope.KNOWN_PERSON } ||
+					mirrorState.pendingLifts.any { it.right == right && it.scope == Scope.KNOWN_PERSON }
+			if (hasKnownPerson) return Scope.KNOWN_PERSON
+			val hasDevice =
+				mirrorState.rights.any { it.right == right && it.scope == Scope.DEVICE } ||
+					mirrorState.signals.any { it.right == right && it.scope == Scope.DEVICE && it.liftedAt == null } ||
+					mirrorState.pendingLifts.any { it.right == right && it.scope == Scope.DEVICE }
+			if (hasDevice) return Scope.DEVICE
+		}
+		return Scope.KNOWN_PERSON
+	}
+
 	private fun pressRight(
 		policy: ResolvedPolicy,
 		env: Envelope,
@@ -1063,14 +1164,19 @@ public class ConsentSession(
 			control.rights.firstOrNull()
 		} ?: return PressResult.Failed(PressFailure.NOT_IN_ENVELOPE)
 
+		val targetScope = synchronized(stateLock) {
+			rightActionScopeLocked(policy, base.scope, right, options.lift)
+		}
+		val scopedBase = if (targetScope == base.scope) base else base.copy(scope = targetScope)
+
 		if (!options.lift) {
 			synchronized(stateLock) {
-				lifts.remove(liftKey(right, base.scope))
+				lifts.remove(liftKey(right, targetScope))
 			}
-			return submit(exerciseRightActs(policy, control, right).map { SubmittedDraft(it) }, base)
+			return submit(exerciseRightActs(policy, control, right).map { SubmittedDraft(it) }, scopedBase)
 		}
 
-		val waiting = synchronized(stateLock) { stepOneOfLocked(right, base.scope) }
+		val waiting = synchronized(stateLock) { stepOneOfLocked(right, targetScope) }
 		if (waiting != null && clock.nowMs() - waiting.at <= TWO_STEP_WINDOW_MS) {
 			return PressResult.Ok(
 				acts = emptyList(),
@@ -1080,17 +1186,17 @@ public class ConsentSession(
 
 		val definition = policy.rights.firstOrNull { it.id == right }
 		if (definition?.twoStepLift != true) {
-			return submit(liftRightActs(control, right).map { SubmittedDraft(it) }, base)
+			return submit(liftRightActs(control, right).map { SubmittedDraft(it) }, scopedBase)
 		}
 
 		val requestId = config.uuid()
 		val now = clock.nowMs()
 		val fallbackObserved = synchronized(stateLock) {
-			base.observed ?: envelopeObserved[env] ?: currentObservedLocked()
+			scopedBase.observed ?: envelopeObserved[env] ?: currentObservedLocked()
 		}
 		val result = submit(
 			liftRightActs(control, right, step = 1).map { SubmittedDraft(it) },
-			base.copy(requestId = requestId),
+			scopedBase.copy(requestId = requestId),
 		)
 		if (result !is PressResult.Ok) return result
 
@@ -1101,12 +1207,12 @@ public class ConsentSession(
 			val mem = LiftMemory(
 				requestId = requestId,
 				at = now,
-				scope = base.scope,
-				actor = base.actor.type,
-				authority = authorityForLocked(base.actor, base.scope),
+				scope = targetScope,
+				actor = scopedBase.actor.type,
+				authority = authorityForLocked(scopedBase.actor, targetScope),
 				observed = queuedStepOne?.observed ?: fallbackObserved,
 			)
-			lifts[liftKey(right, base.scope)] = mem
+			lifts[liftKey(right, targetScope)] = mem
 			recomputeLocked(persist = true)
 			mem
 		}
@@ -1633,6 +1739,7 @@ public class ConsentSession(
 			subjectId = subjectIdValue,
 			property = config.property,
 			account = account,
+			experiment = experimentAssignmentValue?.let { V3CommandBatchExperiment(id = it.id, arm = it.arm) },
 			createdAt = clock.nowMs(),
 			attempts = 0,
 			nextAt = 0L,
@@ -1687,8 +1794,10 @@ public class ConsentSession(
 		val t = transport ?: return
 		synchronized(flushLock) {
 			val bodyRetries = LinkedHashMap<String, Int>()
+			val refreshedArtifacts = LinkedHashSet<String>()
 			var staleRetries = 0
 			var subjectRotations = 0
+			var tokenRefreshes = 0
 			var first = true
 
 			while (true) {
@@ -1722,6 +1831,7 @@ public class ConsentSession(
 						error = error,
 						staleRetries = staleRetries,
 						subjectRotations = subjectRotations,
+						tokenRefreshes = tokenRefreshes,
 					)
 					when (outcome) {
 						SendErrorOutcome.CONTINUE -> continue
@@ -1731,6 +1841,10 @@ public class ConsentSession(
 						}
 						SendErrorOutcome.CONTINUE_SUBJECT -> {
 							subjectRotations += 1
+							continue
+						}
+						SendErrorOutcome.CONTINUE_TOKEN_REFRESH -> {
+							tokenRefreshes += 1
 							continue
 						}
 						SendErrorOutcome.DONE -> return
@@ -1746,11 +1860,34 @@ public class ConsentSession(
 					recomputeLocked(persist = true)
 				}
 				notifyListeners(viewAfterSettle)
+				dispatchPendingImpressions()
+				refreshMovedRelease(response.currentArtifact, refreshedArtifacts)
 			}
 		}
 	}
 
-	private enum class SendErrorOutcome { CONTINUE, CONTINUE_STALE, CONTINUE_SUBJECT, DONE }
+	/**
+	 * When a kept late save answers with `currentArtifact` different from the
+	 * session's artifact, invalidates any cached policy and refetches `/init` once
+	 * per advertised digest while keeping the saved choice.
+	 */
+	private fun refreshMovedRelease(
+		currentArtifact: String?,
+		refreshedArtifacts: MutableSet<String>,
+	) {
+		if (currentArtifact == null) return
+		val shouldRefresh = synchronized(stateLock) {
+			!disposed &&
+				viewValue != null &&
+				currentArtifact != viewValue!!.hashes.artifact &&
+				refreshedArtifacts.add(currentArtifact)
+		}
+		if (!shouldRefresh) return
+		transport?.invalidate()
+		refresh()
+	}
+
+	private enum class SendErrorOutcome { CONTINUE, CONTINUE_STALE, CONTINUE_SUBJECT, CONTINUE_TOKEN_REFRESH, DONE }
 
 	private fun takeBatchLocked(): Pair<List<QueuedAct>, Pair<V3CommandBatch, String?>>? {
 		while (true) {
@@ -1804,6 +1941,7 @@ public class ConsentSession(
 			),
 			sdk = config.sdk,
 			identityToken = token,
+			experiment = first.experiment,
 			observedSignals = first.observedSignals.toList(),
 			envelopeBody = envBody,
 			commands = batch.map { it.command },
@@ -1898,6 +2036,7 @@ public class ConsentSession(
 		error: Exception,
 		staleRetries: Int,
 		subjectRotations: Int,
+		tokenRefreshes: Int,
 	): SendErrorOutcome {
 		// 1. 422 stale-view (e.g. moved release)
 		if (isStaleViewError(error)) {
@@ -1944,6 +2083,11 @@ public class ConsentSession(
 				}
 			}
 			return if (shouldContinue) SendErrorOutcome.CONTINUE_STALE else SendErrorOutcome.DONE
+		}
+
+		// 1b. 401 identity_token_invalid: refresh once via callback and retry once; else drop signed-in state
+		if (isIdentityTokenError(error)) {
+			return handleIdentityTokenBatch(batch, sentIdentity, sentResets, error as ConsentRequestError, tokenRefreshes)
 		}
 
 		// 2. 404 policies not configured
@@ -2078,6 +2222,58 @@ public class ConsentSession(
 		return if (terminal) SendErrorOutcome.CONTINUE else SendErrorOutcome.DONE
 	}
 
+	private fun handleIdentityTokenBatch(
+		batch: List<QueuedAct>,
+		sentIdentity: String?,
+		sentResets: Int,
+		error: ConsentRequestError,
+		tokenRefreshes: Int,
+	): SendErrorOutcome {
+		val canRefresh = synchronized(stateLock) {
+			sentIdentity != null && tokenRefreshes < 1 && resets == sentResets && !disposed
+		}
+		if (canRefresh) {
+			val fresh = tryRefreshIdentityToken(sentIdentity)
+			if (fresh != null && !disposed) {
+				val notifyView = synchronized(stateLock) {
+					if (resets == sentResets) {
+						for (act in batch) {
+							outbox.update(act.command.idempotencyKey) { it.copy(status = QueuedActStatus.QUEUED) }
+						}
+					}
+					recomputeLocked(persist = true)
+				}
+				notifyListeners(notifyView)
+				return SendErrorOutcome.CONTINUE_TOKEN_REFRESH
+			}
+		}
+
+		var requeued = false
+		val notifyView = synchronized(stateLock) {
+			if (resets == sentResets) {
+				if (sentIdentity != null && sentIdentity == identityToken) {
+					failIdentityTokenLocked(error)
+				}
+				for (act in batch) {
+					val key = act.command.idempotencyKey
+					if (act.command.scope == Scope.DEVICE && sentIdentity != null) {
+						outbox.update(key) { it.copy(status = QueuedActStatus.QUEUED) }
+						requeued = true
+					} else {
+						rejectActLocked(act, error.code ?: "identity_token_invalid")
+						alone.remove(key)
+					}
+				}
+				if (!requeued) {
+					outbox.releaseUnusedBodies(batch.map { it.envelopeHash })
+				}
+			}
+			recomputeLocked(persist = true)
+		}
+		notifyListeners(notifyView)
+		return if (requeued) SendErrorOutcome.CONTINUE else SendErrorOutcome.DONE
+	}
+
 	private fun rebuildRestrictiveActsLocked(acts: List<QueuedAct>, freshSubject: Boolean) {
 		if (viewValue == null || acts.isEmpty()) return
 		val revisions = if (freshSubject) ScopeRevisions() else confirmedRevisionsLocked()
@@ -2174,18 +2370,23 @@ public class ConsentSession(
 			synchronized(stateLock) { awaiting.remove(scope) }
 			return
 		}
-		val body = V3StateRequest(
+		val seq = synchronized(stateLock) {
+			stateSeq += 1
+			stateSeq
+		}
+		var body = V3StateRequest(
 			subjectId = subjectId,
 			property = config.property,
 			identityToken = if (scope == Scope.KNOWN_PERSON) token else null,
 		)
 		var attempt = 1
+		var tokenRefreshed = false
 		while (attempt <= 3) {
 			if (disposed || policiesUnconfigured) return
 			try {
 				val state = t.state(body)
 				synchronized(stateLock) {
-					if (body.subjectId != subjectIdValue) {
+					if (seq != stateSeq || body.subjectId != subjectIdValue) {
 						diagnostic("state-superseded", null)
 						return
 					}
@@ -2198,6 +2399,30 @@ public class ConsentSession(
 				}
 				return
 			} catch (error: Exception) {
+				if (isIdentityTokenError(error)) {
+					val failedIdentity = body.identityToken
+					val canRefresh = synchronized(stateLock) {
+						!tokenRefreshed && failedIdentity != null && seq == stateSeq && !disposed
+					}
+					if (canRefresh) {
+						val fresh = tryRefreshIdentityToken(failedIdentity)
+						if (fresh != null && synchronized(stateLock) { seq == stateSeq && !disposed }) {
+							body = body.copy(identityToken = fresh)
+							tokenRefreshed = true
+							continue
+						}
+					}
+					val notifyView = synchronized(stateLock) {
+						if (failedIdentity != null && failedIdentity == identityToken) {
+							failIdentityTokenLocked(error as ConsentRequestError)
+						} else {
+							awaiting.remove(Scope.KNOWN_PERSON)
+						}
+						recomputeLocked(persist = true)
+					}
+					notifyListeners(notifyView)
+					return
+				}
 				val retryable = synchronized(stateLock) {
 					when {
 						isPoliciesUnconfiguredError(error) -> {
@@ -2225,7 +2450,7 @@ public class ConsentSession(
 						}
 					}
 				}
-				if (!retryable || attempt >= 3) return
+				if (!retryable || attempt >= 3 || synchronized(stateLock) { seq != stateSeq }) return
 				attempt += 1
 			}
 		}
@@ -2293,7 +2518,92 @@ public class ConsentSession(
 		if (persist) {
 			persistRecordLocked()
 		}
+		prepareExperimentFirstLayerLocked()
 		return currentSessionViewLocked()
+	}
+
+	private fun prepareExperimentFirstLayerLocked() {
+		val assignment = experimentAssignmentValue ?: return
+		val view = viewValue ?: return
+		if (statusValue != SessionStatus.READY) return
+		val key = "${assignment.id}\u0000${assignment.arm}"
+		if (key in experimentReported || currentFirstLayerLocked() == FirstLayer.NONE) return
+		experimentReported.add(key)
+		if (!experimentStored && !isTestSession && !config.dryRun) {
+			experimentStored = true
+			persistSessionExperimentArm(assignment, store)
+		}
+		pendingImpressions.addLast(
+			V3ImpressionRequest(
+				subjectId = subjectIdValue,
+				property = config.property,
+				experiment = V3CommandBatchExperiment(id = assignment.id, arm = assignment.arm),
+				shown = V3ImpressionShown(
+					age = shownAgeParam(view),
+					artifact = view.hashes.artifact,
+					language = view.wording.language,
+					policy = view.hashes.policy,
+					territory = view.resolution.place.territory,
+				),
+				sdk = config.sdk.takeIf { it.isNotEmpty() },
+			),
+		)
+	}
+
+	private fun dispatchPendingImpressions() {
+		val t = transport ?: run {
+			synchronized(stateLock) { pendingImpressions.clear() }
+			return
+		}
+		val toSend = synchronized(stateLock) {
+			if (pendingImpressions.isEmpty()) return
+			val copy = ArrayList<V3ImpressionRequest>(pendingImpressions.size)
+			while (pendingImpressions.isNotEmpty()) copy.add(pendingImpressions.removeFirst())
+			copy
+		}
+		for (impression in toSend) {
+			val exec = config.executor
+			if (exec != null) {
+				exec.execute { sendExperimentImpression(t, impression) }
+			} else {
+				sendExperimentImpression(t, impression)
+			}
+		}
+	}
+
+	private fun sendExperimentImpression(transport: PolicyTransport, impression: V3ImpressionRequest) {
+		for (attempt in 0 until 2) {
+			if (attempt > 0 && disposed) return
+			try {
+				transport.impressions(impression)
+				return
+			} catch (error: Exception) {
+				if (error is ConsentRequestError) {
+					if (error.status in WARNED_IMPRESSION_STATUSES) {
+						val shouldWarn = synchronized(stateLock) {
+							if (disposed || experimentImpressionWarned) {
+								false
+							} else {
+								experimentImpressionWarned = true
+								true
+							}
+						}
+						if (shouldWarn) {
+							diagnostic(
+								"impression-rejected",
+								mapOf(
+									"code" to error.code,
+									"experiment" to mapOf("arm" to impression.experiment.arm, "id" to impression.experiment.id),
+									"reason" to error.reason,
+									"status" to error.status,
+								),
+							)
+						}
+					}
+					return
+				}
+			}
+		}
 	}
 
 	private fun overlayLocked(): List<QueuedAct> =
@@ -3213,13 +3523,59 @@ public class ConsentSession(
 		}
 	}
 
-	private fun markKnownPersonUnavailableLocked(error: ConsentRequestError) {
-		knownPersonUnavailable = true
+	private fun clearIdentityStateLocked() {
+		stateSeq += 1
 		identityToken = null
 		account = null
 		personState = null
-		refreshServerLocked()
 		awaiting.remove(Scope.KNOWN_PERSON)
+		lifts.entries.removeAll { it.value.scope == Scope.KNOWN_PERSON }
+		refreshServerLocked()
+	}
+
+	private fun tryRefreshIdentityToken(failedToken: String?): String? {
+		val handler = synchronized(stateLock) {
+			val h = onIdentityTokenExpiredHandler
+			if (h == null || failedToken == null || disposed || identityToken != failedToken) {
+				null
+			} else {
+				h
+			}
+		} ?: return null
+
+		val next = try {
+			handler()
+		} catch (error: Exception) {
+			diagnostic("identity-token-refresh-failed", error)
+			return null
+		}
+
+		return synchronized(stateLock) {
+			if (disposed || identityToken != failedToken || next.isNullOrEmpty()) {
+				return@synchronized null
+			}
+			val nextAccount = accountOf(next)
+			if (nextAccount != account && personState != null) {
+				personState = V3State.empty().copy(revision = personState!!.revision)
+				refreshServerLocked()
+			}
+			identityToken = next
+			account = nextAccount
+			next
+		}
+	}
+
+	private fun failIdentityTokenLocked(error: ConsentRequestError) {
+		clearIdentityStateLocked()
+		diagnostic(
+			"identity-token-invalid",
+			mapOf("code" to error.code, "status" to error.status),
+		)
+	}
+
+	private fun markKnownPersonUnavailableLocked(error: ConsentRequestError) {
+		knownPersonUnavailable = true
+		clearIdentityStateLocked()
 		diagnostic("known-person-not-available", error)
 	}
 
@@ -3263,6 +3619,11 @@ public class ConsentSession(
 			diagnostic("init-failed", error)
 		}
 	}
+
+	private fun isIdentityTokenError(e: Exception): Boolean =
+		e is ConsentRequestError &&
+			e.status == 401 &&
+			(e.code == "identity_token_invalid" || e.code == "identity_token_required" || e.code == null)
 
 	private fun isStaleViewError(e: Exception): Boolean =
 		e is ConsentRequestError && e.status == 422 && e.reason == "stale-view"

@@ -33,6 +33,14 @@ data class NativeConfig(
 	val registration: String? = null,
 	/** Signed test context header (`x-inth-test-context`) for test environments. */
 	val testContext: String? = null,
+	/**
+	 * Called at most once per request when `/v1/consent/state` or `/v1/consent/commands`
+	 * rejects `identityToken` with HTTP 401 (`identity_token_invalid`). Return a fresh
+	 * token to retry once, or `null`/empty to drop signed-in state and keep device scope.
+	 */
+	val onIdentityTokenExpired: (() -> String?)? = null,
+	/** Optional A/B experiment on look (`theme`); invalid configurations throw at init. */
+	val experiment: com.inth.core.session.ConsentExperiment? = null,
 ) {
 	init {
 		require(iabListMaxAgeMs > 0)
@@ -40,14 +48,9 @@ data class NativeConfig(
 	}
 
 	/**
-	 * The `property` sent on `/v1/consent/state` and `/v1/consent/commands`:
-	 * [property] lowercased, or the host of [backendUrl] when none is configured.
+	 * The `property` sent on `/v1/consent/state`, `/v1/consent/commands`, and `/v1/consent/impressions`:
+	 * [property] trimmed and lowercased, or `null` when none is configured.
 	 */
-	internal val resolvedProperty: String
+	internal val resolvedProperty: String?
 		get() = property?.trim()?.takeIf { it.isNotEmpty() }?.lowercase()
-			?: try {
-				java.net.URI(backendUrl).host
-			} catch (_: Exception) {
-				null
-			}?.lowercase().orEmpty()
 }

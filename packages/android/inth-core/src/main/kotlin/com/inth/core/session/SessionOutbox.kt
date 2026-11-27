@@ -71,6 +71,7 @@ public data class QueuedAct(
 	val subjectId: String,
 	val property: String?,
 	val account: String? = null,
+	val experiment: V3CommandBatchExperiment? = null,
 	val createdAt: Long,
 	val attempts: Int = 0,
 	val nextAt: Long = 0L,
@@ -128,6 +129,7 @@ private fun captureKey(act: QueuedAct, sendAs: (QueuedAct) -> String?): String =
 				JsonArray(act.observedSignals.map { it.wire }.sortedWith(::compareCodeUnits).map(::JsonPrimitive)),
 				JsonPrimitive(act.subjectId),
 				act.property?.let(::JsonPrimitive) ?: JsonNull,
+				act.experiment?.let { JsonArray(listOf(JsonPrimitive(it.id), JsonPrimitive(it.arm))) } ?: JsonNull,
 				sendAs(act)?.let(::JsonPrimitive) ?: JsonNull,
 			),
 		),
@@ -422,6 +424,7 @@ internal fun encodeQueuedAct(act: QueuedAct): JsonObject =
 		act.effective?.let { put("effective", it) }
 		put("envelopeHash", act.envelopeHash?.let(::JsonPrimitive) ?: JsonNull)
 		act.eventId?.let { put("eventId", it) }
+		act.experiment?.let { put("experiment", it.toJsonElement()) }
 		if (act.localOnly) put("localOnly", true)
 		put("nextAt", act.nextAt)
 		act.noticeId?.let { put("noticeId", it) }
@@ -482,6 +485,15 @@ internal fun decodeQueuedAct(obj: JsonObject): QueuedAct? {
 		val status = QueuedActStatus.fromWire(obj.reqString("status", ctx)) ?: return null
 		val createdAt = (obj["createdAt"] as? JsonPrimitive)?.longOrNull ?: 0L
 		val nextAt = (obj["nextAt"] as? JsonPrimitive)?.longOrNull ?: 0L
+		val experiment = obj["experiment"]?.let { el ->
+			if (el is JsonNull) return null
+			val expObj = el as? JsonObject ?: return null
+			val id = (expObj["id"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
+			val arm = (expObj["arm"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
+			val ref = V3CommandBatchExperiment(id = id, arm = arm)
+			if (!isValidExperimentRef(ref)) return null
+			ref
+		}
 		QueuedAct(
 			v = 2,
 			command = cmd,
@@ -495,6 +507,7 @@ internal fun decodeQueuedAct(obj: JsonObject): QueuedAct? {
 			subjectId = obj.reqString("subjectId", ctx),
 			property = obj["property"]?.let { if (it is JsonNull) null else (it as? JsonPrimitive)?.content },
 			account = obj["account"]?.let { if (it is JsonNull) null else (it as? JsonPrimitive)?.content },
+			experiment = experiment,
 			createdAt = createdAt,
 			attempts = obj.optInt("attempts", ctx) ?: 0,
 			nextAt = nextAt,

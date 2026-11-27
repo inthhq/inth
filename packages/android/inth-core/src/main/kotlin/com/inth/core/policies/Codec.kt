@@ -619,7 +619,7 @@ internal fun decodeAct(json: JsonObject): Act {
 		val obj = el.asReqObject(aCtx)
 		ActAdapterRecord(
 			kind = AdapterKind.fromWire(obj.reqString("kind", aCtx)),
-			version = obj.reqString("version", aCtx),
+			version = reqAdapterVersion(obj, aCtx),
 			nativeInput = obj.nullableString("nativeInput", aCtx),
 			output = obj.reqString("output", aCtx),
 		)
@@ -798,6 +798,16 @@ private fun encodeSignalRestriction(s: SignalRestriction): JsonObject =
 		put("signal", s.signal.wire)
 	}
 
+internal val ADAPTER_VERSION_PATTERN: Regex = Regex("^[A-Za-z0-9._-]{1,32}$")
+
+internal fun reqAdapterVersion(obj: JsonObject, ctx: String): String {
+	val version = obj.reqString("version", ctx)
+	if (!ADAPTER_VERSION_PATTERN.matches(version)) {
+		throw PolicyDecodeException("$ctx.version must be a short token matching ^[A-Za-z0-9._-]{1,32}$: '$version'")
+	}
+	return version
+}
+
 private fun decodeScopeAdaptersMap(obj: JsonObject, ctx: String): Map<AdapterKind, StoredAdapterRecord> {
 	val out = LinkedHashMap<AdapterKind, StoredAdapterRecord>(obj.size)
 	for ((key, el) in obj) {
@@ -805,7 +815,7 @@ private fun decodeScopeAdaptersMap(obj: JsonObject, ctx: String): Map<AdapterKin
 		val recCtx = "$ctx.$key"
 		val rec = el.asReqObject(recCtx)
 		out[kind] = StoredAdapterRecord(
-			version = rec.reqString("version", recCtx),
+			version = reqAdapterVersion(rec, recCtx),
 			nativeInput = rec.nullableString("nativeInput", recCtx),
 			output = rec.reqString("output", recCtx),
 			requestId = rec.reqString("requestId", recCtx),

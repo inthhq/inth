@@ -60,7 +60,7 @@ const TEST_PROPERTY = 'app.example';
 
 /** Recorded HTTP exchange for one call in a scripted step. */
 export interface RecordedHttpExchange {
-	route: 'init' | 'state' | 'commands';
+	route: 'init' | 'state' | 'commands' | 'impressions';
 	request: unknown;
 	response?: unknown;
 	error?: {
@@ -80,6 +80,7 @@ export interface StepSnapshot {
 	mirror: unknown;
 	gates: Record<string, unknown>;
 	pendingLifts: unknown[];
+	experiment?: { id: string; arm: string; assignedBy: string };
 }
 
 export interface RecordedStep {
@@ -88,6 +89,13 @@ export interface RecordedStep {
 	pressResult?: PressResult;
 	http: RecordedHttpExchange[];
 	after: StepSnapshot;
+}
+
+export interface ParityExperimentConfig {
+	id: string;
+	arms: Record<string, { theme?: Record<string, unknown> }>;
+	arm?: string;
+	split?: Record<string, number>;
 }
 
 export interface ParityCase {
@@ -101,6 +109,9 @@ export interface ParityCase {
 		autoFlush: boolean;
 		age?: unknown;
 		language?: string;
+		identityTokenRefreshQueue?: (string | null)[];
+		experiment?: ParityExperimentConfig;
+		randomQueue?: number[];
 	};
 	steps: RecordedStep[];
 }
@@ -245,6 +256,15 @@ const jsonClone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 const snapshotOf = (session: ConsentSession): StepSnapshot => ({
 	envelopeHash: session.envelope?.hash ?? null,
+	...(session.experiment === null
+		? {}
+		: {
+				experiment: {
+					arm: session.experiment.arm,
+					assignedBy: session.experiment.assignedBy,
+					id: session.experiment.id,
+				},
+			}),
 	firstLayer: session.firstLayer,
 	gates: Object.fromEntries(
 		[...session.gates.entries()]
@@ -263,6 +283,7 @@ interface Runner {
 	clock: { ms: number };
 	captures: Map<string, SessionCapture>;
 	steps: RecordedStep[];
+	overrideState: ((body: V3StateRequest) => Promise<V3State>) | null;
 	overrideCommands:
 		| ((batch: V3CommandBatch) => Promise<V3CommandsResponse>)
 		| null;
@@ -282,6 +303,9 @@ const createRunner = function createRunner(
 		autoFlush?: boolean;
 		age?: { atLeast?: number; below?: number } | 'unknown';
 		language?: string;
+		identityTokenRefreshQueue?: (string | null)[];
+		experiment?: ParityExperimentConfig;
+		randomQueue?: number[];
 	}
 ): Runner {
 	const clock = { ms: START_MS };
@@ -296,12 +320,18 @@ const createRunner = function createRunner(
 	const store = memoryStore();
 	const uuid = sequentialUuid('id');
 	const locks = fakeLocks();
+	const refreshQueue = options.identityTokenRefreshQueue
+		? [...options.identityTokenRefreshQueue]
+		: undefined;
+	const randomQueue = options.randomQueue ? [...options.randomQueue] : undefined;
 	let activeHttp: RecordedHttpExchange[] = [];
+	const pendingImpressions: Promise<void>[] = [];
 	const runner: Runner = {
 		backend,
 		captures: new Map(),
 		clock,
 		overrideCommands: null,
+		overrideState: null,
 		reload(extra = {}) {
 			runner.session = makeSession(extra.autoFlush ?? options.autoFlush ?? false);
 		},
@@ -309,6 +339,9 @@ const createRunner = function createRunner(
 		async step(op, args, run) {
 			activeHttp = [];
 			const pressResult = await run();
+			while (pendingImpressions.length > 0) {
+				await Promise.allSettled(pendingImpressions.splice(0));
+			}
 			const record: RecordedStep = {
 				after: snapshotOf(runner.session),
 				http: activeHttp,
@@ -360,6 +393,39 @@ const createRunner = function createRunner(
 				throw err;
 			}
 		},
+		impressions(body) {
+			const req = jsonClone(body);
+			const task = (async () => {
+				try {
+					await backend.impressions?.(body);
+					activeHttp.push({
+						request: req,
+						route: 'impressions',
+					});
+				} catch (err) {
+					if (err instanceof ConsentRequestError) {
+						activeHttp.push({
+							error: {
+								code: err.code,
+								reason: err.reason,
+								status: err.status,
+							},
+							request: req,
+							route: 'impressions',
+						});
+					} else {
+						activeHttp.push({
+							error: { network: true },
+							request: req,
+							route: 'impressions',
+						});
+					}
+					throw err;
+				}
+			})();
+			pendingImpressions.push(task);
+			return task;
+		},
 		async init(query: V3InitQuery): Promise<V3InitOutput> {
 			const req = jsonClone(query);
 			try {
@@ -394,7 +460,9 @@ const createRunner = function createRunner(
 		async state(body: V3StateRequest): Promise<V3State> {
 			const req = jsonClone(body);
 			try {
-				const res = await backend.state(body);
+				const res = await (runner.overrideState
+					? runner.overrideState(body)
+					: backend.state(body));
 				activeHttp.push({
 					request: req,
 					response: jsonClone(res),
@@ -431,10 +499,17 @@ const createRunner = function createRunner(
 			clock: createSessionClock({ monotonic: now, wallClock: now }),
 			contract: 2,
 			cookie: null,
+			experiment: options.experiment as never,
 			indexedDB: null,
 			language: options.language,
 			locks,
+			onIdentityTokenExpired: refreshQueue
+				? () => (refreshQueue.length > 0 ? (refreshQueue.shift() ?? null) : null)
+				: undefined,
 			property: TEST_PROPERTY,
+			random: randomQueue
+				? () => (randomQueue.length > 0 ? (randomQueue.shift() ?? 0) : 0)
+				: undefined,
 			readGpc: () => false,
 			sdk: TEST_SDK,
 			setTimer: null,
@@ -458,13 +533,23 @@ const makeCase = (
 		autoFlush?: boolean;
 		age?: unknown;
 		language?: string;
+		identityTokenRefreshQueue?: (string | null)[];
+		experiment?: ParityExperimentConfig;
+		randomQueue?: number[];
 	} = {}
 ): ParityCase => ({
 	config: {
 		...(extra.age === undefined ? {} : { age: extra.age }),
 		autoFlush: extra.autoFlush ?? false,
+		...(extra.experiment === undefined ? {} : { experiment: extra.experiment }),
+		...(extra.identityTokenRefreshQueue === undefined
+			? {}
+			: { identityTokenRefreshQueue: extra.identityTokenRefreshQueue }),
 		...(extra.language === undefined ? {} : { language: extra.language }),
 		property: TEST_PROPERTY,
+		...(extra.randomQueue === undefined
+			? {}
+			: { randomQueue: extra.randomQueue }),
 		sdk: TEST_SDK,
 		startMs: START_MS,
 		subjectId,
@@ -876,6 +961,363 @@ export const buildSessionParityDocument =
 					'Notice-only first layer handles close dismissal (onClose: nothing) and notice.acknowledged with notice version.',
 					subjectId,
 					r
+				)
+			);
+		}
+
+		// 12. Signed-in opt-outs follow the person (known-person scope, lift targets known-person first)
+		{
+			const subjectId = 'sub_parity_signed_in_optout';
+			const jwt =
+				'eyJhbGciOiJub25lIn0.eyJpc3MiOiJodHRwczovL2F1dGguZXhhbXBsZSIsInN1YiI6InVzZXItOTkifQ.sig';
+			const r = createRunner(caScenario(), {
+				age: { atLeast: 16 },
+				place: 'US-CA',
+				subjectId,
+			});
+			await r.step('start', undefined, () => r.session.start());
+			// Anonymous opt-out records at device scope.
+			await r.step(
+				'press',
+				{
+					control: 'right:us-ca:opt-out-sale',
+					right: 'us-ca:opt-out-sale',
+					source: 'widget',
+				},
+				() =>
+					r.session.press('right:us-ca:opt-out-sale', {
+						right: 'us-ca:opt-out-sale',
+						source: 'widget',
+					})
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			// Sign in and opt out again -> records at known-person scope.
+			await r.step('identify', { identityToken: jwt }, () =>
+				r.session.identify(jwt)
+			);
+			await r.step(
+				'press',
+				{
+					control: 'right:us-ca:opt-out-sale',
+					right: 'us-ca:opt-out-sale',
+					source: 'widget',
+				},
+				() =>
+					r.session.press('right:us-ca:opt-out-sale', {
+						right: 'us-ca:opt-out-sale',
+						source: 'widget',
+					})
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			// Signed-in lift targets known-person first and leaves device opt-out alone.
+			const step1Person = await r.step(
+				'press',
+				{
+					control: 'right:us-ca:opt-out-sale',
+					lift: true,
+					right: 'us-ca:opt-out-sale',
+					source: 'dialog',
+				},
+				() =>
+					r.session.press('right:us-ca:opt-out-sale', {
+						lift: true,
+						right: 'us-ca:opt-out-sale',
+						source: 'dialog',
+					})
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			const personReqId =
+				step1Person?.ok === true
+					? step1Person.confirmationRequired?.requestId
+					: undefined;
+			if (!personReqId) {
+				throw new Error(
+					'Expected confirmationRequired from signed-in known-person step 1 lift'
+				);
+			}
+			await r.step(
+				'confirm',
+				{ requestId: personReqId, source: 'dialog' },
+				() => r.session.confirm(personReqId, { source: 'dialog' })
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			// Second lift while still signed in now targets the remaining device opt-out.
+			const step1Device = await r.step(
+				'press',
+				{
+					control: 'right:us-ca:opt-out-sale',
+					lift: true,
+					right: 'us-ca:opt-out-sale',
+					source: 'dialog',
+				},
+				() =>
+					r.session.press('right:us-ca:opt-out-sale', {
+						lift: true,
+						right: 'us-ca:opt-out-sale',
+						source: 'dialog',
+					})
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			const deviceReqId =
+				step1Device?.ok === true
+					? step1Device.confirmationRequired?.requestId
+					: undefined;
+			if (!deviceReqId) {
+				throw new Error(
+					'Expected confirmationRequired from signed-in device fallback step 1 lift'
+				);
+			}
+			await r.step(
+				'confirm',
+				{ requestId: deviceReqId, source: 'dialog' },
+				() => r.session.confirm(deviceReqId, { source: 'dialog' })
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			cases.push(
+				makeCase(
+					'signed-in-opt-out-and-two-step-lift',
+					'After identify, exercising a non-device-only right records at known-person scope; signed-in lifts target known-person first, leaving device opt-out alone, and pendingLifts/confirm cover both scopes.',
+					subjectId,
+					r,
+					{ age: { atLeast: 16 } }
+				)
+			);
+		}
+
+		// 13. Expired identity token refresh on /state and /commands, then second 401 drops signed-in state and rejects known-person act
+		{
+			const subjectId = 'sub_parity_token_refresh';
+			const makeJwt = (jti: number) =>
+				`eyJhbGciOiJub25lIn0.${Buffer.from(JSON.stringify({ iss: 'https://auth.example', jti, sub: 'user-77' })).toString('base64url')}.sig`;
+			const expiredTok = makeJwt(1);
+			const freshTok1 = makeJwt(2);
+			const freshTok2 = makeJwt(3);
+			const refreshQueue: (string | null)[] = [freshTok1, freshTok2, freshTok2];
+			const r = createRunner(caScenario(), {
+				age: { atLeast: 16 },
+				identityTokenRefreshQueue: refreshQueue,
+				place: 'US-CA',
+				subjectId,
+			});
+			await r.step('start', undefined, () => r.session.start());
+			// /state returns 401 for expiredTok -> refreshes once to freshTok1 and retries once.
+			r.overrideState = (body) => {
+				if (body.identityToken === expiredTok) {
+					return Promise.reject(
+						new ConsentRequestError(401, 'identity_token_invalid')
+					);
+				}
+				return r.backend.state(body);
+			};
+			await r.step('identify', { identityToken: expiredTok }, () =>
+				r.session.identify(expiredTok)
+			);
+			r.overrideState = null;
+
+			// /commands returns 401 once for freshTok1 -> refreshes once to freshTok2 and retries once.
+			await r.step(
+				'press',
+				{
+					control: 'right:us-ca:opt-out-sale',
+					right: 'us-ca:opt-out-sale',
+					source: 'widget',
+				},
+				() =>
+					r.session.press('right:us-ca:opt-out-sale', {
+						right: 'us-ca:opt-out-sale',
+						source: 'widget',
+					})
+			);
+			let rejectOnce = true;
+			r.overrideCommands = (batch) => {
+				if (rejectOnce && batch.identityToken === freshTok1) {
+					rejectOnce = false;
+					return Promise.reject(
+						new ConsentRequestError(401, 'identity_token_invalid')
+					);
+				}
+				return r.backend.commands(batch);
+			};
+			await r.step('flush', undefined, () => r.session.flush());
+
+			// Second 401 on /commands for a known-person act -> refreshes once, still 401 -> drops signed-in state, rejects known-person act, no loop.
+			await r.step(
+				'press',
+				{
+					control: 'right:us-ca:opt-out-sale',
+					lift: true,
+					right: 'us-ca:opt-out-sale',
+					source: 'dialog',
+				},
+				() =>
+					r.session.press('right:us-ca:opt-out-sale', {
+						lift: true,
+						right: 'us-ca:opt-out-sale',
+						source: 'dialog',
+					})
+			);
+			r.overrideCommands = () =>
+				Promise.reject(new ConsentRequestError(401, 'identity_token_invalid'));
+			await r.step('flush', undefined, () => r.session.flush());
+
+			cases.push(
+				makeCase(
+					'expired-identity-token-refresh-and-fallback',
+					'On 401 identity_token_invalid from /state or /commands, onIdentityTokenExpired refreshes once and retries once; a second 401 drops signed-in state and rejects known-person acts without looping.',
+					subjectId,
+					r,
+					{
+						age: { atLeast: 16 },
+						identityTokenRefreshQueue: refreshQueue,
+					}
+				)
+			);
+		}
+
+		// 14. Expired identity token with no callback requeues device-scope acts without the token
+		{
+			const subjectId = 'sub_parity_token_requeue_device';
+			const jwt =
+				'eyJhbGciOiJub25lIn0.eyJpc3MiOiJodHRwczovL2F1dGguZXhhbXBsZSIsInN1YiI6InVzZXItODgifQ.sig';
+			const r = createRunner(consentScenario({ rejectOnFirstLayer: true }), {
+				place: 'XT',
+				subjectId,
+			});
+			await r.step('start', undefined, () => r.session.start());
+			await r.step('identify', { identityToken: jwt }, () =>
+				r.session.identify(jwt)
+			);
+			await r.step(
+				'press',
+				{ control: 'accept-all', source: 'banner' },
+				() => r.session.press('accept-all', { source: 'banner' })
+			);
+			r.overrideCommands = (batch) => {
+				if (batch.identityToken !== undefined) {
+					return Promise.reject(
+						new ConsentRequestError(401, 'identity_token_invalid')
+					);
+				}
+				return r.backend.commands(batch);
+			};
+			await r.step('flush', undefined, () => r.session.flush());
+			cases.push(
+				makeCase(
+					'expired-identity-token-device-requeue',
+					'On 401 identity_token_invalid with no refresh callback, signed-in state is dropped and device-scope acts are requeued and delivered without identityToken.',
+					subjectId,
+					r
+				)
+			);
+		}
+
+		// 15. Kept late save reports currentArtifact (refetches /init once while keeping saved choice)
+		{
+			const subjectId = 'sub_parity_late_save_moved';
+			const v1 = consentScenario({ rejectOnFirstLayer: true });
+			const v2 = consentScenario({
+				rejectOnFirstLayer: true,
+				revisionTag: 'chat',
+			});
+			const r = createRunner(v1, {
+				autoFlush: false,
+				place: 'XT',
+				subjectId,
+			});
+			await r.step('start', undefined, () => r.session.start());
+			// Publish v2 while keeping v1 in the late-save window so the save is kept and response carries currentArtifact.
+			r.backend.publish(artifactFor(v2), {
+				keepPrevious: true,
+				services: v2.services,
+			});
+			await r.step(
+				'press',
+				{ control: 'accept-all', source: 'banner' },
+				() => r.session.press('accept-all', { source: 'banner' })
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			// Second save on the new release omits currentArtifact and does not refetch /init.
+			await r.step(
+				'press',
+				{ control: 'accept-all', source: 'banner' },
+				() => r.session.press('accept-all', { source: 'banner' })
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			cases.push(
+				makeCase(
+					'late-save-moved-release',
+					'When a kept late save answers with currentArtifact different from the session artifact, the session refetches /init once while keeping the saved choice.',
+					subjectId,
+					r,
+					{ autoFlush: false }
+				)
+			);
+		}
+
+		// 16. Experiments: assign arm, persist across relaunch, attach to batches, send one impression on first layer
+		{
+			const subjectId = 'sub_parity_experiment';
+			const experiment: ParityExperimentConfig = {
+				arms: {
+					cool: {
+						theme: {
+							colors: { primary: '#2563eb' },
+						},
+					},
+					warm: {
+						theme: {
+							colors: { primary: '#e11d48' },
+							consentActions: {
+								default: { mode: 'filled', variant: 'primary' },
+							},
+						},
+					},
+				},
+				id: 'banner-theme',
+				split: { control: 0, cool: 1, warm: 3 },
+			};
+			const randomQueue = [0.5, 0.0];
+			const r = createRunner(consentScenario({ rejectOnFirstLayer: true }), {
+				autoFlush: false,
+				experiment,
+				place: 'XT',
+				randomQueue,
+				subjectId,
+			});
+			// Launch 1: picks 'warm' (0.5 * 4 = 2.0 -> past control(0) & cool(1), lands in warm), shows first layer, posts one impression, persists arm.
+			await r.step('start', undefined, () => r.session.start());
+			await r.step(
+				'press',
+				{ control: 'accept-all', source: 'banner' },
+				() => r.session.press('accept-all', { source: 'banner' })
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			// Launch 2: reloads with random=0.0 (which would pick cool if unpersisted), keeps 'warm' from storage, no impression since first layer is none.
+			await r.step('reload', { autoFlush: false }, () => {
+				r.reload({ autoFlush: false });
+			});
+			await r.step('start', undefined, () => r.session.start());
+			await r.step(
+				'press',
+				{ control: 'purpose:marketing', source: 'dialog', value: false },
+				() =>
+					r.session.press('purpose:marketing', {
+						source: 'dialog',
+						value: false,
+					})
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			cases.push(
+				makeCase(
+					'experiment-assignment-impression-and-batch',
+					'Assigns an experiment arm from split, posts one first-layer impression, keeps the assigned arm across launches, and sends experiment: { id, arm } on each command batch.',
+					subjectId,
+					r,
+					{
+						autoFlush: false,
+						experiment,
+						randomQueue,
+					}
 				)
 			);
 		}
