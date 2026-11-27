@@ -41,6 +41,7 @@ import { hasIn } from '@inth/sdk/engine';
 import type { IABHandle } from '@inth/sdk/iab';
 import type { ConsentRuntime } from '@inth/sdk/runtime';
 import {
+	displayedConsentTypes,
 	getKernelSession,
 	resolveSessionDeclaredVendors,
 	resolveSessionLocation,
@@ -54,10 +55,8 @@ import type {
 } from '@inth/sdk/session';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
 import {
-	allConsentNames,
 	applyExperimentAssignment,
 	applyExperimentTheme,
-	consentTypes as defaultConsentTypes,
 	IABUnavailableError,
 	iabSurfaceActions,
 	resolveSurfaceTranslations,
@@ -83,46 +82,6 @@ import { SERVER_STATE_GATE, SERVER_STATE_KEY } from './server-state-gate';
 import { assertRemovedOptionsAbsent } from './session-contract';
 import { firstPaintToSnapshot, hasInFirstPaint } from './session-first-paint';
 import type { SessionFirstPaintBoot } from './session-first-paint';
-
-const wordingLanguageOf = (
-	wording: ConsentSnapshot['wording']
-): string | undefined => {
-	if (!wording || typeof wording !== 'object' || !('language' in wording)) {
-		return undefined;
-	}
-	const { language } = wording as { language?: unknown };
-	return typeof language === 'string' ? language : undefined;
-};
-
-const resolveOptionsCopy = function resolveOptionsCopy(
-	snapshot: ConsentSnapshot,
-	i18n: InthResolvedOptions['i18n']
-): CompleteTranslations {
-	if (snapshot.translations) {
-		return resolveSurfaceTranslations(snapshot);
-	}
-	const messages = i18n?.messages;
-	if (!messages) {
-		return resolveSurfaceTranslations(snapshot);
-	}
-	const lang =
-		wordingLanguageOf(snapshot.wording) ??
-		snapshot.overrides.language ??
-		i18n.locale ??
-		'en';
-	const lower = lang.trim().toLowerCase();
-	const [base] = lower.split('-');
-	const picked =
-		(Object.hasOwn(messages, lang) ? messages[lang] : undefined) ??
-		(Object.hasOwn(messages, lower) ? messages[lower] : undefined) ??
-		(base && Object.hasOwn(messages, base) ? messages[base] : undefined);
-	if (!picked) {
-		return resolveSurfaceTranslations(snapshot);
-	}
-	return resolveSurfaceTranslations({
-		translations: { translations: picked },
-	});
-};
 
 /** Explicit session save hook used when `provideConsentSession()` overrides the session. */
 interface LegacySessionSave {
@@ -203,20 +162,6 @@ export interface ConsentDraftState {
 	/** Record the staged choices on the session. */
 	save: (categories?: readonly AllConsentNames[]) => Promise<void>;
 }
-
-const displayedConsentTypes = function displayedConsentTypes(
-	categories: readonly AllConsentNames[]
-): ConsentType[] {
-	const names =
-		categories.length > 0
-			? categories
-			: (allConsentNames as readonly AllConsentNames[]);
-	return names.flatMap((name) =>
-		defaultConsentTypes
-			.filter((type) => type.name === name)
-			.map((type) => ({ ...type, display: true }))
-	);
-};
 
 const noop = () => {
 	/* nothing to stop yet */
@@ -510,9 +455,7 @@ export class ConsentManager {
 			return this.hasConsentUi();
 		});
 		this.legalLinks = computed(() => this.#options().legalLinks);
-		this.copy = computed(() =>
-			resolveOptionsCopy(snapshot(), this.#options().i18n)
-		);
+		this.copy = computed(() => resolveSurfaceTranslations(snapshot()));
 		this.iab = computed(() => this.#projectIAB());
 		this.iabUnavailable = computed(
 			() =>

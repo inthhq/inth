@@ -36,6 +36,7 @@ import type { SessionRuntimeModules } from '@inth/sdk/runtime/session';
 import {
 	assertRemovedOptionsAbsent,
 	createManifestTransport,
+	createOwnedSessionRuntime as createOwnedSessionRuntimeBase,
 	firstPaintPayload,
 	isRuntimeContract,
 	policyPacks,
@@ -45,6 +46,7 @@ import type {
 	FetchLike,
 	FirstPaint,
 	FirstPaintPayload,
+	OwnedSessionRuntime,
 	PolicyPacksOptions,
 } from '@inth/sdk/session';
 import { warnOnUnappliedThemeTokens } from '@inth/sdk/ui/theme';
@@ -371,39 +373,9 @@ const resolveProviderContract = function resolveProviderContract(
 	);
 };
 
-const overridesKey = (overrides: KernelOverrides | undefined): string =>
-	JSON.stringify(Object.entries(overrides ?? {}).sort());
-
-const userKey = (user: User | KernelUser | undefined): string => {
-	if (!user) {
-		return '';
-	}
-	if ('externalId' in user) {
-		return JSON.stringify([
-			user.externalId,
-			user.identityToken ?? '',
-			user.identityProvider ?? '',
-		]);
-	}
-	return JSON.stringify([user.id, '', user.identityProvider ?? '']);
-};
-
-interface OwnedSessionRuntime extends ConsentRuntime {
-	readonly enabled: boolean;
-	update: (next: InthProviderOptions) => void;
-}
-
-/**
- * Provider-owned policies session runtime built strictly on
- * `createSessionRuntimeWith`. Supports toggling `enabled` (swapping to a
- * permissive session runtime while disabled without losing main state) and
- * reactive prop updates for `callbacks`, `overrides`, `user`, and
- * `consentCategories`.
- */
-// oxlint-disable-next-line max-lines-per-function -- One cohesive lifecycle for main + permissive session runtimes.
 const createOwnedSessionRuntime = function createOwnedSessionRuntime(
 	initial: InthProviderOptions
-): OwnedSessionRuntime {
+): OwnedSessionRuntime<InthProviderOptions> {
 	const pkg = initial.__debugPkg ?? '@inth/react';
 	assertRemovedOptionsAbsent(initial, pkg);
 
@@ -422,171 +394,45 @@ const createOwnedSessionRuntime = function createOwnedSessionRuntime(
 
 	const firstPaint = normalizeFirstPaint(initial.firstPaint);
 	const modules = reactSessionRuntimeModules();
-	let current: InthProviderOptions = initial;
-	let enabled = initial.enabled ?? true;
-	let started = false;
-	let disposed = false;
-
-	const listeners = new Set<() => void>();
-	const notify = (): void => {
-		for (const listener of listeners) {
-			listener();
-		}
-	};
-
-	const callbacks = new Proxy({} as InthProviderCallbacks, {
-		get: (_target, name) =>
-			current.callbacks?.[name as keyof InthProviderCallbacks],
+	return createOwnedSessionRuntimeBase(initial, {
+		buildRuntime: (on, callbacks, current) =>
+			createSessionRuntimeWith(
+				{
+					callbacks,
+					clearOnRevocation: on ? initial.clearOnRevocation : undefined,
+					consentCategories: current.consentCategories,
+					consentSource: on ? initial.consentSource : undefined,
+					contract: on ? contract : policyPacks(),
+					enabled: on,
+					experiment: on ? initial.experiment : undefined,
+					experimentalScriptRegistry: initial.experimentalScriptRegistry,
+					firstPaint: on ? firstPaint : undefined,
+					i18n: initial.i18n,
+					iframeBlocker: on ? initial.iframeBlocker : false,
+					networkBlocker: on ? initial.networkBlocker : undefined,
+					nonce: initial.nonce,
+					overrides: current.overrides,
+					persistence: on ? initial.persistence : false,
+					pkg,
+					presentation: current.presentation,
+					projectUrl: resolvedProjectUrl,
+					reloadOnConsentRevoked: initial.reloadOnConsentRevoked,
+					scriptLoader: initial.scriptLoader,
+					scripts: initial.scripts,
+					storageConfig: initial.storageConfig,
+					theme: initial.theme,
+					user: current.user,
+				},
+				modules
+			),
+		forwardMainEvents: false,
+		pkg,
+		reinitOnOverrideChange: false,
 	});
-
-	const buildRuntime = (on: boolean): ConsentRuntime =>
-		createSessionRuntimeWith(
-			{
-				callbacks,
-				clearOnRevocation: on ? initial.clearOnRevocation : undefined,
-				consentCategories: current.consentCategories,
-				consentSource: on ? initial.consentSource : undefined,
-				contract: on ? contract : policyPacks(),
-				enabled: on,
-				experiment: on ? initial.experiment : undefined,
-				experimentalScriptRegistry: initial.experimentalScriptRegistry,
-				firstPaint: on ? firstPaint : undefined,
-				i18n: initial.i18n,
-				iframeBlocker: on ? initial.iframeBlocker : false,
-				networkBlocker: on ? initial.networkBlocker : undefined,
-				nonce: initial.nonce,
-				overrides: current.overrides,
-				persistence: on ? initial.persistence : false,
-				pkg,
-				presentation: current.presentation,
-				projectUrl: resolvedProjectUrl,
-				reloadOnConsentRevoked: initial.reloadOnConsentRevoked,
-				scriptLoader: initial.scriptLoader,
-				scripts: initial.scripts,
-				storageConfig: initial.storageConfig,
-				theme: initial.theme,
-				user: current.user,
-			},
-			modules
-		);
-
-	const main = buildRuntime(true);
-	let permissive: ConsentRuntime | null = enabled ? null : buildRuntime(false);
-
-	const active = (): ConsentRuntime => permissive ?? main;
-
-	const setEnabled = (next: boolean): void => {
-		if (disposed || next === enabled) {
-			return;
-		}
-		enabled = next;
-		if (next) {
-			permissive?.dispose();
-			permissive = null;
-			if (started) {
-				main.start();
-			}
-		} else {
-			main.kernel.set.activeUI('none');
-			permissive = buildRuntime(false);
-			if (started) {
-				permissive.start();
-			}
-		}
-		notify();
-	};
-
-	return {
-		clearRecords: () => main.clearRecords(),
-		get consentCategories() {
-			return active().consentCategories;
-		},
-		dispose() {
-			disposed = true;
-			started = false;
-			permissive?.dispose();
-			permissive = null;
-			main.dispose();
-			listeners.clear();
-		},
-		get enabled() {
-			return enabled;
-		},
-		experiment: main.experiment,
-		get iab() {
-			return main.iab;
-		},
-		identify: (user) => main.identify(user),
-		get kernel() {
-			return active().kernel;
-		},
-		processIframes: () => main.processIframes(),
-		reconcileStorage: () => main.reconcileStorage(),
-		async reinit() {
-			if (enabled) {
-				await main.reinit();
-			}
-		},
-		get scripts() {
-			return current.scripts ?? [];
-		},
-		setConsentCategories(categories) {
-			main.setConsentCategories(categories);
-			permissive?.setConsentCategories(categories);
-		},
-		setLanguage(code) {
-			main.setLanguage(code);
-			permissive?.setLanguage(code);
-		},
-		setOverrides(overrides) {
-			main.setOverrides(overrides);
-			permissive?.setOverrides(overrides);
-		},
-		start() {
-			if (started || disposed || typeof document === 'undefined') {
-				return;
-			}
-			started = true;
-			active().start();
-		},
-		get started() {
-			return started;
-		},
-		subscribe(listener) {
-			listeners.add(listener);
-			return () => {
-				listeners.delete(listener);
-			};
-		},
-		syncUserConsent: () => main.syncUserConsent(undefined),
-		update(next) {
-			if (disposed) {
-				return;
-			}
-			assertRemovedOptionsAbsent(next, pkg);
-			const previous = current;
-			current = next;
-			if (overridesKey(next.overrides) !== overridesKey(previous.overrides)) {
-				main.setOverrides(next.overrides ?? {});
-				permissive?.setOverrides(next.overrides ?? {});
-			}
-			if (userKey(next.user) !== userKey(previous.user)) {
-				void main.identify(next.user);
-			}
-			if (
-				JSON.stringify(next.consentCategories) !==
-				JSON.stringify(previous.consentCategories)
-			) {
-				main.setConsentCategories(next.consentCategories);
-				permissive?.setConsentCategories(next.consentCategories);
-			}
-			setEnabled(next.enabled ?? true);
-		},
-	};
 };
 
 interface OwnedRuntimeEntry {
-	readonly runtime: OwnedSessionRuntime;
+	readonly runtime: OwnedSessionRuntime<InthProviderOptions>;
 	apply: (options: InthProviderOptions) => void;
 	mount: () => (() => void) | null;
 }
@@ -660,7 +506,7 @@ const createOwnedRuntimeEntry = function createOwnedRuntimeEntry(
 		apply(next) {
 			if (next !== options) {
 				options = next;
-				runtime.update(next);
+				void runtime.update(next);
 			}
 		},
 		mount() {

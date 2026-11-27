@@ -130,6 +130,7 @@ export {
 export {
 	EMPTY_OPT_OUT_STATE,
 	assertRemovedOptionsAbsent,
+	displayedConsentTypes,
 	isRuntimeContract,
 	isSessionIABPolicy,
 	resolveManifestTerritory,
@@ -141,6 +142,12 @@ export {
 	sameVendorChoice,
 	trimTrailingSlash,
 } from './client-state';
+export {
+	type CreateOwnedSessionRuntimeConfig,
+	type OwnedSessionRuntime,
+	type OwnedSessionRuntimeOptions,
+	createOwnedSessionRuntime,
+} from './owned-runtime';
 export {
 	type StaticManifestModuleOptions,
 	createStaticV3ManifestModule,

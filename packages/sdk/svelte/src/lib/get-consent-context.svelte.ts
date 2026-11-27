@@ -1,8 +1,6 @@
 import {
-	allConsentNames,
 	applyExperimentAssignment,
 	applyExperimentTheme,
-	consentTypes as defaultConsentTypes,
 	contractTwoHas,
 } from '@inth/sdk/engine';
 import type {
@@ -18,6 +16,7 @@ import type {
 	SaveUISource,
 } from '@inth/sdk/engine';
 import {
+	displayedConsentTypes,
 	getKernelSession,
 	isSessionIABPolicy,
 	resolveSessionOptOut,
@@ -49,21 +48,6 @@ export const isSessionIAB = isSessionIABPolicy;
 
 const toActiveUI = function toActiveUI(ui: KernelActiveUI): ActiveUI {
 	return (ui ?? 'none') as ActiveUI;
-};
-
-/** Metadata for the displayed categories, in order. */
-const displayedConsentTypes = function displayedConsentTypes(
-	categories: readonly AllConsentNames[]
-) {
-	const names =
-		categories.length > 0
-			? categories
-			: (allConsentNames as readonly AllConsentNames[]);
-	return names.flatMap((name) =>
-		defaultConsentTypes
-			.filter((type) => type.name === name)
-			.map((type) => ({ ...type, display: true }))
-	);
 };
 
 const createConsentState = function createConsentState(

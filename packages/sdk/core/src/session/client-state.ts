@@ -14,6 +14,11 @@
 import type { LocationResponse, OptOutRight } from '@inth/sdk-schema/types';
 
 import type { ConsentSnapshot, ResolvedVendor } from '../consent-kernel.model';
+import {
+	allConsentNames,
+	consentTypes as defaultConsentTypes,
+} from '../consent/consent-types';
+import type { AllConsentNames, ConsentType } from '../consent/consent-types';
 import type { OptionalConsentCategory } from '../consent-record/types';
 import type {
 	OptOutLock,
@@ -518,3 +523,18 @@ export const resolveManifestTerritory = function resolveManifestTerritory(
 /** Remove trailing slashes from a URL string. */
 export const trimTrailingSlash = (url: string): string =>
 	url.replace(/\/+$/u, '');
+
+/** Metadata for displayed consent categories, in the given order (or all categories when empty). */
+export const displayedConsentTypes = function displayedConsentTypes(
+	categories: readonly AllConsentNames[]
+): ConsentType[] {
+	const names =
+		categories.length > 0
+			? categories
+			: (allConsentNames as readonly AllConsentNames[]);
+	return names.flatMap((name) =>
+		defaultConsentTypes
+			.filter((type) => type.name === name)
+			.map((type) => ({ ...type, display: true }))
+	);
+};
