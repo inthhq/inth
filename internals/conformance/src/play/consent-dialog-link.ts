@@ -6,10 +6,11 @@ import type { PlayFunction } from 'storybook/types';
  */
 export const linkOpensDialog: PlayFunction = async ({ canvasElement }) => {
 	const canvas = within(canvasElement);
+	const link = await canvas.findByRole('button', {
+		name: /privacy (?:preferences|settings)/iu,
+	});
 	await userEvent.tab();
-	await expect(
-		canvas.getByRole('button', { name: /privacy preferences/iu })
-	).toHaveFocus();
+	await expect(link).toHaveFocus();
 	await userEvent.keyboard('{Enter}');
 	await expect(
 		await within(document.body).findByTestId('consent-dialog-root')

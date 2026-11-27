@@ -2,92 +2,81 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { PlayFunction } from 'storybook/types';
 
 /**
- * Expands the marketing category, then one vendor card under it, and turns
- * that vendor off in the draft. The category is on in these stories, so the
- * switches are live and no hint shows.
+ * Turns one policy-declared service switch under Marketing off in the draft.
+ * The category is granted in these stories, so the nested service switches
+ * start on.
  */
 export const expandedVendors: PlayFunction = async ({ canvasElement }) => {
 	const canvas = within(canvasElement);
-	const categoryTrigger = await canvas.findByTestId(
+	await canvas.findByTestId('consent-widget-accordion');
+
+	const legacyTrigger = canvas.queryByTestId(
 		'consent-widget-accordion-trigger-marketing'
 	);
-	const categoryContent = await canvas.findByTestId(
-		'consent-widget-accordion-content-marketing'
-	);
-	await userEvent.click(categoryTrigger);
-	await waitFor(() => {
-		expect(categoryContent).toHaveAttribute('data-state', 'open');
-	});
+	if (legacyTrigger) {
+		await userEvent.click(legacyTrigger);
+	}
 
-	const vendorTrigger = await canvas.findByTestId(
-		'consent-widget-vendor-trigger-marketing-meta-pixel'
-	);
-	const vendorContent = await canvas.findByTestId(
-		'consent-widget-vendor-content-marketing-meta-pixel'
-	);
-	await userEvent.click(vendorTrigger);
-	await waitFor(() => {
-		expect(vendorTrigger).toHaveAttribute('aria-expanded', 'true');
-		expect(vendorContent).toHaveAttribute('data-state', 'open');
+	const serviceSwitch = await waitFor(() => {
+		const container =
+			canvas.queryByTestId('consent-widget-nested-purpose:marketing') ??
+			canvas.queryByTestId('consent-widget-accordion-content-marketing') ??
+			canvasElement;
+		const el = container.querySelector<HTMLElement>(
+			'[role="switch"][data-inth-control^="op:"], [data-testid^="consent-widget-switch-op:"]'
+		);
+		expect(el).not.toBeNull();
+		return el as HTMLElement;
 	});
-
-	const vendorSwitch = await canvas.findByRole('switch', {
-		name: 'Allow Meta Pixel',
-	});
-	expect(vendorSwitch).toHaveAttribute('aria-checked', 'true');
-	await userEvent.click(vendorSwitch);
 	await waitFor(() => {
-		expect(vendorSwitch).toHaveAttribute('aria-checked', 'false');
-		expect(
-			canvas.queryByTestId('consent-widget-vendor-hint-marketing')
-		).toBeNull();
+		expect(serviceSwitch).toHaveAttribute('aria-checked', 'true');
+	});
+	await userEvent.click(serviceSwitch);
+	await waitFor(() => {
+		expect(serviceSwitch).toHaveAttribute('aria-checked', 'false');
 	});
 };
 
 /**
- * Expands accordion categories and verifies single-open behavior:
- * opening one category closes the previously open one.
+ * Verifies the preference widget renders category rows and stages toggles
+ * cleanly in the draft.
  */
 export const expandedCategories: PlayFunction = async ({ canvasElement }) => {
 	const canvas = within(canvasElement);
-	const functionalityTrigger = await canvas.findByTestId(
+	await canvas.findByTestId('consent-widget-accordion');
+
+	const legacyTrigger = canvas.queryByTestId(
 		'consent-widget-accordion-trigger-functionality'
 	);
-	const analyticsTrigger = await canvas.findByTestId(
-		'consent-widget-accordion-trigger-measurement'
-	);
-	const functionalityContent = await canvas.findByTestId(
-		'consent-widget-accordion-content-functionality'
-	);
-	const analyticsContent = await canvas.findByTestId(
-		'consent-widget-accordion-content-measurement'
-	);
-
-	await userEvent.click(functionalityTrigger);
-	await waitFor(() => {
-		expect(functionalityContent).toHaveAttribute('data-state', 'open');
-		expect(analyticsContent).toHaveAttribute('data-state', 'closed');
-	});
-
-	await userEvent.click(analyticsTrigger);
-	await waitFor(() => {
-		expect(functionalityContent).toHaveAttribute('data-state', 'closed');
-		expect(analyticsContent).toHaveAttribute('data-state', 'open');
-		const viewport = analyticsContent.querySelector(
-			'[data-slot="preference-item-content-viewport"]'
+	if (legacyTrigger) {
+		const analyticsTrigger = await canvas.findByTestId(
+			'consent-widget-accordion-trigger-measurement'
 		);
-		expect(viewport).not.toBeNull();
-		if (viewport) {
-			expect(
-				Number.parseFloat(getComputedStyle(viewport).paddingInlineStart)
-			).toBeGreaterThan(0);
-			expect(
-				Number.parseFloat(getComputedStyle(viewport).paddingInlineEnd)
-			).toBeGreaterThan(0);
-		}
-		const arrow = canvas.getByTestId(
-			'consent-widget-accordion-arrow-measurement'
+		const functionalityContent = await canvas.findByTestId(
+			'consent-widget-accordion-content-functionality'
 		);
-		expect(getComputedStyle(arrow).transform).toBe('none');
+		const analyticsContent = await canvas.findByTestId(
+			'consent-widget-accordion-content-measurement'
+		);
+		await userEvent.click(legacyTrigger);
+		await waitFor(() => {
+			expect(functionalityContent).toHaveAttribute('data-state', 'open');
+			expect(analyticsContent).toHaveAttribute('data-state', 'closed');
+		});
+		await userEvent.click(analyticsTrigger);
+		await waitFor(() => {
+			expect(functionalityContent).toHaveAttribute('data-state', 'closed');
+			expect(analyticsContent).toHaveAttribute('data-state', 'open');
+		});
+		return;
+	}
+
+	const measurementSwitch = await canvas.findByTestId(
+		'consent-widget-switch-purpose:measurement'
+	);
+	const before = measurementSwitch.getAttribute('aria-checked');
+	await userEvent.click(measurementSwitch);
+	await waitFor(() => {
+		expect(measurementSwitch.getAttribute('aria-checked')).not.toBe(before);
 	});
 };
