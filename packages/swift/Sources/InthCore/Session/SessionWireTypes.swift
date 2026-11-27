@@ -295,6 +295,7 @@ public struct SessionWireOperation: Codable, Equatable, Sendable {
 }
 
 public struct SessionWirePresentation: Codable, Equatable, Sendable {
+    public let appearance: Policy.Value?
     public let block: Bool
     public let close: Bool
     public let container: Policy.Container
@@ -302,12 +303,14 @@ public struct SessionWirePresentation: Codable, Equatable, Sendable {
     public let preselected: [Policy.OptionalPurpose]
 
     public init(
+        appearance: Policy.Value? = nil,
         block: Bool = false,
         close: Bool = false,
         container: Policy.Container = .card(position: .start),
         edgeStyle: Policy.EdgeStyle = .inset,
         preselected: [Policy.OptionalPurpose] = []
     ) {
+        self.appearance = appearance
         self.block = block
         self.close = close
         self.container = container
@@ -317,6 +320,7 @@ public struct SessionWirePresentation: Codable, Equatable, Sendable {
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        appearance = try c.decodeIfPresent(Policy.Value.self, forKey: .appearance)
         block = try c.decodeIfPresent(Bool.self, forKey: .block) ?? false
         close = try c.decode(Bool.self, forKey: .close)
         container = try c.decode(Policy.Container.self, forKey: .container)
@@ -324,8 +328,18 @@ public struct SessionWirePresentation: Codable, Equatable, Sendable {
         preselected = try c.decodeIfPresent([Policy.OptionalPurpose].self, forKey: .preselected) ?? []
     }
 
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(appearance, forKey: .appearance)
+        try c.encode(block, forKey: .block)
+        try c.encode(close, forKey: .close)
+        try c.encode(container, forKey: .container)
+        try c.encode(edgeStyle, forKey: .edgeStyle)
+        try c.encode(preselected, forKey: .preselected)
+    }
+
     private enum CodingKeys: String, CodingKey {
-        case block, close, container, edgeStyle, preselected
+        case appearance, block, close, container, edgeStyle, preselected
     }
 }
 
@@ -380,6 +394,7 @@ public struct SessionWirePolicy: Codable, Equatable, Sendable {
     public let presentation: SessionWirePresentation
     public let rights: [SessionWireRight]
     public let signals: [Policy.SignalBinding]
+    public let templateSet: String?
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -393,6 +408,7 @@ public struct SessionWirePolicy: Codable, Equatable, Sendable {
         presentation = try c.decode(SessionWirePresentation.self, forKey: .presentation)
         rights = try c.decode([SessionWireRight].self, forKey: .rights)
         signals = try c.decode([Policy.SignalBinding].self, forKey: .signals)
+        templateSet = try c.decodeIfPresent(String.self, forKey: .templateSet)
     }
 
     public init(
@@ -405,7 +421,8 @@ public struct SessionWirePolicy: Codable, Equatable, Sendable {
         operations: [SessionWireOperation],
         presentation: SessionWirePresentation,
         rights: [SessionWireRight],
-        signals: [Policy.SignalBinding]
+        signals: [Policy.SignalBinding],
+        templateSet: String? = nil
     ) {
         self.adapters = adapters
         self.constraints = constraints
@@ -417,10 +434,26 @@ public struct SessionWirePolicy: Codable, Equatable, Sendable {
         self.presentation = presentation
         self.rights = rights
         self.signals = signals
+        self.templateSet = templateSet
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(adapters, forKey: .adapters)
+        try c.encode(constraints, forKey: .constraints)
+        try c.encode(coverage, forKey: .coverage)
+        try c.encode(duties, forKey: .duties)
+        try c.encode(hash, forKey: .hash)
+        try c.encode(notices, forKey: .notices)
+        try c.encode(operations, forKey: .operations)
+        try c.encode(presentation, forKey: .presentation)
+        try c.encode(rights, forKey: .rights)
+        try c.encode(signals, forKey: .signals)
+        try c.encodeIfPresent(templateSet, forKey: .templateSet)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case adapters, constraints, coverage, duties, hash, notices, operations, presentation, rights, signals
+        case adapters, constraints, coverage, duties, hash, notices, operations, presentation, rights, signals, templateSet
     }
 }
 
@@ -712,7 +745,7 @@ public struct SessionPolicyView: Equatable, Sendable {
             signals: wire.signals,
             duties: wire.duties,
             notices: wire.notices,
-            templateSet: initOutput.wording.templateSet,
+            templateSet: wire.templateSet ?? initOutput.wording.templateSet,
             reaskAfter: initOutput.envelopeInputs.reaskAfter,
             agentOptOutRequiresSignedPermission: initOutput.envelopeInputs.agentOptOutRequiresSignedPermission,
             container: wire.presentation.container,
@@ -720,6 +753,7 @@ public struct SessionPolicyView: Equatable, Sendable {
             close: wire.presentation.close,
             block: wire.presentation.block,
             preselected: wire.presentation.preselected,
+            appearance: wire.presentation.appearance,
             terms: nil,
             adapters: adapters,
             hash: wire.hash,

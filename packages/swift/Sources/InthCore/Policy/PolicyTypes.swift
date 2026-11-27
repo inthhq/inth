@@ -645,6 +645,7 @@ extension Policy {
         public let close: Bool
         public let block: Bool
         public let preselected: [OptionalPurpose]
+        public let appearance: Value?
         public let terms: [String: [String: String]]?
         public let adapters: [ResolvedAdapter]?
         public let hash: String
@@ -689,6 +690,7 @@ extension Policy {
             close: Bool,
             block: Bool,
             preselected: [OptionalPurpose],
+            appearance: Value? = nil,
             terms: [String: [String: String]]? = nil,
             adapters: [ResolvedAdapter]? = nil,
             hash: String,
@@ -712,6 +714,7 @@ extension Policy {
             self.close = close
             self.block = block
             self.preselected = preselected
+            self.appearance = appearance
             self.terms = terms
             self.adapters = adapters
             self.hash = hash
@@ -1042,6 +1045,7 @@ extension Policy.ResolvedPolicy: Equatable {
             && lhs.close == rhs.close
             && lhs.block == rhs.block
             && lhs.preselected == rhs.preselected
+            && lhs.appearance == rhs.appearance
             && lhs.terms == rhs.terms
             && lhs.adapters == rhs.adapters
             && lhs.hash == rhs.hash
@@ -1054,7 +1058,7 @@ extension Policy.ResolvedPolicy: Codable {
         case engine, artifact, coverage, age, operations, constraints, rights
         case signals, duties, notices, templateSet, reaskAfter
         case agentOptOutRequiresSignedPermission
-        case container, edgeStyle, close, block, preselected
+        case container, edgeStyle, close, block, preselected, appearance
         case terms, adapters, hash, explain
     }
 
@@ -1079,6 +1083,7 @@ extension Policy.ResolvedPolicy: Codable {
             close: try c.decode(Bool.self, forKey: .close),
             block: try c.decode(Bool.self, forKey: .block),
             preselected: try c.decode([Policy.OptionalPurpose].self, forKey: .preselected),
+            appearance: try c.decodeIfPresent(Policy.Value.self, forKey: .appearance),
             terms: try c.decodeIfPresent([String: [String: String]].self, forKey: .terms),
             adapters: try c.decodeIfPresent([Policy.ResolvedAdapter].self, forKey: .adapters),
             hash: try c.decode(String.self, forKey: .hash),
@@ -1106,6 +1111,7 @@ extension Policy.ResolvedPolicy: Codable {
         try c.encode(close, forKey: .close)
         try c.encode(block, forKey: .block)
         try c.encode(preselected, forKey: .preselected)
+        try c.encodeIfPresent(appearance, forKey: .appearance)
         try c.encodeIfPresent(terms, forKey: .terms)
         try c.encodeIfPresent(adapters, forKey: .adapters)
         try c.encode(hash, forKey: .hash)
