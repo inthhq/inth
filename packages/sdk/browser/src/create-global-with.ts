@@ -98,7 +98,10 @@ export interface GlobalApiBase {
 	 * @param module - The `createGPP` export of `@inth/sdk/iab/gpp`.
 	 * @internal
 	 */
-	provideGPP: (module: { createGPP: ConsentRuntimeGPPFactory }) => void;
+	provideGPP: (module: {
+		createGPP: ConsentRuntimeGPPFactory;
+		destroyGPPStub?: () => void;
+	}) => void;
 	/**
 	 * Run `[method, ...args]` calls the same way as calls queued before the
 	 * tag loaded, so `window.inth = window.inth || []; inth.push([...])`
@@ -531,11 +534,15 @@ export const createGlobalWith = function createGlobalWith(
 	// without the add-on never load it.
 	const gppModule = createDeferred<{ createGPP: ConsentRuntimeGPPFactory }>();
 	let gppProvided = false;
+	let cleanupGPPStub: (() => void) | undefined;
 	const clientContext: CreateConsentClientContext = {
 		...context,
 		defaultGPP: true,
 		gppProvided: () => gppProvided,
 		loadGPP: () => gppModule.promise,
+		onGPPRefused: () => {
+			cleanupGPPStub?.();
+		},
 		scriptTag: true,
 	};
 	// Replaced on dispose, so `ready()` and `on()` after a re-init wait for
@@ -657,11 +664,13 @@ export const createGlobalWith = function createGlobalWith(
 		},
 		provideGPP(module) {
 			gppProvided = true;
+			cleanupGPPStub = module.destroyGPPStub;
 			if (
 				client &&
 				client.getSnapshot().contract === 2 &&
 				client.options.gpp !== false
 			) {
+				cleanupGPPStub?.();
 				throw new Error(
 					`${context.pkg ?? '@inth/sdk'}: \`gpp\` is not supported with the policies contract yet.`
 				);

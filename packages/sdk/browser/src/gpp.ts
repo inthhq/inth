@@ -34,6 +34,11 @@ export const mountGPP = function mountGPP(
 	client: ConsentClient,
 	options: RuntimeGPPOptions = {}
 ): GPPHandle {
+	if (client.kernel.getSnapshot().contract === 2) {
+		throw new Error(
+			'@inth/sdk/gpp: `gpp` is not supported with the policies contract yet.'
+		);
+	}
 	return createGPP({ ...options, kernel: client.kernel });
 };
 

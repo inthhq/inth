@@ -863,6 +863,11 @@ export const createIAB = function createIAB(
 	options: CreateIABOptions
 ): IABHandle {
 	const { kernel, cmpVersion = CMP_VERSION_NUMBER, vendors, gvlUrl } = options;
+	if (kernel.getSnapshot().contract === 2) {
+		throw new Error(
+			'@inth/sdk/iab: `iab` is not supported with the policies contract yet.'
+		);
+	}
 	const cmpId = assertValidCmpId(options.cmpId);
 	const isServiceSpecific = resolveIsServiceSpecific(options.isServiceSpecific);
 	/** Restrictions checked against the most recently published list. */

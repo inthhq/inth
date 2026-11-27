@@ -28,7 +28,7 @@ type GlobalWindow = Window & {
 
 initializeGPPStub();
 
-const provided = { createGPP };
+const provided = { createGPP, destroyGPPStub };
 const removeStubWhenOff = function removeStubWhenOff(
 	client: ConsentClient
 ): void {
@@ -40,7 +40,12 @@ const removeStubWhenOff = function removeStubWhenOff(
 const existing = (window as GlobalWindow)[GLOBAL_NAME];
 if (existing && !Array.isArray(existing)) {
 	if (typeof existing.provideGPP === 'function') {
-		existing.provideGPP(provided);
+		try {
+			existing.provideGPP(provided);
+		} catch (error) {
+			destroyGPPStub();
+			throw error;
+		}
 		existing.onInit(removeStubWhenOff);
 	} else {
 		// oxlint-disable-next-line no-console -- Authoring-time diagnostic.

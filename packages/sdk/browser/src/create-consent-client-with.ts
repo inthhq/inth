@@ -107,6 +107,8 @@ export interface CreateConsentClientContext {
 	loadGPP?: GPPModuleLoader;
 	/** Whether `inth.gpp.js` has already provided a GPP module. */
 	gppProvided?: () => boolean;
+	/** Called when GPP is refused on a policies session so any pre-installed stub is removed. */
+	onGPPRefused?: () => void;
 	/** The `gpp` option when the page sets none. Off unless an entry sets it. */
 	defaultGPP?: RuntimeGPPOptions | boolean;
 	/** Mounts the prebuilt UI. Absent in the headless build. */
@@ -344,6 +346,7 @@ const assertSessionOptionsSupported = function assertSessionOptionsSupported(
 		(options.gpp !== undefined && options.gpp !== false) ||
 		(context.gppProvided?.() === true && options.gpp !== false)
 	) {
+		context.onGPPRefused?.();
 		unsupported('gpp');
 	}
 	if (options.user !== undefined) {
