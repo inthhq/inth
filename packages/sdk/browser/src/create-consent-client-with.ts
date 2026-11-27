@@ -671,6 +671,9 @@ export const createConsentClientWith = function createConsentClientWith(
 	// On a policies session with a mounted stock UI, the session UI controller
 	// owns what is on screen and drives `activeUI` and the `ui` event.
 	const closeSurfaces = (): void => {
+		if (disposed) {
+			return;
+		}
 		closeOptInConfirmation(kernel);
 		closeOptOutConfirmation(kernel);
 		if (resolvedContract && ui?.closeSurfaces) {
@@ -680,6 +683,9 @@ export const createConsentClientWith = function createConsentClientWith(
 		showConsentSurface(kernel, 'none');
 	};
 	const openDialog = (): void => {
+		if (disposed) {
+			return;
+		}
 		closeOptInConfirmation(kernel);
 		closeOptOutConfirmation(kernel);
 		if (resolvedContract && ui?.openSettings) {
@@ -689,6 +695,9 @@ export const createConsentClientWith = function createConsentClientWith(
 		showConsentSurface(kernel, 'dialog');
 	};
 	const showBanner = (): void => {
+		if (disposed) {
+			return;
+		}
 		closeOptInConfirmation(kernel);
 		closeOptOutConfirmation(kernel);
 		if (resolvedContract && ui?.showBanner) {
@@ -698,6 +707,9 @@ export const createConsentClientWith = function createConsentClientWith(
 		showConsentSurface(kernel, 'banner');
 	};
 	const optOut = async (): Promise<OptOutResult> => {
+		if (disposed) {
+			return { ok: false, reason: 'not-available' };
+		}
 		const snapshot = kernel.getSnapshot();
 		if (CONTRACT_TWO_BUILD && snapshot.contract === 2) {
 			const result = await kernel.commands.optOut({
@@ -711,6 +723,9 @@ export const createConsentClientWith = function createConsentClientWith(
 		return optOutConsentSurface(kernel);
 	};
 	const saveSelection = (input: SaveInput): Promise<SaveResult> => {
+		if (disposed) {
+			return Promise.resolve({ ok: false });
+		}
 		closeOptOutConfirmation(kernel);
 		if (CONTRACT_TWO_BUILD && kernel.getSnapshot().contract === 2) {
 			return kernel.commands
@@ -775,6 +790,9 @@ export const createConsentClientWith = function createConsentClientWith(
 		);
 
 	const dismissNotice = async () => {
+		if (disposed) {
+			return { ok: false as const, reason: 'not-required' as const };
+		}
 		const result = await kernel.commands.dismissNotice();
 		if (
 			result.ok &&
@@ -945,15 +963,22 @@ export const createConsentClientWith = function createConsentClientWith(
 					);
 				}
 				ui?.destroy();
-				ui = mountClientSessionUI(
+				const createdUI = mountClientSessionUI(
 					client,
 					resolvedUIOptions,
 					context.loadSessionUI,
 					{
 						onActiveUIChange: syncSessionActiveUI,
+						onDestroy: () => {
+							if (ui === createdUI) {
+								ui = null;
+							}
+							syncSessionActiveUI('none');
+						},
 						onError: emitError,
 					}
 				);
+				ui = createdUI;
 				return ui;
 			}
 			if (!context.mountUI) {
@@ -1012,6 +1037,9 @@ export const createConsentClientWith = function createConsentClientWith(
 		rejectAll,
 		runtime,
 		save(consents: ConsentSaveInput) {
+			if (disposed) {
+				return Promise.resolve({ ok: false });
+			}
 			const snapshot = kernel.getSnapshot();
 			if (snapshot.policyRule.model === 'iab') {
 				emit('error', new Error('Use saveIAB() to confirm IAB preferences.'));
@@ -1034,9 +1062,15 @@ export const createConsentClientWith = function createConsentClientWith(
 		},
 		saveIAB: () => saveIAB(),
 		setLanguage(code: string) {
+			if (disposed) {
+				return;
+			}
 			runtime.setLanguage(code);
 		},
 		setOverrides(overrides: KernelOverrides) {
+			if (disposed) {
+				return;
+			}
 			runtime.setOverrides(overrides);
 		},
 		showBanner,

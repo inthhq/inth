@@ -186,6 +186,7 @@ const UI_LOAD_RETRY_MS = [1000, 2000];
 /** Hooks for {@link mountClientSessionUI}. @internal */
 export interface MountClientSessionUIHooks {
 	onActiveUIChange?: (ui: 'none' | 'banner' | 'dialog') => void;
+	onDestroy?: () => void;
 	onError?: (error: unknown) => void;
 }
 
@@ -223,6 +224,66 @@ export const mountClientSessionUI = function mountClientSessionUI(
 		}
 	};
 
+	const mountLoaded = function mountLoaded(
+		session: ConsentSession,
+		mod: { mountSessionUI: typeof mountSessionUI }
+	): void {
+		loadFailures = 0;
+		let buffering = true;
+		let bufferedUI: 'none' | 'banner' | 'dialog' | null = null;
+		const forwardActiveUI = (next: 'none' | 'banner' | 'dialog'): void => {
+			if (destroyed) {
+				return;
+			}
+			if (buffering) {
+				bufferedUI = next;
+				return;
+			}
+			hooks.onActiveUIChange?.(next);
+		};
+		let handle: SessionUIHandle;
+		try {
+			handle = mod.mountSessionUI(session as unknown as SurfaceSession, {
+				...toSessionUIOptions(client, uiOptions),
+				onActiveUIChange: forwardActiveUI,
+			});
+		} catch (error) {
+			buffering = false;
+			failedMount = true;
+			hooks.onError?.(error);
+			return;
+		}
+		if (destroyed) {
+			handle.destroy();
+			return;
+		}
+		mounted = handle;
+		const queued = pendingAction;
+		pendingAction = null;
+		if (queued === 'open') {
+			handle.openSettings();
+		} else if (queued === 'close') {
+			handle.closeSettings();
+		} else if (queued === 'closeSurfaces') {
+			handle.closeSurfaces();
+		} else if (queued === 'showBanner') {
+			handle.showBanner();
+		}
+		buffering = false;
+		if (destroyed) {
+			handle.destroy();
+			mounted = null;
+			return;
+		}
+		if (bufferedUI !== null) {
+			hooks.onActiveUIChange?.(bufferedUI);
+			if (destroyed) {
+				handle.destroy();
+				mounted = null;
+			}
+		}
+	};
+
 	const ensureMounted = function ensureMounted(): void {
 		if (destroyed || mounted || loading || failedMount) {
 			return;
@@ -239,30 +300,7 @@ export const mountClientSessionUI = function mountClientSessionUI(
 				if (destroyed) {
 					return;
 				}
-				loadFailures = 0;
-				let handle: SessionUIHandle;
-				try {
-					handle = mod.mountSessionUI(session as unknown as SurfaceSession, {
-						...toSessionUIOptions(client, uiOptions),
-						onActiveUIChange: hooks.onActiveUIChange,
-					});
-				} catch (error) {
-					failedMount = true;
-					hooks.onError?.(error);
-					return;
-				}
-				mounted = handle;
-				const queued = pendingAction;
-				pendingAction = null;
-				if (queued === 'open') {
-					handle.openSettings();
-				} else if (queued === 'close') {
-					handle.closeSettings();
-				} else if (queued === 'closeSurfaces') {
-					handle.closeSurfaces();
-				} else if (queued === 'showBanner') {
-					handle.showBanner();
-				}
+				mountLoaded(session, mod);
 			},
 			(error: unknown) => {
 				loading = false;
@@ -272,6 +310,9 @@ export const mountClientSessionUI = function mountClientSessionUI(
 				// oxlint-disable-next-line no-console -- Surface load failure so retries can follow.
 				console.error('@inth/sdk: failed to load the consent UI.', error);
 				hooks.onError?.(error);
+				if (destroyed) {
+					return;
+				}
 				const wait = UI_LOAD_RETRY_MS[loadFailures];
 				loadFailures += 1;
 				if (wait !== undefined) {
@@ -321,11 +362,16 @@ export const mountClientSessionUI = function mountClientSessionUI(
 			destroyed = true;
 			clearRetryTimer();
 			unsubscribe();
-			mounted?.destroy();
+			const current = mounted;
 			mounted = null;
+			current?.destroy();
+			hooks.onDestroy?.();
 		},
 		getActiveUI() {
-			return destroyed || !mounted ? null : mounted.getActiveUI();
+			if (destroyed) {
+				return null;
+			}
+			return mounted ? mounted.getActiveUI() : 'none';
 		},
 		get host() {
 			return mounted?.host ?? getFallbackHost();

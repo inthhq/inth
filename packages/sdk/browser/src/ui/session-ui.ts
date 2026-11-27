@@ -1314,9 +1314,15 @@ export const mountSessionUI = function mountSessionUI(
 
 	let rendering = false;
 	let renderAgain = false;
+	let batching = false;
 	let lastActiveUI: 'none' | 'banner' | 'dialog' | null = null;
 	const activeUIOf = (state: SurfaceState): 'none' | 'banner' | 'dialog' => {
-		if (ownSettings && dialogOpen && state.envelope !== null) {
+		if (
+			ownSettings &&
+			dialogOpen &&
+			state.envelope !== null &&
+			dialogEl?.isConnected === true
+		) {
 			return 'dialog';
 		}
 		if (
@@ -1324,7 +1330,8 @@ export const mountSessionUI = function mountSessionUI(
 			!dialogOpen &&
 			bannerPhase === 'shown' &&
 			state.banner !== null &&
-			state.layout !== null
+			state.layout !== null &&
+			bannerEl?.isConnected === true
 		) {
 			return 'banner';
 		}
@@ -1337,7 +1344,7 @@ export const mountSessionUI = function mountSessionUI(
 		}
 	};
 	const render = function render(): void {
-		if (destroyed) {
+		if (destroyed || batching) {
 			return;
 		}
 		if (rendering) {
@@ -1432,25 +1439,39 @@ export const mountSessionUI = function mountSessionUI(
 		if (destroyed) {
 			return;
 		}
-		controller.closeSettings(dialogHost);
-		dialogOpen = false;
-		sheet = null;
-		bannerPhase = 'hidden';
-		lastShown = null;
-		releaseHold(false);
-		controller.hideBanner();
+		batching = true;
+		try {
+			dialogOpen = false;
+			sheet = null;
+			bannerPhase = 'hidden';
+			lastShown = null;
+			controller.hideBanner();
+			releaseHold(false);
+			controller.closeSettings(dialogHost);
+		} finally {
+			batching = false;
+		}
 		render();
 	};
 	const showBannerSurface = (): boolean => {
 		if (destroyed || !showBanner) {
 			return false;
 		}
-		if (!controller.showBanner()) {
+		batching = true;
+		let opened = false;
+		try {
+			opened = controller.showBanner();
+			if (opened) {
+				dialogOpen = false;
+				sheet = null;
+				bannerPhase = 'shown';
+			}
+		} finally {
+			batching = false;
+		}
+		if (!opened) {
 			return false;
 		}
-		dialogOpen = false;
-		sheet = null;
-		bannerPhase = 'shown';
 		render();
 		return true;
 	};
@@ -1460,6 +1481,9 @@ export const mountSessionUI = function mountSessionUI(
 		closeSurfaces,
 		controller,
 		destroy() {
+			if (destroyed) {
+				return;
+			}
 			destroyed = true;
 			document.removeEventListener('keydown', onKeyDown);
 			unsubscribe();
@@ -1487,6 +1511,9 @@ export const mountSessionUI = function mountSessionUI(
 			controller.dispose();
 			ui.releaseScheme();
 			ui.host.remove();
+			bannerEl = null;
+			dialogEl = null;
+			notifyActiveUI('none');
 		},
 		getActiveUI: () => (destroyed ? 'none' : activeUIOf(controller.getState())),
 		host: ui.host,
