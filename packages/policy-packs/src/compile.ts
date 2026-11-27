@@ -2134,6 +2134,83 @@ const reportFailures = function reportFailures(
 	}
 };
 
+/** Pure group territories: territories that have members in the table and no coverage entry of their own. */
+const pureGroupTerritories = function pureGroupTerritories(
+	artifact: Artifact
+): Set<Territory> {
+	const groups = new Set<Territory>();
+	for (const [child, parents] of Object.entries(artifact.territories.parents)) {
+		for (const parent of parents) {
+			if (parent !== child && (artifact.coverage[parent]?.length ?? 0) === 0) {
+				groups.add(parent);
+			}
+		}
+	}
+	return groups;
+};
+
+/** Whether the policy has a consent requirement on an optional purpose of an operation the site runs. */
+const hasSiteConsentRequirement = function hasSiteConsentRequirement(
+	policy: ReturnType<typeof resolveDetailed>['policy']
+): boolean {
+	const siteOps = new Set(
+		policy.operations.filter((o) => !o.synthetic).map((o) => o.key)
+	);
+	return policy.constraints.some(
+		(c) =>
+			siteOps.has(c.operation) &&
+			c.requirement === 'consent' &&
+			c.purpose !== 'necessary'
+	);
+};
+
+const recordTcfPlace = function recordTcfPlace(
+	policy: ReturnType<typeof resolveDetailed>['policy'],
+	place: Territory | null,
+	pureGroups: ReadonlySet<Territory>,
+	tcfPlaces: Set<Territory | null>,
+	tcfWithConsent: Set<Territory | null>
+): void {
+	if (
+		!policy.adapters?.some((a) => a.kind === 'iab-tcf') ||
+		(place !== null && pureGroups.has(place))
+	) {
+		return;
+	}
+	tcfPlaces.add(place);
+	if (hasSiteConsentRequirement(policy)) {
+		tcfWithConsent.add(place);
+	}
+};
+
+const reportNoConsentTcf = function reportNoConsentTcf(
+	tcfPlaces: ReadonlySet<Territory | null>,
+	tcfWithConsent: ReadonlySet<Territory | null>,
+	issues: Issues
+): void {
+	const noConsent = [...tcfPlaces]
+		.filter((place) => !tcfWithConsent.has(place))
+		.sort((a, b) => {
+			if (a === b) {
+				return 0;
+			}
+			if (a === null) {
+				return -1;
+			}
+			if (b === null) {
+				return 1;
+			}
+			return compareStrings(a, b);
+		});
+	if (noConsent.length > 0) {
+		issues.warn(
+			'adapter-no-consent-purpose',
+			'adapters.iab-tcf',
+			noConsent.map((place) => ({ place }))
+		);
+	}
+};
+
 /**
  * Pre-resolves every coverage territory × date boundary × age cell ×
  * deadline fixture and reports each distinct failure once, shrunk to its
@@ -2155,6 +2232,7 @@ const preResolve = function preResolve(
 			...adapterPlaces,
 		]),
 	];
+	const pureGroups = pureGroupTerritories(artifact);
 	const cells = ageCells(artifact.ageBounds);
 	const failures: PreResolveFailure[] = [];
 	const tcfPlaces = new Set<Territory | null>();
@@ -2184,16 +2262,7 @@ const preResolve = function preResolve(
 							rows: conflict.rows,
 						});
 					}
-					if (policy.adapters?.some((a) => a.kind === 'iab-tcf')) {
-						tcfPlaces.add(place);
-						if (
-							policy.constraints.some(
-								(c) => c.requirement === 'consent' && c.purpose !== 'necessary'
-							)
-						) {
-							tcfWithConsent.add(place);
-						}
-					}
+					recordTcfPlace(policy, place, pureGroups, tcfPlaces, tcfWithConsent);
 					const { recordRetentionMax: max, recordRetentionMin: min } =
 						policy.duties;
 					for (const t of max && min ? DEADLINE_FIXTURES : []) {
@@ -2218,27 +2287,7 @@ const preResolve = function preResolve(
 		}
 	}
 	reportFailures(artifact, failures, issues);
-	const noConsent = [...tcfPlaces]
-		.filter((place) => !tcfWithConsent.has(place))
-		.sort((a, b) => {
-			if (a === b) {
-				return 0;
-			}
-			if (a === null) {
-				return -1;
-			}
-			if (b === null) {
-				return 1;
-			}
-			return compareStrings(a, b);
-		});
-	if (noConsent.length > 0) {
-		issues.warn(
-			'adapter-no-consent-purpose',
-			'adapters.iab-tcf',
-			noConsent.map((place) => ({ place }))
-		);
-	}
+	reportNoConsentTcf(tcfPlaces, tcfWithConsent, issues);
 };
 
 // ---------------------------------------------------------------------------
