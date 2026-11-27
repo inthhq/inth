@@ -1759,6 +1759,7 @@ public class ConsentSession(
 		val t = transport ?: return
 		synchronized(flushLock) {
 			val bodyRetries = LinkedHashMap<String, Int>()
+			val refreshedArtifacts = LinkedHashSet<String>()
 			var staleRetries = 0
 			var subjectRotations = 0
 			var tokenRefreshes = 0
@@ -1824,8 +1825,30 @@ public class ConsentSession(
 					recomputeLocked(persist = true)
 				}
 				notifyListeners(viewAfterSettle)
+				refreshMovedRelease(response.currentArtifact, refreshedArtifacts)
 			}
 		}
+	}
+
+	/**
+	 * When a kept late save answers with `currentArtifact` different from the
+	 * session's artifact, invalidates any cached policy and refetches `/init` once
+	 * per advertised digest while keeping the saved choice.
+	 */
+	private fun refreshMovedRelease(
+		currentArtifact: String?,
+		refreshedArtifacts: MutableSet<String>,
+	) {
+		if (currentArtifact == null) return
+		val shouldRefresh = synchronized(stateLock) {
+			!disposed &&
+				viewValue != null &&
+				currentArtifact != viewValue!!.hashes.artifact &&
+				refreshedArtifacts.add(currentArtifact)
+		}
+		if (!shouldRefresh) return
+		transport?.invalidate()
+		refresh()
 	}
 
 	private enum class SendErrorOutcome { CONTINUE, CONTINUE_STALE, CONTINUE_SUBJECT, CONTINUE_TOKEN_REFRESH, DONE }

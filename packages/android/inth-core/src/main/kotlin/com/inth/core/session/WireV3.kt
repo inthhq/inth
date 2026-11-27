@@ -896,6 +896,8 @@ public sealed class V3CommandResult {
 public data class V3CommandsResponse(
 	val results: List<V3CommandResult>,
 	val state: V3State,
+	/** Digest of the release now in force, present only when it differs from `shown.artifact`. */
+	val currentArtifact: String? = null,
 ) {
 	public companion object {
 		public fun decode(json: String): V3CommandsResponse = decodeV3CommandsResponse(parseJsonObject(json, "V3CommandsResponse"))
@@ -2004,5 +2006,6 @@ internal fun decodeV3CommandsResponse(json: JsonObject): V3CommandsResponse {
 		}
 	}
 	val state = decodeV3State(json.reqObject("state", ctx))
-	return V3CommandsResponse(results = results, state = state)
+	val currentArtifact = json.optString("currentArtifact", ctx)
+	return V3CommandsResponse(results = results, state = state, currentArtifact = currentArtifact)
 }
