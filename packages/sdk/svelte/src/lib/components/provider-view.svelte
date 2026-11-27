@@ -132,23 +132,74 @@
 	const getIABState = function getIABState(): SvelteIABState | null {
 		void iabStoreRevision;
 		const iab = iabHandle?.getState?.() ?? null;
-		if (!iab) {
-			return null;
+		if (iab) {
+			return {
+				...iab,
+				...iabSurfaceActions(iabHandle),
+				config: {
+					cmpId: iab.cmpId,
+					enabled: iab.enabled,
+				},
+				isLoadingGVL: iab.enabled && !iab.gvl,
+				nonIABVendors: iab.customVendors,
+				preferenceCenterTab: iabTab,
+				setPreferenceCenterTab(tab) {
+					iabTab = tab;
+				},
+			};
 		}
-		return {
-			...iab,
-			...iabSurfaceActions(iabHandle),
-			config: {
-				cmpId: iab.cmpId,
-				enabled: iab.enabled,
-			},
-			isLoadingGVL: iab.enabled && !iab.gvl,
-			nonIABVendors: iab.customVendors,
-			preferenceCenterTab: iabTab,
-			setPreferenceCenterTab(tab) {
-				iabTab = tab;
-			},
-		};
+		if (
+			!BROWSER &&
+			isIABConfigured(options.iab) &&
+			options.firstPaint?.init.policy.adapters.some(
+				(adapter) => adapter.kind === 'iab-tcf'
+			) === true
+		) {
+			const iabOpts =
+				typeof options.iab === 'object' && options.iab !== null
+					? options.iab
+					: {};
+			const noop = () => undefined;
+			const gvl = iabOpts.gvl ?? null;
+			return {
+				adTechProviderConsents: {},
+				adTechProviders: [],
+				authority: null,
+				cmpId: iabOpts.cmpId ?? null,
+				config: {
+					cmpId: iabOpts.cmpId ?? null,
+					enabled: true,
+				},
+				customVendors: iabOpts.customVendors ?? [],
+				enabled: true,
+				gvl,
+				gvlError: null,
+				isLoadingGVL: !gvl,
+				nonIABVendors: iabOpts.customVendors ?? [],
+				preferenceCenterTab: iabTab,
+				publisherRestrictions: iabOpts.publisherRestrictions ?? [],
+				purposeConsents: {},
+				purposeLegitimateInterests: {},
+				specialFeatureOptIns: {},
+				tcString: null,
+				vendorConsents: {},
+				vendorLegitimateInterests: {},
+				acceptAll: noop,
+				rejectAll: noop,
+				save: () => Promise.resolve(),
+				setAdTechProviderConsent: noop,
+				setPreferenceCenterTab(tab) {
+					iabTab = tab;
+				},
+				setPurposeConsent: noop,
+				setPurposeLegitimateInterest: noop,
+				setPurposeObjection: noop,
+				setSpecialFeatureOptIn: noop,
+				setVendorConsent: noop,
+				setVendorLegitimateInterest: noop,
+			};
+		}
+		return null;
 	};
 
 	// Policies session store: if a parent called `setConsentSession()` around

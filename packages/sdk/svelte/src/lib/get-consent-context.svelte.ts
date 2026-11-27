@@ -80,7 +80,15 @@ const createConsentState = function createConsentState(
 	// oxlint-disable-next-line sort-keys -- Preserve declaration order, interface shape, and public API.
 	const controller: ConsentManagerState = {
 		get activeUI() {
-			return toActiveUI(getSnapshotLocal().activeUI);
+			const current = toActiveUI(getSnapshotLocal().activeUI);
+			if (
+				current === 'none' &&
+				options.getIAB()?.config.enabled === true &&
+				sessionState()?.envelope?.firstLayer === 'choice'
+			) {
+				return 'banner';
+			}
+			return current;
 		},
 		get branding() {
 			return getSnapshotLocal().branding;
@@ -164,7 +172,7 @@ const createConsentState = function createConsentState(
 		},
 		get model(): Model {
 			const snapshot = getSnapshotLocal();
-			if (isSessionIAB(snapshot)) {
+			if (isSessionIAB(snapshot) || options.getIAB()?.config.enabled === true) {
 				return 'iab';
 			}
 			return snapshot.model;
@@ -179,7 +187,7 @@ const createConsentState = function createConsentState(
 			if (snapshot.externalPermissions) {
 				return false;
 			}
-			if (isSessionIAB(snapshot)) {
+			if (isSessionIAB(snapshot) || options.getIAB()?.config.enabled === true) {
 				return true;
 			}
 			const env = sessionState();

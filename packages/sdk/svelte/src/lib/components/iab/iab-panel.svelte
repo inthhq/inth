@@ -10,7 +10,6 @@
 	} from '@inth/sdk/iab/headless';
 	import type { HeadlessIABVendorId as VendorId } from '@inth/sdk/iab/headless';
 	import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
-	import { saveIABConsentSurface } from '@inth/sdk/surface-actions';
 	import { resolveIABCopy } from '@inth/sdk/surface-state';
 	import { isDialogDismissKey } from '@inth/sdk/ui/primitives/dialog';
 	import actionStyles from '@inth/sdk/ui/styles/components/consent-actions';
@@ -41,6 +40,7 @@
 	import IABPurposeItem from './iab-purpose-item.svelte';
 	import IABStackItem from './iab-stack-item.svelte';
 	import IABVendorList from './iab-vendor-list.svelte';
+	import { saveSessionIABSurface } from './save-session-iab';
 
 	let {
 		open: openProp,
@@ -134,13 +134,15 @@
 
 	const iabT = $derived(resolveIABCopy(consent.state.copy));
 	const coreTranslations = $derived(consent.state.copy);
-	const textDirection = $derived(
-		getTextDirection(consent.state.translations?.language)
+	const activeLanguage = $derived(
+		consent.snapshot.wording?.language ??
+			consent.snapshot.overrides?.language ??
+			consent.state.translations?.language
 	);
+	const textDirection = $derived(getTextDirection(activeLanguage));
 
 	const iabMatches = $derived(
-		consent.snapshot.policy?.adapters?.some((a) => a.kind === 'iab-tcf') ===
-			true && models.includes('iab')
+		consent.state.model === 'iab' && models.includes('iab')
 	);
 	const isOpen = $derived(
 		consent.state.hasConsentUi &&
@@ -262,7 +264,9 @@
 			return;
 		}
 		const state = iabState;
-		await saveIABConsentSurface(consent.kernel, () => state.save());
+		await saveSessionIABSurface(consent.kernel, consent.runtime.iab, () =>
+			state.save()
+		);
 	};
 
 	const handleAcceptAll = function handleAcceptAll() {
@@ -596,7 +600,7 @@
 									onAdTechProviderToggle={handleAdTechProviderToggle}
 									{noStyle}
 									{iabT}
-									language={consent.snapshot.translations?.language}
+									language={activeLanguage}
 								/>
 							{/if}
 						</Tabs.Content>
