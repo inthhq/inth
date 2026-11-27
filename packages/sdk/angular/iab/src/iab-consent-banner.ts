@@ -255,16 +255,19 @@ export class IABConsentBanner {
 	);
 	/** @internal */
 	protected readonly presentation = computed(() => {
+		const pres = this.#consent.presentation();
 		const blocking =
+			pres?.prompt?.blockUntilChoice ??
 			focusBlocking(
 				'prompt',
-				this.#consent.presentation(),
+				pres,
 				{ scrollLock: this.scrollLock(), trapFocus: this.trapFocus() },
 				{
 					scrollLock: this.#theme.scrollLock(),
 					trapFocus: this.#theme.trapFocus(),
 				}
-			) ?? false;
+			) ??
+			false;
 		return { blocking };
 	});
 	readonly #iab = this.#consent.iab;

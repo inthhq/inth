@@ -560,18 +560,23 @@ export class IABConsentDialogBody {
 	);
 
 	/** @internal */
-	protected readonly preferences = computed(() => ({
-		blocking:
-			focusBlocking(
-				'preferences',
-				this.#consent.presentation(),
-				{},
-				{
-					scrollLock: this.#theme.scrollLock(),
-					trapFocus: this.#theme.trapFocus(),
-				}
-			) ?? true,
-	}));
+	protected readonly preferences = computed(() => {
+		const pres = this.#consent.presentation();
+		return {
+			blocking:
+				pres?.preferences?.blocking ??
+				focusBlocking(
+					'preferences',
+					pres,
+					{},
+					{
+						scrollLock: this.#theme.scrollLock(),
+						trapFocus: this.#theme.trapFocus(),
+					}
+				) ??
+				true,
+		};
+	});
 
 	/** @internal */
 	protected readonly rootStyle = computed(() =>
