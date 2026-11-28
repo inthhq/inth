@@ -25,6 +25,7 @@ import { createStandInKernel } from '@inth/sdk/runtime/stand-in-kernel';
 import type { ConsentActiveUI } from '@inth/sdk/schema/config';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
 import { isRunnableNow } from '@inth/sdk/surface-actions/plain-scripts';
+import { warnIgnoredPresentation } from '@inth/sdk/ui/utils/envelope-controller';
 import type { SurfaceHost } from '@inth/sdk/ui/utils/envelope-controller';
 import { computed, ref, shallowRef } from 'vue';
 import type { Ref } from 'vue';
@@ -191,17 +192,12 @@ export const createDeferredContext = function createDeferredContext(
 			activeUI.value = 'dialog';
 		},
 	};
-	const blockUntilChoice =
-		options.config().presentation?.prompt?.blockUntilChoice;
+	warnIgnoredPresentation(options.config().presentation?.prompt);
 	const {
 		controller: inertController,
 		session: inertSession,
 		state: projected,
-	} = createFirstPaintSurface(
-		options.firstPaint,
-		initialSnapshot,
-		blockUntilChoice === undefined ? undefined : { blockUntilChoice }
-	);
+	} = createFirstPaintSurface(options.firstPaint, initialSnapshot);
 	const firstPaintSurface: SessionSurface = {
 		...projected,
 		controller: inertController,

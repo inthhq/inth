@@ -1305,17 +1305,40 @@ export const PolicyPlayground = () => {
 	// load would. Stored records survive because they live in storage.
 	const providerKey = `${JSON.stringify(rule)}|${JSON.stringify(presentation ?? null)}|${country}|${region}|${gpcOverride}`;
 
-	const providerOptions = React.useMemo(
-		() => ({
+	const providerOptions = React.useMemo(() => {
+		const prompt = presentation?.prompt;
+		const container = prompt?.container;
+		let policyContainer:
+			| { edge: 'top' | 'bottom'; type: 'banner' }
+			| { side: 'top' | 'bottom' | 'start' | 'end'; type: 'drawer' }
+			| { position: 'start' | 'end' | 'center'; type: 'card' }
+			| undefined;
+		if (container?.type === 'banner') {
+			policyContainer = { edge: container.edge ?? 'bottom', type: 'banner' };
+		} else if (container?.type === 'drawer') {
+			policyContainer = { side: container.side ?? 'end', type: 'drawer' };
+		} else if (container) {
+			policyContainer = {
+				position: container.position ?? 'start',
+				type: 'card',
+			};
+		}
+		const policyPresentation =
+			policyContainer || prompt?.blockUntilChoice
+				? {
+						block: prompt?.blockUntilChoice === true,
+						container: policyContainer,
+					}
+				: undefined;
+		return {
 			mode: testing({
 				iab: rule.model === 'iab',
+				presentation: policyPresentation,
 			}),
 			overrides,
-			presentation,
 			storageConfig: STORAGE_CONFIG,
-		}),
-		[rule.model, overrides, presentation]
-	);
+		};
+	}, [rule.model, overrides, presentation]);
 
 	return (
 		<main className="bg-background min-h-screen">

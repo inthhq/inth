@@ -29,6 +29,7 @@
  * @packageDocumentation
  */
 import type { AllConsentNames } from '@inth/sdk/engine';
+import type { SessionTestingPresentation } from '@inth/sdk/testing';
 
 /** Options for {@link testing} in `@inth/astro/testing`. */
 export interface AstroTestingModeOptions {
@@ -42,6 +43,8 @@ export interface AstroTestingModeOptions {
 	iab?: boolean;
 	/** Limit offered services to these purposes. */
 	purposes?: readonly AllConsentNames[];
+	/** Optional policy presentation overrides (such as `{ block: true }`). */
+	presentation?: SessionTestingPresentation;
 }
 
 /** Plain data returned by {@link testing}. */

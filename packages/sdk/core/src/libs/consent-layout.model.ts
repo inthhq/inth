@@ -72,14 +72,24 @@ export type ConsentFlow = 'expand-in-place' | 'all-in-one';
 
 /** Host layout options for the consent prompt. */
 export interface ConsentLayoutOptions {
-	/** @default { type: 'card', position: 'start' } */
+	/**
+	 * @deprecated Ignored on the policies session: the policy supplies the
+	 * container.
+	 * @default { type: 'card', position: 'start' }
+	 */
 	container?: ConsentContainer;
-	/** @default 'inset' */
+	/**
+	 * @deprecated Ignored on the policies session: the policy supplies the
+	 * edge style.
+	 * @default 'inset'
+	 */
 	edgeStyle?: ConsentEdgeStyle;
 	/**
 	 * Block the page until the visitor makes a choice. A centred Card always
 	 * blocks. Never applies to a notice, to a rule without a prompt, or under
 	 * an opt-out model.
+	 * @deprecated Ignored on the policies session: set page blocking with the
+	 * policy's scroll lock, per region or as the site default.
 	 * @default false
 	 */
 	blockUntilChoice?: boolean;

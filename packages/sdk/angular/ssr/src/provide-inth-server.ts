@@ -264,7 +264,11 @@ const buildServerTransport = function buildServerTransport(
 	request: Request | null,
 	shared: boolean
 ): V2Transport | null {
-	if (provider.runtime || provider.enabled === false || provider.consentSource) {
+	if (
+		provider.runtime ||
+		provider.enabled === false ||
+		provider.consentSource
+	) {
 		return null;
 	}
 	const { mode } = provider;
@@ -288,6 +292,7 @@ const buildServerTransport = function buildServerTransport(
 		return createSessionTestingTransport({
 			iab: mode.iab ?? isIABConfigured(provider.iab),
 			now: mode.now,
+			presentation: mode.presentation,
 			purposes: mode.purposes,
 			territory,
 		});

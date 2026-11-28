@@ -14,6 +14,7 @@ import {
 } from '@inth/sdk/runtime/page-globals';
 import { attachLiveRegion } from '@inth/sdk/ui/primitives/surface';
 import type { LiveRegion } from '@inth/sdk/ui/primitives/surface';
+import { warnIgnoredPresentation } from '@inth/sdk/ui/utils/envelope-controller';
 import {
 	computed,
 	inject,
@@ -41,13 +42,13 @@ import type { PromptContainers } from './prompt-containers';
 
 const props = withDefaults(
 	defineProps<{
-		/** Ignored on the policies session; container comes from project config. */
+		/** @deprecated Ignored on the policies session; container comes from the policy. */
 		container?: ConsentContainer;
-		/** Ignored on the policies session; edge style comes from project config. */
+		/** @deprecated Ignored on the policies session; edge style comes from the policy. */
 		edgeStyle?: ConsentEdgeStyle;
 		/**
-		 * Block the page until the visitor makes a choice: backdrop, scroll
-		 * lock, focus trap and no outside dismissal.
+		 * @deprecated Ignored on the policies session: set page blocking with
+		 * the policy's scroll lock, per region or as the site default.
 		 */
 		blockUntilChoice?: boolean;
 		/** Skip the enter and exit animations. Defaults to the config's. */
@@ -61,32 +62,20 @@ const props = withDefaults(
 	}
 );
 
-/** Replaced by the app's bundler. */
-declare const process: { env: { NODE_ENV?: string } };
-
 const sessionSurface = useSessionSurface();
 const hostPresentation = useResolvedPresentation();
-const blockUntilChoice = computed(
-	() =>
-		props.blockUntilChoice ?? hostPresentation.value?.prompt?.blockUntilChoice
-);
-watch(
-	[blockUntilChoice, () => sessionSurface.value?.controller],
-	([block, controller]) =>
-		controller?.setPresentation({ blockUntilChoice: block }),
-	{ immediate: true }
-);
-let warnedLayout = false;
 watch(
 	() =>
-		sessionSurface.value !== null &&
-		(props.container !== undefined || props.edgeStyle !== undefined),
+		sessionSurface.value !== null && {
+			blockUntilChoice:
+				props.blockUntilChoice ??
+				hostPresentation.value?.prompt?.blockUntilChoice,
+			container: props.container ?? hostPresentation.value?.prompt?.container,
+			edgeStyle: props.edgeStyle ?? hostPresentation.value?.prompt?.edgeStyle,
+		},
 	(ignored) => {
-		if (ignored && !warnedLayout && process.env.NODE_ENV !== 'production') {
-			warnedLayout = true;
-			console.warn(
-				"@inth/vue: the policies session takes the banner's container and edge style from the project config; ConsentBanner's `container` and `edgeStyle` are ignored."
-			);
+		if (ignored) {
+			warnIgnoredPresentation(ignored);
 		}
 	},
 	{ immediate: true }

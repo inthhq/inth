@@ -42,6 +42,7 @@ export const testing = function testing(
 				transport: createSessionTestingTransport({
 					iab: options.iab,
 					now: options.now,
+					presentation: options.presentation,
 					territory,
 				}),
 			});

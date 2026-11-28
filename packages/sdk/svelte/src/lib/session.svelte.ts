@@ -17,10 +17,7 @@ import type {
 	SurfaceEnvelope,
 	SurfaceLabel,
 } from '@inth/sdk/ui/utils/envelope-surface';
-import {
-	equalWeight,
-	NO_SURFACE_HOST,
-} from '@inth/sdk/ui/utils/surface-parts';
+import { equalWeight, NO_SURFACE_HOST } from '@inth/sdk/ui/utils/surface-parts';
 import { onDestroy } from 'svelte';
 import { createSubscriber } from 'svelte/reactivity';
 
@@ -106,10 +103,7 @@ const PARTS: SessionParts = {
 	RightsRows: SessionRightsRows,
 	close: panelClose,
 	equalWeight: (actions, theme) =>
-		equalWeight(
-			actions as Parameters<typeof equalWeight>[0],
-			theme
-		),
+		equalWeight(actions as Parameters<typeof equalWeight>[0], theme),
 	legalLinks: panelLegalLinks,
 	noticeAction: panelNoticeAction,
 	vendorSheet: panelVendorSheet,
@@ -236,22 +230,9 @@ export const createDynamicSessionStore = function createDynamicSessionStore(
 		initialSession ??
 		(fallbackHas ? { ...EMPTY_SESSION, has: fallbackHas } : EMPTY_SESSION);
 	let controller: SurfaceController = createSurfaceController(activeSession);
-	let lastPresentation:
-		| Parameters<SurfaceController['setPresentation']>[0]
-		| undefined;
 	let notify: (() => void) | null = null;
 	let unsubController: (() => void) | null = null;
 	let rendered = controller.getState();
-
-	const wrapController = (inner: SurfaceController): SurfaceController => ({
-		...inner,
-		setPresentation: (next) => {
-			lastPresentation = next;
-			inner.setPresentation(next);
-		},
-	});
-
-	let proxyController = wrapController(controller);
 
 	const subscribeInner = () => {
 		unsubController?.();
@@ -270,7 +251,7 @@ export const createDynamicSessionStore = function createDynamicSessionStore(
 
 	const store: SessionStore = {
 		get controller() {
-			return proxyController;
+			return controller;
 		},
 		host: NO_HOST,
 		parts: PARTS,
@@ -302,10 +283,6 @@ export const createDynamicSessionStore = function createDynamicSessionStore(
 		controller.dispose();
 		activeSession = target;
 		controller = createSurfaceController(activeSession);
-		if (lastPresentation !== undefined) {
-			controller.setPresentation(lastPresentation);
-		}
-		proxyController = wrapController(controller);
 		rendered = controller.getState();
 		subscribeInner();
 		notify?.();

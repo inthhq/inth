@@ -501,28 +501,27 @@ export interface SurfaceLayout {
 	readonly phone: ResolvedConsentLayout;
 }
 
-/** What a host and the pack add to the envelope's container. */
+/** What the resolved policy adds to the envelope's container. */
 export interface SurfaceLayoutInput {
 	/**
-	 * The host asks the banner to block the page until a choice. The pack's
-	 * limits still apply: a centred Card always blocks, and a notice, an
-	 * opt-out or `pageBlocking: 'forbidden'` never blocks.
+	 * @deprecated Ignored on the policies session: set page blocking with the
+	 * policy's scroll lock, per region or as the site default.
 	 */
 	readonly blockUntilChoice?: boolean;
 	/**
-	 * @deprecated Under contract 2 the envelope's container decides the
-	 * layout: only `blockUntilChoice` is read from here.
+	 * @deprecated Ignored on the policies session: the envelope carries the
+	 * site's container, edge style and page blocking.
 	 */
 	readonly presentation?: ConsentLayoutOptions;
-	/** The pack's `pageBlocking` duty: `forbidden` wins over any request. */
+	/** The policy's `pageBlocking` duty: `forbidden` wins over any request. */
 	readonly pageBlocking?: 'forbidden' | 'allowed';
 }
 
 /**
  * The banner's layout on both viewports, through the same `resolveLayout`
- * contract 1 uses, from the envelope's container and edge style (the
- * site's project config, §4.3). `resolveLayout` places it for a phone.
- * It blocks when the host or the presentation asks and the pack allows it.
+ * contract 1 uses, from the envelope's container, edge style and blocking
+ * (the site's project config, §4.3). `resolveLayout` places it for a phone.
+ * The envelope's `blocking` decides page blocking within the policy's limits.
  */
 export const resolveSurfaceLayout = function resolveSurfaceLayout(
 	env: Pick<
@@ -533,15 +532,12 @@ export const resolveSurfaceLayout = function resolveSurfaceLayout(
 ): SurfaceLayout {
 	const at = (viewport: 'desktop' | 'phone') =>
 		resolveLayout({
-			blockUntilChoice:
-				input.blockUntilChoice ??
-				input.presentation?.blockUntilChoice ??
-				env.blocking,
+			blockUntilChoice: env.blocking,
 			blockingConstraint:
 				input.pageBlocking === 'forbidden' ? 'forbidden' : 'allowed',
 			container: env.container ?? DEFAULT_SURFACE_CONTAINER,
 			edgeStyle: env.edgeStyle,
-			// Contract 2 has no permission model; the pack's duties decide blocking.
+			// Contract 2 has no permission model; the policy's duties decide blocking.
 			model: 'opt-in',
 			prompt: env.firstLayer === 'notice' ? 'notice' : 'choice',
 			viewport,

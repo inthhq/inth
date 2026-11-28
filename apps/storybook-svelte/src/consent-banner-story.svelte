@@ -37,10 +37,7 @@
 		...(optOutLink ? { presentation: { optOutLink } } : {}),
 	}}
 >
-	<ConsentBanner
-		{disableAnimation}
-		{blockUntilChoice}
-	/>
+	<ConsentBanner {disableAnimation} />
 	{#if includeDialog || notice}
 		<ConsentDialog {disableAnimation} />
 	{/if}

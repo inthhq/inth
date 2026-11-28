@@ -30,8 +30,18 @@ import {
 	scheduleReveal,
 } from '@inth/sdk/ui/primitives/surface';
 import type { LiveRegion } from '@inth/sdk/ui/primitives/surface';
+import {
+	generatePolicyAppearanceCSS,
+	mergePolicyAppearanceTheme,
+	removePolicyAppearanceStyle,
+	syncPolicyAppearanceStyle,
+} from '@inth/sdk/ui/theme';
+import type { Theme } from '@inth/sdk/ui/theme';
 import { tabbableElements } from '@inth/sdk/ui/utils';
-import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
+import {
+	createSurfaceController,
+	warnIgnoredPresentation,
+} from '@inth/sdk/ui/utils/envelope-controller';
 import type {
 	ControllerSession,
 	SurfaceBoundActions,
@@ -74,13 +84,6 @@ import type {
 	PromptProps,
 } from '../prompt/prompt.model';
 import {
-	generatePolicyAppearanceCSS,
-	mergePolicyAppearanceTheme,
-	removePolicyAppearanceStyle,
-	syncPolicyAppearanceStyle,
-} from '@inth/sdk/ui/theme';
-import type { Theme } from '@inth/sdk/ui/theme';
-import {
 	PROMPT_ID_PREFIX,
 	promptIds,
 	renderPageStatus,
@@ -93,10 +96,7 @@ import {
 	sessionPanelOf,
 	sessionRightTestIds,
 } from '../prompt/session-panel';
-import {
-	resolveSessionPromptModel,
-	sessionPresentation,
-} from '../prompt/session-prompt.model';
+import { resolveSessionPromptModel } from '../prompt/session-prompt.model';
 import type { SessionPromptModel } from '../prompt/session-prompt.model';
 
 /** Marks a stock `<PrivacyChoicesLink />`. */
@@ -451,11 +451,10 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	surfaceOptions: SessionSurfacesOptions
 ): SessionSurfaces {
 	const { host, options, kernel } = surfaceOptions;
+	warnIgnoredPresentation(options.presentation?.prompt);
 	// A host's own Close or Continue (`session.dismiss`) ends the banner
 	// too: the controller follows every dismissal core accepts.
-	const controller = createSurfaceController(session, {
-		presentation: sessionPresentation(options.presentation),
-	});
+	const controller = createSurfaceController(session);
 	// The prompt's expansion and its status line, as React's prompt reads
 	// them from the kernel's surface session.
 	const surfaceSession = getSurfaceSession(kernel);
@@ -1495,10 +1494,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			TRIGGER_SELECTOR
 		)) {
 			trigger.hidden = !hasConsentUi;
-			if (
-				hasConsentUi &&
-				trigger.getAttribute('data-inth-dialog') !== 'iab'
-			) {
+			if (hasConsentUi && trigger.getAttribute('data-inth-dialog') !== 'iab') {
 				// The settings link's words, from the pack (`settingsLink.label`).
 				setPackLabel(
 					trigger,

@@ -84,6 +84,7 @@ export const createTestingSessionContract =
 			transport: createSessionTestingTransport({
 				iab: options.iab,
 				now: options.now,
+				presentation: options.presentation,
 				purposes: options.purposes,
 				territory,
 			}),

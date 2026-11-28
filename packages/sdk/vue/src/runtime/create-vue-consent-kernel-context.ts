@@ -40,7 +40,10 @@ import {
 } from '@inth/sdk/session';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
 import { territoryOf } from '@inth/sdk/testing';
-import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
+import {
+	createSurfaceController,
+	warnIgnoredPresentation,
+} from '@inth/sdk/ui/utils/envelope-controller';
 import type {
 	SurfaceController,
 	SurfaceHost,
@@ -362,17 +365,10 @@ export const createVueConsentKernelContext =
 		};
 
 		let current = config;
-		const blockUntilChoiceOf = () =>
-			current.presentation?.prompt?.blockUntilChoice;
+		warnIgnoredPresentation(current.presentation?.prompt);
 
 		const firstPaintSurface = options.firstPaint
-			? createFirstPaintSurface(
-					options.firstPaint,
-					initialSnapshot,
-					blockUntilChoiceOf() === undefined
-						? undefined
-						: { blockUntilChoice: blockUntilChoiceOf() }
-				)
+			? createFirstPaintSurface(options.firstPaint, initialSnapshot)
 			: null;
 		const firstPaintProjected = firstPaintSurface?.state ?? null;
 		const firstPaintInert = firstPaintSurface
@@ -417,11 +413,9 @@ export const createVueConsentKernelContext =
 			activeController?.dispose();
 			activeController = null;
 
-			const blockUntilChoice = blockUntilChoiceOf();
+			warnIgnoredPresentation(current.presentation?.prompt);
 			const controller = createSurfaceController(live, {
 				adapter: createVueSurfaceAdapter(),
-				presentation:
-					blockUntilChoice === undefined ? undefined : { blockUntilChoice },
 			});
 			activeController = controller;
 			sessionRef.value = live;
@@ -661,14 +655,7 @@ export const createVueConsentKernelContext =
 				if (next.user !== previous.user) {
 					void runtime.identify(next.user);
 				}
-				if (
-					next.presentation?.prompt?.blockUntilChoice !==
-					previous.presentation?.prompt?.blockUntilChoice
-				) {
-					activeController?.setPresentation({
-						blockUntilChoice: next.presentation?.prompt?.blockUntilChoice,
-					});
-				}
+				warnIgnoredPresentation(next.presentation?.prompt);
 				applyScripts();
 			},
 		};

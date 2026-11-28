@@ -47,12 +47,18 @@ interface SessionKernelLike {
 export const sessionOf = (kernel: ConsentKernel): ConsentSession | null =>
 	(kernel as unknown as SessionKernelLike).getSession?.() ?? null;
 
-const blockUntilChoiceOf = (
+const ignoredBannerLayoutOf = (
 	client: ConsentClient,
 	banner: ConsentUIOptions['banner']
-): boolean | undefined =>
-	(typeof banner === 'object' ? banner.blockUntilChoice : undefined) ??
-	client.options.presentation?.prompt?.blockUntilChoice;
+) => {
+	const own = typeof banner === 'object' ? banner : undefined;
+	const prompt = client.options.presentation?.prompt;
+	return {
+		blockUntilChoice: own?.blockUntilChoice ?? prompt?.blockUntilChoice,
+		container: own?.container ?? prompt?.container,
+		edgeStyle: own?.edgeStyle ?? prompt?.edgeStyle,
+	};
+};
 
 const BANNER_TEXT_OVERRIDES = [
 	'title',
@@ -184,16 +190,18 @@ export const toSessionUIOptions = function toSessionUIOptions(
 	if (options.banner === false) {
 		base.banner = false;
 	} else {
-		const blockUntilChoice = blockUntilChoiceOf(client, options.banner);
+		const ignoredLayout = ignoredBannerLayoutOf(client, options.banner);
+		const hasIgnoredLayout =
+			ignoredLayout.blockUntilChoice !== undefined ||
+			ignoredLayout.container !== undefined ||
+			ignoredLayout.edgeStyle !== undefined;
 		if (typeof options.banner === 'object') {
 			base.banner = {
-				blockUntilChoice,
-				container: options.banner.container,
-				edgeStyle: options.banner.edgeStyle,
+				...ignoredLayout,
 				legalLinks: options.banner.legalLinks,
 			};
-		} else if (blockUntilChoice !== undefined) {
-			base.banner = { blockUntilChoice };
+		} else if (hasIgnoredLayout) {
+			base.banner = ignoredLayout;
 		} else if (options.banner === true) {
 			base.banner = true;
 		}
