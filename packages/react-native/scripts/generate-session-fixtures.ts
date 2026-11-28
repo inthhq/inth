@@ -1832,6 +1832,125 @@ export const buildSessionParityCases =
 			cases.push(r.finish());
 		}
 
+		// 19. Stale opt-out under release A with right r-old answers recorded with
+		// effective: false and currentArtifact naming release B whose only right is r-new.
+		// After refresh to B, r-old stays in state, r-new is unexercised and opt-outable,
+		// and pressing r-new sends a new opt-out and closes the gate.
+		{
+			const renamedRightScenario = (rightId: string): Scenario => ({
+				coverage: { 'US-CA': [{ effective: { from: T0 }, packs: ['us-ca'] }] },
+				packs: [
+					pack({
+						activities: { sale: rule('sale', { default: 'opt-out' }) },
+						appliesTo: ['US-CA'],
+						id: 'us-ca',
+						interpretations: [
+							{
+								activity: 'sale',
+								id: 'sells',
+								sources: ['law'],
+								when: [{ fact: 'valueExchange', in: ['monetary'] }],
+							},
+						],
+						rights: [
+							{
+								activities: ['sale'],
+								id: rightId,
+								key: 'opt-out-sale-share',
+								placement: ['persistent-link'],
+								scope: 'device',
+								sources: ['law'],
+								titles: { en: 'Do not sell' },
+							},
+						],
+					}),
+				],
+				services: [
+					{
+						facts: { valueExchange: 'monetary' },
+						id: 'shop-ads',
+						purpose: 'marketing',
+						vendor: 'acme',
+					},
+				],
+			});
+
+			const releaseA = renamedRightScenario('r-old');
+			const releaseB = renamedRightScenario('r-new');
+			let liveArtifactDigest = '';
+			let firstCmd = true;
+			const r = createCaseRunner(
+				'stale-opt-out-effective-false-renamed-right',
+				releaseA,
+				{
+					autoFlush: false,
+					onCommands: async (batch, next) => {
+						if (firstCmd) {
+							firstCmd = false;
+							const [cmd] = batch.commands;
+							const at = cmd?.occurredAt ?? new Date(START_MS).toISOString();
+							return {
+								currentArtifact: liveArtifactDigest,
+								results: [
+									{
+										effective: false,
+										eventId: 'evt-old-1',
+										idempotencyKey: cmd?.idempotencyKey ?? '',
+										receipt: 'receipt.old-1',
+										resultingRevision: 'r1',
+										status: 'recorded',
+										verification: 'verified',
+										verificationReason: null,
+									},
+								],
+								state: {
+									adapters: { device: [], 'known-person': [] },
+									grants: [],
+									notices: [],
+									objections: [],
+									pendingLifts: [],
+									refusals: [],
+									revision: 'r1',
+									revisions: { device: 'r1', 'known-person': 'root' },
+									rights: [
+										{
+											eventId: 'evt-old-1',
+											exercisedAt: at,
+											requestId: cmd?.requestId ?? 'req-old-1',
+											right: 'us-ca:r-old',
+											scope: 'device',
+											seq: 1,
+										},
+									],
+									signals: [],
+								},
+							};
+						}
+						return next(batch);
+					},
+					place: 'US-CA',
+				}
+			);
+			await r.step({ type: 'start' });
+			await r.step({
+				control: 'right:us-ca:r-old',
+				right: 'us-ca:r-old',
+				source: 'widget',
+				type: 'press',
+			});
+			r.backend.publish(artifactFor(releaseB), { services: releaseB.services });
+			liveArtifactDigest = (await r.backend.init({})).artifact.digest;
+			await r.step({ type: 'flush' });
+			await r.step({
+				control: 'right:us-ca:r-new',
+				right: 'us-ca:r-new',
+				source: 'widget',
+				type: 'press',
+			});
+			await r.step({ type: 'flush' });
+			cases.push(r.finish());
+		}
+
 		return { cases, engine: '0.0.0+e1' };
 	};
 

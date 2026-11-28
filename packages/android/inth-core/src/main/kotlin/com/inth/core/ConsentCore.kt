@@ -1038,7 +1038,7 @@ class ConsentCore private constructor(
 				(config.consentCategories?.filter { it.optional } ?: ConsentCategory.OPTIONAL).map { it.wireName }
 
 			val explicitChoice = buildExplicitChoiceFromMirror(st, env, policy.hash)
-			val optOut = buildOptOutRecordFromMirror(st)
+			val optOut = buildOptOutRecordFromMirror(st, policy)
 			val nextDeadline = session.gates.values
 				.mapNotNull { it.nextChangeAt }
 				.mapNotNull { runCatching { parseIsoToEpochMs(it) }.getOrNull() }
@@ -1194,13 +1194,18 @@ class ConsentCore private constructor(
 		)
 	}
 
-	private fun buildOptOutRecordFromMirror(state: com.inth.core.policies.SessionState): OptOutRecord? {
+	private fun buildOptOutRecordFromMirror(
+		state: com.inth.core.policies.SessionState,
+		policy: com.inth.core.policies.ResolvedPolicy,
+	): OptOutRecord? {
 		val activeSignal = state.signals.firstOrNull { it.liftedAt == null }
-		val exercisedRight = state.rights.lastOrNull()
+		val liveRightIds = policy.rights.map { it.id }.toHashSet()
+		val liveRights = state.rights.filter { it.right in liveRightIds }
+		val exercisedRight = liveRights.lastOrNull()
 		if (activeSignal == null && exercisedRight == null) return null
 		val heldBy = when {
-			state.rights.any { it.scope == Scope.KNOWN_PERSON } && state.rights.any { it.scope == Scope.DEVICE } -> OptOutHolder.BOTH
-			state.rights.any { it.scope == Scope.KNOWN_PERSON } -> OptOutHolder.PERSON
+			liveRights.any { it.scope == Scope.KNOWN_PERSON } && liveRights.any { it.scope == Scope.DEVICE } -> OptOutHolder.BOTH
+			liveRights.any { it.scope == Scope.KNOWN_PERSON } -> OptOutHolder.PERSON
 			else -> OptOutHolder.DEVICE
 		}
 		val at = exercisedRight?.at ?: activeSignal!!.firstSeenAt

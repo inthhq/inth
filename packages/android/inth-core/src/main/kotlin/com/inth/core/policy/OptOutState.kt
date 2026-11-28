@@ -91,7 +91,10 @@ fun resolveOptOutState(
 
 	val hasSignal = sessionState?.signals?.any { it.liftedAt == null } == true ||
 		(snapshot.privacySignals.gpc.active && activePolicy?.signals?.isNotEmpty() == true)
-	val exercisedRights = sessionState?.rights.orEmpty()
+	val liveRightIds = activePolicy?.rights?.map { it.id }?.toHashSet()
+	val exercisedRights = sessionState?.rights.orEmpty().let { rights ->
+		if (liveRightIds != null) rights.filter { it.right in liveRightIds } else rights
+	}
 	val optOut = snapshot.optOut
 	val honored = optOut != null || exercisedRights.isNotEmpty() || hasSignal
 	if (!honored) {
