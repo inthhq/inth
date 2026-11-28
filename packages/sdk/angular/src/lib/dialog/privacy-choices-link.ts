@@ -6,12 +6,12 @@ import {
 	computed,
 	DestroyRef,
 	effect,
-	ElementRef,
 	inject,
 	input,
 	PLATFORM_ID,
 	viewChild,
 } from '@angular/core';
+import type { ElementRef } from '@angular/core';
 import type {
 	OptOutLinkVariant,
 	PrivacyChoicesLinkState,

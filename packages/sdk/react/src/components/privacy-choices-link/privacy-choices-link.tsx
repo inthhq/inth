@@ -92,16 +92,17 @@ export const PrivacyChoicesLink = createForwardRef<
 		/>
 	) : null;
 
-	const buttonContent = asChildElement
-		? createElement(
-				asChildElement.type,
-				{ ...asChildElement.props, key: asChildElement.key },
-				icon,
-				sessionLink.label
-			)
-		: icon
-			? createElement(Fragment, null, icon, sessionLink.label)
-			: sessionLink.label;
+	let buttonContent: ReactNode = sessionLink.label;
+	if (asChildElement) {
+		buttonContent = createElement(
+			asChildElement.type,
+			{ ...asChildElement.props, key: asChildElement.key },
+			icon,
+			sessionLink.label
+		);
+	} else if (icon) {
+		buttonContent = createElement(Fragment, null, icon, sessionLink.label);
+	}
 
 	return (
 		<ConsentButton

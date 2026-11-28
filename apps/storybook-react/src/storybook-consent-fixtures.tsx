@@ -185,18 +185,17 @@ const useSessionOptions = function useSessionOptions(
 					}),
 		[iab, sessionOptions, territory]
 	);
-	return sessionOptions || rules || mode === undefined
-		? {
-				...rest,
-				...(sessionOptions?.gpc
-					? { overrides: { ...rest.overrides, gpc: true } }
-					: {}),
-				...(isAccountOptOutSeed(sessionOptions?.optOut)
-					? { user: STORYBOOK_ACCOUNT_USER }
-					: {}),
-				contract,
-			}
-		: { ...rest, mode };
+	if (!(sessionOptions || rules || mode === undefined)) {
+		return { ...rest, mode };
+	}
+	const resolved: InthProviderOptions = { ...rest, contract };
+	if (sessionOptions?.gpc) {
+		resolved.overrides = { ...rest.overrides, gpc: true };
+	}
+	if (isAccountOptOutSeed(sessionOptions?.optOut)) {
+		resolved.user = STORYBOOK_ACCOUNT_USER;
+	}
+	return resolved;
 };
 
 const SessionSeeder = ({

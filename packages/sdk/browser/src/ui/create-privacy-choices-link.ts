@@ -99,7 +99,7 @@ export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
 		}
 		warnIgnoredPrivacyChoicesLinkProps({
 			children: options.label !== undefined || options.children !== undefined,
-			childrenProp: options.label !== undefined ? 'label' : 'children',
+			childrenProp: options.label === undefined ? 'children' : 'label',
 			variant: options.variant !== undefined,
 		});
 		const rightLinks = session.envelope.controls.filter(

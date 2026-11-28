@@ -1141,6 +1141,34 @@ export const DeferredConsentShell = <EngineModule,>(
 		</Suspense>
 	);
 
+	const hasFirstPaintSurface = Boolean(
+		options.firstPaint &&
+			'surface' in options.firstPaint &&
+			options.firstPaint.surface
+	);
+	let sessionStyleNode: ReactNode = null;
+	if (attachedStyle === undefined) {
+		if (hasFirstPaintSurface) {
+			sessionStyleNode = (
+				<style
+					// oxlint-disable-next-line react/no-danger -- Empty: keeps the server's `<style>` across hydration.
+					dangerouslySetInnerHTML={EMPTY_HTML}
+					nonce={options.nonce}
+					suppressHydrationWarning
+				/>
+			);
+		}
+	} else if (attachedStyle !== null) {
+		sessionStyleNode = (
+			<style
+				id={attachedStyle.id}
+				nonce={options.nonce}
+				// oxlint-disable-next-line react/no-danger -- generatePolicyAppearanceCSS escapes `<`.
+				dangerouslySetInnerHTML={{ __html: attachedStyle.css }}
+			/>
+		);
+	}
+
 	return (
 		<DeferredSessionContext.Provider value={deferredSession}>
 			<KernelContext.Provider value={session.handle.kernel}>
@@ -1153,25 +1181,7 @@ export const DeferredConsentShell = <EngineModule,>(
 							<SessionSurfaceContext.Provider value={attached.surface}>
 								{/* Keep the server's session/policy-appearance `<style>`
 								across hydration until the engine's own surface pushes its live CSS. */}
-								{attachedStyle === undefined ? (
-									options.firstPaint &&
-									'surface' in options.firstPaint &&
-									options.firstPaint.surface ? (
-										<style
-											// oxlint-disable-next-line react/no-danger -- Empty: keeps the server's `<style>` across hydration.
-											dangerouslySetInnerHTML={EMPTY_HTML}
-											nonce={options.nonce}
-											suppressHydrationWarning
-										/>
-									) : null
-								) : attachedStyle === null ? null : (
-									<style
-										id={attachedStyle.id}
-										nonce={options.nonce}
-										// oxlint-disable-next-line react/no-danger -- generatePolicyAppearanceCSS escapes `<`.
-										dangerouslySetInnerHTML={{ __html: attachedStyle.css }}
-									/>
-								)}
+								{sessionStyleNode}
 								{children}
 							</SessionSurfaceContext.Provider>
 						</StreamedPrefetchContext.Provider>

@@ -49,7 +49,11 @@ export const warnIgnoredPrivacyChoicesLinkProps =
 		}
 	};
 
-/** @internal Clears the one-time warning set between unit tests. */
+/**
+ * Clears the one-time warning set between unit tests.
+ *
+ * @internal
+ */
 export const resetPrivacyChoicesLinkWarnings =
 	function resetPrivacyChoicesLinkWarnings(): void {
 		warned.clear();
