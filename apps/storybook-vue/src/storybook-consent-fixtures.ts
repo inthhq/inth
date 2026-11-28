@@ -1,12 +1,13 @@
 import { policyPacks } from '@inth/sdk/session';
 import { createSessionTestingTransport } from '@inth/sdk/testing';
 import type { App } from 'vue';
-import { onUnmounted, provide, watch } from 'vue';
+import { getCurrentInstance, h, onUnmounted, provide, render, watch } from 'vue';
 
 import { mockGVL } from '../../../packages/sdk/react/src/components/iab/__tests__/fixtures/mock-consent-state';
 import { consentConfigKey } from '../../../packages/sdk/vue/src/runtime/composables/config';
 import type { ConsentConfig } from '../../../packages/sdk/vue/src/runtime/config';
 import { createVueConsentKernelContext } from '../../../packages/sdk/vue/src/runtime/create-vue-consent-kernel-context';
+import { SessionRequiredLinks } from '../../../packages/sdk/vue/src/runtime/session-parts';
 import {
 	symbolActiveUI,
 	symbolConsent,
@@ -119,6 +120,44 @@ const syncInitialState = function syncInitialState(
 	return stop;
 };
 
+const mountStorybookRequiredLinks = function mountStorybookRequiredLinks(
+	context: VueConsentKernelContext,
+	config: ConsentConfig
+): () => void {
+	if (typeof document === 'undefined') {
+		return () => undefined;
+	}
+	const appContext = getCurrentInstance()?.appContext ?? null;
+	const host = document.createElement('div');
+	const vnode = h(SessionRequiredLinks, {
+		nonce: config.nonce,
+		surface: context.sessionSurface,
+	});
+	vnode.appContext = appContext;
+	render(vnode, host);
+	let stop: (() => void) | undefined;
+	stop = watch(
+		context.promptPending,
+		(pending) => {
+			if (!pending) {
+				stop?.();
+				if (!host.isConnected) {
+					document.body.append(host);
+				}
+			}
+		},
+		{ flush: 'sync', immediate: true }
+	);
+	if (host.isConnected) {
+		stop();
+	}
+	return () => {
+		stop?.();
+		render(null, host);
+		host.remove();
+	};
+};
+
 export const useStorybookOptOutConsent = function useStorybookOptOutConsent(
 	kind: StorybookOptOutSeedKind,
 	options: {
@@ -144,12 +183,14 @@ export const useStorybookOptOutConsent = function useStorybookOptOutConsent(
 	} as ConsentConfig;
 	const context = createVueConsentKernelContext({ config });
 	provideStorybookConsentContext(null, context, config);
+	const unmountLinks = mountStorybookRequiredLinks(context, config);
 	const stopWatch = syncInitialState(context, options.activeUI ?? null, {
 		optOut: kind,
 	});
 	context.start();
 	onUnmounted(() => {
 		stopWatch();
+		unmountLinks();
 		context.dispose();
 	});
 	return context;
@@ -174,6 +215,7 @@ export const useStorybookConsent = function useStorybookConsent(
 	} as ConsentConfig;
 	const context = createVueConsentKernelContext({ config });
 	provideStorybookConsentContext(null, context, config);
+	const unmountLinks = mountStorybookRequiredLinks(context, config);
 	const stopWatch = syncInitialState(context, activeUI, {
 		consents,
 		withServices: sessionOptions?.withServices,
@@ -181,6 +223,7 @@ export const useStorybookConsent = function useStorybookConsent(
 	context.start();
 	onUnmounted(() => {
 		stopWatch();
+		unmountLinks();
 		context.dispose();
 	});
 	return context;

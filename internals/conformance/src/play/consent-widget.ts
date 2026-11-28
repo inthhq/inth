@@ -1,5 +1,5 @@
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import type { PlayFunction } from 'storybook/types';
+import type { PlayFunction } from 'storybook/internal/types';
 
 /**
  * Turns one policy-declared service switch under Marketing off in the draft.
@@ -22,7 +22,7 @@ export const expandedVendors: PlayFunction = async ({ canvasElement }) => {
 			canvas.queryByTestId('consent-widget-nested-purpose:marketing') ??
 			canvas.queryByTestId('consent-widget-accordion-content-marketing') ??
 			canvasElement;
-		const el = container.querySelector<HTMLElement>(
+		const el = (container as HTMLElement).querySelector<HTMLElement>(
 			'[role="switch"][data-inth-control^="op:"], [data-testid^="consent-widget-switch-op:"]'
 		);
 		expect(el).not.toBeNull();

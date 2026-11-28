@@ -1,5 +1,5 @@
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import type { PlayFunction } from 'storybook/types';
+import type { PlayFunction } from 'storybook/internal/types';
 
 const clickOptOutLink = async function clickOptOutLink(): Promise<void> {
 	await userEvent.click(
