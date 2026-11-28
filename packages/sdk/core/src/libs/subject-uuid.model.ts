@@ -6,6 +6,24 @@
 
 const toHex = (byte: number): string => byte.toString(16).padStart(2, '0');
 
+const UUID_V7_MAX_MS = 2 ** 48 - 1;
+
+const randomBytes = (length: number): Uint8Array => {
+	const bytes = new Uint8Array(length);
+	const webCrypto = (
+		globalThis as {
+			crypto?: { getRandomValues?: (array: Uint8Array) => Uint8Array };
+		}
+	).crypto;
+	if (typeof webCrypto?.getRandomValues === 'function') {
+		return webCrypto.getRandomValues(bytes);
+	}
+	for (let index = 0; index < length; index += 1) {
+		bytes[index] = Math.floor(Math.random() * 256);
+	}
+	return bytes;
+};
+
 /**
  * Makes a UUIDv7: 48 bits of Unix milliseconds, then 74 random bits.
  *
@@ -16,8 +34,8 @@ const toHex = (byte: number): string => byte.toString(16).padStart(2, '0');
  * ```
  */
 export const generateUuidV7 = function generateUuidV7(): string {
-	const bytes = crypto.getRandomValues(new Uint8Array(16));
-	const now = Date.now();
+	const bytes = randomBytes(16);
+	const now = Math.min(Math.max(Math.trunc(Date.now()), 0), UUID_V7_MAX_MS);
 	const view = new DataView(bytes.buffer);
 	view.setUint16(0, Math.floor(now / 2 ** 32), false);
 	view.setUint32(2, now % 2 ** 32, false);

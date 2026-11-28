@@ -87,6 +87,7 @@ import type {
 import { warnInDevelopment } from '../libs/is-production';
 import { toProperty } from '../libs/property.model';
 import { STORAGE_KEY_V2 } from '../libs/storage-keys';
+import { generateUuidV7 } from '../libs/subject-uuid.model';
 import type { IABVendorGateCheck } from '../modules/gate-key';
 import type { ExternalConsentSource } from '../runtime/consent-runtime.model';
 import { version as sdkVersion } from '../version';
@@ -646,18 +647,6 @@ const defaultCookie = (): CookieWriter | null => {
 			doc.cookie = `${name}=${value}; path=/; max-age=34560000; samesite=lax`;
 		},
 	};
-};
-
-const defaultUuid = (): string => {
-	const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
-	if (c?.randomUUID) {
-		return c.randomUUID();
-	}
-	const hex = Array.from({ length: 32 }, () =>
-		Math.floor(Math.random() * 16).toString(16)
-	);
-	hex[12] = '4';
-	return `${hex.slice(0, 8).join('')}-${hex.slice(8, 12).join('')}-${hex.slice(12, 16).join('')}-${hex.slice(16, 20).join('')}-${hex.slice(20).join('')}`;
 };
 
 const TWO_STEP_WINDOW_MS = 15 * 60 * 1000;
@@ -1340,7 +1329,7 @@ export const createConsentSession = function createConsentSession(
 	const recordKey = test ? TEST_RECORD_V4_KEY : RECORD_V4_KEY;
 	const transport = transportFor(options);
 	const clock = options.clock ?? createSessionClock();
-	const uuid = options.uuid ?? defaultUuid;
+	const uuid = options.uuid ?? generateUuidV7;
 	const pause =
 		options.pause ??
 		((ms: number) =>

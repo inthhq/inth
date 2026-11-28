@@ -356,7 +356,7 @@ public struct SessionOptions: Sendable {
         transport: (any SessionTransport)? = nil,
         store: (any ConsentStore)? = nil,
         clock: SessionClock = SessionClock(),
-        uuid: @escaping @Sendable () -> String = { UUID().uuidString.lowercased() },
+        uuid: @escaping @Sendable () -> String = { SubjectId.generate() },
         autoFlush: Bool = true,
         dryRun: Bool = false,
         testContext: String? = nil,

@@ -9,6 +9,7 @@ import Security
 /// device with a wrong clock still writes an id the backend accepts.
 ///
 /// The same generator makes each save's idempotency key.
+@usableFromInline
 enum SubjectId {
     /// Random bytes per id. The clock takes the other six.
     static let randomByteCount = 10
@@ -34,6 +35,7 @@ enum SubjectId {
     private static let lowerHex = Set("0123456789abcdef")
 
     /// A fresh id, from the wall clock and the system CSPRNG.
+    @usableFromInline
     static func generate() -> String {
         generate(now: Self.currentMillis, entropy: Self.systemRandomBytes)
     }
