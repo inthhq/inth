@@ -1234,9 +1234,10 @@ export function createDevToolsView(options: ViewOptions): DevToolsView {
 		tabList.setAttribute('aria-label', 'DevTools views');
 		TABS.forEach((tab, index) => {
 			const tabButton = createButton(document, tab.label, () => {
-				setActiveTab(tab.id);
+				setActiveTab(tab.id, true);
 			});
 			tabButton.dataset.tab = tab.id;
+			tabButton.dataset.focusKey = `tab:${tab.id}`;
 			tabButton.id = `${viewId}-tab-${tab.id}`;
 			tabButton.setAttribute('role', 'tab');
 			tabButton.setAttribute(

@@ -7,17 +7,15 @@ import {
 	saveFlow,
 } from '@inth/conformance/play/consent-dialog';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
-import { onMounted } from 'vue';
 
 import type { ConsentContainer } from '../../../packages/sdk/core/src/libs/consent-layout.model';
 import ConsentDialog from '../../../packages/sdk/vue/src/runtime/components/dialog/manager.vue';
 import PrivacyChoicesLink from '../../../packages/sdk/vue/src/runtime/components/privacy-choices-link.vue';
 import ConsentBanner from '../../../packages/sdk/vue/src/runtime/components/prompt/prompt.vue';
-import { STORYBOOK_OPT_OUT_REFERENCE } from '../../storybook-consent-policy';
 import {
 	containerConfig,
 	DialogDemoPage,
-	regionInit,
+	regionSessionOptions,
 } from './consent-ui-stories';
 import type { Region } from './consent-ui-stories';
 import {
@@ -87,7 +85,7 @@ export const OptOutNotOptedOut: Story = {
 	}),
 };
 
-/** Opted out by a click before backend rights confirmation. */
+/** Opted out by a click. */
 export const OptOutHonoredByRequest: Story = {
 	render: () => ({
 		components: { ConsentDialog },
@@ -97,28 +95,21 @@ export const OptOutHonoredByRequest: Story = {
 				configOverrides: {
 					presentation: { optOutLink: 'do-not-sell' },
 				},
-				initialRecords: {
-					optOutReference: STORYBOOK_OPT_OUT_REFERENCE,
-				},
 			});
 		},
 		template: '<ConsentDialog disable-animation />',
 	}),
 };
 
-/** Opted out with sale and sharing confirmed by the backend. */
+/** Opted out with sale and sharing confirmed. */
 export const OptOutConfirmedSaleAndShare: Story = {
 	render: () => ({
 		components: { ConsentDialog },
 		setup() {
-			setupStorybookOptOutConsent('request', {
+			setupStorybookOptOutConsent('confirmed', {
 				activeUI: 'dialog',
 				configOverrides: {
 					presentation: { optOutLink: 'do-not-sell' },
-				},
-				initialRecords: {
-					optOutReference: STORYBOOK_OPT_OUT_REFERENCE,
-					optOutRightsConfirmed: true,
 				},
 			});
 		},
@@ -126,7 +117,7 @@ export const OptOutConfirmedSaleAndShare: Story = {
 	}),
 };
 
-/** Opted out by an active GPC signal; Allow is unavailable while it is on. */
+/** Opted out by an active GPC signal. */
 export const OptOutGpcLocked: Story = {
 	play: optOutGpcLocked,
 	render: () => ({
@@ -154,29 +145,22 @@ export const OptInConfirmation: Story = {
 				configOverrides: {
 					presentation: { optOutLink: 'do-not-sell' },
 				},
-				initialRecords: {
-					optOutReference: STORYBOOK_OPT_OUT_REFERENCE,
-				},
 			});
 		},
 		template: '<ConsentDialog disable-animation />',
 	}),
 };
 
-/** Two-step opt-in confirmation dialog when the backend confirmed the refused rights. */
+/** Two-step opt-in confirmation dialog when the refused rights are confirmed. */
 export const OptInConfirmationConfirmedRights: Story = {
 	play: optInConfirmationConfirmedRights,
 	render: () => ({
 		components: { ConsentDialog },
 		setup() {
-			setupStorybookOptOutConsent('request', {
+			setupStorybookOptOutConsent('confirmed', {
 				activeUI: 'dialog',
 				configOverrides: {
 					presentation: { optOutLink: 'do-not-sell' },
-				},
-				initialRecords: {
-					optOutReference: STORYBOOK_OPT_OUT_REFERENCE,
-					optOutRightsConfirmed: true,
 				},
 			});
 		},
@@ -184,12 +168,6 @@ export const OptInConfirmationConfirmedRights: Story = {
 	}),
 };
 
-/*
- * The dialog for the US opt-out and opt-in regimes, the US with a Global
- * Privacy Control signal, the EU, and the phone sheets. The "full flow"
- * stories start on the banner; the page link opens the dialog. The same
- * stories, by the same names, as React's.
- */
 interface DialogStoryOptions {
 	/** Start on the banner instead of the open dialog. */
 	flow?: boolean;
@@ -207,26 +185,15 @@ const dialogStory = function dialogStory(
 		render: () => ({
 			components: { ConsentBanner, ConsentDialog, DialogDemoPage },
 			setup() {
-				const context = setupStorybookConsent(
-					'banner',
-					containerConfig(
+				setupStorybookConsent(
+					options.flow ? 'banner' : 'dialog',
+					containerConfig(),
+					regionSessionOptions(
+						region,
 						options.container ?? { position: 'start', type: 'card' },
-						{ edgeStyle: options.edgeStyle, vendors: true }
-					),
-					regionInit(region)
+						{ edgeStyle: options.edgeStyle, gpc: options.gpc }
+					)
 				);
-				if (options.gpc) {
-					context.kernel.set.privacySignals({ gpc: true });
-				}
-				if (context.snapshot.value.policyRule.prompt === 'none') {
-					context.activeUI.value = null;
-				}
-				// Open the dialog once the page renders, as the page link would.
-				if (!options.flow) {
-					onMounted(() => {
-						context.activeUI.value = 'dialog';
-					});
-				}
 				return { region };
 			},
 			template:

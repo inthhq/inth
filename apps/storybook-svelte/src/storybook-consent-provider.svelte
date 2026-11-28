@@ -5,36 +5,75 @@
 
 	import type { ConsentManagerOptions } from '../../../packages/sdk/svelte/src/lib/manager-options.model';
 	import {
-		defaultConsentOptions,
+		isAccountOptOutSeed,
+		STORYBOOK_ACCOUNT_USER,
+	} from '../../storybook-session-policy';
+	import type {
+		StorybookOptOutSeedKind,
+		StorybookSessionOptions,
+	} from '../../storybook-session-policy';
+	import {
+		buildConsentOptions,
 		resetStorybookConsentState,
-		seedStoredConsent,
 		seedTCString,
 	} from './storybook-consent-fixtures';
 	import type { ConsentRecord } from './storybook-consent-fixtures';
+	import StorybookSessionSeeder from './storybook-session-seeder.svelte';
 
 	const props = $props<{
 		children: Snippet;
 		options?: Partial<ConsentManagerOptions>;
+		sessionOptions?: StorybookSessionOptions;
 		storedConsent?: ConsentRecord;
+		optOut?: StorybookOptOutSeedKind;
 		tcString?: string | null;
 	}>();
 
 	const initialStoredConsent = untrack(() => props.storedConsent);
+	const initialOptOut = untrack(() => props.optOut);
+	const initialSessionOptions = untrack(() => props.sessionOptions);
 	const initialTcString = untrack(() => props.tcString ?? null);
-	const mergedOptions = {
-		...defaultConsentOptions,
-		...(untrack(() => props.options) ?? {}),
+	const rawOptions = untrack(() => props.options) ?? {};
+
+	const effectiveSessionOptions: StorybookSessionOptions = {
+		consents: initialStoredConsent,
+		optOut: initialOptOut,
+		...initialSessionOptions,
 	};
+	const isAccount = isAccountOptOutSeed(effectiveSessionOptions.optOut);
+	const gpc =
+		effectiveSessionOptions.gpc ??
+		(effectiveSessionOptions.optOut === 'gpc' ||
+			effectiveSessionOptions.optOut === 'signal');
+
+	const baseOverrides: Partial<ConsentManagerOptions> = {};
+	if (gpc) {
+		baseOverrides.overrides = { gpc: true };
+	}
+	if (isAccount) {
+		baseOverrides.user = STORYBOOK_ACCOUNT_USER;
+	}
+	const mergedOptions: ConsentManagerOptions = buildConsentOptions(
+		effectiveSessionOptions,
+		{
+			...baseOverrides,
+			...rawOptions,
+		}
+	);
 
 	if (typeof window !== 'undefined') {
 		resetStorybookConsentState();
-		if (initialStoredConsent) {
-			seedStoredConsent(initialStoredConsent);
-		}
 		seedTCString(initialTcString);
 	}
 </script>
 
 <InthProvider options={mergedOptions}>
+	{#if initialStoredConsent || initialOptOut}
+		<StorybookSessionSeeder
+			consents={initialStoredConsent}
+			optOut={initialOptOut}
+			withServices={effectiveSessionOptions.withServices}
+		/>
+	{/if}
 	{@render props.children()}
 </InthProvider>

@@ -2,12 +2,23 @@
  * The on-demand React dialog island.
  */
 
-import { InthProvider } from '@inth/react';
+import { InthProvider, OptOutConfirmation } from '@inth/react';
 import { ConsentSessionProvider } from '@inth/react/headless';
 import type { ReactConsentSession } from '@inth/react/headless';
 import type { LegalLinks } from '@inth/sdk/engine';
 import type { ConsentRuntime } from '@inth/sdk/runtime';
-import { useEffect, useState } from 'react';
+import { getKernelSession } from '@inth/sdk/session';
+import {
+	hasOptOutConfirmationHost,
+	subscribeOptOutConfirmation,
+} from '@inth/sdk/surface-actions';
+import {
+	useCallback,
+	useEffect,
+	useMemo,
+	useState,
+	useSyncExternalStore,
+} from 'react';
 import type { ComponentType } from 'react';
 
 import type { DialogPresentationOptions } from '../../ui/build-provider-props';
@@ -145,25 +156,46 @@ const ConsentDialogSurface = ({
 	legalLinks,
 	session,
 }: ConsentDialogSurfaceProps) => {
+	const standaloneOptOut = useMemo(
+		() =>
+			typeof document !== 'undefined' &&
+			document.querySelector('[data-inth-opt-out-confirmation-host]') !== null,
+		[]
+	);
+	// The confirmation claims the host in an effect. A dialog rendered in the
+	// same commit has already read the host as unclaimed and adopts the
+	// confirmation in its own effect, so it waits for the claim.
+	const subscribeHost = useCallback(
+		(listener: () => void) =>
+			subscribeOptOutConfirmation(runtime.kernel, listener),
+		[runtime.kernel]
+	);
+	const hostClaimed = useSyncExternalStore(subscribeHost, () =>
+		hasOptOutConfirmationHost(runtime.kernel)
+	);
+	const preferencesBody = (
+		<>
+			{standaloneOptOut ? (
+				<OptOutConfirmation disableAnimation={options.disableAnimation} />
+			) : null}
+			{!standaloneOptOut || hostClaimed ? (
+				<PreferencesDialogSurface
+					disableAnimation={options.disableAnimation}
+					legalLinks={legalLinks}
+				/>
+			) : null}
+		</>
+	);
+	const kernelSession = getKernelSession(runtime.kernel);
 	let surface =
-		kind === 'iab' ? (
-			<IABDialogSurface tab={tab} />
-		) : (
-			<PreferencesDialogSurface
-				disableAnimation={options.disableAnimation}
-				legalLinks={legalLinks}
-			/>
-		);
-	if (kind !== 'iab' && session) {
+		kind === 'iab' ? <IABDialogSurface tab={tab} /> : preferencesBody;
+	if (kind !== 'iab' && session && session.session !== kernelSession) {
 		surface = (
 			<ConsentSessionProvider
 				controller={session.controller}
 				session={session.session as ReactConsentSession}
 			>
-				<PreferencesDialogSurface
-					disableAnimation={options.disableAnimation}
-					legalLinks={legalLinks}
-				/>
+				{preferencesBody}
 			</ConsentSessionProvider>
 		);
 	}

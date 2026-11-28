@@ -20,12 +20,26 @@ import {
 	resolveOptOutState,
 } from '../libs/opt-out-state.model';
 import type { OptOutReceiptData } from '../libs/opt-out-state.model';
+import { resolveSessionOptOut } from '../session/client-state';
+import type { ConsentSession } from '../session/session';
+import { getKernelSession } from '../session/session-kernel-bridge';
 import {
 	actions,
 	beginAction,
 	onSurfaceNavigation,
 	showConsentSurface,
 } from './rules';
+
+const resolveKernelOptOut = (
+	kernel: ConsentKernel,
+	snapshot: ConsentSnapshot
+): { available: boolean; honored: boolean } =>
+	snapshot.contract === 2
+		? resolveSessionOptOut(
+				getKernelSession(kernel) as ConsentSession | null,
+				snapshot
+			)
+		: resolveOptOutState(snapshot);
 
 interface ConfirmationEntry {
 	hosts: Set<symbol>;
@@ -403,7 +417,8 @@ export const optOutConsentSurface = function optOutConsentSurface(
 		actionAt: context?.actionAt,
 		uiSource: context?.uiSource ?? before.activeUI,
 	});
-	if (!resolveOptOutState(before).available) {
+	if (!resolveKernelOptOut(kernel, before).available) {
+		closeOptOutConfirmation(kernel);
 		showConsentSurface(kernel, 'dialog');
 		return pending;
 	}
@@ -412,7 +427,7 @@ export const optOutConsentSurface = function optOutConsentSurface(
 	}
 	const action = beginAction(kernel);
 	const after = kernel.getSnapshot();
-	const honoredSynchronously = resolveOptOutState(after).honored;
+	const honoredSynchronously = resolveKernelOptOut(kernel, after).honored;
 	const syncReloadHook = honoredSynchronously
 		? activeReloadHook(kernel, before, after)
 		: undefined;
@@ -423,36 +438,33 @@ export const optOutConsentSurface = function optOutConsentSurface(
 	}
 	// Fall back to the preference centre if a custom kernel reports
 	// not-available, or handle a deferred stand-in kernel once it settles.
-	// oxlint-disable-next-line promise/prefer-await-to-then, promise/prefer-catch -- Synchronous open must not await the network.
-	void pending.then(
-		(result) => {
-			if (actions.get(kernel) !== action) {
-				return;
-			}
-			if (!result.ok && result.reason === 'not-available') {
-				syncReloadHook?.clearPending();
-				closeOptOutConfirmation(kernel);
-				showConsentSurface(kernel, 'dialog');
-				return;
-			}
-			if (!honoredSynchronously && result.ok) {
-				const settled = kernel.getSnapshot();
-				if (
-					settled.activeUI !== 'dialog' &&
-					resolveOptOutState(settled).honored
-				) {
-					const settledReloadHook = activeReloadHook(kernel, before, settled);
-					if (settledReloadHook) {
-						settledReloadHook.markPending();
-					} else if (!isOptOutConfirmationOpen(kernel)) {
-						openOptOutConfirmation(kernel, opener);
-					}
+	// oxlint-disable-next-line promise/prefer-await-to-then, promise/prefer-catch -- Synchronous open must not await the network, and callers awaiting optOutConsentSurface observe the opened confirmation immediately.
+	return pending.then((result) => {
+		if (actions.get(kernel) !== action) {
+			return result;
+		}
+		if (!result.ok && result.reason === 'not-available') {
+			syncReloadHook?.clearPending();
+			closeOptOutConfirmation(kernel);
+			showConsentSurface(kernel, 'dialog');
+			return result;
+		}
+		if (!honoredSynchronously && result.ok) {
+			const settled = kernel.getSnapshot();
+			if (
+				settled.activeUI !== 'dialog' &&
+				resolveKernelOptOut(kernel, settled).honored
+			) {
+				const settledReloadHook = activeReloadHook(kernel, before, settled);
+				if (settledReloadHook) {
+					settledReloadHook.markPending();
+				} else if (!isOptOutConfirmationOpen(kernel)) {
+					openOptOutConfirmation(kernel, opener);
 				}
 			}
-		},
-		() => undefined
-	);
-	return pending;
+		}
+		return result;
+	});
 };
 
 /**

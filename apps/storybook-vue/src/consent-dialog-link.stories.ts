@@ -1,25 +1,10 @@
 import { linkOpensDialog } from '@inth/conformance/play/consent-dialog-link';
-import type { HydrationRecords, HydrationResult } from '@inth/sdk/engine';
 import buttonStyles from '@inth/sdk/ui/styles/components/button';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 
 import ConsentDialogLink from '../../../packages/sdk/vue/src/runtime/components/consent-dialog-link.vue';
 import ConsentDialog from '../../../packages/sdk/vue/src/runtime/components/dialog/manager.vue';
 import { useStorybookConsent as setupStorybookConsent } from './storybook-consent-fixtures';
-
-/**
- * `hydrate` applies stored records the way persistence does. It is a verb
- * only core's own modules call, so it is not on `ConsentKernel`.
- */
-const hydrateRecords = <KernelType extends object>(
-	kernel: KernelType,
-	records: HydrationRecords
-): HydrationResult =>
-	(
-		kernel as KernelType & {
-			hydrate: (input: HydrationRecords) => HydrationResult;
-		}
-	).hydrate(records);
 
 const meta = {
 	component: ConsentDialogLink,
@@ -38,34 +23,20 @@ export const Default: Story = {
 	render: () => ({
 		components: { ConsentDialog, ConsentDialogLink },
 		setup() {
-			const { kernel } = setupStorybookConsent(null);
-			const snapshot = kernel.getSnapshot();
-			hydrateRecords(kernel, {
-				choice: {
-					categories: Object.fromEntries(
-						['functionality', 'measurement', 'experience', 'marketing'].map(
-							(category) => [
-								category,
-								{
-									basis: {
-										fingerprint: snapshot.evaluationPolicy.choice.fingerprint,
-										kind: 'choice-v1' as const,
-									},
-									confirmedAt: snapshot.evaluatedAt,
-									value: false,
-								},
-							]
-						)
-					),
-					version: 3,
+			setupStorybookConsent(null, undefined, {
+				consents: {
+					experience: false,
+					functionality: false,
+					marketing: false,
+					measurement: false,
 				},
-				now: snapshot.evaluatedAt,
+				place: 'DE',
 			});
 			return { buttonClass: buttonStyles.button };
 		},
 		template: `
 			<div style="padding: 2rem;">
-				<ConsentDialogLink :class="buttonClass" data-mode="stroke" data-size="small" data-variant="neutral">Privacy preferences</ConsentDialogLink>
+				<ConsentDialogLink :class="buttonClass" data-mode="stroke" data-size="small" data-variant="neutral" />
 				<ConsentDialog />
 			</div>
 		`,

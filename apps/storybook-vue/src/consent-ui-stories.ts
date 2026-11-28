@@ -1,118 +1,60 @@
 /**
- * Shared setup for the Vue banner and dialog stories: one offline rule per
- * regime (§2), a plain page under the surfaces, and the provider config.
+ * Shared setup for the Vue banner and dialog stories on the policies session.
  */
-import type { InitOutput, PolicyRule } from '@inth/sdk/schema/types';
+import type { V2Presentation } from '@inth/conformance/fixtures/v2-envelopes';
 import { defineComponent, h } from 'vue';
 
 import type {
 	ConsentContainer,
 	ConsentEdgeStyle,
 } from '../../../packages/sdk/core/src/libs/consent-layout.model';
-import {
-	resolvePolicyRules,
-	writePolicyResolutionWire,
-} from '../../../packages/sdk/schema/src/types';
 import PrivacyChoicesLink from '../../../packages/sdk/vue/src/runtime/components/privacy-choices-link.vue';
 import { useConsentActiveUI } from '../../../packages/sdk/vue/src/runtime/composables/use-consent-active-ui';
 import type { ConsentConfig } from '../../../packages/sdk/vue/src/runtime/config';
-import {
-	storybookPolicy,
-	storybookVendors,
-} from '../../storybook-consent-policy';
-import { storybookInit } from './storybook-consent-fixtures';
+import { storybookPlaceForRegion } from '../../storybook-session-policy';
+import type { StorybookSessionOptions } from '../../storybook-session-policy';
 
 export type Region = 'eu' | 'us-opt-in' | 'us-notice' | 'us-opt-out';
 
-const US_GPC = { gpc: { denyCategories: ['marketing', 'measurement'] } };
-const US_RIGHTS: PolicyRule['rights'] = [
-	'disclosure',
-	'preferences',
-	'opt-out',
-];
-
-/** One offline rule per regime (§2). */
-const POLICIES: Record<Region, PolicyRule> = {
-	eu: { ...storybookPolicy, id: 'storybook-privacy-choices-eu' },
-	'us-notice': {
-		...storybookPolicy,
-		id: 'storybook-privacy-choices-us-notice',
-		model: 'opt-out',
-		privacySignals: US_GPC,
-		prompt: 'notice',
-		rights: US_RIGHTS,
-	},
-	'us-opt-in': {
-		...storybookPolicy,
-		id: 'storybook-privacy-choices-us-opt-in',
-		privacySignals: US_GPC,
-		rights: US_RIGHTS,
-	},
-	'us-opt-out': {
-		...storybookPolicy,
-		id: 'storybook-privacy-choices-us-opt-out',
-		model: 'opt-out',
-		privacySignals: US_GPC,
-		prompt: 'none',
-		rights: US_RIGHTS,
-	},
-};
-
-/**
- * The banner stories' US opt-in rule keeps the default rights, as React's
- * banner stories do; the dialog stories give it the opt-out right.
- */
-const BANNER_US_OPT_IN: PolicyRule = {
-	...storybookPolicy,
-	id: 'storybook-privacy-choices-us-opt-in',
-	privacySignals: US_GPC,
-};
-
-/** The init a region's story resolves offline. */
-export const regionInit = function regionInit(
+/** Build policies-session options for a region + container placement. */
+export const regionSessionOptions = function regionSessionOptions(
 	region: Region,
-	surface: 'banner' | 'dialog' = 'dialog'
-): InitOutput {
-	const rule =
-		surface === 'banner' && region === 'us-opt-in'
-			? BANNER_US_OPT_IN
-			: POLICIES[region];
-	const location =
-		region === 'eu'
-			? { countryCode: 'DE', regionCode: null }
-			: { countryCode: 'US', regionCode: 'CA' };
+	container?: ConsentContainer,
+	options: {
+		blockUntilChoice?: boolean;
+		edgeStyle?: ConsentEdgeStyle;
+		gpc?: boolean;
+	} = {}
+): StorybookSessionOptions {
+	const presentation: V2Presentation | undefined = container
+		? {
+				block: options.blockUntilChoice ?? false,
+				close: false,
+				container,
+				edgeStyle: options.edgeStyle ?? 'inset',
+			}
+		: undefined;
 	return {
-		...storybookInit,
-		location,
-		policyResolution: writePolicyResolutionWire(
-			resolvePolicyRules({ ...location, rules: [rule] })
-		),
+		gpc: options.gpc,
+		place: storybookPlaceForRegion(region),
+		presentation,
 	};
 };
 
 /** The provider config for a container story. */
 export const containerConfig = function containerConfig(
-	container: ConsentContainer,
-	options: {
-		blockUntilChoice?: boolean;
-		edgeStyle?: ConsentEdgeStyle;
-		vendors?: boolean;
-	} = {}
+	options: { blockUntilChoice?: boolean } = {}
 ): Partial<ConsentConfig> {
-	return {
+	const config: Record<string, unknown> = {
 		legalLinks: {
 			cookiePolicy: { href: '#cookies' },
 			privacyPolicy: { href: '#privacy' },
 		},
-		presentation: {
-			prompt: {
-				blockUntilChoice: options.blockUntilChoice,
-				container,
-				edgeStyle: options.edgeStyle,
-			},
-		},
-		vendors: options.vendors ? storybookVendors : undefined,
-	} as Partial<ConsentConfig>;
+	};
+	if (options.blockUntilChoice) {
+		config.presentation = { prompt: { blockUntilChoice: true } };
+	}
+	return config as Partial<ConsentConfig>;
 };
 
 const pageStyle = {
@@ -163,8 +105,7 @@ const SettingsLink = defineComponent({
 });
 
 /**
- * A plain page under the banner, with the stock "Your Privacy Choices"
- * link, as React's stories render it.
+ * A plain page under the banner, with the stock "Your Privacy Choices" link.
  */
 export const BannerDemoPage = defineComponent({
 	name: 'BannerDemoPage',

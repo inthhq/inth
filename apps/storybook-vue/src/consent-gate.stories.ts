@@ -1,22 +1,7 @@
-import type { HydrationRecords, HydrationResult } from '@inth/sdk/engine';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 
 import ConsentGate from '../../../packages/sdk/vue/src/runtime/components/consent-gate.vue';
 import { useStorybookConsent as setupStorybookConsent } from './storybook-consent-fixtures';
-
-/**
- * `hydrate` applies stored records the way persistence does. It is a verb
- * only core's own modules call, so it is not on `ConsentKernel`.
- */
-const hydrateRecords = <KernelType extends object>(
-	kernel: KernelType,
-	records: HydrationRecords
-): HydrationResult =>
-	(
-		kernel as KernelType & {
-			hydrate: (input: HydrationRecords) => HydrationResult;
-		}
-	).hydrate(records);
 
 const meta = {
 	component: ConsentGate,
@@ -27,29 +12,14 @@ const meta = {
 } satisfies Meta<typeof ConsentGate>;
 
 export default meta;
-
 type Story = StoryObj<typeof meta>;
 
 const renderConsentGate = (granted: boolean) => ({
 	components: { ConsentGate },
 	setup() {
-		const { kernel } = setupStorybookConsent(null);
-		const snapshot = kernel.getSnapshot();
-		hydrateRecords(kernel, {
-			choice: {
-				categories: {
-					marketing: {
-						basis: {
-							fingerprint: snapshot.evaluationPolicy.choice.fingerprint,
-							kind: 'choice-v1',
-						},
-						confirmedAt: snapshot.evaluatedAt,
-						value: granted,
-					},
-				},
-				version: 3,
-			},
-			now: snapshot.evaluatedAt,
+		setupStorybookConsent(null, undefined, {
+			consents: { marketing: granted },
+			place: 'DE',
 		});
 	},
 	template: `

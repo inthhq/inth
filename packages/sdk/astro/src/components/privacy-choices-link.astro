@@ -37,6 +37,7 @@ const shows =
 	state !== null &&
 	state.envelope !== null &&
 	(state.persistent.settings !== undefined ||
+		state.settings !== null ||
 		rights.length > 0 ||
 		state.rightEntries.length > 0);
 const showIcon = rights.some((right) => right.icon === OPT_OUT_ICON_KIND);

@@ -6,6 +6,7 @@
  */
 
 export { ConsentDialog } from './consent-dialog';
+export { OptOutConfirmation } from './opt-out-confirmation';
 export type {
 	ConsentDialogLegalLinks,
 	ConsentDialogTriggerOptions,

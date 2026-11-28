@@ -1,14 +1,17 @@
 <!-- #region docs:privacy-controls title="src/lib/privacy-controls.svelte" -->
 <script lang="ts">
-	import { ConsentDialog, getConsentManager } from '@inth/svelte';
+	import {
+		ConsentDialog,
+		getConsentKernel,
+		getConsentManager,
+	} from '@inth/svelte';
 
 	const consent = getConsentManager();
+	const kernel = getConsentKernel();
 
-	// Record one category from your own button. setConsent changes the draft;
-	// saveConsents('custom') records it.
+	// Record one category from your own button through the policies session.
 	const allowAnalytics = async () => {
-		consent.setConsent('measurement', true);
-		await consent.saveConsents('custom');
+		await kernel.commands.save({ measurement: true });
 	};
 </script>
 

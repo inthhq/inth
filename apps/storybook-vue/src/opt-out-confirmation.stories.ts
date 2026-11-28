@@ -8,11 +8,6 @@ import { expect, waitFor, within } from 'storybook/test';
 import ConsentDialogLink from '../../../packages/sdk/vue/src/runtime/components/consent-dialog-link.vue';
 import ConsentDialog from '../../../packages/sdk/vue/src/runtime/components/dialog/manager.vue';
 import OptOutConfirmation from '../../../packages/sdk/vue/src/runtime/components/opt-out-confirmation.vue';
-import {
-	storybookMode as createOfflineStorybookMode,
-	storybookOptOutConfirmationRecords,
-	storybookOptOutPolicy,
-} from '../../storybook-consent-policy';
 import { useStorybookOptOutConsent as setupStorybookOptOutConsent } from './storybook-consent-fixtures';
 
 const expectRequestHonored = async () => {
@@ -41,14 +36,12 @@ export const RequestHonored: Story = {
 	render: () => ({
 		components: { OptOutConfirmation },
 		setup() {
-			setupStorybookOptOutConsent('none', {
+			setupStorybookOptOutConsent('request', {
 				configOverrides: {
 					disableAnimation: true,
 					presentation: { optOutLink: 'do-not-sell' },
 					reloadOnConsentRevoked: false,
 				},
-				initialRecords: storybookOptOutConfirmationRecords('request'),
-				mode: createOfflineStorybookMode([storybookOptOutPolicy]),
 			});
 		},
 		template: '<OptOutConfirmation disable-animation open />',
@@ -60,14 +53,12 @@ export const RequestConfirmed: Story = {
 	render: () => ({
 		components: { OptOutConfirmation },
 		setup() {
-			setupStorybookOptOutConsent('none', {
+			setupStorybookOptOutConsent('confirmed', {
 				configOverrides: {
 					disableAnimation: true,
 					presentation: { optOutLink: 'do-not-sell' },
 					reloadOnConsentRevoked: false,
 				},
-				initialRecords: storybookOptOutConfirmationRecords('confirmed'),
-				mode: createOfflineStorybookMode([storybookOptOutPolicy]),
 			});
 		},
 		template: '<OptOutConfirmation disable-animation open />',
@@ -79,14 +70,12 @@ export const AccountCovered: Story = {
 	render: () => ({
 		components: { OptOutConfirmation },
 		setup() {
-			setupStorybookOptOutConsent('none', {
+			setupStorybookOptOutConsent('account-covered', {
 				configOverrides: {
 					disableAnimation: true,
 					presentation: { optOutLink: 'do-not-sell' },
 					reloadOnConsentRevoked: false,
 				},
-				initialRecords: storybookOptOutConfirmationRecords('account-covered'),
-				mode: createOfflineStorybookMode([storybookOptOutPolicy]),
 			});
 		},
 		template: '<OptOutConfirmation disable-animation open />',
@@ -96,39 +85,35 @@ export const AccountCovered: Story = {
 export const SignalHonored: Story = {
 	play: signalHonored,
 	render: () => ({
-		components: { ConsentDialog, ConsentDialogLink },
+		components: { ConsentDialog, ConsentDialogLink, OptOutConfirmation },
 		setup() {
-			setupStorybookOptOutConsent('gpc', {
+			setupStorybookOptOutConsent('signal', {
 				configOverrides: {
 					disableAnimation: true,
 					presentation: { optOutLink: 'do-not-sell' },
 					reloadOnConsentRevoked: false,
 				},
-				initialRecords: storybookOptOutConfirmationRecords('signal'),
-				mode: createOfflineStorybookMode([storybookOptOutPolicy]),
 			});
 		},
 		template:
-			'<ConsentDialogLink right="opt-out" /><ConsentDialog disable-animation />',
+			'<ConsentDialogLink right="opt-out" /><OptOutConfirmation disable-animation /><ConsentDialog disable-animation />',
 	}),
 };
 
 export const AccountAdopted: Story = {
 	play: accountAdopted,
 	render: () => ({
-		components: { ConsentDialog, ConsentDialogLink },
+		components: { ConsentDialog, ConsentDialogLink, OptOutConfirmation },
 		setup() {
-			setupStorybookOptOutConsent('none', {
+			setupStorybookOptOutConsent('account-adopted', {
 				configOverrides: {
 					disableAnimation: true,
 					presentation: { optOutLink: 'do-not-sell' },
 					reloadOnConsentRevoked: false,
 				},
-				initialRecords: storybookOptOutConfirmationRecords('account-adopted'),
-				mode: createOfflineStorybookMode([storybookOptOutPolicy]),
 			});
 		},
 		template:
-			'<ConsentDialogLink right="opt-out" /><ConsentDialog disable-animation />',
+			'<ConsentDialogLink right="opt-out" /><OptOutConfirmation disable-animation /><ConsentDialog disable-animation />',
 	}),
 };

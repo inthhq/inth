@@ -21,7 +21,10 @@ import {
 	isSessionIABPolicy,
 	resolveSessionOptOut,
 } from '@inth/sdk/session';
-import { showConsentSurface } from '@inth/sdk/surface-actions';
+import {
+	optOutConsentSurface,
+	showConsentSurface,
+} from '@inth/sdk/surface-actions';
 import { resolveSurfaceTranslations } from '@inth/sdk/surface-state';
 import { BROWSER } from 'esm-env';
 import { getContext, setContext } from 'svelte';
@@ -115,29 +118,8 @@ const createConsentState = function createConsentState(
 		dismissNotice() {
 			return getKernel().commands.dismissNotice();
 		},
-		async requestOptOut(context?: { uiSource?: SaveUISource }) {
-			const kernel = getKernel();
-			const before = kernel.getSnapshot();
-			if (before.externalPermissions !== undefined) {
-				showConsentSurface(kernel, 'dialog');
-				return { ok: false, reason: 'not-available' };
-			}
-			const session = getKernelSession(kernel);
-			const available =
-				session?.policy !== null &&
-				session?.policy !== undefined &&
-				session.policy.rights.length > 0;
-			if (!available) {
-				showConsentSurface(kernel, 'dialog');
-				return kernel.commands.optOut(context);
-			}
-			const result = await kernel.commands.optOut(context);
-			if (!result.ok && result.reason === 'not-available') {
-				showConsentSurface(kernel, 'dialog');
-			} else if (result.ok && before.activeUI === 'dialog') {
-				showConsentSurface(kernel, 'none');
-			}
-			return result;
+		requestOptOut(context?: { uiSource?: SaveUISource }) {
+			return optOutConsentSurface(getKernel(), context);
 		},
 		get optOutState() {
 			const snapshot = getSnapshotLocal();

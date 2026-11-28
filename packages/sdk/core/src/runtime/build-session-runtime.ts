@@ -36,6 +36,7 @@ import {
 	readStoredVendorChoice,
 } from '../session/legacy-read/record-storage.store';
 import { getKernelSession } from '../session/session-kernel-bridge';
+import { watchPendingOptOutConfirmation } from '../surface-actions/opt-out-reload';
 import type {
 	ConsentRuntime,
 	ConsentRuntimeIABHandle,
@@ -338,6 +339,7 @@ export const buildSessionRuntime = function buildSessionRuntime(
 				disposers.push(modules.connectConsentSource(kernel, consentSource));
 				void kernel.commands.init();
 			} else if (enabled) {
+				disposers.push(watchPendingOptOutConfirmation(kernel));
 				void runInit();
 			}
 

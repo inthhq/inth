@@ -39,6 +39,12 @@ import {
 	resolveSessionVendorChoice,
 } from '@inth/sdk/session';
 import type { ConsentSession } from '@inth/sdk/session';
+import {
+	isOptOutConfirmationOpen,
+	optOutConsentSurface,
+	readFocusedElement,
+	subscribeOptOutConfirmation,
+} from '@inth/sdk/surface-actions';
 import { SCRIPT_TAG_GATE_ATTRIBUTES } from '@inth/sdk/surface-actions/plain-scripts';
 import { THEME_STYLE_ELEMENT_ID } from '@inth/sdk/ui/theme';
 import { setupColorScheme } from '@inth/sdk/ui/utils/color-scheme';
@@ -590,8 +596,8 @@ const createClient = function createClient(
 			dialog = null;
 		}
 		if (!dialog) {
-			const surfaces = await getSurfaces();
 			opening = (async () => {
+				const surfaces = await getSurfaces();
 				const adapter = await loadDialog(options.ui, kind, pageNonce);
 				if (disposed) {
 					return;
@@ -680,6 +686,20 @@ const createClient = function createClient(
 		}
 	};
 
+	const stopOptOutConfirmation = subscribeOptOutConfirmation(
+		runtime.kernel,
+		() => {
+			if (
+				!disposed &&
+				isOptOutConfirmationOpen(runtime.kernel) &&
+				typeof document !== 'undefined' &&
+				document.querySelector('[data-inth-opt-out-confirmation-host]') !== null
+			) {
+				void ensureDialogMounted('preferences');
+			}
+		}
+	);
+
 	const client: AstroEngineClient = {
 		async acceptAll() {
 			const prior = closeOptimistically();
@@ -730,6 +750,7 @@ const createClient = function createClient(
 				return;
 			}
 			disposed = true;
+			stopOptOutConfirmation();
 			for (const finish of [...settledWaiters]) {
 				finish();
 			}
@@ -835,7 +856,8 @@ const createClient = function createClient(
 			}
 			runtime.kernel.set.activeUI('dialog');
 		},
-		async optOut(_opener?: HTMLElement | null) {
+		async optOut(opener?: HTMLElement | null) {
+			const resolvedOpener = opener ?? readFocusedElement();
 			if (disposed) {
 				return;
 			}
@@ -847,11 +869,21 @@ const createClient = function createClient(
 			if (disposed) {
 				return;
 			}
-			const result = await runtime.kernel.commands.optOut({
+			const result = await optOutConsentSurface(runtime.kernel, {
+				opener: resolvedOpener,
 				uiSource: runtime.kernel.getSnapshot().activeUI,
 			});
 			if (!result.ok && result.reason === 'not-available') {
 				await client.openDialog('preferences');
+				return;
+			}
+			if (
+				!disposed &&
+				isOptOutConfirmationOpen(runtime.kernel) &&
+				typeof document !== 'undefined' &&
+				document.querySelector('[data-inth-opt-out-confirmation-host]') !== null
+			) {
+				await ensureDialogMounted('preferences');
 			}
 		},
 		options,
