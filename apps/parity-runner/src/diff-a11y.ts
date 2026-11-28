@@ -15,6 +15,17 @@
 
 import type { Page } from '@playwright/test';
 
+const sortTopLevelBlocks = function sortTopLevelBlocks(yaml: string): string {
+	const trimmed = yaml.trim();
+	if (!trimmed.startsWith('- ')) {
+		return yaml;
+	}
+	return trimmed
+		.split(/\n(?=- )/u)
+		.sort()
+		.join('\n');
+};
+
 export const captureA11yTree = async function captureA11yTree(
 	page: Page,
 	selector: string
@@ -23,7 +34,11 @@ export const captureA11yTree = async function captureA11yTree(
 	const snapshots: string[] = [];
 	for (const root of roots) {
 		// oxlint-disable-next-line no-await-in-loop -- Preserve sequential execution and callback compatibility.
-		snapshots.push(await root.ariaSnapshot());
+		const snap = await root.ariaSnapshot();
+		// Portal append order under `<body>` is framework-specific, just as
+		// `captureDomSnapshot` sorts top-level tagged roots. Sort only top-level
+		// ARIA blocks under `body` while keeping every descendant's order exact.
+		snapshots.push(selector === 'body' ? sortTopLevelBlocks(snap) : snap);
 	}
 	// The branding link attributes the referral to the page's host, which
 	// is whatever port a Storybook happens to be served on. Opt-out
