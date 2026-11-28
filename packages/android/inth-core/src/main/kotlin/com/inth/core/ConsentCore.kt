@@ -196,8 +196,17 @@ class ConsentCore private constructor(
 	private var compatCustomVendors: List<IabCustomVendor> = emptyList()
 	private var compatIabConsent: IabCommittedConsent? = null
 	private var compatIabMaxDays: Int? = null
+	@Volatile
 	private var compatIabModel: Boolean = false
 	private var compatIabListFetchedAt: Long? = null
+	private var compatIabListFromCache: Boolean = false
+	private var compatIabListOffline: Boolean = false
+
+	private fun listIsUsableLocked(): Boolean {
+		val fetched = compatIabListFetchedAt ?: return false
+		val now = clock.nowMillis()
+		return fetched >= 0 && now >= fetched && now - fetched < config.iabListMaxAgeMs
+	}
 
 	/** The underlying schema-3 policy consent session. */
 	public val session: ConsentSession = ConsentSession(
@@ -244,13 +253,19 @@ class ConsentCore private constructor(
 					compatCustomVendors = legacyEnv.customVendors.orEmpty()
 					compatIabConsent = legacyEnv.iabConsent
 					compatIabListFetchedAt = legacyEnv.iabListFetchedAt
+					compatIabModel = legacyEnv.snapshot.model == ConsentModel.IAB
+					compatLocalChoice = legacyEnv.snapshot.explicitChoice
+					compatIabListFromCache = legacyEnv.gvl != null
+					compatIabListOffline = false
 				} else {
 					hydratedStored.set(session.hasStoredState)
 				}
-				publishProjectedSnapshotLocked()
+				val initial = publishProjectedSnapshotLocked()
 				if (legacyEnv == null) {
 					// RN bridge tests inspect com.inth.snapshot after first bootstrap
-					store.writeEnvelope(SnapshotEnvelope(snapshot = snapshotRef.get()), publishBus = false)
+					store.writeEnvelope(SnapshotEnvelope(snapshot = initial), publishBus = false)
+				} else {
+					publishBusLocked(initial)
 				}
 			} else {
 				hydratedStored.set(session.hasStoredState)
@@ -279,8 +294,14 @@ class ConsentCore private constructor(
 	// -----------------------------------------------------------------------
 	// Synchronous read API (before-first-frame safe)
 
-	/** Current projected [ConsentSnapshot]. Lock-free volatile read. */
-	fun snapshot(): ConsentSnapshot = snapshotRef.get()
+	/** Current projected [ConsentSnapshot]. Lock-free volatile read on the schema-3 path. */
+	fun snapshot(): ConsentSnapshot {
+		val snap = snapshotRef.get()
+		if (compatIabModel && synchronized(mutationLock) { !listIsUsableLocked() }) {
+			return snap.copy(effectivePermissions = ConsentState.DENY_ALL)
+		}
+		return snap
+	}
 
 	/** Current UI [Envelope] from the policy session, or `null` before a policy resolves. */
 	fun envelope(): Envelope? = session.envelope
@@ -307,10 +328,10 @@ class ConsentCore private constructor(
 	fun experimentTheme(): Map<String, Any?>? = session.experimentTheme
 
 	/** Whether [category] may run right now; `false` for optional categories until ready. */
-	fun isAllowed(category: ConsentCategory): Boolean = snapshotRef.get().isAllowed(category)
+	fun isAllowed(category: ConsentCategory): Boolean = snapshot().isAllowed(category)
 
 	/** Three-state permission (`GRANTED`, `DENIED`, `PENDING`) for [category]. */
-	fun decision(category: ConsentCategory): ConsentDecision = snapshotRef.get().decision(category)
+	fun decision(category: ConsentCategory): ConsentDecision = snapshot().decision(category)
 
 	/** Whether a resolved policy is active (including hydrated from cached init on relaunch). */
 	fun isReady(): Boolean = snapshotRef.get().isReady
@@ -414,8 +435,51 @@ class ConsentCore private constructor(
 				)
 			}
 
-			if (intent is CommitIntent.Iab) {
-				val iabResult = validateAndBuildIabConsentLocked(intent, current)
+			val iabIntent: CommitIntent.Iab? = when {
+				intent is CommitIntent.Iab -> {
+					if (!listIsUsableLocked()) {
+						return CommitResult(
+							ok = false,
+							revision = current.revision,
+							confirmed = emptyMap(),
+							queued = false,
+							delivered = false,
+							error = KernelError("iab-list-stale", "Global Vendor List is stale"),
+						)
+					}
+					intent
+				}
+				compatIabModel && intent is CommitIntent.All -> {
+					if (!listIsUsableLocked()) {
+						return CommitResult(
+							ok = false,
+							revision = current.revision,
+							confirmed = emptyMap(),
+							queued = false,
+							delivered = false,
+							error = KernelError("iab-list-stale", "Global Vendor List is stale"),
+						)
+					}
+					val acceptAll = iabAcceptAllChoicesLocked()
+					if (acceptAll == null) {
+						return CommitResult(
+							ok = false,
+							revision = current.revision,
+							confirmed = emptyMap(),
+							queued = false,
+							delivered = false,
+							error = KernelError("iab-unavailable", "IAB configuration and Global Vendor List are required"),
+						)
+					}
+					CommitIntent.Iab(acceptAll, intent.consentsByCategory)
+				}
+				compatIabModel && intent is CommitIntent.Necessary && config.iab != null && compatGvl != null ->
+					CommitIntent.Iab(IabChoices(), intent.consentsByCategory)
+				else -> null
+			}
+
+			if (iabIntent != null) {
+				val iabResult = validateAndBuildIabConsentLocked(iabIntent, current)
 				if (iabResult.error != null) {
 					return CommitResult(
 						ok = false,
@@ -764,7 +828,7 @@ class ConsentCore private constructor(
 	// IAB TCF accessors (preserved for TCF / React Native bridge compatibility)
 
 	val iabConsent: IabCommittedConsent?
-		get() = synchronized(mutationLock) { compatIabConsent }
+		get() = synchronized(mutationLock) { compatIabConsent?.takeIf { listIsUsableLocked() } }
 
 	val vendorList: GlobalVendorList?
 		get() = synchronized(mutationLock) { compatGvl }
@@ -804,10 +868,17 @@ class ConsentCore private constructor(
 
 	fun iabStatus(): IabLifecycleStatus =
 		synchronized(mutationLock) {
-			val avail = if (compatGvl != null) IabListAvailability.FRESH else IabListAvailability.UNAVAILABLE
+			val avail = when {
+				config.iab == null -> IabListAvailability.UNAVAILABLE
+				compatGvl == null -> IabListAvailability.MISSING
+				!listIsUsableLocked() -> IabListAvailability.STALE
+				compatIabListOffline -> IabListAvailability.OFFLINE
+				compatIabListFromCache -> IabListAvailability.CACHED
+				else -> IabListAvailability.FRESH
+			}
 			IabLifecycleStatus(
 				availability = avail,
-				requiresConsent = compatIabModel && compatIabConsent == null,
+				requiresConsent = compatIabModel && (compatIabConsent == null || !listIsUsableLocked()),
 				revision = snapshotRef.get().revision,
 				vendorListVersion = compatGvl?.vendorListVersion,
 				policyVersion = compatGvl?.tcfPolicyVersion,
@@ -823,7 +894,7 @@ class ConsentCore private constructor(
 
 	fun openIabDraft(): IabDraft? =
 		synchronized(mutationLock) {
-			if (!compatIabModel || compatGvl == null || config.iab == null) return@synchronized null
+			if (!compatIabModel || compatGvl == null || config.iab == null || !listIsUsableLocked()) return@synchronized null
 			IabDraft(
 				revision = snapshotRef.get().revision,
 				choices = compatIabConsent?.choices ?: IabChoices(),
@@ -848,25 +919,27 @@ class ConsentCore private constructor(
 				list = gvl,
 				vendors = vendors,
 				adTechProviders = compatAdditionalConsentList?.providers,
-				canEdit = true,
+				canEdit = listIsUsableLocked(),
 				language = iabCfg.consentLanguage,
 				consentStorageMaxDays = compatIabMaxDays,
 				customVendors = compatCustomVendors,
 			)
 		}
 
+	private fun iabAcceptAllChoicesLocked(): IabChoices? {
+		val gvl = compatGvl ?: return null
+		val iabCfg = config.iab ?: return null
+		if (!compatIabModel || !listIsUsableLocked()) return null
+		return IabAuthority.accepting(
+			gvl = gvl,
+			c = iabCfg,
+			adTechProviders = compatAdditionalConsentList?.providers?.map { it.id },
+			customVendors = compatCustomVendors,
+		)
+	}
+
 	fun iabAcceptAllChoices(): IabChoices? =
-		synchronized(mutationLock) {
-			val gvl = compatGvl ?: return@synchronized null
-			val iabCfg = config.iab ?: return@synchronized null
-			if (!compatIabModel) return@synchronized null
-			IabAuthority.accepting(
-				gvl = gvl,
-				c = iabCfg,
-				adTechProviders = compatAdditionalConsentList?.providers?.map { it.id },
-				customVendors = compatCustomVendors,
-			)
-		}
+		synchronized(mutationLock) { iabAcceptAllChoicesLocked() }
 
 	fun saveIab(draft: IabDraft, categories: Map<ConsentCategory, Boolean>): CommitResult =
 		save(CommitIntent.Iab(draft.choices, categories), expectedRevision = draft.revision)
@@ -1139,11 +1212,12 @@ class ConsentCore private constructor(
 	}
 
 	private fun publishBusLocked(snapshot: ConsentSnapshot) {
-		val gpp = GppResolver.resolve(snapshot, session.policy, compatIabConsent?.tcString, config.gpp, session.state)
-		val gppValues = GppStorageBusProjection.values(gpp, compatIabConsent)
+		val activeIab = compatIabConsent?.takeIf { listIsUsableLocked() }
+		val gpp = GppResolver.resolve(snapshot, session.policy, activeIab?.tcString, config.gpp, session.state)
+		val gppValues = GppStorageBusProjection.values(gpp, activeIab)
 		val env = SnapshotEnvelope(
 			snapshot = snapshot,
-			iabConsent = compatIabConsent,
+			iabConsent = activeIab,
 			gvl = compatGvl,
 		)
 		store.publishTcStorageBus(env, gppValues)
@@ -1263,16 +1337,26 @@ class ConsentCore private constructor(
 		val outcome = try {
 			lt.init(InitContext(overrides = overrides, subject = snapshotRef.get().subject, gpc = currentGpcSignal().active, vendors = config.vendors))
 		} catch (e: Exception) {
+			synchronized(mutationLock) {
+				if (compatGvl != null) compatIabListOffline = true
+			}
 			emitError(KernelError("transport-unavailable", e.message ?: "init failed"))
 			return
 		}
-		if (outcome !is TransportOutcome.Success) return
+		if (outcome !is TransportOutcome.Success) {
+			synchronized(mutationLock) {
+				if (compatGvl != null) compatIabListOffline = true
+			}
+			return
+		}
 		val body = outcome.body as? JsonObject ?: return
 		synchronized(mutationLock) {
 			val parsedGvl = GlobalVendorListJson.fromInitBody(body)
 			if (parsedGvl != null) {
 				compatGvl = parsedGvl.narrowToVendorIds(config.vendors)
 				compatIabListFetchedAt = clock.nowMillis()
+				compatIabListFromCache = false
+				compatIabListOffline = false
 			}
 			val providers = AdditionalConsent.providers(body["adTechProviders"])
 			if (providers != null) {
@@ -1287,7 +1371,8 @@ class ConsentCore private constructor(
 				?: ((policyObj?.get("validity") as? JsonObject)?.get("choiceDays") as? JsonPrimitive)?.intOrNull
 				?: ((policyObj?.get("validity") as? JsonObject)?.get("choiceMs") as? JsonPrimitive)?.content?.toLongOrNull()
 					?.let { (it / 86_400_000L).toInt().takeIf { d -> d > 0 } }
-			publishProjectedSnapshotLocked()
+			val next = publishProjectedSnapshotLocked()
+			publishBusLocked(next)
 		}
 	}
 

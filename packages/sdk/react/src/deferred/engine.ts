@@ -31,7 +31,6 @@ export {
 } from '../components/prompt/index';
 export {
 	createStreamedStateContract,
-	firstPaintStoredChoiceCheck,
 	shouldPreloadScriptLoader,
 } from './first-paint-root.model';
 export {

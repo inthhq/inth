@@ -387,7 +387,7 @@ class ConsentPresenter(val core: ConsentCore, autoPresent: Boolean = true) : Vie
             return
         }
         // Native mode: ConsentPresenter owns presentationID/preferences/autoPresent, while
-        // ConsentEnvelopeSession notifies us when the user clicks "Customize" inside the Compose screen.
+        // ConsentEnvelopeSession notifies us when the user opens customize inside the Compose screen.
         session?.onChange = {
             if (externalEnvelope == null && envelope === session && session.shows == ConsentEnvelopeSession.Shows.SETTINGS && !preferences && presentationID != null) {
                 preferences = true

@@ -20,8 +20,11 @@ import type {
 	FirstPaintPayload,
 } from '../consent-kernel.model';
 import { allConsentNames } from '../consent/consent-types';
+import type { AllConsentNames } from '../consent/consent-types';
 import { accountOrderingTime } from '../kernel/account-layer';
 import type { AccountConsentLayer } from '../kernel/account-layer';
+import type { StorageConfig } from '../libs/cookie/cookie.model';
+import type { HasCondition } from '../libs/has';
 import {
 	ENDED_RENDERS_KEY,
 	LOADER_RAN_KEY,
@@ -937,4 +940,258 @@ export const storedChoiceCheckScript = function storedChoiceCheckScript(
 	// this one's. A pending post-reload opt-out confirmation also wakes the
 	// engine at once so the confirmation view opens without waiting.
 	return `(function(){${pageRenderFor(renderId)}${newerStoredDecision(snapshot, resolveStorageKeys(storageFor(options)), true, accountLayer)}var o=function(){try{return sessionStorage.getItem(${inlineJSON(OPT_OUT_CONFIRMATION_STORAGE_KEY)})!==null}catch(e){return false}};g.current=function(){try{return!z()&&!o()}catch(x){return false}}})()`;
+};
+
+const FIRST_PAINT_DEFAULT_V3_STORAGE_NAMES = [
+	'inth',
+	'c15t',
+	'privacy-consent-storage',
+] as const;
+
+const FIRST_PAINT_LOADER_FIELDS: readonly (keyof Script)[] = [
+	'alwaysLoad',
+	'anonymizeId',
+	'callbackOnly',
+	'iabLegIntPurposes',
+	'iabPurposes',
+	'iabSpecialFeatures',
+	'integration',
+	'observeConsentBeforeLoad',
+	'onBeforeLoad',
+	'onConsentChange',
+	'onDispose',
+	'onError',
+	'onLoad',
+	'persistAfterConsentRevoked',
+	'persistAfterDispose',
+	'serverStart',
+	'textContent',
+	'validate',
+	'vendor',
+	'vendorDetails',
+	'vendorId',
+	'operation',
+	'purpose',
+	'service',
+];
+
+const FIRST_PAINT_SERVER_STARTED_ENGINE_FIELDS: readonly (keyof Script)[] = [
+	'onDispose',
+	'onError',
+	'onLoad',
+	'persistAfterDispose',
+];
+
+const isFirstPaintPlainScript = (script: Script): boolean =>
+	typeof script.src === 'string' &&
+	script.src !== '' &&
+	FIRST_PAINT_LOADER_FIELDS.every((field) => script[field] === undefined);
+
+const firstPaintObservesConsent = (script: Script): boolean =>
+	script.observeConsentBeforeLoad === true &&
+	typeof script.onConsentChange === 'function';
+
+const firstPaintV3NamesFor = (
+	storageConfig: StorageConfig | undefined
+): string[] => {
+	const custom = storageConfig?.storageKey;
+	if (
+		!custom ||
+		(FIRST_PAINT_DEFAULT_V3_STORAGE_NAMES as readonly string[]).includes(custom)
+	) {
+		return [...FIRST_PAINT_DEFAULT_V3_STORAGE_NAMES];
+	}
+	return [custom, ...FIRST_PAINT_DEFAULT_V3_STORAGE_NAMES];
+};
+
+const isFirstPaintGateKeyOpen = (
+	open: ReadonlySet<string>,
+	operations: ReadonlySet<string>,
+	purpose: string
+): boolean => {
+	if (!(allConsentNames as readonly string[]).includes(purpose)) {
+		return false;
+	}
+	const siteKey = `site-${purpose}`;
+	const key = operations.has(siteKey)
+		? siteKey
+		: `purpose:${purpose === 'necessary' ? 'functionality' : purpose}`;
+	return open.has(key);
+};
+
+const isFirstPaintConditionOpen = (
+	condition: HasCondition<AllConsentNames>,
+	open: ReadonlySet<string>,
+	operations: ReadonlySet<string>
+): boolean => {
+	if (typeof condition === 'string') {
+		return isFirstPaintGateKeyOpen(open, operations, condition);
+	}
+	if (typeof condition !== 'object' || condition === null) {
+		return false;
+	}
+	if ('and' in condition) {
+		const parts = Array.isArray(condition.and)
+			? condition.and
+			: [condition.and];
+		return (
+			parts.length > 0 &&
+			parts.every((part) => isFirstPaintConditionOpen(part, open, operations))
+		);
+	}
+	if ('or' in condition) {
+		const parts = Array.isArray(condition.or) ? condition.or : [condition.or];
+		return (
+			parts.length > 0 &&
+			parts.some((part) => isFirstPaintConditionOpen(part, open, operations))
+		);
+	}
+	if ('not' in condition) {
+		return !isFirstPaintConditionOpen(condition.not, open, operations);
+	}
+	return false;
+};
+
+const isScriptOpenForFirstPaint = (
+	script: Script,
+	paint: FirstPaintPayload
+): boolean => {
+	const open = new Set(paint.open);
+	const operations = new Set(paint.operations);
+	const service = script.service ?? script.vendor;
+	if (service !== undefined) {
+		const key =
+			script.operation === undefined
+				? service
+				: `${service}/${script.operation}`;
+		return open.has(key);
+	}
+	const purpose =
+		script.purpose ??
+		(typeof script.category === 'string' ? script.category : undefined) ??
+		(script.alwaysLoad && script.category === undefined
+			? 'necessary'
+			: undefined);
+	if (purpose !== undefined) {
+		return isFirstPaintGateKeyOpen(open, operations, purpose);
+	}
+	if (script.category && typeof script.category === 'object') {
+		return isFirstPaintConditionOpen(script.category, open, operations);
+	}
+	return false;
+};
+
+const firstPaintScriptsNeedEngine = (
+	scripts: readonly Script[] | undefined,
+	paint: FirstPaintPayload,
+	serverStart: boolean,
+	plainStart: boolean,
+	started: (script: Script) => boolean
+): boolean =>
+	Boolean(
+		scripts?.some((script) =>
+			isScriptOpenForFirstPaint(script, paint)
+				? FIRST_PAINT_SERVER_STARTED_ENGINE_FIELDS.some(
+						(field) => script[field] !== undefined && script[field] !== false
+					) ||
+					(!(
+						serverStart &&
+						script.serverStart &&
+						script.src &&
+						started(script)
+					) &&
+						!(plainStart && isFirstPaintPlainScript(script)))
+				: firstPaintObservesConsent(script)
+		)
+	);
+
+/** @internal */
+export interface FirstPaintStoredChoiceCheckOptions {
+	clearOnRevocation?: unknown;
+	consentSource?: unknown;
+	enabled?: boolean;
+	experiment?: unknown;
+	firstPaint?: FirstPaintPayload;
+	networkBlocker?: { enabled?: boolean } | false;
+	now?: number;
+	persistence?:
+		| boolean
+		| { skipHydration?: boolean; storageConfig?: StorageConfig };
+	renderId: string;
+	scriptLoader?: { serverStart?: boolean };
+	scripts?: readonly Script[];
+	startedKeys?: ReadonlySet<string>;
+	storageConfig?: StorageConfig;
+}
+
+const canDeferFirstPaintRoot = (
+	options: FirstPaintStoredChoiceCheckOptions
+): boolean => {
+	const { firstPaint, now } = options;
+	if (
+		!firstPaint ||
+		now === undefined ||
+		firstPaint.firstLayer !== 'none' ||
+		options.consentSource ||
+		(typeof options.persistence === 'object' &&
+			options.persistence.skipHydration === false)
+	) {
+		return false;
+	}
+	return !(
+		options.clearOnRevocation ||
+		options.experiment ||
+		options.enabled === false ||
+		(options.networkBlocker && options.networkBlocker.enabled !== false)
+	);
+};
+
+/**
+ * Contract-2 stored-choice check inline script for a returning visitor whose
+ * engine can wait for the page's priority images. Returns `undefined` when
+ * the browser must load the engine at once.
+ *
+ * @internal
+ */
+export const firstPaintStoredChoiceCheck = function firstPaintStoredChoiceCheck(
+	options: FirstPaintStoredChoiceCheckOptions
+): string | undefined {
+	if (!canDeferFirstPaintRoot(options)) {
+		return undefined;
+	}
+	const { firstPaint, startedKeys } = options;
+	if (!firstPaint) {
+		return undefined;
+	}
+	const serverStart = Boolean(
+		options.scripts?.length && options.scriptLoader?.serverStart !== false
+	);
+	if (
+		firstPaintScriptsNeedEngine(
+			options.scripts,
+			firstPaint,
+			serverStart,
+			options.persistence !== false && !options.consentSource,
+			(script) => startedKeys?.has(script.resourceKey ?? script.id) === true
+		)
+	) {
+		return undefined;
+	}
+	const storageConfig =
+		(typeof options.persistence === 'object'
+			? options.persistence.storageConfig
+			: undefined) ?? options.storageConfig;
+	const deadline =
+		firstPaint.nextChangeAt === null
+			? null
+			: Date.parse(firstPaint.nextChangeAt);
+	const gpc = firstPaint.gpc
+		? ''
+		: 'try{if(navigator.globalPrivacyControl===true)return true}catch(x){}';
+	const v3 =
+		firstPaint.cookie.name === TEST_RECORD_V4_KEY
+			? []
+			: firstPaintV3NamesFor(storageConfig);
+	const check = `var K=${inlineJSON(firstPaint.cookie.name)},P=${inlineJSON(firstPaint.cookie.value)},D=${inlineJSON(deadline)},Q=${inlineJSON(v3)},H=${STORED_NAMES_CHECK},z=function(){${gpc}if(D!==null&&!(Date.now()<D))return true;try{for(var a=document.cookie.split(/;\\s*/),j=0,v=null;j<a.length;j++){var m=a[j].indexOf('=');if(a[j].slice(0,m)===K)v=a[j].slice(m+1)}if(v!==P)return true}catch(x){return true}if(P===null){try{if(localStorage.getItem(K)!==null)return true}catch(x){}return H(Q)}try{var ls=localStorage.getItem(K);if(ls){var rec=JSON.parse(ls),rm=('&'+P+'&').match(/&r=([^&]*)/),tm=('&'+P+'&').match(/&t=([^&]*)/);if(rm&&rec&&typeof rec.revision==='string'&&encodeURIComponent(rec.revision)!==rm[1])return true;if(tm&&tm[1]&&rec&&rec.decisions){var ct=parseInt(tm[1],36);for(var dk in rec.decisions){var at=Date.parse(rec.decisions[dk]&&rec.decisions[dk].at);if(at>ct)return true}}}}catch(x){return true}return false};`;
+	return `(function(){${pageRenderFor(options.renderId)}${check}g.current=function(){try{return!z()}catch(x){return false}}})()`;
 };

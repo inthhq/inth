@@ -13,7 +13,6 @@ import type { ReactNode } from 'react';
 
 import type { InthProviderOptions as ReactProviderOptions } from '../provider';
 import { ConsentBootData } from './consent-boot-data';
-import { firstPaintStoredChoiceCheck } from './first-paint-root.model';
 import { read } from './server-render';
 import {
 	importScriptServerStart,
@@ -179,9 +178,9 @@ const CheckedBootData = ({
 			? renderPlan(module, options, state).started
 			: undefined;
 	const storedChoiceCheck =
-		!canStart || (serverStart && !module)
+		!canStart || !module
 			? undefined
-			: firstPaintStoredChoiceCheck({
+			: module.firstPaintStoredChoiceCheck({
 					clearOnRevocation: options.clearOnRevocation,
 					consentSource: options.consentSource,
 					enabled: options.enabled,
