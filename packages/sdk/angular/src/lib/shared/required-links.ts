@@ -13,6 +13,7 @@ import {
 import type {
 	CarrierId,
 	SurfaceControl,
+	SurfaceLabel,
 	SurfaceText,
 } from '@inth/sdk/ui/utils/envelope-surface';
 import {
@@ -43,11 +44,12 @@ export const appendControlLabel = function appendControlLabel(
 	renderer: Renderer2,
 	parent: Element,
 	text: SurfaceText,
-	control: SurfaceControl
+	control: SurfaceControl,
+	resolved?: SurfaceLabel | null
 ): void {
 	// Pack wording only (contract 2): a label the pack did not send renders
 	// nothing and is already listed in the controller's errors.
-	const own = text.labelOf(control);
+	const own = resolved === undefined ? text.labelOf(control) : resolved;
 	if (own && own.lang === text.language) {
 		renderer.appendChild(parent, renderer.createText(own.text));
 	} else if (own) {
@@ -103,7 +105,12 @@ const keyOf = (
 			persistent.noticeAtCollection,
 			persistent.signalStatus,
 		].map((c) => c && [c.id, c.icon, label(c)]),
-		persistent.rights.map((c) => [c.id, c.icon, label(c), c.exercised]),
+		persistent.rights.map((c) => [
+			c.id,
+			c.icon,
+			text.persistentLinkLabelOf(c),
+			c.exercised,
+		]),
 	]);
 };
 
@@ -175,7 +182,13 @@ export const createRequiredLinks = function createRequiredLinks(
 			'data-testid',
 			`consent-control-${control.id}`
 		);
-		label(state, element, control);
+		appendControlLabel(
+			renderer,
+			element,
+			state.text,
+			control,
+			state.text.persistentLinkLabelOf(control)
+		);
 		releases.push(renderer.listen(element, 'click', options.onClick));
 		renderer.appendChild(parent, element);
 		releases.push(host.bind(control.id, element));

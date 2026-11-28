@@ -55,7 +55,7 @@ const sessionPrivacyChoicesLink = function sessionPrivacyChoicesLink(
 	];
 	const marked = rights.find((control) => control.icon === OPT_OUT_ICON_KIND);
 	return marked
-		? { icon: true, label: session.text.label(marked) }
+		? { icon: true, label: session.text.persistentLinkLabel(marked) }
 		: { icon: false, label: session.text.ui('link.privacy-choices') };
 };
 

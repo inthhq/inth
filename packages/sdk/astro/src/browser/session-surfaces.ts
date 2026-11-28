@@ -407,7 +407,9 @@ const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
 		setPackLabel(
 			link,
 			'PrivacyChoicesLink',
-			state.text.uiOf('link.privacy-choices'),
+			iconRight
+				? state.text.persistentLinkLabelOf(iconRight)
+				: state.text.uiOf('link.privacy-choices'),
 			state.text.language
 		);
 		const icon = link.querySelector(ICON_SELECTOR);

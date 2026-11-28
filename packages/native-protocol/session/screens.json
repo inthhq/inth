@@ -291,6 +291,7 @@
 					"links": [],
 					"objections": []
 				},
+				"persistentLinkLabels": {},
 				"persistentLinks": [],
 				"presentation": "sheet",
 				"settings": {
@@ -300,6 +301,7 @@
 						"accept-all"
 					],
 					"links": [],
+					"rightTitles": {},
 					"rows": [
 						{
 							"children": [],
@@ -612,6 +614,7 @@
 					"links": [],
 					"objections": []
 				},
+				"persistentLinkLabels": {},
 				"persistentLinks": [],
 				"presentation": "sheet",
 				"settings": {
@@ -621,6 +624,7 @@
 						"accept-all"
 					],
 					"links": [],
+					"rightTitles": {},
 					"rows": [
 						{
 							"children": [],
@@ -932,6 +936,7 @@
 					"links": [],
 					"objections": []
 				},
+				"persistentLinkLabels": {},
 				"persistentLinks": [],
 				"presentation": "prompt",
 				"settings": {
@@ -941,6 +946,7 @@
 						"accept-all"
 					],
 					"links": [],
+					"rightTitles": {},
 					"rows": [
 						{
 							"children": [],
@@ -1339,6 +1345,7 @@
 					"links": [],
 					"objections": []
 				},
+				"persistentLinkLabels": {},
 				"persistentLinks": [],
 				"presentation": "sheet",
 				"settings": {
@@ -1348,6 +1355,7 @@
 						"accept-all"
 					],
 					"links": [],
+					"rightTitles": {},
 					"rows": [
 						{
 							"children": [
@@ -1704,6 +1712,7 @@
 					"links": [],
 					"objections": []
 				},
+				"persistentLinkLabels": {},
 				"persistentLinks": [],
 				"presentation": "sheet",
 				"settings": {
@@ -1713,6 +1722,7 @@
 						"accept-all"
 					],
 					"links": [],
+					"rightTitles": {},
 					"rows": [
 						{
 							"children": [],
@@ -2057,6 +2067,10 @@
 					],
 					"objections": []
 				},
+				"persistentLinkLabels": {
+					"right:xt:opt-out-share": "Do not share",
+					"notice-at-collection": "Notice at Collection"
+				},
 				"persistentLinks": [
 					"right:xt:opt-out-share",
 					"notice-at-collection"
@@ -2070,6 +2084,9 @@
 						"notice-at-collection",
 						"signal-status"
 					],
+					"rightTitles": {
+						"xt:opt-out-share": "Do not share"
+					},
 					"rows": [
 						{
 							"children": [],
@@ -2741,6 +2758,7 @@
 					"links": [],
 					"objections": []
 				},
+				"persistentLinkLabels": {},
 				"persistentLinks": [],
 				"presentation": "sheet",
 				"settings": {
@@ -2750,6 +2768,7 @@
 						"accept-all"
 					],
 					"links": [],
+					"rightTitles": {},
 					"rows": [
 						{
 							"children": [
@@ -3192,6 +3211,7 @@
 					"links": [],
 					"objections": []
 				},
+				"persistentLinkLabels": {},
 				"persistentLinks": [],
 				"presentation": "sheet",
 				"settings": {
@@ -3201,6 +3221,7 @@
 						"accept-all"
 					],
 					"links": [],
+					"rightTitles": {},
 					"rows": [
 						{
 							"children": [
@@ -3366,6 +3387,9 @@
 			},
 			"layout": {
 				"firstLayer": null,
+				"persistentLinkLabels": {
+					"right:xt:opt-out-share": "Do not share"
+				},
 				"persistentLinks": [
 					"right:xt:opt-out-share"
 				],
@@ -3376,6 +3400,9 @@
 					"links": [
 						"right:xt:opt-out-share"
 					],
+					"rightTitles": {
+						"xt:opt-out-share": "Do not share"
+					},
 					"rows": []
 				}
 			}
@@ -3519,6 +3546,9 @@
 			},
 			"layout": {
 				"firstLayer": null,
+				"persistentLinkLabels": {
+					"right:xt:opt-out-share": "Do not share"
+				},
 				"persistentLinks": [
 					"right:xt:opt-out-share"
 				],
@@ -3531,6 +3561,9 @@
 					"links": [
 						"right:xt:opt-out-share"
 					],
+					"rightTitles": {
+						"xt:opt-out-share": "Do not share"
+					},
 					"rows": []
 				}
 			}
@@ -3678,6 +3711,9 @@
 			},
 			"layout": {
 				"firstLayer": null,
+				"persistentLinkLabels": {
+					"links:settings": "Privacy settings"
+				},
 				"persistentLinks": [
 					"links:settings"
 				],
@@ -3686,6 +3722,7 @@
 					"confirming": [],
 					"decisions": [],
 					"links": [],
+					"rightTitles": {},
 					"rows": [
 						{
 							"children": [],
@@ -3971,6 +4008,10 @@
 					],
 					"objections": []
 				},
+				"persistentLinkLabels": {
+					"right:xt:opt-out-share": "Do not share",
+					"notice-at-collection": "Notice at Collection"
+				},
 				"persistentLinks": [
 					"right:xt:opt-out-share",
 					"notice-at-collection"
@@ -3983,6 +4024,9 @@
 						"right:xt:opt-out-share",
 						"notice-at-collection"
 					],
+					"rightTitles": {
+						"xt:opt-out-share": "Do not share"
+					},
 					"rows": [
 						{
 							"children": [],
@@ -4135,6 +4179,9 @@
 			},
 			"layout": {
 				"firstLayer": null,
+				"persistentLinkLabels": {
+					"right-group:choices": "Do not sell"
+				},
 				"persistentLinks": [
 					"right-group:choices"
 				],
@@ -4145,6 +4192,10 @@
 					"links": [
 						"right-group:choices"
 					],
+					"rightTitles": {
+						"xt:opt-out-sale": "Do not sell",
+						"xt:opt-out-share": "Do not share"
+					},
 					"rows": []
 				}
 			}
@@ -4280,6 +4331,9 @@
 			},
 			"layout": {
 				"firstLayer": null,
+				"persistentLinkLabels": {
+					"right:xt:opt-out-share": "Your Privacy Choices"
+				},
 				"persistentLinks": [
 					"right:xt:opt-out-share"
 				],
@@ -4290,6 +4344,160 @@
 					"links": [
 						"right:xt:opt-out-share"
 					],
+					"rightTitles": {
+						"xt:opt-out-share": "Do not share"
+					},
+					"rows": []
+				}
+			}
+		},
+		{
+			"description": "A California sale/share opt-out carrying the CPPA icon: its persistent link reads Your Privacy Choices while the settings row keeps Do Not Sell or Share My Personal Information.",
+			"id": "california-privacy-choices",
+			"kinds": [
+				"right-link"
+			],
+			"screen": {
+				"envelope": {
+					"blocking": false,
+					"container": {
+						"position": "start",
+						"type": "card"
+					},
+					"controls": [
+						{
+							"group": "primary",
+							"id": "settings-link",
+							"kind": "settings-link",
+							"layer": "first",
+							"locked": false,
+							"required": true,
+							"scope": "device",
+							"viewRevision": "root"
+						},
+						{
+							"exercised": [],
+							"group": "rights",
+							"icon": "ca-privacy-options",
+							"id": "right:xt:opt-out-sale-share",
+							"kind": "right-link",
+							"layer": "settings",
+							"locked": true,
+							"required": true,
+							"rights": [
+								"xt:opt-out-sale-share"
+							],
+							"titles": {
+								"en": "Do Not Sell or Share My Personal Information"
+							},
+							"scope": "device",
+							"viewRevision": "root"
+						}
+					],
+					"edgeStyle": "inset",
+					"engine": "0.0.0+e1",
+					"equalProminence": false,
+					"firstLayer": "none",
+					"languages": {
+						"default": null,
+						"offer": []
+					},
+					"notices": [],
+					"onClose": "nothing",
+					"onContinue": "nothing",
+					"rejectOnFirstLayer": false,
+					"hash": "envelope:ff81b8f00cbc233d6441a75a67f13aed1788bd573f49d89e4230fc7e830f17e5"
+				},
+				"layer": null,
+				"lifts": [],
+				"privacyPolicyUrl": "https://example.com/privacy",
+				"rights": {
+					"xt:opt-out-sale-share": {
+						"held": false,
+						"icon": "ca-privacy-options",
+						"persistent": true,
+						"title": "Do Not Sell or Share My Personal Information"
+					}
+				},
+				"show": "first-layer",
+				"staged": {},
+				"v": 1,
+				"view": "view-1",
+				"viewRevision": "root",
+				"wording": {
+					"controls": {
+						"settings-link": {
+							"description": "",
+							"label": "Customize",
+							"lines": [],
+							"missing": false
+						},
+						"right:xt:opt-out-sale-share": {
+							"description": "",
+							"label": "Do Not Sell or Share My Personal Information",
+							"lines": [],
+							"missing": false
+						}
+					},
+					"language": "en",
+					"strings": {
+						"firstLayer.title": "Your privacy choices",
+						"firstLayer.body": "This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
+						"noticeAtCollection.title": "Notice at Collection",
+						"settingsLink.label": "Privacy settings",
+						"control.accept-all": "Accept all",
+						"control.reject-all": "Reject all",
+						"control.settings-link": "Customize",
+						"control.acknowledge": "OK",
+						"control.close": "Close",
+						"control.save": "Save choices",
+						"control.signal-status": "Opt-Out Request Honored",
+						"status.exercised": "Request honored",
+						"control.lift": "Allow again",
+						"confirm.lift": "Confirm that you want to allow this again.",
+						"confirm.lift.yes": "Confirm",
+						"control.cancel": "Keep opted out",
+						"note.needs-guardian": "Needs a parent or guardian",
+						"note.stale-view": "A choice changed since you opened this. Review and save again.",
+						"note.signal-active": "Your browser's Global Privacy Control signal is on, so this stays off.",
+						"note.right-exercised": "Off because you opted out.",
+						"note.prohibited": "Not available where you are.",
+						"links.label": "Privacy links",
+						"link.privacy-policy": "Privacy Policy",
+						"link.cookie-policy": "Cookie Policy",
+						"link.privacy-choices": "Your Privacy Choices",
+						"trigger.label": "Open privacy settings",
+						"dialog.title": "Privacy settings",
+						"dialog.intro": "Customize your privacy settings here. You can choose which types of cookies and tracking technologies you allow.",
+						"dialog.close": "Close",
+						"dialog.done": "Done",
+						"dialog.saved-cue": "Saved",
+						"dialog.heading.rights": "Your rights",
+						"dialog.heading.choices": "Your choices",
+						"announce.saved": "Choices saved.",
+						"announce.rejected": "Optional uses turned off.",
+						"announce.expanded": "More options shown."
+					}
+				}
+			},
+			"layout": {
+				"firstLayer": null,
+				"persistentLinkLabels": {
+					"right:xt:opt-out-sale-share": "Your Privacy Choices"
+				},
+				"persistentLinks": [
+					"right:xt:opt-out-sale-share"
+				],
+				"presentation": "sheet",
+				"settings": {
+					"confirming": [],
+					"decisions": [],
+					"links": [
+						"right:xt:opt-out-sale-share"
+					],
+					"rightTitles": {
+						"xt:opt-out-sale-share": "Do Not Sell or Share My Personal Information"
+					},
 					"rows": []
 				}
 			}
@@ -4578,6 +4786,9 @@
 					"links": [],
 					"objections": []
 				},
+				"persistentLinkLabels": {
+					"right:xt:opt-out-share": "Do not share"
+				},
 				"persistentLinks": [
 					"right:xt:opt-out-share"
 				],
@@ -4588,6 +4799,9 @@
 					"links": [
 						"right:xt:opt-out-share"
 					],
+					"rightTitles": {
+						"xt:opt-out-share": "Do not share"
+					},
 					"rows": [
 						{
 							"children": [],

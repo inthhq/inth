@@ -31,6 +31,7 @@ import {
 import type {
 	CarrierId,
 	SurfaceControl,
+	SurfaceLabel,
 } from '@inth/sdk/ui/utils/envelope-surface';
 import {
 	OPT_OUT_ICON,
@@ -86,9 +87,11 @@ export const refuseOverride = function refuseOverride(
  */
 export const controlLabel = function controlLabel(
 	surface: SessionSurface,
-	control: SurfaceControl
+	control: SurfaceControl,
+	resolved?: SurfaceLabel | null
 ): VNodeChild {
-	const label = surface.text.labelOf(control);
+	const label =
+		resolved === undefined ? surface.text.labelOf(control) : resolved;
 	if (!label) {
 		return null;
 	}
@@ -419,7 +422,14 @@ const requiredLink = function requiredLink(
 			ref: carrier ? refs.carrier(carrier, control.id) : refs.bind(control.id),
 			type: href === undefined ? 'button' : undefined,
 		},
-		[controlLabel(surface, control), optOutIcon(control)]
+		[
+			controlLabel(
+				surface,
+				control,
+				surface.text.persistentLinkLabelOf(control)
+			),
+			optOutIcon(control),
+		]
 	);
 };
 

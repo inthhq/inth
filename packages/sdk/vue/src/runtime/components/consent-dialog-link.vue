@@ -64,11 +64,14 @@ const label = computed(() => {
 	if (optOutLink.value.variant === 'privacy-choices') {
 		return current.slots['link.privacy-choices'];
 	}
-	return (
-		current.rightEntries.find((entry) => !entry.exercised)?.label ??
-		current.rightEntries[0]?.label ??
-		current.slots['link.privacy-choices']
-	);
+	const right =
+		current.persistent.rights[0] ??
+		current.rightEntries.find((entry) => !entry.exercised)?.control ??
+		current.rightEntries[0]?.control;
+	if (right) {
+		return current.text.persistentLinkLabel(right);
+	}
+	return current.slots['link.privacy-choices'];
 });
 
 const onClick = function onClick() {

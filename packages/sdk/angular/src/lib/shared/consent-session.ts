@@ -612,7 +612,7 @@ export class ConsentSession {
 			const right = this.rightControls().find(
 				(control) => control.icon === OPT_OUT_ICON_KIND
 			);
-			const title = right ? state.text.label(right) : '';
+			const title = right ? state.text.persistentLinkLabel(right) : '';
 			if (title) {
 				return title;
 			}

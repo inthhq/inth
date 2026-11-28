@@ -281,6 +281,17 @@ public extension ConsentEnvelopeScreen {
     /// A control's label as the session words it.
     func label(_ control: Control) -> String { wording.controls[control.id]?.label ?? "" }
 
+    /// A persistent link's label: a right link carrying the California privacy options icon
+    /// reads `link.privacy-choices` when present and non-empty, falling back to `label(_:)`.
+    func persistentLinkLabel(_ control: Control) -> String {
+        let resolvedIcon = control.rights?.first.flatMap { rights[$0]?.icon } ?? control.icon
+        if control.kind == "right-link", resolvedIcon == "ca-privacy-options" {
+            let privacyChoices = string("link.privacy-choices")
+            if !privacyChoices.isEmpty { return privacyChoices }
+        }
+        return label(control)
+    }
+
     /// The words shown under a control's label: the settings link's `settingsLink.*` lines.
     func lines(_ control: Control) -> [String] { wording.controls[control.id]?.lines ?? [] }
 

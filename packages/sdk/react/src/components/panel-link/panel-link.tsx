@@ -67,7 +67,7 @@ const SessionOptOutLink = createForwardRef<
 				'ConsentDialogLink',
 				children,
 				asChild,
-				session.text.label(control),
+				session.text.persistentLinkLabel(control),
 				control.icon === OPT_OUT_ICON_KIND ? (
 					<OptOutIcon
 						className={iconStyled ? legalLinkStyles.optOutIcon : undefined}

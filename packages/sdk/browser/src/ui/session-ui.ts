@@ -777,15 +777,17 @@ export const mountSessionUI = function mountSessionUI(
 			out.push(ownSettings || openOwn ? carrying('settingsLink', link) : link);
 		}
 		for (const right of persistent.rights) {
+			const label = text.persistentLinkLabelOf(right);
 			out.push(
 				rightEntry(env, {
 					className: surfaceStyles.rightLink,
 					control: right,
 					exercised: (right.exercised?.length ?? 0) > 0,
+					label,
 					onClick: () =>
 						now().persistent.actions.pressRight(right.id, dialogHost),
 					testId: `consent-control-${right.id}`,
-					text: text.label(right),
+					text: label?.text ?? '',
 				})
 			);
 		}

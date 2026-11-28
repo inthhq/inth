@@ -255,7 +255,7 @@ const linkOf = function linkOf(
 	kind: PromptSessionLink['kind'],
 	extra: Partial<PromptSessionLink> = {}
 ): PromptSessionLink {
-	const label = state.text.labelOf(control);
+	const label = state.text.persistentLinkLabelOf(control);
 	return {
 		control: control.id,
 		kind,

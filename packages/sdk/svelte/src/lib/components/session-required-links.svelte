@@ -151,7 +151,11 @@
 			use:sessionControl={{ carrier, control: control.id, surface }}
 			{onclick}
 		>
-			{@render controlLabel(state.text, control)}{@render optOutIcon(control)}
+			{@render controlLabel(
+				state.text,
+				control,
+				state.text.persistentLinkLabelOf(control)
+			)}{@render optOutIcon(control)}
 		</button>
 	{:else}
 		<a
@@ -163,7 +167,11 @@
 			use:sessionControl={{ carrier, control: control.id, surface }}
 			{onclick}
 		>
-			{@render controlLabel(state.text, control)}{@render optOutIcon(control)}
+			{@render controlLabel(
+				state.text,
+				control,
+				state.text.persistentLinkLabelOf(control)
+			)}{@render optOutIcon(control)}
 		</a>
 	{/if}
 {/snippet}

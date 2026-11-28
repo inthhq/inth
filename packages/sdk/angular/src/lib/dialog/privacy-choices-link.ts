@@ -85,7 +85,9 @@ export class PrivacyChoicesLink {
 		if (marked) {
 			return {
 				icon: 'cppa-opt-out',
-				label: state.text.label(marked) || state.slots['link.privacy-choices'],
+				label:
+					state.text.persistentLinkLabel(marked) ||
+					state.slots['link.privacy-choices'],
 				variant: 'privacy-choices',
 			};
 		}

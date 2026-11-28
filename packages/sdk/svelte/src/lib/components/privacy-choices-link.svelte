@@ -49,9 +49,9 @@
 		}
 		return {
 			icon: iconRight !== undefined,
-			label:
-				(iconRight && state.text.labelOf(iconRight)?.text) ||
-				state.slots['link.privacy-choices'],
+			label: iconRight
+				? state.text.persistentLinkLabel(iconRight)
+				: state.slots['link.privacy-choices'],
 			variant: iconRight ? ('privacy-choices' as const) : ('choices' as const),
 		};
 	});

@@ -58,9 +58,12 @@ const shows =
 		state.settings !== null ||
 		rights.length > 0 ||
 		state.rightEntries.length > 0);
-const showIcon = rights.some((right) => right.icon === OPT_OUT_ICON_KIND);
+const iconRight = rights.find((right) => right.icon === OPT_OUT_ICON_KIND);
+const showIcon = iconRight !== undefined;
 const label = state
-	? state.text.uiOf('link.privacy-choices')?.text ?? ''
+	? (iconRight
+			? state.text.persistentLinkLabel(iconRight)
+			: state.text.uiOf('link.privacy-choices')?.text) ?? ''
 	: '';
 const iconClass = noStyle ? undefined : promptClassNames.legalLinks.optOutIcon;
 const hasSlot = Astro.slots.has('default');

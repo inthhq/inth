@@ -52,7 +52,7 @@ const link = computed(() => {
 	return {
 		icon: marked !== undefined,
 		label: marked
-			? current.text.label(marked)
+			? current.text.persistentLinkLabel(marked)
 			: current.slots['link.privacy-choices'],
 	};
 });
