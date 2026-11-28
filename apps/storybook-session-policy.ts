@@ -18,8 +18,7 @@ import type {
 	V2Transport,
 } from '../packages/sdk/core/src/session';
 import type { SessionTestingTransportOptions } from '../packages/sdk/core/src/session-testing';
-import type { V3State } from '../packages/sdk/schema/src/api/v3';
-
+import type { V3InitOutput, V3State } from '../packages/sdk/schema/src/api/v3';
 import {
 	STORYBOOK_OPT_OUT_RECORDED_AT,
 	STORYBOOK_OPT_OUT_REFERENCE,
@@ -120,7 +119,10 @@ const applyAccountOptOutSeed = (state: V3State, rightId: string): V3State => {
 export const seedStorybookSessionKernel =
 	async function seedStorybookSessionKernel(
 		kernel: ConsentKernel,
-		options: Pick<StorybookSessionOptions, 'consents' | 'optOut' | 'withServices'>
+		options: Pick<
+			StorybookSessionOptions,
+			'consents' | 'optOut' | 'withServices'
+		>
 	): Promise<void> {
 		if (options.consents && Object.keys(options.consents).length > 0) {
 			if (options.withServices) {
@@ -181,7 +183,13 @@ export const createStorybookSessionFactory =
 					});
 
 			const isAccountSeed = isAccountOptOutSeed(options.optOut);
-			if (!isAccountSeed && (useMockV2 || !options.presentation) && !options.language) {
+			const needsBlockingDuty = options.presentation?.block === true;
+			if (
+				!isAccountSeed &&
+				!needsBlockingDuty &&
+				(useMockV2 || !options.presentation) &&
+				!options.language
+			) {
 				return base;
 			}
 
@@ -206,18 +214,27 @@ export const createStorybookSessionFactory =
 					if (raw.policy.rights[0]?.id) {
 						rightId = raw.policy.rights[0].id;
 					}
-					if (useMockV2 || !options.presentation) {
+					const needsPresentationOverride =
+						!useMockV2 && options.presentation !== undefined;
+					if (!needsPresentationOverride && !needsBlockingDuty) {
 						return raw;
+					}
+					const policy: V3InitOutput['policy'] = { ...raw.policy };
+					if (needsBlockingDuty) {
+						policy.duties = {
+							...raw.policy.duties,
+							pageBlocking: 'allowed',
+						};
+					}
+					if (needsPresentationOverride) {
+						policy.presentation = {
+							...raw.policy.presentation,
+							...options.presentation,
+						};
 					}
 					return {
 						...raw,
-						policy: {
-							...raw.policy,
-							presentation: {
-								...raw.policy.presentation,
-								...options.presentation,
-							},
-						},
+						policy,
 					};
 				},
 				async state(query) {

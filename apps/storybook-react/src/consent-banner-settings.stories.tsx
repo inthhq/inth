@@ -11,15 +11,11 @@ import {
 	ConsentBanner,
 	PrivacyChoicesLink as PrivacyChoicesFooterLink,
 } from '../../../packages/sdk/react/src/index';
-import type { PolicyRule } from '../../../packages/sdk/schema/src/types';
-import {
-	storybookPolicy,
-	storybookVendors,
-} from '../../storybook-consent-policy';
+import { storybookVendors } from '../../storybook-consent-policy';
+import { storybookPlaceForRegion } from '../../storybook-session-policy';
 import {
 	editableConsentOptions,
 	StorybookConsentProvider,
-	storybookMode,
 } from './storybook-consent-fixtures';
 
 /*
@@ -32,40 +28,6 @@ import {
  * static build works without a backend.
  */
 type Region = 'eu' | 'us-opt-in' | 'us-notice' | 'us-opt-out';
-
-const US_GPC = { gpc: { denyCategories: ['marketing', 'measurement'] } };
-const US_RIGHTS: PolicyRule['rights'] = [
-	'disclosure',
-	'preferences',
-	'opt-out',
-];
-
-/** One offline rule per regime (§2). */
-const POLICIES: Record<Region, PolicyRule> = {
-	eu: { ...storybookPolicy, id: 'storybook-privacy-choices-dialog-eu' },
-	'us-notice': {
-		...storybookPolicy,
-		id: 'storybook-privacy-choices-dialog-us-notice',
-		model: 'opt-out',
-		privacySignals: US_GPC,
-		prompt: 'notice',
-		rights: US_RIGHTS,
-	},
-	'us-opt-in': {
-		...storybookPolicy,
-		id: 'storybook-privacy-choices-dialog-us-opt-in',
-		privacySignals: US_GPC,
-		rights: US_RIGHTS,
-	},
-	'us-opt-out': {
-		...storybookPolicy,
-		id: 'storybook-privacy-choices-dialog-us-opt-out',
-		model: 'opt-out',
-		privacySignals: US_GPC,
-		prompt: 'none',
-		rights: US_RIGHTS,
-	},
-};
 
 /** Opens settings once the page renders, as the page link would. */
 const OpenOnMount = () => {
@@ -144,10 +106,28 @@ interface SettingsStoryOptions {
 	edgeStyle?: 'inset' | 'flush';
 }
 
+const expectedContainer = function expectedContainer(
+	container: ConsentContainer
+): string {
+	switch (container.type) {
+		case 'card':
+			return `card-${container.position ?? 'start'}`;
+		case 'banner':
+			return `banner-${container.edge ?? 'bottom'}`;
+		default:
+			return `drawer-${container.side ?? 'bottom'}`;
+	}
+};
+
 const settingsStory = function settingsStory(
 	region: Region,
 	options: SettingsStoryOptions = {}
 ): Story {
+	const container = options.container ?? {
+		position: 'start',
+		type: 'card',
+	};
+	const edgeStyle = options.edgeStyle ?? 'inset';
 	const story: Story = {
 		render: () => (
 			<StorybookConsentProvider
@@ -157,17 +137,17 @@ const settingsStory = function settingsStory(
 						cookiePolicy: { href: '#cookies' },
 						privacyPolicy: { href: '#privacy' },
 					},
-					mode: storybookMode([POLICIES[region]]),
-					presentation: {
-						prompt: {
-							container: options.container ?? {
-								position: 'start',
-								type: 'card',
-							},
-							edgeStyle: options.edgeStyle,
-						},
-					},
 					vendors: storybookVendors,
+				}}
+				sessionOptions={{
+					gpc: options.gpc,
+					place: storybookPlaceForRegion(region),
+					presentation: {
+						block: false,
+						close: false,
+						container,
+						edgeStyle,
+					},
 				}}
 			>
 				<DemoPage region={region} />
@@ -176,26 +156,6 @@ const settingsStory = function settingsStory(
 			</StorybookConsentProvider>
 		),
 	};
-	if (options.gpc) {
-		// The signal must be on before the provider reads it.
-		story.beforeEach = () => {
-			const previous = Object.getOwnPropertyDescriptor(
-				navigator,
-				'globalPrivacyControl'
-			);
-			Object.defineProperty(navigator, 'globalPrivacyControl', {
-				configurable: true,
-				value: true,
-			});
-			return () => {
-				if (previous) {
-					Object.defineProperty(navigator, 'globalPrivacyControl', previous);
-				} else {
-					Reflect.deleteProperty(navigator, 'globalPrivacyControl');
-				}
-			};
-		};
-	}
 	if (options.phone) {
 		story.globals = { viewport: { isRotated: false, value: 'mobile2' } };
 	}
@@ -203,18 +163,35 @@ const settingsStory = function settingsStory(
 };
 
 /** Settings open in the banner, in its own container. */
-const reopened = async () => {
+const reopened = async (
+	container: ConsentContainer = { position: 'start', type: 'card' },
+	edgeStyle: 'inset' | 'flush' = 'inset'
+) => {
 	const root = await within(document.body).findByTestId('consent-banner-root');
-	await waitFor(() => expect(root).toHaveAttribute('data-reopened', 'true'));
+	await waitFor(() => {
+		expect(root).toHaveAttribute('data-reopened', 'true');
+		expect(root).toHaveAttribute(
+			'data-container',
+			expectedContainer(container)
+		);
+		expect(root).toHaveAttribute(
+			'data-edge-style',
+			container.type === 'card' ? 'inset' : edgeStyle
+		);
+	});
 	return root;
 };
 
 /** EU settings save staged choices; US settings apply at once and end on Done. */
 const settingsPlay =
-	(regime: 'eu' | 'us'): Story['play'] =>
+	(
+		regime: 'eu' | 'us',
+		container?: ConsentContainer,
+		edgeStyle?: 'inset' | 'flush'
+	): Story['play'] =>
 	async () => {
 		const body = within(document.body);
-		await reopened();
+		await reopened(container, edgeStyle);
 		await expect(
 			await body.findByTestId(
 				regime === 'eu'
@@ -231,14 +208,19 @@ const settingsPlay =
  * From the page: its link reopens the banner with its settings, over the
  * first layer where one is owed (the EU) or on its own (the US).
  */
-const flowPlay: Story['play'] = async () => {
-	const body = within(document.body);
-	const link =
-		body.queryByTestId('consent-dialog-trigger') ??
-		(await body.findByTestId('privacy-choices-link'));
-	link.click();
-	await reopened();
-};
+const flowPlay =
+	(
+		container?: ConsentContainer,
+		edgeStyle?: 'inset' | 'flush'
+	): Story['play'] =>
+	async () => {
+		const body = within(document.body);
+		const link =
+			body.queryByTestId('consent-dialog-trigger') ??
+			(await body.findByTestId('privacy-choices-link'));
+		link.click();
+		await reopened(container, edgeStyle);
+	};
 
 const meta = {
 	component: ConsentBanner,
@@ -276,17 +258,17 @@ export const PhoneFlushBar: Story = {
 		edgeStyle: 'flush',
 		phone: true,
 	}),
-	play: settingsPlay('eu'),
+	play: settingsPlay('eu', { edge: 'bottom', type: 'banner' }, 'flush'),
 };
 
 export const FullFlowEU: Story = {
 	...settingsStory('eu', { flow: true }),
-	play: flowPlay,
+	play: flowPlay(),
 };
 export const FullFlowUs: Story = {
 	...settingsStory('us-notice', {
 		container: { edge: 'bottom', type: 'banner' },
 		flow: true,
 	}),
-	play: flowPlay,
+	play: flowPlay({ edge: 'bottom', type: 'banner' }),
 };
