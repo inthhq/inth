@@ -94,14 +94,6 @@ export const PARITY_ALLOWLIST: readonly ParityAllowEntry[] = [
 		slot: '*',
 		story: 'Core/Opt Out Confirmation/Account Adopted',
 	},
-	...(['dom', 'a11y', 'css'] as const).map((check) => ({
-		check,
-		framework: 'astro',
-		reason:
-			"Astro's standalone `<OptOutConfirmation />` has no `open` prop, so its Account Covered story opens the confirmation via `client.optOut()`, recording a device opt-out in addition to the account-scoped seed and showing the `Request honored` status in `consent-persistent-links`.",
-		slot: '*',
-		story: 'Core/Opt Out Confirmation/Account Covered',
-	})),
 	{
 		check: 'dom',
 		framework: 'astro',
