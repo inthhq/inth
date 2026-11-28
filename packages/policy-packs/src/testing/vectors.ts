@@ -2975,6 +2975,90 @@ export const vectorInputs = function vectorInputs(): Record<
 				},
 				name: 'signal-absence-cross-scope-stale-device',
 			},
+			{
+				// A migrated legacy grant skips verification and actor checks, but a
+				// newer covering restriction still blocks it with revision-conflict.
+				input: {
+					policy: xtPolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'refuse',
+								expectedRevision: 'root',
+								target: { kind: 'purposes', purposes: ['marketing'] },
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'grant',
+								expectedRevision: 'root',
+								observed: {
+									pending: [],
+									revisions: { device: 'root', 'known-person': 'root' },
+								},
+								source: 'migration',
+								target: { kind: 'purposes', purposes: ['marketing'] },
+								verification: 'legacy',
+							}),
+						},
+					],
+				},
+				name: 'legacy-migration-grant-blocked-by-newer-restriction',
+			},
+			{
+				// markAbsence resolves the revision an act was built at through a
+				// pending:<liftRequestId> expectedRevision even when observed.revisions
+				// is still behind the lift.
+				input: {
+					policy: caTwoStepPolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'signal',
+								expectedRevision: 'root',
+								observedSignals: ['gpc'],
+								source: 'signal',
+								target: {
+									bindings: [{ activity: 'sale', right: 'us-ca:opt-out-sale' }],
+									kind: 'signal',
+									signal: 'gpc',
+								},
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'lift',
+								expectedRevision: 'r1',
+								requestId: 'lift-gpc',
+								step: 1,
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+						},
+						{
+							act: vact(3, {
+								action: 'lift',
+								expectedRevision: 'r2',
+								requestId: 'lift-gpc',
+								step: 2,
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+						},
+						{
+							act: vact(4, {
+								action: 'grant',
+								expectedRevision: 'pending:lift-gpc',
+								observed: {
+									pending: ['lift-gpc'],
+									revisions: { device: 'r1', 'known-person': 'root' },
+								},
+								observedSignals: [],
+								target: { kind: 'purposes', purposes: ['marketing'] },
+							}),
+						},
+					],
+				},
+				name: 'signal-absence-pending-lift-expected-revision',
+			},
 		],
 	};
 };
