@@ -472,7 +472,7 @@ export const SessionRequiredLinks = defineComponent({
 					dir: text.dir,
 					lang: text.language,
 					...{
-						[BANNER_OPEN_ATTRIBUTE]: surface.banner === null ? undefined : '',
+						[BANNER_OPEN_ATTRIBUTE]: surface.bannerOpen ? '' : undefined,
 					},
 				},
 				[

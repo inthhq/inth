@@ -148,7 +148,7 @@
 		data-testid="consent-persistent-links"
 		dir={state.text.dir}
 		lang={state.text.language}
-		{...{ [BANNER_OPEN_ATTRIBUTE]: state.banner === null ? undefined : '' }}
+		{...{ [BANNER_OPEN_ATTRIBUTE]: state.bannerOpen ? '' : undefined }}
 	>
 		{#if persistent.settings}
 			{@render sessionLink(persistent.settings, 'settingsLink', undefined, () =>

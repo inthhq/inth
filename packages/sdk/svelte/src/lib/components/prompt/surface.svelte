@@ -385,6 +385,13 @@
 		}
 	});
 
+	$effect(() => {
+		const current = controller;
+		if (phase === 'shown' && current) {
+			return current.mountBanner();
+		}
+	});
+
 	let choicesShown = false;
 	$effect(() => {
 		const now = wantsShow && optionsOpen;

@@ -606,6 +606,15 @@ const SurfaceContent = ({
 		}
 	}, [wantsShow]);
 
+	const bannerController = liveEnvelope?.controller ?? null;
+	const bannerShowing = phase === 'shown' && !asSettings;
+	useBrowserLayoutEffect(() => {
+		if (!(bannerShowing && bannerController)) {
+			return;
+		}
+		return bannerController.mountBanner();
+	}, [bannerController, bannerShowing]);
+
 	// All-in-one has nothing to fold. An expansion left from the phone
 	// Drawer would reopen when the viewport narrows again, and Escape would
 	// spend a press folding it with no Customize to focus (PERM-13).

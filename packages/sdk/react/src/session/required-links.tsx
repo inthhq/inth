@@ -137,7 +137,7 @@ const RequiredLinksRegion = ({
 			<nav
 				aria-label={persistent.label}
 				{...{
-					[BANNER_OPEN_ATTRIBUTE]: surface.banner === null ? undefined : '',
+					[BANNER_OPEN_ATTRIBUTE]: surface.bannerOpen ? '' : undefined,
 				}}
 				className={noStyle ? undefined : SESSION_CLASSES.persistentLinks}
 				data-testid="consent-persistent-links"

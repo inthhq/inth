@@ -197,6 +197,7 @@ export class ConsentSession {
 	#shown: SurfaceState;
 	readonly #state: ReturnType<typeof signal<SurfaceState>>;
 	readonly #earlyTapHosts = new Map<SurfaceHost, () => void>();
+	readonly #bannerMounts = new Map<symbol, () => void>();
 
 	/** The shared controller's state: banner, footers, rows, links, carriers. */
 	readonly state: Signal<SurfaceState>;
@@ -264,7 +265,9 @@ export class ConsentSession {
 				let unsubscribeLive: (() => void) | undefined;
 				const attach = (live: CoreConsentSession) => {
 					this.#liveSession.set(live);
-					this.#liveReady.set(live.envelope !== null || live.status !== 'pending');
+					this.#liveReady.set(
+						live.envelope !== null || live.status !== 'pending'
+					);
 					unsubscribeLive?.();
 					unsubscribeLive = live.subscribe(() => {
 						if (live.envelope !== null || live.status !== 'pending') {
@@ -429,6 +432,9 @@ export class ConsentSession {
 			presentation,
 		});
 		this.#controller = next;
+		for (const token of [...this.#bannerMounts.keys()]) {
+			this.#bannerMounts.set(token, next.mountBanner());
+		}
 		const nextState = next.getState();
 		this.#shown = nextState;
 		this.#state.set(nextState);
@@ -509,10 +515,10 @@ export class ConsentSession {
 		const done = this.#pendingTasks.add();
 		const run = async (): Promise<void> => {
 			try {
-				await this.#actions(layer === 'first' ? 'banner' : 'dialog', source).acted(
-					action,
-					host
-				);
+				await this.#actions(
+					layer === 'first' ? 'banner' : 'dialog',
+					source
+				).acted(action, host);
 			} finally {
 				done();
 			}
@@ -710,6 +716,16 @@ export class ConsentSession {
 		return this.#controller.observe(carrier, element, options);
 	}
 
+	/** Registers a mounted banner surface that is showing the first layer. @internal */
+	mountBanner(): () => void {
+		const token = Symbol('banner');
+		this.#bannerMounts.set(token, this.#controller.mountBanner());
+		return () => {
+			this.#bannerMounts.get(token)?.();
+			this.#bannerMounts.delete(token);
+		};
+	}
+
 	/**
 	 * Records a tap the early-tap script kept on the server-rendered banner
 	 * before hydration, on the envelope it was made on.
@@ -849,9 +865,9 @@ export class ConsentSession {
 			const state = this.state();
 			const hasPersistent = Boolean(
 				state.persistent.settings ||
-					state.persistent.noticeAtCollection ||
-					state.persistent.signalStatus ||
-					state.persistent.rights.length > 0
+				state.persistent.noticeAtCollection ||
+				state.persistent.signalStatus ||
+				state.persistent.rights.length > 0
 			);
 			const noStyle = theme.noStyle();
 			if (hasPersistent) {

@@ -371,6 +371,8 @@ export interface SurfaceState {
 	readonly slots: Readonly<Record<SurfaceSlot, string>>;
 	/** The banner while it is open: from the first time a first layer is due until answered. */
 	readonly banner: SurfaceBanner | null;
+	/** Whether a mounted banner surface is currently showing an open first layer. */
+	readonly bannerOpen: boolean;
 	/** The banner's footer, `banner?.footer`. */
 	readonly first: SurfaceActions | null;
 	/** The banner's `firstLayer.title` and `firstLayer.body` text. */
@@ -500,6 +502,8 @@ export interface SurfaceController {
 	closeSettings: (host: SurfaceHost) => void;
 	/** Hide the open banner locally without recording a dismissal. */
 	hideBanner: () => void;
+	/** Register a mounted banner surface that is showing the first layer; returns an unregister callback. */
+	mountBanner: () => () => void;
 	/** Reopen the banner when the current envelope owes a first layer; returns whether it opened. */
 	showBanner: () => boolean;
 	/**
@@ -645,6 +649,7 @@ export const createSurfaceController = function createSurfaceController(
 		by?: 'answered' | 'dismissed';
 	} = { phase: 'unseen', policy: undefined, shown: null };
 	let local = 0;
+	let mountedBanners = 0;
 	let cached: SurfaceState | null = null;
 	let cachedFrom: {
 		envelope: unknown;
@@ -1095,6 +1100,7 @@ export const createSurfaceController = function createSurfaceController(
 			actions: makeActions('settings', () => view, 'dialog'),
 			appearance: session.view?.policy.appearance,
 			banner: shownBanner,
+			bannerOpen: shownBanner !== null && mountedBanners > 0,
 			blocking: layout?.desktop.blocking ?? false,
 			canSave,
 			cancelText: slots['control.cancel'],
@@ -1807,6 +1813,28 @@ export const createSurfaceController = function createSurfaceController(
 		lift: live((control, right, view, source) =>
 			lift(control, right, view, source ?? 'dialog')
 		),
+		mountBanner() {
+			if (disposed) {
+				return () => undefined;
+			}
+			const wasMounted = mountedBanners > 0;
+			mountedBanners += 1;
+			let released = false;
+			if (!wasMounted) {
+				notify();
+			}
+			return () => {
+				if (released) {
+					return;
+				}
+				released = true;
+				const prevMounted = mountedBanners > 0;
+				mountedBanners = Math.max(0, mountedBanners - 1);
+				if (!disposed && prevMounted && mountedBanners === 0) {
+					notify();
+				}
+			};
+		},
 		observe(carrier, element, observeOptions = {}) {
 			if (disposed) {
 				return () => undefined;

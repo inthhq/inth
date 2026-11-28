@@ -95,7 +95,7 @@ const keyOf = (
 		text.dir,
 		text.language,
 		persistent.label,
-		state.banner === null,
+		state.bannerOpen,
 		state.exercisedText,
 		state.noticeHref,
 		[
@@ -200,7 +200,7 @@ export const createRequiredLinks = function createRequiredLinks(
 		}
 		const region = renderer.createElement('nav');
 		renderer.setAttribute(region, 'aria-label', persistent.label);
-		if (state.banner !== null) {
+		if (state.bannerOpen) {
 			renderer.setAttribute(region, BANNER_OPEN_ATTRIBUTE, '');
 		}
 		if (!noStyle) {

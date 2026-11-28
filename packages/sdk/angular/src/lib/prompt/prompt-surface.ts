@@ -101,7 +101,13 @@ const CHOICE_LIMIT_MS = 5000;
 const OPTION_SHEETS = [expandSheet, dialogSheet];
 const CARD_LINKS: LegalLinkSelection = ['privacyPolicy', 'cookiePolicy'];
 
-type SessionAction = 'reject' | 'accept' | 'customize' | 'dismiss' | 'save' | 'notice';
+type SessionAction =
+	| 'reject'
+	| 'accept'
+	| 'customize'
+	| 'dismiss'
+	| 'save'
+	| 'notice';
 
 interface HeldChoice {
 	readonly state: SurfaceState | null;
@@ -1057,6 +1063,11 @@ export class PromptSurface {
 		this.#followExit();
 		this.#followBlocking();
 		this.#followCommit();
+		effect((onCleanup) => {
+			if (this.phase() === 'shown') {
+				onCleanup(this.session.mountBanner());
+			}
+		});
 		this.#followEscape();
 		this.#followFocus();
 		this.#followPendingOpen();
@@ -1273,10 +1284,7 @@ export class PromptSurface {
 					event.preventDefault();
 					return;
 				}
-				if (
-					untracked(this.#liveState).confirm &&
-					(blocking || focusInside)
-				) {
+				if (untracked(this.#liveState).confirm && (blocking || focusInside)) {
 					this.session.cancelLift();
 					event.preventDefault();
 					return;

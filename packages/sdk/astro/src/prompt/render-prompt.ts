@@ -287,7 +287,8 @@ const sessionLink = function sessionLink(
  * @param model - From `resolveSessionPromptModel`.
  */
 export const renderRequiredLinks = function renderRequiredLinks(
-	model: SessionPromptModel
+	model: SessionPromptModel,
+	bannerOpen: boolean = model.session.banner
 ): VElement | null {
 	const { session } = model;
 	if (session.required.length === 0) {
@@ -296,7 +297,7 @@ export const renderRequiredLinks = function renderRequiredLinks(
 	return h(
 		'nav',
 		{
-			[BANNER_OPEN_ATTRIBUTE]: flag(session.banner),
+			[BANNER_OPEN_ATTRIBUTE]: flag(bannerOpen),
 			[SESSION_BANNER_ATTRIBUTE]: 'true',
 			'aria-label': session.requiredLabel,
 			class: session.classes.required || undefined,

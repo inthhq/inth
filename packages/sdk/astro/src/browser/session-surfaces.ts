@@ -30,6 +30,13 @@ import {
 	scheduleReveal,
 } from '@inth/sdk/ui/primitives/surface';
 import type { LiveRegion } from '@inth/sdk/ui/primitives/surface';
+import {
+	generatePolicyAppearanceCSS,
+	mergePolicyAppearanceTheme,
+	removePolicyAppearanceStyle,
+	syncPolicyAppearanceStyle,
+} from '@inth/sdk/ui/theme';
+import type { Theme } from '@inth/sdk/ui/theme';
 import { tabbableElements } from '@inth/sdk/ui/utils';
 import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
 import type {
@@ -73,13 +80,6 @@ import type {
 	PromptOptions,
 	PromptProps,
 } from '../prompt/prompt.model';
-import {
-	generatePolicyAppearanceCSS,
-	mergePolicyAppearanceTheme,
-	removePolicyAppearanceStyle,
-	syncPolicyAppearanceStyle,
-} from '@inth/sdk/ui/theme';
-import type { Theme } from '@inth/sdk/ui/theme';
 import {
 	PROMPT_ID_PREFIX,
 	promptIds,
@@ -1472,7 +1472,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		} else if (phase !== 'leaving' || dialog) {
 			removeRoot();
 		}
-		const links = model ? renderRequiredLinks(model) : null;
+		const links = model ? renderRequiredLinks(model, root !== null) : null;
 		const wantsLinks =
 			links !== null &&
 			(!injectStyles ||
@@ -1495,10 +1495,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			TRIGGER_SELECTOR
 		)) {
 			trigger.hidden = !hasConsentUi;
-			if (
-				hasConsentUi &&
-				trigger.getAttribute('data-inth-dialog') !== 'iab'
-			) {
+			if (hasConsentUi && trigger.getAttribute('data-inth-dialog') !== 'iab') {
 				// The settings link's words, from the pack (`settingsLink.label`).
 				setPackLabel(
 					trigger,

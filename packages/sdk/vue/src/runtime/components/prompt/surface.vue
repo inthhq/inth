@@ -42,6 +42,7 @@ import {
 	Teleport,
 	useId,
 	watch,
+	watchEffect,
 } from 'vue';
 
 import { useConsentConfig } from '../../composables/config';
@@ -207,6 +208,13 @@ watch(
 	},
 	{ flush: 'sync' }
 );
+
+watchEffect((onCleanup) => {
+	const controller = liveEnvelope.value?.controller;
+	if (phase.value === 'shown' && controller) {
+		onCleanup(controller.mountBanner());
+	}
+});
 
 const rootRef = ref<HTMLElement | null>(null);
 const shellRef = ref<HTMLElement | null>(null);
