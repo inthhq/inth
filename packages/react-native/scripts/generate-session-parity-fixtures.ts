@@ -297,6 +297,7 @@ interface Runner {
 	clock: { ms: number };
 	captures: Map<string, SessionCapture>;
 	steps: RecordedStep[];
+	overrideInit: ((query: V3InitQuery) => Promise<V3InitOutput>) | null;
 	overrideState: ((body: V3StateRequest) => Promise<V3State>) | null;
 	overrideCommands:
 		| ((batch: V3CommandBatch) => Promise<V3CommandsResponse>)
@@ -347,6 +348,7 @@ const createRunner = function createRunner(
 		captures: new Map(),
 		clock,
 		overrideCommands: null,
+		overrideInit: null,
 		overrideState: null,
 		reload(extra = {}) {
 			runner.session = makeSession(
@@ -447,7 +449,9 @@ const createRunner = function createRunner(
 		async init(query: V3InitQuery): Promise<V3InitOutput> {
 			const req = jsonClone(query);
 			try {
-				const res = await backend.init(query);
+				const res = await (runner.overrideInit
+					? runner.overrideInit(query)
+					: backend.init(query));
 				activeHttp.push({
 					request: req,
 					response: jsonClone(res),
@@ -1720,6 +1724,64 @@ export const buildSessionParityDocument =
 					subjectId,
 					r,
 					{ age: { atLeast: 16 } }
+				)
+			);
+		}
+
+		// Cold-start offline /init failure, recovery via refresh, and offline refresh failure
+		// preserving the existing ready view, gates, and queued choices.
+		{
+			const subjectId = 'sub_parity_offline_init';
+			const r = createRunner(consentScenario({ rejectOnFirstLayer: true }), {
+				autoFlush: false,
+				place: 'XT',
+				subjectId,
+			});
+			r.overrideInit = () => Promise.reject(new TypeError('offline'));
+			await r.step('start', undefined, () => r.session.start());
+			await r.step(
+				'press',
+				{ control: 'accept-all', source: 'banner' },
+				() => r.session.press('accept-all', { source: 'banner' })
+			);
+			r.overrideInit = null;
+			await r.step('setLanguage', { language: 'en' }, () =>
+				r.session.setLanguage('en')
+			);
+			await r.step(
+				'press',
+				{ control: 'purpose:measurement', source: 'dialog', value: true },
+				() =>
+					r.session.press('purpose:measurement', {
+						source: 'dialog',
+						value: true,
+					})
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			r.overrideInit = () => Promise.reject(new TypeError('offline'));
+			await r.step('setLanguage', { language: 'fr' }, () =>
+				r.session.setLanguage('fr')
+			);
+			await r.step(
+				'press',
+				{ control: 'purpose:marketing', source: 'dialog', value: true },
+				() =>
+					r.session.press('purpose:marketing', {
+						source: 'dialog',
+						value: true,
+					})
+			);
+			await r.step('flush', undefined, () => r.session.flush());
+			r.overrideInit = null;
+			await r.step('setLanguage', { language: 'fr' }, () =>
+				r.session.setLanguage('fr')
+			);
+			cases.push(
+				makeCase(
+					'offline-init-and-refresh-recovery',
+					'Cold-start /init failure fails with gates closed and recovers on refresh; a later offline refresh failure preserves the ready view, gates, and queued choices until online recovery.',
+					subjectId,
+					r
 				)
 			);
 		}

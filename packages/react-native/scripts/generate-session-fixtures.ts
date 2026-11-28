@@ -111,6 +111,7 @@ export type ScriptAction =
 	| { type: 'flush' }
 	| { type: 'advance'; ms: number }
 	| { type: 'identify'; identityToken: string }
+	| { type: 'setLanguage'; language: string | null }
 	| { type: 'reload'; autoFlush?: boolean }
 	| { type: 'clear' };
 
@@ -399,6 +400,10 @@ const createCaseRunner = function createCaseRunner(
 		identityTokenRefreshes?: (string | null)[];
 		experiment?: SessionParityExperimentConfig;
 		randomValue?: number;
+		onInit?: (
+			query: Parameters<V2Transport['init']>[0],
+			next: V2Transport['init']
+		) => ReturnType<V2Transport['init']>;
 		onState?: (
 			body: Parameters<V2Transport['state']>[0],
 			next: V2Transport['state']
@@ -521,7 +526,10 @@ const createCaseRunner = function createCaseRunner(
 		async init(query) {
 			const request = clone(query);
 			try {
-				const body = await backend.init(query);
+				const run = backend.init.bind(backend);
+				const body = options.onInit
+					? await options.onInit(query, run)
+					: await run(query);
 				currentExchanges.push({
 					clockDeltaAfterMs: 0,
 					clockDeltaBeforeMs: 0,
@@ -818,6 +826,9 @@ const createCaseRunner = function createCaseRunner(
 					break;
 				case 'identify':
 					await session.identify(action.identityToken);
+					break;
+				case 'setLanguage':
+					await session.setLanguage(action.language ?? undefined);
 					break;
 				case 'reload':
 					session.dispose();
@@ -1670,6 +1681,62 @@ export const buildSessionParityCases =
 			});
 			await r.step({ source: 'banner', type: 'acknowledge' });
 			await r.step({ type: 'flush' });
+			cases.push(r.finish());
+		}
+
+		// 24. Cold-start offline /init failure, recovery via refresh, and offline refresh failure
+		// preserving the existing ready view, gates, and queued choices.
+		{
+			let initOffline = true;
+			const r = createCaseRunner(
+				'offline-init-and-refresh-recovery',
+				consentScenario,
+				{
+					autoFlush: false,
+					onInit: (query, next) => {
+						if (initOffline) {
+							return Promise.reject(new TypeError('offline'));
+						}
+						return next(query);
+					},
+					place: 'XT',
+				}
+			);
+			// Cold start with no cached init and failing /init -> status failed, gates closed.
+			await r.step({ type: 'start' });
+			await r.step({
+				control: 'accept-all',
+				source: 'banner',
+				type: 'press',
+			});
+			// Network returns: setLanguage triggers refresh(), transitioning failed -> ready.
+			await r.step({ language: 'en', type: 'setLanguage' }, () => {
+				initOffline = false;
+			});
+			// Save measurement online and flush so state is confirmed.
+			await r.step({
+				control: 'purpose:measurement',
+				source: 'dialog',
+				type: 'press',
+				value: true,
+			});
+			await r.step({ type: 'flush' });
+			// Go offline again and refresh: failed /init keeps status ready, measurement open, and first layer offered.
+			await r.step({ language: 'fr', type: 'setLanguage' }, () => {
+				initOffline = true;
+			});
+			// Choice made offline is accepted, opens gate immediately, and queues in outbox.
+			await r.step({
+				control: 'purpose:marketing',
+				source: 'dialog',
+				type: 'press',
+				value: true,
+			});
+			// Network returns: flush delivers queued act and refresh picks up the latest init.
+			await r.step({ type: 'flush' });
+			await r.step({ language: 'fr', type: 'setLanguage' }, () => {
+				initOffline = false;
+			});
 			cases.push(r.finish());
 		}
 
