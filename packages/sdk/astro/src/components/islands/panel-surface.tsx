@@ -7,6 +7,7 @@ import { ConsentSessionProvider } from '@inth/react/headless';
 import type { ReactConsentSession } from '@inth/react/headless';
 import type { LegalLinks } from '@inth/sdk/engine';
 import type { ConsentRuntime } from '@inth/sdk/runtime';
+import { getKernelSession } from '@inth/sdk/session';
 import {
 	hasOptOutConfirmationHost,
 	subscribeOptOutConfirmation,
@@ -185,9 +186,10 @@ const ConsentDialogSurface = ({
 			) : null}
 		</>
 	);
+	const kernelSession = getKernelSession(runtime.kernel);
 	let surface =
 		kind === 'iab' ? <IABDialogSurface tab={tab} /> : preferencesBody;
-	if (kind !== 'iab' && session) {
+	if (kind !== 'iab' && session && session.session !== kernelSession) {
 		surface = (
 			<ConsentSessionProvider
 				controller={session.controller}

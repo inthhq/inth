@@ -438,36 +438,33 @@ export const optOutConsentSurface = function optOutConsentSurface(
 	}
 	// Fall back to the preference centre if a custom kernel reports
 	// not-available, or handle a deferred stand-in kernel once it settles.
-	// oxlint-disable-next-line promise/prefer-await-to-then, promise/prefer-catch -- Synchronous open must not await the network.
-	void pending.then(
-		(result) => {
-			if (actions.get(kernel) !== action) {
-				return;
-			}
-			if (!result.ok && result.reason === 'not-available') {
-				syncReloadHook?.clearPending();
-				closeOptOutConfirmation(kernel);
-				showConsentSurface(kernel, 'dialog');
-				return;
-			}
-			if (!honoredSynchronously && result.ok) {
-				const settled = kernel.getSnapshot();
-				if (
-					settled.activeUI !== 'dialog' &&
-					resolveKernelOptOut(kernel, settled).honored
-				) {
-					const settledReloadHook = activeReloadHook(kernel, before, settled);
-					if (settledReloadHook) {
-						settledReloadHook.markPending();
-					} else if (!isOptOutConfirmationOpen(kernel)) {
-						openOptOutConfirmation(kernel, opener);
-					}
+	// oxlint-disable-next-line promise/prefer-await-to-then, promise/prefer-catch -- Synchronous open must not await the network, and callers awaiting optOutConsentSurface observe the opened confirmation immediately.
+	return pending.then((result) => {
+		if (actions.get(kernel) !== action) {
+			return result;
+		}
+		if (!result.ok && result.reason === 'not-available') {
+			syncReloadHook?.clearPending();
+			closeOptOutConfirmation(kernel);
+			showConsentSurface(kernel, 'dialog');
+			return result;
+		}
+		if (!honoredSynchronously && result.ok) {
+			const settled = kernel.getSnapshot();
+			if (
+				settled.activeUI !== 'dialog' &&
+				resolveKernelOptOut(kernel, settled).honored
+			) {
+				const settledReloadHook = activeReloadHook(kernel, before, settled);
+				if (settledReloadHook) {
+					settledReloadHook.markPending();
+				} else if (!isOptOutConfirmationOpen(kernel)) {
+					openOptOutConfirmation(kernel, opener);
 				}
 			}
-		},
-		() => undefined
-	);
-	return pending;
+		}
+		return result;
+	});
 };
 
 /**

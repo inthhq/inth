@@ -360,6 +360,7 @@ const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
 	const shows =
 		state.envelope !== null &&
 		(persistent.settings !== undefined ||
+			state.settings !== null ||
 			rights.length > 0 ||
 			state.rightEntries.length > 0);
 	for (const link of document.querySelectorAll<HTMLElement>(
@@ -1512,6 +1513,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	 * only expands a banner the kernel shows; a contract-1 rule (an opt-out
 	 * region's, say) must not decide that (React's `ConsentSessionProvider`).
 	 */
+	let lastBannerOpen: boolean | undefined;
 	const followBanner = function followBanner(): void {
 		if (disposed || surfaceOptions.suppressBanner?.() === true) {
 			return;
@@ -1521,6 +1523,10 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			controller.getState().banner !== null &&
 			(snap.policyPending || snap.firstLayer !== 'none');
 		const surface = snap.activeUI ?? 'none';
+		if (open === lastBannerOpen) {
+			return;
+		}
+		lastBannerOpen = open;
 		if (open && surface === 'none') {
 			showConsentSurface(kernel, 'banner');
 		} else if (!open && surface === 'banner') {

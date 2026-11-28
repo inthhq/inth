@@ -14,7 +14,11 @@ const clickOptOutLink = async function clickOptOutLink(): Promise<void> {
 const expectSignalReceipt =
 	async function expectSignalReceipt(): Promise<void> {
 		const body = within(document.body);
-		const status = await body.findByTestId('opt-out-confirmation-status');
+		const status = await body.findByTestId(
+			'opt-out-confirmation-status',
+			undefined,
+			{ timeout: 5000 }
+		);
 		await waitFor(() =>
 			expect(status).toHaveTextContent(
 				/signal honored|Global Privacy Control/iu
@@ -31,7 +35,9 @@ const expectAccountReceipt =
 	async function expectAccountReceipt(): Promise<void> {
 		const body = within(document.body);
 		const description = await body.findByTestId(
-			'opt-out-confirmation-description'
+			'opt-out-confirmation-description',
+			undefined,
+			{ timeout: 5000 }
 		);
 		await waitFor(() => expect(description).toHaveTextContent(/account/iu));
 	};

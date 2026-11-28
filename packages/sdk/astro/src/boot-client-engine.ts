@@ -596,8 +596,8 @@ const createClient = function createClient(
 			dialog = null;
 		}
 		if (!dialog) {
-			const surfaces = await getSurfaces();
 			opening = (async () => {
+				const surfaces = await getSurfaces();
 				const adapter = await loadDialog(options.ui, kind, pageNonce);
 				if (disposed) {
 					return;
