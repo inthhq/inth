@@ -54,6 +54,19 @@ React, Svelte, and Angular providers read only `consentActions` and slot styles 
 
 Scoped rules like `[data-testid='consent-banner-root'] { --inth-primary: #2f6f4e; }` set the variable on the banner element directly and override `:root:root` inside it.
 
+## Policy appearance fallback
+
+A resolved policy can carry its own fallback appearance: light and dark palettes (`surface`, `text`, `textMuted`, `border`, and `button`), banner and button corner radii, a default button style (`filled`, `outlined`, or `ghost`), and button emphasis (`equal` or `accept`). You can set these once in the Dashboard and override them per region.
+
+Anything set in your code wins over a policy's appearance, field by field and token by token:
+
+1. An assigned experiment arm's theme (over your theme option, for the tokens the arm changes).
+2. Your own code: `theme` options, `ConsentTheme` or `generateThemeCSS()`, `::part()` rules, slot classes, `ui.css`, `ui.stylesheetUrls`, and `--inth-*` CSS custom properties set on `:root`, a parent, or the host.
+3. The active policy's appearance.
+4. The SDK's stock defaults.
+
+If your code sets only `--inth-surface` (or `theme.colors.surface`), the policy's other colors, radii, and button styles still apply. A policy with only a `light` palette leaves dark mode on the SDK's stock dark tokens. Where a policy requires equal prominence, Accept is never drawn more prominent than Reject.
+
 ## Token reference
 
 Theme objects use nested keys like `radius.lg`, Vue and Nuxt `tokens` omit `--` as `'inth-radius-lg'`, and stylesheets use `--inth-radius-lg`. See [dark mode](/docs/customization/dark-mode), [motion](/docs/customization/motion), and [stylesheets](/docs/customization/stylesheets) for dark overrides, timing, and load order.
