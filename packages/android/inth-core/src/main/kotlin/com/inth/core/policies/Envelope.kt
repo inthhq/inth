@@ -793,11 +793,10 @@ private fun buildRightControls(
 	viewRevision: String,
 ): List<Control.RightLink> {
 	fun exercised(rightId: String): Boolean =
-		input.state.rights.any { r -> r.right == rightId && r.scope == scope } ||
+		input.state.rights.any { r -> r.right == rightId } ||
 			input.state.signals.any { s ->
 				s.right == rightId &&
 					s.liftedAt == null &&
-					s.scope == scope &&
 					input.policy.signals.any { b -> b.activity == s.activity && b.right == s.right }
 			}
 

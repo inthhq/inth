@@ -1218,7 +1218,27 @@ public class ConsentSession(
 		val targetScope = synchronized(stateLock) {
 			rightActionScopeLocked(policy, base.scope, right, options.lift)
 		}
-		val scopedBase = if (targetScope == base.scope) base else base.copy(scope = targetScope)
+		val scopedBase = if (targetScope == base.scope) {
+			base
+		} else {
+			val (promotedAuthority, currentAccount) = synchronized(stateLock) {
+				authorityForLocked(base.actor, targetScope) to account
+			}
+			base.copy(
+				scope = targetScope,
+				views = base.views.map { entry ->
+					if (
+						entry.capture.authority == null &&
+						entry.capture.account != null &&
+						entry.capture.account == currentAccount
+					) {
+						entry.copy(capture = entry.capture.copy(authority = promotedAuthority))
+					} else {
+						entry
+					}
+				},
+			)
+		}
 
 		if (!options.lift) {
 			synchronized(stateLock) {

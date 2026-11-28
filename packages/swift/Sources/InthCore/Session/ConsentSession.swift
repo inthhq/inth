@@ -1251,7 +1251,33 @@ public final class ConsentSession: @unchecked Sendable {
             )
         }
         var scopedBase = base
-        scopedBase.scope = targetScope
+        if targetScope != base.scope {
+            scopedBase.scope = targetScope
+            let (promotedAuthority, currentAccount): (String?, String?) = lock.withLock {
+                (authorityLocked(actor: actor, scope: targetScope), account)
+            }
+            scopedBase.views = base.views.map { entry in
+                guard entry.capture.authority == nil,
+                      let capAccount = entry.capture.account,
+                      capAccount == currentAccount
+                else { return entry }
+                let cap = entry.capture
+                let promoted = SessionCapture(
+                    envelope: cap.envelope,
+                    expected: cap.expected,
+                    observed: cap.observed,
+                    restrictions: cap.restrictions,
+                    policy: cap.policy,
+                    templateSet: cap.templateSet,
+                    language: cap.language,
+                    account: cap.account,
+                    authority: promotedAuthority,
+                    subjectId: cap.subjectId,
+                    resets: cap.resets
+                )
+                return ViewCheck(capture: promoted, drafts: entry.drafts)
+            }
+        }
         if !pressOptions.lift {
             lock.withLock {
                 lifts.removeValue(forKey: Self.liftKey(right: right, scope: targetScope))

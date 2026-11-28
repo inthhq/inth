@@ -986,13 +986,12 @@ enum PolicyEnvelopeEngine {
 
         // 4. Right controls (built before settings-link check, appended right after settings-link)
         func isRightExercised(_ rightID: String) -> Bool {
-            if input.state.rights.contains(where: { $0.right == rightID && $0.scope == view.scope }) {
+            if input.state.rights.contains(where: { $0.right == rightID }) {
                 return true
             }
             return input.state.signals.contains { s in
                 s.right == rightID
                     && s.liftedAt == nil
-                    && s.scope == view.scope
                     && policy.index.signalBindings.contains(
                         Policy.ResolvedPolicy.SignalBindingKey(activity: s.activity, right: s.right)
                     )

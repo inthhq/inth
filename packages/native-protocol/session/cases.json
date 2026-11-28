@@ -28267,7 +28267,7 @@
 					},
 					"exchanges": [],
 					"expected": {
-						"envelopeHash": "envelope:c63fdb68bc6855eab18282b42988f830d82ccdf316ed63c3c9a8855fa8963668",
+						"envelopeHash": "envelope:4202905bd6e19545d65db1bfcfbb3721303bc11a0bc23db01693ad7e3d9dbee2",
 						"firstLayer": "none",
 						"gates": {
 							"purpose:experience": {
@@ -28506,7 +28506,7 @@
 										"target": "right:us-ca:opt-out-sale",
 										"source": "banner",
 										"control": "right:us-ca:opt-out-sale",
-										"envelope": "envelope:c63fdb68bc6855eab18282b42988f830d82ccdf316ed63c3c9a8855fa8963668",
+										"envelope": "envelope:4202905bd6e19545d65db1bfcfbb3721303bc11a0bc23db01693ad7e3d9dbee2",
 										"viewRevision": "root",
 										"wording": {
 											"codeLabels": [],
@@ -28546,7 +28546,9 @@
 									},
 									"controls": [
 										{
-											"exercised": [],
+											"exercised": [
+												"us-ca:opt-out-sale"
+											],
 											"group": "rights",
 											"icon": "ca-privacy-options",
 											"id": "right:us-ca:opt-out-sale",
@@ -28576,7 +28578,7 @@
 									"onClose": "nothing",
 									"onContinue": "nothing",
 									"rejectOnFirstLayer": false,
-									"hash": "envelope:c63fdb68bc6855eab18282b42988f830d82ccdf316ed63c3c9a8855fa8963668"
+									"hash": "envelope:4202905bd6e19545d65db1bfcfbb3721303bc11a0bc23db01693ad7e3d9dbee2"
 								}
 							},
 							"response": {
@@ -29584,7 +29586,7 @@
 					},
 					"exchanges": [],
 					"expected": {
-						"envelopeHash": "envelope:c63fdb68bc6855eab18282b42988f830d82ccdf316ed63c3c9a8855fa8963668",
+						"envelopeHash": "envelope:4202905bd6e19545d65db1bfcfbb3721303bc11a0bc23db01693ad7e3d9dbee2",
 						"firstLayer": "none",
 						"gates": {
 							"purpose:experience": {
@@ -29823,7 +29825,7 @@
 										"target": "right:us-ca:opt-out-sale",
 										"source": "banner",
 										"control": "right:us-ca:opt-out-sale",
-										"envelope": "envelope:c63fdb68bc6855eab18282b42988f830d82ccdf316ed63c3c9a8855fa8963668",
+										"envelope": "envelope:4202905bd6e19545d65db1bfcfbb3721303bc11a0bc23db01693ad7e3d9dbee2",
 										"viewRevision": "root",
 										"wording": {
 											"codeLabels": [],
@@ -29863,7 +29865,9 @@
 									},
 									"controls": [
 										{
-											"exercised": [],
+											"exercised": [
+												"us-ca:opt-out-sale"
+											],
 											"group": "rights",
 											"icon": "ca-privacy-options",
 											"id": "right:us-ca:opt-out-sale",
@@ -29893,7 +29897,7 @@
 									"onClose": "nothing",
 									"onContinue": "nothing",
 									"rejectOnFirstLayer": false,
-									"hash": "envelope:c63fdb68bc6855eab18282b42988f830d82ccdf316ed63c3c9a8855fa8963668"
+									"hash": "envelope:4202905bd6e19545d65db1bfcfbb3721303bc11a0bc23db01693ad7e3d9dbee2"
 								}
 							},
 							"response": {

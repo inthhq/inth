@@ -8100,7 +8100,25 @@ const pressRight = async function pressRight(
 		p.options.lift === true
 	);
 	const scopedBase =
-		targetScope === p.base.scope ? p.base : { ...p.base, scope: targetScope };
+		targetScope === p.base.scope
+			? p.base
+			: {
+					...p.base,
+					scope: targetScope,
+					views: p.base.views?.map((entry) =>
+						entry.capture.authority === null &&
+						entry.capture.account !== null &&
+						entry.capture.account === p.core.account
+							? {
+									...entry,
+									capture: {
+										...entry.capture,
+										authority: authorityFor(p.core, p.actor, targetScope),
+									},
+								}
+							: entry
+					),
+				};
 	if (p.options.lift !== true) {
 		// A restrictive act on the right between the steps cancels step 1.
 		p.core.lifts.delete(liftKey(right, targetScope));

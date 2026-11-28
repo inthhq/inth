@@ -731,16 +731,13 @@ const objectionControls = function objectionControls(b: Builder): void {
 };
 
 const rightControls = function rightControls(b: Builder): void {
-	const { input, view } = b;
+	const { input } = b;
 	const exercised = (right: Id): boolean =>
-		input.state.rights.some(
-			(r) => r.right === right && r.scope === view.scope
-		) ||
+		input.state.rights.some((r) => r.right === right) ||
 		input.state.signals.some(
 			(s) =>
 				s.right === right &&
 				s.liftedAt === undefined &&
-				s.scope === view.scope &&
 				input.policy.signals.some(
 					(binding) =>
 						binding.activity === s.activity && binding.right === s.right

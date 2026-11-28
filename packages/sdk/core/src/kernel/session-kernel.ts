@@ -1349,8 +1349,17 @@ export const createSessionKernel = function createSessionKernel(
 			}
 		}
 		commit();
+		const activeRights = session?.state.rights ?? [];
+		const hasPerson = activeRights.some((r) => r.scope === 'known-person');
+		const hasDevice = activeRights.some((r) => r.scope === 'device');
+		let heldBy: OptOutRecord['heldBy'] = 'device';
+		if (hasPerson && hasDevice) {
+			heldBy = 'both';
+		} else if (hasPerson) {
+			heldBy = 'person';
+		}
 		const optOut: OptOutRecord = {
-			heldBy: 'device',
+			heldBy,
 			method: 'button',
 			recordedAt: context.actionAt ?? Date.now(),
 			rights: [],
@@ -1385,15 +1394,30 @@ export const createSessionKernel = function createSessionKernel(
 		};
 		for (const link of held) {
 			for (const right of link.exercised ?? []) {
-				// oxlint-disable-next-line no-await-in-loop -- Acts are ordered.
-				const result = await session.press(link.id, {
-					...options,
-					lift: true,
-					right,
-				});
-				if (result.ok && result.confirmationRequired) {
-					// oxlint-disable-next-line no-await-in-loop -- Step 2 follows step 1.
-					await session.confirm(result.confirmationRequired.requestId, options);
+				for (let attempt = 0; attempt < 2; attempt += 1) {
+					const current = rightLinks().find((c) => c.id === link.id);
+					if (!current?.exercised?.includes(right)) {
+						break;
+					}
+					// oxlint-disable-next-line no-await-in-loop -- Acts are ordered.
+					const result = await session.press(link.id, {
+						...options,
+						lift: true,
+						right,
+					});
+					if (!result.ok) {
+						break;
+					}
+					if (result.confirmationRequired) {
+						// oxlint-disable-next-line no-await-in-loop -- Step 2 follows step 1.
+						const confirmed = await session.confirm(
+							result.confirmationRequired.requestId,
+							options
+						);
+						if (!confirmed.ok) {
+							break;
+						}
+					}
 				}
 			}
 		}

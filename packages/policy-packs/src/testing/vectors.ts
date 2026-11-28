@@ -1264,6 +1264,30 @@ export const vectorInputs = function vectorInputs(): Record<
 				},
 				name: 'preselected-per-op-locked',
 			},
+			{
+				input: {
+					at: AT,
+					delivered: deliveredAll(caTwoStepPolicy),
+					policy: caTwoStepPolicy,
+					state: {
+						...initialState(),
+						revision: 'r1',
+						revisions: { device: 'root', 'known-person': 'r1' },
+						rights: [
+							{
+								at: AT,
+								kind: 'opt-out',
+								requestId: 'kp-opt-out',
+								right: 'us-ca:opt-out-sale',
+								scope: 'known-person',
+								seq: 1,
+							},
+						],
+					},
+					view: { scope: 'device' },
+				},
+				name: 'known-person-right-exercised-on-device-envelope',
+			},
 		],
 		gate: [
 			{
