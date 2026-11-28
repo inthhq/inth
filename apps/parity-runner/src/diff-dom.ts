@@ -29,6 +29,12 @@ export const captureDomSnapshot = function captureDomSnapshot(
 		// The branding link attributes the referral to the page's host,
 		// which is whatever port a Storybook happens to be served on.
 		const REFERRAL_HOST = /(?<prefix>[?&]ref=)[^&]*/u;
+		// Per-run random opt-out confirmation references (UUID v4) and live
+		// click-recorded timestamps vary across Storybooks without the
+		// adapters differing.
+		const OPT_OUT_UUID =
+			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+		const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
 		// React writes its `useId` counter in base 32 (`0-9a-v`), so a word
 		// such as `row` is never its token. A bare `r…` token must hold a
 		// digit: `right` is all base-32 letters, and is a word.
@@ -503,6 +509,18 @@ export const captureDomSnapshot = function captureDomSnapshot(
 					...(element.closest('[aria-hidden="true"]') ? ['aria-hidden'] : []),
 				].includes(attribute.name));
 
+		const normalizeOptOutDatetime = (
+			element: Element,
+			name: string,
+			value: string
+		): string =>
+			name === 'datetime' &&
+			element.getAttribute('data-testid') ===
+				'opt-out-confirmation-recorded-at' &&
+			ISO_TIMESTAMP.test(value)
+				? '__OPT_OUT_AT__'
+				: value;
+
 		const captureAttributes = (
 			element: Element,
 			originalTag: string,
@@ -563,7 +581,11 @@ export const captureDomSnapshot = function captureDomSnapshot(
 				if (dialog && isDialogMetadata(attribute)) {
 					continue;
 				}
-				let value = normAttr(element, attribute.name, attribute.value);
+				let value = normalizeOptOutDatetime(
+					element,
+					attribute.name,
+					normAttr(element, attribute.name, attribute.value)
+				);
 				if (attribute.name === 'class') {
 					value = triggerClasses(element, surfaceClass(element, value));
 				}
@@ -617,7 +639,19 @@ export const captureDomSnapshot = function captureDomSnapshot(
 			const children: string[] = [];
 			let pendingText = '';
 			const flushText = () => {
-				const text = pendingText.replace(/\s+/gu, ' ').trim();
+				let text = pendingText.replace(/\s+/gu, ' ').trim();
+				if (
+					testId === 'opt-out-confirmation-reference' &&
+					OPT_OUT_UUID.test(text)
+				) {
+					text = '__OPT_OUT_REF__';
+				} else if (
+					testId === 'opt-out-confirmation-recorded-at' &&
+					element.hasAttribute('datetime') &&
+					ISO_TIMESTAMP.test(element.getAttribute('datetime') ?? '')
+				) {
+					text = '__OPT_OUT_AT__';
+				}
 				if (text) {
 					children.push(text);
 				}

@@ -26,8 +26,18 @@ export const captureA11yTree = async function captureA11yTree(
 		snapshots.push(await root.ariaSnapshot());
 	}
 	// The branding link attributes the referral to the page's host, which
-	// is whatever port a Storybook happens to be served on.
+	// is whatever port a Storybook happens to be served on. Opt-out
+	// confirmations also render per-run UUID references and live timestamps
+	// when triggered by a click.
 	return snapshots
 		.join('\n---\n')
-		.replace(/(?<prefix>[?&]ref=)[^&\s]*/gu, '$<prefix>__HOST__');
+		.replace(/(?<prefix>[?&]ref=)[^&\s]*/gu, '$<prefix>__HOST__')
+		.replace(
+			/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/giu,
+			'__OPT_OUT_REF__'
+		)
+		.replace(
+			/(?<prefix>- term: Recorded\n\s+- definition:\n\s+- time: )[^\n]+/gu,
+			'$<prefix>__OPT_OUT_AT__'
+		);
 };
