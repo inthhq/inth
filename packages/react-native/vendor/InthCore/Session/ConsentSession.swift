@@ -416,10 +416,12 @@ public final class ConsentSession: @unchecked Sendable {
             try await initForCurrentInputs()
         } catch {
             _ = await stateTask
-            lock.withLock {
-                status = .failed
-            }
             reportInitFailure(error)
+            lock.withLock {
+                // Preserve a hydrated cached policy when relaunching offline.
+                // A 404 (policies unconfigured) or missing cached init stays failed.
+                status = (policiesUnconfigured || view == nil) ? .failed : .ready
+            }
             recompute()
             return
         }
@@ -469,13 +471,30 @@ public final class ConsentSession: @unchecked Sendable {
     }
 
     public func refresh() async {
+        let shouldRun: Bool = lock.withLock {
+            guard view != nil || status == .failed else { return false }
+            status = .refreshing
+            return true
+        }
+        guard shouldRun else { return }
+        recompute(persist: false)
+
         do {
-            try await runInit()
+            let applied = try await runInit()
+            guard applied else { return }
             try await initForCurrentInputs()
         } catch {
             reportInitFailure(error)
+            lock.withLock {
+                status = (policiesUnconfigured || view == nil) ? .failed : .ready
+            }
             recompute()
             return
+        }
+
+        lock.withLock {
+            policiesUnconfigured = false
+            status = .ready
         }
         recompute()
     }
@@ -1652,21 +1671,23 @@ public final class ConsentSession: @unchecked Sendable {
 
     // MARK: - Init & State Transport
 
-    func runInit() async throws {
-        guard let transport = options.transport else { return }
+    @discardableResult
+    func runInit() async throws -> Bool {
+        guard let transport = options.transport else { return true }
         let (query, seq): (SessionInitQuery, Int) = lock.withLock {
             initSeq += 1
             return (initQueryLocked(), initSeq)
         }
         let output = try await transport.fetchInit(query)
-        lock.withLock {
-            guard seq == initSeq else { return }
+        return lock.withLock {
+            guard seq == initSeq else { return false }
             lastInitQuery = query
             clock.anchor(output.serverTime)
             view = SessionPolicyView.from(output)
             if let store = options.store, let data = try? JSONEncoder().encode(output) {
                 _ = store.set(data, for: cachedInitKey)
             }
+            return true
         }
     }
 

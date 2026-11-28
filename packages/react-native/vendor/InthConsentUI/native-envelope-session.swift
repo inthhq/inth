@@ -128,7 +128,7 @@ public final class NativeConsentEnvelopeController {
         }
 
         let isDismissed = session.currentDismissed?.policy == session.currentPolicy?.hash
-        let layerEnvelope: Policy.Envelope? = (policyEnvelope.firstLayer != .none && !isDismissed)
+        let layerEnvelope: Policy.Envelope? = (session.currentFirstLayer != .none && !isDismissed)
             ? policyEnvelope
             : nil
 

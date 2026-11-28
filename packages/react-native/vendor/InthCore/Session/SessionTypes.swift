@@ -5,6 +5,7 @@ import Foundation
 public enum SessionStatus: String, Codable, Equatable, Hashable, Sendable {
     case pending
     case ready
+    case refreshing
     case failed
 }
 
