@@ -729,9 +729,7 @@ extension ConsentSession {
             guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
                 return (false, false)
             }
-            knownPersonUnavailable = true
-            awaiting.remove(.knownPerson)
-            diagnostic("known-person-not-available", error.description)
+            markKnownPersonUnavailableLocked(error)
             var didRequeue = false
             for act in sent.batch {
                 let key = act.command.idempotencyKey

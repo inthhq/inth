@@ -615,6 +615,12 @@ public final class ConsentSession: @unchecked Sendable {
         diagnostic("identity-token-invalid", error.description)
     }
 
+    func markKnownPersonUnavailableLocked(_ error: SessionRequestError) {
+        knownPersonUnavailable = true
+        clearIdentityStateLocked()
+        diagnostic("known-person-not-available", error.description)
+    }
+
     func clearIdentityStateLocked() {
         stateSeq += 1
         identityToken = nil
@@ -1787,10 +1793,8 @@ public final class ConsentSession: @unchecked Sendable {
             }
             if reqErr.status == 422 && reqErr.reason == "known-person-not-available" {
                 lock.withLock {
-                    knownPersonUnavailable = true
-                    awaiting.remove(.knownPerson)
+                    markKnownPersonUnavailableLocked(reqErr)
                 }
-                diagnostic("known-person-not-available", reqErr.description)
                 return (false, true)
             }
             if reqErr.status == 409 && reqErr.code == "identity_conflict" {
