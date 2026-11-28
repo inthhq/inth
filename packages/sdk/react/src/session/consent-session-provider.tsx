@@ -24,6 +24,7 @@ import { replayEarlyTaps } from '@inth/sdk/ui/utils/envelope-early-taps';
 import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
 import type { CarrierId } from '@inth/sdk/ui/utils/envelope-surface';
 import {
+	createContext,
 	useCallback,
 	useContext,
 	useEffect,
@@ -52,6 +53,16 @@ import { useUIConfig } from '~/use-ui-config';
 
 import { sessionParts } from './links';
 import { ConsentRequiredLinks } from './required-links';
+
+/**
+ * Set by an external host (such as Astro's dialog island via
+ * `@inth/react/consent-dialog`) that already renders the page's required
+ * persistent links, so `InthProvider`'s `SessionSurfaceBridge` does not mount
+ * a duplicate `<nav data-testid="consent-persistent-links">`.
+ *
+ * @internal
+ */
+export const ExternalSessionHostContext = createContext(false);
 
 export interface ConsentSessionProviderProps {
 	/**
@@ -385,6 +396,7 @@ const StableSessionSurfaceProvider = ({
 	);
 	const surface = firstPaintSurface ?? liveSurface;
 	const deferred = useContext(DeferredSessionContext);
+	const externalHost = useContext(ExternalSessionHostContext);
 	const setDeferredStyle = deferred?.setStyle;
 	const policyAppearanceCSS = useMemo(
 		() =>
@@ -418,7 +430,7 @@ const StableSessionSurfaceProvider = ({
 				/>
 			)}
 			{children}
-			{surface !== null && !shared ? (
+			{surface !== null && !shared && !externalHost ? (
 				<ConsentRequiredLinks surface={surface} />
 			) : null}
 		</SessionSurfaceContext.Provider>

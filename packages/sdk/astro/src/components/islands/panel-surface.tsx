@@ -3,6 +3,7 @@
  */
 
 import { InthProvider, OptOutConfirmation } from '@inth/react';
+import { ConsentDialogHost } from '@inth/react/consent-dialog';
 import { ConsentSessionProvider } from '@inth/react/headless';
 import type { ReactConsentSession } from '@inth/react/headless';
 import type { LegalLinks } from '@inth/sdk/engine';
@@ -198,12 +199,14 @@ const ConsentDialogSurface = ({
 		);
 	}
 	return (
-		<InthProvider
-			runtime={runtime}
-			options={options}
-		>
-			{surface}
-		</InthProvider>
+		<ConsentDialogHost>
+			<InthProvider
+				runtime={runtime}
+				options={options}
+			>
+				{surface}
+			</InthProvider>
+		</ConsentDialogHost>
 	);
 };
 
