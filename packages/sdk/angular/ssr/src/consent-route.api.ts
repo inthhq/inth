@@ -264,17 +264,15 @@ export const createConsentRoute = function createConsentRoute(
 	checkRelativeLoop('manifestUrl', manifestUrl, routePrefix);
 
 	const trust = options.trustForwardedHeaders === true;
-	const proxyConfig: ConsentProxyOptions | false = options.proxy
-		? {
-				...(typeof options.proxy === 'object' ? options.proxy : {}),
-				paths: [
-					...V3_PROXY_PATHS,
-					...(typeof options.proxy === 'object'
-						? (options.proxy.paths ?? [])
-						: []),
-				],
-			}
-		: false;
+	let proxyConfig: ConsentProxyOptions | false = false;
+	if (options.proxy) {
+		const extraProxy =
+			typeof options.proxy === 'object' ? options.proxy : undefined;
+		proxyConfig = {
+			...extraProxy,
+			paths: [...V3_PROXY_PATHS, ...(extraProxy?.paths ?? [])],
+		};
+	}
 	const proxyHandler = proxyConfig
 		? createConsentRouteHandler({
 				adapter: ADAPTER,
@@ -379,6 +377,113 @@ export const createConsentRoute = function createConsentRoute(
 		return parsed;
 	};
 
+	const answerManifest = async (request: Request): Promise<Response> => {
+		try {
+			const manifest = await loadManifest(request);
+			return Response.json(manifest);
+		} catch (error) {
+			return Response.json(
+				{ error: error instanceof Error ? error.message : String(error) },
+				{ status: 502 }
+			);
+		}
+	};
+
+	const answerWording = async (
+		request: Request,
+		url: URL,
+		method: string
+	): Promise<Response> => {
+		const lang = url.searchParams.get('lang') ?? undefined;
+		const inline = pickWording(options.wording, lang, 'en');
+		if (inline) {
+			return Response.json(inline);
+		}
+		const base = resolveUpstreamBase(request);
+		if (!base) {
+			return Response.json({ error: 'Not found' }, { status: 404 });
+		}
+		const response = await fetchImpl(
+			`${base}${V3_ROUTES.wording}${url.search}`,
+			{ method }
+		);
+		return new Response(response.body, {
+			headers: response.headers,
+			status: response.status,
+		});
+	};
+
+	const answerInit = async (
+		request: Request,
+		url: URL,
+		method: string
+	): Promise<Response> => {
+		try {
+			const manifest = await loadManifest(request);
+			const territory = territoryFromHeaders(request.headers);
+			const age =
+				parseAgeParam(url.searchParams.get('age') ?? 'unknown') ?? 'unknown';
+			const cell = manifestAgeCell(age, manifest.ageBounds);
+			const policyHash = lookupManifest(manifest, territory, age);
+			const lang = url.searchParams.get('lang') ?? undefined;
+			const wording = await loadWording(request, manifest, lang);
+			if (cell && policyHash && wording) {
+				const at = new Date().toISOString();
+				const body = initFromManifest(manifest, {
+					policyHash,
+					resolution: {
+						age: {
+							input: age,
+							source: age === 'unknown' ? 'none' : 'site',
+						},
+						at,
+						packs: [],
+						place: { source: territory ? 'cdn' : 'none', territory },
+						registration: url.searchParams.get('b') ? 'unknown' : 'none',
+					},
+					serverTime: at,
+					wording,
+				});
+				return Response.json(body, {
+					headers: { 'cache-control': 'private, no-store' },
+				});
+			}
+		} catch {
+			// Fall through to upstream `/v1/consent/init` when available.
+		}
+		const base = resolveUpstreamBase(request);
+		if (!base) {
+			return Response.json(
+				{ error: `${ADAPTER}: unable to resolve init` },
+				{ status: 502 }
+			);
+		}
+		const upstreamHeaders = new Headers();
+		for (const name of [
+			'accept',
+			'accept-language',
+			'x-inth-country',
+			'x-inth-region',
+			'x-vercel-ip-country',
+			'x-vercel-ip-country-region',
+			'cf-ipcountry',
+			'x-inth-test-context',
+		]) {
+			const value = request.headers.get(name);
+			if (value) {
+				upstreamHeaders.set(name, value);
+			}
+		}
+		const upstream = await fetchImpl(`${base}${V3_ROUTES.init}${url.search}`, {
+			headers: upstreamHeaders,
+			method,
+		});
+		return new Response(upstream.body, {
+			headers: upstream.headers,
+			status: upstream.status,
+		});
+	};
+
 	const answer = async function answer(
 		request: Request,
 		forwarding?: () => ConsentProxyForwarding
@@ -394,7 +499,9 @@ export const createConsentRoute = function createConsentRoute(
 		for (const candidate of [projectUrl, manifestUrl]) {
 			if (candidate && isRequestLoop(candidate, routePrefix, site)) {
 				return Response.json(
-					{ error: `${ADAPTER}: upstream ${candidate} loops back to ${routePrefix}.` },
+					{
+						error: `${ADAPTER}: upstream ${candidate} loops back to ${routePrefix}.`,
+					},
 					{ status: 500 }
 				);
 			}
@@ -404,101 +511,13 @@ export const createConsentRoute = function createConsentRoute(
 		const readable = READ_METHODS.has(method);
 
 		if (readable && path === MANIFEST_PATH) {
-			try {
-				const manifest = await loadManifest(request);
-				return Response.json(manifest);
-			} catch (error) {
-				return Response.json(
-					{ error: error instanceof Error ? error.message : String(error) },
-					{ status: 502 }
-				);
-			}
+			return await answerManifest(request);
 		}
-
 		if (readable && path === WORDING_PATH) {
-			const lang = url.searchParams.get('lang') ?? undefined;
-			const inline = pickWording(options.wording, lang, 'en');
-			if (inline) {
-				return Response.json(inline);
-			}
-			const base = resolveUpstreamBase(request);
-			if (!base) {
-				return Response.json({ error: 'Not found' }, { status: 404 });
-			}
-			const response = await fetchImpl(
-				`${base}${V3_ROUTES.wording}${url.search}`,
-				{ method }
-			);
-			return new Response(response.body, {
-				headers: response.headers,
-				status: response.status,
-			});
+			return await answerWording(request, url, method);
 		}
-
 		if (readable && (path === '' || path === INIT_PATH)) {
-			try {
-				const manifest = await loadManifest(request);
-				const territory = territoryFromHeaders(request.headers);
-				const age = parseAgeParam(url.searchParams.get('age') ?? 'unknown') ?? 'unknown';
-				const cell = manifestAgeCell(age, manifest.ageBounds);
-				const policyHash = lookupManifest(manifest, territory, age);
-				const lang = url.searchParams.get('lang') ?? undefined;
-				const wording = await loadWording(request, manifest, lang);
-				if (cell && policyHash && wording) {
-					const at = new Date().toISOString();
-					const body = initFromManifest(manifest, {
-						policyHash,
-						resolution: {
-							age: {
-								input: age,
-								source: age === 'unknown' ? 'none' : 'site',
-							},
-							at,
-							packs: [],
-							place: { source: territory ? 'cdn' : 'none', territory },
-							registration: url.searchParams.get('b') ? 'unknown' : 'none',
-						},
-						serverTime: at,
-						wording,
-					});
-					return Response.json(body, {
-						headers: { 'cache-control': 'private, no-store' },
-					});
-				}
-			} catch {
-				// Fall through to upstream `/v1/consent/init` when available.
-			}
-			const base = resolveUpstreamBase(request);
-			if (!base) {
-				return Response.json(
-					{ error: `${ADAPTER}: unable to resolve init` },
-					{ status: 502 }
-				);
-			}
-			const upstreamHeaders = new Headers();
-			for (const name of [
-				'accept',
-				'accept-language',
-				'x-inth-country',
-				'x-inth-region',
-				'x-vercel-ip-country',
-				'x-vercel-ip-country-region',
-				'cf-ipcountry',
-				'x-inth-test-context',
-			]) {
-				const value = request.headers.get(name);
-				if (value) {
-					upstreamHeaders.set(name, value);
-				}
-			}
-			const upstream = await fetchImpl(
-				`${base}${V3_ROUTES.init}${url.search}`,
-				{ headers: upstreamHeaders, method }
-			);
-			return new Response(upstream.body, {
-				headers: upstream.headers,
-				status: upstream.status,
-			});
+			return await answerInit(request, url, method);
 		}
 
 		if (!proxyHandler) {

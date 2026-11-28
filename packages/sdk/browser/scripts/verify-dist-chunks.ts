@@ -57,7 +57,10 @@ const isNode = (value: unknown): value is AstNode =>
 	value !== null &&
 	typeof (value as { type?: unknown }).type === 'string';
 
-const walk = (node: AstNode, visit: (current: AstNode) => boolean | void): void => {
+const walk = (
+	node: AstNode,
+	visit: (current: AstNode) => boolean | undefined
+): void => {
 	if (visit(node) === false) {
 		return;
 	}
@@ -83,7 +86,7 @@ const collectPatternNames = (pattern: unknown, target: Set<string>): void => {
 			if (typeof pattern.name === 'string') {
 				target.add(pattern.name);
 			}
-			return;
+			break;
 		case 'ObjectPattern':
 			for (const prop of (pattern.properties as unknown[]) ?? []) {
 				if (isNode(prop)) {
@@ -93,20 +96,20 @@ const collectPatternNames = (pattern: unknown, target: Set<string>): void => {
 					);
 				}
 			}
-			return;
+			break;
 		case 'ArrayPattern':
 			for (const el of (pattern.elements as unknown[]) ?? []) {
 				collectPatternNames(el, target);
 			}
-			return;
+			break;
 		case 'AssignmentPattern':
 			collectPatternNames(pattern.left, target);
-			return;
+			break;
 		case 'RestElement':
 			collectPatternNames(pattern.argument, target);
-			return;
+			break;
 		default:
-			return;
+			break;
 	}
 };
 
@@ -170,6 +173,114 @@ const isWebpackDefineCall = (node: AstNode): boolean => {
 	);
 };
 
+const isRelativeSpecifier = (specifier: string): boolean =>
+	specifier.startsWith('./') || specifier.startsWith('../');
+
+const sourceValue = (node: AstNode): string | null =>
+	isNode(node.source) && typeof node.source.value === 'string'
+		? node.source.value
+		: null;
+
+const collectImportStatement = (
+	stmt: AstNode,
+	localBindings: Set<string>,
+	relativeImports: ChunkInfo['relativeImports']
+): void => {
+	const specifier = sourceValue(stmt) ?? '';
+	const isRelative = isRelativeSpecifier(specifier);
+	for (const spec of (stmt.specifiers as unknown[]) ?? []) {
+		if (
+			!isNode(spec) ||
+			!isNode(spec.local) ||
+			typeof spec.local.name !== 'string'
+		) {
+			continue;
+		}
+		const local = spec.local.name;
+		localBindings.add(local);
+		if (!isRelative) {
+			continue;
+		}
+		if (spec.type === 'ImportDefaultSpecifier') {
+			relativeImports.push({ imported: 'default', local, specifier });
+		} else if (spec.type === 'ImportNamespaceSpecifier') {
+			relativeImports.push({ imported: '*', local, specifier });
+		} else if (spec.type === 'ImportSpecifier') {
+			const imported = propKeyName(spec.imported) ?? local;
+			relativeImports.push({ imported, local, specifier });
+		}
+	}
+};
+
+const collectExportNamedStatement = (
+	stmt: AstNode,
+	recordDecl: (decl: unknown, exported: boolean) => void,
+	exportedNames: Set<string>,
+	reExports: ChunkInfo['reExports'],
+	localExportRefs: { local: string; exported: string }[]
+): void => {
+	const specifier = sourceValue(stmt);
+	const isRelative = specifier !== null && isRelativeSpecifier(specifier);
+	if (stmt.declaration) {
+		recordDecl(stmt.declaration, true);
+	}
+	for (const spec of (stmt.specifiers as unknown[]) ?? []) {
+		if (!isNode(spec)) {
+			continue;
+		}
+		const local = propKeyName(spec.local);
+		const exported = propKeyName(spec.exported);
+		if (!(local && exported)) {
+			continue;
+		}
+		exportedNames.add(exported);
+		if (isRelative) {
+			reExports.push({ exported, imported: local, specifier });
+		} else if (specifier === null) {
+			localExportRefs.push({ exported, local });
+		}
+	}
+};
+
+const collectWebpackDefines = (
+	ast: AstNode,
+	namespaceObjects: Map<string, Set<string>>,
+	webpackGetters: { nsName: string; propName: string; body: AstNode }[]
+): void => {
+	walk(ast, (node) => {
+		if (!isWebpackDefineCall(node)) {
+			return undefined;
+		}
+		const [nsArg, defArg] = (node.arguments as unknown[]) ?? [];
+		if (
+			!isNode(nsArg) ||
+			nsArg.type !== 'Identifier' ||
+			typeof nsArg.name !== 'string' ||
+			!isNode(defArg) ||
+			defArg.type !== 'ObjectExpression'
+		) {
+			return undefined;
+		}
+		const props = namespaceObjects.get(nsArg.name) ?? new Set<string>();
+		namespaceObjects.set(nsArg.name, props);
+		for (const prop of (defArg.properties as unknown[]) ?? []) {
+			if (!isNode(prop) || prop.type !== 'Property') {
+				continue;
+			}
+			const propName = propKeyName(prop.key);
+			if (!propName) {
+				continue;
+			}
+			props.add(propName);
+			const body = unwrapGetterBody(prop.value);
+			if (body) {
+				webpackGetters.push({ body, nsName: nsArg.name, propName });
+			}
+		}
+		return undefined;
+	});
+};
+
 const parseChunk = (filePath: string, code: string): ChunkInfo => {
 	const ast = parseAst(code) as unknown as AstNode;
 	const localBindings = new Set<string>();
@@ -222,69 +333,24 @@ const parseChunk = (filePath: string, code: string): ChunkInfo => {
 			continue;
 		}
 		if (stmt.type === 'ImportDeclaration') {
-			const specifier =
-				isNode(stmt.source) && typeof stmt.source.value === 'string'
-					? stmt.source.value
-					: '';
-			const isRelative =
-				specifier.startsWith('./') || specifier.startsWith('../');
-			for (const spec of (stmt.specifiers as unknown[]) ?? []) {
-				if (!isNode(spec) || !isNode(spec.local) || typeof spec.local.name !== 'string') {
-					continue;
-				}
-				const local = spec.local.name;
-				localBindings.add(local);
-				if (!isRelative) {
-					continue;
-				}
-				if (spec.type === 'ImportDefaultSpecifier') {
-					relativeImports.push({ imported: 'default', local, specifier });
-				} else if (spec.type === 'ImportNamespaceSpecifier') {
-					relativeImports.push({ imported: '*', local, specifier });
-				} else if (spec.type === 'ImportSpecifier') {
-					const imported = propKeyName(spec.imported) ?? local;
-					relativeImports.push({ imported, local, specifier });
-				}
-			}
+			collectImportStatement(stmt, localBindings, relativeImports);
 		} else if (stmt.type === 'ExportNamedDeclaration') {
-			const specifier =
-				isNode(stmt.source) && typeof stmt.source.value === 'string'
-					? stmt.source.value
-					: null;
-			const isRelative =
-				specifier !== null &&
-				(specifier.startsWith('./') || specifier.startsWith('../'));
-			if (stmt.declaration) {
-				recordDecl(stmt.declaration, true);
-			}
-			for (const spec of (stmt.specifiers as unknown[]) ?? []) {
-				if (!isNode(spec)) {
-					continue;
-				}
-				const local = propKeyName(spec.local);
-				const exported = propKeyName(spec.exported);
-				if (!(local && exported)) {
-					continue;
-				}
-				exportedNames.add(exported);
-				if (isRelative) {
-					reExports.push({ exported, imported: local, specifier });
-				} else if (specifier === null) {
-					localExportRefs.push({ exported, local });
-				}
-			}
+			collectExportNamedStatement(
+				stmt,
+				recordDecl,
+				exportedNames,
+				reExports,
+				localExportRefs
+			);
 		} else if (stmt.type === 'ExportDefaultDeclaration') {
 			exportedNames.add('default');
 			recordDecl(stmt.declaration, false);
 		} else if (stmt.type === 'ExportAllDeclaration') {
-			const specifier =
-				isNode(stmt.source) && typeof stmt.source.value === 'string'
-					? stmt.source.value
-					: '';
+			const specifier = sourceValue(stmt) ?? '';
 			const exported = propKeyName(stmt.exported);
 			if (exported) {
 				exportedNames.add(exported);
-			} else if (specifier.startsWith('./') || specifier.startsWith('../')) {
+			} else if (isRelativeSpecifier(specifier)) {
 				starReExports.push(specifier);
 			}
 		} else {
@@ -292,37 +358,7 @@ const parseChunk = (filePath: string, code: string): ChunkInfo => {
 		}
 	}
 
-	walk(ast, (node) => {
-		if (!isWebpackDefineCall(node)) {
-			return;
-		}
-		const args = (node.arguments as unknown[]) ?? [];
-		const [nsArg, defArg] = args;
-		if (
-			isNode(nsArg) &&
-			nsArg.type === 'Identifier' &&
-			typeof nsArg.name === 'string' &&
-			isNode(defArg) &&
-			defArg.type === 'ObjectExpression'
-		) {
-			const props = namespaceObjects.get(nsArg.name) ?? new Set<string>();
-			namespaceObjects.set(nsArg.name, props);
-			for (const prop of (defArg.properties as unknown[]) ?? []) {
-				if (!isNode(prop) || prop.type !== 'Property') {
-					continue;
-				}
-				const propName = propKeyName(prop.key);
-				if (!propName) {
-					continue;
-				}
-				props.add(propName);
-				const body = unwrapGetterBody(prop.value);
-				if (body) {
-					webpackGetters.push({ body, nsName: nsArg.name, propName });
-				}
-			}
-		}
-	});
+	collectWebpackDefines(ast, namespaceObjects, webpackGetters);
 
 	for (const ref of localExportRefs) {
 		if (!localBindings.has(ref.local) && !JS_GLOBALS.has(ref.local)) {
@@ -366,6 +402,71 @@ const resolveRelative = (fromFile: string, specifier: string): string =>
 	resolve(dirname(fromFile), specifier);
 
 const IIFE_BUNDLE = /^inth(?:\.[^.]+)?\.js$/u;
+
+const isDynamicImportThenCall = (node: AstNode): boolean =>
+	node.type === 'CallExpression' &&
+	isNode(node.callee) &&
+	node.callee.type === 'MemberExpression' &&
+	node.callee.computed === false &&
+	isNode(node.callee.property) &&
+	node.callee.property.type === 'Identifier' &&
+	node.callee.property.name === 'then' &&
+	isNode(node.callee.object) &&
+	node.callee.object.type === 'ImportExpression';
+
+const matchDynamicImportThen = (
+	node: AstNode
+): { body: AstNode | null; paramName: string; specifier: string } | null => {
+	if (!isDynamicImportThenCall(node)) {
+		return null;
+	}
+	const callee = node.callee as AstNode;
+	const importExpr = callee.object as AstNode;
+	const src = importExpr.source;
+	const [onFulfilled] = (node.arguments as unknown[]) ?? [];
+	if (
+		!isNode(src) ||
+		src.type !== 'Literal' ||
+		typeof src.value !== 'string' ||
+		!isRelativeSpecifier(src.value) ||
+		!isNode(onFulfilled) ||
+		(onFulfilled.type !== 'ArrowFunctionExpression' &&
+			onFulfilled.type !== 'FunctionExpression')
+	) {
+		return null;
+	}
+	const [param] = (onFulfilled.params as unknown[]) ?? [];
+	if (
+		!isNode(param) ||
+		param.type !== 'Identifier' ||
+		typeof param.name !== 'string'
+	) {
+		return null;
+	}
+	return {
+		body: isNode(onFulfilled.body) ? onFulfilled.body : null,
+		paramName: param.name,
+		specifier: src.value,
+	};
+};
+
+const matchStaticMemberRead = (
+	node: AstNode
+): { objName: string; propName: string } | null => {
+	if (
+		node.type !== 'MemberExpression' ||
+		node.computed !== false ||
+		!isNode(node.object) ||
+		node.object.type !== 'Identifier' ||
+		typeof node.object.name !== 'string' ||
+		!isNode(node.property) ||
+		node.property.type !== 'Identifier' ||
+		typeof node.property.name !== 'string'
+	) {
+		return null;
+	}
+	return { objName: node.object.name, propName: node.property.name };
+};
 
 /**
  * Verify every ESM chunk in `distDir` so no relative import, re-export, or
@@ -476,88 +577,54 @@ export const verifyDistChunks = function verifyDistChunks(
 		}
 
 		const dynamicTargets = new Map<string, string>();
-		const visitReads = (node: AstNode): boolean | void => {
-			if (
-				node.type === 'CallExpression' &&
-				isNode(node.callee) &&
-				node.callee.type === 'MemberExpression' &&
-				node.callee.computed === false &&
-				isNode(node.callee.property) &&
-				node.callee.property.type === 'Identifier' &&
-				node.callee.property.name === 'then' &&
-				isNode(node.callee.object) &&
-				node.callee.object.type === 'ImportExpression'
-			) {
-				const src = node.callee.object.source;
-				const [onFulfilled] = (node.arguments as unknown[]) ?? [];
-				if (
-					isNode(src) &&
-					src.type === 'Literal' &&
-					typeof src.value === 'string' &&
-					(src.value.startsWith('./') || src.value.startsWith('../')) &&
-					isNode(onFulfilled) &&
-					(onFulfilled.type === 'ArrowFunctionExpression' ||
-						onFulfilled.type === 'FunctionExpression')
-				) {
-					const [param] = (onFulfilled.params as unknown[]) ?? [];
-					if (
-						isNode(param) &&
-						param.type === 'Identifier' &&
-						typeof param.name === 'string'
-					) {
-						const target = resolveRelative(file, src.value);
-						if (!chunks.has(target)) {
-							errors.push(
-								`${file}: dynamic import \`${src.value}\` does not exist`
-							);
-						} else if (isNode(onFulfilled.body)) {
-							dynamicTargets.set(param.name, target);
-							walk(onFulfilled.body, visitReads);
-							dynamicTargets.delete(param.name);
-							return false;
-						}
-					}
+		const checkMemberRead = (objName: string, propName: string): void => {
+			if (IGNORED_NAMESPACE_PROPS.has(propName)) {
+				return;
+			}
+			const nsTarget =
+				dynamicTargets.get(objName) ?? namespaceImportTargets.get(objName);
+			if (nsTarget) {
+				const targetExports = resolveExports(nsTarget);
+				if (!targetExports.has(propName)) {
+					errors.push(
+						`${file}: namespace read \`${objName}.${propName}\` is not exported by \`${nsTarget}\``
+					);
+				}
+				return;
+			}
+			const importedNs = importedNamespaceObjectProps.get(objName);
+			if (importedNs && !importedNs.props.has(propName)) {
+				errors.push(
+					`${file}: namespace object read \`${objName}.${propName}\` is not defined on \`${importedNs.nsName}\` from \`${importedNs.sourceFile}\``
+				);
+			}
+			const localNs = info.namespaceObjects.get(objName);
+			if (localNs && !localNs.has(propName)) {
+				errors.push(
+					`${file}: local namespace read \`${objName}.${propName}\` is not defined on \`${objName}\``
+				);
+			}
+		};
+		const visitReads = (node: AstNode): boolean | undefined => {
+			const dynamic = matchDynamicImportThen(node);
+			if (dynamic) {
+				const target = resolveRelative(file, dynamic.specifier);
+				if (!chunks.has(target)) {
+					errors.push(
+						`${file}: dynamic import \`${dynamic.specifier}\` does not exist`
+					);
+				} else if (dynamic.body) {
+					dynamicTargets.set(dynamic.paramName, target);
+					walk(dynamic.body, visitReads);
+					dynamicTargets.delete(dynamic.paramName);
+					return false;
 				}
 			}
-
-			if (
-				node.type === 'MemberExpression' &&
-				node.computed === false &&
-				isNode(node.object) &&
-				node.object.type === 'Identifier' &&
-				typeof node.object.name === 'string' &&
-				isNode(node.property) &&
-				node.property.type === 'Identifier' &&
-				typeof node.property.name === 'string'
-			) {
-				const objName = node.object.name;
-				const propName = node.property.name;
-				if (!IGNORED_NAMESPACE_PROPS.has(propName)) {
-					const nsTarget =
-						dynamicTargets.get(objName) ?? namespaceImportTargets.get(objName);
-					if (nsTarget) {
-						const targetExports = resolveExports(nsTarget);
-						if (!targetExports.has(propName)) {
-							errors.push(
-								`${file}: namespace read \`${objName}.${propName}\` is not exported by \`${nsTarget}\``
-							);
-						}
-					} else {
-						const importedNs = importedNamespaceObjectProps.get(objName);
-						if (importedNs && !importedNs.props.has(propName)) {
-							errors.push(
-								`${file}: namespace object read \`${objName}.${propName}\` is not defined on \`${importedNs.nsName}\` from \`${importedNs.sourceFile}\``
-							);
-						}
-						const localNs = info.namespaceObjects.get(objName);
-						if (localNs && !localNs.has(propName)) {
-							errors.push(
-								`${file}: local namespace read \`${objName}.${propName}\` is not defined on \`${objName}\``
-							);
-						}
-					}
-				}
+			const member = matchStaticMemberRead(node);
+			if (member) {
+				checkMemberRead(member.objName, member.propName);
 			}
+			return undefined;
 		};
 		walk(info.ast, visitReads);
 	}

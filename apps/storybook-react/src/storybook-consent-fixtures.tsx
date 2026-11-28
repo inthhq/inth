@@ -182,16 +182,22 @@ const useSessionOptions = function useSessionOptions(
 	const territory = territoryFor(rules, rest.overrides);
 	const iab = rules?.iab ?? false;
 	const sessionKey = sessionOptions ? JSON.stringify(sessionOptions) : null;
-	const latestSessionOptions = useRef(sessionOptions);
-	latestSessionOptions.current = sessionOptions;
-	const contract = useMemo(() => {
-		if (sessionKey !== null && latestSessionOptions.current) {
-			return createStorybookSessionContract(latestSessionOptions.current);
-		}
-		return policyPacks({
-			transport: createSessionTestingTransport({ iab, territory }),
-		});
-	}, [iab, sessionKey, territory]);
+	const contractKey = `${iab}:${territory}:${sessionKey ?? ''}`;
+	const buildContract = () =>
+		sessionOptions
+			? createStorybookSessionContract(sessionOptions)
+			: policyPacks({
+					transport: createSessionTestingTransport({ iab, territory }),
+				});
+	const [cached, setCached] = useState(() => ({
+		contract: buildContract(),
+		key: contractKey,
+	}));
+	let { contract } = cached;
+	if (cached.key !== contractKey) {
+		contract = buildContract();
+		setCached({ contract, key: contractKey });
+	}
 	if (sessionOptions) {
 		const gpc =
 			sessionOptions.gpc ??

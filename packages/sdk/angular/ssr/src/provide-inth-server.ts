@@ -133,32 +133,30 @@ const isOwnRoutePath = (url: string, prefix: string): boolean => {
 	return path === prefix || path.startsWith(`${prefix}/`);
 };
 
-const withTimeout = <Value>(
+const withTimeout = async <Value>(
 	task: Promise<Value>,
 	timeoutMs: number | false | undefined
 ): Promise<Value> => {
 	if (timeoutMs === false || timeoutMs === Number.POSITIVE_INFINITY) {
-		return task;
+		return await task;
 	}
 	const ms =
 		timeoutMs === undefined || !Number.isFinite(timeoutMs) || timeoutMs < 0
 			? DEFAULT_TIMEOUT_MS
 			: timeoutMs;
-	return new Promise<Value>((resolve, reject) => {
-		const timer = setTimeout(() => {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const timeout = new Promise<never>((_resolve, reject) => {
+		timer = setTimeout(() => {
 			reject(new Error(`@inth/angular: first paint timed out after ${ms}ms`));
 		}, ms);
-		task.then(
-			(value) => {
-				clearTimeout(timer);
-				resolve(value);
-			},
-			(error) => {
-				clearTimeout(timer);
-				reject(error);
-			}
-		);
 	});
+	try {
+		return await Promise.race([task, timeout]);
+	} finally {
+		if (timer !== undefined) {
+			clearTimeout(timer);
+		}
+	}
 };
 
 const buildRequestHeaders = function buildRequestHeaders(
@@ -228,7 +226,7 @@ const resolveBackendTarget = function resolveBackendTarget(
 	options: InthServerOptions,
 	request: Request | null
 ): { backendURL: string; fetch: FetchLike } | null {
-	const route = options.route;
+	const {route} = options;
 	if (route && !isAbsoluteUrl(projectUrl)) {
 		if (isOwnRoutePath(projectUrl, route.routePrefix)) {
 			const localFetch: ManifestFetch = route.localFetchFor(request);
@@ -258,6 +256,75 @@ const resolveBackendTarget = function resolveBackendTarget(
 	};
 };
 
+const headerCountry = (request: Request | null): string | null =>
+	request?.headers.get('x-vercel-ip-country') ??
+	request?.headers.get('cf-ipcountry') ??
+	null;
+
+const buildTestingServerTransport = (
+	provider: InthProviderOptions,
+	mode: Extract<NonNullable<InthProviderOptions['mode']>, { type: 'testing' }>,
+	options: InthServerOptions,
+	request: Request | null,
+	shared: boolean
+): V2Transport => {
+	assertNotProduction('@inth/angular/testing');
+	const country =
+		options.country ??
+		provider.overrides?.country ??
+		mode.country ??
+		(shared ? null : headerCountry(request));
+	const region =
+		options.region ??
+		provider.overrides?.region ??
+		mode.region ??
+		(shared ? null : request?.headers.get('x-vercel-ip-country-region'));
+	const territory =
+		mode.territory === undefined
+			? territoryOf(country, region)
+			: mode.territory;
+	return createSessionTestingTransport({
+		iab: mode.iab ?? isIABConfigured(provider.iab),
+		now: mode.now,
+		presentation: mode.presentation,
+		purposes: mode.purposes,
+		territory,
+	});
+};
+
+const buildManifestServerTransport = (
+	provider: InthProviderOptions,
+	mode: Extract<NonNullable<InthProviderOptions['mode']>, { type: 'manifest' }>,
+	options: InthServerOptions,
+	request: Request | null,
+	target: { backendURL: string; fetch: FetchLike },
+	headers: Record<string, string>
+): V2Transport => {
+	const country =
+		options.country ??
+		provider.overrides?.country ??
+		mode.inputs?.country ??
+		headerCountry(request);
+	const region =
+		options.region ??
+		provider.overrides?.region ??
+		mode.inputs?.region ??
+		request?.headers.get('x-vercel-ip-country-region');
+	const territory =
+		mode.territory === undefined
+			? (territoryOf(country, region) ?? undefined)
+			: mode.territory;
+	const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
+		backendURL: target.backendURL,
+		fetch: (mode.fetch as FetchLike | undefined) ?? target.fetch,
+		headers: { ...mode.headers, ...headers },
+	};
+	if (territory !== undefined) {
+		manifestOptions.territory = territory;
+	}
+	return createManifestTransport(manifestOptions);
+};
+
 const buildServerTransport = function buildServerTransport(
 	provider: InthProviderOptions,
 	options: InthServerOptions,
@@ -273,29 +340,7 @@ const buildServerTransport = function buildServerTransport(
 	}
 	const { mode } = provider;
 	if (mode?.type === 'testing') {
-		assertNotProduction('@inth/angular/testing');
-		const country =
-			options.country ??
-			provider.overrides?.country ??
-			mode.country ??
-			(!shared ? request?.headers.get('x-vercel-ip-country') : null) ??
-			(!shared ? request?.headers.get('cf-ipcountry') : null);
-		const region =
-			options.region ??
-			provider.overrides?.region ??
-			mode.region ??
-			(!shared ? request?.headers.get('x-vercel-ip-country-region') : null);
-		const territory =
-			mode.territory !== undefined
-				? mode.territory
-				: territoryOf(country, region);
-		return createSessionTestingTransport({
-			iab: mode.iab ?? isIABConfigured(provider.iab),
-			now: mode.now,
-			presentation: mode.presentation,
-			purposes: mode.purposes,
-			territory,
-		});
+		return buildTestingServerTransport(provider, mode, options, request, shared);
 	}
 	if (shared) {
 		return null;
@@ -313,27 +358,14 @@ const buildServerTransport = function buildServerTransport(
 	}
 	const headers = buildUpstreamHeaders(request, options, shared);
 	if (mode?.type === 'manifest') {
-		const country =
-			options.country ??
-			provider.overrides?.country ??
-			mode.inputs?.country ??
-			request?.headers.get('x-vercel-ip-country') ??
-			request?.headers.get('cf-ipcountry');
-		const region =
-			options.region ??
-			provider.overrides?.region ??
-			mode.inputs?.region ??
-			request?.headers.get('x-vercel-ip-country-region');
-		const territory =
-			mode.territory !== undefined
-				? mode.territory
-				: (territoryOf(country, region) ?? undefined);
-		return createManifestTransport({
-			backendURL: target.backendURL,
-			fetch: (mode.fetch as FetchLike | undefined) ?? target.fetch,
-			headers: { ...mode.headers, ...headers },
-			...(territory !== undefined ? { territory } : {}),
-		});
+		return buildManifestServerTransport(
+			provider,
+			mode,
+			options,
+			request,
+			target,
+			headers
+		);
 	}
 	return createV2Transport({
 		backendURL: target.backendURL,
@@ -363,25 +395,27 @@ const resolveServerFirstPaint = async function resolveServerFirstPaint(
 	}
 	const now = shared ? undefined : Date.now();
 	const resolvePaint = options.firstPaint ?? resolveFirstPaint;
-	const paint = await withTimeout(
-		resolvePaint({
-			...(firstPaintInput?.age !== undefined
-				? { age: firstPaintInput.age }
-				: {}),
-			...(provider.experiment ? { experiment: provider.experiment } : {}),
-			headers: buildRequestHeaders(request, options, shared),
-			language: options.language ?? provider.overrides?.language,
-			...(now !== undefined ? { now } : {}),
-			...(firstPaintInput?.registration
-				? { registration: firstPaintInput.registration }
-				: {}),
-			...(firstPaintInput?.state && !shared
-				? { state: firstPaintInput.state }
-				: {}),
-			transport,
-		}),
-		options.timeoutMs
-	);
+	const paintOptions: Parameters<typeof resolveFirstPaint>[0] = {
+		headers: buildRequestHeaders(request, options, shared),
+		language: options.language ?? provider.overrides?.language,
+		transport,
+	};
+	if (firstPaintInput?.age !== undefined) {
+		paintOptions.age = firstPaintInput.age;
+	}
+	if (provider.experiment) {
+		paintOptions.experiment = provider.experiment;
+	}
+	if (now !== undefined) {
+		paintOptions.now = now;
+	}
+	if (firstPaintInput?.registration) {
+		paintOptions.registration = firstPaintInput.registration;
+	}
+	if (firstPaintInput?.state && !shared) {
+		paintOptions.state = firstPaintInput.state;
+	}
+	const paint = await withTimeout(resolvePaint(paintOptions), options.timeoutMs);
 	return ɵtoFirstPaintBoot(paint, { now });
 };
 

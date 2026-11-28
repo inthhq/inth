@@ -69,7 +69,6 @@ import {
 import { sessionParts } from './session-parts';
 import type { SessionSurface, VueConsentSession } from './session-surface';
 import type {
-	RuntimeConsentConfig,
 	VueConsentContextOptions,
 	VueConsentKernelContext,
 	VueIABHost,

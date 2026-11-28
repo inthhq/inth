@@ -209,7 +209,7 @@ export const assertFocusTrap = async function assertFocusTrap(
  * switch rings its `.track` child and the accordion rings the enclosing
  * `.item` via `:has()` — and would false-fail this assertion.
  */
-export const assertVisibleFocusIndicator = async function assertVisibleFocusIndicator(
+export const assertVisibleFocusIndicator = function assertVisibleFocusIndicator(
 	root: ParentNode,
 	testId: string
 ): Promise<void> {
@@ -218,7 +218,7 @@ export const assertVisibleFocusIndicator = async function assertVisibleFocusIndi
 	) as HTMLElement | null;
 	expect(element, `element [data-testid="${testId}"] not found`).not.toBeNull();
 	if (!element) {
-		return;
+		return Promise.resolve();
 	}
 
 	element.focus();
@@ -245,4 +245,5 @@ export const assertVisibleFocusIndicator = async function assertVisibleFocusIndi
 		changed,
 		`[data-testid="${testId}"] must render a visible focus indicator (outline or box-shadow must differ from the unfocused state)`
 	).toBe(true);
+	return Promise.resolve();
 };

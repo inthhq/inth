@@ -36,18 +36,8 @@ import type {
 import { templateSetHash } from '@inth/policy-packs/wording';
 import type { WordingTemplateSet } from '@inth/policy-packs/wording';
 
-import {
-	V3_FALLBACK_TERRITORY,
-	type V3CommandBatch,
-	type V3CommandsResponse,
-	type V3ImpressionRequest,
-	type V3InitOutput,
-	type V3Manifest,
-	type V3Policy,
-	type V3State,
-	type V3StateResponse,
-	type V3Wording,
-} from '../src/api/v3';
+import { V3_FALLBACK_TERRITORY } from '../src/api/v3';
+import type { V3CommandBatch, V3CommandsResponse, V3ImpressionRequest, V3InitOutput, V3Manifest, V3Policy, V3State, V3StateResponse, V3Wording } from '../src/api/v3';
 
 const OPTIONAL_PURPOSES: readonly Purpose[] = [
 	'functionality',

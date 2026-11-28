@@ -25,17 +25,8 @@ import {
 } from '@inth/policy-packs/testing';
 import type { Scenario } from '@inth/policy-packs/testing';
 import type { Pack } from '@inth/policy-packs/types';
-import {
-	ConsentRequestError,
-	createConsentSession,
-	createSessionClock,
-	RECORD_V4_KEY,
-	type ConsentSession,
-	type ConsentSessionOptions,
-	type PressResult,
-	type SessionCapture,
-	type V2Transport,
-} from '@inth/sdk/session';
+import { ConsentRequestError, createConsentSession, createSessionClock, RECORD_V4_KEY } from '@inth/sdk/session';
+import type { ConsentSession, ConsentSessionOptions, PressResult, SessionCapture, V2Transport } from '@inth/sdk/session';
 
 import {
 	createFixtureBackend,
@@ -418,7 +409,7 @@ const createCaseRunner = function createCaseRunner(
 	const now = () => clock.ms;
 	const property =
 		options.property === undefined ? 'shop.example' : options.property;
-	const subjectId = options.subjectId;
+	const {subjectId} = options;
 	const autoFlush = options.autoFlush ?? true;
 	const uuidPrefix = options.uuidPrefix ?? 'id';
 	const backend = createFixtureBackend({
@@ -627,37 +618,40 @@ const createCaseRunner = function createCaseRunner(
 			}
 			return uuid();
 		};
-		return createConsentSession({
+		const sessionConfig: Parameters<typeof createConsentSession>[0] = {
 			autoFlush,
 			clock: createSessionClock({ monotonic: now, wallClock: now }),
 			contract: 2,
 			cookie: null,
-			...(options.experiment !== undefined
-				? { experiment: options.experiment }
-				: {}),
 			indexedDB: null,
 			locks,
-			...(refreshQueue !== undefined
-				? {
-						onIdentityTokenExpired: async () =>
-							refreshQueue.length > 0 ? (refreshQueue.shift() ?? null) : null,
-					}
-				: {}),
 			property,
-			...(options.randomValue !== undefined
-				? { random: () => options.randomValue as number }
-				: {}),
 			readGpc: () => false,
 			sdk: FIXTURE_SDK,
 			setTimer: null,
 			storage: store,
 			storageEvents: null,
-			...(subjectId !== undefined ? { subjectId } : {}),
 			transport: recordingTransport,
 			uuid: sessionUuid,
 			writeV3Projection: false,
 			...extra,
-		});
+		};
+		if (options.experiment !== undefined) {
+			sessionConfig.experiment = options.experiment;
+		}
+		if (refreshQueue !== undefined) {
+			sessionConfig.onIdentityTokenExpired = () =>
+				Promise.resolve(
+					refreshQueue.length > 0 ? (refreshQueue.shift() ?? null) : null
+				);
+		}
+		if (options.randomValue !== undefined) {
+			sessionConfig.random = () => options.randomValue as number;
+		}
+		if (subjectId !== undefined) {
+			sessionConfig.subjectId = subjectId;
+		}
+		return createConsentSession(sessionConfig);
 	};
 
 	let session = makeSession();
@@ -665,12 +659,22 @@ const createCaseRunner = function createCaseRunner(
 	const liftRequests = new Map<string, string>();
 	const steps: SessionParityStep[] = [];
 
+	const compareKeys = (a: string, b: string): number => {
+		if (a < b) {
+			return -1;
+		}
+		if (a > b) {
+			return 1;
+		}
+		return 0;
+	};
+
 	const snapshotExpected = (
 		pressResult?: PressResult
 	): SessionParityStep['expected'] => {
 		const gates: SessionParityStep['expected']['gates'] = {};
 		for (const [key, result] of [...session.gates.entries()].sort(([a], [b]) =>
-			a < b ? -1 : a > b ? 1 : 0
+			compareKeys(a, b)
 		)) {
 			gates[key] = {
 				nextChangeAt: result.nextChangeAt,
@@ -702,6 +706,126 @@ const createCaseRunner = function createCaseRunner(
 				: null;
 		}
 		return expected;
+	};
+
+	const resolveLiftRequestId = (
+		requestId: string | undefined,
+		requestIdFrom: string | undefined
+	): string =>
+		requestId ?? (requestIdFrom ? liftRequests.get(requestIdFrom) : undefined) ?? '';
+
+	const runPressOrSaveAction = async (
+		action: Extract<
+			SessionParityAction,
+			{ type: 'press' | 'save' | 'dismiss' | 'acknowledge' | 'confirm' | 'cancel' }
+		>
+	): Promise<PressResult | undefined> => {
+		switch (action.type) {
+			case 'press': {
+				const view = action.useCapture
+					? captures.get(action.useCapture)
+					: undefined;
+				const pressResult = await session.press(action.control, {
+					lift: action.lift,
+					right: action.right,
+					source: action.source,
+					value: action.value,
+					view,
+					viewRevision: action.viewRevision,
+				});
+				if (pressResult.ok && pressResult.confirmationRequired) {
+					liftRequests.set(
+						action.right ?? action.control,
+						pressResult.confirmationRequired.requestId
+					);
+				}
+				return pressResult;
+			}
+			case 'save': {
+				const view = action.useCapture
+					? captures.get(action.useCapture)
+					: undefined;
+				return await session.save({
+					source: action.source,
+					view,
+					viewRevision: action.viewRevision,
+				});
+			}
+			case 'dismiss':
+				return await session.dismiss(action.how, {
+					source: action.source,
+				});
+			case 'acknowledge':
+				return await session.acknowledge({ source: action.source });
+			case 'confirm':
+				return await session.confirm(
+					resolveLiftRequestId(action.requestId, action.requestIdFrom),
+					{ source: action.source }
+				);
+			case 'cancel':
+				session.cancel(
+					resolveLiftRequestId(action.requestId, action.requestIdFrom)
+				);
+				return undefined;
+			default:
+				return undefined;
+		}
+	};
+
+	const runStepAction = async (
+		action: SessionParityAction
+	): Promise<PressResult | undefined> => {
+		switch (action.type) {
+			case 'start':
+				await session.start();
+				if (options.experiment !== undefined) {
+					await new Promise<void>((_resolve) => {
+						setTimeout(_resolve, 0);
+					});
+				}
+				return undefined;
+			case 'capture': {
+				const cap = session.capture();
+				if (cap === null) {
+					throw new Error(`${name}: capture(${action.name}) was null`);
+				}
+				captures.set(action.name, cap);
+				return undefined;
+			}
+			case 'press':
+			case 'save':
+			case 'dismiss':
+			case 'acknowledge':
+			case 'confirm':
+			case 'cancel':
+				return await runPressOrSaveAction(action);
+			case 'set':
+				session.set(action.control, action.value);
+				return undefined;
+			case 'flush':
+				await session.flush();
+				return undefined;
+			case 'advance':
+				clock.ms += action.ms;
+				return undefined;
+			case 'identify':
+				await session.identify(action.identityToken);
+				return undefined;
+			case 'setLanguage':
+				await session.setLanguage(action.language ?? undefined);
+				return undefined;
+			case 'reload':
+				session.dispose();
+				session = makeSession({
+					autoFlush: action.autoFlush ?? autoFlush,
+				});
+				return undefined;
+			case 'clear':
+				await session.clear();
+				return undefined;
+			default:
+				return undefined;
+		}
 	};
 
 	return {
@@ -736,110 +860,7 @@ const createCaseRunner = function createCaseRunner(
 		async step(action, before) {
 			currentExchanges = [];
 			before?.();
-			let pressResult: PressResult | undefined;
-			switch (action.type) {
-				case 'start':
-					await session.start();
-					if (options.experiment !== undefined) {
-						await new Promise<void>((resolveTick) => {
-							setTimeout(resolveTick, 0);
-						});
-					}
-					break;
-				case 'capture': {
-					const cap = session.capture();
-					if (cap === null) {
-						throw new Error(`${name}: capture(${action.name}) was null`);
-					}
-					captures.set(action.name, cap);
-					break;
-				}
-				case 'press': {
-					const view = action.useCapture
-						? captures.get(action.useCapture)
-						: undefined;
-					pressResult = await session.press(action.control, {
-						lift: action.lift,
-						right: action.right,
-						source: action.source,
-						value: action.value,
-						view,
-						viewRevision: action.viewRevision,
-					});
-					if (pressResult.ok && pressResult.confirmationRequired) {
-						liftRequests.set(
-							action.right ?? action.control,
-							pressResult.confirmationRequired.requestId
-						);
-					}
-					break;
-				}
-				case 'set':
-					session.set(action.control, action.value);
-					break;
-				case 'save': {
-					const view = action.useCapture
-						? captures.get(action.useCapture)
-						: undefined;
-					pressResult = await session.save({
-						source: action.source,
-						view,
-						viewRevision: action.viewRevision,
-					});
-					break;
-				}
-				case 'dismiss':
-					pressResult = await session.dismiss(action.how, {
-						source: action.source,
-					});
-					break;
-				case 'acknowledge':
-					pressResult = await session.acknowledge({ source: action.source });
-					break;
-				case 'confirm': {
-					const requestId =
-						action.requestId ??
-						(action.requestIdFrom
-							? liftRequests.get(action.requestIdFrom)
-							: undefined) ??
-						'';
-					pressResult = await session.confirm(requestId, {
-						source: action.source,
-					});
-					break;
-				}
-				case 'cancel': {
-					const requestId =
-						action.requestId ??
-						(action.requestIdFrom
-							? liftRequests.get(action.requestIdFrom)
-							: undefined) ??
-						'';
-					session.cancel(requestId);
-					break;
-				}
-				case 'flush':
-					await session.flush();
-					break;
-				case 'advance':
-					clock.ms += action.ms;
-					break;
-				case 'identify':
-					await session.identify(action.identityToken);
-					break;
-				case 'setLanguage':
-					await session.setLanguage(action.language ?? undefined);
-					break;
-				case 'reload':
-					session.dispose();
-					session = makeSession({
-						autoFlush: action.autoFlush ?? autoFlush,
-					});
-					break;
-				case 'clear':
-					await session.clear();
-					break;
-			}
+			const pressResult = await runStepAction(action);
 			const recorded: SessionParityStep = {
 				action: clone(action),
 				exchanges: currentExchanges,
@@ -964,28 +985,28 @@ export const buildSessionParityCases =
 			let refuseOnce = true;
 			const r = createCaseRunner('refused-part', consentScenario, {
 				autoFlush: false,
-				onCommands: async (batch, next) => {
-					if (refuseOnce) {
-						refuseOnce = false;
-						const [first, ...rest] = batch.commands;
-						if (first && rest.length > 0) {
-							// Apply rest normally, refuse first
-							const partial = await next({ ...batch, commands: rest });
-							return {
-								results: [
-									{
-										code: 'invalid_command',
-										idempotencyKey: first.idempotencyKey,
-										status: 'refused',
-									},
-									...partial.results,
-								],
-								state: partial.state,
-							};
+					onCommands: async (batch, forward) => {
+						if (refuseOnce) {
+							refuseOnce = false;
+							const [first, ...rest] = batch.commands;
+							if (first && rest.length > 0) {
+								// Apply rest normally, refuse first
+								const partial = await forward({ ...batch, commands: rest });
+								return {
+									results: [
+										{
+											code: 'invalid_command',
+											idempotencyKey: first.idempotencyKey,
+											status: 'refused',
+										},
+										...partial.results,
+									],
+									state: partial.state,
+								};
+							}
 						}
-					}
-					return next(batch);
-				},
+						return await forward(batch);
+					},
 				place: 'XT',
 			});
 			await r.step({ type: 'start' });
@@ -1272,19 +1293,19 @@ export const buildSessionParityCases =
 				{
 					autoFlush: false,
 					identityTokenRefreshes: [freshStateJwt, freshCmdJwt],
-					onCommands: async (batch, next) => {
+					onCommands: async (batch, forward) => {
 						if (failCmdOnce) {
 							failCmdOnce = false;
 							throw new ConsentRequestError(401, 'identity_token_invalid');
 						}
-						return next(batch);
+						return await forward(batch);
 					},
-					onState: async (body, next) => {
+					onState: async (body, forward) => {
 						if (failStateOnce) {
 							failStateOnce = false;
 							throw new ConsentRequestError(401, 'identity_token_invalid');
 						}
-						return next(body);
+						return await forward(body);
 					},
 					place: 'XT',
 				}
@@ -1317,11 +1338,11 @@ export const buildSessionParityCases =
 				consentScenario,
 				{
 					autoFlush: false,
-					onCommands: async (batch, next) => {
+					onCommands: async (batch, forward) => {
 						if (batch.identityToken !== undefined) {
 							throw new ConsentRequestError(401, 'identity_token_invalid');
 						}
-						return next(batch);
+						return await forward(batch);
 					},
 					place: 'XT',
 				}
@@ -1355,11 +1376,11 @@ export const buildSessionParityCases =
 				optOutTwoStepScenario,
 				{
 					autoFlush: false,
-					onCommands: async (batch, next) => {
+					onCommands: async (batch, forward) => {
 						if (batch.identityToken !== undefined) {
 							throw new ConsentRequestError(401, 'identity_token_invalid');
 						}
-						return next(batch);
+						return await forward(batch);
 					},
 					place: 'US-CA',
 				}
@@ -1393,7 +1414,7 @@ export const buildSessionParityCases =
 				optOutTwoStepScenario,
 				{
 					autoFlush: false,
-					onCommands: async (batch, next) => {
+					onCommands: async (batch, forward) => {
 						if (batch.identityToken !== undefined) {
 							throw new ConsentRequestError(
 								422,
@@ -1401,7 +1422,7 @@ export const buildSessionParityCases =
 								'known-person-not-available'
 							);
 						}
-						return next(batch);
+						return await forward(batch);
 					},
 					place: 'US-CA',
 				}
@@ -1807,11 +1828,11 @@ export const buildSessionParityCases =
 				releaseA,
 				{
 					autoFlush: false,
-					onCommands: async (batch, next) => {
+					onCommands: async (batch, forward) => {
 						if (batch.identityToken !== undefined) {
 							throw new ConsentRequestError(401, 'identity_token_invalid');
 						}
-						return next(batch);
+						return await forward(batch);
 					},
 					place: 'US-CA',
 				}
@@ -1884,7 +1905,7 @@ export const buildSessionParityCases =
 				releaseA,
 				{
 					autoFlush: false,
-					onCommands: async (batch, next) => {
+					onCommands: async (batch, forward) => {
 						if (firstCmd) {
 							firstCmd = false;
 							const [cmd] = batch.commands;
@@ -1926,7 +1947,7 @@ export const buildSessionParityCases =
 								},
 							};
 						}
-						return next(batch);
+						return await forward(batch);
 					},
 					place: 'US-CA',
 				}

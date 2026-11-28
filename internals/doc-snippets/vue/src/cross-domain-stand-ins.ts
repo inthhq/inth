@@ -4,5 +4,5 @@ import { createApp } from 'vue';
 export const app = createApp({});
 export const user = { id: 'user_1' };
 export const identityToken = 'identity-token';
-export const refreshIdentityToken = async (): Promise<string> =>
-	'refreshed-identity-token';
+export const refreshIdentityToken = (): Promise<string> =>
+	Promise.resolve('refreshed-identity-token');

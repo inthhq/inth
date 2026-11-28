@@ -134,27 +134,27 @@ const consentScenario = (
 		reaskAfter?: Period;
 		refusalMin?: Period;
 	} = {}
-): Scenario => ({
-	...(extra.reaskAfter ? { config: { reaskAfter: extra.reaskAfter } } : {}),
-	coverage: { XT: [{ effective: { from: T0 }, packs: ['xt'] }] },
-	packs: [
-		pack({
-			activities: {
-				'device-access': rule('device-access', {
-					default: extra.noticeOnly ? 'notice' : 'consent',
-				}),
-			},
-			appliesTo: ['XT'],
-			duties: [
-				...(extra.vendors
-					? [
-							{
-								id: 'vendors',
-								sources: ['law'],
-								value: { vendors: extra.vendors },
-							},
-						]
-					: []),
+): Scenario => {
+	const scenario: Scenario = {
+		coverage: { XT: [{ effective: { from: T0 }, packs: ['xt'] }] },
+		packs: [
+			pack({
+				activities: {
+					'device-access': rule('device-access', {
+						default: extra.noticeOnly ? 'notice' : 'consent',
+					}),
+				},
+				appliesTo: ['XT'],
+				duties: [
+					...(extra.vendors
+						? [
+								{
+									id: 'vendors',
+									sources: ['law'],
+									value: { vendors: extra.vendors },
+								},
+							]
+						: []),
 				...(extra.rejectOnFirstLayer
 					? [
 							{
@@ -213,8 +213,13 @@ const consentScenario = (
 					},
 				]
 			: []),
-	],
-});
+		],
+	};
+	if (extra.reaskAfter) {
+		scenario.config = { reaskAfter: extra.reaskAfter };
+	}
+	return scenario;
+};
 
 const saleInterpretation = {
 	activity: 'sale' as const,
@@ -267,29 +272,40 @@ const caScenario = (): Scenario => ({
 /** Canonical deep clone removing `undefined` fields the same way JSON does. */
 const jsonClone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
-const snapshotOf = (session: ConsentSession): StepSnapshot => ({
-	envelopeHash: session.envelope?.hash ?? null,
-	...(session.experiment === null
-		? {}
-		: {
-				experiment: {
-					arm: session.experiment.arm,
-					assignedBy: session.experiment.assignedBy,
-					id: session.experiment.id,
-				},
-			}),
-	firstLayer: session.firstLayer,
-	gates: Object.fromEntries(
+const compareKeys = (a: string, b: string): number => {
+	if (a < b) {
+		return -1;
+	}
+	if (a > b) {
+		return 1;
+	}
+	return 0;
+};
+
+const snapshotOf = (session: ConsentSession): StepSnapshot => {
+	const snap: Partial<StepSnapshot> = {
+		envelopeHash: session.envelope?.hash ?? null,
+	};
+	if (session.experiment !== null) {
+		snap.experiment = {
+			arm: session.experiment.arm,
+			assignedBy: session.experiment.assignedBy,
+			id: session.experiment.id,
+		};
+	}
+	snap.firstLayer = session.firstLayer;
+	snap.gates = Object.fromEntries(
 		[...session.gates.entries()]
-			.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+			.sort(([a], [b]) => compareKeys(a, b))
 			.map(([key, result]) => [key, jsonClone(result)])
-	),
-	mirror: jsonClone(session.state),
-	pendingLifts: jsonClone([...session.pendingLifts]),
-	staleRejections: session.staleRejections,
-	status: session.status,
-	subjectId: session.subjectId,
-});
+	);
+	snap.mirror = jsonClone(session.state);
+	snap.pendingLifts = jsonClone([...session.pendingLifts]);
+	snap.staleRejections = session.staleRejections;
+	snap.status = session.status;
+	snap.subjectId = session.subjectId;
+	return snap as StepSnapshot;
+};
 
 interface Runner {
 	session: ConsentSession;
@@ -305,7 +321,7 @@ interface Runner {
 	step: (
 		op: string,
 		args: Record<string, unknown> | undefined,
-		run: () => Promise<PressResult | void> | PressResult | void
+		run: () => Promise<PressResult | undefined> | PressResult | undefined
 	) => Promise<PressResult | undefined>;
 	reload: (extra?: { autoFlush?: boolean }) => void;
 }
@@ -343,6 +359,16 @@ const createRunner = function createRunner(
 		: undefined;
 	let activeHttp: RecordedHttpExchange[] = [];
 	const pendingImpressions: Promise<void>[] = [];
+	const drainImpressions = async (): Promise<void> => {
+		if (pendingImpressions.length === 0) {
+			return;
+		}
+		await Promise.allSettled(pendingImpressions.splice(0));
+		await drainImpressions();
+	};
+	let buildSession: (autoFlush: boolean) => ConsentSession = () => {
+		throw new Error('session builder not initialized');
+	};
 	const runner: Runner = {
 		backend,
 		captures: new Map(),
@@ -351,7 +377,7 @@ const createRunner = function createRunner(
 		overrideInit: null,
 		overrideState: null,
 		reload(extra = {}) {
-			runner.session = makeSession(
+			runner.session = buildSession(
 				extra.autoFlush ?? options.autoFlush ?? false
 			);
 		},
@@ -359,9 +385,7 @@ const createRunner = function createRunner(
 		async step(op, args, run) {
 			activeHttp = [];
 			const pressResult = await run();
-			while (pendingImpressions.length > 0) {
-				await Promise.allSettled(pendingImpressions.splice(0));
-			}
+			await drainImpressions();
 			const record: RecordedStep = {
 				after: snapshotOf(runner.session),
 				http: activeHttp,
@@ -514,7 +538,7 @@ const createRunner = function createRunner(
 		},
 	};
 
-	const makeSession = (autoFlush: boolean): ConsentSession =>
+	buildSession = (autoFlush: boolean): ConsentSession =>
 		createConsentSession({
 			age: options.age,
 			autoFlush,
@@ -543,7 +567,7 @@ const createRunner = function createRunner(
 			writeV3Projection: false,
 		});
 
-	runner.session = makeSession(options.autoFlush ?? false);
+	runner.session = buildSession(options.autoFlush ?? false);
 	return runner;
 };
 
@@ -560,27 +584,37 @@ const makeCase = (
 		experiment?: ParityExperimentConfig;
 		randomQueue?: number[];
 	} = {}
-): ParityCase => ({
-	config: {
-		...(extra.age === undefined ? {} : { age: extra.age }),
-		autoFlush: extra.autoFlush ?? false,
-		...(extra.experiment === undefined ? {} : { experiment: extra.experiment }),
-		...(extra.identityTokenRefreshQueue === undefined
-			? {}
-			: { identityTokenRefreshQueue: extra.identityTokenRefreshQueue }),
-		...(extra.language === undefined ? {} : { language: extra.language }),
-		property: TEST_PROPERTY,
-		...(extra.randomQueue === undefined
-			? {}
-			: { randomQueue: extra.randomQueue }),
-		sdk: TEST_SDK,
-		startMs: START_MS,
-		...(subjectId === undefined ? {} : { subjectId }),
-	},
-	description,
-	id,
-	steps: runner.steps,
-});
+): ParityCase => {
+	const config: Partial<ParityCase['config']> = {};
+	if (extra.age !== undefined) {
+		config.age = extra.age;
+	}
+	config.autoFlush = extra.autoFlush ?? false;
+	if (extra.experiment !== undefined) {
+		config.experiment = extra.experiment;
+	}
+	if (extra.identityTokenRefreshQueue !== undefined) {
+		config.identityTokenRefreshQueue = extra.identityTokenRefreshQueue;
+	}
+	if (extra.language !== undefined) {
+		config.language = extra.language;
+	}
+	config.property = TEST_PROPERTY;
+	if (extra.randomQueue !== undefined) {
+		config.randomQueue = extra.randomQueue;
+	}
+	config.sdk = TEST_SDK;
+	config.startMs = START_MS;
+	if (subjectId !== undefined) {
+		config.subjectId = subjectId;
+	}
+	return {
+		config: config as ParityCase['config'],
+		description,
+		id,
+		steps: runner.steps,
+	};
+};
 
 export const buildSessionParityDocument =
 	async function buildSessionParityDocument(): Promise<ParityDocument> {
@@ -1313,7 +1347,7 @@ export const buildSessionParityDocument =
 				id: 'banner-theme',
 				split: { control: 0, cool: 1, warm: 3 },
 			};
-			const randomQueue = [0.5, 0.0];
+			const randomQueue = [0.5, 0];
 			const r = createRunner(consentScenario({ rejectOnFirstLayer: true }), {
 				autoFlush: false,
 				experiment,
@@ -2070,13 +2104,12 @@ const invokedAsProgram = function invokedAsProgram(): boolean {
 };
 
 if (invokedAsProgram()) {
-	buildSessionParityDocument()
-		.then((doc) => {
-			mkdirSync(dirname(PARITY_PATH), { recursive: true });
-			writeFileSync(PARITY_PATH, serializeSessionParityDocument(doc));
-		})
-		.catch((err) => {
-			console.error(err);
-			process.exitCode = 1;
-		});
+	try {
+		const doc = await buildSessionParityDocument();
+		mkdirSync(dirname(PARITY_PATH), { recursive: true });
+		writeFileSync(PARITY_PATH, serializeSessionParityDocument(doc));
+	} catch (err) {
+		console.error(err);
+		process.exitCode = 1;
+	}
 }

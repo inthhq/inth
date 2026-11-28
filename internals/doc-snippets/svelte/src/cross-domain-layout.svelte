@@ -4,10 +4,10 @@
 	import { InthProvider, policyPacks } from '@inth/svelte';
 	let { data, children } = $props();
 
-	async function refreshIdentityToken(): Promise<string | undefined> {
+	const refreshIdentityToken = async (): Promise<string | undefined> => {
 		const res = await fetch('/api/user');
 		return res.ok ? (await res.json()).user?.identityToken : undefined;
-	}
+	};
 </script>
 
 <InthProvider

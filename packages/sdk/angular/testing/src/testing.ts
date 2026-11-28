@@ -48,35 +48,47 @@ export const testing = function testing(
 	options: AngularTestingModeOptions = {}
 ): AngularTestingMode {
 	const explicitTerritory =
-		options.territory !== undefined
-			? options.territory
-			: territoryOf(options.country, options.region);
-	return {
+		options.territory === undefined
+			? territoryOf(options.country, options.region)
+			: options.territory;
+	const result: AngularTestingMode = {
 		...options,
 		sessionContract: (context = {}) => {
 			if (typeof window !== 'undefined') {
 				assertNotProduction('@inth/angular/testing');
 			}
 			const territory =
-				explicitTerritory !== null
-					? explicitTerritory
-					: territoryOf(context.overrides?.country, context.overrides?.region);
+				explicitTerritory === null
+					? territoryOf(context.overrides?.country, context.overrides?.region)
+					: explicitTerritory;
 			const iab = options.iab ?? context.iab ?? false;
-			return policyPacks({
-				...(context.persistence === false
-					? { cookie: null, indexedDB: null, locks: null, storage: null }
-					: {}),
-				...(context.v3StorageKey ? { v3StorageKey: context.v3StorageKey } : {}),
-				transport: createSessionTestingTransport({
-					iab,
-					now: options.now,
-					presentation: options.presentation,
-					purposes: options.purposes,
-					territory,
-				}),
+			const transport = createSessionTestingTransport({
+				iab,
+				now: options.now,
+				presentation: options.presentation,
+				purposes: options.purposes,
+				territory,
 			});
+			const policyOptions: Parameters<typeof policyPacks>[0] & {
+				transport: typeof transport;
+			} = {
+				transport,
+			};
+			if (context.persistence === false) {
+				policyOptions.cookie = null;
+				policyOptions.indexedDB = null;
+				policyOptions.locks = null;
+				policyOptions.storage = null;
+			}
+			if (context.v3StorageKey) {
+				policyOptions.v3StorageKey = context.v3StorageKey;
+			}
+			return policyPacks(policyOptions);
 		},
-		...(explicitTerritory !== null ? { territory: explicitTerritory } : {}),
 		type: 'testing',
 	};
+	if (explicitTerritory !== null) {
+		result.territory = explicitTerritory;
+	}
+	return result;
 };

@@ -1,10 +1,7 @@
 <!-- #region docs:custom-banner -->
 <script lang="ts">
-	import {
-		getConsentSession,
-		getHeadlessConsent,
-		type PresentationAction,
-	} from '@inth/svelte';
+	import { getConsentSession, getHeadlessConsent } from '@inth/svelte';
+import type { PresentationAction } from '@inth/svelte';
 
 	const consent = getHeadlessConsent();
 	const session = getConsentSession();
