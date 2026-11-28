@@ -54,6 +54,7 @@ import {
 	promptsForModel,
 	resolvePlaygroundPresentation,
 	setPresentationContainer,
+	testingTerritoryForModel,
 	toPolicyRule,
 } from '../../lib/policy-playground';
 import type {
@@ -1334,6 +1335,7 @@ export const PolicyPlayground = () => {
 			mode: testing({
 				iab: rule.model === 'iab',
 				presentation: policyPresentation,
+				territory: testingTerritoryForModel(rule.model),
 			}),
 			overrides,
 			storageConfig: STORAGE_CONFIG,
@@ -1584,9 +1586,8 @@ export const PolicyPlayground = () => {
 							</TabsContent>
 							<TabsContent value="resolution">
 								<p className="text-muted-foreground mb-2 text-xs leading-5">
-									What <code>testing({'{ policy: [rule] }'})</code> would
-									resolve for the simulated visitor. A no-match or failure falls
-									back to safe opt-in at runtime.
+									What the policy rule resolves to for the simulated visitor. A
+									no-match or failure falls back to safe opt-in at runtime.
 								</p>
 								<JsonBlock
 									value={

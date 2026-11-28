@@ -18,6 +18,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo } from 'react';
 
 import { createDemoScripts } from '../../lib/demo-scripts';
+import { testingTerritoryForModel } from '../../lib/policy-playground';
 import { demoExperiment, parseSurfaceParams } from '../../lib/prompt-surface';
 import {
 	DEFAULT_SCENARIO_ID,
@@ -334,6 +335,7 @@ export const ConsentDemo = () => {
 			: {
 					mode: testing({
 						iab: scenario.policy.model === 'iab',
+						territory: testingTerritoryForModel(scenario.policy.model),
 					}),
 					...sharedOptions,
 				};
