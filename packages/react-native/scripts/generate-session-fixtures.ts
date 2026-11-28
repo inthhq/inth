@@ -1303,8 +1303,9 @@ export const buildSessionParityCases =
 			cases.push(r.finish());
 		}
 
-		// 14. Expired identity token without recovery on known-person act:
-		// drops signed-in state, rejects known-person act, and does not loop.
+		// 14. Expired identity token without recovery on known-person opt-out:
+		// drops signed-in state, rebuilds the restrictive opt-out at device scope,
+		// and records it without identityToken while keeping gates closed.
 		{
 			const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
 				'base64url'
@@ -1330,6 +1331,48 @@ export const buildSessionParityCases =
 			);
 			await r.step({ type: 'start' });
 			await r.step({ identityToken: expiredJwt, type: 'identify' });
+			await r.step({
+				control: 'right:us-ca:opt-out-sale',
+				right: 'us-ca:opt-out-sale',
+				source: 'banner',
+				type: 'press',
+			});
+			await r.step({ type: 'flush' });
+			cases.push(r.finish());
+		}
+
+		// 14b. 422 known-person-not-available on known-person opt-out:
+		// clears identity, rebuilds the restrictive opt-out at device scope,
+		// and records it without identityToken while keeping gates closed.
+		{
+			const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
+				'base64url'
+			);
+			const payload = Buffer.from(
+				JSON.stringify({ iss: 'https://auth.example', sub: 'user-43' })
+			).toString('base64url');
+			const jwt = `${header}.${payload}.sig`;
+
+			const r = createCaseRunner(
+				'known-person-unavailable-opt-out-device-fallback',
+				optOutTwoStepScenario,
+				{
+					autoFlush: false,
+					onCommands: async (batch, next) => {
+						if (batch.identityToken !== undefined) {
+							throw new ConsentRequestError(
+								422,
+								'invalid_request',
+								'known-person-not-available'
+							);
+						}
+						return next(batch);
+					},
+					place: 'US-CA',
+				}
+			);
+			await r.step({ type: 'start' });
+			await r.step({ identityToken: jwt, type: 'identify' });
 			await r.step({
 				control: 'right:us-ca:opt-out-sale',
 				right: 'us-ca:opt-out-sale',

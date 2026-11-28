@@ -693,44 +693,81 @@ extension ConsentSession {
             }
         }
 
-        let (applied, requeued): (Bool, Bool) = lock.withLock {
+        let (applied, shouldContinue, rebuilt): (Bool, Bool, Bool) = lock.withLock {
             guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
-                return (false, false)
+                return (false, false, false)
             }
-            if let id = sent.identity, id == identityToken {
+            let clearedIdentity = sent.identity != nil && sent.identity == identityToken
+            let clearedAccount = clearedIdentity ? account : nil
+            if clearedIdentity {
                 failIdentityTokenLocked(error)
             }
+            let code = error.code ?? "identity_token_invalid"
+            let batchKeys = Set(sent.batch.map(\.command.idempotencyKey))
             var didRequeue = false
+            var restrictiveKnownPerson: [QueuedAct] = []
+            var extraBodies: [String?] = []
             for act in sent.batch {
                 let key = act.command.idempotencyKey
                 if act.command.scope == .device && sent.identity != nil {
                     outbox.update(key) { $0.status = .queued }
                     didRequeue = true
                 } else {
-                    rejectActLocked(act, code: error.code ?? "identity_token_invalid")
+                    rejectActLocked(act, code: code)
                     alone.remove(key)
+                    if act.command.scope == .knownPerson && act.isRestrictive {
+                        restrictiveKnownPerson.append(act)
+                    }
+                }
+            }
+            if clearedIdentity {
+                for act in outbox.all() {
+                    let key = act.command.idempotencyKey
+                    guard !batchKeys.contains(key),
+                          act.isOpen,
+                          act.command.scope == .knownPerson,
+                          act.account == clearedAccount,
+                          belongsLocked(act)
+                    else { continue }
+                    rejectActLocked(act, code: code)
+                    alone.remove(key)
+                    extraBodies.append(act.envelopeHash)
+                    if act.isRestrictive {
+                        restrictiveKnownPerson.append(act)
+                    }
                 }
             }
             if !didRequeue {
                 releaseBodiesLocked(sent.batch.map(\.envelopeHash))
             }
-            return (true, didRequeue)
+            if !extraBodies.isEmpty {
+                releaseBodiesLocked(extraBodies)
+            }
+            let didRebuild = !restrictiveKnownPerson.isEmpty && view != nil && !disposed
+            if didRebuild {
+                rebuildRestrictiveActsLocked(restrictiveKnownPerson, freshSubject: false, scope: .device)
+            }
+            return (true, didRequeue || didRebuild, didRebuild)
         }
         guard applied else { return .done }
-        recompute(persist: false)
-        return requeued ? .continueLoop : .done
+        recompute(persist: rebuilt)
+        return shouldContinue ? .continueLoop : .done
     }
 
     private func handleKnownPersonBatch(
         sent: InFlightBatch,
         error: SessionRequestError
     ) -> SendOutcome {
-        let (applied, requeued): (Bool, Bool) = lock.withLock {
+        let (applied, shouldContinue, rebuilt): (Bool, Bool, Bool) = lock.withLock {
             guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
-                return (false, false)
+                return (false, false, false)
             }
+            let clearedAccount = account
             markKnownPersonUnavailableLocked(error)
+            let batchKeys = Set(sent.batch.map(\.command.idempotencyKey))
             var didRequeue = false
+            var restrictiveKnownPerson: [QueuedAct] = []
+            var extraBodies: [String?] = []
             for act in sent.batch {
                 let key = act.command.idempotencyKey
                 if act.command.scope == .device && sent.identity != nil {
@@ -739,61 +776,102 @@ extension ConsentSession {
                 } else {
                     rejectActLocked(act, code: "known-person-not-available")
                     alone.remove(key)
+                    if act.command.scope == .knownPerson && act.isRestrictive {
+                        restrictiveKnownPerson.append(act)
+                    }
+                }
+            }
+            for act in outbox.all() {
+                let key = act.command.idempotencyKey
+                guard !batchKeys.contains(key),
+                      act.isOpen,
+                      act.command.scope == .knownPerson,
+                      act.account == clearedAccount,
+                      belongsLocked(act)
+                else { continue }
+                rejectActLocked(act, code: "known-person-not-available")
+                alone.remove(key)
+                extraBodies.append(act.envelopeHash)
+                if act.isRestrictive {
+                    restrictiveKnownPerson.append(act)
                 }
             }
             if !didRequeue {
                 releaseBodiesLocked(sent.batch.map(\.envelopeHash))
             }
-            return (true, didRequeue)
+            if !extraBodies.isEmpty {
+                releaseBodiesLocked(extraBodies)
+            }
+            let didRebuild = !restrictiveKnownPerson.isEmpty && view != nil && !disposed
+            if didRebuild {
+                rebuildRestrictiveActsLocked(restrictiveKnownPerson, freshSubject: false, scope: .device)
+            }
+            return (true, didRequeue || didRebuild, didRebuild)
         }
         guard applied else { return .done }
-        recompute(persist: false)
-        return requeued ? .continueLoop : .done
+        recompute(persist: rebuilt)
+        return shouldContinue ? .continueLoop : .done
     }
 
-    private func rebuildRestrictiveActs(_ acts: [QueuedAct], freshSubject: Bool) {
+    private func rebuildRestrictiveActs(
+        _ acts: [QueuedAct],
+        freshSubject: Bool,
+        scope overrideScope: Policy.Scope? = nil
+    ) {
         lock.withLock {
-            guard view != nil, !acts.isEmpty else { return }
-            let revisions = freshSubject
-                ? Policy.Scoped(device: SessionWire.rootRevision, knownPerson: SessionWire.rootRevision)
-                : confirmedRevisionsLocked()
-            for act in acts {
-                let isSignal = act.command.source == .signal
-                let env = isSignal ? nil : envelopeForLocked(scope: act.command.scope)
-                let control = controlForRebuilt(act: act, env: env)
-                let draft = SessionActDraft(
-                    action: act.command.action,
-                    target: act.command.target,
-                    control: control,
-                    decisions: act.command.decisions,
-                    right: act.command.right,
-                    step: nil,
-                    bindings: act.command.bindings,
-                    adapters: act.command.adapters
-                )
-                let ctx = BuildContext(
-                    actor: act.command.actor,
-                    scope: act.command.scope,
-                    source: act.command.source ?? .customUI,
-                    env: env,
-                    pressed: nil,
-                    surface: nil,
-                    notice: nil,
-                    actionAtMs: SessionClock.parseISO(act.command.occurredAt),
-                    expectedRevision: freshSubject ? SessionWire.rootRevision : (server?.revision ?? SessionWire.rootRevision),
-                    observed: Policy.Observed(revisions: revisions, pending: []),
-                    requestId: nil,
-                    expiresAt: nil,
-                    stepOnePending: nil,
-                    views: []
-                )
-                let rebuilt = buildActLocked(draft: SubmittedDraft(draft: draft, view: nil), ctx: ctx, preview: false)
-                outbox.append(rebuilt) { [self] in
-                    persistBodiesLocked([rebuilt.envelopeHash])
-                }
-            }
+            rebuildRestrictiveActsLocked(acts, freshSubject: freshSubject, scope: overrideScope)
         }
         recompute()
+    }
+
+    private func rebuildRestrictiveActsLocked(
+        _ acts: [QueuedAct],
+        freshSubject: Bool,
+        scope overrideScope: Policy.Scope? = nil
+    ) {
+        guard view != nil, !acts.isEmpty else { return }
+        let revisions = freshSubject
+            ? Policy.Scoped(device: SessionWire.rootRevision, knownPerson: SessionWire.rootRevision)
+            : confirmedRevisionsLocked()
+        for act in acts {
+            let scope = overrideScope ?? act.command.scope
+            let isSignal = act.command.source == .signal
+            let env = isSignal ? nil : envelopeForLocked(scope: scope)
+            let control = controlForRebuilt(act: act, env: env)
+            let draft = SessionActDraft(
+                action: act.command.action,
+                target: act.command.target,
+                control: control,
+                decisions: act.command.decisions,
+                right: act.command.right,
+                step: nil,
+                bindings: act.command.bindings,
+                adapters: act.command.adapters
+            )
+            let actor = (scope == .device && act.command.actor.authorization?.kind == .account)
+                ? Policy.ActorInfo(type: act.command.actor.type)
+                : act.command.actor
+            let ctx = BuildContext(
+                actor: actor,
+                scope: scope,
+                source: act.command.source ?? .customUI,
+                env: env,
+                pressed: nil,
+                surface: nil,
+                notice: nil,
+                actionAtMs: SessionClock.parseISO(act.command.occurredAt),
+                expectedRevision: freshSubject ? SessionWire.rootRevision : (server?.revision ?? SessionWire.rootRevision),
+                observed: Policy.Observed(revisions: revisions, pending: []),
+                requestId: nil,
+                expiresAt: nil,
+                stepOnePending: nil,
+                views: []
+            )
+            let rebuilt = buildActLocked(draft: SubmittedDraft(draft: draft, view: nil), ctx: ctx, preview: false)
+            outbox.append(rebuilt) { [self] in
+                persistBodiesLocked([rebuilt.envelopeHash])
+            }
+        }
     }
 
     private func controlForRebuilt(act: QueuedAct, env: Policy.Envelope?) -> String {

@@ -7121,7 +7121,7 @@ const controlForRebuilt = function controlForRebuilt(
 const rebuildRestrictiveActs = async function rebuildRestrictiveActs(
 	core: Core,
 	acts: readonly QueuedAct[],
-	options: { freshSubject?: boolean } = {}
+	options: { freshSubject?: boolean; scope?: Scope } = {}
 ): Promise<void> {
 	if (core.view === null || acts.length === 0) {
 		return;
@@ -7131,8 +7131,9 @@ const rebuildRestrictiveActs = async function rebuildRestrictiveActs(
 		? { device: 'root', 'known-person': 'root' }
 		: confirmedRevisions(core);
 	for (const act of acts) {
+		const scope = options.scope ?? act.command.scope;
 		const isSignal = act.command.source === 'signal';
-		const env = isSignal ? null : envelopeFor(core, act.command.scope);
+		const env = isSignal ? null : envelopeFor(core, scope);
 		const control = controlForRebuilt(act, env);
 		const draft: SubmittedDraft = {
 			action: act.command.action,
@@ -7150,16 +7151,20 @@ const rebuildRestrictiveActs = async function rebuildRestrictiveActs(
 			act.command.source === 'signal'
 				? act.command.source
 				: 'custom-ui';
+		const actor =
+			scope === 'device' && act.command.actor.authorization?.kind === 'account'
+				? { type: act.command.actor.type }
+				: act.command.actor;
 		const rebuilt = buildAct(core, draft, {
 			actionAt: Date.parse(act.command.occurredAt),
-			actor: act.command.actor,
+			actor,
 			env,
 			expectedRevision: options.freshSubject
 				? 'root'
 				: (core.server?.revision ?? 'root'),
 			gpc: act.observedSignals.includes('gpc'),
 			observed: { pending: [], revisions: { ...revisions } },
-			scope: act.command.scope,
+			scope,
 			source,
 		});
 		appends.push(
@@ -7375,43 +7380,124 @@ const handleSubjectConflictBatch = async function handleSubjectConflictBatch(
 	return 'done';
 };
 
+/**
+ * Rejects the account-scoped acts that cannot be sent once the account is
+ * unavailable, requeuing device-scope acts from `sent.batch` and collecting
+ * restrictive known-person acts (both in `sent.batch` and queued behind it for
+ * `clearedAccount`) so they can be rebuilt at device scope.
+ */
+const settleAccountUnavailableBatch = function settleAccountUnavailableBatch(
+	core: Core,
+	tx: OutboxTx,
+	sent: InFlight,
+	code: string,
+	sweepAccount: { active: boolean; account: string | null }
+): { requeued: boolean; restrictive: QueuedAct[] } {
+	let requeued = false;
+	const restrictive: QueuedAct[] = [];
+	const batchKeys = new Set(sent.batch.map((a) => a.command.idempotencyKey));
+	const extraBodies: (string | null)[] = [];
+	for (const act of sent.batch) {
+		const key = act.command.idempotencyKey;
+		if (act.command.scope === 'device' && sent.identity !== null) {
+			tx.update(key, { status: 'queued' });
+			requeued = true;
+		} else {
+			rejectAct(core, tx, act, code);
+			core.alone.delete(key);
+			if (act.command.scope === 'known-person' && isRestrictive(act)) {
+				restrictive.push(act);
+			}
+		}
+	}
+	if (sweepAccount.active) {
+		for (const act of tx.acts()) {
+			const key = act.command.idempotencyKey;
+			if (
+				batchKeys.has(key) ||
+				!isOpen(act) ||
+				!tx.claimable(act) ||
+				act.command.scope !== 'known-person' ||
+				(act.account ?? null) !== sweepAccount.account ||
+				!belongs(core, act)
+			) {
+				continue;
+			}
+			rejectAct(core, tx, act, code);
+			core.alone.delete(key);
+			extraBodies.push(act.envelopeHash);
+			if (isRestrictive(act)) {
+				restrictive.push(act);
+			}
+		}
+	}
+	if (!requeued) {
+		releaseBodies(
+			core,
+			sent.batch.map((a) => a.envelopeHash)
+		);
+	}
+	if (extraBodies.length > 0) {
+		releaseBodies(core, extraBodies);
+	}
+	settleFailedBatchTx(core, tx, sent);
+	return { requeued, restrictive };
+};
+
+const finishAccountUnavailableBatch =
+	async function finishAccountUnavailableBatch(
+		core: Core,
+		fence: Fence,
+		held: boolean,
+		outcome: { requeued: boolean; restrictive: QueuedAct[] }
+	): Promise<'continue' | 'done' | 'lost'> {
+		if (!held) {
+			recompute(core, { persist: false });
+			return 'lost';
+		}
+		if (
+			outcome.restrictive.length > 0 &&
+			!core.disposed &&
+			core.view !== null &&
+			fence.held()
+		) {
+			await rebuildRestrictiveActs(core, outcome.restrictive, {
+				scope: 'device',
+			});
+			return 'continue';
+		}
+		recompute(core, { persist: false });
+		return outcome.requeued ? 'continue' : 'done';
+	};
+
 const handleKnownPersonBatch = async function handleKnownPersonBatch(
 	core: Core,
 	fence: Fence,
 	sent: InFlight,
 	error: ConsentRequestError
 ): Promise<'continue' | 'done' | 'lost'> {
-	let requeued = false;
+	let outcome: { requeued: boolean; restrictive: QueuedAct[] } = {
+		requeued: false,
+		restrictive: [],
+	};
 	const held = await transact(core, (tx) => {
+		outcome = { requeued: false, restrictive: [] };
 		syncStored(core, tx.clearGen, readRecord(core));
 		const stillHeld = fence.held();
 		if (stillHeld && !clearedSince(core, sent)) {
+			const clearedAccount = core.account;
 			markKnownPersonUnavailable(core, error);
-			for (const act of sent.batch) {
-				const key = act.command.idempotencyKey;
-				if (act.command.scope === 'device' && sent.identity !== null) {
-					tx.update(key, { status: 'queued' });
-					requeued = true;
-				} else {
-					rejectAct(core, tx, act, 'known-person-not-available');
-					core.alone.delete(key);
-				}
-			}
-			if (!requeued) {
-				releaseBodies(
-					core,
-					sent.batch.map((a) => a.envelopeHash)
-				);
-			}
-			settleFailedBatchTx(core, tx, sent);
+			outcome = settleAccountUnavailableBatch(
+				core,
+				tx,
+				sent,
+				'known-person-not-available',
+				{ account: clearedAccount, active: true }
+			);
 		}
 		return stillHeld;
 	});
-	recompute(core, { persist: false });
-	if (!held) {
-		return 'lost';
-	}
-	return requeued ? 'continue' : 'done';
+	return finishAccountUnavailableBatch(core, fence, held, outcome);
 };
 
 const handleIdentityTokenBatch = async function handleIdentityTokenBatch(
@@ -7447,39 +7533,32 @@ const handleIdentityTokenBatch = async function handleIdentityTokenBatch(
 		}
 	}
 
-	let requeued = false;
+	let outcome: { requeued: boolean; restrictive: QueuedAct[] } = {
+		requeued: false,
+		restrictive: [],
+	};
 	const held = await transact(core, (tx) => {
+		outcome = { requeued: false, restrictive: [] };
 		syncStored(core, tx.clearGen, readRecord(core));
 		const stillHeld = fence.held();
 		if (stillHeld && !clearedSince(core, sent)) {
-			if (sent.identity !== null && sent.identity === core.identityToken) {
+			const clearedIdentity =
+				sent.identity !== null && sent.identity === core.identityToken;
+			const clearedAccount = clearedIdentity ? core.account : null;
+			if (clearedIdentity) {
 				failIdentityToken(core, error);
 			}
-			for (const act of sent.batch) {
-				const key = act.command.idempotencyKey;
-				if (act.command.scope === 'device' && sent.identity !== null) {
-					tx.update(key, { status: 'queued' });
-					requeued = true;
-				} else {
-					rejectAct(core, tx, act, error.code ?? 'identity_token_invalid');
-					core.alone.delete(key);
-				}
-			}
-			if (!requeued) {
-				releaseBodies(
-					core,
-					sent.batch.map((a) => a.envelopeHash)
-				);
-			}
-			settleFailedBatchTx(core, tx, sent);
+			outcome = settleAccountUnavailableBatch(
+				core,
+				tx,
+				sent,
+				error.code ?? 'identity_token_invalid',
+				{ account: clearedAccount, active: clearedIdentity }
+			);
 		}
 		return stillHeld;
 	});
-	recompute(core, { persist: false });
-	if (!held) {
-		return 'lost';
-	}
-	return requeued ? 'continue' : 'done';
+	return finishAccountUnavailableBatch(core, fence, held, outcome);
 };
 
 const handleSendError = async function handleSendError(
