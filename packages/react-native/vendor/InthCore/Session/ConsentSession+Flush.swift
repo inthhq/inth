@@ -157,12 +157,25 @@ extension ConsentSession {
 
             do {
                 let response = try await transport.sendCommands(sent.request)
-                let continued = settleBatch(sent: sent, response: response, bodyRetries: &bodyRetries)
-                if !continued { return }
+                let settled = settleBatch(sent: sent, response: response, bodyRetries: &bodyRetries)
+                if !settled.continued { return }
                 await refreshMovedRelease(
                     currentArtifact: response.currentArtifact,
                     refreshedArtifacts: &refreshedArtifacts
                 )
+                if settled.staleRefused > 0, response.currentArtifact == nil {
+                    let shouldRefresh: Bool = lock.withLock {
+                        !disposed
+                            && clearGen == sent.clearGen
+                            && resets == sent.resets
+                            && loop.staleRetries < Self.maxStaleViewRetries
+                    }
+                    if shouldRefresh {
+                        loop.staleRetries += 1
+                        options.transport?.invalidate()
+                        await refresh()
+                    }
+                }
             } catch {
                 let outcome = await handleSendError(sent: sent, error: error, loop: &loop)
                 if outcome != .continueLoop { return }
@@ -240,11 +253,11 @@ extension ConsentSession {
         sent: InFlightBatch,
         response: SessionCommandsResponse,
         bodyRetries: inout [String: Int]
-    ) -> Bool {
-        let shouldContinue: Bool = lock.withLock {
+    ) -> (continued: Bool, staleRefused: Int) {
+        let (shouldContinue, staleRefused, staleRefusedNonRestrictive): (Bool, Int, Int) = lock.withLock {
             if clearGen > sent.clearGen || resets != sent.resets || sent.request.subjectId != subjectId {
                 diagnostic("response-dropped", nil)
-                return false
+                return (false, 0, 0)
             }
             if let bodyHash = sent.bodyHash {
                 sentBodies.insert(bodyHash)
@@ -257,14 +270,28 @@ extension ConsentSession {
             for hash in retryHashes {
                 sentBodies.remove(hash)
             }
+            var staleRefusedCount = 0
+            var staleNonRestrictiveCount = 0
             let nextGen = max(stateGen, personGen) + 1
             for result in response.results {
+                if case let .refused(key, code) = result,
+                   code == "stale-view",
+                   let act = sent.batch.first(where: { $0.command.idempotencyKey == key })
+                {
+                    staleRefusedCount += 1
+                    if !act.isRestrictive {
+                        staleNonRestrictiveCount += 1
+                    }
+                }
                 settleResultLocked(
                     batch: sent.batch,
                     result: result,
                     retryHashes: retryHashes,
                     gen: nextGen
                 )
+            }
+            if staleNonRestrictiveCount > 0 {
+                staleRejections += staleNonRestrictiveCount
             }
             commitStateLocked(response.state, gen: nextGen, identity: sent.identity)
             stateConfirmed = true
@@ -275,12 +302,15 @@ extension ConsentSession {
             dropSupersededRejectionsLocked()
             pruneOutboxLocked()
             releaseBodiesLocked(sent.batch.map(\.envelopeHash))
-            return true
+            return (true, staleRefusedCount, staleNonRestrictiveCount)
         }
         if shouldContinue {
             recompute()
+            if staleRefusedNonRestrictive > 0 && !lock.withLock({ disposed }) {
+                notifyListeners()
+            }
         }
-        return shouldContinue
+        return (shouldContinue, staleRefused)
     }
 
     private func computeBodyRetryHashesLocked(
@@ -565,25 +595,22 @@ extension ConsentSession {
         error: SessionRequestError,
         loop: inout SendErrorLoop
     ) async -> SendOutcome {
-        let (applied, restrictive, rejectedNonRestrictive, staleShown): (Bool, [QueuedAct], Int, QueuedActView?) = lock.withLock {
+        let (applied, rejectedNonRestrictive, staleShown): (Bool, Int, QueuedActView?) = lock.withLock {
             guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
-                return (false, [], 0, nil)
+                return (false, 0, nil)
             }
             diagnostic("batch-stale-view", error.description)
-            var rest: [QueuedAct] = []
             var nonRest = 0
             for act in sent.batch {
                 let key = act.command.idempotencyKey
                 rejectActLocked(act, code: "stale-view")
                 alone.remove(key)
-                if act.isRestrictive {
-                    rest.append(act)
-                } else {
+                if !act.isRestrictive {
                     nonRest += 1
                 }
             }
             releaseBodiesLocked(sent.batch.map(\.envelopeHash))
-            return (true, rest, nonRest, sent.batch.first?.shown)
+            return (true, nonRest, sent.batch.first?.shown)
         }
         guard applied else { return .done }
         recompute(persist: false)
@@ -614,9 +641,6 @@ extension ConsentSession {
         var next: SendOutcome = .done
         if canRetry {
             loop.staleRetries += 1
-            if !restrictive.isEmpty {
-                rebuildRestrictiveActs(restrictive, freshSubject: false)
-            }
             next = .continueLoop
         }
         if rejectedNonRestrictive > 0 {

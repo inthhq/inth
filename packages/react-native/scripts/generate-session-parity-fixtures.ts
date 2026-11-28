@@ -861,7 +861,7 @@ export const buildSessionParityDocument =
 			);
 		}
 
-		// 9. Moved release (422 stale-view refreshes /init and rebuilds restrictive act)
+		// 9. Moved release on restrictive press (accepted against old release with currentArtifact, refreshes /init without rebuilding)
 		{
 			const subjectId = 'sub_parity_moved';
 			const v1 = consentScenario({ rejectOnFirstLayer: true });
@@ -883,7 +883,47 @@ export const buildSessionParityDocument =
 			cases.push(
 				makeCase(
 					'moved-release',
-					'Server 422 stale-view when release moves refreshes /init, rebuilds restrictive act against new policy, and succeeds.',
+					'Stale restrictive press is recorded against the old release with currentArtifact and refreshes /init without rebuilding.',
+					subjectId,
+					r,
+					{ autoFlush: false }
+				)
+			);
+		}
+
+		// 9b. Moved release on mixed save (refusal recorded against old release, grant refused as stale-view, refreshes /init)
+		{
+			const subjectId = 'sub_parity_moved_mixed';
+			const v1 = consentScenario({ rejectOnFirstLayer: true });
+			const v2 = consentScenario({
+				rejectOnFirstLayer: true,
+				revisionTag: 'chat',
+			});
+			const r = createRunner(v1, {
+				autoFlush: false,
+				place: 'XT',
+				subjectId,
+			});
+			await r.step('start', undefined, () => r.session.start());
+			await r.step(
+				'set',
+				{ control: 'purpose:measurement', value: false },
+				() => {
+					r.session.set('purpose:measurement', false);
+				}
+			);
+			await r.step('set', { control: 'purpose:marketing', value: true }, () => {
+				r.session.set('purpose:marketing', true);
+			});
+			await r.step('save', { source: 'dialog' }, () =>
+				r.session.save({ source: 'dialog' })
+			);
+			r.backend.publish(artifactFor(v2), { services: v2.services });
+			await r.step('flush', undefined, () => r.session.flush());
+			cases.push(
+				makeCase(
+					'moved-release-mixed',
+					'Stale mixed batch records the refusal against the old release, refuses the grant as stale-view, increments staleRejections, and refreshes /init.',
 					subjectId,
 					r,
 					{ autoFlush: false }
