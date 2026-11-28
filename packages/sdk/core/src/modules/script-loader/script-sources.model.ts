@@ -291,9 +291,11 @@ const heldReason = (
 const heldByRegistry = (
 	script: Script,
 	entry: RegistrySource | null | undefined,
-	verify: RegistryEntryCheck | undefined
+	verify: RegistryEntryCheck | undefined,
+	remote: boolean
 ): HeldScript | undefined => {
-	const path = entry ? refusedOption(script, entry.refuseIfSet) : undefined;
+	const path =
+		entry && !remote ? refusedOption(script, entry.refuseIfSet) : undefined;
 	if (path !== undefined) {
 		// With that option the loader downloads code from a server the
 		// registry cannot pin, so neither URL may load it.
@@ -406,7 +408,12 @@ export const createScriptSourceResolver = function createScriptSourceResolver(
 				continue;
 			}
 			const entry = registryEntry(state, script, isRemote);
-			const held = heldByRegistry(script, entry, verify);
+			const held = heldByRegistry(
+				script,
+				entry,
+				verify,
+				Boolean(isRemote?.(script))
+			);
 			if (held) {
 				resolved.held.push(held);
 			} else if (entry) {

@@ -1,6 +1,7 @@
 import type { ScriptRegistryWire } from '@inth/sdk-schema/types';
 
 import type { KernelTransport } from '../consent-kernel.model';
+import { isRegistryUnavailable } from '../modules/script-loader/remembered-registry.store';
 
 /**
  * `transport` with an init answer whose script registry is
@@ -23,11 +24,11 @@ export const withCachedScriptRegistry = function withCachedScriptRegistry(
 		...transport,
 		init: async (context) => {
 			const response = await init(context);
-			if (response.scriptRegistry?.unavailable !== true) {
+			if (!isRegistryUnavailable(response.scriptRegistry)) {
 				return response;
 			}
 			const registry = cached();
-			return registry && registry.unavailable !== true
+			return registry && !isRegistryUnavailable(registry)
 				? { ...response, scriptRegistry: registry }
 				: response;
 		},

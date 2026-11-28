@@ -44,6 +44,7 @@ import { ownScriptRegistry } from '../libs/freeze-data.model';
 import { isProductionBuild } from '../libs/is-production';
 import { hasGlobalPrivacyControlSignal } from '../libs/read-global-privacy-control';
 import { resolveVendors, withoutManifestVendors } from '../libs/vendors';
+import { isRegistryUnavailable } from '../modules/script-loader/remembered-registry.store';
 import { applyTranslationOverrides } from '../translations';
 import type { TranslationOverrides } from '../translations';
 import type {
@@ -267,10 +268,16 @@ const foldInitResponse = function foldInitResponse(
 	if (response.hosting !== undefined) {
 		patch.hosting = response.hosting;
 	}
-	// Set unless the registry was unavailable: an init without a list means
-	// the backend has none now, so a list a prefetch or cache carried must
-	// not outlive it. One the backend could not read keeps the last list.
-	if (response.scriptRegistry?.unavailable !== true) {
+	// Set unless the registry was unavailable (with no list beside it):
+	// an init without a list means the backend has none now, so a list a
+	// prefetch or cache carried must not outlive it. When the backend
+	// could not read the registry, keep any list the kernel already holds,
+	// or store the `{ unavailable: true }` marker when it holds none yet
+	// so the script loader can read the browser's remembered list.
+	if (
+		!isRegistryUnavailable(response.scriptRegistry) ||
+		current.scriptRegistry === null
+	) {
 		patch.scriptRegistry = ownScriptRegistry(response.scriptRegistry);
 	}
 
