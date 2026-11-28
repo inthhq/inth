@@ -1,6 +1,6 @@
 ---
-title: "ConsentDialogTrigger"
-description: "Shared ConsentDialogTrigger reference tables for React, TanStack Start, and Next.js."
+title: "ConsentBannerTrigger"
+description: "Shared ConsentBannerTrigger reference tables for React, TanStack Start, and Next.js."
 group: reference
 ---
 
@@ -21,8 +21,8 @@ group: reference
 <section id="toolbar-props">
   | Prop | Type | Default | Description |
   | --- | --- | --- | --- |
-  | `actions` | `ConsentDialogTriggerToolbarAction[]` | `[]` | App-owned actions rendered beside the preferences action. |
-  | `preferences` | `ConsentDialogTriggerToolbarPreferences` | `{}` | Overrides for the built-in action: `icon`, `label`, `onSelect`, `className`, and `style`. The label defaults to the opt-out or preferences right on the active rule. |
+  | `actions` | `ConsentBannerTriggerToolbarAction[]` | `[]` | App-owned actions rendered beside the preferences action. |
+  | `preferences` | `ConsentBannerTriggerToolbarPreferences` | `{}` | Overrides for the built-in action: `icon`, `label`, `onSelect`, `className`, and `style`. The label defaults to the opt-out or preferences right on the active rule. |
   | `orientation` | `'horizontal' \| 'vertical'` | `'horizontal'` | Layout direction. |
   | `defaultPosition` | `CornerPosition` | `'bottom-right'` | Corner the toolbar starts in. |
   | `persistPosition` | `boolean` | `true` | Remembers the dragged corner. |
@@ -31,5 +31,5 @@ group: reference
   | `ariaLabel` | `string` | `'Privacy controls'` | Accessible name for the toolbar group. |
   | `noStyle` | `boolean` | `false` | Removes default styling. |
 
-  While `<ConsentDevTools>` is mounted, the toolbar adds a DevTools button at the end farthest from its corner and opens the DevTools panel beside itself. The built-in `ConsentDialogTrigger` switches to this toolbar layout while DevTools is mounted.
+  While `<ConsentDevTools>` is mounted, the toolbar adds a DevTools button at the end farthest from its corner and opens the DevTools panel beside itself. The built-in `ConsentBannerTrigger` switches to this toolbar layout while DevTools is mounted.
 </section>

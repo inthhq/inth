@@ -12,7 +12,7 @@ group: reference
   | Prop | Type | Default | Description |
   | --- | --- | --- | --- |
   | `hideBranding` | `boolean` | `true` | Hides the "Consent by" tag on a standalone widget. Pass `false` to show it. |
-  | `uiSource` | `string` | `'widget'` | Source identifier recorded with saves made from this widget. Inherits `'dialog'` inside `ConsentDialog`. |
+  | `uiSource` | `string` | `'widget'` | Source identifier recorded with saves made from this widget. |
   | `disableAnimation` | `boolean` | `false` | Skips animations in the widget parts. |
   | `noStyle` | `boolean` | `false` | Removes built-in styling from every part. |
 </section>
@@ -20,7 +20,7 @@ group: reference
 <section id="behavior">
   ## Behavior
 
-  `ConsentWidget` renders the preference center inline without a modal: an accordion with one row and switch per category, followed by Reject All, Accept All, and Save Settings actions. `ConsentDialog` renders this widget inside its card. Standalone, it renders in place during SSR and never modifies the active surface, fitting a privacy page or account settings screen.
+  `ConsentWidget` renders the preference center inline without a modal: an accordion with one row and switch per category, followed by Reject All, Accept All, and Save Settings actions. It renders in place during SSR and never modifies the active surface, fitting a privacy page or account settings screen.
 
   Rows include `necessary` plus categories in the active policy's scope that the provider declares through `options.consentCategories`, scripts, network rules, vendors, or discovered frames. When nothing is declared, a permissive policy lists only `necessary` and a strict policy lists its full scope. The `necessary` switch is always on and disabled. Row copy comes from `consentTypes.<category>.title` and `.description`; action labels come from `common.rejectAll`, `common.acceptAll`, and `common.save`. One row expands at a time.
 
@@ -44,7 +44,7 @@ group: reference
 
   ### Vendors
 
-  When the provider declares `vendors`, each expanded category ends with one collapsible card per vendor whose condition names that category: vendor name and switch in the header, description and privacy policy link inside. Cards start collapsed so long lists stay compact and scroll inside the dialog. Collapsed categories and vendor cards leave their content unmounted until first expanded, avoiding extra render work upfront.
+  When the provider declares `vendors`, each expanded category ends with one collapsible card per vendor whose condition names that category: vendor name and switch in the header, description and privacy policy link inside. Cards start collapsed so long lists stay compact. Collapsed categories and vendor cards leave their content unmounted until first expanded, avoiding extra render work upfront.
 
   Vendor switches edit the same draft and record on Save. Disabling one vendor denies only that vendor while keeping the category and its other vendors active. While the parent category is off in the draft, its vendor switches disable with the hint "Turn on this category to choose vendors." Vendors marked `disabled`, or limited to `necessary`, render without a switch. Accept All and Reject All clear all vendor denials, including unsaved ones. Under an `iab` policy, no vendor rows render. Vendors referenced only by script slug without a name and privacy policy URL, or with negated category conditions, still gate loading without appearing as rows. See [vendor consent](../vendor-consent).
 

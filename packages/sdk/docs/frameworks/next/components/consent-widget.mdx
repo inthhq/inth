@@ -10,8 +10,8 @@ group: frameworks
 Settings buttons directly inside a page instead of a modal. Render it on a
 privacy or settings route inside `InthProvider` from your
 [App Router](/docs/frameworks/next/app-router) or
-[Pages Router](/docs/frameworks/next/pages-router) setup (keep `ConsentDialog`
-mounted in the root layout so the banner's Customize button still works):
+[Pages Router](/docs/frameworks/next/pages-router) setup (keep `ConsentBanner`
+mounted in the root layout so footer links still reopen it in settings):
 
 ```tsx title="app/privacy/page.tsx"
 import { CookiePreferences } from '../../components/cookie-preferences';

@@ -1,6 +1,6 @@
 'use client';
 
-import { ConsentBanner, ConsentDialog, InthProvider } from '@inth/nextjs';
+import { ConsentBanner, InthProvider } from '@inth/nextjs';
 import type { ReactNode } from 'react';
 
 import { callbacks } from '@/lib/consent-callbacks';
@@ -31,6 +31,5 @@ export const Consent = ({ children }: { children: ReactNode }) => (
 	>
 		{children}
 		<ConsentBanner />
-		<ConsentDialog />
 	</InthProvider>
 );

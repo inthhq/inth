@@ -11,32 +11,26 @@ group: reference
 
   | Prop | Type | Default | Description |
   | --- | --- | --- | --- |
-  | `variant` | `'do-not-sell' \| 'privacy-choices' \| 'california-privacy-choices'` | `presentation.optOutLink` (or `'do-not-sell'`) | Overrides the configured `presentation.optOutLink` form for this link. |
-  | `children` | `ReactNode` | Resolved link title | Replaces the default text while keeping the California Privacy Protection Agency opt-out icon for Privacy Choices variants. |
-  | `asChild` | `boolean` | `false` | Renders your own element, such as an anchor, instead of a `button`, and attaches the click handler and icon to it. |
+  | `asChild` | `boolean` | `false` | Renders your own element, such as an anchor, instead of a `button`, and puts the policy's label, icon and click handler on it. |
   | `noStyle` | `boolean` | `true` | Omits Inth button classes so your footer CSS controls the appearance. Pass `false` for Inth button styling. |
-  | `onClick` | `(event) => void` | none | Runs before the dialog opens. Call `event.preventDefault()` to keep it closed. |
+  | `onClick` | `(event) => void` | none | Runs before the banner reopens. Call `event.preventDefault()` to keep it closed. |
 
   Other `button` attributes such as `className`, `style`, `id`, and `aria-*` pass through to the rendered element. The component forwards a `ref` to the rendered button.
+
+  The link's words come from the visitor's policy, so `children` and `variant` are ignored, and a development build warns when you pass them.
 </section>
 
 <section id="behavior">
   ## Behavior
 
-  `PrivacyChoicesLink` renders the title resolved for the configured `presentation.optOutLink` (or the `variant` prop override):
+  `PrivacyChoicesLink` takes its label from the visitor's policy. Under a US state opt-out policy, the label is the opt-out right's title, such as "Your Privacy Choices" or "Do Not Sell or Share My Personal Information", with the California Privacy Protection Agency opt-out icon when the policy marks the right with it. Elsewhere it reads "Your Privacy Choices", or the policy's own wording, with no icon.
 
-  - `'privacy-choices'`: "Your Privacy Choices" with the California Privacy Protection Agency opt-out icon beside it.
-  - `'california-privacy-choices'`: "Your California Privacy Choices" with the California Privacy Protection Agency opt-out icon beside it.
-  - `'do-not-sell'`: "Do Not Sell or Share My Personal Information" with no icon.
+  Activating `PrivacyChoicesLink` reopens `ConsentBanner` in settings. It never records an opt-out by itself. Keep `ConsentBanner` mounted inside the same `InthProvider`.
 
-  Activating `PrivacyChoicesLink` always opens `ConsentDialog`. It never records an opt-out by itself. Mount one `ConsentDialog` inside the same `InthProvider`.
-
-  `PrivacyChoicesLink` renders nothing when the active policy gives no opt-out right:
+  `PrivacyChoicesLink` renders nothing when the visitor has no choice to make:
 
   - No policy has resolved yet.
-  - The active policy model is not `opt-out` (such as an `opt-in` or `none` rule).
-  - The active rule's `rights` list does not include `'opt-out'`.
-  - An external consent source owns consent.
+  - The active policy offers no settings and no rights, such as a `none` rule.
 
   <include src="../../privacy-choices-link.mdx" />
 </section>
@@ -50,5 +44,5 @@ group: reference
 <section id="verify">
   ## Verify
 
-  Open the page under a US opt-out policy and check the footer. Confirm the link renders with the California opt-out icon for `'privacy-choices'` and `'california-privacy-choices'`, and without an icon for `'do-not-sell'`. Click it and confirm `ConsentDialog` opens without recording an opt-out. Switch to an EU opt-in region and confirm the link is absent from the DOM.
+  Open the page under a US opt-out policy and check the footer. Confirm the link shows the policy's opt-out title, with the California opt-out icon if the policy asks for one. Click it and confirm the banner reopens in settings without recording an opt-out. Switch to an EU opt-in region and confirm the link reads "Your Privacy Choices" and reopens the banner with the categories. Under a policy that owes nothing, confirm the link is absent from the DOM.
 </section>

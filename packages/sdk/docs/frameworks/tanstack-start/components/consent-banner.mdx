@@ -4,7 +4,7 @@ description: Render the Inth consent banner in TanStack Start, choose its contai
 group: frameworks
 ---
 
-Render `ConsentBanner` once inside `InthProvider`, next to `ConsentDialog`, so visitors see the right prompt in the initial server HTML.
+Render `ConsentBanner` once inside `InthProvider` so visitors see the right prompt in the initial server HTML, and so footer links can reopen it in settings.
 
 ## Render the banner
 
@@ -19,7 +19,7 @@ import { ConsentBanner } from '@inth/tanstack-start';
 <ConsentBanner container={{ edge: 'bottom', type: 'banner' }} />;
 ```
 
-The banner adapts to the active policy rule. A `choice` prompt displays Reject and Accept at equal prominence plus Customize when offered; Customize opens the choices inside the banner. A `notice` prompt displays an "OK" button and an opt-out link, "Do not sell or share my data", that opens the sale-and-sharing rights row inside the banner, where the visitor can opt out. The link never records an opt-out on its own and does not open `OptOutConfirmation` or the dialog. Programmatic calls to `useOptOut()` still opt out in one step. A rule with `prompt: 'none'`, or an unresolved policy, renders nothing.
+The banner adapts to the active policy rule. A `choice` prompt displays Reject and Accept at equal prominence plus Customize when offered; Customize opens the choices inside the banner. A `notice` prompt displays an "OK" button and an opt-out link, "Do not sell or share my data", that opens the sale-and-sharing rights row inside the banner, where the visitor can opt out. The link never records an opt-out on its own and does not open `OptOutConfirmation`. Programmatic calls to `useOptOut()` still opt out in one step. A rule with `prompt: 'none'`, or an unresolved policy, renders nothing.
 
 <include src="../../../shared/privacy-choices-link.mdx" />
 
@@ -30,6 +30,8 @@ The banner adapts to the active policy rule. A `choice` prompt displays Reject a
 ## Containers
 
 <import src="../../../shared/react/components/consent-banner.mdx#containers" />
+
+<import src="../../../shared/react/components/consent-banner.mdx#settings" />
 
 See [Customize](/docs/frameworks/tanstack-start/customize) for tokens and slots, and [Headless](/docs/frameworks/tanstack-start/headless) for your own markup.
 

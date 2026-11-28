@@ -15,8 +15,9 @@ Before rendering custom UI, check `useModel()` from `@inth/nextjs`: it returns
 
 Render this Client Component inside `InthProvider` from your
 [App Router](/docs/frameworks/next/app-router) or
-[Pages Router](/docs/frameworks/next/pages-router) setup in place of
-`ConsentBanner`, keeping `ConsentDialog` and a persistent preferences link:
+[Pages Router](/docs/frameworks/next/pages-router) setup, with `<ConsentBanner showPrompt={false} />` and a persistent preferences link.
+`showPrompt={false}` hands the first layer to your banner, and the stock banner
+still shows settings when `openDialog()` or the link reopens it:
 
 {/* example: fragment */}
 

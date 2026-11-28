@@ -4,9 +4,8 @@
 import { posthog } from '@inth/integrations/posthog';
 import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
 	InthProvider,
+	PrivacyChoicesLink,
 } from '@inth/tanstack-start';
 import {
 	consentLoaderOptions,
@@ -44,9 +43,8 @@ const RootComponent = () => {
 				<InthProvider state={consent} scripts={scripts}>
 					<Outlet />
 					<ConsentBanner />
-					<ConsentDialog />
 					<footer>
-						<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+						<PrivacyChoicesLink />
 					</footer>
 				</InthProvider>
 				<Scripts />

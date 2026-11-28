@@ -22,7 +22,7 @@ Change the colors, typography, layout, button styles, and wording of the Inth ba
 
 ## Load the stylesheet yourself
 
-The [quickstart](/docs/frameworks/tanstack-start/quickstart) root route links no stylesheet: `ConsentBanner`, `ConsentDialog`, and other built-in components render their own `<style>` elements, putting banner CSS directly into the server HTML inside `@layer components` so Tailwind CSS 4 utilities override it cleanly.
+The [quickstart](/docs/frameworks/tanstack-start/quickstart) root route links no stylesheet: `ConsentBanner` and other built-in components render their own `<style>` elements, putting banner CSS directly into the server HTML inside `@layer components` so Tailwind CSS 4 utilities override it cleanly.
 
 Load the stylesheet yourself on Tailwind CSS 3 to place Inth's rules in a named cascade layer. Set `options={{ styles: false }}` on `InthProvider` and link the stylesheet in `head()`:
 

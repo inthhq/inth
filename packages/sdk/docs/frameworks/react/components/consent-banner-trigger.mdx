@@ -1,6 +1,6 @@
 ---
-title: ConsentDialogTrigger
-description: Add a floating ConsentDialogTrigger button or toolbar inside a React InthProvider.
+title: ConsentBannerTrigger
+description: Add a floating ConsentBannerTrigger button or toolbar inside a React InthProvider.
 group: frameworks
 ---
 
@@ -8,15 +8,15 @@ Add a draggable floating button or multi-action toolbar inside `InthProvider` so
 
 ## Add the trigger inside InthProvider
 
-Place `ConsentDialogTrigger` once inside `InthProvider`, next to the banner and dialog from the [quickstart](/docs/frameworks/react/quickstart):
+Place `ConsentBannerTrigger` once inside `InthProvider`, next to the banner from the [quickstart](/docs/frameworks/react/quickstart):
 
 {/* example: fragment */}
 
 ```tsx title="src/consent.tsx"
-import { ConsentDialogTrigger } from '@inth/react';
+import { ConsentBannerTrigger } from '@inth/react';
 
-// Inside the InthProvider from your quickstart, next to the dialog:
-<ConsentDialogTrigger showWhen="after-prompt" />;
+// Inside the InthProvider from your quickstart, next to ConsentBanner:
+<ConsentBannerTrigger showWhen="after-prompt" />;
 ```
 
 `showWhen="after-prompt"` hides the button while a choice or notice is owed and reveals it after the visitor responds, keeping the banner and trigger from overlapping in the same corner. The default, `always`, shows the button whenever the preference center is closed.
@@ -25,16 +25,16 @@ The button sets `data-inth-rights` with the active policy's rights so CSS can ad
 
 ## Props
 
-<import src="../../../shared/react/components/consent-dialog-trigger.mdx#props" />
+<import src="../../../shared/react/components/consent-banner-trigger.mdx#props" />
 
 ## Configurable toolbar
 
-Use `ConsentDialogTriggerToolbar` to place app-owned controls beside the privacy trigger. It always renders one built-in preferences action, so pass only app-owned controls in `actions`:
+Use `ConsentBannerTriggerToolbar` to place app-owned controls beside the privacy trigger. It always renders one built-in preferences action, so pass only app-owned controls in `actions`:
 
 ```tsx
-import { ConsentDialogTriggerToolbar } from '@inth/react';
+import { ConsentBannerTriggerToolbar } from '@inth/react';
 
-<ConsentDialogTriggerToolbar
+<ConsentBannerTriggerToolbar
 	ariaLabel="Site controls"
 	actions={[
 		{
@@ -60,14 +60,14 @@ Each custom action needs a stable `id`, accessible `label`, `icon`, and `onSelec
 Toolbars lay out horizontally by default. Pass `orientation="vertical"` to stack actions vertically and switch arrow-key navigation to up and down:
 
 ```tsx
-<ConsentDialogTriggerToolbar orientation="vertical" actions={toolbarActions} />;
+<ConsentBannerTriggerToolbar orientation="vertical" actions={toolbarActions} />;
 ```
 
 ### When the controls show
 
-App-owned toolbar actions stay visible regardless of consent policy. The built-in preferences action and standalone `ConsentDialogTrigger` follow the active rule:
+App-owned toolbar actions stay visible regardless of consent policy. The built-in preferences action and standalone `ConsentBannerTrigger` follow the active rule:
 
-| Situation | Built-in action and `ConsentDialogTrigger` |
+| Situation | Built-in action and `ConsentBannerTrigger` |
 | --- | --- |
 | A choice or notice is still owed with `showWhen="after-prompt"` | Hidden until the visitor answers |
 | `showWhen="never"` on the toolbar | Omitted from the toolbar |
@@ -75,7 +75,7 @@ App-owned toolbar actions stay visible regardless of consent policy. The built-i
 | Rule uses `model: 'none'` | Hidden unless the rule includes `rights: ['preferences']` |
 | Any other case | Shown |
 
-On `ConsentDialogTriggerToolbar`, `showWhen` controls only the built-in preferences action; on `ConsentDialogTrigger`, it controls the entire button. The toolbar renders nothing only when it has zero visible items.
+On `ConsentBannerTriggerToolbar`, `showWhen` controls only the built-in preferences action; on `ConsentBannerTrigger`, it controls the entire button. The toolbar renders nothing only when it has zero visible items.
 
 ### What the built-in action says
 
@@ -85,7 +85,7 @@ On `ConsentDialogTriggerToolbar`, `showWhen` controls only the built-in preferen
 
 ### Toolbar props
 
-<import src="../../../shared/react/components/consent-dialog-trigger.mdx#toolbar-props" />
+<import src="../../../shared/react/components/consent-banner-trigger.mdx#toolbar-props" />
 
 ### Toolbar styling
 
@@ -106,7 +106,7 @@ Styles resolve in standard order: built-in styles, provider slots, then `classNa
 		},
 	}}
 >
-	<ConsentDialogTriggerToolbar
+	<ConsentBannerTriggerToolbar
 		className="fixed-toolbar"
 		actions={[
 			{

@@ -1,24 +1,24 @@
 ---
-title: ConsentDialogTrigger
-description: Add a floating ConsentDialogTrigger button or multi-action toolbar to a Next.js InthProvider to reopen preferences.
+title: ConsentBannerTrigger
+description: Add a floating ConsentBannerTrigger button or multi-action toolbar to a Next.js InthProvider to reopen preferences.
 group: frameworks
 ---
 
 ## Add the trigger next to the banner
 
-`ConsentDialogTrigger` is a draggable floating button that opens
-`ConsentDialog`. Mount it inside `InthProvider` from your
-[quickstart](/docs/frameworks/next/quickstart) alongside the banner and dialog:
+`ConsentBannerTrigger` is a draggable floating button that reopens
+`ConsentBanner` in settings. Mount it inside `InthProvider` from your
+[quickstart](/docs/frameworks/next/quickstart) alongside the banner:
 
 {/* example: fragment */}
 
 ```tsx title="components/privacy-trigger.tsx"
 'use client';
 
-import { ConsentDialogTrigger } from '@inth/nextjs';
+import { ConsentBannerTrigger } from '@inth/nextjs';
 
 export function PrivacyTrigger() {
-	return <ConsentDialogTrigger showWhen="after-prompt" />;
+	return <ConsentBannerTrigger showWhen="after-prompt" />;
 }
 ```
 
@@ -30,19 +30,19 @@ and carries `data-inth-rights` and `data-right` (`"opt-out"` or
 
 ## Props
 
-<import src="../../../shared/react/components/consent-dialog-trigger.mdx#props" />
+<import src="../../../shared/react/components/consent-banner-trigger.mdx#props" />
 
 ## Configurable toolbar
 
-Use `ConsentDialogTriggerToolbar` inside a `'use client'` component to place
+Use `ConsentBannerTriggerToolbar` inside a `'use client'` component to place
 app-owned actions beside the built-in preferences trigger:
 
 {/* example: fragment */}
 
 ```tsx title="components/site-toolbar.tsx (partial)"
-import { ConsentDialogTriggerToolbar } from '@inth/nextjs';
+import { ConsentBannerTriggerToolbar } from '@inth/nextjs';
 
-<ConsentDialogTriggerToolbar
+<ConsentBannerTriggerToolbar
 	ariaLabel="Site controls"
 	actions={[
 		{
@@ -70,12 +70,12 @@ under opt-out rules and "Manage preferences" otherwise (override with
 `preferences.label`). Set `orientation="vertical"` to stack actions vertically:
 
 ```tsx
-<ConsentDialogTriggerToolbar orientation="vertical" actions={toolbarActions} />;
+<ConsentBannerTriggerToolbar orientation="vertical" actions={toolbarActions} />;
 ```
 
 ### Toolbar props
 
-<import src="../../../shared/react/components/consent-dialog-trigger.mdx#toolbar-props" />
+<import src="../../../shared/react/components/consent-banner-trigger.mdx#toolbar-props" />
 
 ### Toolbar styling
 

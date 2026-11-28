@@ -1,10 +1,5 @@
 // #region docs:experiment-consent title="src/consent.tsx"
-import {
-	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
-	InthProvider,
-} from '@inth/react';
+import { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/react';
 import type { InthProviderCallbacks } from '@inth/react';
 import { defineExperiment } from '@inth/react/engine';
 import type { ReactNode } from 'react';
@@ -73,9 +68,8 @@ export const Consent = ({
 	>
 		{children}
 		<ConsentBanner />
-		<ConsentDialog />
 		<footer>
-			<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</footer>
 	</InthProvider>
 );

@@ -8,7 +8,7 @@ Mount one `InthProvider` at your React app root to manage policy resolution, sto
 
 ## Mount one provider
 
-The [quickstart](/docs/frameworks/react/quickstart) mounts `InthProvider` alongside the banner, dialog, and footer preferences link in `src/consent.tsx`:
+The [quickstart](/docs/frameworks/react/quickstart) mounts `InthProvider` alongside the banner and a footer preferences link in `src/consent.tsx`:
 
 <include src="../../../shared/examples/react/consent.mdx" />
 
@@ -46,7 +46,7 @@ Keep `InthProvider` mounted across route navigation. It reads `mode`, `firstPain
 | `journey` | Random ID linking `/v1/consent/init` to the save that follows. See [Data fetching](/docs/concepts/data-fetching#link-an-init-to-the-save-that-follows) |
 | `colorScheme` | `'light'`, `'dark'`, `'system'`, or `null` to leave the `inth-dark` class untouched |
 | `noStyle`, `disableAnimation` | Drops built-in styles or turns off animations |
-| `preloadDialog` | Controls when the deferred `ConsentDialog` downloads: `'idle'` (default) or `'intent'`. See [ConsentDialog](/docs/frameworks/react/components/consent-dialog#behavior) |
+| `preloadDialog` | Controls when the deferred `IABConsentDialog` downloads: `'idle'` (default) or `'intent'`. See [IAB TCF](/docs/frameworks/react/iab) |
 | `nonce` | Content Security Policy nonce applied to Inth `<script>` and `<style>` elements |
 | `enabled` | Set `false` only to deliberately bypass consent enforcement |
 

@@ -93,7 +93,7 @@ If a root loader remains during `tanstackStart({ prerender: { enabled: true } })
 Until the engine loads, hooks return the server-rendered state and actions such as `useSetActiveUI()` queue until the engine arrives. Taps on the server-rendered banner work immediately:
 
 - **Accept or Reject** hides the banner immediately, inserts plain allowed `scripts` entries during the tap, then loads a small chunk to persist the choice, queue `/v1/consent/records`, and fire callbacks before the full engine loads.
-- **Customize** hides the banner immediately and opens the dialog from its own chunk, preloaded on pointer down. With `consentManifest()` in Vite, dialog code bundles cleanly into a minimal round trip, and the engine loads once the dialog opens.
+- **Customize** starts loading the engine. Once it arrives, the banner shows the choices in its own container.
 
 | Visitor | Engine loads |
 | --- | --- |

@@ -1,10 +1,5 @@
 // #region docs:browser-layout title="app/layout.tsx"
-import {
-	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
-	InthProvider,
-} from '@inth/nextjs';
+import { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/nextjs';
 import type { ReactNode } from 'react';
 
 import './globals.css';
@@ -16,9 +11,8 @@ const RootLayout = ({ children }: { children: ReactNode }) => (
 			<InthProvider>
 				{children}
 				<ConsentBanner />
-				<ConsentDialog />
 				<footer>
-					<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+					<PrivacyChoicesLink />
 				</footer>
 			</InthProvider>
 		</body>

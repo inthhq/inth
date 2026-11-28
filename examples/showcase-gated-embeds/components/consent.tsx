@@ -1,7 +1,7 @@
 'use client';
 
 import { crisp } from '@inth/integrations/crisp';
-import { ConsentBanner, ConsentDialog, InthProvider } from '@inth/nextjs';
+import { ConsentBanner, InthProvider } from '@inth/nextjs';
 import type { ReactNode } from 'react';
 
 import { brandTheme } from '@/lib/consent-theme';
@@ -32,6 +32,5 @@ export const Consent = ({ children }: { children: ReactNode }) => (
 	>
 		{children}
 		<ConsentBanner />
-		<ConsentDialog />
 	</InthProvider>
 );

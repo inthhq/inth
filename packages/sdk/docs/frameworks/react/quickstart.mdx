@@ -13,7 +13,7 @@ Add a consent banner to a React Vite app. The browser resolves each visitor's po
   2. Install `@inth/react` and `@inth/integrations`. Read `node_modules/@inth/react/AGENTS.md`, then follow the React quickstart it links to, in order. Do not guess the API from memory.
   3. Set `VITE_INTH_PROJECT_URL` in `.env`. Ask me for my project URL. `VITE_INTH_PROJECT_URL` wins over any legacy `VITE_C15T_BACKEND_URL`.
   4. Add `consentManifest()` from `@inth/react/build` to `vite.config.ts`. Add nothing to `.gitignore`.
-  5. Create `src/consent.tsx` with `InthProvider`, `ConsentBanner`, `ConsentDialog`, and a footer `ConsentDialogLink`. Move every analytics and marketing script into `options.scripts` with the matching helper from `@inth/integrations`, carry over settings such as PostHog's `region` or `apiHost`, and remove old loaders from `index.html` or app code. If a vendor has no helper, tell me.
+  5. Create `src/consent.tsx` with `InthProvider`, `ConsentBanner`, and a footer `PrivacyChoicesLink`. Move every analytics and marketing script into `options.scripts` with the matching helper from `@inth/integrations`, carry over settings such as PostHog's `region` or `apiHost`, and remove old loaders from `index.html` or app code. If a vendor has no helper, tell me.
   6. Wrap `<App />` in `<Consent>` in `src/main.tsx` and wrap third-party iframes in `ConsentGate`.
   7. Run `vite build` and `vite preview`. In a browser, check that no vendor request fires before consent, that rejecting survives a reload, and that granting analytics from the footer link loads PostHog.
 
@@ -85,8 +85,8 @@ Run `vite build` and `vite preview`, then open a private window with DevTools Ne
 
 1. Under an opt-in policy, one `/v1/consent/init` request fires, the banner appears, and no requests go to `posthog.com`.
 2. Click **Reject All**, then reload. The banner stays closed and PostHog stays blocked.
-3. Click **Privacy settings**, enable **Analytics**, and click **Save Settings**. PostHog loads.
-4. Open **Privacy settings**, turn **Analytics** off, and click **Save Settings**. The page reloads without PostHog.
+3. Click **Your Privacy Choices** in the footer, enable **Analytics**, and click **Save Settings**. PostHog loads.
+4. Open **Your Privacy Choices** again, turn **Analytics** off, and click **Save Settings**. The page reloads without PostHog.
 
 Inspect requests in DevTools Network to confirm blocking; a visible banner alone proves nothing. In an opt-out region, pass `overrides: { country: 'DE' }` locally to test an EU policy, then remove it. See [Troubleshooting](/docs/frameworks/react/troubleshooting) and [Verify consent](/docs/guides/verify-consent).
 

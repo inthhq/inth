@@ -1,8 +1,29 @@
 'use client';
 
-import { ConsentDialogLink } from '@inth/nextjs';
+import { useHeadlessConsentUI } from '@inth/nextjs/headless';
+import type { ReactNode } from 'react';
 
 import type { Dictionary } from '@/lib/dictionaries';
+
+/** Opens the visitor's privacy choices, under the site's own label. */
+const PrivacySettingsButton = ({
+	className,
+	children,
+}: {
+	className?: string;
+	children: ReactNode;
+}) => {
+	const { openDialog } = useHeadlessConsentUI();
+	return (
+		<button
+			type="button"
+			className={className}
+			onClick={openDialog}
+		>
+			{children}
+		</button>
+	);
+};
 
 export const SiteFooter = ({ copy }: { copy: Dictionary['footer'] }) => (
 	<footer className="site-footer">
@@ -19,9 +40,9 @@ export const SiteFooter = ({ copy }: { copy: Dictionary['footer'] }) => (
 					<a href="/">{copy.contact}</a>
 				</li>
 				<li>
-					<ConsentDialogLink className="footer-button">
+					<PrivacySettingsButton className="footer-button">
 						{copy.privacySettings}
-					</ConsentDialogLink>
+					</PrivacySettingsButton>
 				</li>
 			</ul>
 		</div>

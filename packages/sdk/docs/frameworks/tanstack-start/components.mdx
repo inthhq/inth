@@ -11,12 +11,10 @@ group: frameworks
 | Component | Renders | Reference |
 | --- | --- | --- |
 | `InthProvider` | The consent runtime seeded with your root loader's state | [Below](#inthprovider) |
-| `ConsentBanner` | The consent banner when the policy requires one | [ConsentBanner](/docs/frameworks/tanstack-start/components/consent-banner) |
-| `ConsentDialog` | The preference dialog | [ConsentDialog](/docs/frameworks/tanstack-start/components/consent-dialog) |
+| `ConsentBanner` | The consent banner when the policy requires one, and the visitor's settings when something reopens it | [ConsentBanner](/docs/frameworks/tanstack-start/components/consent-banner) |
 | `ConsentWidget` | Preference controls inline on a privacy page | [ConsentWidget](/docs/frameworks/tanstack-start/components/consent-widget) |
-| `ConsentDialogLink` | An unstyled button that opens the dialog, suited for footers | [ConsentDialogLink](/docs/frameworks/tanstack-start/components/consent-dialog-link) |
-| `PrivacyChoicesLink` | A footer link for US opt-out regions that renders the configured opt-out title and opens the dialog | [PrivacyChoicesLink](/docs/frameworks/tanstack-start/components/privacy-choices-link) |
-| `ConsentDialogTrigger` | A floating, draggable corner button that opens the dialog. `ConsentDialogTriggerToolbar` adds app actions beside it | [ConsentDialogTrigger](/docs/frameworks/tanstack-start/components/consent-dialog-trigger) |
+| `PrivacyChoicesLink` | A footer link for US opt-out regions that renders the configured opt-out title and reopens the banner in settings | [PrivacyChoicesLink](/docs/frameworks/tanstack-start/components/privacy-choices-link) |
+| `ConsentBannerTrigger` | A floating, draggable corner button that reopens the banner in settings. `ConsentBannerTriggerToolbar` adds app actions beside it | [ConsentBannerTrigger](/docs/frameworks/tanstack-start/components/consent-banner-trigger) |
 | `ConsentGate` | Its children while a category is allowed, or a placeholder otherwise | [ConsentGate](/docs/frameworks/tanstack-start/components/consent-gate) |
 | `ConsentTheme` | A `<style>` element with your theme tokens | [Customize](/docs/frameworks/tanstack-start/customize) |
 | `DevTools` from `@inth/react/devtools` | A development panel for consent state and scripts | [DevTools](/docs/frameworks/tanstack-start/components/dev-tools) |
@@ -54,10 +52,9 @@ Render all consent components inside a single `InthProvider` from `@inth/tanstac
 | `@inth/tanstack-start/generated` | `snapshot`, `projectUrl` | Build-time manifest and project URL (`snapshot` is `undefined` in browser builds) |
 | `@inth/tanstack-start/static` | `loadStaticManifest`, `createStaticManifestModule` | Lower-level schema-3 manifest helpers. See [Rendering](/docs/frameworks/tanstack-start/rendering#spa-mode-prerendered-pages-and-static-hosts) |
 | `@inth/tanstack-start/headless` | Headless hooks | [Custom markup](/docs/frameworks/tanstack-start/headless) |
-| `@inth/tanstack-start/components/consent-dialog-link` | `ConsentDialogLink` only | Import the link without pulling in the full adapter |
 
 Call `resolveConsent({ request })` directly inside server routes or middleware that already hold a `Request`. Import `/server`, `/middleware`, and `/api` only in server code.
 
 ## IAB TCF components
 
-Import `IABProvider`, `IABConsentBanner`, and `IABConsentDialog` from `@inth/react/iab` and mount them inside `InthProvider` next to `ConsentBanner` and `ConsentDialog`. The built-in banner and dialog stay closed under an `iab` policy. See [IAB TCF](/docs/frameworks/tanstack-start/iab).
+Import `IABProvider`, `IABConsentBanner`, and `IABConsentDialog` from `@inth/react/iab` and mount them inside `InthProvider` next to `ConsentBanner`. The built-in banner stays closed under an `iab` policy. See [IAB TCF](/docs/frameworks/tanstack-start/iab).

@@ -34,7 +34,7 @@ In our consent-boundary benchmark under 4x CPU throttling, the streamed layout p
 
 First-load JavaScript carries only what the initial visit needs. The preference dialog, floating trigger, IAB TCF runtime, browser policy resolver, script loader, and non-English translations load on demand via `import()`.
 
-In Next.js, `InthProvider` also keeps the consent engine out of first-load JavaScript until `fetchpriority="high"` images load, the visitor interacts, or 10 seconds pass, keeping it off Largest Contentful Paint. Taps on Accept, Reject, or Customize still work before the engine loads: Accept and Reject update state and start plain permitted scripts immediately, and Customize prefetches the dialog chunk on pointer down.
+In Next.js, `InthProvider` also keeps the consent engine out of first-load JavaScript until `fetchpriority="high"` images load, the visitor interacts, or 10 seconds pass, keeping it off Largest Contentful Paint. Taps on Accept, Reject, or Customize still work before the engine loads: Accept and Reject update state and start plain permitted scripts immediately, and a pointer down on Customize starts loading the engine.
 
 In the React bundle benchmark comparing `ConsentBanner` and `ConsentDialog` against c15t 2.0.0, current React components are 50.6 KB smaller raw and 13.0 KB smaller gzip. JavaScript dropped 68.5 KB raw, or 15.6 KB gzip, as styling moved into 17.9 KB raw, or 2.6 KB gzip, of CSS.
 

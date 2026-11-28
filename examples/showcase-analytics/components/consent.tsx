@@ -1,6 +1,6 @@
 'use client';
 
-import { ConsentBanner, ConsentDialog, InthProvider } from '@inth/nextjs';
+import { ConsentBanner, InthProvider } from '@inth/nextjs';
 import type { ClearOnRevocationConfig, InthProviderProps } from '@inth/nextjs';
 import type { ReactNode } from 'react';
 
@@ -47,7 +47,6 @@ export const Consent = ({ children }: { children: ReactNode }) => (
 	>
 		{children}
 		<ConsentBanner />
-		<ConsentDialog />
 		<ConsentDevTools />
 	</InthProvider>
 );

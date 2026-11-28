@@ -1,6 +1,6 @@
 'use client';
 
-import { ConsentDialog, InthProvider } from '@inth/nextjs';
+import { InthProvider } from '@inth/nextjs';
 import type { ReactNode } from 'react';
 
 import { northwindTheme } from '@/lib/theme';
@@ -27,6 +27,5 @@ export const Consent = ({ children }: { children: ReactNode }) => (
 		{/* Customize and the footer link go to /account/privacy. The dialog
 		    stays for the "Do not sell or share" link some regions add to the
 		    banner. */}
-		<ConsentDialog />
 	</InthProvider>
 );

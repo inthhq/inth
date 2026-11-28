@@ -28,7 +28,7 @@ In React, Vue and Svelte, set `container` to `{ type: 'banner', edge: 'bottom' }
 
 <Tabs items={['React', 'Vue', 'Astro', 'Svelte']}>
   <Tab value="React">
-    Mount this local `CookieBanner` wrapper in place of `ConsentBanner` inside `InthProvider`, next to `ConsentDialog`.
+    Mount this local `CookieBanner` wrapper in place of `ConsentBanner` inside `InthProvider`.
 
     <include src="../shared/examples/storybook-react/bottom-bar.mdx" />
   </Tab>
@@ -108,7 +108,7 @@ The headless bar pairs your own HTML and CSS with Inth's headless API while the 
 
 <Tabs items={['React', 'Vue', 'Svelte', 'HTML']}>
   <Tab value="React">
-    `useHeadlessConsentUI()` from `@inth/react/headless` exposes banner state and `performAction`. Mount `CookieBar` instead of `ConsentBanner` and keep `ConsentDialog`.
+    `useHeadlessConsentUI()` from `@inth/react/headless` exposes banner state and `performAction`. Mount `CookieBar` next to `<ConsentBanner showPrompt={false} />`, which shows settings when the bar's Preferences button reopens it.
 
     <include src="../shared/examples/storybook-react/headless-bar.mdx" />
   </Tab>

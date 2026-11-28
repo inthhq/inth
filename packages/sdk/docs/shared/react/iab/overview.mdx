@@ -25,7 +25,7 @@ group: reference
 
   ## Mount IABProvider for every IAB policy
 
-  IAB is opt-in. The standard `ConsentBanner` and `ConsentDialog` do not handle the `iab` model. When a visitor's policy uses `iab`, your Inth project sends its vendor list, and no `IABProvider` is mounted, they throw `IABUnavailableError` with code `INTH_IAB_UNAVAILABLE`: `inth: this visitor's policy uses IAB TCF, but no <IABProvider> is mounted`. The error throws during render on the server and in the browser, so your error boundary or framework error overlay catches it. Render `IABProvider` from `@inth/react/iab` for those visitors, or remove the `iab` model from the policy.
+  IAB is opt-in. The standard `ConsentBanner` does not handle the `iab` model. When a visitor's policy uses `iab`, your Inth project sends its vendor list, and no `IABProvider` is mounted, it throws `IABUnavailableError` with code `INTH_IAB_UNAVAILABLE`: `inth: this visitor's policy uses IAB TCF, but no <IABProvider> is mounted`. The error throws during render on the server and in the browser, so your error boundary or framework error overlay catches it. Render `IABProvider` from `@inth/react/iab` for those visitors, or remove the `iab` model from the policy.
 
   ## When the dialog loads
 
@@ -43,7 +43,7 @@ group: reference
 </section>
 
 <section id="missing-provider">
-  The visitor's policy uses the `iab` model and your Inth project sent its vendor list, but no `IABProvider` is mounted. The standard banner and dialog do not handle the `iab` model, so they throw instead of leaving the visitor without consent UI. Server and browser render the same error.
+  The visitor's policy uses the `iab` model and your Inth project sent its vendor list, but no `IABProvider` is mounted. The standard banner does not handle the `iab` model, so it throws instead of leaving the visitor without consent UI. Server and browser render the same error.
 
   Fix it one of two ways:
 

@@ -25,6 +25,7 @@ group: reference
   | `disableAnimation` | `boolean` | `false` | Skips enter and exit animations. |
   | `noStyle` | `boolean` | `false` | Removes built-in styling from every part. |
   | `uiSource` | `string` | `'banner'` | UI source sent with consent API calls. |
+  | `showPrompt` | `boolean` | `true` | Shows the first layer when the policy owes a choice. Set `false` when your own headless prompt asks first: the banner then shows only when something [reopens its settings](#reopen-settings). |
 </section>
 
 <section id="containers">
@@ -53,6 +54,28 @@ group: reference
   `edgeStyle` follows the same order, with `surface.edgeStyle` last.
 
   **Blocking.** `blockUntilChoice` dims the page, locks scroll, and keeps focus inside the prompt until the visitor chooses. A centred Card always blocks. A notice never blocks, and neither does a prompt under an opt-out model. Where blocking is not possible, a centred Card moves to the `start` corner. The policy's `surface.blocking` is a hard rule: `forbidden` never blocks, and `required` always blocks a choice prompt. A blocking prompt has `role="dialog"` and `aria-modal="true"`. A non-blocking prompt is a labelled region and leaves the page interactive.
+</section>
+
+<section id="settings">
+  ## Reopen settings
+
+  The banner is also where visitors come back to their choices. There is no separate dialog to mount. These reopen the banner in its own container with the settings open, whether or not a choice is still owed:
+
+  - [`PrivacyChoicesLink`](./privacy-choices-link) in your footer.
+  - [`ConsentBannerTrigger`](./consent-banner-trigger), a floating corner button.
+  - The button in a [`ConsentGate`](./consent-gate) placeholder, or `ConsentGate.Button` in your own placeholder.
+  - `useSetActiveUI()('dialog')` in your own button, or `openDialog()` from `useHeadlessConsentUI()` on the headless subpath.
+
+  Settings follow the policy:
+
+  - Where the policy stages choices, such as an EU opt-in, they show each category with its vendors, and Reject all, Accept all and Save choices. Nothing is recorded until one of them is pressed.
+  - Where rights apply at once, such as a US state's opt-out, they show the sale-and-sharing rights and Done. Each right applies when pressed. Allowing again after an opt-out asks to confirm first (11 CCR §7028(a)).
+
+  The title, intro and button words come from the policy pack. The settings' own Close and Escape leave them without saving: the banner goes back to its first layer while a choice is still owed, and closes otherwise. Focus returns to whatever opened them. Settings block the page when the banner does: with `blockUntilChoice`, as a centred Card, or when the policy requires it.
+
+  An opt-out confirmation, such as the one after a revocation reload, also reopens the banner in settings, unless you mount a standalone `OptOutConfirmation`. Under an IAB policy, `IABConsentDialog` handles settings instead; see the [IAB TCF guide](../iab).
+
+  While settings show, the banner root carries `data-reopened="true"`.
 </section>
 
 <section id="data-attributes">

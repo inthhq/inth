@@ -1,10 +1,5 @@
 // #region docs:app-router-awaited-layout title="app/layout.tsx"
-import {
-	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
-	InthProvider,
-} from '@inth/nextjs';
+import { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/nextjs';
 import { resolveConsent } from '@inth/nextjs/server';
 import { Suspense } from 'react';
 import type { ReactNode } from 'react';
@@ -18,9 +13,8 @@ const ResolvedConsent = async ({ children }: { children: ReactNode }) => {
 		<InthProvider state={state}>
 			{children}
 			<ConsentBanner />
-			<ConsentDialog />
 			<footer>
-				<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+				<PrivacyChoicesLink />
 			</footer>
 		</InthProvider>
 	);

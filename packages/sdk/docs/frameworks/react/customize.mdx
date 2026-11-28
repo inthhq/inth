@@ -22,7 +22,7 @@ Change the colors, typography, layout, button styles, and wording of the Inth ba
 
 ## Import the stylesheet yourself
 
-A React app imports no stylesheet by default: `ConsentBanner`, `ConsentDialog`, and the other built-in components render their own `<style>` elements.
+A React app imports no stylesheet by default: `ConsentBanner` and the other built-in components render their own `<style>` elements.
 
 Import the stylesheet yourself on Tailwind CSS 3 to place Inth's rules in a named cascade layer. Set `styles: false` in the provider options so components stop injecting duplicate `<style>` elements, and import `@inth/react/styles.css` once in the module that renders `InthProvider`:
 

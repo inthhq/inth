@@ -4,7 +4,7 @@ description: Render the Inth consent banner in React and choose its container, e
 group: frameworks
 ---
 
-Render `ConsentBanner` once inside `InthProvider`, next to `ConsentDialog`, so every visitor sees the right prompt for their region.
+Render `ConsentBanner` once inside `InthProvider` so every visitor sees the right prompt for their region, and so footer links can reopen it in settings.
 
 ## Render the banner inside `InthProvider`
 
@@ -18,11 +18,11 @@ The banner adapts to the active policy rule:
 - A `notice` prompt renders an "OK" button and an opt-out link that opens the rights row in the banner. Notices never trap focus or lock scroll.
 - A rule with `prompt: 'none'` renders nothing.
 
-An opt-out rule with `prompt: 'none'` still grants rights, so the dialog and its trigger stay available. A rule with `model: 'none'` owes no rights and renders nothing unless you add `rights: ['preferences']`. When no rule has resolved yet, no consent surface renders; all surfaces appear without remounting once a rule resolves. `testing()` without a custom `policy` resolves the recommended pack and displays the opt-in banner until you pass a country.
+An opt-out rule with `prompt: 'none'` still grants rights, so the footer link and trigger can still open the banner's settings. A rule with `model: 'none'` owes no rights and renders nothing unless you add `rights: ['preferences']`. When no rule has resolved yet, no consent surface renders; all surfaces appear without remounting once a rule resolves. `testing()` without a custom `policy` resolves the recommended pack and displays the opt-in banner until you pass a country.
 
 Acknowledging a notice records dismissal only, without recording consent or changing permissions, denials, or privacy-signal restrictions. Customize the label via `common.acknowledge` in translations, or pass `dismissButtonText` for a single banner.
 
-Under a notice, the banner's opt-out link ("Do not sell or share my data", `privacyChoices.noticeRightsAction` in translations) opens the sale-and-sharing rights row inside the banner, where the visitor can opt out. It never records an opt-out on its own and does not open `OptOutConfirmation` or the dialog. Programmatic calls to `useOptOut()` still opt out in one step. Keep a [`PrivacyChoicesLink`](./privacy-choices-link) reachable after the banner closes.
+Under a notice, the banner's opt-out link ("Do not sell or share my data", `privacyChoices.noticeRightsAction` in translations) opens the sale-and-sharing rights row inside the banner, where the visitor can opt out. It never records an opt-out on its own and does not open `OptOutConfirmation`. Programmatic calls to `useOptOut()` still opt out in one step. Keep a [`PrivacyChoicesLink`](./privacy-choices-link) reachable after the banner closes.
 
 <include src="../../../shared/privacy-choices-link.mdx" />
 
@@ -33,6 +33,8 @@ Under a notice, the banner's opt-out link ("Do not sell or share my data", `priv
 ## Containers
 
 <import src="../../../shared/react/components/consent-banner.mdx#containers" />
+
+<import src="../../../shared/react/components/consent-banner.mdx#settings" />
 
 ## Per-policy layouts
 

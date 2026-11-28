@@ -25,7 +25,7 @@ group: reference
 
   While permission is denied, the children stay out of the DOM so an iframe or third-party widget sends no requests. If the visitor later revokes consent, the children unmount and the embed disappears. `ConsentGate` does not rely on the network blocker or iframe blocker; use those only for markup you cannot wrap in a component.
 
-  The built-in placeholder shows `consentGate.title`, `Accept {category} consent to view this content.`, with `{category}` replaced by `consentTypes.<category>.title`, and a button labelled `consentGate.actionButton`, `Enable {category} consent`. Clicking the button opens the preference center; it does not grant consent on its own because the visitor still has to save. Mount `ConsentDialog` in the same provider so the button has a dialog to open.
+  The built-in placeholder shows `consentGate.title`, `Accept {category} consent to view this content.`, with `{category}` replaced by `consentTypes.<category>.title`, and a button labelled `consentGate.actionButton`, `Enable {category} consent`. Clicking the button reopens `ConsentBanner` in settings; it does not grant consent on its own because the visitor still has to save. Keep `ConsentBanner` mounted in the same provider so the button has settings to open.
 
   Under a policy with `scopeMode: 'strict'`, a category outside the rule's scope cannot be granted. The built-in placeholder shows `consentGate.policyBlocked`, "This content is unavailable under your region's consent policy.", without a button, and any stored grant for that category stays blocked.
 

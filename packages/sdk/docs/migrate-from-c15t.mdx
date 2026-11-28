@@ -91,7 +91,7 @@ export function Consent({ children }: { children: React.ReactNode }) {
 
 {/* example: fragment */}
 ```tsx title="After (@inth/nextjs): app/layout.tsx"
-import { ConsentBanner, ConsentDialog, InthProvider } from '@inth/nextjs';
+import { ConsentBanner, InthProvider } from '@inth/nextjs';
 import { resolveConsent } from '@inth/nextjs/server';
 
 export default function RootLayout({
@@ -105,7 +105,6 @@ export default function RootLayout({
 				<InthProvider state={resolveConsent()}>
 					{children}
 					<ConsentBanner />
-					<ConsentDialog />
 				</InthProvider>
 			</body>
 		</html>
@@ -113,7 +112,7 @@ export default function RootLayout({
 }
 ```
 
-Mount `InthProvider` once at the root layout. It manages both server hydration and client state.
+Mount `InthProvider` once at the root layout. It manages both server hydration and client state. Drop `ConsentDialog`: in React, Next.js and TanStack Start, `ConsentBanner` shows the visitor's settings when something reopens it.
 
 ### React and single-page apps
 
@@ -121,7 +120,7 @@ Replace `ConsentManagerProvider` with `InthProvider` and set `projectUrl`. `host
 
 {/* example: fragment */}
 ```tsx title="After (@inth/react): src/consent.tsx"
-import { ConsentBanner, ConsentDialog, InthProvider } from '@inth/react';
+import { ConsentBanner, InthProvider } from '@inth/react';
 
 export function Consent({ children }: { children: React.ReactNode }) {
 	return (
@@ -130,7 +129,6 @@ export function Consent({ children }: { children: React.ReactNode }) {
 		>
 			{children}
 			<ConsentBanner />
-			<ConsentDialog />
 		</InthProvider>
 	);
 }
@@ -162,7 +160,7 @@ For build-time manifest error handling, set `INTH_ON_BUILD_ERROR`; `C15T_ON_BUIL
 | `c15tHandle` | `inthHandle` (`@inth/svelte/kit`) |
 | `c15tProxy` | `inthProxy` (`@inth/nextjs/proxy`) |
 | `CookieBanner`, `@c15t/react/cookie-banner` | `ConsentBanner`, `@inth/react/consent-banner` |
-| `ConsentManagerDialog` | `ConsentDialog` |
+| `ConsentManagerDialog` | `ConsentDialog`. Removed in React, Next.js and TanStack Start, where `ConsentBanner` shows settings |
 | `ConsentManagerWidget` | `ConsentWidget` |
 | `Frame`, `FrameRoot`, `FrameTitle`, `FrameButton`, `FrameProps` | `ConsentGate`, `ConsentGate.Root`, `ConsentGate.Title`, `ConsentGate.Button`, `ConsentGateProps` |
 | `YouTubeEmbed`, `GoogleMap` | Removed. Wrap your embed in `ConsentGate` |
@@ -174,7 +172,7 @@ For build-time manifest error handling, set `INTH_ON_BUILD_ERROR`; `C15T_ON_BUIL
 | `c15t.js`, `window.c15tStore`, `window.c15t` | `inth.js`, `window.inth` |
 | `data-c15t-*`, `#c15t-preferences` | `data-inth-*`, `#inth-preferences` |
 
-`ConsentDialogLink` and `ConsentDialogTrigger` keep their names. `ConsentGate` mounts granted embeds after hydration instead of in server HTML, so size its container with `className` or `style` to avoid layout shift.
+In React, Next.js and TanStack Start, `PrivacyChoicesLink` replaces `ConsentDialogLink`, and `ConsentDialogTrigger` is now `ConsentBannerTrigger`. The other adapters keep both names. `ConsentGate` mounts granted embeds after hydration instead of in server HTML, so size its container with `className` or `style` to avoid layout shift.
 
 ### Hooks replacing `useConsentManager()`
 
@@ -260,6 +258,6 @@ A v2 denial keeps blocking its category. A v2 grant stays valid until the policy
 1. Run your typecheck and production build, such as `next build && next start` or `vite build && vite preview`, and resolve every `TODO(c15t v3)` comment.
 2. Load the built app with a pre-migration `c15t` cookie from v2. Confirm the banner stays closed when that choice still applies and any rejected category remains blocked.
 3. Open a private window with DevTools on the Network tab. Confirm vendor requests wait for consent, start after you accept, and stay absent after you click **Reject All** and reload. Confirm saves post to `/v1/consent/records`.
-4. Reopen preferences from your `ConsentDialogLink`, trigger, or `#inth-preferences` link, change a category, save, and confirm the vendor loads or reloads off.
+4. Reopen preferences from your footer link, trigger, or `#inth-preferences` link, change a category, save, and confirm the vendor loads or reloads off.
 
 See [Verify consent](/docs/guides/verify-consent) for the full release checklist.
