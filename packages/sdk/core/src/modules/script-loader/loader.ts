@@ -22,12 +22,19 @@ import {
 	hasSameResource,
 	normalizeScripts,
 } from './normalize-scripts';
+import {
+	createRegistryRememberer,
+	isUnreadableInitFailure,
+} from './remembered-registry.store';
 import { buildCallbackInfo, invokeCallback } from './script-callbacks.model';
 import {
 	buildReconcilePass,
 	hasScriptConsent,
 	isConsentPending,
+	isInitFailed,
 } from './script-eligibility.model';
+import { pinRegistryFiles } from './script-files';
+import type { FilePin } from './script-files';
 import type {
 	NormalizedScript,
 	PendingMount,
@@ -38,7 +45,10 @@ import type {
 	ScriptLoaderDebugEvent,
 	ScriptLoaderTools,
 } from './script-loader.model';
-import { readScriptRegistry } from './script-registry.model';
+import {
+	readScriptRegistry,
+	registryUnavailable,
+} from './script-registry.model';
 import {
 	createRegistryVerifier,
 	isRegistrySignatureExpired,
@@ -53,12 +63,21 @@ import type {
 const MAX_RECONCILE_PASSES = 100;
 
 /** Why the loader holds `script` back, for `onDebug`. */
-const heldMessage = (reason: HeldScript['reason'], script: Script): string => {
+const heldMessage = (
+	reason: HeldScript['reason'],
+	script: Script,
+	path: string | undefined
+): string => {
 	if (reason === 'unparsable') {
 		return `scriptLoader.sources gives ${script.id} an integrity with no hash a browser can parse, so it does not load: the browser would run it unchecked.`;
 	}
 	if (reason === 'unsigned') {
 		return `The script registry lists ${script.id} without a release signature Inth can verify, so it loads neither from the registry nor from ${script.src}.`;
+	}
+	if (reason === 'option') {
+		return script.integrationOptions
+			? `The script registry refuses ${script.id} because its options set ${path}: with it, its loader downloads code from a server the registry cannot pin. It loads neither from the registry nor from ${script.src}.`
+			: `The script registry refuses ${script.id} unless its options leave ${path} unset, and ${script.id} carries no integrationOptions to check, so it loads neither from the registry nor from ${script.src}.`;
 	}
 	return `The script registry holds ${script.id} back, or lists it without an https src and an integrity hash, so it loads neither from the registry nor from ${script.src}.`;
 };
@@ -122,16 +141,37 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		);
 		declareOwners(kernel, scripts, ownerSource);
 	};
+	const memory = options.registry?.waitForInit
+		? options.registry.memory
+		: undefined;
 	// Read once init resolves; a later init's list does not move scripts.
-	const readRegistry = (snapshot: ConsentSnapshot): ScriptRegistryState =>
-		readScriptRegistry(
+	// When init fails, or answers that the backend could not read the
+	// registry, the last list this browser received from the backend
+	// stands in for it, read as a fresh one is.
+	const readRegistry = (snapshot: ConsentSnapshot): ScriptRegistryState => {
+		const state = readScriptRegistry(
 			options.registry?.waitForInit
 				? snapshot
 				: { ...snapshot, policyPending: false }
 		);
+		const remembered =
+			state.status === 'failed' &&
+			(isUnreadableInitFailure(snapshot.resolution) ||
+				registryUnavailable(snapshot.scriptRegistry))
+				? memory?.read()
+				: undefined;
+		return remembered === undefined
+			? state
+			: readScriptRegistry({
+					policyPending: false,
+					scriptRegistry: remembered as ConsentSnapshot['scriptRegistry'],
+				});
+	};
+	const remember = memory ? createRegistryRememberer(memory) : undefined;
 	let registryState: ScriptRegistryState = options.registry
 		? readRegistry(kernel.getSnapshot())
 		: { status: 'failed' };
+	let stopRemembering: (() => void) | undefined;
 	let stopWaiting: (() => void) | undefined;
 	/**
 	 * Called when a signature check that held a script finishes; set to
@@ -171,6 +211,30 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			return verdict;
 		};
 	}
+	// The registry's files pin what LogRocket's loader downloads while it
+	// runs. The pin goes on once a list that names files is here: when a
+	// prefetch carried it, before this loader first mounts, and otherwise
+	// before the scripts that waited for it mount. Nothing waits for it, and
+	// it comes off however the loader shuts down.
+	let filePin: FilePin | null | undefined;
+	let pinReleased = false;
+	const releasePin = (): void => {
+		pinReleased = true;
+		filePin?.dispose();
+		filePin = undefined;
+	};
+	const pinFiles = (state: ScriptRegistryState): void => {
+		if (
+			!options.registry ||
+			pinReleased ||
+			filePin !== undefined ||
+			state.status !== 'listed' ||
+			Object.keys(state.files ?? {}).length === 0
+		) {
+			return;
+		}
+		filePin = pinRegistryFiles(state.files ?? {});
+	};
 	const withSources = createScriptSourceResolver(
 		options.sources,
 		options.registry ? () => registryState : undefined,
@@ -210,14 +274,15 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		// loads from, so it is not compared with its vendor URL meanwhile.
 		validateScripts(resolved.scripts);
 		({ held } = resolved);
-		for (const { reason, script } of held) {
+		for (const { path, reason, script } of held) {
 			if (reason === 'waiting' || refusedIds.has(script.id)) {
 				continue;
 			}
 			refusedIds.add(script.id);
 			emit({
 				action: 'error',
-				message: heldMessage(reason, script),
+				data: path === undefined ? undefined : { refuseIfSet: path },
+				message: heldMessage(reason, script, path),
 				scope: 'lifecycle',
 				scriptId: script.id,
 				source: 'script-loader',
@@ -435,6 +500,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 				([key, gate]) => lastGates?.get(key)?.open === gate.open
 			));
 	let lastConsentPending: boolean | null = null;
+	let lastInitFailed: boolean | null = null;
 
 	// Under contract 2 an operation's gate can close while every purpose
 	// permission stays the same, so the gates and the policy that keys them
@@ -455,7 +521,8 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			snapshot.evaluationPolicy === lastEvaluationPolicy &&
 			snapshot.vendorChoice === lastVendorChoice &&
 			snapshot.vendors === lastVendors &&
-			isConsentPending(snapshot) === lastConsentPending
+			isConsentPending(snapshot) === lastConsentPending &&
+			isInitFailed(snapshot) === lastInitFailed
 		);
 	};
 
@@ -527,6 +594,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		lastScopeMode = snapshot.policyRule.scopeMode;
 		lastIab = snapshot.iab;
 		lastConsentPending = isConsentPending(snapshot);
+		lastInitFailed = isInitFailed(snapshot);
 
 		const pass = buildReconcilePass(snapshot, tools);
 		const contractTwo = CONTRACT_TWO_BUILD && snapshot.contract === 2;
@@ -700,6 +768,8 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		cleaningUp = false;
 		diagnostics?.dispose();
 		diagnostics = undefined;
+		stopWaiting?.();
+		stopRemembering?.();
 		for (const [scriptId, element] of new Map([
 			...retainedElements,
 			...loadedElements,
@@ -714,6 +784,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 				);
 			}
 		}
+		releasePin();
 		loadedElements.clear();
 		retainedElements.clear();
 		ownedScriptIds.clear();
@@ -910,6 +981,8 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			}
 			registryState = state;
 			stopWaiting?.();
+			// Before the waiting scripts mount, so their loaders find it.
+			pinFiles(state);
 			// Waiting scripts mount now, from the registry's source or their
 			// own URL, or wait on to have their signatures checked.
 			resolveAgain();
@@ -923,6 +996,11 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		};
 	}
 	try {
+		if (remember) {
+			remember(kernel.getSnapshot());
+			stopRemembering = kernel.subscribe(remember);
+		}
+		pinFiles(registryState);
 		// Observe initial mounts too, including synchronous inline execution.
 		reconcileRequested = true;
 		forceReconcile = true;

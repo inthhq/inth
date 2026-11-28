@@ -499,7 +499,7 @@ export const manifest = function manifest(
 ): BrowserManifestModeFactory {
 	const settings = { ...options } as BrowserManifestOptions;
 	const source = createManifestSource(settings);
-	return Object.assign(
+	const factory = Object.assign(
 		(context?: ProviderTransportContext) =>
 			transportFrom(settings, source, context),
 		settings,
@@ -508,6 +508,15 @@ export const manifest = function manifest(
 			type: 'manifest' as const,
 		}
 	);
+	if (settings.projectUrl === undefined && source.projectUrl) {
+		Object.defineProperty(factory, 'projectUrl', {
+			configurable: true,
+			enumerable: false,
+			value: source.projectUrl,
+			writable: true,
+		});
+	}
+	return factory;
 };
 
 /** The settings of each `manifest()` that {@link withEarlyInit} registered. */

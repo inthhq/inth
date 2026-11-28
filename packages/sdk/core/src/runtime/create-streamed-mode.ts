@@ -92,7 +92,17 @@ export const createStreamedMode = function createStreamedMode(
 			},
 		};
 	};
-	return Object.assign(factory, { kind: mode.kind });
+	const wrapped = Object.assign(factory, { kind: mode.kind });
+	const { projectUrl } = mode as { projectUrl?: unknown };
+	if (typeof projectUrl === 'string' && projectUrl.trim().length > 0) {
+		Object.defineProperty(wrapped, 'projectUrl', {
+			configurable: true,
+			enumerable: false,
+			value: projectUrl,
+			writable: true,
+		});
+	}
+	return wrapped;
 };
 
 /**

@@ -49,7 +49,7 @@ import {
 } from './create-runtime-kernel';
 import { afterModuleLoaded } from './lazy-runtime-module';
 import { mountRuntimeGPP } from './mount-runtime-gpp';
-import { scriptRegistry } from './script-registry';
+import { rememberScriptRegistry, scriptRegistry } from './script-registry';
 import { createUserConsentSyncController } from './user-consent-sync';
 import {
 	stringifyRuntimeError,
@@ -479,17 +479,20 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 			// would silently drop every consent-gated integration on a site that
 			// turned consent management off.
 			let loader: ScriptLoaderHandle | undefined;
+			const registry = scriptRegistry(options, enabled && !consentSource);
 			if (options.scripts && options.scripts.length > 0) {
 				loader = modules.createScriptLoader({
 					kernel,
 					nonce: options.nonce,
 					onDebug: options.scriptLoader?.onDebug,
-					registry: scriptRegistry(options, enabled && !consentSource),
+					registry,
 					scripts: options.scripts,
 					sources: options.scriptLoader?.sources,
 				});
 				const mounted = loader;
 				disposers.push(() => mounted.dispose());
+			} else if (registry?.memory) {
+				disposers.push(rememberScriptRegistry(kernel, registry.memory));
 			}
 
 			if (enabled && options.networkBlocker) {

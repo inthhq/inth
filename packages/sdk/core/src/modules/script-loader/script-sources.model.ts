@@ -2,6 +2,7 @@ import type {
 	Script,
 	ScriptSource,
 } from '../../libs/script-loader/script.model';
+import type { RegistryFiles } from './script-files';
 import type {
 	RegistryEntryVerdict,
 	RegistrySignature,
@@ -13,10 +14,12 @@ export type ScriptSources = Readonly<Record<string, ScriptSource>>;
 /**
  * A source the script registry lists, with Inth's release signature.
  * `signature` is absent when the entry has none and `null` when it is
- * malformed.
+ * malformed. `refuseIfSet` names paths into the integration's options
+ * that keep the script from loading at all.
  */
 export interface RegistrySource extends ScriptSource {
 	signature?: RegistrySignature | null;
+	readonly refuseIfSet?: readonly string[];
 }
 
 /**
@@ -44,7 +47,12 @@ export type RegistryEntryCheck = (
 export type ScriptRegistryState =
 	| { readonly status: 'pending' }
 	| { readonly status: 'failed' }
-	| { readonly status: 'listed'; readonly sources: RegistrySources };
+	| {
+			readonly status: 'listed';
+			readonly sources: RegistrySources;
+			/** The files loaders download, by normalised vendor URL. */
+			readonly files?: RegistryFiles;
+	  };
 
 /** A script the loader does not mount yet, or at all. */
 export interface HeldScript {
@@ -56,10 +64,53 @@ export interface HeldScript {
 	 * that are not strings or `null`; `unsigned` when the entry's release
 	 * signature is invalid, or missing where one is required; `unparsable`
 	 * when a `scriptLoader.sources` entry gives an integrity with no hash a
-	 * browser can parse, so the browser would check nothing.
+	 * browser can parse, so the browser would check nothing; `option` when
+	 * the entry's `refuseIfSet` names a path the script's integration
+	 * options set, or the script carries no options to check.
 	 */
-	reason: 'refused' | 'unparsable' | 'unsigned' | 'waiting';
+	reason: 'option' | 'refused' | 'unparsable' | 'unsigned' | 'waiting';
+	/** For `option`, the path its options set. */
+	path?: string;
 }
+
+/**
+ * Whether `options` set `path`, read as a loader reads an option: a value
+ * of `undefined`, `null`, `''`, `false`, `0` or `NaN` is unset. Only own
+ * properties count.
+ */
+const setsOption = (options: unknown, path: string): boolean => {
+	let value = options;
+	for (const key of path.split('.')) {
+		if (
+			!(value && (typeof value === 'object' || typeof value === 'function')) ||
+			!Object.hasOwn(value, key)
+		) {
+			return false;
+		}
+		value = (value as Record<string, unknown>)[key];
+	}
+	return Boolean(value);
+};
+
+/**
+ * The first `refuseIfSet` path a script's options set. A script that
+ * carries no options cannot be checked, so the first path refuses it.
+ *
+ * @internal
+ */
+export const refusedOption = (
+	script: Pick<Script, 'integrationOptions'>,
+	paths: readonly string[] | undefined
+): string | undefined => {
+	if (!paths?.length) {
+		return undefined;
+	}
+	const options = script.integrationOptions;
+	if (!options) {
+		return paths[0];
+	}
+	return paths.find((path) => setsOption(options, path));
+};
 
 /** A script list with each script's source applied. */
 export interface ResolvedScripts {
@@ -106,8 +157,10 @@ export const sriHashes = (metadata: string): string[] =>
  * describes. Browsers compare only the pin's hashes of its strongest
  * algorithm, so `sha512-a sha384-b` rejects bytes whose only listed hash
  * is `sha384-b`.
+ *
+ * @internal
  */
-const pinAllows = (pinned: string, integrity: string): boolean => {
+export const pinAllows = (pinned: string, integrity: string): boolean => {
 	const pins = sriHashes(pinned);
 	const strongest = Math.max(0, ...pins.map(sriStrength));
 	const hashes = new Set(sriHashes(integrity));
@@ -229,6 +282,26 @@ const heldReason = (
 };
 
 /**
+ * How the registry's `entry` holds `script` back, or `undefined` when it
+ * loads. An entry whose `refuseIfSet` names an option the script's
+ * options set refuses it before its signature is checked.
+ */
+const heldByRegistry = (
+	script: Script,
+	entry: RegistrySource | null | undefined,
+	verify: RegistryEntryCheck | undefined
+): HeldScript | undefined => {
+	const path = entry ? refusedOption(script, entry.refuseIfSet) : undefined;
+	if (path !== undefined) {
+		// With that option the loader downloads code from a server the
+		// registry cannot pin, so neither URL may load it.
+		return { path, reason: 'option', script };
+	}
+	const reason = heldReason(script, entry, verify);
+	return reason ? { reason, script } : undefined;
+};
+
+/**
  * Point each script with an entry in `sources` at that entry's URL, and
  * each other script an integration built at the source the script
  * registry lists for it.
@@ -310,9 +383,9 @@ export const createScriptSourceResolver = function createScriptSourceResolver(
 				state.status === 'listed' && Object.hasOwn(state.sources, script.id)
 					? state.sources[script.id]
 					: undefined;
-			const reason = heldReason(script, entry, verify);
-			if (reason) {
-				resolved.held.push({ reason, script });
+			const held = heldByRegistry(script, entry, verify);
+			if (held) {
+				resolved.held.push(held);
 			} else if (entry) {
 				const copy = applyOnce(script, entry);
 				resolved.scripts.push(copy);

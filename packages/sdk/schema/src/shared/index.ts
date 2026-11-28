@@ -7,6 +7,8 @@ export {
 export { parseConsentManifest } from './parse-consent-manifest';
 export { type Hosting, hostingSchema, hostingValues } from './hosting.model';
 export {
+	type ScriptFileWire,
+	type ScriptFilesWire,
 	type ScriptRegistryWire,
 	type ScriptSignatureWire,
 	type ScriptSourceWire,

@@ -874,7 +874,13 @@ export default defineDocsConfig({
 							title: 'Consent API',
 						},
 						{
-							pages: ['iab', 'gpp', 'transports', 'content-security-policy'],
+							pages: [
+								'iab',
+								'gpp',
+								'transports',
+								'content-security-policy',
+								'script-registry',
+							],
 							slug: 'advanced',
 							title: 'Advanced',
 						},
