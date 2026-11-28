@@ -1,13 +1,10 @@
-import {
-	accountAdopted,
-	signalHonored,
-} from '@inth/conformance/play/opt-out-confirmation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import {
-	PrivacyChoicesLink,
+	ConsentBanner,
 	OptOutConfirmation,
+	PrivacyChoicesLink,
 } from '../../../packages/sdk/react/src/index';
 import {
 	storybookOptOutConfirmationRecords,
@@ -113,6 +110,26 @@ export const AccountCovered: Story = {
 	),
 };
 
+/**
+ * A Global Privacy Control signal is honored as an opt-out: the link
+ * reopens the banner on the sale right, already opted out.
+ */
+const signalHonored: Story['play'] = async () => {
+	const body = within(document.body);
+	await userEvent.click(await body.findByTestId('privacy-choices-link'));
+	const root = await body.findByTestId('consent-banner-root');
+	await waitFor(() => expect(root).toHaveAttribute('data-reopened', 'true'));
+	const row = await body.findByTestId(
+		'consent-banner-rights-row-us-opt-out:opt-out-sale'
+	);
+	await waitFor(() => expect(row).toHaveTextContent(/Request honored/u));
+	expect(
+		body.getByTestId(
+			'consent-banner-right-option-us-opt-out:opt-out-sale-protect'
+		)
+	).toHaveAttribute('aria-pressed', 'true');
+};
+
 export const SignalHonored: Story = {
 	play: signalHonored,
 	render: () => (
@@ -131,27 +148,7 @@ export const SignalHonored: Story = {
 			}}
 		>
 			<PrivacyChoicesLink />
-		</StorybookConsentProvider>
-	),
-};
-
-export const AccountAdopted: Story = {
-	play: accountAdopted,
-	render: () => (
-		<StorybookConsentProvider
-			options={{
-				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialRecords: storybookOptOutConfirmationRecords('account-adopted'),
-				},
-				presentation: { optOutLink: 'do-not-sell' },
-				reloadOnConsentRevoked: false,
-			}}
-		>
-			<PrivacyChoicesLink />
+			<ConsentBanner disableAnimation />
 		</StorybookConsentProvider>
 	),
 };
