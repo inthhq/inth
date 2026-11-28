@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 
+import type { JsonValue } from './policy/policy-rule-fingerprint.model';
 import { isPlainPolicyObject } from './policy/policy-rule-invariants';
 
 /**
@@ -31,6 +32,12 @@ export interface ScriptSourceWire {
 	 * of `undefined`, `null`, `''`, `false` or `0` is unset.
 	 */
 	refuseIfSet?: string[];
+	/**
+	 * The vendor URL this entry is a copy of. A script the Inth server sends
+	 * on `load` takes the entry only when this equals the URL its manifest
+	 * loads; a script declared in code takes it by `id`, as before.
+	 */
+	upstreamUrl?: string;
 }
 
 /**
@@ -99,6 +106,13 @@ export interface ScriptRegistryWire {
 	 */
 	files?: ScriptFilesWire;
 	/**
+	 * Scripts the project added on the Inth server, to load next to the
+	 * scripts the site declares in code, when the site turns on
+	 * `remoteScripts`. An empty list means there are none, and clears a
+	 * cached one.
+	 */
+	load?: RemoteScriptWire[];
+	/**
 	 * `true` when the backend answered but could not read the project's
 	 * registry, such as during an incident. It comes without `sources` and
 	 * `files`, and differs from no `scriptRegistry` at all, which means the
@@ -107,6 +121,22 @@ export interface ScriptRegistryWire {
 	 * a list it is ignored, and the list applies.
 	 */
 	unavailable?: boolean;
+}
+
+/**
+ * A script the Inth server tells Inth to load, built from an
+ * `@inth/integrations` integration.
+ */
+export interface RemoteScriptWire {
+	/** The vendor slug, which is also the manifest's `vendor` and the script's `id`. */
+	id: string;
+	/** The `@inth/integrations` registry key, such as `metaPixel`, for debugging. */
+	integration: string;
+	/**
+	 * The integration's resolved manifest: plain JSON that Inth checks
+	 * before it runs any of it.
+	 */
+	manifest: { [key: string]: JsonValue | undefined };
 }
 
 /**
@@ -121,3 +151,64 @@ export const scriptRegistrySchema = v.fallback(
 	),
 	undefined
 );
+
+/**
+ * Whether a `load` entry's manifest runs on a manifest runtime of `level`.
+ * A manifest that needs only level 1 carries no `requires`; a newer one
+ * carries the level it needs as a whole number from 1. Anything else, such
+ * as `requires: 2` on a level 1 runtime or a `requires` that is not a whole
+ * number, does not run.
+ */
+export const runsAtManifestLevel = function runsAtManifestLevel(
+	manifest: unknown,
+	level: number
+): boolean {
+	const requires =
+		typeof manifest === 'object' && manifest !== null
+			? (manifest as { requires?: unknown }).requires
+			: undefined;
+	return (
+		requires === undefined ||
+		(Number.isInteger(requires) &&
+			(requires as number) >= 1 &&
+			(requires as number) <= level)
+	);
+};
+
+/**
+ * `registry` without the `load` entries a manifest runtime of `level` cannot
+ * run, for a caller this side serves or resolves a list for, or one no
+ * server filtered for this runtime: copied from a static manifest, or kept
+ * in a cache. An entry with `requires: 1` loses the field, because a level 1
+ * manifest carries no `requires` and a level 1 SDK refuses one that does.
+ * Returns `registry` itself when nothing changes. Malformed entries stay for
+ * the loader to report.
+ */
+export const registryForManifestLevel = function registryForManifestLevel<
+	Registry extends ScriptRegistryWire | undefined,
+>(registry: Registry, level: number): Registry {
+	const load = registry?.load;
+	if (!Array.isArray(load)) {
+		return registry;
+	}
+	let changed = false;
+	const kept: RemoteScriptWire[] = [];
+	for (const entry of load) {
+		if (typeof entry !== 'object' || entry === null) {
+			kept.push(entry);
+			continue;
+		}
+		if (!runsAtManifestLevel(entry.manifest, level)) {
+			changed = true;
+			continue;
+		}
+		if (entry.manifest?.requires === 1) {
+			const { requires: _levelOne, ...manifest } = entry.manifest;
+			kept.push({ ...entry, manifest });
+			changed = true;
+			continue;
+		}
+		kept.push(entry);
+	}
+	return changed ? { ...registry, load: kept } : registry;
+};

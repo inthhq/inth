@@ -29,6 +29,7 @@ import { isProductionBuild } from '../libs/is-production';
  */
 import { hasPrefetchedInitialData } from '../libs/prefetch/window-key';
 import { trimSlash } from '../libs/trim-slash';
+import { withManifestLevel } from '../manifest-runtime/level';
 import type { ConsentMode, TestingModeOptions } from '../modes';
 import { testingOptionsOf } from '../modes';
 import type { SSRInitialData } from '../options/ssr-options.model';
@@ -395,7 +396,9 @@ export const lazyBrowserManifest = function lazyBrowserManifest(
 				const fetch = options.fetch ?? readGlobalFetch();
 				const manifestUrl =
 					options.manifestUrl ??
-					`${trimSlash(options.projectUrl)}${V1_ROUTES.manifest}`;
+					withManifestLevel(
+						`${trimSlash(options.projectUrl)}${V1_ROUTES.manifest}`
+					);
 				let early: EarlyRequest | undefined;
 				let firstLoad: ReturnType<LoadManifestBrowserModule> | undefined;
 				let initStarted = false;
@@ -556,11 +559,13 @@ export const clientMode = function clientMode(
 		return Object.assign(
 			lazyBrowserManifest({
 				...browser,
+				// The route asks its upstream for the level the browser sends.
+				// A site's own `manifestUrl` is fetched as given.
 				manifestUrl:
 					mode.manifestUrl ??
 					(routePrefix === undefined
 						? undefined
-						: `${routePrefix}${V1_ROUTES.manifest}`),
+						: withManifestLevel(`${routePrefix}${V1_ROUTES.manifest}`)),
 				projectUrl,
 			} as LazyBrowserManifestOptions),
 			mode

@@ -1,11 +1,15 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve-manifest';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
 import { vendorManifestContract } from '../../vendor-manifest.model';
-import type { VendorManifest } from '../../vendor-manifest.model';
-import { createScriptReuse } from '../_shared/create-script-reuse';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
 import { readId, skipMissingId } from '../_shared/required-id.model';
-import { resolveScriptUrl } from '../_shared/script-url.model';
+import { withScriptUrl } from '../_shared/script-url.model';
 
 declare global {
 	interface Window {
@@ -19,11 +23,30 @@ declare global {
 	}
 }
 
-/** Pendo's agent, without initialization before consent. */
 export const pendoManifest = {
 	...vendorManifestContract,
-	category: 'measurement',
-	install: [{ async: true, src: '{{scriptUrl}}', type: 'loadScript' }],
+	category: '{{category}}',
+	install: [
+		{
+			async: true,
+			src: 'https://cdn.pendo.io/agent/static/{{apiKeyPath}}/pendo.js',
+			type: 'loadScript',
+		},
+	],
+	onConsentDenied: [
+		{ global: 'pendo', method: 'stopSendingEvents', type: 'callGlobal' },
+	],
+	onConsentGranted: [
+		{ global: 'pendo', method: 'startSendingEvents', type: 'callGlobal' },
+	],
+	onLoadGranted: [
+		{
+			args: ['{{initializeOptions}}'],
+			global: 'pendo',
+			method: 'initialize',
+			type: 'callGlobal',
+		},
+	],
 	persistAfterConsentRevoked: true,
 	vendor: 'pendo',
 	vendorDetails: {
@@ -49,112 +72,46 @@ export interface PendoOptions {
 	scriptUrl?: string;
 }
 
-const reusePendo = createScriptReuse<PendoOptions>();
-
-// These callbacks can run in a microtask, outside core's error isolation, so
-// log instead of throwing.
-const missingApi = 'pendo: loader did not install the Pendo API';
-
-const createPendo = function createPendo(
-	options: PendoOptions,
-	apiKey: string
-): Script {
-	const category = options.category ?? 'measurement';
-	const script = resolveManifest(pendoManifest, {
-		scriptUrl: resolveScriptUrl(
-			options.scriptUrl,
-			`https://cdn.pendo.io/agent/static/${encodeURIComponent(apiKey)}/pendo.js`
-		),
-	});
-	const initializeOptions = {
-		...options.initializeOptions,
-	};
-	if (options.visitor) {
-		initializeOptions.visitor = options.visitor;
+export const resolvePendoManifest = function resolvePendoManifest({
+	account,
+	apiKey,
+	category = 'measurement',
+	initializeOptions,
+	visitor,
+}: Omit<PendoOptions, 'scriptUrl'>): ResolvedManifest {
+	const options: Record<string, unknown> = { ...initializeOptions };
+	if (visitor) {
+		options.visitor = visitor;
 	}
-	if (options.account) {
-		initializeOptions.account = options.account;
+	if (account) {
+		options.account = account;
 	}
-	let initialized = false;
-	let hasConsent = false;
-	let loaded = false;
-	let appliedConsent: boolean | undefined;
-	let activationQueued = false;
-	const applyConsent = (): void => {
-		if (!loaded || appliedConsent === hasConsent) {
-			return;
-		}
-		if (!hasConsent) {
-			const api = window.pendo;
-			if (!api) {
-				console.error(missingApi);
-				return;
-			}
-			api.stopSendingEvents();
-			appliedConsent = false;
-			return;
-		}
-		if (activationQueued) {
-			return;
-		}
-		activationQueued = true;
-		queueMicrotask(() => {
-			activationQueued = false;
-			if (!loaded || !hasConsent || appliedConsent === true) {
-				return;
-			}
-			const api = window.pendo;
-			if (!api) {
-				console.error(missingApi);
-				return;
-			}
-			const resume = appliedConsent === false;
-			if (!initialized) {
-				appliedConsent = undefined;
-				api.initialize(initializeOptions);
-				initialized = true;
-			}
-			if (!hasConsent || !loaded) {
-				return;
-			}
-			if (resume) {
-				api.startSendingEvents();
-			}
-			appliedConsent = true;
-		});
-	};
-	return {
-		...script,
+	return getCompiledManifest(pendoManifest, {
+		apiKeyPath: encodeURIComponent(apiKey),
 		category,
-		onBeforeLoad({ hasConsent: consent }) {
-			hasConsent = consent;
-		},
-		onConsentChange({ hasConsent: consent }) {
-			hasConsent = consent;
-			applyConsent();
-		},
-		onDispose() {
-			hasConsent = false;
-			applyConsent();
-			loaded = false;
-		},
-		onLoad({ element, hasConsent: consent }) {
-			if (!element?.isConnected) {
-				return;
-			}
-			hasConsent = consent;
-			loaded = true;
-			applyConsent();
-		},
-	};
+		initializeOptions: options,
+	});
 };
 
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'pendo',
+		{
+			apiKey: {
+				example: '0123abcd-4567-89ef-0123-456789abcdef',
+				kind: 'id',
+				label: 'API key',
+				pattern: '^[A-Za-z0-9_-]{1,64}$',
+				required: true,
+			},
+		},
+		resolvePendoManifest
+	);
+
 /**
- * Initializes Pendo only after consent, then stops/resumes event sending.
- * The helper preserves identity on revoke. clearSession creates an anonymous
- * identity and can send identification events; it is not a shutdown API.
- * @param options - Application key, identity metadata and agent options.
- * @returns A gated script, or an inactive script for a missing API key.
+ * Initializes Pendo after consent and stops/resumes event sending on consent changes.
+ *
  * @example pendo({ apiKey: 'YOUR_API_KEY', visitor: { id: 'VISITOR_ID' } });
  * @see https://web-sdk.pendo.io/public/events
  */
@@ -166,5 +123,16 @@ export const pendo = function pendo(options: PendoOptions): Script {
 			manifest: pendoManifest,
 		});
 	}
-	return reusePendo(options, (saved) => createPendo(saved, apiKey));
+	return withScriptUrl(
+		resolvedManifestToScript(
+			resolvePendoManifest({
+				account: options.account,
+				apiKey,
+				category: options.category,
+				initializeOptions: options.initializeOptions,
+				visitor: options.visitor,
+			})
+		),
+		options.scriptUrl
+	);
 };

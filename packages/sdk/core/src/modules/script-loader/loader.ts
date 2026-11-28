@@ -26,6 +26,9 @@ import {
 	createRegistryRememberer,
 	isUnreadableInitFailure,
 } from './remembered-registry.store';
+import { codeScriptKey, readRemoteEntries, remoteDeclaration } from './remote';
+import type { RemoteEntry } from './remote';
+import { createScriptReuse } from './reuse';
 import { buildCallbackInfo, invokeCallback } from './script-callbacks.model';
 import {
 	buildReconcilePass,
@@ -44,6 +47,7 @@ import type {
 	ScriptLoaderOptions,
 	ScriptLoaderDebugEvent,
 	ScriptLoaderTools,
+	RemoteManifestRuntime,
 } from './script-loader.model';
 import {
 	readScriptRegistry,
@@ -85,6 +89,47 @@ const heldMessage = (
 const validateScripts = (scripts: Script[]): void => {
 	for (const script of scripts) {
 		script.validate?.(script);
+	}
+};
+
+/**
+ * The remote scripts the loaders on this page built, by manifest JSON.
+ * Loaders that list an equal manifest share one script, as npm helpers
+ * with equal options do, so its callbacks see every loader's consent
+ * combined; while any loader denies it, they see every category denied
+ * and the vendor off. An entry lasts while a loader holds it.
+ */
+const sharedRemote = new Map<
+	string,
+	{ holders: Set<symbol>; script: Script }
+>();
+
+/** The shared script for `key`, built with `build` if no loader holds one. */
+const shareRemote = (
+	holder: symbol,
+	key: string,
+	build: () => Script
+): Script => {
+	let shared = sharedRemote.get(key);
+	if (!shared) {
+		shared = {
+			holders: new Set(),
+			script: createScriptReuse<{ key: string }>({ deniedView: true })(
+				{ key },
+				build
+			),
+		};
+		sharedRemote.set(key, shared);
+	}
+	shared.holders.add(holder);
+	return shared.script;
+};
+
+/** Lets go of `key` for `holder`; the last holder drops the entry. */
+const releaseRemote = (holder: symbol, key: string): void => {
+	const shared = sharedRemote.get(key);
+	if (shared?.holders.delete(holder) && shared.holders.size === 0) {
+		sharedRemote.delete(key);
 	}
 };
 
@@ -131,19 +176,123 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 
 	const ownerSource = Symbol('script-loader');
 	let replacingScript: Script | undefined;
+	/** Scripts declared in code: `options.scripts`, then `updateScripts`. */
+	let codeScripts: readonly Script[] = options.scripts;
+	/** Entries of the last `load` list, whatever their runtime state. */
+	let remoteEntries: RemoteEntry[] = [];
+	/** Scripts built from `remoteEntries` once the runtime ran them. */
+	let remoteScripts: Script[] = [];
+	/** Every script built from a remote entry, so the resolver can tell. */
+	const remoteObjects = new WeakSet<Script>();
+	/** The remote scripts in the registered list, by id. */
+	let activeRemote = new Map<string, Script>();
+	/** Whether a code script claims a remote entry's integration. */
+	/**
+	 * What code scripts claim: each one's `integration ?? vendor ?? id`, and
+	 * its `id`, so the merged list never holds two scripts with one id.
+	 */
+	/**
+	 * The server entry ID each remote script was built for. An adapter can
+	 * register its script under another ID (Default Forms does), and code
+	 * claims the entry, not the built script.
+	 */
+	const remoteEntryIds = new WeakMap<Script, string>();
+	/**
+	 * The started remote script each category copy stands in for (see
+	 * `keepStarted`): one registration, so replacing one with the other
+	 * never disposes or restarts it, even for a callback-only script.
+	 */
+	const copiedFrom = new WeakMap<Script, Script>();
+	const copyRoot = (script: Script): Script => copiedFrom.get(script) ?? script;
+	/**
+	 * Whether `replacement` keeps `script`'s registration: it is a category
+	 * copy of the same started remote script, or both come from the same
+	 * origin (code or the server) with the same disposer and resource.
+	 */
+	const keepsRegistration = (
+		script: Script,
+		replacement: Script,
+		mountedCallbackOnly: boolean,
+		sameOrigin: boolean
+	): boolean =>
+		copyRoot(script) === copyRoot(replacement) ||
+		(sameOrigin &&
+			script.onDispose === replacement.onDispose &&
+			(!script.onDispose || !mountedCallbackOnly) &&
+			hasSameResource(script, replacement));
+	const claimedByCode = (): Set<string> =>
+		new Set(
+			codeScripts.flatMap((script) => [codeScriptKey(script), script.id])
+		);
 	const registerCategories = (scripts: Script[]) => {
+		// A remote entry declares its category and vendor from its JSON, before
+		// its script is built, so a choice made meanwhile covers it.
+		const claimed = claimedByCode();
+		const all = [
+			...scripts,
+			...remoteEntries
+				.filter((entry) => !claimed.has(entry.id))
+				.map(remoteDeclaration),
+		];
 		kernel.set.registerConsentCategories(
-			scripts.flatMap((script) =>
+			all.flatMap((script) =>
 				categoriesOf(
 					CONTRACT_TWO_BUILD ? legacyCategoryOf(script) : script.category
 				)
 			)
 		);
-		declareOwners(kernel, scripts, ownerSource);
+		declareOwners(kernel, all, ownerSource);
 	};
 	const memory = options.registry?.waitForInit
 		? options.registry.memory
 		: undefined;
+	/** The `load` list `remoteEntries` came from. */
+	let lastLoad: unknown;
+	const reportedRemote = new Set<string>();
+	/**
+	 * Report a remote entry the loader skips, once per list. Sent past the
+	 * diagnostics, which describe the scripts that are registered.
+	 */
+	const reportRemote = (
+		action: 'error' | 'skipped',
+		scriptId: string,
+		message: string
+	): void => {
+		const key = `${action}\u0000${scriptId}\u0000${message}`;
+		if (reportedRemote.has(key)) {
+			return;
+		}
+		reportedRemote.add(key);
+		emitDebug({
+			action,
+			message,
+			scope: 'lifecycle',
+			scriptId,
+			source: 'script-loader',
+			timestamp: Date.now(),
+		});
+	};
+	/** Read the snapshot's `load` list; `true` when it changed. */
+	const readLoad = (snapshot: ConsentSnapshot): boolean => {
+		const load = snapshot.scriptRegistry?.load;
+		if (!options.remote || load === lastLoad) {
+			return false;
+		}
+		lastLoad = load;
+		reportedRemote.clear();
+		const { entries, problems } = readRemoteEntries(load, options.remote.level);
+		for (const problem of problems) {
+			reportRemote('error', problem.id, problem.message);
+		}
+		remoteEntries = entries;
+		return true;
+	};
+	readLoad(kernel.getSnapshot());
+	/**
+	 * Apply a changed `load` list; set once the remote functions exist. The
+	 * kernel subscriber calls it first, before it reconciles.
+	 */
+	let syncRemote = (_snapshot: ConsentSnapshot): void => undefined;
 	// Read once init resolves; a later init's list does not move scripts.
 	// When init fails, or answers that the backend could not read the
 	// registry, the last list this browser received from the backend
@@ -238,7 +387,8 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	const withSources = createScriptSourceResolver(
 		options.sources,
 		options.registry ? () => registryState : undefined,
-		verifyEntry
+		verifyEntry,
+		(script) => remoteObjects.has(script)
 	);
 	/** The list as given, so the registry's list can resolve it again. */
 	let configured: readonly Script[] = options.scripts;
@@ -812,6 +962,11 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		}
 		const nextScripts = new Set(next);
 		const nextById = new Map(next.map((script) => [script.id, script]));
+		const nextRemote = new Map(
+			configuredNext
+				.filter((script) => remoteObjects.has(script))
+				.map((script) => [script.id, script])
+		);
 		const previous = new Set(normalized.map(({ script }) => script));
 		const snapshot = kernel.getSnapshot();
 		for (const script of previous) {
@@ -831,11 +986,19 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			} else if (retainedElements.has(script.id)) {
 				mountedCallbackOnly = false;
 			}
+			// A script that moves between code and the Inth server's list
+			// starts a fresh lifecycle, even when it loads the same file. A
+			// server list that changes a running entry's manifest keeps it
+			// running, as a helper rerendered with new options does: its new
+			// category applies now, and the rest of its setup on the next page.
 			if (
 				replacement &&
-				script.onDispose === replacement.onDispose &&
-				(!script.onDispose || !mountedCallbackOnly) &&
-				hasSameResource(script, replacement)
+				keepsRegistration(
+					script,
+					replacement,
+					mountedCallbackOnly,
+					activeRemote.has(script.id) === nextRemote.has(script.id)
+				)
 			) {
 				freezeConsentReader(script);
 				consentReaders.delete(script);
@@ -861,6 +1024,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			statuses.delete(script.id);
 		}
 		normalized = normalizeScripts(next, isVendorId);
+		activeRemote = nextRemote;
 		if (!disposed) {
 			registerCategories([...next, ...held.map(({ script }) => script)]);
 			reconcileRequested = true;
@@ -919,7 +1083,11 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			}
 		}
 	};
-	unsubscribe = kernel.subscribe(() => {
+	unsubscribe = kernel.subscribe((snapshot) => {
+		// A new `load` list replaces the remote scripts before anything
+		// reconciles against this snapshot, here or in the registry's
+		// subscriber below, so an entry the same answer removes never runs.
+		syncRemote(snapshot);
 		if (processing && isConsentStateUnchanged(kernel.getSnapshot())) {
 			return;
 		}
@@ -929,12 +1097,202 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		reconcileRequested = true;
 		drain();
 	});
+	let runtime: RemoteManifestRuntime | undefined;
+	let runtimeLoad: Promise<RemoteManifestRuntime> | undefined;
+	/** The script each entry built, kept while its manifest is unchanged. */
+	let built = new Map<string, { manifest: string; script: Script | null }>();
+	/** This loader's hold on `sharedRemote`, and the key of each script. */
+	const holder = Symbol('remote scripts');
+	let heldKeys = new Set<string>();
+	const sharedKeys = new WeakMap<Script, string>();
+	/** Holds the keys of the scripts in `next`, and lets go of the rest. */
+	const holdShared = (
+		next: Map<string, { manifest: string; script: Script | null }>
+	): void => {
+		const inUse = new Set<string>();
+		for (const { script } of next.values()) {
+			const key = script && sharedKeys.get(script);
+			if (key !== undefined && key !== null) {
+				inUse.add(key);
+			}
+		}
+		for (const key of heldKeys) {
+			if (!inUse.has(key)) {
+				releaseRemote(holder, key);
+			}
+		}
+		heldKeys = inUse;
+	};
+	/**
+	 * The script to register for an entry whose manifest changed. Once the
+	 * earlier script has started, it keeps running with its own setup and
+	 * callbacks until the next page, as a rerendered npm helper does, and
+	 * takes only the new category, so consent stays current. Before that,
+	 * the new script.
+	 */
+	const keepStarted = (
+		earlier: Script | null | undefined,
+		fresh: Script
+	): Script => {
+		// By the script's own ID: an adapter can register a script under an
+		// ID other than its entry's, such as Default Forms.
+		// Only when this remote script is the registered one: a code script
+		// that won the ID has its own element.
+		if (
+			!earlier ||
+			activeRemote.get(earlier.id) !== earlier ||
+			!(loadedElements.has(earlier.id) || retainedElements.has(earlier.id))
+		) {
+			return fresh;
+		}
+		if (JSON.stringify(earlier.category) === JSON.stringify(fresh.category)) {
+			return earlier;
+		}
+		// A manifest script always has a category (see the manifest runtime's
+		// ownCopies); the base's Script union types it as optional.
+		const kept: Script = {
+			...earlier,
+			category: fresh.category as NonNullable<Script['category']>,
+		};
+		remoteObjects.add(kept);
+		copiedFrom.set(kept, copyRoot(earlier));
+		const key = sharedKeys.get(earlier);
+		if (key !== undefined) {
+			sharedKeys.set(kept, key);
+		}
+		remoteEntryIds.set(kept, remoteEntryIds.get(earlier) ?? earlier.id);
+		return kept;
+	};
+	const buildRemote = (loaded: RemoteManifestRuntime): Script[] => {
+		const next = new Map<string, { manifest: string; script: Script | null }>();
+		const scripts: Script[] = [];
+		for (const entry of remoteEntries) {
+			const manifest = JSON.stringify(entry.manifest);
+			const cached = built.get(entry.id);
+			let script: Script | null = null;
+			if (cached?.manifest === manifest) {
+				({ script } = cached);
+			} else {
+				const parsed = loaded.parseResolvedManifest(entry.manifest);
+				if (parsed.ok) {
+					const fresh = shareRemote(holder, manifest, () =>
+						loaded.resolvedManifestToScript(parsed.manifest)
+					);
+					sharedKeys.set(fresh, manifest);
+					heldKeys.add(manifest);
+					remoteObjects.add(fresh);
+					remoteEntryIds.set(fresh, entry.id);
+					script = keepStarted(cached?.script, fresh);
+				} else {
+					reportRemote(
+						'error',
+						entry.id,
+						`Remote script ${entry.id} (${entry.integration}) does not load: ${parsed.reason}.`
+					);
+				}
+			}
+			next.set(entry.id, { manifest, script });
+			if (script) {
+				scripts.push(script);
+			}
+		}
+		built = next;
+		holdShared(next);
+		return scripts;
+	};
+	/** The code scripts, then each remote script no code script claims. */
+	const mergedScripts = (): Script[] => {
+		const claimed = claimedByCode();
+		const merged = [...codeScripts];
+		for (const script of remoteScripts) {
+			const entryId = remoteEntryIds.get(script) ?? script.id;
+			if (claimed.has(entryId) || claimed.has(script.id)) {
+				reportRemote(
+					'skipped',
+					entryId,
+					`Remote script ${entryId} does not load: a script in code loads ${entryId}, and code wins.`
+				);
+				continue;
+			}
+			merged.push(script);
+		}
+		return merged;
+	};
+	const setRemoteScripts = (scripts: Script[]): void => {
+		if (disposed || (scripts.length === 0 && remoteScripts.length === 0)) {
+			return;
+		}
+		remoteScripts = scripts;
+		pendingScripts = mergedScripts();
+		try {
+			drain();
+		} catch (error) {
+			emit({
+				action: 'error',
+				message: `Applying the remote script list failed: ${error instanceof Error ? error.message : String(error)}`,
+				scope: 'phase',
+				scriptId: '',
+				source: 'script-loader',
+				timestamp: Date.now(),
+			});
+		}
+	};
+	const loadRemote = async (
+		remote: NonNullable<ScriptLoaderOptions['remote']>,
+		entries: RemoteEntry[]
+	): Promise<void> => {
+		try {
+			runtimeLoad ??= remote.loadRuntime();
+			runtime = await runtimeLoad;
+		} catch (error) {
+			runtimeLoad = undefined;
+			reportRemote(
+				'error',
+				'',
+				`The manifest runtime for remote scripts failed to load, so they do not load: ${error instanceof Error ? error.message : String(error)}`
+			);
+			return;
+		}
+		// A later list builds itself once the runtime is in.
+		if (!disposed && remoteEntries === entries) {
+			setRemoteScripts(buildRemote(runtime));
+		}
+	};
+	/** Build the current entries, loading the runtime for the first one. */
+	const applyRemote = (): void => {
+		if (remoteEntries.length === 0 || !options.remote) {
+			built = new Map();
+			holdShared(built);
+			setRemoteScripts([]);
+			return;
+		}
+		if (runtime) {
+			setRemoteScripts(buildRemote(runtime));
+			return;
+		}
+		void loadRemote(options.remote, remoteEntries);
+	};
+	syncRemote = (snapshot) => {
+		if (!readLoad(snapshot)) {
+			return;
+		}
+		// Replace the built scripts first: declaring a new entry's vendor
+		// commits a snapshot of its own, and the reconcile it starts must not
+		// see an entry this list removed.
+		applyRemote();
+		registerCategories([
+			...normalized.map(({ script }) => script),
+			...held.map(({ script }) => script),
+		]);
+	};
+
 	const handle: ScriptLoaderHandle = {
 		dispose() {
 			if (disposed) {
 				return;
 			}
 			disposed = true;
+			holdShared(new Map());
 			unsubscribe?.();
 			unsubscribe = undefined;
 			stopWaiting?.();
@@ -947,8 +1305,17 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			if (disposed) {
 				return;
 			}
-			pendingScripts = next;
-			drain();
+			const previous = codeScripts;
+			codeScripts = next;
+			pendingScripts = mergedScripts();
+			try {
+				drain();
+			} catch (error) {
+				// A list a check refused never registered, so a later remote
+				// list merges with the code scripts that did.
+				codeScripts = previous;
+				throw error;
+			}
 		},
 	};
 	/**
@@ -1008,6 +1375,9 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	} catch (error) {
 		handle.dispose();
 		throw error;
+	}
+	if (remoteEntries.length > 0) {
+		applyRemote();
 	}
 	return handle;
 };

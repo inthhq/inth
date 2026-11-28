@@ -25,7 +25,8 @@ const entryCount = (map: unknown): number =>
 export const isRegistryUnavailable = (registry: unknown): boolean =>
 	isRecord(registry) &&
 	registry.unavailable === true &&
-	entryCount(registry.sources) + entryCount(registry.files) === 0;
+	entryCount(registry.sources) + entryCount(registry.files) === 0 &&
+	!(Array.isArray(registry.load) && registry.load.length > 0);
 
 /**
  * Whether an init failure means the browser never received a usable

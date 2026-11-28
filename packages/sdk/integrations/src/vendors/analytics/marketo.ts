@@ -1,10 +1,15 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve-manifest';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
 import { vendorManifestContract } from '../../vendor-manifest.model';
-import type { VendorManifest } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
 import { readId, skipMissingId } from '../_shared/required-id.model';
-import { resolveScriptUrl } from '../_shared/script-url.model';
+import { withScriptUrl } from '../_shared/script-url.model';
 
 declare global {
 	interface Window {
@@ -20,11 +25,16 @@ declare global {
 	}
 }
 
-/** Marketo's loader, gated on marketing consent. */
 export const marketoManifest = {
 	...vendorManifestContract,
-	category: 'marketing',
-	install: [{ async: true, src: '{{scriptUrl}}', type: 'loadScript' }],
+	category: '{{category}}',
+	install: [
+		{
+			async: true,
+			src: 'https://munchkin.marketo.net/munchkin.js',
+			type: 'loadScript',
+		},
+	],
 	onLoadGranted: [
 		{
 			args: ['{{munchkinId}}', '{{initOptions}}'],
@@ -54,14 +64,41 @@ export interface MarketoMunchkinOptions {
 	scriptUrl?: string;
 }
 
+export const resolveMarketoMunchkinManifest =
+	function resolveMarketoMunchkinManifest({
+		category = 'marketing',
+		initOptions,
+		munchkinId,
+	}: Omit<MarketoMunchkinOptions, 'scriptUrl'>): ResolvedManifest {
+		return getCompiledManifest(marketoManifest, {
+			category,
+			initOptions: initOptions ?? {},
+			munchkinId,
+		});
+	};
+
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'marketoMunchkin',
+		{
+			munchkinId: {
+				example: '123-ABC-456',
+				kind: 'id',
+				label: 'Munchkin account ID',
+				pattern: '^[A-Za-z0-9-]+$',
+				required: true,
+			},
+		},
+		resolveMarketoMunchkinManifest
+	);
+
 /**
  * Loads and initializes Munchkin after marketing consent.
  *
  * Keep reloadOnConsentRevoked enabled. Munchkin has no documented runtime stop
  * API, and removing the tag cannot stop its listeners or clear its cookies.
  *
- * @param options - Account ID, initialization options and consent condition.
- * @returns The consent-gated script, or an inactive script for a missing ID.
  * @example marketoMunchkin({ munchkinId: 'AAA-BBB-CCC' });
  * @see https://experienceleague.adobe.com/en/docs/marketo-developer/marketo/javascriptapi/leadtracking/lead-tracking
  */
@@ -76,21 +113,14 @@ export const marketoMunchkin = function marketoMunchkin(
 			manifest: marketoManifest,
 		});
 	}
-	const script = resolveManifest(marketoManifest, {
-		initOptions: options.initOptions ?? {},
-		munchkinId,
-		scriptUrl: resolveScriptUrl(
-			options.scriptUrl,
-			'https://munchkin.marketo.net/munchkin.js'
+	return withScriptUrl(
+		resolvedManifestToScript(
+			resolveMarketoMunchkinManifest({
+				category,
+				initOptions: options.initOptions,
+				munchkinId,
+			})
 		),
-	});
-	return {
-		...script,
-		category,
-		onLoad(info) {
-			if (info.hasConsent && info.element?.isConnected) {
-				script.onLoad?.(info);
-			}
-		},
-	};
+		options.scriptUrl
+	);
 };

@@ -6,6 +6,7 @@
  */
 import type { ConsentManifest } from '@inth/sdk-schema/types';
 
+import { withManifestLevel } from './manifest-runtime/level';
 import { loadStaticManifest } from './server/static-manifest.api';
 import { V1_ROUTES } from './transports/v1/v1-routes';
 
@@ -38,6 +39,7 @@ export const resolveBuildManifestUrl = (
 	}
 	if (options.manifestUrl === undefined) {
 		url.pathname = `${url.pathname.replace(/\/+$/u, '')}${V1_ROUTES.manifest}`;
+		return withManifestLevel(url.href);
 	}
 	return url.href;
 };

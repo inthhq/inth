@@ -23,6 +23,10 @@ import {
 	createConsentRuntimeWith,
 	mountRuntimeIAB,
 } from '@inth/sdk-core/runtime/on-demand';
+import type { ScriptRegistryWire } from '@inth/sdk-schema/types';
+
+import { adoptedBoot } from './init/adopt-boot';
+import { loadManifestsFile } from './init/manifests-import';
 
 /**
  * Creates the page runtime with every module mounted statically.
@@ -32,15 +36,25 @@ import {
 export const createBrowserRuntime = function createBrowserRuntime(
 	options: ConsentRuntimeOptions
 ): ConsentRuntime {
-	return createConsentRuntimeWith(options, {
-		connectConsentSource,
-		createClearOnRevocation,
-		createIframeBlocker,
-		createNetworkBlocker,
-		createPersistence,
-		createScriptLoader,
-		createWindowDebug,
-		mountIAB: mountRuntimeIAB,
-		watchRevocationReload,
-	});
+	// A script tag loads the integrations added on the Inth server unless
+	// the page turns that off (`data-remote-scripts="false"`).
+	return createConsentRuntimeWith(
+		{ ...options, remoteScripts: options.remoteScripts ?? true },
+		{
+			connectConsentSource,
+			createClearOnRevocation,
+			createIframeBlocker,
+			createNetworkBlocker,
+			createPersistence,
+			createScriptLoader,
+			createWindowDebug,
+			// `remoteScripts` runs manifests from `inth.manifests.js`.
+			loadManifestRuntime: loadManifestsFile,
+			mountIAB: mountRuntimeIAB,
+			// The list the init script cached, for an unavailable registry.
+			readCachedScriptRegistry: () =>
+				adoptedBoot()?.cachedRegistry?.() as ScriptRegistryWire | undefined,
+			watchRevocationReload,
+		}
+	);
 };

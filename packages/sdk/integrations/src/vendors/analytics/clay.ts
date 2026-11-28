@@ -1,10 +1,15 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve-manifest';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
 import { vendorManifestContract } from '../../vendor-manifest.model';
-import type { VendorManifest } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
 import { readId, skipMissingId } from '../_shared/required-id.model';
-import { resolveScriptUrl } from '../_shared/script-url.model';
+import { withScriptUrl } from '../_shared/script-url.model';
 
 interface ClaydarClient {
 	giveCookieConsent?: () => void;
@@ -18,11 +23,16 @@ declare global {
 	}
 }
 
-/** Clay web intent loader. Marketing consent gates its complete dependency chain. */
 export const clayManifest = {
 	...vendorManifestContract,
 	category: 'marketing',
-	install: [{ async: true, src: '{{scriptUrl}}', type: 'loadScript' }],
+	install: [
+		{
+			async: true,
+			src: 'https://static.claydar.com/init.v1.js?id={{siteParam}}',
+			type: 'loadScript',
+		},
+	],
 	onConsentDenied: [
 		{ queue: 'Claydar', type: 'pushToQueue', value: ['denyCookieConsent'] },
 		{ global: 'Claydar', method: 'denyCookieConsent', type: 'callGlobal' },
@@ -40,6 +50,7 @@ export const clayManifest = {
 		{ global: 'Claydar', method: 'giveCookieConsent', type: 'callGlobal' },
 	],
 	persistAfterConsentRevoked: true,
+	target: 'body',
 	vendor: 'clay',
 	vendorDetails: {
 		homepageUrl: 'https://www.clay.com/',
@@ -49,7 +60,6 @@ export const clayManifest = {
 	},
 } as const satisfies VendorManifest;
 
-/** Configuration copied from Clay's Web intent installation snippet. */
 export interface ClayOptions {
 	/** Public site ID from the loader's id query parameter. */
 	siteId: string;
@@ -57,10 +67,32 @@ export interface ClayOptions {
 	scriptUrl?: string;
 }
 
+export const resolveClayManifest = function resolveClayManifest({
+	siteId,
+}: Pick<ClayOptions, 'siteId'>): ResolvedManifest {
+	return getCompiledManifest(clayManifest, {
+		siteParam: encodeURIComponent(siteId),
+	});
+};
+
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'clay',
+		{
+			siteId: {
+				example: 'a1b2c3d4',
+				kind: 'id',
+				label: 'Site ID',
+				pattern: '^[A-Za-z0-9_-]+$',
+				required: true,
+			},
+		},
+		resolveClayManifest
+	);
+
 /**
  * Loads Clay only after marketing consent.
- * @param options - Public site ID and optional loader override.
- * @returns A consent-gated Clay script, or a skipped script for an invalid ID.
  * @remarks Keep the default reload on revocation. Clay has no tracking stop API.
  * @example clay({ siteId: 'YOUR_SITE_ID' });
  * @see https://university.clay.com/docs/website-tracking
@@ -74,14 +106,8 @@ export const clay = function clay(options: ClayOptions): Script {
 			manifest: clayManifest,
 		});
 	}
-	const script = resolveManifest(clayManifest, {
-		scriptUrl: resolveScriptUrl(
-			options.scriptUrl,
-			`https://static.claydar.com/init.v1.js?id=${encodeURIComponent(siteId)}`
-		),
-	});
-	return {
-		...script,
-		target: 'body',
-	};
+	return withScriptUrl(
+		resolvedManifestToScript(resolveClayManifest({ siteId })),
+		options.scriptUrl
+	);
 };

@@ -1,52 +1,43 @@
 import type { Script, ScriptCallbackInfo } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve-manifest';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
 import { vendorManifestContract } from '../../vendor-manifest.model';
-import type { VendorManifest } from '../../vendor-manifest.model';
-import { trimToUndefined } from '../_shared/script-url.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
+import { trimToUndefined, withScriptUrl } from '../_shared/script-url.model';
 
 export type VercelSpeedInsightsMode = 'auto' | 'development' | 'production';
 
-/** Web Vitals report the collector passes to `beforeSend`. */
 export interface VercelSpeedInsightsEvent {
 	type: 'vital';
 	url: string;
 	route?: string;
 }
 
-/**
- * Edits or drops a report before the collector sends it. Return the event,
- * possibly with a changed `url`, or `null` to drop it.
- */
 export type VercelSpeedInsightsBeforeSend = (
 	event: VercelSpeedInsightsEvent
 ) => VercelSpeedInsightsEvent | null | undefined | false;
 
-// `@vercel/speed-insights` declares `window.si` with its own type, so a global
-// augmentation here would conflict for apps that still install it.
+// `@vercel/speed-insights` declares `window.si` with its own type.
 type SpeedInsightsWindow = Window & {
 	si?: (action: 'beforeSend', handler: VercelSpeedInsightsBeforeSend) => void;
 };
 
-/**
- * Vercel Speed Insights vendor manifest.
- *
- * Seeds the `si` queue the collector replays when it starts, then loads the
- * collector.
- */
 export const vercelSpeedInsightsManifest = {
 	...vendorManifestContract,
 	bootstrap: [
 		{
 			ifUndefined: true,
-
 			name: 'siq',
 			type: 'setGlobal',
 			value: [],
 		},
 		{
 			ifUndefined: true,
-
 			name: 'si',
 			queue: {
 				global: 'siq',
@@ -62,12 +53,10 @@ export const vercelSpeedInsightsManifest = {
 				'data-dsn': '{{dsn}}',
 				'data-endpoint': '{{endpoint}}',
 				'data-sample-rate': '{{sampleRate}}',
-
 				'data-sdkn': 'inth',
 			},
-
 			defer: true,
-			src: '{{scriptUrl}}',
+			src: 'https://va.vercel-scripts.com/v1/speed-insights/{{scriptFile}}',
 			type: 'loadScript',
 		},
 	],
@@ -91,32 +80,11 @@ export interface VercelSpeedInsightsOptions {
 	endpoint?: string;
 	/** Custom loader URL. */
 	scriptUrl?: string;
-	/**
-	 * Share of page loads that report, from `0` to `1`.
-	 * @default 1
-	 */
+	/** Share of page loads that report, from `0` to `1`. @default 1 */
 	sampleRate?: number;
-	/**
-	 * Edits or drops reports while measurement is allowed. Use this instead of
-	 * calling `window.si('beforeSend', ...)`, which would replace the
-	 * helper's consent check.
-	 */
+	/** Edits or drops reports while measurement is allowed. */
 	beforeSend?: VercelSpeedInsightsBeforeSend;
 }
-
-const getSpeedInsightsScriptUrl = function getSpeedInsightsScriptUrl(
-	options: VercelSpeedInsightsOptions
-): string {
-	const scriptUrl = trimToUndefined(options.scriptUrl);
-	if (scriptUrl) {
-		return scriptUrl;
-	}
-	if (options.mode === 'development' || options.debug) {
-		return 'https://va.vercel-scripts.com/v1/speed-insights/script.debug.js';
-	}
-
-	return 'https://va.vercel-scripts.com/v1/speed-insights/script.js';
-};
 
 const getSampleRateAttribute = function getSampleRateAttribute(
 	sampleRate: number | undefined
@@ -129,91 +97,103 @@ const getSampleRateAttribute = function getSampleRateAttribute(
 			'vercelSpeedInsights: sampleRate must be a number from 0 to 1'
 		);
 	}
-
 	return String(sampleRate);
+};
+
+export const resolveVercelSpeedInsightsManifest =
+	function resolveVercelSpeedInsightsManifest({
+		debug,
+		dsn,
+		endpoint,
+		mode,
+		sampleRate,
+	}: Omit<
+		VercelSpeedInsightsOptions,
+		'beforeSend' | 'scriptUrl'
+	>): ResolvedManifest {
+		return getCompiledManifest(vercelSpeedInsightsManifest, {
+			dsn: trimToUndefined(dsn),
+			endpoint: trimToUndefined(endpoint),
+			sampleRate: getSampleRateAttribute(sampleRate),
+			scriptFile:
+				mode === 'development' || debug ? 'script.debug.js' : 'script.js',
+		});
+	};
+
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'vercelSpeedInsights',
+		{
+			debug: {
+				default: false,
+				kind: 'boolean',
+				label: 'Load the debug bundle',
+			},
+			dsn: {
+				example: 'prj_AbC123dEf456',
+				kind: 'id',
+				label: 'Project DSN',
+				pattern: '^[A-Za-z0-9_-]+$',
+				required: false,
+			},
+			sampleRate: {
+				example: 0.5,
+				kind: 'number',
+				label: 'Share of page loads that report',
+				max: 1,
+				min: 0,
+				required: false,
+			},
+		},
+		resolveVercelSpeedInsightsManifest
+	);
+
+const withBeforeSend = function withBeforeSend(
+	script: Script,
+	beforeSend: VercelSpeedInsightsBeforeSend
+): Script {
+	let hasConsent = false;
+	const gate: VercelSpeedInsightsBeforeSend = (event) =>
+		hasConsent ? beforeSend(event) : null;
+	const applyConsent = ({ hasConsent: allowed }: ScriptCallbackInfo): void => {
+		hasConsent = allowed;
+		(window as SpeedInsightsWindow).si?.('beforeSend', gate);
+	};
+	const { onBeforeLoad, onConsentChange } = script;
+	return {
+		...script,
+		// oxlint-disable-next-line integrations/no-vendor-callbacks -- npm-only: wraps the site's beforeSend function
+		onBeforeLoad(info) {
+			onBeforeLoad?.(info);
+			applyConsent(info);
+		},
+		onConsentChange(info) {
+			onConsentChange?.(info);
+			applyConsent(info);
+		},
+		onDispose() {
+			hasConsent = false;
+		},
+		serverStart: undefined,
+	};
 };
 
 /**
  * Creates a Vercel Speed Insights script.
  *
  * @see https://vercel.com/docs/speed-insights
- *
  * @throws {TypeError} When `sampleRate` is not a number from 0 to 1.
- * @remarks The collector keeps measuring after its script element is
- * removed, so the helper also registers a `beforeSend` callback that drops
- * every report while measurement is not allowed or after the script loader
- * is disposed. Create the helper once, outside render functions: a new
- * helper object replaces the script element.
- *
- * @example
- * ```ts
- * import { vercelSpeedInsights } from '@inth/integrations/vercel-speed-insights';
- *
- * vercelSpeedInsights({ sampleRate: 0.5 });
- * ```
+ * @example vercelSpeedInsights({ sampleRate: 0.5 });
  */
-export const vercelSpeedInsights = function vercelSpeedInsights(
-	options: VercelSpeedInsightsOptions = {}
-): Script {
-	const resolved = resolveManifest(vercelSpeedInsightsManifest, {
-		dsn: trimToUndefined(options.dsn),
-		endpoint: trimToUndefined(options.endpoint),
-		sampleRate: getSampleRateAttribute(options.sampleRate),
-		scriptUrl: getSpeedInsightsScriptUrl(options),
-	});
-
-	let hasConsent = false;
-	const { beforeSend } = options;
-	const gate: VercelSpeedInsightsBeforeSend = (event) => {
-		if (!hasConsent) {
-			return null;
-		}
-
-		return beforeSend ? beforeSend(event) : event;
-	};
-
-	// The collector holds one `beforeSend` callback, and another helper
-	// instance may have registered its own, so register on every change.
-	const applyConsent = ({ hasConsent: allowed }: ScriptCallbackInfo): void => {
-		hasConsent = allowed;
-		(window as SpeedInsightsWindow).si?.('beforeSend', gate);
-	};
-
-	const manifestOnBeforeLoad = resolved.onBeforeLoad;
-	const onBeforeLoad: Script['onBeforeLoad'] = (info) => {
-		manifestOnBeforeLoad?.(info);
-		applyConsent(info);
-	};
-	resolved.onBeforeLoad = onBeforeLoad;
-
-	// The HTML starts the collector only when consent allows it, and nothing
-	// can revoke consent before hydration registers the gate, so until then
-	// the gate would pass every report. A `beforeSend` must see every report,
-	// so with one the script loader starts the collector after hydration.
-	const manifestServerStart = resolved.serverStart;
-	resolved.serverStart =
-		beforeSend || !manifestServerStart
-			? undefined
-			: (info, started) =>
-					started.onBeforeLoad === onBeforeLoad
-						? manifestServerStart(info, {
-								...started,
-								onBeforeLoad: manifestOnBeforeLoad,
-							})
-						: undefined;
-
-	const manifestOnConsentChange = resolved.onConsentChange;
-	resolved.onConsentChange = (info) => {
-		manifestOnConsentChange?.(info);
-		applyConsent(info);
-	};
-
-	// Disposing the loader calls no consent callback, and the collector keeps
-	// running. Close this instance's gate without registering it again: a
-	// replacement loader may already have registered its own.
-	resolved.onDispose = () => {
-		hasConsent = false;
-	};
-
-	return resolved;
+export const vercelSpeedInsights = function vercelSpeedInsights({
+	beforeSend,
+	scriptUrl,
+	...options
+}: VercelSpeedInsightsOptions = {}): Script {
+	const script = withScriptUrl(
+		resolvedManifestToScript(resolveVercelSpeedInsightsManifest(options)),
+		scriptUrl
+	);
+	return beforeSend ? withBeforeSend(script, beforeSend) : script;
 };

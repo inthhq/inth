@@ -1,19 +1,23 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve-manifest';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
 import { vendorManifestContract } from '../../vendor-manifest.model';
-import type { VendorManifest } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
 import { ANALYTICS_JS_QUEUE_METHODS } from '../_shared/analytics-js.model';
-import { createScriptReuse } from '../_shared/create-script-reuse';
 import { readId, skipMissingId } from '../_shared/required-id.model';
 import {
-	resolveScriptUrl,
 	stripTrailingSlashes,
+	trimToUndefined,
+	withScriptUrl,
 } from '../_shared/script-url.model';
 
 declare global {
 	interface Window {
-		/** Absent before consent; an array queue while the SDK downloads. */
 		cioanalytics?: {
 			page?: (...args: unknown[]) => unknown;
 			reset?: () => unknown;
@@ -21,50 +25,62 @@ declare global {
 	}
 }
 
-/** Customer.io Data Pipelines bootstrap, installed only after consent. */
+const setupSteps = [
+	{ name: 'cioanalytics', type: 'setGlobal', value: [] },
+	{
+		methods: [...ANALYTICS_JS_QUEUE_METHODS],
+		preserveExisting: true,
+		returnTarget: true,
+		target: 'cioanalytics',
+		type: 'defineQueueMethods',
+	},
+	{
+		ifGlobalIsQueue: true,
+		path: ['cioanalytics', '_writeKey'],
+		type: 'setGlobalPath',
+		value: '{{writeKey}}',
+	},
+	{
+		ifGlobalIsQueue: true,
+		path: ['cioanalytics', '_cdn'],
+		type: 'setGlobalPath',
+		value: '{{cdnUrl}}',
+	},
+	{
+		ifGlobalIsQueue: true,
+		path: ['cioanalytics', '_loadOptions'],
+		type: 'setGlobalPath',
+		value: '{{loadOptions}}',
+	},
+	{
+		ifGlobalIsQueue: true,
+		path: ['cioanalytics', 'SNIPPET_VERSION'],
+		type: 'setGlobalPath',
+		value: '4.15.3',
+	},
+] as const satisfies VendorManifest['install'];
+
+const sendPage = [
+	{ global: 'cioanalytics', method: 'page', type: 'callGlobal' },
+] as const satisfies VendorManifest['install'];
+
 export const customerIoManifest = {
 	...vendorManifestContract,
-	category: 'marketing',
+	category: '{{category}}',
 	install: [
-		{ name: 'cioanalytics', type: 'setGlobal', value: [] },
-		{
-			methods: [...ANALYTICS_JS_QUEUE_METHODS],
-			preserveExisting: true,
-			returnTarget: true,
-			target: 'cioanalytics',
-			type: 'defineQueueMethods',
-		},
-		{
-			ifGlobalIsQueue: true,
-			path: ['cioanalytics', '_writeKey'],
-			type: 'setGlobalPath',
-			value: '{{writeKey}}',
-		},
-		{
-			ifGlobalIsQueue: true,
-			path: ['cioanalytics', '_cdn'],
-			type: 'setGlobalPath',
-			value: '{{cdnUrl}}',
-		},
-		{
-			ifGlobalIsQueue: true,
-			path: ['cioanalytics', '_loadOptions'],
-			type: 'setGlobalPath',
-			value: '{{loadOptions}}',
-		},
-		{
-			ifGlobalIsQueue: true,
-			path: ['cioanalytics', 'SNIPPET_VERSION'],
-			type: 'setGlobalPath',
-			value: '4.15.3',
-		},
 		{
 			async: true,
 			attributes: { 'data-global-customerio-analytics-key': 'cioanalytics' },
-			src: '{{scriptUrl}}',
+			src: 'https://cdp.customer.io/v1/analytics-js/snippet/{{writeKeyPath}}/analytics.min.js',
 			type: 'loadScript',
 		},
 	],
+	onBeforeLoadGranted: setupSteps,
+	onConsentDenied: [
+		{ global: 'cioanalytics', method: 'reset', type: 'callGlobal' },
+	],
+	onConsentGranted: sendPage,
+	onLoadGranted: sendPage,
 	persistAfterConsentRevoked: true,
 	vendor: 'customer-io',
 	vendorDetails: {
@@ -75,6 +91,21 @@ export const customerIoManifest = {
 	},
 } as const satisfies VendorManifest;
 
+const customerIoEuManifest = {
+	...customerIoManifest,
+	install: [
+		{
+			...customerIoManifest.install[0],
+			src: 'https://cdp-eu.customer.io/v1/analytics-js/snippet/{{writeKeyPath}}/analytics.min.js',
+		},
+	],
+} as const satisfies VendorManifest;
+
+const regionHosts = {
+	eu: 'https://cdp-eu.customer.io',
+	us: 'https://cdp.customer.io',
+} as const;
+
 export interface CustomerIoOptions {
 	/** Public Data Pipelines source write key. */
 	writeKey: string;
@@ -84,37 +115,66 @@ export interface CustomerIoOptions {
 	loadOptions?: Record<string, unknown>;
 	/** Consent condition required before loading. @default 'marketing' */
 	category?: Script['category'];
-	/**
-	 * HTTP(S) CDN origin for the loader, settings and SDK assets.
-	 * Defaults to the region's CDN. Collection routing uses loadOptions.
-	 */
+	/** HTTP(S) CDN origin for the loader, settings and SDK assets. */
 	cdnUrl?: string;
 	/** Override only the initial loader URL. Use cdnUrl for a CDN proxy. */
 	scriptUrl?: string;
 }
 
-const createCustomerIo = function createCustomerIo(
-	options: CustomerIoOptions
-): Script {
-	const category = options?.category ?? 'marketing';
-	const writeKey = readId(options?.writeKey);
-	if (!writeKey) {
-		return skipMissingId('customerIo', 'writeKey', {
+export const resolveCustomerIoManifest = function resolveCustomerIoManifest({
+	category = 'marketing',
+	cdnOrigin,
+	loadOptions,
+	region = 'us',
+	writeKey,
+}: Pick<CustomerIoOptions, 'category' | 'loadOptions' | 'region'> & {
+	writeKey: string;
+	cdnOrigin?: string;
+}): ResolvedManifest {
+	return getCompiledManifest(
+		region === 'eu' ? customerIoEuManifest : customerIoManifest,
+		{
 			category,
-			manifest: customerIoManifest,
-		});
-	}
-	const region = options.region ?? 'us';
-	if (region !== 'us' && region !== 'eu') {
-		throw new Error("customerIo: region must be 'us' or 'eu'");
-	}
-	const host = region === 'eu' ? 'cdp-eu.customer.io' : 'cdp.customer.io';
-	const cdnUrl = stripTrailingSlashes(
-		resolveScriptUrl(options.cdnUrl, `https://${host}`)
+			cdnUrl: cdnOrigin ?? regionHosts[region],
+			loadOptions: { ...loadOptions, initialPageview: false },
+			writeKey,
+			writeKeyPath: encodeURIComponent(writeKey),
+		}
 	);
+};
+
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'customerIo',
+		{
+			region: {
+				default: 'us',
+				kind: 'enum',
+				label: 'Workspace region',
+				values: ['us', 'eu'],
+			},
+			writeKey: {
+				example: 'a1b2c3d4e5f6a7b8c9d0',
+				kind: 'id',
+				label: 'Write key',
+				pattern: '^[A-Za-z0-9_-]{1,64}$',
+				required: true,
+			},
+		},
+		resolveCustomerIoManifest
+	);
+
+const readCdnOrigin = function readCdnOrigin(
+	cdnUrl: string | undefined
+): string | undefined {
+	const value = trimToUndefined(cdnUrl);
+	if (value === undefined) {
+		return undefined;
+	}
 	let cdn: URL;
 	try {
-		cdn = new URL(cdnUrl);
+		cdn = new URL(stripTrailingSlashes(value));
 	} catch (error) {
 		if (!(error instanceof TypeError)) {
 			throw error;
@@ -133,88 +193,44 @@ const createCustomerIo = function createCustomerIo(
 	) {
 		throw new Error('customerIo: cdnUrl must be an HTTP(S) origin');
 	}
-	const script = resolveManifest(customerIoManifest, {
-		cdnUrl: cdn.origin,
-		loadOptions: { ...options.loadOptions, initialPageview: false },
-		scriptUrl: resolveScriptUrl(
-			options.scriptUrl,
-			`${cdn.origin}/v1/analytics-js/snippet/${encodeURIComponent(writeKey)}/analytics.min.js`
-		),
-		writeKey,
-	});
-	let hasConsent = false;
-	let loaded = false;
-	let generation = 0;
-	let requestedGeneration = -1;
-	const pageAfterLoad = (element: HTMLScriptElement | undefined): void => {
-		if (
-			!loaded ||
-			!hasConsent ||
-			!element?.isConnected ||
-			requestedGeneration === generation
-		) {
-			return;
-		}
-		requestedGeneration = generation;
-		window.cioanalytics?.page?.();
-	};
-	return {
-		...script,
-		category,
-		onBeforeLoad(info) {
-			if (hasConsent !== info.hasConsent) {
-				generation += 1;
-			}
-			({ hasConsent } = info);
-			if (hasConsent) {
-				script.onBeforeLoad?.(info);
-			}
-		},
-		onConsentChange(info) {
-			const changed = hasConsent !== info.hasConsent;
-			({ hasConsent } = info);
-			if (!changed) {
-				return;
-			}
-			generation += 1;
-			if (hasConsent) {
-				pageAfterLoad(info.element);
-			} else {
-				window.cioanalytics?.reset?.();
-			}
-		},
-		onDispose() {
-			hasConsent = false;
-			generation += 1;
-		},
-		onLoad(info) {
-			loaded = true;
-			if (info.hasConsent) {
-				pageAfterLoad(info.element);
-			}
-		},
-	};
+	return cdn.origin;
 };
-
-const reuseCustomerIo = createScriptReuse<CustomerIoOptions>();
 
 /**
  * Loads Customer.io once after consent and resets identity on revoke.
- * reset is not an opt-out. Keep reloadOnConsentRevoked enabled to stop the
- * running source and any destination SDKs.
- * @returns A gated script, or an inactive script for a missing key.
- * @throws {Error} If the region or CDN origin is invalid.
+ * Keep reloadOnConsentRevoked enabled to stop the running source and any destination SDKs.
+ *
  * @example customerIo({ writeKey: 'YOUR_WRITE_KEY', region: 'eu' });
  * @see https://docs.customer.io/integrations/data-in/connections/javascript/in-app/
  */
 export const customerIo = function customerIo(
 	options: CustomerIoOptions
 ): Script {
-	if (!readId(options?.writeKey)) {
+	const writeKey = readId(options?.writeKey);
+	if (!writeKey) {
 		return skipMissingId('customerIo', 'writeKey', {
 			category: options?.category ?? 'marketing',
 			manifest: customerIoManifest,
 		});
 	}
-	return reuseCustomerIo(options, createCustomerIo);
+	const region = options.region ?? 'us';
+	if (region !== 'us' && region !== 'eu') {
+		throw new Error("customerIo: region must be 'us' or 'eu'");
+	}
+	const cdnOrigin = readCdnOrigin(options.cdnUrl);
+	const script = resolvedManifestToScript(
+		resolveCustomerIoManifest({
+			category: options.category,
+			cdnOrigin,
+			loadOptions: options.loadOptions,
+			region,
+			writeKey,
+		})
+	);
+	return withScriptUrl(
+		script,
+		trimToUndefined(options.scriptUrl) ??
+			(cdnOrigin &&
+				`${cdnOrigin}/v1/analytics-js/snippet/${encodeURIComponent(writeKey)}/analytics.min.js`)
+	);
 };

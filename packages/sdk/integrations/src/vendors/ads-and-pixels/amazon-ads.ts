@@ -1,23 +1,29 @@
 import type { Script, ScriptCallbackInfo } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve-manifest';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
 import { vendorManifestContract } from '../../vendor-manifest.model';
-import type { VendorManifest } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
 import { createScriptReuse } from '../_shared/create-script-reuse';
 import { readId, skipMissingId } from '../_shared/required-id.model';
-import { resolveScriptUrl, trimToUndefined } from '../_shared/script-url.model';
+import {
+	resolveScriptUrl,
+	trimToUndefined,
+	withScriptUrl,
+} from '../_shared/script-url.model';
 
-/** A queued Amazon command and the time the caller issued it. */
 export type AmazonAdsQueueEntry = [args: IArguments, timestamp: number];
 
-/** Amazon's callable tag API, including its pre-load command queue. */
 export interface AmazonAdsFunction {
 	(...args: unknown[]): void;
 	q?: AmazonAdsQueueEntry[];
 	version?: string;
 }
 
-/** Documented input to Amazon's optional consent helper. */
 export interface AmazonAdsConsent {
 	countryCode: string;
 	enableAdStorage: boolean;
@@ -33,7 +39,6 @@ declare global {
 	}
 }
 
-/** Options for the Amazon Ads tag. */
 export interface AmazonAdsTagOptions {
 	/** Tag ID from the Amazon Ads console. */
 	tagId: string;
@@ -43,14 +48,11 @@ export interface AmazonAdsTagOptions {
 	trackPageView?: boolean;
 	/** Attributes passed to the initial PageView event. */
 	pageViewAttributes?: Record<string, unknown>;
-	/**
-	 * Actual visitor country, as a two-letter ISO 3166-1 code.
-	 * Enables the optional ACS helper. Omit when the country is unknown.
-	 */
+	/** Actual visitor country (ISO 3166-1 alpha-2). Enables the optional ACS helper (npm-only). */
 	countryCode?: string;
 	/** Visitor IP address forwarded to ACS only when countryCode is supplied. */
 	ipAddress?: string;
-	/** Existing IAB GPP string forwarded to ACS. Inth does not create it. */
+	/** Existing IAB GPP string forwarded to ACS. */
 	gpp?: string;
 	/** Override the main amzn.js URL. */
 	scriptUrl?: string;
@@ -58,17 +60,33 @@ export interface AmazonAdsTagOptions {
 	consentScriptUrl?: string;
 }
 
-/**
- * Amazon Ads metadata and main loader. Amazon's nested timestamp queue and
- * optional consent helper are implemented in the consent-gated callbacks.
- *
- * @see https://github.com/amzn/ads-pao-amznjs-gtm-template
- * @see https://advertising.amazon.com/legal/product-terms
- */
-export const amazonAdsTagManifest = {
+const amazonAdsBootstrap = [
+	{
+		ifUndefined: true,
+		name: 'amzn',
+		properties: { version: '0.0' },
+		queue: { property: 'q' },
+		queueFormat: 'timestampedArguments',
+		type: 'defineStubFunction',
+	},
+] as const satisfies VendorManifest['install'];
+
+const amazonAdsInitSteps = [
+	{ args: ['setRegion', '{{region}}'], global: 'amzn', type: 'callGlobal' },
+	{ args: ['addTag', '{{tagId}}'], global: 'amzn', type: 'callGlobal' },
+] as const satisfies VendorManifest['install'];
+
+const amazonAdsBaseManifest = {
 	...vendorManifestContract,
+	bootstrap: [...amazonAdsBootstrap],
 	category: 'marketing',
-	install: [{ async: true, src: '{{scriptUrl}}', type: 'loadScript' }],
+	install: [
+		{
+			async: true,
+			src: 'https://c.amazon-adsystem.com/aat/amzn.js',
+			type: 'loadScript',
+		},
+	],
 	persistAfterConsentRevoked: true,
 	vendor: 'amazon-ads',
 	vendorDetails: {
@@ -80,280 +98,231 @@ export const amazonAdsTagManifest = {
 	},
 } satisfies VendorManifest;
 
-// Different configurations can borrow the same Inth-created ACS element.
-const helperOwners = new WeakMap<HTMLScriptElement, number>();
-
-interface ConsentOwner {
-	readonly allowed: boolean;
-	readonly details: Pick<AmazonAdsConsent, 'countryCode' | 'ipAddress' | 'gpp'>;
-}
-
-interface SharedConsent {
-	owners: Set<ConsentOwner>;
-	lastConsent?: AmazonAdsConsent;
-	api?: Window['amznConsent'];
-}
-
-// ACS is global even when distinct configurations borrow different elements.
-const consentOwners = new WeakMap<Document, SharedConsent>();
-
-const createAmazonAdsTag = (options: AmazonAdsTagOptions): Script => {
-	const countryCode = trimToUndefined(options.countryCode)?.toUpperCase();
-	const script = resolveManifest(amazonAdsTagManifest, {
-		scriptUrl: resolveScriptUrl(
-			options.scriptUrl,
-			'https://c.amazon-adsystem.com/aat/amzn.js'
-		),
-	});
-	let allowed = false;
-	let initialized = false;
-	let disposed = false;
-	let sharedConsent: SharedConsent | undefined;
-	const consentOwner: ConsentOwner = {
-		get allowed() {
-			return allowed;
+export const amazonAdsTagManifest = {
+	...amazonAdsBaseManifest,
+	onBeforeLoadGranted: [
+		...amazonAdsInitSteps,
+		{
+			args: ['trackEvent', 'PageView', '{{pageViewAttributes}}'],
+			global: 'amzn',
+			type: 'callGlobal',
 		},
-		details: { countryCode: countryCode ?? '' },
-	};
-	if (options.ipAddress !== undefined) {
-		consentOwner.details.ipAddress = options.ipAddress;
-	}
-	if (options.gpp !== undefined) {
-		consentOwner.details.gpp = options.gpp;
-	}
-	let helper: HTMLScriptElement | undefined;
-	let releaseHelper: (() => void) | undefined;
-	const pendingCommands = new Set<AmazonAdsQueueEntry>();
+	],
+} satisfies VendorManifest;
 
-	const ensureQueue = () => {
-		if (window.amzn) {
+const amazonAdsNoPageViewManifest = {
+	...amazonAdsBaseManifest,
+	onBeforeLoadGranted: [...amazonAdsInitSteps],
+} satisfies VendorManifest;
+
+export const resolveAmazonAdsTagManifest =
+	function resolveAmazonAdsTagManifest({
+		pageViewAttributes = {},
+		region = 'NA',
+		tagId,
+		trackPageView = true,
+	}: Pick<
+		AmazonAdsTagOptions,
+		'pageViewAttributes' | 'region' | 'tagId' | 'trackPageView'
+	>): ResolvedManifest {
+		return getCompiledManifest(
+			trackPageView ? amazonAdsTagManifest : amazonAdsNoPageViewManifest,
+			{
+				pageViewAttributes,
+				region,
+				tagId,
+			}
+		);
+	};
+
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'amazonAdsTag',
+		{
+			region: {
+				default: 'NA',
+				kind: 'enum',
+				label: 'Amazon Ads region',
+				values: ['NA', 'EU'],
+			},
+			tagId: {
+				example: '00000000-0000-0000-0000-000000000000',
+				kind: 'id',
+				label: 'Tag ID',
+				pattern: '^[A-Za-z0-9_-]{1,64}$',
+				required: true,
+			},
+			trackPageView: {
+				default: true,
+				kind: 'boolean',
+				label: 'Send initial PageView event',
+			},
+		},
+		resolveAmazonAdsTagManifest
+	);
+
+const withAcsHelper = function withAcsHelper(
+	base: Script,
+	options: AmazonAdsTagOptions,
+	countryCode: string
+): Script {
+	let allowed = false;
+	let disposed = false;
+	let initialized = false;
+	let helperElement: HTMLScriptElement | undefined;
+	let onHelperLoad: (() => void) | undefined;
+	const consentUrl = resolveScriptUrl(
+		options.consentScriptUrl,
+		'https://c.amazon-adsystem.com/aat/amzn-consent.js'
+	);
+
+	const sendConsent = (permitted: boolean): void => {
+		if (typeof window.amznConsent !== 'function') {
 			return;
 		}
-		const pending: AmazonAdsQueueEntry[] = [];
-		const queue = function queue() {
-			// oxlint-disable-next-line prefer-rest-params -- Match Amazon's arguments-and-timestamp queue.
-			pending.push([arguments, Date.now()]);
-		};
-		queue.q = pending;
-		queue.version = '0.0';
-		window.amzn = queue;
-	};
-
-	const forwardConsent = () => {
-		const state = sharedConsent;
-		if (!state || typeof window.amznConsent !== 'function') {
-			return;
-		}
-		const source =
-			(state.owners.has(consentOwner) && allowed ? consentOwner : undefined) ??
-			[...state.owners].find((owner) => owner.allowed) ??
-			state.owners.values().next().value ??
-			consentOwner;
-		const permitted = state.owners.has(source) && source.allowed;
-		const consent: AmazonAdsConsent = {
-			...source.details,
+		const payload: AmazonAdsConsent = {
+			countryCode,
 			enableAdStorage: permitted,
 			enableUserData: permitted,
 		};
-		const previous = state.lastConsent;
-		if (
-			state.api === window.amznConsent &&
-			previous?.countryCode === consent.countryCode &&
-			previous.enableAdStorage === permitted &&
-			previous.ipAddress === consent.ipAddress &&
-			previous.gpp === consent.gpp
-		) {
-			return;
+		if (options.ipAddress !== undefined) {
+			payload.ipAddress = options.ipAddress;
 		}
-		window.amznConsent(consent);
-		state.lastConsent = consent;
-		state.api = window.amznConsent;
+		if (options.gpp !== undefined) {
+			payload.gpp = options.gpp;
+		}
+		window.amznConsent(payload);
 	};
 
-	const initialize = () => {
-		if (
-			!allowed ||
-			initialized ||
-			(countryCode && typeof window.amznConsent !== 'function')
-		) {
+	const initTag = (): void => {
+		if (initialized || typeof window.amzn !== 'function') {
 			return;
 		}
-		ensureQueue();
-		const queue = window.amzn?.q;
-		const previousLength = queue?.length ?? 0;
-		window.amzn?.('setRegion', options.region ?? 'NA');
-		window.amzn?.('addTag', options.tagId);
+		window.amzn('setRegion', options.region ?? 'NA');
+		window.amzn('addTag', options.tagId);
 		if (options.trackPageView !== false) {
-			window.amzn?.('trackEvent', 'PageView', options.pageViewAttributes ?? {});
-		}
-		for (const entry of queue?.slice(previousLength) ?? []) {
-			pendingCommands.add(entry);
+			window.amzn('trackEvent', 'PageView', options.pageViewAttributes ?? {});
 		}
 		initialized = true;
 	};
 
-	const discardPendingCommands = () => {
-		const queue = window.amzn?.q;
-		if (queue) {
-			for (let index = queue.length - 1; index >= 0; index -= 1) {
-				const entry = queue[index];
-				if (entry && pendingCommands.has(entry)) {
-					queue.splice(index, 1);
-					initialized = false;
-				}
+	const ensureHelper = (info: ScriptCallbackInfo): void => {
+		if (typeof window.amznConsent === 'function') {
+			sendConsent(allowed);
+			if (allowed) {
+				initTag();
 			}
-		}
-		pendingCommands.clear();
-	};
-
-	const startConsentHelper = (info: ScriptCallbackInfo) => {
-		if (!countryCode || window.amznConsent || helper) {
 			return;
 		}
-		const helperId = `${info.elementId}-consent`;
-		const existing = document.getElementById(helperId);
-		const existingHelper =
-			existing instanceof HTMLScriptElement ? existing : undefined;
-		helper = existingHelper ?? document.createElement('script');
-		if (!existingHelper) {
-			helper.id = helperId;
-			// Ordered dynamic scripts execute the helper before the core-owned tag.
-			helper.async = false;
-			helper.src = resolveScriptUrl(
-				options.consentScriptUrl,
-				'https://c.amazon-adsystem.com/aat/amzn-consent.js'
-			);
-			if (info.element?.nonce) {
-				helper.nonce = info.element.nonce;
-			}
+		if (helperElement?.isConnected) {
+			return;
 		}
-		const element = helper;
-		if (!existingHelper || helperOwners.has(element)) {
-			helperOwners.set(element, (helperOwners.get(element) ?? 0) + 1);
+		const script = document.createElement('script');
+		script.async = true;
+		script.src = consentUrl;
+		if (info.element?.nonce) {
+			script.nonce = info.element.nonce;
 		}
-		const completed = (event: Event) => {
-			element.removeEventListener('load', completed);
-			element.removeEventListener('error', completed);
+		const handleLoad = (): void => {
 			if (disposed) {
 				return;
 			}
-			if (event.type === 'error') {
-				console.error(
-					'amazonAdsTag: consent helper failed to load. Reload to retry.'
-				);
-				return;
+			sendConsent(allowed);
+			if (allowed) {
+				initTag();
 			}
-			forwardConsent();
-			initialize();
 		};
-		releaseHelper = () => {
-			element.removeEventListener('load', completed);
-			element.removeEventListener('error', completed);
-			const owners = helperOwners.get(element);
-			if (owners === 1) {
-				helperOwners.delete(element);
-				element.remove();
-			} else if (owners !== undefined) {
-				helperOwners.set(element, owners - 1);
-			}
-			helper = undefined;
-		};
-		helper.addEventListener('load', completed, { once: true });
-		helper.addEventListener('error', completed, { once: true });
-		if (!existingHelper) {
-			document.head.appendChild(helper);
-		}
+		onHelperLoad = handleLoad;
+		script.addEventListener('load', handleLoad, { once: true });
+		helperElement = script;
+		document.head.appendChild(script);
 	};
 
-	const update = (info: ScriptCallbackInfo) => {
-		if (info.replacing) {
-			return;
-		}
-		const changed = allowed !== info.hasConsent;
-		allowed = info.hasConsent;
-		if (countryCode && !sharedConsent) {
-			sharedConsent = consentOwners.get(document) ?? { owners: new Set() };
-			consentOwners.set(document, sharedConsent);
-			sharedConsent.owners.add(consentOwner);
-		}
-		if (!allowed) {
-			discardPendingCommands();
-			if (window.amzn) {
-				forwardConsent();
-			}
-			return;
-		}
-		if (!changed) {
-			return;
-		}
-		ensureQueue();
-		startConsentHelper(info);
-		forwardConsent();
-		initialize();
-	};
-
+	const { serverStart: _serverStart, ...rest } = base;
 	return {
-		...script,
-		async: !countryCode,
-		observeConsentBeforeLoad: true,
-		onBeforeLoad: update,
-		onConsentChange: update,
-		onDispose: (info) => {
-			disposed = true;
-			// Hold this permission until incoming membership is known. A
-			// replacement can include a real withdrawal, so read current consent.
-			allowed =
-				info.afterReplacement !== undefined &&
-				(info.getCurrentConsent?.().hasConsent ?? info.hasConsent);
-			discardPendingCommands();
-			releaseHelper?.();
-			const finish = () => {
-				allowed = false;
-				sharedConsent?.owners.delete(consentOwner);
-				try {
-					forwardConsent();
-				} finally {
-					if (
-						sharedConsent?.owners.size === 0 &&
-						consentOwners.get(document) === sharedConsent
-					) {
-						consentOwners.delete(document);
-					}
-				}
-			};
-			if (info.afterReplacement) {
-				info.afterReplacement(finish);
-			} else {
-				finish();
+		...rest,
+		// oxlint-disable-next-line integrations/no-vendor-callbacks -- npm-only: optional ACS consent helper script
+		onBeforeLoad(info) {
+			disposed = false;
+			allowed = info.hasConsent;
+			if (!window.amzn) {
+				const pending: AmazonAdsQueueEntry[] = [];
+				const queue: AmazonAdsFunction = function queue() {
+					// oxlint-disable-next-line prefer-rest-params -- Match Amazon's arguments-and-timestamp queue.
+					pending.push([arguments, Date.now()]);
+				};
+				queue.q = pending;
+				queue.version = '0.0';
+				window.amzn = queue;
 			}
+			if (allowed) {
+				ensureHelper(info);
+			}
+		},
+		onConsentChange(info) {
+			allowed = info.hasConsent;
+			if (allowed) {
+				ensureHelper(info);
+			} else {
+				sendConsent(false);
+			}
+		},
+		onDispose() {
+			disposed = true;
+			if (allowed) {
+				allowed = false;
+				sendConsent(false);
+			}
+			if (helperElement && onHelperLoad) {
+				helperElement.removeEventListener('load', onHelperLoad);
+			}
+			onHelperLoad = undefined;
+			helperElement?.remove();
+			helperElement = undefined;
 		},
 	};
 };
 
-const reuseAmazonAdsTag = createScriptReuse<AmazonAdsTagOptions>();
+const reuseAcsAmazonAds = createScriptReuse<
+	AmazonAdsTagOptions & { countryCode: string; tagId: string }
+>();
 
 /**
- * Loads Amazon Ads after marketing consent, with optional Amazon Consent Signal.
+ * Loads the Amazon Ads tag after marketing consent and queues region, tag and
+ * optional PageView setup.
+ * Keep reloadOnConsentRevoked enabled. Amazon provides no shutdown API.
  *
- * @returns A marketing-gated script retaining its loaders after revocation.
- * @remarks Blank tag IDs log an error and return a script that never loads.
- * ACS requires the visitor's actual country. Both ACS permissions follow the
- * script's consent gate. Denial forwards withdrawal, but Amazon supplies no
- * documented shutdown command. Reload after revocation to stop the runtime.
- * Distinct active ACS configurations preserve permission while any is granted.
- * Removing the last permitted ACS configuration forwards denial.
- * @example
- * ```ts
- * amazonAdsTag({ tagId: 'YOUR_TAG_ID', region: 'EU', countryCode: 'DE' });
- * ```
+ * @example amazonAdsTag({ region: 'EU', tagId: 'YOUR_TAG_ID' });
+ * @see https://advertising.amazon.com/
  */
-export const amazonAdsTag = (options: AmazonAdsTagOptions): Script => {
+export const amazonAdsTag = function amazonAdsTag(
+	options: AmazonAdsTagOptions
+): Script {
 	const tagId = readId(options?.tagId);
-	if (tagId === undefined) {
+	if (!tagId) {
 		return skipMissingId('amazonAdsTag', 'tagId', {
 			category: 'marketing',
 			manifest: amazonAdsTagManifest,
 		});
 	}
-	return reuseAmazonAdsTag({ ...options, tagId }, createAmazonAdsTag);
+	const buildBase = (config: AmazonAdsTagOptions & { tagId: string }) =>
+		withScriptUrl(
+			resolvedManifestToScript(
+				resolveAmazonAdsTagManifest({
+					pageViewAttributes: config.pageViewAttributes,
+					region: config.region,
+					tagId: config.tagId,
+					trackPageView: config.trackPageView,
+				})
+			),
+			config.scriptUrl
+		);
+	const countryCode = trimToUndefined(options.countryCode)?.toUpperCase();
+	if (!countryCode) {
+		return buildBase({ ...options, tagId });
+	}
+	return reuseAcsAmazonAds({ ...options, countryCode, tagId }, (saved) =>
+		withAcsHelper(buildBase(saved), saved, saved.countryCode)
+	);
 };

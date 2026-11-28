@@ -16,7 +16,10 @@
  */
 
 import type { KernelOverrides } from '@inth/sdk-core';
+import { MANIFEST_RUNTIME_LEVEL } from '@inth/sdk-core/manifest-runtime';
 import type { SSRInitialData } from '@inth/sdk-core/runtime/deferred-snapshot';
+import { registryForManifestLevel } from '@inth/sdk-schema/types';
+import type { ScriptRegistryWire } from '@inth/sdk-schema/types';
 
 /** localStorage key of the cache. */
 export const POLICY_CACHE_KEY = 'inth-init-policy';
@@ -41,28 +44,55 @@ const keyOf = (projectUrl: string, overrides?: KernelOverrides): string =>
 		overrides?.language ?? '',
 	].join('|');
 
+/** The stored entry for `key`, fresh or not, or `undefined`. */
+const readEntry = (key: string): CachedPolicy | undefined => {
+	try {
+		const entry = JSON.parse(
+			window.localStorage.getItem(POLICY_CACHE_KEY) ?? 'null'
+		) as CachedPolicy | null;
+		return entry?.k === key ? entry : undefined;
+	} catch {
+		// Blocked or unreadable storage: nothing cached.
+		return undefined;
+	}
+};
+
+const store = (entry: CachedPolicy): void => {
+	try {
+		window.localStorage.setItem(POLICY_CACHE_KEY, JSON.stringify(entry));
+	} catch {
+		// Full or blocked storage: the next page waits for `/v1/consent/init`.
+	}
+};
+
+const isUnavailable = (registry: unknown): boolean =>
+	typeof registry === 'object' &&
+	registry !== null &&
+	(registry as { unavailable?: unknown }).unavailable === true;
+
 /**
  * The cached response for this backend and overrides, shaped as a
- * prefetch result `snapshotFromPrefetchedInit` reads, or `undefined`.
+ * prefetch result `snapshotFromPrefetchedInit` reads, or `undefined`. Its
+ * script registry keeps only the remote scripts this SDK's manifest
+ * runtime level runs: a list stored by another release may hold others.
  */
 export const readPolicyCache = function readPolicyCache(
 	projectUrl: string,
 	overrides?: KernelOverrides
 ): SSRInitialData | undefined {
-	try {
-		const entry = JSON.parse(
-			window.localStorage.getItem(POLICY_CACHE_KEY) ?? 'null'
-		) as CachedPolicy | null;
-		if (
-			entry?.k === keyOf(projectUrl, overrides) &&
-			Date.now() - entry.t < MAX_AGE_MS
-		) {
-			return { init: entry.i } as unknown as SSRInitialData;
-		}
-	} catch {
-		// Blocked or unreadable storage: nothing cached.
+	const entry = readEntry(keyOf(projectUrl, overrides));
+	if (!entry || Date.now() - entry.t >= MAX_AGE_MS) {
+		return undefined;
 	}
-	return undefined;
+	const registry = entry.i.scriptRegistry as ScriptRegistryWire | undefined;
+	const scriptRegistry = registryForManifestLevel(
+		registry,
+		MANIFEST_RUNTIME_LEVEL
+	);
+	return {
+		init:
+			scriptRegistry === registry ? entry.i : { ...entry.i, scriptRegistry },
+	} as unknown as SSRInitialData;
 };
 
 /** Keep the policy fields of a `/v1/consent/init` response. */
@@ -75,21 +105,85 @@ export const writePolicyCache = function writePolicyCache(
 	if (!init?.policyResolution) {
 		return;
 	}
-	const entry: CachedPolicy = {
+	const key = keyOf(projectUrl, overrides);
+	// A registry the server could not read never replaces the last list,
+	// while that list is fresh enough to read.
+	const scriptRegistry = isUnavailable(init.scriptRegistry)
+		? (
+				readPolicyCache(projectUrl, overrides)?.init as
+					| { scriptRegistry?: unknown }
+					| undefined
+			)?.scriptRegistry
+		: init.scriptRegistry;
+	store({
 		i: {
 			branding: init.branding,
 			hosting: init.hosting,
 			location: init.location,
 			policyResolution: init.policyResolution,
 			policySnapshotToken: init.policySnapshotToken,
-			scriptRegistry: init.scriptRegistry,
+			scriptRegistry,
 		},
-		k: keyOf(projectUrl, overrides),
+		k: key,
 		t: Date.now(),
-	};
-	try {
-		window.localStorage.setItem(POLICY_CACHE_KEY, JSON.stringify(entry));
-	} catch {
-		// Full or blocked storage: the next page waits for `/v1/consent/init`.
+	});
+};
+
+/**
+ * Replace the cached entry's script registry with the one the engine has
+ * now, such as an empty `load` list from a later answer, so the next page
+ * does not start scripts the server stopped listing. Does nothing without
+ * an entry for this backend and overrides, or for an unavailable registry.
+ */
+export const updatePolicyCacheRegistry = function updatePolicyCacheRegistry(
+	projectUrl: string,
+	overrides: KernelOverrides | undefined,
+	registry: unknown
+): void {
+	const entry = readEntry(keyOf(projectUrl, overrides));
+	if (!entry || isUnavailable(registry)) {
+		return;
 	}
+	const scriptRegistry = registry ?? undefined;
+	if (
+		JSON.stringify(entry.i.scriptRegistry) === JSON.stringify(scriptRegistry)
+	) {
+		return;
+	}
+	store({ ...entry, i: { ...entry.i, scriptRegistry } });
+};
+
+/**
+ * Follows the script registry the engine applies, for the cache. Only a
+ * registry that differs from the one the engine started with counts: the
+ * start is the init script's answer or the cache, or nothing when an
+ * unavailable answer kept it so, and writing that back would add nothing
+ * or wipe the cached list.
+ *
+ * @param initial - The engine's registry when it took over.
+ * @internal
+ */
+export const createRegistryTracker = function createRegistryTracker(
+	initial: unknown
+) {
+	let last = initial;
+	let changed = false;
+	return {
+		/** The registry the engine applied since it started, if it applied one. */
+		get applied(): { registry: unknown } | undefined {
+			return changed ? { registry: last } : undefined;
+		},
+		/** Record a snapshot; `true` when it applied a new registry. */
+		observe(next: {
+			policyPending: boolean;
+			scriptRegistry: unknown;
+		}): boolean {
+			if (next.policyPending || next.scriptRegistry === last) {
+				return false;
+			}
+			last = next.scriptRegistry;
+			changed = true;
+			return true;
+		},
+	};
 };

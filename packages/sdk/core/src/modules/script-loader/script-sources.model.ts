@@ -20,6 +20,8 @@ export type ScriptSources = Readonly<Record<string, ScriptSource>>;
 export interface RegistrySource extends ScriptSource {
 	signature?: RegistrySignature | null;
 	readonly refuseIfSet?: readonly string[];
+	/** The vendor URL the entry copies; see `ScriptSourceWire`. */
+	upstreamUrl?: string;
 }
 
 /**
@@ -289,9 +291,11 @@ const heldReason = (
 const heldByRegistry = (
 	script: Script,
 	entry: RegistrySource | null | undefined,
-	verify: RegistryEntryCheck | undefined
+	verify: RegistryEntryCheck | undefined,
+	remote: boolean
 ): HeldScript | undefined => {
-	const path = entry ? refusedOption(script, entry.refuseIfSet) : undefined;
+	const path =
+		entry && !remote ? refusedOption(script, entry.refuseIfSet) : undefined;
 	if (path !== undefined) {
 		// With that option the loader downloads code from a server the
 		// registry cannot pin, so neither URL may load it.
@@ -299,6 +303,26 @@ const heldByRegistry = (
 	}
 	const reason = heldReason(script, entry, verify);
 	return reason ? { reason, script } : undefined;
+};
+
+/**
+ * The registry's entry for `script`. A script the Inth server sent takes an
+ * entry only when its `upstreamUrl` is the URL the script loads; `null`
+ * holds it back either way.
+ */
+const registryEntry = (
+	state: ScriptRegistryState,
+	script: Script,
+	isRemote: ((script: Script) => boolean) | undefined
+): RegistrySource | null | undefined => {
+	const entry =
+		state.status === 'listed' && Object.hasOwn(state.sources, script.id)
+			? state.sources[script.id]
+			: undefined;
+	if (entry && isRemote?.(script) && entry.upstreamUrl !== script.src) {
+		return undefined;
+	}
+	return entry;
 };
 
 /**
@@ -325,13 +349,17 @@ const heldByRegistry = (
  * is off.
  * @param verify - Checks a registry entry's signature. Without it, every
  * entry loads.
+ * @param isRemote - Whether the Inth server sent `script` on `load`. A
+ * registry entry pins such a script only when its `upstreamUrl` is the URL
+ * the script loads; `null` still holds it back.
  * @returns A function that resolves a script list.
  * @internal
  */
 export const createScriptSourceResolver = function createScriptSourceResolver(
 	sources: ScriptSources | undefined,
 	registry?: () => ScriptRegistryState,
-	verify?: RegistryEntryCheck
+	verify?: RegistryEntryCheck,
+	isRemote?: (script: Script) => boolean
 ): (scripts: readonly Script[]) => ResolvedScripts {
 	// The same script and source resolve to the same copy, so resolving the
 	// list again when the registry's list arrives does not remount a script
@@ -379,11 +407,13 @@ export const createScriptSourceResolver = function createScriptSourceResolver(
 				resolved.held.push({ reason: 'waiting', script });
 				continue;
 			}
-			const entry =
-				state.status === 'listed' && Object.hasOwn(state.sources, script.id)
-					? state.sources[script.id]
-					: undefined;
-			const held = heldByRegistry(script, entry, verify);
+			const entry = registryEntry(state, script, isRemote);
+			const held = heldByRegistry(
+				script,
+				entry,
+				verify,
+				Boolean(isRemote?.(script))
+			);
 			if (held) {
 				resolved.held.push(held);
 			} else if (entry) {

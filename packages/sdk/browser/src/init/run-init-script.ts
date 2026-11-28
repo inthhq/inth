@@ -26,6 +26,7 @@ import type {
 	ConsentSnapshot,
 	HasCondition,
 } from '@inth/sdk-core';
+import { MANIFEST_RUNTIME_LEVEL } from '@inth/sdk-core/manifest-runtime';
 import {
 	configFromPrefetchedInit,
 	hasStoredConsent,
@@ -63,9 +64,16 @@ import { hostedMarker, readHostedMarker } from './hosted-marker';
 import { hasPendingOptOutConfirmation } from './init-script-session.store';
 import { partSrc, retrySrc } from './part-src';
 import type { InitFile } from './part-src';
-import { readPolicyCache, writePolicyCache } from './policy-cache.store';
+import {
+	createRegistryTracker,
+	readPolicyCache,
+	updatePolicyCacheRegistry,
+	writePolicyCache,
+} from './policy-cache.store';
 import { BOOT_KEY } from './read-boot';
 import type { InitBoot, InitRecordsPart } from './read-boot';
+import { readRemoteStandIns, withCachedRegistry } from './remote-entries';
+import type { RemoteStandIns } from './remote-entries';
 import { scheduleEngine } from './schedule-engine';
 import { supportsEarlyStart } from './supports-early-start';
 
@@ -161,15 +169,29 @@ export const runInitScript = function runInitScript(
 	const parts: { records?: InitRecordsPart } = {};
 	const partLoads: Partial<Record<InitFile, Promise<unknown>>> = {};
 	const configs: ScriptTagClientOptions[] = [];
+	/** The server's `load` list, read from the last answer or the cache. */
+	let remote: RemoteStandIns = { categories: [], scripts: [] };
 	const listeners = new Set<(next: ConsentSnapshot) => void>();
 	const cleanups: (() => void)[] = [];
 
+	/** The script registry the engine applied after it took over. */
+	let engineRegistry: ReturnType<typeof createRegistryTracker> | undefined;
 	/** Keep the last `/v1/consent/init` policy once the visitor has a choice. */
 	const cachePolicy = function cachePolicy(): void {
 		const projectUrl =
 			options?.projectUrl ?? readHostedMarker(options?.mode)?.projectUrl;
 		if (lastInit && projectUrl) {
 			writePolicyCache(projectUrl, options?.overrides, lastInit);
+			// A list the engine got later, such as an empty one, replaces the
+			// one `lastInit` carried.
+			const applied = engineRegistry?.applied;
+			if (applied) {
+				updatePolicyCacheRegistry(
+					projectUrl,
+					options?.overrides,
+					applied.registry
+				);
+			}
 		}
 	};
 	const boot: InitBoot = {
@@ -182,6 +204,24 @@ export const runInitScript = function runInitScript(
 			// A choice the engine records also keeps the policy for the next
 			// page's init script.
 			engine.onInit((client) => {
+				// The engine's own answers, such as an empty list after the
+				// init script gave up waiting, replace the cached list too.
+				const tracker = createRegistryTracker(
+					client.getSnapshot().scriptRegistry
+				);
+				engineRegistry = tracker;
+				client.subscribe((next) => {
+					const projectUrl =
+						options?.projectUrl ?? readHostedMarker(options?.mode)?.projectUrl;
+					if (!(tracker.observe(next) && projectUrl)) {
+						return;
+					}
+					updatePolicyCacheRegistry(
+						projectUrl,
+						options?.overrides,
+						next.scriptRegistry
+					);
+				});
 				const off = client.subscribe((next) => {
 					if (next.explicitChoice) {
 						off();
@@ -189,6 +229,13 @@ export const runInitScript = function runInitScript(
 					}
 				});
 			});
+		},
+		cachedRegistry() {
+			const projectUrl =
+				options?.projectUrl ?? readHostedMarker(options?.mode)?.projectUrl;
+			return projectUrl
+				? readPolicyCache(projectUrl, options?.overrides)?.init?.scriptRegistry
+				: undefined;
 		},
 		calls: [],
 		disposed: false,
@@ -277,10 +324,13 @@ export const runInitScript = function runInitScript(
 	};
 
 	/**
-	 * Fetch `inth.records.js`, once. Settles when it has run, failed, or
-	 * after {@link INIT_WAIT_MS}; `parts` holds what it provided.
+	 * Fetch `inth.records.js` or `inth.manifests.js`, once. Settles when it
+	 * has run, failed, or after {@link INIT_WAIT_MS}; `parts` or the
+	 * manifests global holds what it provided.
 	 */
-	const loadPart = function loadPart(file: 'records'): Promise<unknown> {
+	const loadPart = function loadPart(
+		file: 'records' | 'manifests'
+	): Promise<unknown> {
 		// oxlint-disable-next-line promise/avoid-new -- Settled by the script element.
 		partLoads[file] ??= new Promise((resolve) => {
 			const src = fileSrc(file);
@@ -385,7 +435,9 @@ export const runInitScript = function runInitScript(
 		if (
 			scripts.some(
 				(entry) => isRunnableNow(entry, next) && !isPlainScript(entry)
-			)
+			) ||
+			// A server-listed script runs only through the engine's loader.
+			remote.scripts.some((entry) => isRunnableNow(entry, next))
 		) {
 			loadEngine();
 		}
@@ -430,6 +482,27 @@ export const runInitScript = function runInitScript(
 			overrides: current.overrides,
 		};
 		snapshot = pendingSnapshot(snapshotOptions);
+		/**
+		 * Read the server's list from `data`. Its categories join the ones the
+		 * visitor is asked about, as the engine registers them, so an accept
+		 * before the engine covers them; its manifest file loads ahead of the
+		 * engine.
+		 */
+		const readRemote = (data: SSRInitialData | undefined): void => {
+			if (current.remoteScripts === false) {
+				return;
+			}
+			remote = readRemoteStandIns(data, current.scripts ?? []);
+			// Only a page that lists its categories narrows the policy's
+			// scope; without a list, the scope already covers these.
+			snapshotOptions.consentCategories =
+				remote.scripts.length && current.consentCategories?.length
+					? [...new Set([...current.consentCategories, ...remote.categories])]
+					: current.consentCategories;
+			if (remote.scripts.length) {
+				void loadPart('manifests');
+			}
+		};
 		let pending: Promise<SSRInitialData | undefined> | undefined;
 		if (supportsEarlyStart(current, projectUrl)) {
 			try {
@@ -468,13 +541,12 @@ export const runInitScript = function runInitScript(
 					const read = reader.readStoredRecords(undefined, Date.now());
 					if (read.found) {
 						snapshotOptions.records = read.records;
-						const cached =
-							answered || api
-								? undefined
-								: snapshotFromPrefetchedInit(
-										readPolicyCache(projectUrl, current.overrides),
-										snapshotOptions
-									);
+						let cached: ConsentSnapshot | undefined;
+						if (!(answered || api)) {
+							const policy = readPolicyCache(projectUrl, current.overrides);
+							readRemote(policy);
+							cached = snapshotFromPrefetchedInit(policy, snapshotOptions);
+						}
 						if (cached) {
 							setSnapshot(cached);
 							startScripts(cached);
@@ -484,46 +556,65 @@ export const runInitScript = function runInitScript(
 				})
 			: true;
 		// oxlint-disable-next-line promise/prefer-await-to-then -- Not in an async function.
-		const handled = Promise.all([pending, records]).then(([data, readable]) => {
-			if (api || boot.disposed) {
-				return;
-			}
-			lastInit = data;
-			if (!readable) {
-				// A stored choice the init script could not read: the engine
-				// decides, now.
-				loadEngine();
-				return;
-			}
-			const resolved = snapshotFromPrefetchedInit(data, snapshotOptions);
-			if (!(data && resolved)) {
-				// A response the init script cannot read, or none: the engine
-				// decides, now.
-				loadEngine();
-				return;
-			}
-			const config = configFromPrefetchedInit(data, current.overrides);
-			if (config) {
-				boot.prefetch = { config, overrides: current.overrides, projectUrl };
-			}
-			if (stored) {
-				writePolicyCache(projectUrl, current.overrides, data);
-			}
-			setSnapshot(resolved);
-			startScripts(resolved);
-			if (resolved.activeUI !== 'banner') {
-				if (hasPendingOptOutConfirmation()) {
-					loadEngine();
+		const handled = Promise.all([pending, records]).then(
+			([answer, readable]) => {
+				if (boot.disposed) {
+					return;
 				}
-				return;
+				// A registry the server could not read keeps the last list, for
+				// this page and, through `lastInit`, the cache.
+				const data = withCachedRegistry(
+					answer,
+					readPolicyCache(projectUrl, current.overrides)
+				);
+				lastInit = data;
+				if (api) {
+					// The engine took over first and runs this page. The answer
+					// still keeps the cache current when the visitor chooses.
+					return;
+				}
+				if (!readable) {
+					// A stored choice the init script could not read: the engine
+					// decides, now.
+					loadEngine();
+					return;
+				}
+				readRemote(data);
+				const resolved = snapshotFromPrefetchedInit(data, snapshotOptions);
+				if (!(data && resolved)) {
+					// A response the init script cannot read, or none: the engine
+					// decides, now.
+					loadEngine();
+					return;
+				}
+				const config = configFromPrefetchedInit(data, current.overrides);
+				if (config) {
+					boot.prefetch = {
+						config,
+						manifestLevel: MANIFEST_RUNTIME_LEVEL,
+						overrides: current.overrides,
+						projectUrl,
+					};
+				}
+				if (stored) {
+					writePolicyCache(projectUrl, current.overrides, data);
+				}
+				setSnapshot(resolved);
+				startScripts(resolved);
+				if (resolved.activeUI !== 'banner') {
+					if (hasPendingOptOutConfirmation()) {
+						loadEngine();
+					}
+					return;
+				}
+				// A banner is owed: only the engine renders it, from the consent UI
+				// file. Fetch both now, side by side.
+				loadEngine();
+				if (current.ui !== false && current.ui?.banner !== false) {
+					preloadChoices();
+				}
 			}
-			// A banner is owed: only the engine renders it, from the consent UI
-			// file. Fetch both now, side by side.
-			loadEngine();
-			if (current.ui !== false && current.ui?.banner !== false) {
-				preloadChoices();
-			}
-		});
+		);
 		// The engine waits for this before it takes over, so it starts from
 		// the answer instead of sending /init again, but not for long.
 		boot.settled = Promise.race([
