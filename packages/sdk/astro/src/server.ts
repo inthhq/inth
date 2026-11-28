@@ -368,6 +368,7 @@ const resolvePaintForMode = async function resolvePaintForMode(
 		const iab = mode.iab ?? isIABConfigured(options.iab);
 		const transport = createSessionTestingTransport({
 			iab,
+			presentation: mode.presentation,
 			purposes: mode.purposes ?? options.consentCategories,
 			territory,
 		});

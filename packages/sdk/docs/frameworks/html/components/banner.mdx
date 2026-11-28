@@ -83,60 +83,21 @@ option to show either title without the icon.
 
 ## Change the text
 
-Queue a `config` call before `inth.js` with `ui.banner`:
-
-{/* example: fragment */}
-
-```html
-<script>
-  window.inth = window.inth || [];
-  inth.push(['config', {
-    ui: {
-      banner: {
-        title: 'Cookies on this site',
-        description: 'We use cookies to measure traffic. Choose what can run.',
-        rejectButtonText: 'Reject optional',
-      },
-    },
-  }]);
-</script>
-```
-
-These strings override text in every language. For localized copy, see
-[translations](/docs/frameworks/html/translations).
+Banner copy comes from your policy in the Inth Dashboard; host `ui.banner` text
+fields (`title`, `description`, `acceptButtonText`, `rejectButtonText`,
+`customizeButtonText`) are ignored by the policies session. For languages and
+localized wording, see [translations](/docs/frameworks/html/translations).
 
 <import src="../../../shared/browser/client-options.mdx#banner" />
 
 ## Change the layout
 
-Configure the container and the button layout under `presentation.prompt`:
-
-{/* example: fragment */}
-
-```html
-<script>
-  window.inth = window.inth || [];
-  inth.push(['config', {
-    presentation: {
-      prompt: {
-        container: { type: 'card', position: 'end' },
-        layout: [['reject', 'accept'], 'customize'],
-      },
-    },
-  }]);
-</script>
-```
+Configure the banner's container, edge style, blocking, and action layout per
+region or as the site default in your policy in the Inth Dashboard. Host
+`presentation.prompt.container`, `edgeStyle`, and `blockUntilChoice` options
+are ignored by the policies session.
 
 <import src="../../../shared/browser/client-options.mdx#containers" />
-
-| `presentation.prompt` option | What it does |
-| --- | --- |
-| `container` | The Card, Banner or Drawer, and where it sits. |
-| `edgeStyle` | `'inset'` (default) or `'flush'` for a Banner or Drawer. |
-| `blockUntilChoice` | Dims the page, locks scroll and traps focus until the visitor chooses. |
-| `layout` | Button order; nested arrays group buttons together. |
-| `primaryActions` | Actions rendered with primary button styling. |
-| `uiProfile` | `'compact'` (default) sizes to label width; `'balanced'` and `'strict'` stretch and stack groups. |
 
 ## Show legal links
 

@@ -17,9 +17,10 @@ The script tag bundles English only. Other languages load according to mode:
 | Manifest | The manifest's translations for the visitor's language. |
 | Testing (`inth.testing.js`) | English, plus languages supplied in `i18n.messages`. |
 
-In every mode, `i18n.messages` overrides matching keys for the active
-language. Direct strings in `ui.banner` (such as `title` or
-`acceptButtonText`) override translations in every language.
+Banner copy comes from your policy in the Inth Dashboard; host `ui.banner` text
+fields (`title`, `acceptButtonText`, etc.) are ignored by the policies session.
+For non-banner surfaces, `i18n.messages` overrides matching keys for the active
+language.
 
 ## Pick the language
 

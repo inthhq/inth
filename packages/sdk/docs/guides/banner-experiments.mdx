@@ -4,7 +4,7 @@ description: Run A/B tests on consent banner presentation with a feature flag or
 group: guides
 ---
 
-Run A/B tests on consent banner layout, position, actions, and theme tokens while keeping policy rules and copy identical across every arm.
+Run A/B tests on consent banner theme tokens, slots, and button styles while keeping policy rules, layout, and copy identical across every arm.
 
 **Prerequisites**
 
@@ -12,7 +12,7 @@ Run A/B tests on consent banner layout, position, actions, and theme tokens whil
 
 ## Define the experiment
 
-Your existing `presentation` option is the `control` arm (or the stock banner if omitted). Each key in `arms` lists only the overrides. Add `experiment` to your provider and pass the arm resolved by your feature flag:
+Your existing `theme` option is the `control` arm (or the stock theme if omitted). Each key in `arms` lists only the `theme` overrides (tokens, slots, and `consentActions`). Arms on a policies session vary `theme` only; container, edge style, blocking, action layout, and copy come from the policy in the Dashboard and are refused if set on an arm. Add `experiment` to your provider and pass the arm resolved by your feature flag:
 
 <include src="../shared/examples/react/experiment-consent.mdx" />
 
@@ -26,13 +26,13 @@ import type { ExperimentArmName } from '@inth/react';
 type BannerArm = ExperimentArmName<typeof bannerExperiment>;
 
 const armFromFlag = (value: string | undefined): BannerArm | undefined =>
-	value === 'control' || value === 'wall' ? value : undefined;
+	value === 'control' || value === 'bold' ? value : undefined;
 ```
 
 | Field | Purpose |
 | --- | --- |
 | `id` | Stable experiment ID recorded with every impression and choice |
-| `arms` | Overrides merged over `presentation` (omit `control`) |
+| `arms` | `theme` overrides merged one token group deep over your base `theme` (omit `control`) |
 | `arm` | Arm from your flag (`control` or a key of `arms`). Omit for built-in assignment |
 | `split` | Relative arm weights for built-in assignment (equal by default) |
 | `acknowledgeDiagnostics` | Run an arm that trips a presentation diagnostic and record your review |
@@ -102,9 +102,16 @@ Omit `arm` and optionally set `split` weights to let Inth pick the arm before `/
 
 ```ts
 experiment: {
-	id: 'banner-shape',
-	arms: { wall: { prompt: { container: { position: 'center', type: 'card' } } } },
-	split: { control: 60, wall: 40 },
+	id: 'banner-theme',
+	arms: {
+		bold: {
+			theme: {
+				colors: { primary: '#0a0a0a', primaryHover: '#262626' },
+				radius: { lg: '4px' },
+			},
+		},
+	},
+	split: { control: 60, bold: 40 },
 }
 ```
 

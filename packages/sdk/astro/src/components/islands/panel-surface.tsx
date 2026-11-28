@@ -3,11 +3,12 @@
  */
 
 import { InthProvider, OptOutConfirmation } from '@inth/react';
+import { ConsentDialogHost } from '@inth/react/consent-dialog';
 import { ConsentSessionProvider } from '@inth/react/headless';
 import type { ReactConsentSession } from '@inth/react/headless';
 import type { LegalLinks } from '@inth/sdk/engine';
-import type { ConsentRuntime } from '@inth/sdk/runtime';
 import { getKernelSession } from '@inth/sdk/session';
+import type { ConsentRuntime } from '@inth/sdk/runtime';
 import {
 	hasOptOutConfirmationHost,
 	subscribeOptOutConfirmation,
@@ -186,6 +187,11 @@ const ConsentDialogSurface = ({
 			) : null}
 		</>
 	);
+	// A session that is the kernel's own is already bridged by `InthProvider`.
+	// Wrapping it in a second provider stops the page's standalone
+	// `<OptOutConfirmation />` from rendering (the Astro Storybook's Opt Out
+	// Confirmation stories fail without this check), so only a session the
+	// kernel does not hold gets its own provider.
 	const kernelSession = getKernelSession(runtime.kernel);
 	let surface =
 		kind === 'iab' ? <IABDialogSurface tab={tab} /> : preferencesBody;
@@ -200,12 +206,14 @@ const ConsentDialogSurface = ({
 		);
 	}
 	return (
-		<InthProvider
-			runtime={runtime}
-			options={options}
-		>
-			{surface}
-		</InthProvider>
+		<ConsentDialogHost>
+			<InthProvider
+				runtime={runtime}
+				options={options}
+			>
+				{surface}
+			</InthProvider>
+		</ConsentDialogHost>
 	);
 };
 

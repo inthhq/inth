@@ -252,6 +252,7 @@ const policies: Record<
 		duties: {
 			equalProminence: true,
 			onClose: 'nothing',
+			pageBlocking: 'allowed',
 			rejectOnFirstLayer: true,
 			vendors: 'choice',
 		},
@@ -273,7 +274,11 @@ const policies: Record<
 				sources: ['PECR 6'],
 			}),
 		],
-		duties: { equalProminence: true, rejectOnFirstLayer: true },
+		duties: {
+			equalProminence: true,
+			pageBlocking: 'allowed',
+			rejectOnFirstLayer: true,
+		},
 		notices: [
 			{
 				id: '@settings-link',
@@ -387,7 +392,11 @@ const policies: Record<
 			consent('google-ads', 'marketing', { grantBy: 'guardian' }),
 			consent('crm', 'marketing', { activity: 'sale', separate: true }),
 		],
-		duties: { equalProminence: true, rejectOnFirstLayer: true },
+		duties: {
+			equalProminence: true,
+			pageBlocking: 'allowed',
+			rejectOnFirstLayer: true,
+		},
 		notices: [],
 		operations,
 		rights: [],

@@ -129,30 +129,24 @@ const NO_HOST: SurfaceHost = {
 	openSettings: () => undefined,
 };
 
-const layoutOptionsOf = function layoutOptionsOf(
-	options: ConsentLayoutOptions | undefined
-): ConsentLayoutOptions {
-	return options?.blockUntilChoice === undefined
-		? {}
-		: { blockUntilChoice: options.blockUntilChoice };
-};
-
 let warnedHostLayout = false;
 
-/** Warns once in development that a host container or edge style is ignored. */
+/** Warns once in development that host container, edge style or blockUntilChoice is ignored. */
 const warnHostLayout = function warnHostLayout(
 	options: ConsentLayoutOptions | undefined
 ): void {
 	if (
 		warnedHostLayout ||
 		!isDevMode() ||
-		(options?.container === undefined && options?.edgeStyle === undefined)
+		(options?.container === undefined &&
+			options?.edgeStyle === undefined &&
+			options?.blockUntilChoice === undefined)
 	) {
 		return;
 	}
 	warnedHostLayout = true;
 	console.warn(
-		'[inth] The policies session takes its container and edge style from the project config (the envelope); the `container` and `edgeStyle` you passed are ignored.'
+		"[inth] A policies session takes its container, edge style and page blocking from the policy; `container`, `edgeStyle` and `blockUntilChoice` are ignored. Set page blocking with the policy's scroll lock, per region or as the site default."
 	);
 };
 
@@ -214,20 +208,6 @@ export class ConsentSession {
 	}
 
 	constructor() {
-		const hostPresentation = computed(
-			(): ConsentLayoutOptions => {
-				const provider = this.#consent.presentation()?.prompt;
-				const banner = this.#bannerPresentation();
-				warnHostLayout(provider);
-				warnHostLayout(banner);
-				return {
-					...layoutOptionsOf(provider),
-					...layoutOptionsOf(banner),
-				};
-			},
-			{ equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
-		);
-
 		const initialSession = this.#pickSession(
 			this.#explicit,
 			null,
@@ -238,7 +218,6 @@ export class ConsentSession {
 		this.#activeSession = initialSession;
 		this.#controller = createSurfaceController(initialSession, {
 			adapter: this.#adapter,
-			presentation: untracked(hostPresentation),
 		});
 		const state = signal(this.#controller.getState());
 		this.#state = state;
@@ -307,7 +286,7 @@ export class ConsentSession {
 					return;
 				}
 				untracked(() => {
-					this.#swapController(next, untracked(hostPresentation));
+					this.#swapController(next);
 				});
 			});
 		}
@@ -365,7 +344,8 @@ export class ConsentSession {
 		}
 
 		effect(() => {
-			this.#controller.setPresentation(hostPresentation());
+			warnHostLayout(this.#consent.presentation()?.prompt);
+			warnHostLayout(this.#bannerPresentation());
 		});
 
 		const links = this.#drawRequiredLinks();
@@ -420,16 +400,12 @@ export class ConsentSession {
 		return this.#emptySession;
 	}
 
-	#swapController(
-		nextSession: AngularConsentSession,
-		presentation: ConsentLayoutOptions
-	): void {
+	#swapController(nextSession: AngularConsentSession): void {
 		this.#unsubscribeController();
 		this.#controller.dispose();
 		this.#activeSession = nextSession;
 		const next = createSurfaceController(nextSession, {
 			adapter: this.#adapter,
-			presentation,
 		});
 		this.#controller = next;
 		for (const token of [...this.#bannerMounts.keys()]) {

@@ -18,9 +18,10 @@ transport:
 | Manifest | The manifest's translations for the visitor's language. |
 | Testing | English, plus `locale` and `messages` passed in `i18n`. |
 
-In every mode, `i18n.messages` overrides matching keys for the active
-language. Direct `ui.banner` text fields (`title`, `acceptButtonText`, etc.)
-override translations in every language.
+Banner copy comes from your policy in the Inth Dashboard; host `ui.banner` text
+fields (`title`, `acceptButtonText`, etc.) are ignored by the policies session.
+For non-banner surfaces, `i18n.messages` overrides matching keys for the active
+language.
 
 ## Set messages
 

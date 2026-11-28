@@ -49,8 +49,11 @@ export const WithVendors: Story = {
 	render: () => (
 		<StorybookConsentProvider
 			options={editableConsentOptions}
-			sessionOptions={{ place: 'DE', withServices: true }}
-			storedConsent={storybookVendorStoredConsent}
+			session={{
+				consents: storybookVendorStoredConsent,
+				place: 'DE',
+				withServices: true,
+			}}
 		>
 			<div style={{ width: '32rem' }}>
 				<ConsentWidget />
@@ -69,11 +72,8 @@ export const WithVendorsExpanded: Story = {
 export const OptOutNotOptedOut: Story = {
 	render: () => (
 		<StorybookConsentProvider
-			options={{
-				...editableConsentOptions,
-				presentation: { optOutLink: 'do-not-sell' },
-			}}
-			sessionOptions={{ optOut: 'none', place: 'US-CA' }}
+			options={editableConsentOptions}
+			session={{ optOut: 'none', place: 'US-CA' }}
 		>
 			<div style={{ width: '32rem' }}>
 				<ConsentWidget />
@@ -86,11 +86,8 @@ export const OptOutNotOptedOut: Story = {
 export const OptOutHonoredByRequest: Story = {
 	render: () => (
 		<StorybookConsentProvider
-			options={{
-				...editableConsentOptions,
-				presentation: { optOutLink: 'do-not-sell' },
-			}}
-			sessionOptions={{ optOut: 'request', place: 'US-CA' }}
+			options={editableConsentOptions}
+			session={{ optOut: 'request', place: 'US-CA' }}
 		>
 			<div style={{ width: '32rem' }}>
 				<ConsentWidget />
@@ -103,11 +100,8 @@ export const OptOutHonoredByRequest: Story = {
 export const OptOutConfirmedSaleAndShare: Story = {
 	render: () => (
 		<StorybookConsentProvider
-			options={{
-				...editableConsentOptions,
-				presentation: { optOutLink: 'do-not-sell' },
-			}}
-			sessionOptions={{ optOut: 'confirmed', place: 'US-CA' }}
+			options={editableConsentOptions}
+			session={{ optOut: 'confirmed', place: 'US-CA' }}
 		>
 			<div style={{ width: '32rem' }}>
 				<ConsentWidget />
@@ -129,11 +123,8 @@ export const OptOutWithOptInLink: Story = {
 	},
 	render: () => (
 		<StorybookConsentProvider
-			options={{
-				...editableConsentOptions,
-				presentation: { optOutLink: 'do-not-sell' },
-			}}
-			sessionOptions={{ optOut: 'request', place: 'US-CA' }}
+			options={editableConsentOptions}
+			session={{ optOut: 'request', place: 'US-CA' }}
 		>
 			<div style={{ width: '32rem' }}>
 				<ConsentWidget />
@@ -156,7 +147,7 @@ export const OptOutGpcLocked: Story = {
 	render: () => (
 		<StorybookConsentProvider
 			options={editableConsentOptions}
-			sessionOptions={{ gpc: true, optOut: 'gpc', place: 'US-CA' }}
+			session={{ gpc: true, optOut: 'gpc', place: 'US-CA' }}
 		>
 			<div style={{ width: '32rem' }}>
 				<ConsentWidget />
@@ -170,7 +161,7 @@ export const OptOutHeldByAccount: Story = {
 	render: () => (
 		<StorybookConsentProvider
 			options={editableConsentOptions}
-			sessionOptions={{ optOut: 'account', place: 'US-CA' }}
+			session={{ optOut: 'account', place: 'US-CA' }}
 		>
 			<div style={{ width: '32rem' }}>
 				<ConsentWidget />

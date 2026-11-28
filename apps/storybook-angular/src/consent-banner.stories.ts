@@ -51,32 +51,31 @@ const meta = {
 		return {
 			applicationConfig: consentApplication({
 				options: storyOptions,
-			sessionOptions: {
-				place: args.notice ? 'US-CA' : 'DE',
-				presentation: args.blockUntilChoice
-					? {
-							block: true,
-							close: false,
-							container: { position: 'start', type: 'card' },
-							edgeStyle: 'inset',
-						}
-					: undefined,
+				sessionOptions: {
+					place: args.notice ? 'US-CA' : 'DE',
+					presentation: args.blockUntilChoice
+						? {
+								block: true,
+								close: false,
+								container: { position: 'start', type: 'card' },
+								edgeStyle: 'inset',
+							}
+						: undefined,
+				},
+			}),
+			moduleMetadata: {
+				imports: [ConsentBanner, ConsentDialog],
 			},
-		}),
-		moduleMetadata: {
-			imports: [ConsentBanner, ConsentDialog],
-		},
-		props: args,
-		template: `
+			props: args,
+			template: `
 			<inth-consent-banner
 				[disableAnimation]="disableAnimation"
-				[blockUntilChoice]="blockUntilChoice"
 			/>
 			@if (includeDialog || notice) {
 				<inth-consent-dialog [disableAnimation]="disableAnimation" />
 			}
 		`,
-	};
+		};
 	},
 	title: 'COMPONENTS - ANGULAR/Core/Consent Banner',
 } satisfies Meta<BannerStoryArgs>;

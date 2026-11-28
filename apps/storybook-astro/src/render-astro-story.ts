@@ -67,17 +67,19 @@ const promptPresentationOf = (
 				edgeStyle?: 'inset' | 'flush';
 		  }
 		| undefined;
-	if (!promptPres?.blockUntilChoice && !promptPres?.container) {
+	const block =
+		variant.policyBlock === true || promptPres?.blockUntilChoice === true;
+	if (!block && !promptPres?.container) {
 		return undefined;
 	}
 	return {
-		block: promptPres.blockUntilChoice ?? false,
+		block,
 		close: false,
-		container: promptPres.container ?? {
+		container: promptPres?.container ?? {
 			position: 'start',
 			type: 'card',
 		},
-		edgeStyle: promptPres.edgeStyle ?? 'inset',
+		edgeStyle: promptPres?.edgeStyle ?? 'inset',
 	};
 };
 

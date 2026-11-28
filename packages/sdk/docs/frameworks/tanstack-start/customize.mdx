@@ -12,7 +12,7 @@ Change the colors, typography, layout, button styles, and wording of the Inth ba
 | --- | --- |
 | Brand colors, fonts, radius, spacing | [Theme tokens](#change-colors-fonts-and-radius) |
 | Which button is filled or outlined | [`consentActions`](#style-the-action-buttons) |
-| Banner shape and position | [`ConsentBanner` props or `presentation`](#change-the-banner-shape) |
+| Banner shape, position, and blocking | Your policy in the Inth Dashboard ([details](#change-the-banner-shape)) |
 | One element of a component | [Component parts](#style-one-component-part) |
 | Light and dark colors, animation | [Dark mode and motion](#turn-on-dark-mode-and-change-motion) |
 | Labels and languages | [Copy and translations](#change-the-copy) |
@@ -96,7 +96,7 @@ Colors, radii, shadows, typography, and motion come from `--inth-*` CSS variable
 
 ## Change the banner shape
 
-Pass `container` to `ConsentBanner`, such as `<ConsentBanner container={{ type: 'banner', edge: 'bottom' }} />`, or set `options.presentation.prompt.container` on `InthProvider` for a global default. `edgeStyle` and `blockUntilChoice` work the same way. See [ConsentBanner](/docs/frameworks/tanstack-start/components/consent-banner#containers).
+Configure the banner's container, position, edge style, and blocking per region or as the site default in your policy in the Inth Dashboard. Host `container`, `edgeStyle`, and `blockUntilChoice` options are ignored by the policies session. See [ConsentBanner](/docs/frameworks/tanstack-start/components/consent-banner#containers).
 
 ## Style one component part
 

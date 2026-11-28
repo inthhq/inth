@@ -11,9 +11,6 @@ createApp(App)
 			banner: { card: { class: 'brand-consent-card' } },
 		},
 		mode: manifest(),
-		presentation: {
-			prompt: { container: { edge: 'bottom', type: 'banner' } },
-		},
 		scripts,
 		tokens: {
 			'inth-primary': '#6943a3',

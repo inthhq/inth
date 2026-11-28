@@ -749,7 +749,7 @@ export interface PlaygroundInspection {
 	resolved: ResolvedPolicyRule | null;
 	/** Null when the rule fails validation. */
 	fingerprints: PolicyFingerprints | null;
-	/** What `testing({ policy: [rule] })` would resolve for the simulated location. */
+	/** What the policy rule resolves to for the simulated location. */
 	resolution: PolicyResolution;
 	/**
 	 * Prompt surface the stock banner would render under the host
@@ -873,9 +873,22 @@ export interface ProviderSnippetOptions {
 	recommended?: boolean;
 }
 
-const RECOMMENDED_PACK_COMMENT = `// testing() with no policyRules applies the recommended pack: EU/UK and
-// Quebec opt-in (Europe also covers an unknown location), California and other
-// US privacy states opt-out, and none elsewhere. Pass policyRules to replace it.`;
+/** Territory in `testing()` that resolves the same kind of policy as `model`. */
+export const testingTerritoryForModel = function testingTerritoryForModel(
+	model: PolicyRule['model']
+): 'DE' | 'US-CA' | 'JP' {
+	if (model === 'none') {
+		return 'JP';
+	}
+	if (model === 'opt-out') {
+		return 'US-CA';
+	}
+	return 'DE';
+};
+
+const RECOMMENDED_PACK_COMMENT = `// testing() resolves default policies in memory by territory: DE/EEA/GB
+// opt-in (default), US-CA and other US privacy states opt-out, and JP none.
+// Pass territory (or country and region) and iab to pick a policy.`;
 
 export const buildProviderSnippet = function buildProviderSnippet(
 	rule: PolicyRule,
@@ -884,15 +897,13 @@ export const buildProviderSnippet = function buildProviderSnippet(
 	options: ProviderSnippetOptions = {}
 ): string {
 	const recommended = Boolean(options.recommended && presetId);
-	const ruleSource = presetId
-		? `policyRulePresets.${presetId}()`
-		: indent(JSON.stringify(stripForSnippet(rule), null, 2), 2);
-	const presetImport =
-		presetId && !recommended
-			? "import { policyRulePresets } from '@inth/sdk/engine';\n"
-			: '';
+	const territory = testingTerritoryForModel(rule.model);
+	const testingOptions =
+		rule.model === 'iab'
+			? `{ iab: true, territory: '${territory}' }`
+			: `{ territory: '${territory}' }`;
 	// Presentation is host configuration: it never touches the rule or its
-	// fingerprints, so it sits on the provider, not in the policy pack.
+	// fingerprints, so it sits on the provider, not in the policy.
 	const presentationOption = presentation
 		? `, presentation: ${JSON.stringify(presentation)}`
 		: '';
@@ -902,18 +913,11 @@ export const buildProviderSnippet = function buildProviderSnippet(
 	const toolbarLine = options.toolbar
 		? '\n    <ConsentBannerTriggerToolbar showWhen="after-consent" />'
 		: '';
-	const rulesBlock = recommended
-		? `${RECOMMENDED_PACK_COMMENT}\n`
-		: `// Region matches beat country matches. Array order breaks ties.
-const policyRules = [
-  ${ruleSource},
-];
-`;
-	const mode = recommended ? 'testing()' : 'testing({ policy: policyRules })';
-	return `${presetImport}import { ${componentImports} } from '@inth/react';
+	const mode = recommended ? 'testing()' : `testing(${testingOptions})`;
+	return `import { ${componentImports} } from '@inth/react';
 import { testing } from '@inth/react/testing';
 
-${rulesBlock}
+${RECOMMENDED_PACK_COMMENT}
 export const Providers = ({ children }) => (
   <InthProvider options={{ mode: ${mode}${presentationOption} }}>
     {children}

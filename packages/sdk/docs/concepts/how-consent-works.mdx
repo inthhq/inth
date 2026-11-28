@@ -90,6 +90,15 @@ When a visitor clicks Accept, Reject, or Save, Inth runs five steps:
 
 When `identify()` links the device to an account, the link response can carry the account's active opt-out (`heldBy: 'person'`). Inth adopts that record, switches off `marketing` and `measurement` in scope by default, and persists it across reloads. Lifting an account-held opt-out requires an `optIn()` call (or a save that grants `marketing`) with a verifying identity token; when the backend clears the opt-out and answers `optOut: null`, Inth removes the local record as well.
 
+## What a consent record proves
+
+A saved consent record names the policy (`policy.hash`) and the wording template set the SDK served for the visitor's place. For the stock banner, that is what was on screen: its layout, its text, and whether it blocks the page all come only from the policy. Page blocking is decided by the policy's scroll lock, per region or as the site default, not by host props or options.
+
+Two limits apply to what the record proves:
+
+- **Custom UI copy.** A custom UI built on `useTranslations()` or `state.copy` shows the site's own `i18n.messages` ahead of the policy's wording, while the record still names the policy's template set. For a custom UI, the record proves what was served, not what was drawn.
+- **Site CSS.** Site stylesheets, `::part()` rules, and `ui.css` can move, hide, or restyle the stock banner. The record cannot know about that.
+
 ## Next steps
 
 - [Policies](/docs/concepts/policies): Configure regional opt-in, opt-out, IAB, and notice rules.

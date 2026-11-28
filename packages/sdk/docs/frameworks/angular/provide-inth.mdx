@@ -38,7 +38,7 @@ other option is optional.
 | `vendors` | `Vendor[]` | none | Vendors offered for vendor-level consent outside IAB. See [vendor consent](./vendor-consent). |
 | `consentCategories` | `AllConsentNames[]` | the policy's categories | Categories the preference UI offers, within the policy's scope. |
 | `theme` | `Theme` | none | Slot classes and `consentActions` button styles. Design tokens in it are not applied in the browser. See [customize](./customize). |
-| `presentation` | `ConsentPresentation` | the policy's defaults | `prompt.container`, `prompt.edgeStyle`, `prompt.blockUntilChoice` and `prompt.layout` place the banner and order its buttons for every page; `optOutLink` picks the opt-out link title. Component inputs win over it, and it wins over the policy's `surface` defaults. See [presentation](#presentation). |
+| `presentation` | `ConsentPresentation` | the policy's defaults | Presentation options for IAB surfaces and preferences defaults. Banner `container`, `edgeStyle`, and `blockUntilChoice` come from your policy in the Dashboard and are ignored on the policies session. See [presentation](#presentation). |
 | `legalLinks` | `LegalLinks` | none | Privacy policy, cookie policy and terms links shown in the banner and dialog. |
 | `i18n` | `Partial<I18nConfig>` | bundled English | Copy overrides per language; see [translations](./translations). Read once. |
 | `colorScheme` | `'light'`, `'dark'`, `'system'` or `null` | mirrors a `dark` class on `<html>` | Toggles the `inth-dark` class on `<html>`. `null` leaves `<html>` alone. |
@@ -74,32 +74,12 @@ to resolve policies without network requests. The `InthOptions` type from
 
 ## Presentation
 
-`presentation.prompt` places the banner for the whole app, so you set it once
-instead of on every `<inth-consent-banner>`:
-
-{/* example: fragment */}
-
-```ts
-provideInth({
-	projectUrl: 'https://your-project.inth.app',
-	presentation: {
-		prompt: {
-			container: { type: 'drawer', side: 'bottom' },
-			edgeStyle: 'flush',
-			blockUntilChoice: false,
-		},
-	},
-});
-```
-
-Each setting resolves in the same order: the banner's input first, then
-`presentation.prompt`, then the policy rule's `surface` block from the
-dashboard. `surface.container` and `surface.edgeStyle` are defaults that your
-code can override. `surface.blocking` is a constraint: `forbidden` means the
-banner never blocks and `required` means a choice prompt always blocks,
-whatever `blockUntilChoice` says. That keeps a regional rule from being
-undone by a site-wide setting. [ConsentBanner](./components/consent-banner#containers)
-lists every container.
+Banner container, edge style, blocking, and action layout come from your
+policy in the Inth Dashboard, per region or as the site default. Host
+`container`, `edgeStyle`, and `blockUntilChoice` options (on
+`<inth-consent-banner>` or under `presentation.prompt`) are ignored by the
+policies session with a one-time development warning.
+[ConsentBanner](./components/consent-banner#containers) lists every container.
 
 ## When the runtime starts
 

@@ -100,6 +100,7 @@ export const createTestingSessionContract =
 		const transportOptions: SessionTestingTransportOptions = {
 			iab: options.iab ?? context.iab,
 			now: options.now,
+			presentation: options.presentation,
 			purposes: options.purposes,
 			get territory(): string | null | undefined {
 				return context.getTerritory?.() ?? pinnedTerritory;
@@ -133,6 +134,9 @@ export const testing = function testing(
 	const mode: ConsentTesting = { type: 'testing' };
 	if (options.iab !== undefined) {
 		mode.iab = options.iab;
+	}
+	if (options.presentation !== undefined) {
+		mode.presentation = options.presentation;
 	}
 	if (options.purposes !== undefined) {
 		mode.purposes = options.purposes;

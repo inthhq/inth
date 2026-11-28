@@ -8,7 +8,6 @@ import { IABProvider } from '../../../packages/sdk/react/src/iab';
 import { InthProvider } from '../../../packages/sdk/react/src/index';
 import type { InthProviderOptions } from '../../../packages/sdk/react/src/index';
 import { useKernel } from '../../../packages/sdk/react/src/use-kernel';
-import { useKernelSelector } from '../../../packages/sdk/react/src/use-kernel-selector';
 import type { PolicyRule } from '../../../packages/sdk/schema/src/types';
 import {
 	seedStorybookChoice,
@@ -100,6 +99,9 @@ interface StorybookProviderProps {
 		/** Removed with the contract-1 engine; dropped here. */
 		prefetch?: unknown;
 	};
+	/** Explicit policies-session options (e.g. `{ place: 'DE', withServices: true }`). */
+	session?: StorybookSessionOptions;
+	/** Alias for `session` used by layout and blocking stories. */
 	sessionOptions?: StorybookSessionOptions;
 	storedConsent?: ConsentRecord;
 	tcString?: string | null;
@@ -208,43 +210,39 @@ const useSessionOptions = function useSessionOptions(
 		: { ...rest, mode };
 };
 
-const StorybookSessionSeeder = ({
-	sessionOptions,
-}: {
-	sessionOptions: StorybookSessionOptions;
-}) => {
+const SessionSeeder = ({ session }: { session: StorybookSessionOptions }) => {
 	const kernel = useKernel();
-	const ready = useKernelSelector(
-		(snapshot) => !snapshot.policyPending && snapshot.policy !== null
-	);
-	const seededRef = useRef(false);
-
+	const seeded = useRef(false);
 	useEffect(() => {
-		if (!ready || seededRef.current) {
+		if (seeded.current || !(session.consents || session.optOut)) {
 			return;
 		}
-		seededRef.current = true;
-		void seedStorybookSessionKernel(kernel, {
-			consents: sessionOptions.consents,
-			optOut: sessionOptions.optOut,
-			withServices: sessionOptions.withServices,
-		});
-	}, [kernel, ready, sessionOptions]);
-
+		const trySeed = () => {
+			if (seeded.current || kernel.getSnapshot().policyPending) {
+				return;
+			}
+			seeded.current = true;
+			void seedStorybookSessionKernel(kernel, session);
+		};
+		trySeed();
+		return kernel.subscribe(trySeed);
+	}, [kernel, session]);
 	return null;
 };
 
 export const StorybookConsentProvider = ({
 	children,
 	options,
+	session,
 	sessionOptions,
 	storedConsent,
 	tcString = null,
 }: StorybookProviderProps) => {
+	const rawSession = session ?? sessionOptions;
 	const [initialized, setInitialized] = useState(() => {
 		resetStorybookConsentState();
 
-		if (storedConsent && !sessionOptions) {
+		if (storedConsent && !rawSession) {
 			seedStoredConsent(storedConsent);
 		}
 
@@ -256,13 +254,13 @@ export const StorybookConsentProvider = ({
 
 	const mergedSessionOptions = useMemo<StorybookSessionOptions | undefined>(
 		() =>
-			sessionOptions
+			rawSession
 				? {
 						consents: storedConsent,
-						...sessionOptions,
+						...rawSession,
 					}
 				: undefined,
-		[sessionOptions, storedConsent]
+		[rawSession, storedConsent]
 	);
 
 	const sessionProviderOptions = useSessionOptions(
@@ -273,17 +271,10 @@ export const StorybookConsentProvider = ({
 		mergedSessionOptions
 	);
 
-	const needsSeed =
-		mergedSessionOptions !== undefined &&
-		((mergedSessionOptions.consents !== undefined &&
-			Object.keys(mergedSessionOptions.consents).length > 0) ||
-			mergedSessionOptions.optOut === 'request' ||
-			mergedSessionOptions.optOut === 'confirmed');
-
 	return (
 		<InthProvider options={sessionProviderOptions}>
-			{needsSeed && mergedSessionOptions ? (
-				<StorybookSessionSeeder sessionOptions={mergedSessionOptions} />
+			{mergedSessionOptions ? (
+				<SessionSeeder session={mergedSessionOptions} />
 			) : null}
 			{children}
 		</InthProvider>

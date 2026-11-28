@@ -1,6 +1,6 @@
 ---
 title: ConsentBanner
-description: Render ConsentBanner inside a Next.js InthProvider and choose its container, edge style, blocking, and per-policy button layouts.
+description: Render ConsentBanner inside a Next.js InthProvider and style its actions, slots, and reopened settings.
 group: frameworks
 ---
 
@@ -28,7 +28,7 @@ The banner adapts to the active policy rule:
 
 An opt-out rule with `prompt: 'none'` still grants rights, so the footer link and trigger can still open the banner's settings. A rule with `model: 'none'` owes no rights and renders nothing unless you add `rights: ['preferences']`. When no rule has resolved yet, no consent surface renders; all surfaces appear without remounting once a rule resolves. `testing()` without a custom `policy` resolves the recommended pack and displays the opt-in banner until you pass a country.
 
-Acknowledging a notice records dismissal only, without recording consent or changing permissions, denials, or privacy-signal restrictions. Customize the label via `common.acknowledge` in translations, or pass `dismissButtonText` for a single banner.
+Acknowledging a notice records dismissal only, without recording consent or changing permissions, denials, or privacy-signal restrictions. Edit notice wording in your policy in the Inth Dashboard.
 
 Under a notice, the banner's opt-out link ("Do not sell or share my data", `privacyChoices.noticeRightsAction` in translations) opens the sale-and-sharing rights row inside the banner, where the visitor can opt out. It never records an opt-out on its own and does not open `OptOutConfirmation`. Programmatic calls to `useOptOut()` still opt out in one step. Keep a [`PrivacyChoicesLink`](./privacy-choices-link) reachable after the banner closes.
 
@@ -46,37 +46,7 @@ Under a notice, the banner's opt-out link ("Do not sell or share my data", `priv
 
 ## Per-policy layouts
 
-To change the container or the button order per policy rule, read the active rule inside `InthProvider` in a Client Component:
-
-{/* example: fragment */}
-
-```tsx title="components/regional-banner.tsx"
-'use client';
-
-import { ConsentBanner, useModel } from '@inth/nextjs';
-import type { ConsentBannerProps } from '@inth/nextjs';
-
-const banners: Record<
-	string,
-	Pick<ConsentBannerProps, 'container' | 'layout'>
-> = {
-	'opt-in': {
-		container: { position: 'center', type: 'card' },
-		layout: [['reject', 'accept'], 'customize'],
-	},
-	'opt-out': {
-		container: { edge: 'bottom', type: 'banner' },
-		layout: ['dismiss'],
-	},
-};
-
-export function RegionalBanner() {
-	const model = useModel();
-	return <ConsentBanner {...(model ? banners[model] : undefined)} />;
-}
-```
-
-`layout` controls action grouping. Any required action omitted from `layout` is restored automatically, and Accept and Reject keep equal prominence. Apply one brand color and fill the primary action via the provider theme:
+Configure the container, edge style, blocking, and action order per region or as the site default in your policy in the Inth Dashboard. Apply one brand color and fill the primary action via the provider theme:
 
 ```ts
 const theme = {

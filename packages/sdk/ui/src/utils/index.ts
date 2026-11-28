@@ -7,6 +7,7 @@ export * from './legal-links';
 export * from './merge-styles';
 export * from './opt-out-confirmation';
 export * from './opt-out-icon';
+export * from './privacy-choices-link-warning';
 export * from './reduced-motion';
 export * from './resolve-styles';
 export * from './theme-slots';

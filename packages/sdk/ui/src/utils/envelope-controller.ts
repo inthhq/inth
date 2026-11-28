@@ -530,10 +530,9 @@ export interface SurfaceController {
 	/** The viewport width, for hosts without `matchMedia`; it only decides the container an act records. */
 	setViewportWidth: (width: number) => void;
 	/**
-	 * The host's prompt presentation. Under contract 2 only
-	 * `blockUntilChoice` is read: the envelope's container and edge style
-	 * decide the layout, and a host `container` or `edgeStyle` logs a
-	 * one-time development warning.
+	 * @deprecated Ignored on the policies session: the envelope decides the
+	 * container, edge style and page blocking. Passing `container`, `edgeStyle`
+	 * or `blockUntilChoice` logs a one-time development warning.
 	 */
 	setPresentation: (presentation: SurfaceLayoutInput['presentation']) => void;
 	/** Stops every observer, timer and subscription. */
@@ -577,24 +576,25 @@ const isProduction = (): boolean => {
 let warnedPresentation = false;
 
 /**
- * The host's `blockUntilChoice`. Contract 2 takes the container and edge
- * style from the envelope, so a host that passes either hears it once.
+ * A policies session takes container, edge style and page blocking from
+ * the policy; a host that passes any of them hears it once in development.
  */
-const hostBlocking = function hostBlocking(
+export const warnIgnoredPresentation = function warnIgnoredPresentation(
 	presentation: SurfaceLayoutInput['presentation']
-): boolean | undefined {
+): void {
 	if (
-		!warnedPresentation &&
-		(presentation?.container !== undefined ||
-			presentation?.edgeStyle !== undefined) &&
-		!isProduction()
+		warnedPresentation ||
+		(presentation?.container === undefined &&
+			presentation?.edgeStyle === undefined &&
+			presentation?.blockUntilChoice === undefined) ||
+		isProduction()
 	) {
-		warnedPresentation = true;
-		console.warn(
-			'[inth] A contract-2 session takes its container and edge style from the project config (the envelope); the `container` and `edgeStyle` you passed are ignored.'
-		);
+		return;
 	}
-	return presentation?.blockUntilChoice;
+	warnedPresentation = true;
+	console.warn(
+		"[inth] A policies session takes its container, edge style and page blocking from the policy; `container`, `edgeStyle` and `blockUntilChoice` are ignored. Set page blocking with the policy's scroll lock, per region or as the site default."
+	);
 };
 
 const loadFormatter = async (): Promise<SurfaceWordingFormatter> => {
@@ -611,7 +611,10 @@ export const createSurfaceController = function createSurfaceController(
 		viewportWidth?: number;
 		/** Loads the formatter `settingsOpened` hands the session; the ICU one by default. */
 		loadFormatter?: () => Promise<SurfaceWordingFormatter>;
-		/** The host's prompt presentation; only `blockUntilChoice` is read (see {@link SurfaceController.setPresentation}). */
+		/**
+		 * @deprecated Ignored on the policies session: the envelope decides the
+		 * container, edge style and page blocking (see {@link SurfaceController.setPresentation}).
+		 */
 		presentation?: SurfaceLayoutInput['presentation'];
 	} = {}
 ): SurfaceController {
@@ -623,7 +626,7 @@ export const createSurfaceController = function createSurfaceController(
 	const draft = new Map<string, boolean>();
 	let draftView: SurfaceView | null = null;
 	let width = options.viewportWidth ?? FIRST_PAINT_WIDTH;
-	let blockUntilChoice = hostBlocking(options.presentation);
+	warnIgnoredPresentation(options.presentation);
 	let confirm: SurfaceConfirm | null = null;
 	/** The surface the open question was last asked on: a prompt's ends with it. */
 	let confirmFrom: SurfaceSource | undefined;
@@ -720,10 +723,9 @@ export const createSurfaceController = function createSurfaceController(
 		wording: session.view?.wording?.templateSet,
 	});
 
-	/** The layout `env` renders with: its own container, blocking as the host asks and the pack allows. */
+	/** The layout `env` renders with: its own container, edge style and blocking, within the policy's limits. */
 	const layoutOf = (env: SurfaceEnvelope): SurfaceLayout =>
 		resolveSurfaceLayout(env, {
-			blockUntilChoice,
 			pageBlocking: session.view?.policy.duties?.pageBlocking,
 		});
 
@@ -1746,11 +1748,7 @@ export const createSurfaceController = function createSurfaceController(
 	const setPresentation = function setPresentation(
 		next: SurfaceLayoutInput['presentation']
 	): void {
-		const blocking = hostBlocking(next);
-		if (blocking !== blockUntilChoice) {
-			blockUntilChoice = blocking;
-			notify();
-		}
+		warnIgnoredPresentation(next);
 	};
 
 	return {
@@ -1974,7 +1972,10 @@ export interface FirstPaintInput {
 	readonly subjectId?: string;
 	/** Formatted slot text; defaults to the `/init` wording with no substitution. */
 	readonly slotText?: (slot: string) => SurfaceLabel | null;
-	/** The host's prompt presentation, as the browser's controller gets it: only `blockUntilChoice` is read. */
+	/**
+	 * @deprecated Ignored on the policies session: the envelope decides the
+	 * container, edge style and page blocking.
+	 */
 	readonly presentation?: SurfaceLayoutInput['presentation'];
 }
 

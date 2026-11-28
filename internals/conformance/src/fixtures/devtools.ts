@@ -87,7 +87,6 @@ export const devToolsProviderOptions = {
 	consentCategories: [...devToolsCategories],
 	mode: customMode(transport),
 	persistence: false,
-	prefetch: devToolsPrefetch,
 	presentation: devToolsPresentation,
 	// Keep the accept/reject play sequence in one document.
 	reloadOnConsentRevoked: false,

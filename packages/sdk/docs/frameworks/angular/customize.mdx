@@ -14,8 +14,8 @@ components using CSS variables, theme slots and component inputs.
 | Brand colors, radius, type, spacing | `--inth-*` variables in a global stylesheet |
 | One part of one component | `theme.slots` in `provideInth()` |
 | Button styles by action | `theme.consentActions` |
-| Container, edge style, blocking, button order | `<inth-consent-banner>` inputs or `presentation.prompt` |
-| Wording and languages | Banner text inputs, or [translations](/docs/frameworks/angular/translations) |
+| Container, edge style, and blocking | Your policy in the Inth Dashboard |
+| Wording and languages | Your policy in the Inth Dashboard, or [translations](/docs/frameworks/angular/translations) |
 | Different markup | [Headless](/docs/frameworks/angular/headless) |
 
 [Customization](/docs/customization/overview) explains how these layers fit
@@ -104,13 +104,11 @@ policy decides which action is primary.
 
 ## Choose the banner's container
 
-The banner renders as a Card, a full-width Banner or a Drawer. Set the
-container on the banner, or for the whole app as
-`presentation.prompt.container` in `provideInth()`. Without either, the
-policy rule's `surface.container` applies, so a region's placement can live
-in the dashboard instead of your code:
-
-<include src="../../shared/examples/angular/bottom-bar.mdx" />
+The banner renders as a Card, a full-width Banner or a Drawer. Configure the
+container, edge style, and blocking per region or as the site default in your
+policy in the Inth Dashboard. Host `container`, `edgeStyle`, and
+`blockUntilChoice` options (on `<inth-consent-banner>` or under
+`presentation.prompt`) are ignored by the policies session.
 
 | Container | Positions |
 | --- | --- |
@@ -119,23 +117,18 @@ in the dashboard instead of your code:
 | `{ type: 'drawer', side }` | `bottom` (default), `top`, `start`, `end` |
 
 `start` and `end` follow the writing direction, so the same setting puts the
-Card in the right corner on a right-to-left page. `edgeStyle` (`inset` or
-`flush`) decides whether a Banner or Drawer floats off the viewport edges or
-runs edge to edge.
+Card in the right corner on a right-to-left page. `inset` floats a Banner or
+Drawer off the viewport edges and `flush` runs it edge to edge. When the policy
+enables scroll lock, the banner adds a backdrop, locks scroll, traps focus and
+blocks outside clicks until the visitor chooses; a centred Card always blocks.
+[ConsentBanner](./components/consent-banner#containers) covers every container
+and when blocking applies.
 
-`blockUntilChoice` adds a backdrop, locks scroll, traps focus and blocks
-outside clicks until the visitor chooses. A centred Card always blocks. A
-notice, an opt-out prompt, and a policy whose `surface.blocking` is
-`forbidden` never block. [ConsentBanner](./components/consent-banner#containers)
-covers every container and when blocking applies.
-
-`layout` sets button order and grouping. Where it conflicts with the policy,
-the policy wins: a policy that requires a reject button keeps it.
-
-Text inputs such as `heading` and `rejectButtonText` replace copy for that
-banner in every language. For site-wide copy, pass `i18n`; see
-[translations](./translations). For markup the stock banner cannot produce,
-build your own with [headless](./headless) state.
+Banner copy comes from your policy in the Inth Dashboard; host text inputs
+such as `heading` and `rejectButtonText` are ignored by the policies session.
+See [translations](./translations) for site-wide language settings. For markup
+the stock banner cannot produce, build your own with [headless](./headless)
+state.
 
 ## Turn off animations
 

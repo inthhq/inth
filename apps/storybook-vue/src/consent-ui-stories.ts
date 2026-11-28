@@ -42,20 +42,15 @@ export const regionSessionOptions = function regionSessionOptions(
 };
 
 /** The provider config for a container story. */
-export const containerConfig = function containerConfig(
-	options: { blockUntilChoice?: boolean } = {}
-): Partial<ConsentConfig> {
-	const config: Record<string, unknown> = {
-		legalLinks: {
-			cookiePolicy: { href: '#cookies' },
-			privacyPolicy: { href: '#privacy' },
-		},
+export const containerConfig =
+	function containerConfig(): Partial<ConsentConfig> {
+		return {
+			legalLinks: {
+				cookiePolicy: { href: '#cookies' },
+				privacyPolicy: { href: '#privacy' },
+			},
+		} as Partial<ConsentConfig>;
 	};
-	if (options.blockUntilChoice) {
-		config.presentation = { prompt: { blockUntilChoice: true } };
-	}
-	return config as Partial<ConsentConfig>;
-};
 
 const pageStyle = {
 	fontFamily: 'system-ui, sans-serif',

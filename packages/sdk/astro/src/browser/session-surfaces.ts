@@ -38,7 +38,10 @@ import {
 } from '@inth/sdk/ui/theme';
 import type { Theme } from '@inth/sdk/ui/theme';
 import { tabbableElements } from '@inth/sdk/ui/utils';
-import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
+import {
+	createSurfaceController,
+	warnIgnoredPresentation,
+} from '@inth/sdk/ui/utils/envelope-controller';
 import type {
 	ControllerSession,
 	SurfaceBoundActions,
@@ -56,6 +59,7 @@ import type {
 	SurfaceLabel,
 } from '@inth/sdk/ui/utils/envelope-surface';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
+import { warnIgnoredPrivacyChoicesLinkProps } from '@inth/sdk/ui/utils/privacy-choices-link-warning';
 
 import type { AstroConsentSaveInput } from '../astro-consent-client.model';
 import {
@@ -93,10 +97,7 @@ import {
 	sessionPanelOf,
 	sessionRightTestIds,
 } from '../prompt/session-panel';
-import {
-	resolveSessionPromptModel,
-	sessionPresentation,
-} from '../prompt/session-prompt.model';
+import { resolveSessionPromptModel } from '../prompt/session-prompt.model';
 import type { SessionPromptModel } from '../prompt/session-prompt.model';
 
 /** Marks a stock `<PrivacyChoicesLink />`. */
@@ -107,6 +108,9 @@ export const DEFAULT_LABEL_ATTRIBUTE = 'data-inth-default-label';
 
 /** The opt-out icon's classes, or none under `noStyle`. */
 export const ICON_CLASS_ATTRIBUTE = 'data-inth-icon-class';
+
+/** Marks a `<PrivacyChoicesLink />` whose host passed the ignored `variant` prop. */
+export const IGNORED_VARIANT_ATTRIBUTE = 'data-inth-ignored-variant';
 
 const CONTROL = 'data-inth-control';
 const CARRIER = 'data-inth-carrier';
@@ -385,6 +389,18 @@ const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
 		// contract-1 opt-out variant.
 		link.removeAttribute('data-opt-out-variant');
 		link.removeAttribute('data-inth-rights');
+		const hadHostChildren = !link.hasAttribute(DEFAULT_LABEL_ATTRIBUTE);
+		const hadHostVariant = link.hasAttribute(IGNORED_VARIANT_ATTRIBUTE);
+		if (hadHostVariant) {
+			link.removeAttribute(IGNORED_VARIANT_ATTRIBUTE);
+		}
+		warnIgnoredPrivacyChoicesLinkProps({
+			children: hadHostChildren,
+			variant: hadHostVariant,
+		});
+		if (hadHostChildren) {
+			link.setAttribute(DEFAULT_LABEL_ATTRIBUTE, '');
+		}
 		setPackLabel(
 			link,
 			'PrivacyChoicesLink',
@@ -451,11 +467,10 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	surfaceOptions: SessionSurfacesOptions
 ): SessionSurfaces {
 	const { host, options, kernel } = surfaceOptions;
+	warnIgnoredPresentation(options.presentation?.prompt);
 	// A host's own Close or Continue (`session.dismiss`) ends the banner
 	// too: the controller follows every dismissal core accepts.
-	const controller = createSurfaceController(session, {
-		presentation: sessionPresentation(options.presentation),
-	});
+	const controller = createSurfaceController(session);
 	// The prompt's expansion and its status line, as React's prompt reads
 	// them from the kernel's surface session.
 	const surfaceSession = getSurfaceSession(kernel);

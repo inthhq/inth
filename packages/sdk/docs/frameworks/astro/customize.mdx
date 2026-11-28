@@ -14,20 +14,19 @@ serialization, so they hold values, not functions.
 | --- | --- |
 | Brand colors, radius, type, spacing | `theme` tokens |
 | Which button looks primary | `theme.consentActions` |
-| Wording on every page | `i18n.messages` |
-| Wording on one banner | `ConsentBanner` props |
+| Wording and languages | Your policy in the Inth Dashboard, or `i18n.messages` |
 | Light or dark surfaces | `colorScheme` and `theme.dark` |
 | One part of a component | `theme.slots`, or `class` on `ConsentBanner` |
 | Animation | `disableAnimation` |
-| Prompt container and blocking | `presentation` |
+| Prompt container, edge style, and blocking | Your policy in the Inth Dashboard |
 | Links to your policies | `legalLinks`, and the banner's `legalLinks` prop |
 | Your own CSS from scratch | `noStyle` on the banner, or `styles: false` |
 
 [Customization](/docs/customization/overview) explains how
 these choices relate across frameworks.
 
-See the [design gallery](/docs/customization/recipes) for five banner designs,
-from a bottom bar to a fully custom one, with tested code for this framework.
+See the [design gallery](/docs/customization/recipes) for banner designs with
+tested code.
 
 ## Set theme tokens
 
@@ -106,30 +105,19 @@ the base, and your `i18n.messages` override it for the same language.
 [Copy and translations](/docs/customization/translations) covers the message
 groups.
 
-For one banner, pass the `title`, `description`, `acceptButtonText`,
-`rejectButtonText`, `customizeButtonText` or `dismissButtonText` props
-instead. [Translations](/docs/frameworks/astro/translations) covers languages
-and the message keys the banner reads.
+Banner copy comes from your policy in the Inth Dashboard; host text props on
+`ConsentBanner` are ignored by the policies session.
+[Translations](/docs/frameworks/astro/translations) covers languages and
+message overrides for other surfaces.
 
 ## Change the prompt's container
 
-`presentation.prompt.container` sets the prompt's shape and where it sits:
-
-```js title="astro.config.mjs (partial)"
-inth({
-	presentation: { prompt: { container: { type: 'banner', edge: 'bottom' } } },
-});
-```
-
-The container is a Card (`{ type: 'card', position }`, the default, at
-`start`), a Banner (`{ type: 'banner', edge }`) or a Drawer
-(`{ type: 'drawer', side }`). `edgeStyle: 'flush'` runs a Banner or Drawer
-edge to edge, and `blockUntilChoice: true` blocks the page until the visitor
-chooses. Without a container here, the policy's `surface.container` places
-the prompt. The policy still decides which actions the prompt must offer, and
-a notice never blocks. See
-[Containers](/docs/frameworks/astro/components/consent-banner#containers). [Keep behavior and appearance separate](/docs/customization/overview#keep-behavior-and-appearance-separate)
-explains what presentation can and cannot change.
+Configure the prompt's container (Card, Banner, or Drawer), position, edge
+style, and blocking per region or as the site default in your policy in the
+Inth Dashboard. Host `presentation.prompt.container`, `edgeStyle`, and
+`blockUntilChoice` options are ignored by the policies session. See
+[Containers](/docs/frameworks/astro/components/consent-banner#containers) and
+[Keep behavior and appearance separate](/docs/customization/overview#keep-behavior-and-appearance-separate).
 
 ## Set light or dark mode
 

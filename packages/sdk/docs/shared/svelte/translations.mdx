@@ -12,20 +12,10 @@ The banner, dialog, widget, gate placeholder, and IAB surfaces read their text f
 
 The browser bundle carries English only. Other languages arrive from Inth or from messages you pass.
 
-## Change the copy for one banner
-
-`ConsentBanner` accepts `title`, `description`, `acceptButtonText`, `rejectButtonText`, `customizeButtonText`, and `dismissButtonText`. These props override copy in every mode:
-
-{/* example: fragment */}
-
-```svelte
-<ConsentBanner
-	title="Cookies on this site"
-	rejectButtonText="Reject optional"
-/>
-```
-
-These props replace text in every language, so pass strings in the page's language or compute them from your own i18n library.
+Banner copy comes from your policy in the Inth Dashboard; host text props on
+`ConsentBanner` (`title`, `description`, `acceptButtonText`, `rejectButtonText`,
+`customizeButtonText`, and `dismissButtonText`) are ignored by the policies
+session.
 
 ## Change the copy site-wide
 

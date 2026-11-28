@@ -13,12 +13,12 @@ Change the colors, typography, layout, button styles, and wording of the Inth ba
 | Brand colors, fonts, radius, spacing | [Theme tokens](#change-colors-fonts-and-radius) |
 | Light and dark colors, animation | [Dark mode and motion](#turn-on-dark-mode-and-change-motion) |
 | Which button is filled or outlined | [`consentActions`](#style-the-action-buttons) |
-| Banner shape and position | [`ConsentBanner` props or `presentation`](#change-the-banner-shape) |
+| Banner shape, position, and blocking | Your policy in the Inth Dashboard ([details](#change-the-banner-shape)) |
 | One element of a component | [Component parts](#style-one-component-part) |
 | Labels and languages | [Copy and translations](#change-the-copy) |
 | Different markup entirely | [Headless](/docs/frameworks/react/headless) |
 
-[Customization](/docs/customization/overview) compares these options across frameworks, and the [design gallery](/docs/customization/recipes) shows five tested banner designs for React.
+[Customization](/docs/customization/overview) compares these options across frameworks, and the [design gallery](/docs/customization/recipes) shows tested banner designs for React.
 
 ## Import the stylesheet yourself
 
@@ -98,28 +98,7 @@ The provider `theme` option reads only `consentActions` and slot styles. Token f
 
 ## Change the banner shape
 
-`ConsentBanner` accepts `container`, `edgeStyle`, and `blockUntilChoice`. To apply one container globally, set `presentation.prompt.container` in the provider options. Without either, the policy rule's `surface.container` applies. This example uses a full-width banner for notices and a corner Card for choices:
-
-{/* example: fragment */}
-
-```tsx title="src/regional-banner.tsx"
-import { ConsentBanner, useFirstLayer } from '@inth/react';
-
-export function RegionalBanner() {
-	const firstLayer = useFirstLayer();
-	return (
-		<ConsentBanner
-			container={
-				firstLayer === 'notice'
-					? { edge: 'bottom', type: 'banner' }
-					: { position: 'start', type: 'card' }
-			}
-		/>
-	);
-}
-```
-
-Render `RegionalBanner` instead of `ConsentBanner` inside the provider. [ConsentBanner](/docs/frameworks/react/components/consent-banner#containers) lists every container and position.
+Configure the banner's container (Card, Banner, or Drawer), position, edge style, and blocking per region or as the site default in your policy in the Inth Dashboard. Host `container`, `edgeStyle`, and `blockUntilChoice` options are ignored by the policies session. [ConsentBanner](/docs/frameworks/react/components/consent-banner#containers) lists every container and position.
 
 ## Style one component part
 
@@ -137,7 +116,7 @@ Set `disableAnimation` in provider options to disable animations across the bann
 
 ## Change the copy
 
-Labels, descriptions, and languages come from your Inth project translations and the provider `i18n` option. For the active language, `i18n.messages` replaces project copy key by key while leaving omitted keys untouched. See [Copy and translations](/docs/customization/translations) for message keys, or pass text props such as `dismissButtonText` directly to `ConsentBanner`.
+Banner labels and descriptions come from your policy in the Inth Dashboard. For other translated surfaces and languages, configure translations in your Inth project or pass `i18n.messages` in provider options. See [Copy and translations](/docs/customization/translations).
 
 ## Check the result
 
