@@ -30,6 +30,7 @@ import {
 	scheduleReveal,
 } from '@inth/sdk/ui/primitives/surface';
 import type { LiveRegion } from '@inth/sdk/ui/primitives/surface';
+import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import {
 	generatePolicyAppearanceCSS,
 	mergePolicyAppearanceTheme,
@@ -174,7 +175,7 @@ interface SpotData {
 
 /**
  * Without a `<ConsentBanner envelope>` spot the required links still
- * render, unstyled by class: the class maps are server-only.
+ * render with the shared `rightLink` class that `inth-links` styles.
  */
 const NO_SPOT: SpotData = {
 	classNames: {
@@ -185,7 +186,9 @@ const NO_SPOT: SpotData = {
 		drawer: {},
 		expand: {},
 		legalLinks: {},
-		surface: {},
+		surface: {
+			rightLink: surfaceStyles.rightLink,
+		},
 	},
 	props: {},
 };

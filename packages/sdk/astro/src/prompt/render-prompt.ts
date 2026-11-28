@@ -238,7 +238,9 @@ const sessionLink = function sessionLink(
 	link: PromptSessionLink,
 	place: SessionPlace
 ): VElement {
-	const label = h('span', langAttributes(link.lang), link.label);
+	const label = link.lang
+		? h('span', langAttributes(link.lang), link.label)
+		: link.label;
 	const attrs = bound(model.parts.rightLink, {
 		'data-inth-carrier': link.carrier,
 		'data-inth-control': link.control,
