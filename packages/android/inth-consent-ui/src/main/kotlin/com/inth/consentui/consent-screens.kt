@@ -1704,8 +1704,9 @@ private fun openPolicy(context: android.content.Context, url: String?) {
     val context = LocalContext.current
     if (control.kind == "signal-status") { Body(screen.label(control), style = footnoteStyle()); return }
     val icon = control.rights.firstOrNull()?.let { screen.rights[it]?.icon } ?: control.icon
+    val text = if (surface == ConsentEnvelopeSurface.PERSISTENT_LINKS) screen.persistentLinkLabel(control) else screen.label(control)
     Column(deliveredWhenVisible(session, surface, control.id)) {
-        EnvelopeLinkButton(screen.label(control), "inth.link.${control.id}", icon, !session.busy) {
+        EnvelopeLinkButton(text, "inth.link.${control.id}", icon, !session.busy) {
             when (control.kind) {
                 "settings-link" -> session.openSettings()
                 "notice-at-collection-link" -> { session.press(control, source); openPolicy(context, screen.privacyPolicyUrl) }
