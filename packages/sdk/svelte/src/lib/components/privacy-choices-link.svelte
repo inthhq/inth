@@ -71,9 +71,6 @@
 		action="open-consent-dialog"
 		{noStyle}
 		data-testid="privacy-choices-link"
-		data-opt-out-variant={sessionLink.variant === 'choices'
-			? undefined
-			: sessionLink.variant}
 		{...restProps}
 	>
 		{#if sessionLink.icon}<OptOutIcon

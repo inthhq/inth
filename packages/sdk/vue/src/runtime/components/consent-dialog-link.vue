@@ -5,6 +5,7 @@ import { resolveOptOutLink } from '@inth/sdk/surface-state';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 
 import '@inth/sdk/ui/styles/components/legal-links.css';
+import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 import { computed, useSlots, watchEffect } from 'vue';
 
 import {
@@ -36,9 +37,20 @@ const optOutLink = computed(() =>
 		? resolveOptOutLink(undefined, presentation.value?.optOutLink)
 		: null
 );
-const showOptOutIcon = computed(
-	() => optOutLink.value?.variant === 'privacy-choices'
-);
+const showOptOutIcon = computed(() => {
+	if (!isOptOut.value) {
+		return false;
+	}
+	const current = session.value;
+	if (!current) {
+		return optOutLink.value?.variant === 'privacy-choices';
+	}
+	const rights = [
+		...current.persistent.rights,
+		...current.rightEntries.map((entry) => entry.control),
+	];
+	return rights.some((control) => control.icon === OPT_OUT_ICON_KIND);
+});
 
 const label = computed(() => {
 	const current = session.value;
@@ -89,7 +101,6 @@ watchEffect(() => {
 		type="button"
 		data-testid="consent-dialog-link"
 		:data-right="right"
-		:data-opt-out-variant="optOutLink?.variant"
 		@click="onClick"
 	>
 		<OptOutIcon

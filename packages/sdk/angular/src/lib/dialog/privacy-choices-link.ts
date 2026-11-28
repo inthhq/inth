@@ -45,9 +45,6 @@ import { OPT_OUT_ICON_SIZE, OptOutIcon } from '../shared/opt-out-icon';
 				type="button"
 				[attr.class]="rootClass() ?? null"
 				data-testid="privacy-choices-link"
-				[attr.data-opt-out-variant]="
-					link.variant === 'choices' ? null : link.variant
-				"
 				(click)="open($event)"
 				(focus)="warm()"
 				(pointerenter)="warm()"
@@ -63,13 +60,19 @@ import { OPT_OUT_ICON_SIZE, OptOutIcon } from '../shared/opt-out-icon';
 				{{ link.label }}
 			</button>
 		}
-		<span #projected hidden aria-hidden="true"><ng-content /></span>`,
+		<span
+			#projected
+			hidden
+			aria-hidden="true"
+			><ng-content
+		/></span>`,
 })
 export class PrivacyChoicesLink {
 	readonly #consent = inject(ConsentManager);
 	readonly #theme = inject(ConsentTheme);
 	readonly #session = inject(ConsentSession);
-	private readonly projected = viewChild<ElementRef<HTMLSpanElement>>('projected');
+	private readonly projected =
+		viewChild<ElementRef<HTMLSpanElement>>('projected');
 
 	/**
 	 * @deprecated Ignored on the policies session: the active policy decides

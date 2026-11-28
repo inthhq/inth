@@ -14,6 +14,7 @@ import type { PolicyRight } from '@inth/sdk/schema/types';
 import { resolveOptOutLink } from '@inth/sdk/surface-state';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 import { CPPA_OPT_OUT_ICON } from '@inth/sdk/ui/utils';
+import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
 
 import { ConsentManager } from '../core/consent-manager';
 import { ConsentTheme } from '../core/consent-theme';
@@ -80,7 +81,6 @@ const createOptOutIconElement = function createOptOutIconElement(
 		'(click)': 'open($event)',
 		'(focus)': 'warm()',
 		'(pointerenter)': 'warm()',
-		'[attr.data-opt-out-variant]': 'optOutLink()?.variant ?? null',
 		'[attr.data-right]': 'right() ?? null',
 		'[attr.data-testid]': 'offered() ? "consent-dialog-link" : null',
 		'[attr.hidden]': 'offered() ? null : ""',
@@ -142,7 +142,9 @@ export class ConsentDialogLink {
 				this.#labelNode = null;
 				return;
 			}
-			const needsIcon = link.variant === 'privacy-choices';
+			const needsIcon = this.#session
+				.rightControls()
+				.some((control) => control.icon === OPT_OUT_ICON_KIND);
 			if (needsIcon) {
 				if (this.#icon) {
 					styleOptOutIcon(this.#icon, noStyle);
