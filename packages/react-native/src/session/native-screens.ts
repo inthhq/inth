@@ -533,6 +533,12 @@ export const connectNativeScreens = function connectNativeScreens(
 			view,
 		});
 		if (screen === null) {
+			// No envelope to draw. While an age change waits for its policy the
+			// session still has a capture, for the old age: take that screen down,
+			// as the JS banner and dialog hide themselves.
+			if (sent !== null) {
+				void close();
+			}
 			return;
 		}
 		const json = JSON.stringify(screen);
