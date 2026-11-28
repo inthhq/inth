@@ -557,8 +557,9 @@ private struct EnvelopeParts {
         if control.kind == "signal-status" {
             status(screen.label(control))
         } else {
+            let text = surface == .persistentLinks ? screen.persistentLinkLabel(control) : screen.label(control)
             VStack(alignment: .leading, spacing: 0) {
-                Button { press(control, source: source) } label: { linkLabel(screen.label(control), icon: icon(control)) }
+                Button { press(control, source: source) } label: { linkLabel(text, icon: icon(control)) }
                     .buttonStyle(TextLinkStyle(style: .footnote)).accessibilityIdentifier("inth.link.\(control.id)")
                 ForEach(screen.lines(control), id: \.self) { status($0) }
                 if showsStatus, !(control.exercised ?? []).isEmpty { status(screen.string("status.exercised")) }
