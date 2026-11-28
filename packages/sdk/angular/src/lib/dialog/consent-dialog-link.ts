@@ -80,7 +80,6 @@ const createOptOutIconElement = function createOptOutIconElement(
 		'(click)': 'open($event)',
 		'(focus)': 'warm()',
 		'(pointerenter)': 'warm()',
-		'[attr.data-inth-rights]': 'offered() ? rights() : null',
 		'[attr.data-opt-out-variant]': 'optOutLink()?.variant ?? null',
 		'[attr.data-right]': 'right() ?? null',
 		'[attr.data-testid]': 'offered() ? "consent-dialog-link" : null',
@@ -108,14 +107,6 @@ export class ConsentDialogLink {
 		() =>
 			this.consent.hasConsentPreferences() ||
 			this.#session.state().settings !== null
-	);
-
-	/** @internal */
-	protected readonly rights = computed(() =>
-		this.#session
-			.rightControls()
-			.flatMap((c) => c.rights ?? [])
-			.join(' ')
 	);
 
 	/** @internal */

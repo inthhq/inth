@@ -184,11 +184,6 @@ const toolbarItems = computed<readonly TriggerToolbarItem[]>(() =>
 	devTools.instance.value ? toolbarOrder(corner.value) : ['preferences']
 );
 
-const rightsAttr = computed(() =>
-	(sessionSurface.value?.rightEntries ?? [])
-		.map((entry) => entry.right)
-		.join(' ')
-);
 const preferencesRight = computed(() =>
 	(sessionSurface.value?.rightEntries.length ?? 0) > 0
 		? 'opt-out'
@@ -297,7 +292,6 @@ const selectItem = function selectItem(
 				type="button"
 				:aria-label="kind === 'devtools' ? labels.devToolsLabel : triggerLabel"
 				:aria-expanded="kind === 'devtools' ? devToolsOpen : undefined"
-				:data-inth-rights="kind === 'preferences' ? rightsAttr : undefined"
 				:data-inth-trigger-action="kind"
 				:data-inth-trigger-item="kind"
 				:data-right="kind === 'preferences' ? preferencesRight : undefined"
@@ -348,7 +342,6 @@ const selectItem = function selectItem(
 			type="button"
 			data-testid="consent-dialog-trigger"
 			data-inth-trigger="true"
-			:data-inth-rights="rightsAttr"
 			:data-size="config.triggerSize"
 			:data-dragging="isDragging ? true : undefined"
 			:data-snapping="isSnapping ? true : undefined"

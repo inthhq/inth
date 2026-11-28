@@ -30,7 +30,6 @@ const link = computed(() => {
 		label: marked
 			? current.text.label(marked)
 			: current.slots['link.privacy-choices'],
-		rights: current.rightEntries.map((entry) => entry.right),
 	};
 });
 
@@ -51,7 +50,6 @@ watchEffect(() => {
 		v-if="link"
 		type="button"
 		data-testid="privacy-choices-link"
-		:data-inth-rights="link.rights.join(' ')"
 		@click="onClick"
 	>
 		<OptOutIcon

@@ -157,7 +157,6 @@ const joinStyles = function joinStyles(
 									[attr.style]="styleOf(preferencesItemStyle())"
 									[attr.tabindex]="tabStopItem() === item ? 0 : -1"
 									[attr.aria-label]="resolvedLabel()"
-									[attr.data-inth-rights]="rights()"
 									data-inth-trigger-action="preferences"
 									data-inth-trigger-item="preferences"
 									(click)="openDialog($event)"
@@ -188,7 +187,6 @@ const joinStyles = function joinStyles(
 						[class]="triggerStyle().className || ''"
 						[attr.style]="buttonStyle()"
 						data-inth-trigger="true"
-						[attr.data-inth-rights]="rights()"
 						[attr.data-disable-animation]="theme.disableAnimation() ? '' : null"
 						[attr.aria-label]="resolvedLabel()"
 						(click)="openDialog($event)"
@@ -257,14 +255,6 @@ export class ConsentDialogTrigger {
 
 	/** @internal */
 	protected readonly isDragging = computed(() => this.#dragState().isDragging);
-
-	/** @internal */
-	protected readonly rights = computed(() =>
-		this.#session
-			.rightControls()
-			.flatMap((c) => c.rights ?? [])
-			.join(' ')
-	);
 
 	readonly #translations = this.consent.copy;
 	/** @internal */

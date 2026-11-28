@@ -39,9 +39,6 @@ const optOutLink = computed(() =>
 const showOptOutIcon = computed(
 	() => optOutLink.value?.variant === 'privacy-choices'
 );
-const rightsAttr = computed(() =>
-	(session.value?.rightEntries ?? []).map((entry) => entry.right).join(' ')
-);
 
 const label = computed(() => {
 	const current = session.value;
@@ -91,7 +88,6 @@ watchEffect(() => {
 		v-if="hasConsentPreferences"
 		type="button"
 		data-testid="consent-dialog-link"
-		:data-inth-rights="rightsAttr"
 		:data-right="right"
 		:data-opt-out-variant="optOutLink?.variant"
 		@click="onClick"

@@ -42,7 +42,6 @@ import { OPT_OUT_ICON_SIZE, OptOutIcon } from '../shared/opt-out-icon';
 			type="button"
 			[attr.class]="rootClass() ?? null"
 			data-testid="privacy-choices-link"
-			[attr.data-inth-rights]="rights()"
 			[attr.data-opt-out-variant]="
 				link.variant === 'choices' ? null : link.variant
 			"
@@ -103,14 +102,6 @@ export class PrivacyChoicesLink {
 			variant: 'choices',
 		};
 	});
-
-	/** @internal */
-	protected readonly rights = computed(() =>
-		this.#session
-			.rightControls()
-			.flatMap((c) => c.rights ?? [])
-			.join(' ')
-	);
 
 	/** @internal */
 	protected readonly iconSize = computed(() =>
