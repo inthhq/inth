@@ -214,7 +214,10 @@ export const remote =
  * Loads HubSpot after marketing consent, disables HubSpot's built-in banner,
  * and forwards Inth consent categories through `_hsp`.
  *
- * Keep Inth's default reload on revocation enabled to stop running HubSpot child scripts.
+ * Withdrawing the loader's category calls `revokeCookieConsent`; withdrawing
+ * `measurement` or `functionality` alone sends an updated `setHubSpotConsent`
+ * payload. Keep Inth's default reload on revocation enabled to stop running
+ * HubSpot child scripts.
  *
  * @example hubspot({ chat: true, portalId: '123456', region: 'eu1' });
  * @see https://developers.hubspot.com/docs/api/events/cookie-banner

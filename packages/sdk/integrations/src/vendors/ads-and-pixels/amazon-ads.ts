@@ -262,14 +262,18 @@ const withAcsHelper = function withAcsHelper(
 		},
 		onConsentChange(info) {
 			allowed = info.hasConsent;
-			sendConsent(allowed);
 			if (allowed) {
 				ensureHelper(info);
+			} else {
+				sendConsent(false);
 			}
 		},
 		onDispose() {
 			disposed = true;
-			allowed = false;
+			if (allowed) {
+				allowed = false;
+				sendConsent(false);
+			}
 			if (helperElement && onHelperLoad) {
 				helperElement.removeEventListener('load', onHelperLoad);
 			}
