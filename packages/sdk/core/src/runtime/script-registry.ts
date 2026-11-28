@@ -1,4 +1,6 @@
+import type { ConsentKernel } from '../consent-kernel.model';
 import { rememberedRegistry } from '../modules/script-loader/remembered-registry.store';
+import type { RegistryMemory } from '../modules/script-loader/remembered-registry.store';
 import type { ScriptLoaderOptions } from '../modules/script-loader/script-loader.model';
 import type { ConsentRuntimeOptions } from './consent-runtime.model';
 
@@ -28,22 +30,64 @@ export const scriptRegistrySignatures = function scriptRegistrySignatures(
 	};
 };
 
+const modeProjectUrl = (
+	mode: ConsentRuntimeOptions['mode']
+): string | undefined => {
+	if (typeof mode !== 'function') {
+		return undefined;
+	}
+	const { projectUrl } = mode as { projectUrl?: unknown };
+	return typeof projectUrl === 'string' && projectUrl.trim().length > 0
+		? projectUrl
+		: undefined;
+};
+
+const isUnavailableRegistry = (value: unknown): boolean =>
+	typeof value === 'object' &&
+	value !== null &&
+	!Array.isArray(value) &&
+	(value as { unavailable?: unknown }).unavailable === true;
+
+/**
+ * Keeps `memory` in step with `/v1/consent/init` answers even on pages that
+ * mount no scripts, so turning the registry off still clears a stale list.
+ *
+ * @internal
+ */
+export const rememberScriptRegistry = function rememberScriptRegistry(
+	kernel: ConsentKernel,
+	memory: RegistryMemory
+): () => void {
+	let remembered: unknown = Symbol('nothing remembered yet');
+	const sync = (snapshot: ReturnType<ConsentKernel['getSnapshot']>): void => {
+		if (
+			snapshot.policyPending ||
+			(snapshot.scriptRegistry === null &&
+				snapshot.resolution.status === 'failed') ||
+			snapshot.scriptRegistry === remembered ||
+			isUnavailableRegistry(snapshot.scriptRegistry) ||
+			(snapshot.scriptRegistry !== null && snapshot.explicitChoice === null)
+		) {
+			return;
+		}
+		remembered = snapshot.scriptRegistry;
+		memory.write(snapshot.scriptRegistry);
+	};
+	sync(kernel.getSnapshot());
+	return kernel.subscribe(sync);
+};
+
 /**
  * How the script loader reads the Inth script registry's sources, or
  * `undefined` when `experimentalScriptRegistry` is off or there is no
  * document to load scripts into.
  *
- * @param callsInit - Whether the runtime asks `/v1/consent/init`. One that never
- * does, such as with `enabled: false` or a `consentSource`, has only the
- * list its prefetch carries. One that does, with persistence on,
- * remembers the last list its `projectUrl` answered with, for when init
- * fails. `persistence: false` stores nothing, this list included.
  * @internal
  */
 export const scriptRegistry = function scriptRegistry(
 	options: Pick<
 		ConsentRuntimeOptions,
-		'experimentalScriptRegistry' | 'persistence' | 'projectUrl'
+		'experimentalScriptRegistry' | 'mode' | 'persistence' | 'projectUrl'
 	>,
 	callsInit: boolean
 ): ScriptLoaderOptions['registry'] {
@@ -53,9 +97,10 @@ export const scriptRegistry = function scriptRegistry(
 	if (!signatures || typeof document === 'undefined') {
 		return undefined;
 	}
+	const backendUrl = modeProjectUrl(options.mode) ?? options.projectUrl;
 	const memory =
 		callsInit && options.persistence !== false
-			? rememberedRegistry(options.projectUrl)
+			? rememberedRegistry(backendUrl)
 			: undefined;
 	return memory
 		? { memory, waitForInit: callsInit, ...signatures }

@@ -447,14 +447,19 @@ const serverStartCandidates = function serverStartCandidates(
 		return [];
 	}
 	// An integration started from the HTML runs before the loader pins the
-	// files its loader downloads (`script-files.ts`), so it would fetch them
-	// from the vendor: while the list names files, integrations wait for the
-	// loader. Scripts the registry does not manage still start.
+	// files its loader downloads (`script-files.ts`) or reads the browser's
+	// remembered list after an unavailable prefetch: wait for the loader.
 	const pinsFiles =
 		registry?.status === 'listed' &&
 		Object.keys(registry.files ?? {}).length > 0;
+	const unavailable =
+		typeof prefetch?.initialScriptRegistry === 'object' &&
+		prefetch.initialScriptRegistry !== null &&
+		!Array.isArray(prefetch.initialScriptRegistry) &&
+		(prefetch.initialScriptRegistry as { unavailable?: unknown })
+			.unavailable === true;
 	return scripts.filter((script) => {
-		if (pinsFiles && script.integration) {
+		if ((pinsFiles || unavailable) && script.integration) {
 			return false;
 		}
 		try {

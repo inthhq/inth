@@ -217,9 +217,10 @@ library's chain and does nothing until a list names files again.
 
 Nothing waits for the list. Integrations wait for init as described above, so
 LogRocket's loader starts only after the pin is in place. Every other script
-loads as it would without Inth. When the list names no files, or init fails,
-Inth patches nothing. When a prefetched list names files, a server start leaves
-integrations for the script loader to start.
+loads as it would without Inth. When the list names no files, or init fails
+with no remembered list naming files, Inth patches nothing. When a prefetched
+list names files, a server start leaves integrations for the script loader to
+start.
 
 ### What `files` does not cover
 

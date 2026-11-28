@@ -164,16 +164,16 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 				});
 	};
 	// Each answer replaces the remembered list, a list-less one with none,
-	// so turning the registry off takes effect. One whose registry the
-	// backend could not read leaves it. A list is stored as the SDK's own
-	// state is: once the visitor has made a choice. Until then it waits,
-	// and is stored when the choice comes.
+	// so turning the registry off takes effect. Failed resolutions and
+	// unavailable answers leave the stored list alone. A list is stored once
+	// the visitor has made a choice.
 	let remembered: unknown = Symbol('nothing remembered yet');
 	const remember = (snapshot: ConsentSnapshot): void => {
-		// A failed init leaves the policy pending, so this is an answer.
 		if (
 			!memory ||
 			snapshot.policyPending ||
+			(snapshot.scriptRegistry === null &&
+				snapshot.resolution.status === 'failed') ||
 			snapshot.scriptRegistry === remembered ||
 			registryUnavailable(snapshot.scriptRegistry) ||
 			(snapshot.scriptRegistry !== null && snapshot.explicitChoice === null)
@@ -183,11 +183,10 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		remembered = snapshot.scriptRegistry;
 		memory.write(snapshot.scriptRegistry);
 	};
-	remember(kernel.getSnapshot());
-	const stopRemembering = memory ? kernel.subscribe(remember) : undefined;
 	let registryState: ScriptRegistryState = options.registry
 		? readRegistry(kernel.getSnapshot())
 		: { status: 'failed' };
+	let stopRemembering: (() => void) | undefined;
 	let stopWaiting: (() => void) | undefined;
 	/**
 	 * Called when a signature check that held a script finishes; set to
@@ -1012,6 +1011,10 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		};
 	}
 	try {
+		if (memory) {
+			remember(kernel.getSnapshot());
+			stopRemembering = kernel.subscribe(remember);
+		}
 		pinFiles(registryState);
 		// Observe initial mounts too, including synchronous inline execution.
 		reconcileRequested = true;

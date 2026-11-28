@@ -9,7 +9,8 @@
  * cannot check still loads nothing, and the browser still checks each
  * file's hash.
  */
-import { isRecord } from './script-registry.model';
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
  * How long a remembered list is used. Long enough to ride out an outage
@@ -130,7 +131,9 @@ export const rememberedRegistry = function rememberedRegistry(
 			try {
 				storage()?.setItem(key, value);
 			} catch {
-				// Full or blocked storage: the next failed init has no list.
+				// Full or blocked storage: drop any older list so a failed write
+				// cannot leave an obsolete allowed entry behind a refusal.
+				forget();
 			}
 		},
 	};
