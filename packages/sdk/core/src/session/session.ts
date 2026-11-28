@@ -7252,6 +7252,45 @@ const rebuildRestrictiveAct = function rebuildRestrictiveAct(
 };
 
 /**
+ * Rebuilds restrictive acts inside an existing outbox transaction so their
+ * queueing commits atomically with the rejection of the original acts.
+ */
+const rebuildRestrictiveActsTx = function rebuildRestrictiveActsTx(
+	core: Core,
+	tx: OutboxTx,
+	acts: readonly QueuedAct[],
+	options: {
+		bodies?: ReadonlyMap<string, Envelope>;
+		freshSubject?: boolean;
+		scope?: Scope;
+	} = {}
+): boolean {
+	if (acts.length === 0) {
+		return false;
+	}
+	const revisions = options.freshSubject
+		? { device: 'root', 'known-person': 'root' }
+		: confirmedRevisions(core);
+	for (const act of acts) {
+		const rebuilt = rebuildRestrictiveAct(core, act, revisions, options);
+		const body =
+			rebuilt.envelopeHash === null
+				? undefined
+				: options.bodies?.get(rebuilt.envelopeHash);
+		if (rebuilt.envelopeHash !== null && body !== undefined) {
+			core.bodies.set(rebuilt.envelopeHash, body);
+		}
+		tx.append(rebuilt, () => {
+			if (rebuilt.envelopeHash !== null && body !== undefined) {
+				core.bodies.set(rebuilt.envelopeHash, body);
+			}
+			persistBodies(core, [rebuilt.envelopeHash]);
+		});
+	}
+	return true;
+};
+
+/**
  * Rebuilds restrictive acts from a rejected batch for the target scope or
  * freshly minted subject while preserving each act's original shown view and
  * wording, and appends them to the outbox with fresh keys.
@@ -7496,9 +7535,10 @@ const handleSubjectConflictBatch = async function handleSubjectConflictBatch(
 
 /**
  * Rejects the account-scoped acts that cannot be sent once the account is
- * unavailable, requeuing device-scope acts from `sent.batch` and collecting
- * restrictive known-person acts (both in `sent.batch` and queued behind it for
- * `clearedAccount`) so they can be rebuilt at device scope.
+ * unavailable, requeuing device-scope acts from `sent.batch` and appending
+ * device-scope replacements for restrictive known-person acts (both in
+ * `sent.batch` and queued behind it for `clearedAccount`) in the same outbox
+ * transaction so rejection and replacement commit together.
  */
 const settleAccountUnavailableBatch = function settleAccountUnavailableBatch(
 	core: Core,
@@ -7507,9 +7547,8 @@ const settleAccountUnavailableBatch = function settleAccountUnavailableBatch(
 	code: string,
 	sweepAccount: { active: boolean; account: string | null }
 ): {
-	bodies: Map<string, Envelope>;
+	rebuilt: boolean;
 	requeued: boolean;
-	restrictive: QueuedAct[];
 } {
 	let requeued = false;
 	const restrictive: QueuedAct[] = [];
@@ -7550,6 +7589,13 @@ const settleAccountUnavailableBatch = function settleAccountUnavailableBatch(
 		}
 	}
 	const bodies = captureBodies(core, restrictive);
+	const rebuilt =
+		restrictive.length > 0 && !core.disposed
+			? rebuildRestrictiveActsTx(core, tx, restrictive, {
+					bodies,
+					scope: 'device',
+				})
+			: false;
 	if (!requeued) {
 		releaseBodies(
 			core,
@@ -7560,34 +7606,24 @@ const settleAccountUnavailableBatch = function settleAccountUnavailableBatch(
 		releaseBodies(core, extraBodies);
 	}
 	settleFailedBatchTx(core, tx, sent);
-	return { bodies, requeued, restrictive };
+	return { rebuilt, requeued };
 };
 
-const finishAccountUnavailableBatch =
-	async function finishAccountUnavailableBatch(
-		core: Core,
-		fence: Fence,
-		held: boolean,
-		outcome: {
-			bodies: Map<string, Envelope>;
-			requeued: boolean;
-			restrictive: QueuedAct[];
-		}
-	): Promise<'continue' | 'done' | 'lost'> {
-		if (!held) {
-			recompute(core, { persist: false });
-			return 'lost';
-		}
-		if (outcome.restrictive.length > 0 && !core.disposed && fence.held()) {
-			await rebuildRestrictiveActs(core, outcome.restrictive, {
-				bodies: outcome.bodies,
-				scope: 'device',
-			});
-			return 'continue';
-		}
+const finishAccountUnavailableBatch = function finishAccountUnavailableBatch(
+	core: Core,
+	held: boolean,
+	outcome: {
+		rebuilt: boolean;
+		requeued: boolean;
+	}
+): 'continue' | 'done' | 'lost' {
+	if (!held) {
 		recompute(core, { persist: false });
-		return outcome.requeued ? 'continue' : 'done';
-	};
+		return 'lost';
+	}
+	recompute(core, { persist: outcome.rebuilt });
+	return outcome.requeued || outcome.rebuilt ? 'continue' : 'done';
+};
 
 const handleKnownPersonBatch = async function handleKnownPersonBatch(
 	core: Core,
@@ -7596,16 +7632,14 @@ const handleKnownPersonBatch = async function handleKnownPersonBatch(
 	error: ConsentRequestError
 ): Promise<'continue' | 'done' | 'lost'> {
 	let outcome: {
-		bodies: Map<string, Envelope>;
+		rebuilt: boolean;
 		requeued: boolean;
-		restrictive: QueuedAct[];
 	} = {
-		bodies: new Map(),
+		rebuilt: false,
 		requeued: false,
-		restrictive: [],
 	};
 	const held = await transact(core, (tx) => {
-		outcome = { bodies: new Map(), requeued: false, restrictive: [] };
+		outcome = { rebuilt: false, requeued: false };
 		syncStored(core, tx.clearGen, readRecord(core));
 		const stillHeld = fence.held();
 		if (stillHeld && !clearedSince(core, sent)) {
@@ -7621,7 +7655,7 @@ const handleKnownPersonBatch = async function handleKnownPersonBatch(
 		}
 		return stillHeld;
 	});
-	return finishAccountUnavailableBatch(core, fence, held, outcome);
+	return finishAccountUnavailableBatch(core, held, outcome);
 };
 
 const handleIdentityTokenBatch = async function handleIdentityTokenBatch(
@@ -7658,16 +7692,14 @@ const handleIdentityTokenBatch = async function handleIdentityTokenBatch(
 	}
 
 	let outcome: {
-		bodies: Map<string, Envelope>;
+		rebuilt: boolean;
 		requeued: boolean;
-		restrictive: QueuedAct[];
 	} = {
-		bodies: new Map(),
+		rebuilt: false,
 		requeued: false,
-		restrictive: [],
 	};
 	const held = await transact(core, (tx) => {
-		outcome = { bodies: new Map(), requeued: false, restrictive: [] };
+		outcome = { rebuilt: false, requeued: false };
 		syncStored(core, tx.clearGen, readRecord(core));
 		const stillHeld = fence.held();
 		if (stillHeld && !clearedSince(core, sent)) {
@@ -7687,7 +7719,7 @@ const handleIdentityTokenBatch = async function handleIdentityTokenBatch(
 		}
 		return stillHeld;
 	});
-	return finishAccountUnavailableBatch(core, fence, held, outcome);
+	return finishAccountUnavailableBatch(core, held, outcome);
 };
 
 const handleSendError = async function handleSendError(

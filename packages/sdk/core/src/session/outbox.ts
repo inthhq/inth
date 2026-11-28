@@ -496,6 +496,8 @@ export interface OutboxTx {
 	readonly clearGen: number;
 	/** Stored acts in order, then this tab's unsaved ones. */
 	acts: () => readonly QueuedAct[];
+	/** Appends one act inside this transaction so it commits with the transaction's other changes. */
+	append: (act: QueuedAct, prepare?: () => void) => void;
 	/** Acts this tab built whose own append runs later: the mirror applies them, nothing else sees them. */
 	appending: () => readonly QueuedAct[];
 	find: (idempotencyKey: string) => QueuedAct | undefined;
@@ -1394,6 +1396,20 @@ export const createOutbox = function createOutbox(
 			},
 			afterCommit(run) {
 				commits.push(run);
+			},
+			append(act, prepare) {
+				const k = keyOf(act);
+				try {
+					prepare?.();
+				} catch {
+					// Its act is stored all the same.
+				}
+				if (visibleOf(w).some((a) => keyOf(a) === k)) {
+					return;
+				}
+				place(without(act));
+				moved.add(k);
+				ownStored.add(k);
 			},
 			appending: () => unsaved.filter((a) => appending.has(keyOf(a))),
 			claimReplacement(from, proposed) {

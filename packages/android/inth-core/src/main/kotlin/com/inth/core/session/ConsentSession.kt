@@ -2235,53 +2235,13 @@ public class ConsentSession(
 				if (resets != sentResets) return SendErrorOutcome.DONE
 				val clearedAccount = account
 				markKnownPersonUnavailableLocked(error as ConsentRequestError)
-				val batchKeys = batch.map { it.command.idempotencyKey }.toHashSet()
-				var requeued = false
-				val restrictiveKnownPerson = ArrayList<QueuedAct>()
-				val extraBodies = ArrayList<String?>()
-				for (act in batch) {
-					if (act.command.scope == Scope.DEVICE && sentIdentity != null) {
-						outbox.update(act.command.idempotencyKey) { it.copy(status = QueuedActStatus.QUEUED) }
-						requeued = true
-					} else {
-						rejectActLocked(act, "known-person-not-available")
-						alone.remove(act.command.idempotencyKey)
-						if (act.command.scope == Scope.KNOWN_PERSON && isRestrictive(act)) {
-							restrictiveKnownPerson.add(act)
-						}
-					}
-				}
-				for (act in outbox.all()) {
-					val key = act.command.idempotencyKey
-					if (
-						key in batchKeys ||
-						!isOpen(act) ||
-						act.command.scope != Scope.KNOWN_PERSON ||
-						act.account != clearedAccount ||
-						!belongsLocked(act)
-					) {
-						continue
-					}
-					rejectActLocked(act, "known-person-not-available")
-					alone.remove(key)
-					extraBodies.add(act.envelopeHash)
-					if (isRestrictive(act)) {
-						restrictiveKnownPerson.add(act)
-					}
-				}
-				val restrictiveBodies = captureBodiesLocked(restrictiveKnownPerson)
-				if (!requeued) outbox.releaseUnusedBodies(batch.map { it.envelopeHash })
-				if (extraBodies.isNotEmpty()) outbox.releaseUnusedBodies(extraBodies)
-				val rebuilt = restrictiveKnownPerson.isNotEmpty() && !disposed
-				if (rebuilt) {
-					rebuildRestrictiveActsLocked(
-						restrictiveKnownPerson,
-						freshSubject = false,
-						scopeOverride = Scope.DEVICE,
-						recompute = false,
-						bodies = restrictiveBodies,
-					)
-				}
+				val (requeued, rebuilt) = settleAccountUnavailableLocked(
+					batch = batch,
+					sentIdentity = sentIdentity,
+					code = "known-person-not-available",
+					sweepAccount = true,
+					clearedAccount = clearedAccount,
+				)
 				shouldContinue = requeued || rebuilt
 				recomputeLocked(persist = true)
 			}
@@ -2421,25 +2381,49 @@ public class ConsentSession(
 				failIdentityTokenLocked(error)
 			}
 			val code = error.code ?: "identity_token_invalid"
-			val batchKeys = batch.map { it.command.idempotencyKey }.toHashSet()
-			var requeued = false
-			val restrictiveKnownPerson = ArrayList<QueuedAct>()
-			val extraBodies = ArrayList<String?>()
+			val (requeued, rebuilt) = settleAccountUnavailableLocked(
+				batch = batch,
+				sentIdentity = sentIdentity,
+				code = code,
+				sweepAccount = clearedIdentity,
+				clearedAccount = clearedAccount,
+			)
+			shouldContinue = requeued || rebuilt
+			recomputeLocked(persist = true)
+		}
+		notifyListeners(notifyView)
+		return if (shouldContinue) SendErrorOutcome.CONTINUE else SendErrorOutcome.DONE
+	}
+
+	private fun settleAccountUnavailableLocked(
+		batch: List<QueuedAct>,
+		sentIdentity: String?,
+		code: String,
+		sweepAccount: Boolean,
+		clearedAccount: String?,
+	): Pair<Boolean, Boolean> {
+		val batchKeys = batch.map { it.command.idempotencyKey }.toHashSet()
+		var requeued = false
+		val restrictiveKnownPerson = ArrayList<QueuedAct>()
+		val extraBodies = ArrayList<String?>()
+		val rejectedKeys = ArrayList<String>()
+		val rebuilt = outbox.transact { tx ->
 			for (act in batch) {
 				val key = act.command.idempotencyKey
 				if (act.command.scope == Scope.DEVICE && sentIdentity != null) {
-					outbox.update(key) { it.copy(status = QueuedActStatus.QUEUED) }
+					tx.update(key) { it.copy(status = QueuedActStatus.QUEUED) }
 					requeued = true
 				} else {
-					rejectActLocked(act, code)
+					tx.update(key) { it.copy(status = QueuedActStatus.REJECTED, code = code) }
+					rejectedKeys.add(key)
 					alone.remove(key)
 					if (act.command.scope == Scope.KNOWN_PERSON && isRestrictive(act)) {
 						restrictiveKnownPerson.add(act)
 					}
 				}
 			}
-			if (clearedIdentity) {
-				for (act in outbox.all()) {
+			if (sweepAccount) {
+				for (act in tx.all()) {
 					val key = act.command.idempotencyKey
 					if (
 						key in batchKeys ||
@@ -2450,7 +2434,8 @@ public class ConsentSession(
 					) {
 						continue
 					}
-					rejectActLocked(act, code)
+					tx.update(key) { it.copy(status = QueuedActStatus.REJECTED, code = code) }
+					rejectedKeys.add(key)
 					alone.remove(key)
 					extraBodies.add(act.envelopeHash)
 					if (isRestrictive(act)) {
@@ -2459,27 +2444,32 @@ public class ConsentSession(
 				}
 			}
 			val restrictiveBodies = captureBodiesLocked(restrictiveKnownPerson)
+			val didRebuild = restrictiveKnownPerson.isNotEmpty() && !disposed
+			if (didRebuild) {
+				val revisions = confirmedRevisionsLocked()
+				for (act in restrictiveKnownPerson) {
+					val rebuiltAct = buildRebuiltRestrictiveActLocked(
+						act = act,
+						revisions = revisions,
+						freshSubject = false,
+						scopeOverride = Scope.DEVICE,
+					)
+					val body = rebuiltAct.envelopeHash?.let { restrictiveBodies[it] ?: outbox.bodyOf(it) }
+					tx.append(rebuiltAct, body)
+				}
+			}
 			if (!requeued) {
-				outbox.releaseUnusedBodies(batch.map { it.envelopeHash })
+				tx.releaseUnusedBodies(batch.map { it.envelopeHash })
 			}
 			if (extraBodies.isNotEmpty()) {
-				outbox.releaseUnusedBodies(extraBodies)
+				tx.releaseUnusedBodies(extraBodies)
 			}
-			val rebuilt = restrictiveKnownPerson.isNotEmpty() && !disposed
-			if (rebuilt) {
-				rebuildRestrictiveActsLocked(
-					restrictiveKnownPerson,
-					freshSubject = false,
-					scopeOverride = Scope.DEVICE,
-					recompute = false,
-					bodies = restrictiveBodies,
-				)
-			}
-			shouldContinue = requeued || rebuilt
-			recomputeLocked(persist = true)
+			didRebuild
 		}
-		notifyListeners(notifyView)
-		return if (shouldContinue) SendErrorOutcome.CONTINUE else SendErrorOutcome.DONE
+		for (key in rejectedKeys) {
+			diagnostic("act-rejected", mapOf("code" to code, "idempotencyKey" to key))
+		}
+		return requeued to rebuilt
 	}
 
 	private fun captureBodiesLocked(acts: List<QueuedAct>): Map<String, Envelope> {
@@ -2493,6 +2483,50 @@ public class ConsentSession(
 		return captured
 	}
 
+	private fun buildRebuiltRestrictiveActLocked(
+		act: QueuedAct,
+		revisions: ScopeRevisions,
+		freshSubject: Boolean,
+		scopeOverride: Scope? = null,
+	): QueuedAct {
+		val scope = scopeOverride ?: act.command.scope
+		val actor = if (scope == Scope.DEVICE && act.command.actor.authorization?.kind == AuthorizationKind.ACCOUNT) {
+			act.command.actor.copy(authorization = null)
+		} else {
+			act.command.actor
+		}
+		val requestId = config.uuid()
+		val idempotencyKey = config.uuid()
+		val expectedRevision = if (freshSubject) ROOT_REVISION else (serverState?.revision ?: ROOT_REVISION)
+		val observed = Observed(revisions = revisions, pending = emptyList())
+		val command = act.command.copy(
+			scope = scope,
+			actor = actor,
+			idempotencyKey = idempotencyKey,
+			requestId = requestId,
+			expectedRevision = expectedRevision,
+		)
+		return QueuedAct(
+			v = 2,
+			command = command,
+			digest = digest("command", command.toJsonElement()),
+			observed = observed,
+			shown = act.shown,
+			observedSignals = act.observedSignals,
+			envelopeHash = act.envelopeHash,
+			noticeId = act.noticeId,
+			localOnly = transport == null,
+			subjectId = subjectIdValue,
+			property = config.property,
+			account = account,
+			experiment = act.experiment,
+			createdAt = clock.nowMs(),
+			attempts = 0,
+			nextAt = 0L,
+			status = QueuedActStatus.QUEUED,
+		)
+	}
+
 	private fun rebuildRestrictiveActsLocked(
 		acts: List<QueuedAct>,
 		freshSubject: Boolean,
@@ -2503,41 +2537,11 @@ public class ConsentSession(
 		if (acts.isEmpty()) return
 		val revisions = if (freshSubject) ScopeRevisions() else confirmedRevisionsLocked()
 		for (act in acts) {
-			val scope = scopeOverride ?: act.command.scope
-			val actor = if (scope == Scope.DEVICE && act.command.actor.authorization?.kind == AuthorizationKind.ACCOUNT) {
-				act.command.actor.copy(authorization = null)
-			} else {
-				act.command.actor
-			}
-			val requestId = config.uuid()
-			val idempotencyKey = config.uuid()
-			val expectedRevision = if (freshSubject) ROOT_REVISION else (serverState?.revision ?: ROOT_REVISION)
-			val observed = Observed(revisions = revisions, pending = emptyList())
-			val command = act.command.copy(
-				scope = scope,
-				actor = actor,
-				idempotencyKey = idempotencyKey,
-				requestId = requestId,
-				expectedRevision = expectedRevision,
-			)
-			val rebuilt = QueuedAct(
-				v = 2,
-				command = command,
-				digest = digest("command", command.toJsonElement()),
-				observed = observed,
-				shown = act.shown,
-				observedSignals = act.observedSignals,
-				envelopeHash = act.envelopeHash,
-				noticeId = act.noticeId,
-				localOnly = transport == null,
-				subjectId = subjectIdValue,
-				property = config.property,
-				account = account,
-				experiment = act.experiment,
-				createdAt = clock.nowMs(),
-				attempts = 0,
-				nextAt = 0L,
-				status = QueuedActStatus.QUEUED,
+			val rebuilt = buildRebuiltRestrictiveActLocked(
+				act = act,
+				revisions = revisions,
+				freshSubject = freshSubject,
+				scopeOverride = scopeOverride,
 			)
 			val body = rebuilt.envelopeHash?.let { bodies[it] ?: outbox.bodyOf(it) }
 			outbox.append(rebuilt, body)

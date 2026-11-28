@@ -281,6 +281,57 @@ public class SessionOutbox(
 		}
 	}
 
+	public inner class OutboxTx internal constructor() {
+		internal val releaseHashes: MutableList<String?> = ArrayList()
+		internal var bodiesChanged: Boolean = false
+
+		public fun all(): List<QueuedAct> = acts.toList()
+
+		public fun update(idempotencyKey: String, transform: (QueuedAct) -> QueuedAct): Boolean {
+			val idx = acts.indexOfFirst { it.command.idempotencyKey == idempotencyKey }
+			if (idx < 0) return false
+			acts[idx] = transform(acts[idx])
+			return true
+		}
+
+		public fun append(act: QueuedAct, envelopeBody: Envelope? = null) {
+			if (envelopeBody != null && act.envelopeHash != null) {
+				bodies[act.envelopeHash] = envelopeBody
+				bodiesChanged = true
+			}
+			if (acts.none { it.command.idempotencyKey == act.command.idempotencyKey }) {
+				acts.add(act)
+			}
+		}
+
+		public fun releaseUnusedBodies(hashes: Iterable<String?>) {
+			releaseHashes.addAll(hashes)
+		}
+	}
+
+	/** Applies all mutations under the outbox lock and commits them in a single outbox write. */
+	public fun <T> transact(block: (OutboxTx) -> T): T =
+		synchronized(lock) {
+			val tx = OutboxTx()
+			val result = block(tx)
+			if (tx.bodiesChanged) {
+				persistBodiesLocked()
+			}
+			enforceBoundsLocked()
+			val persisted = persistOutboxLocked()
+			if (persisted && tx.releaseHashes.isNotEmpty()) {
+				val referenced = acts.mapNotNull { it.envelopeHash }.toHashSet()
+				var released = false
+				for (h in tx.releaseHashes) {
+					if (h != null && h !in referenced && bodies.remove(h) != null) {
+						released = true
+					}
+				}
+				if (released) persistBodiesLocked()
+			}
+			result
+		}
+
 	/** Appends [act] (and optional [envelopeBody]), enforces bounds, and persists durably. */
 	public fun append(act: QueuedAct, envelopeBody: Envelope? = null): Boolean =
 		synchronized(lock) {
