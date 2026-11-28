@@ -7,6 +7,10 @@ import type {
 	FirstPaintSurfaceData,
 } from '@inth/sdk/session';
 import {
+	generatePolicyAppearanceCSS,
+	POLICY_APPEARANCE_STYLE_ID,
+} from '@inth/sdk/ui/theme';
+import {
 	createSurfaceController,
 	projectFirstPaint,
 } from '@inth/sdk/ui/utils/envelope-controller';
@@ -40,6 +44,7 @@ import type {
 } from '~/context/session-surface-context';
 import { useActiveUI, useResolvedPresentation, useSetActiveUI } from '~/hooks';
 import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
+import { useTheme } from '~/hooks/use-theme';
 import { useKernel } from '~/use-kernel';
 import { useUIConfig } from '~/use-ui-config';
 
@@ -244,6 +249,7 @@ const StableSessionSurfaceProvider = ({
 	const setActiveUI = useSetActiveUI();
 	const activeUI = useActiveUI();
 	const { nonce } = useUIConfig();
+	const { colorScheme, noStyle } = useTheme();
 	const prompt = useResolvedPresentation()?.prompt;
 
 	// oxlint-disable-next-line react/hook-use-state -- Mutable queue shared between early-action callback and drain effect.
@@ -370,10 +376,27 @@ const StableSessionSurfaceProvider = ({
 		[state, fixed]
 	);
 	const surface = firstPaintSurface ?? liveSurface;
+	const policyAppearanceCSS = useMemo(
+		() =>
+			noStyle
+				? ''
+				: generatePolicyAppearanceCSS(surface?.appearance, colorScheme),
+		[colorScheme, noStyle, surface?.appearance]
+	);
+	const surfaceStyleCSS = policyAppearanceCSS
+		? `${SESSION_CSS}\n${policyAppearanceCSS}`
+		: SESSION_CSS;
 
 	return (
 		<SessionSurfaceContext.Provider value={surface}>
-			{surface === null ? null : <style nonce={nonce}>{SESSION_CSS}</style>}
+			{surface === null ? null : (
+				<style
+					id={policyAppearanceCSS ? POLICY_APPEARANCE_STYLE_ID : undefined}
+					nonce={nonce}
+					// oxlint-disable-next-line react/no-danger -- generatePolicyAppearanceCSS escapes `<`.
+					dangerouslySetInnerHTML={{ __html: surfaceStyleCSS }}
+				/>
+			)}
 			{children}
 			{surface !== null && !shared ? (
 				<ConsentRequiredLinks surface={surface} />

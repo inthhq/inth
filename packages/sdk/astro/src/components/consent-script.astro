@@ -7,10 +7,12 @@ import { THEME_STYLE_ELEMENT_ID } from '@inth/sdk/ui/theme';
 import { applyExperimentTheme } from '@inth/sdk/engine';
 import {
 	buildColorSchemeScript,
+	buildPolicyAppearanceCSS,
 	buildThemeCSS,
 	buildConfigJSON,
 	buildLocalsBootJSON,
 	markConfigEmitted,
+	POLICY_APPEARANCE_STYLE_ID,
 } from '@inth/astro/server';
 import ComponentStyles from './component-styles.astro';
 
@@ -18,6 +20,12 @@ const { inth } = Astro.locals;
 const shouldEmit = inth !== undefined && markConfigEmitted(Astro.locals);
 const colorSchemeScript = shouldEmit
 	? buildColorSchemeScript(inth.options.colorScheme)
+	: '';
+const policyAppearanceCSS = shouldEmit
+	? buildPolicyAppearanceCSS(
+			inth.firstPaint?.view?.policy.appearance,
+			inth.options.colorScheme
+		)
 	: '';
 const themeCSS = shouldEmit
 	? buildThemeCSS(
@@ -42,6 +50,17 @@ const themeCSS = shouldEmit
 }
 
 <ComponentStyles />
+
+{
+	policyAppearanceCSS && (
+		<style
+			is:inline
+			id={POLICY_APPEARANCE_STYLE_ID}
+			nonce={inth?.nonce}
+			set:html={policyAppearanceCSS}
+		/>
+	)
+}
 
 {
 	themeCSS && (

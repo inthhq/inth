@@ -269,6 +269,7 @@ export const createFirstPaintSession = function createFirstPaintSession(
 	const view: NonNullable<ControllerSession['view']> = {
 		legalLinks: boot.init.envelopeInputs.legalLinks,
 		policy: {
+			appearance: boot.init.policy.presentation.appearance,
 			duties: boot.init.policy.duties as NonNullable<
 				ControllerSession['view']
 			>['policy']['duties'],

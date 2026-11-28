@@ -5,6 +5,8 @@ import {
 	generateDefaultThemeCSS,
 	generatePrimaryTintSupportsCSS,
 	generateThemeCSS,
+	POLICY_FALLBACK_VAR_BY_TOKEN_KEY,
+	policyDefaultFallbackTokens,
 } from '@inth/sdk/ui/theme';
 
 import type { ConsentConfig } from './config';
@@ -26,7 +28,11 @@ export { TOKENS_STYLE_ID };
  * (a dark rule in the site's CSS, say) moves the dark tint and switch too.
  */
 const DEFAULT_DARK_CSS = generateDefaultThemeCSS({
-	dark: { ...defaultDarkColors, ...defaultThemeReferences.dark },
+	dark: {
+		...defaultDarkColors,
+		...defaultThemeReferences.dark,
+		...policyDefaultFallbackTokens.dark,
+	},
 });
 
 /**
@@ -69,7 +75,19 @@ export const generateTokensCSS = function generateTokensCSS(
 		...tokens,
 	})
 		.filter(([, value]) => value !== undefined && value !== null)
-		.map(([key, value]) => `--${key}:${String(value)};`)
+		.map(([key, value]) => {
+			const fallbackVar = POLICY_FALLBACK_VAR_BY_TOKEN_KEY[key];
+			const userSet =
+				tokens !== undefined &&
+				Object.hasOwn(tokens, key) &&
+				(tokens as Record<string, unknown>)[key] !== undefined &&
+				(tokens as Record<string, unknown>)[key] !== null;
+			const resolved =
+				!userSet && fallbackVar
+					? `var(${fallbackVar},${String(value)})`
+					: String(value);
+			return `--${key}:${resolved};`;
+		})
 		.join('');
 	// The opaque tint comes after the `tokens` rule at the same specificity,
 	// so its light half stays out when the page sets its own tint.

@@ -16,10 +16,13 @@ import {
 	buildBannerRevealScript,
 	buildColorSchemeScript,
 	buildLocalsBootJSON,
+	buildPolicyAppearanceCSS,
 	buildThemeCSS,
 	buildConfigJSON,
 	EARLY_CONSENT_TAP_SCRIPT,
 	markConfigEmitted,
+	mergePolicyAppearanceTheme,
+	POLICY_APPEARANCE_STYLE_ID,
 	sessionPromptClassNames,
 	renderSessionPromptHTML,
 	resolveSessionPromptModel,
@@ -67,12 +70,18 @@ if (!inth) {
 	);
 }
 
-const theme = applyExperimentTheme(
+const baseTheme = applyExperimentTheme(
 	inth.options.theme,
 	inth.options.experiment,
 	inth.experiment
 );
 const nonce = nonceProp ?? inth.nonce;
+
+let effectivePaint: AstroFirstPaint | null =
+	envelope === undefined ? inth.firstPaint : envelope;
+
+const policyAppearance = effectivePaint?.view?.policy.appearance;
+const theme = mergePolicyAppearanceTheme(baseTheme, policyAppearance);
 const promptOptions = {
 	disableAnimation: inth.options.disableAnimation,
 	experiment: inth.options.experiment,
@@ -80,9 +89,6 @@ const promptOptions = {
 	presentation: inth.options.presentation,
 	theme,
 };
-
-let effectivePaint: AstroFirstPaint | null =
-	envelope === undefined ? inth.firstPaint : envelope;
 
 // Under an IAB choice policy, `<IABConsentBanner />` owns the first layer.
 if (
@@ -128,7 +134,11 @@ const emitConfig = markConfigEmitted(Astro.locals);
 const colorSchemeScript = emitConfig
 	? buildColorSchemeScript(inth.options.colorScheme)
 	: '';
-const themeCSS = emitConfig ? buildThemeCSS(theme) : '';
+const policyAppearanceCSS =
+	emitConfig && !props.noStyle
+		? buildPolicyAppearanceCSS(policyAppearance, inth.options.colorScheme)
+		: '';
+const themeCSS = emitConfig ? buildThemeCSS(baseTheme) : '';
 const earlyTaps = inlineStyles && shouldRender && !hidden && !inth.prerendered;
 ---
 
@@ -158,6 +168,11 @@ const earlyTaps = inlineStyles && shouldRender && !hidden && !inth.prerendered;
 	)
 }
 
+{
+	policyAppearanceCSS && (
+		<style is:inline id={POLICY_APPEARANCE_STYLE_ID} nonce={nonce} set:html={policyAppearanceCSS} />
+	)
+}
 {
 	themeCSS && (
 		<style is:inline id={THEME_STYLE_ELEMENT_ID} nonce={nonce} set:html={themeCSS} />

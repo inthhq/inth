@@ -1,5 +1,10 @@
 import type { HostedMode } from '@inth/sdk/modes';
 import type { ConsentRuntime } from '@inth/sdk/runtime';
+import {
+	generatePolicyAppearanceCSS,
+	removePolicyAppearanceStyle,
+	syncPolicyAppearanceStyle,
+} from '@inth/sdk/ui/theme';
 import { setupColorScheme } from '@inth/sdk/ui/utils/color-scheme';
 // oxlint-disable oxc/no-barrel-file -- Public framework entry point intentionally re-exports the supported API.
 import { getCurrentInstance, h, render, watch } from 'vue';
@@ -147,6 +152,20 @@ export const inth: Plugin<[InthVuePluginOptions]> = {
 		const releaseColorScheme = runtime
 			? () => undefined
 			: setupColorScheme(config.colorScheme);
+		const stopPolicyAppearance =
+			typeof document === 'undefined' || config.noStyle
+				? () => undefined
+				: watch(
+						() => context.sessionSurface.value?.appearance,
+						(appearance) => {
+							syncPolicyAppearanceStyle(
+								document,
+								generatePolicyAppearanceCSS(appearance, config.colorScheme),
+								config.nonce
+							);
+						},
+						{ immediate: true }
+					);
 
 		let requiredLinksRegion: HTMLElement | undefined;
 		let stopPlacingLinks: (() => void) | undefined;
@@ -193,6 +212,10 @@ export const inth: Plugin<[InthVuePluginOptions]> = {
 					requiredLinksRegion = undefined;
 				}
 				context.dispose();
+				stopPolicyAppearance();
+				if (typeof document !== 'undefined') {
+					removePolicyAppearanceStyle(document);
+				}
 				removeTokensStyle();
 				releaseColorScheme();
 			});

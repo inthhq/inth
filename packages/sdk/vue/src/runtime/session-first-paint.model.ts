@@ -69,6 +69,7 @@ const firstPaintView = function firstPaintView(
 	return {
 		legalLinks: init.envelopeInputs.legalLinks,
 		policy: {
+			appearance: init.policy.presentation.appearance,
 			duties: init.policy.duties,
 			hash: init.policy.hash,
 			notices: init.policy.notices,

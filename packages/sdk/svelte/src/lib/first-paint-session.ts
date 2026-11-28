@@ -68,6 +68,7 @@ export const createFirstPaintSession = function createFirstPaintSession(
 	const view: NonNullable<SvelteConsentSession['view']> = {
 		legalLinks: init.envelopeInputs.legalLinks,
 		policy: {
+			appearance: init.policy.presentation.appearance,
 			duties: init.policy.duties as NonNullable<
 				NonNullable<SvelteConsentSession['view']>['policy']['duties']
 			>,
