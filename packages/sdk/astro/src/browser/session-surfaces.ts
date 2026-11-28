@@ -1334,7 +1334,11 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		spot: Element | null
 	): void {
 		if (required) {
+			const wasInert = required.hasAttribute('inert');
 			patchElement(required, links);
+			if (wasInert) {
+				required.setAttribute('inert', '');
+			}
 		} else {
 			required = build(links);
 			required.addEventListener('click', onLinksClick);
