@@ -22,6 +22,10 @@ import {
 	hasSameResource,
 	normalizeScripts,
 } from './normalize-scripts';
+import {
+	createRegistryRememberer,
+	isUnreadableInitFailure,
+} from './remembered-registry.store';
 import { buildCallbackInfo, invokeCallback } from './script-callbacks.model';
 import {
 	buildReconcilePass,
@@ -152,7 +156,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		);
 		const remembered =
 			state.status === 'failed' &&
-			(snapshot.resolution?.status === 'failed' ||
+			(isUnreadableInitFailure(snapshot.resolution) ||
 				registryUnavailable(snapshot.scriptRegistry))
 				? memory?.read()
 				: undefined;
@@ -163,26 +167,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 					scriptRegistry: remembered as ConsentSnapshot['scriptRegistry'],
 				});
 	};
-	// Each answer replaces the remembered list, a list-less one with none,
-	// so turning the registry off takes effect. Failed resolutions and
-	// unavailable answers leave the stored list alone. A list is stored once
-	// the visitor has made a choice.
-	let remembered: unknown = Symbol('nothing remembered yet');
-	const remember = (snapshot: ConsentSnapshot): void => {
-		if (
-			!memory ||
-			snapshot.policyPending ||
-			(snapshot.scriptRegistry === null &&
-				snapshot.resolution.status === 'failed') ||
-			snapshot.scriptRegistry === remembered ||
-			registryUnavailable(snapshot.scriptRegistry) ||
-			(snapshot.scriptRegistry !== null && snapshot.explicitChoice === null)
-		) {
-			return;
-		}
-		remembered = snapshot.scriptRegistry;
-		memory.write(snapshot.scriptRegistry);
-	};
+	const remember = memory ? createRegistryRememberer(memory) : undefined;
 	let registryState: ScriptRegistryState = options.registry
 		? readRegistry(kernel.getSnapshot())
 		: { status: 'failed' };
@@ -1011,7 +996,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		};
 	}
 	try {
-		if (memory) {
+		if (remember) {
 			remember(kernel.getSnapshot());
 			stopRemembering = kernel.subscribe(remember);
 		}

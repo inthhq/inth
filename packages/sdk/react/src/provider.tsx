@@ -585,6 +585,15 @@ const withTreeIAB = function withTreeIAB(
 					))()),
 			{ kind: mode.kind }
 		);
+		const { projectUrl } = mode as { projectUrl?: unknown };
+		if (typeof projectUrl === 'string' && projectUrl.trim().length > 0) {
+			Object.defineProperty(wrapped, 'projectUrl', {
+				configurable: true,
+				enumerable: false,
+				value: projectUrl,
+				writable: true,
+			});
+		}
 		treeIABModes.set(mode, wrapped);
 	}
 	return wrapped;

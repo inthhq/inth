@@ -239,6 +239,21 @@ const startEarlyInit = function startEarlyInit(
 	return sendEarly(fetch, request.url, request.init);
 };
 
+const attachProjectUrl = <T extends ProviderTransportFactory>(
+	factory: T,
+	projectUrl: string | undefined
+): T => {
+	if (typeof projectUrl === 'string' && projectUrl.trim().length > 0) {
+		Object.defineProperty(factory, 'projectUrl', {
+			configurable: true,
+			enumerable: false,
+			value: projectUrl,
+			writable: true,
+		});
+	}
+	return factory;
+};
+
 /**
  * Hosted transport for a client root. Saves and the other record requests
  * go out at once through the record transport; the init path loads on the
@@ -260,37 +275,40 @@ export const lazyHosted = function lazyHosted(
 ): ProviderTransportFactory {
 	const assertDecisionInputs =
 		options.assertDecisionInputs ?? options.initUrl !== undefined;
-	return Object.assign(
-		(): KernelTransport => {
-			const fetch = readGlobalFetch();
-			return createLazyInitTransport(
-				createV1RecordTransport(
-					{ fetch, projectUrl: options.projectUrl },
-					assertDecisionInputs
-						? {
-								inputs: () => undefined,
-								pending: () => undefined,
-								required: true,
-							}
-						: undefined
-				),
-				async (ctx) => {
-					const early = startEarlyInit(options, fetch, ctx);
-					const { createV1HostedTransport } = await load();
-					return createV1HostedTransport({
-						assertDecisionInputs,
-						fetch: early && fetch ? withEarlyRequest(fetch, early) : fetch,
-						headers: options.headers,
-						initUrl: options.initUrl,
-						initialData: options.initialData,
-						// `fetch` here is the global one, as the page's script uses.
-						pagePrefetch: true,
-						projectUrl: options.projectUrl,
-					});
-				}
-			);
-		},
-		{ kind: options.kind ?? ('hosted' as const) }
+	return attachProjectUrl(
+		Object.assign(
+			(): KernelTransport => {
+				const fetch = readGlobalFetch();
+				return createLazyInitTransport(
+					createV1RecordTransport(
+						{ fetch, projectUrl: options.projectUrl },
+						assertDecisionInputs
+							? {
+									inputs: () => undefined,
+									pending: () => undefined,
+									required: true,
+								}
+							: undefined
+					),
+					async (ctx) => {
+						const early = startEarlyInit(options, fetch, ctx);
+						const { createV1HostedTransport } = await load();
+						return createV1HostedTransport({
+							assertDecisionInputs,
+							fetch: early && fetch ? withEarlyRequest(fetch, early) : fetch,
+							headers: options.headers,
+							initUrl: options.initUrl,
+							initialData: options.initialData,
+							// `fetch` here is the global one, as the page's script uses.
+							pagePrefetch: true,
+							projectUrl: options.projectUrl,
+						});
+					}
+				);
+			},
+			{ kind: options.kind ?? ('hosted' as const) }
+		),
+		options.projectUrl
 	);
 };
 
@@ -371,91 +389,96 @@ export const lazyBrowserManifest = function lazyBrowserManifest(
 	options: LazyBrowserManifestOptions,
 	load: LoadManifestBrowserModule = loadManifestBrowserModule
 ): ProviderTransportFactory {
-	return Object.assign(
-		(context?: ProviderTransportContext): KernelTransport => {
-			const fetch = options.fetch ?? readGlobalFetch();
-			const manifestUrl =
-				options.manifestUrl ??
-				`${trimSlash(options.projectUrl)}${V1_ROUTES.manifest}`;
-			let early: EarlyRequest | undefined;
-			let firstLoad: ReturnType<LoadManifestBrowserModule> | undefined;
-			let initStarted = false;
-			const request = (): EarlyRequest | undefined =>
-				fetch && !options.snapshot
-					? sendEarly(
-							fetch,
-							manifestUrl,
-							createManifestRequestInit({
-								credentials: options.credentials,
-								headers: options.headers,
-							})
-						)
-					: undefined;
-			const warm = (): void => {
-				if (initStarted || typeof window === 'undefined') {
-					return;
-				}
-				early = request();
-				const loading = load();
-				// Read when init awaits it; until then a failed chunk is handled.
-				void (async () => {
-					try {
-						await loading;
-					} catch {
-						// Init retries the import.
+	return attachProjectUrl(
+		Object.assign(
+			(context?: ProviderTransportContext): KernelTransport => {
+				const fetch = options.fetch ?? readGlobalFetch();
+				const manifestUrl =
+					options.manifestUrl ??
+					`${trimSlash(options.projectUrl)}${V1_ROUTES.manifest}`;
+				let early: EarlyRequest | undefined;
+				let firstLoad: ReturnType<LoadManifestBrowserModule> | undefined;
+				let initStarted = false;
+				const request = (): EarlyRequest | undefined =>
+					fetch && !options.snapshot
+						? sendEarly(
+								fetch,
+								manifestUrl,
+								createManifestRequestInit({
+									credentials: options.credentials,
+									headers: options.headers,
+								})
+							)
+						: undefined;
+				const warm = (): void => {
+					if (initStarted || typeof window === 'undefined') {
+						return;
 					}
-				})();
-				firstLoad = loading;
-			};
-			// A server state with a policy answers the first init, so the
-			// resolver and the manifest are only needed for a later one.
-			if (!hasPolicy(context?.prefetch)) {
-				const pending = context?.pendingPrefetch;
-				if (pending) {
+					early = request();
+					const loading = load();
+					// Read when init awaits it; until then a failed chunk is handled.
 					void (async () => {
 						try {
-							// The streamed init answers from any state with a
-							// policy (`kernelConfigToInitResponse`), pending or not.
-							if ((await pending)?.initialPolicyResolution !== undefined) {
-								return;
-							}
+							await loading;
 						} catch {
-							// The transport's init answers a rejected state.
+							// Init retries the import.
 						}
-						warm();
 					})();
-				} else {
-					warm();
-				}
-			}
-			return createLazyInitTransport(
-				createV1RecordTransport({
-					fetch,
-					projectUrl: options.projectUrl,
-					property: options.property,
-				}),
-				async () => {
-					initStarted = true;
-					// Not warmed: the manifest request goes out while the
-					// resolver loads, not after.
-					if (!firstLoad) {
-						early = request();
+					firstLoad = loading;
+				};
+				// A server state with a policy answers the first init, so the
+				// resolver and the manifest are only needed for a later one.
+				if (!hasPolicy(context?.prefetch)) {
+					const pending = context?.pendingPrefetch;
+					if (pending) {
+						void (async () => {
+							try {
+								// The streamed init answers from any state with a
+								// policy (`kernelConfigToInitResponse`), pending or not.
+								if ((await pending)?.initialPolicyResolution !== undefined) {
+									return;
+								}
+							} catch {
+								// The transport's init answers a rejected state.
+							}
+							warm();
+						})();
+					} else {
+						warm();
 					}
-					const pending = firstLoad ?? load();
-					firstLoad = undefined;
-					const { createBrowserManifestTransport } = await pending;
-					return createBrowserManifestTransport(
-						{
-							...options,
-							fetch: early && fetch ? withEarlyRequest(fetch, early) : fetch,
-							manifestUrl: options.snapshot ? options.manifestUrl : manifestUrl,
-						} as BrowserManifestOptions,
-						context
-					);
 				}
-			);
-		},
-		{ kind: 'manifest' as const }
+				return createLazyInitTransport(
+					createV1RecordTransport({
+						fetch,
+						projectUrl: options.projectUrl,
+						property: options.property,
+					}),
+					async () => {
+						initStarted = true;
+						// Not warmed: the manifest request goes out while the
+						// resolver loads, not after.
+						if (!firstLoad) {
+							early = request();
+						}
+						const pending = firstLoad ?? load();
+						firstLoad = undefined;
+						const { createBrowserManifestTransport } = await pending;
+						return createBrowserManifestTransport(
+							{
+								...options,
+								fetch: early && fetch ? withEarlyRequest(fetch, early) : fetch,
+								manifestUrl: options.snapshot
+									? options.manifestUrl
+									: manifestUrl,
+							} as BrowserManifestOptions,
+							context
+						);
+					}
+				);
+			},
+			{ kind: 'manifest' as const }
+		),
+		options.projectUrl
 	);
 };
 

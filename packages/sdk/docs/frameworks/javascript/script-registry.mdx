@@ -101,13 +101,13 @@ consent is still pending. After an `unavailable` answer the visitor's choices
 apply as usual, and the list applies to every script that loads.
 
 - **Stored like the rest of Inth's state.** The list is kept in `localStorage`
-  under `inth-script-registry:v1:` followed by the runtime's absolute
-  `projectUrl`. It is written only once the visitor has made a choice, when Inth
-  stores its own record, and never with `persistence: false`, which turns it
-  off entirely. A page whose scripts are all `necessary` gets no choice, so
-  nothing is remembered for it.
+  under `inth-script-registry:v1:` followed by the backend's absolute URL (from
+  `mode` or `projectUrl`). It is written only once the visitor has made a
+  choice, when Inth stores its own record, and never with `persistence: false`,
+  which turns it off entirely. A page whose scripts are all `necessary` gets no
+  choice, so nothing is remembered for it.
 - **Per backend.** One project's list is never read for another project or
-  backend on the same origin. A runtime with no `projectUrl`, or one that never
+  backend on the same origin. A runtime with no backend URL, or one that never
   calls `/v1/consent/init`, remembers nothing.
 - **Replaced by every answer.** Each init that answers replaces the list. An
   answer with no `scriptRegistry` removes it, so turning the registry off for a
@@ -219,8 +219,8 @@ Nothing waits for the list. Integrations wait for init as described above, so
 LogRocket's loader starts only after the pin is in place. Every other script
 loads as it would without Inth. When the list names no files, or init fails
 with no remembered list naming files, Inth patches nothing. When a prefetched
-list names files, a server start leaves integrations for the script loader to
-start.
+list names files, or reports `unavailable: true` without entries beside it, a
+server start leaves integrations for the script loader to start.
 
 ### What `files` does not cover
 

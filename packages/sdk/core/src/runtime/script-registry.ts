@@ -1,5 +1,8 @@
 import type { ConsentKernel } from '../consent-kernel.model';
-import { rememberedRegistry } from '../modules/script-loader/remembered-registry.store';
+import {
+	createRegistryRememberer,
+	rememberedRegistry,
+} from '../modules/script-loader/remembered-registry.store';
 import type { RegistryMemory } from '../modules/script-loader/remembered-registry.store';
 import type { ScriptLoaderOptions } from '../modules/script-loader/script-loader.model';
 import type { ConsentRuntimeOptions } from './consent-runtime.model';
@@ -42,12 +45,6 @@ const modeProjectUrl = (
 		: undefined;
 };
 
-const isUnavailableRegistry = (value: unknown): boolean =>
-	typeof value === 'object' &&
-	value !== null &&
-	!Array.isArray(value) &&
-	(value as { unavailable?: unknown }).unavailable === true;
-
 /**
  * Keeps `memory` in step with `/v1/consent/init` answers even on pages that
  * mount no scripts, so turning the registry off still clears a stale list.
@@ -58,21 +55,7 @@ export const rememberScriptRegistry = function rememberScriptRegistry(
 	kernel: ConsentKernel,
 	memory: RegistryMemory
 ): () => void {
-	let remembered: unknown = Symbol('nothing remembered yet');
-	const sync = (snapshot: ReturnType<ConsentKernel['getSnapshot']>): void => {
-		if (
-			snapshot.policyPending ||
-			(snapshot.scriptRegistry === null &&
-				snapshot.resolution.status === 'failed') ||
-			snapshot.scriptRegistry === remembered ||
-			isUnavailableRegistry(snapshot.scriptRegistry) ||
-			(snapshot.scriptRegistry !== null && snapshot.explicitChoice === null)
-		) {
-			return;
-		}
-		remembered = snapshot.scriptRegistry;
-		memory.write(snapshot.scriptRegistry);
-	};
+	const sync = createRegistryRememberer(memory);
 	sync(kernel.getSnapshot());
 	return kernel.subscribe(sync);
 };

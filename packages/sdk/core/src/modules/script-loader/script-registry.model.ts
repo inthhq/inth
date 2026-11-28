@@ -1,4 +1,5 @@
 import type { ConsentSnapshot } from '../../consent-kernel.model';
+import { isRegistryUnavailable } from './remembered-registry.store';
 import { normalizeFileUrl } from './script-files';
 import type { RegistryFile, RegistryFiles } from './script-files';
 import { parseRegistrySignature } from './script-signature.model';
@@ -175,20 +176,7 @@ export const parseRegistryFiles = function parseRegistryFiles(
  * prefetch.
  * @internal
  */
-const entries = (map: unknown): number =>
-	isRecord(map) ? Object.keys(map).length : 0;
-
-/**
- * Whether an answer's registry says the backend could not read it
- * (`unavailable`), with no entry beside it: empty maps count as none. A
- * list with at least one entry beside it wins.
- *
- * @internal
- */
-export const registryUnavailable = (registry: unknown): boolean =>
-	isRecord(registry) &&
-	registry.unavailable === true &&
-	entries(registry.sources) + entries(registry.files) === 0;
+export { isRegistryUnavailable as registryUnavailable };
 
 export const readScriptRegistry = function readScriptRegistry(snapshot: {
 	readonly policyPending: boolean;
@@ -206,7 +194,7 @@ export const readScriptRegistry = function readScriptRegistry(snapshot: {
 	}
 	const sources = parseRegistrySources(snapshot.scriptRegistry?.sources);
 	const files = parseRegistryFiles(snapshot.scriptRegistry?.files);
-	if (!(sources || files) || registryUnavailable(snapshot.scriptRegistry)) {
+	if (!(sources || files) || isRegistryUnavailable(snapshot.scriptRegistry)) {
 		return { status: 'failed' };
 	}
 	return { files: files ?? {}, sources: sources ?? {}, status: 'listed' };

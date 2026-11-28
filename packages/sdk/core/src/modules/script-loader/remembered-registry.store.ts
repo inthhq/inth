@@ -12,6 +12,70 @@
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
 
+const entryCount = (map: unknown): number =>
+	isRecord(map) ? Object.keys(map).length : 0;
+
+/**
+ * Whether an answer's registry says the backend could not read it
+ * (`unavailable`), with no entry beside it: empty maps count as none. A
+ * list with at least one entry beside it wins.
+ *
+ * @internal
+ */
+export const isRegistryUnavailable = (registry: unknown): boolean =>
+	isRecord(registry) &&
+	registry.unavailable === true &&
+	entryCount(registry.sources) + entryCount(registry.files) === 0;
+
+/**
+ * Whether an init failure means the browser never received a usable
+ * `/v1/consent/init` answer (transport failure, unreadable payload, or
+ * unsupported contract), rather than an authoritative backend response whose
+ * policy failed to resolve (`insufficient-inputs` or `invalid-configuration`).
+ *
+ * @internal
+ */
+export const isUnreadableInitFailure = (
+	resolution: { readonly reason?: string; readonly status: string } | undefined
+): boolean =>
+	resolution?.status === 'failed' &&
+	resolution.reason !== 'insufficient-inputs' &&
+	resolution.reason !== 'invalid-configuration';
+
+/**
+ * Keeps `memory` in sync with `/v1/consent/init` answers: each authoritative
+ * answer replaces the remembered list (and a list-less one forgets it, so
+ * turning the registry off takes effect), while unreadable failures and
+ * unavailable answers leave the stored list alone. A non-null list is stored
+ * only once the visitor has made an explicit choice.
+ *
+ * @internal
+ */
+export const createRegistryRememberer = (
+	memory: RegistryMemory
+): ((snapshot: {
+	readonly explicitChoice: unknown;
+	readonly policyPending: boolean;
+	readonly resolution?: { readonly reason?: string; readonly status: string };
+	readonly scriptRegistry: unknown;
+}) => void) => {
+	let remembered: unknown = Symbol('nothing remembered yet');
+	return (snapshot) => {
+		if (
+			snapshot.policyPending ||
+			(snapshot.scriptRegistry === null &&
+				isUnreadableInitFailure(snapshot.resolution)) ||
+			snapshot.scriptRegistry === remembered ||
+			isRegistryUnavailable(snapshot.scriptRegistry) ||
+			(snapshot.scriptRegistry !== null && snapshot.explicitChoice === null)
+		) {
+			return;
+		}
+		remembered = snapshot.scriptRegistry;
+		memory.write(snapshot.scriptRegistry);
+	};
+};
+
 /**
  * How long a remembered list is used. Long enough to ride out an outage
  * over a weekend; short enough that a visitor whose `/v1/consent/init`

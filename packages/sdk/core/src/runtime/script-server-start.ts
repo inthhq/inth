@@ -56,7 +56,10 @@ import {
 	SUBJECT_CODES,
 } from '../modules/persistence/writer/record-encode.model';
 import { isCallbackOnly } from '../modules/script-loader/is-callback-only';
-import { readScriptRegistry } from '../modules/script-loader/script-registry.model';
+import {
+	readScriptRegistry,
+	registryUnavailable,
+} from '../modules/script-loader/script-registry.model';
 import { createRegistryVerifier } from '../modules/script-loader/script-signature.model';
 import { createScriptSourceResolver } from '../modules/script-loader/script-sources.model';
 import type { ScriptRegistryState } from '../modules/script-loader/script-sources.model';
@@ -453,11 +456,7 @@ const serverStartCandidates = function serverStartCandidates(
 		registry?.status === 'listed' &&
 		Object.keys(registry.files ?? {}).length > 0;
 	const unavailable =
-		typeof prefetch?.initialScriptRegistry === 'object' &&
-		prefetch.initialScriptRegistry !== null &&
-		!Array.isArray(prefetch.initialScriptRegistry) &&
-		(prefetch.initialScriptRegistry as { unavailable?: unknown })
-			.unavailable === true;
+		Boolean(signatures) && registryUnavailable(prefetch?.initialScriptRegistry);
 	return scripts.filter((script) => {
 		if ((pinsFiles || unavailable) && script.integration) {
 			return false;
