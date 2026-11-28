@@ -858,8 +858,9 @@ private fun markAbsence(state: SessionState, act: Act): AbsenceResult {
 		if (s.liftedAt == null || s.absentAfterLift == true) {
 			s
 		} else {
+			val seen = if (act.scope == s.scope) built else revisionSeq(act.observed.revisions[s.scope])
 			val lifted = revisionSeq(s.liftedRevision ?: ROOT_REVISION)
-			if (built == null || lifted == null || built < lifted) {
+			if (seen == null || lifted == null || seen < lifted) {
 				s
 			} else {
 				val next = s.copy(absentAfterLift = true)

@@ -2840,6 +2840,141 @@ export const vectorInputs = function vectorInputs(): Record<
 				},
 				name: 'adapter-record-partial-save-discards',
 			},
+			{
+				// An account-scoped act built at expectedRevision 'root' whose observed
+				// device revision is at or past a lifted device GPC signal marks that
+				// device signal absentAfterLift: true.
+				input: {
+					policy: caTwoStepPolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'signal',
+								expectedRevision: 'root',
+								observedSignals: ['gpc'],
+								source: 'signal',
+								target: {
+									bindings: [{ activity: 'sale', right: 'us-ca:opt-out-sale' }],
+									kind: 'signal',
+									signal: 'gpc',
+								},
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'lift',
+								expectedRevision: 'r1',
+								requestId: 'lift-dev',
+								step: 1,
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+						},
+						{
+							act: vact(3, {
+								action: 'lift',
+								expectedRevision: 'r2',
+								requestId: 'lift-dev',
+								step: 2,
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+						},
+						{
+							act: vact(4, {
+								action: 'opt-out',
+								actor: {
+									authorization: { kind: 'account', ref: 'acct-1' },
+									type: 'subject',
+								},
+								expectedRevision: 'root',
+								observed: {
+									pending: [],
+									revisions: { device: 'r3', 'known-person': 'root' },
+								},
+								observedSignals: [],
+								scope: 'known-person',
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+						},
+					],
+				},
+				name: 'signal-absence-cross-scope-observed',
+			},
+			{
+				// An account-scoped act whose account revision is past a device lift
+				// ('r4' >= 'r3') but whose observed device revision is before it
+				// ('r1' < 'r3') must leave the device signal absentAfterLift: false.
+				input: {
+					policy: caTwoStepPolicy,
+					steps: [
+						{
+							act: vact(1, {
+								action: 'signal',
+								expectedRevision: 'root',
+								observedSignals: ['gpc'],
+								source: 'signal',
+								target: {
+									bindings: [{ activity: 'sale', right: 'us-ca:opt-out-sale' }],
+									kind: 'signal',
+									signal: 'gpc',
+								},
+							}),
+						},
+						{
+							act: vact(2, {
+								action: 'lift',
+								expectedRevision: 'r1',
+								requestId: 'lift-dev',
+								step: 1,
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+						},
+						{
+							act: vact(3, {
+								action: 'lift',
+								expectedRevision: 'r2',
+								requestId: 'lift-dev',
+								step: 2,
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+						},
+						{
+							act: vact(4, {
+								action: 'opt-out',
+								actor: {
+									authorization: { kind: 'account', ref: 'acct-1' },
+									type: 'subject',
+								},
+								expectedRevision: 'root',
+								observed: {
+									pending: [],
+									revisions: { device: 'r3', 'known-person': 'root' },
+								},
+								observedSignals: ['gpc'],
+								scope: 'known-person',
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+						},
+						{
+							act: vact(5, {
+								action: 'opt-out',
+								actor: {
+									authorization: { kind: 'account', ref: 'acct-1' },
+									type: 'subject',
+								},
+								expectedRevision: 'r4',
+								observed: {
+									pending: [],
+									revisions: { device: 'r1', 'known-person': 'r4' },
+								},
+								observedSignals: [],
+								scope: 'known-person',
+								target: { kind: 'right', right: 'us-ca:opt-out-sale' },
+							}),
+						},
+					],
+				},
+				name: 'signal-absence-cross-scope-stale-device',
+			},
 		],
 	};
 };

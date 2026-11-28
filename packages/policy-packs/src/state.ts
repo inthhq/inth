@@ -860,9 +860,9 @@ const builtAtSeq = function builtAtSeq(
 
 /**
  * Folds an act's GPC absence: a lifted binding becomes clear only when the
- * act was built at or after the lift's resulting revision, never from an
- * older queued act and never by `occurredAt` (§10.6). Returns the bindings
- * this absence cleared.
+ * act observed the lift's resulting revision in that signal's own scope,
+ * never from an older queued act and never by `occurredAt` (§10.6). Returns
+ * the bindings this absence cleared.
  */
 const markAbsence = function markAbsence(
 	state: SessionState,
@@ -880,8 +880,12 @@ const markAbsence = function markAbsence(
 		if (s.liftedAt === undefined || s.absentAfterLift === true) {
 			return s;
 		}
+		const seen =
+			act.scope === s.scope
+				? built
+				: revisionSeq(act.observed.revisions[s.scope]);
 		const lifted = revisionSeq(s.liftedRevision ?? ROOT_REVISION);
-		if (built === null || lifted === null || built < lifted) {
+		if (seen === null || lifted === null || seen < lifted) {
 			return s;
 		}
 		const next = { ...s, absentAfterLift: true };

@@ -1111,8 +1111,11 @@ enum PolicyStateEngine {
             if s.liftedAt == nil || s.absentAfterLift == true {
                 return s
             }
+            let seen = act.scope == s.scope
+                ? built
+                : revisionSeq(act.observed.revisions[s.scope])
             let lifted = revisionSeq(s.liftedRevision ?? Policy.rootRevision)
-            guard let built, let lifted, built >= lifted else {
+            guard let seen, let lifted, seen >= lifted else {
                 return s
             }
             let next = Policy.SignalRestriction(
