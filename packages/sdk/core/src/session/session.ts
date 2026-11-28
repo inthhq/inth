@@ -6049,6 +6049,33 @@ const settlesPerson = (
  * rule 8).
  * Returns whether it settled.
  */
+const countStaleRefusals = function countStaleRefusals(
+	batch: readonly QueuedAct[],
+	response: V3CommandsResponse
+): {
+	readonly staleRefused: number;
+	readonly staleRefusedNonRestrictive: number;
+} {
+	let staleRefused = 0;
+	let staleRefusedNonRestrictive = 0;
+	for (const result of response.results) {
+		if (result.status !== 'refused' || result.code !== 'stale-view') {
+			continue;
+		}
+		const act = batch.find(
+			(a) => a.command.idempotencyKey === result.idempotencyKey
+		);
+		if (act === undefined) {
+			continue;
+		}
+		staleRefused += 1;
+		if (!isRestrictive(act)) {
+			staleRefusedNonRestrictive += 1;
+		}
+	}
+	return { staleRefused, staleRefusedNonRestrictive };
+};
+
 const settleBatch = function settleBatch(
 	core: Core,
 	tx: OutboxTx,
@@ -6056,7 +6083,11 @@ const settleBatch = function settleBatch(
 	sent: InFlight,
 	response: V3CommandsResponse,
 	bodyRetries: Map<string, number>
-): boolean {
+): {
+	readonly settled: boolean;
+	readonly staleRefused: number;
+	readonly staleRefusedNonRestrictive: number;
+} {
 	const stored = readRecord(core);
 	syncStored(core, tx.clearGen, stored);
 	if (
@@ -6065,7 +6096,11 @@ const settleBatch = function settleBatch(
 		clearedSince(core, sent)
 	) {
 		diagnostic(core, 'response-dropped');
-		return false;
+		return {
+			settled: false,
+			staleRefused: 0,
+			staleRefusedNonRestrictive: 0,
+		};
 	}
 	const { batch } = sent;
 	if (sent.bodyHash !== undefined) {
@@ -6075,6 +6110,10 @@ const settleBatch = function settleBatch(
 	for (const hash of retryHashes) {
 		core.sentBodies.delete(hash);
 	}
+	const { staleRefused, staleRefusedNonRestrictive } = countStaleRefusals(
+		batch,
+		response
+	);
 	const current = currentGen(core, tx, stored);
 	const { detached } = core.outbox;
 	// An answer only this tab holds takes no generation of its own: one above storage's would hide the next
@@ -6130,7 +6169,7 @@ const settleBatch = function settleBatch(
 		core,
 		batch.map((a) => a.envelopeHash)
 	);
-	return true;
+	return { settled: true, staleRefused, staleRefusedNonRestrictive };
 };
 
 /**
@@ -6445,6 +6484,39 @@ const refreshMovedRelease = async function refreshMovedRelease(
 	await refresh(core);
 };
 
+const refreshAfterBatch = async function refreshAfterBatch(
+	core: Core,
+	fence: Fence,
+	sent: InFlight,
+	response: V3CommandsResponse,
+	outcome: {
+		readonly staleRefused: number;
+		readonly staleRefusedNonRestrictive: number;
+	},
+	loop: SendErrorLoop,
+	refreshedArtifacts: Set<string>
+): Promise<void> {
+	if (outcome.staleRefusedNonRestrictive > 0) {
+		core.staleRejections += outcome.staleRefusedNonRestrictive;
+		if (!core.disposed) {
+			notify(core);
+		}
+	}
+	await refreshMovedRelease(core, response.currentArtifact, refreshedArtifacts);
+	if (
+		outcome.staleRefused > 0 &&
+		response.currentArtifact === undefined &&
+		loop.staleRetries < MAX_STALE_VIEW_RETRIES &&
+		!clearedSince(core, sent) &&
+		!core.disposed &&
+		fence.held()
+	) {
+		loop.staleRetries += 1;
+		core.transport?.invalidate?.();
+		await refresh(core);
+	}
+};
+
 /**
  * Sends this session's due batches one at a time, in queue order (FIFO per
  * stream, §3.7 rule 2). Acts of another subject, property or mode wait for
@@ -6525,16 +6597,20 @@ const sendAll = async function sendAll(
 		// oxlint-disable-next-line no-await-in-loop -- One batch in flight (§3.7 rule 2).
 		const outcome = await transact(core, (tx) => ({
 			held: fence.held(),
-			settled: settleBatch(core, tx, fence, sent, response, bodyRetries),
+			...settleBatch(core, tx, fence, sent, response, bodyRetries),
 		}));
 		recompute(core, { persist: false });
 		if (!outcome.settled) {
 			return outcome.held;
 		}
 		// oxlint-disable-next-line no-await-in-loop -- Wait for the moved release before sending any next batch.
-		await refreshMovedRelease(
+		await refreshAfterBatch(
 			core,
-			response.currentArtifact,
+			fence,
+			sent,
+			response,
+			outcome,
+			loop,
 			refreshedArtifacts
 		);
 	}
@@ -7223,11 +7299,9 @@ const handleStaleViewBatch = async function handleStaleViewBatch(
 	error: ConsentRequestError,
 	loop: SendErrorLoop
 ): Promise<'continue' | 'done' | 'lost'> {
-	const restrictive: QueuedAct[] = [];
 	let staleShown: QueuedActView | null = null;
 	let rejectedNonRestrictive = 0;
 	const held = await transact(core, (tx) => {
-		restrictive.length = 0;
 		staleShown = null;
 		rejectedNonRestrictive = 0;
 		syncStored(core, tx.clearGen, readRecord(core));
@@ -7243,9 +7317,7 @@ const handleStaleViewBatch = async function handleStaleViewBatch(
 				const key = act.command.idempotencyKey;
 				rejectAct(core, tx, act, 'stale-view');
 				core.alone.delete(key);
-				if (isRestrictive(act)) {
-					restrictive.push(act);
-				} else {
+				if (!isRestrictive(act)) {
 					rejectedNonRestrictive += 1;
 				}
 			}
@@ -7287,9 +7359,6 @@ const handleStaleViewBatch = async function handleStaleViewBatch(
 		fence.held()
 	) {
 		loop.staleRetries += 1;
-		if (restrictive.length > 0) {
-			await rebuildRestrictiveActs(core, restrictive);
-		}
 		next = 'continue';
 	}
 	if (rejectedNonRestrictive > 0) {

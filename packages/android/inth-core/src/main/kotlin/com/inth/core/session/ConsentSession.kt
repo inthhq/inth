@@ -1951,17 +1951,32 @@ public class ConsentSession(
 					}
 				}
 
+				var staleRefusedInBatch = 0
 				val viewAfterSettle = synchronized(stateLock) {
 					if (resets != sentResets || request.subjectId != subjectIdValue) {
 						diagnostic("response-dropped", null)
 						return
 					}
-					settleBatchLocked(batch, bodyHash, sentIdentity, response, bodyRetries)
+					val (staleRefused, staleNonRestrictive) = settleBatchLocked(batch, bodyHash, sentIdentity, response, bodyRetries)
+					staleRefusedInBatch = staleRefused
+					if (staleNonRestrictive > 0) {
+						staleRejectionsValue += staleNonRestrictive
+					}
 					recomputeLocked(persist = true)
 				}
 				notifyListeners(viewAfterSettle)
 				dispatchPendingImpressions()
 				refreshMovedRelease(response.currentArtifact, refreshedArtifacts)
+				if (staleRefusedInBatch > 0 && response.currentArtifact == null) {
+					val shouldRefresh = synchronized(stateLock) {
+						!disposed && resets == sentResets && staleRetries < MAX_STALE_VIEW_RETRIES
+					}
+					if (shouldRefresh) {
+						staleRetries += 1
+						transport?.invalidate()
+						refresh()
+					}
+				}
 			}
 		}
 	}
@@ -2055,7 +2070,7 @@ public class ConsentSession(
 		sentIdentity: String?,
 		response: V3CommandsResponse,
 		bodyRetries: MutableMap<String, Int>,
-	) {
+	): Pair<Int, Int> {
 		if (bodyHash != null) {
 			sentBodies.add(bodyHash)
 		}
@@ -2073,10 +2088,18 @@ public class ConsentSession(
 			sentBodies.remove(h)
 		}
 
+		var staleRefused = 0
+		var staleNonRestrictive = 0
 		for (res in response.results) {
 			val act = batch.firstOrNull { it.command.idempotencyKey == res.idempotencyKey } ?: continue
 			when (res) {
 				is V3CommandResult.Refused -> {
+					if (res.code == "stale-view") {
+						staleRefused += 1
+						if (!isRestrictive(act)) {
+							staleNonRestrictive += 1
+						}
+					}
 					val wantsBody = res.code == "envelope_required" && act.envelopeHash != null
 					if (wantsBody && act.envelopeHash in retryHashes) {
 						outbox.update(act.command.idempotencyKey) { it.copy(status = QueuedActStatus.QUEUED) }
@@ -2126,6 +2149,7 @@ public class ConsentSession(
 
 		outbox.prune { isMirrored(it) }
 		outbox.releaseUnusedBodies(batch.map { it.envelopeHash })
+		return staleRefused to staleNonRestrictive
 	}
 
 	private fun handleSendError(
@@ -2140,7 +2164,6 @@ public class ConsentSession(
 	): SendErrorOutcome {
 		// 1. 422 stale-view (e.g. moved release)
 		if (isStaleViewError(error)) {
-			val restrictive = ArrayList<QueuedAct>()
 			var rejectedNonRestrictive = 0
 			var staleShown: QueuedActView? = null
 			synchronized(stateLock) {
@@ -2149,7 +2172,7 @@ public class ConsentSession(
 				for (act in batch) {
 					rejectActLocked(act, "stale-view")
 					alone.remove(act.command.idempotencyKey)
-					if (isRestrictive(act)) restrictive.add(act) else rejectedNonRestrictive += 1
+					if (!isRestrictive(act)) rejectedNonRestrictive += 1
 				}
 				outbox.releaseUnusedBodies(batch.map { it.envelopeHash })
 				staleShown = batch.firstOrNull()?.shown
@@ -2173,9 +2196,6 @@ public class ConsentSession(
 				val refreshed = v != null && !policiesUnconfigured &&
 					(v.hashes.artifact != staleShown!!.artifact || v.hashes.policy != staleShown!!.policy)
 				if (refreshed && staleRetries < MAX_STALE_VIEW_RETRIES && !disposed) {
-					if (restrictive.isNotEmpty()) {
-						rebuildRestrictiveActsLocked(restrictive, freshSubject = false)
-					}
 					shouldContinue = true
 				}
 				if (rejectedNonRestrictive > 0) {

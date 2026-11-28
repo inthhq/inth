@@ -1067,7 +1067,7 @@ export const buildSessionParityCases =
 			cases.push(r.finish());
 		}
 
-		// 9. Moved release (422 stale-view -> refresh -> rebuild restrictive act)
+		// 9. Moved release on restrictive press (accepted against old release with currentArtifact -> refreshes /init without rebuilding)
 		{
 			const r = createCaseRunner('moved-release', consentScenario, {
 				autoFlush: false,
@@ -1098,6 +1098,30 @@ export const buildSessionParityCases =
 					r.backend.publish(artifactFor(consentScenarioV2));
 				}
 			);
+			await r.step({ type: 'flush' });
+			cases.push(r.finish());
+		}
+
+		// 9c. Moved release on mixed save (refusal recorded against old release, grant refused as stale-view, staleRejections increments, /init refetched)
+		{
+			const r = createCaseRunner('moved-release-mixed', consentScenario, {
+				autoFlush: false,
+				place: 'XT',
+			});
+			await r.step({ type: 'start' });
+			await r.step({
+				control: 'purpose:measurement',
+				type: 'set',
+				value: false,
+			});
+			await r.step({
+				control: 'purpose:marketing',
+				type: 'set',
+				value: true,
+			});
+			await r.step({ source: 'dialog', type: 'save' }, () => {
+				r.backend.publish(artifactFor(consentScenarioV2));
+			});
 			await r.step({ type: 'flush' });
 			cases.push(r.finish());
 		}
