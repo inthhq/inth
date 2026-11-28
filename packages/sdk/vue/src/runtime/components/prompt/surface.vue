@@ -34,6 +34,7 @@ import {
 	computed,
 	h,
 	inject,
+	nextTick,
 	onBeforeUnmount,
 	onMounted,
 	provide,
@@ -42,7 +43,6 @@ import {
 	Teleport,
 	useId,
 	watch,
-	watchEffect,
 } from 'vue';
 
 import { useConsentConfig } from '../../composables/config';
@@ -209,12 +209,15 @@ watch(
 	{ flush: 'sync' }
 );
 
-watchEffect((onCleanup) => {
-	const controller = liveEnvelope.value?.controller;
-	if (phase.value === 'shown' && controller) {
-		onCleanup(controller.mountBanner());
-	}
-});
+watch(
+	[() => phase.value === 'shown', () => liveEnvelope.value?.controller],
+	([open, controller], _previous, onCleanup) => {
+		if (open && controller) {
+			onCleanup(controller.mountBanner());
+		}
+	},
+	{ immediate: true }
+);
 
 const rootRef = ref<HTMLElement | null>(null);
 const shellRef = ref<HTMLElement | null>(null);
@@ -419,21 +422,31 @@ watch(
 );
 
 watch(
-	[blocking, rootRef, shellRef],
+	[blocking, mounted, rootRef, shellRef],
 	(_value, _previous, onCleanup) => {
-		const root = rootRef.value;
-		const shell = shellRef.value;
-		if (!(blocking.value && root && shell)) {
+		if (!(blocking.value && mounted.value)) {
 			return;
 		}
-		const release = attachPageBlock(root);
-		const untrap = attachTopLayerTrap(shell, {
-			initialFocus: cardRef.value ?? 'first-tabbable',
-		});
+		let cancelled = false;
+		let release: (() => void) | undefined;
+		let untrap: (() => void) | undefined;
 		onCleanup(() => {
-			untrap();
-			release();
+			cancelled = true;
+			untrap?.();
+			release?.();
 		});
+		void (async () => {
+			await nextTick();
+			const root = rootRef.value;
+			const shell = shellRef.value;
+			if (cancelled || !(blocking.value && root && shell)) {
+				return;
+			}
+			release = attachPageBlock(root);
+			untrap = attachTopLayerTrap(shell, {
+				initialFocus: cardRef.value ?? 'first-tabbable',
+			});
+		})();
 	},
 	{ flush: 'post', immediate: true }
 );

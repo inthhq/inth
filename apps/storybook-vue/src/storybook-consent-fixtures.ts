@@ -130,7 +130,7 @@ const syncInitialState = function syncInitialState(
 };
 
 const placeLinksInOrder = function placeLinksInOrder(host: HTMLElement): void {
-	if (host.contains(document.activeElement)) {
+	if (!host.firstElementChild || host.contains(document.activeElement)) {
 		return;
 	}
 	const trigger =
