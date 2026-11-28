@@ -153,6 +153,7 @@ const sessionRow = function sessionRow(row: SurfaceRowView): VNode | null {
 				class: sessionStyle(accordionStyles.item),
 				'data-disabled': row.disabled ? '' : undefined,
 				'data-slot': 'preference-item-root',
+				'data-state': 'closed',
 				'data-testid': `consent-widget-accordion-item-${row.id}`,
 				key: row.id,
 			}
