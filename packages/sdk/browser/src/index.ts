@@ -16,7 +16,6 @@
  * ```
  */
 
-
 import { createConsentClient as createClient } from './client';
 import type {
 	ConsentClient,

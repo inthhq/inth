@@ -12,7 +12,9 @@
 	const optOutSeed = $derived<StorybookOptOutSeedKind>(
 		kind === 'not-opted-out' ? 'none' : kind
 	);
-	const optOutLink = $derived(kind === 'gpc' ? 'privacy-choices' : 'do-not-sell');
+	const optOutLink = $derived(
+		kind === 'gpc' ? 'privacy-choices' : 'do-not-sell'
+	);
 </script>
 
 <StorybookConsentProvider

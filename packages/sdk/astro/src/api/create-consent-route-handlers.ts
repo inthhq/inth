@@ -17,10 +17,7 @@ import {
 	trimPathSlashes,
 } from '@inth/sdk/server';
 import type { ManifestFetch } from '@inth/sdk/server';
-import {
-	createManifestTransport,
-	trimTrailingSlash,
-} from '@inth/sdk/session';
+import { createManifestTransport, trimTrailingSlash } from '@inth/sdk/session';
 import type { FetchLike } from '@inth/sdk/session';
 
 import type { InthResolvedOptions } from '../inth-options.model';

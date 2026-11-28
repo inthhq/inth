@@ -76,7 +76,9 @@ export const useConsentConfig =
 			const theme = mergePolicyAppearanceTheme(
 				applyExperimentTheme(
 					config.theme,
-					context?.ownsKernel ? context.experimentDefinition : config.experiment,
+					context?.ownsKernel
+						? context.experimentDefinition
+						: config.experiment,
 					assignment.value
 				),
 				policyAppearance.value

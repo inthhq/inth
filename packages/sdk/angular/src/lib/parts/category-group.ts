@@ -92,7 +92,6 @@ export interface OpenVendorsRequest {
 	readonly opener: string;
 }
 
-
 export { vendorOpenerKey };
 
 /** Text a row shows, with `lang` and `dir` when it is in another language than the surface (§5.4). */

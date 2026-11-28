@@ -18,7 +18,6 @@ import {
 	snapshot as generatedSnapshot,
 } from '@inth/sdk/generated';
 import type { ConsentMode, HostedMode, ManifestMode } from '@inth/sdk/modes';
-import type { TestingMode } from './testing';
 import type { ConsentManifest } from '@inth/sdk/schema/types';
 import {
 	normalizeRoutePrefix,
@@ -46,6 +45,7 @@ import {
 } from './consent-request/consent-request-inputs.model';
 import { handledRequestFor } from './consent-request/handled-request-for';
 import { isPrerendering } from './consent-request/is-prerendering';
+import type { TestingMode } from './testing';
 
 type Awaitable<Value> = Promise<Value> | Value;
 

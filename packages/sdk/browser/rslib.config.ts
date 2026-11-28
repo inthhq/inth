@@ -90,9 +90,7 @@ const scriptTagLib = function scriptTagLib(name: string, entry: string) {
 								]
 							: []),
 						...(IAB_BUNDLES.has(name) ? [] : [iabBundleBoundary()]),
-						...(HOSTED_BUNDLES.has(name)
-							? [modeBundleBoundary('hosted')]
-							: []),
+						...(HOSTED_BUNDLES.has(name) ? [modeBundleBoundary('hosted')] : []),
 						...(name === 'inth.session' ? [modeBundleBoundary('session')] : []),
 						...(PRODUCTION_BUNDLES.has(name)
 							? [modeBundleBoundary('production')]

@@ -125,7 +125,9 @@ export const devToolsFlow: PlayFunction = async (context) => {
 		}
 	});
 	await userEvent.click(panel.getByRole('tab', { name: 'Events' }));
-	expect(root.textContent).toMatch(/command:save:completed|permissions:changed/u);
+	expect(root.textContent).toMatch(
+		/command:save:completed|permissions:changed/u
+	);
 	await userEvent.click(panel.getByRole('button', { name: 'Clear events' }));
 	expect(root.textContent).not.toMatch(
 		/command:save:completed|permissions:changed/u

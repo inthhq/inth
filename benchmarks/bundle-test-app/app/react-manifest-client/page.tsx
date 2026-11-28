@@ -78,36 +78,36 @@ const ReactManifestClientPage = () => (
 			scripts: DEMO_SCRIPTS,
 		}}
 	>
-			<ConsentDraftProvider>
-				<main
-					style={{
-						fontFamily: 'system-ui, -apple-system, sans-serif',
-						margin: '0 auto',
-						maxWidth: 960,
-						padding: '2rem',
-					}}
-				>
-					<h1 style={{ marginTop: 0 }}>inth live test harness</h1>
-					<p style={{ color: '#555', lineHeight: 1.5 }}>
-						Check/uncheck a category to stage your choice. Click{' '}
-						<strong>Save</strong> to commit to the kernel — only then do scripts
-						actually load/unload. <strong>Reset</strong> discards the draft.
-						This is the &quot;preference center&quot; UX pattern; the banner
-						buttons (Accept All / Reject All) commit immediately.
-					</p>
+		<ConsentDraftProvider>
+			<main
+				style={{
+					fontFamily: 'system-ui, -apple-system, sans-serif',
+					margin: '0 auto',
+					maxWidth: 960,
+					padding: '2rem',
+				}}
+			>
+				<h1 style={{ marginTop: 0 }}>inth live test harness</h1>
+				<p style={{ color: '#555', lineHeight: 1.5 }}>
+					Check/uncheck a category to stage your choice. Click{' '}
+					<strong>Save</strong> to commit to the kernel — only then do scripts
+					actually load/unload. <strong>Reset</strong> discards the draft. This
+					is the &quot;preference center&quot; UX pattern; the banner buttons
+					(Accept All / Reject All) commit immediately.
+				</p>
 
-					<Suspense fallback={null}>
-						<Diagnostics scripts={DEMO_SCRIPTS} />
-					</Suspense>
-				</main>
-				<ConsentBanner
-					title="We value your privacy"
-					description={BANNER_DESCRIPTION}
-				/>
-				<ConsentDialog />
-				<ConsentWidget />
-			</ConsentDraftProvider>
-		</InthProvider>
+				<Suspense fallback={null}>
+					<Diagnostics scripts={DEMO_SCRIPTS} />
+				</Suspense>
+			</main>
+			<ConsentBanner
+				title="We value your privacy"
+				description={BANNER_DESCRIPTION}
+			/>
+			<ConsentDialog />
+			<ConsentWidget />
+		</ConsentDraftProvider>
+	</InthProvider>
 );
 
 export default ReactManifestClientPage;

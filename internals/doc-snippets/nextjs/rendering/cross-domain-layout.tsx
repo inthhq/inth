@@ -17,7 +17,9 @@ export default async function RootLayout({ children }) {
 	const tokenResult = sessionUser
 		? await inth.users.createIdentityToken({ externalId: sessionUser.id })
 		: null;
-	const identityToken = tokenResult?.error ? undefined : tokenResult?.data.token;
+	const identityToken = tokenResult?.error
+		? undefined
+		: tokenResult?.data.token;
 
 	const verifiedState =
 		sessionUser && identityToken && projectUrl

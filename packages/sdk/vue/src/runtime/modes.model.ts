@@ -180,7 +180,10 @@ const resolveManifestContract = (
 	if (!resolvedProjectUrl) {
 		throw missingProjectUrl('manifest', pkg);
 	}
-	const territory = resolveManifestTerritory(manifestOptions, options.overrides);
+	const territory = resolveManifestTerritory(
+		manifestOptions,
+		options.overrides
+	);
 	const cache = manifestOptions.snapshot
 		? new Map<string, V3Manifest>([
 				[trimTrailingSlash(resolvedProjectUrl), manifestOptions.snapshot],

@@ -130,8 +130,7 @@ export const useHeadlessIABConsentUI =
 						authority: iab.authority,
 						tcString: iab.tcString,
 					},
-					getState: () =>
-						(iabContext?.handle ?? beforeHandle)?.getState?.(),
+					getState: () => (iabContext?.handle ?? beforeHandle)?.getState?.(),
 					kernel,
 					save: async () => {
 						if (selection === 'accept') {

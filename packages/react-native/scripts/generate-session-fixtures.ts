@@ -25,8 +25,19 @@ import {
 } from '@inth/policy-packs/testing';
 import type { Scenario } from '@inth/policy-packs/testing';
 import type { Pack } from '@inth/policy-packs/types';
-import { ConsentRequestError, createConsentSession, createSessionClock, RECORD_V4_KEY } from '@inth/sdk/session';
-import type { ConsentSession, ConsentSessionOptions, PressResult, SessionCapture, V2Transport } from '@inth/sdk/session';
+import {
+	ConsentRequestError,
+	createConsentSession,
+	createSessionClock,
+	RECORD_V4_KEY,
+} from '@inth/sdk/session';
+import type {
+	ConsentSession,
+	ConsentSessionOptions,
+	PressResult,
+	SessionCapture,
+	V2Transport,
+} from '@inth/sdk/session';
 
 import {
 	createFixtureBackend,
@@ -409,7 +420,7 @@ const createCaseRunner = function createCaseRunner(
 	const now = () => clock.ms;
 	const property =
 		options.property === undefined ? 'shop.example' : options.property;
-	const {subjectId} = options;
+	const { subjectId } = options;
 	const autoFlush = options.autoFlush ?? true;
 	const uuidPrefix = options.uuidPrefix ?? 'id';
 	const backend = createFixtureBackend({
@@ -712,12 +723,22 @@ const createCaseRunner = function createCaseRunner(
 		requestId: string | undefined,
 		requestIdFrom: string | undefined
 	): string =>
-		requestId ?? (requestIdFrom ? liftRequests.get(requestIdFrom) : undefined) ?? '';
+		requestId ??
+		(requestIdFrom ? liftRequests.get(requestIdFrom) : undefined) ??
+		'';
 
 	const runPressOrSaveAction = async (
 		action: Extract<
 			SessionParityAction,
-			{ type: 'press' | 'save' | 'dismiss' | 'acknowledge' | 'confirm' | 'cancel' }
+			{
+				type:
+					| 'press'
+					| 'save'
+					| 'dismiss'
+					| 'acknowledge'
+					| 'confirm'
+					| 'cancel';
+			}
 		>
 	): Promise<PressResult | undefined> => {
 		switch (action.type) {
@@ -985,28 +1006,28 @@ export const buildSessionParityCases =
 			let refuseOnce = true;
 			const r = createCaseRunner('refused-part', consentScenario, {
 				autoFlush: false,
-					onCommands: async (batch, forward) => {
-						if (refuseOnce) {
-							refuseOnce = false;
-							const [first, ...rest] = batch.commands;
-							if (first && rest.length > 0) {
-								// Apply rest normally, refuse first
-								const partial = await forward({ ...batch, commands: rest });
-								return {
-									results: [
-										{
-											code: 'invalid_command',
-											idempotencyKey: first.idempotencyKey,
-											status: 'refused',
-										},
-										...partial.results,
-									],
-									state: partial.state,
-								};
-							}
+				onCommands: async (batch, forward) => {
+					if (refuseOnce) {
+						refuseOnce = false;
+						const [first, ...rest] = batch.commands;
+						if (first && rest.length > 0) {
+							// Apply rest normally, refuse first
+							const partial = await forward({ ...batch, commands: rest });
+							return {
+								results: [
+									{
+										code: 'invalid_command',
+										idempotencyKey: first.idempotencyKey,
+										status: 'refused',
+									},
+									...partial.results,
+								],
+								state: partial.state,
+							};
 						}
-						return await forward(batch);
-					},
+					}
+					return await forward(batch);
+				},
 				place: 'XT',
 			});
 			await r.step({ type: 'start' });

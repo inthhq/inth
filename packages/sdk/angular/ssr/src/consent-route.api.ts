@@ -228,8 +228,7 @@ const territoryFromHeaders = (headers: Headers): string | null => {
 		return null;
 	}
 	const region =
-		headers.get('x-inth-region') ??
-		headers.get('x-vercel-ip-country-region');
+		headers.get('x-inth-region') ?? headers.get('x-vercel-ip-country-region');
 	const upper = country.toUpperCase();
 	return region ? `${upper}-${region.toUpperCase()}` : upper;
 };
@@ -601,11 +600,7 @@ export const createConsentRoute = function createConsentRoute(
 				request as Parameters<typeof createWebRequestFromNodeRequest>[0]
 			);
 			const answered = await answer(webRequest, () =>
-				readRequestForwarding(
-					webRequest,
-					trust,
-					request.socket?.remoteAddress
-				)
+				readRequestForwarding(webRequest, trust, request.socket?.remoteAddress)
 			);
 			if (!answered) {
 				next();

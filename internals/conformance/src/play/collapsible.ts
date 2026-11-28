@@ -1,5 +1,5 @@
-import { expect, userEvent, within } from 'storybook/test';
 import type { PlayFunction } from 'storybook/internal/types';
+import { expect, userEvent, within } from 'storybook/test';
 
 /**
  * Verifies collapsible toggle: click trigger toggles content open/closed.

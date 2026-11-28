@@ -1,12 +1,12 @@
 import type {
-	InthProviderMode,
-	InthProviderOptions as ReactProviderOptions,
-} from '@inth/react/provider';
-import type {
 	UseNetworkBlockerOptions,
 	UsePersistenceOptions,
 	UseScriptLoaderOptions,
 } from '@inth/react/module-hooks';
+import type {
+	InthProviderMode,
+	InthProviderOptions as ReactProviderOptions,
+} from '@inth/react/provider';
 import type {
 	KernelOverrides,
 	KernelUser,

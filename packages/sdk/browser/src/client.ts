@@ -41,7 +41,10 @@ const resolveMode = function resolveMode(
 	if (mode === undefined) {
 		return { name: 'hosted' };
 	}
-	if (typeof mode === 'function' && (mode as { kind?: unknown }).kind === 'hosted') {
+	if (
+		typeof mode === 'function' &&
+		(mode as { kind?: unknown }).kind === 'hosted'
+	) {
 		const factoryProjectUrl = (mode as { projectUrl?: unknown }).projectUrl;
 		return {
 			name: 'hosted',

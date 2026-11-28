@@ -1,5 +1,5 @@
-import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { PlayFunction } from 'storybook/internal/types';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 /**
  * Play functions for the design recipes the docs publish from each

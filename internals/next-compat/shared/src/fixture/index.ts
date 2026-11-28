@@ -1,3 +1,7 @@
+import {
+	resolvePolicyRules,
+	writePolicyResolutionWire,
+} from '@inth/sdk/engine';
 /**
  * In-process stand-in for the c15t backend.
  *
@@ -9,10 +13,6 @@
  * servers alike.
  */
 import type { ConsentManifest } from '@inth/sdk/schema/types';
-import {
-	resolvePolicyRules,
-	writePolicyResolutionWire,
-} from '@inth/sdk/engine';
 
 /**
  * The manifest payload returned by the compat fixture backend.

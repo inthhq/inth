@@ -53,7 +53,7 @@ const DENIED_BASE: Readonly<ConsentState> = Object.freeze({
 	necessary: true,
 });
 
-const keep = <Value,>(previous: Value, next: Value): Value =>
+const keep = <Value>(previous: Value, next: Value): Value =>
 	JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
 
 const displayedOf = (
@@ -147,7 +147,8 @@ const baselineVendors = (
 		const canToggle = vendor.disabled !== true;
 		const categoryAllowed =
 			typeof vendor.category === 'string' &&
-			snapshot.effectivePermissions[vendor.category as AllConsentNames] === true;
+			snapshot.effectivePermissions[vendor.category as AllConsentNames] ===
+				true;
 		const granted =
 			!canToggle ||
 			(!denied.has(vendor.id) &&
@@ -386,9 +387,10 @@ export const createSessionPreferenceDraft =
 				return null;
 			}
 			const hasOptional = categories?.some((cat) => cat !== 'necessary');
-			const allowed = hasOptional && categories
-				? snap.displayedCategories.filter((cat) => categories.includes(cat))
-				: snap.displayedCategories;
+			const allowed =
+				hasOptional && categories
+					? snap.displayedCategories.filter((cat) => categories.includes(cat))
+					: snap.displayedCategories;
 			const input: PreferenceDraftSaveInput = {};
 			for (const cat of allowed) {
 				if (cat !== 'necessary') {
@@ -456,7 +458,9 @@ export const createSessionPreferenceDraft =
 				stagedVendors.clear();
 				refresh();
 			},
-			async save(saveOptions: PreferenceDraftSaveOptions = {}): Promise<SaveResult> {
+			async save(
+				saveOptions: PreferenceDraftSaveOptions = {}
+			): Promise<SaveResult> {
 				const context: {
 					categories?: readonly AllConsentNames[];
 					uiSource?: PreferenceDraftSaveOptions['uiSource'];

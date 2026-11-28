@@ -20,10 +20,7 @@ import type {
 	KernelUser,
 	LocationResponse,
 } from '@inth/sdk/engine';
-import {
-	isSessionIABPolicy,
-	resolveSessionLocation,
-} from '@inth/sdk/session';
+import { isSessionIABPolicy, resolveSessionLocation } from '@inth/sdk/session';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
 import {
 	useCallback,

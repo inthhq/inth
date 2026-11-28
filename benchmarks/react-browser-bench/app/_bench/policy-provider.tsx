@@ -8,10 +8,10 @@ import {
 	hosted,
 } from '@inth/react';
 import type { InthProviderOptions } from '@inth/react';
-import type { WithProjectUrl } from '@inth/sdk/runtime';
 import { createConsentKernel, createV1HostedTransport } from '@inth/sdk/engine';
 import type { InitResponse } from '@inth/sdk/engine';
 import { createPersistence } from '@inth/sdk/modules/persistence';
+import type { WithProjectUrl } from '@inth/sdk/runtime';
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 

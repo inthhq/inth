@@ -10,8 +10,8 @@
  * @internal
  */
 
-import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import { pendingBootSnapshot } from '@inth/sdk/runtime/deferred-boot';
+import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import { firstPaintPayload } from '@inth/sdk/session';
 import type { FirstPaint, FirstPaintPayload } from '@inth/sdk/session';
 import type { ReactNode } from 'react';
@@ -37,9 +37,7 @@ const normalizeFirstPaint = (
 	if (!value) {
 		return undefined;
 	}
-	return 'gates' in value && 'init' in value
-		? firstPaintPayload(value)
-		: value;
+	return 'gates' in value && 'init' in value ? firstPaintPayload(value) : value;
 };
 
 const canDeferWithFirstPaint = (options: InthProviderOptions): boolean =>
@@ -110,7 +108,9 @@ export const createConsentProvider = function createConsentProvider(
 		return (
 			<DeferredConsentShell<EngineModule>
 				boot={{ s: deferPlan.pending }}
-				defer={deferPlan.hydrating && deferPlan.firstPaint.firstLayer !== 'none'}
+				defer={
+					deferPlan.hydrating && deferPlan.firstPaint.firstLayer !== 'none'
+				}
 				live={liveRootKey({ options })}
 				loadEngine={loadEngine}
 				options={{ ...options, firstPaint: deferPlan.firstPaint }}

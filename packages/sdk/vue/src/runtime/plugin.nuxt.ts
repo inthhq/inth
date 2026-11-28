@@ -181,9 +181,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 		const { colorScheme, theme, tokens } = config.value;
 		tokensCSS.value = generateTokensCSS(tokens, { colorScheme, theme });
 	};
-	const renderPolicyAppearance = async (
-		appearance: unknown
-	): Promise<void> => {
+	const renderPolicyAppearance = async (appearance: unknown): Promise<void> => {
 		if (!appearance) {
 			policyAppearanceCSS.value = '';
 			return;
@@ -326,9 +324,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 	if (SERVER_BUILD !== false && onServer) {
 		await Promise.all([
 			renderTokens(),
-			renderPolicyAppearance(
-				firstPaint?.init.policy.presentation.appearance
-			),
+			renderPolicyAppearance(firstPaint?.init.policy.presentation.appearance),
 		]);
 		const { createNuxtEngineContext } = await import('./deferred/engine');
 		context = await createNuxtEngineContext(engineInput());

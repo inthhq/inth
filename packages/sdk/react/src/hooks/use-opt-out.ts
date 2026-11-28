@@ -50,7 +50,10 @@ export const useOptOut = function useOptOut(): (context?: {
 			const result = await kernel.commands.optOut({
 				uiSource: context?.uiSource ?? before.activeUI,
 			});
-			if (!beforeState.available || (!result.ok && result.reason === 'not-available')) {
+			if (
+				!beforeState.available ||
+				(!result.ok && result.reason === 'not-available')
+			) {
 				closeOptOutConfirmation(kernel);
 				showConsentSurface(kernel, 'dialog');
 				return result;

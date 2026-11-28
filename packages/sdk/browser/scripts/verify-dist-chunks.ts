@@ -137,7 +137,11 @@ const unwrapGetterBody = (node: unknown): AstNode | null => {
 		}
 		if (body.type === 'BlockStatement') {
 			for (const stmt of (body.body as unknown[]) ?? []) {
-				if (isNode(stmt) && stmt.type === 'ReturnStatement' && isNode(stmt.argument)) {
+				if (
+					isNode(stmt) &&
+					stmt.type === 'ReturnStatement' &&
+					isNode(stmt.argument)
+				) {
 					return stmt.argument;
 				}
 			}
@@ -147,7 +151,11 @@ const unwrapGetterBody = (node: unknown): AstNode | null => {
 	}
 	if (node.type === 'FunctionExpression' && isNode(node.body)) {
 		for (const stmt of (node.body.body as unknown[]) ?? []) {
-			if (isNode(stmt) && stmt.type === 'ReturnStatement' && isNode(stmt.argument)) {
+			if (
+				isNode(stmt) &&
+				stmt.type === 'ReturnStatement' &&
+				isNode(stmt.argument)
+			) {
 				return stmt.argument;
 			}
 		}

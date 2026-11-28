@@ -30,7 +30,10 @@ import type { OwnedSessionRuntime } from '../create-owned-runtime';
 import type { InthResolvedOptions } from '../inth-options';
 import { firstPaintToSnapshot } from '../session-first-paint';
 import type { ConsentBoot } from './consent-boot.model';
-import { DIALOG_ROOT, scheduleDeferredEngine } from './schedule-deferred-engine';
+import {
+	DIALOG_ROOT,
+	scheduleDeferredEngine,
+} from './schedule-deferred-engine';
 
 /** Builds the policies session engine runtime. @internal */
 export type EngineFactory = () => OwnedSessionRuntime;
@@ -116,7 +119,8 @@ export const createDeferredRuntime = function createDeferredRuntime(
 		: Object.freeze({
 				...pendingBootSnapshot({
 					consentCategories: initialOpts.consentCategories,
-					gpc: typeof navigator !== 'undefined' && hasGlobalPrivacyControlSignal(),
+					gpc:
+						typeof navigator !== 'undefined' && hasGlobalPrivacyControlSignal(),
 					overrides: initialOpts.overrides,
 				}),
 				contract: 2 as const,
@@ -307,9 +311,9 @@ export const createDeferredRuntime = function createDeferredRuntime(
 			if (engine) {
 				return engine.iab;
 			}
-			return handle.kernel.getSnapshot().policy?.adapters?.some(
-				(a) => a.kind === 'iab-tcf'
-			)
+			return handle.kernel
+				.getSnapshot()
+				.policy?.adapters?.some((a) => a.kind === 'iab-tcf')
 				? earlyIAB
 				: null;
 		},

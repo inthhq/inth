@@ -1,5 +1,5 @@
-import { expect, within } from 'storybook/test';
 import type { PlayFunction } from 'storybook/internal/types';
+import { expect, within } from 'storybook/test';
 
 /**
  * Verifies button renders with correct element type and attributes.

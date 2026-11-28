@@ -155,64 +155,64 @@ const consentScenario = (
 								},
 							]
 						: []),
-				...(extra.rejectOnFirstLayer
-					? [
-							{
-								id: 'reject-first',
-								sources: ['law'],
-								value: { rejectOnFirstLayer: true },
-							},
-						]
-					: []),
-				...(extra.onClose
-					? [
-							{
-								id: 'on-close',
-								sources: ['law'],
-								value: { onClose: extra.onClose },
-							},
-						]
-					: []),
-				...(extra.refusalMin
-					? [
-							{
-								id: 'refusal-min',
-								sources: ['law'],
-								value: { refusalMin: extra.refusalMin },
-							},
-						]
-					: []),
-			],
-			id: 'xt',
-			interpretations: [accessesDevice()],
-		}),
-	],
-	presentation: extra.close
-		? [{ close: true, container: { position: 'start', type: 'card' } }]
-		: undefined,
-	services: [
-		{
-			facts: { accessesDevice: true },
-			id: 'stats',
-			purpose: 'measurement',
-			vendor: 'acme',
-		},
-		{
-			facts: { accessesDevice: true },
-			id: 'ads',
-			purpose: 'marketing',
-			vendor: 'acme',
-		},
-		...(extra.revisionTag
-			? [
-					{
-						facts: { accessesDevice: true },
-						id: extra.revisionTag,
-						purpose: 'experience' as const,
-						vendor: 'acme',
-					},
-				]
-			: []),
+					...(extra.rejectOnFirstLayer
+						? [
+								{
+									id: 'reject-first',
+									sources: ['law'],
+									value: { rejectOnFirstLayer: true },
+								},
+							]
+						: []),
+					...(extra.onClose
+						? [
+								{
+									id: 'on-close',
+									sources: ['law'],
+									value: { onClose: extra.onClose },
+								},
+							]
+						: []),
+					...(extra.refusalMin
+						? [
+								{
+									id: 'refusal-min',
+									sources: ['law'],
+									value: { refusalMin: extra.refusalMin },
+								},
+							]
+						: []),
+				],
+				id: 'xt',
+				interpretations: [accessesDevice()],
+			}),
+		],
+		presentation: extra.close
+			? [{ close: true, container: { position: 'start', type: 'card' } }]
+			: undefined,
+		services: [
+			{
+				facts: { accessesDevice: true },
+				id: 'stats',
+				purpose: 'measurement',
+				vendor: 'acme',
+			},
+			{
+				facts: { accessesDevice: true },
+				id: 'ads',
+				purpose: 'marketing',
+				vendor: 'acme',
+			},
+			...(extra.revisionTag
+				? [
+						{
+							facts: { accessesDevice: true },
+							id: extra.revisionTag,
+							purpose: 'experience' as const,
+							vendor: 'acme',
+						},
+					]
+				: []),
 		],
 	};
 	if (extra.reaskAfter) {
@@ -1813,10 +1813,8 @@ export const buildSessionParityDocument =
 			});
 			r.overrideInit = () => Promise.reject(new TypeError('offline'));
 			await r.step('start', undefined, () => r.session.start());
-			await r.step(
-				'press',
-				{ control: 'accept-all', source: 'banner' },
-				() => r.session.press('accept-all', { source: 'banner' })
+			await r.step('press', { control: 'accept-all', source: 'banner' }, () =>
+				r.session.press('accept-all', { source: 'banner' })
 			);
 			r.overrideInit = null;
 			await r.step('setLanguage', { language: 'en' }, () =>

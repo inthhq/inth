@@ -552,7 +552,10 @@ const createClient = function createClient(
 				if (!disposed) {
 					unhideEarlyTap();
 					armSurfaceTapRetry(() => startSurfaces(session));
-					console.warn('@inth/astro: the consent banner failed to load.', error);
+					console.warn(
+						'@inth/astro: the consent banner failed to load.',
+						error
+					);
 				}
 				return null;
 			}

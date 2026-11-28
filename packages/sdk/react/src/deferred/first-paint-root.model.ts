@@ -1,15 +1,3 @@
-/**
- * Policies-session helpers shared by `root-engine.tsx` on the server and in
- * the browser:
- * - contract-2 stored-choice check for returning visitors whose engine can
- *   wait for the page's priority images;
- * - read-only render-time decision for preloading `@inth/sdk/modules/script-loader`;
- * - streamed-state transport that holds `/init` until a streamed `state`
- *   promise settles without suspending page children.
- *
- * @internal
- */
-import type { InthProviderMode } from '../provider';
 import type {
 	AllConsentNames,
 	HasCondition,
@@ -31,6 +19,19 @@ import type {
 } from '@inth/sdk/session';
 import { createSessionTestingTransport } from '@inth/sdk/testing';
 
+/**
+ * Policies-session helpers shared by `root-engine.tsx` on the server and in
+ * the browser:
+ * - contract-2 stored-choice check for returning visitors whose engine can
+ *   wait for the page's priority images;
+ * - read-only render-time decision for preloading `@inth/sdk/modules/script-loader`;
+ * - streamed-state transport that holds `/init` until a streamed `state`
+ *   promise settles without suspending page children.
+ *
+ * @internal
+ */
+import type { InthProviderMode } from '../provider';
+
 const PURPOSES: readonly AllConsentNames[] = [
 	'necessary',
 	'functionality',
@@ -49,7 +50,10 @@ const DEFAULT_V3_STORAGE_NAMES = [
 
 const v3NamesFor = (storageConfig: StorageConfig | undefined): string[] => {
 	const custom = storageConfig?.storageKey;
-	if (!custom || (DEFAULT_V3_STORAGE_NAMES as readonly string[]).includes(custom)) {
+	if (
+		!custom ||
+		(DEFAULT_V3_STORAGE_NAMES as readonly string[]).includes(custom)
+	) {
 		return [...DEFAULT_V3_STORAGE_NAMES];
 	}
 	return [custom, ...DEFAULT_V3_STORAGE_NAMES];
@@ -82,7 +86,9 @@ const isConditionOpen = (
 		return false;
 	}
 	if ('and' in condition) {
-		const parts = Array.isArray(condition.and) ? condition.and : [condition.and];
+		const parts = Array.isArray(condition.and)
+			? condition.and
+			: [condition.and];
 		return (
 			parts.length > 0 &&
 			parts.every((part) => isConditionOpen(part, open, operations))
@@ -149,7 +155,10 @@ const readBrowserCookie = (name: string): string | null => {
 	return null;
 };
 
-const cookieField = (cookieValue: string, field: string): string | undefined => {
+const cookieField = (
+	cookieValue: string,
+	field: string
+): string | undefined => {
 	const prefix = `${field}=`;
 	for (const part of cookieValue.split('&')) {
 		if (part.startsWith(prefix)) {
@@ -184,7 +193,10 @@ const hasLegacyBrowserRecord = (
 	return false;
 };
 
-const isStoredV4NewerThanCookie = (raw: string, cookieValue: string): boolean => {
+const isStoredV4NewerThanCookie = (
+	raw: string,
+	cookieValue: string
+): boolean => {
 	const rec = JSON.parse(raw) as {
 		revision?: string;
 		decisions?: Record<string, { at?: string }>;
@@ -241,7 +253,8 @@ const isBrowserStateStale = (
 		const raw = localStorage.getItem(paint.cookie.name);
 		if (paint.cookie.value === null) {
 			return (
-				raw !== null || hasLegacyBrowserRecord(paint, persistence, storageConfig)
+				raw !== null ||
+				hasLegacyBrowserRecord(paint, persistence, storageConfig)
 			);
 		}
 		return raw !== null && isStoredV4NewerThanCookie(raw, paint.cookie.value);

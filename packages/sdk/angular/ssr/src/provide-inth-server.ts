@@ -226,7 +226,7 @@ const resolveBackendTarget = function resolveBackendTarget(
 	options: InthServerOptions,
 	request: Request | null
 ): { backendURL: string; fetch: FetchLike } | null {
-	const {route} = options;
+	const { route } = options;
 	if (route && !isAbsoluteUrl(projectUrl)) {
 		if (isOwnRoutePath(projectUrl, route.routePrefix)) {
 			const localFetch: ManifestFetch = route.localFetchFor(request);
@@ -340,7 +340,13 @@ const buildServerTransport = function buildServerTransport(
 	}
 	const { mode } = provider;
 	if (mode?.type === 'testing') {
-		return buildTestingServerTransport(provider, mode, options, request, shared);
+		return buildTestingServerTransport(
+			provider,
+			mode,
+			options,
+			request,
+			shared
+		);
 	}
 	if (shared) {
 		return null;
@@ -415,7 +421,10 @@ const resolveServerFirstPaint = async function resolveServerFirstPaint(
 	if (firstPaintInput?.state && !shared) {
 		paintOptions.state = firstPaintInput.state;
 	}
-	const paint = await withTimeout(resolvePaint(paintOptions), options.timeoutMs);
+	const paint = await withTimeout(
+		resolvePaint(paintOptions),
+		options.timeoutMs
+	);
 	return ɵtoFirstPaintBoot(paint, { now });
 };
 

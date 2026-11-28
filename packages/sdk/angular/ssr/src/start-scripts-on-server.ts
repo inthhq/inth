@@ -2,7 +2,10 @@
  * Starts the scripts a server render allows before the app hydrates, based
  * on the policies session's first-paint gates (`contractTwoStartPlan`).
  */
-import type { InthProviderOptions, ɵSessionFirstPaintBoot as SessionFirstPaintBoot } from '@inth/angular';
+import type {
+	InthProviderOptions,
+	ɵSessionFirstPaintBoot as SessionFirstPaintBoot,
+} from '@inth/angular';
 import { ɵbootToFirstPaintPayload as bootToFirstPaintPayload } from '@inth/angular';
 import { SAFE_NONCE } from '@inth/sdk/server';
 

@@ -673,7 +673,8 @@ export const InthProvider = (props: InthProviderProps) => {
 	);
 	const snapshotAppearance = useSyncExternalStore(
 		(listener) => kernel.subscribe(listener),
-		() => kernel.getSnapshot().policy?.appearance as PolicyAppearance | undefined,
+		() =>
+			kernel.getSnapshot().policy?.appearance as PolicyAppearance | undefined,
 		() =>
 			kernel.getServerSnapshot().policy?.appearance as
 				| PolicyAppearance

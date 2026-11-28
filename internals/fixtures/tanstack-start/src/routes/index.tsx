@@ -6,7 +6,10 @@ import {
 	useModel,
 	useSetActiveUI,
 } from '@inth/tanstack-start';
-import { useConsentSession, useFirstLayer } from '@inth/tanstack-start/headless';
+import {
+	useConsentSession,
+	useFirstLayer,
+} from '@inth/tanstack-start/headless';
 import { createFileRoute } from '@tanstack/react-router';
 
 import { IabSurfaces } from '../demo/iab-surfaces';

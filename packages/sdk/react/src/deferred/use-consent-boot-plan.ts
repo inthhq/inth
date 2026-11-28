@@ -13,7 +13,10 @@
 import type { ConsentSnapshot } from '@inth/sdk/engine';
 import type { Script } from '@inth/sdk/modules/script-loader';
 import type { FirstPaintPayload } from '@inth/sdk/session';
-import { awaitsChoice, rootNeedsEngine } from '@inth/sdk/surface-actions/plain-scripts';
+import {
+	awaitsChoice,
+	rootNeedsEngine,
+} from '@inth/sdk/surface-actions/plain-scripts';
 import type { RootEngineInputs } from '@inth/sdk/surface-actions/plain-scripts';
 import { useLayoutEffect, useState } from 'react';
 

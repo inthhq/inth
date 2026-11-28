@@ -14,12 +14,12 @@
 import type { LocationResponse, OptOutRight } from '@inth/sdk-schema/types';
 
 import type { ConsentSnapshot, ResolvedVendor } from '../consent-kernel.model';
+import type { OptionalConsentCategory } from '../consent-record/types';
 import {
 	allConsentNames,
 	consentTypes as defaultConsentTypes,
 } from '../consent/consent-types';
 import type { AllConsentNames, ConsentType } from '../consent/consent-types';
-import type { OptionalConsentCategory } from '../consent-record/types';
 import type {
 	OptOutLock,
 	OptOutReceiptScope,

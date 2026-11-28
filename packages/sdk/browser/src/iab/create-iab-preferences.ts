@@ -134,8 +134,9 @@ export const createIABPreferences = (
 		for (const vendor of row.vendors) {
 			if (
 				!vendor.usesLegitimateInterest &&
-				Boolean(iabOf(client.getSnapshot())?.vendorConsents[String(vendor.id)]) !==
-					value
+				Boolean(
+					iabOf(client.getSnapshot())?.vendorConsents[String(vendor.id)]
+				) !== value
 			) {
 				handle.setVendorConsent(vendor.id, value);
 			}

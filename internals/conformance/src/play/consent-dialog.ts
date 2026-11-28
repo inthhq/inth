@@ -1,5 +1,5 @@
-import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { PlayFunction } from 'storybook/internal/types';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import {
 	assertDomContract,
@@ -151,9 +151,7 @@ export const dialogFocusManagement: PlayFunction = async () => {
 	);
 };
 
-const findRightOption = (
-	option: 'allow' | 'protect'
-): Promise<HTMLElement> =>
+const findRightOption = (option: 'allow' | 'protect'): Promise<HTMLElement> =>
 	waitFor(() => {
 		const button = document.body.querySelector<HTMLElement>(
 			`[data-testid="consent-dialog-card"] [data-right-option="${option}"], [data-testid="consent-dialog-right-option-sale-${option}"]`

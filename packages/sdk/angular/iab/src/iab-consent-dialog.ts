@@ -125,7 +125,9 @@ export class IABConsentDialog {
 
 	/** Whether the dialog can show: an IAB policy with IAB configured. */
 	readonly #applies = computed(
-		() => this.#consent.isIabPolicy() && this.#consent.iab()?.config.enabled === true
+		() =>
+			this.#consent.isIabPolicy() &&
+			this.#consent.iab()?.config.enabled === true
 	);
 	/** Whether the dialog shows. @internal */
 	protected readonly isOpen = computed(

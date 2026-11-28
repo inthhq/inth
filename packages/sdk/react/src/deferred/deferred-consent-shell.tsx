@@ -1143,8 +1143,8 @@ export const DeferredConsentShell = <EngineModule,>(
 
 	const hasFirstPaintSurface = Boolean(
 		options.firstPaint &&
-			'surface' in options.firstPaint &&
-			options.firstPaint.surface
+		'surface' in options.firstPaint &&
+		options.firstPaint.surface
 	);
 	let sessionStyleNode: ReactNode = null;
 	if (attachedStyle === undefined) {

@@ -26,7 +26,6 @@ import {
 import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
 import type { AllThemeKeys } from '@inth/sdk/ui/theme';
-
 import { rightsRowTestIds } from '@inth/sdk/ui/utils/surface-parts';
 import type {
 	RightsRowSurface,

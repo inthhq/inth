@@ -294,7 +294,10 @@ export const createFirstPaintSession = function createFirstPaintSession(
 		dismiss: refused,
 		envelope,
 		has: (target) =>
-			hasInFirstPaint(boot, target as HasTarget | HasCondition<AllConsentNames>),
+			hasInFirstPaint(
+				boot,
+				target as HasTarget | HasCondition<AllConsentNames>
+			),
 		markDelivered: noop,
 		pendingLifts: [],
 		press: refused,

@@ -66,7 +66,5 @@ export const startsFromHTML = function startsFromHTML(
 	if (state !== undefined && isPending(state)) {
 		return true;
 	}
-	return (
-		state?.initialFirstPaint !== undefined && state.now !== undefined
-	);
+	return state?.initialFirstPaint !== undefined && state.now !== undefined;
 };

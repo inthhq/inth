@@ -7,10 +7,7 @@
 
 import { InjectionToken } from '@angular/core';
 import type { Type } from '@angular/core';
-import type {
-	ConsentContainer,
-	PresentationAction,
-} from '@inth/sdk/engine';
+import type { ConsentContainer, PresentationAction } from '@inth/sdk/engine';
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import type { SurfaceLayout } from '@inth/sdk/ui/utils/envelope-surface';
 

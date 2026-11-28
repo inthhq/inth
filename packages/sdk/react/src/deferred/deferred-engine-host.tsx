@@ -154,7 +154,9 @@ export const DeferredEngineHost = ({
 	const { callbacks, scripts } = options;
 	const parts = useMemo(
 		() =>
-			committed ? committedOptions({ callbacks, scripts }, committed) : undefined,
+			committed
+				? committedOptions({ callbacks, scripts }, committed)
+				: undefined,
 		[callbacks, committed, scripts]
 	);
 	const effective = parts ? { ...options, ...parts } : options;

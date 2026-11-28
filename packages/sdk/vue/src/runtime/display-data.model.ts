@@ -125,7 +125,8 @@ const reuseSnapshotTranslations = (
 	if (!cached) {
 		cached = Object.freeze({
 			language: resolvedLanguage,
-			translations: snapshotTranslations.translations as VueConsentDisplayData['translations']['translations'],
+			translations:
+				snapshotTranslations.translations as VueConsentDisplayData['translations']['translations'],
 		});
 		byLanguage.set(resolvedLanguage, cached);
 	}

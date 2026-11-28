@@ -27,10 +27,6 @@ import {
 	resolveSwitchAnnouncement,
 	resolveVendorTableCopy,
 } from '@inth/sdk/surface-state';
-import {
-	isToggleClick as isToggleClickBase,
-	vendorOpenerKey,
-} from '@inth/sdk/ui/utils/surface-parts';
 import type { VendorTableCopy } from '@inth/sdk/surface-state';
 import {
 	revealDisclosure,
@@ -38,6 +34,10 @@ import {
 } from '@inth/sdk/ui/primitives/surface';
 import styles from '@inth/sdk/ui/styles/components/consent-dialog';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
+import {
+	isToggleClick as isToggleClickBase,
+	vendorOpenerKey,
+} from '@inth/sdk/ui/utils/surface-parts';
 import { useEffect, useRef, useState } from 'react';
 import type { MouseEvent, ReactNode, Ref } from 'react';
 

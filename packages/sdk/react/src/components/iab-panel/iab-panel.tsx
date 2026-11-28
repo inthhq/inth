@@ -187,8 +187,7 @@ export const IABConsentDialog: FC<IABConsentDialogProps> = ({
 
 	const sheetsReady = useSurfaceSheetsReady(IAB_DIALOG_SHEETS, localNoStyle);
 	const modelMatches = model === 'iab' && models.includes('iab');
-	const isOpen =
-		sheetsReady && modelMatches && (open ?? activeUI === 'dialog');
+	const isOpen = sheetsReady && modelMatches && (open ?? activeUI === 'dialog');
 
 	const config = useComponentConfig({
 		disableAnimation: localDisableAnimation,
