@@ -325,9 +325,15 @@ const StableSessionSurfaceProvider = ({
 	// partial save in the expanded banner), and also open it when an explicit
 	// `<ConsentSessionProvider session={...}>` overrides an outer kernel.
 	const kernel = useKernel();
-	const bannerOpen = (firstPaintSurface ?? state)?.banner !== null;
+	const surfaceState = firstPaintSurface ?? state;
+	const hasState = surfaceState !== null;
+	const bannerOpen = hasState && surfaceState.banner !== null;
 	const wasBannerOpen = useRef(bannerOpen);
 	useBrowserLayoutEffect(() => {
+		if (!hasState) {
+			wasBannerOpen.current = false;
+			return;
+		}
 		const closedBanner = wasBannerOpen.current && !bannerOpen;
 		wasBannerOpen.current = bannerOpen;
 		if (!syncKernel) {
@@ -346,7 +352,7 @@ const StableSessionSurfaceProvider = ({
 		};
 		follow();
 		return kernel.subscribe(follow);
-	}, [bannerOpen, kernel, setActiveUI, syncKernel]);
+	}, [bannerOpen, hasState, kernel, setActiveUI, syncKernel]);
 
 	const fixed = useMemo(() => {
 		if (!(controller && session)) {
