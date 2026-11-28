@@ -30500,7 +30500,7 @@
 										"target": "right:us-ca:opt-out-sale",
 										"source": "banner",
 										"control": "right:us-ca:opt-out-sale",
-										"envelope": "envelope:4202905bd6e19545d65db1bfcfbb3721303bc11a0bc23db01693ad7e3d9dbee2",
+										"envelope": "envelope:c63fdb68bc6855eab18282b42988f830d82ccdf316ed63c3c9a8855fa8963668",
 										"viewRevision": "root",
 										"wording": {
 											"codeLabels": [],
@@ -30540,9 +30540,7 @@
 									},
 									"controls": [
 										{
-											"exercised": [
-												"us-ca:opt-out-sale"
-											],
+											"exercised": [],
 											"group": "rights",
 											"icon": "ca-privacy-options",
 											"id": "right:us-ca:opt-out-sale",
@@ -30572,7 +30570,7 @@
 									"onClose": "nothing",
 									"onContinue": "nothing",
 									"rejectOnFirstLayer": false,
-									"hash": "envelope:4202905bd6e19545d65db1bfcfbb3721303bc11a0bc23db01693ad7e3d9dbee2"
+									"hash": "envelope:c63fdb68bc6855eab18282b42988f830d82ccdf316ed63c3c9a8855fa8963668"
 								}
 							},
 							"response": {
@@ -31819,7 +31817,7 @@
 										"target": "right:us-ca:opt-out-sale",
 										"source": "banner",
 										"control": "right:us-ca:opt-out-sale",
-										"envelope": "envelope:4202905bd6e19545d65db1bfcfbb3721303bc11a0bc23db01693ad7e3d9dbee2",
+										"envelope": "envelope:c63fdb68bc6855eab18282b42988f830d82ccdf316ed63c3c9a8855fa8963668",
 										"viewRevision": "root",
 										"wording": {
 											"codeLabels": [],
@@ -31859,9 +31857,7 @@
 									},
 									"controls": [
 										{
-											"exercised": [
-												"us-ca:opt-out-sale"
-											],
+											"exercised": [],
 											"group": "rights",
 											"icon": "ca-privacy-options",
 											"id": "right:us-ca:opt-out-sale",
@@ -31891,7 +31887,7 @@
 									"onClose": "nothing",
 									"onContinue": "nothing",
 									"rejectOnFirstLayer": false,
-									"hash": "envelope:4202905bd6e19545d65db1bfcfbb3721303bc11a0bc23db01693ad7e3d9dbee2"
+									"hash": "envelope:c63fdb68bc6855eab18282b42988f830d82ccdf316ed63c3c9a8855fa8963668"
 								}
 							},
 							"response": {
@@ -52319,6 +52315,2207 @@
 							"rights": [],
 							"seen": [],
 							"seq": 2,
+							"signals": []
+						},
+						"openOutboxCount": 0,
+						"staleRejections": 0,
+						"status": "ready",
+						"subjectId": "id-0001"
+					}
+				}
+			],
+			"uuidPrefix": "id"
+		},
+		{
+			"autoFlush": false,
+			"name": "identity-fallback-keeps-original-shown-view",
+			"property": "shop.example",
+			"sdk": "@inth/sdk@test+e1",
+			"startTimeMs": 1780272000000,
+			"steps": [
+				{
+					"action": {
+						"type": "start"
+					},
+					"exchanges": [
+						{
+							"clockDeltaAfterMs": 0,
+							"clockDeltaBeforeMs": 0,
+							"request": {
+								"age": "unknown"
+							},
+							"response": {
+								"body": {
+									"ageBounds": [],
+									"artifact": {
+										"config": "config:c0",
+										"digest": "artifact:8a927f8d5dd02db9ba9e6000975ca3afd04ff51d738a0555a402a3551946183b",
+										"engine": "0.0.0+e1",
+										"registration": null,
+										"release": "release:e0"
+									},
+									"envelopeInputs": {
+										"adapters": [
+											{
+												"kind": "iab-gpp",
+												"version": "1"
+											}
+										],
+										"agentOptOutRequiresSignedPermission": false,
+										"legalLinks": {},
+										"services": [
+											{
+												"id": "shop-ads",
+												"operations": [
+													"shop-ads"
+												],
+												"purpose": "marketing",
+												"vendor": {
+													"id": "acme",
+													"name": "acme"
+												}
+											}
+										]
+									},
+									"policy": {
+										"adapters": [
+											{
+												"kind": "iab-gpp",
+												"version": "1"
+											}
+										],
+										"constraints": [
+											{
+												"activity": "sale",
+												"grantBy": "person",
+												"operation": "purpose:experience",
+												"pack": "us-ca",
+												"purpose": "experience",
+												"requirement": "opt-out",
+												"separate": false,
+												"sources": [
+													"law"
+												]
+											},
+											{
+												"activity": "sale",
+												"grantBy": "person",
+												"operation": "purpose:functionality",
+												"pack": "us-ca",
+												"purpose": "functionality",
+												"requirement": "opt-out",
+												"separate": false,
+												"sources": [
+													"law"
+												]
+											},
+											{
+												"activity": "sale",
+												"grantBy": "person",
+												"operation": "purpose:marketing",
+												"pack": "us-ca",
+												"purpose": "marketing",
+												"requirement": "opt-out",
+												"separate": false,
+												"sources": [
+													"law"
+												]
+											},
+											{
+												"activity": "sale",
+												"grantBy": "person",
+												"operation": "purpose:measurement",
+												"pack": "us-ca",
+												"purpose": "measurement",
+												"requirement": "opt-out",
+												"separate": false,
+												"sources": [
+													"law"
+												]
+											},
+											{
+												"activity": "sale",
+												"grantBy": "person",
+												"operation": "purpose:necessary",
+												"pack": "us-ca",
+												"purpose": "necessary",
+												"requirement": "opt-out",
+												"separate": false,
+												"sources": [
+													"law"
+												]
+											},
+											{
+												"activity": "sale",
+												"grantBy": "person",
+												"operation": "shop-ads",
+												"pack": "us-ca",
+												"purpose": "marketing",
+												"requirement": "opt-out",
+												"separate": false,
+												"sources": [
+													"law"
+												]
+											}
+										],
+										"coverage": {
+											"entry": {
+												"from": "2026-01-01T00:00:00Z"
+											},
+											"status": "active",
+											"territory": "US-CA"
+										},
+										"duties": {},
+										"hash": "policy:c0f3b579840e1b0397dfe70a04dabbb50ead60cc6de7680a7eec8049ac59e21f",
+										"notices": [],
+										"operations": [
+											{
+												"alsoServes": [],
+												"id": "purpose:experience",
+												"purpose": "experience",
+												"requires": [
+													"two-step-lift"
+												],
+												"service": null,
+												"synthetic": true,
+												"vendor": null
+											},
+											{
+												"alsoServes": [],
+												"id": "purpose:functionality",
+												"purpose": "functionality",
+												"requires": [
+													"two-step-lift"
+												],
+												"service": null,
+												"synthetic": true,
+												"vendor": null
+											},
+											{
+												"alsoServes": [],
+												"id": "purpose:marketing",
+												"purpose": "marketing",
+												"requires": [
+													"two-step-lift"
+												],
+												"service": null,
+												"synthetic": true,
+												"vendor": null
+											},
+											{
+												"alsoServes": [],
+												"id": "purpose:measurement",
+												"purpose": "measurement",
+												"requires": [
+													"two-step-lift"
+												],
+												"service": null,
+												"synthetic": true,
+												"vendor": null
+											},
+											{
+												"alsoServes": [],
+												"id": "purpose:necessary",
+												"purpose": "necessary",
+												"requires": [
+													"two-step-lift"
+												],
+												"service": null,
+												"synthetic": true,
+												"vendor": null
+											},
+											{
+												"alsoServes": [],
+												"id": "shop-ads",
+												"purpose": "marketing",
+												"requires": [
+													"two-step-lift"
+												],
+												"service": "shop-ads",
+												"synthetic": false,
+												"vendor": "acme"
+											}
+										],
+										"presentation": {
+											"block": false,
+											"close": false,
+											"container": {
+												"position": "start",
+												"type": "card"
+											},
+											"edgeStyle": "inset",
+											"preselected": []
+										},
+										"rights": [
+											{
+												"activities": [
+													"sale"
+												],
+												"icon": "ca-privacy-options",
+												"id": "us-ca:opt-out-sale",
+												"pack": "us-ca",
+												"placement": [
+													"first-layer",
+													"persistent-link",
+													"settings"
+												],
+												"scope": "both",
+												"targets": [
+													{
+														"activity": "sale",
+														"operation": "purpose:experience",
+														"purpose": "experience"
+													},
+													{
+														"activity": "sale",
+														"operation": "purpose:functionality",
+														"purpose": "functionality"
+													},
+													{
+														"activity": "sale",
+														"operation": "purpose:marketing",
+														"purpose": "marketing"
+													},
+													{
+														"activity": "sale",
+														"operation": "purpose:measurement",
+														"purpose": "measurement"
+													},
+													{
+														"activity": "sale",
+														"operation": "purpose:necessary",
+														"purpose": "necessary"
+													},
+													{
+														"activity": "sale",
+														"operation": "shop-ads",
+														"purpose": "marketing"
+													}
+												],
+												"titles": {
+													"en": "Do not sell"
+												},
+												"twoStepLift": true
+											}
+										],
+										"signals": [],
+										"templateSet": "template-set:9ad92ccaf60db571b2dd87070e6b66ba175255008c98967ae154a6097317ce46"
+									},
+									"resolution": {
+										"age": {
+											"input": "unknown",
+											"source": "none"
+										},
+										"at": "2026-06-01T00:00:00.000Z",
+										"packs": [],
+										"place": {
+											"source": "cdn",
+											"territory": "US-CA"
+										},
+										"registration": "none"
+									},
+									"schema": 3,
+									"serverTime": "2026-06-01T00:00:00.000Z",
+									"wording": {
+										"default": "en",
+										"language": "en",
+										"offer": [
+											"en"
+										],
+										"placeholders": {},
+										"slots": [
+											[
+												"firstLayer.title",
+												"Release A privacy choices",
+												false,
+												"en"
+											],
+											[
+												"firstLayer.body",
+												"This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
+												false,
+												"en"
+											],
+											[
+												"noticeAtCollection.title",
+												"Notice at Collection",
+												true,
+												"en"
+											],
+											[
+												"settingsLink.label",
+												"Privacy settings",
+												false,
+												"en"
+											],
+											[
+												"control.accept-all",
+												"Accept all",
+												false,
+												"en"
+											],
+											[
+												"control.reject-all",
+												"Reject all",
+												false,
+												"en"
+											],
+											[
+												"control.settings-link",
+												"Customize",
+												false,
+												"en"
+											],
+											[
+												"control.acknowledge",
+												"OK",
+												false,
+												"en"
+											],
+											[
+												"control.close",
+												"Close",
+												false,
+												"en"
+											],
+											[
+												"control.save",
+												"Save choices",
+												false,
+												"en"
+											],
+											[
+												"control.signal-status",
+												"Opt-Out Request Honored",
+												true,
+												"en"
+											],
+											[
+												"status.exercised",
+												"Request honored",
+												false,
+												"en"
+											],
+											[
+												"control.lift",
+												"Allow again",
+												false,
+												"en"
+											],
+											[
+												"confirm.lift",
+												"Confirm that you want to allow this again.",
+												false,
+												"en"
+											],
+											[
+												"confirm.lift.yes",
+												"Confirm",
+												false,
+												"en"
+											],
+											[
+												"control.cancel",
+												"Keep opted out",
+												false,
+												"en"
+											],
+											[
+												"note.needs-guardian",
+												"Needs a parent or guardian",
+												false,
+												"en"
+											],
+											[
+												"note.stale-view",
+												"A choice changed since you opened this. Review and save again.",
+												false,
+												"en"
+											],
+											[
+												"note.signal-active",
+												"Your browser's Global Privacy Control signal is on, so this stays off.",
+												false,
+												"en"
+											],
+											[
+												"note.right-exercised",
+												"Off because you opted out.",
+												false,
+												"en"
+											],
+											[
+												"note.prohibited",
+												"Not available where you are.",
+												false,
+												"en"
+											],
+											[
+												"links.label",
+												"Privacy links",
+												false,
+												"en"
+											],
+											[
+												"link.privacy-policy",
+												"Privacy Policy",
+												false,
+												"en"
+											],
+											[
+												"link.cookie-policy",
+												"Cookie Policy",
+												false,
+												"en"
+											],
+											[
+												"link.privacy-choices",
+												"Your Privacy Choices",
+												false,
+												"en"
+											],
+											[
+												"trigger.label",
+												"Open privacy settings",
+												false,
+												"en"
+											],
+											[
+												"dialog.title",
+												"Privacy settings",
+												false,
+												"en"
+											],
+											[
+												"dialog.intro",
+												"Customize your privacy settings here. You can choose which types of cookies and tracking technologies you allow.",
+												false,
+												"en"
+											],
+											[
+												"dialog.close",
+												"Close",
+												false,
+												"en"
+											],
+											[
+												"dialog.done",
+												"Done",
+												false,
+												"en"
+											],
+											[
+												"dialog.saved-cue",
+												"Saved",
+												false,
+												"en"
+											],
+											[
+												"dialog.heading.rights",
+												"Your rights",
+												false,
+												"en"
+											],
+											[
+												"dialog.heading.choices",
+												"Your choices",
+												false,
+												"en"
+											],
+											[
+												"announce.saved",
+												"Choices saved.",
+												false,
+												"en"
+											],
+											[
+												"announce.rejected",
+												"Optional uses turned off.",
+												false,
+												"en"
+											],
+											[
+												"announce.expanded",
+												"More options shown.",
+												false,
+												"en"
+											],
+											[
+												"necessary.title",
+												"Strictly Necessary",
+												false,
+												"en"
+											],
+											[
+												"necessary.description",
+												"These cookies are essential for the website to function properly and cannot be disabled.",
+												false,
+												"en"
+											],
+											[
+												"status.always-on",
+												"Always on",
+												false,
+												"en"
+											],
+											[
+												"right.option.protect",
+												"Opt out",
+												false,
+												"en"
+											],
+											[
+												"right.option.allow",
+												"Allow",
+												false,
+												"en"
+											],
+											[
+												"confirm.lift.description",
+												"Confirming ends your opt-out on this browser.",
+												false,
+												"en"
+											],
+											[
+												"vendors.view",
+												"View {count} vendors",
+												false,
+												"en"
+											],
+											[
+												"vendors.view-one",
+												"View 1 vendor",
+												false,
+												"en"
+											],
+											[
+												"vendors.hide",
+												"Hide {count} vendors",
+												false,
+												"en"
+											],
+											[
+												"vendors.hide-one",
+												"Hide 1 vendor",
+												false,
+												"en"
+											],
+											[
+												"vendors.for",
+												"for {category}",
+												false,
+												"en"
+											],
+											[
+												"vendors.on-count",
+												"{count} on",
+												false,
+												"en"
+											],
+											[
+												"vendors.table",
+												"{category} vendors",
+												false,
+												"en"
+											],
+											[
+												"vendors.column.vendor",
+												"Vendor",
+												false,
+												"en"
+											],
+											[
+												"vendors.column.purpose",
+												"Purpose",
+												false,
+												"en"
+											],
+											[
+												"vendors.column.policy",
+												"Privacy policy",
+												false,
+												"en"
+											],
+											[
+												"vendors.column.switch",
+												"On",
+												false,
+												"en"
+											],
+											[
+												"vendors.policy",
+												"{vendor} privacy policy",
+												false,
+												"en"
+											],
+											[
+												"vendors.close",
+												"Close {category} vendors",
+												false,
+												"en"
+											],
+											[
+												"vendors.sheet-intro",
+												"Changes apply when you save in Privacy settings.",
+												false,
+												"en"
+											],
+											[
+												"dialog.sheet-note",
+												"Save your choices in Privacy settings",
+												false,
+												"en"
+											],
+											[
+												"control.op:shop-ads@marketing",
+												"shop-ads",
+												false,
+												"en"
+											],
+											[
+												"control.purpose:marketing",
+												"Marketing",
+												false,
+												"en"
+											],
+											[
+												"control.purpose:marketing.description",
+												"These cookies are used to deliver relevant advertisements and track their effectiveness.",
+												false,
+												"en"
+											],
+											[
+												"control.right:us-ca:opt-out-sale",
+												"Do not sell",
+												true,
+												"en"
+											]
+										],
+										"templateSet": "template-set:9ad92ccaf60db571b2dd87070e6b66ba175255008c98967ae154a6097317ce46"
+									}
+								},
+								"ok": true
+							},
+							"route": "init"
+						}
+					],
+					"expected": {
+						"envelopeHash": "envelope:c63fdb68bc6855eab18282b42988f830d82ccdf316ed63c3c9a8855fa8963668",
+						"firstLayer": "none",
+						"gates": {
+							"purpose:experience": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"purpose:functionality": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"purpose:marketing": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"purpose:measurement": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"purpose:necessary": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"shop-ads": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							}
+						},
+						"hasStoredRecord": false,
+						"mirror": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {},
+								"known-person": {}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": null,
+								"known-person": null
+							},
+							"log": [],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "root",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": [],
+							"seq": 0,
+							"signals": []
+						},
+						"openOutboxCount": 0,
+						"staleRejections": 0,
+						"status": "ready",
+						"subjectId": "id-0001"
+					}
+				},
+				{
+					"action": {
+						"identityToken": "eyJhbGciOiJub25lIn0.eyJpc3MiOiJodHRwczovL2F1dGguZXhhbXBsZSIsInN1YiI6InVzZXItcjIifQ.sig",
+						"type": "identify"
+					},
+					"exchanges": [
+						{
+							"clockDeltaAfterMs": 0,
+							"clockDeltaBeforeMs": 0,
+							"request": {
+								"property": "shop.example",
+								"subjectId": "id-0001",
+								"identityToken": "eyJhbGciOiJub25lIn0.eyJpc3MiOiJodHRwczovL2F1dGguZXhhbXBsZSIsInN1YiI6InVzZXItcjIifQ.sig"
+							},
+							"response": {
+								"body": {
+									"state": {
+										"adapters": {
+											"device": [],
+											"known-person": []
+										},
+										"grants": [],
+										"notices": [],
+										"objections": [],
+										"pendingLifts": [],
+										"refusals": [],
+										"revision": "root",
+										"revisions": {
+											"device": "root",
+											"known-person": "root"
+										},
+										"rights": [],
+										"signals": []
+									}
+								},
+								"ok": true
+							},
+							"route": "state"
+						}
+					],
+					"expected": {
+						"envelopeHash": "envelope:c63fdb68bc6855eab18282b42988f830d82ccdf316ed63c3c9a8855fa8963668",
+						"firstLayer": "none",
+						"gates": {
+							"purpose:experience": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"purpose:functionality": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"purpose:marketing": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"purpose:measurement": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"purpose:necessary": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							},
+							"shop-ads": {
+								"nextChangeAt": null,
+								"open": true,
+								"reasons": []
+							}
+						},
+						"hasStoredRecord": true,
+						"mirror": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {},
+								"known-person": {}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": null,
+								"known-person": null
+							},
+							"log": [],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "root",
+								"known-person": "root"
+							},
+							"rights": [],
+							"seen": [],
+							"seq": 0,
+							"signals": []
+						},
+						"openOutboxCount": 0,
+						"staleRejections": 0,
+						"status": "ready",
+						"subjectId": "id-0001"
+					}
+				},
+				{
+					"action": {
+						"control": "right:us-ca:opt-out-sale",
+						"right": "us-ca:opt-out-sale",
+						"source": "widget",
+						"type": "press"
+					},
+					"exchanges": [],
+					"expected": {
+						"envelopeHash": "envelope:4202905bd6e19545d65db1bfcfbb3721303bc11a0bc23db01693ad7e3d9dbee2",
+						"firstLayer": "none",
+						"gates": {
+							"purpose:experience": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							},
+							"purpose:functionality": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							},
+							"purpose:marketing": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							},
+							"purpose:measurement": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							},
+							"purpose:necessary": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							},
+							"shop-ads": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							}
+						},
+						"hasStoredRecord": true,
+						"mirror": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {},
+								"known-person": {}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": null,
+								"known-person": {
+									"requestId": "id-0002",
+									"revision": "r1"
+								}
+							},
+							"log": [
+								{
+									"action": "opt-out",
+									"effective": true,
+									"requestId": "id-0002",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "root",
+								"known-person": "r1"
+							},
+							"rights": [
+								{
+									"at": "2026-06-01T00:00:00.000Z",
+									"kind": "opt-out",
+									"requestId": "id-0002",
+									"right": "us-ca:opt-out-sale",
+									"scope": "known-person",
+									"seq": 1
+								}
+							],
+							"seen": [
+								"id-0003"
+							],
+							"seq": 1,
+							"signals": []
+						},
+						"openOutboxCount": 1,
+						"staleRejections": 0,
+						"status": "ready",
+						"subjectId": "id-0001",
+						"pressResult": {
+							"acts": [
+								{
+									"action": "opt-out",
+									"effective": "pending",
+									"requestId": "id-0002"
+								}
+							],
+							"ok": true
+						}
+					}
+				},
+				{
+					"action": {
+						"ms": 60000,
+						"type": "advance"
+					},
+					"exchanges": [],
+					"expected": {
+						"envelopeHash": "envelope:4202905bd6e19545d65db1bfcfbb3721303bc11a0bc23db01693ad7e3d9dbee2",
+						"firstLayer": "none",
+						"gates": {
+							"purpose:experience": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							},
+							"purpose:functionality": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							},
+							"purpose:marketing": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							},
+							"purpose:measurement": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							},
+							"purpose:necessary": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							},
+							"shop-ads": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							}
+						},
+						"hasStoredRecord": true,
+						"mirror": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {},
+								"known-person": {}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": null,
+								"known-person": {
+									"requestId": "id-0002",
+									"revision": "r1"
+								}
+							},
+							"log": [
+								{
+									"action": "opt-out",
+									"effective": true,
+									"requestId": "id-0002",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "root",
+								"known-person": "r1"
+							},
+							"rights": [
+								{
+									"at": "2026-06-01T00:00:00.000Z",
+									"kind": "opt-out",
+									"requestId": "id-0002",
+									"right": "us-ca:opt-out-sale",
+									"scope": "known-person",
+									"seq": 1
+								}
+							],
+							"seen": [
+								"id-0003"
+							],
+							"seq": 1,
+							"signals": []
+						},
+						"openOutboxCount": 1,
+						"staleRejections": 0,
+						"status": "ready",
+						"subjectId": "id-0001"
+					}
+				},
+				{
+					"action": {
+						"language": "en",
+						"type": "setLanguage"
+					},
+					"exchanges": [
+						{
+							"clockDeltaAfterMs": 0,
+							"clockDeltaBeforeMs": 0,
+							"request": {
+								"age": "unknown",
+								"lang": "en"
+							},
+							"response": {
+								"body": {
+									"ageBounds": [],
+									"artifact": {
+										"config": "config:c0",
+										"digest": "artifact:ee092da193e215969627d30356a466eb9b99f7376c80399cdffa0d1eabd60595",
+										"engine": "0.0.0+e1",
+										"registration": null,
+										"release": "release:e0"
+									},
+									"envelopeInputs": {
+										"adapters": [
+											{
+												"kind": "iab-gpp",
+												"version": "1"
+											}
+										],
+										"agentOptOutRequiresSignedPermission": false,
+										"legalLinks": {},
+										"services": [
+											{
+												"id": "shop-ads",
+												"operations": [
+													"shop-ads"
+												],
+												"purpose": "marketing",
+												"vendor": {
+													"id": "acme",
+													"name": "acme"
+												}
+											}
+										]
+									},
+									"policy": {
+										"adapters": [
+											{
+												"kind": "iab-gpp",
+												"version": "1"
+											}
+										],
+										"constraints": [
+											{
+												"activity": "sale",
+												"grantBy": "person",
+												"operation": "purpose:experience",
+												"pack": "us-ca",
+												"purpose": "experience",
+												"requirement": "opt-out",
+												"separate": false,
+												"sources": [
+													"law"
+												]
+											},
+											{
+												"activity": "sale",
+												"grantBy": "person",
+												"operation": "purpose:functionality",
+												"pack": "us-ca",
+												"purpose": "functionality",
+												"requirement": "opt-out",
+												"separate": false,
+												"sources": [
+													"law"
+												]
+											},
+											{
+												"activity": "sale",
+												"grantBy": "person",
+												"operation": "purpose:marketing",
+												"pack": "us-ca",
+												"purpose": "marketing",
+												"requirement": "opt-out",
+												"separate": false,
+												"sources": [
+													"law"
+												]
+											},
+											{
+												"activity": "sale",
+												"grantBy": "person",
+												"operation": "purpose:measurement",
+												"pack": "us-ca",
+												"purpose": "measurement",
+												"requirement": "opt-out",
+												"separate": false,
+												"sources": [
+													"law"
+												]
+											},
+											{
+												"activity": "sale",
+												"grantBy": "person",
+												"operation": "purpose:necessary",
+												"pack": "us-ca",
+												"purpose": "necessary",
+												"requirement": "opt-out",
+												"separate": false,
+												"sources": [
+													"law"
+												]
+											},
+											{
+												"activity": "sale",
+												"grantBy": "person",
+												"operation": "shop-ads",
+												"pack": "us-ca",
+												"purpose": "marketing",
+												"requirement": "opt-out",
+												"separate": false,
+												"sources": [
+													"law"
+												]
+											}
+										],
+										"coverage": {
+											"entry": {
+												"from": "2026-01-01T00:00:00Z"
+											},
+											"status": "active",
+											"territory": "US-CA"
+										},
+										"duties": {},
+										"hash": "policy:ba844945ced732ac59a457e0db88c62cf97952d1aebe8d5373cbcc8dd320a588",
+										"notices": [],
+										"operations": [
+											{
+												"alsoServes": [],
+												"id": "purpose:experience",
+												"purpose": "experience",
+												"requires": [
+													"two-step-lift"
+												],
+												"service": null,
+												"synthetic": true,
+												"vendor": null
+											},
+											{
+												"alsoServes": [],
+												"id": "purpose:functionality",
+												"purpose": "functionality",
+												"requires": [
+													"two-step-lift"
+												],
+												"service": null,
+												"synthetic": true,
+												"vendor": null
+											},
+											{
+												"alsoServes": [],
+												"id": "purpose:marketing",
+												"purpose": "marketing",
+												"requires": [
+													"two-step-lift"
+												],
+												"service": null,
+												"synthetic": true,
+												"vendor": null
+											},
+											{
+												"alsoServes": [],
+												"id": "purpose:measurement",
+												"purpose": "measurement",
+												"requires": [
+													"two-step-lift"
+												],
+												"service": null,
+												"synthetic": true,
+												"vendor": null
+											},
+											{
+												"alsoServes": [],
+												"id": "purpose:necessary",
+												"purpose": "necessary",
+												"requires": [
+													"two-step-lift"
+												],
+												"service": null,
+												"synthetic": true,
+												"vendor": null
+											},
+											{
+												"alsoServes": [],
+												"id": "shop-ads",
+												"purpose": "marketing",
+												"requires": [
+													"two-step-lift"
+												],
+												"service": "shop-ads",
+												"synthetic": false,
+												"vendor": "acme"
+											}
+										],
+										"presentation": {
+											"block": false,
+											"close": false,
+											"container": {
+												"position": "start",
+												"type": "card"
+											},
+											"edgeStyle": "inset",
+											"preselected": []
+										},
+										"rights": [
+											{
+												"activities": [
+													"sale"
+												],
+												"icon": "ca-privacy-options",
+												"id": "us-ca:opt-out-sale",
+												"pack": "us-ca",
+												"placement": [
+													"first-layer",
+													"persistent-link",
+													"settings"
+												],
+												"scope": "both",
+												"targets": [
+													{
+														"activity": "sale",
+														"operation": "purpose:experience",
+														"purpose": "experience"
+													},
+													{
+														"activity": "sale",
+														"operation": "purpose:functionality",
+														"purpose": "functionality"
+													},
+													{
+														"activity": "sale",
+														"operation": "purpose:marketing",
+														"purpose": "marketing"
+													},
+													{
+														"activity": "sale",
+														"operation": "purpose:measurement",
+														"purpose": "measurement"
+													},
+													{
+														"activity": "sale",
+														"operation": "purpose:necessary",
+														"purpose": "necessary"
+													},
+													{
+														"activity": "sale",
+														"operation": "shop-ads",
+														"purpose": "marketing"
+													}
+												],
+												"titles": {
+													"en": "Do not sell"
+												},
+												"twoStepLift": true
+											}
+										],
+										"signals": [],
+										"templateSet": "template-set:09a9bc942061340dd44bee168d0eab6722830e9163d0fe5fe21ab7f773cc1b17"
+									},
+									"resolution": {
+										"age": {
+											"input": "unknown",
+											"source": "none"
+										},
+										"at": "2026-06-01T00:01:00.000Z",
+										"packs": [],
+										"place": {
+											"source": "cdn",
+											"territory": "US-CA"
+										},
+										"registration": "none"
+									},
+									"schema": 3,
+									"serverTime": "2026-06-01T00:01:00.000Z",
+									"wording": {
+										"default": "en",
+										"language": "en",
+										"offer": [
+											"en"
+										],
+										"placeholders": {},
+										"slots": [
+											[
+												"firstLayer.title",
+												"Release B privacy choices",
+												false,
+												"en"
+											],
+											[
+												"firstLayer.body",
+												"This site uses cookies to improve your browsing experience, analyze site traffic, and show personalized content.",
+												false,
+												"en"
+											],
+											[
+												"noticeAtCollection.title",
+												"Notice at Collection",
+												true,
+												"en"
+											],
+											[
+												"settingsLink.label",
+												"Privacy settings",
+												false,
+												"en"
+											],
+											[
+												"control.accept-all",
+												"Accept all",
+												false,
+												"en"
+											],
+											[
+												"control.reject-all",
+												"Reject all",
+												false,
+												"en"
+											],
+											[
+												"control.settings-link",
+												"Customize",
+												false,
+												"en"
+											],
+											[
+												"control.acknowledge",
+												"OK",
+												false,
+												"en"
+											],
+											[
+												"control.close",
+												"Close",
+												false,
+												"en"
+											],
+											[
+												"control.save",
+												"Save choices",
+												false,
+												"en"
+											],
+											[
+												"control.signal-status",
+												"Opt-Out Request Honored",
+												true,
+												"en"
+											],
+											[
+												"status.exercised",
+												"Request honored",
+												false,
+												"en"
+											],
+											[
+												"control.lift",
+												"Allow again",
+												false,
+												"en"
+											],
+											[
+												"confirm.lift",
+												"Confirm that you want to allow this again.",
+												false,
+												"en"
+											],
+											[
+												"confirm.lift.yes",
+												"Confirm",
+												false,
+												"en"
+											],
+											[
+												"control.cancel",
+												"Keep opted out",
+												false,
+												"en"
+											],
+											[
+												"note.needs-guardian",
+												"Needs a parent or guardian",
+												false,
+												"en"
+											],
+											[
+												"note.stale-view",
+												"A choice changed since you opened this. Review and save again.",
+												false,
+												"en"
+											],
+											[
+												"note.signal-active",
+												"Your browser's Global Privacy Control signal is on, so this stays off.",
+												false,
+												"en"
+											],
+											[
+												"note.right-exercised",
+												"Off because you opted out.",
+												false,
+												"en"
+											],
+											[
+												"note.prohibited",
+												"Not available where you are.",
+												false,
+												"en"
+											],
+											[
+												"links.label",
+												"Privacy links",
+												false,
+												"en"
+											],
+											[
+												"link.privacy-policy",
+												"Privacy Policy",
+												false,
+												"en"
+											],
+											[
+												"link.cookie-policy",
+												"Cookie Policy",
+												false,
+												"en"
+											],
+											[
+												"link.privacy-choices",
+												"Your Privacy Choices",
+												false,
+												"en"
+											],
+											[
+												"trigger.label",
+												"Open privacy settings",
+												false,
+												"en"
+											],
+											[
+												"dialog.title",
+												"Privacy settings",
+												false,
+												"en"
+											],
+											[
+												"dialog.intro",
+												"Customize your privacy settings here. You can choose which types of cookies and tracking technologies you allow.",
+												false,
+												"en"
+											],
+											[
+												"dialog.close",
+												"Close",
+												false,
+												"en"
+											],
+											[
+												"dialog.done",
+												"Done",
+												false,
+												"en"
+											],
+											[
+												"dialog.saved-cue",
+												"Saved",
+												false,
+												"en"
+											],
+											[
+												"dialog.heading.rights",
+												"Your rights",
+												false,
+												"en"
+											],
+											[
+												"dialog.heading.choices",
+												"Your choices",
+												false,
+												"en"
+											],
+											[
+												"announce.saved",
+												"Choices saved.",
+												false,
+												"en"
+											],
+											[
+												"announce.rejected",
+												"Optional uses turned off.",
+												false,
+												"en"
+											],
+											[
+												"announce.expanded",
+												"More options shown.",
+												false,
+												"en"
+											],
+											[
+												"necessary.title",
+												"Strictly Necessary",
+												false,
+												"en"
+											],
+											[
+												"necessary.description",
+												"These cookies are essential for the website to function properly and cannot be disabled.",
+												false,
+												"en"
+											],
+											[
+												"status.always-on",
+												"Always on",
+												false,
+												"en"
+											],
+											[
+												"right.option.protect",
+												"Opt out",
+												false,
+												"en"
+											],
+											[
+												"right.option.allow",
+												"Allow",
+												false,
+												"en"
+											],
+											[
+												"confirm.lift.description",
+												"Confirming ends your opt-out on this browser.",
+												false,
+												"en"
+											],
+											[
+												"vendors.view",
+												"View {count} vendors",
+												false,
+												"en"
+											],
+											[
+												"vendors.view-one",
+												"View 1 vendor",
+												false,
+												"en"
+											],
+											[
+												"vendors.hide",
+												"Hide {count} vendors",
+												false,
+												"en"
+											],
+											[
+												"vendors.hide-one",
+												"Hide 1 vendor",
+												false,
+												"en"
+											],
+											[
+												"vendors.for",
+												"for {category}",
+												false,
+												"en"
+											],
+											[
+												"vendors.on-count",
+												"{count} on",
+												false,
+												"en"
+											],
+											[
+												"vendors.table",
+												"{category} vendors",
+												false,
+												"en"
+											],
+											[
+												"vendors.column.vendor",
+												"Vendor",
+												false,
+												"en"
+											],
+											[
+												"vendors.column.purpose",
+												"Purpose",
+												false,
+												"en"
+											],
+											[
+												"vendors.column.policy",
+												"Privacy policy",
+												false,
+												"en"
+											],
+											[
+												"vendors.column.switch",
+												"On",
+												false,
+												"en"
+											],
+											[
+												"vendors.policy",
+												"{vendor} privacy policy",
+												false,
+												"en"
+											],
+											[
+												"vendors.close",
+												"Close {category} vendors",
+												false,
+												"en"
+											],
+											[
+												"vendors.sheet-intro",
+												"Changes apply when you save in Privacy settings.",
+												false,
+												"en"
+											],
+											[
+												"dialog.sheet-note",
+												"Save your choices in Privacy settings",
+												false,
+												"en"
+											],
+											[
+												"control.op:shop-ads@marketing",
+												"shop-ads",
+												false,
+												"en"
+											],
+											[
+												"control.purpose:marketing",
+												"Marketing",
+												false,
+												"en"
+											],
+											[
+												"control.purpose:marketing.description",
+												"These cookies are used to deliver relevant advertisements and track their effectiveness.",
+												false,
+												"en"
+											],
+											[
+												"control.right:us-ca:opt-out-sale",
+												"Do not sell",
+												true,
+												"en"
+											]
+										],
+										"templateSet": "template-set:09a9bc942061340dd44bee168d0eab6722830e9163d0fe5fe21ab7f773cc1b17"
+									}
+								},
+								"ok": true
+							},
+							"route": "init"
+						}
+					],
+					"expected": {
+						"envelopeHash": "envelope:4202905bd6e19545d65db1bfcfbb3721303bc11a0bc23db01693ad7e3d9dbee2",
+						"firstLayer": "none",
+						"gates": {
+							"purpose:experience": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							},
+							"purpose:functionality": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							},
+							"purpose:marketing": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							},
+							"purpose:measurement": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							},
+							"purpose:necessary": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							},
+							"shop-ads": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							}
+						},
+						"hasStoredRecord": true,
+						"mirror": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {},
+								"known-person": {}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": null,
+								"known-person": {
+									"requestId": "id-0002",
+									"revision": "r1"
+								}
+							},
+							"log": [
+								{
+									"action": "opt-out",
+									"effective": true,
+									"requestId": "id-0002",
+									"resultingRevision": "r1"
+								}
+							],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "root",
+								"known-person": "r1"
+							},
+							"rights": [
+								{
+									"at": "2026-06-01T00:00:00.000Z",
+									"kind": "opt-out",
+									"requestId": "id-0002",
+									"right": "us-ca:opt-out-sale",
+									"scope": "known-person",
+									"seq": 1
+								}
+							],
+							"seen": [
+								"id-0003"
+							],
+							"seq": 1,
+							"signals": []
+						},
+						"openOutboxCount": 1,
+						"staleRejections": 0,
+						"status": "ready",
+						"subjectId": "id-0001"
+					}
+				},
+				{
+					"action": {
+						"type": "flush"
+					},
+					"exchanges": [
+						{
+							"clockDeltaAfterMs": 0,
+							"clockDeltaBeforeMs": 1000,
+							"request": {
+								"commands": [
+									{
+										"action": "opt-out",
+										"actor": {
+											"type": "subject"
+										},
+										"expectedRevision": "root",
+										"idempotencyKey": "id-0003",
+										"kind": "opt_out.recorded",
+										"occurredAt": "2026-06-01T00:00:00.000Z",
+										"requestId": "id-0002",
+										"scope": "known-person",
+										"target": "right:us-ca:opt-out-sale",
+										"source": "widget",
+										"control": "right:us-ca:opt-out-sale",
+										"envelope": "envelope:c63fdb68bc6855eab18282b42988f830d82ccdf316ed63c3c9a8855fa8963668",
+										"viewRevision": "root",
+										"wording": {
+											"codeLabels": [],
+											"language": "en",
+											"slots": [
+												"firstLayer.title",
+												"firstLayer.body",
+												"control.right:us-ca:opt-out-sale"
+											],
+											"templateSet": "template-set:9ad92ccaf60db571b2dd87070e6b66ba175255008c98967ae154a6097317ce46",
+											"variables": {}
+										},
+										"right": "us-ca:opt-out-sale"
+									}
+								],
+								"observedSignals": [],
+								"property": "shop.example",
+								"sdk": "@inth/sdk@test+e1",
+								"shown": {
+									"age": "unknown",
+									"artifact": "artifact:8a927f8d5dd02db9ba9e6000975ca3afd04ff51d738a0555a402a3551946183b",
+									"language": "en",
+									"pending": [],
+									"policy": "policy:c0f3b579840e1b0397dfe70a04dabbb50ead60cc6de7680a7eec8049ac59e21f",
+									"revisions": {
+										"device": "root",
+										"known-person": "root"
+									},
+									"territory": "US-CA"
+								},
+								"subjectId": "id-0001",
+								"identityToken": "eyJhbGciOiJub25lIn0.eyJpc3MiOiJodHRwczovL2F1dGguZXhhbXBsZSIsInN1YiI6InVzZXItcjIifQ.sig",
+								"envelopeBody": {
+									"blocking": false,
+									"container": {
+										"position": "start",
+										"type": "card"
+									},
+									"controls": [
+										{
+											"exercised": [],
+											"group": "rights",
+											"icon": "ca-privacy-options",
+											"id": "right:us-ca:opt-out-sale",
+											"kind": "right-link",
+											"layer": "first",
+											"locked": true,
+											"required": true,
+											"rights": [
+												"us-ca:opt-out-sale"
+											],
+											"titles": {
+												"en": "Do not sell"
+											},
+											"scope": "device",
+											"viewRevision": "root"
+										}
+									],
+									"edgeStyle": "inset",
+									"engine": "0.0.0+e1",
+									"equalProminence": false,
+									"firstLayer": "none",
+									"languages": {
+										"default": null,
+										"offer": []
+									},
+									"notices": [],
+									"onClose": "nothing",
+									"onContinue": "nothing",
+									"rejectOnFirstLayer": false,
+									"hash": "envelope:c63fdb68bc6855eab18282b42988f830d82ccdf316ed63c3c9a8855fa8963668"
+								}
+							},
+							"response": {
+								"code": "identity_token_invalid",
+								"kind": "http",
+								"ok": false,
+								"reason": null,
+								"status": 401
+							},
+							"route": "commands"
+						},
+						{
+							"clockDeltaAfterMs": 1000,
+							"clockDeltaBeforeMs": 1000,
+							"request": {
+								"commands": [
+									{
+										"action": "opt-out",
+										"actor": {
+											"type": "subject"
+										},
+										"expectedRevision": "root",
+										"idempotencyKey": "id-0005",
+										"kind": "opt_out.recorded",
+										"occurredAt": "2026-06-01T00:00:00.000Z",
+										"requestId": "id-0004",
+										"scope": "device",
+										"target": "right:us-ca:opt-out-sale",
+										"source": "widget",
+										"control": "right:us-ca:opt-out-sale",
+										"envelope": "envelope:c63fdb68bc6855eab18282b42988f830d82ccdf316ed63c3c9a8855fa8963668",
+										"viewRevision": "root",
+										"wording": {
+											"codeLabels": [],
+											"language": "en",
+											"slots": [
+												"firstLayer.title",
+												"firstLayer.body",
+												"control.right:us-ca:opt-out-sale"
+											],
+											"templateSet": "template-set:9ad92ccaf60db571b2dd87070e6b66ba175255008c98967ae154a6097317ce46",
+											"variables": {}
+										},
+										"right": "us-ca:opt-out-sale"
+									}
+								],
+								"observedSignals": [],
+								"property": "shop.example",
+								"sdk": "@inth/sdk@test+e1",
+								"shown": {
+									"age": "unknown",
+									"artifact": "artifact:8a927f8d5dd02db9ba9e6000975ca3afd04ff51d738a0555a402a3551946183b",
+									"language": "en",
+									"pending": [],
+									"policy": "policy:c0f3b579840e1b0397dfe70a04dabbb50ead60cc6de7680a7eec8049ac59e21f",
+									"revisions": {
+										"device": "root",
+										"known-person": "root"
+									},
+									"territory": "US-CA"
+								},
+								"subjectId": "id-0001",
+								"envelopeBody": {
+									"blocking": false,
+									"container": {
+										"position": "start",
+										"type": "card"
+									},
+									"controls": [
+										{
+											"exercised": [],
+											"group": "rights",
+											"icon": "ca-privacy-options",
+											"id": "right:us-ca:opt-out-sale",
+											"kind": "right-link",
+											"layer": "first",
+											"locked": true,
+											"required": true,
+											"rights": [
+												"us-ca:opt-out-sale"
+											],
+											"titles": {
+												"en": "Do not sell"
+											},
+											"scope": "device",
+											"viewRevision": "root"
+										}
+									],
+									"edgeStyle": "inset",
+									"engine": "0.0.0+e1",
+									"equalProminence": false,
+									"firstLayer": "none",
+									"languages": {
+										"default": null,
+										"offer": []
+									},
+									"notices": [],
+									"onClose": "nothing",
+									"onContinue": "nothing",
+									"rejectOnFirstLayer": false,
+									"hash": "envelope:c63fdb68bc6855eab18282b42988f830d82ccdf316ed63c3c9a8855fa8963668"
+								}
+							},
+							"response": {
+								"body": {
+									"results": [
+										{
+											"effective": true,
+											"eventId": "evt-id-0005",
+											"idempotencyKey": "id-0005",
+											"receipt": "receipt.id-0005",
+											"resultingRevision": "r1",
+											"status": "recorded",
+											"verification": "verified",
+											"verificationReason": null
+										}
+									],
+									"state": {
+										"adapters": {
+											"device": [],
+											"known-person": []
+										},
+										"grants": [],
+										"notices": [],
+										"objections": [],
+										"pendingLifts": [],
+										"refusals": [],
+										"revision": "r1",
+										"revisions": {
+											"device": "r1",
+											"known-person": "root"
+										},
+										"rights": [
+											{
+												"eventId": "id-0004",
+												"exercisedAt": "2026-06-01T00:00:00.000Z",
+												"requestId": "id-0004",
+												"right": "us-ca:opt-out-sale",
+												"scope": "device",
+												"seq": 1
+											}
+										],
+										"signals": []
+									},
+									"currentArtifact": "artifact:ee092da193e215969627d30356a466eb9b99f7376c80399cdffa0d1eabd60595"
+								},
+								"ok": true
+							},
+							"route": "commands"
+						}
+					],
+					"expected": {
+						"envelopeHash": "envelope:7861edfcccbecdae5dcc9e6dc2ad3d2e61fe3513961cb8dd1e4a5056f1de6ea5",
+						"firstLayer": "none",
+						"gates": {
+							"purpose:experience": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							},
+							"purpose:functionality": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							},
+							"purpose:marketing": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							},
+							"purpose:measurement": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							},
+							"purpose:necessary": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							},
+							"shop-ads": {
+								"nextChangeAt": null,
+								"open": false,
+								"reasons": [
+									"right-exercised"
+								]
+							}
+						},
+						"hasStoredRecord": true,
+						"mirror": {
+							"acknowledgements": [],
+							"adapters": {
+								"device": {},
+								"known-person": {}
+							},
+							"cleared": {
+								"objections": [],
+								"refusals": [],
+								"rights": []
+							},
+							"grants": [],
+							"lastApplied": {
+								"device": null,
+								"known-person": null
+							},
+							"log": [],
+							"objections": [],
+							"pendingLifts": [],
+							"refusals": [],
+							"revisions": {
+								"device": "r1",
+								"known-person": "root"
+							},
+							"rights": [
+								{
+									"at": "2026-06-01T00:00:00.000Z",
+									"kind": "opt-out",
+									"requestId": "id-0004",
+									"right": "us-ca:opt-out-sale",
+									"scope": "device",
+									"seq": 1
+								}
+							],
+							"seen": [],
+							"seq": 1,
 							"signals": []
 						},
 						"openOutboxCount": 0,

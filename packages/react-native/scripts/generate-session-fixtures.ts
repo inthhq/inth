@@ -1764,6 +1764,74 @@ export const buildSessionParityCases =
 			cases.push(r.finish());
 		}
 
+		// 18. Signed-in opt-out queued on release A, session refreshes to release B
+		// (changed wording), then 401 identity_token_invalid rebuilds at device scope
+		// keeping release A's shown coordinates, wording, envelope, and click time.
+		{
+			const releaseA: Scenario = {
+				...optOutTwoStepScenario,
+				config: {
+					wordingOverrides: [
+						{
+							where: ['US-CA'],
+							wording: {
+								en: { 'firstLayer.title': 'Release A privacy choices' },
+							},
+						},
+					],
+				},
+			};
+			const releaseB: Scenario = {
+				...optOutTwoStepScenario,
+				config: {
+					wordingOverrides: [
+						{
+							where: ['US-CA'],
+							wording: {
+								en: { 'firstLayer.title': 'Release B privacy choices' },
+							},
+						},
+					],
+				},
+			};
+			const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString(
+				'base64url'
+			);
+			const payload = Buffer.from(
+				JSON.stringify({ iss: 'https://auth.example', sub: 'user-r2' })
+			).toString('base64url');
+			const jwt = `${header}.${payload}.sig`;
+
+			const r = createCaseRunner(
+				'identity-fallback-keeps-original-shown-view',
+				releaseA,
+				{
+					autoFlush: false,
+					onCommands: async (batch, next) => {
+						if (batch.identityToken !== undefined) {
+							throw new ConsentRequestError(401, 'identity_token_invalid');
+						}
+						return next(batch);
+					},
+					place: 'US-CA',
+				}
+			);
+			await r.step({ type: 'start' });
+			await r.step({ identityToken: jwt, type: 'identify' });
+			await r.step({
+				control: 'right:us-ca:opt-out-sale',
+				right: 'us-ca:opt-out-sale',
+				source: 'widget',
+				type: 'press',
+			});
+			await r.step({ ms: 60_000, type: 'advance' }, () => {
+				r.backend.publish(artifactFor(releaseB), { keepPrevious: true });
+			});
+			await r.step({ language: 'en', type: 'setLanguage' });
+			await r.step({ type: 'flush' });
+			cases.push(r.finish());
+		}
+
 		return { cases, engine: '0.0.0+e1' };
 	};
 

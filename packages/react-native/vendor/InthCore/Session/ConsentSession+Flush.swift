@@ -655,13 +655,14 @@ extension ConsentSession {
         error: SessionRequestError,
         loop: inout SendErrorLoop
     ) async -> SendOutcome {
-        let (applied, restrictive): (Bool, [QueuedAct]) = lock.withLock {
+        let (applied, restrictive, restrictiveBodies): (Bool, [QueuedAct], [String: Policy.Envelope]) = lock.withLock {
             guard clearGen == sent.clearGen, resets == sent.resets, sent.request.subjectId == subjectId else {
-                return (false, [])
+                return (false, [], [:])
             }
             diagnostic("subject-conflict", error.description)
-            rejectWholeWithoutSplitLocked(sent: sent, code: "subject_conflict")
             let rest = sent.batch.filter(\.isRestrictive)
+            let restBodies = captureBodiesLocked(rest)
+            rejectWholeWithoutSplitLocked(sent: sent, code: "subject_conflict")
             if loop.subjectRotations < 1 {
                 subjectId = options.uuid()
                 minted = true
@@ -670,7 +671,7 @@ extension ConsentSession {
                 server = nil
                 stateConfirmed = true
             }
-            return (true, rest)
+            return (true, rest, restBodies)
         }
         guard applied else { return .done }
         recompute(persist: false)
@@ -679,7 +680,7 @@ extension ConsentSession {
         }
         loop.subjectRotations += 1
         if !restrictive.isEmpty {
-            rebuildRestrictiveActs(restrictive, freshSubject: true)
+            rebuildRestrictiveActs(restrictive, freshSubject: true, bodies: restrictiveBodies)
             return .continueLoop
         }
         return .done
@@ -761,15 +762,21 @@ extension ConsentSession {
                     }
                 }
             }
+            let restrictiveBodies = captureBodiesLocked(restrictiveKnownPerson)
             if !didRequeue {
                 releaseBodiesLocked(sent.batch.map(\.envelopeHash))
             }
             if !extraBodies.isEmpty {
                 releaseBodiesLocked(extraBodies)
             }
-            let didRebuild = !restrictiveKnownPerson.isEmpty && view != nil && !disposed
+            let didRebuild = !restrictiveKnownPerson.isEmpty && !disposed
             if didRebuild {
-                rebuildRestrictiveActsLocked(restrictiveKnownPerson, freshSubject: false, scope: .device)
+                rebuildRestrictiveActsLocked(
+                    restrictiveKnownPerson,
+                    freshSubject: false,
+                    scope: .device,
+                    bodies: restrictiveBodies
+                )
             }
             return (true, didRequeue || didRebuild, didRebuild)
         }
@@ -820,15 +827,21 @@ extension ConsentSession {
                     restrictiveKnownPerson.append(act)
                 }
             }
+            let restrictiveBodies = captureBodiesLocked(restrictiveKnownPerson)
             if !didRequeue {
                 releaseBodiesLocked(sent.batch.map(\.envelopeHash))
             }
             if !extraBodies.isEmpty {
                 releaseBodiesLocked(extraBodies)
             }
-            let didRebuild = !restrictiveKnownPerson.isEmpty && view != nil && !disposed
+            let didRebuild = !restrictiveKnownPerson.isEmpty && !disposed
             if didRebuild {
-                rebuildRestrictiveActsLocked(restrictiveKnownPerson, freshSubject: false, scope: .device)
+                rebuildRestrictiveActsLocked(
+                    restrictiveKnownPerson,
+                    freshSubject: false,
+                    scope: .device,
+                    bodies: restrictiveBodies
+                )
             }
             return (true, didRequeue || didRebuild, didRebuild)
         }
@@ -837,13 +850,29 @@ extension ConsentSession {
         return shouldContinue ? .continueLoop : .done
     }
 
+    private func captureBodiesLocked(_ acts: [QueuedAct]) -> [String: Policy.Envelope] {
+        var captured: [String: Policy.Envelope] = [:]
+        for act in acts {
+            if let hash = act.envelopeHash, captured[hash] == nil, let body = bodyOfLocked(hash) {
+                captured[hash] = body
+            }
+        }
+        return captured
+    }
+
     private func rebuildRestrictiveActs(
         _ acts: [QueuedAct],
         freshSubject: Bool,
-        scope overrideScope: Policy.Scope? = nil
+        scope overrideScope: Policy.Scope? = nil,
+        bodies capturedBodies: [String: Policy.Envelope] = [:]
     ) {
         lock.withLock {
-            rebuildRestrictiveActsLocked(acts, freshSubject: freshSubject, scope: overrideScope)
+            rebuildRestrictiveActsLocked(
+                acts,
+                freshSubject: freshSubject,
+                scope: overrideScope,
+                bodies: capturedBodies
+            )
         }
         recompute()
     }
@@ -851,68 +880,69 @@ extension ConsentSession {
     private func rebuildRestrictiveActsLocked(
         _ acts: [QueuedAct],
         freshSubject: Bool,
-        scope overrideScope: Policy.Scope? = nil
+        scope overrideScope: Policy.Scope? = nil,
+        bodies capturedBodies: [String: Policy.Envelope] = [:]
     ) {
-        guard view != nil, !acts.isEmpty else { return }
+        guard !acts.isEmpty else { return }
         let revisions = freshSubject
             ? Policy.Scoped(device: SessionWire.rootRevision, knownPerson: SessionWire.rootRevision)
             : confirmedRevisionsLocked()
+        let backendFree = options.transport == nil || options.dryRun
         for act in acts {
             let scope = overrideScope ?? act.command.scope
-            let isSignal = act.command.source == .signal
-            let env = isSignal ? nil : envelopeForLocked(scope: scope)
-            let control = controlForRebuilt(act: act, env: env)
-            let draft = SessionActDraft(
-                action: act.command.action,
-                target: act.command.target,
-                control: control,
-                decisions: act.command.decisions,
-                right: act.command.right,
-                step: nil,
-                bindings: act.command.bindings,
-                adapters: act.command.adapters
+            let actor: Policy.ActorInfo
+            if scope == .device && act.command.actor.authorization?.kind == .account {
+                actor = Policy.ActorInfo(
+                    type: act.command.actor.type,
+                    preparedBy: act.command.actor.preparedBy,
+                    confirmedBy: act.command.actor.confirmedBy,
+                    authorization: nil
+                )
+            } else {
+                actor = act.command.actor
+            }
+            let requestId = options.uuid()
+            let idempotencyKey = options.uuid()
+            let expectedRevision = freshSubject ? SessionWire.rootRevision : (server?.revision ?? SessionWire.rootRevision)
+            let observed = Policy.Observed(revisions: revisions, pending: [])
+            var command = act.command
+            command.scope = scope
+            command.actor = actor
+            command.requestId = requestId
+            command.idempotencyKey = idempotencyKey
+            command.expectedRevision = expectedRevision
+
+            let digestValue = (try? Policy.digest(type: "command", value: command)) ?? "command:error"
+            let rebuilt = QueuedAct(
+                command: command,
+                digest: digestValue,
+                observed: observed,
+                shown: act.shown,
+                observedSignals: act.observedSignals,
+                envelopeHash: act.envelopeHash,
+                noticeId: act.noticeId,
+                localOnly: backendFree ? true : nil,
+                subjectId: subjectId,
+                property: options.property,
+                account: account,
+                clearGen: clearGen,
+                createdAt: clock.nowMs(),
+                attempts: 0,
+                nextAt: 0,
+                status: .queued,
+                experiment: act.experiment
             )
-            let actor = (scope == .device && act.command.actor.authorization?.kind == .account)
-                ? Policy.ActorInfo(type: act.command.actor.type)
-                : act.command.actor
-            let ctx = BuildContext(
-                actor: actor,
-                scope: scope,
-                source: act.command.source ?? .customUI,
-                env: env,
-                pressed: nil,
-                surface: nil,
-                notice: nil,
-                actionAtMs: SessionClock.parseISO(act.command.occurredAt),
-                expectedRevision: freshSubject ? SessionWire.rootRevision : (server?.revision ?? SessionWire.rootRevision),
-                observed: Policy.Observed(revisions: revisions, pending: []),
-                requestId: nil,
-                expiresAt: nil,
-                stepOnePending: nil,
-                views: []
-            )
-            let rebuilt = buildActLocked(draft: SubmittedDraft(draft: draft, view: nil), ctx: ctx, preview: false)
+            let body = rebuilt.envelopeHash.flatMap { capturedBodies[$0] ?? bodyOfLocked($0) }
+            if let hash = rebuilt.envelopeHash, let body {
+                bodies[hash] = body
+            }
             outbox.append(rebuilt) { [self] in
+                if let hash = rebuilt.envelopeHash, let body {
+                    bodies[hash] = body
+                }
                 persistBodiesLocked([rebuilt.envelopeHash])
             }
         }
-    }
-
-    private func controlForRebuilt(act: QueuedAct, env: Policy.Envelope?) -> String {
-        let original = act.command.control
-        guard let env else { return original ?? "signal" }
-        if let original, env.controls.contains(where: { $0.id == original }) {
-            return original
-        }
-        if let right = act.command.right,
-           let rightLink = env.controls.first(where: { c in
-               if case let .rightLink(rights, _, _, _, _) = c.payload { return rights.contains(right) }
-               return false
-           })
-        {
-            return rightLink.id
-        }
-        return "save"
     }
 
     private func rejectWholeWithoutSplitLocked(sent: InFlightBatch, code: String) {

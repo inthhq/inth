@@ -2269,15 +2269,17 @@ public class ConsentSession(
 						restrictiveKnownPerson.add(act)
 					}
 				}
+				val restrictiveBodies = captureBodiesLocked(restrictiveKnownPerson)
 				if (!requeued) outbox.releaseUnusedBodies(batch.map { it.envelopeHash })
 				if (extraBodies.isNotEmpty()) outbox.releaseUnusedBodies(extraBodies)
-				val rebuilt = restrictiveKnownPerson.isNotEmpty() && viewValue != null && !disposed
+				val rebuilt = restrictiveKnownPerson.isNotEmpty() && !disposed
 				if (rebuilt) {
 					rebuildRestrictiveActsLocked(
 						restrictiveKnownPerson,
 						freshSubject = false,
 						scopeOverride = Scope.DEVICE,
 						recompute = false,
+						bodies = restrictiveBodies,
 					)
 				}
 				shouldContinue = requeued || rebuilt
@@ -2293,14 +2295,15 @@ public class ConsentSession(
 			synchronized(stateLock) {
 				if (resets == sentResets) {
 					val restrictive = batch.filter(::isRestrictive)
+					val restrictiveBodies = captureBodiesLocked(restrictive)
 					for (act in batch) {
 						rejectActLocked(act, "subject_conflict")
 						alone.remove(act.command.idempotencyKey)
 					}
 					outbox.releaseUnusedBodies(batch.map { it.envelopeHash })
 					rotateDeadSubjectLocked(error as ConsentRequestError)
-					if (subjectRotations < 1 && restrictive.isNotEmpty() && viewValue != null && !disposed) {
-						rebuildRestrictiveActsLocked(restrictive, freshSubject = true)
+					if (subjectRotations < 1 && restrictive.isNotEmpty() && !disposed) {
+						rebuildRestrictiveActsLocked(restrictive, freshSubject = true, bodies = restrictiveBodies)
 						shouldContinue = true
 					}
 					recomputeLocked(persist = true)
@@ -2455,19 +2458,21 @@ public class ConsentSession(
 					}
 				}
 			}
+			val restrictiveBodies = captureBodiesLocked(restrictiveKnownPerson)
 			if (!requeued) {
 				outbox.releaseUnusedBodies(batch.map { it.envelopeHash })
 			}
 			if (extraBodies.isNotEmpty()) {
 				outbox.releaseUnusedBodies(extraBodies)
 			}
-			val rebuilt = restrictiveKnownPerson.isNotEmpty() && viewValue != null && !disposed
+			val rebuilt = restrictiveKnownPerson.isNotEmpty() && !disposed
 			if (rebuilt) {
 				rebuildRestrictiveActsLocked(
 					restrictiveKnownPerson,
 					freshSubject = false,
 					scopeOverride = Scope.DEVICE,
 					recompute = false,
+					bodies = restrictiveBodies,
 				)
 			}
 			shouldContinue = requeued || rebuilt
@@ -2477,64 +2482,69 @@ public class ConsentSession(
 		return if (shouldContinue) SendErrorOutcome.CONTINUE else SendErrorOutcome.DONE
 	}
 
+	private fun captureBodiesLocked(acts: List<QueuedAct>): Map<String, Envelope> {
+		val captured = LinkedHashMap<String, Envelope>()
+		for (act in acts) {
+			val hash = act.envelopeHash ?: continue
+			if (hash !in captured) {
+				outbox.bodyOf(hash)?.let { captured[hash] = it }
+			}
+		}
+		return captured
+	}
+
 	private fun rebuildRestrictiveActsLocked(
 		acts: List<QueuedAct>,
 		freshSubject: Boolean,
 		scopeOverride: Scope? = null,
 		recompute: Boolean = true,
+		bodies: Map<String, Envelope> = emptyMap(),
 	) {
-		if (viewValue == null || acts.isEmpty()) return
+		if (acts.isEmpty()) return
 		val revisions = if (freshSubject) ScopeRevisions() else confirmedRevisionsLocked()
 		for (act in acts) {
 			val scope = scopeOverride ?: act.command.scope
-			val isSignal = act.command.source == ActSource.SIGNAL
-			val env = if (isSignal) null else envelopeForLocked(scope)
-			val control = controlForRebuilt(act, env)
-			val draft = ActDraft(
-				action = act.command.action,
-				target = act.command.target,
-				control = control,
-				decisions = act.command.decisions,
-				right = act.command.right,
-				bindings = act.command.bindings,
-			)
-			val source = act.command.source ?: ActSource.CUSTOM_UI
 			val actor = if (scope == Scope.DEVICE && act.command.actor.authorization?.kind == AuthorizationKind.ACCOUNT) {
-				ActorInfo(type = act.command.actor.type)
+				act.command.actor.copy(authorization = null)
 			} else {
 				act.command.actor
 			}
-			val rebuilt = buildActLocked(
-				SubmittedDraft(draft),
-				BuildContext(
-					actor = actor,
-					scope = scope,
-					env = env,
-					source = source,
-					actionAt = parseIsoToEpochMs(act.command.occurredAt),
-					expectedRevision = if (freshSubject) ROOT_REVISION else (serverState?.revision ?: ROOT_REVISION),
-					observed = Observed(revisions = revisions, pending = emptyList()),
-					gpc = SignalKind.GPC in act.observedSignals,
-				),
-				preview = false,
+			val requestId = config.uuid()
+			val idempotencyKey = config.uuid()
+			val expectedRevision = if (freshSubject) ROOT_REVISION else (serverState?.revision ?: ROOT_REVISION)
+			val observed = Observed(revisions = revisions, pending = emptyList())
+			val command = act.command.copy(
+				scope = scope,
+				actor = actor,
+				idempotencyKey = idempotencyKey,
+				requestId = requestId,
+				expectedRevision = expectedRevision,
 			)
-			outbox.append(rebuilt, if (rebuilt.envelopeHash != null) env else null)
+			val rebuilt = QueuedAct(
+				v = 2,
+				command = command,
+				digest = digest("command", command.toJsonElement()),
+				observed = observed,
+				shown = act.shown,
+				observedSignals = act.observedSignals,
+				envelopeHash = act.envelopeHash,
+				noticeId = act.noticeId,
+				localOnly = transport == null,
+				subjectId = subjectIdValue,
+				property = config.property,
+				account = account,
+				experiment = act.experiment,
+				createdAt = clock.nowMs(),
+				attempts = 0,
+				nextAt = 0L,
+				status = QueuedActStatus.QUEUED,
+			)
+			val body = rebuilt.envelopeHash?.let { bodies[it] ?: outbox.bodyOf(it) }
+			outbox.append(rebuilt, body)
 		}
 		if (recompute) {
 			recomputeLocked(persist = true)
 		}
-	}
-
-	private fun controlForRebuilt(act: QueuedAct, env: Envelope?): String {
-		val original = act.command.control
-		if (env == null) return original ?: "signal"
-		if (original != null && findControl(env, original) != null) return original
-		if (act.command.right != null) {
-			val rightLink = env.controls.filterIsInstance<Control.RightLink>()
-				.firstOrNull { act.command.right in it.rights }
-			if (rightLink != null) return rightLink.id
-		}
-		return "save"
 	}
 
 	// -----------------------------------------------------------------------
