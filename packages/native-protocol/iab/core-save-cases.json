@@ -492,6 +492,78 @@
 					"kind": "save"
 				}
 			]
+		},
+		{
+			"configuration": {
+				"cmpId": 53,
+				"cmpVersion": 7,
+				"consentLanguage": "EN",
+				"consentScreen": 1,
+				"numCustomPurposes": 2,
+				"publisherCountryCode": "GB",
+				"publisherRestrictions": []
+			},
+			"expected": {
+				"errorCode": null,
+				"iabConsent": null,
+				"ok": true,
+				"storageBus": {
+					"IABTCF_CmpSdkID": 53,
+					"IABTCF_CmpSdkVersion": 7,
+					"IABTCF_PolicyVersion": 5,
+					"IABTCF_gdprApplies": 1
+				}
+			},
+			"iabListMaxAgeMs": 1000,
+			"id": "stale-vendor-list-necessary-only",
+			"steps": [
+				{
+					"kind": "advanceClock",
+					"ms": 1000
+				},
+				{
+					"intent": "necessary",
+					"kind": "save"
+				}
+			]
+		},
+		{
+			"configuration": {
+				"cmpId": 53,
+				"cmpVersion": 7,
+				"consentLanguage": "EN",
+				"consentScreen": 1,
+				"numCustomPurposes": 2,
+				"publisherCountryCode": "GB",
+				"publisherRestrictions": []
+			},
+			"expected": {
+				"errorCode": null,
+				"iabConsent": null,
+				"ok": true,
+				"storageBus": {
+					"IABTCF_CmpSdkID": 53,
+					"IABTCF_CmpSdkVersion": 7,
+					"IABTCF_PolicyVersion": 5,
+					"IABTCF_gdprApplies": 1
+				}
+			},
+			"iabListMaxAgeMs": 1000,
+			"id": "stale-vendor-list-necessary-only-after-accept-all",
+			"steps": [
+				{
+					"intent": "all",
+					"kind": "save"
+				},
+				{
+					"kind": "advanceClock",
+					"ms": 1000
+				},
+				{
+					"intent": "necessary",
+					"kind": "save"
+				}
+			]
 		}
 	],
 	"description": "Shared IAB TCF ConsentCore save cases replayed by both Swift and Android. Each case boots a core over gvl and configuration, runs steps in order, and checks the final save outcome, published IAB consent, and IABTCF_* storage bus keys.",

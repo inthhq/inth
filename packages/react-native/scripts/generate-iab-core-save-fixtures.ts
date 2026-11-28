@@ -243,6 +243,31 @@ const CASE_DEFINITIONS: CoreSaveCaseDefinition[] = [
 			},
 		],
 	},
+	{
+		configuration: baseConfiguration,
+		expectedChoices: null,
+		expectedErrorCode: null,
+		expectedOk: true,
+		iabListMaxAgeMs: 1000,
+		id: 'stale-vendor-list-necessary-only',
+		steps: [
+			{ kind: 'advanceClock', ms: 1000 },
+			{ intent: 'necessary', kind: 'save' },
+		],
+	},
+	{
+		configuration: baseConfiguration,
+		expectedChoices: null,
+		expectedErrorCode: null,
+		expectedOk: true,
+		iabListMaxAgeMs: 1000,
+		id: 'stale-vendor-list-necessary-only-after-accept-all',
+		steps: [
+			{ intent: 'all', kind: 'save' },
+			{ kind: 'advanceClock', ms: 1000 },
+			{ intent: 'necessary', kind: 'save' },
+		],
+	},
 ];
 
 const encodeTcString = (
