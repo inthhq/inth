@@ -9,7 +9,7 @@ import {
 
 <template>
 	<!-- Render these in place of InthProvider, not next to it. -->
-	<ConsentBanner :container="{ type: 'banner', edge: 'bottom' }" />
+	<ConsentBanner />
 	<ConsentDialog />
 	<ConsentDialogTrigger />
 </template>

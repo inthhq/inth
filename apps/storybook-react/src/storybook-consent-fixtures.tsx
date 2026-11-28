@@ -1,12 +1,13 @@
 import { policyPacks } from '@inth/sdk/session';
 import { createSessionTestingTransport, territoryOf } from '@inth/sdk/testing';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { mockGVL } from '../../../packages/sdk/react/src/components/iab/__tests__/fixtures/mock-consent-state';
 import { IABProvider } from '../../../packages/sdk/react/src/iab';
 import { InthProvider } from '../../../packages/sdk/react/src/index';
 import type { InthProviderOptions } from '../../../packages/sdk/react/src/index';
+import { useKernel } from '../../../packages/sdk/react/src/use-kernel';
 import type { PolicyRule } from '../../../packages/sdk/schema/src/types';
 import {
 	seedStorybookChoice,
@@ -15,6 +16,18 @@ import {
 	storybookPolicy,
 	storybookPresentation,
 } from '../../storybook-consent-policy';
+import {
+	createStorybookSessionFactory,
+	isAccountOptOutSeed,
+	seedStorybookSessionKernel,
+	STORYBOOK_ACCOUNT_USER,
+} from '../../storybook-session-policy';
+import type { StorybookSessionOptions } from '../../storybook-session-policy';
+
+const sessionFactory = createStorybookSessionFactory({
+	createSessionTestingTransport,
+	policyPacks,
+});
 
 type ConsentRecord = Record<string, boolean>;
 
@@ -84,6 +97,8 @@ interface StorybookProviderProps {
 		/** Removed with the contract-1 engine; dropped here. */
 		prefetch?: unknown;
 	};
+	/** Explicit policies-session options (e.g. `{ place: 'DE', withServices: true }`). */
+	session?: StorybookSessionOptions;
 	storedConsent?: ConsentRecord;
 	tcString?: string | null;
 }
@@ -153,7 +168,8 @@ export const defaultIABOptions: InthProviderOptions = {
  * in-memory session contract, and the contract-1 `mode` and `prefetch` go.
  */
 const useSessionOptions = function useSessionOptions(
-	options: StorybookProviderProps['options']
+	options: StorybookProviderProps['options'],
+	sessionOptions?: StorybookSessionOptions
 ): InthProviderOptions {
 	const { mode, prefetch, ...rest } = options ?? {};
 	void prefetch;
@@ -162,19 +178,54 @@ const useSessionOptions = function useSessionOptions(
 	const iab = rules?.iab ?? false;
 	const contract = useMemo(
 		() =>
-			policyPacks({
-				transport: createSessionTestingTransport({ iab, territory }),
-			}),
-		[iab, territory]
+			sessionOptions
+				? sessionFactory.createContract(sessionOptions)
+				: policyPacks({
+						transport: createSessionTestingTransport({ iab, territory }),
+					}),
+		[iab, sessionOptions, territory]
 	);
-	return rules || mode === undefined
-		? { ...rest, contract }
-		: { ...rest, mode };
+	if (!(sessionOptions || rules || mode === undefined)) {
+		return { ...rest, mode };
+	}
+	const resolved: InthProviderOptions = { ...rest, contract };
+	if (sessionOptions?.gpc) {
+		resolved.overrides = { ...rest.overrides, gpc: true };
+	}
+	if (isAccountOptOutSeed(sessionOptions?.optOut)) {
+		resolved.user = STORYBOOK_ACCOUNT_USER;
+	}
+	return resolved;
+};
+
+const SessionSeeder = ({
+	session,
+}: {
+	session: StorybookSessionOptions;
+}) => {
+	const kernel = useKernel();
+	const seeded = useRef(false);
+	useEffect(() => {
+		if (seeded.current || !(session.consents || session.optOut)) {
+			return;
+		}
+		const trySeed = () => {
+			if (seeded.current || kernel.getSnapshot().policyPending) {
+				return;
+			}
+			seeded.current = true;
+			void seedStorybookSessionKernel(kernel, session);
+		};
+		trySeed();
+		return kernel.subscribe(trySeed);
+	}, [kernel, session]);
+	return null;
 };
 
 export const StorybookConsentProvider = ({
 	children,
 	options,
+	session,
 	storedConsent,
 	tcString = null,
 }: StorybookProviderProps) => {
@@ -191,12 +242,20 @@ export const StorybookConsentProvider = ({
 	void initialized;
 	void setInitialized;
 
-	const sessionOptions = useSessionOptions({
-		...defaultConsentOptions,
-		...options,
-	});
+	const sessionOptions = useSessionOptions(
+		{
+			...defaultConsentOptions,
+			...options,
+		},
+		session
+	);
 
-	return <InthProvider options={sessionOptions}>{children}</InthProvider>;
+	return (
+		<InthProvider options={sessionOptions}>
+			{session ? <SessionSeeder session={session} /> : null}
+			{children}
+		</InthProvider>
+	);
 };
 
 export const StorybookIABProvider = ({

@@ -7,10 +7,11 @@
 	import type { OptOutLinkVariant } from '@inth/sdk/surface-state';
 	import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 	import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
+	import { warnIgnoredPrivacyChoicesLinkProps } from '@inth/sdk/ui/utils/privacy-choices-link-warning';
 	import type { Snippet } from 'svelte';
 
 	import { getThemeContext } from '../get-theme-context';
-	import { getSessionSurface, ignoreHostProp } from '../session-binding';
+	import { getSessionSurface } from '../session-binding';
 	import ConsentButton from './action-button.svelte';
 	import OptOutIcon from './icons/opt-out-icon.svelte';
 
@@ -20,9 +21,9 @@
 		noStyle = true,
 		...restProps
 	}: {
-		/** @deprecated Ignored: link text comes from the policy wording. */
+		/** @deprecated Ignored on the policies session: the active policy decides the link's label and icon. */
 		children?: Snippet;
-		/** @deprecated Ignored: variant comes from the policy envelope. */
+		/** @deprecated Ignored on the policies session: the active policy decides the link's label and icon. */
 		variant?: OptOutLinkVariant;
 		noStyle?: boolean;
 		onclick?: (e: MouseEvent) => void;
@@ -56,11 +57,11 @@
 	});
 
 	$effect(() => {
-		if (surface && children) {
-			ignoreHostProp('PrivacyChoicesLink', 'children', 'text');
-		}
-		if (surface && variant !== undefined) {
-			ignoreHostProp('PrivacyChoicesLink', 'variant', 'text');
+		if (surface) {
+			warnIgnoredPrivacyChoicesLinkProps({
+				children: Boolean(children),
+				variant: variant !== undefined,
+			});
 		}
 	});
 </script>

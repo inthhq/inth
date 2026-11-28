@@ -6,11 +6,11 @@ import type { ConsentManagerOptions } from '@inth/svelte';
 import './slim-bar.css';
 
 /**
- * Spread into the options you pass to `InthProvider`. The bar
- * keeps the stock markup and actions; the slot classes put it on one row.
+ * Spread into the options you pass to `InthProvider`. Set the banner container
+ * to a bottom Banner in your policy in the Inth Dashboard; these slot classes
+ * place its copy and actions on one row.
  */
 export const slimBar = {
-	presentation: { prompt: { container: { edge: 'bottom', type: 'banner' } } },
 	theme: {
 		slots: {
 			consentBannerCard: 'slim-bar',

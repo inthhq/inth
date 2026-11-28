@@ -108,25 +108,10 @@ inth({ i18n: { locale: 'de' } });
 Set `i18n.detectLanguage: false` instead to ignore `Accept-Language` and use
 English unless `locale` says otherwise.
 
-## Change the copy of one banner
-
-`ConsentBanner` props win over the messages, for that banner only:
-
-{/* example: fragment */}
-
-```astro title="src/layouts/base.astro (partial)"
-<ConsentBanner
-  title="Your privacy"
-  acceptButtonText="Allow all"
-  rejectButtonText="Only necessary"
-/>
-```
-
-The props are `title`, `description`, `acceptButtonText`,
-`rejectButtonText`, `customizeButtonText` and `dismissButtonText`. They apply
-in every language, so use them only on a single-language site or with values
-you translate yourself. See
-[ConsentBanner props](/docs/frameworks/astro/components/consent-banner#props).
+Banner copy comes from your policy in the Inth Dashboard; host text props on
+`ConsentBanner` (`title`, `description`, `acceptButtonText`, `rejectButtonText`,
+`customizeButtonText`, and `dismissButtonText`) are ignored by the policies
+session.
 
 ## Check the translations
 

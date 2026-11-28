@@ -8,7 +8,7 @@ import ConsentDialog from '@inth/nuxt/components/consent-dialog';
 
 <template>
 	<!-- Render these in app.vue in place of InthProvider, not next to it. -->
-	<ConsentBanner :container="{ type: 'banner', edge: 'bottom' }" />
+	<ConsentBanner />
 	<ConsentDialog />
 	<ConsentDialogTrigger />
 </template>

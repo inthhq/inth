@@ -19,6 +19,7 @@ import {
 	StreamedPrefetchContext,
 } from '../context';
 import { useSessionSurface } from '../context/session-surface-context';
+import { useTheme } from '../hooks/use-theme';
 import { InthProvider } from '../provider';
 import type {
 	InthProviderOptions,
@@ -86,10 +87,11 @@ const Publisher = ({
 	const streamed = useContext(StreamedPrefetchContext);
 	const deferredSession = useContext(DeferredSessionContext);
 	const surface = useSessionSurface();
+	const { theme: resolvedTheme } = useTheme();
 	const setSurface = deferredSession?.setSurface;
 	useEffect(() => {
-		setSurface?.(surface);
-	}, [setSurface, surface]);
+		setSurface?.(surface, resolvedTheme);
+	}, [resolvedTheme, setSurface, surface]);
 	useEffect(() => {
 		if (!(kernel && services)) {
 			return;

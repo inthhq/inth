@@ -9,7 +9,7 @@ root CSS, layout options, legal links or your own HTML.
 
 ## See the designs
 
-See the [design gallery](/docs/customization/recipes) for five tested banner
+See the [design gallery](/docs/customization/recipes) for tested banner
 designs, including a custom bottom bar built on the headless script tag.
 
 ## Change colors, radius and fonts
@@ -70,35 +70,21 @@ to serve `dist/inth.css` as an external stylesheet.
 
 ## Change the banner's shape and position
 
-Set a container under `presentation.prompt`, or `ui.banner` for the stock banner only:
-
-{/* example: fragment */}
-
-```html
-<script>
-  window.inth = window.inth || [];
-  inth.push(['config', {
-    presentation: {
-      prompt: { container: { type: 'banner', edge: 'bottom' }, edgeStyle: 'flush' },
-    },
-  }]);
-</script>
-```
+Configure the banner's container, position, edge style, and blocking per
+region or as the site default in your policy in the Inth Dashboard. Host
+`presentation.prompt.container`, `edgeStyle`, and `blockUntilChoice` options
+(and `ui.banner.container`) are ignored by the policies session.
 
 <import src="../../shared/browser/client-options.mdx#containers" />
 
-See [banner layout](/docs/frameworks/html/components/banner#change-the-layout)
-for button grouping. Where presentation conflicts with policy rules, the
-policy wins; see
-[keep behavior and appearance separate](/docs/customization/overview#keep-behavior-and-appearance-separate).
+See [keep behavior and appearance separate](/docs/customization/overview#keep-behavior-and-appearance-separate).
 
 ## Change the copy and language
 
-Override single banner strings with `ui.banner.title`, `description`,
-`acceptButtonText`, `rejectButtonText` or `customizeButtonText`; see
-[banner text](/docs/frameworks/html/components/banner#change-the-text). For
-shared wording and languages, see
-[translations](/docs/frameworks/html/translations).
+Banner copy comes from your policy in the Inth Dashboard; host `ui.banner` text
+fields (`title`, `description`, `acceptButtonText`, `rejectButtonText`,
+`customizeButtonText`) are ignored by the policies session. For shared wording
+and languages, see [translations](/docs/frameworks/html/translations).
 
 The script bundles English only; other languages load from your Inth project,
 manifest or `i18n` messages. Add `data-language="de"` on the tag to force a

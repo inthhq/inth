@@ -1,12 +1,12 @@
 ---
 title: Customize
-description: Style Inth components in Next.js with ConsentTheme tokens, component slots, the banner container, dark mode and optional CSS imports.
+description: Style Inth components in Next.js with ConsentTheme tokens, component slots, dark mode and optional CSS imports.
 group: frameworks
 ---
 
 Customize Inth's banner, dialog and buttons in Next.js with theme tokens, slot
-classes, the banner `container` and dark mode. See the
-[design gallery](/docs/customization/recipes) for five ready-to-copy banner
+classes, and dark mode. See the
+[design gallery](/docs/customization/recipes) for ready-to-copy banner
 recipes (import the same components from `@inth/nextjs`).
 
 ## Load the stylesheet yourself
@@ -79,29 +79,11 @@ export default defineConsentConfig({ options: { theme: actionTheme } });
 
 ## Change the banner's shape
 
-Read the active policy in a Client Component to switch containers per region (see
-[ConsentBanner containers](/docs/frameworks/next/components/consent-banner#containers)):
-
-{/* example: fragment */}
-
-```tsx title="components/regional-banner.tsx"
-'use client';
-
-import { ConsentBanner, useFirstLayer } from '@inth/nextjs';
-
-export function RegionalBanner() {
-	const firstLayer = useFirstLayer();
-	return (
-		<ConsentBanner
-			container={
-				firstLayer === 'notice'
-					? { edge: 'bottom', type: 'banner' }
-					: { position: 'start', type: 'card' }
-			}
-		/>
-	);
-}
-```
+Configure the banner's container, position, edge style, and blocking per region
+or as the site default in your policy in the Inth Dashboard (see
+[ConsentBanner containers](/docs/frameworks/next/components/consent-banner#containers)).
+Host `container`, `edgeStyle`, and `blockUntilChoice` options are ignored by
+the policies session.
 
 To target specific parts with Tailwind or custom classes, pass slot overrides
 under `options.components.banner`:

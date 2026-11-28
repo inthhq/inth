@@ -14,14 +14,14 @@ Customize the stock banner, preference dialog and floating trigger mounted by
 | Colors, radius, fonts, spacing | `ui.theme` |
 | One part's CSS | `ui.theme.slots` with `ui.stylesheetUrls`, `::part()`, or `ui.css` |
 | Your own stylesheet | `ui: { shadow: false }` |
-| Banner shape, position, button layout, blocking | `presentation.prompt` |
-| Banner text | `ui.banner` |
+| Banner shape, position, edge style, and blocking | Your policy in the Inth Dashboard |
+| Banner text | Your policy in the Inth Dashboard |
 | Wording and languages everywhere | `i18n`; see [translations](/docs/frameworks/javascript/translations) |
 | Legal links | `legalLinks` with `ui.banner.legalLinks` and `ui.dialog.legalLinks` |
 | Floating reopen button | `ui.trigger` |
 | Custom markup | [Headless](/docs/frameworks/javascript/headless) |
 
-See the [design gallery](/docs/customization/recipes) for five ready banner
+See the [design gallery](/docs/customization/recipes) for ready banner
 designs.
 
 ## Change colors, radius and fonts
@@ -83,28 +83,17 @@ so Tailwind 3 does not drop rules or reset buttons. Set
 
 ## Change the banner's layout
 
-Set the container and the button arrangement under `presentation.prompt`:
-
-{/* example: fragment */}
-
-```ts
-presentation: {
-  prompt: {
-    container: { type: 'banner', edge: 'bottom' },
-    uiProfile: 'balanced',
-  },
-},
-```
+Configure the banner's container, position, edge style, blocking, and action
+layout per region or as the site default in your policy in the Inth Dashboard.
+Host `presentation.prompt.container`, `edgeStyle`, and `blockUntilChoice`
+options are ignored by the policies session.
 
 <import src="../../shared/browser/client-options.mdx#containers" />
 
-`layout`, `primaryActions`, `direction` and `uiProfile` also work on
-`presentation.preferences`, plus `defaults` for initial switch states and
-`blocking` for the IAB dialog. On the prompt, `blockUntilChoice` is the one
-blocking option.
-Policy requirements always win over conflicting layout options.
-
 ## Change the banner text
+
+Banner copy comes from your policy in the Inth Dashboard; host `ui.banner` text
+fields are ignored by the policies session.
 
 <import src="../../shared/browser/client-options.mdx#banner" />
 

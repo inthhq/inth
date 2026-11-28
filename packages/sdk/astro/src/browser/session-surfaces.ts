@@ -59,6 +59,7 @@ import type {
 	SurfaceLabel,
 } from '@inth/sdk/ui/utils/envelope-surface';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
+import { warnIgnoredPrivacyChoicesLinkProps } from '@inth/sdk/ui/utils/privacy-choices-link-warning';
 
 import type { AstroConsentSaveInput } from '../astro-consent-client.model';
 import {
@@ -107,6 +108,9 @@ export const DEFAULT_LABEL_ATTRIBUTE = 'data-inth-default-label';
 
 /** The opt-out icon's classes, or none under `noStyle`. */
 export const ICON_CLASS_ATTRIBUTE = 'data-inth-icon-class';
+
+/** Marks a `<PrivacyChoicesLink />` whose host passed the ignored `variant` prop. */
+export const IGNORED_VARIANT_ATTRIBUTE = 'data-inth-ignored-variant';
 
 const CONTROL = 'data-inth-control';
 const CARRIER = 'data-inth-carrier';
@@ -385,6 +389,18 @@ const syncPrivacyChoicesLinks = function syncPrivacyChoicesLinks(
 		// contract-1 opt-out variant.
 		link.removeAttribute('data-opt-out-variant');
 		link.removeAttribute('data-inth-rights');
+		const hadHostChildren = !link.hasAttribute(DEFAULT_LABEL_ATTRIBUTE);
+		const hadHostVariant = link.hasAttribute(IGNORED_VARIANT_ATTRIBUTE);
+		if (hadHostVariant) {
+			link.removeAttribute(IGNORED_VARIANT_ATTRIBUTE);
+		}
+		warnIgnoredPrivacyChoicesLinkProps({
+			children: hadHostChildren,
+			variant: hadHostVariant,
+		});
+		if (hadHostChildren) {
+			link.setAttribute(DEFAULT_LABEL_ATTRIBUTE, '');
+		}
 		setPackLabel(
 			link,
 			'PrivacyChoicesLink',

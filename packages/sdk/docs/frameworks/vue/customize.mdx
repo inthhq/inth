@@ -12,21 +12,20 @@ tokens, layout options, and component part attributes to `inth`.
 | You want to change | Use |
 | --- | --- |
 | Colors, fonts, radius, spacing, or motion | `tokens` |
-| Banner shape, position, button order, or blocking | `presentation` |
+| Banner shape, position, edge style, or blocking | Your policy in the Inth Dashboard |
 | Classes or attributes on a component part | `components` |
 | Light or dark palette | `colorScheme` and `theme.dark` |
-| Banner and dialog text | Your Inth project's translations |
+| Banner and dialog text | Your policy in the Inth Dashboard |
 | Full markup | [Headless](/docs/frameworks/vue/headless) |
 
 Pass these options to `app.use(inth, ...)`. See
 [customize the interface](/docs/customization/overview) for cross-framework
-concepts and [banner designs](/docs/customization/recipes) for five ready-made
+concepts and [banner designs](/docs/customization/recipes) for ready-made
 designs with Vue code.
 
 ## A customized setup
 
-This `src/main.ts` sets brand tokens, places the banner along the bottom edge,
-and adds a custom class to the banner card:
+This `src/main.ts` sets brand tokens and adds a custom class to the banner card:
 
 <include src="../../shared/examples/vue/customize.mdx" />
 
@@ -44,20 +43,11 @@ only types a theme object; it does not apply styles on its own.
 
 ## Change the banner layout
 
-`presentation.prompt` configures the banner's `container`, `edgeStyle`,
-`blockUntilChoice`, `layout`, `primaryActions`, `direction`, and `uiProfile`.
-`presentation.preferences` sets the layout options for the dialog.
-
-`container` is a Card (`position`: `start`, `end`, or `center`), a Banner
-(`edge`: `bottom` or `top`), or a Drawer (`side`: `bottom`, `top`, `start`,
-or `end`). `start` and `end` follow the writing direction. A policy rule's
-`surface.container` applies when you set none. The policy always has final
-authority: a centred Card always blocks, a notice never blocks, and the
-policy restores required buttons omitted from `layout`.
-
-[`ConsentBanner`](/docs/frameworks/vue/components/consent-banner#props) also
-accepts `container`, `edgeStyle`, and `blockUntilChoice` props when composed
-directly.
+Configure the banner's container (Card, Banner, or Drawer), position, edge
+style, and blocking per region or as the site default in your policy in the
+Inth Dashboard. Host `container`, `edgeStyle`, and `blockUntilChoice` options
+(on `ConsentBanner` or under `presentation.prompt`) are ignored by the policies
+session. See [containers](/docs/frameworks/vue/components/consent-banner#containers).
 
 ## Style one part of a component
 

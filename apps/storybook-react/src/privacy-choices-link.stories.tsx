@@ -1,14 +1,14 @@
+import { createMockV2Transport } from '@inth/conformance/fixtures/v2-envelopes';
+import { policyPacks } from '@inth/sdk/session';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import {
 	ConsentBanner,
+	InthProvider,
 	PrivacyChoicesLink,
 } from '../../../packages/sdk/react/src/index';
-import {
-	storybookOptOutPolicy,
-	storybookPolicy,
-} from '../../storybook-consent-policy';
+import { storybookPolicy } from '../../storybook-consent-policy';
 import {
 	editableConsentOptions,
 	StorybookConsentProvider,
@@ -42,6 +42,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+/** Policy carries the California opt-out icon (`ca-privacy-options`). */
 export const YourPrivacyChoices: Story = {
 	play: async () => {
 		const link = await within(document.body).findByTestId(
@@ -60,57 +61,30 @@ export const YourPrivacyChoices: Story = {
 		).toBeNull();
 	},
 	render: () => (
-		<StorybookConsentProvider
+		<InthProvider
 			options={{
 				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', region: 'CA' },
-				presentation: { optOutLink: 'privacy-choices' },
+				contract: policyPacks({
+					cookie: null,
+					indexedDB: null,
+					locks: null,
+					setTimer: null,
+					storage: null,
+					transport: createMockV2Transport('US-CA'),
+				}),
+				persistence: false,
 			}}
 		>
 			<FooterLayout>
 				<PrivacyChoicesLink />
 			</FooterLayout>
 			<ConsentBanner disableAnimation />
-		</StorybookConsentProvider>
+		</InthProvider>
 	),
 };
 
-export const YourCaliforniaPrivacyChoices: Story = {
-	play: async () => {
-		const link = await within(document.body).findByTestId(
-			'privacy-choices-link'
-		);
-		expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-		await userEvent.click(link);
-		// The banner reopens with its settings: there is no separate dialog.
-		await waitFor(() =>
-			expect(
-				within(document.body).queryByTestId('consent-banner-root')
-			).toHaveAttribute('data-reopened', 'true')
-		);
-		expect(
-			within(document.body).queryByTestId('opt-out-confirmation-root')
-		).toBeNull();
-	},
-	render: () => (
-		<StorybookConsentProvider
-			options={{
-				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', region: 'CA' },
-				presentation: { optOutLink: 'california-privacy-choices' },
-			}}
-		>
-			<FooterLayout>
-				<PrivacyChoicesLink />
-			</FooterLayout>
-			<ConsentBanner disableAnimation />
-		</StorybookConsentProvider>
-	),
-};
-
-export const DoNotSell: Story = {
+/** Policy carries no opt-out icon: renders the policy's link label without an icon. */
+export const WithoutOptOutIcon: Story = {
 	play: async () => {
 		const link = await within(document.body).findByTestId(
 			'privacy-choices-link'
@@ -131,9 +105,8 @@ export const DoNotSell: Story = {
 		<StorybookConsentProvider
 			options={{
 				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', region: 'CA' },
-				presentation: { optOutLink: 'do-not-sell' },
+				mode: storybookMode([storybookPolicy]),
+				overrides: { country: 'DE' },
 			}}
 		>
 			<FooterLayout>
@@ -144,21 +117,21 @@ export const DoNotSell: Story = {
 	),
 };
 
-export const HiddenUnderOptInPolicy: Story = {
+/** Exempt policy (`JP`): no settings or rights are owed, so the link stays hidden. */
+export const HiddenWhenPolicyOwesNothing: Story = {
 	play: async () => {
-		await waitFor(() =>
-			expect(
-				within(document.body).queryByTestId('privacy-choices-link')
-			).toBeNull()
-		);
+		await new Promise((resolve) => {
+			setTimeout(resolve, 150);
+		});
+		expect(
+			within(document.body).queryByTestId('privacy-choices-link')
+		).toBeNull();
 	},
 	render: () => (
 		<StorybookConsentProvider
 			options={{
 				...editableConsentOptions,
-				mode: storybookMode([storybookPolicy]),
-				overrides: { country: 'DE' },
-				presentation: { optOutLink: 'privacy-choices' },
+				overrides: { country: 'JP' },
 			}}
 		>
 			<FooterLayout>

@@ -6,18 +6,10 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 
 import { ConsentWidget } from '../../../packages/sdk/react/src/index';
-import {
-	STORYBOOK_OPT_OUT_REFERENCE,
-	storybookOptOutPolicy,
-	storybookOptOutPolicyResolution,
-	storybookOptOutRecords,
-	storybookVendors,
-	storybookVendorStoredConsent,
-} from '../../storybook-consent-policy';
+import { storybookVendorStoredConsent } from '../../storybook-consent-policy';
 import {
 	editableConsentOptions,
 	StorybookConsentProvider,
-	storybookMode,
 } from './storybook-consent-fixtures';
 
 const meta = {
@@ -56,12 +48,16 @@ export const ExpandedCategories: Story = {
 	play: expandedCategories,
 };
 
-/** Vendors nested under their categories. Expand Marketing to see two cards. */
+/** Policy-declared services nested under their categories. */
 export const WithVendors: Story = {
 	render: () => (
 		<StorybookConsentProvider
-			options={{ ...editableConsentOptions, vendors: storybookVendors }}
-			storedConsent={storybookVendorStoredConsent}
+			options={editableConsentOptions}
+			session={{
+				consents: storybookVendorStoredConsent,
+				place: 'DE',
+				withServices: true,
+			}}
 		>
 			<div style={{ width: '32rem' }}>
 				<ConsentWidget />
@@ -80,15 +76,8 @@ export const WithVendorsExpanded: Story = {
 export const OptOutNotOptedOut: Story = {
 	render: () => (
 		<StorybookConsentProvider
-			options={{
-				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-				},
-				presentation: { optOutLink: 'do-not-sell' },
-			}}
+			options={editableConsentOptions}
+			session={{ optOut: 'none', place: 'US-CA' }}
 		>
 			<div style={{ width: '32rem' }}>
 				<ConsentWidget />
@@ -101,19 +90,8 @@ export const OptOutNotOptedOut: Story = {
 export const OptOutHonoredByRequest: Story = {
 	render: () => (
 		<StorybookConsentProvider
-			options={{
-				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialRecords: {
-						...storybookOptOutRecords('request'),
-						optOutReference: STORYBOOK_OPT_OUT_REFERENCE,
-					},
-				},
-				presentation: { optOutLink: 'do-not-sell' },
-			}}
+			options={editableConsentOptions}
+			session={{ optOut: 'request', place: 'US-CA' }}
 		>
 			<div style={{ width: '32rem' }}>
 				<ConsentWidget />
@@ -126,20 +104,8 @@ export const OptOutHonoredByRequest: Story = {
 export const OptOutConfirmedSaleAndShare: Story = {
 	render: () => (
 		<StorybookConsentProvider
-			options={{
-				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialRecords: {
-						...storybookOptOutRecords('request'),
-						optOutReference: STORYBOOK_OPT_OUT_REFERENCE,
-						optOutRightsConfirmed: true,
-					},
-				},
-				presentation: { optOutLink: 'do-not-sell' },
-			}}
+			options={editableConsentOptions}
+			session={{ optOut: 'confirmed', place: 'US-CA' }}
 		>
 			<div style={{ width: '32rem' }}>
 				<ConsentWidget />
@@ -158,19 +124,8 @@ export const OptOutWithOptInLink: Story = {
 	},
 	render: () => (
 		<StorybookConsentProvider
-			options={{
-				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialRecords: {
-						...storybookOptOutRecords('request'),
-						optOutReference: STORYBOOK_OPT_OUT_REFERENCE,
-					},
-				},
-				presentation: { optOutLink: 'do-not-sell' },
-			}}
+			options={editableConsentOptions}
+			session={{ optOut: 'request', place: 'US-CA' }}
 		>
 			<div style={{ width: '32rem' }}>
 				<ConsentWidget />
@@ -189,16 +144,8 @@ export const OptOutGpcLocked: Story = {
 	},
 	render: () => (
 		<StorybookConsentProvider
-			options={{
-				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { gpc: true },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialPrivacySignals: { gpc: true },
-					initialRecords: storybookOptOutRecords('gpc'),
-				},
-			}}
+			options={editableConsentOptions}
+			session={{ gpc: true, optOut: 'gpc', place: 'US-CA' }}
 		>
 			<div style={{ width: '32rem' }}>
 				<ConsentWidget />
@@ -211,14 +158,8 @@ export const OptOutGpcLocked: Story = {
 export const OptOutHeldByAccount: Story = {
 	render: () => (
 		<StorybookConsentProvider
-			options={{
-				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialRecords: storybookOptOutRecords('account'),
-				},
-			}}
+			options={editableConsentOptions}
+			session={{ optOut: 'account', place: 'US-CA' }}
 		>
 			<div style={{ width: '32rem' }}>
 				<ConsentWidget />
