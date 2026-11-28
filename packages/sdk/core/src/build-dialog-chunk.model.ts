@@ -7,52 +7,47 @@
  */
 
 /**
- * The modules that open the stock dialog: what each adapter's `import()`
- * for it loads. React's deferred root and aggregate `ConsentDialog`
- * (`deferred/dialog`), and Vue's: the manager the root mounts when the
- * dialog first opens (`components/dialog/manager.vue`) and the dialog it
- * loads, which the banner also warms on intent
- * (`components/dialog/dialog.vue`). Installed packages under
- * `node_modules/@inth/…`, and the real path `packages/<name>/dist/…` from a
- * workspace or linked install. `@inth/sdk` ships the engine under
- * `lib/core/dist/…`.
+ * The modules that open Vue's stock dialog: what `@inth/vue`'s `import()`
+ * for it loads. The manager the root mounts when the dialog first opens
+ * (`components/dialog/manager.vue`) and the dialog it loads, which the
+ * banner also warms on intent (`components/dialog/dialog.vue`). Installed
+ * packages under `node_modules/@inth/…`, and the real path
+ * `packages/<name>/dist/…` from a workspace or linked install. `@inth/sdk`
+ * ships the engine under `lib/core/dist/…`.
  */
 const DIALOG_ROOT =
-	/[\\/](?:@inth|packages(?:[\\/]sdk)?)[\\/](?:react[\\/]dist[\\/]deferred[\\/]dialog\.js|vue[\\/]dist[\\/]runtime[\\/]components[\\/]dialog[\\/](?:manager|dialog)\.vue)$/u;
+	/[\\/](?:@inth|packages(?:[\\/]sdk)?)[\\/]vue[\\/]dist[\\/]runtime[\\/]components[\\/]dialog[\\/](?:manager|dialog)\.vue$/u;
 
 /**
- * What an accept or reject before the engine loads: React's deferred
- * root's commit chunk, the core commit Vue's loads, and core's script
- * loader.
+ * What an accept or reject before the engine loads: the core commit Vue's
+ * deferred root loads, and core's script loader.
  */
 const TAP_ROOT =
-	/[\\/](?:@inth|packages(?:[\\/]sdk)?)[\\/](?:react[\\/]dist[\\/]deferred[\\/]commit|(?:sdk[\\/]lib[\\/])?core[\\/]dist[\\/](?:surface-actions[\\/]early-commit|modules[\\/]script-loader[\\/]index))\.js$/u;
+	/[\\/](?:@inth|packages(?:[\\/]sdk)?)[\\/](?:sdk[\\/]lib[\\/])?core[\\/]dist[\\/](?:surface-actions[\\/]early-commit|modules[\\/]script-loader[\\/]index)\.js$/u;
 
 /**
- * The consent engine each deferred root loads after the page: React's
- * (`deferred/client-engine`, `deferred/engine`), Next.js's and TanStack
- * Start's (`root-engine`) and Vue's (`runtime/deferred/engine`).
+ * The consent engine Vue's deferred root loads after the page
+ * (`runtime/deferred/engine`).
  */
 const ENGINE_ROOT =
-	/[\\/](?:@inth|packages(?:[\\/]sdk)?)[\\/](?:react[\\/]dist[\\/]deferred[\\/](?:client-)?engine|(?:nextjs|tanstack-start)[\\/]dist[\\/]root-engine|vue[\\/]dist[\\/]runtime[\\/]deferred[\\/]engine)\.js$/u;
+	/[\\/](?:@inth|packages(?:[\\/]sdk)?)[\\/]vue[\\/]dist[\\/]runtime[\\/]deferred[\\/]engine\.js$/u;
 
 /**
- * The stock banner a deferred root's engine renders, which loads with the
- * engine: React's (`components/prompt/index`) and Vue's
+ * The stock banner Vue's deferred root renders, which loads with the engine
  * (`components/prompt/prompt.vue`). It counts as the engine's.
  */
 const ENGINE_BANNER =
-	/[\\/](?:@inth|packages(?:[\\/]sdk)?)[\\/](?:react[\\/]dist[\\/]components[\\/]prompt[\\/]index\.js|vue[\\/]dist[\\/]runtime[\\/]components[\\/]prompt[\\/]prompt\.vue)$/u;
+	/[\\/](?:@inth|packages(?:[\\/]sdk)?)[\\/]vue[\\/]dist[\\/]runtime[\\/]components[\\/]prompt[\\/]prompt\.vue$/u;
 
 /**
- * Inth's chunks that load only when a visitor asks for them: the standalone
- * preference widget, the IAB preference center, the deferred dialog's
- * wrapper and the save path outside a preference surface. They may import
- * the dialog's files and decide nothing. Any other chunk outside Inth's
- * loaders counts as loaded with the page.
+ * Inth's chunks that load only when a visitor asks for them: Vue's
+ * standalone preference widget, the IAB preference center, and the save
+ * path outside a preference surface. They may import the dialog's files and
+ * decide nothing. Any other chunk outside Inth's loaders counts as loaded
+ * with the page.
  */
 const ON_DEMAND =
-	/[\\/](?:@inth|packages(?:[\\/]sdk)?)[\\/](?:react[\\/]dist[\\/](?:components[\\/](?:(?:preferences|iab-panel|panel-trigger)[\\/]index|panel-trigger[\\/]atoms[\\/]toolbar)\.js|aggregate-components\.js)|vue[\\/]dist[\\/]runtime[\\/]components[\\/](?:preferences|iab-panel)\.vue|(?:sdk[\\/]lib[\\/])?core[\\/]dist[\\/]preference-draft\.js)$/u;
+	/[\\/](?:@inth|packages(?:[\\/]sdk)?)[\\/](?:vue[\\/]dist[\\/]runtime[\\/]components[\\/](?:preferences|iab-panel)\.vue|(?:sdk[\\/]lib[\\/])?core[\\/]dist[\\/]preference-draft\.js)$/u;
 
 /** Stylesheets, and the style blocks of Vue and Svelte components. */
 const STYLE_MODULE =
@@ -781,13 +776,13 @@ export interface DialogChunkPlugin {
 }
 
 /**
- * Gives the stock dialog's on-demand code a few files
+ * Gives Vue's stock dialog on-demand code a few files
  * ({@link createDialogChunkGroup}) in the browser build of a Vite that
- * bundles with Rolldown (Vite 8). A build without React's or Vue's stock
- * dialog gets a group that takes nothing. Rollup (Vite 7 and earlier), server builds, builds that keep
- * strict entry signatures (SvelteKit), and apps that set `manualChunks` or
- * `advancedChunks` or turn code splitting off are left alone; groups the app
- * sets in `codeSplitting` come first.
+ * bundles with Rolldown (Vite 8). A build without Vue's stock dialog gets a
+ * group that takes nothing. Rollup (Vite 7 and earlier), server builds,
+ * builds that keep strict entry signatures (SvelteKit), and apps that set
+ * `manualChunks` or `advancedChunks` or turn code splitting off are left
+ * alone; groups the app sets in `codeSplitting` come first.
  *
  * @internal
  */
