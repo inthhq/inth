@@ -195,8 +195,7 @@
 						>{' '}{state.exercisedText}</output
 					>{/if}{#if exercised && layer === 'settings'}<button
 						type="button"
-						class={rightLinkPart.class}
-						style={rightLinkPart.style}
+						class={noStyle ? undefined : dialogStyles.textButton}
 						data-testid={`consent-control-lift-${right ?? c.id}`}
 						onclick={() => actions().lift(c.id, right)}
 					>

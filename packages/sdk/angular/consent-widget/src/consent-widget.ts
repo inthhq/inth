@@ -33,7 +33,9 @@ import {
 } from '@inth/angular/primitives';
 import type { SaveUISource } from '@inth/sdk/engine';
 import accordionStyles from '@inth/sdk/ui/styles/components/accordion';
+import dialogStyles from '@inth/sdk/ui/styles/components/consent-dialog';
 import managerStyles from '@inth/sdk/ui/styles/components/consent-manager';
+import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import switchStyles from '@inth/sdk/ui/styles/components/switch';
 import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import type { ConsentActionKey } from '@inth/sdk/ui/theme';
@@ -101,7 +103,11 @@ import { WIDGET_SHEETS } from './widget-sheets';
 			[action]="actionButton"
 		>
 			@if (sessionState().staleNote; as stale) {
-				<output data-testid="consent-dialog-stale">{{ stale }}</output>
+				<output
+					[class]="resolvedNoStyle() ? '' : dialog.note || ''"
+					data-testid="consent-dialog-stale"
+					>{{ stale }}</output
+				>
 			}
 			@if (sessionLinks(); as links) {
 				<div data-testid="consent-dialog-links">
@@ -109,10 +115,10 @@ import { WIDGET_SHEETS } from './widget-sheets';
 						entry of links.rights;
 						track entry.control.id + ':' + (entry.right ?? '')
 					) {
-						<span>
+						<span [class]="resolvedNoStyle() ? '' : dialog.right || ''">
 							<button
 								type="button"
-								[class]="resolvedNoStyle() ? '' : manager.optInLink || ''"
+								[class]="resolvedNoStyle() ? '' : surface.rightLink || ''"
 								data-action="right"
 								[attr.data-right]="entry.right ?? null"
 								[attr.data-inth-control]="entry.control.id"
@@ -135,7 +141,7 @@ import { WIDGET_SHEETS } from './widget-sheets';
 								>
 								<button
 									type="button"
-									[class]="resolvedNoStyle() ? '' : manager.optInLink || ''"
+									[class]="resolvedNoStyle() ? '' : dialog.textButton || ''"
 									[attr.data-testid]="
 										'consent-control-lift-' + (entry.right ?? entry.control.id)
 									"
@@ -149,18 +155,21 @@ import { WIDGET_SHEETS } from './widget-sheets';
 					@if (links.confirm; as confirm) {
 						<output
 							role="alert"
+							[class]="resolvedNoStyle() ? '' : dialog.confirm || ''"
 							[attr.data-deadline]="confirm.at"
 							data-testid="consent-widget-confirm-lift"
 							>{{ links.confirmText + ' '
 							}}<time [attr.datetime]="confirm.at">{{ confirm.time }}</time
 							><button
 								type="button"
+								[class]="resolvedNoStyle() ? '' : dialog.textButton || ''"
 								data-testid="consent-widget-confirm-lift-yes"
 								(click)="session.confirmLift()"
 							>
 								{{ links.confirmYesText }}</button
 							><button
 								type="button"
+								[class]="resolvedNoStyle() ? '' : dialog.textButton || ''"
 								data-testid="consent-widget-confirm-lift-cancel"
 								(click)="session.cancelLift()"
 							>
@@ -323,7 +332,11 @@ export class ConsentWidgetRoot {
 	/** @internal */
 	protected readonly accordion = accordionStyles;
 	/** @internal */
+	protected readonly dialog = dialogStyles;
+	/** @internal */
 	protected readonly manager = managerStyles;
+	/** @internal */
+	protected readonly surface = surfaceStyles;
 	/** @internal */
 	protected readonly switches = switchStyles;
 
@@ -332,9 +345,7 @@ export class ConsentWidgetRoot {
 	/** @internal */
 	protected readonly sessionState = this.session.state;
 	/** @internal */
-	protected readonly sessionRows = computed(
-		() => this.sessionState().rowViews
-	);
+	protected readonly sessionRows = computed(() => this.sessionState().rowViews);
 	/** @internal */
 	protected readonly sessionLabels = computed(
 		(): Partial<Record<string, string>> => this.sessionState().labels
