@@ -6,6 +6,7 @@ import type {
 	FirstPaintPayload,
 	FirstPaintSurfaceData,
 } from '@inth/sdk/session';
+import { isOptOutConfirmationOpen } from '@inth/sdk/surface-actions';
 import {
 	generatePolicyAppearanceCSS,
 	POLICY_APPEARANCE_STYLE_ID,
@@ -213,7 +214,9 @@ const useOptionalController = function useOptionalController(
 	);
 	const controller = useMemo(
 		() =>
-			session ? (shared ?? createSurfaceController(session, { presentation })) : null,
+			session
+				? (shared ?? createSurfaceController(session, { presentation }))
+				: null,
 		[session, shared, presentation]
 	);
 	const held = useRef<SurfaceController | null>(null);
@@ -295,13 +298,7 @@ const StableSessionSurfaceProvider = ({
 			setActiveUI,
 			queueEarlyAct
 		);
-	}, [
-		state,
-		firstPaint,
-		prompt?.blockUntilChoice,
-		setActiveUI,
-		queueEarlyAct,
-	]);
+	}, [state, firstPaint, prompt?.blockUntilChoice, setActiveUI, queueEarlyAct]);
 
 	useEffect(() => {
 		if (!(state?.envelope && controller) || pendingEarlyAct.length === 0) {
@@ -349,21 +346,21 @@ const StableSessionSurfaceProvider = ({
 		wasBannerOpen.current = bannerOpen;
 		if (!syncKernel) {
 			if (closedBanner && kernel.getSnapshot().activeUI === 'banner') {
-				setActiveUI('none');
+				kernel.set.activeUI('none');
 			}
 			return;
 		}
 		const follow = () => {
 			const shown = kernel.getSnapshot().activeUI ?? 'none';
-			if (bannerOpen && shown === 'none') {
-				setActiveUI('banner');
+			if (bannerOpen && shown === 'none' && !isOptOutConfirmationOpen(kernel)) {
+				kernel.set.activeUI('banner');
 			} else if (!bannerOpen && shown === 'banner') {
-				setActiveUI('none');
+				kernel.set.activeUI('none');
 			}
 		};
 		follow();
 		return kernel.subscribe(follow);
-	}, [bannerOpen, hasState, kernel, setActiveUI, syncKernel]);
+	}, [bannerOpen, hasState, kernel, syncKernel]);
 
 	const fixed = useMemo(() => {
 		if (!(controller && session)) {
@@ -492,6 +489,7 @@ export const ConsentSessionProvider = ({
 	controller: shared,
 	children,
 }: ConsentSessionProviderProps) => {
+	const kernel = useKernel();
 	useSessionSurface();
 	if (!session) {
 		return children;
@@ -500,7 +498,7 @@ export const ConsentSessionProvider = ({
 		<StableSessionSurfaceProvider
 			controller={shared}
 			session={session as ControllerSession & ReactConsentSession}
-			syncKernel
+			syncKernel={session !== getKernelSession(kernel)}
 		>
 			{children}
 		</StableSessionSurfaceProvider>
