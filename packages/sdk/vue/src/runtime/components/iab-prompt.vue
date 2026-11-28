@@ -196,10 +196,10 @@ useFocusTrap(bannerCard, () => shouldTrapFocus.value);
 	<Teleport to="body">
 		<Transition
 			:css="!disableAnimation"
-			:enter-from-class="''"
-			:enter-active-class="bannerStyles.overlayVisible"
-			:enter-to-class="bannerStyles.overlayVisible"
-			:leave-from-class="bannerStyles.overlayVisible"
+			enter-from-class=""
+			enter-active-class=""
+			enter-to-class=""
+			leave-from-class=""
 			:leave-active-class="bannerStyles.overlayHidden"
 			:leave-to-class="bannerStyles.overlayHidden"
 		>
@@ -208,7 +208,7 @@ useFocusTrap(bannerCard, () => shouldTrapFocus.value);
 				v-bind="
 					slotAttrs(config.components?.['iab-banner']?.overlay, [
 						bannerStyles.overlay,
-						bannerStyles.overlayVisible,
+						disableAnimation ? undefined : bannerStyles.overlayVisible,
 						disableAnimation ? undefined : bannerStyles.overlayEntering,
 					])
 				"
@@ -219,10 +219,10 @@ useFocusTrap(bannerCard, () => shouldTrapFocus.value);
 		</Transition>
 		<Transition
 			:css="!disableAnimation"
-			:enter-from-class="''"
-			:enter-active-class="bannerStyles.bannerVisible"
-			:enter-to-class="bannerStyles.bannerVisible"
-			:leave-from-class="bannerStyles.bannerVisible"
+			enter-from-class=""
+			enter-active-class=""
+			enter-to-class=""
+			leave-from-class=""
 			:leave-active-class="bannerStyles.bannerHidden"
 			:leave-to-class="bannerStyles.bannerHidden"
 		>

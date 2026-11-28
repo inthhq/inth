@@ -327,9 +327,9 @@ useFocusTrap(card, () => shouldTrapFocus.value, {
 		<Transition
 			:css="!disableAnimation"
 			:enter-from-class="dialogStyles.overlayHidden"
-			:enter-active-class="dialogStyles.overlayVisible"
-			:enter-to-class="dialogStyles.overlayVisible"
-			:leave-from-class="dialogStyles.overlayVisible"
+			enter-active-class=""
+			enter-to-class=""
+			leave-from-class=""
 			:leave-active-class="dialogStyles.overlayHidden"
 			:leave-to-class="dialogStyles.overlayHidden"
 		>
@@ -338,7 +338,7 @@ useFocusTrap(card, () => shouldTrapFocus.value, {
 				v-bind="
 					slotAttrs(config.components?.['iab-dialog']?.overlay, [
 						dialogStyles.overlay,
-						dialogStyles.overlayVisible,
+						disableAnimation ? undefined : dialogStyles.overlayVisible,
 					])
 				"
 				aria-hidden="true"
@@ -348,9 +348,9 @@ useFocusTrap(card, () => shouldTrapFocus.value, {
 		<Transition
 			:css="!disableAnimation"
 			:enter-from-class="dialogStyles.dialogHidden"
-			:enter-active-class="dialogStyles.dialogVisible"
-			:enter-to-class="dialogStyles.dialogVisible"
-			:leave-from-class="dialogStyles.dialogVisible"
+			enter-active-class=""
+			enter-to-class=""
+			leave-from-class=""
 			:leave-active-class="dialogStyles.dialogHidden"
 			:leave-to-class="dialogStyles.dialogHidden"
 		>
