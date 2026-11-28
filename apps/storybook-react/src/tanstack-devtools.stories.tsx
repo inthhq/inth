@@ -1,5 +1,6 @@
 import {
-	devToolsProviderOptions,
+	devToolsPresentation,
+	devToolsScripts,
 	getDevToolsCategories,
 } from '@inth/conformance/fixtures/devtools';
 import { devToolsFlow } from '@inth/conformance/play/devtools';
@@ -9,7 +10,15 @@ import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { inthDevtools } from '../../../packages/sdk/react/src/devtools';
-import { InthProvider } from '../../../packages/sdk/react/src/index';
+import { StorybookConsentProvider } from './storybook-consent-fixtures';
+
+const devToolsOptions = {
+	consentCategories: [...getDevToolsCategories()],
+	persistence: false,
+	presentation: devToolsPresentation,
+	reloadOnConsentRevoked: false,
+	scripts: devToolsScripts,
+};
 
 const plugins = [
 	inthDevtools({
@@ -20,7 +29,7 @@ const plugins = [
 const TanStackExample = () => {
 	const [mounted, setMounted] = useState(true);
 	return (
-		<InthProvider options={devToolsProviderOptions}>
+		<StorybookConsentProvider options={devToolsOptions}>
 			<button
 				onClick={() => setMounted((value) => !value)}
 				type="button"
@@ -33,7 +42,7 @@ const TanStackExample = () => {
 					plugins={plugins}
 				/>
 			) : null}
-		</InthProvider>
+		</StorybookConsentProvider>
 	);
 };
 
