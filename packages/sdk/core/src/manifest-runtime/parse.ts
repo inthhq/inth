@@ -185,6 +185,12 @@ const unsafeName = (value: unknown, depth = 0): string | undefined => {
 	if (depth > MAX_DEPTH || !(Array.isArray(value) || isRecord(value))) {
 		return undefined;
 	}
+	if (!Array.isArray(value) && isRecord(value.properties)) {
+		const unsafeProp = Object.keys(value.properties).find(isUnsafeName);
+		if (unsafeProp !== undefined) {
+			return unsafeProp;
+		}
+	}
 	const entries = Array.isArray(value)
 		? value
 		: Object.entries(value)
@@ -349,7 +355,8 @@ const manifestProblem = (
 		) ||
 		!isOptional(
 			manifest.consentSignalTarget,
-			(value) => typeof value === 'string'
+			(value) =>
+				typeof value === 'string' && value.length > 0 && !isUnsafeName(value)
 		) ||
 		!isOptional(manifest.consentSignalDefaults, (value) =>
 			isStringRecord(

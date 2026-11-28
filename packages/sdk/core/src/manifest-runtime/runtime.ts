@@ -713,9 +713,10 @@ const getConsentSignalSteps = function getConsentSignalSteps(
 			);
 			return [
 				{
-					queue: resolvedManifest.consentSignalTarget ?? '_hsp',
-					type: 'pushToQueue',
-					value: ['setHubSpotConsent', state],
+					args: [['setHubSpotConsent', state]],
+					global: resolvedManifest.consentSignalTarget ?? '_hsp',
+					method: 'push',
+					type: 'callGlobal',
 				},
 			];
 		}

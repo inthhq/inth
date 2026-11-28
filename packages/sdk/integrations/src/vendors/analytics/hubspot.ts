@@ -69,9 +69,10 @@ const hubspotBaseManifest = {
 	consentSignal: 'hubspot',
 	onConsentDenied: [
 		{
-			queue: '_hsp',
-			type: 'pushToQueue',
-			value: ['revokeCookieConsent'],
+			args: [['revokeCookieConsent']],
+			global: '_hsp',
+			method: 'push',
+			type: 'callGlobal',
 		},
 	],
 	persistAfterConsentRevoked: true,

@@ -8,6 +8,7 @@ import type {
 	ResolvedManifest,
 	VendorManifest,
 } from '../../vendor-manifest.model';
+import { createScriptReuse } from '../_shared/create-script-reuse';
 import { readId, skipMissingId } from '../_shared/required-id.model';
 import {
 	resolveScriptUrl,
@@ -166,21 +167,24 @@ const withAcsHelper = function withAcsHelper(
 	options: AmazonAdsTagOptions,
 	countryCode: string
 ): Script {
+	let allowed = false;
+	let disposed = false;
 	let initialized = false;
 	let helperElement: HTMLScriptElement | undefined;
+	let onHelperLoad: (() => void) | undefined;
 	const consentUrl = resolveScriptUrl(
 		options.consentScriptUrl,
 		'https://c.amazon-adsystem.com/aat/amzn-consent.js'
 	);
 
-	const sendConsent = (allowed: boolean): void => {
+	const sendConsent = (permitted: boolean): void => {
 		if (typeof window.amznConsent !== 'function') {
 			return;
 		}
 		const payload: AmazonAdsConsent = {
 			countryCode,
-			enableAdStorage: allowed,
-			enableUserData: allowed,
+			enableAdStorage: permitted,
+			enableUserData: permitted,
 		};
 		if (options.ipAddress !== undefined) {
 			payload.ipAddress = options.ipAddress;
@@ -205,8 +209,8 @@ const withAcsHelper = function withAcsHelper(
 
 	const ensureHelper = (info: ScriptCallbackInfo): void => {
 		if (typeof window.amznConsent === 'function') {
-			sendConsent(info.hasConsent);
-			if (info.hasConsent) {
+			sendConsent(allowed);
+			if (allowed) {
 				initTag();
 			}
 			return;
@@ -220,14 +224,17 @@ const withAcsHelper = function withAcsHelper(
 		if (info.element?.nonce) {
 			script.nonce = info.element.nonce;
 		}
-		script.addEventListener(
-			'load',
-			() => {
-				sendConsent(true);
+		const handleLoad = (): void => {
+			if (disposed) {
+				return;
+			}
+			sendConsent(allowed);
+			if (allowed) {
 				initTag();
-			},
-			{ once: true }
-		);
+			}
+		};
+		onHelperLoad = handleLoad;
+		script.addEventListener('load', handleLoad, { once: true });
 		helperElement = script;
 		document.head.appendChild(script);
 	};
@@ -237,6 +244,8 @@ const withAcsHelper = function withAcsHelper(
 		...rest,
 		// oxlint-disable-next-line integrations/no-vendor-callbacks -- npm-only: optional ACS consent helper script
 		onBeforeLoad(info) {
+			disposed = false;
+			allowed = info.hasConsent;
 			if (!window.amzn) {
 				const pending: AmazonAdsQueueEntry[] = [];
 				const queue: AmazonAdsFunction = function queue() {
@@ -247,22 +256,33 @@ const withAcsHelper = function withAcsHelper(
 				queue.version = '0.0';
 				window.amzn = queue;
 			}
-			if (info.hasConsent) {
+			if (allowed) {
 				ensureHelper(info);
 			}
 		},
 		onConsentChange(info) {
-			sendConsent(info.hasConsent);
-			if (info.hasConsent) {
+			allowed = info.hasConsent;
+			sendConsent(allowed);
+			if (allowed) {
 				ensureHelper(info);
 			}
 		},
 		onDispose() {
+			disposed = true;
+			allowed = false;
+			if (helperElement && onHelperLoad) {
+				helperElement.removeEventListener('load', onHelperLoad);
+			}
+			onHelperLoad = undefined;
 			helperElement?.remove();
 			helperElement = undefined;
 		},
 	};
 };
+
+const reuseAcsAmazonAds = createScriptReuse<
+	AmazonAdsTagOptions & { countryCode: string; tagId: string }
+>();
 
 /**
  * Loads the Amazon Ads tag after marketing consent and queues region, tag and
@@ -282,19 +302,23 @@ export const amazonAdsTag = function amazonAdsTag(
 			manifest: amazonAdsTagManifest,
 		});
 	}
-	const base = withScriptUrl(
-		resolvedManifestToScript(
-			resolveAmazonAdsTagManifest({
-				pageViewAttributes: options.pageViewAttributes,
-				region: options.region,
-				tagId,
-				trackPageView: options.trackPageView,
-			})
-		),
-		options.scriptUrl
-	);
+	const buildBase = (config: AmazonAdsTagOptions & { tagId: string }) =>
+		withScriptUrl(
+			resolvedManifestToScript(
+				resolveAmazonAdsTagManifest({
+					pageViewAttributes: config.pageViewAttributes,
+					region: config.region,
+					tagId: config.tagId,
+					trackPageView: config.trackPageView,
+				})
+			),
+			config.scriptUrl
+		);
 	const countryCode = trimToUndefined(options.countryCode)?.toUpperCase();
-	return countryCode
-		? withAcsHelper(base, { ...options, tagId }, countryCode)
-		: base;
+	if (!countryCode) {
+		return buildBase({ ...options, tagId });
+	}
+	return reuseAcsAmazonAds({ ...options, countryCode, tagId }, (saved) =>
+		withAcsHelper(buildBase(saved), saved, saved.countryCode)
+	);
 };

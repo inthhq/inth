@@ -42,13 +42,12 @@ export const loadManifestsFile =
 		if (!src) {
 			throw new Error('inth.manifests.js has no URL');
 		}
-		// The nonce the page gave the tag: `data-nonce`, else its own.
-		const tag = init ?? own;
-		const file = await loadPartFile<ManifestsFile>(
-			MANIFESTS_KEY,
-			src,
-			tag ? readNonce(tag) : undefined
-		);
+		// `inth.init({ nonce })` sets the nonce on the engine tag (`own`), not
+		// on the manual `inth.js` tag (`init`), so prefer `own`'s nonce first.
+		const nonce =
+			(own ? readNonce(own) : undefined) ??
+			(init ? readNonce(init) : undefined);
+		const file = await loadPartFile<ManifestsFile>(MANIFESTS_KEY, src, nonce);
 		if (!file) {
 			throw new Error(
 				`inth.manifests.js did not load from ${src}, or is from another release`
