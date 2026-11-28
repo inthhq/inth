@@ -25,6 +25,7 @@ import { SESSION_CSS } from '@inth/sdk/ui/utils/envelope-styles';
 import type { CarrierId } from '@inth/sdk/ui/utils/envelope-surface';
 import {
 	useCallback,
+	useContext,
 	useEffect,
 	useMemo,
 	useRef,
@@ -42,6 +43,7 @@ import type {
 	ReactConsentSession,
 	SessionSurface,
 } from '~/context/session-surface-context';
+import { DeferredSessionContext } from '~/deferred/deferred-session-context';
 import { useActiveUI, useResolvedPresentation, useSetActiveUI } from '~/hooks';
 import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import { useTheme } from '~/hooks/use-theme';
@@ -376,6 +378,8 @@ const StableSessionSurfaceProvider = ({
 		[state, fixed]
 	);
 	const surface = firstPaintSurface ?? liveSurface;
+	const deferred = useContext(DeferredSessionContext);
+	const setDeferredStyle = deferred?.setStyle;
 	const policyAppearanceCSS = useMemo(
 		() =>
 			noStyle
@@ -386,12 +390,22 @@ const StableSessionSurfaceProvider = ({
 	const surfaceStyleCSS = policyAppearanceCSS
 		? `${SESSION_CSS}\n${policyAppearanceCSS}`
 		: SESSION_CSS;
+	const styleId = policyAppearanceCSS ? POLICY_APPEARANCE_STYLE_ID : undefined;
+
+	useEffect(() => {
+		if (!setDeferredStyle) {
+			return;
+		}
+		setDeferredStyle(
+			surface === null ? null : { css: surfaceStyleCSS, id: styleId }
+		);
+	}, [setDeferredStyle, styleId, surface, surfaceStyleCSS]);
 
 	return (
 		<SessionSurfaceContext.Provider value={surface}>
-			{surface === null ? null : (
+			{surface === null || deferred ? null : (
 				<style
-					id={policyAppearanceCSS ? POLICY_APPEARANCE_STYLE_ID : undefined}
+					id={styleId}
 					nonce={nonce}
 					// oxlint-disable-next-line react/no-danger -- generatePolicyAppearanceCSS escapes `<`.
 					dangerouslySetInnerHTML={{ __html: surfaceStyleCSS }}
