@@ -87,7 +87,7 @@ factory rather than the plugin:
 | Option | Default | What it does |
 | --- | --- | --- |
 | `tokens` | Default theme | CSS variables written to `<style id="inth-css-vars">` in `document.head`. See [customize](/docs/frameworks/vue/customize#set-theme-tokens). |
-| `presentation` | Policy defaults | The banner's `container`, `edgeStyle`, `blockUntilChoice` and action layout, under `presentation.prompt`. |
+| `presentation` | Policy defaults | Presentation options for IAB surfaces and preferences defaults. Banner `container`, `edgeStyle`, and `blockUntilChoice` come from your policy in the Dashboard and are ignored on the policies session. |
 | `components` | Unset | Vue attributes such as `class` and `style` for named component parts. |
 | `legalLinks` | None shown | Links to your privacy and cookie policies. |
 | `bannerLegalLinks`, `dialogLegalLinks` | Each surface's stock links | Which `legalLinks` the banner and the dialog show. A list shows only the links it names, so `[]` shows none. |

@@ -11,8 +11,8 @@ instead of using global `InthProvider`.
 
 `InthProvider` already renders `ConsentBanner`. Because `@inth/nuxt` does not
 register `ConsentBanner` globally, import it from
-`@inth/nuxt/components/consent-banner` when you want to set its container in
-templates or control placement:
+`@inth/nuxt/components/consent-banner` when you want to control surface
+placement yourself:
 
 <include src="../../../shared/examples/nuxt/consent-surfaces.mdx" />
 
@@ -26,10 +26,6 @@ IAB policy. The module still writes your `tokens` to `<head>`.
 
 <import src="../../../shared/vue/components/consent-banner.mdx#props" />
 
-To configure the banner container globally without importing `ConsentBanner`,
-set `presentation.prompt` under `inth` in `nuxt.config.ts`. See
-[change the banner layout](/docs/frameworks/nuxt/customize#change-the-banner-layout).
-
 <import src="../../../shared/vue/components/consent-banner.mdx#accessibility" />
 
 <import src="../../../shared/vue/components/consent-banner.mdx#styling" />
@@ -42,5 +38,5 @@ set `presentation.prompt` under `inth` in `nuxt.config.ts`. See
   "Your Privacy Choices" dialog.
 - [Headless](/docs/frameworks/nuxt/headless): build a banner with your own
   markup.
-- [Banner designs](/docs/customization/recipes): explore five ready-made
+- [Banner designs](/docs/customization/recipes): explore ready-made
   designs.

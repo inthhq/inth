@@ -48,8 +48,9 @@ group: reference
 
   ## Containers
 
-  The policy decides which actions appear. The container decides where the
-  prompt sits. All three containers show the same copy and the same
+  The policy decides which actions appear and where the prompt sits. Configure
+  the container, edge style, and blocking per region or as the site default in
+  the Inth Dashboard. All three containers show the same copy and the same
   choices.
 
   | Container | Positions | Default | Shape |
@@ -62,20 +63,14 @@ group: reference
   right-to-left page, `start` is the bottom-right corner. On phones, a
   `start` or `end` Drawer becomes a bottom Drawer.
 
-  Set a container in three places. The first one that is set wins:
+  `inset` floats a Banner or Drawer off the viewport edges with rounded corners;
+  `flush` runs it edge to edge. A Card is always inset.
 
-  1. The `container` prop on `ConsentBanner`.
-  2. `presentation.prompt.container` in the `inth` options.
-  3. The policy rule's `surface.container`, set in the dashboard.
-
-  `edgeStyle` follows the same order, with `surface.edgeStyle` last.
-
-  **Blocking.** `blockUntilChoice` dims the page, locks scroll, and keeps
-  focus inside the prompt until the visitor chooses. A centred Card always
-  blocks. A notice never blocks, and neither does a prompt under an opt-out
-  model. Where blocking is not possible, a centred Card moves to the
-  `start` corner. The policy's `surface.blocking` is a hard rule:
-  `forbidden` never blocks, and `required` always blocks a choice prompt.
+  **Blocking.** When the policy enables scroll lock, the banner dims the page,
+  locks scroll, and keeps focus inside the prompt until the visitor chooses. A
+  centred Card always blocks. A notice never blocks, and neither does a prompt
+  under an opt-out model. Where blocking is not possible, a centred Card moves
+  to the `start` corner.
 </section>
 
 <section id="props">
@@ -83,14 +78,11 @@ group: reference
 
   | Prop | Type | Default | Behavior |
   | --- | --- | --- | --- |
-  | `container` | `ConsentContainer` | `presentation.prompt.container`, else the policy's `surface.container`, else `{ type: 'card', position: 'start' }` | The Card, Banner, or Drawer, and where it sits. |
-  | `edgeStyle` | `'inset' \| 'flush'` | `presentation.prompt.edgeStyle`, else `'inset'` | `inset` floats a Banner or Drawer off the viewport edges. `flush` runs it edge to edge. A Card is always inset. |
-  | `blockUntilChoice` | `boolean` | `presentation.prompt.blockUntilChoice`, else `false` | Blocks the page until the visitor chooses. |
   | `disableAnimation` | `boolean` | the config's `disableAnimation` | Skips enter and exit animations. |
 
-  Explicit props override `presentation.prompt`. Leave a prop unset to
-  follow your Inth options. `ConsentContainer` and `ConsentEdgeStyle` are
-  exported as types from `@inth/vue`.
+  Banner container, edge style, and blocking come from the resolved policy in
+  the Inth Dashboard. Host `container`, `edgeStyle`, and `blockUntilChoice`
+  props are ignored by the policies session with a one-time development warning.
 </section>
 
 <section id="accessibility">

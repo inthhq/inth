@@ -41,7 +41,7 @@ Keep `InthProvider` mounted across route navigation. It reads `mode`, `firstPain
 | `legalLinks` | Privacy policy and other legal links rendered in the banner and dialog |
 | `theme` | `consentActions` and slot styles. Put CSS tokens in `ConsentTheme`; see [Customize](/docs/frameworks/react/customize) |
 | `components` | Slot attributes per component part |
-| `presentation` | The banner's `container`, `edgeStyle`, `blockUntilChoice` and action layout, under `presentation.prompt` |
+| `presentation` | Presentation options (IAB surfaces and preferences defaults). Banner `container`, `edgeStyle`, and `blockUntilChoice` come from your policy in the Dashboard and are ignored on the policies session |
 | `experiment` | A/B test of `presentation`, read once on mount. See [Banner experiments](/docs/guides/banner-experiments) |
 | `journey` | Random ID linking `/v1/consent/init` to the save that follows. See [Data fetching](/docs/concepts/data-fetching#link-an-init-to-the-save-that-follows) |
 | `colorScheme` | `'light'`, `'dark'`, `'system'`, or `null` to leave the `inth-dark` class untouched |

@@ -10,8 +10,7 @@ using `InthProvider`.
 ## Import the banner into your root component
 
 `InthProvider` already renders `ConsentBanner`. Import it from
-`@inth/vue/vue-plugin` only when you want to set its container in the template
-or manage surface placement yourself:
+`@inth/vue/vue-plugin` only when you want to manage surface placement yourself:
 
 <include src="../../../shared/examples/vue/consent-surfaces.mdx" />
 
@@ -25,10 +24,6 @@ IAB policy. `inth` still injects your `tokens`.
 
 <import src="../../../shared/vue/components/consent-banner.mdx#props" />
 
-To configure the banner container globally without importing `ConsentBanner`,
-set `presentation.prompt` in `inth`. See
-[change the banner layout](/docs/frameworks/vue/customize#change-the-banner-layout).
-
 <import src="../../../shared/vue/components/consent-banner.mdx#accessibility" />
 
 <import src="../../../shared/vue/components/consent-banner.mdx#styling" />
@@ -41,5 +36,5 @@ set `presentation.prompt` in `inth`. See
   "Your Privacy Choices" dialog.
 - [Headless](/docs/frameworks/vue/headless): build a banner with your own
   markup.
-- [Banner designs](/docs/customization/recipes): explore five ready-made
+- [Banner designs](/docs/customization/recipes): explore ready-made
   designs.

@@ -56,7 +56,7 @@ group: reference
 
   ## Colors by consent model
 
-  The primary action can change while the brand color stays the same. Set `consentActions.primary` once, then pick the `layout` per policy as shown in [ConsentBanner](../components/consent-banner#per-policy-layouts).
+  The primary action can change while the brand color stays the same. Set `consentActions.primary` once; your policy decides which action is primary for each region.
 
   To give choice and notice banners different colors, scope the tokens to the root's `data-variant`. Include hover and foreground colors when overriding CSS tokens directly:
 
@@ -82,13 +82,12 @@ group: reference
 </section>
 
 <section id="slot-recipes">
-  The root also carries `data-placement`, so you can restyle one container without touching the others. This Tailwind example gives a bottom Banner a brand-colored top edge and tighter text:
+  The root also carries `data-placement`, so you can restyle one container without touching the others. This Tailwind example gives a policy-configured bottom Banner a brand-colored top edge and tighter text:
 
   ```tsx
   <InthProvider
   	options={{
   		mode,
-  		presentation: { prompt: { container: { edge: 'bottom', type: 'banner' } } },
   		components: {
   			banner: {
   				root: { className: 'group' },

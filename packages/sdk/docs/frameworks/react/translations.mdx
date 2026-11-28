@@ -15,10 +15,7 @@ The banner, dialog, widget, and gate placeholder read from one translation set f
 | `hosted()` | Your Inth project's `/v1/consent/init` response for the visitor's language, with your `i18n` messages merged on top |
 | `testing()` | Your `i18n` messages merged over bundled English |
 
-Edit wording in your Inth project first so copy changes ship without a deploy. Override copy in code in two places:
-
-- `i18n` in `InthProvider` options replaces a message everywhere it appears.
-- Text props on `ConsentBanner` replace copy on one banner.
+Edit banner wording in your policy in the Inth Dashboard so copy changes ship without a deploy. For non-banner surfaces (such as `ConsentGate` or IAB surfaces), pass `i18n` in `InthProvider` options. Host text props on `ConsentBanner` are ignored by the policies session.
 
 See [Copy and translations](/docs/customization/translations) for message keys and merge rules.
 
@@ -47,19 +44,6 @@ Pass `i18n` to `InthProvider` in `src/consent.tsx` from the [quickstart](/docs/f
 For the active language, your messages replace project copy key by key while omitted keys keep your project wording. Messages for other languages are ignored. In `testing()` mode, Inth bundles only English, so omitted keys in other languages fall back to English.
 
 The provider reads `i18n` once on mount and logs a development warning if it changes later. Define the object at module level rather than inside a component.
-
-## Change one banner's copy
-
-`ConsentBanner` accepts `title`, `description`, `acceptButtonText`, `rejectButtonText`, `customizeButtonText`, and `dismissButtonText`. These props override text in every language, so pass strings already translated for the current page:
-
-{/* example: fragment */}
-
-```tsx
-<ConsentBanner
-	title="Cookies on this site"
-	rejectButtonText="Reject optional"
-/>;
-```
 
 ## Switch the language at runtime
 

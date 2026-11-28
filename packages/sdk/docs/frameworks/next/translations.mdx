@@ -5,8 +5,9 @@ group: frameworks
 ---
 
 Inth loads banner, dialog, widget and gate copy from your Inth project's
-translations so wording updates without a deploy. Override copy in code with
-`options.i18n` (globally) or text props on `ConsentBanner` (for one banner).
+policies and translations so wording updates without a deploy. For non-banner
+surfaces, override copy in code with `options.i18n`; host text props on
+`ConsentBanner` are ignored by the policies session.
 See [Copy and translations](/docs/customization/translations) for all message
 keys.
 
@@ -42,21 +43,6 @@ export default defineConsentConfig({ options: { i18n } });
 `InthProvider` reads `i18n` once on mount (on both server and browser) and
 merges keys for the active language over your project's copy. Set `i18n.locale`
 (default `'en'`) when no backend supplies a language, such as in `testing()`.
-
-## Change one banner's copy
-
-Pass `title`, `description`, `acceptButtonText`, `rejectButtonText`,
-`customizeButtonText` or `dismissButtonText` to `ConsentBanner` (these replace
-text in every language):
-
-{/* example: fragment */}
-
-```tsx
-<ConsentBanner
-	title="Cookies on this site"
-	rejectButtonText="Reject optional"
-/>;
-```
 
 ## Switch the language at runtime
 
