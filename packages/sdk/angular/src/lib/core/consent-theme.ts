@@ -101,7 +101,7 @@ export class ConsentTheme {
 		const isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
 		const syncAppearance = () => {
-			const appearance = this.#consent.policy()?.appearance as
+			const appearance = this.#consent.policy?.()?.appearance as
 				| PolicyAppearance
 				| undefined;
 			const css = this.noStyle()

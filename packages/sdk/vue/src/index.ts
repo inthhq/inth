@@ -153,7 +153,7 @@ export const inth: Plugin<[InthVuePluginOptions]> = {
 			? () => undefined
 			: setupColorScheme(config.colorScheme);
 		const stopPolicyAppearance =
-			typeof document === 'undefined' || config.noStyle
+			typeof document === 'undefined'
 				? () => undefined
 				: watch(
 						() => context.sessionSurface.value?.appearance,

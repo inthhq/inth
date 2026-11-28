@@ -184,7 +184,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 	const renderPolicyAppearance = async (
 		appearance: unknown
 	): Promise<void> => {
-		if (!appearance || config.value.noStyle) {
+		if (!appearance) {
 			policyAppearanceCSS.value = '';
 			return;
 		}
