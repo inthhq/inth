@@ -13,6 +13,7 @@ import type {
 	FirstPaintSurfaceData,
 	SnapshotAdapter,
 	SnapshotPolicy,
+	SnapshotPolicyAppearance,
 } from '../consent-kernel.model';
 import type { FirstPaint } from './server';
 import type { SessionGateResult } from './session';
@@ -23,6 +24,7 @@ export const firstPaintSurfaceOf = function firstPaintSurfaceOf(
 ): FirstPaintSurfaceData {
 	const policy: {
 		adapters?: readonly FirstPaintJson[];
+		appearance?: FirstPaintJson;
 		duties: Readonly<Record<string, FirstPaintJson | undefined>>;
 		hash: string;
 		notices: readonly FirstPaintJson[];
@@ -38,6 +40,10 @@ export const firstPaintSurfaceOf = function firstPaintSurfaceOf(
 	if (paint.init.policy.adapters) {
 		policy.adapters = paint.init.policy
 			.adapters as unknown as readonly FirstPaintJson[];
+	}
+	if (paint.init.policy.presentation.appearance !== undefined) {
+		policy.appearance = paint.init.policy.presentation
+			.appearance as unknown as FirstPaintJson;
 	}
 	return {
 		envelope: {
@@ -98,6 +104,9 @@ export const firstPaintPolicy = function firstPaintPolicy(
 	const adapters = paint.surface?.view?.policy?.adapters as
 		| readonly SnapshotAdapter[]
 		| undefined;
+	const appearance = paint.surface?.view?.policy?.appearance as
+		| SnapshotPolicyAppearance
+		| undefined;
 	const operations = Object.freeze(
 		paint.operations.map((key) => {
 			const isSynth = key.startsWith('purpose:');
@@ -110,6 +119,7 @@ export const firstPaintPolicy = function firstPaintPolicy(
 	);
 	const policy: {
 		adapters?: readonly SnapshotAdapter[];
+		appearance?: SnapshotPolicyAppearance;
 		engine: string;
 		operations: typeof operations;
 	} = {
@@ -118,6 +128,9 @@ export const firstPaintPolicy = function firstPaintPolicy(
 	};
 	if (adapters) {
 		policy.adapters = adapters;
+	}
+	if (appearance) {
+		policy.appearance = appearance;
 	}
 	return Object.freeze(policy);
 };

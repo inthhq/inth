@@ -162,6 +162,7 @@ export interface FirstPaintSurfaceData {
 	readonly view: {
 		readonly policy: {
 			readonly adapters?: readonly FirstPaintJson[];
+			readonly appearance?: FirstPaintJson;
 			readonly hash?: string;
 			readonly notices: readonly FirstPaintJson[];
 			readonly duties?: Readonly<Record<string, FirstPaintJson | undefined>>;
@@ -277,11 +278,32 @@ export interface SnapshotAdapter {
 	readonly options?: Readonly<Record<string, unknown>>;
 }
 
+/** Structural colour palette carried on a snapshot's resolved policy appearance. */
+export interface SnapshotPolicyPalette {
+	readonly border: string;
+	readonly button: string;
+	readonly surface: string;
+	readonly text: string;
+	readonly textMuted: string;
+}
+
+/** Structural appearance carried on a snapshot's resolved policy. */
+export interface SnapshotPolicyAppearance {
+	readonly buttonRadius?: number;
+	readonly buttonStyle?: 'filled' | 'outlined' | 'ghost';
+	readonly dark?: SnapshotPolicyPalette;
+	readonly emphasis?: 'equal' | 'accept';
+	readonly light?: SnapshotPolicyPalette;
+	readonly radius?: number;
+}
+
 /** The contract-2 policy as every snapshot types it; see {@link SnapshotGate}. */
 export interface SnapshotPolicy {
 	/** The engine semantics the policy was resolved with (`e<n>`). */
 	readonly engine: string;
 	readonly adapters?: readonly SnapshotAdapter[];
+	/** Fallback visual tokens from the resolved policy, when any. */
+	readonly appearance?: SnapshotPolicyAppearance;
 	readonly operations: readonly {
 		readonly key: string;
 		readonly service: string | null;

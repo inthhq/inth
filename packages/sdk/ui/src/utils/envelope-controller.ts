@@ -9,6 +9,7 @@
  * reactivity and render its state, calling the actions each state carries.
  */
 
+import type { PolicyAppearance } from '../theme/policy-appearance';
 import { bindControl, createDomAdapter } from './envelope-binding';
 import type { BindingSession, SurfaceAdapter } from './envelope-binding';
 import {
@@ -127,6 +128,7 @@ export interface ControllerSession extends BindingSession {
 			| (SurfaceWording & { readonly templateSet?: string })
 			| null;
 		readonly policy: {
+			readonly appearance?: PolicyAppearance;
 			readonly hash?: string;
 			readonly notices: readonly SurfaceNotice[];
 			/** The pack's `pageBlocking` duty decides whether the banner may block. */
@@ -351,6 +353,8 @@ export interface SurfaceConfirm {
 }
 
 export interface SurfaceState {
+	/** Fallback visual appearance from the active policy, when any. */
+	readonly appearance: PolicyAppearance | undefined;
 	readonly envelope: SurfaceEnvelope | null;
 	/** The view this state rendered; `actions` are bound to it. */
 	readonly view: SurfaceView | null;
@@ -1089,6 +1093,7 @@ export const createSurfaceController = function createSurfaceController(
 		return {
 			// oxlint-disable-next-line no-use-before-define -- As above.
 			actions: makeActions('settings', () => view, 'dialog'),
+			appearance: session.view?.policy.appearance,
 			banner: shownBanner,
 			blocking: layout?.desktop.blocking ?? false,
 			canSave,
