@@ -15,12 +15,10 @@ import {
 	ConsentBanner,
 	PrivacyChoicesLink as PrivacyChoicesFooterLink,
 } from '../../../packages/sdk/react/src/index';
-import { storybookPolicy } from '../../storybook-consent-policy';
 import { storybookPlaceForRegion } from '../../storybook-session-policy';
 import {
 	editableConsentOptions,
 	StorybookConsentProvider,
-	storybookMode,
 } from './storybook-consent-fixtures';
 
 type Region = 'eu' | 'us-opt-in' | 'us-notice';
@@ -201,16 +199,9 @@ export const Notice: Story = {
 		<StorybookConsentProvider
 			options={{
 				...editableConsentOptions,
-				mode: storybookMode([
-					{
-						...storybookPolicy,
-						id: 'storybook-notice',
-						model: 'opt-out',
-						prompt: 'notice',
-					},
-				]),
 				presentation: undefined,
 			}}
+			sessionOptions={{ place: 'US-CA' }}
 		>
 			<ConsentBanner />
 		</StorybookConsentProvider>
@@ -223,17 +214,9 @@ export const OptOutLink: Story = {
 		<StorybookConsentProvider
 			options={{
 				...editableConsentOptions,
-				mode: storybookMode([
-					{
-						...storybookPolicy,
-						id: 'storybook-opt-out-link',
-						model: 'opt-out',
-						prompt: 'notice',
-						rights: ['opt-out', 'preferences'],
-					},
-				]),
 				presentation: { optOutLink: 'do-not-sell' },
 			}}
+			sessionOptions={{ place: 'US-CA' }}
 		>
 			<ConsentBanner disableAnimation />
 		</StorybookConsentProvider>
@@ -246,17 +229,9 @@ export const PrivacyChoicesLink: Story = {
 		<StorybookConsentProvider
 			options={{
 				...editableConsentOptions,
-				mode: storybookMode([
-					{
-						...storybookPolicy,
-						id: 'storybook-privacy-choices-link',
-						model: 'opt-out',
-						prompt: 'notice',
-						rights: ['opt-out', 'preferences'],
-					},
-				]),
 				presentation: { optOutLink: 'privacy-choices' },
 			}}
+			sessionOptions={{ place: 'US-CA' }}
 		>
 			<ConsentBanner disableAnimation />
 		</StorybookConsentProvider>

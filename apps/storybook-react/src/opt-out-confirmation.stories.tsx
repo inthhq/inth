@@ -7,14 +7,8 @@ import {
 	PrivacyChoicesLink,
 } from '../../../packages/sdk/react/src/index';
 import {
-	storybookOptOutConfirmationRecords,
-	storybookOptOutPolicy,
-	storybookOptOutPolicyResolution,
-} from '../../storybook-consent-policy';
-import {
 	editableConsentOptions,
 	StorybookConsentProvider,
-	storybookMode,
 } from './storybook-consent-fixtures';
 
 const expectRequestHonored = async () => {
@@ -44,15 +38,10 @@ export const RequestHonored: Story = {
 		<StorybookConsentProvider
 			options={{
 				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialRecords: storybookOptOutConfirmationRecords('request'),
-				},
 				presentation: { optOutLink: 'do-not-sell' },
 				reloadOnConsentRevoked: false,
 			}}
+			sessionOptions={{ optOut: 'request', place: 'US-CA' }}
 		>
 			<OptOutConfirmation
 				disableAnimation
@@ -68,15 +57,10 @@ export const RequestConfirmed: Story = {
 		<StorybookConsentProvider
 			options={{
 				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialRecords: storybookOptOutConfirmationRecords('confirmed'),
-				},
 				presentation: { optOutLink: 'do-not-sell' },
 				reloadOnConsentRevoked: false,
 			}}
+			sessionOptions={{ optOut: 'confirmed', place: 'US-CA' }}
 		>
 			<OptOutConfirmation
 				disableAnimation
@@ -92,15 +76,10 @@ export const AccountCovered: Story = {
 		<StorybookConsentProvider
 			options={{
 				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: false, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialRecords: storybookOptOutConfirmationRecords('account-covered'),
-				},
 				presentation: { optOutLink: 'do-not-sell' },
 				reloadOnConsentRevoked: false,
 			}}
+			sessionOptions={{ optOut: 'account-covered', place: 'US-CA' }}
 		>
 			<OptOutConfirmation
 				disableAnimation
@@ -120,13 +99,11 @@ const signalHonored: Story['play'] = async () => {
 	const root = await body.findByTestId('consent-banner-root');
 	await waitFor(() => expect(root).toHaveAttribute('data-reopened', 'true'));
 	const row = await body.findByTestId(
-		'consent-banner-rights-row-us-opt-out:opt-out-sale'
+		'consent-banner-rights-row-us-ca:sale-share'
 	);
 	await waitFor(() => expect(row).toHaveTextContent(/Request honored/u));
 	expect(
-		body.getByTestId(
-			'consent-banner-right-option-us-opt-out:opt-out-sale-protect'
-		)
+		body.getByTestId('consent-banner-right-option-us-ca:sale-share-protect')
 	).toHaveAttribute('aria-pressed', 'true');
 };
 
@@ -136,16 +113,10 @@ export const SignalHonored: Story = {
 		<StorybookConsentProvider
 			options={{
 				...editableConsentOptions,
-				mode: storybookMode([storybookOptOutPolicy]),
-				overrides: { country: 'US', gpc: true, region: 'CA' },
-				prefetch: {
-					initialPolicyResolution: storybookOptOutPolicyResolution,
-					initialPrivacySignals: { gpc: true },
-					initialRecords: storybookOptOutConfirmationRecords('signal'),
-				},
 				presentation: { optOutLink: 'do-not-sell' },
 				reloadOnConsentRevoked: false,
 			}}
+			sessionOptions={{ gpc: true, optOut: 'signal', place: 'US-CA' }}
 		>
 			<PrivacyChoicesLink />
 			<ConsentBanner disableAnimation />
