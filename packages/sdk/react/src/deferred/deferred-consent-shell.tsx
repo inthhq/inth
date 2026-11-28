@@ -51,10 +51,10 @@ import {
 	ProviderServicesContext,
 	StreamedPrefetchContext,
 } from '../context';
-import { useColorScheme } from '../hooks/use-color-scheme';
-import type { InthProviderOptions } from '../provider';
 import { SessionSurfaceContext } from '../context/session-surface-context';
 import type { SessionSurface } from '../context/session-surface-context';
+import { useColorScheme } from '../hooks/use-color-scheme';
+import type { InthProviderOptions } from '../provider';
 import { V3ThemeProvider } from '../theme-provider';
 import type { V3UIConfigValue } from '../use-ui-config';
 import {
@@ -96,10 +96,7 @@ import {
 	isPlainScript,
 	isRunnableNow,
 } from './runnable-script.model';
-import {
-	importDialog,
-	scheduleDeferredEngine,
-} from './schedule-deferred-engine';
+import { scheduleDeferredEngine } from './schedule-deferred-engine';
 
 /** The provider options the shell itself reads. @internal */
 export type DeferredShellOptions = Pick<
@@ -207,12 +204,6 @@ const settle = async function settle(
 
 /** The same `<style>` once the root handles the tap. */
 const COMMITTED_STYLE_ID = 'inth-early-commit';
-
-/** The stock dialog's root. */
-const DIALOG_ROOT = '[data-testid="consent-dialog-root"]';
-
-/** Load the engine anyway this long after an early dialog's code arrived. */
-const DIALOG_SHOWN_MS = 3000;
 
 /** Longest wait for the engine to replace the tapped banner's markup. */
 const BANNER_LEAVE_MS = 10_000;
@@ -626,45 +617,21 @@ const createSession = function createSession<EngineModule>(
 		keepHidden();
 	};
 
-	const loadDialog = recordOnce(importDialog);
-	let resolveEarlyDialog: (surfaces: unknown) => void = () => undefined;
-	const earlyDialog = new Promise<unknown>((resolve) => {
-		resolveEarlyDialog = resolve;
-	});
-	let dialogOpening = false;
+	let settingsOpening = false;
 	/**
-	 * Renders the stock dialog before the engine, from its own module, and
-	 * loads the engine once the dialog is on screen: before, its chunks
-	 * would share the connection with the dialog's.
+	 * Settings asked for before the engine: the banner draws them, so the
+	 * engine loads at once (a save before it is in goes through the commit
+	 * path).
 	 */
 	const openDialog = (): void => {
-		if (dialogOpening || handle.attached() || engineRendering) {
+		if (settingsOpening || handle.attached() || engineRendering) {
 			return;
 		}
-		dialogOpening = true;
-		void (async () => {
-			try {
-				const module = await loadDialog();
-				resolveEarlyDialog({ ConsentDialog: module.ConsentDialog });
-			} catch {
-				start();
-				return;
-			}
-			const deadline = Date.now() + DIALOG_SHOWN_MS;
-			const check = (): void => {
-				if (document.querySelector(DIALOG_ROOT) || Date.now() > deadline) {
-					// A save from the dialog goes through the commit path
-					// until the engine is in.
-					if (commitConfig) {
-						void loadCommit();
-					}
-					start();
-					return;
-				}
-				requestAnimationFrame(check);
-			};
-			requestAnimationFrame(check);
-		})();
+		settingsOpening = true;
+		if (commitConfig) {
+			void loadCommit();
+		}
+		start();
 	};
 	if (commitConfig) {
 		handle.kernel.subscribe((snapshot) => {
@@ -957,15 +924,7 @@ const createSession = function createSession<EngineModule>(
 			let value = surfaces.get(key) as Recorded<Value> | undefined;
 			if (!value) {
 				// oxlint-disable-next-line promise/prefer-await-to-then -- See above.
-				const fromEngine = handle.ready.then(async () => pick(await engine()));
-				value = record(
-					// The dialog may open before the engine (`openDialog`): the
-					// same component, from its own module.
-					key.startsWith('ConsentDialog')
-						? // oxlint-disable-next-line promise/prefer-await-to-then -- See above.
-							Promise.race([fromEngine, earlyDialog.then(pick)])
-						: fromEngine
-				);
+				value = record(handle.ready.then(async () => pick(await engine())));
 				surfaces.set(key, value);
 			}
 			return value;

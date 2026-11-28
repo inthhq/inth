@@ -149,7 +149,7 @@ export type {
 export * from './index-parts/consent-dialog';
 export * from './index-parts/consent-banner';
 export * from './index-parts/privacy-choices-link';
-export * from './index-parts/consent-banner-trigger';
+export * from './index-parts/prompt-trigger';
 export * from './index-parts/consent-gate';
 export * from './index-parts/frame';
 export * from './index-parts/consent-draft-provider';

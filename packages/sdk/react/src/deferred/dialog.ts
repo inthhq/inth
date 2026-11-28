@@ -9,5 +9,5 @@
  */
 
 /* oxlint-disable oxc/no-barrel-file -- The early dialog's chunk. */
-export { ConsentDialog } from '../aggregate-components';
+export { ConsentDialog } from '../components/dialog/lazy-panel';
 export * as dialog from '../components/dialog/panel-body';

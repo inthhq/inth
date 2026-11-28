@@ -22,7 +22,7 @@ export { read } from './server-render';
 export type { Recorded, ScriptServerStartModule } from './server-render.model';
 // The stock surfaces load with the engine, in one chunk group: imported
 // apart, each group would carry its own copy of the modules they share.
-export { ConsentDialog, OptOutConfirmation } from '../aggregate-components';
+export { OptOutConfirmation } from '../aggregate-components';
 // The banner waits for the container the server rendered before it
 // hydrates (`surface-with-parts.tsx`).
 export {

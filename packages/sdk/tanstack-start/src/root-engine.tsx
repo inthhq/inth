@@ -26,7 +26,6 @@ import type { ConsentState } from './server';
 
 export {
 	ConsentBanner,
-	ConsentDialog,
 	OptOutConfirmation,
 	preloadServerContainer,
 } from '@inth/react/deferred/engine';
