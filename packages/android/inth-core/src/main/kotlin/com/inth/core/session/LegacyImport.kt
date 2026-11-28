@@ -74,6 +74,16 @@ private val RIGHT_ACTIVITIES: Map<String, Activity> = mapOf(
 	"limit_sensitive" to Activity.SENSITIVE_USE,
 )
 
+/**
+ * The old SDK stored an opt-out locally with an empty rights list until the
+ * backend answered, treating an empty list as all three opt-out rights.
+ */
+private val DEFAULT_OPT_OUT_RIGHTS: List<String> = listOf(
+	"sale",
+	"share",
+	"targeted_ads",
+)
+
 private fun safeIso(ms: Long): String =
 	try {
 		if (ms in -62_135_596_800_000L..253_402_300_799_999L) formatIsoMillis(ms)
@@ -179,7 +189,8 @@ public fun importLegacyRecords(
 
 	val optOut = records.optOut
 	if (optOut != null) {
-		val activities = optOut.rights.mapNotNull { RIGHT_ACTIVITIES[it] }.toHashSet()
+		val rights = optOut.rights.ifEmpty { DEFAULT_OPT_OUT_RIGHTS }
+		val activities = rights.mapNotNull { RIGHT_ACTIVITIES[it] }.toHashSet()
 		val at = safeIso(optOut.recordedAt)
 		for (right in policy.rights) {
 			if (right.activities.any { it in activities }) {
@@ -304,9 +315,9 @@ public fun readLegacyAndroidRecords(store: KeyValueStore): LegacyRecords? {
 		val optOutObj = snapshot["optOut"] as? JsonObject
 		if (optOutObj != null) {
 			val rightsArr = optOutObj["rights"] as? JsonArray
-			val rights = rightsArr?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.orEmpty()
-			val recordedAt = (optOutObj["recordedAt"] as? JsonPrimitive)?.longOrNull ?: 0L
-			if (rights.isNotEmpty()) {
+			if (rightsArr != null) {
+				val rights = rightsArr.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
+				val recordedAt = (optOutObj["recordedAt"] as? JsonPrimitive)?.longOrNull ?: 0L
 				optOut = LegacyOptOutRecord(rights = rights, recordedAt = recordedAt)
 			}
 		}

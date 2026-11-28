@@ -48,7 +48,7 @@ public struct LegacyConsentImportInput: Sendable, Equatable {
     }
 
     public var isEmpty: Bool {
-        categories.isEmpty && deniedVendors.isEmpty && (optOut?.rights.isEmpty ?? true)
+        categories.isEmpty && deniedVendors.isEmpty && optOut == nil
     }
 }
 
@@ -67,6 +67,14 @@ public enum SessionLegacyImport {
         "sale": .sale,
         "share": .share,
         "targeted_ads": .targetedAds,
+    ]
+
+    /// The old SDK stored an opt-out locally with an empty rights list until the
+    /// backend answered, treating an empty list as all three opt-out rights.
+    private static let defaultOptOutRights: [String] = [
+        "sale",
+        "share",
+        "targeted_ads",
     ]
 
     /// Reads the old Swift SDK's stored envelope (`StorageKey.snapshot`) and subject
@@ -112,13 +120,14 @@ public enum SessionLegacyImport {
         }
 
         // Also check opt-out directives / restrictions from historical envelopes if present.
-        var optOutRights: [String] = []
-        var optOutRecordedAt: Int64 = 0
+        var optOut: LegacyConsentImportInput.OptOutEntry? = nil
         if let optOutObj = snapshotObj["optOut"] as? [String: Any],
            let rights = optOutObj["rights"] as? [String]
         {
-            optOutRights = rights
-            optOutRecordedAt = int64Value(optOutObj["recordedAt"]) ?? 0
+            optOut = LegacyConsentImportInput.OptOutEntry(
+                rights: rights,
+                recordedAtMs: int64Value(optOutObj["recordedAt"]) ?? 0
+            )
         }
 
         return LegacyConsentImportInput(
@@ -127,9 +136,7 @@ public enum SessionLegacyImport {
             categories: categories,
             deniedVendors: [],
             vendorsConfirmedAtMs: 0,
-            optOut: optOutRights.isEmpty
-                ? nil
-                : LegacyConsentImportInput.OptOutEntry(rights: optOutRights, recordedAtMs: optOutRecordedAt)
+            optOut: optOut
         )
     }
 
@@ -185,7 +192,8 @@ public enum SessionLegacyImport {
         }
 
         if let optOut = input.optOut {
-            let activities = Set(optOut.rights.compactMap { rightActivities[$0] })
+            let rights = optOut.rights.isEmpty ? defaultOptOutRights : optOut.rights
+            let activities = Set(rights.compactMap { rightActivities[$0] })
             let at = iso(optOut.recordedAtMs)
             for right in policy.rights where right.activities.contains(where: { activities.contains($0) }) {
                 optedOut[right.id] = at
