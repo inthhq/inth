@@ -7165,41 +7165,107 @@ const rotateDeadSubject = async function rotateDeadSubject(
 	return winner;
 };
 
-const controlForRebuilt = function controlForRebuilt(
-	act: QueuedAct,
-	env: Envelope | null
-): string {
-	const original = act.command.control;
-	if (env === null) {
-		return original ?? 'signal';
-	}
-	if (original !== undefined && findControl(env, original) !== undefined) {
-		return original;
-	}
-	if (act.command.right !== undefined) {
-		const rightLink = env.controls.find(
-			(c) =>
-				c.kind === 'right-link' &&
-				(c.rights ?? []).includes(act.command.right as string)
-		);
-		if (rightLink !== undefined) {
-			return rightLink.id;
+const captureBodies = function captureBodies(
+	core: Core,
+	acts: readonly QueuedAct[]
+): Map<string, Envelope> {
+	const captured = new Map<string, Envelope>();
+	for (const act of acts) {
+		if (act.envelopeHash !== null && !captured.has(act.envelopeHash)) {
+			const body = bodyOf(core, act.envelopeHash);
+			if (body !== undefined) {
+				captured.set(act.envelopeHash, body);
+			}
 		}
 	}
-	return 'save';
+	return captured;
 };
 
 /**
- * Rebuilds restrictive acts from a rejected batch against the session's
- * current policy view (or freshly minted subject) and appends them to the
- * outbox with fresh keys so the restriction is still recorded.
+ * Rebuilds one restrictive act keeping what was shown (shown coordinates,
+ * wording, control, envelope hash, view revision, occurredAt, source,
+ * observedSignals, experiment) and rebuilding only who and where in the
+ * sequence (scope, actor, expectedRevision, observed, keys, digest, subject).
+ */
+const rebuildRestrictiveAct = function rebuildRestrictiveAct(
+	core: Core,
+	act: QueuedAct,
+	revisions: Readonly<Record<Scope, string>>,
+	options: { freshSubject?: boolean; scope?: Scope }
+): QueuedAct {
+	const scope = options.scope ?? act.command.scope;
+	let actor: ActorInfo = act.command.actor;
+	if (scope === 'device' && actor.authorization?.kind === 'account') {
+		const { authorization: _, ...rest } = actor;
+		actor = rest;
+	}
+	const requestId = core.uuid();
+	const idempotencyKey = core.uuid();
+	const expectedRevision = options.freshSubject
+		? 'root'
+		: (core.server?.revision ?? 'root');
+	const observed: Observed = {
+		pending: [],
+		revisions: { ...revisions },
+	};
+	const command: V3WireCommand = {
+		...act.command,
+		actor,
+		expectedRevision,
+		idempotencyKey,
+		requestId,
+		scope,
+	};
+	if (act.command.wording !== undefined) {
+		command.wording = structuredClone(act.command.wording);
+	}
+	if (act.command.adapters !== undefined) {
+		command.adapters = act.command.adapters.map((record) => ({ ...record }));
+	}
+	const rebuilt: QueuedAct = {
+		account: core.account,
+		attempts: 0,
+		clearGen: core.clearGen,
+		command,
+		createdAt: core.clock.nowMs(),
+		digest: digest('command', command),
+		envelopeHash: act.envelopeHash,
+		nextAt: 0,
+		observed,
+		observedSignals: [...act.observedSignals],
+		property: core.property,
+		shown: { ...act.shown },
+		status: 'queued',
+		subjectId: core.subjectId,
+		v: 2,
+	};
+	if (act.experiment !== undefined) {
+		rebuilt.experiment = { ...act.experiment };
+	}
+	if (act.noticeId !== undefined) {
+		rebuilt.noticeId = act.noticeId;
+	}
+	if (core.transport === null) {
+		rebuilt.localOnly = true;
+	}
+	return rebuilt;
+};
+
+/**
+ * Rebuilds restrictive acts from a rejected batch for the target scope or
+ * freshly minted subject while preserving each act's original shown view and
+ * wording, and appends them to the outbox with fresh keys.
  */
 const rebuildRestrictiveActs = async function rebuildRestrictiveActs(
 	core: Core,
 	acts: readonly QueuedAct[],
-	options: { freshSubject?: boolean; scope?: Scope } = {}
+	options: {
+		bodies?: ReadonlyMap<string, Envelope>;
+		freshSubject?: boolean;
+		scope?: Scope;
+	} = {}
 ): Promise<void> {
-	if (core.view === null || acts.length === 0) {
+	if (acts.length === 0) {
 		return;
 	}
 	const appends: Promise<void>[] = [];
@@ -7207,46 +7273,21 @@ const rebuildRestrictiveActs = async function rebuildRestrictiveActs(
 		? { device: 'root', 'known-person': 'root' }
 		: confirmedRevisions(core);
 	for (const act of acts) {
-		const scope = options.scope ?? act.command.scope;
-		const isSignal = act.command.source === 'signal';
-		const env = isSignal ? null : envelopeFor(core, scope);
-		const control = controlForRebuilt(act, env);
-		const draft: SubmittedDraft = {
-			action: act.command.action,
-			bindings: act.command.bindings,
-			control,
-			decisions: act.command.decisions,
-			right: act.command.right,
-			target: act.command.target,
-		};
-		const source: BuildContext['source'] =
-			act.command.source === 'banner' ||
-			act.command.source === 'dialog' ||
-			act.command.source === 'widget' ||
-			act.command.source === 'custom-ui' ||
-			act.command.source === 'signal'
-				? act.command.source
-				: 'custom-ui';
-		const actor =
-			scope === 'device' && act.command.actor.authorization?.kind === 'account'
-				? { type: act.command.actor.type }
-				: act.command.actor;
-		const rebuilt = buildAct(core, draft, {
-			actionAt: Date.parse(act.command.occurredAt),
-			actor,
-			env,
-			expectedRevision: options.freshSubject
-				? 'root'
-				: (core.server?.revision ?? 'root'),
-			gpc: act.observedSignals.includes('gpc'),
-			observed: { pending: [], revisions: { ...revisions } },
-			scope,
-			source,
-		});
+		const rebuilt = rebuildRestrictiveAct(core, act, revisions, options);
+		const body =
+			rebuilt.envelopeHash === null
+				? undefined
+				: options.bodies?.get(rebuilt.envelopeHash);
+		if (rebuilt.envelopeHash !== null && body !== undefined) {
+			core.bodies.set(rebuilt.envelopeHash, body);
+		}
 		appends.push(
-			core.outbox.append(rebuilt, () =>
-				persistBodies(core, [rebuilt.envelopeHash])
-			)
+			core.outbox.append(rebuilt, () => {
+				if (rebuilt.envelopeHash !== null && body !== undefined) {
+					core.bodies.set(rebuilt.envelopeHash, body);
+				}
+				persistBodies(core, [rebuilt.envelopeHash]);
+			})
 		);
 	}
 	recompute(core);
@@ -7379,6 +7420,7 @@ const handleSubjectConflictBatch = async function handleSubjectConflictBatch(
 ): Promise<'continue' | 'done' | 'lost'> {
 	const deadSubject = sent.batch[0]?.subjectId ?? core.subjectId;
 	let restrictive: QueuedAct[] = [];
+	let restrictiveBodies = new Map<string, Envelope>();
 	let applied = false;
 	let claim: { claimed: boolean; to: string } | null = null;
 	const held = await transact(core, (tx) => {
@@ -7390,7 +7432,6 @@ const handleSubjectConflictBatch = async function handleSubjectConflictBatch(
 			const batchKeys = new Set(
 				sent.batch.map((a) => a.command.idempotencyKey)
 			);
-			rejectWholeWithoutSplit(core, tx, sent, 'subject_conflict');
 			const extraBodies: (string | null)[] = [];
 			for (const act of tx.acts()) {
 				const key = act.command.idempotencyKey;
@@ -7412,6 +7453,8 @@ const handleSubjectConflictBatch = async function handleSubjectConflictBatch(
 					restrictive.push(act);
 				}
 			}
+			restrictiveBodies = captureBodies(core, restrictive);
+			rejectWholeWithoutSplit(core, tx, sent, 'subject_conflict');
 			if (extraBodies.length > 0) {
 				releaseBodies(core, extraBodies);
 			}
@@ -7438,11 +7481,13 @@ const handleSubjectConflictBatch = async function handleSubjectConflictBatch(
 			loop.subjectRotations < 1 &&
 			restrictive.length > 0 &&
 			!core.disposed &&
-			core.view !== null &&
 			fence.held()
 		) {
 			loop.subjectRotations += 1;
-			await rebuildRestrictiveActs(core, restrictive, { freshSubject: true });
+			await rebuildRestrictiveActs(core, restrictive, {
+				bodies: restrictiveBodies,
+				freshSubject: true,
+			});
 			return 'continue';
 		}
 	}
@@ -7461,7 +7506,11 @@ const settleAccountUnavailableBatch = function settleAccountUnavailableBatch(
 	sent: InFlight,
 	code: string,
 	sweepAccount: { active: boolean; account: string | null }
-): { requeued: boolean; restrictive: QueuedAct[] } {
+): {
+	bodies: Map<string, Envelope>;
+	requeued: boolean;
+	restrictive: QueuedAct[];
+} {
 	let requeued = false;
 	const restrictive: QueuedAct[] = [];
 	const batchKeys = new Set(sent.batch.map((a) => a.command.idempotencyKey));
@@ -7500,6 +7549,7 @@ const settleAccountUnavailableBatch = function settleAccountUnavailableBatch(
 			}
 		}
 	}
+	const bodies = captureBodies(core, restrictive);
 	if (!requeued) {
 		releaseBodies(
 			core,
@@ -7510,7 +7560,7 @@ const settleAccountUnavailableBatch = function settleAccountUnavailableBatch(
 		releaseBodies(core, extraBodies);
 	}
 	settleFailedBatchTx(core, tx, sent);
-	return { requeued, restrictive };
+	return { bodies, requeued, restrictive };
 };
 
 const finishAccountUnavailableBatch =
@@ -7518,19 +7568,19 @@ const finishAccountUnavailableBatch =
 		core: Core,
 		fence: Fence,
 		held: boolean,
-		outcome: { requeued: boolean; restrictive: QueuedAct[] }
+		outcome: {
+			bodies: Map<string, Envelope>;
+			requeued: boolean;
+			restrictive: QueuedAct[];
+		}
 	): Promise<'continue' | 'done' | 'lost'> {
 		if (!held) {
 			recompute(core, { persist: false });
 			return 'lost';
 		}
-		if (
-			outcome.restrictive.length > 0 &&
-			!core.disposed &&
-			core.view !== null &&
-			fence.held()
-		) {
+		if (outcome.restrictive.length > 0 && !core.disposed && fence.held()) {
 			await rebuildRestrictiveActs(core, outcome.restrictive, {
+				bodies: outcome.bodies,
 				scope: 'device',
 			});
 			return 'continue';
@@ -7545,12 +7595,17 @@ const handleKnownPersonBatch = async function handleKnownPersonBatch(
 	sent: InFlight,
 	error: ConsentRequestError
 ): Promise<'continue' | 'done' | 'lost'> {
-	let outcome: { requeued: boolean; restrictive: QueuedAct[] } = {
+	let outcome: {
+		bodies: Map<string, Envelope>;
+		requeued: boolean;
+		restrictive: QueuedAct[];
+	} = {
+		bodies: new Map(),
 		requeued: false,
 		restrictive: [],
 	};
 	const held = await transact(core, (tx) => {
-		outcome = { requeued: false, restrictive: [] };
+		outcome = { bodies: new Map(), requeued: false, restrictive: [] };
 		syncStored(core, tx.clearGen, readRecord(core));
 		const stillHeld = fence.held();
 		if (stillHeld && !clearedSince(core, sent)) {
@@ -7602,12 +7657,17 @@ const handleIdentityTokenBatch = async function handleIdentityTokenBatch(
 		}
 	}
 
-	let outcome: { requeued: boolean; restrictive: QueuedAct[] } = {
+	let outcome: {
+		bodies: Map<string, Envelope>;
+		requeued: boolean;
+		restrictive: QueuedAct[];
+	} = {
+		bodies: new Map(),
 		requeued: false,
 		restrictive: [],
 	};
 	const held = await transact(core, (tx) => {
-		outcome = { requeued: false, restrictive: [] };
+		outcome = { bodies: new Map(), requeued: false, restrictive: [] };
 		syncStored(core, tx.clearGen, readRecord(core));
 		const stillHeld = fence.held();
 		if (stillHeld && !clearedSince(core, sent)) {
