@@ -59,8 +59,13 @@ import {
 	createSessionTestingTransport,
 	territoryOf,
 } from '@inth/sdk/testing';
-import { generateThemeCSS } from '@inth/sdk/ui/theme';
-import type { Theme } from '@inth/sdk/ui/theme';
+import {
+	generatePolicyAppearanceCSS,
+	generateThemeCSS,
+	mergePolicyAppearanceTheme,
+	POLICY_APPEARANCE_STYLE_ID,
+} from '@inth/sdk/ui/theme';
+import type { PolicyAppearance, Theme } from '@inth/sdk/ui/theme';
 
 import type { AstroFirstPaint } from './banner/first-paint-surface';
 import type {
@@ -637,6 +642,21 @@ export const buildThemeCSS = function buildThemeCSS(
 ): string {
 	return theme ? generateThemeCSS(theme) : '';
 };
+
+/**
+ * Build the fallback CSS for a policy's appearance tokens.
+ */
+export const buildPolicyAppearanceCSS = function buildPolicyAppearanceCSS(
+	appearance: PolicyAppearance | undefined,
+	colorScheme?: InthResolvedOptions['colorScheme']
+): string {
+	return generatePolicyAppearanceCSS(
+		appearance,
+		colorScheme === 'none' ? null : colorScheme
+	);
+};
+
+export { mergePolicyAppearanceTheme, POLICY_APPEARANCE_STYLE_ID };
 
 export { buildColorSchemeScript } from '@inth/sdk/ui/utils/color-scheme';
 

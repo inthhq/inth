@@ -217,7 +217,9 @@ export const equalWeight = function equalWeight(
 	theme: Theme | undefined
 ): EqualWeight {
 	const equal: readonly string[] = actions?.equal ?? [];
-	const [lead] = equal;
+	// Prefer a non-accept action as lead so `emphasis: 'accept'` never elevates
+	// an equal-weight group even if an envelope lists `accept` first.
+	const lead = equal.find((action) => action !== 'accept') ?? equal[0];
 	if (lead === undefined) {
 		return { groupClass: () => undefined, shared: () => undefined };
 	}

@@ -12,8 +12,13 @@ import {
 } from '@angular/core';
 import type { Signal } from '@angular/core';
 import type { LegalLinks } from '@inth/sdk/engine';
-import { warnOnUnappliedThemeTokens } from '@inth/sdk/ui/theme';
-import type { Theme, UIOptions } from '@inth/sdk/ui/theme';
+import {
+	generatePolicyAppearanceCSS,
+	removePolicyAppearanceStyle,
+	syncPolicyAppearanceStyle,
+	warnOnUnappliedThemeTokens,
+} from '@inth/sdk/ui/theme';
+import type { PolicyAppearance, Theme, UIOptions } from '@inth/sdk/ui/theme';
 import {
 	prefersReducedMotion,
 	setupColorScheme,
@@ -91,11 +96,29 @@ export class ConsentTheme {
 	);
 
 	constructor() {
-		if (!isPlatformBrowser(inject(PLATFORM_ID))) {
-			return;
-		}
 		const document = inject(DOCUMENT);
 		const destroyRef = inject(DestroyRef);
+		const isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+
+		const syncAppearance = () => {
+			const appearance = this.#consent.policy?.()?.appearance as
+				| PolicyAppearance
+				| undefined;
+			const css = this.noStyle()
+				? ''
+				: generatePolicyAppearanceCSS(appearance, this.colorScheme());
+			syncPolicyAppearanceStyle(document, css, this.nonce());
+		};
+		// Apply synchronously for SSR first paint, then follow live policy updates.
+		syncAppearance();
+		effect(syncAppearance);
+
+		if (!isBrowser) {
+			return;
+		}
+		destroyRef.onDestroy(() => {
+			removePolicyAppearanceStyle(document);
+		});
 		this.#prefersReducedMotion.set(prefersReducedMotion());
 		destroyRef.onDestroy(
 			subscribeReducedMotion((reduced) =>

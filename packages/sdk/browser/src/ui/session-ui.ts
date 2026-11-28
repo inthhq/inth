@@ -31,8 +31,13 @@ import {
 } from '@inth/sdk-ui/primitives/surface';
 import type { LiveRegion, ScrollFades } from '@inth/sdk-ui/primitives/surface';
 import * as linksSheet from '@inth/sdk-ui/styles/sheets/links';
-import { generateThemeCSS } from '@inth/sdk-ui/theme';
-import type { Theme } from '@inth/sdk-ui/theme';
+import {
+	generatePolicyAppearanceCSS,
+	generateThemeCSS,
+	mergePolicyAppearanceTheme,
+	withDefaultTokenFallbacks,
+} from '@inth/sdk-ui/theme';
+import type { PolicyAppearance, Theme } from '@inth/sdk-ui/theme';
 import { tabbableElements } from '@inth/sdk-ui/utils';
 import { CONTROL_ATTRIBUTE } from '@inth/sdk-ui/utils/envelope-binding';
 import { RETURN_TARGETS } from '@inth/sdk-ui/utils/surface-parts';
@@ -345,17 +350,32 @@ export const mountSessionUI = function mountSessionUI(
 			'@inth/sdk: `dialog: false` has no `onOpenSettings` handler; preferences cannot be opened.'
 		);
 	};
-	const buildStyleText = (theme: Theme | undefined) =>
+	const buildStyleText = (
+		theme: Theme | undefined,
+		appearance: PolicyAppearance | undefined
+	) =>
 		[
 			stylesOn ? `${stylesheet}\n${SESSION_CSS}` : '',
+			noStyle
+				? ''
+				: generatePolicyAppearanceCSS(appearance, options.colorScheme),
 			theme ? generateThemeCSS(theme) : '',
 			options.css ?? '',
 		]
 			.filter(Boolean)
 			.join('\n');
+	const resolveActiveTheme = (
+		armTheme: Readonly<Record<string, unknown>> | undefined,
+		appearance: PolicyAppearance | undefined
+	): Theme | undefined =>
+		mergePolicyAppearanceTheme(
+			mergeSessionTheme(options.theme, armTheme),
+			appearance
+		);
 	let renderedArmTheme = session.experimentTheme;
-	let activeTheme = mergeSessionTheme(options.theme, renderedArmTheme);
-	const styleText = buildStyleText(activeTheme);
+	let renderedAppearance = session.view?.policy.appearance;
+	let activeTheme = resolveActiveTheme(renderedArmTheme, renderedAppearance);
+	const styleText = buildStyleText(activeTheme, renderedAppearance);
 	const ui = createUIRoot(
 		resolveContainer(options.container),
 		{ colorScheme: options.colorScheme, shadow: options.shadow },
@@ -375,14 +395,20 @@ export const mountSessionUI = function mountSessionUI(
 		noStyle,
 	};
 	const syncTheme = function syncTheme(): void {
-		if (session.experimentTheme === renderedArmTheme) {
+		const nextArmTheme = session.experimentTheme;
+		const nextAppearance = session.view?.policy.appearance;
+		if (
+			nextArmTheme === renderedArmTheme &&
+			nextAppearance === renderedAppearance
+		) {
 			return;
 		}
-		renderedArmTheme = session.experimentTheme;
-		activeTheme = mergeSessionTheme(options.theme, renderedArmTheme);
+		renderedArmTheme = nextArmTheme;
+		renderedAppearance = nextAppearance;
+		activeTheme = resolveActiveTheme(renderedArmTheme, renderedAppearance);
 		viewEnv.ctx.client.theme = activeTheme;
 		viewEnv.ctx.slot = createSlotApplier(activeTheme?.slots);
-		const text = buildStyleText(activeTheme);
+		const text = buildStyleText(activeTheme, renderedAppearance);
 		if (styleEl) {
 			styleEl.textContent = text;
 		} else if (text) {
@@ -401,7 +427,10 @@ export const mountSessionUI = function mountSessionUI(
 				continue;
 			}
 			addedSheets.add(sheet.id);
-			const style = createStyle(sheet.css, options.nonce);
+			const style = createStyle(
+				withDefaultTokenFallbacks(sheet.css),
+				options.nonce
+			);
 			style.setAttribute('data-inth-styles', sheet.id);
 			ui.root.insertBefore(
 				style,

@@ -346,7 +346,10 @@ export const actionGroups = function actionGroups(
 	const { noStyle } = env;
 	const primary = (action: SurfaceAction) =>
 		params.primary?.(action) ?? actions.primaryActions.includes(action);
-	const lead = actions.orderedActions.find((a) => actions.equal.includes(a));
+	const lead =
+		actions.orderedActions.find(
+			(a) => actions.equal.includes(a) && a !== 'accept'
+		) ?? actions.orderedActions.find((a) => actions.equal.includes(a));
 	const shared = lead
 		? resolveActionAppearance(env.theme, lead, primary(lead))
 		: undefined;

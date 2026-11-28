@@ -26,6 +26,8 @@ import {
 	showConsentSurface,
 } from '@inth/sdk/surface-actions';
 import { resolveSurfaceTranslations } from '@inth/sdk/surface-state';
+import { mergePolicyAppearanceTheme } from '@inth/sdk/ui/theme';
+import type { PolicyAppearance } from '@inth/sdk/ui/theme';
 import { BROWSER } from 'esm-env';
 import { getContext, setContext } from 'svelte';
 
@@ -92,10 +94,17 @@ const createConsentState = function createConsentState(
 			return getSnapshotLocal().experiment;
 		},
 		get theme() {
-			return applyExperimentTheme(
-				options.getTheme?.(),
-				options.getExperiment?.(),
-				getSnapshotLocal().experiment
+			const snapshot = getSnapshotLocal();
+			const appearance =
+				sessionState()?.appearance ??
+				(snapshot.policy?.appearance as PolicyAppearance | undefined);
+			return mergePolicyAppearanceTheme(
+				applyExperimentTheme(
+					options.getTheme?.(),
+					options.getExperiment?.(),
+					snapshot.experiment
+				),
+				appearance
 			);
 		},
 		get consentTypes() {

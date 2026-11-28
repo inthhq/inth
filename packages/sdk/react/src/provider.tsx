@@ -49,7 +49,11 @@ import type {
 	OwnedSessionRuntime,
 	PolicyPacksOptions,
 } from '@inth/sdk/session';
-import { warnOnUnappliedThemeTokens } from '@inth/sdk/ui/theme';
+import {
+	mergePolicyAppearanceTheme,
+	warnOnUnappliedThemeTokens,
+} from '@inth/sdk/ui/theme';
+import type { PolicyAppearance } from '@inth/sdk/ui/theme';
 import { applyThemeSlots } from '@inth/sdk/ui/utils';
 import type { ReactNode } from 'react';
 import {
@@ -667,9 +671,26 @@ export const InthProvider = (props: InthProviderProps) => {
 		() => kernel.getSnapshot().experiment,
 		() => kernel.getServerSnapshot().experiment
 	);
+	const snapshotAppearance = useSyncExternalStore(
+		(listener) => kernel.subscribe(listener),
+		() => kernel.getSnapshot().policy?.appearance as PolicyAppearance | undefined,
+		() =>
+			kernel.getServerSnapshot().policy?.appearance as
+				| PolicyAppearance
+				| undefined
+	);
+	const policyAppearance =
+		snapshotAppearance ??
+		(resolvedFirstPaint?.surface?.view?.policy?.appearance as
+			| PolicyAppearance
+			| undefined);
 	const userTheme = useMemo(
 		() => applyExperimentTheme(options.theme, experiment, assignment),
 		[options.theme, experiment, assignment]
+	);
+	const effectiveTheme = useMemo(
+		() => mergePolicyAppearanceTheme(userTheme, policyAppearance),
+		[userTheme, policyAppearance]
 	);
 	useEffect(() => {
 		if (process.env.NODE_ENV !== 'production') {
@@ -687,11 +708,11 @@ export const InthProvider = (props: InthProviderProps) => {
 			disableAnimation: options.disableAnimation,
 			noStyle: options.noStyle,
 			scrollLock: options.scrollLock,
-			theme: userTheme,
+			theme: effectiveTheme,
 			trapFocus: options.trapFocus,
 		}),
 		[
-			userTheme,
+			effectiveTheme,
 			options.noStyle,
 			options.disableAnimation,
 			options.scrollLock,

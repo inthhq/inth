@@ -68,7 +68,8 @@ import {
 	resolveSurfaceTranslations,
 } from '@inth/sdk/surface-state';
 import type { CompleteTranslations } from '@inth/sdk/translations';
-import type { Theme } from '@inth/sdk/ui/theme';
+import { mergePolicyAppearanceTheme } from '@inth/sdk/ui/theme';
+import type { PolicyAppearance, Theme } from '@inth/sdk/ui/theme';
 
 import { BOOT_STATE_KEY } from './deferred/boot-state-key';
 import type { ConsentBoot } from './deferred/consent-boot.model';
@@ -408,15 +409,18 @@ export class ConsentManager {
 			)
 		);
 		this.experiment = computed(() => snapshot().experiment);
-		this.theme = computed(() =>
-			applyExperimentTheme(
-				this.#options().theme,
-				runtime.experiment,
-				snapshot().experiment
-			)
-		);
 		this.policy = computed(
 			() => (snapshot().policy as Readonly<ClientPolicy> | null) ?? null
+		);
+		this.theme = computed(() =>
+			mergePolicyAppearanceTheme(
+				applyExperimentTheme(
+					this.#options().theme,
+					runtime.experiment,
+					snapshot().experiment
+				),
+				this.policy()?.appearance as PolicyAppearance | undefined
+			)
 		);
 		this.session = computed(
 			() => (snapshot().session as Readonly<SessionView> | null) ?? null

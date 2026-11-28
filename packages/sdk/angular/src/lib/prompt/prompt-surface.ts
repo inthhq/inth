@@ -61,6 +61,7 @@ import type {
 	SurfaceAction,
 	SurfaceLabel,
 } from '@inth/sdk/ui/utils/envelope-surface';
+import { equalWeight } from '@inth/sdk/ui/utils/surface-parts';
 import { getTextDirection } from '@inth/sdk/ui/utils/text-direction';
 
 import { ConsentManager } from '../core/consent-manager';
@@ -579,7 +580,9 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 				inth-choice-button
 				[consentAction]="'reject'"
 				[earlyTap]="true"
+				[mode]="equalWeight().shared('reject')?.mode"
 				[primary]="primaryFor('reject', false)"
+				[variant]="equalWeight().shared('reject')?.variant"
 				data-testid="consent-banner-reject-button"
 				[inthSessionBind]="actionControl('reject')"
 				(click)="sessionAct('reject')"
@@ -592,7 +595,9 @@ type Phase = 'hidden' | 'shown' | 'leaving';
 				inth-choice-button
 				[consentAction]="'accept'"
 				[earlyTap]="true"
+				[mode]="equalWeight().shared('accept')?.mode"
 				[primary]="primaryFor('accept', false)"
+				[variant]="equalWeight().shared('accept')?.variant"
 				data-testid="consent-banner-accept-button"
 				[inthSessionBind]="actionControl('accept')"
 				(click)="sessionAct('accept')"
@@ -913,6 +918,10 @@ export class PromptSurface {
 			? state.settings
 			: (state.banner?.footer ?? null);
 	});
+	/** @internal */
+	protected readonly equalWeight = computed(() =>
+		equalWeight(this.#sessionFooter(), this.#theme.theme())
+	);
 	/** @internal */
 	protected readonly sessionStale = computed(
 		() => this.#sessionState()?.staleNote ?? null

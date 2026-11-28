@@ -451,7 +451,8 @@ const footerGroups = function footerGroups(
 		return [];
 	}
 	const noStyle = props.noStyle === true;
-	const [lead] = footer.equal;
+	const lead =
+		footer.equal.find((action) => action !== 'accept') ?? footer.equal[0];
 	const envelope =
 		layer === 'first' ? state.banner?.view.envelope : state.envelope;
 	const skip: SurfaceAction = layer === 'first' ? 'save' : 'customize';

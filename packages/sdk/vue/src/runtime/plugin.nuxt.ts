@@ -175,10 +175,24 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 	const serverResolves = resolvesOnServer(mode);
 
 	const tokensCSS = shallowRef<string>();
+	const policyAppearanceCSS = shallowRef<string>('');
 	const renderTokens = async (): Promise<void> => {
 		const { generateTokensCSS } = await import('./theme-tokens.model');
 		const { colorScheme, theme, tokens } = config.value;
 		tokensCSS.value = generateTokensCSS(tokens, { colorScheme, theme });
+	};
+	const renderPolicyAppearance = async (
+		appearance: unknown
+	): Promise<void> => {
+		if (!appearance) {
+			policyAppearanceCSS.value = '';
+			return;
+		}
+		const { generatePolicyAppearanceCSS } = await import('@inth/sdk/ui/theme');
+		policyAppearanceCSS.value = generatePolicyAppearanceCSS(
+			appearance as Parameters<typeof generatePolicyAppearanceCSS>[0],
+			config.value.colorScheme
+		);
 	};
 	useHead(
 		computed(() => {
@@ -189,6 +203,17 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 					id: TOKENS_STYLE_ID,
 					innerHTML: tokensCSS.value,
 					key: TOKENS_STYLE_ID,
+				};
+				if (nonce) {
+					style.nonce = nonce;
+				}
+				styles.push(style);
+			}
+			if (policyAppearanceCSS.value) {
+				const style: Record<string, string> = {
+					id: 'inth-policy-appearance',
+					innerHTML: policyAppearanceCSS.value,
+					key: 'inth-policy-appearance',
 				};
 				if (nonce) {
 					style.nonce = nonce;
@@ -299,7 +324,12 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 
 	let context: VueConsentKernelContext;
 	if (SERVER_BUILD !== false && onServer) {
-		await renderTokens();
+		await Promise.all([
+			renderTokens(),
+			renderPolicyAppearance(
+				firstPaint?.init.policy.presentation.appearance
+			),
+		]);
 		const { createNuxtEngineContext } = await import('./deferred/engine');
 		context = await createNuxtEngineContext(engineInput());
 		const { canDeferSessionEngine, DEFERRED_ENGINE_MANIFEST_KEY } =
@@ -396,7 +426,15 @@ export default defineNuxtPlugin(async (nuxtApp) => {
 		watch(config, (next) => {
 			context.update(next as RuntimeConsentConfig);
 			void renderTokens();
+			void renderPolicyAppearance(context.sessionSurface.value?.appearance);
 		});
+		watch(
+			() => context.sessionSurface.value?.appearance,
+			(appearance) => {
+				void renderPolicyAppearance(appearance);
+			},
+			{ immediate: true }
+		);
 	}
 	nuxtApp.vueApp.onUnmount(() => {
 		stopPlacingLinks?.();

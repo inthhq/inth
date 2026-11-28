@@ -58,6 +58,7 @@ import { dirname, join } from 'node:path';
 import { parse } from 'postcss';
 import type { AtRule, Rule } from 'postcss';
 
+import { policyDefaultFallbackTokens } from '../src/theme/policy-appearance';
 import {
 	defaultTheme,
 	defaultThemeReferences,
@@ -389,12 +390,25 @@ const DEFAULT_THEME_CSS = [
 	DEFAULT_THEME_BANNER,
 	// Only the package defaults use references, so a CSS-only theme that sets
 	// --inth-primary, --inth-surface or the radius scale also moves the
-	// tokens derived from them, as `themeToVars` does for a JS theme.
+	// tokens derived from them, as `themeToVars` does for a JS theme, and
+	// policy appearance tokens act as fallbacks when code sets nothing.
 	generateDefaultThemeCSS({
 		...defaultTheme,
-		colors: { ...defaultTheme.colors, ...defaultThemeReferences.colors },
-		dark: { ...defaultTheme.dark, ...defaultThemeReferences.dark },
-		radius: { ...defaultTheme.radius, ...defaultThemeReferences.radius },
+		colors: {
+			...defaultTheme.colors,
+			...policyDefaultFallbackTokens.colors,
+			...defaultThemeReferences.colors,
+		},
+		dark: {
+			...defaultTheme.dark,
+			...defaultThemeReferences.dark,
+			...policyDefaultFallbackTokens.dark,
+		},
+		radius: {
+			...defaultTheme.radius,
+			...policyDefaultFallbackTokens.radius,
+			...defaultThemeReferences.radius,
+		},
 	}),
 	generatePrimaryTintSupportsCSS(),
 ].join('\n');

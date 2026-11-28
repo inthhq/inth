@@ -22,7 +22,13 @@
 	} from '@inth/sdk/runtime';
 	import { onKernelSession } from '@inth/sdk/session';
 	import { iabSurfaceActions } from '@inth/sdk/surface-state';
-	import { warnOnUnappliedThemeTokens } from '@inth/sdk/ui/theme';
+	import {
+		generatePolicyAppearanceCSS,
+		mergePolicyAppearanceTheme,
+		POLICY_APPEARANCE_STYLE_ID,
+		warnOnUnappliedThemeTokens,
+	} from '@inth/sdk/ui/theme';
+	import type { PolicyAppearance } from '@inth/sdk/ui/theme';
 	import {
 		prefersReducedMotion,
 		setupColorScheme,
@@ -345,9 +351,32 @@
 		});
 	});
 
+	const policyAppearance = $derived<PolicyAppearance | undefined>(
+		activeSessionStore?.state.appearance ??
+			(snapshot.policy?.appearance as PolicyAppearance | undefined)
+	);
 	const userTheme = $derived(
 		applyExperimentTheme(options.theme, experiment, snapshot.experiment)
 	);
+	const effectiveTheme = $derived(
+		mergePolicyAppearanceTheme(userTheme, policyAppearance)
+	);
+	const policyAppearanceStyle = $derived.by(() => {
+		if (options.noStyle) {
+			return '';
+		}
+		const css = generatePolicyAppearanceCSS(
+			policyAppearance,
+			options.colorScheme
+		);
+		if (!css) {
+			return '';
+		}
+		const nonceAttr = options.nonce
+			? ` nonce="${options.nonce.replaceAll('"', '&quot;')}"`
+			: '';
+		return `<style id="${POLICY_APPEARANCE_STYLE_ID}"${nonceAttr}>${css}</${'style'}>`;
+	});
 
 	$effect(() => {
 		if (DEV) {
@@ -385,7 +414,7 @@
 			return options.styles;
 		},
 		get theme() {
-			return userTheme;
+			return effectiveTheme;
 		},
 		get trapFocus() {
 			return options.trapFocus;
@@ -410,6 +439,9 @@
 			name="inth-modulepreload"
 			content={preloadMarker}
 		/>
+	{/if}
+	{#if policyAppearanceStyle}
+		{@html policyAppearanceStyle}
 	{/if}
 </svelte:head>
 

@@ -73,6 +73,12 @@ import type {
 	PromptOptions,
 	PromptProps,
 } from '../prompt/prompt.model';
+import {
+	generatePolicyAppearanceCSS,
+	mergePolicyAppearanceTheme,
+	removePolicyAppearanceStyle,
+	syncPolicyAppearanceStyle,
+} from '@inth/sdk/ui/theme';
 import type { Theme } from '@inth/sdk/ui/theme';
 import {
 	PROMPT_ID_PREFIX,
@@ -139,7 +145,10 @@ export interface SessionSurfaces {
 
 export interface SessionSurfacesOptions {
 	/** The integration's options the prompt reads, `presentation` included. */
-	options: PromptOptions & { inlineStyles?: boolean };
+	options: PromptOptions & {
+		colorScheme?: 'light' | 'dark' | 'system' | 'none' | null;
+		inlineStyles?: boolean;
+	};
 	/** The page's kernel: the prompt's expansion and announcements live on its surface session. */
 	kernel: ConsentKernel;
 	/** Opens and closes the Privacy Choices dialog. */
@@ -1359,7 +1368,19 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 	const renderSurfaces = function renderSurfaces(state: SurfaceState): void {
 		const spot = document.querySelector(`[${SESSION_PROMPT_SLOT_ATTRIBUTE}]`);
 		const { props, classNames } = readSpot(spot);
-		const resolvedTheme = effectiveTheme();
+		const colorScheme =
+			options.colorScheme === 'none' ? null : options.colorScheme;
+		syncPolicyAppearanceStyle(
+			document,
+			props.noStyle
+				? ''
+				: generatePolicyAppearanceCSS(state.appearance, colorScheme),
+			surfaceOptions.nonce
+		);
+		const resolvedTheme = mergePolicyAppearanceTheme(
+			effectiveTheme(),
+			state.appearance
+		);
 		const model = resolveSessionPromptModel({
 			branding: surfaceOptions.branding(),
 			classNames,
@@ -1730,6 +1751,7 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 			root?.removeEventListener('focusin', onIntent);
 			root = drop(root, onBannerClick);
 			required = drop(required, onLinksClick);
+			removePolicyAppearanceStyle(document);
 			pageRegion?.();
 			controller.dispose();
 		},
