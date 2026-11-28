@@ -69,6 +69,34 @@ const mapOptOutState = (
 	return state;
 };
 
+const promptPresentationOf = (
+	variant: AstroStoryVariant
+): StorybookSessionOptions['presentation'] => {
+	const promptPres = variant.options?.presentation?.prompt as
+		| {
+				blockUntilChoice?: boolean;
+				container?: StorybookSessionOptions['presentation'] extends infer P
+					? P extends { container: infer C }
+						? C
+						: never
+					: never;
+				edgeStyle?: 'inset' | 'flush';
+		  }
+		| undefined;
+	if (!promptPres?.blockUntilChoice && !promptPres?.container) {
+		return undefined;
+	}
+	return {
+		block: promptPres.blockUntilChoice ?? false,
+		close: false,
+		container: promptPres.container ?? {
+			position: 'start',
+			type: 'card',
+		},
+		edgeStyle: promptPres.edgeStyle ?? 'inset',
+	};
+};
+
 const sessionOptionsForVariant = (
 	variant: AstroStoryVariant
 ): StorybookSessionOptions => {
@@ -95,40 +123,19 @@ const sessionOptionsForVariant = (
 		const optOut =
 			mapOptOutState(variant.optOutState) ??
 			(variant.openOptOutConfirmation === 'signal' ? 'signal' : undefined);
+		const isGpc =
+			optOut === 'gpc' ||
+			optOut === 'signal' ||
+			variant.openOptOutConfirmation === 'signal';
 		return {
-			gpc:
-				optOut === 'gpc' ||
-				optOut === 'signal' ||
-				variant.openOptOutConfirmation === 'signal',
+			gpc: isGpc,
 			optOut,
 			place: 'US-CA',
 		};
 	}
-	const promptPres = variant.options?.presentation?.prompt as
-		| {
-				blockUntilChoice?: boolean;
-				container?: StorybookSessionOptions['presentation'] extends infer P
-					? P extends { container: infer C }
-						? C
-						: never
-					: never;
-				edgeStyle?: 'inset' | 'flush';
-		  }
-		| undefined;
 	return {
 		place: 'DE',
-		presentation:
-			promptPres?.blockUntilChoice || promptPres?.container
-				? {
-						block: promptPres.blockUntilChoice ?? false,
-						close: false,
-						container: promptPres.container ?? {
-							position: 'start',
-							type: 'card',
-						},
-						edgeStyle: promptPres.edgeStyle ?? 'inset',
-					}
-				: undefined,
+		presentation: promptPresentationOf(variant),
 	};
 };
 

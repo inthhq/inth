@@ -28,8 +28,10 @@ import {
 	isAccountOptOutSeed,
 	seedStorybookSessionKernel,
 	STORYBOOK_ACCOUNT_USER,
-	type StorybookOptOutSeedKind,
-	type StorybookSessionOptions,
+} from '../../storybook-session-policy';
+import type {
+	StorybookOptOutSeedKind,
+	StorybookSessionOptions,
 } from '../../storybook-session-policy';
 
 const sessionFactory = createStorybookSessionFactory({
@@ -135,12 +137,12 @@ const mountStorybookRequiredLinks = function mountStorybookRequiredLinks(
 	});
 	vnode.appContext = appContext;
 	render(vnode, host);
-	let stop: (() => void) | undefined;
-	stop = watch(
+	let stopped = false;
+	const stop = watch(
 		context.promptPending,
 		(pending) => {
-			if (!pending) {
-				stop?.();
+			if (!pending && !stopped) {
+				stopped = true;
 				if (!host.isConnected) {
 					document.body.append(host);
 				}
@@ -148,11 +150,11 @@ const mountStorybookRequiredLinks = function mountStorybookRequiredLinks(
 		},
 		{ flush: 'sync', immediate: true }
 	);
-	if (host.isConnected) {
+	if (stopped) {
 		stop();
 	}
 	return () => {
-		stop?.();
+		stop();
 		render(null, host);
 		host.remove();
 	};
@@ -174,11 +176,18 @@ export const useStorybookOptOutConsent = function useStorybookOptOutConsent(
 		place: 'US-CA',
 		...options.sessionOptions,
 	};
-	const config: ConsentConfig = {
+	const baseConfig: Record<string, unknown> = {
 		...storybookConsentConfig,
 		contract: createStorybookSessionContract(sessionOpts),
-		...(gpc ? { overrides: { gpc: true } } : {}),
-		...(isAccount ? { user: STORYBOOK_ACCOUNT_USER } : {}),
+	};
+	if (gpc) {
+		baseConfig.overrides = { gpc: true };
+	}
+	if (isAccount) {
+		baseConfig.user = STORYBOOK_ACCOUNT_USER;
+	}
+	const config: ConsentConfig = {
+		...baseConfig,
 		...options.configOverrides,
 	} as ConsentConfig;
 	const context = createVueConsentKernelContext({ config });

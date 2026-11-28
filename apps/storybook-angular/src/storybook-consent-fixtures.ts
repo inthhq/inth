@@ -10,8 +10,10 @@ import {
 	isAccountOptOutSeed,
 	seedStorybookSessionKernel,
 	STORYBOOK_ACCOUNT_USER,
-	type StorybookOptOutSeedKind,
-	type StorybookSessionOptions,
+} from '../../storybook-session-policy';
+import type {
+	StorybookOptOutSeedKind,
+	StorybookSessionOptions,
 } from '../../storybook-session-policy';
 
 type ConsentRecord = Record<string, boolean>;
@@ -104,14 +106,21 @@ export const consentApplication = function consentApplication({
 			effectiveSessionOptions.optOut === 'signal');
 	const isAccount = isAccountOptOutSeed(effectiveSessionOptions.optOut);
 
-	const merged = {
+	const base: Record<string, unknown> = {
 		contract: createStorybookSessionContract(effectiveSessionOptions),
 		iframeBlocker: false,
 		persistence: false,
 		presentation: storybookPresentation,
 		reloadOnConsentRevoked: false,
-		...(gpc ? { overrides: { gpc: true } } : {}),
-		...(isAccount ? { user: STORYBOOK_ACCOUNT_USER } : {}),
+	};
+	if (gpc) {
+		base.overrides = { gpc: true };
+	}
+	if (isAccount) {
+		base.user = STORYBOOK_ACCOUNT_USER;
+	}
+	const merged = {
+		...base,
 		...options,
 	} as InthProviderOptions;
 

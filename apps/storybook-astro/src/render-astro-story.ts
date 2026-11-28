@@ -24,8 +24,10 @@ import {
 	isAccountOptOutSeed,
 	seedStorybookSessionKernel,
 	STORYBOOK_ACCOUNT_USER,
-	type StorybookOptOutSeedKind,
-	type StorybookSessionOptions,
+} from '../../storybook-session-policy';
+import type {
+	StorybookOptOutSeedKind,
+	StorybookSessionOptions,
 } from '../../storybook-session-policy';
 import { requireStoryVariant } from './story-variants';
 import type { AstroStoryVariant, AstroUIAdapter } from './story-variants';
@@ -51,6 +53,32 @@ const mapOptOutState = (
 		return 'confirmed';
 	}
 	return state;
+};
+
+const promptPresentationOf = (
+	variant: AstroStoryVariant
+): StorybookSessionOptions['presentation'] => {
+	const promptPres = variant.options?.presentation?.prompt as
+		| {
+				blockUntilChoice?: boolean;
+				container?: NonNullable<
+					StorybookSessionOptions['presentation']
+				>['container'];
+				edgeStyle?: 'inset' | 'flush';
+		  }
+		| undefined;
+	if (!promptPres?.blockUntilChoice && !promptPres?.container) {
+		return undefined;
+	}
+	return {
+		block: promptPres.blockUntilChoice ?? false,
+		close: false,
+		container: promptPres.container ?? {
+			position: 'start',
+			type: 'card',
+		},
+		edgeStyle: promptPres.edgeStyle ?? 'inset',
+	};
 };
 
 const sessionOptionsForVariant = (
@@ -79,38 +107,19 @@ const sessionOptionsForVariant = (
 		const optOut =
 			mapOptOutState(variant.optOutState) ??
 			(variant.openOptOutConfirmation === 'signal' ? 'signal' : undefined);
+		const isGpc =
+			optOut === 'gpc' ||
+			optOut === 'signal' ||
+			variant.openOptOutConfirmation === 'signal';
 		return {
-			gpc:
-				optOut === 'gpc' ||
-				optOut === 'signal' ||
-				variant.openOptOutConfirmation === 'signal',
+			gpc: isGpc,
 			optOut,
 			place: 'US-CA',
 		};
 	}
-	const promptPres = variant.options?.presentation?.prompt as
-		| {
-				blockUntilChoice?: boolean;
-				container?: NonNullable<
-					StorybookSessionOptions['presentation']
-				>['container'];
-				edgeStyle?: 'inset' | 'flush';
-		  }
-		| undefined;
 	return {
 		place: 'DE',
-		presentation:
-			promptPres?.blockUntilChoice || promptPres?.container
-				? {
-						block: promptPres.blockUntilChoice ?? false,
-						close: false,
-						container: promptPres.container ?? {
-							position: 'start',
-							type: 'card',
-						},
-						edgeStyle: promptPres.edgeStyle ?? 'inset',
-					}
-				: undefined,
+		presentation: promptPresentationOf(variant),
 	};
 };
 
@@ -215,11 +224,13 @@ export const renderAstroStory = function renderAstroStory(
 
 	const isAccount = isAccountOptOutSeed(sessionOpts.optOut);
 	const gpc = Boolean(sessionOpts.gpc);
-	const bootOptions = {
+	const bootOptions: Record<string, unknown> = {
 		...(entry.options as Record<string, unknown>),
-		...(gpc ? { overrides: { gpc: true } } : {}),
 		reloadOnConsentRevoked: false,
 	};
+	if (gpc) {
+		bootOptions.overrides = { gpc: true };
+	}
 	const bootExtension: InthClientOptionsExtension | undefined = isAccount
 		? { ...extension, user: STORYBOOK_ACCOUNT_USER }
 		: extension;
@@ -232,7 +243,7 @@ export const renderAstroStory = function renderAstroStory(
 			bootOptions as Parameters<typeof boot>[0],
 			bootExtension
 		);
-		const kernel = client.runtime.kernel;
+		const { kernel } = client.runtime;
 		const afterInit = async () => {
 			if (kernel.getSnapshot().policyPending) {
 				await new Promise<void>((resolve) => {

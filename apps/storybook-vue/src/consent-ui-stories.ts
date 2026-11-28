@@ -11,10 +11,8 @@ import type {
 import PrivacyChoicesLink from '../../../packages/sdk/vue/src/runtime/components/privacy-choices-link.vue';
 import { useConsentActiveUI } from '../../../packages/sdk/vue/src/runtime/composables/use-consent-active-ui';
 import type { ConsentConfig } from '../../../packages/sdk/vue/src/runtime/config';
-import {
-	storybookPlaceForRegion,
-	type StorybookSessionOptions,
-} from '../../storybook-session-policy';
+import { storybookPlaceForRegion } from '../../storybook-session-policy';
+import type { StorybookSessionOptions } from '../../storybook-session-policy';
 
 export type Region = 'eu' | 'us-opt-in' | 'us-notice' | 'us-opt-out';
 
@@ -47,15 +45,16 @@ export const regionSessionOptions = function regionSessionOptions(
 export const containerConfig = function containerConfig(
 	options: { blockUntilChoice?: boolean } = {}
 ): Partial<ConsentConfig> {
-	return {
+	const config: Record<string, unknown> = {
 		legalLinks: {
 			cookiePolicy: { href: '#cookies' },
 			privacyPolicy: { href: '#privacy' },
 		},
-		...(options.blockUntilChoice
-			? { presentation: { prompt: { blockUntilChoice: true } } }
-			: {}),
-	} as Partial<ConsentConfig>;
+	};
+	if (options.blockUntilChoice) {
+		config.presentation = { prompt: { blockUntilChoice: true } };
+	}
+	return config as Partial<ConsentConfig>;
 };
 
 const pageStyle = {

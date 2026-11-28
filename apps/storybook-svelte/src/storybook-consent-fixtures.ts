@@ -8,10 +8,8 @@ import {
 	storybookIABPresentation,
 	storybookPresentation,
 } from '../../storybook-consent-policy';
-import {
-	createStorybookSessionFactory,
-	type StorybookSessionOptions,
-} from '../../storybook-session-policy';
+import { createStorybookSessionFactory } from '../../storybook-session-policy';
+import type { StorybookSessionOptions } from '../../storybook-session-policy';
 
 type ConsentRecord = Record<string, boolean>;
 

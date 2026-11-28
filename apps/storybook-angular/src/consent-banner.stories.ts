@@ -40,15 +40,17 @@ const meta = {
 	parameters: {
 		layout: 'fullscreen',
 	},
-	render: (args) => ({
-		applicationConfig: consentApplication({
-			options: {
-				...editableConsentOptions,
-				disableAnimation: args.disableAnimation,
-				...(args.optOutLink
-					? { presentation: { optOutLink: args.optOutLink } }
-					: {}),
-			},
+	render: (args) => {
+		const storyOptions: Record<string, unknown> = {
+			...editableConsentOptions,
+			disableAnimation: args.disableAnimation,
+		};
+		if (args.optOutLink) {
+			storyOptions.presentation = { optOutLink: args.optOutLink };
+		}
+		return {
+			applicationConfig: consentApplication({
+				options: storyOptions,
 			sessionOptions: {
 				place: args.notice ? 'US-CA' : 'DE',
 				presentation: args.blockUntilChoice
@@ -74,7 +76,8 @@ const meta = {
 				<inth-consent-dialog [disableAnimation]="disableAnimation" />
 			}
 		`,
-	}),
+	};
+	},
 	title: 'COMPONENTS - ANGULAR/Core/Consent Banner',
 } satisfies Meta<BannerStoryArgs>;
 

@@ -7,8 +7,10 @@
 	import {
 		isAccountOptOutSeed,
 		STORYBOOK_ACCOUNT_USER,
-		type StorybookOptOutSeedKind,
-		type StorybookSessionOptions,
+	} from '../../storybook-session-policy';
+	import type {
+		StorybookOptOutSeedKind,
+		StorybookSessionOptions,
 	} from '../../storybook-session-policy';
 	import {
 		buildConsentOptions,
@@ -44,11 +46,17 @@
 		(effectiveSessionOptions.optOut === 'gpc' ||
 			effectiveSessionOptions.optOut === 'signal');
 
+	const baseOverrides: Partial<ConsentManagerOptions> = {};
+	if (gpc) {
+		baseOverrides.overrides = { gpc: true };
+	}
+	if (isAccount) {
+		baseOverrides.user = STORYBOOK_ACCOUNT_USER;
+	}
 	const mergedOptions: ConsentManagerOptions = buildConsentOptions(
 		effectiveSessionOptions,
 		{
-			...(gpc ? { overrides: { gpc: true } } : {}),
-			...(isAccount ? { user: STORYBOOK_ACCOUNT_USER } : {}),
+			...baseOverrides,
 			...rawOptions,
 		}
 	);

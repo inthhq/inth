@@ -1,10 +1,8 @@
 <script lang="ts">
 	import { getConsentKernel, getConsentManager } from '@inth/svelte';
 
-	import {
-		seedStorybookSessionKernel,
-		type StorybookOptOutSeedKind,
-	} from '../../storybook-session-policy';
+	import { seedStorybookSessionKernel } from '../../storybook-session-policy';
+	import type { StorybookOptOutSeedKind } from '../../storybook-session-policy';
 
 	const {
 		consents,

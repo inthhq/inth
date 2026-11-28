@@ -127,7 +127,7 @@ export const seedStorybookSessionKernel =
 				await kernel.commands.save('all');
 			} else {
 				const offered = new Set(
-					kernel.getSnapshot().policy?.operations.map((op) => op.purpose) ?? []
+					kernel.getSnapshot().policy?.operations.map((op) => op.purpose)
 				);
 				const filtered = Object.fromEntries(
 					Object.entries(options.consents).filter(
