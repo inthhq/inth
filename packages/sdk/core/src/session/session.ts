@@ -414,7 +414,13 @@ export interface ConsentSession {
 	 * own bundle (impl/sdk.md §1.2, §2.5). Subscribers hear of it once.
 	 */
 	setWordingFormatter: (format: WordingFormatter) => void;
-	/** What the person sees now, to pass with the choice they make in it; `null` before a policy. */
+	/**
+	 * What the person sees now, to pass with the choice they make in it; `null`
+	 * before a policy. While `setAge()` waits for the new age's policy this
+	 * still describes the old age's view, though `envelope` is `null` and
+	 * nothing is drawn: use `envelope`, not this, to decide whether
+	 * there is something to show.
+	 */
 	capture: () => SessionCapture | null;
 	/** The mirror (server state plus unacknowledged acts). */
 	readonly state: SessionState;
@@ -462,6 +468,14 @@ export interface ConsentSession {
 	/** Drops the lift `requestId` names: a later confirm of it is refused, and the next lift starts at step 1. */
 	cancel: (requestId: string) => void;
 	markDelivered: (target: string) => void;
+	/**
+	 * Tells the session the visitor's age, and resolves once the policy for
+	 * it has arrived. When the new age falls in another of the release's age
+	 * bands, nothing runs under the old age's policy while that request is
+	 * out: every gate is closed with the reason `policy-pending`, no first
+	 * layer is offered, `envelope` is `null`, and a choice that would open
+	 * anything is refused. If the request fails, the gates stay closed.
+	 */
 	setAge: (age: AgeInput) => Promise<void>;
 	setLanguage: (tag: string) => Promise<void>;
 	/**
