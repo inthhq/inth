@@ -22,7 +22,6 @@
 	} from '@inth/sdk/ui/utils/envelope-surface';
 	import { untrack } from 'svelte';
 
-	import { portal } from '../actions/portal';
 	import {
 		getConsentContext,
 		isSessionIAB,
@@ -102,6 +101,37 @@
 			theme.nonce ? ` nonce="${theme.nonce.replaceAll('"', '&quot;')}"` : ''
 		}>${SESSION_CSS}</${'style'}>`
 	);
+	// Keep the required links in React's reading order: portalled surfaces,
+	// the persistent links, then any floating trigger.
+	const portalLinks = function portalLinks(node: HTMLElement) {
+		if (typeof document === 'undefined') {
+			return {};
+		}
+		const place = () => {
+			if (node.contains(document.activeElement)) {
+				return;
+			}
+			const trigger =
+				[...document.body.children].find(
+					(child) =>
+						child !== node &&
+						(child.matches('[data-inth-trigger]') ||
+							child.querySelector('[data-inth-trigger]') !== null)
+				) ?? null;
+			if (!node.isConnected || node.nextElementSibling !== trigger) {
+				document.body.insertBefore(node, trigger);
+			}
+		};
+		place();
+		const observer = new MutationObserver(place);
+		observer.observe(document.body, { childList: true });
+		return {
+			destroy() {
+				observer.disconnect();
+				node.remove();
+			},
+		};
+	};
 </script>
 
 <!-- One link of the region, bound and, with a carrier, delivering (§4.6). -->
@@ -142,7 +172,7 @@
 {#if persistent.settings || persistent.noticeAtCollection || persistent.signalStatus || persistent.rights.length > 0}
 	<SurfaceStyles sheets={REQUIRED_LINKS_SHEETS} />
 	<nav
-		use:portal
+		use:portalLinks
 		aria-label={persistent.label}
 		class={noStyle ? undefined : SESSION_CLASSES.persistentLinks}
 		data-testid="consent-persistent-links"

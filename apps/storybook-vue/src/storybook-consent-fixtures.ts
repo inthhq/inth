@@ -1,7 +1,14 @@
 import { policyPacks } from '@inth/sdk/session';
 import { createSessionTestingTransport } from '@inth/sdk/testing';
 import type { App } from 'vue';
-import { getCurrentInstance, h, onUnmounted, provide, render, watch } from 'vue';
+import {
+	getCurrentInstance,
+	h,
+	onUnmounted,
+	provide,
+	render,
+	watch,
+} from 'vue';
 
 import { mockGVL } from '../../../packages/sdk/react/src/components/iab/__tests__/fixtures/mock-consent-state';
 import { consentConfigKey } from '../../../packages/sdk/vue/src/runtime/composables/config';
@@ -122,6 +129,22 @@ const syncInitialState = function syncInitialState(
 	return stop;
 };
 
+const placeLinksInOrder = function placeLinksInOrder(host: HTMLElement): void {
+	if (host.contains(document.activeElement)) {
+		return;
+	}
+	const trigger =
+		[...document.body.children].find(
+			(child) =>
+				child !== host &&
+				(child.matches('[data-inth-trigger]') ||
+					child.querySelector('[data-inth-trigger]') !== null)
+		) ?? null;
+	if (!host.isConnected || host.nextElementSibling !== trigger) {
+		document.body.insertBefore(host, trigger);
+	}
+};
+
 const mountStorybookRequiredLinks = function mountStorybookRequiredLinks(
 	context: VueConsentKernelContext,
 	config: ConsentConfig
@@ -137,24 +160,26 @@ const mountStorybookRequiredLinks = function mountStorybookRequiredLinks(
 	});
 	vnode.appContext = appContext;
 	render(vnode, host);
-	let stopped = false;
+	let mounted = false;
+	const observer = new MutationObserver(() => {
+		if (mounted) {
+			placeLinksInOrder(host);
+		}
+	});
 	const stop = watch(
 		context.promptPending,
 		(pending) => {
-			if (!pending && !stopped) {
-				stopped = true;
-				if (!host.isConnected) {
-					document.body.append(host);
-				}
+			if (!pending && !mounted) {
+				mounted = true;
+				placeLinksInOrder(host);
+				observer.observe(document.body, { childList: true });
 			}
 		},
-		{ flush: 'sync', immediate: true }
+		{ flush: 'post', immediate: true }
 	);
-	if (stopped) {
-		stop();
-	}
 	return () => {
 		stop();
+		observer.disconnect();
 		render(null, host);
 		host.remove();
 	};
