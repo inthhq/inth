@@ -203,6 +203,7 @@ class ConsentCore private constructor(
 	private var compatIabListOffline: Boolean = false
 
 	private fun listIsUsableLocked(): Boolean {
+		if (compatGvl == null) return false
 		val fetched = compatIabListFetchedAt ?: return false
 		val now = clock.nowMillis()
 		return fetched >= 0 && now >= fetched && now - fetched < config.iabListMaxAgeMs
@@ -294,6 +295,13 @@ class ConsentCore private constructor(
 	// -----------------------------------------------------------------------
 	// Synchronous read API (before-first-frame safe)
 
+	private fun readableSnapshotLocked(snap: ConsentSnapshot = snapshotRef.get()): ConsentSnapshot {
+		if (compatIabModel && !listIsUsableLocked()) {
+			return snap.copy(effectivePermissions = ConsentState.DENY_ALL)
+		}
+		return snap
+	}
+
 	/** Current projected [ConsentSnapshot]. Lock-free volatile read on the schema-3 path. */
 	fun snapshot(): ConsentSnapshot {
 		val snap = snapshotRef.get()
@@ -350,7 +358,7 @@ class ConsentCore private constructor(
 		onChange: (Boolean) -> Unit,
 	): Subscription {
 		val sub = onChange { snap -> onChange(snap.isAllowed(category)) }
-		onChange(snapshotRef.get().isAllowed(category))
+		onChange(snapshot().isAllowed(category))
 		return sub
 	}
 
@@ -364,7 +372,7 @@ class ConsentCore private constructor(
 			if (last.getAndSet(value) != value) onDecision(value)
 		}
 		val sub = onChange { snap -> deliver(snap.decision(category)) }
-		deliver(snapshotRef.get().decision(category))
+		deliver(snapshot().decision(category))
 		return sub
 	}
 
@@ -473,7 +481,7 @@ class ConsentCore private constructor(
 					}
 					CommitIntent.Iab(acceptAll, intent.consentsByCategory)
 				}
-				compatIabModel && intent is CommitIntent.Necessary && config.iab != null && compatGvl != null ->
+				compatIabModel && intent is CommitIntent.Necessary && config.iab != null && compatGvl != null && listIsUsableLocked() ->
 					CommitIntent.Iab(IabChoices(), intent.consentsByCategory)
 				else -> null
 			}
@@ -501,6 +509,8 @@ class ConsentCore private constructor(
 						),
 					)
 				}
+			} else if (compatIabModel && intent is CommitIntent.Necessary) {
+				compatIabConsent = null
 			}
 
 			env = session.envelope
@@ -526,7 +536,8 @@ class ConsentCore private constructor(
 					iabConsent = compatIabConsent,
 					gvl = compatGvl,
 				)
-				store.writeEnvelope(envelope, publishBus = true)
+				store.writeEnvelope(envelope, publishBus = false)
+				publishBusLocked(next)
 				compatResult = CommitResult(
 					ok = true,
 					revision = next.revision,
@@ -556,7 +567,7 @@ class ConsentCore private constructor(
 		// Execute session press/save OUTSIDE mutationLock so observer callbacks can preempt/re-enter safely!
 		val res = applyIntentToSessionLocked(intent, env!!, adapterRecords)
 		val next = publishProjectedSnapshot()
-		if (compatIabConsent != null) {
+		if (compatIabModel || compatIabConsent != null) {
 			synchronized(mutationLock) { publishBusLocked(next) }
 		}
 		val confirmedMap = intent.consentsByCategory.entries.associate { (k, v) -> k.wireName to v }
@@ -803,6 +814,9 @@ class ConsentCore private constructor(
 			compatLocalChoice = null
 			compatIabConsent = null
 			compatGvl = null
+			compatIabListFetchedAt = null
+			compatIabListFromCache = false
+			compatIabListOffline = false
 			compatAdditionalConsentList = null
 			compatCustomVendors = emptyList()
 			promptOwedSince = null
@@ -820,7 +834,7 @@ class ConsentCore private constructor(
 
 	fun rebuildTcStorageBus() {
 		synchronized(mutationLock) {
-			publishBusLocked(snapshotRef.get())
+			publishBusLocked(readableSnapshotLocked())
 		}
 	}
 
@@ -1148,7 +1162,7 @@ class ConsentCore private constructor(
 				iab = compatGvl?.let(::KernelIabState),
 				optOut = optOut,
 			)
-			val gpp = GppResolver.resolve(candidate, policy, compatIabConsent?.tcString, config.gpp, st)
+			val gpp = GppResolver.resolve(candidate, policy, compatIabConsent?.takeIf { listIsUsableLocked() }?.tcString, config.gpp, st)
 			val withGpp = candidate.copy(gppString = gpp?.gppString)
 			val forcedEpisode = isOwed && promptOwedSince == null
 			val changed = forcedEpisode || withGpp.copy(evaluatedAt = previous.evaluatedAt) != previous.copy(promptOwedSince = null)
@@ -1163,7 +1177,7 @@ class ConsentCore private constructor(
 		} else {
 			// Policy pending / RN compat path
 			val ready = compatIabModel && compatGvl != null
-			val nextPermissions = if (ready && compatLocalChoice != null) {
+			val nextPermissions = if (ready && compatLocalChoice != null && (!compatIabModel || (compatIabConsent != null && listIsUsableLocked()))) {
 				ConsentState(
 					necessary = true,
 					functionality = compatLocalChoice!!.consents["functionality"] == true,
@@ -1212,11 +1226,12 @@ class ConsentCore private constructor(
 	}
 
 	private fun publishBusLocked(snapshot: ConsentSnapshot) {
+		val readable = readableSnapshotLocked(snapshot)
 		val activeIab = compatIabConsent?.takeIf { listIsUsableLocked() }
-		val gpp = GppResolver.resolve(snapshot, session.policy, activeIab?.tcString, config.gpp, session.state)
+		val gpp = GppResolver.resolve(readable, session.policy, activeIab?.tcString, config.gpp, session.state)
 		val gppValues = GppStorageBusProjection.values(gpp, activeIab)
 		val env = SnapshotEnvelope(
-			snapshot = snapshot,
+			snapshot = readable,
 			iabConsent = activeIab,
 			gvl = compatGvl,
 		)
@@ -1332,20 +1347,28 @@ class ConsentCore private constructor(
 	// -----------------------------------------------------------------------
 	// React Native contract-1 IAB compat init (only when constructed via deprecated InthTransport)
 
+	private fun handleLegacyCompatInitFailureLocked() {
+		if (compatGvl != null) compatIabListOffline = true
+		if (compatIabModel && !listIsUsableLocked()) {
+			val next = publishProjectedSnapshotLocked()
+			publishBusLocked(next)
+		}
+	}
+
 	private fun runLegacyCompatInit() {
 		val lt = legacyTransport ?: return
 		val outcome = try {
 			lt.init(InitContext(overrides = overrides, subject = snapshotRef.get().subject, gpc = currentGpcSignal().active, vendors = config.vendors))
 		} catch (e: Exception) {
 			synchronized(mutationLock) {
-				if (compatGvl != null) compatIabListOffline = true
+				handleLegacyCompatInitFailureLocked()
 			}
 			emitError(KernelError("transport-unavailable", e.message ?: "init failed"))
 			return
 		}
 		if (outcome !is TransportOutcome.Success) {
 			synchronized(mutationLock) {
-				if (compatGvl != null) compatIabListOffline = true
+				handleLegacyCompatInitFailureLocked()
 			}
 			return
 		}
