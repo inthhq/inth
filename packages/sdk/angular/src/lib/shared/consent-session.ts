@@ -23,6 +23,7 @@ import type {
 } from '@inth/sdk/engine';
 import { getKernelSession, onKernelSession } from '@inth/sdk/session';
 import type { ConsentSession as CoreConsentSession } from '@inth/sdk/session';
+import { isOptOutConfirmationOpen } from '@inth/sdk/surface-actions';
 import { createSurfaceController } from '@inth/sdk/ui/utils/envelope-controller';
 import type {
 	ControllerSession,
@@ -332,10 +333,14 @@ export class ConsentSession {
 					}
 					const bannerOpen = current.banner !== null;
 					const shown = kernel.getSnapshot().activeUI ?? 'none';
-					if (bannerOpen && shown === 'none') {
-						this.#consent.setActiveUI('banner');
+					if (
+						bannerOpen &&
+						shown === 'none' &&
+						!isOptOutConfirmationOpen(kernel)
+					) {
+						kernel.set.activeUI('banner');
 					} else if (!bannerOpen && shown === 'banner') {
-						this.#consent.setActiveUI('none');
+						kernel.set.activeUI('none');
 					}
 				};
 				untracked(follow);

@@ -40,6 +40,7 @@ import { OPT_OUT_ICON_SIZE, OptOutIcon } from '../shared/opt-out-icon';
 	host: { style: 'display: contents' },
 	imports: [OptOutIcon],
 	selector: 'inth-privacy-choices-link',
+	// oxfmt-ignore -- Keep icon and label adjacent so Angular does not emit an inter-element space.
 	template: `@if (link(); as link) {
 			<button
 				type="button"

@@ -37,6 +37,7 @@ defineSlots<{
 }>();
 
 const session = useSessionSurface();
+const iconClass = legalLinkStyles.optOutIcon;
 
 const link = computed(() => {
 	const current = session.value;
@@ -80,8 +81,7 @@ watchEffect(() => {
 	>
 		<OptOutIcon
 			v-if="link.icon"
-			:class="legalLinkStyles.optOutIcon"
-		/>
-		{{ link.label }}
+			:class="iconClass"
+		/>{{ link.label }}
 	</button>
 </template>

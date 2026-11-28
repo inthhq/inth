@@ -30,6 +30,7 @@ const activeUI = useConsentActiveUI();
 const hasConsentPreferences = useHasConsentPreferences();
 const session = useSessionSurface();
 const presentation = useResolvedPresentation();
+const iconClass = legalLinkStyles.optOutIcon;
 
 const isOptOut = computed(() => props.right === 'opt-out');
 const optOutLink = computed(() =>
@@ -105,8 +106,7 @@ watchEffect(() => {
 	>
 		<OptOutIcon
 			v-if="showOptOutIcon"
-			:class="legalLinkStyles.optOutIcon"
-		/>
-		{{ label }}
+			:class="iconClass"
+		/>{{ label }}
 	</button>
 </template>
