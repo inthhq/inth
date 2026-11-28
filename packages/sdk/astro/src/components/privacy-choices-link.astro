@@ -3,8 +3,10 @@
  * `<PrivacyChoicesLink>`: the persistent "Your Privacy Choices" link for the
  * footer, driven by the policies session envelope.
  */
+import type { OptOutLinkVariant } from '@inth/sdk/surface-state';
 import { projectFirstPaint } from '@inth/sdk/ui/utils/envelope-controller';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
+import { warnIgnoredPrivacyChoicesLinkProps } from '@inth/sdk/ui/utils/privacy-choices-link-warning';
 import {
 	privacyChoicesLinkIconSvg,
 	promptClassNames,
@@ -19,9 +21,25 @@ interface Props {
 	as?: 'button' | 'a';
 	/** Leave the opt-out icon without the bundled stylesheet's class. */
 	noStyle?: boolean;
+	/**
+	 * @deprecated Ignored on the policies session: the active policy decides
+	 * the link's label and icon.
+	 */
+	children?: unknown;
+	/**
+	 * @deprecated Ignored on the policies session: the active policy decides
+	 * the link's label and icon.
+	 */
+	variant?: OptOutLinkVariant;
 }
 
-const { class: className, as = 'button', noStyle = false } = Astro.props;
+const {
+	class: className,
+	as = 'button',
+	noStyle = false,
+	children,
+	variant,
+} = Astro.props;
 const Tag = as;
 const { inth } = Astro.locals;
 const state = inth?.firstPaint
@@ -46,6 +64,14 @@ const label = state
 	: '';
 const iconClass = noStyle ? undefined : promptClassNames.legalLinks.optOutIcon;
 const hasSlot = Astro.slots.has('default');
+const hasHostChildren = hasSlot || children !== undefined;
+const hasHostVariant = variant !== undefined;
+if (state?.envelope !== null && state !== null) {
+	warnIgnoredPrivacyChoicesLinkProps({
+		children: hasHostChildren,
+		variant: hasHostVariant,
+	});
+}
 ---
 
 <ComponentStyles />
@@ -53,15 +79,16 @@ const hasSlot = Astro.slots.has('default');
 <Tag
 	class={className}
 	data-inth-action="customize"
-	data-inth-default-label={hasSlot ? undefined : ''}
+	data-inth-default-label={hasHostChildren ? undefined : ''}
 	data-inth-dialog="preferences"
 	data-inth-icon-class={iconClass}
+	data-inth-ignored-variant={hasHostVariant ? '' : undefined}
 	data-inth-privacy-choices-link=""
 	data-testid={shows ? 'privacy-choices-link' : undefined}
 	hidden={shows ? undefined : true}
 	href={as === 'a' ? '#inth-preferences' : undefined}
 	type={as === 'button' ? 'button' : undefined}
->{showIcon && <Fragment set:html={privacyChoicesLinkIconSvg(iconClass, !noStyle)} />}<slot>{label}</slot></Tag>
+>{showIcon && <Fragment set:html={privacyChoicesLinkIconSvg(iconClass, !noStyle)} />}{label}</Tag>
 
 <script>
 	import { attachBannerActions } from '@inth/astro/client';

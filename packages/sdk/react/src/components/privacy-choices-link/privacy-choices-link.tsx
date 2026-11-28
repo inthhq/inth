@@ -3,15 +3,20 @@
 import type { OptOutLinkVariant } from '@inth/sdk/surface-state';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 import { OPT_OUT_ICON_KIND } from '@inth/sdk/ui/utils/opt-out-icon';
-import { forwardRef as createForwardRef } from 'react';
-import type { ReactNode, Ref } from 'react';
+import { warnIgnoredPrivacyChoicesLinkProps } from '@inth/sdk/ui/utils/privacy-choices-link-warning';
+import {
+	createElement,
+	forwardRef as createForwardRef,
+	Fragment,
+	isValidElement,
+} from 'react';
+import type { ReactElement, ReactNode, Ref } from 'react';
 
 import { ConsentButton } from '~/components/shared/primitives/consent-button';
 import type { ConsentButtonProps } from '~/components/shared/primitives/consent-button.model';
 import { OptOutIcon } from '~/components/shared/ui/opt-out-icon';
 import { useSessionSurface } from '~/context/session-surface-context';
 import type { SessionSurface } from '~/context/session-surface-context';
-import { ignoreHostText, packChildren } from '~/context/session-text';
 import { useTheme } from '~/hooks/use-theme';
 
 /**
@@ -22,10 +27,14 @@ export interface PrivacyChoicesLinkProps extends Omit<
 	ConsentButtonProps,
 	'children' | 'variant'
 > {
+	/**
+	 * @deprecated Ignored on the policies session (except the host element when
+	 * `asChild` is set): the active policy decides the link's label and icon.
+	 */
 	children?: ReactNode;
 	/**
-	 * Ignored on the policies session: the resolved policy's wording and icon
-	 * decide the link presentation.
+	 * @deprecated Ignored on the policies session: the active policy decides
+	 * the link's label and icon.
 	 */
 	variant?: OptOutLinkVariant;
 }
@@ -60,7 +69,17 @@ export const PrivacyChoicesLink = createForwardRef<
 	if (!session) {
 		return null;
 	}
-	ignoreHostText('PrivacyChoicesLink', { variant });
+	const asChildElement =
+		asChild && isValidElement<{ children?: ReactNode }>(children)
+			? (children as ReactElement<{ children?: ReactNode }>)
+			: null;
+	warnIgnoredPrivacyChoicesLinkProps({
+		children: asChildElement
+			? asChildElement.props.children !== undefined &&
+				asChildElement.props.children !== null
+			: children !== undefined && children !== null,
+		variant: variant !== undefined,
+	});
 	const sessionLink = sessionPrivacyChoicesLink(session);
 	if (!sessionLink) {
 		return null;
@@ -73,13 +92,16 @@ export const PrivacyChoicesLink = createForwardRef<
 		/>
 	) : null;
 
-	const buttonContent = packChildren(
-		'PrivacyChoicesLink',
-		children,
-		asChild,
-		sessionLink.label,
-		icon
-	);
+	const buttonContent = asChildElement
+		? createElement(
+				asChildElement.type,
+				{ ...asChildElement.props, key: asChildElement.key },
+				icon,
+				sessionLink.label
+			)
+		: icon
+			? createElement(Fragment, null, icon, sessionLink.label)
+			: sessionLink.label;
 
 	return (
 		<ConsentButton

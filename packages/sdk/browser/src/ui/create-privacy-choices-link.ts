@@ -5,7 +5,12 @@
  */
 
 import type { OptOutLinkVariant } from '@inth/sdk-core';
-import { CPPA_OPT_OUT_ICON } from '@inth/sdk-ui/utils/opt-out-icon';
+import {
+	CPPA_OPT_OUT_ICON,
+	OPT_OUT_ICON_KIND,
+} from '@inth/sdk-ui/utils/opt-out-icon';
+import { warnIgnoredPrivacyChoicesLinkProps } from '@inth/sdk-ui/utils/privacy-choices-link-warning';
+import { controlLabelSlot } from '@inth/sdk-ui/utils/surface-slots';
 
 import type { ConsentClient } from '../consent-client.model';
 import { classes } from '../generated/styles';
@@ -18,12 +23,20 @@ const OPT_OUT_ICON_HEIGHT = 14;
 /** Options for {@link createPrivacyChoicesLink}. */
 export interface PrivacyChoicesLinkOptions {
 	/**
-	 * Override `presentation.optOutLink` for this link: `'privacy-choices'`,
-	 * `'california-privacy-choices'`, or `'do-not-sell'`.
+	 * @deprecated Ignored on the policies session: the active policy decides
+	 * the link's label and icon.
 	 */
 	variant?: OptOutLinkVariant;
-	/** Link text instead of the resolved title. */
+	/**
+	 * @deprecated Ignored on the policies session: the active policy decides
+	 * the link's label and icon.
+	 */
 	label?: string;
+	/**
+	 * @deprecated Ignored on the policies session: the active policy decides
+	 * the link's label and icon.
+	 */
+	children?: string;
 	/** Class names for the button. */
 	className?: string;
 	/** Leave the opt-out icon unsized, for fully custom CSS. */
@@ -84,22 +97,26 @@ export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
 			}
 			return;
 		}
+		warnIgnoredPrivacyChoicesLinkProps({
+			children: options.label !== undefined || options.children !== undefined,
+			childrenProp: options.label !== undefined ? 'label' : 'children',
+			variant: options.variant !== undefined,
+		});
 		const rightLinks = session.envelope.controls.filter(
 			(control) => control.kind === 'right-link'
 		);
 		const rights = rightLinks
 			.flatMap((control) => control.rights ?? [])
 			.join(' ');
+		const marked = rightLinks.find(
+			(control) => control.icon === OPT_OUT_ICON_KIND
+		);
 		const hasOptOut = rightLinks.length > 0;
-		const showIcon =
-			hasOptOut &&
-			(options.variant ?? client.presentation?.optOutLink) !== 'do-not-sell';
+		const showIcon = marked !== undefined;
 		const label =
-			options.label ??
-			(hasOptOut &&
-			(options.variant ?? client.presentation?.optOutLink) === 'do-not-sell'
-				? 'Do Not Sell or Share My Personal Information'
-				: 'Your Privacy Choices');
+			(marked ? session.slotText(controlLabelSlot(marked))?.text : undefined) ??
+			session.slotText('link.privacy-choices')?.text ??
+			'Your Privacy Choices';
 		const key = `${hasOptOut ? 'opt-out' : 'choices'}|${label}|${showIcon ? 1 : 0}|${rights}`;
 		if (key === rendered) {
 			return;
@@ -107,13 +124,8 @@ export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
 		rendered = key;
 		element.hidden = false;
 		element.setAttribute('data-inth-rights', rights);
-		if (hasOptOut) {
-			element.setAttribute(
-				'data-opt-out-variant',
-				options.variant ??
-					client.presentation?.optOutLink ??
-					'privacy-choices'
-			);
+		if (showIcon) {
+			element.setAttribute('data-opt-out-variant', 'privacy-choices');
 		} else {
 			element.removeAttribute('data-opt-out-variant');
 		}
