@@ -83,17 +83,19 @@ const promptPresentationOf = (
 				edgeStyle?: 'inset' | 'flush';
 		  }
 		| undefined;
-	if (!promptPres?.blockUntilChoice && !promptPres?.container) {
+	const block =
+		variant.policyBlock === true || promptPres?.blockUntilChoice === true;
+	if (!block && !promptPres?.container) {
 		return undefined;
 	}
 	return {
-		block: promptPres.blockUntilChoice ?? false,
+		block,
 		close: false,
-		container: promptPres.container ?? {
+		container: promptPres?.container ?? {
 			position: 'start',
 			type: 'card',
 		},
-		edgeStyle: promptPres.edgeStyle ?? 'inset',
+		edgeStyle: promptPres?.edgeStyle ?? 'inset',
 	};
 };
 
@@ -157,13 +159,6 @@ const buildVariantOptions = function buildVariantOptions(
 				privacyPolicy: { href: '#privacy' },
 			},
 			mode: { type: 'hosted' },
-			presentation: {
-				prompt: {
-					blockUntilChoice: variant.prompt.blockUntilChoice,
-					container: variant.prompt.container,
-					edgeStyle: variant.prompt.edgeStyle,
-				},
-			},
 			projectUrl: 'https://consent.example',
 			reloadOnConsentRevoked: false,
 			routePrefix: false,
@@ -291,9 +286,7 @@ const renderVariants = async function renderVariants(
 			server.ssrLoadModule(
 				path.resolve(astroSrc, '../../core/src/session/index.ts')
 			),
-			server.ssrLoadModule(
-				path.resolve(astroSrc, '../../core/src/testing.ts')
-			),
+			server.ssrLoadModule(path.resolve(astroSrc, '../../core/src/testing.ts')),
 		]);
 
 		const sessionFactory = sessionPolicy.createStorybookSessionFactory({

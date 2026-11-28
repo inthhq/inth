@@ -44,6 +44,8 @@ export interface AstroStoryVariant {
 	id: string;
 	/** Which `.astro` component to render. */
 	component: AstroComponentName;
+	/** Policy presentation asks to block the page until a choice. */
+	policyBlock?: boolean;
 	/** Props handed to the component. */
 	props?: Record<string, unknown>;
 	/** Slot content, by slot name. */
@@ -376,8 +378,8 @@ export const astroStoryVariants: readonly AstroStoryVariant[] = [
 		options: {
 			colorScheme: 'light',
 			consentCategories: CATEGORIES,
-			presentation: { prompt: { blockUntilChoice: true } },
 		},
+		policyBlock: true,
 		props: { force: true },
 	},
 	{

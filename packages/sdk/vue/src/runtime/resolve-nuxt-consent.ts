@@ -134,6 +134,7 @@ const buildServerTransport = function buildServerTransport(
 					(typeof config.iab !== 'object' || config.iab.enabled !== false)
 				),
 			now: () => now,
+			presentation: mode.presentation,
 			purposes: mode.purposes,
 			territory,
 		});

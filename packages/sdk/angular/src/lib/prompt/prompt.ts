@@ -16,10 +16,7 @@ import {
 	ViewContainerRef,
 } from '@angular/core';
 import type { ComponentRef } from '@angular/core';
-import type {
-	ConsentContainer,
-	ConsentEdgeStyle,
-} from '@inth/sdk/engine';
+import type { ConsentContainer, ConsentEdgeStyle } from '@inth/sdk/engine';
 import { EARLY_TAP_STYLE_ID } from '@inth/sdk/runtime/page-globals';
 
 import { ConsentManager } from '../core/consent-manager';
@@ -60,8 +57,7 @@ const sameOptions = function sameOptions(
  * The cookie banner: the first prompt a visitor sees while a choice or a
  * notice is owed by the policies session, as a Card, Banner or Drawer.
  *
- * The policy decides the copy, container, edge style and actions;
- * `blockUntilChoice` can opt into page blocking where the policy allows it.
+ * The policy decides the copy, container, edge style, page blocking and actions.
  *
  * The prompt and its container load lazily once a choice or notice is owed.
  * Under an IAB TCF policy with IAB configured, `<inth-iab-consent-banner>`
@@ -106,13 +102,13 @@ export class ConsentBanner {
 	readonly hideBranding = input(false);
 	/** Which legal links follow the description. Unset shows privacy and cookie policies; `null` shows none. */
 	readonly legalLinks = input<LegalLinkSelection | undefined>(undefined);
-	/** Ignored: container comes from the project config. */
+	/** @deprecated Ignored: container comes from the policy. */
 	readonly container = input<ConsentContainer | undefined>(undefined);
-	/** Ignored: edge style comes from the project config. */
+	/** @deprecated Ignored: edge style comes from the policy. */
 	readonly edgeStyle = input<ConsentEdgeStyle | undefined>(undefined);
 	/**
-	 * Block the page until the visitor makes a choice where the policy allows
-	 * blocking.
+	 * @deprecated Ignored on the policies session: set page blocking with
+	 * the policy's scroll lock, per region or as the site default.
 	 */
 	readonly blockUntilChoice = input<boolean | undefined>(undefined);
 
@@ -124,9 +120,7 @@ export class ConsentBanner {
 	);
 
 	readonly #sessionOwed = computed(
-		() =>
-			!this.#consent.isIabActive() &&
-			this.#session.state().banner !== null
+		() => !this.#consent.isIabActive() && this.#session.state().banner !== null
 	);
 
 	/** @internal */

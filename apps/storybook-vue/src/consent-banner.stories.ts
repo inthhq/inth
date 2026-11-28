@@ -101,7 +101,7 @@ export const BannerFocusManagement: Story = {
 				},
 			});
 		},
-		template: '<ConsentBanner block-until-choice />',
+		template: '<ConsentBanner />',
 	}),
 };
 
@@ -148,7 +148,7 @@ const containerStory = function containerStory(
 			setup() {
 				setupStorybookConsent(
 					'banner',
-					containerConfig(options),
+					containerConfig(),
 					regionSessionOptions(region, container, options)
 				);
 			},

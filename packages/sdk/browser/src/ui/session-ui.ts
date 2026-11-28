@@ -40,8 +40,10 @@ import {
 import type { PolicyAppearance, Theme } from '@inth/sdk-ui/theme';
 import { tabbableElements } from '@inth/sdk-ui/utils';
 import { CONTROL_ATTRIBUTE } from '@inth/sdk-ui/utils/envelope-binding';
-import { RETURN_TARGETS } from '@inth/sdk-ui/utils/surface-parts';
-import { createSurfaceController } from '@inth/sdk-ui/utils/envelope-controller';
+import {
+	createSurfaceController,
+	warnIgnoredPresentation,
+} from '@inth/sdk-ui/utils/envelope-controller';
 import type {
 	ControllerSession,
 	SurfaceBanner,
@@ -58,6 +60,7 @@ import type {
 	CarrierId,
 	SurfaceAction,
 } from '@inth/sdk-ui/utils/envelope-surface';
+import { RETURN_TARGETS } from '@inth/sdk-ui/utils/surface-parts';
 
 import type { ConsentBannerOptions } from '../consent-client.model';
 import { dropRejection } from '../drop-rejection';
@@ -104,14 +107,15 @@ import { mergeSessionTheme } from './session/session-theme';
 export type SurfaceSession = ControllerSession;
 
 /**
- * The banner's options. Its container and edge style are the site's, from
- * the project config the envelope carries; only `blockUntilChoice` is the
- * page's.
+ * The banner's options. Its container, edge style and page blocking are the
+ * site's, from the policy the envelope carries.
  */
-export type SessionBannerOptions = Pick<
-	ConsentBannerOptions,
-	'blockUntilChoice' | 'legalLinks'
-> & {
+export type SessionBannerOptions = Pick<ConsentBannerOptions, 'legalLinks'> & {
+	/**
+	 * @deprecated Ignored: set page blocking with the policy's scroll lock,
+	 * per region or as the site default.
+	 */
+	blockUntilChoice?: ConsentBannerOptions['blockUntilChoice'];
 	/** @deprecated Ignored: the envelope carries the site's container. */
 	container?: ConsentBannerOptions['container'];
 	/** @deprecated Ignored: the envelope carries the site's edge style. */
@@ -134,9 +138,8 @@ interface SessionUIBaseOptions {
 	noStyle?: boolean;
 	nonce?: string;
 	/**
-	 * The banner, or whether it blocks the page (`blockUntilChoice`).
-	 * `false` leaves it to the page; the required links (§4.2) still
-	 * render. Its container is the site's, from the envelope.
+	 * The banner. `false` leaves it to the page; the required links (§4.2) still
+	 * render. Its container, edge style and blocking come from the policy.
 	 */
 	banner?: boolean | SessionBannerOptions;
 	/**
@@ -320,22 +323,16 @@ export const mountSessionUI = function mountSessionUI(
 	}
 	const bannerOptions =
 		typeof options.banner === 'object' ? options.banner : {};
-	if (
-		bannerOptions.container !== undefined ||
-		bannerOptions.edgeStyle !== undefined
-	) {
-		warnIgnored(
-			'container',
-			'[inth] A policies session takes its container and edge style from the project config (the envelope); the `container` and `edgeStyle` you passed are ignored.'
-		);
-	}
+	warnIgnoredPresentation({
+		blockUntilChoice: bannerOptions.blockUntilChoice,
+		container: bannerOptions.container,
+		edgeStyle: bannerOptions.edgeStyle,
+	});
 	const legalKeys =
 		bannerOptions.legalLinks === undefined
 			? CARD_LINKS
 			: bannerOptions.legalLinks;
-	// Only `blockUntilChoice` is the page's: the envelope lays the banner out.
 	const controller = createSurfaceController(session, {
-		presentation: { blockUntilChoice: bannerOptions.blockUntilChoice },
 		viewportWidth: window.innerWidth,
 	});
 	const openOwn = ownSettings ? undefined : options.onOpenSettings;

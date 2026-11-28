@@ -137,7 +137,11 @@ export interface InthAstroOptions {
 	 * environment variable overrides this option.
 	 */
 	onBuildError?: 'fail' | 'runtime';
-	/** Host layout options constrained by the active policy (such as `blockUntilChoice`). */
+	/**
+	 * Host presentation options (such as `optOutLink` or IAB surfaces). On the
+	 * policies session, prompt `container`, `edgeStyle` and `blockUntilChoice`
+	 * are ignored; set page blocking with the policy's scroll lock.
+	 */
 	presentation?: ConsentPresentation;
 	/**
 	 * A/B experiment on theme and action style. The banner is server-rendered,

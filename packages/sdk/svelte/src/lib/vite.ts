@@ -13,13 +13,11 @@ import {
 	CORE_CHUNK_MODULES,
 	CORE_FIRST_LOAD_MODULES,
 	coreModulePattern,
-	createDialogChunkPlugin,
 	readBuildEnv,
 	readBuildEnvEntry,
 } from '@inth/sdk/build';
 import type {
 	BuildEnvSource,
-	DialogChunkPlugin,
 	ManifestBuildErrorMode,
 	ManifestBuildLogger,
 } from '@inth/sdk/build';
@@ -111,8 +109,6 @@ export interface ConsentManifestPlugin {
 		options?: { ssr?: boolean }
 	) => Promise<string | undefined>;
 	name: string;
-	options: DialogChunkPlugin['options'];
-	outputOptions: DialogChunkPlugin['outputOptions'];
 	renderChunk: (code: string) => Promise<{ code: string; map: null } | null>;
 	resolveId: (id: string) => string | undefined;
 }
@@ -146,7 +142,6 @@ const resolveErrorMode = (
 const createV3ManifestPlugin = function createV3ManifestPlugin(
 	options: ConsentManifestPluginOptions
 ): ConsentManifestPlugin {
-	const dialogChunks = createDialogChunkPlugin();
 	const runtimeOnly = options.source === 'runtime';
 	let resolved: ManifestPluginConfig | undefined;
 	let projectUrl: string | undefined;
@@ -283,8 +278,6 @@ const createV3ManifestPlugin = function createV3ManifestPlugin(
 			].join('\n');
 		},
 		name: 'inth:consent-manifest',
-		options: dialogChunks.options,
-		outputOptions: dialogChunks.outputOptions,
 		async renderChunk(code) {
 			const readsSnapshot = code.includes(PLACEHOLDERS.snapshot);
 			const readsProjectUrl = code.includes(PLACEHOLDERS.projectUrl);

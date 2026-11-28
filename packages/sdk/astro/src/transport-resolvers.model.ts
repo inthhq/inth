@@ -76,6 +76,7 @@ export const testingTransport: ResolveTransport = (options, serverConfig) => {
 				assertNotProduction('@inth/astro/testing');
 				return createSessionTestingTransport({
 					iab,
+					presentation: mode?.presentation,
 					purposes,
 					territory,
 				});

@@ -38,8 +38,8 @@ import type { ConsentTesting } from '@inth/sdk-core/testing';
 import type { ConsentDialogTriggerVisibility } from '@inth/sdk-schema/config';
 import type { Theme } from '@inth/sdk-ui/theme';
 
-import type { BrowserManifestMode } from './transports/manifest';
 import type { BrowserTestingMode } from './testing';
+import type { BrowserManifestMode } from './transports/manifest';
 
 /**
  * The modes a script-tag site can name without importing anything.
@@ -88,6 +88,8 @@ export interface ConsentBannerOptions {
 	/**
 	 * Block the page until the visitor makes a choice: backdrop, scroll lock,
 	 * focus trap and no outside dismissal.
+	 * @deprecated Ignored on the policies session: set page blocking with the
+	 * policy's scroll lock, per region or as the site default.
 	 */
 	blockUntilChoice?: boolean;
 	/** IAB banner only: dim the page and stop it scrolling while it is up. */

@@ -60,21 +60,17 @@ export const testing = function testing(
 			const territory =
 				explicitTerritory !== null
 					? explicitTerritory
-					: territoryOf(
-							context.overrides?.country,
-							context.overrides?.region
-						);
+					: territoryOf(context.overrides?.country, context.overrides?.region);
 			const iab = options.iab ?? context.iab ?? false;
 			return policyPacks({
 				...(context.persistence === false
 					? { cookie: null, indexedDB: null, locks: null, storage: null }
 					: {}),
-				...(context.v3StorageKey
-					? { v3StorageKey: context.v3StorageKey }
-					: {}),
+				...(context.v3StorageKey ? { v3StorageKey: context.v3StorageKey } : {}),
 				transport: createSessionTestingTransport({
 					iab,
 					now: options.now,
+					presentation: options.presentation,
 					purposes: options.purposes,
 					territory,
 				}),

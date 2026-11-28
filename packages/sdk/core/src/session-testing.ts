@@ -34,6 +34,7 @@ import type {
 	V3CommandBatch,
 	V3CommandResult,
 	V3CommandsResponse,
+	V3Container,
 	V3InitOutput,
 	V3InitQuery,
 	V3State,
@@ -157,7 +158,11 @@ const EU_PACK: Pack = basePack({
 		{
 			id: 'first-layer',
 			sources: ['law'],
-			value: { firstLayerFloor: 'choice', rejectOnFirstLayer: true },
+			value: {
+				firstLayerFloor: 'choice',
+				pageBlocking: 'allowed',
+				rejectOnFirstLayer: true,
+			},
 		},
 	],
 	id: 'eu-opt-in',
@@ -244,9 +249,22 @@ const UNKNOWN_PACK: Pack = basePack({
 	kind: 'unknown',
 });
 
+/** Optional policy presentation overrides for {@link createSessionTestingTransport}. */
+export interface SessionTestingPresentation {
+	/** Block the page until the visitor chooses, where the policy allows it. */
+	block?: boolean;
+	/** Show a Close control on the first layer. */
+	close?: boolean;
+	/** Container placement served by the policy. */
+	container?: V3Container;
+	/** Edge style served by the policy. */
+	edgeStyle?: 'inset' | 'flush';
+}
+
 const compileTestingArtifact = function compileTestingArtifact(
 	iab: boolean,
-	purposes?: readonly Purpose[]
+	purposes?: readonly Purpose[],
+	presentation?: SessionTestingPresentation
 ): Artifact {
 	const services =
 		purposes && purposes.length > 0
@@ -263,6 +281,16 @@ const compileTestingArtifact = function compileTestingArtifact(
 		services,
 		tighten: [],
 	};
+	if (presentation) {
+		config.presentation = [
+			{
+				block: presentation.block,
+				close: presentation.close,
+				container: presentation.container ?? V3_DEFAULT_CONTAINER,
+				edgeStyle: presentation.edgeStyle,
+			},
+		];
+	}
 	if (iab) {
 		config.adapters = [
 			{
@@ -322,10 +350,11 @@ let cachedIabArtifact: Artifact | undefined;
 
 const testingArtifact = (
 	iab: boolean,
-	purposes?: readonly Purpose[]
+	purposes?: readonly Purpose[],
+	presentation?: SessionTestingPresentation
 ): Artifact => {
-	if (purposes && purposes.length > 0) {
-		return compileTestingArtifact(iab, purposes);
+	if ((purposes && purposes.length > 0) || presentation !== undefined) {
+		return compileTestingArtifact(iab, purposes, presentation);
 	}
 	if (iab) {
 		cachedIabArtifact ??= compileTestingArtifact(true);
@@ -343,6 +372,8 @@ export interface SessionTestingTransportOptions {
 	iab?: boolean;
 	/** Limit offered services to these purposes. */
 	purposes?: readonly Purpose[];
+	/** Optional policy presentation overrides (such as `{ block: true }`). */
+	presentation?: SessionTestingPresentation;
 	/** Clock for test responses. Defaults to `Date.now`. */
 	now?: () => number;
 }
@@ -376,7 +407,11 @@ export const createSessionTestingTransport =
 	function createSessionTestingTransport(
 		options: SessionTestingTransportOptions = {}
 	): V2Transport {
-		const artifact = testingArtifact(options.iab === true, options.purposes);
+		const artifact = testingArtifact(
+			options.iab === true,
+			options.purposes,
+			options.presentation
+		);
 		const offeredServices =
 			options.purposes && options.purposes.length > 0
 				? DEFAULT_SERVICES.filter(

@@ -6,7 +6,12 @@
 	 * layer is owed for a non-IAB policy, keeping itself mounted after so its
 	 * exit, page announcement, and focus return outlive the prompt.
 	 */
-	import type { LegalLinks as LegalLinksType } from '@inth/sdk/engine';
+	import type {
+		ConsentContainer,
+		ConsentEdgeStyle,
+		LegalLinks as LegalLinksType,
+	} from '@inth/sdk/engine';
+	import { warnIgnoredPresentation } from '@inth/sdk/ui/utils/envelope-controller';
 	import { untrack } from 'svelte';
 
 	import {
@@ -60,13 +65,13 @@
 		 * keys to show. Set the links in the provider options.
 		 */
 		legalLinks?: (keyof LegalLinksType)[] | null;
-		/** @deprecated Ignored: the container comes from the project config. */
-		container?: unknown;
-		/** @deprecated Ignored: the edge style comes from the project config. */
-		edgeStyle?: unknown;
+		/** @deprecated Ignored: the container comes from the policy. */
+		container?: ConsentContainer;
+		/** @deprecated Ignored: the edge style comes from the policy. */
+		edgeStyle?: ConsentEdgeStyle;
 		/**
-		 * Block the page until the visitor makes a choice, within the policy's
-		 * limits. Overrides `presentation.prompt.blockUntilChoice`.
+		 * @deprecated Ignored on the policies session: set page blocking with
+		 * the policy's scroll lock, per region or as the site default.
 		 */
 		blockUntilChoice?: boolean;
 		/** Merged into the root's `consentBanner` slot. */
@@ -78,28 +83,14 @@
 	setSessionSource('banner');
 	const envelopeSurface = getSessionSurface();
 
-	const hostBlocking = $derived(
-		blockUntilChoice ?? consent.state.presentation?.prompt?.blockUntilChoice
-	);
-
 	if (envelopeSurface) {
-		let applied: boolean | undefined | null = null;
-		const apply = (next: boolean | undefined) => {
-			if (next !== applied) {
-				applied = next;
-				envelopeSurface.store.controller.setPresentation({
-					blockUntilChoice: next,
-				});
-			}
-		};
-		// Before the first render, so server and browser paint the same container.
-		untrack(() => apply(hostBlocking));
-		$effect.pre(() => {
-			const next = hostBlocking;
-			untrack(() => apply(next));
-		});
 		$effect(() => {
-			const layoutProps = { container, edgeStyle };
+			const promptPres = consent.state.presentation?.prompt;
+			warnIgnoredPresentation({
+				blockUntilChoice: blockUntilChoice ?? promptPres?.blockUntilChoice,
+				container: container ?? promptPres?.container,
+				edgeStyle: edgeStyle ?? promptPres?.edgeStyle,
+			});
 			const textProps = {
 				acceptButtonText,
 				customizeButtonText,
@@ -108,11 +99,6 @@
 				rejectButtonText,
 				title,
 			};
-			for (const [prop, value] of Object.entries(layoutProps)) {
-				if (value !== undefined) {
-					ignoreHostProp('ConsentBanner', prop, 'layout');
-				}
-			}
 			for (const [prop, value] of Object.entries(textProps)) {
 				if (value !== undefined) {
 					ignoreHostProp('ConsentBanner', prop, 'text');

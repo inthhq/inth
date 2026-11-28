@@ -28,6 +28,7 @@ import {
 	DEFAULT_DEMO_POLICY_EXAMPLE,
 	demoI18nMessages,
 } from '../../lib/policies';
+import { testingTerritoryForModel } from '../../lib/policy-playground';
 import {
 	getScenarioById,
 	DEMO_CMP_ID,
@@ -740,6 +741,9 @@ export const PolicyDemo = () => {
 									mode: testing({
 										iab:
 											getScenarioById(resolvedExample).policy.model === 'iab',
+										territory: testingTerritoryForModel(
+											getScenarioById(resolvedExample).policy.model
+										),
 									}),
 									overrides,
 									presentation: getScenarioById(resolvedExample).presentation,

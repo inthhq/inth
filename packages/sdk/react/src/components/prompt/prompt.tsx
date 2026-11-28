@@ -9,12 +9,12 @@ import type * as CoreTypes from '@inth/sdk/engine';
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import { EARLY_TAP_STYLE_ID } from '@inth/sdk/runtime/page-globals';
 import { showConsentSurface } from '@inth/sdk/surface-actions';
+import { warnIgnoredPresentation } from '@inth/sdk/ui/utils/envelope-controller';
 import {
 	Suspense,
 	createContext,
 	useContext,
 	useEffect,
-	useRef,
 	useState,
 } from 'react';
 import type { ComponentType, FC, ReactNode } from 'react';
@@ -22,9 +22,7 @@ import type { ComponentType, FC, ReactNode } from 'react';
 import { useHeadlessConsentUI } from '~/component-hooks/use-headless-consent-ui';
 import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links/inline-legal-links';
 import { useSessionSurface } from '~/context/session-surface-context';
-import { ignoreHostText } from '~/context/session-text';
 import { useActiveUI, useResolvedPresentation } from '~/hooks';
-import { useBrowserLayoutEffect } from '~/hooks/use-browser-layout-effect';
 import { useComponentConfig } from '~/hooks/use-component-config';
 import { useIABPolicyGuard } from '~/hooks/use-iab-policy-guard';
 import {
@@ -359,65 +357,30 @@ export interface ConsentBannerProps {
 	showPrompt?: boolean;
 
 	/**
-	 * A Card, Banner or Drawer, and where it sits. Overrides
-	 * `presentation.prompt.container` and the policy's `surface.container`.
-	 * Positions are logical: `start` and `end` follow the writing direction.
-	 * @remarks Ignored under a contract-2 session: the project config's
-	 * presentation chooses the container, through the envelope.
+	 * A Card, Banner or Drawer, and where it sits.
+	 * @deprecated Ignored on the policies session: the policy supplies the
+	 * container.
 	 * @default { type: 'card', position: 'start' }
 	 */
 	container?: ConsentContainer;
 
 	/**
 	 * `inset` floats a Banner or Drawer off the viewport edges; `flush`
-	 * pins it to them. A Card is always inset. Overrides
-	 * `presentation.prompt.edgeStyle`.
-	 * @remarks Ignored under a contract-2 session, like `container`.
+	 * pins it to them. A Card is always inset.
+	 * @deprecated Ignored on the policies session: the policy supplies the
+	 * edge style.
 	 * @default 'inset'
 	 */
 	edgeStyle?: ConsentEdgeStyle;
 
 	/**
 	 * Block the page until the visitor makes a choice: backdrop, scroll lock,
-	 * focus trap and no outside dismissal. Overrides
-	 * `presentation.prompt.blockUntilChoice`.
-	 * @remarks A centred Card always blocks. A notice never does, nor a
-	 * prompt under an opt-out model or a policy that forbids blocking.
+	 * focus trap and no outside dismissal.
+	 * @deprecated Ignored on the policies session: set page blocking with the
+	 * policy's scroll lock, per region or as the site default.
 	 */
 	blockUntilChoice?: boolean;
 }
-
-/**
- * Contract 2: the banner's own `blockUntilChoice` goes to the session's
- * controller over the provider's `presentation.prompt`. The container and
- * edge style are the project config's, through the envelope: the
- * `container` and `edgeStyle` props do not change them (§4.3).
- */
-const useSessionPresentation = function useSessionPresentation(
-	own: Pick<ConsentBannerProps, 'blockUntilChoice'>
-): void {
-	const controller = useSessionSurface()?.controller;
-	const prompt = useResolvedPresentation()?.prompt;
-	const blockUntilChoice = own.blockUntilChoice ?? prompt?.blockUntilChoice;
-	// Set only when the value changes: setting notifies every session surface.
-	const applied = useRef<{
-		controller: unknown;
-		blockUntilChoice: boolean | undefined;
-	} | null>(null);
-	useBrowserLayoutEffect(() => {
-		if (
-			!controller ||
-			(applied.current?.controller === controller &&
-				applied.current.blockUntilChoice === blockUntilChoice)
-		) {
-			return;
-		}
-		applied.current = { blockUntilChoice, controller };
-		controller.setPresentation(
-			blockUntilChoice === undefined ? {} : { blockUntilChoice }
-		);
-	});
-};
 
 type ContainerOptions = PromptSurfaceOptions & {
 	actionGroups: readonly (readonly PresentationAction[])[];
@@ -484,9 +447,14 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
 	const { banner } = useHeadlessConsentUI({
 		prompt: { blockUntilChoice, container, edgeStyle, layout },
 	});
-	useSessionPresentation({ blockUntilChoice });
+	const promptPresentation = useResolvedPresentation()?.prompt;
 	if (useSessionSurface() !== null) {
-		ignoreHostText('ConsentBanner', { container, edgeStyle });
+		warnIgnoredPresentation({
+			blockUntilChoice:
+				blockUntilChoice ?? promptPresentation?.blockUntilChoice,
+			container: container ?? promptPresentation?.container,
+			edgeStyle: edgeStyle ?? promptPresentation?.edgeStyle,
+		});
 	}
 	const config = useComponentConfig({
 		disableAnimation: localDisableAnimation,

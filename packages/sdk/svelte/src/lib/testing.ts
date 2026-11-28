@@ -89,6 +89,7 @@ export const sessionContractForTesting = function sessionContractForTesting(
 		transport: createSessionTestingTransport({
 			iab: options.iab,
 			now: options.now,
+			presentation: options.presentation,
 			purposes: options.purposes,
 			territory,
 		}),
@@ -122,6 +123,9 @@ export const testing = function testing(
 	}
 	if (options.now !== undefined) {
 		mode.now = options.now;
+	}
+	if (options.presentation !== undefined) {
+		mode.presentation = options.presentation;
 	}
 	if (options.purposes !== undefined) {
 		mode.purposes = options.purposes;

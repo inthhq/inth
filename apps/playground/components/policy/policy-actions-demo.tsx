@@ -23,8 +23,8 @@ import {
 	CONTAINER_TYPES,
 	parseSurfaceParams,
 	setSurfaceContainer,
+	surfaceContainer,
 	surfacePositionOptions,
-	withSurface,
 } from '../../lib/prompt-surface';
 import type { SurfaceParams } from '../../lib/prompt-surface';
 import { getScenarioById } from '../../lib/scenarios';
@@ -664,12 +664,29 @@ export const PolicyActionsDemo = () => {
 	const region = searchParams.get('region')?.toUpperCase() ?? undefined;
 	const surface = parseSurfaceParams(searchParams);
 	const providerKey = `${country}:${region ?? 'none'}:${surface.container}:${surface.position}:${surface.blocking}`;
-	const presentation = withSurface(
-		getScenarioById(
-			country === 'ES' ? 'custom-es-split-stack' : 'custom-de-strict'
-		).presentation,
-		surface
-	);
+	const scenarioPresentation = getScenarioById(
+		country === 'ES' ? 'custom-es-split-stack' : 'custom-de-strict'
+	).presentation;
+	const container = surfaceContainer(surface);
+	let policyContainer:
+		| { edge: 'top' | 'bottom'; type: 'banner' }
+		| { side: 'top' | 'bottom' | 'start' | 'end'; type: 'drawer' }
+		| { position: 'start' | 'end' | 'center'; type: 'card' }
+		| undefined;
+	if (container?.type === 'banner') {
+		policyContainer = { edge: container.edge ?? 'bottom', type: 'banner' };
+	} else if (container?.type === 'drawer') {
+		policyContainer = { side: container.side ?? 'end', type: 'drawer' };
+	} else if (container) {
+		policyContainer = { position: container.position ?? 'start', type: 'card' };
+	}
+	const policyPresentation =
+		policyContainer || surface.blocking
+			? {
+					block: surface.blocking,
+					container: policyContainer,
+				}
+			: undefined;
 	const setSurface = (next: SurfaceParams) => {
 		const params = applySurfaceParams(
 			new URLSearchParams(searchParams.toString()),
@@ -693,12 +710,12 @@ export const PolicyActionsDemo = () => {
 						href: '/legal/terms-of-service',
 					},
 				},
-				mode: testing(),
+				mode: testing({ presentation: policyPresentation }),
 				overrides: {
 					country,
 					region,
 				},
-				presentation,
+				presentation: scenarioPresentation,
 			}}
 		>
 			<PolicyActionsDemoContent
