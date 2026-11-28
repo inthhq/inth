@@ -20,6 +20,7 @@ import {
 	resolveLayout,
 } from '@inth/sdk-core/surface-state';
 
+import { OPT_OUT_ICON_KIND } from './opt-out-icon';
 import {
 	controlDescriptionSlot,
 	controlLabelSlot,
@@ -172,6 +173,16 @@ export interface SurfaceText {
 	labelOf: (control: SurfaceControl, _fallback?: string) => SurfaceLabel | null;
 	/** {@link SurfaceText.labelOf}'s text, empty when it is missing. */
 	label: (control: SurfaceControl, _fallback?: string) => string;
+	/**
+	 * A persistent link's label with its language. A right carrying the
+	 * California privacy options icon (`ca-privacy-options`) reads the
+	 * `link.privacy-choices` slot when present and non-empty, falling back
+	 * to {@link SurfaceText.labelOf}. Every other control uses
+	 * {@link SurfaceText.labelOf}.
+	 */
+	persistentLinkLabelOf: (control: SurfaceControl) => SurfaceLabel | null;
+	/** {@link SurfaceText.persistentLinkLabelOf}'s text, empty when it is missing. */
+	persistentLinkLabel: (control: SurfaceControl) => string;
 	/** A purpose switch's description (`controlDescriptionSlot`); `null` for other controls. */
 	descriptionOf: (control: SurfaceControl) => SurfaceLabel | null;
 	/** The note under a row (`controlNoteSlot`): guardian step or why it is locked. */
@@ -286,6 +297,17 @@ export const createSurfaceText = function createSurfaceText(
 		onMissing(id);
 		return null;
 	};
+	const persistentLinkLabelOf = (
+		control: SurfaceControl
+	): SurfaceLabel | null => {
+		if (control.kind === 'right-link' && control.icon === OPT_OUT_ICON_KIND) {
+			const privacyChoices = slot('link.privacy-choices');
+			if (privacyChoices !== null && privacyChoices.text !== '') {
+				return privacyChoices;
+			}
+		}
+		return labelOf(control);
+	};
 	const optional = (id: string | null): SurfaceLabel | null =>
 		id === null ? null : required(id);
 	const panelOf = (
@@ -308,6 +330,9 @@ export const createSurfaceText = function createSurfaceText(
 		noteOf: (control) => optional(controlNoteSlot(control)),
 		panel: (id, variables) => panelOf(id, variables).text,
 		panelOf,
+		persistentLinkLabel: (control) =>
+			persistentLinkLabelOf(control)?.text ?? '',
+		persistentLinkLabelOf,
 		slot,
 		ui: (id) => uiOf(id).text,
 		uiOf,

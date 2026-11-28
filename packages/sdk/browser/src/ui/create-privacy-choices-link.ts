@@ -5,12 +5,12 @@
  */
 
 import type { OptOutLinkVariant } from '@inth/sdk-core';
+import { createSurfaceText } from '@inth/sdk-ui/utils/envelope-surface';
 import {
 	CPPA_OPT_OUT_ICON,
 	OPT_OUT_ICON_KIND,
 } from '@inth/sdk-ui/utils/opt-out-icon';
 import { warnIgnoredPrivacyChoicesLinkProps } from '@inth/sdk-ui/utils/privacy-choices-link-warning';
-import { controlLabelSlot } from '@inth/sdk-ui/utils/surface-slots';
 
 import type { ConsentClient } from '../consent-client.model';
 import { classes } from '../generated/styles';
@@ -113,10 +113,14 @@ export const createPrivacyChoicesLink = function createPrivacyChoicesLink(
 		);
 		const hasOptOut = rightLinks.length > 0;
 		const showIcon = marked !== undefined;
+		const text = createSurfaceText({
+			language: session.view?.wording?.language ?? 'en',
+			slotText: (slot) => session.slotText(slot),
+		});
 		const label =
-			(marked ? session.slotText(controlLabelSlot(marked))?.text : undefined) ??
-			session.slotText('link.privacy-choices')?.text ??
-			'Your Privacy Choices';
+			(marked
+				? text.persistentLinkLabel(marked)
+				: text.slot('link.privacy-choices')?.text) || 'Your Privacy Choices';
 		const key = `${hasOptOut ? 'opt-out' : 'choices'}|${label}|${showIcon ? 1 : 0}|${rights}`;
 		if (key === rendered) {
 			return;

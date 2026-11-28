@@ -2,7 +2,10 @@
 
 import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
 import { isLocked } from '@inth/sdk/ui/utils/envelope-surface';
-import type { SurfaceControl } from '@inth/sdk/ui/utils/envelope-surface';
+import type {
+	SurfaceControl,
+	SurfaceLabel,
+} from '@inth/sdk/ui/utils/envelope-surface';
 import {
 	OPT_OUT_ICON,
 	OPT_OUT_ICON_KIND,
@@ -62,11 +65,14 @@ export const withoutName = function withoutName<T extends object>(
 export const ControlLabel = ({
 	surface,
 	control,
+	label: resolved,
 }: {
 	surface: SessionSurface;
 	control: SurfaceControl;
+	label?: SurfaceLabel | null;
 }) => {
-	const label = surface.text.labelOf(control);
+	const label =
+		resolved === undefined ? surface.text.labelOf(control) : resolved;
 	if (!label) {
 		return null;
 	}

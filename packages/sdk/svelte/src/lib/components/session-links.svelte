@@ -17,6 +17,7 @@
 	import { SESSION_CLASSES } from '@inth/sdk/ui/utils/envelope-styles';
 	import type {
 		SurfaceControl,
+		SurfaceLabel,
 		SurfaceText,
 	} from '@inth/sdk/ui/utils/envelope-surface';
 	import {
@@ -98,8 +99,12 @@
 </script>
 
 <!-- A control's label, with `lang` and `dir` when it is in another language than the surface (§5.4). -->
-{#snippet controlLabel(text: SurfaceText, control: SurfaceControl)}
-	{@const label = text.labelOf(control)}
+{#snippet controlLabel(
+	text: SurfaceText,
+	control: SurfaceControl,
+	resolved?: SurfaceLabel | null
+)}
+	{@const label = resolved === undefined ? text.labelOf(control) : resolved}
 	{#if label && label.lang === text.language}
 		{label.text}
 	{:else if label}

@@ -61,6 +61,7 @@ const SessionLink = ({
 			<ControlLabel
 				surface={surface}
 				control={control}
+				label={surface.text.persistentLinkLabelOf(control)}
 			/>
 			<OptOutIcon control={control} />
 		</>

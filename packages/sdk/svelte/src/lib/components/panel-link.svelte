@@ -61,7 +61,7 @@
 		}
 		return (
 			(sessionRight
-				? surface.state.text.label(sessionRight)
+				? surface.state.text.persistentLinkLabel(sessionRight)
 				: surface.state.slots['settingsLink.label']) || 'Privacy settings'
 		);
 	});
