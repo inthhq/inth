@@ -46,6 +46,13 @@ export interface SessionText {
 	 * locked control's missing label is reported by {@link lockedWording}.
 	 */
 	readonly label: (control: EnvelopeControl) => string;
+	/**
+	 * A persistent link's label. A right link carrying the California privacy
+	 * options icon (`ca-privacy-options`) reads `link.privacy-choices` when
+	 * present and non-empty, falling back to {@link SessionText.label}. Every
+	 * other control uses {@link SessionText.label}.
+	 */
+	readonly persistentLinkLabel: (control: EnvelopeControl) => string;
 	/** A purpose switch's description; empty for any other control. */
 	readonly description: (control: EnvelopeControl) => string;
 	/** The note under a row: a guardian's step or why the switch is locked. */
@@ -170,22 +177,23 @@ const createText = function createText(
 		}
 		return slot(controlLabelSlot(each));
 	};
+	const label = (each: EnvelopeControl): string => {
+		const found = control(each);
+		if (found !== undefined) {
+			return found.text;
+		}
+		if (!each.locked) {
+			reportMissingSlot(session, controlLabelSlot(each));
+		}
+		return '';
+	};
 	return {
 		control,
 		description(each) {
 			const id = controlDescriptionSlot(each);
 			return id === null ? '' : required(id);
 		},
-		label(each) {
-			const found = control(each);
-			if (found !== undefined) {
-				return found.text;
-			}
-			if (!each.locked) {
-				reportMissingSlot(session, controlLabelSlot(each));
-			}
-			return '';
-		},
+		label,
 		language: wording.language,
 		note(each) {
 			const id = controlNoteSlot(each);
@@ -198,6 +206,15 @@ const createText = function createText(
 				return '';
 			}
 			return fillTemplate(row[1], variables);
+		},
+		persistentLinkLabel(each) {
+			if (each.kind === 'right-link' && each.icon === 'ca-privacy-options') {
+				const privacyChoices = slot('link.privacy-choices');
+				if (privacyChoices !== undefined && privacyChoices.text !== '') {
+					return privacyChoices.text;
+				}
+			}
+			return label(each);
 		},
 		slot,
 		ui: required,
@@ -242,6 +259,21 @@ export const controlLabel = (
 	text: SessionText | null,
 	control: EnvelopeControl
 ): string => text?.label(control) ?? '';
+
+/**
+ * A persistent link's label from the wording. A right link carrying the
+ * California privacy options icon (`ca-privacy-options`) reads
+ * `link.privacy-choices` when present and non-empty, falling back to
+ * {@link controlLabel}. Every other control uses {@link controlLabel}.
+ *
+ * @param text - The session's text view.
+ * @param control - The control.
+ * @returns The label to render.
+ */
+export const persistentLinkLabel = (
+	text: SessionText | null,
+	control: EnvelopeControl
+): string => text?.persistentLinkLabel(control) ?? '';
 
 /**
  * A named slot's text from the pack's wording; empty (and reported) when the

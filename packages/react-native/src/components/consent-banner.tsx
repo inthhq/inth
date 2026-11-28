@@ -46,6 +46,7 @@ import {
 	controlLabel,
 	lockedTextMissing,
 	lockedWording,
+	persistentLinkLabel,
 	slotsUnder,
 	uiText,
 } from '../session/session-text';
@@ -480,6 +481,7 @@ interface SessionLinkProps {
 	readonly disabled?: boolean;
 	readonly envelope: Envelope;
 	readonly parts: ConsentStyles['parts'];
+	readonly persistent?: boolean;
 	readonly press: (control: EnvelopeControl, options: PressOptions) => void;
 	readonly session: ConsentSession;
 	readonly source: PressOptions['source'];
@@ -500,6 +502,7 @@ const SessionLink = ({
 	disabled = false,
 	envelope,
 	parts,
+	persistent = false,
 	press,
 	session,
 	source,
@@ -518,7 +521,9 @@ const SessionLink = ({
 			: [];
 	const label =
 		disclosure.find(([id]) => id === 'settingsLink.label')?.[1].text ??
-		controlLabel(text, control);
+		(persistent
+			? persistentLinkLabel(text, control)
+			: controlLabel(text, control));
 	const credits =
 		worded &&
 		carriesNotice(control) &&
@@ -888,6 +893,7 @@ const ConsentPersistentLinks = ({
 						envelope={envelope}
 						key={control.id}
 						parts={parts}
+						persistent
 						press={press}
 						session={session}
 						source="widget"
