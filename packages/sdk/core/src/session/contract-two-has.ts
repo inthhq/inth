@@ -25,7 +25,10 @@ import { gateHas, snapshotSource } from './gate-has';
 
 const declaration = (gated: GateDeclaration, snapshot: DeclarationSnapshot) =>
 	declarationGate(gated, snapshot, (condition, leafKey) =>
-		gateHas({ ...snapshotSource(snapshot), leafKey }, condition)
+		gateHas(
+			{ ...snapshotSource(snapshot), leafKey, warn: undefined },
+			condition
+		)
 	);
 
 /**
@@ -45,7 +48,10 @@ export const registerContractTwoHas = function registerContractTwoHas(
 		inheritLoaderRule: inheritCatalogueLoaderRule,
 		script: (script, snapshot) =>
 			contractTwoScriptGate(script, snapshot, (condition, leafKey) =>
-				gateHas({ ...snapshotSource(snapshot), leafKey }, condition)
+				gateHas(
+					{ ...snapshotSource(snapshot), leafKey, warn: undefined },
+					condition
+				)
 			),
 		scriptTag: isTagAllowedUnderPolicy,
 	});

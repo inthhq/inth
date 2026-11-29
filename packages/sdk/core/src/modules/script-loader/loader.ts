@@ -488,13 +488,25 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	// for the pass. Idempotent: nothing missing means no commit.
 	const declareMissingVendors = (snapshot: ConsentSnapshot): void => {
 		const declared = new Set(
-			snapshot.vendors?.declared.map((vendor) => vendor.id)
+			snapshot.contract === 2
+				? Object.keys(snapshot.codeServices ?? {})
+				: (snapshot.vendors?.declared.map((vendor) => vendor.id) ?? [])
 		);
 		const missing =
-			normalized.some(
-				({ vendor }) => vendor !== null && !declared.has(vendor)
-			) ||
-			held.some(({ script }) => script.vendor && !declared.has(script.vendor));
+			normalized.some(({ script, vendor }) => {
+				const id =
+					snapshot.contract === 2
+						? (script.service ?? script.vendor ?? null)
+						: vendor;
+				return id !== null && !declared.has(id);
+			}) ||
+			held.some(({ script }) => {
+				const id =
+					snapshot.contract === 2
+						? (script.service ?? script.vendor)
+						: script.vendor;
+				return Boolean(id && !declared.has(id));
+			});
 		if (missing) {
 			declareOwners(
 				kernel,

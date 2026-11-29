@@ -103,6 +103,8 @@ export const createTabLock = function createTabLock(
 	options: TabLockOptions
 ): TabLock {
 	const { locks, store, owner, now, leaseMs } = options;
+	// Called bare: the browser's own `setTimeout` throws when it is called as a method of `options`.
+	const { setTimer } = options;
 	const leaseKey = `${options.name}-lease`;
 	let mode: LockMode = locks === null ? 'lease' : 'locks';
 	if (store === null && locks === null) {
@@ -194,9 +196,9 @@ export const createTabLock = function createTabLock(
 					return;
 				}
 				write({ owner, token, until: now() + leaseMs });
-				options.setTimer?.(renew, leaseMs / 3);
+				setTimer?.(renew, leaseMs / 3);
 			};
-			options.setTimer?.(renew, leaseMs / 3);
+			setTimer?.(renew, leaseMs / 3);
 			try {
 				await body({
 					held: () => {

@@ -20,6 +20,7 @@ import type {
 	LegalLinks,
 	StorageConfig,
 	User,
+	Vendor,
 } from '@inth/sdk/engine';
 import type { ManifestMode, TestingMode } from '@inth/sdk/modes';
 import type { Script } from '@inth/sdk/modules/script-loader';
@@ -205,6 +206,14 @@ export interface InthProviderOptions
 	 */
 	reloadOnConsentRevoked?: boolean;
 	scripts?: Script[];
+	/**
+	 * Vendors your code declares, each inside a category. A declared vendor
+	 * is a service of the page: `has({ service: id })`, scripts with a
+	 * matching `vendor`, iframes with `data-vendor` and inert tags with
+	 * `data-inth-vendor` follow its category, unless the policy holds a gate
+	 * of its own for that name. Unrelated to `iab.vendors`.
+	 */
+	vendors?: Vendor[];
 	scriptLoader?: UseScriptLoaderOptions;
 	networkBlocker?: UseNetworkBlockerOptions | false;
 	/**
@@ -437,6 +446,7 @@ const createOwnedSessionRuntime = function createOwnedSessionRuntime(
 					storageConfig: initial.storageConfig,
 					theme: initial.theme,
 					user: current.user,
+					vendors: initial.vendors,
 				},
 				modules
 			),

@@ -101,8 +101,18 @@ export const createNetworkBlockerWith = function createNetworkBlockerWith(
 	// Idempotent: nothing missing means no commit.
 	let lastVendors: unknown = snapshot.vendors;
 	const declareMissingVendors = (next: ConsentSnapshot): void => {
-		const declared = new Set(next.vendors?.declared.map((vendor) => vendor.id));
-		if (rules.some((rule) => rule.vendor && !declared.has(rule.vendor))) {
+		const declared = new Set(
+			next.contract === 2
+				? Object.keys(next.codeServices ?? {})
+				: (next.vendors?.declared.map((vendor) => vendor.id) ?? [])
+		);
+		if (
+			rules.some((rule) => {
+				const id =
+					next.contract === 2 ? (rule.service ?? rule.vendor) : rule.vendor;
+				return Boolean(id && !declared.has(id));
+			})
+		) {
 			declareOwners(kernel, rules, ownerSource);
 		}
 	};

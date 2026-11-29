@@ -19,6 +19,7 @@ import type { SharedInternalKernel } from '../kernel/kernel-internals.model';
 import type { StorageConfig } from '../libs/cookie';
 import { removeLegacySubjectId } from '../libs/legacy-subject-id.store';
 import { storageFor } from '../libs/storage-for';
+import { declareOwnedVendors, forgetOwnedVendors } from '../libs/vendors';
 import type { IframeBlockerHandle } from '../modules/iframe-blocker/iframe-blocker.model';
 import { holdNetworkRequests, NOT_HELD } from '../modules/network-blocker/hold';
 import type { NetworkHold } from '../modules/network-blocker/hold';
@@ -348,6 +349,23 @@ export const buildSessionRuntime = function buildSessionRuntime(
 				void runInit();
 			}
 
+			// A vendor listed in the `vendors` option is declared by code like a
+			// script's own vendor, and stays declared for the runtime's life.
+			if (options.vendors && options.vendors.length > 0) {
+				const configuredVendorsSource = Symbol('runtime-vendors');
+				declareOwnedVendors(
+					kernel,
+					options.vendors.map((vendor) => ({
+						category: vendor.category,
+						vendor: vendor.id,
+					})),
+					configuredVendorsSource
+				);
+				disposers.push(() => {
+					forgetOwnedVendors(kernel, configuredVendorsSource);
+				});
+			}
+
 			let loader: ScriptLoaderHandle | undefined;
 			const resolvedProjectUrl =
 				resolveSessionProjectUrl(options) ?? contract.backendURL;
@@ -364,6 +382,10 @@ export const buildSessionRuntime = function buildSessionRuntime(
 			);
 			const remote = remoteScripts(options, modules);
 			if ((options.scripts && options.scripts.length > 0) || remote) {
+				const initialScriptsSource = Symbol('runtime-scripts');
+				if (options.scripts && options.scripts.length > 0) {
+					declareOwnedVendors(kernel, options.scripts, initialScriptsSource);
+				}
 				loader = modules.createScriptLoader({
 					kernel,
 					nonce: options.nonce,
@@ -374,12 +396,26 @@ export const buildSessionRuntime = function buildSessionRuntime(
 					sources: options.scriptLoader?.sources,
 				});
 				const mounted = loader;
-				disposers.push(() => mounted.dispose());
+				afterModuleLoaded(mounted, () => {
+					forgetOwnedVendors(kernel, initialScriptsSource);
+				});
+				disposers.push(() => {
+					forgetOwnedVendors(kernel, initialScriptsSource);
+					mounted.dispose();
+				});
 			} else if (registry?.memory) {
 				disposers.push(rememberScriptRegistry(kernel, registry.memory));
 			}
 
 			if (enabled && options.networkBlocker) {
+				const initialRulesSource = Symbol('runtime-network-rules');
+				if (options.networkBlocker.rules.length > 0) {
+					declareOwnedVendors(
+						kernel,
+						options.networkBlocker.rules,
+						initialRulesSource
+					);
+				}
 				const claimed = hold ?? holdRequests() ?? NOT_HELD;
 				hold = null;
 				const blocker = modules.createNetworkBlocker({
@@ -390,8 +426,12 @@ export const buildSessionRuntime = function buildSessionRuntime(
 					onRequestBlocked: options.networkBlocker.onRequestBlocked,
 					rules: options.networkBlocker.rules,
 				});
-				afterModuleLoaded(blocker, claimed.fail);
+				afterModuleLoaded(blocker, () => {
+					forgetOwnedVendors(kernel, initialRulesSource);
+					claimed.fail();
+				});
 				disposers.push(() => {
+					forgetOwnedVendors(kernel, initialRulesSource);
 					blocker.dispose();
 					claimed.block();
 				});

@@ -2,6 +2,7 @@ import type {
 	ConsentExperiment,
 	ConsentPresentation,
 	ClearOnRevocationConfig,
+	Vendor,
 } from '@inth/sdk/engine';
 import type {
 	ConsentControlOptions,
@@ -35,6 +36,14 @@ export interface ConsentConfig
 		ConsentControlOptions {
 	/** Remove configured browser data when its consent permission is revoked. */
 	clearOnRevocation?: ClearOnRevocationConfig;
+	/**
+	 * Vendors your code declares, each inside a category. A declared vendor
+	 * is a service of the page: `has({ service: id })`, scripts with a
+	 * matching `vendor`, iframes with `data-vendor` and inert tags with
+	 * `data-inth-vendor` follow its category, unless the policy holds a gate
+	 * of its own for that name. Unrelated to `iab.vendors`.
+	 */
+	vendors?: Vendor[];
 	/**
 	 * Load `@inth/integrations` scripts from the Inth script registry: each
 	 * script the consent manifest lists loads from the registry's URL with an
