@@ -259,10 +259,28 @@ export const DISPLAY_ONLY_OPTIONS = [
 	'preloadDialog',
 	'presentation',
 	'scrollLock',
+	'streamBanner',
 	'styles',
 	'theme',
 	'trapFocus',
 ] as const;
+
+/**
+ * Whether the root's streamed consent surfaces wait for `state`
+ * (`StreamedConsentSurface`): `state` is a promise, `streamBanner` is not
+ * `false`, and the options do not carry the first paint already as a
+ * payload. The server and the browser ask with the same inputs, so both
+ * render the same boundary.
+ *
+ * @internal
+ */
+export const streamsSurfaces = (
+	state: unknown,
+	options: { firstPaint?: object; streamBanner?: boolean } | undefined
+): state is PromiseLike<unknown> =>
+	options?.streamBanner !== false &&
+	typeof (state as PromiseLike<unknown> | undefined)?.then === 'function' &&
+	!(options?.firstPaint && !('gates' in options.firstPaint));
 
 /** The root props {@link liveRootKey} reads: all of them. @internal */
 export interface LiveRootInputs {

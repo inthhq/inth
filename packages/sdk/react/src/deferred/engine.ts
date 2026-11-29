@@ -40,3 +40,5 @@ export {
 	readFulfilledState,
 } from './first-paint-after-page';
 export type { FirstPaintAdapterState } from './first-paint-after-page';
+// The streamed surfaces wait for this on the server (`StreamedConsentSurface`).
+export { StreamedFirstPaintContext } from '../context';
