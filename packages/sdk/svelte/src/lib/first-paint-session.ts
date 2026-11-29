@@ -9,7 +9,6 @@
  * @internal
  */
 import type { HasTarget, LegacyCondition } from '@inth/sdk/session';
-import { hasIn } from '@inth/sdk/session';
 import type { SurfacePressResult } from '@inth/sdk/ui/utils/envelope-controller';
 import type { SurfaceLabel } from '@inth/sdk/ui/utils/envelope-surface';
 
@@ -55,15 +54,30 @@ export const createFirstPaintSession = function createFirstPaintSession(
 			gates.set(key, OPEN_GATE);
 		}
 	}
-	const gateSource = {
-		gates,
-		policy: {
-			operations: init.policy.operations.map((op) => ({
-				key: op.id,
-				purposes: [op.purpose, ...(op.alsoServes ?? [])],
-				service: op.service,
-			})),
-		},
+	const open = (key: string): boolean => gates.get(key)?.open === true;
+	// Reads the gates the server resolved, by the keys the live session's
+	// `has()` reads: `purpose:<purpose>`, `<service>` and
+	// `<service>/<operation>`. The live session's reader is registered only
+	// once a session exists, which is after this one.
+	const has = function has(target: HasTarget | LegacyCondition): boolean {
+		if (typeof target === 'string') {
+			return open(`purpose:${target}`);
+		}
+		if ('service' in target) {
+			return open(
+				'operation' in target && target.operation !== undefined
+					? `${target.service}/${target.operation}`
+					: target.service
+			);
+		}
+		if ('and' in target) {
+			const parts = [target.and].flat();
+			return parts.length > 0 && parts.every(has);
+		}
+		if ('or' in target) {
+			return [target.or].flat().some(has);
+		}
+		return 'not' in target && !has(target.not);
 	};
 	const view: NonNullable<SvelteConsentSession['view']> = {
 		legalLinks: init.envelopeInputs.legalLinks,
@@ -89,12 +103,7 @@ export const createFirstPaintSession = function createFirstPaintSession(
 		envelope,
 		experiment: experiment ?? null,
 		experimentTheme,
-		has(target: unknown) {
-			return hasIn(
-				gateSource as unknown as Parameters<typeof hasIn>[0],
-				target as HasTarget | LegacyCondition
-			);
-		},
+		has: (target: unknown) => has(target as HasTarget | LegacyCondition),
 		markDelivered: () => undefined,
 		pendingLifts: [],
 		press: () => PENDING_PRESS,
