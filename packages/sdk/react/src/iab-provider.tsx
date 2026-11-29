@@ -8,6 +8,7 @@ import type {
 } from '@inth/sdk/engine';
 import { createSessionIAB } from '@inth/sdk/iab';
 import type { CreateSessionIABOptions, IABHandle } from '@inth/sdk/iab';
+import { openBannerWhenIABAsksAgain } from '@inth/sdk/session';
 import {
 	useCallback,
 	useContext,
@@ -164,6 +165,10 @@ export const IABProvider = ({ children, ...options }: IABProviderProps) => {
 			...optionsRef.current,
 			kernel: selection.kernel,
 		});
+		// This provider owns the handle, so it opens the banner when the CMP
+		// has to ask a returning visitor again. A site's own banner that reads
+		// the active UI opens with it.
+		const stopAskingAgain = openBannerWhenIABAsksAgain(selection.kernel, next);
 		handleRef.current = { handle: next, selection };
 		setMountedHandle({ handle: next, selection });
 		const queued = queuedRef.current;
@@ -176,6 +181,7 @@ export const IABProvider = ({ children, ...options }: IABProviderProps) => {
 			}
 		}
 		return () => {
+			stopAskingAgain();
 			handleRef.current = null;
 			retired.add(selection);
 			next.dispose();
