@@ -729,6 +729,42 @@
 			"import": "./lib/ui/dist/styles/components/*.js",
 			"default": "./lib/ui/dist/styles/components/*.js"
 		},
+		"./ui/styles/components/consent-banner": {
+			"types": "./lib/ui/dist/styles/components/prompt.d.ts",
+			"style": "./lib/ui/dist/styles/components/prompt.css",
+			"node": "./lib/ui/dist/styles/components/prompt.node.js",
+			"import": "./lib/ui/dist/styles/components/prompt.js",
+			"default": "./lib/ui/dist/styles/components/prompt.js"
+		},
+		"./ui/styles/components/consent-banner.module.css": {
+			"types": "./lib/ui/dist/styles/components/prompt.d.ts",
+			"style": "./lib/ui/dist/styles/components/prompt.css",
+			"node": "./lib/ui/dist/styles/components/prompt.node.js",
+			"import": "./lib/ui/dist/styles/components/prompt.js",
+			"default": "./lib/ui/dist/styles/components/prompt.js"
+		},
+		"./ui/styles/components/consent-banner.css": "./lib/ui/dist/styles/components/prompt.css",
+		"./ui/styles/components/consent-banner.js": "./lib/ui/dist/styles/components/prompt.js",
+		"./ui/styles/components/consent-banner.node.js": "./lib/ui/dist/styles/components/prompt.node.js",
+		"./ui/styles/components/consent-banner.d.ts": "./lib/ui/dist/styles/components/prompt.d.ts",
+		"./ui/styles/components/consent-dialog": {
+			"types": "./lib/ui/dist/styles/components/panel.d.ts",
+			"style": "./lib/ui/dist/styles/components/panel.css",
+			"node": "./lib/ui/dist/styles/components/panel.node.js",
+			"import": "./lib/ui/dist/styles/components/panel.js",
+			"default": "./lib/ui/dist/styles/components/panel.js"
+		},
+		"./ui/styles/components/consent-dialog.module.css": {
+			"types": "./lib/ui/dist/styles/components/panel.d.ts",
+			"style": "./lib/ui/dist/styles/components/panel.css",
+			"node": "./lib/ui/dist/styles/components/panel.node.js",
+			"import": "./lib/ui/dist/styles/components/panel.js",
+			"default": "./lib/ui/dist/styles/components/panel.js"
+		},
+		"./ui/styles/components/consent-dialog.css": "./lib/ui/dist/styles/components/panel.css",
+		"./ui/styles/components/consent-dialog.js": "./lib/ui/dist/styles/components/panel.js",
+		"./ui/styles/components/consent-dialog.node.js": "./lib/ui/dist/styles/components/panel.node.js",
+		"./ui/styles/components/consent-dialog.d.ts": "./lib/ui/dist/styles/components/panel.d.ts",
 		"./ui/styles/components/consent-dialog-trigger": {
 			"types": "./lib/ui/dist/styles/components/panel-trigger.d.ts",
 			"style": "./lib/ui/dist/styles/components/panel-trigger.css",

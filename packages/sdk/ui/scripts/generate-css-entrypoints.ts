@@ -72,6 +72,7 @@ import {
 	IAB_PREFIX,
 	LATER_SHEETS,
 	LAYER_ORDER,
+	SOURCE_NAMES,
 	SURFACE_SHEETS,
 } from './stylesheet-parts';
 
@@ -524,7 +525,9 @@ const nonIab = collectCssParts(
 		...ORDERED_COMPONENTS.map((name) => ({
 			// Rules are grouped per component, so each sheet takes its own.
 			group: name,
-			label: `components/${name}`,
+			// The comment above a component's rules keeps its source name, so
+			// a flat name changes no byte of the stylesheets.
+			label: `components/${SOURCE_NAMES[name] ?? name}`,
 			path: join(COMPONENTS_DIR, `${name}.css`),
 		})),
 	],
