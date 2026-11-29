@@ -5,6 +5,7 @@ import type {
 	Unsubscribe,
 } from '@inth/sdk-core';
 import type { ConsentRuntimeGPPFactory } from '@inth/sdk-core/runtime';
+import { createFSM, runFSM } from '@inth/sdk-core/runtime/fsm';
 import type { DevToolsInstance } from '@inth/sdk-dev-tools';
 
 import type {
@@ -259,6 +260,49 @@ export const installGlobal = function installGlobal<Api extends GlobalApiBase>(
 };
 
 /**
+ * The client behind `window.inth`.
+ *
+ * - `queue`: no `init()` yet. `on()`, `onInit()`, `ready()` and queued
+ *   actions wait for it.
+ * - `live`: `client` runs.
+ * - `disposed`: `dispose()` ended `client` and rejected the waits it had.
+ *   It waits for the next `init()` as `queue` does: `ready()`, `on()`,
+ *   `onInit()` and actions made now belong to the next client. Listeners
+ *   registered before `dispose()` belonged to the old client and do not
+ *   carry over.
+ */
+const globalMachine = createFSM<
+	{ client: ConsentClient | null },
+	{ type: 'init'; client: ConsentClient } | { type: 'dispose' },
+	Record<'disposed' | 'live' | 'queue', unknown>
+>({
+	context: { client: null },
+	initial: 'queue',
+	states: {
+		disposed: {
+			on: {
+				init: ({ event }) => ({
+					context: { client: event.client },
+					target: 'live',
+				}),
+			},
+		},
+		live: {
+			on: { dispose: { context: { client: null }, target: 'disposed' } },
+		},
+		queue: {
+			on: {
+				dispose: { target: 'disposed' },
+				init: ({ event }) => ({
+					context: { client: event.client },
+					target: 'live',
+				}),
+			},
+		},
+	},
+});
+
+/**
  * Build the global API object.
  *
  * @internal
@@ -289,7 +333,9 @@ export const createGlobalWith = function createGlobalWith(
 		);
 	}
 	const scriptOptions = readOptions(script);
-	let client: ConsentClient | null = null;
+	const lifecycle = runFSM(globalMachine);
+	const current = (): ConsentClient | null =>
+		lifecycle.getSnapshot().context.client;
 	const gppModule = createDeferred<{ createGPP: ConsentRuntimeGPPFactory }>();
 	const clientContext: CreateConsentClientContext = {
 		...context,
@@ -305,24 +351,25 @@ export const createGlobalWith = function createGlobalWith(
 	const queuedConfig: ScriptTagClientOptions[] = [];
 
 	const require = function require(): ConsentClient {
-		if (!client) {
-			throw new Error(
-				'@inth/sdk: call inth.init() first, or wait for inth.ready().'
-			);
+		const client = current();
+		if (client) {
+			return client;
 		}
-		return client;
+		throw new Error(
+			'@inth/sdk: call inth.init() first, or wait for inth.ready().'
+		);
 	};
 
 	const api: GlobalApiBase = {
 		acceptAll: () => require().acceptAll(),
 		get client() {
-			return client;
+			return current();
 		},
 		closeDialog: () => {
 			require().closeDialog();
 		},
 		config(options) {
-			if (client) {
+			if (lifecycle.matches('live')) {
 				// oxlint-disable-next-line no-console -- Authoring-time diagnostic.
 				console.warn(
 					'@inth/sdk: inth.config() after init() has no effect; queue it before the tag or pass it to init().'
@@ -337,8 +384,8 @@ export const createGlobalWith = function createGlobalWith(
 			api.devtools?.destroy();
 			api.devtools = null;
 			cancelActions(api);
-			client?.dispose();
-			client = null;
+			current()?.dispose();
+			lifecycle.send({ type: 'dispose' });
 			if (readyClientDeferred) {
 				const cancelled = readyClientDeferred;
 				readyClientDeferred = null;
@@ -358,12 +405,13 @@ export const createGlobalWith = function createGlobalWith(
 		has: (condition) => require().has(condition),
 		hasConsented: () => require().hasConsented(),
 		get hosting() {
-			return client?.getSnapshot().hosting ?? null;
+			return current()?.getSnapshot().hosting ?? null;
 		},
 		identify: (user) => require().identify(user),
 		init(options) {
-			if (client) {
-				return client;
+			const running = current();
+			if (running) {
+				return running;
 			}
 			const configs = options ? [...queuedConfig, options] : queuedConfig;
 			const resolved = configs.reduce(mergeClientOptions, scriptOptions);
@@ -382,7 +430,7 @@ export const createGlobalWith = function createGlobalWith(
 			readyClientDeferred = null;
 			const initListeners = [...pendingInitListeners];
 			pendingInitListeners.clear();
-			client = created;
+			lifecycle.send({ client: created, type: 'init' });
 			for (const attach of pendingListeners) {
 				attach(created);
 			}
@@ -396,10 +444,11 @@ export const createGlobalWith = function createGlobalWith(
 		},
 		isVendorAllowed: (vendorId) => require().isVendorAllowed(vendorId),
 		get mode() {
-			return client?.mode ?? null;
+			return current()?.mode ?? null;
 		},
 		mountUI: (options) => require().mountUI(options),
 		on(event, listener) {
+			const client = current();
 			if (client) {
 				return client.on(event, listener);
 			}
@@ -414,12 +463,12 @@ export const createGlobalWith = function createGlobalWith(
 			};
 		},
 		onInit(listener) {
+			const client = current();
 			if (client) {
-				const current = client;
 				let cancelled = false;
 				queueMicrotask(() => {
 					if (!cancelled) {
-						listener(current);
+						listener(client);
 					}
 				});
 				return function off() {
@@ -457,6 +506,7 @@ export const createGlobalWith = function createGlobalWith(
 			return calls.length;
 		},
 		async ready() {
+			const client = current();
 			if (client) {
 				return client.ready();
 			}
