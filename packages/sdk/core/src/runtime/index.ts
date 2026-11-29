@@ -190,10 +190,14 @@ const usesSessionRuntime = function usesSessionRuntime(
  *
  * For a page-level host that configures once: the script tag, an Astro
  * page, a root layout sharing one runtime. It mounts
- * {@link defaultRuntimeModules}. Sites targeting a hosted backend (or passing
- * an explicit `contract`) run on the policies session runtime; other modes
- * (`testing()`, `offline()`, `manifest()`, custom transport factories) use
- * the legacy runtime builder.
+ * {@link defaultRuntimeModules}. A framework provider whose options follow
+ * its props uses `createConsentProviderRuntime`, which adds `update()`, the
+ * `enabled` toggle, a streamed `prefetch` and a choice of module loading.
+ *
+ * A site that reaches a hosted backend, or passes a `contract`, runs on the
+ * policies session runtime. The other modes (`testing()`, `offline()`,
+ * `manifest()`, a transport factory of the site's own) keep the runtime
+ * they had.
  *
  * Construction preserves the prepared server snapshot. Storage hydration and
  * browser privacy-signal activation happen on start.
