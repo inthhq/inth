@@ -44,7 +44,6 @@ import { watchRevocationReload } from '../modules/revocation-reload';
 import { createScriptLoader } from '../modules/script-loader';
 import { createWindowDebug } from '../modules/window-debug';
 import { hosted } from '../transports/mode';
-import { assembleConsentRuntime } from './assemble';
 import type {
 	ConsentRuntime,
 	ConsentRuntimeModules,
@@ -55,6 +54,7 @@ import { connectConsentSource } from './controls';
 import { lazyRuntimeModule } from './lazy-runtime-module';
 import { loadManifestRuntime } from './manifest-runtime-loader';
 import { mountRuntimeIAB } from './mount-runtime-iab';
+import { createSessionRuntimeWith } from './session-runtime';
 
 export { connectConsentSource } from './controls';
 export type { ConsentControlOptions } from './controls';
@@ -184,5 +184,5 @@ export const defaultRuntimeModules: ConsentRuntimeModules = {
 export const createConsentRuntime = function createConsentRuntime(
 	options: WithProjectUrl<ConsentRuntimeOptions>
 ): ConsentRuntime {
-	return assembleConsentRuntime(options, defaultRuntimeModules);
+	return createSessionRuntimeWith(options, defaultRuntimeModules);
 };
