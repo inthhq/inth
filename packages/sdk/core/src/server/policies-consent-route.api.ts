@@ -32,6 +32,12 @@ export interface PoliciesConsentRouteUpstream {
 	projectUrl: string | undefined;
 	/** A schema-3 manifest the deployment holds, such as a build snapshot. */
 	snapshot?: V3Manifest | undefined;
+	/**
+	 * Where the manifest is read, when it is not the backend's own
+	 * `/v1/consent/manifest`: a CDN copy, say. A `/`-relative URL is resolved
+	 * against the request. Used for the manifest path and for init.
+	 */
+	manifestUrl?: string | undefined;
 	/** Reaches the backend. Defaults to `globalThis.fetch`. */
 	fetch?: typeof globalThis.fetch;
 	/** The visitor's territory, such as `DE` or `US-CA`, when known. */
@@ -190,6 +196,27 @@ const backendOf = function backendOf(
 };
 
 /**
+ * `fetchImpl`, reading the manifest from `manifestUrl` in place of the
+ * backend's own `/v1/consent/manifest`. Everything else goes where it went.
+ */
+const readingManifestFrom = function readingManifestFrom(
+	fetchImpl: typeof globalThis.fetch,
+	backend: string | null,
+	manifestUrl: string | undefined
+): typeof globalThis.fetch {
+	if (backend === null || manifestUrl === undefined) {
+		return fetchImpl;
+	}
+	const own = `${backend}${V3_ROUTES.manifest}`;
+	return (input, init) => {
+		const asked = typeof input === 'string' ? input : String(input);
+		return asked === own || asked.startsWith(`${own}?`)
+			? fetchImpl(manifestUrl, init)
+			: fetchImpl(input, init);
+	};
+};
+
+/**
  * Creates the consent route. It holds the manifest and wording it fetched,
  * so create one per mount and reuse it across requests.
  *
@@ -275,16 +302,18 @@ export const createPoliciesConsentRoute = function createPoliciesConsentRoute(
 		if (backend === null) {
 			return unavailable('Consent backend projectUrl is not configured.');
 		}
-		const cache = new Map(manifestCache);
-		if (upstream.snapshot) {
-			cache.set(backend, upstream.snapshot);
-		}
 		// A test context names its own policy, so nothing cached answers it.
+		// Otherwise the manifest and the wording this route has read stay with
+		// it, so it keeps answering while the backend is down: from the
+		// snapshot or the last manifest it read, and the wording it already
+		// holds. A snapshot carries no wording, so a route that has never
+		// reached the backend cannot answer.
 		const testContext = request.headers.get(TEST_CONTEXT_HEADER);
 		const transport = createManifestTransport({
 			backendURL: backend,
-			cache: testContext ? undefined : cache,
+			cache: testContext ? undefined : manifestCache,
 			fetch: fetchImpl as unknown as FetchLike,
+			snapshot: testContext ? undefined : upstream.snapshot,
 			territory: upstream.territory ?? null,
 			testContext,
 			wordingCache: testContext ? undefined : wordingCache,
@@ -314,7 +343,13 @@ export const createPoliciesConsentRoute = function createPoliciesConsentRoute(
 			}
 			const url = new URL(request.url);
 			const backend = backendOf(request, upstream.projectUrl);
-			const fetchImpl = upstream.fetch ?? globalThis.fetch;
+			const fetchImpl = readingManifestFrom(
+				upstream.fetch ?? globalThis.fetch,
+				backend,
+				upstream.manifestUrl
+					? new URL(upstream.manifestUrl, url).href
+					: undefined
+			);
 			if (route === 'manifest') {
 				return serveManifest(backend, upstream, fetchImpl);
 			}
