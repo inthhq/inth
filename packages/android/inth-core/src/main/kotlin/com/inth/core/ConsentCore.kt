@@ -442,6 +442,18 @@ class ConsentCore private constructor(
 					error = err,
 				)
 			}
+			// A custom IAB save records what the visitor was shown, so it must name the
+			// snapshot its draft was opened on. Swift refuses the same save.
+			if (intent is CommitIntent.Iab && expectedRevision == null) {
+				return CommitResult(
+					ok = false,
+					revision = current.revision,
+					confirmed = emptyMap(),
+					queued = false,
+					delivered = false,
+					error = KernelError("iab-draft-required", "Open a native IAB draft and save its disclosure revision"),
+				)
+			}
 
 			val iabIntent: CommitIntent.Iab? = when {
 				intent is CommitIntent.Iab -> {
