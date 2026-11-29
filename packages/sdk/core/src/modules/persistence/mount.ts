@@ -1595,8 +1595,10 @@ export const mountPersistence = function mountPersistence(
 			}
 			// A write queued in the current tick must not fire after dispose.
 			// Flushing synchronously keeps the last change durable without
-			// leaving a timer behind. Writes requested before the writer landed
-			// still land with it, and their `queuedWrites` entry stays until then.
+			// leaving a timer behind, except the retries of a write storage
+			// refused (see `writer/create-write-scheduler.ts`). Writes requested
+			// before the writer landed still land with it, and their
+			// `queuedWrites` entry stays until then.
 			landedWriter()?.dispose();
 			writer?.flush();
 			// Retries already scheduled still land the writes; a spent round
