@@ -17,6 +17,7 @@ import {
 	readLegacySubjectId,
 	removeLegacySubjectId,
 } from '../../libs/legacy-subject-id.store';
+import { runFSM } from '../../libs/run-fsm';
 import {
 	storageKeyFamilies,
 	resolveStorageKeys,
@@ -39,6 +40,7 @@ import {
 	readStoredVendorChoice,
 	readStoredVendorChoiceFromCookieHeader,
 } from '../../session/legacy-read/record-storage.store';
+import { createFSM } from '../../vendor/xstate-fsm';
 import { accountStorageKeysFor } from './account-keys';
 import {
 	clearStoredAccountLayer,
@@ -64,9 +66,78 @@ import type {
 } from './writer/persistence-writer.model';
 
 // A write waits for the write code: after a failed load, try again after
-// 1, 4 and 16 seconds. Later events, focus and visibility changes try too.
+// 1, 4 and 16 seconds. Later events, focus and visibility changes try too,
+// each with a new round of these retries.
 const RETRY_BASE_MS = 1000;
 const RETRIES = 3;
+
+type LandingEvent =
+	| { type: 'load' }
+	| { type: 'failed'; waiting: boolean }
+	| { type: 'due' }
+	| { type: 'landed' }
+	| { type: 'idle' };
+
+/** After a failed load: retry while a write waits, until the round is spent. */
+const afterFailure = function afterFailure({
+	context,
+	event,
+}: {
+	context: { retries: number };
+	event: Extract<LandingEvent, { type: 'failed' }>;
+}):
+	| { context: { retries: number }; target: 'notLoaded' | 'retryScheduled' }
+	| { target: 'loadFailed' } {
+	if (!event.waiting) {
+		return { context: { retries: 0 }, target: 'notLoaded' };
+	}
+	return context.retries < RETRIES
+		? { context: { retries: context.retries + 1 }, target: 'retryScheduled' }
+		: { target: 'loadFailed' };
+};
+
+/**
+ * Where one handle's writer is. `loading` owns one load of the write code.
+ * A failed load with a write waiting moves to `retryScheduled`, whose timer
+ * loads again; once the round of retries is spent, `loadFailed` waits for
+ * the next request, focus or visibility change, which starts a new round.
+ * `idle` (a clear, or a disposed handle) drops a wait nothing needs.
+ */
+const landingMachine = createFSM<
+	{ retries: number },
+	LandingEvent,
+	Record<
+		'landed' | 'loadFailed' | 'loading' | 'notLoaded' | 'retryScheduled',
+		unknown
+	>
+>({
+	context: { retries: 0 },
+	initial: 'notLoaded',
+	states: {
+		landed: {},
+		loadFailed: {
+			on: {
+				idle: { context: { retries: 0 }, target: 'notLoaded' },
+				landed: { target: 'landed' },
+				load: { context: { retries: 0 }, target: 'loading' },
+			},
+		},
+		loading: {
+			on: { failed: afterFailure, landed: { target: 'landed' } },
+		},
+		notLoaded: {
+			on: { landed: { target: 'landed' }, load: { target: 'loading' } },
+		},
+		retryScheduled: {
+			on: {
+				due: { target: 'loading' },
+				idle: { context: { retries: 0 }, target: 'notLoaded' },
+				landed: { target: 'landed' },
+				load: { target: 'loading' },
+			},
+		},
+	},
+});
 
 // By consent key, the kernel whose writes wait for the write code, while
 // they wait. A handle mounted meanwhile (a provider remounted right after a
@@ -228,13 +299,19 @@ export const mountPersistence = function mountPersistence(
 	const requested = new Set<WriteKind>();
 	let reconcileRequested = false;
 	let hydrateRequested = false;
-	// Settles once the writer has landed: what a held save waits for.
+	// Settles once the writer has landed.
 	let markLanded: () => void = () => undefined;
 	const landing = new Promise<void>((resolve) => {
 		markLanded = resolve;
 	});
-	let retries = 0;
-	let retryTimer: ReturnType<typeof setTimeout> | undefined;
+	// Releases the hold the waiting writes put on saves: once they are
+	// stored, or once `clear()` drops them.
+	let releaseSaves: (() => void) | undefined;
+	const letSavesGo = function letSavesGo(): void {
+		const release = releaseSaves;
+		releaseSaves = undefined;
+		release?.();
+	};
 	// The subject ID the kernel holds, as this handle last saw it.
 	let subjectId: string | undefined;
 	// An ID this runtime generated that no save or `identify()` has used
@@ -253,7 +330,6 @@ export const mountPersistence = function mountPersistence(
 		if (writer) {
 			return;
 		}
-		clearTimeout(retryTimer);
 		const handed = handedOver.has(kernel);
 		writer = module.createPersistenceWriter(
 			{
@@ -279,6 +355,9 @@ export const mountPersistence = function mountPersistence(
 			queuedWrites.delete(consentKey);
 		}
 		markLanded();
+		letSavesGo();
+		// oxlint-disable-next-line no-use-before-define -- Runs only after assembly.
+		landingRunner.send({ type: 'landed' });
 		if (hydrateRequested && !disposed) {
 			hydrateRequested = false;
 			// oxlint-disable-next-line no-use-before-define -- Runs only after assembly.
@@ -298,30 +377,52 @@ export const mountPersistence = function mountPersistence(
 		return writer;
 	};
 
-	/** Land the writer once its code has loaded. Never rejects on a failed load. */
-	const withWriter = async function withWriter(): Promise<void> {
-		let module: WriterModule;
-		try {
-			module = await loader.load();
-		} catch {
-			// Not loaded: what was requested stays requested, and a save held
-			// for it stays held, so nothing that waits for the save (its
-			// request, a revocation reload) runs while storage holds the old
-			// record. The next request tries again, and so does a timer while
-			// a write waits.
-			if (requested.size > 0 && retries < RETRIES && !retryTimer) {
-				retryTimer = setTimeout(
-					() => {
-						retryTimer = undefined;
-						void withWriter();
-					},
-					RETRY_BASE_MS * 4 ** retries
-				);
-				retries += 1;
+	/**
+	 * Load the write code and land the writer. Each load runs in `loading`;
+	 * a failed one leaves what was requested requested, and a save held for
+	 * it held, so nothing that waits for the save (its request, a revocation
+	 * reload) runs while storage holds the old record.
+	 */
+	const landingRunner = runFSM(landingMachine, {
+		loadFailed: (_snapshot, scope) => {
+			if (!listenable || disposed) {
+				return;
 			}
-			return;
-		}
-		land(module);
+			const retry = () => landingRunner.send({ type: 'load' });
+			scope.listen(window, 'focus', retry);
+			scope.listen(window, 'online', retry);
+			scope.listen(document, 'visibilitychange', () => {
+				if (document.visibilityState !== 'hidden') {
+					retry();
+				}
+			});
+		},
+		loading: (_snapshot, scope) => {
+			const run = async () => {
+				let module: WriterModule;
+				try {
+					module = await loader.load();
+				} catch {
+					if (scope.active) {
+						landingRunner.send({ type: 'failed', waiting: requested.size > 0 });
+					}
+					return;
+				}
+				land(module);
+			};
+			void run();
+		},
+		retryScheduled: ({ context }, scope) => {
+			scope.setTimeout(
+				() => landingRunner.send({ type: 'due' }),
+				RETRY_BASE_MS * 4 ** (context.retries - 1)
+			);
+		},
+	});
+
+	/** Start landing the writer. A load already under way is not repeated. */
+	const withWriter = function withWriter(): void {
+		landingRunner.send({ type: 'load' });
 	};
 
 	const request = function request(...kinds: WriteKind[]): void {
@@ -341,8 +442,14 @@ export const mountPersistence = function mountPersistence(
 		}
 		// The write must land before the save request this event belongs to
 		// leaves, and before the save completes.
-		kernel.holdSaves(landing);
-		void withWriter();
+		if (!releaseSaves) {
+			kernel.holdSaves(
+				new Promise<void>((resolve) => {
+					releaseSaves = resolve;
+				})
+			);
+		}
+		withWriter();
 	};
 
 	const scheduleReconcile = function scheduleReconcile(): void {
@@ -352,7 +459,7 @@ export const mountPersistence = function mountPersistence(
 			return;
 		}
 		reconcileRequested = true;
-		void withWriter();
+		withWriter();
 	};
 
 	// Set from a save's start to its completion. The records it commits are
@@ -1042,7 +1149,7 @@ export const mountPersistence = function mountPersistence(
 			landed.flush();
 		} else if (requested.size > 0) {
 			hydrateRequested = true;
-			void withWriter();
+			withWriter();
 			return null;
 		}
 		// What another handle queued wins over what storage holds; the
@@ -1436,7 +1543,7 @@ export const mountPersistence = function mountPersistence(
 		unsubscribers.push(
 			preloadWriter(kernel, () => {
 				if (!disposed) {
-					void withWriter();
+					withWriter();
 				}
 			})
 		);
@@ -1468,6 +1575,10 @@ export const mountPersistence = function mountPersistence(
 				// code that never loads cannot bring a cleared record back.
 				requested.clear();
 				hydrateRequested = false;
+				// Nothing waits for the write code any more: a save it held,
+				// and a revocation reload behind that save, can go.
+				letSavesGo();
+				landingRunner.send({ type: 'idle' });
 				clearStoredRecords(storageConfig, at, baseline?.[0].epoch ?? 0);
 				baseline = [readStoredRecordsForReconcile(storageConfig, at), false];
 			}
@@ -1488,6 +1599,11 @@ export const mountPersistence = function mountPersistence(
 			// still land with it, and their `queuedWrites` entry stays until then.
 			landedWriter()?.dispose();
 			writer?.flush();
+			// Retries already scheduled still land the writes; a spent round
+			// stops listening for another try.
+			if (landingRunner.matches('loadFailed')) {
+				landingRunner.send({ type: 'idle' });
+			}
 		},
 		hydrate,
 		reconcile() {
@@ -1499,7 +1615,7 @@ export const mountPersistence = function mountPersistence(
 				return landed.reconcile();
 			}
 			reconcileRequested = true;
-			void withWriter();
+			withWriter();
 			return false;
 		},
 	};
