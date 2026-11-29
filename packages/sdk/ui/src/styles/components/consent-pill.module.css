@@ -1,16 +1,17 @@
 /*
- * The Pill presentation: a compact, always-rounded floating pill on the
- * bottom (default) or top edge. Shorter than the full-width Banner, with
- * stadium-rounded ends when collapsed and pill-rounded actions throughout.
- * Customize unfolds the options in place into a rounded floating panel.
- * Always inset; `flush` edge style is ignored.
+ * The Pill presentation: a compact, always-rounded floating capsule on the
+ * bottom (default) or top edge. Shorter than a full-width Banner, with a
+ * capped 24px capsule radius (true stadium ends on 1-2 line copy without
+ * giant semicircles clipping taller multi-line notices) and concentric
+ * pill-rounded controls throughout. Customize unfolds the options in place
+ * inside the same rounded floating capsule. Always inset; `flush` edge
+ * style is ignored.
  *
  * Hooks, read with a fallback:
  *
- *   --consent-pill-max-width       (720px, the collapsed pill ceiling)
+ *   --consent-pill-max-width       (820px, the collapsed pill ceiling)
  *   --consent-pill-expanded-width  (580px, the unfolded panel width)
- *   --consent-pill-radius          (--inth-radius-full when collapsed)
- *   --consent-pill-expanded-radius (--inth-radius-lg when unfolded)
+ *   --consent-pill-radius          (calc(var(--inth-radius-lg) * 1.5) = 24px)
  *   --consent-pill-shadow          (layered inset shadow)
  *   --consent-pill-panel-height    (360px; 300px on phone)
  */
@@ -18,8 +19,8 @@
 @layer components {
 	.root {
 		--_consent-radius: var(
-			--consent-pill-expanded-radius,
-			calc(var(--inth-radius-lg) * 1.25)
+			--consent-pill-radius,
+			calc(var(--inth-radius-lg) * 1.5)
 		);
 		--_consent-shadow: var(
 			--consent-pill-shadow,
@@ -48,19 +49,14 @@
 		padding: var(--inth-space-md) var(--inth-space-md) 0;
 	}
 
-	/* Shorter than a full-width bar: a compact 720px floating pill when
-	   collapsed, settling into a centred floating panel when expanded. */
+	/* Shorter than a full-width bar: a floating capsule up to 820px when
+	   collapsed, settling into a centred 580px floating panel when expanded. */
 	.root .shell {
-		width: min(var(--consent-pill-max-width, 720px), 100%);
+		width: min(var(--consent-pill-max-width, 820px), 100%);
 	}
 
 	.root[data-expanded='true'] .shell {
 		width: min(var(--consent-pill-expanded-width, 580px), 100%);
-	}
-
-	/* True stadium pill when rendering the collapsed single-row bar. */
-	.root:not([data-expanded='true']) .card:has(> .row) {
-		border-radius: var(--consent-pill-radius, var(--inth-radius-full));
 	}
 
 	.card {
@@ -71,16 +67,17 @@
 		display: flex;
 		align-items: center;
 		gap: var(--inth-space-md);
-		padding-block: calc(var(--inth-space-xs) * 2.5);
-		padding-inline: var(--inth-space-lg) var(--inth-space-md);
+		padding-block: calc(var(--inth-space-xs) * 3);
+		padding-inline: calc(var(--inth-space-xs) * 5)
+			calc(var(--inth-space-xs) * 3.5);
 	}
 
 	.text {
 		flex: 1 1 auto;
 		min-width: 0;
 		margin: 0;
-		font-size: calc(var(--inth-font-size-sm) * 0.9643);
-		line-height: var(--inth-line-height-normal);
+		font-size: calc(var(--inth-font-size-sm) * 0.9286);
+		line-height: calc(var(--inth-line-height-normal) * 0.94);
 		color: var(--_consent-muted, var(--inth-text-muted));
 		--legal-links-color: var(--inth-primary-text, var(--inth-primary));
 		--legal-links-text-decoration: underline;
@@ -97,7 +94,6 @@
 		position: relative;
 		align-self: center;
 		margin-block: 0;
-		margin-inline-end: var(--inth-space-xs);
 		border-radius: var(--inth-radius-full);
 	}
 
@@ -106,10 +102,10 @@
 		flex: none;
 		align-items: center;
 		gap: var(--inth-space-sm);
-		max-width: 68%;
+		max-width: 65%;
 	}
 
-	/* Pill-rounded controls in both the collapsed bar and the unfolded footer. */
+	/* Concentric pill-rounded controls in both the collapsed bar and the unfolded footer. */
 	.root .row .actions > :not(.actionGroup),
 	.root .row .actions > .actionGroup > *,
 	.root .footer > button,
@@ -121,7 +117,7 @@
 	.root .row .actions > .actionGroup > * {
 		min-width: 0;
 		min-height: 32px;
-		padding: calc(var(--inth-space-xs) * 1.25) calc(var(--inth-space-sm) * 1.5);
+		padding: calc(var(--inth-space-xs) * 1.25) calc(var(--inth-space-sm) * 1.75);
 		overflow-wrap: anywhere;
 		text-wrap: balance;
 		white-space: normal;
@@ -132,7 +128,7 @@
 			var(--_consent-ease);
 	}
 
-	/* Keep the "Consent by" tag slightly inset from the rounded shoulder. */
+	/* Keep the "Consent by" tag aligned inside the flat top/bottom edge. */
 	.root .tag {
 		margin-inline-end: var(--inth-space-md);
 		border-radius: var(--inth-radius-full);
@@ -161,21 +157,20 @@
 		animation-name: consent-pill-to-top;
 	}
 
-	/* Narrow viewports stack cleanly and switch from stadium caps to soft card corners. */
+	/* Narrow viewports stack cleanly with concentric padding and pill buttons. */
 	@container (max-width: 600px) {
 		.row {
 			position: relative;
 			flex-direction: column;
 			align-items: stretch;
 			gap: calc(var(--inth-space-xs) * 2.5);
-			padding: calc(var(--inth-space-sm) * 1.5) var(--inth-space-md);
+			padding: var(--inth-space-md);
 		}
 
 		.root .row > .actions + * {
 			position: absolute;
 			align-self: flex-end;
 			margin-block: calc(var(--inth-space-xs) * -1) 0;
-			margin-inline-end: 0;
 		}
 
 		.root[data-close] .text {
@@ -235,6 +230,7 @@
 
 	@media (max-width: 640px) {
 		.root {
+			--_consent-radius: var(--consent-pill-radius, var(--inth-radius-lg));
 			--_consent-scroll-height: var(--consent-pill-panel-height, 300px);
 			padding: 0 var(--inth-space-md)
 				calc(var(--inth-space-md) + env(safe-area-inset-bottom, 0px));
@@ -247,10 +243,6 @@
 		.root .shell {
 			width: 100%;
 			max-width: 100%;
-		}
-
-		.root:not([data-expanded='true']) .card:has(> .row) {
-			border-radius: var(--consent-pill-expanded-radius, var(--inth-radius-lg));
 		}
 	}
 
