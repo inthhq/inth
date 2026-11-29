@@ -232,13 +232,11 @@ export const createKernel = function createKernel(
 	// provisional, with or without persistence.
 	// `dismissNotice()` sends nothing, so its acknowledgement records the ID
 	// only where persistence stores it; persistence clears the mark then.
-	let saving = false;
-	eventBus.on('command:save:started', () => {
-		saving = true;
-	});
-	eventBus.on('command:save:completed', () => {
-		saving = false;
-	});
+	// A save announces its own acknowledgement before its first `await`, so
+	// the dismissals that are a save's are the ones heard while `save()` is
+	// still on the stack. One `dismissNotice()` makes while a save waits for
+	// its request, or after a save that rejected, is not.
+	let saveCalls = 0;
 	const noteRecorded = ({ snapshot }: { snapshot: ConsentSnapshot }) => {
 		records.noteRecordedSubject(snapshot.subject?.subjectId);
 	};
@@ -258,7 +256,7 @@ export const createKernel = function createKernel(
 		}
 	});
 	eventBus.on('notice:dismissed', (event) => {
-		if (saving) {
+		if (saveCalls > 0) {
 			noteRecorded(event);
 		}
 	});
@@ -273,6 +271,14 @@ export const createKernel = function createKernel(
 		runtime,
 		transport,
 	});
+	const save: typeof choice.save = function save(...args) {
+		saveCalls += 1;
+		try {
+			return choice.save(...args);
+		} finally {
+			saveCalls -= 1;
+		}
+	};
 
 	return {
 		adoptInit: lifecycle.adopt,
@@ -284,7 +290,7 @@ export const createKernel = function createKernel(
 			init: lifecycle.init,
 			optIn: choice.optIn,
 			optOut: choice.optOut,
-			save: choice.save,
+			save,
 		},
 		dispose: lifecycle.dispose,
 		events: {
