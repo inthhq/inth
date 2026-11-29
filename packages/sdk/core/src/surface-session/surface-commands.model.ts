@@ -26,7 +26,7 @@ import { resolveOptOutCopy } from '../libs/consent-copy';
 import { resolveOptOutState } from '../libs/opt-out-state.model';
 import type { PreferenceDraft } from '../preference-draft';
 import { markOptOutReloadIfDue } from '../surface-actions/opt-out';
-import { beginAction } from '../surface-actions/rules';
+import { actions, beginAction } from '../surface-actions/rules';
 import {
 	saveConsentSurface,
 	settleSurface,
@@ -224,6 +224,9 @@ export const pressSaleRight = function pressSaleRight(
 		option,
 		right,
 	});
+	// A press is the visitor's newest decision: a lift confirmed before it
+	// must not record its grant once the backend answers.
+	beginAction(kernel);
 	const uiSource = options.uiSource ?? snapshot.activeUI;
 	// A rights control records one right and the visitor carries on: the
 	// surface stays open, and the right answers the first-layer prompt.
@@ -319,6 +322,7 @@ export const confirmSaleRight = function confirmSaleRight(
 	if (right.locked || right.category === null) {
 		return undefined;
 	}
+	const action = beginAction(kernel);
 	const uiSource = options.uiSource ?? snapshot.activeUI;
 	// A stored refusal of the deciding category outlives a lifted opt-out
 	// and would keep the control on the refusal, so that case saves the
@@ -355,7 +359,9 @@ export const confirmSaleRight = function confirmSaleRight(
 		// The grant belongs to the account that asked. If the site
 		// identified someone else while the lift was out, it is not theirs.
 		const sameUser = accountOf(kernel.getSnapshot().user) === asked;
-		return lifted.ok && !liftIsEnough && sameUser ? grant() : lifted;
+		// A press or navigation since then is the visitor's newer decision.
+		const current = actions.get(kernel) === action;
+		return lifted.ok && !liftIsEnough && sameUser && current ? grant() : lifted;
 	};
 	return liftThenGrant();
 };
