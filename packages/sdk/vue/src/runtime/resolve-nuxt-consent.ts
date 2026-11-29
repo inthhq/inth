@@ -9,6 +9,7 @@
 import type { V3Manifest, V3Wording } from '@inth/sdk/schema/v3';
 import { resolveRenderBudgetMs, withResolutionBudget } from '@inth/sdk/server';
 import {
+	acceptedSessionExperiment,
 	createManifestTransport,
 	createV2Transport,
 	firstPaintPayload,
@@ -207,7 +208,8 @@ export const resolveNuxtConsent = async function resolveNuxtConsent(
 	}
 	const budgetMs = resolveRenderBudgetMs(config.timeoutMs);
 	const options: FirstPaintOptions = {
-		experiment: config.experiment,
+		// A refused experiment is left out, so the page keeps its first paint.
+		experiment: acceptedSessionExperiment(config.experiment, '@inth/nuxt'),
 		headers: request.headers,
 		language: config.overrides?.language,
 		now,

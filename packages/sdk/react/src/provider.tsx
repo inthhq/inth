@@ -35,6 +35,7 @@ import { lazyRuntimeModule } from '@inth/sdk/runtime/provider';
 import { createSessionRuntimeWith } from '@inth/sdk/runtime/session';
 import type { SessionRuntimeModules } from '@inth/sdk/runtime/session';
 import {
+	acceptedSessionExperiment,
 	assertRemovedOptionsAbsent,
 	createManifestTransport,
 	createOwnedSessionRuntime as createOwnedSessionRuntimeBase,
@@ -79,7 +80,6 @@ import type {
 import { createIframeBlockerOnDemand } from './module-hooks/iframe-blocker';
 import type { UseIframeBlockerOptions } from './module-hooks/iframe-blocker';
 import { UNCOMMITTED_HOLD_MS } from './module-hooks/use-early-network-hold';
-import { acceptedExperiment } from './session/accepted-experiment';
 import { SessionSurfaceBridge } from './session/consent-session-provider';
 import { createTestingSessionContract } from './testing';
 import type { ReactTestingMode, TestingModeOptions } from './testing';
@@ -419,7 +419,7 @@ const createOwnedSessionRuntime = function createOwnedSessionRuntime(
 	const firstPaint = normalizeFirstPaint(initial.firstPaint);
 	const modules = reactSessionRuntimeModules();
 	// A definition the session refuses would throw while this renders.
-	const experiment = acceptedExperiment(initial.experiment, pkg);
+	const experiment = acceptedSessionExperiment(initial.experiment, pkg);
 	return createOwnedSessionRuntimeBase(initial, {
 		buildRuntime: (on, callbacks, current) =>
 			createSessionRuntimeWith(

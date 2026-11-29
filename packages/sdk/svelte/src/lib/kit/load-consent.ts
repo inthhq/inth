@@ -19,6 +19,7 @@ import {
 } from '@inth/sdk/server';
 import type { FirstPaintInput } from '@inth/sdk/server';
 import {
+	acceptedSessionExperiment,
 	createManifestTransport,
 	createV2Transport,
 	firstPaintPayload,
@@ -375,7 +376,8 @@ export const loadConsent = async function loadConsent(
 			age: options.firstPaintInput?.age as Parameters<
 				typeof resolveFirstPaint
 			>[0]['age'],
-			experiment: options.experiment,
+			// A refused experiment is left out, so the page keeps its first paint.
+			experiment: acceptedSessionExperiment(options.experiment, '@inth/svelte'),
 			headers: requestHeaders,
 			language: options.language ?? inputs.language,
 			now,
