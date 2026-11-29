@@ -3,9 +3,8 @@
 import {
 	InthProvider,
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
 	ConsentWidget,
+	PrivacyChoicesLink,
 	hosted,
 	useActiveUI,
 	useSetActiveUI,
@@ -80,7 +79,7 @@ const LoadedSurface = ({
 			/>
 		);
 	}
-	return <ConsentDialog disableAnimation />;
+	return null;
 };
 const Surface = ({ variant }: { variant: string }) => {
 	const active = useActiveUI();
@@ -123,7 +122,7 @@ export const LoaderAudit = ({ variant }: { variant: string }) => (
 	<InthProvider options={options}>
 		<ConsentBanner />
 		{/* Opens the audited surface, as a visitor's link does. */}
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 		<Surface variant={variant} />
 	</InthProvider>
 );

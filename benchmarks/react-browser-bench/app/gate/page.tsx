@@ -10,9 +10,8 @@ import {
 } from '@inth/benchmarking/consent-gate-page';
 import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
 	InthProvider,
+	PrivacyChoicesLink,
 	hosted,
 	useScriptLoader,
 	useSnapshot,
@@ -32,7 +31,7 @@ const GateBridge = () => {
 };
 
 /**
- * Consent gate page: CookieBench's article with the stock banner and dialog
+ * Consent gate page: CookieBench's article with the stock banner
  * on a client-rendered `InthProvider`, as an ordinary React app sets it up.
  */
 const GatePage = () => (
@@ -47,9 +46,8 @@ const GatePage = () => (
 		<div dangerouslySetInnerHTML={{ __html: gatePageHTML }} />
 		<GateBridge />
 		<ConsentBanner />
-		<ConsentDialog />
 		{/* The gate reopens the choice here to replay a change of mind. */}
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 	</InthProvider>
 );
 
