@@ -173,6 +173,19 @@ export interface InthProviderOptions
 	 */
 	firstPaint?: FirstPaint | FirstPaintPayload;
 	/**
+	 * Whether `ConsentBanner` renders on the server once the root's streamed
+	 * `state` resolves, so it arrives in the same response, in a later
+	 * chunk, before the page hydrates. Read by the roots that take a
+	 * `state` promise (`@inth/nextjs`, `@inth/tanstack-start`). It shows
+	 * only when the resolved policy shows a banner for this visitor. Set
+	 * `false` to mount the banner after hydration instead. No effect when
+	 * `state` is not a promise. Use the same value on the server and in the
+	 * browser.
+	 *
+	 * @default true
+	 */
+	streamBanner?: boolean;
+	/**
 	 * Where the visitor's choice is stored. Read once at mount.
 	 */
 	storageConfig?: StorageConfig;

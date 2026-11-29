@@ -49,6 +49,7 @@ import {
 import {
 	KernelContext,
 	ProviderServicesContext,
+	StreamedFirstPaintContext,
 	StreamedPrefetchContext,
 } from '../context';
 import { SessionSurfaceContext } from '../context/session-surface-context';
@@ -61,6 +62,7 @@ import {
 	endPageRender,
 	pageRender,
 	storedChoiceCurrent,
+	streamsSurfaces,
 	watchStoredChoice,
 } from './boot';
 import type { ConsentBoot } from './boot';
@@ -115,6 +117,7 @@ export type DeferredShellOptions = Pick<
 	| 'preloadDialog'
 	| 'presentation'
 	| 'scrollLock'
+	| 'streamBanner'
 	| 'styles'
 	| 'theme'
 	| 'trapFocus'
@@ -1019,6 +1022,14 @@ export const DeferredConsentShell = <EngineModule,>(
 		}
 		return created;
 	});
+	// What the server's streamed surfaces waited for: the same boundary
+	// hydrates over their markup.
+	// oxlint-disable-next-line react/hook-use-state -- Read once, at mount.
+	const [streamedState] = useState(() =>
+		streamsSurfaces(prefetch, options)
+			? session.handle.streamed?.settled
+			: undefined
+	);
 	const routes = Boolean(commit);
 	useEffect(() => {
 		if (!defer) {
@@ -1178,12 +1189,14 @@ export const DeferredConsentShell = <EngineModule,>(
 						uiConfig={uiConfig}
 					>
 						<StreamedPrefetchContext.Provider value={session.handle.streamed}>
-							<SessionSurfaceContext.Provider value={attached.surface}>
-								{/* Keep the server's session/policy-appearance `<style>`
-								across hydration until the engine's own surface pushes its live CSS. */}
-								{sessionStyleNode}
-								{children}
-							</SessionSurfaceContext.Provider>
+							<StreamedFirstPaintContext.Provider value={streamedState}>
+								<SessionSurfaceContext.Provider value={attached.surface}>
+									{/* Keep the server's session/policy-appearance `<style>`
+									across hydration until the engine's own surface pushes its live CSS. */}
+									{sessionStyleNode}
+									{children}
+								</SessionSurfaceContext.Provider>
+							</StreamedFirstPaintContext.Provider>
 						</StreamedPrefetchContext.Provider>
 						{/* Where the server rendered the boot data and script starts.
 						It stays server HTML until the engine loads. */}
