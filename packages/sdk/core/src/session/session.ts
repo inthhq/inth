@@ -2754,6 +2754,25 @@ const cookieView = function cookieView(
 	};
 };
 
+/**
+ * A click's instant on the session clock.
+ *
+ * `actionAt` is read from the page's clock at the tap. Acts are stamped on
+ * the session clock, which is anchored to the server, and on a device whose
+ * clock is wrong the two differ by that error. What carries over is how long
+ * ago the click was, measured on the page's clock, where the error cancels.
+ *
+ * Before the first `/init` answer the session clock is still the device's,
+ * for every act: this keeps a click on the same timeline as the rest, and
+ * adds no device-time path of its own.
+ */
+const clickInstant = function clickInstant(
+	clock: SessionClock,
+	actionAt: number
+): string {
+	return new Date(clock.nowMs() - (clock.wallMs() - actionAt)).toISOString();
+};
+
 /** `core.events` for the restrictions the mirror holds; the rest are pruned. */
 const restrictionEvents = function restrictionEvents(
 	core: Core
@@ -4685,7 +4704,7 @@ const buildAct = function buildAct(
 	const occurredAt =
 		actCtx.actionAt === undefined
 			? core.clock.now()
-			: new Date(actCtx.actionAt).toISOString();
+			: clickInstant(core.clock, actCtx.actionAt);
 	const actObserved = observedFor(core, actCtx);
 	const command: V3WireCommand = {
 		action: draft.action,
