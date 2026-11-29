@@ -212,8 +212,17 @@ const IAB_BANNER_OVERLAY_SELECTOR =
 const iabBannerRoot = (): HTMLElement | null =>
 	document.querySelector<HTMLElement>(IAB_BANNER_ROOT_SELECTOR);
 
-const iabOwnsFirstLayer = (snapshot: ConsentSnapshot): boolean =>
-	isIabPolicy(snapshot) && snapshot.firstLayer === 'choice';
+/**
+ * Whether the IAB banner owns the first layer: under an IAB policy, when the
+ * session owes a first-layer choice, or when the IAB module has to ask the
+ * visitor again (`askAgain`), though the session owes none.
+ */
+const iabOwnsFirstLayer = (
+	snapshot: ConsentSnapshot,
+	iabState: Readonly<KernelIABState> | null
+): boolean =>
+	isIabPolicy(snapshot) &&
+	(snapshot.firstLayer === 'choice' || iabState?.askAgain === true);
 
 /**
  * Show or hide the IAB banner to match the session snapshot.
@@ -514,7 +523,10 @@ const createClient = function createClient(
 							firstLayer?: string;
 						};
 						return (
-							iabOwnsFirstLayer(runtime.kernel.getSnapshot()) ||
+							iabOwnsFirstLayer(
+								runtime.kernel.getSnapshot(),
+								runtime.iab?.getState?.() ?? null
+							) ||
 							(isIabPolicy(sessionView.policy) &&
 								sessionView.firstLayer === 'choice')
 						);
@@ -1040,7 +1052,7 @@ const owesIABBanner = function owesIABBanner(
 	const snapshot = client.getConsent();
 	return (
 		currentClient() === client &&
-		iabOwnsFirstLayer(snapshot) &&
+		iabOwnsFirstLayer(snapshot, readClientIabState(client)) &&
 		snapshot.activeUI === 'banner' &&
 		iabBannerRoot() === null
 	);
@@ -1177,10 +1189,31 @@ export const boot = function boot(
 	attachBannerActions();
 
 	let iabReported = false;
+	// The IAB module has to ask the visitor again, and the session owes no
+	// first layer, so nothing else opens the banner. Once per ask: a visitor
+	// who closes it is asked on the next page load.
+	let openedToAskAgain = false;
+	const openWhenAskedAgain = (snap: ConsentSnapshot): void => {
+		const iabState = readClientIabState(client);
+		if (iabState?.askAgain !== true) {
+			openedToAskAgain = false;
+			return;
+		}
+		if (
+			openedToAskAgain ||
+			(snap.activeUI ?? 'none') !== 'none' ||
+			!iabSpotAnswers(snap, iabState)
+		) {
+			return;
+		}
+		openedToAskAgain = true;
+		client.runtime.kernel.set.activeUI('banner');
+	};
 	let unsubscribeIabState: (() => void) | undefined;
 	const bindIabHandle = (): void => {
 		unsubscribeIabState?.();
 		unsubscribeIabState = client.runtime.iab?.subscribe?.(() => {
+			openWhenAskedAgain(client.getConsent());
 			const snap = client.getConsent();
 			ensureIABPromptRendered(client, snap);
 			syncBannerVisibility(snap);
@@ -1189,6 +1222,7 @@ export const boot = function boot(
 	bindIabHandle();
 	const unsubscribeRuntimeIab = client.runtime.subscribe(() => {
 		bindIabHandle();
+		openWhenAskedAgain(client.getConsent());
 		const snap = client.getConsent();
 		ensureIABPromptRendered(client, snap);
 		syncBannerVisibility(snap);
@@ -1202,8 +1236,9 @@ export const boot = function boot(
 			}
 			return;
 		}
-		ensureIABPromptRendered(client, snapshot);
-		syncBannerVisibility(snapshot);
+		openWhenAskedAgain(snapshot);
+		ensureIABPromptRendered(client, client.getConsent());
+		syncBannerVisibility(client.getConsent());
 		const getSurfaces = sessionSurfaces.get(client);
 		if (getSurfaces) {
 			void (async () => (await getSurfaces())?.sync())();
