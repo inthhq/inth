@@ -463,6 +463,13 @@ export const createSessionIAB = function createSessionIAB(
 	let readyResolve: (() => void) | null = null;
 	let readyReject: ((error: unknown) => void) | null = null;
 	let readySettled = false;
+	/**
+	 * Why the last sync could not finish setting up, such as a CMP API that
+	 * failed to install. `whenReady()` reports it, and a later call retries.
+	 */
+	let installError: unknown;
+	/** Whether a `whenReady()` caller has been told of `installError`. */
+	let installErrorReported = false;
 	const readyPromise = new Promise<void>((resolve, reject) => {
 		readyResolve = resolve;
 		readyReject = reject;
@@ -909,6 +916,53 @@ export const createSessionIAB = function createSessionIAB(
 		return `${adapter ? JSON.stringify(adapter) : 'none'}|${stored?.output ?? ''}|${stored?.nativeInput ?? ''}|${gatesSignature(current)}`;
 	};
 
+	/** Drops the declared custom vendors whose id a listed vendor uses. */
+	const relistCustomVendors = (gvl: GlobalVendorList): void => {
+		const listed = withoutRegisteredIds(declaredCustomVendors, gvl);
+		if (
+			listed.length !== customVendors.length ||
+			listed.some((vendor, index) => vendor !== customVendors[index])
+		) {
+			customVendors = listed;
+			patchStore({ customVendors });
+		}
+	};
+
+	/**
+	 * Publishes the vendor list and the visitor's stored or blank state, then
+	 * waits for the provider list. The vendor list goes out first: a slow or
+	 * failing provider list must not hold back the banner, the vendor list or
+	 * the TC string.
+	 */
+	const publishForSession = async (
+		current: ConsentSession,
+		gvl: GlobalVendorList,
+		stored: ConsentSession['adapterRecords']['iab-tcf'],
+		sig: string,
+		seq: number
+	): Promise<void> => {
+		const providers = loadProvidersOnce();
+		if (sig !== lastSyncKey) {
+			if (stored?.output) {
+				await restoreStoredRecord(current, gvl, stored, sig, seq);
+			} else {
+				lastSyncKey = sig;
+				resetToUnconfirmed(gvl);
+			}
+			// This run set everything up, the CMP API included.
+			installError = undefined;
+			if (disposed || seq !== syncSeq) {
+				return;
+			}
+		}
+		await providers;
+		if (disposed || seq !== syncSeq) {
+			return;
+		}
+		applyLandedProviders(stored);
+		settleReady();
+	};
+
 	const syncFromSession = async (current: ConsentSession): Promise<void> => {
 		if (disposed || current.status === 'pending') {
 			return;
@@ -948,40 +1002,23 @@ export const createSessionIAB = function createSessionIAB(
 		}
 
 		narrowedGvl = gvl;
-		const listedCustomVendors = withoutRegisteredIds(
-			declaredCustomVendors,
-			gvl
-		);
-		if (
-			listedCustomVendors.length !== customVendors.length ||
-			listedCustomVendors.some(
-				(vendor, index) => vendor !== customVendors[index]
-			)
-		) {
-			customVendors = listedCustomVendors;
-			patchStore({ customVendors });
-		}
-		// The vendor list is published before the provider list answers: a
-		// slow or failing provider list must not hold back the banner, the
-		// vendor list or the TC string.
-		const providers = loadProvidersOnce();
-		if (sig !== lastSyncKey) {
-			if (stored?.output) {
-				await restoreStoredRecord(current, gvl, stored, sig, seq);
-			} else {
-				lastSyncKey = sig;
-				resetToUnconfirmed(gvl);
-			}
-			if (disposed || seq !== syncSeq) {
-				return;
+		relistCustomVendors(gvl);
+		try {
+			await publishForSession(current, gvl, stored, sig, seq);
+		} catch (error) {
+			// Setting up can throw, for one when a call a page queued on the
+			// stub throws as the CMP API replays it. Readiness reports it
+			// instead of leaving a rejection nobody hears.
+			// The error stands even when a newer run has started: setting up
+			// notifies the session, which starts one, and that run finds the
+			// state already published and does not set up again.
+			if (!disposed) {
+				installError = error;
+				if (seq === syncSeq) {
+					settleReady();
+				}
 			}
 		}
-		await providers;
-		if (disposed || seq !== syncSeq) {
-			return;
-		}
-		applyLandedProviders(stored);
-		settleReady();
 	};
 
 	const scheduleSync = (current: ConsentSession): void => {
@@ -1223,6 +1260,34 @@ export const createSessionIAB = function createSessionIAB(
 		}
 	};
 
+	/**
+	 * Waits until the module is set up. A failed setup is reported to the
+	 * first caller. A call after that retries it, and concurrent callers
+	 * share the attempt.
+	 */
+	const awaitSetup = async (): Promise<void> => {
+		if (
+			installError !== undefined &&
+			installErrorReported &&
+			!disposed &&
+			session
+		) {
+			installError = undefined;
+			installErrorReported = false;
+			lastSyncKey = '';
+			scheduleSync(session);
+		}
+		await readyPromise;
+		await activeSync;
+		if (installError !== undefined) {
+			installErrorReported = true;
+			throw new Error(
+				`Unable to load IAB privacy settings: ${installError instanceof Error ? installError.message : 'the consent API could not be set up'}`,
+				{ cause: installError }
+			);
+		}
+	};
+
 	let unregisterControls: (() => void) | undefined;
 
 	const handle: IABHandle = {
@@ -1410,6 +1475,8 @@ export const createSessionIAB = function createSessionIAB(
 				updateVendorCheck();
 				lastSyncKey = syncSignature(session, tcfAdapter);
 				ensureCmpApi(true, narrowedGvl);
+				// The save installs the CMP API when an earlier setup failed.
+				installError = undefined;
 				publishDisplayStatus();
 				cmpApi?.updateConsent(finalTcString, postNarrowed.consentData, true);
 				closeAskAgain();
@@ -1521,10 +1588,7 @@ export const createSessionIAB = function createSessionIAB(
 				listeners.delete(listener);
 			};
 		},
-		whenReady: async () => {
-			await readyPromise;
-			await activeSync;
-		},
+		whenReady: () => awaitSetup(),
 	};
 
 	if (options.kernel) {
