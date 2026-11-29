@@ -902,6 +902,9 @@ export const createQueueWorker = function createQueueWorker({
 		{ claim: Promise<string | null>; generation: number }
 	>();
 	let activeReplay: Promise<boolean> | null = null;
+	// The run after `activeReplay`, which every `replay()` made during it
+	// shares.
+	let followUpReplay: Promise<boolean> | null = null;
 	let activeOptOutReplay: Promise<boolean> | null = null;
 
 	const currentSubjectId = () => getSnapshot().subject?.subjectId;
@@ -1876,8 +1879,24 @@ export const createQueueWorker = function createQueueWorker({
 		hasEarlierOptOut,
 		reassignSubject,
 		replay(save) {
-			activeReplay ??= runSharedReplay(save);
-			return activeReplay;
+			const running = activeReplay;
+			if (running === null) {
+				activeReplay = runSharedReplay(save);
+				return activeReplay;
+			}
+			// The run in flight read the queue when it started, so an entry
+			// queued since needs one more run before this call can resolve.
+			followUpReplay ??= (async (): Promise<boolean> => {
+				try {
+					await running;
+				} catch {
+					// The follow-up runs whatever became of the run before it.
+				}
+				followUpReplay = null;
+				activeReplay ??= runSharedReplay(save);
+				return await activeReplay;
+			})();
+			return followUpReplay;
 		},
 		replayOptOuts(transports, onUnsupported) {
 			activeOptOutReplay ??= runSharedOptOutReplay(transports, onUnsupported);
