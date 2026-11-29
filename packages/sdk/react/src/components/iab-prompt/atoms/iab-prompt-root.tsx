@@ -3,17 +3,12 @@
 import type * as CoreTypes from '@inth/sdk/engine';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
 import styles from '@inth/sdk/ui/styles/components/iab-consent-banner';
-import {
-	forwardRef as createForwardRef,
-	useEffect,
-	useMemo,
-	useRef,
-} from 'react';
+import { forwardRef as createForwardRef, useMemo } from 'react';
 import type { CSSProperties, FC, HTMLAttributes, ReactNode } from 'react';
 
 import { ConsentTrackingContext } from '~/context/consent-tracking-context';
 import { LocalThemeContext } from '~/context/theme-context';
-import { useActiveUI, useSetActiveUI } from '~/hooks';
+import { useActiveUI } from '~/hooks';
 import { useFocusBlocking } from '~/hooks/use-focus-blocking';
 import { useIABConsentManager } from '~/hooks/use-iab-manager';
 import { useLateEntry } from '~/hooks/use-late-entry';
@@ -85,31 +80,12 @@ const IABConsentBannerRootChildren = createForwardRef<
 		ref
 	) => {
 		const activeUI = useActiveUI();
-		const setActiveUI = useSetActiveUI();
 		const { components } = useUIConfig();
 		const { iab } = useIABConsentManager();
 		const asksAgain = iab?.askAgain === true;
 		const matchesModel = useKernelSelector((snapshot) =>
 			matchesBannerModel(snapshot, models, asksAgain)
 		);
-		// The session owes no first layer when the IAB module asks again, so
-		// nothing else opens the banner. Once per ask: a visitor who closes it
-		// is asked on the next page load, not on every render.
-		const openedToAskAgain = useRef(false);
-		useEffect(() => {
-			if (!asksAgain) {
-				openedToAskAgain.current = false;
-				return;
-			}
-			if (
-				!openedToAskAgain.current &&
-				matchesModel &&
-				(activeUI ?? 'none') === 'none'
-			) {
-				openedToAskAgain.current = true;
-				setActiveUI('banner');
-			}
-		}, [activeUI, asksAgain, matchesModel, setActiveUI]);
 		const language = useKernelSelector(
 			(snapshot) =>
 				(snapshot.wording as { language?: string } | null | undefined)
