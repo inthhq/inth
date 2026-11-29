@@ -1,11 +1,12 @@
 /**
  * Output-only IAB GPP (`__gpp`) driver for a contract-2 policy-packs consent
  * session. Reads the resolved policy's `iab-gpp` adapter, rights, notices,
- * `allows()`, GPC signals, and (when `iab-tcf` also applies) the TC string —
- * never the contract-1 kernel rules.
+ * `allows()`, GPC signals, the purposes the policy ties to sale, sharing and
+ * targeted advertising, and (when `iab-tcf` also applies) the TC string.
+ * Never the contract-1 kernel rules.
  */
 
-import type { ConsentKernel } from '@inth/sdk-core';
+import type { AllConsentNames, ConsentKernel } from '@inth/sdk-core';
 import { onKernelSession } from '@inth/sdk-core/iab-support';
 import type { ConsentSession } from '@inth/sdk-core/session';
 
@@ -113,6 +114,126 @@ const isSessionGpcActive = function isSessionGpcActive(
 	);
 };
 
+type USOptOutActivity = 'sale' | 'share' | 'targeted-ads';
+
+/**
+ * The purposes a sale, sharing or targeted advertising opt-out falls back to
+ * where the policy ties that activity to no purpose, for example an ask-first
+ * policy shown to a US visitor. A visitor who has not permitted one of them
+ * is reported as opted out.
+ *
+ * Mirrors the California pack, which ties sale and sharing to measurement
+ * and marketing. Flagged for a legal read before release.
+ */
+const US_OPT_OUT_FALLBACK_PURPOSES: readonly AllConsentNames[] = [
+	'measurement',
+	'marketing',
+];
+
+type SessionPolicy = NonNullable<ConsentSession['policy']>;
+
+/** The operations whose first purpose is `purpose`. */
+const operationsServing = (
+	policy: SessionPolicy,
+	purpose: AllConsentNames
+): SessionPolicy['operations'] =>
+	policy.operations.filter((operation) => operation.purposes[0] === purpose);
+
+/**
+ * The purposes the policy ties to an activity: the purpose of every
+ * operation its packs give that activity, and of every target of a right
+ * over it. Where it ties none, the fallback purposes the policy has.
+ */
+const purposesTiedTo = function purposesTiedTo(
+	policy: SessionPolicy,
+	activity: USOptOutActivity
+): AllConsentNames[] {
+	const tied = new Set<AllConsentNames>();
+	for (const operation of policy.operations) {
+		const [purpose] = operation.purposes;
+		if (
+			purpose !== undefined &&
+			Object.values(operation.activitiesByPack).some((activities) =>
+				activities.includes(activity)
+			)
+		) {
+			tied.add(purpose);
+		}
+	}
+	for (const right of policy.rights) {
+		for (const target of right.targets) {
+			if (target.activity === activity) {
+				tied.add(target.purpose);
+			}
+		}
+	}
+	if (tied.size > 0) {
+		return [...tied];
+	}
+	return US_OPT_OUT_FALLBACK_PURPOSES.filter(
+		(purpose) => operationsServing(policy, purpose).length > 0
+	);
+};
+
+/**
+ * Why a gate is closed for want of the visitor's permission: they were never
+ * asked or never agreed, their agreement lapsed, or they refused. A gate
+ * closed for another reason, such as a notice not delivered yet, says
+ * nothing about what the visitor permitted.
+ */
+const NOT_PERMITTED_REASONS: ReadonlySet<string> = new Set([
+	'no-grant',
+	'grant-expired',
+	'grant-invalidated',
+	'objected',
+	'migrated-denial',
+	'right-exercised',
+	'signal-active',
+]);
+
+const withheld = (gate: ReturnType<ConsentSession['gates']['get']>): boolean =>
+	gate !== undefined &&
+	!gate.open &&
+	gate.reasons.some((reason) => NOT_PERMITTED_REASONS.has(reason.kind));
+
+/**
+ * Whether the visitor has permitted a purpose: the purpose's own gate is not
+ * withheld, or, in a policy that gates services only, no service with that
+ * purpose is.
+ */
+const hasPermitted = function hasPermitted(
+	session: ConsentSession,
+	policy: SessionPolicy,
+	purpose: AllConsentNames
+): boolean {
+	const own = session.gates.get(`purpose:${purpose}`);
+	if (own !== undefined) {
+		return !withheld(own);
+	}
+	return operationsServing(policy, purpose).every(
+		(operation) => !withheld(session.gates.get(operation.key))
+	);
+};
+
+/**
+ * Whether the visitor is opted out of an activity: they used the right over
+ * it, a GPC signal the policy honours is on, or they have not permitted a
+ * purpose the policy ties to it.
+ */
+const isOptedOutOf = function isOptedOutOf(
+	session: ConsentSession,
+	activity: USOptOutActivity
+): boolean {
+	const { policy } = session;
+	return (
+		!session.allows(activity) ||
+		(policy !== null &&
+			purposesTiedTo(policy, activity).some(
+				(purpose) => !hasPermitted(session, policy, purpose)
+			))
+	);
+};
+
 const resolveSessionUSSectionValues = function resolveSessionUSSectionValues(
 	definition: USSectionDefinition,
 	session: ConsentSession,
@@ -135,7 +256,7 @@ const resolveSessionUSSectionValues = function resolveSessionUSSectionValues(
 		MspaOptOutOptionMode: covered ? yesNo(mspaMode === 'opt-out-option') : 0,
 		MspaServiceProviderMode: covered ? yesNo(serviceProvider) : 0,
 		ProcessingNotice: yesNo(hasNotice),
-		SaleOptOut: serviceProvider ? 0 : yesNo(!session.allows('sale')),
+		SaleOptOut: serviceProvider ? 0 : yesNo(isOptedOutOf(session, 'sale')),
 		SaleOptOutNotice: serviceProvider ? 0 : yesNo(hasRight('sale')),
 		SensitiveDataLimitUseNotice: sensitiveNotice,
 		SensitiveDataLimitUseOptOut: hasRight('sensitive-use')
@@ -144,11 +265,11 @@ const resolveSessionUSSectionValues = function resolveSessionUSSectionValues(
 		SensitiveDataOptOutNotice: sensitiveNotice,
 		SensitiveDataProcessingOptOutNotice: sensitiveNotice,
 		SharingNotice: yesNo(hasNotice),
-		SharingOptOut: serviceProvider ? 0 : yesNo(!session.allows('share')),
+		SharingOptOut: serviceProvider ? 0 : yesNo(isOptedOutOf(session, 'share')),
 		SharingOptOutNotice: serviceProvider ? 0 : yesNo(hasRight('share')),
 		TargetedAdvertisingOptOut: serviceProvider
 			? 0
-			: yesNo(!session.allows('targeted-ads')),
+			: yesNo(isOptedOutOf(session, 'targeted-ads')),
 		TargetedAdvertisingOptOutNotice: serviceProvider
 			? 0
 			: yesNo(hasRight('targeted-ads')),
@@ -275,7 +396,13 @@ export const createSessionGPP = function createSessionGPP(
 		if (!hasGppAdapter(current.adapters)) {
 			return { applicableSections: [-1], sections: [] };
 		}
-		if (tcf && findTcfAdapter(current.adapters) !== null) {
+		if (findTcfAdapter(current.adapters) !== null) {
+			// An IAB TCF policy's framework is TCF. With `tcf: false` it gets
+			// no section at all: a US section would say "no opt-out, no notice"
+			// for a visitor the policy never offered one.
+			if (!tcf) {
+				return { applicableSections: [-1], sections: [] };
+			}
 			const tcString = currentTCString(current);
 			if (!tcString) {
 				return { applicableSections: [TCF_EU_SECTION_ID], sections: [] };

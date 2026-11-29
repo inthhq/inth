@@ -276,14 +276,6 @@ export interface RuntimeGPPOptions {
 	 * the IAB Multi-State Privacy Agreement.
 	 */
 	mspaMode?: 'opt-out-option' | 'service-provider';
-	/**
-	 * Override which categories opt the visitor out of sale, sharing and
-	 * targeted advertising when no opt-out record is held. Defaults to the
-	 * active policy's opt-out categories (`marketing` and `measurement` in
-	 * scope). A held opt-out record always reports opted out regardless of
-	 * this override.
-	 */
-	optOutCategories?: readonly AllConsentNames[];
 	/** Add the TCF EU section under an `iab` policy. Default: `true`. */
 	tcf?: boolean;
 }
