@@ -702,6 +702,7 @@ export const LivePreviewPage = () => {
 							<label className="grid gap-1 text-xs font-medium">
 								Language &amp; RTL
 								<select
+									aria-label="Language & RTL"
 									className="border-stroke-soft-200 bg-bg-white-0 text-text-strong-950 h-8 w-full rounded-lg border px-2 text-xs font-normal"
 									data-testid="showcase-language"
 									onChange={(event) =>

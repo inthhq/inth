@@ -559,7 +559,9 @@ const envelopeInputs = (
 	adapters: wireAdapters(policy.adapters),
 	agentOptOutRequiresSignedPermission:
 		policy.agentOptOutRequiresSignedPermission,
-	legalLinks: {},
+	legalLinks: {
+		privacyPolicy: '#notice-at-collection',
+	},
 	reaskAfter: policy.reaskAfter ?? undefined,
 	services: artifact.config.services.map((s) => {
 		const info = serviceInfo(s.id);

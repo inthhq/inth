@@ -10,7 +10,7 @@ export const editorialTheme: Theme = defineTheme({
 		surfaceHover: '#f3ecdf',
 		switchTrackActive: '#9a3412',
 		text: '#1c1917',
-		textMuted: '#78716c',
+		textMuted: '#5f5852',
 		textOnPrimary: '#faf6ef',
 	},
 	consentActions: {

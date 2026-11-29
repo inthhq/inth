@@ -292,7 +292,9 @@ export const startSandbox = async function startSandbox(
 					},
 					rules,
 				},
+		persistence: settings.isolated ? false : undefined,
 		projectUrl: backendURLFor(settings.scenario.id),
+		reloadOnConsentRevoked: false,
 		scripts,
 	});
 	let started = false;

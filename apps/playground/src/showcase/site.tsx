@@ -47,7 +47,10 @@ const VideoGate = () => (
 	<section className="grid gap-3">
 		<div className="flex flex-wrap items-baseline justify-between gap-2">
 			<h2 className="text-lg font-medium">Watch: pitching the Alpine 2P</h2>
-			<span className="text-text-sub-600 font-mono text-xs">
+			<span
+				className="text-text-sub-600 font-mono text-xs"
+				dir="ltr"
+			>
 				&lt;ConsentGate category=&quot;functionality&quot;&gt;
 			</span>
 		</div>
@@ -69,7 +72,10 @@ const MarketingPromoGate = () => (
 	<section className="grid gap-3">
 		<div className="flex flex-wrap items-baseline justify-between gap-2">
 			<h2 className="text-lg font-medium">Personalized gear recommendations</h2>
-			<span className="text-text-sub-600 font-mono text-xs">
+			<span
+				className="text-text-sub-600 font-mono text-xs"
+				dir="ltr"
+			>
 				&lt;ConsentGate category=&quot;marketing&quot;&gt;
 			</span>
 		</div>
@@ -460,9 +466,28 @@ export const ShowcaseSite = ({ sandbox }: { sandbox: Sandbox }) => {
 									focusGates={focusGates}
 									keys={keys}
 								/>
-								<footer className="border-stroke-soft-200 text-text-sub-600 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm">
-									<span>© Acme Outdoor</span>
-									<PrivacyChoicesLink />
+								<footer className="border-stroke-soft-200 text-text-sub-600 grid gap-4 border-t pt-4 text-sm">
+									{compact ? null : (
+										<section
+											className="border-stroke-soft-200 bg-bg-weak-50 grid gap-1 rounded-lg border p-4 text-xs"
+											data-testid="site-notice-at-collection"
+											id="notice-at-collection"
+										>
+											<h2 className="text-text-strong-950 font-medium">
+												Notice at Collection
+											</h2>
+											<p>
+												Acme Outdoor collects device identifiers, browsing
+												activity, and contact details for site measurement,
+												advertising, and embedded media. You can opt out of sale
+												or sharing at any time via Your Privacy Choices.
+											</p>
+										</section>
+									)}
+									<div className="flex flex-wrap items-center justify-between gap-3">
+										<span>© Acme Outdoor</span>
+										<PrivacyChoicesLink />
+									</div>
 								</footer>
 							</main>
 						</div>

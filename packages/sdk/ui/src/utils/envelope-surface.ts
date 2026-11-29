@@ -447,6 +447,35 @@ const SWITCH_KINDS = new Set([
 	'consent-step',
 ]);
 
+const deriveRowChecked = function deriveRowChecked(
+	control: SurfaceControl,
+	nested: readonly SurfaceRow[],
+	effectiveStaged: boolean | undefined
+): boolean {
+	const hasOperationChildren = nested.some(
+		(r) => r.control.kind === 'operation-switch'
+	);
+	const enabledChildren = nested.filter((r) => !r.disabled);
+	const effectiveChildren =
+		enabledChildren.length > 0 ? enabledChildren : nested;
+	const hasOps =
+		control.kind === 'purpose-switch' &&
+		hasOperationChildren &&
+		effectiveChildren.length > 0;
+	const allOpsOn = hasOps && effectiveChildren.every((r) => r.checked);
+	const allOpsOff = hasOps && effectiveChildren.every((r) => !r.checked);
+	if (effectiveStaged === undefined) {
+		if (!hasOps) {
+			return controlInitiallyChecked(control);
+		}
+		return allOpsOn || (control.value === true && !allOpsOff);
+	}
+	if (hasOps && effectiveStaged && allOpsOff) {
+		return false;
+	}
+	return effectiveStaged;
+};
+
 /**
  * Purpose rows with their nested operation, separate and consent-step rows,
  * in envelope order. `draft` holds values staged with `session.set`.
@@ -474,21 +503,8 @@ export const surfaceRows = function surfaceRows(
 		const needsGuardian =
 			control.kind === 'consent-step' && control.actor === 'guardian';
 		const nested = (children.get(control.id) ?? []).map(row);
-		// A purpose with per-operation switches is preselected only because
-		// every operation under it is, so it shows on exactly while each of
-		// them still does: a staged edit below moves it too.
-		const operations = nested.filter(
-			(r) => r.control.kind === 'operation-switch'
-		);
-		const shown =
-			control.kind === 'purpose-switch' &&
-			control.value === 'unanswered' &&
-			control.preselected === true &&
-			operations.length > 0
-				? operations.every((r) => r.checked)
-				: controlInitiallyChecked(control);
 		return {
-			checked: effectiveStaged ?? shown,
+			checked: deriveRowChecked(control, nested, effectiveStaged),
 			children: nested,
 			control,
 			disabled: control.disabled === true || needsGuardian,

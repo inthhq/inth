@@ -181,12 +181,50 @@ export const useConsentGateCopy = function useConsentGateCopy(
 	}, [category, kernelTranslations, translations]);
 };
 
+const operationHasTarget = (
+	operation: string
+): { service: string; operation?: string } => {
+	const slash = operation.indexOf('/');
+	return slash === -1
+		? { service: operation }
+		: {
+				operation: operation.slice(slash + 1),
+				service: operation.slice(0, slash),
+			};
+};
+
 export const useConsentGate = function useConsentGate(
 	category: AllConsentNames
 ): UseConsentGateResult {
 	const kernelAllowed = useCategoryAllowed(category);
-	const session = useSessionSurface()?.session;
-	const isAllowed = session ? session.has(category) : kernelAllowed;
+	const surface = useSessionSurface();
+	const session = surface?.session;
+	let isAllowed: boolean;
+	if (session) {
+		if (session.has(category)) {
+			isAllowed = true;
+		} else {
+			// Under per-operation granularity (e.g. `vendors: 'choice'`),
+			// `accept-all` and individual operation toggles open the operation
+			// gates under `purpose:${category}` rather than the synthetic
+			// `purpose:${category}` gate. Allow the category gate when every
+			// operation switch under that purpose is open.
+			const purposeOps =
+				surface.envelope?.controls.filter(
+					(c) =>
+						c.kind === 'operation-switch' &&
+						c.parent === `purpose:${category}` &&
+						c.operation !== undefined
+				) ?? [];
+			isAllowed =
+				purposeOps.length > 0 &&
+				purposeOps.every((c) =>
+					session.has(operationHasTarget(c.operation as string))
+				);
+		}
+	} else {
+		isAllowed = kernelAllowed;
+	}
 	const isHydrated = useIsHydrated();
 	const registerConsentCategories = useRegisterConsentCategories();
 	const setActiveUI = useSetActiveUI();
