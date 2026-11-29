@@ -228,6 +228,7 @@ export const createConsentRoute = function createConsentRoute<
 				source ??= resolveConsentSource(options).server.route;
 				const init = await policies.serve(request, path, {
 					fetch: options.fetch,
+					manifestUrl: source.manifestUrl,
 					projectUrl: source.projectUrl,
 					snapshot: isV3Manifest(source.manifest) ? source.manifest : undefined,
 					territory: consentTerritoryFromRequest(request.headers),
