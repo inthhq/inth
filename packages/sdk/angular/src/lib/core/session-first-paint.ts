@@ -20,7 +20,12 @@ import type {
 	KernelOverrides,
 } from '@inth/sdk/engine';
 import type { FirstPaint, V2View } from '@inth/sdk/session';
-import { firstPaintPayload, toClientPolicy } from '@inth/sdk/session';
+import {
+	firstPaintGateView,
+	firstPaintHas,
+	firstPaintPayload,
+	toClientPolicy,
+} from '@inth/sdk/session';
 import { pendingBootSnapshot } from '@inth/sdk/surface-state';
 import type {
 	ControllerSession,
@@ -106,9 +111,26 @@ export const bootToFirstPaintPayload = function bootToFirstPaintPayload(
 		nextChangeAt: boot.nextChangeAt,
 		open: [...boot.open],
 		operations: [...boot.operations],
+		registration: boot.init.resolution.registration,
 	};
 	if (boot.experiment) {
 		payload.experiment = boot.experiment;
+	}
+	if (boot.init.policy.adapters?.length) {
+		payload.surface = {
+			envelope: {},
+			view: {
+				legalLinks: {},
+				policy: {
+					adapters: boot.init.policy.adapters.map((adapter) => ({
+						kind: adapter.kind,
+						version: adapter.version,
+					})),
+					notices: [],
+				},
+				wording: {},
+			},
+		};
 	}
 	return payload;
 };
@@ -126,38 +148,7 @@ export const hasInFirstPaint = function hasInFirstPaint(
 	boot: SessionFirstPaintBoot,
 	target: HasTarget | HasCondition<AllConsentNames>
 ): boolean {
-	const open = new Set(boot.open);
-	const evalTarget = (
-		node: HasTarget | HasCondition<AllConsentNames>
-	): boolean => {
-		if (typeof node === 'string') {
-			return open.has(`purpose:${node}`);
-		}
-		if (!node || typeof node !== 'object') {
-			return false;
-		}
-		if ('service' in node) {
-			if ('operation' in node && typeof node.operation === 'string') {
-				return open.has(`${node.service}/${node.operation}`);
-			}
-			const prefix = `${node.service}/`;
-			const matching = boot.operations.filter(
-				(op) => op === node.service || op.startsWith(prefix)
-			);
-			return matching.length > 0 && matching.every((op) => open.has(op));
-		}
-		if ('and' in node && Array.isArray(node.and)) {
-			return node.and.every(evalTarget);
-		}
-		if ('or' in node && Array.isArray(node.or)) {
-			return node.or.some(evalTarget);
-		}
-		if ('not' in node) {
-			return !evalTarget(node.not);
-		}
-		return false;
-	};
-	return evalTarget(target);
+	return firstPaintHas(bootToFirstPaintPayload(boot), target);
 };
 
 /** Builds the `ConsentSnapshot` shape from a server first-paint boot. */
@@ -285,6 +276,7 @@ export const createFirstPaintSession = function createFirstPaintSession(
 		boot.envelope.firstLayer === boot.firstLayer
 			? boot.envelope
 			: { ...boot.envelope, firstLayer: boot.firstLayer };
+	const gateView = firstPaintGateView(bootToFirstPaintPayload(boot));
 
 	return {
 		acknowledge: refused,
@@ -294,8 +286,8 @@ export const createFirstPaintSession = function createFirstPaintSession(
 		dismiss: refused,
 		envelope,
 		has: (target) =>
-			hasInFirstPaint(
-				boot,
+			firstPaintHas(
+				gateView,
 				target as HasTarget | HasCondition<AllConsentNames>
 			),
 		markDelivered: noop,

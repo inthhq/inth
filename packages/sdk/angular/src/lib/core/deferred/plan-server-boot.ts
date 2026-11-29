@@ -7,14 +7,12 @@
  * @internal
  */
 
-import {
-	isPlainScript,
-	isRunnableNow,
-} from '@inth/sdk/surface-actions/plain-scripts';
+import { firstPaintGateView, isFirstPaintScriptOpen } from '@inth/sdk/session';
+import { isPlainScript } from '@inth/sdk/surface-actions/plain-scripts';
 
 import type { InthResolvedOptions } from '../inth-options';
 import { isIABConfigured } from '../lazy-create-iab';
-import { firstPaintToSnapshot } from '../session-first-paint';
+import { bootToFirstPaintPayload } from '../session-first-paint';
 import type { SessionFirstPaintBoot } from '../session-first-paint';
 import type { ConsentBoot } from './consent-boot.model';
 
@@ -49,17 +47,12 @@ export const canDeferEngine = function canDeferEngine(
 	) {
 		return false;
 	}
-	if (boot.firstLayer === 'none') {
-		const snapshot = firstPaintToSnapshot(boot, {
-			consentCategories: options.consentCategories,
-			overrides: options.overrides,
-		});
+	if (boot.firstLayer === 'none' && options.scripts?.length) {
+		const view = firstPaintGateView(bootToFirstPaintPayload(boot));
 		const serverStart = options.scriptLoader?.serverStart !== false;
-		return !options.scripts?.some(
+		return !options.scripts.some(
 			(script) =>
-				isRunnableNow(script, {
-					effectivePermissions: snapshot.effectivePermissions,
-				}) &&
+				isFirstPaintScriptOpen(script, view) &&
 				!isPlainScript(script) &&
 				!(serverStart && script.serverStart && script.src)
 		);

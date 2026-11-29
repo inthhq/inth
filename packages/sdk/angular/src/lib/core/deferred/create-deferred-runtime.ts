@@ -18,7 +18,12 @@ import type { ConsentRuntimeIABHandle } from '@inth/sdk/runtime';
 import { importChunk } from '@inth/sdk/runtime/import-chunk';
 import { EARLY_TAP_STYLE_ID } from '@inth/sdk/runtime/page-globals';
 import { createStandInKernel } from '@inth/sdk/runtime/stand-in-kernel';
-import { RECORD_V4_KEY } from '@inth/sdk/session';
+import {
+	firstPaintGateView,
+	firstPaintHas,
+	isFirstPaintScriptOpen,
+	RECORD_V4_KEY,
+} from '@inth/sdk/session';
 import { startPlainScripts } from '@inth/sdk/surface-actions/plain-scripts';
 import {
 	allConsentNames,
@@ -28,7 +33,10 @@ import {
 
 import type { OwnedSessionRuntime } from '../create-owned-runtime';
 import type { InthResolvedOptions } from '../inth-options';
-import { firstPaintToSnapshot } from '../session-first-paint';
+import {
+	bootToFirstPaintPayload,
+	firstPaintToSnapshot,
+} from '../session-first-paint';
 import type { ConsentBoot } from './consent-boot.model';
 import {
 	DIALOG_ROOT,
@@ -353,13 +361,29 @@ export const createDeferredRuntime = function createDeferredRuntime(
 				return;
 			}
 			const current = handle.kernel.getSnapshot();
-			if (current.activeUI === 'none') {
+			if (current.activeUI === 'none' && boot.fp) {
 				const { nonce, scripts } = options.options();
-				startPlainScripts(
-					scripts ?? [],
-					{ effectivePermissions: current.effectivePermissions },
-					nonce
-				);
+				if (scripts?.length) {
+					const view = firstPaintGateView(bootToFirstPaintPayload(boot.fp));
+					const runnable = scripts.filter((script) =>
+						isFirstPaintScriptOpen(script, view)
+					);
+					if (runnable.length > 0) {
+						startPlainScripts(
+							runnable,
+							{
+								effectivePermissions: {
+									experience: firstPaintHas(view, 'experience'),
+									functionality: firstPaintHas(view, 'functionality'),
+									marketing: firstPaintHas(view, 'marketing'),
+									measurement: firstPaintHas(view, 'measurement'),
+									necessary: firstPaintHas(view, 'necessary'),
+								},
+							},
+							nonce
+						);
+					}
+				}
 			}
 			stopSchedule = (options.schedule ?? scheduleDeferredEngine)(() => {
 				requestEngine();
