@@ -160,8 +160,14 @@ export const video = (page: Page) =>
 /** The persistent control that reopens the preference dialog. */
 export const privacySettings = (page: Page) =>
 	page
-		.getByRole('button', { name: /^privacy settings$/iu })
-		.or(page.getByRole('link', { name: /^privacy settings$/iu }))
+		.getByRole('button', {
+			name: /^(?:privacy settings|your privacy choices)$/iu,
+		})
+		.or(
+			page.getByRole('link', {
+				name: /^(?:privacy settings|your privacy choices)$/iu,
+			})
+		)
 		.first();
 
 /**
@@ -221,10 +227,19 @@ export const closePreferences = async function closePreferences(
 	await expect.poll(() => save.isVisible()).toBe(false);
 };
 
+const categoryLabelPattern = (category: string): RegExp =>
+	category.toLowerCase() === 'measurement'
+		? /(?:measurement|analytics)/iu
+		: new RegExp(category, 'iu');
+
 export const categoryControl = (page: Page, category: string) => {
-	const name = new RegExp(category, 'iu');
+	const id = category.toLowerCase();
+	const name = categoryLabelPattern(category);
 	return page
-		.getByRole('checkbox', { name })
+		.getByTestId(`consent-dialog-category-switch-${id}`)
+		.or(page.getByTestId(`consent-banner-category-switch-${id}`))
+		.or(page.getByTestId(`consent-widget-switch-purpose:${id}`))
+		.or(page.getByRole('checkbox', { name }))
 		.or(page.getByRole('switch', { name }))
 		.first();
 };
