@@ -123,6 +123,8 @@ export default defineConfig({
 			'.repos/**',
 			'.tmp-bun/**',
 			'apps/shadcn-registry/vendor/**',
+			// A copy of XState's compact FSM, kept as upstream wrote it.
+			'packages/sdk/core/src/vendor/**',
 			// Injected verbatim into WebView pages, where page script may have
 			// replaced built-ins first. They avoid iterators and destructuring on
 			// purpose; see "WebView consent" in packages/native-protocol/CONTRACT.md.

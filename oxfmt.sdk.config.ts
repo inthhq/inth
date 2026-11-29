@@ -14,6 +14,8 @@ export const fmtConfig: FormatConfig = {
 		// Registry sources and vendored shadcn ui keep upstream shadcn formatting.
 		'apps/shadcn-registry/registry/**',
 		'apps/shadcn-registry/vendor/**',
+		// A copy of XState's compact FSM, kept as upstream wrote it.
+		'packages/sdk/core/src/vendor/**',
 		'packages/sdk/ui/types/**',
 		// A copy of the backend's document, replaced whole when it changes.
 		'packages/sdk/schema/vendor/backend-openapi/openapi.json',
