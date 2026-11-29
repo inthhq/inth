@@ -400,18 +400,28 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	const refusedIds = new Set<string>();
 	/** When each script resolved from a signed registry entry stops being valid. */
 	const signatureExpiry = new WeakMap<Script, number>();
+const REMOTE_SCRIPT_SYMBOL = Symbol.for('inth.remoteScript');
+const markRemoteScript = (script: Script): void => {
+	Object.defineProperty(script, REMOTE_SCRIPT_SYMBOL, {
+		configurable: true,
+		enumerable: false,
+		value: true,
+	});
+};
+
 	/** Resolve a list and keep what it holds back; returns what mounts. */
 	const resolveSources = (scripts: readonly Script[]): Script[] => {
 		const resolved = withSources(scripts);
-		// A copy pointed at its source keeps the catalogue's loader rule.
+		// A copy pointed at its source keeps the catalogue's loader rule and remote marker.
 		const contractTwo = tools.contractTwo();
-		if (contractTwo) {
-			const byId = new Map(scripts.map((script) => [script.id, script]));
-			for (const copy of resolved.scripts) {
-				const from = byId.get(copy.id);
-				if (from !== undefined && from !== copy) {
-					contractTwo.inheritLoaderRule(from, copy);
+		const byId = new Map(scripts.map((script) => [script.id, script]));
+		for (const copy of resolved.scripts) {
+			const from = byId.get(copy.id);
+			if (from !== undefined && from !== copy) {
+				if (remoteObjects.has(from)) {
+					markRemoteScript(copy);
 				}
+				contractTwo?.inheritLoaderRule(from, copy);
 			}
 		}
 		// Only a site that requires signatures refuses an expired one, so
@@ -1156,6 +1166,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			category: fresh.category as NonNullable<Script['category']>,
 		};
 		remoteObjects.add(kept);
+		markRemoteScript(kept);
 		copiedFrom.set(kept, copyRoot(earlier));
 		const key = sharedKeys.get(earlier);
 		if (key !== undefined) {
@@ -1182,6 +1193,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 					sharedKeys.set(fresh, manifest);
 					heldKeys.add(manifest);
 					remoteObjects.add(fresh);
+					markRemoteScript(fresh);
 					remoteEntryIds.set(fresh, entry.id);
 					script = keepStarted(cached?.script, fresh);
 				} else {

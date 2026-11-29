@@ -40,7 +40,7 @@ export const createBrowserRuntime = function createBrowserRuntime(
 		createNetworkBlocker,
 		createScriptLoader,
 		createWindowDebug,
-		loadManifestRuntime: loadManifestsFile,
+		loadManifestRuntime: () => loadManifestsFile(runtimeOptions.nonce),
 		mountIAB: mountRuntimeIAB,
 		watchRevocationReload,
 	});

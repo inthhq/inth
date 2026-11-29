@@ -50,7 +50,11 @@ import {
 	inferConsentCategories,
 	normalizeKernelUser,
 } from './runtime-options.model';
-import { rememberScriptRegistry, scriptRegistry } from './script-registry';
+import {
+	rememberScriptRegistry,
+	remoteScripts,
+	scriptRegistry,
+} from './script-registry';
 import {
 	stringifyRuntimeError,
 	wireRuntimeCallbacks,
@@ -358,13 +362,15 @@ export const buildSessionRuntime = function buildSessionRuntime(
 				},
 				callsInit
 			);
-			if (options.scripts && options.scripts.length > 0) {
+			const remote = remoteScripts(options, modules);
+			if ((options.scripts && options.scripts.length > 0) || remote) {
 				loader = modules.createScriptLoader({
 					kernel,
 					nonce: options.nonce,
 					onDebug: options.scriptLoader?.onDebug,
 					registry,
-					scripts: options.scripts,
+					remote,
+					scripts: options.scripts ?? [],
 					sources: options.scriptLoader?.sources,
 				});
 				const mounted = loader;

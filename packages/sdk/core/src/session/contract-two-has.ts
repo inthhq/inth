@@ -17,7 +17,7 @@ import {
 } from '../modules/iframe-blocker/contract-two';
 import { registerFrameGates } from '../modules/iframe-blocker/gates';
 import { registerRuleGate } from '../modules/network-blocker/gates';
-import { scriptDeclaration } from '../modules/script-loader/contract-two';
+import { contractTwoScriptGate } from '../modules/script-loader/contract-two';
 import { isTagAllowedUnderPolicy } from '../modules/tag-gate';
 import { registerHasAnswer } from './contract-two-gates';
 import type { ContractTwoHas } from './contract-two-gates';
@@ -44,7 +44,9 @@ export const registerContractTwoHas = function registerContractTwoHas(
 		frameOpen,
 		inheritLoaderRule: inheritCatalogueLoaderRule,
 		script: (script, snapshot) =>
-			declaration(scriptDeclaration(script), snapshot),
+			contractTwoScriptGate(script, snapshot, (condition, leafKey) =>
+				gateHas({ ...snapshotSource(snapshot), leafKey }, condition)
+			),
 		scriptTag: isTagAllowedUnderPolicy,
 	});
 	registerFrameGates({ reconcileFrame, watchFrames });

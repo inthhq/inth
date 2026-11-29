@@ -6,8 +6,15 @@
 import { warnInDevelopment } from '../../libs/is-production';
 import type { Script } from '../../libs/script-loader/script.model';
 import { loaderRuleOf } from '../catalogue-rule';
-import { iabNeedsFrom } from '../gate-key';
-import type { GateDeclaration } from '../gate-key';
+import { declarationGate, iabNeedsFrom, purposeKey } from '../gate-key';
+import type { DeclarationGate, GateDeclaration, KeySource } from '../gate-key';
+import { categoryConditionNames } from './category-condition';
+
+/** Non-enumerable marker set by the script loader on scripts built from `scriptRegistry.load`. */
+const REMOTE_SCRIPT_SYMBOL = Symbol.for('inth.remoteScript');
+
+const isRemoteScript = (script: Script): boolean =>
+	(script as unknown as Record<symbol, unknown>)[REMOTE_SCRIPT_SYMBOL] === true;
 
 /** What decides the gate of a script that sets `alwaysLoad`, as `operationKeyOf` reads it. */
 const alwaysLoadGate = function alwaysLoadGate(script: Script): string {
@@ -27,6 +34,13 @@ const alwaysLoadGate = function alwaysLoadGate(script: Script): string {
 
 const warned = new Set<string>();
 
+const warnOnce = (message: string): void => {
+	if (!warned.has(message)) {
+		warned.add(message);
+		warnInDevelopment(message);
+	}
+};
+
 /**
  * What a script gates on. Its loader rule comes from the catalogue only;
  * see `../catalogue-rule`. A script that sets `alwaysLoad` is reported
@@ -36,11 +50,9 @@ export const scriptDeclaration = function scriptDeclaration(
 	script: Script
 ): GateDeclaration {
 	if (script.alwaysLoad) {
-		const message = `[inth] Script "${script.id}" sets alwaysLoad, which contract 2 ignores: it gates on ${alwaysLoadGate(script)}. Name the operation that may run before a choice instead.`;
-		if (!warned.has(message)) {
-			warned.add(message);
-			warnInDevelopment(message);
-		}
+		warnOnce(
+			`[inth] Script "${script.id}" sets alwaysLoad, which contract 2 ignores: it gates on ${alwaysLoadGate(script)}. Name the operation that may run before a choice instead.`
+		);
 	}
 	return {
 		alwaysLoad: script.alwaysLoad,
@@ -52,4 +64,66 @@ export const scriptDeclaration = function scriptDeclaration(
 		service: script.service,
 		vendor: script.vendor,
 	};
+};
+
+/**
+ * Evaluates the contract-2 gate for `script`. Remote scripts (`scriptRegistry.load`)
+ * gate on their declared service when the policy defines one, otherwise map their
+ * category condition to the policy's purpose gates. A remote integration whose
+ * category condition cannot be mapped to a gate under the active policy stays
+ * closed and reports a development warning.
+ */
+export const contractTwoScriptGate = function contractTwoScriptGate(
+	script: Script,
+	snapshot: KeySource & {
+		readonly externalPermissions?: unknown;
+		readonly session?: { readonly held?: boolean } | null;
+	},
+	treeHas: Parameters<typeof declarationGate>[2]
+): DeclarationGate {
+	if (!isRemoteScript(script)) {
+		return declarationGate(scriptDeclaration(script), snapshot, treeHas);
+	}
+	const decl = scriptDeclaration(script);
+	const externalOnly =
+		snapshot.policy === null &&
+		snapshot.externalPermissions !== undefined &&
+		(snapshot.gates?.size ?? 0) > 0;
+	if (
+		(snapshot.policy === null && !externalOnly) ||
+		snapshot.session?.held === true
+	) {
+		return { gate: null, open: false, operation: null };
+	}
+	if (
+		script.service !== undefined ||
+		(script.vendor !== undefined && snapshot.gates?.has(script.vendor))
+	) {
+		return declarationGate(decl, snapshot, treeHas);
+	}
+	const names = categoryConditionNames(script.category);
+	const allMapped =
+		names !== null &&
+		names.length > 0 &&
+		names.every((name) => {
+			const key = purposeKey(name, snapshot);
+			return key !== null && snapshot.gates?.has(key) === true;
+		});
+	if (!allMapped) {
+		if (snapshot.policy !== null) {
+			warnOnce(
+				`[inth] Remote script "${script.id}" category condition (${JSON.stringify(script.category)}) cannot be mapped to a gate under the active policy, so it does not load.`
+			);
+		}
+		return { gate: null, open: false, operation: null };
+	}
+	return declarationGate(
+		{
+			category: script.category,
+			iab: decl.iab,
+			load: decl.load,
+		},
+		snapshot,
+		treeHas
+	);
 };

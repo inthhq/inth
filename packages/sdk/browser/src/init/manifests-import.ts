@@ -29,18 +29,19 @@ const own =
  * another release; the loader then reports that remote scripts do not load.
  * @internal
  */
-export const loadManifestsFile =
-	async function loadManifestsFile(): Promise<RemoteManifestRuntime> {
-		const src = partSrc('manifests', own, own?.src);
-		if (!src) {
-			throw new Error('inth.manifests.js has no URL');
-		}
-		const nonce = own ? readNonce(own) : undefined;
-		const file = await loadPartFile<ManifestsFile>(MANIFESTS_KEY, src, nonce);
-		if (!file) {
-			throw new Error(
-				`inth.manifests.js did not load from ${src}, or is from another release`
-			);
-		}
-		return file;
-	};
+export const loadManifestsFile = async function loadManifestsFile(
+	configuredNonce?: string
+): Promise<RemoteManifestRuntime> {
+	const src = partSrc('manifests', own, own?.src);
+	if (!src) {
+		throw new Error('inth.manifests.js has no URL');
+	}
+	const nonce = configuredNonce ?? (own ? readNonce(own) : undefined);
+	const file = await loadPartFile<ManifestsFile>(MANIFESTS_KEY, src, nonce);
+	if (!file) {
+		throw new Error(
+			`inth.manifests.js did not load from ${src}, or is from another release`
+		);
+	}
+	return file;
+};
