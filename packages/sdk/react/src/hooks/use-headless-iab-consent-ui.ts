@@ -78,8 +78,10 @@ export const useHeadlessIABConsentUI =
 		const kernel = useKernel();
 		const iabContext = useContext(IABContext);
 		const isTcfPolicy = useKernelSelector(isSessionIABPolicy);
+		const asksAgain = iab?.askAgain === true;
 		const iabOwnsBanner = useKernelSelector(
-			(snap) => isSessionIABPolicy(snap) && snap.firstLayer === 'choice'
+			(snap) =>
+				isSessionIABPolicy(snap) && (snap.firstLayer === 'choice' || asksAgain)
 		);
 		const bannerSummary = useMemo(() => resolveIABBannerSummary(iab), [iab]);
 
