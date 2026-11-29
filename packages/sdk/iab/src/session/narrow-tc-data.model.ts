@@ -48,6 +48,54 @@ const isCategoryGateOpen = (
 	return false;
 };
 
+/** Why a gate closes when the grant behind it no longer stands. */
+const LAPSED_REASONS: ReadonlySet<string> = new Set([
+	'grant-expired',
+	'grant-invalidated',
+]);
+
+const gateLapsed = (gate: SnapshotGate | undefined): boolean =>
+	gate !== undefined &&
+	!gate.open &&
+	gate.reasons.some((reason) => LAPSED_REASONS.has(reason.kind));
+
+/**
+ * Whether a consented TCF purpose sits under a category whose grant has
+ * lapsed: it expired, or the policy invalidated it.
+ *
+ * A lapse differs from a refusal. The visitor did not narrow their choice;
+ * the whole confirmation behind the TC string stopped standing, with its
+ * vendor consents, legitimate interests and special-feature opt-ins. The
+ * string is withdrawn whole, not narrowed by purpose.
+ */
+export const consentLapsed = function consentLapsed(
+	purposeConsents: Readonly<Record<number, boolean>>,
+	gates: ReadonlyMap<string, SnapshotGate>,
+	policy?: Pick<ClientPolicy, 'grantGranularity' | 'operations'> | null
+): boolean {
+	for (const [key, value] of Object.entries(purposeConsents)) {
+		const category = value === true ? categoryForTcfPurpose(Number(key)) : null;
+		if (category === null) {
+			continue;
+		}
+		if (gateLapsed(gates.get(`purpose:${category}`))) {
+			return true;
+		}
+		if (
+			policy?.grantGranularity[category] === 'operation' &&
+			policy.operations.some(
+				(op) =>
+					!op.synthetic &&
+					op.purposes.includes(category) &&
+					gateLapsed(gates.get(op.key))
+			)
+		) {
+			return true;
+		}
+	}
+	return false;
+};
+
 /**
  * Sets any TCF purpose whose Inth category gate is closed to `false`.
  * Reports `narrowed: true` when at least one consented purpose was cleared.
@@ -119,6 +167,29 @@ export const narrowAdditionalConsent = function narrowAdditionalConsent(
 	});
 };
 
+/**
+ * Drops providers Google no longer lists from a stored AC string, consented
+ * and disclosed alike. `listed` is the provider list as it loaded now;
+ * without one the string is returned as it is.
+ */
+export const pruneAdditionalConsent = function pruneAdditionalConsent(
+	acString: string | undefined,
+	listed: readonly { id: number }[] | undefined
+): string | undefined {
+	if (!acString || listed === undefined) {
+		return acString;
+	}
+	const decoded = decodeAdditionalConsent(acString);
+	if (!decoded) {
+		return undefined;
+	}
+	const ids = new Set(listed.map((provider) => provider.id));
+	return encodeAdditionalConsent({
+		consented: decoded.consented.filter((id) => ids.has(id)),
+		disclosed: decoded.disclosed.filter((id) => ids.has(id)),
+	});
+};
+
 const toStringMap = (
 	record: Readonly<Record<number, boolean>>
 ): Record<string, boolean> =>
@@ -130,6 +201,10 @@ const toStringMap = (
  * Decodes `tcString` and narrows it against `gates`. When any consented purpose
  * has a closed category gate, re-encodes a matching TC string so callers never
  * receive more consent than the engine allows.
+ *
+ * `lapsed` reports that the consent behind the string expired or was
+ * invalidated ({@link consentLapsed}). Nothing is re-encoded then: the caller
+ * withdraws the string. `consentData` is the string as stored.
  */
 export const narrowStoredTCString = async function narrowStoredTCString(
 	tcString: string,
@@ -141,6 +216,7 @@ export const narrowStoredTCString = async function narrowStoredTCString(
 	tcString: string;
 	consentData: TCFConsentData;
 	narrowed: boolean;
+	lapsed: boolean;
 }> {
 	const decoded = await decodeTCString(tcString);
 	const rawConsentData: TCFConsentData = {
@@ -152,13 +228,21 @@ export const narrowStoredTCString = async function narrowStoredTCString(
 		vendorLegitimateInterests: toStringMap(decoded.vendorLegitimateInterests),
 		vendorsDisclosed: toStringMap(decoded.vendorsDisclosed),
 	};
+	if (consentLapsed(rawConsentData.purposeConsents, gates, policy)) {
+		return {
+			consentData: rawConsentData,
+			lapsed: true,
+			narrowed: false,
+			tcString,
+		};
+	}
 	const { consentData, narrowed } = narrowTCFConsentData(
 		rawConsentData,
 		gates,
 		policy
 	);
 	if (!narrowed) {
-		return { consentData, narrowed: false, tcString };
+		return { consentData, lapsed: false, narrowed: false, tcString };
 	}
 	const reencoded = await generateTCString(consentData, gvl, {
 		cmpId: config.cmpId ?? decoded.cmpId,
@@ -167,5 +251,5 @@ export const narrowStoredTCString = async function narrowStoredTCString(
 		publisherCountryCode:
 			config.publisherCountryCode ?? decoded.publisherCountryCode ?? 'US',
 	});
-	return { consentData, narrowed: true, tcString: reencoded };
+	return { consentData, lapsed: false, narrowed: true, tcString: reencoded };
 };

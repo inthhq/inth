@@ -53,6 +53,7 @@ import {
 } from '../tcf/initialize-iab-stub';
 import {
 	copyPublisherRestrictionInput,
+	sameListedRestrictions,
 	validatePublisherRestrictions,
 } from '../tcf/publisher-restrictions.model';
 import {
@@ -66,6 +67,7 @@ import {
 	narrowAdditionalConsent,
 	narrowStoredTCString,
 	narrowTCFConsentData,
+	pruneAdditionalConsent,
 } from './narrow-tc-data.model';
 import { registerSessionTCFReader } from './session-tcf-registry';
 import { findTcfAdapter } from './tcf-adapter-options.model';
@@ -360,6 +362,9 @@ export const createSessionIAB = function createSessionIAB(
 	let session: ConsentSession | null = options.session ?? null;
 	let cmpApi: CMPApi | null = null;
 	let cmpApiKey = '';
+	/** The display status last given to a CMP API, and which API it was. */
+	let displayStatus: DisplayStatus | null = null;
+	let displayStatusOn: CMPApi | null = null;
 	let tcfAdapter: PolicyTcfAdapterOptions | null = null;
 	let activeCmpId = isValidCmpId(options.cmpId) ? options.cmpId : 0;
 	let activeCmpVersion = options.cmpVersion ?? CMP_VERSION_NUMBER;
@@ -383,6 +388,13 @@ export const createSessionIAB = function createSessionIAB(
 	let syncSeq = 0;
 	let saving = 0;
 	let deferredSync = false;
+	/** The stored TC string the visitor was last asked again about. */
+	let askedAgainFor = '';
+	/**
+	 * This handle opened the banner for changed restrictions. The session owes
+	 * no prompt, so nothing else closes it: the next save does.
+	 */
+	let openedForRestrictions = false;
 	let activeSync: Promise<void> = Promise.resolve();
 	let unregisterVendorCheck: (() => void) | null = null;
 	let unregisterReader: (() => void) | null = null;
@@ -477,6 +489,25 @@ export const createSessionIAB = function createSessionIAB(
 			: 'hidden';
 	};
 
+	/**
+	 * Tells the CMP API the display status when it changed. The API announces
+	 * `cmpuishown` on every `visible` it is given, so repeating an unchanged
+	 * status would re-announce it on every notification while the UI is open,
+	 * and after a withdrawal.
+	 */
+	const publishDisplayStatus = (): void => {
+		if (!cmpApi) {
+			return;
+		}
+		const next = currentDisplayStatus();
+		if (displayStatusOn === cmpApi && displayStatus === next) {
+			return;
+		}
+		displayStatusOn = cmpApi;
+		displayStatus = next;
+		cmpApi.setDisplayStatus(next);
+	};
+
 	const ensureCmpApi = (applies: boolean, gvl: GlobalVendorList): void => {
 		const key = `${activeCmpId}|${activeCmpVersion}|${activePublisherCountryCode}|${applies ? '1' : '0'}`;
 		if (cmpApi && cmpApiKey === key) {
@@ -567,9 +598,37 @@ export const createSessionIAB = function createSessionIAB(
 		});
 		updateVendorCheck();
 		ensureCmpApi(true, gvl);
-		cmpApi?.setDisplayStatus(currentDisplayStatus());
+		publishDisplayStatus();
 		if (hadConfirmed) {
 			cmpApi?.updateConsent('', undefined, true);
+		}
+	};
+
+	/**
+	 * Asks again after the publisher restrictions changed, once per stored
+	 * string: a visitor who closes the banner is not asked on every sync.
+	 * Gates wait for the new save, which closes the banner.
+	 */
+	const askAgain = (storedTcString: string): void => {
+		const { kernel } = options;
+		if (!kernel || askedAgainFor === storedTcString) {
+			return;
+		}
+		askedAgainFor = storedTcString;
+		if (kernel.getSnapshot().activeUI === 'none') {
+			openedForRestrictions = true;
+			kernel.set.activeUI('banner');
+		}
+	};
+
+	/** Closes the banner {@link askAgain} opened, once the new save landed. */
+	const closeAskAgain = (): void => {
+		if (!openedForRestrictions) {
+			return;
+		}
+		openedForRestrictions = false;
+		if (options.kernel?.getSnapshot().activeUI === 'banner') {
+			options.kernel.set.activeUI('none');
 		}
 	};
 
@@ -596,9 +655,32 @@ export const createSessionIAB = function createSessionIAB(
 			if (disposed || seq !== syncSeq) {
 				return;
 			}
-			const nextAddtl = narrowAdditionalConsent(
-				stored.nativeInput ?? undefined,
-				narrowed.consentData.purposeConsents
+			// A material change to what the visitor agreed to: the stored
+			// string was confirmed under other restrictions.
+			const restrictionsChanged = !sameListedRestrictions(
+				narrowed.consentData.publisherRestrictions ?? [],
+				activeRestrictions,
+				gvl.vendors
+			);
+			if (narrowed.lapsed || restrictionsChanged) {
+				// The confirmation no longer stands, so none of it is published:
+				// vendor consents, legitimate interest and special features go
+				// with the purposes.
+				lastSyncKey = sig;
+				resetToUnconfirmed(gvl);
+				if (restrictionsChanged) {
+					askAgain(stored.output);
+				}
+				settleReady();
+				return;
+			}
+			// A provider Google removed from its list is no longer consented.
+			const nextAddtl = pruneAdditionalConsent(
+				narrowAdditionalConsent(
+					stored.nativeInput ?? undefined,
+					narrowed.consentData.purposeConsents
+				),
+				adTechProviders
 			);
 			const decodedAc = nextAddtl ? decodeAdditionalConsent(nextAddtl) : null;
 			const providerConsents: Record<string, boolean> = Object.fromEntries(
@@ -632,7 +714,7 @@ export const createSessionIAB = function createSessionIAB(
 			});
 			updateVendorCheck();
 			ensureCmpApi(true, gvl);
-			cmpApi?.setDisplayStatus(currentDisplayStatus());
+			publishDisplayStatus();
 			cmpApi?.updateConsent(narrowed.tcString, undefined, true);
 			settleReady();
 		} catch {
@@ -703,7 +785,7 @@ export const createSessionIAB = function createSessionIAB(
 		const stored = current.adapterRecords['iab-tcf'];
 		const sig = syncSignature(current, adapter);
 		if (sig === lastSyncKey && readySettled) {
-			cmpApi?.setDisplayStatus(currentDisplayStatus());
+			publishDisplayStatus();
 			return;
 		}
 
@@ -775,7 +857,7 @@ export const createSessionIAB = function createSessionIAB(
 	if (options.kernel) {
 		unsubscribeKernel = options.kernel.subscribe(() => {
 			if (cmpApi && tcfAdapter) {
-				cmpApi.setDisplayStatus(currentDisplayStatus());
+				publishDisplayStatus();
 			}
 		});
 	}
@@ -1038,8 +1120,9 @@ export const createSessionIAB = function createSessionIAB(
 				updateVendorCheck();
 				lastSyncKey = syncSignature(session, tcfAdapter);
 				ensureCmpApi(true, narrowedGvl);
-				cmpApi?.setDisplayStatus(currentDisplayStatus());
+				publishDisplayStatus();
 				cmpApi?.updateConsent(finalTcString, postNarrowed.consentData, true);
+				closeAskAgain();
 			} finally {
 				saving -= 1;
 				if (saving === 0 && deferredSync && !disposed && session) {
