@@ -636,8 +636,10 @@ export interface ConsentSnapshot {
 	readonly wording?: Readonly<object> | null;
 	/** Contract 2: `/init`'s code registration; `null` before init. */
 	readonly registration?: 'known' | 'unknown' | 'none' | null;
-	/** Contract 2: services declared in code, with their resolved purpose. */
-	readonly codeServices?: Readonly<Record<string, AllConsentNames>> | null;
+	/** Contract 2: services declared in code, with their purpose or category condition. */
+	readonly codeServices?: Readonly<
+		Record<string, HasCondition<AllConsentNames>>
+	> | null;
 	/** Contract 2: TCF vendor check registered by the IAB module, or `null`. */
 	readonly iabVendorCheck?: IABVendorGateCheck | null;
 

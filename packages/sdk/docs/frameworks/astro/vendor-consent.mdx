@@ -20,7 +20,9 @@ On an Astro site, two targets check a service gate:
 | Your own custom element | `client.has({ service: 'youtube' })` or `client.isVendorAllowed('youtube')` |
 
 An inert tag with `data-inth-service` runs once the policy opens that service's
-gate:
+gate. If the policy does not list the service, add `data-inth-purpose` or
+`data-inth-category` so the tag falls back to that purpose or category; without
+one, it stays inert:
 
 {/* example: fragment */}
 

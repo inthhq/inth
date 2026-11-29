@@ -84,6 +84,7 @@ import type {
 	ExperimentArmTheme,
 	ExperimentAssignment,
 } from '../libs/experiment';
+import type { HasCondition } from '../libs/has';
 import { warnInDevelopment } from '../libs/is-production';
 import { toProperty } from '../libs/property.model';
 import { STORAGE_KEY_V2 } from '../libs/storage-keys';
@@ -133,7 +134,7 @@ import {
 	normalizeSessionExternalPermissions,
 	withExternalPermissions,
 } from './external';
-import { gateHas } from './gate-has';
+import { codeVendorsOf, gateHas } from './gate-has';
 import type { HasTarget, LegacyCondition } from './has';
 import { accountOf } from './identity';
 import type { V3Records } from './legacy-import.model';
@@ -438,6 +439,10 @@ export interface ConsentSession {
 	 * so gates re-evaluate. Returns an unregister callback.
 	 */
 	registerIABVendorCheck: (check: IABVendorGateCheck | null) => () => void;
+	/** Updates the code-registered services map read by `has({ service })`. */
+	setCodeServices?: (
+		services: Readonly<Record<string, HasCondition<Purpose>>> | null
+	) => void;
 	readonly subjectId: string;
 	start: () => Promise<void>;
 	has: (target: HasTarget | LegacyCondition) => boolean;
@@ -574,7 +579,7 @@ export interface ConsentSessionOptions {
 	setTimer?: ((run: () => void, ms: number) => unknown) | null;
 	/** Send queued acts after each press (default true). */
 	autoFlush?: boolean;
-	codeServices?: Readonly<Record<string, Purpose>>;
+	codeServices?: Readonly<Record<string, HasCondition<Purpose>>>;
 	onDiagnostic?: (code: string, detail?: unknown) => void;
 	/** Fired after a visitor's act closes an open gate, once the act is queued and stored. @internal */
 	onRevocation?: (flushing: Promise<void> | null) => void;
@@ -673,6 +678,7 @@ interface LiftMemory {
 
 interface Core {
 	options: ConsentSessionOptions;
+	codeServices: Readonly<Record<string, HasCondition<Purpose>>> | null;
 	property: string | null;
 	/** True when `property` defaulted from the browser's host name, so an older `null` record carries over. */
 	defaultedProperty: boolean;
@@ -1300,6 +1306,11 @@ const initialIdentity = (
 		? { account: accountOf(token), identityToken: token }
 		: { account: null, identityToken: null };
 
+const initialCodeServices = (
+	options: ConsentSessionOptions
+): Readonly<Record<string, HasCondition<Purpose>>> | null =>
+	options.codeServices ?? null;
+
 export const createConsentSession = function createConsentSession(
 	options: ConsentSessionOptions
 ): ConsentSession {
@@ -1371,6 +1382,7 @@ export const createConsentSession = function createConsentSession(
 		clearRetry: null,
 		clearSeq: 0,
 		clock,
+		codeServices: initialCodeServices(sessionOptions),
 		contract: 2,
 		cookie: options.cookie === undefined ? defaultCookie() : options.cookie,
 		deadline: null,
@@ -9331,10 +9343,12 @@ const facade = function facade(
 			return core.gates;
 		},
 		has(target) {
+			const codeServices = core.codeServices ?? undefined;
 			return gateHas(
 				{
 					available: core.view !== null && !ageHeld(core),
-					codeServices: core.options.codeServices,
+					codeServices,
+					codeVendors: codeServices ? codeVendorsOf(codeServices) : undefined,
 					contract: 2,
 					gates: core.gates,
 					registration: core.view?.registration,
@@ -9494,6 +9508,9 @@ const facade = function facade(
 			} else {
 				await refresh(core);
 			}
+		},
+		setCodeServices(services) {
+			core.codeServices = services;
 		},
 		setExternalPermissions(permissions) {
 			if (core.externalPermissions === null) {

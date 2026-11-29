@@ -28,7 +28,8 @@ iframe out while the visitor has switched YouTube off in
 
 The component reads `client.isVendorAllowed('youtube')` (equivalent to
 `client.has({ service: 'youtube' })`), so declare `youtube` in your project's
-policy. An undeclared service reads as not allowed, and the video never loads:
+policy or register a script for it with a category. Without either, the service
+reads as not allowed and the video never loads:
 
 <include src="../../shared/examples/astro/consent-video.mdx" />
 

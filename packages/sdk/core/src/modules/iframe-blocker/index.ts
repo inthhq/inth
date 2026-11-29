@@ -92,8 +92,29 @@ const addIframes = function addIframes(
 interface IframeGate {
 	category: AllConsentNames | null | undefined;
 	isConnected: boolean;
+	operation: string | undefined;
+	purpose: AllConsentNames | null | undefined;
+	service: string | undefined;
 	vendor: string | undefined;
 }
+
+const KNOWN_PURPOSES: ReadonlySet<string> = new Set<AllConsentNames>([
+	'necessary',
+	'functionality',
+	'experience',
+	'measurement',
+	'marketing',
+]);
+
+const readPurposeAttribute = (
+	iframe: HTMLIFrameElement
+): AllConsentNames | null | undefined => {
+	const raw = iframe.getAttribute('data-inth-purpose');
+	if (raw === null) {
+		return undefined;
+	}
+	return KNOWN_PURPOSES.has(raw) ? (raw as AllConsentNames) : null;
+};
 
 /**
  * Read what an iframe is gated on. `null` for an iframe page script can't
@@ -103,14 +124,40 @@ const readGate = function readGate(
 	iframe: HTMLIFrameElement
 ): IframeGate | null {
 	try {
+		const rawService = iframe.getAttribute('data-inth-service');
+		const rawOperation = iframe.getAttribute('data-inth-operation');
 		return {
 			category: determineCategory(iframe),
 			isConnected: iframe.isConnected !== false,
+			operation: rawOperation ? rawOperation : undefined,
+			purpose: readPurposeAttribute(iframe),
+			service: rawService ? rawService : undefined,
 			vendor: determineVendor(iframe),
 		};
 	} catch {
 		return null;
 	}
+};
+
+const ownerFromGate = (gate: IframeGate): VendorOwner | null => {
+	const resolvedCategory = gate.purpose ?? gate.category;
+	if (
+		!(gate.isConnected && (gate.service || gate.vendor) && resolvedCategory)
+	) {
+		return null;
+	}
+	return {
+		category: gate.category ?? undefined,
+		operation: gate.operation,
+		purpose: gate.purpose ?? undefined,
+		service: gate.service,
+		vendor: gate.vendor,
+	};
+};
+
+const ownerIdOf = (owner: VendorOwner): string | undefined => {
+	const name = owner.service ?? owner.vendor;
+	return name && owner.operation ? `${name}/${owner.operation}` : name;
 };
 
 export const createIframeBlocker = function createIframeBlocker(
@@ -145,7 +192,7 @@ export const createIframeBlocker = function createIframeBlocker(
 	const ownerSource = Symbol('iframe-blocker');
 	const framed = new Map<HTMLIFrameElement, VendorOwner>();
 	const ownerKey = (owner: VendorOwner) =>
-		`${owner.vendor}\u0000${JSON.stringify(owner.category)}`;
+		`${owner.service ?? ''}\u0000${owner.vendor ?? ''}\u0000${owner.operation ?? ''}\u0000${JSON.stringify(owner.category ?? owner.purpose ?? null)}`;
 	const currentOwners = () => {
 		const seen = new Map<string, VendorOwner>();
 		for (const owner of framed.values()) {
@@ -159,19 +206,22 @@ export const createIframeBlocker = function createIframeBlocker(
 			return gate ? [{ ...gate, iframe }] : [];
 		});
 		kernel.set.registerConsentCategories(
-			list.flatMap(({ category }) => (category ? [category] : []))
+			list.flatMap(({ category, purpose }) => {
+				const resolved = purpose ?? category;
+				return resolved ? [resolved] : [];
+			})
 		);
 		// Declare the slugs the frames name, the way scripts and rules do, so
-		// a stored denial keeps gating them before a backend declaration of
-		// the same slug has arrived. A frame with only `data-vendor` has no
-		// category to declare under; `reconcileIframe` holds it against the
-		// stored denial directly instead.
+		// contract-2 code-declared services and contract-1 stored denials both
+		// see every frame on the page. A frame with only `data-vendor` or
+		// `data-inth-service` and no category/purpose has nothing to declare.
 		const before = new Set(currentOwners().map(ownerKey));
-		for (const { category, iframe, isConnected, vendor } of list) {
-			if (vendor && category && isConnected) {
-				framed.set(iframe, { category, vendor });
+		for (const item of list) {
+			const owner = ownerFromGate(item);
+			if (owner) {
+				framed.set(item.iframe, owner);
 			} else {
-				framed.delete(iframe);
+				framed.delete(item.iframe);
 			}
 		}
 		// A pass only sees the frames that changed, so the rest are checked
@@ -182,7 +232,7 @@ export const createIframeBlocker = function createIframeBlocker(
 		// nothing shows it left or changed, and `dispose` still drops it.
 		for (const iframe of [...framed.keys()]) {
 			const gate = readGate(iframe);
-			if (gate && !(gate.isConnected && gate.vendor && gate.category)) {
+			if (gate && ownerFromGate(gate) === null) {
 				framed.delete(iframe);
 			}
 		}
@@ -192,12 +242,16 @@ export const createIframeBlocker = function createIframeBlocker(
 			owners.some((owner) => !before.has(ownerKey(owner)));
 		// Also when another source swept a framed slug out of the declared
 		// set: a frame on the page owns its slug for as long as it is there.
+		const currentSnapshot = kernel.getSnapshot();
 		const declaredIds = new Set(
-			kernel.getSnapshot().vendors?.declared.map((vendor) => vendor.id)
+			currentSnapshot.contract === 2
+				? Object.keys(currentSnapshot.codeServices ?? {})
+				: (currentSnapshot.vendors?.declared.map((vendor) => vendor.id) ?? [])
 		);
-		const missing = owners.some(
-			(owner) => owner.vendor && !declaredIds.has(owner.vendor)
-		);
+		const missing = owners.some((owner) => {
+			const id = ownerIdOf(owner);
+			return Boolean(id && !declaredIds.has(id));
+		});
 		if (changed || missing) {
 			declareOwnedVendors(kernel, owners, ownerSource);
 		}

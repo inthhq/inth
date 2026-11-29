@@ -23,7 +23,13 @@
 import type { ConsentSnapshot, SnapshotGate } from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
 import type { HasCondition } from '../libs/has';
-import { ID_PATTERN, unregisteredServiceKey } from '../session/gate-has';
+import { warnInDevelopment } from '../libs/is-production';
+import {
+	codeDeclaredTarget,
+	codeVendorsOf,
+	ID_PATTERN,
+	unregisteredServiceKey,
+} from '../session/gate-has';
 
 /** A catalogue loader rule: which operations a loaded resource needs. */
 export type LoaderRule =
@@ -126,34 +132,182 @@ export type KeySource = Pick<
 >;
 
 /**
- * The key a service (and sub-operation) gates on, as `has({ service,
- * operation })` reads it: `null` for an id outside §10.1, which never
- * opens, and the synthetic purpose gate for a code-held service `/init`
- * has not registered (§10.5).
+ * Whether an undeclared `service` or `vendor` may gate on its code-declared
+ * purpose or category. Kept in separate branches so making `service` strict
+ * again later is a one-line change here. Under `registration === 'known'`
+ * (policy compiled with a code registration that omitted this name), stays
+ * closed.
  */
-const serviceKey = function serviceKey(
-	service: string,
-	operation: string | undefined,
+const allowsCodeDeclaration = (
+	declaration: GateDeclaration,
 	snapshot: KeySource
-): string | null {
-	if (!ID_PATTERN.test(service)) {
+): boolean => {
+	if (snapshot.registration === 'known') {
+		return false;
+	}
+	if (declaration.service !== undefined) {
+		return true;
+	}
+	if (declaration.vendor !== undefined) {
+		return true;
+	}
+	return false;
+};
+
+const policyHasKey = (key: string, snapshot: KeySource): boolean =>
+	snapshot.gates?.has(key) === true ||
+	snapshot.policy?.operations.some((op) => op.key === key) === true;
+
+const policyHasService = (service: string, snapshot: KeySource): boolean =>
+	snapshot.gates?.has(service) === true ||
+	snapshot.policy?.operations.some(
+		(op) =>
+			op.service === service ||
+			op.key === service ||
+			op.key.startsWith(`${service}/`)
+	) === true;
+
+const declarationTarget = (
+	declaration: GateDeclaration
+): HasCondition<AllConsentNames> | string | undefined => {
+	if (declaration.purpose !== undefined) {
+		return declaration.purpose;
+	}
+	return declaration.category;
+};
+
+const registeredTarget = (
+	targetKey: string,
+	service: string,
+	snapshot: KeySource
+): HasCondition<AllConsentNames> | null => {
+	const codeServices = snapshot.codeServices ?? undefined;
+	if (codeServices === undefined) {
 		return null;
 	}
-	if (operation !== undefined) {
-		return ID_PATTERN.test(operation) ? `${service}/${operation}` : null;
-	}
-	if (snapshot.gates?.has(service)) {
-		return service;
-	}
+	const source = {
+		codeServices,
+		codeVendors: codeVendorsOf(codeServices),
+		registration: snapshot.registration ?? undefined,
+	};
 	return (
-		unregisteredServiceKey(
-			{
-				codeServices: snapshot.codeServices ?? undefined,
-				registration: snapshot.registration ?? undefined,
-			},
-			service
-		) ?? service
+		codeDeclaredTarget(source, targetKey) ?? codeDeclaredTarget(source, service)
 	);
+};
+
+type ResolvedService =
+	| { readonly kind: 'invalid' }
+	| { readonly kind: 'declared'; readonly key: string }
+	| { readonly kind: 'unregistered'; readonly key: string }
+	| {
+			readonly kind: 'code-purpose';
+			readonly key: string | null;
+			readonly name: string;
+	  }
+	| {
+			readonly kind: 'code-tree';
+			readonly key: null;
+			readonly name: string;
+			readonly tree: HasCondition<AllConsentNames>;
+	  }
+	| {
+			readonly kind: 'undeclared-closed';
+			readonly key: string;
+			readonly name: string;
+	  };
+
+const resolveUnregisteredService = (
+	service: string,
+	snapshot: KeySource
+): ResolvedService | null => {
+	const unregistered = unregisteredServiceKey(
+		{
+			codeServices: snapshot.codeServices ?? undefined,
+			registration: snapshot.registration ?? undefined,
+		},
+		service
+	);
+	if (unregistered !== null) {
+		return { key: unregistered, kind: 'unregistered' };
+	}
+	if (snapshot.registration === 'unknown') {
+		const unregisteredTree = snapshot.codeServices?.[service];
+		if (typeof unregisteredTree === 'object' && unregisteredTree !== null) {
+			return {
+				key: null,
+				kind: 'code-tree',
+				name: service,
+				tree: unregisteredTree,
+			};
+		}
+	}
+	return null;
+};
+
+/**
+ * Resolves a declaration that names a `service` or legacy `vendor`:
+ * - invalid id outside §10.1 -> never open;
+ * - key declared in the policy -> that gate (policy wins);
+ * - §10.5 unregistered code service (`registration === 'unknown'`) -> its
+ *   synthetic purpose gate (or category tree);
+ * - service declared in code (inline `purpose`/`category` or the session's
+ *   `codeServices` map, under `registration !== 'known'`) -> that purpose or
+ *   category condition tree;
+ * - neither policy nor code declares it -> closed with a dev warning.
+ */
+const resolveService = function resolveService(
+	declaration: GateDeclaration,
+	snapshot: KeySource
+): ResolvedService {
+	const service = (declaration.service ?? declaration.vendor) as string;
+	if (!ID_PATTERN.test(service)) {
+		return { kind: 'invalid' };
+	}
+	const { operation } = declaration;
+	if (operation !== undefined && !ID_PATTERN.test(operation)) {
+		return { kind: 'invalid' };
+	}
+	const targetKey =
+		operation === undefined ? service : `${service}/${operation}`;
+	if (policyHasKey(targetKey, snapshot)) {
+		return { key: targetKey, kind: 'declared' };
+	}
+	if (operation === undefined) {
+		const unregistered = resolveUnregisteredService(service, snapshot);
+		if (unregistered !== null) {
+			return unregistered;
+		}
+	}
+	if (
+		!policyHasService(service, snapshot) &&
+		allowsCodeDeclaration(declaration, snapshot)
+	) {
+		const target =
+			declarationTarget(declaration) ??
+			registeredTarget(targetKey, service, snapshot) ??
+			undefined;
+		if (typeof target === 'string') {
+			return {
+				key: purposeKey(target, snapshot),
+				kind: 'code-purpose',
+				name: service,
+			};
+		}
+		if (typeof target === 'object' && target !== null) {
+			return { key: null, kind: 'code-tree', name: service, tree: target };
+		}
+		return { key: targetKey, kind: 'undeclared-closed', name: service };
+	}
+	return { key: targetKey, kind: 'declared' };
+};
+
+const warnedDeclarations = new Set<string>();
+
+const warnDeclarationOnce = (message: string): void => {
+	if (!warnedDeclarations.has(message)) {
+		warnedDeclarations.add(message);
+		warnInDevelopment(message);
+	}
 };
 
 /**
@@ -164,9 +318,9 @@ export const operationKeyOf = function operationKeyOf(
 	declaration: GateDeclaration,
 	snapshot: KeySource
 ): string | null {
-	const service = declaration.service ?? declaration.vendor;
-	if (service !== undefined) {
-		return serviceKey(service, declaration.operation, snapshot);
+	if (declaration.service !== undefined || declaration.vendor !== undefined) {
+		const resolved = resolveService(declaration, snapshot);
+		return resolved.kind === 'invalid' ? null : resolved.key;
 	}
 	const { category } = declaration;
 	const purpose =
@@ -201,6 +355,75 @@ const applyIABCheck = function applyIABCheck(
 	return result;
 };
 
+const evaluateCategoryTree = function evaluateCategoryTree(
+	tree: HasCondition<AllConsentNames>,
+	declaration: GateDeclaration,
+	snapshot: KeySource,
+	treeHas: (
+		condition: HasCondition<AllConsentNames>,
+		leafKey: (purpose: AllConsentNames) => string
+	) => boolean
+): boolean {
+	const necessary = purposeKey('necessary', snapshot);
+	// A `necessary` leaf reads what a `necessary` purpose reads, not the
+	// exempt synthetic gate `has('necessary')` reads (D12).
+	const leafKey = (purpose: AllConsentNames): string =>
+		purposeKey(purpose, snapshot) ?? `purpose:${purpose}`;
+	return (
+		treeHas(tree, leafKey) &&
+		(!declaration.alwaysLoad || isOpen(snapshot, necessary))
+	);
+};
+
+const evaluateNamedGate = function evaluateNamedGate(
+	declaration: GateDeclaration,
+	snapshot: KeySource,
+	treeHas: (
+		condition: HasCondition<AllConsentNames>,
+		leafKey: (purpose: AllConsentNames) => string
+	) => boolean
+): DeclarationGate {
+	const resolved = resolveService(declaration, snapshot);
+	if (snapshot.policy !== null && resolved.kind === 'undeclared-closed') {
+		warnDeclarationOnce(
+			`Inth: service "${resolved.name}" is not in the policy and names no category; it will not run. Name a category.`
+		);
+	}
+	if (resolved.kind === 'invalid') {
+		return applyIABCheck(
+			{ gate: null, open: false, operation: null },
+			declaration,
+			snapshot
+		);
+	}
+	if (resolved.kind === 'code-tree') {
+		const open = evaluateCategoryTree(
+			resolved.tree,
+			declaration,
+			snapshot,
+			treeHas
+		);
+		return applyIABCheck(
+			{ gate: null, open, operation: null },
+			declaration,
+			snapshot
+		);
+	}
+	if (resolved.key !== null) {
+		const gate = snapshot.gates?.get(resolved.key) ?? null;
+		return applyIABCheck(
+			{ gate, open: gate?.open === true, operation: resolved.key },
+			declaration,
+			snapshot
+		);
+	}
+	return applyIABCheck(
+		{ gate: null, open: false, operation: null },
+		declaration,
+		snapshot
+	);
+};
+
 /**
  * Whether a declaration may run in a contract-2 snapshot, with the gate it
  * read. A category tree reads `treeHas`, which callers pass so this module
@@ -229,6 +452,9 @@ export const declarationGate = function declarationGate(
 			snapshot
 		);
 	}
+	if (declaration.service !== undefined || declaration.vendor !== undefined) {
+		return evaluateNamedGate(declaration, snapshot, treeHas);
+	}
 	const key = operationKeyOf(declaration, snapshot);
 	if (key !== null) {
 		const gate = snapshot.gates?.get(key) ?? null;
@@ -239,21 +465,11 @@ export const declarationGate = function declarationGate(
 		);
 	}
 	const tree = declaration.category;
-	const necessary = purposeKey('necessary', snapshot);
-	// A `necessary` leaf reads what a `necessary` purpose reads, not the
-	// exempt synthetic gate `has('necessary')` reads (D12).
-	const leafKey = (purpose: AllConsentNames): string =>
-		purpose === 'necessary' && necessary !== null
-			? necessary
-			: `purpose:${purpose}`;
 	const open =
 		tree !== undefined &&
-		declaration.service === undefined &&
-		declaration.vendor === undefined &&
 		declaration.purpose === undefined &&
 		typeof tree === 'object' &&
-		treeHas(tree, leafKey) &&
-		(!declaration.alwaysLoad || isOpen(snapshot, necessary));
+		evaluateCategoryTree(tree, declaration, snapshot, treeHas);
 	return applyIABCheck(
 		{ gate: null, open, operation: null },
 		declaration,
