@@ -159,6 +159,10 @@ export {
 	loadStaticV3Manifest,
 } from './static-manifest';
 export {
+	type IABAskAgainSource,
+	openBannerWhenIABAsksAgain,
+} from './ask-again-iab';
+export {
 	type SaveSessionIABSurfaceOptions,
 	type SessionIABSaveBefore,
 	type SessionIABSaveState,

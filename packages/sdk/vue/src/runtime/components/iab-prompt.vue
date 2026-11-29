@@ -9,7 +9,7 @@ import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
 import '@inth/sdk/ui/styles/components/iab-consent-banner.css';
 import bannerStyles from '@inth/sdk/ui/styles/components/iab-consent-banner';
 import { getTextDirection } from '@inth/sdk/ui/utils';
-import { computed, ref, Teleport, Transition, toValue, watch } from 'vue';
+import { computed, ref, Teleport, Transition, toValue } from 'vue';
 
 import {
 	useConsentActiveUI,
@@ -92,7 +92,8 @@ const customVendors = computed(
 
 const hasConsentUi = useHasConsentUi();
 // The IAB module has to ask the visitor again: what they agreed to no longer
-// stands. The session owes no first layer then.
+// stands. The session owes no first layer then. The runtime opens the active
+// UI for it.
 const asksAgain = computed(() => iabState.value?.askAgain === true);
 const isIabBannerPolicy = () => {
 	const current = snapshot.value;
@@ -103,24 +104,6 @@ const isIabBannerPolicy = () => {
 		(!models?.length || models.includes('iab'))
 	);
 };
-
-// Nothing else opens the banner for an "ask again". Once per ask: a visitor
-// who closes it is asked on the next page load, not on every update.
-let openedToAskAgain = false;
-watch(
-	[asksAgain, activeUI],
-	([asks, ui]) => {
-		if (!asks) {
-			openedToAskAgain = false;
-			return;
-		}
-		if (!openedToAskAgain && (ui ?? 'none') === 'none' && isIabBannerPolicy()) {
-			openedToAskAgain = true;
-			kernel.set.activeUI('banner');
-		}
-	},
-	{ immediate: true }
-);
 
 const isOpen = computed(
 	() =>

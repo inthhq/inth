@@ -182,48 +182,20 @@ export const mountSessionIABUI = function mountSessionIABUI(
 		}
 	};
 
-	/**
-	 * The banner was opened for the IAB module's current "ask again". A
-	 * visitor who closes it is not asked on every update; they are asked on
-	 * the next page load.
-	 */
-	let openedToAskAgain = false;
-	/**
-	 * Opens the IAB banner when the IAB module has to ask the visitor again.
-	 * The session owes no first layer then, so nothing else would.
-	 */
-	const openWhenAskedAgain = (snapshot: ConsentSnapshot): void => {
-		if (readIabState(client, snapshot)?.askAgain !== true) {
-			openedToAskAgain = false;
-			return;
-		}
-		if (
-			openedToAskAgain ||
-			options.banner === false ||
-			snapshot.policyPending ||
-			snapshot.activeUI !== 'none' ||
-			!isIabActive(snapshot)
-		) {
-			return;
-		}
-		openedToAskAgain = true;
-		client.kernel.set.activeUI('banner');
-	};
-
 	const update = (): void => {
 		if (destroyed) {
 			return;
 		}
 		const snapshot = client.getSnapshot();
 		flushPending(snapshot);
-		openWhenAskedAgain(client.getSnapshot());
 		iabSurface.sync(client.getSnapshot());
 		ordinaryUI.update();
 	};
 	const unsubClient = client.subscribe(update);
 
 	// The IAB module publishes "ask again" on its own store, which the
-	// client's snapshot does not carry.
+	// client's snapshot does not carry. The runtime opens the banner for it;
+	// this redraws when it changes.
 	let watchedIab: ConsentClient['runtime']['iab'] = null;
 	let unsubIabStore: (() => void) | null = null;
 	const watchIab = (): void => {

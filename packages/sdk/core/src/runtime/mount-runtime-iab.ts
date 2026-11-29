@@ -6,6 +6,7 @@
  * this.
  */
 import type { ConsentKernel } from '../consent-kernel.model';
+import { openBannerWhenIABAsksAgain } from '../session/ask-again-iab';
 import type {
 	ConsentRuntimeIABFactory,
 	ConsentRuntimeIABFactoryOptions,
@@ -114,6 +115,7 @@ export const mountRuntimeIAB = function mountRuntimeIAB({
 	onHandle,
 }: RuntimeIABMountOptions): () => void {
 	let handle: ConsentRuntimeIABHandle | null = null;
+	let stopAskingAgain: (() => void) | null = null;
 	// `createIAB` seeds the kernel synchronously, which calls this listener
 	// again before `handle` is set.
 	let mounting = false;
@@ -129,6 +131,9 @@ export const mountRuntimeIAB = function mountRuntimeIAB({
 			} finally {
 				mounting = false;
 			}
+			// The runtime owns the kernel's active UI, so it opens the banner
+			// when the CMP has to ask a returning visitor again.
+			stopAskingAgain = openBannerWhenIABAsksAgain(kernel, handle);
 			onHandle(handle);
 		}
 	};
@@ -138,6 +143,8 @@ export const mountRuntimeIAB = function mountRuntimeIAB({
 	const unsubscribe = kernel.subscribe(mountWhenReady);
 	return () => {
 		unsubscribe();
+		stopAskingAgain?.();
+		stopAskingAgain = null;
 		if (handle) {
 			handle.dispose();
 			handle = null;
