@@ -96,6 +96,7 @@ const useRootOptions = function useRootOptions(props: InthProviderProps) {
 		scriptLoader,
 		scripts,
 		state,
+		vendors,
 	} = {
 		...config,
 		...props,
@@ -214,6 +215,7 @@ const useRootOptions = function useRootOptions(props: InthProviderProps) {
 		scriptLoader,
 		scripts,
 		user: options?.user ?? resolvedState?.initialUser,
+		vendors,
 	};
 	const serverStart = Boolean(
 		scripts?.length &&

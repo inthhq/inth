@@ -398,6 +398,7 @@ const createClient = function createClient(
 			storageConfig: options.storageConfig,
 			theme: options.theme,
 			user: extension.user,
+			vendors: options.vendors,
 		},
 		iab
 			? { ...registeredRuntimeModules(), mountIAB: iab.mount }

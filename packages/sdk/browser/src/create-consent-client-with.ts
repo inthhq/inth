@@ -2,6 +2,8 @@ import {
 	applyExperimentAssignment,
 	applyExperimentTheme,
 	contractTwoHas,
+	declareOwnedVendors,
+	forgetOwnedVendors,
 	IABUnavailableError,
 	resolveOptOutLink,
 } from '@inth/sdk-core';
@@ -322,7 +324,11 @@ export const createConsentClientWith = function createConsentClientWith(
 		{ contract: resolvedContract, projectUrl: resolvedProjectUrl }
 	);
 	const { kernel } = runtime;
+	const gatedScriptsOwnerSource = Symbol('gated-scripts');
 	const gatedScripts = createGatedScriptActivator(() => kernel.getSnapshot(), {
+		declareOwners: (owners) => {
+			declareOwnedVendors(kernel, owners, gatedScriptsOwnerSource);
+		},
 		nonce: options.nonce,
 		registerCategories: kernel.set.registerConsentCategories,
 	});
@@ -475,7 +481,10 @@ export const createConsentClientWith = function createConsentClientWith(
 	};
 
 	const disposers: (() => void)[] = [
-		gatedScripts.dispose,
+		() => {
+			gatedScripts.dispose();
+			forgetOwnedVendors(kernel, gatedScriptsOwnerSource);
+		},
 		kernel.events.on('init:applied', ({ snapshot }) => {
 			markReady(snapshot);
 		}),

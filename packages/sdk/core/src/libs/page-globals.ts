@@ -308,7 +308,8 @@ export type DeclarationSnapshot = Pick<
 	Partial<Pick<ConsentSnapshot, 'session'>>;
 
 /** The snapshot fields a tag's gate is read from. */
-export type TagSnapshot = Pick<ConsentSnapshot, 'gates' | 'policy'>;
+export type TagSnapshot = Pick<ConsentSnapshot, 'gates' | 'policy'> &
+	Partial<Pick<ConsentSnapshot, 'codeServices' | 'registration'>>;
 
 export interface ContractTwoGates {
 	/** The gate a declaration waits for (`../modules/gate-key`). */

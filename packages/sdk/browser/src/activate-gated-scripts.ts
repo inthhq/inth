@@ -2,7 +2,10 @@ import { allConsentNames } from '@inth/sdk-core';
 import type { AllConsentNames, ConsentSnapshot } from '@inth/sdk-core';
 import {
 	isTagAllowedUnderPolicy,
+	OPERATION_ATTRIBUTE,
+	PURPOSE_ATTRIBUTE,
 	SCRIPT_TAG_GATE_ATTRIBUTES,
+	SERVICE_ATTRIBUTE,
 } from '@inth/sdk-core/surface-actions/plain-scripts';
 
 /** Attribute that names the category an inert `<script>` waits on. */
@@ -125,6 +128,52 @@ const offeredCategories = function offeredCategories(
 	});
 };
 
+interface GatedScriptOwner {
+	category?: AllConsentNames;
+	operation?: string;
+	purpose?: AllConsentNames;
+	service?: string;
+	vendor?: string;
+}
+
+const offeredOwners = function offeredOwners(
+	root: ParentNode,
+	elements: readonly HTMLScriptElement[]
+): GatedScriptOwner[] {
+	const ran = root.querySelectorAll<HTMLScriptElement>(
+		`script[${ACTIVATED_ATTRIBUTE}="true"]`
+	);
+	const seen = new Set<HTMLScriptElement>();
+	const owners: GatedScriptOwner[] = [];
+	for (const element of [...ran, ...elements]) {
+		if (seen.has(element)) {
+			continue;
+		}
+		seen.add(element);
+		const service = element.getAttribute(SERVICE_ATTRIBUTE) ?? undefined;
+		const vendor = element.getAttribute(VENDOR_ATTRIBUTE) ?? undefined;
+		if (!service && !vendor) {
+			continue;
+		}
+		const rawPurpose = element.getAttribute(PURPOSE_ATTRIBUTE);
+		const rawCategory = element.getAttribute(CATEGORY_ATTRIBUTE);
+		const purpose =
+			rawPurpose && allConsentNames.includes(rawPurpose as AllConsentNames)
+				? (rawPurpose as AllConsentNames)
+				: undefined;
+		const category =
+			rawCategory && allConsentNames.includes(rawCategory as AllConsentNames)
+				? (rawCategory as AllConsentNames)
+				: undefined;
+		if (!purpose && !category) {
+			continue;
+		}
+		const operation = element.getAttribute(OPERATION_ATTRIBUTE) ?? undefined;
+		owners.push({ category, operation, purpose, service, vendor });
+	}
+	return owners;
+};
+
 interface GatedScriptActivator {
 	scan: () => number;
 	dispose: () => void;
@@ -133,6 +182,7 @@ interface GatedScriptActivator {
 interface GatedScriptActivatorOptions {
 	root?: ParentNode;
 	registerCategories?: (categories: AllConsentNames[]) => void;
+	declareOwners?: (owners: readonly GatedScriptOwner[]) => void;
 	nonce?: string;
 }
 
@@ -145,7 +195,7 @@ export const createGatedScriptActivator = function createGatedScriptActivator(
 	getSnapshot: () => ConsentSnapshot,
 	options: GatedScriptActivatorOptions = {}
 ): GatedScriptActivator {
-	const { root, registerCategories, nonce } = options;
+	const { root, registerCategories, declareOwners, nonce } = options;
 	let disposed = false;
 	let scanning = false;
 	let waiting: PendingScript | null = null;
@@ -180,6 +230,7 @@ export const createGatedScriptActivator = function createGatedScriptActivator(
 				scope.querySelectorAll<HTMLScriptElement>(INERT_SELECTOR)
 			).filter((element) => isTrusted(element, nonce));
 			registerCategories?.(offeredCategories(scope, elements));
+			declareOwners?.(offeredOwners(scope, elements));
 			for (const element of elements) {
 				if (disposed) {
 					break;

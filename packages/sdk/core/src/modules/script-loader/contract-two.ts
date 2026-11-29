@@ -66,10 +66,45 @@ export const scriptDeclaration = function scriptDeclaration(
 	};
 };
 
+const remoteCategoryMapped = (
+	decl: GateDeclaration,
+	snapshot: KeySource
+): boolean => {
+	const named = decl.service ?? decl.vendor;
+	const targetKey =
+		named !== undefined && decl.operation !== undefined
+			? `${named}/${decl.operation}`
+			: named;
+	if (
+		named !== undefined &&
+		(snapshot.gates?.has(targetKey as string) === true ||
+			snapshot.gates?.has(named) === true)
+	) {
+		return true;
+	}
+	const fallbackTarget = decl.purpose ?? decl.category;
+	if (fallbackTarget === undefined) {
+		return true;
+	}
+	const names =
+		typeof fallbackTarget === 'string'
+			? [fallbackTarget]
+			: categoryConditionNames(fallbackTarget);
+	return (
+		names !== null &&
+		names.length > 0 &&
+		names.every((name) => {
+			const key = purposeKey(name, snapshot);
+			return key !== null && snapshot.gates?.has(key) === true;
+		})
+	);
+};
+
 /**
- * Evaluates the contract-2 gate for `script`. Remote scripts (`scriptRegistry.load`)
- * gate on their declared service when the policy defines one, otherwise map their
- * category condition to the policy's purpose gates. A remote integration whose
+ * Evaluates the contract-2 gate for `script`. In-code and remote scripts
+ * (`scriptRegistry.load`) apply the same rule through {@link declarationGate}:
+ * declared service/operation gates win, and undeclared `vendor` or `service`
+ * names fall back to their purpose or category. A remote integration whose
  * category condition cannot be mapped to a gate under the active policy stays
  * closed and reports a development warning.
  */
@@ -81,10 +116,10 @@ export const contractTwoScriptGate = function contractTwoScriptGate(
 	},
 	treeHas: Parameters<typeof declarationGate>[2]
 ): DeclarationGate {
-	if (!isRemoteScript(script)) {
-		return declarationGate(scriptDeclaration(script), snapshot, treeHas);
-	}
 	const decl = scriptDeclaration(script);
+	if (!isRemoteScript(script)) {
+		return declarationGate(decl, snapshot, treeHas);
+	}
 	const externalOnly =
 		snapshot.policy === null &&
 		snapshot.externalPermissions !== undefined &&
@@ -95,35 +130,14 @@ export const contractTwoScriptGate = function contractTwoScriptGate(
 	) {
 		return { gate: null, open: false, operation: null };
 	}
-	if (
-		script.service !== undefined ||
-		(script.vendor !== undefined && snapshot.gates?.has(script.vendor))
-	) {
-		return declarationGate(decl, snapshot, treeHas);
-	}
-	const names = categoryConditionNames(script.category);
-	const allMapped =
-		names !== null &&
-		names.length > 0 &&
-		names.every((name) => {
-			const key = purposeKey(name, snapshot);
-			return key !== null && snapshot.gates?.has(key) === true;
-		});
-	if (!allMapped) {
+	if (!remoteCategoryMapped(decl, snapshot)) {
 		if (snapshot.policy !== null) {
+			const fallbackTarget = decl.purpose ?? decl.category;
 			warnOnce(
-				`[inth] Remote script "${script.id}" category condition (${JSON.stringify(script.category)}) cannot be mapped to a gate under the active policy, so it does not load.`
+				`[inth] Remote script "${script.id}" category condition (${JSON.stringify(fallbackTarget)}) cannot be mapped to a gate under the active policy, so it does not load.`
 			);
 		}
 		return { gate: null, open: false, operation: null };
 	}
-	return declarationGate(
-		{
-			category: script.category,
-			iab: decl.iab,
-			load: decl.load,
-		},
-		snapshot,
-		treeHas
-	);
+	return declarationGate(decl, snapshot, treeHas);
 };

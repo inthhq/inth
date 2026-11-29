@@ -35,6 +35,7 @@ import type {
 	PromptRequirement,
 	RestrictionReason,
 } from '../consent-record/types';
+import type { HasCondition } from '../libs/has';
 import type { ClientPolicy } from '../session/client-policy.model';
 import { externalPurposeGates } from '../session/external';
 import {
@@ -65,7 +66,7 @@ export interface SessionSnapshot extends Omit<
 	readonly signals: Readonly<SignalObservations>;
 	readonly wording: Readonly<V3InitOutput['wording']> | null;
 	readonly registration: 'known' | 'unknown' | 'none' | null;
-	readonly codeServices: Readonly<Record<string, Purpose>> | null;
+	readonly codeServices: Readonly<Record<string, HasCondition<Purpose>>> | null;
 }
 
 /** What the kernel holds next to the session. */
@@ -74,7 +75,7 @@ export interface SessionSnapshotInput {
 	session: ConsentSession | null;
 	/** The view the session last published. */
 	view: SessionView | null;
-	codeServices: Readonly<Record<string, Purpose>> | null;
+	codeServices: Readonly<Record<string, HasCondition<Purpose>>> | null;
 	privacySignals: KernelPrivacySignals;
 	/** A surface an adapter opened; `undefined` derives it from the first layer. */
 	activeUI: KernelActiveUI | undefined;
