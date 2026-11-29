@@ -15,12 +15,17 @@ export const isIabActive = function isIabActive(
 
 /**
  * Whether the IAB UI owns the first layer: when the resolved policy carries
- * `iab-tcf` and the session's first layer is `choice`.
+ * `iab-tcf` and either the session's first layer is `choice`, or the IAB
+ * module has to ask the visitor again (`askAgain`).
  */
 export const iabOwnsFirstLayer = function iabOwnsFirstLayer(
-	snapshot: ConsentSnapshot
+	snapshot: ConsentSnapshot,
+	iabState: Readonly<KernelIABState> | null
 ): boolean {
-	return isIabActive(snapshot) && snapshot.firstLayer === 'choice';
+	return (
+		isIabActive(snapshot) &&
+		(snapshot.firstLayer === 'choice' || iabState?.askAgain === true)
+	);
 };
 
 /** Reads the current TCF state from the TCF session store. */

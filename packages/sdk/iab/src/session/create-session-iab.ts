@@ -446,13 +446,6 @@ export const createSessionIAB = function createSessionIAB(
 	let syncSeq = 0;
 	let saving = 0;
 	let deferredSync = false;
-	/** The stored TC string the visitor was last asked again about. */
-	let askedAgainFor = '';
-	/**
-	 * This handle opened the banner for changed restrictions. The session owes
-	 * no prompt, so nothing else closes it: the next save does.
-	 */
-	let openedForRestrictions = false;
 	let activeSync: Promise<void> = Promise.resolve();
 	let unregisterVendorCheck: (() => void) | null = null;
 	let unregisterReader: (() => void) | null = null;
@@ -697,6 +690,7 @@ export const createSessionIAB = function createSessionIAB(
 		patchStore({
 			...defaults,
 			adTechProviders,
+			askAgain: false,
 			cmpId: activeCmpId,
 			enabled: true,
 			gvl,
@@ -708,34 +702,6 @@ export const createSessionIAB = function createSessionIAB(
 		publishDisplayStatus();
 		if (hadConfirmed) {
 			cmpApi?.updateConsent('', undefined, true);
-		}
-	};
-
-	/**
-	 * Asks again after the publisher restrictions changed, once per stored
-	 * string: a visitor who closes the banner is not asked on every sync.
-	 * Gates wait for the new save, which closes the banner.
-	 */
-	const askAgain = (storedTcString: string): void => {
-		const { kernel } = options;
-		if (!kernel || askedAgainFor === storedTcString) {
-			return;
-		}
-		askedAgainFor = storedTcString;
-		if (kernel.getSnapshot().activeUI === 'none') {
-			openedForRestrictions = true;
-			kernel.set.activeUI('banner');
-		}
-	};
-
-	/** Closes the banner {@link askAgain} opened, once the new save landed. */
-	const closeAskAgain = (): void => {
-		if (!openedForRestrictions) {
-			return;
-		}
-		openedForRestrictions = false;
-		if (options.kernel?.getSnapshot().activeUI === 'banner') {
-			options.kernel.set.activeUI('none');
 		}
 	};
 
@@ -775,8 +741,10 @@ export const createSessionIAB = function createSessionIAB(
 				// with the purposes.
 				lastSyncKey = sig;
 				resetToUnconfirmed(gvl);
+				// A lapse reopens the session's own prompt. A changed
+				// restriction does not, so the UI is told to ask.
 				if (restrictionsChanged) {
-					askAgain(stored.output);
+					patchStore({ askAgain: true });
 				}
 				return;
 			}
@@ -807,6 +775,7 @@ export const createSessionIAB = function createSessionIAB(
 			patchStore({
 				adTechProviderConsents: providerConsents,
 				adTechProviders,
+				askAgain: false,
 				cmpId: activeCmpId,
 				enabled: true,
 				gvl,
@@ -1469,6 +1438,7 @@ export const createSessionIAB = function createSessionIAB(
 				confirmedAddtlConsent = finalAddtl;
 
 				patchStore({
+					askAgain: false,
 					purposeConsents: { ...postNarrowed.consentData.purposeConsents },
 					tcString: finalTcString,
 				});
@@ -1479,7 +1449,6 @@ export const createSessionIAB = function createSessionIAB(
 				installError = undefined;
 				publishDisplayStatus();
 				cmpApi?.updateConsent(finalTcString, postNarrowed.consentData, true);
-				closeAskAgain();
 			} finally {
 				saving -= 1;
 				if (saving === 0 && deferredSync && !disposed && session) {

@@ -68,9 +68,7 @@ const isGateKeyOpen = (
 		return false;
 	}
 	const siteKey = `site-${purpose}`;
-	const key = operations.has(siteKey)
-		? siteKey
-		: `purpose:${purpose === 'necessary' ? 'functionality' : purpose}`;
+	const key = operations.has(siteKey) ? siteKey : `purpose:${purpose}`;
 	return open.has(key);
 };
 
@@ -107,11 +105,14 @@ const isConditionOpen = (
 	return false;
 };
 
-/** Whether `script`'s contract-2 gate is open in `paint` (no global registration needed). */
+/** Whether `script` should run at first paint (no global registration needed). */
 const isScriptOpenAtFirstPaint = (
 	script: Script,
 	paint: FirstPaintPayload
 ): boolean => {
+	if (script.alwaysLoad === true) {
+		return true;
+	}
 	const open = new Set(paint.open);
 	const operations = new Set(paint.operations);
 	const service = script.service ?? script.vendor;

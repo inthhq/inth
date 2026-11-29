@@ -328,7 +328,8 @@ const sameIABState = (
 	prev.vendorLegitimateInterests === next.vendorLegitimateInterests &&
 	prev.specialFeatureOptIns === next.specialFeatureOptIns &&
 	prev.adTechProviders === next.adTechProviders &&
-	prev.adTechProviderConsents === next.adTechProviderConsents;
+	prev.adTechProviderConsents === next.adTechProviderConsents &&
+	prev.askAgain === next.askAgain;
 
 export const useIAB = function useIAB(): ReactIABState | null {
 	const kernel = useContext(KernelContext);

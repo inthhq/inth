@@ -140,16 +140,17 @@ export const hasScriptConsent = function hasScriptConsent(
  * current pass. Pure.
  *
  * Decision order:
- * 0. Under contract 2 the script's gate decides alone, read by the
- *    contract-2 gate readers (`../../libs/page-globals`).
- * 1. `alwaysLoad` short-circuits to `true` regardless of consent.
- * 2. In IAB mode, scripts with IAB metadata route through
+ * 1. `alwaysLoad` short-circuits to `true` regardless of consent on both
+ *    contracts; callbacks still receive the real `hasConsent` state.
+ * 2. Under contract 2 the script's gate decides, read by the contract-2
+ *    gate readers (`../../libs/page-globals`).
+ * 3. In IAB mode, scripts with IAB metadata route through
  *    `hasIABConsent`. If IAB metadata is declared but no IAB slice
  *    exists, the script is denied.
- * 3. Scripts with a single-category string consult the consent record
+ * 4. Scripts with a single-category string consult the consent record
  *    directly. An unknown category throws — config bug, not user data.
- * 4. Otherwise the category tree is evaluated through `has`.
- * 5. Outside IAB mode, a script whose `vendor` the subject turned off is
+ * 5. Otherwise the category tree is evaluated through `has`.
+ * 6. Outside IAB mode, a script whose `vendor` the subject turned off is
  *    denied even when its category passes.
  */
 export const isEligible = function isEligible(
@@ -157,8 +158,5 @@ export const isEligible = function isEligible(
 	pass: ReconcilePass,
 	hasConsent: boolean = hasScriptConsent(entry, pass)
 ): boolean {
-	return (
-		(entry.script.alwaysLoad === true && pass.snapshot.contract !== 2) ||
-		hasConsent
-	);
+	return entry.script.alwaysLoad === true || hasConsent;
 };

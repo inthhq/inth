@@ -666,15 +666,29 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	let lastVendorCheck: unknown = null;
 	// The kernel may build a new gate map with every snapshot; only a gate
 	// that opened or closed is a consent change for `onConsentChange`.
-	const gatesUnchanged = (gates: ConsentSnapshot['gates']): boolean =>
-		gates === lastGates ||
-		(gates !== undefined &&
-			lastGates !== null &&
-			lastGates !== undefined &&
+	const gatesUnchanged = (gates: ConsentSnapshot['gates']): boolean => {
+		if (gates === lastGates) {
+			return true;
+		}
+		if (gates === undefined || lastGates === null || lastGates === undefined) {
+			return false;
+		}
+		// When the first policy arrives after boot (empty gates -> policy gates),
+		// only gates other than the already-assumed `purpose:necessary` opening
+		// represent a change in consent state.
+		if (lastGates.size === 0) {
+			for (const [key, gate] of gates) {
+				if (key !== 'purpose:necessary' && gate.open) {
+					return false;
+				}
+			}
+			return true;
+		}
+		return (
 			gates.size === lastGates.size &&
-			[...gates].every(
-				([key, gate]) => lastGates?.get(key)?.open === gate.open
-			));
+			[...gates].every(([key, gate]) => lastGates?.get(key)?.open === gate.open)
+		);
+	};
 	let lastConsentPending: boolean | null = null;
 	let lastInitFailed: boolean | null = null;
 
@@ -772,7 +786,6 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		lastInitFailed = isInitFailed(snapshot);
 
 		const pass = buildReconcilePass(snapshot, tools);
-		const contractTwo = snapshot.contract === 2;
 		// A script resolved while its signature was current may first mount
 		// later, once consent arrives. Past the expiry the list is resolved
 		// again before anything mounts, and the verifier holds it back
@@ -780,8 +793,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			normalized.some(
 				(entry) =>
 					signatureExpiredBeforeMount(entry.script) &&
-					((entry.script.alwaysLoad === true && !contractTwo) ||
-						hasScriptConsent(entry, pass))
+					(entry.script.alwaysLoad === true || hasScriptConsent(entry, pass))
 			)
 		) {
 			pendingScripts ??= configured;
@@ -792,8 +804,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		for (const entry of normalized) {
 			const { script } = entry;
 			const hasConsent = hasScriptConsent(entry, pass);
-			const eligible =
-				(script.alwaysLoad === true && !contractTwo) || hasConsent;
+			const eligible = script.alwaysLoad === true || hasConsent;
 			const previousEligibility = eligibilityByScriptId.get(script.id);
 			const previousConsent = consentByScriptId.get(script.id);
 			eligibilityByScriptId.set(script.id, eligible);

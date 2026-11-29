@@ -424,7 +424,8 @@ export const createIABSurface = (
 			!ui ||
 			ui === 'none' ||
 			(ui === 'banner' &&
-				(options.banner === false || !iabOwnsFirstLayer(snapshot))) ||
+				(options.banner === false ||
+					!iabOwnsFirstLayer(snapshot, readIabState(client, snapshot)))) ||
 			(ui === 'dialog' && options.dialog === false)
 		) {
 			clear();
