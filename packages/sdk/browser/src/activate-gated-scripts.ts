@@ -89,27 +89,51 @@ const isAllowed = function isAllowed(
 };
 
 interface PendingScript {
+	/** The blocking script that later tags wait on. */
+	script: HTMLScriptElement;
 	subscribers: Set<() => void>;
+	/** Stops the wait and resumes the tags waiting on it. */
+	settle: () => void;
 }
 
 const pendingScripts = new WeakMap<Document, PendingScript>();
 
 const trackPendingScript = (script: HTMLScriptElement): PendingScript => {
-	const pending: PendingScript = { subscribers: new Set() };
 	const { ownerDocument } = script;
-	const settled = () => {
-		script.removeEventListener('load', settled);
-		script.removeEventListener('error', settled);
-		pendingScripts.delete(ownerDocument);
-		const subscribers = Array.from(pending.subscribers);
-		pending.subscribers.clear();
-		for (const resume of subscribers) {
-			resume();
-		}
+	const pending: PendingScript = {
+		script,
+		settle() {
+			script.removeEventListener('load', pending.settle);
+			script.removeEventListener('error', pending.settle);
+			if (pendingScripts.get(ownerDocument) === pending) {
+				pendingScripts.delete(ownerDocument);
+			}
+			const subscribers = Array.from(pending.subscribers);
+			pending.subscribers.clear();
+			for (const resume of subscribers) {
+				resume();
+			}
+		},
+		subscribers: new Set(),
 	};
 	pendingScripts.set(ownerDocument, pending);
-	script.addEventListener('load', settled);
-	script.addEventListener('error', settled);
+	script.addEventListener('load', pending.settle);
+	script.addEventListener('error', pending.settle);
+	return pending;
+};
+
+/**
+ * The blocking script `document`'s later tags wait on, if any. One removed
+ * before it loaded or failed will fire neither event, so it stops the wait.
+ */
+const currentPendingScript = (
+	document: Document
+): PendingScript | undefined => {
+	const pending = pendingScripts.get(document);
+	if (pending && !pending.script.isConnected) {
+		pending.settle();
+		return undefined;
+	}
 	return pending;
 };
 
@@ -198,14 +222,12 @@ export const createGatedScriptActivator = function createGatedScriptActivator(
 	const { root, registerCategories, declareOwners, nonce } = options;
 	let disposed = false;
 	let scanning = false;
+	/** A scan asked for while one ran; it runs once that one ends. */
+	let rescan = false;
 	let waiting: PendingScript | null = null;
 	let stopWaiting: (() => void) | null = null;
 
-	const scan = (): number => {
-		if (disposed || scanning) {
-			return 0;
-		}
-		scanning = true;
+	const scanOnce = (): number => {
 		const waitFor = (pending: PendingScript) => {
 			if (waiting === pending) {
 				return;
@@ -218,43 +240,63 @@ export const createGatedScriptActivator = function createGatedScriptActivator(
 				}
 				waiting = null;
 				stopWaiting = null;
+				// oxlint-disable-next-line no-use-before-define -- Resumes after the scan exists.
 				scan();
 			};
 			pending.subscribers.add(resume);
 			stopWaiting = () => pending.subscribers.delete(resume);
 		};
 		let activated = 0;
-		try {
-			const scope = root ?? document;
-			const elements = Array.from(
-				scope.querySelectorAll<HTMLScriptElement>(INERT_SELECTOR)
-			).filter((element) => isTrusted(element, nonce));
-			registerCategories?.(offeredCategories(scope, elements));
-			declareOwners?.(offeredOwners(scope, elements));
-			for (const element of elements) {
-				if (disposed) {
-					break;
-				}
-				if (!element.isConnected || !isAllowed(element, getSnapshot())) {
-					continue;
-				}
-				const external = element.hasAttribute('src');
-				const asynchronous = external && element.hasAttribute('async');
-				const pending = pendingScripts.get(element.ownerDocument);
-				if (pending && !asynchronous) {
-					waitFor(pending);
-					continue;
-				}
-				const replacement = createReplacement(element);
-				if (external && !asynchronous) {
-					waitFor(trackPendingScript(replacement));
-				}
-				element.setAttribute(ACTIVATED_ATTRIBUTE, 'true');
-				element.replaceWith(replacement);
-				activated += 1;
+		const scope = root ?? document;
+		const elements = Array.from(
+			scope.querySelectorAll<HTMLScriptElement>(INERT_SELECTOR)
+		).filter((element) => isTrusted(element, nonce));
+		registerCategories?.(offeredCategories(scope, elements));
+		declareOwners?.(offeredOwners(scope, elements));
+		for (const element of elements) {
+			if (disposed) {
+				break;
 			}
+			if (!element.isConnected || !isAllowed(element, getSnapshot())) {
+				continue;
+			}
+			const external = element.hasAttribute('src');
+			const asynchronous = external && element.hasAttribute('async');
+			const pending = currentPendingScript(element.ownerDocument);
+			if (pending && !asynchronous) {
+				waitFor(pending);
+				continue;
+			}
+			const replacement = createReplacement(element);
+			if (external && !asynchronous) {
+				waitFor(trackPendingScript(replacement));
+			}
+			element.setAttribute(ACTIVATED_ATTRIBUTE, 'true');
+			element.replaceWith(replacement);
+			activated += 1;
+		}
+		return activated;
+	};
+
+	const scan = (): number => {
+		if (disposed) {
+			return 0;
+		}
+		if (scanning) {
+			rescan = true;
+			return 0;
+		}
+		scanning = true;
+		let activated = 0;
+		try {
+			// A tag that ran, or a listener, can ask for a scan meanwhile.
+			do {
+				rescan = false;
+				activated += scanOnce();
+			} while (rescan);
 		} finally {
 			scanning = false;
+			rescan = false;
 		}
 		return activated;
 	};
