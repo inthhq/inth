@@ -22,7 +22,10 @@ import {
 } from '@inth/sdk/runtime/on-demand';
 import { createSessionRuntimeWith } from '@inth/sdk/runtime/session';
 import type { SessionRuntimeModules } from '@inth/sdk/runtime/session';
-import { createOwnedSessionRuntime } from '@inth/sdk/session';
+import {
+	acceptedSessionExperiment,
+	createOwnedSessionRuntime,
+} from '@inth/sdk/session';
 
 import type { SerializedFirstPaint } from './first-paint.model';
 import type { ConsentManagerOptions } from './manager-options.model';
@@ -76,6 +79,8 @@ export const createOwnedRuntime = function createOwnedRuntime(
 ): ConsentProviderRuntime {
 	const pkg = options.pkg ?? '@inth/svelte';
 	const resolved = resolveSessionMode({ ...options, pkg });
+	// A definition the session refuses would throw while the provider mounts.
+	const experiment = acceptedSessionExperiment(options.experiment, pkg);
 
 	return createOwnedSessionRuntime(options, {
 		buildRuntime: (isEnabled, callbacks) =>
@@ -85,6 +90,7 @@ export const createOwnedRuntime = function createOwnedRuntime(
 					callbacks,
 					contract: resolved.contract,
 					enabled: isEnabled,
+					experiment,
 					// The core runtime takes the compact payload, not the SvelteKit wrapper
 					firstPaint: options.firstPaint?.payload,
 					mode: undefined,

@@ -35,6 +35,7 @@ import { lazyRuntimeModule } from '@inth/sdk/runtime/provider';
 import { createSessionRuntimeWith } from '@inth/sdk/runtime/session';
 import type { SessionRuntimeModules } from '@inth/sdk/runtime/session';
 import {
+	acceptedSessionExperiment,
 	assertRemovedOptionsAbsent,
 	createManifestTransport,
 	createOwnedSessionRuntime as createOwnedSessionRuntimeBase,
@@ -430,6 +431,8 @@ const createOwnedSessionRuntime = function createOwnedSessionRuntime(
 
 	const firstPaint = normalizeFirstPaint(initial.firstPaint);
 	const modules = reactSessionRuntimeModules();
+	// A definition the session refuses would throw while this renders.
+	const experiment = acceptedSessionExperiment(initial.experiment, pkg);
 	return createOwnedSessionRuntimeBase(initial, {
 		buildRuntime: (on, callbacks, current) =>
 			createSessionRuntimeWith(
@@ -440,7 +443,7 @@ const createOwnedSessionRuntime = function createOwnedSessionRuntime(
 					consentSource: on ? initial.consentSource : undefined,
 					contract: on ? contract : policyPacks(),
 					enabled: on,
-					experiment: on ? initial.experiment : undefined,
+					experiment: on ? experiment : undefined,
 					experimentalScriptRegistry: initial.experimentalScriptRegistry,
 					firstPaint: on ? firstPaint : undefined,
 					i18n: initial.i18n,

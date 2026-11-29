@@ -56,6 +56,7 @@ export {
 	toClientPolicy,
 	toPolicyView,
 } from './client-policy.model';
+export { acceptedSessionExperiment } from './accepted-experiment';
 export {
 	type GateSource,
 	type HasTarget,
