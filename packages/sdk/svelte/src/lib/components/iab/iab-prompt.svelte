@@ -98,28 +98,6 @@
 			iabState?.config.enabled === true
 	);
 
-	// The IAB module has to ask the visitor again: what they agreed to no
-	// longer stands, and the session owes no first layer. The banner shows
-	// whenever the active UI is the banner, so it only has to be opened. Once
-	// per ask: a visitor who closes it is asked on the next page load.
-	const asksAgain = $derived(iabState?.askAgain === true);
-	let openedToAskAgain = false;
-	$effect(() => {
-		if (!asksAgain) {
-			openedToAskAgain = false;
-			return;
-		}
-		if (
-			!openedToAskAgain &&
-			consent.state.model === 'iab' &&
-			models.includes('iab') &&
-			(consent.state.activeUI ?? 'none') === 'none'
-		) {
-			openedToAskAgain = true;
-			consent.kernel.set.activeUI('banner');
-		}
-	});
-
 	const visibility = useBannerVisibility(
 		() => shouldShowBanner,
 		() => disableAnimation
