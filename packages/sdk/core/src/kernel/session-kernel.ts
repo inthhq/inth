@@ -38,6 +38,7 @@ import type { AllConsentNames } from '../consent/consent-types';
 import { resolveCookieDomain } from '../libs/cookie/resolve-cookie-domain';
 import type { HasCondition } from '../libs/has';
 import { sharedPropertyForConfig } from '../libs/property.model';
+import { runFSM } from '../libs/run-fsm';
 import { serviceDeclaredIdsOf } from '../libs/vendors';
 import { pendingBootSnapshot } from '../runtime/pending-snapshot';
 import { registerContractTwoHas } from '../session/contract-two-has';
@@ -60,6 +61,7 @@ import { registerSessionKernel } from '../session/session-kernel-bridge';
 import { readGpc } from '../session/signals/gpc';
 import { registerContractTwoTap } from '../surface-actions/contract-two-tap';
 import { contractTwoTapApplies } from '../surface-actions/contract-two-tap-applies';
+import { createFSM } from '../vendor/xstate-fsm';
 import { createDispatcher, createListenerSet } from './create-dispatcher';
 import { createEventBus } from './create-event-bus';
 import type { SharedInternalKernel } from './kernel-internals.model';
@@ -661,6 +663,59 @@ const initialGpc = (config: SessionKernelConfig): boolean =>
 	config.initialPrivacySignals?.gpc === true ||
 	config.initialFirstPaint?.gpc === true;
 
+const toDisposed = {
+	context: { session: null },
+	target: 'disposed',
+} as const;
+
+/**
+ * The boot of one kernel. `init()` creates the session (`created`) and
+ * starts it; `starting` owns that one start, which ends `ready` or
+ * `failed`. The next `init()` starts a failed session again, including one
+ * whose start rejected; a ready session is not started again. `disposed` is
+ * final and holds no session.
+ */
+const bootMachine = createFSM<
+	{ session: ConsentSession | null },
+	| { type: 'create'; session: ConsentSession }
+	| { type: 'start' }
+	| { type: 'settled'; failed: boolean }
+	| { type: 'dispose' },
+	Record<
+		'created' | 'disposed' | 'failed' | 'noSession' | 'ready' | 'starting',
+		unknown
+	>
+>({
+	context: { session: null },
+	initial: 'noSession',
+	states: {
+		created: { on: { dispose: toDisposed, start: { target: 'starting' } } },
+		disposed: {},
+		failed: { on: { dispose: toDisposed, start: { target: 'starting' } } },
+		noSession: {
+			on: {
+				create: ({ event }) => ({
+					context: { session: event.session },
+					target: 'created',
+				}),
+				dispose: toDisposed,
+			},
+		},
+		ready: { on: { dispose: toDisposed } },
+		starting: {
+			on: {
+				dispose: toDisposed,
+				settled: ({ event }) => ({
+					target: event.failed ? 'failed' : 'ready',
+				}),
+			},
+		},
+	},
+});
+
+/** How one start ended: `null` when `start()` resolved, else what it threw. */
+type StartOutcome = { error: unknown } | null;
+
 /**
  * Create a contract-2 kernel. Pure: no I/O until `commands.init()`.
  */
@@ -710,10 +765,8 @@ export const createSessionKernel = function createSessionKernel(
 		config.session.transport ||
 		config.session.policy
 	);
-	let session: ConsentSession | null = null;
 	let view: SessionView | null = null;
 	let activeUI: KernelActiveUI | undefined;
-	let starting: Promise<void> | null = null;
 	let unsubscribeSession: (() => void) | null = null;
 	/** An age set before `init()` created the session. */
 	let pendingAge: SiteAge | undefined;
@@ -730,7 +783,6 @@ export const createSessionKernel = function createSessionKernel(
 		config.initialUser === undefined
 			? undefined
 			: config.initialUser.identityToken || null;
-	let disposed = false;
 	let commandsUnconfigured = false;
 	let now = config.now ?? Date.now();
 	const translationTracker = createSessionTranslationTracker(
@@ -741,6 +793,47 @@ export const createSessionKernel = function createSessionKernel(
 		(flushing: Promise<void> | null) => void
 	>();
 
+	/** The start every `init()` since it began waits for. */
+	let startRun: Promise<StartOutcome> = Promise.resolve(null);
+	const lifecycle = runFSM(bootMachine, {
+		starting: ({ context: { session: current } }, scope) => {
+			if (!current) {
+				return;
+			}
+			startRun = (async (): Promise<StartOutcome> => {
+				let outcome: StartOutcome = null;
+				try {
+					await current.start();
+				} catch (error) {
+					outcome = { error };
+				}
+				// Disposed meanwhile: a disposed kernel commits and announces nothing.
+				if (!scope.active) {
+					return outcome;
+				}
+				const failed = outcome !== null || current.status === 'failed';
+				lifecycle.send({ failed, type: 'settled' });
+				now = Date.now();
+				// oxlint-disable-next-line no-use-before-define -- A start settles after construction.
+				commit();
+				if (failed) {
+					eventBus.emit({
+						command: 'init',
+						error: outcome?.error ?? new Error('Consent init failed'),
+						type: 'command:error',
+					});
+				} else {
+					// oxlint-disable-next-line no-use-before-define -- A start settles after construction.
+					eventBus.emit({ snapshot, type: 'init:applied' });
+				}
+				return outcome;
+			})();
+		},
+	});
+	/** The session, from `init()` until `dispose()`. */
+	const live = (): ConsentSession | null =>
+		lifecycle.getSnapshot().context.session;
+
 	const input = () => ({
 		activeUI,
 		codeServices,
@@ -750,7 +843,7 @@ export const createSessionKernel = function createSessionKernel(
 		now,
 		privacySignals,
 		refusedServices,
-		session,
+		session: live(),
 		view,
 	});
 	const boot = pendingBootSnapshot({
@@ -776,6 +869,12 @@ export const createSessionKernel = function createSessionKernel(
 	const commit = function commit(
 		patch: Parameters<typeof nextSessionSnapshot>[2] = {}
 	): void {
+		// Without its session a disposed kernel's snapshot would fall back to
+		// the first paint. Subscribers keep the last one they heard.
+		if (lifecycle.matches('disposed')) {
+			return;
+		}
+		const session = live();
 		const previous = snapshot;
 		const nextOverrideLanguage =
 			patch.overrides === undefined
@@ -835,6 +934,7 @@ export const createSessionKernel = function createSessionKernel(
 
 	/** Gates read the signal again before the flag is published, so both change in one snapshot. */
 	const observeSignals = function observeSignals(): void {
+		const session = live();
 		if (session) {
 			session.observeSignals();
 		} else {
@@ -842,7 +942,7 @@ export const createSessionKernel = function createSessionKernel(
 		}
 	};
 
-	const purposeSwitches = (current: ConsentSession | null = session) =>
+	const purposeSwitches = (current: ConsentSession | null = live()) =>
 		(current?.envelope?.controls ?? []).filter(
 			(c) =>
 				c.kind === 'purpose-switch' &&
@@ -919,7 +1019,7 @@ export const createSessionKernel = function createSessionKernel(
 			}
 			const control = switches.find((c) => c.purposes?.[0] === purpose);
 			if (control) {
-				session?.set(control.id, value);
+				live()?.set(control.id, value);
 			}
 		}
 	};
@@ -1186,8 +1286,9 @@ export const createSessionKernel = function createSessionKernel(
 
 	let notifySessionCreated: ((created: ConsentSession) => void) | null = null;
 	const ensureSession = function ensureSession(): ConsentSession {
-		if (session) {
-			return session;
+		const existing = live();
+		if (existing) {
+			return existing;
 		}
 		if (config.initialPrivacySignals?.gpc === undefined && readGpc()) {
 			privacySignals = privacySignalsOf(true, privacySignals.gpc.override);
@@ -1214,7 +1315,7 @@ export const createSessionKernel = function createSessionKernel(
 				config.i18nLocale,
 			onDiagnostic: (code, detail) => {
 				config.session.onDiagnostic?.(code, detail);
-				if (disposed) {
+				if (lifecycle.matches('disposed')) {
 					return;
 				}
 				if (code === 'act-rejected') {
@@ -1268,7 +1369,7 @@ export const createSessionKernel = function createSessionKernel(
 			},
 			onRevocation: (flushing) => {
 				config.session.onRevocation?.(flushing);
-				if (disposed) {
+				if (lifecycle.matches('disposed')) {
 					return;
 				}
 				commit();
@@ -1297,7 +1398,7 @@ export const createSessionKernel = function createSessionKernel(
 				? forgettingRefusedServices(pressed)
 				: pressed;
 		};
-		session = created;
+		lifecycle.send({ session: created, type: 'create' });
 		unsubscribeSession = created.subscribe((next) => {
 			// An open dialog survives the first layer arriving after `/init`, and
 			// a notice being delivered behind it. A choice answered from the
@@ -1321,9 +1422,14 @@ export const createSessionKernel = function createSessionKernel(
 		return created;
 	};
 
+	const disposedResult = (): InitResult => ({
+		error: new Error('The kernel was disposed'),
+		ok: false,
+	});
+
 	const init = async function init(): Promise<InitResult> {
-		if (disposed) {
-			return { error: new Error('The kernel was disposed'), ok: false };
+		if (lifecycle.matches('disposed')) {
+			return disposedResult();
 		}
 		if (externalPermissions !== undefined && !hasPolicyBackend) {
 			commit();
@@ -1343,46 +1449,37 @@ export const createSessionKernel = function createSessionKernel(
 			return { error, ok: false };
 		}
 		const current = ensureSession();
-		let run = starting;
-		if (run === null) {
-			let attempt: Promise<void> | null = null;
-			attempt = (async () => {
-				try {
-					await current.start();
-				} finally {
-					if (starting === attempt && current.status === 'failed') {
-						starting = null;
-					}
-				}
-				if (disposed) {
-					return;
-				}
-				now = Date.now();
-				commit();
-				if (current.status === 'failed') {
-					eventBus.emit({
-						command: 'init',
-						error: new Error('Consent init failed'),
-						type: 'command:error',
-					});
-				} else {
-					eventBus.emit({ snapshot, type: 'init:applied' });
-				}
-			})();
-			starting = attempt;
-			run = attempt;
+		// Joins a start in flight, and reads a ready session's last start.
+		lifecycle.send({ type: 'start' });
+		const outcome = await startRun;
+		if (lifecycle.matches('disposed')) {
+			return disposedResult();
 		}
-		await run;
 		now = Date.now();
 		commit();
+		if (outcome !== null) {
+			return { error: outcome.error, ok: false };
+		}
 		return current.status === 'failed'
 			? { error: new Error('Consent init failed'), ok: false }
 			: { ok: true };
 	};
 
+	/** Signs `session` in from a setter, which has no caller to reject to. */
+	const identifyQuietly = async function identifyQuietly(
+		session: ConsentSession,
+		token: string
+	): Promise<void> {
+		try {
+			await session.identify(token);
+		} catch {
+			// `commands.identify()` is the call that reports a failed sign-in.
+		}
+	};
+
 	const flushQuietly = async function flushQuietly(): Promise<void> {
 		try {
-			await session?.flush();
+			await live()?.flush();
 		} catch {
 			// The session retries a failed batch with backoff.
 		}
@@ -1390,7 +1487,7 @@ export const createSessionKernel = function createSessionKernel(
 
 	/** The envelope's right links, with the rights each still offers or holds. */
 	const rightLinks = () =>
-		session?.envelope?.controls.filter((c) => c.kind === 'right-link') ?? [];
+		live()?.envelope?.controls.filter((c) => c.kind === 'right-link') ?? [];
 
 	/**
 	 * `optOut()` under contract 2: exercise every right a right link offers
@@ -1408,6 +1505,7 @@ export const createSessionKernel = function createSessionKernel(
 			);
 		}
 		const links = rightLinks();
+		const session = live();
 		if (!session || links.length === 0) {
 			return { ok: false, reason: 'not-available' };
 		}
@@ -1427,7 +1525,7 @@ export const createSessionKernel = function createSessionKernel(
 			}
 		}
 		commit();
-		const activeRights = session?.state.rights ?? [];
+		const activeRights = live()?.state.rights ?? [];
 		const hasPerson = activeRights.some((r) => r.scope === 'known-person');
 		const hasDevice = activeRights.some((r) => r.scope === 'device');
 		let heldBy: OptOutRecord['heldBy'] = 'device';
@@ -1460,6 +1558,7 @@ export const createSessionKernel = function createSessionKernel(
 			);
 		}
 		const held = rightLinks().filter((c) => (c.exercised?.length ?? 0) > 0);
+		const session = live();
 		if (!session || held.length === 0) {
 			return { ok: false, reason: 'not-opted-out' };
 		}
@@ -1603,15 +1702,15 @@ export const createSessionKernel = function createSessionKernel(
 		return issues;
 	};
 
-	const currentSubjectId = (): string | undefined => session?.subjectId;
+	const currentSubjectId = (): string | undefined => live()?.subjectId;
 
 	const failSave = (reason: string, issues?: RecordIssue[]): SaveResult => {
 		commit();
 		const error = new Error(`Consent save rejected: ${reason}`);
 		eventBus.emit({ command: 'save', error, type: 'command:error' });
 		return issues && issues.length > 0
-			? { error, issues, ok: false, subjectId: session?.subjectId }
-			: { error, ok: false, subjectId: session?.subjectId };
+			? { error, issues, ok: false, subjectId: currentSubjectId() }
+			: { error, ok: false, subjectId: currentSubjectId() };
 	};
 
 	const pressResult = function pressResult(
@@ -1623,12 +1722,13 @@ export const createSessionKernel = function createSessionKernel(
 			return failSave(refused, issues);
 		}
 		commit();
-		return { ok: true, subjectId: session?.subjectId };
+		return { ok: true, subjectId: currentSubjectId() };
 	};
 
 	const kernel: SessionInternalKernel = {
 		clearIdentity() {
 			pendingIdentityToken = null;
+			const session = live();
 			session?.clearIdentity();
 			if (snapshot.user) {
 				commit({ user: null });
@@ -1638,6 +1738,7 @@ export const createSessionKernel = function createSessionKernel(
 		},
 		commands: {
 			async dismissNotice(context = {}) {
+				const session = live();
 				if (!session || snapshot.firstLayer !== 'notice') {
 					return { ok: false, reason: 'not-required' };
 				}
@@ -1662,6 +1763,7 @@ export const createSessionKernel = function createSessionKernel(
 					return;
 				}
 				commit({ user: { ...user } });
+				const session = live();
 				if (session) {
 					if (user.identityToken) {
 						await session.identify(user.identityToken);
@@ -1669,7 +1771,7 @@ export const createSessionKernel = function createSessionKernel(
 						session.clearIdentity();
 					}
 					commit();
-				} else {
+				} else if (lifecycle.matches('noSession')) {
 					pendingIdentityToken = user.identityToken || null;
 				}
 			},
@@ -1682,6 +1784,7 @@ export const createSessionKernel = function createSessionKernel(
 						'Consent is owned by an external CMP. Save through that provider.'
 					);
 				}
+				const session = live();
 				if (!session) {
 					const error = new Error('Consent save rejected: policy-pending');
 					eventBus.emit({ command: 'save', error, type: 'command:error' });
@@ -1750,12 +1853,12 @@ export const createSessionKernel = function createSessionKernel(
 			},
 		},
 		dispose() {
-			disposed = true;
+			const session = live();
+			lifecycle.send({ type: 'dispose' });
 			revocationListeners.clear();
 			unsubscribeSession?.();
 			unsubscribeSession = null;
 			session?.dispose();
-			session = null;
 		},
 		events: {
 			emit: (event) => eventBus.emit(event),
@@ -1763,11 +1866,11 @@ export const createSessionKernel = function createSessionKernel(
 		},
 		getRecordsGeneration: () => 0,
 		getServerSnapshot: () => serverSnapshot,
-		getSession: () => session,
+		getSession: live,
 		getSnapshot: () => snapshot,
 		hydrate(records: SessionHydrationRecords) {
 			// The session imports v3 records once, when it is created; later reads also see the v3 projection it writes.
-			if (session) {
+			if (!lifecycle.matches('noSession')) {
 				return { changed: false, ok: true };
 			}
 			if (records.choice !== undefined) {
@@ -1817,7 +1920,7 @@ export const createSessionKernel = function createSessionKernel(
 					throw new RangeError('Age must be whole years with a bound');
 				}
 				pendingAge = age;
-				void session?.setAge(age);
+				void live()?.setAge(age);
 			},
 			consentCategories(categories) {
 				const next = sortedCategories(categories ?? []);
@@ -1841,6 +1944,7 @@ export const createSessionKernel = function createSessionKernel(
 					);
 				}
 				externalPermissions = normalizeSessionExternalPermissions(permissions);
+				const session = live();
 				if (session) {
 					session.setExternalPermissions(permissions);
 				} else {
@@ -1854,7 +1958,7 @@ export const createSessionKernel = function createSessionKernel(
 				commit({
 					overrides: { ...snapshot.overrides, language: code },
 				});
-				void session?.setLanguage(code);
+				void live()?.setLanguage(code);
 			},
 			overrides(overrides) {
 				const languageChanged =
@@ -1867,7 +1971,7 @@ export const createSessionKernel = function createSessionKernel(
 				observeSignals();
 				commit({ overrides: { ...overrides } });
 				if (languageChanged && overrides.language) {
-					void session?.setLanguage(overrides.language);
+					void live()?.setLanguage(overrides.language);
 				}
 			},
 			privacySignals(signals) {
@@ -1891,15 +1995,20 @@ export const createSessionKernel = function createSessionKernel(
 			},
 			subjectId(id) {
 				// The session owns the subject id once it is created.
-				if (!session) {
+				if (lifecycle.matches('noSession')) {
 					pendingSubjectId = id ?? undefined;
 				}
 			},
 			user(user) {
-				if (!session) {
-					pendingIdentityToken = user?.identityToken || null;
-				} else if (!user) {
-					session.clearIdentity();
+				const token = user?.identityToken || null;
+				const session = live();
+				if (lifecycle.matches('noSession')) {
+					pendingIdentityToken = token;
+				} else if (token === null) {
+					// As `commands.identify()`: a user without a token signs the session out.
+					session?.clearIdentity();
+				} else if (session && token !== snapshot.user?.identityToken) {
+					void identifyQuietly(session, token);
 				}
 				if (user !== snapshot.user) {
 					commit({ user: user ? { ...user } : null });
@@ -1964,7 +2073,7 @@ export const createSessionKernel = function createSessionKernel(
 				}
 				codeServices = frozenServices;
 				codeVendors = frozenVendors;
-				session?.setCodeServices?.(codeServices);
+				live()?.setCodeServices?.(codeServices);
 				commit();
 			},
 		},
@@ -1972,6 +2081,6 @@ export const createSessionKernel = function createSessionKernel(
 		syncUserConsent: () => false,
 	};
 
-	notifySessionCreated = registerSessionKernel(kernel, () => session);
+	notifySessionCreated = registerSessionKernel(kernel, live);
 	return kernel;
 };
