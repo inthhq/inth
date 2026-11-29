@@ -14,6 +14,7 @@ import type {
 	PingData,
 	TCData,
 	TCDataOutsideTCF,
+	TCFApi,
 	TCFApiCallback,
 	TCFConsentData,
 } from '@inth/sdk-core';
@@ -52,9 +53,20 @@ const copyConsentData = function copyConsentData(
 	};
 };
 
+type Listeners = Map<number, TCFApiCallback<TCData | TCDataOutsideTCF>>;
+
+/**
+ * The event listeners of each `__tcfapi` this module installed, so an API
+ * that replaces one takes them over, as the GPP CMP API takes over a stub's.
+ */
+const listenersOf = new WeakMap<TCFApi, Listeners>();
+
 /**
  * Installs the real `__tcfapi` on `window`, replays the calls the stub
- * queued, and returns the controls that publish consent through it.
+ * queued, and returns the controls that publish consent through it. When
+ * it replaces a `__tcfapi` this function installed, such as one set up for
+ * another CMP ID, it takes over that API's event listeners: vendors keep
+ * the IDs they registered with and hear what this API publishes.
  *
  * @public
  */
@@ -88,11 +100,12 @@ export const createCMPApi = function createCMPApi(
 		string ? config.getAddtlConsent?.(string) : undefined;
 	let cmpStatus: CMPStatus = 'loading';
 	let displayStatus: DisplayStatus = 'hidden';
-	const eventListeners = new Map<
-		number,
-		TCFApiCallback<TCData | TCDataOutsideTCF>
-	>();
+	const eventListeners: Listeners = new Map();
 	let nextListenerId = 0;
+	/** The `__tcfapi` this API installed. */
+	let installed: TCFApi | undefined;
+	/** Set by `destroy()`: an answer still being built is then dropped. */
+	let destroyed = false;
 
 	let cachedTCData: TCData | null = null;
 	/** Counts changes to the published state, so answers can detect them. */
@@ -275,6 +288,9 @@ export const createCMPApi = function createCMPApi(
 	): Promise<void> {
 		const revision = stateRevision;
 		const tcData = await buildTCData(eventStatus(), listenerId);
+		if (destroyed) {
+			return;
+		}
 		if (revision !== stateRevision) {
 			return sendCurrentTCData(handler, eventStatus, listenerId);
 		}
@@ -375,8 +391,17 @@ export const createCMPApi = function createCMPApi(
 		}
 
 		const queuedCalls = getStubQueue();
+		const replaced = window.__tcfapi && listenersOf.get(window.__tcfapi);
+		if (replaced) {
+			for (const [listenerId, listener] of replaced) {
+				eventListeners.set(listenerId, listener);
+				nextListenerId = Math.max(nextListenerId, listenerId);
+			}
+			// The replaced API no longer calls them.
+			replaced.clear();
+		}
 
-		window.__tcfapi = ((
+		installed = ((
 			command: string,
 			version: number,
 			handler: TCFApiCallback<unknown>,
@@ -417,7 +442,9 @@ export const createCMPApi = function createCMPApi(
 				default:
 					return handler(null, false);
 			}
-		}) as typeof window.__tcfapi;
+		}) as TCFApi;
+		listenersOf.set(installed, eventListeners);
+		window.__tcfapi = installed;
 
 		clearStubQueue();
 
@@ -433,11 +460,13 @@ export const createCMPApi = function createCMPApi(
 
 	return {
 		destroy: () => {
+			destroyed = true;
 			eventListeners.clear();
 			cachedTCData = null;
 
-			if (typeof window !== 'undefined') {
-				delete (window as { __tcfapi?: unknown }).__tcfapi;
+			// An API that replaced this one stays.
+			if (typeof window !== 'undefined' && window.__tcfapi === installed) {
+				delete window.__tcfapi;
 			}
 		},
 

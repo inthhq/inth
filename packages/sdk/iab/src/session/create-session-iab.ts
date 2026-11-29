@@ -30,6 +30,8 @@ import {
 	registerIABControls,
 } from '@inth/sdk-core/iab-support';
 import type { KernelIABControls } from '@inth/sdk-core/iab-support';
+import { createFSM, runFSM } from '@inth/sdk-core/runtime/fsm';
+import type { FSMSnapshot, StateScope } from '@inth/sdk-core/runtime/fsm';
 import type { ConsentSession } from '@inth/sdk-core/session';
 import {
 	AD_TECH_PROVIDER_PURPOSES,
@@ -53,6 +55,7 @@ import {
 } from '../tcf/initialize-iab-stub';
 import {
 	copyPublisherRestrictionInput,
+	PublisherRestrictionError,
 	sameListedRestrictions,
 	validatePublisherRestrictions,
 } from '../tcf/publisher-restrictions.model';
@@ -395,6 +398,232 @@ const consentLanguageOf = (session: ConsentSession | null): string => {
 	return /^[A-Z]{2}$/u.test(two) ? two : 'EN';
 };
 
+interface ReadinessContext {
+	/** The session the running or next sync reads. */
+	session: ConsentSession | null;
+	/** Bumped to start a sync over; an outcome of an older run is dropped. */
+	run: number;
+	/** Why the last sync failed, in `failed`. */
+	error: unknown;
+	/**
+	 * A deterministic error, such as an unsupported publisher restriction,
+	 * that failed the first sync: readiness rejects with it for good.
+	 */
+	rejection: unknown;
+	/** Saves committing, in `saving`. */
+	saves: number;
+	/** Whether a sync was asked for while saving. */
+	deferred: boolean;
+}
+
+type ReadinessEvent =
+	| { type: 'sync'; session: ConsentSession }
+	| { type: 'synced'; run: number }
+	| { type: 'outside'; run: number }
+	| { type: 'fail'; run: number; error: unknown; permanent: boolean }
+	| { type: 'save' }
+	| { type: 'saved' }
+	| { type: 'dispose' };
+
+type ReadinessState =
+	| 'disposed'
+	| 'failed'
+	| 'outsideTcf'
+	| 'ready'
+	| 'saving'
+	| 'syncing'
+	| 'unsynced';
+
+const startSync = ({
+	context,
+	event,
+}: {
+	context: ReadinessContext;
+	event: { session: ConsentSession };
+}): { context: Partial<ReadinessContext>; target: 'syncing' } => ({
+	context: { run: context.run + 1, session: event.session },
+	target: 'syncing',
+});
+
+/** A session change while a sync runs starts it over. */
+const restartSync = ({
+	context,
+	event,
+}: {
+	context: ReadinessContext;
+	event: { session: ConsentSession };
+}): { context: Partial<ReadinessContext> } => ({
+	context: { run: context.run + 1, session: event.session },
+});
+
+/** An outcome of the current run moves to `target`; an older run's is dropped. */
+const outcome =
+	(target: 'outsideTcf' | 'ready') =>
+	({
+		context,
+		event,
+	}: {
+		context: ReadinessContext;
+		event: { run: number };
+	}): { target: 'outsideTcf' | 'ready' } | undefined =>
+		event.run === context.run ? { target } : undefined;
+
+const failed = ({
+	context,
+	event,
+}: {
+	context: ReadinessContext;
+	event: { run: number; error: unknown };
+}): { context: Partial<ReadinessContext>; target: 'failed' } | undefined =>
+	event.run === context.run
+		? { context: { error: event.error }, target: 'failed' }
+		: undefined;
+
+const startSave = ({
+	context,
+}: {
+	context: ReadinessContext;
+}): { context: Partial<ReadinessContext>; target: 'saving' } => ({
+	context: { saves: context.saves + 1 },
+	target: 'saving',
+});
+
+const toDisposed = { target: 'disposed' } as const;
+
+/**
+ * Readiness of one handle: whether its vendor list, stored state and CMP
+ * API are set up for the session.
+ *
+ * - `unsynced`: no sync has finished yet. The first runs here.
+ * - `syncing`: a later sync runs. A new session change starts it over.
+ * - `ready`: set up for a policy that uses TCF.
+ * - `outsideTcf`: the policy does not use TCF, or there is no vendor list.
+ * - `failed`: the last sync could not load its assets. A new sync, or a
+ *   new wait for readiness, tries again, unless `rejection` is set.
+ * - `saving`: saves are committing. A sync asked for meanwhile waits for
+ *   the last of them.
+ * - `disposed`: nothing runs.
+ */
+const readinessMachine = createFSM<
+	ReadinessContext,
+	ReadinessEvent,
+	Record<ReadinessState, unknown>
+>({
+	context: {
+		deferred: false,
+		error: undefined,
+		rejection: undefined,
+		run: 0,
+		saves: 0,
+		session: null,
+	},
+	initial: 'unsynced',
+	states: {
+		disposed: {},
+		failed: {
+			on: { dispose: toDisposed, save: startSave, sync: startSync },
+		},
+		outsideTcf: {
+			on: { dispose: toDisposed, save: startSave, sync: startSync },
+		},
+		ready: {
+			on: { dispose: toDisposed, save: startSave, sync: startSync },
+		},
+		saving: {
+			on: {
+				dispose: toDisposed,
+				save: startSave,
+				saved: ({ context }) => {
+					if (context.saves > 1) {
+						return { context: { saves: context.saves - 1 } };
+					}
+					return context.deferred
+						? {
+								context: { deferred: false, run: context.run + 1, saves: 0 },
+								target: 'syncing',
+							}
+						: { context: { saves: 0 }, target: 'ready' };
+				},
+				sync: ({ event }) => ({
+					context: { deferred: true, session: event.session },
+				}),
+			},
+		},
+		syncing: {
+			on: {
+				dispose: toDisposed,
+				fail: failed,
+				outside: outcome('outsideTcf'),
+				save: startSave,
+				sync: restartSync,
+				synced: outcome('ready'),
+			},
+		},
+		unsynced: {
+			on: {
+				dispose: toDisposed,
+				fail: ({ context, event }) =>
+					event.run === context.run
+						? {
+								context: {
+									error: event.error,
+									rejection: event.permanent ? event.error : undefined,
+								},
+								target: 'failed',
+							}
+						: undefined,
+				outside: outcome('outsideTcf'),
+				save: startSave,
+				sync: restartSync,
+				synced: outcome('ready'),
+			},
+		},
+	},
+});
+
+type CmpApiEvent =
+	| { type: 'install'; api: CMPApi; key: string; applies: boolean }
+	| { type: 'destroy' };
+
+const install = ({
+	event,
+}: {
+	event: Extract<CmpApiEvent, { type: 'install' }>;
+}): {
+	context: { api: CMPApi; key: string };
+	target: 'insideTcf' | 'outsideTcf';
+} => ({
+	context: { api: event.api, key: event.key },
+	target: event.applies ? 'insideTcf' : 'outsideTcf',
+});
+
+const toDestroyed = {
+	context: { api: null, key: '' },
+	target: 'destroyed',
+} as const;
+
+/**
+ * What answers `__tcfapi` for one handle: the stub until the first sync,
+ * then a CMP API for a policy outside or inside TCF, configured by `key`
+ * (CMP ID, version, publisher country and whether TCF applies). A new key
+ * installs a new API, which takes over the old one's event listeners; the
+ * old one is destroyed as its state ends.
+ */
+const cmpApiMachine = createFSM<
+	{ api: CMPApi | null; key: string },
+	CmpApiEvent,
+	Record<'destroyed' | 'insideTcf' | 'outsideTcf' | 'stub', unknown>
+>({
+	context: { api: null, key: '' },
+	initial: 'stub',
+	states: {
+		destroyed: {},
+		insideTcf: { on: { destroy: toDestroyed, install } },
+		outsideTcf: { on: { destroy: toDestroyed, install } },
+		stub: { on: { destroy: toDestroyed, install } },
+	},
+});
+
 /**
  * Creates a TCF store, `__tcfapi` implementation, and vendor check on a
  * contract-2 consent session.
@@ -409,13 +638,11 @@ export const createSessionIAB = function createSessionIAB(
 	let customVendors = declaredCustomVendors;
 	const listeners = new Set<() => void>();
 
-	let disposed = false;
 	let session: ConsentSession | null = options.session ?? null;
-	let cmpApi: CMPApi | null = null;
-	let cmpApiKey = '';
-	/** The display status last given to a CMP API, and which API it was. */
+	/** The display status last given to the installed CMP API. */
 	let displayStatus: DisplayStatus | null = null;
-	let displayStatusOn: CMPApi | null = null;
+	/** The vendor list the installed CMP API serves. */
+	let cmpGvl: GlobalVendorList | null = null;
 	let tcfAdapter: PolicyTcfAdapterOptions | null = null;
 	let activeCmpId = isValidCmpId(options.cmpId) ? options.cmpId : 0;
 	let activeCmpVersion = options.cmpVersion ?? CMP_VERSION_NUMBER;
@@ -430,6 +657,12 @@ export const createSessionIAB = function createSessionIAB(
 
 	let baseGvl: GlobalVendorList | null = options.gvl ?? null;
 	let narrowedGvl: GlobalVendorList | null = null;
+	/** The last narrowing of `baseGvl`, so an unchanged allowlist keeps the same list. */
+	let narrowing: {
+		base: GlobalVendorList;
+		vendors: string;
+		gvl: GlobalVendorList;
+	} | null = null;
 	let adTechProviders: AdTechProvider[] | undefined;
 	/** The provider configuration whose list was asked for; `null` before any. */
 	let providersKey: string | null = null;
@@ -443,19 +676,12 @@ export const createSessionIAB = function createSessionIAB(
 	/** Bumped by every selection the visitor makes through the handle. */
 	let selectionRevision = 0;
 	let lastSyncKey = '';
-	let syncSeq = 0;
-	let saving = 0;
-	let deferredSync = false;
-	let activeSync: Promise<void> = Promise.resolve();
 	let unregisterVendorCheck: (() => void) | null = null;
 	let unregisterReader: (() => void) | null = null;
 	let unsubscribeSession: (() => void) | null = null;
 	let unsubscribeKernelSession: (() => void) | null = null;
 	let unsubscribeKernel: (() => void) | null = null;
 
-	let readyResolve: (() => void) | null = null;
-	let readyReject: ((error: unknown) => void) | null = null;
-	let readySettled = false;
 	/**
 	 * Why the last sync could not finish setting up, such as a CMP API that
 	 * failed to install. `whenReady()` reports it, and a later call retries.
@@ -463,28 +689,27 @@ export const createSessionIAB = function createSessionIAB(
 	let installError: unknown;
 	/** Whether a `whenReady()` caller has been told of `installError`. */
 	let installErrorReported = false;
-	const readyPromise = new Promise<void>((resolve, reject) => {
-		readyResolve = resolve;
-		readyReject = reject;
-	});
-	// Prevent unhandled rejection when caller does not await `whenReady()`.
-	void (async () => {
-		try {
-			await readyPromise;
-		} catch {
-			// Observed by callers awaiting `whenReady()`.
-		}
-	})();
+	/** Callers waiting for the running sync to settle. */
+	const waiters = new Set<{
+		resolve: () => void;
+		reject: (error: unknown) => void;
+	}>();
 
-	const settleReady = (error?: unknown): void => {
-		if (readySettled) {
-			return;
-		}
-		readySettled = true;
-		if (error === undefined) {
-			readyResolve?.();
-		} else {
-			readyReject?.(error);
+	/** Settles every wait with what the machine reached. */
+	const settleWaiters = (
+		snapshot: FSMSnapshot<ReadinessContext, ReadinessState>
+	): void => {
+		const { context, value } = snapshot;
+		const failure =
+			context.rejection ?? (value === 'failed' ? context.error : undefined);
+		const settling = [...waiters];
+		waiters.clear();
+		for (const waiter of settling) {
+			if (failure === undefined) {
+				waiter.resolve();
+			} else {
+				waiter.reject(failure);
+			}
 		}
 	};
 
@@ -553,27 +778,60 @@ export const createSessionIAB = function createSessionIAB(
 	 * status would re-announce it on every notification while the UI is open,
 	 * and after a withdrawal.
 	 */
+	/** Destroys the API a state installed when the state ends. */
+	const enterInstalled = (
+		{ context }: { context: { api: CMPApi | null } },
+		scope: StateScope
+	): void => {
+		// A new API has been told no display status yet.
+		displayStatus = null;
+		scope.onExit(() => {
+			try {
+				context.api?.destroy();
+			} catch {
+				// swallow teardown errors
+			}
+		});
+	};
+
+	const cmpPhase = runFSM(cmpApiMachine, {
+		insideTcf: enterInstalled,
+		outsideTcf: enterInstalled,
+	});
+
+	const installedCmpApi = (): CMPApi | null =>
+		cmpPhase.getSnapshot().context.api;
+
 	const publishDisplayStatus = (): void => {
+		const cmpApi = installedCmpApi();
 		if (!cmpApi) {
 			return;
 		}
 		const next = currentDisplayStatus();
-		if (displayStatusOn === cmpApi && displayStatus === next) {
+		if (displayStatus === next) {
 			return;
 		}
-		displayStatusOn = cmpApi;
 		displayStatus = next;
 		cmpApi.setDisplayStatus(next);
 	};
 
+	/**
+	 * Installs the CMP API for the current configuration, or gives the
+	 * installed one a new vendor list. Callers publish the confirmed TC data
+	 * with `updateConsent` afterwards.
+	 */
 	const ensureCmpApi = (applies: boolean, gvl: GlobalVendorList): void => {
-		const key = `${activeCmpId}|${activeCmpVersion}|${activePublisherCountryCode}|${applies ? '1' : '0'}`;
-		if (cmpApi && cmpApiKey === key) {
+		if (cmpPhase.matches('destroyed')) {
 			return;
 		}
-		if (cmpApi) {
-			cmpApi.destroy();
-			cmpApi = null;
+		const key = `${activeCmpId}|${activeCmpVersion}|${activePublisherCountryCode}|${applies ? '1' : '0'}`;
+		const installed = cmpPhase.getSnapshot().context;
+		if (installed.api && installed.key === key) {
+			if (cmpGvl !== gvl) {
+				cmpGvl = gvl;
+				installed.api.updateVendorList(gvl);
+			}
+			return;
 		}
 		const config: CMPApiConfig & { publisherCountryCode?: string } = {
 			cmpId: applies ? activeCmpId : activeCmpId || 0,
@@ -584,8 +842,10 @@ export const createSessionIAB = function createSessionIAB(
 			gvl,
 			publisherCountryCode: activePublisherCountryCode,
 		};
-		cmpApi = createCMPApi(config);
-		cmpApiKey = key;
+		// Created before the old one goes, so it takes over its listeners.
+		const api = createCMPApi(config);
+		cmpGvl = gvl;
+		cmpPhase.send({ api, applies, key, type: 'install' });
 	};
 
 	const loadVendorList = async (): Promise<GlobalVendorList | null> => {
@@ -601,9 +861,18 @@ export const createSessionIAB = function createSessionIAB(
 		if (!baseGvl) {
 			return null;
 		}
-		return activeVendors?.length
-			? narrowGVLToVendors(baseGvl, activeVendors)
-			: baseGvl;
+		if (!activeVendors?.length) {
+			return baseGvl;
+		}
+		const vendors = activeVendors.join(',');
+		if (narrowing?.base !== baseGvl || narrowing.vendors !== vendors) {
+			narrowing = {
+				base: baseGvl,
+				gvl: narrowGVLToVendors(baseGvl, activeVendors),
+				vendors,
+			};
+		}
+		return narrowing.gvl;
 	};
 
 	const providerConfigKey = (): string => {
@@ -701,7 +970,7 @@ export const createSessionIAB = function createSessionIAB(
 		ensureCmpApi(true, gvl);
 		publishDisplayStatus();
 		if (hadConfirmed) {
-			cmpApi?.updateConsent('', undefined, true);
+			installedCmpApi()?.updateConsent('', undefined, true);
 		}
 	};
 
@@ -710,7 +979,7 @@ export const createSessionIAB = function createSessionIAB(
 		gvl: GlobalVendorList,
 		stored: { output: string; nativeInput: string | null },
 		sig: string,
-		seq: number
+		scope: StateScope
 	): Promise<void> => {
 		try {
 			const narrowed = await narrowStoredTCString(
@@ -725,7 +994,7 @@ export const createSessionIAB = function createSessionIAB(
 				},
 				current.policy
 			);
-			if (disposed || seq !== syncSeq) {
+			if (!scope.active) {
 				return;
 			}
 			// A material change to what the visitor agreed to: the stored
@@ -794,9 +1063,9 @@ export const createSessionIAB = function createSessionIAB(
 			updateVendorCheck();
 			ensureCmpApi(true, gvl);
 			publishDisplayStatus();
-			cmpApi?.updateConsent(narrowed.tcString, undefined, true);
+			installedCmpApi()?.updateConsent(narrowed.tcString, undefined, true);
 		} catch {
-			if (!disposed && seq === syncSeq) {
+			if (scope.active) {
 				lastSyncKey = sig;
 				resetToUnconfirmed(gvl);
 			}
@@ -838,7 +1107,7 @@ export const createSessionIAB = function createSessionIAB(
 			),
 			adTechProviders,
 		});
-		cmpApi?.updateConsent(confirmedTcString, undefined, true);
+		installedCmpApi()?.updateConsent(confirmedTcString, undefined, true);
 	};
 
 	const applyOutsideTcf = (sig: string): void => {
@@ -855,20 +1124,15 @@ export const createSessionIAB = function createSessionIAB(
 			tcString: null,
 		});
 		ensureCmpApi(false, OUTSIDE_TCF_GVL);
-		cmpApi?.updateConsent('', undefined, false);
-		settleReady();
+		installedCmpApi()?.updateConsent('', undefined, false);
 	};
 
+	/** The vendor list with the restrictions checked against it. */
 	const loadSyncAssets = async (
-		seq: number
+		scope: StateScope
 	): Promise<GlobalVendorList | null> => {
 		const gvl = await loadVendorList();
-		if (disposed || seq !== syncSeq) {
-			return null;
-		}
-		if (!gvl) {
-			patchStore({ enabled: false, gvl: null });
-			settleReady();
+		if (!scope.active || !gvl) {
 			return null;
 		}
 		activeRestrictions = validatePublisherRestrictions(activeRestrictions, {
@@ -908,72 +1172,86 @@ export const createSessionIAB = function createSessionIAB(
 		gvl: GlobalVendorList,
 		stored: ConsentSession['adapterRecords']['iab-tcf'],
 		sig: string,
-		seq: number
+		scope: StateScope
 	): Promise<void> => {
 		const providers = loadProvidersOnce();
 		if (sig !== lastSyncKey) {
 			if (stored?.output) {
-				await restoreStoredRecord(current, gvl, stored, sig, seq);
+				await restoreStoredRecord(current, gvl, stored, sig, scope);
 			} else {
 				lastSyncKey = sig;
 				resetToUnconfirmed(gvl);
 			}
 			// This run set everything up, the CMP API included.
 			installError = undefined;
-			if (disposed || seq !== syncSeq) {
+			if (!scope.active) {
 				return;
 			}
 		}
 		await providers;
-		if (disposed || seq !== syncSeq) {
-			return;
+		if (scope.active) {
+			applyLandedProviders(stored);
 		}
-		applyLandedProviders(stored);
-		settleReady();
 	};
 
-	const syncFromSession = async (current: ConsentSession): Promise<void> => {
-		if (disposed || current.status === 'pending') {
-			return;
-		}
-		if (saving > 0) {
-			deferredSync = true;
-			return;
-		}
-		syncSeq += 1;
-		const seq = syncSeq;
+	/**
+	 * One sync of the handle with `current`, run by the state that owns it.
+	 * It tells the machine how it ended; a run the machine has left drops
+	 * its results. `settled` is whether an earlier sync finished: an
+	 * unchanged session then only republishes the display status.
+	 */
+	const runSync = async (
+		current: ConsentSession,
+		run: number,
+		settled: boolean,
+		scope: StateScope
+	): Promise<void> => {
+		// oxlint-disable-next-line no-use-before-define -- Runs from the machine's handlers, after the runner exists.
+		const { send } = readiness;
 		const adapter = findTcfAdapter(current.adapters);
 		const stored = current.adapterRecords['iab-tcf'];
 		const sig = syncSignature(current, adapter);
-		if (sig === lastSyncKey && readySettled) {
+		if (settled && sig === lastSyncKey) {
 			publishDisplayStatus();
+			send({ run, type: tcfAdapter ? 'synced' : 'outside' });
 			return;
 		}
 
 		tcfAdapter = adapter;
 		if (!adapter) {
 			applyOutsideTcf(sig);
+			send({ run, type: 'outside' });
 			return;
 		}
 
 		applyAdapterConfig(adapter);
 		let gvl: GlobalVendorList | null;
 		try {
-			gvl = await loadSyncAssets(seq);
+			gvl = await loadSyncAssets(scope);
 		} catch (error) {
-			if (!disposed && seq === syncSeq) {
-				settleReady(error);
-			}
+			// An unsupported restriction fails the same way every time; a
+			// vendor list that did not load may load on a later try.
+			send({
+				error,
+				permanent: error instanceof PublisherRestrictionError,
+				run,
+				type: 'fail',
+			});
+			return;
+		}
+		if (!scope.active) {
 			return;
 		}
 		if (!gvl) {
+			patchStore({ enabled: false, gvl: null });
+			send({ run, type: 'outside' });
 			return;
 		}
 
 		narrowedGvl = gvl;
 		relistCustomVendors(gvl);
 		try {
-			await publishForSession(current, gvl, stored, sig, seq);
+			await publishForSession(current, gvl, stored, sig, scope);
 		} catch (error) {
 			// Setting up can throw, for one when a call a page queued on the
 			// stub throws as the CMP API replays it. Readiness reports it
@@ -981,29 +1259,84 @@ export const createSessionIAB = function createSessionIAB(
 			// The error stands even when a newer run has started: setting up
 			// notifies the session, which starts one, and that run finds the
 			// state already published and does not set up again.
-			if (!disposed) {
+			// oxlint-disable-next-line no-use-before-define -- As above.
+			if (!readiness.matches('disposed')) {
 				installError = error;
-				if (seq === syncSeq) {
-					settleReady();
-				}
 			}
+		}
+		send({ run, type: 'synced' });
+	};
+
+	const readiness = runFSM(readinessMachine, {
+		disposed: settleWaiters,
+		failed: settleWaiters,
+		outsideTcf: settleWaiters,
+		ready: settleWaiters,
+		saving: settleWaiters,
+		syncing: ({ context }, scope) => {
+			if (context.session) {
+				void runSync(context.session, context.run, true, scope);
+			}
+		},
+		unsynced: ({ context }, scope) => {
+			if (context.session) {
+				void runSync(context.session, context.run, false, scope);
+			}
+		},
+	});
+
+	const isDisposed = (): boolean => readiness.matches('disposed');
+
+	const scheduleSync = (current: ConsentSession): void => {
+		if (current.status !== 'pending') {
+			readiness.send({ session: current, type: 'sync' });
 		}
 	};
 
-	const scheduleSync = (current: ConsentSession): void => {
-		const run = syncFromSession(current);
-		activeSync = run;
-		void run;
+	/**
+	 * Waits until the running sync settles. A sync that failed in a way
+	 * that may pass, such as a vendor list that did not load, is tried
+	 * again; a deterministic failure rejects at once.
+	 */
+	const whenSettled = (): Promise<void> => {
+		if (
+			session &&
+			readiness.matches('failed') &&
+			readiness.getSnapshot().context.rejection === undefined
+		) {
+			scheduleSync(session);
+		}
+		const { context, value } = readiness.getSnapshot();
+		if (context.rejection !== undefined) {
+			return Promise.reject(context.rejection);
+		}
+		if (value === 'failed') {
+			return Promise.reject(context.error);
+		}
+		if (value !== 'unsynced' && value !== 'syncing') {
+			return Promise.resolve();
+		}
+		return new Promise((resolve, reject) => {
+			waiters.add({ reject, resolve });
+		});
 	};
 
 	const attachSession = (attached: ConsentSession): void => {
-		if (disposed || (session === attached && unsubscribeSession !== null)) {
+		if (isDisposed() || (session === attached && unsubscribeSession !== null)) {
 			return;
 		}
+		// A kernel that starts another session replaces this one: what was
+		// registered on the old one goes with it.
+		unregisterReader?.();
+		unsubscribeSession?.();
+		unregisterVendorCheck?.();
+		unregisterVendorCheck = null;
 		session = attached;
 		unregisterReader = registerSessionTCFReader(attached, {
 			getTcString: () => confirmedTcString,
-			isReady: () => readySettled && Boolean(narrowedGvl && confirmedTcString),
+			isReady: () =>
+				!readiness.matches('unsynced') &&
+				Boolean(narrowedGvl && confirmedTcString),
 			subscribe: (listener) => {
 				listeners.add(listener);
 				return () => listeners.delete(listener);
@@ -1027,7 +1360,7 @@ export const createSessionIAB = function createSessionIAB(
 
 	if (options.kernel) {
 		unsubscribeKernel = options.kernel.subscribe(() => {
-			if (cmpApi && tcfAdapter) {
+			if (tcfAdapter) {
 				publishDisplayStatus();
 			}
 		});
@@ -1130,7 +1463,7 @@ export const createSessionIAB = function createSessionIAB(
 
 	const captureClick = (): SaveClick => {
 		const awaitingProviders =
-			!readySettled &&
+			readiness.matches('unsynced') &&
 			Boolean(
 				(activeAdditionalConsent ?? options.additionalConsent)?.providers.length
 			);
@@ -1238,7 +1571,7 @@ export const createSessionIAB = function createSessionIAB(
 		if (
 			installError !== undefined &&
 			installErrorReported &&
-			!disposed &&
+			!isDisposed() &&
 			session
 		) {
 			installError = undefined;
@@ -1246,8 +1579,7 @@ export const createSessionIAB = function createSessionIAB(
 			lastSyncKey = '';
 			scheduleSync(session);
 		}
-		await readyPromise;
-		await activeSync;
+		await whenSettled();
 		if (installError !== undefined) {
 			installErrorReported = true;
 			throw new Error(
@@ -1277,10 +1609,10 @@ export const createSessionIAB = function createSessionIAB(
 			);
 		},
 		get cmpApi() {
-			return cmpApi;
+			return installedCmpApi();
 		},
 		dispose() {
-			disposed = true;
+			readiness.send({ type: 'dispose' });
 			unregisterControls?.();
 			unregisterVendorCheck?.();
 			unregisterVendorCheck = null;
@@ -1293,14 +1625,7 @@ export const createSessionIAB = function createSessionIAB(
 			unsubscribeKernel?.();
 			unsubscribeKernel = null;
 			listeners.clear();
-			if (cmpApi) {
-				try {
-					cmpApi.destroy();
-				} catch {
-					// swallow teardown errors
-				}
-				cmpApi = null;
-			}
+			cmpPhase.send({ type: 'destroy' });
 			if (typeof window !== 'undefined') {
 				try {
 					destroyStub();
@@ -1331,9 +1656,8 @@ export const createSessionIAB = function createSessionIAB(
 			// The visitor confirmed now. The time, the selections and the
 			// providers listed are the click's, not those at the end of a wait.
 			const click = captureClick();
-			await readyPromise;
-			await activeSync;
-			if (disposed || !session || !narrowedGvl || !tcfAdapter) {
+			await whenSettled();
+			if (isDisposed() || !session || !narrowedGvl || !tcfAdapter) {
 				return;
 			}
 			if (!stillConfirmed(click)) {
@@ -1377,7 +1701,7 @@ export const createSessionIAB = function createSessionIAB(
 				saveConsentData.purposeConsents
 			);
 			// Encoding is asynchronous: a clear or a new selection can land in it.
-			if (disposed || !stillConfirmed(click)) {
+			if (isDisposed() || !stillConfirmed(click)) {
 				return;
 			}
 			const record: V3AdapterRecord = {
@@ -1387,8 +1711,8 @@ export const createSessionIAB = function createSessionIAB(
 				version: '1',
 			};
 
-			saving += 1;
-			syncSeq += 1;
+			// Saving holds back syncs, and drops the one in flight.
+			readiness.send({ type: 'save' });
 			const previousConfirmed = confirmed;
 			try {
 				// Publish the candidate confirmed signals before committing so
@@ -1404,7 +1728,7 @@ export const createSessionIAB = function createSessionIAB(
 					click,
 					previousConfirmed
 				);
-				if (disposed) {
+				if (isDisposed()) {
 					return;
 				}
 				// Cleared while the commit was in flight: the session dropped
@@ -1426,7 +1750,7 @@ export const createSessionIAB = function createSessionIAB(
 							tcConfig
 						)
 					: tcString;
-				if (disposed) {
+				if (isDisposed()) {
 					return;
 				}
 				const finalAddtl = narrowAdditionalConsent(
@@ -1448,13 +1772,14 @@ export const createSessionIAB = function createSessionIAB(
 				// The save installs the CMP API when an earlier setup failed.
 				installError = undefined;
 				publishDisplayStatus();
-				cmpApi?.updateConsent(finalTcString, postNarrowed.consentData, true);
+				installedCmpApi()?.updateConsent(
+					finalTcString,
+					postNarrowed.consentData,
+					true
+				);
 			} finally {
-				saving -= 1;
-				if (saving === 0 && deferredSync && !disposed && session) {
-					deferredSync = false;
-					scheduleSync(session);
-				}
+				// The last save runs a sync asked for meanwhile.
+				readiness.send({ type: 'saved' });
 			}
 		},
 		setAdTechProviderConsent(id, value) {
