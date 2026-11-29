@@ -27,15 +27,13 @@ These docs describe the Inth SDK (`@inth/*` packages). Find your app's row in Ch
 - [Callbacks](./docs/frameworks/react/callbacks.md): Run React callbacks on consent choices, permission changes, errors, and before revocation reloads.
 - [Clear on revocation](./docs/frameworks/react/clear-on-revocation.md): Delete first-party cookies and Web Storage keys in React when a visitor withdraws consent.
 - [Components](./docs/frameworks/react/components.md): Reference every Inth component exported by @inth/react, what it renders, and where to mount it.
-- [ConsentBanner](./docs/frameworks/react/components/consent-banner.md): Render the Inth consent banner in React and choose its container, edge style, and blocking.
-- [ConsentDialog](./docs/frameworks/react/components/consent-dialog.md): Mount ConsentDialog, the Your Privacy Choices dialog, in React and open it from links, triggers, or your own code.
-- [ConsentDialogLink](./docs/frameworks/react/components/consent-dialog-link.md): Add a ConsentDialogLink to your React footer so visitors can reopen privacy preferences anytime.
-- [ConsentDialogTrigger](./docs/frameworks/react/components/consent-dialog-trigger.md): Add a floating ConsentDialogTrigger button or toolbar inside a React InthProvider.
+- [ConsentBanner](./docs/frameworks/react/components/consent-banner.md): Render the Inth consent banner in React and style its actions, slots, and reopened settings.
+- [ConsentBannerTrigger](./docs/frameworks/react/components/consent-banner-trigger.md): Add a floating ConsentBannerTrigger button or toolbar inside a React InthProvider.
 - [ConsentGate](./docs/frameworks/react/components/consent-gate.md): Gate third-party embeds in React with ConsentGate, showing a placeholder until consent allows them.
 - [ConsentWidget](./docs/frameworks/react/components/consent-widget.md): Embed the Inth preference center inline on a React privacy page with ConsentWidget.
 - [DevTools](./docs/frameworks/react/components/dev-tools.md): Inspect consent state, location, scripts, and events in React development builds with DevTools.
 - [InthProvider](./docs/frameworks/react/components/inth-provider.md): Mount InthProvider in React and configure your Inth project, scripts, storage, blocking, and UI.
-- [PrivacyChoicesLink](./docs/frameworks/react/components/privacy-choices-link.md): Add a PrivacyChoicesLink to your React footer for US opt-out regions so visitors can open privacy choices in ConsentDialog.
+- [PrivacyChoicesLink](./docs/frameworks/react/components/privacy-choices-link.md): Add a PrivacyChoicesLink to your React footer so visitors can reopen their privacy choices in ConsentBanner.
 - [Content Security Policy](./docs/frameworks/react/content-security-policy.md): Configure Content Security Policy directives and nonces for Inth components and vendor scripts in React.
 - [Customize](./docs/frameworks/react/customize.md): Style the Inth banner and dialog in React with theme tokens, provider options, slots, and dark mode.
 - [Embeds](./docs/frameworks/react/embeds.md): Block YouTube, map, and other third-party iframes in React until consent allows them with ConsentGate.
@@ -76,7 +74,7 @@ These docs describe the Inth SDK (`@inth/*` packages). Find your app's row in Ch
 - [Dark mode](./docs/customization/dark-mode.md): Configure Inth dark mode with colorScheme, theme.dark tokens, .dark class tracking, and flash-free SSR rendering.
 - [Motion and animation](./docs/customization/motion.md): Customize Inth animation timing with motion tokens, turn animations off with disableAnimation, and animate on dialog data-state.
 - [Customize the interface](./docs/customization/overview.md): Style Inth consent banners and dialogs with props, theme tokens, part classes, or headless hooks.
-- [Banner designs](./docs/customization/recipes.md): Copy five tested Inth consent banner designs, from a single prop to headless markup, for React, Vue, Svelte, Astro, and HTML.
+- [Banner designs](./docs/customization/recipes.md): Copy three tested Inth consent banner designs, from theme tokens to slot classes and headless markup, for React, Vue, Svelte, and HTML.
 - [Component parts](./docs/customization/slots.md): Reference every Inth banner, dialog, widget, trigger, and ConsentGate part key across frameworks, plus data state attributes and noStyle.
 - [Stylesheets and CSS layers](./docs/customization/stylesheets.md): Load Inth component styles automatically or manually, control CSS cascade layer order, defer dialog CSS, and disable default styles.
 - [Tailwind CSS](./docs/customization/tailwind.md): Use Inth consent styles with Tailwind CSS 4 or 3, apply utility classes to component parts, and sync Tailwind dark mode.
@@ -123,7 +121,7 @@ These docs describe the Inth SDK (`@inth/*` packages). Find your app's row in Ch
 - [Heap](./docs/integrations/heap.md): Load Heap config and heap.js only after measurement consent with the Inth heap helper.
 - [Hightouch](./docs/integrations/hightouch.md): Load the Hightouch Events browser SDK only after measurement consent with the Inth hightouch helper.
 - [Hotjar](./docs/integrations/hotjar.md): Load Hotjar only after measurement consent with the Inth hotjar helper.
-- [HubSpot](./docs/integrations/hubspot.md): Load HubSpot after marketing consent, forward Inth categories, and gate chat on functionality consent.
+- [HubSpot](./docs/integrations/hubspot.md): Load HubSpot after marketing consent, suppress its built-in banner, and forward Inth categories through _hsp.
 - [Insider One](./docs/integrations/insider.md): Load Insider One after marketing consent with user attributes, currency, and page context using Inth.
 - [Intercom](./docs/integrations/intercom.md): Load the Intercom Messenger only after functionality consent with the Inth intercom helper.
 - [Klaviyo](./docs/integrations/klaviyo.md): Gate Klaviyo signup forms and onsite tracking on marketing and measurement consent with Inth.
