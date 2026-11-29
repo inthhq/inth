@@ -210,6 +210,11 @@
 			"import": "./dist/runtime/deferred-boot.js",
 			"default": "./dist/runtime/deferred-boot.js"
 		},
+		"./runtime/fsm": {
+			"types": "./dist-types/runtime/fsm.d.ts",
+			"import": "./dist/runtime/fsm.js",
+			"default": "./dist/runtime/fsm.js"
+		},
 		"./runtime/import-chunk": {
 			"types": "./dist-types/runtime/import-chunk.d.ts",
 			"import": "./dist/runtime/import-chunk.js",
