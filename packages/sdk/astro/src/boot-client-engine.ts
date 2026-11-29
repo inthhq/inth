@@ -1188,31 +1188,12 @@ export const boot = function boot(
 	attachBannerActions();
 
 	let iabReported = false;
-	// The IAB module has to ask the visitor again, and the session owes no
-	// first layer, so nothing else opens the banner. Once per ask: a visitor
-	// who closes it is asked on the next page load.
-	let openedToAskAgain = false;
-	const openWhenAskedAgain = (snap: ConsentSnapshot): void => {
-		const iabState = readClientIabState(client);
-		if (iabState?.askAgain !== true) {
-			openedToAskAgain = false;
-			return;
-		}
-		if (
-			openedToAskAgain ||
-			(snap.activeUI ?? 'none') !== 'none' ||
-			!iabSpotAnswers(snap, iabState)
-		) {
-			return;
-		}
-		openedToAskAgain = true;
-		client.runtime.kernel.set.activeUI('banner');
-	};
+	// The IAB module reports "ask again" on its own store. The runtime opens
+	// the active UI for it; this redraws the banner when that state changes.
 	let unsubscribeIabState: (() => void) | undefined;
 	const bindIabHandle = (): void => {
 		unsubscribeIabState?.();
 		unsubscribeIabState = client.runtime.iab?.subscribe?.(() => {
-			openWhenAskedAgain(client.getConsent());
 			const snap = client.getConsent();
 			ensureIABPromptRendered(client, snap);
 			syncBannerVisibility(snap);
@@ -1221,7 +1202,6 @@ export const boot = function boot(
 	bindIabHandle();
 	const unsubscribeRuntimeIab = client.runtime.subscribe(() => {
 		bindIabHandle();
-		openWhenAskedAgain(client.getConsent());
 		const snap = client.getConsent();
 		ensureIABPromptRendered(client, snap);
 		syncBannerVisibility(snap);
@@ -1235,9 +1215,8 @@ export const boot = function boot(
 			}
 			return;
 		}
-		openWhenAskedAgain(snapshot);
-		ensureIABPromptRendered(client, client.getConsent());
-		syncBannerVisibility(client.getConsent());
+		ensureIABPromptRendered(client, snapshot);
+		syncBannerVisibility(snapshot);
 		const getSurfaces = sessionSurfaces.get(client);
 		if (getSurfaces) {
 			void (async () => (await getSurfaces())?.sync())();
