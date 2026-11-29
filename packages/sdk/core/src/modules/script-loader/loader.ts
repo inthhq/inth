@@ -1084,9 +1084,8 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 				}
 				passes += 1;
 				if (passes > MAX_RECONCILE_PASSES) {
-					disposed = true;
-					unsubscribe?.();
-					unsubscribe = undefined;
+					// oxlint-disable-next-line no-use-before-define -- Defined with the remote scripts below; runs after assembly.
+					shutDown();
 					emit({
 						action: 'error',
 						message: 'Script callback feedback loop detected; loader disposed',
@@ -1325,16 +1324,24 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		]);
 	};
 
+	/**
+	 * Stop everything that could start another pass, and let go of the
+	 * shared remote scripts. `drain()` cleans up once no pass is running.
+	 */
+	const shutDown = (): void => {
+		disposed = true;
+		holdShared(new Map());
+		unsubscribe?.();
+		unsubscribe = undefined;
+		stopWaiting?.();
+	};
+
 	const handle: ScriptLoaderHandle = {
 		dispose() {
 			if (disposed) {
 				return;
 			}
-			disposed = true;
-			holdShared(new Map());
-			unsubscribe?.();
-			unsubscribe = undefined;
-			stopWaiting?.();
+			shutDown();
 			drain();
 		},
 		getLoadedScriptIds() {
