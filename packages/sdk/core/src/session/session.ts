@@ -8121,6 +8121,24 @@ const liftDrafts = async function liftDrafts(
 	};
 };
 
+/**
+ * The adapter records the session holds for `scope`, to carry on a lift.
+ * The engine drops a scope's records when its decisions change under a
+ * command that carries none. A lift expands what an opt-out held back and
+ * withdraws nothing, so the records the visitor confirmed go with it.
+ */
+const heldAdapterRecords = function heldAdapterRecords(
+	core: Core,
+	scope: Scope
+): V3AdapterRecord[] {
+	return Object.entries(core.mirror.adapters[scope]).map(([kind, record]) => ({
+		kind: kind as V3AdapterRecord['kind'],
+		nativeInput: record.nativeInput,
+		output: record.output,
+		version: record.version,
+	}));
+};
+
 const confirmationOf = (control: Control, memory: LiftMemory) => ({
 	control: control.id,
 	expiresAt: liftExpiry(memory),
@@ -8320,10 +8338,14 @@ const pressRight = async function pressRight(
 		// A clear, refresh or account change while the lift was prepared.
 		return { ok: false, reason: 'stale-view' };
 	}
-	const result = await submit(p.core, lift.drafts, {
-		...scopedBase,
-		requestId: lift.requestId,
-	});
+	const result = await submit(
+		p.core,
+		attachAdapters(lift.drafts, heldAdapterRecords(p.core, targetScope)),
+		{
+			...scopedBase,
+			requestId: lift.requestId,
+		}
+	);
 	if (!result.ok || lift.commit === undefined) {
 		return result;
 	}
@@ -8382,20 +8404,27 @@ const confirmLift = async function confirmLift(
 		// Cancelled, replaced or overtaken while step 2 was prepared.
 		return { ok: false, reason: 'step-expired' };
 	}
-	const result = await submit(core, liftRightActs(control, pending.right, 2), {
-		actionAt: options.actionAt,
-		actor,
-		env,
-		expectedRevision,
-		expiresAt: memory.at + TWO_STEP_WINDOW_MS,
-		observed: memory.observed,
-		pressed: control,
-		requestId,
-		scope,
-		source: options.source ?? 'custom-ui',
-		stepOnePending: () =>
-			stepOneOf(core, pending.right, scope)?.requestId === requestId,
-	});
+	const result = await submit(
+		core,
+		attachAdapters(
+			liftRightActs(control, pending.right, 2),
+			heldAdapterRecords(core, scope)
+		),
+		{
+			actionAt: options.actionAt,
+			actor,
+			env,
+			expectedRevision,
+			expiresAt: memory.at + TWO_STEP_WINDOW_MS,
+			observed: memory.observed,
+			pressed: control,
+			requestId,
+			scope,
+			source: options.source ?? 'custom-ui',
+			stepOnePending: () =>
+				stepOneOf(core, pending.right, scope)?.requestId === requestId,
+		}
+	);
 	if (result.ok) {
 		core.lifts.delete(liftKey(pending.right, scope));
 		recompute(core);
