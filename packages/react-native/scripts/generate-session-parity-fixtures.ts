@@ -127,7 +127,6 @@ const consentScenario = (
 	extra: {
 		vendors?: 'none' | 'named' | 'choice';
 		rejectOnFirstLayer?: boolean;
-		close?: boolean;
 		onClose?: 'nothing' | 'refuse';
 		noticeOnly?: boolean;
 		revisionTag?: string;
@@ -187,9 +186,6 @@ const consentScenario = (
 				interpretations: [accessesDevice()],
 			}),
 		],
-		presentation: extra.close
-			? [{ close: true, container: { position: 'start', type: 'card' } }]
-			: undefined,
 		services: [
 			{
 				facts: { accessesDevice: true },
@@ -321,7 +317,11 @@ interface Runner {
 	step: (
 		op: string,
 		args: Record<string, unknown> | undefined,
-		run: () => Promise<PressResult | undefined> | PressResult | undefined
+		run:
+			| (() => Promise<PressResult | undefined>)
+			| (() => Promise<void>)
+			| (() => PressResult | undefined)
+			| (() => void)
 	) => Promise<PressResult | undefined>;
 	reload: (extra?: { autoFlush?: boolean }) => void;
 }
@@ -1014,7 +1014,6 @@ export const buildSessionParityDocument =
 			const subjectId = 'sub_parity_notice';
 			const r = createRunner(
 				consentScenario({
-					close: true,
 					noticeOnly: true,
 					onClose: 'nothing',
 				}),
