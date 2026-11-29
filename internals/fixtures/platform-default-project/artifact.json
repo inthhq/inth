@@ -1,0 +1,3579 @@
+{
+	"ageBounds": [],
+	"catalogue": {
+		"entries": {}
+	},
+	"codeConfig": null,
+	"config": {
+		"attestations": [],
+		"release": {
+			"channel": "stable"
+		},
+		"schema": 2,
+		"services": [],
+		"tighten": [],
+		"adapters": [
+			{
+				"kind": "iab-gpp",
+				"version": "1"
+			}
+		],
+		"presentation": [],
+		"vendors": [],
+		"wording": {}
+	},
+	"coverage": {
+		"AD": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"AE": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"AF": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"AG": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"AI": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"AL": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"AM": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"AO": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"AQ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"AR": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"AS": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"AT": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"AU": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"AW": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"AX": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"AZ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"BA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"BB": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"BD": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"BE": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"BF": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"BG": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"BH": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"BI": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"BJ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"BL": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"BM": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"BN": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"BO": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"BQ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"BR": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"BS": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"BT": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"BV": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"BW": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"BY": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"BZ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CA-AB": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CA-BC": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CA-MB": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CA-NB": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CA-NL": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CA-NS": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CA-NT": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CA-NU": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CA-ON": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CA-PE": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CA-QC": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CA-SK": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CA-YT": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CC": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CD": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CF": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CG": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CH": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CI": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CK": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CL": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CM": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CN": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CO": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CR": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CU": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CV": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CW": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CX": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"CY": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"CZ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"DE": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"DJ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"DK": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"DM": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"DO": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"DZ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"EC": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"EE": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"EEA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [],
+				"partial": true
+			}
+		],
+		"EG": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"EH": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"ER": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"ES": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"ET": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"EU": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [],
+				"partial": true
+			}
+		],
+		"FI": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"FJ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"FK": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"FM": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"FO": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"FR": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"GA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"GB": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"GD": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"GE": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"GF": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"GG": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"GH": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"GI": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"GL": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"GM": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"GN": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"GP": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"GQ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"GR": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"GS": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"GT": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"GU": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"GW": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"GY": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"HK": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"HM": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"HN": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"HR": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"HT": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"HU": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"ID": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"IE": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"IL": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"IM": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"IN": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"IO": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"IQ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"IR": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"IS": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"IT": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"JE": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"JM": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"JO": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"JP": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"KE": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"KG": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"KH": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"KI": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"KM": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"KN": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"KP": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"KR": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"KW": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"KY": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"KZ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"LA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"LB": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"LC": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"LI": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"LK": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"LR": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"LS": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"LT": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"LU": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"LV": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"LY": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"MA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"MC": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"MD": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"ME": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"MF": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"MG": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"MH": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"MK": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"ML": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"MM": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"MN": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"MO": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"MP": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"MQ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"MR": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"MS": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"MT": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"MU": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"MV": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"MW": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"MX": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"MY": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"MZ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"NA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"NC": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"NE": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"NF": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"NG": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"NI": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"NL": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"NO": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"NP": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"NR": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"NU": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"NZ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"OM": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"PA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"PE": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"PF": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"PG": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"PH": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"PK": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"PL": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"PM": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"PN": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"PR": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"PS": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"PT": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"PW": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"PY": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"QA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"RE": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"RO": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"RS": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"RU": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"RW": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"SA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"SB": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"SC": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"SD": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"SE": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"SG": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"SH": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"SI": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"SJ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"SK": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"SL": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"SM": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"SN": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"SO": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"SR": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"SS": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"ST": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"SV": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"SX": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"SY": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"SZ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"TC": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"TD": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"TF": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"TG": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"TH": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"TJ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"TK": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"TL": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"TM": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"TN": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"TO": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"TR": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"TT": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"TV": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"TW": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"TZ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"UA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"UG": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"UM": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [],
+				"partial": true
+			}
+		],
+		"US-AK": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-AL": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-AR": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-AZ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-CA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"california-opt-out"
+				]
+			}
+		],
+		"US-CO": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-CT": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-DC": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-DE": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-FL": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-GA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-HI": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-IA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-ID": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-IL": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-IN": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-KS": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-KY": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-LA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-MA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-MD": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-ME": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-MI": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-MN": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-MO": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-MS": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-MT": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-NC": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-ND": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-NE": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-NH": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-NJ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-NM": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-NV": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-NY": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-OH": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-OK": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-OR": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-PA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-RI": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-SC": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-SD": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-TN": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-TX": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-UT": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-VA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-VT": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-WA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-WI": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-WV": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"US-WY": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"UY": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"UZ": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"VA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"VC": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"VE": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"VG": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"VI": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"VN": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"VU": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"WF": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"WS": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"XK": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"YE": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"YT": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": [
+					"europe-opt-in"
+				]
+			}
+		],
+		"ZA": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"ZM": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		],
+		"ZW": [
+			{
+				"effective": {
+					"from": "2026-01-01T00:00:00Z"
+				},
+				"packs": []
+			}
+		]
+	},
+	"engine": "0.0.0+e1",
+	"operations": [],
+	"packs": {
+		"california-opt-out": {
+			"appliesTo": [
+				"US-CA"
+			],
+			"authority": "california-opt-out",
+			"duties": [
+				{
+					"id": "california-opt-out:preset-duties",
+					"sources": [
+						"c15t:california_opt_out",
+						"us-ca-ccpa",
+						"w3c-gpc-2026"
+					],
+					"value": {
+						"gpc": [
+							{
+								"activity": "sale",
+								"handling": "required"
+							},
+							{
+								"activity": "share",
+								"handling": "required"
+							}
+						],
+						"noticeAtCollection": true,
+						"preselected": "forbidden",
+						"signalStatus": true
+					}
+				}
+			],
+			"effective": {
+				"from": "2026-01-01T00:00:00Z"
+			},
+			"id": "california-opt-out",
+			"interpretations": [
+				{
+					"activity": "sale",
+					"id": "california-opt-out:preset-sale",
+					"sources": [
+						"c15t:california_opt_out",
+						"us-ca-ccpa",
+						"w3c-gpc-2026"
+					],
+					"when": [
+						{
+							"fact": "purpose",
+							"in": [
+								"marketing",
+								"measurement"
+							]
+						}
+					]
+				},
+				{
+					"activity": "share",
+					"id": "california-opt-out:preset-share",
+					"sources": [
+						"c15t:california_opt_out",
+						"us-ca-ccpa",
+						"w3c-gpc-2026"
+					],
+					"when": [
+						{
+							"fact": "purpose",
+							"in": [
+								"marketing",
+								"measurement"
+							]
+						}
+					]
+				}
+			],
+			"kind": "authority",
+			"rights": [
+				{
+					"activities": [
+						"sale",
+						"share"
+					],
+					"agentPermissionMayBeRequired": true,
+					"icon": "ca-privacy-options",
+					"id": "california-opt-out:opt-out-sale-share",
+					"key": "opt-out-sale-share",
+					"placement": [
+						"persistent-link",
+						"settings"
+					],
+					"scope": "both",
+					"sources": [
+						"c15t:california_opt_out",
+						"us-ca-ccpa",
+						"w3c-gpc-2026"
+					],
+					"titles": {
+						"en": "Do Not Sell or Share My Personal Information"
+					},
+					"twoStepLift": true
+				}
+			],
+			"rules": [
+				{
+					"default": "opt-out",
+					"id": "california-opt-out:sale",
+					"sources": [
+						"c15t:california_opt_out",
+						"us-ca-ccpa",
+						"w3c-gpc-2026"
+					],
+					"activity": "sale",
+					"exceptions": [],
+					"raises": []
+				},
+				{
+					"default": "opt-out",
+					"id": "california-opt-out:share",
+					"sources": [
+						"c15t:california_opt_out",
+						"us-ca-ccpa",
+						"w3c-gpc-2026"
+					],
+					"activity": "share",
+					"exceptions": [],
+					"raises": []
+				}
+			],
+			"sources": {
+				"c15t:california_opt_out": {
+					"force": "product",
+					"locator": "c15t preset california_opt_out",
+					"uri": "urn:inth:c15t-preset:california_opt_out"
+				},
+				"us-ca-ccpa": {
+					"force": "guidance",
+					"locator": "California Attorney General CCPA overview (Cal. Civ. Code § 1798.100 et seq.)",
+					"uri": "https://oag.ca.gov/privacy/ccpa"
+				},
+				"w3c-gpc-2026": {
+					"force": "guidance",
+					"locator": "W3C Global Privacy Control Working Draft (11 June 2026)",
+					"uri": "https://www.w3.org/TR/2026/WD-gpc-20260611/"
+				}
+			},
+			"templates": []
+		},
+		"europe-opt-in": {
+			"appliesTo": [
+				"AT",
+				"AX",
+				"BE",
+				"BG",
+				"CY",
+				"CZ",
+				"DE",
+				"DK",
+				"EE",
+				"ES",
+				"FI",
+				"FR",
+				"GB",
+				"GF",
+				"GI",
+				"GP",
+				"GR",
+				"HR",
+				"HU",
+				"IE",
+				"IS",
+				"IT",
+				"LI",
+				"LT",
+				"LU",
+				"LV",
+				"MF",
+				"MQ",
+				"MT",
+				"NL",
+				"NO",
+				"PL",
+				"PT",
+				"RE",
+				"RO",
+				"SE",
+				"SI",
+				"SK",
+				"YT"
+			],
+			"authority": "europe-opt-in",
+			"duties": [
+				{
+					"id": "europe-opt-in:preset-duties",
+					"sources": [
+						"c15t:europe_opt_in",
+						"edpb-guidelines-05-2020",
+						"gi-gra-gn28",
+						"uk-ico-storage-access"
+					],
+					"value": {
+						"firstLayerFloor": "choice",
+						"rejectOnFirstLayer": true,
+						"equalProminence": true,
+						"consentMax": "P365D",
+						"preselected": "forbidden",
+						"pageBlocking": "allowed"
+					}
+				}
+			],
+			"effective": {
+				"from": "2026-01-01T00:00:00Z"
+			},
+			"id": "europe-opt-in",
+			"interpretations": [
+				{
+					"activity": "processing",
+					"id": "europe-opt-in:preset-processing",
+					"sources": [
+						"c15t:europe_opt_in",
+						"edpb-guidelines-05-2020",
+						"gi-gra-gn28",
+						"uk-ico-storage-access"
+					],
+					"when": [
+						{
+							"fact": "purpose",
+							"in": [
+								"experience",
+								"functionality",
+								"marketing",
+								"measurement"
+							]
+						}
+					]
+				}
+			],
+			"kind": "authority",
+			"rights": [],
+			"rules": [
+				{
+					"default": "consent",
+					"id": "europe-opt-in:processing",
+					"sources": [
+						"c15t:europe_opt_in",
+						"edpb-guidelines-05-2020",
+						"gi-gra-gn28",
+						"uk-ico-storage-access"
+					],
+					"activity": "processing",
+					"exceptions": [],
+					"raises": []
+				}
+			],
+			"sources": {
+				"c15t:europe_opt_in": {
+					"force": "product",
+					"locator": "c15t preset europe_opt_in",
+					"uri": "urn:inth:c15t-preset:europe_opt_in"
+				},
+				"edpb-guidelines-05-2020": {
+					"force": "guidance",
+					"locator": "EDPB Guidelines 05/2020 on consent under Regulation 2016/679",
+					"uri": "https://www.edpb.europa.eu/documents/guideline/guidelines-052020-on-consent-under-regulation-2016679_en"
+				},
+				"uk-ico-storage-access": {
+					"force": "guidance",
+					"locator": "UK ICO guidance on storage and access technologies (PECR)",
+					"uri": "https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/guidance-on-the-use-of-storage-and-access-technologies/what-are-the-exceptions/"
+				},
+				"gi-gra-gn28": {
+					"force": "guidance",
+					"locator": "Gibraltar Regulatory Authority Guidance Note GN28 on cookies",
+					"uri": "https://www.gra.gi/uploads/documents/data-protection/Documents/Guidance/GN28%20Cookies.pdf"
+				}
+			},
+			"templates": []
+		},
+		"fallback": {
+			"appliesTo": [],
+			"duties": [
+				{
+					"id": "fallback:preset-duties",
+					"sources": [
+						"inth:fallback"
+					],
+					"value": {
+						"firstLayerFloor": "choice",
+						"rejectOnFirstLayer": true,
+						"equalProminence": true,
+						"consentMax": "P365D",
+						"preselected": "forbidden",
+						"pageBlocking": "allowed"
+					}
+				}
+			],
+			"effective": {
+				"from": "2026-01-01T00:00:00Z"
+			},
+			"id": "fallback",
+			"interpretations": [
+				{
+					"activity": "processing",
+					"id": "fallback:preset-processing",
+					"sources": [
+						"inth:fallback"
+					],
+					"when": [
+						{
+							"fact": "purpose",
+							"in": [
+								"experience",
+								"functionality",
+								"marketing",
+								"measurement"
+							]
+						}
+					]
+				}
+			],
+			"kind": "fallback",
+			"rights": [],
+			"rules": [
+				{
+					"default": "consent",
+					"id": "fallback:processing",
+					"sources": [
+						"inth:fallback"
+					],
+					"activity": "processing",
+					"exceptions": [],
+					"raises": []
+				}
+			],
+			"sources": {
+				"inth:fallback": {
+					"force": "product",
+					"locator": "Inth fallback opt-in consent policy",
+					"uri": "urn:inth:policy:fallback"
+				}
+			},
+			"templates": []
+		},
+		"unknown": {
+			"appliesTo": [],
+			"duties": [
+				{
+					"id": "unknown:preset-duties",
+					"sources": [
+						"inth:unknown-location"
+					],
+					"value": {
+						"firstLayerFloor": "choice",
+						"rejectOnFirstLayer": true,
+						"equalProminence": true,
+						"consentMax": "P365D",
+						"preselected": "forbidden",
+						"pageBlocking": "allowed"
+					}
+				}
+			],
+			"effective": {
+				"from": "2026-01-01T00:00:00Z"
+			},
+			"id": "unknown",
+			"interpretations": [
+				{
+					"activity": "processing",
+					"id": "unknown:preset-processing",
+					"sources": [
+						"inth:unknown-location"
+					],
+					"when": [
+						{
+							"fact": "purpose",
+							"in": [
+								"experience",
+								"functionality",
+								"marketing",
+								"measurement"
+							]
+						}
+					]
+				}
+			],
+			"kind": "unknown",
+			"rights": [],
+			"rules": [
+				{
+					"default": "consent",
+					"id": "unknown:processing",
+					"sources": [
+						"inth:unknown-location"
+					],
+					"activity": "processing",
+					"exceptions": [],
+					"raises": []
+				}
+			],
+			"sources": {
+				"inth:unknown-location": {
+					"force": "product",
+					"locator": "Inth unknown-location opt-in consent policy",
+					"uri": "urn:inth:policy:unknown-location"
+				}
+			},
+			"templates": []
+		}
+	},
+	"purposeDefaults": {
+		"experience": {},
+		"functionality": {},
+		"marketing": {},
+		"measurement": {},
+		"necessary": {}
+	},
+	"release": "release:b19dccfe4c4d8815ccb231206d9edc4abd597fd94e18547c9e754327fe0be6fa",
+	"territories": {
+		"parents": {
+			"AD": [],
+			"AE": [],
+			"AF": [],
+			"AG": [],
+			"AI": [],
+			"AL": [],
+			"AM": [],
+			"AO": [],
+			"AQ": [],
+			"AR": [],
+			"AS": [],
+			"AT": [
+				"EU"
+			],
+			"AU": [],
+			"AW": [],
+			"AX": [
+				"EU"
+			],
+			"AZ": [],
+			"BA": [],
+			"BB": [],
+			"BD": [],
+			"BE": [
+				"EU"
+			],
+			"BF": [],
+			"BG": [
+				"EU"
+			],
+			"BH": [],
+			"BI": [],
+			"BJ": [],
+			"BL": [],
+			"BM": [],
+			"BN": [],
+			"BO": [],
+			"BQ": [],
+			"BR": [],
+			"BS": [],
+			"BT": [],
+			"BV": [],
+			"BW": [],
+			"BY": [],
+			"BZ": [],
+			"CA": [],
+			"CA-AB": [
+				"CA"
+			],
+			"CA-BC": [
+				"CA"
+			],
+			"CA-MB": [
+				"CA"
+			],
+			"CA-NB": [
+				"CA"
+			],
+			"CA-NL": [
+				"CA"
+			],
+			"CA-NS": [
+				"CA"
+			],
+			"CA-NT": [
+				"CA"
+			],
+			"CA-NU": [
+				"CA"
+			],
+			"CA-ON": [
+				"CA"
+			],
+			"CA-PE": [
+				"CA"
+			],
+			"CA-QC": [
+				"CA"
+			],
+			"CA-SK": [
+				"CA"
+			],
+			"CA-YT": [
+				"CA"
+			],
+			"CC": [],
+			"CD": [],
+			"CF": [],
+			"CG": [],
+			"CH": [],
+			"CI": [],
+			"CK": [],
+			"CL": [],
+			"CM": [],
+			"CN": [],
+			"CO": [],
+			"CR": [],
+			"CU": [],
+			"CV": [],
+			"CW": [],
+			"CX": [],
+			"CY": [
+				"EU"
+			],
+			"CZ": [
+				"EU"
+			],
+			"DE": [
+				"EU"
+			],
+			"DJ": [],
+			"DK": [
+				"EU"
+			],
+			"DM": [],
+			"DO": [],
+			"DZ": [],
+			"EC": [],
+			"EE": [
+				"EU"
+			],
+			"EEA": [],
+			"EG": [],
+			"EH": [],
+			"ER": [],
+			"ES": [
+				"EU"
+			],
+			"ET": [],
+			"EU": [
+				"EEA"
+			],
+			"FI": [
+				"EU"
+			],
+			"FJ": [],
+			"FK": [],
+			"FM": [],
+			"FO": [],
+			"FR": [
+				"EU"
+			],
+			"GA": [],
+			"GB": [],
+			"GD": [],
+			"GE": [],
+			"GF": [
+				"EU"
+			],
+			"GG": [],
+			"GH": [],
+			"GI": [],
+			"GL": [],
+			"GM": [],
+			"GN": [],
+			"GP": [
+				"EU"
+			],
+			"GQ": [],
+			"GR": [
+				"EU"
+			],
+			"GS": [],
+			"GT": [],
+			"GU": [],
+			"GW": [],
+			"GY": [],
+			"HK": [],
+			"HM": [],
+			"HN": [],
+			"HR": [
+				"EU"
+			],
+			"HT": [],
+			"HU": [
+				"EU"
+			],
+			"ID": [],
+			"IE": [
+				"EU"
+			],
+			"IL": [],
+			"IM": [],
+			"IN": [],
+			"IO": [],
+			"IQ": [],
+			"IR": [],
+			"IS": [
+				"EEA"
+			],
+			"IT": [
+				"EU"
+			],
+			"JE": [],
+			"JM": [],
+			"JO": [],
+			"JP": [],
+			"KE": [],
+			"KG": [],
+			"KH": [],
+			"KI": [],
+			"KM": [],
+			"KN": [],
+			"KP": [],
+			"KR": [],
+			"KW": [],
+			"KY": [],
+			"KZ": [],
+			"LA": [],
+			"LB": [],
+			"LC": [],
+			"LI": [
+				"EEA"
+			],
+			"LK": [],
+			"LR": [],
+			"LS": [],
+			"LT": [
+				"EU"
+			],
+			"LU": [
+				"EU"
+			],
+			"LV": [
+				"EU"
+			],
+			"LY": [],
+			"MA": [],
+			"MC": [],
+			"MD": [],
+			"ME": [],
+			"MF": [
+				"EU"
+			],
+			"MG": [],
+			"MH": [],
+			"MK": [],
+			"ML": [],
+			"MM": [],
+			"MN": [],
+			"MO": [],
+			"MP": [],
+			"MQ": [
+				"EU"
+			],
+			"MR": [],
+			"MS": [],
+			"MT": [
+				"EU"
+			],
+			"MU": [],
+			"MV": [],
+			"MW": [],
+			"MX": [],
+			"MY": [],
+			"MZ": [],
+			"NA": [],
+			"NC": [],
+			"NE": [],
+			"NF": [],
+			"NG": [],
+			"NI": [],
+			"NL": [
+				"EU"
+			],
+			"NO": [
+				"EEA"
+			],
+			"NP": [],
+			"NR": [],
+			"NU": [],
+			"NZ": [],
+			"OM": [],
+			"PA": [],
+			"PE": [],
+			"PF": [],
+			"PG": [],
+			"PH": [],
+			"PK": [],
+			"PL": [
+				"EU"
+			],
+			"PM": [],
+			"PN": [],
+			"PR": [],
+			"PS": [],
+			"PT": [
+				"EU"
+			],
+			"PW": [],
+			"PY": [],
+			"QA": [],
+			"RE": [
+				"EU"
+			],
+			"RO": [
+				"EU"
+			],
+			"RS": [],
+			"RU": [],
+			"RW": [],
+			"SA": [],
+			"SB": [],
+			"SC": [],
+			"SD": [],
+			"SE": [
+				"EU"
+			],
+			"SG": [],
+			"SH": [],
+			"SI": [
+				"EU"
+			],
+			"SJ": [],
+			"SK": [
+				"EU"
+			],
+			"SL": [],
+			"SM": [],
+			"SN": [],
+			"SO": [],
+			"SR": [],
+			"SS": [],
+			"ST": [],
+			"SV": [],
+			"SX": [],
+			"SY": [],
+			"SZ": [],
+			"TC": [],
+			"TD": [],
+			"TF": [],
+			"TG": [],
+			"TH": [],
+			"TJ": [],
+			"TK": [],
+			"TL": [],
+			"TM": [],
+			"TN": [],
+			"TO": [],
+			"TR": [],
+			"TT": [],
+			"TV": [],
+			"TW": [],
+			"TZ": [],
+			"UA": [],
+			"UG": [],
+			"UM": [],
+			"US": [],
+			"US-AK": [
+				"US"
+			],
+			"US-AL": [
+				"US"
+			],
+			"US-AR": [
+				"US"
+			],
+			"US-AZ": [
+				"US"
+			],
+			"US-CA": [
+				"US"
+			],
+			"US-CO": [
+				"US"
+			],
+			"US-CT": [
+				"US"
+			],
+			"US-DC": [
+				"US"
+			],
+			"US-DE": [
+				"US"
+			],
+			"US-FL": [
+				"US"
+			],
+			"US-GA": [
+				"US"
+			],
+			"US-HI": [
+				"US"
+			],
+			"US-IA": [
+				"US"
+			],
+			"US-ID": [
+				"US"
+			],
+			"US-IL": [
+				"US"
+			],
+			"US-IN": [
+				"US"
+			],
+			"US-KS": [
+				"US"
+			],
+			"US-KY": [
+				"US"
+			],
+			"US-LA": [
+				"US"
+			],
+			"US-MA": [
+				"US"
+			],
+			"US-MD": [
+				"US"
+			],
+			"US-ME": [
+				"US"
+			],
+			"US-MI": [
+				"US"
+			],
+			"US-MN": [
+				"US"
+			],
+			"US-MO": [
+				"US"
+			],
+			"US-MS": [
+				"US"
+			],
+			"US-MT": [
+				"US"
+			],
+			"US-NC": [
+				"US"
+			],
+			"US-ND": [
+				"US"
+			],
+			"US-NE": [
+				"US"
+			],
+			"US-NH": [
+				"US"
+			],
+			"US-NJ": [
+				"US"
+			],
+			"US-NM": [
+				"US"
+			],
+			"US-NV": [
+				"US"
+			],
+			"US-NY": [
+				"US"
+			],
+			"US-OH": [
+				"US"
+			],
+			"US-OK": [
+				"US"
+			],
+			"US-OR": [
+				"US"
+			],
+			"US-PA": [
+				"US"
+			],
+			"US-RI": [
+				"US"
+			],
+			"US-SC": [
+				"US"
+			],
+			"US-SD": [
+				"US"
+			],
+			"US-TN": [
+				"US"
+			],
+			"US-TX": [
+				"US"
+			],
+			"US-UT": [
+				"US"
+			],
+			"US-VA": [
+				"US"
+			],
+			"US-VT": [
+				"US"
+			],
+			"US-WA": [
+				"US"
+			],
+			"US-WI": [
+				"US"
+			],
+			"US-WV": [
+				"US"
+			],
+			"US-WY": [
+				"US"
+			],
+			"UY": [],
+			"UZ": [],
+			"VA": [],
+			"VC": [],
+			"VE": [],
+			"VG": [],
+			"VI": [],
+			"VN": [],
+			"VU": [],
+			"WF": [],
+			"WS": [],
+			"XK": [],
+			"YE": [],
+			"YT": [
+				"EU"
+			],
+			"ZA": [],
+			"ZM": [],
+			"ZW": []
+		}
+	},
+	"digest": "artifact:e88b382248c9ae9bd563f16df308f653e75edb36d8c58fe42969abd825aad79d"
+}
