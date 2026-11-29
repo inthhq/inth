@@ -99,6 +99,7 @@ export type {
 } from '../consent-kernel.model';
 export {
 	firstPaintGateView,
+	firstPaintHas,
 	firstPaintScriptGate,
 	isFirstPaintScriptOpen,
 } from '../modules/first-paint-gate';
