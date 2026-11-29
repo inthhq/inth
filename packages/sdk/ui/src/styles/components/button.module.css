@@ -225,6 +225,10 @@
 	:global(.inth-dark)
 		.button:not(
 			:global(.headless)
+		)[data-variant='primary'][data-mode='lighter'],
+	:global(.dark)
+		.button:not(
+			:global(.headless)
 		)[data-variant='primary'][data-mode='lighter'] {
 		background-color: color-mix(
 			in srgb,

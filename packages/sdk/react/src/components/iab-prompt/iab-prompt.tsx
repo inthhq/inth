@@ -297,7 +297,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 						<div {...actionGroupProps}>
 							<Button.Root
 								variant={isPrimary('customize') ? 'primary' : 'neutral'}
-								mode={isPrimary('customize') ? 'filled' : 'stroke'}
+								mode="stroke"
 								size="small"
 								onClick={handleCustomize}
 								onFocus={warmDialogChunk}

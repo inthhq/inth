@@ -1,8 +1,7 @@
 import type { AllConsentNames } from '@inth/sdk/engine';
 import { forwardRef as createForwardRef } from 'react';
 
-import { resolveConsentGateCopy } from '~/component-hooks/use-consent-gate';
-import { useTranslations } from '~/component-hooks/use-translations';
+import { useConsentGateCopy } from '~/component-hooks/use-consent-gate';
 import { useUIConfig } from '~/use-ui-config';
 import { getSlotProps, mergeSlotProps } from '~/utils/merge-slot-props';
 
@@ -13,7 +12,7 @@ const ConsentGateButton = createForwardRef<
 	HTMLButtonElement,
 	Omit<ConsentButtonProps, 'slotKey'> & { category: AllConsentNames }
 >(({ children, category, className, style, ...props }, ref) => {
-	const translations = useTranslations();
+	const { actionLabel: defaultText } = useConsentGateCopy(category);
 	const { components } = useUIConfig();
 	// The gate's slot goes on top of `button.primary`, which the button
 	// applies itself. The button's own class and style win over both.
@@ -21,11 +20,6 @@ const ConsentGateButton = createForwardRef<
 		getSlotProps(components, 'consent-gate.button'),
 		{ className, style }
 	);
-
-	const defaultText = resolveConsentGateCopy(
-		translations,
-		category
-	).actionLabel;
 
 	return (
 		<ConsentButton

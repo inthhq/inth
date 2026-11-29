@@ -7,6 +7,12 @@
  * lets through. `App` hands the runtime to `InthProvider` and the session
  * to `ConsentSessionProvider`.
  */
+import '@inth/react/translations/ar';
+import '@inth/react/translations/de';
+import '@inth/react/translations/es';
+import '@inth/react/translations/fr';
+import '@inth/react/translations/he';
+import '@inth/react/translations/ja';
 import type { ConsentKernel } from '@inth/sdk/engine';
 import { createConsentRuntime } from '@inth/sdk/runtime';
 import type { ConsentRuntime, RuntimeContract } from '@inth/sdk/runtime';

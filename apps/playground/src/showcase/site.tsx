@@ -484,7 +484,7 @@ export const ShowcaseSite = ({ sandbox }: { sandbox: Sandbox }) => {
 								<OptOutConfirmation />
 							</>
 						)}
-						{compact ? null : <ConsentBannerTrigger />}
+						{compact ? null : <ConsentBannerTrigger showWhen="after-consent" />}
 					</MaybeIAB>
 				</ConsentSessionProvider>
 			</InthProvider>

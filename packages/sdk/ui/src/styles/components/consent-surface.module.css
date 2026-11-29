@@ -460,11 +460,11 @@
 			transform calc(var(--inth-duration-slow) * 0.6) var(--inth-easing-out);
 	}
 
-	/* A 44px hit area around the 26px tag. */
+	/* A 44px vertical hit area around the 26px tag without overflowing the shell. */
 	.tag::before {
 		content: '';
 		position: absolute;
-		inset: -9px -4px;
+		inset: -9px 0;
 	}
 
 	.tagMark {
