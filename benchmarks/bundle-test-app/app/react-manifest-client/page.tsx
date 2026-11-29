@@ -2,7 +2,6 @@
 
 import {
 	ConsentBanner,
-	ConsentDialog,
 	ConsentDraftProvider,
 	InthProvider,
 	ConsentWidget,
@@ -104,7 +103,6 @@ const ReactManifestClientPage = () => (
 				title="We value your privacy"
 				description={BANNER_DESCRIPTION}
 			/>
-			<ConsentDialog />
 			<ConsentWidget />
 		</ConsentDraftProvider>
 	</InthProvider>

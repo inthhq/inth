@@ -3,7 +3,6 @@
 import { IABProvider, IABConsentBanner } from '@inth/react/iab';
 import {
 	ConsentBanner,
-	ConsentDialog,
 	InthProvider,
 	hosted,
 	manifest,
@@ -84,7 +83,6 @@ const BenchmarkContents = ({
 			</IABProvider>
 		)}
 		<ConsentBanner disableAnimation />
-		<ConsentDialog disableAnimation />
 		{children}
 	</>
 );

@@ -1,10 +1,5 @@
 import { benchPolicy } from '@inth/benchmarking/bench-policy';
-import {
-	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogTrigger,
-	InthProvider,
-} from '@inth/react';
+import { ConsentBanner, ConsentBannerTrigger, InthProvider } from '@inth/react';
 
 export const App = () => (
 	<InthProvider
@@ -32,8 +27,7 @@ export const App = () => (
 				</p>
 			</div>
 			<ConsentBanner />
-			<ConsentDialog />
-			<ConsentDialogTrigger />
+			<ConsentBannerTrigger />
 		</main>
 	</InthProvider>
 );

@@ -1,12 +1,6 @@
 'use client';
 
-import {
-	ConsentBanner,
-	ConsentDialog,
-	InthProvider,
-	hosted,
-	manifest,
-} from '@inth/nextjs';
+import { ConsentBanner, InthProvider, hosted, manifest } from '@inth/nextjs';
 import type { InthProviderProps } from '@inth/nextjs';
 import { InthProvider as ReactProvider } from '@inth/nextjs/react';
 import type { InthProviderOptions as ReactProviderOptions } from '@inth/nextjs/react';
@@ -77,7 +71,6 @@ const BenchmarkContents = ({
 	<>
 		<NextjsBenchmarkProbe scenario={scenario} />
 		<ConsentBanner disableAnimation />
-		<ConsentDialog disableAnimation />
 		{children}
 	</>
 );

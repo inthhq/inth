@@ -1,8 +1,7 @@
 import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
 	InthProvider,
+	PrivacyChoicesLink,
 } from '@inth/tanstack-start';
 import {
 	createRootRoute,
@@ -35,9 +34,8 @@ const RootComponent = () => (
 				// #endregion docs:slot
 			>
 				<Outlet />
-				<ConsentDialogLink />
+				<PrivacyChoicesLink />
 				<ConsentBanner />
-				<ConsentDialog />
 			</InthProvider>
 			<Scripts />
 		</body>

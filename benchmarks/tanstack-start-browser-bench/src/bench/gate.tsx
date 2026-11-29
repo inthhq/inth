@@ -5,9 +5,8 @@ import {
 } from '@inth/benchmarking/consent-gate-page';
 import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
 	InthProvider,
+	PrivacyChoicesLink,
 	useScriptLoader,
 	useSnapshot,
 } from '@inth/tanstack-start';
@@ -41,8 +40,7 @@ export const GatePage = ({ state }: { state: InthProviderProps['state'] }) => (
 		<GateArticle />
 		<GateBridge />
 		<ConsentBanner />
-		<ConsentDialog />
 		{/* The gate reopens the choice here to replay a change of mind. */}
-		<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+		<PrivacyChoicesLink />
 	</InthProvider>
 );
