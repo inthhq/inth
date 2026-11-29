@@ -114,7 +114,10 @@ export const LATER_SHEETS = {
 export const IAB_PREFIX = 'iab-';
 
 /** IAB banner rules, delivered with the first paint. */
-export const IAB_FIRST_PAINT_COMPONENTS = ['iab-prompt'] as const;
+export const IAB_FIRST_PAINT_COMPONENTS = [
+	'iab-prompt',
+	'iab-surface',
+] as const;
 
 /** IAB dialog rules, delivered when the dialog loads. */
 export const IAB_DIALOG_COMPONENTS = ['iab-panel'] as const;

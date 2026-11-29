@@ -32,9 +32,11 @@ import { useHeadlessIABConsentUI } from '~/hooks/use-headless-iab-consent-ui';
 import { useIABConsentManager } from '~/hooks/use-iab-manager';
 import { useScrollLock } from '~/hooks/use-scroll-lock';
 import { useTextDirection } from '~/hooks/use-text-direction';
+import { useKernel } from '~/use-kernel';
 import { useUIConfig } from '~/use-ui-config';
 import { mergeSlotProps } from '~/utils/merge-slot-props';
 
+import { useHasIABBannerHost } from '../iab-prompt/iab-banner-host';
 import { IAB_DIALOG_SHEETS } from '../shared/iab-dialog-sheets';
 import { SurfaceStyles, useSurfaceSheetsReady } from '../shared/surface-styles';
 import { FeatureItem } from './atoms/feature-item';
@@ -185,9 +187,16 @@ export const IABConsentDialog: FC<IABConsentDialogProps> = ({
 	const [specialPurposesExpanded, setSpecialPurposesExpanded] = useState(false);
 	const [isMounted, setIsMounted] = useState(false);
 
+	const kernel = useKernel();
+	const hasFoldingBannerHost = useHasIABBannerHost(kernel);
 	const sheetsReady = useSurfaceSheetsReady(IAB_DIALOG_SHEETS, localNoStyle);
 	const modelMatches = model === 'iab' && models.includes('iab');
-	const isOpen = sheetsReady && modelMatches && (open ?? activeUI === 'dialog');
+	const yieldedToBanner = hasFoldingBannerHost && open !== true;
+	const isOpen =
+		!yieldedToBanner &&
+		sheetsReady &&
+		modelMatches &&
+		(open ?? activeUI === 'dialog');
 
 	const config = useComponentConfig({
 		disableAnimation: localDisableAnimation,

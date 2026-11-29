@@ -362,7 +362,7 @@ const buildImportLines = (ctx: CodegenContext): string[] => {
 	}
 	if (useIab) {
 		lines.push(
-			`import { IABConsentBanner, IABConsentDialog, IABProvider } from '@inth/react/iab';`,
+			`import { IABConsentBanner, IABProvider } from '@inth/react/iab';`,
 			`import '@inth/react/iab/styles.css';`
 		);
 	}
@@ -519,11 +519,8 @@ const buildInnerBodyLines = (ctx: CodegenContext): string[] => {
 		innerBody.push(`${indent}<CookiePill />`);
 	}
 	if (useIab) {
-		const iabProps = block ? '' : ' scrollLock={false} trapFocus={false}';
-		innerBody.push(
-			`${indent}<IABConsentBanner${iabProps} />`,
-			`${indent}<IABConsentDialog />`
-		);
+		const iabProps = block ? ' blockUntilChoice' : '';
+		innerBody.push(`${indent}<IABConsentBanner${iabProps} />`);
 	} else {
 		innerBody.push(`${indent}${buildBannerJsx(input.design, block)}`);
 		if (useOptOut) {

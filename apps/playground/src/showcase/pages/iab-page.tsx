@@ -5,7 +5,14 @@ import { generatePlaygroundCode } from '../../designs/code-generator';
 import { CodePanel } from '../../designs/code-panel';
 import { DESIGNS } from '../../designs/registry';
 import type { DesignId, PreviewState } from '../../designs/registry';
-import { DEFAULT_LAYOUT } from '../../layout';
+import {
+	DEFAULT_LAYOUT,
+	EDGE_STYLES,
+	layoutParams,
+	POSITIONS,
+	withType,
+} from '../../layout';
+import type { ContainerType, Layout } from '../../layout';
 import { PLAYGROUND_LANGUAGES } from '../../model/languages';
 import type { LanguageCode } from '../../model/languages';
 import {
@@ -40,6 +47,7 @@ export const IabPage = ({
 	const [design, setDesign] = useState<DesignId>('stock');
 	const [language, setLanguage] = useState<LanguageCode>('en');
 	const [state, setState] = useState<PreviewState>('first');
+	const [layout, setLayout] = useState<Layout>(DEFAULT_LAYOUT);
 	const [viewport, setViewport] = useState<'desktop' | 'phone'>('desktop');
 	const [run, setRun] = useState(1);
 	const frameRef = useRef<HTMLIFrameElement>(null);
@@ -47,16 +55,12 @@ export const IabPage = ({
 	const baseSrc = useMemo(() => {
 		const params = new URLSearchParams({
 			age: 'unknown',
-			at: 'start',
-			block: '0',
-			close: '0',
 			design,
-			edge: 'inset',
 			gpc: '0',
 			iab: '1',
 			isolated: '1',
 			lang: language,
-			layout: 'card',
+			...layoutParams(layout),
 			place,
 			run: `iab-${run}`,
 			scenario: 'showcase',
@@ -64,7 +68,7 @@ export const IabPage = ({
 			vendors: MARKETING_KEYS.join(','),
 		});
 		return `/frame?${params.toString()}`;
-	}, [design, language, place, run, state]);
+	}, [design, language, layout, place, run, state]);
 	const src = useMemo(
 		() => withSchemeParam(baseSrc, scheme),
 		[baseSrc, scheme]
@@ -78,10 +82,10 @@ export const IabPage = ({
 				iab: true,
 				keys: MARKETING_KEYS,
 				language,
-				layout: DEFAULT_LAYOUT,
+				layout,
 				placeTerritory: place,
 			}),
-		[design, language, place]
+		[design, language, layout, place]
 	);
 
 	return (
@@ -140,12 +144,57 @@ export const IabPage = ({
 						</select>
 					</label>
 					<div className="grid gap-1">
+						<span className="text-text-sub-600 text-xs">Layout</span>
+						<Segmented
+							onChange={(v) =>
+								setLayout((cur) => withType(cur, v as ContainerType))
+							}
+							options={[
+								['card', 'Card'],
+								['banner', 'Bar'],
+								['drawer', 'Drawer'],
+							]}
+							value={layout.type}
+						/>
+					</div>
+					<label className="text-text-sub-600 grid gap-1 text-xs">
+						Position
+						<select
+							className="border-stroke-soft-200 bg-bg-white-0 text-text-strong-950 h-8 rounded-lg border px-2 text-xs"
+							onChange={(e) =>
+								setLayout((cur) => ({ ...cur, position: e.target.value }))
+							}
+							value={layout.position}
+						>
+							{POSITIONS[layout.type].map(([value, label]) => (
+								<option
+									key={value}
+									value={value}
+								>
+									{label}
+								</option>
+							))}
+						</select>
+					</label>
+					{layout.type === 'card' ? null : (
+						<div className="grid gap-1">
+							<span className="text-text-sub-600 text-xs">Edge</span>
+							<Segmented
+								onChange={(edgeStyle) =>
+									setLayout((cur) => ({ ...cur, edgeStyle }))
+								}
+								options={EDGE_STYLES}
+								value={layout.edgeStyle}
+							/>
+						</div>
+					)}
+					<div className="grid gap-1">
 						<span className="text-text-sub-600 text-xs">Surface state</span>
 						<Segmented
 							onChange={(v) => setState(v as PreviewState)}
 							options={[
-								['first', 'Banner'],
-								['choices', 'Preferences dialog'],
+								['first', 'Folded'],
+								['choices', 'Expanded'],
 							]}
 							value={state}
 						/>

@@ -46,7 +46,7 @@ export interface SandboxSettings {
 	design: DesignId;
 	/** Light or dark mode for the preview page and consent UI. */
 	scheme: ColorScheme;
-	/** Enable IAB TCF 2.4 mode (`<IABProvider>` + IAB banner/dialog). */
+	/** Enable IAB TCF 2.4 mode (`<IABProvider>` + folding `<IABConsentBanner>`). */
 	iab: boolean;
 	/** Wording language (including RTL Arabic & Hebrew). */
 	language: LanguageCode;

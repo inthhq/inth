@@ -17,11 +17,7 @@ import {
 	ConsentSessionProvider,
 	useSessionSurface,
 } from '@inth/react/headless';
-import {
-	IABConsentBanner,
-	IABConsentDialog,
-	IABProvider,
-} from '@inth/react/iab';
+import { IABConsentBanner, IABProvider } from '@inth/react/iab';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
@@ -29,7 +25,6 @@ import { beaconPath, embedSrc } from '../consent';
 import type { Sandbox } from '../consent';
 import { designById } from '../designs/registry';
 import type { PreviewState } from '../designs/registry';
-import { blocksPage } from '../layout';
 import { isRtlLanguage } from '../model/languages';
 import { SANDBOX_GVL } from '../model/mock-gvl';
 import type { HostMessage } from '../navigation';
@@ -436,6 +431,17 @@ export const ShowcaseSite = ({ sandbox }: { sandbox: Sandbox }) => {
 	}, [settings.scheme, design.rootClass, language, rtl]);
 
 	const useIabSurfaces = iab && design.id !== 'headless';
+	const consentSurface: ReactNode = useIabSurfaces ? (
+		<IABConsentBanner blockUntilChoice={settings.layout.block || undefined} />
+	) : (
+		<>
+			<ConsentBanner
+				{...design.bannerProps}
+				blockUntilChoice={settings.layout.block || undefined}
+			/>
+			<OptOutConfirmation />
+		</>
+	);
 
 	return (
 		<>
@@ -492,23 +498,7 @@ export const ShowcaseSite = ({ sandbox }: { sandbox: Sandbox }) => {
 							</main>
 						</div>
 						{ExtraUI ? <ExtraUI /> : null}
-						{useIabSurfaces ? (
-							<>
-								<IABConsentBanner
-									scrollLock={blocksPage(settings.layout)}
-									trapFocus={blocksPage(settings.layout)}
-								/>
-								<IABConsentDialog />
-							</>
-						) : (
-							<>
-								<ConsentBanner
-									{...design.bannerProps}
-									blockUntilChoice={settings.layout.block || undefined}
-								/>
-								<OptOutConfirmation />
-							</>
-						)}
+						{consentSurface}
 						{compact ? null : <ConsentBannerTrigger showWhen="after-consent" />}
 					</MaybeIAB>
 				</ConsentSessionProvider>

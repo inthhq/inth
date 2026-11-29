@@ -6,11 +6,7 @@ import {
 	OptOutConfirmation,
 } from '@inth/react';
 import { ConsentSessionProvider } from '@inth/react/headless';
-import {
-	IABConsentBanner,
-	IABConsentDialog,
-	IABProvider,
-} from '@inth/react/iab';
+import { IABConsentBanner, IABProvider } from '@inth/react/iab';
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 
@@ -18,7 +14,6 @@ import type { Sandbox } from './consent';
 import { ScenarioTabs, SetupPanel } from './controls';
 import { DebugPanel } from './debug-panel';
 import { designById } from './designs/registry';
-import { blocksPage } from './layout';
 import { EffectsPanel, EnvelopePanel } from './live-panel';
 import { isRtlLanguage } from './model/languages';
 import { SANDBOX_GVL } from './model/mock-gvl';
@@ -142,13 +137,9 @@ export const App = ({ sandbox }: { sandbox: Sandbox }) => {
 						</div>
 						{ExtraUI ? <ExtraUI /> : null}
 						{settings.iab ? (
-							<>
-								<IABConsentBanner
-									scrollLock={blocksPage(settings.layout)}
-									trapFocus={blocksPage(settings.layout)}
-								/>
-								<IABConsentDialog />
-							</>
+							<IABConsentBanner
+								blockUntilChoice={settings.layout.block || undefined}
+							/>
 						) : (
 							<>
 								<ConsentBanner
