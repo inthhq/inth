@@ -90,12 +90,44 @@ const IMPRESSION_TIMEOUT_MS = 3000;
  * gets, and far above an answering backend.
  */
 const STATE_TIMEOUT_MS = 3000;
+/**
+ * `/init` and `/commands` that have not answered by now count as failed.
+ * A batch holds the sender lock, shared by every tab, for its whole request,
+ * and its retry resends the same idempotency keys; ten seconds is the sender
+ * lease and the most the hosted consent route takes to answer.
+ */
+const REQUEST_TIMEOUT_MS = 10_000;
 
-const timeoutSignal = (ms: number): AbortSignal | undefined =>
-	typeof AbortSignal !== 'undefined' &&
-	typeof AbortSignal.timeout === 'function'
-		? AbortSignal.timeout(ms)
-		: undefined;
+const timeoutError = (): Error => {
+	const error = new Error('The request timed out');
+	error.name = 'TimeoutError';
+	return error;
+};
+
+/**
+ * Runs `request` with a signal that aborts after `ms`, and fails then even
+ * when the fetch ignores the signal.
+ */
+const withTimeout = async function withTimeout<T>(
+	ms: number,
+	request: (signal: AbortSignal | undefined) => Promise<T>
+): Promise<T> {
+	const controller =
+		typeof AbortController === 'undefined' ? null : new AbortController();
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const expired = new Promise<never>((_resolve, reject) => {
+		timer = setTimeout(() => {
+			const error = timeoutError();
+			controller?.abort(error);
+			reject(error);
+		}, ms);
+	});
+	try {
+		return await Promise.race([request(controller?.signal), expired]);
+	} finally {
+		clearTimeout(timer);
+	}
+};
 
 const query = function query(params: V3InitQuery): string {
 	const search = new URLSearchParams();
@@ -122,63 +154,69 @@ export const createV2Transport = function createV2Transport(
 		: {};
 	const json = { 'content-type': 'application/json' };
 	return {
-		async commands(batch) {
-			const response = await doFetch(`${base}${V3_ROUTES.commands}`, {
-				body: JSON.stringify(batch),
-				credentials: 'omit',
-				headers: { ...options.headers, ...json },
-				keepalive: true,
-				method: 'POST',
-			});
-			if (!response.ok) {
-				throw await readRequestError(response);
-			}
-			return parseV3CommandsResponse(await response.json());
-		},
-		async impressions(body) {
-			const response = await doFetch(`${base}${V3_ROUTES.impressions}`, {
-				body: JSON.stringify(body),
-				credentials: 'omit',
-				headers: { ...options.headers, ...json },
-				keepalive: true,
-				method: 'POST',
-				signal: timeoutSignal(IMPRESSION_TIMEOUT_MS),
-			});
-			if (!response.ok) {
-				throw await readRequestError(response);
-			}
-		},
-		async init(params) {
-			const qs = query(params);
-			const response = await doFetch(
-				`${base}${V3_ROUTES.init}${qs ? `?${qs}` : ''}`,
-				{
+		commands: (batch) =>
+			withTimeout(REQUEST_TIMEOUT_MS, async (signal) => {
+				const response = await doFetch(`${base}${V3_ROUTES.commands}`, {
+					body: JSON.stringify(batch),
 					credentials: 'omit',
-					headers: { ...options.headers, ...testHeaders },
-					method: 'GET',
+					headers: { ...options.headers, ...json },
+					keepalive: true,
+					method: 'POST',
+					signal,
+				});
+				if (!response.ok) {
+					throw await readRequestError(response);
 				}
-			);
-			if (!response.ok) {
-				throw await readRequestError(response);
-			}
-			const body = await response.json();
-			if (!isV3InitBody(body)) {
-				throw new UnsupportedInitSchemaError();
-			}
-			return parseV3InitOutput(body);
-		},
-		async state(body) {
-			const response = await doFetch(`${base}${V3_ROUTES.state}`, {
-				body: JSON.stringify(body),
-				credentials: 'omit',
-				headers: { ...options.headers, ...testHeaders, ...json },
-				method: 'POST',
-				signal: timeoutSignal(STATE_TIMEOUT_MS),
-			});
-			if (!response.ok) {
-				throw await readRequestError(response);
-			}
-			return parseV3StateResponse(await response.json()).state;
-		},
+				return parseV3CommandsResponse(await response.json());
+			}),
+		impressions: (body) =>
+			withTimeout(IMPRESSION_TIMEOUT_MS, async (signal) => {
+				const response = await doFetch(`${base}${V3_ROUTES.impressions}`, {
+					body: JSON.stringify(body),
+					credentials: 'omit',
+					headers: { ...options.headers, ...json },
+					keepalive: true,
+					method: 'POST',
+					signal,
+				});
+				if (!response.ok) {
+					throw await readRequestError(response);
+				}
+			}),
+		init: (params) =>
+			withTimeout(REQUEST_TIMEOUT_MS, async (signal) => {
+				const qs = query(params);
+				const response = await doFetch(
+					`${base}${V3_ROUTES.init}${qs ? `?${qs}` : ''}`,
+					{
+						credentials: 'omit',
+						headers: { ...options.headers, ...testHeaders },
+						method: 'GET',
+						signal,
+					}
+				);
+				if (!response.ok) {
+					throw await readRequestError(response);
+				}
+				const body = await response.json();
+				if (!isV3InitBody(body)) {
+					throw new UnsupportedInitSchemaError();
+				}
+				return parseV3InitOutput(body);
+			}),
+		state: (body) =>
+			withTimeout(STATE_TIMEOUT_MS, async (signal) => {
+				const response = await doFetch(`${base}${V3_ROUTES.state}`, {
+					body: JSON.stringify(body),
+					credentials: 'omit',
+					headers: { ...options.headers, ...testHeaders, ...json },
+					method: 'POST',
+					signal,
+				});
+				if (!response.ok) {
+					throw await readRequestError(response);
+				}
+				return parseV3StateResponse(await response.json()).state;
+			}),
 	};
 };
