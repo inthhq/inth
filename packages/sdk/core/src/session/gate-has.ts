@@ -166,6 +166,18 @@ const evaluateCodeTarget = (
 	);
 };
 
+/**
+ * Whether the visitor switched this service off on the device before the
+ * site moved to policies. A gate the policy holds under the name decides
+ * first, so every reader asks this only for a name the policy does not hold.
+ */
+export const isRefusedOnDevice = function isRefusedOnDevice(
+	source: { readonly refusedServices?: readonly string[] | null },
+	service: string
+): boolean {
+	return source.refusedServices?.includes(service) === true;
+};
+
 const serviceGate = function serviceGate(
 	source: GateSource,
 	service: string
@@ -176,6 +188,9 @@ const serviceGate = function serviceGate(
 	}
 	if (source.gates.has(service)) {
 		return open(source, service);
+	}
+	if (isRefusedOnDevice(source, service)) {
+		return false;
 	}
 	const unregistered = unregisteredServiceKey(source, service);
 	if (unregistered !== null) {
@@ -220,6 +235,9 @@ const operationGate = function operationGate(
 		return open(source, key);
 	}
 	if (!source.gates.has(service)) {
+		if (isRefusedOnDevice(source, service)) {
+			return false;
+		}
 		const declared =
 			codeDeclaredTarget(source, key) ?? codeDeclaredTarget(source, service);
 		if (declared !== null) {
@@ -242,7 +260,12 @@ export const snapshotSource = function snapshotSource(
 		ConsentSnapshot,
 		'codeServices' | 'gates' | 'policy' | 'registration'
 	> &
-		Partial<Pick<ConsentSnapshot, 'externalPermissions' | 'session'>>
+		Partial<
+			Pick<
+				ConsentSnapshot,
+				'externalPermissions' | 'refusedServices' | 'session'
+			>
+		>
 ): GateSource {
 	const policy = snapshot.policy ?? null;
 	const externalOnly =
@@ -257,6 +280,7 @@ export const snapshotSource = function snapshotSource(
 		codeVendors: codeServices ? codeVendorsOf(codeServices) : undefined,
 		contract: 2,
 		gates: snapshot.gates ?? NO_GATES,
+		refusedServices: snapshot.refusedServices,
 		registration: snapshot.registration ?? undefined,
 		// Before `/init` every service is unknown; that is no mistake of the site's.
 		warn: policy === null ? undefined : warnInDevelopment,

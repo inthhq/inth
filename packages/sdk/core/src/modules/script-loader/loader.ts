@@ -657,6 +657,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	let lastModel: unknown = null;
 	let lastEvaluationPolicy: unknown = null;
 	let lastVendorChoice: unknown = null;
+	let lastRefusedServices: ConsentSnapshot['refusedServices'] = null;
 	let lastVendors: unknown = null;
 	let lastContract: unknown = null;
 	let lastGates: ConsentSnapshot['gates'] | null = null;
@@ -710,6 +711,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 			snapshot.model === lastModel &&
 			snapshot.evaluationPolicy === lastEvaluationPolicy &&
 			snapshot.vendorChoice === lastVendorChoice &&
+			(snapshot.refusedServices ?? null) === lastRefusedServices &&
 			snapshot.vendors === lastVendors &&
 			isConsentPending(snapshot) === lastConsentPending &&
 			isInitFailed(snapshot) === lastInitFailed
@@ -774,6 +776,7 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 		lastPolicy = snapshot.policy;
 		lastVendorCheck = snapshot.iabVendorCheck ?? null;
 		lastVendorChoice = snapshot.vendorChoice;
+		lastRefusedServices = snapshot.refusedServices ?? null;
 		lastVendors = snapshot.vendors;
 		lastConsents = effective.effectivePermissions;
 		lastRestrictions = effective.restrictions;

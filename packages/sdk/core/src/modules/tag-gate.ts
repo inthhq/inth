@@ -24,6 +24,7 @@ import {
 	codeDeclaredTarget,
 	codeVendorsOf,
 	ID_PATTERN,
+	isRefusedOnDevice,
 } from '../session/gate-has';
 import { purposeKey } from './gate-key';
 import {
@@ -46,7 +47,9 @@ export interface TagAttributes {
 
 /** Snapshot slice read by tag and iframe gates. */
 export type TagGateSnapshot = Pick<ConsentSnapshot, 'gates' | 'policy'> &
-	Partial<Pick<ConsentSnapshot, 'codeServices' | 'registration'>>;
+	Partial<
+		Pick<ConsentSnapshot, 'codeServices' | 'refusedServices' | 'registration'>
+	>;
 
 /**
  * - `open` / `closed`: the gate's state;
@@ -182,6 +185,9 @@ const verdictForNamedTag = function verdictForNamedTag(
 	}
 	if (snapshot.policy?.operations.some((op) => op.service === name)) {
 		return declaredServiceVerdict(name, operation, purpose, snapshot);
+	}
+	if (isRefusedOnDevice(snapshot, name)) {
+		return 'closed';
 	}
 	if (!allowsTagCodeDeclaration(attributes, snapshot)) {
 		return 'unknown-service';

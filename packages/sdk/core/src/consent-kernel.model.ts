@@ -649,6 +649,12 @@ export interface ConsentSnapshot {
 	readonly codeServices?: Readonly<
 		Record<string, HasCondition<AllConsentNames>>
 	> | null;
+	/**
+	 * Contract 2: services the visitor switched off on this device before the
+	 * site moved to policies, kept from the stored vendor list. It closes only
+	 * a name the policy holds no gate for; `null` when none is kept.
+	 */
+	readonly refusedServices?: readonly string[] | null;
 	/** Contract 2: TCF vendor check registered by the IAB module, or `null`. */
 	readonly iabVendorCheck?: IABVendorGateCheck | null;
 

@@ -305,11 +305,13 @@ export type DeclarationSnapshot = Pick<
 	ConsentSnapshot,
 	'codeServices' | 'gates' | 'iabVendorCheck' | 'policy' | 'registration'
 > &
-	Partial<Pick<ConsentSnapshot, 'session'>>;
+	Partial<Pick<ConsentSnapshot, 'refusedServices' | 'session'>>;
 
 /** The snapshot fields a tag's gate is read from. */
 export type TagSnapshot = Pick<ConsentSnapshot, 'gates' | 'policy'> &
-	Partial<Pick<ConsentSnapshot, 'codeServices' | 'registration'>>;
+	Partial<
+		Pick<ConsentSnapshot, 'codeServices' | 'refusedServices' | 'registration'>
+	>;
 
 export interface ContractTwoGates {
 	/** The gate a declaration waits for (`../modules/gate-key`). */

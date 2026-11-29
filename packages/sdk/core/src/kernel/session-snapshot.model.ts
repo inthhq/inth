@@ -76,6 +76,8 @@ export interface SessionSnapshotInput {
 	/** The view the session last published. */
 	view: SessionView | null;
 	codeServices: Readonly<Record<string, HasCondition<Purpose>>> | null;
+	/** Services the visitor switched off on this device before policies; see `ConsentSnapshot.refusedServices`. */
+	refusedServices?: readonly string[] | null;
 	privacySignals: KernelPrivacySignals;
 	/** A surface an adapter opened; `undefined` derives it from the first layer. */
 	activeUI: KernelActiveUI | undefined;
@@ -824,6 +826,9 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 		policyPending,
 		privacySignals: input.privacySignals,
 		promptRequirement: PROMPTS[firstLayer],
+		// Set on every build: a snapshot is patched over the last, and a
+		// forgotten list must not stay behind.
+		refusedServices: input.refusedServices ?? undefined,
 		registration:
 			view?.registration ??
 			(usingFirstPaint ? (firstPaint.registration ?? null) : null),

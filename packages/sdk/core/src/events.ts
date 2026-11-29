@@ -1,5 +1,6 @@
 import type { ConsentSnapshot } from './consent-kernel.model';
 import type { Script } from './libs/script-loader/script.model';
+import { namedServiceRefusal } from './modules/gate-key';
 import { evaluateConsent, getEffectiveGateState } from './modules/has';
 import type { ConsentRuntime } from './runtime/consent-runtime.model';
 
@@ -66,9 +67,16 @@ const dispatcher = (options: DispatcherInputs) => {
 		if (!getEffectiveGateState(snapshot).effectivePermissions.measurement) {
 			return [];
 		}
-		return options
-			.getScripts()
-			.filter((script) => evaluateConsent(script, snapshot));
+		return options.getScripts().filter(
+			(script) =>
+				evaluateConsent(script, snapshot) &&
+				// A vendor the visitor switched off, or whose own gate the policy
+				// holds closed, gets no event while its category is open.
+				!(
+					snapshot.contract === 2 &&
+					namedServiceRefusal(script, snapshot) !== undefined
+				)
+		);
 	};
 	return {
 		/**

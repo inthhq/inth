@@ -28,6 +28,7 @@ import {
 	codeDeclaredTarget,
 	codeVendorsOf,
 	ID_PATTERN,
+	isRefusedOnDevice,
 	unregisteredServiceKey,
 } from '../session/gate-has';
 
@@ -95,6 +96,14 @@ export interface DeclarationGate {
 	/** The operation key, or `null` for a loader rule or a category tree. */
 	operation: string | null;
 	gate: SnapshotGate | null;
+	/**
+	 * Set when the named service's own answer is no, whatever its category
+	 * says: `'device'` when the visitor switched it off on this device,
+	 * `'policy'` when the policy holds a gate under its name and that gate is
+	 * closed. A vendor that is on the page anyway is then told everything is
+	 * denied and gets no event.
+	 */
+	refused?: 'device' | 'policy';
 }
 
 const PURPOSES: ReadonlySet<string> = new Set<AllConsentNames>([
@@ -129,7 +138,8 @@ export const purposeKey = function purposeKey(
 export type KeySource = Pick<
 	ConsentSnapshot,
 	'codeServices' | 'gates' | 'iabVendorCheck' | 'policy' | 'registration'
->;
+> &
+	Partial<Pick<ConsentSnapshot, 'refusedServices'>>;
 
 /**
  * Whether an undeclared `service` or `vendor` may gate on its code-declared
@@ -197,6 +207,7 @@ const registeredTarget = (
 
 type ResolvedService =
 	| { readonly kind: 'invalid' }
+	| { readonly kind: 'refused' }
 	| { readonly kind: 'declared'; readonly key: string }
 	| { readonly kind: 'unregistered'; readonly key: string }
 	| {
@@ -272,6 +283,12 @@ const resolveService = function resolveService(
 	if (policyHasKey(targetKey, snapshot)) {
 		return { key: targetKey, kind: 'declared' };
 	}
+	if (
+		!policyHasService(service, snapshot) &&
+		isRefusedOnDevice(snapshot, service)
+	) {
+		return { kind: 'refused' };
+	}
 	if (operation === undefined) {
 		const unregistered = resolveUnregisteredService(service, snapshot);
 		if (unregistered !== null) {
@@ -320,7 +337,7 @@ export const operationKeyOf = function operationKeyOf(
 ): string | null {
 	if (declaration.service !== undefined || declaration.vendor !== undefined) {
 		const resolved = resolveService(declaration, snapshot);
-		return resolved.kind === 'invalid' ? null : resolved.key;
+		return 'key' in resolved ? resolved.key : null;
 	}
 	const { category } = declaration;
 	const purpose =
@@ -390,6 +407,9 @@ const evaluateNamedGate = function evaluateNamedGate(
 			snapshot
 		);
 	}
+	if (resolved.kind === 'refused') {
+		return { gate: null, open: false, operation: null, refused: 'device' };
+	}
 	if (resolved.kind === 'code-tree') {
 		const open = evaluateCategoryTree(resolved.tree, snapshot, treeHas);
 		return applyIABCheck(
@@ -400,8 +420,11 @@ const evaluateNamedGate = function evaluateNamedGate(
 	}
 	if (resolved.key !== null) {
 		const gate = snapshot.gates?.get(resolved.key) ?? null;
+		const open = gate?.open === true;
 		return applyIABCheck(
-			{ gate, open: gate?.open === true, operation: resolved.key },
+			resolved.kind === 'declared' && !open
+				? { gate, open, operation: resolved.key, refused: 'policy' }
+				: { gate, open, operation: resolved.key },
 			declaration,
 			snapshot
 		);
@@ -411,6 +434,29 @@ const evaluateNamedGate = function evaluateNamedGate(
 		declaration,
 		snapshot
 	);
+};
+
+/**
+ * Whether the service a declaration names is refused by its own answer: the
+ * visitor switched it off on this device, or the policy holds its gate
+ * closed. `undefined` for a declaration that names no service, and for one
+ * that only follows its purpose or category.
+ */
+export const namedServiceRefusal = function namedServiceRefusal(
+	declaration: GateDeclaration,
+	snapshot: KeySource
+): 'device' | 'policy' | undefined {
+	if (declaration.service === undefined && declaration.vendor === undefined) {
+		return undefined;
+	}
+	const resolved = resolveService(declaration, snapshot);
+	if (resolved.kind === 'refused') {
+		return 'device';
+	}
+	return resolved.kind === 'declared' &&
+		snapshot.gates?.get(resolved.key)?.open !== true
+		? 'policy'
+		: undefined;
 };
 
 /**

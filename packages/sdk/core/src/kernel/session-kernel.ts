@@ -690,6 +690,10 @@ export const createSessionKernel = function createSessionKernel(
 		explicitCodeServices ? Object.freeze({ ...explicitCodeServices }) : null;
 	let codeVendors: Readonly<Record<string, HasCondition<Purpose>>> | null =
 		null;
+	// Vendors the visitor switched off before the site moved to policies. The
+	// session imports those the policy holds an operation for; the rest have
+	// no place in its state, so the gates read them from here.
+	let refusedServices: readonly string[] | null = null;
 
 	let privacySignals = privacySignalsOf(
 		initialGpc(config),
@@ -743,6 +747,7 @@ export const createSessionKernel = function createSessionKernel(
 		hasPolicyBackend,
 		now,
 		privacySignals,
+		refusedServices,
 		session,
 		view,
 	});
@@ -1134,6 +1139,21 @@ export const createSessionKernel = function createSessionKernel(
 	};
 
 	/**
+	 * "Accept all" and "Reject all" each forgot the stored vendor list on the
+	 * older path, so a refusal kept from it ends with either.
+	 */
+	const forgettingRefusedServices = async function forgettingRefusedServices(
+		pressed: Promise<PressResult>
+	): Promise<PressResult> {
+		const result = await pressed;
+		if (result.ok && refusedServices !== null) {
+			refusedServices = null;
+			commit();
+		}
+		return result;
+	};
+
+	/**
 	 * `save('all' | 'none')`: the first layer's accept-all or reject-all
 	 * while it shows, else every enabled purpose switch on or off using its
 	 * own draft (never the session's shared draft). Fails when there are no
@@ -1159,7 +1179,7 @@ export const createSessionKernel = function createSessionKernel(
 		for (const c of switches) {
 			draft.set(c.id, value);
 		}
-		return current.save({ ...options, draft });
+		return forgettingRefusedServices(current.save({ ...options, draft }));
 	};
 
 	let notifySessionCreated: ((created: ConsentSession) => void) | null = null;
@@ -1259,6 +1279,16 @@ export const createSessionKernel = function createSessionKernel(
 			sessionConfig.externalPermissions = externalPermissions;
 		}
 		const created = createSession(sessionConfig);
+		// The banner presses the session directly, so "Accept all" and "Reject
+		// all" are seen here and not only in `save('all' | 'none')`.
+		const { press } = created;
+		created.press = (id, options) => {
+			const kind = created.envelope?.controls.find((c) => c.id === id)?.kind;
+			const pressed = press(id, options);
+			return kind === 'accept-all' || kind === 'reject-all'
+				? forgettingRefusedServices(pressed)
+				: pressed;
+		};
 		session = created;
 		unsubscribeSession = created.subscribe((next) => {
 			// An open dialog survives the first layer arriving after `/init`, and
@@ -1729,6 +1759,8 @@ export const createSessionKernel = function createSessionKernel(
 			}
 			if (records.vendorChoice !== undefined) {
 				pendingV3.vendors = records.vendorChoice;
+				const denied = records.vendorChoice?.denied ?? [];
+				refusedServices = denied.length > 0 ? Object.freeze([...denied]) : null;
 			}
 			if (records.optOut !== undefined) {
 				pendingV3.optOut = records.optOut;

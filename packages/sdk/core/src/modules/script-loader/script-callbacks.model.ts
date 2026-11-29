@@ -80,6 +80,13 @@ export const buildCallbackInfo = function buildCallbackInfo(
 		const gate = tools.contractTwo()?.script(script, snapshot);
 		info.gate = gate?.gate ?? null;
 		info.operation = gate?.operation ?? null;
+		// A vendor that is on the page although its own answer is no (it sets
+		// `alwaysLoad`) is told so, and its consent signal carries every
+		// optional category denied (`signalConsents`).
+		const refused = script.service ?? script.vendor;
+		if (gate?.refused && refused !== undefined) {
+			info.vendor = { granted: false, id: refused };
+		}
 	} else if (script.vendor && tools.vendorAxisActive(snapshot)) {
 		info.vendor = {
 			granted: !tools.deniedVendors(snapshot)?.has(script.vendor),

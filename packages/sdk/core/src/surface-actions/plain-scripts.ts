@@ -52,6 +52,7 @@ export type RunnableSnapshot = Pick<ConsentSnapshot, 'effectivePermissions'> &
 			| 'contract'
 			| 'gates'
 			| 'policy'
+			| 'refusedServices'
 			| 'registration'
 			| 'session'
 		>
@@ -83,6 +84,7 @@ const gateOpen = function gateOpen(
 			codeServices: snapshot.codeServices ?? null,
 			gates,
 			policy: snapshot.policy ?? null,
+			refusedServices: snapshot.refusedServices ?? null,
 			registration: snapshot.registration ?? null,
 			session: snapshot.session,
 		}

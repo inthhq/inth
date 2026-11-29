@@ -19,6 +19,7 @@ import type { SharedInternalKernel } from '../kernel/kernel-internals.model';
 import type { StorageConfig } from '../libs/cookie';
 import { removeLegacySubjectId } from '../libs/legacy-subject-id.store';
 import { storageFor } from '../libs/storage-for';
+import { removeStoredVendorChoice } from '../libs/stored-vendor-choice.store';
 import { declareOwnedVendors, forgetOwnedVendors } from '../libs/vendors';
 import type { IframeBlockerHandle } from '../modules/iframe-blocker/iframe-blocker.model';
 import { holdNetworkRequests, NOT_HELD } from '../modules/network-blocker/hold';
@@ -331,6 +332,19 @@ export const buildSessionRuntime = function buildSessionRuntime(
 					const legacy = readLegacyV3Hydration(storageConfig, now);
 					if (legacy) {
 						kernel.hydrate(legacy);
+					}
+					if (legacy?.vendorChoice) {
+						// The kernel drops the kept refusals on "Accept all" and
+						// "Reject all"; the stored list they came from goes too.
+						let kept = true;
+						disposers.push(
+							kernel.subscribe((snapshot) => {
+								if (kept && !snapshot.refusedServices) {
+									kept = false;
+									removeStoredVendorChoice(storageConfig);
+								}
+							})
+						);
 					}
 				}
 			} else {

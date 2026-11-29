@@ -46,6 +46,8 @@ export interface GateSource {
 	readonly codeVendors?: Readonly<
 		Record<string, HasCondition<AllConsentNames>>
 	>;
+	/** Services the visitor switched off on this device; see `ConsentSnapshot.refusedServices`. */
+	readonly refusedServices?: readonly string[] | null;
 	readonly warn?: (message: string) => void;
 	/** The gate a purpose leaf of a category tree reads; `purpose:${purpose}` by default. */
 	readonly leafKey?: (purpose: AllConsentNames) => string;
