@@ -398,6 +398,11 @@ export const createSessionIAB = function createSessionIAB(
 	let baseGvl: GlobalVendorList | null = options.gvl ?? null;
 	let narrowedGvl: GlobalVendorList | null = null;
 	let adTechProviders: AdTechProvider[] | undefined;
+	/** The provider configuration whose list was asked for; `null` before any. */
+	let providersKey: string | null = null;
+	/** Settles once that list landed or failed. Never rejects. */
+	let providersLoad: Promise<void> = Promise.resolve();
+	let providersSettled = true;
 	let confirmed: ConfirmedTcfSignals | null = null;
 	let confirmedTcString = '';
 	let confirmedAddtlConsent: string | undefined;
@@ -568,14 +573,56 @@ export const createSessionIAB = function createSessionIAB(
 			: baseGvl;
 	};
 
-	const loadAdditionalProviders = (): Promise<AdTechProvider[] | undefined> => {
-		if (!activeAdditionalConsent?.providers.length) {
-			return Promise.resolve(undefined);
+	const providerConfigKey = (): string => {
+		const config = activeAdditionalConsent;
+		return config?.providers.length
+			? `${config.url ?? ''}|${config.providers.join(',')}`
+			: '';
+	};
+
+	/** Whether the configured provider list is still to land. */
+	const providersPending = (): boolean => {
+		const key = providerConfigKey();
+		return key !== '' && !(providersKey === key && providersSettled);
+	};
+
+	/**
+	 * Asks for the configured provider list, once per configuration. A
+	 * failure leaves the TC string working, since the AC string only
+	 * supplements it: Additional Consent is then off for this page load.
+	 */
+	const loadProvidersOnce = (): Promise<void> => {
+		const key = providerConfigKey();
+		if (key === providersKey) {
+			return providersLoad;
 		}
-		return fetchAdTechProviders(
-			activeAdditionalConsent.providers,
-			activeAdditionalConsent.url
-		);
+		const config = activeAdditionalConsent;
+		providersKey = key;
+		adTechProviders = undefined;
+		providersSettled = key === '';
+		providersLoad =
+			key === ''
+				? Promise.resolve()
+				: (async () => {
+						let list: AdTechProvider[] | undefined;
+						try {
+							list = await fetchAdTechProviders(
+								config?.providers ?? [],
+								config?.url
+							);
+						} catch (error) {
+							// oxlint-disable-next-line no-console -- A site owner needs to see why Additional Consent is missing.
+							console.warn(
+								'[inth] Additional Consent is off: the ad tech provider list did not load.',
+								error
+							);
+						}
+						if (providersKey === key) {
+							adTechProviders = list;
+							providersSettled = true;
+						}
+					})();
+		return providersLoad;
 	};
 
 	const applyAdapterConfig = (adapter: PolicyTcfAdapterOptions): void => {
@@ -691,17 +738,20 @@ export const createSessionIAB = function createSessionIAB(
 				if (restrictionsChanged) {
 					askAgain(stored.output);
 				}
-				settleReady();
 				return;
 			}
 			// A provider Google removed from its list is no longer consented.
-			const nextAddtl = pruneAdditionalConsent(
-				narrowAdditionalConsent(
-					stored.nativeInput ?? undefined,
-					narrowed.consentData.purposeConsents
-				),
-				adTechProviders
-			);
+			// Until the list lands the stored AC string is held back: it is
+			// published once it has been checked against the list.
+			const nextAddtl = providersPending()
+				? undefined
+				: pruneAdditionalConsent(
+						narrowAdditionalConsent(
+							stored.nativeInput ?? undefined,
+							narrowed.consentData.purposeConsents
+						),
+						adTechProviders
+					);
 			const decodedAc = nextAddtl ? decodeAdditionalConsent(nextAddtl) : null;
 			const providerConsents: Record<string, boolean> = Object.fromEntries(
 				(adTechProviders ?? []).map((p) => [
@@ -736,14 +786,50 @@ export const createSessionIAB = function createSessionIAB(
 			ensureCmpApi(true, gvl);
 			publishDisplayStatus();
 			cmpApi?.updateConsent(narrowed.tcString, undefined, true);
-			settleReady();
 		} catch {
 			if (!disposed && seq === syncSeq) {
 				lastSyncKey = sig;
 				resetToUnconfirmed(gvl);
-				settleReady();
 			}
 		}
+	};
+
+	/**
+	 * Publishes the provider list once it landed. The visitor's draft is left
+	 * alone: they may have chosen while the list was loading. A restored
+	 * record gets its AC string now, checked against the list.
+	 */
+	const applyLandedProviders = (
+		stored: { nativeInput: string | null } | undefined
+	): void => {
+		if (store.adTechProviders === adTechProviders) {
+			return;
+		}
+		if (!confirmedTcString || !confirmed) {
+			patchStore({ adTechProviders });
+			return;
+		}
+		const nextAddtl = pruneAdditionalConsent(
+			narrowAdditionalConsent(
+				stored?.nativeInput ?? undefined,
+				confirmed.purposeConsents
+			),
+			adTechProviders
+		);
+		const consented = nextAddtl
+			? (decodeAdditionalConsent(nextAddtl)?.consented ?? [])
+			: [];
+		confirmedAddtlConsent = nextAddtl;
+		patchStore({
+			adTechProviderConsents: Object.fromEntries(
+				(adTechProviders ?? []).map(({ id }) => [
+					String(id),
+					consented.includes(id),
+				])
+			),
+			adTechProviders,
+		});
+		cmpApi?.updateConsent(confirmedTcString, undefined, true);
 	};
 
 	const applyOutsideTcf = (sig: string): void => {
@@ -779,8 +865,7 @@ export const createSessionIAB = function createSessionIAB(
 		activeRestrictions = validatePublisherRestrictions(activeRestrictions, {
 			gvl,
 		});
-		adTechProviders = await loadAdditionalProviders();
-		return disposed || seq !== syncSeq ? null : gvl;
+		return gvl;
 	};
 
 	const syncSignature = (
@@ -830,13 +915,27 @@ export const createSessionIAB = function createSessionIAB(
 		}
 
 		narrowedGvl = gvl;
-		if (!stored?.output) {
-			lastSyncKey = sig;
-			resetToUnconfirmed(gvl);
-			settleReady();
+		// The vendor list is published before the provider list answers: a
+		// slow or failing provider list must not hold back the banner, the
+		// vendor list or the TC string.
+		const providers = loadProvidersOnce();
+		if (sig !== lastSyncKey) {
+			if (stored?.output) {
+				await restoreStoredRecord(current, gvl, stored, sig, seq);
+			} else {
+				lastSyncKey = sig;
+				resetToUnconfirmed(gvl);
+			}
+			if (disposed || seq !== syncSeq) {
+				return;
+			}
+		}
+		await providers;
+		if (disposed || seq !== syncSeq) {
 			return;
 		}
-		await restoreStoredRecord(current, gvl, stored, sig, seq);
+		applyLandedProviders(stored);
+		settleReady();
 	};
 
 	const scheduleSync = (current: ConsentSession): void => {
@@ -1025,20 +1124,22 @@ export const createSessionIAB = function createSessionIAB(
 		click: SaveClick,
 		purposeConsents: Readonly<Record<number, boolean>>
 	): string | undefined => {
-		if (!adTechProviders?.length) {
+		const { shownProviders } = click;
+		const listed = (adTechProviders ?? []).filter(
+			({ id }) => shownProviders === null || shownProviders.has(String(id))
+		);
+		if (listed.length === 0) {
 			return undefined;
 		}
+		// Every listed provider is disclosed; the visitor's switches say
+		// which are consented.
 		const consents = store.adTechProviderConsents ?? {};
-		const { shownProviders } = click;
-		if (shownProviders === null) {
-			return additionalConsentFor(consents, purposeConsents);
-		}
-		const shown = Object.fromEntries(
-			Object.entries(consents).filter(([id]) => shownProviders.has(id))
+		return additionalConsentFor(
+			Object.fromEntries(
+				listed.map(({ id }) => [String(id), consents[String(id)] === true])
+			),
+			purposeConsents
 		);
-		return Object.keys(shown).length > 0
-			? additionalConsentFor(shown, purposeConsents)
-			: undefined;
 	};
 
 	/**
