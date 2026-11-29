@@ -83,6 +83,10 @@ import { fetchCachedManifest } from '../libs/manifest-cache-runtime.api';
 import { resolveSessionReportProjectUrl } from '../libs/session-report.model';
 import { trimSlash } from '../libs/trim-slash';
 import { warnManifestFallback } from '../libs/warn-manifest-fallback';
+import {
+	MANIFEST_RUNTIME_LEVEL,
+	withManifestLevel,
+} from '../manifest-runtime/level';
 import { readStoredRecordsFromCookieHeader } from '../modules/persistence/persistence-hydrate.store';
 import { fetchCachedAdTechProviders } from '../transports/ad-tech-provider-cache.model';
 import {
@@ -798,6 +802,7 @@ const resolveRequest = async function resolveRequest(
 		country: inputs.country ?? null,
 		gpc: inputs.gpc,
 		language: inputs.language ?? 'en',
+		manifestLevel: MANIFEST_RUNTIME_LEVEL,
 		region: inputs.region ?? null,
 	});
 
@@ -840,7 +845,9 @@ const resolveRequest = async function resolveRequest(
 		const sourceUrl =
 			options.manifestUrl ??
 			(options.projectUrl
-				? `${trimSlash(options.projectUrl)}${V1_ROUTES.manifest}`
+				? withManifestLevel(
+						`${trimSlash(options.projectUrl)}${V1_ROUTES.manifest}`
+					)
 				: undefined);
 		if (!sourceUrl) {
 			throw new RequestConsentError(
@@ -1092,7 +1099,9 @@ const resolveRequest = async function resolveRequest(
 				// The backend's own session report for this `/v1/consent/init` then carries
 				// the journey. The deferred list below keeps the plain URL.
 				response = await target.fetch(
-					journey ? appendJourneyParams(target.url, journey) : target.url,
+					withManifestLevel(
+						journey ? appendJourneyParams(target.url, journey) : target.url
+					),
 					init
 				);
 				if (!response.ok) {

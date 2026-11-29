@@ -9,9 +9,10 @@
 import { version } from '../version';
 
 /** A companion file loaded next to the script tag. */
-export type InitFile = 'session';
+export type InitFile = 'session' | 'manifests';
 
 const BACKEND_SRC_GLOBALS: Record<InitFile, string> = {
+	manifests: '__inthManifestsSrc',
 	session: '__inthSessionSrc',
 };
 

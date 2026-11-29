@@ -53,6 +53,7 @@
 	"sideEffects": [
 		"./dist/inth.js",
 		"./dist/inth.hosted.js",
+		"./dist/inth.manifests.js",
 		"./dist/inth.iab.js",
 		"./dist/inth.headless.js",
 		"./dist/inth.devtools.js",
@@ -98,6 +99,7 @@
 		"./styles.css": "./dist/inth.css",
 		"./inth.js": "./dist/inth.js",
 		"./inth.hosted.js": "./dist/inth.hosted.js",
+		"./inth.manifests.js": "./dist/inth.manifests.js",
 		"./inth.testing.js": "./dist/inth.testing.js",
 		"./inth.headless.js": "./dist/inth.headless.js",
 		"./inth.devtools.js": "./dist/inth.devtools.js",

@@ -311,6 +311,7 @@ export const createConsentClientWith = function createConsentClientWith(
 			pkg,
 			presentation: options.presentation,
 			reloadOnConsentRevoked: options.reloadOnConsentRevoked,
+			remoteScripts: options.remoteScripts,
 			scriptLoader: options.scriptLoader,
 			scripts: options.scripts,
 			storageConfig: options.storageConfig,

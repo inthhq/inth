@@ -31,6 +31,7 @@ import {
 	DEFAULT_GVL_ENDPOINT,
 } from './schema-constants.model';
 import type { brandingValues, hostingValues } from './schema-constants.model';
+import { registryForManifestLevel } from './script-sources.model';
 import type { ScriptRegistryWire } from './script-sources.model';
 import type { Vendor } from './vendor.model';
 
@@ -131,6 +132,12 @@ export interface ResolveInitFromManifestInputs {
 	region?: string | null;
 	language?: string | null;
 	gpc?: boolean;
+	/**
+	 * The manifest runtime level of the SDK that runs the answer. The answer
+	 * keeps only the `scriptRegistry.load` entries it can run. Defaults to 1,
+	 * as the Inth server reads a request that sends no level.
+	 */
+	manifestLevel?: number;
 }
 
 export interface ResolveInitFromManifestOptions {
@@ -361,7 +368,10 @@ export const resolveInitFromManifest = function resolveInitFromManifest(
 			vendorListVersion: manifest.vendorListVersion,
 		}),
 		...(manifest.scriptRegistry !== undefined && {
-			scriptRegistry: manifest.scriptRegistry,
+			scriptRegistry: registryForManifestLevel(
+				manifest.scriptRegistry,
+				inputs.manifestLevel ?? 1
+			),
 		}),
 	};
 };

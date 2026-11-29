@@ -190,6 +190,15 @@ export interface InthProviderOptions
 	 */
 	experimentalScriptRegistry?: ConsentRuntimeOptions['experimentalScriptRegistry'];
 	/**
+	 * Load the `@inth/integrations` scripts the project added on the Inth
+	 * server, next to `scripts`. Each keeps its integration's own consent
+	 * settings, and a script in `scripts` for the same integration wins. The
+	 * manifest runtime that runs them loads on demand. Initial-only: remount
+	 * the provider to change it.
+	 * @default false
+	 */
+	remoteScripts?: boolean;
+	/**
 	 * Reload the page after an accept, reject, save or opt-out revokes a
 	 * previously granted permission.
 	 * @default true
@@ -290,6 +299,7 @@ const reactSessionRuntimeModules = (): SessionRuntimeModules => ({
 	),
 	createScriptLoader: lazyRuntimeModule(loadScriptLoader),
 	createWindowDebug,
+	loadManifestRuntime: () => import('@inth/sdk/manifest-runtime'),
 	watchRevocationReload,
 });
 
@@ -421,6 +431,7 @@ const createOwnedSessionRuntime = function createOwnedSessionRuntime(
 					presentation: current.presentation,
 					projectUrl: resolvedProjectUrl,
 					reloadOnConsentRevoked: initial.reloadOnConsentRevoked,
+					remoteScripts: initial.remoteScripts,
 					scriptLoader: initial.scriptLoader,
 					scripts: initial.scripts,
 					storageConfig: initial.storageConfig,

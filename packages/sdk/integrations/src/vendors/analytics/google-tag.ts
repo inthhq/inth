@@ -1,16 +1,22 @@
 import type { AllConsentNames, Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve-manifest';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
 import {
 	runtimeDateValue,
 	vendorManifestContract,
 } from '../../vendor-manifest.model';
-import type { VendorManifest } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
 import {
 	GOOGLE_CONSENT_MODE_V2_DEFAULT_MAPPING,
 	GTAG_BOOTSTRAP,
 	withOptionalConsentMapping,
 } from '../_shared/google-consent';
+import { loadModeOption } from '../_shared/remote-options';
 import { readId, skipMissingId } from '../_shared/required-id.model';
 
 declare global {
@@ -61,6 +67,12 @@ export const gtagManifest = {
 		name: 'Google Tag',
 		privacyPolicyUrl: 'https://policies.google.com/privacy',
 	},
+} as const satisfies VendorManifest;
+
+/** Google Tag manifest for `loadMode: 'after-consent'`. */
+const gtagAfterConsentManifest = {
+	...gtagManifest,
+	alwaysLoad: undefined,
 } as const satisfies VendorManifest;
 
 /**
@@ -144,6 +156,68 @@ export interface GtagOptions {
 }
 
 /**
+ * Builds the serializable manifest behind {@link gtag}. `id` must already be
+ * a trimmed, non-empty tag ID.
+ */
+export const resolveGtagManifest = function resolveGtagManifest({
+	id,
+	config,
+	category,
+	consentMapping,
+	loadMode = 'always',
+}: Omit<GtagOptions, 'script'>): ResolvedManifest {
+	const loadModeManifest =
+		loadMode === 'after-consent' ? gtagAfterConsentManifest : gtagManifest;
+	const base =
+		config === undefined
+			? loadModeManifest
+			: {
+					...loadModeManifest,
+					install: loadModeManifest.install.map((step) =>
+						step.type === 'callGlobal' && step.args[0] === 'config'
+							? { ...step, args: ['config', '{{id}}', '{{config}}'] }
+							: step
+					),
+				};
+
+	return getCompiledManifest(withOptionalConsentMapping(base, consentMapping), {
+		category,
+		config,
+		dataLayer: 'dataLayer',
+		gtag: 'gtag',
+		id,
+	});
+};
+
+/**
+ * What the Inth server may set for this vendor. The npm helper calls the same
+ * resolver; its other options stay npm-only. Marked pure so a bundler drops
+ * it from an npm bundle that never reads it.
+ */
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'gtag',
+		{
+			category: {
+				default: 'measurement',
+				kind: 'enum',
+				label: 'Consent category',
+				values: ['measurement', 'marketing'],
+			},
+			id: {
+				example: 'G-ABC123XYZ',
+				kind: 'id',
+				label: 'Tag ID',
+				pattern: '^(?:G|GT|AW|DC)-[A-Z0-9]+$',
+				required: true,
+			},
+			loadMode: loadModeOption,
+		},
+		resolveGtagManifest
+	);
+
+/**
  * Creates a Google Tag (gtag.js) script.
  * Allows you to send data website to linked Google products like Analytics, Ads & Floodlight.
  *
@@ -164,46 +238,18 @@ export interface GtagOptions {
  * });
  * ```
  */
-export const gtag = function gtag({
-	id,
-	config,
-	category,
-	consentMapping,
-	loadMode = 'always',
-	script,
-}: GtagOptions): Script {
-	const normalizedId = readId(id);
+export const gtag = function gtag({ script, ...options }: GtagOptions): Script {
+	const normalizedId = readId(options.id);
 	if (normalizedId === undefined) {
 		return skipMissingId('gtag', 'id', {
-			category,
+			category: options.category,
 			manifest: gtagManifest,
 		});
 	}
 
-	const base =
-		config === undefined
-			? gtagManifest
-			: {
-					...gtagManifest,
-					install: gtagManifest.install.map((step) =>
-						step.type === 'callGlobal' && step.args[0] === 'config'
-							? { ...step, args: ['config', '{{id}}', '{{config}}'] }
-							: step
-					),
-				};
-	const manifest = withOptionalConsentMapping(base, consentMapping);
-
-	const resolved = resolveManifest(manifest, {
-		category,
-		config,
-		dataLayer: 'dataLayer',
-		gtag: 'gtag',
-		id: normalizedId,
-	});
-
-	if (loadMode === 'after-consent') {
-		resolved.alwaysLoad = undefined;
-	}
+	const resolved = resolvedManifestToScript(
+		resolveGtagManifest({ ...options, id: normalizedId })
+	);
 
 	if (!script) {
 		return resolved;

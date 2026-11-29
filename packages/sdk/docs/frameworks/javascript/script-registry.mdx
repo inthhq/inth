@@ -1,0 +1,321 @@
+---
+title: Inth script registry (experimental)
+description: Load @inth/integrations scripts, and the files their loaders download, from the Inth script registry under integrity hashes the browser checks.
+group: frameworks
+---
+
+`experimentalScriptRegistry` loads `@inth/integrations` scripts from copies the
+Inth script registry has recorded, each under an integrity hash the browser
+checks. The option is experimental: its name and behaviour can change in a
+minor release. Every framework package takes it in the same options as
+`createConsentRuntime`, and reads it once, when the runtime starts.
+
+{/* example: fragment */}
+
+```ts
+createConsentRuntime({ projectUrl, scripts, experimentalScriptRegistry: true });
+```
+
+## Where a script loads from
+
+The project's consent manifest carries the registry's list in
+`scriptRegistry`. Every `/v1/consent/init` resolved from that manifest copies
+it, whether the server, the browser or the backend resolves it, so the list
+costs no extra request. `sources` lists a source per script `id`:
+
+```json
+{
+  "scriptRegistry": {
+    "sources": {
+      "posthog": {
+        "src": "https://acme.inth.app/scripts/posthog@0123456789abcdef.js",
+        "integrity": "sha384-…"
+      },
+      "plausible-analytics": {
+        "src": "https://acme.inth.app/scripts/plausible-analytics@fedcba9876543210.js",
+        "integrity": "sha384-…",
+        "attributes": { "data-api": "https://plausible.io/api/event" }
+      }
+    }
+  }
+}
+```
+
+Inth ignores fields it does not know in `scriptRegistry`. The runtime reads the
+list from `snapshot.scriptRegistry`. With a prefetched init, scripts load by it
+at once. Otherwise each script an `@inth/integrations` helper built waits for
+init, then:
+
+- With an entry, it loads from the entry's `src` with its `integrity` and
+  `crossorigin="anonymous"`, and gets the entry's `attributes`. The browser
+  refuses bytes that do not match the hash. An integration that inserts its own
+  tag, such as HubSpot, gets the `src` and `integrity` but not the
+  `attributes`.
+- Without an entry, it loads from the vendor's URL, as it did before the project
+  enrolled it.
+- With an entry Inth cannot use, it does not load at all, from either URL. That
+  is `null`, or an entry with no `sha256-`, `sha384-` or `sha512-` hash, no
+  https `src`, or an attribute that is not a string or `null`. `onDebug`
+  reports an `error` for it.
+
+When init answers without a list, every script loads from its vendor's URL.
+When init fails, the last list this browser received stands in for it; see
+[When init fails](#when-init-fails). A runtime with `enabled: false` or a
+`consentSource` never calls `/v1/consent/init`, so it uses only a prefetched
+list.
+
+When a script's registry copy fails to load, because the bytes do not match or
+the registry answers with an error, Inth calls the script's `onError` and does
+not try the vendor's URL. The registry is holding that version back on purpose.
+
+Your own `scriptLoader.sources` entry for a script wins over the list, and
+applies without waiting for init. To pin a version, copy the entry's `src` and
+`integrity` there. A hash in your own code is one the backend cannot change. A
+script that declares its own `integrity` keeps it too, and loads from the
+registry only when the entry lists that hash.
+
+A server start uses the same prefetched list. A tag a server start already put
+on the page is kept as it is, so the vendor's setup does not run twice.
+`onDebug` reports `already_loaded` with its `serverSrc` when its URL differs.
+The early start in the deferred framework roots and the script-tag build
+leaves integrations for the script loader to start. It does not apply
+`scriptLoader.sources` yet, so for a returning visitor a plain script with your
+own entry can start from its own URL there before the engine loads.
+
+## When init fails
+
+Inth remembers the last list this browser received and loads by it when init
+fails, such as during an outage, a rate limit or a blocked request. It does the
+same when init answers `"scriptRegistry": { "unavailable": true }`, which the
+backend sends when it could not read the project's registry. The remembered
+list works exactly as a fresh one, `sources`, `files`, `null` entries and
+`refuseIfSet` included, and Inth checks it the same way, so a stored list it
+cannot read counts as no list. Without a remembered list, every script loads
+from its vendor's URL.
+
+When init fails, optional categories stay denied, so only `necessary` scripts
+load and the list applies to those. A `necessary` script that names a vendor,
+such as an `@inth/integrations` helper's script, waits while init is in
+flight and loads once it has failed, unless a signed-in user's account
+consent is still pending. After an `unavailable` answer the visitor's choices
+apply as usual, and the list applies to every script that loads.
+
+- **Stored like the rest of Inth's state.** The list is kept in `localStorage`
+  under `inth-script-registry:v1:` followed by the backend's absolute URL (from
+  `mode` or `projectUrl`). It is written only once the visitor has made a
+  choice, when Inth stores its own record, and never with `persistence: false`,
+  which turns it off entirely. A page whose scripts are all `necessary` gets no
+  choice, so nothing is remembered for it.
+- **Per backend.** One project's list is never read for another project or
+  backend on the same origin. A runtime with no backend URL, or one that never
+  calls `/v1/consent/init`, remembers nothing.
+- **Replaced by every answer.** Each init that answers replaces the list. An
+  answer with no `scriptRegistry` removes it, so turning the registry off for a
+  project takes effect on the next visit that reaches `/v1/consent/init`. An
+  `unavailable` answer leaves it, even beside empty `sources` and `files`.
+- **Seven days at most.** After that the list is dropped, and a failed init
+  loads from vendor URLs again. A remembered list can name a version the
+  registry has rejected since. The registry then answers that URL with an
+  error, and the hash stops any other bytes, so the script does not load.
+- **256 KB at most.** A stored value larger than that is refused and removed.
+  A list for every integration is about 30 KB.
+- **Not a defence against the page.** Any script on your origin can edit
+  `localStorage`. The remembered list keeps scripts pinned through honest
+  failures; it does not protect against code already running on the page.
+- **Storage unavailable.** In private browsing, with storage blocked, or with
+  storage full, Inth remembers nothing and a failed init loads from vendor URLs.
+
+The runtime reads the list once, when init first answers or first fails. A later
+init, including a retry that succeeds after a failure, replaces the remembered
+list but does not move or unload scripts that already loaded, from the
+remembered list or from the vendor. A later `null` entry takes effect on the
+next page load.
+
+## Release signatures
+
+The list's hashes come from the same backend that serves the files. They stop a
+copy that changed after the registry recorded it, but not a backend that sends
+another list. A registry entry can also carry Inth's release `signature`. Before
+a script loads from an entry with one, Inth checks it against public keys that
+ship in `@inth/sdk`. The signature must cover the URL the integration would
+load from the vendor and the entry's `integrity`, and it must be current. A
+script waits while its signature is checked.
+
+{/* example: fragment */}
+
+```ts
+experimentalScriptRegistry: { requireSignatures: false, signingKeys: 'production' }
+```
+
+| Entry | `requireSignatures: false` (default) | `requireSignatures: true` |
+| --- | --- | --- |
+| Valid signature | Loads from the registry. | Loads from the registry. |
+| Invalid signature | Does not load, from either URL. | Does not load, from either URL. |
+| Expired or no signature | Loads on its integrity hash; `onDebug` reports it. | Does not load, from either URL. |
+
+`signingKeys: 'preview'` trusts the keys of an Inth preview deployment instead
+of production's. Each set of keys trusts its own signatures alone.
+
+A signature checks the list only when the verifier and its keys come from
+somewhere other than the backend that sends the list, such as `@inth/sdk`
+installed from npm. A page that loads the SDK from that same backend gets
+nothing more from signatures.
+
+## Files a loader downloads
+
+Some vendor scripts are small loaders that download more code while they run.
+Today the registry pins one such file: LogRocket's `LogRocket.min.js` inserts
+`https://cdn.logrocket.io/logger-1.min.js`, about 780 KB. `sources` pins only
+the loader. `scriptRegistry.files` pins the file it downloads, keyed by the
+exact absolute URL the loader requests:
+
+```json
+{
+  "scriptRegistry": {
+    "sources": {
+      "logrocket": {
+        "src": "https://acme.inth.app/scripts/logrocket@0123456789abcdef.js?logger=fedcba9876543210",
+        "integrity": "sha384-…"
+      }
+    },
+    "files": {
+      "https://cdn.logrocket.io/logger-1.min.js": {
+        "src": "https://acme.inth.app/scripts/logrocket/logger@fedcba9876543210.js",
+        "integrity": "sha384-…"
+      }
+    }
+  }
+}
+```
+
+Once a list that names files has arrived, Inth changes a script element whose
+URL `files` lists just before the browser fetches it:
+
+- With an entry, the element loads from the entry's `src` with its `integrity`
+  and `crossorigin="anonymous"`. The browser refuses bytes that do not match,
+  and Inth does not try the vendor's URL. An element with its own `integrity`
+  keeps it, and loads from the registry only when the entry lists that hash.
+- With `null`, or an entry with no https `src` or no hash, the element points at
+  an empty `data:` script under a hash it does not have. The browser fetches
+  nothing from either URL and fires `error`, so the loader's own failure
+  handling runs.
+- A URL that `files` does not list is not changed.
+
+Inth matches URLs after it resolves a relative URL against the page and drops
+the fragment. Everything else must match exactly. The query string is part of
+the URL, so `logger-1.min.js?v=2` does not match `logger-1.min.js`.
+
+Inth checks a script element as a page method inserts it, or the node holding
+it: `appendChild`, `insertBefore`, `append`, `before`, `replaceWith`,
+`insertAdjacentElement`, `Range.insertNode` or a similar method. It also
+checks a script already on the page as it gets its first `src` through
+`script.src` or `setAttribute`. Scripts that Inth creates go through the same
+check. To do this, the script loader patches those DOM methods once the list
+names files. On `dispose()` it puts back each method it is still the outermost
+wrapper of. Under a wrapper another library added later, its own stays in that
+library's chain and does nothing until a list names files again.
+
+Nothing waits for the list. Integrations wait for init as described above, so
+LogRocket's loader starts only after the pin is in place. Every other script
+loads as it would without Inth. When the list names no files, or init fails
+with no remembered list naming files, Inth patches nothing. When a prefetched
+list names files, or reports `unavailable: true` without entries beside it, a
+server start leaves integrations for the script loader to start.
+
+### What `files` does not cover
+
+`files` sees only script elements that this realm's DOM methods insert after
+the list arrives. These load code without Inth seeing it:
+
+- A listed file that other code inserts before init answers.
+- `document.write` of a script tag.
+- `eval` or `new Function` on code a loader fetched itself.
+- `import()`, and static `import` statements inside a module script, the
+  pinned one included.
+- Workers, including `importScripts` in a worker.
+- Iframes, including `srcdoc` frames, and a script element made with another
+  frame's DOM methods.
+- Code that kept its own reference to a DOM method, such as
+  `const append = Node.prototype.appendChild`, before the pin went on. If such
+  code writes that method back while the pin is on, the pin is off for that
+  method until a script loader with a list starts again, which puts it back.
+- A script inside a shadow root of a node the page inserts. A script the page
+  inserts into a shadow root that is already on the page is checked.
+- A `src` that a script already on the page gets through `setAttributeNS`,
+  `setAttributeNode` or `attributes.setNamedItem`, and a `<script>` inside an
+  inline SVG.
+- A script tag in your HTML, or one that a deferred root or the script-tag build
+  starts before the script loader runs.
+- A URL that a page override gives the loader and that the list does not name,
+  such as LogRocket's `window.__SDKCONFIG__.loggerURL`, or `window._lrAsyncScript`
+  set by your own code.
+
+Pages that enforce Trusted Types for scripts are not supported yet: Inth writes
+script URLs as plain strings.
+
+A loader downloads its files itself, so they carry no release signature. The
+file's `integrity` from the list is the only check on them.
+
+## Options that move a loader's downloads
+
+Some integration options tell a loader to download its code from another
+server, which `files` cannot pin. For LogRocket these are `asyncScriptUrl`,
+`initOptions.sdkServer` and `initOptions.enterpriseServer`. For such a loader,
+the registry's `sources` entry lists those options in `refuseIfSet`, as dotted
+paths into the integration's options:
+
+```json
+{
+  "logrocket": {
+    "src": "https://acme.inth.app/scripts/logrocket@0123456789abcdef.js?logger=fedcba9876543210",
+    "integrity": "sha384-…",
+    "refuseIfSet": [
+      "asyncScriptUrl",
+      "initOptions.sdkServer",
+      "initOptions.enterpriseServer"
+    ]
+  }
+}
+```
+
+When your options set any listed path, the script loads nothing: not from the
+registry, and not from the vendor's URL. `onDebug` reports an `error` that names
+the path in `data.refuseIfSet`. Inth reads an option as the loader does:
+`undefined`, `null`, `''`, `false` and `0` count as unset, and so does a blank
+`asyncScriptUrl`. Only the options' own properties count.
+
+For LogRocket that means a page that moves the logger with `asyncScriptUrl`, or
+sets `sdkServer` or `enterpriseServer`, gets no LogRocket at all while the
+registry is on: the loader would fetch a file the list does not name. A script
+that carries no options to check also loads nothing. A `refuseIfSet` that is
+not a list of paths makes the entry one Inth cannot use. To load such a script
+with that option, give it your own `scriptLoader.sources` entry, which wins over
+the list.
+
+## Close the gaps with a Content Security Policy
+
+Only a Content Security Policy closes these gaps in your page, for files on a
+vendor host. Allow the registry and your own origin, and no vendor host:
+
+```http
+Content-Security-Policy: script-src 'self' https://acme.inth.app; worker-src blob:
+```
+
+- `script-src` lists only the registry and your own origin. When a vendor host
+  is not on the list, the browser blocks every unpinned request to it,
+  whichever API makes it.
+- Do not add `'strict-dynamic'`. It lets a trusted script load any script, and
+  the browser then ignores the host list.
+- Do not add `'unsafe-eval'`, which lets code a loader fetched run through
+  `eval`.
+- `worker-src blob:` lets a loader start a worker from code it already has, as
+  LogRocket does. It does not allow worker files from a vendor host.
+
+The policy applies to your page and to `srcdoc` frames, not to a frame loaded
+from another origin, which runs under that origin's own policy. Add `frame-src`
+to limit which origins your page can frame.
+
+If you add a `'nonce-…'` for inline scripts, keep vendor code out of them. An
+inline script with a nonce can `import()` a module from any URL, because the
+browser gives the nonce to the import as well. For the rest of the policy Inth
+needs, see [Content Security Policy](/docs/frameworks/javascript/content-security-policy).

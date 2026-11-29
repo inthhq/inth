@@ -1,8 +1,13 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve-manifest';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
 import { vendorManifestContract } from '../../vendor-manifest.model';
-import type { VendorManifest } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
 import { buildQueuePixelInstall } from '../_shared/build-queue-pixel-install';
 import { readId, skipMissingId } from '../_shared/required-id.model';
 import { resolveScriptUrl } from '../_shared/script-url.model';
@@ -246,6 +251,7 @@ export const metaPixelManifest = {
 		{
 			async: true,
 
+			// oxlint-disable-next-line integrations/fixed-script-host -- npm-only: the site's scriptSrc option can set the whole URL
 			src: '{{scriptSrc}}',
 			type: 'loadScript',
 		},
@@ -348,7 +354,12 @@ const buildMetaPixelInstall = function buildMetaPixelInstall({
 	const install = buildQueuePixelInstall({
 		global: 'fbq',
 		initArgs,
-		scriptPlaceholder: '{{scriptSrc}}',
+		loadScript: {
+			async: true,
+			// oxlint-disable-next-line integrations/fixed-script-host -- npm-only: the site's scriptSrc option can set the whole URL
+			src: '{{scriptSrc}}',
+			type: 'loadScript',
+		},
 		trackStep: getMetaPixelPageViewStep(trackPageView),
 	});
 
@@ -370,6 +381,59 @@ const buildMetaPixelInstall = function buildMetaPixelInstall({
 };
 
 /**
+ * Builds the serializable manifest behind {@link metaPixel}. `pixelId` must
+ * already be a trimmed, non-empty pixel ID.
+ */
+export const resolveMetaPixelManifest = function resolveMetaPixelManifest({
+	pixelId,
+	initOptions,
+	trackPageView = true,
+	dataProcessingOptions,
+	scriptSrc,
+}: MetaPixelOptions): ResolvedManifest {
+	const install = buildMetaPixelInstall({
+		dataProcessingOptions,
+		hasInitOptions: initOptions !== undefined,
+		trackPageView,
+	});
+
+	const manifest = {
+		...metaPixelManifest,
+		install,
+	} as const satisfies VendorManifest;
+
+	return getCompiledManifest(manifest, {
+		initOptions,
+		pixelId,
+		scriptSrc: resolveScriptUrl(
+			scriptSrc,
+			'https://connect.facebook.net/en_US/fbevents.js'
+		),
+	});
+};
+
+/**
+ * What the Inth server may set for this vendor. The npm helper calls the same
+ * resolver; its other options stay npm-only. Marked pure so a bundler drops
+ * it from an npm bundle that never reads it.
+ */
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'metaPixel',
+		{
+			pixelId: {
+				example: '123456789012345',
+				kind: 'id',
+				label: 'Pixel ID',
+				pattern: '^[0-9]+$',
+				required: true,
+			},
+		},
+		resolveMetaPixelManifest
+	);
+
+/**
  * Creates a Meta Pixel script.
  *
  * @remarks When `pixelId` is missing or blank, the
@@ -385,14 +449,8 @@ const buildMetaPixelInstall = function buildMetaPixelInstall({
  *
  * @see {@link https://developers.facebook.com/docs/meta-pixel/get-started} Meta Pixel documentation
  */
-export const metaPixel = function metaPixel({
-	pixelId,
-	initOptions,
-	trackPageView = true,
-	dataProcessingOptions,
-	scriptSrc,
-}: MetaPixelOptions): Script {
-	const normalizedPixelId = readId(pixelId);
+export const metaPixel = function metaPixel(options: MetaPixelOptions): Script {
+	const normalizedPixelId = readId(options.pixelId);
 	if (normalizedPixelId === undefined) {
 		return skipMissingId('metaPixel', 'pixelId', {
 			category: 'marketing',
@@ -400,27 +458,9 @@ export const metaPixel = function metaPixel({
 		});
 	}
 
-	const install = buildMetaPixelInstall({
-		dataProcessingOptions,
-		hasInitOptions: initOptions !== undefined,
-		trackPageView,
-	});
-
-	const manifest = {
-		...metaPixelManifest,
-		install,
-	} as const satisfies VendorManifest;
-
-	const resolved = resolveManifest(manifest, {
-		initOptions,
-		pixelId: normalizedPixelId,
-		scriptSrc: resolveScriptUrl(
-			scriptSrc,
-			'https://connect.facebook.net/en_US/fbevents.js'
-		),
-	});
-
-	return resolved;
+	return resolvedManifestToScript(
+		resolveMetaPixelManifest({ ...options, pixelId: normalizedPixelId })
+	);
 };
 
 const callFbq = function callFbq(...args: unknown[]): void {

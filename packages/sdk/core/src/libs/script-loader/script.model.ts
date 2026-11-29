@@ -29,6 +29,13 @@ export interface ScriptCallbackInfo {
 	 */
 	readonly registration?: symbol;
 	/**
+	 * Every registration's state, when several loaders share one script.
+	 * Non-enumerable, and set only on the combined info a shared script's
+	 * callbacks receive; read it with `getScriptRegistrations`.
+	 * @internal
+	 */
+	readonly registrations?: readonly ScriptCallbackInfo[];
+	/**
 	 * Read this registration's current whole-script gate, effective categories
 	 * and vendor permission, including changes awaiting callback delivery.
 	 * During disposal, retains declaration context while reading current consent.
@@ -479,6 +486,15 @@ export interface ScriptFields {
 	 * `id`, and from its own URL when the registry lists none.
 	 */
 	integration?: string;
+
+	/**
+	 * The options the `@inth/integrations` helper was called with, as given.
+	 * With `experimentalScriptRegistry`, a registry entry's `refuseIfSet`
+	 * reads them: when they set a path it lists, the script does not load.
+	 * A helper sets it when its loader can download code from a server its
+	 * options name, such as LogRocket's `initOptions.sdkServer`.
+	 */
+	integrationOptions?: Readonly<Record<string, unknown>>;
 
 	/**
 	 * IAB TCF vendor ID - links script to a registered vendor.

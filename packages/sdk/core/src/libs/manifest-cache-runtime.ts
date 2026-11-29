@@ -4,6 +4,7 @@
  */
 import type { ConsentManifest } from '@inth/sdk-schema/types';
 
+import { withManifestLevel } from '../manifest-runtime/level';
 import { V1_ROUTES } from '../transports/v1/v1-routes';
 import { boundedSet, mapFor } from './bounded-map.model';
 import {
@@ -517,7 +518,9 @@ export const resolveManifestSourceUrl = function resolveManifestSourceUrl(
 			'inth manifest cache: `projectUrl` or `manifestUrl` is required.'
 		);
 	}
-	return `${trimSlash(options.projectUrl)}${V1_ROUTES.manifest}`;
+	return withManifestLevel(
+		`${trimSlash(options.projectUrl)}${V1_ROUTES.manifest}`
+	);
 };
 
 /**

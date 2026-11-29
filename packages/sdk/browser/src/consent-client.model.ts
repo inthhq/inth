@@ -187,6 +187,14 @@ export interface ConsentClientBaseOptions extends Pick<
 	clearOnRevocation?: ClearOnRevocationConfig;
 	/** Load `@inth/integrations` scripts from the Inth script registry. */
 	experimentalScriptRegistry?: ConsentRuntimeOptions['experimentalScriptRegistry'];
+	/**
+	 * Load the `@inth/integrations` scripts the project added on the Inth
+	 * server, next to `scripts`. Each keeps its integration's own consent
+	 * settings, and a script in `scripts` for the same integration wins. On
+	 * by default for the script tag, where `data-remote-scripts="false"`
+	 * turns it off; off by default for the npm package. Initial-only.
+	 */
+	remoteScripts?: boolean;
 	/** Reload the page when previously allowed consent is revoked. @default true */
 	reloadOnConsentRevoked?: boolean;
 	callbacks?: Callbacks;

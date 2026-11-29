@@ -17,6 +17,7 @@ import type { HydrationRecords } from '../consent-kernel.model';
 import { displayedCategories } from '../consent/consent-types';
 import type { AllConsentNames } from '../consent/consent-types';
 import { clearKernelRecords } from '../kernel/clear-records.model';
+import type { InternalKernel } from '../kernel/kernel-internals.model';
 import { hostExperiment, startExperiment } from '../libs/experiment';
 import { extractConsentNamesFromCondition } from '../libs/has';
 import { removeLegacySubjectId } from '../libs/legacy-subject-id.store';
@@ -30,6 +31,7 @@ import type { ScriptLoaderHandle } from '../modules/script-loader/script-loader.
 import { resolveWindowDebugMode } from '../modules/window-debug';
 import { watchPendingOptOutConfirmation } from '../surface-actions/opt-out-reload';
 import { buildSessionRuntime } from './build-session-runtime';
+import { withCachedScriptRegistry } from './cached-script-registry';
 import type {
 	ConsentRuntime,
 	ConsentRuntimeIABHandle,
@@ -48,7 +50,11 @@ import {
 import { afterModuleLoaded } from './lazy-runtime-module';
 import { mountRuntimeGPP } from './mount-runtime-gpp';
 import { normalizeKernelUser } from './runtime-options.model';
-import { scriptRegistry } from './script-registry';
+import {
+	rememberScriptRegistry,
+	remoteScripts,
+	scriptRegistry,
+} from './script-registry';
 import { createUserConsentSyncController } from './user-consent-sync';
 import {
 	stringifyRuntimeError,
@@ -101,9 +107,19 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 		serverId: options.prefetch?.journey?.id,
 	});
 	const mode = requireTransportFactory(options, modules.hostedMode);
-	const kernel = createRuntimeKernel(
+	const readCached = modules.readCachedScriptRegistry;
+	const kernel: InternalKernel = createRuntimeKernel(
 		options,
-		(transport) => withJourney(transport, journey),
+		(transport) => {
+			const withJourneyId = withJourney(transport, journey);
+			// Read when an answer arrives, once `kernel` is set: a list the
+			// runtime already holds is the one to keep.
+			return readCached
+				? withCachedScriptRegistry(withJourneyId, () =>
+						kernel.getSnapshot().scriptRegistry ? undefined : readCached()
+					)
+				: withJourneyId;
+		},
 		mode
 	);
 	// `start()` installs the blocker, often after the host rendered its
@@ -454,17 +470,22 @@ export const assembleConsentRuntime = function assembleConsentRuntime(
 			// would silently drop every consent-gated integration on a site that
 			// turned consent management off.
 			let loader: ScriptLoaderHandle | undefined;
-			if (options.scripts && options.scripts.length > 0) {
+			const registry = scriptRegistry(options, enabled && !consentSource);
+			const remote = remoteScripts(options, modules);
+			if ((options.scripts && options.scripts.length > 0) || remote) {
 				loader = modules.createScriptLoader({
 					kernel,
 					nonce: options.nonce,
 					onDebug: options.scriptLoader?.onDebug,
-					registry: scriptRegistry(options, enabled && !consentSource),
-					scripts: options.scripts,
+					registry,
+					remote,
+					scripts: options.scripts ?? [],
 					sources: options.scriptLoader?.sources,
 				});
 				const mounted = loader;
 				disposers.push(() => mounted.dispose());
+			} else if (registry?.memory) {
+				disposers.push(rememberScriptRegistry(kernel, registry.memory));
 			}
 
 			if (enabled && options.networkBlocker) {

@@ -1,10 +1,15 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve-manifest';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
 import { vendorManifestContract } from '../../vendor-manifest.model';
-import type { VendorManifest } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
 import { readId, skipScript } from '../_shared/required-id.model';
-import { resolveScriptUrl } from '../_shared/script-url.model';
+import { withScriptUrl } from '../_shared/script-url.model';
 
 export type PlausibleExtension =
 	| 'hash'
@@ -37,11 +42,13 @@ declare global {
 	}
 }
 
-const buildPlausibleScriptUrl = function buildPlausibleScriptUrl(
+const buildPlausibleScriptFile = function buildPlausibleScriptFile(
 	options: PlausibleAnalyticsOptions
 ): string {
 	if (options.scriptId) {
-		return `https://plausible.io/js/pa-${options.scriptId}.js`;
+		// The site snippet names the file pa-<id>.js, so an ID copied from
+		// it can arrive with the prefix already on.
+		return `pa-${options.scriptId.replace(/^pa-(?=.)/u, '')}`;
 	}
 
 	if (options.extension) {
@@ -52,10 +59,10 @@ const buildPlausibleScriptUrl = function buildPlausibleScriptUrl(
 			extensions = options.extension;
 		}
 
-		return `https://plausible.io/js/script.${extensions}.js`;
+		return `script.${extensions}`;
 	}
 
-	return 'https://plausible.io/js/script.js';
+	return 'script';
 };
 
 const buildPlausibleInitOptions = function buildPlausibleInitOptions(
@@ -75,12 +82,14 @@ const buildPlausibleInitOptions = function buildPlausibleInitOptions(
 		initOptions.fileDownloads = options.fileDownloads;
 	}
 
-	if (options.hashBasedRouting !== undefined) {
-		initOptions.hashBasedRouting = options.hashBasedRouting;
+	// Plausible's defaults (no hash routing, automatic pageviews) are left
+	// out, so passing one builds the same call as leaving it unset.
+	if (options.hashBasedRouting === true) {
+		initOptions.hashBasedRouting = true;
 	}
 
-	if (options.autoCapturePageviews !== undefined) {
-		initOptions.autoCapturePageviews = options.autoCapturePageviews;
+	if (options.autoCapturePageviews === false) {
+		initOptions.autoCapturePageviews = false;
 	}
 
 	if (options.captureOnLocalhost !== undefined) {
@@ -125,7 +134,7 @@ export const plausibleAnalyticsManifest = {
 			},
 
 			defer: true,
-			src: '{{scriptUrl}}',
+			src: 'https://plausible.io/js/{{scriptFile}}.js',
 			type: 'loadScript',
 		},
 	],
@@ -140,7 +149,8 @@ export const plausibleAnalyticsManifest = {
 
 export interface PlausibleAnalyticsOptions {
 	/**
-	 * Unique Plausible script ID for the new script format.
+	 * Unique Plausible script ID for the new script format: the part after
+	 * `pa-` in the snippet's `pa-<id>.js`. A leading `pa-` is dropped.
 	 */
 	scriptId?: string;
 
@@ -193,6 +203,55 @@ export interface PlausibleAnalyticsOptions {
 }
 
 /**
+ * Builds the serializable manifest behind {@link plausibleAnalytics}. Takes
+ * `scriptId` and `domain` already trimmed, with at least one set. `scriptId`
+ * wins and drops the `domain` and `endpoint` attributes.
+ */
+export const resolvePlausibleAnalyticsManifest =
+	function resolvePlausibleAnalyticsManifest(
+		options: Omit<PlausibleAnalyticsOptions, 'scriptUrl'>
+	): ResolvedManifest {
+		const { scriptId } = options;
+		return getCompiledManifest(plausibleAnalyticsManifest, {
+			apiAttribute: scriptId ? undefined : options.endpoint,
+			domain: scriptId ? undefined : options.domain,
+			initOptions: buildPlausibleInitOptions(options),
+			scriptFile: buildPlausibleScriptFile(options),
+		});
+	};
+
+/**
+ * What the Inth server may set for this vendor. The npm helper calls the same
+ * resolver; its other options stay npm-only. Marked pure so a bundler drops
+ * it from an npm bundle that never reads it.
+ */
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'plausibleAnalytics',
+		{
+			autoCapturePageviews: {
+				default: true,
+				kind: 'boolean',
+				label: 'Track page views',
+			},
+			hashBasedRouting: {
+				default: false,
+				kind: 'boolean',
+				label: 'Hash-based routing',
+			},
+			scriptId: {
+				example: 'AbC123xYz',
+				kind: 'id',
+				label: 'Script ID',
+				pattern: '^[A-Za-z0-9_-]+$',
+				required: true,
+			},
+		},
+		resolvePlausibleAnalyticsManifest
+	);
+
+/**
  * Creates a Plausible Analytics script.
  *
  * Models Plausible's queue bootstrap and loader attributes as an Inth-managed
@@ -215,12 +274,12 @@ export interface PlausibleAnalyticsOptions {
  * });
  * ```
  */
-export const plausibleAnalytics = function plausibleAnalytics(
-	options: PlausibleAnalyticsOptions
-): Script {
+export const plausibleAnalytics = function plausibleAnalytics({
+	scriptUrl,
+	...options
+}: PlausibleAnalyticsOptions): Script {
 	const scriptId = readId(options.scriptId);
 	const domain = readId(options.domain);
-
 	if (!scriptId && !domain) {
 		return skipScript('plausibleAnalytics: missing scriptId or domain', {
 			category: 'measurement',
@@ -228,37 +287,10 @@ export const plausibleAnalytics = function plausibleAnalytics(
 		});
 	}
 
-	const normalizedOptions: PlausibleAnalyticsOptions = { ...options };
-	if (scriptId) {
-		normalizedOptions.scriptId = scriptId;
-	} else {
-		delete normalizedOptions.scriptId;
-	}
-	if (domain) {
-		normalizedOptions.domain = domain;
-	} else {
-		delete normalizedOptions.domain;
-	}
-
-	const manifestOptions = {
-		apiAttribute: undefined as string | undefined,
-		domain: undefined as string | undefined,
-		initOptions: buildPlausibleInitOptions(normalizedOptions),
-		scriptUrl: resolveScriptUrl(
-			normalizedOptions.scriptUrl,
-			buildPlausibleScriptUrl(normalizedOptions)
+	return withScriptUrl(
+		resolvedManifestToScript(
+			resolvePlausibleAnalyticsManifest({ ...options, domain, scriptId })
 		),
-	};
-
-	if (scriptId) {
-		manifestOptions.domain = undefined;
-		manifestOptions.apiAttribute = undefined;
-	} else {
-		manifestOptions.domain = domain;
-		manifestOptions.apiAttribute = normalizedOptions.endpoint;
-	}
-
-	const resolved = resolveManifest(plausibleAnalyticsManifest, manifestOptions);
-
-	return resolved;
+		scriptUrl
+	);
 };

@@ -173,6 +173,8 @@ export const LOADER_FIELDS = [
 	'iabSpecialFeatures',
 	// The script registry may move it to another URL first, or hold it.
 	'integration',
+	// The script registry may refuse it by these.
+	'integrationOptions',
 	'observeConsentBeforeLoad',
 	'onBeforeLoad',
 	'onConsentChange',
@@ -308,13 +310,19 @@ export const scriptsNeedEngine = function scriptsNeedEngine(
 export interface RootEngineInputs {
 	clearOnRevocation?: unknown;
 	networkBlocker?: { enabled?: boolean } | false;
-	options?: { enabled?: boolean; experiment?: unknown; userConsent?: unknown };
+	options?: {
+		enabled?: boolean;
+		experiment?: unknown;
+		remoteScripts?: boolean;
+		userConsent?: unknown;
+	};
 }
 
 /**
  * Whether a root's own options need the engine from its first render,
  * whatever the visitor's snapshot says: a root turned off, an experiment,
- * an enabled network blocker, which has to be in place before the page's
+ * `remoteScripts`, whose scripts only the engine's loader runs, an enabled
+ * network blocker, which has to be in place before the page's
  * code sends a request, or `clearOnRevocation`, whose cleanup of a denied
  * category's cookies and storage runs only in the engine.
  *
@@ -333,6 +341,8 @@ export const rootNeedsEngine = function rootNeedsEngine({
 		options?.experiment ||
 		options?.enabled === false ||
 		options?.userConsent !== undefined ||
+		// Scripts the Inth server lists run only through the engine's loader.
+		options?.remoteScripts === true ||
 		(networkBlocker && networkBlocker.enabled !== false)
 	);
 };

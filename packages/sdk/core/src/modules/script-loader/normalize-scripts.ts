@@ -87,6 +87,9 @@ export const createElementIdResolver =
 				/* empty */
 			},
 			resolve(script) {
+				if (script.attributes?.id) {
+					return script.attributes.id;
+				}
 				const key = script.resourceKey ?? script.id;
 				const anonymize = script.anonymizeId !== false;
 				if (!anonymize) {

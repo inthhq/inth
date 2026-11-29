@@ -32,12 +32,14 @@ import type {
 	vendorAxisActive,
 	withoutOwnedVendors,
 } from '../../libs/vendors';
+import type { ParsedManifest, ResolvedManifest } from '../../manifest-runtime';
 import type {
 	deniedVendorIds,
 	evaluateConsent,
 	getEffectiveGateState,
 	has,
 } from '../has';
+import type { RegistryMemory } from './remembered-registry.store';
 import type { RegistrySigningKeys } from './script-signature.model';
 import type { ScriptSources } from './script-sources.model';
 
@@ -115,6 +117,12 @@ export interface ScriptLoaderDebugEvent extends ScriptDebugEvent {
 	timestamp: number;
 }
 
+/** What the loader needs from the manifest runtime to run remote scripts. */
+export interface RemoteManifestRuntime {
+	parseResolvedManifest: (value: unknown) => ParsedManifest;
+	resolvedManifestToScript: (manifest: ResolvedManifest) => Script;
+}
+
 export interface ScriptLoaderOptions {
 	kernel: ConsentKernel;
 	/** Script configurations. May be empty; `updateScripts` swaps later. */
@@ -157,6 +165,31 @@ export interface ScriptLoaderOptions {
 		requireSignatures?: boolean;
 		/** Whose signing keys to trust. @default 'production' */
 		signingKeys?: RegistrySigningKeys;
+		/**
+		 * The last list this browser received from the backend. A runtime
+		 * that asks `/v1/consent/init` keeps it in step with each answer and
+		 * loads by it when init fails.
+		 */
+		memory?: RegistryMemory;
+	};
+	/**
+	 * Load the scripts the Inth server sends on
+	 * `snapshot.scriptRegistry.load` next to `scripts`. Each entry's
+	 * category and vendor register as soon as a list arrives; the scripts
+	 * mount once `loadRuntime` resolves. A script in `scripts` whose
+	 * `integration ?? vendor ?? id` is an entry's `id` wins over that entry.
+	 * A list the snapshot carries before init resolves, from a prefetch or a
+	 * cache, is used as it is.
+	 */
+	remote?: {
+		/** Loads the manifest runtime; called once, for the first entry. */
+		loadRuntime: () => Promise<RemoteManifestRuntime>;
+		/**
+		 * The manifest runtime level `loadRuntime` loads
+		 * (`MANIFEST_RUNTIME_LEVEL`). An entry whose manifest requires a
+		 * higher one is skipped and reported, before it declares anything.
+		 */
+		level: number;
 	};
 	/**
 	 * When true, also dispatch debug events to the page's script debug

@@ -1,10 +1,15 @@
 import type { Script } from '@inth/sdk/engine';
 
-import { resolveManifest } from '../../resolve-manifest';
+import { resolvedManifestToScript } from '../../engine/runtime';
+import { defineRemote } from '../../remote-define';
+import { getCompiledManifest } from '../../resolve-manifest';
 import { vendorManifestContract } from '../../vendor-manifest.model';
-import type { VendorManifest } from '../../vendor-manifest.model';
+import type {
+	ResolvedManifest,
+	VendorManifest,
+} from '../../vendor-manifest.model';
 import { readId, skipMissingId } from '../_shared/required-id.model';
-import { resolveScriptUrl } from '../_shared/script-url.model';
+import { withScriptUrl } from '../_shared/script-url.model';
 
 type AdrollMethod = 'setProperties' | 'identify' | 'track';
 type AdrollQueue = unknown[] &
@@ -21,11 +26,61 @@ declare global {
 	}
 }
 
-/** AdRoll v2 account-specific loader. */
+const ADROLL_METHODS = ['setProperties', 'identify', 'track'];
+
 export const adrollPixelManifest = {
 	...vendorManifestContract,
 	category: 'marketing',
-	install: [{ async: true, src: '{{scriptUrl}}', type: 'loadScript' }],
+	install: [
+		{
+			ifUndefined: false,
+			name: 'adroll_adv_id',
+			type: 'setGlobal',
+			value: '{{advertiserId}}',
+		},
+		{
+			ifUndefined: false,
+			name: 'adroll_pix_id',
+			type: 'setGlobal',
+			value: '{{pixelId}}',
+		},
+		{
+			ifUndefined: false,
+			name: 'adroll_version',
+			type: 'setGlobal',
+			value: '2.0',
+		},
+		{
+			ifUndefined: false,
+			name: '__adroll_loaded',
+			type: 'setGlobal',
+			value: true,
+		},
+		{ ifUndefined: true, name: 'adroll', type: 'setGlobal', value: [] },
+		{
+			path: ['adroll', 'f'],
+			type: 'setGlobalPath',
+			value: ADROLL_METHODS,
+		},
+		{
+			methods: ADROLL_METHODS,
+			preserveExisting: true,
+			queueFormat: 'nameAndArgs',
+			target: 'adroll',
+			type: 'defineQueueMethods',
+		},
+		{
+			args: ['pageView'],
+			global: 'adroll',
+			method: 'track',
+			type: 'callGlobal',
+		},
+		{
+			async: true,
+			src: 'https://s.adroll.com/j/{{advertiserPath}}/roundtrip.js',
+			type: 'loadScript',
+		},
+	],
 	persistAfterConsentRevoked: true,
 	vendor: 'adroll',
 	vendorDetails: {
@@ -36,7 +91,6 @@ export const adrollPixelManifest = {
 	},
 } as const satisfies VendorManifest;
 
-/** Public account IDs from the generated AdRoll v2 snippet. */
 export interface AdrollPixelOptions {
 	/** Account advertiser ID, also used in the loader path. */
 	advertiserId: string;
@@ -46,9 +100,42 @@ export interface AdrollPixelOptions {
 	scriptUrl?: string;
 }
 
+export const resolveAdrollPixelManifest = function resolveAdrollPixelManifest({
+	advertiserId,
+	pixelId,
+}: Omit<AdrollPixelOptions, 'scriptUrl'>): ResolvedManifest {
+	return getCompiledManifest(adrollPixelManifest, {
+		advertiserId,
+		advertiserPath: encodeURIComponent(advertiserId),
+		pixelId,
+	});
+};
+
+export const remote =
+	/* @__PURE__ */
+	defineRemote(
+		'adrollPixel',
+		{
+			advertiserId: {
+				example: 'ABCDEFGHIJ1234567890KL',
+				kind: 'id',
+				label: 'Advertiser ID',
+				pattern: '^[A-Za-z0-9]+$',
+				required: true,
+			},
+			pixelId: {
+				example: 'MNOPQRSTUV0987654321WX',
+				kind: 'id',
+				label: 'Pixel ID',
+				pattern: '^[A-Za-z0-9]+$',
+				required: true,
+			},
+		},
+		resolveAdrollPixelManifest
+	);
+
 /**
  * Loads AdRoll v2 only after marketing consent and queues the initial page view.
- * @returns A gated script, or a skipped script for missing IDs.
  * @remarks Keep reload on revocation enabled. AdRoll has no documented stop API.
  * @example adrollPixel({ advertiserId: 'ADVERTISER_ID', pixelId: 'PIXEL_ID' });
  * @see https://help.adroll.com/hc/en-us/articles/360040116252
@@ -70,32 +157,10 @@ export const adrollPixel = function adrollPixel(
 			manifest: adrollPixelManifest,
 		});
 	}
-	const script = resolveManifest(adrollPixelManifest, {
-		scriptUrl: resolveScriptUrl(
-			options.scriptUrl,
-			`https://s.adroll.com/j/${encodeURIComponent(advertiserId)}/roundtrip.js`
+	return withScriptUrl(
+		resolvedManifestToScript(
+			resolveAdrollPixelManifest({ advertiserId, pixelId })
 		),
-	});
-	return {
-		...script,
-		onBeforeLoad(info) {
-			window.adroll_adv_id = advertiserId;
-			window.adroll_pix_id = pixelId;
-			window.adroll_version = '2.0';
-			window.__adroll_loaded = true;
-			const client = window.adroll ?? [];
-			window.adroll = client;
-			const methods: AdrollMethod[] = ['setProperties', 'identify', 'track'];
-			client.f = methods;
-			for (const method of methods) {
-				client[method] ??= function queueAdrollCall() {
-					// AdRoll replays the second tuple member with Function.apply.
-					// oxlint-disable-next-line prefer-rest-params -- Match the official arguments queue.
-					client.push([method, arguments]);
-				};
-			}
-			client.track?.('pageView');
-			script.onBeforeLoad?.(info);
-		},
-	};
+		options.scriptUrl
+	);
 };

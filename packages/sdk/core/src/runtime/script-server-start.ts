@@ -59,9 +59,13 @@ import {
 	SUBJECT_CODES,
 } from '../modules/persistence/writer/record-encode.model';
 import { isCallbackOnly } from '../modules/script-loader/is-callback-only';
-import { readScriptRegistry } from '../modules/script-loader/script-registry.model';
+import {
+	readScriptRegistry,
+	registryUnavailable,
+} from '../modules/script-loader/script-registry.model';
 import { createRegistryVerifier } from '../modules/script-loader/script-signature.model';
 import { createScriptSourceResolver } from '../modules/script-loader/script-sources.model';
+import type { ScriptRegistryState } from '../modules/script-loader/script-sources.model';
 import {
 	portableDeclaration,
 	rootNeedsEngine,
@@ -398,6 +402,21 @@ const sharedResources = function sharedResources(
 	return shared;
 };
 
+/** The registry's list as the prefetched init carries it. */
+const prefetchedRegistry = (
+	prefetch: RuntimePrefetch | undefined
+): ScriptRegistryState => {
+	const firstPaint = prefetch?.initialFirstPaint;
+	return readScriptRegistry({
+		policyPending: firstPaint
+			? false
+			: (prefetch?.initialPolicyPending ?? !prefetch?.initialPolicyResolution),
+		resolution: prefetch?.initialPolicyResolution,
+		scriptRegistry:
+			firstPaint?.scriptRegistry ?? prefetch?.initialScriptRegistry ?? null,
+	});
+};
+
 /**
  * The scripts a server start considers: every element script when one of
  * them can start from the HTML, and none when the app turns it off.
@@ -425,22 +444,10 @@ const serverStartCandidates = function serverStartCandidates(
 				requireSignatures: signatures.requireSignatures ?? false,
 			})
 		: undefined;
+	const registry = signatures ? prefetchedRegistry(prefetch) : undefined;
 	const { scripts } = createScriptSourceResolver(
 		options.scriptLoader?.sources,
-		signatures
-			? () =>
-					readScriptRegistry({
-						policyPending: firstPaint
-							? false
-							: (prefetch?.initialPolicyPending ??
-								!prefetch?.initialPolicyResolution),
-						resolution: prefetch?.initialPolicyResolution,
-						scriptRegistry:
-							firstPaint?.scriptRegistry ??
-							prefetch?.initialScriptRegistry ??
-							null,
-					})
-			: undefined,
+		registry ? () => registry : undefined,
 		verifier && ((script, entry) => verifier(script.src ?? '', entry))
 	)(options.scripts ?? []);
 	if (
@@ -450,7 +457,21 @@ const serverStartCandidates = function serverStartCandidates(
 	) {
 		return [];
 	}
+	// An integration started from the HTML runs before the loader pins the
+	// files its loader downloads (`script-files.ts`) or reads the browser's
+	// remembered list after an unavailable prefetch: wait for the loader.
+	const pinsFiles =
+		registry?.status === 'listed' &&
+		Object.keys(registry.files ?? {}).length > 0;
+	const unavailable =
+		Boolean(signatures) &&
+		registryUnavailable(
+			firstPaint?.scriptRegistry ?? prefetch?.initialScriptRegistry
+		);
 	return scripts.filter((script) => {
+		if ((pinsFiles || unavailable) && script.integration) {
+			return false;
+		}
 		try {
 			return !isCallbackOnly(script);
 		} catch {

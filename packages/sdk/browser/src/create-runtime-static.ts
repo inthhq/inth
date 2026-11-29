@@ -16,6 +16,8 @@ import { connectConsentSource } from '@inth/sdk-core/runtime/controls';
 import { mountRuntimeIAB } from '@inth/sdk-core/runtime/on-demand';
 import { createSessionRuntimeWith } from '@inth/sdk-core/runtime/session';
 
+import { loadManifestsFile } from './init/manifests-import';
+
 /**
  * Creates the page's policies session runtime with every module mounted statically.
  *
@@ -29,6 +31,7 @@ export const createBrowserRuntime = function createBrowserRuntime(
 		...options,
 		contract: client.contract ?? options.contract,
 		projectUrl: client.projectUrl ?? options.projectUrl,
+		remoteScripts: options.remoteScripts ?? true,
 	};
 	return createSessionRuntimeWith(runtimeOptions, {
 		connectConsentSource,
@@ -37,6 +40,7 @@ export const createBrowserRuntime = function createBrowserRuntime(
 		createNetworkBlocker,
 		createScriptLoader,
 		createWindowDebug,
+		loadManifestRuntime: loadManifestsFile,
 		mountIAB: mountRuntimeIAB,
 		watchRevocationReload,
 	});

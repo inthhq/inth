@@ -65,6 +65,7 @@ export type SessionRuntimeModules = Pick<
 	| 'createNetworkBlocker'
 	| 'createScriptLoader'
 	| 'createWindowDebug'
+	| 'loadManifestRuntime'
 	| 'mountIAB'
 	| 'watchRevocationReload'
 >;

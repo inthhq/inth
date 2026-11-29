@@ -29,6 +29,10 @@ import { createUnreportedJourneys } from '../libs/journey.store';
 import { readGlobalPrivacyControl } from '../libs/read-global-privacy-control';
 import { trimSlash } from '../libs/trim-slash';
 import { warnManifestFallback } from '../libs/warn-manifest-fallback';
+import {
+	MANIFEST_RUNTIME_LEVEL,
+	withManifestLevel,
+} from '../manifest-runtime/level';
 import type {
 	ManifestModeBaseOptions,
 	ManifestModeInputs,
@@ -172,6 +176,9 @@ const mergeInputs = function mergeInputs(
 		country: overrides.country ?? base?.country ?? geo?.country ?? null,
 		gpc: overrides.gpc ?? readGlobalPrivacyControl(),
 		language,
+		// A manifest from `manifestUrl` or a snapshot was not filtered for
+		// this runtime.
+		manifestLevel: MANIFEST_RUNTIME_LEVEL,
 		region: overrides.region ?? base?.region ?? geo?.region ?? null,
 	};
 };
@@ -211,7 +218,7 @@ const createManifestSource = function createManifestSource(
 		options.manifestUrl ??
 		(options.snapshot || projectUrl === undefined
 			? undefined
-			: `${projectUrl}${V1_ROUTES.manifest}`);
+			: withManifestLevel(`${projectUrl}${V1_ROUTES.manifest}`));
 	if (!(options.snapshot || manifestUrl)) {
 		throw new Error(
 			'inth: manifest() needs `snapshot`, `manifestUrl` or `projectUrl`.'
@@ -499,7 +506,7 @@ export const manifest = function manifest(
 ): BrowserManifestModeFactory {
 	const settings = { ...options } as BrowserManifestOptions;
 	const source = createManifestSource(settings);
-	return Object.assign(
+	const factory = Object.assign(
 		(context?: ProviderTransportContext) =>
 			transportFrom(settings, source, context),
 		settings,
@@ -508,6 +515,15 @@ export const manifest = function manifest(
 			type: 'manifest' as const,
 		}
 	);
+	if (settings.projectUrl === undefined && source.projectUrl) {
+		Object.defineProperty(factory, 'projectUrl', {
+			configurable: true,
+			enumerable: false,
+			value: source.projectUrl,
+			writable: true,
+		});
+	}
+	return factory;
 };
 
 /** The settings of each `manifest()` that {@link withEarlyInit} registered. */

@@ -32,7 +32,12 @@ const IAB_BUNDLES = new Set(['inth.iab', 'inth.gpp']);
 const HOSTED_BUNDLES = new Set(['inth', 'inth.hosted']);
 
 /** Script builds that run production policies without testing transport. */
-const PRODUCTION_BUNDLES = new Set(['inth.headless', 'inth.iab', 'inth.gpp']);
+const PRODUCTION_BUNDLES = new Set([
+	'inth.headless',
+	'inth.iab',
+	'inth.gpp',
+	'inth.manifests',
+]);
 
 /** The UI parts' loader (`ui/parts/load.ts`). */
 const PARTS_LOADER = /(?:^|\/)(?:\.\.\/parts\/)?load$/u;
@@ -127,6 +132,7 @@ export default defineConfig({
 		scriptTagLib('inth', './src/entries/cdn.ts'),
 		scriptTagLib('inth.hosted', './src/entries/cdn.ts'),
 		scriptTagLib('inth.session', './src/entries/cdn-session.ts'),
+		scriptTagLib('inth.manifests', './src/entries/cdn-manifests.ts'),
 		scriptTagLib('inth.testing', './src/entries/cdn-testing.ts'),
 		scriptTagLib('inth.headless', './src/entries/cdn-headless.ts'),
 		scriptTagLib('inth.iab', './src/entries/cdn-iab.ts'),
