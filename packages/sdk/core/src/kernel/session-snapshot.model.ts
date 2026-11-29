@@ -4,12 +4,14 @@
  * `effectivePermissions[p]` is the gate of `purpose:p`, so every consumer
  * of permissions reads the session's gates.
  *
- * Imports none of the rule evaluator: the contract-1 fields that have no
- * contract-2 meaning (`policyRule`, `evaluationPolicy`, `resolution`)
- * keep the pending boot snapshot's stubs.
+ * Imports none of the rule evaluator. `policyRule` and `resolution` are
+ * what a site that draws its own UI reads, so a ready session fills them
+ * from its policy and the first layer it offers ({@link matchedPolicyOf}).
+ * Until then they keep the pending boot snapshot's stubs, and
+ * `evaluationPolicy` always does: it has no contract-2 meaning.
  */
 
-import type { FirstLayer } from '@inth/policy-packs/envelope';
+import type { Control, FirstLayer } from '@inth/policy-packs/envelope';
 import type { OperationKey, Purpose } from '@inth/policy-packs/types';
 import {
 	OPTIONAL_PURPOSES,
@@ -36,6 +38,7 @@ import type {
 	RestrictionReason,
 } from '../consent-record/types';
 import type { HasCondition } from '../libs/has';
+import { pendingBootSnapshot } from '../runtime/pending-snapshot';
 import type { ClientPolicy } from '../session/client-policy.model';
 import { externalPurposeGates } from '../session/external';
 import {
@@ -755,6 +758,173 @@ const stableNoticeDismissal = (
 ): Readonly<NoticeDismissal> | null =>
 	sameNoticeDismissal(previous, fresh) ? previous : fresh;
 
+type PolicyRule = ConsentSnapshot['policyRule'];
+type PromptAction = PolicyRule['actions']['allowed'][number];
+type MatchedResolution = Extract<
+	ConsentSnapshot['resolution'],
+	{ status: 'matched' }
+>;
+
+/** The first-layer controls a prompt action stands for. */
+const PROMPT_ACTIONS: Partial<Record<Control['kind'], PromptAction>> = {
+	'accept-all': 'accept',
+	acknowledge: 'dismiss',
+	'reject-all': 'reject',
+	'settings-link': 'customize',
+};
+
+/** Requirements the visitor decides: asked first, or on until switched off. */
+const VISITOR_DECIDES: ReadonlySet<string> = new Set([
+	'consent',
+	'objectable',
+	'opt-out',
+]);
+
+let bootFields: Pick<ConsentSnapshot, 'policyRule' | 'resolution'> | undefined;
+
+/** The stubs a snapshot holds before its session is ready. */
+const bootFieldsOf = (): Pick<ConsentSnapshot, 'policyRule' | 'resolution'> => {
+	bootFields ??= pendingBootSnapshot({});
+	return bootFields;
+};
+
+/** Built resolutions per policy, so an unchanged one stays `===`. */
+const matchedPolicies = new WeakMap<
+	ClientPolicy,
+	Map<string, MatchedResolution>
+>();
+
+const sortedCategories = (
+	values: Iterable<string>
+): OptionalConsentCategory[] =>
+	[...new Set(values)].filter(isOptionalCategory).sort();
+
+const modelOf = function modelOf(policy: ClientPolicy): PolicyRule['model'] {
+	if (policy.adapters?.some((adapter) => adapter.kind === 'iab-tcf')) {
+		return 'iab';
+	}
+	const requirements = new Set(policy.constraints.map((c) => c.requirement));
+	// A policy that asks first for anything is ask-first: the stricter reading.
+	if (requirements.has('consent')) {
+		return 'opt-in';
+	}
+	return requirements.has('opt-out') ||
+		requirements.has('objectable') ||
+		policy.rights.length > 0
+		? 'opt-out'
+		: 'none';
+};
+
+/** How specific the place the policy was resolved for is. */
+const matchedByOf = (
+	territory: string | null | undefined
+): MatchedResolution['matchedBy'] => {
+	if (!territory) {
+		return 'default';
+	}
+	return territory.includes('-') ? 'region' : 'country';
+};
+
+/**
+ * `resolution` and its `policy` (the snapshot's `policyRule`) for a ready
+ * session: what the session's policy and first layer say, in the shape a
+ * site that draws its own UI reads.
+ *
+ * - `prompt`: the first layer the session shows this visitor now.
+ * - `actions`: the first layer's buttons. Required and equally weighted
+ *   as the session's envelope marks them.
+ * - `scope`: the optional purposes the visitor decides under this policy.
+ *   The rest are not asked about, so `scopeMode` is `permissive`.
+ * - `rights`: `opt-out` when the policy has a right to exercise;
+ *   `disclosure` and `preferences` when there is anything to decide.
+ * - `privacySignals.gpc.denyCategories`: what the rights a GPC signal is
+ *   bound to hold back.
+ *
+ * No policies equivalent, so not derived: `validity` and `proof` keep the
+ * boot stub's values, `copyRevision` is `null`, `surface` and `i18n` are
+ * absent, and the choice and notice fingerprints are empty.
+ */
+const matchedPolicyOf = function matchedPolicyOf(
+	session: ConsentSession,
+	policy: ClientPolicy,
+	firstLayer: FirstLayer
+): MatchedResolution {
+	const first = (session.envelope?.controls ?? []).filter(
+		(control) =>
+			control.layer === 'first' && PROMPT_ACTIONS[control.kind] !== undefined
+	);
+	const territory = session.view?.resolution.place.territory;
+	const key = [
+		firstLayer,
+		territory ?? '',
+		...first.map(
+			(control) => `${control.kind}:${control.required}:${control.weight ?? ''}`
+		),
+	].join('|');
+	const built = matchedPolicies.get(policy) ?? new Map();
+	matchedPolicies.set(policy, built);
+	const known = built.get(key);
+	if (known) {
+		return known;
+	}
+	const actionOf = (control: Control): PromptAction =>
+		PROMPT_ACTIONS[control.kind] as PromptAction;
+	const equal = first
+		.filter((control) => control.weight === 'equal')
+		.map(actionOf)
+		.sort();
+	const scope = sortedCategories(
+		policy.constraints
+			.filter((c) => VISITOR_DECIDES.has(c.requirement))
+			.map((c) => c.purpose)
+	);
+	const rights: PolicyRule['rights'] =
+		scope.length > 0 ? ['disclosure', 'preferences'] : [];
+	if (policy.rights.length > 0) {
+		rights.unshift('opt-out');
+		rights.sort();
+	}
+	const signalRights = new Set(policy.signals.map((binding) => binding.right));
+	const boot = bootFieldsOf().policyRule;
+	const rule: PolicyRule = {
+		actions: {
+			allowed: [...new Set(first.map(actionOf))].sort(),
+			equivalent: equal.length > 1 ? [equal] : [],
+			required: [
+				...new Set(first.filter((c) => c.required).map(actionOf)),
+			].sort(),
+		},
+		copyRevision: null,
+		id: policy.hash,
+		model: modelOf(policy),
+		preselectedCategories: sortedCategories(policy.preselected),
+		privacySignals: {
+			gpc: {
+				denyCategories: sortedCategories(
+					policy.rights
+						.filter((right) => signalRights.has(right.id))
+						.flatMap((right) => right.targets.map((target) => target.purpose))
+				),
+			},
+		},
+		prompt: firstLayer,
+		proof: boot.proof,
+		rights,
+		scope,
+		scopeMode: 'permissive',
+		validity: boot.validity,
+	};
+	const matched: MatchedResolution = Object.freeze({
+		fingerprints: { choice: '', notice: '', policy: policy.hash },
+		matchedBy: matchedByOf(territory),
+		policy: Object.freeze(rule),
+		policyId: policy.hash,
+		status: 'matched',
+	});
+	built.set(key, matched);
+	return matched;
+};
+
 /**
  * The next contract-2 snapshot. Fields whose value did not change keep
  * their reference, so `===` stays a valid change check.
@@ -790,6 +960,14 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 		(external && !input.hasPolicyBackend) || usingFirstPaint
 			? false
 			: status === 'pending';
+	// A ready session of its own says what the policy is. Any other state
+	// reads as it did at boot, also after a ready session starts over.
+	const matched =
+		!external && status === 'ready' && session?.policy
+			? matchedPolicyOf(session, session.policy, firstLayer)
+			: null;
+	const unmatched =
+		current.resolution.status === 'matched' ? bootFieldsOf() : current;
 	const next: ConsentSnapshot = {
 		...current,
 		...patch,
@@ -824,6 +1002,7 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 			session?.policy ??
 			(usingFirstPaint ? firstPaintPolicy(firstPaint) : null),
 		policyPending,
+		policyRule: matched?.policy ?? unmatched.policyRule,
 		privacySignals: input.privacySignals,
 		promptRequirement: PROMPTS[firstLayer],
 		// Set on every build: a snapshot is patched over the last, and a
@@ -832,6 +1011,7 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 		registration:
 			view?.registration ??
 			(usingFirstPaint ? (firstPaint.registration ?? null) : null),
+		resolution: matched ?? unmatched.resolution,
 		restrictions: stable(current.restrictions, restrictionsOf(gates)),
 		revision: current.revision + 1,
 		scriptRegistry:
