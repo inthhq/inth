@@ -137,6 +137,7 @@ import {
 import { codeVendorsOf, gateHas } from './gate-has';
 import type { HasTarget, LegacyCondition } from './has';
 import { accountOf } from './identity';
+import { dropKeptInit, readKeptInit, writeKeptInit } from './kept-init';
 import type { V3Records } from './legacy-import.model';
 import { importV3 } from './legacy-import.model';
 import {
@@ -201,7 +202,6 @@ import {
 } from './signals/gpc';
 import type { V2Transport, V2View, FetchLike } from './transport';
 import { ConsentRequestError, createV2Transport } from './transport';
-import { dropKeptInit, readKeptInit, writeKeptInit } from './kept-init';
 import type { SessionStatus, SessionView } from './view';
 import { commandKind, localActs, targetKey } from './wire-command.model';
 
@@ -1422,6 +1422,8 @@ export const createConsentSession = function createConsentSession(
 		initSeq: 0,
 		knownPersonUnavailable: false,
 		language: options.language,
+		lastInit: null,
+		lastInitKept: false,
 		legacyDecisions: {},
 		lifts: new Map(),
 		listeners: new Set(),
@@ -1501,8 +1503,6 @@ export const createConsentSession = function createConsentSession(
 		v3Void: false,
 		view: null,
 		viewValidUntil: null,
-		lastInit: null,
-		lastInitKept: false,
 		waiters: 0,
 		watching: false,
 	};
@@ -4337,6 +4337,31 @@ const needsDeviceStateFallback = (core: Core): boolean =>
 	!core.disposed &&
 	core.identityToken === null;
 
+/**
+ * After the first `/init` failed: whether the session stays on the answer
+ * the last page kept (an outage, D7). Otherwise it fails as before; a 404
+ * (the project has no policies now) drops the kept answer too.
+ */
+const staysOnKeptInit = function staysOnKeptInit(
+	core: Core,
+	kept: boolean,
+	error: unknown
+): boolean {
+	if (kept && !isPoliciesUnconfiguredError(error)) {
+		diagnostic(core, 'init-failed', error);
+		return true;
+	}
+	if (kept) {
+		core.view = null;
+		core.viewValidUntil = null;
+		dropKeptInit(core.store);
+	}
+	core.status = 'failed';
+	reportInitFailure(core, error);
+	recompute(core);
+	return false;
+};
+
 const start = async function start(core: Core): Promise<void> {
 	// A retry starts clean: a 404 from an earlier attempt must not fail this one. A 404 now sets it again.
 	core.policiesUnconfigured = false;
@@ -4358,20 +4383,9 @@ const start = async function start(core: Core): Promise<void> {
 		// setAge() or setLanguage() while the first /init was in flight: gates wait for that answer.
 		await initForCurrentInputs(core);
 	} catch (error) {
-		if (!kept || isPoliciesUnconfiguredError(error)) {
-			if (kept) {
-				// The project has no policies now: the kept answer is no policy to act on.
-				core.view = null;
-				core.viewValidUntil = null;
-				dropKeptInit(core.store);
-			}
-			core.status = 'failed';
-			reportInitFailure(core, error);
-			recompute(core);
+		if (!staysOnKeptInit(core, kept, error)) {
 			return;
 		}
-		// An outage: the session stays on the kept answer.
-		diagnostic(core, 'init-failed', error);
 		await epochRead;
 	}
 	// The import runs once per subject: its restrictions persist with the record until the server answers them.
