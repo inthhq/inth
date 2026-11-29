@@ -17,12 +17,14 @@ import type {
 	KernelUser,
 } from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
+import { runFSM } from '../libs/run-fsm';
 import type { Script } from '../modules/script-loader/script-loader.model';
 import type { User } from '../options/user-options.model';
 import type {
 	ConsentRuntime,
 	ConsentRuntimeOptions,
 } from '../runtime/consent-runtime.model';
+import { createFSM } from '../vendor/xstate-fsm';
 import { assertRemovedOptionsAbsent } from './client-state';
 
 /** Common option slice read by {@link createOwnedSessionRuntime}. */
@@ -58,7 +60,7 @@ export interface CreateOwnedSessionRuntimeConfig<
 	) => ConsentRuntime;
 	/**
 	 * Whether `update()` calls `main.reinit()` after `overrides` change while
-	 * started and enabled.
+	 * started: at once while enabled, else once enabled again.
 	 * @default true
 	 */
 	readonly reinitOnOverrideChange?: boolean;
@@ -107,6 +109,61 @@ const userKey = (user: User | KernelUser | undefined): string => {
 type Callbacks = NonNullable<ConsentRuntimeOptions['callbacks']>;
 
 /**
+ * The phase of one runtime pair.
+ *
+ * - `idle`, `idleOff`: built, not started. `Off`: `enabled` is false and the
+ *   permissive runtime stands in for `main`.
+ * - `live`, `liveOff`: started.
+ * - `disposed`: neither runtime is called again.
+ *
+ * `stale` is set when `overrides` change while `main` is started but not
+ * live: it resolves its policy again once enabled. `off` keeps what
+ * `enabled` read when the pair was disposed.
+ */
+const pairMachine = createFSM<
+	{ off: boolean; stale: boolean },
+	| { type: 'start' }
+	| { type: 'enable' }
+	| { type: 'disable' }
+	| { type: 'overrides' }
+	| { type: 'dispose' },
+	Record<'disposed' | 'idle' | 'idleOff' | 'live' | 'liveOff', unknown>
+>({
+	context: { off: false, stale: false },
+	initial: 'idle',
+	states: {
+		disposed: {},
+		idle: {
+			on: {
+				disable: { target: 'idleOff' },
+				dispose: { target: 'disposed' },
+				start: { target: 'live' },
+			},
+		},
+		idleOff: {
+			on: {
+				dispose: { context: { off: true }, target: 'disposed' },
+				enable: { target: 'idle' },
+				start: { target: 'liveOff' },
+			},
+		},
+		live: {
+			on: {
+				disable: { target: 'liveOff' },
+				dispose: { target: 'disposed' },
+			},
+		},
+		liveOff: {
+			on: {
+				dispose: { context: { off: true }, target: 'disposed' },
+				enable: { context: { stale: false }, target: 'live' },
+				overrides: { context: { stale: true } },
+			},
+		},
+	},
+});
+
+/**
  * Create a provider-owned policies session runtime with live option updates
  * and a non-destructive `enabled` toggle.
  */
@@ -128,16 +185,22 @@ export const createOwnedSessionRuntime = function createOwnedSessionRuntime<
 
 	assertRemovedOptionsAbsent(initial, pkg);
 	let current: Options = initial;
-	let enabled = initial.enabled !== false;
-	let started = false;
-	let disposed = false;
+	const phase = runFSM(pairMachine);
+	if (initial.enabled === false) {
+		phase.send({ type: 'disable' });
+	}
+	const isEnabled = (): boolean =>
+		phase.matches('disposed')
+			? !phase.getSnapshot().context.off
+			: phase.matches('idle', 'live');
+	const disposed = (): boolean => phase.matches('disposed');
 
 	const callbacks = new Proxy({} as Callbacks, {
 		get: (_target, key) => current.callbacks?.[key as keyof Callbacks],
 	});
 
 	const main = buildRuntime(true, callbacks, current);
-	let permissive: ConsentRuntime | null = enabled
+	let permissive: ConsentRuntime | null = isEnabled()
 		? null
 		: buildRuntime(false, callbacks, current);
 	const active = (): ConsentRuntime => permissive ?? main;
@@ -152,30 +215,45 @@ export const createOwnedSessionRuntime = function createOwnedSessionRuntime<
 		? main.subscribe(notify)
 		: undefined;
 
-	const setEnabled = (next: boolean): void => {
-		if (disposed || next === enabled) {
+	/** Swaps the runtimes. Resolves once `main`, enabled again, resolved the overrides that changed meanwhile. */
+	const toggle = async function toggle(next: boolean): Promise<void> {
+		if (disposed() || next === isEnabled()) {
 			return;
 		}
-		enabled = next;
+		const { stale } = phase.getSnapshot().context;
+		phase.send({ type: next ? 'enable' : 'disable' });
+		let reinit = false;
 		if (next) {
 			permissive?.dispose();
 			permissive = null;
-			if (started) {
+			if (phase.matches('live')) {
+				// A first start resolves the current overrides; a started main resolves them again.
+				reinit = main.started && stale;
 				main.start();
 			}
 		} else {
 			main.kernel.set.activeUI('none');
 			permissive = buildRuntime(false, callbacks, current);
-			if (started) {
+			if (phase.matches('liveOff')) {
 				permissive.start();
 			}
 		}
 		notify();
+		if (reinit) {
+			await main.reinit();
+		}
+	};
+
+	const setEnabled = (next: boolean): void => {
+		void toggle(next);
 	};
 
 	const setConsentCategories = (
 		categories: AllConsentNames[] | undefined
 	): void => {
+		if (disposed()) {
+			return;
+		}
 		main.setConsentCategories(categories);
 		permissive?.setConsentCategories(categories);
 	};
@@ -188,11 +266,10 @@ export const createOwnedSessionRuntime = function createOwnedSessionRuntime<
 			return active().consentCategories;
 		},
 		dispose() {
-			if (disposed) {
+			if (disposed()) {
 				return;
 			}
-			disposed = true;
-			started = false;
+			phase.send({ type: 'dispose' });
 			unsubscribeMain?.();
 			permissive?.dispose();
 			permissive = null;
@@ -200,16 +277,16 @@ export const createOwnedSessionRuntime = function createOwnedSessionRuntime<
 			listeners.clear();
 		},
 		get enabled() {
-			return enabled;
+			return isEnabled();
 		},
 		get experiment() {
 			return main.experiment;
 		},
 		get iab() {
-			return hideIABWhenDisabled && !enabled ? null : main.iab;
+			return hideIABWhenDisabled && !isEnabled() ? null : main.iab;
 		},
 		identify(user) {
-			return main.identify(user);
+			return disposed() ? Promise.resolve() : main.identify(user);
 		},
 		get kernel(): ConsentKernel {
 			return active().kernel;
@@ -221,7 +298,7 @@ export const createOwnedSessionRuntime = function createOwnedSessionRuntime<
 			return main.reconcileStorage();
 		},
 		async reinit() {
-			if (enabled) {
+			if (phase.matches('idle', 'live')) {
 				await main.reinit();
 			}
 		},
@@ -231,7 +308,10 @@ export const createOwnedSessionRuntime = function createOwnedSessionRuntime<
 		setConsentCategories,
 		setEnabled,
 		setLanguage(code) {
-			if (enabled) {
+			if (disposed()) {
+				return;
+			}
+			if (isEnabled()) {
 				main.setLanguage(code);
 				return;
 			}
@@ -239,18 +319,24 @@ export const createOwnedSessionRuntime = function createOwnedSessionRuntime<
 			active().kernel.set.language(code);
 		},
 		setOverrides(overrides) {
+			if (disposed()) {
+				return;
+			}
 			main.setOverrides(overrides);
 			permissive?.setOverrides(overrides);
 		},
 		start() {
-			if (started || disposed || typeof document === 'undefined') {
+			if (
+				!phase.matches('idle', 'idleOff') ||
+				typeof document === 'undefined'
+			) {
 				return;
 			}
-			started = true;
+			phase.send({ type: 'start' });
 			active().start();
 		},
 		get started() {
-			return started;
+			return phase.matches('live', 'liveOff');
 		},
 		subscribe(listener) {
 			listeners.add(listener);
@@ -262,7 +348,7 @@ export const createOwnedSessionRuntime = function createOwnedSessionRuntime<
 			return main.syncUserConsent(undefined);
 		},
 		async update(next) {
-			if (disposed) {
+			if (disposed()) {
 				return;
 			}
 			assertRemovedOptionsAbsent(next, pkg);
@@ -274,8 +360,10 @@ export const createOwnedSessionRuntime = function createOwnedSessionRuntime<
 			) {
 				main.setOverrides(current.overrides ?? {});
 				permissive?.setOverrides(current.overrides ?? {});
-				if (reinitOnOverrideChange && started && enabled) {
+				if (reinitOnOverrideChange && phase.matches('live')) {
 					await main.reinit();
+				} else if (reinitOnOverrideChange) {
+					phase.send({ type: 'overrides' });
 				}
 			}
 
@@ -283,7 +371,7 @@ export const createOwnedSessionRuntime = function createOwnedSessionRuntime<
 				await main.identify(current.user);
 			}
 
-			setEnabled(current.enabled !== false);
+			await toggle(current.enabled !== false);
 
 			if (
 				JSON.stringify(current.consentCategories) !==
