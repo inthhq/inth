@@ -285,12 +285,19 @@ export class IABConsentBanner {
 				this.#consent.translations()?.language
 		);
 	});
+	/**
+	 * The IAB module has to ask the visitor again: what they agreed to no
+	 * longer stands. The session owes no first layer then.
+	 */
+	readonly #asksAgain = computed(() => this.#iab()?.askAgain === true);
+	/** The banner was opened for the current ask, so closing it sticks. */
+	#openedToAskAgain = false;
 	readonly #shouldShow = computed(
 		() =>
 			this.#consent.hasConsentUi() &&
 			this.#consent.activeUI() === 'banner' &&
 			this.#consent.isIabPolicy() &&
-			this.#consent.firstLayer() === 'choice' &&
+			(this.#consent.firstLayer() === 'choice' || this.#asksAgain()) &&
 			this.#iab()?.config.enabled === true
 	);
 	/** @internal */
@@ -368,6 +375,23 @@ export class IABConsentBanner {
 	);
 
 	constructor() {
+		// Nothing else opens the banner for an "ask again". Once per ask: a
+		// visitor who closes it is asked on the next page load.
+		effect(() => {
+			if (!this.#asksAgain()) {
+				this.#openedToAskAgain = false;
+				return;
+			}
+			if (
+				!this.#openedToAskAgain &&
+				this.#consent.isIabPolicy() &&
+				this.#consent.activeUI() === 'none'
+			) {
+				this.#openedToAskAgain = true;
+				// Outside the effect: opening writes the consent state.
+				queueMicrotask(() => this.#consent.setActiveUI('banner'));
+			}
+		});
 		effect(() => {
 			if (this.visibility.shouldRender()) {
 				this.#styles.ensure(
