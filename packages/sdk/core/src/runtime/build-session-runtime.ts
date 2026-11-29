@@ -349,6 +349,23 @@ export const buildSessionRuntime = function buildSessionRuntime(
 				void runInit();
 			}
 
+			// A vendor listed in the `vendors` option is declared by code like a
+			// script's own vendor, and stays declared for the runtime's life.
+			if (options.vendors && options.vendors.length > 0) {
+				const configuredVendorsSource = Symbol('runtime-vendors');
+				declareOwnedVendors(
+					kernel,
+					options.vendors.map((vendor) => ({
+						category: vendor.category,
+						vendor: vendor.id,
+					})),
+					configuredVendorsSource
+				);
+				disposers.push(() => {
+					forgetOwnedVendors(kernel, configuredVendorsSource);
+				});
+			}
+
 			let loader: ScriptLoaderHandle | undefined;
 			const resolvedProjectUrl =
 				resolveSessionProjectUrl(options) ?? contract.backendURL;
