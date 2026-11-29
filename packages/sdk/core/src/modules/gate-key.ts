@@ -106,10 +106,10 @@ const PURPOSES: ReadonlySet<string> = new Set<AllConsentNames>([
 ]);
 
 /**
- * The key a purpose gates on: `site-${purpose}` once declared (§10.1).
- * Until then a `necessary` claim reads the functionality gate: the engine
- * resolves an unattested custom `necessary` as `functionality`, but the
- * synthetic `purpose:necessary` gate is open wherever necessary is exempt.
+ * The key a purpose gates on: `site-${purpose}` once declared (§10.1),
+ * else the synthetic `purpose:${purpose}` gate. When a policy does not
+ * declare `site-necessary`, a `necessary` claim reads `purpose:necessary`
+ * so every reader agrees with `has('necessary')`.
  */
 export const purposeKey = function purposeKey(
 	purpose: string,
@@ -122,7 +122,7 @@ export const purposeKey = function purposeKey(
 	if (snapshot.policy?.operations.some((op) => op.key === site)) {
 		return site;
 	}
-	return `purpose:${purpose === 'necessary' ? 'functionality' : purpose}`;
+	return `purpose:${purpose}`;
 };
 
 /** The snapshot fields a declaration's gate is read from. */
@@ -365,8 +365,7 @@ const evaluateCategoryTree = function evaluateCategoryTree(
 	) => boolean
 ): boolean {
 	const necessary = purposeKey('necessary', snapshot);
-	// A `necessary` leaf reads what a `necessary` purpose reads, not the
-	// exempt synthetic gate `has('necessary')` reads (D12).
+	// A purpose leaf reads `site-${purpose}` when declared, else `purpose:${purpose}`.
 	const leafKey = (purpose: AllConsentNames): string =>
 		purposeKey(purpose, snapshot) ?? `purpose:${purpose}`;
 	return (

@@ -68,7 +68,7 @@ export const unregisteredServiceKey = function unregisteredServiceKey(
 	return source.registration === 'unknown' &&
 		typeof target === 'string' &&
 		isPurpose(target)
-		? syntheticKey(target === 'necessary' ? 'functionality' : target)
+		? syntheticKey(target)
 		: null;
 };
 
@@ -80,7 +80,7 @@ const purposeGateKey = (
 	if (source.gates.has(site)) {
 		return site;
 	}
-	return syntheticKey(purpose === 'necessary' ? 'functionality' : purpose);
+	return syntheticKey(purpose);
 };
 
 /**
@@ -135,7 +135,12 @@ const legacyLeaf = function legacyLeaf(
 	if (typeof condition === 'string') {
 		return (
 			isPurpose(condition) &&
-			open(source, (source.leafKey ?? syntheticKey)(condition))
+			open(
+				source,
+				source.leafKey
+					? source.leafKey(condition)
+					: purposeGateKey(source, condition)
+			)
 		);
 	}
 	if ('and' in condition) {
@@ -270,7 +275,7 @@ export const gateHas: ContractTwoHas = function gateHas(
 		return false;
 	}
 	if (typeof target === 'string') {
-		return isPurpose(target) && open(source, syntheticKey(target));
+		return isPurpose(target) && open(source, purposeGateKey(source, target));
 	}
 	if ('service' in target && typeof target.service === 'string') {
 		return 'operation' in target && target.operation !== undefined

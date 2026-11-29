@@ -68,9 +68,7 @@ const isGateKeyOpen = (
 		return false;
 	}
 	const siteKey = `site-${purpose}`;
-	const key = operations.has(siteKey)
-		? siteKey
-		: `purpose:${purpose === 'necessary' ? 'functionality' : purpose}`;
+	const key = operations.has(siteKey) ? siteKey : `purpose:${purpose}`;
 	return open.has(key);
 };
 
