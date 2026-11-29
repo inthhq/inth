@@ -2,9 +2,12 @@
 
 import type { ConsentKernel } from '@inth/sdk/engine';
 import { getKernelSession, onKernelSession } from '@inth/sdk/iab-support';
+import { firstPaintGateView, firstPaintHas } from '@inth/sdk/session';
 import type {
 	FirstPaintPayload,
 	FirstPaintSurfaceData,
+	HasTarget,
+	LegacyCondition,
 } from '@inth/sdk/session';
 import { isOptOutConfirmationOpen } from '@inth/sdk/surface-actions';
 import {
@@ -119,7 +122,7 @@ const buildFirstPaintSurface = function buildFirstPaintSurface(
 		view: data.view as FirstPaintInput['view'],
 	};
 	const state = projectFirstPaint(input);
-	const open = new Set(firstPaint.open);
+	const gateView = firstPaintGateView(firstPaint);
 	const host: SurfaceHost = {
 		closeSettings: () => setActiveUI('none'),
 		openSettings: () => setActiveUI('dialog'),
@@ -132,19 +135,7 @@ const buildFirstPaintSurface = function buildFirstPaintSurface(
 		dismiss: () => Promise.resolve({ ok: false, reason: 'first-paint' }),
 		envelope: input.envelope,
 		has(target: unknown): boolean {
-			if (typeof target === 'string') {
-				return open.has(`purpose:${target}`) || open.has(target);
-			}
-			if (target && typeof target === 'object' && 'service' in target) {
-				const { operation, service } = target as {
-					service: string;
-					operation?: string;
-				};
-				return operation
-					? open.has(`${service}/${operation}`)
-					: open.has(service);
-			}
-			return false;
+			return firstPaintHas(gateView, target as HasTarget | LegacyCondition);
 		},
 		markDelivered: () => undefined,
 		pendingLifts: [],
