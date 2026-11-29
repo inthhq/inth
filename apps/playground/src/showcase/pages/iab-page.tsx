@@ -8,6 +8,10 @@ import type { DesignId, PreviewState } from '../../designs/registry';
 import { DEFAULT_LAYOUT } from '../../layout';
 import { PLAYGROUND_LANGUAGES } from '../../model/languages';
 import type { LanguageCode } from '../../model/languages';
+import {
+	SchemeSyncedIframe,
+	withSchemeParam,
+} from '../../playground/scheme-iframe';
 import type { ColorScheme } from '../../settings';
 import { Badge, Button, Segmented } from '../../ui';
 import { TOOL_SETS } from '../options';
@@ -40,7 +44,7 @@ export const IabPage = ({
 	const [run, setRun] = useState(1);
 	const frameRef = useRef<HTMLIFrameElement>(null);
 
-	const src = useMemo(() => {
+	const baseSrc = useMemo(() => {
 		const params = new URLSearchParams({
 			age: 'unknown',
 			at: 'start',
@@ -56,12 +60,15 @@ export const IabPage = ({
 			place,
 			run: `iab-${run}`,
 			scenario: 'showcase',
-			scheme,
 			state,
 			vendors: MARKETING_KEYS.join(','),
 		});
 		return `/frame?${params.toString()}`;
-	}, [design, language, place, run, scheme, state]);
+	}, [design, language, place, run, state]);
+	const src = useMemo(
+		() => withSchemeParam(baseSrc, scheme),
+		[baseSrc, scheme]
+	);
 
 	const codeSources = useMemo(
 		() =>
@@ -212,12 +219,11 @@ export const IabPage = ({
 									: 'border-stroke-soft-200 bg-bg-white-0 h-[680px] w-full overflow-hidden rounded-xl border shadow-sm'
 							}
 						>
-							{/* oxlint-disable-next-line react/iframe-missing-sandbox -- Same-origin interactive IAB TCF preview frame. */}
-							<iframe
+							<SchemeSyncedIframe
+								baseSrc={baseSrc}
 								className="size-full border-0"
-								key={src}
-								ref={frameRef}
-								src={src}
+								frameRef={frameRef}
+								scheme={scheme}
 								title="IAB TCF 2.4 preview"
 							/>
 						</div>

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { App } from '../app';
 import type { Sandbox } from '../consent';
 import { go, startLive, switchTo } from '../navigation';
+import type { HostMessage } from '../navigation';
 import { readSettings } from '../settings';
 import { Button } from '../ui';
 
@@ -19,6 +20,19 @@ const DetailsRoute = () => {
 			document.documentElement.classList.add('dark');
 		}
 
+		const onMessage = (event: MessageEvent<Partial<HostMessage>>) => {
+			if (event.origin !== window.location.origin) {
+				return;
+			}
+			if (event.data?.type === 'sandbox:scheme') {
+				document.documentElement.classList.toggle(
+					'dark',
+					event.data.scheme === 'dark'
+				);
+			}
+		};
+		window.addEventListener('message', onMessage);
+
 		void startLive({
 			history: true,
 			newVisitor: false,
@@ -27,6 +41,10 @@ const DetailsRoute = () => {
 			renderError: (error) => setView({ error, kind: 'error' }),
 			settings: readSettings(window.location.search),
 		});
+
+		return () => {
+			window.removeEventListener('message', onMessage);
+		};
 	}, []);
 
 	if (view.kind === 'error') {

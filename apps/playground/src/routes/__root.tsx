@@ -6,15 +6,9 @@ import {
 } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
-import { PlaygroundStateProvider } from '../playground/state';
-
 import appCss from '../styles.css?url';
 
-const RootApp = () => (
-	<PlaygroundStateProvider>
-		<Outlet />
-	</PlaygroundStateProvider>
-);
+const RootApp = () => <Outlet />;
 
 const RootDocument = ({ children }: { children: ReactNode }) => (
 	<html lang="en">

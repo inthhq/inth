@@ -6,6 +6,10 @@ import { DESIGNS } from '../designs/registry';
 import type { DesignDefinition, DesignId } from '../designs/registry';
 import { PLAYGROUND_LANGUAGES } from '../model/languages';
 import type { LanguageCode } from '../model/languages';
+import {
+	SchemeSyncedIframe,
+	withSchemeParam,
+} from '../playground/scheme-iframe';
 import type { ColorScheme } from '../settings';
 import { Badge, Button } from '../ui';
 import { PLACES, TOOL_SETS } from './options';
@@ -23,9 +27,8 @@ const CONTAINER_OVERRIDES = [
 
 const MARKETING_KEYS = (TOOL_SETS[0]?.keys ?? []).join(',');
 
-const buildDesignSrc = (
+const buildDesignBaseSrc = (
 	design: DesignDefinition,
-	scheme: ColorScheme,
 	placeOverride: string,
 	containerOverride: string,
 	language: LanguageCode,
@@ -44,7 +47,6 @@ const buildDesignSrc = (
 		place: territory,
 		run: String(run),
 		scenario: 'showcase',
-		scheme,
 		vendors: MARKETING_KEYS,
 	});
 	if (design.galleryState && design.galleryState !== 'first') {
@@ -84,15 +86,15 @@ const DesignRow = ({
 	) => void;
 }) => {
 	const [run, setRun] = useState(1);
-	const src = buildDesignSrc(
+	const baseSrc = buildDesignBaseSrc(
 		design,
-		scheme,
 		placeOverride,
 		containerOverride,
 		language,
 		iab,
 		run
 	);
+	const openHref = withSchemeParam(baseSrc, scheme);
 	const height = design.galleryHeight ?? 520;
 
 	return (
@@ -162,7 +164,7 @@ const DesignRow = ({
 							</Button>
 							<a
 								className="text-text-sub-600 hover:bg-bg-weak-50 hover:text-text-strong-950 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs"
-								href={src}
+								href={openHref}
 								rel="noreferrer"
 								target="_blank"
 							>
@@ -171,12 +173,11 @@ const DesignRow = ({
 							</a>
 						</div>
 					</div>
-					{/* oxlint-disable-next-line react/iframe-missing-sandbox -- Same-origin interactive design preview frame. */}
-					<iframe
+					<SchemeSyncedIframe
+						baseSrc={baseSrc}
 						className="h-[var(--row-h)] w-full border-0"
-						key={`${scheme}-${placeOverride}-${containerOverride}-${language}-${iab}-${run}`}
 						loading="lazy"
-						src={src}
+						scheme={scheme}
 						title={`${design.title} preview`}
 					/>
 				</div>

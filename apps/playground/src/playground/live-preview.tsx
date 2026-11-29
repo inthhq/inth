@@ -1,5 +1,5 @@
 import type { Requirement } from '@inth/policy-packs/types';
-import { ExternalLink, RotateCcw } from 'lucide-react';
+import { Check, ExternalLink, Link2, RotateCcw, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 
@@ -172,8 +172,13 @@ const useFrameSandbox = function useFrameSandbox(
 		if (url === loaded.current) {
 			return;
 		}
+		const prevRun = runOfUrl(loaded.current);
 		loaded.current = url;
 		keepRef.current = keepVisitor;
+		// Scheme-only toggles keep the same `run` and are pushed via `sandbox:scheme`.
+		if (runOfUrl(url) === prevRun) {
+			return;
+		}
 		setCurrent(null);
 		send();
 	}, [send, url, keepVisitor]);
@@ -362,9 +367,42 @@ const viewportFrameClass = (viewport: Viewport): string => {
 	return 'border-stroke-soft-200 bg-bg-white-0 grid size-full grid-rows-[auto_1fr] overflow-hidden rounded-xl border shadow-sm';
 };
 
+const CopyLinkButton = ({ url }: { url: string }) => {
+	const [copied, setCopied] = useState(false);
+
+	return (
+		<Button
+			data-testid="showcase-copy-link"
+			mode="stroke"
+			onClick={async () => {
+				try {
+					await navigator.clipboard.writeText(url);
+					setCopied(true);
+					window.setTimeout(() => setCopied(false), 1500);
+				} catch {
+					// Clipboard unavailable
+				}
+			}}
+			size="xs"
+			variant="neutral"
+		>
+			{copied ? <Check className="size-3.5" /> : <Link2 className="size-3.5" />}
+			{copied ? 'Copied' : 'Copy link'}
+		</Button>
+	);
+};
+
 const PreviewToolbar = ({ onReopen }: { onReopen: () => void }) => {
-	const { state, frameUrl, set, setUi, triggerPolicyUpdate } =
-		usePlaygroundState();
+	const {
+		state,
+		frameUrl,
+		isModified,
+		shareUrl,
+		reset,
+		set,
+		setUi,
+		triggerPolicyUpdate,
+	} = usePlaygroundState();
 
 	return (
 		<div className="bg-card flex flex-wrap items-center justify-between gap-2 border-b border-(--rule) px-4 py-2">
@@ -469,6 +507,19 @@ const PreviewToolbar = ({ onReopen }: { onReopen: () => void }) => {
 				>
 					Policy update
 				</Button>
+				<CopyLinkButton url={shareUrl} />
+				{isModified ? (
+					<Button
+						data-testid="showcase-reset"
+						mode="ghost"
+						onClick={reset}
+						size="xs"
+						variant="neutral"
+					>
+						<Undo2 className="size-3.5" />
+						Reset
+					</Button>
+				) : null}
 				<a
 					className="text-text-sub-600 hover:bg-bg-weak-50 hover:text-text-strong-950 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs"
 					href={frameUrl}

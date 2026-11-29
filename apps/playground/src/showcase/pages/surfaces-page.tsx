@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { DESIGNS } from '../../designs/registry';
 import type { DesignId } from '../../designs/registry';
+import { SchemeSyncedIframe } from '../../playground/scheme-iframe';
 import type { ColorScheme } from '../../settings';
 import { Badge, Button } from '../../ui';
 import { TOOL_SETS } from '../options';
@@ -102,14 +103,13 @@ export const SurfacesPage = ({
 						place: card.place,
 						run: `surf-${card.place}-${card.state}-${run}`,
 						scenario: 'showcase',
-						scheme,
 						state: card.state,
 						vendors: MARKETING_KEYS,
 					};
 					if (card.focus) {
 						query.focus = card.focus;
 					}
-					const src = `/frame?${new URLSearchParams(query).toString()}`;
+					const baseSrc = `/frame?${new URLSearchParams(query).toString()}`;
 
 					return (
 						<section
@@ -142,12 +142,11 @@ export const SurfacesPage = ({
 									Try in Live preview
 								</Button>
 							</div>
-							{/* oxlint-disable-next-line react/iframe-missing-sandbox -- Same-origin interactive playground preview frame. */}
-							<iframe
+							<SchemeSyncedIframe
+								baseSrc={baseSrc}
 								className="h-[560px] w-full border-0"
-								key={src}
 								loading="lazy"
-								src={src}
+								scheme={scheme}
 								title={card.title}
 							/>
 						</section>

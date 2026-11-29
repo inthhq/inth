@@ -1,23 +1,30 @@
+import { useLocation } from '@tanstack/react-router';
 import {
 	createContext,
 	useCallback,
 	useContext,
+	useEffect,
 	useMemo,
 	useState,
 } from 'react';
 import type { ReactNode } from 'react';
 
-import { designById } from '../designs/registry';
+import { DESIGN_IDS, designById } from '../designs/registry';
 import type { DesignDefinition, DesignId } from '../designs/registry';
-import { DEFAULT_LAYOUT, layoutParams } from '../layout';
+import { DEFAULT_LAYOUT, layoutParams, readLayout } from '../layout';
 import type { Layout } from '../layout';
+import { LANGUAGE_CODES } from '../model/languages';
 import type { LanguageCode } from '../model/languages';
+import { AGE_CHOICES, DELIVERIES } from '../scenarios';
 import type { AgeChoice, Delivery } from '../scenarios';
 import type { ColorScheme } from '../settings';
 import { PLACES, TOOL_SETS } from '../showcase/options';
 import type { ShowcasePlace, ToolSet } from '../showcase/options';
+import { withSchemeParam } from './scheme-iframe';
 
 export type Viewport = 'desktop' | 'tablet' | 'phone';
+
+const VIEWPORTS: readonly Viewport[] = ['desktop', 'tablet', 'phone'];
 
 export interface PlaygroundState {
 	place: string;
@@ -57,6 +64,132 @@ const INITIAL_STATE: PlaygroundState = {
 	viewport: 'desktop',
 };
 
+const findPlaceId = (raw: string | null): string => {
+	if (!raw) {
+		return INITIAL_STATE.place;
+	}
+	const lower = raw.toLowerCase();
+	const matched = PLACES.find(
+		(p) => p.id.toLowerCase() === lower || p.territory.toLowerCase() === lower
+	);
+	return matched?.id ?? INITIAL_STATE.place;
+};
+
+const pickOption = <T extends string>(
+	raw: string | null,
+	valid: readonly T[],
+	fallback: T
+): T => (raw && valid.includes(raw as T) ? (raw as T) : fallback);
+
+const readInitialState = (): PlaygroundState => {
+	if (typeof window === 'undefined') {
+		return INITIAL_STATE;
+	}
+	const params = new URLSearchParams(window.location.search);
+	const toolsRaw = params.get('tools');
+	const ageRaw = params.get('age');
+	const deliveryRaw = params.get('delivery');
+	const layout = readLayout(params);
+
+	return {
+		...INITIAL_STATE,
+		age: AGE_CHOICES.some((a) => a.id === ageRaw)
+			? (ageRaw as AgeChoice)
+			: INITIAL_STATE.age,
+		delivery: DELIVERIES.some((d) => d.id === deliveryRaw)
+			? (deliveryRaw as Delivery)
+			: INITIAL_STATE.delivery,
+		design: pickOption(params.get('design'), DESIGN_IDS, INITIAL_STATE.design),
+		gpc: params.get('gpc') === '1',
+		iab: params.get('iab') === '1',
+		language: pickOption(
+			params.get('lang'),
+			LANGUAGE_CODES,
+			INITIAL_STATE.language
+		),
+		layout,
+		place: findPlaceId(params.get('place')),
+		scheme: params.get('scheme') === 'dark' ? 'dark' : 'light',
+		showCode: params.get('code') === '1',
+		showControls: params.get('controls') !== '0',
+		tools: TOOL_SETS.some((t) => t.id === toolsRaw)
+			? (toolsRaw as string)
+			: INITIAL_STATE.tools,
+		viewport: pickOption(
+			params.get('viewport'),
+			VIEWPORTS,
+			INITIAL_STATE.viewport
+		),
+	};
+};
+
+const isLayoutModified = (layout: Layout): boolean =>
+	layout.type !== DEFAULT_LAYOUT.type ||
+	layout.position !== DEFAULT_LAYOUT.position ||
+	layout.edgeStyle !== DEFAULT_LAYOUT.edgeStyle ||
+	layout.block !== DEFAULT_LAYOUT.block ||
+	layout.close !== DEFAULT_LAYOUT.close;
+
+const buildStateSearch = (state: PlaygroundState): string => {
+	const params = new URLSearchParams();
+	if (state.place !== INITIAL_STATE.place) {
+		params.set('place', state.place);
+	}
+	if (state.design !== INITIAL_STATE.design) {
+		params.set('design', state.design);
+	}
+	if (state.tools !== INITIAL_STATE.tools) {
+		params.set('tools', state.tools);
+	}
+	if (state.language !== INITIAL_STATE.language) {
+		params.set('lang', state.language);
+	}
+	if (state.iab) {
+		params.set('iab', '1');
+	}
+	if (state.gpc) {
+		params.set('gpc', '1');
+	}
+	if (state.age !== INITIAL_STATE.age) {
+		params.set('age', state.age);
+	}
+	if (state.delivery !== INITIAL_STATE.delivery) {
+		params.set('delivery', state.delivery);
+	}
+	if (state.viewport !== INITIAL_STATE.viewport) {
+		params.set('viewport', state.viewport);
+	}
+	if (state.scheme !== INITIAL_STATE.scheme) {
+		params.set('scheme', state.scheme);
+	}
+	if (state.showCode) {
+		params.set('code', '1');
+	}
+	if (!state.showControls) {
+		params.set('controls', '0');
+	}
+	if (isLayoutModified(state.layout)) {
+		for (const [key, value] of Object.entries(layoutParams(state.layout))) {
+			params.set(key, value);
+		}
+	}
+	const query = params.toString();
+	return query.length > 0 ? `?${query}` : '';
+};
+
+const isConfigModified = (state: PlaygroundState): boolean =>
+	state.place !== INITIAL_STATE.place ||
+	state.design !== INITIAL_STATE.design ||
+	state.tools !== INITIAL_STATE.tools ||
+	state.extraKeys.length > 0 ||
+	state.language !== INITIAL_STATE.language ||
+	state.iab !== INITIAL_STATE.iab ||
+	state.gpc !== INITIAL_STATE.gpc ||
+	state.age !== INITIAL_STATE.age ||
+	state.delivery !== INITIAL_STATE.delivery ||
+	state.viewport !== INITIAL_STATE.viewport ||
+	isLayoutModified(state.layout);
+
 export interface PlaygroundContextValue {
 	state: PlaygroundState;
 	place: ShowcasePlace;
@@ -64,8 +197,12 @@ export interface PlaygroundContextValue {
 	design: DesignDefinition;
 	keys: string[];
 	frameUrl: string;
+	detailsBaseUrl: string;
 	detailsUrl: string;
+	isModified: boolean;
+	shareUrl: string;
 	summaryLabel: string;
+	reset: () => void;
 	set: (
 		patch: Partial<PlaygroundState>,
 		options?: { keepVisitor?: boolean }
@@ -108,7 +245,22 @@ export const PlaygroundStateProvider = ({
 }: {
 	children: ReactNode;
 }) => {
-	const [state, setState] = useState<PlaygroundState>(INITIAL_STATE);
+	const [state, setState] = useState<PlaygroundState>(readInitialState);
+	const pathname = useLocation({ select: (loc) => loc.pathname });
+
+	useEffect(() => {
+		document.documentElement.classList.toggle('dark', state.scheme === 'dark');
+	}, [state.scheme]);
+
+	const stateSearch = useMemo(() => buildStateSearch(state), [state]);
+
+	useEffect(() => {
+		const nextUrl = `${pathname}${stateSearch}`;
+		const currentUrl = `${window.location.pathname}${window.location.search}`;
+		if (nextUrl !== currentUrl) {
+			window.history.replaceState(window.history.state, '', nextUrl);
+		}
+	}, [pathname, stateSearch]);
 
 	const place = useMemo(() => findOrFirst(PLACES, state.place), [state.place]);
 	const tools = useMemo(
@@ -136,6 +288,16 @@ export const PlaygroundStateProvider = ({
 		},
 		[]
 	);
+
+	const reset = useCallback(() => {
+		setState((current) => ({
+			...INITIAL_STATE,
+			run: Math.max(Date.now(), current.run + 1),
+			scheme: current.scheme,
+			showCode: current.showCode,
+			showControls: current.showControls,
+		}));
+	}, []);
 
 	const setUi = useCallback((patch: Partial<PlaygroundState>) => {
 		setState((current) => ({ ...current, ...patch }));
@@ -203,7 +365,7 @@ export const PlaygroundStateProvider = ({
 		[state, place.territory, keys]
 	);
 
-	const detailsUrl = useMemo(() => {
+	const detailsBaseUrl = useMemo(() => {
 		const { territory } = place;
 		const scenarios: Record<string, string> = {
 			CH: 'more-places',
@@ -234,24 +396,53 @@ export const PlaygroundStateProvider = ({
 			...layoutParams(state.layout),
 			place: territory,
 			scenario: scenario ?? 'uk-marketing',
-			scheme: state.scheme,
 			vendors: keys.join(','),
 		});
 		return `/details?${search.toString()}`;
-	}, [state, place, keys]);
+	}, [
+		state.age,
+		state.delivery,
+		state.design,
+		state.gpc,
+		state.iab,
+		state.language,
+		state.layout,
+		state.tools,
+		place,
+		keys,
+	]);
+
+	const detailsUrl = useMemo(
+		() => withSchemeParam(detailsBaseUrl, state.scheme),
+		[detailsBaseUrl, state.scheme]
+	);
+
+	const isModified = useMemo(() => isConfigModified(state), [state]);
+
+	const shareUrl = useMemo(
+		() =>
+			typeof window === 'undefined'
+				? `${pathname}${stateSearch}`
+				: `${window.location.origin}${pathname}${stateSearch}`,
+		[pathname, stateSearch]
+	);
 
 	const summaryLabel = `${place.territory} · ${design.id} · ${state.language.toUpperCase()}${state.iab ? ' · IAB' : ''}`;
 
 	const value = useMemo<PlaygroundContextValue>(
 		() => ({
 			design,
+			detailsBaseUrl,
 			detailsUrl,
 			frameUrl,
+			isModified,
 			keys,
 			place,
+			reset,
 			set,
 			setLayout,
 			setUi,
+			shareUrl,
 			state,
 			summaryLabel,
 			toggleScheme,
@@ -260,13 +451,17 @@ export const PlaygroundStateProvider = ({
 		}),
 		[
 			design,
+			detailsBaseUrl,
 			detailsUrl,
 			frameUrl,
+			isModified,
 			keys,
 			place,
+			reset,
 			set,
 			setLayout,
 			setUi,
+			shareUrl,
 			state,
 			summaryLabel,
 			toggleScheme,

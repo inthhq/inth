@@ -1,17 +1,17 @@
 import { createFileRoute } from '@tanstack/react-router';
 
+import { SchemeSyncedIframe } from '../../playground/scheme-iframe';
 import { usePlaygroundState } from '../../playground/state';
 
 const InspectorRoute = () => {
-	const { detailsUrl } = usePlaygroundState();
+	const { detailsBaseUrl, state } = usePlaygroundState();
 
 	return (
 		<div className="size-full">
-			{/* oxlint-disable-next-line react/iframe-missing-sandbox -- Same-origin interactive policy inspector frame. */}
-			<iframe
+			<SchemeSyncedIframe
+				baseSrc={detailsBaseUrl}
 				className="size-full border-0"
-				key={detailsUrl}
-				src={detailsUrl}
+				scheme={state.scheme}
 				title="Developer Policy Inspector"
 			/>
 		</div>

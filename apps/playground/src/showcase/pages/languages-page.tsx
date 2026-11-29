@@ -6,6 +6,7 @@ import type { DesignId, PreviewState } from '../../designs/registry';
 import { PLAYGROUND_LANGUAGES } from '../../model/languages';
 import type { LanguageCode, PlaygroundLanguage } from '../../model/languages';
 import type { ReadyMessage } from '../../navigation';
+import { SchemeSyncedIframe } from '../../playground/scheme-iframe';
 import type { ColorScheme } from '../../settings';
 import { Badge, Button } from '../../ui';
 import { PLACES, TOOL_SETS } from '../options';
@@ -20,13 +21,15 @@ const CONTAINERS = [
 
 const LanguageCard = ({
 	lang,
-	src,
+	baseSrc,
+	scheme,
 	active,
 	onDone,
 	onTry,
 }: {
 	lang: PlaygroundLanguage;
-	src: string;
+	baseSrc: string;
+	scheme: ColorScheme;
 	active: boolean;
 	onDone: () => void;
 	onTry: () => void;
@@ -91,12 +94,11 @@ const LanguageCard = ({
 			</div>
 			<div className="relative h-[460px] w-full">
 				{active ? (
-					/* oxlint-disable-next-line react/iframe-missing-sandbox -- Same-origin interactive language preview frame. */
-					<iframe
+					<SchemeSyncedIframe
+						baseSrc={baseSrc}
 						className="size-full border-0"
-						key={src}
-						ref={frame}
-						src={src}
+						frameRef={frame}
+						scheme={scheme}
 						title={`${lang.label} preview`}
 					/>
 				) : null}
@@ -126,7 +128,7 @@ export const LanguagesPage = ({
 	const [container, setContainer] = useState<string>('card:start');
 	const [state, setState] = useState<PreviewState>('first');
 	const [run, setRun] = useState(1);
-	const batchKey = `${design}-${place}-${container}-${state}-${scheme}-${run}`;
+	const batchKey = `${design}-${place}-${container}-${state}-${run}`;
 	const [unlockState, setUnlockState] = useState({ batchKey, count: 2 });
 	const unlockedCount =
 		unlockState.batchKey === batchKey ? unlockState.count : 2;
@@ -213,7 +215,7 @@ export const LanguagesPage = ({
 
 			<div className="grid w-full grid-cols-1 gap-5 lg:grid-cols-2">
 				{PLAYGROUND_LANGUAGES.map((lang, idx) => {
-					const src = `/frame?${new URLSearchParams({
+					const baseSrc = `/frame?${new URLSearchParams({
 						age: 'unknown',
 						at: position,
 						block: '0',
@@ -229,7 +231,6 @@ export const LanguagesPage = ({
 						place,
 						run: `lang-${lang.code}-${run}`,
 						scenario: 'showcase',
-						scheme,
 						state,
 						vendors: MARKETING_KEYS,
 					}).toString()}`;
@@ -237,7 +238,8 @@ export const LanguagesPage = ({
 					return (
 						<LanguageCard
 							active={idx < unlockedCount}
-							key={`${lang.code}-${src}`}
+							baseSrc={baseSrc}
+							key={`${lang.code}-${baseSrc}`}
 							lang={lang}
 							onDone={() =>
 								setUnlockState((curr) => ({
@@ -252,7 +254,7 @@ export const LanguagesPage = ({
 									placeTerritory: place,
 								})
 							}
-							src={src}
+							scheme={scheme}
 						/>
 					);
 				})}

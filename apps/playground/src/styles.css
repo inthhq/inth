@@ -7,6 +7,7 @@
 
 /* Dashboard & Backoffice 3-card shell tokens */
 :root {
+	color-scheme: light;
 	--surface-surround: oklch(0.952 0.001 285);
 	--card: oklch(0.995 0.001 285);
 	--bg-white-0: #ffffff;
@@ -35,6 +36,7 @@
 }
 
 .dark {
+	color-scheme: dark;
 	--surface-surround: oklch(0.14 0.006 250);
 	--card: oklch(0.18 0.006 250);
 	--bg-white-0: oklch(0.17 0.006 250);
