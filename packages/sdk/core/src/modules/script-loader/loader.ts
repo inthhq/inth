@@ -400,14 +400,14 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 	const refusedIds = new Set<string>();
 	/** When each script resolved from a signed registry entry stops being valid. */
 	const signatureExpiry = new WeakMap<Script, number>();
-const REMOTE_SCRIPT_SYMBOL = Symbol.for('inth.remoteScript');
-const markRemoteScript = (script: Script): void => {
-	Object.defineProperty(script, REMOTE_SCRIPT_SYMBOL, {
-		configurable: true,
-		enumerable: false,
-		value: true,
-	});
-};
+	const REMOTE_SCRIPT_SYMBOL = Symbol.for('inth.remoteScript');
+	const markRemoteScript = (script: Script): void => {
+		Object.defineProperty(script, REMOTE_SCRIPT_SYMBOL, {
+			configurable: true,
+			enumerable: false,
+			value: true,
+		});
+	};
 
 	/** Resolve a list and keep what it holds back; returns what mounts. */
 	const resolveSources = (scripts: readonly Script[]): Script[] => {

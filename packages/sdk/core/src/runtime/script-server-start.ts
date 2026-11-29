@@ -417,6 +417,23 @@ const prefetchedRegistry = (
 	});
 };
 
+const defersIntegrationsForRegistry = (
+	signatures: ReturnType<typeof scriptRegistrySignatures>,
+	registry: ScriptRegistryState | undefined,
+	prefetch: RuntimePrefetch | undefined
+): boolean => {
+	const pinsFiles =
+		registry?.status === 'listed' &&
+		Object.keys(registry.files ?? {}).length > 0;
+	const unavailable =
+		Boolean(signatures) &&
+		registryUnavailable(
+			prefetch?.initialFirstPaint?.scriptRegistry ??
+				prefetch?.initialScriptRegistry
+		);
+	return pinsFiles || unavailable;
+};
+
 /**
  * The scripts a server start considers: every element script when one of
  * them can start from the HTML, and none when the app turns it off.
@@ -434,7 +451,6 @@ const serverStartCandidates = function serverStartCandidates(
 	// Without required signatures, an unsigned entry starts here, before
 	// the browser's loader reports it to `onDebug`.
 	const { prefetch } = options;
-	const firstPaint = prefetch?.initialFirstPaint;
 	const signatures = scriptRegistrySignatures(
 		options.experimentalScriptRegistry
 	);
@@ -460,16 +476,13 @@ const serverStartCandidates = function serverStartCandidates(
 	// An integration started from the HTML runs before the loader pins the
 	// files its loader downloads (`script-files.ts`) or reads the browser's
 	// remembered list after an unavailable prefetch: wait for the loader.
-	const pinsFiles =
-		registry?.status === 'listed' &&
-		Object.keys(registry.files ?? {}).length > 0;
-	const unavailable =
-		Boolean(signatures) &&
-		registryUnavailable(
-			firstPaint?.scriptRegistry ?? prefetch?.initialScriptRegistry
-		);
+	const deferIntegrations = defersIntegrationsForRegistry(
+		signatures,
+		registry,
+		prefetch
+	);
 	return scripts.filter((script) => {
-		if ((pinsFiles || unavailable) && script.integration) {
+		if (deferIntegrations && script.integration) {
 			return false;
 		}
 		try {

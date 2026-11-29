@@ -7,11 +7,7 @@
  * @internal
  */
 
-import type {
-	AllConsentNames,
-	Script,
-	SSRInitialData,
-} from '@inth/sdk-core';
+import type { AllConsentNames, Script, SSRInitialData } from '@inth/sdk-core';
 import {
 	categoryConditionNames,
 	MANIFEST_RUNTIME_LEVEL,
