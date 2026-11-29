@@ -12,9 +12,7 @@
 import type {
 	AllConsentNames,
 	ExperimentAssignment,
-	HasTarget,
 	KernelIABState,
-	LegacyCondition,
 } from '@inth/sdk/engine';
 import {
 	STORED_NAMES_CHECK,
@@ -41,6 +39,8 @@ import type {
 } from '@inth/sdk/server';
 import {
 	createManifestTransport,
+	firstPaintGateView,
+	firstPaintHas,
 	firstPaintPayload,
 	RECORD_V4_KEY,
 	resolveFirstPaint,
@@ -144,40 +144,6 @@ const isBelow = function isBelow(pathname: string, prefix: string): boolean {
 		normalized !== '' &&
 		(pathname === normalized || pathname.startsWith(`${normalized}/`))
 	);
-};
-
-const evalFirstPaintHas = function evalFirstPaintHas(
-	paint: FirstPaint | null,
-	target: HasTarget | LegacyCondition
-): boolean {
-	if (!paint) {
-		return false;
-	}
-	if (typeof target === 'string') {
-		return paint.isOpen(`purpose:${target}`);
-	}
-	if ('service' in target) {
-		if ('operation' in target && target.operation) {
-			return paint.isOpen(`${target.service}/${target.operation}`);
-		}
-		if (paint.isOpen(target.service)) {
-			return true;
-		}
-		const ops = paint.policy.operations.filter(
-			(op) => op.service === target.service
-		);
-		return ops.length > 0 && ops.every((op) => paint.isOpen(op.key));
-	}
-	if ('and' in target && Array.isArray(target.and)) {
-		return target.and.every((child) => evalFirstPaintHas(paint, child));
-	}
-	if ('or' in target && Array.isArray(target.or)) {
-		return target.or.some((child) => evalFirstPaintHas(paint, child));
-	}
-	if ('not' in target && target.not !== undefined) {
-		return !evalFirstPaintHas(paint, target.not);
-	}
-	return false;
 };
 
 const resolveExperiment = function resolveExperiment(
@@ -599,12 +565,15 @@ export const resolveConsentContext = async function resolveConsentContext(
 	const hasConsentUi =
 		paint !== null &&
 		(paint.firstLayer !== 'none' || paint.envelope.controls.length > 0);
+	const gateView = config.initialFirstPaint
+		? firstPaintGateView(config.initialFirstPaint)
+		: null;
 
 	return {
 		config,
 		experiment: resolvedExperiment,
 		firstPaint: firstPaintOf(paint),
-		has: (target) => evalFirstPaintHas(paint, target),
+		has: (target) => gateView !== null && firstPaintHas(gateView, target),
 		hasConsentUi,
 		hasPolicy: paint !== null,
 		iabState,

@@ -15,8 +15,8 @@
  *
  * - `GET /api/inth/manifest` passes the cached backend manifest through
  *   with its cache headers, so browsers and CDNs can cache it.
- * - `GET /api/inth/init` resolves init in-process from that manifest for
- *   the request's geo, language, and GPC signal. Pass
+ * - `GET /api/inth/init` resolves init in-process from the manifest for
+ *   the request's place, in the shape the policies session reads. Pass
  *   `routePrefix: '/api/inth'` to `createConsentStateHandler()` to use it;
  *   a client language switch re-hits it.
  *
@@ -35,8 +35,11 @@ import {
 import type { ConsentMode } from '@inth/sdk/modes';
 import type { ConsentManifest } from '@inth/sdk/schema/types';
 import {
+	consentTerritoryFromRequest,
 	createConsentRouteHandler,
 	createConsentRouteMethodHandlers,
+	createPoliciesConsentRoute,
+	isV3Manifest,
 	normalizeRoutePrefix,
 	resolveServerMode,
 } from '@inth/sdk/server';
@@ -271,9 +274,29 @@ export const createConsentRoute = function createConsentRoute<
 		};
 	};
 
+	// Init is answered by the route every framework shares, in the schema-3
+	// shape. The manifest and every forwarded path stay with `handle`.
+	const policies = createPoliciesConsentRoute({ paths: ['init'] });
+
 	return createConsentRouteMethodHandlers<Options, ConsentRouteHandler>(
 		resolved.proxy,
-		(route) => async (context) =>
-			handle(context.request, await contextFor(context, route))
+		(route) => async (context) => {
+			const routeContext = await contextFor(context, route);
+			if (route === undefined) {
+				const init = await policies.serve(context.request, routeContext.path, {
+					fetch: resolved.fetch,
+					projectUrl: source.projectUrl,
+					snapshot: isV3Manifest(source.manifest) ? source.manifest : undefined,
+					territory: consentTerritoryFromRequest(
+						context.request.headers,
+						routeContext.inputs
+					),
+				});
+				if (init) {
+					return init;
+				}
+			}
+			return handle(context.request, routeContext);
+		}
 	);
 };

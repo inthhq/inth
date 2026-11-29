@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import type { AllConsentNames, ConsentKernel } from '@inth/sdk-core';
+import type { ConsentKernel } from '@inth/sdk-core';
 import type { ConsentRuntimeGPPFactoryOptions } from '@inth/sdk-core/runtime';
 
 import { createSessionGPP } from '../session/create-session-gpp';
@@ -37,8 +37,6 @@ export interface CreateGPPOptions extends ConsentRuntimeGPPFactoryOptions {
 	usFallback?: GPPUSFallback;
 	/** MSPA mode for covered transactions. */
 	mspaMode?: GPPMspaMode;
-	/** Retained for caller compatibility; policies sessions derive opt-out rights from the policy. */
-	optOutCategories?: readonly AllConsentNames[];
 	/**
 	 * Add the TCF EU section, carrying the TC String the IAB TCF CMP
 	 * confirmed, under an `iab` policy. Default: `true`.
@@ -66,22 +64,6 @@ export interface GPPRuntimeDependencies {
 }
 
 /**
- * Says so when a caller passes an option the policies session does not read.
- * Without it the caller gets a different signal from the one they configured
- * and nothing tells them.
- */
-const warnIgnoredOptions = function warnIgnoredOptions(
-	options: CreateGPPOptions
-): void {
-	if (options.optOutCategories !== undefined) {
-		// oxlint-disable-next-line no-console -- Authoring-time diagnostic.
-		console.warn(
-			"@inth/sdk/iab/gpp: `optOutCategories` is ignored with the policies contract. An opt-out is reported from the policy's rights and signals."
-		);
-	}
-};
-
-/**
  * {@link createGPP} with its collaborators supplied.
  *
  * @internal
@@ -90,7 +72,6 @@ export const createGPPRuntime = function createGPPRuntime(
 	options: CreateGPPOptions,
 	dependencies: GPPRuntimeDependencies
 ): GPPHandle {
-	warnIgnoredOptions(options);
 	return createSessionGPP(options, dependencies);
 };
 
@@ -101,6 +82,5 @@ export const createGPPRuntime = function createGPPRuntime(
 export const createGPP = function createGPP(
 	options: CreateGPPOptions
 ): GPPHandle {
-	warnIgnoredOptions(options);
 	return createSessionGPP(options, { parseTCFEUSection });
 };

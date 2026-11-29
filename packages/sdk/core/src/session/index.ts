@@ -99,6 +99,7 @@ export type {
 } from '../consent-kernel.model';
 export {
 	firstPaintGateView,
+	firstPaintHas,
 	firstPaintScriptGate,
 	isFirstPaintScriptOpen,
 } from '../modules/first-paint-gate';
@@ -158,6 +159,10 @@ export {
 	createStaticV3ManifestModule,
 	loadStaticV3Manifest,
 } from './static-manifest';
+export {
+	type IABAskAgainSource,
+	openBannerWhenIABAsksAgain,
+} from './ask-again-iab';
 export {
 	type SaveSessionIABSurfaceOptions,
 	type SessionIABSaveBefore,

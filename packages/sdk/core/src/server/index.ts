@@ -33,6 +33,18 @@ export {
 	readWaitUntil,
 } from './consent-route.api';
 export type {
+	PoliciesConsentRoute,
+	PoliciesConsentRouteOptions,
+	PoliciesConsentRoutePath,
+	PoliciesConsentRouteUpstream,
+} from './policies-consent-route.api';
+export {
+	consentTerritory,
+	consentTerritoryFromRequest,
+	createPoliciesConsentRoute,
+	isV3Manifest,
+} from './policies-consent-route.api';
+export type {
 	ConsentRequestFacts,
 	FetchRequestInitOptions,
 	RequestConsentMode,

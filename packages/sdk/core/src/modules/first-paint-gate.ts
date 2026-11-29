@@ -22,7 +22,8 @@ import type {
 import type { AllConsentNames } from '../consent/consent-types';
 import type { HasCondition } from '../libs/has';
 import type { Script } from '../libs/script-loader/script.model';
-import { gateHas } from '../session/gate-has';
+import { codeVendorsOf, gateHas } from '../session/gate-has';
+import type { HasTarget, LegacyCondition } from '../session/has';
 import { loaderRuleOf } from './catalogue-rule';
 import { declarationGate, iabNeedsFrom } from './gate-key';
 import type { DeclarationGate, GateDeclaration, KeySource } from './gate-key';
@@ -170,5 +171,42 @@ export const isFirstPaintScriptOpen = function isFirstPaintScriptOpen(
 ): boolean {
 	return (
 		script.alwaysLoad === true || firstPaintScriptGate(script, paintOrView).open
+	);
+};
+
+/**
+ * Evaluates `has(target)` against a first paint (or a pre-built
+ * {@link firstPaintGateView}) through the shared contract-2 {@link gateHas}
+ * rule: purposes read `site-<purpose>` when declared else `purpose:<purpose>`,
+ * policy-declared services and operations read their own gates, category trees
+ * evaluate over the same purpose keys, and services declared only in code stay
+ * closed until the live session runs (with no dev warning).
+ *
+ * @internal
+ */
+export const firstPaintHas = function firstPaintHas(
+	paintOrView: FirstPaintPayload | KeySource,
+	target: HasTarget | LegacyCondition
+): boolean {
+	if (
+		target === null ||
+		(typeof target !== 'string' && typeof target !== 'object')
+	) {
+		return false;
+	}
+	const view = isFirstPaintPayload(paintOrView)
+		? firstPaintGateView(paintOrView)
+		: paintOrView;
+	const codeServices = view.codeServices ?? undefined;
+	return gateHas(
+		{
+			available: view.policy !== null,
+			codeServices,
+			codeVendors: codeServices ? codeVendorsOf(codeServices) : undefined,
+			contract: 2,
+			gates: view.gates ?? NO_GATES,
+			registration: view.registration ?? undefined,
+		},
+		target
 	);
 };

@@ -24,8 +24,6 @@ import type {
 	AllConsentNames,
 	ConsentSnapshot,
 	ConsentState,
-	HasTarget,
-	LegacyCondition,
 	ResolvedVendor,
 } from '@inth/sdk/engine';
 import type { ConsentRuntime } from '@inth/sdk/runtime';
@@ -35,7 +33,7 @@ import {
 	EARLY_TAP_ROOT,
 	earlyTapQueue,
 } from '@inth/sdk/runtime/page-globals';
-import type { FirstPaintPayload } from '@inth/sdk/server';
+import { firstPaintGateView, firstPaintHas } from '@inth/sdk/session';
 
 import type {
 	AstroConsentClient,
@@ -89,38 +87,6 @@ const assertRemovedExtensionOptionsAbsent =
 			);
 		}
 	};
-
-const firstPaintHas = function firstPaintHas(
-	fp: FirstPaintPayload | null,
-	target: HasTarget | LegacyCondition
-): boolean {
-	if (!fp) {
-		return false;
-	}
-	const open = new Set(fp.open);
-	const evalTarget = (node: HasTarget | LegacyCondition): boolean => {
-		if (typeof node === 'string') {
-			return open.has(`purpose:${node}`);
-		}
-		if ('service' in node) {
-			if ('operation' in node && node.operation) {
-				return open.has(`${node.service}/${node.operation}`);
-			}
-			return open.has(node.service);
-		}
-		if ('and' in node && Array.isArray(node.and)) {
-			return node.and.every(evalTarget);
-		}
-		if ('or' in node && Array.isArray(node.or)) {
-			return node.or.some(evalTarget);
-		}
-		if ('not' in node && node.not !== undefined) {
-			return !evalTarget(node.not);
-		}
-		return false;
-	};
-	return evalTarget(target);
-};
 
 const firstPaintSnapshot = function firstPaintSnapshot(
 	boot: ConsentBoot
@@ -251,6 +217,7 @@ export const startDeferredClient = function startDeferredClient(
 
 	const nonce = readPageNonce();
 	const snapshot = firstPaintSnapshot(boot);
+	const gateView = boot.fp ? firstPaintGateView(boot.fp) : null;
 	const replays: ('all' | 'none')[] = [];
 	const listeners = new Set<(next: ConsentSnapshot) => void>();
 	let resolveReady: () => void = () => undefined;
@@ -374,7 +341,9 @@ export const startDeferredClient = function startDeferredClient(
 			return engine ? engine.getVendorChoice() : null;
 		},
 		has(target) {
-			return engine ? engine.has(target) : firstPaintHas(boot.fp, target);
+			return engine
+				? engine.has(target)
+				: gateView !== null && firstPaintHas(gateView, target);
 		},
 		async identify(user) {
 			await (engine ?? (await start())).identify(user);
@@ -382,7 +351,7 @@ export const startDeferredClient = function startDeferredClient(
 		isVendorAllowed(vendorId) {
 			return engine
 				? engine.isVendorAllowed(vendorId)
-				: firstPaintHas(boot.fp, { service: vendorId });
+				: gateView !== null && firstPaintHas(gateView, { service: vendorId });
 		},
 		async openDialog(kind = 'preferences', tab?: 'purposes' | 'vendors') {
 			if (engine) {

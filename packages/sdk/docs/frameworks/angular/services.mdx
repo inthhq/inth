@@ -111,6 +111,7 @@ is `true` when the resolved policy needs IAB and `provideInth()` has no
 | `gvl`, `isLoadingGVL` | The Global Vendor List, and whether it is still loading. |
 | `purposeConsents`, `vendorConsents`, `specialFeatureOptIns` | The visitor's TCF choices, staged or saved. |
 | `tcString` | The saved TC String, or `null`. |
+| `askAgain` | `true` when a returning visitor has to be asked again because the publisher restrictions changed. The saved TC String is withdrawn until they save, and the active UI opens as the banner. |
 | `nonIABVendors` | Custom vendors outside the IAB list. |
 | `acceptAll()`, `rejectAll()` | Stage every TCF signal on, or off. |
 | `setPurposeConsent(id, value)`, `setPurposeLegitimateInterest(id, value)` | Change one purpose. |
