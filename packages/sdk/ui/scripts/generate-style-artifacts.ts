@@ -11,6 +11,10 @@
  *   dist/styles/components/<name>.css
  *   dist/styles/components/<name>.d.ts
  *
+ * `<name>` is the source file's name, or its entry in `FLAT_NAMES` when
+ * content blockers match the source name. No file written here has a name
+ * they match.
+ *
  * Class maps carry no CSS side-effect import. Component rules reach the page
  * through the aggregated stylesheet (`styles.css`, `styles.tw3.css`, and the
  * IAB variants), which `generate-css-entrypoints.ts` builds from these same
@@ -45,7 +49,7 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { LAYER_ORDER } from './stylesheet-parts';
+import { BLOCKED_FILE_NAME, FLAT_NAMES, LAYER_ORDER } from './stylesheet-parts';
 
 const PACKAGE_DIR = join(import.meta.dirname, '..');
 const SRC_COMPONENTS_DIR = join(PACKAGE_DIR, 'src', 'styles', 'components');
@@ -167,34 +171,58 @@ if (moduleNames.length === 0) {
 	throw new Error('generate-style-artifacts: no component CSS Modules found');
 }
 
+/**
+ * The flat file name of a CSS Module. A source name content blockers match
+ * needs an entry in `FLAT_NAMES`, and the build stops without one.
+ */
+const flatNameOf = function flatNameOf(name: string): string {
+	const flat = FLAT_NAMES[name] ?? name;
+	if (BLOCKED_FILE_NAME.test(flat)) {
+		throw new Error(
+			`generate-style-artifacts: content blockers drop files named "${flat}". Give ${name}.module.css a neutral name in FLAT_NAMES (scripts/stylesheet-parts.ts) and keep its import path in package.json exports.`
+		);
+	}
+	return flat;
+};
+
 for (const name of moduleNames) {
+	const flat = flatNameOf(name);
+	// A dist built before the module had a flat name still holds its files
+	// under the source name, and `dev` builds without cleaning.
+	const underSourceName =
+		flat === name
+			? []
+			: ['css', 'js', 'node.js', 'd.ts'].map((extension) =>
+					join(DIST_COMPONENTS_DIR, `${name}.${extension}`)
+				);
+
 	const css = readExisting([
 		join(DIST_COMPONENTS_DIR, `${name}_module.css`),
 		join(DIST_COMPONENTS_DIR, `${name}.module.css`),
-		join(DIST_COMPONENTS_DIR, `${name}.css`),
+		join(DIST_COMPONENTS_DIR, `${flat}.css`),
 	]);
 	writeFileSync(
-		join(DIST_COMPONENTS_DIR, `${name}.css`),
+		join(DIST_COMPONENTS_DIR, `${flat}.css`),
 		toLayeredComponentCss(inlineRelativeCssImports(css.content, css.path))
 	);
 
 	const js = readExisting([
 		join(DIST_COMPONENTS_DIR, `${name}.module.js`),
-		join(DIST_COMPONENTS_DIR, `${name}.js`),
+		join(DIST_COMPONENTS_DIR, `${flat}.js`),
 	]);
 	const classMap = stripCssImport(
 		normalizeStyleModule(js.content, name),
 		name,
 		js.path.endsWith('.module.js')
 	);
-	writeFileSync(join(DIST_COMPONENTS_DIR, `${name}.js`), classMap);
-	writeFileSync(join(DIST_COMPONENTS_DIR, `${name}.node.js`), classMap);
+	writeFileSync(join(DIST_COMPONENTS_DIR, `${flat}.js`), classMap);
+	writeFileSync(join(DIST_COMPONENTS_DIR, `${flat}.node.js`), classMap);
 
 	const declaration = readExisting([
 		join(TYPES_COMPONENTS_DIR, `${name}.module.css.d.ts`),
 	]);
 	writeFileSync(
-		join(DIST_COMPONENTS_DIR, `${name}.d.ts`),
+		join(DIST_COMPONENTS_DIR, `${flat}.d.ts`),
 		normalizeDeclaration(declaration.content)
 	);
 
@@ -204,6 +232,7 @@ for (const name of moduleNames) {
 		join(DIST_COMPONENTS_DIR, `${name}.module.js`),
 		join(DIST_COMPONENTS_DIR, `${name}.module.cjs`),
 		join(DIST_COMPONENTS_DIR, `${name}.cjs`),
+		...underSourceName,
 	]) {
 		if (existsSync(stalePath)) {
 			rmSync(stalePath);

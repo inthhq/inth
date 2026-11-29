@@ -1,10 +1,10 @@
 /**
  * Where each component's rules sit. Names are the flat files in
  * `dist/styles/components`: `consent-surface` is the prompt shell,
- * `consent-card`, `consent-banner` and `consent-drawer` its containers,
- * `consent-expand` the options Customize opens in place, `consent-dialog`
- * the consent dialog, `manager` the preference widget and `consent-gate`
- * the ConsentGate placeholder.
+ * `consent-card`, `prompt` (the Banner) and `consent-drawer` its
+ * containers, `consent-expand` the options Customize opens in place,
+ * `panel` the consent dialog, `manager` the preference widget and
+ * `consent-gate` the ConsentGate placeholder.
  *
  * `styles.css` holds the first-paint rules, then the rules of the sheets
  * that load later, in `LATER_SHEETS` order. The order matters where two
@@ -14,6 +14,31 @@
  * `generate-css-entrypoints.ts` fails the build when a component is in
  * none of the lists, so a new component needs a deliberate choice.
  */
+
+/**
+ * The file names content blockers drop, as the acceptance suite blocks them
+ * (`internals/fixtures/acceptance/src/examples.test.ts`).
+ */
+export const BLOCKED_FILE_NAME =
+	/(?:consent[-_](?:banner|dialog|widget|manager)|cookie[-_]banner)/iu;
+
+/**
+ * Flat file names for the CSS Modules whose source name content blockers
+ * match. A bundler can name a chunk after any module in it, so a class map
+ * built as `consent-dialog.js` reaches a page as `consent-dialog-<hash>.js`
+ * and is dropped, with every module that shares the chunk. The import paths
+ * keep the source names (`styles/components/consent-dialog`) through the
+ * `exports` in `package.json`.
+ */
+export const FLAT_NAMES: Record<string, string> = {
+	'consent-banner': 'prompt',
+	'consent-dialog': 'panel',
+};
+
+/** The source name of each flat file in `FLAT_NAMES`. */
+export const SOURCE_NAMES: Record<string, string> = Object.fromEntries(
+	Object.entries(FLAT_NAMES).map(([source, flat]) => [flat, source])
+);
 
 /**
  * Surfaces a first paint can show: the consent prompt in each container,
@@ -30,7 +55,7 @@ export const FIRST_PAINT_COMPONENTS = [
 	'panel-trigger',
 	'consent-surface',
 	'consent-card',
-	'consent-banner',
+	'prompt',
 	'consent-drawer',
 ] as const;
 
@@ -49,7 +74,7 @@ export const FIRST_PAINT_COMPONENTS = [
  * tokens ride in the `tokens` sheet, which every surface renders first.
  */
 export const SURFACE_SHEETS = {
-	banner: ['consent-banner'],
+	banner: ['prompt'],
 	button: ['button'],
 	card: ['consent-card'],
 	'consent-gate': ['consent-gate'],
@@ -82,7 +107,7 @@ export const LATER_SHEETS = {
 		'vendor-list',
 	],
 	expand: ['consent-expand'],
-	dialog: ['consent-dialog'],
+	dialog: ['panel'],
 } as const satisfies Record<string, readonly string[]>;
 
 /** Prefix of the IAB TCF components, which go into `iab/styles.css`. */
