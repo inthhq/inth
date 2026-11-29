@@ -201,6 +201,7 @@ import {
 } from './signals/gpc';
 import type { V2Transport, V2View, FetchLike } from './transport';
 import { ConsentRequestError, createV2Transport } from './transport';
+import { dropKeptInit, readKeptInit, writeKeptInit } from './kept-init';
 import type { SessionStatus, SessionView } from './view';
 import { commandKind, localActs, targetKey } from './wire-command.model';
 
@@ -792,6 +793,10 @@ interface Core {
 	view: PolicyView | null;
 	/** A manifest table's view: when the table stops holding (§3.10), or `null` when unbounded. */
 	viewValidUntil: string | null;
+	/** The last hosted `/init` answer and the clock offset it arrived with, kept for the next page once the visitor has a stored choice (D7). */
+	lastInit: { offsetMs: number; view: V2View } | null;
+	/** Whether `lastInit` is in storage. */
+	lastInitKept: boolean;
 	/** Bumped per `clear()`: a retry of an earlier clear's generation commit stops once a later clear runs. */
 	clearSeq: number;
 	/** Bumped each time a clear, this tab's or another's, resets the session. */
@@ -1496,6 +1501,8 @@ export const createConsentSession = function createConsentSession(
 		v3Void: false,
 		view: null,
 		viewValidUntil: null,
+		lastInit: null,
+		lastInitKept: false,
 		waiters: 0,
 		watching: false,
 	};
@@ -2379,6 +2386,8 @@ const writeRecordSoon = async function writeRecordSoon(
 			recompute(core, { persist: false });
 			prune(core, tx, persistAfter(core, tx, stored));
 		});
+		// The visitor's first stored choice: the next page may start from this answer (D7).
+		keepInit(core);
 	} catch (error) {
 		diagnostic(core, 'record-write-failed', error);
 	}
@@ -3816,6 +3825,60 @@ const applyInit = function applyInit(
 	}
 };
 
+const keptInitKey = (core: Core): string =>
+	`${core.options.backendURL ?? ''}|${core.property ?? ''}`;
+
+const hasStoredChoice = (core: Core): boolean =>
+	Object.keys(core.record.decisions).length > 0;
+
+/** Keeps the last `/init` answer in storage once the visitor has a stored choice (D7). */
+const keepInit = function keepInit(core: Core): void {
+	if (
+		core.lastInit === null ||
+		core.lastInitKept ||
+		core.test ||
+		!hasStoredChoice(core)
+	) {
+		return;
+	}
+	core.lastInitKept = true;
+	writeKeptInit(
+		core.store,
+		keptInitKey(core),
+		core.lastInit.view,
+		core.lastInit.offsetMs,
+		core.clock.wallMs()
+	);
+};
+
+/**
+ * A returning visitor's session starts from the answer the last page kept
+ * (D7), before `/init` answers: its view, and its clock on the server's
+ * timeline from the kept offset, so a consent that expired while the
+ * visitor was away is expired now. A copy past its `validUntil` is not
+ * used. Returns whether the session started from one.
+ */
+const startFromKeptInit = function startFromKeptInit(core: Core): boolean {
+	if (
+		core.transport === null ||
+		core.test ||
+		core.view !== null ||
+		!hasStoredChoice(core)
+	) {
+		return false;
+	}
+	const kept = readKeptInit(core.store, keptInitKey(core), core.clock.wallMs());
+	if (kept === undefined) {
+		return false;
+	}
+	applyInit(core, kept.view, false);
+	core.clock.anchor(
+		new Date(core.clock.wallMs() + kept.offsetMs).toISOString()
+	);
+	core.deadline = null;
+	return true;
+};
+
 /**
  * One `/init`. Only the latest request's answer is applied, so a slower
  * answer for an earlier age or language never replaces the view (§3.3).
@@ -3854,6 +3917,12 @@ const runInit = async function runInit(core: Core): Promise<boolean> {
 		return false;
 	}
 	applyInit(core, init);
+	core.lastInit = {
+		offsetMs: Date.parse(init.serverTime) - core.clock.wallMs(),
+		view: init,
+	};
+	core.lastInitKept = false;
+	keepInit(core);
 	core.initAge = age;
 	core.initLanguage = language;
 	return true;
@@ -4277,16 +4346,33 @@ const start = async function start(core: Core): Promise<void> {
 	const statePromise = startInitialStateFetch(core, external, withoutMirror);
 	// Without Web Locks a clear may be in IndexedDB that storage does not show (its tab died before writing it).
 	const epochRead = external ? Promise.resolve() : observeEpoch(core);
+	// A returning visitor's gates act on the last page's answer until this one's arrives (D7).
+	const kept = !external && startFromKeptInit(core);
+	if (kept) {
+		core.status = 'refreshing';
+		recompute(core);
+	}
 	try {
 		await runInit(core);
 		await epochRead;
 		// setAge() or setLanguage() while the first /init was in flight: gates wait for that answer.
 		await initForCurrentInputs(core);
 	} catch (error) {
-		core.status = 'failed';
-		reportInitFailure(core, error);
-		recompute(core);
-		return;
+		if (!kept || isPoliciesUnconfiguredError(error)) {
+			if (kept) {
+				// The project has no policies now: the kept answer is no policy to act on.
+				core.view = null;
+				core.viewValidUntil = null;
+				dropKeptInit(core.store);
+			}
+			core.status = 'failed';
+			reportInitFailure(core, error);
+			recompute(core);
+			return;
+		}
+		// An outage: the session stays on the kept answer.
+		diagnostic(core, 'init-failed', error);
+		await epochRead;
 	}
 	// The import runs once per subject: its restrictions persist with the record until the server answers them.
 	if (core.options.v3 && core.view && withoutMirror && !core.v3Void) {
