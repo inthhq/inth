@@ -464,6 +464,13 @@ export const surfaceRows = function surfaceRows(
 	}
 	const row = (control: SurfaceControl): SurfaceRow => {
 		const staged = draft?.get(control.id);
+		const parentStaged =
+			control.kind === 'operation-switch' &&
+			control.disabled !== true &&
+			control.parent !== undefined
+				? draft?.get(control.parent)
+				: undefined;
+		const effectiveStaged = staged ?? parentStaged;
 		const needsGuardian =
 			control.kind === 'consent-step' && control.actor === 'guardian';
 		const nested = (children.get(control.id) ?? []).map(row);
@@ -481,12 +488,13 @@ export const surfaceRows = function surfaceRows(
 				? operations.every((r) => r.checked)
 				: controlInitiallyChecked(control);
 		return {
-			checked: staged ?? shown,
+			checked: effectiveStaged ?? shown,
 			children: nested,
 			control,
 			disabled: control.disabled === true || needsGuardian,
 			needsGuardian,
-			unanswered: staged === undefined && control.value === 'unanswered',
+			unanswered:
+				effectiveStaged === undefined && control.value === 'unanswered',
 		};
 	};
 	return switches.filter((c) => c.kind === 'purpose-switch').map(row);

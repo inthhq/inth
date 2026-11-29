@@ -1759,12 +1759,26 @@ export const createSurfaceController = function createSurfaceController(
 						)
 						.map((c) => c.id)
 				: [control];
-		const initial = toggled ? controlInitiallyChecked(toggled) : undefined;
-		if (
-			initial !== undefined &&
-			value === initial &&
-			rows.every((id) => draft.has(id))
-		) {
+		// Toggling a purpose switch supersedes any earlier per-operation child
+		// overrides staged under it so children inherit the parent's new value.
+		if (toggled?.kind === 'purpose-switch') {
+			for (const c of controls) {
+				if (
+					c.kind === 'operation-switch' &&
+					c.parent === control &&
+					c.disabled !== true
+				) {
+					draft.delete(c.id);
+					stagedAt.delete(c.id);
+				}
+			}
+		}
+		const allReverting = rows.every((id) => {
+			const c = controls.find((item) => item.id === id);
+			const initial = c ? controlInitiallyChecked(c) : undefined;
+			return initial !== undefined && value === initial && draft.has(id);
+		});
+		if (allReverting) {
 			for (const id of rows) {
 				draft.delete(id);
 				stagedAt.delete(id);

@@ -112,7 +112,7 @@
 }
 
 .text {
-	margin-left: var(--inth-space-xs, 6px);
+	margin-inline-start: var(--inth-space-xs, 6px);
 	font-family: var(--inth-font-family, system-ui, sans-serif);
 	font-size: var(--inth-font-size-sm, 0.875rem);
 	font-weight: var(--inth-font-weight-medium, 500);

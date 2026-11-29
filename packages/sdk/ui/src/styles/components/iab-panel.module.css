@@ -368,7 +368,7 @@
 		gap: 0.5rem;
 		flex: 1;
 		min-width: 0;
-		text-align: left;
+		text-align: start;
 		background: transparent;
 		border: none;
 		cursor: pointer;
@@ -503,7 +503,7 @@
 
 	.examplesList {
 		margin: 0.375rem 0 0;
-		padding-left: 1rem;
+		padding-inline-start: var(--inth-space-md);
 		list-style-type: disc;
 	}
 
@@ -601,7 +601,7 @@
 		border: none;
 		cursor: pointer;
 		padding: 0;
-		text-align: left;
+		text-align: start;
 	}
 
 	.vendorName:hover {
@@ -669,7 +669,7 @@
 		gap: 0.5rem;
 		flex: 1;
 		min-width: 0;
-		text-align: left;
+		text-align: start;
 		background: transparent;
 		border: none;
 		cursor: pointer;
@@ -1040,7 +1040,7 @@
 		align-items: center;
 		justify-content: space-between;
 		min-width: 0;
-		text-align: left;
+		text-align: start;
 		background: transparent;
 		border: none;
 		cursor: pointer;
@@ -1121,9 +1121,9 @@
 		align-items: center;
 		gap: 0.25rem;
 		font-size: 0.75rem;
-		color: var(--iab-cd-primary-color);
+		color: var(--inth-primary-text, var(--iab-cd-primary-color));
 		text-decoration: none;
-		margin-right: 0.75rem;
+		margin-inline-end: calc(var(--inth-space-sm) * 1.5);
 	}
 
 	.vendorLink:hover {
@@ -1182,8 +1182,8 @@
 	.vendorPurposeItem {
 		font-size: 0.75rem;
 		color: var(--iab-cd-text-muted-color);
-		padding-left: 0.5rem;
-		border-left: 2px solid var(--iab-cd-border-color);
+		padding-inline-start: var(--inth-space-sm);
+		border-inline-start: 2px solid var(--iab-cd-border-color);
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -1376,11 +1376,11 @@
 	}
 
 	.customVendorItem {
-		border-left: 3px solid var(--iab-cd-primary-color);
+		border-inline-start: 3px solid var(--iab-cd-primary-color);
 	}
 
 	:global(.inth-dark) .customVendorItem {
-		border-left-color: var(--iab-cd-primary-color-dark);
+		border-inline-start-color: var(--iab-cd-primary-color-dark);
 	}
 
 	.customVendorPurposeSection {

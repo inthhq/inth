@@ -920,6 +920,12 @@ const SurfaceContent = ({
 		: copy.expanded;
 	/** Opens the options and says so. */
 	const open = () => {
+		// Notice delivery can transition `firstLayer` to `'none'` (and kernel
+		// `activeUI` to `'none'`) while the notice banner stays on screen;
+		// restore `'banner'` so `session.expand()` opens the options in place.
+		if (liveBanner && kernel.getSnapshot().activeUI === 'none') {
+			kernel.set.activeUI('banner');
+		}
 		session.expand();
 		session.announce(expandedText);
 	};
@@ -985,9 +991,12 @@ const SurfaceContent = ({
 				arriving.finish();
 			}
 		}
+		if (liveBanner && kernel.getSnapshot().activeUI === 'none') {
+			kernel.set.activeUI('banner');
+		}
 		session.expand();
 		session.announce(expandedText);
-	}, [panelReady, mayOpen, session, expandedText]);
+	}, [panelReady, mayOpen, liveBanner, kernel, session, expandedText]);
 	const warm = () => {
 		void optionsModule.preload();
 		warmDialogChunk();

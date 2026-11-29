@@ -186,6 +186,7 @@ export const auroraTheme: Theme = defineTheme({
 					'linear-gradient(135deg, #8b5cf6 0%, #6366f1 55%, #ec4899 130%)',
 				border: 'none',
 				boxShadow: '0 4px 16px rgba(124, 58, 237, 0.35)',
+				color: '#ffffff',
 			},
 		},
 	},

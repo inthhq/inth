@@ -109,7 +109,7 @@
 		font: inherit;
 		font-size: var(--vendor-list-name-size, var(--inth-font-size-sm));
 		line-height: var(--inth-line-height-tight);
-		text-align: left;
+		text-align: start;
 		cursor: pointer;
 	}
 
