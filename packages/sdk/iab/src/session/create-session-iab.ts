@@ -92,6 +92,24 @@ export interface CreateSessionIABOptions {
 	gvlUrl?: string;
 }
 
+/** What a save fixes at the click, before it waits for anything. */
+interface SaveClick {
+	/** When the visitor confirmed, on the page clock. */
+	at: number;
+	/** The visitor's selections as they stood, by revision. */
+	revision: number;
+	/** The session's clear count, `undefined` before it has a policy. */
+	resets: number | undefined;
+	/** Whether the save has to wait for the ad tech provider list. */
+	awaitingProviders: boolean;
+	/** The providers listed at the click, when the list was still loading. */
+	shownProviders: ReadonlySet<string> | null;
+}
+
+const CLEARED_MESSAGE = 'IAB action cancelled: consent was cleared.';
+const SELECTIONS_CHANGED_MESSAGE =
+	'IAB action cancelled: selections changed while loading ad tech providers.';
+
 const OUTSIDE_TCF_GVL: GlobalVendorList = {
 	features: {},
 	gvlSpecificationVersion: 3,
@@ -384,6 +402,8 @@ export const createSessionIAB = function createSessionIAB(
 	let confirmedTcString = '';
 	let confirmedAddtlConsent: string | undefined;
 	let pendingBlanket: 'accept' | 'reject' | null = null;
+	/** Bumped by every selection the visitor makes through the handle. */
+	let selectionRevision = 0;
 	let lastSyncKey = '';
 	let syncSeq = 0;
 	let saving = 0;
@@ -896,26 +916,36 @@ export const createSessionIAB = function createSessionIAB(
 		});
 	};
 
+	/**
+	 * `actionAt` is given only for a save that waited for the provider list:
+	 * the act then carries the click's time, as an early tap does. Any other
+	 * save is committed at once and the session stamps it on its own clock.
+	 */
 	const commitSessionAction = (
 		current: ConsentSession,
 		blanket: 'accept' | 'reject' | null,
 		customDraft: Map<string, boolean>,
-		record: V3AdapterRecord
+		record: V3AdapterRecord,
+		actionAt: number | undefined
 	) => {
+		const when = actionAt === undefined ? {} : { actionAt };
 		const controls = current.envelope?.controls ?? [];
 		if (blanket === 'accept' && controls.some((c) => c.kind === 'accept-all')) {
 			return current.press('accept-all', {
+				...when,
 				adapters: [record],
 				source: 'banner',
 			});
 		}
 		if (blanket === 'reject' && controls.some((c) => c.kind === 'reject-all')) {
 			return current.press('reject-all', {
+				...when,
 				adapters: [record],
 				source: 'banner',
 			});
 		}
 		return current.save({
+			...when,
 			adapters: [record],
 			draft: customDraft,
 			source: 'dialog',
@@ -939,6 +969,113 @@ export const createSessionIAB = function createSessionIAB(
 		return draft;
 	};
 
+	/** A selection made one by one: it ends a blanket choice. */
+	const touch = (): void => {
+		pendingBlanket = null;
+		selectionRevision += 1;
+	};
+
+	const sessionResets = (): number | undefined => session?.capture()?.resets;
+
+	const captureClick = (): SaveClick => {
+		const awaitingProviders =
+			!readySettled &&
+			Boolean(
+				(activeAdditionalConsent ?? options.additionalConsent)?.providers.length
+			);
+		return {
+			at: Date.now(),
+			awaitingProviders,
+			resets: sessionResets(),
+			revision: selectionRevision,
+			shownProviders: awaitingProviders
+				? new Set((adTechProviders ?? []).map(({ id }) => String(id)))
+				: null,
+		};
+	};
+
+	/** Whether consent was cleared, in this tab or another, since the click. */
+	const clearedSince = (click: SaveClick): boolean =>
+		click.resets !== undefined && sessionResets() !== click.resets;
+
+	/**
+	 * Whether a save still stands for what the visitor confirmed at the click.
+	 * A cleared session, or a selection changed while the provider list
+	 * loaded, is an error the caller hears. A selection changed at any other
+	 * time was superseded, and a newer save carries it: this one ends quietly.
+	 */
+	const stillConfirmed = (click: SaveClick): boolean => {
+		if (clearedSince(click)) {
+			throw new Error(CLEARED_MESSAGE);
+		}
+		if (selectionRevision === click.revision) {
+			return true;
+		}
+		if (click.awaitingProviders) {
+			throw new Error(SELECTIONS_CHANGED_MESSAGE);
+		}
+		return false;
+	};
+
+	/**
+	 * The AC string for a save. Providers that landed while the save waited
+	 * were never shown, so the visitor chooses for them on a later save.
+	 */
+	const additionalConsentAt = (
+		click: SaveClick,
+		purposeConsents: Readonly<Record<number, boolean>>
+	): string | undefined => {
+		if (!adTechProviders?.length) {
+			return undefined;
+		}
+		const consents = store.adTechProviderConsents ?? {};
+		const { shownProviders } = click;
+		if (shownProviders === null) {
+			return additionalConsentFor(consents, purposeConsents);
+		}
+		const shown = Object.fromEntries(
+			Object.entries(consents).filter(([id]) => shownProviders.has(id))
+		);
+		return Object.keys(shown).length > 0
+			? additionalConsentFor(shown, purposeConsents)
+			: undefined;
+	};
+
+	/**
+	 * Commits the save. On a refusal or an error the vendor check goes back
+	 * to what was confirmed before, and the caller hears why.
+	 */
+	const commitOrRestore = async (
+		current: ConsentSession,
+		blanket: 'accept' | 'reject' | null,
+		customDraft: Map<string, boolean>,
+		record: V3AdapterRecord,
+		click: SaveClick,
+		previousConfirmed: ConfirmedTcfSignals | null
+	): Promise<void> => {
+		const restore = (): void => {
+			confirmed = previousConfirmed;
+			updateVendorCheck();
+		};
+		let ok = false;
+		try {
+			({ ok } = await commitSessionAction(
+				current,
+				blanket,
+				customDraft,
+				record,
+				click.awaitingProviders ? click.at : undefined
+			));
+		} catch (error) {
+			restore();
+			throw error;
+		}
+		if (!ok) {
+			restore();
+			throw new Error('Unable to save IAB preferences.');
+		}
+	};
+
 	let unregisterControls: (() => void) | undefined;
 
 	const handle: IABHandle = {
@@ -947,6 +1084,7 @@ export const createSessionIAB = function createSessionIAB(
 				return;
 			}
 			pendingBlanket = 'accept';
+			selectionRevision += 1;
 			patchStore(
 				buildBlanketDraft(
 					narrowedGvl,
@@ -997,6 +1135,7 @@ export const createSessionIAB = function createSessionIAB(
 				return;
 			}
 			pendingBlanket = 'reject';
+			selectionRevision += 1;
 			patchStore(
 				buildBlanketDraft(
 					narrowedGvl,
@@ -1008,14 +1147,20 @@ export const createSessionIAB = function createSessionIAB(
 			);
 		},
 		async save() {
+			// The visitor confirmed now. The time, the selections and the
+			// providers listed are the click's, not those at the end of a wait.
+			const click = captureClick();
 			await readyPromise;
 			await activeSync;
 			if (disposed || !session || !narrowedGvl || !tcfAdapter) {
 				return;
 			}
+			if (!stillConfirmed(click)) {
+				return;
+			}
 			const blanket = pendingBlanket;
 			pendingBlanket = null;
-			const actionAt = Date.now();
+			const actionAt = click.at;
 			const consentData = buildConsentData();
 			const customDraft = buildCustomDraft(
 				session,
@@ -1046,12 +1191,14 @@ export const createSessionIAB = function createSessionIAB(
 				narrowedGvl,
 				tcConfig
 			);
-			const addtlConsent = adTechProviders?.length
-				? additionalConsentFor(
-						store.adTechProviderConsents ?? {},
-						saveConsentData.purposeConsents
-					)
-				: undefined;
+			const addtlConsent = additionalConsentAt(
+				click,
+				saveConsentData.purposeConsents
+			);
+			// Encoding is asynchronous: a clear or a new selection can land in it.
+			if (disposed || !stillConfirmed(click)) {
+				return;
+			}
 			const record: V3AdapterRecord = {
 				kind: 'iab-tcf',
 				nativeInput: addtlConsent ?? null,
@@ -1068,26 +1215,22 @@ export const createSessionIAB = function createSessionIAB(
 				// updated vendor check when gates change during the commit.
 				confirmed = toConfirmedSignals(saveConsentData);
 				updateVendorCheck();
-				let result: Awaited<ReturnType<typeof commitSessionAction>>;
-				try {
-					result = await commitSessionAction(
-						session,
-						blanket,
-						customDraft,
-						record
-					);
-				} catch (error) {
-					confirmed = previousConfirmed;
-					updateVendorCheck();
-					throw error;
-				}
-				if (!result.ok) {
-					confirmed = previousConfirmed;
-					updateVendorCheck();
-					throw new Error('Unable to save IAB preferences.');
-				}
+				await commitOrRestore(
+					session,
+					blanket,
+					customDraft,
+					record,
+					click,
+					previousConfirmed
+				);
 				if (disposed) {
 					return;
+				}
+				// Cleared while the commit was in flight: the session dropped
+				// what was sent before the clear, so nothing of it is published.
+				if (clearedSince(click)) {
+					resetToUnconfirmed(narrowedGvl);
+					throw new Error(CLEARED_MESSAGE);
 				}
 
 				const postNarrowed = narrowTCFConsentData(
@@ -1132,7 +1275,7 @@ export const createSessionIAB = function createSessionIAB(
 			}
 		},
 		setAdTechProviderConsent(id, value) {
-			pendingBlanket = null;
+			touch();
 			const key = String(id);
 			const current = store.adTechProviderConsents ?? {};
 			if (current[key] === value) {
@@ -1143,7 +1286,7 @@ export const createSessionIAB = function createSessionIAB(
 			});
 		},
 		setPurposeConsent(id, value) {
-			pendingBlanket = null;
+			touch();
 			patchStore({
 				purposeConsents: { ...store.purposeConsents, [id]: value },
 			});
@@ -1152,7 +1295,7 @@ export const createSessionIAB = function createSessionIAB(
 			if (value && CONSENT_ONLY_PURPOSES.includes(id)) {
 				return;
 			}
-			pendingBlanket = null;
+			touch();
 			patchStore({
 				purposeLegitimateInterests: {
 					...store.purposeLegitimateInterests,
@@ -1164,7 +1307,7 @@ export const createSessionIAB = function createSessionIAB(
 			if (!objected && CONSENT_ONLY_PURPOSES.includes(id)) {
 				return;
 			}
-			pendingBlanket = null;
+			touch();
 			const allowed = !objected;
 			const nextPurposes = {
 				...store.purposeLegitimateInterests,
@@ -1194,19 +1337,19 @@ export const createSessionIAB = function createSessionIAB(
 			});
 		},
 		setSpecialFeatureOptIn(id, value) {
-			pendingBlanket = null;
+			touch();
 			patchStore({
 				specialFeatureOptIns: { ...store.specialFeatureOptIns, [id]: value },
 			});
 		},
 		setVendorConsent(id, value) {
-			pendingBlanket = null;
+			touch();
 			patchStore({
 				vendorConsents: { ...store.vendorConsents, [String(id)]: value },
 			});
 		},
 		setVendorLegitimateInterest(id, value) {
-			pendingBlanket = null;
+			touch();
 			const key = String(id);
 			if (value) {
 				const custom = customVendors.find((v) => String(v.id) === key);
