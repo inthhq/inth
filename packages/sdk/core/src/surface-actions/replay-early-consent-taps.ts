@@ -15,7 +15,9 @@
  * That stops the script, waits for the runtime and the policy, and records
  * the visitor's choice at the time they tapped. A tap on a
  * banner for another model or prompt than the one that resolves is
- * dropped, and the banner shows again.
+ * dropped, and the banner shows again. So is a tap whose policy failed, or
+ * whose runtime did not start in time: once the banner shows again, the
+ * visitor answers it anew.
  */
 
 import type {
@@ -33,6 +35,9 @@ import type {
 	EarlyConsentTap,
 	EarlyConsentTapQueue,
 } from '../libs/page-globals';
+import { runFSM } from '../libs/run-fsm';
+import type { StateScope } from '../libs/run-fsm';
+import { createFSM } from '../vendor/xstate-fsm';
 import { contractTwoTap } from './contract-two-tap';
 import { optOutConsentSurface } from './opt-out';
 import { showConsentSurface } from './rules';
@@ -40,6 +45,15 @@ import { saveConsentSurface } from './save-consent-surface';
 
 /** How long a closed banner may take to leave the DOM before it shows. */
 const LEAVE_TIMEOUT_MS = 3000;
+
+/**
+ * How long the tapped banner stays hidden for a runtime that has not
+ * started. The adapter starts it in the same effect pass that mounts the
+ * banner, so this is the same bound a closed banner gets to leave: past
+ * it, the banner shows again rather than stay hidden for a runtime that
+ * may never start.
+ */
+const START_TIMEOUT_MS = LEAVE_TIMEOUT_MS;
 
 /**
  * The tap to replay: the last accept, reject or dismiss, which is what the
@@ -177,6 +191,58 @@ export interface EarlyConsentTapReplayOptions {
 }
 
 /**
+ * One replay of the early taps.
+ *
+ * - `capturing`: the inline script holds the taps.
+ * - `claimed`: the replay took them and waits for the runtime to start.
+ *   Bounded by {@link START_TIMEOUT_MS}.
+ * - `waiting`: the runtime started; the tap waits for the policy.
+ * - `applied`: the tap was recorded, or dropped for another policy.
+ * - `released`: the banner shows again and the tap is dropped: there was
+ *   none, the policy failed, or the runtime did not start in time.
+ *
+ * A banner that unmounts while the tap waits hands it back (`capturing`),
+ * so the next banner that mounts records it.
+ */
+const replayMachine = createFSM<
+	Record<string, never>,
+	| { type: 'claim'; tapped: boolean }
+	| { type: 'started' }
+	| { type: 'resolved' }
+	| { type: 'release' }
+	| { type: 'handBack' },
+	Record<'applied' | 'capturing' | 'claimed' | 'released' | 'waiting', unknown>
+>({
+	context: {},
+	initial: 'capturing',
+	states: {
+		applied: {},
+		capturing: {
+			on: {
+				claim: ({ event }) => ({
+					target: event.tapped ? 'claimed' : 'released',
+				}),
+			},
+		},
+		claimed: {
+			on: {
+				handBack: { target: 'capturing' },
+				release: { target: 'released' },
+				started: { target: 'waiting' },
+			},
+		},
+		released: {},
+		waiting: {
+			on: {
+				handBack: { target: 'capturing' },
+				release: { target: 'released' },
+				resolved: { target: 'applied' },
+			},
+		},
+	},
+});
+
+/**
  * Take over from `EARLY_CONSENT_TAP_SCRIPT`: stop capturing clicks and
  * record the tap the visitor made before the page hydrated.
  *
@@ -188,8 +254,9 @@ export interface EarlyConsentTapReplayOptions {
  * resolved, at the time of the tap, through the same surface actions a
  * hydrated banner uses. A policy that failed to resolve, or resolved to
  * another model or prompt than the banner showed, drops the tap and shows
- * the banner again. Without a script on the page, or after the taps were
- * recorded, it does nothing.
+ * the banner again, and so does a runtime that has not started within
+ * {@link START_TIMEOUT_MS}. Without a script on the page, or after the
+ * taps were recorded, it does nothing.
  *
  * @param kernel - The runtime's kernel.
  * @param options - Whether the runtime started, and the displayed
@@ -211,43 +278,64 @@ export const replayEarlyConsentTaps = (
 	queue?.stop?.();
 	const taps = queue?.taps ?? [];
 	const tap = pickTap(taps);
-	if (!tap) {
-		unhide(view);
-		return () => undefined;
-	}
-	const stops: (() => void)[] = [];
-	const settle = () => {
-		if (stops.length === 0 || !options.started()) {
-			return;
-		}
-		const snapshot = kernel.getSnapshot();
-		if (snapshot.policyPending || snapshot.userConsentPending === true) {
-			// A failed init shows no banner either way. Keep the tap for a
-			// retry that resolves the policy.
-			if (snapshot.resolution.status === 'failed') {
-				unhide(view);
-			}
-			return;
-		}
-		for (const stop of stops.splice(0)) {
-			stop();
-		}
-		apply(kernel, tap, view, options);
+	/**
+	 * Runs `check` now and after every commit and `init:applied` until the
+	 * state ends. Adopting a prefetch emits `init:applied`, and a resolved
+	 * `/v1/consent/init` commits a snapshot. The later checks run outside
+	 * the commit or event that announced them.
+	 */
+	const watch = (scope: StateScope, check: () => void) => {
+		const recheck = () => {
+			queueMicrotask(() => {
+				if (scope.active) {
+					check();
+				}
+			});
+		};
+		scope.onExit(kernel.subscribe(recheck));
+		scope.onExit(kernel.events.on('init:applied', recheck));
+		check();
 	};
-	// Either one tells us the runtime started: adopting a prefetch emits
-	// `init:applied`, and a resolved `/v1/consent/init` commits a snapshot. Outside the
-	// commit or event that announced it.
-	const recheck = () => queueMicrotask(settle);
-	stops.push(
-		kernel.subscribe(recheck),
-		kernel.events.on('init:applied', recheck)
-	);
-	settle();
-	return () => {
-		if (stops.length > 0) {
-			for (const stop of stops.splice(0)) {
-				stop();
+	const replay = runFSM(replayMachine, {
+		applied: () => {
+			if (tap) {
+				apply(kernel, tap, view, options);
 			}
+		},
+		claimed: (_snapshot, scope) => {
+			scope.setTimeout(() => {
+				replay.send({ type: 'release' });
+			}, START_TIMEOUT_MS);
+			watch(scope, () => {
+				if (options.started()) {
+					replay.send({ type: 'started' });
+				}
+			});
+		},
+		released: () => {
+			unhide(view);
+		},
+		waiting: (_snapshot, scope) => {
+			watch(scope, () => {
+				const snapshot = kernel.getSnapshot();
+				if (snapshot.resolution.status === 'failed') {
+					// A failed init shows no banner either way, and the banner
+					// shows again, so the visitor answers anew.
+					replay.send({ type: 'release' });
+				} else if (
+					!snapshot.policyPending &&
+					snapshot.userConsentPending !== true &&
+					!snapshot.experimentPending
+				) {
+					replay.send({ type: 'resolved' });
+				}
+			});
+		},
+	});
+	replay.send({ tapped: tap !== undefined, type: 'claim' });
+	return () => {
+		if (replay.matches('claimed', 'waiting')) {
+			replay.send({ type: 'handBack' });
 			host[EARLY_TAPS_WINDOW_KEY] = { taps };
 		}
 	};
