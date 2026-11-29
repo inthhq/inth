@@ -141,6 +141,37 @@ const distinctCustomVendors = function distinctCustomVendors(
 	return out;
 };
 
+/** Collisions already reported, so each logs once per page. */
+const reportedCollisions = new Set<string>();
+
+/**
+ * The custom vendors whose ids no registered vendor in `gvl` uses. A custom
+ * vendor and a registered one share the choice maps and the TC string's
+ * vendor vectors by id, so a custom vendor with a registered vendor's id is
+ * dropped: the registered vendor is the one a TCF signal can name.
+ */
+const withoutRegisteredIds = function withoutRegisteredIds(
+	customVendors: readonly NonIABVendor[],
+	gvl: GlobalVendorList
+): NonIABVendor[] {
+	const registered = gvl.vendors ?? {};
+	return customVendors.filter((vendor) => {
+		const id = String(vendor.id);
+		if (!Object.hasOwn(registered, id)) {
+			return true;
+		}
+		const key = `${id}:${vendor.name}`;
+		if (!reportedCollisions.has(key)) {
+			reportedCollisions.add(key);
+			// oxlint-disable-next-line no-console -- A site owner needs to see why their vendor is missing.
+			console.error(
+				`[inth] Custom vendor "${vendor.name}" (id ${id}) is ignored: the Global Vendor List has a registered vendor with id ${id}. Give each custom vendor an id no registered vendor uses, such as a string.`
+			);
+		}
+		return false;
+	});
+};
+
 const adTechProviderPurposes = (
 	providers: readonly AdTechProvider[] | undefined
 ): readonly number[] => (providers?.length ? AD_TECH_PROVIDER_PURPOSES : []);
@@ -373,7 +404,9 @@ export const createSessionIAB = function createSessionIAB(
 	options: CreateSessionIABOptions
 ): IABHandle {
 	const isServiceSpecific = resolveIsServiceSpecific(options.isServiceSpecific);
-	const customVendors = distinctCustomVendors(options.customVendors);
+	const declaredCustomVendors = distinctCustomVendors(options.customVendors);
+	/** The declared custom vendors, less any whose id a listed vendor uses. */
+	let customVendors = declaredCustomVendors;
 	const listeners = new Set<() => void>();
 
 	let disposed = false;
@@ -915,6 +948,19 @@ export const createSessionIAB = function createSessionIAB(
 		}
 
 		narrowedGvl = gvl;
+		const listedCustomVendors = withoutRegisteredIds(
+			declaredCustomVendors,
+			gvl
+		);
+		if (
+			listedCustomVendors.length !== customVendors.length ||
+			listedCustomVendors.some(
+				(vendor, index) => vendor !== customVendors[index]
+			)
+		) {
+			customVendors = listedCustomVendors;
+			patchStore({ customVendors });
+		}
 		// The vendor list is published before the provider list answers: a
 		// slow or failing provider list must not hold back the banner, the
 		// vendor list or the TC string.
