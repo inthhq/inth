@@ -21,7 +21,8 @@ const LEAVE_TIMEOUT_MS = 3000;
  * Stops the early-tap script and records its last decisive tap into the
  * session, or shows the banner again when there is none to record.
  *
- * @returns Stops waiting for the banner to close.
+ * @returns Stops waiting for the banner to close, and shows the hidden
+ * markup again.
  */
 export const replayEarlyTaps = function replayEarlyTaps(
 	controller: SurfaceController,
@@ -54,5 +55,9 @@ export const replayEarlyTaps = function replayEarlyTaps(
 		frame = view.requestAnimationFrame(check);
 	};
 	frame = view.requestAnimationFrame(check);
-	return () => view.cancelAnimationFrame(frame);
+	return () => {
+		view.cancelAnimationFrame(frame);
+		// The hide style must not outlive the wait it belongs to.
+		unhide();
+	};
 };
