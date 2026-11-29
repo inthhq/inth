@@ -44,6 +44,7 @@ import { watchRevocationReload } from '../modules/revocation-reload';
 import { createScriptLoader } from '../modules/script-loader';
 import { createWindowDebug } from '../modules/window-debug';
 import { hosted } from '../transports/mode';
+import { assembleConsentRuntime } from './assemble';
 import type {
 	ConsentRuntime,
 	ConsentRuntimeModules,
@@ -153,20 +154,53 @@ export const defaultRuntimeModules: ConsentRuntimeModules = {
 };
 
 /**
+ * Picks which runtime builder {@link createConsentRuntime} uses.
+ *
+ * - An explicit `contract` or a hosted backend (a `projectUrl` with no `mode`
+ *   or `mode: hosted()`, or a transport factory whose `kind` is `'hosted'`)
+ *   uses the policies session runtime, because the hosted backend answers in
+ *   schema 3.
+ * - Any other `mode` (`testing()`, `offline()`, `manifest()`, or a custom
+ *   transport factory) uses {@link assembleConsentRuntime} so local and custom
+ *   modes behave as before.
+ * - An unconfigured call with no `contract`, no `projectUrl`, and no transport
+ *   factory also goes to {@link assembleConsentRuntime}, where
+ *   `requireTransportFactory` throws the missing-`projectUrl` error when
+ *   enabled and preserves the lazy-rejecting disabled runtime when
+ *   `enabled: false`.
+ */
+const usesSessionRuntime = function usesSessionRuntime(
+	options: ConsentRuntimeOptions
+): boolean {
+	if (options.contract !== undefined) {
+		return true;
+	}
+	const { mode } = options;
+	if (typeof mode === 'function') {
+		return mode.kind === 'hosted';
+	}
+	if (mode && 'transport' in mode && mode.transport) {
+		return mode.transport.kind === 'hosted';
+	}
+	return options.projectUrl !== undefined;
+};
+
+/**
  * Creates a consent runtime: a kernel plus every opt-in module, wired.
  *
  * For a page-level host that configures once: the script tag, an Astro
  * page, a root layout sharing one runtime. It mounts
- * {@link defaultRuntimeModules}. A framework provider whose options follow
- * its props uses `createConsentProviderRuntime`, which adds `update()`, the
- * `enabled` toggle, a streamed `prefetch` and a choice of module loading.
+ * {@link defaultRuntimeModules}. Sites targeting a hosted backend (or passing
+ * an explicit `contract`) run on the policies session runtime; other modes
+ * (`testing()`, `offline()`, `manifest()`, custom transport factories) use
+ * the legacy runtime builder.
  *
  * Construction preserves the prepared server snapshot. Storage hydration and
  * browser privacy-signal activation happen on start.
  *
  * Nothing else happens until {@link ConsentRuntime.start} is called.
  *
- * @throws {Error} When the options select no transport factory.
+ * @throws {Error} When enabled with no `contract` and no transport factory (`projectUrl` or `mode`).
  *
  * @example
  * ```ts
@@ -184,5 +218,7 @@ export const defaultRuntimeModules: ConsentRuntimeModules = {
 export const createConsentRuntime = function createConsentRuntime(
 	options: WithProjectUrl<ConsentRuntimeOptions>
 ): ConsentRuntime {
-	return createSessionRuntimeWith(options, defaultRuntimeModules);
+	return usesSessionRuntime(options)
+		? createSessionRuntimeWith(options, defaultRuntimeModules)
+		: assembleConsentRuntime(options, defaultRuntimeModules);
 };
