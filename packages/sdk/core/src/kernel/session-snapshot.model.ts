@@ -824,7 +824,9 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 		registration: view?.registration ?? null,
 		restrictions: stable(current.restrictions, restrictionsOf(gates)),
 		revision: current.revision + 1,
-		scriptRegistry: view?.scriptRegistry ?? null,
+		scriptRegistry:
+			view?.scriptRegistry ??
+			(usingFirstPaint ? (firstPaint.scriptRegistry ?? null) : null),
 		session: sessionView && stable(current.session, sessionView),
 		signals: stable(current.signals, { gpc }),
 		subject: subjectOf(current.subject, session?.subjectId),
