@@ -15,7 +15,6 @@ const nextAppDirectories = [
 	'benchmarks/script-lifecycle-bench',
 	'benchmarks/tw3-test',
 	'benchmarks/tw4-test',
-	'apps/playground',
 ] as const;
 
 const nextAppFiles = nextAppDirectories.map(

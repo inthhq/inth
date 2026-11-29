@@ -1,1 +1,5 @@
-next-env.d.ts
+dist
+.output
+.nitro
+.tanstack
+node_modules
