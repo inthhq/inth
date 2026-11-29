@@ -354,7 +354,9 @@ export const createSessionGPP = function createSessionGPP(
 		return isValidCmpId(fromAdapter) ? fromAdapter : UNREGISTERED_CMP_ID;
 	};
 
-	if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+	const holdsStub =
+		typeof window !== 'undefined' && typeof document !== 'undefined';
+	if (holdsStub) {
 		initializeGPPStub();
 	}
 
@@ -518,9 +520,9 @@ export const createSessionGPP = function createSessionGPP(
 			unsubscribeKernelSession?.();
 			unsubscribeKernel?.();
 			unsubscribeTcf?.();
-			const owner = api.isInstalled();
 			api.destroy();
-			if (owner) {
+			// The stub stays while another handle still holds it.
+			if (holdsStub) {
 				destroyGPPStub();
 			}
 		},
