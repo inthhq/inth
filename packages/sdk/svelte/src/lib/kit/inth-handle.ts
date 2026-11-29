@@ -170,6 +170,9 @@ export const inthHandle = function inthHandle(
 		if (options.cookieName !== undefined) {
 			locals.cookieName = options.cookieName;
 		}
+		if (options.storageConfig !== undefined) {
+			locals.storageConfig = options.storageConfig;
+		}
 		if (building) {
 			locals.shared = true;
 		}

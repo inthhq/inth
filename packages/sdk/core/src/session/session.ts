@@ -88,7 +88,7 @@ import type {
 } from '../libs/experiment';
 import type { HasCondition } from '../libs/has';
 import { warnInDevelopment } from '../libs/is-production';
-import { toProperty } from '../libs/property.model';
+import { resolveProperty } from '../libs/property.model';
 import {
 	resolveStorageKeys,
 	STORAGE_KEY_V2,
@@ -587,10 +587,18 @@ export interface ConsentSessionOptions {
 	/**
 	 * Site host name or app ID this session reads and records under. In a
 	 * browser, defaults to the page's host name normalised as a property
-	 * (lower-case, without a trailing dot); outside a browser, defaults to
-	 * `null`. Pass `null` explicitly to ask for project-wide state.
+	 * (lower-case, without a trailing dot), or the shared cookie domain when
+	 * `sharedProperty` or `storageConfig` (`crossSubdomain` / `defaultDomain`)
+	 * covers the page's host; outside a browser, defaults to `null`. Pass
+	 * `null` explicitly to ask for project-wide state.
 	 */
 	property?: string | null;
+	/**
+	 * Shared cookie domain (for example `example.com` or `.example.com`) to
+	 * use as the session's property when the page's host is that domain or
+	 * under it. An explicit `property` still wins.
+	 */
+	sharedProperty?: string;
 	subjectId?: string;
 	/** Hex part of the build's `code-registration:` digest. */
 	registration?: string;
@@ -722,6 +730,8 @@ interface Core {
 	property: string | null;
 	/** True when `property` defaulted from the browser's host name, so an older `null` record carries over. */
 	defaultedProperty: boolean;
+	/** True when `property` came from a shared cookie domain covering this host. */
+	sharedProperty: boolean;
 	test: boolean;
 	clock: SessionClock;
 	uuid: () => string;
@@ -950,24 +960,29 @@ export interface StorageEventTarget {
 }
 /**
  * The property a session uses: an explicit `property` (including `null` for
- * project-wide) wins; omitted in a browser, defaults to the page's host name
- * normalised with `toProperty`; outside a browser, `null`.
+ * project-wide) wins; when a shared cookie domain is configured via
+ * `sharedProperty` or `storageConfig` (`crossSubdomain` / `defaultDomain`) and
+ * the page's host is that domain or under it, uses that domain; otherwise
+ * defaults in a browser to the page's host name normalised with `toProperty`;
+ * outside a browser, `null`.
  */
 const resolveSessionProperty = function resolveSessionProperty(
-	explicit: string | null | undefined
-): { defaultedFromHost: boolean; property: string | null } {
-	if (explicit !== undefined) {
-		return { defaultedFromHost: false, property: explicit };
-	}
+	explicit: string | null | undefined,
+	sharedProperty?: string,
+	storageConfig?: StorageConfig
+): {
+	defaultedFromHost: boolean;
+	property: string | null;
+	sharedDomain: boolean;
+} {
 	const hostname =
 		typeof window === 'undefined' ? undefined : window.location?.hostname;
-	if (!hostname) {
-		return { defaultedFromHost: false, property: null };
-	}
-	const normalized = toProperty(hostname);
-	return normalized === undefined
-		? { defaultedFromHost: false, property: null }
-		: { defaultedFromHost: true, property: normalized };
+	return resolveProperty({
+		hostname,
+		property: explicit,
+		sharedProperty,
+		storageConfig,
+	});
 };
 
 /** Whether a stored record's property matches this session (carrying over `null` when defaulted from host). */
@@ -975,9 +990,11 @@ const matchesSessionProperty = (
 	core: Core,
 	stored: string | null | undefined
 ): boolean =>
-	stored === undefined ||
-	stored === core.property ||
-	(stored === null && core.defaultedProperty);
+	core.sharedProperty
+		? stored === core.property
+		: stored === undefined ||
+			stored === core.property ||
+			(stored === null && core.defaultedProperty);
 
 /** This session's stream: its subject on its property (§3.7 rule 2). */
 const ownStream = (core: Core): string =>
@@ -1412,8 +1429,10 @@ export const createConsentSession = function createConsentSession(
 		setTimer,
 		store,
 	};
-	const { defaultedFromHost, property } = resolveSessionProperty(
-		sessionOptions.property
+	const { defaultedFromHost, property, sharedDomain } = resolveSessionProperty(
+		sessionOptions.property,
+		sessionOptions.sharedProperty,
+		sessionOptions.storageConfig
 	);
 	const cookieDomain = resolveSessionCookieDomain(sessionOptions);
 	const initial = initialIdentity(options.identityToken);
@@ -1535,6 +1554,7 @@ export const createConsentSession = function createConsentSession(
 		sentBodies: new Set(),
 		server: null,
 		serverDiscarded: false,
+		sharedProperty: sharedDomain,
 		staleRejections: 0,
 		stateConfirmed: true,
 		stateGen: 0,
@@ -4413,17 +4433,52 @@ const connectExternalIfConfigured = function connectExternalIfConfigured(
 	return core.externalPermissions !== null;
 };
 
+const readSharedRecordCookie = function readSharedRecordCookie(
+	core: Core
+): string | null {
+	if (core.options.cookie === null) {
+		return null;
+	}
+	if (core.cookie?.read) {
+		return core.cookie.read(core.recordKey)?.trim() ?? null;
+	}
+	if (core.options.cookie !== undefined) {
+		return null;
+	}
+	const doc = (globalThis as { document?: { cookie?: string } }).document;
+	return readCookieValueFromHeader(doc?.cookie, core.recordKey)?.trim() ?? null;
+};
+
+const sharedCookieNeedsStateFetch = function sharedCookieNeedsStateFetch(
+	core: Core,
+	withoutMirror: boolean
+): boolean {
+	if (!core.sharedProperty) {
+		return false;
+	}
+	const raw = readSharedRecordCookie(core);
+	if (raw === null || raw === '') {
+		return false;
+	}
+	if (withoutMirror) {
+		return true;
+	}
+	const read = readRecordV4Cookie(raw);
+	return read.kind !== 'read' || read.cookie.revision !== core.record.revision;
+};
+
 const needsInitialStateFetch = (
 	core: Core,
 	external: boolean,
 	withoutMirror: boolean
 ): boolean =>
 	!external &&
-	withoutMirror &&
 	core.transport !== null &&
-	(core.options.subjectId !== undefined ||
-		hasV3(core.options.v3) ||
-		(!core.minted && core.serverDiscarded));
+	((withoutMirror &&
+		(core.options.subjectId !== undefined ||
+			hasV3(core.options.v3) ||
+			(!core.minted && core.serverDiscarded))) ||
+		sharedCookieNeedsStateFetch(core, withoutMirror));
 
 const startInitialStateFetch = (
 	core: Core,

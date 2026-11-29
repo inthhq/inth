@@ -37,6 +37,7 @@ import type {
 import type { AllConsentNames } from '../consent/consent-types';
 import { resolveCookieDomain } from '../libs/cookie/resolve-cookie-domain';
 import type { HasCondition } from '../libs/has';
+import { sharedPropertyForConfig } from '../libs/property.model';
 import { serviceDeclaredIdsOf } from '../libs/vendors';
 import { pendingBootSnapshot } from '../runtime/pending-snapshot';
 import { registerContractTwoHas } from '../session/contract-two-has';
@@ -1276,6 +1277,9 @@ export const createSessionKernel = function createSessionKernel(
 				}
 			},
 			readGpc: config.session.readGpc ?? (() => privacySignals.gpc.active),
+			sharedProperty:
+				config.session.sharedProperty ??
+				sharedPropertyForConfig(config.session.storageConfig),
 			subjectId: pendingSubjectId ?? config.session.subjectId,
 			v3: { ...config.session.v3, ...pendingV3 },
 		};

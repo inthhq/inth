@@ -177,14 +177,27 @@ const buildFirstPaintOptions = function buildFirstPaintOptions(
 	if (experiment) {
 		common.experiment = experiment;
 	}
+	if (input.url) {
+		try {
+			common.hostname = new URL(input.url).hostname;
+		} catch {
+			// Fall back to the Host header.
+		}
+	}
 	if (language) {
 		common.language = language;
+	}
+	if (input.firstPaintInput?.property !== undefined) {
+		common.property = input.firstPaintInput.property;
 	}
 	if (input.firstPaintInput?.registration) {
 		common.registration = input.firstPaintInput.registration;
 	}
 	if (input.firstPaintInput?.state) {
 		common.state = input.firstPaintInput.state as VerifiedState;
+	}
+	if (options.storageConfig) {
+		common.storageConfig = options.storageConfig;
 	}
 	return common;
 };
