@@ -380,6 +380,13 @@ export interface SessionDismissal {
 
 export interface ConsentSession {
 	readonly status: SessionStatus;
+	/**
+	 * True while a start waits for the first answer to its state read about
+	 * a visitor the device holds no record of. The envelope then knows no
+	 * grant of theirs, so a surface holds its banner until this is false: the
+	 * read answered, failed or timed out. Retries after that do not count.
+	 */
+	readonly awaitingFirstState: boolean;
 	readonly contract: 1 | 2;
 	readonly policy: ClientPolicy | null;
 	readonly view: PolicyView | null;
@@ -840,6 +847,12 @@ interface Core {
 	legacyDecisions: StoredStateV4['decisions'];
 	stateConfirmed: boolean;
 	awaiting: Set<Scope>;
+	/**
+	 * The state read a start makes for a visitor it holds no record of:
+	 * `out` until its first attempt answers, fails or times out. Later
+	 * attempts do not set it back.
+	 */
+	firstStateAttempt: 'none' | 'out' | 'settled';
 	mirror: SessionState;
 	/** RequestIds of unconfirmed outbox acts applied in `mirror`. */
 	mirrorPending: readonly string[];
@@ -1405,6 +1418,7 @@ export const createConsentSession = function createConsentSession(
 		experimentStored: false,
 		experimentTheme,
 		externalPermissions,
+		firstStateAttempt: 'none',
 		flushing: null,
 		formatWording: options.formatWording ?? null,
 		gateInput: null,
@@ -4089,6 +4103,13 @@ const requestState = async function requestState(
 	try {
 		state = await core.transport.state(body);
 	} catch (error) {
+		// The envelope until now knew no grant of this visitor. Surfaces held
+		// their banner for this answer; they stop waiting, whatever a retry
+		// brings.
+		if (core.firstStateAttempt === 'out') {
+			core.firstStateAttempt = 'settled';
+			notify(core);
+		}
 		const retry = await handleStateCatch(
 			core,
 			scope,
@@ -4114,6 +4135,8 @@ const requestState = async function requestState(
 	} finally {
 		core.statePending -= 1;
 	}
+	// Answered: the commit below publishes the envelope the answer gives.
+	core.firstStateAttempt = 'settled';
 	if (seq !== core.stateSeq) {
 		diagnostic(core, 'state-superseded');
 		return;
@@ -4259,6 +4282,7 @@ const startInitialStateFetch = (
 	if (initialPersonFetch) {
 		core.awaiting.add('known-person');
 	}
+	core.firstStateAttempt = 'out';
 	return fetchState(core, initialPersonFetch ? 'known-person' : 'device');
 };
 
@@ -9272,6 +9296,9 @@ const facade = function facade(
 		},
 		as(next) {
 			return facade(core, next, 'known-person');
+		},
+		get awaitingFirstState() {
+			return core.status === 'pending' && core.firstStateAttempt === 'out';
 		},
 		canSave(options = {}) {
 			const policy = policyOf();
