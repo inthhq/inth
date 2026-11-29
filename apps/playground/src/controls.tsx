@@ -280,7 +280,9 @@ export const SetupPanel = ({ settings }: { settings: SandboxSettings }) => {
 					onChange={(type: ContainerType) =>
 						applyLayout(withType(layout, type))
 					}
-					options={CONTAINER_TYPES.map(([id, label]) => ({ id, label }))}
+					options={CONTAINER_TYPES.filter(
+						([id]) => !(settings.iab && id === 'pill')
+					).map(([id, label]) => ({ id, label }))}
 					testId="setup-container"
 					value={layout.type}
 				/>

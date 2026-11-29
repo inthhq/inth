@@ -268,12 +268,18 @@ export const collectPolicySurfaceRuleIssues =
 		rule: { model: string; prompt: string },
 		path = 'surface'
 	): string[] {
-		if (surface.blocking === 'required' && !canPolicyBlock(rule)) {
-			return [
-				`${path}.blocking "required" needs prompt "choice" outside the opt-out model, received model "${rule.model}" and prompt "${rule.prompt}"`,
-			];
+		const issues: string[] = [];
+		if (surface.container?.type === 'pill' && rule.model === 'iab') {
+			issues.push(
+				`${path}.container "pill" cannot be used with model "iab"; use card, banner, or drawer`
+			);
 		}
-		return [];
+		if (surface.blocking === 'required' && !canPolicyBlock(rule)) {
+			issues.push(
+				`${path}.blocking "required" needs prompt "choice" outside the opt-out model, received model "${rule.model}" and prompt "${rule.prompt}"`
+			);
+		}
+		return issues;
 	};
 
 const canonicalContainer = function canonicalContainer(

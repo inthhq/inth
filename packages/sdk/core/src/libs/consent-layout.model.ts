@@ -114,6 +114,7 @@ export interface ConsentLayoutDiagnostic {
 	code:
 		| 'invalid-container'
 		| 'center-unavailable'
+		| 'pill-unavailable'
 		| 'blocking-forbidden'
 		| 'blocking-required'
 		| 'edge-style-ignored'
@@ -245,10 +246,19 @@ type NormalizedContainer = ReturnType<typeof normalizeContainer>;
  */
 const placeContainer = function placeContainer(
 	container: NormalizedContainer,
+	model: PolicyRuleModel,
 	blockable: boolean,
 	viewport: ConsentViewport,
 	diagnostics: ConsentLayoutDiagnostic[]
 ): NormalizedContainer {
+	if (container.type === 'pill' && model === 'iab') {
+		diagnostics.push({
+			code: 'pill-unavailable',
+			message:
+				'A pill layout cannot hold IAB TCF disclosures; using a banner on the same edge.',
+		});
+		return { edge: container.edge, type: 'banner' };
+	}
 	if (
 		container.type === 'card' &&
 		container.position === 'center' &&
@@ -383,6 +393,7 @@ export const resolveLayout = function resolveLayout(
 	const blockable = canBlock(input.prompt, input.model, constraint);
 	const container = placeContainer(
 		normalizeContainer(input.container, diagnostics),
+		input.model,
 		blockable,
 		input.viewport ?? 'desktop',
 		diagnostics

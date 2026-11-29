@@ -17,6 +17,7 @@ import {
 	POSITIONS,
 	withType,
 } from '../layout';
+import type { Layout } from '../layout';
 import {
 	gpcWords,
 	linksOf,
@@ -190,6 +191,11 @@ const useFrameSandbox = function useFrameSandbox(
 const EMPTY_DISABLED: readonly never[] = [];
 const PREVIEW_OPENED_AT = new Date().toISOString();
 
+const nextIabPatch = (nextIab: boolean, layout: Layout) =>
+	nextIab && layout.type === 'pill'
+		? { iab: true, layout: withType(layout, 'banner') }
+		: { iab: nextIab };
+
 const Control = <T extends string>({
 	label,
 	hint,
@@ -219,6 +225,71 @@ const Control = <T extends string>({
 		/>
 		{hint ? <span className="text-text-sub-600 text-xs">{hint}</span> : null}
 	</div>
+);
+
+const LayoutControls = ({
+	iab,
+	layout,
+	onLayoutChange,
+	onTypeChange,
+}: {
+	iab: boolean;
+	layout: Layout;
+	onLayoutChange: (patch: Partial<Layout>) => void;
+	onTypeChange: (type: Layout['type']) => void;
+}) => (
+	<section
+		className="grid gap-3 border-t border-(--rule) pt-3"
+		data-testid="showcase-layout"
+	>
+		<Control
+			disabled={iab ? ['pill'] : EMPTY_DISABLED}
+			hint={iab ? 'Pill is not available with IAB TCF 2.4.' : undefined}
+			label="Prompt layout"
+			onChange={onTypeChange}
+			options={CONTAINER_TYPES}
+			testId="showcase-container"
+			value={layout.type}
+		/>
+		<Control
+			label="Position"
+			onChange={(position) => onLayoutChange({ position })}
+			options={POSITIONS[layout.type]}
+			testId="showcase-position"
+			value={layout.position}
+		/>
+		<div className="grid grid-cols-3 gap-2">
+			<Control
+				disabled={alwaysInset(layout) ? ['flush'] : EMPTY_DISABLED}
+				label="Edges"
+				onChange={(edgeStyle) => onLayoutChange({ edgeStyle })}
+				options={EDGE_STYLES}
+				testId="showcase-edge"
+				value={alwaysInset(layout) ? 'inset' : layout.edgeStyle}
+			/>
+			<Control
+				disabled={centred(layout) ? ['off'] : EMPTY_DISABLED}
+				label="Block"
+				onChange={(value) => onLayoutChange({ block: value === 'on' })}
+				options={[
+					['off', 'Off'],
+					['on', 'On'],
+				]}
+				testId="showcase-block"
+				value={blocksPage(layout) ? 'on' : 'off'}
+			/>
+			<Control
+				label="Close ×"
+				onChange={(value) => onLayoutChange({ close: value === 'on' })}
+				options={[
+					['off', 'Off'],
+					['on', 'On'],
+				]}
+				testId="showcase-close"
+				value={layout.close ? 'on' : 'off'}
+			/>
+		</div>
+	</section>
 );
 
 const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
@@ -723,7 +794,9 @@ export const LivePreviewPage = () => {
 							</label>
 							<Control
 								label="IAB TCF"
-								onChange={(value) => set({ iab: value === 'on' })}
+								onChange={(value) =>
+									set(nextIabPatch(value === 'on', state.layout))
+								}
 								options={[
 									['off', 'Off'],
 									['on', 'On'],
@@ -733,62 +806,14 @@ export const LivePreviewPage = () => {
 							/>
 						</div>
 
-						<section
-							className="grid gap-3 border-t border-(--rule) pt-3"
-							data-testid="showcase-layout"
-						>
-							<Control
-								label="Prompt layout"
-								onChange={(type) =>
-									set({ layout: withType(state.layout, type) })
-								}
-								options={CONTAINER_TYPES}
-								testId="showcase-container"
-								value={state.layout.type}
-							/>
-							<Control
-								label="Position"
-								onChange={(position) => setLayout({ position })}
-								options={POSITIONS[state.layout.type]}
-								testId="showcase-position"
-								value={state.layout.position}
-							/>
-							<div className="grid grid-cols-3 gap-2">
-								<Control
-									disabled={alwaysInset(state.layout) ? ['flush'] : []}
-									label="Edges"
-									onChange={(edgeStyle) => setLayout({ edgeStyle })}
-									options={EDGE_STYLES}
-									testId="showcase-edge"
-									value={
-										alwaysInset(state.layout)
-											? 'inset'
-											: state.layout.edgeStyle
-									}
-								/>
-								<Control
-									disabled={centred(state.layout) ? ['off'] : []}
-									label="Block"
-									onChange={(value) => setLayout({ block: value === 'on' })}
-									options={[
-										['off', 'Off'],
-										['on', 'On'],
-									]}
-									testId="showcase-block"
-									value={blocksPage(state.layout) ? 'on' : 'off'}
-								/>
-								<Control
-									label="Close ×"
-									onChange={(value) => setLayout({ close: value === 'on' })}
-									options={[
-										['off', 'Off'],
-										['on', 'On'],
-									]}
-									testId="showcase-close"
-									value={state.layout.close ? 'on' : 'off'}
-								/>
-							</div>
-						</section>
+						<LayoutControls
+							iab={state.iab}
+							layout={state.layout}
+							onLayoutChange={setLayout}
+							onTypeChange={(type) =>
+								set({ layout: withType(state.layout, type) })
+							}
+						/>
 
 						<WhatApplies live={live} />
 					</aside>
