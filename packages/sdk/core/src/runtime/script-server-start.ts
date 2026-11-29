@@ -20,11 +20,9 @@ import type {
 	FirstPaintPayload,
 } from '../consent-kernel.model';
 import { allConsentNames } from '../consent/consent-types';
-import type { AllConsentNames } from '../consent/consent-types';
 import { accountOrderingTime } from '../kernel/account-layer';
 import type { AccountConsentLayer } from '../kernel/account-layer';
 import type { StorageConfig } from '../libs/cookie/cookie.model';
-import type { HasCondition } from '../libs/has';
 import {
 	ENDED_RENDERS_KEY,
 	LOADER_RAN_KEY,
@@ -45,9 +43,11 @@ import {
 	v3RecordNames,
 } from '../libs/storage-keys';
 import { vendorAxisActive } from '../libs/vendors';
-import { loaderRuleOf } from '../modules/catalogue-rule';
-import type { GateDeclaration, LoaderRule } from '../modules/gate-key';
-import { declarationGate } from '../modules/gate-key';
+import {
+	firstPaintGateView,
+	firstPaintScriptGate,
+	isFirstPaintScriptOpen,
+} from '../modules/first-paint-gate';
 import {
 	deniedVendorIds,
 	evaluateConsent,
@@ -681,8 +681,6 @@ const startsFor = function startsFor(
 	return { preludes: [...preludes], startedKeys, starts };
 };
 
-const OPEN_GATE = { nextChangeAt: null, open: true, reasons: [] } as const;
-
 /**
  * Inline code setting `z()` true when the browser holds something the
  * contract-2 render did not read: another record v4 cookie value, a GPC
@@ -706,52 +704,6 @@ const contractTwoCheck = function contractTwoCheck(
 	return `var K=${inlineJSON(paint.cookie.name)},P=${inlineJSON(paint.cookie.value)},D=${inlineJSON(deadline)},Q=${inlineJSON(v3)},H=${STORED_NAMES_CHECK},z=function(){${gpc}if(D!==null&&!(Date.now()<D))return true;try{for(var a=document.cookie.split(/;\\s*/),j=0,v=null;j<a.length;j++){var m=a[j].indexOf('=');if(a[j].slice(0,m)===K)v=a[j].slice(m+1)}if(v!==P)return true}catch(x){return true}if(P!==null)return false;try{if(localStorage.getItem(K)!==null)return true}catch(x){}return H(Q)};if(z())return;`;
 };
 
-const isFirstPaintGateKeyOpen = (
-	open: ReadonlySet<string>,
-	operations: ReadonlySet<string>,
-	purpose: string
-): boolean => {
-	if (!(allConsentNames as readonly string[]).includes(purpose)) {
-		return false;
-	}
-	const siteKey = `site-${purpose}`;
-	const key = operations.has(siteKey) ? siteKey : `purpose:${purpose}`;
-	return open.has(key);
-};
-
-const isFirstPaintConditionOpen = (
-	condition: HasCondition<AllConsentNames>,
-	open: ReadonlySet<string>,
-	operations: ReadonlySet<string>
-): boolean => {
-	if (typeof condition === 'string') {
-		return isFirstPaintGateKeyOpen(open, operations, condition);
-	}
-	if (typeof condition !== 'object' || condition === null) {
-		return false;
-	}
-	if ('and' in condition) {
-		const parts = Array.isArray(condition.and)
-			? condition.and
-			: [condition.and];
-		return (
-			parts.length > 0 &&
-			parts.every((part) => isFirstPaintConditionOpen(part, open, operations))
-		);
-	}
-	if ('or' in condition) {
-		const parts = Array.isArray(condition.or) ? condition.or : [condition.or];
-		return (
-			parts.length > 0 &&
-			parts.some((part) => isFirstPaintConditionOpen(part, open, operations))
-		);
-	}
-	if ('not' in condition) {
-		return !isFirstPaintConditionOpen(condition.not, open, operations);
-	}
-	return false;
-};
-
 /**
  * Contract 2: starts scripts with `alwaysLoad` or whose declaration's gate is
  * open at first paint, matching the loader's rule while passing the real
@@ -772,42 +724,10 @@ const contractTwoStartPlan = function contractTwoStartPlan(
 		return nothingStarted(renderId);
 	}
 	const failedPredicates = new Set<Script>();
-	const openSet = new Set(paint.open);
-	const operationsSet = new Set(paint.operations);
-	const view = {
-		gates: new Map(paint.open.map((key) => [key, OPEN_GATE])),
-		policy: {
-			engine: '',
-			operations: paint.operations.map((key) => ({
-				key,
-				purposes: [],
-				service: null,
-			})),
-		},
-	};
-	// No native signal adapter runs on the server, so a catalogue `anyOf` reads as `allOf`.
-	const loaderRule = (script: Script): LoaderRule | undefined => {
-		const load = loaderRuleOf(script);
-		return load && 'anyOf' in load ? { allOf: load.anyOf } : load;
-	};
-	const declaration = (script: Script): GateDeclaration => ({
-		alwaysLoad: script.alwaysLoad,
-		category: script.category,
-		load: loaderRule(script),
-		operation: script.operation,
-		purpose: script.purpose,
-		service: script.service,
-		vendor: script.vendor,
-	});
-	const treeHas = (condition: HasCondition<AllConsentNames>): boolean =>
-		isFirstPaintConditionOpen(condition, openSet, operationsSet);
+	const view = firstPaintGateView(paint);
 	const scripts = serverStartCandidates(options, failedPredicates).flatMap(
 		(script) => {
-			const hasConsent = declarationGate(
-				declaration(script),
-				view,
-				treeHas
-			).open;
+			const hasConsent = firstPaintScriptGate(script, view).open;
 			return script.alwaysLoad === true || hasConsent
 				? [{ hasConsent, script }]
 				: [];
@@ -1095,61 +1015,32 @@ const firstPaintV3NamesFor = (
 	return [custom, ...FIRST_PAINT_DEFAULT_V3_STORAGE_NAMES];
 };
 
-const isScriptOpenForFirstPaint = (
-	script: Script,
-	paint: FirstPaintPayload
-): boolean => {
-	if (script.alwaysLoad === true) {
-		return true;
-	}
-	const open = new Set(paint.open);
-	const operations = new Set(paint.operations);
-	const service = script.service ?? script.vendor;
-	if (service !== undefined) {
-		const key =
-			script.operation === undefined
-				? service
-				: `${service}/${script.operation}`;
-		return open.has(key);
-	}
-	const purpose =
-		script.purpose ??
-		(typeof script.category === 'string' ? script.category : undefined) ??
-		(script.alwaysLoad && script.category === undefined
-			? 'necessary'
-			: undefined);
-	if (purpose !== undefined) {
-		return isFirstPaintGateKeyOpen(open, operations, purpose);
-	}
-	if (script.category && typeof script.category === 'object') {
-		return isFirstPaintConditionOpen(script.category, open, operations);
-	}
-	return false;
-};
-
 const firstPaintScriptsNeedEngine = (
 	scripts: readonly Script[] | undefined,
 	paint: FirstPaintPayload,
 	serverStart: boolean,
 	plainStart: boolean,
 	started: (script: Script) => boolean
-): boolean =>
-	Boolean(
-		scripts?.some((script) =>
-			isScriptOpenForFirstPaint(script, paint)
-				? FIRST_PAINT_SERVER_STARTED_ENGINE_FIELDS.some(
-						(field) => script[field] !== undefined && script[field] !== false
-					) ||
-					(!(
-						serverStart &&
-						script.serverStart &&
-						script.src &&
-						started(script)
-					) &&
-						!(plainStart && isFirstPaintPlainScript(script)))
-				: firstPaintObservesConsent(script)
-		)
+): boolean => {
+	if (!scripts?.length) {
+		return false;
+	}
+	const view = firstPaintGateView(paint);
+	return scripts.some((script) =>
+		isFirstPaintScriptOpen(script, view)
+			? FIRST_PAINT_SERVER_STARTED_ENGINE_FIELDS.some(
+					(field) => script[field] !== undefined && script[field] !== false
+				) ||
+				(!(
+					serverStart &&
+					script.serverStart &&
+					script.src &&
+					started(script)
+				) &&
+					!(plainStart && isFirstPaintPlainScript(script)))
+			: firstPaintObservesConsent(script)
 	);
+};
 
 /** @internal */
 export interface FirstPaintStoredChoiceCheckOptions {

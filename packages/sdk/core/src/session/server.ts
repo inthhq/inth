@@ -796,6 +796,7 @@ export const firstPaintPayload = function firstPaintPayload(
 		nextChangeAt,
 		open,
 		operations: paint.policy.operations.map((op) => op.key),
+		registration: paint.init.resolution.registration,
 		surface: firstPaintSurfaceOf(paint),
 	};
 	if (paint.experiment) {

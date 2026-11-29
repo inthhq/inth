@@ -98,6 +98,11 @@ export type {
 	FirstPaintSurfaceData,
 } from '../consent-kernel.model';
 export {
+	firstPaintGateView,
+	firstPaintScriptGate,
+	isFirstPaintScriptOpen,
+} from '../modules/first-paint-gate';
+export {
 	firstPaintGates,
 	firstPaintPolicy,
 	firstPaintSurfaceOf,

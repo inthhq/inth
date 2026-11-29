@@ -259,6 +259,8 @@ export const applyFirstPaintToSnapshot = function applyFirstPaintToSnapshot(
 		policy,
 		policyPending: false,
 		promptRequirement,
+		registration:
+			paint.payload.registration ?? paint.init.resolution.registration,
 		scriptRegistry: paint.init.scriptRegistry ?? base.scriptRegistry,
 		signals: Object.freeze({ gpc: paint.payload.gpc }),
 		wording: paint.init.wording,

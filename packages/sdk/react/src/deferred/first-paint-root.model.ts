@@ -1,14 +1,11 @@
-import type {
-	AllConsentNames,
-	HasCondition,
-	KernelOverrides,
-	StorageConfig,
-} from '@inth/sdk/engine';
+import type { KernelOverrides, StorageConfig } from '@inth/sdk/engine';
 import type { Script } from '@inth/sdk/modules/script-loader';
 import type { RuntimeContract } from '@inth/sdk/runtime';
 import {
 	createManifestTransport,
 	createV2Transport,
+	firstPaintGateView,
+	isFirstPaintScriptOpen,
 	policyPacks,
 } from '@inth/sdk/session';
 import type {
@@ -32,14 +29,6 @@ import { createSessionTestingTransport } from '@inth/sdk/testing';
  */
 import type { InthProviderMode } from '../provider';
 
-const PURPOSES: readonly AllConsentNames[] = [
-	'necessary',
-	'functionality',
-	'experience',
-	'measurement',
-	'marketing',
-];
-
 const TEST_RECORD_V4_KEY = 'inth_test_v4';
 
 const DEFAULT_V3_STORAGE_NAMES = [
@@ -57,85 +46,6 @@ const v3NamesFor = (storageConfig: StorageConfig | undefined): string[] => {
 		return [...DEFAULT_V3_STORAGE_NAMES];
 	}
 	return [custom, ...DEFAULT_V3_STORAGE_NAMES];
-};
-
-const isGateKeyOpen = (
-	open: ReadonlySet<string>,
-	operations: ReadonlySet<string>,
-	purpose: string
-): boolean => {
-	if (!(PURPOSES as readonly string[]).includes(purpose)) {
-		return false;
-	}
-	const siteKey = `site-${purpose}`;
-	const key = operations.has(siteKey) ? siteKey : `purpose:${purpose}`;
-	return open.has(key);
-};
-
-const isConditionOpen = (
-	condition: HasCondition<AllConsentNames>,
-	open: ReadonlySet<string>,
-	operations: ReadonlySet<string>
-): boolean => {
-	if (typeof condition === 'string') {
-		return isGateKeyOpen(open, operations, condition);
-	}
-	if (typeof condition !== 'object' || condition === null) {
-		return false;
-	}
-	if ('and' in condition) {
-		const parts = Array.isArray(condition.and)
-			? condition.and
-			: [condition.and];
-		return (
-			parts.length > 0 &&
-			parts.every((part) => isConditionOpen(part, open, operations))
-		);
-	}
-	if ('or' in condition) {
-		const parts = Array.isArray(condition.or) ? condition.or : [condition.or];
-		return (
-			parts.length > 0 &&
-			parts.some((part) => isConditionOpen(part, open, operations))
-		);
-	}
-	if ('not' in condition) {
-		return !isConditionOpen(condition.not, open, operations);
-	}
-	return false;
-};
-
-/** Whether `script` should run at first paint (no global registration needed). */
-const isScriptOpenAtFirstPaint = (
-	script: Script,
-	paint: FirstPaintPayload
-): boolean => {
-	if (script.alwaysLoad === true) {
-		return true;
-	}
-	const open = new Set(paint.open);
-	const operations = new Set(paint.operations);
-	const service = script.service ?? script.vendor;
-	if (service !== undefined) {
-		const key =
-			script.operation === undefined
-				? service
-				: `${service}/${script.operation}`;
-		return open.has(key);
-	}
-	const purpose =
-		script.purpose ??
-		(typeof script.category === 'string' ? script.category : undefined) ??
-		(script.alwaysLoad && script.category === undefined
-			? 'necessary'
-			: undefined);
-	if (purpose !== undefined) {
-		return isGateKeyOpen(open, operations, purpose);
-	}
-	if (script.category && typeof script.category === 'object') {
-		return isConditionOpen(script.category, open, operations);
-	}
-	return false;
 };
 
 type PersistenceOption =
@@ -298,9 +208,8 @@ export const shouldPreloadScriptLoader = function shouldPreloadScriptLoader(
 	) {
 		return false;
 	}
-	return options.scripts.some((script) =>
-		isScriptOpenAtFirstPaint(script, options.firstPaint as FirstPaintPayload)
-	);
+	const view = firstPaintGateView(options.firstPaint);
+	return options.scripts.some((script) => isFirstPaintScriptOpen(script, view));
 };
 
 export interface StreamedStateResolution {

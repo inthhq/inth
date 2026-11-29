@@ -191,6 +191,8 @@ export interface FirstPaintPayload {
 	>;
 	/** Every operation the policy declares, so a declaration finds its gate key. */
 	readonly operations: readonly string[];
+	/** `/init`'s code registration (`'known'`, `'unknown'` or `'none'`). */
+	readonly registration?: 'known' | 'unknown' | 'none';
 	/** The record v4 cookie the render read; a later value means the browser holds newer acts. */
 	readonly cookie: { readonly name: string; readonly value: string | null };
 	/** Whether the page request carried `Sec-GPC`. */

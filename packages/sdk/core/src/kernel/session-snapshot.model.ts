@@ -824,7 +824,9 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 		policyPending,
 		privacySignals: input.privacySignals,
 		promptRequirement: PROMPTS[firstLayer],
-		registration: view?.registration ?? null,
+		registration:
+			view?.registration ??
+			(usingFirstPaint ? (firstPaint.registration ?? null) : null),
 		restrictions: stable(current.restrictions, restrictionsOf(gates)),
 		revision: current.revision + 1,
 		scriptRegistry:
