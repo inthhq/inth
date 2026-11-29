@@ -1,5 +1,7 @@
 import type { ConsentSnapshot, PresentationAction } from '@inth/sdk-core';
 import type { ConsentRuntimeIABHandle } from '@inth/sdk-core/runtime';
+import { createFSM, runFSM } from '@inth/sdk-core/runtime/fsm';
+import type { StateScope } from '@inth/sdk-core/runtime/fsm';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk-core/runtime/page-globals';
 import {
 	resolveIABBannerCopy,
@@ -23,6 +25,83 @@ import {
 	isIabActive,
 	readIabState,
 } from './iab-state-source';
+
+/**
+ * How long the surface waits for the IAB module to be ready before it
+ * shows the load error. The same limit the script tag gives its part files
+ * (`PART_LOAD_TIMEOUT_MS`). A vendor list that arrives later still shows.
+ */
+const IAB_READY_TIMEOUT_MS = 10_000;
+
+/**
+ * Whether the IAB module behind `handle` has its vendor list.
+ *
+ * - `idle`: before the first watch.
+ * - `loading`: waits for `handle` to be ready, up to
+ *   {@link IAB_READY_TIMEOUT_MS}. The surface says "Loading".
+ * - `ready`: the vendor list is in.
+ * - `failed`: the module failed, or was ready without a vendor list. The
+ *   surface shows the load error until a vendor list arrives; watching the
+ *   same handle again tries once more.
+ * - `disposed`: nothing runs.
+ *
+ * Each state ends when `handle` changes, so a wait for an older handle, or
+ * one a retry replaced, can no longer change the phase.
+ */
+const readinessMachine = createFSM<
+	{ handle: ConsentRuntimeIABHandle | null },
+	| { type: 'watch'; handle: ConsentRuntimeIABHandle | null }
+	| { type: 'gvl' }
+	| { type: 'fail' }
+	| { type: 'dispose' },
+	Record<'disposed' | 'failed' | 'idle' | 'loading' | 'ready', unknown>
+>({
+	context: { handle: null },
+	initial: 'idle',
+	states: {
+		disposed: {},
+		failed: {
+			on: {
+				dispose: { target: 'disposed' },
+				gvl: { target: 'ready' },
+				// The same handle again retries; `whenReady()` sets up again.
+				watch: ({ event }) => ({
+					context: { handle: event.handle },
+					target: 'loading',
+				}),
+			},
+		},
+		idle: {
+			on: {
+				dispose: { target: 'disposed' },
+				watch: ({ event }) => ({
+					context: { handle: event.handle },
+					target: 'loading',
+				}),
+			},
+		},
+		loading: {
+			on: {
+				dispose: { target: 'disposed' },
+				fail: { target: 'failed' },
+				gvl: { target: 'ready' },
+				watch: ({ context, event }) =>
+					event.handle === context.handle
+						? undefined
+						: { context: { handle: event.handle }, target: 'loading' },
+			},
+		},
+		ready: {
+			on: {
+				dispose: { target: 'disposed' },
+				watch: ({ context, event }) =>
+					event.handle === context.handle
+						? undefined
+						: { context: { handle: event.handle }, target: 'loading' },
+			},
+		},
+	},
+});
 
 /** One IAB banner/dialog lifecycle on the client's existing kernel. */
 export const createIABSurface = (
@@ -61,9 +140,8 @@ export const createIABSurface = (
 	let overlay: HTMLElement | null = null;
 	let preferences: IABPreferences | null = null;
 	let release: (() => void)[] = [];
-	let disposed = false;
-	let ready = false;
-	let loadFailed = false;
+	/** What had focus before the first surface showed; a rebuild returns focus there. */
+	let opener: HTMLElement | null = null;
 	let busy = false;
 	let saveFailed = false;
 	let vendorsFirst = false;
@@ -75,9 +153,11 @@ export const createIABSurface = (
 				? G | null | undefined
 				: never
 			: never;
-		ready: boolean;
-		loadFailed: boolean;
+		phase: 'idle' | 'loading' | 'ready' | 'failed' | 'disposed';
 	} | null = null;
+	const phase = () =>
+		// oxlint-disable-next-line no-use-before-define -- The runner is created below; this runs after.
+		readiness.getSnapshot().value;
 	let status: HTMLElement | null = null;
 	const clear = (): void => {
 		for (const cleanup of release) {
@@ -91,6 +171,29 @@ export const createIABSurface = (
 		preferences = null;
 		rendered = null;
 	};
+	/** Whether focus is in a surface this mount shows. */
+	const holdsFocus = (): boolean => {
+		const active = document.activeElement;
+		const rootNode = ctx.root.getRootNode();
+		return (
+			active !== null &&
+			(ctx.root.contains(active) ||
+				(rootNode instanceof ShadowRoot && active === rootNode.host))
+		);
+	};
+	/** Whether focus went with a surface a rebuild removed. */
+	const focusLeft = (): boolean => {
+		const active = document.activeElement;
+		if (!active || active === document.body) {
+			return true;
+		}
+		const rootNode = ctx.root.getRootNode();
+		return (
+			rootNode instanceof ShadowRoot &&
+			active === rootNode.host &&
+			rootNode.activeElement === null
+		);
+	};
 	const updateFeedback = (): void => {
 		if (!root) {
 			return;
@@ -99,7 +202,7 @@ export const createIABSurface = (
 		for (const control of root.querySelectorAll<HTMLButtonElement>(
 			'[data-action]'
 		)) {
-			control.disabled = busy || !ready;
+			control.disabled = busy || phase() !== 'ready';
 		}
 		if (status) {
 			status.textContent = saveFailed ? saveErrorText : '';
@@ -136,7 +239,8 @@ export const createIABSurface = (
 	const build = (
 		snapshot: ConsentSnapshot,
 		dialog: boolean,
-		entering: boolean
+		entering: boolean,
+		replacing: boolean
 	): void => {
 		const { t: all, dir, language } = resolveCopy(snapshot);
 		const t = all.iab;
@@ -194,7 +298,8 @@ export const createIABSurface = (
 				}
 			});
 		}
-		if (!ready) {
+		const loadFailed = phase() === 'failed';
+		if (phase() !== 'ready') {
 			headerCopy.append(
 				h(
 					'p',
@@ -401,6 +506,11 @@ export const createIABSurface = (
 			);
 		}
 		if (actions.blocking) {
+			// The trap returns focus to what had it when it started. A rebuild
+			// removed what had it, so hand the new trap the surface's opener.
+			if (replacing && opener?.isConnected && focusLeft()) {
+				opener.focus({ preventScroll: true });
+			}
 			release.push(
 				setupScrollLock(),
 				setupFocusTrap(content, {
@@ -412,7 +522,7 @@ export const createIABSurface = (
 	};
 	// oxlint-disable-next-line complexity -- Reconcile policy, readiness, and the active surface without rebuilding focused controls.
 	const sync = function sync(snapshot: ConsentSnapshot): void {
-		if (disposed) {
+		if (phase() === 'disposed') {
 			return;
 		}
 		const ui =
@@ -428,6 +538,7 @@ export const createIABSurface = (
 					!iabOwnsFirstLayer(snapshot, readIabState(client, snapshot)))) ||
 			(ui === 'dialog' && options.dialog === false)
 		) {
+			opener = null;
 			clear();
 			return;
 		}
@@ -435,8 +546,7 @@ export const createIABSurface = (
 		if (
 			rendered &&
 			rendered.ui === ui &&
-			rendered.ready === ready &&
-			rendered.loadFailed === loadFailed &&
+			rendered.phase === phase() &&
 			rendered.gvl === iabState?.gvl &&
 			rendered.snapshot.translations === snapshot.translations &&
 			rendered.snapshot.wording === snapshot.wording &&
@@ -451,53 +561,70 @@ export const createIABSurface = (
 		// A rebuild of the surface already on screen, such as when the
 		// vendor list arrives, swaps it in place rather than entering again.
 		const entering = rendered?.ui !== ui;
-		clear();
-		build(snapshot, ui === 'dialog', entering);
-		rendered = { gvl: iabState?.gvl, loadFailed, ready, snapshot, ui };
-	};
-	let unsubscribeStore: (() => void) | null = null;
-	const watch = (handle: ConsentRuntimeIABHandle | null): void => {
-		unsubscribeStore?.();
-		unsubscribeStore = null;
-		ready = false;
-		loadFailed = false;
-		if (!handle) {
-			sync(client.getSnapshot());
-			return;
+		const replacing = rendered !== null;
+		const active = document.activeElement;
+		if (active instanceof HTMLElement && !(focusLeft() || holdsFocus())) {
+			opener = active;
 		}
-		unsubscribeStore =
-			handle.subscribe?.(() => {
-				if (!disposed && client.runtime.iab === handle) {
-					const currentGvl = readIabState(client, client.getSnapshot())?.gvl;
-					if (currentGvl) {
-						ready = true;
-					}
-					sync(client.getSnapshot());
-				}
-			}) ?? null;
-		void (async () => {
-			try {
-				await handle.whenReady?.();
-				if (!disposed && client.runtime.iab === handle) {
-					ready = Boolean(readIabState(client, client.getSnapshot())?.gvl);
-				}
-			} catch {
-				if (!disposed && client.runtime.iab === handle) {
-					loadFailed = true;
-				}
+		clear();
+		build(snapshot, ui === 'dialog', entering, replacing);
+		rendered = { gvl: iabState?.gvl, phase: phase(), snapshot, ui };
+	};
+	const hasGvl = (): boolean =>
+		Boolean(readIabState(client, client.getSnapshot())?.gvl);
+	/** Redraw on each change to the IAB store, and note the vendor list. */
+	const watchStore = (
+		handle: ConsentRuntimeIABHandle | null,
+		scope: StateScope
+	): void => {
+		const unsubscribe = handle?.subscribe?.(() => {
+			if (hasGvl()) {
+				// oxlint-disable-next-line no-use-before-define -- The runner is created below; this runs after.
+				readiness.send({ type: 'gvl' });
 			}
 			sync(client.getSnapshot());
-		})();
+		});
+		if (unsubscribe) {
+			scope.onExit(unsubscribe);
+		}
+		sync(client.getSnapshot());
 	};
-	const unsubscribe = client.runtime.subscribe(() => {
-		watch(client.runtime.iab);
+	const readiness = runFSM(readinessMachine, {
+		failed: ({ context }, scope) => watchStore(context.handle, scope),
+		loading: ({ context: { handle } }, scope) => {
+			watchStore(handle, scope);
+			if (!(handle && scope.active)) {
+				return;
+			}
+			scope.setTimeout(() => {
+				readiness.send({ type: 'fail' });
+			}, IAB_READY_TIMEOUT_MS);
+			const wait = async (): Promise<void> => {
+				try {
+					await handle.whenReady?.();
+				} catch {
+					if (scope.active) {
+						readiness.send({ type: 'fail' });
+					}
+					return;
+				}
+				// Ready without a vendor list cannot show one: that is a failure.
+				if (scope.active) {
+					readiness.send({ type: hasGvl() ? 'gvl' : 'fail' });
+				}
+			};
+			void wait();
+		},
+		ready: ({ context }, scope) => watchStore(context.handle, scope),
 	});
-	watch(client.runtime.iab);
+	const watch = (): void => {
+		readiness.send({ handle: client.runtime.iab, type: 'watch' });
+	};
+	const unsubscribe = client.runtime.subscribe(watch);
+	watch();
 	return {
 		destroy: () => {
-			disposed = true;
-			unsubscribeStore?.();
-			unsubscribeStore = null;
+			readiness.send({ type: 'dispose' });
 			unsubscribe();
 			clear();
 		},
