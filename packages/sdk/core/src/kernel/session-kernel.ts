@@ -35,6 +35,7 @@ import type {
 	TranslationsResponse,
 } from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
+import { resolveCookieDomain } from '../libs/cookie/resolve-cookie-domain';
 import type { HasCondition } from '../libs/has';
 import { serviceDeclaredIdsOf } from '../libs/vendors';
 import { pendingBootSnapshot } from '../runtime/pending-snapshot';
@@ -1195,6 +1196,9 @@ export const createSessionKernel = function createSessionKernel(
 			age: pendingAge ?? config.session.age,
 			codeServices: codeServices ?? undefined,
 			contract: 2,
+			cookieDomain:
+				config.session.cookieDomain ??
+				(resolveCookieDomain(config.session.storageConfig) || undefined),
 			identityToken:
 				pendingIdentityToken === undefined
 					? config.session.identityToken

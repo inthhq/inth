@@ -77,14 +77,18 @@ import {
 import { firstPaintSurfaceOf } from './first-paint-surface';
 import { createManifestTransport } from './manifest';
 import {
+	cookieRestrictions,
 	decisionDeltaKey,
 	decisionKey,
-	decodeRecordV4Cookie,
-	RECORD_V4_COOKIE_MAX_BYTES,
+	readRecordV4Cookie,
 	RECORD_V4_KEY,
 	TEST_RECORD_V4_KEY,
 } from './record-v4.model';
-import type { DecodedRecordV4Cookie } from './record-v4.model';
+import type {
+	CookieRead,
+	CookieRestriction,
+	DecodedRecordV4Cookie,
+} from './record-v4.model';
 import { seedFromServer } from './session-state.model';
 import { createV2Transport, TEST_CONTEXT_HEADER } from './transport';
 import type { FetchLike, V2Transport, V2View } from './transport';
@@ -244,109 +248,68 @@ const relayHeaders = function relayHeaders(
 
 const iso = (ms: number): string => new Date(ms).toISOString();
 
-/** What the page request's cookie says, before this policy reads it. */
-type CookieRead =
-	| { kind: 'absent' }
-	| { kind: 'malformed' }
-	| { kind: 'read'; cookie: DecodedRecordV4Cookie };
-
 /**
  * Reads the record v4 cookie, unwrapping one URI-encoding layer as the
  * browser's cookie reader does. Never throws.
  */
-export const readCookie = function readCookie(raw: string | null): CookieRead {
-	if (raw === null) {
-		return { kind: 'absent' };
-	}
-	// Each byte of the budget takes at most three once URI-encoded.
-	if (raw.length > RECORD_V4_COOKIE_MAX_BYTES * 3) {
-		return { kind: 'malformed' };
-	}
-	let value = raw;
-	if (!raw.startsWith('v=') && raw.includes('%')) {
-		try {
-			value = decodeURIComponent(raw);
-		} catch {
-			return { kind: 'malformed' };
-		}
-	}
-	const cookie = decodeRecordV4Cookie(value);
-	return cookie === null ? { kind: 'malformed' } : { cookie, kind: 'read' };
-};
-
-type Restrict = (state: SessionState, at: string) => SessionState;
+export { readRecordV4Cookie as readCookie } from './record-v4.model';
 
 const nextSeq = (state: SessionState): number => state.seq + 1;
 
-/**
- * Every restriction code a policy's rights, objections and signal bindings
- * can write, by short hash. Codes sharing a hash all apply.
- */
-const restrictionCodes = function restrictionCodes(
-	policy: ClientPolicy
-): Map<string, Restrict[]> {
-	const codes = new Map<string, Restrict[]>();
-	const add = (code: string, restrict: Restrict) => {
-		const short = decisionDeltaKey(code);
-		codes.set(short, [...(codes.get(short) ?? []), restrict]);
-	};
-	for (const scope of ['device', 'known-person'] as const) {
-		for (const right of policy.rights) {
-			add(`right:${right.id}|${scope}`, (state, at) => ({
-				...state,
-				rights: [
-					...state.rights,
-					{
-						at,
-						kind: 'opt-out',
-						requestId: 'cookie',
-						right: right.id,
-						scope,
-						seq: nextSeq(state),
-					},
-				],
-				seq: nextSeq(state),
-			}));
-		}
-		for (const op of policy.operations) {
-			add(`object:${op.key}|${scope}`, (state, at) => ({
-				...state,
-				objections: [
-					...state.objections,
-					{
-						at,
-						operation: op.key,
-						requestId: 'cookie',
-						scope,
-						seq: nextSeq(state),
-					},
-				],
-				seq: nextSeq(state),
-			}));
-		}
-		for (const binding of policy.signals) {
-			add(
-				`signal:${binding.activity}|${binding.right}|${scope}`,
-				(state, at) => ({
-					...state,
+const applyCookieRestriction = function applyCookieRestriction(
+	state: SessionState,
+	restriction: CookieRestriction,
+	at: string
+): SessionState {
+	if (restriction.kind === 'right') {
+		return {
+			...state,
+			rights: [
+				...state.rights,
+				{
+					at,
+					kind: 'opt-out',
+					requestId: 'cookie',
+					right: restriction.right,
+					scope: restriction.scope,
 					seq: nextSeq(state),
-					signals: [
-						...state.signals,
-						{
-							activity: binding.activity,
-							firstSeenAt: at,
-							requestId: 'cookie',
-							right: binding.right,
-							scope,
-							seq: nextSeq(state),
-							signal: 'gpc',
-						},
-					],
-				})
-			);
-		}
+				},
+			],
+			seq: nextSeq(state),
+		};
 	}
-	return codes;
+	if (restriction.kind === 'object') {
+		return {
+			...state,
+			objections: [
+				...state.objections,
+				{
+					at,
+					operation: restriction.operation,
+					requestId: 'cookie',
+					scope: restriction.scope,
+					seq: nextSeq(state),
+				},
+			],
+			seq: nextSeq(state),
+		};
+	}
+	return {
+		...state,
+		seq: nextSeq(state),
+		signals: [
+			...state.signals,
+			{
+				activity: restriction.activity,
+				firstSeenAt: at,
+				requestId: 'cookie',
+				right: restriction.right,
+				scope: restriction.scope,
+				seq: nextSeq(state),
+				signal: 'gpc',
+			},
+		],
+	};
 };
 
 type RefusalTarget = Pick<Refusal, 'target' | 'purpose' | 'activity' | 'scope'>;
@@ -463,18 +426,6 @@ export interface ServerState {
 	answered: SessionState;
 }
 
-/** The restrictions a cookie names, or every one it could stand for. */
-const cookieRestrictions = function cookieRestrictions(
-	cookie: DecodedRecordV4Cookie | null,
-	policy: ClientPolicy
-): Restrict[] {
-	const codes = restrictionCodes(policy);
-	const named = cookie?.restrictions?.map((code) => codes.get(code)) ?? null;
-	return named === null || named.some((r) => r === undefined)
-		? [...codes.values()].flat()
-		: (named as Restrict[][]).flat();
-};
-
 interface DeltaRead {
 	target: ReturnType<ReturnType<typeof decisionTargets>['get']>;
 	value: boolean;
@@ -515,8 +466,8 @@ export const serverState = function serverState(
 		return { answered: state, state };
 	}
 	const cookie = read.kind === 'read' ? read.cookie : null;
-	for (const restrict of cookieRestrictions(cookie, policy)) {
-		state = restrict(state, at);
+	for (const restriction of cookieRestrictions(cookie, policy)) {
+		state = applyCookieRestriction(state, restriction, at);
 	}
 	const targets = decisionTargets(policy);
 	const deltas = Object.entries(cookie?.deltas ?? {}).map(
@@ -720,7 +671,7 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 	const cookieName = testContext ? TEST_RECORD_V4_KEY : RECORD_V4_KEY;
 	const cookieHeader = headerOf(options.headers, 'cookie');
 	const raw = cookieValue(cookieHeader, cookieName);
-	let read = readCookie(raw);
+	let read = readRecordV4Cookie(raw);
 	// A v3 record's restrictions reach record v4 only once the browser imports it.
 	if (
 		read.kind === 'absent' &&
