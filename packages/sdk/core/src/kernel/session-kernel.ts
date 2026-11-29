@@ -35,6 +35,8 @@ import type {
 	TranslationsResponse,
 } from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
+import type { HasCondition } from '../libs/has';
+import { serviceDeclaredIdsOf } from '../libs/vendors';
 import { pendingBootSnapshot } from '../runtime/pending-snapshot';
 import { registerContractTwoHas } from '../session/contract-two-has';
 import {
@@ -42,7 +44,7 @@ import {
 	validateSessionExperiment,
 } from '../session/experiment';
 import { normalizeSessionExternalPermissions } from '../session/external';
-import { gateHas } from '../session/gate-has';
+import { attachCodeVendors, gateHas } from '../session/gate-has';
 import type { V3OptOutRecord, V3Records } from '../session/legacy-import.model';
 import type {
 	ConsentSession,
@@ -621,6 +623,37 @@ export interface SessionInternalKernel extends SharedInternalKernel {
 	getSession: () => ConsentSession | null;
 }
 
+const sameCodeServiceTarget = (
+	left: HasCondition<Purpose> | undefined,
+	right: HasCondition<Purpose> | undefined
+): boolean => {
+	if (left === right) {
+		return true;
+	}
+	if (typeof left === 'object' && typeof right === 'object') {
+		return JSON.stringify(left) === JSON.stringify(right);
+	}
+	return false;
+};
+
+const sameCodeServiceMap = (
+	left: Readonly<Record<string, HasCondition<Purpose>>> | null,
+	right: Readonly<Record<string, HasCondition<Purpose>>> | null
+): boolean => {
+	if (left === right) {
+		return true;
+	}
+	if (left === null || right === null) {
+		return false;
+	}
+	const leftKeys = Object.keys(left);
+	const rightKeys = Object.keys(right);
+	if (leftKeys.length !== rightKeys.length) {
+		return false;
+	}
+	return leftKeys.every((key) => sameCodeServiceTarget(left[key], right[key]));
+};
+
 /** Whether the page starts with a Global Privacy Control signal, from the browser or the server's first paint. */
 const initialGpc = (config: SessionKernelConfig): boolean =>
 	config.initialPrivacySignals?.gpc === true ||
@@ -650,7 +683,13 @@ export const createSessionKernel = function createSessionKernel(
 	const dispatcher = createDispatcher();
 	const listeners = createListenerSet<ConsentSnapshot>();
 	const eventBus = createEventBus(dispatcher);
-	const codeServices = config.session.codeServices ?? null;
+	const explicitCodeServices = config.session.codeServices ?? null;
+	let declaredCodeServices: Record<string, HasCondition<Purpose>> = {};
+	let declaredCodeVendors: Record<string, HasCondition<Purpose>> = {};
+	let codeServices: Readonly<Record<string, HasCondition<Purpose>>> | null =
+		explicitCodeServices ? Object.freeze({ ...explicitCodeServices }) : null;
+	let codeVendors: Readonly<Record<string, HasCondition<Purpose>>> | null =
+		null;
 
 	let privacySignals = privacySignalsOf(
 		initialGpc(config),
@@ -1134,6 +1173,7 @@ export const createSessionKernel = function createSessionKernel(
 		const sessionConfig: ConsentSessionOptions = {
 			...config.session,
 			age: pendingAge ?? config.session.age,
+			codeServices: codeServices ?? undefined,
 			contract: 2,
 			identityToken:
 				pendingIdentityToken === undefined
@@ -1817,13 +1857,73 @@ export const createSessionKernel = function createSessionKernel(
 					commit({ user: user ? { ...user } : null });
 				}
 			},
-			vendors() {
-				// Services come from the policy under the policies session.
+			vendors(patch, options) {
+				const declared = patch?.declared;
+				if (!declared) {
+					return;
+				}
+				const serviceIds = serviceDeclaredIdsOf(declared);
+				const nextDeclaredServices: Record<
+					string,
+					HasCondition<Purpose>
+				> = options?.replaceSource === 'script'
+					? {}
+					: { ...declaredCodeServices };
+				const nextDeclaredVendors: Record<
+					string,
+					HasCondition<Purpose>
+				> = options?.replaceSource === 'script'
+					? {}
+					: { ...declaredCodeVendors };
+				for (const entry of declared) {
+					nextDeclaredServices[entry.id] = entry.category;
+					if (serviceIds?.has(entry.id)) {
+						Reflect.deleteProperty(nextDeclaredVendors, entry.id);
+					} else {
+						nextDeclaredVendors[entry.id] = entry.category;
+					}
+				}
+				declaredCodeServices = nextDeclaredServices;
+				declaredCodeVendors = nextDeclaredVendors;
+				const nextServices: Record<string, HasCondition<Purpose>> = {
+					...declaredCodeServices,
+				};
+				const nextVendors: Record<string, HasCondition<Purpose>> = {
+					...declaredCodeVendors,
+				};
+				if (explicitCodeServices) {
+					for (const [key, target] of Object.entries(explicitCodeServices)) {
+						nextServices[key] = target;
+						Reflect.deleteProperty(nextVendors, key);
+					}
+				}
+				const frozenServices =
+					Object.keys(nextServices).length > 0
+						? Object.freeze(nextServices)
+						: null;
+				const frozenVendors =
+					Object.keys(nextVendors).length > 0
+						? Object.freeze(nextVendors)
+						: null;
+				if (
+					sameCodeServiceMap(codeServices, frozenServices) &&
+					sameCodeServiceMap(codeVendors, frozenVendors)
+				) {
+					return;
+				}
+				if (frozenServices !== null && frozenVendors !== null) {
+					attachCodeVendors(frozenServices, frozenVendors);
+				}
+				codeServices = frozenServices;
+				codeVendors = frozenVendors;
+				session?.setCodeServices?.(codeServices);
+				commit();
 			},
 		},
 		subscribe: (listener) => listeners.add(listener),
 		syncUserConsent: () => false,
 	};
+
 	notifySessionCreated = registerSessionKernel(kernel, () => session);
 	return kernel;
 };

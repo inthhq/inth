@@ -68,7 +68,9 @@ Three attributes matter:
 
 Use `data-inth-service` (and optionally `data-inth-operation`) to gate a script
 on a specific service or operation declared in your policy, or
-`data-inth-purpose` to gate on a purpose. See
+`data-inth-purpose` to gate on a purpose. When the policy does not list that
+service, a tag that also carries `data-inth-purpose` or `data-inth-category`
+gates on that purpose or category instead; without one, it stays inert. See
 [vendor consent](/docs/frameworks/astro/vendor-consent).
 
 Under a nonce-based Content Security Policy, where your middleware sets

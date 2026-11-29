@@ -1,4 +1,5 @@
 import type { ConsentKernel } from '../../consent-kernel.model';
+import { warnInDevelopment } from '../../libs/is-production';
 /**
  * Contract 2: an iframe's tag gate decides (impl/sdk.md §3.9). Reached
  * through `session/has`, so a contract-1 page carries none
@@ -109,11 +110,10 @@ const reportVerdict = function reportVerdict(
 	const message =
 		verdict === 'invalid'
 			? `[inth] iframe-blocker: "${named}" does not serve that purpose, or names no purpose. The iframe stays blocked.`
-			: `[inth] iframe-blocker: service "${named}" is not in the policy. Declare it to gate it; the iframe stays blocked.`;
+			: `[inth] iframe-blocker: service "${named}" is not in the policy and names no category; it will not run. Name a category.`;
 	if (!warnedTags.has(message)) {
 		warnedTags.add(message);
-		// oxlint-disable-next-line no-console -- config bug the site owner must fix
-		console.warn(message);
+		warnInDevelopment(message);
 	}
 };
 

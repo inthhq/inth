@@ -23,6 +23,7 @@ import type {
 	PublisherRestriction,
 	Script,
 	StorageConfig,
+	Vendor,
 } from '@inth/sdk/engine';
 import type {
 	ConsentRuntimeOptions,
@@ -154,6 +155,14 @@ export interface InthAstroOptions {
 	consentCategories?: AllConsentNames[];
 	/** Consent-gated scripts handed to the core script loader. */
 	scripts?: Script[];
+	/**
+	 * Vendors your code declares, each inside a category. A declared vendor
+	 * is a service of the page: `client.isVendorAllowed(id)`, scripts with a
+	 * matching `vendor`, iframes with `data-vendor` and inert tags with
+	 * `data-inth-vendor` follow its category unless the policy holds a gate
+	 * of its own for that name. Unrelated to `iab.vendors`.
+	 */
+	vendors?: Vendor[];
 	/** Browser data to remove when its consent permission is revoked. */
 	clearOnRevocation?: ClearOnRevocationConfig;
 	/**

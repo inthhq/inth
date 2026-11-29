@@ -38,8 +38,14 @@ export interface GateSource {
 	readonly available: boolean;
 	/** `/init`'s registration; `unknown` lets code-only services fall back (§10.5). */
 	readonly registration?: 'known' | 'unknown' | 'none';
-	/** Code-held services and their resolved purpose (unattested `necessary` is `functionality`). */
-	readonly codeServices?: Readonly<Record<string, AllConsentNames>>;
+	/** Code-declared services and their purpose or category condition. */
+	readonly codeServices?: Readonly<
+		Record<string, HasCondition<AllConsentNames>>
+	>;
+	/** Code-declared legacy `vendor` slugs and their purpose or category condition. */
+	readonly codeVendors?: Readonly<
+		Record<string, HasCondition<AllConsentNames>>
+	>;
 	readonly warn?: (message: string) => void;
 	/** The gate a purpose leaf of a category tree reads; `purpose:${purpose}` by default. */
 	readonly leafKey?: (purpose: AllConsentNames) => string;

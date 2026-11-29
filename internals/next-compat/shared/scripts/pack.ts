@@ -230,6 +230,22 @@ const copyShared = function copyShared(cellDir: string) {
 		filter: (source) => !source.includes(`${sep}suite`),
 		recursive: true,
 	});
+	// The shared fixture backend serves the platform's default-project
+	// fixture directly, so copy the files it reads beside `.compat-shared/src`.
+	const platformFixtureSource = join(
+		repoRoot,
+		'internals',
+		'fixtures',
+		'platform-default-project'
+	);
+	const platformFixtureTarget = join(target, 'platform-default-project');
+	mkdirSync(platformFixtureTarget, { recursive: true });
+	for (const file of ['manifest.json', 'init.DE.json']) {
+		cpSync(
+			join(platformFixtureSource, file),
+			join(platformFixtureTarget, file)
+		);
+	}
 };
 
 /** Options for {@link installPackedPackages}. */

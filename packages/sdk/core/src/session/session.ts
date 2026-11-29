@@ -84,6 +84,7 @@ import type {
 	ExperimentArmTheme,
 	ExperimentAssignment,
 } from '../libs/experiment';
+import type { HasCondition } from '../libs/has';
 import { warnInDevelopment } from '../libs/is-production';
 import { toProperty } from '../libs/property.model';
 import { STORAGE_KEY_V2 } from '../libs/storage-keys';
@@ -133,7 +134,7 @@ import {
 	normalizeSessionExternalPermissions,
 	withExternalPermissions,
 } from './external';
-import { gateHas } from './gate-has';
+import { codeVendorsOf, gateHas } from './gate-has';
 import type { HasTarget, LegacyCondition } from './has';
 import { accountOf } from './identity';
 import type { V3Records } from './legacy-import.model';
@@ -438,6 +439,10 @@ export interface ConsentSession {
 	 * so gates re-evaluate. Returns an unregister callback.
 	 */
 	registerIABVendorCheck: (check: IABVendorGateCheck | null) => () => void;
+	/** Updates the code-registered services map read by `has({ service })`. */
+	setCodeServices?: (
+		services: Readonly<Record<string, HasCondition<Purpose>>> | null
+	) => void;
 	readonly subjectId: string;
 	start: () => Promise<void>;
 	has: (target: HasTarget | LegacyCondition) => boolean;
@@ -574,7 +579,7 @@ export interface ConsentSessionOptions {
 	setTimer?: ((run: () => void, ms: number) => unknown) | null;
 	/** Send queued acts after each press (default true). */
 	autoFlush?: boolean;
-	codeServices?: Readonly<Record<string, Purpose>>;
+	codeServices?: Readonly<Record<string, HasCondition<Purpose>>>;
 	onDiagnostic?: (code: string, detail?: unknown) => void;
 	/** Fired after a visitor's act closes an open gate, once the act is queued and stored. @internal */
 	onRevocation?: (flushing: Promise<void> | null) => void;
@@ -673,6 +678,7 @@ interface LiftMemory {
 
 interface Core {
 	options: ConsentSessionOptions;
+	codeServices: Readonly<Record<string, HasCondition<Purpose>>> | null;
 	property: string | null;
 	/** True when `property` defaulted from the browser's host name, so an older `null` record carries over. */
 	defaultedProperty: boolean;
@@ -1300,6 +1306,11 @@ const initialIdentity = (
 		? { account: accountOf(token), identityToken: token }
 		: { account: null, identityToken: null };
 
+const initialCodeServices = (
+	options: ConsentSessionOptions
+): Readonly<Record<string, HasCondition<Purpose>>> | null =>
+	options.codeServices ?? null;
+
 export const createConsentSession = function createConsentSession(
 	options: ConsentSessionOptions
 ): ConsentSession {
@@ -1371,6 +1382,7 @@ export const createConsentSession = function createConsentSession(
 		clearRetry: null,
 		clearSeq: 0,
 		clock,
+		codeServices: initialCodeServices(sessionOptions),
 		contract: 2,
 		cookie: options.cookie === undefined ? defaultCookie() : options.cookie,
 		deadline: null,
@@ -2740,6 +2752,25 @@ const cookieView = function cookieView(
 			Object.entries(record.decisions).filter(([key, d]) => counts(key, d))
 		),
 	};
+};
+
+/**
+ * A click's instant on the session clock.
+ *
+ * `actionAt` is read from the page's clock at the tap. Acts are stamped on
+ * the session clock, which is anchored to the server, and on a device whose
+ * clock is wrong the two differ by that error. What carries over is how long
+ * ago the click was, measured on the page's clock, where the error cancels.
+ *
+ * Before the first `/init` answer the session clock is still the device's,
+ * for every act: this keeps a click on the same timeline as the rest, and
+ * adds no device-time path of its own.
+ */
+const clickInstant = function clickInstant(
+	clock: SessionClock,
+	actionAt: number
+): string {
+	return new Date(clock.nowMs() - (clock.wallMs() - actionAt)).toISOString();
 };
 
 /** `core.events` for the restrictions the mirror holds; the rest are pruned. */
@@ -4673,7 +4704,7 @@ const buildAct = function buildAct(
 	const occurredAt =
 		actCtx.actionAt === undefined
 			? core.clock.now()
-			: new Date(actCtx.actionAt).toISOString();
+			: clickInstant(core.clock, actCtx.actionAt);
 	const actObserved = observedFor(core, actCtx);
 	const command: V3WireCommand = {
 		action: draft.action,
@@ -8109,6 +8140,24 @@ const liftDrafts = async function liftDrafts(
 	};
 };
 
+/**
+ * The adapter records the session holds for `scope`, to carry on a lift.
+ * The engine drops a scope's records when its decisions change under a
+ * command that carries none. A lift expands what an opt-out held back and
+ * withdraws nothing, so the records the visitor confirmed go with it.
+ */
+const heldAdapterRecords = function heldAdapterRecords(
+	core: Core,
+	scope: Scope
+): V3AdapterRecord[] {
+	return Object.entries(core.mirror.adapters[scope]).map(([kind, record]) => ({
+		kind: kind as V3AdapterRecord['kind'],
+		nativeInput: record.nativeInput,
+		output: record.output,
+		version: record.version,
+	}));
+};
+
 const confirmationOf = (control: Control, memory: LiftMemory) => ({
 	control: control.id,
 	expiresAt: liftExpiry(memory),
@@ -8308,10 +8357,14 @@ const pressRight = async function pressRight(
 		// A clear, refresh or account change while the lift was prepared.
 		return { ok: false, reason: 'stale-view' };
 	}
-	const result = await submit(p.core, lift.drafts, {
-		...scopedBase,
-		requestId: lift.requestId,
-	});
+	const result = await submit(
+		p.core,
+		attachAdapters(lift.drafts, heldAdapterRecords(p.core, targetScope)),
+		{
+			...scopedBase,
+			requestId: lift.requestId,
+		}
+	);
 	if (!result.ok || lift.commit === undefined) {
 		return result;
 	}
@@ -8370,20 +8423,27 @@ const confirmLift = async function confirmLift(
 		// Cancelled, replaced or overtaken while step 2 was prepared.
 		return { ok: false, reason: 'step-expired' };
 	}
-	const result = await submit(core, liftRightActs(control, pending.right, 2), {
-		actionAt: options.actionAt,
-		actor,
-		env,
-		expectedRevision,
-		expiresAt: memory.at + TWO_STEP_WINDOW_MS,
-		observed: memory.observed,
-		pressed: control,
-		requestId,
-		scope,
-		source: options.source ?? 'custom-ui',
-		stepOnePending: () =>
-			stepOneOf(core, pending.right, scope)?.requestId === requestId,
-	});
+	const result = await submit(
+		core,
+		attachAdapters(
+			liftRightActs(control, pending.right, 2),
+			heldAdapterRecords(core, scope)
+		),
+		{
+			actionAt: options.actionAt,
+			actor,
+			env,
+			expectedRevision,
+			expiresAt: memory.at + TWO_STEP_WINDOW_MS,
+			observed: memory.observed,
+			pressed: control,
+			requestId,
+			scope,
+			source: options.source ?? 'custom-ui',
+			stepOnePending: () =>
+				stepOneOf(core, pending.right, scope)?.requestId === requestId,
+		}
+	);
 	if (result.ok) {
 		core.lifts.delete(liftKey(pending.right, scope));
 		recompute(core);
@@ -9331,10 +9391,12 @@ const facade = function facade(
 			return core.gates;
 		},
 		has(target) {
+			const codeServices = core.codeServices ?? undefined;
 			return gateHas(
 				{
 					available: core.view !== null && !ageHeld(core),
-					codeServices: core.options.codeServices,
+					codeServices,
+					codeVendors: codeServices ? codeVendorsOf(codeServices) : undefined,
 					contract: 2,
 					gates: core.gates,
 					registration: core.view?.registration,
@@ -9494,6 +9556,9 @@ const facade = function facade(
 			} else {
 				await refresh(core);
 			}
+		},
+		setCodeServices(services) {
+			core.codeServices = services;
 		},
 		setExternalPermissions(permissions) {
 			if (core.externalPermissions === null) {

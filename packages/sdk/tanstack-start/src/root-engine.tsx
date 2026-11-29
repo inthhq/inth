@@ -41,6 +41,7 @@ const useRootOptions = function useRootOptions({
 	networkBlocker,
 	persistence,
 	options,
+	vendors,
 }: InthProviderProps) {
 	assertRemovedOptionsAbsent(options, '@inth/tanstack-start');
 	const pending = isPending(state);
@@ -157,6 +158,7 @@ const useRootOptions = function useRootOptions({
 		scriptLoader,
 		scripts,
 		user: options?.user ?? resolvedState?.initialUser,
+		vendors,
 	};
 	const serverStart = Boolean(
 		scripts?.length &&
