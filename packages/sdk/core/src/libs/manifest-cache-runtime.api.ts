@@ -351,7 +351,8 @@ const waitForFill = function waitForFill(
  * entry is never served past its window.
  * Concurrent misses for the same key share one upstream request, sent to
  * the first caller's URL, so a cold start or an expiry under load reaches
- * the backend once.
+ * the backend once. A request a caller starts under its own `init.signal`
+ * is not shared: others neither get its abort nor wait on its deadline.
  *
  * When that upstream request fails with nothing servable cached, the key is
  * not asked again for {@link MANIFEST_FAILURE_RETRY_MIN_MS}, doubling with
@@ -406,6 +407,10 @@ export const fetchCachedManifest = async function fetchCachedManifest(
 	 * fill outlives the request that triggered it, so it never inherits that
 	 * request's `signal`: it always gets a cache-owned controller with the
 	 * default timeout.
+	 *
+	 * A fill under the caller's own `signal` has no cache timeout, so it is
+	 * that caller's alone and is not registered: a caller that joined it
+	 * would get its abort error, or wait as long as its upstream hangs.
 	 */
 	const startFill = function startFill(background = false): InflightFill {
 		const callerSignal = background ? undefined : options.init?.signal;
@@ -459,13 +464,15 @@ export const fetchCachedManifest = async function fetchCachedManifest(
 			} finally {
 				clearTimeout(timeout);
 				// After a clear the map holds newer fills; leave those alone.
-				if (getGeneration(cache) === generation) {
+				if (!callerSignal && getGeneration(cache) === generation) {
 					inflight.delete(cacheKey);
 				}
 			}
 		})();
 		const fill: InflightFill = { promise: request, startedAt };
-		inflight.set(cacheKey, fill);
+		if (!callerSignal) {
+			inflight.set(cacheKey, fill);
+		}
 		return fill;
 	};
 

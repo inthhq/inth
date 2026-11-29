@@ -629,7 +629,8 @@ export interface FetchCachedManifestOptions {
 	 * for a key decides the hint for that request, and a background
 	 * revalidation reuses the hint of the read that triggered it. Without a
 	 * signal, the upstream request is aborted after
-	 * {@link MANIFEST_FETCH_TIMEOUT_MS}.
+	 * {@link MANIFEST_FETCH_TIMEOUT_MS}. With one, the request this call
+	 * starts is its own: other callers do not join it.
 	 */
 	init?: Omit<RequestInit, 'headers' | 'method'>;
 	/**
