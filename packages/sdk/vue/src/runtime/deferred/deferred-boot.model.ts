@@ -7,6 +7,8 @@
  * @packageDocumentation
  * @internal
  */
+import { firstPaintGateView, isFirstPaintScriptOpen } from '@inth/sdk/session';
+
 import type { NuxtFirstPaint } from '../session-first-paint.model';
 import type { RuntimeConsentConfig } from '../vue-consent-kernel-context.model';
 
@@ -23,19 +25,6 @@ export interface NuxtConsentBoot {
 	/** The server first paint the page rendered from. */
 	firstPaint: NuxtFirstPaint;
 }
-
-const scriptGateKey = (
-	script: NonNullable<RuntimeConsentConfig['scripts']>[number]
-): string | undefined => {
-	if (script.operation) {
-		return script.operation;
-	}
-	if (script.service) {
-		return `service:${script.service}`;
-	}
-	const purpose = script.purpose ?? script.category;
-	return purpose ? `purpose:${purpose}` : undefined;
-};
 
 /**
  * Whether a Nuxt server render can defer loading the policies session engine
@@ -63,14 +52,20 @@ export const canDeferSessionEngine = function canDeferSessionEngine(
 		return false;
 	}
 	if (config.scripts?.length) {
-		const openSet = new Set<string>(firstPaint.payload.open);
+		const payload =
+			firstPaint.payload.registration === undefined
+				? {
+						...firstPaint.payload,
+						registration: firstPaint.init.resolution.registration,
+					}
+				: firstPaint.payload;
+		const view = firstPaintGateView(payload);
 		const serverStart = config.scriptLoader?.serverStart !== false;
-		const needsEngineForScript = config.scripts.some((script) => {
-			const key = scriptGateKey(script);
-			const isOpen =
-				script.alwaysLoad === true || (key !== undefined && openSet.has(key));
-			return isOpen && !(serverStart && script.serverStart && script.src);
-		});
+		const needsEngineForScript = config.scripts.some(
+			(script) =>
+				isFirstPaintScriptOpen(script, view) &&
+				!(serverStart && script.serverStart && script.src)
+		);
 		if (needsEngineForScript) {
 			return false;
 		}
