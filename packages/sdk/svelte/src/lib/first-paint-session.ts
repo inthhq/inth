@@ -8,23 +8,13 @@
  * @packageDocumentation
  * @internal
  */
+import { firstPaintGateView, firstPaintHas } from '@inth/sdk/session';
 import type { HasTarget, LegacyCondition } from '@inth/sdk/session';
 import type { SurfacePressResult } from '@inth/sdk/ui/utils/envelope-controller';
 import type { SurfaceLabel } from '@inth/sdk/ui/utils/envelope-surface';
 
 import type { SerializedFirstPaint } from './first-paint.model';
 import type { SvelteConsentSession } from './session-binding';
-
-const OPEN_GATE = Object.freeze({
-	nextChangeAt: null,
-	open: true,
-	reasons: [] as const,
-});
-const CLOSED_GATE = Object.freeze({
-	nextChangeAt: null,
-	open: false,
-	reasons: [] as const,
-});
 
 const PENDING_PRESS: Promise<SurfacePressResult> = Promise.resolve({
 	ok: false,
@@ -40,45 +30,15 @@ export const createFirstPaintSession = function createFirstPaintSession(
 	firstPaint: SerializedFirstPaint
 ): SvelteConsentSession {
 	const { envelope, experiment, experimentTheme, init, payload } = firstPaint;
-	const openSet = new Set<string>(payload.open);
 	const slotMap = new Map<string, SurfaceLabel>();
 	for (const [slot, text, locked, lang] of init.wording.slots) {
 		slotMap.set(slot, { lang, locked, text });
 	}
-	const gates = new Map<string, typeof OPEN_GATE | typeof CLOSED_GATE>();
-	for (const op of init.policy.operations) {
-		gates.set(op.id, openSet.has(op.id) ? OPEN_GATE : CLOSED_GATE);
-	}
-	for (const key of payload.open) {
-		if (!gates.has(key)) {
-			gates.set(key, OPEN_GATE);
-		}
-	}
-	const open = (key: string): boolean => gates.get(key)?.open === true;
-	// Reads the gates the server resolved, by the keys the live session's
-	// `has()` reads: `purpose:<purpose>`, `<service>` and
-	// `<service>/<operation>`. The live session's reader is registered only
-	// once a session exists, which is after this one.
-	const has = function has(target: HasTarget | LegacyCondition): boolean {
-		if (typeof target === 'string') {
-			return open(`purpose:${target}`);
-		}
-		if ('service' in target) {
-			return open(
-				'operation' in target && target.operation !== undefined
-					? `${target.service}/${target.operation}`
-					: target.service
-			);
-		}
-		if ('and' in target) {
-			const parts = [target.and].flat();
-			return parts.length > 0 && parts.every(has);
-		}
-		if ('or' in target) {
-			return [target.or].flat().some(has);
-		}
-		return 'not' in target && !has(target.not);
-	};
+	const resolvedPayload =
+		payload.registration === undefined
+			? { ...payload, registration: init.resolution.registration }
+			: payload;
+	const gateView = firstPaintGateView(resolvedPayload);
 	const view: NonNullable<SvelteConsentSession['view']> = {
 		legalLinks: init.envelopeInputs.legalLinks,
 		policy: {
@@ -103,7 +63,8 @@ export const createFirstPaintSession = function createFirstPaintSession(
 		envelope,
 		experiment: experiment ?? null,
 		experimentTheme,
-		has: (target: unknown) => has(target as HasTarget | LegacyCondition),
+		has: (target: unknown) =>
+			firstPaintHas(gateView, target as HasTarget | LegacyCondition),
 		markDelivered: () => undefined,
 		pendingLifts: [],
 		press: () => PENDING_PRESS,

@@ -6,6 +6,8 @@
  * @packageDocumentation
  * @internal
  */
+import { firstPaintGateView, isFirstPaintScriptOpen } from '@inth/sdk/session';
+
 import type { SerializedFirstPaint } from '../first-paint.model';
 import { isIABConfigured } from '../lazy-create-iab';
 import type { ProviderOptionsInput } from '../resolve-provider-options';
@@ -39,23 +41,25 @@ const canDeferSessionEngine = function canDeferSessionEngine(
 	) {
 		return false;
 	}
-	const serverStart = options.scriptLoader?.serverStart !== false;
-	const openSet = new Set<string>(firstPaint.payload.open);
-	if (
-		options.scripts?.some((script) => {
-			if (serverStart && script.serverStart && script.src) {
-				return false;
-			}
-			if (script.alwaysLoad) {
-				return true;
-			}
-			const purpose =
-				script.purpose ??
-				(typeof script.category === 'string' ? script.category : undefined);
-			return purpose ? openSet.has(`purpose:${purpose}`) : false;
-		})
-	) {
-		return false;
+	if (options.scripts?.length) {
+		const payload =
+			firstPaint.payload.registration === undefined
+				? {
+						...firstPaint.payload,
+						registration: firstPaint.init.resolution.registration,
+					}
+				: firstPaint.payload;
+		const view = firstPaintGateView(payload);
+		const serverStart = options.scriptLoader?.serverStart !== false;
+		if (
+			options.scripts.some(
+				(script) =>
+					!(serverStart && script.serverStart && script.src) &&
+					isFirstPaintScriptOpen(script, view)
+			)
+		) {
+			return false;
+		}
 	}
 	return true;
 };
