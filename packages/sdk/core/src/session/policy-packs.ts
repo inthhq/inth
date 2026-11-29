@@ -45,6 +45,11 @@ export function policyPacks(
 export function policyPacks(options?: PolicyPacksOptions): RuntimeContract;
 export function policyPacks(options: PolicyPacksOptions = {}): RuntimeContract {
 	return {
+		backendURL:
+			typeof options.backendURL === 'string' &&
+			options.backendURL.trim().length > 0
+				? options.backendURL
+				: undefined,
 		contract: 2,
 		createKernel: (
 			config,
@@ -74,6 +79,9 @@ export function policyPacks(options: PolicyPacksOptions = {}): RuntimeContract {
 				session: { ...session, ...options },
 			});
 		},
+		hasOfflinePolicy: Boolean(
+			options.policy !== undefined && !options.backendURL && !options.transport
+		),
 		hasOwnBackend: Boolean(
 			options.backendURL || options.transport || options.policy
 		),

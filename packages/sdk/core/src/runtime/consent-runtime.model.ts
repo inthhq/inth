@@ -494,6 +494,10 @@ export interface RuntimeContract {
 	) => ConsentKernel;
 	/** Whether the contract already carries its own backend URL, transport or offline policy. */
 	readonly hasOwnBackend?: boolean;
+	/** Explicit backend URL configured on `policyPacks({ backendURL })`, if any. */
+	readonly backendURL?: string;
+	/** True when `policyPacks({ policy })` runs purely offline without asking `/init`. */
+	readonly hasOfflinePolicy?: boolean;
 }
 
 export interface ConsentRuntimeOptions {

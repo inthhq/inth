@@ -298,9 +298,15 @@ export const createScriptLoaderWith = function createScriptLoaderWith(
 				? snapshot
 				: { ...snapshot, policyPending: false }
 		);
+		// Under contract 2, nothing loads without a policy in hand: a failed
+		// init with no policy must not consult or pin from the remembered list.
+		if (snapshot.contract === 2 && snapshot.policy === null) {
+			return state;
+		}
 		const remembered =
 			state.status === 'failed' &&
-			(isUnreadableInitFailure(snapshot.resolution) ||
+			(snapshot.session?.status === 'failed' ||
+				isUnreadableInitFailure(snapshot.resolution) ||
 				registryUnavailable(snapshot.scriptRegistry))
 				? memory?.read()
 				: undefined;

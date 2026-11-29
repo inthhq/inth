@@ -50,7 +50,7 @@ import {
 	inferConsentCategories,
 	normalizeKernelUser,
 } from './runtime-options.model';
-import { scriptRegistry } from './script-registry';
+import { rememberScriptRegistry, scriptRegistry } from './script-registry';
 import {
 	stringifyRuntimeError,
 	wireRuntimeCallbacks,
@@ -345,17 +345,32 @@ export const buildSessionRuntime = function buildSessionRuntime(
 			}
 
 			let loader: ScriptLoaderHandle | undefined;
+			const resolvedProjectUrl =
+				resolveSessionProjectUrl(options) ?? contract.backendURL;
+			const callsInit = enabled && !consentSource;
+			const registry = scriptRegistry(
+				{
+					contract,
+					experimentalScriptRegistry: options.experimentalScriptRegistry,
+					mode: options.mode,
+					persistence: options.persistence,
+					projectUrl: resolvedProjectUrl,
+				},
+				callsInit
+			);
 			if (options.scripts && options.scripts.length > 0) {
 				loader = modules.createScriptLoader({
 					kernel,
 					nonce: options.nonce,
 					onDebug: options.scriptLoader?.onDebug,
-					registry: scriptRegistry(options, enabled && !consentSource),
+					registry,
 					scripts: options.scripts,
 					sources: options.scriptLoader?.sources,
 				});
 				const mounted = loader;
 				disposers.push(() => mounted.dispose());
+			} else if (registry?.memory) {
+				disposers.push(rememberScriptRegistry(kernel, registry.memory));
 			}
 
 			if (enabled && options.networkBlocker) {

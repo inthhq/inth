@@ -40,7 +40,10 @@ export const scriptRegistrySignatures = function scriptRegistrySignatures(
 const modeProjectUrl = (
 	mode: ConsentRuntimeOptions['mode']
 ): string | undefined => {
-	if (typeof mode !== 'function') {
+	if (
+		mode === null ||
+		(typeof mode !== 'function' && typeof mode !== 'object')
+	) {
 		return undefined;
 	}
 	const { projectUrl } = mode as { projectUrl?: unknown };
@@ -74,7 +77,11 @@ export const rememberScriptRegistry = function rememberScriptRegistry(
 export const scriptRegistry = function scriptRegistry(
 	options: Pick<
 		ConsentRuntimeOptions,
-		'experimentalScriptRegistry' | 'mode' | 'persistence' | 'projectUrl'
+		| 'contract'
+		| 'experimentalScriptRegistry'
+		| 'mode'
+		| 'persistence'
+		| 'projectUrl'
 	>,
 	callsInit: boolean
 ): ScriptLoaderOptions['registry'] {
@@ -84,9 +91,14 @@ export const scriptRegistry = function scriptRegistry(
 	if (!signatures || typeof document === 'undefined') {
 		return undefined;
 	}
-	const backendUrl = modeProjectUrl(options.mode) ?? options.projectUrl;
+	const backendUrl =
+		modeProjectUrl(options.mode) ??
+		options.projectUrl ??
+		options.contract?.backendURL;
 	const memory =
-		callsInit && options.persistence !== false
+		callsInit &&
+		options.contract?.hasOfflinePolicy !== true &&
+		options.persistence !== false
 			? rememberedRegistry(backendUrl)
 			: undefined;
 	return memory
