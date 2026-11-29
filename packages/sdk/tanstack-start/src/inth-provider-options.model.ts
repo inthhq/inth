@@ -7,6 +7,7 @@ import type {
 	InthProviderMode,
 	InthProviderOptions as ReactProviderOptions,
 } from '@inth/react/provider';
+import type { Vendor } from '@inth/sdk/engine';
 import type { Script } from '@inth/sdk/modules/script-loader';
 import type { ReactNode } from 'react';
 
@@ -21,6 +22,14 @@ export interface InthProviderProps {
 	state: ConsentState | Promise<ConsentState>;
 	/** Script tags to manage with the script-loader module. */
 	scripts?: Script[];
+	/**
+	 * Vendors your code declares, each inside a category. A declared vendor
+	 * is a service of the page: `has({ service: id })`, scripts with a
+	 * matching `vendor`, iframes with `data-vendor` and inert tags with
+	 * `data-inth-vendor` follow its category, unless the policy holds a gate
+	 * of its own for that name. Unrelated to `iab.vendors`.
+	 */
+	vendors?: Vendor[];
 	/** Remove configured browser data when consent is denied or revoked. */
 	clearOnRevocation?: ReactProviderOptions['clearOnRevocation'];
 	scriptLoader?: UseScriptLoaderOptions;
@@ -42,6 +51,7 @@ export type InthProviderOptions = Omit<
 	| 'persistence'
 	| 'scriptLoader'
 	| 'scripts'
+	| 'vendors'
 	| '__debugPkg'
 > & {
 	mode?: InthProviderMode;

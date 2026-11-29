@@ -282,6 +282,7 @@ export const createVueConsentKernelContext =
 					storageConfig: config.storageConfig,
 					theme: config.theme,
 					user: config.user,
+					vendors: config.vendors,
 				},
 				modules
 			);
