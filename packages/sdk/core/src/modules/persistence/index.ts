@@ -42,9 +42,11 @@
  *   as soon as the code lands, before the hold is released.
  * - A write is never taken as stored before it is. When the write code
  *   fails to load, the save stays held: its request does not leave, and
- *   nothing waiting for its completion (a revocation reload) runs while
- *   storage still holds the record it replaces. The load is retried after
- *   1, 4 and 16 seconds and on every later event that needs it.
+ *   nothing waiting for its completion (a revocation reload, for up to 30
+ *   seconds) runs while storage still holds the record it replaces. The
+ *   load is retried after 1, 4 and 16 seconds, and again with a new round
+ *   on every later event, focus or visibility change that needs it.
+ *   `clear()` drops the waiting writes and lets the save go.
  * - Nothing is lost while the write code loads. Writes, a `reconcile()` and
  *   the sync listeners' reconciliations requested before it lands run when
  *   it lands, in that order. So do writes requested before `dispose()`.

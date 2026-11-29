@@ -20,6 +20,7 @@ import type {
 	Unsubscribe,
 } from '../consent-kernel.model';
 import type { InternalKernel } from '../kernel/kernel-internals.model';
+import { runFSM } from '../libs/run-fsm';
 import { vendorAxisActive } from '../libs/vendors';
 import { registerOptOutReloadHook } from '../surface-actions/opt-out';
 import {
@@ -30,6 +31,7 @@ import {
 	clearPendingOptOutConfirmation,
 	markPendingOptOutConfirmation,
 } from '../surface-actions/opt-out-reload.store';
+import { createFSM } from '../vendor/xstate-fsm';
 import { evaluateConsent } from './has';
 
 const activeWatchers = new WeakMap<
@@ -69,6 +71,158 @@ const reloadWindow = function reloadWindow(): void {
  * the stored queue.
  */
 const REVOCATION_RELOAD_WAIT_CAP_MS = 1000;
+
+/**
+ * Longest wait for a local write that holds saves (persistence loading its
+ * write code) before reloading anyway. It outlasts persistence's load
+ * retries after 1, 4 and 16 seconds, so the page reloads on a stored grant
+ * only once they have all failed, and never waits for good.
+ */
+const REVOCATION_RELOAD_HOLD_CAP_MS = 30_000;
+
+interface ReloadContext {
+	/** Save and opt-out commands started and not yet completed. */
+	commands: number;
+	/** The kernel's opt-out and lift requests in flight. */
+	requests: number;
+	/** When the wait for in-flight work ends (`Date.now()` time). */
+	capAt: number;
+	/** When the wait for a local write ends (`Date.now()` time). */
+	holdUntil: number;
+}
+
+type ReloadEvent =
+	| { type: 'started' }
+	| { type: 'completed' }
+	| { type: 'requests'; inFlight: number }
+	| { type: 'revoke'; now: number }
+	| { type: 'hold'; now: number }
+	| { type: 'released'; now: number }
+	| { type: 'reload' }
+	| { type: 'cancel' }
+	| { type: 'dispose' };
+
+type ReloadState =
+	| 'disposed'
+	| 'idle'
+	| 'reloaded'
+	| 'revoked'
+	| 'scheduled'
+	| 'waitingForCommands'
+	| 'waitingOnHold';
+
+interface Args<TType extends ReloadEvent['type']> {
+	context: ReloadContext;
+	event: Extract<ReloadEvent, { type: TType }>;
+}
+
+interface Step {
+	context?: Partial<ReloadContext>;
+	target?: ReloadState;
+}
+
+const started = ({ context }: Args<'started'>): Step => ({
+	context: { commands: context.commands + 1 },
+});
+const completed = ({ context }: Args<'completed'>): Step => ({
+	context: { commands: Math.max(0, context.commands - 1) },
+});
+const requests = ({ event }: Args<'requests'>): Step => ({
+	context: { requests: event.inFlight },
+});
+
+/** While work is waited for: count it, and reload once nothing is left. */
+const settling =
+	<TType extends 'completed' | 'requests'>(
+		count: (args: Args<TType>) => Step
+	) =>
+	(args: Args<TType>): Step => {
+		const step = count(args);
+		const next = { ...args.context, ...step.context };
+		return next.commands > 0 || next.requests > 0
+			? step
+			: { ...step, target: 'scheduled' };
+	};
+
+/** No revocation due: count work in flight, and wait for the next one. */
+const notDue = {
+	on: {
+		completed,
+		dispose: { target: 'disposed' },
+		requests,
+		revoke: ({ event }: Args<'revoke'>): Step => ({
+			context: { capAt: event.now + REVOCATION_RELOAD_WAIT_CAP_MS },
+			target: 'revoked',
+		}),
+		started,
+	},
+} as const;
+
+/** How a due reload ends: dropped, run, or left to wait for a local write. */
+const ending = {
+	cancel: { target: 'idle' },
+	dispose: { target: 'disposed' },
+	hold: ({ event }: Args<'hold'>): Step => ({
+		context: { holdUntil: event.now + REVOCATION_RELOAD_HOLD_CAP_MS },
+		target: 'waitingOnHold',
+	}),
+	// Work that started before this reload, and never completed, no longer
+	// delays the next one.
+	reload: { context: { commands: 0 }, target: 'reloaded' },
+} as const;
+
+/**
+ * A revocation reload. `revoked` decides at once whether work is in
+ * flight: `waitingForCommands` waits for it up to the 1 s cap, and
+ * `scheduled` reloads in the next macrotask. When a local write holds
+ * saves, either moves to `waitingOnHold`, bounded by its own cap.
+ * `reloaded` is `idle` after a reload ran.
+ */
+const reloadMachine = createFSM<
+	ReloadContext,
+	ReloadEvent,
+	Record<ReloadState, unknown>
+>({
+	context: { capAt: 0, commands: 0, holdUntil: 0, requests: 0 },
+	initial: 'idle',
+	states: {
+		disposed: {},
+		idle: notDue,
+		reloaded: notDue,
+		revoked: {
+			always: ({ context }) => ({
+				target:
+					context.commands > 0 || context.requests > 0
+						? 'waitingForCommands'
+						: 'scheduled',
+			}),
+		},
+		scheduled: { on: { ...ending, completed, requests, started } },
+		waitingForCommands: {
+			on: {
+				...ending,
+				completed: settling(completed),
+				requests: settling(requests),
+				started,
+			},
+		},
+		waitingOnHold: {
+			on: {
+				cancel: ending.cancel,
+				completed,
+				dispose: ending.dispose,
+				// The write landed: the 1 s cap counts again from here.
+				released: ({ event }) => ({
+					context: { capAt: event.now + REVOCATION_RELOAD_WAIT_CAP_MS },
+					target: 'revoked',
+				}),
+				reload: ending.reload,
+				requests,
+				started,
+			},
+		},
+	},
+});
 
 const hasRevokedCategory = function hasRevokedCategory(
 	before: Readonly<ConsentState>,
@@ -176,6 +330,8 @@ export const willReloadOnRevocation = function willReloadOnRevocation(
  * The reload waits for every in-flight save, opt-out or lift request to
  * complete, up to {@link REVOCATION_RELOAD_WAIT_CAP_MS}, and runs in a later
  * macrotask so stored records and synchronous consent callbacks finish first.
+ * A local write that holds saves delays it further, up to
+ * {@link REVOCATION_RELOAD_HOLD_CAP_MS}.
  * Framework adapters call this; applications set `reloadOnConsentRevoked`.
  * @returns A disposer that stops watching and cancels a pending reload.
  * @internal
@@ -187,14 +343,7 @@ export const watchRevocationReload = function watchRevocationReload({
 	reload = reloadWindow,
 }: RevocationReloadOptions): Unsubscribe {
 	const internal = kernel as Partial<InternalKernel>;
-	let commandsInFlight = 0;
-	let optOutRequestsInFlight = internal.getOptOutRequestsInFlight?.() ?? 0;
 	let commandStartSnapshot: ConsentSnapshot | null = null;
-	let revoked = false;
-	let disposed = false;
-	let timer: ReturnType<typeof setTimeout> | null = null;
-	let capTimer: ReturnType<typeof setTimeout> | null = null;
-	let waitingOnHold = false;
 
 	let watchers = activeWatchers.get(kernel.events);
 	if (!watchers) {
@@ -202,17 +351,6 @@ export const watchRevocationReload = function watchRevocationReload({
 		activeWatchers.set(kernel.events, watchers);
 	}
 	watchers.add(isEnabled);
-
-	const clearTimers = () => {
-		if (timer !== null) {
-			clearTimeout(timer);
-			timer = null;
-		}
-		if (capTimer !== null) {
-			clearTimeout(capTimer);
-			capTimer = null;
-		}
-	};
 
 	// The opt-out click wrote a marker and skipped its confirmation because a
 	// reload was due. When no watcher will reload after all, drop the marker
@@ -223,63 +361,81 @@ export const watchRevocationReload = function watchRevocationReload({
 		}
 	};
 
-	const armCapTimer = () => {
-		if (
-			disposed ||
-			capTimer !== null ||
-			timer !== null ||
-			typeof window === 'undefined'
-		) {
-			return;
-		}
-		// oxlint-disable-next-line no-use-before-define -- Mutual callback with fireReload.
-		capTimer = setTimeout(fireReload, REVOCATION_RELOAD_WAIT_CAP_MS);
-	};
+	const canReload = (): boolean => typeof window !== 'undefined' && isEnabled();
 
-	const fireReload = () => {
-		clearTimers();
-		if (disposed || !revoked) {
-			return;
-		}
-		// Never reload while persistence is still loading its write code and
-		// storage holds the pre-revocation grant. Once the local write lands,
-		// either the command finishes or the cap counts from there.
-		const hold = internal.getSavesHold?.();
-		if (hold) {
-			if (!waitingOnHold) {
-				waitingOnHold = true;
-				void (async () => {
-					await hold;
-					waitingOnHold = false;
-					if (!disposed && revoked) {
-						armCapTimer();
-						// oxlint-disable-next-line no-use-before-define -- Mutual callback with scheduleReload.
-						scheduleReload();
-					}
-				})();
-			}
-			return;
-		}
-		revoked = false;
-		if (typeof window === 'undefined' || !isEnabled()) {
+	/**
+	 * The due reload, unless a watcher-wide reason drops it. Never reloads
+	 * while persistence is still loading its write code and storage holds
+	 * the pre-revocation grant, until `REVOCATION_RELOAD_HOLD_CAP_MS` says
+	 * the write is not coming (`ignoreHold`).
+	 */
+	const fireReload = (ignoreHold = false) => {
+		if (!canReload()) {
+			// oxlint-disable-next-line no-use-before-define -- Mutual callback with the runner.
+			runner.send({ type: 'cancel' });
 			cancelDueReload();
 			return;
 		}
+		if (!ignoreHold && internal.getSavesHold?.()) {
+			// oxlint-disable-next-line no-use-before-define -- Mutual callback with the runner.
+			runner.send({ now: Date.now(), type: 'hold' });
+			return;
+		}
+		// oxlint-disable-next-line no-use-before-define -- Mutual callback with the runner.
+		runner.send({ type: 'reload' });
+		// Here, not on entering `reloaded`: counting work there re-enters it.
 		const preferences = kernel.getSnapshot().effectivePermissions;
 		getOnBeforeReload?.()?.({ preferences: { ...preferences } });
 		reload();
 	};
 
+	const runner = runFSM(reloadMachine, {
+		scheduled: (_snapshot, scope) => {
+			if (!canReload()) {
+				runner.send({ type: 'cancel' });
+				cancelDueReload();
+				return;
+			}
+			scope.setTimeout(fireReload, 0);
+		},
+		waitingForCommands: ({ context }, scope) => {
+			if (typeof window !== 'undefined') {
+				scope.setTimeout(fireReload, Math.max(0, context.capAt - Date.now()));
+			}
+		},
+		waitingOnHold: ({ context }, scope) => {
+			scope.setTimeout(
+				() => fireReload(true),
+				Math.max(0, context.holdUntil - Date.now())
+			);
+			const hold = internal.getSavesHold?.();
+			const run = async () => {
+				try {
+					await hold;
+				} catch {
+					// A failed write still ends the wait.
+				}
+				if (scope.active) {
+					runner.send({ now: Date.now(), type: 'released' });
+				}
+			};
+			void run();
+		},
+	});
+	runner.send({
+		inFlight: internal.getOptOutRequestsInFlight?.() ?? 0,
+		type: 'requests',
+	});
+
 	const markRevoked = () => {
-		revoked = true;
-		armCapTimer();
+		runner.send({ now: Date.now(), type: 'revoke' });
 	};
 
 	// A save or opt-out runs synchronously from `started` to its recorded
 	// events, so the latest start snapshot is always the recording command's
 	// baseline.
 	const onCommandStarted = () => {
-		commandsInFlight += 1;
+		runner.send({ type: 'started' });
 		commandStartSnapshot = kernel.getSnapshot();
 	};
 
@@ -292,31 +448,11 @@ export const watchRevocationReload = function watchRevocationReload({
 		}
 	};
 
-	const scheduleReload = () => {
-		if (
-			disposed ||
-			commandsInFlight > 0 ||
-			optOutRequestsInFlight > 0 ||
-			!revoked ||
-			timer !== null
-		) {
-			return;
-		}
-		if (typeof window === 'undefined' || !isEnabled()) {
-			clearTimers();
-			revoked = false;
-			cancelDueReload();
-			return;
-		}
-		timer = setTimeout(fireReload, 0);
-	};
-
 	const onCommandCompleted = () => {
-		commandsInFlight = Math.max(0, commandsInFlight - 1);
-		if (commandsInFlight === 0) {
+		runner.send({ type: 'completed' });
+		if (runner.getSnapshot().context.commands === 0) {
 			commandStartSnapshot = null;
 		}
-		scheduleReload();
 	};
 
 	const subscriptions = [
@@ -355,30 +491,30 @@ export const watchRevocationReload = function watchRevocationReload({
 		...(internal.onOptOutRequestsChange
 			? [
 					internal.onOptOutRequestsChange((inFlight) => {
-						optOutRequestsInFlight = inFlight;
-						scheduleReload();
+						runner.send({ inFlight, type: 'requests' });
 					}),
 				]
 			: []),
 		...(internal.onSessionRevocation
 			? [
 					internal.onSessionRevocation((flushing) => {
-						markRevoked();
-						if (flushing) {
-							commandsInFlight += 1;
-							void (async () => {
-								try {
-									await flushing;
-								} catch {
-									// A failed send still reloads once the refusal is stored.
-								} finally {
-									commandsInFlight = Math.max(0, commandsInFlight - 1);
-									scheduleReload();
-								}
-							})();
-						} else {
-							scheduleReload();
+						if (!flushing) {
+							markRevoked();
+							return;
 						}
+						// Counted before the revocation, so the reload waits for
+						// the flush.
+						runner.send({ type: 'started' });
+						markRevoked();
+						void (async () => {
+							try {
+								await flushing;
+							} catch {
+								// A failed send still reloads once the refusal is stored.
+							} finally {
+								runner.send({ type: 'completed' });
+							}
+						})();
 					}),
 				]
 			: []),
@@ -390,13 +526,13 @@ export const watchRevocationReload = function watchRevocationReload({
 				hasRevokedCategory(previous, snapshot.effectivePermissions)
 			) {
 				markRevoked();
-				scheduleReload();
 			}
 		}),
 	];
 
 	return () => {
-		disposed = true;
+		const owed = !runner.matches('idle', 'reloaded', 'disposed');
+		runner.send({ type: 'dispose' });
 		watchers?.delete(isEnabled);
 		if (watchers?.size === 0) {
 			activeWatchers.delete(kernel.events);
@@ -404,10 +540,9 @@ export const watchRevocationReload = function watchRevocationReload({
 		for (const unsubscribe of subscriptions) {
 			unsubscribe();
 		}
-		clearTimers();
 		// A reload this watcher owed will not happen. Its surface may be gone
 		// with it, so only the marker is dropped here.
-		if (revoked && !isRevocationReloadEnabled(kernel)) {
+		if (owed && !isRevocationReloadEnabled(kernel)) {
 			releasePendingOptOutConfirmation(kernel, false);
 		}
 	};
