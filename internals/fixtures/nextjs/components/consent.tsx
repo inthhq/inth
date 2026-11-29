@@ -1,11 +1,6 @@
 'use client';
 
-import {
-	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
-	InthProvider,
-} from '@inth/nextjs';
+import { ConsentBanner, InthProvider, PrivacyChoicesLink } from '@inth/nextjs';
 import type { InthProviderProps } from '@inth/nextjs';
 import type { ReactNode } from 'react';
 
@@ -25,9 +20,8 @@ export const Consent = ({ children, state }: ConsentProps) => (
 	>
 		{children}
 		<ConsentBanner />
-		<ConsentDialog />
 		<footer>
-			<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+			<PrivacyChoicesLink />
 		</footer>
 	</InthProvider>
 );

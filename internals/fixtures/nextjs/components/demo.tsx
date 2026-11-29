@@ -1,6 +1,6 @@
 'use client';
 
-import { ConsentDialogTrigger, useConsent } from '@inth/nextjs';
+import { ConsentBannerTrigger, useConsent } from '@inth/nextjs';
 import { ConsentDevTools } from '@inth/nextjs/devtools';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -158,7 +158,7 @@ export const Demo = ({ children }: { children: ReactNode }) => {
 					</section>
 				</div>
 			</main>
-			{showTrigger && <ConsentDialogTrigger />}
+			{showTrigger && <ConsentBannerTrigger />}
 			<ConsentDevTools position="bottom-right" />
 		</div>
 	);

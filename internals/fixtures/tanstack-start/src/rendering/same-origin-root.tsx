@@ -1,8 +1,7 @@
 import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogLink,
 	InthProvider,
+	PrivacyChoicesLink,
 } from '@inth/tanstack-start';
 import {
 	consentLoaderOptions,
@@ -46,9 +45,8 @@ const RootComponent = () => {
 				>
 					<Outlet />
 					<ConsentBanner />
-					<ConsentDialog />
 					<footer>
-						<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+						<PrivacyChoicesLink />
 					</footer>
 				</InthProvider>
 				<Scripts />

@@ -1,7 +1,6 @@
 import {
 	ConsentBanner,
-	ConsentDialog,
-	ConsentDialogTrigger,
+	ConsentBannerTrigger,
 	InthProvider,
 	PrivacyChoicesLink,
 } from '@inth/react';
@@ -157,8 +156,7 @@ export const App = ({ sandbox }: { sandbox: Sandbox }) => {
 					</footer>
 				</main>
 				<ConsentBanner />
-				<ConsentDialog />
-				<ConsentDialogTrigger />
+				<ConsentBannerTrigger />
 			</ConsentSessionProvider>
 		</InthProvider>
 	);

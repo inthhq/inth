@@ -2,15 +2,14 @@
 
 import {
 	ConsentBanner,
-	ConsentDialog,
 	InthProvider,
+	PrivacyChoicesLink,
 	defineConsentConfig,
 	hosted,
 	manifest as manifestMode,
 	policyPacks,
 } from '@inth/nextjs';
 import type { ConsentConfig, InthProviderProps } from '@inth/nextjs';
-import { ConsentDialogLink } from '@inth/nextjs/components/consent-dialog-link';
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 
@@ -170,7 +169,6 @@ export const ConsentShell = ({
 		>
 			<CompatProbe scenario={scenario} />
 			<ConsentBanner disableAnimation />
-			<ConsentDialog disableAnimation />
 			<main
 				data-scenario={scenario}
 				data-testid="compat-main"
@@ -179,7 +177,7 @@ export const ConsentShell = ({
 				{children}
 			</main>
 			<footer>
-				<ConsentDialogLink>Privacy settings</ConsentDialogLink>
+				<PrivacyChoicesLink />
 			</footer>
 		</InthProvider>
 	);
