@@ -478,6 +478,13 @@ export interface KernelIABState {
 	/** Latest TC string, set after `save()` encodes one. */
 	tcString: string | null;
 	/**
+	 * The visitor has to be asked again: what they agreed to no longer
+	 * stands, because the publisher restrictions changed since. The stored TC
+	 * string is withdrawn until they save. An IAB UI treats this as an owed
+	 * first-layer choice, though the session itself owes none.
+	 */
+	askAgain?: boolean;
+	/**
 	 * Publisher restrictions configured on the CMP. Preference UIs list each
 	 * vendor under the legal basis these leave it. Gates enforce the ones in
 	 * the confirmed `authority`, not these.

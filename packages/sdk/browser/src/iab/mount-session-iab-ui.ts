@@ -25,7 +25,11 @@ import type {
 import type { SurfaceContext } from '../ui/surface.model';
 import { createIABSurface } from './create-iab-surface';
 import { adapterStyles } from './iab-adapter-styles.model';
-import { iabOwnsFirstLayer, isIabActive } from './iab-state-source';
+import {
+	iabOwnsFirstLayer,
+	isIabActive,
+	readIabState,
+} from './iab-state-source';
 import { loadSessionUI } from './load-session-ui';
 
 const resolveContainer = (
@@ -44,10 +48,6 @@ const resolveContainer = (
 };
 
 type PendingAction = 'open' | 'close' | 'closeSurfaces' | 'showBanner';
-
-const iabOwnsActiveSurface = (snapshot: ConsentSnapshot): boolean =>
-	isIabActive(snapshot) &&
-	(snapshot.activeUI === 'dialog' || iabOwnsFirstLayer(snapshot));
 
 const loadOrdinaryUI: SessionUILoader = async (loadOptions) => ({
 	mountSessionUI: await loadSessionUI(loadOptions?.nonce),
@@ -96,6 +96,12 @@ export const mountSessionIABUI = function mountSessionIABUI(
 		slot: (element, key) => slotApplier(element, key),
 	};
 
+	const ownsFirstLayer = (snapshot: ConsentSnapshot): boolean =>
+		iabOwnsFirstLayer(snapshot, readIabState(client, snapshot));
+	const iabOwnsActiveSurface = (snapshot: ConsentSnapshot): boolean =>
+		isIabActive(snapshot) &&
+		(snapshot.activeUI === 'dialog' || ownsFirstLayer(snapshot));
+
 	const iabSurface = createIABSurface(ctx, options);
 	const ordinaryUI = mountClientSessionUI(client, options, loadOrdinaryUI, {
 		onActiveUIChange: (next) => {
@@ -105,7 +111,7 @@ export const mountSessionIABUI = function mountSessionIABUI(
 		},
 		onError: hooks.onError,
 		onSettingsOpen: hooks.onSettingsOpen,
-		suppressBanner: () => iabOwnsFirstLayer(client.getSnapshot()),
+		suppressBanner: () => ownsFirstLayer(client.getSnapshot()),
 	});
 
 	let destroyed = false;
@@ -143,7 +149,7 @@ export const mountSessionIABUI = function mountSessionIABUI(
 
 	const runShowBanner = (snapshot: ConsentSnapshot): boolean => {
 		if (isIabActive(snapshot)) {
-			if (iabOwnsFirstLayer(snapshot)) {
+			if (ownsFirstLayer(snapshot)) {
 				if (options.banner === false) {
 					return false;
 				}
@@ -176,16 +182,61 @@ export const mountSessionIABUI = function mountSessionIABUI(
 		}
 	};
 
+	/**
+	 * The banner was opened for the IAB module's current "ask again". A
+	 * visitor who closes it is not asked on every update; they are asked on
+	 * the next page load.
+	 */
+	let openedToAskAgain = false;
+	/**
+	 * Opens the IAB banner when the IAB module has to ask the visitor again.
+	 * The session owes no first layer then, so nothing else would.
+	 */
+	const openWhenAskedAgain = (snapshot: ConsentSnapshot): void => {
+		if (readIabState(client, snapshot)?.askAgain !== true) {
+			openedToAskAgain = false;
+			return;
+		}
+		if (
+			openedToAskAgain ||
+			options.banner === false ||
+			snapshot.policyPending ||
+			snapshot.activeUI !== 'none' ||
+			!isIabActive(snapshot)
+		) {
+			return;
+		}
+		openedToAskAgain = true;
+		client.kernel.set.activeUI('banner');
+	};
+
 	const update = (): void => {
 		if (destroyed) {
 			return;
 		}
 		const snapshot = client.getSnapshot();
 		flushPending(snapshot);
+		openWhenAskedAgain(client.getSnapshot());
 		iabSurface.sync(client.getSnapshot());
 		ordinaryUI.update();
 	};
 	const unsubClient = client.subscribe(update);
+
+	// The IAB module publishes "ask again" on its own store, which the
+	// client's snapshot does not carry.
+	let watchedIab: ConsentClient['runtime']['iab'] = null;
+	let unsubIabStore: (() => void) | null = null;
+	const watchIab = (): void => {
+		const handle = client.runtime.iab;
+		if (handle === watchedIab) {
+			return;
+		}
+		unsubIabStore?.();
+		watchedIab = handle;
+		unsubIabStore = handle?.subscribe?.(update) ?? null;
+	};
+	const unsubRuntime = client.runtime.subscribe(watchIab);
+	watchIab();
 	update();
 
 	return {
@@ -218,6 +269,8 @@ export const mountSessionIABUI = function mountSessionIABUI(
 			destroyed = true;
 			pendingAction = null;
 			unsubClient();
+			unsubRuntime();
+			unsubIabStore?.();
 			iabSurface.destroy();
 			ordinaryUI.destroy();
 			ui.releaseScheme();
