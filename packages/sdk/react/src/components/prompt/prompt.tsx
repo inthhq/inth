@@ -127,12 +127,16 @@ const bannerContainer = deferredContainer(
 	() => import('./strip'),
 	(module) => module.BannerSurface
 );
+const pillContainer = deferredContainer(
+	() => import('./pill-surface'),
+	(module) => module.PillSurface
+);
 const drawerContainer = deferredContainer(
 	() => import('./drawer-surface'),
 	(module) => module.DrawerSurface
 );
 /**
- * Loads the code of every container (Card, Banner and Drawer).
+ * Loads the code of every container (Card, Banner, Pill and Drawer).
  *
  * On the server this module starts it as it loads, but does not wait: a
  * render on a cold first request can still find a container loading. A
@@ -158,6 +162,7 @@ export const preloadContainers =
 		await Promise.all([
 			cardContainer.preload(),
 			bannerContainer.preload(),
+			pillContainer.preload(),
 			drawerContainer.preload(),
 		]);
 	};
@@ -167,6 +172,7 @@ if (typeof window === 'undefined') {
 }
 const LazyCard = cardContainer.Container;
 const LazyBanner = bannerContainer.Container;
+const LazyPill = pillContainer.Container;
 const LazyDrawer = drawerContainer.Container;
 
 /**
@@ -196,6 +202,9 @@ export const preloadServerContainer =
 		if (type === 'banner') {
 			return bannerContainer.preload();
 		}
+		if (type === 'pill') {
+			return pillContainer.preload();
+		}
 		return type === 'drawer'
 			? drawerContainer.preload()
 			: cardContainer.preload();
@@ -205,6 +214,7 @@ export const preloadServerContainer =
 export interface PromptContainers {
 	card: ComponentType<PromptSurfaceOptions>;
 	banner: ComponentType<PromptSurfaceOptions>;
+	pill: ComponentType<PromptSurfaceOptions>;
 	drawer: ComponentType<PromptSurfaceOptions>;
 }
 
@@ -219,6 +229,7 @@ export const PromptContainersContext = createContext<PromptContainers>({
 	banner: LazyBanner,
 	card: LazyCard,
 	drawer: LazyDrawer,
+	pill: LazyPill,
 });
 
 /**

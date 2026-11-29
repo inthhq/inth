@@ -295,11 +295,15 @@ export const SetupPanel = ({ settings }: { settings: SandboxSettings }) => {
 					value={layout.position}
 				/>
 				<Choice
-					label="Edges (a Card is always inset)"
+					label="Edges (Cards and Pills are always inset)"
 					onChange={(edgeStyle) => applyLayout({ ...layout, edgeStyle })}
 					options={EDGE_STYLES.map(([id, label]) => ({ id, label }))}
 					testId="setup-edge"
-					value={layout.edgeStyle}
+					value={
+						layout.type === 'card' || layout.type === 'pill'
+							? 'inset'
+							: layout.edgeStyle
+					}
 				/>
 				<label
 					className="flex items-center gap-2 text-xs"

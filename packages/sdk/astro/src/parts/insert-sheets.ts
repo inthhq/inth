@@ -34,6 +34,7 @@ export const CONTAINER_SHEET_IDS = {
 	banner: ['inth-tokens', 'inth-button', 'inth-surface', 'inth-banner'],
 	card: ['inth-tokens', 'inth-button', 'inth-surface', 'inth-card'],
 	drawer: ['inth-tokens', 'inth-button', 'inth-surface', 'inth-drawer'],
+	pill: ['inth-tokens', 'inth-button', 'inth-surface', 'inth-pill'],
 } as const satisfies Record<PromptContainerType, readonly string[]>;
 
 /** The id of `first-paint`, which a page that cannot know its container inlines. */
@@ -49,6 +50,7 @@ const IN_FIRST_PAINT: ReadonlySet<string> = new Set([
 	'inth-surface',
 	'inth-card',
 	'inth-banner',
+	'inth-pill',
 	'inth-drawer',
 ]);
 

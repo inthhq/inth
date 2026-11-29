@@ -481,7 +481,7 @@ const SurfaceContent = ({
 	};
 
 	const allInOne = layout.flow === 'all-in-one';
-	const bar = layout.type === 'banner';
+	const bar = layout.type === 'banner' || layout.type === 'pill';
 	// The exit keeps the options as they were shown, open or folded
 	// (BNR-06). Recording a choice folds them in the surface session, and
 	// under contract 2 it does so a moment before the banner is answered,

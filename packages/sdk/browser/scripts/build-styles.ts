@@ -58,6 +58,7 @@ const SURFACE_COMPONENTS = {
 	dialog: 'consent-dialog',
 	drawer: 'consent-drawer',
 	expand: 'consent-expand',
+	pill: 'consent-pill',
 	surface: 'consent-surface',
 } as const;
 

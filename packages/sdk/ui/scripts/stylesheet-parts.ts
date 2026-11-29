@@ -56,6 +56,7 @@ export const FIRST_PAINT_COMPONENTS = [
 	'consent-surface',
 	'consent-card',
 	'prompt',
+	'consent-pill',
 	'consent-drawer',
 ] as const;
 
@@ -80,6 +81,7 @@ export const SURFACE_SHEETS = {
 	'consent-gate': ['consent-gate'],
 	drawer: ['consent-drawer'],
 	parts: ['branding', 'consent-actions', 'legal-links'],
+	pill: ['consent-pill'],
 	surface: ['consent-surface'],
 	trigger: ['panel-trigger'],
 } as const satisfies Record<

@@ -65,6 +65,7 @@ export interface SurfaceControl {
 export type SurfaceContainer =
 	| { readonly type: 'card'; readonly position: CardPosition }
 	| { readonly type: 'banner'; readonly edge: BannerEdge }
+	| { readonly type: 'pill'; readonly edge: BannerEdge }
 	| { readonly type: 'drawer'; readonly side: DrawerSide };
 
 /** The layout when an envelope names none: a Card in the start corner. */
@@ -606,6 +607,8 @@ export const renderedContainerOf = function renderedContainerOf(
 	switch (type) {
 		case 'banner':
 			return { edge: where as BannerEdge, type: 'banner' };
+		case 'pill':
+			return { edge: where as BannerEdge, type: 'pill' };
 		case 'drawer':
 			return { side: where as DrawerSide, type: 'drawer' };
 		default:

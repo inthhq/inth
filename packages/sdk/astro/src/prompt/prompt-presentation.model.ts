@@ -12,7 +12,7 @@ export type PromptLayouts = NonNullable<
 >;
 
 /** The container whose sheet a page loads: Card, Banner or Drawer. */
-export type PromptContainerType = 'card' | 'banner' | 'drawer';
+export type PromptContainerType = 'card' | 'banner' | 'pill' | 'drawer';
 
 /** The sheet for the prompt's layouts: the desktop type decides. */
 export const containerTypeOf = function containerTypeOf(

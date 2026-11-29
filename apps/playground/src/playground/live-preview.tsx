@@ -9,6 +9,7 @@ import { CodePanel } from '../designs/code-panel';
 import { DESIGNS } from '../designs/registry';
 import type { DesignId } from '../designs/registry';
 import {
+	alwaysInset,
 	blocksPage,
 	centred,
 	CONTAINER_TYPES,
@@ -754,11 +755,16 @@ export const LivePreviewPage = () => {
 							/>
 							<div className="grid grid-cols-3 gap-2">
 								<Control
+									disabled={alwaysInset(state.layout) ? ['flush'] : []}
 									label="Edges"
 									onChange={(edgeStyle) => setLayout({ edgeStyle })}
 									options={EDGE_STYLES}
 									testId="showcase-edge"
-									value={state.layout.edgeStyle}
+									value={
+										alwaysInset(state.layout)
+											? 'inset'
+											: state.layout.edgeStyle
+									}
 								/>
 								<Control
 									disabled={centred(state.layout) ? ['off'] : []}

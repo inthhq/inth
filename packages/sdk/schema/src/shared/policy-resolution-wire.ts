@@ -516,7 +516,8 @@ const readContainer = function readContainer(value: unknown): ConsentContainer {
 			);
 			return { type, ...(position !== undefined && { position }) };
 		}
-		case 'banner': {
+		case 'banner':
+		case 'pill': {
 			readObject(value, field, ['type', 'edge']);
 			const edge = readMember(
 				own(value, 'edge'),

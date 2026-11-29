@@ -92,7 +92,9 @@ export const useSdkComponents = function useSdkComponents(
 	designComponents?: Components
 ): Components {
 	const atTop =
-		(layout.type === 'banner' || layout.type === 'drawer') &&
+		(layout.type === 'banner' ||
+			layout.type === 'pill' ||
+			layout.type === 'drawer') &&
 		layout.position === 'top';
 	const side =
 		layout.type === 'drawer' &&

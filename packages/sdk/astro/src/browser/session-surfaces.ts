@@ -186,6 +186,7 @@ const NO_SPOT: SpotData = {
 		drawer: {},
 		expand: {},
 		legalLinks: {},
+		pill: {},
 		surface: {
 			rightLink: surfaceStyles.rightLink,
 		},
@@ -219,6 +220,7 @@ const CONTAINER_SHEETS: Record<PromptContainerType, () => Promise<StyleSheet>> =
 		banner: () => import('./strip-sheet'),
 		card: () => import('@inth/sdk/ui/styles/sheets/card'),
 		drawer: () => import('@inth/sdk/ui/styles/sheets/drawer'),
+		pill: () => import('@inth/sdk/ui/styles/sheets/pill'),
 	};
 
 const loadContainerSheets = (
@@ -594,7 +596,8 @@ export const attachSessionSurfaces = function attachSessionSurfaces(
 		panelWanted = true;
 		pendingPanelFocus = true;
 		const barCollapsed =
-			layoutOf(model).type === 'banner' && !expandedNow(model);
+			(layoutOf(model).type === 'banner' || layoutOf(model).type === 'pill') &&
+			!expandedNow(model);
 		if (panelReady || barCollapsed) {
 			openOptions();
 			return;

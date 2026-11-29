@@ -100,6 +100,7 @@
 	import cardStyles from '@inth/sdk/ui/styles/components/consent-card';
 	import drawerStyles from '@inth/sdk/ui/styles/components/consent-drawer';
 	import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
+	import pillStyles from '@inth/sdk/ui/styles/components/consent-pill';
 	import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 	import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 	import { resolveBrandingTag, tabbableElements } from '@inth/sdk/ui/utils';
@@ -213,6 +214,8 @@
 		switch (shownContainer.desktop.type) {
 			case 'banner':
 				return barStyles;
+			case 'pill':
+				return pillStyles;
 			case 'drawer':
 				return drawerStyles;
 			default:
@@ -255,7 +258,7 @@
 	let openDeadline: ReturnType<typeof setTimeout> | undefined;
 
 	const allInOne = $derived(layout.flow === 'all-in-one');
-	const bar = $derived(layout.type === 'banner');
+	const bar = $derived(layout.type === 'banner' || layout.type === 'pill');
 	let expandedState = $state(false);
 	const liveExpanded = $derived(!allInOne && expandedState);
 	let heldExpanded = $state(false);

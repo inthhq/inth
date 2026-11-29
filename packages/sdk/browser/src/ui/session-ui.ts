@@ -675,7 +675,7 @@ export const mountSessionUI = function mountSessionUI(
 			// opens anyway, so the press is answered.
 			// oxlint-disable-next-line no-use-before-define -- Defined below.
 			const layout = layoutOf(state);
-			if (layout?.type === 'banner') {
+			if (layout?.type === 'banner' || layout?.type === 'pill') {
 				openChoices();
 				return;
 			}

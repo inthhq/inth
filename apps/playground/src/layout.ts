@@ -21,6 +21,7 @@ export interface Layout {
 export const CONTAINER_TYPES: readonly (readonly [ContainerType, string])[] = [
 	['card', 'Card'],
 	['banner', 'Bar'],
+	['pill', 'Pill'],
 	['drawer', 'Drawer'],
 ];
 
@@ -40,6 +41,10 @@ export const POSITIONS: Readonly<
 	drawer: [
 		['end', 'End'],
 		['start', 'Start'],
+		['bottom', 'Bottom'],
+		['top', 'Top'],
+	],
+	pill: [
 		['bottom', 'Bottom'],
 		['top', 'Top'],
 	],
@@ -77,6 +82,11 @@ export const toContainer = function toContainer(layout: Layout): Container {
 				edge: layout.position === 'top' ? 'top' : 'bottom',
 				type: 'banner',
 			};
+		case 'pill':
+			return {
+				edge: layout.position === 'top' ? 'top' : 'bottom',
+				type: 'pill',
+			};
 		case 'drawer':
 			return {
 				side: layout.position as 'top' | 'bottom' | 'start' | 'end',
@@ -93,6 +103,10 @@ export const toContainer = function toContainer(layout: Layout): Container {
 /** A centred Card, which always asks to block the page */
 export const centred = (layout: Layout): boolean =>
 	layout.type === 'card' && layout.position === 'center';
+
+/** Cards and Pills are always inset (never flush to viewport edges). */
+export const alwaysInset = (layout: Layout): boolean =>
+	layout.type === 'card' || layout.type === 'pill';
 
 /** A centred Card always blocks; the SDK says so in the console otherwise */
 export const blocksPage = (layout: Layout): boolean =>

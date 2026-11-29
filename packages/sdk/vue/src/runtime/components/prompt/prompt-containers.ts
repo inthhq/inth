@@ -12,12 +12,13 @@ export interface PromptContainers {
 	banner: PromptContainerLoader;
 	card: PromptContainerLoader;
 	drawer: PromptContainerLoader;
+	pill: PromptContainerLoader;
 }
 
 /**
  * The consent prompt, one chunk per container. Each chunk brings its
- * container's stylesheet, so a Drawer page never downloads the Card or
- * Banner rules, and the reverse.
+ * container's stylesheet, so a Drawer page never downloads the Card,
+ * Banner or Pill rules, and the reverse.
  *
  * @internal
  */
@@ -25,6 +26,7 @@ export const promptContainers: PromptContainers = {
 	banner: () => import('./chunks/strip'),
 	card: () => import('./chunks/card'),
 	drawer: () => import('./chunks/drawer'),
+	pill: () => import('./chunks/pill'),
 };
 
 /**

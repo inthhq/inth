@@ -18,6 +18,7 @@ import bannerPresentation from '@inth/sdk/ui/styles/components/consent-banner';
 import cardPresentation from '@inth/sdk/ui/styles/components/consent-card';
 import drawerPresentation from '@inth/sdk/ui/styles/components/consent-drawer';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
+import pillPresentation from '@inth/sdk/ui/styles/components/consent-pill';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import iabStyles from '@inth/sdk/ui/styles/components/iab-surface';
 import * as bannerSheet from '@inth/sdk/ui/styles/sheets/banner';
@@ -26,6 +27,7 @@ import * as cardSheet from '@inth/sdk/ui/styles/sheets/card';
 import * as drawerSheet from '@inth/sdk/ui/styles/sheets/drawer';
 import * as expandSheet from '@inth/sdk/ui/styles/sheets/expand';
 import * as iabFirstPaintSheet from '@inth/sdk/ui/styles/sheets/iab-first-paint';
+import * as pillSheet from '@inth/sdk/ui/styles/sheets/pill';
 import * as surfaceSheet from '@inth/sdk/ui/styles/sheets/surface';
 import * as tokensSheet from '@inth/sdk/ui/styles/sheets/tokens';
 import * as widgetSheet from '@inth/sdk/ui/styles/sheets/widget';
@@ -112,6 +114,18 @@ const CONTAINER_RESOURCES = {
 			buttonSheet,
 			surfaceSheet,
 			drawerSheet,
+			expandSheet,
+			widgetSheet,
+			iabFirstPaintSheet,
+		] as readonly SurfaceStyleSheet[],
+	},
+	pill: {
+		presentation: pillPresentation as Readonly<Record<string, string>>,
+		sheets: [
+			tokensSheet,
+			buttonSheet,
+			surfaceSheet,
+			pillSheet,
 			expandSheet,
 			widgetSheet,
 			iabFirstPaintSheet,

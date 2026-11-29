@@ -49,6 +49,11 @@ export type ConsentContainer =
 			edge?: BannerEdge;
 	  }
 	| {
+			type: 'pill';
+			/** @default 'bottom' */
+			edge?: BannerEdge;
+	  }
+	| {
 			type: 'drawer';
 			/** @default 'bottom' */
 			side?: DrawerSide;
@@ -92,6 +97,7 @@ export const CONSENT_DRAWER_SIDES = [
 export const CONSENT_CONTAINER_TYPES = [
 	'card',
 	'banner',
+	'pill',
 	'drawer',
 ] as const satisfies readonly ConsentContainerType[];
 
@@ -147,6 +153,7 @@ const CONTAINER_FIELDS = {
 	banner: { key: 'edge', values: CONSENT_BANNER_EDGES },
 	card: { key: 'position', values: CONSENT_CARD_POSITIONS },
 	drawer: { key: 'side', values: CONSENT_DRAWER_SIDES },
+	pill: { key: 'edge', values: CONSENT_BANNER_EDGES },
 } as const satisfies Record<
 	ConsentContainerType,
 	{ key: string; values: readonly string[] }
@@ -277,6 +284,8 @@ const canonicalContainer = function canonicalContainer(
 			return { position: container.position ?? 'start', type: 'card' };
 		case 'banner':
 			return { edge: container.edge ?? 'bottom', type: 'banner' };
+		case 'pill':
+			return { edge: container.edge ?? 'bottom', type: 'pill' };
 		default:
 			return { side: container.side ?? 'bottom', type: 'drawer' };
 	}
@@ -285,8 +294,8 @@ const canonicalContainer = function canonicalContainer(
 /**
  * The canonical form of a well-formed `surface` for its rule, or
  * `undefined` when nothing in it is left. Fills the container's default
- * position, edge or side, drops the edge style beside a card container,
- * and drops a blocking constraint the rule already implies.
+ * position, edge or side, drops the edge style beside a card or pill
+ * container, and drops a blocking constraint the rule already implies.
  *
  * @param surface - A `surface` that passed {@link collectPolicySurfaceFieldIssues}.
  * @param rule - The rule's model and prompt.
@@ -302,9 +311,13 @@ export const canonicalizePolicySurface = function canonicalizePolicySurface(
 	if (surface.container !== undefined) {
 		resolved.container = canonicalContainer(surface.container);
 	}
-	// A card is always inset, so an edge style beside a card container
+	// Cards and pills are always inset, so an edge style beside them
 	// changes nothing the visitor sees, and must not change the hash.
-	if (surface.edgeStyle !== undefined && resolved.container?.type !== 'card') {
+	if (
+		surface.edgeStyle !== undefined &&
+		resolved.container?.type !== 'card' &&
+		resolved.container?.type !== 'pill'
+	) {
 		resolved.edgeStyle = surface.edgeStyle;
 	}
 	const implied = canPolicyBlock(rule) ? 'allowed' : 'forbidden';

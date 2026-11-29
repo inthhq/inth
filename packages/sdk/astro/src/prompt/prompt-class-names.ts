@@ -15,6 +15,7 @@ import cardStyles from '@inth/sdk/ui/styles/components/consent-card';
 import dialogStyles from '@inth/sdk/ui/styles/components/consent-dialog';
 import drawerStyles from '@inth/sdk/ui/styles/components/consent-drawer';
 import expandStyles from '@inth/sdk/ui/styles/components/consent-expand';
+import pillStyles from '@inth/sdk/ui/styles/components/consent-pill';
 import surfaceStyles from '@inth/sdk/ui/styles/components/consent-surface';
 import legalLinkStyles from '@inth/sdk/ui/styles/components/legal-links';
 
@@ -24,9 +25,10 @@ import type { ClassNameMap } from '../banner/banner-class-names.model';
 export interface PromptClassNames {
 	/** The shell every container renders (`consent-surface`). */
 	surface: ClassNameMap;
-	/** One map per container: `consent-card`, `consent-banner`, `consent-drawer`. */
+	/** One map per container: `consent-card`, `consent-banner`, `consent-pill`, `consent-drawer`. */
 	card: ClassNameMap;
 	banner: ClassNameMap;
+	pill: ClassNameMap;
 	drawer: ClassNameMap;
 	/** The in-place panel and the scroll area (`consent-expand`). */
 	expand: ClassNameMap;
@@ -51,6 +53,17 @@ export const promptClassNames: PromptClassNames = {
 		'card',
 		'footer',
 		'head',
+		'root',
+		'row',
+		'shell',
+		'tag',
+		'text',
+	]),
+	pill: pick(pillStyles, [
+		'actionGroup',
+		'actions',
+		'card',
+		'footer',
 		'root',
 		'row',
 		'shell',

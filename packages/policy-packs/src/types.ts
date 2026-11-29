@@ -459,6 +459,7 @@ export interface Appearance {
 export type Container =
 	| { type: 'card'; position: CardPosition }
 	| { type: 'banner'; edge: BannerEdge }
+	| { type: 'pill'; edge: BannerEdge }
 	| { type: 'drawer'; side: DrawerSide };
 /**
  * A site's choice of container for the places `where` names (none = every

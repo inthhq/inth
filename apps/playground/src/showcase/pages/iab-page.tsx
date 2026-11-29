@@ -152,6 +152,7 @@ export const IabPage = ({
 							options={[
 								['card', 'Card'],
 								['banner', 'Bar'],
+								['pill', 'Pill'],
 								['drawer', 'Drawer'],
 							]}
 							value={layout.type}
@@ -176,7 +177,7 @@ export const IabPage = ({
 							))}
 						</select>
 					</label>
-					{layout.type === 'card' ? null : (
+					{layout.type === 'card' || layout.type === 'pill' ? null : (
 						<div className="grid gap-1">
 							<span className="text-text-sub-600 text-xs">Edge</span>
 							<Segmented
