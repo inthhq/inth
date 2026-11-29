@@ -135,7 +135,9 @@ const permissionsOf = function permissionsOf(
 ): ConsentState {
 	const permissions = {} as Record<Purpose, boolean>;
 	for (const purpose of PURPOSES) {
-		permissions[purpose] = gates.get(syntheticKey(purpose))?.open === true;
+		const gate = gates.get(syntheticKey(purpose));
+		permissions[purpose] =
+			gate === undefined ? purpose === 'necessary' : gate.open === true;
 	}
 	return permissions;
 };

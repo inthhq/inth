@@ -16,22 +16,6 @@ const REMOTE_SCRIPT_SYMBOL = Symbol.for('inth.remoteScript');
 const isRemoteScript = (script: Script): boolean =>
 	(script as unknown as Record<symbol, unknown>)[REMOTE_SCRIPT_SYMBOL] === true;
 
-/** What decides the gate of a script that sets `alwaysLoad`, as `operationKeyOf` reads it. */
-const alwaysLoadGate = function alwaysLoadGate(script: Script): string {
-	if (script.service || script.vendor) {
-		return 'its service';
-	}
-	if (script.purpose) {
-		return `purpose '${script.purpose}'`;
-	}
-	if (script.category === undefined) {
-		return "purpose 'necessary'";
-	}
-	return typeof script.category === 'string'
-		? `category '${script.category}'`
-		: "its category condition and purpose 'necessary'";
-};
-
 const warned = new Set<string>();
 
 const warnOnce = (message: string): void => {
@@ -43,17 +27,11 @@ const warnOnce = (message: string): void => {
 
 /**
  * What a script gates on. Its loader rule comes from the catalogue only;
- * see `../catalogue-rule`. A script that sets `alwaysLoad` is reported
- * once, in development builds.
+ * see `../catalogue-rule`.
  */
 export const scriptDeclaration = function scriptDeclaration(
 	script: Script
 ): GateDeclaration {
-	if (script.alwaysLoad) {
-		warnOnce(
-			`[inth] Script "${script.id}" sets alwaysLoad, which contract 2 ignores: it gates on ${alwaysLoadGate(script)}. Name the operation that may run before a choice instead.`
-		);
-	}
 	return {
 		alwaysLoad: script.alwaysLoad,
 		category: script.category,

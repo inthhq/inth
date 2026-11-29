@@ -275,10 +275,6 @@ export interface ScriptFields {
 	 * itself respects user consent preferences through its own consent management.
 	 *
 	 * @default false
-	 * @deprecated Ignored under contract 2, where nothing bypasses its gate:
-	 * a script with no `service`, `purpose` or single `category` gates on
-	 * `purpose: 'necessary'`, which waits for the functionality gate until
-	 * the project declares `site-necessary`.
 	 *
 	 * @example
 	 * ```ts

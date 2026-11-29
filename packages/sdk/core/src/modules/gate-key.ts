@@ -86,7 +86,7 @@ export interface GateDeclaration {
 	category?: HasCondition<AllConsentNames>;
 	/** @deprecated Use `service`. */
 	vendor?: string;
-	/** @deprecated Ignored under contract 2; reads as `purpose: 'necessary'`. */
+	/** Starts the script regardless of consent; callbacks still receive the real gate state. */
 	alwaysLoad?: boolean;
 }
 
@@ -357,21 +357,16 @@ const applyIABCheck = function applyIABCheck(
 
 const evaluateCategoryTree = function evaluateCategoryTree(
 	tree: HasCondition<AllConsentNames>,
-	declaration: GateDeclaration,
 	snapshot: KeySource,
 	treeHas: (
 		condition: HasCondition<AllConsentNames>,
 		leafKey: (purpose: AllConsentNames) => string
 	) => boolean
 ): boolean {
-	const necessary = purposeKey('necessary', snapshot);
 	// A purpose leaf reads `site-${purpose}` when declared, else `purpose:${purpose}`.
 	const leafKey = (purpose: AllConsentNames): string =>
 		purposeKey(purpose, snapshot) ?? `purpose:${purpose}`;
-	return (
-		treeHas(tree, leafKey) &&
-		(!declaration.alwaysLoad || isOpen(snapshot, necessary))
-	);
+	return treeHas(tree, leafKey);
 };
 
 const evaluateNamedGate = function evaluateNamedGate(
@@ -396,12 +391,7 @@ const evaluateNamedGate = function evaluateNamedGate(
 		);
 	}
 	if (resolved.kind === 'code-tree') {
-		const open = evaluateCategoryTree(
-			resolved.tree,
-			declaration,
-			snapshot,
-			treeHas
-		);
+		const open = evaluateCategoryTree(resolved.tree, snapshot, treeHas);
 		return applyIABCheck(
 			{ gate: null, open, operation: null },
 			declaration,
@@ -424,10 +414,10 @@ const evaluateNamedGate = function evaluateNamedGate(
 };
 
 /**
- * Whether a declaration may run in a contract-2 snapshot, with the gate it
- * read. A category tree reads `treeHas`, which callers pass so this module
- * stays free of `has()`'s contract-1 path, with the key each purpose leaf
- * reads. With `alwaysLoad`, the tree also needs the `necessary` gate.
+ * Whether a declaration's consent gate is open in a contract-2 snapshot, with
+ * the gate it read. A category tree reads `treeHas`, which callers pass so
+ * this module stays free of `has()`'s contract-1 path, with the key each
+ * purpose leaf reads.
  */
 export const declarationGate = function declarationGate(
 	declaration: GateDeclaration,
@@ -468,7 +458,7 @@ export const declarationGate = function declarationGate(
 		tree !== undefined &&
 		declaration.purpose === undefined &&
 		typeof tree === 'object' &&
-		evaluateCategoryTree(tree, declaration, snapshot, treeHas);
+		evaluateCategoryTree(tree, snapshot, treeHas);
 	return applyIABCheck(
 		{ gate: null, open, operation: null },
 		declaration,
