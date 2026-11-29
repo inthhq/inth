@@ -168,6 +168,9 @@ export const LOADER_FIELDS = [
 	// sets none.
 	'anonymizeId',
 	'callbackOnly',
+	// A script's IAB needs, in the one-object form or the four older
+	// fields: only the loader checks the vendor's consent.
+	'iab',
 	'iabLegIntPurposes',
 	'iabPurposes',
 	'iabSpecialFeatures',
