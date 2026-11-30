@@ -996,7 +996,8 @@ type PhaseEvent =
  * - `refreshing`: `/init` runs again. A refresh of a failed session keeps
  *   its gates held (`held`) and, if `/init` fails, it stays failed.
  * - `failed`: a 404 after start-up; a successful `/init` ends it.
- * - `disposed`: nothing runs, nothing is sent, stored or published.
+ * - `disposed`: no timer runs, nothing new is built, stored or published.
+ *   The person's acts still in the outbox are still sent.
  */
 const sessionMachine = createFSM<
 	PhaseContext,
@@ -1092,7 +1093,7 @@ const statusOf = function statusOf(core: Core): SessionStatus {
 		: STATUS_OF[snapshot.value];
 };
 
-/** After `dispose()`: no timer runs and nothing is sent, stored or published. */
+/** After `dispose()`: no timer runs and nothing new is built, stored or published. */
 const isDisposed = (core: Core): boolean => core.phase.matches('disposed');
 
 /** The backend answered 404: the project has no Inth policies enabled. */
@@ -6176,8 +6177,9 @@ const autoFlush = function autoFlush(core: Core): void {
 // ---------------------------------------------------------------------------
 // Sending
 
+// Not stopped by `dispose()`: a press made just before it is still delivered. Start-up's own send stops.
 const flush = async function flush(core: Core): Promise<void> {
-	if (core.transport === null || isDisposed(core)) {
+	if (core.transport === null) {
 		return;
 	}
 	await whileWaiting(core, () => flushInOrder(core));
@@ -7267,7 +7269,7 @@ const sendAll = async function sendAll(
 	const refreshedArtifacts = new Set<string>();
 	let first = true;
 	for (;;) {
-		if (unconfigured(core) || isDisposed(core)) {
+		if (unconfigured(core)) {
 			return true;
 		}
 		const reclaim = first;
