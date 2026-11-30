@@ -168,9 +168,8 @@ public final class ConsentSession: @unchecked Sendable {
     var stateSeq: Int = 0
     var initSeq: Int = 0
     var lastInitQuery: SessionInitQuery?
-    var isFlushing: Bool = false
-    var flushAgain: Bool = false
-    var flushWaiters: [CheckedContinuation<Void, Never>] = []
+    /// The send loop: one pass at a time (`flush()`).
+    var sender: SenderState = .idle
     var listeners: [UUID: @Sendable (SessionView) -> Void] = [:]
     var identityTokenExpiredHandler: (@Sendable () async throws -> String?)?
     var experimentReported: Set<String> = []

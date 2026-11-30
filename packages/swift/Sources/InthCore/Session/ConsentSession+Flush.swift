@@ -3,46 +3,54 @@ import Foundation
 // MARK: - Outbox Flush, Batching, Settlement & Error Recovery
 
 extension ConsentSession {
+    /// The send loop's turn. One pass sends at a time; a `flush()` that lands
+    /// while one runs asks it to run once more and waits for it to finish.
+    enum SenderState {
+        case idle
+        /// A pass runs. `again`: a later `flush()` asked for one more pass.
+        /// `waiters`: those calls, resumed when the last pass ends.
+        case sending(again: Bool, waiters: [CheckedContinuation<Void, Never>])
+    }
+
+    /// Sends every open act that can go now. A dispose() does not stop it: the
+    /// person's acts still in the outbox are still sent.
     public func flush() async {
         guard options.transport != nil, !options.dryRun else { return }
-        let shouldStart: Bool = lock.withLock {
-            if isFlushing {
-                flushAgain = true
+        let owns: Bool = lock.withLock {
+            switch sender {
+            case .idle:
+                sender = .sending(again: false, waiters: [])
+                return true
+            case let .sending(_, waiters):
+                sender = .sending(again: true, waiters: waiters)
                 return false
             }
-            isFlushing = true
-            flushAgain = false
-            return true
         }
-        if !shouldStart {
+        if !owns {
             await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-                let alreadyDone: Bool = lock.withLock {
-                    if !isFlushing { return true }
-                    flushWaiters.append(cont)
+                let finished: Bool = lock.withLock {
+                    guard case let .sending(again, waiters) = sender else { return true }
+                    sender = .sending(again: again, waiters: waiters + [cont])
                     return false
                 }
-                if alreadyDone { cont.resume() }
+                if finished { cont.resume() }
             }
             return
         }
 
         while true {
             await sendAll()
-            let repeatFlush: Bool = lock.withLock {
-                if flushAgain {
-                    flushAgain = false
-                    return true
+            let done: [CheckedContinuation<Void, Never>]? = lock.withLock {
+                guard case let .sending(again, waiters) = sender else { return [] }
+                if again {
+                    sender = .sending(again: false, waiters: waiters)
+                    return nil
                 }
-                isFlushing = false
-                return false
+                sender = .idle
+                return waiters
             }
-            if !repeatFlush {
-                let waiters = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
-                    let w = flushWaiters
-                    flushWaiters.removeAll()
-                    return w
-                }
-                for w in waiters { w.resume() }
+            if let done {
+                for waiter in done { waiter.resume() }
                 return
             }
         }
