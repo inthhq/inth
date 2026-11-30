@@ -84,6 +84,18 @@ export interface V2TransportOptions {
 export const V2_ROUTES = V3_ROUTES;
 
 const IMPRESSION_TIMEOUT_MS = 3000;
+/**
+ * A state read that has not answered by now counts as failed. A banner waits
+ * for the first one, so it must end; three seconds is what an impression
+ * gets, and far above an answering backend.
+ */
+const STATE_TIMEOUT_MS = 3000;
+
+const timeoutSignal = (ms: number): AbortSignal | undefined =>
+	typeof AbortSignal !== 'undefined' &&
+	typeof AbortSignal.timeout === 'function'
+		? AbortSignal.timeout(ms)
+		: undefined;
 
 const query = function query(params: V3InitQuery): string {
 	const search = new URLSearchParams();
@@ -130,11 +142,7 @@ export const createV2Transport = function createV2Transport(
 				headers: { ...options.headers, ...json },
 				keepalive: true,
 				method: 'POST',
-				signal:
-					typeof AbortSignal !== 'undefined' &&
-					typeof AbortSignal.timeout === 'function'
-						? AbortSignal.timeout(IMPRESSION_TIMEOUT_MS)
-						: undefined,
+				signal: timeoutSignal(IMPRESSION_TIMEOUT_MS),
 			});
 			if (!response.ok) {
 				throw await readRequestError(response);
@@ -165,6 +173,7 @@ export const createV2Transport = function createV2Transport(
 				credentials: 'omit',
 				headers: { ...options.headers, ...testHeaders, ...json },
 				method: 'POST',
+				signal: timeoutSignal(STATE_TIMEOUT_MS),
 			});
 			if (!response.ok) {
 				throw await readRequestError(response);

@@ -35,6 +35,7 @@ import { lazyRuntimeModule } from '@inth/sdk/runtime/provider';
 import { createSessionRuntimeWith } from '@inth/sdk/runtime/session';
 import type { SessionRuntimeModules } from '@inth/sdk/runtime/session';
 import {
+	acceptedSessionExperiment,
 	assertRemovedOptionsAbsent,
 	createManifestTransport,
 	createOwnedSessionRuntime as createOwnedSessionRuntimeBase,
@@ -172,6 +173,19 @@ export interface InthProviderOptions
 	 * banner flash or hydration mismatch.
 	 */
 	firstPaint?: FirstPaint | FirstPaintPayload;
+	/**
+	 * Whether `ConsentBanner` renders on the server once the root's streamed
+	 * `state` resolves, so it arrives in the same response, in a later
+	 * chunk, before the page hydrates. Read by the roots that take a
+	 * `state` promise (`@inth/nextjs`, `@inth/tanstack-start`). It shows
+	 * only when the resolved policy shows a banner for this visitor. Set
+	 * `false` to mount the banner after hydration instead. No effect when
+	 * `state` is not a promise. Use the same value on the server and in the
+	 * browser.
+	 *
+	 * @default true
+	 */
+	streamBanner?: boolean;
 	/**
 	 * Where the visitor's choice is stored. Read once at mount.
 	 */
@@ -417,6 +431,8 @@ const createOwnedSessionRuntime = function createOwnedSessionRuntime(
 
 	const firstPaint = normalizeFirstPaint(initial.firstPaint);
 	const modules = reactSessionRuntimeModules();
+	// A definition the session refuses would throw while this renders.
+	const experiment = acceptedSessionExperiment(initial.experiment, pkg);
 	return createOwnedSessionRuntimeBase(initial, {
 		buildRuntime: (on, callbacks, current) =>
 			createSessionRuntimeWith(
@@ -427,7 +443,7 @@ const createOwnedSessionRuntime = function createOwnedSessionRuntime(
 					consentSource: on ? initial.consentSource : undefined,
 					contract: on ? contract : policyPacks(),
 					enabled: on,
-					experiment: on ? initial.experiment : undefined,
+					experiment: on ? experiment : undefined,
 					experimentalScriptRegistry: initial.experimentalScriptRegistry,
 					firstPaint: on ? firstPaint : undefined,
 					i18n: initial.i18n,

@@ -3,6 +3,7 @@ export {
 	KernelContext,
 	type ProviderServices,
 	ProviderServicesContext,
+	StreamedFirstPaintContext,
 	StreamedPrefetchContext,
 } from '../context';
 export {

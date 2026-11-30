@@ -21,6 +21,7 @@ import type { ComponentType, FC, ReactNode } from 'react';
 
 import { useHeadlessConsentUI } from '~/component-hooks/use-headless-consent-ui';
 import type { InlineLegalLinksProps } from '~/components/shared/primitives/legal-links/inline-legal-links';
+import { StreamedConsentSurface } from '~/components/shared/streamed-consent-surface';
 import { useSessionSurface } from '~/context/session-surface-context';
 import { useActiveUI, useResolvedPresentation } from '~/hooks';
 import { useComponentConfig } from '~/hooks/use-component-config';
@@ -489,8 +490,14 @@ const ConsentBannerContent: FC<ConsentBannerProps> = ({
  * The stock consent banner: a Card, Banner or Drawer, driven by the policies
  * session envelope.
  *
+ * While the provider's `state` is a promise, the server streams the banner
+ * in a later chunk of the same response, before hydration: see
+ * `StreamedConsentSurface`.
+ *
  * @public
  */
 export const ConsentBanner: FC<ConsentBannerProps> = (props) => (
-	<ConsentBannerContent {...props} />
+	<StreamedConsentSurface>
+		<ConsentBannerContent {...props} />
+	</StreamedConsentSurface>
 );

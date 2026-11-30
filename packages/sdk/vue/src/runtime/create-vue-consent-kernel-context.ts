@@ -33,6 +33,7 @@ import { createSessionRuntimeWith } from '@inth/sdk/runtime/session';
 import type { SessionRuntimeModules } from '@inth/sdk/runtime/session';
 import type { ConsentActiveUI } from '@inth/sdk/schema/config';
 import {
+	acceptedSessionExperiment,
 	assertRemovedOptionsAbsent,
 	getKernelSession,
 	isSessionIABPolicy,
@@ -264,7 +265,8 @@ export const createVueConsentKernelContext =
 					contract: resolved.contract,
 					createIAB,
 					enabled: config.enabled,
-					experiment: config.experiment,
+					// A definition the session refuses would throw at `app.use`.
+					experiment: acceptedSessionExperiment(config.experiment, '@inth/vue'),
 					experimentalScriptRegistry: config.experimentalScriptRegistry,
 					gpp: config.gpp,
 					i18n: (config as { i18n?: ConsentRuntimeOptions['i18n'] }).i18n,

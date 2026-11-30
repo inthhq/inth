@@ -24,6 +24,7 @@ export {
 	readConsentBoot,
 	rootNeedsEngine,
 	storedChoiceCurrent,
+	streamsSurfaces,
 } from './boot';
 export {
 	engineNeededAtLoad,
