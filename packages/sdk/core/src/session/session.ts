@@ -870,7 +870,7 @@ interface Core {
 	clearRetry: (() => void) | null;
 	/** Presses and flushes waiting on writes, which the clear's hold may keep back. */
 	waiters: number;
-	/** Clear-generation commits to IndexedDB that failed in a row. */
+	/** Clear-generation commits to IndexedDB that failed in a row, a superseded clear's left out. */
 	epochFailures: number;
 	/** The confirmed state: the device part with this session's known-person part. */
 	server: V3State | null;
@@ -9495,14 +9495,16 @@ const commitClear = async function commitClear(
 			if (core.epoch === null) {
 				throw error;
 			}
+			// A clear a later one superseded fails without counting: only the latest clear's commits are in the row.
+			if (!current()) {
+				throw error;
+			}
 			core.epochFailures += 1;
 			if (core.epochFailures >= EPOCH_COMMIT_ATTEMPTS) {
 				withoutIndexedDB(core);
 				throw error;
 			}
-			if (current()) {
-				core.clearHold?.fail();
-			}
+			core.clearHold?.fail();
 			retryClear(core, seq, floor, attempt);
 			throw error;
 		}
