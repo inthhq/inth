@@ -23,6 +23,7 @@ import type {
 	InitResult,
 	KernelActiveUI,
 	KernelConfig,
+	KernelOverrides,
 	KernelPrivacySignals,
 	KernelTranslations,
 	OptInResult,
@@ -671,9 +672,9 @@ const toDisposed = {
 /**
  * The boot of one kernel. `init()` creates the session (`created`) and
  * starts it; `starting` owns that one start, which ends `ready` or
- * `failed`. The next `init()` starts a failed session again, including one
- * whose start rejected; a ready session is not started again. `disposed` is
- * final and holds no session.
+ * `failed`. Concurrent `init()` calls while `starting` share that run; a
+ * later `init()` after `ready` or `failed` starts the session again.
+ * `disposed` is final and holds no session.
  */
 const bootMachine = createFSM<
 	{ session: ConsentSession | null },
@@ -701,7 +702,7 @@ const bootMachine = createFSM<
 				dispose: toDisposed,
 			},
 		},
-		ready: { on: { dispose: toDisposed } },
+		ready: { on: { dispose: toDisposed, start: { target: 'starting' } } },
 		starting: {
 			on: {
 				dispose: toDisposed,
@@ -715,6 +716,89 @@ const bootMachine = createFSM<
 
 /** How one start ended: `null` when `start()` resolved, else what it threw. */
 type StartOutcome = { error: unknown } | null;
+
+const parseTerritory = (
+	territory: string | null | undefined
+): { country: string | null; region: string | null } => {
+	if (!territory || territory.startsWith('*')) {
+		return { country: null, region: null };
+	}
+	const upper = territory.toUpperCase();
+	const dash = upper.indexOf('-');
+	if (dash === -1) {
+		return { country: upper, region: null };
+	}
+	return {
+		country: upper.slice(0, dash),
+		region: upper.slice(dash + 1) || null,
+	};
+};
+
+const overrideTerritoryOf = (
+	overrides: KernelOverrides | undefined,
+	fallbackTerritory?: string | null
+): string | undefined => {
+	const country =
+		overrides?.country?.toUpperCase() ??
+		(overrides?.region ? parseTerritory(fallbackTerritory).country : null);
+	if (!country) {
+		if (overrides?.region) {
+			const region = overrides.region.toUpperCase();
+			if (region.includes('-')) {
+				return region;
+			}
+		}
+		return undefined;
+	}
+	if (!overrides?.region) {
+		return country;
+	}
+	const region = overrides.region.toUpperCase();
+	return region.startsWith(`${country}-`) ? region : `${country}-${region}`;
+};
+
+const applyInitialTerritoryOverride = (
+	transport: ConsentSessionOptions['transport'],
+	overrides: KernelOverrides | undefined
+): void => {
+	const territory = overrideTerritoryOf(overrides);
+	if (territory !== undefined) {
+		transport?.setTerritory?.(territory);
+	}
+};
+
+const createRefreshTracker = () => {
+	const inFlight = new Map<number, Promise<void>>();
+	let seq = 0;
+	return {
+		async drain(isActive: () => boolean): Promise<void> {
+			while (inFlight.size > 0 && isActive()) {
+				// oxlint-disable-next-line no-await-in-loop -- Drain session refreshes started before init().
+				await Promise.all([...inFlight.values()]);
+			}
+		},
+		hasPending: () => inFlight.size > 0,
+		track(run: Promise<void> | undefined): void {
+			if (!run) {
+				return;
+			}
+			seq += 1;
+			const id = seq;
+			inFlight.set(
+				id,
+				(async () => {
+					try {
+						await run;
+					} catch {
+						// Errors surface through session diagnostics/status and the next init().
+					} finally {
+						inFlight.delete(id);
+					}
+				})()
+			);
+		},
+	};
+};
 
 /**
  * Create a contract-2 kernel. Pure: no I/O until `commands.init()`.
@@ -793,6 +877,12 @@ export const createSessionKernel = function createSessionKernel(
 		(flushing: Promise<void> | null) => void
 	>();
 
+	applyInitialTerritoryOverride(
+		config.session.transport,
+		config.initialOverrides
+	);
+	const sessionRefresh = createRefreshTracker();
+
 	/** The start every `init()` since it began waits for. */
 	let startRun: Promise<StartOutcome> = Promise.resolve(null);
 	const lifecycle = runFSM(bootMachine, {
@@ -803,6 +893,12 @@ export const createSessionKernel = function createSessionKernel(
 			startRun = (async (): Promise<StartOutcome> => {
 				let outcome: StartOutcome = null;
 				try {
+					if (sessionRefresh.hasPending()) {
+						await sessionRefresh.drain(() => scope.active);
+						if (!scope.active) {
+							return outcome;
+						}
+					}
 					await current.start();
 				} catch (error) {
 					outcome = { error };
@@ -1310,8 +1406,8 @@ export const createSessionKernel = function createSessionKernel(
 				config.initialExperiment ??
 				seededExperiment,
 			language:
+				snapshot.overrides.language ??
 				config.session.language ??
-				config.initialOverrides?.language ??
 				config.i18nLocale,
 			onDiagnostic: (code, detail) => {
 				config.session.onDiagnostic?.(code, detail);
@@ -1449,7 +1545,7 @@ export const createSessionKernel = function createSessionKernel(
 			return { error, ok: false };
 		}
 		const current = ensureSession();
-		// Joins a start in flight, and reads a ready session's last start.
+		// Joins a start in flight, or starts the session again after ready or failed.
 		lifecycle.send({ type: 'start' });
 		const outcome = await startRun;
 		if (lifecycle.matches('disposed')) {
@@ -1920,7 +2016,7 @@ export const createSessionKernel = function createSessionKernel(
 					throw new RangeError('Age must be whole years with a bound');
 				}
 				pendingAge = age;
-				void live()?.setAge(age);
+				sessionRefresh.track(live()?.setAge(age));
 			},
 			consentCategories(categories) {
 				const next = sortedCategories(categories ?? []);
@@ -1958,20 +2054,58 @@ export const createSessionKernel = function createSessionKernel(
 				commit({
 					overrides: { ...snapshot.overrides, language: code },
 				});
-				void live()?.setLanguage(code);
+				sessionRefresh.track(live()?.setLanguage(code));
 			},
 			overrides(overrides) {
+				const merged: Record<string, unknown> = { ...snapshot.overrides };
+				for (const [key, value] of Object.entries(overrides)) {
+					if (value === undefined) {
+						Reflect.deleteProperty(merged, key);
+					} else {
+						merged[key] = value;
+					}
+				}
+				const currentKeys = Object.keys(snapshot.overrides);
+				const mergedKeys = Object.keys(merged);
+				if (
+					currentKeys.length === mergedKeys.length &&
+					currentKeys.every(
+						(key) =>
+							snapshot.overrides[key as keyof KernelOverrides] === merged[key]
+					)
+				) {
+					return;
+				}
+				const nextOverrides = Object.freeze(merged as KernelOverrides);
+				const territoryChanged =
+					nextOverrides.country !== snapshot.overrides.country ||
+					nextOverrides.region !== snapshot.overrides.region;
 				const languageChanged =
-					overrides.language !== undefined &&
-					overrides.language !== snapshot.overrides.language;
-				privacySignals = privacySignalsOf(
-					privacySignals.gpc.detected,
-					overrides.gpc
-				);
-				observeSignals();
-				commit({ overrides: { ...overrides } });
-				if (languageChanged && overrides.language) {
-					void live()?.setLanguage(overrides.language);
+					nextOverrides.language !== snapshot.overrides.language;
+				if (nextOverrides.gpc !== privacySignals.gpc.override) {
+					privacySignals = privacySignalsOf(
+						privacySignals.gpc.detected,
+						nextOverrides.gpc
+					);
+					observeSignals();
+				}
+				if (territoryChanged) {
+					config.session.transport?.setTerritory?.(
+						overrideTerritoryOf(
+							nextOverrides,
+							live()?.view?.resolution.place.territory
+						)
+					);
+				}
+				commit({ overrides: nextOverrides });
+				if (languageChanged) {
+					sessionRefresh.track(
+						live()?.setLanguage(
+							nextOverrides.language ??
+								config.session.language ??
+								config.i18nLocale
+						)
+					);
 				}
 			},
 			privacySignals(signals) {

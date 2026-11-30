@@ -90,7 +90,31 @@ export interface CreateOwnedSessionRuntimeConfig<
 }
 
 const overridesKey = (overrides: KernelOverrides | undefined): string =>
-	JSON.stringify(Object.entries(overrides ?? {}).sort());
+	JSON.stringify(
+		Object.entries(overrides ?? {})
+			.filter(([, value]) => value !== undefined)
+			.sort()
+	);
+
+const diffOverrides = (
+	previous: KernelOverrides | undefined,
+	next: KernelOverrides | undefined
+): KernelOverrides => {
+	const patch: Record<string, unknown> = {};
+	if (previous) {
+		for (const key of Object.keys(previous)) {
+			if (next?.[key as keyof KernelOverrides] === undefined) {
+				patch[key] = undefined;
+			}
+		}
+	}
+	if (next) {
+		for (const [key, value] of Object.entries(next)) {
+			patch[key] = value;
+		}
+	}
+	return patch as KernelOverrides;
+};
 
 const userKey = (user: User | KernelUser | undefined): string => {
 	if (!user) {
@@ -358,8 +382,12 @@ export const createOwnedSessionRuntime = function createOwnedSessionRuntime<
 			if (
 				overridesKey(current.overrides) !== overridesKey(previous.overrides)
 			) {
-				main.setOverrides(current.overrides ?? {});
-				permissive?.setOverrides(current.overrides ?? {});
+				const overridePatch = diffOverrides(
+					previous.overrides,
+					current.overrides
+				);
+				main.setOverrides(overridePatch);
+				permissive?.setOverrides(overridePatch);
 				if (reinitOnOverrideChange && phase.matches('live')) {
 					await main.reinit();
 				} else if (reinitOnOverrideChange) {

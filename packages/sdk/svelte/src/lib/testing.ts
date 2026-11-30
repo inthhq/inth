@@ -73,17 +73,14 @@ export type ConsentTesting = SvelteTestingMode;
  */
 export const sessionContractForTesting = function sessionContractForTesting(
 	options: TestingModeOptions = {},
-	overrides?: KernelOverrides
+	_overrides?: KernelOverrides
 ): RuntimeContract {
 	if (typeof window !== 'undefined') {
 		assertNotProduction('@inth/svelte/testing');
 	}
 	const territory =
 		options.territory === undefined
-			? territoryOf(
-					options.country ?? overrides?.country,
-					options.region ?? overrides?.region
-				)
+			? territoryOf(options.country, options.region)
 			: options.territory;
 	return policyPacks({
 		transport: createSessionTestingTransport({
@@ -139,8 +136,7 @@ export const testing = function testing(
 	Object.defineProperty(mode, 'sessionContract', {
 		configurable: true,
 		enumerable: false,
-		value: (overrides?: KernelOverrides) =>
-			sessionContractForTesting(options, overrides),
+		value: () => sessionContractForTesting(options),
 	});
 	return mode;
 };

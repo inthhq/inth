@@ -169,6 +169,8 @@ const resolvePageAction = function resolvePageAction(
 	return href.endsWith(PREFERENCES_HASH) ? 'customize' : null;
 };
 
+const defaultGateOpen = (key: string): boolean => key === 'purpose:necessary';
+
 const sameGates = function sameGates(
 	left: ConsentSnapshot['gates'],
 	right: ConsentSnapshot['gates']
@@ -176,11 +178,16 @@ const sameGates = function sameGates(
 	if (left === right) {
 		return true;
 	}
-	if (!(left && right) || left.size !== right.size) {
+	if (!(left && right)) {
 		return false;
 	}
 	for (const [key, gate] of left) {
-		if (right.get(key)?.open !== gate.open) {
+		if (gate.open !== (right.get(key)?.open ?? defaultGateOpen(key))) {
+			return false;
+		}
+	}
+	for (const [key, gate] of right) {
+		if (!left.has(key) && gate.open !== defaultGateOpen(key)) {
 			return false;
 		}
 	}
@@ -232,10 +239,7 @@ const resolveClientContract = function resolveClientContract(
 		return mode.contract;
 	}
 	if (mode.manifest && resolvedProjectUrl) {
-		const territory = resolveManifestTerritory(
-			mode.manifest,
-			options.overrides
-		);
+		const territory = resolveManifestTerritory(mode.manifest);
 		const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
 			backendURL: resolvedProjectUrl,
 			fetch: mode.manifest.fetch as FetchLike | undefined,
@@ -570,6 +574,9 @@ export const createConsentClientWith = function createConsentClientWith(
 			forgetOwnedVendors(kernel, gatedScriptsOwnerSource);
 		},
 		kernel.events.on('init:applied', ({ snapshot }) => {
+			if (lifecycle.matches('replaying', 'started')) {
+				gatedScripts.scan();
+			}
 			markReady(snapshot);
 		}),
 		kernel.events.on('command:error', ({ command, error }) => {

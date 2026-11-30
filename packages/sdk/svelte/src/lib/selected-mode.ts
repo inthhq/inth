@@ -65,7 +65,6 @@ export interface ResolvedSessionMode {
 const buildManifestContract = function buildManifestContract(
 	manifestMode: SvelteManifestMode,
 	projectUrl: string | undefined,
-	overrides: KernelOverrides | undefined,
 	onIdentityTokenExpired: PolicyPacksOptions['onIdentityTokenExpired'],
 	pkg: string
 ): RuntimeContract {
@@ -74,7 +73,7 @@ const buildManifestContract = function buildManifestContract(
 			`${pkg}: \`projectUrl\` is required for manifest() mode. Set \`projectUrl\` on <InthProvider> or configure VITE_INTH_PROJECT_URL.`
 		);
 	}
-	const territory = resolveManifestTerritory(manifestMode, overrides);
+	const territory = resolveManifestTerritory(manifestMode);
 	const cache = new Map<string, V3Manifest>();
 	if (manifestMode.snapshot && manifestMode.source !== 'runtime') {
 		cache.set(trimTrailingSlash(projectUrl), manifestMode.snapshot);
@@ -109,7 +108,7 @@ export const resolveSessionMode = function resolveSessionMode(
 	const pkg = options.pkg ?? '@inth/svelte';
 	assertRemovedOptionsAbsent(options as Record<string, unknown>, pkg);
 
-	const { contract, mode, onIdentityTokenExpired, overrides } = options;
+	const { contract, mode, onIdentityTokenExpired } = options;
 	const modeProjectUrl =
 		mode && typeof mode === 'object' && 'projectUrl' in mode
 			? (mode as { projectUrl?: string }).projectUrl
@@ -128,8 +127,8 @@ export const resolveSessionMode = function resolveSessionMode(
 	if (mode && typeof mode === 'object' && mode.type === 'testing') {
 		const testingMode = mode as SvelteTestingMode;
 		const resolved = testingMode.sessionContract
-			? testingMode.sessionContract(overrides)
-			: sessionContractForTesting(testingMode, overrides);
+			? testingMode.sessionContract()
+			: sessionContractForTesting(testingMode);
 		return { contract: resolved, projectUrl };
 	}
 
@@ -138,7 +137,6 @@ export const resolveSessionMode = function resolveSessionMode(
 			contract: buildManifestContract(
 				mode as SvelteManifestMode,
 				projectUrl,
-				overrides,
 				onIdentityTokenExpired,
 				pkg
 			),

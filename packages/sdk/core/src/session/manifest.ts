@@ -400,6 +400,7 @@ export const createManifestTransport = function createManifestTransport(
 	}
 	const cache = options.cache ?? new Map<string, V3Manifest>();
 	const wordingCache = options.wordingCache ?? new Map<string, V3Wording>();
+	let territoryOverride: string | null | undefined;
 	let inlineSnapshot: V3Manifest | undefined =
 		options.snapshot === undefined
 			? undefined
@@ -470,9 +471,11 @@ export const createManifestTransport = function createManifestTransport(
 		if (age === null || cell === null || !tableValidAt(manifest, now())) {
 			return null;
 		}
-		const territory = options.territory ?? null;
+		const configuredTerritory =
+			territoryOverride === undefined ? options.territory : territoryOverride;
+		const territory = configuredTerritory ?? null;
 		const policyHash =
-			options.territory === undefined
+			configuredTerritory === undefined
 				? locationFreeLookup(manifest, age)
 				: lookupManifest(manifest, territory, age);
 		if (policyHash === null || !(policyHash in manifest.policies)) {
@@ -565,6 +568,9 @@ export const createManifestTransport = function createManifestTransport(
 		invalidate() {
 			inlineSnapshot = undefined;
 			cache.delete(base);
+		},
+		setTerritory(territory: string | null | undefined) {
+			territoryOverride = territory;
 		},
 		state: hosted.state,
 	};

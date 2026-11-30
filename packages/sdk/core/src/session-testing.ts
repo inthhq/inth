@@ -424,13 +424,17 @@ export const createSessionTestingTransport =
 		const states = new Map<string, SessionState>();
 		let lastInit: V3InitOutput | null = null;
 		let lastClientPolicy: ClientPolicy | null = null;
+		let territoryOverride: string | null | undefined;
 
 		const buildInit = (query: V3InitQuery): V3InitOutput => {
 			const at = new Date(now()).toISOString();
 			const age: AgeInput = query.age
 				? (parseAgeParam(query.age) ?? 'unknown')
 				: 'unknown';
-			const place = options.territory ?? 'DE';
+			const place =
+				territoryOverride === undefined
+					? (options.territory ?? 'DE')
+					: (territoryOverride ?? 'DE');
 			const first = resolve(artifact, { age, at, place });
 			const templates = policyTemplateSet({
 				artifact,
@@ -613,6 +617,9 @@ export const createSessionTestingTransport =
 			},
 			init(query: V3InitQuery): Promise<V3InitOutput> {
 				return Promise.resolve(buildInit(query));
+			},
+			setTerritory(territory: string | null | undefined) {
+				territoryOverride = territory;
 			},
 			state(request: V3StateRequest): Promise<V3State> {
 				const init = lastInit ?? buildInit({});

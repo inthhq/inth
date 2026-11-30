@@ -53,6 +53,12 @@ export interface V2Transport {
 	impressions?: (body: V3ImpressionRequest) => Promise<void>;
 	/** Drops any cached manifest so the next `init` reads the current release. */
 	invalidate?: () => void;
+	/**
+	 * Overrides the territory resolved by local/testing transports on
+	 * subsequent `init()` calls. Passing `undefined` restores the transport's
+	 * configured territory.
+	 */
+	setTerritory?: (territory: string | null | undefined) => void;
 }
 
 export type FetchLike = (

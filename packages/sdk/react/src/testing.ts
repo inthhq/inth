@@ -71,15 +71,13 @@ export const createTestingSessionContract =
 	function createTestingSessionContract(
 		entry: string,
 		options: TestingModeOptions = {},
-		overrides?: KernelOverrides
+		_overrides?: KernelOverrides
 	): RuntimeContract {
 		if (typeof window !== 'undefined') {
 			assertNotProduction(entry);
 		}
 		const territory =
-			options.territory ??
-			territoryOf(options.country, options.region) ??
-			territoryOf(overrides?.country, overrides?.region);
+			options.territory ?? territoryOf(options.country, options.region);
 		return policyPacks({
 			transport: createSessionTestingTransport({
 				iab: options.iab,
@@ -102,17 +100,11 @@ export const testing = function testing(
 		options.territory ?? territoryOf(options.country, options.region);
 	return {
 		...options,
-		sessionContract: (overrides?: KernelOverrides) =>
-			createTestingSessionContract(
-				'@inth/react/testing',
-				{
-					...options,
-					territory:
-						explicitTerritory ??
-						territoryOf(overrides?.country, overrides?.region),
-				},
-				overrides
-			),
+		sessionContract: () =>
+			createTestingSessionContract('@inth/react/testing', {
+				...options,
+				territory: explicitTerritory,
+			}),
 		territory: explicitTerritory,
 		type: 'testing',
 	};

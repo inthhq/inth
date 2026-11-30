@@ -518,7 +518,7 @@ export interface ConsentSession {
 	 * anything is refused. If the request fails, the gates stay closed.
 	 */
 	setAge: (age: AgeInput) => Promise<void>;
-	setLanguage: (tag: string) => Promise<void>;
+	setLanguage: (tag: string | undefined) => Promise<void>;
 	/**
 	 * Identifies the signed-in account with a backend-signed `identityToken`,
 	 * or clears signed-in state (keeping device scope) when called with no

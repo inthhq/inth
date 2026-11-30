@@ -649,7 +649,25 @@ export const createVueConsentKernelContext =
 				if (
 					JSON.stringify(next.overrides) !== JSON.stringify(previous.overrides)
 				) {
-					runtime.setOverrides(next.overrides ?? {});
+					const overridePatch: Record<string, unknown> = {};
+					if (previous.overrides) {
+						for (const key of Object.keys(previous.overrides)) {
+							if (
+								next.overrides?.[key as keyof typeof previous.overrides] ===
+								undefined
+							) {
+								overridePatch[key] = undefined;
+							}
+						}
+					}
+					if (next.overrides) {
+						for (const [key, value] of Object.entries(next.overrides)) {
+							overridePatch[key] = value;
+						}
+					}
+					runtime.setOverrides(
+						overridePatch as NonNullable<typeof next.overrides>
+					);
 					if (typeof window !== 'undefined' && runtime.started) {
 						void runtime.reinit();
 					}

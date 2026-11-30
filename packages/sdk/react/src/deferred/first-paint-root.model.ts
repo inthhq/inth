@@ -298,9 +298,21 @@ export const createStreamedStateContract = function createStreamedStateContract<
 	}
 ): RuntimeContract {
 	let delegatePromise: Promise<V2Transport> | undefined;
+	let resolvedDelegate: V2Transport | undefined;
+	let hasTerritoryOverride = false;
+	let pendingTerritory: string | null | undefined;
 	const loadDelegate = (): Promise<V2Transport> => {
-		delegatePromise ??= (async () =>
-			buildTransportFor(resolveTarget(await settled), options.pkg))();
+		delegatePromise ??= (async () => {
+			const delegate = buildTransportFor(
+				resolveTarget(await settled),
+				options.pkg
+			);
+			if (hasTerritoryOverride) {
+				delegate.setTerritory?.(pendingTerritory);
+			}
+			resolvedDelegate = delegate;
+			return delegate;
+		})();
 		return delegatePromise;
 	};
 	const transport: V2Transport = {
@@ -315,6 +327,11 @@ export const createStreamedStateContract = function createStreamedStateContract<
 		},
 		async init(query) {
 			return await (await loadDelegate()).init(query);
+		},
+		setTerritory(territory) {
+			hasTerritoryOverride = true;
+			pendingTerritory = territory;
+			resolvedDelegate?.setTerritory?.(territory);
 		},
 		async state(body) {
 			return await (await loadDelegate()).state(body);

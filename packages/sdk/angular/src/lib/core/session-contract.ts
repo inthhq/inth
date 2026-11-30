@@ -142,7 +142,6 @@ export const resolveSessionContract = function resolveSessionContract(options: {
 		return {
 			contract: mode.sessionContract({
 				iab: options.iab,
-				overrides: options.overrides,
 				persistence: !persistenceOff,
 				v3StorageKey: options.storageKey,
 			}),
@@ -151,7 +150,7 @@ export const resolveSessionContract = function resolveSessionContract(options: {
 	}
 
 	if (mode?.type === 'manifest' && projectUrl) {
-		const territory = resolveManifestTerritory(mode, options.overrides);
+		const territory = resolveManifestTerritory(mode);
 		const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
 			backendURL: projectUrl,
 			fetch: mode.fetch as FetchLike | undefined,

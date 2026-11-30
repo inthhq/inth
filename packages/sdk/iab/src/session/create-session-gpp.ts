@@ -77,14 +77,32 @@ const parseTerritory = function parseTerritory(
 	};
 };
 
+const resolveSessionUSLocation = function resolveSessionUSLocation(
+	session: ConsentSession,
+	kernel: ConsentKernel | undefined
+): { country: string | null; region: string | null } {
+	const territory = parseTerritory(session.view?.resolution.place.territory);
+	const overrides = kernel?.getSnapshot().overrides;
+	const overrideCountry = overrides?.country?.toUpperCase() ?? null;
+	const country = overrideCountry ?? territory.country;
+	const fallbackRegion =
+		overrideCountry === null || overrideCountry === territory.country
+			? territory.region
+			: null;
+	let region = (overrides?.region ?? fallbackRegion)?.toUpperCase() ?? null;
+	if (region && country && region.startsWith(`${country}-`)) {
+		region = region.slice(country.length + 1);
+	}
+	return { country, region };
+};
+
 const resolveSessionUSSection = function resolveSessionUSSection(
 	session: ConsentSession,
+	kernel: ConsentKernel | undefined,
 	approach: GPPUSApproach,
 	fallback: GPPUSFallback
 ): USSectionDefinition | null {
-	const { country, region } = parseTerritory(
-		session.view?.resolution.place.territory
-	);
+	const { country, region } = resolveSessionUSLocation(session, kernel);
 	if (country !== 'US') {
 		return null;
 	}
@@ -425,7 +443,12 @@ export const createSessionGPP = function createSessionGPP(
 				],
 			};
 		}
-		const definition = resolveSessionUSSection(current, usApproach, usFallback);
+		const definition = resolveSessionUSSection(
+			current,
+			kernel,
+			usApproach,
+			usFallback
+		);
 		if (!definition) {
 			return { applicableSections: [-1], sections: [] };
 		}

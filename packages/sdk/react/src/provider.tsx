@@ -363,7 +363,7 @@ const resolveProviderContract = function resolveProviderContract(
 	pkg: string,
 	resolvedProjectUrl: string | undefined
 ): RuntimeContract {
-	const { contract, mode, onIdentityTokenExpired, overrides } = options;
+	const { contract, mode, onIdentityTokenExpired } = options;
 	if (contract !== undefined) {
 		if (isRuntimeContract(contract)) {
 			return contract;
@@ -378,16 +378,15 @@ const resolveProviderContract = function resolveProviderContract(
 				'sessionContract' in mode &&
 				typeof mode.sessionContract === 'function'
 			) {
-				return mode.sessionContract(overrides);
+				return mode.sessionContract();
 			}
 			return createTestingSessionContract(
 				`${pkg}/testing`,
-				mode as TestingModeOptions,
-				overrides
+				mode as TestingModeOptions
 			);
 		}
 		if (mode.type === 'manifest' && resolvedProjectUrl) {
-			const territory = resolveManifestTerritory(mode, overrides);
+			const territory = resolveManifestTerritory(mode);
 			const manifestOptions: Parameters<typeof createManifestTransport>[0] = {
 				backendURL: resolvedProjectUrl,
 				fetch:

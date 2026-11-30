@@ -68,18 +68,26 @@ export const testingTransport: ResolveTransport = (options, serverConfig) => {
 				null);
 	const purposes = mode?.purposes ?? options.consentCategories;
 	let loading: Promise<V2Transport> | undefined;
+	let loaded: V2Transport | undefined;
+	let hasTerritoryOverride = false;
+	let pendingTerritory: string | null | undefined;
 	const load = (): Promise<V2Transport> => {
 		loading ??= (async () => {
 			try {
 				const { assertNotProduction, createSessionTestingTransport } =
 					await import('./create-testing-mode');
 				assertNotProduction('@inth/astro/testing');
-				return createSessionTestingTransport({
+				const inner = createSessionTestingTransport({
 					iab,
 					presentation: mode?.presentation,
 					purposes,
 					territory,
 				});
+				if (hasTerritoryOverride) {
+					inner.setTerritory?.(pendingTerritory);
+				}
+				loaded = inner;
+				return inner;
 			} catch (error) {
 				loading = undefined;
 				throw error;
@@ -93,6 +101,11 @@ export const testingTransport: ResolveTransport = (options, serverConfig) => {
 		},
 		async init(query) {
 			return (await load()).init(query);
+		},
+		setTerritory(nextTerritory) {
+			hasTerritoryOverride = true;
+			pendingTerritory = nextTerritory;
+			loaded?.setTerritory?.(nextTerritory);
 		},
 		async state(request) {
 			return (await load()).state(request);

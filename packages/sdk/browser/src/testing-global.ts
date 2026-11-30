@@ -8,7 +8,6 @@ import { policyPacks } from '@inth/sdk-core/session';
 import {
 	assertNotProduction,
 	createSessionTestingTransport,
-	territoryOf,
 } from '@inth/sdk-core/testing';
 
 import type {
@@ -49,10 +48,6 @@ export const createTestingConsentClient = function createTestingConsentClient(
 	if (typeof window !== 'undefined') {
 		assertNotProduction(ENTRY);
 	}
-	const territory = territoryOf(
-		options.overrides?.country,
-		options.overrides?.region
-	);
 	const contract =
 		options.contract && typeof options.contract === 'object'
 			? options.contract
@@ -60,7 +55,6 @@ export const createTestingConsentClient = function createTestingConsentClient(
 					transport: createSessionTestingTransport({
 						iab: Boolean(options.iab),
 						purposes: options.consentCategories,
-						territory,
 					}),
 				});
 	return createConsentClientWith(

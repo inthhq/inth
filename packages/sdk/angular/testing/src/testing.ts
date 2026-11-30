@@ -57,17 +57,13 @@ export const testing = function testing(
 			if (typeof window !== 'undefined') {
 				assertNotProduction('@inth/angular/testing');
 			}
-			const territory =
-				explicitTerritory === null
-					? territoryOf(context.overrides?.country, context.overrides?.region)
-					: explicitTerritory;
 			const iab = options.iab ?? context.iab ?? false;
 			const transport = createSessionTestingTransport({
 				iab,
 				now: options.now,
 				presentation: options.presentation,
 				purposes: options.purposes,
-				territory,
+				territory: explicitTerritory,
 			});
 			const policyOptions: Parameters<typeof policyPacks>[0] & {
 				transport: typeof transport;

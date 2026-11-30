@@ -279,6 +279,7 @@ export const withInitialInit = function withInitialInit(
 	initialInit: V3InitOutput
 ): V2Transport {
 	let used = false;
+	let overriddenTerritory: string | null | undefined;
 	return {
 		commands: (batch) => transport.commands(batch),
 		impressions: transport.impressions
@@ -295,7 +296,12 @@ export const withInitialInit = function withInitialInit(
 					query.age === undefined ||
 					(query.age === 'unknown' &&
 						initialInit.resolution.age.input === 'unknown');
-				if (sameLang && sameAge) {
+				const sameTerritory =
+					overriddenTerritory === undefined ||
+					overriddenTerritory === null ||
+					overriddenTerritory.toUpperCase() ===
+						initialInit.resolution.place.territory?.toUpperCase();
+				if (sameLang && sameAge && sameTerritory) {
 					return Promise.resolve(initialInit);
 				}
 			}
@@ -303,6 +309,12 @@ export const withInitialInit = function withInitialInit(
 		},
 		invalidate: transport.invalidate
 			? () => transport.invalidate?.()
+			: undefined,
+		setTerritory: transport.setTerritory
+			? (territory) => {
+					overriddenTerritory = territory;
+					transport.setTerritory?.(territory);
+				}
 			: undefined,
 		state: (request) => transport.state(request),
 	};
