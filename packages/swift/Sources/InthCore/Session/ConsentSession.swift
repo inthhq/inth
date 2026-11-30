@@ -383,21 +383,28 @@ public final class ConsentSession: @unchecked Sendable {
         lock.withLock { draft.removeAll() }
     }
 
+    /// Records that `target` was shown. Only a first delivery recomputes: a
+    /// repeat neither writes the record nor notifies listeners, so a view that
+    /// marks what it draws cannot feed itself.
     public func markDelivered(_ target: String) {
-        lock.withLock {
+        let changed: Bool = lock.withLock {
             let at = clock.now()
             if target.hasPrefix("notice:") {
-                if deliveredNotices[target] == nil { deliveredNotices[target] = at }
-            } else if target.hasPrefix("operation:") {
-                routes.insert(String(target.dropFirst("operation:".count)))
-            } else if let policy = view?.policy {
-                for notice in policy.notices where notice.id == target {
-                    if deliveredNotices[notice.version] == nil {
-                        deliveredNotices[notice.version] = at
-                    }
-                }
+                guard deliveredNotices[target] == nil else { return false }
+                deliveredNotices[target] = at
+                return true
             }
+            if target.hasPrefix("operation:") {
+                return routes.insert(String(target.dropFirst("operation:".count))).inserted
+            }
+            var added = false
+            for notice in view?.policy.notices ?? [] where notice.id == target && deliveredNotices[notice.version] == nil {
+                deliveredNotices[notice.version] = at
+                added = true
+            }
+            return added
         }
+        guard changed else { return }
         recompute()
     }
 
