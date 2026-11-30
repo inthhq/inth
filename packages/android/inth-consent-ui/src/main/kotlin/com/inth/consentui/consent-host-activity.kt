@@ -173,7 +173,10 @@ object ConsentHost {
     private var held: Session? = null
 
     init {
-        com.inth.core.Inth.onUninstall { core -> if (prompt?.core === core) drop(core) }
+        com.inth.core.Inth.onUninstall { core ->
+            if (prompt?.core === core) drop(core)
+            if (envelopePresenter?.core === core) { closeEnvelope(); releaseEnvelopePresenter() }
+        }
     }
 
     /**
@@ -257,7 +260,14 @@ object ConsentHost {
     /** The contract-2 screens a runtime's session drives: their presenter, and the view drawing it. */
     private var envelopeSession: ConsentEnvelopeSession? = null
     private var envelopePresenter: ConsentPresenter? = null
+    /** Owns [envelopePresenter], so clearing it ends the presenter's scope and subscriptions. */
+    private var envelopeStore = androidx.lifecycle.ViewModelStore()
     private var envelopeView = WeakReference<ComposeView>(null)
+    /** The Activity the screens draw on, and its privacy policy, so a recreation gets them back. */
+    private var envelopeActivity = WeakReference<Activity>(null)
+    private var envelopePolicyUrl: String? = null
+    /** The Activity drawing the screens is being recreated: its successor takes them. */
+    private var envelopeRecreating: Class<*>? = null
 
     /**
      * Show the contract-2 screens for [screen] on [activity], or update the ones on screen. The
@@ -265,24 +275,46 @@ object ConsentHost {
      * [answerEnvelope] brings its answers back. The core's prompt is not configured meanwhile.
      */
     fun showEnvelope(activity: Activity, core: ConsentCore, screen: ConsentEnvelopeScreen, privacyPolicyUrl: String, send: (String) -> Unit) {
+        track(activity.application)
         val current = envelopeSession
         if (current != null) current.update(screen)
         else {
             val session = ConsentEnvelopeSession(screen, send = send)
-            val presenter = envelopePresenter?.takeIf { it.core === core } ?: ConsentPresenter(core, autoPresent = false)
+            if (envelopePresenter?.core !== core) releaseEnvelopePresenter()
+            val presenter = envelopePresenter ?: androidx.lifecycle.ViewModelProvider(envelopeStore, object : androidx.lifecycle.ViewModelProvider.Factory {
+                override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+                    @Suppress("UNCHECKED_CAST")
+                    return ConsentPresenter(core, autoPresent = false) as T
+                }
+            })[ConsentPresenter::class.java]
             presenter.show(session)
             envelopePresenter = presenter
             envelopeSession = session
         }
+        envelopePolicyUrl = privacyPolicyUrl
+        envelopeRecreating = null
+        attachEnvelopeView(activity)
+    }
+
+    private fun attachEnvelopeView(activity: Activity) {
         val presenter = envelopePresenter ?: return
+        val url = envelopePolicyUrl ?: return
         val existing = envelopeView.get()
         if (existing?.isAttachedToWindow == true && existing.context === activity) return
         removeEnvelopeView()
         val view = ComposeView(activity)
-        view.setContent { InthConsent(presenter, privacyPolicyUrl, noticeModifier = Modifier.fillMaxWidth()) }
+        view.setContent { InthConsent(presenter, url, noticeModifier = Modifier.fillMaxWidth()) }
         activity.findViewById<ViewGroup>(android.R.id.content).addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         envelopeView = WeakReference(view)
+        envelopeActivity = WeakReference(activity)
+    }
+
+    /** End the contract-2 presenter: its draft, native controller and scope stop. */
+    private fun releaseEnvelopePresenter() {
+        envelopePresenter = null
+        envelopeStore.clear()
+        envelopeStore = androidx.lifecycle.ViewModelStore()
     }
 
     /** Hand the contract-2 screens the session's answer to one of their intents. */
@@ -292,6 +324,8 @@ object ConsentHost {
     fun closeEnvelope() {
         envelopePresenter?.endEnvelope()
         envelopeSession = null
+        envelopeRecreating = null
+        envelopeActivity.clear()
         removeEnvelopeView()
     }
 
@@ -397,6 +431,11 @@ object ConsentHost {
                 com.inth.core.Inth.current?.let(::follow) ?: reconcile()
                 // A launch that was lost is asked for again from the Activity now in front.
                 held?.takeIf { !it.notice && it.placement == Placement.None }?.let { runCatching { show(it, activity) } }
+                // The recreated Activity takes the contract-2 screens its predecessor drew.
+                if (envelopeSession != null && envelopeRecreating == activity.javaClass) {
+                    envelopeRecreating = null
+                    attachEnvelopeView(activity)
+                }
             }
             override fun onActivityPaused(activity: Activity) {
                 if (foreground.get() === activity) foreground.clear()
@@ -405,7 +444,13 @@ object ConsentHost {
             override fun onActivityStarted(activity: Activity) = Unit
             override fun onActivityStopped(activity: Activity) = Unit
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
-            override fun onActivityDestroyed(activity: Activity) = Unit
+            override fun onActivityDestroyed(activity: Activity) {
+                if (envelopeSession != null && envelopeActivity.get() === activity) {
+                    removeEnvelopeView()
+                    envelopeActivity.clear()
+                    if (activity.isChangingConfigurations) envelopeRecreating = activity.javaClass
+                }
+            }
     }
 
     /** End a held session that shows nothing, and show what the prompt opened by itself. */

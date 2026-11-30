@@ -8,7 +8,6 @@ import com.inth.core.ConsentCore
 import com.inth.core.FlushResult
 import com.inth.core.OptInResult
 import com.inth.core.OptOutResult
-import com.inth.core.Subscription
 import com.inth.core.model.ConsentCategory
 import com.inth.core.model.ConsentDecision
 import com.inth.core.model.ConsentSnapshot
@@ -142,7 +141,10 @@ val ConsentCore.envelopeFlow: StateFlow<com.inth.core.policies.Envelope?>
  * lifetime. [byCore] holds this object only while the core is reachable, so an
  * uninstalled core and its flows are collected together.
  */
-internal class SnapshotFlows private constructor(private val core: ConsentCore, initial: ConsentSnapshot) {
+internal class SnapshotFlows private constructor(core: ConsentCore, initial: ConsentSnapshot) {
+	// Weak: [byCore] holds this object as its value, and a value that held its key strongly
+	// would keep every core whose flows were ever read alive for good.
+	private val coreRef = java.lang.ref.WeakReference(core)
 	private val mutableSnapshot = MutableStateFlow(initial)
 	private val mutableEnvelope = MutableStateFlow(core.envelope())
 	private val mutableDecisions: Map<ConsentCategory, MutableStateFlow<ConsentDecision>> =
@@ -155,8 +157,6 @@ internal class SnapshotFlows private constructor(private val core: ConsentCore, 
 
 	fun decision(category: ConsentCategory): StateFlow<ConsentDecision> = decisions.getValue(category)
 
-	/** The core's registration for [publish]. Kept open for the core's lifetime. */
-	private var subscription: Subscription? = null
 
 	/**
 	 * Take [next] unless a newer revision already arrived.
@@ -168,7 +168,7 @@ internal class SnapshotFlows private constructor(private val core: ConsentCore, 
 	private fun publish(next: ConsentSnapshot) = synchronized(this) {
 		if (next.revision < mutableSnapshot.value.revision) return
 		mutableSnapshot.value = next
-		mutableEnvelope.value = core.envelope()
+		mutableEnvelope.value = coreRef.get()?.envelope()
 		for ((category, flow) in mutableDecisions) {
 			flow.value = next.decision(category)
 		}
@@ -183,7 +183,8 @@ internal class SnapshotFlows private constructor(private val core: ConsentCore, 
 					// Register before the second read: a change that lands between the
 					// two reaches the observer, and the read below cannot step back
 					// past it because of the revision guard.
-					flows.subscription = core.onChange(flows::publish)
+					// The registration is never closed and not kept: its handle points at the core.
+					core.onChange(flows::publish)
 					flows.publish(core.snapshot())
 				}
 			}

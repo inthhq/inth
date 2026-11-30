@@ -1271,16 +1271,20 @@ class ConsentCore private constructor(
 		cancelDeadline = {}
 		deadlineAt = at
 		if (at == null) return
-		cancelDeadline = scheduler.schedule(at - now + 1) {
-			effectiveExecutor.execute {
-				if (disposed) return@execute
-				locked { if (deadlineAt == at) deadlineAt = null }
-				// The session recomputes its gates against the clock, then the projection follows.
-				if (legacyTransport == null) session.observeSignals()
-				locked {
-					val next = publishProjectedSnapshotLocked()
-					if (compatIabModel || compatIabConsent != null) publishBusLocked(next)
-				}
+		// Weak: a deadline a year out must not keep an abandoned core alive until then.
+		val core = java.lang.ref.WeakReference(this)
+		cancelDeadline = scheduler.schedule(at - now + 1) { core.get()?.deadlineReached(at) }
+	}
+
+	private fun deadlineReached(at: Long) {
+		effectiveExecutor.execute {
+			if (disposed) return@execute
+			locked { if (deadlineAt == at) deadlineAt = null }
+			// The session recomputes its gates against the clock, then the projection follows.
+			if (legacyTransport == null) session.observeSignals()
+			locked {
+				val next = publishProjectedSnapshotLocked()
+				if (compatIabModel || compatIabConsent != null) publishBusLocked(next)
 			}
 		}
 	}
