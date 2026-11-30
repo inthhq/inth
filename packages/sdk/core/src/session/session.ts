@@ -2662,6 +2662,8 @@ const writeRecordSoon = async function writeRecordSoon(
 		// The visitor's first stored choice: the next page may start from this answer (D7).
 		keepInit(core);
 	} catch (error) {
+		// The transaction may have failed before it ran: the next change asks for the write again.
+		core.recordDirty = false;
 		diagnostic(core, 'record-write-failed', error);
 	}
 };
