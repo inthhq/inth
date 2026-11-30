@@ -458,23 +458,21 @@ const deriveRowChecked = function deriveRowChecked(
 	nested: readonly SurfaceRow[],
 	effectiveStaged: boolean | undefined
 ): boolean {
-	const hasOperationChildren = nested.some(
+	const operationChildren = nested.filter(
 		(r) => r.control.kind === 'operation-switch'
 	);
-	const enabledChildren = nested.filter((r) => !r.disabled);
+	const enabledChildren = operationChildren.filter((r) => !r.disabled);
 	const effectiveChildren =
-		enabledChildren.length > 0 ? enabledChildren : nested;
+		enabledChildren.length > 0 ? enabledChildren : operationChildren;
 	const hasOps =
-		control.kind === 'purpose-switch' &&
-		hasOperationChildren &&
-		effectiveChildren.length > 0;
+		control.kind === 'purpose-switch' && effectiveChildren.length > 0;
 	const allOpsOn = hasOps && effectiveChildren.every((r) => r.checked);
 	const allOpsOff = hasOps && effectiveChildren.every((r) => !r.checked);
 	if (effectiveStaged === undefined) {
 		if (!hasOps) {
 			return controlInitiallyChecked(control);
 		}
-		return allOpsOn || (control.value === true && !allOpsOff);
+		return allOpsOn;
 	}
 	if (hasOps && effectiveStaged && allOpsOff) {
 		return false;

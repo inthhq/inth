@@ -776,22 +776,25 @@ extension Policy {
 
         /// Consent per operation when `vendors == .choice` or the purpose mixes
         /// requirements across its site operations; else per purpose (spec §3).
-        /// A site declaring no services has only `purpose:<q>` operations, which
-        /// remain per purpose even when `vendors == .choice`.
+        /// A purpose with no declared services of its own has only `purpose:<q>`,
+        /// which remains per purpose even when `vendors == .choice`.
         static func purposeGranularity(
             vendors: VendorsDuty?,
             operations: [ResolvedOperation],
             constraintsByOperation: [String: [Constraint]],
             purpose: Purpose
         ) -> Granularity {
-            if !operations.contains(where: { !$0.key.hasPrefix("purpose:") }) {
+            let siteOps = operations.filter {
+                !$0.synthetic && !$0.key.hasPrefix("purpose:") && $0.purposes.contains(purpose)
+            }
+            if siteOps.isEmpty {
                 return .purpose
             }
             if vendors == .choice {
                 return .operation
             }
             var signatures = Set<String>()
-            for op in operations where !op.synthetic && op.purposes.contains(purpose) {
+            for op in siteOps {
                 let reqs = (constraintsByOperation[op.key] ?? [])
                     .filter { $0.purpose == purpose }
                     .map(\.requirement.rawValue)

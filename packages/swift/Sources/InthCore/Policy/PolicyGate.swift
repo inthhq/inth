@@ -309,7 +309,35 @@ public enum PolicyGateEngine {
         return parsed
     }
 
-    private static func consentReason(
+    static func siteOperationBlockReason(
+        _ input: Policy.GateInput,
+        key: String
+    ) -> Policy.GateReason? {
+        if let firstBlocked = blockedByRestrictions(input, key: key).first {
+            return firstBlocked
+        }
+        if let prohibited = (input.policy.index.constraintsByOperation[key] ?? []).first(where: {
+            $0.requirement == .prohibited
+        }) {
+            return .prohibited(constraint: prohibited)
+        }
+        return nil
+    }
+
+    private static func siteConsentOperations(
+        _ policy: Policy.ResolvedPolicy,
+        purpose: Policy.Purpose
+    ) -> [Policy.ResolvedOperation] {
+        policy.operations.filter { op in
+            !op.synthetic
+                && !op.key.hasPrefix("purpose:")
+                && (policy.index.constraintsByOperation[op.key] ?? []).contains {
+                    $0.purpose == purpose && $0.requirement == .consent
+                }
+        }
+    }
+
+    private static func directConsentReason(
         _ input: Policy.GateInput,
         op: Policy.ResolvedOperation,
         constraint: Policy.Constraint,
@@ -372,6 +400,99 @@ public enum PolicyGateEngine {
                 grantBy: constraint.grantBy,
                 activity: constraint.separate ? constraint.activity : nil
             ),
+            nil
+        )
+    }
+
+    private static func actorRank(_ actor: Policy.Actor) -> Int {
+        switch actor {
+        case .guardian: return 2
+        case .self: return 1
+        case .person: return 0
+        }
+    }
+
+    private static func preferConsentFailure(
+        _ existing: Policy.GateReason?,
+        _ incoming: Policy.GateReason
+    ) -> Policy.GateReason {
+        guard let existing else { return incoming }
+        if case .unsupportedSemantics = existing { return existing }
+        if case .unsupportedSemantics = incoming { return incoming }
+        guard case let .noGrant(_, grantBy, _) = incoming else { return existing }
+        if case let .noGrant(_, existingGrantBy, _) = existing {
+            return actorRank(grantBy) > actorRank(existingGrantBy) ? incoming : existing
+        }
+        return incoming
+    }
+
+    private static func consentReason(
+        _ input: Policy.GateInput,
+        op: Policy.ResolvedOperation,
+        constraint: Policy.Constraint,
+        atExact: inout PolicyCalendar.ExactInstant?
+    ) throws -> (reason: Policy.GateReason?, expiresAt: PolicyCalendar.ExactInstant?) {
+        guard op.synthetic,
+              !constraint.separate,
+              grantGranularity(input.policy, purpose: constraint.purpose) == .operation
+        else {
+            return try directConsentReason(input, op: op, constraint: constraint, atExact: &atExact)
+        }
+        let allSiteOps = siteConsentOperations(input.policy, purpose: constraint.purpose)
+        if allSiteOps.isEmpty {
+            return try directConsentReason(input, op: op, constraint: constraint, atExact: &atExact)
+        }
+        let siteOps = allSiteOps.filter { siteOperationBlockReason(input, key: $0.key) == nil }
+        if siteOps.isEmpty {
+            let blockReason = allSiteOps.first.flatMap { siteOperationBlockReason(input, key: $0.key) }
+                ?? .noGrant(purpose: constraint.purpose, grantBy: constraint.grantBy, activity: nil)
+            return (blockReason, nil)
+        }
+        let supported = input.semantics.map(Set.init)
+        var allOpsOpen = true
+        var opsEarliest: PolicyCalendar.ExactInstant?
+        var opsFailure: Policy.GateReason?
+        for siteOp in siteOps {
+            if let supported {
+                for flag in siteOp.requires ?? [] where !supported.contains(flag) {
+                    allOpsOpen = false
+                    opsFailure = preferConsentFailure(opsFailure, .unsupportedSemantics(semantics: flag))
+                }
+            }
+            let opConstraints = input.policy.index.constraintsByOperation[siteOp.key] ?? []
+            if migratedDenial(input.state, siteOp, opConstraints) {
+                allOpsOpen = false
+                if opsFailure == nil {
+                    opsFailure = .migratedDenial(operation: siteOp.key)
+                }
+            }
+            let siteConstraints = opConstraints.filter {
+                $0.purpose == constraint.purpose && $0.requirement == .consent
+            }
+            let hasOrdinary = siteConstraints.contains { !$0.separate }
+            let checks: [Policy.Constraint] =
+                (hasOrdinary
+                    && constraint.grantBy != .person
+                    && !siteConstraints.contains { !$0.separate && $0.grantBy == constraint.grantBy })
+                ? siteConstraints + [constraint]
+                : siteConstraints
+            for sc in checks {
+                let outcome = try directConsentReason(input, op: siteOp, constraint: sc, atExact: &atExact)
+                if let reason = outcome.reason {
+                    allOpsOpen = false
+                    opsFailure = preferConsentFailure(opsFailure, reason)
+                } else if let exp = outcome.expiresAt {
+                    if opsEarliest == nil || exp < opsEarliest! {
+                        opsEarliest = exp
+                    }
+                }
+            }
+        }
+        if allOpsOpen {
+            return (nil, opsEarliest)
+        }
+        return (
+            opsFailure ?? .noGrant(purpose: constraint.purpose, grantBy: constraint.grantBy, activity: nil),
             nil
         )
     }

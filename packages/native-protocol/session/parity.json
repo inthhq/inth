@@ -2642,7 +2642,7 @@
 			"steps": [
 				{
 					"after": {
-						"envelopeHash": "envelope:4773f9bf087975b2c420e8670b69db01b85caddd266b4c89d03027848f8a2085",
+						"envelopeHash": "envelope:5b50662c28ac58a5ccb4bee9dfc13f47ec36a5cc0b2b9a715723175b86df42a7",
 						"firstLayer": "choice",
 						"gates": {
 							"ads": {
@@ -3455,7 +3455,7 @@
 				},
 				{
 					"after": {
-						"envelopeHash": "envelope:4773f9bf087975b2c420e8670b69db01b85caddd266b4c89d03027848f8a2085",
+						"envelopeHash": "envelope:5b50662c28ac58a5ccb4bee9dfc13f47ec36a5cc0b2b9a715723175b86df42a7",
 						"firstLayer": "choice",
 						"gates": {
 							"ads": {
@@ -3579,7 +3579,7 @@
 				},
 				{
 					"after": {
-						"envelopeHash": "envelope:4773f9bf087975b2c420e8670b69db01b85caddd266b4c89d03027848f8a2085",
+						"envelopeHash": "envelope:5b50662c28ac58a5ccb4bee9dfc13f47ec36a5cc0b2b9a715723175b86df42a7",
 						"firstLayer": "choice",
 						"gates": {
 							"ads": {
@@ -3703,7 +3703,7 @@
 				},
 				{
 					"after": {
-						"envelopeHash": "envelope:a2222c1000f92af4d275d9e0e7ac76f7f91313d753f4ab77c152e52a1a013888",
+						"envelopeHash": "envelope:b6bc79b2a5248e1034d25b59ea305d4a21a67bd5f496687f1a8eae0bd0908788",
 						"firstLayer": "none",
 						"gates": {
 							"ads": {
@@ -3735,14 +3735,8 @@
 							},
 							"purpose:marketing": {
 								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"grantBy": "person",
-										"kind": "no-grant",
-										"purpose": "marketing"
-									}
-								]
+								"open": true,
+								"reasons": []
 							},
 							"purpose:measurement": {
 								"nextChangeAt": null,
@@ -3871,7 +3865,7 @@
 				},
 				{
 					"after": {
-						"envelopeHash": "envelope:4e26b7a5c723407c5c07935a217030d6048d3b863ddb698be761e0775c39ab2c",
+						"envelopeHash": "envelope:f04a549f7bef3cac6d8edbeb4c44425d012c9321f6af4f97dca2c9a17642a24f",
 						"firstLayer": "none",
 						"gates": {
 							"ads": {
@@ -3903,14 +3897,8 @@
 							},
 							"purpose:marketing": {
 								"nextChangeAt": null,
-								"open": false,
-								"reasons": [
-									{
-										"grantBy": "person",
-										"kind": "no-grant",
-										"purpose": "marketing"
-									}
-								]
+								"open": true,
+								"reasons": []
 							},
 							"purpose:measurement": {
 								"nextChangeAt": null,
@@ -4015,7 +4003,7 @@
 										"target": "operation:stats",
 										"source": "dialog",
 										"control": "save",
-										"envelope": "envelope:4773f9bf087975b2c420e8670b69db01b85caddd266b4c89d03027848f8a2085",
+										"envelope": "envelope:5b50662c28ac58a5ccb4bee9dfc13f47ec36a5cc0b2b9a715723175b86df42a7",
 										"viewRevision": "root",
 										"wording": {
 											"codeLabels": [],
@@ -4053,7 +4041,7 @@
 										"target": "operation:ads",
 										"source": "dialog",
 										"control": "save",
-										"envelope": "envelope:4773f9bf087975b2c420e8670b69db01b85caddd266b4c89d03027848f8a2085",
+										"envelope": "envelope:5b50662c28ac58a5ccb4bee9dfc13f47ec36a5cc0b2b9a715723175b86df42a7",
 										"viewRevision": "root",
 										"wording": {
 											"codeLabels": [],
@@ -4107,7 +4095,10 @@
 													"ads",
 													"stats"
 												],
-												"purposes": []
+												"purposes": [
+													"marketing",
+													"measurement"
+												]
 											},
 											"group": "primary",
 											"id": "accept-all",
@@ -4129,7 +4120,10 @@
 													"ads",
 													"stats"
 												],
-												"purposes": []
+												"purposes": [
+													"marketing",
+													"measurement"
+												]
 											},
 											"required": false,
 											"scope": "device",
@@ -4224,7 +4218,7 @@
 									"onClose": "nothing",
 									"onContinue": "nothing",
 									"rejectOnFirstLayer": false,
-									"hash": "envelope:4773f9bf087975b2c420e8670b69db01b85caddd266b4c89d03027848f8a2085"
+									"hash": "envelope:5b50662c28ac58a5ccb4bee9dfc13f47ec36a5cc0b2b9a715723175b86df42a7"
 								}
 							},
 							"response": {

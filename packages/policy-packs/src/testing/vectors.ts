@@ -1288,6 +1288,268 @@ export const vectorInputs = function vectorInputs(): Record<
 				},
 				name: 'known-person-right-exercised-on-device-envelope',
 			},
+			...(() => {
+				const twoOpsPolicy = resolveFrom({
+					age: 'unknown',
+					at: AT,
+					compile: scenarioInput({
+						coverage: { XT: [{ effective: { from: T0 }, packs: ['xt'] }] },
+						packs: [
+							pack({
+								activities: {
+									'device-access': rule('device-access', {
+										default: 'consent',
+									}),
+								},
+								appliesTo: ['XT'],
+								duties: [
+									{
+										id: 'duties',
+										sources: ['law'],
+										value: { vendors: 'choice' },
+									},
+								],
+								id: 'xt',
+								interpretations: [accessesDevice()],
+							}),
+						],
+						services: [
+							{
+								facts: { accessesDevice: true },
+								id: 'ads',
+								purpose: 'marketing',
+								vendor: 'acme',
+							},
+							{
+								facts: { accessesDevice: true },
+								id: 'pixel',
+								purpose: 'marketing',
+								vendor: 'beta',
+							},
+						],
+					}),
+					place: 'XT',
+				});
+				const rejectThenEnableOps = reduceState(
+					[
+						vact(1, {
+							action: 'refuse',
+							expectedRevision: 'root',
+							target: { kind: 'purposes', purposes: ['marketing'] },
+						}),
+						vact(2, {
+							action: 'refuse',
+							expectedRevision: 'r1',
+							target: { kind: 'operations', operations: ['ads', 'pixel'] },
+						}),
+						vact(3, {
+							action: 'grant',
+							expectedRevision: 'r2',
+							target: { kind: 'operations', operations: ['ads', 'pixel'] },
+						}),
+					],
+					{ policy: twoOpsPolicy }
+				);
+				const acceptThenDisableOne = reduceState(
+					[
+						vact(1, {
+							action: 'grant',
+							expectedRevision: 'root',
+							target: { kind: 'purposes', purposes: ['marketing'] },
+						}),
+						vact(2, {
+							action: 'grant',
+							expectedRevision: 'r1',
+							target: { kind: 'operations', operations: ['ads', 'pixel'] },
+						}),
+						vact(3, {
+							action: 'refuse',
+							expectedRevision: 'r2',
+							target: { kind: 'operations', operations: ['pixel'] },
+						}),
+					],
+					{ policy: twoOpsPolicy }
+				);
+				const lockedSiblingPolicy = resolveFrom({
+					age: 'unknown',
+					at: AT,
+					compile: scenarioInput({
+						coverage: { XT: [{ effective: { from: T0 }, packs: ['xt'] }] },
+						packs: [
+							pack({
+								activities: {
+									'device-access': rule('device-access', {
+										default: 'consent',
+									}),
+									sale: rule('sale', { default: 'opt-out' }),
+								},
+								appliesTo: ['XT'],
+								duties: [
+									{
+										id: 'duties',
+										sources: ['law'],
+										value: { vendors: 'choice' },
+									},
+								],
+								id: 'xt',
+								interpretations: [
+									accessesDevice(),
+									{
+										activity: 'sale',
+										id: 'sale-exchange',
+										onUnknown: 'ignore',
+										sources: ['counsel'],
+										when: [{ fact: 'valueExchange', in: ['monetary'] }],
+									},
+								],
+								rights: [
+									{
+										activities: ['sale'],
+										id: 'opt-out-sale',
+										key: 'opt-out-sale',
+										placement: ['persistent-link'],
+										scope: 'both',
+										sources: ['law'],
+										titles: { en: 'Opt out of sale' },
+									},
+								],
+							}),
+						],
+						services: [
+							{
+								facts: { accessesDevice: true },
+								id: 'stats',
+								purpose: 'measurement',
+								vendor: 'acme',
+							},
+							{
+								facts: { accessesDevice: true, valueExchange: 'monetary' },
+								id: 'beacon',
+								purpose: 'measurement',
+								vendor: 'beta',
+							},
+						],
+					}),
+					place: 'XT',
+				});
+				const lockedSiblingState = reduceState(
+					[
+						vact(1, {
+							action: 'opt-out',
+							expectedRevision: 'root',
+							target: { kind: 'right', right: 'xt:opt-out-sale' },
+						}),
+					],
+					{ policy: lockedSiblingPolicy }
+				);
+				const separateGuardianPolicy = resolveFrom({
+					age: 'unknown',
+					at: AT,
+					compile: scenarioInput({
+						catalogue: {
+							entries: {
+								'health-ads': {
+									facts: { accessesDevice: false, dataCategories: ['health'] },
+									id: 'health-ads',
+									purpose: 'marketing',
+									vendor: 'beta',
+								},
+							},
+						},
+						coverage: { XT: [{ effective: { from: T0 }, packs: ['xt'] }] },
+						packs: [
+							pack({
+								activities: {
+									'device-access': rule('device-access', {
+										default: 'consent',
+									}),
+									'sensitive-use': rule('sensitive-use', {
+										default: 'consent',
+										grantBy: 'guardian',
+										separate: true,
+									}),
+								},
+								appliesTo: ['XT'],
+								duties: [
+									{
+										id: 'duties',
+										sources: ['law'],
+										value: { vendors: 'choice' },
+									},
+								],
+								id: 'xt',
+								interpretations: [
+									accessesDevice(),
+									{
+										activity: 'sensitive-use',
+										id: 'health',
+										onUnknown: 'ignore',
+										sources: ['counsel'],
+										when: [{ fact: 'dataCategories', intersects: ['health'] }],
+									},
+								],
+							}),
+						],
+						services: [
+							{
+								facts: { accessesDevice: true },
+								id: 'ads',
+								purpose: 'marketing',
+								vendor: 'acme',
+							},
+							{
+								catalogue: 'health-ads',
+								id: 'health-ads',
+								purpose: 'marketing',
+								vendor: 'beta',
+							},
+						],
+					}),
+					place: 'XT',
+				});
+				return [
+					{
+						input: {
+							at: AT,
+							delivered: nothingDelivered,
+							policy: twoOpsPolicy,
+							state: rejectThenEnableOps,
+							view: { scope: 'device' as const },
+						},
+						name: 'vendors-choice-purpose-value-after-reject-then-enable-ops',
+					},
+					{
+						input: {
+							at: AT,
+							delivered: nothingDelivered,
+							policy: twoOpsPolicy,
+							state: acceptThenDisableOne,
+							view: { scope: 'device' as const },
+						},
+						name: 'vendors-choice-purpose-value-after-accept-then-disable-one',
+					},
+					{
+						input: {
+							at: AT,
+							delivered: nothingDelivered,
+							policy: lockedSiblingPolicy,
+							state: lockedSiblingState,
+							view: { scope: 'device' as const },
+						},
+						name: 'vendors-choice-locked-sibling-accept-all',
+					},
+					{
+						input: {
+							at: AT,
+							delivered: nothingDelivered,
+							policy: separateGuardianPolicy,
+							state: initialState(),
+							view: { scope: 'device' as const },
+						},
+						name: 'vendors-choice-separate-guardian-sibling-accept-all',
+					},
+				];
+			})(),
 		],
 		gate: [
 			{
@@ -1650,6 +1912,431 @@ export const vectorInputs = function vectorInputs(): Record<
 				},
 				name: 'lifted-account-right-with-device-right-active',
 			},
+			...(() => {
+				const choiceScenario: Scenario = {
+					coverage: { XT: [{ effective: { from: T0 }, packs: ['xt'] }] },
+					packs: [
+						pack({
+							activities: {
+								'device-access': rule('device-access', { default: 'consent' }),
+							},
+							appliesTo: ['XT'],
+							duties: [
+								{
+									id: 'duties',
+									sources: ['law'],
+									value: { vendors: 'choice' },
+								},
+							],
+							id: 'xt',
+							interpretations: [accessesDevice()],
+						}),
+					],
+					services: [
+						{
+							facts: { accessesDevice: true },
+							id: 'ads',
+							purpose: 'marketing',
+							vendor: 'acme',
+						},
+						{
+							facts: { accessesDevice: true },
+							id: 'pixel',
+							purpose: 'marketing',
+							vendor: 'beta',
+						},
+					],
+				};
+				const base = {
+					age: 'unknown' as const,
+					at: AT,
+					compile: scenarioInput(choiceScenario),
+					delivered: { notices: [], objectionRoutes: [] },
+					operations: ['ads', 'pixel', 'purpose:marketing'],
+					place: 'XT',
+				};
+				const guardianChoiceScenario: Scenario = {
+					coverage: { XT: [{ effective: { from: T0 }, packs: ['xt'] }] },
+					packs: [
+						pack({
+							activities: {
+								'device-access': rule('device-access', { default: 'consent' }),
+								'sensitive-use': rule('sensitive-use', {
+									default: 'consent',
+									raises: [
+										{
+											grantBy: 'guardian',
+											id: 'guardian-only',
+											requirement: 'consent',
+											sources: ['law'],
+										},
+									],
+								}),
+							},
+							appliesTo: ['XT'],
+							duties: [
+								{
+									id: 'duties',
+									sources: ['law'],
+									value: { vendors: 'choice' },
+								},
+							],
+							id: 'xt',
+							interpretations: [
+								accessesDevice(),
+								{
+									activity: 'sensitive-use',
+									id: 'health',
+									onUnknown: 'ignore',
+									sources: ['counsel'],
+									when: [{ fact: 'dataCategories', intersects: ['health'] }],
+								},
+							],
+						}),
+					],
+					services: [
+						{
+							facts: { accessesDevice: true },
+							id: 'ads',
+							purpose: 'marketing',
+							vendor: 'acme',
+						},
+						{
+							facts: { accessesDevice: true, dataCategories: ['health'] },
+							id: 'health-ads',
+							purpose: 'marketing',
+							vendor: 'beta',
+						},
+					],
+				};
+				return [
+					{
+						input: {
+							...base,
+							acts: [
+								vact(1, {
+									action: 'grant',
+									expectedRevision: 'root',
+									target: { kind: 'operations', operations: ['ads'] },
+								}),
+							],
+						},
+						name: 'vendors-choice-one-op-keeps-purpose-closed',
+					},
+					{
+						input: {
+							...base,
+							acts: [
+								vact(1, {
+									action: 'grant',
+									expectedRevision: 'root',
+									target: { kind: 'operations', operations: ['ads', 'pixel'] },
+								}),
+							],
+						},
+						name: 'vendors-choice-all-ops-open-purpose',
+					},
+					{
+						input: {
+							...base,
+							acts: [
+								vact(1, {
+									action: 'grant',
+									expectedRevision: 'root',
+									target: { kind: 'purposes', purposes: ['marketing'] },
+								}),
+								vact(2, {
+									action: 'grant',
+									expectedRevision: 'r1',
+									target: { kind: 'operations', operations: ['ads', 'pixel'] },
+								}),
+								vact(3, {
+									action: 'refuse',
+									expectedRevision: 'r2',
+									target: { kind: 'operations', operations: ['ads'] },
+								}),
+							],
+						},
+						name: 'vendors-choice-refusing-one-op-closes-purpose',
+					},
+					{
+						input: {
+							acts: [
+								vact(1, {
+									action: 'grant',
+									expectedRevision: 'root',
+									target: { kind: 'purposes', purposes: ['marketing'] },
+								}),
+								vact(2, {
+									action: 'grant',
+									expectedRevision: 'r1',
+									target: {
+										kind: 'operations',
+										operations: ['ads', 'health-ads'],
+									},
+								}),
+							],
+							age: 'unknown' as const,
+							at: AT,
+							compile: scenarioInput(guardianChoiceScenario),
+							delivered: { notices: [], objectionRoutes: [] },
+							operations: ['ads', 'health-ads', 'purpose:marketing'],
+							place: 'XT',
+						},
+						name: 'vendors-choice-guardian-sibling-keeps-purpose-closed',
+					},
+					{
+						input: {
+							acts: [
+								vact(1, {
+									action: 'opt-out',
+									expectedRevision: 'root',
+									target: { kind: 'right', right: 'xt:opt-out-sale' },
+								}),
+								vact(2, {
+									action: 'grant',
+									expectedRevision: 'r1',
+									target: { kind: 'operations', operations: ['stats'] },
+								}),
+							],
+							age: 'unknown' as const,
+							at: AT,
+							compile: scenarioInput({
+								coverage: {
+									XT: [{ effective: { from: T0 }, packs: ['xt'] }],
+								},
+								packs: [
+									pack({
+										activities: {
+											'device-access': rule('device-access', {
+												default: 'consent',
+											}),
+											sale: rule('sale', { default: 'opt-out' }),
+										},
+										appliesTo: ['XT'],
+										duties: [
+											{
+												id: 'duties',
+												sources: ['law'],
+												value: { vendors: 'choice' },
+											},
+										],
+										id: 'xt',
+										interpretations: [
+											accessesDevice(),
+											{
+												activity: 'sale',
+												id: 'sale-exchange',
+												onUnknown: 'ignore',
+												sources: ['counsel'],
+												when: [{ fact: 'valueExchange', in: ['monetary'] }],
+											},
+										],
+										rights: [
+											{
+												activities: ['sale'],
+												id: 'opt-out-sale',
+												key: 'opt-out-sale',
+												placement: ['persistent-link'],
+												scope: 'both',
+												sources: ['law'],
+												titles: { en: 'Opt out of sale' },
+											},
+										],
+									}),
+								],
+								services: [
+									{
+										facts: { accessesDevice: true },
+										id: 'stats',
+										purpose: 'measurement',
+										vendor: 'acme',
+									},
+									{
+										facts: { accessesDevice: true, valueExchange: 'monetary' },
+										id: 'beacon',
+										purpose: 'measurement',
+										vendor: 'beta',
+									},
+								],
+							}),
+							delivered: { notices: [], objectionRoutes: [] },
+							operations: ['stats', 'beacon', 'purpose:measurement'],
+							place: 'XT',
+						},
+						name: 'vendors-choice-locked-sibling-opens-purpose',
+					},
+					{
+						input: {
+							acts: [
+								vact(1, {
+									action: 'grant',
+									expectedRevision: 'root',
+									target: { kind: 'purposes', purposes: ['measurement'] },
+								}),
+								vact(2, {
+									action: 'grant',
+									expectedRevision: 'r1',
+									target: { kind: 'operations', operations: ['beacon'] },
+								}),
+								vact(3, {
+									action: 'opt-out',
+									expectedRevision: 'r2',
+									target: { kind: 'right', right: 'xt:opt-out-sale' },
+								}),
+							],
+							age: 'unknown' as const,
+							at: AT,
+							compile: scenarioInput({
+								coverage: {
+									XT: [{ effective: { from: T0 }, packs: ['xt'] }],
+								},
+								packs: [
+									pack({
+										activities: {
+											'device-access': rule('device-access', {
+												default: 'consent',
+											}),
+											sale: rule('sale', { default: 'opt-out' }),
+										},
+										appliesTo: ['XT'],
+										duties: [
+											{
+												id: 'duties',
+												sources: ['law'],
+												value: { vendors: 'choice' },
+											},
+										],
+										id: 'xt',
+										interpretations: [
+											accessesDevice(),
+											{
+												activity: 'sale',
+												id: 'sale-exchange',
+												onUnknown: 'ignore',
+												sources: ['counsel'],
+												when: [{ fact: 'valueExchange', in: ['monetary'] }],
+											},
+										],
+										rights: [
+											{
+												activities: ['sale'],
+												id: 'opt-out-sale',
+												key: 'opt-out-sale',
+												placement: ['persistent-link'],
+												scope: 'both',
+												sources: ['law'],
+												titles: { en: 'Opt out of sale' },
+											},
+										],
+									}),
+								],
+								services: [
+									{
+										facts: { accessesDevice: true, valueExchange: 'monetary' },
+										id: 'beacon',
+										purpose: 'measurement',
+										vendor: 'beta',
+									},
+								],
+							}),
+							delivered: { notices: [], objectionRoutes: [] },
+							operations: ['beacon', 'purpose:measurement'],
+							place: 'XT',
+						},
+						name: 'vendors-choice-all-locked-keeps-purpose-closed',
+					},
+					{
+						input: {
+							acts: [
+								vact(1, {
+									action: 'grant',
+									expectedRevision: 'root',
+									target: { kind: 'purposes', purposes: ['marketing'] },
+								}),
+								vact(2, {
+									action: 'grant',
+									expectedRevision: 'r1',
+									target: { kind: 'operations', operations: ['ads'] },
+								}),
+							],
+							age: 'unknown' as const,
+							at: AT,
+							compile: scenarioInput({
+								catalogue: {
+									entries: {
+										'health-ads': {
+											facts: {
+												accessesDevice: false,
+												dataCategories: ['health'],
+											},
+											id: 'health-ads',
+											purpose: 'marketing',
+											vendor: 'beta',
+										},
+									},
+								},
+								coverage: {
+									XT: [{ effective: { from: T0 }, packs: ['xt'] }],
+								},
+								packs: [
+									pack({
+										activities: {
+											'device-access': rule('device-access', {
+												default: 'consent',
+											}),
+											'sensitive-use': rule('sensitive-use', {
+												default: 'consent',
+												grantBy: 'guardian',
+												separate: true,
+											}),
+										},
+										appliesTo: ['XT'],
+										duties: [
+											{
+												id: 'duties',
+												sources: ['law'],
+												value: { vendors: 'choice' },
+											},
+										],
+										id: 'xt',
+										interpretations: [
+											accessesDevice(),
+											{
+												activity: 'sensitive-use',
+												id: 'health',
+												onUnknown: 'ignore',
+												sources: ['counsel'],
+												when: [
+													{ fact: 'dataCategories', intersects: ['health'] },
+												],
+											},
+										],
+									}),
+								],
+								services: [
+									{
+										facts: { accessesDevice: true },
+										id: 'ads',
+										purpose: 'marketing',
+										vendor: 'acme',
+									},
+									{
+										catalogue: 'health-ads',
+										id: 'health-ads',
+										purpose: 'marketing',
+										vendor: 'beta',
+									},
+								],
+							}),
+							delivered: { notices: [], objectionRoutes: [] },
+							operations: ['ads', 'health-ads', 'purpose:marketing'],
+							place: 'XT',
+						},
+						name: 'vendors-choice-separate-guardian-sibling-keeps-purpose-closed',
+					},
+				];
+			})(),
 		],
 		period: [
 			{

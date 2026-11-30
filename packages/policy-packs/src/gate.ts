@@ -100,8 +100,8 @@ const indexes = new WeakMap<ResolvedPolicy, PolicyIndex>();
 /**
  * Consent per operation when vendors = choice or the purpose mixes
  * requirements across its site operations; else per purpose (spec §3).
- * A site that declares no services at all has only `purpose:<q>`
- * operations, which are granted per purpose even when `vendors = choice`.
+ * A purpose with no declared services of its own has only its `purpose:<q>`
+ * operation, which stays per purpose even when `vendors = choice`.
  */
 export const purposeGranularity = function purposeGranularity(
 	vendors: ResolvedPolicy['duties']['vendors'],
@@ -109,17 +109,18 @@ export const purposeGranularity = function purposeGranularity(
 	constraints: ReadonlyMap<OperationKey, readonly Constraint[]>,
 	purpose: Purpose
 ): 'purpose' | 'operation' {
-	if (!operations.some((op) => !isSyntheticKey(op.key))) {
+	const siteOps = operations.filter(
+		(op) =>
+			!op.synthetic && !isSyntheticKey(op.key) && op.purposes.includes(purpose)
+	);
+	if (siteOps.length === 0) {
 		return 'purpose';
 	}
 	if (vendors === 'choice') {
 		return 'operation';
 	}
 	const signatures = new Set<string>();
-	for (const op of operations) {
-		if (op.synthetic || !op.purposes.includes(purpose)) {
-			continue;
-		}
+	for (const op of siteOps) {
 		const requirements = (constraints.get(op.key) ?? [])
 			.filter((c) => c.purpose === purpose)
 			.map((c) => c.requirement);
@@ -408,64 +409,6 @@ const grantCovers = function grantCovers(
 	return grant.target === op.key || grant.target === syntheticKey(c.purpose);
 };
 
-const consentReason = function consentReason(
-	input: GateInput,
-	op: ResolvedOperation,
-	c: Constraint
-): { reason: GateReason | null; expiresAt: ExactInstant | null } {
-	const { state, policy, at } = input;
-	const candidates = state.grants.filter(
-		(g) =>
-			grantCovers(input, g, op, c) &&
-			!refusedAfter(state.refusals, g, op.key, c)
-	);
-	let failure: GateReason | null = null;
-	// The constraint holds until the last valid grant meeting it expires.
-	let latest: ExactInstant | null = null;
-	for (const grant of candidates) {
-		const deadline = pickExact(
-			grant.at,
-			policy.duties.consentMax ?? [],
-			'earliest'
-		);
-		if (deadline !== null && compareToExact(at, deadline) >= 0) {
-			// At or before `at`, so within year 9999.
-			failure = {
-				deadline: wireInstant(deadline),
-				kind: 'grant-expired',
-				purpose: c.purpose,
-			};
-			continue;
-		}
-		const before = policy.duties.invalidateGrantsBefore?.[c.purpose];
-		if (before !== undefined && compareInstants(grant.at, before) <= 0) {
-			failure = { before, kind: 'grant-invalidated', purpose: c.purpose };
-			continue;
-		}
-		if (deadline === null) {
-			return { expiresAt: null, reason: null };
-		}
-		if (latest === null || compareExact(deadline, latest) > 0) {
-			latest = deadline;
-		}
-	}
-	if (latest !== null) {
-		return { expiresAt: latest, reason: null };
-	}
-	if (failure !== null) {
-		return { expiresAt: null, reason: failure };
-	}
-	const noGrant: GateReason & { kind: 'no-grant' } = {
-		grantBy: c.grantBy,
-		kind: 'no-grant',
-		purpose: c.purpose,
-	};
-	if (c.separate) {
-		noGrant.activity = c.activity;
-	}
-	return { expiresAt: null, reason: noGrant };
-};
-
 /**
  * A migrated vendor denial (D11) closes the operation under any non-exempt
  * requirement until a later effective grant naming that operation; a
@@ -537,6 +480,259 @@ export const blockedByRestrictions = function blockedByRestrictions(
 		}
 	}
 	return reasons;
+};
+
+export const siteOperationBlockReason = function siteOperationBlockReason(
+	input: GateInput,
+	key: OperationKey
+): GateReason | null {
+	const blocked = blockedByRestrictions(input, key);
+	if (blocked[0] !== undefined) {
+		return blocked[0];
+	}
+	const prohibited = (
+		policyIndex(input.policy).constraints.get(key) ?? []
+	).find((c) => c.requirement === 'prohibited');
+	if (prohibited !== undefined) {
+		return { constraint: prohibited, kind: 'prohibited' };
+	}
+	return null;
+};
+
+const siteConsentOperations = function siteConsentOperations(
+	policy: ResolvedPolicy,
+	purpose: Purpose
+): ResolvedOperation[] {
+	const index = policyIndex(policy);
+	return policy.operations.filter(
+		(o) =>
+			!o.synthetic &&
+			!isSyntheticKey(o.key) &&
+			(index.constraints.get(o.key) ?? []).some(
+				(c) => c.purpose === purpose && c.requirement === 'consent'
+			)
+	);
+};
+
+const directConsentReason = function directConsentReason(
+	input: GateInput,
+	op: ResolvedOperation,
+	c: Constraint
+): { reason: GateReason | null; expiresAt: ExactInstant | null } {
+	const { state, policy, at } = input;
+	const candidates = state.grants.filter(
+		(g) =>
+			grantCovers(input, g, op, c) &&
+			!refusedAfter(state.refusals, g, op.key, c)
+	);
+	let failure: GateReason | null = null;
+	// The constraint holds until the last valid grant meeting it expires.
+	let latest: ExactInstant | null = null;
+	for (const grant of candidates) {
+		const deadline = pickExact(
+			grant.at,
+			policy.duties.consentMax ?? [],
+			'earliest'
+		);
+		if (deadline !== null && compareToExact(at, deadline) >= 0) {
+			// At or before `at`, so within year 9999.
+			failure = {
+				deadline: wireInstant(deadline),
+				kind: 'grant-expired',
+				purpose: c.purpose,
+			};
+			continue;
+		}
+		const before = policy.duties.invalidateGrantsBefore?.[c.purpose];
+		if (before !== undefined && compareInstants(grant.at, before) <= 0) {
+			failure = { before, kind: 'grant-invalidated', purpose: c.purpose };
+			continue;
+		}
+		if (deadline === null) {
+			return { expiresAt: null, reason: null };
+		}
+		if (latest === null || compareExact(deadline, latest) > 0) {
+			latest = deadline;
+		}
+	}
+	if (latest !== null) {
+		return { expiresAt: latest, reason: null };
+	}
+	if (failure !== null) {
+		return { expiresAt: null, reason: failure };
+	}
+	const noGrant: GateReason & { kind: 'no-grant' } = {
+		grantBy: c.grantBy,
+		kind: 'no-grant',
+		purpose: c.purpose,
+	};
+	if (c.separate) {
+		noGrant.activity = c.activity;
+	}
+	return { expiresAt: null, reason: noGrant };
+};
+
+const siteConsentConstraints = function siteConsentConstraints(
+	constraints: ReadonlyMap<OperationKey, readonly Constraint[]>,
+	key: OperationKey,
+	c: Constraint
+): Constraint[] {
+	const siteConstraints = (constraints.get(key) ?? []).filter(
+		(sc) => sc.purpose === c.purpose && sc.requirement === 'consent'
+	);
+	const hasOrdinary = siteConstraints.some((sc) => !sc.separate);
+	if (
+		hasOrdinary &&
+		c.grantBy !== 'person' &&
+		!siteConstraints.some((sc) => !sc.separate && sc.grantBy === c.grantBy)
+	) {
+		return [...siteConstraints, c];
+	}
+	return siteConstraints;
+};
+
+const actorRank = (actor: Actor): number => {
+	switch (actor) {
+		case 'guardian':
+			return 2;
+		case 'self':
+			return 1;
+		default:
+			return 0;
+	}
+};
+
+const preferConsentFailure = function preferConsentFailure(
+	existing: GateReason | null,
+	incoming: GateReason
+): GateReason {
+	if (existing === null) {
+		return incoming;
+	}
+	if (existing.kind === 'unsupported-semantics') {
+		return existing;
+	}
+	if (incoming.kind === 'unsupported-semantics') {
+		return incoming;
+	}
+	if (incoming.kind !== 'no-grant') {
+		return existing;
+	}
+	if (
+		existing.kind !== 'no-grant' ||
+		actorRank(incoming.grantBy) > actorRank(existing.grantBy)
+	) {
+		return incoming;
+	}
+	return existing;
+};
+
+const firstUnsupportedSemantics = function firstUnsupportedSemantics(
+	siteOp: ResolvedOperation,
+	supported: ReadonlySet<string> | null
+): GateReason | null {
+	if (supported === null) {
+		return null;
+	}
+	const missing = (siteOp.requires ?? []).find((flag) => !supported.has(flag));
+	return missing === undefined
+		? null
+		: { kind: 'unsupported-semantics', semantics: missing };
+};
+
+const earliestExact = (
+	current: ExactInstant | null,
+	incoming: ExactInstant | null
+): ExactInstant | null => {
+	if (incoming === null) {
+		return current;
+	}
+	if (current === null || compareExact(incoming, current) < 0) {
+		return incoming;
+	}
+	return current;
+};
+
+const siteOpsConsentReason = function siteOpsConsentReason(
+	input: GateInput,
+	siteOps: readonly ResolvedOperation[],
+	c: Constraint
+): { reason: GateReason | null; expiresAt: ExactInstant | null } {
+	const { constraints } = policyIndex(input.policy);
+	const supported =
+		input.semantics === undefined ? null : new Set(input.semantics);
+	let allOpsOpen = true;
+	let opsEarliest: ExactInstant | null = null;
+	let opsFailure: GateReason | null = null;
+	for (const siteOp of siteOps) {
+		const unsupported = firstUnsupportedSemantics(siteOp, supported);
+		if (unsupported !== null) {
+			allOpsOpen = false;
+			opsFailure = preferConsentFailure(opsFailure, unsupported);
+		}
+		const opConstraints = constraints.get(siteOp.key) ?? [];
+		if (migratedDenial(input.state, siteOp, opConstraints)) {
+			allOpsOpen = false;
+			opsFailure ??= { kind: 'migrated-denial', operation: siteOp.key };
+		}
+		for (const sc of siteConsentConstraints(constraints, siteOp.key, c)) {
+			const outcome = directConsentReason(input, siteOp, sc);
+			if (outcome.reason === null) {
+				opsEarliest = earliestExact(opsEarliest, outcome.expiresAt);
+			} else {
+				allOpsOpen = false;
+				opsFailure = preferConsentFailure(opsFailure, outcome.reason);
+			}
+		}
+	}
+	if (allOpsOpen) {
+		return { expiresAt: opsEarliest, reason: null };
+	}
+	return {
+		expiresAt: null,
+		reason: opsFailure ?? {
+			grantBy: c.grantBy,
+			kind: 'no-grant',
+			purpose: c.purpose,
+		},
+	};
+};
+
+const consentReason = function consentReason(
+	input: GateInput,
+	op: ResolvedOperation,
+	c: Constraint
+): { reason: GateReason | null; expiresAt: ExactInstant | null } {
+	if (
+		!op.synthetic ||
+		c.separate ||
+		grantGranularity(input.policy, c.purpose) !== 'operation'
+	) {
+		return directConsentReason(input, op, c);
+	}
+	const allSiteOps = siteConsentOperations(input.policy, c.purpose);
+	if (allSiteOps.length === 0) {
+		return directConsentReason(input, op, c);
+	}
+	const siteOps = allSiteOps.filter(
+		(siteOp) => siteOperationBlockReason(input, siteOp.key) === null
+	);
+	if (siteOps.length === 0) {
+		const [firstLocked] = allSiteOps;
+		return {
+			expiresAt: null,
+			reason: (firstLocked === undefined
+				? null
+				: siteOperationBlockReason(input, firstLocked.key)) ?? {
+				grantBy: c.grantBy,
+				kind: 'no-grant',
+				purpose: c.purpose,
+			},
+		};
+	}
+	// Under per-operation granularity, a purpose's own synthetic gate holds
+	// only while every non-locked consent-requiring operation of that purpose holds.
+	return siteOpsConsentReason(input, siteOps, c);
 };
 
 const exactConstraintReasons = function exactConstraintReasons(

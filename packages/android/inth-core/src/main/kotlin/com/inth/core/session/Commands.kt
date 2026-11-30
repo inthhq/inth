@@ -680,6 +680,18 @@ internal fun liftRightActs(control: Control, right: String, step: Int? = null): 
 		),
 	)
 
+private fun hasGrantedSiteOperation(env: Envelope, purpose: Purpose): Boolean {
+	val purposeId = syntheticKey(purpose)
+	return env.controls.any { control ->
+		when (control) {
+			is Control.OperationSwitch -> control.parent == purposeId && control.value == SwitchValue.On
+			is Control.SeparateSwitch -> purpose in control.purposes && control.value == SwitchValue.On
+			is Control.ConsentStep -> purpose in control.purposes && control.value == SwitchValue.On
+			else -> false
+		}
+	}
+}
+
 /** `close` / `continue`: one `prompt.dismissed`, refusing unanswered targets when the duty says so. */
 internal fun dismissActs(
 	policy: ResolvedPolicy,
@@ -698,7 +710,20 @@ internal fun dismissActs(
 		} else {
 			rejectAllActs(policy, state, env, reject)
 				.flatMap { it.decisions.orEmpty() }
-				.filter { currentValue(state, env, it) == SwitchValue.Unanswered }
+				.filter { d ->
+					if (currentValue(state, env, d) != SwitchValue.Unanswered) {
+						false
+					} else if (
+						d.activity == null &&
+						d.operation.startsWith(PURPOSE_PREFIX) &&
+						grantGranularity(policy, d.purpose) == GrantGranularity.OPERATION &&
+						hasGrantedSiteOperation(env, d.purpose)
+					) {
+						false
+					} else {
+						true
+					}
+				}
 		}
 	if (decisions.isEmpty()) {
 		return listOf(ActDraft(action = Action.DISMISS, control = how, target = "prompt"))

@@ -509,14 +509,17 @@ private fun addChoiceControls(
 	val acceptPurposes = LinkedHashSet<Purpose>()
 	val refuseOps = LinkedHashSet<String>()
 	val refusePurposes = LinkedHashSet<Purpose>()
+	val operationPurposes = LinkedHashSet<Purpose>()
+	val siteOps = siteOperations(input)
 
-	for (op in siteOperations(input)) {
+	for (op in siteOps) {
 		fun perPurpose(c: Constraint): Boolean =
 			isSyntheticKey(op.key) || grantGranularity(input.policy, c.purpose) == GrantGranularity.PURPOSE
 
 		for (c in constraintsOf(input, op.key)) {
 			if (c.requirement != Requirement.CONSENT) continue
-			if (perPurpose(c)) refusePurposes.add(c.purpose) else refuseOps.add(op.key)
+			refusePurposes.add(c.purpose)
+			if (!perPurpose(c)) refuseOps.add(op.key)
 		}
 		val unmet = unmetConsent(input, op)
 		if (unmet.isEmpty() || !othersSatisfiable(input, op) || rememberedRefusal(input, op)) {
@@ -527,7 +530,39 @@ private fun addChoiceControls(
 			continue
 		}
 		for (c in ordinary) {
-			if (perPurpose(c)) acceptPurposes.add(c.purpose) else acceptOps.add(op.key)
+			if (perPurpose(c)) {
+				acceptPurposes.add(c.purpose)
+			} else {
+				acceptOps.add(op.key)
+				operationPurposes.add(c.purpose)
+			}
+		}
+	}
+	for (q in operationPurposes) {
+		val purposeSiteOps = siteOps.filter { op ->
+			!isSyntheticKey(op.key) &&
+				constraintsOf(input, op.key).any { c ->
+					c.purpose == q && c.requirement == Requirement.CONSENT
+				} &&
+				siteOperationBlockReason(input, op.key) == null
+		}
+		val allCovered =
+			purposeSiteOps.isNotEmpty() &&
+				purposeSiteOps.all { op ->
+					val opConstraints = constraintsOf(input, op.key)
+					val consentForQ = opConstraints.filter { c ->
+						c.purpose == q && c.requirement == Requirement.CONSENT
+					}
+					if (op.key in acceptOps) {
+						consentForQ.all { c -> !c.separate || constraintMet(input, op, c) }
+					} else {
+						othersSatisfiable(input, op) &&
+							!migratedDenial(input.state, op, opConstraints) &&
+							consentForQ.all { c -> constraintMet(input, op, c) }
+					}
+				}
+		if (allCovered) {
+			acceptPurposes.add(q)
 		}
 	}
 
@@ -621,7 +656,7 @@ private fun addSwitchControls(
 		}
 		if (siteOps.isEmpty() && !hasSeparateOnSynthetic) continue
 
-		val value = switchValue(input, syntheticKey(q))
+		val rawValue = switchValue(input, syntheticKey(q))
 		val opControls = ArrayList<Control.OperationSwitch>()
 		for (op in ops) {
 			val consent = constraintsOf(input, op.key).filter { c ->
@@ -724,6 +759,20 @@ private fun addSwitchControls(
 							),
 						)
 					}
+				}
+			}
+		}
+
+		var value = rawValue
+		if (grantGranularity(input.policy, q) == GrantGranularity.OPERATION && opControls.isNotEmpty()) {
+			val enabledOpControls = opControls.filter { !it.disabled }
+			if (enabledOpControls.isNotEmpty()) {
+				value = when {
+					enabledOpControls.all { it.value == SwitchValue.On } -> SwitchValue.On
+					enabledOpControls.all { it.value == SwitchValue.Off } -> SwitchValue.Off
+					enabledOpControls.all { it.value == SwitchValue.Unanswered } ->
+						if (rawValue == SwitchValue.Off) SwitchValue.Off else SwitchValue.Unanswered
+					else -> SwitchValue.Unanswered
 				}
 			}
 		}

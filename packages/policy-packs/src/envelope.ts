@@ -18,6 +18,7 @@ import {
 	noticeKind,
 	policyIndex,
 	settingsLinkShown,
+	siteOperationBlockReason,
 } from './gate';
 import type { GateInput } from './gate';
 import { compareToExact, pickExact } from './internal/calendar';
@@ -417,9 +418,15 @@ const choiceControls = function choiceControls(
 		operations: new Set<OperationKey>(),
 		purposes: new Set<Purpose>(),
 	};
+	const siteOps = siteOperations(input);
+	const operationPurposes = new Set<Purpose>();
 	// Scope is the site's base and declared operations, never synthetic
-	// purpose operations (§5).
-	for (const op of siteOperations(input)) {
+	// purpose operations (§5). Under per-operation granularity, each purpose
+	// with a consent site operation records a purpose refusal on reject-all,
+	// and records a purpose grant on accept-all only when every non-locked
+	// consent-requiring site operation of that purpose is granted by accept-all
+	// or already satisfied (separate consent constraints included).
+	for (const op of siteOps) {
 		const perPurpose = (c: Constraint): boolean =>
 			isSyntheticKey(op.key) ||
 			grantGranularity(input.policy, c.purpose) === 'purpose';
@@ -429,9 +436,8 @@ const choiceControls = function choiceControls(
 			if (c.requirement !== 'consent') {
 				continue;
 			}
-			if (perPurpose(c)) {
-				refuse.purposes.add(c.purpose);
-			} else {
+			refuse.purposes.add(c.purpose);
+			if (!perPurpose(c)) {
 				refuse.operations.add(op.key);
 			}
 		}
@@ -452,7 +458,37 @@ const choiceControls = function choiceControls(
 				accept.purposes.add(c.purpose);
 			} else {
 				accept.operations.add(op.key);
+				operationPurposes.add(c.purpose);
 			}
+		}
+	}
+	for (const q of operationPurposes) {
+		const purposeSiteOps = siteOps.filter(
+			(op) =>
+				!isSyntheticKey(op.key) &&
+				constraintsOf(input, op.key).some(
+					(c) => c.purpose === q && c.requirement === 'consent'
+				) &&
+				siteOperationBlockReason(input, op.key) === null
+		);
+		const allCovered =
+			purposeSiteOps.length > 0 &&
+			purposeSiteOps.every((op) => {
+				const opConstraints = constraintsOf(input, op.key);
+				const consentForQ = opConstraints.filter(
+					(c) => c.purpose === q && c.requirement === 'consent'
+				);
+				if (accept.operations.has(op.key)) {
+					return consentForQ.every((c) => !c.separate || met(input, op, c));
+				}
+				return (
+					othersSatisfiable(input, op) &&
+					!migratedDenial(input.state, op, opConstraints) &&
+					consentForQ.every((c) => met(input, op, c))
+				);
+			});
+		if (allCovered) {
+			accept.purposes.add(q);
 		}
 	}
 	const weight =
@@ -556,6 +592,31 @@ const operationSwitchControl = function operationSwitchControl(
 	return control;
 };
 
+const derivePurposeSwitchValue = function derivePurposeSwitchValue(
+	policy: ResolvedPolicy,
+	q: Purpose,
+	rawValue: boolean | 'unanswered',
+	opControls: readonly Omit<Control, 'scope' | 'viewRevision'>[]
+): boolean | 'unanswered' {
+	if (grantGranularity(policy, q) !== 'operation' || opControls.length === 0) {
+		return rawValue;
+	}
+	const enabledOpControls = opControls.filter((c) => !c.disabled);
+	if (enabledOpControls.length === 0) {
+		return rawValue;
+	}
+	if (enabledOpControls.every((c) => c.value === true)) {
+		return true;
+	}
+	if (enabledOpControls.every((c) => c.value === false)) {
+		return false;
+	}
+	if (enabledOpControls.every((c) => c.value === 'unanswered')) {
+		return rawValue === false ? false : 'unanswered';
+	}
+	return 'unanswered';
+};
+
 const switchControls = function switchControls(b: Builder): void {
 	const { input } = b;
 	const denied = deniedOperations(input);
@@ -586,7 +647,7 @@ const switchControls = function switchControls(b: Builder): void {
 		if (siteOps.length === 0 && !hasSeparateOnSynthetic) {
 			continue;
 		}
-		const value = switchValue(input, syntheticKey(q), {});
+		const rawValue = switchValue(input, syntheticKey(q), {});
 		const opControls: Omit<Control, 'scope' | 'viewRevision'>[] = [];
 		for (const op of ops) {
 			const consent = constraintsOf(input, op.key).filter(
@@ -671,6 +732,12 @@ const switchControls = function switchControls(b: Builder): void {
 				}
 			});
 		}
+		const value = derivePurposeSwitchValue(
+			input.policy,
+			q,
+			rawValue,
+			opControls
+		);
 		const control: Omit<Control, 'scope' | 'viewRevision'> = {
 			group: `purpose:${q}`,
 			id: `purpose:${q}`,

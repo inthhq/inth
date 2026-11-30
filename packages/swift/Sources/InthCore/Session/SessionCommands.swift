@@ -885,6 +885,21 @@ enum SessionCommands {
         )]
     }
 
+    private static func hasGrantedSiteOperation(env: Policy.Envelope, purpose: Policy.Purpose) -> Bool {
+        let purposeId = "\(purposePrefix)\(purpose.rawValue)"
+        return env.controls.contains { control in
+            switch control.payload {
+            case let .operationSwitch(parent, _, _, _, _, value, _, _, _):
+                return parent == purposeId && value == .bool(true)
+            case let .separateSwitch(_, _, purposes, _, _, _, value, _, _),
+                 let .consentStep(_, _, purposes, _, _, value, _, _):
+                return purposes.contains(purpose) && value == .bool(true)
+            default:
+                return false
+            }
+        }
+    }
+
     static func dismissActs(
         _ policy: Policy.ResolvedPolicy,
         state: Policy.SessionState,
@@ -899,7 +914,19 @@ enum SessionCommands {
         let allDecisions = reject.map {
             rejectAllActs(policy, state: state, env: env, control: $0).flatMap { $0.decisions ?? [] }
         } ?? []
-        let unanswered = allDecisions.filter { currentValue(state: state, env: env, decision: $0) == .unanswered }
+        let unanswered = allDecisions.filter { d in
+            guard currentValue(state: state, env: env, decision: d) == .unanswered else {
+                return false
+            }
+            if d.activity == nil,
+               d.operation.hasPrefix(purposePrefix),
+               PolicyGateEngine.grantGranularity(policy, purpose: d.purpose) == .operation,
+               hasGrantedSiteOperation(env: env, purpose: d.purpose)
+            {
+                return false
+            }
+            return true
+        }
         guard !unanswered.isEmpty else {
             return [SessionActDraft(action: .dismiss, target: "prompt", control: how.rawValue)]
         }

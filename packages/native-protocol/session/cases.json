@@ -3295,7 +3295,7 @@
 						}
 					],
 					"expected": {
-						"envelopeHash": "envelope:62873d48a6897a196011aa296e8c3c8d336672bbdc0dce04336a52c5015f065a",
+						"envelopeHash": "envelope:9bbd18b7cc1bd5ff694c09967ff402d809965fb7a9daebdf19085490c429db8d",
 						"firstLayer": "choice",
 						"gates": {
 							"ads": {
@@ -3399,7 +3399,7 @@
 					},
 					"exchanges": [],
 					"expected": {
-						"envelopeHash": "envelope:62873d48a6897a196011aa296e8c3c8d336672bbdc0dce04336a52c5015f065a",
+						"envelopeHash": "envelope:9bbd18b7cc1bd5ff694c09967ff402d809965fb7a9daebdf19085490c429db8d",
 						"firstLayer": "choice",
 						"gates": {
 							"ads": {
@@ -3503,7 +3503,7 @@
 					},
 					"exchanges": [],
 					"expected": {
-						"envelopeHash": "envelope:62873d48a6897a196011aa296e8c3c8d336672bbdc0dce04336a52c5015f065a",
+						"envelopeHash": "envelope:9bbd18b7cc1bd5ff694c09967ff402d809965fb7a9daebdf19085490c429db8d",
 						"firstLayer": "choice",
 						"gates": {
 							"ads": {
@@ -3606,7 +3606,7 @@
 					},
 					"exchanges": [],
 					"expected": {
-						"envelopeHash": "envelope:21c8fbd504c7492c124427d7f42eaea32178d46cce626e6ea020cf83f40b74e5",
+						"envelopeHash": "envelope:9f885cd6224caae3f8f1413a2e8c77fdea9fa006a636ce8b076aceab248d165e",
 						"firstLayer": "none",
 						"gates": {
 							"ads": {
@@ -3645,7 +3645,6 @@
 								"nextChangeAt": null,
 								"open": false,
 								"reasons": [
-									"no-grant",
 									"no-grant"
 								]
 							},
@@ -3808,7 +3807,7 @@
 										"target": "prompt",
 										"source": "dialog",
 										"control": "save",
-										"envelope": "envelope:62873d48a6897a196011aa296e8c3c8d336672bbdc0dce04336a52c5015f065a",
+										"envelope": "envelope:9bbd18b7cc1bd5ff694c09967ff402d809965fb7a9daebdf19085490c429db8d",
 										"viewRevision": "root",
 										"wording": {
 											"codeLabels": [],
@@ -3864,7 +3863,7 @@
 										"target": "operation:stats",
 										"source": "dialog",
 										"control": "save",
-										"envelope": "envelope:62873d48a6897a196011aa296e8c3c8d336672bbdc0dce04336a52c5015f065a",
+										"envelope": "envelope:9bbd18b7cc1bd5ff694c09967ff402d809965fb7a9daebdf19085490c429db8d",
 										"viewRevision": "root",
 										"wording": {
 											"codeLabels": [],
@@ -3940,7 +3939,10 @@
 													"ads",
 													"stats"
 												],
-												"purposes": []
+												"purposes": [
+													"marketing",
+													"measurement"
+												]
 											},
 											"required": true,
 											"scope": "device",
@@ -4217,7 +4219,7 @@
 									"onClose": "nothing",
 									"onContinue": "nothing",
 									"rejectOnFirstLayer": true,
-									"hash": "envelope:62873d48a6897a196011aa296e8c3c8d336672bbdc0dce04336a52c5015f065a"
+									"hash": "envelope:9bbd18b7cc1bd5ff694c09967ff402d809965fb7a9daebdf19085490c429db8d"
 								}
 							},
 							"response": {
@@ -4314,7 +4316,7 @@
 						}
 					],
 					"expected": {
-						"envelopeHash": "envelope:711a41343ac61fe3334899c9f8dfb69187316a2da5d61163d7fac87f30db260e",
+						"envelopeHash": "envelope:919314c7822d930ea3897b3a098b942002ceffc9212fe1855d158054b317869f",
 						"firstLayer": "none",
 						"gates": {
 							"ads": {
@@ -4353,7 +4355,6 @@
 								"nextChangeAt": null,
 								"open": false,
 								"reasons": [
-									"no-grant",
 									"no-grant"
 								]
 							},
@@ -4452,7 +4453,7 @@
 					},
 					"exchanges": [],
 					"expected": {
-						"envelopeHash": "envelope:711a41343ac61fe3334899c9f8dfb69187316a2da5d61163d7fac87f30db260e",
+						"envelopeHash": "envelope:919314c7822d930ea3897b3a098b942002ceffc9212fe1855d158054b317869f",
 						"firstLayer": "none",
 						"gates": {
 							"ads": {
@@ -4491,7 +4492,6 @@
 								"nextChangeAt": null,
 								"open": false,
 								"reasons": [
-									"no-grant",
 									"no-grant"
 								]
 							},
@@ -4590,7 +4590,7 @@
 					},
 					"exchanges": [],
 					"expected": {
-						"envelopeHash": "envelope:711a41343ac61fe3334899c9f8dfb69187316a2da5d61163d7fac87f30db260e",
+						"envelopeHash": "envelope:919314c7822d930ea3897b3a098b942002ceffc9212fe1855d158054b317869f",
 						"firstLayer": "none",
 						"gates": {
 							"ads": {
@@ -4629,7 +4629,6 @@
 								"nextChangeAt": null,
 								"open": false,
 								"reasons": [
-									"no-grant",
 									"no-grant"
 								]
 							},
@@ -4728,7 +4727,7 @@
 					},
 					"exchanges": [],
 					"expected": {
-						"envelopeHash": "envelope:711a41343ac61fe3334899c9f8dfb69187316a2da5d61163d7fac87f30db260e",
+						"envelopeHash": "envelope:919314c7822d930ea3897b3a098b942002ceffc9212fe1855d158054b317869f",
 						"firstLayer": "none",
 						"gates": {
 							"ads": {
@@ -4767,7 +4766,6 @@
 								"nextChangeAt": null,
 								"open": false,
 								"reasons": [
-									"no-grant",
 									"no-grant"
 								]
 							},
@@ -4865,7 +4863,7 @@
 					},
 					"exchanges": [],
 					"expected": {
-						"envelopeHash": "envelope:5dce69eaec21c0b9aeda06aed8e52d8454a06901e734844c929a5ee8cfb7355f",
+						"envelopeHash": "envelope:00d951cb8d38656b0070fe76aa83f91fd2b16e427323e9d45ab351cb8033cb45",
 						"firstLayer": "none",
 						"gates": {
 							"ads": {
@@ -4893,7 +4891,6 @@
 								"nextChangeAt": null,
 								"open": false,
 								"reasons": [
-									"no-grant",
 									"no-grant"
 								]
 							},
@@ -5097,7 +5094,7 @@
 										"target": "operation:stats",
 										"source": "dialog",
 										"control": "save",
-										"envelope": "envelope:711a41343ac61fe3334899c9f8dfb69187316a2da5d61163d7fac87f30db260e",
+										"envelope": "envelope:919314c7822d930ea3897b3a098b942002ceffc9212fe1855d158054b317869f",
 										"viewRevision": "r4",
 										"wording": {
 											"codeLabels": [],
@@ -5136,7 +5133,7 @@
 										"target": "operation:stats",
 										"source": "dialog",
 										"control": "save",
-										"envelope": "envelope:711a41343ac61fe3334899c9f8dfb69187316a2da5d61163d7fac87f30db260e",
+										"envelope": "envelope:919314c7822d930ea3897b3a098b942002ceffc9212fe1855d158054b317869f",
 										"viewRevision": "r4",
 										"wording": {
 											"codeLabels": [],
@@ -5174,7 +5171,7 @@
 										"target": "operation:ads",
 										"source": "dialog",
 										"control": "save",
-										"envelope": "envelope:711a41343ac61fe3334899c9f8dfb69187316a2da5d61163d7fac87f30db260e",
+										"envelope": "envelope:919314c7822d930ea3897b3a098b942002ceffc9212fe1855d158054b317869f",
 										"viewRevision": "r4",
 										"wording": {
 											"codeLabels": [],
@@ -5283,7 +5280,7 @@
 												"measurement"
 											],
 											"required": true,
-											"value": "unanswered",
+											"value": true,
 											"scope": "device",
 											"viewRevision": "r4"
 										},
@@ -5316,7 +5313,7 @@
 												"marketing"
 											],
 											"required": true,
-											"value": "unanswered",
+											"value": false,
 											"scope": "device",
 											"viewRevision": "r4"
 										},
@@ -5502,7 +5499,7 @@
 									"onClose": "nothing",
 									"onContinue": "nothing",
 									"rejectOnFirstLayer": true,
-									"hash": "envelope:711a41343ac61fe3334899c9f8dfb69187316a2da5d61163d7fac87f30db260e"
+									"hash": "envelope:919314c7822d930ea3897b3a098b942002ceffc9212fe1855d158054b317869f"
 								}
 							},
 							"response": {
@@ -5621,7 +5618,7 @@
 						}
 					],
 					"expected": {
-						"envelopeHash": "envelope:a0f1dd6630a3b89b456d6bfec010ad4440d9083c9d1087a76146c6a61da80e04",
+						"envelopeHash": "envelope:b3023fc94fea8cf1590541162f04d281faed6e22b26ddfbc579434c125d5dfd0",
 						"firstLayer": "none",
 						"gates": {
 							"ads": {
@@ -5649,7 +5646,6 @@
 								"nextChangeAt": null,
 								"open": false,
 								"reasons": [
-									"no-grant",
 									"no-grant"
 								]
 							},

@@ -917,6 +917,17 @@ export const liftRightActs = function liftRightActs(
 	return [act];
 };
 
+const hasGrantedSiteOperation = (env: Envelope, purpose: Purpose): boolean => {
+	const purposeId = `${PURPOSE_PREFIX}${purpose}`;
+	return env.controls.some(
+		(c) =>
+			c.value === true &&
+			((c.kind === 'operation-switch' && c.parent === purposeId) ||
+				((c.kind === 'separate-switch' || c.kind === 'consent-step') &&
+					c.purposes?.includes(purpose) === true))
+	);
+};
+
 /**
  * close / continue: one `prompt.dismissed`. When the envelope's
  * `onClose`/`onContinue` refuses, it carries the refusals of unanswered
@@ -940,7 +951,20 @@ export const dismissActs = function dismissActs(
 			: rejectAllActs(policy, state, env, reject).flatMap(
 					(act) => act.decisions ?? []
 				)
-	).filter((d) => currentValue(state, env, d) === 'unanswered');
+	).filter((d) => {
+		if (currentValue(state, env, d) !== 'unanswered') {
+			return false;
+		}
+		if (
+			d.activity === undefined &&
+			d.operation.startsWith(PURPOSE_PREFIX) &&
+			grantGranularity(policy, d.purpose) === 'operation' &&
+			hasGrantedSiteOperation(env, d.purpose)
+		) {
+			return false;
+		}
+		return true;
+	});
 	if (decisions.length === 0) {
 		return [{ action: 'dismiss', control: how, target: 'prompt' }];
 	}

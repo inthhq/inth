@@ -258,7 +258,25 @@ internal class ConstraintOutcome(
 	val expiresAt: ExactInstant?,
 )
 
-private fun consentReason(
+internal fun siteOperationBlockReason(input: GateInput, key: String): GateReason? {
+	val blocked = blockedByRestrictions(input, key)
+	if (blocked.isNotEmpty()) return blocked[0]
+	val prohibited = input.policy.index.constraints[key].orEmpty().firstOrNull { it.requirement == Requirement.PROHIBITED }
+	if (prohibited != null) return GateReason.Prohibited(prohibited)
+	return null
+}
+
+private fun siteConsentOperations(policy: ResolvedPolicy, purpose: Purpose): List<ResolvedOperation> {
+	val constraintsByOp = policy.index.constraints
+	return policy.operations.filter { op ->
+		!op.synthetic && !isSyntheticKey(op.key) &&
+			constraintsByOp[op.key].orEmpty().any { c ->
+				c.purpose == purpose && c.requirement == Requirement.CONSENT
+			}
+	}
+}
+
+private fun directConsentReason(
 	input: GateInput,
 	op: ResolvedOperation,
 	c: Constraint,
@@ -304,6 +322,104 @@ private fun consentReason(
 				purpose = c.purpose,
 				grantBy = c.grantBy,
 				activity = if (c.separate) c.activity else null,
+			),
+		),
+		expiresAt = null,
+	)
+}
+
+private fun actorRank(actor: Actor): Int =
+	when (actor) {
+		Actor.GUARDIAN -> 2
+		Actor.SELF -> 1
+		Actor.PERSON -> 0
+	}
+
+private fun preferConsentFailure(existing: GateReason?, incoming: GateReason): GateReason {
+	if (existing == null) return incoming
+	if (existing is GateReason.UnsupportedSemantics) return existing
+	if (incoming is GateReason.UnsupportedSemantics) return incoming
+	if (incoming !is GateReason.NoGrant) return existing
+	if (existing !is GateReason.NoGrant || actorRank(incoming.grantBy) > actorRank(existing.grantBy)) {
+		return incoming
+	}
+	return existing
+}
+
+private fun consentReason(
+	input: GateInput,
+	op: ResolvedOperation,
+	c: Constraint,
+	atExact: () -> ExactInstant,
+): ConstraintOutcome {
+	if (!op.synthetic || c.separate || grantGranularity(input.policy, c.purpose) != GrantGranularity.OPERATION) {
+		return directConsentReason(input, op, c, atExact)
+	}
+	val allSiteOps = siteConsentOperations(input.policy, c.purpose)
+	if (allSiteOps.isEmpty()) {
+		return directConsentReason(input, op, c, atExact)
+	}
+	val siteOps = allSiteOps.filter { siteOperationBlockReason(input, it.key) == null }
+	if (siteOps.isEmpty()) {
+		val blockReason = allSiteOps.firstOrNull()?.let { siteOperationBlockReason(input, it.key) }
+			?: GateReason.NoGrant(
+				purpose = c.purpose,
+				grantBy = c.grantBy,
+				activity = null,
+			)
+		return ConstraintOutcome(reasons = listOf(blockReason), expiresAt = null)
+	}
+	val constraintsByOp = input.policy.index.constraints
+	val supported = input.semantics?.toHashSet()
+	var allOpsOpen = true
+	var opsEarliest: ExactInstant? = null
+	var opsFailure: GateReason? = null
+	for (siteOp in siteOps) {
+		if (supported != null) {
+			for (flag in siteOp.requires.orEmpty()) {
+				if (flag !in supported) {
+					allOpsOpen = false
+					opsFailure = preferConsentFailure(opsFailure, GateReason.UnsupportedSemantics(flag))
+				}
+			}
+		}
+		val opConstraints = constraintsByOp[siteOp.key].orEmpty()
+		if (migratedDenial(input.state, siteOp, opConstraints)) {
+			allOpsOpen = false
+			if (opsFailure == null) {
+				opsFailure = GateReason.MigratedDenial(siteOp.key)
+			}
+		}
+		val siteConstraints = opConstraints.filter { sc ->
+			sc.purpose == c.purpose && sc.requirement == Requirement.CONSENT
+		}
+		val hasOrdinary = siteConstraints.any { !it.separate }
+		val checks =
+			if (hasOrdinary && c.grantBy != Actor.PERSON && siteConstraints.none { !it.separate && it.grantBy == c.grantBy }) {
+				siteConstraints + c
+			} else {
+				siteConstraints
+			}
+		for (sc in checks) {
+			val outcome = directConsentReason(input, siteOp, sc, atExact)
+			val reason = outcome.reasons.firstOrNull()
+			if (reason != null) {
+				allOpsOpen = false
+				opsFailure = preferConsentFailure(opsFailure, reason)
+			} else if (outcome.expiresAt != null && (opsEarliest == null || compareExact(outcome.expiresAt, opsEarliest) < 0)) {
+				opsEarliest = outcome.expiresAt
+			}
+		}
+	}
+	if (allOpsOpen) {
+		return ConstraintOutcome(emptyList(), opsEarliest)
+	}
+	return ConstraintOutcome(
+		reasons = listOf(
+			opsFailure ?: GateReason.NoGrant(
+				purpose = c.purpose,
+				grantBy = c.grantBy,
+				activity = null,
 			),
 		),
 		expiresAt = null,

@@ -607,15 +607,15 @@ private fun computePurposeGranularity(
 	constraints: Map<String, List<Constraint>>,
 	purpose: Purpose,
 ): GrantGranularity {
-	if (operations.none { !isSyntheticKey(it.key) }) {
+	val siteOps = operations.filter { !it.synthetic && !isSyntheticKey(it.key) && purpose in it.purposes }
+	if (siteOps.isEmpty()) {
 		return GrantGranularity.PURPOSE
 	}
 	if (vendors == VendorsMode.CHOICE) {
 		return GrantGranularity.OPERATION
 	}
 	val signatures = HashSet<String>()
-	for (op in operations) {
-		if (op.synthetic || purpose !in op.purposes) continue
+	for (op in siteOps) {
 		val reqs = constraints[op.key].orEmpty()
 			.filter { it.purpose == purpose }
 			.map { it.requirement.wire }

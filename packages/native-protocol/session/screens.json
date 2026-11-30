@@ -990,7 +990,10 @@
 									"ads",
 									"stats"
 								],
-								"purposes": []
+								"purposes": [
+									"marketing",
+									"measurement"
+								]
 							},
 							"group": "primary",
 							"id": "accept-all",
@@ -1012,7 +1015,10 @@
 									"ads",
 									"stats"
 								],
-								"purposes": []
+								"purposes": [
+									"marketing",
+									"measurement"
+								]
 							},
 							"required": false,
 							"scope": "device",
@@ -1107,7 +1113,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:4773f9bf087975b2c420e8670b69db01b85caddd266b4c89d03027848f8a2085"
+					"hash": "envelope:5b50662c28ac58a5ccb4bee9dfc13f47ec36a5cc0b2b9a715723175b86df42a7"
 				},
 				"layer": {
 					"blocking": false,
@@ -1122,7 +1128,10 @@
 									"ads",
 									"stats"
 								],
-								"purposes": []
+								"purposes": [
+									"marketing",
+									"measurement"
+								]
 							},
 							"group": "primary",
 							"id": "accept-all",
@@ -1144,7 +1153,10 @@
 									"ads",
 									"stats"
 								],
-								"purposes": []
+								"purposes": [
+									"marketing",
+									"measurement"
+								]
 							},
 							"required": false,
 							"scope": "device",
@@ -1239,7 +1251,7 @@
 					"onClose": "nothing",
 					"onContinue": "nothing",
 					"rejectOnFirstLayer": false,
-					"hash": "envelope:4773f9bf087975b2c420e8670b69db01b85caddd266b4c89d03027848f8a2085"
+					"hash": "envelope:5b50662c28ac58a5ccb4bee9dfc13f47ec36a5cc0b2b9a715723175b86df42a7"
 				},
 				"lifts": [],
 				"privacyPolicyUrl": "https://example.com/privacy",

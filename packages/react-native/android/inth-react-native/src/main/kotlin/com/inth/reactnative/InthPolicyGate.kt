@@ -273,15 +273,15 @@ class InthGatePolicy(
 
 	/**
 	 * Consent per operation when vendors = choice or the purpose mixes requirements
-	 * across its site operations; else per purpose (spec §3). A site that declares no
-	 * services at all has only `purpose:<q>` operations, which stay per purpose.
+	 * across its site operations; else per purpose (spec §3). A purpose with no declared
+	 * services of its own has only `purpose:<q>`, which stays per purpose.
 	 */
 	private fun purposeGranularity(purpose: String): Granularity {
-		if (operations.none { !it.key.startsWith("purpose:") }) return Granularity.PURPOSE
+		val siteOps = operations.filter { !it.synthetic && !it.key.startsWith("purpose:") && purpose in it.purposes }
+		if (siteOps.isEmpty()) return Granularity.PURPOSE
 		if (duties.vendors == "choice") return Granularity.OPERATION
 		val signatures = HashSet<String>()
-		for (operation in operations) {
-			if (operation.synthetic || purpose !in operation.purposes) continue
+		for (operation in siteOps) {
 			val requirements = (constraintsByOperation[operation.key] ?: emptyList())
 				.filter { it.purpose == purpose }
 				.map { it.requirement }

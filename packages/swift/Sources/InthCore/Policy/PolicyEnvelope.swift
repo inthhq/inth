@@ -730,16 +730,17 @@ enum PolicyEnvelopeEngine {
             var acceptPurposes = Set<Policy.Purpose>()
             var refuseOps = Set<String>()
             var refusePurposes = Set<Policy.Purpose>()
+            var operationPurposes = Set<Policy.Purpose>()
+            let siteOps = siteOperations(input)
 
-            for op in siteOperations(input) {
+            for op in siteOps {
                 func perPurpose(_ c: Policy.Constraint) -> Bool {
                     op.key.hasPrefix("purpose:")
                         || PolicyGateEngine.grantGranularity(policy, purpose: c.purpose) == .purpose
                 }
                 for c in constraintsOf(input, op.key) where c.requirement == .consent {
-                    if perPurpose(c) {
-                        refusePurposes.insert(c.purpose)
-                    } else {
+                    refusePurposes.insert(c.purpose)
+                    if !perPurpose(c) {
                         refuseOps.insert(op.key)
                     }
                 }
@@ -759,7 +760,50 @@ enum PolicyEnvelopeEngine {
                         acceptPurposes.insert(c.purpose)
                     } else {
                         acceptOps.insert(op.key)
+                        operationPurposes.insert(c.purpose)
                     }
+                }
+            }
+            for q in operationPurposes {
+                let purposeSiteOps = siteOps.filter { op in
+                    !op.key.hasPrefix("purpose:")
+                        && constraintsOf(input, op.key).contains {
+                            $0.purpose == q && $0.requirement == .consent
+                        }
+                        && PolicyGateEngine.siteOperationBlockReason(input, key: op.key) == nil
+                }
+                var allCovered = !purposeSiteOps.isEmpty
+                for op in purposeSiteOps {
+                    let opConstraints = constraintsOf(input, op.key)
+                    let consentForQ = opConstraints.filter {
+                        $0.purpose == q && $0.requirement == .consent
+                    }
+                    if acceptOps.contains(op.key) {
+                        for c in consentForQ where c.separate {
+                            if !(try met(input, op, c, atExact: &atExact)) {
+                                allCovered = false
+                                break
+                            }
+                        }
+                        if !allCovered { break }
+                        continue
+                    }
+                    if try !othersSatisfiable(input, op, atExact: &atExact)
+                        || PolicyGateEngine.migratedDenial(input.state, op, opConstraints)
+                    {
+                        allCovered = false
+                        break
+                    }
+                    for c in consentForQ {
+                        if !(try met(input, op, c, atExact: &atExact)) {
+                            allCovered = false
+                            break
+                        }
+                    }
+                    if !allCovered { break }
+                }
+                if allCovered {
+                    acceptPurposes.insert(q)
                 }
             }
             let weight: Policy.ControlWeight? = duties.equalProminence == true ? .equal : nil
@@ -816,7 +860,7 @@ enum PolicyEnvelopeEngine {
             }
             if siteOps.isEmpty && !hasSeparateOnSynthetic { continue }
 
-            let purposeValue = try switchValue(input, target: q.syntheticOperationKey, atExact: &atExact)
+            let rawPurposeValue = try switchValue(input, target: q.syntheticOperationKey, atExact: &atExact)
             var opControls: [Policy.Control] = []
 
             for op in ops {
@@ -930,6 +974,27 @@ enum PolicyEnvelopeEngine {
                                 lockReason: reason
                             )
                         ))
+                    }
+                }
+            }
+
+            var purposeValue = rawPurposeValue
+            if PolicyGateEngine.grantGranularity(policy, purpose: q) == .operation && !opControls.isEmpty {
+                var enabledValues: [Policy.ControlValue] = []
+                for control in opControls {
+                    if case let .operationSwitch(_, _, _, _, _, opVal, _, disabled, _) = control.payload, !disabled {
+                        enabledValues.append(opVal)
+                    }
+                }
+                if !enabledValues.isEmpty {
+                    if enabledValues.allSatisfy({ $0 == .bool(true) }) {
+                        purposeValue = .bool(true)
+                    } else if enabledValues.allSatisfy({ $0 == .bool(false) }) {
+                        purposeValue = .bool(false)
+                    } else if enabledValues.allSatisfy({ $0 == .unanswered }) {
+                        purposeValue = rawPurposeValue == .bool(false) ? .bool(false) : .unanswered
+                    } else {
+                        purposeValue = .unanswered
                     }
                 }
             }
