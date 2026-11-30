@@ -13,7 +13,11 @@ import type { Control } from '@inth/policy-packs/envelope';
 import { migratedDenial } from '@inth/policy-packs/gate';
 import { restrictionCovers } from '@inth/policy-packs/state';
 import type { OperationKey, Purpose } from '@inth/policy-packs/types';
-import { isPurpose, syntheticKey } from '@inth/policy-packs/vocabulary';
+import {
+	isPurpose,
+	OPTIONAL_PURPOSES,
+	syntheticKey,
+} from '@inth/policy-packs/vocabulary';
 import { isV3AgeRange } from '@inth/sdk-schema/v3';
 
 import type {
@@ -23,10 +27,12 @@ import type {
 	InitResult,
 	KernelActiveUI,
 	KernelConfig,
+	KernelEvent,
 	KernelOverrides,
 	KernelPrivacySignals,
 	KernelTranslations,
 	OptInResult,
+	OptionalConsentCategory,
 	OptOutRecord,
 	OptOutResult,
 	RecordIssue,
@@ -51,10 +57,13 @@ import { normalizeSessionExternalPermissions } from '../session/external';
 import { attachCodeVendors, gateHas } from '../session/gate-has';
 import type { V3OptOutRecord, V3Records } from '../session/legacy-import.model';
 import type {
+	ChoiceCommitObserver,
+	CommittedChoiceActs,
 	ConsentSession,
 	ConsentSessionOptions,
 	PressOptions,
 	PressResult,
+	SaveOptions,
 	SessionView,
 } from '../session/session';
 import { createConsentSession } from '../session/session';
@@ -714,6 +723,101 @@ const bootMachine = createFSM<
 	},
 });
 
+const initialSurfaceShownAtOf = (
+	initial: KernelConfig['initialSurfaceShownAt']
+): ConsentSnapshot['surfaceShownAt'] =>
+	Object.freeze({
+		banner: initial?.banner ?? null,
+		dialog: initial?.dialog ?? null,
+	});
+
+const resolveShownSurface = (
+	previous: ConsentSnapshot,
+	next: ConsentSnapshot,
+	bannerShown: boolean,
+	sessionStatus: ConsentSession['status'] | undefined
+): 'banner' | 'dialog' | null => {
+	if (
+		!bannerShown &&
+		next.activeUI === 'banner' &&
+		(previous.activeUI !== 'banner' || sessionStatus === 'ready')
+	) {
+		return 'banner';
+	}
+	if (previous.activeUI !== 'dialog' && next.activeUI === 'dialog') {
+		return 'dialog';
+	}
+	return null;
+};
+
+const stampSurfaceShownAt = (
+	next: ConsentSnapshot,
+	surface: 'banner' | 'dialog' | null,
+	shownAt: number | null
+): ConsentSnapshot => {
+	if (
+		surface === null ||
+		shownAt === null ||
+		next.surfaceShownAt[surface] !== null
+	) {
+		return next;
+	}
+	return Object.freeze({
+		...next,
+		surfaceShownAt: Object.freeze({
+			...next.surfaceShownAt,
+			[surface]: shownAt,
+		}),
+	});
+};
+
+const OPTIONAL_PURPOSE_SET: ReadonlySet<string> = new Set(OPTIONAL_PURPOSES);
+
+const isOptionalCategory = (value: string): value is OptionalConsentCategory =>
+	OPTIONAL_PURPOSE_SET.has(value);
+
+interface ChoiceAttribution {
+	readonly experiment: ConsentSnapshot['experiment'];
+	readonly surfaceShownAt: ConsentSnapshot['surfaceShownAt'];
+}
+
+const choiceRecordedEventOf = (
+	snapshot: ConsentSnapshot,
+	committed: CommittedChoiceActs,
+	attribution: ChoiceAttribution
+): Extract<KernelEvent, { type: 'choice:recorded' }> => {
+	const uiSource: SaveUISource =
+		committed.source === 'custom-ui' ? 'none' : committed.source;
+	let consentAction: 'all' | 'necessary' | 'custom' = 'custom';
+	if (committed.controlKind === 'accept-all') {
+		consentAction = 'all';
+	} else if (
+		committed.controlKind === 'reject-all' ||
+		committed.controlKind === 'close' ||
+		committed.controlKind === 'continue'
+	) {
+		consentAction = 'necessary';
+	}
+	const event: Extract<KernelEvent, { type: 'choice:recorded' }> = {
+		actionAt: committed.actionAt,
+		confirmed: Object.freeze([...committed.confirmed]),
+		consentAction,
+		snapshot,
+		type: 'choice:recorded',
+		uiSource,
+	};
+	if (attribution.experiment && attribution.surfaceShownAt.banner !== null) {
+		event.experiment = attribution.experiment;
+	}
+	if (uiSource === 'banner' || uiSource === 'dialog') {
+		const shownAt = attribution.surfaceShownAt[uiSource];
+		if (shownAt !== null && committed.actionAt >= shownAt) {
+			event.timeToDecisionMs = committed.actionAt - shownAt;
+		}
+	}
+	return event;
+};
+
 /** How one start ended: `null` when `start()` resolved, else what it threw. */
 type StartOutcome = { error: unknown } | null;
 
@@ -950,18 +1054,28 @@ export const createSessionKernel = function createSessionKernel(
 		gpc: privacySignals.gpc.detected,
 		overrides: config.initialOverrides,
 	});
+	const initialSurfaceShownAt = initialSurfaceShownAtOf(
+		config.initialSurfaceShownAt
+	);
 	let snapshot: ConsentSnapshot = Object.freeze({
 		...nextSessionSnapshot(boot, input(), {
 			experiment: seededExperiment,
 			experimentPending:
 				config.session.experiment !== undefined && seededExperiment === null,
+			surfaceShownAt: initialSurfaceShownAt,
 			translations: translationTracker.initial,
 			user: config.initialUser ? { ...config.initialUser } : null,
 		}),
 		revision: 0,
 	});
 	const serverSnapshot = snapshot;
-	let bannerShown = false;
+	let bannerShown = initialSurfaceShownAt.banner !== null;
+	const commitCaptures: ((committed: ConsentSnapshot) => void)[] = [];
+	let nextDeferredChoiceSink:
+		| Extract<KernelEvent, { type: 'choice:recorded' }>[]
+		| null = null;
+	const currentWallMs = (): number =>
+		config.session.clock?.wallMs() ?? Date.now();
 	const commit = function commit(
 		patch: Parameters<typeof nextSessionSnapshot>[2] = {}
 	): void {
@@ -986,42 +1100,44 @@ export const createSessionKernel = function createSessionKernel(
 				session !== null
 			)
 		);
-		if (sessionSnapshotChanged(snapshot, next)) {
-			snapshot = next;
+		const shownSurface = resolveShownSurface(
+			previous,
+			next,
+			bannerShown,
+			session?.status
+		);
+		const shownAt = shownSurface === null ? null : currentWallMs();
+		const adopted = stampSurfaceShownAt(next, shownSurface, shownAt);
+		const changed = sessionSnapshotChanged(snapshot, adopted);
+		const captureCommitted = commitCaptures.pop();
+		if (captureCommitted !== undefined) {
+			captureCommitted(changed ? adopted : snapshot);
+		}
+		if (changed) {
+			if (shownSurface === 'banner') {
+				bannerShown = true;
+			}
+			snapshot = adopted;
 			dispatcher.deliver(listeners, snapshot);
-			if (previous.effectivePermissions !== next.effectivePermissions) {
+			if (previous.effectivePermissions !== adopted.effectivePermissions) {
 				eventBus.emit({
 					previous: previous.effectivePermissions,
-					snapshot: next,
+					snapshot: adopted,
 					type: 'permissions:changed',
 				});
 			}
-			let shownSurface: 'banner' | 'dialog' | null = null;
-			if (
-				!bannerShown &&
-				previous.activeUI !== 'banner' &&
-				next.activeUI === 'banner'
-			) {
-				shownSurface = 'banner';
-				bannerShown = true;
-			} else if (previous.activeUI !== 'dialog' && next.activeUI === 'dialog') {
-				shownSurface = 'dialog';
-			}
-			if (shownSurface !== null) {
+			if (shownSurface !== null && shownAt !== null) {
 				const shownEvent: Extract<
 					Parameters<typeof eventBus.emit>[0],
 					{ type: 'surface:shown' }
 				> = {
-					shownAt:
-						config.now !== undefined && config.now > 0
-							? config.now
-							: Date.now(),
-					snapshot: next,
+					shownAt,
+					snapshot: adopted,
 					surface: shownSurface,
 					type: 'surface:shown',
 				};
-				if (next.experiment) {
-					shownEvent.experiment = next.experiment;
+				if (adopted.experiment && adopted.surfaceShownAt.banner !== null) {
+					shownEvent.experiment = adopted.experiment;
 				}
 				eventBus.emit(shownEvent);
 			}
@@ -1377,7 +1493,14 @@ export const createSessionKernel = function createSessionKernel(
 		for (const c of switches) {
 			draft.set(c.id, value);
 		}
-		return forgettingRefusedServices(current.save({ ...options, draft }));
+		return forgettingRefusedServices(
+			current.save({
+				...options,
+				controlKind: kind,
+				draft,
+				renewUnchanged: true,
+			})
+		);
 	};
 
 	let notifySessionCreated: ((created: ConsentSession) => void) | null = null;
@@ -1409,6 +1532,62 @@ export const createSessionKernel = function createSessionKernel(
 				snapshot.overrides.language ??
 				config.session.language ??
 				config.i18nLocale,
+			onChoiceStart: (controlKind): ChoiceCommitObserver | undefined => {
+				const deferredSink = nextDeferredChoiceSink;
+				nextDeferredChoiceSink = null;
+				if (lifecycle.matches('disposed')) {
+					return undefined;
+				}
+				const attribution: ChoiceAttribution = {
+					experiment: snapshot.experiment
+						? Object.freeze({ ...snapshot.experiment })
+						: null,
+					surfaceShownAt: snapshot.surfaceShownAt,
+				};
+				let committedSnapshot: ConsentSnapshot | null = null;
+				const captureSnapshot = (nextSnapshot: ConsentSnapshot): void => {
+					committedSnapshot = nextSnapshot;
+				};
+				return {
+					onCommitted: (committed) => {
+						if (
+							lifecycle.matches('disposed') ||
+							committed.confirmed.length === 0
+						) {
+							return;
+						}
+						const event = choiceRecordedEventOf(
+							committedSnapshot ?? snapshot,
+							committed,
+							attribution
+						);
+						if (deferredSink !== null) {
+							deferredSink.push(event);
+							return;
+						}
+						eventBus.emit(event);
+					},
+					onDidNotify: () => {
+						const idx = commitCaptures.lastIndexOf(captureSnapshot);
+						if (idx !== -1) {
+							commitCaptures.splice(idx, 1);
+						}
+					},
+					onWillNotify: (allEffective) => {
+						if (lifecycle.matches('disposed')) {
+							return;
+						}
+						if (
+							allEffective &&
+							(controlKind === 'accept-all' || controlKind === 'reject-all') &&
+							refusedServices !== null
+						) {
+							refusedServices = null;
+						}
+						commitCaptures.push(captureSnapshot);
+					},
+				};
+			},
 			onDiagnostic: (code, detail) => {
 				config.session.onDiagnostic?.(code, detail);
 				if (lifecycle.matches('disposed')) {
@@ -1821,6 +2000,32 @@ export const createSessionKernel = function createSessionKernel(
 		return { ok: true, subjectId: currentSubjectId() };
 	};
 
+	const saveHoldingChoices = (
+		session: ConsentSession,
+		saveOptions: SaveOptions,
+		heldChoices: Extract<KernelEvent, { type: 'choice:recorded' }>[]
+	): Promise<PressResult> => {
+		nextDeferredChoiceSink = heldChoices;
+		try {
+			return session.save(saveOptions);
+		} finally {
+			if (nextDeferredChoiceSink === heldChoices) {
+				nextDeferredChoiceSink = null;
+			}
+		}
+	};
+
+	const emitHeldChoices = (
+		heldChoices: readonly Extract<KernelEvent, { type: 'choice:recorded' }>[]
+	): void => {
+		if (lifecycle.matches('disposed')) {
+			return;
+		}
+		for (const event of heldChoices) {
+			eventBus.emit(event);
+		}
+	};
+
 	const kernel: SessionInternalKernel = {
 		clearIdentity() {
 			pendingIdentityToken = null;
@@ -1928,11 +2133,26 @@ export const createSessionKernel = function createSessionKernel(
 					if (planned.overlappingObjectOff.length > 0) {
 						await flushQuietly();
 					}
+					const explicitCategories = [
+						...planned.expectedPurposes.keys(),
+					].filter(isOptionalCategory);
+					const vendorOnly = explicitCategories.length === 0;
+					const heldChoices: Extract<
+						KernelEvent,
+						{ type: 'choice:recorded' }
+					>[] = [];
 					if (planned.draft.size > 0) {
-						const main = await session.save({
-							...options,
-							draft: planned.draft,
-						});
+						const main = await saveHoldingChoices(
+							session,
+							{
+								...options,
+								choiceCategories: explicitCategories,
+								draft: planned.draft,
+								includeUntouched: !vendorOnly,
+								renewUnchanged: !vendorOnly,
+							},
+							heldChoices
+						);
 						const refused = localRefusalReason(main);
 						if (refused !== null) {
 							return failSave(refused, unmetSaveIssues(session, planned));
@@ -1943,6 +2163,7 @@ export const createSessionKernel = function createSessionKernel(
 					if (unmet.length > 0) {
 						return failSave(unmet.map((issue) => issue.path).join(', '), unmet);
 					}
+					emitHeldChoices(heldChoices);
 					return { ok: true, subjectId: currentSubjectId() };
 				}
 				return pressResult(await session.save(options));

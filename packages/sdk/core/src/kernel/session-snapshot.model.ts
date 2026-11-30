@@ -1079,6 +1079,7 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 		session: sessionView && stable(current.session, sessionView),
 		signals: stable(current.signals, { gpc }),
 		subject: subjectOf(current.subject, session?.subjectId),
+		surfaceShownAt: patch.surfaceShownAt ?? current.surfaceShownAt,
 		wording:
 			view?.wording ??
 			((usingFirstPaint

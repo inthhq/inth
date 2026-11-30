@@ -54,6 +54,7 @@ import type {
 import {
 	ageCell,
 	ENGINE_VERSION,
+	OPTIONAL_PURPOSES,
 	SETTINGS_LINK_NOTICE,
 	syntheticKey,
 } from '@inth/policy-packs/vocabulary';
@@ -77,7 +78,10 @@ import {
 	V3_SHOWN_MAX_PENDING,
 } from '@inth/sdk-schema/v3';
 
-import type { ConsentState } from '../consent-kernel.model';
+import type {
+	ConsentState,
+	OptionalConsentCategory,
+} from '../consent-kernel.model';
 import type { StorageConfig } from '../libs/cookie';
 import { readCookieValueFromHeader } from '../libs/cookie/read-cookie-value-from-header';
 import { resolveCookieDomain } from '../libs/cookie/resolve-cookie-domain';
@@ -369,6 +373,56 @@ export interface SaveOptions extends PressOptions {
 	 * `stale-view` after its restrictive part is queued.
 	 */
 	views?: ReadonlyMap<string, SessionCapture>;
+	/** Bulk action kind when `save()` stands in for a missing first-layer control. @internal */
+	controlKind?: 'accept-all' | 'reject-all';
+	/**
+	 * When `false`, skips untouched unanswered switches so a vendor-only
+	 * programmatic save does not implicitly refuse unrelated categories.
+	 * Defaults to `true` (settings save semantics).
+	 * @internal
+	 */
+	includeUntouched?: boolean;
+	/**
+	 * When `true`, re-emits `grant`/`refuse` acts for explicitly drafted
+	 * `purpose-switch` controls whose value matches the current envelope so
+	 * repeat programmatic saves renew the recorded receipt timestamp.
+	 * @internal
+	 */
+	renewUnchanged?: boolean;
+	/**
+	 * Explicit optional purpose categories confirmed by a programmatic save.
+	 * When set, overrides act-derived category extraction (an empty array
+	 * suppresses `choice:recorded`).
+	 * @internal
+	 */
+	choiceCategories?: readonly OptionalConsentCategory[];
+}
+
+/** Control kind reported for a committed choice (`'save'` for `save()`, `'continue'` for `dismiss('continue')`). @internal */
+export type ChoiceControlKind = Control['kind'] | 'save' | 'continue';
+
+/** Details of optional purpose category decisions committed by `press()`, `save()`, or `dismiss()`. @internal */
+export interface CommittedChoiceActs {
+	/** Locally effective wire commands recorded by this press, save, or dismiss. */
+	readonly acts: readonly V3WireCommand[];
+	/** Control kind that triggered the choice. */
+	readonly controlKind: ChoiceControlKind;
+	/** Deduplicated optional purpose categories confirmed by this press, save, or dismiss. */
+	readonly confirmed: readonly OptionalConsentCategory[];
+	/** Surface source attributed to the press, save, or dismiss. */
+	readonly source: NonNullable<PressOptions['source']>;
+	/** Wall-clock epoch ms captured for the action. */
+	readonly actionAt: number;
+}
+
+/** Lifecycle hooks allowing a host (e.g. `createSessionKernel`) to bind attribution and snapshot to one commit. @internal */
+export interface ChoiceCommitObserver {
+	/** Called after `recompute()` updates mirror/gates and before `notify()` runs subscribers. */
+	onWillNotify?: (allEffective: boolean) => void;
+	/** Called in `finally` immediately after `notify()` returns. */
+	onDidNotify?: () => void;
+	/** Called once the choice finishes committing locally effective acts. */
+	onCommitted?: (committed: CommittedChoiceActs) => void;
 }
 
 export interface AcknowledgeOptions extends PressOptions {
@@ -629,6 +683,12 @@ export interface ConsentSessionOptions {
 	onDiagnostic?: (code: string, detail?: unknown) => void;
 	/** Fired after a visitor's act closes an open gate, once the act is queued and stored. @internal */
 	onRevocation?: (flushing: Promise<void> | null) => void;
+	/** Fired after `press()`, `save()`, or `dismiss()` succeeds with optional purpose category decisions. @internal */
+	onActsCommitted?: (committed: CommittedChoiceActs) => void;
+	/** Called when a press, save, or dismiss starts so a host can capture attribution and the exact committed snapshot. @internal */
+	onChoiceStart?: (
+		controlKind: ChoiceControlKind
+	) => ChoiceCommitObserver | undefined;
 	/** Cross-tab locks (§3.7 rule 6); default `navigator.locks`, `null` uses the storage lease. */
 	locks?: LockManagerLike | null;
 	/** Without Web Locks, where the clear generation lives (§3.7 rule 6); default `indexedDB`. */
@@ -3551,7 +3611,7 @@ const shouldPersistAfterRecompute = (
 
 const recompute = function recompute(
 	core: Core,
-	options: { persist?: boolean } = {}
+	options: { persist?: boolean; beforeNotify?: () => void } = {}
 ): void {
 	const reset = syncFromOtherTabs(core);
 	const policy = core.view?.policy;
@@ -3625,6 +3685,7 @@ const recompute = function recompute(
 	scheduleDeadline(core);
 	watchOpenActs(core);
 	reportExperimentFirstLayer(core);
+	options.beforeNotify?.();
 	notify(core);
 };
 
@@ -5091,12 +5152,161 @@ const slotText = function slotText(
 	}
 };
 
+interface ExplicitVendorDecisions {
+	readonly operations: ReadonlySet<string>;
+	readonly separate: ReadonlySet<string>;
+}
+
+interface ChoiceCommitMeta {
+	readonly actionAt: number;
+	readonly controlKind: ChoiceControlKind;
+	readonly choiceCategories?: readonly OptionalConsentCategory[];
+	readonly explicitVendors?: ExplicitVendorDecisions;
+}
+
+interface CommittedActEntry {
+	readonly command: V3WireCommand;
+	readonly locallyEffective: boolean;
+}
+
+const OPTIONAL_PURPOSE_SET: ReadonlySet<string> = new Set(OPTIONAL_PURPOSES);
+const CHOICE_ACTIONS: ReadonlySet<Action> = new Set([
+	'grant',
+	'refuse',
+	'withdraw',
+]);
+
+const isOptionalCategory = (value: string): value is OptionalConsentCategory =>
+	OPTIONAL_PURPOSE_SET.has(value);
+
+const isExcludedVendorDecision = (
+	decision: V3Decision,
+	excluded?: ExplicitVendorDecisions
+): boolean =>
+	excluded !== undefined &&
+	(excluded.operations.has(decision.operation) ||
+		excluded.separate.has(`${decision.operation}|${decision.activity ?? ''}`));
+
+const confirmedCategoriesFromActs = (
+	commands: readonly V3WireCommand[],
+	controlKind: ChoiceControlKind,
+	explicitVendors?: ExplicitVendorDecisions
+): OptionalConsentCategory[] => {
+	const categories = new Set<OptionalConsentCategory>();
+	const bulk =
+		controlKind === 'accept-all' ||
+		controlKind === 'reject-all' ||
+		controlKind === 'close' ||
+		controlKind === 'continue';
+	for (const command of commands) {
+		if (!CHOICE_ACTIONS.has(command.action)) {
+			continue;
+		}
+		for (const decision of command.decisions ?? []) {
+			if (bulk) {
+				if (isOptionalCategory(decision.purpose)) {
+					categories.add(decision.purpose);
+				}
+			} else if (decision.operation.startsWith('purpose:')) {
+				const purpose = decision.operation.slice('purpose:'.length);
+				if (isOptionalCategory(purpose)) {
+					categories.add(purpose);
+				}
+			} else if (
+				controlKind === 'save' &&
+				isOptionalCategory(decision.purpose) &&
+				!isExcludedVendorDecision(decision, explicitVendors)
+			) {
+				categories.add(decision.purpose);
+			}
+		}
+	}
+	return [...categories];
+};
+
+const explicitVendorDecisions = (
+	submitted: ReadonlyMap<string, boolean>,
+	current: Envelope,
+	options: SaveOptions
+): ExplicitVendorDecisions => {
+	const operations = new Set<string>();
+	const separate = new Set<string>();
+	const includeUntouched = options.includeUntouched !== false;
+	for (const [id] of submitted) {
+		const seenEnv =
+			(options.views?.get(id) ?? options.view)?.envelope ?? current;
+		const control = findControl(seenEnv, id);
+		if (
+			control === undefined ||
+			control.disabled === true ||
+			control.operation === undefined ||
+			(control.kind !== 'operation-switch' &&
+				control.kind !== 'separate-switch')
+		) {
+			continue;
+		}
+		if (includeUntouched && control.value === 'unanswered') {
+			continue;
+		}
+		if (control.kind === 'operation-switch') {
+			operations.add(control.operation);
+		} else {
+			separate.add(`${control.operation}|${control.activity ?? ''}`);
+		}
+	}
+	return { operations, separate };
+};
+
+const notifyChoiceCommitted = function notifyChoiceCommitted(
+	core: Core,
+	committed: readonly CommittedActEntry[],
+	ctx: Omit<BuildContext, 'gpc'>,
+	meta: ChoiceCommitMeta,
+	observer: ChoiceCommitObserver | undefined
+): void {
+	if (
+		core.options.onActsCommitted === undefined &&
+		observer?.onCommitted === undefined
+	) {
+		return;
+	}
+	if (
+		committed.length === 0 ||
+		committed.some((entry) => !entry.locallyEffective)
+	) {
+		return;
+	}
+	const commands = committed.map((entry) => entry.command);
+	const confirmed = new Set<OptionalConsentCategory>(
+		meta.choiceCategories ??
+			confirmedCategoriesFromActs(
+				commands,
+				meta.controlKind,
+				meta.explicitVendors
+			)
+	);
+	if (confirmed.size === 0) {
+		return;
+	}
+	const payload: CommittedChoiceActs = Object.freeze({
+		actionAt: meta.actionAt,
+		acts: Object.freeze(commands),
+		confirmed: Object.freeze([...confirmed].sort()),
+		controlKind: meta.controlKind,
+		source: ctx.source === 'signal' ? 'custom-ui' : ctx.source,
+	});
+	core.options.onActsCommitted?.(payload);
+	observer?.onCommitted?.(payload);
+};
+
 interface BuildContext {
 	actor: ActorInfo;
 	scope: Scope;
 	env: Envelope | null;
 	source: NonNullable<PressOptions['source']> | 'signal';
 	actionAt?: number;
+	choiceMeta?: ChoiceCommitMeta;
+	choiceObserver?: ChoiceCommitObserver;
 	requestId?: string;
 	expectedRevision?: string;
 	observed?: Observed;
@@ -5630,14 +5840,18 @@ const overtaken = function overtaken(
 const submitWithoutAccount = async function submitWithoutAccount(
 	core: Core,
 	drafts: readonly ActDraft[],
-	ctx: Omit<BuildContext, 'gpc'>
+	ctx: Omit<BuildContext, 'gpc'>,
+	committed?: CommittedActEntry[]
 ): Promise<PressResult> {
 	const device = { ...ctx, scope: 'device' as const };
 	const restrictive = drafts.filter(
 		(d) => classifyAction(d.action) !== 'expanding'
 	);
 	if (restrictive.length === drafts.length) {
-		return { acts: await enqueue(core, restrictive, device), ok: true };
+		return {
+			acts: await enqueue(core, restrictive, device, committed),
+			ok: true,
+		};
 	}
 	await enqueue(core, ctx.explicitNotExpanding ?? restrictive, device);
 	return {
@@ -5713,7 +5927,8 @@ const submitImmediate = async function submitImmediate(
 	notExpanding: readonly SubmittedDraft[],
 	ctx: Omit<BuildContext, 'gpc'>,
 	observed: Observed,
-	refusal: PressFailure | null
+	refusal: PressFailure | null,
+	committed?: CommittedActEntry[]
 ): Promise<PressResult> {
 	if (refusal !== null) {
 		if (draftsFitBatch(core, notExpanding, ctx, observed)) {
@@ -5725,7 +5940,7 @@ const submitImmediate = async function submitImmediate(
 		return flushStale(core);
 	}
 	return {
-		acts: await enqueue(core, drafts, { ...ctx, observed }),
+		acts: await enqueue(core, drafts, { ...ctx, observed }, committed),
 		ok: true,
 	};
 };
@@ -5739,7 +5954,8 @@ const submitAfterFlush = async function submitAfterFlush(
 	viewed: PressedView,
 	pressedIn: SessionCapture | null,
 	stale: () => boolean,
-	expired: () => boolean
+	expired: () => boolean,
+	committed?: CommittedActEntry[]
 ): Promise<PressResult> {
 	const deferImplicit =
 		ctx.explicitNotExpanding !== undefined &&
@@ -5752,7 +5968,12 @@ const submitAfterFlush = async function submitAfterFlush(
 		return flushStale(core);
 	}
 	// The restrictive part goes now, under the view and account pressed (§3.4 rule 2); only the expansion waits.
-	const early = await enqueue(core, earlyDrafts, { ...ctx, observed });
+	const early = await enqueue(
+		core,
+		earlyDrafts,
+		{ ...ctx, observed },
+		committed
+	);
 	// The expansion keeps the revision it was chosen at, so the server sees what was recorded since (§3.4 rule 1).
 	const last = early.at(-1);
 	const expected =
@@ -5761,7 +5982,7 @@ const submitAfterFlush = async function submitAfterFlush(
 	await flush(core).catch(() => undefined);
 	if (ageHeld(core)) {
 		// setAge() while this press waited: nothing expanding is built under the old age's view.
-		return refuseForAge(core, remaining, { ...ctx, observed });
+		return refuseForAge(core, remaining, { ...ctx, observed }, committed);
 	}
 	if (!stillViewed(core, viewed) || stale()) {
 		// A refresh, another language or account, or a restriction recorded while this press waited.
@@ -5777,7 +5998,12 @@ const submitAfterFlush = async function submitAfterFlush(
 	return {
 		acts: [
 			...early,
-			...(await enqueue(core, deferredDrafts, { ...nextCtx, observed })),
+			...(await enqueue(
+				core,
+				deferredDrafts,
+				{ ...nextCtx, observed },
+				committed
+			)),
 		],
 		ok: true,
 	};
@@ -5797,13 +6023,13 @@ const submitRefusal = (
 	return expired() ? 'step-expired' : null;
 };
 
-const submit = function submit(
+const submit = async function submit(
 	core: Core,
 	drafts: readonly SubmittedDraft[],
 	ctx: Omit<BuildContext, 'gpc'>
 ): Promise<PressResult> {
 	if (core.view === null) {
-		return Promise.resolve({ ok: false, reason: 'policy-pending' });
+		return { ok: false, reason: 'policy-pending' };
 	}
 	joinSeenClears(core);
 	// Capture the view's observation once before any enqueue or flush; it is
@@ -5815,46 +6041,62 @@ const submit = function submit(
 	const notExpanding = () =>
 		drafts.filter((d) => classifyAction(d.action) !== 'expanding');
 	const refusedNotExpanding = () => ctx.explicitNotExpanding ?? notExpanding();
+	const observer =
+		ctx.choiceMeta === undefined
+			? undefined
+			: core.options.onChoiceStart?.(ctx.choiceMeta.controlKind);
+	const submitCtx =
+		observer === undefined
+			? { ...ctx, observed }
+			: { ...ctx, choiceObserver: observer, observed };
+	const committed: CommittedActEntry[] = [];
+	let result: PressResult;
 	if (ageHeld(core)) {
-		return refuseForAge(core, drafts, { ...ctx, observed });
-	}
-	if (ctx.scope === 'known-person' && core.identityToken === null) {
-		return submitWithoutAccount(core, drafts, { ...ctx, observed });
-	}
-	const viewed = viewAtPress(core);
-	const remaining = drafts.filter(
-		(d) => classifyAction(d.action) === 'expanding'
-	);
-	// The press is a view too: what it expands is checked again after every wait.
-	const pressedIn = captureOf(core, ctx.actor, ctx.scope, ctx.env);
-	const stale = staleCheck(core, remaining, pressedIn, ctx);
-	const waits =
-		expanding && core.transport !== null && openActs(core).length > 0;
-	const expired = () =>
-		(ctx.expiresAt !== undefined && core.clock.nowMs() > ctx.expiresAt) ||
-		ctx.stepOnePending?.() === false;
-	const preRefusal = submitRefusal(expanding, stale, expired);
-	if (!waits || preRefusal !== null) {
-		return submitImmediate(
-			core,
-			drafts,
-			preRefusal === null ? notExpanding() : refusedNotExpanding(),
-			ctx,
-			observed,
-			preRefusal
+		result = await refuseForAge(core, drafts, submitCtx, committed);
+	} else if (ctx.scope === 'known-person' && core.identityToken === null) {
+		result = await submitWithoutAccount(core, drafts, submitCtx, committed);
+	} else {
+		const viewed = viewAtPress(core);
+		const remaining = drafts.filter(
+			(d) => classifyAction(d.action) === 'expanding'
 		);
+		// The press is a view too: what it expands is checked again after every wait.
+		const pressedIn = captureOf(core, ctx.actor, ctx.scope, ctx.env);
+		const stale = staleCheck(core, remaining, pressedIn, ctx);
+		const waits =
+			expanding && core.transport !== null && openActs(core).length > 0;
+		const expired = () =>
+			(ctx.expiresAt !== undefined && core.clock.nowMs() > ctx.expiresAt) ||
+			ctx.stepOnePending?.() === false;
+		const preRefusal = submitRefusal(expanding, stale, expired);
+		result =
+			!waits || preRefusal !== null
+				? await submitImmediate(
+						core,
+						drafts,
+						preRefusal === null ? notExpanding() : refusedNotExpanding(),
+						submitCtx,
+						observed,
+						preRefusal,
+						committed
+					)
+				: await submitAfterFlush(
+						core,
+						drafts,
+						remaining,
+						submitCtx,
+						observed,
+						viewed,
+						pressedIn,
+						stale,
+						expired,
+						committed
+					);
 	}
-	return submitAfterFlush(
-		core,
-		drafts,
-		remaining,
-		ctx,
-		observed,
-		viewed,
-		pressedIn,
-		stale,
-		expired
-	);
+	if (result.ok && !isDisposed(core) && ctx.choiceMeta !== undefined) {
+		notifyChoiceCommitted(core, committed, ctx, ctx.choiceMeta, observer);
+	}
+	return result;
 };
 
 /**
@@ -5865,7 +6107,8 @@ const submit = function submit(
 const refuseForAge = async function refuseForAge(
 	core: Core,
 	drafts: readonly SubmittedDraft[],
-	ctx: Omit<BuildContext, 'gpc'>
+	ctx: Omit<BuildContext, 'gpc'>,
+	committed?: CommittedActEntry[]
 ): Promise<PressResult> {
 	const restrictive = drafts.filter(
 		(d) => classifyAction(d.action) === 'restrictive'
@@ -5878,7 +6121,10 @@ const refuseForAge = async function refuseForAge(
 				: ctx.scope,
 	};
 	if (restrictive.length === drafts.length) {
-		return { acts: await enqueue(core, restrictive, scoped), ok: true };
+		return {
+			acts: await enqueue(core, restrictive, scoped, committed),
+			ok: true,
+		};
 	}
 	const explicit = (ctx.explicitNotExpanding ?? restrictive).filter(
 		(d) => classifyAction(d.action) === 'restrictive'
@@ -5948,10 +6194,35 @@ const notifyRevocationIfDurable = function notifyRevocationIfDurable(
 	})();
 };
 
+const recomputeEnqueued = function recomputeEnqueued(
+	core: Core,
+	built: readonly QueuedAct[],
+	choiceObserver: ChoiceCommitObserver | undefined
+): void {
+	const onWillNotify = choiceObserver?.onWillNotify;
+	if (onWillNotify === undefined) {
+		recompute(core);
+		return;
+	}
+	try {
+		recompute(core, {
+			beforeNotify: () => {
+				const allEffective = built.every(
+					(act) => core.localEffective.get(act.command.idempotencyKey) ?? false
+				);
+				onWillNotify(allEffective);
+			},
+		});
+	} finally {
+		choiceObserver?.onDidNotify?.();
+	}
+};
+
 const enqueue = async function enqueue(
 	core: Core,
 	drafts: readonly SubmittedDraft[],
-	ctx: Omit<BuildContext, 'gpc'>
+	ctx: Omit<BuildContext, 'gpc'>,
+	committed?: CommittedActEntry[]
 ): Promise<PressedAct[]> {
 	if (drafts.length === 0) {
 		return [];
@@ -5992,7 +6263,11 @@ const enqueue = async function enqueue(
 		);
 		built.push(act);
 	}
-	recompute(core);
+	recomputeEnqueued(
+		core,
+		built,
+		committed === undefined ? undefined : ctx.choiceObserver
+	);
 	const revoked =
 		openBefore !== null &&
 		[...openBefore].some((key) => core.gates.get(key)?.open !== true);
@@ -6000,6 +6275,7 @@ const enqueue = async function enqueue(
 	const pressed = built.map((act) => {
 		const locallyEffective =
 			core.localEffective.get(act.command.idempotencyKey) ?? false;
+		committed?.push({ command: act.command, locallyEffective });
 		const localReason = locallyEffective
 			? undefined
 			: core.localReasons.get(act.command.idempotencyKey);
@@ -9169,6 +9445,15 @@ const pressControl = function pressControl(
 	}
 };
 
+const pressChoiceMeta = (
+	control: Control,
+	options: PressOptions,
+	clock: SessionClock
+): ChoiceCommitMeta => ({
+	actionAt: options.actionAt ?? clock.wallMs(),
+	controlKind: control.kind,
+});
+
 const press = function press(
 	core: Core,
 	actor: ActorInfo,
@@ -9205,6 +9490,7 @@ const press = function press(
 	const base: Omit<BuildContext, 'gpc'> = {
 		actionAt: options.actionAt,
 		actor,
+		choiceMeta: pressChoiceMeta(control, options, core.clock),
 		env,
 		expectedRevision: view?.expected,
 		observed: capturedObserved,
@@ -9616,8 +9902,11 @@ const planMultiViewSave = function planMultiViewSave(
 	current: Envelope,
 	groups: ReadonlyMap<SessionCapture | undefined, Map<string, boolean>>,
 	submitted: ReadonlyMap<string, boolean>,
-	fallbackView?: SessionCapture
+	options: SaveOptions
 ): SavePlan {
+	const fallbackView = options.view;
+	const allowUntouched = options.includeUntouched !== false;
+	const renewUnchanged = options.renewUnchanged === true;
 	const restrictive: SubmittedDraft[] = [];
 	const explicitNotExpanding: SubmittedDraft[] = [];
 	const expanding: SubmittedDraft[] = [];
@@ -9631,7 +9920,9 @@ const planMultiViewSave = function planMultiViewSave(
 		const view = draftViewOf(core, seen);
 		const groupEnv = seen?.envelope ?? current;
 		const includeUntouched =
-			seen === fallbackView && (seen === undefined || stillViewed(core, seen));
+			allowUntouched &&
+			seen === fallbackView &&
+			(seen === undefined || stillViewed(core, seen));
 		if (groupDraft.size > 0) {
 			for (const draft of saveActs(
 				policy,
@@ -9656,7 +9947,8 @@ const planMultiViewSave = function planMultiViewSave(
 			'save',
 			includeUntouched,
 			submitted,
-			core.clock.now()
+			core.clock.now(),
+			renewUnchanged
 		)) {
 			const tagged = view === undefined ? draft : { ...draft, view };
 			if (classifyAction(draft.action) === 'expanding') {
@@ -9703,7 +9995,10 @@ const planSingleViewSave = function planSingleViewSave(
 		return { ok: false, reason: 'stale-view' };
 	}
 	const env = seen?.envelope ?? current;
-	const includeUntouched = seen === undefined || stillViewed(core, seen);
+	const includeUntouched =
+		options.includeUntouched !== false &&
+		(seen === undefined || stillViewed(core, seen));
+	const renewUnchanged = options.renewUnchanged === true;
 	const explicitNotExpanding =
 		submitted.size === 0
 			? []
@@ -9718,7 +10013,8 @@ const planSingleViewSave = function planSingleViewSave(
 		'save',
 		includeUntouched,
 		undefined,
-		core.clock.now()
+		core.clock.now(),
+		renewUnchanged
 	);
 	if (
 		drafts.length === 0 &&
@@ -9765,14 +10061,7 @@ const planSave = function planSave(
 		return { ok: false, reason: 'stale-view' };
 	}
 	if (groups.size > 1 || (groups.size === 1 && !groups.has(options.view))) {
-		return planMultiViewSave(
-			core,
-			policy,
-			current,
-			groups,
-			submitted,
-			options.view
-		);
+		return planMultiViewSave(core, policy, current, groups, submitted, options);
 	}
 	const [only] = groups.keys();
 	const seen = only ?? (submitted.size === 0 ? options.view : undefined);
@@ -9983,6 +10272,10 @@ const facade = function facade(
 				submit(core, dismissActs(policy, core.mirror, env, how), {
 					actionAt: options.actionAt,
 					actor,
+					choiceMeta: {
+						actionAt: options.actionAt ?? core.clock.wallMs(),
+						controlKind: how,
+					},
 					env,
 					expectedRevision: options.view?.expected,
 					observed: capturedObserved,
@@ -10165,6 +10458,15 @@ const facade = function facade(
 				{
 					actionAt: options.actionAt,
 					actor,
+					choiceMeta: {
+						actionAt: options.actionAt ?? core.clock.wallMs(),
+						choiceCategories: options.choiceCategories,
+						controlKind: options.controlKind ?? 'save',
+						explicitVendors:
+							options.choiceCategories === undefined
+								? explicitVendorDecisions(submitted, current, options)
+								: undefined,
+					},
 					env: planned.env,
 					expectedRevision: planned.expectedRevision,
 					explicitNotExpanding: planned.explicitNotExpanding,

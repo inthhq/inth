@@ -730,6 +730,67 @@ const untouchedRefusalDecisions = function untouchedRefusalDecisions(
 	return out;
 };
 
+const hasMixedAnsweredNestedOperations = (
+	env: Envelope,
+	parentId: string
+): boolean => {
+	let hasGranted = false;
+	let hasRefused = false;
+	for (const nested of env.controls) {
+		if (nested.kind !== 'operation-switch' || nested.parent !== parentId) {
+			continue;
+		}
+		if (nested.value === true) {
+			hasGranted = true;
+		} else if (nested.value === false) {
+			hasRefused = true;
+		}
+		if (hasGranted && hasRefused) {
+			return true;
+		}
+	}
+	return false;
+};
+
+const refusedNestedOperations = (
+	env: Envelope,
+	parentId: string,
+	draft: ReadonlyMap<string, boolean>
+): Set<OperationKey> => {
+	const refused = new Set<OperationKey>();
+	for (const nested of env.controls) {
+		if (
+			nested.kind === 'operation-switch' &&
+			nested.parent === parentId &&
+			nested.value === false &&
+			nested.operation !== undefined &&
+			draft.get(nested.id) !== true
+		) {
+			refused.add(nested.operation);
+		}
+	}
+	return refused;
+};
+
+const renewalSwitchDecisions = (
+	policy: ResolvedPolicy,
+	state: SessionState,
+	env: Envelope,
+	control: Control,
+	value: boolean,
+	draft: ReadonlyMap<string, boolean>,
+	renewingPurpose: boolean
+): V3Decision[] => {
+	const decisions = switchDecisions(policy, state, env, control, value);
+	if (!(renewingPurpose && value)) {
+		return decisions;
+	}
+	const refusedNested = refusedNestedOperations(env, control.id, draft);
+	return refusedNested.size > 0
+		? decisions.filter((d) => !refusedNested.has(d.operation))
+		: decisions;
+};
+
 /**
  * save: the draft's switches turned off become `refuse`/`withdraw`, those
  * turned on become one `grant`; restrictive acts first. When `includeUntouched`
@@ -747,7 +808,8 @@ export const saveActs = function saveActs(
 	controlId = 'save',
 	includeUntouched = controlId === 'save',
 	excludedUntouched?: ReadonlyMap<string, boolean> | ReadonlySet<string>,
-	at?: Instant
+	at?: Instant,
+	renewUnchanged = false
 ): ActDraft[] {
 	const off: V3Decision[] = [];
 	const coveringOff: V3Decision[] = [];
@@ -759,7 +821,14 @@ export const saveActs = function saveActs(
 		if (control === undefined || control.disabled === true) {
 			continue;
 		}
-		if (control.value !== 'unanswered' && value === savedValue(control)) {
+		const unchanged =
+			control.value !== 'unanswered' && value === savedValue(control);
+		const renewingPurpose =
+			renewUnchanged &&
+			control.kind === 'purpose-switch' &&
+			(unchanged ||
+				(value && hasMixedAnsweredNestedOperations(env, control.id)));
+		if (unchanged && !renewingPurpose) {
 			// A refusal already on record still covers expanding grants in this save.
 			if (!value && control.kind !== 'objection-switch') {
 				coveringOff.push(
@@ -772,7 +841,15 @@ export const saveActs = function saveActs(
 			(value ? objectOn : objectOff).push(...objectionActs(control, value));
 			continue;
 		}
-		const decisions = switchDecisions(policy, state, env, control, value);
+		const decisions = renewalSwitchDecisions(
+			policy,
+			state,
+			env,
+			control,
+			value,
+			draft,
+			renewingPurpose
+		);
 		if (value) {
 			on.push(...decisions);
 		} else {

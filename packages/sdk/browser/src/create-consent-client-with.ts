@@ -39,7 +39,6 @@ import {
 	resolveSessionOptOut,
 	resolveSessionVendorChoice,
 	sameOptOutState,
-	sameVendorChoice,
 	saveSessionIABSurface,
 } from '@inth/sdk-core/session';
 import type { FetchLike } from '@inth/sdk-core/session';
@@ -192,6 +191,19 @@ const sameGates = function sameGates(
 		}
 	}
 	return true;
+};
+
+const sameVendorDenials = function sameVendorDenials(
+	left: ConsentSnapshot['vendorChoice'],
+	right: ConsentSnapshot['vendorChoice']
+): boolean {
+	if (left === right) {
+		return true;
+	}
+	if (!(left && right) || left.denied.length !== right.denied.length) {
+		return false;
+	}
+	return left.denied.every((id, index) => right.denied[index] === id);
 };
 
 const hasSessionChoice = function hasSessionChoice(
@@ -550,7 +562,7 @@ export const createConsentClientWith = function createConsentClientWith(
 			sameGates(snapshot.gates, lastGates) &&
 			sessionDecided === lastSessionDecided &&
 			sameOptOutState(optOutState, lastOptOutState) &&
-			sameVendorChoice(vendorChoice, lastVendorChoice) &&
+			sameVendorDenials(vendorChoice, lastVendorChoice) &&
 			snapshot.vendors === lastVendors
 		) {
 			return;
