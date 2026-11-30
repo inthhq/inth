@@ -1455,7 +1455,15 @@ export const createSessionKernel = function createSessionKernel(
 		if (!session || held.length === 0) {
 			return { ok: false, reason: 'not-opted-out' };
 		}
-		if (held.some((c) => c.lockReason === 'signal-active')) {
+		// The session's rule, one right at a time: a right a live signal
+		// holds is not lifted, and `optIn()` lifts all or none.
+		if (
+			held.some((c) =>
+				(c.exercised ?? []).some(
+					(right) => session?.liftRefusal(right) === 'signal-active'
+				)
+			)
+		) {
 			return { ok: false, reason: 'gpc-active' };
 		}
 		const options: PressOptions = {

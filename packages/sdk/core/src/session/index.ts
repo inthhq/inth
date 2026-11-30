@@ -171,3 +171,8 @@ export {
 	saveSessionIABSurface,
 	supersedePendingIABSave,
 } from './save-iab';
+export {
+	liftRefusalOf,
+	type LiftRefusal,
+	type LiftRefusalInput,
+} from './lift-refusal';

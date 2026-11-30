@@ -136,6 +136,8 @@ export interface ControllerSession extends BindingSession {
 			readonly rights?: readonly {
 				readonly id: string;
 				readonly placement: readonly string[];
+				/** Core asks for the confirmation itself (§10.7). */
+				readonly twoStepLift?: boolean;
 			}[];
 		};
 		readonly legalLinks: Readonly<Record<string, string>>;
@@ -222,6 +224,12 @@ export interface ControllerSession extends BindingSession {
 	) => Promise<SurfacePressResult>;
 	/** Drops that lift: a later confirm is refused and the next lift starts at step 1. */
 	cancel: (requestId: string) => void;
+	/**
+	 * Why a lift of `right` would be refused now, in the engine's lock reason
+	 * names, or `undefined` (core's `session.liftRefusal`).
+	 */
+	// oxlint-disable-next-line typescript/method-signature-style
+	liftRefusal?(right: string): string | undefined;
 }
 
 /** What opens and closes the framework's settings surface. */
@@ -254,6 +262,15 @@ export interface SurfaceRightEntry {
 	readonly right: string;
 	readonly label: string;
 	readonly exercised: boolean;
+	/**
+	 * Why "allow again" is refused right now, in the engine's lock reason
+	 * names: `signal-active` while the browser sends Global Privacy Control.
+	 * `undefined` when the lift would go ahead. A surface shows the control
+	 * disabled, with `liftNote` beside it and as its accessible description.
+	 */
+	readonly liftRefusal?: string | undefined;
+	/** The reason in the visitor's words (`note.signal-active`), when refused. */
+	readonly liftNote?: string | undefined;
 }
 
 /** A carrier's deliveries and the copy it waits for. */
@@ -576,6 +593,16 @@ const isProduction = (): boolean => {
 let warnedPresentation = false;
 
 /**
+ * The request id of a confirmation the controller asks itself: for a right
+ * core lifts in one step, so every "allow again" is confirmed.
+ */
+const OWN_CONFIRM = 'own:';
+/** How long that confirmation stays open: core's two-step window. */
+const OWN_CONFIRM_MS = 15 * 60 * 1000;
+const isOwnConfirm = (requestId: string): boolean =>
+	requestId.startsWith(OWN_CONFIRM);
+
+/**
  * A policies session takes container, edge style and page blocking from
  * the policy; a host that passes any of them hears it once in development.
  */
@@ -652,6 +679,14 @@ export const createSurfaceController = function createSurfaceController(
 		by?: 'answered' | 'dismissed';
 	} = { phase: 'unseen', policy: undefined, shown: null };
 	let local = 0;
+	/** The view a lift waiting for the controller's own confirmation was asked in. */
+	let ownLiftView: SurfaceView | null | undefined;
+	/** Takes a step back in core. The controller's own question has none there. */
+	const cancelStep = (requestId: string): void => {
+		if (!isOwnConfirm(requestId)) {
+			session.cancel(requestId);
+		}
+	};
 	let mountedBanners = 0;
 	let cached: SurfaceState | null = null;
 	let cachedFrom: {
@@ -826,7 +861,7 @@ export const createSurfaceController = function createSurfaceController(
 			queueMicrotask(() => {
 				// Unless another surface has asked for it since.
 				if (!disposed && confirm?.requestId !== requestId) {
-					session.cancel(requestId);
+					cancelStep(requestId);
 				}
 			});
 		}
@@ -976,20 +1011,45 @@ export const createSurfaceController = function createSurfaceController(
 		};
 	};
 
-	const rightEntriesOf = (text: SurfaceText, links: SurfaceLinks | null) =>
+	/** Why a lift of `right` is refused now: the session's rule, never a copy. */
+	const liftRefusalOf = (right: string): string | undefined =>
+		session.liftRefusal?.(right);
+
+	const rightEntriesOf = (
+		text: SurfaceText,
+		links: SurfaceLinks | null
+	): SurfaceRightEntry[] =>
 		(links?.rights ?? []).flatMap((control) =>
-			(control.rights ?? []).map((right) => ({
-				control,
-				exercised: control.exercised?.includes(right) ?? false,
-				label:
-					(control.rights?.length ?? 0) > 1
-						? (text.slot(`control.right:${right}`)?.text ?? text.label(control))
-						: text.label(control),
-				right,
-			}))
+			(control.rights ?? []).map((right) => {
+				const exercised = control.exercised?.includes(right) ?? false;
+				const liftRefusal = exercised ? liftRefusalOf(right) : undefined;
+				// The entry's control reads as locked, so every surface that
+				// shows a locked right with its note shows this one.
+				const shown: SurfaceControl =
+					liftRefusal === undefined
+						? control
+						: { ...control, disabled: true, lockReason: liftRefusal };
+				return {
+					control: shown,
+					exercised,
+					label:
+						(control.rights?.length ?? 0) > 1
+							? (text.slot(`control.right:${right}`)?.text ??
+								text.label(control))
+							: text.label(control),
+					liftNote:
+						liftRefusal === undefined ? undefined : text.noteOf(shown)?.text,
+					liftRefusal,
+					right,
+				};
+			})
 		);
 
 	const confirmNow = function confirmNow(): SurfaceConfirm | null {
+		if (confirm && isOwnConfirm(confirm.requestId)) {
+			// The controller's own question, open for the same window as core's.
+			return Date.now() < confirm.deadline ? confirm : null;
+		}
 		// Core lists a step 1 only inside its window on the session clock.
 		return confirm &&
 			session.pendingLifts.some((p) => p.requestId === confirm?.requestId)
@@ -1097,6 +1157,7 @@ export const createSurfaceController = function createSurfaceController(
 						draft,
 						view: (draftView ?? view)?.capture ?? undefined,
 					});
+		const rightEntries = rightEntriesOf(text, links);
 		return {
 			// oxlint-disable-next-line no-use-before-define -- As above.
 			actions: makeActions('settings', () => view, 'dialog'),
@@ -1133,9 +1194,15 @@ export const createSurfaceController = function createSurfaceController(
 				noticeAtCollection: links?.noticeAtCollection,
 				rights: (links?.rights ?? []).filter(placedPersistent),
 				settings: links?.settings,
-				signalStatus: links?.signalStatus,
+				// "Opt-Out Request Honored" is true while a right is held. After a
+				// lift none is, whatever the browser still sends.
+				signalStatus:
+					rightEntries.length === 0 ||
+					rightEntries.some((entry) => entry.exercised)
+						? links?.signalStatus
+						: undefined,
 			},
-			rightEntries: rightEntriesOf(text, links),
+			rightEntries,
 			rowViews: [
 				...rows.map((row) => rowView(text, row)),
 				...(links?.objections ?? []).map((c) => ({
@@ -1270,7 +1337,7 @@ export const createSurfaceController = function createSurfaceController(
 		if (!confirm) {
 			return false;
 		}
-		session.cancel(confirm.requestId);
+		cancelStep(confirm.requestId);
 		confirm = null;
 		confirmFrom = undefined;
 		return true;
@@ -1594,6 +1661,18 @@ export const createSurfaceController = function createSurfaceController(
 		view: SurfaceView | null | undefined,
 		source: SurfaceSource
 	): void {
+		const rights =
+			right === undefined
+				? getState()
+						.rightEntries.filter(
+							(entry) => entry.control.id === control && entry.exercised
+						)
+						.map((entry) => entry.right)
+				: [right];
+		if (rights.some((id) => liftRefusalOf(id) !== undefined)) {
+			// Shown disabled with its reason. The session refuses it too.
+			return;
+		}
 		const step = session.pendingLifts.find(
 			(p) => p.control === control && (right === undefined || p.right === right)
 		);
@@ -1602,10 +1681,32 @@ export const createSurfaceController = function createSurfaceController(
 			openConfirm(control, right, step, source);
 			return;
 		}
-		void press(
+		const policyRights = session.view?.policy.rights ?? [];
+		const coreAsks =
+			rights.length > 0 &&
+			rights.every((id) =>
+				policyRights.some((r) => r.id === id && r.twoStepLift === true)
+			);
+		if (coreAsks) {
+			// Core records step 1 and asks for the confirmation (§10.7).
+			void press(
+				control,
+				right ? { lift: true, right, source } : { lift: true, source },
+				view
+			);
+			return;
+		}
+		// Every "allow again" is confirmed. Core does not ask for this right,
+		// so the controller does, and sends the lift on the confirmation.
+		ownLiftView = view;
+		openConfirm(
 			control,
-			right ? { lift: true, right, source } : { lift: true, source },
-			view
+			right,
+			{
+				expiresAt: new Date(Date.now() + OWN_CONFIRM_MS).toISOString(),
+				requestId: `${OWN_CONFIRM}${control}:${right ?? ''}`,
+			},
+			source
 		);
 	};
 
@@ -1769,6 +1870,21 @@ export const createSurfaceController = function createSurfaceController(
 			const open = confirmNow();
 			if (disposed || !open) {
 				return { ok: false, reason: 'not-in-envelope' };
+			}
+			if (isOwnConfirm(open.requestId)) {
+				// The controller's own question: the lift is sent now.
+				const view = ownLiftView;
+				confirm = null;
+				confirmFrom = undefined;
+				ownLiftView = undefined;
+				notify();
+				return press(
+					open.control,
+					open.right === undefined
+						? { lift: true, source }
+						: { lift: true, right: open.right, source },
+					view
+				);
 			}
 			const result = await session.confirm(open.requestId, { source });
 			if (

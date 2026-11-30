@@ -144,6 +144,8 @@ import {
 	encodeStoredConsentEnvelopeJson,
 } from './legacy-read/envelope-encode.model';
 import type { StoredConsentEnvelope } from './legacy-read/record-codec.model';
+import { liftRefusalOf } from './lift-refusal';
+import type { LiftRefusal } from './lift-refusal';
 import type {
 	KeyValueStore,
 	Outbox,
@@ -233,7 +235,9 @@ export type PressFailure =
 	| 'needs-guardian'
 	| 'needs-self'
 	| 'policy-pending'
-	| 'step-expired';
+	| 'step-expired'
+	/** A lift refused while a live signal holds the right; see `liftRefusalOf`. */
+	| LiftRefusal;
 
 export interface PressedAct {
 	requestId: string;
@@ -462,6 +466,12 @@ export interface ConsentSession {
 	acknowledge: (options?: AcknowledgeOptions) => Promise<PressResult>;
 	/** Two-step lifts of this scope waiting for `confirm`, inside their window. */
 	readonly pendingLifts: readonly PendingLiftRequest[];
+	/**
+	 * Why a lift of `right` would be refused now, in the engine's lock
+	 * reason names: `signal-active` while the browser sends a signal the
+	 * policy binds to that right. `undefined` when the lift would go ahead.
+	 */
+	liftRefusal: (right: string) => LiftRefusal | undefined;
 	/**
 	 * Step 2 of the lift `requestId` names. `step-expired` when that request
 	 * is no longer pending (expired, cancelled, completed or replaced by a
@@ -7989,6 +7999,14 @@ const stepTwoRevision = async function stepTwoRevision(
 
 const liftKey = (right: string, scope: Scope): string => `${right}|${scope}`;
 
+/** {@link liftRefusalOf} with the signal this session reads. */
+const liftRefusalNow = (
+	core: Core,
+	policy: Pick<ResolvedPolicy, 'signals'>,
+	right: string
+): LiftRefusal | undefined =>
+	liftRefusalOf({ gpc: (core.options.readGpc ?? readGpc)(), policy }, right);
+
 /**
  * Step 1 of this right and scope: the session's memory, or a pending lift
  * the mirror holds (from the server or the outbox) after a reload.
@@ -8327,6 +8345,12 @@ const pressRight = async function pressRight(
 			scopedBase
 		);
 	}
+	const refused = liftRefusalNow(p.core, p.policy, right);
+	if (refused !== undefined) {
+		// Any step 1 of this right goes too: its step 2 would be refused.
+		p.core.lifts.delete(liftKey(right, targetScope));
+		return { ok: false, reason: refused };
+	}
 	const waiting = stepOneOf(p.core, right, targetScope);
 	if (
 		waiting !== undefined &&
@@ -8401,6 +8425,13 @@ const confirmLift = async function confirmLift(
 		pending === undefined ? undefined : stepOneOf(core, pending.right, scope);
 	if (pending === undefined || memory === undefined) {
 		return { ok: false, reason: 'step-expired' };
+	}
+	const refused =
+		core.view === null
+			? undefined
+			: liftRefusalNow(core, core.view.policy, pending.right);
+	if (refused !== undefined) {
+		return { ok: false, reason: refused };
 	}
 	if (
 		memory.actor !== actor.type ||
@@ -9446,6 +9477,10 @@ const facade = function facade(
 			await fetchState(core, 'known-person');
 			recompute(core);
 			await core.outbox.idle();
+		},
+		liftRefusal: (right) => {
+			const policy = policyOf();
+			return policy === null ? undefined : liftRefusalNow(core, policy, right);
 		},
 		markDelivered: (target) => markDelivered(core, target),
 		observeSignals() {
