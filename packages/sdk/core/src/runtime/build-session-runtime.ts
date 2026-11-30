@@ -192,7 +192,7 @@ export const buildSessionRuntime = function buildSessionRuntime(
 		experiment: enabled && !consentSource ? options.experiment : undefined,
 		persistence: enabled && !consentSource ? options.persistence : false,
 		projectUrl: enabled ? resolveSessionProjectUrl(options) : undefined,
-		storageConfig: options.storageConfig,
+		storageConfig,
 	}) as SharedInternalKernel;
 
 	const holdRequests = (): NetworkHold | null =>

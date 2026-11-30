@@ -1249,6 +1249,8 @@ const resolveRequest = async function resolveRequest(
 			const headers = firstPaintHeaders(target, identity, left);
 			const cookie =
 				options.request.cookie ?? readHeader(options.request.headers, 'cookie');
+			const origin = requestOrigin();
+			const hostname = origin ? new URL(origin).hostname : undefined;
 			const request: FirstPaintRequest = {
 				...options.firstPaintInput,
 				backendURL: target.url.slice(0, route),
@@ -1259,6 +1261,7 @@ const resolveRequest = async function resolveRequest(
 						signal: left === undefined ? undefined : AbortSignal.timeout(left),
 					}),
 				headers,
+				hostname,
 				language: options.overrides?.language,
 				now: base.now,
 				request: {
@@ -1267,6 +1270,7 @@ const resolveRequest = async function resolveRequest(
 							? cookie
 							: readHeader(options.request.headers, name)) ?? null,
 				},
+				storageConfig: options.storage,
 			};
 			try {
 				let firstPaintRequest: FirstPaintRequest = request;

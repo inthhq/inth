@@ -214,6 +214,7 @@ export const resolveNuxtConsent = async function resolveNuxtConsent(
 		language: config.overrides?.language,
 		now,
 		state: request.state,
+		storageConfig: config.storageConfig,
 		transport,
 	};
 	try {

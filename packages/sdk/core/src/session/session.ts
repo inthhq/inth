@@ -79,6 +79,8 @@ import {
 
 import type { ConsentState } from '../consent-kernel.model';
 import type { StorageConfig } from '../libs/cookie';
+import { readCookieValueFromHeader } from '../libs/cookie/read-cookie-value-from-header';
+import { resolveCookieDomain } from '../libs/cookie/resolve-cookie-domain';
 import type {
 	ConsentExperiment,
 	ExperimentArmTheme,
@@ -86,8 +88,12 @@ import type {
 } from '../libs/experiment';
 import type { HasCondition } from '../libs/has';
 import { warnInDevelopment } from '../libs/is-production';
-import { toProperty } from '../libs/property.model';
-import { STORAGE_KEY_V2 } from '../libs/storage-keys';
+import { resolveProperty } from '../libs/property.model';
+import {
+	resolveStorageKeys,
+	STORAGE_KEY_V2,
+	storageKeyFamilies,
+} from '../libs/storage-keys';
 import { generateUuidV7 } from '../libs/subject-uuid.model';
 import type { IABVendorGateCheck } from '../modules/gate-key';
 import type { ExternalConsentSource } from '../runtime/consent-runtime.model';
@@ -145,6 +151,12 @@ import {
 	encodeStoredConsentEnvelopeJson,
 } from './legacy-read/envelope-encode.model';
 import type { StoredConsentEnvelope } from './legacy-read/record-codec.model';
+import {
+	decodeStoredConsentCandidate,
+	parseRawCookieCandidate,
+} from './legacy-read/record-storage.store';
+import { liftRefusalOf } from './lift-refusal';
+import type { LiftRefusal } from './lift-refusal';
 import type {
 	KeyValueStore,
 	Outbox,
@@ -171,12 +183,14 @@ import {
 } from './outbox';
 import type { StoredLift, StoredStateV4 } from './record-v4.model';
 import {
+	cookieRestrictions,
 	decisionsFromState,
 	decodeRecordV4,
 	emptyRecordV4,
 	encodeRecordV4Cookie,
 	hadDiscardedServer,
 	isValidObserved,
+	readRecordV4Cookie,
 	RECORD_V4_KEY,
 	TEST_RECORD_V4_KEY,
 } from './record-v4.model';
@@ -234,7 +248,9 @@ export type PressFailure =
 	| 'needs-guardian'
 	| 'needs-self'
 	| 'policy-pending'
-	| 'step-expired';
+	| 'step-expired'
+	/** A lift refused while a live signal holds the right; see `liftRefusalOf`. */
+	| LiftRefusal;
 
 export interface PressedAct {
 	requestId: string;
@@ -383,9 +399,10 @@ export interface ConsentSession {
 	readonly status: SessionStatus;
 	/**
 	 * True while a start waits for the first answer to its state read about
-	 * a visitor the device holds no record of. The envelope then knows no
-	 * grant of theirs, so a surface holds its banner until this is false: the
-	 * read answered, failed or timed out. Retries after that do not count.
+	 * a visitor the device holds no record of, or an older one than the
+	 * shared cookie names. The envelope then knows no grant of theirs, so a
+	 * surface holds its banner until this is false: the read answered, failed
+	 * or timed out. Retries after that do not count.
 	 */
 	readonly awaitingFirstState: boolean;
 	readonly contract: 1 | 2;
@@ -471,6 +488,12 @@ export interface ConsentSession {
 	/** Two-step lifts of this scope waiting for `confirm`, inside their window. */
 	readonly pendingLifts: readonly PendingLiftRequest[];
 	/**
+	 * Why a lift of `right` would be refused now, in the engine's lock
+	 * reason names: `signal-active` while the browser sends a signal the
+	 * policy binds to that right. `undefined` when the lift would go ahead.
+	 */
+	liftRefusal: (right: string) => LiftRefusal | undefined;
+	/**
 	 * Step 2 of the lift `requestId` names. `step-expired` when that request
 	 * is no longer pending (expired, cancelled, completed or replaced by a
 	 * newer step 1); `stale-view` under another authority.
@@ -530,6 +553,7 @@ export interface ConsentSession {
 export interface CookieWriter {
 	write: (name: string, value: string) => void;
 	remove?: (name: string) => void;
+	read?: (name: string) => string | null;
 }
 
 /**
@@ -564,10 +588,18 @@ export interface ConsentSessionOptions {
 	/**
 	 * Site host name or app ID this session reads and records under. In a
 	 * browser, defaults to the page's host name normalised as a property
-	 * (lower-case, without a trailing dot); outside a browser, defaults to
-	 * `null`. Pass `null` explicitly to ask for project-wide state.
+	 * (lower-case, without a trailing dot), or the shared cookie domain when
+	 * `sharedProperty` or `storageConfig` (`crossSubdomain` / `defaultDomain`)
+	 * covers the page's host; outside a browser, defaults to `null`. Pass
+	 * `null` explicitly to ask for project-wide state.
 	 */
 	property?: string | null;
+	/**
+	 * Shared cookie domain (for example `example.com` or `.example.com`) to
+	 * use as the session's property when the page's host is that domain or
+	 * under it. An explicit `property` still wins.
+	 */
+	sharedProperty?: string;
 	subjectId?: string;
 	/** Hex part of the build's `code-registration:` digest. */
 	registration?: string;
@@ -577,6 +609,8 @@ export interface ConsentSessionOptions {
 	testContext?: string | null;
 	storage?: KeyValueStore | null;
 	cookie?: CookieWriter | null;
+	/** Shared cookie domain (e.g. `.example.com`); omitted or empty writes host-only. */
+	cookieDomain?: string;
 	/** v3 records to import on the first contract-2 load. */
 	v3?: V3Records;
 	readGpc?: () => boolean;
@@ -646,18 +680,25 @@ const defaultStorage = (): KeyValueStore | null => {
 	}
 };
 
-const defaultCookie = (): CookieWriter | null => {
+const resolveSessionCookieDomain = (options: ConsentSessionOptions): string =>
+	options.cookieDomain ?? resolveCookieDomain(options.storageConfig);
+
+const defaultCookie = (cookieDomain?: string): CookieWriter | null => {
 	const doc = (globalThis as { document?: { cookie: string } }).document;
 	if (doc === undefined) {
 		return null;
 	}
+	const domain = cookieDomain ? `; domain=${cookieDomain}` : '';
 	return {
+		read(name) {
+			return readCookieValueFromHeader(doc.cookie, name) ?? null;
+		},
 		remove(name) {
-			doc.cookie = `${name}=; path=/; max-age=0; samesite=lax`;
+			doc.cookie = `${name}=; path=/; max-age=0; samesite=lax${domain}`;
 		},
 		// Values are already cookie-safe; the v4 writer measures them as written (§3.8).
 		write(name, value) {
-			doc.cookie = `${name}=${value}; path=/; max-age=34560000; samesite=lax`;
+			doc.cookie = `${name}=${value}; path=/; max-age=34560000; samesite=lax${domain}`;
 		},
 	};
 };
@@ -690,12 +731,15 @@ interface Core {
 	property: string | null;
 	/** True when `property` defaulted from the browser's host name, so an older `null` record carries over. */
 	defaultedProperty: boolean;
+	/** True when `property` came from a shared cookie domain covering this host. */
+	sharedProperty: boolean;
 	test: boolean;
 	clock: SessionClock;
 	uuid: () => string;
 	transport: V2Transport | null;
 	store: KeyValueStore | null;
 	cookie: CookieWriter | null;
+	cookieDomain: string;
 	recordKey: string;
 	outbox: Outbox;
 	/** The sender lock: one batch in flight across tabs (§3.7 rules 2 and 6). */
@@ -917,24 +961,29 @@ export interface StorageEventTarget {
 }
 /**
  * The property a session uses: an explicit `property` (including `null` for
- * project-wide) wins; omitted in a browser, defaults to the page's host name
- * normalised with `toProperty`; outside a browser, `null`.
+ * project-wide) wins; when a shared cookie domain is configured via
+ * `sharedProperty` or `storageConfig` (`crossSubdomain` / `defaultDomain`) and
+ * the page's host is that domain or under it, uses that domain; otherwise
+ * defaults in a browser to the page's host name normalised with `toProperty`;
+ * outside a browser, `null`.
  */
 const resolveSessionProperty = function resolveSessionProperty(
-	explicit: string | null | undefined
-): { defaultedFromHost: boolean; property: string | null } {
-	if (explicit !== undefined) {
-		return { defaultedFromHost: false, property: explicit };
-	}
+	explicit: string | null | undefined,
+	sharedProperty?: string,
+	storageConfig?: StorageConfig
+): {
+	defaultedFromHost: boolean;
+	property: string | null;
+	sharedDomain: boolean;
+} {
 	const hostname =
 		typeof window === 'undefined' ? undefined : window.location?.hostname;
-	if (!hostname) {
-		return { defaultedFromHost: false, property: null };
-	}
-	const normalized = toProperty(hostname);
-	return normalized === undefined
-		? { defaultedFromHost: false, property: null }
-		: { defaultedFromHost: true, property: normalized };
+	return resolveProperty({
+		hostname,
+		property: explicit,
+		sharedProperty,
+		storageConfig,
+	});
 };
 
 /** Whether a stored record's property matches this session (carrying over `null` when defaulted from host). */
@@ -942,9 +991,11 @@ const matchesSessionProperty = (
 	core: Core,
 	stored: string | null | undefined
 ): boolean =>
-	stored === undefined ||
-	stored === core.property ||
-	(stored === null && core.defaultedProperty);
+	core.sharedProperty
+		? stored === core.property
+		: stored === undefined ||
+			stored === core.property ||
+			(stored === null && core.defaultedProperty);
 
 /** This session's stream: its subject on its property (§3.7 rule 2). */
 const ownStream = (core: Core): string =>
@@ -1379,9 +1430,12 @@ export const createConsentSession = function createConsentSession(
 		setTimer,
 		store,
 	};
-	const { defaultedFromHost, property } = resolveSessionProperty(
-		sessionOptions.property
+	const { defaultedFromHost, property, sharedDomain } = resolveSessionProperty(
+		sessionOptions.property,
+		sessionOptions.sharedProperty,
+		sessionOptions.storageConfig
 	);
+	const cookieDomain = resolveSessionCookieDomain(sessionOptions);
 	const initial = initialIdentity(options.identityToken);
 	const core: Core = {
 		account: initial.account,
@@ -1402,7 +1456,11 @@ export const createConsentSession = function createConsentSession(
 		clock,
 		codeServices: initialCodeServices(sessionOptions),
 		contract: 2,
-		cookie: options.cookie === undefined ? defaultCookie() : options.cookie,
+		cookie:
+			options.cookie === undefined
+				? defaultCookie(cookieDomain)
+				: options.cookie,
+		cookieDomain,
 		deadline: null,
 		defaultedProperty: defaultedFromHost,
 		deliveredNotices: {},
@@ -1497,6 +1555,7 @@ export const createConsentSession = function createConsentSession(
 		sentBodies: new Set(),
 		server: null,
 		serverDiscarded: false,
+		sharedProperty: sharedDomain,
 		staleRejections: 0,
 		stateConfirmed: true,
 		stateGen: 0,
@@ -1638,17 +1697,50 @@ const resolveRestoredSubject = (
 	};
 };
 
+/**
+ * Reads a subject id from the shared domain's projection or legacy c15t cookie
+ * when this hostname has no local record and a shared cookie domain is active.
+ */
+const readSharedCookieSubjectId = function readSharedCookieSubjectId(
+	core: Core
+): string | undefined {
+	if (core.test || core.cookieDomain === '' || !core.cookie?.read) {
+		return undefined;
+	}
+	const config: StorageConfig | undefined =
+		core.options.v3StorageKey === undefined
+			? core.options.storageConfig
+			: {
+					...core.options.storageConfig,
+					storageKey: core.options.v3StorageKey,
+				};
+	const now = core.clock.wallMs();
+	for (const family of storageKeyFamilies(resolveStorageKeys(config))) {
+		const raw = core.cookie.read(family.consent);
+		const candidate = decodeStoredConsentCandidate(
+			parseRawCookieCandidate(raw, family.consent, 'cookie'),
+			now
+		);
+		if (candidate.status === 'valid' && candidate.record.subject?.subjectId) {
+			return candidate.record.subject.subjectId;
+		}
+	}
+	return undefined;
+};
+
 const restoreRecord = function restoreRecord(core: Core): boolean {
-	const rawSubjectId = knownSubjectId(core.options);
-	const subjectId =
-		rawSubjectId === undefined
-			? undefined
-			: (core.outbox.replacement(rawSubjectId) ?? rawSubjectId);
+	const explicitSubjectId = knownSubjectId(core.options);
 	const found = readRecord(core);
 	if (found !== null) {
 		warnOtherProperty(core, found);
 	}
 	const stale = found !== null && (found.clearGen ?? 0) < core.clearGen;
+	const rawSubjectId =
+		explicitSubjectId ?? (stale ? undefined : readSharedCookieSubjectId(core));
+	const subjectId =
+		rawSubjectId === undefined
+			? undefined
+			: (core.outbox.replacement(rawSubjectId) ?? rawSubjectId);
 	const stored =
 		found !== null && !stale && recordFits(core, found, subjectId)
 			? found
@@ -2060,7 +2152,9 @@ const syncStored = function syncStored(
 /** The v3 key the projection writes, or `null` when this session writes none (§3.8). */
 const v3KeyOf = (core: Core): string | null =>
 	!core.test && core.options.writeV3Projection !== false
-		? (core.options.v3StorageKey ?? STORAGE_KEY_V2)
+		? (core.options.v3StorageKey ??
+			core.options.storageConfig?.storageKey ??
+			STORAGE_KEY_V2)
 		: null;
 
 /** Removes a key (and its cookie); false when storage refused the removal. */
@@ -2586,6 +2680,25 @@ const storeReceipts = function storeReceipts(
 	return inline;
 };
 
+/** Whether `core.server` holds temporary restriction rows overlaid from a shared record cookie. */
+const hasCookieOverlay = (core: Core): boolean =>
+	core.server !== null &&
+	(core.server.rights.some((r) => r.requestId === 'cookie') ||
+		core.server.objections.some((o) => o.requestId === 'cookie') ||
+		core.server.signals.some((s) => s.requestId === 'cookie'));
+
+/** Whether the shared record cookie must be left untouched until `/state` answers. */
+const keepSharedRecordCookie = (core: Core): boolean =>
+	core.cookieDomain !== '' &&
+	openActs(core).length === 0 &&
+	(!core.stateConfirmed || core.awaiting.size > 0 || hasCookieOverlay(core));
+
+/** Whether a detached outbox session has no confirmed state yet. */
+const detachedWithoutState = (core: Core): boolean =>
+	core.outbox.detached &&
+	core.deviceState === null &&
+	core.personState === null;
+
 /**
  * Inside a transaction: writes receipts not yet stored (each under its own
  * key; one that doesn't fit goes inline in the record), then the record
@@ -2614,7 +2727,7 @@ const writeRecordTx = function writeRecordTx(
 		core.localAhead ||
 		storedGen(core, stored) > core.stateGen ||
 		collides(core, stored) ||
-		(core.outbox.detached && core.server === null)
+		detachedWithoutState(core)
 	) {
 		return kept();
 	}
@@ -2635,16 +2748,18 @@ const writeRecordTx = function writeRecordTx(
 	}
 	core.minted = false;
 	core.record = withReceipts(core, record);
-	try {
-		core.cookie?.write(
-			core.recordKey,
-			encodeRecordV4Cookie(
-				cookieView(record, policy, core.clock.now()),
-				core.mirror
-			)
-		);
-	} catch {
-		diagnostic(core, 'cookie-write-failed');
+	if (!keepSharedRecordCookie(core)) {
+		try {
+			core.cookie?.write(
+				core.recordKey,
+				encodeRecordV4Cookie(
+					cookieView(record, policy, core.clock.now()),
+					core.mirror
+				)
+			);
+		} catch {
+			diagnostic(core, 'cookie-write-failed');
+		}
 	}
 	writeV3Projection(core, policy);
 	return { gen: record.stateGen ?? 0, receipts: receiptsIn(record) };
@@ -2902,6 +3017,16 @@ const projectionInstant = function projectionInstant(
 		: Math.min(latest, Math.min(...standing) - 1);
 };
 
+/** Whether a shared-domain session should write a subject-only v3 projection cookie. */
+const shouldShareSubjectProjection = (core: Core): boolean =>
+	core.cookieDomain !== '' &&
+	!hasCookieOverlay(core) &&
+	(core.mirror.rights.length > 0 ||
+		core.mirror.objections.length > 0 ||
+		core.mirror.signals.length > 0 ||
+		Object.keys(core.deliveredNotices).length > 0 ||
+		(core.server?.notices.length ?? 0) > 0);
+
 /**
  * The v3 projection (§3.8): a category is true only when `has(purpose)` is
  * open and every site operation of that purpose is open; otherwise false.
@@ -2915,16 +3040,11 @@ const writeV3Projection = function writeV3Projection(
 	policy: ClientPolicy
 ): void {
 	const answered = answeredPurposes(core.record);
-	if (
-		core.test ||
-		core.options.writeV3Projection === false ||
-		!core.stateConfirmed ||
-		core.awaiting.size > 0
-	) {
+	const v3Key = v3KeyOf(core);
+	if (v3Key === null || !core.stateConfirmed || core.awaiting.size > 0) {
 		return;
 	}
-	const v3Key = core.options.v3StorageKey ?? STORAGE_KEY_V2;
-	if (answered.size === 0) {
+	if (answered.size === 0 && !shouldShareSubjectProjection(core)) {
 		if (
 			core.importRestrictions.length === 0 &&
 			Object.keys(core.legacyDecisions).length === 0 &&
@@ -4314,17 +4434,52 @@ const connectExternalIfConfigured = function connectExternalIfConfigured(
 	return core.externalPermissions !== null;
 };
 
+const readSharedRecordCookie = function readSharedRecordCookie(
+	core: Core
+): string | null {
+	if (core.options.cookie === null) {
+		return null;
+	}
+	if (core.cookie?.read) {
+		return core.cookie.read(core.recordKey)?.trim() ?? null;
+	}
+	if (core.options.cookie !== undefined) {
+		return null;
+	}
+	const doc = (globalThis as { document?: { cookie?: string } }).document;
+	return readCookieValueFromHeader(doc?.cookie, core.recordKey)?.trim() ?? null;
+};
+
+const sharedCookieNeedsStateFetch = function sharedCookieNeedsStateFetch(
+	core: Core,
+	withoutMirror: boolean
+): boolean {
+	if (!core.sharedProperty) {
+		return false;
+	}
+	const raw = readSharedRecordCookie(core);
+	if (raw === null || raw === '') {
+		return false;
+	}
+	if (withoutMirror) {
+		return true;
+	}
+	const read = readRecordV4Cookie(raw);
+	return read.kind !== 'read' || read.cookie.revision !== core.record.revision;
+};
+
 const needsInitialStateFetch = (
 	core: Core,
 	external: boolean,
 	withoutMirror: boolean
 ): boolean =>
 	!external &&
-	withoutMirror &&
 	core.transport !== null &&
-	(core.options.subjectId !== undefined ||
-		hasV3(core.options.v3) ||
-		(!core.minted && core.serverDiscarded));
+	((withoutMirror &&
+		(core.options.subjectId !== undefined ||
+			hasV3(core.options.v3) ||
+			(!core.minted && core.serverDiscarded))) ||
+		sharedCookieNeedsStateFetch(core, withoutMirror));
 
 const startInitialStateFetch = (
 	core: Core,
@@ -4386,6 +4541,120 @@ const staysOnKeptInit = function staysOnKeptInit(
 	return false;
 };
 
+/**
+ * Applies restriction codes from the shared record v4 cookie (`x=`) before
+ * gates are first computed whenever this hostname has no local record or a
+ * local record at another revision. Nothing is opened from grant bits; once
+ * `/state` answers, `commitState` replaces `core.server`.
+ */
+const applySharedCookieRestrictions = function applySharedCookieRestrictions(
+	core: Core
+): void {
+	if (
+		core.externalPermissions !== null ||
+		core.cookieDomain === '' ||
+		core.view === null ||
+		core.v3Void ||
+		!core.cookie?.read
+	) {
+		return;
+	}
+	const read = readRecordV4Cookie(core.cookie.read(core.recordKey));
+	if (read.kind === 'absent') {
+		return;
+	}
+	const cookie = read.kind === 'read' ? read.cookie : null;
+	if (
+		cookie !== null &&
+		core.deviceState !== null &&
+		core.record.revision === cookie.revision
+	) {
+		return;
+	}
+	const restrictions = cookieRestrictions(cookie, core.view.policy);
+	if (restrictions.length === 0) {
+		return;
+	}
+	const base = core.server ?? emptyV3State();
+	const at = core.clock.now();
+	const rights = [...base.rights];
+	const objections = [...base.objections];
+	const signals = [...base.signals];
+	// Called at a kept start and again after `/init`: an entry this already
+	// added is not added twice.
+	const fromCookie = (
+		entry: { requestId: string; scope: string },
+		scope: string
+	) => entry.requestId === 'cookie' && entry.scope === scope;
+	for (const restriction of restrictions) {
+		if (restriction.kind === 'right') {
+			if (
+				rights.some(
+					(r) =>
+						r.right === restriction.right && fromCookie(r, restriction.scope)
+				)
+			) {
+				continue;
+			}
+			rights.push({
+				eventId: 'cookie',
+				exercisedAt: at,
+				requestId: 'cookie',
+				right: restriction.right,
+				scope: restriction.scope,
+				seq: 0,
+			});
+		} else if (restriction.kind === 'object') {
+			if (
+				objections.some(
+					(o) =>
+						o.target === restriction.operation &&
+						fromCookie(o, restriction.scope)
+				)
+			) {
+				continue;
+			}
+			objections.push({
+				at,
+				eventId: 'cookie',
+				requestId: 'cookie',
+				scope: restriction.scope,
+				seq: 0,
+				target: restriction.operation,
+			});
+		} else {
+			if (
+				signals.some(
+					(g) =>
+						g.activity === restriction.activity &&
+						g.right === restriction.right &&
+						fromCookie(g, restriction.scope)
+				)
+			) {
+				continue;
+			}
+			signals.push({
+				activity: restriction.activity,
+				firstSeenAt: at,
+				liftedAt: null,
+				liftedRevision: null,
+				requestId: 'cookie',
+				right: restriction.right,
+				scope: restriction.scope,
+				seq: 0,
+				signal: 'gpc',
+				status: 'active',
+			});
+		}
+	}
+	core.server = {
+		...base,
+		objections,
+		rights,
+		signals,
+	};
+};
+
 const start = async function start(core: Core): Promise<void> {
 	// A retry starts clean: a 404 from an earlier attempt must not fail this one. A 404 now sets it again.
 	core.policiesUnconfigured = false;
@@ -4399,6 +4668,9 @@ const start = async function start(core: Core): Promise<void> {
 	const kept = !external && startFromKeptInit(core);
 	if (kept) {
 		core.status = 'refreshing';
+		// The gates a kept start computes are the first the page acts on: a
+		// restriction another hostname left in the shared cookie holds in them.
+		applySharedCookieRestrictions(core);
 		recompute(core);
 	}
 	try {
@@ -4424,6 +4696,7 @@ const start = async function start(core: Core): Promise<void> {
 			...imported.restrictions.filter((a) => !known.has(a.requestId)),
 		];
 	}
+	applySharedCookieRestrictions(core);
 	// The first `ready` shows the server's answer and the observed signals together; until then
 	// gates count no grant of the subject and apply every restriction known here.
 	recompute(core);
@@ -8113,6 +8386,14 @@ const stepTwoRevision = async function stepTwoRevision(
 
 const liftKey = (right: string, scope: Scope): string => `${right}|${scope}`;
 
+/** {@link liftRefusalOf} with the signal this session reads. */
+const liftRefusalNow = (
+	core: Core,
+	policy: Pick<ResolvedPolicy, 'signals'>,
+	right: string
+): LiftRefusal | undefined =>
+	liftRefusalOf({ gpc: (core.options.readGpc ?? readGpc)(), policy }, right);
+
 /**
  * Step 1 of this right and scope: the session's memory, or a pending lift
  * the mirror holds (from the server or the outbox) after a reload.
@@ -8451,6 +8732,12 @@ const pressRight = async function pressRight(
 			scopedBase
 		);
 	}
+	const refused = liftRefusalNow(p.core, p.policy, right);
+	if (refused !== undefined) {
+		// Any step 1 of this right goes too: its step 2 would be refused.
+		p.core.lifts.delete(liftKey(right, targetScope));
+		return { ok: false, reason: refused };
+	}
 	const waiting = stepOneOf(p.core, right, targetScope);
 	if (
 		waiting !== undefined &&
@@ -8525,6 +8812,13 @@ const confirmLift = async function confirmLift(
 		pending === undefined ? undefined : stepOneOf(core, pending.right, scope);
 	if (pending === undefined || memory === undefined) {
 		return { ok: false, reason: 'step-expired' };
+	}
+	const refused =
+		core.view === null
+			? undefined
+			: liftRefusalNow(core, core.view.policy, pending.right);
+	if (refused !== undefined) {
+		return { ok: false, reason: refused };
 	}
 	if (
 		memory.actor !== actor.type ||
@@ -9398,7 +9692,9 @@ const facade = function facade(
 			return facade(core, next, 'known-person');
 		},
 		get awaitingFirstState() {
-			return core.status === 'pending' && core.firstStateAttempt === 'out';
+			// Whatever the status: a start from the kept `/init` answer reports
+			// `refreshing` while this read is still out.
+			return core.firstStateAttempt === 'out';
 		},
 		canSave(options = {}) {
 			const policy = policyOf();
@@ -9573,6 +9869,10 @@ const facade = function facade(
 			await fetchState(core, 'known-person');
 			recompute(core);
 			await core.outbox.idle();
+		},
+		liftRefusal: (right) => {
+			const policy = policyOf();
+			return policy === null ? undefined : liftRefusalNow(core, policy, right);
 		},
 		markDelivered: (target) => markDelivered(core, target),
 		observeSignals() {

@@ -22,6 +22,7 @@ export type {
 	PressFailureReason,
 	PressResult,
 	SessionCommandSource,
+	SessionPressFailureReason,
 	WireAction,
 	WireCommand,
 	WireDecision,

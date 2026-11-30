@@ -58,12 +58,17 @@ import type {
 	FirstPaintResolver,
 	VerifiedState as VerifiedStateBrand,
 } from '../consent-kernel.model';
+import type { StorageConfig } from '../libs/cookie/cookie.model';
 import { readCookieValueFromHeader } from '../libs/cookie/read-cookie-value-from-header';
 import type {
 	ConsentExperiment,
 	ExperimentArmTheme,
 	ExperimentAssignment,
 } from '../libs/experiment';
+import {
+	hostnameFromHostHeader,
+	resolveProperty,
+} from '../libs/property.model';
 import { v3RecordNames } from '../libs/storage-keys';
 import type { ClientPolicy } from './client-policy.model';
 import { SUPPORTED_SEMANTICS, toClientPolicy } from './client-policy.model';
@@ -77,14 +82,18 @@ import {
 import { firstPaintSurfaceOf } from './first-paint-surface';
 import { createManifestTransport } from './manifest';
 import {
+	cookieRestrictions,
 	decisionDeltaKey,
 	decisionKey,
-	decodeRecordV4Cookie,
-	RECORD_V4_COOKIE_MAX_BYTES,
+	readRecordV4Cookie,
 	RECORD_V4_KEY,
 	TEST_RECORD_V4_KEY,
 } from './record-v4.model';
-import type { DecodedRecordV4Cookie } from './record-v4.model';
+import type {
+	CookieRead,
+	CookieRestriction,
+	DecodedRecordV4Cookie,
+} from './record-v4.model';
 import { seedFromServer } from './session-state.model';
 import { createV2Transport, TEST_CONTEXT_HEADER } from './transport';
 import type { FetchLike, V2Transport, V2View } from './transport';
@@ -93,6 +102,49 @@ import { commandKind, localActs } from './wire-command.model';
 type HeaderSource =
 	| { get: (name: string) => string | null }
 	| Readonly<Record<string, string | readonly string[] | undefined>>;
+
+const headerOf = function headerOf(
+	headers: HeaderSource,
+	name: string
+): string | undefined {
+	if (typeof headers.get === 'function') {
+		return (
+			(headers as { get: (n: string) => string | null }).get(name) ?? undefined
+		);
+	}
+	const record = headers as Readonly<Record<string, unknown>>;
+	const value =
+		record[name] ??
+		Object.entries(record).find(([key]) => key.toLowerCase() === name)?.[1];
+	return Array.isArray(value)
+		? value.join(', ')
+		: (value as string | undefined);
+};
+
+/**
+ * Resolves the request's property using the same rule as the browser session:
+ * explicit `property` wins, else shared cookie domain when covering the
+ * request host, else normalised host, else `null`.
+ */
+const resolveRequestProperty = function resolveRequestProperty(options: {
+	headers?: HeaderSource;
+	hostname?: string;
+	property?: string | null;
+	sharedProperty?: string;
+	storageConfig?: StorageConfig;
+}): string | null {
+	const hostname =
+		options.hostname ??
+		(options.headers
+			? hostnameFromHostHeader(headerOf(options.headers, 'host'))
+			: undefined);
+	return resolveProperty({
+		hostname,
+		property: options.property,
+		sharedProperty: options.sharedProperty,
+		storageConfig: options.storageConfig,
+	}).property;
+};
 
 /** A `State` read from `/v1/consent/state` by {@link readVerifiedState}. */
 export type VerifiedState = V3State & VerifiedStateBrand;
@@ -109,9 +161,19 @@ export interface ReadVerifiedStateOptions {
 	/**
 	 * The property to read state for. Must match the browser session's
 	 * `property`, which defaults to the page's normalised host name (lower-case,
-	 * without a trailing dot); pass `null` for project-wide state.
+	 * without a trailing dot) or the shared cookie domain when `storageConfig`
+	 * sets `crossSubdomain` or `defaultDomain`; pass `null` for project-wide
+	 * state. When omitted, resolved from `hostname` or `headers` (`Host`).
 	 */
-	property: string | null;
+	property?: string | null;
+	/** Page request headers (reads `Host` when `property` and `hostname` are omitted). */
+	headers?: HeaderSource;
+	/** Page hostname (without port), used when `property` is omitted. */
+	hostname?: string;
+	/** Shared cookie domain override, matching `ConsentSessionOptions.sharedProperty`. */
+	sharedProperty?: string;
+	/** Cookie storage config (`crossSubdomain` / `defaultDomain`) matching the browser. */
+	storageConfig?: StorageConfig;
 	/** Reads known-person state too. */
 	identityToken?: string;
 }
@@ -138,7 +200,7 @@ export const readVerifiedState = async function readVerifiedState(
 			testContext: options.testContext,
 		});
 	const body: V3StateRequest = {
-		property: options.property,
+		property: resolveRequestProperty(options),
 		subjectId: options.subjectId,
 	};
 	if (options.identityToken) {
@@ -154,6 +216,14 @@ export interface FirstPaintOptions {
 	fetch?: FetchLike;
 	/** The page request's headers, `Cookie` included. */
 	headers: HeaderSource;
+	/** Page hostname (without port); defaults to the `Host` header in `headers`. */
+	hostname?: string;
+	/** Explicit property override; wins over the host / shared cookie domain rule. */
+	property?: string | null;
+	/** Shared cookie domain override, matching `ConsentSessionOptions.sharedProperty`. */
+	sharedProperty?: string;
+	/** Cookie storage config (`crossSubdomain` / `defaultDomain`) matching the browser. */
+	storageConfig?: StorageConfig;
 	/** Hex part of the build's `code-registration:` digest. */
 	registration?: string;
 	age?: AgeInput;
@@ -193,6 +263,8 @@ export interface FirstPaint {
 	cookie: { name: string; value: string | null };
 	/** Whether the page request carried `Sec-GPC`. */
 	gpc: boolean;
+	/** The property resolved for this request (same rule as the browser session). */
+	property: string | null;
 	/** Server-resolved experiment arm for first paint, or `null` when none. */
 	experiment?: ExperimentAssignment | null;
 	/** Theme overrides of the server-resolved arm, if any. */
@@ -200,24 +272,6 @@ export interface FirstPaint {
 }
 
 export type FirstPaintResult = FirstPaint;
-
-const headerOf = function headerOf(
-	headers: HeaderSource,
-	name: string
-): string | undefined {
-	if (typeof headers.get === 'function') {
-		return (
-			(headers as { get: (n: string) => string | null }).get(name) ?? undefined
-		);
-	}
-	const record = headers as Readonly<Record<string, unknown>>;
-	const value =
-		record[name] ??
-		Object.entries(record).find(([key]) => key.toLowerCase() === name)?.[1];
-	return Array.isArray(value)
-		? value.join(', ')
-		: (value as string | undefined);
-};
 
 /** One cookie's raw value from a `Cookie` header. */
 const cookieValue = (header: string | undefined, name: string): string | null =>
@@ -244,109 +298,68 @@ const relayHeaders = function relayHeaders(
 
 const iso = (ms: number): string => new Date(ms).toISOString();
 
-/** What the page request's cookie says, before this policy reads it. */
-type CookieRead =
-	| { kind: 'absent' }
-	| { kind: 'malformed' }
-	| { kind: 'read'; cookie: DecodedRecordV4Cookie };
-
 /**
  * Reads the record v4 cookie, unwrapping one URI-encoding layer as the
  * browser's cookie reader does. Never throws.
  */
-export const readCookie = function readCookie(raw: string | null): CookieRead {
-	if (raw === null) {
-		return { kind: 'absent' };
-	}
-	// Each byte of the budget takes at most three once URI-encoded.
-	if (raw.length > RECORD_V4_COOKIE_MAX_BYTES * 3) {
-		return { kind: 'malformed' };
-	}
-	let value = raw;
-	if (!raw.startsWith('v=') && raw.includes('%')) {
-		try {
-			value = decodeURIComponent(raw);
-		} catch {
-			return { kind: 'malformed' };
-		}
-	}
-	const cookie = decodeRecordV4Cookie(value);
-	return cookie === null ? { kind: 'malformed' } : { cookie, kind: 'read' };
-};
-
-type Restrict = (state: SessionState, at: string) => SessionState;
+export { readRecordV4Cookie as readCookie } from './record-v4.model';
 
 const nextSeq = (state: SessionState): number => state.seq + 1;
 
-/**
- * Every restriction code a policy's rights, objections and signal bindings
- * can write, by short hash. Codes sharing a hash all apply.
- */
-const restrictionCodes = function restrictionCodes(
-	policy: ClientPolicy
-): Map<string, Restrict[]> {
-	const codes = new Map<string, Restrict[]>();
-	const add = (code: string, restrict: Restrict) => {
-		const short = decisionDeltaKey(code);
-		codes.set(short, [...(codes.get(short) ?? []), restrict]);
-	};
-	for (const scope of ['device', 'known-person'] as const) {
-		for (const right of policy.rights) {
-			add(`right:${right.id}|${scope}`, (state, at) => ({
-				...state,
-				rights: [
-					...state.rights,
-					{
-						at,
-						kind: 'opt-out',
-						requestId: 'cookie',
-						right: right.id,
-						scope,
-						seq: nextSeq(state),
-					},
-				],
-				seq: nextSeq(state),
-			}));
-		}
-		for (const op of policy.operations) {
-			add(`object:${op.key}|${scope}`, (state, at) => ({
-				...state,
-				objections: [
-					...state.objections,
-					{
-						at,
-						operation: op.key,
-						requestId: 'cookie',
-						scope,
-						seq: nextSeq(state),
-					},
-				],
-				seq: nextSeq(state),
-			}));
-		}
-		for (const binding of policy.signals) {
-			add(
-				`signal:${binding.activity}|${binding.right}|${scope}`,
-				(state, at) => ({
-					...state,
+const applyCookieRestriction = function applyCookieRestriction(
+	state: SessionState,
+	restriction: CookieRestriction,
+	at: string
+): SessionState {
+	if (restriction.kind === 'right') {
+		return {
+			...state,
+			rights: [
+				...state.rights,
+				{
+					at,
+					kind: 'opt-out',
+					requestId: 'cookie',
+					right: restriction.right,
+					scope: restriction.scope,
 					seq: nextSeq(state),
-					signals: [
-						...state.signals,
-						{
-							activity: binding.activity,
-							firstSeenAt: at,
-							requestId: 'cookie',
-							right: binding.right,
-							scope,
-							seq: nextSeq(state),
-							signal: 'gpc',
-						},
-					],
-				})
-			);
-		}
+				},
+			],
+			seq: nextSeq(state),
+		};
 	}
-	return codes;
+	if (restriction.kind === 'object') {
+		return {
+			...state,
+			objections: [
+				...state.objections,
+				{
+					at,
+					operation: restriction.operation,
+					requestId: 'cookie',
+					scope: restriction.scope,
+					seq: nextSeq(state),
+				},
+			],
+			seq: nextSeq(state),
+		};
+	}
+	return {
+		...state,
+		seq: nextSeq(state),
+		signals: [
+			...state.signals,
+			{
+				activity: restriction.activity,
+				firstSeenAt: at,
+				requestId: 'cookie',
+				right: restriction.right,
+				scope: restriction.scope,
+				seq: nextSeq(state),
+				signal: 'gpc',
+			},
+		],
+	};
 };
 
 type RefusalTarget = Pick<Refusal, 'target' | 'purpose' | 'activity' | 'scope'>;
@@ -463,18 +476,6 @@ export interface ServerState {
 	answered: SessionState;
 }
 
-/** The restrictions a cookie names, or every one it could stand for. */
-const cookieRestrictions = function cookieRestrictions(
-	cookie: DecodedRecordV4Cookie | null,
-	policy: ClientPolicy
-): Restrict[] {
-	const codes = restrictionCodes(policy);
-	const named = cookie?.restrictions?.map((code) => codes.get(code)) ?? null;
-	return named === null || named.some((r) => r === undefined)
-		? [...codes.values()].flat()
-		: (named as Restrict[][]).flat();
-};
-
 interface DeltaRead {
 	target: ReturnType<ReturnType<typeof decisionTargets>['get']>;
 	value: boolean;
@@ -515,8 +516,8 @@ export const serverState = function serverState(
 		return { answered: state, state };
 	}
 	const cookie = read.kind === 'read' ? read.cookie : null;
-	for (const restrict of cookieRestrictions(cookie, policy)) {
-		state = restrict(state, at);
+	for (const restriction of cookieRestrictions(cookie, policy)) {
+		state = applyCookieRestriction(state, restriction, at);
 	}
 	const targets = decisionTargets(policy);
 	const deltas = Object.entries(cookie?.deltas ?? {}).map(
@@ -720,7 +721,7 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 	const cookieName = testContext ? TEST_RECORD_V4_KEY : RECORD_V4_KEY;
 	const cookieHeader = headerOf(options.headers, 'cookie');
 	const raw = cookieValue(cookieHeader, cookieName);
-	let read = readCookie(raw);
+	let read = readRecordV4Cookie(raw);
 	// A v3 record's restrictions reach record v4 only once the browser imports it.
 	if (
 		read.kind === 'absent' &&
@@ -747,6 +748,7 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 		...input,
 		view: { scope: 'device', signalsPresent: gpc },
 	});
+	const property = resolveRequestProperty(options);
 	const paint: FirstPaint = {
 		contract: 2,
 		cookie: { name: cookieName, value: raw },
@@ -760,6 +762,7 @@ export const resolveFirstPaint = async function resolveFirstPaint(
 		}),
 		isOpen: (key) => gates.get(key)?.open === true,
 		policy,
+		property,
 	};
 	if (experiment !== undefined) {
 		paint.experiment = experiment;
@@ -796,6 +799,7 @@ export const firstPaintPayload = function firstPaintPayload(
 		nextChangeAt,
 		open,
 		operations: paint.policy.operations.map((op) => op.key),
+		property: paint.property,
 		registration: paint.init.resolution.registration,
 		surface: firstPaintSurfaceOf(paint),
 	};
@@ -865,11 +869,23 @@ export const firstPaintForRequest: FirstPaintResolver =
 		if (request.age !== undefined) {
 			options.age = request.age as AgeInput;
 		}
+		if (request.hostname !== undefined) {
+			options.hostname = request.hostname;
+		}
+		if (request.property !== undefined) {
+			options.property = request.property;
+		}
 		if (request.registration) {
 			options.registration = request.registration;
 		}
+		if (request.sharedProperty !== undefined) {
+			options.sharedProperty = request.sharedProperty;
+		}
 		if (request.state) {
 			options.state = request.state as VerifiedState;
+		}
+		if (request.storageConfig !== undefined) {
+			options.storageConfig = request.storageConfig;
 		}
 		return firstPaintPayload(await resolveFirstPaint(options));
 	};

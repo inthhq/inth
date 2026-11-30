@@ -35,7 +35,9 @@ import type {
 	TranslationsResponse,
 } from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
+import { resolveCookieDomain } from '../libs/cookie/resolve-cookie-domain';
 import type { HasCondition } from '../libs/has';
+import { sharedPropertyForConfig } from '../libs/property.model';
 import { serviceDeclaredIdsOf } from '../libs/vendors';
 import { pendingBootSnapshot } from '../runtime/pending-snapshot';
 import { registerContractTwoHas } from '../session/contract-two-has';
@@ -1195,6 +1197,9 @@ export const createSessionKernel = function createSessionKernel(
 			age: pendingAge ?? config.session.age,
 			codeServices: codeServices ?? undefined,
 			contract: 2,
+			cookieDomain:
+				config.session.cookieDomain ??
+				(resolveCookieDomain(config.session.storageConfig) || undefined),
 			identityToken:
 				pendingIdentityToken === undefined
 					? config.session.identityToken
@@ -1272,6 +1277,9 @@ export const createSessionKernel = function createSessionKernel(
 				}
 			},
 			readGpc: config.session.readGpc ?? (() => privacySignals.gpc.active),
+			sharedProperty:
+				config.session.sharedProperty ??
+				sharedPropertyForConfig(config.session.storageConfig),
 			subjectId: pendingSubjectId ?? config.session.subjectId,
 			v3: { ...config.session.v3, ...pendingV3 },
 		};
@@ -1455,7 +1463,15 @@ export const createSessionKernel = function createSessionKernel(
 		if (!session || held.length === 0) {
 			return { ok: false, reason: 'not-opted-out' };
 		}
-		if (held.some((c) => c.lockReason === 'signal-active')) {
+		// The session's rule, one right at a time: a right a live signal
+		// holds is not lifted, and `optIn()` lifts all or none.
+		if (
+			held.some((c) =>
+				(c.exercised ?? []).some(
+					(right) => session?.liftRefusal(right) === 'signal-active'
+				)
+			)
+		) {
 			return { ok: false, reason: 'gpc-active' };
 		}
 		const options: PressOptions = {

@@ -1,3 +1,4 @@
+import type { StorageConfig } from '@inth/sdk/engine';
 import type { ConsentRequestHeaderInputs } from '@inth/sdk/schema/types';
 import type { V3Manifest } from '@inth/sdk/schema/v3';
 
@@ -18,6 +19,8 @@ export interface ConsentRequestOptions {
 	region?: string;
 	/** Force the resolved language, ignoring `Accept-Language`. */
 	language?: string;
+	/** Cookie storage config (`crossSubdomain` / `defaultDomain`) matching the browser. */
+	storageConfig?: StorageConfig;
 }
 
 /**
@@ -51,6 +54,8 @@ export interface InthLocals {
 	 * The cookie name the handle read, when it was given one.
 	 */
 	cookieName?: string;
+	/** Cookie storage config (`crossSubdomain` / `defaultDomain`) from the handle. */
+	storageConfig?: StorageConfig;
 	/**
 	 * Set while SvelteKit prerenders: the page is shared between visitors,
 	 * so `loadConsent` makes no upstream call and carries no visitor state.

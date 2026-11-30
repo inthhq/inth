@@ -313,6 +313,34 @@ const resolveBackendUrl = function resolveBackendUrl(
 		: rawProjectUrl;
 };
 
+const firstPaintOptionsFor = function firstPaintOptionsFor(input: {
+	event: RequestEvent;
+	inputs: ConsentRequestHeaderInputs;
+	locals: InthLocals | undefined;
+	now: number;
+	options: LoadConsentOptions;
+	requestHeaders: Headers;
+	transport: V2Transport;
+}): Parameters<typeof resolveFirstPaint>[0] {
+	const { event, inputs, locals, now, options, requestHeaders, transport } =
+		input;
+	const { firstPaintInput } = options;
+	return {
+		age: firstPaintInput?.age as Parameters<typeof resolveFirstPaint>[0]['age'],
+		// A refused experiment is left out, so the page keeps its first paint.
+		experiment: acceptedSessionExperiment(options.experiment, '@inth/svelte'),
+		headers: requestHeaders,
+		hostname: event.url.hostname,
+		language: options.language ?? inputs.language,
+		now,
+		property: firstPaintInput?.property,
+		registration: firstPaintInput?.registration,
+		state: firstPaintInput?.state as VerifiedState | undefined,
+		storageConfig: options.storageConfig ?? locals?.storageConfig,
+		transport,
+	};
+};
+
 /**
  * Resolves the visitor's policies first paint for `<InthProvider state>`.
  */
@@ -372,19 +400,17 @@ export const loadConsent = async function loadConsent(
 	});
 
 	try {
-		const paint = await resolveFirstPaint({
-			age: options.firstPaintInput?.age as Parameters<
-				typeof resolveFirstPaint
-			>[0]['age'],
-			// A refused experiment is left out, so the page keeps its first paint.
-			experiment: acceptedSessionExperiment(options.experiment, '@inth/svelte'),
-			headers: requestHeaders,
-			language: options.language ?? inputs.language,
-			now,
-			registration: options.firstPaintInput?.registration,
-			state: options.firstPaintInput?.state as VerifiedState | undefined,
-			transport,
-		});
+		const paint = await resolveFirstPaint(
+			firstPaintOptionsFor({
+				event,
+				inputs,
+				locals,
+				now,
+				options,
+				requestHeaders,
+				transport,
+			})
+		);
 		consent.firstPaint = serializeFirstPaint(paint, firstPaintPayload(paint), {
 			now,
 			overrides: Object.keys(overrides).length > 0 ? overrides : undefined,

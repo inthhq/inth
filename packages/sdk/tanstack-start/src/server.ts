@@ -12,6 +12,7 @@ import type {
 	KernelOverrides,
 	KernelUser,
 	ServerExperiment,
+	StorageConfig,
 } from '@inth/sdk/engine';
 import {
 	projectUrl as generatedProjectUrl,
@@ -89,6 +90,8 @@ export interface ConsentRequestOptions {
 	now?: number;
 	/** Cookie name holding persisted consent. */
 	cookieName?: string;
+	/** Cookie storage config (`crossSubdomain` / `defaultDomain`) matching the browser. */
+	storageConfig?: StorageConfig;
 	/** Override the auto-detected country from request headers. */
 	country?: string;
 	/** Override the auto-detected language. */
@@ -214,6 +217,10 @@ const resolveConsentState = async function resolveConsentState(
 	if (!shared) {
 		rememberVisitorRender(handled);
 	}
+	let storage = options.storageConfig;
+	if (options.cookieName) {
+		storage = { ...storage, storageKey: options.cookieName };
+	}
 	const raw = await resolveRequestConsent({
 		...server.consent,
 		adapter: '@inth/tanstack-start',
@@ -233,9 +240,7 @@ const resolveConsentState = async function resolveConsentState(
 			url: request.url,
 		},
 		shared,
-		storage: options.cookieName
-			? { storageKey: options.cookieName }
-			: undefined,
+		storage,
 		timeoutMs: options.timeoutMs,
 		trustForwardedHeaders: options.trustForwardedHeaders,
 		user: options.user,

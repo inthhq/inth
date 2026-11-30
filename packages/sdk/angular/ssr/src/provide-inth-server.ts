@@ -56,6 +56,7 @@ const DEFAULT_TIMEOUT_MS = 500;
 /** Inputs for policies first paint on a server request. */
 export interface ServerFirstPaintInput {
 	readonly age?: FirstPaintOptions['age'];
+	readonly property?: string | null;
 	readonly registration?: string;
 	readonly state?: VerifiedState;
 }
@@ -380,6 +381,71 @@ const buildServerTransport = function buildServerTransport(
 	});
 };
 
+const requestHostname = function requestHostname(
+	request: Request | null,
+	shared: boolean
+): string | undefined {
+	if (shared || !request?.url) {
+		return undefined;
+	}
+	try {
+		return new URL(request.url).hostname;
+	} catch {
+		return undefined;
+	}
+};
+
+const buildServerPaintOptions = function buildServerPaintOptions(input: {
+	firstPaintInput: ServerFirstPaintInput | undefined;
+	now: number | undefined;
+	options: InthServerOptions;
+	provider: InthProviderOptions;
+	request: Request | null;
+	shared: boolean;
+	transport: NonNullable<ReturnType<typeof buildServerTransport>>;
+}): FirstPaintOptions {
+	const {
+		firstPaintInput,
+		now,
+		options,
+		provider,
+		request,
+		shared,
+		transport,
+	} = input;
+	const paintOptions: FirstPaintOptions = {
+		headers: buildRequestHeaders(request, options, shared),
+		language: options.language ?? provider.overrides?.language,
+		transport,
+	};
+	const hostname = requestHostname(request, shared);
+	if (hostname !== undefined) {
+		paintOptions.hostname = hostname;
+	}
+	if (firstPaintInput?.age !== undefined) {
+		paintOptions.age = firstPaintInput.age;
+	}
+	if (provider.experiment) {
+		paintOptions.experiment = provider.experiment;
+	}
+	if (now !== undefined) {
+		paintOptions.now = now;
+	}
+	if (firstPaintInput?.property !== undefined) {
+		paintOptions.property = firstPaintInput.property;
+	}
+	if (firstPaintInput?.registration) {
+		paintOptions.registration = firstPaintInput.registration;
+	}
+	if (firstPaintInput?.state && !shared) {
+		paintOptions.state = firstPaintInput.state;
+	}
+	if (provider.storageConfig) {
+		paintOptions.storageConfig = provider.storageConfig;
+	}
+	return paintOptions;
+};
+
 const resolveServerFirstPaint = async function resolveServerFirstPaint(
 	options: InthServerOptions,
 	provider: InthProviderOptions,
@@ -401,26 +467,15 @@ const resolveServerFirstPaint = async function resolveServerFirstPaint(
 	}
 	const now = shared ? undefined : Date.now();
 	const resolvePaint = options.firstPaint ?? resolveFirstPaint;
-	const paintOptions: Parameters<typeof resolveFirstPaint>[0] = {
-		headers: buildRequestHeaders(request, options, shared),
-		language: options.language ?? provider.overrides?.language,
+	const paintOptions = buildServerPaintOptions({
+		firstPaintInput,
+		now,
+		options,
+		provider,
+		request,
+		shared,
 		transport,
-	};
-	if (firstPaintInput?.age !== undefined) {
-		paintOptions.age = firstPaintInput.age;
-	}
-	if (provider.experiment) {
-		paintOptions.experiment = provider.experiment;
-	}
-	if (now !== undefined) {
-		paintOptions.now = now;
-	}
-	if (firstPaintInput?.registration) {
-		paintOptions.registration = firstPaintInput.registration;
-	}
-	if (firstPaintInput?.state && !shared) {
-		paintOptions.state = firstPaintInput.state;
-	}
+	});
 	const paint = await withTimeout(
 		resolvePaint(paintOptions),
 		options.timeoutMs

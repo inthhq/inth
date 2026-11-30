@@ -402,6 +402,14 @@ export const PRESS_FAILURE_REASONS = [
 /** One of {@link PRESS_FAILURE_REASONS}. */
 export type PressFailureReason = (typeof PRESS_FAILURE_REASONS)[number];
 
+/**
+ * Every reason the JavaScript session refuses a press with. `signal-active`
+ * is its own: lifting an opt-out while the browser sends a signal that holds
+ * it. The native cores read no browser signal, so it is not one of
+ * {@link PRESS_FAILURE_REASONS}.
+ */
+export type SessionPressFailureReason = PressFailureReason | 'signal-active';
+
 /** The outcome of a contract-2 press, save, dismissal or acknowledgement. */
 export type PressResult =
 	| {
@@ -422,7 +430,7 @@ export type PressResult =
 				readonly expiresAt: string;
 			};
 	  }
-	| { readonly ok: false; readonly reason: PressFailureReason };
+	| { readonly ok: false; readonly reason: SessionPressFailureReason };
 
 /** The surface a native contract-2 intent came from. */
 export type NativeSessionSource = 'banner' | 'dialog' | 'widget';
@@ -474,7 +482,7 @@ export type NativeSessionIntent = {
 export interface NativeSessionIntentResult {
 	readonly ok: boolean;
 	/** Why the session refused it, or `bridge` when it threw. */
-	readonly reason?: PressFailureReason | 'bridge';
+	readonly reason?: SessionPressFailureReason | 'bridge';
 	/** A two-step lift waits for its confirmation. */
 	readonly confirmationRequired?: boolean;
 }

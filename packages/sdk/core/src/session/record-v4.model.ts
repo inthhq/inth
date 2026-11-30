@@ -594,3 +594,101 @@ export const decodeRecordV4Cookie = function decodeRecordV4Cookie(
 
 /** Short hash of a decision key, as the cookie writes it. */
 export const decisionDeltaKey = (key: DecisionKey): string => hash8(key);
+
+/** What a record v4 cookie says before a policy interprets its codes. */
+export type CookieRead =
+	| { kind: 'absent' }
+	| { kind: 'malformed' }
+	| { kind: 'read'; cookie: DecodedRecordV4Cookie };
+
+/**
+ * Reads a record v4 cookie value, unwrapping one URI-encoding layer as the
+ * browser's cookie reader does. Never throws.
+ */
+export const readRecordV4Cookie = function readRecordV4Cookie(
+	raw: string | null
+): CookieRead {
+	if (raw === null) {
+		return { kind: 'absent' };
+	}
+	// Each byte of the budget takes at most three once URI-encoded.
+	if (raw.length > RECORD_V4_COOKIE_MAX_BYTES * 3) {
+		return { kind: 'malformed' };
+	}
+	let value = raw;
+	if (!raw.startsWith('v=') && raw.includes('%')) {
+		try {
+			value = decodeURIComponent(raw);
+		} catch {
+			return { kind: 'malformed' };
+		}
+	}
+	const cookie = decodeRecordV4Cookie(value);
+	return cookie === null ? { kind: 'malformed' } : { cookie, kind: 'read' };
+};
+
+/** One restriction a record v4 cookie's `x=` field can name. */
+export type CookieRestriction =
+	| { kind: 'right'; right: string; scope: DecisionScope }
+	| { kind: 'object'; operation: OperationKey; scope: DecisionScope }
+	| {
+			kind: 'signal';
+			activity: Activity;
+			right: string;
+			scope: DecisionScope;
+	  };
+
+/**
+ * Every restriction code a policy's rights, objections and signal bindings
+ * can write, by short hash. Codes sharing a hash all apply.
+ */
+export const restrictionCodes = function restrictionCodes(
+	policy: Pick<ResolvedPolicy, 'operations' | 'rights' | 'signals'>
+): Map<string, CookieRestriction[]> {
+	const codes = new Map<string, CookieRestriction[]>();
+	const add = (code: string, restriction: CookieRestriction) => {
+		const short = decisionDeltaKey(code);
+		codes.set(short, [...(codes.get(short) ?? []), restriction]);
+	};
+	for (const scope of ['device', 'known-person'] as const) {
+		for (const right of policy.rights) {
+			add(`right:${right.id}|${scope}`, {
+				kind: 'right',
+				right: right.id,
+				scope,
+			});
+		}
+		for (const op of policy.operations) {
+			add(`object:${op.key}|${scope}`, {
+				kind: 'object',
+				operation: op.key,
+				scope,
+			});
+		}
+		for (const binding of policy.signals) {
+			add(`signal:${binding.activity}|${binding.right}|${scope}`, {
+				activity: binding.activity,
+				kind: 'signal',
+				right: binding.right,
+				scope,
+			});
+		}
+	}
+	return codes;
+};
+
+/**
+ * The restrictions a decoded cookie's `x=` field names, or every restriction
+ * the policy can name when the cookie is malformed, overflowed (`x=*`), or
+ * carries an unknown code.
+ */
+export const cookieRestrictions = function cookieRestrictions(
+	cookie: DecodedRecordV4Cookie | null,
+	policy: Pick<ResolvedPolicy, 'operations' | 'rights' | 'signals'>
+): CookieRestriction[] {
+	const codes = restrictionCodes(policy);
+	const named = cookie?.restrictions?.map((code) => codes.get(code)) ?? null;
+	return named === null || named.some((r) => r === undefined)
+		? [...codes.values()].flat()
+		: (named as CookieRestriction[][]).flat();
+};

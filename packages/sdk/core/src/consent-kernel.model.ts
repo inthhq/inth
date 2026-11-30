@@ -45,6 +45,7 @@ import type {
  */
 import type { AllConsentNames } from './consent/consent-types';
 import type { AccountConsentLayer } from './kernel/account-layer';
+import type { StorageConfig } from './libs/cookie/cookie.model';
 import type { ExperimentAssignment, ExperimentGate } from './libs/experiment';
 import type { HasCondition } from './libs/has';
 import type { VendorDetails } from './libs/script-loader/script.model';
@@ -197,6 +198,8 @@ export interface FirstPaintPayload {
 	readonly cookie: { readonly name: string; readonly value: string | null };
 	/** Whether the page request carried `Sec-GPC`. */
 	readonly gpc: boolean;
+	/** The property resolved for this request, matching the browser session. */
+	readonly property?: string | null;
 	/** Experiment arm resolved on the server for first paint, when any. */
 	readonly experiment?: { readonly id: string; readonly arm: string };
 	/** Serializable envelope and view for server/hydration surface rendering. */
@@ -226,6 +229,8 @@ export type FirstPaintAge =
 export interface FirstPaintInput {
 	/** Sent as `/init`'s `age`; `'unknown'` when omitted. Never a birth date. */
 	readonly age?: FirstPaintAge;
+	/** Explicit property override; wins over the host / shared cookie domain rule. */
+	readonly property?: string | null;
 	/** Hex part of the build's `code-registration:` digest, sent as `/init`'s `b`. */
 	readonly registration?: string;
 	/** The only source of grants at first paint; without it no gate opens on a grant. */
@@ -248,10 +253,16 @@ export interface FirstPaintRequest extends FirstPaintInput {
 	) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 	/** Headers for `/init`: language, place and forwarding; never the cookie or a signal. */
 	readonly headers: Readonly<Record<string, string>>;
+	/** Page hostname (without port), used to resolve the shared cookie domain property. */
+	readonly hostname?: string;
 	/** Reads the page request's headers, the cookie included. */
 	readonly request: { get: (name: string) => string | null };
 	readonly language?: string;
 	readonly now?: number;
+	/** Shared cookie domain override, matching `ConsentSessionOptions.sharedProperty`. */
+	readonly sharedProperty?: string;
+	/** Cookie storage config (`crossSubdomain` / `defaultDomain`) matching the browser. */
+	readonly storageConfig?: StorageConfig;
 	/**
 	 * Manifest mode: read the visitor's row from the contract-2 manifest
 	 * table (impl/sdk.md §3.10) before relaying `/init`. `territory` is the

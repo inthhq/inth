@@ -5,7 +5,7 @@
  * via `next/headers`) and resolves first paint through `firstPaintForRequest`
  * so server-rendered HTML and client hydration agree with zero banner flash.
  */
-import type { ServerExperiment } from '@inth/sdk/engine';
+import type { ServerExperiment, StorageConfig } from '@inth/sdk/engine';
 import { resolveRequestConsent } from '@inth/sdk/server';
 import type { FirstPaintInput, FirstPaintResolver } from '@inth/sdk/server';
 import {
@@ -85,6 +85,8 @@ export interface ConsentRequestOptions {
 	now?: number;
 	/** Cookie name holding persisted consent. */
 	cookieName?: string;
+	/** Cookie storage config (`crossSubdomain` / `defaultDomain`) matching the browser. */
+	storageConfig?: StorageConfig;
 	/** Override the auto-detected country from request headers. */
 	country?: string;
 	/** Override the auto-detected language. */
@@ -167,6 +169,15 @@ export const resolveConsent = async function resolveConsent(
 	const facts = options.request
 		? await readRequestContext(options.request)
 		: await readAppRouterRequest();
+	const configStorage =
+		(typeof source.config?.persistence === 'object'
+			? source.config.persistence.storageConfig
+			: undefined) ?? source.config?.options?.storageConfig;
+	const baseStorage = options.storageConfig ?? configStorage;
+	let storage = baseStorage;
+	if (options.cookieName) {
+		storage = { ...baseStorage, storageKey: options.cookieName };
+	}
 	const raw = await resolveRequestConsent({
 		...source.server.consent,
 		adapter: '@inth/nextjs',
@@ -184,9 +195,7 @@ export const resolveConsent = async function resolveConsent(
 		overrides: { country: options.country, language: options.language },
 		ownRoutes: source.routePrefix ? [source.routePrefix] : [],
 		request: facts,
-		storage: options.cookieName
-			? { storageKey: options.cookieName }
-			: undefined,
+		storage,
 		timeoutMs: options.timeoutMs,
 		trustForwardedHeaders: options.trustForwardedHeaders,
 		user: options.user,
