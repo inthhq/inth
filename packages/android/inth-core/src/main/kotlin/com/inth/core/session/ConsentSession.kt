@@ -384,6 +384,8 @@ public class ConsentSession(
 	private var disposed: Boolean = false
 
 	private var statusValue: SessionStatus = SessionStatus.PENDING
+	/** Start-up ended before ready (TypeScript's `startFailed`): the next refresh runs start-up again. */
+	private var startFailed: Boolean = false
 	private var viewValue: PolicyView? = null
 	private var initAgeKey: String? = null
 	private var initLanguage: String? = null
@@ -641,6 +643,7 @@ public class ConsentSession(
 		var currentSubjectId: String
 		synchronized(stateLock) {
 			policiesUnconfigured = false
+			startFailed = false
 			val withoutMirror = recordValue.server == null
 			val knownWithoutMirror = withoutMirror && (
 				config.subjectId != null ||
@@ -667,6 +670,7 @@ public class ConsentSession(
 			runInit()
 		} catch (error: Exception) {
 			synchronized(stateLock) {
+				startFailed = true
 				if (isPoliciesUnconfiguredError(error)) {
 					markPoliciesUnconfiguredLocked("init", error as ConsentRequestError)
 				} else {
@@ -691,10 +695,12 @@ public class ConsentSession(
 		synchronized(stateLock) {
 			unconfigured = policiesUnconfigured
 			if (unconfigured) {
+				startFailed = true
 				statusValue = SessionStatus.FAILED
 				notifyView = recomputeLocked(persist = true)
 			} else {
 				queueSignalsLocked()
+				startFailed = false
 				statusValue = SessionStatus.READY
 				notifyView = recomputeLocked(persist = true)
 			}
@@ -709,8 +715,16 @@ public class ConsentSession(
 		}
 	}
 
-	/** Refreshes `/v1/consent/init` for the current age and language. */
+	/**
+	 * Refreshes `/v1/consent/init` for the current age and language. After a
+	 * start-up that failed, runs start-up again: `/init` alone would skip the
+	 * `/state` read, the legacy import, signals and the first flush.
+	 */
 	public fun refresh() {
+		if (synchronized(stateLock) { startFailed }) {
+			start()
+			return
+		}
 		val v1 = synchronized(stateLock) {
 			if (viewValue == null && statusValue != SessionStatus.FAILED) return
 			statusValue = SessionStatus.REFRESHING
@@ -2700,11 +2714,9 @@ public class ConsentSession(
 	private fun recomputeLocked(persist: Boolean): SessionView? {
 		val p = viewValue?.policy
 		if (p == null) {
+			// No record write without a policy (persistRecordLocked).
 			gatesMap = emptyMap()
 			envelopes.clear()
-			if (persist && hasStateToPersistLocked()) {
-				persistRecordLocked()
-			}
 			return currentSessionViewLocked()
 		}
 
@@ -3150,14 +3162,12 @@ public class ConsentSession(
 	}
 
 	private fun persistRecordLocked() {
+		// As in TypeScript, the record is never written without a policy: a `/state` answer
+		// stored then would read as a mirror, and a start-up run again would skip `/state`.
+		val p = viewValue?.policy ?: return
 		if (!hasStateToPersistLocked()) return
-		val p = viewValue?.policy
 		val pendingIds = openActsLocked().map { it.command.requestId }.toHashSet()
-		val currentDecisions = if (p != null) {
-			decisionsFromState(mirrorState, p, pendingIds, recordValue.decisions)
-		} else {
-			recordValue.decisions
-		}
+		val currentDecisions = decisionsFromState(mirrorState, p, pendingIds, recordValue.decisions)
 		val mergedDecisions = LinkedHashMap<String, StoredDecision>(legacyDecisions)
 		mergedDecisions.putAll(currentDecisions)
 
