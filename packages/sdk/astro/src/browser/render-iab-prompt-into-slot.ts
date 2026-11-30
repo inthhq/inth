@@ -17,7 +17,8 @@ import type {
 	KernelIABState,
 } from '@inth/sdk/engine';
 import { SURFACE_ROOT_ATTRIBUTE } from '@inth/sdk/runtime/page-globals';
-import type { Theme } from '@inth/sdk/ui/theme';
+import { mergePolicyAppearanceTheme } from '@inth/sdk/ui/theme';
+import type { PolicyAppearance, Theme } from '@inth/sdk/ui/theme';
 
 import type { IABPromptClassNames } from '../banner/banner-class-names.model';
 import { resolveIABPromptModel } from '../banner/iab-prompt.model';
@@ -173,7 +174,12 @@ export const buildIABPrompt = function buildIABPrompt(
 			snapshot.experiment
 		),
 		props,
-		theme,
+		// The published policy's button style, under the site's own, as on
+		// the standard banner.
+		theme: mergePolicyAppearanceTheme(
+			theme,
+			snapshot.policy?.appearance as PolicyAppearance | undefined
+		),
 	});
 	if (!model.canRender) {
 		return [];
@@ -187,12 +193,9 @@ export const buildIABPrompt = function buildIABPrompt(
 			'data-testid': 'iab-consent-banner-footer',
 			style: model.styles.footer,
 		},
+		// Customize comes first, as on the standard banner, with Reject and
+		// Accept together at the far end.
 		[
-			createElement(
-				'div',
-				{ class: model.classes.actionGroup, 'data-direction': 'row' },
-				model.choiceButtons.map((button) => renderButton(props, button))
-			),
 			createElement(
 				'div',
 				{ class: model.classes.actionGroup, 'data-direction': 'row' },
@@ -201,6 +204,11 @@ export const buildIABPrompt = function buildIABPrompt(
 						'data-inth-dialog': 'iab',
 					}),
 				]
+			),
+			createElement(
+				'div',
+				{ class: model.classes.actionGroup, 'data-direction': 'row' },
+				model.choiceButtons.map((button) => renderButton(props, button))
 			),
 		]
 	);

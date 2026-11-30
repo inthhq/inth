@@ -43,7 +43,6 @@ declare const styles: {
   readonly "tabBar": string;
   readonly "tabBarWrap": string;
   readonly "tabCount": string;
-  readonly "tcfBadge": string;
   readonly "titleRow": string;
   readonly "vendorLink": string;
 };

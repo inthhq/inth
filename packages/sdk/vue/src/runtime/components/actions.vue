@@ -143,8 +143,8 @@ const actionControl = function actionControl(action: T) {
 const config = useConsentConfig();
 
 /**
- * A surface that sets `primaryMode` or `secondaryMode`, as the IAB ones
- * do, picks the mode itself. Otherwise the theme's `consentActions` style
+ * A surface that sets `primaryMode` or `secondaryMode`, as the IAB dialog
+ * does, picks the mode itself. Otherwise the theme's `consentActions` style
  * the buttons, as in the other SDKs.
  */
 const appearance = function appearance(action: T) {

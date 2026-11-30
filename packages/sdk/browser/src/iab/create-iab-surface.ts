@@ -7,6 +7,8 @@ import {
 	resolveIABBannerCopy,
 	resolveIABBannerSummary,
 } from '@inth/sdk-iab/headless';
+import { mergePolicyAppearanceTheme } from '@inth/sdk-ui/theme';
+import type { PolicyAppearance } from '@inth/sdk-ui/theme';
 import { setupFocusTrap, setupScrollLock } from '@inth/sdk-ui/utils';
 
 import type { ConsentUIOptions } from '../consent-client.model';
@@ -407,6 +409,15 @@ export const createIABSurface = (
 				slot,
 				subGroupTestId: `${prefix}-footer-group`,
 				testId: `${prefix}-footer`,
+				// The banner's buttons take their look the way the standard
+				// banner's do: from the theme, with the published policy's
+				// button style under the site's own. The dialog keeps its own.
+				theme: dialog
+					? undefined
+					: mergePolicyAppearanceTheme(
+							client.theme,
+							snapshot.policy?.appearance as PolicyAppearance | undefined
+						),
 			})
 		);
 		const branding = slot(

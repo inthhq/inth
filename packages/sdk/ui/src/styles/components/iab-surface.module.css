@@ -13,7 +13,7 @@
 		visibility: hidden;
 	}
 
-	/* Leave room for the close control when a title row wraps title + badge. */
+	/* Leave room for the close control beside the title. */
 	.titleRow {
 		display: flex;
 		flex-wrap: wrap;
@@ -25,19 +25,6 @@
 	.root[data-close] .titleRow {
 		align-self: flex-start;
 		inline-size: calc(100% - var(--inth-space-lg) - var(--inth-space-xs));
-	}
-
-	.tcfBadge {
-		display: inline-flex;
-		align-items: center;
-		padding: calc(var(--inth-space-xs) * 0.5) calc(var(--inth-space-xs) * 1.75);
-		font-size: calc(var(--inth-font-size-sm) * 0.7857);
-		font-weight: var(--inth-font-weight-medium);
-		line-height: var(--inth-line-height-tight);
-		color: var(--inth-text-muted);
-		background: var(--inth-surface-hover);
-		border: 1px solid var(--inth-border);
-		border-radius: var(--inth-radius-full);
 	}
 
 	/* Inline clickable partner count inside the Layer-1 description. */

@@ -29,6 +29,7 @@ import * as iabFirstPaintSheet from '@inth/sdk/ui/styles/sheets/iab-first-paint'
 import * as surfaceSheet from '@inth/sdk/ui/styles/sheets/surface';
 import * as tokensSheet from '@inth/sdk/ui/styles/sheets/tokens';
 import * as widgetSheet from '@inth/sdk/ui/styles/sheets/widget';
+import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import { getTextDirection, resolveBrandingTag } from '@inth/sdk/ui/utils';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { FC, ReactNode } from 'react';
@@ -60,6 +61,7 @@ import { useIsHydrated } from '~/hooks/use-is-hydrated';
 import { useLateEntry } from '~/hooks/use-late-entry';
 import { useScrollLock } from '~/hooks/use-scroll-lock';
 import { useTextDirection } from '~/hooks/use-text-direction';
+import { useTheme } from '~/hooks/use-theme';
 import { useKernel } from '~/use-kernel';
 import { useKernelSelector } from '~/use-kernel-selector';
 import { useUIConfig } from '~/use-ui-config';
@@ -414,6 +416,7 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 	const session = useSessionSurface();
 	const phone = usePhoneLayout();
 	const { components } = useUIConfig();
+	const { theme } = useTheme();
 	const textDirection = useTextDirection(language ?? 'en');
 
 	const layout = resolveBannerLayout({
@@ -525,8 +528,18 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 	}
 
 	const bannerCopy = resolveIABBannerCopy(iabT, banner);
-	const isPrimary = (button: 'reject' | 'accept' | 'customize') =>
-		button === primaryButton;
+	// The buttons take their look the way the standard banner's do: from the
+	// theme, which carries a published policy's button style, then from
+	// which one leads. Save leads once the options are open.
+	const lookOf = (action: 'reject' | 'accept' | 'customize' | 'save') =>
+		resolveActionAppearance(
+			theme,
+			action,
+			action === 'save' || action === primaryButton
+		);
+	const rejectLook = lookOf('reject');
+	const acceptLook = lookOf('accept');
+	const trailingLook = lookOf(expanded ? 'save' : 'customize');
 
 	const openFold = (tab: HeadlessIABPreferenceTab) => {
 		setSelectedTab(tab);
@@ -678,9 +691,6 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 									>
 										{iabT.banner.title}
 									</h2>
-									<span className={cx(config.noStyle, iabStyles.tcfBadge)}>
-										TCF 2.4
-									</span>
 								</div>
 
 								<p {...descriptionProps}>
@@ -792,24 +802,44 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 								)}
 								data-testid="iab-consent-banner-footer"
 							>
+								{/* Customize comes first, as on the standard banner, with
+								    Reject and Accept together at the far end. With the
+								    options open, Save takes the end instead. */}
+								{expanded ? null : (
+									<Button.Root
+										aria-controls={panelId}
+										aria-expanded={expanded}
+										data-action="customize"
+										data-testid="iab-consent-banner-customize-button"
+										mode={trailingLook.mode}
+										onClick={() => openFold('purposes')}
+										onFocus={warmDialogChunk}
+										onPointerEnter={warmDialogChunk}
+										size="small"
+										variant={trailingLook.variant}
+									>
+										{iabT.common.customize}
+									</Button.Root>
+								)}
+
 								<div className={cx(config.noStyle, surfaceStyles.actionGroup)}>
 									<Button.Root
 										data-action="reject"
 										data-testid="iab-consent-banner-reject-button"
-										mode="stroke"
+										mode={rejectLook.mode}
 										onClick={() => handleAction('reject')}
 										size="small"
-										variant={isPrimary('reject') ? 'primary' : 'neutral'}
+										variant={rejectLook.variant}
 									>
 										{iabT.common.rejectAll}
 									</Button.Root>
 									<Button.Root
 										data-action="accept"
 										data-testid="iab-consent-banner-accept-button"
-										mode={isPrimary('accept') ? 'filled' : 'stroke'}
+										mode={acceptLook.mode}
 										onClick={() => handleAction('accept')}
 										size="small"
-										variant={isPrimary('accept') ? 'primary' : 'neutral'}
+										variant={acceptLook.variant}
 									>
 										{iabT.common.acceptAll}
 									</Button.Root>
@@ -819,29 +849,14 @@ export const IABConsentBanner: FC<IABConsentBannerProps> = ({
 									<Button.Root
 										data-action="save"
 										data-testid="iab-consent-dialog-save-button"
-										mode="filled"
+										mode={trailingLook.mode}
 										onClick={handleSave}
 										size="small"
-										variant="primary"
+										variant={trailingLook.variant}
 									>
 										{iabT.common.saveSettings}
 									</Button.Root>
-								) : (
-									<Button.Root
-										aria-controls={panelId}
-										aria-expanded={expanded}
-										data-action="customize"
-										data-testid="iab-consent-banner-customize-button"
-										mode="stroke"
-										onClick={() => openFold('purposes')}
-										onFocus={warmDialogChunk}
-										onPointerEnter={warmDialogChunk}
-										size="small"
-										variant={isPrimary('customize') ? 'primary' : 'neutral'}
-									>
-										{iabT.common.customize}
-									</Button.Root>
-								)}
+								) : null}
 							</div>
 						</section>
 					</div>

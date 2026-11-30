@@ -15,6 +15,7 @@ import {
 	IAB_PROMPT_SLOT_ATTRIBUTE,
 	iabPromptClassNames,
 	markConfigEmitted,
+	mergePolicyAppearanceTheme,
 	resolveIABPromptModel,
 } from '@inth/astro/server';
 import type { IABPromptProps } from '@inth/astro/server';
@@ -56,7 +57,12 @@ const model = resolveIABPromptModel({
 		inth.experiment
 	),
 	props,
-	theme,
+	// The published policy's button style, under the site's own, as on the
+	// standard banner.
+	theme: mergePolicyAppearanceTheme(
+		theme,
+		inth.firstPaint?.view?.policy.appearance
+	),
 });
 const emitConfig = markConfigEmitted(Astro.locals);
 const colorSchemeScript = emitConfig
@@ -208,6 +214,24 @@ const hidden = inth.prerendered && !force;
 						data-split="true"
 						data-testid="iab-consent-banner-footer"
 					>
+						{/* Customize comes first, as on the standard banner, with
+						    Reject and Accept together at the far end. */}
+						<div class={model.classes.actionGroup} data-direction="row">
+							<button
+								class={model.customizeButton.className}
+								style={model.customizeButton.style}
+								data-action="customize"
+								data-inth-action="customize"
+								data-inth-dialog="iab"
+								data-mode={model.customizeButton.mode}
+								data-size={props.noStyle ? undefined : 'small'}
+								data-testid="iab-consent-banner-customize-button"
+								data-variant={model.customizeButton.variant}
+								type="button"
+							>
+								{model.customizeButton.label}
+							</button>
+						</div>
 						<div class={model.classes.actionGroup} data-direction="row">
 							{model.choiceButtons.map((button) => (
 								<button
@@ -224,22 +248,6 @@ const hidden = inth.prerendered && !force;
 									{button.label}
 								</button>
 							))}
-						</div>
-						<div class={model.classes.actionGroup} data-direction="row">
-							<button
-								class={model.customizeButton.className}
-								style={model.customizeButton.style}
-								data-action="customize"
-								data-inth-action="customize"
-								data-inth-dialog="iab"
-								data-mode={model.customizeButton.mode}
-								data-size={props.noStyle ? undefined : 'small'}
-								data-testid="iab-consent-banner-customize-button"
-								data-variant={model.customizeButton.variant}
-								type="button"
-							>
-								{model.customizeButton.label}
-							</button>
 						</div>
 					</div>
 				</div>

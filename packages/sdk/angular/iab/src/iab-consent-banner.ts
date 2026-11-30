@@ -29,6 +29,7 @@ import { resolveIABCopy } from '@inth/sdk/surface-state';
 import buttonStyles from '@inth/sdk/ui/styles/components/button';
 import actionStyles from '@inth/sdk/ui/styles/components/consent-actions';
 import styles from '@inth/sdk/ui/styles/components/iab-consent-banner';
+import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import {
 	getTextDirection,
 	resolveStyles,
@@ -155,6 +156,25 @@ export type IABBannerButton = 'reject' | 'accept' | 'customize';
 								data-direction="row"
 								data-split="true"
 							>
+								<!-- Customize comes first, as on the standard banner, with
+								     Reject and Accept together at the far end. -->
+								<div
+									[class]="cls(actionStyles.actionGroup)"
+									data-direction="row"
+								>
+									<button
+										type="button"
+										[class]="cls(buttonStyles.button)"
+										[attr.data-mode]="buttonMode('customize')"
+										data-size="small"
+										[attr.data-variant]="buttonVariant('customize')"
+										(click)="openPurposes()"
+										data-action="customize"
+										data-testid="iab-consent-banner-customize-button"
+									>
+										{{ iabT.common.customize }}
+									</button>
+								</div>
 								<div
 									[class]="cls(actionStyles.actionGroup)"
 									data-direction="row"
@@ -182,23 +202,6 @@ export type IABBannerButton = 'reject' | 'accept' | 'customize';
 										data-testid="iab-consent-banner-accept-button"
 									>
 										{{ iabT.common.acceptAll }}
-									</button>
-								</div>
-								<div
-									[class]="cls(actionStyles.actionGroup)"
-									data-direction="row"
-								>
-									<button
-										type="button"
-										[class]="cls(buttonStyles.button)"
-										[attr.data-mode]="buttonMode('customize')"
-										data-size="small"
-										[attr.data-variant]="buttonVariant('customize')"
-										(click)="openPurposes()"
-										data-action="customize"
-										data-testid="iab-consent-banner-customize-button"
-									>
-										{{ iabT.common.customize }}
 									</button>
 								</div>
 							</div>
@@ -396,20 +399,31 @@ export class IABConsentBanner {
 	}
 
 	/**
+	 * A button's look, the way the standard banner's buttons take theirs:
+	 * from the theme, which carries a published policy's button style, then
+	 * from which one leads.
+	 */
+	#look(button: IABBannerButton) {
+		return resolveActionAppearance(
+			this.#theme.theme(),
+			button,
+			button === this.primaryButton()
+		);
+	}
+
+	/**
 	 * The shared button stylesheet keys its variants off `data-*`, the way
 	 * every other consent button does.
 	 *
 	 * @internal
 	 */
 	protected buttonMode(button: IABBannerButton): string {
-		return button === this.primaryButton() && button !== 'reject'
-			? 'filled'
-			: 'stroke';
+		return this.#look(button).mode;
 	}
 
 	/** @internal */
 	protected buttonVariant(button: IABBannerButton): string {
-		return button === this.primaryButton() ? 'primary' : 'neutral';
+		return this.#look(button).variant;
 	}
 
 	/** @internal */

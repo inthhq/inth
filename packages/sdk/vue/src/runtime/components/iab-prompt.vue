@@ -38,9 +38,11 @@ import { slotAttrs } from '../utils/slot-attrs';
 import ConsentActions from './actions.vue';
 import ConsentTag from './tag.vue';
 
+// Customize comes first, as on the standard banner, with Reject and
+// Accept together at the far end.
 const IAB_BANNER_LAYOUT: (PresentationAction | PresentationAction[])[] = [
-	['reject', 'accept'],
 	'customize',
+	['reject', 'accept'],
 ];
 
 const IAB_BANNER_ACTION_TEST_IDS: Partial<Record<PresentationAction, string>> =
@@ -332,8 +334,6 @@ useFocusTrap(bannerCard, () => shouldTrapFocus.value);
 							:primary-actions="presentation.primaryActions"
 							:labels="labels"
 							:test-ids="IAB_BANNER_ACTION_TEST_IDS"
-							primary-mode="filled"
-							secondary-mode="stroke"
 							root-test-id="iab-consent-banner-footer"
 							:root-class="bannerStyles.footer"
 							:root-attrs="footerAttrs"

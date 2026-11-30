@@ -19,6 +19,7 @@ import type {
 	KernelIABState,
 } from '@inth/sdk/engine';
 import type { Translations } from '@inth/sdk/translations';
+import { resolveActionAppearance } from '@inth/sdk/ui/theme';
 import type { AllThemeKeys, Theme } from '@inth/sdk/ui/theme';
 import { getTextDirection } from '@inth/sdk/ui/utils';
 
@@ -33,7 +34,7 @@ export type IABAction = 'reject' | 'accept' | 'customize';
 
 /** The `<IABConsentBanner />` props that shape its markup. */
 export interface IABPromptProps {
-	/** Which action gets the filled treatment. */
+	/** Which action leads, and so takes the primary button style. */
 	primaryButton?: IABAction;
 	/** Ship the DOM without the bundled stylesheet's class names. */
 	noStyle?: boolean;
@@ -71,7 +72,7 @@ export interface IABPromptModelInput {
 	disableAnimation?: boolean;
 	/** The stylesheet class names the markup uses. */
 	classNames: IABPromptClassNames;
-	/** The integration's `theme`, for `slots`. */
+	/** The theme, for `slots` and for the buttons' `consentActions`. */
 	theme?: Theme;
 }
 
@@ -228,10 +229,17 @@ const resolveIABButton = function resolveIABButton(
 		reject: iab.common.rejectAll,
 	};
 	const label = labels[action];
-	const primary = action === (props.primaryButton ?? 'customize');
+	// The buttons take their look the way the standard banner's do: from the
+	// theme, which carries a published policy's button style, then from
+	// which one leads.
+	const appearance = resolveActionAppearance(
+		theme,
+		action,
+		action === (props.primaryButton ?? 'customize')
+	);
 	const slot = resolveSlotBinding(
 		theme,
-		primary ? 'buttonPrimary' : 'buttonSecondary',
+		appearance.variant === 'primary' ? 'buttonPrimary' : 'buttonSecondary',
 		buttonClass
 	);
 	if (props.noStyle) {
@@ -248,9 +256,9 @@ const resolveIABButton = function resolveIABButton(
 		action,
 		className: slot.class,
 		label,
-		mode: primary && action !== 'reject' ? 'filled' : 'stroke',
+		mode: appearance.mode,
 		style: slot.style,
-		variant: primary ? 'primary' : 'neutral',
+		variant: appearance.variant,
 	};
 };
 
