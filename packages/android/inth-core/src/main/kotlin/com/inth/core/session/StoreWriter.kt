@@ -5,16 +5,16 @@ import com.inth.core.spi.KeyValueStore
 /**
  * Writes through a [KeyValueStore] and answers whether the write is stored.
  *
- * [KeyValueStore.writeDurably] is the store's own answer. A store that has confirmed
- * a durable write once opted in, so a `false` from it later is a write that did not
- * land (a full disk, a commit that failed): it is not tried again as a plain
- * [KeyValueStore.write], whose in-memory copy a read would see although nothing
- * reached storage. A store that never confirms one gets the plain write, read back:
- * the most such a store can say.
+ * [KeyValueStore.writeDurably] is the store's own answer. A key the store has
+ * confirmed a durable write for once is opted in, so a `false` for it later is a write
+ * that did not land (a full disk, a commit that failed): it is not tried again as a
+ * plain [KeyValueStore.write], whose in-memory copy a read would see although nothing
+ * reached storage. A key never confirmed gets the plain write, read back: the most a
+ * store that does not opt in can say. The opt-in is per key because one store may route
+ * keys to different backends (`SubjectPreservingStore` keeps the subject apart).
  */
 internal class StoreWriter(private val store: KeyValueStore?) {
-	@Volatile
-	private var confirms = false
+	private val confirmed: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
 	/** True when [key] now holds [value] as far as the store can tell. */
 	fun write(key: String, value: String?): Boolean {
@@ -22,10 +22,10 @@ internal class StoreWriter(private val store: KeyValueStore?) {
 		return try {
 			when {
 				s.writeDurably(key, value) -> {
-					confirms = true
+					confirmed.add(key)
 					true
 				}
-				confirms -> false
+				key in confirmed -> false
 				else -> {
 					s.write(key, value)
 					s.read(key) == value
