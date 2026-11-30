@@ -216,7 +216,7 @@ public final class ConsentPresenter: ObservableObject {
     /// A cover or sheet is on screen, including while it animates away after ``onOutcome``.
     public var covering: Bool { cover.covering }
     /// How long a view's cover may take to appear before the presenter counts it as not shown.
-    var presentTimeout: Duration = .seconds(4)
+    var presentTimeout: Duration = .seconds(6)
     /// How long a leaving cover may take to report its dismissal before it is counted as gone.
     var leaveTimeout: Duration = .seconds(3)
     private var coverTimers: [CoverTracker.Key: Task<Void, Never>] = [:]

@@ -346,13 +346,11 @@ enum EnvelopeExchange: Equatable, Sendable {
     /// The last answered intent was refused, or got no answer in time (``noAnswer``).
     case refused(reason: String?)
 
-    /// The intent in flight, with the screen it was sent from.
+    /// The intent in flight, with the view it was sent from.
     struct Pending: Equatable, Sendable {
         let id: String
         /// The screen's `view`.
         let view: String
-        /// The envelope's `hash`: the policy the person acted on.
-        let policy: String
     }
 
     enum Event: Equatable, Sendable {
@@ -431,7 +429,7 @@ public final class ConsentEnvelopeSession: ObservableObject {
     /// The host's answer to an intent, a `NativeSessionIntentResult` JSON. An answer for an intent
     /// that is no longer in flight, because it timed out, changes nothing.
     public func answer(id: String, result: Data) {
-        guard let pending = exchange.pending, pending.id == id else { return }
+        guard exchange.pending?.id == id else { return }
         let answer = (try? JSONSerialization.jsonObject(with: result)) as? [String: Any]
         let ok = answer?["ok"] as? Bool ?? false
         let done = completion
@@ -439,9 +437,7 @@ public final class ConsentEnvelopeSession: ObservableObject {
         timeout?.cancel()
         timeout = nil
         apply(.answered(id: id, ok: ok, reason: ok ? nil : answer?["reason"] as? String))
-        // The answer belongs to the policy it was pressed on. A screen for a newer policy is not
-        // closed by it: the person has not acted on that one yet.
-        done?(ok && pending.policy == screen.envelope.hash)
+        done?(ok)
     }
 
     /// The line under a refused intent: the pack's `note.stale-view` when the session refused it as
@@ -460,7 +456,7 @@ public final class ConsentEnvelopeSession: ObservableObject {
         count += 1
         let id = "native-\(count)"
         if intent.answered {
-            apply(.sent(EnvelopeExchange.Pending(id: id, view: screen.view, policy: screen.envelope.hash)))
+            apply(.sent(EnvelopeExchange.Pending(id: id, view: screen.view)))
             completion = then
             let delay = answerTimeout
             timeout = Task { @MainActor [weak self] in
