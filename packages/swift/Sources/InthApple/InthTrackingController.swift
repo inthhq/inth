@@ -123,8 +123,9 @@ public struct InthTrackingController: Sendable {
         case let .refused(refusal):
             completion(.failure(refusal == .noPromptString ? .notConfigured : .unsupported))
         case let .prompt(presentation):
-            guard trackingWaiters.acquire(completion) else { return }
-            askApple(presentation: presentation, before: before, onAdditionalInformation: onAdditionalInformation)
+            guard trackingWaiters.acquire(completion), let flight = trackingWaiters.currentFlight else { return }
+            askApple(presentation: presentation, before: before, flight: flight,
+                     onAdditionalInformation: onAdditionalInformation)
         }
     }
 
@@ -139,7 +140,7 @@ public struct InthTrackingController: Sendable {
     /// The flag, and not a captured `var`, carries the Additional Information tap because
     /// Apple runs that closure after this function has returned and on a thread it chooses.
     private func askApple(presentation: InthTrackingPresentation, before: InthTrackingPlatformStatus?,
-                          onAdditionalInformation: (@Sendable () -> Void)?) {
+                          flight: Int, onAdditionalInformation: (@Sendable () -> Void)?) {
         let additionalInformationSelected = InthTrackingFlag()
 
         // The call that ran arrives as an argument rather than being read off the gate's
@@ -169,7 +170,8 @@ public struct InthTrackingController: Sendable {
             // an answer, and `unsupported` would read as permission, so it is a failure.
             trackingWaiters.deliver(
                 result.map { Result<InthTrackingRequestResult, InthTrackingError>.success($0) }
-                    ?? .failure(.unsupported)
+                    ?? .failure(.unsupported),
+                flight: flight
             )
         }
 
