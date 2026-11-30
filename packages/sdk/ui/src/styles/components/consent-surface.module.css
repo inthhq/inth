@@ -299,21 +299,24 @@
 	}
 
 	/* Reject and Accept: one track each, so they are always the same size
-	   (EU-01). When a trailing action follows the group, flex wrapping
-	   keeps all three on one row when their labels fit and drops the
-	   trailing action onto its own full-width row on narrow cards or long
-	   translations instead of splitting a label mid-word. */
+	   (EU-01). The pair keeps its own width, so the room left on the row
+	   opens between it and the action beside it: Customize at one end, the
+	   pair at the other. Flex wrapping keeps all three on one row when
+	   their labels fit, and moves the pair onto its own row on narrow cards
+	   or long translations instead of splitting a label mid-word. */
 	.actionGroup {
 		display: grid;
-		flex: 2 0 auto;
+		flex: 0 1 auto;
 		grid-auto-columns: minmax(0, 1fr);
 		grid-auto-flow: column;
 		gap: var(--inth-space-sm);
 		max-width: 100%;
 	}
 
-	.footer > .actionGroup + * {
-		flex: 1 0 auto;
+	/* The pair stays at the far end from the action before it, on one row
+	   and after it wraps onto its own. */
+	.footer > * + .actionGroup {
+		margin-inline-start: auto;
 	}
 
 	/* A label wraps before it is cut off on an extreme narrow screen, while
@@ -535,8 +538,9 @@
 			color-mix(in srgb, var(--inth-overlay) 50%, transparent);
 	}
 
-	/* Phone: 16px insets, 44px targets, Reject and Accept on one row and
-	   Customize full width below. Keep in step with PHONE_LAYOUT_QUERY. */
+	/* Phone: 16px insets, 44px targets, Customize full width on the first
+	   row and Reject and Accept sharing the row below, half each. Keep in
+	   step with PHONE_LAYOUT_QUERY. */
 	@media (max-width: 640px) {
 		.head {
 			padding: var(--_consent-pad, var(--inth-space-md));
@@ -550,6 +554,11 @@
 		}
 
 		.footer > :only-child {
+			margin-inline-start: 0;
+		}
+
+		/* The pair fills its row, half each for Reject and Accept. */
+		.footer > * + .actionGroup {
 			margin-inline-start: 0;
 		}
 

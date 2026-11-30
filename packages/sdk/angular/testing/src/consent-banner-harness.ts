@@ -139,7 +139,7 @@ export class ConsentBannerHarness extends ComponentHarness {
 
 	/**
 	 * The actions the banner offers, in the order they render, such as
-	 * `['reject', 'accept', 'customize']`. The policy decides them. With the
+	 * `['customize', 'reject', 'accept']`. The policy decides them. With the
 	 * options open, Save takes Customize's place.
 	 */
 	async getActions(): Promise<string[]> {

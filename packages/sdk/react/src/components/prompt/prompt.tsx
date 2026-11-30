@@ -344,7 +344,7 @@ export interface ConsentBannerProps {
 	 * Defines the order and grouping of the buttons. Actions the policy
 	 * does not allow are dropped, and required ones restored.
 	 *
-	 * @defaultValue [['reject', 'accept'], 'customize']
+	 * @defaultValue ['customize', ['reject', 'accept']]
 	 */
 	layout?: ConsentBannerLayout;
 

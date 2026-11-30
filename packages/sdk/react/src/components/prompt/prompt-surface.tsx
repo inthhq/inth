@@ -180,8 +180,8 @@ interface SurfaceProps extends PromptSurfaceOptions {
 
 const DEFAULT_MODELS: CoreTypes.Model[] = ['opt-in', 'opt-out'];
 const DEFAULT_ACTION_GROUPS: readonly (readonly PresentationAction[])[] = [
-	['reject', 'accept'],
 	['customize'],
+	['reject', 'accept'],
 ];
 const CARD_LINKS: NonNullable<InlineLegalLinksProps['links']> = [
 	'privacyPolicy',

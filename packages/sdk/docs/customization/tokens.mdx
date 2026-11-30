@@ -58,6 +58,8 @@ Scoped rules like `[data-testid='consent-banner-root'] { --inth-primary: #2f6f4e
 
 A resolved policy can carry its own fallback appearance: light and dark palettes (`surface`, `text`, `textMuted`, `border`, and `button`), banner and button corner radii, a default button style (`filled`, `outlined`, or `ghost`), and button emphasis (`equal` or `accept`). You can set these once in the Dashboard and override them per region.
 
+The button style applies to Accept, Reject, and a notice's dismiss button. Customize stays the quiet button: outlined, or ghost beside ghost buttons. With `accept` emphasis, Reject is drawn quiet too. The order of the buttons is not part of a policy. Customize comes first, then Reject and Accept together, unless your code sets a `layout`.
+
 Anything set in your code wins over a policy's appearance, field by field and token by token:
 
 1. An assigned experiment arm's theme (over your theme option, for the tokens the arm changes).

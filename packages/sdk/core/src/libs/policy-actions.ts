@@ -124,11 +124,12 @@ export interface ResolvedConsentPresentation {
 }
 
 /**
- * Layout used when the host supplies none: reject and accept share one
- * group at equal prominence, and every other allowed action (customize on
- * the prompt, save in preferences, dismiss on a notice) follows on its
- * own. With the default `compact` profile and customize as the default
- * primary, that renders as `[reject] [accept] ---- [customize]` on one row.
+ * Layout used when the host supplies none: customize leads on its own,
+ * reject and accept share one group at equal prominence, and every other
+ * allowed action (save in preferences, dismiss on a notice) follows on its
+ * own. With the default `compact` profile that renders as
+ * `[customize] ---- [reject] [accept]` on one row. A policy never sets the
+ * order.
  */
 const defaultLayout = function defaultLayout(
 	allowedActions: PresentationAction[]
@@ -137,8 +138,11 @@ const defaultLayout = function defaultLayout(
 		(action): action is PresentationAction =>
 			allowedActions.includes(action as PresentationAction)
 	);
-	const rest = allowedActions.filter((action) => !choicePair.includes(action));
-	return choicePair.length > 0 ? [choicePair, ...rest] : rest;
+	const lead = allowedActions.filter((action) => action === 'customize');
+	const rest = allowedActions.filter(
+		(action) => action !== 'customize' && !choicePair.includes(action)
+	);
+	return [...lead, ...(choicePair.length > 0 ? [choicePair] : []), ...rest];
 };
 
 const resolveRequiredGroups = function resolveRequiredGroups(

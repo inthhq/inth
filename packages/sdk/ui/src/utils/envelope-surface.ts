@@ -387,12 +387,17 @@ const groupsOf = function groupsOf(
 	) {
 		controls.save = SAVE_CONTROL;
 	}
+	// Customize leads on its own, then reject and accept together, then the
+	// rest. A policy never sets the order.
 	const pair = (['reject', 'accept'] as const).filter((a) => controls[a]);
 	const groups: SurfaceAction[][] = [];
+	if (controls.customize) {
+		groups.push(['customize']);
+	}
 	if (pair.length > 0) {
 		groups.push([...pair]);
 	}
-	for (const a of ['dismiss', 'customize', 'save'] as const) {
+	for (const a of ['dismiss', 'save'] as const) {
 		if (controls[a]) {
 			groups.push([a]);
 		}

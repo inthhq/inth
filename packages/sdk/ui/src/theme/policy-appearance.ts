@@ -58,7 +58,8 @@ export const POLICY_APPEARANCE_MAPPING = Object.freeze({
 	},
 	buttonStyle: {
 		modes: POLICY_BUTTON_STYLE_TO_MODE,
-		token: 'consentActions.default.mode',
+		// Accept, Reject and dismiss wear the mode; Customize stays quiet
+		token: 'consentActions.accept.mode',
 	},
 	'dark.border': {
 		cssVar: '--inth-border',
@@ -92,7 +93,8 @@ export const POLICY_APPEARANCE_MAPPING = Object.freeze({
 		token: 'dark.textMuted',
 	},
 	emphasis: {
-		token: 'consentActions.accept',
+		// `accept` makes Reject quiet; `equal` keeps both strong
+		token: 'consentActions.reject',
 	},
 	'light.border': {
 		cssVar: '--inth-border',
@@ -233,30 +235,50 @@ const serializeRadiusFallbacks = function serializeRadiusFallbacks(
 	return parts.join('');
 };
 
+/** The actions a policy's `buttonStyle` and `emphasis` give a look to. */
+const POLICY_ACTION_KEYS = [
+	'accept',
+	'reject',
+	'customize',
+	'dismiss',
+] as const;
+
+/**
+ * The button looks a policy asks for, as the policy editor draws them. Accept,
+ * Reject and a notice's dismissal are the strong buttons and wear the policy's
+ * `buttonStyle`. Customize is the quiet one: outlined, or ghost beside ghost
+ * buttons. `emphasis: 'accept'` makes Reject quiet too. A policy that sets
+ * only `emphasis` is drawn filled.
+ */
 const policyConsentActions = function policyConsentActions(
 	appearance: PolicyAppearance
-): Theme['consentActions'] | undefined {
-	const mode =
-		appearance.buttonStyle === undefined
-			? undefined
-			: POLICY_BUTTON_STYLE_TO_MODE[appearance.buttonStyle];
-	const emphasizeAccept = appearance.emphasis === 'accept';
-	if (mode === undefined && !emphasizeAccept) {
+):
+	| Pick<
+			NonNullable<Theme['consentActions']>,
+			(typeof POLICY_ACTION_KEYS)[number]
+	  >
+	| undefined {
+	if (
+		appearance.buttonStyle === undefined &&
+		appearance.emphasis === undefined
+	) {
 		return undefined;
 	}
-	const actions: NonNullable<Theme['consentActions']> = {};
-	if (mode !== undefined) {
-		actions.default = { mode };
-	}
-	if (emphasizeAccept) {
-		// When the policy sets no buttonStyle, fill Accept so it stands out
-		// visually from neutral stroked Reject and primary stroked Customize.
-		actions.accept =
-			mode === undefined
-				? { mode: 'filled', variant: 'primary' }
-				: { variant: 'primary' };
-	}
-	return actions;
+	const buttonStyle = appearance.buttonStyle ?? 'filled';
+	const strong: ConsentActionStyle = {
+		mode: POLICY_BUTTON_STYLE_TO_MODE[buttonStyle],
+		variant: 'primary',
+	};
+	const quiet: ConsentActionStyle = {
+		mode: buttonStyle === 'ghost' ? 'ghost' : 'stroke',
+		variant: 'neutral',
+	};
+	return {
+		accept: strong,
+		customize: quiet,
+		dismiss: strong,
+		reject: appearance.emphasis === 'accept' ? quiet : strong,
+	};
 };
 
 /**
@@ -313,26 +335,49 @@ export const policyAppearanceToTheme = function policyAppearanceToTheme(
 	return Object.keys(theme).length > 0 ? theme : undefined;
 };
 
-const mergeAcceptAction = function mergeAcceptAction(
+/**
+ * One field of an action's look, with the site's own setting on top of the
+ * policy's. A value the site sets for the action or for every action wins. A
+ * value it sets for primary actions leaves the field out, so the site's
+ * primary look still applies wherever the action is primary.
+ */
+const mergePolicyField = function mergePolicyField<
+	Field extends keyof ConsentActionStyle,
+>(
 	hostActions: Theme['consentActions'] | undefined,
-	policyAccept: ConsentActionStyle
+	key: (typeof POLICY_ACTION_KEYS)[number],
+	field: Field,
+	policyValue: ConsentActionStyle[Field]
+): ConsentActionStyle[Field] {
+	const hostValue =
+		hostActions?.[key]?.[field] ?? hostActions?.default?.[field];
+	if (hostValue !== undefined) {
+		return hostValue;
+	}
+	return hostActions?.primary?.[field] === undefined ? policyValue : undefined;
+};
+
+/** One action's look: the site's settings over the policy's, field by field. */
+const mergePolicyAction = function mergePolicyAction(
+	hostActions: Theme['consentActions'] | undefined,
+	key: (typeof POLICY_ACTION_KEYS)[number],
+	policyStyle: ConsentActionStyle
 ): ConsentActionStyle {
-	const mode =
-		hostActions?.accept?.mode ??
-		hostActions?.default?.mode ??
-		policyAccept.mode;
-	const variant =
-		hostActions?.accept?.variant ??
-		hostActions?.default?.variant ??
-		policyAccept.variant;
-	const acceptStyle: ConsentActionStyle = {};
+	const style: ConsentActionStyle = {};
+	const mode = mergePolicyField(hostActions, key, 'mode', policyStyle.mode);
 	if (mode !== undefined) {
-		acceptStyle.mode = mode;
+		style.mode = mode;
 	}
+	const variant = mergePolicyField(
+		hostActions,
+		key,
+		'variant',
+		policyStyle.variant
+	);
 	if (variant !== undefined) {
-		acceptStyle.variant = variant;
+		style.variant = variant;
 	}
-	return acceptStyle;
+	return style;
 };
 
 /**
@@ -359,19 +404,15 @@ export const mergePolicyAppearanceTheme = function mergePolicyAppearanceTheme(
 	const mergedActions: NonNullable<Theme['consentActions']> = {
 		...hostActions,
 	};
-	if (
-		policyActions.default !== undefined ||
-		hostActions?.default !== undefined
-	) {
-		mergedActions.default = {
-			...policyActions.default,
-			...hostActions?.default,
-		};
-	}
-	if (policyActions.accept !== undefined) {
-		// Any mode or variant set on the site's `accept` or `default` beats the
-		// policy's `emphasis: 'accept'` fallback, field by field.
-		mergedActions.accept = mergeAcceptAction(hostActions, policyActions.accept);
+	for (const key of POLICY_ACTION_KEYS) {
+		const policyStyle = policyActions[key];
+		if (policyStyle === undefined) {
+			continue;
+		}
+		const merged = mergePolicyAction(hostActions, key, policyStyle);
+		if (Object.keys(merged).length > 0) {
+			mergedActions[key] = merged;
+		}
 	}
 	return {
 		...theme,

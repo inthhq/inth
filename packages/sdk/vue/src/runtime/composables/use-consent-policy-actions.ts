@@ -13,8 +13,8 @@ import { useConsentConfig } from './config';
 import { useResolvedPresentation } from './use-experiment';
 
 const DEFAULT_PROMPT_GROUPS: PresentationAction[][] = [
-	['reject', 'accept'],
 	['customize'],
+	['reject', 'accept'],
 ];
 const DEFAULT_PREFERENCES_GROUPS: PresentationAction[][] = [
 	['reject', 'accept'],
