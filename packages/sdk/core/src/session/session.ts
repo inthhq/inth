@@ -388,7 +388,7 @@ export interface GuardianActor {
  * A Close or Continue core accepted on this page load: the first layer it
  * put away (§4.3). Under an `onClose` (or `onContinue`) that records
  * nothing the envelope still owes that layer, so a surface reads this, not
- * the envelope, to end the prompt on screen.
+ * the envelope, to end the prompt on screen. A clear forgets it.
  */
 export interface SessionDismissal {
 	/** The policy (its hash) whose first layer was dismissed. */
@@ -943,7 +943,7 @@ interface Core {
 	timer: unknown;
 	/** A look at open acts another tab may have left is scheduled. */
 	watching: boolean;
-	/** The last dismissal core accepted on this page load (`ConsentSession.dismissed`). */
+	/** The last dismissal core accepted on this page load since the last clear (`ConsentSession.dismissed`). */
 	dismissed: SessionDismissal | null;
 	/** Non-restrictive acts the server refused as `stale-view` on this page load. */
 	staleRejections: number;
@@ -2441,6 +2441,8 @@ const resetSession = function resetSession(core: Core, clearGen: number): void {
 	core.localEffective.clear();
 	core.localReasons.clear();
 	core.mirrorPending = [];
+	// The person is asked again after a clear, on this page too.
+	core.dismissed = null;
 };
 
 /** Another tab's outbox or record writes join this tab's mirror (§3.7 rule 6). */
@@ -9172,7 +9174,8 @@ const confirmLift = async function confirmLift(
 /**
  * A Close or Continue: once core accepted it, the first layer `env` owed
  * is put away for this page load, whatever the act recorded (§4.3), and
- * subscribers hear of it. A refused or failed one changes nothing.
+ * subscribers hear of it. A refused or failed one changes nothing, nor does
+ * one a clear overtook.
  */
 const dismissing = async function dismissing(
 	core: Core,
@@ -9181,8 +9184,15 @@ const dismissing = async function dismissing(
 	result: Promise<PressResult>
 ): Promise<PressResult> {
 	const policy = core.view?.policy.hash;
+	const { resets } = core;
 	const out = await result;
-	if (out.ok && policy !== undefined && !isDisposed(core)) {
+	// A clear since the press forgot it: the person is asked again.
+	if (
+		out.ok &&
+		policy !== undefined &&
+		!isDisposed(core) &&
+		core.resets === resets
+	) {
 		core.dismissed = { firstLayer: env.firstLayer, how, policy };
 		notify(core);
 	}
