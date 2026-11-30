@@ -288,7 +288,8 @@ export const sameOptOutState = function sameOptOutState(
 };
 
 /**
- * Derive declared non-IAB vendors from the session's resolved services.
+ * Derive declared non-IAB vendors from the session's resolved services
+ * merged with code-declared vendors from `snapshot.vendors`.
  */
 export const resolveSessionDeclaredVendors =
 	function resolveSessionDeclaredVendors(
@@ -296,40 +297,50 @@ export const resolveSessionDeclaredVendors =
 		snapshot: ConsentSnapshot
 	): readonly ResolvedVendor[] {
 		const services = session?.view?.services;
+		const codeDeclared = snapshot.vendors?.declared ?? NO_VENDORS;
 		if (!services || services.length === 0) {
-			return snapshot.vendors?.declared ?? NO_VENDORS;
+			return codeDeclared;
 		}
-		return [...services]
-			.sort((left, right) => left.id.localeCompare(right.id))
-			.map((service) => {
-				const resolved: ResolvedVendor = {
-					category: service.purpose,
-					id: service.id,
-					name: service.vendor.name,
-					presentable: Boolean(
-						service.vendor.name && service.vendor.privacyPolicyUrl
-					),
-					source: 'manifest',
-				};
-				if (service.purpose === 'necessary') {
-					resolved.disabled = true;
-				}
-				if (service.vendor.legalName !== undefined) {
-					resolved.legalName = service.vendor.legalName;
-				}
-				if (service.vendor.privacyPolicyUrl !== undefined) {
-					resolved.privacyPolicyUrl = service.vendor.privacyPolicyUrl;
-				}
-				return resolved;
-			});
+		const byId = new Map<string, ResolvedVendor>();
+		for (const service of services) {
+			const resolved: ResolvedVendor = {
+				category: service.purpose,
+				id: service.id,
+				name: service.vendor.name,
+				presentable: Boolean(
+					service.vendor.name && service.vendor.privacyPolicyUrl
+				),
+				source: 'manifest',
+			};
+			if (service.purpose === 'necessary') {
+				resolved.disabled = true;
+			}
+			if (service.vendor.legalName !== undefined) {
+				resolved.legalName = service.vendor.legalName;
+			}
+			if (service.vendor.privacyPolicyUrl !== undefined) {
+				resolved.privacyPolicyUrl = service.vendor.privacyPolicyUrl;
+			}
+			byId.set(service.id, resolved);
+		}
+		for (const vendor of codeDeclared) {
+			if (!byId.has(vendor.id)) {
+				byId.set(vendor.id, vendor);
+			}
+		}
+		return [...byId.values()].sort((left, right) =>
+			left.id.localeCompare(right.id)
+		);
 	};
 
 const isOperationKey = (key: string): boolean => !key.startsWith('purpose:');
 
 /**
- * Derive explicit per-service vendor denials from the session state, or
- * `null` when no per-service decision has been recorded.
+ * Derive explicit per-service vendor denials from the session state and
+ * device-local code-vendor refusals, or `null` when no per-service decision
+ * has been recorded.
  */
+// oxlint-disable-next-line complexity -- Combines session operation decisions with device-local code-vendor refusals.
 export const resolveSessionVendorChoice = function resolveSessionVendorChoice(
 	session: ConsentSession | null,
 	snapshot: ConsentSnapshot
@@ -337,7 +348,7 @@ export const resolveSessionVendorChoice = function resolveSessionVendorChoice(
 	if (!session?.policy) {
 		return snapshot.vendorChoice;
 	}
-	const { state } = session;
+	const { policy, state } = session;
 	const opRefusals = state.refusals.filter((entry) =>
 		isOperationKey(entry.target)
 	);
@@ -351,17 +362,40 @@ export const resolveSessionVendorChoice = function resolveSessionVendorChoice(
 	const opClearedObjections = state.cleared.objections.filter((entry) =>
 		isOperationKey(entry.operation)
 	);
-	if (
-		opRefusals.length === 0 &&
-		opObjections.length === 0 &&
-		opGrants.length === 0 &&
-		opClearedRefusals.length === 0 &&
-		opClearedObjections.length === 0
-	) {
-		return null;
+	const isPolicyOwned = (id: string): boolean =>
+		session.gates.has(id) ||
+		policy.operations.some(
+			(op) => op.key === id || op.service === id || op.key.startsWith(`${id}/`)
+		);
+	const deviceRefused = (snapshot.refusedServices ?? []).filter(
+		(id) => !isPolicyOwned(id)
+	);
+	const hasSessionOps =
+		opRefusals.length > 0 ||
+		opObjections.length > 0 ||
+		opGrants.length > 0 ||
+		opClearedRefusals.length > 0 ||
+		opClearedObjections.length > 0;
+	if (!hasSessionOps) {
+		if (deviceRefused.length === 0) {
+			return null;
+		}
+		const sortedDeviceRefused = [...new Set(deviceRefused)].sort();
+		if (
+			snapshot.vendorChoice &&
+			sameStringArray(snapshot.vendorChoice.denied, sortedDeviceRefused)
+		) {
+			return snapshot.vendorChoice;
+		}
+		return Object.freeze({
+			confirmedAt: snapshot.vendorChoice?.confirmedAt ?? 0,
+			denied: Object.freeze(sortedDeviceRefused),
+			version: 1,
+		});
 	}
-	const deniedSet = new Set<string>();
-	let confirmedAt = 0;
+	const deniedSet = new Set<string>(deviceRefused);
+	let confirmedAt =
+		deviceRefused.length > 0 ? (snapshot.vendorChoice?.confirmedAt ?? 0) : 0;
 	const noteTime = (iso: string): void => {
 		const ms = parseInstantMs(iso);
 		if (ms !== null && ms > confirmedAt) {
@@ -456,9 +490,10 @@ export const isSessionIABPolicy = function isSessionIABPolicy(
 		return false;
 	}
 	const adapters =
-		'policy' in source
-			? source.policy?.adapters
-			: (source as { adapters?: readonly { kind: string }[] }).adapters;
+		('adapters' in source && Array.isArray(source.adapters)
+			? source.adapters
+			: undefined) ??
+		('policy' in source ? source.policy?.adapters : undefined);
 	return (
 		adapters?.some(
 			(adapter: { kind: string }) => adapter.kind === 'iab-tcf'

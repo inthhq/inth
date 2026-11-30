@@ -134,6 +134,12 @@ export type SurfaceAction =
 /** The control a synthesized Save button stands for; `session.save()` commits it. */
 export const SAVE_CONTROL = 'save';
 
+/** The synthesized settings Accept all control used once the first layer is answered. */
+export const ACCEPT_ALL_CONTROL = 'accept-all';
+
+/** The synthesized settings Reject all control used once the first layer is answered. */
+export const REJECT_ALL_CONTROL = 'reject-all';
+
 const ACTION_KINDS: Readonly<Record<string, SurfaceAction>> = {
 	'accept-all': 'accept',
 	acknowledge: 'dismiss',
@@ -353,6 +359,13 @@ export interface SurfaceActions {
 	readonly equal: SurfaceAction[];
 }
 
+const hasConsentSwitches = (env: SurfaceEnvelope): boolean =>
+	env.controls.some(
+		(c) =>
+			(c.kind === 'purpose-switch' || c.kind === 'operation-switch') &&
+			c.disabled !== true
+	);
+
 const groupsOf = function groupsOf(
 	env: SurfaceEnvelope,
 	layer: 'first' | 'settings'
@@ -387,6 +400,10 @@ const groupsOf = function groupsOf(
 	) {
 		controls.save = SAVE_CONTROL;
 	}
+	if (layer === 'settings' && hasConsentSwitches(env)) {
+		controls.accept ??= ACCEPT_ALL_CONTROL;
+		controls.reject ??= REJECT_ALL_CONTROL;
+	}
 	// Customize leads on its own, then reject and accept together, then the
 	// rest. A policy never sets the order.
 	const pair = (['reject', 'accept'] as const).filter((a) => controls[a]);
@@ -419,7 +436,11 @@ export const surfaceActions = function surfaceActions(
 			: (['save'] as const);
 	const primary = lead.find((a) => orderedActions.includes(a));
 	const equal = orderedActions.filter(
-		(a) => env.controls.find((c) => c.id === controls[a])?.weight === 'equal'
+		(a) =>
+			env.controls.find((c) => c.id === controls[a])?.weight === 'equal' ||
+			(layer === 'settings' &&
+				env.equalProminence &&
+				(a === 'accept' || a === 'reject'))
 	);
 	return {
 		actionGroups: groups,

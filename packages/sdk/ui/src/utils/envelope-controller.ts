@@ -15,11 +15,13 @@ import type { PolicyAppearance } from '../theme/policy-appearance';
 import { bindControl, createDomAdapter } from './envelope-binding';
 import type { BindingSession, SurfaceAdapter } from './envelope-binding';
 import {
+	ACCEPT_ALL_CONTROL,
 	carrierTargets,
 	controlInitiallyChecked,
 	createSurfaceText,
 	isPhoneWidth,
 	NOTICE_SLOTS,
+	REJECT_ALL_CONTROL,
 	renderedContainerOf,
 	resolveSurfaceLayout,
 	SAVE_CONTROL,
@@ -122,9 +124,50 @@ export type SurfaceWordingFormatter = (
 	lang: string
 ) => string;
 
+/** A code-declared vendor exposed alongside the schema-3 envelope. */
+export interface SurfaceCodeVendor {
+	readonly id: string;
+	readonly name?: string;
+	readonly description?: string;
+	readonly privacyPolicyUrl?: string;
+	readonly categories: readonly string[];
+	readonly disabled?: boolean;
+	readonly presentable: boolean;
+	readonly source: 'config' | 'manifest' | 'script';
+}
+
+/** Atomic commit/rollback handle for device-local code-vendor refusal saves. */
+export interface SurfaceCodeVendorsTransaction {
+	readonly commit: () => void;
+	readonly rollback: () => void;
+}
+
+/** Code-declared vendor overlay attached by the session kernel. */
+export interface SurfaceCodeVendorsController {
+	readonly declared: readonly SurfaceCodeVendor[];
+	readonly refused: readonly string[];
+	readonly prepareSave: (
+		decisions: ReadonlyMap<string, boolean>,
+		options?: { readonly actionAt?: number }
+	) => SurfaceCodeVendorsTransaction;
+	readonly prepareClear: () => SurfaceCodeVendorsTransaction;
+	readonly subscribe: (listener: () => void) => () => void;
+}
+
 /** The contract-2 session members the controller uses. */
 export interface ControllerSession extends BindingSession {
 	readonly envelope: SurfaceEnvelope | null;
+	/** Code-declared vendor overlay attached by the session kernel, if any. */
+	readonly codeVendors?: SurfaceCodeVendorsController;
+	/** Active policy gates, used to avoid rendering code-vendor switches for policy-owned services. */
+	readonly gates?: ReadonlyMap<string, unknown>;
+	/** Active resolved policy operations, used to exclude policy-owned services from code-vendor switches. */
+	readonly policy?: {
+		readonly operations?: readonly {
+			readonly key: string;
+			readonly service?: string;
+		}[];
+	} | null;
 	/**
 	 * True while the session waits for the first answer about a visitor it
 	 * holds no record of; its envelope then knows no grant of theirs.
@@ -150,6 +193,7 @@ export interface ControllerSession extends BindingSession {
 		readonly legalLinks: Readonly<Record<string, string>>;
 		/** The site's services (`/init`), for each vendor's privacy policy link. */
 		readonly services?: readonly {
+			readonly id?: string;
 			readonly operations: readonly string[];
 			readonly vendor: { readonly privacyPolicyUrl?: string };
 		}[];
@@ -421,6 +465,11 @@ export interface SurfaceState {
 	readonly blocking: boolean;
 	readonly rows: readonly SurfaceRow[];
 	readonly rowViews: readonly SurfaceRowView[];
+	/** Code-declared vendors under `necessary` when the envelope has no `purpose:necessary` switch. */
+	readonly necessaryCodeVendors?: readonly {
+		readonly control: SurfaceControl;
+		readonly rowView: SurfaceRowView;
+	}[];
 	readonly links: SurfaceLinks | null;
 	/**
 	 * The links required on every page, whatever surface the host mounts
@@ -568,6 +617,66 @@ export const FIRST_PAINT_WIDTH = 1024;
 
 const ANSWERS_FIRST_LAYER = new Set(['accept-all', 'reject-all']);
 const PRESSES_AT_ONCE = new Set(['objection-switch', 'consent-step']);
+const CODE_VENDOR_CONTROL_PREFIX = 'code-vendor:';
+export const CODE_VENDOR_SWITCH_KIND = 'code-vendor-switch';
+
+const codeVendorControlId = (vendorId: string, purpose: string): string =>
+	`${CODE_VENDOR_CONTROL_PREFIX}${vendorId}@${purpose}`;
+
+const parseCodeVendorControlId = (
+	id: string
+): { readonly purpose: string; readonly vendorId: string } | null => {
+	if (!id.startsWith(CODE_VENDOR_CONTROL_PREFIX)) {
+		return null;
+	}
+	const rest = id.slice(CODE_VENDOR_CONTROL_PREFIX.length);
+	const sep = rest.lastIndexOf('@');
+	if (sep <= 0 || sep === rest.length - 1) {
+		return null;
+	}
+	return {
+		purpose: rest.slice(sep + 1),
+		vendorId: rest.slice(0, sep),
+	};
+};
+
+const policyOperationIdsOf = (env: SurfaceEnvelope): Set<string> => {
+	const ids = new Set<string>();
+	for (const control of env.controls) {
+		if (
+			control.kind === 'operation-switch' ||
+			control.kind === 'objection-switch'
+		) {
+			if (control.operation !== undefined) {
+				ids.add(control.operation);
+			}
+			if (control.vendor) {
+				ids.add(control.vendor);
+			}
+		}
+	}
+	return ids;
+};
+
+const syntheticCodeVendorControl = (
+	vendor: SurfaceCodeVendor,
+	purpose: string,
+	parentId: string | undefined,
+	refused: boolean
+): SurfaceControl => ({
+	disabled: vendor.disabled === true || purpose === 'necessary',
+	group: 'settings',
+	id: codeVendorControlId(vendor.id, purpose),
+	kind: CODE_VENDOR_SWITCH_KIND,
+	layer: 'settings',
+	locked: false,
+	operation: vendor.id,
+	parent: parentId,
+	purposes: [purpose],
+	required: false,
+	value: !refused,
+	vendor: vendor.id,
+});
 
 /** What the draft edit `id` made in `seen` no longer matches in `now`. */
 const changedSince = function changedSince(
@@ -733,6 +842,8 @@ export const createSurfaceController = function createSurfaceController(
 	const delivered = new Set<string>();
 	const reported = new Set<string>();
 	const draft = new Map<string, boolean>();
+	const codeVendorDraft = new Map<string, boolean>();
+	const codeVendorStagedAt = new Map<string, number>();
 	let draftView: SurfaceView | null = null;
 	let width = options.viewportWidth ?? FIRST_PAINT_WIDTH;
 	warnIgnoredPresentation(options.presentation);
@@ -765,7 +876,11 @@ export const createSurfaceController = function createSurfaceController(
 	let cached: SurfaceState | null = null;
 	let cachedFrom: {
 		awaiting: boolean;
+		codeRefused: unknown;
+		codeVendors: unknown;
 		envelope: unknown;
+		gates: unknown;
+		policy: unknown;
 		dismissed: unknown;
 		staleRejections: number;
 		view: unknown;
@@ -822,16 +937,55 @@ export const createSurfaceController = function createSurfaceController(
 			onMissing
 		);
 
-	const viewOf = (env: SurfaceEnvelope, text: SurfaceText): SurfaceView => ({
-		authority: session.subjectId ?? null,
-		capture: session.capture(),
-		container: env.container,
-		envelope: env,
-		language: text.language,
-		policy: session.view?.policy.hash,
-		revision: env.controls[0]?.viewRevision,
-		wording: session.view?.wording?.templateSet,
-	});
+	const viewSessionViews = new WeakMap<
+		SurfaceView,
+		ControllerSession['view']
+	>();
+
+	const viewOf = (env: SurfaceEnvelope, text: SurfaceText): SurfaceView => {
+		const result: SurfaceView = {
+			authority: session.subjectId ?? null,
+			capture: session.capture(),
+			container: env.container,
+			envelope: env,
+			language: text.language,
+			policy: session.view?.policy.hash,
+			revision: env.controls[0]?.viewRevision,
+			wording: session.view?.wording?.templateSet,
+		};
+		viewSessionViews.set(result, session.view);
+		return result;
+	};
+
+	const isViewCurrent = (shownIn: SurfaceView | null | undefined): boolean => {
+		if (!shownIn || !session.envelope || !session.view) {
+			return false;
+		}
+		if (
+			viewSessionViews.has(shownIn) &&
+			viewSessionViews.get(shownIn) !== session.view
+		) {
+			return false;
+		}
+		if (
+			shownIn.envelope !== session.envelope ||
+			shownIn.envelope.hash !== session.envelope.hash ||
+			shownIn.policy !== session.view.policy.hash ||
+			shownIn.authority !== (session.subjectId ?? null) ||
+			shownIn.revision !== session.envelope.controls[0]?.viewRevision ||
+			shownIn.wording !== session.view.wording?.templateSet
+		) {
+			return false;
+		}
+		if (
+			shownIn.capture &&
+			(shownIn.capture.envelope !== session.envelope ||
+				shownIn.capture.envelope.hash !== session.envelope.hash)
+		) {
+			return false;
+		}
+		return true;
+	};
 
 	/** The layout `env` renders with: its own container, edge style and blocking, within the policy's limits. */
 	const layoutOf = (env: SurfaceEnvelope): SurfaceLayout =>
@@ -1000,6 +1154,8 @@ export const createSurfaceController = function createSurfaceController(
 		if (banner.matches('open')) {
 			draft.clear();
 			stagedAt.clear();
+			codeVendorDraft.clear();
+			codeVendorStagedAt.clear();
 			draftView = null;
 			staleNote = false;
 		}
@@ -1095,15 +1251,193 @@ export const createSurfaceController = function createSurfaceController(
 		};
 	};
 
+	const refusedSetOf = (): Set<string> => {
+		const refused = session.codeVendors?.refused;
+		return refused && refused.length > 0 ? new Set(refused) : new Set<string>();
+	};
+
+	const isPolicyOwnedVendor = (
+		vendorId: string,
+		covered: ReadonlySet<string>
+	): boolean =>
+		covered.has(vendorId) ||
+		session.gates?.has(vendorId) === true ||
+		session.policy?.operations?.some(
+			(op) =>
+				op.key === vendorId ||
+				op.service === vendorId ||
+				op.key.startsWith(`${vendorId}/`)
+		) === true ||
+		session.view?.services?.some(
+			(svc) =>
+				svc.id === vendorId ||
+				svc.operations.some(
+					(op) => op === vendorId || op.startsWith(`${vendorId}/`)
+				)
+		) === true;
+
+	const eligibleCodeVendors = (
+		env: SurfaceEnvelope | null
+	): readonly SurfaceCodeVendor[] => {
+		const declared = session.codeVendors?.declared;
+		if (!env || !declared || declared.length === 0) {
+			return [];
+		}
+		const covered = policyOperationIdsOf(env);
+		return declared.filter(
+			(vendor) => !isPolicyOwnedVendor(vendor.id, covered)
+		);
+	};
+
+	const checkedPurposesOf = (rows: readonly SurfaceRow[]): Set<string> =>
+		new Set(
+			rows.flatMap((row) => {
+				const purpose =
+					row.control.kind === 'purpose-switch'
+						? row.control.purposes?.[0]
+						: undefined;
+				return purpose !== undefined && row.checked ? [purpose] : [];
+			})
+		);
+
+	const activeCodeVendorDecisions = (
+		codeVendorsById: ReadonlyMap<string, SurfaceCodeVendor>,
+		checkedPurposes: ReadonlySet<string>,
+		refusedSet: ReadonlySet<string>
+	): Map<string, boolean> => {
+		const decisions = new Map<string, boolean>();
+		for (const [id, value] of codeVendorDraft) {
+			const vendor = codeVendorsById.get(id);
+			if (!vendor || vendor.disabled === true) {
+				continue;
+			}
+			if (value === !refusedSet.has(id)) {
+				continue;
+			}
+			if (!vendor.categories.some((purpose) => checkedPurposes.has(purpose))) {
+				continue;
+			}
+			decisions.set(id, value);
+		}
+		return decisions;
+	};
+
+	const codeVendorGranted = (
+		vendor: SurfaceCodeVendor,
+		refusedSet: ReadonlySet<string>
+	): boolean => {
+		if (vendor.disabled === true) {
+			return true;
+		}
+		const staged = codeVendorDraft.get(vendor.id);
+		return staged === undefined ? !refusedSet.has(vendor.id) : staged;
+	};
+
+	const rowsWithCodeVendors = (
+		env: SurfaceEnvelope | null,
+		codeVendors: readonly SurfaceCodeVendor[],
+		refusedSet: ReadonlySet<string>
+	): SurfaceRow[] => {
+		const baseRows = env ? surfaceRows(env, draft) : [];
+		if (codeVendors.length === 0) {
+			return baseRows;
+		}
+		return baseRows.map((row) => {
+			const purpose =
+				row.control.kind === 'purpose-switch'
+					? row.control.purposes?.[0]
+					: undefined;
+			if (purpose === undefined) {
+				return row;
+			}
+			const matching = codeVendors.filter((vendor) =>
+				vendor.categories.includes(purpose)
+			);
+			if (matching.length === 0) {
+				return row;
+			}
+			const parentActive =
+				row.checked ||
+				((draft.get(row.control.id) ?? controlInitiallyChecked(row.control)) &&
+					matching.some(
+						(vendor) =>
+							vendor.disabled !== true && codeVendorGranted(vendor, refusedSet)
+					));
+			const extra = matching.map((vendor): SurfaceRow => {
+				const control = syntheticCodeVendorControl(
+					vendor,
+					purpose,
+					row.control.id,
+					refusedSet.has(vendor.id)
+				);
+				const disabled = control.disabled === true;
+				const checked = disabled
+					? true
+					: parentActive && codeVendorGranted(vendor, refusedSet);
+				return {
+					checked,
+					children: [],
+					control,
+					disabled,
+					needsGuardian: false,
+					unanswered: false,
+				};
+			});
+			return {
+				...row,
+				checked: parentActive,
+				children: [...row.children, ...extra],
+			};
+		});
+	};
+
+	const codeVendorRowView = (
+		text: SurfaceText,
+		vendor: SurfaceCodeVendor,
+		control: SurfaceControl,
+		checked: boolean,
+		disabled: boolean
+	): SurfaceRowView => ({
+		checked,
+		children: [],
+		description: vendor.description,
+		descriptionLang: undefined,
+		disabled,
+		id: control.id,
+		kind: control.kind,
+		lang: text.language,
+		note: vendor.description,
+		noteLang: undefined,
+		title: vendor.name ?? vendor.id,
+	});
+
 	const rowView = function rowView(
 		text: SurfaceText,
-		row: SurfaceRow
+		row: SurfaceRow,
+		codeVendorsById?: ReadonlyMap<string, SurfaceCodeVendor>
 	): SurfaceRowView {
 		const { control } = row;
+		if (
+			control.kind === CODE_VENDOR_SWITCH_KIND &&
+			control.operation !== undefined
+		) {
+			const vendor = codeVendorsById?.get(control.operation);
+			if (vendor) {
+				return codeVendorRowView(
+					text,
+					vendor,
+					control,
+					row.checked,
+					row.disabled
+				);
+			}
+		}
 		return {
 			...labelled(text, control),
 			checked: row.checked,
-			children: row.children.map((child) => rowView(text, child)),
+			children: row.children.map((child) =>
+				rowView(text, child, codeVendorsById)
+			),
 			disabled: row.disabled,
 		};
 	};
@@ -1193,7 +1527,35 @@ export const createSurfaceController = function createSurfaceController(
 			}
 		}
 		const links = env ? surfaceLinks(env) : null;
-		const rows = env ? surfaceRows(env, draft) : [];
+		const codeVendors = eligibleCodeVendors(env);
+		const codeVendorsById = new Map(
+			codeVendors.map((vendor) => [vendor.id, vendor])
+		);
+		const refusedSet = refusedSetOf();
+		const rows = rowsWithCodeVendors(env, codeVendors, refusedSet);
+		const hasNecessaryRow = rows.some(
+			(row) =>
+				row.control.kind === 'purpose-switch' &&
+				row.control.purposes?.[0] === 'necessary'
+		);
+		const necessaryCodeVendors =
+			!hasNecessaryRow && codeVendors.length > 0
+				? codeVendors
+						.filter((vendor) => vendor.categories.includes('necessary'))
+						.map((vendor) => {
+							const control = syntheticCodeVendorControl(
+								vendor,
+								'necessary',
+								undefined,
+								false
+							);
+							return {
+								control,
+								rowView: codeVendorRowView(text, vendor, control, true, true),
+							};
+						})
+				: [];
+		const checkedPurposes = checkedPurposesOf(rows);
 		const legal = session.view?.legalLinks ?? {};
 		const carriers = env
 			? carriersOf(
@@ -1233,7 +1595,10 @@ export const createSurfaceController = function createSurfaceController(
 					),
 				}
 			: null;
-		const dirty =
+		const hasCodeVendorChanges =
+			activeCodeVendorDecisions(codeVendorsById, checkedPurposes, refusedSet)
+				.size > 0;
+		const envelopeDirty =
 			(env?.controls.some(
 				(c) =>
 					c.disabled !== true &&
@@ -1247,14 +1612,30 @@ export const createSurfaceController = function createSurfaceController(
 					control !== undefined && value !== controlInitiallyChecked(control)
 				);
 			});
-		const canSave =
+		const dirty = envelopeDirty || hasCodeVendorChanges;
+		const sessionCanSave =
 			session.canSave === undefined
-				? dirty
+				? envelopeDirty
 				: session.canSave({
 						draft,
 						view: (draftView ?? view)?.capture ?? undefined,
 					});
+		const canSave = sessionCanSave || hasCodeVendorChanges;
 		const rightEntries = rightEntriesOf(text, links);
+		const vendorPolicies: Record<string, string> = {};
+		for (const vendor of codeVendors) {
+			if (vendor.privacyPolicyUrl) {
+				vendorPolicies[vendor.id] = vendor.privacyPolicyUrl;
+			}
+		}
+		for (const service of session.view?.services ?? []) {
+			const url = service.vendor.privacyPolicyUrl;
+			if (url) {
+				for (const operation of service.operations) {
+					vendorPolicies[operation] = url;
+				}
+			}
+		}
 		return {
 			// oxlint-disable-next-line no-use-before-define -- As above.
 			actions: makeActions('settings', () => view, 'dialog'),
@@ -1280,6 +1661,8 @@ export const createSurfaceController = function createSurfaceController(
 			layout,
 			liftText: slots['control.lift'],
 			links,
+			necessaryCodeVendors:
+				necessaryCodeVendors.length > 0 ? necessaryCodeVendors : undefined,
 			noticeHref:
 				(links?.noticeAtCollection && legal[links.noticeAtCollection.id]) ??
 				legal.privacyPolicy ??
@@ -1301,7 +1684,7 @@ export const createSurfaceController = function createSurfaceController(
 			},
 			rightEntries,
 			rowViews: [
-				...rows.map((row) => rowView(text, row)),
+				...rows.map((row) => rowView(text, row, codeVendorsById)),
 				...(links?.objections ?? []).map((c) => ({
 					...labelled(text, c),
 					checked: c.value === true,
@@ -1315,51 +1698,55 @@ export const createSurfaceController = function createSurfaceController(
 			staleNote: staleNote ? slots['note.stale-view'] : undefined,
 			text,
 			title: shown?.title?.text,
-			vendorPolicies: Object.fromEntries(
-				(session.view?.services ?? []).flatMap((service) => {
-					const url = service.vendor.privacyPolicyUrl;
-					return url
-						? service.operations.map((operation) => [operation, url])
-						: [];
-				})
-			),
+			vendorPolicies,
 			view,
 		};
 	};
 
 	const liftsKey = () => session.pendingLifts.map((p) => p.requestId).join(' ');
 
+	const sameStateInputs = (
+		left: NonNullable<typeof cachedFrom>,
+		right: NonNullable<typeof cachedFrom>
+	): boolean =>
+		left.awaiting === right.awaiting &&
+		left.codeRefused === right.codeRefused &&
+		left.codeVendors === right.codeVendors &&
+		left.envelope === right.envelope &&
+		left.gates === right.gates &&
+		left.policy === right.policy &&
+		left.dismissed === right.dismissed &&
+		left.staleRejections === right.staleRejections &&
+		left.view === right.view &&
+		left.local === right.local &&
+		left.lifts === right.lifts;
+
 	// The same envelope, view and local state give the same state object,
 	// subscribed or not, so a framework can compare snapshots by identity.
 	const getState = (): SurfaceState => {
-		const { envelope, view } = session;
-		const dismissed = session.dismissed ?? null;
-		const staleRejections = session.staleRejections ?? 0;
-		// The end of the wait opens a held banner with no other change.
-		const awaiting = session.awaitingFirstState === true;
+		const { envelope, gates, policy, view } = session;
+		const nextFrom: NonNullable<typeof cachedFrom> = {
+			awaiting: session.awaitingFirstState === true,
+			codeRefused: session.codeVendors?.refused,
+			codeVendors: session.codeVendors?.declared,
+			dismissed: session.dismissed ?? null,
+			envelope,
+			gates,
+			lifts: confirm ? liftsKey() : '',
+			local,
+			policy,
+			staleRejections: session.staleRejections ?? 0,
+			view,
+		};
 		if (
 			cached === null ||
-			cachedFrom?.awaiting !== awaiting ||
-			cachedFrom.envelope !== envelope ||
-			cachedFrom.dismissed !== dismissed ||
-			cachedFrom.staleRejections !== staleRejections ||
-			cachedFrom.view !== view ||
-			cachedFrom.local !== local ||
-			cachedFrom.lifts !== (confirm ? liftsKey() : '')
+			cachedFrom === null ||
+			!sameStateInputs(cachedFrom, nextFrom)
 		) {
 			// Keyed before the state is built: a lift that expires while it is
 			// built leaves a key that is behind, so the next read builds again.
-			const lifts = confirm ? liftsKey() : '';
 			cached = compute();
-			cachedFrom = {
-				awaiting,
-				dismissed,
-				envelope,
-				lifts,
-				local,
-				staleRejections,
-				view,
-			};
+			cachedFrom = nextFrom;
 			for (const error of cached.errors) {
 				if (!reported.has(error)) {
 					reported.add(error);
@@ -1584,9 +1971,11 @@ export const createSurfaceController = function createSurfaceController(
 	};
 
 	const discardDraft = function discardDraft(): void {
-		if (draft.size > 0 || draftView || staleNote) {
+		if (draft.size > 0 || codeVendorDraft.size > 0 || draftView || staleNote) {
 			draft.clear();
 			stagedAt.clear();
+			codeVendorDraft.clear();
+			codeVendorStagedAt.clear();
 			draftView = null;
 			staleNote = false;
 			notify();
@@ -1602,7 +1991,14 @@ export const createSurfaceController = function createSurfaceController(
 				dropped = true;
 			}
 		}
-		if (draft.size === 0) {
+		for (const [id, at] of codeVendorStagedAt) {
+			if (at <= pressedAt) {
+				codeVendorDraft.delete(id);
+				codeVendorStagedAt.delete(id);
+				dropped = true;
+			}
+		}
+		if (draft.size === 0 && codeVendorDraft.size === 0) {
 			discardDraft();
 		} else if (dropped) {
 			const [first] = [...stagedAt.values()].sort((a, b) => a.at - b.at);
@@ -1628,19 +2024,135 @@ export const createSurfaceController = function createSurfaceController(
 		return !disposed;
 	};
 
-	const save = function save(
+	const save = async function save(
 		source: SurfaceSource,
 		view: SurfaceView | null | undefined
 	): Promise<SurfacePressResult> {
-		// The draft keeps the view of its first edit; a retry sends the same,
-		// until core refuses it as stale and the draft is rebased.
-		return settled(
-			session.save({
-				...stamp(draftView ?? view),
-				draft: new Map(draft),
-				source,
-			})
+		const targetView = draftView ?? view;
+		const saveEnv = targetView?.envelope ?? session.envelope;
+		const codeVendors = eligibleCodeVendors(saveEnv);
+		const codeVendorsById = new Map(
+			codeVendors.map((vendor) => [vendor.id, vendor])
 		);
+		const saveRows = rowsWithCodeVendors(saveEnv, codeVendors, refusedSetOf());
+		const codeDecisions = activeCodeVendorDecisions(
+			codeVendorsById,
+			checkedPurposesOf(saveRows),
+			refusedSetOf()
+		);
+		const hasEnvelopeWork =
+			draft.size > 0 ||
+			(session.canSave !== undefined &&
+				session.canSave({
+					draft,
+					view: targetView?.capture ?? undefined,
+				}));
+		const prepared =
+			codeDecisions.size > 0 && session.codeVendors
+				? session.codeVendors.prepareSave(codeDecisions)
+				: null;
+		if (!hasEnvelopeWork && prepared) {
+			if (targetView && session.envelope && !isViewCurrent(targetView)) {
+				prepared.rollback();
+				return settled(
+					Promise.resolve<SurfacePressResult>({
+						ok: false,
+						reason: 'stale-view',
+					})
+				);
+			}
+			prepared.commit();
+			return { ok: true };
+		}
+		let committed = false;
+		try {
+			// The draft keeps the view of its first edit; a retry sends the same,
+			// until core refuses it as stale and the draft is rebased.
+			const result = await settled(
+				session.save({
+					...stamp(targetView),
+					draft: new Map(draft),
+					source,
+				})
+			);
+			if (result.ok) {
+				prepared?.commit();
+				committed = true;
+			}
+			return result;
+		} finally {
+			if (!committed) {
+				prepared?.rollback();
+			}
+		}
+	};
+
+	const buildBulkDraft = (
+		shownIn: SurfaceView | null | undefined,
+		value: boolean
+	): Map<string, boolean> => {
+		const bulkDraft = new Map<string, boolean>();
+		for (const c of shownIn?.envelope.controls ?? []) {
+			if (
+				(c.kind === 'purpose-switch' || c.kind === 'operation-switch') &&
+				c.disabled !== true
+			) {
+				bulkDraft.set(c.id, value);
+			}
+		}
+		return bulkDraft;
+	};
+
+	const bulkSaveSettings = async function bulkSaveSettings(
+		value: boolean,
+		source: SurfaceSource,
+		view: SurfaceView | null | undefined,
+		actionAt?: number
+	): Promise<SurfacePressResult> {
+		const shownIn = view ?? getState().view;
+		const bulkDraft = buildBulkDraft(shownIn, value);
+		const viewIsCurrent = isViewCurrent(shownIn);
+		if (shownIn && session.envelope && !viewIsCurrent) {
+			return settled(
+				Promise.resolve<SurfacePressResult>({
+					ok: false,
+					reason: 'stale-view',
+				})
+			);
+		}
+		const prepared = session.codeVendors?.prepareClear() ?? null;
+		const hasEnvelopeWork =
+			session.canSave === undefined
+				? bulkDraft.size > 0
+				: session.canSave({
+						draft: bulkDraft,
+						view: shownIn?.capture ?? undefined,
+					});
+		if (!hasEnvelopeWork && viewIsCurrent) {
+			prepared?.commit();
+			return { ok: true };
+		}
+		const saveOptions: SurfaceSaveOptions = {
+			...stamp(shownIn),
+			draft: bulkDraft,
+			source,
+		};
+		if (actionAt !== undefined) {
+			saveOptions.actionAt = actionAt;
+		}
+		let committed = false;
+		try {
+			const result = await settled(session.save(saveOptions));
+			if (result.ok) {
+				prepared?.commit();
+				committed = true;
+			}
+			return result;
+		} finally {
+			if (!committed) {
+				prepared?.rollback();
+			}
+		}
 	};
 
 	// Acknowledge and close only end the prompt (§4.6): once delivery has
@@ -1671,7 +2183,14 @@ export const createSurfaceController = function createSurfaceController(
 				dropped = true;
 			}
 		}
-		if (draft.size === 0) {
+		for (const [id, at] of codeVendorStagedAt) {
+			if (at <= pressedAt) {
+				codeVendorDraft.delete(id);
+				codeVendorStagedAt.delete(id);
+				dropped = true;
+			}
+		}
+		if (draft.size === 0 && codeVendorDraft.size === 0) {
 			discardDraft();
 		} else if (dropped) {
 			// What is left keeps the view it was staged in (the earliest, as
@@ -1693,6 +2212,28 @@ export const createSurfaceController = function createSurfaceController(
 
 	const sourceOf = (layer: 'first' | 'settings'): SurfaceSource =>
 		layer === 'first' ? 'banner' : 'dialog';
+
+	const actOnSettings = (
+		action: SurfaceAction,
+		id: string,
+		host: SurfaceHost,
+		view: SurfaceView | null | undefined,
+		state: SurfaceState,
+		source: SurfaceSource,
+		actionAt: number | undefined
+	): Promise<boolean> => {
+		const shownIn = view ?? state.view;
+		const inEnvelope =
+			shownIn?.envelope.controls.some((c) => c.id === id) === true;
+		if (!inEnvelope && (action === 'accept' || action === 'reject')) {
+			return settle(
+				bulkSaveSettings(action === 'accept', source, view, actionAt),
+				host
+			);
+		}
+		const at = actionAt === undefined ? {} : { actionAt };
+		return settle(press(id, { source, ...at }, view), host);
+	};
 
 	/**
 	 * A footer action. Everything up to core's answer runs at once, as the
@@ -1741,7 +2282,7 @@ export const createSurfaceController = function createSurfaceController(
 			return false;
 		}
 		if (layer === 'settings') {
-			return settle(press(id, { source, ...at }, view), host);
+			return actOnSettings(action, id, host, view, state, source, actionAt);
 		}
 		const result = await press(id, { source, ...at }, view);
 		return result.ok && !disposed;
@@ -1834,6 +2375,43 @@ export const createSurfaceController = function createSurfaceController(
 		);
 	};
 
+	const stageCodeVendorValue = (
+		vendorId: string,
+		value: boolean,
+		refusedSet: ReadonlySet<string>
+	): void => {
+		const initial = !refusedSet.has(vendorId);
+		if (value === initial) {
+			codeVendorDraft.delete(vendorId);
+			codeVendorStagedAt.delete(vendorId);
+			return;
+		}
+		codeVendorDraft.set(vendorId, value);
+		codeVendorStagedAt.set(vendorId, edits);
+	};
+
+	const stageSingleControl = (
+		controlId: string,
+		value: boolean,
+		controls: readonly SurfaceControl[],
+		shownIn: SurfaceView
+	): void => {
+		const entry = controls.find((item) => item.id === controlId);
+		const initial = entry ? controlInitiallyChecked(entry) : undefined;
+		if (initial !== undefined && value === initial && draft.has(controlId)) {
+			draft.delete(controlId);
+			stagedAt.delete(controlId);
+			if (draft.size === 0) {
+				draftView = null;
+			}
+			return;
+		}
+		draftView ??= shownIn;
+		draft.set(controlId, value);
+		stagedAt.set(controlId, { at: edits, view: shownIn });
+	};
+
+	// oxlint-disable-next-line complexity -- Handles envelope switches and code-declared vendor switches together.
 	const toggle = function toggle(
 		control: string,
 		value: boolean,
@@ -1842,6 +2420,101 @@ export const createSurfaceController = function createSurfaceController(
 	): void {
 		const shownIn = view ?? getState().view;
 		const controls = shownIn?.envelope.controls ?? [];
+		const parsedCodeVendor = parseCodeVendorControlId(control);
+		if (parsedCodeVendor !== null) {
+			if (!shownIn) {
+				return;
+			}
+			const eligible = eligibleCodeVendors(shownIn.envelope);
+			const vendor = eligible.find(
+				(item) => item.id === parsedCodeVendor.vendorId
+			);
+			if (
+				!vendor ||
+				vendor.disabled === true ||
+				parsedCodeVendor.purpose === 'necessary'
+			) {
+				return;
+			}
+			const parentControl = controls.find(
+				(c) =>
+					c.kind === 'purpose-switch' &&
+					c.purposes?.[0] === parsedCodeVendor.purpose
+			);
+			if (!parentControl) {
+				return;
+			}
+			const currentRows = getState().rows;
+			const parentRow = currentRows.find(
+				(r) => r.control.id === parentControl.id
+			);
+			const parentChecked = parentRow?.checked ?? false;
+			const refusedSet = refusedSetOf();
+			const siblings = eligible.filter(
+				(item) =>
+					item.disabled !== true &&
+					item.categories.includes(parsedCodeVendor.purpose)
+			);
+			if (!parentChecked) {
+				if (!value) {
+					return;
+				}
+				edits += 1;
+				if (parentControl.disabled !== true) {
+					stageSingleControl(parentControl.id, true, controls, shownIn);
+					for (const child of parentRow?.children ?? []) {
+						if (
+							child.control.kind === 'operation-switch' &&
+							!child.disabled &&
+							!child.checked &&
+							!draft.has(child.control.id)
+						) {
+							stageSingleControl(child.control.id, false, controls, shownIn);
+						}
+					}
+				}
+				for (const sib of siblings) {
+					stageCodeVendorValue(sib.id, sib.id === vendor.id, refusedSet);
+				}
+				notify();
+				return;
+			}
+			edits += 1;
+			stageCodeVendorValue(vendor.id, value, refusedSet);
+			const anyPolicyChildOn = (parentRow?.children ?? []).some(
+				(child) =>
+					child.control.kind === 'operation-switch' &&
+					!child.disabled &&
+					child.checked
+			);
+			const anyCodeChildOn = siblings.some((sib) =>
+				codeVendorGranted(sib, refusedSet)
+			);
+			if (
+				!anyPolicyChildOn &&
+				!anyCodeChildOn &&
+				parentControl.disabled !== true
+			) {
+				for (const c of controls) {
+					if (
+						c.kind === 'operation-switch' &&
+						c.parent === parentControl.id &&
+						c.disabled !== true &&
+						draft.get(c.id) === false &&
+						controlInitiallyChecked(c) === false
+					) {
+						draft.delete(c.id);
+						stagedAt.delete(c.id);
+					}
+				}
+				stageSingleControl(parentControl.id, false, controls, shownIn);
+				if (draft.size === 0) {
+					draftView = null;
+				}
+			}
+			notify();
+			return;
+		}
 		const toggled = controls.find((c) => c.id === control);
 		if (toggled !== undefined && PRESSES_AT_ONCE.has(toggled.kind)) {
 			void press(control, { source, value }, shownIn);
@@ -1862,6 +2535,8 @@ export const createSurfaceController = function createSurfaceController(
 				: [control];
 		// Toggling a purpose switch supersedes any earlier per-operation child
 		// overrides staged under it so children inherit the parent's new value.
+		// Saved code-vendor refusals are preserved; only unsaved staged edits
+		// under this purpose are cleared.
 		if (toggled?.kind === 'purpose-switch') {
 			for (const c of controls) {
 				if (
@@ -1871,6 +2546,21 @@ export const createSurfaceController = function createSurfaceController(
 				) {
 					draft.delete(c.id);
 					stagedAt.delete(c.id);
+				}
+			}
+			const purpose = toggled.purposes?.[0];
+			if (purpose !== undefined && shownIn) {
+				const otherCheckedPurposes = checkedPurposesOf(getState().rows);
+				otherCheckedPurposes.delete(purpose);
+				for (const vendor of eligibleCodeVendors(shownIn.envelope)) {
+					if (
+						vendor.disabled !== true &&
+						vendor.categories.includes(purpose) &&
+						!vendor.categories.some((p) => otherCheckedPurposes.has(p))
+					) {
+						codeVendorDraft.delete(vendor.id);
+						codeVendorStagedAt.delete(vendor.id);
+					}
 				}
 			}
 		}
@@ -1994,7 +2684,17 @@ export const createSurfaceController = function createSurfaceController(
 		act: live((action, layer, host, view, source) => {
 			void actNow(action, layer, host, view, source ?? sourceOf(layer));
 		}),
-		bind: (control, element) => bindControl(session, control, element),
+		bind: (control, element) => {
+			if (
+				control.startsWith(CODE_VENDOR_CONTROL_PREFIX) ||
+				((control === ACCEPT_ALL_CONTROL || control === REJECT_ALL_CONTROL) &&
+					session.envelope?.controls.some((c) => c.id === control) !== true)
+			) {
+				element.setAttribute('data-inth-control', control);
+				return () => undefined;
+			}
+			return bindControl(session, control, element);
+		},
 		cancelLift: live(() => {
 			dropConfirm();
 			notify();
@@ -2188,15 +2888,16 @@ export const createSurfaceController = function createSurfaceController(
 			}
 			listeners.add(listener);
 			if (unsubscribe === null) {
-				unsubscribe = session.subscribe(notify);
+				const stopSession = session.subscribe(notify);
+				const stopCodeVendors = session.codeVendors?.subscribe(notify);
 				const measured = adapter.viewportWidth();
 				if (measured !== undefined) {
 					width = measured;
 				}
 				const stopViewport = track(adapter.watchViewport(setViewportWidth));
-				const stopSession = unsubscribe;
 				unsubscribe = () => {
 					stopSession();
+					stopCodeVendors?.();
 					stopViewport();
 				};
 			}

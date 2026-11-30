@@ -31,30 +31,46 @@ import type {
 	KernelOverrides,
 	KernelPrivacySignals,
 	KernelTranslations,
+	KernelVendorsState,
 	OptInResult,
 	OptionalConsentCategory,
 	OptOutRecord,
 	OptOutResult,
 	RecordIssue,
+	ResolvedVendor,
 	SaveResult,
 	SaveUISource,
 	SiteAge,
 	TranslationsResponse,
+	VendorChoice,
 } from '../consent-kernel.model';
 import type { AllConsentNames } from '../consent/consent-types';
 import { resolveCookieDomain } from '../libs/cookie/resolve-cookie-domain';
 import type { HasCondition } from '../libs/has';
+import { extractConsentNamesFromCondition } from '../libs/has';
 import { sharedPropertyForConfig } from '../libs/property.model';
 import { runFSM } from '../libs/run-fsm';
-import { serviceDeclaredIdsOf } from '../libs/vendors';
+import {
+	mergeStoredVendorChoice,
+	removeStoredVendorChoice,
+	writeStoredVendorChoice,
+} from '../libs/stored-vendor-choice.store';
+import { listedVendors } from '../libs/vendor-listing';
+import {
+	mergeDeclaredVendors,
+	sameDeclaredVendors,
+	serviceDeclaredIdsOf,
+	withoutSourceVendors,
+} from '../libs/vendors';
 import { pendingBootSnapshot } from '../runtime/pending-snapshot';
+import { isSessionIABPolicy } from '../session/client-state';
 import { registerContractTwoHas } from '../session/contract-two-has';
 import {
 	seedSessionExperiment,
 	validateSessionExperiment,
 } from '../session/experiment';
 import { normalizeSessionExternalPermissions } from '../session/external';
-import { attachCodeVendors, gateHas } from '../session/gate-has';
+import { attachCodeVendors, gateHas, ID_PATTERN } from '../session/gate-has';
 import type { V3OptOutRecord, V3Records } from '../session/legacy-import.model';
 import type {
 	ChoiceCommitObserver,
@@ -64,6 +80,8 @@ import type {
 	PressOptions,
 	PressResult,
 	SaveOptions,
+	SessionCodeVendor,
+	SessionCodeVendorsTransaction,
 	SessionView,
 } from '../session/session';
 import { createConsentSession } from '../session/session';
@@ -904,6 +922,151 @@ const createRefreshTracker = () => {
 	};
 };
 
+const EMPTY_REFUSED: readonly string[] = Object.freeze([]);
+const EMPTY_CODE_VENDORS: readonly SessionCodeVendor[] = Object.freeze([]);
+const DEFAULT_VENDORS: KernelVendorsState = Object.freeze({
+	declared: Object.freeze([]),
+	listVersion: null,
+});
+
+const copyCondition = (
+	condition: HasCondition<AllConsentNames>
+): HasCondition<AllConsentNames> =>
+	typeof condition === 'string'
+		? condition
+		: (JSON.parse(JSON.stringify(condition)) as HasCondition<AllConsentNames>);
+
+const copyDeclaredVendor = function copyDeclaredVendor(
+	vendor: ResolvedVendor
+): ResolvedVendor {
+	const copy: ResolvedVendor = {
+		...vendor,
+		category: copyCondition(vendor.category),
+	};
+	if (vendor.ownerCategory !== undefined) {
+		copy.ownerCategory = copyCondition(vendor.ownerCategory);
+	}
+	if (vendor.ownerDetails !== undefined) {
+		copy.ownerDetails = { ...vendor.ownerDetails };
+	}
+	if (vendor.shadowed !== undefined) {
+		copy.shadowed = copyDeclaredVendor(vendor.shadowed);
+	}
+	return Object.freeze(copy);
+};
+
+const freezeVendorsState = function freezeVendorsState(
+	declared: readonly ResolvedVendor[],
+	listVersion: string | null
+): KernelVendorsState | null {
+	if (declared.length === 0 && listVersion === null) {
+		return null;
+	}
+	return Object.freeze({
+		declared: Object.freeze([...declared]),
+		listVersion,
+	});
+};
+
+const deriveCodeServiceMaps = function deriveCodeServiceMaps(
+	declared: readonly ResolvedVendor[],
+	scriptServiceIds: ReadonlySet<string>,
+	explicitCodeServices: Readonly<Record<string, HasCondition<Purpose>>> | null
+): {
+	codeServices: Readonly<Record<string, HasCondition<Purpose>>> | null;
+	codeVendors: Readonly<Record<string, HasCondition<Purpose>>> | null;
+} {
+	const nextServices: Record<string, HasCondition<Purpose>> = {};
+	const nextVendors: Record<string, HasCondition<Purpose>> = {};
+	for (const entry of declared) {
+		nextServices[entry.id] = entry.category;
+		if (!(entry.source === 'script' && scriptServiceIds.has(entry.id))) {
+			nextVendors[entry.id] = entry.category;
+		}
+	}
+	if (explicitCodeServices) {
+		for (const [key, target] of Object.entries(explicitCodeServices)) {
+			nextServices[key] = target;
+			Reflect.deleteProperty(nextVendors, key);
+		}
+	}
+	const frozenServices =
+		Object.keys(nextServices).length > 0 ? Object.freeze(nextServices) : null;
+	const frozenVendors =
+		Object.keys(nextVendors).length > 0 ? Object.freeze(nextVendors) : null;
+	if (frozenServices !== null && frozenVendors !== null) {
+		attachCodeVendors(frozenServices, frozenVendors);
+	}
+	return { codeServices: frozenServices, codeVendors: frozenVendors };
+};
+
+const initialVendorsOf = (
+	initial: KernelConfig['initialVendors']
+): KernelVendorsState | null =>
+	initial
+		? freezeVendorsState(
+				initial.declared.map(copyDeclaredVendor),
+				initial.listVersion ?? null
+			)
+		: null;
+
+const vendorsStateChanged = (
+	left: KernelVendorsState | null,
+	right: KernelVendorsState | null
+): boolean => {
+	if ((left === null) !== (right === null)) {
+		return true;
+	}
+	if (left === null || right === null) {
+		return false;
+	}
+	return (
+		left.listVersion !== right.listVersion ||
+		!sameDeclaredVendors(left.declared, right.declared)
+	);
+};
+
+const mergeSessionVendors = function mergeSessionVendors(
+	current: KernelVendorsState | null,
+	currentScriptServiceIds: ReadonlySet<string>,
+	patch: Partial<KernelVendorsState> | undefined,
+	options: { replaceSource?: 'config' | 'manifest' | 'script' } | undefined
+): {
+	nextVendorsState: KernelVendorsState | null;
+	nextScriptServiceIds: ReadonlySet<string>;
+} {
+	const baseline = current ?? DEFAULT_VENDORS;
+	const incomingDeclared = patch?.declared;
+	const base =
+		options?.replaceSource === undefined || incomingDeclared === undefined
+			? baseline.declared
+			: withoutSourceVendors(baseline.declared, options.replaceSource);
+	const merged =
+		incomingDeclared === undefined
+			? baseline.declared
+			: mergeDeclaredVendors(base, incomingDeclared.map(copyDeclaredVendor));
+	const declared =
+		merged !== baseline.declared &&
+		sameDeclaredVendors(merged, baseline.declared)
+			? baseline.declared
+			: merged;
+	const listVersion =
+		patch?.listVersion === undefined ? baseline.listVersion : patch.listVersion;
+	const nextVendorsState = freezeVendorsState(declared, listVersion);
+	const nextScriptServiceIds =
+		options?.replaceSource === 'script'
+			? (serviceDeclaredIdsOf(incomingDeclared ?? []) ?? new Set<string>())
+			: new Set(
+					[...currentScriptServiceIds].filter(
+						(id) =>
+							!(incomingDeclared ?? []).some(
+								(entry) => entry.id === id && entry.source !== 'script'
+							)
+					)
+				);
+	return { nextScriptServiceIds, nextVendorsState };
+};
+
 /**
  * Create a contract-2 kernel. Pure: no I/O until `commands.init()`.
  */
@@ -929,16 +1092,121 @@ export const createSessionKernel = function createSessionKernel(
 	const listeners = createListenerSet<ConsentSnapshot>();
 	const eventBus = createEventBus(dispatcher);
 	const explicitCodeServices = config.session.codeServices ?? null;
-	let declaredCodeServices: Record<string, HasCondition<Purpose>> = {};
-	let declaredCodeVendors: Record<string, HasCondition<Purpose>> = {};
-	let codeServices: Readonly<Record<string, HasCondition<Purpose>>> | null =
-		explicitCodeServices ? Object.freeze({ ...explicitCodeServices }) : null;
-	let codeVendors: Readonly<Record<string, HasCondition<Purpose>>> | null =
-		null;
-	// Vendors the visitor switched off before the site moved to policies. The
-	// session imports those the policy holds an operation for; the rest have
-	// no place in its state, so the gates read them from here.
+	let scriptServiceIds: ReadonlySet<string> = new Set();
+	let vendorsState: KernelVendorsState | null = initialVendorsOf(
+		config.initialVendors
+	);
+	const initialCodeMaps = deriveCodeServiceMaps(
+		vendorsState?.declared ?? [],
+		scriptServiceIds,
+		explicitCodeServices
+	);
+	let { codeServices, codeVendors } = initialCodeMaps;
+	const currentNowMs = (): number =>
+		config.session.clock?.nowMs() ?? Date.now();
+	// Vendors the visitor switched off on this device (migrated from `<key>-vendors`
+	// or toggled via code-declared vendor switches). The session imports those
+	// the policy holds an operation for; the rest stay on this device overlay.
+	let committedRefusedServices: readonly string[] | null = null;
+	let committedRefusedServicesConfirmedAt = 0;
+	let nextCodeVendorTxId = 0;
+	let lastClearedTxId = 0;
+	let lastClearedAt = 0;
+	const lastCommittedTxByVendor = new Map<string, number>();
+	interface PendingCodeVendorTx {
+		readonly actionAt?: number;
+		readonly decisions: ReadonlyMap<string, boolean>;
+	}
+	const pendingCodeVendorTxs = new Map<number, PendingCodeVendorTx>();
 	let refusedServices: readonly string[] | null = null;
+	let refusedServicesConfirmedAt = 0;
+	let cachedVendorChoice: Readonly<VendorChoice> | null = null;
+	const codeVendorListeners = new Set<() => void>();
+	const notifyCodeVendorListeners = (): void => {
+		for (const listener of [...codeVendorListeners]) {
+			listener();
+		}
+	};
+	const sameStringList = (
+		left: readonly string[] | null,
+		right: readonly string[] | null
+	): boolean =>
+		left === right ||
+		(left !== null &&
+			right !== null &&
+			left.length === right.length &&
+			left.every((item, index) => item === right[index]));
+	const syncVendorChoice = (): void => {
+		if (!refusedServices || refusedServices.length === 0) {
+			cachedVendorChoice = null;
+			return;
+		}
+		if (
+			cachedVendorChoice?.confirmedAt === refusedServicesConfirmedAt &&
+			cachedVendorChoice.denied === refusedServices
+		) {
+			return;
+		}
+		cachedVendorChoice = Object.freeze({
+			confirmedAt: refusedServicesConfirmedAt,
+			denied: refusedServices,
+			version: 1,
+		});
+	};
+	const recomputeEffectiveRefused = (): void => {
+		const combined = committedRefusedServices
+			? new Set(committedRefusedServices)
+			: new Set<string>();
+		let nextConfirmedAt = committedRefusedServicesConfirmedAt;
+		for (const [txId, tx] of pendingCodeVendorTxs) {
+			let addedRefusal = false;
+			for (const [id, allowed] of tx.decisions) {
+				const lastCommitted = Math.max(
+					lastCommittedTxByVendor.get(id) ?? 0,
+					lastClearedTxId
+				);
+				if (txId < lastCommitted) {
+					continue;
+				}
+				if (!allowed) {
+					combined.add(id);
+					addedRefusal = true;
+				}
+			}
+			if (addedRefusal) {
+				nextConfirmedAt = tx.actionAt ?? (nextConfirmedAt || currentNowMs());
+			}
+		}
+		const nextRefused =
+			combined.size > 0 ? Object.freeze([...combined].sort()) : null;
+		if (!sameStringList(refusedServices, nextRefused)) {
+			refusedServices = nextRefused;
+		}
+		refusedServicesConfirmedAt = refusedServices === null ? 0 : nextConfirmedAt;
+		syncVendorChoice();
+	};
+	const persistRefusedServices = (): void => {
+		const cookie = config.session.cookie === undefined;
+		const localStorage = config.session.storage === undefined;
+		if (!cookie && !localStorage) {
+			return;
+		}
+		if (committedRefusedServices && committedRefusedServices.length > 0) {
+			writeStoredVendorChoice(
+				{
+					confirmedAt: committedRefusedServicesConfirmedAt,
+					denied: committedRefusedServices,
+				},
+				config.session.storageConfig,
+				{ cookie, localStorage }
+			);
+		} else {
+			removeStoredVendorChoice(config.session.storageConfig, {
+				cookie,
+				localStorage,
+			});
+		}
+	};
 
 	let privacySignals = privacySignalsOf(
 		initialGpc(config),
@@ -1044,6 +1312,8 @@ export const createSessionKernel = function createSessionKernel(
 		privacySignals,
 		refusedServices,
 		session: live(),
+		vendorChoice: cachedVendorChoice,
+		vendors: vendorsState,
 		view,
 	});
 	const boot = pendingBootSnapshot({
@@ -1236,9 +1506,200 @@ export const createSessionKernel = function createSessionKernel(
 		}
 	};
 
+	/** Whether the active envelope has any policy switch (enabled or disabled) for `vendorKey`. */
+	const hasPolicyVendorControl = (
+		current: ConsentSession,
+		vendorKey: string
+	): boolean =>
+		(current.envelope?.controls ?? []).some(
+			(c) =>
+				(c.kind === 'operation-switch' || c.kind === 'objection-switch') &&
+				c.operation !== undefined &&
+				(c.operation === vendorKey || c.vendor === vendorKey)
+		);
+
+	/** Whether `vendorKey` is already governed by the active policy (switch, gate, or operation). */
+	const isPolicyOwnedVendor = (
+		current: ConsentSession,
+		vendorKey: string
+	): boolean =>
+		hasPolicyVendorControl(current, vendorKey) ||
+		current.gates.has(vendorKey) ||
+		current.policy?.operations.some(
+			(op) =>
+				op.key === vendorKey ||
+				op.service === vendorKey ||
+				op.key.startsWith(`${vendorKey}/`)
+		) === true;
+
+	/** Matches `serviceGate()` so the overlay never offers a switch `has({ service })` always denies. */
+	const isToggleableCodeVendorId = (vendorKey: string): boolean =>
+		ID_PATTERN.test(vendorKey);
+
+	/** Whether `vendorKey` is a toggleable code-declared vendor outside policy controls and IAB TCF. */
+	const isToggleableCodeVendor = (
+		current: ConsentSession,
+		vendorKey: string
+	): boolean => {
+		if (
+			!current.policy ||
+			!current.envelope ||
+			!isToggleableCodeVendorId(vendorKey) ||
+			isSessionIABPolicy(current) ||
+			isPolicyOwnedVendor(current, vendorKey)
+		) {
+			return false;
+		}
+		const declared = vendorsState?.declared.find(
+			(entry) => entry.id === vendorKey
+		);
+		if (declared !== undefined) {
+			return declared.disabled !== true;
+		}
+		const target = codeServices?.[vendorKey];
+		if (target !== undefined) {
+			return extractConsentNamesFromCondition(target).some(
+				(purpose) => purpose !== 'necessary'
+			);
+		}
+		return false;
+	};
+
+	const computeNextRefused = (
+		base: readonly string[] | null,
+		decisions: ReadonlyMap<string, boolean>
+	): readonly string[] | null => {
+		const next = base ? new Set(base) : new Set<string>();
+		for (const [id, allowed] of decisions) {
+			if (allowed) {
+				next.delete(id);
+			} else {
+				next.add(id);
+			}
+		}
+		return next.size > 0 ? Object.freeze([...next].sort()) : null;
+	};
+
+	const prepareCodeVendorSave = (
+		decisions: ReadonlyMap<string, boolean>,
+		options?: { readonly actionAt?: number }
+	): SessionCodeVendorsTransaction => {
+		const previouslyOpenRefusals: string[] = [];
+		for (const [id, allowed] of decisions) {
+			if (!allowed && gateHas(snapshot, { service: id })) {
+				previouslyOpenRefusals.push(id);
+			}
+		}
+		nextCodeVendorTxId += 1;
+		const txId = nextCodeVendorTxId;
+		const tx: PendingCodeVendorTx = {
+			actionAt: options?.actionAt,
+			decisions: new Map(decisions),
+		};
+		pendingCodeVendorTxs.set(txId, tx);
+		recomputeEffectiveRefused();
+		return {
+			commit() {
+				if (!pendingCodeVendorTxs.delete(txId)) {
+					return;
+				}
+				const applied = new Map<string, boolean>();
+				for (const [id, allowed] of tx.decisions) {
+					const lastTx = Math.max(
+						lastCommittedTxByVendor.get(id) ?? 0,
+						lastClearedTxId
+					);
+					if (txId < lastTx) {
+						continue;
+					}
+					applied.set(id, allowed);
+					lastCommittedTxByVendor.set(id, txId);
+				}
+				if (applied.size > 0) {
+					const nowMs = currentNowMs();
+					const confirmedAt = tx.actionAt ?? nowMs;
+					const cookie = config.session.cookie === undefined;
+					const localStorage = config.session.storage === undefined;
+					if (cookie || localStorage) {
+						const nextDenied = mergeStoredVendorChoice(
+							{
+								confirmedAt,
+								decisions: applied,
+								fallbackConfirmedAt: committedRefusedServicesConfirmedAt,
+								fallbackDenied: committedRefusedServices,
+								minConfirmedAt: lastClearedAt,
+								now: Math.max(confirmedAt, nowMs),
+							},
+							config.session.storageConfig,
+							{ cookie, localStorage }
+						);
+						committedRefusedServices =
+							nextDenied.length > 0 ? Object.freeze([...nextDenied]) : null;
+					} else {
+						committedRefusedServices = computeNextRefused(
+							committedRefusedServices,
+							applied
+						);
+					}
+					committedRefusedServicesConfirmedAt =
+						committedRefusedServices === null ? 0 : confirmedAt;
+				}
+				recomputeEffectiveRefused();
+				commit();
+				notifyCodeVendorListeners();
+				if (
+					!lifecycle.matches('disposed') &&
+					previouslyOpenRefusals.some(
+						(id) => !gateHas(snapshot, { service: id })
+					)
+				) {
+					for (const listener of [...revocationListeners]) {
+						listener(null);
+					}
+				}
+			},
+			rollback() {
+				if (!pendingCodeVendorTxs.delete(txId)) {
+					return;
+				}
+				recomputeEffectiveRefused();
+				commit();
+				notifyCodeVendorListeners();
+			},
+		};
+	};
+
+	const clearRefusedServicesNow = (): void => {
+		nextCodeVendorTxId += 1;
+		lastClearedTxId = nextCodeVendorTxId;
+		lastClearedAt = currentNowMs();
+		const prevRefused = refusedServices;
+		const hadCommitted =
+			committedRefusedServices !== null ||
+			committedRefusedServicesConfirmedAt !== 0;
+		committedRefusedServices = null;
+		committedRefusedServicesConfirmedAt = 0;
+		recomputeEffectiveRefused();
+		persistRefusedServices();
+		if (hadCommitted || !sameStringList(prevRefused, refusedServices)) {
+			commit();
+			notifyCodeVendorListeners();
+		}
+	};
+
+	const prepareCodeVendorClear = (): SessionCodeVendorsTransaction => ({
+		commit() {
+			clearRefusedServicesNow();
+		},
+		rollback() {
+			// Clear only takes effect on commit.
+		},
+	});
+
 	type PlannedSave =
 		| {
 				ok: true;
+				codeVendorDecisions: Map<string, boolean>;
 				draft: Map<string, boolean>;
 				overlappingObjectOff: Control[];
 				expectedPurposes: Map<Purpose, boolean>;
@@ -1263,6 +1724,7 @@ export const createSessionKernel = function createSessionKernel(
 	): PlannedSave {
 		const issues: RecordIssue[] = [];
 		const messages: string[] = [];
+		const codeVendorDecisions = new Map<string, boolean>();
 		const draft = new Map<string, boolean>();
 		const expectedPurposes = new Map<Purpose, boolean>();
 		const expectedVendors = new Map<
@@ -1339,6 +1801,13 @@ export const createSessionKernel = function createSessionKernel(
 				}
 				const resolved = resolveVendorControls(current, vendorKey);
 				if (!resolved.ok) {
+					if (
+						resolved.code === 'out-of-scope' &&
+						isToggleableCodeVendor(current, vendorKey)
+					) {
+						codeVendorDecisions.set(vendorKey, value);
+						continue;
+					}
 					issues.push({ code: resolved.code, path: `vendors.${vendorKey}` });
 					messages.push(resolved.message);
 					continue;
@@ -1443,6 +1912,7 @@ export const createSessionKernel = function createSessionKernel(
 		}
 
 		return {
+			codeVendorDecisions,
 			deniedOperations,
 			draft,
 			expectedPurposes,
@@ -1460,18 +1930,17 @@ export const createSessionKernel = function createSessionKernel(
 		pressed: Promise<PressResult>
 	): Promise<PressResult> {
 		const result = await pressed;
-		if (result.ok && refusedServices !== null) {
-			refusedServices = null;
-			commit();
+		if (result.ok) {
+			clearRefusedServicesNow();
 		}
 		return result;
 	};
 
 	/**
 	 * `save('all' | 'none')`: the first layer's accept-all or reject-all
-	 * while it shows, else every enabled purpose switch on or off using its
-	 * own draft (never the session's shared draft). Fails when there are no
-	 * switches at all.
+	 * while it shows, else every enabled purpose and operation switch on or
+	 * off using its own draft (never the session's shared draft). Fails when
+	 * there are no switches at all.
 	 */
 	const saveAll = function saveAll(
 		current: ConsentSession,
@@ -1486,12 +1955,22 @@ export const createSessionKernel = function createSessionKernel(
 			return current.press(control.id, options);
 		}
 		const switches = purposeSwitches(current);
-		if (switches.length === 0) {
+		const opSwitches = (current.envelope?.controls ?? []).filter(
+			(c) => c.kind === 'operation-switch' && c.disabled !== true
+		);
+		if (switches.length === 0 && opSwitches.length === 0) {
 			return Promise.resolve({ ok: false, reason: 'not-in-envelope' });
 		}
 		const draft = new Map<string, boolean>();
 		for (const c of switches) {
 			draft.set(c.id, value);
+		}
+		for (const c of opSwitches) {
+			draft.set(c.id, value);
+		}
+		if (!current.canSave({ draft }) && committedRefusedServices !== null) {
+			clearRefusedServicesNow();
+			return Promise.resolve({ acts: [], ok: true });
 		}
 		return forgettingRefusedServices(
 			current.save({
@@ -1665,13 +2144,98 @@ export const createSessionKernel = function createSessionKernel(
 		const created = createSession(sessionConfig);
 		// The banner presses the session directly, so "Accept all" and "Reject
 		// all" are seen here and not only in `save('all' | 'none')`.
-		const { press } = created;
+		const { clear, press } = created;
 		created.press = (id, options) => {
 			const kind = created.envelope?.controls.find((c) => c.id === id)?.kind;
 			const pressed = press(id, options);
 			return kind === 'accept-all' || kind === 'reject-all'
 				? forgettingRefusedServices(pressed)
 				: pressed;
+		};
+		created.clear = async () => {
+			clearRefusedServicesNow();
+			await clear();
+		};
+		let cachedSurfaceVendors: readonly SessionCodeVendor[] = EMPTY_CODE_VENDORS;
+		let cachedSurfaceFrom: {
+			envelope: ConsentSession['envelope'];
+			gates: ConsentSession['gates'];
+			iab: boolean;
+			policy: ConsentSession['policy'];
+			refused: readonly string[] | null;
+			vendors: KernelVendorsState | null;
+		} | null = null;
+		created.codeVendors = {
+			get declared() {
+				const { envelope, gates, policy } = created;
+				const iab = isSessionIABPolicy(created);
+				if (
+					cachedSurfaceFrom &&
+					cachedSurfaceFrom.envelope === envelope &&
+					cachedSurfaceFrom.gates === gates &&
+					cachedSurfaceFrom.iab === iab &&
+					cachedSurfaceFrom.policy === policy &&
+					cachedSurfaceFrom.vendors === vendorsState &&
+					cachedSurfaceFrom.refused === refusedServices
+				) {
+					return cachedSurfaceVendors;
+				}
+				if (
+					!policy ||
+					!envelope ||
+					iab ||
+					!vendorsState ||
+					vendorsState.declared.length === 0
+				) {
+					cachedSurfaceVendors = EMPTY_CODE_VENDORS;
+				} else {
+					const denied = refusedServices ? new Set(refusedServices) : null;
+					const listed = listedVendors(vendorsState.declared, denied).filter(
+						(vendor) =>
+							isToggleableCodeVendorId(vendor.id) &&
+							!isPolicyOwnedVendor(created, vendor.id)
+					);
+					cachedSurfaceVendors =
+						listed.length === 0
+							? EMPTY_CODE_VENDORS
+							: Object.freeze(
+									listed.map((vendor) =>
+										Object.freeze({
+											categories: Object.freeze(
+												extractConsentNamesFromCondition(vendor.category)
+											),
+											description: vendor.description,
+											disabled: vendor.disabled,
+											id: vendor.id,
+											name: vendor.name,
+											presentable: vendor.presentable,
+											privacyPolicyUrl: vendor.privacyPolicyUrl,
+											source: vendor.source,
+										})
+									)
+								);
+				}
+				cachedSurfaceFrom = {
+					envelope,
+					gates,
+					iab,
+					policy,
+					refused: refusedServices,
+					vendors: vendorsState,
+				};
+				return cachedSurfaceVendors;
+			},
+			prepareClear: prepareCodeVendorClear,
+			prepareSave: prepareCodeVendorSave,
+			get refused() {
+				return refusedServices ?? EMPTY_REFUSED;
+			},
+			subscribe(listener) {
+				codeVendorListeners.add(listener);
+				return () => {
+					codeVendorListeners.delete(listener);
+				};
+			},
 		};
 		lifecycle.send({ session: created, type: 'create' });
 		unsubscribeSession = created.subscribe((next) => {
@@ -2026,6 +2590,79 @@ export const createSessionKernel = function createSessionKernel(
 		}
 	};
 
+	const applyPlannedSave = async function applyPlannedSave(
+		session: ConsentSession,
+		planned: Extract<PlannedSave, { ok: true }>,
+		options: PressOptions
+	): Promise<SaveResult> {
+		const preparedCodeVendors =
+			planned.codeVendorDecisions.size > 0
+				? prepareCodeVendorSave(planned.codeVendorDecisions, {
+						actionAt: options.actionAt,
+					})
+				: null;
+		let settledCodeVendors = false;
+		try {
+			for (const control of planned.overlappingObjectOff) {
+				// oxlint-disable-next-line no-await-in-loop -- Objections land before overlapping grants.
+				const step = await session.press(control.id, {
+					...options,
+					value: false,
+				});
+				const refused = localRefusalReason(step);
+				if (refused !== null) {
+					preparedCodeVendors?.rollback();
+					settledCodeVendors = true;
+					return failSave(refused, unmetSaveIssues(session, planned));
+				}
+			}
+			if (planned.overlappingObjectOff.length > 0) {
+				await flushQuietly();
+			}
+			const explicitCategories = [...planned.expectedPurposes.keys()].filter(
+				isOptionalCategory
+			);
+			const vendorOnly = explicitCategories.length === 0;
+			const heldChoices: Extract<KernelEvent, { type: 'choice:recorded' }>[] =
+				[];
+			if (planned.draft.size > 0) {
+				const main = await saveHoldingChoices(
+					session,
+					{
+						...options,
+						choiceCategories: explicitCategories,
+						draft: planned.draft,
+						includeUntouched: !vendorOnly,
+						renewUnchanged: !vendorOnly,
+					},
+					heldChoices
+				);
+				const refused = localRefusalReason(main);
+				if (refused !== null) {
+					preparedCodeVendors?.rollback();
+					settledCodeVendors = true;
+					return failSave(refused, unmetSaveIssues(session, planned));
+				}
+			}
+			if (preparedCodeVendors) {
+				preparedCodeVendors.commit();
+				settledCodeVendors = true;
+			} else {
+				commit();
+			}
+			const unmet = unmetSaveIssues(session, planned);
+			if (unmet.length > 0) {
+				return failSave(unmet.map((issue) => issue.path).join(', '), unmet);
+			}
+			emitHeldChoices(heldChoices);
+			return { ok: true, subjectId: currentSubjectId() };
+		} finally {
+			if (!settledCodeVendors) {
+				preparedCodeVendors?.rollback();
+			}
+		}
+	};
+
 	const kernel: SessionInternalKernel = {
 		clearIdentity() {
 			pendingIdentityToken = null;
@@ -2119,52 +2756,7 @@ export const createSessionKernel = function createSessionKernel(
 							subjectId: session.subjectId,
 						};
 					}
-					for (const control of planned.overlappingObjectOff) {
-						// oxlint-disable-next-line no-await-in-loop -- Objections land before overlapping grants.
-						const step = await session.press(control.id, {
-							...options,
-							value: false,
-						});
-						const refused = localRefusalReason(step);
-						if (refused !== null) {
-							return failSave(refused, unmetSaveIssues(session, planned));
-						}
-					}
-					if (planned.overlappingObjectOff.length > 0) {
-						await flushQuietly();
-					}
-					const explicitCategories = [
-						...planned.expectedPurposes.keys(),
-					].filter(isOptionalCategory);
-					const vendorOnly = explicitCategories.length === 0;
-					const heldChoices: Extract<
-						KernelEvent,
-						{ type: 'choice:recorded' }
-					>[] = [];
-					if (planned.draft.size > 0) {
-						const main = await saveHoldingChoices(
-							session,
-							{
-								...options,
-								choiceCategories: explicitCategories,
-								draft: planned.draft,
-								includeUntouched: !vendorOnly,
-								renewUnchanged: !vendorOnly,
-							},
-							heldChoices
-						);
-						const refused = localRefusalReason(main);
-						if (refused !== null) {
-							return failSave(refused, unmetSaveIssues(session, planned));
-						}
-					}
-					commit();
-					const unmet = unmetSaveIssues(session, planned);
-					if (unmet.length > 0) {
-						return failSave(unmet.map((issue) => issue.path).join(', '), unmet);
-					}
-					emitHeldChoices(heldChoices);
-					return { ok: true, subjectId: currentSubjectId() };
+					return applyPlannedSave(session, planned, options);
 				}
 				return pressResult(await session.save(options));
 			},
@@ -2173,6 +2765,9 @@ export const createSessionKernel = function createSessionKernel(
 			const session = live();
 			lifecycle.send({ type: 'dispose' });
 			revocationListeners.clear();
+			codeVendorListeners.clear();
+			pendingCodeVendorTxs.clear();
+			lastCommittedTxByVendor.clear();
 			unsubscribeSession?.();
 			unsubscribeSession = null;
 			session?.dispose();
@@ -2196,7 +2791,11 @@ export const createSessionKernel = function createSessionKernel(
 			if (records.vendorChoice !== undefined) {
 				pendingV3.vendors = records.vendorChoice;
 				const denied = records.vendorChoice?.denied ?? [];
-				refusedServices = denied.length > 0 ? Object.freeze([...denied]) : null;
+				committedRefusedServices =
+					denied.length > 0 ? Object.freeze([...denied]) : null;
+				committedRefusedServicesConfirmedAt =
+					denied.length > 0 ? (records.vendorChoice?.confirmedAt ?? 0) : 0;
+				recomputeEffectiveRefused();
 			}
 			if (records.optOut !== undefined) {
 				pendingV3.optOut = records.optOut;
@@ -2370,66 +2969,32 @@ export const createSessionKernel = function createSessionKernel(
 				}
 			},
 			vendors(patch, options) {
-				const declared = patch?.declared;
-				if (!declared) {
-					return;
-				}
-				const serviceIds = serviceDeclaredIdsOf(declared);
-				const nextDeclaredServices: Record<
-					string,
-					HasCondition<Purpose>
-				> = options?.replaceSource === 'script'
-					? {}
-					: { ...declaredCodeServices };
-				const nextDeclaredVendors: Record<
-					string,
-					HasCondition<Purpose>
-				> = options?.replaceSource === 'script'
-					? {}
-					: { ...declaredCodeVendors };
-				for (const entry of declared) {
-					nextDeclaredServices[entry.id] = entry.category;
-					if (serviceIds?.has(entry.id)) {
-						Reflect.deleteProperty(nextDeclaredVendors, entry.id);
-					} else {
-						nextDeclaredVendors[entry.id] = entry.category;
-					}
-				}
-				declaredCodeServices = nextDeclaredServices;
-				declaredCodeVendors = nextDeclaredVendors;
-				const nextServices: Record<string, HasCondition<Purpose>> = {
-					...declaredCodeServices,
-				};
-				const nextVendors: Record<string, HasCondition<Purpose>> = {
-					...declaredCodeVendors,
-				};
-				if (explicitCodeServices) {
-					for (const [key, target] of Object.entries(explicitCodeServices)) {
-						nextServices[key] = target;
-						Reflect.deleteProperty(nextVendors, key);
-					}
-				}
-				const frozenServices =
-					Object.keys(nextServices).length > 0
-						? Object.freeze(nextServices)
-						: null;
-				const frozenVendors =
-					Object.keys(nextVendors).length > 0
-						? Object.freeze(nextVendors)
-						: null;
+				const { nextScriptServiceIds, nextVendorsState } = mergeSessionVendors(
+					vendorsState,
+					scriptServiceIds,
+					patch,
+					options
+				);
+				const nextMaps = deriveCodeServiceMaps(
+					nextVendorsState?.declared ?? [],
+					nextScriptServiceIds,
+					explicitCodeServices
+				);
+				const mapsChanged =
+					!sameCodeServiceMap(codeServices, nextMaps.codeServices) ||
+					!sameCodeServiceMap(codeVendors, nextMaps.codeVendors);
 				if (
-					sameCodeServiceMap(codeServices, frozenServices) &&
-					sameCodeServiceMap(codeVendors, frozenVendors)
+					!vendorsStateChanged(vendorsState, nextVendorsState) &&
+					!mapsChanged
 				) {
 					return;
 				}
-				if (frozenServices !== null && frozenVendors !== null) {
-					attachCodeVendors(frozenServices, frozenVendors);
-				}
-				codeServices = frozenServices;
-				codeVendors = frozenVendors;
+				vendorsState = nextVendorsState;
+				scriptServiceIds = nextScriptServiceIds;
+				({ codeServices, codeVendors } = nextMaps);
 				live()?.setCodeServices?.(codeServices);
 				commit();
+				notifyCodeVendorListeners();
 			},
 		},
 		subscribe: (listener) => listeners.add(listener),

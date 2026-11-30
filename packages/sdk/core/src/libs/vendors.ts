@@ -704,6 +704,7 @@ const declareContractTwoOwners = function declareContractTwoOwners(
 		string,
 		{
 			categories: HasCondition<AllConsentNames>[];
+			details?: VendorDetails;
 			seenCategories: Set<string>;
 			hasVendor: boolean;
 		}
@@ -726,6 +727,13 @@ const declareContractTwoOwners = function declareContractTwoOwners(
 		if (identity.kind === 'vendor') {
 			group.hasVendor = true;
 		}
+		if (
+			owner.vendorDetails &&
+			isPresentable(owner.vendorDetails) &&
+			group.details === undefined
+		) {
+			group.details = owner.vendorDetails;
+		}
 		const serialized = JSON.stringify(category);
 		if (!group.seenCategories.has(serialized)) {
 			group.seenCategories.add(serialized);
@@ -741,7 +749,9 @@ const declareContractTwoOwners = function declareContractTwoOwners(
 		if (!group.hasVendor) {
 			serviceIds.add(id);
 		}
-		declared.push(scriptEntry(id, ownerCondition(group.categories)));
+		declared.push(
+			scriptEntry(id, ownerCondition(group.categories), group.details)
+		);
 	}
 	serviceDeclaredIds.set(declared, serviceIds);
 	kernel.set.vendors({ declared }, { replaceSource: 'script' });

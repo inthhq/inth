@@ -24,6 +24,7 @@
  * the state carries ({@link pressPanelRight}, `actions.toggle`, …).
  */
 
+import { CODE_VENDOR_SWITCH_KIND } from './envelope-controller';
 import type {
 	SurfaceBoundActions,
 	SurfaceRowView,
@@ -32,6 +33,7 @@ import type {
 import type {
 	SurfaceControl,
 	SurfaceLabel,
+	SurfaceRow,
 	SurfaceText,
 } from './envelope-surface';
 import { getTextDirection } from './text-direction';
@@ -264,9 +266,32 @@ export const panelCopy = function panelCopy(text: SurfaceText): PanelCopy {
 	};
 };
 
-const controlOf = (state: SurfaceState, id: string) =>
+const findRowControl = function findRowControl(
+	rows: readonly SurfaceRow[],
+	id: string
+): SurfaceControl | undefined {
+	for (const row of rows) {
+		if (row.control.id === id) {
+			return row.control;
+		}
+		if (row.children.length > 0) {
+			const nested = findRowControl(row.children, id);
+			if (nested) {
+				return nested;
+			}
+		}
+	}
+	return undefined;
+};
+
+const controlOf = (
+	state: SurfaceState,
+	id: string
+): SurfaceControl | undefined =>
 	state.envelope?.controls.find((c) => c.id === id) ??
-	state.banner?.view.envelope.controls.find((c) => c.id === id);
+	state.banner?.view.envelope.controls.find((c) => c.id === id) ??
+	findRowControl(state.rows, id) ??
+	state.necessaryCodeVendors?.find((v) => v.control.id === id)?.control;
 
 const vendorOf = function vendorOf(
 	state: SurfaceState,
@@ -281,7 +306,9 @@ const vendorOf = function vendorOf(
 		control,
 		disabled: row.disabled,
 		key:
-			control.kind === 'operation-switch' && control.operation !== undefined
+			(control.kind === 'operation-switch' ||
+				control.kind === CODE_VENDOR_SWITCH_KIND) &&
+			control.operation !== undefined
 				? control.operation
 				: control.id,
 		name: rowText(row.title, row.lang, state.text) ?? { text: '' },
@@ -321,17 +348,22 @@ const categoryOf = function categoryOf(
 };
 
 /** The always-on row of strictly necessary uses, as contract 1 shows it first. */
-const alwaysOnRow = (text: SurfaceText): PanelCategory => ({
-	alwaysOn: true,
-	checked: true,
-	control: null,
-	description: textOf(text.panelOf('necessary.description'), text),
-	disabled: true,
-	key: 'necessary',
-	note: null,
-	title: textOf(text.panelOf('necessary.title'), text),
-	vendors: [],
-});
+const alwaysOnRow = (state: SurfaceState): PanelCategory => {
+	const { text } = state;
+	return {
+		alwaysOn: true,
+		checked: true,
+		control: null,
+		description: textOf(text.panelOf('necessary.description'), text),
+		disabled: true,
+		key: 'necessary',
+		note: null,
+		title: textOf(text.panelOf('necessary.title'), text),
+		vendors: (state.necessaryCodeVendors ?? [])
+			.map((entry) => vendorOf(state, entry.rowView))
+			.filter((v): v is PanelVendor => v !== null),
+	};
+};
 
 /**
  * The purpose rows, with the always-on row first. A pack that offers a
@@ -340,11 +372,11 @@ const alwaysOnRow = (text: SurfaceText): PanelCategory => ({
  */
 const withAlwaysOn = (
 	purposes: PanelCategory[],
-	text: SurfaceText
+	state: SurfaceState
 ): PanelCategory[] =>
 	purposes.length === 0 || purposes.some((p) => p.key === 'necessary')
 		? purposes
-		: [alwaysOnRow(text), ...purposes];
+		: [alwaysOnRow(state), ...purposes];
 
 const objectionRow = function objectionRow(
 	state: SurfaceState,
@@ -508,7 +540,7 @@ export const envelopePanel = function envelopePanel(
 			? (state.banner?.objections ?? []).map((c) => objectionRow(state, c))
 			: [];
 	const categories = [
-		...withAlwaysOn(purposes, text),
+		...withAlwaysOn(purposes, state),
 		...objections,
 		...firstLayerObjections,
 	];

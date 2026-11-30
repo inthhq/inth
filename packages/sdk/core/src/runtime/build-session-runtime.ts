@@ -20,7 +20,11 @@ import type { StorageConfig } from '../libs/cookie';
 import { removeLegacySubjectId } from '../libs/legacy-subject-id.store';
 import { storageFor } from '../libs/storage-for';
 import { removeStoredVendorChoice } from '../libs/stored-vendor-choice.store';
-import { declareOwnedVendors, forgetOwnedVendors } from '../libs/vendors';
+import {
+	declareOwnedVendors,
+	forgetOwnedVendors,
+	resolveVendors,
+} from '../libs/vendors';
 import type { IframeBlockerHandle } from '../modules/iframe-blocker/iframe-blocker.model';
 import { holdNetworkRequests, NOT_HELD } from '../modules/network-blocker/hold';
 import type { NetworkHold } from '../modules/network-blocker/hold';
@@ -182,6 +186,10 @@ export const buildSessionRuntime = function buildSessionRuntime(
 	}
 	const i18nLocale = options.i18n?.locale;
 	const i18nMessages = options.i18n?.messages;
+	const resolvedConfigVendors =
+		options.vendors && options.vendors.length > 0
+			? resolveVendors({ config: options.vendors })
+			: [];
 	const kernelConfig: KernelConfig = {
 		consentCategories: options.consentCategories,
 		i18nLocale,
@@ -193,6 +201,10 @@ export const buildSessionRuntime = function buildSessionRuntime(
 			options.initialPrivacySignals ?? options.prefetch?.initialPrivacySignals,
 		initialTranslations: options.prefetch?.initialTranslations,
 		initialUser: normalizeKernelUser(options.user),
+		initialVendors:
+			resolvedConfigVendors.length > 0
+				? { declared: resolvedConfigVendors, listVersion: null }
+				: undefined,
 		now: 0,
 		translationOverrides: i18nMessages,
 	};
@@ -257,6 +269,9 @@ export const buildSessionRuntime = function buildSessionRuntime(
 
 	const runtime: ConsentRuntime = {
 		clearRecords() {
+			if (mountsPersistence()) {
+				removeStoredVendorChoice(storageConfig);
+			}
 			const session = getKernelSession(kernel);
 			if (session) {
 				void session.clear();
@@ -369,23 +384,6 @@ export const buildSessionRuntime = function buildSessionRuntime(
 			} else if (enabled) {
 				disposers.push(watchPendingOptOutConfirmation(kernel));
 				void runInit();
-			}
-
-			// A vendor listed in the `vendors` option is declared by code like a
-			// script's own vendor, and stays declared for the runtime's life.
-			if (options.vendors && options.vendors.length > 0) {
-				const configuredVendorsSource = Symbol('runtime-vendors');
-				declareOwnedVendors(
-					kernel,
-					options.vendors.map((vendor) => ({
-						category: vendor.category,
-						vendor: vendor.id,
-					})),
-					configuredVendorsSource
-				);
-				disposers.push(() => {
-					forgetOwnedVendors(kernel, configuredVendorsSource);
-				});
 			}
 
 			let loader: ScriptLoaderHandle | undefined;

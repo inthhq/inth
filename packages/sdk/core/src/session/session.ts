@@ -453,6 +453,40 @@ export interface SessionDismissal {
 	readonly how: 'close' | 'continue';
 }
 
+/** A code-declared vendor exposed to surfaces alongside the session envelope. */
+export interface SessionCodeVendor {
+	readonly id: string;
+	readonly name?: string;
+	readonly description?: string;
+	readonly privacyPolicyUrl?: string;
+	readonly categories: readonly Purpose[];
+	readonly disabled?: boolean;
+	readonly presentable: boolean;
+	readonly source: 'config' | 'manifest' | 'script';
+}
+
+/** Handle returned by `prepareSave` / `prepareClear` for atomic overlay commits. */
+export interface SessionCodeVendorsTransaction {
+	readonly commit: () => void;
+	readonly rollback: () => void;
+}
+
+/**
+ * Code-declared vendor overlay attached by `session-kernel` so preference
+ * surfaces can render switches for `options.vendors` and persist device-local
+ * refusals without mutating the schema-3 envelope or `/v1/consent/commands`.
+ */
+export interface SessionCodeVendorsController {
+	readonly declared: readonly SessionCodeVendor[];
+	readonly refused: readonly string[];
+	readonly prepareSave: (
+		decisions: ReadonlyMap<string, boolean>,
+		options?: { readonly actionAt?: number }
+	) => SessionCodeVendorsTransaction;
+	readonly prepareClear: () => SessionCodeVendorsTransaction;
+	readonly subscribe: (listener: () => void) => () => void;
+}
+
 export interface ConsentSession {
 	readonly status: SessionStatus;
 	/**
@@ -526,6 +560,8 @@ export interface ConsentSession {
 	setCodeServices?: (
 		services: Readonly<Record<string, HasCondition<Purpose>>> | null
 	) => void;
+	/** Code-declared vendor overlay attached by the session kernel, if any. */
+	codeVendors?: SessionCodeVendorsController;
 	readonly subjectId: string;
 	start: () => Promise<void>;
 	has: (target: HasTarget | LegacyCondition) => boolean;
@@ -792,6 +828,7 @@ interface LiftMemory {
 interface Core {
 	options: ConsentSessionOptions;
 	codeServices: Readonly<Record<string, HasCondition<Purpose>>> | null;
+	codeVendors: SessionCodeVendorsController | undefined;
 	property: string | null;
 	/** True when `property` defaulted from the browser's host name, so an older `null` record carries over. */
 	defaultedProperty: boolean;
@@ -1564,6 +1601,7 @@ export const createConsentSession = function createConsentSession(
 		clearSeq: 0,
 		clock,
 		codeServices: initialCodeServices(sessionOptions),
+		codeVendors: undefined,
 		contract: 2,
 		cookie:
 			options.cookie === undefined
@@ -10226,6 +10264,12 @@ const facade = function facade(
 			clearIdentityState(core);
 			recompute(core);
 		},
+		get codeVendors() {
+			return core.codeVendors;
+		},
+		set codeVendors(value) {
+			core.codeVendors = value;
+		},
 		confirm: (requestId, options = {}) => {
 			if (
 				scope === 'device' &&
@@ -10332,6 +10376,7 @@ const facade = function facade(
 					codeVendors: codeServices ? codeVendorsOf(codeServices) : undefined,
 					contract: 2,
 					gates: core.gates,
+					refusedServices: core.codeVendors?.refused,
 					registration: core.view?.registration,
 					warn: warnHas,
 				},

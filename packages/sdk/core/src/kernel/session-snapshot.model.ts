@@ -43,7 +43,9 @@ import type {
 	FirstPaintPayload,
 	KernelActiveUI,
 	KernelPrivacySignals,
+	KernelVendorsState,
 	SignalObservations,
+	VendorChoice,
 } from '../consent-kernel.model';
 import type {
 	CategoryDecision,
@@ -97,8 +99,12 @@ export interface SessionSnapshotInput {
 	/** The view the session last published. */
 	view: SessionView | null;
 	codeServices: Readonly<Record<string, HasCondition<Purpose>>> | null;
-	/** Services the visitor switched off on this device before policies; see `ConsentSnapshot.refusedServices`. */
+	/** Services the visitor switched off on this device; see `ConsentSnapshot.refusedServices`. */
 	refusedServices?: readonly string[] | null;
+	/** Code-declared vendors (`options.vendors` and script/rule owners). */
+	vendors?: KernelVendorsState | null;
+	/** Device-local vendor refusal summary derived from `refusedServices`. */
+	vendorChoice?: Readonly<VendorChoice> | null;
 	privacySignals: KernelPrivacySignals;
 	/** A surface an adapter opened; `undefined` derives it from the first layer. */
 	activeUI: KernelActiveUI | undefined;
@@ -1080,6 +1086,8 @@ export const nextSessionSnapshot = function nextSessionSnapshot(
 		signals: stable(current.signals, { gpc }),
 		subject: subjectOf(current.subject, session?.subjectId),
 		surfaceShownAt: patch.surfaceShownAt ?? current.surfaceShownAt,
+		vendorChoice: input.vendorChoice ?? null,
+		vendors: input.vendors ?? null,
 		wording:
 			view?.wording ??
 			((usingFirstPaint
