@@ -26,8 +26,9 @@ public enum CoreEvent: Sendable, Equatable {
 
 /// Fan-out for ``CoreEvent``.
 ///
-/// Each subscriber gets its own `AsyncStream`, so a slow consumer backpressures
-/// itself and does not stall the core or its peers.
+/// Each subscriber gets its own `AsyncStream`, so a slow consumer does not stall the
+/// core or its peers. The stream buffers without a limit: a consumer that stops
+/// reading without cancelling holds every event sent since.
 final class EventHub: @unchecked Sendable {
     private let lock = Lock()
     private var continuations: [UUID: AsyncStream<CoreEvent>.Continuation] = [:]
@@ -128,12 +129,20 @@ public final class ConsentSubscription: @unchecked Sendable {
 /// Nothing here is weak. A weakly held callback can be released while the host
 /// still expects updates, and then they stop with no error. The handle is what
 /// bounds the lifetime instead: cancelling or releasing it removes the entry.
+///
+/// Each publisher delivers its own snapshot on its own thread, so a callback that
+/// blocks holds back nobody else: a withdrawal published while a grant-time vendor
+/// call is still running reaches its subscribers at once. Order is kept per
+/// registration by ``LatestDelivery``: a snapshot older than one it already took is
+/// dropped, and a callback that returns after a newer one arrived is followed by
+/// the newest, so the last snapshot a subscriber handles is the newest published.
 final class ObserverSet: @unchecked Sendable {
     typealias Callback = @Sendable (ConsentSnapshot) -> Void
 
     private struct Registration {
         let id: UUID
         let callback: Callback
+        let delivery = LatestDelivery<ConsentSnapshot>()
     }
 
     private let lock = Lock()
@@ -155,13 +164,85 @@ final class ObserverSet: @unchecked Sendable {
     /// Deliver to every open registration, outside the lock, so a callback that
     /// cancels its own handle cannot deadlock the set.
     func notify(_ snapshot: ConsentSnapshot) {
-        let callbacks = lock.withLock { registrations.map(\.callback) }
-        for callback in callbacks {
-            callback(snapshot)
+        let targets = lock.withLock { registrations }
+        for target in targets {
+            target.delivery.offer(snapshot, revision: snapshot.revision, dedupe: false, target.callback)
         }
     }
 
     var count: Int {
         lock.withLock { registrations.count }
+    }
+}
+
+/// Hands a subscriber values in revision order without making it wait.
+///
+/// Two publishers on two threads can call the same subscriber at once. Holding a
+/// lock across the call would make each wait for the other, and a vendor call that
+/// blocks would then hold a withdrawal back. Instead the newest revision seen is
+/// kept here: an older value is dropped on arrival, and a call that returns while a
+/// newer value arrived during it is followed by that newer value. Calls can overlap,
+/// but the last one a subscriber handles always carries the newest value.
+final class LatestDelivery<Value: Equatable>: @unchecked Sendable {
+    private let lock = Lock()
+    private var revision = Int.min
+    private var latest: Value?
+    /// The value of the call that started last, for `dedupe`.
+    private var started: Value?
+    private var sequence = 0
+
+    /// Whether any value has started delivery.
+    var hasStarted: Bool { lock.withLock { started != nil } }
+
+    /// Offer `value` at `revision`. With `dedupe`, a value equal to the one that
+    /// started last is not delivered again.
+    func offer(_ value: Value, revision: Int, dedupe: Bool, _ deliver: (Value) -> Void) {
+        let first = lock.withLock { () -> (Value, Int)? in
+            guard revision >= self.revision else { return nil }
+            self.revision = revision
+            latest = value
+            if dedupe, started == value { return nil }
+            started = value
+            sequence += 1
+            return (value, sequence)
+        }
+        guard var (current, token) = first else { return }
+        while true {
+            deliver(current)
+            let next = lock.withLock { () -> (Value, Int)? in
+                guard sequence != token, let latest, latest != current else { return nil }
+                started = latest
+                sequence += 1
+                return (latest, sequence)
+            }
+            guard let next else { return }
+            (current, token) = next
+        }
+    }
+
+    /// Deliver `value` only when nothing has started yet: the seed a new gate gets,
+    /// which stands down when a publication already reached it.
+    func offerInitial(_ value: Value, revision: Int, _ deliver: (Value) -> Void) {
+        let claimed = lock.withLock { () -> Int? in
+            guard started == nil else { return nil }
+            self.revision = max(self.revision, revision)
+            latest = value
+            started = value
+            sequence += 1
+            return sequence
+        }
+        guard var token = claimed else { return }
+        var current = value
+        while true {
+            deliver(current)
+            let next = lock.withLock { () -> (Value, Int)? in
+                guard sequence != token, let latest, latest != current else { return nil }
+                started = latest
+                sequence += 1
+                return (latest, sequence)
+            }
+            guard let next else { return }
+            (current, token) = next
+        }
     }
 }

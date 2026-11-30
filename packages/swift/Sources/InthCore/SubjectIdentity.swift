@@ -82,11 +82,16 @@ public struct SubjectIdentity: Sendable, Codable, Equatable, Hashable {
     /// splits one subject across two ids and leaves the old records attributed to an id
     /// no query returns. Minting here would do exactly that if the caller kept the
     /// envelope, which is why the dropped id is part of the answer rather than a log line.
+    ///
+    /// - Throws: when the store says it could not read the slot. Nothing is minted or
+    ///   written then: a store that is locked, such as the Keychain before the first
+    ///   unlock, still holds the real id, and a new one written over it later would
+    ///   split the subject and orphan its records.
     static func loadOrCreate(
         from store: any ConsentStore,
         key: String = StorageKey.subject
-    ) -> SubjectIdentityRead {
-        let raw = store.data(for: key)
+    ) throws -> SubjectIdentityRead {
+        let raw = try store.checkedData(for: key)
         guard let raw, let stored = try? InthJSON.decode(StoredSubject.self, from: raw) else {
             return SubjectIdentityRead(
                 identity: mint(into: store, key: key), unusable: nil,
