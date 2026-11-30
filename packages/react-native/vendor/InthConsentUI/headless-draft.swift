@@ -18,6 +18,111 @@ public enum ConsentWriteAction: Sendable, Equatable {
     case acknowledge
 }
 
+/// A draft's save, from the tap to its outcome. One value, so a save cannot be both running and
+/// stale, progress cannot show without a save, and an error always names the action it refused.
+enum DraftSaveState: Equatable, Sendable {
+    case idle
+    case saving(Saving)
+    /// The core refused the last save; the edits are kept and a retry sends the same action.
+    case failed(Failure)
+    /// Another screen recorded a decision under the draft, so it takes no edits or saves until
+    /// reset. `failure` is the refusal that found it, when a save did.
+    case stale(Failure?)
+
+    struct Failure: Equatable, Sendable {
+        let action: ConsentWriteAction
+        let code: String
+    }
+
+    struct Saving: Equatable, Sendable {
+        let action: ConsentWriteAction
+        /// Which commit this is, so a late timer or result of an earlier one changes nothing.
+        let number: Int
+        /// Running long enough to deserve a progress indicator.
+        var slow = false
+        /// The refusal still shown while this retry runs, so the layout does not move under the thumb.
+        let shown: Failure?
+    }
+
+    enum Event: Equatable, Sendable {
+        case start(ConsentWriteAction, number: Int)
+        case slow(number: Int)
+        /// `error` is the core's code, `nil` once the decision is stored.
+        case finished(number: Int, error: String?)
+        /// A refresh found the record moved under a draft with edits.
+        case markStale
+        /// A refresh found the record where the draft read it.
+        case clearStale
+        case reset
+    }
+
+    static let concurrentChange = "concurrent-change"
+
+    /// The one transition function.
+    static func next(_ state: DraftSaveState, _ event: Event) -> DraftSaveState {
+        switch (state, event) {
+        case let (.idle, .start(action, number)):
+            return .saving(Saving(action: action, number: number, shown: nil))
+        case let (.failed(failure), .start(action, number)):
+            return .saving(Saving(action: action, number: number, shown: failure))
+        case (.saving(var saving), .slow(let number)) where saving.number == number:
+            saving.slow = true
+            return .saving(saving)
+        case let (.saving(saving), .finished(number, error)) where saving.number == number:
+            guard let error else { return .idle }
+            let failure = Failure(action: saving.action, code: error)
+            return error == concurrentChange ? .stale(failure) : .failed(failure)
+        // A save in flight settles before anything else applies.
+        case (.saving, _):
+            return state
+        case (.idle, .markStale): return .stale(nil)
+        case let (.failed(failure), .markStale): return .stale(failure)
+        case let (.stale(failure), .clearStale): return failure.map { .failed($0) } ?? .idle
+        case (_, .reset): return .idle
+        default: return state
+        }
+    }
+
+    var saving: Saving? { if case let .saving(saving) = self { return saving } else { return nil } }
+
+    /// The refusal on screen: the last one, kept while its retry runs.
+    var failure: Failure? {
+        switch self {
+        case .idle: return nil
+        case let .saving(saving): return saving.shown
+        case let .failed(failure): return failure
+        case let .stale(failure): return failure
+        }
+    }
+}
+
+/// A refresh of the policy and vendor list the person asked for, so a screen can show it running
+/// and say when it brought nothing usable.
+enum DraftRefreshState: Equatable, Sendable {
+    case idle
+    case refreshing(number: Int)
+    /// The last refresh landed without a usable list, or nothing landed in time.
+    case unanswered
+
+    enum Event: Equatable, Sendable {
+        case start(number: Int)
+        /// A policy landed; `usable` when the list can back a decision now.
+        case landed(usable: Bool)
+        case timedOut(number: Int)
+    }
+
+    /// The one transition function.
+    static func next(_ state: DraftRefreshState, _ event: Event) -> DraftRefreshState {
+        switch (state, event) {
+        case let (_, .start(number)): return .refreshing(number: number)
+        case (_, .landed(true)): return .idle
+        case (.refreshing, .landed(false)): return .unanswered
+        case let (.refreshing(current), .timedOut(number)) where current == number: return .unanswered
+        default: return state
+        }
+    }
+}
+
 /// One category of the resolved policy, ready to place in a row.
 public struct ConsentCategoryRow: Identifiable {
     public let category: ConsentCategory
@@ -62,26 +167,54 @@ public final class ConsentDraft: ObservableObject {
     public let core: ConsentCore
     /// The snapshot the draft last read.
     @Published public private(set) var snapshot: ConsentSnapshot
+    /// The save, from the tap to its outcome. See ``DraftSaveState``.
+    @Published private(set) var saveState = DraftSaveState.idle
+    /// The refresh the person asked for. See ``DraftRefreshState``.
+    @Published private(set) var refreshState = DraftRefreshState.idle
     /// A save is running. Disable your controls and do not close the screen.
-    @Published public private(set) var isSaving = false
+    public var isSaving: Bool { saveState.saving != nil }
     /// The action being saved while ``isSaving``, so only its control shows progress.
-    @Published public private(set) var savingAction: ConsentWriteAction?
+    public var savingAction: ConsentWriteAction? { saveState.saving?.action }
     /// `true` once a save has run long enough to deserve a progress indicator.
-    @Published public private(set) var showProgress = false
+    public var showProgress: Bool { saveState.saving?.slow == true }
     /// The core's code for the last refused save, such as `concurrent-change`.
-    @Published public private(set) var errorCode: String?
+    public var errorCode: String? { saveState.failure?.code }
     /// The action behind ``errorCode``.
-    @Published public private(set) var failedAction: ConsentWriteAction?
+    public var failedAction: ConsentWriteAction? { saveState.failure?.action }
     /// Another screen recorded a decision under this draft. Call ``reset()`` and let the person
     /// review again.
-    @Published public private(set) var isStale = false
+    public var isStale: Bool { if case .stale = saveState { return true } else { return false } }
+    /// A ``refresh()`` is running.
+    public var isRefreshing: Bool { if case .refreshing = refreshState { return true } else { return false } }
+    /// The last ``refresh()`` brought no usable vendor list or policy, or nothing in time. Say so
+    /// and keep offering it.
+    public var refreshFailed: Bool { refreshState == .unanswered }
+    /// How long a refresh may take before it counts as unanswered.
+    var refreshTimeout: Duration = .seconds(15)
+    private var refreshNumber = 0
     /// The staged value of each optional category in scope.
     @Published public private(set) var categoryChoices: [OptionalConsentCategory: Bool] = [:]
     /// The staged IAB selection. Empty outside an IAB policy.
     @Published public private(set) var choices = IABChoices()
     /// The core's IAB disclosure, read with the draft. `nil` outside an IAB policy or before a
     /// list loads.
-    @Published public private(set) var disclosure: IABPresentation?
+    @Published public private(set) var disclosure: IABPresentation? {
+        didSet { disclosureGeneration += 1; preferencesContent = nil }
+    }
+    /// Counts disclosure assignments, so content built from an earlier one is never reused.
+    private(set) var disclosureGeneration = 0
+    /// The preferences content of the current disclosure, built once per disclosure: every IAB
+    /// row, label and count of a screen reads it, on every render.
+    private var preferencesContent: IABPreferencesContent?
+
+    /// ``preferencesContent`` for `presentation`, when it is the current disclosure (`generation`).
+    func preferences(_ presentation: IABPresentation, generation: Int) -> IABPreferencesContent {
+        guard generation == disclosureGeneration else { return IABPreferencesContent(presentation) }
+        if let preferencesContent { return preferencesContent }
+        let built = IABPreferencesContent(presentation)
+        preferencesContent = built
+        return built
+    }
     /// The last message a screen reader should hear. ``announcements`` sends each one.
     public private(set) var announcement = ""
     /// Called with each message a screen reader should hear: a save result or an error.
@@ -301,9 +434,17 @@ public final class ConsentDraft: ObservableObject {
         if categoryChoices != nextCategories { categoryChoices = nextCategories }
         seedCategories = categoryChoices
         seedChoices = choices
-        if errorCode != nil { errorCode = nil }
-        if failedAction != nil { failedAction = nil }
-        if isStale { isStale = false }
+        apply(.reset)
+    }
+
+    private func apply(_ event: DraftSaveState.Event) {
+        let next = DraftSaveState.next(saveState, event)
+        if next != saveState { saveState = next }
+    }
+
+    private func apply(_ event: DraftRefreshState.Event) {
+        let next = DraftRefreshState.next(refreshState, event)
+        if next != refreshState { refreshState = next }
     }
 
     /// A first-time user starts with every consent off and legitimate interest not objected to,
@@ -340,6 +481,14 @@ public final class ConsentDraft: ObservableObject {
     public func refresh() {
         guard !isSaving else { return }
         reloadAfterRefresh = true
+        refreshNumber += 1
+        let number = refreshNumber
+        apply(.start(number: number))
+        let delay = refreshTimeout
+        Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            self?.apply(DraftRefreshState.Event.timedOut(number: number))
+        }
         core.refresh()
     }
 
@@ -387,15 +536,13 @@ public final class ConsentDraft: ObservableObject {
         let categoryDraft = categoryChoices
         let iabDraft = choices
         let isIAB = self.isIAB
-        isSaving = true
-        savingAction = action
-        showProgress = false
         lastAction = action
         commitNumber += 1
         let number = commitNumber
+        apply(.start(action, number: number))
         Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(400))
-            if let self, self.isSaving, self.commitNumber == number { self.showProgress = true }
+            self?.apply(DraftSaveState.Event.slow(number: number))
         }
         Task { [self] in
             let outcome: (Bool, String?) = await Task.detached(priority: .userInitiated) {
@@ -409,19 +556,12 @@ public final class ConsentDraft: ObservableObject {
                 let result = authority.save(intent, expectedRevision: revision)
                 return (result.status == .committed, result.error?.code)
             }.value
-            isSaving = false
-            savingAction = nil
-            showProgress = false
+            apply(.finished(number: number, error: outcome.0 ? nil : outcome.1 ?? "save-rejected"))
             snapshot = authority.snapshot()
             let message: String
             if outcome.0 {
-                errorCode = nil
-                failedAction = nil
                 message = action == .acknowledge ? copy.noticeAcknowledged : copy.choicesSaved
             } else {
-                errorCode = outcome.1 ?? "save-rejected"
-                failedAction = action
-                isStale = errorCode == "concurrent-change"
                 message = isStale ? iabCopy.appSettingsChanged : errorMessage ?? copy.saveFailed
             }
             settled(outcome.0, message)
@@ -462,9 +602,10 @@ public final class ConsentDraft: ObservableObject {
         if reloadAfterRefresh, !next.policyPending {
             if isDirty {
                 disclosure = core.iabPresentation()
-                isStale = next.revision != baseRevision
+                apply(next.revision != baseRevision ? .markStale : .clearStale)
             } else { reset() }
             reloadAfterRefresh = listUnavailable
+            apply(.landed(usable: !listUnavailable))
         }
         onReceived?()
     }

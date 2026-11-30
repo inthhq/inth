@@ -61,6 +61,14 @@ public final class NativeConsentEnvelopeController {
     private var keptViewOrder: [String] = []
     private var viewCounter = 0
     private var settingsRequested = false
+    /// The view the stock screens show now, and what it was built from without its id. A rebuild
+    /// with the same content keeps the id, so the screen does not change and nothing re-renders.
+    private var currentView: (id: String, content: NSDictionary)?
+    /// What was reported delivered on ``currentView``, as `surface|control`. A view reports each
+    /// element once.
+    private var deliveredInView: Set<String> = []
+    /// The presenter took ``envelopeSession``, now or once the save it was running settles.
+    private var shown = false
 
     public init(
         session: ConsentSession,
@@ -103,29 +111,22 @@ public final class NativeConsentEnvelopeController {
         }
         if let existing = envelopeSession {
             existing.update(screen)
+            // A presenter that could not take it before, takes it now.
+            if !shown { shown = presenter?.show(existing) ?? false }
         } else {
             let created = ConsentEnvelopeSession(screen: screen) { [weak self] intentJSON in
                 self?.handleIntentJSON(intentJSON)
             }
             self.envelopeSession = created
-            presenter?.show(created)
+            shown = presenter?.show(created) ?? false
         }
     }
 
     /// Builds a ``ConsentEnvelopeScreen`` snapshot for the native session right now,
-    /// or `nil` while no policy envelope is available.
+    /// or `nil` while no policy envelope is available. The same content keeps the same view id,
+    /// so a session change that changes nothing on screen does not make a new view.
     public func buildScreen(show: ConsentEnvelopeScreen.Show = .firstLayer) -> ConsentEnvelopeScreen? {
         guard let policyEnvelope = session.currentEnvelope else { return nil }
-        viewCounter += 1
-        let viewId = "native-view-\(viewCounter)"
-        if let capture = session.capture() {
-            keptViews[viewId] = capture
-            keptViewOrder.append(viewId)
-            if keptViewOrder.count > 8 {
-                let oldest = keptViewOrder.removeFirst()
-                keptViews.removeValue(forKey: oldest)
-            }
-        }
 
         let isDismissed = session.currentDismissed?.policy == session.currentPolicy?.hash
         let layerEnvelope: Policy.Envelope? = (session.currentFirstLayer != .none && !isDismissed)
@@ -150,10 +151,9 @@ public final class NativeConsentEnvelopeController {
         let layerObj: Any = layerEnvelope.flatMap(encodeJSONObject) ?? NSNull()
         let privacyURL: Any = session.currentView?.legalLinks["privacyPolicy"] ?? privacyPolicyURL ?? NSNull()
 
-        let payload: [String: Any] = [
+        var payload: [String: Any] = [
             "v": 1,
             "show": show.rawValue,
-            "view": viewId,
             "viewRevision": viewRevision,
             "envelope": envelopeObj,
             "layer": layerObj,
@@ -167,8 +167,37 @@ public final class NativeConsentEnvelopeController {
             "lifts": lifts,
             "privacyPolicyUrl": privacyURL,
         ]
+        payload["view"] = viewID(for: payload as NSDictionary)
         guard let data = try? JSONSerialization.data(withJSONObject: payload) else { return nil }
         return ConsentEnvelopeScreen.parse(data)
+    }
+
+    /// The current view's id when `content` is what it shows, else a new view, with what the
+    /// session captures of it kept for the acts pressed on it.
+    private func viewID(for content: NSDictionary) -> String {
+        if let currentView, currentView.content.isEqual(content) { return currentView.id }
+        viewCounter += 1
+        let viewId = "native-view-\(viewCounter)"
+        if let capture = session.capture() {
+            keptViews[viewId] = capture
+            keptViewOrder.append(viewId)
+            if keptViewOrder.count > 8 {
+                let oldest = keptViewOrder.removeFirst()
+                keptViews.removeValue(forKey: oldest)
+            }
+        }
+        currentView = (viewId, content)
+        deliveredInView = []
+        return viewId
+    }
+
+    /// Drop the staged switches and the settings request: settings closed, or a decision taken in
+    /// them replaced what was staged.
+    private func clearStaged() {
+        settingsRequested = false
+        staged.removeAll()
+        stagedViews.removeAll()
+        session.clearDraft()
     }
 
     // MARK: - Intent Handling
@@ -194,10 +223,7 @@ public final class NativeConsentEnvelopeController {
             }
 
         case "closed":
-            settingsRequested = false
-            staged.removeAll()
-            stagedViews.removeAll()
-            session.clearDraft()
+            clearStaged()
             sync()
 
         case "cancel-lift":
@@ -207,10 +233,13 @@ public final class NativeConsentEnvelopeController {
             }
 
         case "delivered":
-            if let surfaceRaw = obj["surface"] as? String {
-                let controlId = obj["control"] as? String
-                handleDelivered(surface: surfaceRaw, controlId: controlId)
-            }
+            // Only the view on screen now delivers, and each of its elements once: a delivery
+            // changes the session, and a rebuild of the same content keeps the view, so this
+            // never feeds itself.
+            guard let surfaceRaw = obj["surface"] as? String, let viewId, viewId == currentView?.id else { return }
+            let controlId = obj["control"] as? String
+            guard deliveredInView.insert("\(surfaceRaw)|\(controlId ?? "")").inserted else { return }
+            handleDelivered(surface: surfaceRaw, controlId: controlId)
 
         case "press":
             guard let control = obj["control"] as? String else {
@@ -221,6 +250,9 @@ public final class NativeConsentEnvelopeController {
             let value = obj["value"] as? Bool
             let right = obj["right"] as? String
             let lift = obj["lift"] as? Bool ?? false
+            // Accept all and Reject all replace whatever was staged in settings.
+            let kind = session.currentEnvelope?.controls.first { $0.id == control }?.kind
+            let decides = kind == .acceptAll || kind == .rejectAll
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 let result = await self.session.press(
@@ -234,6 +266,7 @@ public final class NativeConsentEnvelopeController {
                         view: capture
                     )
                 )
+                if result.isOK, decides { self.clearStaged() }
                 self.answer(id: id, result: result)
                 self.sync()
             }
@@ -250,12 +283,7 @@ public final class NativeConsentEnvelopeController {
                     draft: draftPairs,
                     views: views.isEmpty ? nil : views
                 ))
-                if result.isOK {
-                    self.settingsRequested = false
-                    self.staged.removeAll()
-                    self.stagedViews.removeAll()
-                    self.session.clearDraft()
-                }
+                if result.isOK { self.clearStaged() }
                 self.answer(id: id, result: result)
                 self.sync()
             }

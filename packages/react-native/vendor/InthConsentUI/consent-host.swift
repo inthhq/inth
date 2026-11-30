@@ -110,9 +110,7 @@ public final class ConsentHostDriver {
 
     public init(canvas: ConsentHostCanvas) {
         self.canvas = canvas
-        Inth.onUninstall { [weak self] core in
-            Task { @MainActor [weak self] in self?.drop(core) }
-        }
+        UninstallRelay.shared.observe(self) { owner, core in (owner as? ConsentHostDriver)?.drop(core) }
     }
 
     /// Attach to `core`'s prompt with the runtime's settings. Call it again whenever they change.
