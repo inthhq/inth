@@ -89,6 +89,8 @@ import type {
 import type { HasCondition } from '../libs/has';
 import { warnInDevelopment } from '../libs/is-production';
 import { resolveProperty } from '../libs/property.model';
+import { runFSM } from '../libs/run-fsm';
+import type { FSMRunner, StateScope } from '../libs/run-fsm';
 import {
 	resolveStorageKeys,
 	STORAGE_KEY_V2,
@@ -97,6 +99,7 @@ import {
 import { generateUuidV7 } from '../libs/subject-uuid.model';
 import type { IABVendorGateCheck } from '../modules/gate-key';
 import type { ExternalConsentSource } from '../runtime/consent-runtime.model';
+import { createFSM } from '../vendor/xstate-fsm';
 import { version as sdkVersion } from '../version';
 import type { ClientPolicy, PolicyView } from './client-policy.model';
 import { SUPPORTED_SEMANTICS, toPolicyView } from './client-policy.model';
@@ -823,8 +826,6 @@ interface Core {
 	alone: Set<string>;
 	/** Backend returned 422 `known-person-not-available`: signed-in consent is not supported yet. */
 	knownPersonUnavailable: boolean;
-	/** Backend returned 404 on init, manifest, state or commands: project has no Inth policies enabled. */
-	policiesUnconfigured: boolean;
 	/** Assigned experiment arm for this session, or `null` when none. */
 	experimentAssignment: Readonly<ExperimentAssignment> | null;
 	/** Theme overrides of the assigned experiment arm, or `undefined`. */
@@ -839,7 +840,10 @@ interface Core {
 	externalPermissions: Readonly<ConsentState> | null;
 	/** Unsubscribe handle for `options.consentSource`, if connected. */
 	disconnectExternal: (() => void) | null;
-	status: SessionStatus;
+	/** The session's lifecycle (`sessionMachine`): its status, and whether it was disposed. */
+	phase: FSMRunner<PhaseContext, PhaseEvent, SessionPhase>;
+	/** The start-up `start()` runs, or ran last: a second call while it runs waits for it. */
+	startUp: Promise<void>;
 	contract: 2;
 	view: PolicyView | null;
 	/** A manifest table's view: when the table stops holding (§3.10), or `null` when unbounded. */
@@ -848,6 +852,8 @@ interface Core {
 	lastInit: { offsetMs: number; view: V2View } | null;
 	/** Whether `lastInit` is in storage. */
 	lastInitKept: boolean;
+	/** The running (or last) start-up began from the `/init` answer the last page kept (D7). */
+	keptStart: boolean;
 	/** Bumped per `clear()`: a retry of an earlier clear's generation commit stops once a later clear runs. */
 	clearSeq: number;
 	/** Bumped each time a clear, this tab's or another's, resets the session. */
@@ -937,8 +943,6 @@ interface Core {
 	timer: unknown;
 	/** A look at open acts another tab may have left is scheduled. */
 	watching: boolean;
-	/** After `dispose()`: no timer runs and nothing is published. */
-	disposed: boolean;
 	/** The last dismissal core accepted on this page load (`ConsentSession.dismissed`). */
 	dismissed: SessionDismissal | null;
 	/** Non-restrictive acts the server refused as `stale-view` on this page load. */
@@ -946,6 +950,160 @@ interface Core {
 	/** Stops listening to other tabs. */
 	unlisten: (() => void) | null;
 }
+
+type SessionPhase =
+	| 'disposed'
+	| 'failed'
+	| 'idle'
+	| 'ready'
+	| 'refreshing'
+	| 'startFailed'
+	| 'starting';
+
+interface PhaseContext {
+	/** The backend answered 404 on init, manifest, state or commands: the project has no Inth policies enabled. */
+	unconfigured: boolean;
+	/** In `refreshing`: a refresh of a failed session, whose gates stay held until `/init` answers. */
+	held: boolean;
+	/** In `disposed`: the status the session had. */
+	last: SessionStatus;
+}
+
+type PhaseEvent =
+	| { type: 'start' }
+	| { type: 'started' }
+	| { type: 'startFailed' }
+	| { type: 'unconfigured' }
+	| { type: 'refresh' }
+	| { type: 'refreshed' }
+	| { type: 'refreshFailed' }
+	| { type: 'dispose' };
+
+/**
+ * The session's lifecycle. Every change of `status` is one of its
+ * transitions.
+ *
+ * - `idle`: built; `start()` not called (`pending`).
+ * - `starting`: start-up runs (`pending`; `refreshing` once it began from
+ *   the `/init` answer the last page kept, `Core.keptStart`). It owns that work: a
+ *   `dispose()` or a 404 ends it, and what is still in flight applies
+ *   nothing.
+ * - `startFailed`: start-up ended before `ready` (`failed`); `start()` and
+ *   any refresh run it again.
+ * - `ready`: start-up finished. It owns the retries of a first `/state`
+ *   read that failed.
+ * - `refreshing`: `/init` runs again. A refresh of a failed session keeps
+ *   its gates held (`held`) and, if `/init` fails, it stays failed.
+ * - `failed`: a 404 after start-up; a successful `/init` ends it.
+ * - `disposed`: nothing runs, nothing is sent, stored or published.
+ */
+const sessionMachine = createFSM<
+	PhaseContext,
+	PhaseEvent,
+	Record<SessionPhase, unknown>
+>({
+	context: { held: false, last: 'pending', unconfigured: false },
+	initial: 'idle',
+	states: {
+		disposed: {},
+		failed: {
+			on: {
+				dispose: { context: { last: 'failed' }, target: 'disposed' },
+				refresh: { context: { held: true }, target: 'refreshing' },
+				refreshed: { context: { unconfigured: false }, target: 'ready' },
+			},
+		},
+		idle: {
+			on: {
+				dispose: { target: 'disposed' },
+				start: { target: 'starting' },
+				unconfigured: {
+					context: { unconfigured: true },
+					target: 'startFailed',
+				},
+			},
+		},
+		ready: {
+			on: {
+				dispose: { context: { last: 'ready' }, target: 'disposed' },
+				refresh: { context: { held: false }, target: 'refreshing' },
+				unconfigured: { context: { unconfigured: true }, target: 'failed' },
+			},
+		},
+		refreshing: {
+			on: {
+				dispose: { context: { last: 'refreshing' }, target: 'disposed' },
+				refreshFailed: ({ context }) => ({
+					context: { held: false },
+					target: context.held ? 'failed' : 'ready',
+				}),
+				refreshed: {
+					context: { held: false, unconfigured: false },
+					target: 'ready',
+				},
+				unconfigured: {
+					context: { held: false, unconfigured: true },
+					target: 'failed',
+				},
+			},
+		},
+		startFailed: {
+			on: {
+				dispose: { context: { last: 'failed' }, target: 'disposed' },
+				start: { context: { unconfigured: false }, target: 'starting' },
+				unconfigured: { context: { unconfigured: true } },
+			},
+		},
+		starting: {
+			on: {
+				dispose: { target: 'disposed' },
+				startFailed: { target: 'startFailed' },
+				started: { target: 'ready' },
+				unconfigured: {
+					context: { unconfigured: true },
+					target: 'startFailed',
+				},
+			},
+		},
+	},
+});
+
+const STATUS_OF: Record<Exclude<SessionPhase, 'disposed'>, SessionStatus> = {
+	failed: 'failed',
+	idle: 'pending',
+	ready: 'ready',
+	refreshing: 'refreshing',
+	startFailed: 'failed',
+	starting: 'pending',
+};
+
+const statusOf = function statusOf(core: Core): SessionStatus {
+	const snapshot = core.phase.getSnapshot();
+	// A start-up that began from the kept `/init` answer reports `refreshing`.
+	const kept = core.keptStart && snapshot.context.last === 'pending';
+	if (snapshot.value === 'disposed') {
+		return kept ? 'refreshing' : snapshot.context.last;
+	}
+	return snapshot.value === 'starting' && core.keptStart
+		? 'refreshing'
+		: STATUS_OF[snapshot.value];
+};
+
+/** After `dispose()`: no timer runs and nothing is sent, stored or published. */
+const isDisposed = (core: Core): boolean => core.phase.matches('disposed');
+
+/** The backend answered 404: the project has no Inth policies enabled. */
+const unconfigured = (core: Core): boolean =>
+	core.phase.getSnapshot().context.unconfigured;
+
+/** `/init` failed, or the project has no policies: gates that are not exempt stay closed. */
+const failedHold = (core: Core): boolean =>
+	statusOf(core) === 'failed' ||
+	(core.phase.matches('refreshing') && core.phase.getSnapshot().context.held);
+
+/** `start()` has not run, or has not finished (and did not begin from a kept `/init` answer). */
+const isPending = (core: Core): boolean =>
+	statusOf(core) === 'pending' && !isDisposed(core);
 
 type StorageEventListener = (event: { key: string | null }) => void;
 
@@ -1437,6 +1595,13 @@ export const createConsentSession = function createConsentSession(
 	);
 	const cookieDomain = resolveSessionCookieDomain(sessionOptions);
 	const initial = initialIdentity(options.identityToken);
+	// The handlers run on later transitions only, once `core` exists.
+	const phase = runFSM(sessionMachine, {
+		ready: (_snapshot, scope) => retryFirstState(core, scope, 1),
+		starting: (_snapshot, scope) => {
+			core.startUp = startUp(core, scope);
+		},
+	});
 	const core: Core = {
 		account: initial.account,
 		actReceipts: new Map(),
@@ -1467,7 +1632,6 @@ export const createConsentSession = function createConsentSession(
 		deviceState: null,
 		disconnectExternal: null,
 		dismissed: null,
-		disposed: false,
 		draft: new Map(),
 		envelopeObserved: new WeakMap(),
 		envelopes: new Map(),
@@ -1492,6 +1656,7 @@ export const createConsentSession = function createConsentSession(
 		initAge: null,
 		initLanguage: undefined,
 		initSeq: 0,
+		keptStart: false,
 		knownPersonUnavailable: false,
 		language: options.language,
 		lastInit: null,
@@ -1536,7 +1701,7 @@ export const createConsentSession = function createConsentSession(
 		personAhead: false,
 		personGen: 0,
 		personState: null,
-		policiesUnconfigured: false,
+		phase,
 		property,
 		receiptKeys: new Set(),
 		receipts: new Map(),
@@ -1557,11 +1722,11 @@ export const createConsentSession = function createConsentSession(
 		serverDiscarded: false,
 		sharedProperty: sharedDomain,
 		staleRejections: 0,
+		startUp: Promise.resolve(),
 		stateConfirmed: true,
 		stateGen: 0,
 		statePending: 0,
 		stateSeq: 0,
-		status: 'pending',
 		store,
 		subjectId: '',
 		superseded: new Map(),
@@ -2473,7 +2638,7 @@ const releaseNow = function releaseNow(
  * stale read.
  */
 const persistRecord = function persistRecord(core: Core): void {
-	if (core.view?.policy === undefined || core.recordDirty) {
+	if (core.view?.policy === undefined || core.recordDirty || isDisposed(core)) {
 		return;
 	}
 	core.recordDirty = true;
@@ -3580,7 +3745,11 @@ const reportExperimentFirstLayer = function reportExperimentFirstLayer(
 	core: Core
 ): void {
 	const assignment = core.experimentAssignment;
-	if (assignment === null || core.status !== 'ready' || core.view === null) {
+	if (
+		assignment === null ||
+		!core.phase.matches('ready') ||
+		core.view === null
+	) {
 		return;
 	}
 	const key = `${assignment.id}\u0000${assignment.arm}`;
@@ -3605,9 +3774,9 @@ const reportExperimentFirstLayer = function reportExperimentFirstLayer(
 			subjectId: core.subjectId,
 		}),
 		{
-			isDisposed: () => core.disposed,
+			isDisposed: () => isDisposed(core),
 			onWarn: (error) => {
-				if (core.disposed || core.experimentImpressionWarned) {
+				if (isDisposed(core) || core.experimentImpressionWarned) {
 					return;
 				}
 				core.experimentImpressionWarned = true;
@@ -3741,7 +3910,7 @@ const computeGates = function computeGates(
 ): void {
 	const input = gateInput(core, policy);
 	const gates = new Map<OperationKey, SessionGateResult>();
-	const failed = core.status === 'failed';
+	const failed = failedHold(core);
 	const ageHold = ageHeld(core);
 	let hold: SessionGateInput['hold'] = null;
 	if (ageHold) {
@@ -3830,7 +3999,7 @@ const scheduleDeadline = function scheduleDeadline(core: Core): void {
 				if (
 					core.transport !== null &&
 					tableExpired(core) &&
-					core.status === 'ready'
+					core.phase.matches('ready')
 				) {
 					void refresh(core);
 				}
@@ -3855,7 +4024,7 @@ const sessionView = function sessionView(core: Core): SessionView {
 		pending: openActs(core).length,
 		policy: core.view?.hashes.policy ?? null,
 		revision: core.server?.revision ?? 'root',
-		status: core.status,
+		status: statusOf(core),
 	};
 };
 
@@ -3864,7 +4033,7 @@ const currentFirstLayer = function currentFirstLayer(core: Core): FirstLayer {
 	// No first layer is offered for another age's view (§3.3), or while an external source owns consent.
 	if (
 		policy === undefined ||
-		core.status === 'failed' ||
+		failedHold(core) ||
 		ageHeld(core) ||
 		core.externalPermissions !== null
 	) {
@@ -4016,7 +4185,8 @@ const startFromKeptInit = function startFromKeptInit(core: Core): boolean {
 /**
  * One `/init`. Only the latest request's answer is applied, so a slower
  * answer for an earlier age or language never replaces the view (§3.3).
- * Returns false when a later request superseded this one.
+ * Returns false when a later request superseded this one, or the session
+ * was disposed meanwhile.
  */
 const runInit = async function runInit(core: Core): Promise<boolean> {
 	core.initSeq += 1;
@@ -4042,12 +4212,13 @@ const runInit = async function runInit(core: Core): Promise<boolean> {
 	try {
 		init = await core.transport.init(query);
 	} catch (error) {
-		if (seq !== core.initSeq) {
+		if (seq !== core.initSeq || isDisposed(core)) {
 			return false;
 		}
 		throw error;
 	}
-	if (seq !== core.initSeq) {
+	// A later request owns the view; after `dispose()` nothing does.
+	if (seq !== core.initSeq || isDisposed(core)) {
 		return false;
 	}
 	applyInit(core, init);
@@ -4071,7 +4242,7 @@ const viewCurrent = (core: Core): boolean =>
 const initForCurrentInputs = async function initForCurrentInputs(
 	core: Core
 ): Promise<void> {
-	while (!viewCurrent(core)) {
+	while (!viewCurrent(core) && !isDisposed(core)) {
 		// oxlint-disable-next-line no-await-in-loop -- Each change needs its own answer, in order.
 		await runInit(core);
 	}
@@ -4135,10 +4306,31 @@ const timerOf = function timerOf(
 	}
 	return (run, ms) =>
 		setTimer(() => {
-			if (!core.disposed) {
+			if (!isDisposed(core)) {
 				run();
 			}
 		}, ms);
+};
+
+/**
+ * `scope.setTimeout` on the session's timer: the runner's own uses the
+ * global one, which `setTimer` replaces (tests, and `null` for none).
+ * Does nothing without timers.
+ */
+const scopedTimer = function scopedTimer(
+	core: Core,
+	scope: StateScope,
+	run: () => void,
+	ms: number
+): void {
+	const setTimer = timerOf(core);
+	if (setTimer !== null && scope.active) {
+		setTimer(() => {
+			if (scope.active) {
+				run();
+			}
+		}, ms);
+	}
 };
 
 /** Resolves after `dispose()` too, so no caller waits forever. */
@@ -4206,7 +4398,7 @@ const handleStateTokenError = async function handleStateTokenError(
 ): Promise<void> {
 	if (!tokenRefreshed && identity !== null && seq === core.stateSeq) {
 		const fresh = await tryRefreshIdentityToken(core, identity);
-		if (fresh !== null && seq === core.stateSeq && !core.disposed) {
+		if (fresh !== null && seq === core.stateSeq && !isDisposed(core)) {
 			await requestState(
 				core,
 				scope,
@@ -4276,7 +4468,7 @@ const requestState = async function requestState(
 	stale = 0,
 	tokenRefreshed = false
 ): Promise<void> {
-	if (core.transport === null || core.policiesUnconfigured) {
+	if (core.transport === null || unconfigured(core)) {
 		return;
 	}
 	core.stateSeq = seq;
@@ -4308,7 +4500,7 @@ const requestState = async function requestState(
 		);
 		if (retry) {
 			await wait(core, backoffMs(attempt));
-			if (seq === core.stateSeq && !core.disposed) {
+			if (seq === core.stateSeq && !isDisposed(core)) {
 				await requestState(
 					core,
 					scope,
@@ -4323,6 +4515,9 @@ const requestState = async function requestState(
 		return;
 	} finally {
 		core.statePending -= 1;
+	}
+	if (isDisposed(core)) {
+		return;
 	}
 	// Answered: the commit below publishes the envelope the answer gives.
 	core.firstStateAttempt = 'settled';
@@ -4512,32 +4707,43 @@ const startInitialStateFetch = (
 
 const needsDeviceStateFallback = (core: Core): boolean =>
 	core.awaiting.has('device') &&
-	!core.policiesUnconfigured &&
-	!core.disposed &&
+	!unconfigured(core) &&
+	!isDisposed(core) &&
 	core.identityToken === null;
 
 /**
- * After the first `/init` failed: whether the session stays on the answer
+ * After the first `/init` failed: whether start-up goes on from the answer
  * the last page kept (an outage, D7). Otherwise it fails as before; a 404
- * (the project has no policies now) drops the kept answer too.
+ * (the project has no policies now) drops the kept answer too. Once the
+ * `starting` state ended (a 404, or `dispose()`), start-up does not go on.
  */
 const staysOnKeptInit = function staysOnKeptInit(
 	core: Core,
+	scope: StateScope,
 	kept: boolean,
 	error: unknown
 ): boolean {
+	if (isDisposed(core)) {
+		return false;
+	}
 	if (kept && !isPoliciesUnconfiguredError(error)) {
 		diagnostic(core, 'init-failed', error);
-		return true;
+		return scope.active;
 	}
 	if (kept) {
 		core.view = null;
 		core.viewValidUntil = null;
 		dropKeptInit(core.store);
 	}
-	core.status = 'failed';
-	reportInitFailure(core, error);
-	recompute(core);
+	// Read before `startFailed` ends the state, and with it the scope.
+	const { active } = scope;
+	if (active) {
+		reportInitFailure(core, error);
+		core.phase.send({ type: 'startFailed' });
+	}
+	if (active || kept) {
+		recompute(core);
+	}
 	return false;
 };
 
@@ -4655,9 +4861,29 @@ const applySharedCookieRestrictions = function applySharedCookieRestrictions(
 	};
 };
 
-const start = async function start(core: Core): Promise<void> {
-	// A retry starts clean: a 404 from an earlier attempt must not fail this one. A 404 now sets it again.
-	core.policiesUnconfigured = false;
+/**
+ * Starts the session, once. A call while start-up runs waits for it; one
+ * after start-up failed runs it again; any other does nothing.
+ */
+const start = function start(core: Core): Promise<void> {
+	if (core.phase.matches('idle', 'startFailed')) {
+		core.phase.send({ type: 'start' });
+	} else if (!core.phase.matches('starting')) {
+		return Promise.resolve();
+	}
+	return core.startUp;
+};
+
+/**
+ * Start-up, owned by the `starting` state: once that state ends (a 404, or
+ * `dispose()`), what is still in flight stops here and applies nothing more.
+ */
+// oxlint-disable-next-line complexity -- One sequence: /init, /state, the import, then the signals and the first send.
+const startUp = async function startUp(
+	core: Core,
+	scope: StateScope
+): Promise<void> {
+	core.keptStart = false;
 	const external = connectExternalIfConfigured(core);
 	// Read before `/state` answers: its commit stores the record.
 	const withoutMirror = core.record.server === null;
@@ -4667,7 +4893,8 @@ const start = async function start(core: Core): Promise<void> {
 	// A returning visitor's gates act on the last page's answer until this one's arrives (D7).
 	const kept = !external && startFromKeptInit(core);
 	if (kept) {
-		core.status = 'refreshing';
+		// Its status is `refreshing` until start-up ends.
+		core.keptStart = true;
 		// The gates a kept start computes are the first the page acts on: a
 		// restriction another hostname left in the shared cookie holds in them.
 		applySharedCookieRestrictions(core);
@@ -4679,10 +4906,13 @@ const start = async function start(core: Core): Promise<void> {
 		// setAge() or setLanguage() while the first /init was in flight: gates wait for that answer.
 		await initForCurrentInputs(core);
 	} catch (error) {
-		if (!staysOnKeptInit(core, kept, error)) {
+		if (!staysOnKeptInit(core, scope, kept, error)) {
 			return;
 		}
 		await epochRead;
+	}
+	if (!scope.active) {
+		return;
 	}
 	// The import runs once per subject: its restrictions persist with the record until the server answers them.
 	if (core.options.v3 && core.view && withoutMirror && !core.v3Void) {
@@ -4702,37 +4932,96 @@ const start = async function start(core: Core): Promise<void> {
 	recompute(core);
 	if (statePromise) {
 		await statePromise;
-		if (needsDeviceStateFallback(core)) {
+		if (needsDeviceStateFallback(core) && scope.active) {
 			await fetchState(core, 'device');
 		}
-		if (!core.policiesUnconfigured) {
-			try {
-				// An input the site changed while `/state` was pending: no refresh ran for it.
-				await initForCurrentInputs(core);
-			} catch (error) {
-				// As after a failed refresh: the view stays, and gates stay closed if it is another age's.
+		if (!scope.active) {
+			return;
+		}
+		try {
+			// An input the site changed while `/state` was pending: no refresh ran for it.
+			await initForCurrentInputs(core);
+		} catch (error) {
+			// As after a failed refresh: the view stays, and gates stay closed if it is another age's.
+			if (scope.active) {
 				reportInitFailure(core, error);
 			}
 		}
+		if (!scope.active) {
+			return;
+		}
 		recompute(core);
-	}
-	if (core.policiesUnconfigured) {
-		core.status = 'failed';
-		recompute(core);
-		return;
 	}
 	// Writer rule (§3.9): decide on `signal.applied` only once the mirror holds the server's bindings.
 	const signals = external ? new Set<string>() : queueSignals(core);
-	core.status = 'ready';
+	core.phase.send({ type: 'started' });
 	recompute(core);
 	if (external) {
 		return;
 	}
 	await core.outbox.idle();
+	if (isDisposed(core)) {
+		return;
+	}
 	const settling = settleStartUp(core, signals);
 	if (settling !== null) {
 		await settling;
 	}
+};
+
+/**
+ * Tries of a first `/state` read that failed, each after the outbox's
+ * backoff (1 s doubling: about half a minute in all), before the device's
+ * own acts count without it.
+ */
+const FIRST_STATE_RETRIES = 5;
+
+/**
+ * Owned by `ready`: while the first `/state` read failed (`device` still
+ * awaited), reads it again on a timer. Grants stay hidden and no signal is
+ * recorded until it answers. Once every try failed, the device's own acts
+ * count without it (`state-unconfirmed`); the record keeps the legacy
+ * decisions and no v3 projection is written, as for any unconfirmed state.
+ */
+const retryFirstState = function retryFirstState(
+	core: Core,
+	scope: StateScope,
+	attempt: number
+): void {
+	if (
+		!core.awaiting.has('device') ||
+		core.transport === null ||
+		core.statePending > 0
+	) {
+		return;
+	}
+	if (attempt > FIRST_STATE_RETRIES) {
+		core.awaiting.delete('device');
+		diagnostic(core, 'state-unconfirmed');
+		recompute(core);
+		return;
+	}
+	scopedTimer(
+		core,
+		scope,
+		async () => {
+			await fetchState(
+				core,
+				core.identityToken === null ? 'device' : 'known-person'
+			);
+			if (!scope.active) {
+				return;
+			}
+			if (core.awaiting.has('device')) {
+				retryFirstState(core, scope, attempt + 1);
+				return;
+			}
+			queueSignals(core);
+			recompute(core);
+			autoFlush(core);
+		},
+		backoffMs(attempt)
+	);
 };
 
 /**
@@ -4784,30 +5073,37 @@ const observeEpoch = async function observeEpoch(core: Core): Promise<void> {
 const hasV3 = (v3: V3Records | undefined): boolean =>
 	v3 !== undefined && Boolean(v3.envelope || v3.vendors || v3.optOut);
 
-/** Re-runs `/init`; while the view is for another age cell every gate stays closed (§3.3), after a failure too. */
+/**
+ * Re-runs `/init`; while the view is for another age cell every gate stays
+ * closed (§3.3), after a failure too. After a start-up that failed, runs
+ * start-up again: `/init` alone would skip the rest of it.
+ */
 const refresh = async function refresh(core: Core): Promise<void> {
-	if (core.view === null && core.status !== 'failed') {
+	if (core.phase.matches('startFailed')) {
+		await start(core);
 		return;
 	}
-	core.status = 'refreshing';
+	if (!core.phase.matches('ready', 'refreshing', 'failed')) {
+		return;
+	}
+	core.phase.send({ type: 'refresh' });
 	recompute(core);
 	try {
 		if (!(await runInit(core))) {
-			// A later refresh owns the status.
+			// A later refresh owns the status; after `dispose()` nothing does.
 			return;
 		}
-		core.policiesUnconfigured = false;
 		if (core.awaiting.size === 0) {
 			// A binding the new policy requires applies before the view is published (§3.9).
 			queueSignals(core);
 		}
-		core.status = 'ready';
+		core.phase.send({ type: 'refreshed' });
 	} catch (error) {
 		if (isPoliciesUnconfiguredError(error)) {
 			markPoliciesUnconfigured(core, 'init', error);
 		} else {
 			diagnostic(core, 'init-failed', error);
-			core.status = core.view === null ? 'failed' : 'ready';
+			core.phase.send({ type: 'refreshFailed' });
 		}
 	}
 	recompute(core);
@@ -5196,6 +5492,9 @@ const joinSeenClears = function joinSeenClears(core: Core): void {
  */
 const queueSignals = function queueSignals(core: Core): Set<string> {
 	const queued = new Set<string>();
+	if (isDisposed(core)) {
+		return queued;
+	}
 	joinSeenClears(core);
 	const policy = core.view?.policy;
 	if (policy === undefined) {
@@ -5730,7 +6029,7 @@ const notifyRevocationIfDurable = function notifyRevocationIfDurable(
 		} catch {
 			// Flush failures leave the refusal unconfirmed below.
 		}
-		if (core.disposed) {
+		if (isDisposed(core)) {
 			return;
 		}
 		if (restrictiveBuilt.every((act) => actSurvived(core, act))) {
@@ -5826,7 +6125,7 @@ const enqueue = async function enqueue(
 	});
 	autoFlush(core);
 	const restrictiveBuilt = built.filter(isRestrictive);
-	if (revoked && !core.disposed && restrictiveBuilt.length > 0) {
+	if (revoked && !isDisposed(core) && restrictiveBuilt.length > 0) {
 		notifyRevocationIfDurable(core, restrictiveBuilt);
 	}
 	return pressed;
@@ -5870,7 +6169,7 @@ const autoFlush = function autoFlush(core: Core): void {
 // Sending
 
 const flush = async function flush(core: Core): Promise<void> {
-	if (core.transport === null) {
+	if (core.transport === null || isDisposed(core)) {
 		return;
 	}
 	await whileWaiting(core, () => flushInOrder(core));
@@ -6889,7 +7188,7 @@ const refreshMovedRelease = async function refreshMovedRelease(
 ): Promise<void> {
 	if (
 		currentArtifact === undefined ||
-		core.disposed ||
+		isDisposed(core) ||
 		core.view === null ||
 		currentArtifact === core.view.hashes.artifact ||
 		refreshedArtifacts.has(currentArtifact)
@@ -6915,7 +7214,7 @@ const refreshAfterBatch = async function refreshAfterBatch(
 ): Promise<void> {
 	if (outcome.staleRefusedNonRestrictive > 0) {
 		core.staleRejections += outcome.staleRefusedNonRestrictive;
-		if (!core.disposed) {
+		if (!isDisposed(core)) {
 			notify(core);
 		}
 	}
@@ -6925,7 +7224,7 @@ const refreshAfterBatch = async function refreshAfterBatch(
 		response.currentArtifact === undefined &&
 		loop.staleRetries < MAX_STALE_VIEW_RETRIES &&
 		!clearedSince(core, sent) &&
-		!core.disposed &&
+		!isDisposed(core) &&
 		fence.held()
 	) {
 		loop.staleRetries += 1;
@@ -6948,7 +7247,7 @@ const sendAll = async function sendAll(
 	fence: Fence
 ): Promise<boolean> {
 	const { transport } = core;
-	if (transport === null || core.policiesUnconfigured) {
+	if (transport === null || unconfigured(core)) {
 		return true;
 	}
 	const bodyRetries = new Map<string, number>();
@@ -6960,7 +7259,7 @@ const sendAll = async function sendAll(
 	const refreshedArtifacts = new Set<string>();
 	let first = true;
 	for (;;) {
-		if (core.policiesUnconfigured) {
+		if (unconfigured(core) || isDisposed(core)) {
 			return true;
 		}
 		const reclaim = first;
@@ -7338,9 +7637,8 @@ const markPoliciesUnconfigured = function markPoliciesUnconfigured(
 	route: 'init' | 'state' | 'commands',
 	error: ConsentRequestError
 ): void {
-	const first = !core.policiesUnconfigured;
-	core.policiesUnconfigured = true;
-	core.status = 'failed';
+	const first = !unconfigured(core);
+	core.phase.send({ type: 'unconfigured' });
 	if (first) {
 		diagnostic(core, 'policies-not-configured', {
 			code: error.code,
@@ -7379,7 +7677,7 @@ const tryRefreshIdentityToken = async function tryRefreshIdentityToken(
 	if (
 		refreshToken === undefined ||
 		failedToken === null ||
-		core.disposed ||
+		isDisposed(core) ||
 		core.identityToken !== failedToken
 	) {
 		return null;
@@ -7392,7 +7690,7 @@ const tryRefreshIdentityToken = async function tryRefreshIdentityToken(
 		return null;
 	}
 	if (
-		core.disposed ||
+		isDisposed(core) ||
 		core.identityToken !== failedToken ||
 		typeof next !== 'string' ||
 		next.length === 0
@@ -7831,10 +8129,10 @@ const handleStaleViewBatch = async function handleStaleViewBatch(
 	if (!held) {
 		return 'lost';
 	}
-	if (staleShown === null || core.disposed) {
+	if (staleShown === null || isDisposed(core)) {
 		if (rejectedNonRestrictive > 0) {
 			core.staleRejections += rejectedNonRestrictive;
-			if (!core.disposed) {
+			if (!isDisposed(core)) {
 				notify(core);
 			}
 		}
@@ -7844,7 +8142,7 @@ const handleStaleViewBatch = async function handleStaleViewBatch(
 	await refresh(core);
 	const refreshed =
 		core.view !== null &&
-		!core.policiesUnconfigured &&
+		!unconfigured(core) &&
 		(core.view.hashes.artifact !== (staleShown as QueuedActView).artifact ||
 			core.view.hashes.policy !== (staleShown as QueuedActView).policy);
 	let next: 'continue' | 'done' = 'done';
@@ -7852,7 +8150,7 @@ const handleStaleViewBatch = async function handleStaleViewBatch(
 		refreshed &&
 		loop.staleRetries < MAX_STALE_VIEW_RETRIES &&
 		!clearedSince(core, sent) &&
-		!core.disposed &&
+		!isDisposed(core) &&
 		fence.held()
 	) {
 		loop.staleRetries += 1;
@@ -7860,7 +8158,7 @@ const handleStaleViewBatch = async function handleStaleViewBatch(
 	}
 	if (rejectedNonRestrictive > 0) {
 		core.staleRejections += rejectedNonRestrictive;
-		if (!core.disposed) {
+		if (!isDisposed(core)) {
 			notify(core);
 		}
 	}
@@ -7936,7 +8234,7 @@ const handleSubjectConflictBatch = async function handleSubjectConflictBatch(
 		if (
 			loop.subjectRotations < 1 &&
 			restrictive.length > 0 &&
-			!core.disposed &&
+			!isDisposed(core) &&
 			fence.held()
 		) {
 			loop.subjectRotations += 1;
@@ -8007,7 +8305,7 @@ const settleAccountUnavailableBatch = function settleAccountUnavailableBatch(
 	}
 	const bodies = captureBodies(core, restrictive);
 	const rebuilt =
-		restrictive.length > 0 && !core.disposed
+		restrictive.length > 0 && !isDisposed(core)
 			? rebuildRestrictiveActsTx(core, tx, restrictive, {
 					bodies,
 					scope: 'device',
@@ -8086,11 +8384,11 @@ const handleIdentityTokenBatch = async function handleIdentityTokenBatch(
 		sent.identity !== null &&
 		loop.tokenRefreshes < 1 &&
 		!clearedSince(core, sent) &&
-		!core.disposed &&
+		!isDisposed(core) &&
 		fence.held()
 	) {
 		const fresh = await tryRefreshIdentityToken(core, sent.identity);
-		if (fresh !== null && !core.disposed) {
+		if (fresh !== null && !isDisposed(core)) {
 			loop.tokenRefreshes += 1;
 			const held = await transact(core, (tx) => {
 				syncStored(core, tx.clearGen, readRecord(core));
@@ -8882,7 +9180,7 @@ const dismissing = async function dismissing(
 ): Promise<PressResult> {
 	const policy = core.view?.policy.hash;
 	const out = await result;
-	if (out.ok && policy !== undefined && !core.disposed) {
+	if (out.ok && policy !== undefined && !isDisposed(core)) {
 		core.dismissed = { firstLayer: env.firstLayer, how, policy };
 		notify(core);
 	}
@@ -9246,7 +9544,9 @@ const retryClear = function retryClear(
 			retryClearQuietly(core, seq, floor, attempt + 1);
 		}
 	};
-	const setTimer = timerOf(core);
+	// Not stopped by `dispose()`: the clear was asked for, and until it is stored its hold keeps back
+	// every write this tab asked for, so a press waiting on them would never resolve.
+	const setTimer = setTimerOf(core);
 	if (setTimer !== null) {
 		setTimer(retry, backoffMs(attempt));
 	} else if (core.waiters > 0 && core.clearHold !== null) {
@@ -9684,7 +9984,7 @@ const facade = function facade(
 			return (
 				policy !== null &&
 				!ageHeld(core) &&
-				!core.policiesUnconfigured &&
+				!unconfigured(core) &&
 				engineAllows(activity, gateInput(core, policy, scope))
 			);
 		},
@@ -9782,7 +10082,7 @@ const facade = function facade(
 				: null;
 		},
 		dispose() {
-			core.disposed = true;
+			core.phase.send({ type: 'dispose' });
 			core.disconnectExternal?.();
 			core.disconnectExternal = null;
 			core.unlisten?.();
@@ -9843,7 +10143,7 @@ const facade = function facade(
 				}
 				return;
 			}
-			if (core.policiesUnconfigured) {
+			if (unconfigured(core)) {
 				return;
 			}
 			if (core.knownPersonUnavailable) {
@@ -9879,7 +10179,7 @@ const facade = function facade(
 			// Writer rule (§3.9): no `signal.applied` before the mirror holds the server's bindings.
 			if (
 				core.externalPermissions === null &&
-				core.status === 'ready' &&
+				core.phase.matches('ready') &&
 				core.awaiting.size === 0
 			) {
 				const queued = queueSignals(core);
@@ -9977,7 +10277,7 @@ const facade = function facade(
 				throw new RangeError('Age must be whole years with a bound');
 			}
 			core.age = age;
-			if (core.status === 'pending') {
+			if (isPending(core)) {
 				// `start()` asks for this age's view; gates published meanwhile close at once (§3.3).
 				recompute(core);
 			} else {
@@ -9999,7 +10299,7 @@ const facade = function facade(
 		},
 		async setLanguage(tag) {
 			core.language = tag;
-			if (core.status !== 'pending') {
+			if (!isPending(core)) {
 				await refresh(core);
 			}
 		},
@@ -10016,7 +10316,7 @@ const facade = function facade(
 			return core.mirror;
 		},
 		get status() {
-			return core.status;
+			return statusOf(core);
 		},
 		get subjectId() {
 			return core.subjectId;

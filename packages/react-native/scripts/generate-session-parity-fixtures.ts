@@ -1673,7 +1673,10 @@ export const buildSessionParityDocument =
 			);
 			await r.step('flush', undefined, () => r.session.flush());
 			r.backend.setPlace('US-CA');
-			await r.step('start', undefined, () => r.session.start());
+			// A refresh asks /init again; a second start() does nothing.
+			await r.step('setLanguage', { language: 'en' }, () =>
+				r.session.setLanguage('en')
+			);
 			await r.step(
 				'press',
 				{
